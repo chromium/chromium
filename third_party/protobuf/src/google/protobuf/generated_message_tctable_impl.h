@@ -929,7 +929,7 @@ class PROTOBUF_EXPORT TcParser final {
 
   static PROTOBUF_ALWAYS_INLINE void SyncHasbits(
       MessageLite* msg, uint64_t hasbits, const TcParseTableBase* table) {
-    const uint32_t has_bits_offset = table->has_bits_offset;
+    const uint32_t has_bits_offset = table->data->has_bits_offset;
     if constexpr (internal::PerformDebugChecks()) {
       // We always have some offset to write to.
       ABSL_DCHECK_NE(has_bits_offset, 0u);
@@ -978,8 +978,8 @@ class PROTOBUF_EXPORT TcParser final {
       return ptr;
     }
 
-    ABSL_DCHECK(table->extension_offset != 0);
-    return RefAt<ExtensionSet>(msg, table->extension_offset)
+    ABSL_DCHECK(table->data->extension_offset != 0);
+    return RefAt<ExtensionSet>(msg, table->data->extension_offset)
         .ParseField(*msg, tag, ptr,
                     static_cast<const MessageBaseT*>(table->default_instance()),
                     ctx);
@@ -988,7 +988,7 @@ class PROTOBUF_EXPORT TcParser final {
   template <class MessageBaseT>
   PROTOBUF_CC static const char* MessageSetWireFormatParseLoopImpl(
       PROTOBUF_TC_PARAM_NO_DATA_DECL) {
-    return RefAt<ExtensionSet>(msg, table->extension_offset)
+    return RefAt<ExtensionSet>(msg, table->data->extension_offset)
         .ParseMessageSet(
             *msg, ptr,
             static_cast<const MessageBaseT*>(table->default_instance()), ctx);
@@ -1152,7 +1152,7 @@ class PROTOBUF_EXPORT TcParser final {
 };
 
 inline TailCallParseFunc TcParseTableBase::fallback_func() const {
-  return TcParser::kParseFunctions[static_cast<uint8_t>(fallback)];
+  return TcParser::kParseFunctions[static_cast<uint8_t>(data->fallback)];
 }
 
 inline TailCallParseFunc TcParseTableBase::FastFieldEntry::target() const {
@@ -1163,7 +1163,7 @@ inline TailCallParseFunc TcParseTableBase::FastFieldEntry::target() const {
 PROTOBUF_ALWAYS_INLINE const char* TcParser::TagDispatch(
     PROTOBUF_TC_PARAM_NO_DATA_DECL) {
   const auto coded_tag = UnalignedLoad<uint16_t>(ptr);
-  const size_t idx = coded_tag & table->fast_idx_mask;
+  const size_t idx = coded_tag & table->data->fast_idx_mask;
   PROTOBUF_ASSUME((idx & 7) == 0);
   auto* fast_entry = table->fast_entry(idx >> 3);
   // Load the 1-byte function index before the 8-byte entry so the compiler
@@ -1199,27 +1199,12 @@ PROTOBUF_ALWAYS_INLINE const char* TcParser::ToParseLoop(
 PROTOBUF_ALWAYS_INLINE const char* TcParser::ParseLoop(
     MessageLite* msg, const char* ptr, ParseContext* ctx,
     const TcParseTableBase* table) {
-  // Note: TagDispatch uses a dispatch table at "&table->fast_entries".
-  // For fast dispatch, we'd like to have a pointer to that, but if we use
-  // that expression, there's no easy way to get back to "table", which we also
-  // need during dispatch.  It turns out that "table + 1" points exactly to
-  // fast_entries, so we just increment table by 1 here, to get the register
-  // holding the value we want.
-  table += 1;
   while (!ctx->Done(&ptr)) {
-#if defined(__GNUC__)
-    // Note: this asm prevents the compiler (clang, specifically) from
-    // believing (thanks to CSE) that it needs to dedicate a register both
-    // to "table" and "&table->fast_entries".
-    // TODO: remove this asm
-    asm("" : "+r"(table));
-#endif
-    ptr = TagDispatch(msg, ptr, ctx, TcFieldData::DefaultInit(), table - 1, 0);
+    ptr = TagDispatch(msg, ptr, ctx, TcFieldData::DefaultInit(), table, 0);
     if (ptr == nullptr) break;
     if (ctx->LastTag() != 1) break;  // Ended on terminating tag
   }
-  table -= 1;
-  if (ABSL_PREDICT_FALSE(table->has_post_loop_handler)) {
+  if (ABSL_PREDICT_FALSE(table->data->has_post_loop_handler)) {
     return table->post_loop_handler(msg, ptr, ctx);
   }
   if (ABSL_PREDICT_FALSE(PerformDebugChecks() && ptr == nullptr)) {

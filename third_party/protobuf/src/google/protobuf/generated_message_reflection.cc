@@ -3665,7 +3665,7 @@ void Reflection::PopulateTcParseFastEntries(
       *fast_entries++ = {
           as_mp_field->func,
           {as_mp_field->coded_tag, as_mp_field->function_index,
-           static_cast<uint32_t>(tc_table->field_entries_offset +
+           static_cast<uint32_t>(tc_table->data->field_entries_offset +
                                  sizeof(TcParseTableBase::FieldEntry) *
                                      as_mp_field->field_index)}};
     } else {
@@ -3807,23 +3807,23 @@ const internal::TcParseTableBase* Reflection::CreateTcParseTable() const {
   const size_t fast_entries_count = table_info.fast_path_fields.size();
   ABSL_CHECK_EQ(static_cast<int>(fast_entries_count),
                 1 << table_info.table_size_log2);
-  const uint16_t lookup_table_offset = AlignTo<uint16_t>(
+  const uint32_t data_offset = AlignTo<internal::TcParseTableDataBase>(
       sizeof(TcParseTableBase) +
+      sizeof(TcParseTableBase::FieldAux) * table_info.aux_entries.size());
+  const uint16_t lookup_table_offset = AlignTo<uint16_t>(
+      sizeof(internal::TcParseTableDataBase) +
       fast_entries_count * sizeof(TcParseTableBase::FastFieldEntry));
   const uint32_t field_entry_offset = AlignTo<TcParseTableBase::FieldEntry>(
       lookup_table_offset +
       sizeof(uint16_t) * table_info.num_to_entry_table.size16());
-  const uint32_t aux_offset = AlignTo<TcParseTableBase::FieldAux>(
-      field_entry_offset +
-      sizeof(TcParseTableBase::FieldEntry) * fields.size());
 
-  int byte_size =
-      aux_offset +
-      sizeof(TcParseTableBase::FieldAux) * table_info.aux_entries.size() +
-      sizeof(char) * table_info.field_name_data.size();
+  int byte_size = data_offset + field_entry_offset +
+                  sizeof(TcParseTableBase::FieldEntry) * fields.size() +
+                  sizeof(char) * table_info.field_name_data.size();
 
   void* p = internal::Allocate(byte_size);
-  auto* res = ::new (p) TcParseTableBase{
+  void* data_mem = static_cast<char*>(p) + data_offset;
+  auto* data_ptr = ::new (data_mem) internal::TcParseTableDataBase{
       static_cast<uint16_t>(
           schema_.HasHasbits()
               ? schema_.HasBitsOffset()
@@ -3839,11 +3839,10 @@ const internal::TcParseTableBase* Reflection::CreateTcParseTable() const {
       table_info.num_to_entry_table.skipmap32,
       field_entry_offset,
       static_cast<uint16_t>(fields.size()),
-      static_cast<uint16_t>(table_info.aux_entries.size()),
-      aux_offset,
-      internal::GetClassData(*schema_.default_instance()),
-      nullptr,
+      /*has_post_loop_handler=*/false,
       table_info.fallback_function};
+  auto* res = ::new (p) TcParseTableBase{
+      data_ptr, internal::GetClassData(*schema_.default_instance()), nullptr};
 
   // Now copy the rest of the payloads
   PopulateTcParseFastEntries(table_info, res);

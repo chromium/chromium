@@ -293,10 +293,7 @@ class PROTOC_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED JavaFeatures_NestInFi
   // @@protoc_insertion_point(class_scope:pb.JavaFeatures.NestInFileClassFeature)
  private:
   class _Internal;
-  using ParseTableT_ =
-      ::google::protobuf::internal::TcParseTable<0, 0,
-                          0, 0,
-                          2>;
+  using ParseTableT_ = ::google::protobuf::internal::TcParseTable<0>;
 
   friend class ::google::protobuf::MessageLite;
   friend class ::google::protobuf::Arena;
@@ -516,10 +513,7 @@ class PROTOC_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED JavaFeatures final : 
   // @@protoc_insertion_point(class_scope:pb.JavaFeatures)
  private:
   class _Internal;
-  using ParseTableT_ =
-      ::google::protobuf::internal::TcParseTable<3, 5,
-                          2, 0,
-                          2>;
+  using ParseTableT_ = ::google::protobuf::internal::TcParseTable<2>;
 
   friend class ::google::protobuf::MessageLite;
   friend class ::google::protobuf::Arena;

@@ -30,12 +30,17 @@ namespace google {
 namespace protobuf {
 namespace internal {
 
+namespace {
+constexpr TcParseTableData<0> kImplicitWeakParseTableData =
+    CreateStubTcParseTableData(TcParseFunction::kImplicitWeakParse,
+                               TcParseFunction::kDiscardEverythingFallback);
+}  // namespace
+
 class ImplicitWeakPrivateAccess {
  public:
   static constexpr auto GenerateParseTable(const ClassData* class_data) {
-    return CreateStubTcParseTable(TcParseFunction::kImplicitWeakParse,
-                                  TcParseFunction::kDiscardEverythingFallback,
-                                  class_data);
+    return TcParseTable<0>{
+        {&kImplicitWeakParseTableData.header, class_data, nullptr}};
   }
 
   static PROTOBUF_CC const char* Parse(ImplicitWeakMessage* msg,

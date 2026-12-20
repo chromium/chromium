@@ -1,0 +1,953 @@
+diff --git a/src/google/protobuf/compiler/cpp/message.cc b/src/google/protobuf/compiler/cpp/message.cc
+index 6c8c57af491e5..1df1247406ff0 100644
+--- a/src/google/protobuf/compiler/cpp/message.cc
++++ b/src/google/protobuf/compiler/cpp/message.cc
+@@ -1519,6 +1519,7 @@ void MessageGenerator::GenerateMapEntryClassDefinition(io::Printer* p) {
+          public:
+           $has_bit$;
+ 
++          static constexpr auto GenerateParseTableData();
+           static constexpr $Msg$::ParseTableT_ GenerateParseTable(
+               const $pbi$::ClassData* $nonnull$ class_data);
+           static constexpr auto GenerateClassData();
+@@ -5532,6 +5533,7 @@ void MessageGenerator::GenerateSourceDefaultInstance(io::Printer* p) {
+             $required$;
+             $split$;
+ 
++            static constexpr auto GenerateParseTableData();
+             static constexpr $Msg$::ParseTableT_ GenerateParseTable(
+                 const $pbi$::ClassData* $nonnull$ class_data);
+             static constexpr auto GenerateClassData();
+diff --git a/src/google/protobuf/compiler/cpp/parse_function_generator.cc b/src/google/protobuf/compiler/cpp/parse_function_generator.cc
+index f28524a58db89..a23eea9328f2a 100644
+--- a/src/google/protobuf/compiler/cpp/parse_function_generator.cc
++++ b/src/google/protobuf/compiler/cpp/parse_function_generator.cc
+@@ -134,21 +134,10 @@ static int FieldNameDataSize(absl::Span<const uint8_t> data) {
+ 
+ void ParseFunctionGenerator::GenerateAliasParseTableType(io::Printer* p) {
+   auto v = p->WithVars(variables_);
+-  p->Emit(
+-      {
+-          {"table_size_log2", tc_table_info_->table_size_log2},
+-          {"num_field_entries", ordered_fields_.size()},
+-          {"num_field_aux", tc_table_info_->aux_entries.size()},
+-          {"name_table_size",
+-           FieldNameDataSize(tc_table_info_->field_name_data)},
+-          {"field_lookup_size", tc_table_info_->num_to_entry_table.size16()},
+-      },
+-      R"cc(
+-        using ParseTableT_ =
+-            $pbi$::TcParseTable<$table_size_log2$, $num_field_entries$,
+-                                $num_field_aux$, $name_table_size$,
+-                                $field_lookup_size$>;
+-      )cc");
++  p->Emit({{"num_field_aux", tc_table_info_->aux_entries.size()}},
++          R"cc(
++            using ParseTableT_ = $pbi$::TcParseTable<$num_field_aux$>;
++          )cc");
+ }
+ 
+ static std::string TcParseFunctionName(internal::TcParseFunction func) {
+@@ -177,6 +166,9 @@ void ParseFunctionGenerator::GenerateParseTableHelperDefinition(
+   // unknown fields and potentially an extension range.
+   const auto& field_num_to_entry_table = tc_table_info_->num_to_entry_table;
+ 
++  const bool has_post_loop_handler =
++      NeedsPostLoopHandler(descriptor_, options_);
++
+   auto GenerateTableBase = [&] {
+     p->Emit(
+         {{"has_bits_offset",
+@@ -207,50 +199,27 @@ void ParseFunctionGenerator::GenerateParseTableHelperDefinition(
+           [&] {
+             if (ordered_fields_.empty()) {
+               p->Emit(R"cc(
+-                offsetof(ParseTableT_, field_names),  // no field_entries
++                offsetof(ParseTableDataT_, field_names),  // no field_entries
+               )cc");
+             } else {
+               p->Emit(R"cc(
+-                offsetof(ParseTableT_, field_entries),
++                offsetof(ParseTableDataT_, field_entries),
+               )cc");
+             }
+           }},
+          {"num_field_entries", ordered_fields_.size()},
+-         {"num_aux_entries", tc_table_info_->aux_entries.size()},
+-         {"aux_offset",
+-          [&] {
+-            if (tc_table_info_->aux_entries.empty()) {
+-              p->Emit(R"cc(
+-                offsetof(ParseTableT_, field_names),  // no aux_entries
+-              )cc");
+-            } else {
+-              p->Emit(R"cc(
+-                offsetof(ParseTableT_, aux_entries),
+-              )cc");
+-            }
+-          }},
+-         {"post_loop_handler",
+-          [&] {
+-            if (NeedsPostLoopHandler(descriptor_, options_)) {
+-              p->Emit("&$Msg$::PostLoopHandler,\n");
+-            } else {
+-              p->Emit("nullptr,  // post_loop_handler\n");
+-            }
+-          }},
++         {"has_post_loop_handler", has_post_loop_handler ? "true" : "false"},
+          {"fallback", TcParseFunctionName(tc_table_info_->fallback_function)}},
+         // clang-format off
+         R"cc(
+         $has_bits_offset$,
+         $extension_offset$,
+         $max_field_number$, $fast_idx_mask$,  // max_field_number, fast_idx_mask
+-        offsetof(ParseTableT_, field_lookup_table),
++        offsetof(ParseTableDataT_, field_lookup_table),
+         $skipmap32$,  // skipmap
+         $field_entries_offset$,
+         $num_field_entries$,  // num_field_entries
+-        $num_aux_entries$,  // num_aux_entries
+-        $aux_offset$,
+-        class_data,
+-        $post_loop_handler$,
++        $has_post_loop_handler$,  // has_post_loop_handler
+         $fallback$,  // fallback
+         )cc"
+         // clang-format on
+@@ -382,49 +351,43 @@ void ParseFunctionGenerator::GenerateParseTableHelperDefinition(
+           // The last entry of the skipmap are all 1's.
+           p->Emit("65535, 65535\n");
+         }},
+-       {"field_and_aux_entries",
++       {"table_size_log2", tc_table_info_->table_size_log2},
++       {"num_field_entries", ordered_fields_.size()},
++       {"name_table_size", FieldNameDataSize(tc_table_info_->field_name_data)},
++       {"field_lookup_size", tc_table_info_->num_to_entry_table.size16()},
++       {"post_loop_handler",
++        [&] {
++          p->Emit(has_post_loop_handler ? "&$Msg$::PostLoopHandler"
++                                        : "nullptr");
++        }},
++       {"field_entries_section",
+         [&] {
+-          if (ordered_fields_.empty() &&
+-              !descriptor_->options().message_set_wire_format()) {
+-            ABSL_DLOG_IF(FATAL, !tc_table_info_->aux_entries.empty())
++          if (ordered_fields_.empty()) {
++            ABSL_DLOG_IF(FATAL,
++                         !descriptor_->options().message_set_wire_format() &&
++                             !tc_table_info_->aux_entries.empty())
+                 << "Invalid message: " << descriptor_->full_name() << " has "
+                 << tc_table_info_->aux_entries.size()
+                 << " auxiliary field entries, but no fields";
+-            p->Emit("// no field_entries, or aux_entries\n");
++            p->Emit("// no field_entries\n");
+             return;
+           }
+-
+-          p->Emit(
+-              {
+-                  {"field_entries", [&] { GenerateFieldEntries(p); }},
+-                  {"aux_entries",
+-                   [&] {
+-                     if (tc_table_info_->aux_entries.empty()) {
+-                       p->Emit("// no aux_entries\n");
+-                     } else {
+-                       p->Emit(
+-                           {
+-                               {"aux_entries_list", GenerateAuxEntries},
+-                           },
+-                           // clang-format off
+-                              R"cc(
+-                                {{
+-                                    $aux_entries_list$
+-                                }},
+-                              )cc"
+-                           // clang-format on
+-                       );
+-                     }
+-                   }},
+-              },
+-              // clang-format off
+-                 R"cc(
+-                 {{
+-                   $field_entries$,
+-                 }},
+-                 $aux_entries$)cc"
+-              // clang-format on
+-          );
++          p->Emit({{"field_entries", [&] { GenerateFieldEntries(p); }}},
++                  R"cc(
++                    {{
++                      $field_entries$,
++                    }},
++                  )cc");
++        }},
++       {"aux_entries_section",
++        [&] {
++          if (tc_table_info_->aux_entries.empty()) return;
++          p->Emit({{"aux_entries_list", GenerateAuxEntries}},
++                  R"cc(
++                    , {{
++                      $aux_entries_list$
++                    }}
++                  )cc");
+         }},
+        {"field_names",
+         [&] {
+@@ -436,20 +399,32 @@ void ParseFunctionGenerator::GenerateParseTableHelperDefinition(
+       // insert a newline at every brace, whereas we prefer {{ ... }} here.
+       // clang-format off
+ R"cc(
+-constexpr $Msg$::ParseTableT_ $Msg$::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
+-  return ParseTableT_{
++constexpr auto $Msg$::_Internal::GenerateParseTableData() {
++  using ParseTableDataT_ =
++      $pbi$::TcParseTableData<$table_size_log2$, $num_field_entries$,
++                              $name_table_size$, $field_lookup_size$>;
++  return ParseTableDataT_{
+     {
+       $table_base$
+     }, {{
+       $fast_entries$
+     }}, {{
+       $field_lookup_table$
+-    }}, $field_and_aux_entries$,
++    }}, $field_entries_section$
+     {{
+       $field_names$,
+     }},
+   };
+ }
++namespace {
++constexpr auto k$globals$table_data_ =
++    ::_pbi::PrivateAccess::GenerateParseTableData<$Msg$>();
++}  // namespace
++constexpr $Msg$::ParseTableT_ $Msg$::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
++  return ParseTableT_{
++    {&k$globals$table_data_.header, class_data, $post_loop_handler$}$aux_entries_section$
++  };
++}
+ )cc"
+       // clang-format on
+   );
+@@ -479,7 +454,7 @@ void ParseFunctionGenerator::GenerateFastFieldEntries(io::Printer* p) {
+                 {$target$,
+                  {$coded_tag$, ::uint8_t{$function_index$},
+                   ::uint32_t{
+-                      PROTOBUF_FIELD_OFFSET(ParseTableT_, field_entries) +
++                      PROTOBUF_FIELD_OFFSET(ParseTableDataT_, field_entries) +
+                       sizeof(_pbi::TcParseTableBase::FieldEntry) * $index$}}},
+               )cc");
+     } else if (auto* as_field = info.AsField()) {
+diff --git a/src/google/protobuf/generated_message_reflection.cc b/src/google/protobuf/generated_message_reflection.cc
+index cc2d9ccdb032c..bbf6038a07092 100644
+--- a/src/google/protobuf/generated_message_reflection.cc
++++ b/src/google/protobuf/generated_message_reflection.cc
+@@ -3665,7 +3665,7 @@ void Reflection::PopulateTcParseFastEntries(
+       *fast_entries++ = {
+           as_mp_field->func,
+           {as_mp_field->coded_tag, as_mp_field->function_index,
+-           static_cast<uint32_t>(tc_table->field_entries_offset +
++           static_cast<uint32_t>(tc_table->data->field_entries_offset +
+                                  sizeof(TcParseTableBase::FieldEntry) *
+                                      as_mp_field->field_index)}};
+     } else {
+@@ -3807,23 +3807,23 @@ const internal::TcParseTableBase* Reflection::CreateTcParseTable() const {
+   const size_t fast_entries_count = table_info.fast_path_fields.size();
+   ABSL_CHECK_EQ(static_cast<int>(fast_entries_count),
+                 1 << table_info.table_size_log2);
+-  const uint16_t lookup_table_offset = AlignTo<uint16_t>(
++  const uint32_t data_offset = AlignTo<internal::TcParseTableDataBase>(
+       sizeof(TcParseTableBase) +
++      sizeof(TcParseTableBase::FieldAux) * table_info.aux_entries.size());
++  const uint16_t lookup_table_offset = AlignTo<uint16_t>(
++      sizeof(internal::TcParseTableDataBase) +
+       fast_entries_count * sizeof(TcParseTableBase::FastFieldEntry));
+   const uint32_t field_entry_offset = AlignTo<TcParseTableBase::FieldEntry>(
+       lookup_table_offset +
+       sizeof(uint16_t) * table_info.num_to_entry_table.size16());
+-  const uint32_t aux_offset = AlignTo<TcParseTableBase::FieldAux>(
+-      field_entry_offset +
+-      sizeof(TcParseTableBase::FieldEntry) * fields.size());
+ 
+-  int byte_size =
+-      aux_offset +
+-      sizeof(TcParseTableBase::FieldAux) * table_info.aux_entries.size() +
+-      sizeof(char) * table_info.field_name_data.size();
++  int byte_size = data_offset + field_entry_offset +
++                  sizeof(TcParseTableBase::FieldEntry) * fields.size() +
++                  sizeof(char) * table_info.field_name_data.size();
+ 
+   void* p = internal::Allocate(byte_size);
+-  auto* res = ::new (p) TcParseTableBase{
++  void* data_mem = static_cast<char*>(p) + data_offset;
++  auto* data_ptr = ::new (data_mem) internal::TcParseTableDataBase{
+       static_cast<uint16_t>(
+           schema_.HasHasbits()
+               ? schema_.HasBitsOffset()
+@@ -3839,11 +3839,10 @@ const internal::TcParseTableBase* Reflection::CreateTcParseTable() const {
+       table_info.num_to_entry_table.skipmap32,
+       field_entry_offset,
+       static_cast<uint16_t>(fields.size()),
+-      static_cast<uint16_t>(table_info.aux_entries.size()),
+-      aux_offset,
+-      internal::GetClassData(*schema_.default_instance()),
+-      nullptr,
++      /*has_post_loop_handler=*/false,
+       table_info.fallback_function};
++  auto* res = ::new (p) TcParseTableBase{
++      data_ptr, internal::GetClassData(*schema_.default_instance()), nullptr};
+ 
+   // Now copy the rest of the payloads
+   PopulateTcParseFastEntries(table_info, res);
+diff --git a/src/google/protobuf/generated_message_tctable_decl.h b/src/google/protobuf/generated_message_tctable_decl.h
+index b6bfad5a90282..f1d7166963a9a 100644
+--- a/src/google/protobuf/generated_message_tctable_decl.h
++++ b/src/google/protobuf/generated_message_tctable_decl.h
+@@ -295,8 +295,10 @@ struct MapAuxInfo {
+ };
+ static_assert(sizeof(MapAuxInfo) <= 8, "");
+ 
+-// Base class for message-level table with info for the tail-call parser.
+-struct alignas(uint64_t) TcParseTableBase {
++// Relocation-free header for a TcParseTable, stored in .rodata.
++// `TcParseTableData<...>` embeds this header followed by `fast_entries`,
++// `field_lookup_table`, `field_entries`, and `field_names`.
++struct alignas(uint64_t) TcParseTableDataBase {
+   // Common attributes for message layout:
+   uint16_t has_bits_offset;
+   uint16_t extension_offset;
+@@ -311,46 +313,47 @@ struct alignas(uint64_t) TcParseTableBase {
+   uint32_t field_entries_offset;
+   uint16_t num_field_entries;
+ 
+-  uint16_t num_aux_entries;
+-  uint32_t aux_offset;
+-
+   // Handler for fields which are not handled by table dispatch.
+   TcParseFunction fallback;
+ 
+-  const ClassData* class_data;
+-  using PostLoopHandler = const char* (*)(MessageLite* msg, const char* ptr,
+-                                          ParseContext* ctx);
+-  PostLoopHandler post_loop_handler;
+-
+-  // A sub message's table to be prefetched.
+-
+-  // This constructor preserves the caller parameter order (keeping `fallback`
+-  // last despite its earlier field offset) and makes it much easier to add or
+-  // re-arrange fields, because it can be overloaded with an additional
+-  // constructor, temporarily allowing both old and new protocol buffer headers
+-  // to be compiled.
+-  constexpr TcParseTableBase(uint16_t has_bits_offset,
+-                             uint16_t extension_offset,
+-                             uint32_t max_field_number, uint8_t fast_idx_mask,
+-                             uint16_t lookup_table_offset, uint32_t skipmap32,
+-                             uint32_t field_entries_offset,
+-                             uint16_t num_field_entries,
+-                             uint16_t num_aux_entries, uint32_t aux_offset,
+-                             const ClassData* class_data,
+-                             PostLoopHandler post_loop_handler,
+-                             TcParseFunction fallback)
++  // This constructor follows the field layout (except has_post_loop_handler),
++  // making it easier to add or re-arrange fields via overloads.
++  constexpr TcParseTableDataBase(
++      uint16_t has_bits_offset, uint16_t extension_offset,
++      uint32_t max_field_number, uint8_t fast_idx_mask,
++      uint16_t lookup_table_offset, uint32_t skipmap32,
++      uint32_t field_entries_offset, uint16_t num_field_entries,
++      bool has_post_loop_handler, TcParseFunction fallback)
+       : has_bits_offset(has_bits_offset),
+         extension_offset(extension_offset),
+         max_field_number(max_field_number),
+         fast_idx_mask(fast_idx_mask),
+-        has_post_loop_handler(post_loop_handler != nullptr),
++        has_post_loop_handler(has_post_loop_handler),
+         lookup_table_offset(lookup_table_offset),
+         skipmap32(skipmap32),
+         field_entries_offset(field_entries_offset),
+         num_field_entries(num_field_entries),
+-        num_aux_entries(num_aux_entries),
+-        aux_offset(aux_offset),
+-        fallback(fallback),
++        fallback(fallback) {}
++};
++static_assert(sizeof(TcParseTableDataBase) == 24,
++              "TcParseTableDataBase should fit in 24 bytes.");
++
++// Base class for message-level table with info for the tail-call parser.
++// Only pointer-bearing fields (and trailing `aux_entries`) live here in
++// .data.rel.ro; relocation-free tables live in `TcParseTableData` (.rodata).
++struct alignas(uint64_t) TcParseTableBase {
++  const TcParseTableDataBase* data;
++  const ClassData* class_data;
++  using PostLoopHandler = const char* (*)(MessageLite* msg, const char* ptr,
++                                          ParseContext* ctx);
++  PostLoopHandler post_loop_handler;
++
++  // A sub message's table to be prefetched.
++
++  constexpr TcParseTableBase(const TcParseTableDataBase* data,
++                             const ClassData* class_data,
++                             PostLoopHandler post_loop_handler)
++      : data(data),
+         class_data(class_data),
+         post_loop_handler(post_loop_handler) {}
+ 
+@@ -388,10 +391,14 @@ struct alignas(uint64_t) TcParseTableBase {
+   };
+   // There is always at least one table entry.
+   const FastFieldEntry* fast_entry(size_t idx) const {
+-    return reinterpret_cast<const FastFieldEntry*>(this + 1) + idx;
++    return reinterpret_cast<const FastFieldEntry*>(data + 1) + idx;
+   }
++  // Non-const `data` accessors below require `data` to point to mutable storage
++  // (e.g. a table allocated by `Reflection::CreateTcParseTable`).
+   FastFieldEntry* fast_entry(size_t idx) {
+-    return reinterpret_cast<FastFieldEntry*>(this + 1) + idx;
++    return reinterpret_cast<FastFieldEntry*>(
++               const_cast<TcParseTableDataBase*>(data) + 1) +
++           idx;
+   }
+ 
+   static uint32_t RecodeTagForFastParsing(uint32_t tag) {
+@@ -430,12 +437,13 @@ struct alignas(uint64_t) TcParseTableBase {
+ 
+   // Returns a begin iterator (pointer) to the start of the field lookup table.
+   const uint16_t* field_lookup_begin() const {
+-    return reinterpret_cast<const uint16_t*>(reinterpret_cast<uintptr_t>(this) +
+-                                             lookup_table_offset);
++    return reinterpret_cast<const uint16_t*>(reinterpret_cast<uintptr_t>(data) +
++                                             data->lookup_table_offset);
+   }
++  // Requires `data` to point to mutable storage.
+   uint16_t* field_lookup_begin() {
+-    return reinterpret_cast<uint16_t*>(reinterpret_cast<uintptr_t>(this) +
+-                                       lookup_table_offset);
++    return reinterpret_cast<uint16_t*>(reinterpret_cast<uintptr_t>(data) +
++                                       data->lookup_table_offset);
+   }
+ 
+   // Field entry for all fields.
+@@ -451,14 +459,15 @@ struct alignas(uint64_t) TcParseTableBase {
+   // Returns a begin iterator (pointer) to the start of the field entries array.
+   const FieldEntry* field_entries_begin() const {
+     return reinterpret_cast<const FieldEntry*>(
+-        reinterpret_cast<uintptr_t>(this) + field_entries_offset);
++        reinterpret_cast<uintptr_t>(data) + data->field_entries_offset);
+   }
+   absl::Span<const FieldEntry> field_entries() const {
+-    return {field_entries_begin(), num_field_entries};
++    return {field_entries_begin(), data->num_field_entries};
+   }
++  // Requires `data` to point to mutable storage.
+   FieldEntry* field_entries_begin() {
+-    return reinterpret_cast<FieldEntry*>(reinterpret_cast<uintptr_t>(this) +
+-                                         field_entries_offset);
++    return reinterpret_cast<FieldEntry*>(reinterpret_cast<uintptr_t>(data) +
++                                         data->field_entries_offset);
+   }
+ 
+   // Auxiliary entries for field types that need extra information.
+@@ -497,14 +506,10 @@ struct alignas(uint64_t) TcParseTableBase {
+     }
+   };
+   const FieldAux* field_aux(uint32_t idx) const {
+-    return reinterpret_cast<const FieldAux*>(reinterpret_cast<uintptr_t>(this) +
+-                                             aux_offset) +
+-           idx;
++    return reinterpret_cast<const FieldAux*>(this + 1) + idx;
+   }
+   FieldAux* field_aux(uint32_t idx) {
+-    return reinterpret_cast<FieldAux*>(reinterpret_cast<uintptr_t>(this) +
+-                                       aux_offset) +
+-           idx;
++    return reinterpret_cast<FieldAux*>(this + 1) + idx;
+   }
+   const FieldAux* field_aux(const FieldEntry* entry) const {
+     return field_aux(entry->aux_idx);
+@@ -512,14 +517,15 @@ struct alignas(uint64_t) TcParseTableBase {
+ 
+   // Field name data
+   const char* name_data() const {
+-    return reinterpret_cast<const char*>(reinterpret_cast<uintptr_t>(this) +
+-                                         aux_offset +
+-                                         num_aux_entries * sizeof(FieldAux));
++    return reinterpret_cast<const char*>(
++        reinterpret_cast<uintptr_t>(data) + data->field_entries_offset +
++        data->num_field_entries * sizeof(FieldEntry));
+   }
++  // Requires `data` to point to mutable storage.
+   char* name_data() {
+-    return reinterpret_cast<char*>(reinterpret_cast<uintptr_t>(this) +
+-                                   aux_offset +
+-                                   num_aux_entries * sizeof(FieldAux));
++    return reinterpret_cast<char*>(
++        reinterpret_cast<uintptr_t>(data) + data->field_entries_offset +
++        data->num_field_entries * sizeof(FieldEntry));
+   }
+ 
+   const MessageLite* default_instance() const {
+@@ -536,11 +542,11 @@ static_assert(sizeof(TcParseTableBase::FastFieldEntry) <= 8,
+ static_assert(sizeof(TcParseTableBase::FieldEntry) <= 16,
+               "Field entry is too big.");
+ 
++// Pure-data (relocation-free) table placed in .rodata.
+ template <size_t kFastTableSizeLog2, size_t kNumFieldEntries = 0,
+-          size_t kNumFieldAux = 0, size_t kNameTableSize = 0,
+-          size_t kFieldLookupSize = 2>
+-struct TcParseTable {
+-  TcParseTableBase header;
++          size_t kNameTableSize = 0, size_t kFieldLookupSize = 2>
++struct TcParseTableData {
++  TcParseTableDataBase header;
+ 
+   // Entries for each field.
+   //
+@@ -555,31 +561,14 @@ struct TcParseTable {
+   std::array<uint16_t, kFieldLookupSize> field_lookup_table;
+   // Entries for all fields:
+   std::array<TcParseTableBase::FieldEntry, kNumFieldEntries> field_entries;
+-  std::array<TcParseTableBase::FieldAux, kNumFieldAux> aux_entries;
+-  std::array<char, kNameTableSize == 0 ? 1 : kNameTableSize> field_names;
+-};
+-
+-// Partial specialization: if there are no aux entries, there will be no array.
+-// In C++, arrays cannot have length 0, but (C++11) std::array<T, 0> is valid.
+-// However, different implementations have different sizeof(std::array<T, 0>).
+-// Skipping the member makes offset computations portable.
+-template <size_t kFastTableSizeLog2, size_t kNumFieldEntries,
+-          size_t kNameTableSize, size_t kFieldLookupSize>
+-struct TcParseTable<kFastTableSizeLog2, kNumFieldEntries, 0, kNameTableSize,
+-                    kFieldLookupSize> {
+-  TcParseTableBase header;
+-  std::array<TcParseTableBase::FastFieldEntry, (1 << kFastTableSizeLog2)>
+-      fast_entries;
+-  std::array<uint16_t, kFieldLookupSize> field_lookup_table;
+-  std::array<TcParseTableBase::FieldEntry, kNumFieldEntries> field_entries;
+   std::array<char, kNameTableSize == 0 ? 1 : kNameTableSize> field_names;
+ };
+ 
+ // Partial specialization: if there are no fields at all, then we can save space
+ // by skipping the field numbers and entries.
+ template <size_t kNameTableSize, size_t kFieldLookupSize>
+-struct TcParseTable<0, 0, 0, kNameTableSize, kFieldLookupSize> {
+-  TcParseTableBase header;
++struct TcParseTableData<0, 0, kNameTableSize, kFieldLookupSize> {
++  TcParseTableDataBase header;
+   // N.B.: the fast entries are sized by log2, so 2**0 fields = 1 entry.
+   // The fast parsing loop will always use this entry, so it must be present.
+   std::array<TcParseTableBase::FastFieldEntry, 1> fast_entries;
+@@ -587,12 +576,32 @@ struct TcParseTable<0, 0, 0, kNameTableSize, kFieldLookupSize> {
+   std::array<char, kNameTableSize == 0 ? 1 : kNameTableSize> field_names;
+ };
+ 
++// Pointer-bearing table placed in .data.rel.ro.
++template <size_t kNumFieldAux = 0>
++struct TcParseTable {
++  TcParseTableBase header;
++  std::array<TcParseTableBase::FieldAux, kNumFieldAux> aux_entries;
++};
++
++// Specialization: if there are no aux entries, there will be no array.
++// In C++, arrays cannot have length 0, but (C++11) std::array<T, 0> is valid.
++// However, different implementations have different sizeof(std::array<T, 0>).
++// Skipping the member makes offset computations portable.
++template <>
++struct TcParseTable<0> {
++  TcParseTableBase header;
++};
++
++static_assert(std::is_standard_layout<TcParseTableData<1>>::value,
++              "TcParseTableData must be standard layout.");
++static_assert(offsetof(TcParseTableData<1>, fast_entries) ==
++                  sizeof(TcParseTableDataBase),
++              "Table entries must be laid out after TcParseTableDataBase.");
+ static_assert(std::is_standard_layout<TcParseTable<1>>::value,
+               "TcParseTable must be standard layout.");
+-
+-static_assert(offsetof(TcParseTable<1>, fast_entries) ==
++static_assert(offsetof(TcParseTable<1>, aux_entries) ==
+                   sizeof(TcParseTableBase),
+-              "Table entries must be laid out after TcParseTableBase.");
++              "Aux entries must be laid out after TcParseTableBase.");
+ 
+ // `func` must not be `kNone` and must consume all input without delegating to
+ // `MiniParse` or `fallback_func()`, because `has_bits_offset`,
+@@ -600,24 +609,20 @@ static_assert(offsetof(TcParseTable<1>, fast_entries) ==
+ // neither `MiniParse` nor a fallback calling `SyncHasbits` is safe to invoke).
+ // `fallback` is passed explicitly rather than `kNone` so it never maps to
+ // `MiniParse`.
+-constexpr TcParseTable<0> CreateStubTcParseTable(
+-    TcParseFunction func, TcParseFunction fallback, const ClassData* class_data,
+-    TcParseTableBase::PostLoopHandler post_loop_handler = nullptr) {
++constexpr TcParseTableData<0> CreateStubTcParseTableData(
++    TcParseFunction func, TcParseFunction fallback) {
+   return {
+       {
+-          0,                  // has_bits_offset
+-          0,                  // extension_offset
+-          0,                  // max_field_number
+-          0,                  // fast_idx_mask
+-          0,                  // lookup_table_offset
+-          0,                  // skipmap32
+-          0,                  // field_entries_offset
+-          0,                  // num_field_entries
+-          0,                  // num_aux_entries
+-          0,                  // aux_offset
+-          class_data,         //
+-          post_loop_handler,  //
+-          fallback,           // fallback
++          0,         // has_bits_offset
++          0,         // extension_offset
++          0,         // max_field_number
++          0,         // fast_idx_mask
++          0,         // lookup_table_offset
++          0,         // skipmap32
++          0,         // field_entries_offset
++          0,         // num_field_entries
++          false,     // has_post_loop_handler
++          fallback,  // fallback
+       },
+       {{{func, {}}}},
+       {{0, 0}},  // field_lookup_table (unused)
+diff --git a/src/google/protobuf/generated_message_tctable_impl.h b/src/google/protobuf/generated_message_tctable_impl.h
+index 38e83860e5dd8..411534cf3465e 100644
+--- a/src/google/protobuf/generated_message_tctable_impl.h
++++ b/src/google/protobuf/generated_message_tctable_impl.h
+@@ -929,7 +929,7 @@ class PROTOBUF_EXPORT TcParser final {
+ 
+   static PROTOBUF_ALWAYS_INLINE void SyncHasbits(
+       MessageLite* msg, uint64_t hasbits, const TcParseTableBase* table) {
+-    const uint32_t has_bits_offset = table->has_bits_offset;
++    const uint32_t has_bits_offset = table->data->has_bits_offset;
+     if constexpr (internal::PerformDebugChecks()) {
+       // We always have some offset to write to.
+       ABSL_DCHECK_NE(has_bits_offset, 0u);
+@@ -978,8 +978,8 @@ class PROTOBUF_EXPORT TcParser final {
+       return ptr;
+     }
+ 
+-    ABSL_DCHECK(table->extension_offset != 0);
+-    return RefAt<ExtensionSet>(msg, table->extension_offset)
++    ABSL_DCHECK(table->data->extension_offset != 0);
++    return RefAt<ExtensionSet>(msg, table->data->extension_offset)
+         .ParseField(*msg, tag, ptr,
+                     static_cast<const MessageBaseT*>(table->default_instance()),
+                     ctx);
+@@ -988,7 +988,7 @@ class PROTOBUF_EXPORT TcParser final {
+   template <class MessageBaseT>
+   PROTOBUF_CC static const char* MessageSetWireFormatParseLoopImpl(
+       PROTOBUF_TC_PARAM_NO_DATA_DECL) {
+-    return RefAt<ExtensionSet>(msg, table->extension_offset)
++    return RefAt<ExtensionSet>(msg, table->data->extension_offset)
+         .ParseMessageSet(
+             *msg, ptr,
+             static_cast<const MessageBaseT*>(table->default_instance()), ctx);
+@@ -1152,7 +1152,7 @@ class PROTOBUF_EXPORT TcParser final {
+ };
+ 
+ inline TailCallParseFunc TcParseTableBase::fallback_func() const {
+-  return TcParser::kParseFunctions[static_cast<uint8_t>(fallback)];
++  return TcParser::kParseFunctions[static_cast<uint8_t>(data->fallback)];
+ }
+ 
+ inline TailCallParseFunc TcParseTableBase::FastFieldEntry::target() const {
+@@ -1163,7 +1163,7 @@ inline TailCallParseFunc TcParseTableBase::FastFieldEntry::target() const {
+ PROTOBUF_ALWAYS_INLINE const char* TcParser::TagDispatch(
+     PROTOBUF_TC_PARAM_NO_DATA_DECL) {
+   const auto coded_tag = UnalignedLoad<uint16_t>(ptr);
+-  const size_t idx = coded_tag & table->fast_idx_mask;
++  const size_t idx = coded_tag & table->data->fast_idx_mask;
+   PROTOBUF_ASSUME((idx & 7) == 0);
+   auto* fast_entry = table->fast_entry(idx >> 3);
+   // Load the 1-byte function index before the 8-byte entry so the compiler
+@@ -1199,27 +1199,12 @@ PROTOBUF_ALWAYS_INLINE const char* TcParser::ToParseLoop(
+ PROTOBUF_ALWAYS_INLINE const char* TcParser::ParseLoop(
+     MessageLite* msg, const char* ptr, ParseContext* ctx,
+     const TcParseTableBase* table) {
+-  // Note: TagDispatch uses a dispatch table at "&table->fast_entries".
+-  // For fast dispatch, we'd like to have a pointer to that, but if we use
+-  // that expression, there's no easy way to get back to "table", which we also
+-  // need during dispatch.  It turns out that "table + 1" points exactly to
+-  // fast_entries, so we just increment table by 1 here, to get the register
+-  // holding the value we want.
+-  table += 1;
+   while (!ctx->Done(&ptr)) {
+-#if defined(__GNUC__)
+-    // Note: this asm prevents the compiler (clang, specifically) from
+-    // believing (thanks to CSE) that it needs to dedicate a register both
+-    // to "table" and "&table->fast_entries".
+-    // TODO: remove this asm
+-    asm("" : "+r"(table));
+-#endif
+-    ptr = TagDispatch(msg, ptr, ctx, TcFieldData::DefaultInit(), table - 1, 0);
++    ptr = TagDispatch(msg, ptr, ctx, TcFieldData::DefaultInit(), table, 0);
+     if (ptr == nullptr) break;
+     if (ctx->LastTag() != 1) break;  // Ended on terminating tag
+   }
+-  table -= 1;
+-  if (ABSL_PREDICT_FALSE(table->has_post_loop_handler)) {
++  if (ABSL_PREDICT_FALSE(table->data->has_post_loop_handler)) {
+     return table->post_loop_handler(msg, ptr, ctx);
+   }
+   if (ABSL_PREDICT_FALSE(PerformDebugChecks() && ptr == nullptr)) {
+diff --git a/src/google/protobuf/generated_message_tctable_lite.cc b/src/google/protobuf/generated_message_tctable_lite.cc
+index 5eecf2c56e8f6..93bf017275702 100644
+--- a/src/google/protobuf/generated_message_tctable_lite.cc
++++ b/src/google/protobuf/generated_message_tctable_lite.cc
+@@ -83,6 +83,14 @@ const char* TcParser::GenericFallbackLite(PROTOBUF_TC_PARAM_DECL) {
+ 
+ namespace {
+ 
++// Use 2 entries so field_entries ends at a 4-mod-8 offset (68), catching any
++// unexpected 8-byte alignment padding before field_names as well.
++using TcParseTableDataLayoutCheck = TcParseTableData<1, 2, 1>;
++static_assert(offsetof(TcParseTableDataLayoutCheck, field_names) ==
++                  offsetof(TcParseTableDataLayoutCheck, field_entries) +
++                      2 * sizeof(FieldEntry),
++              "Field names must immediately follow field_entries.");
++
+ bool ReadHas(const FieldEntry& entry, const MessageLite* msg) {
+   auto has_idx = static_cast<uint32_t>(entry.has_idx);
+   const auto& hasblock = TcParser::RefAt<const uint32_t>(msg, has_idx / 32 * 4);
+@@ -100,7 +108,7 @@ PROTOBUF_ALWAYS_INLINE void SetCachedHasBit(uint64_t& cached_hasbits,
+ absl::Status TcParser::VerifyHasBitConsistency(const MessageLite* msg,
+                                                const TcParseTableBase* table) {
+   namespace fl = internal::field_layout;
+-  if (table->has_bits_offset == 0) {
++  if (table->data->has_bits_offset == 0) {
+     // Nothing to check
+     return absl::OkStatus();
+   }
+@@ -365,7 +373,7 @@ const TcParseTableBase::FieldEntry* TcParser::FindFieldEntry(
+   uint32_t adj_fnum = field_num - fstart;
+ 
+   if (ABSL_PREDICT_TRUE(adj_fnum < 32)) {
+-    uint32_t skipmap = table->skipmap32;
++    uint32_t skipmap = table->data->skipmap32;
+     uint32_t skipbit = 1 << adj_fnum;
+     if (ABSL_PREDICT_FALSE(skipmap & skipbit)) return nullptr;
+     skipmap &= skipbit - 1;
+@@ -438,14 +446,14 @@ static absl::string_view FindName(const char* name_data, size_t entries,
+ }
+ 
+ absl::string_view TcParser::MessageName(const TcParseTableBase* table) {
+-  return FindName(table->name_data(), table->num_field_entries + 1, 0);
++  return FindName(table->name_data(), table->data->num_field_entries + 1, 0);
+ }
+ 
+ absl::string_view TcParser::FieldName(const TcParseTableBase* table,
+                                       const FieldEntry* field_entry) {
+   const FieldEntry* const field_entries = table->field_entries_begin();
+   auto field_index = static_cast<size_t>(field_entry - field_entries);
+-  return FindName(table->name_data(), table->num_field_entries + 1,
++  return FindName(table->name_data(), table->data->num_field_entries + 1,
+                   field_index + 1);
+ }
+ 
+@@ -466,7 +474,7 @@ int TcParser::FieldNumber(const TcParseTableBase* table,
+     }
+     return absl::nullopt;
+   };
+-  if (auto number = visit_bitmap(~table->skipmap32, 1)) {
++  if (auto number = visit_bitmap(~table->data->skipmap32, 1)) {
+     return *number;
+   }
+ 
+@@ -544,9 +552,9 @@ PROTOBUF_ALWAYS_INLINE const char* TcParser::MiniParse(PROTOBUF_TC_PARAM_DECL) {
+ 
+   // The handler may need the tag and the entry to resolve fallback logic. Both
+   // of these are 32 bits, so pack them into (the 64-bit) `data`. Since we can't
+-  // pack the entry pointer itself, just pack its offset from `table`.
++  // pack the entry pointer itself, just pack its offset from `table->data`.
+   uint64_t entry_offset = reinterpret_cast<const char*>(entry) -
+-                          reinterpret_cast<const char*>(table);
++                          reinterpret_cast<const char*>(table->data);
+   data.data = entry_offset << 32 | tag;
+ 
+   using field_layout::FieldKind;
+@@ -2056,7 +2064,7 @@ void* TcParser::MaybeGetSplitBase(MessageLite* msg, const bool is_split,
+ 
+ template <bool is_split>
+ PROTOBUF_NOINLINE const char* TcParser::MpFixed(PROTOBUF_TC_PARAM_DECL) {
+-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
++  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
+   const uint16_t type_card = entry.type_card;
+   const uint16_t card = type_card & field_layout::kFcMask;
+ 
+@@ -2099,7 +2107,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpFixed(PROTOBUF_TC_PARAM_DECL) {
+ template <bool is_split>
+ PROTOBUF_NOINLINE const char* TcParser::MpRepeatedFixed(
+     PROTOBUF_TC_PARAM_DECL) {
+-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
++  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
+   const uint32_t decoded_tag = data.tag();
+   const uint32_t decoded_wiretype = decoded_tag & 7;
+ 
+@@ -2160,7 +2168,7 @@ error:
+ 
+ template <bool is_split>
+ PROTOBUF_NOINLINE const char* TcParser::MpPackedFixed(PROTOBUF_TC_PARAM_DECL) {
+-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
++  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
+   const uint16_t type_card = entry.type_card;
+   const uint32_t decoded_wiretype = data.tag() & 7;
+ 
+@@ -2193,7 +2201,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpPackedFixed(PROTOBUF_TC_PARAM_DECL) {
+ 
+ template <bool is_split>
+ PROTOBUF_NOINLINE const char* TcParser::MpVarint(PROTOBUF_TC_PARAM_DECL) {
+-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
++  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
+   const uint16_t type_card = entry.type_card;
+   const uint16_t card = type_card & field_layout::kFcMask;
+ 
+@@ -2258,7 +2266,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpVarint(PROTOBUF_TC_PARAM_DECL) {
+ 
+ template <bool is_split, typename FieldType, uint16_t xform_val_in>
+ const char* TcParser::MpRepeatedVarintT(PROTOBUF_TC_PARAM_DECL) {
+-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
++  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
+   const uint32_t decoded_tag = data.tag();
+   // For is_split we ignore the incoming xform_val and read it from entry to
+   // reduce duplication for the uncommon paths.
+@@ -2308,7 +2316,7 @@ error:
+ template <bool is_split>
+ PROTOBUF_NOINLINE const char* TcParser::MpRepeatedVarint(
+     PROTOBUF_TC_PARAM_DECL) {
+-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
++  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
+   const auto type_card = entry.type_card;
+   const uint32_t decoded_tag = data.tag();
+   const auto decoded_wiretype = decoded_tag & 7;
+@@ -2371,7 +2379,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpRepeatedVarint(
+ 
+ template <bool is_split, typename FieldType, uint16_t xform_val_in>
+ const char* TcParser::MpPackedVarintT(PROTOBUF_TC_PARAM_DECL) {
+-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
++  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
+   // For is_split we ignore the incoming xform_val and read it from entry to
+   // reduce duplication for the uncommon paths.
+   const uint16_t xform_val =
+@@ -2408,7 +2416,7 @@ const char* TcParser::MpPackedVarintT(PROTOBUF_TC_PARAM_DECL) {
+ 
+ template <bool is_split>
+ PROTOBUF_NOINLINE const char* TcParser::MpPackedVarint(PROTOBUF_TC_PARAM_DECL) {
+-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
++  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
+   const auto type_card = entry.type_card;
+   const auto decoded_wiretype = data.tag() & 7;
+ 
+@@ -2494,7 +2502,7 @@ bool TcParser::MpVerifyUtf8(const absl::Cord& wire_bytes,
+ 
+ template <bool is_split>
+ PROTOBUF_NOINLINE const char* TcParser::MpString(PROTOBUF_TC_PARAM_DECL) {
+-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
++  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
+   const uint16_t type_card = entry.type_card;
+   const uint16_t card = type_card & field_layout::kFcMask;
+   const uint32_t decoded_wiretype = data.tag() & 7;
+@@ -2611,7 +2619,7 @@ PROTOBUF_ALWAYS_INLINE std::string* TcParser::ParseRepeatedStringOnce(
+ template <bool is_split>
+ PROTOBUF_NOINLINE const char* TcParser::MpRepeatedString(
+     PROTOBUF_TC_PARAM_DECL) {
+-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
++  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
+   const uint16_t type_card = entry.type_card;
+   const uint32_t decoded_tag = data.tag();
+   const uint32_t decoded_wiretype = decoded_tag & 7;
+@@ -2668,7 +2676,7 @@ error:
+ 
+ template <bool is_split>
+ PROTOBUF_NOINLINE const char* TcParser::MpMessage(PROTOBUF_TC_PARAM_DECL) {
+-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
++  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
+   const uint16_t type_card = entry.type_card;
+   const uint16_t card = type_card & field_layout::kFcMask;
+ 
+@@ -2741,7 +2749,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpMessage(PROTOBUF_TC_PARAM_DECL) {
+ 
+ template <bool is_split, bool is_group>
+ const char* TcParser::MpRepeatedMessageOrGroup(PROTOBUF_TC_PARAM_DECL) {
+-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
++  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
+   const uint16_t type_card = entry.type_card;
+   ABSL_DCHECK_EQ(type_card & field_layout::kFcMask,
+                  static_cast<uint16_t>(field_layout::kFcRepeated));
+@@ -2986,7 +2994,7 @@ const char* TcParser::ParseOneMapEntry(
+ 
+ template <bool is_split>
+ PROTOBUF_NOINLINE const char* TcParser::MpMap(PROTOBUF_TC_PARAM_DECL) {
+-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
++  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
+   // `aux[0]` points into a MapAuxInfo.
+   // If we have a message mapped_type aux[1] points into a `ClassData*`.
+   // If we have a validated enum mapped_type aux[1] point into a
+diff --git a/src/google/protobuf/implicit_weak_message.cc b/src/google/protobuf/implicit_weak_message.cc
+index ce141847d9c87..e4a675ba70e08 100644
+--- a/src/google/protobuf/implicit_weak_message.cc
++++ b/src/google/protobuf/implicit_weak_message.cc
+@@ -30,12 +30,17 @@ namespace google {
+ namespace protobuf {
+ namespace internal {
+ 
++namespace {
++constexpr TcParseTableData<0> kImplicitWeakParseTableData =
++    CreateStubTcParseTableData(TcParseFunction::kImplicitWeakParse,
++                               TcParseFunction::kDiscardEverythingFallback);
++}  // namespace
++
+ class ImplicitWeakPrivateAccess {
+  public:
+   static constexpr auto GenerateParseTable(const ClassData* class_data) {
+-    return CreateStubTcParseTable(TcParseFunction::kImplicitWeakParse,
+-                                  TcParseFunction::kDiscardEverythingFallback,
+-                                  class_data);
++    return TcParseTable<0>{
++        {&kImplicitWeakParseTableData.header, class_data, nullptr}};
+   }
+ 
+   static PROTOBUF_CC const char* Parse(ImplicitWeakMessage* msg,
+diff --git a/src/google/protobuf/private_access.cc b/src/google/protobuf/private_access.cc
+index 288527802a9eb..f9d58e506deb6 100644
+--- a/src/google/protobuf/private_access.cc
++++ b/src/google/protobuf/private_access.cc
+@@ -9,16 +9,16 @@ namespace internal {
+ 
+ ExtensionSet* PrivateAccess::GetExtensionSet(MessageLite& msg) {
+   auto* tc_table = msg.GetTcParseTable();
+-  if (tc_table->extension_offset == 0) return nullptr;
++  if (tc_table->data->extension_offset == 0) return nullptr;
+   return reinterpret_cast<ExtensionSet*>(reinterpret_cast<char*>(&msg) +
+-                                         tc_table->extension_offset);
++                                         tc_table->data->extension_offset);
+ }
+ 
+ const ExtensionSet* PrivateAccess::GetExtensionSet(const MessageLite& msg) {
+   auto* tc_table = msg.GetTcParseTable();
+-  if (tc_table->extension_offset == 0) return nullptr;
++  if (tc_table->data->extension_offset == 0) return nullptr;
+   return reinterpret_cast<const ExtensionSet*>(
+-      reinterpret_cast<const char*>(&msg) + tc_table->extension_offset);
++      reinterpret_cast<const char*>(&msg) + tc_table->data->extension_offset);
+ }
+ 
+ }  // namespace internal
+diff --git a/src/google/protobuf/private_access.h b/src/google/protobuf/private_access.h
+index 0005919cb1271..4a88eb8951604 100644
+--- a/src/google/protobuf/private_access.h
++++ b/src/google/protobuf/private_access.h
+@@ -53,6 +53,11 @@ struct PrivateAccess {
+     return T::_Internal::GenerateClassData();
+   }
+ 
++  template <typename T>
++  static constexpr auto GenerateParseTableData() {
++    return T::_Internal::GenerateParseTableData();
++  }
++
+   template <typename T>
+   static constexpr auto GenerateParseTable(
+       const ::google::protobuf::internal::ClassData* class_data) {

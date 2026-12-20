@@ -47,6 +47,7 @@ class CppFileOptions::_Internal {
   static constexpr ::int32_t kHasBitsOffset =
       8 * PROTOBUF_FIELD_OFFSET(CppFileOptions, _impl_._has_bits_);
 
+  static constexpr auto GenerateParseTableData();
   static constexpr CppFileOptions::ParseTableT_ GenerateParseTable(
       const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL class_data);
   static constexpr auto GenerateClassData();
@@ -57,20 +58,20 @@ class CppFileOptions::_Internal {
   static constexpr auto NewImpl();
 };
 
-constexpr CppFileOptions::ParseTableT_ CppFileOptions::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
-  return ParseTableT_{
+constexpr auto CppFileOptions::_Internal::GenerateParseTableData() {
+  using ParseTableDataT_ =
+      ::google::protobuf::internal::TcParseTableData<0, 1,
+                              40, 2>;
+  return ParseTableDataT_{
     {
       PROTOBUF_FIELD_OFFSET(CppFileOptions, _impl_._has_bits_),
       0, // no _extensions_
       1, 0,  // max_field_number, fast_idx_mask
-      offsetof(ParseTableT_, field_lookup_table),
+      offsetof(ParseTableDataT_, field_lookup_table),
       4294967294,  // skipmap
-      offsetof(ParseTableT_, field_entries),
+      offsetof(ParseTableDataT_, field_entries),
       1,  // num_field_entries
-      0,  // num_aux_entries
-      offsetof(ParseTableT_, field_names),  // no aux_entries
-      class_data,
-      nullptr,  // post_loop_handler
+      false,  // has_post_loop_handler
       ::_pbi::TcParseFunction::kMpUnknownFields,  // fallback
     }, {{
       // string namespace = 1;
@@ -83,12 +84,20 @@ constexpr CppFileOptions::ParseTableT_ CppFileOptions::_Internal::GenerateParseT
       // string namespace = 1;
       {PROTOBUF_FIELD_OFFSET(CppFileOptions, _impl_.namespace__), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
     }},
-    // no aux_entries
     {{
       "\26\11\0\0\0\0\0\0"
       "pb.file.CppFileOptions"
       "namespace"
     }},
+  };
+}
+namespace {
+constexpr auto kCppFileOptions_globals_table_data_ =
+    ::_pbi::PrivateAccess::GenerateParseTableData<CppFileOptions>();
+}  // namespace
+constexpr CppFileOptions::ParseTableT_ CppFileOptions::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
+  return ParseTableT_{
+    {&kCppFileOptions_globals_table_data_.header, class_data, nullptr}
   };
 }
 

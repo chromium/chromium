@@ -1519,6 +1519,7 @@ void MessageGenerator::GenerateMapEntryClassDefinition(io::Printer* p) {
          public:
           $has_bit$;
 
+          static constexpr auto GenerateParseTableData();
           static constexpr $Msg$::ParseTableT_ GenerateParseTable(
               const $pbi$::ClassData* $nonnull$ class_data);
           static constexpr auto GenerateClassData();
@@ -5532,6 +5533,7 @@ void MessageGenerator::GenerateSourceDefaultInstance(io::Printer* p) {
             $required$;
             $split$;
 
+            static constexpr auto GenerateParseTableData();
             static constexpr $Msg$::ParseTableT_ GenerateParseTable(
                 const $pbi$::ClassData* $nonnull$ class_data);
             static constexpr auto GenerateClassData();

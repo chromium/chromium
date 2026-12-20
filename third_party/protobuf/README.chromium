@@ -509,3 +509,22 @@ Description of the patches:
   function pointer and `SingularVarintNoZag1`) and
   `compiler/csharp/c_sharp_features.pb.{h,cc}` (pre-generated C# compiler
   feature proto). Tracked in https://crbug.com/589761642.
+
+- 0077-split-tc-parse-table-rodata.patch
+
+  Splits `TcParseTable` into a relocation-free `TcParseTableData` (emitted as
+  an internal-linkage `constexpr` `k*_globals_table_data_` in `.rodata` via
+  `PrivateAccess::GenerateParseTableData`, holding the 24-byte integer header,
+  `fast_entries`, `field_lookup_table`, `field_entries`, and `field_names`)
+  and a minimal pointer-bearing `TcParseTable` (`_table` inside `*_globals_` in
+  `.data.rel.ro`, holding `data`, `class_data`, `post_loop_handler`, and
+  trailing `aux_entries`). Drops `num_aux_entries` and `aux_offset` (since
+  `aux_entries` immediately follows `TcParseTableBase` and `name_data()` is
+  computed from `field_entries_offset + num_field_entries *
+  sizeof(FieldEntry)`), shrinking the integer header from 32 B to 24 B while
+  keeping `max_field_number` and the upstream field order. See step 4 above
+  for the two-stage `protoc` bootstrap procedure required on upstream rolls.
+  Unbuilt upstream files (`dynamic_message_unittest.cc`,
+  `generated_message_tctable_lite_test.cc`, and
+  `compiler/csharp/c_sharp_features.pb.{h,cc}`) remain unpatched. Tracked in
+  https://crbug.com/589761642.

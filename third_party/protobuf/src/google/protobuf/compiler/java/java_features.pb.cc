@@ -45,6 +45,7 @@ namespace pb {
 class JavaFeatures_NestInFileClassFeature::_Internal {
  public:
 
+  static constexpr auto GenerateParseTableData();
   static constexpr JavaFeatures_NestInFileClassFeature::ParseTableT_ GenerateParseTable(
       const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL class_data);
   static constexpr auto GenerateClassData();
@@ -55,29 +56,38 @@ class JavaFeatures_NestInFileClassFeature::_Internal {
   static constexpr auto NewImpl();
 };
 
-constexpr JavaFeatures_NestInFileClassFeature::ParseTableT_ JavaFeatures_NestInFileClassFeature::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
-  return ParseTableT_{
+constexpr auto JavaFeatures_NestInFileClassFeature::_Internal::GenerateParseTableData() {
+  using ParseTableDataT_ =
+      ::google::protobuf::internal::TcParseTableData<0, 0,
+                              0, 2>;
+  return ParseTableDataT_{
     {
       PROTOBUF_FIELD_OFFSET(JavaFeatures_NestInFileClassFeature,
                             _impl_._cached_size_),  // no hasbits
       0, // no _extensions_
       0, 0,  // max_field_number, fast_idx_mask
-      offsetof(ParseTableT_, field_lookup_table),
+      offsetof(ParseTableDataT_, field_lookup_table),
       4294967295,  // skipmap
-      offsetof(ParseTableT_, field_names),  // no field_entries
+      offsetof(ParseTableDataT_, field_names),  // no field_entries
       0,  // num_field_entries
-      0,  // num_aux_entries
-      offsetof(ParseTableT_, field_names),  // no aux_entries
-      class_data,
-      nullptr,  // post_loop_handler
+      false,  // has_post_loop_handler
       ::_pbi::TcParseFunction::kMpUnknownFields,  // fallback
     }, {{
       {::_pbi::TcParseFunction::kNone, {}},
     }}, {{
       65535, 65535
-    }}, // no field_entries, or aux_entries
+    }}, // no field_entries
     {{
     }},
+  };
+}
+namespace {
+constexpr auto kJavaFeatures_NestInFileClassFeature_globals_table_data_ =
+    ::_pbi::PrivateAccess::GenerateParseTableData<JavaFeatures_NestInFileClassFeature>();
+}  // namespace
+constexpr JavaFeatures_NestInFileClassFeature::ParseTableT_ JavaFeatures_NestInFileClassFeature::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
+  return ParseTableT_{
+    {&kJavaFeatures_NestInFileClassFeature_globals_table_data_.header, class_data, nullptr}
   };
 }
 
@@ -138,6 +148,7 @@ class JavaFeatures::_Internal {
   static constexpr ::int32_t kHasBitsOffset =
       8 * PROTOBUF_FIELD_OFFSET(JavaFeatures, _impl_._has_bits_);
 
+  static constexpr auto GenerateParseTableData();
   static constexpr JavaFeatures::ParseTableT_ GenerateParseTable(
       const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL class_data);
   static constexpr auto GenerateClassData();
@@ -148,20 +159,20 @@ class JavaFeatures::_Internal {
   static constexpr auto NewImpl();
 };
 
-constexpr JavaFeatures::ParseTableT_ JavaFeatures::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
-  return ParseTableT_{
+constexpr auto JavaFeatures::_Internal::GenerateParseTableData() {
+  using ParseTableDataT_ =
+      ::google::protobuf::internal::TcParseTableData<3, 5,
+                              0, 2>;
+  return ParseTableDataT_{
     {
       PROTOBUF_FIELD_OFFSET(JavaFeatures, _impl_._has_bits_),
       0, // no _extensions_
       5, 56,  // max_field_number, fast_idx_mask
-      offsetof(ParseTableT_, field_lookup_table),
+      offsetof(ParseTableDataT_, field_lookup_table),
       4294967264,  // skipmap
-      offsetof(ParseTableT_, field_entries),
+      offsetof(ParseTableDataT_, field_entries),
       5,  // num_field_entries
-      2,  // num_aux_entries
-      offsetof(ParseTableT_, aux_entries),
-      class_data,
-      nullptr,  // post_loop_handler
+      false,  // has_post_loop_handler
       ::_pbi::TcParseFunction::kMpUnknownFields,  // fallback
     }, {{
       {::_pbi::TcParseFunction::kNone, {}},
@@ -202,11 +213,19 @@ constexpr JavaFeatures::ParseTableT_ JavaFeatures::_Internal::GenerateParseTable
       {PROTOBUF_FIELD_OFFSET(JavaFeatures, _impl_.nest_in_file_class_), _Internal::kHasBitsOffset + 4, 1, (0 | ::_fl::kFcOptional | ::_fl::kEnumRange)},
     }},
     {{
-        {0, 2},
-        {0, 3},
     }},
-    {{
-    }},
+  };
+}
+namespace {
+constexpr auto kJavaFeatures_globals_table_data_ =
+    ::_pbi::PrivateAccess::GenerateParseTableData<JavaFeatures>();
+}  // namespace
+constexpr JavaFeatures::ParseTableT_ JavaFeatures::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
+  return ParseTableT_{
+    {&kJavaFeatures_globals_table_data_.header, class_data, nullptr}, {{
+      {0, 2},
+      {0, 3},
+    }}
   };
 }
 

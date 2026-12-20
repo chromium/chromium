@@ -377,10 +377,7 @@ class PROTOBUF_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED CppFeatures final :
   // @@protoc_insertion_point(class_scope:pb.CppFeatures)
  private:
   class _Internal;
-  using ParseTableT_ =
-      ::google::protobuf::internal::TcParseTable<2, 4,
-                          2, 0,
-                          2>;
+  using ParseTableT_ = ::google::protobuf::internal::TcParseTable<2>;
 
   friend class ::google::protobuf::MessageLite;
   friend class ::google::protobuf::Arena;

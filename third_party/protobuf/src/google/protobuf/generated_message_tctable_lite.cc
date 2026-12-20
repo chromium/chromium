@@ -83,6 +83,14 @@ const char* TcParser::GenericFallbackLite(PROTOBUF_TC_PARAM_DECL) {
 
 namespace {
 
+// Use 2 entries so field_entries ends at a 4-mod-8 offset (68), catching any
+// unexpected 8-byte alignment padding before field_names as well.
+using TcParseTableDataLayoutCheck = TcParseTableData<1, 2, 1>;
+static_assert(offsetof(TcParseTableDataLayoutCheck, field_names) ==
+                  offsetof(TcParseTableDataLayoutCheck, field_entries) +
+                      2 * sizeof(FieldEntry),
+              "Field names must immediately follow field_entries.");
+
 bool ReadHas(const FieldEntry& entry, const MessageLite* msg) {
   auto has_idx = static_cast<uint32_t>(entry.has_idx);
   const auto& hasblock = TcParser::RefAt<const uint32_t>(msg, has_idx / 32 * 4);
@@ -100,7 +108,7 @@ PROTOBUF_ALWAYS_INLINE void SetCachedHasBit(uint64_t& cached_hasbits,
 absl::Status TcParser::VerifyHasBitConsistency(const MessageLite* msg,
                                                const TcParseTableBase* table) {
   namespace fl = internal::field_layout;
-  if (table->has_bits_offset == 0) {
+  if (table->data->has_bits_offset == 0) {
     // Nothing to check
     return absl::OkStatus();
   }
@@ -365,7 +373,7 @@ const TcParseTableBase::FieldEntry* TcParser::FindFieldEntry(
   uint32_t adj_fnum = field_num - fstart;
 
   if (ABSL_PREDICT_TRUE(adj_fnum < 32)) {
-    uint32_t skipmap = table->skipmap32;
+    uint32_t skipmap = table->data->skipmap32;
     uint32_t skipbit = 1 << adj_fnum;
     if (ABSL_PREDICT_FALSE(skipmap & skipbit)) return nullptr;
     skipmap &= skipbit - 1;
@@ -438,14 +446,14 @@ static absl::string_view FindName(const char* name_data, size_t entries,
 }
 
 absl::string_view TcParser::MessageName(const TcParseTableBase* table) {
-  return FindName(table->name_data(), table->num_field_entries + 1, 0);
+  return FindName(table->name_data(), table->data->num_field_entries + 1, 0);
 }
 
 absl::string_view TcParser::FieldName(const TcParseTableBase* table,
                                       const FieldEntry* field_entry) {
   const FieldEntry* const field_entries = table->field_entries_begin();
   auto field_index = static_cast<size_t>(field_entry - field_entries);
-  return FindName(table->name_data(), table->num_field_entries + 1,
+  return FindName(table->name_data(), table->data->num_field_entries + 1,
                   field_index + 1);
 }
 
@@ -466,7 +474,7 @@ int TcParser::FieldNumber(const TcParseTableBase* table,
     }
     return absl::nullopt;
   };
-  if (auto number = visit_bitmap(~table->skipmap32, 1)) {
+  if (auto number = visit_bitmap(~table->data->skipmap32, 1)) {
     return *number;
   }
 
@@ -544,9 +552,9 @@ PROTOBUF_ALWAYS_INLINE const char* TcParser::MiniParse(PROTOBUF_TC_PARAM_DECL) {
 
   // The handler may need the tag and the entry to resolve fallback logic. Both
   // of these are 32 bits, so pack them into (the 64-bit) `data`. Since we can't
-  // pack the entry pointer itself, just pack its offset from `table`.
+  // pack the entry pointer itself, just pack its offset from `table->data`.
   uint64_t entry_offset = reinterpret_cast<const char*>(entry) -
-                          reinterpret_cast<const char*>(table);
+                          reinterpret_cast<const char*>(table->data);
   data.data = entry_offset << 32 | tag;
 
   using field_layout::FieldKind;
@@ -2056,7 +2064,7 @@ void* TcParser::MaybeGetSplitBase(MessageLite* msg, const bool is_split,
 
 template <bool is_split>
 PROTOBUF_NOINLINE const char* TcParser::MpFixed(PROTOBUF_TC_PARAM_DECL) {
-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
+  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
   const uint16_t type_card = entry.type_card;
   const uint16_t card = type_card & field_layout::kFcMask;
 
@@ -2099,7 +2107,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpFixed(PROTOBUF_TC_PARAM_DECL) {
 template <bool is_split>
 PROTOBUF_NOINLINE const char* TcParser::MpRepeatedFixed(
     PROTOBUF_TC_PARAM_DECL) {
-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
+  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
   const uint32_t decoded_tag = data.tag();
   const uint32_t decoded_wiretype = decoded_tag & 7;
 
@@ -2160,7 +2168,7 @@ error:
 
 template <bool is_split>
 PROTOBUF_NOINLINE const char* TcParser::MpPackedFixed(PROTOBUF_TC_PARAM_DECL) {
-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
+  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
   const uint16_t type_card = entry.type_card;
   const uint32_t decoded_wiretype = data.tag() & 7;
 
@@ -2193,7 +2201,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpPackedFixed(PROTOBUF_TC_PARAM_DECL) {
 
 template <bool is_split>
 PROTOBUF_NOINLINE const char* TcParser::MpVarint(PROTOBUF_TC_PARAM_DECL) {
-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
+  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
   const uint16_t type_card = entry.type_card;
   const uint16_t card = type_card & field_layout::kFcMask;
 
@@ -2258,7 +2266,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpVarint(PROTOBUF_TC_PARAM_DECL) {
 
 template <bool is_split, typename FieldType, uint16_t xform_val_in>
 const char* TcParser::MpRepeatedVarintT(PROTOBUF_TC_PARAM_DECL) {
-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
+  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
   const uint32_t decoded_tag = data.tag();
   // For is_split we ignore the incoming xform_val and read it from entry to
   // reduce duplication for the uncommon paths.
@@ -2308,7 +2316,7 @@ error:
 template <bool is_split>
 PROTOBUF_NOINLINE const char* TcParser::MpRepeatedVarint(
     PROTOBUF_TC_PARAM_DECL) {
-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
+  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
   const auto type_card = entry.type_card;
   const uint32_t decoded_tag = data.tag();
   const auto decoded_wiretype = decoded_tag & 7;
@@ -2371,7 +2379,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpRepeatedVarint(
 
 template <bool is_split, typename FieldType, uint16_t xform_val_in>
 const char* TcParser::MpPackedVarintT(PROTOBUF_TC_PARAM_DECL) {
-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
+  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
   // For is_split we ignore the incoming xform_val and read it from entry to
   // reduce duplication for the uncommon paths.
   const uint16_t xform_val =
@@ -2408,7 +2416,7 @@ const char* TcParser::MpPackedVarintT(PROTOBUF_TC_PARAM_DECL) {
 
 template <bool is_split>
 PROTOBUF_NOINLINE const char* TcParser::MpPackedVarint(PROTOBUF_TC_PARAM_DECL) {
-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
+  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
   const auto type_card = entry.type_card;
   const auto decoded_wiretype = data.tag() & 7;
 
@@ -2494,7 +2502,7 @@ bool TcParser::MpVerifyUtf8(const absl::Cord& wire_bytes,
 
 template <bool is_split>
 PROTOBUF_NOINLINE const char* TcParser::MpString(PROTOBUF_TC_PARAM_DECL) {
-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
+  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
   const uint16_t type_card = entry.type_card;
   const uint16_t card = type_card & field_layout::kFcMask;
   const uint32_t decoded_wiretype = data.tag() & 7;
@@ -2611,7 +2619,7 @@ PROTOBUF_ALWAYS_INLINE std::string* TcParser::ParseRepeatedStringOnce(
 template <bool is_split>
 PROTOBUF_NOINLINE const char* TcParser::MpRepeatedString(
     PROTOBUF_TC_PARAM_DECL) {
-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
+  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
   const uint16_t type_card = entry.type_card;
   const uint32_t decoded_tag = data.tag();
   const uint32_t decoded_wiretype = decoded_tag & 7;
@@ -2668,7 +2676,7 @@ error:
 
 template <bool is_split>
 PROTOBUF_NOINLINE const char* TcParser::MpMessage(PROTOBUF_TC_PARAM_DECL) {
-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
+  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
   const uint16_t type_card = entry.type_card;
   const uint16_t card = type_card & field_layout::kFcMask;
 
@@ -2741,7 +2749,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpMessage(PROTOBUF_TC_PARAM_DECL) {
 
 template <bool is_split, bool is_group>
 const char* TcParser::MpRepeatedMessageOrGroup(PROTOBUF_TC_PARAM_DECL) {
-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
+  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
   const uint16_t type_card = entry.type_card;
   ABSL_DCHECK_EQ(type_card & field_layout::kFcMask,
                  static_cast<uint16_t>(field_layout::kFcRepeated));
@@ -2986,7 +2994,7 @@ const char* TcParser::ParseOneMapEntry(
 
 template <bool is_split>
 PROTOBUF_NOINLINE const char* TcParser::MpMap(PROTOBUF_TC_PARAM_DECL) {
-  const auto& entry = RefAt<FieldEntry>(table, data.entry_offset());
+  const auto& entry = RefAt<FieldEntry>(table->data, data.entry_offset());
   // `aux[0]` points into a MapAuxInfo.
   // If we have a message mapped_type aux[1] points into a `ClassData*`.
   // If we have a validated enum mapped_type aux[1] point into a
