@@ -543,11 +543,14 @@ interface Agent {
   static Promise<AgentOriginSettings> setOriginSettings(
       AgentOriginSettings settings);
 
-  // Returns the current list of origins the active task in
-  // <code>conversationId</code> is allowed to navigate to (combining
-  // enterprise policy, profile-wide user always-allowed settings, active task
-  // grants, and per-agent always-allowed settings, minus any disallowed
-  // origins), along with who granted each permission.
+  // Returns the list of origins the task in <code>conversationId</code> is
+  // allowed to navigate to (combining enterprise policy, profile-wide user
+  // always-allowed settings, task-scoped grants, and per-agent always-allowed
+  // settings, minus any disallowed origins), along with who granted each
+  // permission. While a task is active, returns live origins; after
+  // <code>stopTask()</code>, returns the in-memory snapshot captured when the
+  // most recent task stopped (retained for the browser session alongside
+  // conversation state until a new task starts in the conversation).
   // TODO(crbug.com/593046030): Decide before launch whether this getter should
   // only return origins this task requested or was granted instead of exposing
   // the shared profile-wide always-allowed list across agents or revealing
@@ -555,7 +558,8 @@ interface Agent {
   // entries (and align prompt skipping in startTask/setTaskPermissions with
   // that decision).
   // |conversationId|: Identifies the conversation. Must be non-empty, at most
-  // 256 characters, and match an existing conversation with an active task.
+  // 256 characters, and match an existing conversation with an active or
+  // previously stopped task.
   // |Returns|: Resolves with the allowed origins and their grant sources.
   // |PromiseValue|: origins
   static Promise<sequence<AllowedOrigin>> getTaskAllowedOrigins(

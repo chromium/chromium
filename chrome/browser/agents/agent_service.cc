@@ -737,6 +737,14 @@ bool AgentService::SetConversations(
     } else if (conversation.active_task) {
       conversation.done_tabs.clear();
     }
+    if (!conversation.active_task &&
+        !conversation.last_task_allowed_origins.has_value() &&
+        it != previous.end()) {
+      conversation.last_task_allowed_origins =
+          it->second->last_task_allowed_origins;
+    } else if (conversation.active_task) {
+      conversation.last_task_allowed_origins.reset();
+    }
     if (conversation.active_task) {
       PruneAllowedOriginSources(conversation.active_task->permissions);
       PruneTaskTabStates(*conversation.active_task);
@@ -873,6 +881,7 @@ bool AgentService::StartTask(const extensions::ExtensionId& extension_id,
   task.tab_states.clear();
   PruneAllowedOriginSources(task.permissions);
   conversation->done_tabs.clear();
+  conversation->last_task_allowed_origins.reset();
   conversation->active_task = std::move(task);
   SyncDoneTabSubscriptions();
 #if !BUILDFLAG(IS_ANDROID)
@@ -1116,10 +1125,18 @@ AgentService::GetTaskAllowedOrigins(const extensions::ExtensionId& extension_id,
                                     std::string_view conversation_id) const {
   const Agent::Conversation* conversation =
       GetConversation(extension_id, conversation_id);
-  if (!conversation || !conversation->active_task) {
+  if (!conversation) {
     return std::nullopt;
   }
+  if (conversation->active_task) {
+    return ComputeTaskAllowedOrigins(extension_id, *conversation->active_task);
+  }
+  return conversation->last_task_allowed_origins;
+}
 
+std::vector<AllowedOriginEntry> AgentService::ComputeTaskAllowedOrigins(
+    const extensions::ExtensionId& extension_id,
+    const Agent::Conversation::Task& task) const {
   const Profile* profile = Profile::FromBrowserContext(context_);
   const PrefService* prefs = profile ? profile->GetPrefs() : nullptr;
   const AgentOriginSettings per_agent_settings = ReadPerAgentOriginSettings(
@@ -1153,8 +1170,7 @@ AgentService::GetTaskAllowedOrigins(const extensions::ExtensionId& extension_id,
       MergeAllowedOrigin(merged, origin, OriginPermissionSource::kUser);
     }
   }
-  const Agent::Conversation::Permissions& permissions =
-      conversation->active_task->permissions;
+  const Agent::Conversation::Permissions& permissions = task.permissions;
   for (const url::Origin& origin : permissions.allowed_origins) {
     if (disallowed_set.contains(origin)) {
       continue;
@@ -1211,6 +1227,8 @@ bool AgentService::StopTask(const extensions::ExtensionId& extension_id,
     }
     persisted_done_tabs.insert(tab);
   }
+  conversation->last_task_allowed_origins =
+      ComputeTaskAllowedOrigins(extension_id, *conversation->active_task);
   conversation->active_task.reset();
   conversation->done_tabs = std::move(persisted_done_tabs);
   PruneStandaloneTabs(*conversation);

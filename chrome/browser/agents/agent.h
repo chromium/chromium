@@ -192,6 +192,10 @@ struct Agent {
     // the user activates or closes the tab or when a new task starts. Managed
     // by `AgentService`.
     base::flat_set<tabs::TabHandle> done_tabs;
+    // Snapshot of the effective allowed origins (and their grant sources)
+    // captured when this conversation's most recent task stopped via
+    // `StopTask()`, cleared when a new task starts. Managed by `AgentService`.
+    std::optional<std::vector<AllowedOriginEntry>> last_task_allowed_origins;
   };
 
   // An additional item shown in the agent's flyout menu.

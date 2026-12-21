@@ -1033,7 +1033,7 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest,
   EXPECT_EQ(
       "Conversation not found: missing.",
       CallAgentFunction(extension->id(), "getTaskAllowedOrigins", "'missing'"));
-  EXPECT_EQ("Conversation has no active task: existing.",
+  EXPECT_EQ("Conversation has no active or completed task: existing.",
             CallAgentFunction(extension->id(), "getTaskAllowedOrigins",
                               "'existing'"));
 
@@ -2493,6 +2493,96 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, GetTaskAllowedOriginsReportsSources) {
       "https://self-critic.example=agent,"
       "https://settings-user.example=user",
       result);
+}
+
+// Tests that `chrome.agent.getTaskAllowedOrigins()` rejects before any task
+// runs, returns the snapshotted origins and sources after `stopTask()` (even
+// after conversation metadata updates and subsequent settings changes), and
+// switches back to live origins when a new task starts.
+IN_PROC_BROWSER_TEST_F(AgentApiTest,
+                       GetTaskAllowedOriginsSnapshotsFinishedTask) {
+  const Extension* extension = LoadAgentExtension();
+  ASSERT_TRUE(extension);
+
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+  PrefService* prefs = profile()->GetPrefs();
+  ASSERT_NE(nullptr, prefs);
+
+  ASSERT_TRUE(agents::prefs::AddAlwaysAllowedOrigin(
+      prefs, url::Origin::Create(GURL("https://settings-user.example"))));
+  service->SetAutoApprovePermissions(true);
+
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
+    {id: 'c1', title: 'Conv', status: 'ongoing', lastActivityTime: 0}
+  ])"));
+
+  // Before any task runs, getTaskAllowedOrigins rejects.
+  EXPECT_EQ(
+      "Conversation has no active or completed task: c1.",
+      CallAgentFunction(extension->id(), "getTaskAllowedOrigins", "'c1'"));
+
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "startTask", R"(
+    'c1', {
+      title: 'Browse',
+      permissions: {allowedOrigins: ['https://auto-chrome.example']}
+    }
+  )"));
+  service->SetAutoApprovePermissions(false);
+  ASSERT_TRUE(service->GrantTaskOriginPermission(
+      extension->id(), "c1",
+      url::Origin::Create(GURL("https://self-critic.example")),
+      agents::OriginPermissionSource::kAgent));
+
+  // Stop the task, then update conversation status and mutate global settings.
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "stopTask", "'c1'"));
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
+    {id: 'c1', title: 'Conv', status: 'finished', lastActivityTime: 1000}
+  ])"));
+  agents::prefs::RemoveAlwaysAllowedOrigin(
+      prefs, url::Origin::Create(GURL("https://settings-user.example")));
+  ASSERT_TRUE(agents::prefs::AddAlwaysAllowedOrigin(
+      prefs, url::Origin::Create(GURL("https://later-settings.example"))));
+
+  // Finished task still returns the snapshot captured at stopTask().
+  const base::Value snapshot =
+      ExecuteScriptInBackgroundPage(extension->id(), R"(
+    (async () => {
+      try {
+        const origins = await chrome.agent.getTaskAllowedOrigins('c1');
+        chrome.test.sendScriptResult(
+            origins.map(entry => `${entry.origin}=${entry.grantedBy}`)
+                .join(','));
+      } catch (error) {
+        chrome.test.sendScriptResult('error:' + (error.message || error));
+      }
+    })();
+  )");
+  EXPECT_EQ(
+      "https://auto-chrome.example=chrome,"
+      "https://self-critic.example=agent,"
+      "https://settings-user.example=user",
+      snapshot);
+
+  // Starting a new task replaces the snapshot with the new task's live origins.
+  service->SetAutoApprovePermissions(true);
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "startTask", R"(
+    'c1', {title: 'Second run', permissions: {}}
+  )"));
+  const base::Value next_live =
+      ExecuteScriptInBackgroundPage(extension->id(), R"(
+    (async () => {
+      try {
+        const origins = await chrome.agent.getTaskAllowedOrigins('c1');
+        chrome.test.sendScriptResult(
+            origins.map(entry => `${entry.origin}=${entry.grantedBy}`)
+                .join(','));
+      } catch (error) {
+        chrome.test.sendScriptResult('error:' + (error.message || error));
+      }
+    })();
+  )");
+  EXPECT_EQ("https://later-settings.example=user", next_live);
 }
 
 // Tests that `chrome.agent.getOriginSettings()` and

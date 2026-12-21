@@ -2742,6 +2742,90 @@ TEST_F(AgentServiceTest, GetTaskAllowedOriginsTracksProvenanceAndPrecedence) {
   EXPECT_EQ(OriginPermissionSource::kUser, (*allowed)[0].granted_by);
 }
 
+TEST_F(AgentServiceTest, GetTaskAllowedOriginsSnapshotsOnStopTask) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  PrefService* pref_service = profile_.GetPrefs();
+  ASSERT_NE(nullptr, pref_service);
+  const extensions::ExtensionId id =
+      LoadAgentWithConversations(service, {"c1", "c2"});
+
+  // Conversations that have never run a task have no allowed-origins snapshot.
+  EXPECT_EQ(std::nullopt, service->GetTaskAllowedOrigins(id, "c1"));
+  EXPECT_EQ(std::nullopt, service->GetTaskAllowedOrigins(id, "c2"));
+
+  const url::Origin kUserOrigin =
+      url::Origin::Create(GURL("https://a-user.example"));
+  const url::Origin kAgentOrigin =
+      url::Origin::Create(GURL("https://b-agent.example"));
+  const url::Origin kSettingsOrigin =
+      url::Origin::Create(GURL("https://c-settings.example"));
+  const url::Origin kLaterSettingsOrigin =
+      url::Origin::Create(GURL("https://d-later.example"));
+
+  ASSERT_TRUE(prefs::AddAlwaysAllowedOrigin(pref_service, kSettingsOrigin));
+  Agent::Conversation::Task task;
+  task.permissions.allowed_origins = {kUserOrigin};
+  ASSERT_TRUE(service->StartTask(id, "c1", task));
+  ASSERT_TRUE(service->GrantTaskOriginPermission(
+      id, "c1", kAgentOrigin, OriginPermissionSource::kAgent));
+
+  // Stopping the task snapshots the effective allowed origins and sources.
+  ASSERT_TRUE(service->StopTask(id, "c1"));
+
+  // Subsequent changes to settings do not mutate the finished-task snapshot.
+  prefs::RemoveAlwaysAllowedOrigin(pref_service, kSettingsOrigin);
+  ASSERT_TRUE(
+      prefs::AddAlwaysAllowedOrigin(pref_service, kLaterSettingsOrigin));
+  ASSERT_TRUE(prefs::AddAlwaysDisallowedOrigin(pref_service, kUserOrigin));
+
+  std::optional<std::vector<AllowedOriginEntry>> snapshot =
+      service->GetTaskAllowedOrigins(id, "c1");
+  ASSERT_TRUE(snapshot.has_value());
+  EXPECT_THAT(
+      *snapshot,
+      testing::ElementsAre(
+          AllowedOriginEntry{kUserOrigin, OriginPermissionSource::kUser},
+          AllowedOriginEntry{kAgentOrigin, OriginPermissionSource::kAgent},
+          AllowedOriginEntry{kSettingsOrigin, OriginPermissionSource::kUser}));
+
+  // Mirroring conversation metadata via SetConversations preserves the
+  // snapshot on finished conversations.
+  Agent::Conversation updated_c1;
+  updated_c1.id = "c1";
+  updated_c1.title = u"Finished";
+  updated_c1.status = Agent::Conversation::Status::kFinished;
+  Agent::Conversation updated_c2;
+  updated_c2.id = "c2";
+  updated_c2.title = u"Second";
+  ASSERT_TRUE(service->SetConversations(id, {updated_c1, updated_c2}));
+  snapshot = service->GetTaskAllowedOrigins(id, "c1");
+  ASSERT_TRUE(snapshot.has_value());
+  EXPECT_EQ(3u, snapshot->size());
+
+  // Stopping a task with zero allowed origins snapshots an empty list rather
+  // than std::nullopt.
+  prefs::RemoveAlwaysAllowedOrigin(pref_service, kLaterSettingsOrigin);
+  ASSERT_TRUE(service->StartTask(id, "c2", Agent::Conversation::Task()));
+  ASSERT_TRUE(service->StopTask(id, "c2"));
+  std::optional<std::vector<AllowedOriginEntry>> empty_snapshot =
+      service->GetTaskAllowedOrigins(id, "c2");
+  ASSERT_TRUE(empty_snapshot.has_value());
+  EXPECT_THAT(*empty_snapshot, testing::IsEmpty());
+
+  // Starting a new task in `c1` replaces the finished-task snapshot with live
+  // origins for the new task.
+  prefs::RemoveAlwaysDisallowedOrigin(pref_service, kUserOrigin);
+  Agent::Conversation::Task next_task;
+  next_task.permissions.allowed_origins = {kLaterSettingsOrigin};
+  ASSERT_TRUE(service->StartTask(id, "c1", next_task));
+  std::optional<std::vector<AllowedOriginEntry>> live =
+      service->GetTaskAllowedOrigins(id, "c1");
+  ASSERT_TRUE(live.has_value());
+  EXPECT_THAT(*live, testing::ElementsAre(AllowedOriginEntry{
+                         kLaterSettingsOrigin, OriginPermissionSource::kUser}));
+}
+
 TEST_F(AgentServiceTest, SetTabStatesValidationAndAtomicity) {
   using Activity = Agent::Conversation::Task::TabState;
   using State = TabActivityState;

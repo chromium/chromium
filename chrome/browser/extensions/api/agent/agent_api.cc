@@ -114,6 +114,8 @@ constexpr char kConversationNotFoundError[] = "Conversation not found: *.";
 constexpr char kTaskAlreadyActiveError[] =
     "Conversation already has an active task: *.";
 constexpr char kNoActiveTaskError[] = "Conversation has no active task: *.";
+constexpr char kNoTaskAllowedOriginsError[] =
+    "Conversation has no active or completed task: *.";
 constexpr char kNavigationReviewNotFoundError[] =
     "Navigation review request not found: *.";
 constexpr char kInvalidOriginError[] = "Invalid origin: *.";
@@ -1726,7 +1728,8 @@ ExtensionFunction::ResponseAction AgentGetTaskAllowedOriginsFunction::Run() {
       context->service->GetTaskAllowedOrigins(extension_id(),
                                               context->conversation_id);
   if (!origins.has_value()) {
-    return RespondNow(Error(kNoActiveTaskError, context->conversation_id));
+    return RespondNow(
+        Error(kNoTaskAllowedOriginsError, context->conversation_id));
   }
 
   std::vector<api::agent::AllowedOrigin> api_origins;
