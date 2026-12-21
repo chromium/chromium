@@ -8990,6 +8990,3 @@ crbug.com/593964991 [ Mac ] virtual/exotic-color-space/images/yuv-decode-eligibl
 # (V8 kStackOverflowSlack DCHECK in Isolate::StackOverflow / deep HTML parser recursion).
 crbug.com/599310030 [ Debug Mac26-arm64 ] fast/parser/residual-style-hang.html [ Crash ]
 crbug.com/599310030 [ Debug Mac26-arm64 ] http/tests/xmlhttprequest/onloadstart-abort.html [ Crash ]
-
-# Mac overlay scrollbar fade-out race after scrolling back to scrollLeft = 0.
-crbug.com/571285611 [ Mac ] external/wpt/scroll-animations/responsive/repaint-after-finished.html [ Failure Pass ]
