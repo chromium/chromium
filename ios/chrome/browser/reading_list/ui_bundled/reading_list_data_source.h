@@ -8,8 +8,8 @@
 @protocol ReadingListDataSink;
 @protocol ReadingListListItem;
 
-// Data Source for the Reading List UI, providing the data sink with the data to
-// be displayed. Handle the interactions with the model.
+// Data source for the Reading List UI, providing the data sink with the data
+// to be displayed and marking entries seen on dismissal.
 @protocol ReadingListDataSource
 
 // The data sink associated with this data source.
@@ -29,16 +29,6 @@
 // Mark all entries as seen and stop sending updates to the data sink.
 - (void)dataSinkWillBeDismissed;
 
-// Set the read status of the entry associated with `item`.
-- (void)setReadStatus:(BOOL)read forItem:(id<ReadingListListItem>)item;
-
-// Removes the entry associated with `item` and logs the deletion.
-- (void)removeEntryFromItem:(id<ReadingListListItem>)item;
-
-// TODO(crbug.com/598045595): Extract mutator methods into ReadingListMutator.
-// Copies `item.entryURL` to the pasteboard.
-- (void)copyItemURL:(id<ReadingListListItem>)item;
-
 // Fills the `readArray` and `unreadArray` with the corresponding items from the
 // model. The items are sorted most recent first.
 - (void)fillReadItems:(NSMutableArray<id<ReadingListListItem>>*)readArray
@@ -47,13 +37,6 @@
 // Fetches the `faviconURL` of this `item`, notifies the data sink when
 // receiving the favicon.
 - (void)fetchFaviconForItem:(id<ReadingListListItem>)item;
-
-// Prepares the data source for batch updates. The UI is not notified for the
-// updates happenning between `-beginBatchUpdates` and `-endBatchUpdates`.
-- (void)beginBatchUpdates;
-// Notifies the data source that the batch updates are over. After calling this
-// function the UI is notified when the model changes.
-- (void)endBatchUpdates;
 
 @end
 

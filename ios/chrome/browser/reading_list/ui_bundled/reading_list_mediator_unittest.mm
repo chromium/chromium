@@ -6,6 +6,7 @@
 
 #import <memory>
 #import <optional>
+#import <string_view>
 
 #import "base/strings/sys_string_conversions.h"
 #import "base/task/sequenced_task_runner.h"
@@ -19,9 +20,11 @@
 #import "components/sync/test/test_sync_service.h"
 #import "components/url_formatter/url_formatter.h"
 #import "ios/chrome/browser/favicon/model/test_favicon_loader.h"
+#import "ios/chrome/browser/reading_list/ui_bundled/reading_list_data_sink.h"
 #import "ios/chrome/browser/reading_list/ui_bundled/reading_list_list_item_accessibility_delegate.h"
 #import "ios/chrome/browser/reading_list/ui_bundled/reading_list_list_item_custom_action_factory.h"
 #import "ios/chrome/browser/reading_list/ui_bundled/reading_list_list_item_factory.h"
+#import "ios/chrome/browser/reading_list/ui_bundled/reading_list_mutator.h"
 #import "ios/chrome/browser/reading_list/ui_bundled/reading_list_table_view_item.h"
 #import "ios/chrome/browser/shared/model/pasteboard/fake_pasteboard.h"
 #import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
@@ -33,6 +36,7 @@
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 using testing::_;
 
@@ -107,6 +111,14 @@ class ReadingListMediatorTest
   ReadingListMediatorTest& operator=(const ReadingListMediatorTest&) = delete;
 
  protected:
+  // Creates a `ReadingListTableViewItem` configured with `url`.
+  ReadingListTableViewItem* CreateItem(std::string_view url) {
+    ReadingListTableViewItem* item =
+        [[ReadingListTableViewItem alloc] initWithType:0];
+    item.entryURL = GURL(url);
+    return item;
+  }
+
   web::WebTaskEnvironment task_environment_;
   std::unique_ptr<ReadingListModelImpl> model_;
   std::unique_ptr<syncer::TestSyncService> sync_service_;
@@ -138,26 +150,107 @@ TEST_P(ReadingListMediatorTest, fillItems) {
 
 // Tests that `copyItemURL:` writes `item.entryURL` to the pasteboard service.
 TEST_P(ReadingListMediatorTest, CopyItemURLWritesToPasteboard) {
-  ReadingListTableViewItem* item =
-      [[ReadingListTableViewItem alloc] initWithType:0];
-  item.entryURL = GURL(kTestCopyURL);
+  ReadingListTableViewItem* item = CreateItem(kTestCopyURL);
 
-  [mediator_ copyItemURL:item];
+  id<ReadingListMutator> mutator = mediator_;
+  [mutator copyItemURL:item];
 
   EXPECT_EQ(GURL(kTestCopyURL), fake_pasteboard_.StoredURL());
 }
 
-// Tests that `copyItemURL:` is ignored after `-disconnect`.
-TEST_P(ReadingListMediatorTest, CopyItemURLIgnoredAfterDisconnect) {
-  ReadingListTableViewItem* item =
-      [[ReadingListTableViewItem alloc] initWithType:0];
-  item.entryURL = GURL(kTestCopyURL);
+// Tests that `ReadingListMutator` methods update the model and suppress
+// `dataSourceChanged` notifications during batch updates.
+TEST_P(ReadingListMediatorTest, MutatorUpdatesModelAndBatchesNotifications) {
+  OCMockObject<ReadingListDataSink>* mock_data_sink =
+      OCMProtocolMock(@protocol(ReadingListDataSink));
+  OCMStub([mock_data_sink dataSourceReady:mediator_]);
+  OCMReject([mock_data_sink dataSourceChanged]);
+  mediator_.dataSink = mock_data_sink;
 
+  ReadingListTableViewItem* unread_item =
+      CreateItem("http://chromium.org/unread1");
+  ReadingListTableViewItem* read_item = CreateItem("http://chromium.org/read1");
+
+  id<ReadingListMutator> mutator = mediator_;
+  [mutator beginBatchUpdates];
+  EXPECT_TRUE(model_->IsPerformingBatchUpdates());
+  [mutator setReadStatus:YES forItem:unread_item];
+  [mutator removeEntryFromItem:read_item];
+  [mutator endBatchUpdates];
+  EXPECT_FALSE(model_->IsPerformingBatchUpdates());
+
+  scoped_refptr<const ReadingListEntry> updated_entry =
+      model_->GetEntryByURL(GURL("http://chromium.org/unread1"));
+  ASSERT_TRUE(updated_entry);
+  EXPECT_TRUE(updated_entry->IsRead());
+  EXPECT_FALSE(model_->GetEntryByURL(GURL("http://chromium.org/read1")));
+  EXPECT_OCMOCK_VERIFY(mock_data_sink);
+
+  // Post-batch mutations should resume notifying the data sink.
+  OCMockObject<ReadingListDataSink>* post_batch_sink =
+      OCMProtocolMock(@protocol(ReadingListDataSink));
+  OCMStub([post_batch_sink dataSourceReady:mediator_]);
+  OCMExpect([post_batch_sink dataSourceChanged]);
+  mediator_.dataSink = post_batch_sink;
+
+  ReadingListTableViewItem* read2_item =
+      CreateItem("http://chromium.org/read2");
+  [mutator setReadStatus:NO forItem:read2_item];
+  EXPECT_OCMOCK_VERIFY(post_batch_sink);
+}
+
+// Tests that `ReadingListMutator` and `ReadingListDataSource` calls are safe
+// after `-disconnect`, including during an active batch update.
+TEST_P(ReadingListMediatorTest, MutatorAndDataSourceCallsSafeAfterDisconnect) {
+  ReadingListTableViewItem* item = CreateItem(kTestCopyURL);
+  ReadingListTableViewItem* existing_item =
+      CreateItem("http://chromium.org/unread1");
+
+  id<ReadingListMutator> mutator = mediator_;
+  constexpr size_t kExpectedUnseenSize = 3u;
+  ASSERT_EQ(kExpectedUnseenSize, model_->unseen_size());
+
+  [mutator beginBatchUpdates];
+  ASSERT_TRUE(model_->IsPerformingBatchUpdates());
   [mediator_ disconnect];
+  EXPECT_FALSE(model_->IsPerformingBatchUpdates());
   pasteboard_service_.reset();
-  [mediator_ copyItemURL:item];
+
+  OCMockObject<ReadingListDataSink>* mock_data_sink =
+      OCMProtocolMock(@protocol(ReadingListDataSink));
+  OCMReject([mock_data_sink dataSourceReady:mediator_]);
+  mediator_.dataSink = mock_data_sink;
+  mediator_.dataSink = nil;
+  [mediator_ dataSinkWillBeDismissed];
+
+  EXPECT_FALSE(mediator_.ready);
+  EXPECT_FALSE(mediator_.hasElements);
+  EXPECT_FALSE(mediator_.hasReadElements);
+  EXPECT_EQ(0u, mediator_.numberOfElements);
+  EXPECT_FALSE([mediator_ isItemRead:existing_item]);
+  NSMutableArray<id<ReadingListListItem>>* read_items = [NSMutableArray array];
+  NSMutableArray<id<ReadingListListItem>>* unread_items =
+      [NSMutableArray array];
+  [mediator_ fillReadItems:read_items unreadItems:unread_items];
+  EXPECT_EQ(0u, read_items.count);
+  EXPECT_EQ(0u, unread_items.count);
+  [mediator_ fetchFaviconForItem:existing_item];
+
+  [mutator beginBatchUpdates];
+  [mutator setReadStatus:YES forItem:existing_item];
+  [mutator removeEntryFromItem:existing_item];
+  [mutator copyItemURL:item];
+  [mutator endBatchUpdates];
 
   EXPECT_EQ(0u, fake_pasteboard_.write_count());
+  EXPECT_EQ(kExpectedUnseenSize, model_->unseen_size());
+  ASSERT_TRUE(model_->GetEntryByURL(GURL("http://chromium.org/unread1")));
+  EXPECT_FALSE(
+      model_->GetEntryByURL(GURL("http://chromium.org/unread1"))->IsRead());
+  EXPECT_OCMOCK_VERIFY(mock_data_sink);
+
+  // Destroying the model while `mediator_` is still alive must not dangle.
+  model_.reset();
 }
 
 INSTANTIATE_TEST_SUITE_P(

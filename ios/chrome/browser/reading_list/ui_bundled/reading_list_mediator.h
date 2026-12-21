@@ -9,6 +9,7 @@
 
 #import "base/memory/scoped_refptr.h"
 #import "ios/chrome/browser/reading_list/ui_bundled/reading_list_data_source.h"
+#import "ios/chrome/browser/reading_list/ui_bundled/reading_list_mutator.h"
 
 class FaviconLoader;
 class GURL;
@@ -21,7 +22,8 @@ class SyncService;
 }
 
 // Mediator between the Model and the UI.
-@interface ReadingListMediator : NSObject <ReadingListDataSource>
+@interface ReadingListMediator
+    : NSObject <ReadingListDataSource, ReadingListMutator>
 
 // Initializes the mediator. All parameters except `syncService` must be
 // non-null.

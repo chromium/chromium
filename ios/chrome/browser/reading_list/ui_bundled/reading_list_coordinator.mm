@@ -193,6 +193,7 @@
   self.tableViewController.delegate = self;
   self.tableViewController.audience = self;
   self.tableViewController.dataSource = self.mediator;
+  self.tableViewController.mutator = self.mediator;
 
   self.tableViewController.menuProvider = self;
 

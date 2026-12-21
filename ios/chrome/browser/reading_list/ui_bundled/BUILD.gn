@@ -130,6 +130,7 @@ source_set("ui") {
     "reading_list_list_view_controller_audience.h",
     "reading_list_list_view_controller_delegate.h",
     "reading_list_menu_provider.h",
+    "reading_list_mutator.h",
     "reading_list_table_view_controller.h",
     "reading_list_table_view_controller.mm",
     "reading_list_toolbar_button_commands.h",

@@ -101,12 +101,13 @@ bool EntrySorter(scoped_refptr<const ReadingListEntry> rhs,
 
 - (void)disconnect {
   _dataSink = nil;
+  _modelBridge.reset();
+  _syncObserver.reset();
+  _batchToken.reset();
   _model = nullptr;
   _itemFactory = nil;
   _faviconLoader = nullptr;
   _pasteboardService = nullptr;
-  _modelBridge.reset();
-  _syncObserver.reset();
 }
 
 - (void)dealloc {
@@ -116,6 +117,10 @@ bool EntrySorter(scoped_refptr<const ReadingListEntry> rhs,
 #pragma mark - ReadingListDataSource
 
 - (BOOL)isItemRead:(id<ReadingListListItem>)item {
+  // Ignore queries after `-disconnect` clears `_model`.
+  if (!_model) {
+    return NO;
+  }
   scoped_refptr<const ReadingListEntry> readingListEntry =
       _model->GetEntryByURL(item.entryURL);
 
@@ -127,34 +132,20 @@ bool EntrySorter(scoped_refptr<const ReadingListEntry> rhs,
 }
 
 - (void)dataSinkWillBeDismissed {
-  _model->MarkAllSeen();
+  // Skip model access after `-disconnect` clears `_model`.
+  if (_model) {
+    _model->MarkAllSeen();
+  }
   // Reset data sink to prevent further model update notifications.
   self.dataSink = nil;
 }
 
-- (void)setReadStatus:(BOOL)read forItem:(id<ReadingListListItem>)item {
-  _model->SetReadStatusIfExists(item.entryURL, read);
-}
-
-- (scoped_refptr<const ReadingListEntry>)entryWithURL:(const GURL&)URL {
-  return _model->GetEntryByURL(URL);
-}
-
-- (void)removeEntryFromItem:(id<ReadingListListItem>)item {
-  [self logDeletionOfItem:item];
-  _model->RemoveEntryByURL(item.entryURL, FROM_HERE);
-}
-
-- (void)copyItemURL:(id<ReadingListListItem>)item {
-  // Ignore copy requests after `-disconnect` clears `_pasteboardService`.
-  if (!_pasteboardService) {
-    return;
-  }
-  _pasteboardService->StoreURL(item.entryURL);
-}
-
 - (void)fillReadItems:(NSMutableArray<id<ReadingListListItem>>*)readArray
           unreadItems:(NSMutableArray<id<ReadingListListItem>>*)unreadArray {
+  // Ignore queries after `-disconnect` clears `_model`.
+  if (!_model) {
+    return;
+  }
   std::vector<scoped_refptr<const ReadingListEntry>> readEntries;
   std::vector<scoped_refptr<const ReadingListEntry>> unreadEntries;
 
@@ -193,6 +184,10 @@ bool EntrySorter(scoped_refptr<const ReadingListEntry> rhs,
 }
 
 - (void)fetchFaviconForItem:(id<ReadingListListItem>)item {
+  // Ignore async favicon fetches after `-disconnect` clears `_faviconLoader`.
+  if (!_faviconLoader) {
+    return;
+  }
   __weak id<ReadingListListItem> weakItem = item;
   __weak ReadingListMediator* weakSelf = self;
   void (^completionBlock)(FaviconAttributes* attributes, bool cached) =
@@ -211,7 +206,38 @@ bool EntrySorter(scoped_refptr<const ReadingListEntry> rhs,
       /*fallback_to_google_server=*/false, completionBlock);
 }
 
+#pragma mark - ReadingListMutator
+
+- (void)setReadStatus:(BOOL)read forItem:(id<ReadingListListItem>)item {
+  // Ignore requests after `-disconnect` clears `_model`.
+  if (!_model) {
+    return;
+  }
+  _model->SetReadStatusIfExists(item.entryURL, read);
+}
+
+- (void)removeEntryFromItem:(id<ReadingListListItem>)item {
+  // Ignore requests after `-disconnect` clears `_model`.
+  if (!_model) {
+    return;
+  }
+  [self logDeletionOfItem:item];
+  _model->RemoveEntryByURL(item.entryURL, FROM_HERE);
+}
+
+- (void)copyItemURL:(id<ReadingListListItem>)item {
+  // Ignore copy requests after `-disconnect` clears `_pasteboardService`.
+  if (!_pasteboardService) {
+    return;
+  }
+  _pasteboardService->StoreURL(item.entryURL);
+}
+
 - (void)beginBatchUpdates {
+  // Ignore requests after `-disconnect` clears `_model`.
+  if (!_model) {
+    return;
+  }
   self.shouldMonitorModel = NO;
   _batchToken = _model->BeginBatchUpdates();
 }
@@ -225,25 +251,26 @@ bool EntrySorter(scoped_refptr<const ReadingListEntry> rhs,
 
 - (void)setDataSink:(id<ReadingListDataSink>)dataSink {
   _dataSink = dataSink;
-  if (_model->loaded()) {
+  // Skip notifying the data sink after `-disconnect` clears `_model`.
+  if (_model && _model->loaded()) {
     [dataSink dataSourceReady:self];
   }
 }
 
 - (BOOL)isReady {
-  return _model->loaded();
+  return _model && _model->loaded();
 }
 
 - (BOOL)hasElements {
-  return _model->size() > 0;
+  return _model && _model->size() > 0;
 }
 
 - (BOOL)hasReadElements {
-  return _model->size() != _model->unread_size();
+  return _model && _model->size() != _model->unread_size();
 }
 
 - (size_t)numberOfElements {
-  return _model->size();
+  return _model ? _model->size() : 0;
 }
 
 #pragma mark - ReadingListModelBridgeObserver

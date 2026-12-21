@@ -31,6 +31,7 @@
 #import "ios/chrome/browser/reading_list/ui_bundled/reading_list_list_view_controller_audience.h"
 #import "ios/chrome/browser/reading_list/ui_bundled/reading_list_list_view_controller_delegate.h"
 #import "ios/chrome/browser/reading_list/ui_bundled/reading_list_menu_provider.h"
+#import "ios/chrome/browser/reading_list/ui_bundled/reading_list_mutator.h"
 #import "ios/chrome/browser/reading_list/ui_bundled/reading_list_toolbar_button_commands.h"
 #import "ios/chrome/browser/reading_list/ui_bundled/reading_list_toolbar_button_manager.h"
 #import "ios/chrome/browser/settings/ui_bundled/cells/sync_switch_item.h"
@@ -614,7 +615,7 @@ BOOL IsAllSelected(NSUInteger selected_unread_count,
 }
 
 - (void)copyItemURL:(id<ReadingListListItem>)item {
-  [self.dataSource copyItemURL:item];
+  [self.mutator copyItemURL:item];
 }
 
 #pragma mark - ReadingListToolbarButtonCommands
@@ -698,9 +699,9 @@ BOOL IsAllSelected(NSUInteger selected_unread_count,
     return;
   }
 
-  // Delete the items in the data source and exit editing mode.
+  // Delete the items in the mutator and exit editing mode.
   ReadingListListItemUpdater updater = ^(id<ReadingListListItem> item) {
-    [self.dataSource removeEntryFromItem:item];
+    [self.mutator removeEntryFromItem:item];
   };
   [self updateItemsInSection:kSectionIdentifierRead withItemUpdater:updater];
 
@@ -989,7 +990,8 @@ BOOL IsAllSelected(NSUInteger selected_unread_count,
 - (void)updateItemsInSection:(ReadingListSectionIdentifier)section
              withItemUpdater:(ReadingListListItemUpdater)updater {
   DCHECK(updater);
-  [self.dataSource beginBatchUpdates];
+  id<ReadingListMutator> mutator = self.mutator;
+  [mutator beginBatchUpdates];
   NSArray* items = [self.tableViewModel itemsInSectionWithIdentifier:section];
   // Read the objects in reverse order to keep the order (last modified first).
   for (TableViewItem* item in [items reverseObjectEnumerator]) {
@@ -999,7 +1001,7 @@ BOOL IsAllSelected(NSUInteger selected_unread_count,
       updater((id<ReadingListListItem>)item);
     }
   }
-  [self.dataSource endBatchUpdates];
+  [mutator endBatchUpdates];
 }
 
 // Applies `updater` to the items in `indexPaths`. The updates are done in
@@ -1008,7 +1010,8 @@ BOOL IsAllSelected(NSUInteger selected_unread_count,
 - (void)updateItemsAtIndexPaths:(NSArray<NSIndexPath*>*)indexPaths
                 withItemUpdater:(ReadingListListItemUpdater)updater {
   DCHECK(updater);
-  [self.dataSource beginBatchUpdates];
+  id<ReadingListMutator> mutator = self.mutator;
+  [mutator beginBatchUpdates];
   // Read the objects in reverse order to keep the order (last modified first).
   for (NSIndexPath* indexPath in [indexPaths reverseObjectEnumerator]) {
     TableViewItem* item = [self.tableViewModel itemAtIndexPath:indexPath];
@@ -1018,7 +1021,7 @@ BOOL IsAllSelected(NSUInteger selected_unread_count,
       updater((id<ReadingListListItem>)item);
     }
   }
-  [self.dataSource endBatchUpdates];
+  [mutator endBatchUpdates];
 }
 
 // Moves all the items from `fromSection` to `toSection` and removes the empty
@@ -1160,9 +1163,9 @@ BOOL IsAllSelected(NSUInteger selected_unread_count,
 - (void)deleteItemsAtIndexPaths:(NSArray<NSIndexPath*>*)indexPaths
                      endEditing:(BOOL)endEditing
             removeEmptySections:(BOOL)removeEmptySections {
-  // Delete the items in the data source and exit editing mode.
+  // Delete the items in the mutator and exit editing mode.
   ReadingListListItemUpdater updater = ^(id<ReadingListListItem> item) {
-    [self.dataSource removeEntryFromItem:item];
+    [self.mutator removeEntryFromItem:item];
   };
   [self updateItemsAtIndexPaths:indexPaths withItemUpdater:updater];
   // Update the model and table view for the deleted items.
@@ -1211,7 +1214,7 @@ BOOL IsAllSelected(NSUInteger selected_unread_count,
 
   // Mark the items as `read` and exit editing.
   ReadingListListItemUpdater updater = ^(id<ReadingListListItem> item) {
-    [self.dataSource setReadStatus:read forItem:item];
+    [self.mutator setReadStatus:read forItem:item];
   };
   NSArray* sortedIndexPaths =
       [indexPaths sortedArrayUsingSelector:@selector(compare:)];
@@ -1234,7 +1237,7 @@ BOOL IsAllSelected(NSUInteger selected_unread_count,
 
   // Mark the items as `read` and exit editing.
   ReadingListListItemUpdater updater = ^(id<ReadingListListItem> item) {
-    [self.dataSource setReadStatus:read forItem:item];
+    [self.mutator setReadStatus:read forItem:item];
   };
   [self updateItemsInSection:section withItemUpdater:updater];
 

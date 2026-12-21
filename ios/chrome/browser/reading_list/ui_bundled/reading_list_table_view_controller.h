@@ -12,6 +12,7 @@
 @protocol ReadingListListViewControllerAudience;
 @protocol ReadingListListViewControllerDelegate;
 @protocol ReadingListMenuProvider;
+@protocol ReadingListMutator;
 @class SigninPromoViewConfigurator;
 @protocol SigninPromoViewDelegate;
 
@@ -27,6 +28,8 @@ class Browser;
 @property(nonatomic, weak) id<ReadingListListViewControllerAudience> audience;
 // The table's data source.
 @property(nonatomic, weak) id<ReadingListDataSource> dataSource;
+// Mutator for updating reading list entries and copying item URLs.
+@property(nonatomic, weak) id<ReadingListMutator> mutator;
 // The browser.
 @property(nonatomic, assign) Browser* browser;
 // Provider of menu configurations for the readingList component.
