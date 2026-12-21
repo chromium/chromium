@@ -49,6 +49,7 @@
 #include "components/safe_browsing/core/common/features.h"
 #include "device/vr/buildflags/buildflags.h"
 #include "extensions/buildflags/buildflags.h"
+#include "services/on_device_model/public/cpp/buildflags.h"
 #include "third_party/widevine/cdm/buildflags.h"
 #include "ui/accessibility/accessibility_features.h"
 
@@ -130,6 +131,13 @@ void DeleteOldComponents(const base::FilePath& user_data_dir) {
 #if BUILDFLAG(IS_CHROMEOS)
            FILE_PATH_LITERAL("AppProvisioning"),
 #endif  // BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_WIN) && !BUILDFLAG(USE_ON_DEVICE_MODEL_SERVICE)
+           // On-device models are unsupported on 32-bit Windows.
+           // TODO(crbug.com/598676535): Remove deletion paths after M168.
+           FILE_PATH_LITERAL("OptGuideOnDeviceModel"),
+           FILE_PATH_LITERAL("OptGuideManifestModel"),
+           FILE_PATH_LITERAL("OptimizationGuideModelsManifest"),
+#endif  // BUILDFLAG(IS_WIN) && !BUILDFLAG(USE_ON_DEVICE_MODEL_SERVICE)
        }) {
     base::DeletePathRecursively(user_data_dir.Append(dir));
   }

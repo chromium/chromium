@@ -193,6 +193,7 @@ source_set("impl") {
     "//media",
     "//services/cert_verifier/public/mojom",
     "//services/network/public/cpp",
+    "//services/on_device_model/public/cpp:buildflags",
   ]
 
   if (safe_browsing_mode == 2) {
