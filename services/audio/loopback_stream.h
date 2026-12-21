@@ -189,15 +189,19 @@ class LoopbackStream final : public media::mojom::AudioInputStream {
     SEQUENCE_CHECKER(control_sequence_);
   };
 
-  // Reports a fatal error to the client, and then runs the BindingLostCallback.
+  // Reports a fatal error to the client, and then runs OnStreamClosed().
   void OnError();
+
+  // Closes Mojo bindings and runs `binding_lost_callback_` without reporting
+  // an error to the client.
+  void OnStreamClosed();
 
   // Run when any of `receiver_`, `client_`, or `observer_` are closed. This
   // callback is generally used to automatically terminate this LoopbackStream.
   BindingLostCallback binding_lost_callback_;
 
   // Mojo bindings. If any of these is closed, the LoopbackStream will call
-  // OnError(), which will run the `binding_lost_callback_`.
+  // OnStreamClosed(), which will run the `binding_lost_callback_`.
   mojo::Receiver<media::mojom::AudioInputStream> receiver_;
   mojo::Remote<media::mojom::AudioInputStreamClient> client_;
   mojo::Remote<media::mojom::AudioInputStreamObserver> observer_;

@@ -14,6 +14,7 @@
 #include <utility>
 
 #include "base/containers/span.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/unsafe_shared_memory_region.h"
@@ -22,6 +23,7 @@
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "media/audio/audio_device_thread.h"
 #include "media/base/audio_bus.h"
 #include "media/base/audio_glitch_info.h"
 #include "media/base/audio_parameters.h"
@@ -652,6 +654,95 @@ TEST_F(InputSyncWriterTest, DroppedBufferDoesNotCarryAudioProcessingMetadata) {
     TestProcessingMetadataExpectations(segment,
                                        media::AudioProcessingMetadata{});
   }
+}
+
+TEST_F(InputSyncWriterTest, CloseSendsExitSignalAndClosesSocket) {
+  EXPECT_CALL(mock_logger_, Run(_)).Times(testing::AnyNumber());
+  base::CancelableSyncSocket foreign_socket;
+  auto writer = InputSyncWriter::Create(base::DoNothing(), kSegments, params_,
+                                        &foreign_socket);
+  ASSERT_TRUE(writer);
+
+  writer->Close();
+
+  uint32_t received_signal = 0;
+  EXPECT_EQ(
+      foreign_socket.ReceiveWithTimeout(
+          base::byte_span_from_ref(received_signal), base::Milliseconds(500)),
+      sizeof(received_signal));
+  EXPECT_EQ(received_signal, media::AudioDeviceThread::kExitSignal);
+
+  // Subsequent receive observes EOF because the writer closed its socket.
+  EXPECT_EQ(
+      foreign_socket.ReceiveWithTimeout(
+          base::byte_span_from_ref(received_signal), base::Milliseconds(500)),
+      0u);
+}
+
+TEST_F(InputSyncWriterTest, CloseAfterWriteSendsExitSignal) {
+  EXPECT_CALL(mock_logger_, Run(_)).Times(testing::AnyNumber());
+  base::CancelableSyncSocket foreign_socket;
+  auto writer = InputSyncWriter::Create(base::DoNothing(), kSegments, params_,
+                                        &foreign_socket);
+  ASSERT_TRUE(writer);
+
+  writer->Write(audio_bus_.get(), 0, base::TimeTicks::Now(), {}, {});
+  writer->Close();
+
+  uint32_t segment_id = 0;
+  EXPECT_EQ(foreign_socket.ReceiveWithTimeout(
+                base::byte_span_from_ref(segment_id), base::Milliseconds(500)),
+            sizeof(segment_id));
+  EXPECT_EQ(segment_id, 0u);
+
+  uint32_t received_signal = 0;
+  EXPECT_EQ(
+      foreign_socket.ReceiveWithTimeout(
+          base::byte_span_from_ref(received_signal), base::Milliseconds(500)),
+      sizeof(received_signal));
+  EXPECT_EQ(received_signal, media::AudioDeviceThread::kExitSignal);
+  EXPECT_EQ(
+      foreign_socket.ReceiveWithTimeout(
+          base::byte_span_from_ref(received_signal), base::Milliseconds(500)),
+      0u);
+}
+
+TEST_F(InputSyncWriterTest, CloseIsIdempotent) {
+  EXPECT_CALL(mock_logger_, Run(_)).Times(testing::AnyNumber());
+  base::CancelableSyncSocket foreign_socket;
+  auto writer = InputSyncWriter::Create(base::DoNothing(), kSegments, params_,
+                                        &foreign_socket);
+  ASSERT_TRUE(writer);
+
+  writer->Close();
+  writer->Close();
+
+  uint32_t received_signal = 0;
+  EXPECT_EQ(
+      foreign_socket.ReceiveWithTimeout(
+          base::byte_span_from_ref(received_signal), base::Milliseconds(500)),
+      sizeof(received_signal));
+  EXPECT_EQ(received_signal, media::AudioDeviceThread::kExitSignal);
+  EXPECT_EQ(
+      foreign_socket.ReceiveWithTimeout(
+          base::byte_span_from_ref(received_signal), base::Milliseconds(500)),
+      0u);
+}
+
+TEST_F(InputSyncWriterTest, DestructorWithoutCloseDoesNotSendExitSignal) {
+  EXPECT_CALL(mock_logger_, Run(_)).Times(testing::AnyNumber());
+  base::CancelableSyncSocket foreign_socket;
+  auto writer = InputSyncWriter::Create(base::DoNothing(), kSegments, params_,
+                                        &foreign_socket);
+  ASSERT_TRUE(writer);
+
+  writer.reset();
+
+  uint32_t received_signal = 0;
+  EXPECT_EQ(
+      foreign_socket.ReceiveWithTimeout(
+          base::byte_span_from_ref(received_signal), base::Milliseconds(500)),
+      0u);
 }
 
 }  // namespace audio

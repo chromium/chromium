@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <atomic>
+#include <limits>
 
 #include "base/memory/raw_ptr.h"
 #include "base/sync_socket.h"
@@ -26,6 +27,11 @@ namespace media {
 // audio thread via the AudioDeviceThread::Callback interface/class.
 class MEDIA_EXPORT AudioDeviceThread : public base::PlatformThread::Delegate {
  public:
+  // Special SyncSocket signal indicating that the writer is done and closing
+  // the connection cleanly, so subsequent EOF is not reported as an error.
+  static constexpr uint32_t kExitSignal =
+      std::numeric_limits<uint32_t>::max() - 1;
+
   // This is the callback interface/base class that Audio[Output|Input]Device
   // implements to render input/output data. The callbacks run on the
   // thread owned by AudioDeviceThread.

@@ -4,7 +4,6 @@
 
 #include "media/audio/audio_device_thread.h"
 
-#include <limits>
 #include <ostream>
 
 #include "base/check_op.h"
@@ -103,10 +102,6 @@ void AudioDeviceThread::ThreadMain() {
     if (bytes_read != sizeof(pending_data))
       break;
 
-    // std::numeric_limits<uint32_t>::max() - 1 is a special signal that
-    // tells us that the writer is done and will be closing the connection.
-    // Nothing that happens after that is considered an error.
-    constexpr uint32_t kExitSignal = std::numeric_limits<uint32_t>::max() - 1;
     if (pending_data == kExitSignal) {
       in_shutdown_ = true;
       break;

@@ -71,6 +71,9 @@ class InputSyncWriter final : public InputController::SyncWriter {
              const media::AudioGlitchInfo& glitch_info,
              const media::AudioProcessingMetadata& metadata) final;
 
+  // Signals an orderly end of the stream so the consumer exits without an
+  // error, then closes the socket. Destroying the writer without calling
+  // Close() is abnormal and shows up as a socket error on the consumer side.
   void Close() final;
 
  private:

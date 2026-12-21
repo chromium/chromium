@@ -22,6 +22,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
+#include "media/audio/audio_device_thread.h"
 #include "media/audio/audio_trace_utils.h"
 #include "media/base/audio_bus.h"
 #include "media/base/audio_glitch_info.h"
@@ -244,7 +245,13 @@ void InputSyncWriter::Write(const media::AudioBus* data,
 }
 
 void InputSyncWriter::Close() {
-  socket_->Close();
+  if (socket_->IsValid()) {
+    // Signal AudioDeviceThread that the stream is closing cleanly so it exits
+    // without reporting a socket error (matching SyncReader::Close()).
+    socket_->Send(
+        base::byte_span_from_ref(media::AudioDeviceThread::kExitSignal));
+    socket_->Close();
+  }
 }
 
 void InputSyncWriter::CheckTimeSinceLastWrite() {

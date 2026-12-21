@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <atomic>
-#include <limits>
 #include <string>
 #include <utility>
 
@@ -225,8 +224,7 @@ bool SyncReader::Read(media::AudioBus* dest, bool is_mixing) {
 }
 
 void SyncReader::Close() {
-  constexpr uint32_t kExitSignal = std::numeric_limits<uint32_t>::max() - 1;
-  socket_.Send(base::byte_span_from_ref(kExitSignal));
+  socket_.Send(base::byte_span_from_ref(media::AudioDeviceThread::kExitSignal));
 
   socket_.Close();
   output_bus_.reset();
