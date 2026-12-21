@@ -151,7 +151,8 @@ public class TabSearchOverlayCoordinator
         TabSearchDismissalReason.TAB_GROUP_SELECTED,
         TabSearchDismissalReason.URL_LOADED,
         TabSearchDismissalReason.WINDOW_RESIZED,
-        TabSearchDismissalReason.TAB_RESTORED
+        TabSearchDismissalReason.TAB_RESTORED,
+        TabSearchDismissalReason.PROFILE_CHANGED
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface TabSearchDismissalReason {
@@ -164,7 +165,8 @@ public class TabSearchOverlayCoordinator
         int URL_LOADED = 6;
         int WINDOW_RESIZED = 7;
         int TAB_RESTORED = 8;
-        int NUM_ENTRIES = 9;
+        int PROFILE_CHANGED = 9;
+        int NUM_ENTRIES = 10;
     }
 
     // LINT.ThenChange(//tools/metrics/histograms/metadata/android/enums.xml:TabSearchDismissalReason)
@@ -660,8 +662,8 @@ public class TabSearchOverlayCoordinator
         }
 
         TabWindowInfo matchingTabWindowInfo = findMatchingOpenTab(params.url, isIncognito);
-        if (matchingTabWindowInfo != null) {
-            bringTabToFront(matchingTabWindowInfo, matchingTabWindowInfo.tab.getUrl());
+        if (matchingTabWindowInfo != null
+                && bringTabToFront(matchingTabWindowInfo, matchingTabWindowInfo.tab.getUrl())) {
             return true;
         }
 
@@ -695,8 +697,10 @@ public class TabSearchOverlayCoordinator
     }
 
     /**
-     * Finds an open, non-closing tab matching {@code url} in the target (regular or incognito)
-     * model, preferring the current window before checking other open tabbed windows.
+     * Finds an open, non-closing tab matching {@code url} in the active (regular or incognito)
+     * model. Returns {@code null} unless {@code isIncognito} matches the current window's active
+     * model; otherwise prefers the current window before checking same-profile {@link
+     * TabModelType#STANDARD} models in other windows (MI API31 only).
      */
     private @Nullable TabWindowInfo findMatchingOpenTab(String url, boolean isIncognito) {
         if (url.isEmpty()) return null;
@@ -704,29 +708,22 @@ public class TabSearchOverlayCoordinator
         TabModelSelector currentSelector = mTabModelSelectorSupplier.get();
         if (currentSelector == null) return null;
 
-        boolean canLaunchCrossWindowIntent = MultiWindowUtils.isMultiInstanceApi31Enabled();
+        // Only match tabs in the active model; bringTabToFront() rejects cross-OTR switches.
+        TabModel currentWindowModel = currentSelector.getModel(isIncognito);
+        if (currentWindowModel == null || currentSelector.getCurrentModel() != currentWindowModel) {
+            return null;
+        }
 
         // Prefer a match in the current window to avoid switching windows unnecessarily.
-        TabModel currentWindowModel = currentSelector.getModel(isIncognito);
-        if (currentWindowModel != null) {
-            Tab matchingTab = findMatchingTabInModel(currentWindowModel, url);
-            if (matchingTab != null) {
-                int windowId =
-                        TabWindowManagerSingleton.getInstance()
-                                .getWindowIdForSelector(currentSelector);
-                // In-model switches select directly; cross-model switches need MI API31 and a
-                // valid window ID so SearchActivityUtils.bringTabToFront's intent can launch.
-                if (currentSelector.getCurrentModel() == currentWindowModel
-                        || (canLaunchCrossWindowIntent
-                                && windowId != TabWindowManager.INVALID_WINDOW_ID)) {
-                    return new TabWindowInfo(
-                            windowId, currentSelector, currentWindowModel, matchingTab);
-                }
-            }
+        Tab matchingTab = findMatchingTabInModel(currentWindowModel, url);
+        if (matchingTab != null) {
+            int windowId =
+                    TabWindowManagerSingleton.getInstance().getWindowIdForSelector(currentSelector);
+            return new TabWindowInfo(windowId, currentSelector, currentWindowModel, matchingTab);
         }
 
         // Cross-window switching requires MI API31 and a known profile to stay profile-scoped.
-        if (!canLaunchCrossWindowIntent) return null;
+        if (!MultiWindowUtils.isMultiInstanceApi31Enabled()) return null;
         Profile targetProfile = getTargetProfile(currentWindowModel, isIncognito);
         if (targetProfile == null) return null;
 
@@ -742,26 +739,24 @@ public class TabSearchOverlayCoordinator
             if (tabModel == null || tabModel.getTabModelType() != TabModelType.STANDARD) continue;
             if (!targetProfile.equals(tabModel.getProfile())) continue;
 
-            Tab matchingTab = findMatchingTabInModel(tabModel, url);
-            if (matchingTab != null) {
-                return new TabWindowInfo(windowId, selector, tabModel, matchingTab);
+            Tab otherMatchingTab = findMatchingTabInModel(tabModel, url);
+            if (otherMatchingTab != null) {
+                return new TabWindowInfo(windowId, selector, tabModel, otherMatchingTab);
             }
         }
         return null;
     }
 
-    private @Nullable Profile getTargetProfile(
-            @Nullable TabModel currentWindowModel, boolean isIncognito) {
-        Profile modelProfile = currentWindowModel != null ? currentWindowModel.getProfile() : null;
+    private @Nullable Profile getTargetProfile(TabModel currentWindowModel, boolean isIncognito) {
+        Profile modelProfile = currentWindowModel.getProfile();
         if (modelProfile != null) return modelProfile;
+        if (!isIncognito) return null;
 
-        // Fall back when the current model has no profile yet (e.g. an empty IncognitoTabModelImpl
-        // or StubTabModel) so cross-window matching still works without creating an OTR profile.
+        // Fall back when an empty IncognitoTabModelImpl has no profile yet so cross-window
+        // matching still works without creating an OTR profile.
         Profile profile = mProfileSupplier.get();
         if (profile == null || profile.shutdownStarted()) return null;
-        return isIncognito
-                ? profile.getPrimaryOtrProfile(/* createIfNeeded= */ false)
-                : profile.getOriginalProfile();
+        return profile.getPrimaryOtrProfile(/* createIfNeeded= */ false);
     }
 
     /**
@@ -791,7 +786,13 @@ public class TabSearchOverlayCoordinator
     private boolean restoreRecentlyClosedTab(String url) {
         Profile profile = mProfileSupplier.get();
         TabModelSelector selector = mTabModelSelectorSupplier.get();
-        if (profile == null || selector == null || profile.shutdownStarted()) return false;
+        // TabRestoreService is regular-only and unavailable once profile shutdown begins.
+        if (profile == null
+                || profile.isOffTheRecord()
+                || profile.shutdownStarted()
+                || selector == null) {
+            return false;
+        }
 
         RecentlyClosedBridge bridge = new RecentlyClosedBridge(profile, selector);
         try {
@@ -815,8 +816,8 @@ public class TabSearchOverlayCoordinator
         }
     }
 
-    private void bringTabToFront(TabWindowInfo tabWindowInfo, GURL url) {
-        SearchActivityUtils.bringTabToFront(
+    private boolean bringTabToFront(TabWindowInfo tabWindowInfo, GURL url) {
+        return SearchActivityUtils.bringTabToFront(
                 mActivity,
                 mTabModelSelectorSupplier.get(),
                 tabWindowInfo,
@@ -826,8 +827,9 @@ public class TabSearchOverlayCoordinator
     }
 
     private void bringTabGroupToFront(String tabGroupId) {
+        // Synced tab groups are regular-only; TabGroupSyncServiceFactory asserts !isOffTheRecord().
         Profile profile = mProfileSupplier.get();
-        if (profile == null) return;
+        if (profile == null || profile.isOffTheRecord()) return;
 
         TabGroupSyncService syncService = TabGroupSyncServiceFactory.getForProfile(profile);
         if (syncService == null) return;
@@ -851,7 +853,7 @@ public class TabSearchOverlayCoordinator
 
         // Find the currently selected tab inside this local group (or the first tab if none is
         // selected).
-        TabModel model = selector.getModel(mSearchBoxDataProvider.isOffTheRecord());
+        TabModel model = selector.getModel(/* incognito= */ false);
         Tab tab = TabGroupUtils.getSelectedOrFirstTabInGroup(model, syncGroup.localId.tabGroupId);
         if (tab == null) return;
 
@@ -1172,6 +1174,7 @@ public class TabSearchOverlayCoordinator
      * not torn down between context switches, any profile-dependent changes must be added here.
      */
     private void onProfileChanged(Profile profile) {
+        dismissImmediatelyForProfileChange();
         boolean isIncognitoBranded = profile.isIncognitoBranded();
         boolean isOffTheRecord = profile.isOffTheRecord();
         mModel.set(TabSearchOverlayProperties.IS_INCOGNITO, isIncognitoBranded);
@@ -1181,12 +1184,30 @@ public class TabSearchOverlayCoordinator
             updateUrlBarHintText(
                     mSearchUiCoordinator.getLocationBarCoordinator(), isIncognitoBranded);
         }
-        if (isOffTheRecord) {
-            cancelPendingSearchMetrics();
-            if (mSearchSessionLease != null) {
-                mSearchSessionLease.destroy();
-                mSearchSessionLease = null;
-            }
+    }
+
+    /**
+     * Dismisses the overlay synchronously before re-theming. Normal UI interaction dismisses the
+     * overlay before a profile switch, so this guards programmatic switches or a switch occurring
+     * mid-hide-animation; this prevents mid-slide recoloring and ensures {@link #onHideFinished()}
+     * runs immediately (clearing omnibox focus and dismissing the popup).
+     */
+    private void dismissImmediatelyForProfileChange() {
+        if (mPanelContainer == null) return;
+        boolean wasVisible = isVisible();
+        if (!wasVisible && mPanelContainer.getVisibility() != View.VISIBLE) return;
+
+        View panel = mPanelContainer.findViewById(R.id.tab_search_overlay_panel);
+        if (panel != null) {
+            panel.animate().cancel();
+        }
+        // Setting GONE before hide() causes TabSearchOverlayViewBinder to skip the 350ms hide
+        // animation and invoke onHideFinished() synchronously.
+        mPanelContainer.setVisibility(View.GONE);
+        if (wasVisible) {
+            hide(TabSearchDismissalReason.PROFILE_CHANGED);
+        } else {
+            onHideFinished();
         }
     }
 

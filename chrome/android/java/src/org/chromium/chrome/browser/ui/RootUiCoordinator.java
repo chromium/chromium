@@ -3165,8 +3165,8 @@ public class RootUiCoordinator
         return () -> null;
     }
 
-    private void bringTabToFront(TabWindowInfo tabWindowInfo, GURL url) {
-        SearchActivityUtils.bringTabToFront(
+    private boolean bringTabToFront(TabWindowInfo tabWindowInfo, GURL url) {
+        return SearchActivityUtils.bringTabToFront(
                 mActivity,
                 mTabModelSelectorSupplier.get(),
                 tabWindowInfo,

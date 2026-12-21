@@ -41,8 +41,9 @@ public class OmniboxActionDelegateImpl implements OmniboxActionDelegate {
          *
          * @param tabWindowInfo The info of the {@link Tab}.
          * @param url The page url of the {@link Tab}.
+         * @return Whether the tab was brought to the front.
          */
-        void onResult(TabWindowInfo tabWindowInfo, GURL url);
+        boolean onResult(TabWindowInfo tabWindowInfo, GURL url);
     }
 
     private final Context mContext;
@@ -137,8 +138,7 @@ public class OmniboxActionDelegateImpl implements OmniboxActionDelegate {
             return false;
         }
 
-        mBringTabToFrontCallback.onResult(tabWindowInfo, url);
-        return true;
+        return mBringTabToFrontCallback.onResult(tabWindowInfo, url);
     }
 
     @Override

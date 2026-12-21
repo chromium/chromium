@@ -13,6 +13,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -42,6 +43,9 @@ import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.omnibox.suggestions.OmniboxLoadUrlParams;
+import org.chromium.chrome.browser.profiles.OtrProfileId;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -85,6 +89,11 @@ public class SearchActivityUtilsUnitTest {
     private @Mock TabModelSelector mTabModelSelector;
     private @Mock TabModel mTabModel;
     private @Mock Tab mTab;
+    private final TestProfile mProfile = TestProfile.createRegular("Default");
+    private final TestProfile mIncognitoProfile = TestProfile.createIncognito(mProfile);
+    private final TestProfile mSecondaryProfile = TestProfile.createRegular("Profile 1");
+    private final TestProfile mSecondaryIncognitoProfile =
+            TestProfile.createIncognito(mSecondaryProfile);
 
     @Before
     public void setUp() {
@@ -92,6 +101,7 @@ public class SearchActivityUtilsUnitTest {
         doAnswer(i -> i.getArgument(0))
                 .when(mResourceRequestBodyJni)
                 .createResourceRequestBodyFromBytes(any());
+        when(mTabModel.getProfile()).thenReturn(mProfile);
     }
 
     private OmniboxLoadUrlParams.Builder getLoadUrlParamsBuilder() {
@@ -751,6 +761,7 @@ public class SearchActivityUtilsUnitTest {
         int tabId = 123;
         when(mTab.getId()).thenReturn(tabId);
         TabModel differentModel = mock(TabModel.class);
+        when(differentModel.getProfile()).thenReturn(mProfile);
         when(mTabModelSelector.getCurrentModel()).thenReturn(differentModel);
 
         TabWindowInfo tabWindowInfo = new TabWindowInfo(2, mTabModelSelector, mTabModel, mTab);
@@ -769,5 +780,119 @@ public class SearchActivityUtilsUnitTest {
         assertNull(intent.getAction());
         assertEquals("https://abc.xyz/", intent.getDataString());
         assertTrue(callbackCalled[0]);
+    }
+
+    private TabModel createMockTabModel(Profile profile, boolean isOffTheRecord) {
+        TabModel model = mock(TabModel.class);
+        when(model.getProfile()).thenReturn(profile);
+        when(model.isOffTheRecord()).thenReturn(isOffTheRecord);
+        return model;
+    }
+
+    private boolean invokeBringTabToFront(TabModel currentModel, TabModel targetModel) {
+        MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
+        when(mTab.getId()).thenReturn(123);
+        when(mTabModelSelector.getCurrentModel()).thenReturn(currentModel);
+        TabWindowInfo tabWindowInfo = new TabWindowInfo(2, mTabModelSelector, targetModel, mTab);
+        boolean[] callbackCalled = new boolean[1];
+
+        boolean switched =
+                SearchActivityUtils.bringTabToFront(
+                        mActivity,
+                        mTabModelSelector,
+                        tabWindowInfo,
+                        GOOD_URL,
+                        TabSelectionType.FROM_OMNIBOX,
+                        () -> callbackCalled[0] = true);
+        assertEquals(switched, callbackCalled[0]);
+        return switched;
+    }
+
+    private void assertBringTabToFrontRejected(TabModel currentModel, TabModel targetModel) {
+        assertFalse(invokeBringTabToFront(currentModel, targetModel));
+        assertNull(Shadows.shadowOf(mActivity).getNextStartedActivity());
+    }
+
+    @Test
+    public void bringTabToFront_nullCurrentModel_rejected() {
+        assertBringTabToFrontRejected(
+                /* currentModel= */ null,
+                createMockTabModel(mProfile, /* isOffTheRecord= */ false));
+    }
+
+    @Test
+    public void bringTabToFront_differentRegularProfile_rejected() {
+        assertBringTabToFrontRejected(
+                createMockTabModel(mProfile, /* isOffTheRecord= */ false),
+                createMockTabModel(mSecondaryProfile, /* isOffTheRecord= */ false));
+    }
+
+    @Test
+    public void bringTabToFront_differentIncognitoProfile_rejected() {
+        assertBringTabToFrontRejected(
+                createMockTabModel(mIncognitoProfile, /* isOffTheRecord= */ true),
+                createMockTabModel(mSecondaryIncognitoProfile, /* isOffTheRecord= */ true));
+    }
+
+    @Test
+    public void bringTabToFront_crossOtrBoundary_rejected() {
+        assertBringTabToFrontRejected(
+                createMockTabModel(mProfile, /* isOffTheRecord= */ false),
+                createMockTabModel(mIncognitoProfile, /* isOffTheRecord= */ true));
+    }
+
+    @Test
+    public void bringTabToFront_nullProfileTargetIncognitoModel_rejected() {
+        assertBringTabToFrontRejected(
+                createMockTabModel(mIncognitoProfile, /* isOffTheRecord= */ true),
+                createMockTabModel(/* profile= */ null, /* isOffTheRecord= */ true));
+    }
+
+    @Test
+    public void bringTabToFront_nullProfileCurrentIncognitoModel_matchesSameProfileOtherWindow() {
+        when(mTabModelSelector.getProfile(/* offTheRecord= */ false)).thenReturn(mProfile);
+        when(mTabModelSelector.getProfile(/* offTheRecord= */ true)).thenReturn(mIncognitoProfile);
+        assertTrue(
+                invokeBringTabToFront(
+                        createMockTabModel(/* profile= */ null, /* isOffTheRecord= */ true),
+                        createMockTabModel(mIncognitoProfile, /* isOffTheRecord= */ true)));
+
+        Intent intent = Shadows.shadowOf(mActivity).getNextStartedActivity();
+        assertNotNull(intent);
+        assertEquals("https://abc.xyz/", intent.getDataString());
+    }
+
+    @Test
+    public void bringTabToFront_nullProfileCurrentIncognitoModel_rejectsOtherProfileIncognito() {
+        when(mTabModelSelector.getProfile(/* offTheRecord= */ false)).thenReturn(mProfile);
+        when(mTabModelSelector.getProfile(/* offTheRecord= */ true)).thenReturn(mIncognitoProfile);
+        assertBringTabToFrontRejected(
+                createMockTabModel(/* profile= */ null, /* isOffTheRecord= */ true),
+                createMockTabModel(mSecondaryIncognitoProfile, /* isOffTheRecord= */ true));
+    }
+
+    @Test
+    public void bringTabToFront_nullProfileCurrentIncognitoModel_nonPrimaryOtr_rejectsPrimaryOtr() {
+        Profile nonPrimaryOtr =
+                mProfile.getOrCreateOffTheRecordProfile(
+                        new OtrProfileId("TestProfile::NonPrimaryOtr"));
+        when(mTabModelSelector.getProfile(/* offTheRecord= */ false)).thenReturn(mProfile);
+        when(mTabModelSelector.getProfile(/* offTheRecord= */ true)).thenReturn(nonPrimaryOtr);
+        assertBringTabToFrontRejected(
+                createMockTabModel(/* profile= */ null, /* isOffTheRecord= */ true),
+                createMockTabModel(mIncognitoProfile, /* isOffTheRecord= */ true));
+    }
+
+    @Test
+    public void bringTabToFront_nullProfileCurrentIncognitoModel_shuttingDownRegular_rejected() {
+        Profile shuttingDownRegular = mock(Profile.class);
+        when(shuttingDownRegular.shutdownStarted()).thenReturn(true);
+        when(mTabModelSelector.getProfile(/* offTheRecord= */ false))
+                .thenReturn(shuttingDownRegular);
+
+        assertBringTabToFrontRejected(
+                createMockTabModel(/* profile= */ null, /* isOffTheRecord= */ true),
+                createMockTabModel(mIncognitoProfile, /* isOffTheRecord= */ true));
+        verify(mTabModelSelector, never()).getProfile(/* offTheRecord= */ true);
     }
 }

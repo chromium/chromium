@@ -24,6 +24,7 @@ import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.omnibox.suggestions.OmniboxLoadUrlParams;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -278,7 +279,9 @@ public class SearchActivityUtils {
     /**
      * Brings the specified tab to the front with the given selection type. If the tab is in the
      * current model of the current activity, it switches to the tab directly. Otherwise, it
-     * launches an intent to activate the tab in its respective window/activity.
+     * launches an intent to activate the tab in its respective window/activity. Does nothing if
+     * {@code tabWindowInfo.tabModel} does not match {@code tabModelSelector}'s active profile/OTR
+     * state.
      *
      * @param activity The current activity.
      * @param tabModelSelector The TabModelSelector for the current activity.
@@ -287,26 +290,29 @@ public class SearchActivityUtils {
      * @param selectionType The {@link TabSelectionType} to use when selecting the tab in the
      *     current model.
      * @param onTabSwitched A callback to run after switching to the tab or launching the intent.
+     * @return Whether the tab was switched to or its activation intent was launched.
      */
-    public static void bringTabToFront(
+    public static boolean bringTabToFront(
             Activity activity,
             @Nullable TabModelSelector tabModelSelector,
             TabWindowInfo tabWindowInfo,
             GURL url,
             @TabSelectionType int selectionType,
             @Nullable Runnable onTabSwitched) {
-        if (tabModelSelector == null) return;
+        if (tabModelSelector == null) return false;
         TabModel tabModel = tabWindowInfo.tabModel;
+        // Refuse to switch across profile or OTR boundaries.
+        if (!hasMatchingProfile(tabModelSelector, tabModel)) return false;
         int tabId = tabWindowInfo.tab.getId();
 
         if (tabModelSelector.getCurrentModel() == tabModel) {
             int tabIndex = tabModel.indexOf(tabWindowInfo.tab);
-            if (tabIndex == TabModel.INVALID_TAB_INDEX) return;
+            if (tabIndex == TabModel.INVALID_TAB_INDEX) return false;
             tabModel.setIndex(tabIndex, selectionType);
             if (onTabSwitched != null) {
                 onTabSwitched.run();
             }
-            return;
+            return true;
         }
 
         Intent intent =
@@ -318,5 +324,40 @@ public class SearchActivityUtils {
         if (onTabSwitched != null) {
             onTabSwitched.run();
         }
+        return true;
+    }
+
+    /**
+     * Returns whether {@code targetModel} belongs to the same {@link Profile} (including OTR state)
+     * as {@code tabModelSelector}'s active model.
+     */
+    private static boolean hasMatchingProfile(
+            TabModelSelector tabModelSelector, TabModel targetModel) {
+        TabModel currentModel = tabModelSelector.getCurrentModel();
+        Profile targetProfile = targetModel.getProfile();
+        // Reject missing models and unmaterialized (null-profile) targets.
+        if (currentModel == null || targetProfile == null) return false;
+
+        Profile currentProfile = getCurrentProfile(tabModelSelector, currentModel);
+        // Compare Profile instances directly (different profiles share the primary OtrProfileId,
+        // and regular vs. OTR profiles are distinct instances).
+        return currentProfile != null && currentProfile.equals(targetProfile);
+    }
+
+    /**
+     * Resolves the {@link Profile} for {@code currentModel}, falling back to the selector's OTR
+     * profile when {@code currentModel} is an empty 0-tab Incognito model.
+     */
+    private static @Nullable Profile getCurrentProfile(
+            TabModelSelector tabModelSelector, TabModel currentModel) {
+        Profile profile = currentModel.getProfile();
+        if (profile != null || !currentModel.isOffTheRecord()) return profile;
+
+        // A 0-tab IncognitoTabModelImpl returns null from getProfile(). Query the activity's own
+        // OTR profile (which may be non-primary) without creating one so switches to another
+        // window's matching Incognito tab still succeed.
+        Profile regularProfile = tabModelSelector.getProfile(/* offTheRecord= */ false);
+        if (regularProfile == null || regularProfile.shutdownStarted()) return null;
+        return tabModelSelector.getProfile(/* offTheRecord= */ true);
     }
 }

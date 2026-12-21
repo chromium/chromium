@@ -308,7 +308,19 @@ public class OmniboxActionDelegateImplUnitTest {
         TabWindowInfo tabWindowInfo =
                 new TabWindowInfo(TEST_WINDOW_ID, mTabModelSelector, mTabModel, mTab);
         doReturn(tabWindowInfo).when(mTabManager).getTabWindowInfoById(TEST_TAB_ID);
+        doReturn(true).when(mBringTabToFrontCallback).onResult(any(), any());
         assertTrue(mDelegate.switchToTab(TEST_TAB_ID, TEST_URL));
+        verify(mBringTabToFrontCallback).onResult(any(), any());
+    }
+
+    @Test
+    public void switchToTab_callbackRejected() {
+        mTabManagerSupplier.set(mTabManager);
+        TabWindowInfo tabWindowInfo =
+                new TabWindowInfo(TEST_WINDOW_ID, mTabModelSelector, mTabModel, mTab);
+        doReturn(tabWindowInfo).when(mTabManager).getTabWindowInfoById(TEST_TAB_ID);
+        doReturn(false).when(mBringTabToFrontCallback).onResult(any(), any());
+        assertFalse(mDelegate.switchToTab(TEST_TAB_ID, TEST_URL));
         verify(mBringTabToFrontCallback).onResult(any(), any());
     }
 }
