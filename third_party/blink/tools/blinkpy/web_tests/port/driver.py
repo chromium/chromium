@@ -38,8 +38,6 @@ from blinkpy.web_tests.models.testharness_results import is_all_pass_test_result
 
 _log = logging.getLogger(__name__)
 
-DRIVER_START_TIMEOUT_SECS = 30
-
 
 def coalesce_repeated_switches(cmd):
     """Combines known repeated command line switches.
@@ -565,7 +563,7 @@ class Driver(TestURIMapper):
         self._current_cmd_line = cmd_line
 
         if wait_for_ready:
-            deadline = time.time() + DRIVER_START_TIMEOUT_SECS
+            deadline = time.time() + self._port.driver_start_timeout()
             if not self._wait_for_server_process_output(
                 self._server_process, deadline, b'#READY'
             ):

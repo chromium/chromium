@@ -499,6 +499,14 @@ class Port(object):
             )
         )
 
+    def driver_start_timeout(self):
+        """Returns the amount of time in seconds to wait for the driver to start."""
+        # Wait at least 30 seconds, scaled up for slower builds (Debug, DCHECK,
+        # sanitizers, etc.) matching timeout_ms().
+        timeout_ms = float(self.get_option('timeout_ms') or self.timeout_ms())
+        multiplier = max(1, timeout_ms / self._default_timeout_ms())
+        return multiplier * 30.0
+
     def driver_stop_timeout(self):
         """Returns the amount of time in seconds to wait before killing the process in driver.stop()."""
         # We want to wait for at least 3 seconds, but if we are really slow, we

@@ -182,6 +182,43 @@ class PortTestCase(LoggingTestCase):
             5 * default_timeout_ms,
         )
 
+    def test_driver_start_timeout(self):
+        with self.subTest('release default (1x)'):
+            port = self.make_port(
+                options=optparse.Values({'configuration': 'Release'})
+            )
+            self.assertEqual(port.driver_start_timeout(), 30.0)
+
+        with self.subTest('dcheck release (2x)'):
+            port = self.make_dcheck_port(
+                options=optparse.Values({'configuration': 'Release'})
+            )
+            self.assertEqual(port.driver_start_timeout(), 60.0)
+
+        with self.subTest('debug (5x)'):
+            port = self.make_port(
+                options=optparse.Values({'configuration': 'Debug'})
+            )
+            self.assertEqual(port.driver_start_timeout(), 150.0)
+
+        with self.subTest(
+            'custom timeout_ms below default clamps multiplier to 1x'
+        ):
+            port = self.make_port(
+                options=optparse.Values(
+                    {'configuration': 'Release', 'timeout_ms': '1000'}
+                )
+            )
+            self.assertEqual(port.driver_start_timeout(), 30.0)
+
+        with self.subTest('custom timeout_ms above default scales up (3x)'):
+            port = self.make_port(
+                options=optparse.Values(
+                    {'configuration': 'Release', 'timeout_ms': '18000'}
+                )
+            )
+            self.assertEqual(port.driver_start_timeout(), 90.0)
+
     def test_driver_cmd_line(self):
         port = self.make_port()
         self.assertTrue(len(port.driver_cmd_line()))
