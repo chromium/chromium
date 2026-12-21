@@ -16,6 +16,9 @@
 #include "chrome/browser/extensions/extension_browsertest.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/browsing_data/content/browsing_data_model.h"
+#include "components/services/storage/privileged/mojom/indexed_db_control.mojom.h"
+#include "components/services/storage/public/cpp/buckets/bucket_info.h"
+#include "components/services/storage/public/cpp/quota_error_or.h"
 #include "content/public/browser/browsing_data_remover.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/test/browser_test.h"
@@ -26,6 +29,7 @@
 #include "extensions/test/extension_test_message_listener.h"
 #include "extensions/test/test_extension_dir.h"
 #include "storage/browser/quota/quota_manager.h"
+#include "storage/browser/quota/quota_manager_proxy.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -232,6 +236,25 @@ class ExtensionWebStorageDurabilityTest : public ExtensionBrowserTest {
     return result;
   }
 
+  // Synchronizes with IndexedDB so all open connections for `key` finish
+  // closing and post bucket-access notifications before eviction checks run.
+  void EnsureIndexedDbConnectionsClosed(const blink::StorageKey& key) {
+    base::test::TestFuture<storage::QuotaErrorOr<std::set<storage::BucketInfo>>>
+        buckets_future;
+    content::StoragePartition* partition =
+        profile()->GetDefaultStoragePartition();
+    partition->GetQuotaManagerProxy()->GetBucketsForStorageKey(
+        key, buckets_future.GetCallback());
+    ASSERT_TRUE(buckets_future.Get().has_value());
+    ASSERT_FALSE(buckets_future.Get()->empty());
+    for (const storage::BucketInfo& bucket : *buckets_future.Get()) {
+      base::test::TestFuture<void> close_future;
+      partition->GetIndexedDBControl().ForceClose(bucket.id,
+                                                  close_future.GetCallback());
+      ASSERT_TRUE(close_future.Wait());
+    }
+  }
+
   void ClearStorageKeyFromDefaultStoragePartition(
       const blink::StorageKey& key) {
     base::RunLoop run_loop;
@@ -264,6 +287,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionWebStorageDurabilityTest,
   ASSERT_TRUE(extension);
 
   blink::StorageKey ext_key = GetExtensionStorageKey(extension);
+  EnsureIndexedDbConnectionsClosed(ext_key);
 
   std::set<storage::BucketLocator> candidates = GetEvictionCandidates();
 
@@ -284,6 +308,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionWebStorageDurabilityTest,
   ASSERT_TRUE(extension);
 
   blink::StorageKey ext_key = GetExtensionStorageKey(extension);
+  EnsureIndexedDbConnectionsClosed(ext_key);
 
   std::set<storage::BucketLocator> candidates = GetEvictionCandidates();
 
