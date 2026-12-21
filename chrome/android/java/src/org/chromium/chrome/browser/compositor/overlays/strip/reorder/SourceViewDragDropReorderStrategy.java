@@ -48,7 +48,7 @@ import java.util.function.Supplier;
 class SourceViewDragDropReorderStrategy extends ReorderStrategyBase {
     // Drag helpers
     private final TabStripDragHandler mTabStripDragHandler;
-    private final ActionConfirmationManager mActionConfirmationManager;
+    private final @Nullable ActionConfirmationManager mActionConfirmationManager;
     private final ReorderSubStrategy mTabSubStrategy;
     private final ReorderSubStrategy mMultiTabSubStrategy;
     private final ReorderSubStrategy mGroupSubStrategy;
@@ -74,7 +74,7 @@ class SourceViewDragDropReorderStrategy extends ReorderStrategyBase {
             Supplier<Float> tabWidthSupplier,
             Supplier<Long> lastReorderScrollTimeSupplier,
             TabStripDragHandler tabStripDragHandler,
-            ActionConfirmationManager actionConfirmationManager,
+            @Nullable ActionConfirmationManager actionConfirmationManager,
             ReorderStrategy tabStrategy,
             ReorderStrategy multiTabStrategy,
             ReorderStrategy groupStrategy) {
@@ -242,7 +242,7 @@ class SourceViewDragDropReorderStrategy extends ReorderStrategyBase {
 
     private boolean shouldShowUserPrompt(StripLayoutTab draggedTab) {
         // TODO(crbug.com/552582355): Cleanup as this is no longer needed.
-        if (mModel.isIncognitoBranded()) {
+        if (mActionConfirmationManager == null || mModel.isOffTheRecord()) {
             return false;
         }
         int tabId = draggedTab.getTabId();
@@ -444,6 +444,7 @@ class SourceViewDragDropReorderStrategy extends ReorderStrategyBase {
                     && draggedTab.isDraggedOffStrip()) {
                 // If tab was ungrouped during drag, restore group indicator.
                 if (StripLayoutUtils.isLastTabInGroup(mModel, draggedTab.getTabId())
+                        && mActionConfirmationManager != null
                         && mActionConfirmationManager.willSkipUngroupTabAttempt()) {
                     mGroupIdToHideSupplier.set(null);
                 }

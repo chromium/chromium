@@ -1280,12 +1280,15 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             TabbedRootUiCoordinator tabbedRootUiCoordinator =
                     (TabbedRootUiCoordinator) mRootUiCoordinator;
 
-            // Use the original profile: this manager lives as long as the activity, while the
-            // current tab model's profile may be an incognito profile destroyed mid-session.
-            var profile = getOriginalProfile();
-            var modalDialogManager = assertNonNull(getModalDialogManagerSupplier().get());
-            ActionConfirmationManager actionConfirmationManager =
-                    new ActionConfirmationManager(profile, this, modalDialogManager);
+            ActionConfirmationManager actionConfirmationManager = null;
+            if (!isIncognitoWindow()) {
+                // Use the original profile: this manager lives as long as the activity, while the
+                // current tab model's profile may be an incognito profile destroyed mid-session.
+                var profile = getOriginalProfile();
+                var modalDialogManager = assertNonNull(getModalDialogManagerSupplier().get());
+                actionConfirmationManager =
+                        new ActionConfirmationManager(profile, this, modalDialogManager);
+            }
 
             GlicButtonDelegate glicClickHandler = tabbedRootUiCoordinator::toggleGlic;
 

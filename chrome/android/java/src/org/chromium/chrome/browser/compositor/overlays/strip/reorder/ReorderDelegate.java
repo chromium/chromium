@@ -233,7 +233,7 @@ public class ReorderDelegate {
             TabModel tabModel,
             ScrollDelegate scrollDelegate,
             @Nullable TabStripDragHandler tabStripDragHandler,
-            ActionConfirmationManager actionConfirmationManager,
+            @Nullable ActionConfirmationManager actionConfirmationManager,
             Supplier<Float> tabWidthSupplier,
             Supplier<Float> pinnedTabsBoundarySupplier,
             SettableNullableObservableSupplier<TabGroupId> groupIdToHideSupplier,

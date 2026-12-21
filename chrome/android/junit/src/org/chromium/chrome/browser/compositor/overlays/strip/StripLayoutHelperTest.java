@@ -4051,6 +4051,26 @@ public class StripLayoutHelperTest {
         assertThat(EXPECTED_TITLE, views[0], instanceOf(StripLayoutGroupTitle.class));
     }
 
+    @Test
+    public void testCloseButtonClick_IncognitoGroupedTab_NoActionListener() {
+        mTabRemover.mForceCloseOnPrepared = false;
+        initializeTest(
+                /* rtl= */ false, /* incognito= */ true, /* tabIndex= */ 0, /* numTabs= */ 5);
+        resizeStrip(STRIP_WIDTH);
+        groupTabs(0, 1, TAB_GROUP_ID_1);
+        mStripLayoutHelper.setTabModel(mModel, mTabCreator, false);
+        StripLayoutTab[] tabs = mStripLayoutHelper.getStripLayoutTabsForTesting();
+
+        mStripLayoutHelper.handleCloseButtonClick(
+                tabs[0], MotionEventUtils.MOTION_EVENT_BUTTON_NONE);
+        verify(mTabRemover)
+                .prepareCloseTabs(
+                        argThat(params -> params.tabs.get(0).getId() == tabs[0].getTabId()),
+                        /* allowDialog= */ eq(true),
+                        isNull(),
+                        any());
+    }
+
     /**
      * Groups the first tab on its own, clicks its close button, and captures the resulting {@link
      * TabModelActionListener} and {@link TabRemover} callback.
@@ -5567,7 +5587,7 @@ public class StripLayoutHelperTest {
                         mTabStripDragHandler,
                         mControlContainer,
                         mWindowAndroid,
-                        mActionConfirmationManager,
+                        incognito ? null : mActionConfirmationManager,
                         mDataSharingTabManager,
                         /* tabStripVisibleSupplier= */ SupplierUtils.alwaysTrue(),
                         mBottomSheetController,

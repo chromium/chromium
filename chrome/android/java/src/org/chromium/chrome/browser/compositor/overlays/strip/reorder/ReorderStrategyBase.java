@@ -124,11 +124,6 @@ abstract class ReorderStrategyBase implements ReorderStrategy {
             @Nullable StripLayoutGroupTitle groupTitleToAnimate,
             boolean towardEnd,
             @ActionType int actionType) {
-        // Exit reorder mode if the dialog will show. Tab drag and drop is cancelled elsewhere.
-        Runnable beforeSyncDialogRunnable =
-                () ->
-                        mReorderDelegate.stopReorderMode(
-                                stripViews, groupTitles, /* isDragCancelled= */ false);
         String userAction =
                 interactingTabs.size() > 1
                         ? "MobileToolbarReorderTab.TabsRemovedFromGroup"
@@ -141,20 +136,34 @@ abstract class ReorderStrategyBase implements ReorderStrategy {
         }
 
         List<Tab> tabs = TabModelUtils.getTabsById(tabIds, mModel, /* allowClosing= */ false);
-        // When dragging the last tab out of group, the tab group delete dialog will show and we
-        // will hide the indicators for the interacting tab group until the user confirms the next
-        // action. e.g delete tab group when user confirms the delete, or restore indicators back on
-        // strip when user cancel the delete.
-        TabGroupId groupId = assertNonNull(tabs.get(0).getTabGroupId());
-        StripTabModelActionListener listener =
-                new StripTabModelActionListener(
-                        groupId,
-                        actionType,
-                        mGroupIdToHideSupplier,
-                        mContainerView,
-                        beforeSyncDialogRunnable,
-                        onSuccess);
-        mModel.getTabUngrouper().ungroupTabs(tabs, towardEnd, /* allowDialog= */ true, listener);
+        if (tabs.isEmpty()) return;
+
+        if (mModel.isOffTheRecord()) {
+            mModel.getTabUngrouper()
+                    .ungroupTabs(tabs, towardEnd, /* allowDialog= */ false, /* listener= */ null);
+            onSuccess.run();
+        } else {
+            // Exit reorder mode if the dialog will show. Tab drag and drop is cancelled elsewhere.
+            Runnable beforeSyncDialogRunnable =
+                    () ->
+                            mReorderDelegate.stopReorderMode(
+                                    stripViews, groupTitles, /* isDragCancelled= */ false);
+            // When dragging the last tab out of group, the tab group delete dialog will show and we
+            // will hide the indicators for the interacting tab group until the user confirms the
+            // next action. e.g delete tab group when user confirms the delete, or restore
+            // indicators back on strip when user cancel the delete.
+            TabGroupId groupId = assertNonNull(tabs.get(0).getTabGroupId());
+            StripTabModelActionListener listener =
+                    new StripTabModelActionListener(
+                            groupId,
+                            actionType,
+                            mGroupIdToHideSupplier,
+                            mContainerView,
+                            beforeSyncDialogRunnable,
+                            onSuccess);
+            mModel.getTabUngrouper()
+                    .ungroupTabs(tabs, towardEnd, /* allowDialog= */ true, listener);
+        }
 
         // Run indicator animations. Find the group title after handling the removal, since the
         // group may have been deleted.

@@ -540,7 +540,7 @@ public class StripLayoutHelperManager
             ToolbarManager toolbarManager,
             @Nullable DesktopWindowStateManager desktopWindowStateManager,
             @Nullable MultiWindowModeStateDispatcher multiWindowModeStateDispatcher,
-            ActionConfirmationManager actionConfirmationManager,
+            @Nullable ActionConfirmationManager actionConfirmationManager,
             DataSharingTabManager dataSharingTabManager,
             BottomSheetController bottomSheetController,
             MonotonicObservableSupplier<ShareDelegate> shareDelegateSupplier,
@@ -810,7 +810,7 @@ public class StripLayoutHelperManager
                         mTabStripDragHandler,
                         controlContainerView,
                         windowAndroid,
-                        actionConfirmationManager,
+                        /* actionConfirmationManager= */ null,
                         dataSharingTabManager,
                         () ->
                                 getStripVisibilityStateSupplier().get()

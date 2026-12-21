@@ -12,6 +12,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNotNull;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
@@ -35,6 +36,7 @@ import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Feature;
+import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutGroupTitle;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutTab;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutUtils;
@@ -433,6 +435,29 @@ public class TabReorderStrategyTest extends ReorderStrategyTestBase {
                 expectedBottomIndicatorWidth,
                 mExpandedTitle.getBottomIndicatorWidth(),
                 EPSILON);
+    }
+
+    @Test
+    public void testUpdateReorder_success_outOfGroup_incognito() {
+        UserActionTester userActionTester = new UserActionTester();
+        try {
+            when(mModel.isOffTheRecord()).thenReturn(true);
+            mockUnGroup();
+
+            startReorderAndDragTab(mExpandedTab2, DRAG_OUT_OF_GROUP_SUCCESS);
+
+            verify(mTabUnGrouper)
+                    .ungroupTabs(
+                            anyList(),
+                            /* trailing= */ eq(true),
+                            /* allowDialog= */ eq(false),
+                            /* listener= */ isNull());
+            assertEquals(
+                    1,
+                    userActionTester.getActionCount("MobileToolbarReorderTab.TabRemovedFromGroup"));
+        } finally {
+            userActionTester.tearDown();
+        }
     }
 
     @Test

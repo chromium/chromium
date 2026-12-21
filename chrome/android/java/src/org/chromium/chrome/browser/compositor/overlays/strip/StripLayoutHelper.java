@@ -529,7 +529,7 @@ public class StripLayoutHelper
     private final RectF mTouchableRect = new RectF();
 
     // Delegates that manage different functions for the tab strip.
-    private final ActionConfirmationManager mActionConfirmationManager;
+    private final @Nullable ActionConfirmationManager mActionConfirmationManager;
     private final StripStacker mStripStacker = new ScrollingStripStacker();
     private final ScrollDelegate mScrollDelegate;
     private ReorderDelegate mReorderDelegate = new ReorderDelegate();
@@ -779,7 +779,7 @@ public class StripLayoutHelper
             @Nullable TabStripDragHandler tabStripDragHandler,
             View controlContainerView,
             WindowAndroid windowAndroid,
-            ActionConfirmationManager actionConfirmationManager,
+            @Nullable ActionConfirmationManager actionConfirmationManager,
             DataSharingTabManager dataSharingTabManager,
             Supplier<Boolean> tabStripVisibleSupplier,
             BottomSheetController bottomSheetController,
@@ -3889,7 +3889,7 @@ public class StripLayoutHelper
 
         // Prepare close params.
         StripTabModelActionListener listener = null;
-        if (tabGroupId != null) {
+        if (tabGroupId != null && !mIncognito) {
             listener =
                     new StripTabModelActionListener(
                             tabGroupId,

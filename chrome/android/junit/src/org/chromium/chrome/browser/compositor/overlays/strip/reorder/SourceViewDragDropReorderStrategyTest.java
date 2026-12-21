@@ -572,6 +572,35 @@ public class SourceViewDragDropReorderStrategyTest extends ReorderStrategyTestBa
     }
 
     @Test
+    public void testDragOutOfStripAndRestore_NullActionConfirmationManager() {
+        mStrategy =
+                new SourceViewDragDropReorderStrategy(
+                        mReorderDelegate,
+                        mStripUpdateDelegate,
+                        mAnimationHost,
+                        mScrollDelegate,
+                        mModel,
+                        mContainerView,
+                        mGroupIdToHideSupplier,
+                        mTabWidthSupplier,
+                        mLastReorderScrollTimeSupplier,
+                        mTabStripDragHandler,
+                        /* actionConfirmationManager= */ null,
+                        mTabStrategy,
+                        mMultiTabStrategy,
+                        mGroupStrategy);
+        startTabReorder();
+        mockTabGroup(GROUP_ID1, mTabForInteractingView);
+
+        dragOutOfStrip();
+        verifyDragOutOfStrip(mTabStrategy, /* isDragCancelled= */ false);
+        verify(mTabUnGrouper, never()).ungroupTabs(any(), anyBoolean(), anyBoolean(), any());
+
+        mStrategy.stopReorderMode(mStripViews, mGroupTitles);
+        assertFalse("DraggedOffStrip should be false", mInteractingTab.isDraggedOffStrip());
+    }
+
+    @Test
     public void testStopReorder_withoutTabRestore() {
         // Start and update reorder - drag onto strip.
         startTabReorder();

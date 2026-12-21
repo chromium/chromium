@@ -145,7 +145,7 @@ public class LayoutManagerChromeTablet extends LayoutManagerChrome {
             ToolbarManager toolbarManager,
             @Nullable DesktopWindowStateManager desktopWindowStateManager,
             @Nullable MultiWindowModeStateDispatcher multiWindowModeStateDispatcher,
-            ActionConfirmationManager actionConfirmationManager,
+            @Nullable ActionConfirmationManager actionConfirmationManager,
             DataSharingTabManager dataSharingTabManager,
             BottomSheetController bottomSheetController,
             MonotonicObservableSupplier<ShareDelegate> shareDelegateSupplier,
