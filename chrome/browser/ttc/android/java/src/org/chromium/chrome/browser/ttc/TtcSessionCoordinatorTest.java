@@ -6,10 +6,12 @@ package org.chromium.chrome.browser.ttc;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -103,7 +105,7 @@ public class TtcSessionCoordinatorTest {
         when(mService.shouldShowSessionUi(any())).thenReturn(true);
         when(mService.getWindowTracker())
                 .thenReturn(new TtcSessionWindowTracker(mService::endSession, () -> {}));
-        TtcKeyedServiceFactory.setForTesting(mService);
+        TtcKeyedServiceFactory.setForTesting(mProfile, mService);
         TtcShortcutHandlerJni.setInstanceForTesting(mShortcutHandlerJni);
         when(mShortcutHandlerJni.init(any(), any(), any())).thenReturn(1L);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
@@ -132,6 +134,33 @@ public class TtcSessionCoordinatorTest {
                         mLifecycleDispatcher,
                         mCustomTabLauncher,
                         delegate -> mSigninCoordinator);
+    }
+
+    // Each profile is offered the service that was set for it, and none if it was set to have none.
+    @Test
+    public void testGetServiceIfAvailableIsPerProfile() {
+        Profile otherProfile = mock(Profile.class);
+        TtcKeyedService otherService = mock(TtcKeyedService.class);
+        when(otherService.isEnabled()).thenReturn(true);
+        TtcKeyedServiceFactory.setForTesting(otherProfile, otherService);
+        Profile profileWithoutService = mock(Profile.class);
+        TtcKeyedServiceFactory.setForTesting(profileWithoutService, null);
+
+        assertEquals(mService, TtcSessionCoordinator.getServiceIfAvailable(mProfile));
+        assertEquals(otherService, TtcSessionCoordinator.getServiceIfAvailable(otherProfile));
+        assertNull(TtcSessionCoordinator.getServiceIfAvailable(profileWithoutService));
+    }
+
+    // A profile that no service was set for isn't given another profile's. It is looked up as it
+    // is outside of tests.
+    @Test
+    public void testProfileWithoutServiceForTestingIsLookedUpNatively() {
+        TtcKeyedServiceFactory.Natives natives = mock(TtcKeyedServiceFactory.Natives.class);
+        TtcKeyedServiceFactoryJni.setInstanceForTesting(natives);
+        Profile unsetProfile = mock(Profile.class);
+
+        assertNull(TtcSessionCoordinator.getServiceIfAvailable(unsetProfile));
+        verify(natives).getForProfile(unsetProfile);
     }
 
     @Test

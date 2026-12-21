@@ -138,7 +138,7 @@ public class TtcSessionMediatorTest {
         TtcSessionWindowTracker windowTracker =
                 new TtcSessionWindowTracker(mService::endSession, () -> {});
         when(mService.getWindowTracker()).thenReturn(windowTracker);
-        TtcKeyedServiceFactory.setForTesting(mService);
+        TtcKeyedServiceFactory.setForTesting(mProfile, mService);
         when(mService.shouldShowSessionUi(any())).thenReturn(true);
         when(mLifecycleDispatcher.getCurrentActivityState())
                 .thenReturn(ActivityState.RESUMED_WITH_NATIVE);
@@ -643,6 +643,7 @@ public class TtcSessionMediatorTest {
         // A different profile object that maps to the same service.
         Profile otherProfile = mock(Profile.class);
         when(otherProfile.getOriginalProfile()).thenReturn(mProfile);
+        TtcKeyedServiceFactory.setForTesting(otherProfile, mService);
         mProfileSupplier.set(otherProfile);
         verify(mService, never()).endSession();
         assertTrue(mModel.get(TtcSessionProperties.VISIBLE));

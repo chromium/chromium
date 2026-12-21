@@ -533,7 +533,7 @@ public class TtcSettingsUnitTest {
     @Test
     public void testShouldShowSettingsPageWhenTtcIsAvailable() {
         when(mService.isEnabled()).thenReturn(true);
-        TtcKeyedServiceFactory.setForTesting(mService);
+        TtcKeyedServiceFactory.setForTesting(mProfile, mService);
 
         assertTrue(TtcSettingsUtils.shouldShowSettingsPage(mProfile));
         assertTrue(TtcSettingsUtils.shouldShowSettingsPage(mOffTheRecordProfile));
@@ -542,7 +542,7 @@ public class TtcSettingsUnitTest {
     @Test
     public void testShouldNotShowSettingsPageWhenServiceIsDisabled() {
         when(mService.isEnabled()).thenReturn(false);
-        TtcKeyedServiceFactory.setForTesting(mService);
+        TtcKeyedServiceFactory.setForTesting(mProfile, mService);
 
         assertFalse(TtcSettingsUtils.shouldShowSettingsPage(mProfile));
     }
@@ -551,7 +551,7 @@ public class TtcSettingsUnitTest {
     @DisableFeatures(ChromeFeatureList.TTC)
     public void testShouldNotShowSettingsPageWhenFeatureIsDisabled() {
         when(mService.isEnabled()).thenReturn(true);
-        TtcKeyedServiceFactory.setForTesting(mService);
+        TtcKeyedServiceFactory.setForTesting(mProfile, mService);
 
         assertFalse(TtcSettingsUtils.shouldShowSettingsPage(mProfile));
     }
