@@ -38,6 +38,12 @@ blink::mojom::PermissionStatus GetPermissionStatusFromCastPermissionUserData(
     blink::PermissionType permission,
     const GURL& requesting_origin,
     chromecast::shell::CastPermissionUserData* cast_permission_user_data) {
+  // Cast doesn't support activating the GPU API permission, so it is always
+  // granted and web APIs that run code on the GPU work as-is.
+  if (permission == blink::PermissionType::GPU) {
+    return blink::mojom::PermissionStatus::GRANTED;
+  }
+
   std::string app_id = cast_permission_user_data->GetAppId();
   GURL app_web_url = cast_permission_user_data->GetAppWebUrl();
   // We expect to grant blink::PermissionType::PROTECTED_MEDIA_IDENTIFIER
@@ -83,6 +89,12 @@ namespace shell {
 blink::mojom::PermissionStatus GetPermissionStatusInternal(
     blink::PermissionType permission,
     const GURL& requesting_origin) {
+  // Cast doesn't support activating the GPU API permission, so it is always
+  // granted, including for workers.
+  if (permission == blink::PermissionType::GPU) {
+    return blink::mojom::PermissionStatus::GRANTED;
+  }
+
   // We expect to grant blink::PermissionType::BACKGROUND_SYNC by
   // default.
   if (permission != blink::PermissionType::BACKGROUND_SYNC) {

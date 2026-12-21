@@ -74,4 +74,10 @@ TEST_F(PermissionsManagerImplTest, Test) {
       HasPermission(blink::PermissionType::PERSISTENT_STORAGE, app_url_));
 }
 
+TEST_F(PermissionsManagerImplTest, GpuIsAlwaysGranted) {
+  const GURL other_url("https://www.amazon.com");
+  EXPECT_TRUE(HasPermission(blink::PermissionType::GPU, app_url_));
+  EXPECT_TRUE(HasPermission(blink::PermissionType::GPU, other_url));
+}
+
 }  // namespace cast_receiver

@@ -233,5 +233,65 @@ TEST_F(CastPermissionManagerTest, PermissionsManagerDeniesWhenEnforced) {
             blink::mojom::PermissionStatus::DENIED);
 }
 
+TEST_F(CastPermissionManagerTest, GpuGranted) {
+  auto descriptor = blink::mojom::PermissionDescriptor::New();
+  descriptor->name = blink::mojom::PermissionName::GPU;
+  const GURL app_url("https://legitimate.example");
+
+  {
+    // With enforced feature permissions that don't include GPU.
+    auto web_contents = CreateTestWebContents();
+    new CastPermissionUserData(web_contents.get(), "POCAPPID", app_url,
+                               /*enforce_feature_permissions=*/true,
+                               /*feature_permissions=*/{},
+                               /*additional_feature_permission_origins=*/{});
+    content::WebContentsTester::For(web_contents.get())
+        ->NavigateAndCommit(app_url);
+    EXPECT_EQ(permission_manager_
+                  .GetPermissionResultForCurrentDocument(
+                      descriptor, web_contents->GetPrimaryMainFrame(),
+                      /*should_include_device_status=*/false)
+                  .status,
+              blink::mojom::PermissionStatus::GRANTED);
+
+    // Including for an origin that isn't allowed by the app.
+    content::WebContentsTester::For(web_contents.get())
+        ->NavigateAndCommit(GURL("https://other.example"));
+    EXPECT_EQ(permission_manager_
+                  .GetPermissionResultForCurrentDocument(
+                      descriptor, web_contents->GetPrimaryMainFrame(),
+                      /*should_include_device_status=*/false)
+                  .status,
+              blink::mojom::PermissionStatus::GRANTED);
+  }
+  {
+    // With a PermissionsManager that doesn't include GPU.
+    auto web_contents = CreateTestWebContents();
+    auto* permissions_manager =
+        cast_receiver::PermissionsManagerImpl::CreateInstance(*web_contents,
+                                                              "POCAPPID");
+    permissions_manager->AddOrigin(url::Origin::Create(app_url));
+    content::WebContentsTester::For(web_contents.get())
+        ->NavigateAndCommit(app_url);
+    EXPECT_EQ(permission_manager_
+                  .GetPermissionResultForCurrentDocument(
+                      descriptor, web_contents->GetPrimaryMainFrame(),
+                      /*should_include_device_status=*/false)
+                  .status,
+              blink::mojom::PermissionStatus::GRANTED);
+  }
+}
+
+TEST_F(CastPermissionManagerTest, GpuGrantedForWorker) {
+  auto descriptor = blink::mojom::PermissionDescriptor::New();
+  descriptor->name = blink::mojom::PermissionName::GPU;
+  EXPECT_EQ(permission_manager_
+                .GetPermissionResultForWorker(
+                    descriptor, /*render_process_host=*/nullptr,
+                    GURL("https://legitimate.example"))
+                .status,
+            blink::mojom::PermissionStatus::GRANTED);
+}
+
 }  // namespace shell
 }  // namespace chromecast

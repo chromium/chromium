@@ -64,6 +64,12 @@ const std::string& PermissionsManagerImpl::GetAppId() const {
 blink::mojom::PermissionStatus PermissionsManagerImpl::GetPermissionStatus(
     blink::PermissionType permission,
     const GURL& url) const {
+  // Cast receivers don't support activating the GPU API permission, so it is
+  // always granted and web APIs that run code on the GPU work as-is.
+  if (permission == blink::PermissionType::GPU) {
+    return blink::mojom::PermissionStatus::GRANTED;
+  }
+
   if (!std::ranges::contains(permissions_, permission)) {
     return blink::mojom::PermissionStatus::DENIED;
   }
