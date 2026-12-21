@@ -236,7 +236,7 @@ suite('NewTabPageLeftHandSideTest', () => {
     assertEquals('261px', iframe.style.width);
     // The host expands to the default expanded width while the ghost loader is
     // shown.
-    assertEquals('261px', getHostWidthProperty());
+    assertHostWidth(261);
     assertTrue(!!getGhostLoader());
     assertTrue(isGhostLoaderVisible());
     assertTrue(iframe.hidden);
@@ -255,7 +255,7 @@ suite('NewTabPageLeftHandSideTest', () => {
     const iframe = getExpandedIframe();
     assertTrue(!!iframe);
     assertEquals('320px', iframe.style.width);
-    assertEquals('320px', getHostWidthProperty());
+    assertHostWidth(320);
     assertFalse(iframe.hidden);
   });
 
@@ -272,7 +272,7 @@ suite('NewTabPageLeftHandSideTest', () => {
       const iframe = getExpandedIframe();
       assertTrue(!!iframe);
       assertEquals('320px', iframe.style.width);
-      assertEquals('320px', getHostWidthProperty());
+      assertHostWidth(320);
 
       postLhsMessage({
         type: NtpLhsMessageType.NTP_LHS_READY,
@@ -281,7 +281,7 @@ suite('NewTabPageLeftHandSideTest', () => {
       await microtasksFinished();
 
       assertEquals('261px', iframe.style.width);
-      assertEquals('261px', getHostWidthProperty());
+      assertHostWidth(261);
       assertFalse(iframe.hidden);
     }
   });
@@ -337,7 +337,7 @@ suite('NewTabPageLeftHandSideTest', () => {
 
     const folded = leftHandSide.$.folded;
     assertTrue(folded.offsetWidth > 0 && folded.offsetWidth < 261);
-    const collapsedWidth = `${folded.offsetWidth}px`;
+    const collapsedWidth = folded.offsetWidth;
 
     await expandLeftHandSide();
     const expanded = getExpandedIframe();
@@ -349,7 +349,7 @@ suite('NewTabPageLeftHandSideTest', () => {
     assertFalse(expanded.hidden);
     assertFalse(expanded.inert);
     assertTrue(folded.inert);
-    assertEquals('320px', getHostWidthProperty());
+    assertHostWidth(320);
 
     postLhsMessage({type: NtpLhsMessageType.NTP_LHS_CLOSE});
     await microtasksFinished();
@@ -357,7 +357,7 @@ suite('NewTabPageLeftHandSideTest', () => {
     assertFalse(expanded.hidden);
     assertTrue(expanded.inert);
     assertFalse(folded.inert);
-    assertEquals(collapsedWidth, getHostWidthProperty());
+    assertHostWidth(collapsedWidth);
   });
 
   test('expands LHS when folded rail is clicked', async () => {
@@ -366,7 +366,7 @@ suite('NewTabPageLeftHandSideTest', () => {
     assertFalse(!!getExpandedIframe());
     const folded = leftHandSide.$.folded;
     assertFalse(isGhostLoaderVisible());
-    const collapsedWidth = `${folded.offsetWidth}px`;
+    const collapsedWidth = folded.offsetWidth;
 
     await expandLeftHandSide();
     assertEquals(1, windowProxy.getCallCount('ensureLazyLoaded'));
@@ -375,7 +375,7 @@ suite('NewTabPageLeftHandSideTest', () => {
     assertTrue(initialExpanded.hidden);
     assertEquals('hidden', getComputedStyle(folded).visibility);
     assertTrue(isGhostLoaderVisible());
-    assertEquals('261px', getHostWidthProperty());
+    assertHostWidth(261);
 
     postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 320});
     await microtasksFinished();
@@ -383,7 +383,7 @@ suite('NewTabPageLeftHandSideTest', () => {
     assertFalse(initialExpanded.inert);
     assertTrue(folded.inert);
     assertFalse(isGhostLoaderVisible());
-    assertEquals('320px', getHostWidthProperty());
+    assertHostWidth(320);
 
     postLhsMessage({type: NtpLhsMessageType.NTP_LHS_CLOSE});
     await microtasksFinished();
@@ -392,7 +392,7 @@ suite('NewTabPageLeftHandSideTest', () => {
     assertTrue(initialExpanded.inert);
     assertFalse(folded.inert);
     assertFalse(isGhostLoaderVisible());
-    assertEquals(collapsedWidth, getHostWidthProperty());
+    assertHostWidth(collapsedWidth);
 
     await expandLeftHandSide();
     assertEquals(1, windowProxy.getCallCount('ensureLazyLoaded'));
@@ -401,7 +401,7 @@ suite('NewTabPageLeftHandSideTest', () => {
     assertFalse(initialExpanded.inert);
     assertTrue(folded.inert);
     assertFalse(isGhostLoaderVisible());
-    assertEquals('320px', getHostWidthProperty());
+    assertHostWidth(320);
   });
 
   test('expands LHS on expand-rail event', async () => {
@@ -434,7 +434,7 @@ suite('NewTabPageLeftHandSideTest', () => {
 
       assertFalse(!!getExpandedIframe());
       const folded = leftHandSide.$.folded;
-      const collapsedWidth = `${folded.offsetWidth}px`;
+      const collapsedWidth = folded.offsetWidth;
 
       // Hovering or focusing the folded rail preloads the expanded iframe
       // while keeping the rail folded.
@@ -445,7 +445,7 @@ suite('NewTabPageLeftHandSideTest', () => {
       assertTrue(!!preloaded);
       assertTrue(preloaded.hidden);
       assertFalse(folded.inert);
-      assertEquals(collapsedWidth, getHostWidthProperty());
+      assertHostWidth(collapsedWidth);
 
       // Receiving NTP_LHS_READY while preloaded marks the iframe ready and
       // updates its width, but keeps it visually hidden and inert until
@@ -456,7 +456,7 @@ suite('NewTabPageLeftHandSideTest', () => {
       assertFalse(preloaded.hidden);
       assertTrue(preloaded.inert);
       assertFalse(folded.inert);
-      assertEquals(collapsedWidth, getHostWidthProperty());
+      assertHostWidth(collapsedWidth);
 
       // Clicking the folded rail expands immediately since the preloaded
       // iframe is already ready.
@@ -465,7 +465,7 @@ suite('NewTabPageLeftHandSideTest', () => {
       assertFalse(preloaded.hidden);
       assertFalse(preloaded.inert);
       assertTrue(folded.inert);
-      assertEquals('320px', getHostWidthProperty());
+      assertHostWidth(320);
     });
   });
 
@@ -762,7 +762,7 @@ suite('NewTabPageLeftHandSideTest', () => {
         assertFalse(expanded.inert);
         assertTrue(folded.inert);
         assertFalse(isGhostLoaderVisible());
-        assertEquals('320px', getHostWidthProperty());
+        assertHostWidth(320);
       });
 
   test(
@@ -901,7 +901,7 @@ suite('NewTabPageLeftHandSideTest', () => {
             closeButton.getBoundingClientRect().right + 16,
             closeTooltip.$.tooltip.getBoundingClientRect().left,
             LAYOUT_TOLERANCE_PX);
-        assertEquals('261px', getHostWidthProperty());
+        assertHostWidth(261);
 
         postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 320});
         await microtasksFinished();
@@ -909,7 +909,7 @@ suite('NewTabPageLeftHandSideTest', () => {
         assertFalse(expanded.inert);
         assertTrue(folded.inert);
         assertFalse(isGhostLoaderVisible());
-        assertEquals('320px', getHostWidthProperty());
+        assertHostWidth(320);
 
         // Collapsing the rail removes the ghost loader from the DOM.
         postLhsMessage({type: NtpLhsMessageType.NTP_LHS_CLOSE});
@@ -944,7 +944,7 @@ suite('NewTabPageLeftHandSideTest', () => {
         await createLeftHandSide();
 
         const folded = leftHandSide.$.folded;
-        const collapsedWidth = `${folded.offsetWidth}px`;
+        const collapsedWidth = folded.offsetWidth;
 
         // The embedded page never sends NTP_LHS_READY, so the ghost loader
         // stays up until the user closes it.
@@ -961,7 +961,7 @@ suite('NewTabPageLeftHandSideTest', () => {
         assertFalse(!!getGhostLoader());
         assertFalse(folded.inert);
         assertEquals('visible', getComputedStyle(folded).visibility);
-        assertEquals(collapsedWidth, getHostWidthProperty());
+        assertHostWidth(collapsedWidth);
         const expanded = getExpandedIframe();
         assertTrue(!!expanded);
         assertTrue(expanded.hidden);
@@ -973,7 +973,7 @@ suite('NewTabPageLeftHandSideTest', () => {
         assertFalse(expanded.hidden);
         assertTrue(expanded.inert);
         assertFalse(folded.inert);
-        assertEquals(collapsedWidth, getHostWidthProperty());
+        assertHostWidth(collapsedWidth);
       });
 
   test('shows error view immediately when offline on expand', async () => {
@@ -991,7 +991,7 @@ suite('NewTabPageLeftHandSideTest', () => {
     assertTrue(!!errorView);
     assertTrue(isErrorViewVisible());
     assertTrue(folded.inert);
-    assertEquals('261px', getHostWidthProperty());
+    assertHostWidth(261);
     assertEquals('region', errorView.getAttribute('role'));
     assertEquals(
         loadTimeData.getString('aimThreadsHistoryLabel'),
@@ -1218,7 +1218,7 @@ suite('NewTabPageLeftHandSideTest', () => {
     assertFalse(newIframe.hidden);
     assertFalse(newIframe.inert);
     assertFalse(isGhostLoaderVisible());
-    assertEquals('320px', getHostWidthProperty());
+    assertHostWidth(320);
   });
 
   test('replaces failed iframe on retry after load timeout', async () => {
@@ -1295,7 +1295,7 @@ suite('NewTabPageLeftHandSideTest', () => {
         await createLeftHandSide();
 
         const folded = leftHandSide.$.folded;
-        const collapsedWidth = `${folded.offsetWidth}px`;
+        const collapsedWidth = folded.offsetWidth;
         await expandLeftHandSide();
 
         assertFalse(!!getExpandedIframe());
@@ -1309,7 +1309,7 @@ suite('NewTabPageLeftHandSideTest', () => {
         assertFalse(folded.inert);
         assertEquals('visible', getComputedStyle(folded).visibility);
         assertFalse(!!getErrorView());
-        assertEquals(collapsedWidth, getHostWidthProperty());
+        assertHostWidth(collapsedWidth);
 
         windowProxy.setResultFor('onLine', true);
         await expandLeftHandSide();
@@ -1446,7 +1446,7 @@ suite('NewTabPageLeftHandSideTest', () => {
         assertFalse(oldIframe.hidden);
         assertFalse(oldIframe.inert);
         assertEquals('visible', getComputedStyle(oldIframe).visibility);
-        assertEquals('320px', getHostWidthProperty());
+        assertHostWidth(320);
         assertEquals(
             1, metrics.count('NewTabPage.ThreadsRail.ExpandedShown', true));
         assertEquals(
@@ -1486,7 +1486,7 @@ suite('NewTabPageLeftHandSideTest', () => {
         assertFalse(!!getErrorView());
         assertEquals(oldIframe, getExpandedIframe());
         assertFalse(oldIframe.inert);
-        assertEquals('320px', getHostWidthProperty());
+        assertHostWidth(320);
       });
 
   test('positions error view close tooltip and labels', async () => {
@@ -1607,8 +1607,10 @@ suite('NewTabPageLeftHandSideTest', () => {
     assertEquals(0, windowProxy.getCallCount('postMessage'));
   });
 
-  function getHostWidthProperty(): string {
-    return leftHandSide.style.getPropertyValue('--cr-left-hand-side-width');
+  function assertHostWidth(expectedPx: number) {
+    assertNear(
+        expectedPx, parseFloat(getComputedStyle(leftHandSide).width),
+        LAYOUT_TOLERANCE_PX);
   }
 
   test('handles NTP_LHS_NEW_THREAD message', async () => {
