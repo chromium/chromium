@@ -29,6 +29,7 @@
 #include "third_party/blink/renderer/platform/heap/disallow_new_wrapper.h"
 #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
 #include "third_party/blink/renderer/platform/wtf/deque.h"
+#include "third_party/blink/renderer/platform/wtf/hash_traits.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_to_number.h"
 #include "third_party/blink/renderer/platform/wtf/wtf.h"
 #include "ui/accessibility/ax_enums.mojom-blink.h"
@@ -162,14 +163,46 @@ InspectorAccessibilityAgent::InspectorAccessibilityAgent(
 protocol::Response InspectorAccessibilityAgent::getPartialAXTree(
     std::optional<int> dom_node_id,
     std::optional<int> backend_node_id,
+    std::optional<String> ax_node_id,
+    std::optional<String> frame_id,
     std::optional<String> object_id,
     std::optional<bool> fetch_relatives,
     std::unique_ptr<protocol::Array<AXNode>>* nodes) {
+  if (ax_node_id.has_value() && !enabled_.Get()) {
+    return protocol::Response::ServerError(
+        "Accessibility has not been enabled.");
+  }
+  if (!ax_node_id.has_value() && !dom_node_id.has_value() &&
+      !backend_node_id.has_value() && !object_id.has_value()) {
+    return protocol::Response::ServerError(
+        "Either axNodeId, nodeId, backendNodeId or objectId must be "
+        "specified");
+  }
   Node* dom_node = nullptr;
-  protocol::Response response =
-      dom_agent_->AssertNode(dom_node_id, backend_node_id, object_id, dom_node);
-  if (!response.IsSuccess())
-    return response;
+  std::optional<AXID> ax_id;
+  if (ax_node_id.has_value()) {
+    ax_id = StringToInt(*ax_node_id, NumberParsingOptions());
+    // Empty and deleted hash values can't be looked up in the AXObjectCache.
+    if (!ax_id.has_value() ||
+        IsHashTraitsEmptyOrDeletedValue<HashTraits<AXID>>(*ax_id)) {
+      return protocol::Response::InvalidParams("Invalid axNodeId");
+    }
+    LocalFrame* frame = FrameFromIdOrRoot(frame_id);
+    if (!frame) {
+      return protocol::Response::InvalidParams(
+          "Frame with the given frameId is not found.");
+    }
+    dom_node = frame->GetDocument();
+    if (!dom_node) {
+      return protocol::Response::InternalError();
+    }
+  } else {
+    protocol::Response response = dom_agent_->AssertNode(
+        dom_node_id, backend_node_id, object_id, dom_node);
+    if (!response.IsSuccess()) {
+      return response;
+    }
+  }
 
   Document& document = dom_node->GetDocument();
   LocalFrame* local_frame = document.GetFrame();
@@ -187,7 +220,14 @@ protocol::Response InspectorAccessibilityAgent::getPartialAXTree(
   DocumentLifecycle::DisallowTransitionScope disallow_transition(
       document.Lifecycle());
 
-  AXObject* inspected_ax_object = cache.Get(dom_node);
+  AXObject* inspected_ax_object =
+      ax_id.has_value() ? cache.ObjectFromAXID(*ax_id) : cache.Get(dom_node);
+  if (ax_id.has_value() &&
+      (!inspected_ax_object || inspected_ax_object->IsDetached())) {
+    return protocol::Response::InvalidParams(
+        "No node found for given ax node id");
+  }
+
   *nodes = std::make_unique<protocol::Array<protocol::Accessibility::AXNode>>();
   if (inspected_ax_object) {
     (*nodes)->emplace_back(

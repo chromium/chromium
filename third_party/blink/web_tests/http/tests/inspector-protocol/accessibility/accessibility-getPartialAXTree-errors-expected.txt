@@ -1,0 +1,12 @@
+Tests Accessibility.getPartialAXTree errors
+Before Accessibility.enable: Accessibility has not been enabled.
+Empty: Invalid axNodeId
+Zero: Invalid axNodeId
+Negative one: Invalid axNodeId
+Not a number: Invalid axNodeId
+Out of range: Invalid axNodeId
+Valid id with trailing characters: Invalid axNodeId
+Nonexistent: No node found for given ax node id
+Unknown frameId: Frame with the given frameId is not found.
+No identifiers: Either axNodeId, nodeId, backendNodeId or objectId must be specified
+

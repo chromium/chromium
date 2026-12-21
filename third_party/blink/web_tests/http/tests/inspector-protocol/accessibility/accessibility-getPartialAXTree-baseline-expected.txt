@@ -1,0 +1,7 @@
+Tests Accessibility.getPartialAXTree with nodeId, backendNodeId and objectId
+nodeId: button "button text"
+backendNodeId: button "button text"
+objectId: button "button text"
+With relatives: button "button text", StaticText "button text", main "", none "", none "", RootWebArea ""
+Nonexistent backendNodeId: No node found for given backend id
+

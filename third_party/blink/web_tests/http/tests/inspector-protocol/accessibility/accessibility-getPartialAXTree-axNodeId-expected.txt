@@ -1,0 +1,18 @@
+Tests Accessibility.getPartialAXTree with axNodeId
+
+Tree from axNodeId lookups:
+
+RootWebArea
+  group
+    StaticText "before"
+      InlineTextBox "before"
+    StaticText "middle"
+      InlineTextBox "middle"
+    StaticText "after"
+      InlineTextBox "after"
+  tablist "tablist"
+    tab "tab1"
+    tab "tab2"
+  group "parent"
+    button "child"
+

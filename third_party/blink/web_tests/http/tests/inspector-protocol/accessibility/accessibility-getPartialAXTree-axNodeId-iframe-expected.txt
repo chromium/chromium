@@ -1,0 +1,7 @@
+Tests Accessibility.getPartialAXTree with axNodeId within an iframe
+
+RootWebArea "Iframe with accessible name"
+  heading "accessible name"
+    StaticText "accessible name"
+      InlineTextBox "accessible name"
+

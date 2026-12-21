@@ -212,20 +212,27 @@ experimental domain Accessibility
   # This turns on accessibility for the page, which can impact performance until accessibility is disabled.
   command enable
 
-  # Fetches the accessibility node and partial accessibility tree for this DOM node, if it exists.
+  # Fetches the accessibility node and partial accessibility tree for either the AXNode or
+  # DOM node, if it exists.
   experimental command getPartialAXTree
     parameters
       # Identifier of the node to get the partial accessibility tree for.
       optional DOM.NodeId nodeId
       # Identifier of the backend node to get the partial accessibility tree for.
       optional DOM.BackendNodeId backendNodeId
+      # Identifier of the AXNode to get the partial accessibility tree for. Requires
+      # `Accessibility.enable`.
+      optional AXNodeId axNodeId
+      # The frame in whose document the AXNode for `axNodeId` resides.
+      # If omitted, the root frame is used. Only used with `axNodeId`.
+      optional Page.FrameId frameId
       # JavaScript object id of the node wrapper to get the partial accessibility tree for.
       optional Runtime.RemoteObjectId objectId
       # Whether to fetch this node's ancestors, siblings and children. Defaults to true.
       optional boolean fetchRelatives
     returns
-      # The `Accessibility.AXNode` for this DOM node, if it exists, plus its ancestors, siblings and
-      # children, if requested.
+      # The `Accessibility.AXNode` for either the AXNode or DOM node, if it exists, plus its
+      # ancestors, siblings and children, if requested.
       array of AXNode nodes
 
   # Fetches the entire accessibility tree for the root Document

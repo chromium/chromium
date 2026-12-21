@@ -56,6 +56,8 @@ class MODULES_EXPORT InspectorAccessibilityAgent
   protocol::Response getPartialAXTree(
       std::optional<int> dom_node_id,
       std::optional<int> backend_node_id,
+      std::optional<String> ax_node_id,
+      std::optional<String> frame_id,
       std::optional<String> object_id,
       std::optional<bool> fetch_relatives,
       std::unique_ptr<protocol::Array<protocol::Accessibility::AXNode>>*)

@@ -1,0 +1,5 @@
+Tests Accessibility.getPartialAXTree with axNodeId after page changes
+Before Checkbox changes: checkbox "before" checked=false
+After Checkbox changes: checkbox "after" checked=true
+After removing the Checkbox: No node found for given ax node id
+
