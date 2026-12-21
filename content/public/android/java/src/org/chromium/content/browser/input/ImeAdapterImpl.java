@@ -1150,7 +1150,7 @@ public class ImeAdapterImpl
             // TODO(changwan): check if we can skip this for hardware keyboard configurations.
             showIme();
         } else if (focusedNodeEditable()) {
-            // The focused node is editable but disllows the virtual keyboard. We may need to
+            // The focused node is editable but disallows the virtual keyboard. We may need to
             // show soft keyboard (for IME composition window only) if a hardware keyboard is
             // present.
             restartInput();
@@ -1371,7 +1371,7 @@ public class ImeAdapterImpl
         }
 
         // If mTextInputAction has been specified (indicating an enterKeyHint
-        // has been specified in the HTML) then we do will send the enter key
+        // has been specified in the HTML) then we will send the enter key
         // events. Otherwise we fallback to having the enter key move focus
         // between the elements.
         if (mTextInputAction == TextInputAction.DEFAULT) {
