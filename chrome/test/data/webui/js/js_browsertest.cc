@@ -52,6 +52,10 @@ IN_PROC_BROWSER_TEST_F(WebUiJsTest, CustomElement) {
   RunTest("js/custom_element_test.js", "mocha.run();");
 }
 
+IN_PROC_BROWSER_TEST_F(WebUiJsTest, FocusOutlineManager) {
+  RunTest("js/focus_outline_manager_test.js", "mocha.run();");
+}
+
 IN_PROC_BROWSER_TEST_F(WebUiJsTest, Static) {
   RunTest("js/static_types_test.js", "mocha.run();");
 }

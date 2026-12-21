@@ -24,8 +24,6 @@ const docsToManager: Map<Document, FocusOutlineManager> = new Map();
  *
  */
 export class FocusOutlineManager {
-  // Whether focus change is triggered by a keyboard event.
-  private focusByKeyboard_: boolean = true;
   private classList_: DOMTokenList;
 
   /**
@@ -37,11 +35,11 @@ export class FocusOutlineManager {
     doc.addEventListener('keydown', (e) => this.onEvent_(true, e), true);
     doc.addEventListener('mousedown', (e) => this.onEvent_(false, e), true);
 
-    this.updateVisibility();
+    this.visible = true;
   }
 
   private onEvent_(focusByKeyboard: boolean, e: MouseEvent|KeyboardEvent) {
-    if (this.focusByKeyboard_ === focusByKeyboard) {
+    if (this.visible === focusByKeyboard) {
       return;
     }
     if (e instanceof KeyboardEvent && e.repeat) {
@@ -50,12 +48,7 @@ export class FocusOutlineManager {
       // context menu and ALT is not released.
       return;
     }
-    this.focusByKeyboard_ = focusByKeyboard;
-    this.updateVisibility();
-  }
-
-  updateVisibility() {
-    this.visible = this.focusByKeyboard_;
+    this.visible = focusByKeyboard;
   }
 
   /**
