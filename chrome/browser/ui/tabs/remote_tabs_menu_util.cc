@@ -4,9 +4,18 @@
 
 #include "chrome/browser/ui/tabs/remote_tabs_menu_util.h"
 
+#include <algorithm>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "base/containers/flat_set.h"
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/metrics/user_metrics.h"
+#include "base/strings/string_util.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/favicon/favicon_utils.h"
@@ -17,6 +26,8 @@
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_ui_util.h"
 #include "chrome/browser/signin/signin_util.h"
+#include "chrome/browser/sync/device_info_sync_service_factory.h"
+#include "chrome/browser/sync/session_sync_service_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/pick_up_cuj_controller.h"
@@ -30,12 +41,20 @@
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_utils.h"
+#include "components/sync/base/data_type.h"
 #include "components/sync/base/features.h"
 #include "components/sync/base/user_selectable_type.h"
 #include "components/sync/service/sync_service.h"
 #include "components/sync/service/sync_service_utils.h"
 #include "components/sync/service/sync_user_settings.h"
+#include "components/sync_device_info/device_info.h"
+#include "components/sync_device_info/device_info_sync_service.h"
+#include "components/sync_device_info/device_info_tracker.h"
+#include "components/sync_device_info/device_name_util.h"
 #include "components/sync_sessions/open_tabs_ui_delegate.h"
+#include "components/sync_sessions/session_sync_prefs.h"
+#include "components/sync_sessions/session_sync_service.h"
+#include "components/sync_sessions/synced_session.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/models/menu_model.h"
 #include "ui/base/models/menu_model_delegate.h"
@@ -66,6 +85,46 @@ void OnRemoteTabFaviconAvailable(
   if (ui::MenuModelDelegate* delegate = owner->menu_model_delegate()) {
     delegate->OnIconChanged(command_id);
   }
+}
+
+// Returns true when per-device tab visibility settings are enabled and the
+// profile has at least one remote device (active foreign session or
+// history-sync-off device), all of which are hidden.
+bool AreAllRemoteDevicesHidden(Profile* profile) {
+  if (!sync_sessions::SessionSyncPrefs::IsDeviceTabVisibilityEnabled()) {
+    return false;
+  }
+
+  sync_sessions::SessionSyncService* session_sync_service =
+      SessionSyncServiceFactory::GetForProfile(profile);
+  sync_sessions::OpenTabsUIDelegate* open_tabs =
+      session_sync_service ? session_sync_service->GetOpenTabsUIDelegate()
+                           : nullptr;
+  if (!open_tabs) {
+    return false;
+  }
+
+  const PrefService* prefs = profile->GetPrefs();
+  const std::vector<const sync_sessions::SyncedSession*> sessions =
+      open_tabs->GetAllForeignSessions(
+          sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::kAll);
+  auto is_visible = [prefs](std::string_view tag) {
+    return sync_sessions::SessionSyncPrefs::GetSessionVisibility(prefs, tag) !=
+           sync_sessions::SessionVisibility::kHidden;
+  };
+  if (std::ranges::any_of(sessions, is_visible,
+                          &sync_sessions::SyncedSession::GetSessionTag)) {
+    return false;
+  }
+
+  const std::vector<const syncer::DeviceInfo*> history_sync_off_devices =
+      GetHistorySyncOffDevices(profile, sessions);
+  if (std::ranges::any_of(history_sync_off_devices, is_visible,
+                          &syncer::DeviceInfo::guid)) {
+    return false;
+  }
+
+  return !sessions.empty() || !history_sync_off_devices.empty();
 }
 
 }  // namespace
@@ -159,6 +218,10 @@ OtherDeviceTabsMenuState GetOtherDeviceTabsMenuState(Profile* profile) {
     return OtherDeviceTabsMenuState::kHidden;
   }
 
+  if (AreAllRemoteDevicesHidden(profile)) {
+    return OtherDeviceTabsMenuState::kHidden;
+  }
+
   return OtherDeviceTabsMenuState::kShowingTabs;
 }
 
@@ -173,6 +236,51 @@ void EnableHistorySyncFromOtherDeviceTabsMenu(Profile* profile) {
       IdentityManagerFactory::GetForProfile(profile)->GetPrimaryAccountInfo(
           signin::ConsentLevel::kSignin),
       signin_metrics::AccessPoint::kOtherDeviceTabsMenu);
+}
+
+std::vector<const syncer::DeviceInfo*> GetHistorySyncOffDevices(
+    Profile* profile,
+    base::span<const sync_sessions::SyncedSession* const> sessions) {
+  std::vector<const syncer::DeviceInfo*> devices;
+  syncer::DeviceInfoSyncService* device_info_sync_service =
+      DeviceInfoSyncServiceFactory::GetForProfile(profile);
+  syncer::DeviceInfoTracker* device_info_tracker =
+      device_info_sync_service
+          ? device_info_sync_service->GetDeviceInfoTracker()
+          : nullptr;
+  if (!device_info_tracker || !device_info_tracker->IsSyncing()) {
+    return devices;
+  }
+
+  const base::flat_set<std::string_view> session_tags =
+      base::MakeFlatSet<std::string_view>(
+          sessions, {}, &sync_sessions::SyncedSession::GetSessionTag);
+  const base::Time now = base::Time::Now();
+  // Match the foreign-session expiry window in `OpenTabsUIDelegateImpl`
+  // (14 days under `kSyncCrossDevice14DayExpiry`, 28 days otherwise).
+  const base::TimeDelta stale_device_threshold =
+      base::FeatureList::IsEnabled(syncer::kSyncCrossDevice14DayExpiry)
+          ? base::Days(14)
+          : base::Days(28);
+  for (const syncer::DeviceInfo* device :
+       device_info_tracker->GetAllChromeDeviceInfo()) {
+    if (session_tags.contains(device->guid()) ||
+        now - device->last_updated_timestamp() > stale_device_threshold ||
+        device_info_tracker->IsRecentLocalCacheGuid(device->guid())) {
+      continue;
+    }
+    if (device->interested_data_types().empty() ||
+        device->interested_data_types().Has(syncer::SESSIONS)) {
+      continue;
+    }
+    if (base::TrimWhitespaceASCII(syncer::GetDeviceDisplayName(device),
+                                  base::TRIM_ALL)
+            .empty()) {
+      continue;
+    }
+    devices.push_back(device);
+  }
+  return devices;
 }
 
 ui::ImageModel GetDeviceFormFactorIcon(

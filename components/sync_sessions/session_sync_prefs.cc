@@ -51,6 +51,17 @@ bool SessionSyncPrefs::IsDeviceTabVisibilityEnabled() {
 #endif
 }
 
+// static
+SessionVisibility SessionSyncPrefs::GetSessionVisibility(
+    const PrefService* pref_service,
+    std::string_view session_tag) {
+  CHECK(pref_service);
+  return pref_service->GetDict(kDeviceTabVisibilityHiddenSessions)
+                 .contains(session_tag)
+             ? SessionVisibility::kHidden
+             : SessionVisibility::kVisible;
+}
+
 SessionSyncPrefs::SessionSyncPrefs(PrefService* pref_service)
     : pref_service_(pref_service) {
   DCHECK(pref_service);
@@ -73,10 +84,7 @@ void SessionSyncPrefs::SetLocalDataOutOfSync(bool local_data_out_of_sync) {
 
 SessionVisibility SessionSyncPrefs::GetSessionVisibility(
     std::string_view session_tag) const {
-  return pref_service_->GetDict(kDeviceTabVisibilityHiddenSessions)
-                 .contains(session_tag)
-             ? SessionVisibility::kHidden
-             : SessionVisibility::kVisible;
+  return GetSessionVisibility(pref_service_, session_tag);
 }
 
 void SessionSyncPrefs::SetSessionVisibility(std::string_view session_tag,

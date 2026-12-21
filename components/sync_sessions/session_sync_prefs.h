@@ -34,6 +34,11 @@ class SessionSyncPrefs {
   // Returns whether the per-device tab visibility settings feature is enabled.
   static bool IsDeviceTabVisibilityEnabled();
 
+  // Stateless overload for callers that only need to read visibility without
+  // subscribing to pref change notifications. `pref_service` must be non-null.
+  static SessionVisibility GetSessionVisibility(const PrefService* pref_service,
+                                                std::string_view session_tag);
+
   explicit SessionSyncPrefs(PrefService* pref_service);
 
   SessionSyncPrefs(const SessionSyncPrefs&) = delete;

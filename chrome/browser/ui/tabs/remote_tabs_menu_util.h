@@ -6,7 +6,9 @@
 #define CHROME_BROWSER_UI_TABS_REMOTE_TABS_MENU_UTIL_H_
 
 #include <string>
+#include <vector>
 
+#include "base/containers/span.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/user_metrics_action.h"
 #include "components/sessions/core/session_id.h"
@@ -19,6 +21,7 @@ class Profile;
 
 namespace sync_sessions {
 class OpenTabsUIDelegate;
+class SyncedSession;
 }  // namespace sync_sessions
 
 namespace ui {
@@ -55,6 +58,15 @@ bool ShouldShowOtherDeviceTabsMenuItem(Profile* profile);
 // Opens the history sync opt-in flow from the "Other device tabs" menu.
 // `profile` must be non-null.
 void EnableHistorySyncFromOtherDeviceTabsMenu(Profile* profile);
+
+// Returns non-stale remote Chrome devices with history sync off that are not
+// represented in `sessions` and have a non-empty display name. `profile` must
+// be non-null.
+// TODO(crbug.com/593074561): Migrate to CrossDeviceTabsService once it
+// supports open tabs and observers.
+std::vector<const syncer::DeviceInfo*> GetHistorySyncOffDevices(
+    Profile* profile,
+    base::span<const sync_sessions::SyncedSession* const> sessions);
 
 // Returns the menu icon representing a device of `form_factor`.
 ui::ImageModel GetDeviceFormFactorIcon(
