@@ -39,7 +39,7 @@ enum class InputType;
 
 // Called when the current turn ends or the session/conversation changes (e.g.
 // response completed, response cancelled, request retried, new session created,
-// conversation loaded, or dormant error). Implementers must drop any pending
+// or conversation loaded). Implementers must drop any pending
 // per-turn state without stopping active tasks.
 - (void)didInvalidatePendingTurn;
 

@@ -10,6 +10,7 @@
 #import "components/sessions/core/session_id.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_actuation_delegate.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_chat_message_handler.h"
+#import "ios/chrome/browser/intelligence/bwg/model/gemini_confirmation_card_delegate.h"
 
 @protocol GeminiCommands;
 class AuthenticationService;
@@ -25,8 +26,9 @@ class EnterprisePolicyChecker;
 // Also handles user chat messages, which may answer a pending task request.
 // `GeminiActuationDelegate` completion blocks always run asynchronously, never
 // while the call is on the stack.
-@interface GeminiActuationHandler
-    : NSObject <GeminiActuationDelegate, GeminiChatMessageHandler>
+@interface GeminiActuationHandler : NSObject <GeminiActuationDelegate,
+                                              GeminiChatMessageHandler,
+                                              GeminiConfirmationCardDelegate>
 
 // Handler for Gemini commands (e.g. presenting the Gemini Actor FRE).
 @property(nonatomic, weak) id<GeminiCommands> geminiHandler;

@@ -1365,7 +1365,7 @@ TEST_F(GeminiSessionHandlerTest,
 }
 
 // Tests that turn completion, cancellation, regenerate, session/conversation
-// transitions, dismissal, and dormant errors invalidate pending per-turn state
+// transitions, and dismissal invalidate pending per-turn state
 // on `chatMessageHandler`.
 TEST_F(GeminiSessionHandlerTest,
        TestTurnEndAndSessionChangesInvalidatePendingTurn) {
@@ -1402,30 +1402,6 @@ TEST_F(GeminiSessionHandlerTest,
                   dormantReason:ios::provider::GeminiDormantReason::kUserPause
                           error:nil
                       errorCode:ios::provider::GeminiErrorCode::kNone
-                      sessionID:GetClientID()
-                 conversationID:kTestServerID];
-
-  // Dormant transition with an `NSError` invalidates pending turn state.
-  OCMExpect([mock_handler didInvalidatePendingTurn]);
-  NSError* dormant_error = [NSError errorWithDomain:@"TestDomain"
-                                               code:1
-                                           userInfo:nil];
-  [session_handler_
-      didUpdateProcessingStatus:ios::provider::GeminiClientMode::kDormant
-                  dormantReason:ios::provider::GeminiDormantReason::kUnknown
-                          error:dormant_error
-                      errorCode:ios::provider::GeminiErrorCode::kNone
-                      sessionID:GetClientID()
-                 conversationID:kTestServerID];
-
-  // Dormant transition with a non-`kNone` `GeminiErrorCode` invalidates pending
-  // turn state.
-  OCMExpect([mock_handler didInvalidatePendingTurn]);
-  [session_handler_
-      didUpdateProcessingStatus:ios::provider::GeminiClientMode::kDormant
-                  dormantReason:ios::provider::GeminiDormantReason::kUnknown
-                          error:nil
-                      errorCode:ios::provider::GeminiErrorCode::kNetworkError
                       sessionID:GetClientID()
                  conversationID:kTestServerID];
 
@@ -1585,14 +1561,13 @@ TEST_F(GeminiSessionHandlerActorTest,
   EXPECT_OCMOCK_VERIFY(mock_chat_handler);
 }
 
-// Tests that `didUpdateProcessingStatus:` with an error only invalidates the
-// pending turn and does not call `didReceiveErrorForConversationID:`.
+// Tests that `didUpdateProcessingStatus:` with an error does not notify
+// `chatMessageHandler` (errors are forwarded via `didReceiveError:`).
 TEST_F(GeminiSessionHandlerActorTest,
        TestDormantStatusUpdateDoesNotNotifyActuationError) {
   id mock_chat_handler =
       OCMStrictProtocolMock(@protocol(GeminiChatMessageHandler));
   session_handler_.chatMessageHandler = mock_chat_handler;
-  OCMExpect([mock_chat_handler didInvalidatePendingTurn]);
 
   NSError* error = [NSError errorWithDomain:@"GeminiErrorDomain"
                                        code:504

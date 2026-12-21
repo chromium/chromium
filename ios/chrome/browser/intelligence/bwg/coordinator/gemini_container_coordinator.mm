@@ -30,6 +30,7 @@
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_inline_worklog_view_provider.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_web_modal_coordinator.h"
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_session_metrics_manager.h"
+#import "ios/chrome/browser/intelligence/bwg/model/gemini_actuation_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_agent.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_custom_ui_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_gateway_manager.h"
@@ -163,6 +164,7 @@
       _inlineWorklogViewProvider = nil;
     }
     if (_confirmationCardViewProvider) {
+      _confirmationCardViewProvider.delegate = nil;
       [_mediator.gatewayManager.customUIHandler
           removeViewProvider:_confirmationCardViewProvider];
       _confirmationCardViewProvider = nil;
@@ -286,21 +288,22 @@
     worklogViewController = _actuationWorklogCoordinator.viewController;
     interventionViewController =
         _actuationWorklogCoordinator.interventionViewController;
+    GeminiGatewayManager* gatewayManager = _mediator.gatewayManager;
+    GeminiCustomUIHandler* customUIHandler = gatewayManager.customUIHandler;
     // The SDK decides whether Chrome renders a block when the block is first
     // shown, so the provider must be in place before the first response.
     _inlineWorklogViewProvider = [[GeminiInlineWorklogViewProvider alloc]
         initWithSuggestionsPresenter:_actuationWorklogCoordinator];
-    [_mediator.gatewayManager.customUIHandler
-        addViewProvider:_inlineWorklogViewProvider];
+    [customUIHandler addViewProvider:_inlineWorklogViewProvider];
     _confirmationCardViewProvider =
         [[GeminiConfirmationCardViewProvider alloc] init];
+    _confirmationCardViewProvider.delegate = gatewayManager.actuationHandler;
     if (GeminiBrowserAgent* geminiBrowserAgent =
             GeminiBrowserAgent::FromBrowser(self.browser)) {
       _confirmationCardViewProvider.linkOpeningHandler =
           geminiBrowserAgent->GetLinkOpeningHandler();
     }
-    [_mediator.gatewayManager.customUIHandler
-        addViewProvider:_confirmationCardViewProvider];
+    [customUIHandler addViewProvider:_confirmationCardViewProvider];
   }
 
   _viewController = [[GeminiContainerViewController alloc]

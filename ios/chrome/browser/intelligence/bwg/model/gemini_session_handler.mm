@@ -296,10 +296,6 @@ bool ShouldNotifyActuationError(NSError* error,
                         sessionID:(NSString*)sessionID
                    conversationID:(NSString*)conversationID {
   [self handleProcessingStatusUpdate:processStatus];
-  if (processStatus == ios::provider::GeminiClientMode::kDormant &&
-      (error != nil || errorCode != ios::provider::GeminiErrorCode::kNone)) {
-    [self.chatMessageHandler didInvalidatePendingTurn];
-  }
   ios::provider::GeminiDormantReason reason =
       (dormantReason != ios::provider::GeminiDormantReason::kUnknown &&
        IsGeminiLiveDormantReasonsEnabled())

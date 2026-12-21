@@ -32,9 +32,11 @@
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
 #import "ios/chrome/browser/intelligence/actor/public/enterprise_policy_checker.h"
+#import "ios/chrome/browser/intelligence/actor/public/host_suffix.h"
 #import "ios/chrome/browser/intelligence/actor/tools/public/actor_tool_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_actuation_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_chat_message_data_types.h"
+#import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_prefs.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
@@ -111,6 +113,24 @@ struct TaskTab {
 @end
 
 namespace {
+
+// Sensitive sites confirmed by the user on a Start Task confirmation card,
+// scoped to the conversation that presented the card.
+struct PendingConfirmedSensitiveSites {
+  // Gemini conversation ID that presented the confirmation card.
+  NSString* conversation_id = nil;
+  // Parsed sensitive-site host suffixes explicitly approved on the card.
+  std::vector<actor::HostSuffix> sensitive_sites;
+  // Stays true until the card's unedited confirmation prompt
+  // (`kActuationConfirmationCard` or legacy `kSuggestedReply`) is sent,
+  // ensuring dropped auto-submits, typed messages, or edited prefills fail
+  // closed.
+  // TODO(crbug.com/587946751): Drop `kSuggestedReply` once
+  // `GeminiConfirmationCardViewProvider` migrates to
+  // `kActuationConfirmationCard` (before enabling
+  // `kActorSkipPreapprovedSensitiveSiteConfirmation`).
+  bool awaiting_send = true;
+};
 
 // Returns `message` without leading and trailing whitespace, or nil when
 // `message` is nil.
@@ -549,6 +569,21 @@ void ConfirmNavigationWithProvider(
       });
 }
 
+// Parses valid host suffixes from Objective-C strings, dropping empty or
+// malformed entries.
+std::vector<actor::HostSuffix> ParseHostSuffixes(NSArray<NSString*>* sites) {
+  std::vector<actor::HostSuffix> result;
+  result.reserve(sites.count);
+  for (NSString* site in sites) {
+    if (std::optional<actor::HostSuffix> parsed =
+            actor::HostSuffix::Parse(base::SysNSStringToUTF8(site))) {
+      result.push_back(std::move(*parsed));
+    }
+  }
+
+  return result;
+}
+
 // Invokes `completion_block` with a `GeminiCreateTaskResponse` if non-nil.
 void AnswerCreateTask(CreateTaskCompletionBlock completion_block,
                       BOOL success) {
@@ -624,6 +659,18 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   // Map from Gemini conversation IDs to active task IDs.
   std::map<std::string, actor::ActorTaskId> _conversationToTaskIDMap;
 
+  // Ephemeral single-use cache holding sensitive sites from an explicit Start
+  // Task card button tap until the matching `CreateTask` request arrives. Do
+  // not treat this as general conversation state or reuse it for other flows:
+  // it is populated only when the user taps a card that displayed the warning
+  // (never on card render or typed confirmations), becomes active only when the
+  // card's confirmation send (`kActuationConfirmationCard` or legacy
+  // `kSuggestedReply`) fires, is consumed once on task creation, and is cleared
+  // fail-closed on any other send, new chat, disconnect, or creation failure.
+  // TODO(crbug.com/587946751): Drop `kSuggestedReply` before enabling
+  // `kActorSkipPreapprovedSensitiveSiteConfirmation`.
+  std::optional<PendingConfirmedSensitiveSites> _pendingSensitiveSites;
+
   // The `AuthenticationService` used to authenticate Origin Critic navigation
   // confirmation requests.
   raw_ptr<AuthenticationService> _authenticationService;
@@ -678,6 +725,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   _authenticationService = nullptr;
   _taskTabs.clear();
   _conversationToTaskIDMap.clear();
+  _pendingSensitiveSites.reset();
   _lastPromptedWebStateID = web::WebStateID();
 }
 
@@ -701,7 +749,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 }
 
 - (void)didSendChatMessageWithInputType:(gemini::InputType)inputType {
-  // No-op until pre-approved sensitive site latching is wired in a follow-up.
+  [self updatePendingSensitiveSitesForSentInputType:inputType];
 }
 
 // Tasks are scoped to the conversation that created them: the previous
@@ -719,10 +767,11 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   // previous conversation until the next chat message. Match the conversation
   // ID of the task creation request to reject the ones arriving after it.
   _lastPromptedWebStateID = web::WebStateID();
+  _pendingSensitiveSites.reset();
 }
 
 - (void)didInvalidatePendingTurn {
-  // No-op until pre-approved sensitive site latching is wired in a follow-up.
+  _pendingSensitiveSites.reset();
 }
 
 // Dismisses any pending Actor FRE and stops the active task for
@@ -730,6 +779,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 // is missing, e.g. Turn-1 failures or response timeouts) so SDK errors do not
 // leave tasks orphaned in actuation mode.
 - (void)didReceiveErrorForConversationID:(NSString*)conversationID {
+  _pendingSensitiveSites.reset();
   [self.geminiHandler stopGeminiActorFirstRun];
   // `_actorService` is null after `-disconnect` or when constructed without
   // one.
@@ -747,6 +797,30 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   [self stopAllTasksWithReason:actor::ActorTaskStoppedReason::kModelError];
 }
 
+#pragma mark - GeminiConfirmationCardDelegate
+
+- (void)didConfirmTaskCardForConversationID:(NSString*)conversationID
+                             sensitiveSites:
+                                 (NSArray<NSString*>*)sensitiveSites {
+  // Only explicit taps on a confirmation card that displayed the sensitive-site
+  // warning record pre-approved sites. Rendering a card or typing a
+  // confirmation (e.g. "yes") does not.
+  _pendingSensitiveSites.reset();
+  if (conversationID.length == 0) {
+    return;
+  }
+  std::vector<actor::HostSuffix> parsedSites =
+      ParseHostSuffixes(sensitiveSites);
+  if (parsedSites.empty()) {
+    return;
+  }
+
+  _pendingSensitiveSites = PendingConfirmedSensitiveSites{
+      .conversation_id = [conversationID copy],
+      .sensitive_sites = std::move(parsedSites),
+  };
+}
+
 #pragma mark - GeminiActuationDelegate
 
 - (void)dispatchCreateTaskRequest:(GeminiCreateTaskRequest*)request
@@ -755,10 +829,17 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   // Wraps `completionBlock` so every path answers asynchronously on the
   // dispatching sequence.
   completionBlock = MakeAsyncCompletion(completionBlock);
+
+  // Consume any pending confirmation up front so it cannot be stolen by a
+  // concurrent request or leak into a later task if this request fails or FRE
+  // is declined.
+  NSString* conversationID = request.conversationID;
+  std::vector<actor::HostSuffix> preapprovedSensitiveSites =
+      [self takePendingSensitiveSitesForConversationID:conversationID];
+
   const bool canDispatchCreateTask =
-      request && request.conversationID.length > 0 && _webStateList &&
-      _actorService && _policyChecker && _policyChecker->CanActOnWeb() &&
-      _prefService &&
+      request && conversationID.length > 0 && _webStateList && _actorService &&
+      _policyChecker && _policyChecker->CanActOnWeb() && _prefService &&
       _prefService->GetBoolean(prefs::kIOSGeminiAutoBrowseSetting);
   if (!canDispatchCreateTask) {
     AnswerCreateTask(completionBlock, NO);
@@ -768,7 +849,9 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   const bool shouldSkipFRE = !ShouldForceGeminiActorFRE() &&
                              gemini::DidUserConsentToGeminiActor(_prefService);
   if (shouldSkipFRE) {
-    [self handleCreateTaskRequest:request completionBlock:completionBlock];
+    [self handleCreateTaskRequest:request
+        preapprovedSensitiveSites:std::move(preapprovedSensitiveSites)
+                  completionBlock:completionBlock];
     return;
   }
 
@@ -787,7 +870,9 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
       return;
     }
 
-    [weakSelf handleCreateTaskRequest:request completionBlock:completionBlock];
+    [weakSelf handleCreateTaskRequest:request
+            preapprovedSensitiveSites:preapprovedSensitiveSites
+                      completionBlock:completionBlock];
   }];
 }
 
@@ -912,9 +997,56 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   }
 }
 
-// Creates a task for `request`, replacing any existing task for the same
-// conversation, without presenting the FRE consent screen.
+// Updates `_pendingSensitiveSites` after a chat message with `inputType` is
+// sent, unlocking it only for the card's confirmation send and clearing it
+// fail-closed otherwise.
+- (void)updatePendingSensitiveSitesForSentInputType:
+    (gemini::InputType)inputType {
+  if (!_pendingSensitiveSites.has_value()) {
+    return;
+  }
+
+  // TODO(crbug.com/587946751): Drop `kSuggestedReply` once
+  // `GeminiConfirmationCardViewProvider` migrates to
+  // `kActuationConfirmationCard` (before enabling
+  // `kActorSkipPreapprovedSensitiveSiteConfirmation`).
+  const bool isConfirmationInputType =
+      inputType == gemini::InputType::kActuationConfirmationCard ||
+      inputType == gemini::InputType::kSuggestedReply;
+  const bool isConfirmationSend =
+      _pendingSensitiveSites->awaiting_send && isConfirmationInputType;
+  if (isConfirmationSend) {
+    _pendingSensitiveSites->awaiting_send = false;
+    return;
+  }
+
+  _pendingSensitiveSites.reset();
+}
+
+// Consumes any sent pending sensitive sites matching `conversationID`. Always
+// clears `_pendingSensitiveSites` fail-closed so unconsumed sites cannot leak
+// into a later task.
+- (std::vector<actor::HostSuffix>)takePendingSensitiveSitesForConversationID:
+    (NSString*)conversationID {
+  std::optional<PendingConfirmedSensitiveSites> pendingSites =
+      std::exchange(_pendingSensitiveSites, std::nullopt);
+  const bool hasMatchingSites =
+      pendingSites.has_value() && !pendingSites->awaiting_send &&
+      conversationID.length > 0 &&
+      [pendingSites->conversation_id isEqualToString:conversationID];
+  if (!hasMatchingSites) {
+    return {};
+  }
+
+  return std::move(pendingSites->sensitive_sites);
+}
+
+// Creates a task for `request` with `preapprovedSensitiveSites`, replacing any
+// existing task for the same conversation, without presenting the FRE consent
+// screen.
 - (void)handleCreateTaskRequest:(GeminiCreateTaskRequest*)request
+      preapprovedSensitiveSites:
+          (std::vector<actor::HostSuffix>)preapprovedSensitiveSites
                 completionBlock:(CreateTaskCompletionBlock)completionBlock {
   if (!_webStateList || !_actorService || !_policyChecker) {
     AnswerCreateTask(completionBlock, NO);
@@ -928,13 +1060,18 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
                   reason:actor::ActorTaskStoppedReason::kModelError];
   }
 
-  [self createTaskForRequest:request completionBlock:completionBlock];
+  [self createTaskForRequest:request
+      preapprovedSensitiveSites:std::move(preapprovedSensitiveSites)
+                completionBlock:completionBlock];
 }
 
-// Creates an actor task for `request`, attaching the target WebState, and
-// invokes `completionBlock` with whether creation succeeded.
+// Creates an actor task for `request` with `preapprovedSensitiveSites`,
+// attaching the target WebState, and invokes `completionBlock` with whether
+// creation succeeded.
 - (void)createTaskForRequest:(GeminiCreateTaskRequest*)request
-             completionBlock:(CreateTaskCompletionBlock)completionBlock {
+    preapprovedSensitiveSites:
+        (std::vector<actor::HostSuffix>)preapprovedSensitiveSites
+              completionBlock:(CreateTaskCompletionBlock)completionBlock {
   CHECK(_webStateList);
   CHECK(_actorService);
   CHECK(_policyChecker);
@@ -970,6 +1107,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
               conversationIDString}),
       _policyChecker);
   options.initial_web_state = targetWebState;
+  options.preapproved_sensitive_sites = std::move(preapprovedSensitiveSites);
   __weak GeminiActuationHandler* weakSelf = self;
   actor::ActorTaskId taskID = _actorService->CreateTask(
       std::move(options),

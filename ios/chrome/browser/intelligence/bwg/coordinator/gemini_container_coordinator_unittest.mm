@@ -19,14 +19,17 @@
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/intelligence/actor/test/fake_actor_task_data_source.h"
+#import "ios/chrome/browser/intelligence/actor/ui/actuation_task_card_view.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_constants.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
+#import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_confirmation_card_view_provider.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_header_manager.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_mediator.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_mediator_delegate.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_ui_state_manager.h"
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/model/fake_gemini_block_data_types.h"
+#import "ios/chrome/browser/intelligence/bwg/model/gemini_actuation_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_agent.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_capabilities_manager_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_custom_ui_handler.h"
@@ -562,7 +565,8 @@ TEST_F(GeminiContainerCoordinatorTest, TestStartWiresSessionSnackbarHandler) {
 
 // Tests that, with the actor flags enabled, `start` registers a provider for
 // the start-task confirmation card on non-Duo iPhones before the container is
-// shown and unregisters it on `stop`, while leaving it unregistered on iPad and
+// shown, wires its delegate to the actuation handler, and clears its delegate
+// and unregisters it on `stop`, while leaving it unregistered on iPad and
 // iPhone Duo.
 TEST_F(GeminiContainerCoordinatorTest,
        TestStartRegistersConfirmationCardProviderWhenActorEnabled) {
@@ -578,6 +582,7 @@ TEST_F(GeminiContainerCoordinatorTest,
 
   FakeGeminiBlockNode* card_block = MakeConfirmationCardBlock();
   __block GeminiCustomUIHandler* handler = nil;
+  __block GeminiActuationHandler* actuation_handler = nil;
   __block BOOL card_claimed_when_shown = NO;
   OCMExpect([mock_container_handler
       showAssistantContainerWithContent:[OCMArg any]
@@ -585,7 +590,13 @@ TEST_F(GeminiContainerCoordinatorTest,
                                    [OCMArg checkWithBlock:^BOOL(
                                                id<AssistantContainerDelegate>
                                                    delegate) {
-                                     handler = CustomUIHandlerOf(delegate);
+                                     GeminiContainerMediator* mediator =
+                                         base::apple::ObjCCastStrict<
+                                             GeminiContainerMediator>(delegate);
+                                     handler = mediator.gatewayManager
+                                                   .customUIHandler;
+                                     actuation_handler = mediator.gatewayManager
+                                                             .actuationHandler;
                                      card_claimed_when_shown = [handler
                                          providesCustomContentViewForBlockNode:
                                              card_block];
@@ -595,6 +606,7 @@ TEST_F(GeminiContainerCoordinatorTest,
   [coordinator_ start];
   EXPECT_OCMOCK_VERIFY(mock_container_handler);
   ASSERT_TRUE(handler);
+  GeminiConfirmationCardViewProvider* provider = nil;
   const bool is_unsupported_form_factor =
       ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET ||
       IsDuoDevice();
@@ -604,10 +616,25 @@ TEST_F(GeminiContainerCoordinatorTest,
   } else {
     EXPECT_TRUE(card_claimed_when_shown);
     EXPECT_TRUE([handler providesCustomContentViewForBlockNode:card_block]);
+    ActuationTaskCardView* card_view =
+        base::apple::ObjCCastStrict<ActuationTaskCardView>([handler
+            customContentViewForBlockNode:card_block
+                                  context:[[FakeGeminiBlockContext alloc] init]
+                              reusingView:nil]);
+    provider = base::apple::ObjCCastStrict<GeminiConfirmationCardViewProvider>(
+        card_view.delegate);
+    ASSERT_TRUE(actuation_handler);
+    EXPECT_EQ(provider.delegate, actuation_handler);
   }
 
   [coordinator_ stop];
   EXPECT_FALSE([handler providesCustomContentViewForBlockNode:card_block]);
+  if (provider) {
+    // `actuation_handler` is still retained locally, so `nil` verifies explicit
+    // teardown rather than weak-pointer zeroing on deallocation.
+    EXPECT_EQ(provider.delegate, nil);
+    EXPECT_NE(actuation_handler, nil);
+  }
   [dispatcher stopDispatchingForProtocol:@protocol(AssistantContainerCommands)];
 }
 
