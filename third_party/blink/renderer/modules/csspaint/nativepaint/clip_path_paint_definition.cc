@@ -54,9 +54,7 @@ struct AnimationProgress {
   float adjusted_progress;
   AnimationProgress(int idx, float adjusted_progress)
       : idx(idx), adjusted_progress(adjusted_progress) {}
-  bool operator==(const AnimationProgress& other) const {
-    return idx == other.idx && adjusted_progress == other.adjusted_progress;
-  }
+  bool operator==(const AnimationProgress& other) const = default;
 };
 
 // This class includes information that is required by the compositor thread

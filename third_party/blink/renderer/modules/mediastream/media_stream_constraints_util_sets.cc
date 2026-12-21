@@ -122,9 +122,7 @@ Point::Point(double height, double width) : height_(height), width_(width) {
 Point::Point(const Point& other) = default;
 Point& Point::operator=(const Point& other) = default;
 
-bool Point::operator==(const Point& other) const {
-  return height_ == other.height_ && width_ == other.width_;
-}
+bool Point::operator==(const Point& other) const = default;
 
 bool Point::IsApproximatelyEqualTo(const Point& other) const {
   return AreApproximatelyEqual(height_, other.height_) &&

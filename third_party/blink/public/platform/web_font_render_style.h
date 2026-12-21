@@ -50,13 +50,7 @@ struct BLINK_PLATFORM_EXPORT WebFontRenderStyle {
 
   WebFontRenderStyle() = default;
 
-  bool operator==(const WebFontRenderStyle& a) const {
-    return use_bitmaps == a.use_bitmaps && use_auto_hint == a.use_auto_hint &&
-           use_hinting == a.use_hinting && hint_style == a.hint_style &&
-           use_anti_alias == a.use_anti_alias &&
-           use_subpixel_rendering == a.use_subpixel_rendering &&
-           use_subpixel_positioning == a.use_subpixel_positioning;
-  }
+  bool operator==(const WebFontRenderStyle& a) const = default;
 
   static void SetHinting(SkFontHinting);
   static void SetAutoHint(bool);

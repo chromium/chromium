@@ -238,9 +238,8 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
     }
 
     MODULES_EXPORT friend bool operator==(const AncestorsIterator& left,
-                                          const AncestorsIterator& right) {
-      return left.current_ == right.current_;
-    }
+                                          const AncestorsIterator& right) =
+        default;
 
    private:
     explicit AncestorsIterator(AXObject& current) : current_(&current) {}

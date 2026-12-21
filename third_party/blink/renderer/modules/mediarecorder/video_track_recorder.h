@@ -132,10 +132,7 @@ class VideoTrackRecorder : public TrackRecorder<MediaStreamVideoSink> {
                  media::VideoCodecProfile profile,
                  media::VideoCodecLevel level);
 
-    bool operator==(const CodecProfile& others) const {
-      return (codec == others.codec) && (profile == others.profile) &&
-             (level == others.level);
-    }
+    bool operator==(const CodecProfile& others) const = default;
   };
 
   using OnEncodedVideoCB = CrossThreadFunction<void(

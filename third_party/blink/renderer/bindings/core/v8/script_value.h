@@ -209,9 +209,7 @@ class CORE_EXPORT ScriptObject final {
   // NOLINTNEXTLINE(google-explicit-constructor)
   operator ScriptValue&() { return object_; }
 
-  bool operator==(const ScriptObject& object) const {
-    return object_ == object.object_;
-  }
+  bool operator==(const ScriptObject& object) const = default;
 
   void Trace(Visitor* visitor) const { visitor->Trace(object_); }
 

@@ -48,11 +48,6 @@ VideoTrackAdapterSettings& VideoTrackAdapterSettings::operator=(
     const VideoTrackAdapterSettings& other) = default;
 
 bool VideoTrackAdapterSettings::operator==(
-    const VideoTrackAdapterSettings& other) const {
-  return target_size_ == other.target_size_ &&
-         min_aspect_ratio_ == other.min_aspect_ratio_ &&
-         max_aspect_ratio_ == other.max_aspect_ratio_ &&
-         max_frame_rate_ == other.max_frame_rate_;
-}
+    const VideoTrackAdapterSettings& other) const = default;
 
 }  // namespace blink
