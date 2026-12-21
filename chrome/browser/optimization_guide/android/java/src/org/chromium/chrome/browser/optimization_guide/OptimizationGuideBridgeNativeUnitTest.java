@@ -15,8 +15,10 @@ import org.chromium.base.test.util.Batch;
 import org.chromium.components.optimization_guide.OptimizationGuideDecision;
 import org.chromium.components.optimization_guide.proto.CommonTypesProto.Any;
 import org.chromium.components.optimization_guide.proto.CommonTypesProto.RequestContext;
+import org.chromium.components.optimization_guide.proto.HintsProto.KeyRepresentation;
 import org.chromium.components.optimization_guide.proto.HintsProto.OptimizationType;
 import org.chromium.components.optimization_guide.proto.HintsProto.RequestContextMetadata;
+import org.chromium.components.optimization_guide.proto.PushNotificationProto.HintNotificationPayload;
 import org.chromium.url.GURL;
 
 import java.util.Arrays;
@@ -187,5 +189,67 @@ public class OptimizationGuideBridgeNativeUnitTest {
         assertEquals(
                 "type.googleapis.com/optimization_guide.proto.StringValue",
                 testUrl2DsMetadata.getMetadata().getTypeUrl());
+    }
+
+    @CalledByNative
+    public void testDestroyedBridgeNoOps() {
+        mOptimizationGuideBridge.registerOptimizationTypes(
+                Arrays.asList(
+                        new OptimizationType[] {
+                            OptimizationType.LOADING_PREDICTOR, OptimizationType.DEFER_ALL_SCRIPT
+                        }));
+
+        OptimizationGuideCallback callback = new OptimizationGuideCallback();
+        mOptimizationGuideBridge.canApplyOptimization(
+                new GURL(TEST_URL), OptimizationType.LOADING_PREDICTOR, callback);
+        assertTrue(callback.wasCalled());
+        assertEquals(
+                OptimizationGuideDecision.UNKNOWN, callback.getDecisionMetadata().getDecision());
+        assertNull(callback.getDecisionMetadata().getMetadata());
+
+        var syncResult =
+                mOptimizationGuideBridge.canApplyOptimization(
+                        new GURL(TEST_URL), OptimizationType.LOADING_PREDICTOR);
+        assertEquals(OptimizationGuideDecision.UNKNOWN, syncResult.getDecision());
+        assertNull(syncResult.getMetadata());
+
+        OnDemandOptimizationGuideCallback onDemandCallback =
+                new OnDemandOptimizationGuideCallback();
+        mOptimizationGuideBridge.canApplyOptimizationOnDemand(
+                Arrays.asList(new GURL[] {new GURL(TEST_URL)}),
+                Arrays.asList(new OptimizationType[] {OptimizationType.LOADING_PREDICTOR}),
+                RequestContext.CONTEXT_PAGE_INSIGHTS_HUB,
+                onDemandCallback,
+                RequestContextMetadata.newBuilder().build());
+        Map<OptimizationType, OptimizationGuideDecisionWithMetadata> onDemandResult =
+                onDemandCallback.getDecisionMetadataForUrl(new GURL(TEST_URL));
+        assertNotNull(onDemandResult);
+        OptimizationGuideDecisionWithMetadata lpResult =
+                onDemandResult.get(OptimizationType.LOADING_PREDICTOR);
+        assertNotNull(lpResult);
+        assertEquals(OptimizationGuideDecision.UNKNOWN, lpResult.getDecision());
+        assertNull(lpResult.getMetadata());
+
+        HintNotificationPayload notification =
+                HintNotificationPayload.newBuilder()
+                        .setOptimizationType(OptimizationType.LOADING_PREDICTOR)
+                        .setKeyRepresentation(KeyRepresentation.FULL_URL)
+                        .setHintKey(TEST_URL)
+                        .build();
+        try {
+            mOptimizationGuideBridge.onNewPushNotification(notification);
+            HintNotificationPayload[] cachedNotifications =
+                    OptimizationGuidePushNotificationManager
+                            .getNotificationCacheForOptimizationType(
+                                    OptimizationType.LOADING_PREDICTOR);
+            assertNotNull(cachedNotifications);
+            assertEquals(1, cachedNotifications.length);
+            assertEquals(notification, cachedNotifications[0]);
+        } finally {
+            OptimizationGuidePushNotificationManager.clearCacheForOptimizationType(
+                    OptimizationType.LOADING_PREDICTOR);
+        }
+
+        mOptimizationGuideBridge.onDeferredStartup();
     }
 }

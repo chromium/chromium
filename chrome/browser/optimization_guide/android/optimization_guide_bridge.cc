@@ -164,7 +164,12 @@ OptimizationGuideBridge::OptimizationGuideBridge(
   CHECK(optimization_guide_keyed_service_, base::NotFatalUntil::M161);
 }
 
-OptimizationGuideBridge::~OptimizationGuideBridge() = default;
+OptimizationGuideBridge::~OptimizationGuideBridge() {
+  if (java_ref_) {
+    Java_OptimizationGuideBridge_clearNativePtr(AttachCurrentThread(),
+                                                java_ref_);
+  }
+}
 
 ScopedJavaLocalRef<JOptimizationGuideBridge>
 OptimizationGuideBridge::GetJavaObject() {

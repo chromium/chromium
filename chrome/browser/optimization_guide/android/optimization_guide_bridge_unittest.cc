@@ -55,17 +55,20 @@ class OptimizationGuideBridgeTest : public testing::Test {
     pref_service_ = std::make_unique<TestingPrefServiceSimple>();
     optimization_guide::prefs::RegisterProfilePrefs(pref_service_->registry());
 
-    optimization_guide_keyed_service_ = static_cast<
-        MockOptimizationGuideKeyedService*>(
+    optimization_guide_keyed_service_ = CreateMockService(profile_);
+    j_test_ = OptimizationGuideBridgeNativeUnitTestJni::New(
+        env_, optimization_guide_keyed_service_->GetJavaObject());
+  }
+
+  MockOptimizationGuideKeyedService* CreateMockService(Profile* profile) {
+    return static_cast<MockOptimizationGuideKeyedService*>(
         OptimizationGuideKeyedServiceFactory::GetInstance()
             ->SetTestingFactoryAndUse(
-                profile_,
+                profile,
                 base::BindRepeating([](content::BrowserContext* context)
                                         -> std::unique_ptr<KeyedService> {
                   return std::make_unique<MockOptimizationGuideKeyedService>();
                 })));
-    j_test_ = OptimizationGuideBridgeNativeUnitTestJni::New(
-        env_, optimization_guide_keyed_service_->GetJavaObject());
   }
 
   void RegisterOptimizationTypes() {
@@ -73,6 +76,9 @@ class OptimizationGuideBridgeTest : public testing::Test {
         {optimization_guide::proto::DEFER_ALL_SCRIPT,
          optimization_guide::proto::LOADING_PREDICTOR});
   }
+
+  TestingProfileManager& profile_manager() { return profile_manager_; }
+  TestingProfile* profile() { return profile_; }
 
  protected:
   jni_zero::ScopedJavaGlobalRef<JOptimizationGuideBridgeNativeUnitTest> j_test_;
@@ -174,6 +180,66 @@ TEST_F(OptimizationGuideBridgeTest, CanApplyOptimizationOnDemand) {
                                                  ByRef(url2_decisions))));
 
   j_test_->testCanApplyOptimizationOnDemand(env_);
+}
+
+TEST_F(OptimizationGuideBridgeTest,
+       TeardownClearsNativePointerOnProfileDeletion) {
+  TestingProfile* secondary_profile =
+      profile_manager().CreateTestingProfile("Profile 1");
+  MockOptimizationGuideKeyedService* secondary_service =
+      CreateMockService(secondary_profile);
+  auto j_secondary_test = OptimizationGuideBridgeNativeUnitTestJni::New(
+      env_, secondary_service->GetJavaObject());
+
+  // Deleting the secondary profile destroys its OptimizationGuideKeyedService
+  // and OptimizationGuideBridge, which must clear the Java native pointer.
+  profile_manager().DeleteTestingProfile("Profile 1");
+
+  j_secondary_test->testDestroyedBridgeNoOps(env_);
+
+  // The initial profile's bridge remains functional.
+  EXPECT_CALL(*optimization_guide_keyed_service_,
+              RegisterOptimizationTypes(UnorderedElementsAre(
+                  optimization_guide::proto::LOADING_PREDICTOR,
+                  optimization_guide::proto::DEFER_ALL_SCRIPT)));
+  j_test_->testRegisterOptimizationTypes(env_);
+}
+
+TEST_F(OptimizationGuideBridgeTest,
+       TeardownClearsNativePointerOnOffTheRecordProfileDeletion) {
+  Profile* otr_profile =
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  MockOptimizationGuideKeyedService* otr_service =
+      CreateMockService(otr_profile);
+  auto j_otr_test = OptimizationGuideBridgeNativeUnitTestJni::New(
+      env_, otr_service->GetJavaObject());
+
+  profile()->DestroyOffTheRecordProfile(otr_profile);
+
+  j_otr_test->testDestroyedBridgeNoOps(env_);
+
+  // The regular profile's bridge remains functional.
+  EXPECT_CALL(*optimization_guide_keyed_service_,
+              RegisterOptimizationTypes(UnorderedElementsAre(
+                  optimization_guide::proto::LOADING_PREDICTOR,
+                  optimization_guide::proto::DEFER_ALL_SCRIPT)));
+  j_test_->testRegisterOptimizationTypes(env_);
+}
+
+TEST_F(OptimizationGuideBridgeTest,
+       ShutdownClearsNativePointerAndPreventsBridgeRecreation) {
+  TestingProfile* secondary_profile =
+      profile_manager().CreateTestingProfile("Profile 2");
+  auto secondary_service =
+      std::make_unique<OptimizationGuideKeyedService>(secondary_profile);
+  auto j_secondary_test = OptimizationGuideBridgeNativeUnitTestJni::New(
+      env_, secondary_service->GetJavaObject());
+
+  // Shut down the service while it is still alive (before destruction).
+  static_cast<KeyedService*>(secondary_service.get())->Shutdown();
+
+  EXPECT_TRUE(secondary_service->GetJavaObject().is_null());
+  j_secondary_test->testDestroyedBridgeNoOps(env_);
 }
 
 }  // namespace android

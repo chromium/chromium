@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import android.util.Base64;
 
@@ -129,6 +130,27 @@ public class OptimizationGuidePushNotificationManagerUnitTest {
 
         verify(mOptimizationGuideBridge, times(1))
                 .onNewPushNotification(eq(NOTIFICATION_WITHOUT_PAYLOAD));
+    }
+
+    @Test
+    public void testNativeInitializedNullBridgePersists() {
+        OptimizationGuidePushNotificationManager.setNativeIsInitializedForTesting(true);
+        doReturn(null).when(mOptimizationGuideBridgeFactoryJniMock).getForProfile(mProfile);
+
+        OptimizationGuidePushNotificationManager.onPushNotification(NOTIFICATION_WITH_PAYLOAD);
+
+        HintNotificationPayload[] cached =
+                OptimizationGuidePushNotificationManager.getNotificationCacheForOptimizationType(
+                        OptimizationType.PERFORMANCE_HINTS);
+        Assert.assertNotNull(cached);
+        Assert.assertEquals(1, cached.length);
+        Assert.assertEquals(NOTIFICATION_WITHOUT_PAYLOAD, cached[0]);
+
+        Assert.assertEquals(
+                Arrays.asList(OptimizationType.PERFORMANCE_HINTS),
+                OptimizationGuidePushNotificationManager.getOptTypesWithPushNotifications());
+
+        verifyNoInteractions(mOptimizationGuideBridge);
     }
 
     @Test

@@ -35,7 +35,7 @@ import java.util.List;
 @JNINamespace("optimization_guide::android")
 @NullMarked
 public class OptimizationGuideBridge {
-    private final long mNativeOptimizationGuideBridge;
+    private long mNativeOptimizationGuideBridge;
 
     /** Interface to implement to receive decisions from the optimization guide. */
     public interface OptimizationGuideCallback {
@@ -58,6 +58,12 @@ public class OptimizationGuideBridge {
         ThreadUtils.assertOnUiThread();
 
         mNativeOptimizationGuideBridge = nativeOptimizationGuideBridge;
+    }
+
+    @CalledByNative
+    private void clearNativePtr() {
+        ThreadUtils.assertOnUiThread();
+        mNativeOptimizationGuideBridge = 0;
     }
 
     /**
@@ -179,11 +185,12 @@ public class OptimizationGuideBridge {
 
     /**
      * Signal native OptimizationGuide that deferred startup has occurred. This enables
-     * OptimizationGuide to fetch hints in the background while minimizing the risk of
-     * regressing key performance metrics such as jank. This method should only be
-     * called by ProcessInitializationHandler.
+     * OptimizationGuide to fetch hints in the background while minimizing the risk of regressing
+     * key performance metrics such as jank. This method should only be called by
+     * ProcessInitializationHandler.
      */
     public void onDeferredStartup() {
+        ThreadUtils.assertOnUiThread();
         if (mNativeOptimizationGuideBridge == 0) {
             return;
         }

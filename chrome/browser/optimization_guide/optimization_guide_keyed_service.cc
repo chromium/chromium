@@ -196,7 +196,14 @@ void OptimizationGuideKeyedService::SetIsOfficialBuildForTesting(
 
 OptimizationGuideKeyedService::OptimizationGuideKeyedService(
     content::BrowserContext* browser_context)
-    : browser_context_(browser_context) {
+    : browser_context_(browser_context)
+#if BUILDFLAG(IS_ANDROID)
+      ,
+      android_bridge_(
+          std::make_unique<
+              optimization_guide::android::OptimizationGuideBridge>(this))
+#endif
+{
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
   if (browser_context_) {  // Null in MockOptimizationGuideKeyedService.
     Initialize();
@@ -234,9 +241,7 @@ OptimizationGuideKeyedService::CreateModelBrokerClient() {
 jni_zero::ScopedJavaLocalRef<JOptimizationGuideBridge>
 OptimizationGuideKeyedService::GetJavaObject() {
   if (!android_bridge_) {
-    android_bridge_ =
-        std::make_unique<optimization_guide::android::OptimizationGuideBridge>(
-            this);
+    return nullptr;
   }
   return android_bridge_->GetJavaObject();
 }
@@ -614,6 +619,9 @@ void OptimizationGuideKeyedService::ClearData() {
 }
 
 void OptimizationGuideKeyedService::Shutdown() {
+#if BUILDFLAG(IS_ANDROID)
+  android_bridge_.reset();
+#endif
   hints_manager_->Shutdown();
   if (model_execution_manager_) {
     model_execution_manager_->Shutdown();

@@ -4,8 +4,6 @@
 
 package org.chromium.chrome.browser.optimization_guide;
 
-import static org.chromium.build.NullUtil.assumeNonNull;
-
 import android.util.Base64;
 
 import androidx.annotation.VisibleForTesting;
@@ -56,8 +54,10 @@ public class OptimizationGuidePushNotificationManager {
             var optimizationGuideBridge =
                     OptimizationGuideBridgeFactory.getForProfile(
                             ProfileManager.getLastUsedRegularProfile());
-            assumeNonNull(optimizationGuideBridge).onNewPushNotification(payload);
-            return;
+            if (optimizationGuideBridge != null) {
+                optimizationGuideBridge.onNewPushNotification(payload);
+                return;
+            }
         }
 
         // Persist the notification until the next time native is awake.
