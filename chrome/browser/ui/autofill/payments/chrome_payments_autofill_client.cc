@@ -58,7 +58,6 @@
 #include "components/autofill/core/browser/ui/payments/autofill_error_dialog_controller_impl.h"
 #include "components/autofill/core/browser/ui/payments/autofill_progress_dialog_controller_impl.h"
 #include "components/autofill/core/browser/ui/payments/autofill_progress_ui_type.h"
-#include "components/autofill/core/browser/ui/payments/bubble_show_options.h"
 #include "components/autofill/core/browser/ui/payments/card_unmask_authentication_selection_dialog_controller_impl.h"
 #include "components/autofill/core/browser/ui/payments/card_unmask_otp_input_dialog_controller_impl.h"
 #include "components/autofill/core/browser/ui/payments/card_unmask_prompt_controller_impl.h"
@@ -82,7 +81,6 @@
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/android/preferences/autofill/settings_navigation_helper.h"
 #include "chrome/browser/keyboard_accessory/android/manual_filling_controller.h"
-#include "chrome/browser/keyboard_accessory/android/payment_method_accessory_controller.h"
 #include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_payment_method_controller.h"
 #include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_payment_method_controller_impl.h"
 #include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_payment_method_view_impl.h"
@@ -105,7 +103,6 @@
 #include "components/webauthn/android/internal_authenticator_android.h"
 #else  // !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/autofill/payments/desktop_payments_window_manager.h"
-#include "chrome/browser/ui/autofill/payments/filled_card_information_bubble_controller_impl.h"
 #include "chrome/browser/ui/autofill/payments/offer_notification_bubble_controller_impl.h"
 #include "chrome/browser/ui/autofill/payments/omnibox_autofill_page_action_controller.h"
 #include "chrome/browser/ui/autofill/payments/save_card_bubble_controller_impl.h"
@@ -478,56 +475,6 @@ void ChromePaymentsAutofillClient::VirtualCardEnrollCompleted(
                 .enrollment_fields()
                 .credit_card.NetworkAndLastFourDigits()));
   }
-#endif
-}
-
-void ChromePaymentsAutofillClient::OnCardDataAvailable(
-    const FilledCardInformationBubbleOptions& options,
-    const url::Origin& origin) {
-#if BUILDFLAG(IS_ANDROID)
-  // Note that currently the snackbar is displayed only for virtual cards or
-  // cards enrolled in card info retrieval. In the case for BNPL, it is a
-  // one-time use virtual card.
-  AutofillSnackbarType type;
-  if (options.filled_card.is_bnpl_card()) {
-    type = AutofillSnackbarType::kBnpl;
-  } else {
-    type = options.filled_card.record_type() ==
-                   CreditCard::RecordType::kVirtualCard
-               ? AutofillSnackbarType::kVirtualCard
-               : AutofillSnackbarType::kCardInfoRetrieval;
-  }
-
-  // Credit card manual filling sheet should always be created on the Java side.
-  // This happens after the first time `PaymentMethodAccessoryControllerImpl`
-  // pushes data to the Java keyboard accessory. Before that, credit card manual
-  // filling sheet doesn't exist on the java side. The data is pushed
-  // asynchronously in `ManualFillingViewAndroid::OnItemsAvailable`. Manually
-  // refresh credit card suggestions before the snackbar is shown so that the
-  // credit card manual filling sheet can be opened from the snackbar.
-  // TODO(crbug.com/430575808): Consider adding a synchronous version of the
-  // `RefreshSuggestions` so that the race condition is removed completely.
-  PaymentMethodAccessoryController::GetOrCreate(web_contents())
-      ->RefreshSuggestions();
-
-  client_->GetAutofillSnackbarController()->ShowPaymentsSnackbar(
-      type, options.filled_card,
-      base::BindOnce(
-          [](base::WeakPtr<content::WebContents> contents) {
-            if (!contents) {
-              return;
-            }
-            ManualFillingController::GetOrCreate(contents.get())
-                ->ShowAccessorySheetTab(AccessoryTabType::CREDIT_CARDS);
-          },
-          web_contents()->GetWeakPtr()));
-#else
-  FilledCardInformationBubbleControllerImpl::CreateForWebContents(
-      web_contents());
-  FilledCardInformationBubbleControllerImpl* controller =
-      FilledCardInformationBubbleControllerImpl::FromWebContents(
-          web_contents());
-  controller->SetupAndShowBubble(options);
 #endif
 }
 

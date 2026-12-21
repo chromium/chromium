@@ -10,13 +10,17 @@
 #include "base/functional/callback_helpers.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/autofill/chrome_autofill_client.h"
+#include "chrome/browser/ui/autofill/payments/filled_card_information_bubble_controller_impl.h"
 #include "chrome/browser/ui/autofill/payments/payments_churned_users_bubble_controller.h"
 #include "chrome/browser/ui/autofill/payments/wallet_reminder_notice_bubble_controller.h"
 #include "chrome/browser/ui/autofill/payments/wallet_reminder_notice_page_action_controller.h"
 #include "chrome/browser/ui/page_action/test_support/mock_page_action_controller.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/autofill/content/browser/content_autofill_client.h"
+#include "components/autofill/core/browser/data_model/payments/credit_card.h"
 #include "components/autofill/core/browser/payments/test_legal_message_line.h"
+#include "components/autofill/core/browser/test_utils/autofill_test_util.h"
+#include "components/autofill/core/browser/ui/payments/bubble_show_options.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/tabs/public/tab_interface.h"
@@ -24,6 +28,8 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
+#include "ui/gfx/image/image_unittest_util.h"
+#include "url/origin.h"
 
 namespace autofill::payments {
 namespace {
@@ -148,6 +154,26 @@ TEST_F(ChromePaymentsAutofillClientDesktopTest, ShowWalletReminderNotice) {
 
   // Verify that the legal message lines are forwarded to the bubble controller.
   EXPECT_EQ(bubble_controller->GetLegalMessageLines(), legal_message_lines);
+}
+
+TEST_F(ChromePaymentsAutofillClientDesktopTest, OnCardDataAvailable) {
+  FilledCardInformationBubbleOptions options;
+  options.masked_card_name = u"Mastercard";
+  options.masked_card_number_last_four = u"•••• 4444";
+  options.filled_card = test::GetVirtualCard();
+  options.cvc = u"123";
+  options.card_image = gfx::test::CreateImage(32, 20);
+
+  chrome_payments_client_desktop()->OnCardDataAvailable(options, url::Origin());
+
+  auto* bubble_controller =
+      FilledCardInformationBubbleControllerImpl::FromWebContents(
+          web_contents());
+  ASSERT_TRUE(bubble_controller);
+  EXPECT_TRUE(bubble_controller->ShouldIconBeVisible());
+  EXPECT_EQ(bubble_controller->GetBubbleOptions().filled_card,
+            options.filled_card);
+  EXPECT_EQ(bubble_controller->GetBubbleOptions().cvc, options.cvc);
 }
 
 }  // namespace autofill::payments

@@ -10,19 +10,28 @@
 #include <utility>
 
 #include "base/containers/span.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/i18n/language_tag.h"
+#include "base/memory/weak_ptr.h"
+#include "chrome/browser/keyboard_accessory/android/accessory_sheet_enums.h"
+#include "chrome/browser/keyboard_accessory/android/manual_filling_controller.h"
+#include "chrome/browser/keyboard_accessory/android/payment_method_accessory_controller.h"
 #include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_payment_method_controller.h"
 #include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_payment_method_view.h"
+#include "chrome/browser/ui/android/autofill/autofill_snackbar_controller_impl.h"
+#include "chrome/browser/ui/android/autofill/autofill_snackbar_type.h"
 #include "chrome/browser/ui/android/autofill/autofill_wallet_reminder_notice_bottom_sheet_bridge.h"
 #include "chrome/browser/ui/autofill/payments/android_bnpl_ui_delegate.h"
 #include "chrome/browser/ui/autofill/payments/payments_churned_users_controller_android.h"
 #include "components/autofill/content/browser/content_autofill_client.h"
 #include "components/autofill/core/browser/data_model/payments/bnpl_issuer.h"
+#include "components/autofill/core/browser/data_model/payments/credit_card.h"
 #include "components/autofill/core/browser/payments/android_bnpl_strategy.h"
 #include "components/autofill/core/browser/payments/autofill_error_dialog_context.h"
 #include "components/autofill/core/browser/payments/bnpl_util.h"
 #include "components/autofill/core/browser/ui/payments/autofill_error_dialog_controller_impl.h"
+#include "components/autofill/core/browser/ui/payments/bubble_show_options.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/android/window_android.h"
@@ -41,6 +50,47 @@ ChromePaymentsAutofillClientAndroid::ChromePaymentsAutofillClientAndroid(
 
 ChromePaymentsAutofillClientAndroid::~ChromePaymentsAutofillClientAndroid() =
     default;
+
+void ChromePaymentsAutofillClientAndroid::OnCardDataAvailable(
+    const FilledCardInformationBubbleOptions& options,
+    const url::Origin& origin) {
+  // Note that currently the snackbar is displayed only for virtual cards or
+  // cards enrolled in card info retrieval. In the case for BNPL, it is a
+  // one-time use virtual card.
+  const AutofillSnackbarType type = [&] {
+    if (options.filled_card.is_bnpl_card()) {
+      return AutofillSnackbarType::kBnpl;
+    }
+    return options.filled_card.record_type() ==
+                   CreditCard::RecordType::kVirtualCard
+               ? AutofillSnackbarType::kVirtualCard
+               : AutofillSnackbarType::kCardInfoRetrieval;
+  }();
+
+  // Credit card manual filling sheet should always be created on the Java side.
+  // This happens after the first time `PaymentMethodAccessoryControllerImpl`
+  // pushes data to the Java keyboard accessory. Before that, credit card manual
+  // filling sheet doesn't exist on the java side. The data is pushed
+  // asynchronously in `ManualFillingViewAndroid::OnItemsAvailable`. Manually
+  // refresh credit card suggestions before the snackbar is shown so that the
+  // credit card manual filling sheet can be opened from the snackbar.
+  // TODO(crbug.com/430575808): Consider adding a synchronous version of the
+  // `RefreshSuggestions` so that the race condition is removed completely.
+  PaymentMethodAccessoryController::GetOrCreate(web_contents())
+      ->RefreshSuggestions();
+
+  client()->GetAutofillSnackbarController()->ShowPaymentsSnackbar(
+      type, options.filled_card,
+      base::BindOnce(
+          [](base::WeakPtr<content::WebContents> contents) {
+            if (!contents) {
+              return;
+            }
+            ManualFillingController::GetOrCreate(contents.get())
+                ->ShowAccessorySheetTab(AccessoryTabType::CREDIT_CARDS);
+          },
+          web_contents()->GetWeakPtr()));
+}
 
 bool ChromePaymentsAutofillClientAndroid::OnPurchaseAmountExtracted(
     base::span<const BnplIssuerContext> bnpl_issuer_contexts,

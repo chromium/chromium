@@ -18,12 +18,17 @@
 
 class AccountInfo;
 
+namespace url {
+class Origin;
+}  // namespace url
+
 namespace autofill {
 
 struct AutofillErrorDialogContext;
 class AutofillWalletReminderNoticeBottomSheetBridge;
 class BnplIssuer;
 class ContentAutofillClient;
+struct FilledCardInformationBubbleOptions;
 
 namespace payments {
 
@@ -46,6 +51,8 @@ class ChromePaymentsAutofillClientAndroid
   ~ChromePaymentsAutofillClientAndroid() override;
 
   // PaymentsAutofillClient:
+  void OnCardDataAvailable(const FilledCardInformationBubbleOptions& options,
+                           const url::Origin& origin) final;
   bool OnPurchaseAmountExtracted(
       base::span<const BnplIssuerContext> bnpl_issuer_contexts,
       std::optional<int64_t> extracted_amount,

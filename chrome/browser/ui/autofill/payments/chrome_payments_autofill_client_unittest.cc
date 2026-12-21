@@ -8,7 +8,6 @@
 #include <vector>
 
 #include "base/i18n/language_tag.h"
-#include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/values_test_util.h"
 #include "base/values.h"
@@ -26,7 +25,6 @@
 #include "components/autofill/core/browser/test_utils/valuables_data_test_util.h"
 #include "components/autofill/core/browser/ui/payments/autofill_progress_ui_type.h"
 #include "components/autofill/core/browser/ui/payments/bnpl_ui_delegate.h"
-#include "components/autofill/core/browser/ui/payments/bubble_show_options.h"
 #include "components/autofill/core/browser/ui/payments/card_unmask_prompt_options.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_payments_features.h"
@@ -43,8 +41,6 @@
 #include "base/test/gmock_callback_support.h"
 #include "base/test/gmock_move_support.h"
 #include "chrome/browser/feature_engagement/tracker_factory.h"
-#include "chrome/browser/keyboard_accessory/android/payment_method_accessory_controller.h"
-#include "chrome/browser/keyboard_accessory/test_utils/android/mock_payment_method_accessory_controller.h"
 #include "chrome/browser/touch_to_fill/autofill/android/mock_touch_to_fill_payment_method_controller.h"
 #include "chrome/browser/ui/android/autofill/autofill_message_controller.h"
 #include "chrome/browser/ui/android/autofill/autofill_save_card_bottom_sheet_bridge.h"
@@ -144,12 +140,6 @@ class MockAutofillSnackbarControllerImpl
                base::OnceClosure,
                std::optional<base::OnceClosure>),
               (override));
-  MOCK_METHOD(void,
-              ShowPaymentsSnackbar,
-              (AutofillSnackbarType type,
-               const CreditCard& filled_card,
-               base::OnceClosure),
-              (override));
 };
 #else  //! BUILDFLAG(IS_ANDROID)
 class MockSaveCardBubbleController : public SaveCardBubbleControllerImpl {
@@ -198,10 +188,6 @@ class ChromePaymentsAutofillClientTest
     ChromeRenderViewHostTestHarness::SetUp();
 
     ChromeAutofillClient::CreateForWebContents(web_contents());
-#if BUILDFLAG(IS_ANDROID)
-    MockPaymentMethodAccessoryController::GetOrCreate(web_contents())
-        ->RegisterFillingSourceObserver(mock_filling_source_observer_.Get());
-#endif
     auto mock_virtual_card_bubble_controller =
         std::make_unique<MockVirtualCardEnrollBubbleController>(web_contents());
     const auto* user_data_key =
@@ -300,12 +286,6 @@ class ChromePaymentsAutofillClientTest
     return static_cast<MockSaveCardBubbleController&>(
         *SaveCardBubbleController::GetOrCreate(web_contents()));
   }
-#endif
-
- private:
-#if BUILDFLAG(IS_ANDROID)
-  base::MockCallback<AccessoryController::FillingSourceObserver>
-      mock_filling_source_observer_;
 #endif
 };
 #if BUILDFLAG(IS_ANDROID)
@@ -534,85 +514,6 @@ TEST_F(
               Show(AutofillSnackbarType::kSaveServerIbanSuccess, _));
   chrome_payments_client()->IbanUploadCompleted(/*iban_saved=*/true,
                                                 /*max_strikes=*/false);
-}
-
-TEST_F(ChromePaymentsAutofillClientTest,
-       OnCardDataAvailable_BnplCard_ShowsBnplSnackbar) {
-  MockAutofillSnackbarControllerImpl* snackbar_controller =
-      InjectMockAutofillSnackbarControllerImpl();
-
-  CreditCard card = test::GetCreditCard();
-  card.set_record_type(CreditCard::RecordType::kVirtualCard);
-  card.set_issuer_id(kBnplAffirmIssuerId);
-  card.set_is_bnpl_card(true);
-
-  FilledCardInformationBubbleOptions options;
-  options.filled_card = card;
-
-  EXPECT_CALL(
-      *snackbar_controller,
-      ShowPaymentsSnackbar(AutofillSnackbarType::kBnpl, options.filled_card, _))
-      .WillOnce([=](AutofillSnackbarType type, const CreditCard& card,
-                    base::OnceClosure callback) {
-        snackbar_controller
-            ->AutofillSnackbarControllerImpl::ShowPaymentsSnackbar(
-                type, card, std::move(callback));
-      });
-  EXPECT_CALL(*snackbar_controller, Show(AutofillSnackbarType::kBnpl, _));
-
-  chrome_payments_client()->OnCardDataAvailable(options, url::Origin());
-}
-
-TEST_F(ChromePaymentsAutofillClientTest,
-       OnCardDataAvailable_VirtualCard_ShowsVirtualCardSnackbar) {
-  MockAutofillSnackbarControllerImpl* snackbar_controller =
-      InjectMockAutofillSnackbarControllerImpl();
-
-  CreditCard card = test::GetCreditCard();
-  card.set_record_type(CreditCard::RecordType::kVirtualCard);
-
-  FilledCardInformationBubbleOptions options;
-  options.filled_card = card;
-
-  EXPECT_CALL(*snackbar_controller,
-              ShowPaymentsSnackbar(AutofillSnackbarType::kVirtualCard,
-                                   options.filled_card, _))
-      .WillOnce([=](AutofillSnackbarType type, const CreditCard& card,
-                    base::OnceClosure callback) {
-        snackbar_controller
-            ->AutofillSnackbarControllerImpl::ShowPaymentsSnackbar(
-                type, card, std::move(callback));
-      });
-  EXPECT_CALL(*snackbar_controller,
-              Show(AutofillSnackbarType::kVirtualCard, _));
-
-  chrome_payments_client()->OnCardDataAvailable(options, url::Origin());
-}
-
-TEST_F(ChromePaymentsAutofillClientTest,
-       OnCardDataAvailable_ShowsCardInfoRetrievalSnackbar) {
-  MockAutofillSnackbarControllerImpl* snackbar_controller =
-      InjectMockAutofillSnackbarControllerImpl();
-
-  CreditCard card = test::GetCreditCard();
-  card.set_record_type(CreditCard::RecordType::kMaskedServerCard);
-
-  FilledCardInformationBubbleOptions options;
-  options.filled_card = card;
-
-  EXPECT_CALL(*snackbar_controller,
-              ShowPaymentsSnackbar(AutofillSnackbarType::kCardInfoRetrieval,
-                                   options.filled_card, _))
-      .WillOnce([=](AutofillSnackbarType type, const CreditCard& card,
-                    base::OnceClosure callback) {
-        snackbar_controller
-            ->AutofillSnackbarControllerImpl::ShowPaymentsSnackbar(
-                type, card, std::move(callback));
-      });
-  EXPECT_CALL(*snackbar_controller,
-              Show(AutofillSnackbarType::kCardInfoRetrieval, _));
-
-  chrome_payments_client()->OnCardDataAvailable(options, url::Origin());
 }
 
 TEST_F(ChromePaymentsAutofillClientTest,

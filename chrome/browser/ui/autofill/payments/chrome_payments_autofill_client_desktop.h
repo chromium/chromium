@@ -14,9 +14,14 @@
 
 class AccountInfo;
 
+namespace url {
+class Origin;
+}  // namespace url
+
 namespace autofill {
 
 class ContentAutofillClient;
+struct FilledCardInformationBubbleOptions;
 
 namespace payments {
 
@@ -36,6 +41,8 @@ class ChromePaymentsAutofillClientDesktop
   ~ChromePaymentsAutofillClientDesktop() override;
 
   // PaymentsAutofillClient:
+  void OnCardDataAvailable(const FilledCardInformationBubbleOptions& options,
+                           const url::Origin& origin) final;
   BnplStrategy* GetBnplStrategy() final;
   BnplUiDelegate* GetBnplUiDelegate() final;
   void ShowPaymentsChurnedUsersUI(

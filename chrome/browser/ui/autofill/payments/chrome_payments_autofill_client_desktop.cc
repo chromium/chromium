@@ -9,10 +9,12 @@
 
 #include "base/functional/callback.h"
 #include "chrome/browser/ui/autofill/payments/desktop_bnpl_ui_delegate.h"
+#include "chrome/browser/ui/autofill/payments/filled_card_information_bubble_controller_impl.h"
 #include "chrome/browser/ui/autofill/payments/payments_churned_users_bubble_controller.h"
 #include "chrome/browser/ui/autofill/payments/wallet_reminder_notice_bubble_controller.h"
 #include "chrome/browser/ui/autofill/payments/wallet_reminder_notice_page_action_controller.h"
 #include "components/autofill/core/browser/payments/desktop_bnpl_strategy.h"
+#include "components/autofill/core/browser/ui/payments/bubble_show_options.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
@@ -31,6 +33,17 @@ ChromePaymentsAutofillClientDesktop::ChromePaymentsAutofillClientDesktop(
 
 ChromePaymentsAutofillClientDesktop::~ChromePaymentsAutofillClientDesktop() =
     default;
+
+void ChromePaymentsAutofillClientDesktop::OnCardDataAvailable(
+    const FilledCardInformationBubbleOptions& options,
+    const url::Origin& origin) {
+  FilledCardInformationBubbleControllerImpl::CreateForWebContents(
+      web_contents());
+  FilledCardInformationBubbleControllerImpl* controller =
+      FilledCardInformationBubbleControllerImpl::FromWebContents(
+          web_contents());
+  controller->SetupAndShowBubble(options);
+}
 
 BnplStrategy* ChromePaymentsAutofillClientDesktop::GetBnplStrategy() {
   if (!bnpl_strategy_) {
