@@ -1,0 +1,25 @@
+This is a testharness.js-based test.
+[FAIL] Removing iframe while stream is blocked on external script errors the stream with InvalidStateError and does not execute scripts
+  promise_rejects_dom: function "function() { throw e; }" threw object "Error: timed out" that is not a DOMException InvalidStateError: property "code" is equal to undefined, expected 11
+[FAIL] Removing iframe while stream is idle errors the stream with InvalidStateError
+  promise_rejects_dom: function "function() { throw e; }" threw object "TypeError: Failed to execute 'write' on 'WritableStreamDefaultWriter': invalid realm" that is not a DOMException InvalidStateError: property "code" is equal to undefined, expected 11
+[FAIL] Navigating iframe while stream is blocked on external script errors the stream with InvalidStateError
+  promise_rejects_dom: function "function() { throw e; }" threw object "Error: timed out" that is not a DOMException InvalidStateError: property "code" is equal to undefined, expected 11
+[FAIL] Adopting target into active document and removing original iframe while blocked on external script errors the stream with InvalidStateError
+  promise_rejects_dom: function "function() { throw e; }" threw object "Error: timed out" that is not a DOMException InvalidStateError: property "code" is equal to undefined, expected 11
+[FAIL] Starting a stream on an element in an already-destroyed document throws InvalidStateError synchronously without mutating DOM
+  assert_throws_dom: function "() => {\n      target.streamHTMLUnsafe({ runScripts: true });\n    }" did not throw
+[FAIL] Removing an outer iframe synchronously errors active streams in nested descendant iframes
+  promise_rejects_dom: function "function() { throw e; }" threw object "TypeError: Failed to execute 'write' on 'WritableStreamDefaultWriter': invalid realm" that is not a DOMException InvalidStateError: property "code" is equal to undefined, expected 11
+[FAIL] Removing iframe errors multiple concurrent active streaming HTML parsers on the same document
+  promise_rejects_dom: function "function() { throw e; }" threw object "Error: timed out" that is not a DOMException InvalidStateError: property "code" is equal to undefined, expected 11
+[FAIL] Re-entrant iframe removal inside an inline script aborts remaining markup in the same chunk
+  promise_rejects_dom: function "function() { throw e; }" threw object "Error: timed out" that is not a DOMException InvalidStateError: property "code" is equal to undefined, expected 11
+[FAIL] Removing iframe does not affect closed or aborted streams, and errors a stream into template contents with InvalidStateError
+  promise_rejects_dom: function "function() { throw e; }" threw object "Error: timed out" that is not a DOMException InvalidStateError: property "code" is equal to undefined, expected 11
+[FAIL] Removing iframe while ShadowRoot.streamHTML() is open errors the stream with InvalidStateError
+  promise_rejects_dom: function "function() { throw e; }" threw object "Error: timed out" that is not a DOMException InvalidStateError: property "code" is equal to undefined, expected 11
+[FAIL] Removing iframe while writer.close() is waiting on a parser-blocking script rejects the in-flight close() with InvalidStateError
+  promise_rejects_dom: function "function() { throw e; }" threw object "Error: timed out" that is not a DOMException InvalidStateError: property "code" is equal to undefined, expected 11
+Harness: the test ran to completion.
+
