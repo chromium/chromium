@@ -17,7 +17,6 @@ import android.provider.Browser;
 import android.util.Base64;
 
 import androidx.annotation.IntDef;
-import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.Callback;
 import org.chromium.base.lifetime.Destroyable;
@@ -62,7 +61,6 @@ public class HandoffController implements Destroyable {
     private final Activity mActivity;
     private final TabModelSelector mTabModelSelector;
     private final ActivityTabProvider mActivityTabProvider;
-    private final Delegate mDelegate;
     private final ActivityTabTabObserver mActivityTabTabObserver;
     private final List<HandoffRetentionDelegate> mRetentionDelegates;
     private final Callback<@Nullable Tab> mCurrentTabObserver =
@@ -70,58 +68,13 @@ public class HandoffController implements Destroyable {
 
     private @Nullable GURL mTabLastUrlSeen;
 
-    /** Delegate interface for Android Handoff system APIs. */
-    interface Delegate {
-        void setHandoffEnabled(Activity activity, boolean enabled);
-
-        boolean isHandoffEnabled(Activity activity);
-
-        @Nullable Object buildHandoffActivityData(
-                ComponentName componentName, String url, PersistableBundle extras);
-    }
-
-    private static class DelegateImpl implements Delegate {
-        @Override
-        public void setHandoffEnabled(Activity activity, boolean enabled) {
-            HandoffActivityParams params =
-                    new HandoffActivityParams.Builder()
-                            .setAllowHandoffWithoutPackageInstalled(true)
-                            .build();
-            activity.setHandoffEnabled(enabled, params);
-        }
-
-        @Override
-        public boolean isHandoffEnabled(Activity activity) {
-            return activity.isHandoffEnabled();
-        }
-
-        @Override
-        public Object buildHandoffActivityData(
-                ComponentName componentName, String url, PersistableBundle extras) {
-            return new HandoffActivityData.Builder(componentName)
-                    .setFallbackUri(Uri.parse(url))
-                    .setExtras(extras)
-                    .build();
-        }
-    }
-
     public HandoffController(
             Activity activity,
             TabModelSelector tabModelSelector,
             ActivityTabProvider activityTabProvider) {
-        this(activity, tabModelSelector, activityTabProvider, new DelegateImpl());
-    }
-
-    @VisibleForTesting
-    HandoffController(
-            Activity activity,
-            TabModelSelector tabModelSelector,
-            ActivityTabProvider activityTabProvider,
-            Delegate delegate) {
         mActivity = activity;
         mTabModelSelector = tabModelSelector;
         mActivityTabProvider = activityTabProvider;
-        mDelegate = delegate;
         mRetentionDelegates =
                 List.of(
                         new HandoffScrollDelegate(activity, activityTabProvider),
@@ -181,7 +134,7 @@ public class HandoffController implements Destroyable {
 
         Tab tab = mActivityTabProvider.get();
         boolean handoffEnabled = HandoffUtils.isHandoffEnabled(mActivity, tab);
-        boolean wasHandoffEnabled = mDelegate.isHandoffEnabled(mActivity);
+        boolean wasHandoffEnabled = mActivity.isHandoffEnabled();
 
         if (handoffEnabled && !wasHandoffEnabled) {
             String histogramName =
@@ -198,13 +151,19 @@ public class HandoffController implements Destroyable {
             RecordUserAction.record("HandoffDisabled");
         }
 
-        // 3. Resets the handoff state to allow OS to refresh and resurface the handoff icon.
-        if (handoffEnabled && wasHandoffEnabled) {
-            mDelegate.setHandoffEnabled(mActivity, false);
+        if (handoffEnabled) {
+            HandoffActivityParams params =
+                    new HandoffActivityParams.Builder()
+                            .setAllowHandoffWithoutPackageInstalled(true)
+                            .build();
+            // Reset the handoff state to allow OS to refresh and resurface the handoff icon.
+            if (wasHandoffEnabled) {
+                mActivity.setHandoffEnabled(false, null);
+            }
+            mActivity.setHandoffEnabled(true, params);
+        } else {
+            mActivity.setHandoffEnabled(false, null);
         }
-
-        // 4. Update handoff state via delegate.
-        mDelegate.setHandoffEnabled(mActivity, handoffEnabled);
     }
 
     public @Nullable HandoffActivityData onHandoffActivityDataRequested(
@@ -232,8 +191,10 @@ public class HandoffController implements Destroyable {
                         ? HANDOFF_INTENT_DISPATCHER_CLASS_NAME
                         : BrowserIntentUtils.CHROME_LAUNCHER_ACTIVITY_CLASS_NAME;
         ComponentName componentName = new ComponentName(mActivity, targetActivityClassName);
-        return (HandoffActivityData)
-                mDelegate.buildHandoffActivityData(componentName, builder.getUrl(), extras);
+        return new HandoffActivityData.Builder(componentName)
+                .setFallbackUri(Uri.parse(builder.getUrl()))
+                .setExtras(extras)
+                .build();
     }
 
     /**
