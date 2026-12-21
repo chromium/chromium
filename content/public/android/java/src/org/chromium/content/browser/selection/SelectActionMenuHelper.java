@@ -159,8 +159,7 @@ public class SelectActionMenuHelper {
                                 pasteAsPlainText(
                                         menu.getContext(), pos, delegate.canPasteAsPlainText()));
                 case DefaultItem.SHARE ->
-                        menu.maybeAddMenuItem(
-                                share(menu.getContext(), pos, delegate.canShare(menu.getType())));
+                        menu.maybeAddMenuItem(share(pos, delegate.canShare(menu.getType())));
                 case DefaultItem.SELECT_ALL ->
                         menu.maybeAddMenuItem(
                                 selectAll(pos, delegate.canSelectAll(menu.getType())));
@@ -325,8 +324,8 @@ public class SelectActionMenuHelper {
                 .setIsIconTintable(true);
     }
 
-    private static SelectionMenuItem.Builder share(Context context, int order, boolean isEnabled) {
-        return new SelectionMenuItem.Builder(context.getString(R.string.actionbar_share))
+    private static SelectionMenuItem.Builder share(int order, boolean isEnabled) {
+        return new SelectionMenuItem.Builder(R.string.actionbar_share)
                 .setId(R.id.select_action_menu_share)
                 .setGroupId(R.id.select_action_menu_default_items)
                 .setIconAttr(android.R.attr.actionModeShareDrawable)
