@@ -236,18 +236,6 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
-<histogram name="VisitedURLRanking.Rank.NumVisits" units="counts"
-    expires_after="2025-08-22">
-  <owner>romanarora@chromium.org</owner>
-  <owner>chrome-desktop-ntp@google.com</owner>
-  <summary>
-    Logs the number of URL visit aggregates that have been scored and will be
-    returned to the caller. Logged as part of the Visited URL Ranking Service's
-    Rank API call. Only logged when the visited url ranking service feature is
-    enabled.
-  </summary>
-</histogram>
-
 <histogram name="VisitedURLRanking.ScoredURLAction" enum="ScoredURLUserAction"
     expires_after="2025-05-25">
   <owner>romanarora@chromium.org</owner>

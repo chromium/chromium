@@ -419,7 +419,6 @@ TEST_F(VisitedURLRankingServiceImplTest,
 }
 
 TEST_F(VisitedURLRankingServiceImplTest, RankURLVisitAggregates) {
-  base::HistogramTester histogram_tester;
   InitService(/*data_fetchers=*/{}, /*transformers=*/{});
 
   base::Time now = base::Time::Now();
@@ -445,8 +444,6 @@ TEST_F(VisitedURLRankingServiceImplTest, RankURLVisitAggregates) {
   EXPECT_EQ(result.first, ResultStatus::kSuccess);
   EXPECT_EQ(result.second.size(), 2u);
   EXPECT_EQ(**result.second[0].GetAssociatedURLs().begin(), kSampleUrl2);
-
-  histogram_tester.ExpectUniqueSample("VisitedURLRanking.Rank.NumVisits", 2, 1);
 }
 
 TEST_F(VisitedURLRankingServiceImplTest, RecordAction) {

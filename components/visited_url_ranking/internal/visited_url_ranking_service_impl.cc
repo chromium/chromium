@@ -179,8 +179,6 @@ void SortScoredAggregatesAndCallback(
     }
   }
 
-  base::UmaHistogramCounts100("VisitedURLRanking.Rank.NumVisits",
-                              scored_visits.size());
   std::move(callback).Run(ResultStatus::kSuccess, std::move(scored_visits));
 }
 
