@@ -98,14 +98,6 @@ using PageContextWrapperCallbackResponse =
 // extractions.
 @property(nonatomic, assign) BOOL isLowPriorityExtraction;
 
-// Text to highlight in the snapshot. Will be highlighted just before taking the
-// snapshot, and unhighlighted right after. Nil if no text should be
-// highlighted. Only applies when a live snapshot is captured directly (when the
-// tab is visible or `SnapshotCachePolicy::kBypassCache` is used), and if
-// `shouldGetSnapshot` is enabled. Beware this does visibly highlight said text
-// in the webpage for the user for a split-second.
-@property(nonatomic, copy) NSString* textToHighlight;
-
 // Boolean flags for enabling/disabling the async tasks that the PageContext
 // wrapper can execute.
 // TODO(crbug.com/572108551): Move the `shouldGet*` task properties to

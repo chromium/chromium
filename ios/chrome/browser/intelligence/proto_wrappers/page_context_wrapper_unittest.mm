@@ -80,7 +80,6 @@
 #import "ios/chrome/test/scoped_key_window.h"
 #import "ios/testing/embedded_test_server_handlers.h"
 #import "ios/web/common/features.h"
-#import "ios/web/find_in_page/find_in_page_java_script_feature.h"
 #import "ios/web/public/browser_state.h"
 #import "ios/web/public/js_messaging/content_world.h"
 #import "ios/web/public/js_messaging/java_script_feature.h"
@@ -559,7 +558,6 @@ class PageContextWrapperTest : public PlatformTest {
     web_state_->SetKeepRenderProcessAlive(true);
 
     GetWebClient()->SetJavaScriptFeatures({
-        web::FindInPageJavaScriptFeature::GetInstance(),
         extractor_feature(),
         PageContextWrapperTestJavaScriptFeature::GetInstance(),
         autofill::AutofillFormFeaturesJavaScriptFeature::GetInstance(),
@@ -1410,56 +1408,6 @@ TEST_F(PageContextWrapperTest, VisibleWebViewportRect) {
   fake_scroll_proxy.testContentInset = UIEdgeInsetsMake(500, 0, 500, 0);
   EXPECT_TRUE(
       CGRectEqualToRect([wrapper visibleWebViewportRectForTesting], bounds));
-}
-
-// Tests that the page context can take a snapshot of the page with specified
-// text highlighted. Verifies that highlighting was applied in both the
-// DOM and in the snapshot.
-TEST_F(PageContextWrapperTest, PopulatePageContextWithTextHighlighting) {
-  auto page_structure = HtmlPage("", Paragraph("Hello Highlight"));
-  std::string main_html = page_helper_->Build(page_structure);
-  web::test::LoadHtml(base::SysUTF8ToNSString(main_html),
-                      test_server_.GetURL(kMainPagePath), web_state());
-
-  // Inject a MutationObserver to detect when the highlight is applied.
-  const char kMutationObserverScript[] = R"(
-      window.__highlight_detected = false;
-      const observer = new MutationObserver((mutations) => {
-        for (const mutation of mutations) {
-          for (const node of mutation.addedNodes) {
-            if (node.nodeType === Node.ELEMENT_NODE &&
-                node.classList.contains('find_in_page')) {
-              window.__highlight_detected = true;
-              observer.disconnect();
-              return;
-            }
-          }
-        }
-      });
-      observer.observe(document.body, { childList: true, subtree: true });
-  )";
-  CallJavascript(kMutationObserverScript);
-
-  PageContextWrapperCallbackResponse response =
-      RunPageContextWrapper(web_state(), ^(PageContextWrapper* wrapper) {
-        wrapper.shouldGetSnapshot = YES;
-        wrapper.textToHighlight = @"Highlight";
-      });
-
-  ASSERT_TRUE(response.has_value());
-  std::unique_ptr<optimization_guide::proto::PageContext> page_context =
-      std::move(response.value());
-
-  ASSERT_TRUE(page_context);
-  ASSERT_TRUE(page_context->has_tab_screenshot());
-
-  // Check that the highlighting was applied from DOM mutations. This is the
-  // most reliable and less flaky way for verifying that highlighting was
-  // triggered.
-  EXPECT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(base::Seconds(5), ^{
-    id result = CallJavascript("window.__highlight_detected");
-    return [result boolValue];
-  }));
 }
 
 // Tests that anchor tags are correctly extracted when the feature is enabled.

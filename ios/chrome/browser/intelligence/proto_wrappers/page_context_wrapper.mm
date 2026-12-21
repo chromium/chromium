@@ -47,7 +47,6 @@
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_wrapper_metrics.h"
 #import "ios/chrome/browser/snapshots/model/snapshot_tab_helper.h"
 #import "ios/public/provider/chrome/browser/intelligence/proto_wrappers/page_context_wrapper_api.h"
-#import "ios/web/find_in_page/find_in_page_java_script_feature.h"
 #import "ios/web/public/js_messaging/web_frame.h"
 #import "ios/web/public/js_messaging/web_frame_user_data.h"
 #import "ios/web/public/js_messaging/web_frames_manager.h"
@@ -320,7 +319,6 @@ void ScaleIframeBoundingBoxFailClosed(
 - (void)dealloc {
   _timeoutTimer.Stop();
   _registrationTimeoutTimer.Stop();
-  [self stopTextHighlighting];
 }
 
 - (void)populatePageContextFieldsAsync {
@@ -572,60 +570,38 @@ void ScaleIframeBoundingBoxFailClosed(
 - (void)processSnapshotWithBarrier:(base::RepeatingClosure)barrier {
   [_pageContextMetrics executionStartedForTask:PageContextTask::kScreenshot];
 
-  __weak PageContextWrapper* weakSelf = self;
-
   // Capture a live snapshot if the WebState is visible or the cache is
   // bypassed; otherwise retrieve the cached snapshot.
   const bool shouldBypassCache =
       _config->snapshot_cache_policy() ==
       PageContextWrapperConfig::SnapshotCachePolicy::kBypassCache;
   if (_webState->IsVisible() || shouldBypassCache) {
-    auto updateSnapshotCallback =
-        base::BindOnce(^(std::optional<int> result_matches) {
-          // TODO(crbug.com/401282824): Log the matches count to measure text
-          // highlighting precision.
-          [weakSelf updateSnapshotWithBarrier:barrier];
-        });
+    [self updateSnapshotWithBarrier:barrier];
+    return;
+  }
 
-    // If there is text to highlight, do it before capturing the screenshot.
-    if (_textToHighlight != nil) {
-      web::FindInPageJavaScriptFeature* findInPageFeature =
-          web::FindInPageJavaScriptFeature::GetInstance();
-      web::WebFrame* mainFrame =
-          _webState
-              ->GetWebFramesManager(
-                  findInPageFeature->GetSupportedContentWorld())
-              ->GetMainWebFrame();
-
-      findInPageFeature->Search(mainFrame,
-                                base::SysNSStringToUTF8(_textToHighlight),
-                                std::move(updateSnapshotCallback));
-    } else {
-      std::move(updateSnapshotCallback).Run(std::nullopt);
+  __weak PageContextWrapper* weakSelf = self;
+  auto retrieveSnapshotCallback = ^(UIImage* image) {
+    __strong __typeof(weakSelf) strongSelf = weakSelf;
+    if (!strongSelf) {
+      return;
     }
+
+    if ([strongSelf shouldUpdateSnapshotWithImage:image]) {
+      [strongSelf updateSnapshotWithBarrier:barrier];
+      return;
+    }
+
+    [strongSelf stashRawScreenshotImage:image];
+    barrier.Run();
+  };
+
+  SnapshotTabHelper* snapshotTabHelper =
+      SnapshotTabHelper::FromWebState(_webState.get());
+  if (snapshotTabHelper) {
+    snapshotTabHelper->RetrieveColorSnapshot(retrieveSnapshotCallback);
   } else {
-    auto retrieveSnapshotCallback = ^(UIImage* image) {
-      __strong __typeof(weakSelf) strongSelf = weakSelf;
-      if (!strongSelf) {
-        return;
-      }
-
-      if ([strongSelf shouldUpdateSnapshotWithImage:image]) {
-        [strongSelf updateSnapshotWithBarrier:barrier];
-        return;
-      }
-
-      [strongSelf stashRawScreenshotImage:image];
-      barrier.Run();
-    };
-
-    SnapshotTabHelper* snapshotTabHelper =
-        SnapshotTabHelper::FromWebState(_webState.get());
-    if (snapshotTabHelper) {
-      snapshotTabHelper->RetrieveColorSnapshot(retrieveSnapshotCallback);
-    } else {
-      retrieveSnapshotCallback(nil);
-    }
+    retrieveSnapshotCallback(nil);
   }
 }
 
@@ -853,8 +829,6 @@ void ScaleIframeBoundingBoxFailClosed(
   if (!_completionCallback) {
     return;
   }
-
-  [self stopTextHighlighting];
 
   // Re-check the security level because the page may have become dangerous
   // while its context was being extracted.
@@ -1224,8 +1198,6 @@ void ScaleIframeBoundingBoxFailClosed(
 // redactions can be applied and the screenshot encoded after APC extraction and
 // iframe coordinate grafting complete.
 - (void)stashRawScreenshotImage:(UIImage*)image {
-  [self stopTextHighlighting];
-
   if (!image) {
     [_pageContextMetrics
         executionFinishedForTask:PageContextTask::kScreenshot
@@ -1839,38 +1811,6 @@ void ScaleIframeBoundingBoxFailClosed(
       *linkText);
 }
 
-// Stop the highlighting of text.
-- (void)stopTextHighlighting {
-  if (!_textToHighlight) {
-    return;
-  }
-
-  web::WebState* webState = _webState.get();
-  if (!webState) {
-    return;
-  }
-
-  web::FindInPageJavaScriptFeature* find_in_page_feature =
-      web::FindInPageJavaScriptFeature::GetInstance();
-  if (!find_in_page_feature) {
-    return;
-  }
-
-  web::WebFramesManager* framesManager = webState->GetWebFramesManager(
-      find_in_page_feature->GetSupportedContentWorld());
-  if (!framesManager) {
-    return;
-  }
-
-  web::WebFrame* mainFrame = framesManager->GetMainWebFrame();
-
-  if (!mainFrame) {
-    return;
-  }
-
-  find_in_page_feature->Stop(mainFrame);
-}
-
 // Returns YES if a different `NavigationItem` committed since construction.
 // Navigations that keep the construction-time item are not detected: a
 // back/forward round trip to it (`A -> B -> A`), a same-URL reload, and
@@ -1888,8 +1828,6 @@ void ScaleIframeBoundingBoxFailClosed(
   if (!_completionCallback) {
     return;
   }
-
-  [self stopTextHighlighting];
 
   DLOG(WARNING) << "PageContextWrapper execution timed out.";
 
