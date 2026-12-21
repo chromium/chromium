@@ -7516,6 +7516,14 @@ bool NavigationRequest::ShouldDispatchPageSwapEvent() const {
     return false;
   }
 
+  // There's no old document to dispatch pageswap to if the current
+  // RenderFrameHost isn't live, e.g., when navigating away from a crashed
+  // frame, which stays current until the navigation commits (see
+  // features::kSkipEarlyCommitPendingForCrashedFrame).
+  if (!frame_tree_node_->current_frame_host()->IsRenderFrameLive()) {
+    return false;
+  }
+
   if (IsSameDocument()) {
     return false;
   }

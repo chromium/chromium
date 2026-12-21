@@ -139,6 +139,12 @@ ViewTransitionCommitDeferringCondition::WillCommitNavigation(
   auto* render_frame_host =
       navigation_request->frame_tree_node()->current_frame_host();
 
+  // The old document's renderer may have gone away since this condition was
+  // created, in which case there's nothing to snapshot.
+  if (!render_frame_host->IsRenderFrameLive()) {
+    return Result::kProceed;
+  }
+
   blink::mojom::PageSwapEventParamsPtr page_swap_event_params =
       navigation_request->WillDispatchPageSwap();
   CHECK(page_swap_event_params);
@@ -153,8 +159,6 @@ ViewTransitionCommitDeferringCondition::WillCommitNavigation(
       /*delay_layer_tree_view_deletion=*/false);
   resume_navigation_ = std::move(resume);
   old_rfh_ = render_frame_host->GetWeakPtr();
-
-  CHECK(render_frame_host->IsRenderFrameLive());
 
   // Request a snapshot. This includes running any associaged script in the
   // renderer process.
