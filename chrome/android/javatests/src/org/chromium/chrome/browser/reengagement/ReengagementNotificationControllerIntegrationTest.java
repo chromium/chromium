@@ -37,6 +37,7 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.CriteriaNotSatisfiedException;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -101,7 +102,6 @@ public class ReengagementNotificationControllerIntegrationTest {
 
     @Test
     @MediumTest
-    @DisabledTest(message = "https://crbug.com/40275653")
     public void testReengagementNotificationSent() {
         DefaultBrowserInfo.setDefaultInfoForTests(
                 createDefaultInfo(/* passesPrecondition= */ true));
@@ -112,10 +112,14 @@ public class ReengagementNotificationControllerIntegrationTest {
                 CustomTabsIntentTestUtils.createMinimalCustomTabIntent(
                         ApplicationProvider.getApplicationContext(),
                         ContentUrlConstants.ABOUT_BLANK_DISPLAY_URL));
-        verify(mTracker, times(1))
-                .shouldTriggerHelpUi(FeatureConstants.CHROME_REENGAGEMENT_NOTIFICATION_1_FEATURE);
-        verify(mTracker, times(1))
-                .dismissed(FeatureConstants.CHROME_REENGAGEMENT_NOTIFICATION_1_FEATURE);
+        verifyTrackerPolled(
+                () -> {
+                    verify(mTracker, times(1))
+                            .shouldTriggerHelpUi(
+                                    FeatureConstants.CHROME_REENGAGEMENT_NOTIFICATION_1_FEATURE);
+                    verify(mTracker, times(1))
+                            .dismissed(FeatureConstants.CHROME_REENGAGEMENT_NOTIFICATION_1_FEATURE);
+                });
 
         verifyNotification(
                 R.string.chrome_reengagement_notification_1_title,
@@ -124,7 +128,6 @@ public class ReengagementNotificationControllerIntegrationTest {
 
     @Test
     @MediumTest
-    @DisabledTest(message = "Flaky on multiple bots, see crbug.com/40919490")
     public void testReengagementDifferentNotificationSent() {
         DefaultBrowserInfo.setDefaultInfoForTests(
                 createDefaultInfo(/* passesPrecondition= */ true));
@@ -135,10 +138,14 @@ public class ReengagementNotificationControllerIntegrationTest {
                 CustomTabsIntentTestUtils.createMinimalCustomTabIntent(
                         ApplicationProvider.getApplicationContext(),
                         ContentUrlConstants.ABOUT_BLANK_DISPLAY_URL));
-        verify(mTracker, times(1))
-                .shouldTriggerHelpUi(FeatureConstants.CHROME_REENGAGEMENT_NOTIFICATION_2_FEATURE);
-        verify(mTracker, times(1))
-                .dismissed(FeatureConstants.CHROME_REENGAGEMENT_NOTIFICATION_2_FEATURE);
+        verifyTrackerPolled(
+                () -> {
+                    verify(mTracker, times(1))
+                            .shouldTriggerHelpUi(
+                                    FeatureConstants.CHROME_REENGAGEMENT_NOTIFICATION_2_FEATURE);
+                    verify(mTracker, times(1))
+                            .dismissed(FeatureConstants.CHROME_REENGAGEMENT_NOTIFICATION_2_FEATURE);
+                });
 
         verifyNotification(
                 R.string.chrome_reengagement_notification_2_title,
@@ -147,7 +154,6 @@ public class ReengagementNotificationControllerIntegrationTest {
 
     @Test
     @MediumTest
-    @DisabledTest(message = "https://crbug.com/40275569")
     public void testReengagementNotificationNotSentDueToIph() {
         DefaultBrowserInfo.setDefaultInfoForTests(
                 createDefaultInfo(/* passesPrecondition= */ true));
@@ -155,19 +161,28 @@ public class ReengagementNotificationControllerIntegrationTest {
                 CustomTabsIntentTestUtils.createMinimalCustomTabIntent(
                         ApplicationProvider.getApplicationContext(),
                         ContentUrlConstants.ABOUT_BLANK_DISPLAY_URL));
+        verifyTrackerPolled(
+                () -> {
+                    verify(mTracker, times(1))
+                            .shouldTriggerHelpUi(
+                                    FeatureConstants.CHROME_REENGAGEMENT_NOTIFICATION_1_FEATURE);
+                    verify(mTracker, times(1))
+                            .shouldTriggerHelpUi(
+                                    FeatureConstants.CHROME_REENGAGEMENT_NOTIFICATION_2_FEATURE);
+                    verify(mTracker, times(1))
+                            .shouldTriggerHelpUi(
+                                    FeatureConstants.CHROME_REENGAGEMENT_NOTIFICATION_3_FEATURE);
+                });
         verifyHasNoNotifications();
-        verify(mTracker, times(1))
-                .shouldTriggerHelpUi(FeatureConstants.CHROME_REENGAGEMENT_NOTIFICATION_1_FEATURE);
-        verify(mTracker, times(1))
-                .shouldTriggerHelpUi(FeatureConstants.CHROME_REENGAGEMENT_NOTIFICATION_2_FEATURE);
-        verify(mTracker, times(1))
-                .shouldTriggerHelpUi(FeatureConstants.CHROME_REENGAGEMENT_NOTIFICATION_3_FEATURE);
-        verify(mTracker, never())
-                .dismissed(FeatureConstants.CHROME_REENGAGEMENT_NOTIFICATION_1_FEATURE);
-        verify(mTracker, never())
-                .dismissed(FeatureConstants.CHROME_REENGAGEMENT_NOTIFICATION_2_FEATURE);
-        verify(mTracker, never())
-                .dismissed(FeatureConstants.CHROME_REENGAGEMENT_NOTIFICATION_3_FEATURE);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    verify(mTracker, never())
+                            .dismissed(FeatureConstants.CHROME_REENGAGEMENT_NOTIFICATION_1_FEATURE);
+                    verify(mTracker, never())
+                            .dismissed(FeatureConstants.CHROME_REENGAGEMENT_NOTIFICATION_2_FEATURE);
+                    verify(mTracker, never())
+                            .dismissed(FeatureConstants.CHROME_REENGAGEMENT_NOTIFICATION_3_FEATURE);
+                });
     }
 
     @Test
@@ -342,6 +357,17 @@ public class ReengagementNotificationControllerIntegrationTest {
         CriteriaHelper.pollUiThread(
                 () -> {
                     return findNotification(title, description);
+                });
+    }
+
+    private void verifyTrackerPolled(Runnable verification) {
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    try {
+                        verification.run();
+                    } catch (AssertionError e) {
+                        throw new CriteriaNotSatisfiedException(e);
+                    }
                 });
     }
 
