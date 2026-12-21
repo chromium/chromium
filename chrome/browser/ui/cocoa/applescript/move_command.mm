@@ -6,7 +6,6 @@
 
 #import <Foundation/Foundation.h>
 
-#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -33,11 +32,8 @@ namespace {
 
 int InsertDetachedTab(TabStripModel* tab_strip,
                       std::unique_ptr<tabs::TabModel> detached_tab,
-                      int desired_index,
+                      const AppleScript::TabInsertionPlacement& placement,
                       bool was_pinned) {
-  AppleScript::TabInsertionPlacement placement =
-      AppleScript::ComputeTabInsertionPlacement(tab_strip, desired_index,
-                                                was_pinned);
   const int add_types =
       was_pinned ? AddTabTypes::ADD_PINNED : AddTabTypes::ADD_NONE;
   return tab_strip->InsertDetachedTabAt(
@@ -118,15 +114,8 @@ int InsertDetachedTab(TabStripModel* tab_strip,
     return source.is_multiple ? @[] : nil;
   }
 
-  // Maintain separate insertion gaps for the pinned and unpinned sections so
-  // moving multiple tabs (including mixed pinned/unpinned sets) preserves order
-  // while respecting TabStripModel's pinned-before-unpinned invariant.
-  TabStripModel* dest_tab_strip = dest_browser->GetTabStripModel();
-  const int initial_pinned_count = dest_tab_strip->IndexOfFirstNonPinnedTab();
-  int pinned_gap =
-      std::clamp(destination->insertion_index, 0, initial_pinned_count);
-  int unpinned_gap = std::clamp(destination->insertion_index,
-                                initial_pinned_count, dest_tab_strip->count());
+  AppleScript::TabInsertionCursor cursor(*dest_browser->GetTabStripModel(),
+                                         destination->insertion_index);
 
   NSMutableArray<NSScriptObjectSpecifier*>* moved_specifiers =
       [NSMutableArray arrayWithCapacity:tabs_to_move.size()];
@@ -168,19 +157,14 @@ int InsertDetachedTab(TabStripModel* tab_strip,
     source_loc.reset();
 
     if (same_window) {
-      const int current_pinned_count =
-          live_dest_tab_strip->IndexOfFirstNonPinnedTab();
-      int& gap = was_pinned ? pinned_gap : unpinned_gap;
-      gap = was_pinned ? std::clamp(gap, 0, current_pinned_count)
-                       : std::clamp(gap, current_pinned_count,
-                                    live_dest_tab_strip->count());
-      const int desired_index = (from_index < gap) ? (gap - 1) : gap;
+      const int desired_index = cursor.NextSameWindowMoveIndex(
+          *live_dest_tab_strip, from_index, was_pinned);
       int actual_index = from_index;
       if (desired_index != from_index) {
         actual_index = live_dest_tab_strip->MoveWebContentsAt(
             from_index, desired_index, /*select_after_move=*/false);
       }
-      gap = actual_index + 1;
+      cursor.AdvanceAfterSameWindowMove(actual_index, was_pinned);
     } else {
       std::unique_ptr<tabs::TabModel> detached_tab =
           source_browser_weak->GetTabStripModel()->DetachTabAtForInsertion(
@@ -194,23 +178,21 @@ int InsertDetachedTab(TabStripModel* tab_strip,
         // observer). Re-attach to the source browser if still alive so the tab
         // is not silently lost.
         if (AppleScript::CanEditTabStrip(source_browser_weak.get())) {
-          InsertDetachedTab(source_browser_weak->GetTabStripModel(),
-                            std::move(detached_tab), from_index, was_pinned);
+          TabStripModel* source_strip = source_browser_weak->GetTabStripModel();
+          InsertDetachedTab(source_strip, std::move(detached_tab),
+                            AppleScript::ComputeTabInsertionPlacement(
+                                *source_strip, from_index, was_pinned),
+                            was_pinned);
         }
         AppleScript::SetError(AppleScript::Error::kMoveTabNotAllowed);
         return nil;
       }
 
+      TabStripModel* dest_strip = dest_browser_weak->GetTabStripModel();
       const int actual_index = InsertDetachedTab(
-          dest_browser_weak->GetTabStripModel(), std::move(detached_tab),
-          was_pinned ? pinned_gap : unpinned_gap, was_pinned);
-      if (was_pinned) {
-        pinned_gap = actual_index + 1;
-        // Inserting a pinned tab shifts all unpinned indices right by 1.
-        unpinned_gap += 1;
-      } else {
-        unpinned_gap = actual_index + 1;
-      }
+          dest_strip, std::move(detached_tab),
+          cursor.NextInsertionPlacement(*dest_strip, was_pinned), was_pinned);
+      cursor.AdvanceAfterInsert(actual_index, was_pinned);
     }
 
     if (tabs_to_move[i]) {

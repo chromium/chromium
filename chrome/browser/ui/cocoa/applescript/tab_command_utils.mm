@@ -255,6 +255,50 @@ TabDestination::TabDestination(TabDestination&&) = default;
 TabDestination& TabDestination::operator=(TabDestination&&) = default;
 TabDestination::~TabDestination() = default;
 
+TabInsertionCursor::TabInsertionCursor(const TabStripModel& tab_strip,
+                                       int desired_index) {
+  const int initial_pinned_count = tab_strip.IndexOfFirstNonPinnedTab();
+  pinned_gap_ = std::clamp(desired_index, 0, initial_pinned_count);
+  unpinned_gap_ =
+      std::clamp(desired_index, initial_pinned_count, tab_strip.count());
+}
+
+TabInsertionPlacement TabInsertionCursor::NextInsertionPlacement(
+    const TabStripModel& tab_strip,
+    bool pinned) const {
+  return ComputeTabInsertionPlacement(
+      tab_strip, pinned ? pinned_gap_ : unpinned_gap_, pinned);
+}
+
+void TabInsertionCursor::AdvanceAfterInsert(int actual_index, bool pinned) {
+  if (pinned) {
+    pinned_gap_ = actual_index + 1;
+    // Inserting a pinned tab shifts all unpinned indices right by 1.
+    unpinned_gap_ += 1;
+  } else {
+    unpinned_gap_ = actual_index + 1;
+  }
+}
+
+int TabInsertionCursor::NextSameWindowMoveIndex(const TabStripModel& tab_strip,
+                                                int from_index,
+                                                bool pinned) const {
+  const int pinned_count = tab_strip.IndexOfFirstNonPinnedTab();
+  const int clamped_gap =
+      pinned ? std::clamp(pinned_gap_, 0, pinned_count)
+             : std::clamp(unpinned_gap_, pinned_count, tab_strip.count());
+  return (from_index < clamped_gap) ? (clamped_gap - 1) : clamped_gap;
+}
+
+void TabInsertionCursor::AdvanceAfterSameWindowMove(int actual_index,
+                                                    bool pinned) {
+  if (pinned) {
+    pinned_gap_ = actual_index + 1;
+  } else {
+    unpinned_gap_ = actual_index + 1;
+  }
+}
+
 bool IsClassDescriptionForClass(NSScriptClassDescription* class_description,
                                 Class expected_class) {
   return [class_description.implementationClassName
@@ -544,19 +588,20 @@ std::optional<TabDestination> ResolveTabDestination(NSScriptCommand* command,
   return std::nullopt;
 }
 
-TabInsertionPlacement ComputeTabInsertionPlacement(TabStripModel* tab_strip,
-                                                   int desired_index,
-                                                   bool pinned) {
-  const int pinned_count = tab_strip->IndexOfFirstNonPinnedTab();
+TabInsertionPlacement ComputeTabInsertionPlacement(
+    const TabStripModel& tab_strip,
+    int desired_index,
+    bool pinned) {
+  const int pinned_count = tab_strip.IndexOfFirstNonPinnedTab();
   const int constrained_index =
       pinned ? std::clamp(desired_index, 0, pinned_count)
-             : std::clamp(desired_index, pinned_count, tab_strip->count());
+             : std::clamp(desired_index, pinned_count, tab_strip.count());
   // If inserting an unpinned tab strictly inside a tab group, assign it to
   // that group so group contiguity is preserved instead of tripping
   // TabCollection::ToDirectIndex()'s CHECK.
   const std::optional<tab_groups::TabGroupId> insertion_group =
-      (!pinned && tab_strip->SupportsTabGroups())
-          ? tab_strip->GetSurroundingTabGroup(constrained_index)
+      (!pinned && tab_strip.SupportsTabGroups())
+          ? tab_strip.GetSurroundingTabGroup(constrained_index)
           : std::nullopt;
   return {constrained_index, insertion_group};
 }

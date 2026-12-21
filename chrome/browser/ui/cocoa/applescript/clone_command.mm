@@ -7,7 +7,6 @@
 #include <Carbon/Carbon.h>
 #import <Foundation/Foundation.h>
 
-#include <algorithm>
 #include <map>
 #include <memory>
 #include <optional>
@@ -475,21 +474,12 @@ std::optional<DuplicateTabProperties> ParseDuplicateTabProperties(
     return source.is_multiple ? @[] : nil;
   }
 
-  // When an explicit destination is provided, maintain separate insertion gaps
-  // for the pinned and unpinned sections so duplicating multiple tabs
-  // (including mixed pinned/unpinned sets) preserves order while respecting
-  // TabStripModel's pinned-before-unpinned invariant.
-  int pinned_gap = 0;
-  int unpinned_gap = 0;
+  std::optional<AppleScript::TabInsertionCursor> cursor;
   base::WeakPtr<BrowserWindowInterface> dest_browser_weak;
   if (destination) {
     dest_browser_weak = destination->browser;
-    TabStripModel* dest_tab_strip = dest_browser_weak->GetTabStripModel();
-    const int initial_pinned_count = dest_tab_strip->IndexOfFirstNonPinnedTab();
-    pinned_gap =
-        std::clamp(destination->insertion_index, 0, initial_pinned_count);
-    unpinned_gap = std::clamp(destination->insertion_index,
-                              initial_pinned_count, dest_tab_strip->count());
+    cursor.emplace(*dest_browser_weak->GetTabStripModel(),
+                   destination->insertion_index);
   }
 
   // When duplicating in place without `to`, track the most recently inserted
@@ -567,18 +557,11 @@ std::optional<DuplicateTabProperties> ParseDuplicateTabProperties(
 
     if (destination) {
       AppleScript::TabInsertionPlacement placement =
-          AppleScript::ComputeTabInsertionPlacement(
-              target_strip, should_pin ? pinned_gap : unpinned_gap, should_pin);
+          cursor->NextInsertionPlacement(*target_strip, should_pin);
       const int actual_index = target_strip->InsertWebContentsAt(
           placement.index, std::move(cloned_contents), add_types,
           placement.group);
-      if (should_pin) {
-        pinned_gap = actual_index + 1;
-        // Inserting a pinned tab shifts all unpinned indices right by 1.
-        unpinned_gap += 1;
-      } else {
-        unpinned_gap = actual_index + 1;
-      }
+      cursor->AdvanceAfterInsert(actual_index, should_pin);
     } else {
       // Re-locate `source_weak` in case an observer mutated indices during
       // `Clone()`.
@@ -607,8 +590,8 @@ std::optional<DuplicateTabProperties> ParseDuplicateTabProperties(
       live_source_loc.reset();
 
       AppleScript::TabInsertionPlacement placement =
-          AppleScript::ComputeTabInsertionPlacement(target_strip, desired_index,
-                                                    should_pin);
+          AppleScript::ComputeTabInsertionPlacement(*target_strip,
+                                                    desired_index, should_pin);
       std::optional<tab_groups::TabGroupId> target_group = placement.group;
       if (!should_pin && target_strip->SupportsTabGroups() && inherited_group &&
           target_strip->group_model()->ContainsTabGroup(*inherited_group)) {
