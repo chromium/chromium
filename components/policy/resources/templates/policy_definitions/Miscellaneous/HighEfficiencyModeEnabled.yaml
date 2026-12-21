@@ -1,9 +1,9 @@
 caption: Enable High Efficiency Mode
 default: null
-desc: "This policy enables or disables the High Efficiency Mode setting. This setting\
-  \ makes it so that tabs are discarded after some period of time in the background\
-  \ to reclaim memory.\n      If this policy is unset, the end user can control this\
-  \ setting in chrome://settings/performance.\n      "
+desc: |-
+  This policy enables or disables the High Efficiency Mode setting. This setting makes it so that tabs are discarded after some period of time in the background to reclaim memory.
+
+  If this policy is unset, the end user can control this setting in chrome://settings/performance on desktop and ChromeOS. On Android, there is no user-facing setting, so leaving this policy unset disables High Efficiency Mode.
 example_value: false
 features:
   dynamic_refresh: true
@@ -23,4 +23,5 @@ schema:
 supported_on:
 - chrome.*:108-
 - chrome_os:108-
+- android:162-
 tags: []

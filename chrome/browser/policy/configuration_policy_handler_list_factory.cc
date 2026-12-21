@@ -2817,6 +2817,8 @@ std::unique_ptr<ConfigurationPolicyHandlerList> BuildHandlerList(
       key::kForceForegroundPriorityForUrls,
       performance_manager::user_tuning::prefs::
           kForceForegroundPriorityForUrls));
+  handlers->AddHandler(
+      std::make_unique<performance_manager::MemorySaverPolicyHandler>());
   // Policies for all platforms - End
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
@@ -2829,8 +2831,6 @@ std::unique_ptr<ConfigurationPolicyHandlerList> BuildHandlerList(
       static_cast<int>(performance_manager::user_tuning::prefs::
                            MemorySaverModeAggressiveness::kAggressive),
       false));
-  handlers->AddHandler(
-      std::make_unique<performance_manager::MemorySaverPolicyHandler>());
   // Note: This needs to be created after `DefaultSearchPolicyHandler`.
 
   handlers->AddHandler(

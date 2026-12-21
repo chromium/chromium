@@ -60,4 +60,17 @@ TEST_F(MemorySaverPolicyHandlerTest, PolicySetToTrueSetsPrefToEnabledOnTimer) {
                                  MemorySaverModeState::kEnabled));
 }
 
+TEST_F(MemorySaverPolicyHandlerTest, PolicySetToInvalidTypeIsIgnored) {
+  policy::PolicyMap policy;
+  policy.Set(policy::key::kHighEfficiencyModeEnabled,
+             policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_MACHINE,
+             policy::POLICY_SOURCE_CLOUD, base::Value("invalid"), nullptr);
+  UpdateProviderPolicy(policy);
+
+  const base::Value* value_ptr = nullptr;
+  EXPECT_FALSE(store_->GetValue(
+      performance_manager::user_tuning::prefs::kMemorySaverModeState,
+      &value_ptr));
+}
+
 }  // namespace performance_manager
