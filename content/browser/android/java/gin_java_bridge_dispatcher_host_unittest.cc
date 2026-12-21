@@ -240,7 +240,7 @@ jni_zero::ScopedJavaLocalRef<jobject> CreateJavaHashSet(JNIEnv* env) {
   return jni_zero::AdoptRef(env, env->NewObject(clazz.obj(), ctor));
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> CreateJavaArrayListWithString(
+jni_zero::ScopedJavaLocalRef<JList<jstring>> CreateJavaArrayListWithString(
     JNIEnv* env,
     const std::string& content) {
   jni_zero::ScopedJavaLocalRef<jclass> list_clazz =
@@ -248,7 +248,7 @@ jni_zero::ScopedJavaLocalRef<jobject> CreateJavaArrayListWithString(
   jmethodID list_ctor =
       jni_zero::MethodID::Get<jni_zero::MethodID::TYPE_INSTANCE>(
           env, list_clazz.obj(), "<init>", "()V");
-  jni_zero::ScopedJavaLocalRef<jobject> list =
+  jni_zero::ScopedJavaLocalRef<JList<jstring>> list =
       jni_zero::AdoptRef(env, env->NewObject(list_clazz.obj(), list_ctor));
 
   auto java_str = base::android::ConvertUTF8ToJavaString(env, content);

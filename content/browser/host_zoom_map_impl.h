@@ -23,6 +23,7 @@
 #if BUILDFLAG(IS_ANDROID)
 #include <jni.h>
 
+#include "content/public/android/content_jni_headers/HostZoomMapImpl_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif
 
@@ -104,8 +105,9 @@ class CONTENT_EXPORT HostZoomMapImpl : public HostZoomMap {
   // Notifies all JNI observers about a zoom level change.
   void NotifyJniObservers(const ZoomLevelChange& change);
   // Manages the lifecycle of JNI observers.
-  int64_t AddJniZoomLevelObserver(JNIEnv* env,
-                                  jni_zero::JavaRef<jobject> j_callback);
+  int64_t AddJniZoomLevelObserver(
+      JNIEnv* env,
+      jni_zero::JavaRef<JCallback<JSiteZoomInfo>> j_callback);
   void RemoveJniZoomLevelObserver(int64_t subscription_key);
 #endif
 
@@ -151,7 +153,8 @@ class CONTENT_EXPORT HostZoomMapImpl : public HostZoomMap {
 
 #if BUILDFLAG(IS_ANDROID)
   // Map of unique keys to Java callbacks.
-  base::flat_map<int64_t, jni_zero::ScopedJavaGlobalRef<jobject>>
+  base::flat_map<int64_t,
+                 jni_zero::ScopedJavaGlobalRef<JCallback<JSiteZoomInfo>>>
       jni_callbacks_;
   // A monotonically increasing unique integer assigned to each JNI callback
   // subscription.

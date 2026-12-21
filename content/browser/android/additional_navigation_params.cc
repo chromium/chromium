@@ -53,7 +53,7 @@ CreateJavaAdditionalNavigationParams(
 std::optional<blink::LocalFrameToken>
 GetInitiatorFrameTokenFromJavaAdditionalNavigationParams(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_object) {
+    jni_zero::JavaRef<JAdditionalNavigationParams> j_object) {
   if (!j_object) {
     return std::nullopt;
   }
@@ -67,7 +67,7 @@ GetInitiatorFrameTokenFromJavaAdditionalNavigationParams(
 
 content::ChildProcessId GetInitiatorProcessIdFromJavaAdditionalNavigationParams(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_object) {
+    jni_zero::JavaRef<JAdditionalNavigationParams> j_object) {
   if (!j_object) {
     return content::ChildProcessId();
   }
@@ -78,7 +78,7 @@ content::ChildProcessId GetInitiatorProcessIdFromJavaAdditionalNavigationParams(
 scoped_refptr<InitiatorNavigationState>
 TakeNativeStateFromJavaAdditionalNavigationParams(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_object) {
+    jni_zero::JavaRef<JAdditionalNavigationParams> j_object) {
   if (!j_object) {
     return nullptr;
   }
@@ -92,7 +92,7 @@ TakeNativeStateFromJavaAdditionalNavigationParams(
 
 void DestroyJavaAdditionalNavigationParams(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_object) {
+    jni_zero::JavaRef<JAdditionalNavigationParams> j_object) {
   if (!j_object) {
     return;
   }

@@ -178,7 +178,7 @@ class ObjectIsGoneObjectDelegate : public NullObjectDelegate {
         jni_zero::MethodID::Get<jni_zero::MethodID::TYPE_INSTANCE>(
             env, clazz.obj(), "hashCode", "()I");
     EXPECT_TRUE(method_id);
-    auto method_obj = jni_zero::AdoptRef(
+    jni_zero::ScopedJavaLocalRef<JMethod> method_obj = jni_zero::AdoptRef(
         env, env->ToReflectedMethod(clazz.obj(), method_id, false));
     EXPECT_TRUE(method_obj.obj());
     method_ = std::make_unique<JavaMethod>(method_obj);

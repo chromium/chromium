@@ -9,6 +9,7 @@
 
 #include "base/android/jni_array.h"
 #include "content/browser/contacts/contacts_provider.h"
+#include "content/public/android/content_jni_headers/ContactsDialogHost_shared_jni.h"
 #include "third_party/blink/public/mojom/contacts/contacts_manager.mojom.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/jni_zero/system_jni_unchecked_exceptions/ByteBuffer_shared_jni.h"
@@ -55,7 +56,7 @@ class ContactsProviderAndroid : public ContactsProvider {
   void EndWithPermissionDenied(JNIEnv* env);
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> dialog_;
+  jni_zero::ScopedJavaGlobalRef<JContactsDialogHost> dialog_;
 
   ContactsSelectedCallback callback_;
 

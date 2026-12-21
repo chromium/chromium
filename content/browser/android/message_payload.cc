@@ -105,12 +105,12 @@ jni_zero::ScopedJavaLocalRef<JMessagePayload> ConvertWebMessagePayloadToJava(
 
 static base::UnsafeSharedMemoryRegion ConvertJavaSharedMemoryToUnsafeRegion(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_payload_shared_array_buffer) {
+    jni_zero::JavaRef<JSharedArrayBuffer> j_payload_shared_array_buffer) {
   if (!j_payload_shared_array_buffer) {
     return base::UnsafeSharedMemoryRegion();
   }
 
-  jni_zero::ScopedJavaLocalRef<jobject> j_shared_memory =
+  jni_zero::ScopedJavaLocalRef<JSharedMemory> j_shared_memory =
       Java_SharedArrayBuffer_getSharedMemory(env,
                                              j_payload_shared_array_buffer);
   if (!j_shared_memory) {
@@ -160,7 +160,7 @@ blink::WebMessagePayload ConvertToWebMessagePayloadFromJava(
       return std::make_unique<JavaArrayBuffer>(byte_array);
     }
     case MessagePayloadType::kSharedArrayBuffer: {
-      auto j_shared_array_buffer =
+      jni_zero::ScopedJavaLocalRef<JSharedArrayBuffer> j_shared_array_buffer =
           Java_MessagePayloadJni_getAsSharedArrayBuffer(env, java_message);
 
       base::UnsafeSharedMemoryRegion region =

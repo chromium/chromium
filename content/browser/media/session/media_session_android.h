@@ -13,6 +13,7 @@
 #include "base/callback_jni/Callback_shared_jni.h"
 #include "base/memory/raw_ptr.h"
 #include "content/browser/web_contents/web_contents_android.h"
+#include "content/public/android/content_jni_headers/MediaSessionImpl_shared_jni.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "services/media_session/public/cpp/android/media_session_jni_headers/MediaImage_shared_jni.h"
 #include "services/media_session/public/mojom/media_session.mojom.h"
@@ -74,10 +75,10 @@ class MediaSessionAndroid final
 
  private:
   friend class WebContentsObserverProxy;
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JMediaSessionImpl> GetJavaObject();
 
   // The linked Java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> j_media_session_;
+  jni_zero::ScopedJavaGlobalRef<JMediaSessionImpl> j_media_session_;
 
   // WebContentsAndroid corresponding to the Java WebContentsImpl that holds a
   // strong reference to |j_media_session_|.

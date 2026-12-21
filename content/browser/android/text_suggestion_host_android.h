@@ -7,6 +7,8 @@
 
 #include "base/memory/raw_ptr.h"
 #include "components/input/timeout_monitor.h"
+#include "content/public/android/content_jni_headers/TextSuggestionHost_shared_jni.h"
+#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
 #include "content/public/browser/document_user_data.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "third_party/blink/public/mojom/input/input_host.mojom.h"
@@ -80,9 +82,9 @@ class TextSuggestionHostAndroid
 
   explicit TextSuggestionHostAndroid(RenderFrameHost* rfh);
 
-  jni_zero::ScopedJavaLocalRef<jobject> EnsureJavaHost(
+  jni_zero::ScopedJavaLocalRef<JTextSuggestionHost> EnsureJavaHost(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> jweb_contents);
+      jni_zero::JavaRef<JWebContents> jweb_contents);
   const mojo::Remote<blink::mojom::TextSuggestionBackend>&
   GetTextSuggestionBackend();
   // Used by the spell check menu timer to notify Blink that the timer has

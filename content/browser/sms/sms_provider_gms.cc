@@ -72,7 +72,7 @@ void SmsProviderGms::Retrieve(RenderFrameHost* render_frame_host,
         base::NotFatalUntil::M160);
   WebContents* web_contents =
       WebContents::FromRenderFrameHost(render_frame_host);
-  jni_zero::ScopedJavaLocalRef<jobject> j_window = nullptr;
+  jni_zero::ScopedJavaLocalRef<JWindowAndroid> j_window = nullptr;
 
   if (web_contents && web_contents->GetTopLevelNativeWindow()) {
     j_window = web_contents->GetTopLevelNativeWindow()->GetJavaObject();
@@ -108,8 +108,8 @@ void SmsProviderGms::OnNotAvailable(JNIEnv* env) {
 }
 
 void SmsProviderGms::SetClientAndWindowForTesting(
-    jni_zero::JavaRef<jobject> j_fake_client,
-    jni_zero::JavaRef<jobject> j_window) {
+    jni_zero::JavaRef<JWrappers_SmsRetrieverClientWrapper> j_fake_client,
+    jni_zero::JavaRef<JWindowAndroid> j_window) {
   JNIEnv* env = AttachCurrentThread();
   Java_SmsProviderGms_setClientAndWindow(env, j_sms_provider_, j_fake_client,
                                          j_window);

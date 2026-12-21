@@ -30,7 +30,7 @@ bool ScreenOrientationDelegateAndroid::FullScreenRequired(
 bool ScreenOrientationDelegateAndroid::Lock(
     WebContents* web_contents,
     device::mojom::ScreenOrientationLockType lock_orientation) {
-  jni_zero::ScopedJavaLocalRef<jobject> java_instance =
+  jni_zero::ScopedJavaLocalRef<JScreenOrientationProviderImpl> java_instance =
       Java_ScreenOrientationProviderImpl_getInstance(
           jni_zero::AttachCurrentThread());
   Java_ScreenOrientationProviderImpl_lockOrientationForWebContents(
@@ -57,7 +57,7 @@ bool ScreenOrientationDelegateAndroid::ScreenOrientationProviderSupported(
   // TODO(MLamouri): Consider moving isOrientationLockEnabled to a separate
   // function, so reported error messages can differentiate between the device
   // never supporting orientation or currently not support orientation.
-  jni_zero::ScopedJavaLocalRef<jobject> java_instance =
+  jni_zero::ScopedJavaLocalRef<JScreenOrientationProviderImpl> java_instance =
       Java_ScreenOrientationProviderImpl_getInstance(
           jni_zero::AttachCurrentThread());
   return Java_ScreenOrientationProviderImpl_isOrientationLockEnabled(
@@ -65,7 +65,7 @@ bool ScreenOrientationDelegateAndroid::ScreenOrientationProviderSupported(
 }
 
 void ScreenOrientationDelegateAndroid::Unlock(WebContents* web_contents) {
-  jni_zero::ScopedJavaLocalRef<jobject> java_instance =
+  jni_zero::ScopedJavaLocalRef<JScreenOrientationProviderImpl> java_instance =
       Java_ScreenOrientationProviderImpl_getInstance(
           jni_zero::AttachCurrentThread());
   Java_ScreenOrientationProviderImpl_unlockOrientationForWebContents(

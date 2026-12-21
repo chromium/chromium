@@ -6,6 +6,7 @@
 #define CONTENT_BROWSER_ANDROID_CONTENT_UI_EVENT_HANDLER_H_
 
 #include "base/memory/raw_ptr.h"
+#include "content/public/android/content_jni_headers/ContentUiEventHandler_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/events/motionevent_jni_headers/MotionEvent_shared_jni.h"
 
@@ -29,7 +30,7 @@ class ContentUiEventHandler {
   ContentUiEventHandler(const ContentUiEventHandler&) = delete;
   ContentUiEventHandler& operator=(const ContentUiEventHandler&) = delete;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JContentUiEventHandler> GetJavaObject();
 
   bool OnGenericMotionEvent(const ui::MotionEventAndroid& event);
   bool OnKeyUp(const ui::KeyEventAndroid& event);

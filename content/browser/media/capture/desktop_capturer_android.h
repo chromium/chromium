@@ -17,6 +17,7 @@
 #include "base/sequence_checker.h"
 #include "base/time/time.h"
 #include "content/common/content_export.h"
+#include "content/public/android/content_jni_headers/ScreenCapture_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_capture_options.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_capturer.h"
@@ -38,11 +39,12 @@ CONTENT_EXPORT BASE_DECLARE_FEATURE(kDesktopCaptureAndroidLazyFrameCopy);
 class CONTENT_EXPORT DesktopCapturerAndroidJniInterface {
  public:
   virtual ~DesktopCapturerAndroidJniInterface() = default;
-  virtual jni_zero::ScopedJavaLocalRef<jobject> Create(
+  virtual jni_zero::ScopedJavaLocalRef<JScreenCapture> Create(
       JNIEnv* env,
       DesktopCapturerAndroid* native_ptr) = 0;
-  virtual bool StartCapture(JNIEnv* env, jni_zero::JavaRef<jobject> obj) = 0;
-  virtual void Destroy(JNIEnv* env, jni_zero::JavaRef<jobject> obj) = 0;
+  virtual bool StartCapture(JNIEnv* env,
+                            jni_zero::JavaRef<JScreenCapture> obj) = 0;
+  virtual void Destroy(JNIEnv* env, jni_zero::JavaRef<JScreenCapture> obj) = 0;
 };
 
 // `DesktopCapturer` implementation for Android. There are a few things
@@ -87,9 +89,9 @@ class CONTENT_EXPORT DesktopCapturerAndroid final
 
   // JNI:
   void OnRgbaFrameAvailable(JNIEnv* env,
-                            jni_zero::JavaRef<jobject> release_cb,
+                            jni_zero::JavaRef<JRunnable> release_cb,
                             int64_t timestamp_ns,
-                            jni_zero::JavaRef<jobject> buf,
+                            jni_zero::JavaRef<JByteBuffer> buf,
                             int32_t unchecked_pixel_stride,
                             int32_t unchecked_row_stride,
                             int32_t unchecked_crop_left,
@@ -98,15 +100,15 @@ class CONTENT_EXPORT DesktopCapturerAndroid final
                             int32_t unchecked_crop_bottom);
 
   void OnI420FrameAvailable(JNIEnv* env,
-                            jni_zero::JavaRef<jobject> release_cb,
+                            jni_zero::JavaRef<JRunnable> release_cb,
                             int64_t timestamp_ns,
-                            jni_zero::JavaRef<jobject> y_buf,
+                            jni_zero::JavaRef<JByteBuffer> y_buf,
                             int32_t y_unchecked_pixel_stride,
                             int32_t y_unchecked_row_stride,
-                            jni_zero::JavaRef<jobject> u_buf,
+                            jni_zero::JavaRef<JByteBuffer> u_buf,
                             int32_t u_unchecked_pixel_stride,
                             int32_t u_unchecked_row_stride,
-                            jni_zero::JavaRef<jobject> v_buf,
+                            jni_zero::JavaRef<JByteBuffer> v_buf,
                             int32_t v_unchecked_pixel_stride,
                             int32_t v_unchecked_row_stride,
                             int32_t unchecked_crop_left,
@@ -184,7 +186,7 @@ class CONTENT_EXPORT DesktopCapturerAndroid final
   void ReleasePendingFrame();
 
   raw_ptr<Callback> callback_ = nullptr;
-  jni_zero::ScopedJavaGlobalRef<jobject> screen_capture_;
+  jni_zero::ScopedJavaGlobalRef<JScreenCapture> screen_capture_;
 
   // The latest frame received from Android which has not been copied into
   // `current_frame_` yet. Only used with `kDesktopCaptureAndroidLazyFrameCopy`.

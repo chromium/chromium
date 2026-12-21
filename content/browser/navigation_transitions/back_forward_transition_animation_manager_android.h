@@ -9,6 +9,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "content/browser/navigation_transitions/back_forward_transition_animator.h"
+#include "content/public/android/content_jni_headers/BackForwardTransitionAnimationManagerImpl_shared_jni.h"
 #include "content/public/android/content_public_browser_jni/BackForwardTransitionAnimationManager_shared_jni.h"
 #include "content/public/browser/back_forward_transition_animation_manager.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -48,7 +49,8 @@ class CONTENT_EXPORT BackForwardTransitionAnimationManagerAndroid
       const BackForwardTransitionAnimationManagerAndroid&) = delete;
   ~BackForwardTransitionAnimationManagerAndroid() override;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JBackForwardTransitionAnimationManager>
+  GetJavaObject(JNIEnv* env);
 
   // JNI adapters validate and convert Android input before calling the native
   // interface, which is also used by C++ callers.
@@ -158,7 +160,8 @@ class CONTENT_EXPORT BackForwardTransitionAnimationManagerAndroid
 
   // Keeps the lazily created Java peer alive for this manager's lifetime.
   // The peer's native pointer is invalidated when this manager is destroyed.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JBackForwardTransitionAnimationManagerImpl>
+      java_object_;
 
   // The owning `WebContentsViewAndroid`. Guaranteed to outlive `this`.
   const raw_ptr<WebContentsViewAndroid> web_contents_view_android_;

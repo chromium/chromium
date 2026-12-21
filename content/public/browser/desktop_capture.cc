@@ -20,7 +20,7 @@
 #include "content/browser/media/capture/desktop_capturer_ash.h"
 #endif
 
-#if BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 #include "content/browser/media/capture/desktop_capturer_android.h"
 #endif
 

@@ -8,6 +8,7 @@
 #include "base/gtest_prod_util.h"
 #include "content/browser/date_time_chooser/date_time_chooser.h"
 #include "content/common/content_export.h"
+#include "content/public/android/content_jni_headers/DateTimeChooserAndroid_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/ime/text_input_type.h"
 
@@ -42,7 +43,7 @@ class CONTENT_EXPORT DateTimeChooserAndroid : public DateTimeChooser {
 
   void DismissAndDestroyJavaObject();
 
-  jni_zero::ScopedJavaGlobalRef<jobject> j_date_time_chooser_;
+  jni_zero::ScopedJavaGlobalRef<JDateTimeChooserAndroid> j_date_time_chooser_;
 };
 
 }  // namespace content

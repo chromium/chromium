@@ -91,7 +91,7 @@ void SmartSelectionClient::WebContentsDestroyed() {
   // re-create a WebContentsAndroid (and its Java peer) for a WebContents that
   // is already being destroyed, and nothing would ever free it.
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JSmartSelectionClient> j_obj = GetJavaObject(env);
   if (!j_obj.is_null()) {
     Java_SmartSelectionClient_onNativeSideDestroyed(env, j_obj);
   }
@@ -121,7 +121,7 @@ void SmartSelectionClient::OnSurroundingTextReceived(int callback_data,
                                                      uint32_t start,
                                                      uint32_t end) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JSmartSelectionClient> obj = GetJavaObject(env);
   if (!obj.is_null()) {
     ScopedJavaLocalRef<jstring> j_text = ConvertUTF16ToJavaString(env, text);
     Java_SmartSelectionClient_onSurroundingTextReceived(env, obj, callback_data,
@@ -129,9 +129,10 @@ void SmartSelectionClient::OnSurroundingTextReceived(int callback_data,
   }
 }
 
-ScopedJavaLocalRef<jobject> SmartSelectionClient::GetJavaObject(JNIEnv* env) {
+ScopedJavaLocalRef<JSmartSelectionClient> SmartSelectionClient::GetJavaObject(
+    JNIEnv* env) {
   if (!web_contents()) {
-    return ScopedJavaLocalRef<jobject>();
+    return nullptr;
   }
   return Java_SmartSelectionClient_getFromWebContents(env, web_contents());
 }

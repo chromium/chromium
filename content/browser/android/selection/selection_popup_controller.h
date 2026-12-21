@@ -11,6 +11,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "content/browser/android/render_widget_host_connector.h"
+#include "content/public/android/content_jni_headers/SelectionPopupControllerImpl_shared_jni.h"
 #include "content/public/browser/android/selection_popup_delegate.h"
 #include "third_party/blink/public/mojom/input/input_handler.mojom-forward.h"
 #include "ui/gfx/geometry/rect_f.h"
@@ -37,7 +38,8 @@ class SelectionPopupController : public RenderWidgetHostConnector {
 
   explicit SelectionPopupController(WebContents* web_contents);
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<JSelectionPopupControllerImpl> GetJavaObject(
+      JNIEnv* env) const;
 
   void SetTextHandlesHiddenForDropdownMenu(JNIEnv* env, bool hidden);
 
@@ -81,7 +83,7 @@ class SelectionPopupController : public RenderWidgetHostConnector {
 
  private:
   ~SelectionPopupController() override;
-  jni_zero::ScopedJavaLocalRef<jobject> GetContext() const;
+  jni_zero::ScopedJavaLocalRef<JContext> GetContext() const;
   raw_ptr<RenderWidgetHostViewAndroid> rwhva_ = nullptr;
   std::unique_ptr<SelectionPopupDelegate> selection_popup_delegate_;
   // Retained to keep the model in scope until the menu is dismissed.

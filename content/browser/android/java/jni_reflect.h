@@ -9,6 +9,8 @@
 
 #include <string>
 
+#include "content/browser/reflection_jni_headers/AccessibleObject_shared_jni.h"
+#include "content/browser/reflection_jni_headers/Method_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
@@ -22,30 +24,30 @@ jni_zero::ScopedJavaLocalRef<jobjectArray> GetClassMethods(
     jni_zero::JavaRef<jclass> clazz);
 
 // Return the method's name.
-std::string GetMethodName(JNIEnv* env, jni_zero::JavaRef<jobject> method);
+std::string GetMethodName(JNIEnv* env, jni_zero::JavaRef<JMethod> method);
 
 // Return an array listing the method's parameter types.
 jni_zero::ScopedJavaLocalRef<jobjectArray> GetMethodParameterTypes(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> method);
+    jni_zero::JavaRef<JMethod> method);
 
 // Return the method's return type.
 jni_zero::ScopedJavaLocalRef<jclass> GetMethodReturnType(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> method);
+    jni_zero::JavaRef<JMethod> method);
 
 // Return the method's declaring class.
 jni_zero::ScopedJavaLocalRef<jclass> GetMethodDeclaringClass(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> method);
+    jni_zero::JavaRef<JMethod> method);
 
 // Check if the method is static.
-bool IsMethodStatic(JNIEnv* env, jni_zero::JavaRef<jobject> method);
+bool IsMethodStatic(JNIEnv* env, jni_zero::JavaRef<JMethod> method);
 
 // Check if the annotation identified by annotation_clazz is present on the
 // object obj.
 bool IsAnnotationPresent(JNIEnv* env,
-                         jni_zero::JavaRef<jobject> obj,
+                         jni_zero::JavaRef<JAccessibleObject> obj,
                          jni_zero::JavaRef<jclass> annotation_clazz);
 
 }  // namespace content

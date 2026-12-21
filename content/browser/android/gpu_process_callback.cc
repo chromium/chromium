@@ -18,9 +18,9 @@
 
 namespace content {
 
-static jni_zero::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<JSurfaceWrapper>
 JNI_GpuProcessCallback_GetViewSurface(JNIEnv* env, int32_t surface_id) {
-  jni_zero::ScopedJavaLocalRef<jobject> j_surface_wrapper;
+  jni_zero::ScopedJavaLocalRef<JSurfaceWrapper> j_surface_wrapper;
   auto surface_record =
       gpu::GpuSurfaceTracker::GetInstance()->AcquireJavaSurface(surface_id);
   std::visit(

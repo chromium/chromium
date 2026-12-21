@@ -8,6 +8,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "content/common/content_export.h"
+#include "content/public/android/content_jni_headers/AppWebMessagePort_shared_jni.h"
 #include "content/public/android/content_public_browser_jni/MessagePayload_shared_jni.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "third_party/blink/public/common/messaging/message_port_descriptor.h"
@@ -41,7 +42,7 @@ class CONTENT_EXPORT AppWebMessagePort : public mojo::MessageReceiver {
   // Create `AppWebMessagePort` from a `MessagePortDescriptor`, this takes the
   // ownership of `MessagePortDescriptor`. `AppWebMessagePort` is created and
   // returned.
-  static jni_zero::ScopedJavaLocalRef<jobject> Create(
+  static jni_zero::ScopedJavaLocalRef<JAppWebMessagePort> Create(
       blink::MessagePortDescriptor&& descriptor);
 
   // Given an array of `AppWebMessagePort` objects, unwraps them and returns an
@@ -68,7 +69,7 @@ class CONTENT_EXPORT AppWebMessagePort : public mojo::MessageReceiver {
   // The Java object is always available until native object destroyed.
   // This assumption is still true even when the Java object is GC-ed, since
   // it's strong referenced again by PostTask.
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObj(JNIEnv* env) {
+  jni_zero::ScopedJavaLocalRef<JAppWebMessagePort> GetJavaObj(JNIEnv* env) {
     auto java_ref = j_obj_.get(env);
     CHECK(java_ref, base::NotFatalUntil::M159);
     return java_ref;
@@ -101,7 +102,7 @@ class CONTENT_EXPORT AppWebMessagePort : public mojo::MessageReceiver {
 
   // Set when this port is receiving messages. Port should be kept alive
   // as long as it can still receive messages.
-  jni_zero::ScopedJavaGlobalRef<jobject> j_strong_obj_;
+  jni_zero::ScopedJavaGlobalRef<JAppWebMessagePort> j_strong_obj_;
 
   bool connector_errored_ = false;
   bool is_watching_ = false;

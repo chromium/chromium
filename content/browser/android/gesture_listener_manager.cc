@@ -126,13 +126,14 @@ GestureListenerManager::~GestureListenerManager() {
   UnobserveRenderFrames();
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JGestureListenerManagerImpl> j_obj = GetJavaObject(env);
   if (!j_obj.is_null()) {
     Java_GestureListenerManagerImpl_destroyFromNative(env, j_obj);
   }
 }
 
-ScopedJavaLocalRef<jobject> GestureListenerManager::GetJavaObject(JNIEnv* env) {
+ScopedJavaLocalRef<JGestureListenerManagerImpl>
+GestureListenerManager::GetJavaObject(JNIEnv* env) {
   return Java_GestureListenerManagerImpl_get(env,
                                              reinterpret_cast<intptr_t>(this));
 }
@@ -224,7 +225,7 @@ void GestureListenerManager::GestureEventAck(
   if (web_contents_->IsBeingDestroyed())
     return;
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JGestureListenerManagerImpl> j_obj = GetJavaObject(env);
   if (j_obj.is_null())
     return;
   if (event.GetType() == blink::WebInputEvent::Type::kGestureScrollBegin) {
@@ -259,7 +260,7 @@ void GestureListenerManager::OnInputEventAck(
 
 void GestureListenerManager::DidStopFlinging() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JGestureListenerManagerImpl> j_obj = GetJavaObject(env);
   if (j_obj.is_null())
     return;
   Java_GestureListenerManagerImpl_onFlingEnd(env, j_obj);
@@ -271,7 +272,7 @@ bool GestureListenerManager::FilterInputEvent(const WebInputEvent& event) {
   }
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JGestureListenerManagerImpl> j_obj = GetJavaObject(env);
   if (j_obj.is_null())
     return false;
 
@@ -299,7 +300,7 @@ void GestureListenerManager::UpdateScrollInfo(const gfx::PointF& scroll_offset,
                                               const float bottom_shown_pix,
                                               bool controls_changed) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JGestureListenerManagerImpl> obj = GetJavaObject(env);
   if (obj.is_null())
     return;
 
@@ -313,7 +314,7 @@ void GestureListenerManager::UpdateScrollInfo(const gfx::PointF& scroll_offset,
 
 void GestureListenerManager::UpdateOnTouchDown() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JGestureListenerManagerImpl> obj = GetJavaObject(env);
   if (obj.is_null())
     return;
 
@@ -322,7 +323,7 @@ void GestureListenerManager::UpdateOnTouchDown() {
 
 void GestureListenerManager::UpdateOnTouchUp() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JGestureListenerManagerImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -333,7 +334,7 @@ void GestureListenerManager::UpdateOnTouchUp() {
 void GestureListenerManager::OnRootScrollOffsetChanged(
     const gfx::PointF& root_scroll_offset) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JGestureListenerManagerImpl> obj = GetJavaObject(env);
   if (obj.is_null())
     return;
 
@@ -361,7 +362,7 @@ void GestureListenerManager::OnRenderProcessGone() {
 
 bool GestureListenerManager::IsScrollInProgressForTesting() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JGestureListenerManagerImpl> obj = GetJavaObject(env);
   if (obj.is_null())
     return false;
 
@@ -370,7 +371,7 @@ bool GestureListenerManager::IsScrollInProgressForTesting() {
 
 void GestureListenerManager::ResetPopupsAndInput(bool render_process_gone) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JGestureListenerManagerImpl> obj = GetJavaObject(env);
   if (obj.is_null())
     return;
   Java_GestureListenerManagerImpl_resetPopupsAndInput(env, obj,

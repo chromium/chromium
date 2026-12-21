@@ -7,6 +7,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/unguessable_token.h"
+#include "content/public/android/content_jni_headers/DialogOverlayImpl_shared_jni.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/view_android_observer.h"
@@ -28,7 +29,7 @@ class DialogOverlayImpl : public ui::ViewAndroidObserver,
  public:
   // This may not call back into |obj| directly, but must post.  This is because
   // |obj| is still being initialized.
-  DialogOverlayImpl(jni_zero::JavaRef<jobject> obj,
+  DialogOverlayImpl(jni_zero::JavaRef<JDialogOverlayImpl> obj,
                     RenderFrameHostImpl* rfhi,
                     WebContents* web_contents,
                     bool power_efficient,
@@ -45,7 +46,9 @@ class DialogOverlayImpl : public ui::ViewAndroidObserver,
 
   // Calls ReceiveCompositorOffset() (java) with the compositor screen offset
   // before returning, in physical pixels.  We send |rect| as a convenience.
-  void GetCompositorOffset(JNIEnv* env, jni_zero::JavaRef<jobject> rect);
+  void GetCompositorOffset(
+      JNIEnv* env,
+      jni_zero::JavaRef<::JNI::org::chromium::gfx::mojom::JRect> rect);
 
   // ui::ViewAndroidObserver
   void OnAttachedToWindow() override;
@@ -77,7 +80,7 @@ class DialogOverlayImpl : public ui::ViewAndroidObserver,
 
   void StartObservingContainerView();
   void StopObservingContainerView();
-  void ObserveContainerViewIfNeeded(jni_zero::JavaRef<jobject> container_view);
+  void ObserveContainerViewIfNeeded(jni_zero::JavaRef<JView> container_view);
 
   // Java object that owns us.
   jni_zero::ScopedJavaGlobalWeakRef obj_;

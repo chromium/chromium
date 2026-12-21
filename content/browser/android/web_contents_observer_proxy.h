@@ -9,6 +9,7 @@
 
 #include "base/process/kill.h"
 #include "content/browser/web_contents/web_contents_impl.h"
+#include "content/public/android/content_jni_headers/WebContentsObserverProxy_shared_jni.h"
 #include "content/public/browser/reload_type.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -83,7 +84,8 @@ class WebContentsObserverProxy : public WebContentsObserver {
   void MediaSessionCreated(MediaSession* media_session) override;
   void WasDiscarded() override;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObjectChecked(JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<JWebContentsObserverProxy> GetJavaObjectChecked(
+      JNIEnv* env) const;
 };
 
 }  // namespace content

@@ -27,7 +27,7 @@ std::string BinaryNameToJNISignature(const std::string& binary_name,
 
 }  // namespace
 
-JavaMethod::JavaMethod(jni_zero::JavaRef<jobject> method)
+JavaMethod::JavaMethod(jni_zero::JavaRef<JMethod> method)
     : java_method_(method), have_calculated_num_parameters_(false), id_(NULL) {
   JNIEnv* env = AttachCurrentThread();
   // On construction, we do nothing except get the name. Everything else is

@@ -6,6 +6,7 @@
 #define CONTENT_BROWSER_ANDROID_JAVASCRIPT_INJECTOR_H_
 
 #include "components/origin_matcher/origin_matcher.h"
+#include "content/public/android/content_jni_headers/JavascriptInjectorImpl_shared_jni.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -17,7 +18,7 @@ class WebContentsImpl;
 class JavascriptInjector : public WebContentsUserData<JavascriptInjector> {
  public:
   JavascriptInjector(JNIEnv* env,
-                     jni_zero::JavaRef<jobject> obj,
+                     jni_zero::JavaRef<JJavascriptInjectorImpl> obj,
                      jni_zero::JavaRef<jobject> retained_objects,
                      WebContents* web_contents);
 

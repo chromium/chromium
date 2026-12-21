@@ -32,7 +32,7 @@ namespace content {
 
 static jni_zero::JniRawPtr<DialogOverlayImpl> JNI_DialogOverlayImpl_Init(
     JNIEnv* env,
-    JavaRef<jobject> obj,
+    JavaRef<JDialogOverlayImpl> obj,
     int64_t high,
     int64_t low,
     bool power_efficient) {
@@ -85,7 +85,7 @@ static jni_zero::JniRawPtr<DialogOverlayImpl> JNI_DialogOverlayImpl_Init(
       obj, rfhi, web_contents_impl, power_efficient, observe_container_view));
 }
 
-DialogOverlayImpl::DialogOverlayImpl(JavaRef<jobject> obj,
+DialogOverlayImpl::DialogOverlayImpl(JavaRef<JDialogOverlayImpl> obj,
                                      RenderFrameHostImpl* rfhi,
                                      WebContents* web_contents,
                                      bool power_efficient,
@@ -122,7 +122,7 @@ void DialogOverlayImpl::CompleteInit(JNIEnv* env) {
     return;
   }
 
-  ScopedJavaLocalRef<jobject> obj = obj_.get(env);
+  ScopedJavaLocalRef<JDialogOverlayImpl> obj = obj_.get(env);
 
   // Note: It's ok to call SetOverlayMode() directly here, because there can be
   // at most one overlay alive at the time. This logic needs to be updated if
@@ -152,7 +152,7 @@ void DialogOverlayImpl::Stop() {
   UnregisterCallbacksIfNeeded();
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = obj_.get(env);
+  ScopedJavaLocalRef<JDialogOverlayImpl> obj = obj_.get(env);
   if (!obj.is_null())
     Java_DialogOverlayImpl_onDismissed(env, obj);
 
@@ -166,8 +166,9 @@ void DialogOverlayImpl::Destroy(JNIEnv* env) {
   GetUIThreadTaskRunner({})->DeleteSoon(FROM_HERE, this);
 }
 
-void DialogOverlayImpl::GetCompositorOffset(JNIEnv* env,
-                                            JavaRef<jobject> rect) {
+void DialogOverlayImpl::GetCompositorOffset(
+    JNIEnv* env,
+    JavaRef<::JNI::org::chromium::gfx::mojom::JRect> rect) {
   gfx::Point point =
       web_contents()->GetNativeView()->GetLocationOfContainerViewInWindow();
 
@@ -239,7 +240,7 @@ void DialogOverlayImpl::DidToggleFullscreenModeForTab(bool entered_fullscreen,
     return;
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = obj_.get(env);
+  ScopedJavaLocalRef<JDialogOverlayImpl> obj = obj_.get(env);
   if (!obj.is_null())
     Java_DialogOverlayImpl_onPowerEfficientState(env, obj, entered_fullscreen);
 }
@@ -252,7 +253,7 @@ void DialogOverlayImpl::OnAttachedToWindow() {
   if (window)
     RegisterWindowObserverIfNeeded(window);
 
-  ScopedJavaLocalRef<jobject> obj = obj_.get(env);
+  ScopedJavaLocalRef<JDialogOverlayImpl> obj = obj_.get(env);
   if (!obj.is_null())
     Java_DialogOverlayImpl_onWindowAndroid(env, obj, window->GetJavaObject());
 
@@ -261,7 +262,7 @@ void DialogOverlayImpl::OnAttachedToWindow() {
 
 void DialogOverlayImpl::OnDetachedFromWindow() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = obj_.get(env);
+  ScopedJavaLocalRef<JDialogOverlayImpl> obj = obj_.get(env);
   if (!obj.is_null())
     Java_DialogOverlayImpl_onWindowAndroid(env, obj, nullptr);
   Stop();
@@ -285,12 +286,12 @@ void DialogOverlayImpl::StopObservingContainerView() {
 }
 
 void DialogOverlayImpl::ObserveContainerViewIfNeeded(
-    JavaRef<jobject> container_view) {
+    JavaRef<JView> container_view) {
   if (!observe_container_view_)
     return;
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = obj_.get(env);
+  ScopedJavaLocalRef<JDialogOverlayImpl> obj = obj_.get(env);
   if (!obj.is_null())
     Java_DialogOverlayImpl_observeContainerView(env, obj, container_view);
 }
@@ -339,7 +340,7 @@ static void JNI_DialogOverlayImpl_UnregisterSurface(JNIEnv* env,
   gpu::GpuSurfaceTracker::Get()->RemoveSurface(surface_id);
 }
 
-static ScopedJavaLocalRef<jobject>
+static ScopedJavaLocalRef<JSurface>
 JNI_DialogOverlayImpl_LookupSurfaceForTesting(JNIEnv* env, int32_t surfaceId) {
   auto surface_record =
       gpu::GpuSurfaceTracker::Get()->AcquireJavaSurface(surfaceId);
@@ -347,7 +348,7 @@ JNI_DialogOverlayImpl_LookupSurfaceForTesting(JNIEnv* env, int32_t surfaceId) {
           surface_record.surface_variant)) {
     return nullptr;
   }
-  return ScopedJavaLocalRef<jobject>(
+  return ScopedJavaLocalRef<JSurface>(
       std::get<gl::ScopedJavaSurface>(surface_record.surface_variant)
           .j_surface());
 }

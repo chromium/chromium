@@ -192,10 +192,14 @@ void GinJavaBoundObject::EnsureMethodsAreSetUp() {
   // Java objects always have public methods.
   CHECK_GT(methods.length(), 0, base::NotFatalUntil::M159);
 
-  for (auto java_method : methods) {
+  for (ScopedJavaLocalRef<JMethod> java_method : methods) {
     if (!safe_annotation_clazz_.is_null()) {
-      if (!IsAnnotationPresent(env, java_method, safe_annotation_clazz_))
+      // JNI mirror types have a flat hierarchy, and `Method` extends
+      // `AccessibleObject`.
+      if (!IsAnnotationPresent(env, java_method.As<JAccessibleObject>(),
+                               safe_annotation_clazz_)) {
         continue;
+      }
     }
 
     std::unique_ptr<JavaMethod> method(new JavaMethod(java_method));

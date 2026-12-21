@@ -360,8 +360,8 @@ void WebContentsObserverProxy::WasDiscarded() {
   Java_WebContentsObserverProxy_wasDiscarded(env, GetJavaObjectChecked(env));
 }
 
-ScopedJavaLocalRef<jobject> WebContentsObserverProxy::GetJavaObjectChecked(
-    JNIEnv* env) const {
+ScopedJavaLocalRef<JWebContentsObserverProxy>
+WebContentsObserverProxy::GetJavaObjectChecked(JNIEnv* env) const {
   CHECK(web_contents());
   auto obj =
       Java_WebContentsObserverProxy_getFromWebContents(env, web_contents());

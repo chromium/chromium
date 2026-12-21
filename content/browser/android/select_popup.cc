@@ -51,7 +51,7 @@ SelectPopup::SelectPopup(WebContentsImpl* web_contents)
 
 SelectPopup::~SelectPopup() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_obj = java_obj_.get(env);
+  ScopedJavaLocalRef<JSelectPopup> j_obj = java_obj_.get(env);
   if (j_obj.is_null())
     return;
   Java_SelectPopup_onNativeDestroyed(env, j_obj);
@@ -67,7 +67,7 @@ void SelectPopup::ShowMenu(
     bool multiple,
     bool right_aligned) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_obj = java_obj_.get(env);
+  ScopedJavaLocalRef<JSelectPopup> j_obj = java_obj_.get(env);
   if (j_obj.is_null())
     return;
 
@@ -140,7 +140,7 @@ void SelectPopup::ShowMenu(
 
 void SelectPopup::HideMenu() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_obj = java_obj_.get(env);
+  ScopedJavaLocalRef<JSelectPopup> j_obj = java_obj_.get(env);
   if (!j_obj.is_null())
     Java_SelectPopup_hideWithoutCancel(env, j_obj);
   popup_view_.Reset();

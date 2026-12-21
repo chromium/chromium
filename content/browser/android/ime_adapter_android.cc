@@ -179,13 +179,14 @@ ImeAdapterAndroid::ImeAdapterAndroid(WebContents* web_contents)
 
 ImeAdapterAndroid::~ImeAdapterAndroid() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JImeAdapterImpl> obj = GetJavaObject(env);
   if (!obj.is_null()) {
     Java_ImeAdapterImpl_destroyFromNative(env, obj);
   }
 }
 
-ScopedJavaLocalRef<jobject> ImeAdapterAndroid::GetJavaObject(JNIEnv* env) {
+ScopedJavaLocalRef<JImeAdapterImpl> ImeAdapterAndroid::GetJavaObject(
+    JNIEnv* env) {
   return Java_ImeAdapterImpl_get(env, reinterpret_cast<intptr_t>(this));
 }
 
@@ -198,7 +199,7 @@ void ImeAdapterAndroid::UpdateRenderProcessConnection(
     new_rwhva->set_ime_adapter(this);
     if (!old_rwhva && new_rwhva) {
       JNIEnv* env = AttachCurrentThread();
-      ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+      ScopedJavaLocalRef<JImeAdapterImpl> obj = GetJavaObject(env);
       if (!obj.is_null())
         Java_ImeAdapterImpl_onConnectedToRenderProcess(env, obj);
     }
@@ -210,7 +211,7 @@ void ImeAdapterAndroid::UpdateRenderProcessConnection(
 
 void ImeAdapterAndroid::UpdateState(const ui::mojom::TextInputState& state) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JImeAdapterImpl> obj = GetJavaObject(env);
   if (obj.is_null())
     return;
   ScopedJavaLocalRef<jobjectArray> j_ime_text_spans;
@@ -236,7 +237,7 @@ void ImeAdapterAndroid::UpdateState(const ui::mojom::TextInputState& state) {
 
 void ImeAdapterAndroid::UpdateOnTouchDown() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JImeAdapterImpl> obj = GetJavaObject(env);
   if (obj.is_null())
     return;
   Java_ImeAdapterImpl_updateOnTouchDown(env, obj);
@@ -247,7 +248,7 @@ void ImeAdapterAndroid::UpdateFrameInfo(
     float dip_scale,
     float content_offset_ypix) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JImeAdapterImpl> obj = GetJavaObject(env);
   if (obj.is_null())
     return;
 
@@ -273,7 +274,7 @@ void ImeAdapterAndroid::OnRenderFrameMetadataChangedAfterActivation(
     return;
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JImeAdapterImpl> obj = GetJavaObject(env);
   if (obj.is_null())
     return;
 
@@ -308,8 +309,8 @@ bool ImeAdapterAndroid::SendKeyEvent(JNIEnv* env,
 }
 
 void ImeAdapterAndroid::SetComposingText(JNIEnv* env,
-                                         JavaRef<jobject> obj,
-                                         JavaRef<jobject> text,
+                                         JavaRef<JImeAdapterImpl> obj,
+                                         JavaRef<JCharSequence> text,
                                          JavaRef<jstring> text_str,
                                          int relative_cursor_pos,
                                          bool is_text_suggestion_selected) {
@@ -345,8 +346,8 @@ void ImeAdapterAndroid::SetComposingText(JNIEnv* env,
 }
 
 void ImeAdapterAndroid::CommitText(JNIEnv* env,
-                                   JavaRef<jobject> obj,
-                                   JavaRef<jobject> text,
+                                   JavaRef<JImeAdapterImpl> obj,
+                                   JavaRef<JCharSequence> text,
                                    JavaRef<jstring> text_str,
                                    int relative_cursor_pos) {
   RenderWidgetHostImpl* rwhi = GetFocusedWidget();
@@ -371,10 +372,10 @@ void ImeAdapterAndroid::CommitText(JNIEnv* env,
 }
 
 void ImeAdapterAndroid::ReplaceText(JNIEnv* env,
-                                    JavaRef<jobject> obj,
+                                    JavaRef<JImeAdapterImpl> obj,
                                     int start,
                                     int end,
-                                    JavaRef<jobject> text,
+                                    JavaRef<JCharSequence> text,
                                     JavaRef<jstring> text_str,
                                     int relative_cursor_pos) {
   RenderWidgetHostImpl* rwhi = GetFocusedWidget();
@@ -442,14 +443,14 @@ bool ImeAdapterAndroid::InsertMediaFromBytes(JNIEnv* env,
   return true;
 }
 
-ScopedJavaLocalRef<jobject> ImeAdapterAndroid::java_ime_adapter_for_testing(
-    JNIEnv* env) {
+ScopedJavaLocalRef<JImeAdapterImpl>
+ImeAdapterAndroid::java_ime_adapter_for_testing(JNIEnv* env) {
   return GetJavaObject(env);
 }
 
 void ImeAdapterAndroid::CancelComposition() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JImeAdapterImpl> obj = GetJavaObject(env);
   if (!obj.is_null())
     Java_ImeAdapterImpl_cancelComposition(env, obj);
 }
@@ -458,7 +459,7 @@ void ImeAdapterAndroid::FocusedNodeChanged(
     bool is_editable_node,
     const gfx::Rect& node_bounds_in_screen) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JImeAdapterImpl> obj = GetJavaObject(env);
   if (!obj.is_null()) {
     Java_ImeAdapterImpl_focusedNodeChanged(
         env, obj, is_editable_node, node_bounds_in_screen.x(),
@@ -469,7 +470,7 @@ void ImeAdapterAndroid::FocusedNodeChanged(
 
 bool ImeAdapterAndroid::ShouldInitiateStylusWriting() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JImeAdapterImpl> obj = GetJavaObject(env);
   if (!obj.is_null()) {
     return Java_ImeAdapterImpl_shouldInitiateStylusWriting(env, obj);
   }
@@ -480,7 +481,7 @@ void ImeAdapterAndroid::OnEditElementFocusedForStylusWriting(
     const gfx::Rect& focused_edit_bounds,
     const gfx::Rect& caret_bounds) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JImeAdapterImpl> obj = GetJavaObject(env);
   if (!obj.is_null()) {
     gfx::Point caret_center = caret_bounds.CenterPoint();
     Java_ImeAdapterImpl_onEditElementFocusedForStylusWriting(
@@ -524,7 +525,7 @@ void ImeAdapterAndroid::OnStylusWritingGestureActionCompleted(
     int id,
     blink::mojom::HandwritingGestureResult result) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JImeAdapterImpl> obj = GetJavaObject(env);
   if (!obj.is_null()) {
     Java_ImeAdapterImpl_onStylusWritingGestureActionCompleted(env, obj, id,
                                                               (int)result);
@@ -536,7 +537,7 @@ void ImeAdapterAndroid::SetImeRenderWidgetHost() {
     return;
   }
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JImeAdapterImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -665,8 +666,8 @@ ImeAdapterAndroid::GetFocusedFrameWidgetInputHandler() {
 
 std::vector<ui::ImeTextSpan> ImeAdapterAndroid::GetImeTextSpansFromJava(
     JNIEnv* env,
-    JavaRef<jobject> obj,
-    JavaRef<jobject> text,
+    JavaRef<JImeAdapterImpl> obj,
+    JavaRef<JCharSequence> text,
     const std::u16string& text16) {
   std::vector<ui::ImeTextSpan> ime_text_spans;
   // Iterate over spans in |text|, dispatch those that we care about (e.g.,

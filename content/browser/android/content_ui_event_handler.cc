@@ -37,7 +37,8 @@ ContentUiEventHandler::ContentUiEventHandler(WebContentsImpl* web_contents)
 
 ContentUiEventHandler::~ContentUiEventHandler() = default;
 
-ScopedJavaLocalRef<jobject> ContentUiEventHandler::GetJavaObject() {
+ScopedJavaLocalRef<JContentUiEventHandler>
+ContentUiEventHandler::GetJavaObject() {
   JNIEnv* env = AttachCurrentThread();
   return Java_ContentUiEventHandler_getFromWebContents(env, web_contents_);
 }
@@ -50,7 +51,7 @@ RenderWidgetHostViewAndroid* ContentUiEventHandler::GetRenderWidgetHostView() {
 bool ContentUiEventHandler::OnGenericMotionEvent(
     const ui::MotionEventAndroid& event) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_obj = GetJavaObject();
+  ScopedJavaLocalRef<JContentUiEventHandler> j_obj = GetJavaObject();
   if (!j_obj.is_null()) {
     return Java_ContentUiEventHandler_onGenericMotionEvent(
         env, j_obj, event.GetJavaObject());
@@ -60,7 +61,7 @@ bool ContentUiEventHandler::OnGenericMotionEvent(
 
 bool ContentUiEventHandler::OnKeyUp(const ui::KeyEventAndroid& event) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_obj = GetJavaObject();
+  ScopedJavaLocalRef<JContentUiEventHandler> j_obj = GetJavaObject();
   if (!j_obj.is_null()) {
     return Java_ContentUiEventHandler_onKeyUp(env, j_obj, event);
   }
@@ -69,7 +70,7 @@ bool ContentUiEventHandler::OnKeyUp(const ui::KeyEventAndroid& event) {
 
 bool ContentUiEventHandler::DispatchKeyEvent(const ui::KeyEventAndroid& event) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_obj = GetJavaObject();
+  ScopedJavaLocalRef<JContentUiEventHandler> j_obj = GetJavaObject();
   if (!j_obj.is_null()) {
     return Java_ContentUiEventHandler_dispatchKeyEvent(env, j_obj, event);
   }
@@ -78,7 +79,7 @@ bool ContentUiEventHandler::DispatchKeyEvent(const ui::KeyEventAndroid& event) {
 
 bool ContentUiEventHandler::ScrollBy(float delta_x, float delta_y) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_obj = GetJavaObject();
+  ScopedJavaLocalRef<JContentUiEventHandler> j_obj = GetJavaObject();
   if (!j_obj.is_null()) {
     Java_ContentUiEventHandler_scrollBy(env, j_obj, delta_x, delta_y);
   }
@@ -87,7 +88,7 @@ bool ContentUiEventHandler::ScrollBy(float delta_x, float delta_y) {
 
 bool ContentUiEventHandler::ScrollTo(float x, float y) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_obj = GetJavaObject();
+  ScopedJavaLocalRef<JContentUiEventHandler> j_obj = GetJavaObject();
   if (!j_obj.is_null()) {
     Java_ContentUiEventHandler_scrollTo(env, j_obj, x, y);
   }

@@ -44,17 +44,20 @@ class RunnableFlag {
   void Run() { was_run_ = true; }
   bool WasRun() const { return was_run_; }
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() {
+  jni_zero::ScopedJavaLocalRef<JRunnable> GetJavaObject() {
+    // JNI mirror types have a flat hierarchy, and `JniOnceRunnable`
+    // extends `Runnable`.
     return base::android::ToJniCallback(
-        jni_zero::AttachCurrentThread(),
-        base::BindOnce(&RunnableFlag::Run, base::Unretained(this)));
+               jni_zero::AttachCurrentThread(),
+               base::BindOnce(&RunnableFlag::Run, base::Unretained(this)))
+        .As<JRunnable>();
   }
 
  private:
   bool was_run_ = false;
 };
 
-jni_zero::ScopedJavaLocalRef<jobject> CreateJavaByteBuffer(
+jni_zero::ScopedJavaLocalRef<JByteBuffer> CreateJavaByteBuffer(
     base::span<uint8_t> data) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return jni_zero::AdoptRef(env,
@@ -69,15 +72,18 @@ class MockDesktopCapturerAndroidJni
     : public DesktopCapturerAndroidJniInterface {
  public:
   ~MockDesktopCapturerAndroidJni() override = default;
-  MOCK_METHOD(jni_zero::ScopedJavaLocalRef<jobject>,
+  MOCK_METHOD(jni_zero::ScopedJavaLocalRef<JScreenCapture>,
               Create,
               (JNIEnv*, DesktopCapturerAndroid*),
               (override));
   MOCK_METHOD(bool,
               StartCapture,
-              (JNIEnv*, jni_zero::JavaRef<jobject>),
+              (JNIEnv*, jni_zero::JavaRef<JScreenCapture>),
               (override));
-  MOCK_METHOD(void, Destroy, (JNIEnv*, jni_zero::JavaRef<jobject>), (override));
+  MOCK_METHOD(void,
+              Destroy,
+              (JNIEnv*, jni_zero::JavaRef<JScreenCapture>),
+              (override));
 };
 
 class DesktopCapturerAndroidTest : public testing::Test,

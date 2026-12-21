@@ -26,7 +26,7 @@ using jni_zero::ScopedJavaLocalRef;
 namespace content {
 
 struct ShellPlatformDelegate::ShellData {
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object;
+  jni_zero::ScopedJavaGlobalRef<JShell> java_object;
 };
 
 struct ShellPlatformDelegate::PlatformData {};

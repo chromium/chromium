@@ -80,8 +80,11 @@ class SmsProviderGmsBaseTest : public RenderViewHostTestHarness {
     j_fake_sms_retriever_client_.Reset(
         Java_FakeSmsRetrieverClient_create(AttachCurrentThread()));
 
-    provider_->SetClientAndWindowForTesting(j_fake_sms_retriever_client_,
-                                            window_->get()->GetJavaObject());
+    // JNI mirror types have a flat hierarchy, and `FakeSmsRetrieverClient`
+    // extends `Wrappers.SmsRetrieverClientWrapper`.
+    provider_->SetClientAndWindowForTesting(
+        j_fake_sms_retriever_client_.As<JWrappers_SmsRetrieverClientWrapper>(),
+        window_->get()->GetJavaObject());
 
     provider_->AddObserver(&observer_);
   }
@@ -153,7 +156,8 @@ class SmsProviderGmsBaseTest : public RenderViewHostTestHarness {
  private:
   std::unique_ptr<SmsProviderGms> provider_;
   NiceMock<MockObserver> observer_;
-  jni_zero::ScopedJavaGlobalRef<jobject> j_fake_sms_retriever_client_;
+  jni_zero::ScopedJavaGlobalRef<JSmsProviderFakes_FakeSmsRetrieverClient>
+      j_fake_sms_retriever_client_;
   base::test::ScopedFeatureList feature_list_;
   std::unique_ptr<ui::WindowAndroid::ScopedWindowAndroidForTesting> window_;
 };

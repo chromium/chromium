@@ -28,33 +28,33 @@ ScopedJavaLocalRef<jobjectArray> GetClassMethods(JNIEnv* env,
   return JNI_Class::Java_Class_getMethods(env, clazz);
 }
 
-std::string GetMethodName(JNIEnv* env, JavaRef<jobject> method) {
+std::string GetMethodName(JNIEnv* env, JavaRef<JMethod> method) {
   return ConvertJavaStringToUTF8(JNI_Method::Java_Method_getName(env, method));
 }
 
 ScopedJavaLocalRef<jobjectArray> GetMethodParameterTypes(
     JNIEnv* env,
-    JavaRef<jobject> method) {
+    JavaRef<JMethod> method) {
   return JNI_Method::Java_Method_getParameterTypes(env, method);
 }
 
 ScopedJavaLocalRef<jclass> GetMethodReturnType(JNIEnv* env,
-                                               JavaRef<jobject> method) {
+                                               JavaRef<JMethod> method) {
   return JNI_Method::Java_Method_getReturnType(env, method);
 }
 
 ScopedJavaLocalRef<jclass> GetMethodDeclaringClass(JNIEnv* env,
-                                                   JavaRef<jobject> method) {
+                                                   JavaRef<JMethod> method) {
   return JNI_Method::Java_Method_getDeclaringClass(env, method);
 }
 
-bool IsMethodStatic(JNIEnv* env, JavaRef<jobject> method) {
+bool IsMethodStatic(JNIEnv* env, JavaRef<JMethod> method) {
   int32_t modifiers = JNI_Method::Java_Method_getModifiers(env, method);
   return JNI_Modifier::Java_Modifier_isStatic(env, modifiers);
 }
 
 bool IsAnnotationPresent(JNIEnv* env,
-                         JavaRef<jobject> obj,
+                         JavaRef<JAccessibleObject> obj,
                          JavaRef<jclass> annotation_clazz) {
   return JNI_AccessibleObject::Java_AccessibleObject_isAnnotationPresent(
       env, obj, annotation_clazz);

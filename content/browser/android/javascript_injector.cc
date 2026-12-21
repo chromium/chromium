@@ -27,7 +27,7 @@ using jni_zero::ScopedJavaLocalRef;
 namespace content {
 
 JavascriptInjector::JavascriptInjector(JNIEnv* env,
-                                       JavaRef<jobject> obj,
+                                       JavaRef<JJavascriptInjectorImpl> obj,
                                        JavaRef<jobject> retained_objects,
                                        WebContents* web_contents)
     : WebContentsUserData<JavascriptInjector>(*web_contents),
@@ -40,7 +40,7 @@ JavascriptInjector::JavascriptInjector(JNIEnv* env,
 
 JavascriptInjector::~JavascriptInjector() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JJavascriptInjectorImpl> j_obj = java_ref_.get(env);
   if (j_obj.is_null())
     return;
   Java_JavascriptInjectorImpl_onDestroy(env, j_obj);
@@ -92,10 +92,11 @@ WebContentsImpl& JavascriptInjector::GetWebContentsImpl() {
   return static_cast<WebContentsImpl&>(GetWebContents());
 }
 
-static void JNI_JavascriptInjectorImpl_Init(JNIEnv* env,
-                                            JavaRef<jobject> obj,
-                                            JavaRef<JWebContents> jweb_contents,
-                                            JavaRef<jobject> retained_objects) {
+static void JNI_JavascriptInjectorImpl_Init(
+    JNIEnv* env,
+    JavaRef<JJavascriptInjectorImpl> obj,
+    JavaRef<JWebContents> jweb_contents,
+    JavaRef<jobject> retained_objects) {
   auto* web_contents = WebContents::FromJavaWebContents(jweb_contents);
   CHECK(web_contents) << "Should be created with a valid WebContents.";
   CHECK(!JavascriptInjector::FromWebContents(web_contents),

@@ -48,14 +48,15 @@ class ChildProcessSurfaceManager : public gpu::GpuSurfaceLookup,
 
   // |service_impl| is the instance of
   // org.chromium.content.app.ChildProcessService.
-  void SetServiceImpl(JavaRef<jobject> service_impl) {
+  void SetServiceImpl(
+      JavaRef<JContentChildProcessServiceDelegate> service_impl) {
     service_impl_.Reset(service_impl);
   }
 
   // Overridden from GpuSurfaceLookup:
   gpu::SurfaceRecord AcquireJavaSurface(int surface_id) override {
     JNIEnv* env = AttachCurrentThread();
-    jni_zero::ScopedJavaLocalRef<jobject> surface_wrapper =
+    jni_zero::ScopedJavaLocalRef<JSurfaceWrapper> surface_wrapper =
         content::Java_ContentChildProcessServiceDelegate_getViewSurface(
             env, service_impl_, surface_id);
     if (!surface_wrapper)
@@ -95,7 +96,8 @@ class ChildProcessSurfaceManager : public gpu::GpuSurfaceLookup,
 
  private:
   // The instance of org.chromium.content.app.ChildProcessService.
-  jni_zero::ScopedJavaGlobalRef<jobject> service_impl_;
+  jni_zero::ScopedJavaGlobalRef<JContentChildProcessServiceDelegate>
+      service_impl_;
 };
 
 ChildProcessSurfaceManager* GetChildProcessSurfaceManager() {
@@ -107,7 +109,7 @@ ChildProcessSurfaceManager* GetChildProcessSurfaceManager() {
 // processes such as renderers, plugins, etc.
 static void JNI_ContentChildProcessServiceDelegate_InternalInitChildProcess(
     JNIEnv* env,
-    JavaRef<jobject> service_impl,
+    JavaRef<JContentChildProcessServiceDelegate> service_impl,
     int32_t cpu_count,
     int64_t cpu_features) {
   InitChildProcessCommon(cpu_count, cpu_features);
@@ -122,7 +124,7 @@ static void JNI_ContentChildProcessServiceDelegate_InternalInitChildProcess(
 
 static void JNI_ContentChildProcessServiceDelegate_InitChildProcess(
     JNIEnv* env,
-    JavaRef<jobject> obj,
+    JavaRef<JContentChildProcessServiceDelegate> obj,
     int32_t cpu_count,
     int64_t cpu_features) {
   JNI_ContentChildProcessServiceDelegate_InternalInitChildProcess(
@@ -137,7 +139,7 @@ static void JNI_ContentChildProcessServiceDelegate_InitMemoryPressureListener(
 static void
 JNI_ContentChildProcessServiceDelegate_RetrieveFileDescriptorsIdsToKeys(
     JNIEnv* env,
-    JavaRef<jobject> obj) {
+    JavaRef<JContentChildProcessServiceDelegate> obj) {
   std::map<int, std::string> ids_to_keys;
   std::string file_switch_value =
       base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(

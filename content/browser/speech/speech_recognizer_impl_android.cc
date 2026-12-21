@@ -186,7 +186,7 @@ class SpeechRecognizerImplAndroid::UiPeer {
 
  private:
   base::WeakPtr<SpeechRecognizerImplAndroid> recognizer_;
-  jni_zero::ScopedJavaGlobalRef<jobject> j_recognition_;
+  jni_zero::ScopedJavaGlobalRef<JSpeechRecognitionImpl> j_recognition_;
 };
 
 SpeechRecognizerImplAndroid::SpeechRecognizerImplAndroid(

@@ -49,7 +49,7 @@ TextSuggestionHostAndroid::TextSuggestionHostAndroid(RenderFrameHost* rfh)
 
 TextSuggestionHostAndroid::~TextSuggestionHostAndroid() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> host = java_host_.get(env);
+  ScopedJavaLocalRef<JTextSuggestionHost> host = java_host_.get(env);
   if (!host) {
     return;
   }
@@ -57,7 +57,7 @@ TextSuggestionHostAndroid::~TextSuggestionHostAndroid() {
   WebContents* web_contents =
       WebContents::FromRenderFrameHost(&render_frame_host());
   if (web_contents) {
-    ScopedJavaLocalRef<jobject> jweb_contents =
+    ScopedJavaLocalRef<JWebContents> jweb_contents =
         web_contents->GetJavaWebContents();
     if (jweb_contents) {
       Java_TextSuggestionPopupController_onNativeTextSuggestionHostDestroyed(
@@ -66,13 +66,13 @@ TextSuggestionHostAndroid::~TextSuggestionHostAndroid() {
   }
 }
 
-ScopedJavaLocalRef<jobject> TextSuggestionHostAndroid::EnsureJavaHost(
-    JNIEnv* env,
-    JavaRef<jobject> jweb_contents) {
+ScopedJavaLocalRef<JTextSuggestionHost>
+TextSuggestionHostAndroid::EnsureJavaHost(JNIEnv* env,
+                                          JavaRef<JWebContents> jweb_contents) {
   if (!jweb_contents) {
     return nullptr;
   }
-  ScopedJavaLocalRef<jobject> host = java_host_.get(env);
+  ScopedJavaLocalRef<JTextSuggestionHost> host = java_host_.get(env);
   if (!host) {
     host = Java_TextSuggestionPopupController_createTextSuggestionHost(
         env, jweb_contents, jni_zero::MakeRaw(this));
@@ -154,9 +154,10 @@ void TextSuggestionHostAndroid::ShowSpellCheckSuggestionMenu(
   }
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> jweb_contents =
+  ScopedJavaLocalRef<JWebContents> jweb_contents =
       web_contents->GetJavaWebContents();
-  ScopedJavaLocalRef<jobject> host = EnsureJavaHost(env, jweb_contents);
+  ScopedJavaLocalRef<JTextSuggestionHost> host =
+      EnsureJavaHost(env, jweb_contents);
   if (!host) {
     return;
   }
@@ -182,9 +183,10 @@ void TextSuggestionHostAndroid::ShowTextSuggestionMenu(
   }
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> jweb_contents =
+  ScopedJavaLocalRef<JWebContents> jweb_contents =
       web_contents->GetJavaWebContents();
-  ScopedJavaLocalRef<jobject> host = EnsureJavaHost(env, jweb_contents);
+  ScopedJavaLocalRef<JTextSuggestionHost> host =
+      EnsureJavaHost(env, jweb_contents);
   if (!host) {
     return;
   }

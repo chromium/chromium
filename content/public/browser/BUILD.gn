@@ -683,6 +683,10 @@ source_set("browser_sources") {
     ]
     deps += [
       "//cc/slim",
+
+      # For desktop_capture.cc -> desktop_capturer_android.h ->
+      # ScreenCapture_shared_jni.h.
+      "//content/public/android:content_jni_headers",
       "//third_party/jni_zero",
       "//ui/android",
     ]

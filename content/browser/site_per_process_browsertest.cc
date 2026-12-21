@@ -7823,15 +7823,17 @@ class SitePerProcessAndroidImeTest : public SitePerProcessBrowserTest {
     JNIEnv* env = jni_zero::AttachCurrentThread();
 
     // A valid caller is needed for ImeAdapterAndroid::GetUnderlinesFromSpans.
-    jni_zero::ScopedJavaLocalRef<jobject> caller =
+    jni_zero::ScopedJavaLocalRef<JImeAdapterImpl> caller =
         ime_adapter()->java_ime_adapter_for_testing(env);
 
     // Input string from Java side.
     jni_zero::ScopedJavaLocalRef<jstring> jtext =
         base::android::ConvertUTF8ToJavaString(env, text);
 
-    // Simulating a native call from Java side.
-    ime_adapter()->CommitText(env, caller, jtext, jtext, 0);
+    // Simulating a native call from Java side. JNI mirror types have a flat
+    // hierarchy, and `String` implements `CharSequence`.
+    ime_adapter()->CommitText(env, caller, jtext.As<JCharSequence>(), jtext,
+                              /*relative_cursor_pos=*/0);
   }
 
   std::vector<raw_ptr<RenderFrameHostImpl>> frames_;

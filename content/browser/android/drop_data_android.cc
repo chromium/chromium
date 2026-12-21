@@ -35,14 +35,14 @@ namespace content {
 // This function refers to //content/browser/renderer_host/data_transfer_util.cc
 // on how data fields are populated. If data_transfer_util.cc ever changed, this
 // function will need updates to keep in sync.
-ScopedJavaLocalRef<jobject> ToJavaDropData(const DropData& drop_data) {
+ScopedJavaLocalRef<JDropDataAndroid> ToJavaDropData(const DropData& drop_data) {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jstring> jtext;
   if (drop_data.text) {
     jtext = ConvertUTF16ToJavaString(env, *drop_data.text);
   }
 
-  ScopedJavaLocalRef<jobject> jgurl;
+  ScopedJavaLocalRef<JGURL> jgurl;
   if (!drop_data.url_infos.empty()) {
     const ui::ClipboardUrlInfo& url_info = drop_data.url_infos.front();
     jgurl = url::GURLAndroid::FromNativeGURL(env, url_info.url);

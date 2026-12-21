@@ -63,13 +63,17 @@ BackForwardTransitionAnimationManagerAndroid::
   }
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JBackForwardTransitionAnimationManager>
 BackForwardTransitionAnimationManagerAndroid::GetJavaObject(JNIEnv* env) {
   if (java_object_.is_null()) {
     java_object_.Reset(Java_BackForwardTransitionAnimationManagerImpl_create(
         env, reinterpret_cast<intptr_t>(this)));
   }
-  return jni_zero::ScopedJavaLocalRef<jobject>(env, java_object_);
+  // JNI mirror types have a flat hierarchy, and
+  // `BackForwardTransitionAnimationManagerImpl` implements
+  // `BackForwardTransitionAnimationManager`.
+  return java_object_.AsLocalRef(env)
+      .As<JBackForwardTransitionAnimationManager>();
 }
 
 void BackForwardTransitionAnimationManagerAndroid::OnGestureStarted(

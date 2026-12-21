@@ -55,7 +55,7 @@ IN_PROC_BROWSER_TEST_F(AdditionalNavigationParamsBrowserTest,
   const blink::LocalFrameToken child_token = child_rfh->GetFrameToken();
   const ChildProcessId child_process_id = child_rfh->GetProcess()->GetID();
 
-  jni_zero::ScopedJavaLocalRef<jobject> java_params =
+  jni_zero::ScopedJavaLocalRef<JAdditionalNavigationParams> java_params =
       CreateJavaAdditionalNavigationParams(
           jni_zero::AttachCurrentThread(), child_rfh->GetFrameToken(),
           child_rfh->GetProcess()->GetID(),

@@ -14,6 +14,7 @@
 #include "content/common/content_export.h"
 #include "content/public/common/drop_data.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "ui/android/ui_android_jni_headers/DropDataAndroid_shared_jni.h"
 
 namespace ui {
 class DragEventAndroid;
@@ -25,7 +26,8 @@ class WebContentsViewDragSecurityInfo;
 
 // Generate a java equivalent DropData object from |drop_data|. Note that the
 // timeline of these object are not equivalent.
-jni_zero::ScopedJavaLocalRef<jobject> ToJavaDropData(const DropData& drop_data);
+jni_zero::ScopedJavaLocalRef<JDropDataAndroid> ToJavaDropData(
+    const DropData& drop_data);
 
 // Populates |drop_data| with data from the Android |event|.
 // Uses `drag_security_info` to determine if the drag contains restricted

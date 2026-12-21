@@ -37,7 +37,10 @@ jni_zero::ScopedJavaLocalRef<JArray<JMessagePort>> CreateJavaMessagePort(
   std::vector<jni_zero::ScopedJavaLocalRef<JMessagePort>> j_descriptors;
   j_descriptors.reserve(descriptors.size());
   for (auto& descriptor : descriptors) {
-    j_descriptors.push_back(AppWebMessagePort::Create(std::move(descriptor)));
+    // JNI mirror types have a flat hierarchy, and `AppWebMessagePort`
+    // implements `MessagePort`.
+    j_descriptors.push_back(
+        AppWebMessagePort::Create(std::move(descriptor)).As<JMessagePort>());
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
@@ -56,7 +59,7 @@ std::vector<blink::MessagePortDescriptor> ReleaseJavaMessagePort(
 }
 
 // static
-jni_zero::ScopedJavaLocalRef<jobject> AppWebMessagePort::Create(
+jni_zero::ScopedJavaLocalRef<JAppWebMessagePort> AppWebMessagePort::Create(
     blink::MessagePortDescriptor&& descriptor) {
   auto app_web_message_port =
       base::WrapUnique(new AppWebMessagePort(std::move(descriptor)));
@@ -187,7 +190,7 @@ bool AppWebMessagePort::Accept(mojo::Message* message) {
 
   auto j_ports =
       CreateJavaMessagePort(blink::MessagePortChannel::ReleaseHandles(ports));
-  jni_zero::ScopedJavaLocalRef<jobject> j_message =
+  jni_zero::ScopedJavaLocalRef<JMessagePayload> j_message =
       ConvertWebMessagePayloadToJava(payload);
   CHECK(j_message, base::NotFatalUntil::M159);
   JNIEnv* env = jni_zero::AttachCurrentThread();

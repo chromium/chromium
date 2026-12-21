@@ -9,6 +9,7 @@
 
 #include "base/memory/scoped_refptr.h"
 #include "base/unguessable_token.h"
+#include "content/public/android/content_public_browser_jni/AdditionalNavigationParams_shared_jni.h"
 #include "content/public/browser/android/additional_navigation_params_android.h"
 #include "content/public/common/child_process_id.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
@@ -21,19 +22,20 @@ class InitiatorNavigationState;
 std::optional<blink::LocalFrameToken>
 GetInitiatorFrameTokenFromJavaAdditionalNavigationParams(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_object);
+    jni_zero::JavaRef<JAdditionalNavigationParams> j_object);
 
 content::ChildProcessId GetInitiatorProcessIdFromJavaAdditionalNavigationParams(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_object);
+    jni_zero::JavaRef<JAdditionalNavigationParams> j_object);
 
 scoped_refptr<InitiatorNavigationState>
 TakeNativeStateFromJavaAdditionalNavigationParams(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_object);
+    jni_zero::JavaRef<JAdditionalNavigationParams> j_object);
 
-void DestroyJavaAdditionalNavigationParams(JNIEnv* env,
-                                           jni_zero::JavaRef<jobject> j_object);
+void DestroyJavaAdditionalNavigationParams(
+    JNIEnv* env,
+    jni_zero::JavaRef<JAdditionalNavigationParams> j_object);
 
 }  // namespace content
 

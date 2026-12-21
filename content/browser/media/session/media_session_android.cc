@@ -29,7 +29,7 @@ using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
 
 struct MediaSessionAndroid::JavaObjectGetter {
-  static ScopedJavaLocalRef<jobject> GetJavaObject(
+  static ScopedJavaLocalRef<JMediaSessionImpl> GetJavaObject(
       MediaSessionAndroid* session_android) {
     return session_android->GetJavaObject();
   }
@@ -51,13 +51,13 @@ MediaSessionAndroid::~MediaSessionAndroid() {
 }
 
 // static
-static ScopedJavaLocalRef<jobject>
+static ScopedJavaLocalRef<JMediaSessionImpl>
 JNI_MediaSessionImpl_GetMediaSessionFromWebContents(
     JNIEnv* env,
     JavaRef<JWebContents> j_contents_android) {
   WebContents* contents = WebContents::FromJavaWebContents(j_contents_android);
   if (!contents)
-    return ScopedJavaLocalRef<jobject>();
+    return nullptr;
 
   MediaSessionImpl* session =
       static_cast<MediaSessionImpl*>(MediaSessionImpl::GetIfExists(contents));
@@ -68,7 +68,7 @@ JNI_MediaSessionImpl_GetMediaSessionFromWebContents(
 
 void MediaSessionAndroid::MediaSessionInfoChanged(
     media_session::mojom::MediaSessionInfoPtr session_info) {
-  ScopedJavaLocalRef<jobject> j_local_session = GetJavaObject();
+  ScopedJavaLocalRef<JMediaSessionImpl> j_local_session = GetJavaObject();
   if (j_local_session.is_null())
     return;
 
@@ -93,13 +93,13 @@ void MediaSessionAndroid::MediaSessionInfoChanged(
 
 void MediaSessionAndroid::MediaSessionMetadataChanged(
     const std::optional<media_session::MediaMetadata>& metadata) {
-  ScopedJavaLocalRef<jobject> j_local_session = GetJavaObject();
+  ScopedJavaLocalRef<JMediaSessionImpl> j_local_session = GetJavaObject();
   if (j_local_session.is_null())
     return;
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  ScopedJavaLocalRef<jobject> j_metadata;
+  ScopedJavaLocalRef<JMediaMetadata> j_metadata;
   if (metadata.has_value())
     j_metadata = metadata.value().CreateJavaObject(env);
   Java_MediaSessionImpl_mediaSessionMetadataChanged(env, j_local_session,
@@ -108,7 +108,7 @@ void MediaSessionAndroid::MediaSessionMetadataChanged(
 
 void MediaSessionAndroid::MediaSessionActionsChanged(
     const std::vector<media_session::mojom::MediaSessionAction>& actions) {
-  ScopedJavaLocalRef<jobject> j_local_session = GetJavaObject();
+  ScopedJavaLocalRef<JMediaSessionImpl> j_local_session = GetJavaObject();
   if (j_local_session.is_null())
     return;
 
@@ -124,7 +124,7 @@ void MediaSessionAndroid::MediaSessionActionsChanged(
 void MediaSessionAndroid::MediaSessionImagesChanged(
     const base::flat_map<media_session::mojom::MediaSessionImageType,
                          std::vector<media_session::MediaImage>>& images) {
-  ScopedJavaLocalRef<jobject> j_local_session = GetJavaObject();
+  ScopedJavaLocalRef<JMediaSessionImpl> j_local_session = GetJavaObject();
   if (j_local_session.is_null())
     return;
 
@@ -142,7 +142,7 @@ void MediaSessionAndroid::MediaSessionImagesChanged(
 
 void MediaSessionAndroid::MediaSessionPositionChanged(
     const std::optional<media_session::MediaPosition>& position) {
-  ScopedJavaLocalRef<jobject> j_local_session = GetJavaObject();
+  ScopedJavaLocalRef<JMediaSessionImpl> j_local_session = GetJavaObject();
   if (j_local_session.is_null())
     return;
 
@@ -232,7 +232,7 @@ void MediaSessionAndroid::GetMediaImageBitmap(
           jni_zero::ScopedJavaGlobalRef<JCallback<JBitmap>>(env, j_callback)));
 }
 
-ScopedJavaLocalRef<jobject> MediaSessionAndroid::GetJavaObject() {
+ScopedJavaLocalRef<JMediaSessionImpl> MediaSessionAndroid::GetJavaObject() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return j_media_session_.AsLocalRef(env);
 }
