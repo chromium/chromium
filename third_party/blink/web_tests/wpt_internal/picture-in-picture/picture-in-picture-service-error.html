@@ -29,7 +29,7 @@ class PictureInPictureServiceMock {
 promise_test(async t => {
   new PictureInPictureServiceMock();
 
-  const video = await loadVideo(document, '/media/test.ogv');
+  const video = await loadVideo(document, '/media/test-320x240.webm');
   return promise_rejects_dom(t, 'NotSupportedError',
     requestPictureInPictureWithTrustedClick(video));
 });

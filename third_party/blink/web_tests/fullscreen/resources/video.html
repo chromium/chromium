@@ -11,7 +11,7 @@ function fullscreenChanged() {
 
 onload = function() {
     video = document.getElementById('video');
-    var mediaFile = "../../media/content/test.ogv";
+    var mediaFile = "../../media/content/test-320x240.webm";
     video.addEventListener('webkitfullscreenchange', fullscreenChanged);
     video.requestVideoFrameCallback(framePainted);
     video.onclick = function(event) {

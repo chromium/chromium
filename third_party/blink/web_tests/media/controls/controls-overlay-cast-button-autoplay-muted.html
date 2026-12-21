@@ -19,7 +19,7 @@ async_test(function(t) {
   var video = document.createElement("video");
   video.muted = true;
   video.autoplay = true;
-  video.src = "../content/test.ogv";
+  video.src = "../content/test-320x240.webm";
 
   video.onloadedmetadata = t.step_func_done(function() {
     // Pretend we have a cast device

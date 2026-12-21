@@ -24,11 +24,11 @@ async_test(t => {
 
   video.onpause = t.step_func(() => {
     checkControlsHasClasses(video, ['phase-ready', 'state-stopped']);
-    video.src = "../content/test.ogv";
+    video.src = "../content/test-320x240.webm";
     video.play();
   });
 
-  video.src = "../content/counting.ogv";
+  video.src = "../content/counting-vp8.webm";
   video.play();
 });
 </script>

@@ -21,7 +21,7 @@ async_test(function(t) {
         assert_greater_than(multiLineCaptionHeight / singleLineCaptionHeight, 2);
     });
 
-    video.src = "../content/test.ogv";
+    video.src = "../content/test-320x240.webm";
 
     function getCaptionLineHeight() {
         var captionElement = textTrackContainerElement(video).firstChild.firstChild;

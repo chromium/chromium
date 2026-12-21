@@ -13,7 +13,7 @@ async_test(function(t) {
         setTimeout(t.step_func_done(), 100);
     });
 
-    var mediaFile = "content/test.ogv";
+    var mediaFile = "content/test-320x240.webm";
     var mimeType = mimeTypeForFile(mediaFile);
     video.src = "http://127.0.0.1:8000/resources/load-and-stall.php?name=../../../media/" + mediaFile + "&mimeType=" + mimeType + "&stallAt=100000";
 });

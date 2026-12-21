@@ -39,7 +39,7 @@ image.src = 'http://localhost:8080/security/resources/abe.png';
 
 var t2 = async_test("cross-origin video passed to Offscreen webgl texImage2D should be thrown");
 var video = document.createElement('video');
-video.src = 'http://localhost:8080/media/resources/load-video.php?name=test.ogv&amp;type=video/ogv';
+video.src = 'http://localhost:8080/media/resources/load-video.php?name=test-320x240.webm&type=video/webm';
 document.body.appendChild(video);
 video.addEventListener("playing", function() {
   t2.step(function() {

@@ -7,7 +7,7 @@
     { url: '/script.js'},
     { url: '/abe.png'},
     { url: '/test.wav'},
-    { url: '/test.ogv'},
+    { url: '/test-320x240.webm'},
     { url: '/simple-captions.vtt'},
     { url: '/greenbox.png'}
   ];

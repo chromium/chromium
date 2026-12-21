@@ -7,7 +7,7 @@
 <script>
 async_test(function(t) {
     var video = document.querySelector("video");
-    video.src = "../content/test.ogv";
+    video.src = "../content/test-320x240.webm";
 
     video.onplaying = t.step_func(function() {
         internals.mediaPlayerPlayingRemotelyChanged(video, true);

@@ -15,7 +15,7 @@ async_test(function(t) {
     video.onseeked = t.unreached_func();
 
     video.autoplay = true;
-    video.src = "content/test.ogv";
+    video.src = "content/test-320x240.webm";
 
     function click() {
         var seekCoords = mediaControlsButtonCoordinates(video, "timeline");

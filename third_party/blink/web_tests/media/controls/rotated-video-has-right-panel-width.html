@@ -38,7 +38,7 @@ promise_test(async _ => {
 
   var videos = document.querySelectorAll('video');
   for (var i=0; i < videos.length; ++i) {
-    videos[i].src = 'content/test.ogv';
+    videos[i].src = 'content/test-320x240.webm';
   }
   await new Promise(resolve => {window.onload = resolve;});
 

@@ -22,7 +22,7 @@ async_test(function(t) {
             return;
         }
 
-        mediaFile = "content/counting.ogv";
+        mediaFile = "content/counting-vp8.webm";
         video.src = mediaFile;
     });
 
@@ -32,7 +32,7 @@ async_test(function(t) {
         assert_equals(url.substr(url.lastIndexOf("/media/")+7), "bogus");
         assert_equals(video.networkState, HTMLMediaElement.NETWORK_NO_SOURCE);
         assert_equals(video.error.code, MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED);
-        mediaFile = "content/test.ogv";
+        mediaFile = "content/test-320x240.webm";
         video.src = mediaFile;
     });
 

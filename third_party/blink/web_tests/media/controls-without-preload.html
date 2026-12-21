@@ -1,5 +1,7 @@
 <html>
     <head>
+<!-- Remuxed WebM reports 100% buffered vs Ogg's ~99.5%, shifting the right edge of the buffered bar by ~2px. -->
+<meta name="fuzzy" content="maxDifference=0-255; totalPixels=0-25">
         <script src=media-file.js></script>
         <script src="media-controls.js"></script>
         <script>
@@ -10,7 +12,7 @@
 
             function start()
             {
-                setSrcByTagName("video", "content/test.ogv");
+                setSrcByTagName("video", "content/test-320x240.webm");
                 video = document.getElementsByTagName('video')[0];
                 enableTestMode(video);
                 video.load();

@@ -25,7 +25,7 @@ async_test(function(t) {
         assert_equals(video.error, null);
     }));
 
-    var movie = "../resources/test.ogv";
+    var movie = "../resources/test-320x240.webm";
     video.src = "http://127.0.0.1:8000/media/video-throttled-load.cgi?name=" + movie + "&throttle=256";
 });
 </script>

@@ -33,7 +33,7 @@ promise_test(async function() {
         video.requestVideoFrameCallback(resolve);
     });
     video.preload = "auto";
-    video.src = "../../compositing/resources/video.ogv";
+    video.src = "../../compositing/resources/video.webm";
     await video.play();
     await frameReady;
     video.pause();

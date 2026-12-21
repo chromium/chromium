@@ -250,6 +250,6 @@
         consoleWrite("<br>Title: <b>" + currentTest + "</b>");
         consoleWrite("Fragment: '<i>" + info.fragment + "</i>'");
         consoleWrite("Comment: <i>" + info.comment + "</i>");
-        url = "../content/counting.ogv" + "#" + info.fragment;
+        url = "../content/counting-vp8.webm" + "#" + info.fragment;
         video.src = url;
     }

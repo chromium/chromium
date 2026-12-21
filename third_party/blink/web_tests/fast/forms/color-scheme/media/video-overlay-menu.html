@@ -1,4 +1,6 @@
 <!DOCTYPE html>
+<!-- Remuxed WebM reports 100% buffered vs Ogg's ~99.5%, shifting the right edge of the buffered bar by ~2px. -->
+<meta name="fuzzy" content="maxDifference=0-255; totalPixels=0-25">
 <script src="../../../../media/media-file.js"></script>
 <script src="../../../../media/video-paint-test.js"></script>
 <script src="../../../../media/media-controls.js"></script>
@@ -18,6 +20,6 @@
             // Simulate a 'tab' keypress to validate :focus-visible styles.
             eventSender.keyDown('\u0009');
         };
-        setVideoSrcAndWaitForFirstFrame("../../../../media/content/test.ogv");
+        setVideoSrcAndWaitForFirstFrame("../../../../media/content/test-320x240.webm");
     </script>
 </body>

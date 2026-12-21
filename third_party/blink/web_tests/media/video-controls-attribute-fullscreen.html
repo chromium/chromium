@@ -6,7 +6,7 @@
 <script>
 async_test(function(t) {
     var video = document.querySelector("video");
-    video.src = "content/test.ogv";
+    video.src = "content/test-320x240.webm";
     video.onloadeddata = t.step_func(function() {
         assert_false(video.controls);
         video.onwebkitfullscreenchange = t.step_func_done(function() {

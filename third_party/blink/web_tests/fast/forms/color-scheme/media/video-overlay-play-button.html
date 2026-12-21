@@ -1,4 +1,6 @@
 <!DOCTYPE html>
+<!-- Remuxed WebM reports 100% buffered vs Ogg's ~99.5%, shifting the right edge of the buffered bar by ~2px. -->
+<meta name="fuzzy" content="maxDifference=0-255; totalPixels=0-25">
 <title>media controls overlay play button</title>
 <script src="../../../../resources/run-after-layout-and-paint.js"></script>
 <script src="../../../../media/media-controls.js"></script>
@@ -24,7 +26,7 @@
 
     let video = document.querySelector('video');
     enableTestMode(video);
-    video.src = "../../../../media/content/test.ogv";
+    video.src = "../../../../media/content/test-320x240.webm";
     let videoPresentation = waitForVideoPresentation(video);
     video.addEventListener('loadedmetadata', () => {
       videoPresentation.then(() => {

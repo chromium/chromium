@@ -13,7 +13,7 @@ async_test(function(t) {
     source.onerror = t.step_func(function() {
         video.removeChild(video.firstChild);
         var newSource = document.createElement("source");
-        newSource.src = "content/test.ogv";
+        newSource.src = "content/test-320x240.webm";
         video.appendChild(newSource);
         video.onloadedmetadata = t.step_func_done();
     });

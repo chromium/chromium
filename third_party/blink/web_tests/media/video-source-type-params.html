@@ -5,7 +5,7 @@
 <video>
     <source src=content/bogus.mpeg type="video/blahblah">
     <source src=content/test.mp4 type="video/mpeg; codecs=&quot;avc1.4D400C&quot;">
-    <source src=content/test.ogv type="video/ogg; codecs=&quot;theora,vorbis&quot;">
+    <source src=content/test-320x240.webm type="video/webm; codecs=&quot;vp8,vorbis&quot;">
     <source src=content/error2.mpeg type=video/mpeg>
 </video>
 <script>
@@ -14,7 +14,7 @@ async_test(function(t) {
 
     video.onloadstart = t.step_func_done(function() {
         var url = video.currentSrc;
-        assert_equals(url.substr(url.lastIndexOf("/media/") + 7), "content/test.ogv");
+        assert_equals(url.substr(url.lastIndexOf("/media/") + 7), "content/test-320x240.webm");
     });
 });
 </script>

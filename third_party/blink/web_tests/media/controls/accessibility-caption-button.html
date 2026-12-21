@@ -11,7 +11,7 @@
 async_test(t => {
   var video = document.querySelector('video');
   enableTestMode(video);
-  video.src = '../content/test.ogv';
+  video.src = '../content/test-320x240.webm';
 
 video.onloadeddata = t.step_func(_ => {
     assert_true(isClosedCaptionsButtonEnabled(video));

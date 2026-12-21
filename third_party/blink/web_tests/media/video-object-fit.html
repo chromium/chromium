@@ -19,7 +19,7 @@
         function init()
         {
             var videosPresented = allVideosPresentedPromise();
-            setSrcByTagName("video", "content/test.ogv");
+            setSrcByTagName("video", "content/test-320x240.webm");
 
             videosPresented.then(() => testRunner.notifyDone());
         }

@@ -16,7 +16,7 @@ if (window.testRunner) {
 async_test(function(t) {
   // Set up video
   var video = document.querySelector("video");
-  video.src = "http://localhost:8000/media/resources/test.ogv";
+  video.src = "http://localhost:8000/media/resources/test-320x240.webm";
   enableTestMode(video);
 
   video.onloadeddata = t.step_func(function() {

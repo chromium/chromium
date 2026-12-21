@@ -11,7 +11,7 @@ async_test(function(t) {
     watcher.wait_for(["loadstart", "loadedmetadata"]).then(t.step_func_done());
     assert_equals(video.error, null);
 
-    var movie = "resources/test.ogv";
+    var movie = "resources/test-320x240.webm";
     video.src = "http://127.0.0.1:8000/media/video-throttled-load.cgi?name=" + movie + "&throttle=99999&type=text/plain";
 });
 </script>

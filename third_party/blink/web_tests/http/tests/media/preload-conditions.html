@@ -115,7 +115,7 @@ function runTest(t, test) {
   [ '', 'none', 'metadata', 'auto' ].forEach(preload => {
     var media = document.createElement('video');
     media.preload = preload;
-    media.src = 'resources/test.ogv';
+    media.src = 'resources/test-320x240.webm';
     assert_equals(media.readyState, HTMLMediaElement.HAVE_NOTHING);
 
     switch (media.preload) {

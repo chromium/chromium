@@ -16,7 +16,7 @@
 const escapeKey = '\uE00C';
 Array.from(document.querySelectorAll('video')).forEach(video => {
   enableTestMode(video);
-  video.src = 'content/test.ogv';
+  video.src = 'content/test-320x240.webm';
 });
 async function videoReady(v) {
   if (v.readyState < /*HAVE_ENOUGH_DATA*/ 2) {

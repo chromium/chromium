@@ -16,7 +16,7 @@ async_test(function(t) {
     });
 
     document.body.appendChild(video);
-    var mediaFile = "../../media/resources/test.ogv";
+    var mediaFile = "../../media/resources/test-320x240.webm";
     var type = mimeTypeForExtension(mediaFile.split('.').pop());
     video.src = "http://localhost:8080/security/resources/video-cross-origin-allow.php?no-preflight&name=" + mediaFile + "&type=" + type;
     video.play();

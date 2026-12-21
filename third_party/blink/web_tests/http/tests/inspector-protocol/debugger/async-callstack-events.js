@@ -5,7 +5,7 @@
 (async function(/** @type {import('test_runner').TestRunner} */ testRunner) {
   const {session, dp} = await testRunner.startHTML(
       `
-        <video id="video" src="/media/resources/test.ogv"></video>
+        <video id="video" src="/media/resources/test-320x240.webm"></video>
         <p id="content">
         This content will be selected by range.
         </p>

@@ -16,7 +16,7 @@
 
         setTimeout(t.step_func(function() {
             v.srcObject = null;
-            v.src = 'content/test.ogv';
+            v.src = 'content/test-320x240.webm';
 
             v.play()
                 .then(t.unreached_func('The video must not play without user gesture.'))

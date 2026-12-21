@@ -51,7 +51,7 @@ async_test(t => {
 
   const video = document.createElement('video');
   video.controls = true;
-  video.src = '../content/test.ogv';
+  video.src = '../content/test-320x240.webm';
   internals.mediaPlayerRemoteRouteAvailabilityChanged(video, true);
 
   [ '../track/captions-webvtt/captions-fast.vtt',

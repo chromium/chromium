@@ -25,8 +25,8 @@ async_test(function(t) {
         assert_false(isNaN(video.duration));
     }
 
-    document.querySelector("source").src = "content/counting.ogv";
-    var mediaFile = "content/test.ogv";
+    document.querySelector("source").src = "content/counting-vp8.webm";
+    var mediaFile = "content/test-320x240.webm";
     video.src = mediaFile;
 });
 </script>

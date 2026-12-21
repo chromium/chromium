@@ -15,7 +15,7 @@ async_test(function(t) {
         video.onerror = t.unreached_func();
         video.oncanplay = t.step_func_done();
 
-        var movie = 'test.ogv';
+        var movie = 'test-320x240.webm';
         var type = mimeTypeForExtension(movie.split('.').pop());
         source = document.querySelector('source');
         source.type = type;

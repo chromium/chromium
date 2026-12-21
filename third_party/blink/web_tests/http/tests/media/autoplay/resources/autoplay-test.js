@@ -57,7 +57,7 @@ function processTestResults() {
 function runMediaTest() {
   return new Promise(resolve => {
     const video = document.createElement('video');
-    video.src = '/media-resources/content/test.ogv';
+    video.src = '/media-resources/content/test-320x240.webm';
     video.play().then(result => results.media = result,
                       result => results.media = result)
                 .then(resolve);

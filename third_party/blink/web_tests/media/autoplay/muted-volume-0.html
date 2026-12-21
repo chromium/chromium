@@ -15,7 +15,7 @@ async_test(t => {
   var video = document.createElement('video');
   video.autoplay = true;
   video.volume = 0;
-  video.src = '../content/test.ogv';
+  video.src = '../content/test-320x240.webm';
   document.body.appendChild(video);
 
   video.addEventListener('play', t.step_func(e => {
@@ -35,7 +35,7 @@ async_test(t => {
   var video = document.createElement('video');
   video.autoplay = true;
   video.volume = 0;
-  video.src = '../content/test.ogv';
+  video.src = '../content/test-320x240.webm';
   document.body.appendChild(video);
 
   video.addEventListener('play', t.step_func(e => {
@@ -61,7 +61,7 @@ async_test(t => {
   var video = document.createElement('video');
   video.autoplay = true;
   video.muted = true;
-  video.src = '../content/test.ogv';
+  video.src = '../content/test-320x240.webm';
   document.body.appendChild(video);
 
   video.addEventListener('play', t.step_func(e => {

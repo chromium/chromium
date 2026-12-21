@@ -5,7 +5,7 @@
 (async function(/** @type {import('test_runner').TestRunner} */ testRunner) {
   const {dp} = await testRunner.startHTML(
       `<!DOCTYPE html>
-      <video id="video" src="../../media/content/test.ogv"></video>`,
+      <video id="video" src="../../media/content/test-320x240.webm"></video>`,
       'Tests Picture-in-Picture event listener breakpoints.\n');
 
   const scripts = new Map();

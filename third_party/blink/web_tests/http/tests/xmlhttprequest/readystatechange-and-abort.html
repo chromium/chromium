@@ -44,7 +44,7 @@ test(function()
     xhr.onabort = this.step_func(function () {
         assert_unreached("Unexpected 'abort' event in state OPENED.");
     });
-    xhr.open("GET", "resources/test.ogv", true);
+    xhr.open("GET", "resources/test-320x240.webm", true);
     xhr.abort();
     assert_equals(xhr.readyState, xhr.OPENED, "xhr.readyState after abort() call");
     assert_array_equals(seenStates, [xhr.OPENED]);
@@ -75,7 +75,7 @@ abortAfterSendTest.step(function()
     xhr.onabort = function () {
         abortFired = true;
     };
-    xhr.open("GET", "resources/test.ogv", true);
+    xhr.open("GET", "resources/test-320x240.webm", true);
     xhr.send();
     xhr.abort();
     assert_equals(xhr.readyState, xhr.UNSENT, "xhr.readyState after abort() call");
@@ -120,7 +120,7 @@ abortInHeadersReceivedTest.step(function()
     xhr.onabort = function () {
         abortFired = true;
     };
-    xhr.open("GET", "resources/test.ogv", true);
+    xhr.open("GET", "resources/test-320x240.webm", true);
     xhr.send();
 });
 
@@ -158,7 +158,7 @@ abortInLoadingTest.step(function()
     xhr.onabort = function () {
         abortFired = true;
     };
-    xhr.open("GET", "resources/test.ogv", true);
+    xhr.open("GET", "resources/test-320x240.webm", true);
     xhr.send();
 });
 
@@ -195,7 +195,7 @@ abortInDoneTest.step(function()
     xhr.onabort = abortInDoneTest.step_func(function () {
         assert_unreached("abort() should not cause the abort event to fire");
     });
-    xhr.open("GET", "resources/test.ogv", true);
+    xhr.open("GET", "resources/test-320x240.webm", true);
     xhr.send();
 });
 </script>

@@ -9,7 +9,7 @@ async_test(t => {
     t.done();
 
   const video = document.querySelector('video');
-  video.src = '../content/test.ogv';
+  video.src = '../content/test-320x240.webm';
 
   video.addEventListener('click', t.step_func(() => {
     video.requestPictureInPicture();

@@ -1,5 +1,8 @@
 <html>
 <head>
+  <!-- Remuxed WebM reports 100% buffered vs Ogg's ~99.5%, shifting the right
+       edge of the buffered bar by ~2px. -->
+  <meta name="fuzzy" content="maxDifference=0-255; totalPixels=0-15">
   <script src="../compositing/resources/media-testing.js"></script>
   <script src="media-controls.js"></script>
 </head>
@@ -15,7 +18,7 @@
   enableTestMode(video);
 
   video.addEventListener("canplaythrough", () => {
-    video.src = "content/test.ogv";
+    video.src = "content/test-320x240.webm";
 
     video.addEventListener('seeked', () => {
       video.play().then(() => {
@@ -41,6 +44,6 @@
     video.currentTime = 1;
   }, { once: true });
 
-  video.src = "content/counting.ogv";
+  video.src = "content/counting-vp8.webm";
 </script>
 </html>

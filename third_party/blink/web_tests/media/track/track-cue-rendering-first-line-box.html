@@ -8,7 +8,7 @@
 <script>
 test(function() {
     var video = document.createElement("video");
-    video.src = "../content/test.ogv";
+    video.src = "../content/test-320x240.webm";
     video.addTextTrack("captions", "regular captions track", "en");
     video.textTracks[0].addCue(new VTTCue(0, 4, ""));
     video.play();

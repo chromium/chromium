@@ -18,7 +18,7 @@
             var presentationPromise =
                 Promise.all(videos.map(video => videoPresentationPromise(video)));
 
-            setSrcByTagName('video', 'content/test.ogv');
+            setSrcByTagName('video', 'content/test-320x240.webm');
             document.body.removeChild(document.getElementById('one'));
             document.body.offsetLeft;
             async_test(t => {

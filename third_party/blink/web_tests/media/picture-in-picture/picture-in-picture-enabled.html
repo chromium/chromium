@@ -13,7 +13,7 @@ promise_test(async t => {
   internals.settings.setPictureInPictureEnabled(false);
   assert_false(document.pictureInPictureEnabled);
 
-  const video = await loadVideo(document, '../content/test.ogv');
+  const video = await loadVideo(document, '../content/test-320x240.webm');
   return promise_rejects_dom(t, 'NotSupportedError',
     requestPictureInPictureWithTrustedClick(video));
 });

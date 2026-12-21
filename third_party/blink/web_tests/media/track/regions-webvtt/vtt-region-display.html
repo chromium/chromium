@@ -32,7 +32,7 @@ function countVisibleLines(cueElement)
 
 async_test(function() {
     var video = document.querySelector('video');
-    video.src = '../../content/test.ogv';
+    video.src = '../../content/test-320x240.webm';
     var testTrack = document.createElement('track');
     testTrack.onload = this.step_func(function() {
         video.oncanplaythrough = this.step_func(function() {

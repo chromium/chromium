@@ -20,7 +20,7 @@ async_test(function(t) {
 
     function CFcrash() {
         var video = document.querySelector("video");
-        video.src = "content/test.ogv";
+        video.src = "content/test-320x240.webm";
         var document1 = document.implementation.createDocument("", null);
         document1.appendChild(video);
         delete document1;

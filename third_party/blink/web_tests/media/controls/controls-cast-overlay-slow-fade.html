@@ -11,7 +11,7 @@ async_test(function(t) {
     var hideTimeoutLowerBound = controlsMouseMovementTimeoutMs - 500;
 
     var video = document.querySelector("video");
-    video.src = "../content/test.ogv";
+    video.src = "../content/test-320x240.webm";
 
     // Pretend we have a cast device.
     internals.mediaPlayerRemoteRouteAvailabilityChanged(video, true);

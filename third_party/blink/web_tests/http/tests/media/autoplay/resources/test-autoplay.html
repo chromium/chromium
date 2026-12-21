@@ -15,7 +15,7 @@ function tearDown() {
 function runMediaTests() {
   return new Promise(resolve => {
     const video = document.createElement('video');
-    video.src = "/resources/test.ogv";
+    video.src = "/resources/test-320x240.webm";
     video.play().then(result => { results.media = result },
                       result => { results.media = result })
                 .then(resolve);

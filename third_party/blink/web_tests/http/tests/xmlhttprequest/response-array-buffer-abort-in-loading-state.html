@@ -10,7 +10,7 @@ window.jsTestIsAsync = true;
 
 var xhr = new XMLHttpRequest();
 xhr.responseType = 'arraybuffer';
-xhr.open('GET', '../resources/test.ogv', true);
+xhr.open('GET', '../resources/test-320x240.webm', true);
 xhr.onreadystatechange = function() {
     if (this.readyState == this.LOADING) {
         shouldBe("xhr.status", "200");

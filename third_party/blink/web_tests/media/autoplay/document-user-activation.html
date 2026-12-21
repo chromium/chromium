@@ -16,7 +16,7 @@ promise_test(t => {
   internals.settings.setAutoplayPolicy('document-user-activation-required');
 
   var video = document.createElement('video');
-  video.src = '../content/test.ogv';
+  video.src = '../content/test-320x240.webm';
   return promise_rejects_dom(t, 'NotAllowedError', video.play());
 }, 'Not allowed to autoplay without some sort of user gesture');
 
@@ -30,7 +30,7 @@ promise_test(t => {
   eventSender.keyDown('a');
 
   var video = document.createElement('video');
-  video.src = '../content/test.ogv';
+  video.src = '../content/test-320x240.webm';
   return video.play();
 }, 'Allowed to autoplay if the document received a key event');
 
@@ -52,7 +52,7 @@ promise_test(t => {
   }]);
 
   var video = document.createElement('video');
-  video.src = '../content/test.ogv';
+  video.src = '../content/test-320x240.webm';
   return video.play();
 }, 'Allowed to autoplay if the document received a click');
 
@@ -80,7 +80,7 @@ promise_test(t => {
   }]);
 
   var video = document.createElement('video');
-  video.src = '../content/test.ogv';
+  video.src = '../content/test-320x240.webm';
   return video.play();
 }, 'Allowed to autoplay if the document received a tap');
 
@@ -110,7 +110,7 @@ promise_test(async t => {
 
   var video =
       document.implementation.createHTMLDocument().createElement('video');
-  video.src = '../content/test.ogv';
+  video.src = '../content/test-320x240.webm';
   document.body.appendChild(video);  // Moved to `window.document`.
   document.body.removeChild(video);  // To avoid polluting the DOM.
 
@@ -146,7 +146,7 @@ promise_test(t => {
       }]);
 
       var video = document.createElement('video');
-      video.src = '../content/test.ogv';
+      video.src = '../content/test-320x240.webm';
       video.play().then(resolve, reject);
     });
 
@@ -194,7 +194,7 @@ promise_test(async t => {
   internals.settings.setAutoplayPolicy('document-user-activation-required');
 
   var video = document.createElement('video');
-  video.src = '../content/test.ogv';
+  video.src = '../content/test-320x240.webm';
 
   await test_driver.bless('open PiP window');
   const pipWindow = await documentPictureInPicture.requestWindow();

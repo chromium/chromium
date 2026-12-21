@@ -20,7 +20,7 @@
       video.appendChild(track);
       document.body.appendChild(video);
 
-      video.src = '../content/test.ogv';
+      video.src = '../content/test-320x240.webm';
       video.oncanplaythrough = function() { video.currentTime = time; };
       video.onseeked = t.step_func(function() {
         var testCueDisplayBox = textTrackDisplayElement(video);

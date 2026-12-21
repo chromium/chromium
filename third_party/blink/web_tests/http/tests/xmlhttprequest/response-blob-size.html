@@ -10,12 +10,12 @@ t.step(function() {
     // Run the test multiple times using the same XMLHttpRequest instance to
     // check if all states are cleared correctly.
     var doRequest = function() {
-        req.open('GET', '../resources/test.ogv', true);
+        req.open('GET', '../resources/test-320x240.webm', true);
         req.responseType = 'blob';
         req.onreadystatechange = t.step_func(function() {
             if (req.readyState == req.DONE) {
                 assert_equals(200, req.status, "Status");
-                assert_equals(30053, req.response.size, "Size");
+                assert_equals(32665, req.response.size, "Size");
                 if (++i < 3)
                     doRequest();
                 else

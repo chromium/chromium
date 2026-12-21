@@ -9,7 +9,7 @@ function waitForVideoPresentation(video) {
   });
 }
 function loadAndQueueVideoPresentation(video) {
-  video.src = '../content/test.ogv';
+  video.src = '../content/test-320x240.webm';
   videoPresentations.push(waitForVideoPresentation(video));
 }
 let videoPresentations = [];

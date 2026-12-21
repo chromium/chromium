@@ -25,7 +25,7 @@ Resource /test.wav:
   - response type: Media
   - responseAvailable: true
   - responseEncoded: true
-Resource /test.ogv:
+Resource /test-320x240.webm:
   - request type: Media
   - response type: Media
   - responseAvailable: true

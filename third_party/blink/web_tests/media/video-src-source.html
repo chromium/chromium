@@ -8,7 +8,7 @@
 <script>
 async_test(function(t) {
     var video = document.querySelector("video");
-    var mediaFile = "content/test.ogv";
+    var mediaFile = "content/test-320x240.webm";
 
     video.onloadstart = t.step_func_done(function() {
         var url = video.currentSrc;

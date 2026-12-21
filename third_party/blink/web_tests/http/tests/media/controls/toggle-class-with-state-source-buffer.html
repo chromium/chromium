@@ -25,7 +25,7 @@ async_test(t => {
     });
   });
 
-  const mediaFile = "../../../media/" + "content/test.ogv";
+  const mediaFile = "../../../media/" + "content/test-320x240.webm";
   const mimeType = mimeTypeForFile(mediaFile);
   video.src = "http://127.0.0.1:8000/resources/load-and-stall.php?name="
     + mediaFile + "&mimeType=" + mimeType + "&stallAt=100000&stallFor=8";

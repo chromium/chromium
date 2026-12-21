@@ -22,7 +22,7 @@ video::cue(.b:future) { background-color: red }
 <script>
 async_test(function(t) {
     var video = document.querySelector('video');
-    video.src = "../content/test.ogv";
+    video.src = "../content/test-320x240.webm";
     video.onseeked = t.step_func_done(function() {
         var red = "rgb(255, 0, 0)";
         var green = "rgb(0, 128, 0)";

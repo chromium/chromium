@@ -34,7 +34,7 @@ video.onloadedmetadata = function() {
     doc.close();
 };
 
-var file = "../resources/test.ogv";
+var file = "../resources/test-320x240.webm";
 video.src = "http://127.0.0.1:8000/media/video-throttled-load.cgi?throttle=40&name=" + file;
 
 // Change URL of the current page to a blank page.

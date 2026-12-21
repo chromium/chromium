@@ -7,7 +7,7 @@
 async_test(function(t) {
     var video = document.querySelector("video");
     assert_equals(video.currentSrc, "");
-    var mediaFile = "content/test.ogv";
+    var mediaFile = "content/test-320x240.webm";
     var source = document.createElement("source");
     source.src = mediaFile;
     video.appendChild(source);

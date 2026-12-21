@@ -5,7 +5,7 @@
 		<video src="test.mp4" autoplay="true" width="320px" height="240px"></video> 
 		<audio src="test.oga" autoplay="true"></audio> 
 		<video autoplay="true" width="320px" height="240px">
-			<source src='test.ogv' />
+			<source src='test-320x240.webm' />
 			<source src='test.mp4' />
 		</video>
     </body> 

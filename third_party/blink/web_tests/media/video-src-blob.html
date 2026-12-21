@@ -15,7 +15,7 @@ async_test(function(t) {
         video.src = URL.createObjectURL(event.target.files[0]);
     });
 
-    eventSender.beginDragWithFiles(["content/test.ogv"]);
+    eventSender.beginDragWithFiles(["content/test-320x240.webm"]);
     var centerX = inputFile.offsetLeft + inputFile.offsetWidth / 2;
     var centerY = inputFile.offsetTop + inputFile.offsetHeight / 2;
     eventSender.mouseMoveTo(centerX, centerY);

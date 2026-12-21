@@ -7,7 +7,7 @@ function fullscreen_test()
         var v1 = document.createElement("video");
         var v2 = document.createElement("video");
         v1.controls = v2.controls = true;
-        v1.src = "content/test.ogv";
+        v1.src = "content/test-320x240.webm";
         v2.src = "content/test.oga";
         document.body.appendChild(v1);
         document.body.appendChild(v2);
@@ -43,7 +43,7 @@ function fullscreen_iframe_test()
         var doc = iframe.contentDocument;
         var v = doc.createElement("video");
         v.controls = true;
-        v.src = "content/test.ogv";
+        v.src = "content/test-320x240.webm";
         doc.body.appendChild(v);
 
         v.addEventListener("loadeddata", t.step_func_done(function()
@@ -60,7 +60,7 @@ function fullscreen_not_supported_test()
     {
         var v = document.createElement("video");
         v.controls = true;
-        v.src = "content/test.ogv";
+        v.src = "content/test-320x240.webm";
         document.body.appendChild(v);
 
         v.addEventListener("loadeddata", t.step_func_done(function()

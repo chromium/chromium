@@ -6,7 +6,7 @@
 <script>
 async_test(function(t) {
     var iframe = document.querySelector("iframe");
-    iframe.src = "../../media/" + "content/test.ogv";
+    iframe.src = "../../media/" + "content/test-320x240.webm";
 
     iframe.onload = t.step_func(function() {
         var standaloneMediaDocument = iframe.contentDocument;

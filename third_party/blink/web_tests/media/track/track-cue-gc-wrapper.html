@@ -8,7 +8,7 @@ async_test(function(t) {
     var cueIndex = 0;
     var cueLimit = 10;
     var video = document.querySelector("video");
-    video.src = "../content/test.ogv";
+    video.src = "../content/test-320x240.webm";
 
     video.textTracks.custom = "trackList";
     assert_true(video.textTracks.hasOwnProperty("custom"));

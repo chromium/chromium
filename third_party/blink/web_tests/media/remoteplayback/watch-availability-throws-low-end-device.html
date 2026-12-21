@@ -14,7 +14,7 @@
             {
                 enableRemotePlaybackBackendForTest(t);
                 var v = document.createElement('video');
-                v.src = '../content/test.ogv';
+                v.src = '../content/test-320x240.webm';
                 document.body.appendChild(v);
                 internals.setIsLowEndDevice(true);
                 v.remote.watchAvailability(t.unreached_func()).then(

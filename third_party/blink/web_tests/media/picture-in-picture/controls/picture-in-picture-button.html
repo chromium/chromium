@@ -10,7 +10,7 @@
 <script>
 async_test(t => {
   var video = document.querySelector("video");
-  video.src = "../../content/test.ogv";
+  video.src = "../../content/test-320x240.webm";
   enableTestMode(video);
 
   video.onloadedmetadata = t.step_func(function() {

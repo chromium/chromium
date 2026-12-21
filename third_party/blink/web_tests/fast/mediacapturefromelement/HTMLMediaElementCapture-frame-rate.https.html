@@ -15,7 +15,7 @@ async_test(t => {
     assert_approx_equals(capabilities.frameRate.max, 25, 0.01);
   }));
   video.onerror = t.unreached_func();
-  video.src = '../../media/content/test-25fps.ogv';
+  video.src = '../../media/content/test-25fps.webm';
 }, 'Run captureStream() on a <video> source with non 30fps frame rate.');
 
 </script>

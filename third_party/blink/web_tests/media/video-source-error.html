@@ -7,7 +7,7 @@
     <source id="bogus-type" src="content/test.mp4" type="video/blahblah"></source>
     <source id="missing-file" src="content/error2.mpeg" type="video/mpeg"></source>
     <source id="format-error" src="content/unsupported_track.mov"></source>
-    <source id="supported-format-ogv" src="content/test.ogv" type="video/ogg"></source>
+    <source id="supported-format-webm" src="content/test-320x240.webm" type="video/webm"></source>
 </video>
 <script>
 // 1. Test that errors fired while evaluating/loading "source elements are
@@ -32,7 +32,7 @@ async_test(function(t) {
 
     video.onloadeddata = t.step_func_done(function() {
         var url = video.currentSrc;
-        assert_equals(url.substr(url.lastIndexOf("/media/") + 7), "content/test.ogv");
+        assert_equals(url.substr(url.lastIndexOf("/media/") + 7), "content/test-320x240.webm");
     });
 });
 </script>

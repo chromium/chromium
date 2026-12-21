@@ -1,14 +1,14 @@
 <?php
     if($_COOKIE["TEST"])
     {
-        $extension = substr($_COOKIE["TEST"], -3);
+        $extension = pathinfo($_COOKIE["TEST"], PATHINFO_EXTENSION);
 
         if ($extension == 'mp4') {
                header("Content-Type: video/mp4");
                $fileName = "test.mp4";
-        } else if ($extension == 'ogv') {
-               header("Content-Type: video/ogg");
-               $fileName = "test.ogv";
+        } else if ($extension == 'webm') {
+               header("Content-Type: video/webm");
+               $fileName = "test-320x240.webm";
         } else
                die;
 

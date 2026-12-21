@@ -25,7 +25,7 @@
   var video = document.createElement('video');
   video.onvolumechange = e => { e.stopImmediatePropagation() };
   document.querySelector('#v').appendChild(video);
-  video.src = '../content/test.ogv';
+  video.src = '../content/test-320x240.webm';
   video.controls = true;
   enableTestMode(video);
   video.onloadedmetadata = () => { video.muted = true; }
@@ -40,7 +40,7 @@
 
   var video = document.querySelector('video');
   video.onvolumechange = e => { e.stopImmediatePropagation() };
-  video.src = '../content/test.ogv';
+  video.src = '../content/test-320x240.webm';
   video.controls = true;
   enableTestMode(video);
   video.muted = true;

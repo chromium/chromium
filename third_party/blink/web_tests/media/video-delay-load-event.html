@@ -10,11 +10,11 @@ async_test(function(t) {
     assertVideoNoSrcNoLoad(document.getElementById("video1"));
 
     var video = document.getElementById("video2");
-    video.src = "content/test.ogv";
+    video.src = "content/test-320x240.webm";
     assertVideoSrcNoLoad(video);
 
     var source = document.querySelector("source");
-    source.src = "content/test.ogv";
+    source.src = "content/test-320x240.webm";
     assertVideoSrcNoLoad(document.getElementById("video3"));
 
     window.onload = t.step_func_done(function() {

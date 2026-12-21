@@ -9,7 +9,7 @@
 // "loadstart" event handler is called. If the movie is reloaded when
 // the dialog is "dismissed", another "loadstart" event will be fired.
 async_test(function(t) {
-    var movie = "../resources/test.ogv";
+    var movie = "../resources/test-320x240.webm";
     var video = document.querySelector("video");
 
     video.onloadstart = t.step_func(function() {

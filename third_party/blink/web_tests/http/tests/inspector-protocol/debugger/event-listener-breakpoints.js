@@ -6,7 +6,7 @@
   const {session, dp} =
       await testRunner.startHTML(`<!DOCTYPE html>
       <input type="button" id="test">
-      <video id="video" src="/media/resources/test.ogv"></video>`,
+      <video id="video" src="/media/resources/test-320x240.webm"></video>`,
                                  'Tests event listener breakpoints.\n');
 
   const scripts = new Map();
@@ -86,7 +86,7 @@
       } else {
         video.addEventListener("loadedmetadata", () => resolve(), {once: true});
         video.addEventListener(
-            "error", () => reject(new Error("Failed to load test.ogv")),
+            "error", () => reject(new Error("Failed to load test-320x240.webm")),
             {once: true});
       }
     })
