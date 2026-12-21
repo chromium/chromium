@@ -4325,7 +4325,7 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
         when(mTab.isIncognito()).thenReturn(false);
         TtcKeyedService service = mock(TtcKeyedService.class);
         when(service.isEnabled()).thenReturn(true);
-        TtcKeyedServiceFactory.setForTesting(service);
+        TtcKeyedServiceFactory.setForTesting(mProfile, service);
 
         ModelList modelList = mTabbedAppMenuPropertiesDelegate.getMenuItems();
 
@@ -4341,7 +4341,7 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
         when(mTabModel.getCount()).thenReturn(1);
         TtcKeyedService service = mock(TtcKeyedService.class);
         when(service.isEnabled()).thenReturn(true);
-        TtcKeyedServiceFactory.setForTesting(service);
+        TtcKeyedServiceFactory.setForTesting(mProfile, service);
 
         assertEquals(MenuGroup.PAGE_MENU, mTabbedAppMenuPropertiesDelegate.getMenuGroup());
         ModelList modelList = mTabbedAppMenuPropertiesDelegate.getMenuItems();
@@ -4357,7 +4357,7 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
         when(mTab.isIncognito()).thenReturn(true);
         TtcKeyedService service = mock(TtcKeyedService.class);
         when(service.isEnabled()).thenReturn(true);
-        TtcKeyedServiceFactory.setForTesting(service);
+        TtcKeyedServiceFactory.setForTesting(mProfile, service);
 
         ModelList modelList = mTabbedAppMenuPropertiesDelegate.getMenuItems();
 
@@ -4371,7 +4371,7 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
         when(mTab.isIncognito()).thenReturn(false);
         TtcKeyedService service = mock(TtcKeyedService.class);
         when(service.isEnabled()).thenReturn(true);
-        TtcKeyedServiceFactory.setForTesting(service);
+        TtcKeyedServiceFactory.setForTesting(mProfile, service);
 
         ModelList modelList = mTabbedAppMenuPropertiesDelegate.getMenuItems();
 
@@ -4385,7 +4385,7 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
         when(mTab.isIncognito()).thenReturn(false);
         TtcKeyedService service = mock(TtcKeyedService.class);
         when(service.isEnabled()).thenReturn(false);
-        TtcKeyedServiceFactory.setForTesting(service);
+        TtcKeyedServiceFactory.setForTesting(mProfile, service);
 
         ModelList modelList = mTabbedAppMenuPropertiesDelegate.getMenuItems();
 

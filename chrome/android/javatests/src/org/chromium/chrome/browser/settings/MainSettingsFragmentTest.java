@@ -120,6 +120,7 @@ import org.chromium.chrome.browser.password_manager.PasswordManagerUtilBridgeJni
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.privacy.settings.PrivacySettings;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.safety_hub.SafetyHubFragment;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
@@ -1449,7 +1450,10 @@ public class MainSettingsFragmentTest {
         FeatureOverrides.enable(ChromeFeatureList.TTC);
         TtcKeyedService service = Mockito.mock(TtcKeyedService.class);
         when(service.isEnabled()).thenReturn(true);
-        TtcKeyedServiceFactory.setForTesting(service);
+        // The settings activity opens with the last used regular profile.
+        Profile profile =
+                ThreadUtils.runOnUiThreadBlocking(ProfileManager::getLastUsedRegularProfile);
+        TtcKeyedServiceFactory.setForTesting(profile, service);
 
         startSettings();
 

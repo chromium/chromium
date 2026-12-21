@@ -909,7 +909,7 @@ public class SettingsFragmentRegistryTest {
         when(profile.getOriginalProfile()).thenReturn(profile);
         TtcKeyedService service = mock(TtcKeyedService.class);
         when(service.isEnabled()).thenReturn(true);
-        TtcKeyedServiceFactory.setForTesting(service);
+        TtcKeyedServiceFactory.setForTesting(profile, service);
 
         assertEquals(
                 TtcSettings.class,

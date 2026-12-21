@@ -20,8 +20,6 @@ import java.util.Map;
 @JNINamespace("ttc")
 @NullMarked
 public class TtcKeyedServiceFactory {
-    private static @Nullable TtcKeyedService sServiceForTesting;
-
     // The services that tests set for single profiles. A null value means the profile has none.
     private static @Nullable Map<Profile, @Nullable TtcKeyedService> sServicesForTesting;
 
@@ -36,20 +34,7 @@ public class TtcKeyedServiceFactory {
         if (sServicesForTesting != null && sServicesForTesting.containsKey(profile)) {
             return sServicesForTesting.get(profile);
         }
-        if (sServiceForTesting != null) return sServiceForTesting;
         return TtcKeyedServiceFactoryJni.get().getForProfile(profile);
-    }
-
-    /**
-     * Makes {@code service} the service of every profile that none was set for with {@link
-     * #setForTesting(Profile, TtcKeyedService)}. Prefer that one, which catches code that asks for
-     * the service of the wrong profile.
-     */
-    // TODO(crbug.com/599232941): Remove this hook, with sServiceForTesting, once the tests under
-    // chrome/android set the service for a profile.
-    public static void setForTesting(@Nullable TtcKeyedService service) {
-        sServiceForTesting = service;
-        ResettersForTesting.register(() -> sServiceForTesting = null);
     }
 
     /**
