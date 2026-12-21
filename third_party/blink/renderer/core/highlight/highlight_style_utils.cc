@@ -619,6 +619,7 @@ bool HighlightStyleUtils::ShouldInvalidateVisualOverflow(
     return false;
   }
   return (pseudo_style->HasAppliedTextDecorations() ||
+          pseudo_style->TextShadow() ||
           pseudo_style->HasVisualOverflowingEffect());
 }
 

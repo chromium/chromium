@@ -13,7 +13,10 @@
 #include "third_party/blink/renderer/core/dom/pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/dom/text.h"
+#include "third_party/blink/renderer/core/editing/ephemeral_range.h"
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
+#include "third_party/blink/renderer/core/editing/markers/document_marker.h"
+#include "third_party/blink/renderer/core/editing/markers/document_marker_controller.h"
 #include "third_party/blink/renderer/core/editing/position_with_affinity.h"
 #include "third_party/blink/renderer/core/editing/selection_template.h"
 #include "third_party/blink/renderer/core/editing/testing/selection_sample.h"
@@ -1203,6 +1206,24 @@ TEST_F(LayoutTextTest, PhysicalLinesBoundingBoxVerticalRL) {
   EXPECT_EQ(PhysicalRect(6, 28, 13, 39),
             To<LayoutText>(two.firstChild()->GetLayoutObject())
                 ->PhysicalLinesBoundingBox());
+}
+
+TEST_F(LayoutTextTest, TargetTextShadowInkOverflow) {
+  LoadAhem();
+  InsertStyleElement("#target::target-text { text-shadow: 5px 0; }");
+  SetAhemBody("Text", 10);
+  const LayoutText* text = GetBasicText();
+  const PhysicalRect before = text->VisualOverflowRect();
+
+  auto& markers = GetDocument().Markers();
+  markers.AddTextFragmentMarker(
+      EphemeralRange::RangeOfContents(*text->GetNode()));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(before.Right() + LayoutUnit(5), text->VisualOverflowRect().Right());
+
+  markers.RemoveMarkersOfTypes(DocumentMarker::MarkerTypes::TextFragment());
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(before, text->VisualOverflowRect());
 }
 
 TEST_F(LayoutTextTest, WordBreakElement) {
