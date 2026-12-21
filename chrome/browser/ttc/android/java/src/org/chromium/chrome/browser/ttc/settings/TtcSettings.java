@@ -62,7 +62,8 @@ public class TtcSettings extends ChromeBaseSettingsFragment {
         SettingsUtils.addPreferencesFromResource(this, R.xml.ttc_settings);
         mPageTitle.set(getString(R.string.ttc_settings_title));
 
-        // Android has a single regular profile, and TTC settings aren't specific to Incognito.
+        // TTC settings aren't specific to Incognito, so the page reads and writes the prefs of the
+        // original profile.
         PrefService prefs = UserPrefs.get(getProfile().getOriginalProfile());
         PrefChangeRegistrar registrar = prefs.createPrefChangeRegistrar();
         mPrefChangeRegistrar = registrar;

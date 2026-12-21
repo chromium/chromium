@@ -17,6 +17,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
@@ -158,6 +159,28 @@ public class TtcSettingsUnitTest {
     @Test
     public void testCaptionsSwitchSavesPref() {
         doTestProfilePrefSwitch(TtcSettings.PREF_CAPTIONS, Pref.TTC_CAPTIONS_ENABLED);
+    }
+
+    // The settings are profile prefs. The switches must not also save their state in the app's
+    // SharedPreferences, which every profile shares. An AndroidX preference does that unless
+    // android:persistent is false, which SettingsUtils.initializePreferenceDefaults() makes the
+    // default for Chrome's preference widgets.
+    @Test
+    public void testSwitchesDoNotSaveToSharedPreferences() {
+        TtcSettings fragment = launchFragment(mProfile);
+        SharedPreferences sharedPreferences =
+                fragment.getPreferenceManager().getSharedPreferences();
+
+        for (String key :
+                new String[] {TtcSettings.PREF_MICROPHONE_CHIME, TtcSettings.PREF_CAPTIONS}) {
+            ChromeSwitchPreference preference = getSwitch(fragment, key);
+            boolean wasChecked = preference.isChecked();
+            // Toggles the switch as a tap does.
+            preference.performClick();
+            assertEquals(!wasChecked, preference.isChecked());
+
+            assertFalse(key, sharedPreferences.contains(key));
+        }
     }
 
     private void doTestProfilePrefSwitch(String key, String pref) {
