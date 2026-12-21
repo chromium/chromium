@@ -1575,42 +1575,43 @@ public class DownloadManagerService implements DownloadServiceDelegate, ProfileM
         void openDownload(
                 long nativeDownloadManagerService,
                 @JniType("std::string") @Nullable String downloadGuid,
-                ProfileKey profileKey,
+                @JniType("ProfileKey*") ProfileKey profileKey,
                 int source);
 
         void resumeDownload(
                 long nativeDownloadManagerService,
                 @JniType("std::string") @Nullable String downloadGuid,
-                ProfileKey profileKey);
+                @JniType("ProfileKey*") ProfileKey profileKey);
 
         void cancelDownload(
                 long nativeDownloadManagerService,
                 @JniType("std::string") @Nullable String downloadGuid,
-                ProfileKey profileKey);
+                @JniType("ProfileKey*") ProfileKey profileKey);
 
         void pauseDownload(
                 long nativeDownloadManagerService,
                 @JniType("std::string") @Nullable String downloadGuid,
-                ProfileKey profileKey);
+                @JniType("ProfileKey*") ProfileKey profileKey);
 
         void removeDownload(
                 long nativeDownloadManagerService,
                 @JniType("std::string") String downloadGuid,
-                ProfileKey profileKey);
+                @JniType("ProfileKey*") ProfileKey profileKey);
 
         void renameDownload(
                 long nativeDownloadManagerService,
                 @JniType("std::string") @Nullable String downloadGuid,
                 @JniType("std::string") String targetName,
                 Callback</*RenameResult*/ Integer> callback,
-                ProfileKey profileKey);
+                @JniType("ProfileKey*") ProfileKey profileKey);
 
-        void getAllDownloads(long nativeDownloadManagerService, ProfileKey profileKey);
+        void getAllDownloads(
+                long nativeDownloadManagerService, @JniType("ProfileKey*") ProfileKey profileKey);
 
         void updateLastAccessTime(
                 long nativeDownloadManagerService,
                 @JniType("std::string") String downloadGuid,
-                ProfileKey profileKey);
+                @JniType("ProfileKey*") ProfileKey profileKey);
 
         void onProfileAdded(
                 long nativeDownloadManagerService, @JniType("Profile*") Profile profile);

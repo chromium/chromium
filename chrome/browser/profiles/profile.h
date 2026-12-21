@@ -21,7 +21,9 @@
 #include "content/public/browser/browser_context.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/profiles/android/jni_headers/Profile_shared_jni.h"
+// Also defines JOtrProfileId via Profile.java's JNI signatures, avoiding
+// pulling :jni_headers into :profile's public_deps.
+#include "chrome/browser/profiles/android/profile_jni/Profile_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif
 
@@ -130,13 +132,13 @@ class Profile : public content::BrowserContext {
     bool IsIncognitoCct() const;
 
     // Constructs a Java OTRProfileID from the provided C++ OTRProfileID
-    jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaOTRProfileID(
+    jni_zero::ScopedJavaLocalRef<JOtrProfileId> ConvertToJavaOTRProfileID(
         JNIEnv* env) const;
 
     // Constructs a C++ OTRProfileID from the provided Java OTRProfileID
     static OTRProfileID ConvertFromJavaOTRProfileID(
         JNIEnv* env,
-        jni_zero::JavaRef<jobject> j_otr_profile_id);
+        jni_zero::JavaRef<JOtrProfileId> j_otr_profile_id);
 
     // Constructs an OTRProfileID based on the string passed in. Should only be
     // called with values previously returned by Serialize().
@@ -525,8 +527,8 @@ class Profile : public content::BrowserContext {
   std::string ToDebugString() const;
 
 #if BUILDFLAG(IS_ANDROID)
-  static Profile* FromJavaObject(jni_zero::JavaRef<jobject> obj);
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const;
+  static Profile* FromJavaObject(jni_zero::JavaRef<JProfile> obj);
+  jni_zero::ScopedJavaLocalRef<JProfile> GetJavaObject() const;
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_WIN)
@@ -612,7 +614,7 @@ class Profile : public content::BrowserContext {
   bool notified_java_will_be_destroyed_ = false;
   // Created lazily by GetJavaObject() so that subclasses have set the profile
   // type (and thus `IsIncognitoBranded()`) before it is passed to Java.
-  mutable jni_zero::ScopedJavaGlobalRef<jobject> j_obj_;
+  mutable jni_zero::ScopedJavaGlobalRef<JProfile> j_obj_;
 #endif
   base::WeakPtrFactory<Profile> weak_factory_{this};
 };

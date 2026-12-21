@@ -15,7 +15,7 @@ using jni_zero::JavaRef;
 // static
 static bool JNI_AccessibilitySettingsBridge_IsCaretBrowsingEnabled(
     JNIEnv* env,
-    JavaRef<jobject> j_profile) {
+    JavaRef<JProfile> j_profile) {
   Profile* profile = Profile::FromJavaObject(j_profile);
   return profile->GetPrefs()->GetBoolean(prefs::kCaretBrowsingEnabled);
 }
@@ -23,7 +23,7 @@ static bool JNI_AccessibilitySettingsBridge_IsCaretBrowsingEnabled(
 // static
 static void JNI_AccessibilitySettingsBridge_SetCaretBrowsingEnabled(
     JNIEnv* env,
-    JavaRef<jobject> j_profile,
+    JavaRef<JProfile> j_profile,
     bool enabled) {
   Profile* profile = Profile::FromJavaObject(j_profile);
   profile->GetPrefs()->SetBoolean(prefs::kCaretBrowsingEnabled, enabled);
@@ -33,7 +33,7 @@ static void JNI_AccessibilitySettingsBridge_SetCaretBrowsingEnabled(
 static void
 JNI_AccessibilitySettingsBridge_SetShowCaretBrowsingDialogPreference(
     JNIEnv* env,
-    JavaRef<jobject> j_profile,
+    JavaRef<JProfile> j_profile,
     bool enabled) {
   Profile* profile = Profile::FromJavaObject(j_profile);
   profile->GetPrefs()->SetBoolean(prefs::kShowCaretBrowsingDialog, enabled);
@@ -42,7 +42,7 @@ JNI_AccessibilitySettingsBridge_SetShowCaretBrowsingDialogPreference(
 // static
 static bool JNI_AccessibilitySettingsBridge_IsShowCaretBrowsingDialogPreference(
     JNIEnv* env,
-    JavaRef<jobject> j_profile) {
+    JavaRef<JProfile> j_profile) {
   Profile* profile = Profile::FromJavaObject(j_profile);
   return profile->GetPrefs()->GetBoolean(prefs::kShowCaretBrowsingDialog);
 }

@@ -59,7 +59,7 @@ static void JNI_DevToolsWindowAndroid_OpenDevToolsInspect(
 
 static bool JNI_DevToolsWindowAndroid_IsDevToolsAllowedFor(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> java_profile,
+    jni_zero::JavaRef<JProfile> java_profile,
     jni_zero::JavaRef<JWebContents> java_web_contents) {
 #if BUILDFLAG(ENABLE_DEVTOOLS_FRONTEND)
   Profile* profile = Profile::FromJavaObject(java_profile);

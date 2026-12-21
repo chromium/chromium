@@ -13,7 +13,6 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
-#include "chrome/browser/profiles/profile_key_android.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/download/public/common/all_download_event_notifier.h"
 #include "components/download/public/common/download_item.h"
@@ -68,10 +67,7 @@ class DownloadManagerServiceTest : public testing::Test {
     JNIEnv* env = jni_zero::AttachCurrentThread();
     service_->set_resume_callback_for_testing(base::BindOnce(
         &DownloadManagerServiceTest::OnResumptionDone, base::Unretained(this)));
-    ProfileKeyAndroid profile_key_android(profile_.GetProfileKey());
-
-    service_->ResumeDownload(env, download_guid,
-                             profile_key_android.GetJavaObject());
+    service_->ResumeDownload(env, download_guid, profile_.GetProfileKey());
     EXPECT_FALSE(success_);
     service_->OnDownloadsInitialized(&coordinator_, false);
     run_loop_.Run();
@@ -170,15 +166,13 @@ TEST_F(DownloadManagerServiceTest, DirectResumeAfterPendingDownloadsLoaded) {
   EXPECT_FALSE(is_manager_initialized());
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ProfileKeyAndroid profile_key_android(profile_.GetProfileKey());
 
   bool resume_succeeded = false;
   SetResumeCallback(base::BindOnce(
       [](bool* out, bool result) { *out = result; }, &resume_succeeded));
   EXPECT_CALL(*item, Resume(/*user_resume=*/true)).Times(1);
 
-  service_->ResumeDownload(env, "resume-direct",
-                           profile_key_android.GetJavaObject());
+  service_->ResumeDownload(env, "resume-direct", profile_.GetProfileKey());
   EXPECT_TRUE(resume_succeeded);
   EXPECT_TRUE(pending_actions().empty());
 }
@@ -188,11 +182,9 @@ TEST_F(DownloadManagerServiceTest, DirectResumeAfterPendingDownloadsLoaded) {
 TEST_F(DownloadManagerServiceTest, PauseDownloadQueuedAndReplayed) {
   download::MockDownloadItem* item = AddDownloadItem("pause-queued");
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ProfileKeyAndroid profile_key_android(profile_.GetProfileKey());
 
   EXPECT_CALL(*item, Pause()).Times(0);
-  service_->PauseDownload(env, "pause-queued",
-                          profile_key_android.GetJavaObject());
+  service_->PauseDownload(env, "pause-queued", profile_.GetProfileKey());
   EXPECT_THAT(pending_actions(),
               Contains(Pair("pause-queued", DownloadAction::PAUSE)));
   testing::Mock::VerifyAndClearExpectations(item);
@@ -209,13 +201,10 @@ TEST_F(DownloadManagerServiceTest, PauseDownloadDirectAndMissingItem) {
   FinishInitialization(/*active_downloads_only=*/true);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ProfileKeyAndroid profile_key_android(profile_.GetProfileKey());
 
   EXPECT_CALL(*item, Pause()).Times(1);
-  service_->PauseDownload(env, "pause-direct",
-                          profile_key_android.GetJavaObject());
-  service_->PauseDownload(env, "missing-guid",
-                          profile_key_android.GetJavaObject());
+  service_->PauseDownload(env, "pause-direct", profile_.GetProfileKey());
+  service_->PauseDownload(env, "missing-guid", profile_.GetProfileKey());
 }
 
 // Test that CancelDownload queues before initialization and replays on
@@ -223,11 +212,9 @@ TEST_F(DownloadManagerServiceTest, PauseDownloadDirectAndMissingItem) {
 TEST_F(DownloadManagerServiceTest, CancelDownloadQueuedAndReplayed) {
   download::MockDownloadItem* item = AddDownloadItem("cancel-queued");
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ProfileKeyAndroid profile_key_android(profile_.GetProfileKey());
 
   EXPECT_CALL(*item, Cancel(_)).Times(0);
-  service_->CancelDownload(env, "cancel-queued",
-                           profile_key_android.GetJavaObject());
+  service_->CancelDownload(env, "cancel-queued", profile_.GetProfileKey());
   EXPECT_THAT(pending_actions(),
               Contains(Pair("cancel-queued", DownloadAction::CANCEL)));
   testing::Mock::VerifyAndClearExpectations(item);
@@ -244,13 +231,10 @@ TEST_F(DownloadManagerServiceTest, CancelDownloadDirectAndMissingItem) {
   FinishInitialization(/*active_downloads_only=*/true);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ProfileKeyAndroid profile_key_android(profile_.GetProfileKey());
 
   EXPECT_CALL(*item, Cancel(/*user_cancel=*/true)).Times(1);
-  service_->CancelDownload(env, "cancel-direct",
-                           profile_key_android.GetJavaObject());
-  service_->CancelDownload(env, "missing-guid",
-                           profile_key_android.GetJavaObject());
+  service_->CancelDownload(env, "cancel-direct", profile_.GetProfileKey());
+  service_->CancelDownload(env, "missing-guid", profile_.GetProfileKey());
 }
 
 // Test that RemoveDownload queues until full manager initialization, then
@@ -258,14 +242,12 @@ TEST_F(DownloadManagerServiceTest, CancelDownloadDirectAndMissingItem) {
 TEST_F(DownloadManagerServiceTest, RemoveDownloadQueuedUntilFullInit) {
   download::MockDownloadItem* item = AddDownloadItem("remove-item");
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ProfileKeyAndroid profile_key_android(profile_.GetProfileKey());
 
   // Even after active_downloads_only loads, RemoveDownload requires full
   // manager initialization.
   FinishInitialization(/*active_downloads_only=*/true);
   EXPECT_CALL(*item, Remove()).Times(0);
-  service_->RemoveDownload(env, "remove-item",
-                           profile_key_android.GetJavaObject());
+  service_->RemoveDownload(env, "remove-item", profile_.GetProfileKey());
   EXPECT_THAT(pending_actions(),
               Contains(Pair("remove-item", DownloadAction::REMOVE)));
   testing::Mock::VerifyAndClearExpectations(item);
@@ -280,10 +262,8 @@ TEST_F(DownloadManagerServiceTest, RemoveDownloadQueuedUntilFullInit) {
   EXPECT_TRUE(is_manager_initialized());
 
   EXPECT_CALL(*item, Remove()).Times(1);
-  service_->RemoveDownload(env, "remove-item",
-                           profile_key_android.GetJavaObject());
-  service_->RemoveDownload(env, "missing-guid",
-                           profile_key_android.GetJavaObject());
+  service_->RemoveDownload(env, "remove-item", profile_.GetProfileKey());
+  service_->RemoveDownload(env, "missing-guid", profile_.GetProfileKey());
 }
 
 // Test that EnqueueDownloadAction coalesces conflicting pending actions per
@@ -298,32 +278,30 @@ TEST_F(DownloadManagerServiceTest, EnqueueDownloadActionCoalescing) {
   download::MockDownloadItem* pause_remove_cancel = AddDownloadItem("guid-prc");
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ProfileKeyAndroid profile_key_android(profile_.GetProfileKey());
-  jni_zero::ScopedJavaLocalRef<jobject> j_key =
-      profile_key_android.GetJavaObject();
+  ProfileKey* key = profile_.GetProfileKey();
 
-  service_->ResumeDownload(env, "guid-rp", j_key);
-  service_->PauseDownload(env, "guid-rp", j_key);
+  service_->ResumeDownload(env, "guid-rp", key);
+  service_->PauseDownload(env, "guid-rp", key);
 
-  service_->PauseDownload(env, "guid-pr", j_key);
-  service_->ResumeDownload(env, "guid-pr", j_key);
+  service_->PauseDownload(env, "guid-pr", key);
+  service_->ResumeDownload(env, "guid-pr", key);
 
-  service_->ResumeDownload(env, "guid-rc", j_key);
-  service_->CancelDownload(env, "guid-rc", j_key);
+  service_->ResumeDownload(env, "guid-rc", key);
+  service_->CancelDownload(env, "guid-rc", key);
 
-  service_->CancelDownload(env, "guid-cr", j_key);
-  service_->ResumeDownload(env, "guid-cr", j_key);
+  service_->CancelDownload(env, "guid-cr", key);
+  service_->ResumeDownload(env, "guid-cr", key);
 
-  service_->CancelDownload(env, "guid-cp", j_key);
-  service_->PauseDownload(env, "guid-cp", j_key);
+  service_->CancelDownload(env, "guid-cp", key);
+  service_->PauseDownload(env, "guid-cp", key);
 
-  service_->PauseDownload(env, "guid-prc", j_key);
-  service_->RemoveDownload(env, "guid-prc", j_key);
-  service_->ResumeDownload(env, "guid-prc", j_key);
-  service_->PauseDownload(env, "guid-prc", j_key);
+  service_->PauseDownload(env, "guid-prc", key);
+  service_->RemoveDownload(env, "guid-prc", key);
+  service_->ResumeDownload(env, "guid-prc", key);
+  service_->PauseDownload(env, "guid-prc", key);
   EXPECT_THAT(pending_actions(),
               Contains(Pair("guid-prc", DownloadAction::REMOVE)));
-  service_->CancelDownload(env, "guid-prc", j_key);
+  service_->CancelDownload(env, "guid-prc", key);
 
   EXPECT_CALL(*resume_then_pause, Pause()).Times(1);
   EXPECT_CALL(*resume_then_pause, Resume(_)).Times(0);

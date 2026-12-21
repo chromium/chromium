@@ -19,19 +19,19 @@ class ProfileKeyAndroid {
   explicit ProfileKeyAndroid(ProfileKey* key);
   ~ProfileKeyAndroid();
 
-  static ProfileKey* FromProfileKeyAndroid(jni_zero::JavaRef<jobject> obj);
+  static ProfileKey* FromProfileKeyAndroid(jni_zero::JavaRef<JProfileKey> obj);
 
   // Return the original profile key.
-  jni_zero::ScopedJavaLocalRef<jobject> GetOriginalKey(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JProfileKey> GetOriginalKey(JNIEnv* env);
 
   // Whether this profile is off the record.
   bool IsOffTheRecord(JNIEnv* env);
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JProfileKey> GetJavaObject();
 
  private:
   raw_ptr<ProfileKey> key_;
-  jni_zero::ScopedJavaGlobalRef<jobject> obj_;
+  jni_zero::ScopedJavaGlobalRef<JProfileKey> obj_;
 };
 
 namespace jni_zero {

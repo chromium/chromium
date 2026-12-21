@@ -41,7 +41,7 @@ void ExclusiveAccessContextAndroid::Destroy(JNIEnv* env) {
 
 Profile* ExclusiveAccessContextAndroid::GetProfile() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  auto java_profile =
+  jni_zero::ScopedJavaLocalRef<JProfile> java_profile =
       Java_ExclusiveAccessContext_getProfile(env, java_context_);
   return Profile::FromJavaObject(java_profile);
 }

@@ -72,47 +72,47 @@ class DownloadManagerService
   // Called to open a download item whose GUID is equal to |jdownload_guid|.
   void OpenDownload(JNIEnv* env,
                     const std::string& download_guid,
-                    jni_zero::JavaRef<jobject> j_profile_key,
+                    ProfileKey* profile_key,
                     int32_t source);
 
   // Called to resume downloading the item that has GUID equal to
   // |jdownload_guid|..
   void ResumeDownload(JNIEnv* env,
                       const std::string& download_guid,
-                      jni_zero::JavaRef<jobject> j_profile_key);
+                      ProfileKey* profile_key);
 
   // Called to cancel a download item that has GUID equal to |jdownload_guid|.
   // If the DownloadItem is not yet created, retry after a while.
   void CancelDownload(JNIEnv* env,
                       const std::string& download_guid,
-                      jni_zero::JavaRef<jobject> j_profile_key);
+                      ProfileKey* profile_key);
 
   // Called to pause a download item that has GUID equal to |jdownload_guid|.
   // If the DownloadItem is not yet created, do nothing as it is already paused.
   void PauseDownload(JNIEnv* env,
                      const std::string& download_guid,
-                     jni_zero::JavaRef<jobject> j_profile_key);
+                     ProfileKey* profile_key);
 
   // Called to remove a download item that has GUID equal to |jdownload_guid|.
   void RemoveDownload(JNIEnv* env,
                       const std::string& download_guid,
-                      jni_zero::JavaRef<jobject> j_profile_key);
+                      ProfileKey* profile_key);
 
   // Called to rename a download item that has GUID equal to |id|.
   void RenameDownload(JNIEnv* env,
                       const std::string& id,
                       const std::string& name,
                       jni_zero::JavaRef<jobject> callback,
-                      jni_zero::JavaRef<jobject> j_profile_key);
+                      ProfileKey* profile_key);
 
   // Called to request that the DownloadManagerService return data about all
   // downloads in the user's history.
-  void GetAllDownloads(JNIEnv* env, jni_zero::JavaRef<jobject> j_profile_key);
+  void GetAllDownloads(JNIEnv* env, ProfileKey* profile_key);
 
   // Called to update the last access time associated with a download.
   void UpdateLastAccessTime(JNIEnv* env,
                             const std::string& download_guid,
-                            jni_zero::JavaRef<jobject> j_profile_key);
+                            ProfileKey* profile_key);
 
   // AllDownloadEventNotifier::Observer methods.
   void OnDownloadsInitialized(

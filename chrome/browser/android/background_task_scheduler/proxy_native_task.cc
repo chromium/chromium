@@ -55,13 +55,12 @@ ProxyNativeTask::ProxyNativeTask(
 ProxyNativeTask::~ProxyNativeTask() = default;
 
 void ProxyNativeTask::StartBackgroundTaskInReducedMode(JNIEnv* env,
-                                                       JavaRef<jobject> jkey) {
+                                                       ProfileKey* key) {
   if (!background_task_) {
     std::move(finish_callback_).Run(false);
     return;
   }
 
-  ProfileKey* key = ProfileKeyAndroid::FromProfileKeyAndroid(jkey);
   CHECK(key, base::NotFatalUntil::M161);
   background_task_->OnStartTaskInReducedMode(task_params_,
                                              std::move(finish_callback_), key);

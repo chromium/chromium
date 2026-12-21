@@ -118,7 +118,8 @@ public final class ProxyNativeTask extends NativeBackgroundTask {
                 @JniType("std::string") String extras,
                 Callback<Boolean> callback);
 
-        void startBackgroundTaskInReducedMode(JniPtr<NativeProxyNativeTask> self, ProfileKey key);
+        void startBackgroundTaskInReducedMode(
+                JniPtr<NativeProxyNativeTask> self, @JniType("ProfileKey*") ProfileKey key);
 
         void startBackgroundTaskWithFullBrowser(
                 JniPtr<NativeProxyNativeTask> self, @JniType("Profile*") Profile profile);

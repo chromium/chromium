@@ -3028,6 +3028,7 @@ if (_is_default_toolchain) {
       "//chrome/browser/preferences:jni_headers",
       "//chrome/browser/privacy:jni_headers",
       "//chrome/browser/profiles/android:jni_headers",
+      "//chrome/browser/profiles/android:profile_jni",
       "//chrome/browser/quick_delete:jni_headers",
       "//chrome/browser/search_engines/android:jni_headers",
       "//chrome/browser/segmentation_platform:client_util_jni_headers",

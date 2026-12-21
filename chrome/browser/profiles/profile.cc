@@ -216,7 +216,7 @@ Profile::OTRProfileID Profile::OTRProfileID::CreateUniqueForIncognitoCct() {
   return CreateUnique(kIncognitoCctOTRProfileIDPrefix);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JOtrProfileId>
 Profile::OTRProfileID::ConvertToJavaOTRProfileID(JNIEnv* env) const {
   return Java_OtrProfileId_Constructor(env, profile_id_);
 }
@@ -224,12 +224,12 @@ Profile::OTRProfileID::ConvertToJavaOTRProfileID(JNIEnv* env) const {
 // static
 Profile::OTRProfileID Profile::OTRProfileID::ConvertFromJavaOTRProfileID(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_otr_profile_id) {
+    jni_zero::JavaRef<JOtrProfileId> j_otr_profile_id) {
   return OTRProfileID(Java_OtrProfileId_getProfileId(env, j_otr_profile_id));
 }
 
 // static
-static jni_zero::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<JOtrProfileId>
 JNI_OtrProfileId_CreateUniqueOtrProfileId(
     JNIEnv* env,
     const std::string& profile_id_prefix) {
@@ -239,12 +239,12 @@ JNI_OtrProfileId_CreateUniqueOtrProfileId(
 }
 
 // static
-static jni_zero::ScopedJavaLocalRef<jobject> JNI_OtrProfileId_GetPrimaryId(
-    JNIEnv* env) {
+static jni_zero::ScopedJavaLocalRef<JOtrProfileId>
+JNI_OtrProfileId_GetPrimaryId(JNIEnv* env) {
   return Profile::OTRProfileID::PrimaryID().ConvertToJavaOTRProfileID(env);
 }
 
-static jni_zero::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<JOtrProfileId>
 JNI_OtrProfileId_CreateUniqueIncognitoCctId(JNIEnv* env) {
   return Profile::OTRProfileID::CreateUniqueForIncognitoCct()
       .ConvertToJavaOTRProfileID(env);
@@ -258,7 +258,7 @@ static bool JNI_OtrProfileId_IsIncognitoCctId(const std::string& profile_id) {
 Profile::OTRProfileID Profile::OTRProfileID::Deserialize(
     const std::string& value) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> j_otr_profile_id =
+  jni_zero::ScopedJavaLocalRef<JOtrProfileId> j_otr_profile_id =
       Java_OtrProfileId_deserializeWithoutVerify(env, value);
   return ConvertFromJavaOTRProfileID(env, j_otr_profile_id);
 }

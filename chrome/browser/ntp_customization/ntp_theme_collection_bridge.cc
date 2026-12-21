@@ -27,7 +27,7 @@ using jni_zero::ScopedJavaLocalRef;
 
 static jni_zero::JniUniquePtr<NtpThemeCollectionBridge>
 JNI_NtpThemeCollectionBridge_Init(JNIEnv* env,
-                                  JavaRef<jobject> j_profile,
+                                  JavaRef<JProfile> j_profile,
                                   JavaRef<jobject> j_java_obj) {
   Profile* profile = Profile::FromJavaObject(j_profile);
   return jni_zero::MakeUnique<NtpThemeCollectionBridge>(env, profile,

@@ -9,6 +9,7 @@
 #include "third_party/jni_zero/jni_zero.h"
 
 class Profile;
+class ProfileKey;
 
 // A task managing the background activity of the offline page prefetcher.
 class ProxyNativeTask {
@@ -23,8 +24,7 @@ class ProxyNativeTask {
 
   ~ProxyNativeTask();
 
-  void StartBackgroundTaskInReducedMode(JNIEnv* env,
-                                        jni_zero::JavaRef<jobject> jkey);
+  void StartBackgroundTaskInReducedMode(JNIEnv* env, ProfileKey* key);
 
   void StartBackgroundTaskWithFullBrowser(JNIEnv* env,
                                           Profile* profile);

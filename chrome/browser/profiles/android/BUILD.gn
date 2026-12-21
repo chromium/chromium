@@ -11,7 +11,15 @@ proto_java_library("profile_token_proto_java") {
 }
 
 android_library("java") {
-  public_deps = [ ":profile_token_proto_java" ]
+  # Depend on *_java instead of srcjar_deps so the two generate_jni targets do
+  # not emit duplicate org.jni_zero.GEN_JNI declarations into one compile.
+  # Exposed via public_deps so dependents (such as tests referencing ProfileJni
+  # or ProfileManagerJni) keep seeing the generated *Jni classes.
+  public_deps = [
+    ":jni_headers_java",
+    ":profile_jni_java",
+    ":profile_token_proto_java",
+  ]
 
   deps = [
     "//base:base_java",
@@ -28,7 +36,6 @@ android_library("java") {
     "//third_party/jni_zero:jni_zero_java",
   ]
 
-  srcjar_deps = [ ":jni_headers" ]
   sources = [
     "java/src/org/chromium/chrome/browser/profiles/OtrProfileId.java",
     "java/src/org/chromium/chrome/browser/profiles/PreNativeProfileKeyedMap.java",
@@ -48,10 +55,15 @@ android_library("java") {
   ]
 }
 
+# Kept separate from :jni_headers because profile.h includes
+# Profile_shared_jni.h across thousands of translation units.
+generate_jni("profile_jni") {
+  sources = [ "java/src/org/chromium/chrome/browser/profiles/Profile.java" ]
+}
+
 generate_jni("jni_headers") {
   sources = [
     "java/src/org/chromium/chrome/browser/profiles/OtrProfileId.java",
-    "java/src/org/chromium/chrome/browser/profiles/Profile.java",
     "java/src/org/chromium/chrome/browser/profiles/ProfileAttributesEntry.java",
     "java/src/org/chromium/chrome/browser/profiles/ProfileAttributesStorage.java",
     "java/src/org/chromium/chrome/browser/profiles/ProfileKey.java",

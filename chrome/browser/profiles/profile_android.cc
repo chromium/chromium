@@ -18,14 +18,14 @@
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
-#include "chrome/browser/profiles/android/jni_headers/Profile_jni.h"
+#include "chrome/browser/profiles/android/profile_jni/Profile_jni.h"
 
 using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
 
 // static
-Profile* Profile::FromJavaObject(JavaRef<jobject> obj) {
+Profile* Profile::FromJavaObject(JavaRef<JProfile> obj) {
   if (!obj) {
     return nullptr;
   }
@@ -46,7 +46,7 @@ void Profile::DestroyJavaObject() {
   }
 }
 
-ScopedJavaLocalRef<jobject> Profile::GetJavaObject() const {
+ScopedJavaLocalRef<JProfile> Profile::GetJavaObject() const {
   JNIEnv* env = AttachCurrentThread();
   if (!j_obj_) {
     CHECK_CURRENTLY_ON(content::BrowserThread::UI);
@@ -64,7 +64,7 @@ ScopedJavaLocalRef<jobject> Profile::GetJavaObject() const {
             static_cast<const Profile*>(&kUnusedProfile)) ==
         static_cast<const void*>(static_cast<const content::BrowserContext*>(
             static_cast<const Profile*>(&kUnusedProfile))));
-    ScopedJavaLocalRef<jobject> j_otr_profile_id =
+    ScopedJavaLocalRef<JOtrProfileId> j_otr_profile_id =
         otr_profile_id_.has_value()
             ? otr_profile_id_->ConvertToJavaOTRProfileID(env)
             : nullptr;
@@ -75,11 +75,12 @@ ScopedJavaLocalRef<jobject> Profile::GetJavaObject() const {
       Java_Profile_onProfileWillBeDestroyed(env, j_obj_);
     }
   }
-  return ScopedJavaLocalRef<jobject>(env, j_obj_);
+  return ScopedJavaLocalRef<JProfile>(env, j_obj_);
 }
 
-static ScopedJavaLocalRef<jobject> JNI_Profile_GetOriginalProfile(JNIEnv* env,
-                                                                  int64_t ptr) {
+static ScopedJavaLocalRef<JProfile> JNI_Profile_GetOriginalProfile(
+    JNIEnv* env,
+    int64_t ptr) {
   Profile* self = reinterpret_cast<Profile*>(ptr);
   Profile* original_profile = self->GetOriginalProfile();
   CHECK(original_profile, base::NotFatalUntil::M162);
@@ -96,10 +97,10 @@ static bool JNI_Profile_IsInitialProfile(JNIEnv* env, int64_t ptr) {
   return self->GetBaseName().value() == chrome::kInitialProfile;
 }
 
-static ScopedJavaLocalRef<jobject> JNI_Profile_GetOffTheRecordProfile(
+static ScopedJavaLocalRef<JProfile> JNI_Profile_GetOffTheRecordProfile(
     JNIEnv* env,
     int64_t ptr,
-    JavaRef<jobject> j_otr_profile_id,
+    JavaRef<JOtrProfileId> j_otr_profile_id,
     const bool j_create_if_needed) {
   Profile* self = reinterpret_cast<Profile*>(ptr);
   Profile::OTRProfileID otr_profile_id =
@@ -113,7 +114,7 @@ static ScopedJavaLocalRef<jobject> JNI_Profile_GetOffTheRecordProfile(
   return otr_profile->GetJavaObject();
 }
 
-static ScopedJavaLocalRef<jobject> JNI_Profile_GetPrimaryOtrProfile(
+static ScopedJavaLocalRef<JProfile> JNI_Profile_GetPrimaryOtrProfile(
     JNIEnv* env,
     int64_t ptr,
     const bool j_create_if_needed) {
@@ -129,7 +130,7 @@ static ScopedJavaLocalRef<jobject> JNI_Profile_GetPrimaryOtrProfile(
 static bool JNI_Profile_HasOffTheRecordProfile(
     JNIEnv* env,
     int64_t ptr,
-    JavaRef<jobject> j_otr_profile_id) {
+    JavaRef<JOtrProfileId> j_otr_profile_id) {
   Profile* self = reinterpret_cast<Profile*>(ptr);
   Profile::OTRProfileID otr_profile_id =
       Profile::OTRProfileID::ConvertFromJavaOTRProfileID(env, j_otr_profile_id);
@@ -141,8 +142,8 @@ static bool JNI_Profile_HasPrimaryOtrProfile(JNIEnv* env, int64_t ptr) {
   return self->HasPrimaryOTRProfile();
 }
 
-static ScopedJavaLocalRef<jobject> JNI_Profile_GetProfileKey(JNIEnv* env,
-                                                             int64_t ptr) {
+static ScopedJavaLocalRef<JProfileKey> JNI_Profile_GetProfileKey(JNIEnv* env,
+                                                                 int64_t ptr) {
   Profile* self = reinterpret_cast<Profile*>(ptr);
   ProfileKeyAndroid* profile_key =
       self->GetProfileKey()->GetProfileKeyAndroid();
@@ -160,7 +161,7 @@ static void JNI_Profile_Wipe(JNIEnv* env, int64_t ptr) {
   self->Wipe();
 }
 
-static ScopedJavaLocalRef<jobject> JNI_Profile_FromWebContents(
+static ScopedJavaLocalRef<JProfile> JNI_Profile_FromWebContents(
     JNIEnv* env,
     JavaRef<JWebContents> jweb_contents) {
   auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);

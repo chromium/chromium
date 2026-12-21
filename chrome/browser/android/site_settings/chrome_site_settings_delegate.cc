@@ -20,7 +20,7 @@
 static std::vector<std::string>
 JNI_ChromeSiteSettingsDelegate_GetOriginsWithFileSystemAccessGrants(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_profile) {
+    jni_zero::JavaRef<JProfile> j_profile) {
   Profile* profile = Profile::FromJavaObject(j_profile);
   std::vector<std::string> result;
   auto* context =
@@ -36,7 +36,7 @@ JNI_ChromeSiteSettingsDelegate_GetOriginsWithFileSystemAccessGrants(
 
 static std::vector<std::vector<std::string>>
 JNI_ChromeSiteSettingsDelegate_GetFileSystemAccessGrants(
-    jni_zero::JavaRef<jobject> j_profile,
+    jni_zero::JavaRef<JProfile> j_profile,
     const std::string& origin) {
   Profile* profile = Profile::FromJavaObject(j_profile);
   std::vector<std::string> paths;
@@ -77,7 +77,7 @@ JNI_ChromeSiteSettingsDelegate_GetFileSystemAccessGrants(
 
 static void JNI_ChromeSiteSettingsDelegate_RevokeFileSystemAccessGrant(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_profile,
+    jni_zero::JavaRef<JProfile> j_profile,
     const std::string& origin,
     const std::string& file) {
   Profile* profile = Profile::FromJavaObject(j_profile);

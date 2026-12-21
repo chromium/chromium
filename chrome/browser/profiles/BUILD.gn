@@ -179,6 +179,7 @@ source_set("misc") {
       "//chrome/browser/flags:flags_android",
       "//chrome/browser/preferences:android",
       "//chrome/browser/profiles/android:jni_headers",
+      "//chrome/browser/profiles/android:profile_jni",
       "//chrome/common:constants",
       "//content/public/browser",
       "//skia",
@@ -466,7 +467,8 @@ source_set("profile") {
     ]
   }
   if (is_android) {
-    public_deps += [ "//chrome/browser/profiles/android:jni_headers" ]
+    public_deps += [ "//chrome/browser/profiles/android:profile_jni" ]
+    deps += [ "//chrome/browser/profiles/android:jni_headers" ]
   }
 }
 

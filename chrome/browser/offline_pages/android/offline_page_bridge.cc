@@ -222,7 +222,7 @@ static bool JNI_OfflinePageBridge_CanSavePage(const GURL& url) {
 static ScopedJavaLocalRef<jobject>
 JNI_OfflinePageBridge_GetOfflinePageBridgeForProfileKey(
     JNIEnv* env,
-    JavaRef<jobject> j_profile_key) {
+    JavaRef<JProfileKey> j_profile_key) {
   ProfileKey* profile_key =
       ProfileKeyAndroid::FromProfileKeyAndroid(j_profile_key);
 

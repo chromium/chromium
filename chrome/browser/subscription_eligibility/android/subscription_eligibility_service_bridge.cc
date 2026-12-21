@@ -20,7 +20,7 @@ namespace subscription_eligibility {
 int64_t JNI_SubscriptionEligibilityService_CreateBridge(
     JNIEnv* env,
     JavaRef<jobject> j_caller,
-    JavaRef<jobject> j_profile) {
+    JavaRef<JProfile> j_profile) {
   Profile* profile = Profile::FromJavaObject(j_profile);
   SubscriptionEligibilityService* service =
       SubscriptionEligibilityServiceFactory::GetForProfile(profile);

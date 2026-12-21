@@ -18,7 +18,7 @@ using jni_zero::ScopedJavaLocalRef;
 
 ProfileKeyAndroid::ProfileKeyAndroid(ProfileKey* key) : key_(key) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> jkey = Java_ProfileKey_create(
+  ScopedJavaLocalRef<JProfileKey> jkey = Java_ProfileKey_create(
       env, reinterpret_cast<intptr_t>(this),
       reinterpret_cast<intptr_t>(static_cast<SimpleFactoryKey*>(key_)));
   obj_.Reset(env, jkey);
@@ -29,7 +29,7 @@ ProfileKeyAndroid::~ProfileKeyAndroid() {
 }
 
 // static
-ProfileKey* ProfileKeyAndroid::FromProfileKeyAndroid(JavaRef<jobject> obj) {
+ProfileKey* ProfileKeyAndroid::FromProfileKeyAndroid(JavaRef<JProfileKey> obj) {
   if (obj.is_null())
     return nullptr;
 
@@ -40,7 +40,7 @@ ProfileKey* ProfileKeyAndroid::FromProfileKeyAndroid(JavaRef<jobject> obj) {
   return profile_key_android->key_;
 }
 
-ScopedJavaLocalRef<jobject> ProfileKeyAndroid::GetOriginalKey(JNIEnv* env) {
+ScopedJavaLocalRef<JProfileKey> ProfileKeyAndroid::GetOriginalKey(JNIEnv* env) {
   ProfileKeyAndroid* original_key =
       key_->GetOriginalKey()->GetProfileKeyAndroid();
   CHECK(original_key, base::NotFatalUntil::M162);
@@ -51,8 +51,8 @@ bool ProfileKeyAndroid::IsOffTheRecord(JNIEnv* env) {
   return key_->IsOffTheRecord();
 }
 
-ScopedJavaLocalRef<jobject> ProfileKeyAndroid::GetJavaObject() {
-  return ScopedJavaLocalRef<jobject>(obj_);
+ScopedJavaLocalRef<JProfileKey> ProfileKeyAndroid::GetJavaObject() {
+  return ScopedJavaLocalRef<JProfileKey>(obj_);
 }
 
 DEFINE_JNI(ProfileKey)

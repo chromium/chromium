@@ -23,7 +23,7 @@ using jni_zero::JavaRef;
 namespace download {
 namespace android {
 
-BackgroundDownloadService* GetDownloadService(JavaRef<jobject> jkey) {
+BackgroundDownloadService* GetDownloadService(JavaRef<JProfileKey> jkey) {
   ProfileKey* key = ProfileKeyAndroid::FromProfileKeyAndroid(jkey);
   CHECK(key, base::NotFatalUntil::M161);
   return BackgroundDownloadServiceFactory::GetForKey(key);
@@ -60,7 +60,7 @@ void RunTaskNotifyCallback(
 // static
 static void JNI_DownloadBackgroundTask_StartBackgroundTask(
     JNIEnv* env,
-    JavaRef<jobject> jkey,
+    JavaRef<JProfileKey> jkey,
     int32_t task_type,
     JavaRef<jobject> j_callback_wrapper) {
   jni_zero::ScopedJavaGlobalRef<jobject> j_callback =
@@ -87,9 +87,10 @@ static void JNI_DownloadBackgroundTask_StartBackgroundTask(
 }
 
 // static
-static bool JNI_DownloadBackgroundTask_StopBackgroundTask(JNIEnv* env,
-                                                          JavaRef<jobject> jkey,
-                                                          int32_t task_type) {
+static bool JNI_DownloadBackgroundTask_StopBackgroundTask(
+    JNIEnv* env,
+    JavaRef<JProfileKey> jkey,
+    int32_t task_type) {
   auto type = static_cast<DownloadTaskType>(task_type);
   switch (type) {
     case DownloadTaskType::DOWNLOAD_AUTO_RESUMPTION_TASK:
