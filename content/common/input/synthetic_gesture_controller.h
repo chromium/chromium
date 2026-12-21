@@ -38,6 +38,11 @@ class CONTENT_EXPORT SyntheticGestureController {
     virtual bool HasGestureStopped() = 0;
 
     virtual bool IsHidden() const = 0;
+
+    // Returns whether the delegate is ready to accept synthetic gesture input
+    // events (e.g. its browser InputRouter is active and not holding input
+    // during post-navigation paint-holding).
+    virtual bool IsReadyForSyntheticGestures() = 0;
   };
   SyntheticGestureController(
       Delegate* delegate,
@@ -177,8 +182,9 @@ class CONTENT_EXPORT SyntheticGestureController {
   bool renderer_known_to_be_initialized_ = false;
 
   // Set when StartGesture was called but had to be deferred due to the
-  // RenderWidgetHost being hidden. Deferred gestures will be started when the
-  // widget becomes visible via StartIfNeeded().
+  // RenderWidgetHost being hidden or its InputRouter not yet being active.
+  // Deferred gestures will be started via StartIfNeeded() once the widget is
+  // visible and ready for input.
   bool deferred_start_ = false;
 
   base::TimeTicks event_timebase_;

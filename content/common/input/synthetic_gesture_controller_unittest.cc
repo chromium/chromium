@@ -802,10 +802,21 @@ class DummySyntheticGestureControllerDelegate
 
   ~DummySyntheticGestureControllerDelegate() override = default;
 
+  void SetHidden(bool hidden) { is_hidden_ = hidden; }
+  void SetReadyForSyntheticGestures(bool ready) {
+    ready_for_synthetic_gestures_ = ready;
+  }
+
  private:
   // SyntheticGestureController::Delegate:
   bool HasGestureStopped() override { return true; }
-  bool IsHidden() const override { return false; }
+  bool IsHidden() const override { return is_hidden_; }
+  bool IsReadyForSyntheticGestures() override {
+    return ready_for_synthetic_gestures_;
+  }
+
+  bool is_hidden_ = false;
+  bool ready_for_synthetic_gestures_ = true;
 };
 
 }  // namespace
@@ -2368,6 +2379,120 @@ TEST_F(SyntheticGestureControllerTest, WaitForRendererInitialization) {
     EXPECT_FALSE(target->HasOutstandingAck());
     EXPECT_TRUE(DispatchTimerRunning());
   }
+}
+
+// Ensure that if the renderer ACK arrives before the InputRouter becomes
+// active (e.g. during post-navigation paint-holding), gesture start is
+// deferred until StartIfNeeded() is called once the InputRouter is active.
+TEST_F(SyntheticGestureControllerTest, WaitForInputRouterActive) {
+  CreateControllerAndTarget<MockSyntheticGestureTargetManualAck>();
+  delegate_.SetReadyForSyntheticGestures(false);
+
+  auto* target = static_cast<MockSyntheticGestureTargetManualAck*>(target_);
+
+  SyntheticTapGestureParams params;
+  params.gesture_source_type = content::mojom::GestureSourceType::kTouchInput;
+  params.duration_ms = 123;
+  params.position.SetPoint(87, -124);
+
+  auto gesture = std::make_unique<SyntheticTapGesture>(params);
+  QueueSyntheticGesture(std::move(gesture));
+
+  // Wait for renderer initialization first.
+  EXPECT_TRUE(target->HasOutstandingAck());
+  EXPECT_FALSE(DispatchTimerRunning());
+
+  // Renderer ACK arrives while InputRouter is still inactive: start must stay
+  // deferred.
+  target->InvokeAck();
+  EXPECT_FALSE(target->HasOutstandingAck());
+  EXPECT_FALSE(DispatchTimerRunning());
+
+  // Spurious StartIfNeeded() while still inactive keeps start deferred.
+  controller_->StartIfNeeded();
+  EXPECT_FALSE(DispatchTimerRunning());
+
+  // Once the InputRouter becomes active, StartIfNeeded() starts the timer.
+  delegate_.SetReadyForSyntheticGestures(true);
+  controller_->StartIfNeeded();
+  EXPECT_TRUE(DispatchTimerRunning());
+
+  target->SetManuallyAck(false);
+  FlushInputUntilComplete();
+  EXPECT_EQ(1, num_success_);
+  EXPECT_EQ(0, num_failure_);
+}
+
+// Ensure that DevTools gestures on a hidden widget are not deferred when the
+// InputRouter is inactive, since a hidden widget does not produce frames to
+// activate the router.
+TEST_F(SyntheticGestureControllerTest, HiddenDevToolsGestureNotDeferred) {
+  CreateControllerAndTarget<MockSyntheticGestureTargetManualAck>();
+  delegate_.SetHidden(true);
+  delegate_.SetReadyForSyntheticGestures(false);
+
+  auto* target = static_cast<MockSyntheticGestureTargetManualAck*>(target_);
+
+  SyntheticTapGestureParams params;
+  params.gesture_source_type = content::mojom::GestureSourceType::kTouchInput;
+  params.duration_ms = 123;
+  params.position.SetPoint(87, -124);
+  params.from_devtools_debugger = true;
+
+  auto gesture = std::make_unique<SyntheticTapGesture>(params);
+  QueueSyntheticGesture(std::move(gesture));
+
+  EXPECT_TRUE(target->HasOutstandingAck());
+  EXPECT_FALSE(DispatchTimerRunning());
+
+  // Once the renderer ACKs initialization, the hidden DevTools gesture starts
+  // immediately even though the InputRouter is inactive.
+  target->InvokeAck();
+  EXPECT_FALSE(target->HasOutstandingAck());
+  EXPECT_TRUE(DispatchTimerRunning());
+
+  target->SetManuallyAck(false);
+  FlushInputUntilComplete();
+  EXPECT_EQ(1, num_success_);
+  EXPECT_EQ(0, num_failure_);
+}
+
+// Ensure that non-DevTools gestures started while hidden and inactive remain
+// deferred until the widget is both visible and ready for synthetic gestures.
+TEST_F(SyntheticGestureControllerTest,
+       HiddenGestureWaitsForVisibleAndInputRouterActive) {
+  CreateControllerAndTarget<MockSyntheticGestureTargetManualAck>();
+  delegate_.SetHidden(true);
+  delegate_.SetReadyForSyntheticGestures(false);
+
+  auto* target = static_cast<MockSyntheticGestureTargetManualAck*>(target_);
+
+  SyntheticTapGestureParams params;
+  params.gesture_source_type = content::mojom::GestureSourceType::kTouchInput;
+  params.duration_ms = 123;
+  params.position.SetPoint(87, -124);
+
+  auto gesture = std::make_unique<SyntheticTapGesture>(params);
+  QueueSyntheticGesture(std::move(gesture));
+
+  EXPECT_TRUE(target->HasOutstandingAck());
+  target->InvokeAck();
+  EXPECT_FALSE(DispatchTimerRunning());
+
+  // Becoming visible while still inactive keeps start deferred.
+  delegate_.SetHidden(false);
+  controller_->StartIfNeeded();
+  EXPECT_FALSE(DispatchTimerRunning());
+
+  // Becoming active starts the deferred gesture.
+  delegate_.SetReadyForSyntheticGestures(true);
+  controller_->StartIfNeeded();
+  EXPECT_TRUE(DispatchTimerRunning());
+
+  target->SetManuallyAck(false);
+  FlushInputUntilComplete();
+  EXPECT_EQ(1, num_success_);
+  EXPECT_EQ(0, num_failure_);
 }
 
 }  // namespace content

@@ -226,11 +226,16 @@ void SyntheticGestureController::StartGesture() {
     return;
   }
 
-  if (IsHiddenAndNeedsVisible()) {
-    // If the gesture is started while the host is hidden, wait until the host
-    // becomes visible.  Once the gesture is running, hiding the host will
-    // abort the gesture but starting one while hidden will queue it so that
-    // tests don't race with the visibility signal.
+  if (IsHiddenAndNeedsVisible() ||
+      (!delegate_->IsHidden() && !delegate_->IsReadyForSyntheticGestures())) {
+    // If the gesture is started while the host is hidden (and needs to be
+    // visible) or while visible before the InputRouter becomes active (e.g.
+    // during post-navigation paint-holding), wait until the host is visible
+    // and ready for input. Hidden DevTools gestures are not deferred because a
+    // hidden widget does not produce frames to activate the router. Once the
+    // gesture is running, hiding the host will abort it, but starting one
+    // while hidden or before input is active will queue it so that tests don't
+    // race with visibility or paint-holding signals.
     deferred_start_ = true;
     return;
   }

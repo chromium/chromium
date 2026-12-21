@@ -877,6 +877,7 @@ class CONTENT_EXPORT RenderWidgetHostImpl
 
   // SyntheticGestureController::Delegate overrides.
   bool HasGestureStopped() override;
+  bool IsReadyForSyntheticGestures() override;
 
   // SyntheticGestureController::Delegate, RenderInputRouterDelegate overrides.
   // Both of these classes declare this as pure virtual, ensuring that any class

@@ -4145,6 +4145,12 @@ void RenderWidgetHostImpl::OnUnconfirmedTapConvertedToTap() {
 }
 
 void RenderWidgetHostImpl::OnInputRouterActive() {
+  if (synthetic_gesture_controller_) {
+    // Synthetic gestures queued while the browser InputRouter was inactive
+    // (e.g. during post-navigation paint-holding) are deferred until it
+    // becomes active.
+    synthetic_gesture_controller_->StartIfNeeded();
+  }
   MaybeNotifyReadyForInput();
 }
 
@@ -4875,6 +4881,16 @@ bool RenderWidgetHostImpl::HasGestureStopped() {
   }
 
   return true;
+}
+
+bool RenderWidgetHostImpl::IsReadyForSyntheticGestures() {
+  // Synthetic gestures are dispatched through the browser InputRouter only;
+  // they are never transferred to Viz (e.g. Android synthetic touch events
+  // use TOOL_TYPE_UNKNOWN and are rejected by InputTransferHandlerAndroid).
+  // Checking only the browser InputRouter avoids depending on Viz's
+  // activation signal on Android 16+ with InputOnViz. An inactive browser
+  // router drops events; see RenderInputRouter::FilterInputEvent().
+  return input_router()->IsActive();
 }
 
 bool RenderWidgetHostImpl::IsHidden() const {
