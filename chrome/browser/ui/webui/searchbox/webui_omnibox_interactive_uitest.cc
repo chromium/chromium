@@ -121,8 +121,10 @@ const DeepQuery kAimSubmit = {"omnibox-aim-app", "#composebox",
                               "cr-composebox-submit", "#submitContainer"};
 const DeepQuery kComposeboxMatch1 = {"omnibox-aim-app", "#composebox",
                                      "#matches", "#match1", "#textContainer"};
+// Target `#carousel` explicitly because `#composebox` also contains a hidden
+// `#voiceSearchCarousel` element earlier in its shadow DOM.
 const DeepQuery kComposeboxFileThumbnail = {"omnibox-aim-app", "#composebox",
-                                            "cr-composebox-file-carousel",
+                                            "#carousel",
                                             "cr-composebox-file-thumbnail"};
 }  // namespace
 
