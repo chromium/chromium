@@ -2914,6 +2914,78 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLoadingContentTest,
 }
 
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLoadingContentTest,
+                       CloseCancelsPendingLoadingEntry) {
+  Init();
+  coordinator()->Show(loaded_content_entry1()->key().id());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return GetSidePanel()->state() == SidePanel::State::kOpen; }));
+
+  // Start loading a replacement entry while the panel is open.
+  coordinator()->Show(loading_content_entry1()->key().id());
+  ASSERT_EQ(coordinator()->GetLoadingEntryForTesting(),
+            loading_content_entry1());
+  SidePanelContentProxy* loading_content_proxy =
+      SidePanelUtil::GetSidePanelContentProxy(
+          loading_content_entry1()->CachedView().get());
+  ASSERT_FALSE(loading_content_proxy->IsAvailable());
+
+  // Closing the panel cancels the pending load immediately.
+  coordinator()->Close();
+  EXPECT_EQ(GetSidePanel()->state(), SidePanel::State::kClosing);
+  EXPECT_EQ(coordinator()->GetLoadingEntryForTesting(), nullptr);
+
+  // Making the cancelled entry available during the close animation does not
+  // swap it in or reopen the panel.
+  loading_content_proxy->SetAvailable(true);
+  EXPECT_EQ(GetSidePanel()->state(), SidePanel::State::kClosing);
+  EXPECT_FALSE(
+      coordinator()->IsSidePanelEntryShowing(loading_content_entry1()->key()));
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return GetSidePanel()->state() == SidePanel::State::kClosed; }));
+  EXPECT_FALSE(GetSidePanel()->GetVisible());
+  EXPECT_FALSE(coordinator()->IsSidePanelShowing());
+  EXPECT_EQ(coordinator()->GetLoadingEntryForTesting(), nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLoadingContentTest,
+                       CloseWhileClosingCancelsPendingLoadingEntry) {
+  Init();
+  coordinator()->Show(loaded_content_entry1()->key().id());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return GetSidePanel()->state() == SidePanel::State::kOpen; }));
+
+  // Start closing the panel, then start loading a replacement entry while the
+  // close animation is in progress.
+  coordinator()->Close();
+  ASSERT_EQ(GetSidePanel()->state(), SidePanel::State::kClosing);
+  coordinator()->Show(loading_content_entry1()->key().id());
+  ASSERT_EQ(coordinator()->GetLoadingEntryForTesting(),
+            loading_content_entry1());
+  SidePanelContentProxy* loading_content_proxy =
+      SidePanelUtil::GetSidePanelContentProxy(
+          loading_content_entry1()->CachedView().get());
+  ASSERT_FALSE(loading_content_proxy->IsAvailable());
+
+  // Calling Close() again without suppressing animations still cancels the
+  // pending load.
+  coordinator()->Close();
+  EXPECT_EQ(GetSidePanel()->state(), SidePanel::State::kClosing);
+  EXPECT_EQ(coordinator()->GetLoadingEntryForTesting(), nullptr);
+
+  loading_content_proxy->SetAvailable(true);
+  EXPECT_EQ(GetSidePanel()->state(), SidePanel::State::kClosing);
+  EXPECT_FALSE(
+      coordinator()->IsSidePanelEntryShowing(loading_content_entry1()->key()));
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return GetSidePanel()->state() == SidePanel::State::kClosed; }));
+  EXPECT_FALSE(GetSidePanel()->GetVisible());
+  EXPECT_FALSE(coordinator()->IsSidePanelShowing());
+  EXPECT_EQ(coordinator()->GetLoadingEntryForTesting(), nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorLoadingContentTest,
                        OverrideAndResetContentsWidthDuringContentLoad) {
   Init();
   BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());

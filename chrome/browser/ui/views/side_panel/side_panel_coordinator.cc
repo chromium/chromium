@@ -242,8 +242,15 @@ void SidePanelCoordinator::CloseInternal(SidePanelEntryHideReason reason,
                                          bool restore_focus_to_contents) {
   AssertReentrancyAllowed();
   SidePanel* const side_panel = GetSidePanel();
-  if (!IsSidePanelShowing() ||
-      (!suppress_animations && side_panel->IsClosing())) {
+  if (!IsSidePanelShowing()) {
+    return;
+  }
+
+  // Cancel any pending replacement load so it cannot reopen the panel during a
+  // close animation or stay stuck after cached views are cleared.
+  waiter()->ResetLoadingEntryIfNecessary();
+
+  if (!suppress_animations && side_panel->IsClosing()) {
     return;
   }
 
@@ -520,6 +527,7 @@ void SidePanelCoordinator::OnViewVisibilityChanged(views::View* observed_view,
     contextual_registry->ResetActiveEntry();
   }
   SidePanelRegistry::From(browser())->ResetActiveEntry();
+  waiter()->ResetLoadingEntryIfNecessary();
   ClearCachedEntryViews();
 
   auto* content_wrapper = side_panel->GetContentParentView();
