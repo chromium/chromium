@@ -6,7 +6,6 @@ import("//build/config/cast.gni")
 import("//build/config/chrome_build.gni")
 import("//build/config/chromeos/args.gni")
 import("//build/config/profiling/profiling.gni")
-import("//build/toolchain/cc_wrapper.gni")
 import("//build/toolchain/toolchain.gni")
 
 declare_args() {
@@ -493,42 +492,30 @@ if ((is_apple || is_win) && (is_asan || is_ubsan_any)) {
 # template should be instantiated with a `foo_bar`, and the hyphenated
 # `foo-bar` should be passed via the `sanitizer` argument.
 #
-# This takes four arguments:
+# This takes three arguments:
 # *   [required] `sanitizer`, which corresponds to the hyphenated
 #     sanitizer name passed to `-fsanitize=`.
 # *   [optional] `condition`, which gates the sanitizer in addition to
-#     the built-in conditions below.
+#     the two built-in conditions above.
 # *   [optional] `cflags`, should you want any extra ones.
-# *   [optional] `ignorelist`, a GN file path to a sanitizer ignorelist
-#     passed to `-fsanitize-ignorelist=`. Ignored if empty.
 template("ubsan_hardening") {
   config("sanitize_${target_name}") {
     # When the config isn't activated (e.g. `is_ubsan = true`), the
-    # optional args will never be evaluated and GN will error out. Mark
-    # them potentially unused to suppress this.
+    # `sanitizer` and `cflags` args will never be evaluated and GN will
+    # error out. Mark them potentially unused to suppress this.
     not_needed(invoker,
                [
                  "sanitizer",
                  "cflags",
-                 "ignorelist",
                ])
-
-    _has_ignorelist = defined(invoker.ignorelist) && invoker.ignorelist != ""
 
     # The target sanitizer is built when
     # *   the build is not already UBSan, which should be a superset of
     #     any single sanitizer we could use here,
     # *   the build is not for Wasm, which doesn't recognize any of
-    #     these sanitizer flags (see https://crrev.com/c/7911761),
-    # *   the build is Clang, which provides the UBSan instrumentation,
-    #     and
-    # *   if an ignorelist is provided and the build is not using Icecc.
-    #     Icecc does not distribute `-fsanitize-ignorelist=` files to
-    #     remote compile nodes (https://crbug.com/457303640), and
-    #     silently dropping the ignorelist would leave suppressed traps
-    #     active.
-    _condition = !is_ubsan && !is_wasm && is_clang &&
-                 !(_has_ignorelist && cc_wrapper == "icecc")
+    #     these sanitizer flags (see https://crrev.com/c/7911761), and
+    # *   the build is Clang, which provides the UBSan instrumentation.
+    _condition = !is_ubsan && !is_wasm && is_clang
     if (defined(invoker.condition)) {
       _condition = invoker.condition && _condition
     }
@@ -545,11 +532,6 @@ template("ubsan_hardening") {
         # just because we built support for a specific sanitizer.
         "-fsanitize-ignore-for-ubsan-feature=${invoker.sanitizer}",
       ]
-      if (_has_ignorelist) {
-        inputs = [ invoker.ignorelist ]
-        _ignorelist_path = rebase_path(invoker.ignorelist, root_build_dir)
-        cflags += [ "-fsanitize-ignorelist=${_ignorelist_path}" ]
-      }
       if (defined(invoker.cflags)) {
         cflags += invoker.cflags
       }
