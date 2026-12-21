@@ -844,6 +844,20 @@ base::Value EvalJsValue(content::WebContents* contents,
   return result.is_ok() ? std::move(result).TakeValue() : base::Value();
 }
 
+// Asserts that the overview page shows the sections for a New Tab Page. It
+// does for any tab for now: the Android side panel does not report the tab's
+// URL to the page, which then assumes a New Tab Page.
+void AssertShowsNewTabPageSections(content::WebContents* contents) {
+  ASSERT_EQ(true, content::EvalJs(contents, R"(
+      (async () => {
+        const app = document.querySelector('customize-chrome-app');
+        await app.updateComplete;
+        return !!app.shadowRoot.querySelector('#shortcuts');
+      })())"))
+      << "No Shortcuts section. If the page now knows the tab's URL, show "
+         "Customize Chrome for a New Tab Page instead.";
+}
+
 }  // namespace
 
 // Parameterized on whether the refresh is enabled.
@@ -932,6 +946,39 @@ IN_PROC_BROWSER_TEST_P(CustomizeChromeRefreshAndroidBrowserTest,
                   .Set("themesCard", card)
                   .Set("separator", refresh_enabled() ? "none" : "block")
                   .Set("prefersDark", dark_mode)));
+    }
+
+    {
+      // With the refresh, the theme card sits directly under the side panel
+      // header without the "Appearance" heading, and the other section
+      // headings use the text color of native Android section headers.
+      SCOPED_TRACE("section_headings");
+      ASSERT_NO_FATAL_FAILURE(AssertShowsNewTabPageSections(contents));
+      // With the refresh, like preference_category_text_color_contained.
+      const SkColor heading_color =
+          refresh_enabled()
+              ? colors.GetColor(ui::kColorSysOnSurfaceVariant)
+              : colors.GetColor(kColorSidePanelCardPrimaryForeground);
+      EXPECT_THAT(
+          EvalJsValue(contents, R"(
+                  (() => {
+                    const root = document.querySelector('customize-chrome-app')
+                                     .shadowRoot;
+                    const titles = root.querySelectorAll(
+                        '.section:not(#appearance) > sp-heading > ' +
+                        '[slot=heading]');
+                    return {
+                      appearanceHeadingShown: getComputedStyle(
+                          root.querySelector('#appearance > sp-heading'))
+                              .display !== 'none',
+                      otherHeadingColors: [...new Set([...titles].map(
+                          (title) => getComputedStyle(title).color))].join(),
+                    };
+                  })())"),
+          base::test::DictionaryHasValues(
+              base::DictValue()
+                  .Set("appearanceHeadingShown", !refresh_enabled())
+                  .Set("otherHeadingColors", ToCssColor(heading_color))));
     }
 
     // Closes Customize Chrome, so that it opens again in the next color mode.

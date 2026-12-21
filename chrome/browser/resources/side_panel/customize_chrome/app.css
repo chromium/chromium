@@ -213,5 +213,17 @@ customize-chrome-appearance {
   .sp-cards-separator {
     display: none;
   }
+
+  /* The theme card sits directly under the side panel header. */
+  #appearance > sp-heading {
+    display: none;
+  }
+
+  /* Section headings use the text color of native Android section headers
+   * above contained lists (preference_category_text_color_contained). Their
+   * size and weight already match TextAppearance.TextMediumThick. */
+  .section > sp-heading > [slot=heading] {
+    color: var(--color-sys-on-surface-variant);
+  }
 }
 </if>
