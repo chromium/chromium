@@ -13,6 +13,7 @@ import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
@@ -193,6 +194,8 @@ public class WebApkIntegrationTest {
     private static final String SHARE_ACTIVITY = "org.chromium.webapk.shell_apk.ShareActivity0";
     private static final String LAUNCHER_ACTIVITY =
             "org.chromium.webapk.shell_apk.h2o.H2OTransparentLauncherActivity";
+    private static final String SPLASH_ACTIVITY =
+            "org.chromium.webapk.shell_apk.h2o.SplashActivity";
     private static final String SUPPORT_PACKAGE = "org.chromium.chrome.tests.support";
     private static final String LAUNCH_ACTIVITY = SUPPORT_PACKAGE + ".TestCrossUidLaunchActivity";
 
@@ -1173,6 +1176,20 @@ public class WebApkIntegrationTest {
     @Features.EnableFeatures("ShareTargetWaitForServiceWorker:timeout/50ms")
     public void testCrossUidWarmStartShare() throws Exception {
         Context context = ApplicationProvider.getApplicationContext();
+        ActivityInfo splashInfo =
+                context.getPackageManager()
+                        .getActivityInfo(new ComponentName(WEBAPK_PACKAGE, SPLASH_ACTIVITY), 0);
+        int expectedConfigChanges =
+                ActivityInfo.CONFIG_ORIENTATION
+                        | ActivityInfo.CONFIG_SCREEN_SIZE
+                        | ActivityInfo.CONFIG_SCREEN_LAYOUT
+                        | ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE;
+        Assert.assertEquals(
+                "SplashActivity must handle orientation and screen-size changes in place"
+                        + " (crbug.com/598254295)",
+                expectedConfigChanges,
+                splashInfo.configChanges & expectedConfigChanges);
+
         String initialUrl = WEBAPK_ORIGIN + "/defaultresponse";
 
         Intent viewIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(initialUrl));
@@ -1226,11 +1243,7 @@ public class WebApkIntegrationTest {
         Context context = ApplicationProvider.getApplicationContext();
         Assert.assertFalse(
                 context.getPackageManager()
-                        .getActivityInfo(
-                                new ComponentName(
-                                        WEBAPK_PACKAGE,
-                                        "org.chromium.webapk.shell_apk.h2o.SplashActivity"),
-                                0)
+                        .getActivityInfo(new ComponentName(WEBAPK_PACKAGE, SPLASH_ACTIVITY), 0)
                         .exported);
         String deepLinkUrl = WEBAPK_ORIGIN + "/defaultresponse";
 

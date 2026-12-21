@@ -89,9 +89,13 @@ found in the LICENSE file.
             </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
+        <!-- Handle orientation and size changes in place so a warm-start
+             singleTask launch does not destroy and recreate SplashActivity
+             after the host browser changes orientation (crbug.com/598254295). -->
         <activity android:name="org.chromium.webapk.shell_apk.h2o.SplashActivity"
                   android:theme="@style/SplashTheme"
                   android:screenOrientation="{{{android_orientation}}}"
+                  android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
                   android:launchMode="singleTask"
                   android:exported="false">
         </activity>
