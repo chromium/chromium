@@ -29,7 +29,6 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 
-import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -385,7 +384,7 @@ public class AppHeaderCoordinatorUnitTest {
         assertTrue(
                 "Window focus state is not correctly set.",
                 mAppHeaderCoordinator.isInUnfocusedDesktopWindow());
-        Assert.assertFalse(mAppHeaderCoordinator.getTopResumedActivitySupplierForTesting().get());
+        assertFalse(mAppHeaderCoordinator.getTopResumedActivitySupplierForTesting().get());
     }
 
     @Test
@@ -398,7 +397,7 @@ public class AppHeaderCoordinatorUnitTest {
         assertFalse(
                 "Window focus state is not correctly set.",
                 mAppHeaderCoordinator.isInUnfocusedDesktopWindow());
-        Assert.assertTrue(mAppHeaderCoordinator.getTopResumedActivitySupplierForTesting().get());
+        assertTrue(mAppHeaderCoordinator.getTopResumedActivitySupplierForTesting().get());
     }
 
     @Test
@@ -518,14 +517,6 @@ public class AppHeaderCoordinatorUnitTest {
                         + " not set.",
                 0,
                 insetController.getSystemBarsAppearance() & APPEARANCE_LIGHT_CAPTION_BARS);
-    }
-
-    @Test
-    public void noImeOrNavBarInsets() {
-        // Simulate switching to desktop windowing mode, without any bottom insets.
-        setupWithLeftAndRightBoundingRect();
-        notifyInsetsRectConsumer();
-        assertEquals("Root view bottom should not be padded.", 0, mRootView.getPaddingBottom());
     }
 
     @Test

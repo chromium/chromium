@@ -68,7 +68,6 @@ public class AppHeaderCoordinator
     private static @Nullable CaptionBarInsetsRectProvider sInsetsRectProviderForTesting;
 
     private final Activity mActivity;
-    private final View mRootView;
     private final BrowserStateBrowserControlsVisibilityDelegate mBrowserControlsVisibilityDelegate;
     private final InsetObserver mInsetObserver;
     private final CaptionBarInsetsRectProvider mCaptionBarRectProvider;
@@ -124,10 +123,9 @@ public class AppHeaderCoordinator
             @Nullable Supplier<Integer> windowIdSupplier) {
         mActivity = activity;
         mEdgeToEdgeStateProvider = edgeToEdgeStateProvider;
-        mRootView = rootView;
         mBrowserControlsVisibilityDelegate = browserControlsVisibilityDelegate;
         mInsetObserver = insetObserver;
-        mInsetsController = assertNonNull(mRootView.getWindowInsetsController());
+        mInsetsController = assertNonNull(rootView.getWindowInsetsController());
         mActivityLifecycleDispatcher = activityLifecycleDispatcher;
         mWindowIdSupplier = windowIdSupplier;
         mActivityLifecycleDispatcher.register(this);
