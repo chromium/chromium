@@ -611,6 +611,7 @@ PromptInTab に設定した場合は、ユーザーの認証が期限切れに�
       このポリシーを無効に設定するか未設定のままにした場合、ユーザーは <ph name="PRODUCT_NAME" /> の印刷プレビューで「画像として印刷する」オプションを選択できず、PDF は通常どおりに印刷されます。つまり、印刷先に送信される前に画像へのラスタライズは行われません。</translation>
 <translation id="1435659902881071157">デバイス レベルのネットワーク設定</translation>
 <translation id="143649776386947790">デフォルトの動作を使用する</translation>
+<translation id="1437256674701049771">ローカルのオンデバイス生成 AI モデルの設定</translation>
 <translation id="1438739959477268107">デフォルトのキー生成設定</translation>
 <translation id="1440408958042020947">スマートフォン ハブを有効にしているユーザーが、スマートフォンで最近撮影した写真や動画にアクセスすることを許可します</translation>
 <translation id="1443532790824582949">タップ仮想キーボードを有効にする</translation>
@@ -1351,6 +1352,15 @@ Manifest V2 を使用した拡張機能はサポートの終了が予定され�
 これらのポリシーによって上限が定義されるのではなく、それらの値の 2 倍が上限として適用されます（ただし、実際には 1.2 倍程度になることが想定されます）。
 
 この機能はデフォルトですべてのプールで有効になっていますが、このポリシーを使用すると、プロキシプールに限定してこの機能を無効にできます。</translation>
+<translation id="1863836235682774006">ブラウザのシャットダウン時におけるキープアライブ リクエスト（https://fetch.spec.whatwg.org/#request-keepalive-flag）の許容時間（秒単位）を制御します。
+
+このポリシーを 0 に設定した場合、このプロファイルのキープアライブ リクエストによりブラウザのシャットダウンが遅延することはありません。
+
+このポリシーを 1～5 の値に設定した場合、プロファイルの最後のウィンドウが閉じてから、処理中のキープアライブ リクエストが完了するまで、ブラウザのシャットダウンを最大で指定した秒数だけ遅らせることができます。
+
+このポリシーを未設定のままにした場合、ブラウザのデフォルトのシャットダウン動作が適用されます（処理中のキープアライブ リクエストを完了するため、最後のウィンドウが閉じてから最大 30 秒間、ブラウザ プロセスが維持されることがあります）。ブラウザ プロセスをすぐに終了する必要がある場合は、このポリシーを明示的に 0 に設定する必要があります。
+
+これはプロファイルごとに適用されるポリシーであるため、複数のプロファイルが開いている場合は、各プロファイルの値がそのプロファイルのリクエストに適用されます。ブラウザ プロセスは、すべてのプロファイルの保留状態が完了するか時間切れになるまで維持されます。</translation>
 <translation id="1865417998205858223">キーの権限</translation>
 <translation id="1865867000796030567">このポリシーを有効に設定した場合、遅延なしで自動開始されるキオスクアプリの <ph name="REQUIRED_PLATFORM_VERSION" /> マニフェスト キーの値が、自動更新対象バージョンの接頭辞として使用されます。
 
@@ -1442,6 +1452,7 @@ Click-to-Call 機能を有効にします。この機能により、ログイン
 <translation id="1924085079572112898">F11 の設定は無効</translation>
 <translation id="1924393228810864764">独立したウェブアプリのオリジンに Controlled Frame の使用を許可しない</translation>
 <translation id="1925529914257504750">P2P の自動更新の有効化</translation>
+<translation id="1925735028517059334">モデルをダウンロードしない</translation>
 <translation id="1928355425032308464">ビデオ入力を有効にする</translation>
 <translation id="1930094135927166199">USB 電力共有を無効にする</translation>
 <translation id="1930127294345368978">1 回の印刷ジョブで使用できる用紙の最大数</translation>
@@ -5601,6 +5612,7 @@ URL パターンは、<ph name="CONTROLLED_FRAME_BLOCKED_FOR_URLS_POLICY_NAME" /
 <translation id="4554429681167460828">オリジンが明示的に分離を要求しない限り、同じサイトの他のオリジンから分離しない。</translation>
 <translation id="4554651132977135445">ユーザー ポリシーのループバック処理モード</translation>
 <translation id="4554991346503872538">翻訳の確認をしない</translation>
+<translation id="4555017620628652543">対象となる <ph name="PRODUCT_NAME" /> の機能、ウェブサイト、拡張機能からリクエストされた場合にのみ、モデルのダウンロードを許可する</translation>
 <translation id="4555850956567117258">ユーザーのリモート認証を有効にする</translation>
 <translation id="455594321531952386">「バーチャルで試着」の設定。</translation>
 <translation id="4557134566541205630">デフォルトの検索プロバイダの新しいタブ ページ URL</translation>
@@ -10146,6 +10158,15 @@ Gemini アプリが無効になっている場合、このポリシーは無視�
 Gemini in Chrome について詳しくは、https://support.google.com/chrome/a/answer/16291696 をご覧ください。
 
 Gemini による操作は、一部の国や言語ではご利用いただけません。このポリシーを設定しても、機能が有効になるとは限りません。有効になるかどうかは、国や言語での提供状況によって異なります。リリースについて詳しくは、Enterprise リリースノート（https://support.google.com/chrome/a/answer/7679408?hl=ja）をご覧ください。</translation>
+<translation id="7506491596101970074"><ph name="PRODUCT_NAME" /> でローカルのオンデバイス生成 AI モデルをダウンロードし、ローカルでの推論に使用する方法を設定します。
+
+このポリシーは、汎用モデルやタスク固有モデルを含むローカルのオンデバイス生成 AI モデル（<ph name="GEMINI_NANO_MODEL_NAME" />、<ph name="GEMMA_MODEL_NAME" />、生成音声モデルなど）にのみ適用されます。翻訳（<ph name="TRANSLATOR_API_ALLOWED_POLICY_NAME" /> など）や非生成音声認識に使用されるモデルなど、非生成のオンデバイス モデルには適用されません。
+
+このポリシーを「許可」（0）に設定するか未設定のままにした場合、<ph name="PRODUCT_NAME" /> はローカルのオンデバイス生成 AI モデルをダウンロードして、ローカルでの推論に使用できます。モデルがダウンロードされるのは、対象となる <ph name="PRODUCT_NAME" /> の機能、ウェブサイト、拡張機能からリクエストされた場合のみです。<ph name="PRODUCT_NAME" /> が起動時やポリシーが「無効」（1）から「許可」（0）に変更された後すぐに、モデルを自動的にダウンロードすることはありません。
+
+このポリシーを無効（1）に設定した場合、<ph name="PRODUCT_NAME" /> はローカルのオンデバイス生成 AI モデルをダウンロードまたは使用しません。この設定はブラウザの再起動を必要とせず、ポリシーの更新時に有効となり、進行中のダウンロードを直ちにキャンセルして、ダウンロード済みのモデルをディスクから削除します。
+
+パソコンのプラットフォームでは、<ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> を false に設定して、モデルのダウンロードを無効にすることもできます。ただし、生成 AI モデルをターゲットとする場合は、<ph name="GEN_AI_LOCAL_FOUNDATIONAL_MODEL_SETTINGS_POLICY_NAME" /> をおすすめします。<ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> は、重要でないすべてのブラウザ コンポーネントの更新を無効にします。反映するにはブラウザの再起動が必要なため、進行中のダウンロードがすぐに停止することはありません。</translation>
 <translation id="7506745375479451616">このポリシーでは、<ph name="IE_PRODUCT_NAME" /> から <ph name="PRODUCT_NAME" /> に切り替えて URL を開くときに使用するコマンドを管理します。このポリシーは、実行ファイルのパスに設定するか <ph name="PRODUCT_NAME_PLACEHOLDER" /> に設定することで、<ph name="PRODUCT_NAME" /> の場所を自動検出できます。
 
       このポリシーを未設定のままにした場合、<ph name="PRODUCT_NAME" /> が Internet Explorer から起動する際に <ph name="IE_PRODUCT_NAME" /> が <ph name="PRODUCT_NAME" /> の実行パスを自動検出します。注: <ph name="IE_PRODUCT_NAME" /> の従来のブラウザをサポートするアドインがインストールされていない場合、このポリシーは無視されます。</translation>
@@ -11949,6 +11970,9 @@ JavaScript の最適化を無効にした場合（このポリシーの値を 2 
 <translation id="8685024486845674965">パスワードが再使用されたときに、パスワード保護について警告する</translation>
 <translation id="8685748277907759932">ユーザーは「タップして検索」を使用できない</translation>
 <translation id="8686700500128191717">デバイスのユーザーの報告を有効にする</translation>
+<translation id="8687331927343013974">このポリシーの設定により、代替ブラウザで URL を開くときに使用するコマンドを管理します。このポリシーは <ph name="INTERNET_EXPLORER_VALUE_PLACEHOLDER" />、<ph name="FIREFOX_VALUE_PLACEHOLDER" />、<ph name="SAFARI_VALUE_PLACEHOLDER" />、<ph name="OPERA_VALUE_PLACEHOLDER" />、<ph name="EDGE_VALUE_PLACEHOLDER" />、またはファイルパスのいずれかに設定できます。このポリシーをファイルパスに設定すると、そのファイルが実行ファイルとして使用されます。<ph name="INTERNET_EXPLORER_VALUE_PLACEHOLDER" /> は <ph name="MS_WIN_NAME" /> でのみ使用できます。<ph name="SAFARI_VALUE_PLACEHOLDER" /> と <ph name="EDGE_VALUE_PLACEHOLDER" /> は <ph name="MS_WIN_NAME" /> と <ph name="MAC_OS_NAME" /> でのみ使用できます。<ph name="MS_WIN_NAME" /> では、バッチ スクリプト（.bat、.cmd、.btm）はサポートされていません。
+
+      このポリシーを未設定のままにすると、プラットフォーム固有のデフォルトが使用されます。つまり、<ph name="MS_WIN_NAME" /> の場合は <ph name="IE_PRODUCT_NAME" />、<ph name="MAC_OS_NAME" /> の場合は <ph name="SAFARI_PRODUCT_NAME" /> が使用されます。<ph name="LINUX_OS_NAME" /> では、代替ブラウザの起動は失敗します。</translation>
 <translation id="8687958770985542440">M84 まで Web Components v0 API を再度有効にします。</translation>
 <translation id="8693243869659262736">組み込みの DNS クライアントを使用する</translation>
 <translation id="8695006038397632296">拡張機能インストール リクエストを作成して管理コンソールにアップロードする</translation>
