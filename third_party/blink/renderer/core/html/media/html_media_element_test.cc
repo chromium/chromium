@@ -1211,8 +1211,7 @@ class HTMLMediaElementTestBase : public testing::Test {
   Persistent<FullscreenMockChromeClient> chrome_client_;
 
   // Owned by WebMediaStubLocalFrameClient.
-  raw_ptr<MockWebMediaPlayer, UnprotectedInRelease | DanglingUntriaged>
-      media_player_;
+  raw_ptr<MockWebMediaPlayer, DanglingUntriaged> media_player_;
   base::WeakPtr<WebMediaPlayer> media_player_weak_;
 
   TestMediaPlayerHost media_player_host_;

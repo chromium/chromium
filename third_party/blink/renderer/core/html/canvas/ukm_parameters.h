@@ -12,8 +12,7 @@
 namespace blink {
 
 struct UkmParameters {
-  raw_ptr<ukm::UkmRecorder, UnprotectedInRelease | DanglingUntriaged>
-      ukm_recorder;
+  raw_ptr<ukm::UkmRecorder, DanglingUntriaged> ukm_recorder;
   ukm::SourceId source_id;
 };
 

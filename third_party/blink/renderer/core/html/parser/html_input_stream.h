@@ -115,7 +115,7 @@ class HTMLInputStream {
 
  private:
   SegmentedString first_;
-  raw_ptr<SegmentedString, UnprotectedInRelease | DanglingUntriaged> last_;
+  raw_ptr<SegmentedString, DanglingUntriaged> last_;
 };
 
 class [[nodiscard]] InsertionPointRecord {

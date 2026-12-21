@@ -50,8 +50,7 @@ class CORE_EXPORT HTMLParserMetrics {
 
   // UKM System data.
   const int64_t source_id_;
-  const raw_ptr<ukm::UkmRecorder, UnprotectedInRelease | DanglingUntriaged>
-      recorder_;
+  const raw_ptr<ukm::UkmRecorder, DanglingUntriaged> recorder_;
 
   // Metrics data.
   unsigned chunk_count_ = 0;                  // For computing averages.

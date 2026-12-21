@@ -393,7 +393,7 @@ class CORE_EXPORT HTMLDocumentParser : public ScriptableDocumentParser,
   // take this preload data and send out the requests.
   scoped_refptr<PendingPreloads> pending_preloads_;
 
-  raw_ptr<ThreadScheduler, UnprotectedInRelease | DanglingUntriaged> scheduler_;
+  raw_ptr<ThreadScheduler, DanglingUntriaged> scheduler_;
 
   // Set to true if PumpTokenizer() was called at least once.
   bool did_pump_tokenizer_ = false;

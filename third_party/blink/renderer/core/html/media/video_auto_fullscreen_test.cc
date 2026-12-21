@@ -56,7 +56,7 @@ class VideoAutoFullscreenFrameHost : public FakeLocalFrameHost {
   void set_web_view(WebViewImpl* web_view) { web_view_ = web_view; }
 
  private:
-  raw_ptr<WebViewImpl, UnprotectedInRelease | DanglingUntriaged> web_view_;
+  raw_ptr<WebViewImpl, DanglingUntriaged> web_view_;
 };
 
 class VideoAutoFullscreenFrameClient

@@ -321,8 +321,7 @@ class VideoWakeLockTest : public testing::Test {
   Persistent<HTMLVideoElement> video_;
   Persistent<VideoWakeLock> video_wake_lock_;
 
-  raw_ptr<VideoWakeLockMediaPlayer, UnprotectedInRelease | DanglingUntriaged>
-      media_player_ = nullptr;
+  raw_ptr<VideoWakeLockMediaPlayer, DanglingUntriaged> media_player_ = nullptr;
   scoped_refptr<cc::Layer> fake_layer_;
 
   VideoWakeLockPictureInPictureService pip_service_;

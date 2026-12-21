@@ -938,8 +938,7 @@ class CORE_EXPORT HTMLMediaElement
   LazyMediaLoadState lazy_media_load_state_ = LazyMediaLoadState::kNone;
 
   std::unique_ptr<WebMediaPlayer> web_media_player_;
-  raw_ptr<cc::Layer, UnprotectedInRelease | DanglingUntriaged> cc_layer_ =
-      nullptr;
+  raw_ptr<cc::Layer, DanglingUntriaged> cc_layer_ = nullptr;
 
   // These two fields must be carefully set and reset: the actual derived type
   // of the attachment (same-thread vs cross-thread, for instance) must be the

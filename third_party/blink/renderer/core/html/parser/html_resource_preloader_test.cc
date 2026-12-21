@@ -74,8 +74,8 @@ class HTMLResourcePreloaderTest : public PageTestBase {
     ASSERT_EQ(test_case.is_https, mock_network_hints_->IsHTTPS());
   }
 
-  raw_ptr<PreloaderNetworkHintsMock, UnprotectedInRelease | DanglingUntriaged>
-      mock_network_hints_ = nullptr;
+  raw_ptr<PreloaderNetworkHintsMock, DanglingUntriaged> mock_network_hints_ =
+      nullptr;
 };
 
 TEST_F(HTMLResourcePreloaderTest, testPreconnect) {

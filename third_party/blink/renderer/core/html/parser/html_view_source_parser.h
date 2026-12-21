@@ -64,7 +64,7 @@ class CORE_EXPORT HTMLViewSourceParser final
 
   HTMLInputStream input_;
   // Owned by `tokenizer_`.
-  raw_ptr<HTMLToken, UnprotectedInRelease | DanglingUntriaged> token_ = nullptr;
+  raw_ptr<HTMLToken, DanglingUntriaged> token_ = nullptr;
   std::unique_ptr<HTMLTokenizer> tokenizer_;
   bool tracker_is_started_;
 

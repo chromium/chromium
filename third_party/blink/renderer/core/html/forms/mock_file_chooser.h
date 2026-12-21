@@ -85,8 +85,7 @@ class MockFileChooser : public mojom::blink::FileChooser {
       std::move(reached_callback_).Run();
   }
 
-  const raw_ref<const blink::BrowserInterfaceBrokerProxy,
-                UnprotectedInRelease | DanglingUntriaged>
+  const raw_ref<const blink::BrowserInterfaceBrokerProxy, DanglingUntriaged>
       broker_;
   mojo::ReceiverSet<FileChooser> receivers_;
   OpenFileChooserCallback callback_;

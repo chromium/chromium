@@ -63,7 +63,7 @@ class CORE_EXPORT BackgroundHTMLScanner {
    private:
     // Careful this isolate doesn't belong to the sequence that this class
     // executes on.
-    raw_ptr<v8::Isolate, UnprotectedInRelease | DanglingUntriaged> isolate_;
+    raw_ptr<v8::Isolate, DanglingUntriaged> isolate_;
     CrossThreadWeakPersistent<ScriptableDocumentParser> parser_;
     scoped_refptr<base::SequencedTaskRunner> task_runner_;
     wtf_size_t min_script_size_;

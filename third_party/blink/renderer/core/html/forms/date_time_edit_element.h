@@ -74,7 +74,7 @@ class DateTimeEditElement final : public HTMLDivElement,
     String fallback_date_time_format;
     // The Locale must be owned by the Document and come from
     // Document::GetCachedLocale.
-    raw_ptr<Locale, UnprotectedInRelease | DanglingUntriaged> locale;
+    raw_ptr<Locale, DanglingUntriaged> locale;
     const StepRange step_range;
     DateComponents minimum;
     DateComponents maximum;

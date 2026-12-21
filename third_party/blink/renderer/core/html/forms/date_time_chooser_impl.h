@@ -78,11 +78,9 @@ class CORE_EXPORT DateTimeChooserImpl final : public DateTimeChooser,
 
   Member<ChromeClient> chrome_client_;
   Member<DateTimeChooserClient> client_;
-  raw_ptr<PagePopup, UnprotectedInRelease | DanglingUntriaged> popup_;
+  raw_ptr<PagePopup, DanglingUntriaged> popup_;
   // This pointer is valid only in the constructor.
-  raw_ptr<const DateTimeChooserParameters,
-          UnprotectedInRelease | DanglingUntriaged>
-      parameters_;
+  raw_ptr<const DateTimeChooserParameters, DanglingUntriaged> parameters_;
   std::unique_ptr<Locale> locale_;
 };
 

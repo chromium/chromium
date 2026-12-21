@@ -106,12 +106,9 @@ class CSSPreloadScanner {
   bool media_matches_ = true;
 
   // Below members only non-null during scan()
-  raw_ptr<PreloadRequestStream, UnprotectedInRelease | DanglingUntriaged>
-      requests_ = nullptr;
-  raw_ptr<const KURL, UnprotectedInRelease | DanglingUntriaged>
-      predicted_base_element_url_ = nullptr;
-  raw_ptr<const PreloadRequest::ExclusionInfo,
-          UnprotectedInRelease | DanglingUntriaged>
+  raw_ptr<PreloadRequestStream, DanglingUntriaged> requests_ = nullptr;
+  raw_ptr<const KURL, DanglingUntriaged> predicted_base_element_url_ = nullptr;
+  raw_ptr<const PreloadRequest::ExclusionInfo, DanglingUntriaged>
       exclusion_info_;
 };
 

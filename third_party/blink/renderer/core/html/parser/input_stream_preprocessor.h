@@ -169,7 +169,7 @@ class InputStreamPreprocessor {
     return source.IsClosed() && source.length() == 1;
   }
 
-  raw_ptr<Tokenizer, UnprotectedInRelease | DanglingUntriaged> tokenizer_;
+  raw_ptr<Tokenizer, DanglingUntriaged> tokenizer_;
   bool skip_next_new_line_ = false;
 };
 

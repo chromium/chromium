@@ -214,8 +214,7 @@ class CORE_EXPORT AnchorElementMetricsSender final
 
   Vector<mojom::blink::AnchorElementClickPtr> clicked_messages_;
 
-  raw_ptr<const base::TickClock, UnprotectedInRelease | DanglingUntriaged>
-      clock_;
+  raw_ptr<const base::TickClock, DanglingUntriaged> clock_;
 
   SEQUENCE_CHECKER(sequence_checker_);
 };

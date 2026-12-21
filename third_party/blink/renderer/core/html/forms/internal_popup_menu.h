@@ -78,7 +78,7 @@ class CORE_EXPORT InternalPopupMenu final : public PopupMenu,
 
   Member<ChromeClient> chrome_client_;
   Member<HTMLSelectElement> owner_element_;
-  raw_ptr<PagePopup, UnprotectedInRelease | DanglingUntriaged> popup_;
+  raw_ptr<PagePopup, DanglingUntriaged> popup_;
   bool needs_update_;
 };
 

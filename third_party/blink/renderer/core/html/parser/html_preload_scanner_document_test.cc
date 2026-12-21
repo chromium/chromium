@@ -61,8 +61,8 @@ class HTMLPreloadScannerDocumentTest : public SimTest {
   }
 
  protected:
-  raw_ptr<MockPrescientNetworking, UnprotectedInRelease | DanglingUntriaged>
-      mock_network_hints_ = nullptr;
+  raw_ptr<MockPrescientNetworking, DanglingUntriaged> mock_network_hints_ =
+      nullptr;
   std::unique_ptr<SimRequest> main_resource_;
 };
 

@@ -238,9 +238,7 @@ class HTMLVideoElementTest : public PaintTestConfigurations,
   Persistent<HTMLVideoElement> video_;
 
   // Owned by HTMLVideoElementFrameClient.
-  raw_ptr<HTMLVideoElementMockMediaPlayer,
-          UnprotectedInRelease | DanglingUntriaged>
-      media_player_;
+  raw_ptr<HTMLVideoElementMockMediaPlayer, DanglingUntriaged> media_player_;
 
   std::unique_ptr<SaveVideoFrameLocalFrameHost> frame_host_;
 };
