@@ -1,5 +1,0 @@
-This is a testharness.js-based test.
-[FAIL] MutationObserver records during parsing of <select> with <selectedcontent>: test6
-  assert_equals: test6 expected "<select multiple=\\"\\" size=\\"1\\">\\n    <button>\\n      <selectedcontent></selectedcontent>\\n      <selectedcontent></selectedcontent>\\n    </button>\\n    <option>option</option>\\n  </select>" but got "<select multiple=\\"\\" size=\\"1\\">\\n    <button>\\n      <selectedcontent><option>option</option></selectedcontent>\\n      <selectedcontent><option>option</option></selectedcontent>\\n    </button>\\n    <option>option</option>\\n  </select>"
-Harness: the test ran to completion.
-
