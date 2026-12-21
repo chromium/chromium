@@ -7,6 +7,7 @@
 #import <utility>
 
 #import "base/feature_list.h"
+#import "base/i18n/language_tag.h"
 #import "base/path_service.h"
 #import "base/task/sequenced_task_runner.h"
 #import "base/task/task_traits.h"
@@ -52,10 +53,7 @@ std::unique_ptr<KeyedService> BuildPageContentAnnotationsService(
 
   return std::make_unique<
       page_content_annotations::PageContentAnnotationsService>(
-      std::string(GetApplicationContext()
-                      ->GetApplicationLocaleStorage()
-                      ->GetTag()
-                      .tag_string()),
+      GetApplicationContext()->GetApplicationLocaleStorage()->GetTag(),
       GetCurrentCountryCode(GetApplicationContext()->GetVariationsService()),
       optimization_guide_keyed_service, history_service,
       ios::TemplateURLServiceFactory::GetForProfile(profile),

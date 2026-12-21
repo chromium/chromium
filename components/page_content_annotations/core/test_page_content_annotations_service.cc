@@ -4,6 +4,7 @@
 
 #include "components/page_content_annotations/core/test_page_content_annotations_service.h"
 
+#include "base/i18n/language_tag.h"
 #include "base/task/sequenced_task_runner.h"
 #include "components/history/core/browser/history_database_params.h"
 #include "components/history/core/browser/history_service.h"
@@ -70,7 +71,7 @@ TestPageContentAnnotationsService::TestPageContentAnnotationsService(
         optimization_guide_model_provider,
     history::HistoryService* history_service)
     : PageContentAnnotationsService(
-          /*application_locale=*/"en-US",
+          /*application_locale=*/base::i18n::GetKnownLanguageTag("en-US"),
           /*country_code=*/"US",
           optimization_guide_model_provider,
           history_service,

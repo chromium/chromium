@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "base/feature_list.h"
+#include "base/i18n/language_tag.h"
 #include "base/no_destructor.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/task_traits.h"
@@ -14,6 +15,7 @@
 #include "chrome/browser/app_mode/app_mode_utils.h"
 #include "chrome/browser/autocomplete/zero_suggest_cache_service_factory.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/global_features.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
@@ -25,6 +27,7 @@
 #include "chrome/browser/search_engines/template_url_fetcher_factory.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/common/chrome_features.h"
+#include "components/application_locale_storage/application_locale_storage.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/leveldb_proto/public/proto_database_provider.h"
 #include "components/omnibox/browser/zero_suggest_cache_service.h"
@@ -157,9 +160,12 @@ PageContentAnnotationsServiceFactory::BuildServiceInstanceForBrowserContext(
 
     auto service = std::make_unique<
         page_content_annotations::PageContentAnnotationsService>(
-        g_browser_process->GetApplicationLocale(), country_code,
-        optimization_guide_keyed_service, history_service, template_url_service,
-        zero_suggest_cache_service, proto_db_provider, profile_path,
+        g_browser_process->GetFeatures()
+            ->application_locale_storage()
+            ->GetTag(),
+        country_code, optimization_guide_keyed_service, history_service,
+        template_url_service, zero_suggest_cache_service, proto_db_provider,
+        profile_path,
         optimization_guide_keyed_service->GetOptimizationGuideLogger(),
         optimization_guide_keyed_service, embedder_metadata_provider,
         base::ThreadPool::CreateSequencedTaskRunner(

@@ -14,6 +14,10 @@
 #include "base/metrics/field_trial_params.h"
 #include "base/time/time.h"
 
+namespace base::i18n {
+class LanguageTag;
+}  // namespace base::i18n
+
 namespace page_content_annotations::features {
 
 COMPONENT_EXPORT(PAGE_CONTENT_ANNOTATIONS_FEATURES)
@@ -227,13 +231,14 @@ inline constexpr int kMinimumPageCategoryScoreToPersist = 85;
 // Returns whether the page visibility model should be executed on page content
 // for a user using |locale| as their browser language.
 COMPONENT_EXPORT(PAGE_CONTENT_ANNOTATIONS_FEATURES)
-bool ShouldExecutePageVisibilityModelOnPageContent(const std::string& locale);
+bool ShouldExecutePageVisibilityModelOnPageContent(
+    const base::i18n::LanguageTag& locale);
 
 // Returns whether the on-device category classifier should be executed on page
 // content for a user using `locale` as their browser language.
 COMPONENT_EXPORT(PAGE_CONTENT_ANNOTATIONS_FEATURES)
 bool ShouldExecuteOnDeviceCategoryClassifierOnPageContent(
-    const std::string& locale,
+    const base::i18n::LanguageTag& locale,
     const std::string& country_code);
 
 // The maximum size of the visit annotation cache.

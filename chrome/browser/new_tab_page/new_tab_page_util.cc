@@ -286,10 +286,9 @@ bool IsMostRelevantTabResumeModuleEnabled(Profile* profile) {
   return g_browser_process &&
          page_content_annotations::features::
              ShouldExecutePageVisibilityModelOnPageContent(
-                 std::string(g_browser_process->GetFeatures()
-                                 ->application_locale_storage()
-                                 ->GetTag()
-                                 .tag_string())) &&
+                 g_browser_process->GetFeatures()
+                     ->application_locale_storage()
+                     ->GetTag()) &&
          base::FeatureList::IsEnabled(
              ntp_features::kNtpMostRelevantTabResumptionModule);
 }

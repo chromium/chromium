@@ -6,6 +6,7 @@
 
 #include <string>
 
+#include "base/i18n/language_tag.h"
 #include "base/metrics/field_trial.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/test/scoped_feature_list.h"
@@ -48,17 +49,25 @@ TEST(PageContentAnnotationsFeaturesTest, ValidPageContentRAPPORMetrics) {
 TEST(PageContentAnnotationsFeaturesTest,
      MAYBE_ShouldExecutePageVisibilityModelOnPageContent) {
   // These are default enabled values.
-  EXPECT_TRUE(features::ShouldExecutePageVisibilityModelOnPageContent("en"));
-  EXPECT_TRUE(features::ShouldExecutePageVisibilityModelOnPageContent("en-AU"));
-  EXPECT_TRUE(features::ShouldExecutePageVisibilityModelOnPageContent("en-CA"));
-  EXPECT_TRUE(features::ShouldExecutePageVisibilityModelOnPageContent("en-GB"));
-  EXPECT_TRUE(features::ShouldExecutePageVisibilityModelOnPageContent("en-US"));
-  EXPECT_TRUE(features::ShouldExecutePageVisibilityModelOnPageContent("fr"));
+  EXPECT_TRUE(features::ShouldExecutePageVisibilityModelOnPageContent(
+      base::i18n::GetKnownLanguageTag("en")));
+  EXPECT_TRUE(features::ShouldExecutePageVisibilityModelOnPageContent(
+      base::i18n::GetKnownLanguageTag("en-AU")));
+  EXPECT_TRUE(features::ShouldExecutePageVisibilityModelOnPageContent(
+      base::i18n::GetKnownLanguageTag("en-CA")));
+  EXPECT_TRUE(features::ShouldExecutePageVisibilityModelOnPageContent(
+      base::i18n::GetKnownLanguageTag("en-GB")));
+  EXPECT_TRUE(features::ShouldExecutePageVisibilityModelOnPageContent(
+      base::i18n::GetKnownLanguageTag("en-US")));
+  EXPECT_TRUE(features::ShouldExecutePageVisibilityModelOnPageContent(
+      base::i18n::GetKnownLanguageTag("fr")));
 
-  EXPECT_FALSE(
-      features::ShouldExecutePageVisibilityModelOnPageContent("zh-CN"));
-  EXPECT_FALSE(features::ShouldExecutePageVisibilityModelOnPageContent("de"));
-  EXPECT_FALSE(features::ShouldExecutePageVisibilityModelOnPageContent(""));
+  EXPECT_FALSE(features::ShouldExecutePageVisibilityModelOnPageContent(
+      base::i18n::GetKnownLanguageTag("zh-CN")));
+  EXPECT_FALSE(features::ShouldExecutePageVisibilityModelOnPageContent(
+      base::i18n::GetKnownLanguageTag("de")));
+  EXPECT_FALSE(features::ShouldExecutePageVisibilityModelOnPageContent(
+      base::i18n::GetKnownLanguageTag("und")));
 }
 
 TEST(PageContentAnnotationsFeaturesTest,

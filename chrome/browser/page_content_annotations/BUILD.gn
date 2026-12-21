@@ -31,7 +31,9 @@ source_set("page_content_annotations") {
   ]
   deps = [
     ":extraction_service_impl",
+    "//base/i18n:language_tag",
     "//chrome/browser:browser_process",
+    "//chrome/browser:global_features",
     "//chrome/browser/app_mode",
     "//chrome/browser/autocomplete",
     "//chrome/browser/history",
@@ -40,6 +42,7 @@ source_set("page_content_annotations") {
     "//chrome/browser/profiles:profile_util",
     "//chrome/browser/search_engines",
     "//chrome/common:chrome_features",
+    "//components/application_locale_storage",
     "//components/history/core/browser",
     "//components/keyed_service/core",
     "//components/leveldb_proto",

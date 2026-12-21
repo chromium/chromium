@@ -11,6 +11,7 @@
 #include "base/files/file_path.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback_helpers.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/utf_string_conversions.h"
@@ -100,7 +101,7 @@ class FakePageContentAnnotationsService : public PageContentAnnotationsService {
       history::HistoryService* history_service,
       ZeroSuggestCacheService* zero_suggest_cache_service,
       TemplateURLService* template_url_service)
-      : PageContentAnnotationsService("en-US",
+      : PageContentAnnotationsService(base::i18n::GetKnownLanguageTag("en-US"),
                                       "us",
                                       optimization_guide_model_provider,
                                       history_service,

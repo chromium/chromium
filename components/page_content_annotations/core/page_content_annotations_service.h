@@ -18,6 +18,7 @@
 #include "base/files/file_path.h"
 #include "base/functional/callback_forward.h"
 #include "base/hash/hash.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
@@ -140,7 +141,7 @@ class PageContentAnnotationsService
   };
 
   PageContentAnnotationsService(
-      const std::string& application_locale,
+      const base::i18n::LanguageTag& application_locale,
       const std::string& country_code,
       optimization_guide::OptimizationGuideModelProvider*
           optimization_guide_model_provider,

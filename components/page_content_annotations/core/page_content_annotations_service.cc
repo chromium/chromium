@@ -12,6 +12,7 @@
 #include "base/barrier_closure.h"
 #include "base/check_op.h"
 #include "base/functional/callback_helpers.h"
+#include "base/i18n/language_tag.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros_local.h"
 #include "base/strings/string_util.h"
@@ -148,7 +149,7 @@ std::string GetCanonicalSearchURL(const GURL& url,
 }  // namespace
 
 PageContentAnnotationsService::PageContentAnnotationsService(
-    const std::string& application_locale,
+    const base::i18n::LanguageTag& application_locale,
     const std::string& country_code,
     optimization_guide::OptimizationGuideModelProvider*
         optimization_guide_model_provider,

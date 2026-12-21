@@ -8,6 +8,7 @@
 #include <array>
 
 #include "base/files/scoped_temp_dir.h"
+#include "base/i18n/language_tag.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
@@ -202,8 +203,8 @@ class PageContentAnnotationsServiceTest : public testing::Test {
 
     // Instantiate service.
     service_ = std::make_unique<PageContentAnnotationsService>(
-        "en-US", "us", optimization_guide_model_provider_.get(),
-        history_service_.get(),
+        base::i18n::GetKnownLanguageTag("en-US"), "us",
+        optimization_guide_model_provider_.get(), history_service_.get(),
         search_engines_test_environment_.template_url_service(),
         /*zero_suggest_cache_service=*/nullptr,
         /*database_provider=*/nullptr,

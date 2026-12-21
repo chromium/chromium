@@ -5,12 +5,14 @@
 #include "components/page_content_annotations/core/page_content_annotations_features.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
+#include "base/containers/span.h"
 #include "base/feature.h"
 #include "base/feature_list.h"
-#include "base/i18n/legacy_language_tag_helpers.h"
+#include "base/i18n/language_tag.h"
 #include "base/metrics/field_trial.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/numerics/safe_conversions.h"
@@ -60,22 +62,12 @@ const base::FeatureParam<std::string> kAnnotatedPageContentMode{
 const base::FeatureParam<std::string> kPageContentExtractionTriggeringMode{
     &kAnnotatedPageContentExtraction, "triggering_mode", "on_load"};
 
-bool IsSupportedLocale(const std::string& locale,
-                       const std::string& supported_locales) {
-  if (supported_locales == "*") {
-    return true;
-  }
-
-  std::vector<std::string> supported = base::SplitString(
-      supported_locales, ",", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
-  // An empty admits any locale.
-  if (supported.empty()) {
-    return true;
-  }
-
-  return std::ranges::contains(supported, locale) ||
-         std::ranges::contains(
-             supported, base::i18n::GetLanguageSubtagUsingLanguageTag(locale));
+bool IsSupportedLocale(
+    const base::i18n::LanguageTag& locale,
+    base::span<const base::i18n::LanguageTag> supported_locales) {
+  const base::i18n::LanguageTag language_only = locale.WithLanguageSubtagOnly();
+  return std::ranges::contains(supported_locales, locale) ||
+         std::ranges::contains(supported_locales, language_only);
 }
 
 bool IsSupportedCountry(const std::string& country_code,
@@ -218,16 +210,31 @@ bool ShouldExtractRelatedSearches() {
   return true;
 }
 
-bool ShouldExecutePageVisibilityModelOnPageContent(const std::string& locale) {
+bool ShouldExecutePageVisibilityModelOnPageContent(
+    const base::i18n::LanguageTag& locale) {
 #if defined(ARCH_CPU_ARMEL)
   return false;
 #else
-  return IsSupportedLocale(locale, "ar,en,es,fa,fr,hi,id,pl,pt,tr,vi");
+  static constexpr auto kSupportedLocales =
+      std::to_array<base::i18n::LanguageTag>({
+          base::i18n::GetKnownLanguageTag("ar"),
+          base::i18n::GetKnownLanguageTag("en"),
+          base::i18n::GetKnownLanguageTag("es"),
+          base::i18n::GetKnownLanguageTag("fa"),
+          base::i18n::GetKnownLanguageTag("fr"),
+          base::i18n::GetKnownLanguageTag("hi"),
+          base::i18n::GetKnownLanguageTag("id"),
+          base::i18n::GetKnownLanguageTag("pl"),
+          base::i18n::GetKnownLanguageTag("pt"),
+          base::i18n::GetKnownLanguageTag("tr"),
+          base::i18n::GetKnownLanguageTag("vi"),
+      });
+  return IsSupportedLocale(locale, kSupportedLocales);
 #endif
 }
 
 bool ShouldExecuteOnDeviceCategoryClassifierOnPageContent(
-    const std::string& locale,
+    const base::i18n::LanguageTag& locale,
     const std::string& country_code) {
   // If the feature is overridden (e.g. via server-side config or command-line),
   // use that state.
@@ -240,8 +247,12 @@ bool ShouldExecuteOnDeviceCategoryClassifierOnPageContent(
     // specified via BASE_FEATURE() above.
     return base::FeatureList::IsEnabled(kOnDeviceCategoryClassifier);
   }
+  static constexpr auto kSupportedLocales =
+      std::to_array<base::i18n::LanguageTag>({
+          base::i18n::GetKnownLanguageTag("en"),
+      });
   return base::FeatureList::IsEnabled(kOnDeviceCategoryClassifier) &&
-         IsSupportedLocale(locale, "en") &&
+         IsSupportedLocale(locale, kSupportedLocales) &&
          IsSupportedCountryForFeature(country_code, kOnDeviceCategoryClassifier,
                                       "US");
 }
