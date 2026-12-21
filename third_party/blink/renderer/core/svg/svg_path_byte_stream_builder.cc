@@ -56,7 +56,7 @@ class SVGPathByteStreamBuilder::CoalescingBuffer {
  private:
   // Adjust size to fit the largest command (in serialized/byte-stream format).
   // Currently a cubic segment.
-  unsigned char bytes_[sizeof(uint16_t) + sizeof(gfx::PointF) * 3];
+  uint8_t bytes_[sizeof(uint16_t) + sizeof(gfx::PointF) * 3];
   // A span pointing to the unused part of `bytes_`.
   base::span<uint8_t> remaining_;
   SVGPathByteStreamBuilderStorage& result_;

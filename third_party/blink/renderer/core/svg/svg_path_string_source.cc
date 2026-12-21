@@ -52,12 +52,12 @@ std::optional<bool> ParseArcFlag(base::span<const CharType>& span) {
   return flag;
 }
 
-bool IsNumberStart(unsigned lookahead) {
+bool IsNumberStart(UChar lookahead) {
   return IsAsciiDigit(lookahead) || lookahead == '+' || lookahead == '-' ||
          lookahead == '.';
 }
 
-bool MaybeImplicitCommand(unsigned lookahead,
+bool MaybeImplicitCommand(UChar lookahead,
                           SVGPathSegType previous_command,
                           SVGPathSegType& next_command) {
   // Check if the current lookahead may start a number - in which case it
@@ -136,7 +136,7 @@ bool SVGPathStringSource::ParseArcFlagWithError() {
 PathSegmentData SVGPathStringSource::ParseSegment() {
   DCHECK(HasMoreData());
   PathSegmentData segment;
-  unsigned lookahead =
+  UChar lookahead =
       is_8bit_source_ ? remaining_.span8_[0] : remaining_.span16_[0];
   SVGPathSegType command = MapLetterToSegmentType(lookahead);
   if (previous_command_ == kPathSegUnknown) [[unlikely]] {

@@ -27,7 +27,7 @@
 namespace blink {
 
 String SVGPathStringBuilder::Result() {
-  unsigned size = string_builder_.length();
+  wtf_size_t size = string_builder_.length();
   if (!size)
     return String();
 

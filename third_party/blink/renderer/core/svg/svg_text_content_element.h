@@ -51,15 +51,15 @@ class CORE_EXPORT SVGTextContentElement : public SVGGraphicsElement {
     kLengthadjustSpacingandglyphs = kSVGLengthAdjustSpacingAndGlyphs
   };
 
-  unsigned getNumberOfChars();
+  uint32_t getNumberOfChars();
   float getComputedTextLength();
-  float getSubStringLength(unsigned charnum, unsigned nchars, ExceptionState&);
-  SVGPointTearOff* getStartPositionOfChar(unsigned charnum, ExceptionState&);
-  SVGPointTearOff* getEndPositionOfChar(unsigned charnum, ExceptionState&);
-  SVGRectTearOff* getExtentOfChar(unsigned charnum, ExceptionState&);
-  float getRotationOfChar(unsigned charnum, ExceptionState&);
+  float getSubStringLength(uint32_t charnum, uint32_t nchars, ExceptionState&);
+  SVGPointTearOff* getStartPositionOfChar(uint32_t charnum, ExceptionState&);
+  SVGPointTearOff* getEndPositionOfChar(uint32_t charnum, ExceptionState&);
+  SVGRectTearOff* getExtentOfChar(uint32_t charnum, ExceptionState&);
+  float getRotationOfChar(uint32_t charnum, ExceptionState&);
   int getCharNumAtPosition(const DOMPointInit*);
-  void selectSubString(unsigned charnum, unsigned nchars, ExceptionState&);
+  void selectSubString(uint32_t charnum, uint32_t nchars, ExceptionState&);
 
   SVGAnimatedLength* textLength() { return text_length_.Get(); }
   bool TextLengthIsSpecifiedByUser() {

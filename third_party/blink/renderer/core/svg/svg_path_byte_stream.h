@@ -32,10 +32,10 @@ class SVGPathByteStream {
   USING_FAST_MALLOC(SVGPathByteStream);
 
  public:
-  using Data = Vector<unsigned char>;
+  using Data = Vector<uint8_t>;
 
   SVGPathByteStream() = default;
-  explicit SVGPathByteStream(const Vector<unsigned char, 1024>& other) {
+  explicit SVGPathByteStream(const Vector<uint8_t, 1024>& other) {
     // NOTE: This does not use `_data(other)` as that triggers an
     // allocation at the capacity of `other`, which may be far too large.
     data_.ReserveInitialCapacity(other.size());
@@ -53,7 +53,7 @@ class SVGPathByteStream {
   }
   void ShrinkToFit() { data_.shrink_to_fit(); }
   bool IsEmpty() const { return data_.empty(); }
-  unsigned size() const { return data_.size(); }
+  wtf_size_t size() const { return data_.size(); }
 
   bool operator==(const SVGPathByteStream& other) const = default;
   uint32_t Hash() const { return HashMemory32(data_); }

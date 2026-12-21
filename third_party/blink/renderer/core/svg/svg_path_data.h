@@ -24,6 +24,7 @@
 #include <array>
 
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_uchar.h"
 #include "ui/gfx/geometry/point_f.h"
 
 namespace blink {
@@ -92,7 +93,7 @@ inline constexpr auto kPathSegmentCharacter = std::to_array<char>({
 // Inverse of kPathSegmentCharacter; kPathSegUnknown for unrecognized letters.
 // TODO(crbug.com/40441025): Derive from kPathSegmentCharacter to avoid
 // duplication.
-inline SVGPathSegType MapLetterToSegmentType(unsigned letter) {
+inline SVGPathSegType MapLetterToSegmentType(UChar letter) {
   switch (letter) {
     case 'Z':
     case 'z':

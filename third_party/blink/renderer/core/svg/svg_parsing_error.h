@@ -68,14 +68,14 @@ class SVGParsingError {
  public:
   SVGParsingError(SVGParseStatus status = SVGParseStatus::kNoError,
                   size_t locus = 0)
-      : status_(static_cast<unsigned>(status)), locus_(CheckLocus(locus)) {
+      : status_(static_cast<uint32_t>(status)), locus_(CheckLocus(locus)) {
     DCHECK_EQ(Status(), status);
   }
 
   SVGParseStatus Status() const { return static_cast<SVGParseStatus>(status_); }
 
   bool HasLocus() const { return locus_ != kNoLocus; }
-  unsigned Locus() const { return locus_; }
+  wtf_size_t Locus() const { return locus_; }
 
   // Move the locus of this error by |offset|, returning in a new error.
   SVGParsingError OffsetWith(size_t offset) const {
@@ -90,19 +90,19 @@ class SVGParsingError {
 
  private:
   static const int kLocusBits = 24;
-  static const unsigned kNoLocus = (1u << kLocusBits) - 1;
+  static const wtf_size_t kNoLocus = (1u << kLocusBits) - 1;
 
-  static unsigned CheckLocus(size_t locus) {
+  static wtf_size_t CheckLocus(size_t locus) {
     // Clamp to fit in the number of bits available. If the character index
     // encoded by the locus does not fit in the number of bits allocated
     // for it, the locus will be disabled (set to kNoLocus). This means
     // that very long values will be output in their entirety. That should
     // however be rather uncommon.
-    return ClampTo<unsigned>(locus, 0, kNoLocus);
+    return ClampTo<wtf_size_t>(locus, 0, kNoLocus);
   }
 
-  unsigned status_ : 8;
-  unsigned locus_ : kLocusBits;  // The locus (character index) of the error
+  uint32_t status_ : 8;
+  uint32_t locus_ : kLocusBits;  // The locus (character index) of the error
                                  // within the parsed string.
 };
 

@@ -76,20 +76,20 @@ struct GradientAttributes {
   AffineTransform gradient_transform_;
   Vector<Gradient::ColorStop> stops_;
 
-  unsigned spread_method_ : 2;
-  unsigned gradient_units_ : 2;
+  uint32_t spread_method_ : 2;
+  uint32_t gradient_units_ : 2;
 
   // Property states
-  unsigned spread_method_set_ : 1;
-  unsigned gradient_units_set_ : 1;
-  unsigned gradient_transform_set_ : 1;
+  uint32_t spread_method_set_ : 1;
+  uint32_t gradient_units_set_ : 1;
+  uint32_t gradient_transform_set_ : 1;
 };
 
 struct SameSizeAsGradientAttributes {
   DISALLOW_NEW();
   AffineTransform a;
   Vector<Gradient::ColorStop> b;
-  unsigned c : 7;
+  uint32_t c : 7;
 };
 
 ASSERT_SIZE(GradientAttributes, SameSizeAsGradientAttributes);

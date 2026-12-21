@@ -81,8 +81,8 @@ class SVGSVGElement final : public SVGViewportContainerElement,
   void setCurrentTime(float seconds);
 
   // Stubs for the deprecated 'redraw' interface.
-  unsigned suspendRedraw(unsigned) { return 1; }
-  void unsuspendRedraw(unsigned) {}
+  uint32_t suspendRedraw(uint32_t) { return 1; }
+  void unsuspendRedraw(uint32_t) {}
   void unsuspendRedrawAll() {}
   void forceRedraw() {}
 

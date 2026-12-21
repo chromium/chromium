@@ -35,7 +35,7 @@ class CORE_EXPORT SVGPathByteStreamBuilder final : public SVGPathConsumer {
  public:
   SVGPathByteStreamBuilder();
 
-  void ReserveInitialCapacity(unsigned capacity) {
+  void ReserveInitialCapacity(wtf_size_t capacity) {
     result_.ReserveInitialCapacity(capacity);
   }
 
@@ -50,7 +50,7 @@ class CORE_EXPORT SVGPathByteStreamBuilder final : public SVGPathConsumer {
   // To minimize allocations a Vector with on-stack allocation is used for
   // the stream. CopyByteStream() returns a Vector with a capacity just big
   // enough for the data.
-  using SVGPathByteStreamBuilderStorage = Vector<unsigned char, 1024>;
+  using SVGPathByteStreamBuilderStorage = Vector<uint8_t, 1024>;
 
   SVGPathByteStreamBuilderStorage result_;
 };

@@ -101,7 +101,7 @@ void SVGTextContentElement::Trace(Visitor* visitor) const {
   SVGGraphicsElement::Trace(visitor);
 }
 
-unsigned SVGTextContentElement::getNumberOfChars() {
+uint32_t SVGTextContentElement::getNumberOfChars() {
   GetDocument().UpdateStyleAndLayoutForNode(this,
                                             DocumentUpdateReason::kJavaScript);
   auto* layout_object = GetLayoutObject();
@@ -124,13 +124,13 @@ float SVGTextContentElement::getComputedTextLength() {
 }
 
 float SVGTextContentElement::getSubStringLength(
-    unsigned charnum,
-    unsigned nchars,
+    uint32_t charnum,
+    uint32_t nchars,
     ExceptionState& exception_state) {
   GetDocument().UpdateStyleAndLayoutForNode(this,
                                             DocumentUpdateReason::kJavaScript);
 
-  unsigned number_of_chars = getNumberOfChars();
+  uint32_t number_of_chars = getNumberOfChars();
   if (charnum >= number_of_chars) {
     exception_state.ThrowDOMException(
         DOMExceptionCode::kIndexSizeError,
@@ -152,7 +152,7 @@ float SVGTextContentElement::getSubStringLength(
 }
 
 SVGPointTearOff* SVGTextContentElement::getStartPositionOfChar(
-    unsigned charnum,
+    uint32_t charnum,
     ExceptionState& exception_state) {
   GetDocument().UpdateStyleAndLayoutForNode(this,
                                             DocumentUpdateReason::kJavaScript);
@@ -176,7 +176,7 @@ SVGPointTearOff* SVGTextContentElement::getStartPositionOfChar(
 }
 
 SVGPointTearOff* SVGTextContentElement::getEndPositionOfChar(
-    unsigned charnum,
+    uint32_t charnum,
     ExceptionState& exception_state) {
   GetDocument().UpdateStyleAndLayoutForNode(this,
                                             DocumentUpdateReason::kJavaScript);
@@ -200,7 +200,7 @@ SVGPointTearOff* SVGTextContentElement::getEndPositionOfChar(
 }
 
 SVGRectTearOff* SVGTextContentElement::getExtentOfChar(
-    unsigned charnum,
+    uint32_t charnum,
     ExceptionState& exception_state) {
   GetDocument().UpdateStyleAndLayoutForNode(this,
                                             DocumentUpdateReason::kJavaScript);
@@ -224,7 +224,7 @@ SVGRectTearOff* SVGTextContentElement::getExtentOfChar(
 }
 
 float SVGTextContentElement::getRotationOfChar(
-    unsigned charnum,
+    uint32_t charnum,
     ExceptionState& exception_state) {
   GetDocument().UpdateStyleAndLayoutForNode(this,
                                             DocumentUpdateReason::kJavaScript);
@@ -262,10 +262,10 @@ int SVGTextContentElement::getCharNumAtPosition(const DOMPointInit* point) {
   return -1;
 }
 
-void SVGTextContentElement::selectSubString(unsigned charnum,
-                                            unsigned nchars,
+void SVGTextContentElement::selectSubString(uint32_t charnum,
+                                            uint32_t nchars,
                                             ExceptionState& exception_state) {
-  unsigned number_of_chars = getNumberOfChars();
+  uint32_t number_of_chars = getNumberOfChars();
   if (charnum >= number_of_chars) {
     exception_state.ThrowDOMException(
         DOMExceptionCode::kIndexSizeError,

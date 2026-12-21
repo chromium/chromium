@@ -81,14 +81,14 @@ void AppendValue(StringBuilder& builder,
     EscapeStringForJSON(value.GetString(), &builder);
   } else {
     // Emit a string on the form: '"[...]<before><after>[...]"'
-    unsigned locus = error.Locus();
+    wtf_size_t locus = error.Locus();
     DCHECK_LE(locus, value.length());
 
     // Amount of context to show before/after the error.
-    const unsigned kContext = 16;
+    const wtf_size_t kContext = 16;
 
-    unsigned context_start = std::max(locus, kContext) - kContext;
-    unsigned context_end = std::min(locus + kContext, value.length());
+    wtf_size_t context_start = std::max(locus, kContext) - kContext;
+    wtf_size_t context_end = std::min(locus + kContext, value.length());
     DCHECK_LE(context_start, context_end);
     DCHECK_LE(context_end, value.length());
     if (context_start != 0)

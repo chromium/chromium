@@ -45,9 +45,9 @@ namespace {
 
 // These should be kept in sync with enum SVGTransformType
 const auto kRequiredValuesForType =
-    std::to_array<unsigned int>({0, 6, 1, 1, 1, 1, 1});
+    std::to_array<wtf_size_t>({0, 6, 1, 1, 1, 1, 1});
 const auto kOptionalValuesForType =
-    std::to_array<unsigned int>({0, 0, 1, 1, 2, 0, 0});
+    std::to_array<wtf_size_t>({0, 0, 1, 1, 2, 0, 0});
 static_assert(static_cast<int>(SVGTransformType::kUnknown) == 0,
               "index of SVGTransformType::kUnknown has changed");
 static_assert(static_cast<int>(SVGTransformType::kMatrix) == 1,

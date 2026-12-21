@@ -572,7 +572,7 @@ void SVGElement::AddPropertyToPresentationAttributeStyleWithCache(
                                               *cached_value);
     } else {
       AddPropertyToPresentationAttributeStyle(style, property_id, value);
-      if (unsigned count = style.size()) {
+      if (wtf_size_t count = style.size()) {
         // Cache the value if it was added.
         const CSSPropertyValue& last_decl = style[--count];
         if (last_decl.PropertyID() == property_id) {
