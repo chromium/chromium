@@ -39,21 +39,21 @@ message PowerwashEvent {
 
 // Chrome OS migration event.
 message MigrationEvent {
-  enum MigrationEventReason {
-    MIGRATION_EVENT_REASON_UNKNOWN = 0;
+  enum Reason {
+    REASON_UNKNOWN = 0;
     // Failed to download, write, or verify the OS migration image.
-    OS_MIGRATION_DOWNLOAD_FAILED = 1;
+    DOWNLOAD_FAILED = 1;
     // Blocked because the device is on an incompatible network.
-    OS_MIGRATION_BLOCKED_INCOMPATIBLE_NETWORK = 2;
+    BLOCKED_INCOMPATIBLE_NETWORK = 2;
     // Failed to prepare device state or disk layout before reboot.
-    OS_MIGRATION_PREPARATION_FAILED = 3;
+    PREPARATION_FAILED = 3;
     // Commit completed; device is rebooting into the target OS.
-    OS_MIGRATION_REBOOTING_TO_TARGET_OS = 4;
+    REBOOTING_TO_TARGET_OS = 4;
     // Target OS failed to boot; device rolled back to ChromeOS.
-    OS_MIGRATION_ROLLED_BACK_BOOT_FAILURE = 5;
+    ROLLED_BACK_BOOT_FAILURE = 5;
   }
 
-  optional MigrationEventReason reason = 1;
+  optional Reason reason = 1;
 }
 
 message OsEventsRecord {
