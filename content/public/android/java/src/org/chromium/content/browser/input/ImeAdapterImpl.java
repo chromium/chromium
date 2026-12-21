@@ -2346,7 +2346,7 @@ public class ImeAdapterImpl
 
         void appendBackgroundColorSpan(long spanPtr, int start, int end, int backgroundColor);
 
-        void appendForegroundColorSpan(long spanPtr, int start, int end, int backgroundColor);
+        void appendForegroundColorSpan(long spanPtr, int start, int end, int foregroundColor);
 
         void appendSuggestionSpan(
                 long spanPtr,
