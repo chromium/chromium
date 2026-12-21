@@ -7,14 +7,14 @@
 
 #import <UIKit/UIKit.h>
 
-/// A custom compositional layout for the most visited tiles collection view.
+// A custom compositional layout for the most visited tiles collection view.
 @interface MostVisitedTilesCollectionViewLayout
     : UICollectionViewCompositionalLayout
 
-/// Maximum number of items that should be fully visible on the screen.
+// Maximum number of items that should be fully visible on the screen.
 @property(nonatomic, assign) NSUInteger maxVisibleItems;
 
-/// Initializer with `count` number of items in the collection.
+// Initializer with `count` number of items in the collection.
 - (instancetype)initWithItemCount:(NSUInteger)count NS_DESIGNATED_INITIALIZER;
 
 @end

@@ -13,16 +13,16 @@
 
 namespace {
 
-/// Multiplier for peeking the first off-screen element.
-const CGFloat kPeekInsetMultiplierCompactWidth = 0.6;
-const CGFloat kPeekInsetMultiplierRegularWidth = 0.85;
+// Multiplier for peeking the first off-screen element.
+constexpr CGFloat kPeekInsetMultiplierCompactWidth = 0.6;
+constexpr CGFloat kPeekInsetMultiplierRegularWidth = 0.85;
 
 // Minimum width per item so `UICollectionViewCompositionalLayout` never
 // produces empty layout attributes during transient narrow or zero-width
 // layout passes.
 constexpr CGFloat kMinimumItemWidth = 1.0;
 
-/// Peeking inset for the first off-screen element.
+// Returns the peeking inset for the first off-screen element.
 CGFloat PeekInsetForCollectionView(UITraitCollection* trait_collection) {
   CGFloat peek_inset_multiplier =
       trait_collection.horizontalSizeClass == UIUserInterfaceSizeClassCompact
@@ -31,7 +31,7 @@ CGFloat PeekInsetForCollectionView(UITraitCollection* trait_collection) {
   return MostVisitedIconContainerSize() * peek_inset_multiplier;
 }
 
-/// Creates a section in the collection view layout.
+// Creates a section in the collection view layout.
 NSCollectionLayoutSection* GetSectionForMostVisitedTilesCollectionView(
     NSUInteger item_count,
     NSUInteger max_visible_items,
@@ -58,11 +58,11 @@ NSCollectionLayoutSection* GetSectionForMostVisitedTilesCollectionView(
           ? kMostVisitedContainerInsets
           : kMagicStackContainerInsets;
   CGFloat spacing = ContentSuggestionsTilesHorizontalSpacing(trait_collection);
-  /// Group configuration.
+  // Group configuration.
   CGFloat group_width =
       container_width - content_insets.leading - content_insets.trailing;
   if (item_count > max_visible_items) {
-    /// Allow peeking the first off-screen element.
+    // Allow peeking the first off-screen element.
     group_width -= PeekInsetForCollectionView(trait_collection);
   }
   // Ensure `group_width` remains strictly larger than the combined inter-item
@@ -81,7 +81,7 @@ NSCollectionLayoutSection* GetSectionForMostVisitedTilesCollectionView(
                    repeatingSubitem:item
                               count:items_per_group];
   group.interItemSpacing = [NSCollectionLayoutSpacing fixedSpacing:spacing];
-  /// Section configuration.
+  // Section configuration.
   NSCollectionLayoutSection* section =
       [NSCollectionLayoutSection sectionWithGroup:group];
   section.orthogonalScrollingBehavior =
@@ -103,13 +103,8 @@ NSCollectionLayoutSection* GetSectionForMostVisitedTilesCollectionView(
       ^NSCollectionLayoutSection*(
           NSInteger sectionIndex,
           id<NSCollectionLayoutEnvironment> layoutEnvironment) {
-        if (!weakSelf) {
-          return nil;
-        }
-        return GetSectionForMostVisitedTilesCollectionView(
-            count, weakSelf.maxVisibleItems,
-            layoutEnvironment.container.contentSize.width,
-            layoutEnvironment.traitCollection);
+        return [weakSelf sectionForLayoutEnvironment:layoutEnvironment
+                                           itemCount:count];
       };
 
   self = [super initWithSectionProvider:sectionProvider configuration:config];
@@ -119,6 +114,8 @@ NSCollectionLayoutSection* GetSectionForMostVisitedTilesCollectionView(
   return self;
 }
 
+#pragma mark - Properties
+
 - (void)setMaxVisibleItems:(NSUInteger)maxVisibleItems {
   if (_maxVisibleItems == maxVisibleItems) {
     return;
@@ -126,6 +123,8 @@ NSCollectionLayoutSection* GetSectionForMostVisitedTilesCollectionView(
   _maxVisibleItems = maxVisibleItems;
   [self invalidateLayout];
 }
+
+#pragma mark - UICollectionViewLayout
 
 - (BOOL)shouldInvalidateLayoutForBoundsChange:(CGRect)newBounds {
   // Skip `[super shouldInvalidateLayoutForBoundsChange:]`: the section layout
@@ -136,6 +135,20 @@ NSCollectionLayoutSection* GetSectionForMostVisitedTilesCollectionView(
   // width.
   return newBounds.size.width > 0 &&
          newBounds.size.width != self.collectionView.bounds.size.width;
+}
+
+#pragma mark - Private
+
+// Returns the compositional layout section for `layoutEnvironment` and
+// `itemCount`.
+- (NSCollectionLayoutSection*)
+    sectionForLayoutEnvironment:
+        (id<NSCollectionLayoutEnvironment>)layoutEnvironment
+                      itemCount:(NSUInteger)itemCount {
+  return GetSectionForMostVisitedTilesCollectionView(
+      itemCount, self.maxVisibleItems,
+      layoutEnvironment.container.contentSize.width,
+      layoutEnvironment.traitCollection);
 }
 
 @end
