@@ -14,6 +14,7 @@
 #import "ios/chrome/browser/content_suggestions/tips/ui/tips_module_audience.h"
 #import "ios/chrome/browser/content_suggestions/ui/cells/icon_view_configuration.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/shared/ui/buildflags.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/grit/ios_branded_strings.h"
@@ -73,7 +74,7 @@ NSString* const kNTPCustomizationAccessibilityID =
     @"kNTPCustomizationAccessibilityID";
 
 // Accessibility ID for the Gemini tip.
-NSString* const kGeminiAccessibilityID = @"kGeminiAccessibilityID";
+NSString* const kGeminiTipAccessibilityID = @"kGeminiTipAccessibilityID";
 
 // Constants for the default badge shape configuration (circle).
 const CGFloat kDefaultBadgeSize = 20;
@@ -91,6 +92,14 @@ constexpr CGFloat kNTPThemeIconWidth = 46;
 
 // Name of the image resource for the NTP theme tip icon.
 NSString* const kNTPThemeTipIconImageName = @"ntp_theme_tip";
+
+#if BUILDFLAG(IOS_USE_BRANDED_ASSETS)
+// Constant for the Gemini tip icon width (matches 56x56 hero container).
+constexpr CGFloat kGeminiTipIconWidth = 56;
+
+// Name of the image resource for the Gemini tip icon.
+NSString* const kGeminiTipIconImageName = @"gemini_tip";
+#endif  // BUILDFLAG(IOS_USE_BRANDED_ASSETS)
 
 // Returns the `Symbol` for the given `tip`.
 Symbol SymbolForTip(TipIdentifier tip) {
@@ -123,8 +132,11 @@ Symbol SymbolForTip(TipIdentifier tip) {
       }
       return SymbolSwitch2;
     case TipIdentifier::kGemini:
-      // TODO(crbug.com/590071937): Replace with the Gemini tip icon/symbol.
-      return SymbolListBulletClipboard;
+#if BUILDFLAG(IOS_USE_BRANDED_ASSETS)
+      return SymbolNone;
+#else
+      return SymbolGeminiNonBrandedLogo;
+#endif  // BUILDFLAG(IOS_USE_BRANDED_ASSETS)
   }
 }
 
@@ -184,6 +196,7 @@ std::optional<Symbol> GetBadgeSymbolConfigForTip(TipIdentifier tip,
   config.productImageData = self.productImageData;
   config.audience = self.audience;
   config.consumer = self.consumer;
+  config.isGeminiOptedIn = self.isGeminiOptedIn;
   // LINT.ThenChange(tips_module_config.h:Copy)
   return config;
 }
@@ -230,8 +243,7 @@ std::optional<Symbol> GetBadgeSymbolConfigForTip(TipIdentifier tip,
     case TipIdentifier::kTipsNotifications:
       return GetNSString(IDS_IOS_MAGIC_STACK_TIP_TIPS_NOTIFICATION_TITLE);
     case TipIdentifier::kGemini:
-      // TODO(crbug.com/590071937): Replace with the Gemini tip title string.
-      return @"";
+      return GetNSString(IDS_IOS_MAGIC_STACK_TIP_GEMINI_TITLE);
   }
 }
 
@@ -262,9 +274,24 @@ std::optional<Symbol> GetBadgeSymbolConfigForTip(TipIdentifier tip,
     case TipIdentifier::kNTPCustomization:
       return GetNSString(IDS_IOS_MAGIC_STACK_TIP_NTP_CUSTOMIZATION_DESCRIPTION);
     case TipIdentifier::kGemini:
-      // TODO(crbug.com/590071937): Replace with the Gemini tip description
-      // string.
-      return @"";
+      if (self.isGeminiOptedIn) {
+        return GetNSString(
+            IDS_IOS_MAGIC_STACK_TIP_GEMINI_DESCRIPTION_TAB_SHARING);
+      }
+      switch (segmentation_platform::features::
+                  GetMagicStackGeminiTipIosSubheaderVariant()) {
+        case segmentation_platform::features::
+            MagicStackGeminiTipSubheaderVariant::kValueInCUJs:
+          return GetNSString(IDS_IOS_MAGIC_STACK_TIP_GEMINI_DESCRIPTION_CUJS);
+        case segmentation_platform::features::
+            MagicStackGeminiTipSubheaderVariant::kTabSharing:
+          return GetNSString(
+              IDS_IOS_MAGIC_STACK_TIP_GEMINI_DESCRIPTION_TAB_SHARING);
+        case segmentation_platform::features::
+            MagicStackGeminiTipSubheaderVariant::kMultiTab:
+          return GetNSString(
+              IDS_IOS_MAGIC_STACK_TIP_GEMINI_DESCRIPTION_MULTI_TAB);
+      }
   }
 }
 
@@ -297,7 +324,7 @@ std::optional<Symbol> GetBadgeSymbolConfigForTip(TipIdentifier tip,
     case TipIdentifier::kNTPCustomization:
       return kNTPCustomizationAccessibilityID;
     case TipIdentifier::kGemini:
-      return kGeminiAccessibilityID;
+      return kGeminiTipAccessibilityID;
   }
 }
 
@@ -310,17 +337,29 @@ std::optional<Symbol> GetBadgeSymbolConfigForTip(TipIdentifier tip,
 }
 
 - (NSString*)iconName {
-  if (self.identifier == TipIdentifier::kNTPTheme) {
-    return kNTPThemeTipIconImageName;
+  switch (self.identifier) {
+    case TipIdentifier::kNTPTheme:
+      return kNTPThemeTipIconImageName;
+#if BUILDFLAG(IOS_USE_BRANDED_ASSETS)
+    case TipIdentifier::kGemini:
+      return kGeminiTipIconImageName;
+#endif  // BUILDFLAG(IOS_USE_BRANDED_ASSETS)
+    default:
+      return nil;
   }
-  return nil;
 }
 
 - (IconViewSourceType)iconSource {
-  if (self.identifier == TipIdentifier::kNTPTheme) {
-    return IconViewSourceType::kImage;
+  switch (self.identifier) {
+    case TipIdentifier::kNTPTheme:
+      return IconViewSourceType::kImage;
+#if BUILDFLAG(IOS_USE_BRANDED_ASSETS)
+    case TipIdentifier::kGemini:
+      return IconViewSourceType::kImage;
+#endif  // BUILDFLAG(IOS_USE_BRANDED_ASSETS)
+    default:
+      return IconViewSourceType::kSymbol;
   }
-  return IconViewSourceType::kSymbol;
 }
 
 - (NSArray<UIColor*>*)symbolColorPalette {
@@ -375,16 +414,26 @@ std::optional<Symbol> GetBadgeSymbolConfigForTip(TipIdentifier tip,
       return [UIColor colorNamed:kPurple500Color];
     case TipIdentifier::kNTPTheme:
       return nil;
+#if BUILDFLAG(IOS_USE_BRANDED_ASSETS)
+    case TipIdentifier::kGemini:
+      return nil;
+#endif  // BUILDFLAG(IOS_USE_BRANDED_ASSETS)
     default:
       return [UIColor colorNamed:kBackgroundColor];
   }
 }
 
 - (CGFloat)iconWidth {
-  if (self.identifier == TipIdentifier::kNTPTheme) {
-    return kNTPThemeIconWidth;
+  switch (self.identifier) {
+    case TipIdentifier::kNTPTheme:
+      return kNTPThemeIconWidth;
+#if BUILDFLAG(IOS_USE_BRANDED_ASSETS)
+    case TipIdentifier::kGemini:
+      return kGeminiTipIconWidth;
+#endif  // BUILDFLAG(IOS_USE_BRANDED_ASSETS)
+    default:
+      return kSymbolWidth;
   }
-  return kSymbolWidth;
 }
 
 - (Symbol)badgeSymbol {

@@ -40,6 +40,11 @@ enum class TipIdentifier;
 // Consumer that receives dynamic UI state updates for this module.
 @property(nonatomic, weak) id<TipsModuleConsumer> consumer;
 
+// YES if the user is signed in and has already opted in to Gemini in Chrome
+// (`kIOSBwgConsent`). Selects the Alt subheader copy when
+// `identifier == TipIdentifier::kGemini`.
+@property(nonatomic, assign) BOOL isGeminiOptedIn;
+
 // Initializes a `TipsModuleConfig` with `identifier`.
 - (instancetype)initWithTipIdentifier:
     (segmentation_platform::TipIdentifier)identifier;

@@ -8,9 +8,12 @@ source_set("unit_tests") {
   deps = [
     "//base/test:test_support",
     "//components/segmentation_platform/embedder/home_modules/tips_manager:constants",
+    "//components/segmentation_platform/public",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/content_suggestions/tips/ui",
     "//ios/chrome/browser/content_suggestions/ui/cells:icon_detail_view",
+    "//ios/chrome/browser/shared/ui:buildflags",
+    "//ios/chrome/browser/shared/ui/symbols",
     "//ios/chrome/common/ui/colors",
     "//ios/chrome/test/app:test_support",
     "//testing/gtest",
