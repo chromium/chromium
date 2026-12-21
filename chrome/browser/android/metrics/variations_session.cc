@@ -2,7 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "chrome/browser/android/metrics/variations_session.h"
+
+#include <utility>
+
 #include "base/android/jni_string.h"
+#include "base/functional/callback.h"
+#include "base/no_destructor.h"
 #include "chrome/browser/browser_process.h"
 #include "components/variations/service/variations_service.h"
 
@@ -15,7 +21,34 @@ namespace {
 // previously, in order to set the restrict mode param before the first call.
 bool g_on_app_enter_foreground_called = false;
 
+base::RepeatingClosureList& GetVariationsSessionStartedCallbacks() {
+  static base::NoDestructor<base::RepeatingClosureList> callbacks;
+  return *callbacks;
+}
+
 }  // namespace
+
+namespace chrome::android {
+
+bool IsVariationsSessionStarted() {
+  return g_on_app_enter_foreground_called;
+}
+
+base::CallbackListSubscription RegisterVariationsSessionStartedCallback(
+    base::RepeatingClosure callback) {
+  return GetVariationsSessionStartedCallbacks().Add(std::move(callback));
+}
+
+void SetVariationsSessionStartedForTesting(bool started) {
+  g_on_app_enter_foreground_called = started;
+}
+
+void NotifyVariationsSessionStartedForTesting() {
+  g_on_app_enter_foreground_called = true;
+  GetVariationsSessionStartedCallbacks().Notify();
+}
+
+}  // namespace chrome::android
 
 static void JNI_VariationsSession_StartVariationsSession(
     JNIEnv* env,
@@ -30,7 +63,11 @@ static void JNI_VariationsSession_StartVariationsSession(
     if (!restrict_mode.empty() && !g_on_app_enter_foreground_called)
       variations_service->SetRestrictMode(restrict_mode);
     variations_service->OnAppEnterForeground();
+    const bool first_start = !g_on_app_enter_foreground_called;
     g_on_app_enter_foreground_called = true;
+    if (first_start) {
+      GetVariationsSessionStartedCallbacks().Notify();
+    }
   }
 }
 

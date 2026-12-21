@@ -14,10 +14,12 @@
 #include "base/memory/safe_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
+#include "build/build_config.h"
 #include "chrome/browser/actor/actor_enterprise_policy_checker.h"
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/common/buildflags.h"
 #include "components/actor/core/aggregated_journal.h"
+#include "components/policy/core/common/policy_service.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/subscription_eligibility/subscription_eligibility_service.h"
@@ -41,10 +43,11 @@ namespace glic {
 // enabling state and validate content sent to the renderer. This class blends
 // various signals from account, preferences, managed policies, etc. to make a
 // determination.
-class GlicActorPolicyChecker : public actor::ActorEnterprisePolicyChecker,
-                               public signin::IdentityManager::Observer,
-                               public subscription_eligibility::
-                                   SubscriptionEligibilityService::Observer {
+class GlicActorPolicyChecker
+    : public actor::ActorEnterprisePolicyChecker,
+      public signin::IdentityManager::Observer,
+      public subscription_eligibility::SubscriptionEligibilityService::Observer,
+      public policy::PolicyService::Observer {
  public:
   explicit GlicActorPolicyChecker(Profile& profile);
   GlicActorPolicyChecker(const GlicActorPolicyChecker&) = delete;
@@ -62,7 +65,9 @@ class GlicActorPolicyChecker : public actor::ActorEnterprisePolicyChecker,
   // Returns true if the Chrome browser is managed by an IT administrator.
   static bool IsBrowserManagedForActor(Profile& profile);
 
-  // Adds a callback to run whenever the value of CanActOnWeb changes.
+  // Adds a callback to run whenever `CanActOnWeb()` or
+  // `CannotActOnWebReason()` changes (including reason-only transitions while
+  // `CanActOnWeb()` remains false).
   using CanActOnWebChangedCallback =
       base::RepeatingCallback<void(bool /*can_act_on_web*/)>;
   base::CallbackListSubscription AddActOnWebCapabilityChangedCallback(
@@ -78,6 +83,9 @@ class GlicActorPolicyChecker : public actor::ActorEnterprisePolicyChecker,
   void OnAiSubscriptionTierUpdated(int32_t new_subscription_tier) override;
   void OnSubscriptionBenefitsUpdated(
       const base::flat_set<std::string>& subscription_benefits) override;
+
+  // `policy::PolicyService::Observer`:
+  void OnPolicyServiceInitialized(policy::PolicyDomain domain) override;
 
   // Allows tests to synchronize on allow/blocklist updates.
   base::CallbackListSubscription AddUrlListsUpdateObserverForTesting(
@@ -142,6 +150,14 @@ class GlicActorPolicyChecker : public actor::ActorEnterprisePolicyChecker,
       subscription_eligibility::SubscriptionEligibilityService,
       subscription_eligibility::SubscriptionEligibilityService::Observer>
       subscription_eligibility_service_observation_{this};
+
+  raw_ptr<policy::PolicyService> observed_policy_service_ = nullptr;
+
+#if BUILDFLAG(IS_ANDROID)
+  base::CallbackListSubscription variations_session_started_subscription_;
+#else
+  PrefChangeRegistrar local_state_pref_registrar_;
+#endif
 
   base::WeakPtrFactory<GlicActorPolicyChecker> weak_ptr_factory_{this};
 };

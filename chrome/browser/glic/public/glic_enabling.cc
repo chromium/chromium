@@ -55,6 +55,7 @@
 #include "chrome/browser/glic/public/glic_provider_switch_notice.h"
 #include "chrome/browser/global_features.h"
 #include "chrome/browser/metrics/chrome_metrics_service_accessor.h"
+#include "chrome/browser/policy/profile_policy_connector.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
@@ -68,6 +69,9 @@
 #include "components/actor/core/task_id.h"
 #include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/optimization_guide/core/optimization_guide_features.h"
+#include "components/policy/core/common/management/management_service.h"
+#include "components/policy/core/common/policy_pref_names.h"
+#include "components/policy/core/common/policy_service.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/signin_switches.h"
@@ -75,10 +79,12 @@
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/subscription_eligibility/subscription_eligibility_service.h"
+#include "components/variations/pref_names.h"
 #include "components/variations/service/variations_service.h"
 #include "components/variations/service/variations_service_utils.h"
 #include "components/variations/synthetic_trials.h"
 #include "content/public/common/content_switches.h"
+#include "google_apis/gaia/gaia_auth_util.h"
 #include "ui/base/device_form_factor.h"
 #include "url/gurl.h"
 
@@ -93,6 +99,7 @@
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/android_info.h"
 #include "base/android/device_info.h"
+#include "chrome/browser/android/metrics/variations_session.h"
 #include "chrome/browser/glic/android/background_actuation_capability.h"
 #endif
 
@@ -1608,6 +1615,107 @@ std::unique_ptr<GlicEnabling> GlicEnabling::CreateForTesting(  // IN-TEST
                                         /*actor_policy_checker=*/nullptr);
 }
 
+class GlicEnabling::StartupSignalObserver final
+    : public variations::VariationsService::Observer,
+      public policy::PolicyService::Observer {
+ public:
+  StartupSignalObserver(Profile* profile,
+                        base::RepeatingClosure on_enabled_status_changed,
+                        base::RepeatingClosure on_policy_changed)
+      : on_enabled_status_changed_(std::move(on_enabled_status_changed)),
+        on_policy_changed_(std::move(on_policy_changed)) {
+    if (g_browser_process) {
+      if (variations::VariationsService* variations_service =
+              g_browser_process->variations_service()) {
+        variations_service_observation_.Observe(variations_service);
+      }
+      if (PrefService* local_state = g_browser_process->local_state()) {
+        local_state_pref_registrar_.Init(local_state);
+        auto observe_if_registered = [&](const char* pref_name) {
+          if (local_state->FindPreference(pref_name)) {
+            local_state_pref_registrar_.Add(pref_name,
+                                            on_enabled_status_changed_);
+          }
+        };
+#if !BUILDFLAG(IS_ANDROID)
+        observe_if_registered(variations::prefs::kVariationsRestrictParameter);
+#endif
+#if BUILDFLAG(IS_WIN)
+        observe_if_registered(
+            policy::policy_prefs::kAzureActiveDirectoryManagement);
+        observe_if_registered(
+            policy::policy_prefs::kAzureActiveDirectoryDeviceManagement);
+        observe_if_registered(
+            policy::policy_prefs::kEnterpriseMDMManagementWindows);
+#elif BUILDFLAG(IS_MAC)
+        observe_if_registered(
+            policy::policy_prefs::kEnterpriseMDMManagementMac);
+#elif BUILDFLAG(IS_ANDROID)
+        observe_if_registered(
+            policy::policy_prefs::kEnterpriseMDMManagementAndroid);
+#endif
+      }
+    }
+#if BUILDFLAG(IS_ANDROID)
+    variations_session_started_subscription_ =
+        chrome::android::RegisterVariationsSessionStartedCallback(
+            on_enabled_status_changed_);
+#endif
+    if (policy::ProfilePolicyConnector* policy_connector =
+            profile->GetProfilePolicyConnector()) {
+      if (policy::PolicyService* policy_service =
+              policy_connector->policy_service()) {
+        if (!policy_service->IsInitializationComplete(
+                policy::POLICY_DOMAIN_CHROME)) {
+          observed_policy_service_ = policy_service;
+          observed_policy_service_->AddObserver(policy::POLICY_DOMAIN_CHROME,
+                                                this);
+        }
+      }
+    }
+  }
+
+  ~StartupSignalObserver() override {
+    if (observed_policy_service_) {
+      observed_policy_service_->RemoveObserver(policy::POLICY_DOMAIN_CHROME,
+                                               this);
+      observed_policy_service_ = nullptr;
+    }
+  }
+
+  // variations::VariationsService::Observer:
+  void OnCountryOrAdminAreaChanged() override {
+    on_enabled_status_changed_.Run();
+  }
+  void OnVariationsServiceDestroyed() override {
+    variations_service_observation_.Reset();
+  }
+
+  // policy::PolicyService::Observer:
+  void OnPolicyServiceInitialized(policy::PolicyDomain domain) override {
+    if (domain == policy::POLICY_DOMAIN_CHROME) {
+      if (observed_policy_service_) {
+        observed_policy_service_->RemoveObserver(policy::POLICY_DOMAIN_CHROME,
+                                                 this);
+        observed_policy_service_ = nullptr;
+      }
+      on_policy_changed_.Run();
+    }
+  }
+
+ private:
+  base::RepeatingClosure on_enabled_status_changed_;
+  base::RepeatingClosure on_policy_changed_;
+  PrefChangeRegistrar local_state_pref_registrar_;
+#if BUILDFLAG(IS_ANDROID)
+  base::CallbackListSubscription variations_session_started_subscription_;
+#endif
+  base::ScopedObservation<variations::VariationsService,
+                          variations::VariationsService::Observer>
+      variations_service_observation_{this};
+  raw_ptr<policy::PolicyService> observed_policy_service_ = nullptr;
+};
+
 GlicEnabling::GlicEnabling(
     base::PassKey<GlicKeyedService, GlicEnabling> pass_key,
     Profile* profile,
@@ -1631,6 +1739,19 @@ GlicEnabling::GlicEnabling(
       prefs::kGlicExperimentalTriggeringEnabled,
       base::BindRepeating(&GlicEnabling::OnExperimentalTriggeringEnabledChanged,
                           base::Unretained(this)));
+  pref_registrar_.Add(
+      prefs::kGlicSparkPolicySettings,
+      base::BindRepeating(
+          &GlicEnabling::MaybeNotifyExperimentalTriggeringStateChanged,
+          base::Unretained(this)));
+
+  startup_signal_observer_ = std::make_unique<StartupSignalObserver>(
+      profile_,
+      base::BindRepeating(&GlicEnabling::UpdateEnabledStatus,
+                          base::Unretained(this)),
+      base::BindRepeating(
+          &GlicEnabling::MaybeNotifyExperimentalTriggeringStateChanged,
+          base::Unretained(this)));
 
   // The provider is latched before GlicEnabling is created, so it doesn't
   // change for the lifetime of this object. Consumer Gemini account eligibility
@@ -1699,6 +1820,11 @@ GlicEnabling::GlicEnabling(
                 base::Unretained(this)));
   }
 #endif  // BUILDFLAG(IS_ANDROID)
+  if (signin::IdentityManager* identity_manager =
+          IdentityManagerFactory::GetForProfile(profile_)) {
+    last_primary_account_id_ =
+        identity_manager->GetPrimaryAccountId(signin::ConsentLevel::kSignin);
+  }
   MaybeNotifyExperimentalTriggeringStateChanged();
   int pref_state =
       profile_->GetPrefs()->GetInteger(prefs::kGlicLastProfileReadyState);
@@ -1998,6 +2124,199 @@ std::optional<int> GlicEnabling::GetExperimentalTriggeringVersion() const {
   return kExperimentalTriggeringProtocolVersion;
 }
 
+namespace {
+
+bool IsChromePolicyInitialized(Profile* profile) {
+  policy::ProfilePolicyConnector* connector =
+      profile->GetProfilePolicyConnector();
+  return !connector || !connector->policy_service() ||
+         connector->policy_service()->IsInitializationComplete(
+             policy::POLICY_DOMAIN_CHROME);
+}
+
+bool IsVariationsSessionInitialized(Profile* profile,
+                                    bool require_google_internal_account) {
+#if BUILDFLAG(IS_ANDROID)
+  if (!g_browser_process || !g_browser_process->variations_service() ||
+      base::FeatureList::IsEnabled(features::kGlicIgnoreDogfoodClient)) {
+    return true;
+  }
+  if (require_google_internal_account) {
+    signin::IdentityManager* identity_manager =
+        IdentityManagerFactory::GetForProfile(profile);
+    if (!identity_manager ||
+        !gaia::IsGoogleInternalAccountEmail(
+            identity_manager
+                ->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin)
+                .email)) {
+      return true;
+    }
+  }
+  return chrome::android::IsVariationsSessionStarted();
+#else
+  return true;
+#endif
+}
+
+bool HasConfirmedNegativeCapability(signin::IdentityManager* identity_manager) {
+  if (!identity_manager) {
+    return false;
+  }
+  const CoreAccountId primary_id =
+      identity_manager->GetPrimaryAccountId(signin::ConsentLevel::kSignin);
+  if (primary_id.empty()) {
+    return false;
+  }
+  const AccountCapabilities capabilities =
+      identity_manager->FindExtendedAccountInfoByAccountId(primary_id)
+          .GetAccountCapabilities();
+  return capabilities.can_use_model_execution_features() ==
+             signin::Tribool::kFalse ||
+         capabilities.can_use_gemini_in_chrome() == signin::Tribool::kFalse;
+}
+
+bool HasConfirmedNegativeModelExecutionCapability(
+    signin::IdentityManager* identity_manager) {
+  if (!identity_manager) {
+    return false;
+  }
+  const CoreAccountId primary_id =
+      identity_manager->GetPrimaryAccountId(signin::ConsentLevel::kSignin);
+  if (primary_id.empty()) {
+    return false;
+  }
+  const AccountCapabilities capabilities =
+      identity_manager->FindExtendedAccountInfoByAccountId(primary_id)
+          .GetAccountCapabilities();
+  return capabilities.can_use_model_execution_features() ==
+         signin::Tribool::kFalse;
+}
+
+std::optional<ExperimentalTriggeringStateTransition>
+GetExperimentalTriggeringStateTransition(
+    syncer::DeviceInfo::GlicExperimentalTriggeringState prev,
+    syncer::DeviceInfo::GlicExperimentalTriggeringState next) {
+  using State = syncer::DeviceInfo::GlicExperimentalTriggeringState;
+  using Transition = ExperimentalTriggeringStateTransition;
+  switch (prev) {
+    case State::kUnavailable:
+      switch (next) {
+        case State::kUnavailable:
+          return std::nullopt;
+        case State::kNeedsOptIn:
+          return Transition::kUnavailableToNeedsOptIn;
+        case State::kReady:
+          return Transition::kUnavailableToReady;
+      }
+    case State::kNeedsOptIn:
+      switch (next) {
+        case State::kUnavailable:
+          return Transition::kNeedsOptInToUnavailable;
+        case State::kNeedsOptIn:
+          return std::nullopt;
+        case State::kReady:
+          return Transition::kNeedsOptInToReady;
+      }
+    case State::kReady:
+      switch (next) {
+        case State::kUnavailable:
+          return Transition::kReadyToUnavailable;
+        case State::kNeedsOptIn:
+          return Transition::kReadyToNeedsOptIn;
+        case State::kReady:
+          return std::nullopt;
+      }
+  }
+}
+
+}  // namespace
+
+bool GlicEnabling::IsExperimentalTriggeringUnavailableAuthoritative(
+    ExperimentalTriggeringNotReadyReason reason) const {
+  using Reason = ExperimentalTriggeringNotReadyReason;
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile_);
+  if (identity_manager &&
+      !identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin)) {
+    return true;
+  }
+
+  switch (reason) {
+    case Reason::kNone:
+    case Reason::kMissingGlicOptIn:
+    case Reason::kMissingActuationOptIn:
+    case Reason::kMissingExperimentalOptIn:
+      return false;
+    case Reason::kFeatureDisabled:
+      return true;
+    case Reason::kGlicNotEnabled: {
+      const ProfileEnablement enablement = EnablementForProfile(profile_);
+      if (!enablement.allowed_by_remote_admin ||
+          !enablement.allowed_by_remote_other) {
+        return true;
+      }
+      if (!enablement.primary_account_is_capable &&
+          HasConfirmedNegativeCapability(identity_manager)) {
+        return true;
+      }
+      if (!enablement.feature_enabled || !enablement.is_rolled_out ||
+          !enablement.allowed_by_locale_filter) {
+        return true;
+      }
+      if (!enablement.allowed_by_country_filter &&
+          (!GetVariationsPermanentCountryCode().empty() ||
+           !GetVariationsSessionCountryCode().empty())) {
+        return true;
+      }
+      if (!enablement.allowed_by_chrome_policy &&
+          IsChromePolicyInitialized(profile_)) {
+        return true;
+      }
+      return false;
+    }
+    case Reason::kDisabledBySparkPolicy:
+      return IsChromePolicyInitialized(profile_) &&
+             IsVariationsSessionInitialized(
+                 profile_, /*require_google_internal_account=*/false);
+    case Reason::kCannotActOnWeb: {
+      if (!actor_policy_checker_) {
+        return true;
+      }
+      switch (actor_policy_checker_->CannotActOnWebReason()) {
+        case CannotActReason::kProviderUnsupported:
+          return true;
+        case CannotActReason::kAccountCapabilityIneligible:
+          return HasConfirmedNegativeModelExecutionCapability(identity_manager);
+        case CannotActReason::kDisabledByPolicy:
+        case CannotActReason::kEnterpriseWithoutManagement:
+        case CannotActReason::kAccountMissingChromeBenefits:
+          return IsChromePolicyInitialized(profile_) &&
+                 IsVariationsSessionInitialized(
+                     profile_, /*require_google_internal_account=*/true);
+        case CannotActReason::kNone:
+          return false;
+      }
+    }
+  }
+}
+
+syncer::DeviceInfo::GlicExperimentalTriggeringInfo::StatusOrInfo
+GlicEnabling::GetExperimentalTriggeringSyncInfo() const {
+  using State = syncer::DeviceInfo::GlicExperimentalTriggeringState;
+  using Info = syncer::DeviceInfo::GlicExperimentalTriggeringInfo;
+  const auto [state, reason] = ComputeExperimentalTriggeringState();
+  if (state != State::kUnavailable) {
+    return Info(state, kExperimentalTriggeringProtocolVersion,
+                GetExperimentalTriggeringCapabilities());
+  }
+  if (!base::FeatureList::IsEnabled(
+          features::kGlicLatchExperimentalTriggeringSyncInfo) ||
+      IsExperimentalTriggeringUnavailableAuthoritative(reason)) {
+    return Info();
+  }
+  return Info::NotReady();
+}
+
 base::flat_set<std::string>
 GlicEnabling::GetExperimentalTriggeringCapabilities() const {
   if (GetExperimentalTriggeringState() ==
@@ -2059,6 +2378,11 @@ void GlicEnabling::RecordSteadyStateMetrics(
     const ProfileEnablement& enablement) {
   RecordProfileEnablementMetrics(profile, EnablementMetricsPhase::kSteadyState,
                                  enablement);
+  if (GlicKeyedService* service = GlicKeyedService::Get(profile)) {
+    GlicMetricReporter(profile).RecordEnumeration(
+        "ExperimentalTriggering.NotReadyReason.SteadyState",
+        service->enabling().GetExperimentalTriggeringNotReadyReason());
+  }
 }
 
 // static
@@ -2148,6 +2472,7 @@ void GlicEnabling::OnIdentityManagerShutdown(
     signin::IdentityManager* identity_manager) {
   identity_manager_observation_.Reset();
   subscription_eligibility_service_observation_.Reset();
+  startup_signal_observer_.reset();
   pref_registrar_.RemoveAll();
   glic_user_status_fetcher_.reset();
 }
@@ -2232,6 +2557,24 @@ void GlicEnabling::UpdateConsentStatus() {
 }
 
 void GlicEnabling::MaybeNotifyExperimentalTriggeringStateChanged() {
+  using State = syncer::DeviceInfo::GlicExperimentalTriggeringState;
+  // Detect sign-out or account switches before reading the transition-tracking
+  // pref so `GlicActorPolicyChecker::OnPrimaryAccountChanged()` (which fires
+  // before `GlicEnabling::OnPrimaryAccountChanged()` due to construction order)
+  // does not log a pre-clear downgrade transition.
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile_);
+  if (identity_manager) {
+    const CoreAccountId current_account_id =
+        identity_manager->GetPrimaryAccountId(signin::ConsentLevel::kSignin);
+    if (current_account_id != last_primary_account_id_) {
+      if (!last_primary_account_id_.empty()) {
+        profile_->GetPrefs()->ClearPref(
+            prefs::kGlicLastExperimentalTriggeringState);
+      }
+      last_primary_account_id_ = current_account_id;
+    }
+  }
   const auto [state, reason] = ComputeExperimentalTriggeringState();
   if (last_experimental_triggering_state_ != std::pair(state, reason)) {
     if (auto* actor_service = actor::ActorKeyedService::Get(profile_)) {
@@ -2245,15 +2588,61 @@ void GlicEnabling::MaybeNotifyExperimentalTriggeringStateChanged() {
     }
   }
 
-  // Observers (e.g. the Sync DeviceInfo refresh) only depend on the state and
-  // the capabilities, so don't notify them when only the reason changed.
+  // Update the persisted last-state pref and record transitions for all
+  // authoritative states.
+  const bool is_authoritative =
+      state != State::kUnavailable ||
+      !base::FeatureList::IsEnabled(
+          features::kGlicLatchExperimentalTriggeringSyncInfo) ||
+      IsExperimentalTriggeringUnavailableAuthoritative(reason);
+  const bool has_primary_account =
+      !identity_manager ||
+      identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin);
+  if (!has_primary_account) {
+    profile_->GetPrefs()->ClearPref(
+        prefs::kGlicLastExperimentalTriggeringState);
+  } else if (is_authoritative) {
+    const int raw_prev = profile_->GetPrefs()->GetInteger(
+        prefs::kGlicLastExperimentalTriggeringState);
+    const bool has_prev = raw_prev >= static_cast<int>(State::kUnavailable) &&
+                          raw_prev <= static_cast<int>(State::kMaxValue);
+    if (!has_prev) {
+      // Initial seeding (first run after upgrade, or first evaluation after
+      // sign-in / account switch): persist without recording a transition.
+      profile_->GetPrefs()->SetInteger(
+          prefs::kGlicLastExperimentalTriggeringState, static_cast<int>(state));
+    } else if (const State prev_state = static_cast<State>(raw_prev);
+               prev_state != state) {
+      profile_->GetPrefs()->SetInteger(
+          prefs::kGlicLastExperimentalTriggeringState, static_cast<int>(state));
+      if (std::optional<ExperimentalTriggeringStateTransition> transition =
+              GetExperimentalTriggeringStateTransition(prev_state, state)) {
+        GlicMetricReporter(profile_).RecordEnumeration(
+            "ExperimentalTriggering.StateTransition", *transition);
+      }
+      if (prev_state != State::kUnavailable && state == State::kUnavailable) {
+        GlicMetricReporter(profile_).RecordEnumeration(
+            "ExperimentalTriggering.NotReadyReason.DowngradeTransition",
+            reason);
+      }
+    }
+  }
+
+  // Only notify observers (e.g. Sync DeviceInfo refresh) when publishing an
+  // authoritative state whose `(state, capabilities)` changed or when
+  // transitioning out of `NotReady` to an authoritative state. Transitioning
+  // into `NotReady` is a no-op for `LocalDeviceInfoProviderImpl`.
   base::flat_set<std::string> capabilities =
       GetExperimentalTriggeringCapabilities();
+  const bool was_not_ready = last_experimental_triggering_state_.has_value() &&
+                             !last_experimental_triggering_is_authoritative_;
   const bool changed =
-      !last_experimental_triggering_state_ ||
-      last_experimental_triggering_state_->first != state ||
-      capabilities != last_experimental_triggering_capabilities_;
+      is_authoritative &&
+      (!last_experimental_triggering_state_ || was_not_ready ||
+       last_experimental_triggering_state_->first != state ||
+       capabilities != last_experimental_triggering_capabilities_);
   last_experimental_triggering_state_.emplace(state, reason);
+  last_experimental_triggering_is_authoritative_ = is_authoritative;
   last_experimental_triggering_capabilities_ = std::move(capabilities);
   if (changed) {
     experimental_triggering_state_changed_callback_list_.Notify();

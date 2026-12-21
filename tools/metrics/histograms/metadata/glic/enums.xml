@@ -512,6 +512,21 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/glic/experimental_triggering/glic_experimental_triggering_metrics.h:GlicExperimentalTriggeringIncomingMessageResult) -->
 
+<!-- LINT.IfChange(GlicExperimentalTriggeringNotReadyReason) -->
+
+<enum name="GlicExperimentalTriggeringNotReadyReason">
+  <int value="0" label="None (Ready)"/>
+  <int value="1" label="Glic Not Enabled"/>
+  <int value="2" label="Feature Disabled"/>
+  <int value="3" label="Disabled By Spark Policy"/>
+  <int value="4" label="Cannot Act On Web"/>
+  <int value="5" label="Missing Glic Opt-In"/>
+  <int value="6" label="Missing Actuation Opt-In"/>
+  <int value="7" label="Missing Experimental Opt-In"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/glic/public/glic_enabling.h:ExperimentalTriggeringNotReadyReason) -->
+
 <!-- LINT.IfChange(GlicExperimentalTriggeringSequenceAnomaly) -->
 
 <enum name="GlicExperimentalTriggeringSequenceAnomaly">
@@ -550,6 +565,19 @@ chromium-metrics-reviews@google.com.
 </enum>
 
 <!-- LINT.ThenChange(//components/sync_device_info/device_info.h:GlicExperimentalTriggeringState) -->
+
+<!-- LINT.IfChange(GlicExperimentalTriggeringStateTransition) -->
+
+<enum name="GlicExperimentalTriggeringStateTransition">
+  <int value="0" label="Unavailable to Needs Opt-In"/>
+  <int value="1" label="Unavailable to Ready"/>
+  <int value="2" label="Needs Opt-In to Unavailable"/>
+  <int value="3" label="Needs Opt-In to Ready"/>
+  <int value="4" label="Ready to Unavailable"/>
+  <int value="5" label="Ready to Needs Opt-In"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/glic/public/glic_enabling.h:ExperimentalTriggeringStateTransition) -->
 
 <!-- LINT.IfChange(GlicFeatureDisabledReason) -->
 

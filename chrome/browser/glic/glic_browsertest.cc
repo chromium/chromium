@@ -7,6 +7,7 @@
 #include "base/test/bind.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/run_until.h"
+#include "chrome/browser/enterprise/browser_management/browser_management_service.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/host.h"
@@ -20,6 +21,7 @@
 #include "chrome/browser/glic/test_support/glic_test_util.h"
 #include "chrome/browser/glic/widget/glic_view.h"
 #include "chrome/browser/glic/widget/glic_widget.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
@@ -153,21 +155,8 @@ class GlicKeyedServiceSyncBrowserTest : public GlicBrowserTest {
   GlicKeyedServiceSyncBrowserTest() = default;
   ~GlicKeyedServiceSyncBrowserTest() override = default;
 
-  void SetUpOnMainThread() override {
-    GlicBrowserTest::SetUpOnMainThread();
-    platform_management_override_ =
-        std::make_unique<policy::ScopedManagementServiceOverrideForTesting>(
-            policy::ManagementServiceFactory::GetForPlatform(),
-            policy::EnterpriseManagementAuthority::NONE);
-    profile_management_override_ =
-        std::make_unique<policy::ScopedManagementServiceOverrideForTesting>(
-            policy::ManagementServiceFactory::GetForProfile(profile()),
-            policy::EnterpriseManagementAuthority::NONE);
-  }
-
   void TearDownOnMainThread() override {
     platform_management_override_.reset();
-    profile_management_override_.reset();
     GlicBrowserTest::TearDownOnMainThread();
   }
 
@@ -191,6 +180,25 @@ class GlicKeyedServiceSyncBrowserTest : public GlicBrowserTest {
   }
 
   void OnWillCreateBrowserContextServices(content::BrowserContext* context) {
+    // Override platform and profile management before GlicKeyedService is
+    // created so async MDM/platform management cache updates (e.g.
+    // kEnterpriseMDMManagementMac on managed Mac bots) do not toggle
+    // experimental triggering state during startup before SetUpOnMainThread().
+    if (!platform_management_override_) {
+      platform_management_override_ =
+          std::make_unique<policy::ScopedManagementServiceOverrideForTesting>(
+              policy::ManagementServiceFactory::GetForPlatform(),
+              policy::EnterpriseManagementAuthority::NONE);
+    }
+    policy::ManagementServiceFactory::GetInstance()->SetTestingFactory(
+        context, base::BindRepeating([](content::BrowserContext* context)
+                                         -> std::unique_ptr<KeyedService> {
+          auto service = std::make_unique<policy::BrowserManagementService>(
+              Profile::FromBrowserContext(context));
+          service->SetManagementAuthoritiesForTesting(
+              policy::EnterpriseManagementAuthority::NONE);
+          return service;
+        }));
     DeviceInfoSyncServiceFactory::GetInstance()->SetTestingFactory(
         context, base::BindRepeating([](content::BrowserContext* context)
                                          -> std::unique_ptr<KeyedService> {
@@ -215,8 +223,6 @@ class GlicKeyedServiceSyncBrowserTest : public GlicBrowserTest {
   base::CallbackListSubscription create_services_subscription_;
   std::unique_ptr<policy::ScopedManagementServiceOverrideForTesting>
       platform_management_override_;
-  std::unique_ptr<policy::ScopedManagementServiceOverrideForTesting>
-      profile_management_override_;
 };
 
 IN_PROC_BROWSER_TEST_F(GlicKeyedServiceSyncBrowserTest,
