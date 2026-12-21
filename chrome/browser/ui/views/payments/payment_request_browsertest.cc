@@ -8,8 +8,11 @@
 
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "chrome/browser/resource_coordinator/lifecycle_unit_state.mojom.h"
+#include "chrome/browser/resource_coordinator/tab_lifecycle_unit_external.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/test/test_browser_dialog.h"
 #include "chrome/browser/ui/views/payments/payment_app_loading_view.h"
 #include "chrome/browser/ui/views/payments/payment_request_browsertest_base.h"
@@ -18,12 +21,17 @@
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/payments/core/features.h"
+#include "components/payments/core/payment_request_metrics.h"
+#include "components/tabs/public/tab_interface.h"
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/views/controls/styled_label.h"
+#include "ui/views/test/widget_test.h"
+#include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -70,40 +78,176 @@ class PaymentRequestNoShippingTest : public PaymentRequestBrowserTestBase {
 };
 
 IN_PROC_BROWSER_TEST_F(PaymentRequestNoShippingTest, OpenAndNavigateTo404) {
+  base::HistogramTester histogram_tester;
   OpenPaymentRequestDialog();
+  views::Widget* dialog_widget = dialog_view()->GetWidget();
+  ASSERT_NE(nullptr, dialog_widget);
+  views::test::WidgetDestroyedWaiter destroyed_waiter(dialog_widget);
+
   ResetEventWaiter(DialogEvent::DIALOG_CLOSED);
   NavigateTo("/non-existent.html");
   ASSERT_TRUE(WaitForObservedEvent());
+  destroyed_waiter.Wait();
+  WaitForAllPaymentRequestsDestroyed();
+
+  content::WebContents* payment_tab = GetActiveWebContents();
+  EXPECT_FALSE(
+      web_modal::WebContentsModalDialogManager::FromWebContents(payment_tab)
+          ->IsDialogActive());
+  EXPECT_TRUE(
+      tabs::TabInterface::GetFromContents(payment_tab)->CanShowModalUI());
+
+  histogram_tester.ExpectUniqueSample(
+      "PaymentRequest.Outcome", PaymentRequestOutcome::kAbortedUserNavigation,
+      1);
 }
 
 IN_PROC_BROWSER_TEST_F(PaymentRequestNoShippingTest, OpenAndNavigateToSame) {
+  base::HistogramTester histogram_tester;
   OpenPaymentRequestDialog();
+  views::Widget* dialog_widget = dialog_view()->GetWidget();
+  ASSERT_NE(nullptr, dialog_widget);
+  views::test::WidgetDestroyedWaiter destroyed_waiter(dialog_widget);
+
   ResetEventWaiter(DialogEvent::DIALOG_CLOSED);
   NavigateTo("/payment_request_no_shipping_test.html");
   ASSERT_TRUE(WaitForObservedEvent());
+  destroyed_waiter.Wait();
+  WaitForAllPaymentRequestsDestroyed();
+
+  content::WebContents* payment_tab = GetActiveWebContents();
+  EXPECT_FALSE(
+      web_modal::WebContentsModalDialogManager::FromWebContents(payment_tab)
+          ->IsDialogActive());
+  EXPECT_TRUE(
+      tabs::TabInterface::GetFromContents(payment_tab)->CanShowModalUI());
+
+  histogram_tester.ExpectUniqueSample(
+      "PaymentRequest.Outcome", PaymentRequestOutcome::kAbortedUserNavigation,
+      1);
 }
 
 IN_PROC_BROWSER_TEST_F(PaymentRequestNoShippingTest, OpenAndReload) {
+  base::HistogramTester histogram_tester;
   OpenPaymentRequestDialog();
+  views::Widget* dialog_widget = dialog_view()->GetWidget();
+  ASSERT_NE(nullptr, dialog_widget);
+  views::test::WidgetDestroyedWaiter destroyed_waiter(dialog_widget);
+
   ResetEventWaiter(DialogEvent::DIALOG_CLOSED);
   chrome::Reload(browser(), ui::mojom::WindowOpenDisposition::kCurrentTab);
   ASSERT_TRUE(WaitForObservedEvent());
+  destroyed_waiter.Wait();
+  WaitForAllPaymentRequestsDestroyed();
+
+  content::WebContents* payment_tab = GetActiveWebContents();
+  EXPECT_FALSE(
+      web_modal::WebContentsModalDialogManager::FromWebContents(payment_tab)
+          ->IsDialogActive());
+  EXPECT_TRUE(
+      tabs::TabInterface::GetFromContents(payment_tab)->CanShowModalUI());
+
+  histogram_tester.ExpectUniqueSample(
+      "PaymentRequest.Outcome", PaymentRequestOutcome::kAbortedUserNavigation,
+      1);
+}
+
+IN_PROC_BROWSER_TEST_F(PaymentRequestNoShippingTest, CloseTab) {
+  // Keep a second tab open so closing the payment tab does not shut down the
+  // browser.
+  chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
+  base::HistogramTester histogram_tester;
+
+  OpenPaymentRequestDialog();
+  views::Widget* dialog_widget = dialog_view()->GetWidget();
+  ASSERT_NE(nullptr, dialog_widget);
+  views::test::WidgetDestroyedWaiter destroyed_waiter(dialog_widget);
+
+  ResetEventWaiter(DialogEvent::DIALOG_CLOSED);
+  chrome::CloseTab(browser());
+  ASSERT_TRUE(WaitForObservedEvent());
+  destroyed_waiter.Wait();
+  WaitForAllPaymentRequestsDestroyed();
+
+  histogram_tester.ExpectUniqueSample("PaymentRequest.Outcome",
+                                      PaymentRequestOutcome::kAbortedByUser, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(PaymentRequestNoShippingTest, OpenAndNavigateCrossSite) {
+  base::HistogramTester histogram_tester;
+
+  OpenPaymentRequestDialog();
+  views::Widget* dialog_widget = dialog_view()->GetWidget();
+  ASSERT_NE(nullptr, dialog_widget);
+  views::test::WidgetDestroyedWaiter destroyed_waiter(dialog_widget);
+
+  ResetEventWaiter(DialogEvent::DIALOG_CLOSED);
+  NavigateTo("b.com", "/payment_request_email_test.html");
+  ASSERT_TRUE(WaitForObservedEvent());
+  destroyed_waiter.Wait();
+  WaitForAllPaymentRequestsDestroyed();
+
+  content::WebContents* payment_tab = GetActiveWebContents();
+  EXPECT_FALSE(
+      web_modal::WebContentsModalDialogManager::FromWebContents(payment_tab)
+          ->IsDialogActive());
+  EXPECT_TRUE(
+      tabs::TabInterface::GetFromContents(payment_tab)->CanShowModalUI());
+
+  histogram_tester.ExpectUniqueSample(
+      "PaymentRequest.Outcome", PaymentRequestOutcome::kAbortedUserNavigation,
+      1);
 }
 
 IN_PROC_BROWSER_TEST_F(PaymentRequestNoShippingTest, OpenAndClickCancel) {
+  base::HistogramTester histogram_tester;
+
   OpenPaymentRequestDialog();
+  views::Widget* dialog_widget = dialog_view()->GetWidget();
+  ASSERT_NE(nullptr, dialog_widget);
+  views::test::WidgetDestroyedWaiter destroyed_waiter(dialog_widget);
+
   ResetEventWaiter(DialogEvent::DIALOG_CLOSED);
   ClickOnDialogViewAndWait(DialogViewID::CANCEL_BUTTON,
                            /*wait_for_animation=*/false);
+  destroyed_waiter.Wait();
+  WaitForAllPaymentRequestsDestroyed();
+
+  content::WebContents* payment_tab = GetActiveWebContents();
+  EXPECT_FALSE(
+      web_modal::WebContentsModalDialogManager::FromWebContents(payment_tab)
+          ->IsDialogActive());
+  EXPECT_TRUE(
+      tabs::TabInterface::GetFromContents(payment_tab)->CanShowModalUI());
+
+  histogram_tester.ExpectUniqueSample("PaymentRequest.Outcome",
+                                      PaymentRequestOutcome::kAbortedByUser, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(PaymentRequestNoShippingTest,
                        OrderSummaryAndClickCancel) {
+  base::HistogramTester histogram_tester;
   OpenPaymentRequestDialog();
+  views::Widget* dialog_widget = dialog_view()->GetWidget();
+  ASSERT_NE(nullptr, dialog_widget);
+  views::test::WidgetDestroyedWaiter destroyed_waiter(dialog_widget);
+
   OpenOrderSummaryScreen();
   ResetEventWaiter(DialogEvent::DIALOG_CLOSED);
   ClickOnDialogViewAndWait(DialogViewID::CANCEL_BUTTON,
                            /*wait_for_animation=*/false);
+  destroyed_waiter.Wait();
+  WaitForAllPaymentRequestsDestroyed();
+
+  content::WebContents* payment_tab = GetActiveWebContents();
+  EXPECT_FALSE(
+      web_modal::WebContentsModalDialogManager::FromWebContents(payment_tab)
+          ->IsDialogActive());
+  EXPECT_TRUE(
+      tabs::TabInterface::GetFromContents(payment_tab)->CanShowModalUI());
+
+  histogram_tester.ExpectUniqueSample("PaymentRequest.Outcome",
+                                      PaymentRequestOutcome::kAbortedByUser, 1);
 }
 
 // TODO(crbug.com/40924925): Fix and re-enable.
@@ -148,10 +292,77 @@ IN_PROC_BROWSER_TEST_F(PaymentRequestNoShippingTest, InvalidSSL) {
               a_method_name, b_method_name)));
 }
 
+// TODO(crbug.com/347770670): Remove the disabled-feature variant once
+// kWebContentsDiscard finishes rolling out on desktop.
+class PaymentRequestDiscardTest : public PaymentRequestNoShippingTest,
+                                  public testing::WithParamInterface<bool> {
+ protected:
+  PaymentRequestDiscardTest() {
+    if (IsWebContentsDiscardEnabled()) {
+      discard_feature_list_.InitAndEnableFeature(
+          ::features::kWebContentsDiscard);
+    } else {
+      discard_feature_list_.InitAndDisableFeature(
+          ::features::kWebContentsDiscard);
+    }
+  }
+
+  bool IsWebContentsDiscardEnabled() const { return GetParam(); }
+
+ private:
+  base::test::ScopedFeatureList discard_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_P(PaymentRequestDiscardTest, DiscardTab) {
+  base::HistogramTester histogram_tester;
+
+  OpenPaymentRequestDialog();
+  views::Widget* dialog_widget = dialog_view()->GetWidget();
+  ASSERT_NE(nullptr, dialog_widget);
+  views::test::WidgetDestroyedWaiter destroyed_waiter(dialog_widget);
+
+  content::WebContents* payment_tab = GetActiveWebContents();
+  tabs::TabInterface* payment_tab_interface =
+      tabs::TabInterface::GetFromContents(payment_tab);
+  chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
+  ResetEventWaiter(DialogEvent::DIALOG_CLOSED);
+  ASSERT_TRUE(resource_coordinator::TabLifecycleUnitExternal::FromWebContents(
+                  payment_tab)
+                  ->DiscardTab(::mojom::LifecycleUnitDiscardReason::EXTERNAL));
+  ASSERT_TRUE(WaitForObservedEvent());
+  destroyed_waiter.Wait();
+  WaitForAllPaymentRequestsDestroyed();
+
+  EXPECT_FALSE(web_modal::WebContentsModalDialogManager::FromWebContents(
+                   payment_tab_interface->GetContents())
+                   ->IsDialogActive());
+  EXPECT_TRUE(payment_tab_interface->CanShowModalUI());
+
+  // With kWebContentsDiscard enabled, PaymentRequest observes WasDiscarded()
+  // and records kAbortedOther; with it disabled, legacy WebContents replacement
+  // tears down the dialog as kAbortedByUser.
+  if (IsWebContentsDiscardEnabled()) {
+    histogram_tester.ExpectUniqueSample(
+        "PaymentRequest.Outcome", PaymentRequestOutcome::kAbortedOther, 1);
+  } else {
+    histogram_tester.ExpectUniqueSample(
+        "PaymentRequest.Outcome", PaymentRequestOutcome::kAbortedByUser, 1);
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         PaymentRequestDiscardTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "WebContentsDiscardEnabled"
+                                             : "WebContentsDiscardDisabled";
+                         });
+
 using PaymentRequestAbortTest = PaymentRequestBrowserTestBase;
 
 // Testing the use of the abort() JS API.
 IN_PROC_BROWSER_TEST_F(PaymentRequestAbortTest, OpenThenAbort) {
+  base::HistogramTester histogram_tester;
   // Installs two apps so that the Payment Request UI will be shown.
   std::string a_method_name;
   InstallPaymentApp("a.com", "/payment_request_success_responder.js",
@@ -164,6 +375,9 @@ IN_PROC_BROWSER_TEST_F(PaymentRequestAbortTest, OpenThenAbort) {
   InvokePaymentRequestUIWithJs(content::JsReplace(
       "buyWithMethods([{supportedMethods:$1}, {supportedMethods:$2}]);",
       a_method_name, b_method_name));
+  views::Widget* dialog_widget = dialog_view()->GetWidget();
+  ASSERT_NE(nullptr, dialog_widget);
+  views::test::WidgetDestroyedWaiter destroyed_waiter(dialog_widget);
 
   ResetEventWaiterForSequence(
       {DialogEvent::ABORT_CALLED, DialogEvent::DIALOG_CLOSED});
@@ -174,6 +388,8 @@ IN_PROC_BROWSER_TEST_F(PaymentRequestAbortTest, OpenThenAbort) {
   ASSERT_TRUE(content::ExecJs(web_contents, click_buy_button_js));
 
   ASSERT_TRUE(WaitForObservedEvent());
+  destroyed_waiter.Wait();
+  WaitForAllPaymentRequestsDestroyed();
 
   ExpectBodyContains({"Aborted"});
 
@@ -181,6 +397,11 @@ IN_PROC_BROWSER_TEST_F(PaymentRequestAbortTest, OpenThenAbort) {
   web_modal::WebContentsModalDialogManager* web_contents_modal_dialog_manager =
       web_modal::WebContentsModalDialogManager::FromWebContents(web_contents);
   EXPECT_FALSE(web_contents_modal_dialog_manager->IsDialogActive());
+  EXPECT_TRUE(
+      tabs::TabInterface::GetFromContents(web_contents)->CanShowModalUI());
+
+  histogram_tester.ExpectUniqueSample(
+      "PaymentRequest.Outcome", PaymentRequestOutcome::kAbortedByMerchant, 1);
 }
 
 using PaymentRequestPaymentMethodIdentifierTest = PaymentRequestBrowserTestBase;
@@ -300,6 +521,7 @@ class PaymentRequestMandatoryUiEnabledTest
 };
 
 IN_PROC_BROWSER_TEST_F(PaymentRequestMandatoryUiEnabledTest, AsyncCloseDialog) {
+  base::HistogramTester histogram_tester;
   // Installs two apps so that the Payment Request UI will be shown.
   std::string a_method_name;
   InstallPaymentApp("a.com", "/payment_request_success_responder.js",
@@ -312,6 +534,9 @@ IN_PROC_BROWSER_TEST_F(PaymentRequestMandatoryUiEnabledTest, AsyncCloseDialog) {
   InvokePaymentRequestUIWithJs(content::JsReplace(
       "buyWithMethods([{supportedMethods:$1}, {supportedMethods:$2}]);",
       a_method_name, b_method_name));
+  views::Widget* dialog_widget = dialog_view()->GetWidget();
+  ASSERT_NE(nullptr, dialog_widget);
+  views::test::WidgetDestroyedWaiter destroyed_waiter(dialog_widget);
 
   // The dialog is open, so we should have 1 payment request.
   EXPECT_EQ(1U, GetPaymentRequests().size());
@@ -323,9 +548,11 @@ IN_PROC_BROWSER_TEST_F(PaymentRequestMandatoryUiEnabledTest, AsyncCloseDialog) {
   // immediately after the call.
   EXPECT_EQ(1U, GetPaymentRequests().size());
   ASSERT_TRUE(WaitForObservedEvent());
+  destroyed_waiter.Wait();
+  WaitForAllPaymentRequestsDestroyed();
 
-  // Now the PaymentRequest should be deleted.
-  EXPECT_TRUE(GetPaymentRequests().empty());
+  histogram_tester.ExpectUniqueSample("PaymentRequest.Outcome",
+                                      PaymentRequestOutcome::kAbortedByUser, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(PaymentRequestMandatoryUiEnabledTest,
@@ -400,9 +627,15 @@ IN_PROC_BROWSER_TEST_F(PaymentRequestMandatoryUiEnabledTest,
   ASSERT_NE(nullptr, loading_view);
   EXPECT_TRUE(loading_view->GetVisible());
 
+  views::Widget* dialog_widget = dialog_view()->GetWidget();
+  ASSERT_NE(nullptr, dialog_widget);
+  views::test::WidgetDestroyedWaiter destroyed_waiter(dialog_widget);
+
   ResetEventWaiter(DialogEvent::DIALOG_CLOSED);
   dialog_view()->CloseDialog();
   ASSERT_TRUE(WaitForObservedEvent());
+  destroyed_waiter.Wait();
+  WaitForAllPaymentRequestsDestroyed();
 
   histogram_tester.ExpectTotalCount(
       "PaymentRequest.MandatoryPaymentAppUi.LoadingViewShownDuration.Completed",
@@ -410,6 +643,8 @@ IN_PROC_BROWSER_TEST_F(PaymentRequestMandatoryUiEnabledTest,
   histogram_tester.ExpectTotalCount(
       "PaymentRequest.MandatoryPaymentAppUi.LoadingViewShownDuration.Aborted",
       1);
+  histogram_tester.ExpectUniqueSample("PaymentRequest.Outcome",
+                                      PaymentRequestOutcome::kAbortedByUser, 1);
 }
 
 // Hiding the loading view is delayed by a timer. If the dialog closes while
@@ -419,6 +654,7 @@ IN_PROC_BROWSER_TEST_F(PaymentRequestMandatoryUiEnabledTest,
 // safely handles a null/destroyed view_stack_ without crashing.
 IN_PROC_BROWSER_TEST_F(PaymentRequestMandatoryUiEnabledTest,
                        RemoveLoadingViewAfterOnDialogClosedDoesNotCrash) {
+  base::HistogramTester histogram_tester;
   std::string a_method_name;
   InstallPaymentApp("a.com", "/payment_request_success_responder.js",
                     &a_method_name);
@@ -445,6 +681,9 @@ IN_PROC_BROWSER_TEST_F(PaymentRequestMandatoryUiEnabledTest,
   EXPECT_TRUE(loading_view->GetVisible());
 
   PaymentRequestDialogView* dialog = dialog_view();
+  views::Widget* dialog_widget = dialog->GetWidget();
+  ASSERT_NE(nullptr, dialog_widget);
+  views::test::WidgetDestroyedWaiter destroyed_waiter(dialog_widget);
 
   ResetEventWaiter(DialogEvent::DIALOG_CLOSED);
   dialog->CloseDialog();
@@ -454,6 +693,11 @@ IN_PROC_BROWSER_TEST_F(PaymentRequestMandatoryUiEnabledTest,
 
   test_api(dialog).RemoveLoadingView();
   EXPECT_EQ(nullptr, test_api(dialog).loading_view_overlay());
+
+  destroyed_waiter.Wait();
+  WaitForAllPaymentRequestsDestroyed();
+  histogram_tester.ExpectUniqueSample("PaymentRequest.Outcome",
+                                      PaymentRequestOutcome::kAbortedByUser, 1);
 }
 
 }  // namespace

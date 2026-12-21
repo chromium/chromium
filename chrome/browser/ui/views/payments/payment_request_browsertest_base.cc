@@ -4,12 +4,14 @@
 
 #include "chrome/browser/ui/views/payments/payment_request_browsertest_base.h"
 
+#include <cstddef>
 #include <iostream>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "base/barrier_closure.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/notimplemented.h"
@@ -191,7 +193,11 @@ void PaymentRequestBrowserTestBase::OnNotSupportedError() {
   }
 }
 
-void PaymentRequestBrowserTestBase::OnConnectionTerminated() {}
+void PaymentRequestBrowserTestBase::OnConnectionTerminated() {
+  if (on_connection_terminated_callback_) {
+    on_connection_terminated_callback_.Run();
+  }
+}
 
 void PaymentRequestBrowserTestBase::OnPayCalled() {}
 
@@ -539,6 +545,17 @@ PaymentRequestBrowserTestBase::GetPaymentRequests() {
     }
   }
   return ptrs;
+}
+
+void PaymentRequestBrowserTestBase::WaitForAllPaymentRequestsDestroyed() {
+  if (const size_t live_count = GetPaymentRequests().size(); live_count > 0) {
+    base::RunLoop run_loop;
+    on_connection_terminated_callback_ =
+        base::BarrierClosure(live_count, run_loop.QuitClosure());
+    run_loop.Run();
+    on_connection_terminated_callback_.Reset();
+  }
+  EXPECT_TRUE(GetPaymentRequests().empty());
 }
 
 autofill::PersonalDataManager* PaymentRequestBrowserTestBase::GetDataManager() {

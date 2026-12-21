@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "base/command_line.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "chrome/browser/ui/views/payments/payment_request_dialog_view.h"
@@ -204,6 +205,9 @@ class PaymentRequestBrowserTestBase
   // Convenience method to get all the `PaymentRequest`s that are still alive.
   const std::vector<PaymentRequest*> GetPaymentRequests();
 
+  // Waits until all tracked `PaymentRequest` instances have been destroyed.
+  void WaitForAllPaymentRequestsDestroyed();
+
   autofill::PersonalDataManager* GetDataManager();
   autofill::AddressDataManager* address_data_manager();
   autofill::PaymentsDataManager* payments_data_manager();
@@ -338,6 +342,7 @@ class PaymentRequestBrowserTestBase
   bool is_valid_ssl_ = true;
   bool is_browser_window_active_ = true;
   std::vector<base::WeakPtr<PaymentRequest>> requests_;
+  base::RepeatingClosure on_connection_terminated_callback_;
   ConstCSPChecker const_csp_checker_{/*allow=*/true};
 
   // Determines whether or not PaymentRequest will enforce the minimum window
