@@ -10,6 +10,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom.h"
 #include "chrome/browser/ui/webui/settings/search/settings_search_item.h"
+#include "chrome/browser/ui/webui/settings/search/settings_section.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section_test_base.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_profile.h"
@@ -39,6 +40,7 @@ namespace {
 
 using mojom::SettingId;
 using ::testing::ElementsAre;
+using ::testing::ElementsAreArray;
 using ::testing::IsEmpty;
 using ::testing::UnorderedElementsAreArray;
 #if BUILDFLAG(IS_WIN)
@@ -94,7 +96,8 @@ TEST_F(SystemSectionTest, ItemMetadata) {
       background_apps.GetTitle());
   EXPECT_THAT(background_apps.breadcrumbs(),
               ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_GENERAL)));
-  EXPECT_THAT(background_apps.GetSynonyms(), IsEmpty());
+  EXPECT_THAT(background_apps.GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_BACKGROUND_APPS)));
 #endif
 
   const SettingsSearchItem& hardware_acceleration =
@@ -105,6 +108,9 @@ TEST_F(SystemSectionTest, ItemMetadata) {
             hardware_acceleration.GetTitle());
   EXPECT_THAT(hardware_acceleration.breadcrumbs(),
               ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_GENERAL)));
+  EXPECT_THAT(
+      hardware_acceleration.GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_HARDWARE_ACCELERATION)));
 
 #if BUILDFLAG(IS_MAC)
   const SettingsSearchItem& warn_before_quitting =
@@ -114,6 +120,9 @@ TEST_F(SystemSectionTest, ItemMetadata) {
             warn_before_quitting.GetTitle());
   EXPECT_THAT(warn_before_quitting.breadcrumbs(),
               ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_APPEARANCE)));
+  EXPECT_THAT(
+      warn_before_quitting.GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_WARN_BEFORE_QUITTING)));
 #endif
 
   const SettingsSearchItem& proxy = GetItem(SettingId::kProxySettings);
@@ -122,6 +131,8 @@ TEST_F(SystemSectionTest, ItemMetadata) {
             proxy.GetTitle());
   EXPECT_THAT(proxy.breadcrumbs(),
               ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_GENERAL)));
+  EXPECT_THAT(proxy.GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_PROXY_SETTINGS)));
 }
 
 TEST_F(SystemSectionTest, GuestRegistersNothing) {
@@ -161,7 +172,9 @@ TEST_F(SystemSectionTest, ProcessIsolationVisibility) {
       item.GetTitle());
   EXPECT_THAT(item.breadcrumbs(),
               ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_GENERAL)));
-  EXPECT_THAT(item.GetSynonyms(), IsEmpty());
+  EXPECT_THAT(
+      item.GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_PROCESS_ISOLATION)));
 }
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)

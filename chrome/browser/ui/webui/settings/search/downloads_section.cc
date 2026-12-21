@@ -68,15 +68,18 @@ void DownloadsSection::RegisterSearchItems() {
   }
 
   Page(registry(), chrome::kGeneralSubPage, /*breadcrumb_ids=*/{})
-      .Add(SettingId::kGeneral, IDS_SETTINGS_GENERAL);
+      .Add(SettingId::kGeneral, IDS_SETTINGS_GENERAL, IDS_SETTINGS_TAG_GENERAL);
 
   Page general(registry(), chrome::kGeneralSubPage, kGeneralBreadcrumbs);
-  general.Add(SettingId::kDownloadLocation, IDS_SETTINGS_DOWNLOAD_LOCATION);
-  general.Add(SettingId::kPromptForDownload, IDS_SETTINGS_PROMPT_FOR_DOWNLOAD);
+  general.Add(SettingId::kDownloadLocation, IDS_SETTINGS_DOWNLOAD_LOCATION,
+              IDS_SETTINGS_TAG_DOWNLOAD_LOCATION);
+  general.Add(SettingId::kPromptForDownload, IDS_SETTINGS_PROMPT_FOR_DOWNLOAD,
+              IDS_SETTINGS_TAG_PROMPT_FOR_DOWNLOAD);
 #if !BUILDFLAG(IS_CHROMEOS)
   // Mirrors loadTimeData "downloadBubblePartialViewControlledByPref".
   general.Add(SettingId::kShowDownloadsWhenFinished,
-              IDS_SETTINGS_DOWNLOADS_SHOW_WHEN_FINISHED);
+              IDS_SETTINGS_DOWNLOADS_SHOW_WHEN_FINISHED,
+              IDS_SETTINGS_TAG_SHOW_DOWNLOADS_WHEN_FINISHED);
 #endif
 
   // Mirrors DownloadsHandler::SendAutoOpenDownloadsToJavascript() and

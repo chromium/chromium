@@ -308,13 +308,42 @@
   </message>
 
   <!-- Downloads, System, and Reset sections. -->
-  <message name="IDS_SETTINGS_TAG_DOWNLOADS" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Downloads') that users might type in the Settings search bar to find the Downloads settings page to configure the default download folder and download prompts. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
-    folder, location, save, settings
+  <message name="IDS_SETTINGS_TAG_GENERAL" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'General') that users might type in the Settings search bar to find the General settings page (on startup, downloads, system, and reset settings). Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+    system, startup, launch, downloads, reset, restore, defaults, hardware, acceleration, proxy, background
   </message>
-  <message name="IDS_SETTINGS_TAG_SYSTEM" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'System') that users might type in the Settings search bar to find the System settings page to configure background apps, hardware acceleration, and proxy settings. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
-    acceleration, apps, background, graphics, hardware, proxy, settings, general, startup, downloads, reset, restore, launch
+  <message name="IDS_SETTINGS_TAG_DOWNLOAD_LOCATION" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Location') that users might type in the Settings search bar to find the setting to choose the default download folder. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+    downloads, folder, directory, path, save
   </message>
-  <message name="IDS_SETTINGS_TAG_RESET_SETTINGS" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Reset settings') that users might type in the Settings search bar to find the Reset settings page to restore Chrome settings to their original defaults. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+  <message name="IDS_SETTINGS_TAG_PROMPT_FOR_DOWNLOAD" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Ask where to save each file before downloading') that users might type in the Settings search bar to find the toggle that prompts for a save location before each download. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+    choose, folder, location
+  </message>
+  <if expr="not is_chromeos">
+    <message name="IDS_SETTINGS_TAG_SHOW_DOWNLOADS_WHEN_FINISHED" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Show downloads when they're done') that users might type in the Settings search bar to find the toggle that automatically shows downloads when they finish. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+      complete, finished
+    </message>
+    <if expr="not is_macosx">
+      <message name="IDS_SETTINGS_TAG_BACKGROUND_APPS" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Continue running background apps when Chrome is closed') that users might type in the Settings search bar to find the toggle that allows apps and extensions to keep running in the background after Chrome is closed. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+        tray, notifications, quit, memory, battery, extensions
+      </message>
+    </if>
+    <message name="IDS_SETTINGS_TAG_HARDWARE_ACCELERATION" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Use graphics acceleration when available') that users might type in the Settings search bar to find the toggle that enables GPU hardware acceleration. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+      gpu, hardware, performance, rendering, speed
+    </message>
+    <if expr="is_win">
+      <message name="IDS_SETTINGS_TAG_PROCESS_ISOLATION" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Isolate Chrome from other apps') that users might type in the Settings search bar to find the Windows toggle that isolates Chrome processes from other applications. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+        process isolation, security, sandbox
+      </message>
+    </if>
+    <message name="IDS_SETTINGS_TAG_PROXY_SETTINGS" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Open your computer's proxy settings') that users might type in the Settings search bar to find the setting that opens the operating system's network proxy settings. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+      network, vpn, firewall, socks, ip, connection, tunnel
+    </message>
+  </if>
+  <if expr="is_macosx">
+    <message name="IDS_SETTINGS_TAG_WARN_BEFORE_QUITTING" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Show warning before quitting with ⌘Q') that users might type in the Settings search bar to find the macOS toggle that requires holding Command-Q to quit Chrome. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+      macos, command, exit, close, hold, accidental, confirm, prevent
+    </message>
+  </if>
+  <message name="IDS_SETTINGS_TAG_RESET_SETTINGS" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Reset all settings') that users might type in the Settings search bar to find the Reset all settings control on the General page to restore Chrome settings to their original defaults. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
     clean, defaults, factory, restore, slate
   </message>
 

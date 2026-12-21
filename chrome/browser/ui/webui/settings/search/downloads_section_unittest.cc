@@ -11,6 +11,7 @@
 #include "chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom.h"
 #include "chrome/browser/ui/webui/settings/search/settings_search_item.h"
 #include "chrome/browser/ui/webui/settings/search/settings_search_registry.h"
+#include "chrome/browser/ui/webui/settings/search/settings_section.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section_test_base.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/grit/generated_resources.h"
@@ -31,6 +32,7 @@ namespace {
 using mojom::SettingId;
 using ::testing::Contains;
 using ::testing::ElementsAre;
+using ::testing::ElementsAreArray;
 using ::testing::IsEmpty;
 using ::testing::Not;
 using ::testing::UnorderedElementsAreArray;
@@ -59,7 +61,8 @@ TEST_F(DownloadsSectionTest, ItemMetadata) {
   EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTINGS_GENERAL),
             general.GetTitle());
   EXPECT_THAT(general.breadcrumbs(), IsEmpty());
-  EXPECT_THAT(general.GetSynonyms(), IsEmpty());
+  EXPECT_THAT(general.GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_GENERAL)));
 
   const SettingsSearchItem& location = GetItem(SettingId::kDownloadLocation);
   EXPECT_EQ("/general", location.route_path());
@@ -67,7 +70,9 @@ TEST_F(DownloadsSectionTest, ItemMetadata) {
             location.GetTitle());
   EXPECT_THAT(location.breadcrumbs(),
               ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_GENERAL)));
-  EXPECT_THAT(location.GetSynonyms(), IsEmpty());
+  EXPECT_THAT(
+      location.GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_DOWNLOAD_LOCATION)));
 
   const SettingsSearchItem& prompt = GetItem(SettingId::kPromptForDownload);
   EXPECT_EQ("/general", prompt.route_path());
@@ -75,6 +80,9 @@ TEST_F(DownloadsSectionTest, ItemMetadata) {
             prompt.GetTitle());
   EXPECT_THAT(prompt.breadcrumbs(),
               ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_GENERAL)));
+  EXPECT_THAT(
+      prompt.GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_PROMPT_FOR_DOWNLOAD)));
 
 #if !BUILDFLAG(IS_CHROMEOS)
   const SettingsSearchItem& show_when_finished =
@@ -85,6 +93,9 @@ TEST_F(DownloadsSectionTest, ItemMetadata) {
       show_when_finished.GetTitle());
   EXPECT_THAT(show_when_finished.breadcrumbs(),
               ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_GENERAL)));
+  EXPECT_THAT(show_when_finished.GetSynonyms(),
+              ElementsAreArray(
+                  GetSynonyms(IDS_SETTINGS_TAG_SHOW_DOWNLOADS_WHEN_FINISHED)));
 #endif
 }
 
