@@ -127,6 +127,8 @@ class PasswordImporterTest : public testing::Test {
     return future.Get();
   }
 
+  void ResetImporter() { importer_.Reset(); }
+
   void TriggerDeleteFile() {
     EXPECT_CALL(mock_delete_file_, Run(file_path_)).Times(1);
     // Deletion is happening on the Thread pool asynchronously.
@@ -694,6 +696,50 @@ TEST_F(PasswordImporterTest, ContinueImportCanReplaceConflictingPassword) {
   EXPECT_EQ(u"username_exists_in_profile_store",
             stored_passwords()[0].username);
   EXPECT_EQ(u"new_password", stored_passwords()[0].password);
+}
+
+// Resetting the importer while it waits for the user to resolve conflicts
+// discards the passwords which were parsed: none of them is imported, and the
+// importer can be used for another import.
+TEST_F(PasswordImporterTest, ResetDiscardsImportWaitingForUser) {
+  constexpr char kTestCSVInput[] =
+      "Url,Username,Password\n"
+      "https://test.com,username_exists_in_profile_store,new_password\n"
+      "https://test2.com,username2,password2\n";
+  constexpr char kOtherCSVInput[] =
+      "Url,Username,Password\n"
+      "https://test3.com,username3,password3\n";
+
+  PasswordForm form_profile_store;
+  form_profile_store.url = GURL("https://test.com");
+  form_profile_store.signon_realm = form_profile_store.url.spec();
+  form_profile_store.username_value = u"username_exists_in_profile_store";
+  form_profile_store.password_value =
+      PasswordString(u"password_does_not_match");
+  form_profile_store.in_store = PasswordForm::Store::kProfileStore;
+
+  ASSERT_TRUE(AddPasswordForm(form_profile_store));
+
+  StartImportAndWaitForCompletion(kTestCSVInput,
+                                  PasswordForm::Store::kProfileStore);
+  AssertConflictsState();
+
+  ResetImporter();
+  AssertNotStartedState();
+
+  // Only the password which was just parsed is imported by the next import.
+  ImportResults results = StartImportAndWaitForCompletion(
+      kOtherCSVInput, PasswordForm::Store::kProfileStore);
+  EXPECT_EQ(ImportResults::Status::SUCCESS, results.status);
+  EXPECT_EQ(1u, results.number_imported);
+  AssertFinishedState();
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return stored_passwords().size() == 2u; }));
+  EXPECT_EQ(GURL("https://test.com"), stored_passwords()[0].GetURL());
+  EXPECT_EQ(u"password_does_not_match", stored_passwords()[0].password);
+  EXPECT_EQ(GURL("https://test3.com"), stored_passwords()[1].GetURL());
+  EXPECT_EQ(u"password3", stored_passwords()[1].password);
 }
 
 // A PasswordForm already exists in the ProfileStore, while conflicting

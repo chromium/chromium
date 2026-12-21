@@ -347,7 +347,8 @@ void SafariDataImporter::PrepareImport(const base::FilePath& path,
 }
 
 void SafariDataImporter::CompleteImport(
-    const std::vector<int>& selected_password_ids) {
+    const std::vector<int>& selected_password_ids,
+    const ImportSelection& selection) {
   constexpr int kNumTasks = 4;
 
   // No need to BindPostTask here, because `barrier_closure` is always chained
@@ -356,7 +357,7 @@ void SafariDataImporter::CompleteImport(
       kNumTasks, base::BindOnce(&SafariDataImporter::OnImportComplete,
                                 weak_factory_.GetWeakPtr()));
 
-  if (has_history_to_import_ &&
+  if (selection.history && has_history_to_import_ &&
       !IsImportBlockedByDisablingPolicy(pref_service_,
                                         prefs::kSavingBrowserHistoryDisabled)) {
     has_history_to_import_ = false;
@@ -392,9 +393,11 @@ void SafariDataImporter::CompleteImport(
     barrier_closure.Run();
   }
 
-  if (password_importer_ &&
+  const bool passwords_ready =
+      password_importer_ &&
       password_importer_->IsState(
-          password_manager::PasswordImporter::kUserInteractionRequired)) {
+          password_manager::PasswordImporter::kUserInteractionRequired);
+  if (passwords_ready && selection.passwords) {
     CHECK(!IsImportBlockedByEnablingPolicy(
         pref_service_, password_manager::prefs::kCredentialsEnableService));
 
@@ -406,6 +409,11 @@ void SafariDataImporter::CompleteImport(
                        weak_factory_.GetWeakPtr())
             .Then(barrier_closure));
   } else {
+    if (passwords_ready) {
+      // The passwords which were parsed during preparation will not be
+      // imported. Discard them.
+      password_importer_->Reset();
+    }
     client_->OnPasswordsImported(password_manager::ImportResults());
     // In the case where no passwords need to be imported, just run
     // `barrier_closure` directly. This is safe because CompleteImport runs on
@@ -413,18 +421,62 @@ void SafariDataImporter::CompleteImport(
     barrier_closure.Run();
   }
 
-  metrics_recorder_.bookmark_metrics().OnImportStarted();
-  metrics_recorder_.reading_list_metrics().OnImportStarted();
-  GetRunner()->PostTask(
-      FROM_HERE, base::BindOnce(&SafariDataImporter::ContinueImportBookmarks,
-                                weak_factory_.GetWeakPtr())
-                     .Then(barrier_closure));
+  // A data type which is not selected is discarded, rather than kept for a
+  // later import.
+  if (selection.bookmarks) {
+    metrics_recorder_.bookmark_metrics().OnImportStarted();
+  } else {
+    pending_bookmarks_.clear();
+  }
+  if (selection.reading_list) {
+    metrics_recorder_.reading_list_metrics().OnImportStarted();
+  } else {
+    pending_reading_list_.clear();
+  }
+  if (selection.bookmarks || selection.reading_list) {
+    GetRunner()->PostTask(
+        FROM_HERE, base::BindOnce(&SafariDataImporter::ContinueImportBookmarks,
+                                  weak_factory_.GetWeakPtr(),
+                                  selection.bookmarks, selection.reading_list)
+                       .Then(barrier_closure));
+  } else {
+    // The client is informed asynchronously, as it is when bookmarks are
+    // imported. Otherwise it could learn that the whole import is complete,
+    // and destroy this object, before this function returns.
+    // `barrier_closure` runs first, so that the end of the import is recorded
+    // even if the client destroys this object when it is informed.
+    GetRunner()->PostTask(
+        FROM_HERE,
+        base::OnceClosure(barrier_closure)
+            .Then(base::BindOnce(&SafariDataImporter::OnBookmarksImportSkipped,
+                                 weak_factory_.GetWeakPtr())));
+  }
 
-  metrics_recorder_.payment_card_metrics().OnImportStarted();
-  GetRunner()->PostTask(
-      FROM_HERE, base::BindOnce(&SafariDataImporter::ContinueImportPaymentCards,
-                                weak_factory_.GetWeakPtr())
-                     .Then(barrier_closure));
+  if (selection.payment_cards) {
+    metrics_recorder_.payment_card_metrics().OnImportStarted();
+    GetRunner()->PostTask(
+        FROM_HERE,
+        base::BindOnce(&SafariDataImporter::ContinueImportPaymentCards,
+                       weak_factory_.GetWeakPtr())
+            .Then(barrier_closure));
+  } else {
+    cards_to_import_.clear();
+    // See the comment about bookmarks above.
+    GetRunner()->PostTask(
+        FROM_HERE, base::OnceClosure(barrier_closure)
+                       .Then(base::BindOnce(
+                           &SafariDataImporter::OnPaymentCardsImportSkipped,
+                           weak_factory_.GetWeakPtr())));
+  }
+}
+
+void SafariDataImporter::OnBookmarksImportSkipped() {
+  client_->OnBookmarksImported(0);
+  client_->OnReadingListImported(0);
+}
+
+void SafariDataImporter::OnPaymentCardsImportSkipped() {
+  client_->OnPaymentCardsImported(0);
 }
 
 // Called after calling "Import" in order to cancel the import process.
@@ -949,7 +1001,8 @@ void SafariDataImporter::ContinueImportPaymentCards() {
   client_->OnPaymentCardsImported(imported_credit_cards);
 }
 
-void SafariDataImporter::ContinueImportBookmarks() {
+void SafariDataImporter::ContinueImportBookmarks(bool import_bookmarks,
+                                                 bool import_reading_list) {
   if (IsImportBlockedByEnablingPolicy(
           pref_service_, bookmarks::prefs::kEditBookmarksEnabled)) {
     client_->OnBookmarksImported(0);
@@ -957,20 +1010,28 @@ void SafariDataImporter::ContinueImportBookmarks() {
     return;
   }
 
-  size_t imported_bookmarks_count = user_data_importer::ImportBookmarks(
-      &*bookmark_model_, std::move(pending_bookmarks_),
-      l10n_util::GetStringUTF16(IDS_IMPORTED_FROM_SAFARI_FOLDER));
-  size_t imported_reading_list_count = user_data_importer::ImportReadingList(
-      &*reading_list_model_, std::move(pending_reading_list_));
+  // The client is told that nothing was imported for a data type which is not
+  // selected. Neither an outcome nor a duration is recorded for it.
+  size_t imported_bookmarks_count = 0;
+  if (import_bookmarks) {
+    imported_bookmarks_count = user_data_importer::ImportBookmarks(
+        &*bookmark_model_, std::move(pending_bookmarks_),
+        l10n_util::GetStringUTF16(IDS_IMPORTED_FROM_SAFARI_FOLDER));
+    metrics_recorder_.bookmark_metrics().OnImportFinished(
+        imported_bookmarks_count);
+    metrics_recorder_.bookmark_metrics().LogOutcome(
+        DataTypeMetrics::ImportOutcome::kSuccess);
+  }
 
-  metrics_recorder_.bookmark_metrics().OnImportFinished(
-      imported_bookmarks_count);
-  metrics_recorder_.reading_list_metrics().OnImportFinished(
-      imported_reading_list_count);
-  metrics_recorder_.bookmark_metrics().LogOutcome(
-      DataTypeMetrics::ImportOutcome::kSuccess);
-  metrics_recorder_.reading_list_metrics().LogOutcome(
-      DataTypeMetrics::ImportOutcome::kSuccess);
+  size_t imported_reading_list_count = 0;
+  if (import_reading_list) {
+    imported_reading_list_count = user_data_importer::ImportReadingList(
+        &*reading_list_model_, std::move(pending_reading_list_));
+    metrics_recorder_.reading_list_metrics().OnImportFinished(
+        imported_reading_list_count);
+    metrics_recorder_.reading_list_metrics().LogOutcome(
+        DataTypeMetrics::ImportOutcome::kSuccess);
+  }
 
   client_->OnBookmarksImported(imported_bookmarks_count);
   client_->OnReadingListImported(imported_reading_list_count);

@@ -122,6 +122,12 @@ class PasswordImporter {
   void ContinueImport(const std::vector<int>& selected_ids,
                       ImportResultsCallback results_callback);
 
+  // Abandons the import, discarding the passwords which were parsed and are
+  // waiting for the user in the kUserInteractionRequired state. The importer
+  // returns to the kNotStarted state and can be used for another import. Must
+  // not be called in the kInProgress state.
+  void Reset();
+
   // Triggers the deletion of the imported file at `file_path_` when the
   // importer is in the kFinished state.
   void DeleteFile(base::OnceClosure completion = base::DoNothing());

@@ -46,6 +46,20 @@ struct ImportedBookmarkEntry;
 // See impl.
 class RustHistoryCallback;
 
+// The data types that `SafariDataImporter::CompleteImport()` writes to the
+// profile. A data type which is not selected is not imported, even if
+// `SafariDataImporter::PrepareImport()` found data for it. By default, every
+// data type is selected.
+struct ImportSelection {
+  // Bookmarks and Reading List entries share a single source file, but are
+  // selected separately.
+  bool bookmarks = true;
+  bool reading_list = true;
+  bool history = true;
+  bool passwords = true;
+  bool payment_cards = true;
+};
+
 // Main model-layer object for extracting and importing user data from a bundle
 // of data exported by Safari. The bundle is a ZIP file containing various data
 // types in individual files, the format of which is documented here:
@@ -94,8 +108,11 @@ class SafariDataImporter {
 
   // Called after calling `PrepareImport` in order to complete the import
   // process. In case of password conflicts, `selected_password_ids` provides
-  // the list of conflicting passwords to import.
-  void CompleteImport(const std::vector<int>& selected_password_ids);
+  // the list of conflicting passwords to import. Only the data types selected
+  // in `selection` are imported. For each data type which is not selected, the
+  // client is informed that zero items were imported.
+  void CompleteImport(const std::vector<int>& selected_password_ids,
+                      const ImportSelection& selection = {});
 
   // Called after calling "Import" in order to cancel the import process.
   void CancelImport();
@@ -256,8 +273,14 @@ class SafariDataImporter {
   void ContinueImportPaymentCards();
 
   // Imports bookmarks and reading list entries from pending data into the
-  // corresponding BookmarkModel and ReadingListModel.
-  void ContinueImportBookmarks();
+  // corresponding BookmarkModel and ReadingListModel. Only imports the data
+  // types which are selected, of which there is at least one.
+  void ContinueImportBookmarks(bool import_bookmarks, bool import_reading_list);
+
+  // Inform the client that no bookmark and no Reading List entry, or no
+  // payment card, was imported because the data type was not selected.
+  void OnBookmarksImportSkipped();
+  void OnPaymentCardsImportSkipped();
 
   // Invoked when all import processing tasks have concluded. Logs metrics.
   void OnImportComplete();

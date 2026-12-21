@@ -668,6 +668,13 @@ void PasswordImporter::ImportFinished(ImportResultsCallback results_callback,
   std::move(results_callback).Run(std::move(results));
 }
 
+void PasswordImporter::Reset() {
+  CHECK(!IsState(kInProgress));
+  conflicts_cache_.reset();
+  file_path_.clear();
+  state_ = kNotStarted;
+}
+
 void PasswordImporter::DeleteFile(base::OnceClosure completion) {
   CHECK(IsState(kFinished));
   base::ThreadPool::PostTask(
