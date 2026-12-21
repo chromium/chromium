@@ -794,9 +794,15 @@ void ContextualSearchSessionHandle::ClearFiles(bool query_submitted) {
     const base::flat_set<base::UnguessableToken> pending(
         uploaded_context_tokens_.begin(), uploaded_context_tokens_.end());
 
-    if (std::erase_if(tab_context_.attached, [&pending](const TabInfo& tab) {
-          return tab.pending_delayed_upload ||
-                 pending.contains(tab.context_token);
+    if (std::erase_if(tab_context_.attached, [&](const TabInfo& tab) {
+          if (!tab.pending_delayed_upload &&
+              !pending.contains(tab.context_token)) {
+            return false;
+          }
+          if (tab.pending_delayed_upload) {
+            delayed_tab_token_ids_.erase(tab.context_token);
+          }
+          return true;
         }) > 0) {
       NotifyTabContextSubscribers();
     }
@@ -908,7 +914,9 @@ void ContextualSearchSessionHandle::OnSmartTabSharingToggled(bool active) {
         if (!tab.submitted) {
           continue;
         }
-        sts_toggled_removed_contexts_.push_back(tab.request_id.value());
+        if (tab.request_id.has_value()) {
+          sts_toggled_removed_contexts_.push_back(tab.request_id.value());
+        }
         if (const auto* file_info =
                 context_controller
                     ? context_controller->MarkFileSuperceded(tab.context_token)
@@ -984,7 +992,9 @@ void ContextualSearchSessionHandle::OnSmartTabSharingToggled(bool active) {
             if (!tab.submitted || is_smart_or_implicit_tab(tab.context_token)) {
               return false;
             }
-            sts_toggled_removed_contexts_.push_back(tab.request_id.value());
+            if (tab.request_id.has_value()) {
+              sts_toggled_removed_contexts_.push_back(tab.request_id.value());
+            }
             if (const auto* file_info =
                     context_controller ? context_controller->MarkFileSuperceded(
                                              tab.context_token)
@@ -1012,17 +1022,7 @@ void ContextualSearchSessionHandle::OnSmartTabSharingToggled(bool active) {
     // Deduplicate collected request IDs.
     std::vector<lens::LensOverlayRequestId> unique_reqs;
     for (const auto& req : sts_toggled_removed_contexts_) {
-      std::string req_str = req.SerializeAsString();
-      bool found = false;
-      for (const auto& existing : unique_reqs) {
-        if (existing.SerializeAsString() == req_str) {
-          found = true;
-          break;
-        }
-      }
-      if (!found) {
-        unique_reqs.push_back(req);
-      }
+      AppendUniqueRequestId(unique_reqs, req);
     }
     sts_toggled_removed_contexts_ = std::move(unique_reqs);
   }

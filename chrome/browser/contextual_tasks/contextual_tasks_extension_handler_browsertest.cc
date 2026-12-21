@@ -10,6 +10,7 @@
 #include <variant>
 
 #include "base/base64.h"
+#include "base/functional/callback_helpers.h"
 #include "base/observer_list.h"
 #include "base/run_loop.h"
 #include "base/strings/utf_string_conversions.h"
@@ -8280,6 +8281,11 @@ IN_PROC_BROWSER_TEST_F(
       .WillByDefault(Return(&file_info1));
   ON_CALL(*mock_controller_, GetFileInfo(token2))
       .WillByDefault(Return(&file_info2));
+  base::ScopedClosureRunner reset_file_info2_stub(
+      base::BindLambdaForTesting([this, token2]() {
+        ON_CALL(*mock_controller_, GetFileInfo(token2))
+            .WillByDefault(Return(nullptr));
+      }));
   ON_CALL(*mock_session_handle_, GetUploadedContextFileInfos())
       .WillByDefault(Return(
           std::vector<contextual_search::FileInfo>{file_info1, file_info2}));
