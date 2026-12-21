@@ -50,6 +50,7 @@
 #include "ui/views/controls/scroll_view.h"
 #include "ui/views/layout/flex_layout.h"
 #include "ui/views/test/views_test_utils.h"
+#include "ui/views/test/widget_test_api.h"
 #include "ui/views/view_utils.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -1288,22 +1289,22 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabStripRegionViewNewInteractiveUiTest,
         button, button->GetWidget()->GetRootView(), &point);
     return point;
   };
-#if BUILDFLAG(IS_CHROMEOS)
-  std::unique_ptr<ImmersiveRevealedLock> revealed_lock;
-#endif  // BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
+  {
+    auto widget_waiter =
+        ui_test_utils::CreateAsyncWidgetRequestWaiter(*browser());
+    browser()->GetProfile()->GetPrefs()->SetBoolean(
+        prefs::kUseCustomChromeFrame, true);
+    widget_waiter.Wait();
+    views::test::RunScheduledLayout(
+        BrowserView::GetBrowserViewForBrowser(browser()));
+  }
+#endif
 
+  // Outside fullscreen/maximized mode, the space directly above the NTB
+  // belongs to the window caption/frame rather than the button.
   RunTestSequence(
       EnsurePresent(kNewTabButtonElementId),
-#if BUILDFLAG(IS_LINUX)
-      Do([this]() {
-        browser()->GetProfile()->GetPrefs()->SetBoolean(
-            prefs::kUseCustomChromeFrame, true);
-        views::test::RunScheduledLayout(
-            BrowserView::GetBrowserViewForBrowser(browser()));
-      }),
-#endif
-      // Outside fullscreen/maximized mode, the space directly above the NTB
-      // belongs to the window caption/frame rather than the button.
       CheckView(kNewTabButtonElementId,
                 [this, &get_top_center_in_ncv,
                  &get_top_center_in_root](views::View* button) {
@@ -1323,26 +1324,31 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabStripRegionViewNewInteractiveUiTest,
                              get_top_center_in_root(button)) != button &&
                          widget->non_client_view()->NonClientHitTest(
                              get_top_center_in_ncv(button)) != HTCLIENT;
-                }),
-  // Enter fullscreen while keeping browser chrome visible.
+                }));
+
+  // Enter fullscreen while keeping browser chrome visible. Wait for async
+  // widget requests outside RunTestSequence() so Wayland/X11 finish
+  // configuring and committing the fullscreen window geometry before mouse
+  // emulation runs.
+  {
+    auto widget_waiter =
+        ui_test_utils::CreateAsyncWidgetRequestWaiter(*browser());
+    BrowserWindowFullscreenController::From(browser())
+        ->set_should_hide_ui_for_fullscreen_for_testing(false);
+    ui_test_utils::ToggleFullscreenModeAndWait(browser());
+    widget_waiter.Wait();
+  }
 #if BUILDFLAG(IS_CHROMEOS)
-      Do([this, &revealed_lock]() {
-#else
-      Do([this]() {
+  // On ChromeOS, entering fullscreen starts a slide-out animation for
+  // TopContainerView unless a reveal lock is held.
+  std::unique_ptr<ImmersiveRevealedLock> revealed_lock =
+      ImmersiveModeController::From(browser())->GetRevealedLock(
+          ImmersiveModeController::ANIMATE_REVEAL_NO);
 #endif  // BUILDFLAG(IS_CHROMEOS)
-        BrowserWindowFullscreenController::From(browser())
-            ->set_should_hide_ui_for_fullscreen_for_testing(false);
-        ui_test_utils::ToggleFullscreenModeAndWait(browser());
-#if BUILDFLAG(IS_CHROMEOS)
-        // On ChromeOS, entering fullscreen starts a slide-out animation for
-        // TopContainerView unless a reveal lock is held.
-        revealed_lock =
-            ImmersiveModeController::From(browser())->GetRevealedLock(
-                ImmersiveModeController::ANIMATE_REVEAL_NO);
-#endif  // BUILDFLAG(IS_CHROMEOS)
-        views::test::RunScheduledLayout(
-            BrowserView::GetBrowserViewForBrowser(browser()));
-      }),
+  views::test::RunScheduledLayout(
+      BrowserView::GetBrowserViewForBrowser(browser()));
+
+  RunTestSequence(
       WaitForShow(kNewTabButtonElementId),
       CheckView(kNewTabButtonElementId,
                 [this, &get_top_center_in_ncv,
