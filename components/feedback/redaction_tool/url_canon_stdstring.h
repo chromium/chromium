@@ -52,9 +52,7 @@ class StdStringCanonOutput : public CanonOutput {
   void Resize(size_t sz) override;
 
  protected:
-  // Uses UnprotectedInRelease: Performance reasons: based on analysis of
-  // sampling profiler data and tab_search:top100:2020.
-  raw_ptr<std::string, UnprotectedInRelease> str_;
+  raw_ptr<std::string> str_;
 };
 
 }  // namespace redaction_internal
