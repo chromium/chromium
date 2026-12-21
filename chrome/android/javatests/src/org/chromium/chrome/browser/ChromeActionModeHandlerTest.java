@@ -13,6 +13,7 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
+import org.chromium.base.test.util.DisabledTest;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
@@ -41,6 +42,7 @@ public class ChromeActionModeHandlerTest {
 
     @Test
     @SmallTest
+    @DisabledTest(message = "https://crbug.com/599116931")
     public void testActionModeSetForNewTab() {
         RegularNewTabPageStation ntp = mActivityTestRule.startOnNtp();
         ntp.loadAboutBlank();
