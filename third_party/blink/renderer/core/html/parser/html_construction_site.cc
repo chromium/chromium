@@ -1495,8 +1495,10 @@ Element* HTMLConstructionSite::CreateElement(
     registry = nullptr;
   } else if (intended_parent != open_elements_.RootNode()) {
     if (auto* tmpl = DynamicTo<HTMLTemplateElement>(intended_parent)) {
-      if (tmpl->GetPatch() && !tmpl->GetPatch()->IsExternal()) {
-        // Keep custom_element_registry_
+      if (Patch* patch = tmpl->GetPatch(); patch && !patch->IsExternal()) {
+        // Patched elements are inserted into the patch target, not the
+        // template's content, so resolve the registry from the patch target.
+        intended_parent = patch->parent();
       } else if (tmpl->IsShadowRootModeTemplate()) {
         // For declarative shadow root templates, the insertion target is the
         // shadow root itself. Use the shadow root's registry so elements get
@@ -1504,14 +1506,17 @@ Element* HTMLConstructionSite::CreateElement(
         // for non-scoped).
         registry =
             To<ShadowRoot>(tmpl->InsertionTarget())->customElementRegistry();
+        intended_parent = nullptr;
       } else {
         // Regular <template> element: content goes into a template content
         // document which has no browsing context, so no registry can exist.
         registry = nullptr;
+        intended_parent = nullptr;
       }
-    } else if (is_parsing_fragment_ ||
-               document.ScopedCustomElementRegistryUsed() ||
-               &document != document_) {
+    }
+    if (intended_parent && intended_parent != open_elements_.RootNode() &&
+        (is_parsing_fragment_ || document.ScopedCustomElementRegistryUsed() ||
+         &document != document_)) {
       // Only perform the per-element registry lookup when it may differ from
       // the cached custom_element_registry_: during fragment parsing, when
       // scoped registries are in use, or when a script has moved the current
