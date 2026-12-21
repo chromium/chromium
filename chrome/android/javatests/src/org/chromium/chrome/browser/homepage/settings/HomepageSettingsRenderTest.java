@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.homepage.settings;
 
+import static org.mockito.ArgumentMatchers.any;
+
 import android.app.Activity;
 import android.graphics.Color;
 import android.view.View;
@@ -185,7 +187,7 @@ public class HomepageSettingsRenderTest {
     private void setupPartnerHomepage(GURL url) {
         Mockito.doReturn(true)
                 .when(mMockPartnerBrowserCustomizations)
-                .isHomepageProviderAvailableAndEnabled();
+                .isHomepageProviderAvailableAndEnabled(any());
         Mockito.doReturn(url).when(mMockPartnerBrowserCustomizations).getHomePageUrl();
     }
 

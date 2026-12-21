@@ -279,7 +279,7 @@ public class HomepageManager
     private GURL getDefaultHomepageGurlInternal(boolean isIncognito, boolean forZeroTabs) {
         // Shortcut to just the NTP if the partner homepage is disabled. Except for the zero tabs
         // case, which is controlled by the `disable_partner_homepage_android_for_zero_tabs` param.
-        if (PartnerBrowserCustomizations.isPartnerHomepageDisabled()
+        if (PartnerBrowserCustomizations.isPartnerHomepageDisabled(mProfileToken)
                 && (!forZeroTabs
                         || ChromeFeatureList.sDisablePartnerHomepageAndroidForZeroTabs
                                 .getValue())) {
@@ -289,9 +289,9 @@ public class HomepageManager
         boolean isHomepageProviderAvailableAndEnabled =
                 forZeroTabs
                         ? PartnerBrowserCustomizations.getInstance()
-                                .isHomepageProviderAvailableAndEnabledForZeroTabs()
+                                .isHomepageProviderAvailableAndEnabledForZeroTabs(mProfileToken)
                         : PartnerBrowserCustomizations.getInstance()
-                                .isHomepageProviderAvailableAndEnabled();
+                                .isHomepageProviderAvailableAndEnabled(mProfileToken);
 
         if (isHomepageProviderAvailableAndEnabled) {
             return assumeNonNull(PartnerBrowserCustomizations.getInstance().getHomePageUrl());
@@ -536,7 +536,7 @@ public class HomepageManager
         }
         if (getPrefHomepageUseDefaultUri()) {
             if (!PartnerBrowserCustomizations.getInstance()
-                    .isHomepageProviderAvailableAndEnabled()) {
+                    .isHomepageProviderAvailableAndEnabled(mProfileToken)) {
                 return HomepageLocationType.DEFAULT_NTP;
             }
 

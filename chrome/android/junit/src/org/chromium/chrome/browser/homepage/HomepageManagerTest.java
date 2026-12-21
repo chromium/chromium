@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.homepage;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -108,7 +109,7 @@ public class HomepageManagerTest {
                 .addPartnerHomepageListener(ArgumentMatchers.any());
         Mockito.doReturn(false)
                 .when(mPartnerBrowserCustomizations)
-                .isHomepageProviderAvailableAndEnabled();
+                .isHomepageProviderAvailableAndEnabled(any());
 
         ChromeSharedPreferences.getInstance()
                 .writeString(
@@ -531,7 +532,7 @@ public class HomepageManagerTest {
                 HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
         GURL ntpGurl = UrlConstantResolverFactory.getOriginalResolver().getNtpGurl();
 
-        when(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled())
+        when(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled(any()))
                 .thenReturn(true);
         when(mPartnerBrowserCustomizations.getHomePageUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
@@ -570,7 +571,7 @@ public class HomepageManagerTest {
         HomepageManager homepageManager =
                 HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
 
-        when(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled())
+        when(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled(any()))
                 .thenReturn(true);
         when(mPartnerBrowserCustomizations.getHomePageUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
@@ -586,7 +587,7 @@ public class HomepageManagerTest {
         HomepageManager homepageManager =
                 HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
 
-        when(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled())
+        when(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled(any()))
                 .thenReturn(true);
         when(mPartnerBrowserCustomizations.getHomePageUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
@@ -601,7 +602,7 @@ public class HomepageManagerTest {
         HomepageManager homepageManager =
                 HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
 
-        when(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabledForZeroTabs())
+        when(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabledForZeroTabs(any()))
                 .thenReturn(true);
         when(mPartnerBrowserCustomizations.getHomePageUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
@@ -630,9 +631,9 @@ public class HomepageManagerTest {
         HomepageManager homepageManager =
                 HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
 
-        when(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled())
+        when(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled(any()))
                 .thenReturn(true);
-        when(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabledForZeroTabs())
+        when(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabledForZeroTabs(any()))
                 .thenReturn(true);
         when(mPartnerBrowserCustomizations.getHomePageUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
@@ -1205,5 +1206,38 @@ public class HomepageManagerTest {
             ProfileSharedPreferences.getForProfileToken(secondToken)
                     .removeKey(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED);
         }
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    @DisableFeatures(ChromeFeatureList.DISABLE_PARTNER_HOMEPAGE_ANDROID)
+    public void testGetDefaultHomepageGurl_ForwardsSecondaryProfileToken() {
+        ProfileToken secondToken = ProfileToken.newBuilder().setRelativePath("Profile 1").build();
+        HomepageManager homepageManager = HomepageManager.getForProfileToken(secondToken);
+        Mockito.doReturn(true)
+                .when(mPartnerBrowserCustomizations)
+                .isHomepageProviderAvailableAndEnabled(secondToken);
+        Mockito.doReturn(true)
+                .when(mPartnerBrowserCustomizations)
+                .isHomepageProviderAvailableAndEnabledForZeroTabs(secondToken);
+        Mockito.doReturn(JUnitTestGURLs.EXAMPLE_URL)
+                .when(mPartnerBrowserCustomizations)
+                .getHomePageUrl();
+
+        Assert.assertEquals(
+                JUnitTestGURLs.EXAMPLE_URL,
+                homepageManager.getDefaultHomepageGurl(/* isIncognito= */ false));
+        Mockito.verify(mPartnerBrowserCustomizations)
+                .isHomepageProviderAvailableAndEnabled(secondToken);
+
+        ChromeSharedPreferences.getInstance()
+                .writeBoolean(ChromePreferenceKeys.HOMEPAGE_ENABLED, true);
+        ChromeSharedPreferences.getInstance()
+                .writeBoolean(ChromePreferenceKeys.HOMEPAGE_USE_DEFAULT_URI, true);
+        Assert.assertEquals(
+                JUnitTestGURLs.EXAMPLE_URL,
+                homepageManager.getHomepageGurlForZeroTabs(/* isIncognito= */ false));
+        Mockito.verify(mPartnerBrowserCustomizations)
+                .isHomepageProviderAvailableAndEnabledForZeroTabs(secondToken);
     }
 }

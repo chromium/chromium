@@ -115,7 +115,9 @@ public class PartnerHomepageUnitTest {
         mTestRule.getCallbackLock().acquire();
 
         Assert.assertTrue(mPartnerBrowserCustomizations.isInitialized());
-        Assert.assertFalse(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled());
+        Assert.assertFalse(
+                mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN));
         Assert.assertNull(mPartnerBrowserCustomizations.getHomePageUrl());
         assertHomePageIsNtp();
     }
@@ -146,7 +148,9 @@ public class PartnerHomepageUnitTest {
         mTestRule.getCallbackLock().acquire();
 
         Assert.assertTrue(mPartnerBrowserCustomizations.isInitialized());
-        Assert.assertFalse(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled());
+        Assert.assertFalse(
+                mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN));
         Assert.assertNull(mPartnerBrowserCustomizations.getHomePageUrl());
         assertHomePageIsNtp();
     }
@@ -179,7 +183,9 @@ public class PartnerHomepageUnitTest {
         mTestRule.getCallbackLock().acquire();
 
         Assert.assertTrue(mPartnerBrowserCustomizations.isInitialized());
-        Assert.assertTrue(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled());
+        Assert.assertTrue(
+                mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN));
         Assert.assertEquals(
                 TestPartnerBrowserCustomizationsProvider.HOMEPAGE_URI,
                 mPartnerBrowserCustomizations.getHomePageUrl().getSpec());
@@ -215,7 +221,9 @@ public class PartnerHomepageUnitTest {
         mTestRule.getCallbackLock().acquire();
 
         Assert.assertTrue(mPartnerBrowserCustomizations.isInitialized());
-        Assert.assertTrue(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled());
+        Assert.assertTrue(
+                mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN));
         Assert.assertEquals(
                 TestPartnerBrowserCustomizationsProvider.HOMEPAGE_URI,
                 mPartnerBrowserCustomizations.getHomePageUrl().getSpec());
@@ -253,7 +261,9 @@ public class PartnerHomepageUnitTest {
         mTestRule.getCallbackLock().acquire();
 
         Assert.assertFalse(mPartnerBrowserCustomizations.isInitialized());
-        Assert.assertFalse(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled());
+        Assert.assertFalse(
+                mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN));
         Assert.assertNull(mPartnerBrowserCustomizations.getHomePageUrl());
         Assert.assertFalse(mHomepageManager.isHomepageEnabled());
         Assert.assertTrue(mHomepageManager.getHomepageGurl(/* isIncognito= */ false).isEmpty());
@@ -263,7 +273,9 @@ public class PartnerHomepageUnitTest {
         mTestRule.getCallbackLock().acquire();
 
         Assert.assertTrue(mPartnerBrowserCustomizations.isInitialized());
-        Assert.assertFalse(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled());
+        Assert.assertFalse(
+                mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN));
         Assert.assertNull(mPartnerBrowserCustomizations.getHomePageUrl());
         assertHomePageIsNtp();
     }
@@ -300,7 +312,9 @@ public class PartnerHomepageUnitTest {
         mTestRule.getCallbackLock().acquire();
 
         Assert.assertFalse(mPartnerBrowserCustomizations.isInitialized());
-        Assert.assertFalse(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled());
+        Assert.assertFalse(
+                mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN));
         Assert.assertNull(mPartnerBrowserCustomizations.getHomePageUrl());
         Assert.assertFalse(mHomepageManager.isHomepageEnabled());
         Assert.assertTrue(mHomepageManager.getHomepageGurl(/* isIncognito= */ false).isEmpty());
@@ -310,7 +324,9 @@ public class PartnerHomepageUnitTest {
         mTestRule.getCallbackLock().acquire();
 
         Assert.assertTrue(mPartnerBrowserCustomizations.isInitialized());
-        Assert.assertTrue(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled());
+        Assert.assertTrue(
+                mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN));
         Assert.assertEquals(
                 TestPartnerBrowserCustomizationsDelayedProvider.HOMEPAGE_URI,
                 mPartnerBrowserCustomizations.getHomePageUrl().getSpec());
@@ -348,7 +364,9 @@ public class PartnerHomepageUnitTest {
         mTestRule.getCallbackLock().acquire();
 
         Assert.assertTrue(mPartnerBrowserCustomizations.isInitialized());
-        Assert.assertTrue(mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled());
+        Assert.assertTrue(
+                mPartnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN));
         Assert.assertEquals(
                 TestPartnerBrowserCustomizationsProvider.HOMEPAGE_URI,
                 mPartnerBrowserCustomizations.getHomePageUrl().getSpec());

@@ -30,6 +30,7 @@ import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.embedder_support.util.UrlUtilities;
@@ -133,15 +134,17 @@ public class PartnerBrowserCustomizations {
     }
 
     /**
-     * Returns whether the partner homepage is disabled, i.e. DisablePartnerHomepageAndroid is
-     * enabled, the country is impacted and the bottom bar is not enabled.
+     * Returns whether the partner homepage is disabled for {@code profileToken}, i.e.
+     * DisablePartnerHomepageAndroid is enabled, the country is impacted and the bottom bar is not
+     * enabled.
      */
-    public static boolean isPartnerHomepageDisabled() {
+    public static boolean isPartnerHomepageDisabled(ProfileToken profileToken) {
         return ChromeFeatureList.sDisablePartnerHomepageAndroid.isEnabled()
                 && isCountryImpacted(
                         ChromeFeatureList.sDisablePartnerHomepageAndroidApplyToAllCountries
                                 .getValue())
-                && !BottomBarConfigUtils.isBottomBarEnabled(ContextUtils.getApplicationContext());
+                && !BottomBarConfigUtils.isBottomBarEnabled(
+                        ContextUtils.getApplicationContext(), profileToken);
     }
 
     /** Returns true if all countries are impacted, or the default country code is impacted. */
@@ -150,24 +153,27 @@ public class PartnerBrowserCustomizations {
     }
 
     /**
-     * @return True if the partner homepage content provider exists and enabled. Note that The data
-     *     this method reads is not initialized until the asynchronous initialization of this class
-     *     has been completed.
+     * @return True if the partner homepage content provider exists and enabled for {@code
+     *     profileToken}. Note that The data this method reads is not initialized until the
+     *     asynchronous initialization of this class has been completed.
      */
-    public boolean isHomepageProviderAvailableAndEnabled() {
+    public boolean isHomepageProviderAvailableAndEnabled(ProfileToken profileToken) {
         // Pretend this capability is not available if the partner homepage is disabled.
-        if (isPartnerHomepageDisabled()) {
+        if (isPartnerHomepageDisabled(profileToken)) {
             return false;
         }
         GURL homepageUrl = getHomePageUrl();
         return homepageUrl != null && !homepageUrl.isEmpty();
     }
 
-    /** {@link #isHomepageProviderAvailableAndEnabled()} but for zero tabs state decisions. */
-    public boolean isHomepageProviderAvailableAndEnabledForZeroTabs() {
+    /**
+     * {@link #isHomepageProviderAvailableAndEnabled(ProfileToken)} but for zero tabs state
+     * decisions.
+     */
+    public boolean isHomepageProviderAvailableAndEnabledForZeroTabs(ProfileToken profileToken) {
         // Pretend this capability is not available if the partner homepage is disabled for zero
         // tabs.
-        if (isPartnerHomepageDisabled()
+        if (isPartnerHomepageDisabled(profileToken)
                 && ChromeFeatureList.sDisablePartnerHomepageAndroidForZeroTabs.getValue()) {
             return false;
         }

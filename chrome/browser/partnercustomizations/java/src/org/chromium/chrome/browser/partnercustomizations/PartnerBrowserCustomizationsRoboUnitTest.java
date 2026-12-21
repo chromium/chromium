@@ -25,6 +25,10 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.version_info.VersionInfo;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
+import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.url.JUnitTestGURLs;
 
 import java.util.List;
@@ -140,7 +144,9 @@ public class PartnerBrowserCustomizationsRoboUnitTest {
         PartnerBrowserCustomizations customizations = PartnerBrowserCustomizations.getInstance();
         customizations.initializeAsync(ContextUtils.getApplicationContext());
         RobolectricUtil.runAllBackgroundAndUi();
-        assertTrue(customizations.isHomepageProviderAvailableAndEnabled());
+        assertTrue(
+                customizations.isHomepageProviderAvailableAndEnabled(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN));
     }
 
     @Test
@@ -150,7 +156,9 @@ public class PartnerBrowserCustomizationsRoboUnitTest {
         PartnerBrowserCustomizations customizations = PartnerBrowserCustomizations.getInstance();
         customizations.initializeAsync(ContextUtils.getApplicationContext());
         RobolectricUtil.runAllBackgroundAndUi();
-        assertFalse(customizations.isHomepageProviderAvailableAndEnabled());
+        assertFalse(
+                customizations.isHomepageProviderAvailableAndEnabled(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN));
     }
 
     @Test
@@ -162,7 +170,9 @@ public class PartnerBrowserCustomizationsRoboUnitTest {
         PartnerBrowserCustomizations customizations = PartnerBrowserCustomizations.getInstance();
         customizations.initializeAsync(ContextUtils.getApplicationContext());
         RobolectricUtil.runAllBackgroundAndUi();
-        assertTrue(customizations.isHomepageProviderAvailableAndEnabled());
+        assertTrue(
+                customizations.isHomepageProviderAvailableAndEnabled(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN));
     }
 
     @Test
@@ -174,10 +184,14 @@ public class PartnerBrowserCustomizationsRoboUnitTest {
                 PartnerBrowserCustomizations.getInstance();
         partnerBrowserCustomizations.initializeAsync(ContextUtils.getApplicationContext());
         RobolectricUtil.runAllBackgroundAndUi();
-        assertFalse(partnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled());
+        assertFalse(
+                partnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN));
 
         Locale.setDefault(Locale.CANADA);
-        assertTrue(partnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled());
+        assertTrue(
+                partnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN));
 
         FeatureOverrides.newBuilder()
                 .param(
@@ -185,7 +199,9 @@ public class PartnerBrowserCustomizationsRoboUnitTest {
                         "apply_to_all_countries",
                         true)
                 .apply();
-        assertFalse(partnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled());
+        assertFalse(
+                partnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN));
     }
 
     @Test
@@ -198,10 +214,13 @@ public class PartnerBrowserCustomizationsRoboUnitTest {
         partnerBrowserCustomizations.initializeAsync(ContextUtils.getApplicationContext());
         RobolectricUtil.runAllBackgroundAndUi();
         assertFalse(
-                partnerBrowserCustomizations.isHomepageProviderAvailableAndEnabledForZeroTabs());
+                partnerBrowserCustomizations.isHomepageProviderAvailableAndEnabledForZeroTabs(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN));
 
         Locale.setDefault(Locale.CANADA);
-        assertTrue(partnerBrowserCustomizations.isHomepageProviderAvailableAndEnabledForZeroTabs());
+        assertTrue(
+                partnerBrowserCustomizations.isHomepageProviderAvailableAndEnabledForZeroTabs(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN));
 
         FeatureOverrides.newBuilder()
                 .param(
@@ -210,7 +229,8 @@ public class PartnerBrowserCustomizationsRoboUnitTest {
                         true)
                 .apply();
         assertFalse(
-                partnerBrowserCustomizations.isHomepageProviderAvailableAndEnabledForZeroTabs());
+                partnerBrowserCustomizations.isHomepageProviderAvailableAndEnabledForZeroTabs(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN));
     }
 
     @Test
@@ -225,7 +245,61 @@ public class PartnerBrowserCustomizationsRoboUnitTest {
                 PartnerBrowserCustomizations.getInstance();
         partnerBrowserCustomizations.initializeAsync(ContextUtils.getApplicationContext());
         RobolectricUtil.runAllBackgroundAndUi();
-        assertFalse(partnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled());
-        assertTrue(partnerBrowserCustomizations.isHomepageProviderAvailableAndEnabledForZeroTabs());
+        assertFalse(
+                partnerBrowserCustomizations.isHomepageProviderAvailableAndEnabled(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN));
+        assertTrue(
+                partnerBrowserCustomizations.isHomepageProviderAvailableAndEnabledForZeroTabs(
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN));
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.ANDROID_MULTIPROFILE,
+        ChromeFeatureList.DISABLE_PARTNER_HOMEPAGE_ANDROID,
+        ChromeFeatureList.ANDROID_BOTTOM_BAR
+    })
+    public void testIsHomepageProviderAvailableAndEnabled_WithBottomBar_PerProfile() {
+        Locale.setDefault(Locale.US);
+        PartnerBrowserCustomizations customizations = PartnerBrowserCustomizations.getInstance();
+        customizations.initializeAsync(ContextUtils.getApplicationContext());
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        ProfileToken defaultToken = ProfileTokenProvider.DEFAULT_PROFILE_TOKEN;
+        ProfileToken secondToken = ProfileToken.newBuilder().setRelativePath("Profile 1").build();
+        try {
+            ProfileSharedPreferences.getForProfileToken(defaultToken)
+                    .writeBoolean(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED, true);
+            ProfileSharedPreferences.getForProfileToken(secondToken)
+                    .writeBoolean(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED, false);
+
+            assertFalse(PartnerBrowserCustomizations.isPartnerHomepageDisabled(defaultToken));
+            assertTrue(customizations.isHomepageProviderAvailableAndEnabled(defaultToken));
+            assertTrue(
+                    customizations.isHomepageProviderAvailableAndEnabledForZeroTabs(defaultToken));
+            assertTrue(PartnerBrowserCustomizations.isPartnerHomepageDisabled(secondToken));
+            assertFalse(customizations.isHomepageProviderAvailableAndEnabled(secondToken));
+            assertFalse(
+                    customizations.isHomepageProviderAvailableAndEnabledForZeroTabs(secondToken));
+
+            ProfileSharedPreferences.getForProfileToken(defaultToken)
+                    .writeBoolean(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED, false);
+            ProfileSharedPreferences.getForProfileToken(secondToken)
+                    .writeBoolean(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED, true);
+
+            assertTrue(PartnerBrowserCustomizations.isPartnerHomepageDisabled(defaultToken));
+            assertFalse(customizations.isHomepageProviderAvailableAndEnabled(defaultToken));
+            assertFalse(
+                    customizations.isHomepageProviderAvailableAndEnabledForZeroTabs(defaultToken));
+            assertFalse(PartnerBrowserCustomizations.isPartnerHomepageDisabled(secondToken));
+            assertTrue(customizations.isHomepageProviderAvailableAndEnabled(secondToken));
+            assertTrue(
+                    customizations.isHomepageProviderAvailableAndEnabledForZeroTabs(secondToken));
+        } finally {
+            ProfileSharedPreferences.getForProfileToken(defaultToken)
+                    .removeKey(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED);
+            ProfileSharedPreferences.getForProfileToken(secondToken)
+                    .removeKey(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED);
+        }
     }
 }

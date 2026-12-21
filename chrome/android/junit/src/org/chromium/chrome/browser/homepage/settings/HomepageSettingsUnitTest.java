@@ -6,6 +6,8 @@ package org.chromium.chrome.browser.homepage.settings;
 
 import static androidx.test.espresso.matcher.ViewMatchers.assertThat;
 
+import static org.mockito.ArgumentMatchers.any;
+
 import android.view.View;
 import android.widget.TextView;
 
@@ -1258,7 +1260,7 @@ public class HomepageSettingsUnitTest {
     private void setPartnerHomepage(String partnerHomepage) {
         Mockito.doReturn(true)
                 .when(mMockPartnerBrowserCustomizations)
-                .isHomepageProviderAvailableAndEnabled();
+                .isHomepageProviderAvailableAndEnabled(any());
         Mockito.doReturn(new GURL(partnerHomepage))
                 .when(mMockPartnerBrowserCustomizations)
                 .getHomePageUrl();

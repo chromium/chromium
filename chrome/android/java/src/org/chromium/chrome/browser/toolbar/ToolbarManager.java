@@ -145,6 +145,7 @@ import org.chromium.chrome.browser.omnibox.voice.VoiceRecognitionHandler;
 import org.chromium.chrome.browser.page_info.ChromePageInfo;
 import org.chromium.chrome.browser.partnercustomizations.PartnerBrowserCustomizations;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.readaloud.ReadAloudController;
 import org.chromium.chrome.browser.reader_mode.ReaderModeTabUtils;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
@@ -1170,14 +1171,18 @@ public class ToolbarManager
                                     runOrDeferAfterHubExit(mToolbarTabController::openHomepage);
                                 }
 
-                                Tracker tracker =
-                                        TrackerFactory.getTrackerForProfile(mProfileSupplier);
-                                boolean isPartnerHomepageEnabled =
-                                        PartnerBrowserCustomizations.getInstance()
-                                                .isHomepageProviderAvailableAndEnabled();
-                                if (tracker != null && isPartnerHomepageEnabled) {
-                                    tracker.notifyEvent(
-                                            EventConstants.PARTNER_HOME_PAGE_BUTTON_PRESSED);
+                                Profile profile = mProfileSupplier.get();
+                                if (profile != null) {
+                                    Tracker tracker = TrackerFactory.getTrackerForProfile(profile);
+                                    boolean isPartnerHomepageEnabled =
+                                            PartnerBrowserCustomizations.getInstance()
+                                                    .isHomepageProviderAvailableAndEnabled(
+                                                            ProfileTokenProvider.fromProfile(
+                                                                    profile));
+                                    if (isPartnerHomepageEnabled) {
+                                        tracker.notifyEvent(
+                                                EventConstants.PARTNER_HOME_PAGE_BUTTON_PRESSED);
+                                    }
                                 }
                             },
                             this::onHomeButtonMenuClick,
