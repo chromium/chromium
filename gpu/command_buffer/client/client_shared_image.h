@@ -201,9 +201,7 @@ class GPU_COMMAND_BUFFER_CLIENT_EXPORT ClientSharedImage
 
     bool Init(MappableBuffer* mappable_buffer, bool is_already_mapped);
 
-    // Uses UnprotectedInRelease for performance reasons (based on analysis of
-    // MotionMark).
-    raw_ptr<MappableBuffer, UnprotectedInRelease> buffer_ = nullptr;
+    raw_ptr<MappableBuffer> buffer_ = nullptr;
     SharedImageMetadata metadata_;
   };
 

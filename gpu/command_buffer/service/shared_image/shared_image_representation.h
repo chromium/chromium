@@ -159,22 +159,16 @@ class GPU_GLES2_EXPORT SharedImageRepresentation {
     }
 
    private:
-    // Uses UnprotectedInRelease for performance reasons (based on analysis of
-    // MotionMark).
-    const raw_ptr<RepresentationClass, UnprotectedInRelease> representation_ =
-        nullptr;
+    const raw_ptr<RepresentationClass> representation_ = nullptr;
   };
 
  private:
   template <typename BaseRep>
   friend class WrappedCompoundImageRepresentation;
 
-  // Uses UnprotectedInRelease for performance reasons (based on analysis of
-  // MotionMark).
-  const raw_ptr<SharedImageManager, UnprotectedInRelease> manager_ = nullptr;
-  raw_ptr<SharedImageBacking, DanglingUntriaged | UnprotectedInRelease>
-      backing_ = nullptr;
-  const raw_ptr<MemoryTypeTracker, UnprotectedInRelease> tracker_ = nullptr;
+  const raw_ptr<SharedImageManager> manager_ = nullptr;
+  raw_ptr<SharedImageBacking, DanglingUntriaged> backing_ = nullptr;
+  const raw_ptr<MemoryTypeTracker> tracker_ = nullptr;
   bool has_context_ = true;
   AccessMode access_mode_ = AccessMode::kNone;
 };

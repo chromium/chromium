@@ -416,9 +416,7 @@ class GPU_COMMAND_BUFFER_SERVICE_EXPORT SchedulerImpl : public Scheduler {
     // running. Updated in |SetScheduled| and |UpdateRunningPriority|.
     SchedulingState scheduling_state_ GUARDED_BY(lock());
 
-    // Uses UnprotectedInRelease for performance reasons: no release-build
-    // overhead. See raw_ptr.h for more info.
-    const raw_ptr<SchedulerImpl, UnprotectedInRelease> scheduler_ = nullptr;
+    const raw_ptr<SchedulerImpl> scheduler_ = nullptr;
 
     // Created lazily by SchedulerImpl::GetTaskRunner() and shut down in
     // DestroySequence().
