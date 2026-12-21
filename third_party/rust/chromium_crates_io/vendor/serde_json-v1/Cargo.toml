@@ -13,7 +13,7 @@
 edition = "2021"
 rust-version = "1.71"
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 build = "build.rs"
 autolib = false
 autobins = false
@@ -157,7 +157,7 @@ version = "1.0.166"
 version = "0.1.8"
 
 [dev-dependencies.trybuild]
-version = "1.0.108"
+version = "1.0.125"
 features = ["diff"]
 
 [target."cfg(any())".dependencies.serde]

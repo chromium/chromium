@@ -337,12 +337,18 @@ impl Number {
             None
         }
     }
+}
 
-    #[cfg(feature = "arbitrary_precision")]
-    /// Not public API. Only tests use this.
-    #[doc(hidden)]
-    #[inline]
-    pub fn from_string_unchecked(n: String) -> Self {
+/// Not public API. Only tests use this.
+#[cfg(feature = "arbitrary_precision")]
+#[doc(hidden)]
+pub trait NumberTestingExt {
+    fn from_string_unchecked(n: String) -> Self;
+}
+
+#[cfg(feature = "arbitrary_precision")]
+impl NumberTestingExt for Number {
+    fn from_string_unchecked(n: String) -> Self {
         Number { n }
     }
 }
@@ -559,7 +565,7 @@ macro_rules! deserialize_any {
             } else if let Some(i) = self.as_i128() {
                 return visitor.visit_i128(i);
             } else if let Some(f) = self.as_f64() {
-                if zmij::Buffer::new().format_finite(f) == self.n || f.to_string() == self.n {
+                if zmij::Buffer::new().format_finite(f) == self.n {
                     return visitor.visit_f64(f);
                 }
             }

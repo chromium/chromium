@@ -1,6 +1,6 @@
 [package]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 categories = ["encoding", "parser-implementations", "no-std"]
 description = "A JSON serialization file format"
 documentation = "https://docs.rs/serde_json"
@@ -30,7 +30,7 @@ serde = { version = "1.0.194", features = ["derive"] }
 serde_bytes = "0.11.10"
 serde_derive = "1.0.166"
 serde_stacker = "0.1.8"
-trybuild = { version = "1.0.108", features = ["diff"] }
+trybuild = { version = "1.0.125", features = ["diff"] }
 
 [package.metadata.docs.rs]
 features = ["preserve_order", "raw_value", "unbounded_depth"]

@@ -299,7 +299,7 @@
 //! [macro]: crate::json
 //! [`serde-json-core`]: https://github.com/rust-embedded-community/serde-json-core
 
-#![doc(html_root_url = "https://docs.rs/serde_json/1.0.154")]
+#![doc(html_root_url = "https://docs.rs/serde_json/1.0.157")]
 // Ignored clippy lints
 #![allow(
     clippy::collapsible_else_if,
@@ -387,6 +387,13 @@ pub mod __private {
     #[doc(hidden)]
     pub use alloc::vec;
 }
+
+mod private {
+    #[cfg(feature = "arbitrary_precision")]
+    pub use crate::number::NumberTestingExt;
+}
+
+include!(concat!(env!("OUT_DIR"), "/private.rs"));
 
 #[cfg(feature = "std")]
 #[cfg_attr(docsrs, doc(cfg(feature = "std")))]
