@@ -27,6 +27,7 @@
 #include "components/password_manager/core/browser/remote_actor/remote_actor_credential_saving_controller.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_credential_saving_result.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_result.h"
+#include "components/password_manager/core/browser/remote_actor/remote_actor_manual_authentication_result.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_utils.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_features.h"
@@ -82,6 +83,29 @@ chrome::mojom::SaveAgentPasswordResult ToMojoSaveResult(
     case RemoteActorCredentialSavingResult::kCredentialAlreadyExists:
     case RemoteActorCredentialSavingResult::kCancelled:
       return chrome::mojom::SaveAgentPasswordResult::kSaveFailed;
+  }
+  NOTREACHED();
+}
+
+// Maps `RemoteActorManualAuthenticationResult` into the coarse-grained public
+// Mojo enum so policy, blocklist, visibility, and concurrency rejections are
+// not exposed as an oracle to web content.
+chrome::mojom::RequestAgentManualAuthenticationResult ToMojoManualAuthResult(
+    RemoteActorManualAuthenticationResult result) {
+  using MojoResult = chrome::mojom::RequestAgentManualAuthenticationResult;
+  switch (result) {
+    case RemoteActorManualAuthenticationResult::kSuccess:
+      return MojoResult::kSuccess;
+    case RemoteActorManualAuthenticationResult::kCancelled:
+      return MojoResult::kCancelled;
+    case RemoteActorManualAuthenticationResult::kAccountMismatch:
+      return MojoResult::kAccountMismatch;
+    case RemoteActorManualAuthenticationResult::kUploadFailed:
+      return MojoResult::kUploadFailed;
+    case RemoteActorManualAuthenticationResult::kOtherError:
+    case RemoteActorManualAuthenticationResult::kBlockedByPolicy:
+    case RemoteActorManualAuthenticationResult::kRequestAlreadyInProgress:
+      return MojoResult::kFailed;
   }
   NOTREACHED();
 }
@@ -297,7 +321,8 @@ void RemoteActorCredentialSharingImpl::SaveAgentPassword(
 void RemoteActorCredentialSharingImpl::RequestAgentManualAuthentication(
     chrome::mojom::RequestAgentManualAuthenticationOptionsPtr options,
     RequestAgentManualAuthenticationCallback callback) {
-  using Result = chrome::mojom::RequestAgentManualAuthenticationResult;
+  using MojoResult = chrome::mojom::RequestAgentManualAuthenticationResult;
+  using UmaResult = RemoteActorManualAuthenticationResult;
 
   const std::optional<RemoteActorType> actor_type =
       ValidateManualAuthenticationPreconditions(options);
@@ -305,7 +330,17 @@ void RemoteActorCredentialSharingImpl::RequestAgentManualAuthentication(
       !ConsumeValidUserActivation(
           &features::
               RemoteActorManualAuthenticationRequireUserActivationEnabled)) {
-    PostMojoResult(std::move(callback), Result::kFailed);
+    PostMojoResult(std::move(callback), MojoResult::kFailed);
+    return;
+  }
+
+  auto reject_request = [&](UmaResult uma_result) {
+    LogRemoteActorManualAuthenticationResult(uma_result, *actor_type);
+    PostMojoResult(std::move(callback), ToMojoManualAuthResult(uma_result));
+  };
+
+  if (HasActiveSharingFlow() || save_controller_ || HasActiveManualAuth()) {
+    reject_request(UmaResult::kRequestAlreadyInProgress);
     return;
   }
 
@@ -313,22 +348,20 @@ void RemoteActorCredentialSharingImpl::RequestAgentManualAuthentication(
       content::WebContents::FromRenderFrameHost(&render_frame_host());
   const std::optional<url::Origin> target_origin =
       GetOriginFromDomainOrOrigin(options->domain);
-  const bool has_active_flow =
-      HasActiveSharingFlow() || save_controller_ || HasActiveManualAuth();
   if (!web_contents ||
       web_contents->GetVisibility() != content::Visibility::VISIBLE ||
-      has_active_flow || !target_origin) {
-    PostMojoResult(std::move(callback), Result::kFailed);
+      !target_origin) {
+    reject_request(UmaResult::kOtherError);
     return;
   }
 
   Profile* profile =
       Profile::FromBrowserContext(render_frame_host().GetBrowserContext());
-  if (std::optional<Result> error =
+  if (std::optional<UmaResult> error =
           RemoteActorManualAuthFlow::CheckAccessAndPolicy(
               profile, *actor_type, options->gaia_id, *target_origin);
       error.has_value()) {
-    PostMojoResult(std::move(callback), *error);
+    reject_request(*error);
     return;
   }
 
@@ -531,9 +564,9 @@ void RemoteActorCredentialSharingImpl::OnSaveCompleted(
 
 void RemoteActorCredentialSharingImpl::OnManualAuthenticationCompleted(
     RequestAgentManualAuthenticationCallback callback,
-    chrome::mojom::RequestAgentManualAuthenticationResult result) {
+    RemoteActorManualAuthenticationResult result) {
   manual_auth_flow_.reset();
-  std::move(callback).Run(result);
+  std::move(callback).Run(ToMojoManualAuthResult(result));
 }
 
 }  // namespace password_manager

@@ -3901,6 +3901,33 @@ useful for Chirp alerts (go/crca-alerts). -->
   </token>
 </histogram>
 
+<histogram name="PasswordManager.RemoteActorManualAuthentication.Result"
+    enum="RemoteActorManualAuthenticationResult" expires_after="2027-06-30">
+  <owner>derinel@google.com</owner>
+  <owner>anki-team@google.com</owner>
+  <summary>
+    Records the outcome of a Desktop remote actor manual authentication request
+    (`chrome.requestAgentManualAuthentication`). Recorded once per validated
+    browser-side request when the flow completes, is rejected, or is cancelled
+    (including document or tab teardown before completion).
+  </summary>
+</histogram>
+
+<histogram
+    name="PasswordManager.RemoteActorManualAuthentication.{ActorType}.Result"
+    enum="RemoteActorManualAuthenticationResult" expires_after="2027-06-30">
+  <owner>derinel@google.com</owner>
+  <owner>anki-team@google.com</owner>
+  <summary>
+    Records the outcome of a Desktop remote actor manual authentication request
+    (`chrome.requestAgentManualAuthentication`) initiated by {ActorType}.
+    Recorded once per validated browser-side request when the flow completes, is
+    rejected, or is cancelled (including document or tab teardown before
+    completion).
+  </summary>
+  <token key="ActorType" variants="RemoteActorType"/>
+</histogram>
+
 <histogram name="PasswordManager.RequestVerificationAsyncResult"
     enum="AuthenticationResultStatusWin" expires_after="2027-05-02">
   <owner>sygiet@google.com</owner>

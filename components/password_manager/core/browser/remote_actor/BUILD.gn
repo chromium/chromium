@@ -26,6 +26,8 @@ source_set("remote_actor") {
     "remote_actor_credential_sharing_service_impl.h",
     "remote_actor_credential_store_client.cc",
     "remote_actor_credential_store_client.h",
+    "remote_actor_manual_authentication_result.cc",
+    "remote_actor_manual_authentication_result.h",
     "remote_actor_request_helper.cc",
     "remote_actor_request_helper.h",
     "remote_actor_switches.cc",

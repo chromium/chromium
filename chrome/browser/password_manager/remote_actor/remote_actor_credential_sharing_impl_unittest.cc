@@ -53,6 +53,7 @@
 #include "components/password_manager/core/browser/password_string.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_result.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_service.h"
+#include "components/password_manager/core/browser/remote_actor/remote_actor_manual_authentication_result.h"
 #include "components/password_manager/core/common/password_manager_pref_names.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_features.h"
@@ -91,6 +92,12 @@ constexpr char kGeminiResultHistogram[] =
     "PasswordManager.RemoteActorCredentialSharing.Gemini.Result";
 constexpr char kSearchResultHistogram[] =
     "PasswordManager.RemoteActorCredentialSharing.Search.Result";
+constexpr char kManualAuthResultHistogram[] =
+    "PasswordManager.RemoteActorManualAuthentication.Result";
+constexpr char kManualAuthGeminiResultHistogram[] =
+    "PasswordManager.RemoteActorManualAuthentication.Gemini.Result";
+constexpr char kManualAuthSearchResultHistogram[] =
+    "PasswordManager.RemoteActorManualAuthentication.Search.Result";
 constexpr char kGeminiOrigin[] = "https://gemini.google.com";
 constexpr char kSearchOrigin[] = "https://search.google.com";
 
@@ -2932,8 +2939,10 @@ TEST_F(RemoteActorCredentialSharingImplTest,
                               "task_gaia"),
             Result::kFailed);
 
-  // Enterprise policy disabled returns opaque kFailed.
+  // Enterprise policy disabled returns opaque kFailed and logs
+  // kBlockedByPolicy.
   {
+    base::HistogramTester histograms;
     profile()->GetTestingPrefService()->SetManagedPref(
         glic::prefs::kGlicSparkPolicySettings,
         base::Value(
@@ -2941,6 +2950,12 @@ TEST_F(RemoteActorCredentialSharingImplTest,
     EXPECT_EQ(RequestManualAuth(remote, "wrong_gaia_id"), Result::kFailed);
     profile()->GetTestingPrefService()->RemoveManagedPref(
         glic::prefs::kGlicSparkPolicySettings);
+    histograms.ExpectUniqueSample(
+        kManualAuthResultHistogram,
+        RemoteActorManualAuthenticationResult::kBlockedByPolicy, 1);
+    histograms.ExpectUniqueSample(
+        kManualAuthGeminiResultHistogram,
+        RemoteActorManualAuthenticationResult::kBlockedByPolicy, 1);
   }
 
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || \
@@ -3460,14 +3475,21 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   const std::string gaia = account_info_.GetGaiaId().ToString();
 
   // 1. Missing modal host (`kFailedToShow`) maps to `kFailed`, not
-  // `kCancelled`.
+  // `kCancelled`, and logs `kOtherError`.
   {
+    base::HistogramTester histograms;
     base::test::TestFuture<Result> result = StartManualAuthAndWaitForDialog(
         remote, gaia, "nohost.example", "task_nohost",
         /*default_save_to_gpm=*/true);
     ASSERT_NE(last_manual_entry_dialog_controller_, nullptr);
     last_manual_entry_dialog_controller_->FailToShow();
     EXPECT_EQ(result.Get(), Result::kFailed);
+    histograms.ExpectUniqueSample(
+        kManualAuthResultHistogram,
+        RemoteActorManualAuthenticationResult::kOtherError, 1);
+    histograms.ExpectUniqueSample(
+        kManualAuthGeminiResultHistogram,
+        RemoteActorManualAuthenticationResult::kOtherError, 1);
   }
 
   // 2. Renderer disconnect (e.g., renderer crash / Sad Tab) closes the open
@@ -3557,6 +3579,7 @@ TEST_F(RemoteActorCredentialSharingImplTest,
     }));
 
     // While the upload is still in flight, a new receiver sees it as active.
+    base::HistogramTester upload_histograms;
     mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing>
         rebound_remote;
     RemoteActorCredentialSharingImpl::BindReceiver(
@@ -3565,6 +3588,9 @@ TEST_F(RemoteActorCredentialSharingImplTest,
                                 "task_concurrent",
                                 /*default_save_to_gpm=*/false),
               Result::kFailed);
+    upload_histograms.ExpectUniqueSample(
+        kManualAuthResultHistogram,
+        RemoteActorManualAuthenticationResult::kRequestAlreadyInProgress, 1);
 
     std::move(share_callback).Run(true);
     // `AddLogin()` is queued synchronously above, so this round-trip waits for
@@ -3572,6 +3598,13 @@ TEST_F(RemoteActorCredentialSharingImplTest,
     EXPECT_TRUE(GetAllLoginsSync(profile_store_.get())
                     .contains("https://uploaddisconnect.example/"));
     EXPECT_FALSE(upload_result.IsReady());
+    upload_histograms.ExpectBucketCount(
+        kManualAuthResultHistogram,
+        RemoteActorManualAuthenticationResult::kSuccess, 1);
+    upload_histograms.ExpectBucketCount(
+        kManualAuthResultHistogram,
+        RemoteActorManualAuthenticationResult::kCancelled, 0);
+    upload_histograms.ExpectTotalCount(kManualAuthResultHistogram, 2);
 
     // Once the upload finishes, the flow is cleared and a new request works.
     base::test::TestFuture<Result> next_result =
@@ -3709,6 +3742,168 @@ TEST_F(RemoteActorCredentialSharingImplTest,
     EXPECT_EQ(result.Get(), Result::kCancelled);
     profile()->GetPrefs()->SetBoolean(prefs::kCredentialsEnableService, true);
   }
+}
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       ManualAuthentication_RecordsResultHistograms) {
+  base::test::ScopedFeatureList enable_manual_auth;
+  enable_manual_auth.InitWithFeatures(
+      {features::kRemoteActorManualAuthentication,
+       features::kRemoteActorManualAuthenticationSearch,
+       features::kRemoteActorCredentialSharingSearch},
+      {});
+  using MojoResult = chrome::mojom::RequestAgentManualAuthenticationResult;
+  using UmaResult = RemoteActorManualAuthenticationResult;
+
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      SetUpAndBindFlow(GURL(kGeminiOrigin));
+  const std::string gaia = account_info_.GetGaiaId().ToString();
+
+  // Manual authentication must not pollute `saveAgentPassword` histograms.
+  base::HistogramTester saving_histograms;
+
+  // 1. Missing user activation -> kFailed without logging a Result sample
+  //    (matching `RequestAgentAuthentication` and `SaveAgentPassword`).
+  {
+    base::HistogramTester histograms;
+    EXPECT_EQ(RequestManualAuth(remote, gaia, "example.com", "task_no_act",
+                                /*default_save_to_gpm=*/false,
+                                /*simulate_user_activation=*/false),
+              MojoResult::kFailed);
+    histograms.ExpectTotalCount(kManualAuthResultHistogram, 0);
+    histograms.ExpectTotalCount(kManualAuthGeminiResultHistogram, 0);
+  }
+
+  // 2. Wrong Gaia account -> kAccountMismatch.
+  {
+    base::HistogramTester histograms;
+    EXPECT_EQ(RequestManualAuth(remote, "wrong_gaia_id", "example.com",
+                                "task_mismatch"),
+              MojoResult::kAccountMismatch);
+    histograms.ExpectUniqueSample(kManualAuthResultHistogram,
+                                  UmaResult::kAccountMismatch, 1);
+    histograms.ExpectUniqueSample(kManualAuthGeminiResultHistogram,
+                                  UmaResult::kAccountMismatch, 1);
+  }
+
+  // 3. Enterprise blocklist -> kBlockedByPolicy.
+  {
+    base::HistogramTester histograms;
+    SetPasswordManagerBlocklist("blocked.example");
+    EXPECT_EQ(
+        RequestManualAuth(remote, gaia, "blocked.example", "task_blocklist"),
+        MojoResult::kFailed);
+    SetPasswordManagerBlocklist(std::nullopt);
+    histograms.ExpectUniqueSample(kManualAuthResultHistogram,
+                                  UmaResult::kBlockedByPolicy, 1);
+    histograms.ExpectUniqueSample(kManualAuthGeminiResultHistogram,
+                                  UmaResult::kBlockedByPolicy, 1);
+  }
+
+  // 4. Hidden WebContents -> kOtherError.
+  {
+    base::HistogramTester histograms;
+    web_contents()->WasHidden();
+    EXPECT_EQ(RequestManualAuth(remote, gaia, "example.com", "task_hidden"),
+              MojoResult::kFailed);
+    web_contents()->WasShown();
+    histograms.ExpectUniqueSample(kManualAuthResultHistogram,
+                                  UmaResult::kOtherError, 1);
+    histograms.ExpectUniqueSample(kManualAuthGeminiResultHistogram,
+                                  UmaResult::kOtherError, 1);
+  }
+
+  // 5. Concurrent request while dialog is open -> kRequestAlreadyInProgress;
+  //    cancelling the open dialog -> kCancelled.
+  {
+    base::test::TestFuture<MojoResult> active_result =
+        StartManualAuthAndWaitForDialog(remote, gaia, "example.com",
+                                        "task_active",
+                                        /*default_save_to_gpm=*/false);
+    ASSERT_NE(last_manual_entry_dialog_controller_, nullptr);
+    {
+      base::HistogramTester concurrent_histograms;
+      EXPECT_EQ(
+          RequestManualAuth(remote, gaia, "example.com", "task_concurrent"),
+          MojoResult::kFailed);
+      concurrent_histograms.ExpectUniqueSample(
+          kManualAuthResultHistogram, UmaResult::kRequestAlreadyInProgress, 1);
+      concurrent_histograms.ExpectUniqueSample(
+          kManualAuthGeminiResultHistogram,
+          UmaResult::kRequestAlreadyInProgress, 1);
+    }
+    {
+      base::HistogramTester cancel_histograms;
+      last_manual_entry_dialog_controller_->Cancel();
+      EXPECT_EQ(active_result.Get(), MojoResult::kCancelled);
+      cancel_histograms.ExpectUniqueSample(kManualAuthResultHistogram,
+                                           UmaResult::kCancelled, 1);
+      cancel_histograms.ExpectUniqueSample(kManualAuthGeminiResultHistogram,
+                                           UmaResult::kCancelled, 1);
+    }
+  }
+
+  // 6. Upload failure -> kUploadFailed.
+  {
+    base::HistogramTester histograms;
+    base::test::TestFuture<MojoResult> result = StartManualAuthAndWaitForDialog(
+        remote, gaia, "uploadfail.example", "task_upload_fail",
+        /*default_save_to_gpm=*/false);
+    ASSERT_NE(last_manual_entry_dialog_controller_, nullptr);
+    EXPECT_CALL(*mock_sharing_service_, SharePassword)
+        .WillOnce(base::test::RunOnceCallback<1>(false));
+    last_manual_entry_dialog_controller_->Submit(u"alice", u"pw",
+                                                 /*save_to_gpm=*/false);
+    EXPECT_EQ(result.Get(), MojoResult::kUploadFailed);
+    histograms.ExpectUniqueSample(kManualAuthResultHistogram,
+                                  UmaResult::kUploadFailed, 1);
+    histograms.ExpectUniqueSample(kManualAuthGeminiResultHistogram,
+                                  UmaResult::kUploadFailed, 1);
+  }
+
+  // 7. Renderer disconnect while dialog is open -> kCancelled (logged once
+  //    from `~RemoteActorManualAuthFlow()`).
+  {
+    base::HistogramTester histograms;
+    base::test::TestFuture<MojoResult> disconnected_result =
+        StartManualAuthAndWaitForDialog(remote, gaia, "disconnect.example",
+                                        "task_disconnect",
+                                        /*default_save_to_gpm=*/false);
+    ASSERT_NE(last_manual_entry_dialog_controller_, nullptr);
+    remote.reset();
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return last_manual_entry_dialog_controller_ == nullptr; }));
+    EXPECT_FALSE(disconnected_result.IsReady());
+    histograms.ExpectUniqueSample(kManualAuthResultHistogram,
+                                  UmaResult::kCancelled, 1);
+    histograms.ExpectUniqueSample(kManualAuthGeminiResultHistogram,
+                                  UmaResult::kCancelled, 1);
+  }
+
+  // 8. Search actor success -> kSuccess on aggregate + Search variant only.
+  {
+    base::HistogramTester histograms;
+    mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing>
+        search_remote =
+            SetUpAndBindFlow(GURL(kSearchOrigin), /*sign_in=*/false);
+    base::test::TestFuture<MojoResult> result = StartManualAuthAndWaitForDialog(
+        search_remote, gaia, "searchok.example", "task_search_ok",
+        /*default_save_to_gpm=*/true);
+    ASSERT_NE(last_manual_entry_dialog_controller_, nullptr);
+    EXPECT_CALL(*mock_sharing_service_, SharePassword)
+        .WillOnce(base::test::RunOnceCallback<1>(true));
+    last_manual_entry_dialog_controller_->Submit(u"bob", u"pw123",
+                                                 /*save_to_gpm=*/true);
+    EXPECT_EQ(result.Get(), MojoResult::kSuccess);
+    histograms.ExpectUniqueSample(kManualAuthResultHistogram,
+                                  UmaResult::kSuccess, 1);
+    histograms.ExpectUniqueSample(kManualAuthSearchResultHistogram,
+                                  UmaResult::kSuccess, 1);
+    histograms.ExpectTotalCount(kManualAuthGeminiResultHistogram, 0);
+  }
+
+  saving_histograms.ExpectTotalCount(
+      "PasswordManager.RemoteActorCredentialSaving.Result", 0);
 }
 
 }  // namespace

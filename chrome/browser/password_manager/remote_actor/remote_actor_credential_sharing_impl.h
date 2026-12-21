@@ -16,6 +16,7 @@
 #include "chrome/browser/password_manager/remote_actor/remote_actor_sharing_flow.h"
 #include "chrome/common/password_manager/remote_actor_credential_sharing.mojom.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_credential_saving_result.h"
+#include "components/password_manager/core/browser/remote_actor/remote_actor_manual_authentication_result.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
 #include "content/public/browser/document_user_data.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
@@ -139,7 +140,7 @@ class RemoteActorCredentialSharingImpl
   // Callback triggered when the manual authentication flow completes.
   void OnManualAuthenticationCompleted(
       RequestAgentManualAuthenticationCallback callback,
-      chrome::mojom::RequestAgentManualAuthenticationResult result);
+      RemoteActorManualAuthenticationResult result);
 
   mojo::AssociatedReceiver<chrome::mojom::RemoteActorCredentialSharing>
       receiver_;

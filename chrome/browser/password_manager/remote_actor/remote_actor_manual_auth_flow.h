@@ -14,8 +14,8 @@
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/passwords/remote_actor_manual_entry_dialog_controller.h"
-#include "chrome/common/password_manager/remote_actor_credential_sharing.mojom-shared.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_credential_saving_result.h"
+#include "components/password_manager/core/browser/remote_actor/remote_actor_manual_authentication_result.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
 #include "url/origin.h"
 
@@ -43,8 +43,8 @@ class RemoteActorManualAuthFlow {
           const url::Origin& target_origin,
           std::optional<bool> default_save_to_gpm,
           RemoteActorManualEntryDialogController::OnResultCallback callback)>;
-  using ResultCallback = base::OnceCallback<void(
-      chrome::mojom::RequestAgentManualAuthenticationResult)>;
+  using ResultCallback =
+      base::OnceCallback<void(RemoteActorManualAuthenticationResult)>;
 
   static DialogFactory CreateDefaultDialogFactory();
 
@@ -53,7 +53,7 @@ class RemoteActorManualAuthFlow {
   // per-profile `PasswordManagerBlocklist` in the anti-oracle ordering
   // required by `RequestAgentManualAuthentication`. `target_origin` must not
   // be opaque. Returns `std::nullopt` when access is allowed.
-  static std::optional<chrome::mojom::RequestAgentManualAuthenticationResult>
+  static std::optional<RemoteActorManualAuthenticationResult>
   CheckAccessAndPolicy(Profile* profile,
                        RemoteActorType actor_type,
                        std::string_view gaia_id,
@@ -101,10 +101,15 @@ class RemoteActorManualAuthFlow {
   void OnSaveCompleted(ResultCallback callback,
                        std::string gaia_id,
                        RemoteActorCredentialSavingResult result);
+  void Finish(ResultCallback callback,
+              RemoteActorManualAuthenticationResult result);
 
   const raw_ref<content::RenderFrameHost> render_frame_host_;
   DialogFactory dialog_factory_;
   bool has_started_ = false;
+  // Set while a started flow has not yet logged its terminal outcome; cleared
+  // in `Finish()` so destruction before completion logs `kCancelled` once.
+  std::optional<RemoteActorType> active_actor_type_;
   std::unique_ptr<NeverSavedChecker> never_saved_checker_;
   std::unique_ptr<RemoteActorManualEntryDialogController> dialog_controller_;
   std::unique_ptr<RemoteActorCredentialSavingController> save_controller_;

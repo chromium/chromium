@@ -1942,6 +1942,22 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(/components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_result.h:RemoteActorCredentialSharingResult) -->
 
+<!-- LINT.IfChange(RemoteActorManualAuthenticationResult) -->
+
+<enum name="RemoteActorManualAuthenticationResult">
+  <int value="0" label="Other error"/>
+  <int value="1" label="Success"/>
+  <int value="2"
+      label="Account mismatch (wrong account, signed out, Incognito, or auth
+             error)"/>
+  <int value="3" label="Blocked by policy"/>
+  <int value="4" label="Cancelled"/>
+  <int value="5" label="Upload failed"/>
+  <int value="6" label="Request already in progress"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/password_manager/core/browser/remote_actor/remote_actor_manual_authentication_result.h:RemoteActorManualAuthenticationResult) -->
+
 <enum name="ReusedPasswordType">
   <int value="0" label="Saved password"/>
   <int value="1" label="Primary account password"/>

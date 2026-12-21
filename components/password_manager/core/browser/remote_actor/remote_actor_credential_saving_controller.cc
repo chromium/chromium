@@ -539,9 +539,9 @@ void RemoteActorCredentialSavingController::LogResult(
     return;
   }
   result_logged_ = true;
-  // TODO(crbug.com/595928810): Add dedicated histograms for manual
-  // authentication instead of mixing user-initiated flows into the
-  // `saveAgentPassword` histograms.
+  // Manual authentication records dedicated
+  // `PasswordManager.RemoteActorManualAuthentication.*` histograms in
+  // `RemoteActorManualAuthFlow` instead of mixing into `saveAgentPassword`.
   if (IsManualAuthentication()) {
     return;
   }
