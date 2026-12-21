@@ -232,11 +232,13 @@ source_set("browser_tests") {
     "//chrome/browser/ui/animation",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/color:color_headers",
+    "//chrome/browser/ui/fullscreen",
     "//chrome/browser/ui/tabs:tab_menu",
     "//chrome/browser/ui/tabs/saved_tab_groups:test_support",
     "//chrome/browser/ui/tabs/tab_strip_api",
     "//chrome/browser/ui/views/animations",
     "//chrome/browser/ui/views/frame:base_tab_strip_region_view",
+    "//chrome/browser/ui/views/frame:browser_frame_view",
     "//chrome/browser/ui/views/frame:browser_view_header",
     "//chrome/browser/ui/views/frame:horizontal_tab_strip_region_view",
     "//chrome/browser/ui/views/frame:toolbar_button_provider",
@@ -270,6 +272,10 @@ source_set("browser_tests") {
       "//chrome/browser/agents:prefs",
       "//components/prefs",
     ]
+  }
+
+  if (is_chromeos) {
+    deps += [ "//chrome/browser/ui/immersive:immersive_mode_controller" ]
   }
 
   if (use_ozone) {

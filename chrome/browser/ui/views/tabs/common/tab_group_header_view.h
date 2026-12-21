@@ -25,6 +25,7 @@
 #include "ui/views/context_menu_controller.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/layout/flex_layout_view.h"
+#include "ui/views/view_targeter_delegate.h"
 
 class HorizontalTabClosingHelper;
 class TabGroup;
@@ -45,6 +46,7 @@ class Label;
 class TabGroupHeaderView : public views::FlexLayoutView,
                            public views::ContextMenuController,
                            public views::FocusChangeListener,
+                           public views::ViewTargeterDelegate,
                            public HoverCardAnchorTarget {
   METADATA_HEADER(TabGroupHeaderView, views::FlexLayoutView)
 
@@ -82,6 +84,14 @@ class TabGroupHeaderView : public views::FlexLayoutView,
     virtual bool ShouldUseFocusedHeaderStyle() const = 0;
     virtual bool IsUnfocusButtonFocused() const = 0;
     virtual bool CanShowEditorBubbleButton() const = 0;
+    // Returns whether the containing browser frame is condensed (e.g.,
+    // maximized or fullscreen); see `BrowserFrameView::IsFrameCondensed()`.
+    virtual bool IsFrameCondensed() const = 0;
+    // Returns the horizontal hit-test margin on the leading side of this header
+    // (in DIPs), matching `TabGroupStyle::GetHeaderHorizontalHitMargin()` when
+    // no Unfocus button is laid out ahead of it, or the laid-out gap between
+    // the Unfocus button and this header when one is.
+    virtual int GetLeadingHitMargin() const = 0;
     virtual HorizontalTabClosingHelper* GetTabClosingHelper() const = 0;
   };
 
@@ -122,6 +132,10 @@ class TabGroupHeaderView : public views::FlexLayoutView,
       views::View* source,
       const gfx::Point& point,
       ui::mojom::MenuSourceType source_type) override;
+
+  // views::ViewTargeterDelegate:
+  bool DoesIntersectRect(const views::View* target,
+                         const gfx::Rect& rect) const override;
 
   // HoverCardAnchorTarget:
   bool NeedsToShowThumbnail() const override;

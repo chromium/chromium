@@ -15,6 +15,7 @@
 #include "ui/color/color_id.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
 
 class TabStyleViewDelegate;
@@ -25,6 +26,7 @@ class ColorProvider;
 
 namespace views {
 class Background;
+class View;
 }  // namespace views
 
 // Default styling of tab groups.
@@ -88,6 +90,22 @@ class TabGroupStyle {
   // Returns the trailing padding for a collapsed tab group header when it is
   // the last item in the tab strip.
   static int GetTrailingGroupHeaderPadding();
+  // Returns the horizontal hit-test margin added around a horizontal group
+  // header chip so its hit region meets adjacent tabs' separator-inset hit
+  // masks without gaps.
+  static int GetHeaderHorizontalHitMargin();
+  // Returns the gap between the Unfocus button and the group header chip in
+  // focus mode.
+  static int GetFocusedHeadersGap();
+  // Returns the hit-test bounds (in `view`'s local coordinates) for a
+  // horizontal group header chip or Unfocus button, expanding horizontally by
+  // logical `leading_margin` / `trailing_margin` (mirrored for RTL) and
+  // vertically across `view.parent()` from y=0 when `is_frame_condensed` or
+  // y=kTabStripPadding otherwise.
+  static gfx::Rect GetHorizontalHeaderHitBounds(const views::View& view,
+                                                bool is_frame_condensed,
+                                                int leading_margin,
+                                                int trailing_margin);
 
   // Group underline.
   // Thickness of the line drawn under (or beside) the tabs in a group.

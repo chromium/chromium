@@ -6,14 +6,21 @@
 
 #include <algorithm>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/i18n/rtl.h"
 #include "base/i18n/test/scoped_rtl_for_testing.h"
+#include "base/location.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/test/run_until.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/ui/animation/browser_animation_controller.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
+#include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
@@ -23,6 +30,7 @@
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/animations/focus_mode_animations.h"
 #include "chrome/browser/ui/views/frame/base_tab_strip_region_view.h"
+#include "chrome/browser/ui/views/frame/browser_frame_view.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/browser_widget.h"
 #include "chrome/browser/ui/views/interaction/browser_elements_views.h"
@@ -45,6 +53,7 @@
 #include "chrome/browser/ui/views/tabs/tab_style_views.h"
 #include "chrome/browser/ui/views/test/tab_strip_browser_test_mixin.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "chrome/test/base/ui_test_utils.h"
 #include "components/tab_groups/tab_group_color.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tab_groups/tab_group_visual_data.h"
@@ -54,6 +63,7 @@
 #include "content/public/test/browser_test.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/skia/include/core/SkPath.h"
+#include "ui/base/hit_test.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/color/color_id.h"
@@ -67,14 +77,27 @@
 #include "ui/gfx/animation/slide_animation.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/color_utils.h"
+#include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/skia_conversions.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/views/background.h"
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/focus/focus_search.h"
+#include "ui/views/test/views_test_utils.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget_utils.h"
+#include "ui/views/window/non_client_view.h"
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/ui/immersive/immersive_mode_controller.h"
+#endif
+
+#if BUILDFLAG(IS_LINUX)
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/common/pref_names.h"
+#include "components/prefs/pref_service.h"
+#endif
 
 #if BUILDFLAG(IS_OZONE)
 #include "ui/ozone/public/ozone_platform.h"
@@ -1749,6 +1772,208 @@ class HorizontalTabGroupViewBrowserTest : public InProcessBrowserTest {
               expected_ntb_spacing);
   }
 
+  struct ScopedCondensedFullscreen {
+    ScopedCondensedFullscreen() = default;
+    ScopedCondensedFullscreen(ScopedCondensedFullscreen&&) = default;
+    ~ScopedCondensedFullscreen() {}
+#if BUILDFLAG(IS_CHROMEOS)
+    // Keeps TopContainerView visible in ChromeOS immersive fullscreen.
+    std::unique_ptr<ImmersiveRevealedLock> revealed_lock;
+#endif
+  };
+
+  void EnableCustomChromeFrameIfNeeded() {
+#if BUILDFLAG(IS_LINUX)
+    // System titlebars on Linux hide custom frame chrome and make the frame
+    // condensed even when restored.
+    browser()->GetProfile()->GetPrefs()->SetBoolean(
+        prefs::kUseCustomChromeFrame, true);
+#endif
+    views::test::RunScheduledLayout(
+        BrowserView::GetBrowserViewForBrowser(browser()));
+  }
+
+  [[nodiscard]] ScopedCondensedFullscreen EnterCondensedFullscreen(
+      views::View* view_in_tab_strip) {
+    BrowserWindowFullscreenController::From(browser())
+        ->set_should_hide_ui_for_fullscreen_for_testing(false);
+    ui_test_utils::ToggleFullscreenModeAndWait(browser());
+    ScopedCondensedFullscreen scope;
+#if BUILDFLAG(IS_CHROMEOS)
+    scope.revealed_lock =
+        ImmersiveModeController::From(browser())->GetRevealedLock(
+            ImmersiveModeController::ANIMATE_REVEAL_NO);
+#endif
+    // Flush layout on both BrowserView and the tab strip's current widget
+    // (on macOS immersive fullscreen the tab strip moves to an overlay widget).
+    views::test::RunScheduledLayout(
+        BrowserView::GetBrowserViewForBrowser(browser()));
+    views::test::RunScheduledLayout(view_in_tab_strip->GetWidget());
+    return scope;
+  }
+
+  static gfx::Point ConvertHeaderPoint(TabGroupHeaderView* header_view,
+                                       views::View* target,
+                                       int x_in_header,
+                                       int y_in_group) {
+    gfx::Point pt(x_in_header, y_in_group - header_view->y());
+    views::View::ConvertPointToTarget(header_view, target, &pt);
+    return pt;
+  }
+
+  static void ExpectHeaderHitAndCaption(
+      TabGroupHeaderView* header_view,
+      BaseTabStripRegionView* region_view,
+      int x_in_header,
+      int y_in_group,
+      bool expect_hit,
+      const base::Location& location = base::Location::Current()) {
+    SCOPED_TRACE(testing::Message()
+                 << location.ToString() << " x_in_header=" << x_in_header
+                 << " y_in_group=" << y_in_group
+                 << " expect_hit=" << expect_hit);
+    views::Widget* const widget = header_view->GetWidget();
+    const gfx::Point in_region =
+        ConvertHeaderPoint(header_view, region_view, x_in_header, y_in_group);
+    const gfx::Point in_root = ConvertHeaderPoint(
+        header_view, widget->GetRootView(), x_in_header, y_in_group);
+    EXPECT_EQ(region_view->IsPositionInWindowCaption(in_region), !expect_hit);
+    if (expect_hit) {
+      EXPECT_EQ(widget->GetRootView()->GetEventHandlerForPoint(in_root),
+                header_view);
+    } else {
+      EXPECT_NE(widget->GetRootView()->GetEventHandlerForPoint(in_root),
+                header_view);
+    }
+  }
+
+  static void ClickInRoot(views::Widget* widget, const gfx::Point& point) {
+    ui::MouseEvent press(ui::EventType::kMousePressed, point, point,
+                         ui::EventTimeForNow(), ui::EF_LEFT_MOUSE_BUTTON,
+                         ui::EF_LEFT_MOUSE_BUTTON);
+    widget->OnMouseEvent(&press);
+    ui::MouseEvent release(ui::EventType::kMouseReleased, point, point,
+                           ui::EventTimeForNow(), ui::EF_LEFT_MOUSE_BUTTON,
+                           ui::EF_LEFT_MOUSE_BUTTON);
+    widget->OnMouseEvent(&release);
+  }
+
+  void VerifyFocusAnimationLeadingHitMargin() {
+    TabGroupView* const group_view = SetUpTrailingGroup(/*ungrouped_tabs=*/1);
+    ASSERT_NE(group_view, nullptr);
+    const tab_groups::TabGroupId group_id = group_view->GetTabGroup().id();
+    GetTabStripModel()->ChangeTabGroupVisuals(
+        group_id,
+        tab_groups::TabGroupVisualData(u"Focus",
+                                       tab_groups::TabGroupColorId::kGreen),
+        false);
+    EnableCustomChromeFrameIfNeeded();
+
+    BrowserView* const browser_view =
+        BrowserView::GetBrowserViewForBrowser(browser());
+    auto* const region_view = views::AsViewClass<BaseTabStripRegionView>(
+        browser_view->tab_strip_view());
+    TabGroupHeaderView* const header_view = group_view->group_header();
+    TabGroupUnfocusButton* const unfocus_button =
+        group_view->unfocus_header_for_testing();
+    ASSERT_NE(region_view, nullptr);
+    ASSERT_NE(header_view, nullptr);
+    ASSERT_NE(unfocus_button, nullptr);
+
+    ResetAnimationMode();
+    auto enable_rich_animations =
+        gfx::AnimationTestApi::SetRichAnimationRenderMode(
+            gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+    gfx::ScopedAnimationDurationScaleMode normal_duration_mode(
+        gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+    auto animation_container = base::MakeRefCounted<gfx::AnimationContainer>();
+    BrowserAnimationController* const anim_controller =
+        BrowserAnimationController::From(browser());
+    anim_controller->SetAnimationContainerForTesting(
+        FocusModeAnimations::kFocusMode, animation_container.get());
+    base::ScopedClosureRunner clear_animation_container(base::BindOnce(
+        &BrowserAnimationController::SetAnimationContainerForTesting,
+        base::Unretained(anim_controller), FocusModeAnimations::kFocusMode,
+        nullptr));
+
+    GetTabStripModel()->EnterFocusMode(group_id);
+    gfx::AnimationContainerTestApi test_api(animation_container.get());
+    views::test::RunScheduledLayout(browser_view);
+
+    const bool is_rtl = base::i18n::IsRTL();
+    const int full_margin = TabGroupStyle::GetHeaderHorizontalHitMargin();
+    const int focused_gap = TabGroupStyle::GetFocusedHeadersGap();
+    const int bottom_y = group_view->height() - 1;
+    views::Widget* const widget = header_view->GetWidget();
+    auto leading_edge_x = [header_view, is_rtl](int margin) {
+      return is_rtl ? header_view->width() + margin - 1 : -margin;
+    };
+    auto unfocus_trailing_x = [unfocus_button, is_rtl]() {
+      return is_rtl ? 0 : unfocus_button->width() - 1;
+    };
+
+    // At animation start, the Unfocus button is visible at width 0, so the
+    // header keeps the full leading hit margin rather than shrinking to 2 DIP.
+    ASSERT_TRUE(unfocus_button->GetVisible());
+    ASSERT_EQ(unfocus_button->width(), 0);
+    EXPECT_EQ(group_view->GetLeadingHitMargin(), full_margin);
+    ExpectHeaderHitAndCaption(header_view, region_view,
+                              leading_edge_x(full_margin), bottom_y,
+                              /*expect_hit=*/true);
+
+    // Step through early animation frames so both the 0-gap and partial-gap
+    // (<2 DIP) states are verified without stealing hits from unfocus_button.
+    bool observed_zero_gap = false;
+    bool observed_partial_gap = false;
+    for (int i = 0;
+         i < 60 &&
+         anim_controller->IsAnimating(FocusModeAnimations::kFocusMode) &&
+         !(observed_zero_gap && observed_partial_gap);
+         ++i) {
+      test_api.IncrementTime(base::Milliseconds(5));
+      views::test::RunScheduledLayout(browser_view);
+      const int laid_out_gap =
+          header_view->x() - unfocus_button->bounds().right();
+      if (unfocus_button->width() <= 0 || laid_out_gap >= focused_gap) {
+        continue;
+      }
+      SCOPED_TRACE(testing::Message()
+                   << "step=" << i
+                   << " unfocus_width=" << unfocus_button->width()
+                   << " laid_out_gap=" << laid_out_gap << " is_rtl=" << is_rtl);
+      EXPECT_EQ(group_view->GetLeadingHitMargin(), laid_out_gap);
+
+      gfx::Point unfocus_trailing_in_root(unfocus_trailing_x(),
+                                          bottom_y - unfocus_button->y());
+      views::View::ConvertPointToTarget(unfocus_button, widget->GetRootView(),
+                                        &unfocus_trailing_in_root);
+      EXPECT_EQ(widget->GetRootView()->GetEventHandlerForPoint(
+                    unfocus_trailing_in_root),
+                unfocus_button);
+      if (laid_out_gap == 0) {
+        observed_zero_gap = true;
+      } else {
+        observed_partial_gap = true;
+        ExpectHeaderHitAndCaption(header_view, region_view,
+                                  leading_edge_x(laid_out_gap), bottom_y,
+                                  /*expect_hit=*/true);
+      }
+    }
+    ASSERT_TRUE(observed_zero_gap);
+    ASSERT_TRUE(observed_partial_gap);
+
+    // Once the animation settles, the leading hit margin matches the resting
+    // focus-mode gap.
+    test_api.IncrementTime(
+        anim_controller->GetMotionDuration(FocusModeAnimations::kFocusMode));
+    views::test::RunScheduledLayout(browser_view);
+    EXPECT_FALSE(anim_controller->IsAnimating(FocusModeAnimations::kFocusMode));
+    EXPECT_EQ(group_view->GetLeadingHitMargin(), focused_gap);
+    ExpectHeaderHitAndCaption(header_view, region_view,
+                              leading_edge_x(focused_gap), bottom_y,
+                              /*expect_hit=*/true);
+  }
+
  private:
   base::test::ScopedFeatureList feature_list_;
   std::unique_ptr<base::AutoReset<gfx::Animation::RichAnimationRenderMode>>
@@ -3012,6 +3237,367 @@ IN_PROC_BROWSER_TEST_F(
                 .GetLayoutFor(group_view),
             nullptr);
   ReleaseViewLayer(group_view);
+}
+
+// Verifies that in a restored window the top kTabStripPadding strip above
+// TabGroupHeaderView and ungrouped tabs passes through to window caption while
+// points below kTabStripPadding hit and toggle the header, and that in
+// condensed fullscreen y=0 targets the header for Fitts's law
+// (https://crbug.com/584340748).
+IN_PROC_BROWSER_TEST_F(HorizontalTabGroupViewBrowserTest,
+                       GroupHeaderVerticalHitTestAndWindowCaption) {
+  TabGroupView* const group_view = SetUpTrailingGroup(/*ungrouped_tabs=*/1);
+  ASSERT_NE(group_view, nullptr);
+  const tab_groups::TabGroupId group_id = group_view->GetTabGroup().id();
+  GetTabStripModel()->ChangeTabGroupVisuals(
+      group_id,
+      tab_groups::TabGroupVisualData(u"Saved",
+                                     tab_groups::TabGroupColorId::kBlue),
+      false);
+  EnableCustomChromeFrameIfNeeded();
+
+  BrowserView* const browser_view =
+      BrowserView::GetBrowserViewForBrowser(browser());
+  auto* const region_view = views::AsViewClass<BaseTabStripRegionView>(
+      browser_view->tab_strip_view());
+  ASSERT_NE(region_view, nullptr);
+  BrowserFrameView* const frame_view =
+      browser_view->browser_widget()->GetFrameView();
+  ASSERT_NE(frame_view, nullptr);
+  ASSERT_FALSE(frame_view->IsFrameCondensed());
+
+  TabGroupHeaderView* const header_view = group_view->group_header();
+  ASSERT_NE(header_view, nullptr);
+  const int tab_strip_padding =
+      GetLayoutConstant(LayoutConstant::kTabStripPadding);
+  const int bottom_y = group_view->height() - 1;
+  const int mid_x = header_view->width() / 2;
+  const int margin = TabGroupStyle::GetHeaderHorizontalHitMargin();
+  ASSERT_GT(header_view->y(), tab_strip_padding);
+  ASSERT_LT(header_view->bounds().bottom(), group_view->height());
+
+  auto* const unpinned_node =
+      root_node()->GetChildNodeOfType(TabCollectionNode::Type::UNPINNED);
+  ASSERT_NE(unpinned_node, nullptr);
+  auto* const ungrouped_tab_view =
+      views::AsViewClass<TabView>(unpinned_node->children()[0]->view());
+  ASSERT_NE(ungrouped_tab_view, nullptr);
+  views::Widget* const widget = header_view->GetWidget();
+
+  // Restored window: top kTabStripPadding over both ungrouped tabs and the
+  // group header must report window caption (no dead zone); below it hits the
+  // header across its full horizontal margins.
+  gfx::Point ungrouped_top_in_region(ungrouped_tab_view->width() / 2, 0);
+  views::View::ConvertPointToTarget(ungrouped_tab_view, region_view,
+                                    &ungrouped_top_in_region);
+  EXPECT_TRUE(region_view->IsPositionInWindowCaption(ungrouped_top_in_region));
+  ExpectHeaderHitAndCaption(header_view, region_view, mid_x, 0,
+                            /*expect_hit=*/false);
+  ExpectHeaderHitAndCaption(header_view, region_view, mid_x,
+                            tab_strip_padding - 1, /*expect_hit=*/false);
+  ExpectHeaderHitAndCaption(header_view, region_view, mid_x, tab_strip_padding,
+                            /*expect_hit=*/true);
+  ExpectHeaderHitAndCaption(header_view, region_view, mid_x, bottom_y,
+                            /*expect_hit=*/true);
+  ExpectHeaderHitAndCaption(header_view, region_view, -margin + 1, bottom_y,
+                            /*expect_hit=*/true);
+  ExpectHeaderHitAndCaption(header_view, region_view,
+                            header_view->width() + margin - 1, bottom_y,
+                            /*expect_hit=*/true);
+  if (widget->non_client_view()) {
+    EXPECT_NE(widget->non_client_view()->NonClientHitTest(ConvertHeaderPoint(
+                  header_view, widget->non_client_view(), mid_x, 0)),
+              HTCLIENT);
+    EXPECT_EQ(
+        widget->non_client_view()->NonClientHitTest(ConvertHeaderPoint(
+            header_view, widget->non_client_view(), mid_x, tab_strip_padding)),
+        HTCLIENT);
+    EXPECT_EQ(widget->non_client_view()->NonClientHitTest(ConvertHeaderPoint(
+                  header_view, widget->non_client_view(), mid_x, bottom_y)),
+              HTCLIENT);
+  }
+
+  // Clicking below the chip pill collapses the group.
+  ClickInRoot(widget, ConvertHeaderPoint(header_view, widget->GetRootView(),
+                                         mid_x, bottom_y));
+  views::test::RunScheduledLayout(widget);
+  EXPECT_TRUE(group_view->IsCollapsed());
+
+  // Condensed fullscreen: y=0 hits both ungrouped tabs and the group header
+  // (including margins), and clicking at y=0 uncollapses the group.
+  auto fullscreen_scope = EnterCondensedFullscreen(header_view);
+  ASSERT_TRUE(frame_view->IsFrameCondensed());
+  // Re-fetch widget after fullscreen because macOS moves the tab strip into a
+  // TYPE_POPUP overlay widget that has no NonClientView.
+  views::Widget* const fullscreen_widget = header_view->GetWidget();
+  gfx::Point condensed_ungrouped_top(ungrouped_tab_view->width() / 2, 0);
+  views::View::ConvertPointToTarget(ungrouped_tab_view, region_view,
+                                    &condensed_ungrouped_top);
+  EXPECT_FALSE(region_view->IsPositionInWindowCaption(condensed_ungrouped_top));
+  ExpectHeaderHitAndCaption(header_view, region_view, mid_x, 0,
+                            /*expect_hit=*/true);
+  ExpectHeaderHitAndCaption(header_view, region_view, -margin + 1, 0,
+                            /*expect_hit=*/true);
+  ExpectHeaderHitAndCaption(header_view, region_view,
+                            header_view->width() + margin - 1, 0,
+                            /*expect_hit=*/true);
+  if (fullscreen_widget->non_client_view()) {
+    EXPECT_EQ(
+        fullscreen_widget->non_client_view()->NonClientHitTest(
+            ConvertHeaderPoint(header_view,
+                               fullscreen_widget->non_client_view(), mid_x, 0)),
+        HTCLIENT);
+  }
+
+  ClickInRoot(fullscreen_widget,
+              ConvertHeaderPoint(header_view, fullscreen_widget->GetRootView(),
+                                 mid_x, 0));
+  EXPECT_FALSE(group_view->IsCollapsed());
+}
+
+// Verifies that in a maximized window the top edge (y=0) over and across the
+// separator gap between two adjacent collapsed groups stays interactive with no
+// caption dead zone, and clicking y=0 expands the group
+// (https://crbug.com/584340748).
+IN_PROC_BROWSER_TEST_F(
+    HorizontalTabGroupViewBrowserTest,
+    GroupHeaderHitTestWhenMaximizedAndBetweenCollapsedGroups) {
+  AppendTab();
+  AppendTab();
+  AppendTab();
+  AppendTab();
+  GetTabStripModel()->ActivateTabAt(0);
+  const tab_groups::TabGroupId group_id1 =
+      GetTabStripModel()->AddToNewGroup({1, 2});
+  const tab_groups::TabGroupId group_id2 =
+      GetTabStripModel()->AddToNewGroup({3, 4});
+  GetTabStripModel()->ChangeTabGroupVisuals(
+      group_id1,
+      tab_groups::TabGroupVisualData(u"One", tab_groups::TabGroupColorId::kBlue,
+                                     /*is_collapsed=*/true),
+      false);
+  GetTabStripModel()->ChangeTabGroupVisuals(
+      group_id2,
+      tab_groups::TabGroupVisualData(u"Two", tab_groups::TabGroupColorId::kRed,
+                                     /*is_collapsed=*/true),
+      false);
+  EnableCustomChromeFrameIfNeeded();
+
+  BrowserView* const browser_view =
+      BrowserView::GetBrowserViewForBrowser(browser());
+  auto* const region_view = views::AsViewClass<BaseTabStripRegionView>(
+      browser_view->tab_strip_view());
+  auto* const group_view1 = views::AsViewClass<TabGroupView>(
+      root_node()
+          ->GetNodeForHandle(GetTabStripModel()
+                                 ->group_model()
+                                 ->GetTabGroup(group_id1)
+                                 ->GetCollectionHandle())
+          ->view());
+  auto* const group_view2 = views::AsViewClass<TabGroupView>(
+      root_node()
+          ->GetNodeForHandle(GetTabStripModel()
+                                 ->group_model()
+                                 ->GetTabGroup(group_id2)
+                                 ->GetCollectionHandle())
+          ->view());
+  ASSERT_NE(group_view1, nullptr);
+  ASSERT_NE(group_view2, nullptr);
+  TabGroupHeaderView* const header1 = group_view1->group_header();
+  TabGroupHeaderView* const header2 = group_view2->group_header();
+  views::Widget* const widget = header1->GetWidget();
+
+  // Maximize so IsFrameCondensed() becomes true.
+  widget->Maximize();
+  ASSERT_TRUE(ui_test_utils::WaitForMaximized(browser()));
+  views::test::RunScheduledLayout(widget);
+  ASSERT_TRUE(
+      browser_view->browser_widget()->GetFrameView()->IsFrameCondensed());
+
+  // Every DIP across the inter-group separator gap at y=0 must route to one of
+  // the two adjacent headers rather than falling through to window caption.
+  const int gap = TabGroupStyle::GetPaddingBetweenCollapsedHeaders();
+  ASSERT_EQ(group_view2->bounds().x() - group_view1->bounds().right(), gap);
+  for (int dx = 0; dx < gap; ++dx) {
+    SCOPED_TRACE(dx);
+    const gfx::Point gap_in_region =
+        ConvertHeaderPoint(header1, region_view, header1->width() + dx, 0);
+    const gfx::Point gap_in_root = ConvertHeaderPoint(
+        header1, widget->GetRootView(), header1->width() + dx, 0);
+    EXPECT_FALSE(region_view->IsPositionInWindowCaption(gap_in_region));
+    views::View* const target =
+        widget->GetRootView()->GetEventHandlerForPoint(gap_in_root);
+    EXPECT_TRUE(target == header1 || target == header2);
+  }
+  if (widget->non_client_view()) {
+    EXPECT_EQ(widget->non_client_view()->NonClientHitTest(ConvertHeaderPoint(
+                  header1, widget->non_client_view(), header1->width() / 2, 0)),
+              HTCLIENT);
+  }
+
+  // Clicking at the top screen edge (y=0) over header1 expands the group.
+  ClickInRoot(widget, ConvertHeaderPoint(header1, widget->GetRootView(),
+                                         header1->width() / 2, 0));
+  EXPECT_FALSE(group_view1->IsCollapsed());
+}
+
+// Verifies vertical hit-testing and focus-mode gap bridging for both
+// TabGroupUnfocusButton and TabGroupHeaderView in restored and condensed
+// fullscreen windows, including top-edge click to exit focus mode
+// (https://crbug.com/584340748).
+IN_PROC_BROWSER_TEST_F(HorizontalTabGroupViewBrowserTest,
+                       FocusedGroupHeaderAndUnfocusButtonVerticalHitTest) {
+  TabGroupView* const group_view = SetUpTrailingGroup(/*ungrouped_tabs=*/1);
+  ASSERT_NE(group_view, nullptr);
+  const tab_groups::TabGroupId group_id = group_view->GetTabGroup().id();
+  GetTabStripModel()->ChangeTabGroupVisuals(
+      group_id,
+      tab_groups::TabGroupVisualData(u"Focus",
+                                     tab_groups::TabGroupColorId::kGreen),
+      false);
+  GetTabStripModel()->EnterFocusMode(group_id);
+  EnableCustomChromeFrameIfNeeded();
+
+  BrowserView* const browser_view =
+      BrowserView::GetBrowserViewForBrowser(browser());
+  auto* const region_view = views::AsViewClass<BaseTabStripRegionView>(
+      browser_view->tab_strip_view());
+  TabGroupHeaderView* const header_view = group_view->group_header();
+  TabGroupUnfocusButton* const unfocus_button =
+      group_view->unfocus_header_for_testing();
+  ASSERT_NE(header_view, nullptr);
+  ASSERT_NE(unfocus_button, nullptr);
+  ASSERT_TRUE(unfocus_button->GetVisible());
+  ASSERT_GT(header_view->x(), unfocus_button->bounds().right());
+
+  const int tab_strip_padding =
+      GetLayoutConstant(LayoutConstant::kTabStripPadding);
+  const int bottom_y = group_view->height() - 1;
+  const int gap_x_in_header = -1;
+  views::Widget* const widget = header_view->GetWidget();
+
+  // Restored window: y=0 over the Unfocus button is caption; below the button
+  // hits unfocus_button, and the 2 DIP gap between button and header hits
+  // header_view.
+  gfx::Point unfocus_top_in_region(unfocus_button->width() / 2,
+                                   -unfocus_button->y());
+  views::View::ConvertPointToTarget(unfocus_button, region_view,
+                                    &unfocus_top_in_region);
+  gfx::Point unfocus_bottom_in_root(unfocus_button->width() / 2,
+                                    bottom_y - unfocus_button->y());
+  views::View::ConvertPointToTarget(unfocus_button, widget->GetRootView(),
+                                    &unfocus_bottom_in_root);
+  EXPECT_TRUE(region_view->IsPositionInWindowCaption(unfocus_top_in_region));
+  EXPECT_EQ(
+      widget->GetRootView()->GetEventHandlerForPoint(unfocus_bottom_in_root),
+      unfocus_button);
+  ExpectHeaderHitAndCaption(header_view, region_view, gap_x_in_header,
+                            tab_strip_padding, /*expect_hit=*/true);
+  ExpectHeaderHitAndCaption(header_view, region_view, gap_x_in_header, bottom_y,
+                            /*expect_hit=*/true);
+
+  // Condensed fullscreen: y=0 hits unfocus_button and bridges the focus gap to
+  // header_view; clicking y=0 over unfocus_button exits focus mode.
+  auto fullscreen_scope = EnterCondensedFullscreen(header_view);
+  ASSERT_TRUE(
+      browser_view->browser_widget()->GetFrameView()->IsFrameCondensed());
+  views::Widget* const fullscreen_widget = header_view->GetWidget();
+  gfx::Point condensed_unfocus_top_in_region(unfocus_button->width() / 2,
+                                             -unfocus_button->y());
+  views::View::ConvertPointToTarget(unfocus_button, region_view,
+                                    &condensed_unfocus_top_in_region);
+  gfx::Point condensed_unfocus_top_in_root(unfocus_button->width() / 2,
+                                           -unfocus_button->y());
+  views::View::ConvertPointToTarget(unfocus_button,
+                                    fullscreen_widget->GetRootView(),
+                                    &condensed_unfocus_top_in_root);
+  EXPECT_FALSE(
+      region_view->IsPositionInWindowCaption(condensed_unfocus_top_in_region));
+  EXPECT_EQ(fullscreen_widget->GetRootView()->GetEventHandlerForPoint(
+                condensed_unfocus_top_in_root),
+            unfocus_button);
+  ExpectHeaderHitAndCaption(header_view, region_view, gap_x_in_header, 0,
+                            /*expect_hit=*/true);
+
+  ClickInRoot(fullscreen_widget, condensed_unfocus_top_in_root);
+  EXPECT_FALSE(group_view->IsGroupFocused());
+}
+
+// Verifies that during focus-mode enter animations TabGroupView's leading hit
+// margin matches the actual laid-out gap: full horizontal margin while the
+// Unfocus button has zero width, and the exact narrow gap (0 and 1 DIP) once
+// the button grows so the group header never steals hits from the button's
+// trailing edge (https://crbug.com/584340748).
+IN_PROC_BROWSER_TEST_F(HorizontalTabGroupViewBrowserTest,
+                       FocusAnimationLeadingHitMarginTracksLaidOutGap) {
+  VerifyFocusAnimationLeadingHitMargin();
+}
+
+// Verifies the same focus-animation leading hit margin and Unfocus button
+// trailing-edge targeting under RTL mirroring (https://crbug.com/584340748).
+IN_PROC_BROWSER_TEST_F(HorizontalTabGroupViewBrowserTest,
+                       FocusAnimationLeadingHitMarginTracksLaidOutGapInRTL) {
+  base::i18n::ScopedRTLForTesting scoped_rtl(true);
+  VerifyFocusAnimationLeadingHitMargin();
+}
+
+// Verifies that horizontal group header vertical hit-testing, horizontal
+// margins, and restored caption pass-through mirror correctly under RTL
+// (https://crbug.com/584340748).
+IN_PROC_BROWSER_TEST_F(HorizontalTabGroupViewBrowserTest,
+                       GroupHeaderVerticalHitTestInRTL) {
+  base::i18n::ScopedRTLForTesting scoped_rtl(true);
+  TabGroupView* const group_view = SetUpTrailingGroup(/*ungrouped_tabs=*/1);
+  ASSERT_NE(group_view, nullptr);
+  GetTabStripModel()->ChangeTabGroupVisuals(
+      group_view->GetTabGroup().id(),
+      tab_groups::TabGroupVisualData(u"Saved",
+                                     tab_groups::TabGroupColorId::kBlue),
+      false);
+  EnableCustomChromeFrameIfNeeded();
+
+  BrowserView* const browser_view =
+      BrowserView::GetBrowserViewForBrowser(browser());
+  auto* const region_view = views::AsViewClass<BaseTabStripRegionView>(
+      browser_view->tab_strip_view());
+  ASSERT_NE(region_view, nullptr);
+  ASSERT_FALSE(
+      browser_view->browser_widget()->GetFrameView()->IsFrameCondensed());
+
+  TabGroupHeaderView* const header_view = group_view->group_header();
+  ASSERT_NE(header_view, nullptr);
+  ASSERT_GT(header_view->GetMirroredX(), 0);
+  const int tab_strip_padding =
+      GetLayoutConstant(LayoutConstant::kTabStripPadding);
+  const int bottom_y = group_view->height() - 1;
+  const int mid_x = header_view->width() / 2;
+  const int margin = TabGroupStyle::GetHeaderHorizontalHitMargin();
+
+  // Restored RTL: y=0 is caption; kTabStripPadding..bottom and both mirrored
+  // horizontal margins target header_view.
+  ExpectHeaderHitAndCaption(header_view, region_view, mid_x, 0,
+                            /*expect_hit=*/false);
+  ExpectHeaderHitAndCaption(header_view, region_view, mid_x, tab_strip_padding,
+                            /*expect_hit=*/true);
+  ExpectHeaderHitAndCaption(header_view, region_view, mid_x, bottom_y,
+                            /*expect_hit=*/true);
+  ExpectHeaderHitAndCaption(header_view, region_view, -margin + 1, bottom_y,
+                            /*expect_hit=*/true);
+  ExpectHeaderHitAndCaption(header_view, region_view,
+                            header_view->width() + margin - 1, bottom_y,
+                            /*expect_hit=*/true);
+
+  // Condensed RTL fullscreen: y=0 and both margins hit header_view.
+  auto fullscreen_scope = EnterCondensedFullscreen(header_view);
+  ASSERT_TRUE(
+      browser_view->browser_widget()->GetFrameView()->IsFrameCondensed());
+  ExpectHeaderHitAndCaption(header_view, region_view, mid_x, 0,
+                            /*expect_hit=*/true);
+  ExpectHeaderHitAndCaption(header_view, region_view, -margin + 1, 0,
+                            /*expect_hit=*/true);
+  ExpectHeaderHitAndCaption(header_view, region_view,
+                            header_view->width() + margin - 1, 0,
+                            /*expect_hit=*/true);
 }
 
 // TODO(crbug.com/490428062): Create Tests to Verify Focus Order of Tab Group

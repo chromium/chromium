@@ -16,6 +16,7 @@
 #include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/views/animations/focus_mode_animations.h"
+#include "chrome/browser/ui/views/tabs/common/child_view_targeter_delegate.h"
 #include "chrome/browser/ui/views/tabs/common/dragged_tabs_container.h"
 #include "chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.h"
 #include "chrome/browser/ui/views/tabs/common/split_tab_view.h"
@@ -121,10 +122,12 @@ int HorizontalOverlapAdjustment() {
   return TabStyle::Get()->GetTabOverlap() / 2;
 }
 
-class UnpinnedTabContainerViewTargeter : public views::ViewTargeterDelegate {
+class VerticalUnpinnedTabContainerViewTargeter
+    : public views::ViewTargeterDelegate {
  public:
-  explicit UnpinnedTabContainerViewTargeter(views::View* view) : view_(view) {}
-  ~UnpinnedTabContainerViewTargeter() override = default;
+  explicit VerticalUnpinnedTabContainerViewTargeter(views::View* view)
+      : view_(view) {}
+  ~VerticalUnpinnedTabContainerViewTargeter() override = default;
 
   bool DoesIntersectRect(const views::View* target,
                          const gfx::Rect& rect) const override {
@@ -178,8 +181,17 @@ UnpinnedTabContainerView::UnpinnedTabContainerView(
               ? TabCollectionAnimatingLayoutManager::AnimationAxis::kHorizontal
               : TabCollectionAnimatingLayoutManager::AnimationAxis::kVertical,
           /*animate_host_size=*/true))) {
-  SetEventTargeter(std::make_unique<views::ViewTargeter>(
-      std::make_unique<UnpinnedTabContainerViewTargeter>(this)));
+  if (orientation_ == TabStripOrientation::kHorizontal) {
+    // Delegate to child targeters so non-interactive child regions (e.g. top
+    // kTabStripPadding when restored) pass through to window-caption hit tests.
+    SetEventTargeter(std::make_unique<views::ViewTargeter>(
+        std::make_unique<ChildViewTargeterDelegate>()));
+  } else {
+    // Union visible child bounds so empty space below the last vertical tab
+    // passes through while vertical inter-tab gaps stay inside the container.
+    SetEventTargeter(std::make_unique<views::ViewTargeter>(
+        std::make_unique<VerticalUnpinnedTabContainerViewTargeter>(this)));
+  }
 
   collection_node->set_remove_child_from_node(base::BindRepeating(
       &TabCollectionAnimatingLayoutManager::AnimateAndDestroyChildView,

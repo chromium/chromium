@@ -88,6 +88,7 @@ class TabGroupHeader : public TabSlotView,
   void ExitFocusMode() override;
   bool IsValid() const override;
   const TabGroup& GetTabGroup() const override;
+  bool IsFrameCondensed() const override;
 
   // HoverCardAnchorTarget:
   bool NeedsToShowThumbnail() const override;

@@ -4,8 +4,10 @@
 
 #include "chrome/browser/ui/views/tabs/common/tab_group_unfocus_button.h"
 
+#include <memory>
 #include <utility>
 
+#include "base/check_op.h"
 #include "base/numerics/safe_conversions.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -25,12 +27,15 @@
 #include "ui/gfx/color_palette.h"
 #include "ui/gfx/color_utils.h"
 #include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/text_constants.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/background.h"
 #include "ui/views/border.h"
 #include "ui/views/controls/focus_ring.h"
 #include "ui/views/view_class_properties.h"
+#include "ui/views/view_targeter.h"
+#include "ui/views/view_targeter_delegate.h"
 #include "ui/views/widget/widget.h"
 
 namespace {
@@ -53,6 +58,9 @@ TabGroupUnfocusButton::TabGroupUnfocusButton(Delegate& delegate,
   SetFocusBehavior(FocusBehavior::ACCESSIBLE_ONLY);
   views::FocusRing::Install(this);
   UpdateAccessibleName();
+  if (orientation_ == TabStripOrientation::kHorizontal) {
+    SetEventTargeter(std::make_unique<views::ViewTargeter>(this));
+  }
 }
 
 TabGroupUnfocusButton::~TabGroupUnfocusButton() = default;
@@ -273,6 +281,19 @@ void TabGroupUnfocusButton::AddedToWidget() {
 void TabGroupUnfocusButton::RemovedFromWidget() {
   paint_as_active_subscription_ = {};
   views::LabelButton::RemovedFromWidget();
+}
+
+bool TabGroupUnfocusButton::DoesIntersectRect(const views::View* target,
+                                              const gfx::Rect& rect) const {
+  CHECK_EQ(target, this);
+  if (orientation_ != TabStripOrientation::kHorizontal || !parent()) {
+    return views::ViewTargeterDelegate::DoesIntersectRect(target, rect);
+  }
+  return TabGroupStyle::GetHorizontalHeaderHitBounds(
+             *this, delegate_->IsFrameCondensed(),
+             TabGroupStyle::GetHeaderHorizontalHitMargin(),
+             /*trailing_margin=*/0)
+      .Intersects(rect);
 }
 
 BEGIN_METADATA(TabGroupUnfocusButton)

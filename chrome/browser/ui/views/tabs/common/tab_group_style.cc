@@ -30,6 +30,7 @@
 #include "ui/gfx/color_utils.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/skia_conversions.h"
@@ -49,6 +50,7 @@ constexpr int kFocusedInnerCornerRadius = 2;
 constexpr int kVerticalCornerRadius = 8;
 constexpr int kVerticalHeaderHorizontalInset = 8;
 constexpr int kTabGroupOverlapAdjustment = 2;
+constexpr int kFocusedHeadersGap = 2;
 constexpr gfx::Insets kFocusedHeaderInsets = gfx::Insets::TLBR(6, 12, 6, 10);
 constexpr gfx::Insets kFocusedUnfocusButtonInsets =
     gfx::Insets::TLBR(2, 10, 2, 10);
@@ -306,6 +308,38 @@ int TabGroupStyle::GetLeadingGroupHeaderPadding() {
 // static
 int TabGroupStyle::GetTrailingGroupHeaderPadding() {
   return GetLeadingGroupHeaderPadding();
+}
+
+// static
+int TabGroupStyle::GetHeaderHorizontalHitMargin() {
+  return TabStyle::Get()->GetTabOverlap() / 2 - GetOverlapAdjustment();
+}
+
+// static
+int TabGroupStyle::GetFocusedHeadersGap() {
+  return kFocusedHeadersGap;
+}
+
+// static
+gfx::Rect TabGroupStyle::GetHorizontalHeaderHitBounds(const views::View& view,
+                                                      bool is_frame_condensed,
+                                                      int leading_margin,
+                                                      int trailing_margin) {
+  if (view.size().IsEmpty() || !view.parent()) {
+    return gfx::Rect();
+  }
+  const int top_in_parent =
+      is_frame_condensed ? 0
+                         : GetLayoutConstant(LayoutConstant::kTabStripPadding);
+  const int height = view.parent()->height() - top_in_parent;
+  if (height <= 0) {
+    return gfx::Rect();
+  }
+  const bool is_rtl = base::i18n::IsRTL();
+  const int left_margin = is_rtl ? trailing_margin : leading_margin;
+  const int right_margin = is_rtl ? leading_margin : trailing_margin;
+  return gfx::Rect(-left_margin, top_in_parent - view.y(),
+                   view.width() + left_margin + right_margin, height);
 }
 
 // static

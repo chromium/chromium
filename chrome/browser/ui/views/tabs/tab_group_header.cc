@@ -30,6 +30,9 @@
 #include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/ui_features.h"
+#include "chrome/browser/ui/views/frame/browser_frame_view.h"
+#include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/frame/browser_widget.h"
 #include "chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_style.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_unfocus_button.h"
@@ -74,6 +77,7 @@
 #include "ui/views/layout/flex_layout_types.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
+#include "ui/views/widget/widget.h"
 
 #if BUILDFLAG(IS_MAC)
 #include "base/i18n/break_iterator.h"
@@ -452,6 +456,22 @@ const TabGroup& TabGroupHeader::GetTabGroup() const {
   return *tab_slot_controller_->GetTabGroup(group().value());
 }
 
+bool TabGroupHeader::IsFrameCondensed() const {
+  if (BrowserWindowInterface* const browser_window_interface =
+          tab_slot_controller_->GetBrowserWindowInterface()) {
+    if (BrowserView* const browser_view =
+            BrowserView::GetBrowserViewForBrowser(browser_window_interface);
+        browser_view && browser_view->browser_widget()) {
+      if (const BrowserFrameView* const frame_view =
+              browser_view->browser_widget()->GetFrameView()) {
+        return frame_view->IsFrameCondensed();
+      }
+    }
+  }
+  const views::Widget* widget = GetWidget();
+  return widget && (widget->IsMaximized() || widget->IsFullscreen());
+}
+
 bool TabGroupHeader::NeedsToShowThumbnail() const {
   return false;
 }
@@ -535,12 +555,10 @@ bool TabGroupHeader::DoesIntersectRect(const views::View* target,
   // visually the header is basically a rectangle between two tab separators.
   // The distance from the endge of the view to the tab separator is half of the
   // overlap distance. We should only accept events between the separators.
-  const views::Widget* widget = GetWidget();
-  bool extend_hittest = widget->IsMaximized() || widget->IsFullscreen();
-
   gfx::Rect contents_rect = GetLocalBounds();
   contents_rect.Inset(gfx::Insets::TLBR(
-      extend_hittest ? 0 : GetLayoutConstant(LayoutConstant::kTabStripPadding),
+      IsFrameCondensed() ? 0
+                         : GetLayoutConstant(LayoutConstant::kTabStripPadding),
       tab_style_->GetTabOverlap() / 2, 0, tab_style_->GetTabOverlap() / 2));
   return contents_rect.Intersects(rect);
 }

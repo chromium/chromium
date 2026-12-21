@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ui/views/tabs/common/tab_group_header_view.h"
 
+#include <memory>
+
+#include "base/check_op.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "build/build_config.h"
@@ -36,6 +39,7 @@
 #include "ui/color/color_provider.h"
 #include "ui/gfx/animation/tween.h"
 #include "ui/gfx/color_utils.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/animation/ink_drop.h"
 #include "ui/views/background.h"
@@ -50,11 +54,14 @@
 #include "ui/views/layout/layout_types.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
+#include "ui/views/view_targeter.h"
+#include "ui/views/view_targeter_delegate.h"
 #include "ui/views/widget/widget.h"
 
 #if BUILDFLAG(IS_MAC)
 #include "base/i18n/break_iterator.h"
 #include "base/i18n/char_iterator.h"
+#include "base/i18n/rtl.h"
 #include "third_party/icu/source/common/unicode/uchar.h"
 #endif
 
@@ -277,6 +284,9 @@ TabGroupHeaderView::TabGroupHeaderView(
                     delegate_->ShouldUseFocusedHeaderStyle() ? 1.0f : 0.0f)));
 
   set_context_menu_controller(this);
+  if (orientation_ == TabStripOrientation::kHorizontal) {
+    SetEventTargeter(std::make_unique<views::ViewTargeter>(this));
+  }
 }
 
 TabGroupHeaderView::~TabGroupHeaderView() = default;
@@ -572,6 +582,19 @@ void TabGroupHeaderView::ShowContextMenuForViewImpl(
 
   editor_bubble_tracker_.Opened(
       delegate_->ShowGroupEditorBubble(kStopContextMenuPropagation));
+}
+
+bool TabGroupHeaderView::DoesIntersectRect(const views::View* target,
+                                           const gfx::Rect& rect) const {
+  CHECK_EQ(target, this);
+  if (orientation_ != TabStripOrientation::kHorizontal || !parent()) {
+    return views::ViewTargeterDelegate::DoesIntersectRect(target, rect);
+  }
+  return TabGroupStyle::GetHorizontalHeaderHitBounds(
+             *this, delegate_->IsFrameCondensed(),
+             delegate_->GetLeadingHitMargin(),
+             TabGroupStyle::GetHeaderHorizontalHitMargin())
+      .Intersects(rect);
 }
 
 bool TabGroupHeaderView::NeedsToShowThumbnail() const {

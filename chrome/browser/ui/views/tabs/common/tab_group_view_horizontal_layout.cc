@@ -23,10 +23,6 @@
 #include "ui/views/layout/proposed_layout.h"
 #include "ui/views/view.h"
 
-namespace {
-constexpr int kFocusedHeadersGap = 2;
-}  // namespace
-
 TabGroupViewHorizontalLayout::TabGroupViewHorizontalLayout() = default;
 TabGroupViewHorizontalLayout::~TabGroupViewHorizontalLayout() = default;
 
@@ -248,8 +244,8 @@ TabGroupViewHorizontalLayout::ComputeHeaderInfo() const {
                 views::SizeBounds({}, TabGroupStyle::GetUnfocusButtonHeight()))
             .width());
     if (info.unfocus_width > 0) {
-      info.gap = gfx::Tween::LinearIntValueBetween(focus_progress, 0,
-                                                   kFocusedHeadersGap);
+      info.gap = gfx::Tween::LinearIntValueBetween(
+          focus_progress, 0, TabGroupStyle::GetFocusedHeadersGap());
     }
   }
   const int target_header_width =

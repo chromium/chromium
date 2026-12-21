@@ -100,6 +100,8 @@ class TabGroupView : public TabCollectionZOrderManager,
   bool ShouldUseFocusedHeaderStyle() const override;
   bool IsUnfocusButtonFocused() const override;
   bool CanShowEditorBubbleButton() const override;
+  bool IsFrameCondensed() const override;
+  int GetLeadingHitMargin() const override;
   HorizontalTabClosingHelper* GetTabClosingHelper() const override;
 
   // TabCollectionAnimatingLayoutManager::Delegate:

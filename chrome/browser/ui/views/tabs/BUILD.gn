@@ -105,6 +105,9 @@ source_set("tab_group_impl") {
     "//chrome/browser/ui/tabs",
     "//chrome/browser/ui/tabs:tab_group",
     "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/browser/ui/views/frame:browser_frame_view",
+    "//chrome/browser/ui/views/frame:browser_view_header",
+    "//chrome/browser/ui/views/frame:browser_widget",
     "//chrome/browser/ui/views/tabs/common",
     "//chrome/browser/ui/views/tabs/groups",
     "//components/strings",
@@ -661,6 +664,7 @@ source_set("browser_tests") {
     "//chrome/browser/glic/suggestions",
     "//chrome/browser/glic/test_support",
     "//chrome/browser/optimization_guide:test_support",
+    "//chrome/browser/profiles:profile",
     "//chrome/browser/tab_group_sync:factories",
     "//chrome/browser/ui:browser_command_controller",
     "//chrome/browser/ui:browser_element_identifiers",
@@ -709,6 +713,16 @@ source_set("browser_tests") {
     deps += [
       "//chrome/browser/ash/boca/on_task",
       "//chrome/browser/ui/chromeos/locked_state",
+    ]
+  }
+  if (is_linux) {
+    sources += [ "tab_strip_linux_browsertest.cc" ]
+    deps += [
+      ":tab_group",
+      ":tab_strip",
+      "//chrome/browser/ui/views/frame:browser_frame_view",
+      "//ui/gfx/geometry",
+      "//ui/ozone",
     ]
   }
 }

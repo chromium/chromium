@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/views/tabs/common/tab_group_view.h"
 
+#include <algorithm>
+
 #include "chrome/browser/ui/animation/browser_animation_controller.h"
 #include "chrome/browser/ui/animation/browser_animation_types.h"
 #include "chrome/browser/ui/browser_commands.h"
@@ -14,6 +16,7 @@
 #include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/views/animations/focus_mode_animations.h"
+#include "chrome/browser/ui/views/frame/browser_frame_view.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/tabs/common/child_view_targeter_delegate.h"
 #include "chrome/browser/ui/views/tabs/common/dragged_tabs_container.h"
@@ -145,7 +148,8 @@ TabGroupView::TabGroupView(TabCollectionNode* collection_node)
           /*animate_host_size=*/false))) {
   if (orientation_ == TabStripOrientation::kHorizontal) {
     SetEventTargeter(std::make_unique<views::ViewTargeter>(
-        std::make_unique<ChildViewTargeterDelegate>()));
+        std::make_unique<ChildViewTargeterDelegate>(gfx::Outsets::VH(
+            0, TabGroupStyle::GetHeaderHorizontalHitMargin()))));
   }
 
   collection_node->set_remove_child_from_node(base::BindRepeating(
@@ -952,6 +956,23 @@ bool TabGroupView::CanShowEditorBubbleButton() const {
          (GetTabStripCollapseState() ==
               tabs::VerticalTabStripCollapseState::kExpanded ||
           width() > tabs::kVerticalTabStripCollapsedWidth);
+}
+
+bool TabGroupView::IsFrameCondensed() const {
+  if (!collection_node_ || !collection_node_->GetController()) {
+    return false;
+  }
+  const BrowserFrameView* frame_view =
+      collection_node_->GetController()->GetBrowserFrameView();
+  return frame_view && frame_view->IsFrameCondensed();
+}
+
+int TabGroupView::GetLeadingHitMargin() const {
+  if (!unfocus_header_ || !unfocus_header_->GetVisible() ||
+      unfocus_header_->size().IsEmpty()) {
+    return TabGroupStyle::GetHeaderHorizontalHitMargin();
+  }
+  return std::max(0, group_header_->x() - unfocus_header_->bounds().right());
 }
 
 HorizontalTabClosingHelper* TabGroupView::GetTabClosingHelper() const {

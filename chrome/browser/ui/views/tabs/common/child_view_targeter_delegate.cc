@@ -11,14 +11,21 @@
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/views/view.h"
 
+ChildViewTargeterDelegate::ChildViewTargeterDelegate(gfx::Outsets outsets)
+    : outsets_(outsets) {}
+
 bool ChildViewTargeterDelegate::DoesIntersectRect(const views::View* target,
                                                   const gfx::Rect& rect) const {
-  if (!views::ViewTargeterDelegate::DoesIntersectRect(target, rect)) {
+  gfx::Rect hit_bounds = target->GetLocalBounds();
+  if (hit_bounds.IsEmpty()) {
     return false;
   }
-  return std::any_of(
-      target->children().begin(), target->children().end(),
-      [target, rect](views::View* child) {
+  hit_bounds.Outset(outsets_);
+  if (!hit_bounds.Intersects(rect)) {
+    return false;
+  }
+  return std::ranges::any_of(
+      target->children(), [target, rect](const views::View* child) {
         if (!child->GetVisible() ||
             !child->GetCanProcessEventsWithinSubtree()) {
           return false;
