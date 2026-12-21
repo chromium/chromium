@@ -283,6 +283,10 @@ base::DictValue BuildLoadTimeData(Profile* profile,
           ntp_features::kNtpMostRelevantTabResumptionModuleFallbackToHost));
   dict.Set("footerEnabled",
            base::FeatureList::IsEnabled(ntp_features::kNtpFooter));
+  bool ntp_1p_footer_redesign_enabled =
+      base::FeatureList::IsEnabled(ntp_features::kNtpFooter) &&
+      base::FeatureList::IsEnabled(ntp_features::kNtp1PFooterRedesign);
+  dict.Set("ntp1PFooterRedesignEnabled", ntp_1p_footer_redesign_enabled);
   dict.Set(
       "showCustomizeButton",
       base::FeatureList::IsEnabled(ntp_features::kNtpCustomizeWebUiAndroid) ||

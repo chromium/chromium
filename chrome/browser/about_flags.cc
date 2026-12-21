@@ -7486,6 +7486,11 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kNtpFooterDescription, kOsDesktop,
      FEATURE_VALUE_TYPE(ntp_features::kNtpFooter)},
 
+    {"ntp-1p-footer-redesign", flag_descriptions::kNtp1PFooterRedesignName,
+     flag_descriptions::kNtp1PFooterRedesignDescription,
+     kOsDesktop | kOsAndroid,
+     FEATURE_VALUE_TYPE(ntp_features::kNtp1PFooterRedesign)},
+
     {"ntp-module-sign-in-requirement",
      flag_descriptions::kNtpModuleSignInRequirementName,
      flag_descriptions::kNtpModuleSignInRequirementDescription, kOsDesktop,
