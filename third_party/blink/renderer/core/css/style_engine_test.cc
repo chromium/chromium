@@ -6246,6 +6246,35 @@ TEST_F(StyleEngineTest, VideoControlsReject) {
   EXPECT_EQ(0u, stats->rules_rejected);
 }
 
+TEST_F(StyleEngineTest, IndependentInheritWithCustomProperties) {
+  GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(R"HTML(
+    <style>
+      #wrapper { --fg: green; }
+      #target { color: var(--fg); }
+    </style>
+    <div id="wrapper">
+      <div id="target"></div>
+    </div>
+  )HTML");
+  UpdateAllLifecyclePhases();
+
+  Element* wrapper = GetElementById("wrapper");
+  Element* target = GetElementById("target");
+  ASSERT_TRUE(wrapper);
+  ASSERT_TRUE(target);
+
+  unsigned before_count = GetStyleEngine().StyleForElementCount();
+  wrapper->SetBooleanAttribute(html_names::kInertAttr, true);
+  UpdateAllLifecyclePhases();
+  EXPECT_EQ(1u, GetStyleEngine().StyleForElementCount() - before_count);
+  EXPECT_TRUE(target->ComputedStyleRef().IsInert());
+
+  before_count = GetStyleEngine().StyleForElementCount();
+  wrapper->setAttribute(html_names::kStyleAttr, AtomicString("--fg: blue"));
+  UpdateAllLifecyclePhases();
+  EXPECT_EQ(2u, GetStyleEngine().StyleForElementCount() - before_count);
+}
+
 TEST_F(StyleEngineTest, FastRejectForHostChild) {
   GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(R"HTML(
     <style>

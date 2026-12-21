@@ -5936,7 +5936,11 @@ const ComputedStyle* Element::PropagateInheritedProperties() {
   DCHECK(parent_style);
   const ComputedStyle* style = GetComputedStyle();
   if (!style || style->Animations() || style->Transitions() ||
-      style->HasVariableReference() || style->HasVariableDeclaration()) {
+      style->HasVariableDeclaration()) {
+    return nullptr;
+  }
+  if (style->HasVariableReference() &&
+      !parent_style->InheritedVariablesEqual(*style)) {
     return nullptr;
   }
   if (style->InsideLink() != EInsideLink::kNotInsideLink) {
