@@ -3,7 +3,6 @@
 # found in the LICENSE file.
 
 
-import copy
 import re
 
 SPECIAL_TOKENS = [
@@ -70,6 +69,12 @@ SPECIAL_TOKENS = [
 _SPECIAL_TOKENS_WITH_NUMBERS = [
     token for token in SPECIAL_TOKENS if re.search(r'[0-9]', token)
 ]
+_SPECIAL_TOKENS_WITH_NUMBERS_RE = re.compile(
+    r'^(' + '|'.join(_SPECIAL_TOKENS_WITH_NUMBERS) + r')',
+    re.IGNORECASE,
+)
+# Reverse so earlier entries win (e.g. 'WebGL2' over 'webgl2', 'V8' over 'v8').
+_SPECIAL_TOKENS_BY_LOWER = {t.lower(): t for t in reversed(SPECIAL_TOKENS)}
 
 # Applying _TOKEN_PATTERNS repeatedly should capture any sequence of a-z, A-Z,
 # 0-9.
@@ -106,11 +111,7 @@ def tokenize_name(name):
     # In case |name| is written in lowerCamelCase, we try to match special
     # tokens that contains numbers ignoring cases only at the first step.
     tokens = []
-    match = re.search(
-        r'^(' + '|'.join(_SPECIAL_TOKENS_WITH_NUMBERS) + r')',
-        name,
-        re.IGNORECASE,
-    )
+    match = _SPECIAL_TOKENS_WITH_NUMBERS_RE.search(name)
     if match:
         tokens.append(match.group(0))
         name = name[match.end(0) :]
@@ -166,12 +167,10 @@ class NameStyleConverter(object):
         # If the first token is one of SPECIAL_TOKENS, we should replace the
         # token with the matched special token.
         # e.g. ['css', 'External', 'Scanner', 'Preload'] => 'CSSExternalScannerPreload'
-        if tokens and tokens[0].lower() == tokens[0]:
-            for special in SPECIAL_TOKENS:
-                if special.lower() == tokens[0]:
-                    tokens = copy.deepcopy(tokens)
-                    tokens[0] = special
-                    break
+        if tokens:
+            special = _SPECIAL_TOKENS_BY_LOWER.get(tokens[0])
+            if special is not None:
+                tokens = [special, *tokens[1:]]
         return ''.join([token[0].upper() + token[1:] for token in tokens])
 
     def to_lower_camel_case(self):

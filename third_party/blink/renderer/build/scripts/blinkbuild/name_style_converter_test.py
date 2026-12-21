@@ -266,6 +266,8 @@ class NameStyleConverterTest(unittest.TestCase):
         self.assertEqual(converter.to_upper_camel_case(), 'XPathExpression')
         converter = NameStyleConverter('feDropShadow')
         self.assertEqual(converter.to_upper_camel_case(), 'FEDropShadow')
+        converter = NameStyleConverter('webgl2Element')
+        self.assertEqual(converter.to_upper_camel_case(), 'WebGL2Element')
 
     def test_to_class_name(self):
         self.assertEqual(NameStyleConverter('').to_class_name(), '')
