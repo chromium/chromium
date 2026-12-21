@@ -62,7 +62,6 @@ import org.chromium.chrome.browser.compositor.overlay_panel.contextualsearch.Con
 import org.chromium.chrome.browser.compositor.overlay_panel.contextualsearch.ContextualSearchQuickActionControl;
 import org.chromium.chrome.browser.contextualsearch.ContextualSearchInternalStateController.InternalState;
 import org.chromium.chrome.browser.contextualsearch.ResolvedSearchTerm.CardTag;
-import org.chromium.chrome.browser.findinpage.FindToolbar;
 import org.chromium.chrome.browser.firstrun.FirstRunStatus;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
@@ -80,10 +79,10 @@ import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeUtils;
 import org.chromium.chrome.browser.ui.signin.ForcedSigninStatusProvider;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTriggers;
+import org.chromium.chrome.test.transit.page.FindToolbarFacility;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.chrome.test.util.FullscreenTestUtils;
-import org.chromium.chrome.test.util.MenuUtils;
 import org.chromium.components.external_intents.ExternalNavigationHandler;
 import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContents;
@@ -944,20 +943,8 @@ public class ContextualSearchManagerTest extends ContextualSearchInstrumentation
     @DisableFeatures(ChromeFeatureList.LOCK_TOP_CONTROLS_ON_LARGE_TABLETS_V2)
     @DisabledTest(message = "https://crbug.com/595246399")
     public void testTriggeringContextualSearchHidesFindInPageOverlay() throws Exception {
-        MenuUtils.invokeCustomMenuActionSync(
-                InstrumentationRegistry.getInstrumentation(),
-                mActivityTestRule.getActivity(),
-                R.id.find_in_page_id);
-
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    FindToolbar findToolbar =
-                            (FindToolbar)
-                                    mActivityTestRule.getActivity().findViewById(R.id.find_toolbar);
-                    Criteria.checkThat(findToolbar, Matchers.notNullValue());
-                    Criteria.checkThat(findToolbar.isShown(), Matchers.is(true));
-                    Criteria.checkThat(findToolbar.isAnimating(), Matchers.is(false));
-                });
+        ChromeTriggers.invokeCustomMenuActionTo(R.id.find_in_page_id, mPage)
+                .enterFacility(new FindToolbarFacility());
 
         // Don't type anything to Find because that may cause scrolling which makes clicking in the
         // page flaky.
