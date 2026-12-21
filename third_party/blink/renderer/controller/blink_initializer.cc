@@ -76,6 +76,7 @@
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
+#include "base/feature_list.h"
 #include "third_party/blink/renderer/controller/memory_usage_monitor.h"
 #include "third_party/blink/renderer/controller/oom_intervention_impl.h"
 #include "third_party/blink/renderer/controller/private_memory_footprint_provider.h"
@@ -186,8 +187,14 @@ void Initialize(Platform* platform,
   Platform::InitializeMainThread(platform, main_thread_scheduler);
 #if BUILDFLAG(IS_ANDROID)
   // Renderers have a browser process to serve font lookups, so they can
-  // prefetch fonts while fonts are initialized.
-  FontUniqueNameLookupAndroid::EnableStartupPrefetch();
+  // prefetch fonts while fonts are initialized. Skip eager prefetch for
+  // Top-Chrome WebUI processes, which still resolve `local()` fonts lazily if
+  // needed.
+  if (!base::CommandLine::ForCurrentProcess()->HasSwitch(
+          blink::switches::kTopChromeWebUI) ||
+      !base::FeatureList::IsEnabled(features::kWebUIBypassMojoConnections)) {
+    FontUniqueNameLookupAndroid::EnableStartupPrefetch();
+  }
 #endif
   InitializeCommon(platform, binders);
 #if BUILDFLAG(IS_ANDROID)
