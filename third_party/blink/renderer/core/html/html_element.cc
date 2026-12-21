@@ -1924,6 +1924,7 @@ bool HTMLElement::SetUnboundedElementActive(bool active,
   // Unlike Popover, no HTML invoker button closes an unbounded element, so
   // `source` is always null on close.
   Element* event_source = active ? source : nullptr;
+  ToggleEvent* before_event = nullptr;
   if (fire_events != UnboundedEvents::kSuppress) {
     class [[nodiscard]] ScopedTransitioning {
       STACK_ALLOCATED();
@@ -1957,7 +1958,7 @@ bool HTMLElement::SetUnboundedElementActive(bool active,
         (fire_events == UnboundedEvents::kFireCancelable)
             ? Event::Cancelable::kYes
             : Event::Cancelable::kNo;
-    ToggleEvent* before_event =
+    before_event =
         ToggleEvent::Create(event_type_names::kBeforetoggle, cancelable,
                             old_state, new_state, event_source);
     if (DispatchEvent(*before_event) != DispatchEventResult::kNotCanceled) {
@@ -2026,7 +2027,8 @@ bool HTMLElement::SetUnboundedElementActive(bool active,
     }
     ToggleEvent* event = ToggleEvent::Create(
         event_type_names::kToggle, Event::Cancelable::kNo, old_state,
-        active ? keywords::kOpen : keywords::kClosed, event_source);
+        active ? keywords::kOpen : keywords::kClosed,
+        before_event->SourceElement());
     event->SetTarget(this);
 
     event_data.setPendingEventTask(PostCancellableTask(
@@ -2480,7 +2482,7 @@ void HTMLElement::ShowPopoverInternal(Element* invoker,
   }
   ToggleEvent* after_event = ToggleEvent::Create(
       event_type_names::kToggle, Event::Cancelable::kNo, old_state,
-      /*new_state*/ keywords::kOpen, invoker);
+      /*new_state*/ keywords::kOpen, event->SourceElement());
   if (invoker && RuntimeEnabledFeatures::ShadowRootReferenceTargetEnabled(
                      invoker->GetExecutionContext())) {
     after_event->SetComposed(true);
@@ -2958,7 +2960,7 @@ PopoverHideResult HTMLElement::HidePopoverInternal(
     }
     ToggleEvent* after_event = ToggleEvent::Create(
         event_type_names::kToggle, Event::Cancelable::kNo, old_state,
-        /*new_state*/ keywords::kClosed, invoker);
+        /*new_state*/ keywords::kClosed, event->SourceElement());
     if (invoker && RuntimeEnabledFeatures::ShadowRootReferenceTargetEnabled(
                        invoker->GetExecutionContext())) {
       after_event->SetComposed(true);

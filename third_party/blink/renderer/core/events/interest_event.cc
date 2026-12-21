@@ -18,7 +18,11 @@ InterestEvent::InterestEvent(const AtomicString& type,
                              const InterestEventInit* initializer)
     : Event(type, initializer) {
   if (initializer->hasSource()) {
-    source_ = initializer->source();
+    if (RuntimeEnabledFeatures::RetargetEventSourceGettersEnabled()) {
+      source_.Set(initializer->source());
+    } else {
+      source_.SetRaw(initializer->source());
+    }
     related_target_ = initializer->source();
   }
 }
@@ -32,11 +36,19 @@ InterestEvent::InterestEvent(const AtomicString& type,
             RuntimeEnabledFeatures::InterestEventsNonComposedEnabled()
                 ? ComposedMode::kScoped
                 : ComposedMode::kComposed),
-      source_(source),
-      related_target_(source) {}
+      related_target_(source) {
+  if (RuntimeEnabledFeatures::RetargetEventSourceGettersEnabled()) {
+    source_.Set(source);
+  } else {
+    source_.SetRaw(source);
+  }
+}
 
 Element* InterestEvent::source() const {
-  return DynamicTo<Element>(Retarget(source_));
+  if (RuntimeEnabledFeatures::RetargetEventSourceGettersEnabled()) {
+    return DynamicTo<Element>(source_.Get(*this));
+  }
+  return DynamicTo<Element>(Retarget(source_.Raw()));
 }
 
 DispatchEventResult InterestEvent::DispatchEvent(EventDispatcher& dispatcher) {

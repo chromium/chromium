@@ -135,6 +135,8 @@ blink_core_sources_dom = [
   "events/node_event_context.h",
   "events/registered_event_listener.cc",
   "events/registered_event_listener.h",
+  "events/retargetable_element.cc",
+  "events/retargetable_element.h",
   "events/scoped_event_queue.cc",
   "events/scoped_event_queue.h",
   "events/simulated_click_options.h",

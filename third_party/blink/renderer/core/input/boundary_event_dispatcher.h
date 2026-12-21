@@ -11,6 +11,7 @@
 namespace blink {
 
 class Element;
+class RetargetableElement;
 
 // This class contains the common logic of finding related node in a boundary
 // crossing action and sending boundary events. The subclasses of this class
@@ -40,11 +41,9 @@ class BoundaryEventDispatcher {
                         bool check_for_listener) = 0;
 
  private:
-  class TrackedElement;
-
-  void SendBoundaryEventsSameOrigin(const TrackedElement& exited_target,
+  void SendBoundaryEventsSameOrigin(const RetargetableElement& exited_target,
                                     bool original_exited_target_removed,
-                                    const TrackedElement& entered_target);
+                                    const RetargetableElement& entered_target);
 
   const AtomicString& over_event_;
   const AtomicString& out_event_;

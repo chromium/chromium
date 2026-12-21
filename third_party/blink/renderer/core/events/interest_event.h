@@ -7,6 +7,7 @@
 
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/events/event.h"
+#include "third_party/blink/renderer/core/dom/events/retargetable_element.h"
 #include "third_party/blink/renderer/core/event_interface_names.h"
 #include "third_party/blink/renderer/platform/wtf/casting.h"
 
@@ -48,7 +49,7 @@ class InterestEvent final : public Event {
   DispatchEventResult DispatchEvent(EventDispatcher&) override;
 
  private:
-  Member<Element> source_;
+  RetargetableElement source_;
   // This event only uses related_target_ to shape the event path for cross-tree
   // dispatches. It's not returned by any script-accessible getters.
   Member<EventTarget> related_target_;

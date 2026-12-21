@@ -6,6 +6,7 @@
 
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/core/dom/events/retargetable_element.h"
 #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
 #include "third_party/blink/renderer/core/dom/node.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
@@ -99,79 +100,45 @@ void BuildAncestorChainsAndFindCommonAncestors(
   }
 }
 
-}  // namespace
-
-// Snapshots an Element and its enclosing shadow-host chain (innermost to
-// outermost) before dispatching events. Removing a node from a shadow tree
-// resets its TreeScope to the Document, which would stop
-// EventPath::AdjustForRelatedTarget() from retargeting it. Resolve() walks
-// outermost-to-innermost and falls back to the outermost host whose link broke
-// (matching TouchEventManager::ResolveValidTarget()).
-//
-// TODO(https://crbug.com/597446074): Consider replacing local tracking with a
-// closer integration of cached nodes with DOM changes.
-class BoundaryEventDispatcher::TrackedElement {
-  STACK_ALLOCATED();
-
- public:
-  explicit TrackedElement(Element* element) : element_(element) {
-    if (!element_ ||
-        !RuntimeEnabledFeatures::RetargetBoundaryEventTargetsEnabled()) {
-      return;
-    }
-    for (Element* host = element_->OwnerShadowHost(); host;
-         host = host->OwnerShadowHost()) {
-      shadow_hosts_.push_back(host);
-    }
+RetargetableElement MakeRetargetableElement(Element* element) {
+  RetargetableElement result;
+  if (RuntimeEnabledFeatures::RetargetBoundaryEventTargetsEnabled()) {
+    result.Set(element);
+  } else {
+    result.SetRaw(element);
   }
+  return result;
+}
 
-  Element* Raw() const { return element_; }
-
-  Element* Resolve() const {
-    if (!element_ || shadow_hosts_.empty()) {
-      return element_;
-    }
-    for (wtf_size_t i = shadow_hosts_.size(); i > 0; --i) {
-      Element* host = shadow_hosts_[i - 1];
-      Element* inner = (i == 1) ? element_ : shadow_hosts_[i - 2].Get();
-      if (inner->OwnerShadowHost() != host) {
-        return host;
-      }
-    }
-    return element_;
-  }
-
-  // Resolves this element for use as `relatedTarget` of an event dispatched at
-  // `target`. Also re-checks the document/origin in case an earlier listener
-  // adopted either node into another document, since
-  // EventPath::AdjustForRelatedTarget() skips retargeting across documents.
-  Element* ResolveFor(const Node* target) const {
-    Element* resolved = Resolve();
-    if (!RuntimeEnabledFeatures::RetargetBoundaryEventTargetsEnabled() ||
-        !target || !resolved) {
-      return resolved;
-    }
-    if (RuntimeEnabledFeatures::ClearCrossOriginRelatedTargetEnabled() &&
-        !AreSameDocumentOrOrigin(*target, *resolved)) {
-      return FindFrameOwnerIfNested(target->GetDocument(),
-                                    resolved->GetDocument());
-    }
-    // Never pass a shadow-tree node across documents even if
-    // ClearCrossDocumentRelatedTarget (or ClearCrossOriginRelatedTarget) is
-    // disabled, because EventPath::AdjustForRelatedTarget() returns early
-    // without retargeting when documents differ.
-    if (&target->GetDocument() != &resolved->GetDocument()) {
-      while (Element* host = resolved->OwnerShadowHost()) {
-        resolved = host;
-      }
-    }
+// Resolves `related_target` for use as `relatedTarget` of an event dispatched
+// at `target`. Also re-checks the document/origin in case an earlier listener
+// adopted either node into another document, since
+// EventPath::AdjustForRelatedTarget() skips retargeting across documents.
+Element* ResolveRelatedTargetFor(const RetargetableElement& related_target,
+                                 const Node* target) {
+  Element* resolved = To<Element>(related_target.Resolve());
+  if (!RuntimeEnabledFeatures::RetargetBoundaryEventTargetsEnabled() ||
+      !target || !resolved) {
     return resolved;
   }
+  if (RuntimeEnabledFeatures::ClearCrossOriginRelatedTargetEnabled() &&
+      !AreSameDocumentOrOrigin(*target, *resolved)) {
+    return FindFrameOwnerIfNested(target->GetDocument(),
+                                  resolved->GetDocument());
+  }
+  // Never pass a shadow-tree node across documents even if
+  // ClearCrossDocumentRelatedTarget (or ClearCrossOriginRelatedTarget) is
+  // disabled, because EventPath::AdjustForRelatedTarget() returns early
+  // without retargeting when documents differ.
+  if (&target->GetDocument() != &resolved->GetDocument()) {
+    while (Element* host = resolved->OwnerShadowHost()) {
+      resolved = host;
+    }
+  }
+  return resolved;
+}
 
- private:
-  Element* element_;
-  HeapVector<Member<Element>, 4> shadow_hosts_;
-};
+}  // namespace
 
 void BoundaryEventDispatcher::SendBoundaryEvents(
     Element* exited_target,
@@ -181,8 +148,8 @@ void BoundaryEventDispatcher::SendBoundaryEvents(
     return;
   }
 
-  TrackedElement tracked_exited(exited_target);
-  TrackedElement tracked_entered(entered_target);
+  RetargetableElement tracked_exited = MakeRetargetableElement(exited_target);
+  RetargetableElement tracked_entered = MakeRetargetableElement(entered_target);
 
   // An Element must never be exposed to a cross-document (or
   // cross-origin, depending on flags) Document through `relatedTarget`
@@ -197,10 +164,12 @@ void BoundaryEventDispatcher::SendBoundaryEvents(
   if (RuntimeEnabledFeatures::ClearCrossOriginRelatedTargetEnabled() &&
       exited_target && entered_target &&
       !AreSameDocumentOrOrigin(*exited_target, *entered_target)) {
-    TrackedElement exited_related_target(FindFrameOwnerIfNested(
-        exited_target->GetDocument(), entered_target->GetDocument()));
-    TrackedElement entered_related_target(FindFrameOwnerIfNested(
-        entered_target->GetDocument(), exited_target->GetDocument()));
+    RetargetableElement exited_related_target =
+        MakeRetargetableElement(FindFrameOwnerIfNested(
+            exited_target->GetDocument(), entered_target->GetDocument()));
+    RetargetableElement entered_related_target =
+        MakeRetargetableElement(FindFrameOwnerIfNested(
+            entered_target->GetDocument(), exited_target->GetDocument()));
     SendBoundaryEventsSameOrigin(tracked_exited, original_exited_target_removed,
                                  exited_related_target);
     SendBoundaryEventsSameOrigin(entered_related_target,
@@ -214,19 +183,20 @@ void BoundaryEventDispatcher::SendBoundaryEvents(
 }
 
 void BoundaryEventDispatcher::SendBoundaryEventsSameOrigin(
-    const TrackedElement& exited_target,
+    const RetargetableElement& exited_target,
     bool original_exited_target_removed,
-    const TrackedElement& entered_target) {
+    const RetargetableElement& entered_target) {
   if (exited_target.Raw() == entered_target.Raw() &&
       !original_exited_target_removed) {
     return;
   }
 
   // Dispatch out event
-  Element* current_exited = exited_target.Resolve();
+  Element* current_exited = To<Element>(exited_target.Resolve());
   if (event_handling_util::IsInDocument(current_exited) &&
       !original_exited_target_removed) {
-    Element* related_entered = entered_target.ResolveFor(current_exited);
+    Element* related_entered =
+        ResolveRelatedTargetFor(entered_target, current_exited);
     if (current_exited != related_entered) {
       Dispatch(current_exited, related_entered, out_event_, false);
     }
@@ -276,17 +246,18 @@ void BoundaryEventDispatcher::SendBoundaryEventsSameOrigin(
   // Dispatch leave events, in child-to-parent order.
   for (wtf_size_t j = 0; j < exited_ancestors_common_parent_index; j++) {
     Dispatch(exited_ancestors[j],
-             entered_target.ResolveFor(exited_ancestors[j]), leave_event_,
-             !exited_node_has_capturing_ancestor);
+             ResolveRelatedTargetFor(entered_target, exited_ancestors[j]),
+             leave_event_, !exited_node_has_capturing_ancestor);
   }
 
   // Dispatch over event. Skip if resolution collapsed two distinct targets to
   // the same node (e.g. a shadow child removed while moving to its own host),
   // because EventPath::ShrinkForRelatedTarget() does not suppress an event
   // whose target and relatedTarget share the same TreeScope.
-  Element* current_entered = entered_target.Resolve();
+  Element* current_entered = To<Element>(entered_target.Resolve());
   if (event_handling_util::IsInDocument(current_entered)) {
-    Element* related_exited = exited_target.ResolveFor(current_entered);
+    Element* related_exited =
+        ResolveRelatedTargetFor(exited_target, current_entered);
     if (current_entered != related_exited ||
         exited_target.Raw() == entered_target.Raw()) {
       Dispatch(current_entered, related_exited, over_event_, false);
@@ -306,8 +277,8 @@ void BoundaryEventDispatcher::SendBoundaryEventsSameOrigin(
   // Dispatch enter events, in parent-to-child order.
   for (wtf_size_t i = entered_ancestors_common_parent_index; i > 0; i--) {
     Dispatch(entered_ancestors[i - 1],
-             exited_target.ResolveFor(entered_ancestors[i - 1]), enter_event_,
-             !entered_node_has_capturing_ancestor);
+             ResolveRelatedTargetFor(exited_target, entered_ancestors[i - 1]),
+             enter_event_, !entered_node_has_capturing_ancestor);
   }
 }
 

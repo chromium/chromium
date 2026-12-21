@@ -24,6 +24,7 @@
 #include "third_party/blink/renderer/core/accessibility/ax_object_cache.h"
 #include "third_party/blink/renderer/core/dom/abort_controller.h"
 #include "third_party/blink/renderer/core/dom/abort_signal.h"
+#include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/focus_params.h"
@@ -123,13 +124,27 @@ NavigateEvent::NavigateEvent(ExecutionContext* context,
                 : ScriptValue(context->GetIsolate(),
                               v8::Undefined(context->GetIsolate()))),
       has_ua_visual_transition_(init->hasUAVisualTransition()),
-      source_element_(init->sourceElement()),
       resume_after_deferred_commit_(context) {
   CHECK(IsA<LocalDOMWindow>(context));
   CHECK(!controller_ || controller_->signal() == signal_);
+  // Eagerly retarget sourceElement against the document: NavigateEvent is only
+  // dispatched on window.navigation, so shadow-internal elements (including
+  // user-agent shadow trees like SVG <use>) must never be stored directly or
+  // exposed if later detached.
+  if (Element* source_element = init->sourceElement()) {
+    if (RuntimeEnabledFeatures::RetargetEventSourceGettersEnabled()) {
+      source_element_ =
+          &source_element->GetDocument().Retarget(*source_element);
+    } else {
+      source_element_ = source_element;
+    }
+  }
 }
 
 Element* NavigateEvent::sourceElement() const {
+  if (RuntimeEnabledFeatures::RetargetEventSourceGettersEnabled()) {
+    return source_element_;
+  }
   // The source element might be inside a shadow tree (including a user-agent
   // shadow tree, e.g. the instance tree of an SVG <use> element). Retarget it
   // so that shadow-internal nodes are never exposed to script.

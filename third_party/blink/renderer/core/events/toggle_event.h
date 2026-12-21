@@ -5,8 +5,13 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_EVENTS_TOGGLE_EVENT_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_EVENTS_TOGGLE_EVENT_H_
 
+#include <utility>
+
+#include "base/check.h"
+#include "base/types/pass_key.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/events/event.h"
+#include "third_party/blink/renderer/core/dom/events/retargetable_element.h"
 
 namespace blink {
 
@@ -30,6 +35,15 @@ class ToggleEvent final : public Event {
     DCHECK(!event->bubbles());
     return event;
   }
+  static ToggleEvent* Create(const AtomicString& type,
+                             Event::Cancelable cancelable,
+                             const String& old_state,
+                             const String& new_state,
+                             RetargetableElement source) {
+    return MakeGarbageCollected<ToggleEvent>(base::PassKey<ToggleEvent>(), type,
+                                             cancelable, old_state, new_state,
+                                             std::move(source));
+  }
 
   ToggleEvent();
   ToggleEvent(const AtomicString& type,
@@ -37,12 +51,19 @@ class ToggleEvent final : public Event {
               const String& old_state,
               const String& new_state,
               Element* source);
+  ToggleEvent(base::PassKey<ToggleEvent>,
+              const AtomicString& type,
+              Event::Cancelable cancelable,
+              const String& old_state,
+              const String& new_state,
+              RetargetableElement source);
   ToggleEvent(const AtomicString& type, const ToggleEventInit* initializer);
   ~ToggleEvent() override;
 
   const String& oldState() const;
   const String& newState() const;
   Element* source() const;
+  const RetargetableElement& SourceElement() const { return source_; }
 
   EventTarget* relatedTarget() const override { return related_target_.Get(); }
   void SetRelatedTarget(EventTarget* related_target) override {
@@ -58,7 +79,7 @@ class ToggleEvent final : public Event {
  private:
   String old_state_;
   String new_state_;
-  Member<Element> source_;
+  RetargetableElement source_;
   // Used only to shape the path for browser-generated cross-tree events.
   Member<EventTarget> related_target_;
 };

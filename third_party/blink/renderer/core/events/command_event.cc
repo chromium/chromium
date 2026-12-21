@@ -18,7 +18,7 @@ CommandEvent::CommandEvent(const AtomicString& type,
                          const CommandEventInit* initializer)
     : Event(type, initializer) {
   if (initializer->hasSource()) {
-    source_ = initializer->source();
+    SetSource(initializer->source());
     related_target_ = initializer->source();
   }
 
@@ -31,13 +31,24 @@ CommandEvent::CommandEvent(const AtomicString& type,
                            const String& command,
                            Element* source)
     : Event(type, Bubbles::kNo, Cancelable::kYes, ComposedMode::kScoped),
-      source_(source),
       related_target_(source) {
+  SetSource(source);
   command_ = command;
 }
 
 Element* CommandEvent::source() const {
-  return DynamicTo<Element>(Retarget(source_));
+  if (RuntimeEnabledFeatures::RetargetEventSourceGettersEnabled()) {
+    return DynamicTo<Element>(source_.Get(*this));
+  }
+  return DynamicTo<Element>(Retarget(source_.Raw()));
+}
+
+void CommandEvent::SetSource(Element* source) {
+  if (RuntimeEnabledFeatures::RetargetEventSourceGettersEnabled()) {
+    source_.Set(source);
+  } else {
+    source_.SetRaw(source);
+  }
 }
 
 DispatchEventResult CommandEvent::DispatchEvent(EventDispatcher& dispatcher) {

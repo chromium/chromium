@@ -749,7 +749,7 @@ bool HTMLDialogElement::DispatchToggleEvents(bool opening,
   }
   pending_toggle_event_ =
       ToggleEvent::Create(event_type_names::kToggle, Event::Cancelable::kNo,
-                          old_state, new_state, source);
+                          old_state, new_state, before_event->SourceElement());
   if (source && RuntimeEnabledFeatures::ShadowRootReferenceTargetEnabled(
                     source->GetExecutionContext())) {
     pending_toggle_event_->SetComposed(true);

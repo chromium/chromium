@@ -4,6 +4,10 @@
 
 #include "third_party/blink/renderer/core/events/toggle_event.h"
 
+#include <utility>
+
+#include "base/check.h"
+#include "base/types/pass_key.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_toggle_event_init.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/events/event.h"
@@ -17,6 +21,20 @@
 
 namespace blink {
 
+namespace {
+
+RetargetableElement MakeRetargetableSource(Element* source) {
+  RetargetableElement result;
+  if (RuntimeEnabledFeatures::RetargetEventSourceGettersEnabled()) {
+    result.Set(source);
+  } else {
+    result.SetRaw(source);
+  }
+  return result;
+}
+
+}  // namespace
+
 ToggleEvent::ToggleEvent() = default;
 
 ToggleEvent::ToggleEvent(const AtomicString& type,
@@ -24,14 +42,27 @@ ToggleEvent::ToggleEvent(const AtomicString& type,
                          const String& old_state,
                          const String& new_state,
                          Element* source)
+    : ToggleEvent(base::PassKey<ToggleEvent>(),
+                  type,
+                  cancelable,
+                  old_state,
+                  new_state,
+                  MakeRetargetableSource(source)) {}
+
+ToggleEvent::ToggleEvent(base::PassKey<ToggleEvent>,
+                         const AtomicString& type,
+                         Event::Cancelable cancelable,
+                         const String& old_state,
+                         const String& new_state,
+                         RetargetableElement source)
     : Event(type, Bubbles::kNo, cancelable),
       old_state_(old_state),
       new_state_(new_state),
-      source_(source),
-      related_target_(source) {
-  DCHECK(old_state == keywords::kClosed || old_state == keywords::kOpen)
+      source_(std::move(source)),
+      related_target_(source_.Raw()) {
+  CHECK(old_state == keywords::kClosed || old_state == keywords::kOpen)
       << " old_state should be \"closed\" or \"open\". Was: " << old_state;
-  DCHECK(new_state == keywords::kClosed || new_state == keywords::kOpen)
+  CHECK(new_state == keywords::kClosed || new_state == keywords::kOpen)
       << " new_state should be \"closed\" or \"open\". Was: " << new_state;
 }
 
@@ -45,7 +76,7 @@ ToggleEvent::ToggleEvent(const AtomicString& type,
     new_state_ = initializer->newState();
   }
   if (initializer->hasSource()) {
-    source_ = initializer->source();
+    source_ = MakeRetargetableSource(initializer->source());
     related_target_ = initializer->source();
   }
 }
@@ -61,7 +92,10 @@ const String& ToggleEvent::newState() const {
 }
 
 Element* ToggleEvent::source() const {
-  return DynamicTo<Element>(Retarget(source_));
+  if (RuntimeEnabledFeatures::RetargetEventSourceGettersEnabled()) {
+    return DynamicTo<Element>(source_.Get(*this));
+  }
+  return DynamicTo<Element>(Retarget(source_.Raw()));
 }
 
 const AtomicString& ToggleEvent::InterfaceName() const {

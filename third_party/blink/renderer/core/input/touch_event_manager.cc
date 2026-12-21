@@ -169,69 +169,43 @@ void TouchEventManager::Trace(Visitor* visitor) const {
 }
 
 // static
-void TouchEventManager::RecordShadowHosts(TouchPointAttributes* attributes) {
-  attributes->shadow_hosts_.clear();
-  if (!attributes->target_) {
-    return;
-  }
-  for (Element* host = attributes->target_->OwnerShadowHost(); host;
-       host = host->OwnerShadowHost()) {
-    attributes->shadow_hosts_.push_back(host);
+void TouchEventManager::SetTarget(TouchPointAttributes* attributes,
+                                  Node* target) {
+  if (RuntimeEnabledFeatures::RetargetTouchEventListsEnabled()) {
+    attributes->target_.Set(target);
+  } else {
+    attributes->target_.SetRaw(target);
   }
 }
 
 // static
 Node* TouchEventManager::ResolveValidTarget(
     const TouchPointAttributes* point_attr) {
-  return ResolveValidTarget(point_attr, point_attr->target_, 0);
-}
-
-// static
-Node* TouchEventManager::ResolveValidTarget(
-    const TouchPointAttributes* point_attr,
-    Node* start_node,
-    wtf_size_t min_host_index) {
-  if (!start_node ||
-      !RuntimeEnabledFeatures::RetargetTouchEventListsEnabled() ||
-      point_attr->shadow_hosts_.size() <= min_host_index) {
-    return start_node;
+  if (RuntimeEnabledFeatures::RetargetTouchEventListsEnabled()) {
+    return point_attr->target_.Resolve();
   }
-
-  // Walk from outermost recorded shadow host inward down to |min_host_index|.
-  // If any node left its recorded shadow host (e.g. removed from a closed or UA
-  // shadow root and adopted into Document), fall back to that host so inner
-  // shadow nodes are never leaked to outer scopes.
-  for (wtf_size_t i = point_attr->shadow_hosts_.size(); i > min_host_index;
-       --i) {
-    Element* host = point_attr->shadow_hosts_[i - 1];
-    Node* inner = (i == 1) ? point_attr->target_.Get()
-                           : point_attr->shadow_hosts_[i - 2].Get();
-    if (inner->OwnerShadowHost() != host) {
-      return host;
-    }
-  }
-  return start_node;
+  return point_attr->target_.Raw();
 }
 
 Node* TouchEventManager::RevalidateDispatchTarget(Node* target_node) const {
-  if (!target_node) {
-    return nullptr;
+  if (!target_node ||
+      !RuntimeEnabledFeatures::RetargetTouchEventListsEnabled()) {
+    return target_node;
   }
-  // Prefer an exact |target_| match first so a touch targeting a shadow host
-  // directly is not matched against another touch's |shadow_hosts_| chain.
+  // Prefer an exact `target_` match first so a touch targeting a shadow host
+  // directly is not matched against another touch's recorded shadow chain.
   for (const auto& attr : touch_attribute_map_.Values()) {
-    if (attr->target_ == target_node) {
+    if (attr->target_.Raw() == target_node) {
       return ResolveValidTarget(attr);
     }
   }
-  // If |target_node| was already resolved to an ancestor shadow host before
+  // If `target_node` was already resolved to an ancestor shadow host before
   // this flush, only check hosts strictly outer than it so we never retarget
   // inward to a shadow child.
   if (auto* target_element = DynamicTo<Element>(target_node)) {
     for (const auto& attr : touch_attribute_map_.Values()) {
-      wtf_size_t host_idx = attr->shadow_hosts_.Find(target_element);
-      if (host_idx != kNotFound) {
-        return ResolveValidTarget(attr, target_element, host_idx + 1);
+      if (Node* resolved = attr->target_.ResolveAncestorHost(target_element)) {
+        return resolved;
       }
     }
   }
@@ -698,10 +672,7 @@ void TouchEventManager::UpdateTouchAttributeMapsForPointerDown(
   }
 
   TouchPointAttributes* attributes = touch_attribute_map_.at(event.id);
-  attributes->target_ = touch_node;
-  if (RuntimeEnabledFeatures::RetargetTouchEventListsEnabled()) {
-    RecordShadowHosts(attributes);
-  }
+  SetTarget(attributes, touch_node);
 
   should_enforce_vertical_scroll_ =
       touch_sequence_document_->IsVerticalScrollEnforced();
@@ -823,12 +794,10 @@ void TouchEventManager::AllTouchesReleasedCleanup() {
 void TouchEventManager::HandlePseudoElementRemoval(PseudoElement& pseudo) {
   Element* parent = pseudo.ParentOrShadowHostElement();
   for (auto& entry : touch_attribute_map_) {
-    if (entry.value->target_ && entry.value->target_->IsPseudoElement() &&
-        pseudo.IsShadowIncludingInclusiveAncestorOf(*entry.value->target_)) {
-      entry.value->target_ = parent;
-      if (RuntimeEnabledFeatures::RetargetTouchEventListsEnabled()) {
-        RecordShadowHosts(entry.value);
-      }
+    Node* target = entry.value->target_.Raw();
+    if (target && target->IsPseudoElement() &&
+        pseudo.IsShadowIncludingInclusiveAncestorOf(*target)) {
+      SetTarget(entry.value, parent);
     }
   }
 }

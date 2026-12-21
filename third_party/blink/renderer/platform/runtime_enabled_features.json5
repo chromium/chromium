@@ -6366,6 +6366,13 @@
       status: "stable",
     },
     {
+      // Prevent CommandEvent, InterestEvent, ToggleEvent, and NavigateEvent
+      // source getters from leaking detached shadow DOM nodes.
+      // https://crbug.com/591885440. Added in M162, remove after M165.
+      name: "RetargetEventSourceGetters",
+      status: "stable",
+    },
+    {
       // Kill switch. If enabled, Event.target is retargeted against the
       // document while default event handlers and activation behavior run, so
       // that script run from there can't observe nodes in shadow trees.
