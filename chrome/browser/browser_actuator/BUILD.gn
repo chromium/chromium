@@ -15,7 +15,31 @@ buildflag_header("buildflags") {
 }
 
 group("browser_actuator") {
-  public_deps = [ ":factory" ]
+  public_deps = [
+    ":factory",
+    ":log_service_factory",
+  ]
+}
+
+source_set("log_service_factory") {
+  sources = [
+    "browser_actuator_log_service_factory.cc",
+    "browser_actuator_log_service_factory.h",
+  ]
+
+  public_deps = [ "//chrome/browser/profiles:profile" ]
+
+  deps = [
+    "//base",
+    "//chrome/browser/signin",
+    "//components/browser_actuator/internal/logging",
+    "//components/browser_actuator/public",
+    "//components/keyed_service/core",
+    "//components/signin/public/identity_manager",
+    "//components/version_info",
+    "//content/public/browser",
+    "//services/network/public/cpp",
+  ]
 }
 
 source_set("factory") {
@@ -49,7 +73,10 @@ source_set("factory") {
 source_set("unit_tests") {
   testonly = true
 
-  sources = [ "agent_browser_service_factory_unittest.cc" ]
+  sources = [
+    "agent_browser_service_factory_unittest.cc",
+    "browser_actuator_log_service_factory_unittest.cc",
+  ]
 
   deps = [
     ":browser_actuator",
@@ -57,19 +84,28 @@ source_set("unit_tests") {
     "//base",
     "//base/test:test_support",
     "//chrome/browser/profiles:profile",
+    "//chrome/browser/signin",
+    "//chrome/browser/signin:identity_test_support",
     "//chrome/browser/stream_transport",
     "//chrome/browser/sync:factories",
     "//chrome/test:test_support",
+    "//chrome/test/base:testing_browser_process",
     "//components/browser_actuator/internal/proto:task_ingress_proto",
     "//components/browser_actuator/public",
     "//components/browser_actuator/public/proto:auto_password_change_proto",
+    "//components/browser_actuator/public/proto:browser_actuator_flow_proto",
+    "//components/browser_actuator/public/proto:logging_service_proto",
+    "//components/keyed_service/content",
     "//components/keyed_service/core",
+    "//components/signin/public/base",
     "//components/stream_transport/public",
     "//components/stream_transport/public:service",
     "//components/sync_device_info",
     "//components/sync_device_info:test_support",
     "//content/public/browser",
     "//content/test:test_support",
+    "//services/network:test_support",
+    "//services/network/public/cpp",
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/protobuf:protobuf_lite",
