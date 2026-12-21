@@ -13,10 +13,11 @@ import org.jni_zero.CalledByNative;
 import org.jni_zero.JniType;
 
 import org.chromium.base.ContextUtils;
-import org.chromium.base.IntentUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 
 import java.util.ArrayList;
 
@@ -26,12 +27,15 @@ public class ExtensionRequestNotificationHelper {
     private ExtensionRequestNotificationHelper() {}
 
     /**
-     * Launches the Chrome Web Store details page for each approved extension in Chrome.
+     * Launches the Chrome Web Store details page of each extension, with an intent that carries
+     * {@code profile}.
      *
+     * @param profile The {@link Profile} that owns the extension request notification.
      * @param extensionIds The array of extension IDs to open.
      */
     @CalledByNative
     public static void launchWebStoreUrls(
+            @JniType("Profile*") Profile profile,
             @JniType("std::vector<std::string>") String[] extensionIds) {
         if (extensionIds.length == 0) return;
         Context context = ContextUtils.getApplicationContext();
@@ -59,7 +63,7 @@ public class ExtensionRequestNotificationHelper {
             intent.putExtra(BrowserIntentUtils.EXTRA_ADDITIONAL_URLS, additionalUrls);
         }
 
-        IntentUtils.addTrustedIntentExtras(intent);
+        ProfileTokenUtils.addProfileToIntent(profile, intent);
         context.startActivity(intent);
     }
 }

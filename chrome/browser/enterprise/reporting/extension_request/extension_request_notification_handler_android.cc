@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "base/android/jni_string.h"
+#include "base/check.h"
 #include "chrome/browser/enterprise/reporting/extension_request/extension_request_notification.h"
 #include "chrome/browser/enterprise/reporting/extension_request/extension_request_observer.h"
 #include "chrome/browser/notifications/notification_display_service.h"
@@ -53,7 +54,7 @@ void ExtensionRequestNotificationHandler::OnClick(
     base::OnceClosure completed_closure) {
   std::vector<std::string> extension_ids = ParseExtensionIds(notification_id);
   if (!extension_ids.empty() && profile) {
-    LaunchWebStoreUrls(extension_ids);
+    LaunchWebStoreUrls(profile, extension_ids);
     ExtensionRequestObserver::RemoveExtensionsFromPendingList(profile,
                                                               extension_ids);
     if (auto* display_service =
@@ -66,9 +67,12 @@ void ExtensionRequestNotificationHandler::OnClick(
 }
 
 void ExtensionRequestNotificationHandler::LaunchWebStoreUrls(
+    Profile* profile,
     const std::vector<std::string>& extension_ids) {
+  CHECK(profile);
+  CHECK(profile->IsRegularProfile());
   Java_ExtensionRequestNotificationHelper_launchWebStoreUrls(
-      jni_zero::AttachCurrentThread(), extension_ids);
+      jni_zero::AttachCurrentThread(), profile, extension_ids);
 }
 
 // static

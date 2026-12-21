@@ -7,6 +7,7 @@
 #include <array>
 #include <memory>
 
+#include "base/check.h"
 #include "base/strings/string_util.h"
 #include "build/build_config.h"
 #include "chrome/browser/notifications/notification_display_service.h"
@@ -28,7 +29,9 @@
 #include "ui/native_theme/native_theme.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "base/strings/strcat.h"
 #include "base/strings/string_split.h"
+#include "chrome/browser/notifications/notification_platform_bridge.h"
 #endif
 
 namespace enterprise_reporting {
@@ -75,24 +78,29 @@ ExtensionRequestNotification::ExtensionRequestNotification(
     const ExtensionIds& extension_ids)
     : profile_(profile),
       notify_type_(notify_type),
-      extension_ids_(extension_ids) {}
+      extension_ids_(extension_ids) {
+  CHECK(profile_);
+  CHECK(profile_->IsRegularProfile());
+}
 
 ExtensionRequestNotification::~ExtensionRequestNotification() = default;
 
 std::string ExtensionRequestNotification::GetNotificationId() const {
-  return CreateNotificationId(notify_type_, extension_ids_);
+  return CreateNotificationId(profile_, notify_type_, extension_ids_);
 }
 
-// Notification IDs on Android are formatted as:
-//   "ext_req|<notification_type_id>|<comma_separated_extension_ids>"
 // static
 std::string ExtensionRequestNotification::CreateNotificationId(
+    Profile* profile,
     NotifyType notify_type,
     const ExtensionIds& extension_ids) {
+  CHECK(profile);
+  CHECK(profile->IsRegularProfile());
 #if BUILDFLAG(IS_ANDROID)
-  return std::string(kAndroidNotificationIdPrefix) +
-         kNotificationIds[notify_type] + "|" +
-         base::JoinString(extension_ids, ",");
+  return base::StrCat({kAndroidNotificationIdPrefix,
+                       NotificationPlatformBridge::GetProfileId(profile), "|",
+                       kNotificationIds[notify_type], "|",
+                       base::JoinString(extension_ids, ",")});
 #else
   return kNotificationIds[notify_type];
 #endif

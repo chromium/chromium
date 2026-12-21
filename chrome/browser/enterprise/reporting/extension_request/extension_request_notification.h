@@ -33,6 +33,7 @@ class ExtensionRequestNotification
     kNumberOfTypes = 3
   };
 
+  // `profile` must be a non-null regular profile and outlive this instance.
   ExtensionRequestNotification(Profile* profile,
                                const NotifyType notify_type,
                                const ExtensionIds& extension_ids);
@@ -47,8 +48,10 @@ class ExtensionRequestNotification
   std::string GetNotificationId() const;
 
   // Constructs and parses notification IDs formatted as:
-  // "ext_req|<type>|<comma_separated_extension_ids>" on Android.
-  static std::string CreateNotificationId(NotifyType notify_type,
+  // "ext_req|<profile_id>|<type>|<comma_separated_extension_ids>" on Android.
+  // `profile` must be a non-null regular profile.
+  static std::string CreateNotificationId(Profile* profile,
+                                          NotifyType notify_type,
                                           const ExtensionIds& extension_ids);
   static std::vector<std::string> ParseExtensionIds(
       const std::string& notification_id);

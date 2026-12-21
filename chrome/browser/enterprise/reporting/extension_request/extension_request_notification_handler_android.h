@@ -43,9 +43,10 @@ class ExtensionRequestNotificationHandler : public NotificationHandler {
       const std::string& notification_id);
 
  protected:
-  // Launches the Chrome Web Store details pages for approved extension IDs.
-  // Virtual for testing.
+  // Launches the Chrome Web Store details pages of `extension_ids` for
+  // `profile`, which must be a non-null regular profile. Virtual for testing.
   virtual void LaunchWebStoreUrls(
+      Profile* profile,
       const std::vector<std::string>& extension_ids);
 };
 

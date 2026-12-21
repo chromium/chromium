@@ -54,8 +54,9 @@ void ExtensionRequestObserverFactory::DisableReport() {
 }
 
 void ExtensionRequestObserverFactory::OnProfileAdded(Profile* profile) {
-  if (profile->IsSystemProfile() || profile->IsGuestSession() ||
-      profile->IsOffTheRecord()) {
+  // `ExtensionRequestNotification` requires a regular profile and doesn't work
+  // for OTR, guest, or system profiles.
+  if (!profile->IsRegularProfile()) {
     return;
   }
 

@@ -62,6 +62,7 @@ source_set("unit_tests") {
     ]
     if (is_android) {
       sources += [ "extension_request/extension_request_notification_handler_android_unittest.cc" ]
+      deps += [ "//chrome/browser/notifications:test_support" ]
     }
   }
 
