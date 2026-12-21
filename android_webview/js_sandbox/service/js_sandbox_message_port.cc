@@ -74,7 +74,7 @@ void JsSandboxMessagePort::Trace(cppgc::Visitor* visitor) const {
 
 JsSandboxMessagePort* JsSandboxMessagePort::Create(
     JsSandboxIsolate* js_sandbox_isolate,
-    jni_zero::JavaRef<jobject> j_message_port) {
+    jni_zero::JavaRef<JMessagePortInternal> j_message_port) {
   v8::Isolate* isolate = js_sandbox_isolate->GetIsolate();
   JsSandboxMessagePort* message_port =
       cppgc::MakeGarbageCollected<JsSandboxMessagePort>(
@@ -85,7 +85,7 @@ JsSandboxMessagePort* JsSandboxMessagePort::Create(
 
 JsSandboxMessagePort::JsSandboxMessagePort(
     JsSandboxIsolate* js_sandbox_isolate,
-    jni_zero::JavaRef<jobject> j_message_port)
+    jni_zero::JavaRef<JMessagePortInternal> j_message_port)
     : js_sandbox_isolate_(js_sandbox_isolate) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   j_js_sandbox_message_port_ = Java_JsSandboxMessagePort_create(

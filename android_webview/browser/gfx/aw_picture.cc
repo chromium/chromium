@@ -30,7 +30,7 @@ int32_t AwPicture::GetHeight() const {
   return picture_->cullRect().roundOut().height();
 }
 
-void AwPicture::Draw(JavaRef<jobject> canvas) {
+void AwPicture::Draw(JavaRef<JCanvas> canvas) {
   const SkIRect bounds = picture_->cullRect().roundOut();
   if (bounds.isEmpty()) {
     return;

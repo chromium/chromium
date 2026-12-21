@@ -27,11 +27,12 @@ namespace {
 // Calls through to WebMessageListenerInfo.
 class AwWebMessageHost : public js_injection::WebMessageHost {
  public:
-  AwWebMessageHost(js_injection::WebMessageReplyProxy* reply_proxy,
-                   const jni_zero::ScopedJavaGlobalRef<jobject>& listener,
-                   const std::string& top_level_origin_string,
-                   const std::string& origin_string,
-                   bool is_main_frame)
+  AwWebMessageHost(
+      js_injection::WebMessageReplyProxy* reply_proxy,
+      const jni_zero::ScopedJavaGlobalRef<JWebMessageListenerHolder>& listener,
+      const std::string& top_level_origin_string,
+      const std::string& origin_string,
+      bool is_main_frame)
       : reply_proxy_(reply_proxy),
         listener_(listener),
         top_level_origin_string_(top_level_origin_string),
@@ -55,7 +56,7 @@ class AwWebMessageHost : public js_injection::WebMessageHost {
 
  private:
   JsReplyProxy reply_proxy_;
-  jni_zero::ScopedJavaGlobalRef<jobject> listener_;
+  jni_zero::ScopedJavaGlobalRef<JWebMessageListenerHolder> listener_;
   const std::string top_level_origin_string_;
   const std::string origin_string_;
   const bool is_main_frame_;
@@ -64,7 +65,7 @@ class AwWebMessageHost : public js_injection::WebMessageHost {
 }  // namespace
 
 AwWebMessageHostFactory::AwWebMessageHostFactory(
-    jni_zero::JavaRef<jobject> listener)
+    jni_zero::JavaRef<JWebMessageListenerHolder> listener)
     : listener_(listener) {}
 
 AwWebMessageHostFactory::~AwWebMessageHostFactory() = default;

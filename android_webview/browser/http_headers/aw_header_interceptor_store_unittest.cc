@@ -33,8 +33,8 @@ class AwHeaderInterceptorStoreTest : public testing::Test {
     return std::move(result.value());
   }
 
-  jni_zero::ScopedJavaGlobalRef<jobject> CreateJavaRef() {
-    return jni_zero::ScopedJavaGlobalRef<jobject>();
+  jni_zero::ScopedJavaGlobalRef<JAwHeaderInterceptor> CreateJavaRef() {
+    return nullptr;
   }
 };
 

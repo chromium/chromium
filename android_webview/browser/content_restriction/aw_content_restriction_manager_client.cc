@@ -24,7 +24,7 @@
 namespace android_webview {
 
 AwContentRestrictionManagerClient::Delegate::Delegate(
-    jni_zero::JavaRef<jobject> java_bridge)
+    jni_zero::JavaRef<JAwContentRestrictionManagerBridge> java_bridge)
     : java_bridge_(java_bridge) {}
 
 AwContentRestrictionManagerClient::Delegate::~Delegate() = default;
@@ -147,7 +147,7 @@ std::unique_ptr<AwContentRestrictionManagerClient>
 AwContentRestrictionManagerClient::Create() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge(
+  jni_zero::ScopedJavaGlobalRef<JAwContentRestrictionManagerBridge> java_bridge(
       Java_AwContentRestrictionManagerBridge_Constructor(env));
   auto delegate = std::make_unique<Delegate>(java_bridge);
   PrefService* pref_service = nullptr;

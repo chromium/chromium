@@ -16,7 +16,7 @@
 namespace android_webview {
 
 AwWebResourceInterceptResponse::AwWebResourceInterceptResponse(
-    jni_zero::JavaRef<jobject> obj)
+    jni_zero::JavaRef<JAwWebResourceInterceptResponse> obj)
     : java_object_(obj) {}
 
 AwWebResourceInterceptResponse::~AwWebResourceInterceptResponse() = default;

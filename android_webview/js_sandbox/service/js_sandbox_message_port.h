@@ -7,6 +7,7 @@
 
 #include <string>
 
+#include "android_webview/js_sandbox/js_sandbox_jni_headers/JsSandboxMessagePort_shared_jni.h"
 #include "android_webview/js_sandbox/service/js_sandbox_isolate.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
@@ -37,10 +38,11 @@ class JsSandboxMessagePort : public gin::Wrappable<JsSandboxMessagePort> {
 
   static JsSandboxMessagePort* Create(
       JsSandboxIsolate* js_sandbox_isolate,
-      jni_zero::JavaRef<jobject> j_message_port);
+      jni_zero::JavaRef<JMessagePortInternal> j_message_port);
 
-  explicit JsSandboxMessagePort(JsSandboxIsolate* js_sandbox_isolate,
-                                jni_zero::JavaRef<jobject> j_message_port);
+  explicit JsSandboxMessagePort(
+      JsSandboxIsolate* js_sandbox_isolate,
+      jni_zero::JavaRef<JMessagePortInternal> j_message_port);
   ~JsSandboxMessagePort() override;
 
   JsSandboxMessagePort(const JsSandboxMessagePort&) = delete;
@@ -117,7 +119,8 @@ class JsSandboxMessagePort : public gin::Wrappable<JsSandboxMessagePort> {
       size_t size);
 
   // Java-side JsSandboxMessagePort object corresponding to this message port.
-  jni_zero::ScopedJavaGlobalRef<jobject> j_js_sandbox_message_port_;
+  jni_zero::ScopedJavaGlobalRef<JJsSandboxMessagePort>
+      j_js_sandbox_message_port_;
   // Called for each message received.
   v8::TracedReference<v8::Function> onmessage_;
   // Used to interact with the isolate that owns this message port.

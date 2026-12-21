@@ -79,7 +79,8 @@ class AwTraceDataEndpoint
 void OnTraceDataComplete(
     const jni_zero::ScopedJavaGlobalWeakRef& weak_java_object) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> obj = weak_java_object.get(env);
+  jni_zero::ScopedJavaLocalRef<JAwTracingController> obj =
+      weak_java_object.get(env);
   if (obj.obj()) {
     Java_AwTracingController_onTraceDataComplete(env, obj);
   }
@@ -89,7 +90,8 @@ void OnTraceDataReceived(
     const jni_zero::ScopedJavaGlobalWeakRef& weak_java_object,
     std::unique_ptr<std::string> chunk) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> obj = weak_java_object.get(env);
+  jni_zero::ScopedJavaLocalRef<JAwTracingController> obj =
+      weak_java_object.get(env);
   if (obj.obj()) {
     jni_zero::ScopedJavaLocalRef<jbyteArray> java_trace_data =
         base::android::ToJavaByteArray(env, *chunk);
@@ -118,8 +120,9 @@ static bool JNI_AwTracingController_Start(JNIEnv* env,
       /*privacy_filtering_enabled=*/true);
 }
 
-static bool JNI_AwTracingController_StopAndFlush(JNIEnv* env,
-                                                 JavaRef<jobject> caller) {
+static bool JNI_AwTracingController_StopAndFlush(
+    JNIEnv* env,
+    JavaRef<JAwTracingController> caller) {
   jni_zero::ScopedJavaGlobalWeakRef weak_java_object(env, caller);
   // privacy_filtering_enabled=true is required for filtering out potential PII.
   return content::TracingController::GetInstance()->StopTracing(

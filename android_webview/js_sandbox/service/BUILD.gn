@@ -20,12 +20,14 @@ source_set("js_sandbox") {
 
   deps = [
     "//android_webview/common",
-    "//android_webview/js_sandbox:js_sandbox_jni_headers",
     "//base",
     "//base:i18n",
   ]
 
-  public_deps = [ "//gin" ]
+  public_deps = [
+    "//android_webview/js_sandbox:js_sandbox_jni_headers",
+    "//gin",
+  ]
 
   configs += [ "//v8:external_startup_data" ]
 }

@@ -21,7 +21,7 @@ using jni_zero::ScopedJavaLocalRef;
 namespace android_webview {
 
 // static
-jni_zero::ScopedJavaLocalRef<jobject> AwPermissionRequest::Create(
+jni_zero::ScopedJavaLocalRef<JAwPermissionRequest> AwPermissionRequest::Create(
     std::unique_ptr<AwPermissionRequestDelegate> delegate,
     base::WeakPtr<AwPermissionRequest>* weak_ptr) {
   JNIEnv* env = AttachCurrentThread();
@@ -31,9 +31,10 @@ jni_zero::ScopedJavaLocalRef<jobject> AwPermissionRequest::Create(
   std::string origin = permission_request->GetOrigin().spec();
   int64_t resources = permission_request->GetResources();
   AwPermissionRequest* raw_request = permission_request.get();
-  ScopedJavaLocalRef<jobject> java_peer = Java_AwPermissionRequest_create(
-      env, jni_zero::MakeUnique(std::move(permission_request)), origin,
-      resources);
+  ScopedJavaLocalRef<JAwPermissionRequest> java_peer =
+      Java_AwPermissionRequest_create(
+          env, jni_zero::MakeUnique(std::move(permission_request)), origin,
+          resources);
   raw_request->java_ref_ = jni_zero::ScopedJavaGlobalWeakRef(env, java_peer);
   return java_peer;
 }
@@ -60,13 +61,13 @@ void AwPermissionRequest::OnAcceptInternal(bool accept) {
 }
 
 void AwPermissionRequest::DeleteThis() {
-  ScopedJavaLocalRef<jobject> j_request = GetJavaObject();
+  ScopedJavaLocalRef<JAwPermissionRequest> j_request = GetJavaObject();
   if (!j_request)
     return;
   Java_AwPermissionRequest_destroyNative(AttachCurrentThread(), j_request);
 }
 
-ScopedJavaLocalRef<jobject> AwPermissionRequest::GetJavaObject() {
+ScopedJavaLocalRef<JAwPermissionRequest> AwPermissionRequest::GetJavaObject() {
   return java_ref_.get(AttachCurrentThread());
 }
 

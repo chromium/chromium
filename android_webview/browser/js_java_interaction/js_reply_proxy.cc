@@ -23,7 +23,7 @@ namespace android_webview {
 
 namespace {
 void JavaScriptResultCallback(
-    const jni_zero::ScopedJavaGlobalRef<jobject>& callback,
+    const jni_zero::ScopedJavaGlobalRef<JJavaScriptExecutionCallback>& callback,
     base::expected<base::Value, js_injection::mojom::JavaScriptExecutionError>
         result) {
   std::u16string j_json = u"";
@@ -54,8 +54,8 @@ JsReplyProxy::~JsReplyProxy() {
   Java_JsReplyProxy_onDestroy(env, java_ref_);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> JsReplyProxy::GetJavaPeer() {
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_ref_);
+jni_zero::ScopedJavaLocalRef<JJsReplyProxy> JsReplyProxy::GetJavaPeer() {
+  return jni_zero::ScopedJavaLocalRef<JJsReplyProxy>(java_ref_);
 }
 
 void JsReplyProxy::PostMessage(JNIEnv* env,
@@ -64,9 +64,10 @@ void JsReplyProxy::PostMessage(JNIEnv* env,
       content::android::ConvertToWebMessagePayloadFromJava(payload));
 }
 
-void JsReplyProxy::ExecuteJavaScript(JNIEnv* env,
-                                     const std::u16string& java_script,
-                                     jni_zero::JavaRef<jobject> callback) {
+void JsReplyProxy::ExecuteJavaScript(
+    JNIEnv* env,
+    const std::u16string& java_script,
+    jni_zero::JavaRef<JJavaScriptExecutionCallback> callback) {
   if (!callback) {
     reply_proxy_->ExecuteJavaScript(java_script, false, base::NullCallback());
     return;
@@ -74,8 +75,10 @@ void JsReplyProxy::ExecuteJavaScript(JNIEnv* env,
 
   reply_proxy_->ExecuteJavaScript(
       java_script, true,
-      base::BindOnce(&JavaScriptResultCallback,
-                     jni_zero::ScopedJavaGlobalRef<jobject>(callback)));
+      base::BindOnce(
+          &JavaScriptResultCallback,
+          jni_zero::ScopedJavaGlobalRef<JJavaScriptExecutionCallback>(
+              callback)));
 }
 
 std::optional<bool> JsReplyProxy::IsCrossOriginIsolated(JNIEnv* env) {

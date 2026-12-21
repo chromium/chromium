@@ -9,6 +9,7 @@
 #include <memory>
 #include <string>
 
+#include "android_webview/browser_jni_headers/AwContentRestrictionManagerBridge_shared_jni.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -63,7 +64,8 @@ class AwContentRestrictionManagerClient {
   // `AwContentRestrictionManagerBridge`. Can be overridden to simplify testing.
   class Delegate {
    public:
-    explicit Delegate(jni_zero::JavaRef<jobject> java_bridge);
+    explicit Delegate(
+        jni_zero::JavaRef<JAwContentRestrictionManagerBridge> java_bridge);
     Delegate(const Delegate&) = delete;
     Delegate& operator=(const Delegate&) = delete;
     virtual ~Delegate();
@@ -78,7 +80,8 @@ class AwContentRestrictionManagerClient {
     virtual int CreateRequestBodyPipeAndGetWriteFd(int64_t navigation_id);
 
    private:
-    jni_zero::ScopedJavaGlobalRef<jobject> java_bridge_;
+    jni_zero::ScopedJavaGlobalRef<JAwContentRestrictionManagerBridge>
+        java_bridge_;
   };
 
   // Static factory helpers.
@@ -158,7 +161,8 @@ class AwContentRestrictionManagerClient {
   // minimize subsequent IPC hops. Triggered asynchronously on session startup.
   void SyncContentRestrictionEnabledState();
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge_;
+  jni_zero::ScopedJavaGlobalRef<JAwContentRestrictionManagerBridge>
+      java_bridge_;
   const std::unique_ptr<Delegate> delegate_;
   raw_ptr<PrefService> pref_service_ = nullptr;
   ClassificationRequestTracker request_tracker_;

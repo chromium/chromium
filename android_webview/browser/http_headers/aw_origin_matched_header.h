@@ -66,7 +66,8 @@ class AwOriginMatchedHeader
   scoped_refptr<AwOriginMatchedHeader> MergedWithMatcher(
       origin_matcher::OriginMatcher&& other) const;
 
-  jni_zero::ScopedJavaLocalRef<jobject> ToJavaObject(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JAwOriginMatchedHeader> ToJavaObject(
+      JNIEnv* env);
 
   // Provide a list of header name-value pairs that match the given `origin`.
   // Header values will be separated with a comma character.

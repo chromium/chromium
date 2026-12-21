@@ -23,7 +23,7 @@ namespace android_webview {
 AwHeaderInterceptorStore::InterceptorEntry::InterceptorEntry(
     int32_t id,
     std::unique_ptr<AwRequestMatcher> request_matcher,
-    jni_zero::ScopedJavaGlobalRef<jobject> interceptor)
+    jni_zero::ScopedJavaGlobalRef<JAwHeaderInterceptor> interceptor)
     : id(id),
       request_matcher(std::move(request_matcher)),
       interceptor(std::move(interceptor)) {}
@@ -40,7 +40,7 @@ AwHeaderInterceptorStore& AwHeaderInterceptorStore::operator=(
     AwHeaderInterceptorStore&&) = default;
 
 int32_t AwHeaderInterceptorStore::AddInterceptor(
-    jni_zero::ScopedJavaGlobalRef<jobject> interceptor,
+    jni_zero::ScopedJavaGlobalRef<JAwHeaderInterceptor> interceptor,
     std::unique_ptr<AwRequestMatcher> request_matcher) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI);
   int32_t id = next_id_++;
@@ -54,7 +54,7 @@ int32_t AwHeaderInterceptorStore::AddInterceptor(
 
 int32_t AwHeaderInterceptorStore::AddInterceptorFromJava(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> interceptor,
+    jni_zero::JavaRef<JAwHeaderInterceptor> interceptor,
     const std::vector<std::string>& url_patterns) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
@@ -65,8 +65,9 @@ int32_t AwHeaderInterceptorStore::AddInterceptorFromJava(
     return -1;
   }
 
-  return AddInterceptor(jni_zero::ScopedJavaGlobalRef<jobject>(interceptor),
-                        std::move(matcher.value()));
+  return AddInterceptor(
+      jni_zero::ScopedJavaGlobalRef<JAwHeaderInterceptor>(interceptor),
+      std::move(matcher.value()));
 }
 
 void AwHeaderInterceptorStore::RemoveInterceptor(int32_t id) {

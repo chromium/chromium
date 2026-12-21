@@ -99,8 +99,8 @@ bool AwOriginMatchedHeader::MatchesNameValue(
   return value_ == *target_value;
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> AwOriginMatchedHeader::ToJavaObject(
-    JNIEnv* env) {
+jni_zero::ScopedJavaLocalRef<JAwOriginMatchedHeader>
+AwOriginMatchedHeader::ToJavaObject(JNIEnv* env) {
   return Java_AwOriginMatchedHeader_create(env, name_, value_,
                                            matcher_.Serialize());
 }

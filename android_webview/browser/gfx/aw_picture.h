@@ -7,6 +7,7 @@
 
 #include <cstdint>
 
+#include "android_webview/browser_jni_headers/AwPicture_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkRefCnt.h"
 
@@ -29,7 +30,7 @@ class AwPicture {
   // Methods called from Java.
   int32_t GetWidth() const;
   int32_t GetHeight() const;
-  void Draw(jni_zero::JavaRef<jobject> canvas);
+  void Draw(jni_zero::JavaRef<JCanvas> canvas);
 
  private:
   sk_sp<SkPicture> picture_;

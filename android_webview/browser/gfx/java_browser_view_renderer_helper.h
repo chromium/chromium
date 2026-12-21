@@ -9,6 +9,7 @@
 
 #include <memory>
 
+#include "android_webview/browser_jni_headers/JavaBrowserViewRendererHelper_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/size.h"
@@ -22,7 +23,7 @@ namespace android_webview {
 class SoftwareCanvasHolder {
  public:
   static std::unique_ptr<SoftwareCanvasHolder> Create(
-      jni_zero::JavaRef<jobject> java_canvas,
+      jni_zero::JavaRef<JCanvas> java_canvas,
       const gfx::Point& scroll_correction,
       const gfx::Size& auxiliary_bitmap_size,
       bool force_auxiliary_bitmap);

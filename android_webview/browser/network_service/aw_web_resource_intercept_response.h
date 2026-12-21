@@ -33,7 +33,8 @@ class AwWebResourceInterceptResponse {
 
   // It is expected that |obj| is an instance of the Java-side
   // org.chromium.android_webview.AwWebResourceInterceptResponse class.
-  explicit AwWebResourceInterceptResponse(jni_zero::JavaRef<jobject> obj);
+  explicit AwWebResourceInterceptResponse(
+      jni_zero::JavaRef<JAwWebResourceInterceptResponse> obj);
 
   ~AwWebResourceInterceptResponse();
 
@@ -50,7 +51,7 @@ class AwWebResourceInterceptResponse {
       JNIEnv* env) const;
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JAwWebResourceInterceptResponse> java_object_;
 };
 
 }  // namespace android_webview

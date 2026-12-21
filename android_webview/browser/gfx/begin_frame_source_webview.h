@@ -7,6 +7,7 @@
 
 #include <memory>
 
+#include "android_webview/browser_jni_headers/RootBeginFrameSourceWebView_shared_jni.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
@@ -100,7 +101,7 @@ class RootBeginFrameSourceWebView : public BeginFrameSourceWebView {
 
   viz::ExternalBeginFrameSourceAndroid begin_frame_source_;
   std::vector<base::ScopedClosureRunner> after_begin_frame_callbacks_;
-  jni_zero::ScopedJavaGlobalRef<jobject> j_object_;
+  jni_zero::ScopedJavaGlobalRef<JRootBeginFrameSourceWebView> j_object_;
 };
 
 }  // namespace android_webview

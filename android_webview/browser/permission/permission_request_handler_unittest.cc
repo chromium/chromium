@@ -108,7 +108,7 @@ class TestPermissionRequestHandlerClient
   }
 
  private:
-  jni_zero::ScopedJavaLocalRef<jobject> java_request_;
+  jni_zero::ScopedJavaLocalRef<JAwPermissionRequest> java_request_;
   raw_ptr<AwPermissionRequest> request_;
   Permission requested_permission_;
   Permission canceled_permission_;

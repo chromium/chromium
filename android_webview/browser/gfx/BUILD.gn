@@ -64,8 +64,9 @@ source_set("gfx") {
     "viz_compositor_thread_runner_webview.h",
   ]
 
+  public_deps = [ "//android_webview:browser_jni_headers" ]
+
   deps = [
-    "//android_webview:browser_jni_headers",
     "//android_webview/common",
     "//android_webview/public",
     "//base",

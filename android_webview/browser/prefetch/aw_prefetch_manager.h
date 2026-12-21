@@ -96,23 +96,24 @@ class AwPrefetchManager {
   // successful), otherwise returns `NO_PREFETCH_KEY`.
   //
   // Called from Java side UI thread to start a Prefetch request.
-  AwPrefetchKey StartPrefetchRequest(JNIEnv* env,
-                                     const std::string& url,
-                                     jni_zero::JavaRef<jobject> prefetch_params,
-                                     StatusCallback status_callback);
+  AwPrefetchKey StartPrefetchRequest(
+      JNIEnv* env,
+      const std::string& url,
+      jni_zero::JavaRef<JAwPrefetchParameters> prefetch_params,
+      StatusCallback status_callback);
   // From `AwContents::StartPrerendering()`.
   AwPrefetchKey StartPrefetchRequestAheadOfPrerender(
       base::PassKey<AwContents>,
       JNIEnv* env,
       const std::string& url,
-      jni_zero::JavaRef<jobject> prefetch_params,
+      jni_zero::JavaRef<JAwPrefetchParameters> prefetch_params,
       scoped_refptr<content::PreloadPipelineInfo> preload_pipeline_info);
 
   // Called from Java side worker thread to start a PrePrefetch request.
   AwPrefetchKey StartPrePrefetchRequest(
       JNIEnv* env,
       const std::string& url,
-      jni_zero::JavaRef<jobject> prefetch_params,
+      jni_zero::JavaRef<JAwPrefetchParameters> prefetch_params,
       StatusCallback status_callback);
 
   // Called from Java side UI thread to start a Prefetch request from a
@@ -181,7 +182,7 @@ class AwPrefetchManager {
       const std::string& url,
       bool is_pre_prefetch,
       scoped_refptr<content::PreloadPipelineInfo> preload_pipeline_info,
-      jni_zero::JavaRef<jobject> prefetch_params,
+      jni_zero::JavaRef<JAwPrefetchParameters> prefetch_params,
       StatusCallback status_callback);
 
   const raw_ref<content::BrowserContext> browser_context_;

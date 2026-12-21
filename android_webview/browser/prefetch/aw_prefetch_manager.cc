@@ -254,7 +254,7 @@ void AwPrefetchManager::SetPrefServiceForTesting(PrefService* pref_service) {
 AwPrefetchKey AwPrefetchManager::StartPrefetchRequest(
     JNIEnv* env,
     const std::string& url,
-    jni_zero::JavaRef<jobject> prefetch_params,
+    jni_zero::JavaRef<JAwPrefetchParameters> prefetch_params,
     StatusCallback status_callback) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   TRACE_EVENT0("android_webview", "AwPrefetchManager::StartPrefetchRequest");
@@ -269,7 +269,7 @@ AwPrefetchKey AwPrefetchManager::StartPrefetchRequestAheadOfPrerender(
     base::PassKey<AwContents>,
     JNIEnv* env,
     const std::string& url,
-    jni_zero::JavaRef<jobject> prefetch_params,
+    jni_zero::JavaRef<JAwPrefetchParameters> prefetch_params,
     scoped_refptr<content::PreloadPipelineInfo> preload_pipeline_info) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   TRACE_EVENT0("android_webview",
@@ -285,7 +285,7 @@ AwPrefetchKey AwPrefetchManager::StartPrefetchRequestAheadOfPrerender(
 int AwPrefetchManager::StartPrePrefetchRequest(
     JNIEnv* env,
     const std::string& url,
-    jni_zero::JavaRef<jobject> prefetch_params,
+    jni_zero::JavaRef<JAwPrefetchParameters> prefetch_params,
     StatusCallback status_callback) {
   DCHECK(!BrowserThread::CurrentlyOn(BrowserThread::UI));
   TRACE_EVENT0("android_webview", "AwPrefetchManager::StartPrePrefetchRequest");
@@ -335,7 +335,7 @@ int AwPrefetchManager::StartRequest(
     const std::string& url,
     bool is_pre_prefetch,
     scoped_refptr<content::PreloadPipelineInfo> preload_pipeline_info,
-    jni_zero::JavaRef<jobject> prefetch_params,
+    jni_zero::JavaRef<JAwPrefetchParameters> prefetch_params,
     StatusCallback status_callback) {
   GURL pf_url = GURL(url);
   net::HttpRequestHeaders additional_headers =
