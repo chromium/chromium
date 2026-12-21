@@ -53,9 +53,10 @@ import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
+import org.chromium.chrome.test.transit.page.FindToolbarFacility;
 import org.chromium.chrome.test.util.FullscreenTestUtils;
-import org.chromium.chrome.test.util.MenuUtils;
 import org.chromium.content_public.browser.test.util.TouchCommon;
 import org.chromium.content_public.browser.test.util.UiUtils;
 import org.chromium.ui.base.DeviceFormFactor;
@@ -71,6 +72,7 @@ public class FindTest {
             ChromeTransitTestRules.fastAutoResetCtaActivityRule();
 
     private CtaPageStation mPage;
+    private FindToolbarFacility mFindToolbar;
 
     @Before
     public void setUp() throws Exception {
@@ -110,14 +112,11 @@ public class FindTest {
         return findResults.getText().toString();
     }
 
-    /** Find in page by invoking the 'find in page' menu item. */
+    /** Find in page by invoking the 'find in page' menu action. */
     private void findInPageFromMenu() {
-        MenuUtils.invokeCustomMenuActionSync(
-                InstrumentationRegistry.getInstrumentation(),
-                mActivityTestRule.getActivity(),
-                R.id.find_in_page_id);
-
-        waitForFindInPageVisibility(true);
+        mFindToolbar =
+                ChromeTriggers.invokeCustomMenuActionTo(R.id.find_in_page_id, mPage)
+                        .enterFacility(new FindToolbarFacility());
     }
 
     private void waitForFindInPageVisibility(final boolean visible) {
@@ -559,10 +558,7 @@ public class FindTest {
         // through the page.
         mActivityTestRule.getActivityTestRule().setActivity(incognitoActivity);
         loadTestAndVerifyFindInPage("pitts", "1/7");
-        // close the fip
-        final View v = mActivityTestRule.getActivity().findViewById(R.id.close_find_button);
-        TouchCommon.singleClickView(v);
-        waitForFindInPageVisibility(false);
+        mFindToolbar.close();
 
         // Reopen and check the text.
         findInPageFromMenu();
