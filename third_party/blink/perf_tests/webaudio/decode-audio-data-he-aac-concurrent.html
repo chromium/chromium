@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>
+      Test concurrent BaseAudioContext.decodeAudioData() burst for HE-AAC v1.
+    </title>
+    <script src="../resources/runner.js"></script>
+    <script src="resources/decode-audio-data-runner.js"></script>
+  </head>
+  <body>
+    <script>
+      runDecodeAudioDataPerfTest({
+        description:
+            '8 concurrent BaseAudioContext.decodeAudioData() calls for a 2.86s implicit HE-AAC v1 clip.',
+        audioUrl: 'resources/bear-audio-implicit-he-aac-v1.aac',
+        mimeType: 'audio/mp4; codecs="mp4a.40.5"',
+        sampleRate: 48000,
+        concurrency: 8,
+        minDurationSec: 2.5,
+        expectedChannels: 2,
+        warmUpCount: 2,
+        iterationCount: 5,
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>
+      Test BaseAudioContext.decodeAudioData() latency for a short AAC-LC clip.
+    </title>
+    <script src="../resources/runner.js"></script>
+    <script src="resources/decode-audio-data-runner.js"></script>
+  </head>
+  <body>
+    <script>
+      runDecodeAudioDataPerfTest({
+        description:
+            'BaseAudioContext.decodeAudioData() latency for a short AAC-LC clip.',
+        audioUrl: 'resources/sfx.m4a',
+        mimeType: 'audio/mp4; codecs="mp4a.40.2"',
+        sampleRate: 44100,
+        concurrency: 1,
+        minDurationSec: 0.2,
+        expectedChannels: 1,
+        warmUpCount: 2,
+        iterationCount: 5,
+      });
+    </script>
+  </body>
+</html>

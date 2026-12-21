@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>
+      Test BaseAudioContext.decodeAudioData() latency for an HE-AAC v1 clip.
+    </title>
+    <script src="../resources/runner.js"></script>
+    <script src="resources/decode-audio-data-runner.js"></script>
+  </head>
+  <body>
+    <script>
+      runDecodeAudioDataPerfTest({
+        description:
+            'BaseAudioContext.decodeAudioData() latency for a 2.86s implicit HE-AAC v1 clip.',
+        audioUrl: 'resources/bear-audio-implicit-he-aac-v1.aac',
+        mimeType: 'audio/mp4; codecs="mp4a.40.5"',
+        sampleRate: 48000,
+        concurrency: 1,
+        minDurationSec: 2.5,
+        expectedChannels: 2,
+        warmUpCount: 2,
+        iterationCount: 5,
+      });
+    </script>
+  </body>
+</html>
