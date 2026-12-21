@@ -2967,7 +2967,9 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
 
 - (BOOL)tableView:(UITableView*)tableView
     canEditRowAtIndexPath:(NSIndexPath*)indexPath {
-  if (!_bookmarkModel) {
+  // The search scrim is a subview of the table view, so it doesn't block the
+  // table view's swipe gestures. Disable editing while it is visible.
+  if (!_bookmarkModel || [self scrimIsVisible]) {
     return NO;
   }
 

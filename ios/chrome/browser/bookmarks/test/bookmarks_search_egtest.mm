@@ -508,6 +508,29 @@ using chrome_test_util::TappableBookmarkNodeWithLabel;
       assertWithMatcher:grey_notNil()];
 }
 
+// Tests that bookmarks can't be swiped to delete while the search scrim is
+// visible.
+- (void)testSearchScrimDisablesSwipeToDelete {
+  [BookmarkEarlGrey
+      setupStandardBookmarksInStorage:BookmarkStorageType::kLocalOrSyncable];
+  [ChromeCoordinatorAppInterface startBookmarksCoordinator];
+  [BookmarkEarlGreyUI openMobileBookmarks];
+
+  [[EarlGrey selectElementWithMatcher:SearchIconButton()]
+      performAction:grey_tap()];
+  [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
+                                          kBookmarksHomeSearchScrimIdentifier)]
+      assertWithMatcher:grey_notNil()];
+
+  [[EarlGrey
+      selectElementWithMatcher:TappableBookmarkNodeWithLabel(@"First URL")]
+      performAction:SwipeToShowDeleteButton()];
+
+  [[EarlGrey selectElementWithMatcher:[ChromeMatchersAppInterface
+                                          swipeActionDeleteButton]]
+      assertWithMatcher:grey_nil()];
+}
+
 // Tests that you can't search while in edit mode.
 - (void)testDisablesSearchOnEditMode {
   [BookmarkEarlGrey
