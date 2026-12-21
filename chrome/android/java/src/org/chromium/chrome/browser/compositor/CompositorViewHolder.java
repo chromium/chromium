@@ -22,7 +22,6 @@ import android.graphics.Color;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.RectF;
-import android.os.Bundle;
 import android.os.Handler;
 import android.transition.ChangeBounds;
 import android.transition.Transition;
@@ -46,8 +45,6 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsAnimationCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
-import androidx.customview.widget.ExploreByTouchHelper;
 
 import org.chromium.base.Callback;
 import org.chromium.base.DeviceInfo;
@@ -77,7 +74,6 @@ import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.layouts.EventFilter.EventType;
 import org.chromium.chrome.browser.layouts.SceneOverlay;
 import org.chromium.chrome.browser.layouts.components.VirtualView;
-import org.chromium.chrome.browser.layouts.components.VirtualView.VirtualViewPriority;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabCreationState;
@@ -207,7 +203,7 @@ public class CompositorViewHolder extends FrameLayout
     private @Nullable TabModelSelectorTabModelObserver mTabModelSelectorTabModelObserver;
     private @Nullable BrowserControlsManager mBrowserControlsManager;
     @VisibleForTesting @Nullable View mAccessibilityView;
-    private @Nullable CompositorAccessibilityProvider mNodeProvider;
+    private @Nullable CompositorAccessibilityProvider mCompositorAccessibilityProvider;
 
     // State for SideUI.
     private @Nullable OneshotSupplier<SideUiStateProvider> mSideUiStateProviderSupplier;
@@ -1106,8 +1102,8 @@ public class CompositorViewHolder extends FrameLayout
 
     @Override
     public boolean dispatchHoverEvent(MotionEvent e) {
-        if (mNodeProvider != null) {
-            if (mNodeProvider.dispatchHoverEvent(e)) {
+        if (mCompositorAccessibilityProvider != null) {
+            if (mCompositorAccessibilityProvider.dispatchHoverEvent(e)) {
                 return true;
             }
         }
@@ -2164,10 +2160,10 @@ public class CompositorViewHolder extends FrameLayout
         super.onDetachedFromWindow();
 
         // Removes the accessibility node provider from this view.
-        if (mNodeProvider != null) {
+        if (mCompositorAccessibilityProvider != null) {
             assumeNonNull(mAccessibilityView);
             mAccessibilityView.setAccessibilityDelegate(null);
-            mNodeProvider = null;
+            mCompositorAccessibilityProvider = null;
             removeView(mAccessibilityView);
             mAccessibilityView = null;
         }
@@ -2434,7 +2430,9 @@ public class CompositorViewHolder extends FrameLayout
 
     @Override
     public void invalidateAccessibilityProvider() {
-        if (mNodeProvider != null) mNodeProvider.invalidateRoot();
+        if (mCompositorAccessibilityProvider != null) {
+            mCompositorAccessibilityProvider.invalidateRoot();
+        }
     }
 
     // ChromeAccessibilityUtil.Observer
@@ -2445,7 +2443,7 @@ public class CompositorViewHolder extends FrameLayout
         // This overrides any hover event listeners or accessibility delegates
         // that may have been added elsewhere.
         assert mLayoutManager != null;
-        if (enabled && (mNodeProvider == null)) {
+        if (enabled && (mCompositorAccessibilityProvider == null)) {
             mAccessibilityView =
                     new View(getContext()) {
                         boolean mIsCheckingForVirtualViews;
@@ -2491,8 +2489,10 @@ public class CompositorViewHolder extends FrameLayout
                         }
                     };
             addView(mAccessibilityView);
-            mNodeProvider = new CompositorAccessibilityProvider(mAccessibilityView);
-            ViewCompat.setAccessibilityDelegate(mAccessibilityView, mNodeProvider);
+            mCompositorAccessibilityProvider =
+                    new CompositorAccessibilityProvider(mAccessibilityView, () -> mLayoutManager);
+            ViewCompat.setAccessibilityDelegate(
+                    mAccessibilityView, mCompositorAccessibilityProvider);
         }
     }
 
@@ -2618,14 +2618,16 @@ public class CompositorViewHolder extends FrameLayout
         if (mKeyboardFocusIndex < 0 || virtualViews.size() <= mKeyboardFocusIndex) return;
         if (isA11ySetUp()) {
             // If a11y is set up, mAccessibilityView needs to hold keyboard focus.
-            // mNodeProvider.requestKeyboardFocusForVirtualView will fail otherwise.
+            // mCompositorAccessibilityProvider.requestKeyboardFocusForVirtualView will fail
+            // otherwise.
             if (!mAccessibilityView.hasFocus()) mAccessibilityView.requestFocus();
             // We must manually change the accessibility focus to keep it aligned with the
             // input/keyboard focus. We do this before moving the keyboard focus because otherwise
             // TalkBack does not honor the request for unknown reasons.
-            mNodeProvider.sendEventForVirtualView(
+            mCompositorAccessibilityProvider.sendEventForVirtualView(
                     mKeyboardFocusIndex, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED);
-            mNodeProvider.requestKeyboardFocusForVirtualView(mKeyboardFocusIndex);
+            mCompositorAccessibilityProvider.requestKeyboardFocusForVirtualView(
+                    mKeyboardFocusIndex);
         } else {
             // If a11y is not set up, CompositorViewHolder needs to hold the keyboard focus so that
             // it can respond to key events.
@@ -2642,9 +2644,9 @@ public class CompositorViewHolder extends FrameLayout
     /**
      * @return Whether a11y is set up.
      */
-    @EnsuresNonNullIf({"mNodeProvider", "mAccessibilityView"})
+    @EnsuresNonNullIf({"mCompositorAccessibilityProvider", "mAccessibilityView"})
     private boolean isA11ySetUp() {
-        return mNodeProvider != null && mAccessibilityView != null;
+        return mCompositorAccessibilityProvider != null && mAccessibilityView != null;
     }
 
     /**
@@ -2667,162 +2669,6 @@ public class CompositorViewHolder extends FrameLayout
             setFocusOnFirstFocusableDescendant(viewGroup);
         } else {
             setFocus(view);
-        }
-    }
-
-    /**
-     * Class used to provide a virtual view hierarchy to the Accessibility framework for this view
-     * and its contained items.
-     */
-    private class CompositorAccessibilityProvider extends ExploreByTouchHelper {
-        private final float mDpToPx;
-        final List<VirtualView> mVirtualViews = new ArrayList<>();
-        private final Rect mPlaceHolderRect = new Rect(0, 0, 1, 1);
-        private static final String PLACE_HOLDER_STRING = "";
-        private final RectF mTouchTarget = new RectF();
-        private final Rect mPixelRect = new Rect();
-
-        public CompositorAccessibilityProvider(View forView) {
-            super(forView);
-            mDpToPx = getContext().getResources().getDisplayMetrics().density;
-        }
-
-        @Override
-        protected int getVirtualViewAt(float x, float y) {
-            int id = INVALID_ID;
-            @VirtualViewPriority int priority = VirtualViewPriority.INVALID;
-            for (int i = 0; i < mVirtualViews.size(); i++) {
-                final VirtualView view = mVirtualViews.get(i);
-                if (view.getVirtualViewPriority() > priority
-                        && view.checkClickedOrHovered(x / mDpToPx, y / mDpToPx)) {
-                    id = i;
-                    priority = view.getVirtualViewPriority();
-
-                    // If the maximum priority is found, we can stop iterating.
-                    if (priority == VirtualViewPriority.HIGH) break;
-                }
-            }
-
-            return id;
-        }
-
-        @Override
-        protected void getVisibleVirtualViews(List<Integer> virtualViewIds) {
-            if (mLayoutManager == null) return;
-            mVirtualViews.clear();
-            mLayoutManager.getVirtualViews(mVirtualViews);
-            for (int i = 0; i < mVirtualViews.size(); i++) {
-                virtualViewIds.add(i);
-            }
-        }
-
-        @Override
-        protected boolean onPerformActionForVirtualView(
-                int virtualViewId, int action, @Nullable Bundle arguments) {
-            switch (action) {
-                case AccessibilityNodeInfoCompat.ACTION_CLICK:
-                    mVirtualViews
-                            .get(virtualViewId)
-                            .handleClick(
-                                    LayoutManagerImpl.time(),
-                                    MotionEventUtils.MOTION_EVENT_BUTTON_NONE,
-                                    0);
-                    return true;
-                case AccessibilityNodeInfoCompat.ACTION_LONG_CLICK:
-                    VirtualView view = mVirtualViews.get(virtualViewId);
-                    if (view.hasLongClickAction()) {
-                        return view.handleLongClick();
-                    }
-                    return false;
-            }
-            return false;
-        }
-
-        @Override
-        protected void onPopulateEventForVirtualView(int virtualViewId, AccessibilityEvent event) {
-            if (mVirtualViews.size() <= virtualViewId) {
-                // TODO(clholgat): Remove this work around when the Android bug is fixed.
-                // crbug.com/40387595
-                event.setContentDescription(PLACE_HOLDER_STRING);
-                return;
-            }
-            VirtualView view = mVirtualViews.get(virtualViewId);
-
-            event.setContentDescription(getAccessibilityDescription(view));
-            event.setClassName(CompositorViewHolder.class.getName());
-
-            if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
-                // TODO(crbug.com/522892476): This is not the "proper" place to respond to a11y
-                // events. It's intended to be a place to augment the AccessibilityEvent before it's
-                // actually fired. We listen here, since ExploreByTouchHelper does not emit
-                // #onPerformActionForVirtualView events on a11y focus. If we refactor to instead
-                // use an AccessibilityNodeProvider, we likely can listen to this event in the
-                // "proper" location.
-                view.onAccessibilityFocused();
-            }
-        }
-
-        @Override
-        protected void onPopulateNodeForVirtualView(
-                int virtualViewId, AccessibilityNodeInfoCompat node) {
-            if (mVirtualViews.size() <= virtualViewId) {
-                // TODO(clholgat): Remove this work around when the Android bug is fixed.
-                // crbug.com/40387595
-                node.setBoundsInParent(mPlaceHolderRect);
-                node.setContentDescription(PLACE_HOLDER_STRING);
-                return;
-            }
-            VirtualView view = mVirtualViews.get(virtualViewId);
-            view.getTouchTarget(mTouchTarget);
-
-            node.setBoundsInParent(rectToPx(mTouchTarget));
-            node.setContentDescription(getAccessibilityDescription(view));
-            node.setEnabled(view.isEnabled());
-            node.setClassName(view.getAccessibilityClassName());
-            if (view.hasClickAction()) {
-                node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK);
-                node.setClickable(true);
-            }
-            node.addAction(AccessibilityNodeInfoCompat.ACTION_FOCUS);
-            if (view.hasLongClickAction()) {
-                node.addAction(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK);
-                node.setLongClickable(true);
-            }
-        }
-
-        private String getAccessibilityDescription(VirtualView view) {
-            String accessibilityDescription = view.getAccessibilityDescription();
-            // TODO(crbug.com/456622040): Prevent this from being null. It's unclear when that might
-            //  be the case, so add an assert and fallback logic to prevent crashes in the meantime.
-            if (accessibilityDescription == null) {
-                assert false
-                        : String.format(
-                                "VirtualView of type %s unexpectedly had a null a11y description.",
-                                view.getClass().getName());
-                return PLACE_HOLDER_STRING;
-            }
-            return accessibilityDescription;
-        }
-
-        private Rect rectToPx(RectF rect) {
-            RectF rectInPx =
-                    new RectF(
-                            rect.left * mDpToPx,
-                            rect.top * mDpToPx,
-                            rect.right * mDpToPx,
-                            rect.bottom * mDpToPx);
-
-            rectInPx.roundOut(mPixelRect);
-
-            // Ensure the Rect has a valid size to prevent an exception in ExploreByTouchHelper. See
-            // crbug.com/559728348.
-            if (mPixelRect.width() <= 0) {
-                mPixelRect.right = mPixelRect.left + 1;
-            }
-            if (mPixelRect.height() <= 0) {
-                mPixelRect.bottom = mPixelRect.top + 1;
-            }
-            return mPixelRect;
         }
     }
 
