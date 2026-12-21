@@ -4,9 +4,11 @@
 
 package org.chromium.chrome.browser.metrics;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import android.view.View;
 
 import androidx.browser.customtabs.CustomTabsSessionToken;
 import androidx.test.core.app.ApplicationProvider;
@@ -22,11 +24,14 @@ import org.junit.runner.RunWith;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
+import org.chromium.base.ActivityState;
+import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.TriState;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.test.transit.Triggers;
+import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.CriteriaNotSatisfiedException;
@@ -35,6 +40,7 @@ import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.Restriction;
+import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.LauncherShortcutActivity;
 import org.chromium.chrome.browser.base.ColdStartTracker;
 import org.chromium.chrome.browser.browserservices.intents.SessionHolder;
@@ -55,7 +61,10 @@ import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.PageLoadedCondition;
 import org.chromium.chrome.test.util.ChromeApplicationTestUtils;
 import org.chromium.chrome.test.util.ChromeTabUtils;
+import org.chromium.components.browser_ui.util.FirstDrawDetector;
 import org.chromium.ui.base.DeviceFormFactor;
+
+import java.util.concurrent.TimeUnit;
 
 /** Tests for startup timing histograms. */
 @RunWith(ChromeJUnit4ClassRunner.class)
@@ -240,10 +249,38 @@ public class StartupLoadingMetricsTest {
         waitForHistogram(histogramWatcher);
     }
 
+    private void resumeMainActivityFromLauncherAndWaitForFirstDraw() throws Exception {
+        ChromeTabbedActivity activity = mTabbedActivityTestRule.getActivity();
+        CallbackHelper firstDrawHelper = new CallbackHelper();
+        ApplicationStatus.ActivityStateListener stateListener =
+                new ApplicationStatus.ActivityStateListener() {
+                    @Override
+                    public void onActivityStateChange(
+                            Activity changedActivity, @ActivityState int newState) {
+                        if (newState == ActivityState.STARTED) {
+                            ApplicationStatus.unregisterActivityStateListener(this);
+                            View contentView = activity.findViewById(android.R.id.content);
+                            Assert.assertNotNull(contentView);
+                            FirstDrawDetector.waitForFirstDrawStrict(
+                                    contentView,
+                                    () -> contentView.post(firstDrawHelper::notifyCalled));
+                        }
+                    }
+                };
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> ApplicationStatus.registerStateListenerForActivity(stateListener, activity));
+        try {
+            mTabbedActivityTestRule.resumeMainActivityFromLauncher();
+            firstDrawHelper.waitForCallback(0, 1, 10, TimeUnit.SECONDS);
+        } finally {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> ApplicationStatus.unregisterActivityStateListener(stateListener));
+        }
+    }
+
     /** Tests warm start metric for main icon launches recorded correctly. */
     @Test
     @LargeTest
-    @DisabledTest(message = "https://crbug.com/495503159")
     public void testWarmStartMainIntentTimeToFirstDrawRecordedCorrectly() throws Exception {
         // No records made for main intent cold starts.
         HistogramWatcher histogramWatcher =
@@ -251,12 +288,8 @@ public class StartupLoadingMetricsTest {
                         .expectNoRecords(MAIN_INTENT_TIME_TO_FIRST_DRAW_WARM_MS_HISTOGRAM)
                         .build();
 
-        runAndWaitForPageLoadMetricsRecorded(
-                () -> {
-                    mTabbedActivityTestRule.startFromLauncherAtNtp();
-                    ChromeApplicationTestUtils.fireHomeScreenIntent(
-                            mTabbedActivityTestRule.getActivity());
-                });
+        mTabbedActivityTestRule.startFromLauncherAtNtp();
+        ChromeApplicationTestUtils.fireHomeScreenIntent(mTabbedActivityTestRule.getActivity());
         histogramWatcher.assertExpected();
 
         // Expect two records for two main intent warm starts.
@@ -264,33 +297,13 @@ public class StartupLoadingMetricsTest {
                 HistogramWatcher.newBuilder()
                         .expectAnyRecordTimes(MAIN_INTENT_TIME_TO_FIRST_DRAW_WARM_MS_HISTOGRAM, 2)
                         .build();
-        runAndWaitForPageLoadMetricsRecorded(
-                () -> {
-                    ChromeApplicationTestUtils.fireHomeScreenIntent(
-                            mTabbedActivityTestRule.getActivity());
-                    try {
-                        mTabbedActivityTestRule.resumeMainActivityFromLauncher();
-                    } catch (Exception e) {
-                        throw new RuntimeException(e);
-                    }
-                });
-        runAndWaitForPageLoadMetricsRecorded(
-                () -> {
-                    ChromeApplicationTestUtils.fireHomeScreenIntent(
-                            mTabbedActivityTestRule.getActivity());
-                    try {
-                        mTabbedActivityTestRule.resumeMainActivityFromLauncher();
-                    } catch (Exception e) {
-                        throw new RuntimeException(e);
-                    }
-                });
+        resumeMainActivityFromLauncherAndWaitForFirstDraw();
+        ChromeApplicationTestUtils.fireHomeScreenIntent(mTabbedActivityTestRule.getActivity());
 
+        resumeMainActivityFromLauncherAndWaitForFirstDraw();
         // Go to home screen one more time since the metric is recorded during onPause()
-        runAndWaitForPageLoadMetricsRecorded(
-                () ->
-                        ChromeApplicationTestUtils.fireHomeScreenIntent(
-                                mTabbedActivityTestRule.getActivity()));
-        histogramWatcher.assertExpected();
+        ChromeApplicationTestUtils.fireHomeScreenIntent(mTabbedActivityTestRule.getActivity());
+        waitForHistogram(histogramWatcher);
     }
 
     /**
