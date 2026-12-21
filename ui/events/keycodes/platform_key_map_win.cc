@@ -375,10 +375,6 @@ void PlatformKeyMap::UpdateLayout(HKL layout) {
   if (layout == keyboard_layout_)
     return;
 
-  BYTE keyboard_state_to_restore[kKeyboardSize];
-  if (!::GetKeyboardState(keyboard_state_to_restore))
-    return;
-
   // TODO(input-dev): Optimize layout switching (see crbug.com/587147).
   keyboard_layout_ = layout;
   printable_keycode_to_key_.clear();
@@ -426,7 +422,6 @@ void PlatformKeyMap::UpdateLayout(HKL layout) {
       }
     }
   }
-  ::SetKeyboardState(keyboard_state_to_restore);
 }
 
 }  // namespace ui
