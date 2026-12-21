@@ -54,10 +54,26 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, GetNavigableIdAndGetTabId) {
   const int tab_id = ExtensionTabUtil::GetTabId(tab);
   ASSERT_GE(tab_id, 0);
 
-  // Open a BiDi session and query browsingContext.getTree.
+  // Open a BiDi session, wait for the mapper to finish attaching and restoring
+  // all three frames (`session.new` does not wait for `CdpTarget.unblock()` to
+  // attach existing OOPIFs or restore same-origin child frames via
+  // `Page.getFrameTree`), and query `browsingContext.getTree`.
   ASSERT_EQ(Evaluate(*extension, "openAndListen()"), "connected");
   ASSERT_TRUE(CreateSession(*extension, 0));
-  base::DictValue tree = SendCommand(*extension, 0, "browsingContext.getTree");
+  {
+    const base::DictValue initial_tree =
+        SendCommand(*extension, 0, "browsingContext.getTree");
+    const base::ListValue* initial_contexts =
+        initial_tree.FindListByDottedPath("result.contexts");
+    ASSERT_TRUE(initial_contexts && initial_contexts->size() == 1u)
+        << initial_tree;
+    const std::optional<std::string_view> initial_top_id =
+        (*initial_contexts)[0].GetDict().FindStr("context");
+    ASSERT_TRUE(initial_top_id) << initial_tree;
+    ASSERT_TRUE(WaitForContextCount(*extension, 0, *initial_top_id, 3u));
+  }
+  const base::DictValue tree =
+      SendCommand(*extension, 0, "browsingContext.getTree");
   const base::ListValue* contexts =
       tree.FindListByDottedPath("result.contexts");
   ASSERT_TRUE(contexts && contexts->size() == 1u) << tree;

@@ -4,9 +4,16 @@
 
 #include "chrome/browser/extensions/api/driver/driver_api_test_base.h"
 
+#include <stddef.h>
+
+#include <optional>
+#include <set>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/command_line.h"
+#include "base/compiler_specific.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/json/json_writer.h"
@@ -15,6 +22,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/test/run_until.h"
 #include "base/test/values_test_util.h"
+#include "base/values.h"
 #include "chrome/browser/extensions/api/driver/driver_connection_manager.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_switches.h"
@@ -44,6 +52,26 @@ namespace {
 
 // An extension page with the functions of `DriverApiTestBase::kScript`.
 constexpr char kPage[] = R"(<script src="script.js"></script>)";
+
+// Event name for BiDi browsing context creation notifications.
+constexpr char kContextCreatedEvent[] = "browsingContext.contextCreated";
+
+// Extracts non-empty `params.context` from a `browsingContext.contextCreated`
+// event, recording a test failure if `message` is not a valid event.
+std::optional<std::string_view> ExtractContextCreatedId(
+    const base::DictValue& message LIFETIME_BOUND) {
+  if (message.FindStr("method") != kContextCreatedEvent) {
+    ADD_FAILURE() << "Unexpected message: " << message;
+    return std::nullopt;
+  }
+  std::optional<std::string_view> event_context =
+      message.FindStrByDottedPath("params.context");
+  if (!event_context || event_context->empty()) {
+    ADD_FAILURE() << "Missing context in event: " << message;
+    return std::nullopt;
+  }
+  return event_context;
+}
 
 }  // namespace
 
@@ -395,16 +423,13 @@ base::DictValue DriverApiTestBase::SendCommand(const Extension& extension,
                                                int index,
                                                std::string_view method,
                                                std::string_view params) {
-  const int id = ++last_command_id_;
-  const std::string result =
-      Send(extension, index, Command(id, method, params));
-  if (result != "sent") {
-    ADD_FAILURE() << method << ": " << result;
+  std::optional<int> id = SendCommandAsync(extension, index, method, params);
+  if (!id) {
     return base::DictValue();
   }
   base::DictValue response =
       base::test::ParseJsonDict(TakeNext(extension, index));
-  EXPECT_EQ(response.FindInt("id"), id) << method << ": " << response;
+  EXPECT_EQ(response.FindInt("id"), *id) << method << ": " << response;
   return response;
 }
 
@@ -441,6 +466,53 @@ bool DriverApiTestBase::GrantContextAccess(const Extension& extension,
                                *base::WriteJson(params)));
 }
 
+bool DriverApiTestBase::WaitForContextCount(const Extension& extension,
+                                            int index,
+                                            std::string_view context,
+                                            size_t expected_count) {
+  const std::string queued = CountReceived(extension, index);
+  if (queued != "0") {
+    ADD_FAILURE() << "Unexpected queued messages before waiting: " << queued;
+    return false;
+  }
+
+  // Restricted sessions filter events by per-navigable ACL grants, so request
+  // a temporary read-only grant for `browsingContext.contextCreated` on
+  // `context` and revoke it after unsubscribing.
+  std::optional<std::string> grant_id =
+      GrantContextCreatedAccess(extension, index, context);
+  if (!grant_id) {
+    return false;
+  }
+
+  std::optional<std::string> subscription_id;
+  const bool waited = SubscribeAndWaitForContexts(
+      extension, index, context, expected_count, subscription_id);
+  if (!subscription_id) {
+    return false;
+  }
+
+  if (!UnsubscribeAndDrainContextEvents(extension, index, *subscription_id)) {
+    return false;
+  }
+
+  if (!RevokeAccess(extension, index, *grant_id)) {
+    return false;
+  }
+
+  if (!waited) {
+    return false;
+  }
+
+  const std::string remaining = CountReceived(extension, index);
+  if (remaining != "0") {
+    ADD_FAILURE() << "Unexpected queued messages after unsubscribe: "
+                  << remaining;
+    return false;
+  }
+  return true;
+}
+
 std::vector<uint64_t> DriverApiTestBase::GetConnectionIds() {
   DriverConnectionManager* manager =
       DriverConnectionManager::GetIfExists(profile());
@@ -472,6 +544,134 @@ content::RenderProcessHost* DriverApiTestBase::GetWorkerProcess(
     return nullptr;
   }
   return content::RenderProcessHost::FromID(workers[0].render_process_id);
+}
+
+std::optional<int> DriverApiTestBase::SendCommandAsync(
+    const Extension& extension,
+    int index,
+    std::string_view method,
+    std::string_view params) {
+  const int id = ++last_command_id_;
+  const std::string result =
+      Send(extension, index, Command(id, method, params));
+  if (result != "sent") {
+    ADD_FAILURE() << method << ": " << result;
+    return std::nullopt;
+  }
+  return id;
+}
+
+std::optional<std::string> DriverApiTestBase::GrantContextCreatedAccess(
+    const Extension& extension,
+    int index,
+    std::string_view context) {
+  base::DictValue grant;
+  grant.Set("context", context);
+  grant.Set("commands", base::ListValue());
+  grant.Set("events", base::ListValue().Append(kContextCreatedEvent));
+  base::DictValue params;
+  params.Set("grants", base::ListValue().Append(std::move(grant)));
+  const base::DictValue response = SendCommand(
+      extension, index, "goog:session.requestAccess", *base::WriteJson(params));
+  const base::ListValue* grants =
+      response.FindListByDottedPath("result.grants");
+  if (!Succeeded(response) || !grants || grants->size() != 1u ||
+      !(*grants)[0].is_dict()) {
+    ADD_FAILURE() << "Unexpected requestAccess response: " << response;
+    return std::nullopt;
+  }
+  std::optional<std::string_view> grant_id =
+      (*grants)[0].GetDict().FindStr("grant");
+  if (!grant_id || grant_id->empty()) {
+    ADD_FAILURE() << "Missing grant id in requestAccess response: " << response;
+    return std::nullopt;
+  }
+  return std::string(*grant_id);
+}
+
+bool DriverApiTestBase::RevokeAccess(const Extension& extension,
+                                     int index,
+                                     std::string_view grant_id) {
+  base::DictValue params;
+  params.Set("grants", base::ListValue().Append(grant_id));
+  const base::DictValue response = SendCommand(
+      extension, index, "goog:session.revokeAccess", *base::WriteJson(params));
+  if (!Succeeded(response)) {
+    ADD_FAILURE() << "Unexpected revokeAccess response: " << response;
+    return false;
+  }
+  return true;
+}
+
+bool DriverApiTestBase::SubscribeAndWaitForContexts(
+    const Extension& extension,
+    int index,
+    std::string_view context,
+    size_t expected_count,
+    std::optional<std::string>& subscription_id) {
+  subscription_id.reset();
+
+  base::DictValue params;
+  params.Set("events", base::ListValue().Append(kContextCreatedEvent));
+  params.Set("contexts", base::ListValue().Append(context));
+  std::optional<int> subscribe_id = SendCommandAsync(
+      extension, index, "session.subscribe", *base::WriteJson(params));
+  if (!subscribe_id) {
+    return false;
+  }
+
+  std::set<std::string> seen_contexts;
+  while (!subscription_id || seen_contexts.size() < expected_count) {
+    const base::DictValue message =
+        base::test::ParseJsonDict(TakeNext(extension, index));
+    if (std::optional<int> id = message.FindInt("id")) {
+      std::optional<std::string_view> subscription =
+          message.FindStrByDottedPath("result.subscription");
+      if (subscription_id || *id != *subscribe_id || !Succeeded(message) ||
+          !subscription || subscription->empty()) {
+        ADD_FAILURE() << "Unexpected subscribe response: " << message;
+        return false;
+      }
+      subscription_id.emplace(*subscription);
+      continue;
+    }
+    std::optional<std::string_view> event_context =
+        ExtractContextCreatedId(message);
+    if (!event_context) {
+      return false;
+    }
+    seen_contexts.emplace(*event_context);
+  }
+  return true;
+}
+
+bool DriverApiTestBase::UnsubscribeAndDrainContextEvents(
+    const Extension& extension,
+    int index,
+    std::string_view subscription_id) {
+  base::DictValue params;
+  params.Set("subscriptions", base::ListValue().Append(subscription_id));
+  std::optional<int> unsubscribe_id = SendCommandAsync(
+      extension, index, "session.unsubscribe", *base::WriteJson(params));
+  if (!unsubscribe_id) {
+    return false;
+  }
+
+  while (true) {
+    const base::DictValue message =
+        base::test::ParseJsonDict(TakeNext(extension, index));
+    if (std::optional<int> id = message.FindInt("id")) {
+      if (*id != *unsubscribe_id || !Succeeded(message)) {
+        ADD_FAILURE() << "Unexpected unsubscribe response: " << message;
+        return false;
+      }
+      return true;
+    }
+    if (message.FindStr("method") != kContextCreatedEvent) {
+      ADD_FAILURE() << "Unexpected message while unsubscribing: " << message;
+      return false;
+    }
+  }
 }
 
 DriverApiTest::DriverApiTest() {

@@ -183,6 +183,22 @@ class DriverApiTestBase : public ExtensionApiTest {
   bool GrantContextAccess(const Extension& extension,
                           int index,
                           std::string_view context);
+  // Waits until `context` (a top-level navigable) and its descendants on
+  // connection `index` have reported at least `expected_count` distinct
+  // contexts via `browsingContext.contextCreated`, then unsubscribes, revokes
+  // the temporary read-only `browsingContext.contextCreated` ACL grant, and
+  // verifies the port has no remaining queued messages.
+  //
+  // Preconditions: connection `index` must have no queued messages and no
+  // active event subscriptions (in particular, an existing
+  // `browsingContext.contextCreated` subscription covering `context` prevents
+  // the mapper from replaying already-known contexts). Only covers frames whose
+  // parent is already known when they attach (e.g., direct children of
+  // `context`), not OOPIFs nested inside an unrestored same-origin iframe.
+  [[nodiscard]] bool WaitForContextCount(const Extension& extension,
+                                         int index,
+                                         std::string_view context,
+                                         size_t expected_count);
 
   std::vector<uint64_t> GetConnectionIds();
   size_t GetConnectionCount();
@@ -193,6 +209,49 @@ class DriverApiTestBase : public ExtensionApiTest {
   int last_command_id_ = 0;
 
  private:
+  // Sends a BiDi command on connection `index` without waiting for its
+  // response, returning the assigned command ID or `std::nullopt` on send
+  // failure.
+  [[nodiscard]] std::optional<int> SendCommandAsync(
+      const Extension& extension,
+      int index,
+      std::string_view method,
+      std::string_view params = "{}");
+
+  // Requests a temporary read-only ACL grant for
+  // `browsingContext.contextCreated` on `context` over connection `index`,
+  // returning the grant ID or `std::nullopt` on failure.
+  [[nodiscard]] std::optional<std::string> GrantContextCreatedAccess(
+      const Extension& extension,
+      int index,
+      std::string_view context);
+
+  // Revokes `grant_id` on connection `index`.
+  [[nodiscard]] bool RevokeAccess(const Extension& extension,
+                                  int index,
+                                  std::string_view grant_id);
+
+  // Subscribes to `browsingContext.contextCreated` for `context` on connection
+  // `index` and waits for the subscription response and at least
+  // `expected_count` distinct contexts. Resets `subscription_id` on entry and
+  // populates it once the subscription response arrives, leaving it
+  // `std::nullopt` if the call fails before then and keeping it populated if
+  // waiting subsequently fails.
+  [[nodiscard]] bool SubscribeAndWaitForContexts(
+      const Extension& extension,
+      int index,
+      std::string_view context,
+      size_t expected_count,
+      std::optional<std::string>& subscription_id);
+
+  // Unsubscribes `subscription_id` on connection `index` and drains any
+  // in-flight `browsingContext.contextCreated` events until the unsubscribe
+  // response arrives.
+  [[nodiscard]] bool UnsubscribeAndDrainContextEvents(
+      const Extension& extension,
+      int index,
+      std::string_view subscription_id);
+
   std::vector<std::unique_ptr<TestExtensionDir>> extension_dirs_;
 };
 
