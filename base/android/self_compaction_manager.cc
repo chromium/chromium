@@ -24,6 +24,7 @@
 #include "base/task/thread_pool.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/trace_event/trace_event.h"
+#include "build/android_buildflags.h"
 
 namespace base::android {
 namespace {
@@ -71,8 +72,14 @@ constexpr base::ByteSize kMaxBytesPerCompactionTask = base::MiB(100);
 constexpr base::TimeDelta kDelayAfterPreFreezeTasks = base::Seconds(30);
 
 // Fraction of compactions for which /proc/self/smaps_rollup snapshots are
-// collected.
-constexpr double kSmapsMetricsSampleRate = 0.01;
+// collected. Desktop Android has far fewer users than mobile Android, so
+// collect them for every compaction there to get enough samples.
+constexpr double kSmapsMetricsSampleRate =
+#if BUILDFLAG(IS_DESKTOP_ANDROID)
+    1.0;
+#else
+    0.01;
+#endif
 
 }  // namespace
 

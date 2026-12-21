@@ -1405,6 +1405,7 @@ _base = {
       ":virtual_document_path_jni",
       "//base/android/linker:ashmem",
       "//base/version_info/android:version_constants_bridge_jni",
+      "//build:android_buildflags",
       "//third_party/cpu_features:ndk_compat",
     ]
 
