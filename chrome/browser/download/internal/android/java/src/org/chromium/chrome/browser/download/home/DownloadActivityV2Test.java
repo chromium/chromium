@@ -533,31 +533,22 @@ public class DownloadActivityV2Test {
 
     @Test
     @MediumTest
-    @DisabledTest(message = "crbug.com/427410747")
-    @DisableIf.Device(DeviceFormFactor.DESKTOP_FREEFORM) // crbug.com/479879586
     public void testDeleteDangerousUsingSelection() throws Exception {
         ThreadUtils.runOnUiThreadBlocking(() -> setUpUi());
 
         // Add a dangerous item.
         setUpDangerousItem();
+        ViewFinder.waitForView(sActivity, withText("dangerous"));
+        RecyclerViewTestUtils.waitForStableRecyclerView(
+                (RecyclerView) mDownloadCoordinator.getListViewForTesting());
+
         // Long-press the dangerous item to select it.
-        onView(withText("dangerous"))
-                .check(matches(isDisplayed()))
-                .perform(ViewActions.longClick());
+        ViewFinder.waitForView(sActivity, withText("dangerous")).longPress();
 
         // Delete using the icon on the toolbar.
-        PostTask.runOrPostTask(
-                TaskTraits.UI_DEFAULT,
-                () -> {
-                    DownloadHomeToolbar toolbar = sActivity.findViewById(R.id.download_toolbar);
-                    toolbar.getMenu()
-                            .performIdentifierAction(R.id.selection_mode_delete_menu_id, 0);
-                });
+        ViewFinder.waitForView(sActivity, withId(R.id.selection_mode_delete_menu_id)).click();
 
-        CriteriaHelper.pollInstrumentationThread(
-                () -> {
-                    onView(withText("dangerous")).check(doesNotExist());
-                });
+        ViewFinder.waitForNoView(withText("dangerous"));
     }
 
     @Test
