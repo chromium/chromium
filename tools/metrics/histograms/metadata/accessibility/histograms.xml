@@ -3633,6 +3633,22 @@ recorded in the same way, even if they fit the naming pattern. -->
   </summary>
 </histogram>
 
+<histogram name="Accessibility.ReadAnything.ImmersivePrintInitiated"
+    enum="BooleanHit" expires_after="2027-06-01">
+  <owner>eitang@google.com</owner>
+  <owner>komo-eng@google.com</owner>
+  <owner>chrome-irm-devs@google.com</owner>
+  <summary>
+    Records true once each time printing is initiated from Immersive Reading
+    Mode on desktop, regardless of entry point (print shortcut, app menu, or
+    right-click menu). Recorded when printing starts, before Print Preview
+    completes and before ChromeOS DLP or enterprise content-analysis
+    restrictions are evaluated, so cancelled or policy-blocked print attempts
+    are included. Not recorded for side-panel Reading Mode or regular tab
+    prints.
+  </summary>
+</histogram>
+
 <histogram name="Accessibility.ReadAnything.LetterSpacing"
     enum="ReadAnythingLetterSpacing" expires_after="2027-06-01">
   <owner>lwinston@google.com</owner>

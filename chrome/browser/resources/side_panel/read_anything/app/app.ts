@@ -205,6 +205,12 @@ export class AppElement extends AppElementBase implements SpeechListener,
   // Coalesces text location updates (e.g. from many image decodes) to at most
   // one per animation frame.
   private textLocationsAnimationFrameHandle_: number|null = null;
+  // Records a UMA sample when printing starts from the immersive overlay.
+  private onBeforePrint_ = () => {
+    if (this.isImmersiveMode()) {
+      this.logger_.logImmersivePrintInitiated();
+    }
+  };
 
   // Current user settings, mirrored from the browser proxies by
   // syncSettings_() and passed down to the toolbar.
@@ -257,6 +263,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
     setTimeout(() => this.visualBrowserProxy_.shouldShowUi(), 0);
     this.styleUpdater_.setMaxLineWidth();
     window.addEventListener('resize', this.onWindowResize_.bind(this));
+    window.addEventListener('beforeprint', this.onBeforePrint_);
     this.$.containerScroller.addEventListener('mousemove', mouseEvent => {
       this.lineFocusController_.onMouseMove(mouseEvent.clientY);
     });
@@ -371,6 +378,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
     this.aiPlaybackController_.removeListener(this);
     this.cancelRenderedTextBlocksAnimationFrame_();
     this.cancelTextLocationsAnimationFrame_();
+    window.removeEventListener('beforeprint', this.onBeforePrint_);
   }
 
   override updated(changedProperties: PropertyValues<this>) {

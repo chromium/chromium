@@ -275,6 +275,10 @@ export class ReadAnythingLogger {
     this.metrics.recordLineFocusToggled(enabled);
   }
 
+  logImmersivePrintInitiated() {
+    this.metrics.recordBoolean(UmaName.IMMERSIVE_PRINT_INITIATED, true);
+  }
+
   logLinkStatusCount(status: LinkStatus, count: number) {
     const umaName =
         `Accessibility.ReadAnything.Readability.PageLinks${status}Count`;

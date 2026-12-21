@@ -1174,5 +1174,24 @@ suite('AppContent', () => {
           visualBrowserProxy.setIsShown.callListeners(true);
           assertGT(metrics.getCallCount('recordCount'), 0);
         });
+
+    test('beforeprint records print metric only in immersive mode', () => {
+      metrics.reset();
+
+      visualBrowserProxy.onWebUiOwnerReceived.callListeners(
+          ReadAnythingWebUiOwner.kSidePanel);
+      window.dispatchEvent(new Event('beforeprint'));
+      assertEquals(0, metrics.getCallCount('recordBoolean'));
+
+      visualBrowserProxy.onWebUiOwnerReceived.callListeners(
+          ReadAnythingWebUiOwner.kImmersiveOverlay);
+      window.dispatchEvent(new Event('beforeprint'));
+      assertEquals(1, metrics.getCallCount('recordBoolean'));
+      const booleanCalls = metrics.getArgs('recordBoolean');
+      assertEquals(
+          'Accessibility.ReadAnything.ImmersivePrintInitiated',
+          booleanCalls[0][0]);
+      assertEquals(true, booleanCalls[0][1]);
+    });
   });
 });

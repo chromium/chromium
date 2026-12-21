@@ -11,6 +11,8 @@ export enum UmaName {
       'Accessibility.ReadAnything.DistilledPageStructure.HeadingToParagraphRatio',
   HIGHLIGHT_GRANULARITY =
       'Accessibility.ReadAnything.ReadAloud.HighlightGranularity',
+  IMMERSIVE_PRINT_INITIATED =
+      'Accessibility.ReadAnything.ImmersivePrintInitiated',
   LANGUAGE = 'Accessibility.ReadAnything.ReadAloud.Language',
   LINE_FOCUS_TOGGLE = 'Accessibility.ReadAnything.LineFocusKeyboardToggle',
   NEW_PAGE = 'Accessibility.ReadAnything.NewPage',

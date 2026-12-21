@@ -19,6 +19,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
@@ -85,7 +86,6 @@
 #include "ui/views/widget/widget.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
-#include "base/test/metrics/histogram_tester.h"
 #include "chrome/browser/ash/policy/dlp/dlp_content_restriction_set.h"
 #include "chrome/browser/ash/policy/dlp/dlp_rules_manager.h"
 #include "chrome/browser/ash/policy/dlp/test/dlp_content_manager_test_helper.h"
@@ -1022,6 +1022,77 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingPrintingBrowserTest,
               testing::Not(testing::IsEmpty()));
 }
 #endif  // BUILDFLAG(ENTERPRISE_WATERMARK)
+
+// Printing IRM records the metric once per print; changing a Print Preview
+// setting or printing the regular tab does not record additional samples.
+IN_PROC_BROWSER_TEST_F(ReadAnythingPrintingBrowserTest,
+                       RecordsPrintInitiatedMetricOncePerIrmPrint) {
+  base::HistogramTester histogram_tester;
+  static constexpr char kHistogram[] =
+      "Accessibility.ReadAnything.ImmersivePrintInitiated";
+
+  NavigateToArticle();
+  content::WebContents* irm_contents = OpenIRM();
+  ASSERT_TRUE(irm_contents);
+  WaitForDistillation(irm_contents);
+
+  content::WebContents* preview_dialog = nullptr;
+  {
+    printing::TestPrintPreviewObserver observer(/*wait_for_loaded=*/true);
+    chrome::ExecuteCommand(browser(), IDC_PRINT);
+    preview_dialog = observer.WaitUntilPreviewIsReadyAndReturnPreviewDialog();
+  }
+  ASSERT_TRUE(preview_dialog);
+  ASSERT_EQ(irm_contents,
+            printing::PrintPreviewDialogController::GetInstance()->GetInitiator(
+                preview_dialog));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return histogram_tester.GetBucketCount(kHistogram, true) >= 1; }));
+  histogram_tester.ExpectUniqueSample(kHistogram, true, 1);
+
+  // Changing layout forces Print Preview to re-render in the initiator
+  // renderer, which must not record another sample.
+  {
+    printing::TestPrintPreviewObserver observer(/*wait_for_loaded=*/false);
+    ASSERT_TRUE(content::ExecJs(
+        preview_dialog,
+        "document.getElementsByTagName('print-preview-app')[0]"
+        ".shadowRoot.querySelector('#sidebar')"
+        ".shadowRoot.querySelector('print-preview-layout-settings')"
+        ".setSetting('layout', true);"));
+    observer.WaitUntilPreviewIsReady();
+    EXPECT_GT(observer.rendered_page_count(), 0u);
+  }
+  histogram_tester.ExpectUniqueSample(kHistogram, true, 1);
+
+  {
+    content::WebContentsDestroyedWatcher preview_watcher(preview_dialog);
+    auto* dialog_manager =
+        web_modal::WebContentsModalDialogManager::FromWebContents(irm_contents);
+    ASSERT_TRUE(dialog_manager);
+    dialog_manager->CloseAllDialogs();
+    preview_watcher.Wait();
+  }
+  {
+    printing::TestPrintPreviewObserver observer(/*wait_for_loaded=*/false);
+    chrome::ExecuteCommand(browser(), IDC_PRINT);
+    preview_dialog = observer.WaitUntilPreviewIsReadyAndReturnPreviewDialog();
+  }
+  ASSERT_TRUE(preview_dialog);
+  ASSERT_EQ(irm_contents,
+            printing::PrintPreviewDialogController::GetInstance()->GetInitiator(
+                preview_dialog));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return histogram_tester.GetBucketCount(kHistogram, true) >= 2; }));
+  histogram_tester.ExpectUniqueSample(kHistogram, true, 2);
+
+  content::WebContentsDestroyedWatcher watcher(preview_dialog);
+  read_anything::ReadAnythingEntryPointController::ToggleUI(
+      browser(), read_anything::mojom::ReadAnythingOpenTrigger::kOmniboxChip);
+  watcher.Wait();
+  PrintAndExpectPreviewForTab(GetActiveTab(), irm_contents);
+  histogram_tester.ExpectUniqueSample(kHistogram, true, 2);
+}
 
 // On Mac, Cmd+P goes through the main menu, not the browser's shortcuts.
 #if !BUILDFLAG(IS_MAC)
