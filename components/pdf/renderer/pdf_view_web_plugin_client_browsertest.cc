@@ -11,13 +11,10 @@
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
-#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/self_deleting.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
-#include "base/task/single_thread_task_runner.h"
-#include "base/test/run_until.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
 #include "content/public/renderer/content_renderer_client.h"
@@ -153,13 +150,6 @@ class PdfViewWebPluginClientTest : public content::RenderViewTest {
     return client;
   }
 
-  void FlushMainThreadTasks() {
-    base::RunLoop run_loop;
-    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, run_loop.QuitClosure());
-    run_loop.Run();
-  }
-
   void LoadPlugin(std::string_view html,
                   base::OnceClosure on_destroy = base::DoNothing()) {
     renderer_client_->SetNextPlugin(client_->GetWeakPtr(),
@@ -199,7 +189,7 @@ TEST_F(PdfViewWebPluginClientTest, PostMessageWithNoContainerDoesNotCrash) {
   base::DictValue message;
   message.Set("type", "printPreviewLoaded");
   client_->PostMessage(std::move(message));
-  FlushMainThreadTasks();
+  base::RunLoop().RunUntilIdle();
 }
 
 // Verifies that PostMessage() does not crash after SetPluginContainer() has
@@ -211,7 +201,7 @@ TEST_F(PdfViewWebPluginClientTest,
   base::DictValue message;
   message.Set("type", "printPreviewLoaded");
   client_->PostMessage(std::move(message));
-  FlushMainThreadTasks();
+  base::RunLoop().RunUntilIdle();
 }
 
 TEST_F(PdfViewWebPluginClientTest, TextSelectionChangedDefersLayout) {
@@ -263,12 +253,11 @@ TEST_F(PdfViewWebPluginClientTest, PostMessageDefersDeliveryAndPreservesOrder) {
       ExecuteJavaScriptAndReturnIntValue(u"window.received.length", &count));
   EXPECT_EQ(0, count);
 
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    int current_count = -1;
-    return ExecuteJavaScriptAndReturnIntValue(u"window.received.length",
-                                              &current_count) &&
-           current_count == 2;
-  }));
+  base::RunLoop().RunUntilIdle();
+
+  ASSERT_TRUE(
+      ExecuteJavaScriptAndReturnIntValue(u"window.received.length", &count));
+  EXPECT_EQ(2, count);
 
   int ordered = 0;
   ASSERT_TRUE(ExecuteJavaScriptAndReturnIntValue(
@@ -283,7 +272,7 @@ TEST_F(PdfViewWebPluginClientTest,
   client_->PostMessage(base::DictValue().Set("type", "formFocusChange"));
   client_.reset();
 
-  FlushMainThreadTasks();
+  base::RunLoop().RunUntilIdle();
 }
 
 TEST_F(PdfViewWebPluginClientTest,
@@ -310,7 +299,7 @@ TEST_F(PdfViewWebPluginClientTest,
   EXPECT_TRUE(destroyed.IsReady());
   EXPECT_EQ(nullptr, client_->PluginContainer());
 
-  FlushMainThreadTasks();
+  base::RunLoop().RunUntilIdle();
 
   int received = -1;
   ASSERT_TRUE(
