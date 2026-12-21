@@ -34,11 +34,6 @@ void BluetoothLowEnergyDiscoveryManagerMac::TryStartDiscovery() {
     return;
   }
 
-  if (!pending_) {
-    DVLOG(1) << "TryStartDiscovery !pending_";
-    return;
-  }
-
   if (!central_manager_) {
     DVLOG(1) << "TryStartDiscovery !central_manager_";
     return;
@@ -46,6 +41,16 @@ void BluetoothLowEnergyDiscoveryManagerMac::TryStartDiscovery() {
 
   if ([central_manager_ state] != CBManagerStatePoweredOn) {
     DVLOG(1) << "TryStartDiscovery != CBManagerStatePoweredOn";
+    // CoreBluetooth stops active scans when the central manager leaves the
+    // powered-on state (e.g., during system sleep or a Bluetooth reset). Mark
+    // the scan as pending so it is restarted once the state returns to
+    // CBManagerStatePoweredOn.
+    pending_ = true;
+    return;
+  }
+
+  if (!pending_) {
+    DVLOG(1) << "TryStartDiscovery !pending_";
     return;
   }
 
@@ -76,10 +81,12 @@ void BluetoothLowEnergyDiscoveryManagerMac::TryStartDiscovery() {
 
 void BluetoothLowEnergyDiscoveryManagerMac::StopDiscovery() {
   DVLOG(1) << "StopDiscovery";
-  if (discovering_ && !pending_) {
+  if (discovering_ && !pending_ &&
+      [central_manager_ state] == CBManagerStatePoweredOn) {
     [central_manager_ stopScan];
   }
   discovering_ = false;
+  pending_ = false;
 }
 
 void BluetoothLowEnergyDiscoveryManagerMac::SetCentralManager(

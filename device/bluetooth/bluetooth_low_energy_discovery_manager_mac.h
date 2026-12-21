@@ -81,11 +81,11 @@ class BluetoothLowEnergyDiscoveryManagerMac {
   CBCentralManager* central_manager_ = nil;
 
   // Discovery has been initiated by calling the API StartDiscovery().
-  bool discovering_;
+  bool discovering_ = false;
 
   // A discovery has been initiated but has not started yet because it's
   // waiting for Bluetooth to turn on.
-  bool pending_;
+  bool pending_ = false;
 
   // List of service UUIDs to scan.
   BluetoothDevice::UUIDList services_uuids_;

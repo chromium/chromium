@@ -469,6 +469,96 @@ TEST_F(BluetoothLowEnergyAdapterAppleTest,
   EXPECT_EQ(1, [mock_central_manager_ stopScanCallCount]);
 }
 
+TEST_F(BluetoothLowEnergyAdapterAppleTest,
+       RestartDiscoveryAfterCentralManagerPowerCycle) {
+  ASSERT_TRUE(SetMockCentralManager(CBManagerStatePoweredOn));
+  auto filter =
+      std::make_unique<BluetoothDiscoveryFilter>(BLUETOOTH_TRANSPORT_LE);
+  BluetoothDiscoveryFilter::DeviceInfoFilter device_filter;
+  device_filter.uuids.insert(BluetoothUUID("fff9"));
+  filter->AddDeviceFilter(device_filter);
+  StartDiscoveryWithFilter(std::move(filter));
+
+  EXPECT_EQ(1, callback_count_);
+  EXPECT_EQ(0, error_callback_count_);
+  EXPECT_TRUE(adapter_low_energy_->IsDiscovering());
+  EXPECT_EQ(1, mock_central_manager_.scanForPeripheralsCallCount);
+  NSArray* expected_uuids = @[ [CBUUID UUIDWithString:@"fff9"] ];
+  EXPECT_TRUE([mock_central_manager_.scanForPeripheralsServiceUUIDs
+      isEqualToArray:expected_uuids]);
+
+  // Simulate macOS sleep or Bluetooth power-off stopping the active scan.
+  CBCentralManager* central_manager =
+      static_cast<CBCentralManager*>(mock_central_manager_);
+  mock_central_manager_.state = CBManagerStatePoweredOff;
+  [mock_central_manager_.delegate centralManagerDidUpdateState:central_manager];
+  EXPECT_EQ(1, mock_central_manager_.scanForPeripheralsCallCount);
+
+  // When the central manager returns to PoweredOn, the active discovery
+  // session should automatically restart scanning with the same service UUIDs.
+  mock_central_manager_.state = CBManagerStatePoweredOn;
+  [mock_central_manager_.delegate centralManagerDidUpdateState:central_manager];
+  EXPECT_TRUE(adapter_low_energy_->IsDiscovering());
+  EXPECT_EQ(2, mock_central_manager_.scanForPeripheralsCallCount);
+  EXPECT_TRUE([mock_central_manager_.scanForPeripheralsServiceUUIDs
+      isEqualToArray:expected_uuids]);
+}
+
+TEST_F(BluetoothLowEnergyAdapterAppleTest,
+       StopDiscoveryWhileCentralManagerPoweredOffDoesNotCallStopScan) {
+  ASSERT_TRUE(SetMockCentralManager(CBManagerStatePoweredOn));
+  StartDiscoveryWithFilter(
+      std::make_unique<BluetoothDiscoveryFilter>(BLUETOOTH_TRANSPORT_LE));
+  EXPECT_EQ(1, mock_central_manager_.scanForPeripheralsCallCount);
+  EXPECT_EQ(0, mock_central_manager_.stopScanCallCount);
+
+  CBCentralManager* central_manager =
+      static_cast<CBCentralManager*>(mock_central_manager_);
+  mock_central_manager_.state = CBManagerStatePoweredOff;
+  [mock_central_manager_.delegate centralManagerDidUpdateState:central_manager];
+
+  active_sessions_[0]->Stop(
+      base::BindOnce(&BluetoothLowEnergyAdapterAppleTest::Callback,
+                     base::Unretained(this)),
+      base::BindOnce(&BluetoothLowEnergyAdapterAppleTest::ErrorCallback,
+                     base::Unretained(this)));
+  ui_task_runner_->RunPendingTasks();
+  EXPECT_EQ(2, callback_count_);
+  EXPECT_EQ(0, error_callback_count_);
+  EXPECT_FALSE(adapter_low_energy_->IsDiscovering());
+  EXPECT_EQ(0, mock_central_manager_.stopScanCallCount);
+
+  // Powering back on after stopping discovery must not restart scanning.
+  mock_central_manager_.state = CBManagerStatePoweredOn;
+  [mock_central_manager_.delegate centralManagerDidUpdateState:central_manager];
+  EXPECT_FALSE(adapter_low_energy_->IsDiscovering());
+  EXPECT_EQ(1, mock_central_manager_.scanForPeripheralsCallCount);
+}
+
+TEST_F(BluetoothLowEnergyAdapterAppleTest,
+       StopDiscoveryWhilePoweredOffBeforeStateCallbackDoesNotCallStopScan) {
+  ASSERT_TRUE(SetMockCentralManager(CBManagerStatePoweredOn));
+  StartDiscoveryWithFilter(
+      std::make_unique<BluetoothDiscoveryFilter>(BLUETOOTH_TRANSPORT_LE));
+  EXPECT_EQ(1, mock_central_manager_.scanForPeripheralsCallCount);
+  EXPECT_EQ(0, mock_central_manager_.stopScanCallCount);
+
+  // Transition state away from PoweredOn without invoking
+  // centralManagerDidUpdateState:, so discovery is not yet marked pending.
+  mock_central_manager_.state = CBManagerStatePoweredOff;
+
+  active_sessions_[0]->Stop(
+      base::BindOnce(&BluetoothLowEnergyAdapterAppleTest::Callback,
+                     base::Unretained(this)),
+      base::BindOnce(&BluetoothLowEnergyAdapterAppleTest::ErrorCallback,
+                     base::Unretained(this)));
+  ui_task_runner_->RunPendingTasks();
+  EXPECT_EQ(2, callback_count_);
+  EXPECT_EQ(0, error_callback_count_);
+  EXPECT_FALSE(adapter_low_energy_->IsDiscovering());
+  EXPECT_EQ(0, mock_central_manager_.stopScanCallCount);
+}
+
 TEST_F(BluetoothLowEnergyAdapterAppleTest, CheckGetPeripheralHashAddress) {
   if (!SetMockCentralManager(CBManagerStatePoweredOn)) {
     return;
