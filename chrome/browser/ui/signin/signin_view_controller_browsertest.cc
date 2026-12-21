@@ -1422,6 +1422,60 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerCrossDeviceSigninBrowserTest,
   waiter.Wait();
 }
 
+// Verifies that showing the cross-device sign-in QR bubble from the
+// OtherDeviceTabsMenu entry point displays the expected title and description.
+IN_PROC_BROWSER_TEST_F(
+    SigninViewControllerCrossDeviceSigninBrowserTest,
+    ShowCrossDeviceSigninQrBubble_OtherDeviceTabsMenuEntryPoint) {
+  SetPrimaryAccount();
+
+  views::AnyWidgetObserver observer(views::test::AnyWidgetTestPasskey{});
+  base::test::TestFuture<views::Widget*> widget_future;
+  observer.set_shown_callback(widget_future.GetRepeatingCallback());
+
+  base::MockCallback<base::OnceClosure> closing_callback;
+  EXPECT_CALL(closing_callback, Run()).Times(1);
+
+  SigninViewController::From(browser())->ShowCrossDeviceSigninQrBubble(
+      GURL("https://www.google.com/chrome/go-mobile"), closing_callback.Get(),
+      CrossDeviceSigninPromoEntryPoint::kOtherDeviceTabsMenu);
+
+  views::Widget* bubble_widget = widget_future.Get();
+  ASSERT_TRUE(bubble_widget);
+
+  views::WidgetDelegate* delegate = bubble_widget->widget_delegate();
+  ASSERT_TRUE(delegate);
+  EXPECT_EQ(
+      delegate->GetWindowTitle(),
+      l10n_util::GetStringUTF16(IDS_QR_CODE_BUBBLE_OTHER_DEVICE_TABS_TITLE));
+
+  views::WebView* web_view = views::AsViewClass<views::WebView>(
+      views::ElementTrackerViews::GetInstance()->GetUniqueView(
+          kCrossDeviceSigninQrBubbleWebViewElementId,
+          views::ElementTrackerViews::GetContextForWidget(bubble_widget)));
+  ASSERT_TRUE(web_view);
+
+  content::WebContents* web_contents = web_view->GetWebContents();
+  ASSERT_TRUE(web_contents);
+  if (web_contents->IsLoading()) {
+    content::WaitForLoadStop(web_contents);
+  }
+
+  EXPECT_EQ(
+      content::EvalJs(web_contents, "document.title"),
+      l10n_util::GetStringUTF8(IDS_QR_CODE_BUBBLE_OTHER_DEVICE_TABS_TITLE));
+  EXPECT_EQ(
+      content::EvalJs(
+          web_contents,
+          "document.querySelector('cross-device-signin-qr-bubble-app')"
+          ".shadowRoot.querySelector('#subtitle').textContent.trim()"),
+      l10n_util::GetStringUTF8(IDS_QR_CODE_BUBBLE_OTHER_DEVICE_TABS_SUBTITLE));
+
+  views::test::WidgetDestroyedWaiter waiter(bubble_widget);
+  SigninViewController::From(browser())->CloseBubbleSignin();
+  waiter.Wait();
+}
+
 IN_PROC_BROWSER_TEST_F(SigninViewControllerCrossDeviceSigninBrowserTest,
                        ClosesOnSignOut) {
   AccountInfo account_info = SetPrimaryAccount();

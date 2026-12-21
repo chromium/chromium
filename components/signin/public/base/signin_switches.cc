@@ -213,7 +213,16 @@ const base::FeatureParam<std::string> kCrossDeviceSigninFromDesktopUrl{
     "https://www.google.com/chrome/go-mobile?entry_point_id=1&email=$1"};
 const base::FeatureParam<bool> kCrossDeviceSigninFromDesktopNewBadge{
     &kCrossDeviceSigninFromDesktop, "show_new_badge", true};
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+bool IsCrossDeviceSigninFromDesktopEnabled() {
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  return base::FeatureList::IsEnabled(kCrossDeviceSigninFromDesktop);
+#else
+  return false;
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+}
 
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 BASE_FEATURE(kCrossDeviceSigninFromDesktopFollowup,
              base::FEATURE_DISABLED_BY_DEFAULT);
 const base::FeatureParam<bool> kCrossDeviceSigninFromDesktopWhatsNew{

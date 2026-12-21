@@ -220,7 +220,12 @@ extern const base::FeatureParam<std::string> kCrossDeviceSigninFromDesktopUrl;
 // Param to control if the "New" badge should be shown.
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const base::FeatureParam<bool> kCrossDeviceSigninFromDesktopNewBadge;
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+// Returns true if the cross-device sign-in from desktop feature is enabled.
+COMPONENT_EXPORT(SIGNIN_SWITCHES)
+bool IsCrossDeviceSigninFromDesktopEnabled();
 
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 // Feature flag to enable follow-up entry points for the cross-device sign-in
 // promo.
 COMPONENT_EXPORT(SIGNIN_SWITCHES)

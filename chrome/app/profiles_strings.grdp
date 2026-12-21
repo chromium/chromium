@@ -1372,4 +1372,10 @@
     <message name="IDS_QR_CODE_BUBBLE_SIGNIN_ON_PHONE_TITLE_PASSWORDS" desc="Title of the cross-device sign-in QR Code bubble shown right after saving a password.">
       Get passwords on your phone
     </message>
+    <message name="IDS_QR_CODE_BUBBLE_OTHER_DEVICE_TABS_TITLE" desc="Title of the QR Code bubble shown from the 'Other device tabs' menu for the user to sign in on their phone.">
+      See tabs from other devices
+    </message>
+    <message name="IDS_QR_CODE_BUBBLE_OTHER_DEVICE_TABS_SUBTITLE" desc="Subtitle of the QR Code bubble shown from the 'Other device tabs' menu, prompting the user to sign in and sync history and tabs on their phone.">
+      Sign in with the same account and sync your history and tabs
+    </message>
 </grit-part>

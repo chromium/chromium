@@ -152,6 +152,8 @@ int GetBubbleSubtitleResourceId(CrossDeviceSigninPromoEntryPoint entry_point) {
     case CrossDeviceSigninPromoEntryPoint::kWhatsNewPage:
     case CrossDeviceSigninPromoEntryPoint::kForeignTabs:
       return IDS_QR_CODE_BUBBLE_SIGNIN_ON_PHONE_SUBTITLE;
+    case CrossDeviceSigninPromoEntryPoint::kOtherDeviceTabsMenu:
+      return IDS_QR_CODE_BUBBLE_OTHER_DEVICE_TABS_SUBTITLE;
     case CrossDeviceSigninPromoEntryPoint::kSendTabToSelf:
       return IDS_SEND_TAB_TO_SELF_NO_TARGET_DEVICE_BODY_QR;
     case CrossDeviceSigninPromoEntryPoint::kBookmarkSave:
@@ -209,6 +211,8 @@ int CrossDeviceSigninQrBubbleUI::GetTitleResourceId(
     case CrossDeviceSigninPromoEntryPoint::kWhatsNewPage:
     case CrossDeviceSigninPromoEntryPoint::kForeignTabs:
       return IDS_QR_CODE_BUBBLE_SIGNIN_ON_PHONE_TITLE;
+    case CrossDeviceSigninPromoEntryPoint::kOtherDeviceTabsMenu:
+      return IDS_QR_CODE_BUBBLE_OTHER_DEVICE_TABS_TITLE;
     case CrossDeviceSigninPromoEntryPoint::kBookmarkSave:
       return IDS_QR_CODE_BUBBLE_SIGNIN_ON_PHONE_TITLE_BOOKMARKS;
     case CrossDeviceSigninPromoEntryPoint::kPasswordSave:

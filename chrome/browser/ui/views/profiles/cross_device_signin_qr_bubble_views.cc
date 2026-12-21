@@ -76,6 +76,7 @@ constexpr std::optional<OmniboxAnchorConfig> GetOmniboxAnchorConfig(
     case CrossDeviceSigninPromoEntryPoint::kSendTabToSelf:
     case CrossDeviceSigninPromoEntryPoint::kWhatsNewPage:
     case CrossDeviceSigninPromoEntryPoint::kForeignTabs:
+    case CrossDeviceSigninPromoEntryPoint::kOtherDeviceTabsMenu:
       return std::nullopt;
     case CrossDeviceSigninPromoEntryPoint::kBookmarkSave:
       return OmniboxAnchorConfig{
