@@ -613,6 +613,10 @@ BOOL IsAllSelected(NSUInteger selected_unread_count,
   }
 }
 
+- (void)copyItemURL:(id<ReadingListListItem>)item {
+  [self.dataSource copyItemURL:item];
+}
+
 #pragma mark - ReadingListToolbarButtonCommands
 
 - (void)dismissButtonTapped {

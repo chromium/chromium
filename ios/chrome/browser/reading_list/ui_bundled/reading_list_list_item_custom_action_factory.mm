@@ -8,10 +8,8 @@
 #import "ios/chrome/browser/reading_list/ui_bundled/reading_list_list_item.h"
 #import "ios/chrome/browser/reading_list/ui_bundled/reading_list_list_item_accessibility_delegate.h"
 #import "ios/chrome/browser/reading_list/ui_bundled/reading_list_list_item_factory_delegate.h"
-#import "ios/chrome/browser/shared/ui/util/pasteboard_util.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/l10n/l10n_util.h"
-#import "url/gurl.h"
 
 #pragma mark - ReadingListCustomAction
 
@@ -98,11 +96,13 @@
     [customActions addObject:openInNewIncognitoTabAction];
   }
 
-  ReadingListCustomAction* copyURLAction = [[ReadingListCustomAction alloc]
-      initWithName:l10n_util::GetNSString(IDS_IOS_CONTENT_CONTEXT_COPY)
-            target:self
-          selector:@selector(copyURL:)
-              item:item];
+  __weak __typeof(self) weakSelf = self;
+  UIAccessibilityCustomAction* copyURLAction =
+      [[UIAccessibilityCustomAction alloc]
+           initWithName:l10n_util::GetNSString(IDS_IOS_CONTENT_CONTEXT_COPY)
+          actionHandler:^BOOL(UIAccessibilityCustomAction* action) {
+            return [weakSelf copyURLForItem:item];
+          }];
   [customActions addObject:copyURLAction];
 
 
@@ -153,8 +153,16 @@
   return YES;
 }
 
-- (BOOL)copyURL:(ReadingListCustomAction*)action {
-  StoreURLInPasteboard(action.item.entryURL);
+#pragma mark - Private
+
+// Copies `item`'s URL via the accessibility delegate.
+- (BOOL)copyURLForItem:(id<ReadingListListItem>)item {
+  id<ReadingListListItemAccessibilityDelegate> accessibilityDelegate =
+      self.accessibilityDelegate;
+  if (!accessibilityDelegate) {
+    return NO;
+  }
+  [accessibilityDelegate copyItemURL:item];
   return YES;
 }
 

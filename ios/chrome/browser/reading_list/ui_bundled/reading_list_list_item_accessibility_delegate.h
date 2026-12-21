@@ -25,6 +25,8 @@
 - (void)markItemUnread:(id<ReadingListListItem>)item;
 - (void)remindItem:(id<ReadingListListItem>)item;
 - (void)deleteItem:(id<ReadingListListItem>)item;
+// Called when the user activates the copy URL accessibility action for `item`.
+- (void)copyItemURL:(id<ReadingListListItem>)item;
 
 @end
 

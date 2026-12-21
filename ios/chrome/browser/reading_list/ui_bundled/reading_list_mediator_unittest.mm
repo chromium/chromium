@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/reading_list/ui_bundled/reading_list_mediator.h"
 
 #import <memory>
+#import <optional>
 
 #import "base/strings/sys_string_conversions.h"
 #import "base/task/sequenced_task_runner.h"
@@ -22,6 +23,8 @@
 #import "ios/chrome/browser/reading_list/ui_bundled/reading_list_list_item_custom_action_factory.h"
 #import "ios/chrome/browser/reading_list/ui_bundled/reading_list_list_item_factory.h"
 #import "ios/chrome/browser/reading_list/ui_bundled/reading_list_table_view_item.h"
+#import "ios/chrome/browser/shared/model/pasteboard/fake_pasteboard.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/web/public/test/web_task_environment.h"
@@ -34,6 +37,10 @@
 using testing::_;
 
 namespace reading_list {
+
+namespace {
+constexpr char kTestCopyURL[] = "https://example.test/";
+}  // namespace
 
 // ReadingListMediatorTest is parameterized on this enum to test both
 // FaviconAttributesProvider and FaviconLoader.
@@ -84,11 +91,14 @@ class ReadingListMediatorTest
                               /*creation_time=*/std::nullopt);
     model_->SetReadStatusIfExists(GURL("http://chromium.org/read2"), true);
 
+    pasteboard_service_.emplace(/*is_off_the_record=*/false,
+                                fake_pasteboard_.Callback());
     mediator_ = [[ReadingListMediator alloc]
-          initWithModel:model_.get()
-            syncService:sync_service_.get()
-          faviconLoader:&favicon_loader_
-        listItemFactory:[[ReadingListListItemFactory alloc] init]];
+            initWithModel:model_.get()
+              syncService:sync_service_.get()
+            faviconLoader:&favicon_loader_
+          listItemFactory:[[ReadingListListItemFactory alloc] init]
+        pasteboardService:&*pasteboard_service_];
   }
 
   ~ReadingListMediatorTest() { [mediator_ disconnect]; }
@@ -100,6 +110,8 @@ class ReadingListMediatorTest
   web::WebTaskEnvironment task_environment_;
   std::unique_ptr<ReadingListModelImpl> model_;
   std::unique_ptr<syncer::TestSyncService> sync_service_;
+  FakePasteboard fake_pasteboard_;
+  std::optional<PasteboardService> pasteboard_service_;
   ReadingListMediator* mediator_;
   base::SimpleTestClock clock_;
   GURL no_title_entry_url_;
@@ -122,6 +134,30 @@ TEST_P(ReadingListMediatorTest, fillItems) {
   EXPECT_NSEQ(rlUneadArray[0].title, @"");
   EXPECT_NSEQ(rlReadArray[0].title, @"read2");
   EXPECT_NSEQ(rlReadArray[1].title, @"read1");
+}
+
+// Tests that `copyItemURL:` writes `item.entryURL` to the pasteboard service.
+TEST_P(ReadingListMediatorTest, CopyItemURLWritesToPasteboard) {
+  ReadingListTableViewItem* item =
+      [[ReadingListTableViewItem alloc] initWithType:0];
+  item.entryURL = GURL(kTestCopyURL);
+
+  [mediator_ copyItemURL:item];
+
+  EXPECT_EQ(GURL(kTestCopyURL), fake_pasteboard_.StoredURL());
+}
+
+// Tests that `copyItemURL:` is ignored after `-disconnect`.
+TEST_P(ReadingListMediatorTest, CopyItemURLIgnoredAfterDisconnect) {
+  ReadingListTableViewItem* item =
+      [[ReadingListTableViewItem alloc] initWithType:0];
+  item.entryURL = GURL(kTestCopyURL);
+
+  [mediator_ disconnect];
+  pasteboard_service_.reset();
+  [mediator_ copyItemURL:item];
+
+  EXPECT_EQ(0u, fake_pasteboard_.write_count());
 }
 
 INSTANTIATE_TEST_SUITE_P(

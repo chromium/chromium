@@ -56,6 +56,7 @@
 #import "ios/chrome/browser/shared/coordinator/scene/state/incognito_state.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/browser/browser_provider_interface.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service_factory.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
@@ -66,7 +67,6 @@
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_navigation_controller.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_navigation_controller_constants.h"
-#import "ios/chrome/browser/shared/ui/util/pasteboard_util.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator_delegate.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_params.h"
@@ -157,7 +157,8 @@
 
   // Similar to the bookmarks, the content and sign-in promo state should remain
   // the same in the incognito mode.
-  ProfileIOS* profile = self.profile->GetOriginalProfile();
+  ProfileIOS* presentingProfile = self.profile;
+  ProfileIOS* profile = presentingProfile->GetOriginalProfile();
 
   // Create the mediator.
   ReadingListModel* model = ReadingListModelFactory::GetForProfile(profile);
@@ -165,10 +166,15 @@
   _itemFactory = [[ReadingListListItemFactory alloc] init];
   FaviconLoader* faviconLoader =
       IOSChromeFaviconLoaderFactory::GetForProfile(profile);
+  // Use `presentingProfile` so incognito pasteboard restrictions apply even
+  // though Reading List entries come from the original profile.
+  PasteboardService* pasteboardService =
+      PasteboardServiceFactory::GetForProfile(presentingProfile);
   self.mediator = [[ReadingListMediator alloc] initWithModel:model
                                                  syncService:_syncService
                                                faviconLoader:faviconLoader
-                                             listItemFactory:_itemFactory];
+                                             listItemFactory:_itemFactory
+                                           pasteboardService:pasteboardService];
   // Initialize services.
   _sceneHandler =
       HandlerForProtocol(self.browser->GetCommandDispatcher(), SceneCommands);

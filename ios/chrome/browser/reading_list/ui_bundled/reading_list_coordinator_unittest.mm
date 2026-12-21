@@ -29,6 +29,8 @@
 #import "ios/chrome/browser/reading_list/ui_bundled/reading_list_list_item_custom_action_factory.h"
 #import "ios/chrome/browser/reading_list/ui_bundled/reading_list_table_view_controller.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
+#import "ios/chrome/browser/shared/model/pasteboard/fake_pasteboard.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service_factory.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
@@ -45,6 +47,12 @@
 #import "ui/base/l10n/l10n_util.h"
 #import "url/gurl.h"
 
+namespace {
+
+constexpr char kTestArticleURL[] = "https://example.test/article";
+
+}  // namespace
+
 // Tests for `ReadingListCoordinator` item factory delegate wiring.
 class ReadingListCoordinatorTest : public PlatformTest {
  protected:
@@ -54,8 +62,7 @@ class ReadingListCoordinatorTest : public PlatformTest {
 
     std::vector<scoped_refptr<ReadingListEntry>> entries;
     entries.push_back(base::MakeRefCounted<ReadingListEntry>(
-        GURL("https://example.test/article"), "Example Article",
-        base::Time::Now()));
+        GURL(kTestArticleURL), "Example Article", base::Time::Now()));
 
     TestProfileIOS::Builder builder;
     builder.AddTestingFactory(
@@ -73,6 +80,8 @@ class ReadingListCoordinatorTest : public PlatformTest {
     builder.AddTestingFactory(
         AuthenticationServiceFactory::GetInstance(),
         AuthenticationServiceFactory::GetDefaultFactory());
+    builder.AddTestingFactory(PasteboardServiceFactory::GetInstance(),
+                              fake_pasteboard_.GetTestingFactory());
     profile_ = std::move(builder).Build();
     browser_ = std::make_unique<TestBrowser>(profile_.get());
 
@@ -138,6 +147,8 @@ class ReadingListCoordinatorTest : public PlatformTest {
   web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   ScopedKeyWindow scoped_key_window_;
+  // Declared before `profile_` so it outlives `PasteboardService`.
+  FakePasteboard fake_pasteboard_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<TestBrowser> browser_;
   id mock_scene_handler_ = nil;
@@ -210,4 +221,47 @@ TEST_F(ReadingListCoordinatorTest,
   EXPECT_TRUE([actions
       containsObject:l10n_util::GetNSString(
                          IDS_IOS_CONTENT_CONTEXT_OPENLINKNEWINCOGNITOTAB)]);
+}
+
+// Tests that the copy accessibility action routes through the regular
+// `PasteboardService` when initialized with a regular browser.
+TEST_F(ReadingListCoordinatorTest, CopyItemURLUsesRegularPasteboardService) {
+  [coordinator_ start];
+
+  id<ReadingListListItem> item = FirstLoadedReadingListItem();
+  ASSERT_TRUE(item);
+  [item.customActionFactory.accessibilityDelegate copyItemURL:item];
+
+  ASSERT_TRUE(fake_pasteboard_.last_is_off_the_record().has_value());
+  EXPECT_FALSE(*fake_pasteboard_.last_is_off_the_record());
+  EXPECT_EQ(GURL(kTestArticleURL), fake_pasteboard_.StoredURL());
+}
+
+// Tests that the copy accessibility action routes through the off-the-record
+// `PasteboardService` when initialized with an incognito browser.
+TEST_F(ReadingListCoordinatorTest, CopyItemURLUsesIncognitoPasteboardService) {
+  TestProfileIOS* otr_profile =
+      profile_->CreateOffTheRecordProfileWithTestingFactories(
+          {TestProfileIOS::TestingFactory{
+              PasteboardServiceFactory::GetInstance(),
+              fake_pasteboard_.GetTestingFactory()}});
+  TestBrowser otr_browser(otr_profile);
+  [otr_browser.GetCommandDispatcher()
+      startDispatchingToTarget:mock_scene_handler_
+                   forProtocol:@protocol(SceneCommands)];
+  ReadingListCoordinator* otr_coordinator = [[ReadingListCoordinator alloc]
+      initWithBaseViewController:base_view_controller_
+                         browser:&otr_browser];
+  [otr_coordinator start];
+
+  id<ReadingListListItem> item = FirstLoadedReadingListItem();
+  [item.customActionFactory.accessibilityDelegate copyItemURL:item];
+  // Stop `otr_coordinator` (reversing `-start`) before asserting so `-dealloc`
+  // CHECKs do not crash the test if `item` is nil.
+  [otr_coordinator stop];
+  ASSERT_TRUE(item);
+
+  ASSERT_TRUE(fake_pasteboard_.last_is_off_the_record().has_value());
+  EXPECT_TRUE(*fake_pasteboard_.last_is_off_the_record());
+  EXPECT_EQ(GURL(kTestArticleURL), fake_pasteboard_.StoredURL());
 }

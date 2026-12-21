@@ -13,7 +13,7 @@
 @protocol ReadingListDataSource
 
 // The data sink associated with this data source.
-@property(nonatomic, weak, nullable) id<ReadingListDataSink> dataSink;
+@property(nonatomic, weak) id<ReadingListDataSink> dataSink;
 // Whether the data source is ready to be used.
 @property(nonatomic, readonly, getter=isReady) BOOL ready;
 // Whether the data source has some elements.
@@ -24,27 +24,29 @@
 @property(nonatomic, readonly) size_t numberOfElements;
 
 // Whether the entry corresponding to the `item` is read.
-- (BOOL)isItemRead:(nonnull id<ReadingListListItem>)item;
+- (BOOL)isItemRead:(id<ReadingListListItem>)item;
 
 // Mark all entries as seen and stop sending updates to the data sink.
 - (void)dataSinkWillBeDismissed;
 
 // Set the read status of the entry associated with `item`.
-- (void)setReadStatus:(BOOL)read forItem:(nonnull id<ReadingListListItem>)item;
+- (void)setReadStatus:(BOOL)read forItem:(id<ReadingListListItem>)item;
 
 // Removes the entry associated with `item` and logs the deletion.
-- (void)removeEntryFromItem:(nonnull id<ReadingListListItem>)item;
+- (void)removeEntryFromItem:(id<ReadingListListItem>)item;
+
+// TODO(crbug.com/598045595): Extract mutator methods into ReadingListMutator.
+// Copies `item.entryURL` to the pasteboard.
+- (void)copyItemURL:(id<ReadingListListItem>)item;
 
 // Fills the `readArray` and `unreadArray` with the corresponding items from the
 // model. The items are sorted most recent first.
-- (void)fillReadItems:
-            (nullable NSMutableArray<id<ReadingListListItem>>*)readArray
-          unreadItems:
-              (nullable NSMutableArray<id<ReadingListListItem>>*)unreadArray;
+- (void)fillReadItems:(NSMutableArray<id<ReadingListListItem>>*)readArray
+          unreadItems:(NSMutableArray<id<ReadingListListItem>>*)unreadArray;
 
 // Fetches the `faviconURL` of this `item`, notifies the data sink when
 // receiving the favicon.
-- (void)fetchFaviconForItem:(nonnull id<ReadingListListItem>)item;
+- (void)fetchFaviconForItem:(id<ReadingListListItem>)item;
 
 // Prepares the data source for batch updates. The UI is not notified for the
 // updates happenning between `-beginBatchUpdates` and `-endBatchUpdates`.
