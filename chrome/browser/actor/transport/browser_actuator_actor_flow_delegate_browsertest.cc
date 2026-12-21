@@ -761,7 +761,67 @@ IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest,
-                       SkipsBackgroundTabWithoutInvokingGlic) {
+                       BackgroundTabArmsAndOpensWithoutFocusWhenActivated) {
+  glic::GlicHistogramTester histogram_tester;
+  tabs::TabInterface* active_tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_TRUE(active_tab);
+  tabs::TabInterface* background_tab =
+      GetTabListInterface()->OpenTab(GURL("about:blank"), -1,
+                                     /*foreground=*/false);
+  ASSERT_TRUE(background_tab);
+  ASSERT_FALSE(background_tab->IsActivated());
+
+  BrowserWindowInterface* browser = background_tab->GetBrowserWindowInterface();
+  ASSERT_TRUE(browser);
+  SidePanelUI* side_panel_ui = SidePanelUI::From(browser);
+  ASSERT_TRUE(side_panel_ui);
+  // Restore normal load gating so `PopulateSidePanel()` runs after `ShowUI()`
+  // makes the side panel WebView visible and focusable, matching production.
+  side_panel_ui->SetNoDelaysForTesting(false);
+
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser);
+  ASSERT_TRUE(browser_view);
+  views::FocusManager* focus_manager = browser_view->GetFocusManager();
+  ASSERT_TRUE(focus_manager);
+
+  TaskId gemini_task =
+      CreateTaskWithGeminiConversation("gemini-conv-background-tab");
+  flow_delegate().OnTabAddedToTask(gemini_task, background_tab->GetHandle());
+
+  // Does not pop open over the unrelated active tab while backgrounded.
+  EXPECT_FALSE(IsActorTaskSidePanelShowing(browser));
+  EXPECT_EQ(side_panel_ui->GetLoadingEntryForTesting(), nullptr);
+  EXPECT_EQ(GetInstanceForTab(background_tab), nullptr);
+  EXPECT_EQ(GetInstanceForTab(active_tab), nullptr);
+
+  // Activating the armed background tab opens the actor task side panel without
+  // stealing focus from the tab.
+  TabListInterface::From(browser)->ActivateTab(background_tab->GetHandle());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsActorTaskSidePanelShowing(browser); }));
+  EXPECT_FALSE(browser_view->side_panel()->Contains(
+      focus_manager->GetStoredFocusView()));
+  EXPECT_FALSE(
+      glic::GlicSidePanelCoordinator::IsGlicSidePanelActive(background_tab));
+  EXPECT_EQ(GetInstanceForTab(background_tab), nullptr);
+
+  // Arming is one-shot: closing the panel and re-activating the tab does not
+  // automatically reopen it.
+  side_panel_ui->Close();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !side_panel_ui->IsSidePanelShowing(); }));
+  TabListInterface::From(browser)->ActivateTab(active_tab->GetHandle());
+  TabListInterface::From(browser)->ActivateTab(background_tab->GetHandle());
+  EXPECT_FALSE(IsActorTaskSidePanelShowing(browser));
+  EXPECT_EQ(side_panel_ui->GetLoadingEntryForTesting(), nullptr);
+  histogram_tester.ExpectBucketCount(
+      "Glic.Invoke.InvocationSource",
+      glic::mojom::InvocationSource::kActorTaskTabAdded, 0);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest,
+    ArmedBackgroundTabPreservesOtherOpenSidePanelOnActivation) {
   glic::GlicHistogramTester histogram_tester;
   tabs::TabInterface* active_tab = GetTabListInterface()->GetActiveTab();
   ASSERT_TRUE(active_tab);
@@ -777,16 +837,86 @@ IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest,
   ASSERT_TRUE(side_panel_ui);
 
   TaskId gemini_task =
-      CreateTaskWithGeminiConversation("gemini-conv-background-tab");
+      CreateTaskWithGeminiConversation("gemini-conv-armed-preserve");
   flow_delegate().OnTabAddedToTask(gemini_task, background_tab->GetHandle());
 
+  side_panel_ui->Show(SidePanelEntryId::kBookmarks);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return side_panel_ui->GetCurrentEntryId() == SidePanelEntryId::kBookmarks;
+  }));
+
+  TabListInterface::From(browser)->ActivateTab(background_tab->GetHandle());
+  EXPECT_EQ(side_panel_ui->GetCurrentEntryId(), SidePanelEntryId::kBookmarks);
   EXPECT_FALSE(IsActorTaskSidePanelShowing(browser));
   EXPECT_EQ(side_panel_ui->GetLoadingEntryForTesting(), nullptr);
   EXPECT_EQ(GetInstanceForTab(background_tab), nullptr);
-  EXPECT_EQ(GetInstanceForTab(active_tab), nullptr);
+
+  // Arming was consumed on first activation, so closing Bookmarks and
+  // re-activating the tab does not open the actor task side panel.
+  side_panel_ui->Close();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !side_panel_ui->IsSidePanelShowing(); }));
+  TabListInterface::From(browser)->ActivateTab(active_tab->GetHandle());
+  TabListInterface::From(browser)->ActivateTab(background_tab->GetHandle());
+  EXPECT_FALSE(IsActorTaskSidePanelShowing(browser));
+  EXPECT_EQ(side_panel_ui->GetLoadingEntryForTesting(), nullptr);
   histogram_tester.ExpectBucketCount(
       "Glic.Invoke.InvocationSource",
       glic::mojom::InvocationSource::kActorTaskTabAdded, 0);
+}
+
+IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest,
+                       ArmedBackgroundTabDisarmsOnTakeOver) {
+  tabs::TabInterface* background_tab =
+      GetTabListInterface()->OpenTab(GURL("about:blank"), -1,
+                                     /*foreground=*/false);
+  ASSERT_TRUE(background_tab);
+  ASSERT_FALSE(background_tab->IsActivated());
+
+  BrowserWindowInterface* browser = background_tab->GetBrowserWindowInterface();
+  ASSERT_TRUE(browser);
+  SidePanelUI* side_panel_ui = SidePanelUI::From(browser);
+  ASSERT_TRUE(side_panel_ui);
+
+  TaskId gemini_task =
+      CreateTaskWithGeminiConversation("gemini-conv-armed-takeover");
+  flow_delegate().OnTabAddedToTask(gemini_task, background_tab->GetHandle());
+
+  // User-initiated takeover opens the panel and clears any pending arming.
+  flow_delegate().OnTaskTakenOver(gemini_task, background_tab->GetHandle());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return IsActorTaskSidePanelShowing(browser); }));
+
+  side_panel_ui->Close();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !side_panel_ui->IsSidePanelShowing(); }));
+  TabListInterface::From(browser)->ActivateTab(background_tab->GetHandle());
+  EXPECT_FALSE(IsActorTaskSidePanelShowing(browser));
+  EXPECT_EQ(side_panel_ui->GetLoadingEntryForTesting(), nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest,
+                       ArmedBackgroundTabSkipsOpenIfTaskStopsBeforeActivation) {
+  tabs::TabInterface* background_tab =
+      GetTabListInterface()->OpenTab(GURL("about:blank"), -1,
+                                     /*foreground=*/false);
+  ASSERT_TRUE(background_tab);
+  ASSERT_FALSE(background_tab->IsActivated());
+
+  BrowserWindowInterface* browser = background_tab->GetBrowserWindowInterface();
+  ASSERT_TRUE(browser);
+  SidePanelUI* side_panel_ui = SidePanelUI::From(browser);
+  ASSERT_TRUE(side_panel_ui);
+
+  TaskId gemini_task =
+      CreateTaskWithGeminiConversation("gemini-conv-armed-stopped");
+  flow_delegate().OnTabAddedToTask(gemini_task, background_tab->GetHandle());
+
+  actor_keyed_service()->StopTask(gemini_task,
+                                  ActorTask::StoppedReason::kTaskComplete);
+  TabListInterface::From(browser)->ActivateTab(background_tab->GetHandle());
+  EXPECT_FALSE(IsActorTaskSidePanelShowing(browser));
+  EXPECT_EQ(side_panel_ui->GetLoadingEntryForTesting(), nullptr);
 }
 
 IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateActorTaskUiBrowserTest,

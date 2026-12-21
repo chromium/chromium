@@ -24,6 +24,7 @@
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_side_panel_coordinator.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/common/glic_enums.mojom.h"
 #include "components/actor/core/task_id.h"
@@ -32,6 +33,7 @@
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
@@ -84,9 +86,13 @@ std::optional<ActiveTaskTab> GetActiveTaskTab(ActorKeyedService& actor_service,
   }
 
   BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
-  if (browser &&
-      browser->GetType() != BrowserWindowInterface::Type::TYPE_NORMAL) {
-    return std::nullopt;
+  if (browser) {
+    TabListInterface* tab_list = TabListInterface::From(browser);
+    if (browser->GetType() != BrowserWindowInterface::Type::TYPE_NORMAL ||
+        browser->IsDeleteScheduled() || !tab_list ||
+        tab_list->IsClosingAllTabs()) {
+      return std::nullopt;
+    }
   }
   return ActiveTaskTab{
       .task = raw_ref(*task), .tab = raw_ref(*tab), .browser = browser};
@@ -113,24 +119,29 @@ enum class SidePanelOpenMode {
   kUserInitiated,
 };
 
+bool HasActorTaskSidePanelEntry(BrowserWindowInterface& browser) {
+  SidePanelRegistry* registry = SidePanelRegistry::From(&browser);
+  return registry && registry->GetEntryForKey(
+                         SidePanelEntryKey(SidePanelEntryId::kActorTask));
+}
+
 // Opens the dedicated actor task side panel if it is registered on
 // `active_task_tab.browser`. `active_task_tab.browser` must be non-null.
 void ShowActorTaskSidePanel(const ActiveTaskTab& active_task_tab,
                             SidePanelOpenMode open_mode) {
   CHECK(active_task_tab.browser);
-  SidePanelRegistry* registry =
-      SidePanelRegistry::From(active_task_tab.browser);
   SidePanelUI* side_panel_ui = SidePanelUI::From(active_task_tab.browser);
-  if (!registry ||
-      !registry->GetEntryForKey(
-          SidePanelEntryKey(SidePanelEntryId::kActorTask)) ||
-      !side_panel_ui) {
+  if (!HasActorTaskSidePanelEntry(*active_task_tab.browser) || !side_panel_ui) {
     return;
   }
-  if (open_mode == SidePanelOpenMode::kPassive &&
-      (!active_task_tab.tab->IsActivated() ||
-       side_panel_ui->IsSidePanelShowing())) {
-    return;
+  if (open_mode == SidePanelOpenMode::kPassive) {
+    SidePanelRegistry* tab_registry =
+        SidePanelRegistry::From(&*active_task_tab.tab);
+    if (!active_task_tab.tab->IsActivated() ||
+        side_panel_ui->IsSidePanelShowing() ||
+        (tab_registry && tab_registry->GetActiveEntry().has_value())) {
+      return;
+    }
   }
   SidePanelUI::ShowOptions options(SidePanelOpenTrigger::kActorTask);
   options.focus_on_show = (open_mode == SidePanelOpenMode::kUserInitiated);
@@ -160,13 +171,18 @@ void BrowserActuatorActorFlowDelegate::OnTabAddedToTask(
     if (!active_task_tab->browser) {
       return;
     }
-    // `SidePanelEntryId::kActorTask` is window-scoped, so passive opens skip
-    // background tabs and avoid replacing an already-open side panel while
-    // still returning without invoking Glic.
-    // TODO(crbug.com/587917726): Explore selective tab-scoped arming so a
-    // background tab opens the actor task side panel when the user activates
-    // that tab without interrupting the active tab.
-    ShowActorTaskSidePanel(*active_task_tab, SidePanelOpenMode::kPassive);
+    // `SidePanelEntryId::kActorTask` is window-scoped. For background tabs, arm
+    // the tab to open the panel on first activation instead of popping over an
+    // unrelated active tab; for active tabs, show passively without replacing
+    // an already-open panel.
+    if (!active_task_tab->tab->IsActivated()) {
+      if (HasActorTaskSidePanelEntry(*active_task_tab->browser)) {
+        ArmBackgroundTab(task_id, *active_task_tab->tab);
+      }
+    } else {
+      armed_tabs_.erase(tab_handle);
+      ShowActorTaskSidePanel(*active_task_tab, SidePanelOpenMode::kPassive);
+    }
     return;
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
@@ -224,6 +240,7 @@ void BrowserActuatorActorFlowDelegate::OnTaskTakenOver(
 
 #if !BUILDFLAG(IS_ANDROID)
   if (base::FeatureList::IsEnabled(features::kActorTaskUi)) {
+    armed_tabs_.erase(tab_handle);
     // User-initiated takeover explicitly requests the task UI, so show the
     // dedicated actor task side panel even if another side panel is currently
     // open.
@@ -249,5 +266,59 @@ base::WeakPtr<ActorFlowDelegate>
 BrowserActuatorActorFlowDelegate::GetWeakPtr() {
   return weak_ptr_factory_.GetWeakPtr();
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+BrowserActuatorActorFlowDelegate::ArmedTab::ArmedTab() = default;
+BrowserActuatorActorFlowDelegate::ArmedTab::ArmedTab(ArmedTab&&) noexcept =
+    default;
+BrowserActuatorActorFlowDelegate::ArmedTab&
+BrowserActuatorActorFlowDelegate::ArmedTab::operator=(ArmedTab&&) noexcept =
+    default;
+BrowserActuatorActorFlowDelegate::ArmedTab::~ArmedTab() = default;
+
+void BrowserActuatorActorFlowDelegate::ArmBackgroundTab(
+    TaskId task_id,
+    tabs::TabInterface& tab) {
+  const tabs::TabHandle tab_handle = tab.GetHandle();
+  ArmedTab armed;
+  armed.task_id = task_id;
+  armed.did_activate_subscription = tab.RegisterDidActivate(base::BindRepeating(
+      &BrowserActuatorActorFlowDelegate::OnArmedTabActivated,
+      base::Unretained(this)));
+  armed.will_detach_subscription = tab.RegisterWillDetach(base::BindRepeating(
+      &BrowserActuatorActorFlowDelegate::OnArmedTabWillDetach,
+      base::Unretained(this)));
+  armed_tabs_.insert_or_assign(tab_handle, std::move(armed));
+}
+
+void BrowserActuatorActorFlowDelegate::OnArmedTabActivated(
+    tabs::TabInterface* tab) {
+  const tabs::TabHandle tab_handle = tab->GetHandle();
+  auto it = armed_tabs_.find(tab_handle);
+  if (it == armed_tabs_.end()) {
+    return;
+  }
+  const TaskId task_id = it->second.task_id;
+  armed_tabs_.erase(it);
+  if (!base::FeatureList::IsEnabled(features::kActorTaskUi)) {
+    return;
+  }
+  std::optional<ActiveTaskTab> active_task_tab =
+      GetActiveTaskTab(*actor_service_, task_id, tab_handle);
+  if (!active_task_tab.has_value() || !active_task_tab->browser ||
+      !active_task_tab->tab->IsActivated()) {
+    return;
+  }
+  ShowActorTaskSidePanel(*active_task_tab, SidePanelOpenMode::kPassive);
+}
+
+void BrowserActuatorActorFlowDelegate::OnArmedTabWillDetach(
+    tabs::TabInterface* tab,
+    tabs::TabInterface::DetachReason reason) {
+  if (reason == tabs::TabInterface::DetachReason::kDelete) {
+    armed_tabs_.erase(tab->GetHandle());
+  }
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace actor
