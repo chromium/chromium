@@ -4,16 +4,23 @@
 
 #include "device/bluetooth/bluez/bluetooth_adapter_bluez.h"
 
+#include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
+#include "base/test/bind.h"
 #include "base/test/mock_callback.h"
+#include "base/test/power_monitor_test.h"
+#include "base/test/run_until.h"
 #include "base/test/task_environment.h"
 #include "device/bluetooth/bluetooth_adapter_factory.h"
+#include "device/bluetooth/bluetooth_advertisement.h"
+#include "device/bluetooth/bluetooth_discovery_session.h"
 #include "device/bluetooth/dbus/bluetooth_adapter_client.h"
 #include "device/bluetooth/dbus/bluez_dbus_manager.h"
 #include "device/bluetooth/dbus/fake_bluetooth_adapter_client.h"
 #include "device/bluetooth/dbus/fake_bluetooth_agent_manager_client.h"
 #include "device/bluetooth/dbus/fake_bluetooth_device_client.h"
 #include "device/bluetooth/dbus/fake_bluetooth_profile_manager_client.h"
+#include "device/bluetooth/test/test_bluetooth_advertisement_observer.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace bluez {
@@ -56,6 +63,7 @@ class BluetoothAdapterBlueZTest : public testing::Test {
 
  protected:
   base::test::TaskEnvironment task_environment_;
+  base::test::ScopedPowerMonitorTestSource power_monitor_source_;
 
   scoped_refptr<BluetoothAdapterBlueZ> adapter_;
 };
@@ -76,6 +84,57 @@ TEST_F(BluetoothAdapterBlueZTest, UpdateName) {
   EXPECT_EQ(default_name, adapter_->GetName());
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
+
+TEST_F(BluetoothAdapterBlueZTest, OnSuspendUnregistersAdvertisements) {
+  auto data = std::make_unique<device::BluetoothAdvertisement::Data>(
+      device::BluetoothAdvertisement::ADVERTISEMENT_TYPE_BROADCAST);
+  data->set_service_uuids(device::BluetoothAdvertisement::UUIDList());
+
+  scoped_refptr<device::BluetoothAdvertisement> advertisement;
+  {
+    base::RunLoop run_loop;
+    adapter_->RegisterAdvertisement(
+        std::move(data),
+        base::BindLambdaForTesting(
+            [&](scoped_refptr<device::BluetoothAdvertisement> a) {
+              advertisement = std::move(a);
+              run_loop.Quit();
+            }),
+        base::BindLambdaForTesting(
+            [&](device::BluetoothAdvertisement::ErrorCode) {
+              run_loop.Quit();
+            }));
+    run_loop.Run();
+  }
+  ASSERT_TRUE(advertisement);
+
+  device::TestBluetoothAdvertisementObserver observer(advertisement);
+  power_monitor_source_.Suspend();
+
+  ASSERT_TRUE(base::test::RunUntil([&]() { return observer.released(); }));
+}
+
+TEST_F(BluetoothAdapterBlueZTest, OnSuspendEndsDiscoverySessions) {
+  std::unique_ptr<device::BluetoothDiscoverySession> session;
+  {
+    base::RunLoop run_loop;
+    adapter_->StartDiscoverySession(
+        /*client_name=*/std::string(),
+        base::BindLambdaForTesting(
+            [&](std::unique_ptr<device::BluetoothDiscoverySession> s) {
+              session = std::move(s);
+              run_loop.Quit();
+            }),
+        base::DoNothing());
+    run_loop.Run();
+  }
+  ASSERT_TRUE(session);
+  ASSERT_TRUE(session->IsActive());
+
+  power_monitor_source_.Suspend();
+
+  ASSERT_TRUE(base::test::RunUntil([&]() { return !session->IsActive(); }));
+}
 
 TEST_F(BluetoothAdapterBlueZTest, SetDiscoverable) {
   EXPECT_FALSE(adapter_->IsDiscoverable());

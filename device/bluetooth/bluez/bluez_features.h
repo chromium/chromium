@@ -12,6 +12,10 @@ namespace bluez::features {
 
 DEVICE_BLUETOOTH_EXPORT BASE_DECLARE_FEATURE(kLinkLayerPrivacy);
 
+// Tears down BlueZ discovery sessions and advertisements on system suspend so
+// bonded BLE devices can reconnect on resume.
+DEVICE_BLUETOOTH_EXPORT BASE_DECLARE_FEATURE(kBluezStopActivityOnSystemSuspend);
+
 }  // namespace bluez::features
 
 #endif  // DEVICE_BLUETOOTH_BLUEZ_BLUEZ_FEATURES_H_

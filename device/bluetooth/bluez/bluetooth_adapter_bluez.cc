@@ -20,6 +20,7 @@
 #include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/observer_list.h"
+#include "base/power_monitor/power_monitor.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -232,6 +233,10 @@ void BluetoothAdapterBlueZ::Shutdown() {
   if (dbus_is_shutdown_)
     return;
 
+  // Must reset before BluezDBusManager::Shutdown so a late suspend signal
+  // cannot invoke OnSuspend on a torn-down manager.
+  power_monitor_observation_.Reset();
+
   BLUETOOTH_LOG(EVENT) << "BluetoothAdapterBlueZ::Shutdown";
 
   DCHECK(bluez::BluezDBusManager::IsInitialized())
@@ -312,6 +317,7 @@ BluetoothAdapterBlueZ::BluetoothAdapterBlueZ()
     : initialized_(false), dbus_is_shutdown_(false) {
   ui_task_runner_ = base::SingleThreadTaskRunner::GetCurrentDefault();
   socket_thread_ = device::BluetoothSocketThread::Get();
+  power_monitor_observation_.Observe(base::PowerMonitor::GetInstance());
 }
 
 void BluetoothAdapterBlueZ::Init() {
@@ -373,6 +379,35 @@ void BluetoothAdapterBlueZ::Init() {
 
 BluetoothAdapterBlueZ::~BluetoothAdapterBlueZ() {
   Shutdown();
+}
+
+void BluetoothAdapterBlueZ::OnSuspend() {
+  if (!base::FeatureList::IsEnabled(
+          features::kBluezStopActivityOnSystemSuspend)) {
+    return;
+  }
+
+  BLUETOOTH_LOG(EVENT) << "OnSuspend: stopping discovery sessions ("
+                       << NumDiscoverySessions() << ") and advertisements ("
+                       << advertisements_.size() << ").";
+
+  // Force BlueZ to stop any active scans so the controller can reconnect to
+  // bonded BLE devices (e.g. magic keyboard/trackpad) on resume. Marking the
+  // session inactive drives the StopDiscovery D-Bus call via
+  // RemoveDiscoverySession.
+  if (NumDiscoverySessions() > 0) {
+    MarkDiscoverySessionsAsInactive();
+  }
+
+  // Release every outstanding BlueZ advertisement; keeping them registered
+  // across suspend keeps the HCI advertising slot busy and blocks peer
+  // reconnect. Calling Released() both drops our local D-Bus provider and
+  // notifies BluetoothAdvertisement::Observer so the owning client sees
+  // AdvertisementReleased.
+  for (auto& ad : std::exchange(advertisements_, {})) {
+    ad->Unregister(base::DoNothing(), base::DoNothing());
+    ad->Released();
+  }
 }
 
 std::string BluetoothAdapterBlueZ::GetAddress() const {

@@ -8,4 +8,7 @@ namespace bluez::features {
 
 BASE_FEATURE(kLinkLayerPrivacy, base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kBluezStopActivityOnSystemSuspend,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 }  // namespace bluez::features

@@ -106,18 +106,4 @@ class WifiSyncNotificationController
 
 }  // namespace ash
 
-namespace base {
-template <>
-struct ScopedObservationTraits<PowerMonitor, PowerSuspendObserver> {
-  static void AddObserver(PowerMonitor* source,
-                          PowerSuspendObserver* observer) {
-    source->AddPowerSuspendObserver(observer);
-  }
-  static void RemoveObserver(PowerMonitor* source,
-                             PowerSuspendObserver* observer) {
-    source->RemovePowerSuspendObserver(observer);
-  }
-};
-}  // namespace base
-
 #endif  // CHROMEOS_ASH_SERVICES_MULTIDEVICE_SETUP_WIFI_SYNC_NOTIFICATION_CONTROLLER_H_

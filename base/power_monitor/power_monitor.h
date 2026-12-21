@@ -11,6 +11,7 @@
 #include "base/no_destructor.h"
 #include "base/observer_list_threadsafe.h"
 #include "base/power_monitor/power_observer.h"
+#include "base/scoped_observation_traits.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
@@ -160,6 +161,18 @@ class BASE_EXPORT PowerMonitor : public perfetto::TrackEventSessionObserver {
   scoped_refptr<ObserverListThreadSafe<PowerThermalObserver>>
       thermal_state_observers_;
   std::unique_ptr<PowerMonitorSource> source_;
+};
+
+template <>
+struct ScopedObservationTraits<PowerMonitor, PowerSuspendObserver> {
+  static void AddObserver(PowerMonitor* source,
+                          PowerSuspendObserver* observer) {
+    source->AddPowerSuspendObserver(observer);
+  }
+  static void RemoveObserver(PowerMonitor* source,
+                             PowerSuspendObserver* observer) {
+    source->RemovePowerSuspendObserver(observer);
+  }
 };
 
 }  // namespace base
