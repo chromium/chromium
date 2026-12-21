@@ -65,7 +65,7 @@ bool BrowserShortcutManagerAndroid::CanHandleAccelerators() const {
 
 int32_t BrowserShortcutManagerAndroid::PreHandleKeyEvent(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_key_event) {
+    jni_zero::JavaRef<JKeyEvent> j_key_event) {
   std::optional<ui::Accelerator> accelerator =
       ui::AcceleratorManagerAndroid::AcceleratorFromKeyEvent(j_key_event);
   if (!accelerator.has_value()) {

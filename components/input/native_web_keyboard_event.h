@@ -13,6 +13,7 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "third_party/jni_zero/jni_zero.h"
+#include "ui/events/keyevent_jni_headers/KeyEvent_shared_jni.h"
 #endif
 
 namespace ui {
@@ -38,7 +39,7 @@ struct COMPONENT_EXPORT(INPUT) NativeWebKeyboardEvent :
 #if BUILDFLAG(IS_ANDROID)
   // Holds a global ref to android_key_event (allowed to be null).
   NativeWebKeyboardEvent(JNIEnv* env,
-                         jni_zero::JavaRef<jobject> android_key_event,
+                         jni_zero::JavaRef<JKeyEvent> android_key_event,
                          blink::WebInputEvent::Type type,
                          int modifiers,
                          base::TimeTicks timestamp,

@@ -93,8 +93,7 @@ public class InputDeviceObserver implements InputDeviceListener {
     }
 
     @CalledByNative
-    public static @JniType("std::vector<jni_zero::ScopedJavaLocalRef<jobject>>") InputDeviceData[]
-            getInputDevices() {
+    public static @JniType("std::vector") InputDeviceData[] getInputDevices() {
         ThreadUtils.assertOnBackgroundThread();
         ArrayList<InputDeviceData> devices = new ArrayList<>();
         for (int deviceId : InputDevice.getDeviceIds()) {

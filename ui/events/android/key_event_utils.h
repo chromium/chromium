@@ -9,20 +9,21 @@
 
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/events/events_export.h"
+#include "ui/events/keyevent_jni_headers/KeyEvent_shared_jni.h"
 
 namespace ui {
 namespace events {
 namespace android {
 
-EVENTS_EXPORT jni_zero::ScopedJavaLocalRef<jobject>
+EVENTS_EXPORT jni_zero::ScopedJavaLocalRef<JKeyEvent>
 CreateKeyEvent(JNIEnv* env, int action, int key_code);
 
 EVENTS_EXPORT int GetKeyEventUnicodeChar(JNIEnv* env,
-                                         jni_zero::JavaRef<jobject> event,
+                                         jni_zero::JavaRef<JKeyEvent> event,
                                          int meta_state);
 
 EVENTS_EXPORT bool IsVirtualKeyboardEvent(JNIEnv* env,
-                                          jni_zero::JavaRef<jobject> event);
+                                          jni_zero::JavaRef<JKeyEvent> event);
 
 }  // namespace android
 }  // namespace events

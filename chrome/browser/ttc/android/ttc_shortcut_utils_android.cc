@@ -25,7 +25,7 @@ namespace ttc {
 
 static std::string JNI_TtcShortcutUtils_FromKeyEvent(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_key_event) {
+    jni_zero::JavaRef<JKeyEvent> j_key_event) {
   std::optional<ui::Accelerator> accelerator =
       ui::AcceleratorManagerAndroid::AcceleratorFromKeyEvent(j_key_event);
   if (!accelerator) {

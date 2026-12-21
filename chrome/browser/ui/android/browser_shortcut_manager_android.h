@@ -14,6 +14,7 @@
 #include "base/memory/raw_ptr.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/accelerators/accelerator.h"
+#include "ui/events/keyevent_jni_headers/KeyEvent_shared_jni.h"
 
 namespace ui {
 class AcceleratorManagerAndroid;
@@ -45,7 +46,7 @@ class BrowserShortcutManagerAndroid : public ui::AcceleratorTarget {
 
   // Called by JNI only.
   int32_t PreHandleKeyEvent(JNIEnv* env,
-                            jni_zero::JavaRef<jobject> j_key_event);
+                            jni_zero::JavaRef<JKeyEvent> j_key_event);
 
   void Destroy(JNIEnv* env);
 

@@ -454,7 +454,7 @@ TEST(MotionEventAndroidTest, NativeBackedConstructor) {
   const int64_t down_time_ms = base::TimeTicks::Now().ToUptimeMillis();
   const int64_t event_time_ms = down_time_ms;
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> java_motion_event =
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> java_motion_event =
       JNI_MotionEvent::Java_MotionEvent_obtain(env, down_time_ms, event_time_ms,
                                                kAndroidActionDown, x, y,
                                                kAndroidAltKeyDown);

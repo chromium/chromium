@@ -15,6 +15,7 @@
 #include "third_party/blink/public/common/input/web_mouse_wheel_event.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/events/android/motion_event_android.h"
+#include "ui/events/keyevent_jni_headers/KeyEvent_shared_jni.h"
 
 namespace input {
 
@@ -36,7 +37,7 @@ class COMPONENT_EXPORT(INPUT) WebKeyboardEventBuilder {
  public:
   static blink::WebKeyboardEvent Build(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> android_key_event,
+      jni_zero::JavaRef<JKeyEvent> android_key_event,
       blink::WebInputEvent::Type type,
       int modifiers,
       base::TimeTicks time,

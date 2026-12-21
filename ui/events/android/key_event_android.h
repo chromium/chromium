@@ -17,7 +17,7 @@ namespace ui {
 // This is used mainly as a conveyor of Java event object.
 class EVENTS_EXPORT KeyEventAndroid {
  public:
-  explicit KeyEventAndroid(jni_zero::JavaRef<jobject> obj);
+  explicit KeyEventAndroid(jni_zero::JavaRef<JKeyEvent> obj);
   // Synthesize android key event from given android action, key code, etc.
   KeyEventAndroid(int action, int key_code, int meta_state);
 
@@ -26,7 +26,7 @@ class EVENTS_EXPORT KeyEventAndroid {
 
   ~KeyEventAndroid();
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const;
+  jni_zero::ScopedJavaLocalRef<JKeyEvent> GetJavaObject() const;
   int key_code() const { return key_code_; }
 
   int MetaState() const;
@@ -34,7 +34,7 @@ class EVENTS_EXPORT KeyEventAndroid {
 
  private:
   // The Java reference to the key event.
-  jni_zero::ScopedJavaGlobalRef<jobject> event_;
+  jni_zero::ScopedJavaGlobalRef<JKeyEvent> event_;
   int key_code_;
 };
 

@@ -13,6 +13,7 @@
 #include "content/browser/android/render_widget_host_connector.h"
 #include "content/common/content_export.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "ui/events/keyevent_jni_headers/KeyEvent_shared_jni.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/size.h"
 
@@ -53,7 +54,7 @@ class CONTENT_EXPORT ImeAdapterAndroid : public RenderWidgetHostConnector {
   // Called from java -> native
   void Initialize(JNIEnv* env);
   bool SendKeyEvent(JNIEnv* env,
-                    jni_zero::JavaRef<jobject> original_key_event,
+                    jni_zero::JavaRef<JKeyEvent> original_key_event,
                     int type,
                     int modifiers,
                     int64_t time_ms,

@@ -16,7 +16,7 @@ using jni_zero::ScopedJavaLocalRef;
 
 namespace ui {
 
-KeyEventAndroid::KeyEventAndroid(jni_zero::JavaRef<jobject> key_event) {
+KeyEventAndroid::KeyEventAndroid(jni_zero::JavaRef<JKeyEvent> key_event) {
   event_.Reset(key_event);
 
   JNIEnv* env = AttachCurrentThread();
@@ -31,7 +31,7 @@ KeyEventAndroid::KeyEventAndroid(int action, int key_code, int meta_state)
   int event_time = 0;
   int repeat = 0;
 
-  jni_zero::ScopedJavaLocalRef<jobject> event =
+  jni_zero::ScopedJavaLocalRef<JKeyEvent> event =
       JNI_KeyEvent::Java_KeyEvent_Constructor(
           env, down_time, event_time, action, key_code, repeat, meta_state);
 
@@ -44,8 +44,8 @@ KeyEventAndroid& KeyEventAndroid::KeyEventAndroid::operator=(
 
 KeyEventAndroid::~KeyEventAndroid() = default;
 
-ScopedJavaLocalRef<jobject> KeyEventAndroid::GetJavaObject() const {
-  return ScopedJavaLocalRef<jobject>(event_);
+ScopedJavaLocalRef<JKeyEvent> KeyEventAndroid::GetJavaObject() const {
+  return ScopedJavaLocalRef<JKeyEvent>(event_);
 }
 
 int KeyEventAndroid::MetaState() const {

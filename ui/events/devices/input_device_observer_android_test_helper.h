@@ -14,32 +14,34 @@
 #include "ui/events/devices/keyboard_device.h"
 #include "ui/events/devices/touchpad_device.h"
 #include "ui/events/devices/touchscreen_device.h"
+#include "ui/events/devices/ui_events_devices_jni_headers/InputDeviceObserver_shared_jni.h"
 
 namespace ui {
 
 KeyboardDevice KeyboardDeviceFromJavaForTesting(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_device);
+    jni_zero::JavaRef<JInputDeviceObserver_InputDeviceData> j_device);
 
-InputDevice MouseDeviceFromJavaForTesting(JNIEnv* env,
-                                          jni_zero::JavaRef<jobject> j_device);
+InputDevice MouseDeviceFromJavaForTesting(
+    JNIEnv* env,
+    jni_zero::JavaRef<JInputDeviceObserver_InputDeviceData> j_device);
 
 TouchpadDevice TouchpadDeviceFromJavaForTesting(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_device);
+    jni_zero::JavaRef<JInputDeviceObserver_InputDeviceData> j_device);
 
 TouchscreenDevice TouchscreenDeviceFromJavaForTesting(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_device);
+    jni_zero::JavaRef<JInputDeviceObserver_InputDeviceData> j_device);
 
-jni_zero::ScopedJavaLocalRef<jobject> CreateInputDeviceDataForTesting(
-    JNIEnv* env,
-    int id,
-    const std::string& name,
-    bool is_external,
-    bool is_virtual,
-    int vendor_id,
-    int product_id);
+jni_zero::ScopedJavaLocalRef<JInputDeviceObserver_InputDeviceData>
+CreateInputDeviceDataForTesting(JNIEnv* env,
+                                int id,
+                                const std::string& name,
+                                bool is_external,
+                                bool is_virtual,
+                                int vendor_id,
+                                int product_id);
 
 }  // namespace ui
 

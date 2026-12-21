@@ -27,7 +27,7 @@ NativeWebKeyboardEvent::NativeWebKeyboardEvent(
 
 NativeWebKeyboardEvent::NativeWebKeyboardEvent(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> android_key_event,
+    jni_zero::JavaRef<JKeyEvent> android_key_event,
     blink::WebInputEvent::Type type,
     int modifiers,
     base::TimeTicks timestamp,

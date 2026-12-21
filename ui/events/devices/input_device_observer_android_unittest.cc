@@ -160,10 +160,11 @@ TEST_F(InputDeviceObserverAndroidTest, AddKeyboardDevice) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // Test external physical keyboard (USB/Bluetooth) -> INPUT_DEVICE_USB
-  ScopedJavaLocalRef<jobject> j_device = CreateInputDeviceDataForTesting(
-      env, /*id=*/1, "Test Keyboard",
-      /*is_external=*/true, /*is_virtual=*/false,
-      /*vendor_id=*/0x1111, /*product_id=*/0x2222);
+  ScopedJavaLocalRef<JInputDeviceObserver_InputDeviceData> j_device =
+      CreateInputDeviceDataForTesting(
+          env, /*id=*/1, "Test Keyboard",
+          /*is_external=*/true, /*is_virtual=*/false,
+          /*vendor_id=*/0x1111, /*product_id=*/0x2222);
   KeyboardDevice keyboard = KeyboardDeviceFromJavaForTesting(env, j_device);
 
   EXPECT_EQ(keyboard.id, 1);
@@ -194,10 +195,11 @@ TEST_F(InputDeviceObserverAndroidTest, AddKeyboardDevice) {
 TEST_F(InputDeviceObserverAndroidTest, AddMouseDevice) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  ScopedJavaLocalRef<jobject> j_device = CreateInputDeviceDataForTesting(
-      env, /*id=*/1, "Test Mouse",
-      /*is_external=*/true, /*is_virtual=*/false,
-      /*vendor_id=*/0x1111, /*product_id=*/0x2222);
+  ScopedJavaLocalRef<JInputDeviceObserver_InputDeviceData> j_device =
+      CreateInputDeviceDataForTesting(
+          env, /*id=*/1, "Test Mouse",
+          /*is_external=*/true, /*is_virtual=*/false,
+          /*vendor_id=*/0x1111, /*product_id=*/0x2222);
   InputDevice mouse = MouseDeviceFromJavaForTesting(env, j_device);
 
   EXPECT_EQ(mouse.id, 1 + InputDeviceObserverAndroid::kMouseIdOffset);
@@ -207,10 +209,11 @@ TEST_F(InputDeviceObserverAndroidTest, AddMouseDevice) {
 TEST_F(InputDeviceObserverAndroidTest, AddTouchpadDevice) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  ScopedJavaLocalRef<jobject> j_device = CreateInputDeviceDataForTesting(
-      env, /*id=*/1, "Test Touchpad",
-      /*is_external=*/false, /*is_virtual=*/false,
-      /*vendor_id=*/0x1111, /*product_id=*/0x2222);
+  ScopedJavaLocalRef<JInputDeviceObserver_InputDeviceData> j_device =
+      CreateInputDeviceDataForTesting(
+          env, /*id=*/1, "Test Touchpad",
+          /*is_external=*/false, /*is_virtual=*/false,
+          /*vendor_id=*/0x1111, /*product_id=*/0x2222);
   TouchpadDevice touchpad = TouchpadDeviceFromJavaForTesting(env, j_device);
 
   EXPECT_EQ(touchpad.id, 1 + InputDeviceObserverAndroid::kTouchpadIdOffset);
@@ -220,10 +223,11 @@ TEST_F(InputDeviceObserverAndroidTest, AddTouchpadDevice) {
 TEST_F(InputDeviceObserverAndroidTest, AddTouchscreenDevice) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  ScopedJavaLocalRef<jobject> j_device = CreateInputDeviceDataForTesting(
-      env, /*id=*/1, "Test Touchscreen",
-      /*is_external=*/false, /*is_virtual=*/false,
-      /*vendor_id=*/0x1111, /*product_id=*/0x2222);
+  ScopedJavaLocalRef<JInputDeviceObserver_InputDeviceData> j_device =
+      CreateInputDeviceDataForTesting(
+          env, /*id=*/1, "Test Touchscreen",
+          /*is_external=*/false, /*is_virtual=*/false,
+          /*vendor_id=*/0x1111, /*product_id=*/0x2222);
   TouchscreenDevice touchscreen =
       TouchscreenDeviceFromJavaForTesting(env, j_device);
 

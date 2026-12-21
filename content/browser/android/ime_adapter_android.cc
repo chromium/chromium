@@ -56,7 +56,7 @@ namespace {
 // as a key press of character \r.
 input::NativeWebKeyboardEvent NativeWebKeyboardEventFromKeyEvent(
     JNIEnv* env,
-    JavaRef<jobject> java_key_event,
+    JavaRef<JKeyEvent> java_key_event,
     int type,
     int modifiers,
     int64_t time_ms,
@@ -290,7 +290,7 @@ void ImeAdapterAndroid::Initialize(JNIEnv* env) {
 }
 
 bool ImeAdapterAndroid::SendKeyEvent(JNIEnv* env,
-                                     JavaRef<jobject> original_key_event,
+                                     JavaRef<JKeyEvent> original_key_event,
                                      int type,
                                      int modifiers,
                                      int64_t time_ms,

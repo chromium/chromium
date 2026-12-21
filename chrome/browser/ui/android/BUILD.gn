@@ -27,6 +27,7 @@ if (is_android) {
       "ssl_client_certificate_selector.cc",
       "status_tray_android.cc",
     ]
+    public_deps = [ "//ui/events:keyevent_jni_headers" ]
     deps = [
       "//base",
       "//chrome/android:chrome_jni_headers",

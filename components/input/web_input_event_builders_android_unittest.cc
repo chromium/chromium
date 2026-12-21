@@ -41,7 +41,7 @@ WebKeyboardEvent CreateFakeWebKeyboardEvent(JNIEnv* env,
                                             int key_code,
                                             int web_modifier,
                                             int unicode_character) {
-  ScopedJavaLocalRef<jobject> keydown_event =
+  ScopedJavaLocalRef<JKeyEvent> keydown_event =
       ui::events::android::CreateKeyEvent(env, 0, key_code);
 
   WebKeyboardEvent web_event = input::WebKeyboardEventBuilder::Build(

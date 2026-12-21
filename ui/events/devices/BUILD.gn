@@ -94,7 +94,7 @@ component("devices") {
   ]
 
   if (is_android) {
-    deps += [ ":ui_events_devices_jni_headers" ]
+    public_deps += [ ":ui_events_devices_jni_headers" ]
   }
 }
 
