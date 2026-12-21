@@ -92,7 +92,7 @@ generate_jni("jni_headers") {
     "java/src/org/chromium/components/payments/UrlUtil.java",
     "java/src/org/chromium/components/payments/WebPaymentsWebDataService.java",
   ]
-  deps = [ "//content/public/android:content_jni_headers" ]
+  deps = [ "//content/public/android:content_public_browser_jni" ]
 }
 
 android_resources("minimal_java_resources") {

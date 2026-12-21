@@ -9,6 +9,7 @@
 
 #include "base/memory/scoped_refptr.h"
 #include "content/common/content_export.h"
+#include "content/public/android/content_main_dex_jni/ResourceRequestBody_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace network {
@@ -19,7 +20,7 @@ namespace content {
 
 // Returns an instance of org.chromium.content_public.common.ResourceRequestBody
 // that contains serialized representation of the |native_object|.
-CONTENT_EXPORT jni_zero::ScopedJavaLocalRef<jobject>
+CONTENT_EXPORT jni_zero::ScopedJavaLocalRef<JResourceRequestBody>
 ConvertResourceRequestBodyToJavaObject(
     JNIEnv* env,
     const scoped_refptr<network::ResourceRequestBody>& native_object);
@@ -30,7 +31,7 @@ ConvertResourceRequestBodyToJavaObject(
 CONTENT_EXPORT scoped_refptr<network::ResourceRequestBody>
 ExtractResourceRequestBodyFromJavaObject(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> java_object);
+    jni_zero::JavaRef<JResourceRequestBody> java_object);
 
 }  // namespace content
 

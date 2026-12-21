@@ -46,7 +46,7 @@ int GetBackgroundTaskType(blink::mojom::BackgroundSyncType sync_type) {
 // static
 static void JNI_BackgroundSyncBackgroundTask_FireOneShotBackgroundSyncEvents(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_runnable) {
+    jni_zero::JavaRef<JRunnable> j_runnable) {
   BackgroundSyncLauncherAndroid::Get()->FireBackgroundSyncEvents(
       blink::mojom::BackgroundSyncType::ONE_SHOT, j_runnable);
 }
@@ -54,7 +54,7 @@ static void JNI_BackgroundSyncBackgroundTask_FireOneShotBackgroundSyncEvents(
 static void
 JNI_PeriodicBackgroundSyncChromeWakeUpTask_FirePeriodicBackgroundSyncEvents(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_runnable) {
+    jni_zero::JavaRef<JRunnable> j_runnable) {
   BackgroundSyncLauncherAndroid::Get()->FireBackgroundSyncEvents(
       blink::mojom::BackgroundSyncType::PERIODIC, j_runnable);
 }
@@ -131,7 +131,7 @@ void BackgroundSyncLauncherAndroid::CancelBrowserWakeupImpl(
 
 void BackgroundSyncLauncherAndroid::FireBackgroundSyncEvents(
     blink::mojom::BackgroundSyncType sync_type,
-    jni_zero::JavaRef<jobject> j_runnable) {
+    jni_zero::JavaRef<JRunnable> j_runnable) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
 
   auto* profile = ProfileManager::GetLastUsedProfile();

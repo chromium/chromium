@@ -50,11 +50,12 @@ JNI_ResourceRequestBody_CreateResourceRequestBodyFromBytes(
       env, static_cast<const network::ResourceRequestBody&>(*body));
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> ConvertResourceRequestBodyToJavaObject(
+jni_zero::ScopedJavaLocalRef<JResourceRequestBody>
+ConvertResourceRequestBodyToJavaObject(
     JNIEnv* env,
     const scoped_refptr<network::ResourceRequestBody>& body) {
   if (!body)
-    return jni_zero::ScopedJavaLocalRef<jobject>();
+    return nullptr;
 
   // TODO(lukasza): Avoid repeatedly copying the bytes.
   // See also https://goo.gl/ITiLGI.
@@ -65,7 +66,8 @@ jni_zero::ScopedJavaLocalRef<jobject> ConvertResourceRequestBodyToJavaObject(
 }
 
 scoped_refptr<network::ResourceRequestBody>
-ExtractResourceRequestBodyFromJavaObject(JNIEnv* env, JavaRef<jobject> j_body) {
+ExtractResourceRequestBodyFromJavaObject(JNIEnv* env,
+                                         JavaRef<JResourceRequestBody> j_body) {
   if (!j_body)
     return nullptr;
 

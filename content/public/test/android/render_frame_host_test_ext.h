@@ -7,6 +7,7 @@
 
 #include <jni.h>
 
+#include "base/callback_jni/Callback_shared_jni.h"
 #include "base/memory/raw_ptr.h"
 #include "base/supports_user_data.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -21,11 +22,12 @@ class RenderFrameHostTestExt : public base::SupportsUserData::Data {
 
   void ExecuteJavaScript(JNIEnv* env,
                          jni_zero::JavaRef<jstring> jscript,
-                         jni_zero::JavaRef<jobject> jcallback,
+                         jni_zero::JavaRef<JCallback<jstring>> jcallback,
                          bool with_user_gesture);
   // This calls InsertVisualStateCallback(). See it for details on the return
   // value.
-  void UpdateVisualState(JNIEnv* env, jni_zero::JavaRef<jobject> jcallback);
+  void UpdateVisualState(JNIEnv* env,
+                         jni_zero::JavaRef<JCallback<JBoolean>> jcallback);
 
   void NotifyVirtualKeyboardOverlayRect(JNIEnv* env,
                                         int32_t x,

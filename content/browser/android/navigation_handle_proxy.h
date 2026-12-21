@@ -7,6 +7,7 @@
 
 #include "base/android/jni_string.h"
 #include "base/memory/raw_ptr.h"
+#include "content/public/android/content_public_browser_jni/NavigationHandle_shared_jni.h"
 #include "net/http/http_request_headers.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -22,7 +23,7 @@ class NavigationHandleProxy final {
   explicit NavigationHandleProxy(NavigationHandle* cpp_navigation_handle);
   ~NavigationHandleProxy();
 
-  const jni_zero::JavaRef<jobject>& java_navigation_handle() const {
+  const jni_zero::JavaRef<JNavigationHandle>& java_navigation_handle() const {
     return java_navigation_handle_;
   }
 
@@ -35,7 +36,7 @@ class NavigationHandleProxy final {
  private:
   std::string GetMimeType() const;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_navigation_handle_;
+  jni_zero::ScopedJavaGlobalRef<JNavigationHandle> java_navigation_handle_;
   raw_ptr<NavigationHandle> cpp_navigation_handle_ = nullptr;
 };
 

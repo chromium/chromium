@@ -151,7 +151,7 @@ const std::string& PageImpl::GetContentsMimeType() const {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-jni_zero::ScopedJavaLocalRef<jobject> PageImpl::GetJavaPage() {
+jni_zero::ScopedJavaLocalRef<JPage> PageImpl::GetJavaPage() {
   return page_proxy_->GetJavaPage();
 }
 #endif

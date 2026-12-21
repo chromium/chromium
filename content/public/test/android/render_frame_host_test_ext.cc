@@ -55,10 +55,11 @@ RenderFrameHostTestExt::RenderFrameHostTestExt(RenderFrameHostImpl* rfhi)
                                   base::WrapUnique(this));
 }
 
-void RenderFrameHostTestExt::ExecuteJavaScript(JNIEnv* env,
-                                               JavaRef<jstring> jscript,
-                                               JavaRef<jobject> jcallback,
-                                               bool with_user_gesture) {
+void RenderFrameHostTestExt::ExecuteJavaScript(
+    JNIEnv* env,
+    JavaRef<jstring> jscript,
+    JavaRef<JCallback<jstring>> jcallback,
+    bool with_user_gesture) {
   std::u16string script(base::android::ConvertJavaStringToUTF16(env, jscript));
   auto callback = base::BindOnce(
       &OnExecuteJavaScriptResult,
@@ -72,8 +73,9 @@ void RenderFrameHostTestExt::ExecuteJavaScript(JNIEnv* env,
   }
 }
 
-void RenderFrameHostTestExt::UpdateVisualState(JNIEnv* env,
-                                               JavaRef<jobject> jcallback) {
+void RenderFrameHostTestExt::UpdateVisualState(
+    JNIEnv* env,
+    JavaRef<JCallback<JBoolean>> jcallback) {
   auto result_callback = base::BindOnce(
       &base::android::RunBooleanCallbackAndroid,
       jni_zero::ScopedJavaGlobalRef<JCallback<JBoolean>>(env, jcallback));

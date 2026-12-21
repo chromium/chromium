@@ -18,6 +18,7 @@
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "content/public/android/content_public_browser_jni/Page_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif
 
@@ -130,7 +131,7 @@ class CONTENT_EXPORT Page : public base::SupportsUserData {
 
 #if BUILDFLAG(IS_ANDROID)
   // Returns a reference to Page Java counterpart.
-  virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaPage() = 0;
+  virtual jni_zero::ScopedJavaLocalRef<JPage> GetJavaPage() = 0;
 #endif
 
  private:

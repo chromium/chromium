@@ -50,6 +50,7 @@
 #include "ui/base/page_transition_types.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "content/public/android/content_public_browser_jni/NavigationHandle_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif
 
@@ -896,8 +897,11 @@ class CONTENT_EXPORT NavigationHandle : public base::SupportsUserData {
   virtual bool IsCommitDeferringConditionDeferredForTesting() = 0;
 
 #if BUILDFLAG(IS_ANDROID)
-  // Returns a reference to NavigationHandle Java counterpart.
-  virtual const jni_zero::JavaRef<jobject>& GetJavaNavigationHandle() = 0;
+  // Returns a reference to NavigationHandle Java counterpart. Returned by
+  // const ref because gmock `MOCK_METHOD` cannot return lifetime-bound
+  // `JavaRef` by value.
+  virtual const jni_zero::JavaRef<JNavigationHandle>&
+  GetJavaNavigationHandle() = 0;
 #endif
 
   // Returns the CommitDeferringCondition that is currently preventing this

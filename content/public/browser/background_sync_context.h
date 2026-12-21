@@ -33,7 +33,7 @@ class CONTENT_EXPORT BackgroundSyncContext {
   static void FireBackgroundSyncEventsAcrossPartitions(
       BrowserContext* browser_context,
       blink::mojom::BackgroundSyncType sync_type,
-      jni_zero::JavaRef<jobject> j_runnable);
+      jni_zero::JavaRef<JRunnable> j_runnable);
 #endif
 
   BackgroundSyncContext() = default;

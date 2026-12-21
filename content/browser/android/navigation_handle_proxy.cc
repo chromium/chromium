@@ -17,7 +17,7 @@
 #include "url/gurl.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
-#include "content/public/android/content_jni_headers/NavigationHandle_jni.h"
+#include "content/public/android/content_public_browser_jni/NavigationHandle_jni.h"
 
 using jni_zero::AttachCurrentThread;
 

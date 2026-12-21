@@ -3381,6 +3381,7 @@ source_set("browser") {
     ]
 
     public_deps += [
+      "//content/public/android:content_main_dex_jni",
       "//content/public/android:content_public_browser_jni",
       "//ui/android:ui_android_jni_headers",
       "//ui/events:keyevent_jni_headers",

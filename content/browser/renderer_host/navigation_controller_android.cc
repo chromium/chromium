@@ -214,7 +214,7 @@ ScopedJavaLocalRef<jobject> NavigationControllerAndroid::LoadUrl(
     int32_t referrer_policy,
     int32_t ua_override_option,
     JavaRef<jstring> extra_headers,
-    JavaRef<jobject> j_post_data,
+    JavaRef<JResourceRequestBody> j_post_data,
     JavaRef<jstring> base_url_for_data_url,
     JavaRef<jstring> virtual_url_for_special_cases,
     JavaRef<jstring> data_url_as_string,

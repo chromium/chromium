@@ -36,7 +36,8 @@ PageProxy::PageProxy(PageImpl& cpp_page)
 
 PageProxy::~PageProxy() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> java_page = GetJavaPage();
+  ScopedJavaLocalRef<JPageImpl> java_page =
+      Java_PageImpl_getJavaObject(env, java_peer_id_);
   if (!java_page.is_null()) {
     Java_PageImpl_destroy(env, java_page);
   }
@@ -45,13 +46,14 @@ PageProxy::~PageProxy() {
 
 void PageProxy::WillDeletePage(bool is_prerendering) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> java_page = GetJavaPage();
+  ScopedJavaLocalRef<JPageImpl> java_page =
+      Java_PageImpl_getJavaObject(env, java_peer_id_);
   if (!java_page.is_null()) {
     Java_PageImpl_willDeletePage(env, java_page, is_prerendering);
   }
 }
 
-ScopedJavaLocalRef<jobject> PageProxy::GetJavaPage() const {
+ScopedJavaLocalRef<JPage> PageProxy::GetJavaPage() const {
   JNIEnv* env = AttachCurrentThread();
   return Java_PageImpl_getJavaObject(env, java_peer_id_);
 }

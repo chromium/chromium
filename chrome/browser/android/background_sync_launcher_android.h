@@ -45,7 +45,7 @@ class BackgroundSyncLauncherAndroid {
   // for the last used profile.
   // Fires one-shot Background Sync events for registration of |sync_type|.
   void FireBackgroundSyncEvents(blink::mojom::BackgroundSyncType sync_type,
-                                jni_zero::JavaRef<jobject> j_runnable);
+                                jni_zero::JavaRef<JRunnable> j_runnable);
 
  private:
   friend struct base::LazyInstanceTraitsBase<BackgroundSyncLauncherAndroid>;

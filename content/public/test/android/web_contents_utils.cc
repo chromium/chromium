@@ -31,8 +31,9 @@ using jni_zero::ScopedJavaLocalRef;
 namespace content {
 
 namespace {
-void JavaScriptResultCallback(const ScopedJavaGlobalRef<jobject>& callback,
-                              base::Value result) {
+void JavaScriptResultCallback(
+    const ScopedJavaGlobalRef<JJavaScriptCallback>& callback,
+    base::Value result) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   std::string json = base::WriteJson(result).value_or("");
   ScopedJavaLocalRef<jstring> j_json = ConvertUTF8ToJavaString(env, json);
@@ -53,9 +54,9 @@ static void JNI_WebContentsUtils_ReportAllFrameSubmissions(
   provider->ReportAllFrameSubmissionsForTesting(enabled);
 }
 
-static ScopedJavaLocalRef<jobject> JNI_WebContentsUtils_GetFocusedFrame(
-    JNIEnv* env,
-    JavaRef<JWebContents> jweb_contents) {
+static ScopedJavaLocalRef<JRenderFrameHost>
+JNI_WebContentsUtils_GetFocusedFrame(JNIEnv* env,
+                                     JavaRef<JWebContents> jweb_contents) {
   WebContents* web_contents = WebContents::FromJavaWebContents(jweb_contents);
   return static_cast<RenderFrameHostImpl*>(web_contents->GetFocusedFrame())
       ->GetJavaRenderFrameHost();
@@ -65,7 +66,7 @@ static void JNI_WebContentsUtils_EvaluateJavaScriptWithUserGesture(
     JNIEnv* env,
     JavaRef<JWebContents> jweb_contents,
     JavaRef<jstring> script,
-    JavaRef<jobject> callback) {
+    JavaRef<JJavaScriptCallback> callback) {
   WebContentsImpl* web_contents = static_cast<WebContentsImpl*>(
       WebContents::FromJavaWebContents(jweb_contents));
   RenderViewHost* rvh = web_contents->GetRenderViewHost();
@@ -86,7 +87,7 @@ static void JNI_WebContentsUtils_EvaluateJavaScriptWithUserGesture(
 
   // Secure the Java callback in a scoped object and give ownership of it to the
   // base::OnceCallback below.
-  ScopedJavaGlobalRef<jobject> j_callback;
+  ScopedJavaGlobalRef<JJavaScriptCallback> j_callback;
   j_callback.Reset(env, callback);
 
   web_contents->GetPrimaryMainFrame()->ExecuteJavaScriptWithUserGestureForTests(

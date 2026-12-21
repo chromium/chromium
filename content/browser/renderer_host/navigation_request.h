@@ -554,7 +554,8 @@ class CONTENT_EXPORT NavigationRequest
   std::string GetPrerenderHistogramSuffix() override;
   bool IsPrerenderHostReused() override;
 #if BUILDFLAG(IS_ANDROID)
-  const jni_zero::JavaRef<jobject>& GetJavaNavigationHandle() override;
+  const jni_zero::JavaRef<JNavigationHandle>& GetJavaNavigationHandle()
+      override;
 #endif
   base::SafeRef<NavigationHandle> GetSafeRef() override;
   bool ExistingDocumentWasDiscarded() const override;

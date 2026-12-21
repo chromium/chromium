@@ -392,7 +392,7 @@ android_library("util_java") {
 generate_jni("jni_headers") {
   deps = [
     "//components/omnibox/browser:scheme_classifier_jni",
-    "//content/public/android:content_jni_headers",
+    "//content/public/android:content_public_browser_jni",
   ]
   sources = [
     "java/src/org/chromium/chrome/browser/omnibox/ChromeAutocompleteProviderClient.java",

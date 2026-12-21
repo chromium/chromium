@@ -10,6 +10,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "content/common/content_export.h"
+#include "content/public/android/content_main_dex_jni/ResourceRequestBody_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/origin.h"
 
@@ -63,7 +64,7 @@ class CONTENT_EXPORT NavigationControllerAndroid {
       int32_t referrer_policy,
       int32_t ua_override_option,
       jni_zero::JavaRef<jstring> extra_headers,
-      jni_zero::JavaRef<jobject> j_post_data,
+      jni_zero::JavaRef<JResourceRequestBody> j_post_data,
       jni_zero::JavaRef<jstring> base_url_for_data_url,
       jni_zero::JavaRef<jstring> virtual_url_for_special_cases,
       jni_zero::JavaRef<jstring> data_url_as_string,
