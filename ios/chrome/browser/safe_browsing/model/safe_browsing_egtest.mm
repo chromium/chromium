@@ -198,8 +198,6 @@ void EnableEnterpriseUrlFilteringPrefs() {
   // A URL that passes navigation-time URL checks and is flagged post-navigation
   // by Client-Side Detection.
   GURL _scamURL;
-  // Text that is found on the scam page.
-  std::string _scamContent;
   // The default value for SafeBrowsingEnabled pref.
   BOOL _safeBrowsingEnabledPrefDefault;
   // The default value for SafeBrowsingEnhanced pref.
@@ -362,7 +360,6 @@ void EnableEnterpriseUrlFilteringPrefs() {
   _safeContent2 = "also_safe";
 
   _scamURL = self.testServer->GetURL("/echo_scam_page");
-  _scamContent = "scam_page";
 
   _postCommitFailureURL = self.testServer->GetURL(kPostCommitFailurePath);
 
@@ -1603,16 +1600,9 @@ TAG_SMOKE_TEST(SafeBrowsingTestCase, testPhishingPage);
                       safe_browsing::ClientSideDetectionType::FORCE_REQUEST),
                   @"Type in cache was not FORCE_REQUEST. Actual: %ld", type);
 
-  // Load the scam URL which will trigger CSD force request.
+  // Load the scam URL, which triggers pre-classification and automatically
+  // skips image classification scoring for FORCE_REQUEST.
   [ChromeEarlGrey loadURL:_scamURL];
-  [ChromeEarlGrey waitForWebStateContainingText:_scamContent];
-
-  // Trigger visual classification completion with non-phishing scores. This
-  // simulates the classifier completing with a non-phishing result.
-  NSArray<NSNumber*>* nonPhishingScores = @[ @0.1, @0.2 ];
-  [SafeBrowsingAppInterface
-      triggerClassificationDoneWithURL:base::SysUTF8ToNSString(_scamURL.spec())
-                          visualScores:nonPhishingScores];
 
   // Verify that a ClientPhishingRequest containing intelligent scan info was
   // sent to the phishing report server.
@@ -1621,7 +1611,7 @@ TAG_SMOKE_TEST(SafeBrowsingTestCase, testPhishingPage);
         lastSentPhishingRequestHasIntelligentScanInfo];
   };
   GREYAssert(base::test::ios::WaitUntilConditionOrTimeout(
-                 base::test::ios::kWaitForPageLoadTimeout, requestCondition),
+                 kClassificationVerdictTimeout, requestCondition),
              @"Intelligent scan phishing report was not sent.");
 
   // Verify that the user-visible Safe Browsing Scam Warning interstitial

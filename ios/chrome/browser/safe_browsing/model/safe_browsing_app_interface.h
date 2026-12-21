@@ -41,10 +41,6 @@ NS_ASSUME_NONNULL_BEGIN
 // reuse on `URL`.
 + (void)cacheEnterprisePhishGuardVerdictForURL:(NSString*)URL;
 
-// Triggers the completion of visual classification for `url` with `scores`.
-+ (void)triggerClassificationDoneWithURL:(NSString*)url
-                            visualScores:(NSArray<NSNumber*>*)scores;
-
 // Returns the cached real-time URL `ClientSideDetectionType` for the given
 // `url`.
 + (NSInteger)cachedRealTimeURLClientSideDetectionTypeForURL:(NSString*)url;
