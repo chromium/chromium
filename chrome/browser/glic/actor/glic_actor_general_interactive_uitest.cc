@@ -384,7 +384,9 @@ IN_PROC_BROWSER_TEST_F(GlicActorGeneralUiTest, GetPageContextWithoutFocus) {
       SetOnIncompatibleAction(OnIncompatibleAction::kSkipTest,
                               kActivateSurfaceIncompatibilityNotice),
       AddInstrumentedTab(kOtherTabId, GURL(chrome::kChromeUISettingsURL)),
-      FocusWebContents(kOtherTabId),
+      // Not FocusWebContents(): its first-paint wait can hang for a static
+      // page on Wayland (crbug.com/598786223), and no input goes to this tab.
+      InAnyContext(ActivateSurface(kOtherTabId), FocusElement(kOtherTabId)),
       // After waiting, this should get the context for `kNewActorTabId`, not
       // the currently focused settings page. The choice of the settings page is
       // to make the action fail if we try to fetch the page context of the
@@ -482,7 +484,9 @@ IN_PROC_BROWSER_TEST_F(GlicActorGeneralUiTest,
       SetOnIncompatibleAction(OnIncompatibleAction::kSkipTest,
                               kActivateSurfaceIncompatibilityNotice),
       AddInstrumentedTab(kOtherTabId, GURL(chrome::kChromeUISettingsURL)),
-      FocusWebContents(kOtherTabId),
+      // Not FocusWebContents(): its first-paint wait can hang for a static
+      // page on Wayland (crbug.com/598786223), and no input goes to this tab.
+      InAnyContext(ActivateSurface(kOtherTabId), FocusElement(kOtherTabId)),
       CheckIsWebContentsCaptured(kNewActorTabId, true),
       ClickAction(kClickableButtonLabel,
                   ClickAction::LEFT, ClickAction::SINGLE),
