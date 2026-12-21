@@ -12,6 +12,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "components/content_settings/core/common/content_settings.h"
+#include "components/page_info/page_info.h"
 #include "components/page_info/page_info_ui.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -22,9 +23,11 @@ class WebContents;
 // Android implementation of the page info UI.
 class PageInfoControllerAndroid : public PageInfoUI {
  public:
-  PageInfoControllerAndroid(JNIEnv* env,
-                            jni_zero::JavaRef<jobject> java_page_info,
-                            content::WebContents* web_contents);
+  PageInfoControllerAndroid(
+      JNIEnv* env,
+      jni_zero::JavaRef<jobject> java_page_info,
+      content::WebContents* web_contents,
+      PageInfo::Surface surface = PageInfo::Surface::kDefault);
 
   PageInfoControllerAndroid(const PageInfoControllerAndroid&) = delete;
   PageInfoControllerAndroid& operator=(const PageInfoControllerAndroid&) =

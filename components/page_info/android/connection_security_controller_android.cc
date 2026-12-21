@@ -4,11 +4,14 @@
 
 #include "components/page_info/android/connection_security_controller_android.h"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
 #include "base/android/jni_string.h"
+#include "base/check_op.h"
 #include "base/strings/utf_string_conversions.h"
+#include "components/page_info/page_info.h"
 #include "components/page_info/page_info_ui.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/navigation_controller.h"
@@ -32,17 +35,21 @@ static jni_zero::JniUniquePtr<ConnectionSecurityControllerAndroid>
 JNI_PageInfoConnectionSecurityController_Init(
     JNIEnv* env,
     JavaRef<jobject> obj,
-    JavaRef<JWebContents> java_web_contents) {
+    JavaRef<JWebContents> java_web_contents,
+    int32_t surface) {
+  CHECK_GE(surface, 0);
+  CHECK_LE(surface, static_cast<int32_t>(PageInfo::Surface::kMaxValue));
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(java_web_contents);
   return jni_zero::MakeUnique<ConnectionSecurityControllerAndroid>(
-      env, obj, web_contents);
+      env, obj, web_contents, static_cast<PageInfo::Surface>(surface));
 }
 
 ConnectionSecurityControllerAndroid::ConnectionSecurityControllerAndroid(
     JNIEnv* env,
     JavaRef<jobject> java_controller_obj,
-    content::WebContents* web_contents) {
+    content::WebContents* web_contents,
+    PageInfo::Surface surface) {
   page_info_client_ = page_info::GetPageInfoClient();
   DCHECK(page_info_client_);
 
@@ -56,7 +63,7 @@ ConnectionSecurityControllerAndroid::ConnectionSecurityControllerAndroid(
 
   presenter_ = std::make_unique<PageInfo>(
       page_info_client_->CreatePageInfoDelegate(web_contents), web_contents,
-      nav_entry->GetURL());
+      nav_entry->GetURL(), surface);
 }
 
 ConnectionSecurityControllerAndroid::~ConnectionSecurityControllerAndroid() =

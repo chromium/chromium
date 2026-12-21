@@ -9,6 +9,7 @@
 
 #include <memory>
 
+#include "components/page_info/page_info.h"
 #include "components/page_info/page_info_ui.h"
 #include "page_info_client.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -25,9 +26,11 @@ class WebContents;
 // handled in C++).
 class ConnectionSecurityControllerAndroid : public PageInfoUI {
  public:
-  ConnectionSecurityControllerAndroid(JNIEnv* env,
-                                      jni_zero::JavaRef<jobject> java_page_info,
-                                      content::WebContents* web_contents);
+  ConnectionSecurityControllerAndroid(
+      JNIEnv* env,
+      jni_zero::JavaRef<jobject> java_page_info,
+      content::WebContents* web_contents,
+      PageInfo::Surface surface = PageInfo::Surface::kDefault);
   ConnectionSecurityControllerAndroid(
       const ConnectionSecurityControllerAndroid&) = delete;
   ConnectionSecurityControllerAndroid& operator=(

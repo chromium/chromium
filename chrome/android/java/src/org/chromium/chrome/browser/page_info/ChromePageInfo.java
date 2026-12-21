@@ -18,6 +18,7 @@ import org.chromium.chrome.browser.ephemeraltab.EphemeralTabCoordinator;
 import org.chromium.chrome.browser.fullscreen.BrowserControlsManagerSupplier;
 import org.chromium.chrome.browser.merchant_viewer.PageInfoStoreInfoController.StoreInfoActionHandler;
 import org.chromium.chrome.browser.offlinepages.OfflinePageUtils;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabUtils;
@@ -117,5 +118,49 @@ public class ChromePageInfo {
                         packageName),
                 pageInfoHighlight,
                 dialogPosition);
+    }
+
+    /**
+     * Show page info dialog for a {@link WebContents} not backed by a {@link Tab} (e.g., a side
+     * panel WebContents).
+     *
+     * @param activity The Activity hosting the dialog.
+     * @param webContents The WebContents whose page information should be displayed.
+     * @param pageInfoHighlight Providing the highlight row info related to this dialog.
+     */
+    public void show(
+            Activity activity, WebContents webContents, ChromePageInfoHighlight pageInfoHighlight) {
+        if (webContents.isDestroyed()
+                || !ProfileManager.isInitialized()
+                || Profile.fromWebContents(webContents) == null) {
+            return;
+        }
+        var windowAndroid = webContents.getTopLevelNativeWindow();
+        var viewDelegate = webContents.getViewAndroidDelegate();
+        if (windowAndroid == null
+                || windowAndroid.getContext().get() == null
+                || viewDelegate == null
+                || viewDelegate.getContainerView() == null
+                || mModalDialogManagerSupplier.get() == null) {
+            return;
+        }
+
+        PageInfoController.show(
+                activity,
+                webContents,
+                mPublisher,
+                mSource,
+                new ChromePageInfoControllerDelegate(
+                        activity,
+                        webContents,
+                        mModalDialogManagerSupplier,
+                        new OfflinePageUtils.WebContentsOfflinePageLoadUrlDelegate(webContents),
+                        mStoreInfoActionHandlerSupplier,
+                        mEphemeralTabCoordinatorSupplier,
+                        pageInfoHighlight,
+                        mTabCreator,
+                        /* packageName= */ null),
+                pageInfoHighlight,
+                Gravity.TOP);
     }
 }

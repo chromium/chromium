@@ -10,6 +10,8 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -40,6 +42,7 @@ import org.chromium.components.page_info.PageInfoConnectionSecurityControllerJni
 import org.chromium.components.page_info.PageInfoControllerDelegate;
 import org.chromium.components.page_info.PageInfoMainController;
 import org.chromium.components.page_info.PageInfoRowView;
+import org.chromium.components.page_info.PageInfoSurface;
 import org.chromium.content_public.browser.WebContents;
 
 /** Unit tests for {@link PageInfoConnectionSecurityController}. */
@@ -66,7 +69,7 @@ public class PageInfoConnectionSecurityControllerUnitTest {
         mView = new ConnectionSecurityView(mContext, null);
         mRowView = new PageInfoRowView(mContext, null);
         PageInfoConnectionSecurityControllerJni.setInstanceForTesting(mNativeMock);
-        when(mNativeMock.init(any(), any())).thenReturn(mNativePtr);
+        when(mNativeMock.init(any(), any(), anyInt())).thenReturn(mNativePtr);
 
         mController =
                 new PageInfoConnectionSecurityController(
@@ -368,5 +371,15 @@ public class PageInfoConnectionSecurityControllerUnitTest {
 
         mController.destroy();
         assertFalse(dialog.isShowing());
+    }
+
+    @Test
+    public void testInit_passesSurfaceFromMainController() {
+        when(mMainController.getSurface()).thenReturn(PageInfoSurface.CONTEXTUAL_TASKS);
+        PageInfoConnectionSecurityController controller =
+                new PageInfoConnectionSecurityController(
+                        mMainController, mView, mRowView, mWebContents, mDelegate, null);
+        verify(mNativeMock)
+                .init(eq(controller), eq(mWebContents), eq(PageInfoSurface.CONTEXTUAL_TASKS));
     }
 }

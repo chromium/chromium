@@ -83,7 +83,8 @@ public class PageInfoController
         OpenedFromSource.TOOLBAR,
         OpenedFromSource.VR,
         OpenedFromSource.WEBAPK_SNACKBAR,
-        OpenedFromSource.PERMISSION_PROMPT
+        OpenedFromSource.PERMISSION_PROMPT,
+        OpenedFromSource.CONTEXTUAL_TASKS
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface OpenedFromSource {
@@ -92,6 +93,7 @@ public class PageInfoController
         int VR = 3;
         int WEBAPK_SNACKBAR = 4;
         int PERMISSION_PROMPT = 5;
+        int CONTEXTUAL_TASKS = 6;
     }
 
     @ContentSettingsType.EnumType
@@ -124,6 +126,9 @@ public class PageInfoController
 
     // The security level of the page (a valid ConnectionSecurityLevel).
     private final @ConnectionSecurityLevel int mSecurityLevel;
+
+    // The surface from which Page Info was opened.
+    private final @PageInfoSurface int mSurface;
 
     // Observer for dismissing dialog if web contents get destroyed, navigate etc.
     private final WebContentsObserver mWebContentsObserver;
@@ -185,6 +190,10 @@ public class PageInfoController
             @GravityInt int dialogPosition) {
         mWebContents = webContents;
         mSecurityLevel = securityLevel;
+        mSurface =
+                source == OpenedFromSource.CONTEXTUAL_TASKS
+                        ? PageInfoSurface.CONTEXTUAL_TASKS
+                        : PageInfoSurface.DEFAULT;
         mDelegate = delegate;
         mWindowAndroid = assumeNonNull(webContents.getTopLevelNativeWindow());
         mContext = assertNonNull(mWindowAndroid.getContext().get());
@@ -330,7 +339,7 @@ public class PageInfoController
         mSubpageControllers.addAll(mDelegate.createAdditionalRowViews(this, mView.getRowWrapper()));
 
         mPermissionParamsListBuilder = new PermissionParamsListBuilder(mContext, mWindowAndroid);
-        mNativePageInfoController = PageInfoControllerJni.get().init(this, mWebContents);
+        mNativePageInfoController = PageInfoControllerJni.get().init(this, mWebContents, mSurface);
 
         ViewAndroidDelegate viewAndroidDelegte =
                 assumeNonNull(webContents.getViewAndroidDelegate());
@@ -551,6 +560,11 @@ public class PageInfoController
         return mSecurityLevel;
     }
 
+    @Override
+    public @PageInfoSurface int getSurface() {
+        return mSurface;
+    }
+
     private boolean isSheet() {
         return !DeviceFormFactor.isNonMultiDisplayContextOnTablet(mContext);
     }
@@ -605,6 +619,8 @@ public class PageInfoController
                     RecordUserAction.record("MobileWebsiteSettingsOpenedFromWebApkSnackbar");
             case OpenedFromSource.PERMISSION_PROMPT ->
                     RecordUserAction.record("MobileWebsiteSettingsOpenedFromPermissionPrompt");
+            case OpenedFromSource.CONTEXTUAL_TASKS ->
+                    RecordUserAction.record("MobileWebsiteSettingsOpenedFromContextualTasks");
             default -> {
                 assert false : "Invalid source passed";
             }
@@ -714,7 +730,9 @@ public class PageInfoController
     @NativeMethods
     interface Natives {
         @Nullable JniUniquePtr<NativePageInfoControllerAndroid> init(
-                PageInfoController controller, WebContents webContents);
+                PageInfoController controller,
+                WebContents webContents,
+                @PageInfoSurface int surface);
 
         void recordPageInfoAction(JniPtr<NativePageInfoControllerAndroid> self, int action);
 

@@ -355,6 +355,15 @@ void ContextualTasksBridge::NotifyOpenFeedbackUi(const GURL& page_url) {
   Java_ContextualTasksBridge_openFeedbackUi(env, java_obj_, page_url.spec());
 }
 
+void ContextualTasksBridge::ShowPageInfo(content::WebContents* web_contents) {
+  if (!web_contents) {
+    return;
+  }
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  Java_ContextualTasksBridge_showPageInfo(env, java_obj_,
+                                          web_contents->GetJavaWebContents());
+}
+
 // static
 void ContextualTasksBridge::GetTaskTitleForTab(
     content::WebContents* web_contents,

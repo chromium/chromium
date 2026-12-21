@@ -147,6 +147,8 @@
 #include "chrome/browser/ui/hats/survey_config.h"
 #include "chrome/browser/ui/lens/lens_search_controller.h"
 #include "ui/actions/actions.h"
+#else
+#include "chrome/browser/contextual_tasks/android/contextual_tasks_bridge.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
@@ -3709,21 +3711,26 @@ bool ContextualTasksSidePanelCoordinator::CanExpandToFullTab() const {
 
 void ContextualTasksSidePanelCoordinator::ShowPageInfoBubble(
     bool is_pointer_interaction) {
-#if !BUILDFLAG(IS_ANDROID)
   if (!IsContextualTasksSidePanelRearchitectureEnabled()) {
     return;
   }
 
+#if !BUILDFLAG(IS_ANDROID)
+  // Consume the one-shot reopen suppression flag before returning on missing
+  // contents so a click with no active WebContents does not leave suppression
+  // armed for the next click.
   if (page_info_bubble_suppressor_.ShouldSuppressBubbleShow(
           is_pointer_interaction)) {
     return;
   }
+#endif
 
   content::WebContents* contents = GetActiveWebContents();
   if (!contents) {
     return;
   }
 
+#if !BUILDFLAG(IS_ANDROID)
   BrowserView* browser_view =
       BrowserView::GetBrowserViewForBrowser(browser_window_);
   if (!browser_view) {
@@ -3757,8 +3764,10 @@ void ContextualTasksSidePanelCoordinator::ShowPageInfoBubble(
 
   bubble->GetWidget()->Show();
 #else
-  // TODO(crbug.com/536100150): Add support to trigger this menu on Android
-  // Desktop
+  if (ContextualTasksBridge* bridge =
+          ContextualTasksBridge::From(browser_window_)) {
+    bridge->ShowPageInfo(contents);
+  }
 #endif
 }
 

@@ -4,8 +4,11 @@
 
 #include "components/page_info/android/connection_info_view_android.h"
 
+#include <cstdint>
+
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
+#include "base/check_op.h"
 #include "components/page_info/android/page_info_client.h"
 #include "components/page_info/page_info.h"
 #include "components/page_info/page_info_delegate.h"
@@ -34,19 +37,23 @@ using jni_zero::ScopedJavaLocalRef;
 static jni_zero::JniUniquePtr<ConnectionInfoViewAndroid>
 JNI_ConnectionInfoView_Init(JNIEnv* env,
                             JavaRef<jobject> obj,
-                            JavaRef<JWebContents> java_web_contents) {
+                            JavaRef<JWebContents> java_web_contents,
+                            int32_t surface) {
+  CHECK_GE(surface, 0);
+  CHECK_LE(surface, static_cast<int32_t>(PageInfo::Surface::kMaxValue));
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(java_web_contents);
   DCHECK(web_contents);
 
-  return jni_zero::MakeUnique<ConnectionInfoViewAndroid>(env, obj,
-                                                         web_contents);
+  return jni_zero::MakeUnique<ConnectionInfoViewAndroid>(
+      env, obj, web_contents, static_cast<PageInfo::Surface>(surface));
 }
 
 ConnectionInfoViewAndroid::ConnectionInfoViewAndroid(
     JNIEnv* env,
     JavaRef<jobject> java_page_info_pop,
-    WebContents* web_contents) {
+    WebContents* web_contents,
+    PageInfo::Surface surface) {
   page_info_client_ = page_info::GetPageInfoClient();
   DCHECK(page_info_client_);
 
@@ -60,7 +67,7 @@ ConnectionInfoViewAndroid::ConnectionInfoViewAndroid(
 
   presenter_ = std::make_unique<PageInfo>(
       page_info_client_->CreatePageInfoDelegate(web_contents), web_contents,
-      nav_entry->GetURL());
+      nav_entry->GetURL(), surface);
   presenter_->InitializeUiState(this, base::DoNothing());
 }
 

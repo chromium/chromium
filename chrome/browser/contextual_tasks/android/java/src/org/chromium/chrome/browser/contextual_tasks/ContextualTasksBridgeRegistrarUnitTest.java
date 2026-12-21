@@ -24,6 +24,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 
+import org.chromium.base.CallbackUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -61,7 +62,10 @@ public class ContextualTasksBridgeRegistrarUnitTest {
 
         mRegistrar =
                 new ContextualTasksBridgeRegistrar(
-                        mChromeAndroidTask, mWindowAndroid, mTabModelSelector);
+                        mChromeAndroidTask,
+                        mWindowAndroid,
+                        mTabModelSelector,
+                        CallbackUtils.emptyCallback());
     }
 
     @Test

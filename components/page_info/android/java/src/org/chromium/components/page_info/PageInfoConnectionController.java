@@ -58,7 +58,9 @@ public class PageInfoConnectionController
     @Override
     public View createViewForSubpage(ViewGroup parent) {
         mContainer = new FrameLayout(mRowView.getContext());
-        mInfoView = ConnectionInfoView.create(mRowView.getContext(), mWebContents, this);
+        mInfoView =
+                ConnectionInfoView.create(
+                        mRowView.getContext(), mWebContents, this, mMainController.getSurface());
         return mContainer;
     }
 

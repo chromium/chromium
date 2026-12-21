@@ -10,6 +10,7 @@
 #include <memory>
 
 #include "base/memory/raw_ptr.h"
+#include "components/page_info/page_info.h"
 #include "components/page_info/page_info_ui.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -25,9 +26,11 @@ class PageInfoClient;
 // connection and certificate information for the website.
 class ConnectionInfoViewAndroid : public PageInfoUI {
  public:
-  ConnectionInfoViewAndroid(JNIEnv* env,
-                            jni_zero::JavaRef<jobject> java_page_info,
-                            content::WebContents* web_contents);
+  ConnectionInfoViewAndroid(
+      JNIEnv* env,
+      jni_zero::JavaRef<jobject> java_page_info,
+      content::WebContents* web_contents,
+      PageInfo::Surface surface = PageInfo::Surface::kDefault);
 
   ConnectionInfoViewAndroid(const ConnectionInfoViewAndroid&) = delete;
   ConnectionInfoViewAndroid& operator=(const ConnectionInfoViewAndroid&) =

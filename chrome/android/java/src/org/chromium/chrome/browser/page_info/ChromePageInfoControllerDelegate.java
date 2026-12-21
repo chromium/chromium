@@ -31,7 +31,7 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ephemeraltab.EphemeralTabCoordinator;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.feedback.FeedbackPolicyManager;
-import org.chromium.chrome.browser.feedback.HelpAndFeedbackLauncherImpl;
+import org.chromium.chrome.browser.feedback.HelpAndFeedbackLauncherFactory;
 import org.chromium.chrome.browser.merchant_viewer.PageInfoStoreInfoController;
 import org.chromium.chrome.browser.merchant_viewer.PageInfoStoreInfoController.StoreInfoActionHandler;
 import org.chromium.chrome.browser.offlinepages.OfflinePageItem;
@@ -269,14 +269,20 @@ public class ChromePageInfoControllerDelegate extends PageInfoControllerDelegate
         if (!FeedbackPolicyManager.getInstance().isUserFeedbackAllowed()) {
             return;
         }
+        if (mWebContents.isDestroyed()) {
+            return;
+        }
         Tab tab = TabUtils.fromWebContents(mWebContents);
-        assert tab != null;
+        String host =
+                tab != null
+                        ? tab.getOriginalUrl().getHost()
+                        : mWebContents.getVisibleUrl().getHost();
 
         // FEEDBACK_REPORT_TYPE: Reports for Chrome mobile must have a contextTag of the form
         // com.chrome.feed.USER_INITIATED_FEEDBACK_REPORT, or they will be discarded for not
         // matching an allow list rule.
-        HelpAndFeedbackLauncherImpl.getForProfile(mProfile)
-                .showFeedback(activity, tab.getOriginalUrl().getHost(), FEEDBACK_REPORT_TYPE);
+        HelpAndFeedbackLauncherFactory.getForProfile(mProfile)
+                .showFeedback(activity, host, FEEDBACK_REPORT_TYPE);
     }
 
     @Override

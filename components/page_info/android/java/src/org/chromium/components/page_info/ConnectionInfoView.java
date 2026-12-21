@@ -85,7 +85,10 @@ public class ConnectionInfoView implements OnClickListener {
     }
 
     private ConnectionInfoView(
-            Context context, WebContents webContents, ConnectionInfoDelegate delegate) {
+            Context context,
+            WebContents webContents,
+            ConnectionInfoDelegate delegate,
+            @PageInfoSurface int surface) {
         mContext = context;
         mDelegate = delegate;
         mWebContents = webContents;
@@ -102,7 +105,7 @@ public class ConnectionInfoView implements OnClickListener {
         mContainer.setPadding(mPaddingSides, mPaddingVertical, mPaddingSides, 0);
 
         // This needs to come after other member initialization.
-        mNativeConnectionInfoView = ConnectionInfoViewJni.get().init(this, mWebContents);
+        mNativeConnectionInfoView = ConnectionInfoViewJni.get().init(this, mWebContents, surface);
     }
 
     /**
@@ -331,18 +334,22 @@ public class ConnectionInfoView implements OnClickListener {
         new ConnectionInfoView(
                 context,
                 webContents,
-                new ConnectionInfoDialogDelegate(modalDialogManager, webContents));
+                new ConnectionInfoDialogDelegate(modalDialogManager, webContents),
+                PageInfoSurface.DEFAULT);
     }
 
     public static ConnectionInfoView create(
-            Context context, WebContents webContents, ConnectionInfoDelegate delegate) {
-        return new ConnectionInfoView(context, webContents, delegate);
+            Context context,
+            WebContents webContents,
+            ConnectionInfoDelegate delegate,
+            @PageInfoSurface int surface) {
+        return new ConnectionInfoView(context, webContents, delegate, surface);
     }
 
     @NativeMethods
     interface Natives {
         JniUniquePtr<NativeConnectionInfoViewAndroid> init(
-                ConnectionInfoView popup, WebContents webContents);
+                ConnectionInfoView popup, WebContents webContents, @PageInfoSurface int surface);
 
         void resetCertDecisions(
                 JniPtr<NativeConnectionInfoViewAndroid> self, WebContents webContents);

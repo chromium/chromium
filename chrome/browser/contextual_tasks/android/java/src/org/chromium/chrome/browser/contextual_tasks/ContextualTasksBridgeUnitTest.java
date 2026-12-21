@@ -29,6 +29,7 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.Callback;
+import org.chromium.base.CallbackUtils;
 import org.chromium.base.UnownedUserDataHost;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.feedback.FeedbackPolicyManager;
@@ -75,7 +76,8 @@ public class ContextualTasksBridgeUnitTest {
         when(mWindowAndroid.getUnownedUserDataHost()).thenReturn(mUserDataHost);
         when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(mActivity));
 
-        mBridge = new ContextualTasksBridge(mProfile, mWindowAndroid);
+        mBridge =
+                new ContextualTasksBridge(mProfile, mWindowAndroid, CallbackUtils.emptyCallback());
         mBridge.onAddedToTask(
                 new InitInfo(
                         /* nativeBrowserWindowPtr= */ 0,
@@ -112,6 +114,18 @@ public class ContextualTasksBridgeUnitTest {
         snackbar.getController().onAction(snackbar.getActionData());
 
         verify(mMockJni).undoClose(eq(TEST_NATIVE_BRIDGE_PTR));
+    }
+
+    @Test
+    public void testShowPageInfo() {
+        @SuppressWarnings("unchecked")
+        Callback<WebContents> showPageInfoCallback = mock(Callback.class);
+        ContextualTasksBridge bridge =
+                new ContextualTasksBridge(mProfile, mWindowAndroid, showPageInfoCallback);
+
+        bridge.showPageInfo(mWebContents);
+
+        verify(showPageInfoCallback).onResult(mWebContents);
     }
 
     @Test
@@ -169,7 +183,8 @@ public class ContextualTasksBridgeUnitTest {
         Profile incognitoProfile = mock(Profile.class);
         when(incognitoProfile.isOffTheRecord()).thenReturn(true);
         ContextualTasksBridge incognitoBridge =
-                new ContextualTasksBridge(incognitoProfile, mWindowAndroid);
+                new ContextualTasksBridge(
+                        incognitoProfile, mWindowAndroid, CallbackUtils.emptyCallback());
 
         // Add an incognito bridge to the same Activity as the regular bridge from setUp().
         incognitoBridge.onAddedToTask(

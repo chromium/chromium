@@ -1,3 +1,7 @@
+if (is_android) {
+  import("//build/config/android/rules.gni")
+}
+
 static_library("page_info") {
   sources = [
     "page_info.cc",
@@ -53,6 +57,12 @@ static_library("page_info") {
     ]
   } else {
     deps += [ "//ui/native_theme" ]
+  }
+}
+
+if (is_android) {
+  java_cpp_enum("page_info_surface_javagen") {
+    sources = [ "page_info.h" ]
   }
 }
 

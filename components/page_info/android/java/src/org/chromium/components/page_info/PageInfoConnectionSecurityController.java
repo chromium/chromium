@@ -58,7 +58,8 @@ public class PageInfoConnectionSecurityController implements PageInfoSubpageCont
         mViewParams = new ConnectionSecurityView.ViewParams();
 
         mNativeConnectionSecurityController =
-                PageInfoConnectionSecurityControllerJni.get().init(this, mWebContents);
+                PageInfoConnectionSecurityControllerJni.get()
+                        .init(this, mWebContents, mMainController.getSurface());
     }
 
     private void launchSubpage() {
@@ -222,7 +223,9 @@ public class PageInfoConnectionSecurityController implements PageInfoSubpageCont
     @NativeMethods
     public interface Natives {
         JniUniquePtr<NativeConnectionSecurityControllerAndroid> init(
-                PageInfoConnectionSecurityController controller, WebContents webContents);
+                PageInfoConnectionSecurityController controller,
+                WebContents webContents,
+                @PageInfoSurface int surface);
 
         void loadIdentityInfo(JniPtr<NativeConnectionSecurityControllerAndroid> self);
 

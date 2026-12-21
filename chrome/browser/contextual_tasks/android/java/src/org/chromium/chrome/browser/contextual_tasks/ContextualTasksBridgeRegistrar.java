@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.contextual_tasks;
 
 import androidx.annotation.VisibleForTesting;
 
+import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -13,6 +14,7 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.ui.browser_window.AndroidBrowserWindowObserver;
 import org.chromium.chrome.browser.ui.browser_window.ChromeAndroidTask;
 import org.chromium.chrome.browser.ui.browser_window.ChromeAndroidTaskFeatureKey;
+import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.ActivityWindowAndroid;
 
 /**
@@ -26,6 +28,7 @@ public class ContextualTasksBridgeRegistrar {
     private final ChromeAndroidTask mChromeAndroidTask;
     private final ActivityWindowAndroid mWindowAndroid;
     private final TabModelSelector mTabModelSelector;
+    private final Callback<WebContents> mShowPageInfoCallback;
     private final AndroidBrowserWindowObserver mBrowserWindowObserver =
             new AndroidBrowserWindowObserver() {
                 @Override
@@ -45,14 +48,17 @@ public class ContextualTasksBridgeRegistrar {
      * @param chromeAndroidTask The ChromeAndroidTask hosting the Activity.
      * @param windowAndroid The ActivityWindowAndroid of the Activity.
      * @param tabModelSelector The TabModelSelector of the Activity.
+     * @param showPageInfoCallback Callback invoked to show Page Info for a side panel WebContents.
      */
     public ContextualTasksBridgeRegistrar(
             ChromeAndroidTask chromeAndroidTask,
             ActivityWindowAndroid windowAndroid,
-            TabModelSelector tabModelSelector) {
+            TabModelSelector tabModelSelector,
+            Callback<WebContents> showPageInfoCallback) {
         mChromeAndroidTask = chromeAndroidTask;
         mWindowAndroid = windowAndroid;
         mTabModelSelector = tabModelSelector;
+        mShowPageInfoCallback = showPageInfoCallback;
     }
 
     /** Registers bridges for existing windows and observes windows added later. */
@@ -95,6 +101,6 @@ public class ContextualTasksBridgeRegistrar {
                         profile,
                         mWindowAndroid,
                         isOffTheRecord ? mTabModelSelector.getModel(/* incognito= */ true) : null),
-                () -> new ContextualTasksBridge(profile, mWindowAndroid));
+                () -> new ContextualTasksBridge(profile, mWindowAndroid, mShowPageInfoCallback));
     }
 }

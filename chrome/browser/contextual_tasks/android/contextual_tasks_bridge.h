@@ -95,6 +95,10 @@ class ContextualTasksBridge {
   void NotifyShowUndoSnackbar();
   void NotifyOpenFeedbackUi(const GURL& page_url);
 
+  // Shows the Android Page Info dialog for `web_contents`. No-op if null; does
+  // not retain `web_contents`.
+  void ShowPageInfo(content::WebContents* web_contents);
+
  private:
   // Factory to emulate browser_window_features.cc's functionality for browser-
   // scoped feature on Android. Once there is an implementation of

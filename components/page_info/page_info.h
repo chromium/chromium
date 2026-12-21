@@ -167,6 +167,8 @@ class PageInfo : private content_settings::CookieControlsObserver,
 #endif  // BUILDFLAG(IS_ANDROID)
   };
 
+  // GENERATED_JAVA_ENUM_PACKAGE: org.chromium.components.page_info
+  // GENERATED_JAVA_CLASS_NAME_OVERRIDE: PageInfoSurface
   enum class Surface {
     // Standard PageInfo bubble (e.g. omnibox page info or unspecified surface).
     kDefault = 0,

@@ -5,10 +5,12 @@
 #include "components/page_info/android/page_info_controller_android.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <string>
 
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
+#include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
@@ -54,7 +56,10 @@ using jni_zero::JavaRef;
 static jni_zero::JniUniquePtr<PageInfoControllerAndroid>
 JNI_PageInfoController_Init(JNIEnv* env,
                             JavaRef<jobject> obj,
-                            JavaRef<JWebContents> java_web_contents) {
+                            JavaRef<JWebContents> java_web_contents,
+                            int32_t surface) {
+  CHECK_GE(surface, 0);
+  CHECK_LE(surface, static_cast<int32_t>(PageInfo::Surface::kMaxValue));
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(java_web_contents);
 
@@ -64,14 +69,15 @@ JNI_PageInfoController_Init(JNIEnv* env,
   if (nav_entry->IsInitialEntry())
     return nullptr;
 
-  return jni_zero::MakeUnique<PageInfoControllerAndroid>(env, obj,
-                                                         web_contents);
+  return jni_zero::MakeUnique<PageInfoControllerAndroid>(
+      env, obj, web_contents, static_cast<PageInfo::Surface>(surface));
 }
 
 PageInfoControllerAndroid::PageInfoControllerAndroid(
     JNIEnv* env,
     JavaRef<jobject> java_page_info_pop,
-    content::WebContents* web_contents) {
+    content::WebContents* web_contents,
+    PageInfo::Surface surface) {
   content::NavigationEntry* nav_entry =
       web_contents->GetController().GetVisibleEntry();
 
@@ -84,7 +90,7 @@ PageInfoControllerAndroid::PageInfoControllerAndroid(
   DCHECK(page_info_client);
   presenter_ = std::make_unique<PageInfo>(
       page_info_client->CreatePageInfoDelegate(web_contents), web_contents,
-      nav_entry->GetURL());
+      nav_entry->GetURL(), surface);
   presenter_->InitializeUiState(this, base::DoNothing());
 }
 

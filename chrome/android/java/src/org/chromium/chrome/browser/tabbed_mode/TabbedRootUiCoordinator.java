@@ -180,6 +180,8 @@ import org.chromium.chrome.browser.omnibox.OmniboxStub;
 import org.chromium.chrome.browser.omnibox.UrlFocusChangeListener;
 import org.chromium.chrome.browser.open_in_app.OpenInAppUtils;
 import org.chromium.chrome.browser.open_in_app.TabbedOpenInAppEntryPoint;
+import org.chromium.chrome.browser.page_info.ChromePageInfo;
+import org.chromium.chrome.browser.page_info.ChromePageInfoHighlight;
 import org.chromium.chrome.browser.pdf.PdfPageIphController;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
@@ -320,6 +322,7 @@ import org.chromium.components.feature_engagement.FeatureConstants;
 import org.chromium.components.feature_engagement.FeatureProperties;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.feature_engagement.UiFormat;
+import org.chromium.components.page_info.PageInfoController.OpenedFromSource;
 import org.chromium.components.prefs.PrefChangeRegistrar;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.signin.AccountManagerFacadeProvider;
@@ -1731,7 +1734,28 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                     new ContextualTasksBridgeRegistrar(
                             chromeAndroidTask,
                             mWindowAndroid,
-                            mTabModelSelectorSupplier.asNonNull().get());
+                            mTabModelSelectorSupplier.asNonNull().get(),
+                            (webContents) -> {
+                                if (webContents.isDestroyed()) return;
+                                Profile webContentsProfile = Profile.fromWebContents(webContents);
+                                if (webContentsProfile == null) return;
+                                boolean isIncognito = webContentsProfile.isOffTheRecord();
+                                var tabCreatorManager = mTabCreatorManagerSupplier.get();
+                                new ChromePageInfo(
+                                                () -> mModalDialogManagerSupplier.get(),
+                                                /* publisher= */ null,
+                                                OpenedFromSource.CONTEXTUAL_TASKS,
+                                                /* storeInfoActionHandlerSupplier= */ null,
+                                                mEphemeralTabCoordinatorSupplier,
+                                                tabCreatorManager != null
+                                                        ? tabCreatorManager.getTabCreator(
+                                                                isIncognito)
+                                                        : null)
+                                        .show(
+                                                mActivity,
+                                                webContents,
+                                                ChromePageInfoHighlight.noHighlight());
+                            });
             mContextualTasksBridgeRegistrar.init();
         }
 

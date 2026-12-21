@@ -54,6 +54,7 @@ public class ContextualTasksBridge implements ChromeAndroidTaskFeature {
 
     private final Profile mProfile;
     private final ActivityWindowAndroid mWindowAndroid;
+    private final Callback<WebContents> mShowPageInfoCallback;
     private long mNativeContextualTasksBridge;
     private @Nullable SnackbarManager mSnackbarManager;
     private final SnackbarController mSnackbarController =
@@ -66,9 +67,13 @@ public class ContextualTasksBridge implements ChromeAndroidTaskFeature {
                 }
             };
 
-    public ContextualTasksBridge(Profile profile, ActivityWindowAndroid windowAndroid) {
+    public ContextualTasksBridge(
+            Profile profile,
+            ActivityWindowAndroid windowAndroid,
+            Callback<WebContents> showPageInfoCallback) {
         mProfile = profile;
         mWindowAndroid = windowAndroid;
+        mShowPageInfoCallback = showPageInfoCallback;
     }
 
     /**
@@ -113,6 +118,11 @@ public class ContextualTasksBridge implements ChromeAndroidTaskFeature {
             mSnackbarManager.dismissSnackbars(mSnackbarController);
             mSnackbarManager = null;
         }
+    }
+
+    @CalledByNative
+    void showPageInfo(WebContents webContents) {
+        mShowPageInfoCallback.onResult(webContents);
     }
 
     @CalledByNative

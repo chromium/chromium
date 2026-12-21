@@ -26954,6 +26954,14 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="MobileWebsiteSettingsOpenedFromContextualTasks">
+  <owner>jamesleung@google.com</owner>
+  <owner>mercerd@google.com</owner>
+  <description>
+    Page Info opened from the Contextual Tasks side panel toolbar.
+  </description>
+</action>
+
 <action name="MobileWebsiteSettingsOpenedFromMenu">
   <owner>tedchoc@chromium.org</owner>
   <description>Page Info opened via the menu.</description>

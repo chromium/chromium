@@ -38,6 +38,11 @@ public interface PageInfoMainController {
     @ConnectionSecurityLevel
     int getSecurityLevel();
 
+    /** Returns the {@link PageInfoSurface} from which Page Info was opened. */
+    default @PageInfoSurface int getSurface() {
+        return PageInfoSurface.DEFAULT;
+    }
+
     /**
      * @return A BrowserContext for this dialog.
      */
