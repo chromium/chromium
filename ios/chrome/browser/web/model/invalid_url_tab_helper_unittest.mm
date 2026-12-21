@@ -6,6 +6,8 @@
 
 #import <Foundation/Foundation.h>
 
+#import <optional>
+
 #import "ios/net/protocol_handler_util.h"
 #import "ios/web/public/navigation/web_state_policy_decider.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -31,7 +33,8 @@ class InvalidUrlTabHelperTest : public PlatformTest {
         /*target_frame_is_main=*/true,
         /*target_frame_is_cross_origin=*/false,
         /*target_window_is_cross_origin=*/false,
-        /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+        /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+        /*source_frame_origin=*/std::nullopt);
     __block bool callback_called = false;
     __block web::WebStatePolicyDecider::PolicyDecision policy_decision =
         web::WebStatePolicyDecider::PolicyDecision::Allow();

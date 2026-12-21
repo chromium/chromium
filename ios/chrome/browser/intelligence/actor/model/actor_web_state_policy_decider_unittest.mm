@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/intelligence/actor/model/actor_web_state_policy_decider.h"
 
 #import <memory>
+#import <optional>
 
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
@@ -134,7 +135,8 @@ class ActorWebStatePolicyDeciderTest : public PlatformTest {
         /*target_frame_is_cross_origin=*/false,
         /*target_window_is_cross_origin=*/false,
         /*is_user_initiated=*/false,
-        /*user_tapped_recently=*/false);
+        /*user_tapped_recently=*/false,
+        /*source_frame_origin=*/std::nullopt);
   }
 
   web::WebStatePolicyDecider::ResponseInfo CreateResponseInfo(

@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/mini_map/model/mini_map_tab_helper.h"
 
 #import <memory>
+#import <optional>
 
 #import "base/functional/bind.h"
 #import "base/strings/sys_string_conversions.h"
@@ -201,7 +202,7 @@ class MiniMapTabHelperTest : public PlatformTest {
         transition_type, /*target_frame_is_main*/ true,
         /*target_frame_is_cross_origin*/ false,
         /*target_window_is_cross_origin*/ false, /*user_initiated*/ true,
-        /*user_tapped_recently*/ true);
+        /*user_tapped_recently=*/true, /*source_frame_origin=*/std::nullopt);
     __block bool callback_called = false;
     __block web::WebStatePolicyDecider::PolicyDecision policy_decision =
         web::WebStatePolicyDecider::PolicyDecision::Allow();
@@ -398,7 +399,7 @@ TEST_F(MiniMapTabHelperTest, TestReentrancy) {
       ui::PageTransition::PAGE_TRANSITION_LINK, /*target_frame_is_main*/ true,
       /*target_frame_is_cross_origin*/ false,
       /*target_window_is_cross_origin*/ false, /*user_initiated*/ true,
-      /*user_tapped_recently*/ true);
+      /*user_tapped_recently=*/true, /*source_frame_origin=*/std::nullopt);
 
   __block bool callback1_called = false;
   __block web::WebStatePolicyDecider::PolicyDecision decision1 =
@@ -546,7 +547,7 @@ TEST_F(MiniMapTabHelperTest, WebStateDestroyedInPolicyCallback) {
       ui::PageTransition::PAGE_TRANSITION_LINK, /*target_frame_is_main=*/true,
       /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false, /*user_initiated=*/true,
-      /*user_tapped_recently=*/true);
+      /*user_tapped_recently=*/true, /*source_frame_origin=*/std::nullopt);
 
   auto create_web_state = [&]() {
     auto web_state = std::make_unique<TestFakeWebState>();

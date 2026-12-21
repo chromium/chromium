@@ -7,6 +7,8 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 
+#import <optional>
+
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/test_future.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
@@ -53,7 +55,8 @@ class ITunesUrlsHandlerTabHelperTest : public PlatformTest {
         ui::PageTransition::PAGE_TRANSITION_LINK, target_frame_is_main,
         /*target_frame_is_cross_origin=*/false,
         /*target_window_is_cross_origin=*/false,
-        /*has_user_gesture=*/false, /*user_tapped_recently=*/false);
+        /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+        /*source_frame_origin=*/std::nullopt);
   }
 
   // Returns the web content area `OverlayRequestQueue` for `web_state_`.

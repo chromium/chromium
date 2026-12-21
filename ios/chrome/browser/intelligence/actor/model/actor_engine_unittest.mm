@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/intelligence/actor/model/actor_engine.h"
 
+#import <optional>
 #import <string>
 #import <string_view>
 #import <vector>
@@ -1493,7 +1494,8 @@ TEST_F(
       /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
       /*is_user_initiated=*/false,
-      /*user_tapped_recently*/ false);
+      /*user_tapped_recently=*/false,
+      /*source_frame_origin=*/std::nullopt);
 
   base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
       decision_future;
@@ -1546,7 +1548,8 @@ TEST_F(ActorEngineOriginGatingTest,
       /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
       /*is_user_initiated=*/false,
-      /*user_tapped_recently=*/false);
+      /*user_tapped_recently=*/false,
+      /*source_frame_origin=*/std::nullopt);
 
   base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
       decision_future;
@@ -1592,7 +1595,8 @@ TEST_F(ActorEngineOriginGatingTest,
       /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
       /*is_user_initiated=*/false,
-      /*user_tapped_recently*/ false);
+      /*user_tapped_recently=*/false,
+      /*source_frame_origin=*/std::nullopt);
 
   base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
       decision_future;

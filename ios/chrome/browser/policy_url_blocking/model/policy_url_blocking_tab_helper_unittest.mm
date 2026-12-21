@@ -7,6 +7,7 @@
 #import <Foundation/Foundation.h>
 
 #import <memory>
+#import <optional>
 #import <utility>
 
 #import "base/memory/raw_ptr.h"
@@ -73,7 +74,8 @@ class PolicyUrlBlockingTabHelperTest : public PlatformTest {
         /*target_frame_is_cross_origin=*/false,
         /*target_window_is_cross_origin=*/false,
         /*is_user_initiated=*/false,
-        /*user_tapped_recently=*/false);
+        /*user_tapped_recently=*/false,
+        /*source_frame_origin=*/std::nullopt);
   }
 
   web::WebTaskEnvironment task_environment_;

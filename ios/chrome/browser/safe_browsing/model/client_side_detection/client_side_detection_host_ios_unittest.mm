@@ -6,6 +6,7 @@
 
 #import <UIKit/UIKit.h>
 
+#import <optional>
 #import <string>
 
 #import "base/base64.h"
@@ -665,7 +666,8 @@ class ClientSideDetectionHostIOSTest : public PlatformTest {
               /*target_frame_is_main=*/true,
               /*target_frame_is_cross_origin=*/false,
               /*target_window_is_cross_origin=*/false,
-              /*is_user_initiated=*/false, /*user_tapped_recently=*/false),
+              /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+              /*source_frame_origin=*/std::nullopt),
           base::DoNothing());
       client.run_sync_callbacks();
 

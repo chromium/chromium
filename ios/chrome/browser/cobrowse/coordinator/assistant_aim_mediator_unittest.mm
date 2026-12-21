@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/cobrowse/coordinator/assistant_aim_mediator.h"
 
+#import <optional>
+
 #import "base/functional/callback_helpers.h"
 #import "base/location.h"
 #import "base/memory/raw_ptr.h"
@@ -334,7 +336,8 @@ TEST_F(AssistantAIMMediatorTest, AllowsGoogleAIMSearchURL) {
                              /*target_frame_is_cross_origin=*/false,
                              /*target_window_is_cross_origin=*/false,
                              /*is_user_initiated=*/true,
-                             /*user_tapped_recently=*/true)
+                             /*user_tapped_recently=*/true,
+                             /*source_frame_origin=*/std::nullopt)
          decisionHandler:^(
              web::WebStatePolicyDecider::PolicyDecision decision) {
            allowed_decision = decision;
@@ -364,7 +367,8 @@ TEST_F(AssistantAIMMediatorTest,
                              /*target_frame_is_cross_origin=*/true,
                              /*target_window_is_cross_origin=*/false,
                              /*is_user_initiated=*/true,
-                             /*user_tapped_recently=*/true)
+                             /*user_tapped_recently=*/true,
+                             /*source_frame_origin=*/std::nullopt)
          decisionHandler:^(
              web::WebStatePolicyDecider::PolicyDecision decision) {
            blocked_decision = decision;
@@ -397,7 +401,8 @@ TEST_F(AssistantAIMMediatorTest, InterceptsThirdPartyURLAndOpensInNewTab) {
                              /*target_frame_is_cross_origin=*/true,
                              /*target_window_is_cross_origin=*/true,
                              /*is_user_initiated=*/true,
-                             /*user_tapped_recently=*/true)
+                             /*user_tapped_recently=*/true,
+                             /*source_frame_origin=*/std::nullopt)
          decisionHandler:^(
              web::WebStatePolicyDecider::PolicyDecision decision) {
            blocked_decision = decision;
@@ -441,7 +446,8 @@ TEST_F(AssistantAIMMediatorTest, CancelsNonHttpOrHttpsURLWithoutOpeningNewTab) {
                                /*target_frame_is_cross_origin=*/true,
                                /*target_window_is_cross_origin=*/false,
                                /*is_user_initiated=*/true,
-                               /*user_tapped_recently=*/true)
+                               /*user_tapped_recently=*/true,
+                               /*source_frame_origin=*/std::nullopt)
            decisionHandler:base::CallbackToBlock(future.GetCallback())];
     EXPECT_TRUE(future.Get().ShouldCancelNavigation());
     EXPECT_EQ(url_loader_->load_new_tab_call_count, 0);
@@ -470,7 +476,8 @@ TEST_F(AssistantAIMMediatorTest, AllowsAuthorizedGoogleRedirection) {
                      /*target_frame_is_cross_origin=*/false,
                      /*target_window_is_cross_origin=*/false,
                      /*is_user_initiated=*/true,
-                     /*user_tapped_recently=*/true)
+                     /*user_tapped_recently=*/true,
+                     /*source_frame_origin=*/std::nullopt)
          decisionHandler:^(
              web::WebStatePolicyDecider::PolicyDecision decision) {
            allowed_decision = decision;
@@ -501,7 +508,8 @@ TEST_F(AssistantAIMMediatorTest, CancelsUnauthorizedGoogleRedirection) {
                      /*target_frame_is_cross_origin=*/false,
                      /*target_window_is_cross_origin=*/false,
                      /*is_user_initiated=*/true,
-                     /*user_tapped_recently=*/true)
+                     /*user_tapped_recently=*/true,
+                     /*source_frame_origin=*/std::nullopt)
          decisionHandler:^(
              web::WebStatePolicyDecider::PolicyDecision decision) {
            blocked_decision = decision;
@@ -1006,7 +1014,8 @@ TEST_F(AssistantAIMMediatorTest, AllowsGoogleAIMZeroStateURL) {
                              /*target_frame_is_cross_origin=*/false,
                              /*target_window_is_cross_origin=*/false,
                              /*is_user_initiated=*/true,
-                             /*user_tapped_recently=*/true)
+                             /*user_tapped_recently=*/true,
+                             /*source_frame_origin=*/std::nullopt)
          decisionHandler:^(
              web::WebStatePolicyDecider::PolicyDecision decision) {
            allowed_decision = decision;
@@ -1325,7 +1334,8 @@ TEST_F(AssistantAIMMediatorTest, InterceptedThirdPartyLinkRecordsLinkClick) {
                              /*target_frame_is_cross_origin=*/true,
                              /*target_window_is_cross_origin=*/false,
                              /*is_user_initiated=*/true,
-                             /*user_tapped_recently=*/true)
+                             /*user_tapped_recently=*/true,
+                             /*source_frame_origin=*/std::nullopt)
          decisionHandler:base::CallbackToBlock(future.GetCallback())];
 
   EXPECT_TRUE(future.Get().ShouldCancelNavigation());
@@ -1501,7 +1511,8 @@ TEST_F(AssistantAIMMediatorTest,
                                /*target_frame_is_cross_origin=*/false,
                                /*target_window_is_cross_origin=*/false,
                                /*is_user_initiated=*/true,
-                               /*user_tapped_recently=*/true)
+                               /*user_tapped_recently=*/true,
+                               /*source_frame_origin=*/std::nullopt)
            decisionHandler:base::CallbackToBlock(future.GetCallback())];
     EXPECT_TRUE(future.Get().ShouldAllowNavigation());
   }
@@ -1626,7 +1637,8 @@ TEST_F(AssistantAIMMediatorTest,
                              /*target_frame_is_cross_origin=*/true,
                              /*target_window_is_cross_origin=*/false,
                              /*is_user_initiated=*/true,
-                             /*user_tapped_recently=*/true)
+                             /*user_tapped_recently=*/true,
+                             /*source_frame_origin=*/std::nullopt)
          decisionHandler:base::CallbackToBlock(future.GetCallback())];
 
   EXPECT_TRUE(future.Get().ShouldCancelNavigation());

@@ -6,6 +6,8 @@
 
 #import <Foundation/Foundation.h>
 
+#import <optional>
+
 #import "base/memory/raw_ptr.h"
 #import "base/test/bind.h"
 #import "base/test/run_until.h"
@@ -125,7 +127,8 @@ class SafeBrowsingTabHelperTest
     const web::WebStatePolicyDecider::RequestInfo request_info(
         transition, for_main_frame, /*target_frame_is_cross_origin=*/false,
         /*target_window_is_cross_origin=*/false,
-        /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+        /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+        /*source_frame_origin=*/std::nullopt);
     __block bool callback_called = false;
     __block web::WebStatePolicyDecider::PolicyDecision policy_decision =
         web::WebStatePolicyDecider::PolicyDecision::Allow();
@@ -262,7 +265,8 @@ class SafeBrowsingTabHelperTest
     const web::WebStatePolicyDecider::RequestInfo request_info(
         transition, for_main_frame, /*target_frame_is_cross_origin=*/false,
         /*target_window_is_cross_origin=*/false,
-        /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+        /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+        /*source_frame_origin=*/std::nullopt);
     __block bool callback_called = false;
     __block web::WebStatePolicyDecider::PolicyDecision policy_decision =
         web::WebStatePolicyDecider::PolicyDecision::Allow();

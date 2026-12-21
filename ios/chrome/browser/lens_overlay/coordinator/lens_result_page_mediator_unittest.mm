@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/lens_overlay/coordinator/lens_result_page_mediator.h"
 
+#import <optional>
+
 #import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
 #import "base/strings/sys_string_conversions.h"
@@ -132,7 +134,8 @@ class LensResultPageMediatorTest : public PlatformTest {
         ui::PageTransition::PAGE_TRANSITION_LINK, target_frame_is_main,
         /*target_frame_is_cross_origin=*/false,
         /*target_window_is_cross_origin=*/false, is_user_initiated,
-        /*user_tapped_recently=*/false);
+        /*user_tapped_recently=*/false,
+        /*source_frame_origin=*/std::nullopt);
     __block bool callback_called = false;
     __block web::WebStatePolicyDecider::PolicyDecision policy_decision =
         web::WebStatePolicyDecider::PolicyDecision::Allow();

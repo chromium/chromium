@@ -7,6 +7,7 @@
 #import <Foundation/Foundation.h>
 
 #import <memory>
+#import <optional>
 #import <string>
 #import <string_view>
 
@@ -153,7 +154,8 @@ class SuspiciousSiteTabHelperTest : public PlatformTest {
         /*target_frame_is_main=*/true,
         /*target_frame_is_cross_origin=*/false,
         /*target_window_is_cross_origin=*/false,
-        /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
+        /*is_user_initiated=*/true, /*user_tapped_recently=*/true,
+        /*source_frame_origin=*/std::nullopt);
     base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
         decision_future;
     web_state_->ShouldAllowRequest(
@@ -281,7 +283,8 @@ TEST_F(SuspiciousSiteTabHelperTest,
       /*target_frame_is_main=*/true,
       /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
+      /*is_user_initiated=*/true, /*user_tapped_recently=*/true,
+      /*source_frame_origin=*/std::nullopt);
   base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
       decision_future;
   web_state_->ShouldAllowRequest(
@@ -636,7 +639,8 @@ TEST_F(SuspiciousSiteTabHelperTest, SuppressesWarningOnCrossHostRedirect) {
       /*target_frame_is_main=*/true,
       /*target_frame_is_cross_origin=*/true,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
+      /*is_user_initiated=*/true, /*user_tapped_recently=*/true,
+      /*source_frame_origin=*/std::nullopt);
   base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
       decision_future;
   web_state_->ShouldAllowRequest(
@@ -682,7 +686,8 @@ TEST_F(SuspiciousSiteTabHelperTest, ShowsWarningOnSameHostSchemeRedirect) {
       /*target_frame_is_main=*/true,
       /*target_frame_is_cross_origin=*/true,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
+      /*is_user_initiated=*/true, /*user_tapped_recently=*/true,
+      /*source_frame_origin=*/std::nullopt);
   base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
       decision_future;
   web_state_->ShouldAllowRequest(
@@ -725,7 +730,8 @@ TEST_F(SuspiciousSiteTabHelperTest,
       /*target_frame_is_main=*/true,
       /*target_frame_is_cross_origin=*/true,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
+      /*is_user_initiated=*/true, /*user_tapped_recently=*/true,
+      /*source_frame_origin=*/std::nullopt);
   base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
       decision_future;
   web_state_->ShouldAllowRequest(
@@ -786,7 +792,8 @@ TEST_F(SuspiciousSiteTabHelperTest,
       /*target_frame_is_main=*/true,
       /*target_frame_is_cross_origin=*/true,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
+      /*is_user_initiated=*/true, /*user_tapped_recently=*/true,
+      /*source_frame_origin=*/std::nullopt);
   base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
       decision_future;
   web_state_->ShouldAllowRequest(

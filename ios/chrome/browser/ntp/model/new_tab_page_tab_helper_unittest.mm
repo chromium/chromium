@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/ntp/model/new_tab_page_tab_helper.h"
 
 #import <memory>
+#import <optional>
 
 #import "base/memory/raw_ptr.h"
 #import "base/strings/sys_string_conversions.h"
@@ -189,7 +190,8 @@ TEST_F(NewTabPageTabHelperTest,
       ui::PAGE_TRANSITION_TYPED, /*target_frame_is_main=*/true,
       /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/true, /*user_tapped_recently=*/false);
+      /*is_user_initiated=*/true, /*user_tapped_recently=*/false,
+      /*source_frame_origin=*/std::nullopt);
 
   base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision> future;
   fake_web_state_.ShouldAllowRequest(request, request_info,
@@ -212,7 +214,8 @@ TEST_F(NewTabPageTabHelperTest,
       ui::PAGE_TRANSITION_RELOAD, /*target_frame_is_main=*/true,
       /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+      /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+      /*source_frame_origin=*/std::nullopt);
 
   base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision> future;
   fake_web_state_.ShouldAllowRequest(request, request_info,
@@ -238,7 +241,8 @@ TEST_F(NewTabPageTabHelperTest,
       ui::PAGE_TRANSITION_LINK, /*target_frame_is_main=*/true,
       /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
+      /*is_user_initiated=*/true, /*user_tapped_recently=*/true,
+      /*source_frame_origin=*/std::nullopt);
 
   base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision> future;
   fake_web_state_.ShouldAllowRequest(request, request_info,
@@ -257,7 +261,8 @@ TEST_F(NewTabPageTabHelperTest,
       ui::PAGE_TRANSITION_AUTO_SUBFRAME, /*target_frame_is_main=*/false,
       /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+      /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+      /*source_frame_origin=*/std::nullopt);
 
   base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision> future;
   fake_web_state_.ShouldAllowRequest(request, request_info,
@@ -275,7 +280,8 @@ TEST_F(NewTabPageTabHelperTest, ShouldAllowRequestAllowsNonNTPNavigation) {
       ui::PAGE_TRANSITION_LINK, /*target_frame_is_main=*/true,
       /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
+      /*is_user_initiated=*/true, /*user_tapped_recently=*/true,
+      /*source_frame_origin=*/std::nullopt);
 
   base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision> future;
   fake_web_state_.ShouldAllowRequest(request, request_info,

@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_web_modal_coordinator.h"
 
 #import <memory>
+#import <optional>
 
 #import "base/apple/foundation_util.h"
 #import "base/memory/raw_ptr.h"
@@ -139,7 +140,7 @@ class GeminiWebModalCoordinatorTest : public PlatformTest {
         ui::PAGE_TRANSITION_TYPED, /*target_frame_is_main=*/true,
         /*target_frame_is_cross_origin=*/false,
         /*target_window_is_cross_origin=*/false, /*is_user_initiated=*/false,
-        /*user_tapped_recently=*/false);
+        /*user_tapped_recently=*/false, /*source_frame_origin=*/std::nullopt);
     __block bool allowed = false;
     [policyDecider shouldAllowRequest:request
                           requestInfo:requestInfo

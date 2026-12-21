@@ -223,7 +223,8 @@ class AppLauncherTabHelperTest : public PlatformTest {
     NSURL* url = [NSURL URLWithString:url_string];
     const web::WebStatePolicyDecider::RequestInfo request_info(
         transition_type, target_frame_is_main, target_frame_is_cross_origin,
-        target_window_is_cross_origin, is_user_initiated, user_tapped_recently);
+        target_window_is_cross_origin, is_user_initiated, user_tapped_recently,
+        /*source_frame_origin=*/std::nullopt);
     base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision> future;
     tab_helper_->ShouldAllowRequest([NSURLRequest requestWithURL:url],
                                     request_info, future.GetCallback());
@@ -242,7 +243,8 @@ class AppLauncherTabHelperTest : public PlatformTest {
     NSURL* url = [NSURL URLWithString:url_string];
     const web::WebStatePolicyDecider::RequestInfo request_info(
         transition_type, target_frame_is_main, target_frame_is_cross_origin,
-        target_window_is_cross_origin, is_user_initiated, user_tapped_recently);
+        target_window_is_cross_origin, is_user_initiated, user_tapped_recently,
+        /*source_frame_origin=*/std::nullopt);
     __block bool callback_called = false;
     __block web::WebStatePolicyDecider::PolicyDecision policy_decision =
         web::WebStatePolicyDecider::PolicyDecision::Allow();
@@ -288,7 +290,8 @@ class AppLauncherTabHelperTest : public PlatformTest {
         transition_type,
         /*target_frame_is_main=*/true, /*target_frame_is_cross_origin=*/false,
         /*target_window_is_cross_origin=*/false,
-        /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
+        /*is_user_initiated=*/true, /*user_tapped_recently=*/true,
+        /*source_frame_origin=*/std::nullopt);
     __block bool callback_called = false;
     __block web::WebStatePolicyDecider::PolicyDecision policy_decision =
         web::WebStatePolicyDecider::PolicyDecision::Allow();
@@ -358,7 +361,8 @@ TEST_F(AppLauncherTabHelperTest, ShouldAllowRequestWhileAppLaunchPending) {
       ui::PageTransition::PAGE_TRANSITION_CLIENT_REDIRECT,
       /*target_frame_is_main=*/true, /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
+      /*is_user_initiated=*/true, /*user_tapped_recently=*/true,
+      /*source_frame_origin=*/std::nullopt);
   __block bool callback_called = false;
   __block web::WebStatePolicyDecider::PolicyDecision policy_decision =
       web::WebStatePolicyDecider::PolicyDecision::Cancel();
@@ -420,7 +424,8 @@ TEST_F(AppLauncherTabHelperTest, ShouldAllowRequestWhileAppLaunchPendingKS) {
       ui::PageTransition::PAGE_TRANSITION_CLIENT_REDIRECT,
       /*target_frame_is_main=*/true, /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
+      /*is_user_initiated=*/true, /*user_tapped_recently=*/true,
+      /*source_frame_origin=*/std::nullopt);
   __block bool callback_called = false;
   __block web::WebStatePolicyDecider::PolicyDecision policy_decision =
       web::WebStatePolicyDecider::PolicyDecision::Cancel();
@@ -474,7 +479,8 @@ TEST_F(AppLauncherTabHelperTest,
       ui::PageTransition::PAGE_TRANSITION_CLIENT_REDIRECT,
       /*target_frame_is_main=*/true, /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
+      /*is_user_initiated=*/true, /*user_tapped_recently=*/true,
+      /*source_frame_origin=*/std::nullopt);
   __block bool callback_called = false;
   __block web::WebStatePolicyDecider::PolicyDecision policy_decision =
       web::WebStatePolicyDecider::PolicyDecision::Cancel();

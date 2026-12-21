@@ -155,7 +155,8 @@ class EnterpriseProxyTabHelperTest : public PlatformTest {
             /*target_frame_is_cross_origin=*/false,
             /*target_window_is_cross_origin=*/false,
             /*is_user_initiated=*/true,
-            /*user_tapped_recently=*/false),
+            /*user_tapped_recently=*/false,
+            /*source_frame_origin=*/std::nullopt),
         decision_future.GetCallback());
   }
 

@@ -6,6 +6,7 @@
 
 #import <map>
 #import <memory>
+#import <optional>
 #import <string>
 #import <vector>
 
@@ -167,7 +168,8 @@ class HttpsOnlyModeUpgradeTabHelperTest
         ui::PAGE_TRANSITION_CLIENT_REDIRECT, for_main_frame,
         /*target_frame_is_cross_origin=*/false,
         /*target_window_is_cross_origin=*/false,
-        /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+        /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+        /*source_frame_origin=*/std::nullopt);
     web_state_.ShouldAllowRequest(request, request_info, std::move(callback));
     EXPECT_TRUE(callback_called);
     return policy_decision;

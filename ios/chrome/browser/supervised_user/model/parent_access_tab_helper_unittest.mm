@@ -6,6 +6,8 @@
 
 #import <Foundation/Foundation.h>
 
+#import <optional>
+
 #import "base/base64.h"
 #import "base/strings/stringprintf.h"
 #import "base/test/metrics/histogram_tester.h"
@@ -131,7 +133,8 @@ TEST_F(ParentAccessTabHelperTest, InvalidURL) {
       ui::PageTransition::PAGE_TRANSITION_LINK, /*target_frame_is_main=*/true,
       /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+      /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+      /*source_frame_origin=*/std::nullopt);
 
   __block std::optional<web::WebStatePolicyDecider::PolicyDecision>
       policy_decision = std::nullopt;
@@ -162,7 +165,8 @@ TEST_F(ParentAccessTabHelperTest, ValidUrlWithoutResult) {
       ui::PageTransition::PAGE_TRANSITION_LINK, /*target_frame_is_main=*/true,
       /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+      /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+      /*source_frame_origin=*/std::nullopt);
 
   __block std::optional<web::WebStatePolicyDecider::PolicyDecision>
       policy_decision = std::nullopt;
@@ -200,7 +204,8 @@ TEST_F(ParentAccessTabHelperTest, ValidUrlWithDecodingError) {
       ui::PageTransition::PAGE_TRANSITION_LINK, /*target_frame_is_main=*/true,
       /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+      /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+      /*source_frame_origin=*/std::nullopt);
 
   __block std::optional<web::WebStatePolicyDecider::PolicyDecision>
       policy_decision = std::nullopt;
@@ -239,7 +244,8 @@ TEST_F(ParentAccessTabHelperTest, ValidUrlWithParsingError) {
       ui::PageTransition::PAGE_TRANSITION_LINK, /*target_frame_is_main=*/true,
       /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+      /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+      /*source_frame_origin=*/std::nullopt);
 
   __block std::optional<web::WebStatePolicyDecider::PolicyDecision>
       policy_decision = std::nullopt;
@@ -279,7 +285,8 @@ TEST_F(ParentAccessTabHelperTest, ValidUrlWithUnexpectedResult) {
       ui::PageTransition::PAGE_TRANSITION_LINK, /*target_frame_is_main=*/true,
       /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+      /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+      /*source_frame_origin=*/std::nullopt);
 
   __block std::optional<web::WebStatePolicyDecider::PolicyDecision>
       policy_decision = std::nullopt;
@@ -318,7 +325,8 @@ TEST_F(ParentAccessTabHelperTest, ValidUrlWithApprovalResult) {
       ui::PageTransition::PAGE_TRANSITION_LINK, /*target_frame_is_main=*/true,
       /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+      /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+      /*source_frame_origin=*/std::nullopt);
 
   __block std::optional<web::WebStatePolicyDecider::PolicyDecision>
       policy_decision = std::nullopt;

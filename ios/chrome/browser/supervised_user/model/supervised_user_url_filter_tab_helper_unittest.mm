@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/supervised_user/model/supervised_user_url_filter_tab_helper.h"
 
+#import <optional>
+
 #import "base/memory/scoped_refptr.h"
 #import "base/run_loop.h"
 #import "base/strings/sys_string_conversions.h"
@@ -96,7 +98,8 @@ class SupervisedUserURLFilterTabHelperTest : public PlatformTest {
         ui::PageTransition::PAGE_TRANSITION_LINK, target_frame_is_main,
         /*target_frame_is_cross_origin=*/false,
         /*target_window_is_cross_origin=*/false,
-        /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+        /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+        /*source_frame_origin=*/std::nullopt);
     bool callback_called = false;
     web::WebStatePolicyDecider::PolicyDecision request_policy =
         web::WebStatePolicyDecider::PolicyDecision::Allow();

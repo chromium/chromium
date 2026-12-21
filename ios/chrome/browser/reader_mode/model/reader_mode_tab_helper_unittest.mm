@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/reader_mode/model/reader_mode_tab_helper.h"
 
+#import <optional>
+
 #import "base/scoped_observation.h"
 #import "base/test/bind.h"
 #import "base/test/metrics/histogram_tester.h"
@@ -1080,7 +1082,8 @@ TEST_F(ReaderModeTabHelperTest, ReaderModeContentDidCancelRequestForwarding) {
       /*target_frame_is_cross_origin=*/true,
       /*target_window_is_cross_origin=*/false,
       /*is_user_initiated=*/true,
-      /*user_tapped_recently=*/true);
+      /*user_tapped_recently=*/true,
+      /*source_frame_origin=*/std::nullopt);
 
   reader_mode_tab_helper()->ReaderModeContentDidCancelRequest(nil, request,
                                                               request_info);

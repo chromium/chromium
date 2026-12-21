@@ -7,6 +7,7 @@
 #import <Foundation/Foundation.h>
 
 #import <cstdint>
+#import <optional>
 #import <string>
 #import <string_view>
 #import <vector>
@@ -87,7 +88,8 @@ class WebPaymentsMetricsRecorderTest : public PlatformTest {
         /*target_frame_is_main=*/false,
         /*target_frame_is_cross_origin=*/true,
         /*target_window_is_cross_origin=*/false,
-        /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+        /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+        /*source_frame_origin=*/std::nullopt);
     base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
         policy_decision;
     web_state_.ShouldAllowRequest(request, request_info,

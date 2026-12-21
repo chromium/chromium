@@ -216,7 +216,8 @@ class VariationsHeaderRedirectTabHelperTest : public PlatformTest {
         transition, target_frame_is_main,
         /*target_frame_is_cross_origin=*/false,
         /*target_window_is_cross_origin=*/false,
-        /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+        /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+        /*source_frame_origin=*/std::nullopt);
     base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision> future;
     web_state_.ShouldAllowRequest(request, info, future.GetCallback());
     return future.Take();
@@ -627,7 +628,8 @@ TEST_F(VariationsHeaderRedirectTabHelperTest,
       ui::PAGE_TRANSITION_TYPED, /*target_frame_is_main=*/true,
       /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+      /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+      /*source_frame_origin=*/std::nullopt);
   bool callback_called = false;
   web::WebStatePolicyDecider* policy_decider =
       VariationsHeaderRedirectTabHelper::FromWebState(&*transient_web_state);

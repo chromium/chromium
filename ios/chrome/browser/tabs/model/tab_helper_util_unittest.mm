@@ -7,6 +7,7 @@
 #import <Foundation/Foundation.h>
 
 #import <memory>
+#import <optional>
 #import <string>
 #import <utility>
 
@@ -399,7 +400,8 @@ TEST_P(TabHelperUtilTest, EnterpriseProxyTabHelperWiresStartupGate) {
           ui::PAGE_TRANSITION_TYPED, /*target_frame_is_main=*/true,
           /*target_frame_is_cross_origin=*/false,
           /*target_window_is_cross_origin=*/false,
-          /*is_user_initiated=*/true, /*user_tapped_recently=*/false),
+          /*is_user_initiated=*/true, /*user_tapped_recently=*/false,
+          /*source_frame_origin=*/std::nullopt),
       decision_future.GetCallback());
   EXPECT_FALSE(decision_future.IsReady());
 

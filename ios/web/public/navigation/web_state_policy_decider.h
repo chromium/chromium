@@ -91,7 +91,7 @@ class WebStatePolicyDecider : public base::CheckedObserver {
                 bool target_window_is_cross_origin,
                 bool is_user_initiated,
                 bool user_tapped_recently,
-                std::optional<url::Origin> source_frame_origin = std::nullopt);
+                std::optional<url::Origin> source_frame_origin);
     RequestInfo(const RequestInfo& other);
     RequestInfo& operator=(const RequestInfo& other);
     RequestInfo(RequestInfo&& other) noexcept;

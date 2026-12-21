@@ -769,6 +769,23 @@ ACTION_P5(VerifyRestorationFinishedContext,
   EXPECT_EQ(url, item->GetURL());
 }
 
+// Creates an expected main-frame `RequestInfo` with all other boolean flags set
+// to false and `source_frame_origin` set to `std::nullopt`.
+WebStatePolicyDecider::RequestInfo CreateMainFrameRequestInfo(
+    ui::PageTransition transition_type) {
+  return WebStatePolicyDecider::RequestInfo(
+      transition_type, /*target_frame_is_main=*/true,
+      /*target_frame_is_cross_origin=*/false,
+      /*target_window_is_cross_origin=*/false,
+      /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+      /*source_frame_origin=*/std::nullopt);
+}
+
+// Creates an expected typed main-frame `RequestInfo`.
+WebStatePolicyDecider::RequestInfo CreateTypedMainFrameRequestInfo() {
+  return CreateMainFrameRequestInfo(ui::PageTransition::PAGE_TRANSITION_TYPED);
+}
+
 // A Google Mock matcher which matches WebStatePolicyDecider::RequestInfo.
 // This is needed because WebStatePolicyDecider::RequestInfo doesn't
 // support operator==.
@@ -936,11 +953,8 @@ TEST_F(WebStateObserverWithTitleTest, NewPageNavigation) {
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()))
       .InSequence(callbacks_sequence);
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -992,11 +1006,8 @@ TEST_F(WebStateObserverTest, NewPageNavigation) {
   NavigationContext* context = nullptr;
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -1041,11 +1052,8 @@ TEST_F(WebStateObserverTest, AboutNewTabNavigation) {
   EXPECT_CALL(observer_, DidStopLoading(web_state()));
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
 
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   if (@available(iOS 18, *)) {
@@ -1127,11 +1135,8 @@ TEST_F(WebStateObserverTest, EnableWebUsageTwice) {
   NavigationContext* context = nullptr;
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -1167,11 +1172,8 @@ TEST_F(WebStateObserverTest, FailedNavigation) {
   NavigationContext* context = nullptr;
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
                              _, RequestInfoMatch(expected_request_info), _))
       .WillOnce(
@@ -1216,11 +1218,8 @@ TEST_F(WebStateObserverTest, InvalidURL) {
   NavigationContext* context = nullptr;
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -1265,11 +1264,8 @@ TEST_F(WebStateObserverTest, UrlWithSpecialSuffixNavigation) {
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
 
   // Starting from iOS 13 WebKit, does not rewrite URL.
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -1305,11 +1301,8 @@ TEST_F(WebStateObserverTest, WebViewUnsupportedSchemeNavigation) {
   NavigationContext* context = nullptr;
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
                              _, RequestInfoMatch(expected_request_info), _))
       .WillOnce(
@@ -1358,11 +1351,8 @@ TEST_F(WebStateObserverTest, WebViewUnsupportedUrlNavigation) {
   if (!ios26) {
     // Perform a navigation to url with unsupported url, which will fail.
     EXPECT_CALL(observer_, DidStartLoading(web_state()));
-    const WebStatePolicyDecider::RequestInfo expected_request_info(
-        ui::PageTransition::PAGE_TRANSITION_TYPED,
-        /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-        /*target_window_is_cross_origin=*/false,
-        /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+    const WebStatePolicyDecider::RequestInfo expected_request_info =
+        CreateTypedMainFrameRequestInfo();
     EXPECT_CALL(*decider_, MockShouldAllowRequest(
                                _, RequestInfoMatch(expected_request_info), _))
         .WillOnce(
@@ -1408,11 +1398,8 @@ TEST_F(WebStateObserverTest, WebStateUnsupportedSchemeNavigation) {
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
   // ShouldAllowRequest is called to give embedder a chance to handle
   // this unsupported URL scheme.
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
                              _, RequestInfoMatch(expected_request_info), _))
       .WillOnce(
@@ -1432,11 +1419,8 @@ TEST_F(WebStateObserverTest, WebPageReloadNavigation) {
 
   // Perform new page navigation.
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -1458,12 +1442,8 @@ TEST_F(WebStateObserverTest, WebPageReloadNavigation) {
   NavigationContext* context = nullptr;
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo reload_request_info(
-      ui::PageTransition::PAGE_TRANSITION_RELOAD,
-      /*target_main_frame=*/true,
-      /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo reload_request_info =
+      CreateMainFrameRequestInfo(ui::PageTransition::PAGE_TRANSITION_RELOAD);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
                              _, RequestInfoMatch(reload_request_info), _))
       .WillOnce(
@@ -1493,11 +1473,8 @@ TEST_F(WebStateObserverTest, ReloadWithUserAgentType) {
 
   // Perform new page navigation.
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -1519,11 +1496,8 @@ TEST_F(WebStateObserverTest, ReloadWithUserAgentType) {
   NavigationContext* context = nullptr;
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_reload_request_info(
-      ui::PageTransition::PAGE_TRANSITION_RELOAD,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_reload_request_info =
+      CreateMainFrameRequestInfo(ui::PageTransition::PAGE_TRANSITION_RELOAD);
   EXPECT_CALL(*decider_,
               MockShouldAllowRequest(
                   _, RequestInfoMatch(expected_reload_request_info), _))
@@ -1556,11 +1530,8 @@ TEST_F(WebStateObserverTest, UserInitiatedHashChangeNavigation) {
   NavigationContext* context = nullptr;
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -1586,11 +1557,8 @@ TEST_F(WebStateObserverTest, UserInitiatedHashChangeNavigation) {
 
   // Perform same-document navigation.
   const GURL hash_url = test_server_->GetURL("/echoall#1");
-  const WebStatePolicyDecider::RequestInfo hash_url_expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo hash_url_expected_request_info =
+      CreateTypedMainFrameRequestInfo();
 
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
   EXPECT_CALL(*decider_,
@@ -1656,11 +1624,8 @@ TEST_F(WebStateObserverTest, RendererInitiatedHashChangeNavigation) {
   NavigationContext* context = nullptr;
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -1686,11 +1651,9 @@ TEST_F(WebStateObserverTest, RendererInitiatedHashChangeNavigation) {
 
   // Perform same-page navigation using JavaScript.
   const GURL hash_url = test_server_->GetURL("/echoall#1");
-  const WebStatePolicyDecider::RequestInfo expected_hash_request_info(
-      ui::PageTransition::PAGE_TRANSITION_CLIENT_REDIRECT,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_hash_request_info =
+      CreateMainFrameRequestInfo(
+          ui::PageTransition::PAGE_TRANSITION_CLIENT_REDIRECT);
   EXPECT_CALL(*decider_,
               MockShouldAllowRequest(
                   _, RequestInfoMatch(expected_hash_request_info), _))
@@ -1723,11 +1686,8 @@ TEST_F(WebStateObserverTest, StateNavigation) {
   NavigationContext* context = nullptr;
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -1795,11 +1755,8 @@ TEST_F(WebStateObserverTest, UserInitiatedPostNavigation) {
   NavigationContext* context = nullptr;
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_GENERATED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateMainFrameRequestInfo(ui::PageTransition::PAGE_TRANSITION_GENERATED);
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -1838,11 +1795,8 @@ TEST_F(WebStateObserverTest, RendererInitiatedPostNavigation) {
 
   // Perform new page navigation.
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -1865,11 +1819,9 @@ TEST_F(WebStateObserverTest, RendererInitiatedPostNavigation) {
   // Submit the form using JavaScript.
   NavigationContext* context = nullptr;
   int32_t nav_id = 0;
-  const WebStatePolicyDecider::RequestInfo form_request_info(
-      ui::PageTransition::PAGE_TRANSITION_FORM_SUBMIT,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo form_request_info =
+      CreateMainFrameRequestInfo(
+          ui::PageTransition::PAGE_TRANSITION_FORM_SUBMIT);
   EXPECT_CALL(*decider_,
               MockShouldAllowRequest(_, RequestInfoMatch(form_request_info), _))
       .WillOnce(
@@ -1907,11 +1859,8 @@ TEST_F(WebStateObserverTest, RendererInitiatedLinkAndBackNavigation) {
 
   // Perform new page navigation.
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_frame_is_main=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -1934,7 +1883,8 @@ TEST_F(WebStateObserverTest, RendererInitiatedLinkAndBackNavigation) {
       ui::PageTransition::PAGE_TRANSITION_LINK,
       /*target_frame_is_main=*/true, /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
+      /*is_user_initiated=*/true, /*user_tapped_recently=*/true,
+      /*source_frame_origin=*/std::nullopt);
   EXPECT_CALL(*decider_,
               MockShouldAllowRequest(_, RequestInfoMatch(link_request_info), _))
       .WillOnce(
@@ -1985,11 +1935,8 @@ TEST_F(WebStateObserverTest, RendererInitiatedScriptNavigation) {
 
   // Perform new page navigation.
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_frame_is_main=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -2048,11 +1995,8 @@ TEST_F(WebStateObserverTest, ReloadPostNavigation) {
 
   // Perform new page navigation.
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -2073,11 +2017,9 @@ TEST_F(WebStateObserverTest, ReloadPostNavigation) {
       WaitForWebViewContainingText(web_state(), ::testing::kTestFormPage));
 
   // Submit the form using JavaScript.
-  const WebStatePolicyDecider::RequestInfo form_request_info(
-      ui::PageTransition::PAGE_TRANSITION_FORM_SUBMIT,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo form_request_info =
+      CreateMainFrameRequestInfo(
+          ui::PageTransition::PAGE_TRANSITION_FORM_SUBMIT);
   EXPECT_CALL(*decider_,
               MockShouldAllowRequest(_, RequestInfoMatch(form_request_info), _))
       .WillOnce(
@@ -2103,11 +2045,8 @@ TEST_F(WebStateObserverTest, ReloadPostNavigation) {
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
 
-  const WebStatePolicyDecider::RequestInfo form_reload_request_info(
-      ui::PageTransition::PAGE_TRANSITION_RELOAD,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo form_reload_request_info =
+      CreateMainFrameRequestInfo(ui::PageTransition::PAGE_TRANSITION_RELOAD);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
                              _, RequestInfoMatch(form_reload_request_info), _))
       .WillOnce(
@@ -2150,11 +2089,8 @@ TEST_F(WebStateObserverTest, ForwardPostNavigation) {
 
   // Perform new page navigation.
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -2175,11 +2111,9 @@ TEST_F(WebStateObserverTest, ForwardPostNavigation) {
       WaitForWebViewContainingText(web_state(), ::testing::kTestFormPage));
 
   // Submit the form using JavaScript.
-  const WebStatePolicyDecider::RequestInfo form_request_info(
-      ui::PageTransition::PAGE_TRANSITION_FORM_SUBMIT,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo form_request_info =
+      CreateMainFrameRequestInfo(
+          ui::PageTransition::PAGE_TRANSITION_FORM_SUBMIT);
   EXPECT_CALL(*decider_,
               MockShouldAllowRequest(_, RequestInfoMatch(form_request_info), _))
       .WillOnce(
@@ -2201,13 +2135,10 @@ TEST_F(WebStateObserverTest, ForwardPostNavigation) {
                                            ::testing::kTestFormFieldValue));
 
   // Go Back.
-  const WebStatePolicyDecider::RequestInfo back_request_info(
-      static_cast<ui::PageTransition>(
+  const WebStatePolicyDecider::RequestInfo back_request_info =
+      CreateMainFrameRequestInfo(static_cast<ui::PageTransition>(
           ui::PageTransition::PAGE_TRANSITION_FORWARD_BACK |
-          ui::PageTransition::PAGE_TRANSITION_TYPED),
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+          ui::PageTransition::PAGE_TRANSITION_TYPED));
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
   EXPECT_CALL(observer_, DidChangeBackForwardState(web_state())).Times(2);
   EXPECT_CALL(*decider_,
@@ -2225,13 +2156,10 @@ TEST_F(WebStateObserverTest, ForwardPostNavigation) {
   }));
 
   // Go forward.
-  const WebStatePolicyDecider::RequestInfo forward_request_info(
-      static_cast<ui::PageTransition>(
+  const WebStatePolicyDecider::RequestInfo forward_request_info =
+      CreateMainFrameRequestInfo(static_cast<ui::PageTransition>(
           ui::PageTransition::PAGE_TRANSITION_FORM_SUBMIT |
-          ui::PageTransition::PAGE_TRANSITION_FORWARD_BACK),
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+          ui::PageTransition::PAGE_TRANSITION_FORWARD_BACK));
   NavigationContext* context = nullptr;
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
@@ -2279,11 +2207,8 @@ TEST_F(WebStateObserverTest, RedirectNavigation) {
   NavigationContext* context = nullptr;
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -2296,11 +2221,9 @@ TEST_F(WebStateObserverTest, RedirectNavigation) {
           &nav_id));
 
   // 5 calls on ShouldAllowRequest and DidRedirectNavigation for redirections.
-  const WebStatePolicyDecider::RequestInfo expected_redirect_request_info(
-      ui::PageTransition::PAGE_TRANSITION_CLIENT_REDIRECT,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_redirect_request_info =
+      CreateMainFrameRequestInfo(
+          ui::PageTransition::PAGE_TRANSITION_CLIENT_REDIRECT);
   EXPECT_CALL(*decider_,
               MockShouldAllowRequest(
                   _, RequestInfoMatch(expected_redirect_request_info), _))
@@ -2365,11 +2288,8 @@ TEST_F(WebStateObserverTest, DownloadNavigation) {
   NavigationContext* context = nullptr;
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
                              _, RequestInfoMatch(expected_request_info), _))
       .WillOnce(
@@ -2396,11 +2316,8 @@ TEST_F(WebStateObserverTest, FailedLoad) {
   NavigationContext* context = nullptr;
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -2452,11 +2369,8 @@ TEST_F(WebStateObserverTest, FailedSslConnection) {
   NavigationContext* context = nullptr;
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo request_info_explicit(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo request_info_explicit =
+      CreateTypedMainFrameRequestInfo();
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
                              _, RequestInfoMatch(request_info_explicit), _))
       .WillOnce(
@@ -2484,11 +2398,8 @@ TEST_F(WebStateObserverTest, FailedSslConnection) {
 // stop, but no other callbacks are called.
 TEST_F(WebStateObserverTest, DisallowRequest) {
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
                              _, RequestInfoMatch(expected_request_info), _))
       .WillOnce(
@@ -2506,11 +2417,8 @@ TEST_F(WebStateObserverTest, DisallowRequest) {
 TEST_F(WebStateObserverTest, DisallowRequestAndShowError) {
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
 
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
 
   NSError* error = [NSError errorWithDomain:net::kNSErrorDomain
                                        code:net::ERR_BLOCKED_BY_ADMINISTRATOR
@@ -2554,11 +2462,8 @@ TEST_F(WebStateObserverTest, AsyncAllowResponse) {
   NavigationContext* context = nullptr;
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -2602,11 +2507,8 @@ TEST_F(WebStateObserverTest, DisallowResponse) {
   NavigationContext* context = nullptr;
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -2637,11 +2539,8 @@ TEST_F(WebStateObserverTest, NoContentNavigation) {
   NavigationContext* context = nullptr;
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -2679,11 +2578,8 @@ TEST_F(WebStateObserverTest, ResetContentNavigation) {
 
   // Perform initial committed navigation.
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo initial_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo initial_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo initial_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -2706,11 +2602,8 @@ TEST_F(WebStateObserverTest, ResetContentNavigation) {
   NavigationContext* context = nullptr;
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -2751,11 +2644,8 @@ TEST_F(WebStateObserverTest, AsyncDisallowResponse) {
   NavigationContext* context = nullptr;
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -2792,11 +2682,8 @@ TEST_F(WebStateObserverTest, AsyncDisallowResponse) {
 TEST_F(WebStateObserverTest, ImmediatelyStopNavigation) {
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
   EXPECT_CALL(observer_, DidStopLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
                              _, RequestInfoMatch(expected_request_info), _))
       .Times(::testing::AtMost(1))
@@ -2815,11 +2702,8 @@ TEST_F(WebStateObserverTest, StopFinishedNavigation) {
   NavigationContext* context = nullptr;
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -2858,11 +2742,8 @@ TEST_F(WebStateObserverTest, IframeNavigation) {
 
   // Callbacks due to loading of the main frame.
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -2881,7 +2762,8 @@ TEST_F(WebStateObserverTest, IframeNavigation) {
       ui::PageTransition::PAGE_TRANSITION_CLIENT_REDIRECT,
       /*target_main_frame=*/false, /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+      /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+      /*source_frame_origin=*/std::nullopt);
   const WebStatePolicyDecider::ResponseInfo iframe_response_info(
       /*for_main_frame=*/false);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -2904,7 +2786,8 @@ TEST_F(WebStateObserverTest, IframeNavigation) {
       ui::PageTransition::PAGE_TRANSITION_LINK,
       /*target_main_frame=*/false, /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
+      /*is_user_initiated=*/true, /*user_tapped_recently=*/true,
+      /*source_frame_origin=*/std::nullopt);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
                              _, RequestInfoMatch(link_clicked_request_info), _))
       .WillOnce(
@@ -2933,7 +2816,8 @@ TEST_F(WebStateObserverTest, IframeNavigation) {
       ui::PageTransition::PAGE_TRANSITION_FORWARD_BACK,
       /*target_main_frame=*/false, /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
+      /*is_user_initiated=*/true, /*user_tapped_recently=*/true,
+      /*source_frame_origin=*/std::nullopt);
   EXPECT_CALL(observer_, DidChangeBackForwardState(web_state()))
       .Times(2);  // called once each for canGoBack and canGoForward
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -2983,11 +2867,8 @@ TEST_F(WebStateObserverTest, CrossOriginIframeNavigation) {
 
   // Callbacks due to loading of the main frame.
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -3006,7 +2887,8 @@ TEST_F(WebStateObserverTest, CrossOriginIframeNavigation) {
       ui::PageTransition::PAGE_TRANSITION_CLIENT_REDIRECT,
       /*target_main_frame=*/false, /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+      /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+      /*source_frame_origin=*/std::nullopt);
   const WebStatePolicyDecider::ResponseInfo iframe_response_info(
       /*for_main_frame=*/false);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
@@ -3032,7 +2914,8 @@ TEST_F(WebStateObserverTest, CrossOriginIframeNavigation) {
       ui::PageTransition::PAGE_TRANSITION_CLIENT_REDIRECT,
       /*target_main_frame=*/false, /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+      /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+      /*source_frame_origin=*/std::nullopt);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
                              _, RequestInfoMatch(iframe_request_info2), _))
       .WillOnce(
@@ -3056,7 +2939,8 @@ TEST_F(WebStateObserverTest, CrossOriginIframeNavigation) {
       ui::PageTransition::PAGE_TRANSITION_CLIENT_REDIRECT,
       /*target_main_frame=*/false, /*target_frame_is_cross_origin=*/true,
       /*target_window_is_cross_origin=*/true,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+      /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+      /*source_frame_origin=*/std::nullopt);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
                              _, RequestInfoMatch(iframe_request_info3), _))
       .WillOnce(
@@ -3210,11 +3094,8 @@ TEST_F(WebStateObserverTest, PdfFileUrlNavigation) {
   NavigationContext* context = nullptr;
   int32_t nav_id = 0;
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   EXPECT_CALL(*decider_, MockShouldAllowRequest(
                              _, RequestInfoMatch(expected_request_info), _))
       .WillOnce(
@@ -3245,11 +3126,8 @@ TEST_F(WebStateObserverTest, LoadData) {
   // Perform first navigation.
   const GURL first_url = test_server_->GetURL("/echoall");
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
-  const WebStatePolicyDecider::RequestInfo expected_request_info(
-      ui::PageTransition::PAGE_TRANSITION_TYPED,
-      /*target_main_frame=*/true, /*target_frame_is_cross_origin=*/false,
-      /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::RequestInfo expected_request_info =
+      CreateTypedMainFrameRequestInfo();
   const WebStatePolicyDecider::ResponseInfo expected_response_info(
       /*for_main_frame=*/true);
   EXPECT_CALL(*decider_, MockShouldAllowRequest(

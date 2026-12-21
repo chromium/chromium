@@ -11,7 +11,8 @@ namespace web {
 
 // Compares two web::WebStatePolicyDecider::RequestInfo. Used to implement
 // Google Mock matcher for tests. This is needed because operator== is not
-// implemented for web::WebStatePolicyDecider::RequestInfo.
+// implemented for web::WebStatePolicyDecider::RequestInfo. Note that
+// `target_window_is_cross_origin` and `source_frame_origin` are not compared.
 bool RequestInfoMatch(WebStatePolicyDecider::RequestInfo expected,
                       WebStatePolicyDecider::RequestInfo got);
 

@@ -527,7 +527,8 @@ TEST_F(WebStateImplTest, PolicyDeciderTest) {
       /*target_main_frame=*/true,
       /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+      /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+      /*source_frame_origin=*/std::nullopt);
   EXPECT_CALL(
       decider,
       ShouldAllowRequest(request, RequestInfoMatch(request_info_main_frame), _))
@@ -558,7 +559,8 @@ TEST_F(WebStateImplTest, PolicyDeciderTest) {
       /*target_main_frame=*/false,
       /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+      /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+      /*source_frame_origin=*/std::nullopt);
   EXPECT_CALL(decider, ShouldAllowRequest(
                            request, RequestInfoMatch(request_info_iframe), _))
       .Times(1)

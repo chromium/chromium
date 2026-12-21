@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/reader_mode/model/reader_mode_content_tab_helper.h"
 
+#import <optional>
+
 #import "ios/chrome/browser/reader_mode/model/reader_mode_content_delegate.h"
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -131,7 +133,7 @@ TEST_F(ReaderModeContentTabHelperTest, AllowsContentURLRequestOnce) {
   NSData* data = [NSData dataWithBytes:content.data() length:content.length()];
   web::WebStatePolicyDecider::RequestInfo request_info(
       ui::PAGE_TRANSITION_FIRST, /*target_frame_is_main=*/true, false, false,
-      false, false);
+      false, false, /*source_frame_origin=*/std::nullopt);
   std::optional<web::WebStatePolicyDecider::PolicyDecision> policy_decision;
 
   // Any requests performed before content is loaded should be canceled.
@@ -183,7 +185,7 @@ TEST_F(ReaderModeContentTabHelperTest, AllowsTrustedNonMainFrameRequestsOnly) {
   NSURLRequest* trusted_request = [NSURLRequest requestWithURL:trusted_url];
   web::WebStatePolicyDecider::RequestInfo non_main_frame_request_info(
       ui::PAGE_TRANSITION_FIRST, /*target_frame_is_main=*/false, false, false,
-      false, false);
+      false, false, /*source_frame_origin=*/std::nullopt);
 
   std::optional<web::WebStatePolicyDecider::PolicyDecision> policy_decision =
       GetContentRequestPolicyDecision(trusted_request,
@@ -266,7 +268,7 @@ TEST_F(ReaderModeContentTabHelperTest,
       [NSURLRequest requestWithURL:net::NSURLWithGURL(content_url)];
   web::WebStatePolicyDecider::RequestInfo request_info(
       ui::PAGE_TRANSITION_FIRST, /*target_frame_is_main=*/true, false, false,
-      false, false);
+      false, false, /*source_frame_origin=*/std::nullopt);
   std::optional<web::WebStatePolicyDecider::PolicyDecision> policy_decision =
       GetContentRequestPolicyDecision(content_request, request_info);
   EXPECT_TRUE(policy_decision && policy_decision->ShouldCancelNavigation());
@@ -302,7 +304,7 @@ TEST_F(ReaderModeContentTabHelperTest, CancelLoadDoesNotStopCompletedLoad) {
       [NSURLRequest requestWithURL:net::NSURLWithGURL(content_url)];
   web::WebStatePolicyDecider::RequestInfo request_info(
       ui::PAGE_TRANSITION_FIRST, /*target_frame_is_main=*/true, false, false,
-      false, false);
+      false, false, /*source_frame_origin=*/std::nullopt);
   std::optional<web::WebStatePolicyDecider::PolicyDecision> policy_decision =
       GetContentRequestPolicyDecision(content_request, request_info);
   EXPECT_TRUE(policy_decision && policy_decision->ShouldCancelNavigation());

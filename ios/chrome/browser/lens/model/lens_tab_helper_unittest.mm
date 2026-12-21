@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/lens/model/lens_tab_helper.h"
 
+#import <optional>
+
 #import "base/memory/raw_ptr.h"
 #import "ios/chrome/browser/lens/ui_bundled/lens_entrypoint.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -61,7 +63,8 @@ TEST_F(LensTabHelperTest, ShouldAllowRequest_WebSearchBar) {
       /*target_frame_is_main=*/true,
       /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+      /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+      /*source_frame_origin=*/std::nullopt);
   __block bool callback_called = false;
   __block web::WebStatePolicyDecider::PolicyDecision request_policy =
       web::WebStatePolicyDecider::PolicyDecision::Allow();
@@ -100,7 +103,8 @@ TEST_F(LensTabHelperTest, ShouldAllowRequest_TranslateOnebox) {
       /*target_frame_is_main=*/true,
       /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+      /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+      /*source_frame_origin=*/std::nullopt);
   __block bool callback_called = false;
   __block web::WebStatePolicyDecider::PolicyDecision request_policy =
       web::WebStatePolicyDecider::PolicyDecision::Allow();
@@ -139,7 +143,8 @@ TEST_F(LensTabHelperTest, ShouldAllowRequest_WebImagesSearchBar) {
       /*target_frame_is_main=*/true,
       /*target_frame_is_cross_origin=*/false,
       /*target_window_is_cross_origin=*/false,
-      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+      /*is_user_initiated=*/false, /*user_tapped_recently=*/false,
+      /*source_frame_origin=*/std::nullopt);
   __block bool callback_called = false;
   __block web::WebStatePolicyDecider::PolicyDecision request_policy =
       web::WebStatePolicyDecider::PolicyDecision::Allow();
