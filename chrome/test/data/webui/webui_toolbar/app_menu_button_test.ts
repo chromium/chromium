@@ -4,7 +4,6 @@
 
 import 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {isMac} from 'chrome://resources/js/platform.js';
 import {MenuSourceType} from 'chrome://resources/mojo/ui/base/mojom/menu_source_type.mojom-webui.js';
 import {assertArrayEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
@@ -53,9 +52,6 @@ suite('AppMenuButtonTest', function() {
     toolbarUiHandler = new TestToolbarUiHandler();
     browserProxy = new MockBrowserProxy(toolbarUiHandler);
     BrowserProxyImpl.setInstance(browserProxy as unknown as BrowserProxy);
-    loadTimeData.overrideValues({
-      enableGlowUp: false,
-    });
 
     document.documentElement.style.setProperty(
         '--toolbar-interior-margin-end', '6px');
@@ -538,40 +534,6 @@ suite('AppMenuButtonTest', function() {
         window.getComputedStyle(appMenuButton.$.button).paddingInlineEnd);
   });
 
-  test('Glow Up Disabled by Default', async function() {
-    assertFalse(appMenuButton.glowUpEnabled);
-    assertFalse(appMenuButton.glowUpActive);
-    assertFalse(appMenuButton.hasAttribute('glow-up-active'));
-
-    const crIcon = appMenuButton.shadowRoot.querySelector('cr-icon')!;
-    assertTrue(!!crIcon);
-    assertEquals('webui-toolbar:more_vert', crIcon.getAttribute('icon'));
-
-    // Open context menu
-    appMenuButton.state = {
-      ...appMenuButton.state,
-      isContextMenuVisible: true,
-    };
-    await microtasksFinished();
-
-    assertFalse(appMenuButton.glowUpActive);
-    assertFalse(appMenuButton.hasAttribute('glow-up-active'));
-    assertFalse(appMenuButton.isAnimating);
-    assertEquals('webui-toolbar:more_vert', crIcon.getAttribute('icon'));
-
-    // Close context menu
-    appMenuButton.state = {
-      ...appMenuButton.state,
-      isContextMenuVisible: false,
-    };
-    await microtasksFinished();
-
-    assertFalse(appMenuButton.glowUpActive);
-    assertFalse(appMenuButton.hasAttribute('glow-up-active'));
-    assertFalse(appMenuButton.isAnimating);
-    assertEquals('webui-toolbar:more_vert', crIcon.getAttribute('icon'));
-  });
-
   test('Glow Up Animation Lifecycle and Ripple Suppression', async function() {
     AnimationTracker.showAnimations = true;
     const flushUpdates = async () => {
@@ -582,7 +544,6 @@ suite('AppMenuButtonTest', function() {
     mockTimer.install();
 
     try {
-      appMenuButton.glowUpEnabled = true;
       assertFalse(appMenuButton.glowUpActive);
 
       const crIcon = appMenuButton.shadowRoot.querySelector('cr-icon')!;
@@ -675,8 +636,6 @@ suite('AppMenuButtonTest', function() {
     };
 
     try {
-      appMenuButton.glowUpEnabled = true;
-
       // Open menu to begin animation
       appMenuButton.state = {
         ...appMenuButton.state,
@@ -759,7 +718,6 @@ suite('AppMenuButtonTest', function() {
             window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         assertEquals(!prefersReducedMotion, AnimationTracker.showAnimations);
 
-        appMenuButton.glowUpEnabled = true;
         const crIcon = appMenuButton.shadowRoot.querySelector('cr-icon')!;
 
         // Default behavior follows @media (prefers-reduced-motion).

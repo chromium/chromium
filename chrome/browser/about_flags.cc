@@ -4945,16 +4945,6 @@ const FeatureEntry::FeatureVariation kTabStripDeclutterFollowUpVariations[] = {
     {"no inactive close hide, no active close hide",
      kTabStripDeclutterNoInactiveCloseHideNoActiveCloseHide, nullptr}};
 
-const FeatureEntry::FeatureParam kToolbarGlowUpNoReload[] = {
-    {"reload", "false"}};
-const FeatureEntry::FeatureParam kToolbarGlowUpNoReloadBackForward[] = {
-    {"reload", "false"},
-    {"back-forward", "false"}};
-const FeatureEntry::FeatureVariation kToolbarGlowUpVariations[] = {
-    {"no reload animation", kToolbarGlowUpNoReload, nullptr},
-    {"no reload, back, or forward animations",
-     kToolbarGlowUpNoReloadBackForward, nullptr}};
-
 const FeatureEntry::FeatureParam
     kMenuSimplificationGlicSearchAboveSaveAndPrint[] = {
         {"MenuSimplificationGlicSearchAboveSaveAndPrint", "true"}};
@@ -9663,12 +9653,6 @@ const FeatureEntry kFeatureEntries[] = {
     {"desktop-glow-up", flag_descriptions::kDesktopGlowUpName,
      flag_descriptions::kDesktopGlowUpDescription, kOsDesktop,
      FEATURE_VALUE_TYPE(features::kDesktopGlowUp)},
-
-    {"toolbar-glow-up", flag_descriptions::kToolbarGlowUpName,
-     flag_descriptions::kToolbarGlowUpDescription, kOsDesktop,
-     FEATURE_WITH_PARAMS_VALUE_TYPE(features::kToolbarGlowUp,
-                                    kToolbarGlowUpVariations,
-                                    "ToolbarGlowUp")},
 
     {"rounded-icons", flag_descriptions::kRoundedIconsName,
      flag_descriptions::kRoundedIconsDescription, kOsDesktop,

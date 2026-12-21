@@ -25,7 +25,7 @@ int GetLayoutConstant(LayoutConstant constant) {
     case LayoutConstant::kAppMenuMaximumCharacterLength:
       return 30;
     case LayoutConstant::kAppMenuButtonImageLabelPadding:
-      return features::IsToolbarGlowUpEnabled() ? 4 : 2;
+      return 4;
     case LayoutConstant::kBookmarkBarHeight: {
       // The fixed margin ensures the bookmark buttons appear centered relative
       // to the white space above and below.

@@ -18,7 +18,6 @@ import {IconTable} from '/shared/icon_table.js';
 import {getClickSourceType, playIconAnimation} from '/shared/toolbar_button.js';
 import type {PageActionState} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
 import {PageActionAnimationStyle, PageActionId, PageActionTrigger} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 
 import {BrowserProxyImpl} from './browser_proxy.js';
 import type {BrowserProxy} from './browser_proxy.js';
@@ -83,8 +82,6 @@ export class PageActionIconElement extends PageActionIconElementBase {
       // Some additional style attributes for the chip element.
       chipStyleOverride_: {type: String, state: true},
 
-      glowUpEnabled: {type: Boolean},
-
       activeIconAnimation_: {type: String, state: true},
 
       buttonTabIndex: {type: Number},
@@ -99,9 +96,6 @@ export class PageActionIconElement extends PageActionIconElementBase {
   accessor buttonTabIndex: number = 0;
 
   protected accessor chipStyleOverride_: string|null = null;
-
-  accessor glowUpEnabled: boolean =
-      loadTimeData.getBoolean('enableBookmarkGlowUp');
 
   private accessor activeIconAnimation_: 'start'|'end'|'none' = 'none';
   private currentIconName_: string = '';
@@ -224,8 +218,7 @@ export class PageActionIconElement extends PageActionIconElementBase {
     if (!oldIconName || oldIconName === newIconName) {
       return;
     }
-    const canGlowUp = this.isConnected && this.glowUpEnabled &&
-        AnimationTracker.showAnimations &&
+    const canGlowUp = this.isConnected && AnimationTracker.showAnimations &&
         this.state.pageActionId === PageActionId.kActionBookmarkThisTab;
     if (canGlowUp && oldIconName === 'webui-toolbar:star' &&
         newIconName === 'webui-toolbar:star_filled') {

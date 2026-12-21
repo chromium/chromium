@@ -111,20 +111,18 @@ void BrowserAppMenuButton::ShowMenuWithFlags(int run_types) {
 
 void BrowserAppMenuButton::OnMenuClosed() {
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  if (features::IsToolbarGlowUpEnabled()) {
-    views::SingleAnimatedImageContainer::AnimationConfig config{
-        .boundary =
-            views::SingleAnimatedImageContainer::AnimationBoundary{
-                .start_offset = 0.5f, .end_offset = 0.75f},
-        .tween = gfx::Tween::FAST_OUT_SLOW_IN_3,
-        .duration = base::Milliseconds(250)};
+  views::SingleAnimatedImageContainer::AnimationConfig config{
+      .boundary =
+          views::SingleAnimatedImageContainer::AnimationBoundary{
+              .start_offset = 0.5f, .end_offset = 0.75f},
+      .tween = gfx::Tween::FAST_OUT_SLOW_IN_3,
+      .duration = base::Milliseconds(250)};
 
-    animated_image_container().PlayAnimation(
-        {IDR_APP_MENU_LOTTIE, GetForegroundColor(GetState()),
-         views::SingleAnimatedImageContainer::AnimationDirection::kForward,
-         views::SingleAnimatedImageContainer::AnimationEndBehavior::kReset},
-        config);
-  }
+  animated_image_container().PlayAnimation(
+      {IDR_APP_MENU_LOTTIE, GetForegroundColor(GetState()),
+       views::SingleAnimatedImageContainer::AnimationDirection::kForward,
+       views::SingleAnimatedImageContainer::AnimationEndBehavior::kReset},
+      config);
 #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
   AppMenuButton::OnMenuClosed();
 }
@@ -265,7 +263,7 @@ void BrowserAppMenuButton::ButtonPressed(const ui::Event& event) {
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  if (features::IsToolbarGlowUpEnabled() && !IsMenuShowing()) {
+  if (!IsMenuShowing()) {
     views::SingleAnimatedImageContainer::AnimationConfig config{
         .boundary =
             views::SingleAnimatedImageContainer::AnimationBoundary{

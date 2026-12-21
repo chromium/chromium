@@ -13,7 +13,6 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toolbar/back_forward_menu_model.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/view_ids.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/grit/browser_resources.h"
@@ -114,8 +113,7 @@ void BackForwardButton::NotifyClick(const ui::Event& event) {
     base::RecordAction(base::UserMetricsAction("Toolbar_BackButton_Clicked"));
   }
 
-  bool play_animation = features::IsToolbarGlowUpBackForwardEnabled() &&
-                        !ui::TouchUiController::Get()->touch_ui() &&
+  bool play_animation = !ui::TouchUiController::Get()->touch_ui() &&
                         event.IsMouseEvent() &&
                         event.AsMouseEvent()->IsOnlyLeftMouseButton();
 

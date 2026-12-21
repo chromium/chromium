@@ -70,7 +70,6 @@ export class ReloadButtonElement extends ReloadButtonElementBase {
       disabled: {type: Boolean, reflect: true},
       fakeDisabledForTesting: {type: Boolean},
       touchUi: {type: Boolean},
-      glowUpEnabled: {type: Boolean},
     };
   }
 
@@ -106,8 +105,6 @@ export class ReloadButtonElement extends ReloadButtonElementBase {
   protected accessor fakeDisabledForTesting: boolean = false;
 
   accessor touchUi: boolean = false;
-  accessor glowUpEnabled: boolean =
-      loadTimeData.getBoolean('enableReloadGlowUp');
 
   // True if state transitions (e.g. Reload <-> Stop) should be animated.
   // This is set to true on user click and reset to false after the animation
@@ -289,7 +286,7 @@ export class ReloadButtonElement extends ReloadButtonElementBase {
     // transitioning back to Reload. This matches the Views behavior of not
     // interrupting the animation abruptly and keeping the button disabled,
     // adapted to WebUI's simplified animation chaining model.
-    if (this.glowUpEnabled && !force && this.activeAnimation_ === 'start') {
+    if (!force && this.activeAnimation_ === 'start') {
       if (!this.state.isNavigationLoading) {
         this.disabled = true;
       }
@@ -342,8 +339,8 @@ export class ReloadButtonElement extends ReloadButtonElementBase {
 
     // Determine if we should play animation
     // Normal transition if state changed.
-    const canAnimate = this.glowUpEnabled && AnimationTracker.showAnimations &&
-        this.animateTransitions_;
+    const canAnimate =
+        AnimationTracker.showAnimations && this.animateTransitions_;
     let playAnimation = canAnimate && oldShowStopIcon !== this.showStopIcon;
 
     // Double animation if we clicked reload but stayed in reload (fast load).
@@ -417,13 +414,11 @@ export class ReloadButtonElement extends ReloadButtonElementBase {
   }
 
   protected getIronIcon_(): string {
-    if (this.glowUpEnabled) {
-      if (this.activeAnimation_ === 'start') {
-        return 'webui-toolbar:reload_start_glow_up';
-      }
-      if (this.activeAnimation_ === 'end') {
-        return 'webui-toolbar:reload_end_glow_up';
-      }
+    if (this.activeAnimation_ === 'start') {
+      return 'webui-toolbar:reload_start_glow_up';
+    }
+    if (this.activeAnimation_ === 'end') {
+      return 'webui-toolbar:reload_end_glow_up';
     }
 
     if (this.showStopIcon) {

@@ -55,7 +55,6 @@ export class BackForwardButtonElement extends BackForwardButtonElementBase {
       state: {type: Object},
       windowIsMaximizedOrFullscreen: {type: Boolean},
       touchUi: {type: Boolean},
-      glowUpEnabled: {type: Boolean},
     };
   }
 
@@ -70,8 +69,6 @@ export class BackForwardButtonElement extends BackForwardButtonElementBase {
   };
   accessor windowIsMaximizedOrFullscreen: boolean = false;
   accessor touchUi: boolean = false;
-  accessor glowUpEnabled: boolean =
-      loadTimeData.getBoolean('enableBackForwardGlowUp');
 
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
@@ -130,7 +127,7 @@ export class BackForwardButtonElement extends BackForwardButtonElementBase {
     } else {
       this.browserProxy_.browserControlsHandler.forward(flags);
     }
-    if (this.glowUpEnabled && AnimationTracker.showAnimations) {
+    if (AnimationTracker.showAnimations) {
       // The glow up animation should only trigger for physical mouse clicks.
       // - Keyboard interactions trigger a synthetic 'click' event (handled via
       // onClick_ -> onShortPress_).
@@ -252,7 +249,7 @@ export class BackForwardButtonElement extends BackForwardButtonElementBase {
   }
 
   protected getIronIcon_(): string {
-    if (this.glowUpEnabled && this.animating_) {
+    if (this.animating_) {
       return this.direction === 'back' ? 'webui-toolbar:back_arrow_glow_up' :
                                          'webui-toolbar:forward_arrow_glow_up';
     }

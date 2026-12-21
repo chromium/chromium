@@ -832,7 +832,6 @@ suite('PageActionIconTest', function() {
     if (!AnimationTracker.showAnimations) {
       this.skip();
     }
-    icon.glowUpEnabled = true;
 
     const iconTable = IconTable.getInstance();
     iconTable.applyUpdates([
@@ -888,7 +887,6 @@ suite('PageActionIconTest', function() {
     if (!AnimationTracker.showAnimations) {
       this.skip();
     }
-    icon.glowUpEnabled = true;
 
     const iconTable = IconTable.getInstance();
     iconTable.applyUpdates([
@@ -944,8 +942,6 @@ suite('PageActionIconTest', function() {
   test(
       'No glow up icon animation on tab switch or navigation',
       async function() {
-        icon.glowUpEnabled = true;
-
         const iconTable = IconTable.getInstance();
         iconTable.applyUpdates([
           {
@@ -1010,7 +1006,6 @@ suite('PageActionIconTest', function() {
         if (!AnimationTracker.showAnimations) {
           this.skip();
         }
-        icon.glowUpEnabled = true;
 
         const iconTable = IconTable.getInstance();
         iconTable.applyUpdates([
@@ -1108,7 +1103,6 @@ suite('PageActionIconTest', function() {
         if (!AnimationTracker.showAnimations) {
           this.skip();
         }
-        icon.glowUpEnabled = true;
 
         const iconTable = IconTable.getInstance();
         iconTable.applyUpdates([
@@ -1752,73 +1746,61 @@ suite('PageActionIconTest', function() {
         }
       });
 
-  [false, true].forEach(glowUpEnabled => {
-    test(
-        `Flips icon in RTL when glowUpEnabled is ${glowUpEnabled}`,
-        async function() {
-          if (glowUpEnabled && !AnimationTracker.showAnimations) {
-            this.skip();
-          }
-          icon.glowUpEnabled = glowUpEnabled;
-          const iconTable = IconTable.getInstance();
-          iconTable.applyUpdates([
-            {
-              handleId: 1n,
-              iconUrlOrName: 'webui-toolbar:star',
-              iconType: IconType.kIconSet,
-              color: null,
-            },
-            {
-              handleId: 2n,
-              iconUrlOrName: 'webui-toolbar:star_filled',
-              iconType: IconType.kIconSet,
-              color: null,
-            },
-          ]);
+  test('Flips icon in RTL', async function() {
+    const iconTable = IconTable.getInstance();
+    iconTable.applyUpdates([
+      {
+        handleId: 1n,
+        iconUrlOrName: 'webui-toolbar:star',
+        iconType: IconType.kIconSet,
+        color: null,
+      },
+      {
+        handleId: 2n,
+        iconUrlOrName: 'webui-toolbar:star_filled',
+        iconType: IconType.kIconSet,
+        color: null,
+      },
+    ]);
 
-          icon.state = {
-            ...createBaseState(),
-            pageActionId: PageActionId.kActionBookmarkThisTab,
-            icon: {handleId: 1n},
-          };
-          await microtasksFinished();
+    icon.state = {
+      ...createBaseState(),
+      pageActionId: PageActionId.kActionBookmarkThisTab,
+      icon: {handleId: 1n},
+    };
+    await microtasksFinished();
 
-          const staticIcon =
-              icon.shadowRoot.querySelector<HTMLElement>('#icon');
-          assertTrue(!!staticIcon);
-          assertEquals('none', window.getComputedStyle(staticIcon).transform);
+    const staticIcon = icon.shadowRoot.querySelector<HTMLElement>('#icon');
+    assertTrue(!!staticIcon);
+    assertEquals('none', window.getComputedStyle(staticIcon).transform);
 
-          document.documentElement.dir = 'rtl';
-          assertEquals(
-              FLIPPED_X_MATRIX, window.getComputedStyle(staticIcon).transform);
+    document.documentElement.dir = 'rtl';
+    assertEquals(
+        FLIPPED_X_MATRIX, window.getComputedStyle(staticIcon).transform);
 
-          // Transition to starred; with glowUpEnabled = false, #icon stays
-          // mounted and remains flipped. With glowUpEnabled = true,
-          // #animatedIcon also flips.
-          icon.state = {
-            ...icon.state,
-            icon: {handleId: 2n},
-          };
-          await icon.updateComplete;
+    // Transition to starred; #icon stays mounted when animations are disabled,
+    // otherwise #animatedIcon also flips.
+    icon.state = {
+      ...icon.state,
+      icon: {handleId: 2n},
+    };
+    await icon.updateComplete;
 
-          if (!glowUpEnabled) {
-            assertEquals(null, icon.shadowRoot.querySelector('#animatedIcon'));
-            assertEquals(
-                FLIPPED_X_MATRIX,
-                window.getComputedStyle(staticIcon).transform);
-          } else {
-            const animatedIcon =
-                icon.shadowRoot.querySelector<CrIconElement>('#animatedIcon');
-            assertTrue(!!animatedIcon);
-            assertEquals(
-                FLIPPED_X_MATRIX,
-                window.getComputedStyle(animatedIcon).transform);
+    if (!AnimationTracker.showAnimations) {
+      assertEquals(null, icon.shadowRoot.querySelector('#animatedIcon'));
+      assertEquals(
+          FLIPPED_X_MATRIX, window.getComputedStyle(staticIcon).transform);
+    } else {
+      const animatedIcon =
+          icon.shadowRoot.querySelector<CrIconElement>('#animatedIcon');
+      assertTrue(!!animatedIcon);
+      assertEquals(
+          FLIPPED_X_MATRIX, window.getComputedStyle(animatedIcon).transform);
 
-            await animatedIcon.updateComplete;
-            await nextFrame();
-            await triggerAnimationEndAndVerify(animatedIcon);
-          }
-        });
+      await animatedIcon.updateComplete;
+      await nextFrame();
+      await triggerAnimationEndAndVerify(animatedIcon);
+    }
   });
 
   test('Does not flip full-color favicon icon in RTL', async function() {
@@ -1885,7 +1867,6 @@ suite('PageActionIconTest', function() {
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     assertEquals(!prefersReducedMotion, AnimationTracker.showAnimations);
 
-    icon.glowUpEnabled = true;
     const iconTable = IconTable.getInstance();
     iconTable.applyUpdates([
       {
@@ -1932,7 +1913,6 @@ suite('PageActionIconTest', function() {
       this.skip();
     }
 
-    icon.glowUpEnabled = true;
     const iconTable = IconTable.getInstance();
     iconTable.applyUpdates([
       {

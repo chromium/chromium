@@ -7,7 +7,6 @@ import '//resources/cr_elements/cr_icon/cr_icon.js';
 import './icons.js';
 import '//resources/cr_elements/icons.html.js';
 
-import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {AnimationTracker} from '/shared/animation_tracker.js';
@@ -52,7 +51,6 @@ export class AppMenuButtonElement extends AppMenuButtonElementBase {
     return {
       ...super.properties,
       state: {type: Object},
-      glowUpEnabled: {type: Boolean},
       glowUpActive: {
         type: Boolean,
         reflect: true,
@@ -73,8 +71,6 @@ export class AppMenuButtonElement extends AppMenuButtonElementBase {
     isContextMenuVisible: false,
     windowIsMaximizedOrFullscreen: false,
   };
-
-  accessor glowUpEnabled: boolean = loadTimeData.getBoolean('enableGlowUp');
 
   accessor glowUpActive: boolean = false;
 
@@ -110,9 +106,6 @@ export class AppMenuButtonElement extends AppMenuButtonElementBase {
     if (changedProperties.has('state')) {
       this.menuTracker_.onHighlightChanged(this.state.isContextMenuVisible);
     }
-    if (changedProperties.has('glowUpEnabled') && !this.glowUpEnabled) {
-      this.finishAnimation_();
-    }
     this.glowUpActive = this.computeGlowUpActive_(changedProperties);
   }
 
@@ -141,7 +134,7 @@ export class AppMenuButtonElement extends AppMenuButtonElementBase {
 
   private computeGlowUpActive_(changedProperties: PropertyValues<this>):
       boolean {
-    if (!this.glowUpEnabled || !AnimationTracker.showAnimations) {
+    if (!AnimationTracker.showAnimations) {
       return false;
     }
 
@@ -156,8 +149,7 @@ export class AppMenuButtonElement extends AppMenuButtonElementBase {
   }
 
   private onContextMenuVisibleChanged_() {
-    if (!this.glowUpEnabled || !AnimationTracker.showAnimations ||
-        !this.glowUpActive) {
+    if (!AnimationTracker.showAnimations || !this.glowUpActive) {
       this.finishAnimation_();
       return;
     }

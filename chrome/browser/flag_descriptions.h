@@ -4767,10 +4767,6 @@ inline constexpr char kTintCompositedContentDescription[] =
     "Tint contents composited using Viz with a shade of red to help debug and "
     "study overlay support.";
 
-inline constexpr char kToolbarGlowUpName[] = "Toolbar Glow Up";
-inline constexpr char kToolbarGlowUpDescription[] =
-    "Enables the Toolbar Glow Up feature.";
-
 inline constexpr char kRoundedIconsName[] = "Rounded Icons";
 inline constexpr char kRoundedIconsDescription[] = "Enables rounded icons.";
 

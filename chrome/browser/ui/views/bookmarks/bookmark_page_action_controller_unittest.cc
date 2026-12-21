@@ -7,13 +7,11 @@
 #include <optional>
 #include <string_view>
 
-#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/bookmarks/bookmark_tab_helper.h"
 #include "chrome/browser/ui/page_action/page_action_controller.h"
 #include "chrome/browser/ui/page_action/test_support/mock_page_action_controller.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/bookmarks/browser/bookmark_model.h"
@@ -172,8 +170,6 @@ TEST_F(BookmarkPageActionControllerTest, HiddenOnNTP) {
 
 TEST_F(BookmarkPageActionControllerTest,
        DoesNotAnimateOnNavigationBetweenBookmarkedAndUnbookmarkedPages) {
-  base::test::ScopedFeatureList feature_list{features::kToolbarGlowUp};
-
   const GURL kBookmarkedUrl("https://www.google.com");
   const GURL kUnbookmarkedUrl("chrome://dino");
 

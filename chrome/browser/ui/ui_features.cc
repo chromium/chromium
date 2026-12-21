@@ -127,22 +127,6 @@ BASE_FEATURE_PARAM(int,
                    kTabStripDeclutterMaxTabWidthForCloseHide,
                    &kTabStripDeclutterFollowUp,
                    100);
-BASE_FEATURE(kToolbarGlowUp, base::FEATURE_ENABLED_BY_DEFAULT);
-BASE_FEATURE_PARAM(bool,
-                   kToolbarGlowUpReloadEnabled,
-                   &kToolbarGlowUp,
-                   "reload",
-                   true);
-BASE_FEATURE_PARAM(bool,
-                   kToolbarGlowUpBackForwardEnabled,
-                   &kToolbarGlowUp,
-                   "back-forward",
-                   true);
-BASE_FEATURE_PARAM(bool,
-                   kToolbarGlowUpBookmarkEnabled,
-                   &kToolbarGlowUp,
-                   "bookmark",
-                   true);
 BASE_FEATURE(kMenuSimplification, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE_PARAM(bool,
                    kMenuSimplificationGlicSearchAboveSaveAndPrint,
@@ -205,23 +189,6 @@ bool IsTabStripDeclutterInactiveTabCloseHideEnabled() {
   return IsTabStripDeclutterEnabled() &&
          base::FeatureList::IsEnabled(kTabStripDeclutterFollowUp) &&
          kTabStripDeclutterInactiveTabCloseHideEnabled.Get();
-}
-
-bool IsToolbarGlowUpEnabled() {
-  return base::FeatureList::IsEnabled(kDesktopGlowUp) ||
-         base::FeatureList::IsEnabled(kToolbarGlowUp);
-}
-
-bool IsToolbarGlowUpReloadEnabled() {
-  return IsToolbarGlowUpEnabled() && kToolbarGlowUpReloadEnabled.Get();
-}
-
-bool IsToolbarGlowUpBackForwardEnabled() {
-  return IsToolbarGlowUpEnabled() && kToolbarGlowUpBackForwardEnabled.Get();
-}
-
-bool IsToolbarGlowUpBookmarkEnabled() {
-  return IsToolbarGlowUpEnabled() && kToolbarGlowUpBookmarkEnabled.Get();
 }
 
 bool IsMenuSimplificationEnabled() {

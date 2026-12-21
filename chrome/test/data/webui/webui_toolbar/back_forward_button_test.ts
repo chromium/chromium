@@ -265,12 +265,9 @@ suite('BackForwardButtonTest', function() {
   // Like native BackForwardButton, which plays the Glow Up animation without
   // touching the ink drop, the pressed highlight is kept with Glow Up.
   test('GlowUp Keeps Pressed Highlight', async function() {
-    for (const glowUpEnabled of [false, true]) {
-      backForwardButton.glowUpEnabled = glowUpEnabled;
-      await backForwardButton.updateComplete;
-      assertFalse(
-          backForwardButton.$.button.hasAttribute('disable-pressed-highlight'));
-    }
+    await backForwardButton.updateComplete;
+    assertFalse(
+        backForwardButton.$.button.hasAttribute('disable-pressed-highlight'));
   });
 
   // Tests the Glow Up animation lifecycle for back/forward buttons:
@@ -280,7 +277,6 @@ suite('BackForwardButtonTest', function() {
   //    reverts back to the static fallback icon.
   test('GlowUp Animation Flow', async function() {
     AnimationTracker.showAnimations = true;
-    backForwardButton.glowUpEnabled = true;
     backForwardButton.state = {
       enabled: true,
       shouldBeShown: true,
@@ -322,7 +318,6 @@ suite('BackForwardButtonTest', function() {
   });
 
   test('GlowUp Animation Flow - Disabled for Touch UI', async function() {
-    backForwardButton.glowUpEnabled = true;
     backForwardButton.touchUi = true;
     backForwardButton.state = {
       enabled: true,
@@ -346,7 +341,6 @@ suite('BackForwardButtonTest', function() {
   });
 
   test('GlowUp Animation Flow - Disabled for Non-Left Click', async function() {
-    backForwardButton.glowUpEnabled = true;
     backForwardButton.state = {
       enabled: true,
       shouldBeShown: true,
@@ -369,7 +363,6 @@ suite('BackForwardButtonTest', function() {
   });
 
   test('GlowUp Animation Flow - Disabled for Keyboard Click', async function() {
-    backForwardButton.glowUpEnabled = true;
     backForwardButton.state = {
       enabled: true,
       shouldBeShown: true,
@@ -406,7 +399,6 @@ suite('BackForwardButtonTest', function() {
       ++beginElementCalls;
     };
     try {
-      backForwardButton.glowUpEnabled = true;
       backForwardButton.state = {
         enabled: true,
         shouldBeShown: true,

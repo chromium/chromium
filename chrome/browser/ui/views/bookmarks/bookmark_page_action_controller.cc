@@ -10,7 +10,6 @@
 #include "chrome/browser/ui/bookmarks/bookmark_tab_helper.h"
 #include "chrome/browser/ui/page_action/page_action_controller.h"
 #include "chrome/browser/ui/tabs/contents_observing_tab_feature.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/location_bar/content_setting_image_view.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/browser_resources.h"
@@ -131,7 +130,7 @@ void BookmarkPageActionController::SetStarred(bool starred,
               : omnibox::kStarChromeRefreshOldIcon),
       starred ? page_actions::PageActionColorSource::kCascadingAccent
               : page_actions::PageActionColorSource::kForeground,
-      should_animate && features::IsToolbarGlowUpEnabled()
+      should_animate
           ? std::make_optional<page_actions::PageActionAnimationParams>(
                 {.resource_id = IDR_STAR_LOTTIE,
                  .start_offset = starred ? 0.0f : 0.5f,

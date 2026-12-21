@@ -16,7 +16,6 @@
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
 #include "chrome/browser/ui/page_info/page_info_dialog.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/view_ids.h"
 #include "chrome/browser/ui/views/location_bar/icon_label_bubble_view.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_util.h"
@@ -199,45 +198,43 @@ bool LocationIconView::GetShowText() const {
 }
 
 void LocationIconView::MaybeAnimateIcon(bool open) {
-  if (features::IsToolbarGlowUpEnabled()) {
-    ui::ImageModel icon = delegate_->GetLocationIcon(
-        base::DoNothingAs<void(const gfx::Image&)>());
+  ui::ImageModel icon =
+      delegate_->GetLocationIcon(base::DoNothingAs<void(const gfx::Image&)>());
 
-    const bool is_page_info_icon =
-        icon.IsVectorIcon() &&
-        icon.GetVectorIcon().vector_icon() ==
-            (features::IsRoundedIconsEnabled()
-                 ? &omnibox::kPageInfoCustomIcon
-                 : &omnibox::kSecurePageInfoChromeRefreshOldIcon);
+  const bool is_page_info_icon =
+      icon.IsVectorIcon() &&
+      icon.GetVectorIcon().vector_icon() ==
+          (features::IsRoundedIconsEnabled()
+               ? &omnibox::kPageInfoCustomIcon
+               : &omnibox::kSecurePageInfoChromeRefreshOldIcon);
 
-    if (!is_page_info_icon) {
-      return;
-    }
-
-    views::SingleAnimatedImageContainer::AnimationDefinition definition;
-    definition.resource_id = IDR_PAGE_INFO_LOTTIE;
-    definition.color = GetForegroundColor();
-
-    views::SingleAnimatedImageContainer::AnimationConfig config;
-    config.tween = gfx::Tween::FAST_OUT_SLOW_IN_3;
-    config.duration = base::Milliseconds(150);
-    config.boundary = views::SingleAnimatedImageContainer::AnimationBoundary{
-        .start_offset = 0.33f, .end_offset = 0.66f};
-
-    if (open) {
-      definition.direction =
-          views::SingleAnimatedImageContainer::AnimationDirection::kForward;
-      definition.end_behavior =
-          views::SingleAnimatedImageContainer::AnimationEndBehavior::kPause;
-    } else {
-      definition.direction =
-          views::SingleAnimatedImageContainer::AnimationDirection::kBackward;
-      definition.end_behavior =
-          views::SingleAnimatedImageContainer::AnimationEndBehavior::kReset;
-    }
-
-    animated_image_container().PlayAnimation(definition, config);
+  if (!is_page_info_icon) {
+    return;
   }
+
+  views::SingleAnimatedImageContainer::AnimationDefinition definition;
+  definition.resource_id = IDR_PAGE_INFO_LOTTIE;
+  definition.color = GetForegroundColor();
+
+  views::SingleAnimatedImageContainer::AnimationConfig config;
+  config.tween = gfx::Tween::FAST_OUT_SLOW_IN_3;
+  config.duration = base::Milliseconds(150);
+  config.boundary = views::SingleAnimatedImageContainer::AnimationBoundary{
+      .start_offset = 0.33f, .end_offset = 0.66f};
+
+  if (open) {
+    definition.direction =
+        views::SingleAnimatedImageContainer::AnimationDirection::kForward;
+    definition.end_behavior =
+        views::SingleAnimatedImageContainer::AnimationEndBehavior::kPause;
+  } else {
+    definition.direction =
+        views::SingleAnimatedImageContainer::AnimationDirection::kBackward;
+    definition.end_behavior =
+        views::SingleAnimatedImageContainer::AnimationEndBehavior::kReset;
+  }
+
+  animated_image_container().PlayAnimation(definition, config);
 }
 
 const views::InkDrop* LocationIconView::get_ink_drop_for_testing() {

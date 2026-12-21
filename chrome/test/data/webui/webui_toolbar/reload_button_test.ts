@@ -110,17 +110,13 @@ suite('ReloadButtonTest', function() {
   // Like native ReloadButton, which plays the Glow Up animation without
   // touching the ink drop, the pressed highlight is kept with Glow Up.
   test('GlowUp Keeps Pressed Highlight', async function() {
-    for (const glowUpEnabled of [false, true]) {
-      reloadButton.glowUpEnabled = glowUpEnabled;
-      await reloadButton.updateComplete;
-      assertFalse(
-          reloadButton.$.button.hasAttribute('disable-pressed-highlight'));
-    }
+    await reloadButton.updateComplete;
+    assertFalse(
+        reloadButton.$.button.hasAttribute('disable-pressed-highlight'));
   });
 
   test('GlowUp Reload Animation Flow', async function() {
     AnimationTracker.showAnimations = true;
-    reloadButton.glowUpEnabled = true;
     await reloadButton.updateComplete;
 
     // Default fallback icon when not animating.
@@ -166,7 +162,6 @@ suite('ReloadButtonTest', function() {
 
   test('GlowUp Stop Animation Flow', async function() {
     AnimationTracker.showAnimations = true;
-    reloadButton.glowUpEnabled = true;
     // Start in loading state (showing Stop icon).
     reloadButton.state = {
       ...reloadButton.state,
@@ -203,7 +198,6 @@ suite('ReloadButtonTest', function() {
 
   test('GlowUp Double Animation Flow', async function() {
     AnimationTracker.showAnimations = true;
-    reloadButton.glowUpEnabled = true;
     await reloadButton.updateComplete;
 
     assertEquals('webui-toolbar:refresh', getIcon());
@@ -417,7 +411,6 @@ suite('ReloadButtonTest', function() {
       ++beginElementCalls;
     };
     try {
-      reloadButton.glowUpEnabled = true;
       await reloadButton.updateComplete;
 
       assertEquals('webui-toolbar:refresh', getIcon());
@@ -586,7 +579,6 @@ suite('ReloadButtonTest', function() {
 
   test('GlowUp Early Load Finish Disables Button', async function() {
     AnimationTracker.showAnimations = true;
-    reloadButton.glowUpEnabled = true;
     await reloadButton.updateComplete;
 
     simulatePointerPress(reloadButton.$.button);
@@ -639,7 +631,6 @@ suite('ReloadButtonTest', function() {
 
   test('Disconnect Skips Pending Animation', async function() {
     AnimationTracker.showAnimations = true;
-    reloadButton.glowUpEnabled = true;
     await reloadButton.updateComplete;
 
     simulatePointerPress(reloadButton.$.button);

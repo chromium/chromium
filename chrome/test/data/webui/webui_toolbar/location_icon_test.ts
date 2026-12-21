@@ -630,8 +630,6 @@ suite('LocationIconTest', function() {
       iconType: IconType.kIconSet,
       color: null,
     }]);
-    // Disable by default
-    locationIcon.glowUpEnabled = false;
     locationIcon.state = {
       icon: {handleId: 10n},
       securityLevel: 2,  // kSecure
@@ -650,9 +648,6 @@ suite('LocationIconTest', function() {
     assertTrue(!!locationIcon.shadowRoot.querySelector('icon-from-table'));
     assertFalse(!!locationIcon.shadowRoot.querySelector('cr-icon'));
     assertFalse(locationIcon.hasAttribute('glow-up-active'));
-
-    // Enable GlowUp
-    locationIcon.glowUpEnabled = true;
 
     const flushUpdates = async () => {
       while (!(await locationIcon.updateComplete)) {
@@ -734,7 +729,6 @@ suite('LocationIconTest', function() {
       iconType: IconType.kIconSet,
       color: null,
     }]);
-    locationIcon.glowUpEnabled = true;
     locationIcon.state = {
       icon: {handleId: 10n},
       securityLevel: 2,  // kSecure
@@ -913,7 +907,6 @@ suite('LocationIconTest', function() {
     const mockTimer = new MockTimer();
     mockTimer.install();
     try {
-      locationIcon.glowUpEnabled = true;
       locationIcon.state = {
         icon: {handleId: 10n},
         securityLevel: 2,  // kSecure

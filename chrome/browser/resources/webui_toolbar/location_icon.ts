@@ -9,7 +9,6 @@ import './toolbar_chip_button.js';
 
 import {assertNotReachedCase} from '//resources/js/assert.js';
 import {EventTracker} from '//resources/js/event_tracker.js';
-import {loadTimeData} from '//resources/js/load_time_data.js';
 import {TrackedElementManager} from '//resources/js/tracked_element/tracked_element_manager.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
@@ -98,7 +97,6 @@ export class LocationIconElement extends LocationIconElementBase {
         reflect: true,
         attribute: 'is-super-g',
       },
-      glowUpEnabled: {type: Boolean},
       glowUpActive: {
         type: Boolean,
         reflect: true,
@@ -127,7 +125,6 @@ export class LocationIconElement extends LocationIconElementBase {
   // background color.
   accessor isSuperG: boolean = false;
 
-  accessor glowUpEnabled: boolean = loadTimeData.getBoolean('enableGlowUp');
   accessor glowUpActive: boolean = false;
   accessor displayText: string = '';
 
@@ -215,8 +212,7 @@ export class LocationIconElement extends LocationIconElementBase {
       boolean {
     // Glow-up icons use SVG SMIL animations, so CSS prefers-reduced-motion
     // rules do not suppress them.
-    if (!this.glowUpEnabled || !AnimationTracker.showAnimations ||
-        !this.isSecureIcon_ ||
+    if (!AnimationTracker.showAnimations || !this.isSecureIcon_ ||
         this.state.securityLevel !== SecurityLevel.kSecure) {
       return false;
     }

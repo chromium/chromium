@@ -308,8 +308,6 @@ WebUIToolbarUI::WebUIToolbarUI(content::WebUI* web_ui)
   WebUIToolbarLayoutCssHelper::SetAsRequestFilter(source);
 
   source->AddBoolean("roundedIconsEnabled", features::IsRoundedIconsEnabled());
-  source->AddBoolean("enableBookmarkGlowUp",
-                     features::IsToolbarGlowUpBookmarkEnabled());
   source->AddBoolean("enableReloadButton",
                      features::IsWebUIReloadButtonEnabled());
   source->AddBoolean("enableHomeButton", features::IsWebUIHomeButtonEnabled());
@@ -321,11 +319,6 @@ WebUIToolbarUI::WebUIToolbarUI(content::WebUI* web_ui)
                      features::IsWebUILocationBarEnabled());
   source->AddBoolean("enableBackForwardButtons",
                      features::IsWebUIBackForwardButtonEnabled());
-  source->AddBoolean("enableReloadGlowUp",
-                     features::IsToolbarGlowUpReloadEnabled());
-  source->AddBoolean("enableGlowUp", features::IsToolbarGlowUpEnabled());
-  source->AddBoolean("enableBackForwardGlowUp",
-                     features::IsToolbarGlowUpBackForwardEnabled());
   source->AddBoolean("enablePinnedToolbarActions",
                      features::IsWebUIPinnedToolbarActionsEnabled());
   source->AddBoolean("enableAppMenuButton",
