@@ -1,7 +1,7 @@
 Name: libvpx
 URL: https://chromium.googlesource.com/webm/libvpx
 Version: N/A
-Revision: 8f42ead30962c6ecb5bedc4a5ab6ed6cf054441b
+Revision: 4ecf3369974b6c16db4649ab8e43f6d8f3a22e31
 Update Mechanism: Manual
 CPEPrefix: cpe:/a:webmproject:libvpx:1.17.0
 License: BSD-3-Clause, WebM-Project-Patent
