@@ -29,6 +29,12 @@
 #include "content/public/browser/browser_thread.h"
 #include "content/public/common/result_codes.h"
 
+#if BUILDFLAG(IS_CHROMEOS)
+#include "base/trace_event/trace_event.h"
+#include "chrome/browser/browser_process.h"
+#include "components/prefs/pref_service.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
 using content::BrowserThread;
 
 namespace {
@@ -81,6 +87,17 @@ void ExitHandler::ExitWhenPossibleOnUIThread(int signal) {
   // go/cros-no-op-free-2024, however this was added after it was discovered
   // signal handlers don't hit that path. See crbug.com/561483162.
   base::allocator::MakeFreeNoOp();
+
+  if (signal == SIGTERM && g_browser_process &&
+      g_browser_process->local_state()) {
+    // Flush dirty or pending lossy Local State writes early so reboot,
+    // power-off, `restart ui`, and login-screen `SIGTERM` persist Local State
+    // before a later teardown phase can hang.
+    // `JsonPrefStore::CommitPendingWrite()` is a no-op if `AttemptUserExit()`
+    // already committed cleanly on UI logout.
+    TRACE_EVENT0("shutdown", "CommitPendingWrite");
+    g_browser_process->local_state()->CommitPendingWrite();
+  }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
   // DevTools delegate's browser keeplive may prevent browser from closing so
