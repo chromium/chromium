@@ -10,8 +10,6 @@
 # Those stress V8's simulator, making them very slow under MSan.
 crbug.com/420198 [ Linux ] fast/js/regress/* [ Skip ]
 crbug.com/420198 [ Linux ] fast/css/fontface-arraybuffer.html [ Skip ]
-crbug.com/386451783 [ Linux ] external/wpt/wasm/core/simd/simd_f32x4_pmin_pmax.wast.js.html [ Skip ]
-crbug.com/386451783 [ Linux ] external/wpt/wasm/core/simd/simd_f64x2_pmin_pmax.wast.js.html [ Skip ]
 crbug.com/584454161 [ Linux ] external/wpt/encoding/encodeInto-tail-unmodified.any.html [ Skip ]
 crbug.com/584454161 [ Linux ] external/wpt/encoding/encodeInto-tail-unmodified.any.serviceworker.html [ Skip ]
 crbug.com/584454161 [ Linux ] external/wpt/encoding/encodeInto-tail-unmodified.any.sharedworker.html [ Skip ]
@@ -166,11 +164,6 @@ crbug.com/415293999 [ Linux ] external/wpt/storage-access-api/requestStorageAcce
 # Gardener 2025-08-26
 crbug.com/441382126 [ Linux ] external/wpt/storage-access-api/requestStorageAccess-sandboxed-iframe-allow-storage-access.sub.https.window.html [ Timeout Failure ]
 
-# Gardener 2025-10-17
-crbug.com/415946389 [ Linux ] external/wpt/wasm/core/f32.wast.js.html [ Crash Pass ]
-crbug.com/415388655 [ Linux ] external/wpt/wasm/core/simd/simd_f32x4_cmp.wast.js.html [ Crash Pass ]
-crbug.com/451364297 [ Linux ] external/wpt/wasm/core/simd/simd_f64x2_cmp.wast.js.html [ Crash Pass ]
-
 # Gardener 2025-11-11
 crbug.com/459630422 [ Linux ] external/wpt/storage-access-api/requestStorageAccess-cross-origin-iframe-navigation.sub.https.window.html [ Pass Timeout ]
 
@@ -185,7 +178,6 @@ crbug.com/480249475 [ Linux ] external/wpt/css/css-pseudo/input-element-pseudo-o
 
 # Flaky on Linux MSan.
 crbug.com/488337157 [ Linux ] external/wpt/css/css-pseudo/input-element-pseudo-open-click.optional.html [ Pass Timeout Crash ]
-crbug.com/490381610 [ Linux ] external/wpt/wasm/core/simd/simd_f32x4_arith.wast.js.html [ Failure Pass Timeout Crash ]
 crbug.com/446167772 [ Linux ] external/wpt/webcodecs/audio-encoder-codec-specific.https.any.html [ Failure Pass Timeout Crash ]
 
 # Flaky timing out on MSAN.
