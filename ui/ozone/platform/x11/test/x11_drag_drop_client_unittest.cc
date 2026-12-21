@@ -895,7 +895,9 @@ class OwningDelegate : public XDragDropClient::Delegate {
     return 0;
   }
 
-  void UpdateCursor(mojom::DragOperation negotiated_operation) override {}
+  void UpdateCursor(mojom::DragOperation negotiated_operation) override {
+    ++update_cursor_count_;
+  }
   void OnBeginForeignDrag(x11::Window window) override {}
   void OnEndForeignDrag() override {}
 
@@ -912,17 +914,39 @@ class OwningDelegate : public XDragDropClient::Delegate {
     return mojom::DragOperation::kNone;
   }
 
-  void EndDragLoop() override {}
+  void EndDragLoop() override { ++end_drag_loop_count_; }
 
   bool destroy_during_update_drag_ = false;
   bool destroy_during_before_drag_leave_ = false;
   bool destroy_during_perform_drop_ = false;
   int update_drag_count_ = 0;
+  int update_cursor_count_ = 0;
+  int end_drag_loop_count_ = 0;
   gfx::Point last_update_drag_point_;
 
  private:
   std::unique_ptr<XDragDropClient> client_;
 };
+
+// XdndStatus and XdndFinished naming the None window must be ignored when no
+// outgoing drag is in progress (https://crbug.com/599026215).
+TEST_F(X11DragDropClientTest, SourceMessagesForNoneWindowIgnoredWhenIdle) {
+  OwningDelegate delegate;
+  delegate.SetClient(std::make_unique<XDragDropClient>(
+      &delegate, static_cast<x11::Window>(GetWidget())));
+
+  for (const char* type : {"XdndStatus", "XdndFinished"}) {
+    x11::ClientMessageEvent event;
+    event.type = x11::Connection::Get()->GetAtom(type);
+    event.format = 32;
+    event.data.data32.fill(0);
+    event.data.data32[1] = 1;  // Accepted.
+    delegate.client()->HandleXdndEvent(event);
+  }
+
+  EXPECT_EQ(delegate.update_cursor_count_, 0);
+  EXPECT_EQ(delegate.end_drag_loop_count_, 0);
+}
 
 TEST_F(X11DragDropClientTest, ClientDestroyedDuringPerformDrop) {
   OwningDelegate delegate;

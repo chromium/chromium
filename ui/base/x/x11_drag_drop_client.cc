@@ -393,7 +393,10 @@ void XDragDropClient::OnXdndStatus(const x11::ClientMessageEvent& event) {
 
   auto source_window = static_cast<x11::Window>(event.data.data32[0]);
 
-  if (source_window != target_current_window_) {
+  // `target_current_window_` is None when no outgoing drag is in progress, so
+  // a message naming the None window must not match it.
+  if (source_window == x11::Window::None ||
+      source_window != target_current_window_) {
     return;
   }
 
@@ -473,7 +476,8 @@ void XDragDropClient::OnXdndDrop(const x11::ClientMessageEvent& event) {
 void XDragDropClient::OnXdndFinished(const x11::ClientMessageEvent& event) {
   DVLOG(1) << "OnXdndFinished";
   auto source_window = static_cast<x11::Window>(event.data.data32[0]);
-  if (target_current_window_ != source_window) {
+  if (source_window == x11::Window::None ||
+      target_current_window_ != source_window) {
     return;
   }
 
