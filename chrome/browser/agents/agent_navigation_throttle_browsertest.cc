@@ -6,18 +6,24 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_navigation_review.h"
 #include "chrome/browser/agents/agent_pane_host.h"
 #include "chrome/browser/agents/agent_pane_manager.h"
+#include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/extensions/api/side_panel/side_panel_api.h"
+#include "chrome/browser/extensions/api/tabs/tabs_api.h"
 #include "chrome/browser/extensions/extension_browsertest.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
 #include "chrome/browser/profiles/profile.h"
@@ -39,6 +45,7 @@
 #include "extensions/browser/extension_function.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_features.h"
+#include "extensions/test/extension_test_message_listener.h"
 #include "extensions/test/test_extension_dir.h"
 #include "net/base/net_errors.h"
 #include "net/dns/mock_host_resolver.h"
@@ -194,6 +201,29 @@ class AgentNavigationThrottleBrowserTest
 
   net::Error NavigateFromApi(const GURL& url) {
     return NavigateFromApi(web_contents(), url);
+  }
+
+  net::Error NavigateViaTabsUpdate(const extensions::Extension& ext,
+                                   content::WebContents* contents,
+                                   const GURL& url) {
+    content::TestNavigationObserver observer(
+        contents, content::MessageLoopRunner::QuitMode::IMMEDIATE,
+        /*ignore_uncommitted_navigations=*/false);
+    const int tab_id = extensions::ExtensionTabUtil::GetTabId(contents);
+    auto fn = base::MakeRefCounted<extensions::TabsUpdateFunction>();
+    fn->set_extension(&ext);
+    if (!extensions::api_test_utils::RunFunction(
+            fn,
+            base::StringPrintf(R"([%d, {"url": "%s"}])", tab_id,
+                               url.spec().c_str()),
+            profile())) {
+      // Synchronous throttle cancellation (e.g. while actuation is paused)
+      // causes `TabsUpdateFunction` to return "Navigation rejected.".
+      EXPECT_EQ("Navigation rejected.", fn->GetError());
+      return net::ERR_ABORTED;
+    }
+    observer.Wait();
+    return observer.last_net_error_code();
   }
 
  private:
@@ -614,6 +644,429 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
   ASSERT_TRUE(SidePanelUI::From(browser())->IsSidePanelEntryShowing(
       SidePanelEntryKey(SidePanelEntryId::kAgentPane)));
   EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(cross_origin_url));
+}
+
+IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
+                       ProfileOriginSettingsOverrideApiAndRendererNavigations) {
+  const GURL start_url =
+      embedded_test_server()->GetURL("start.example", "/empty.html");
+  const GURL always_allowed_url =
+      embedded_test_server()->GetURL("always-allowed.example", "/empty.html");
+  const GURL always_disallowed_url = embedded_test_server()->GetURL(
+      "always-disallowed.example", "/empty.html");
+
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+
+  PrefService* prefs = browser()->GetProfile()->GetPrefs();
+  ASSERT_TRUE(prefs::AddAlwaysAllowedOrigin(
+      prefs, url::Origin::Create(always_allowed_url)));
+  ASSERT_TRUE(prefs::AddAlwaysDisallowedOrigin(
+      prefs, url::Origin::Create(always_disallowed_url)));
+
+  Agent::Conversation::Permissions permissions;
+  permissions.allowed_write_tabs = {active_tab_handle()};
+  SetActiveTask(std::move(permissions));
+
+  // Always-allowed origin bypasses gating even without auto-approve.
+  EXPECT_EQ(net::OK, NavigateFromApi(always_allowed_url));
+  EXPECT_EQ(always_allowed_url, web_contents()->GetLastCommittedURL());
+
+  // With auto-approve disabled, always-disallowed blocks both API and renderer
+  // navigations.
+  EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(always_disallowed_url));
+  EXPECT_FALSE(content::NavigateToURLFromRenderer(web_contents(),
+                                                  always_disallowed_url));
+  EXPECT_EQ(always_allowed_url, web_contents()->GetLastCommittedURL());
+
+  // For now, auto-approve (YOLO) mode overrides always-disallowed origins.
+  service()->SetAutoApprovePermissions(true);
+  EXPECT_EQ(net::OK, NavigateFromApi(always_disallowed_url));
+  EXPECT_EQ(always_disallowed_url, web_contents()->GetLastCommittedURL());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
+                       ChromePolicyStubDenyAndPromptGateNavigations) {
+  const GURL start_url =
+      embedded_test_server()->GetURL("start.example", "/empty.html");
+  const GURL denied_url =
+      embedded_test_server()->GetURL("policy-deny.example", "/empty.html");
+  const GURL prompt_allow_url =
+      embedded_test_server()->GetURL("policy-prompt-ok.example", "/empty.html");
+  const GURL prompt_deny_url =
+      embedded_test_server()->GetURL("policy-prompt-no.example", "/empty.html");
+  const GURL omnibox_url =
+      embedded_test_server()->GetURL("omnibox.example", "/empty.html");
+
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+
+  Agent::Conversation::Permissions permissions;
+  permissions.allowed_write_tabs = {active_tab_handle()};
+  SetActiveTask(std::move(permissions));
+
+  int policy_calls = 0;
+  service()->SetChromeNavigationPolicyCallbackForTesting(
+      base::BindLambdaForTesting(
+          [&](const NavigationReviewRequest& request,
+              base::OnceCallback<void(NavigationReviewDecision)> callback) {
+            ++policy_calls;
+            const std::string_view host = request.destination_url.host();
+            if (host == "policy-deny.example") {
+              std::move(callback).Run(NavigationReviewDecision::kDeny);
+            } else if (host == "policy-prompt-ok.example" ||
+                       host == "policy-prompt-no.example") {
+              std::move(callback).Run(NavigationReviewDecision::kPrompt);
+            } else {
+              std::move(callback).Run(NavigationReviewDecision::kAllow);
+            }
+          }));
+
+  service()->SetNavigationPermissionBannerCallback(
+      base::BindLambdaForTesting([&](const NavigationReviewRequest& request,
+                                     base::OnceCallback<void(bool)> callback) {
+        std::move(callback).Run(request.destination_url.host() ==
+                                "policy-prompt-ok.example");
+        return base::OnceClosure();
+      }));
+
+  // Chrome policy deny blocks both API and renderer navigations.
+  EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(denied_url));
+  EXPECT_FALSE(content::NavigateToURLFromRenderer(web_contents(), denied_url));
+
+  // Chrome policy prompt denies when banner returns false.
+  EXPECT_FALSE(
+      content::NavigateToURLFromRenderer(web_contents(), prompt_deny_url));
+
+  // Chrome policy prompt allows when banner returns true and caches kUser
+  // provenance on the active task.
+  EXPECT_TRUE(
+      content::NavigateToURLFromRenderer(web_contents(), prompt_allow_url));
+  EXPECT_EQ(prompt_allow_url, web_contents()->GetLastCommittedURL());
+
+  const int calls_after_prompt = policy_calls;
+  EXPECT_EQ(net::OK, NavigateFromApi(embedded_test_server()->GetURL(
+                         "policy-prompt-ok.example", "/empty.html?again=1")));
+  EXPECT_EQ(calls_after_prompt, policy_calls);
+
+  // Explicit omnibox navigation bypasses the throttle completely.
+  EXPECT_EQ(net::OK,
+            NavigateWithTransition(omnibox_url,
+                                   ui::PageTransitionFromInt(
+                                       ui::PAGE_TRANSITION_TYPED |
+                                       ui::PAGE_TRANSITION_FROM_ADDRESS_BAR)));
+  EXPECT_EQ(calls_after_prompt, policy_calls);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    AgentNavigationThrottleBrowserTest,
+    AgentSelfCriticReviewsApiRendererAndRedirectNavigations) {
+  ExtensionTestMessageListener ready_listener("critic-ready");
+  auto dir = std::make_unique<extensions::TestExtensionDir>();
+  dir->WriteManifest(R"({
+    "name": "Self Critic Agent",
+    "version": "1.0",
+    "manifest_version": 3,
+    "background": {"service_worker": "background.js"},
+    "agent": {}
+  })");
+  dir->WriteFile(FILE_PATH_LITERAL("background.js"), R"(
+    chrome.agent.onNavigationReviewRequested.addListener((request) => {
+      const url = new URL(request.url);
+      let decision = 'deny';
+      if (url.hostname === 'critic-allow.example' && request.isApiInitiated) {
+        decision = 'allow';
+      } else if (url.hostname === 'critic-prompt-ok.example' ||
+                 url.hostname === 'critic-prompt-no.example') {
+        decision = 'prompt';
+      } else if (url.hostname === 'redirect-deny.example' &&
+                 request.isRedirect && request.isApiInitiated) {
+        decision = 'deny';
+      }
+      chrome.agent.respondToNavigationReview(request.requestId, decision);
+    });
+    chrome.test.sendMessage('critic-ready');
+  )");
+  const extensions::Extension* ext = LoadExtension(dir->UnpackedPath());
+  ASSERT_TRUE(ext);
+  ASSERT_TRUE(ready_listener.WaitUntilSatisfied());
+
+  const GURL start_url =
+      embedded_test_server()->GetURL("start.example", "/empty.html");
+  const GURL allow_url =
+      embedded_test_server()->GetURL("critic-allow.example", "/empty.html");
+  const GURL deny_url =
+      embedded_test_server()->GetURL("critic-deny.example", "/empty.html");
+  const GURL prompt_ok_url =
+      embedded_test_server()->GetURL("critic-prompt-ok.example", "/empty.html");
+  const GURL prompt_no_url =
+      embedded_test_server()->GetURL("critic-prompt-no.example", "/empty.html");
+  const GURL redirect_target =
+      embedded_test_server()->GetURL("redirect-deny.example", "/empty.html");
+  const GURL redirect_url = embedded_test_server()->GetURL(
+      "critic-allow.example", "/server-redirect?" + redirect_target.spec());
+
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+
+  Agent::Conversation::Permissions permissions;
+  permissions.allowed_write_tabs = {active_tab_handle()};
+  ASSERT_NO_FATAL_FAILURE(
+      StartTaskForExtension(ext->id(), std::move(permissions)));
+
+  int banner_calls = 0;
+  service()->SetNavigationPermissionBannerCallback(
+      base::BindLambdaForTesting([&](const NavigationReviewRequest& request,
+                                     base::OnceCallback<void(bool)> callback) {
+        ++banner_calls;
+        std::move(callback).Run(request.destination_url.host() ==
+                                "critic-prompt-ok.example");
+        return base::OnceClosure();
+      }));
+
+  // 1) Self-critic "allow" permits API navigation and grants kAgent origin.
+  EXPECT_EQ(net::OK, NavigateFromApi(allow_url));
+  EXPECT_EQ(allow_url, web_contents()->GetLastCommittedURL());
+
+  // 2) Self-critic "deny" blocks renderer-initiated navigation.
+  EXPECT_FALSE(content::NavigateToURLFromRenderer(web_contents(), deny_url));
+  EXPECT_EQ(allow_url, web_contents()->GetLastCommittedURL());
+
+  // 3) Self-critic "prompt" triggers Chrome permission banner stub.
+  EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(prompt_no_url));
+  EXPECT_EQ(1, banner_calls);
+  EXPECT_TRUE(
+      content::NavigateToURLFromRenderer(web_contents(), prompt_ok_url));
+  EXPECT_EQ(2, banner_calls);
+  EXPECT_EQ(prompt_ok_url, web_contents()->GetLastCommittedURL());
+
+  // 4) Server redirect from allowed origin to denied origin is caught by
+  // self-critic with `isRedirect: true`.
+  EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(redirect_url));
+  EXPECT_EQ(prompt_ok_url, web_contents()->GetLastCommittedURL());
+
+  // 5) Verify provenance recorded in `GetTaskAllowedOrigins()`.
+  std::optional<std::vector<AllowedOriginEntry>> allowed =
+      service()->GetTaskAllowedOrigins(ext->id(), "conv-1");
+  ASSERT_TRUE(allowed.has_value());
+  ASSERT_EQ(2u, allowed->size());
+  EXPECT_EQ(url::Origin::Create(allow_url), (*allowed)[0].origin);
+  EXPECT_EQ(OriginPermissionSource::kAgent, (*allowed)[0].granted_by);
+  EXPECT_EQ(url::Origin::Create(prompt_ok_url), (*allowed)[1].origin);
+  EXPECT_EQ(OriginPermissionSource::kUser, (*allowed)[1].granted_by);
+
+  // 6) Pausing actuation lets user renderer navigations proceed even to
+  // origins the self-critic would deny.
+  ASSERT_TRUE(service()->PauseTabActuation(active_tab_handle()));
+  EXPECT_TRUE(content::NavigateToURLFromRenderer(web_contents(), deny_url));
+  EXPECT_EQ(deny_url, web_contents()->GetLastCommittedURL());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
+                       StoppingTaskBeforeRedirectDoesNotBlockPlainUserTab) {
+  const GURL start_url =
+      embedded_test_server()->GetURL("start.example", "/empty.html");
+  const GURL disallowed_target = embedded_test_server()->GetURL(
+      "always-disallowed.example", "/empty.html");
+  const GURL redirect_url = embedded_test_server()->GetURL(
+      "start.example", "/server-redirect?" + disallowed_target.spec());
+
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+
+  PrefService* prefs = browser()->GetProfile()->GetPrefs();
+  ASSERT_TRUE(prefs::AddAlwaysDisallowedOrigin(
+      prefs, url::Origin::Create(disallowed_target)));
+
+  Agent::Conversation::Permissions permissions;
+  permissions.allowed_write_tabs = {active_tab_handle()};
+  SetActiveTask(std::move(permissions));
+
+  // Start a renderer-initiated navigation while the task owns the tab, then
+  // stop the task before the server redirect to an always-disallowed origin.
+  content::TestNavigationManager nav(web_contents(), redirect_url);
+  EXPECT_TRUE(content::ExecJs(
+      web_contents(),
+      content::JsReplace("window.location.href = $1;", redirect_url.spec())));
+  ASSERT_TRUE(nav.WaitForRequestStart());
+  ASSERT_TRUE(
+      service()->StopTask("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "conv-1"));
+  nav.ResumeNavigation();
+  ASSERT_TRUE(nav.WaitForNavigationFinished());
+  EXPECT_TRUE(nav.was_committed());
+  EXPECT_EQ(disallowed_target, web_contents()->GetLastCommittedURL());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    AgentNavigationThrottleBrowserTest,
+    ChromeTabsUpdateSetsIsApiInitiatedAndGatesWhenPausedOrNoListener) {
+  const GURL start_url =
+      embedded_test_server()->GetURL("start.example", "/empty.html");
+  const GURL allow_url = embedded_test_server()->GetURL(
+      "tabs-update-allow.example", "/empty.html");
+  const GURL allow_url_2 = embedded_test_server()->GetURL(
+      "tabs-update-allow-2.example", "/empty.html");
+  const GURL deny_url =
+      embedded_test_server()->GetURL("tabs-update-deny.example", "/empty.html");
+
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+
+  // 1) With no self-critic listener registered, `chrome.tabs.update()` is
+  // treated as API-initiated (despite also being renderer-initiated) and
+  // blocked rather than taking the non-API fallback.
+  const extensions::Extension* no_listener_ext =
+      LoadAgentExtension("No Listener Agent");
+  ASSERT_TRUE(no_listener_ext);
+  {
+    Agent::Conversation::Permissions permissions;
+    permissions.allowed_write_tabs = {active_tab_handle()};
+    ASSERT_NO_FATAL_FAILURE(
+        StartTaskForExtension(no_listener_ext->id(), std::move(permissions)));
+  }
+  EXPECT_EQ(net::ERR_ABORTED,
+            NavigateViaTabsUpdate(*no_listener_ext, web_contents(), deny_url));
+  EXPECT_EQ(start_url, web_contents()->GetLastCommittedURL());
+  ASSERT_TRUE(service()->StopTask(no_listener_ext->id(), "conv-1"));
+
+  // 2) With a self-critic listener, `chrome.tabs.update()` arrives with
+  // `isApiInitiated === true` and is blocked while actuation is paused.
+  ExtensionTestMessageListener ready_listener("tabs-update-critic-ready");
+  auto dir = std::make_unique<extensions::TestExtensionDir>();
+  dir->WriteManifest(R"({
+    "name": "Tabs Update Critic Agent",
+    "version": "1.0",
+    "manifest_version": 3,
+    "permissions": ["tabs"],
+    "background": {"service_worker": "background.js"},
+    "agent": {}
+  })");
+  dir->WriteFile(FILE_PATH_LITERAL("background.js"), R"(
+    chrome.agent.onNavigationReviewRequested.addListener((request) => {
+      const url = new URL(request.url);
+      const allow = request.isApiInitiated === true &&
+          (url.hostname === 'tabs-update-allow.example' ||
+           url.hostname === 'tabs-update-allow-2.example');
+      chrome.agent.respondToNavigationReview(
+          request.requestId, allow ? 'allow' : 'deny');
+    });
+    chrome.test.sendMessage('tabs-update-critic-ready');
+  )");
+  const extensions::Extension* critic_ext = LoadExtension(dir->UnpackedPath());
+  ASSERT_TRUE(critic_ext);
+  ASSERT_TRUE(ready_listener.WaitUntilSatisfied());
+
+  {
+    Agent::Conversation::Permissions permissions;
+    permissions.allowed_write_tabs = {active_tab_handle()};
+    ASSERT_NO_FATAL_FAILURE(
+        StartTaskForExtension(critic_ext->id(), std::move(permissions)));
+  }
+
+  EXPECT_EQ(net::OK,
+            NavigateViaTabsUpdate(*critic_ext, web_contents(), allow_url));
+  EXPECT_EQ(allow_url, web_contents()->GetLastCommittedURL());
+
+  EXPECT_EQ(net::ERR_ABORTED,
+            NavigateViaTabsUpdate(*critic_ext, web_contents(), deny_url));
+  EXPECT_EQ(allow_url, web_contents()->GetLastCommittedURL());
+
+  // Pausing actuation blocks `chrome.tabs.update()` while still allowing
+  // regular user renderer navigations.
+  ASSERT_TRUE(service()->PauseTabActuation(active_tab_handle()));
+  EXPECT_EQ(net::ERR_ABORTED,
+            NavigateViaTabsUpdate(*critic_ext, web_contents(), allow_url_2));
+  EXPECT_EQ(allow_url, web_contents()->GetLastCommittedURL());
+  EXPECT_TRUE(content::NavigateToURLFromRenderer(web_contents(), deny_url));
+  EXPECT_EQ(deny_url, web_contents()->GetLastCommittedURL());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    AgentNavigationThrottleBrowserTest,
+    CobrowseSidePanelAndPaneInvokeChromePolicyAndSelfCritic) {
+  ExtensionTestMessageListener ready_listener("cobrowse-critic-ready");
+  auto dir = std::make_unique<extensions::TestExtensionDir>();
+  dir->WriteManifest(R"({
+    "name": "Cobrowse Critic Agent",
+    "version": "1.0",
+    "manifest_version": 3,
+    "permissions": ["sidePanel"],
+    "background": {"service_worker": "background.js"},
+    "agent": {}
+  })");
+  dir->WriteFile(FILE_PATH_LITERAL("panel.html"), "<!doctype html>panel");
+  dir->WriteFile(FILE_PATH_LITERAL("background.js"), R"(
+    chrome.agent.onNavigationReviewRequested.addListener((request) => {
+      const url = new URL(request.url);
+      const allow = url.hostname === 'critic-allow.example' ||
+                    url.hostname === 'critic-allow-2.example';
+      chrome.agent.respondToNavigationReview(
+          request.requestId, allow ? 'allow' : 'deny');
+    });
+    chrome.test.sendMessage('cobrowse-critic-ready');
+  )");
+  const extensions::Extension* ext = LoadExtension(dir->UnpackedPath());
+  ASSERT_TRUE(ext);
+  ASSERT_TRUE(ready_listener.WaitUntilSatisfied());
+
+  const GURL start_url =
+      embedded_test_server()->GetURL("start.example", "/empty.html");
+  const GURL policy_deny_url =
+      embedded_test_server()->GetURL("policy-deny.example", "/empty.html");
+  const GURL critic_deny_url =
+      embedded_test_server()->GetURL("critic-deny.example", "/empty.html");
+  const GURL critic_allow_url =
+      embedded_test_server()->GetURL("critic-allow.example", "/empty.html");
+  const GURL critic_allow_url_2 =
+      embedded_test_server()->GetURL("critic-allow-2.example", "/empty.html");
+
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+  tabs::TabInterface* tab = browser()->tab_strip_model()->GetActiveTab();
+
+  Agent::Conversation::Permissions permissions;
+  permissions.allowed_write_tabs = {tab->GetHandle()};
+  ASSERT_NO_FATAL_FAILURE(
+      StartTaskForExtension(ext->id(), std::move(permissions)));
+
+  int policy_calls = 0;
+  service()->SetChromeNavigationPolicyCallbackForTesting(
+      base::BindLambdaForTesting(
+          [&](const NavigationReviewRequest& request,
+              base::OnceCallback<void(NavigationReviewDecision)> callback) {
+            ++policy_calls;
+            std::move(callback).Run(request.destination_url.host() ==
+                                            "policy-deny.example"
+                                        ? NavigationReviewDecision::kDeny
+                                        : NavigationReviewDecision::kAllow);
+          }));
+
+  // 1) Legacy tab-scoped side panel does NOT bypass Chrome policy or the
+  // agent self-critic when registered.
+  ASSERT_NO_FATAL_FAILURE(OpenContextualPanel(*ext, tab));
+  EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(policy_deny_url));
+  EXPECT_EQ(1, policy_calls);
+  EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(critic_deny_url));
+  EXPECT_EQ(2, policy_calls);
+  EXPECT_EQ(net::OK, NavigateFromApi(critic_allow_url));
+  EXPECT_EQ(3, policy_calls);
+
+  // 2) User-authorized `chrome.agent` co-browse pane also invokes Chrome
+  // policy and the agent self-critic rather than bypassing them.
+  SidePanelUI::From(browser())->Close(
+      SidePanelEntryHideReason::kSidePanelClosed,
+      /*suppress_animations=*/true);
+  CreatePaneOptions pane_options;
+  pane_options.url = GURL("chrome-extension://" + ext->id() + "/panel.html");
+  pane_options.mode = AgentPaneMode::kCobrowse;
+  pane_options.target_tabs = {tab->GetHandle()};
+  pane_options.initiated_by_user_gesture = true;
+  auto pane = service()->GetPaneManager()->CreatePane(ext->id(),
+                                                      std::move(pane_options));
+  ASSERT_TRUE(pane.has_value()) << pane.error();
+  ASSERT_TRUE(SidePanelUI::From(browser())->IsSidePanelEntryShowing(
+      SidePanelEntryKey(SidePanelEntryId::kAgentPane)));
+
+  EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(policy_deny_url));
+  EXPECT_EQ(4, policy_calls);
+  EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(critic_deny_url));
+  EXPECT_EQ(5, policy_calls);
+  EXPECT_EQ(net::OK, NavigateFromApi(critic_allow_url_2));
+  EXPECT_EQ(6, policy_calls);
 }
 
 class AgentNavigationThrottleDisabledBrowserTest

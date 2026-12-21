@@ -35,6 +35,7 @@
 #include "base/types/expected_macros.h"
 #include "build/build_config.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_navigation_review.h"
 #include "chrome/browser/agents/agent_permissions_manager.h"
 #include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
@@ -51,6 +52,7 @@
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/common/extensions/api/agent.h"
+#include "chrome/common/extensions/api/tabs.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
@@ -73,7 +75,6 @@
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/views/agents/agent_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/agents/agent_task_permission_dialog.h"
-#include "chrome/common/extensions/api/tabs.h"
 #include "components/sessions/core/session_id.h"
 #include "ui/gfx/geometry/rect.h"
 #endif
@@ -113,6 +114,8 @@ constexpr char kConversationNotFoundError[] = "Conversation not found: *.";
 constexpr char kTaskAlreadyActiveError[] =
     "Conversation already has an active task: *.";
 constexpr char kNoActiveTaskError[] = "Conversation has no active task: *.";
+constexpr char kNavigationReviewNotFoundError[] =
+    "Navigation review request not found: *.";
 constexpr char kInvalidOriginError[] = "Invalid origin: *.";
 constexpr char kSessionAttachFailedError[] =
     "Session not found or already attached: *.";
@@ -482,6 +485,33 @@ api::agent::OriginPermissionSource ToApiOriginPermissionSource(
       return api::agent::OriginPermissionSource::kEnterprisePolicy;
   }
   NOTREACHED();
+}
+
+agents::NavigationReviewDecision FromApiNavigationReviewDecision(
+    api::agent::NavigationReviewDecision decision) {
+  switch (decision) {
+    case api::agent::NavigationReviewDecision::kAllow:
+      return agents::NavigationReviewDecision::kAllow;
+    case api::agent::NavigationReviewDecision::kDeny:
+      return agents::NavigationReviewDecision::kDeny;
+    case api::agent::NavigationReviewDecision::kPrompt:
+      return agents::NavigationReviewDecision::kPrompt;
+    case api::agent::NavigationReviewDecision::kNone:
+      break;
+  }
+  NOTREACHED();
+}
+
+std::optional<int> ToExtensionTabId(tabs::TabHandle handle) {
+  tabs::TabInterface* tab = handle.Get();
+  if (!tab || !tab->GetContents()) {
+    return std::nullopt;
+  }
+  const int tab_id = ExtensionTabUtil::GetTabId(tab->GetContents());
+  if (tab_id == api::tabs::TAB_ID_NONE) {
+    return std::nullopt;
+  }
+  return tab_id;
 }
 
 api::agent::FlyoutActionType ToApiFlyoutActionType(
@@ -931,18 +961,6 @@ api::agent::PaneChangeReason ToApiPaneChangeReason(
   NOTREACHED();
 }
 
-std::optional<int> ToExtensionTabId(tabs::TabHandle handle) {
-  tabs::TabInterface* tab = handle.Get();
-  if (!tab || !tab->GetContents()) {
-    return std::nullopt;
-  }
-  const int tab_id = ExtensionTabUtil::GetTabId(tab->GetContents());
-  if (tab_id == api::tabs::TAB_ID_NONE) {
-    return std::nullopt;
-  }
-  return tab_id;
-}
-
 api::agent::PaneInfo ToApiPaneInfo(const agents::AgentPaneInfo& info) {
   api::agent::PaneInfo api_info;
   api_info.pane_id = info.pane_id;
@@ -1016,8 +1034,10 @@ base::expected<BrowserWindowInterface*, std::string> ResolveNormalWindow(
 
 AgentAPI::AgentAPI(content::BrowserContext* context,
                    agents::AgentService& agent_service)
-    : browser_context_(context) {
+    : browser_context_(context), agent_service_(&agent_service) {
   agent_service_observation_.Observe(&agent_service);
+  agent_service.SetNavigationReviewDispatchCallback(base::BindRepeating(
+      &AgentAPI::DispatchNavigationReviewRequest, base::Unretained(this)));
 #if !BUILDFLAG(IS_ANDROID)
   if (agents::AgentPaneManager* pane_manager = agent_service.GetPaneManager()) {
     pane_manager_observation_.Observe(pane_manager);
@@ -1028,10 +1048,52 @@ AgentAPI::AgentAPI(content::BrowserContext* context,
 AgentAPI::~AgentAPI() = default;
 
 void AgentAPI::Shutdown() {
+  if (agent_service_) {
+    agent_service_->SetNavigationReviewDispatchCallback(
+        agents::NavigationReviewDispatchCallback());
+    agent_service_ = nullptr;
+  }
 #if !BUILDFLAG(IS_ANDROID)
   pane_manager_observation_.Reset();
 #endif  // !BUILDFLAG(IS_ANDROID)
   agent_service_observation_.Reset();
+}
+
+agents::NavigationReviewDispatchResult
+AgentAPI::DispatchNavigationReviewRequest(
+    const agents::NavigationReviewRequest& request) {
+  EventRouter* event_router = EventRouter::Get(browser_context_);
+  if (!event_router ||
+      !event_router->ExtensionHasEventListener(
+          request.extension_id,
+          api::agent::OnNavigationReviewRequested::kEventName)) {
+    return agents::NavigationReviewDispatchResult::kNoListener;
+  }
+  std::optional<int> tab_id = ToExtensionTabId(request.tab);
+  if (!tab_id) {
+    return agents::NavigationReviewDispatchResult::kFailed;
+  }
+
+  api::agent::NavigationReviewRequest api_request;
+  api_request.request_id = request.request_id;
+  api_request.conversation_id = request.conversation_id;
+  api_request.tab_id = *tab_id;
+  api_request.url = request.destination_url.spec();
+  if (!request.source_url.is_empty()) {
+    api_request.source_url = request.source_url.spec();
+  }
+  api_request.is_redirect = request.is_redirect;
+  api_request.is_api_initiated = request.is_api_initiated;
+
+  auto event = std::make_unique<Event>(
+      events::AGENT_ON_NAVIGATION_REVIEW_REQUESTED,
+      api::agent::OnNavigationReviewRequested::kEventName,
+      base::MakeRefCounted<EventArgs>(
+          api::agent::OnNavigationReviewRequested::Create(api_request)),
+      browser_context_);
+  event_router->DispatchEventToExtension(request.extension_id,
+                                         std::move(event));
+  return agents::NavigationReviewDispatchResult::kDispatched;
 }
 
 void AgentAPI::OnAgentsChanged() {}
@@ -1492,6 +1554,38 @@ ExtensionFunction::ResponseAction AgentGetTaskAllowedOriginsFunction::Run() {
   }
   return RespondNow(ArgumentList(
       api::agent::GetTaskAllowedOrigins::Results::Create(api_origins)));
+}
+
+AgentRespondToNavigationReviewFunction::
+    AgentRespondToNavigationReviewFunction() = default;
+AgentRespondToNavigationReviewFunction::
+    ~AgentRespondToNavigationReviewFunction() = default;
+
+ExtensionFunction::ResponseAction
+AgentRespondToNavigationReviewFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
+  std::optional<api::agent::RespondToNavigationReview::Params> params =
+      api::agent::RespondToNavigationReview::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+
+  agents::AgentService* service = agents::AgentServiceFactory::GetForProfile(
+      Profile::FromBrowserContext(browser_context()));
+  if (!service || !service->GetAgent(extension_id())) {
+    return RespondNow(Error(kAgentsNotAvailableError));
+  }
+
+  base::expected<std::string, std::string> request_id =
+      ParseId(params->request_id);
+  if (!request_id.has_value()) {
+    return RespondNow(Error(std::move(request_id.error())));
+  }
+
+  if (!service->RespondToNavigationReview(
+          extension_id(), *request_id,
+          FromApiNavigationReviewDecision(params->decision))) {
+    return RespondNow(Error(kNavigationReviewNotFoundError, *request_id));
+  }
+  return RespondNow(NoArguments());
 }
 
 AgentStopTaskFunction::AgentStopTaskFunction() = default;

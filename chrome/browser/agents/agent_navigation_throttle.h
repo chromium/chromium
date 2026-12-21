@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_AGENTS_AGENT_NAVIGATION_THROTTLE_H_
 #define CHROME_BROWSER_AGENTS_AGENT_NAVIGATION_THROTTLE_H_
 
+#include <string>
+
 #include "base/memory/weak_ptr.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_throttle.h"
@@ -17,16 +19,19 @@ namespace agents {
 
 class AgentService;
 
-// Gates browser-initiated API navigations (such as WebDriver BiDi
-// `browsingContext.navigate`) in tabs belonging to an active agent task's
-// `allowed_write_tabs`, blocking navigations while actuation is paused by the
-// user and checking unpaused navigations against the task's `allowed_origins`.
+// Intercepts primary-main-frame API and renderer-initiated navigations in tabs
+// belonging to an active agent task's `allowed_write_tabs`, blocking API
+// navigations while actuation is paused by the user and running unpaused
+// navigations through `AgentService::ReviewWriteableTabNavigation()` (profile
+// origin settings -> Chrome policy stub -> agent self-critic).
 class AgentNavigationThrottle : public content::NavigationThrottle {
  public:
   static void MaybeCreateAndAdd(content::NavigationThrottleRegistry& registry);
 
   AgentNavigationThrottle(content::NavigationThrottleRegistry& registry,
-                          tabs::TabHandle tab_handle);
+                          base::WeakPtr<AgentService> service,
+                          tabs::TabHandle tab_handle,
+                          bool is_api_initiated);
   AgentNavigationThrottle(const AgentNavigationThrottle&) = delete;
   AgentNavigationThrottle& operator=(const AgentNavigationThrottle&) = delete;
   ~AgentNavigationThrottle() override;
@@ -39,11 +44,13 @@ class AgentNavigationThrottle : public content::NavigationThrottle {
   const char* GetNameForLogging() override;
 
  private:
-  AgentService* GetAgentService() const;
-  ThrottleCheckResult WillStartOrRedirectRequest();
-  void OnGatingDecision(bool is_allowed);
+  ThrottleCheckResult WillStartOrRedirectRequest(bool is_redirect);
+  void OnReviewDecision(bool is_allowed);
 
+  base::WeakPtr<AgentService> service_;
   const tabs::TabHandle tab_handle_;
+  const bool is_api_initiated_;
+  std::string pending_review_id_;
   base::WeakPtrFactory<AgentNavigationThrottle> weak_ptr_factory_{this};
 };
 

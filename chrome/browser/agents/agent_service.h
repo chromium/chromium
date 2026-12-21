@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_AGENTS_AGENT_SERVICE_H_
 #define CHROME_BROWSER_AGENTS_AGENT_SERVICE_H_
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -14,7 +15,7 @@
 #include "base/callback_list.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
-#include "base/functional/callback_forward.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -24,9 +25,8 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_navigation_review.h"
 #include "components/keyed_service/core/keyed_service.h"
-#include "components/origin_gating/core/decision.h"
-#include "components/origin_gating/core/origin_gating_checker.h"
 #include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
 #include "extensions/browser/extension_registry.h"
@@ -43,11 +43,11 @@ namespace gfx {
 class Image;
 }  // namespace gfx
 
-namespace origin_gating {
-class GateableEvent;
-class GatingDecisionContext;
-class OriginGatingRegistration;
-}  // namespace origin_gating
+#if !BUILDFLAG(IS_ANDROID)
+namespace views {
+class Widget;
+}  // namespace views
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 namespace agents {
 
@@ -62,8 +62,7 @@ class AgentTabGroupCoordinator;
 // agents are added, removed, or updated. Disabled, blocked, and uninstalled
 // extensions are omitted.
 class AgentService : public KeyedService,
-                     public extensions::ExtensionRegistryObserver,
-                     public origin_gating::OriginGatingChecker::Delegate {
+                     public extensions::ExtensionRegistryObserver {
  public:
   // Partial update to an existing conversation. Omitted fields are left
   // unchanged.
@@ -313,18 +312,76 @@ class AgentService : public KeyedService,
   // Returns whether `tab` is in `allowed_write_tabs` of any active task.
   bool IsTabInAnyActiveTaskWriteSet(tabs::TabHandle tab) const;
 
-  // Asynchronously checks whether an API-initiated navigation in `tab` from
-  // `source` to `destination` is allowed by the active tasks that include `tab`
-  // in `allowed_write_tabs` (or, for `http(s)` destinations, by an active
-  // tab-scoped side panel for one of those agents or
-  // `GetAutoApprovePermissions()`). Non-`http(s)` schemes other than
-  // `about:blank` are always blocked. Returns false asynchronously if actuation
-  // on `tab` is paused by the user, if `features::kAgentsOriginGating` is
-  // disabled, or after `Shutdown()`.
-  void IsNavigationAllowed(tabs::TabHandle tab,
-                           const GURL& source,
-                           const GURL& destination,
-                           base::OnceCallback<void(bool)> callback);
+  // Returns a weak pointer to this service (e.g. for `AgentNavigationThrottle`
+  // to cancel pending reviews on destruction without calling
+  // `AgentServiceFactory` during profile teardown).
+  base::WeakPtr<AgentService> GetWeakPtr();
+
+  // Reviews a primary-main-frame API or renderer-initiated navigation in
+  // writeable `tab` using the following order:
+  //   1. Active-task write ownership: if no active task has write access to
+  //      `tab`, returns `!is_api_initiated` immediately (never blocking a
+  //      plain user tab).
+  //   2. Paused actuation: returns `!is_api_initiated` (blocks API navigations
+  //      while allowing user renderer browsing).
+  //   3. Scheme checks: allows `about:blank` and blocks non-HTTP(S) schemes on
+  //      unpaused write tabs.
+  //   4. Fast-path deny: profile `always_disallowed_origins` (overridden by
+  //      auto-approve / YOLO mode for now).
+  //   5. Higher-trust fast-path allow: same-origin, profile
+  //      `always_allowed_origins`, enterprise policy, non-agent task grants,
+  //      or auto-approve (YOLO) mode.
+  //   6. Chrome navigation policy stub (`kAllow` / `kDeny` / `kPrompt`).
+  //   7. Agent layer (only after Chrome returns `kAllow`): existing `kAgent`
+  //      task grants allow immediately; otherwise forwards to the owning agent
+  //      self-critic (`onNavigationReviewRequested` ->
+  //      `RespondToNavigationReview()`), failing closed on dispatch failure.
+  //      When no self-critic listener is registered, temporarily falls back
+  //      for backwards compatibility to allowing renderer navigations and
+  //      active co-browse side-panel/pane tabs.
+  //
+  // Already-pending reviews fail closed (`false`) if the tab is paused, write
+  // access is revoked, the task stops, or the agent unloads while waiting.
+  // Always invokes `callback` asynchronously on the current sequence (never
+  // synchronously/reentrantly) with whether the navigation may proceed.
+  // Returns an opaque request ID if the review remains pending for an async
+  // stage (so the caller can cancel it via `CancelPendingNavigationReview()`),
+  // or an empty string if the decision was already queued.
+  std::string ReviewWriteableTabNavigation(
+      tabs::TabHandle tab,
+      const GURL& source,
+      const GURL& destination,
+      bool is_redirect,
+      bool is_api_initiated,
+      base::OnceCallback<void(bool)> callback);
+
+  // Delivers the agent self-critic's `decision` for pending review
+  // `request_id`. Returns false if `request_id` is unknown, does not belong to
+  // `extension_id`, or is not awaiting an agent self-critic response.
+  bool RespondToNavigationReview(const extensions::ExtensionId& extension_id,
+                                 std::string_view request_id,
+                                 NavigationReviewDecision decision);
+
+  // Cancels a pending navigation review (e.g. when the `NavigationThrottle` is
+  // destroyed before a decision arrives) without invoking its callback.
+  void CancelPendingNavigationReview(std::string_view request_id);
+
+  // Registers the extension-layer dispatcher used to forward self-critic
+  // reviews to `chrome.agent.onNavigationReviewRequested`. Pass a null
+  // callback to unregister (e.g. during `AgentAPI::Shutdown()`).
+  void SetNavigationReviewDispatchCallback(
+      NavigationReviewDispatchCallback callback);
+
+  // Registers the UI handler used to display Chrome's navigation permission
+  // banner/prompt when Chrome's policy check or the agent self-critic requests
+  // `NavigationReviewDecision::kPrompt`. Pass a null callback to unregister.
+  void SetNavigationPermissionBannerCallback(
+      NavigationPermissionBannerCallback callback);
+
+  // Overrides Chrome's pre-critic navigation policy stub (permissions team
+  // integration point). Pass a null callback to restore the default stub.
+  void SetChromeNavigationPolicyCallbackForTesting(
+      ChromeNavigationPolicyCallback callback);
 
   // Replaces the agents and notifies observers. Extensions loaded or unloaded
   // afterwards still add and remove agents.
@@ -362,22 +419,16 @@ class AgentService : public KeyedService,
   Agent::Conversation* GetMutableConversation(
       const extensions::ExtensionId& extension_id,
       std::string_view conversation_id);
-  // Origin-gating predicate blocking origins in the profile's always-disallowed
-  // list regardless of task permissions or auto-approve.
-  origin_gating::Decision EvaluateProfileAlwaysDisallowedOrigins(
-      origin_gating::GatingDecisionContext* context,
-      const origin_gating::GateableEvent& event) const;
-  // Origin-gating predicate allowing origins in the profile's always-allowed
-  // list or enterprise policy for tabs in an active task write set.
-  origin_gating::Decision EvaluateProfileAlwaysAllowedOrigins(
-      origin_gating::GatingDecisionContext* context,
-      const origin_gating::GateableEvent& event) const;
-  // Origin-gating predicate checking whether the destination origin is in
-  // `allowed_origins` of any active task granting write access to the tab, or
-  // whether the tab has that agent's tab-scoped side panel active.
-  origin_gating::Decision EvaluateTaskAllowedOrigins(
-      origin_gating::GatingDecisionContext* context,
-      const origin_gating::GateableEvent& event) const;
+  // Returns true if `(extension_id, conversation_id)` currently has an active
+  // task granting write access to `tab`.
+  bool HasActiveTaskWriteAccess(const extensions::ExtensionId& extension_id,
+                                std::string_view conversation_id,
+                                tabs::TabHandle tab) const;
+  // Returns true if `(extension_id, conversation_id)` has an active task whose
+  // `allowed_origins` includes `origin`.
+  bool HasTaskOriginGrant(const extensions::ExtensionId& extension_id,
+                          std::string_view conversation_id,
+                          const url::Origin& origin) const;
   // Removes any tabs from `paused_actuation_tabs_` that are no longer in any
   // active task's `allowed_write_tabs`.
   void PrunePausedActuationTabs();
@@ -406,6 +457,30 @@ class AgentService : public KeyedService,
 #endif  // !BUILDFLAG(IS_ANDROID)
 
   class AgentCreatedTabObserver;
+  struct PendingNavigationReview;
+
+  void OnChromeNavigationPolicyDecision(const std::string& request_id,
+                                        NavigationReviewDecision decision);
+  void RequestNavigationPermissionBanner(const std::string& request_id);
+  void ShowDefaultNavigationPermissionBannerIfPending(
+      const std::string& request_id);
+  base::OnceClosure ShowDefaultNavigationPermissionBanner(
+      const NavigationReviewRequest& request,
+      base::OnceCallback<void(bool)> callback);
+  void OnNavigationPermissionBannerDecision(const std::string& request_id,
+                                            bool allowed);
+  void DispatchNavigationReviewToAgent(const std::string& request_id);
+  void OnNavigationReviewTimedOut(const std::string& request_id);
+  void CompleteNavigationReview(std::string_view request_id, bool allowed);
+  void ReconcilePendingNavigationReviewsForTab(tabs::TabHandle tab);
+  void ReconcilePendingNavigationReviewsForTask(
+      const extensions::ExtensionId& extension_id,
+      std::string_view conversation_id);
+  void CancelPendingNavigationReviewsForAgent(
+      const extensions::ExtensionId& extension_id);
+  void CancelPendingNavigationReviewsForTask(
+      const extensions::ExtensionId& extension_id,
+      std::string_view conversation_id);
 
   void ClearAgentCreatedTab(tabs::TabHandle tab);
   void PruneAgentCreatedTabObservers();
@@ -420,19 +495,6 @@ class AgentService : public KeyedService,
                            const extensions::Extension* extension,
                            extensions::UnloadedExtensionReason reason) override;
 
-  // origin_gating::OriginGatingChecker::Delegate:
-  void DoesOriginRequireUserConfirmation(
-      origin_gating::GatingDecisionContext* context,
-      const origin_gating::GateableEvent& event,
-      DoesOriginRequireUserConfirmationCallback callback) const override;
-  void EvaluateEnterprisePolicy(
-      const GURL& destination,
-      EvaluateEnterprisePolicyCallback callback) const override;
-  void OnNoVerdict(origin_gating::GatingDecisionContext* context,
-                   const origin_gating::GateableEvent& event,
-                   bool requires_user_confirmation,
-                   base::OnceCallback<void(NoVerdictResult)> callback) override;
-
   const raw_ptr<content::BrowserContext> context_;
   // Sorted by extension ID.
   std::vector<Agent> agents_;
@@ -440,12 +502,6 @@ class AgentService : public KeyedService,
   base::flat_map<extensions::ExtensionId,
                  std::unique_ptr<AgentPermissionsManager>>
       permissions_managers_;
-  // Stateless checker registration used to gate API-initiated navigations in
-  // active task write tabs. Declared after `agents_` so it is destroyed before
-  // `agents_` even if `Shutdown()` is not called.
-  // TODO(b/590118107): Move the checker and Delegate to a task-scoped class.
-  std::unique_ptr<origin_gating::OriginGatingRegistration>
-      origin_gating_registration_;
   // Tabs opened by each agent extension, keyed by extension ID. Cleared when
   // the tab closes or the user navigates it.
   base::flat_map<extensions::ExtensionId, base::flat_set<tabs::TabHandle>>
@@ -467,7 +523,17 @@ class AgentService : public KeyedService,
   // Enterprise-policy allowed origins.
   // TODO(crbug.com/593046030): Populate from enterprise policy once defined.
   base::flat_set<url::Origin> enterprise_policy_allowed_origins_;
+  // In-flight writeable-tab navigation reviews keyed by opaque `request_id`.
+  base::flat_map<std::string, std::unique_ptr<PendingNavigationReview>>
+      pending_navigation_reviews_;
+  uint64_t next_navigation_review_id_ = 0;
+  ChromeNavigationPolicyCallback chrome_navigation_policy_callback_;
+  NavigationPermissionBannerCallback navigation_permission_banner_callback_;
+  NavigationReviewDispatchCallback navigation_review_dispatch_callback_;
 #if !BUILDFLAG(IS_ANDROID)
+  // Tracks the default prototype permission modal so we never stack multiple
+  // browser-modal dialogs concurrently or leave one stranded after teardown.
+  base::WeakPtr<views::Widget> active_permission_banner_widget_;
   // Coordinates default tab grouping for newly actuated tabs across windows
   // using `tabs::TabCollectionHandle`.
   std::unique_ptr<AgentTabGroupCoordinator> tab_group_coordinator_;

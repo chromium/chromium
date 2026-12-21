@@ -5,6 +5,7 @@
 #include "chrome/browser/agents/agent_navigation_throttle.h"
 
 #include <memory>
+#include <utility>
 
 #include "base/check.h"
 #include "base/feature_list.h"
@@ -140,14 +141,21 @@ void AgentNavigationThrottle::MaybeCreateAndAdd(
           pane_manager->GetPaneForWebContents(web_contents);
       if (pane && pane->mode == AgentPaneMode::kCobrowse) {
         registry.AddThrottle(std::make_unique<AgentPaneLinkThrottle>(registry));
+        return;
       }
     }
-    return;
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-  if (handle.IsRendererInitiated() ||
-      !(handle.GetPageTransition() & ui::PAGE_TRANSITION_FROM_API)) {
+  const bool is_renderer_initiated = handle.IsRendererInitiated();
+  // Key off `PAGE_TRANSITION_FROM_API` directly so extension APIs like
+  // `chrome.tabs.update()` (which set both `is_renderer_initiated` and
+  // `PAGE_TRANSITION_FROM_API`) are classified as API-initiated rather than
+  // plain page/renderer navigations.
+  const bool is_api_initiated =
+      (handle.GetPageTransition() & ui::PAGE_TRANSITION_FROM_API) != 0;
+  if (!is_api_initiated && !is_renderer_initiated) {
+    // Skip explicit user browser-UI navigations (e.g. omnibox, bookmarks).
     return;
   }
 
@@ -157,37 +165,48 @@ void AgentNavigationThrottle::MaybeCreateAndAdd(
     return;
   }
 
-  registry.AddThrottle(
-      std::make_unique<AgentNavigationThrottle>(registry, tab->GetHandle()));
+  registry.AddThrottle(std::make_unique<AgentNavigationThrottle>(
+      registry, service->GetWeakPtr(), tab->GetHandle(), is_api_initiated));
 }
 
 AgentNavigationThrottle::AgentNavigationThrottle(
     content::NavigationThrottleRegistry& registry,
-    tabs::TabHandle tab_handle)
-    : content::NavigationThrottle(registry), tab_handle_(tab_handle) {}
+    base::WeakPtr<AgentService> service,
+    tabs::TabHandle tab_handle,
+    bool is_api_initiated)
+    : content::NavigationThrottle(registry),
+      service_(std::move(service)),
+      tab_handle_(tab_handle),
+      is_api_initiated_(is_api_initiated) {}
 
-AgentNavigationThrottle::~AgentNavigationThrottle() = default;
+AgentNavigationThrottle::~AgentNavigationThrottle() {
+  if (service_ && !pending_review_id_.empty()) {
+    service_->CancelPendingNavigationReview(pending_review_id_);
+  }
+}
 
 content::NavigationThrottle::ThrottleCheckResult
 AgentNavigationThrottle::WillStartRequest() {
-  return WillStartOrRedirectRequest();
+  return WillStartOrRedirectRequest(/*is_redirect=*/false);
 }
 
 content::NavigationThrottle::ThrottleCheckResult
 AgentNavigationThrottle::WillRedirectRequest() {
-  return WillStartOrRedirectRequest();
+  return WillStartOrRedirectRequest(/*is_redirect=*/true);
 }
 
 content::NavigationThrottle::ThrottleCheckResult
 AgentNavigationThrottle::WillFailRequest() {
-  return GetAgentService()->IsTabActuationPaused(tab_handle_)
+  return (is_api_initiated_ && service_ &&
+          service_->IsTabActuationPaused(tab_handle_))
              ? CANCEL_AND_IGNORE
              : PROCEED;
 }
 
 content::NavigationThrottle::ThrottleCheckResult
 AgentNavigationThrottle::WillProcessResponse() {
-  return GetAgentService()->IsTabActuationPaused(tab_handle_)
+  return (is_api_initiated_ && service_ &&
+          service_->IsTabActuationPaused(tab_handle_))
              ? CANCEL_AND_IGNORE
              : PROCEED;
 }
@@ -196,22 +215,21 @@ const char* AgentNavigationThrottle::GetNameForLogging() {
   return "AgentNavigationThrottle";
 }
 
-AgentService* AgentNavigationThrottle::GetAgentService() const {
-  content::WebContents* web_contents = navigation_handle()->GetWebContents();
-  Profile* profile =
-      Profile::FromBrowserContext(web_contents->GetBrowserContext());
-  CHECK(profile);
-  AgentService* service = AgentServiceFactory::GetForProfile(profile);
-  CHECK(service);
-  return service;
-}
-
 content::NavigationThrottle::ThrottleCheckResult
-AgentNavigationThrottle::WillStartOrRedirectRequest() {
-  AgentService* service = GetAgentService();
+AgentNavigationThrottle::WillStartOrRedirectRequest(bool is_redirect) {
+  // TODO(crbug.com/593046030): Because this throttle only reviews navigations
+  // while the tab is in an active task's write set, an agent could remove a
+  // tab via `setTaskPermissions()`/`stopTask()`, navigate it with
+  // `chrome.tabs.update()`, and re-add it (for example via
+  // `IsTabImplicitlyAuthorized()` for an agent-created tab) to reach an
+  // unreviewed or always-disallowed origin. Validate the tab's committed
+  // origin when it enters or re-enters a write set.
+  if (!service_ || !service_->IsTabInAnyActiveTaskWriteSet(tab_handle_)) {
+    return PROCEED;
+  }
 
-  if (service->IsTabActuationPaused(tab_handle_)) {
-    return CANCEL_AND_IGNORE;
+  if (service_->IsTabActuationPaused(tab_handle_)) {
+    return is_api_initiated_ ? CANCEL_AND_IGNORE : PROCEED;
   }
   if (!base::FeatureList::IsEnabled(features::kAgentsOriginGating)) {
     return PROCEED;
@@ -224,14 +242,17 @@ AgentNavigationThrottle::WillStartOrRedirectRequest() {
       web_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin().opaque()
           ? GURL()
           : web_contents->GetLastCommittedURL();
-  service->IsNavigationAllowed(
-      tab_handle_, source, navigation_handle()->GetURL(),
-      base::BindOnce(&AgentNavigationThrottle::OnGatingDecision,
+
+  pending_review_id_ = service_->ReviewWriteableTabNavigation(
+      tab_handle_, source, navigation_handle()->GetURL(), is_redirect,
+      is_api_initiated_,
+      base::BindOnce(&AgentNavigationThrottle::OnReviewDecision,
                      weak_ptr_factory_.GetWeakPtr()));
   return DEFER;
 }
 
-void AgentNavigationThrottle::OnGatingDecision(bool is_allowed) {
+void AgentNavigationThrottle::OnReviewDecision(bool is_allowed) {
+  pending_review_id_.clear();
   if (is_allowed) {
     Resume();
     return;

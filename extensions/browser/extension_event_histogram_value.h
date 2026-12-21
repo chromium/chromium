@@ -616,6 +616,7 @@ enum HistogramValue {
   ACCESSIBILITY_PRIVATE_ON_HOVER_TEXT_POINT_UPDATED = 591,
   ACCESSIBILITY_PRIVATE_ON_HOVER_TEXT_KEY_EVENT = 592,
   AGENT_ON_PANE_PRESENTATION_CHANGED = 593,
+  AGENT_ON_NAVIGATION_REVIEW_REQUESTED = 594,
   // Last entry: Add new entries above, then run:
   // tools/metrics/histograms/update_extension_histograms.py
   ENUM_BOUNDARY

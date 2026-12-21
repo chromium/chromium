@@ -2098,6 +2098,7 @@ enum HistogramValue {
   APCPRIVATE_GETAPCSNAPSHOT = 2033,
   AGENT_SHOWASPIP = 2034,
   AGENT_GETTASKALLOWEDORIGINS = 2035,
+  AGENT_RESPONDTONAVIGATIONREVIEW = 2036,
   // Last entry: Add new entries above, then run:
   // tools/metrics/histograms/update_extension_histograms.py
   ENUM_BOUNDARY

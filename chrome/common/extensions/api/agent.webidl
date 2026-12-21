@@ -114,6 +114,49 @@ dictionary AllowedOrigin {
   required OriginPermissionSource grantedBy;
 };
 
+// Decision returned by an agent's self-critic for a writeable-tab navigation
+// review request.
+enum NavigationReviewDecision {
+  // Allow the navigation and grant its origin to the active task for the rest
+  // of the task.
+  // TODO(crbug.com/593046030): Evaluate whether to add a per-navigation allow
+  // decision in addition to origin-scoped task grants.
+  "allow",
+  // Block and cancel the navigation.
+  "deny",
+  // Ask the user via Chrome's permission banner/prompt before allowing.
+  "prompt"
+};
+
+// Details of a pending navigation in a writeable tab forwarded to the owning
+// agent for self-critic review.
+dictionary NavigationReviewRequest {
+  // Opaque identifier to pass back to
+  // <code>chrome.agent.respondToNavigationReview()</code>.
+  required DOMString requestId;
+
+  // Conversation owning the active task that has write access to the tab.
+  required DOMString conversationId;
+
+  // Browser tab ID of the navigating writeable tab.
+  required long tabId;
+
+  // Destination URL of the navigation or redirect.
+  required DOMString url;
+
+  // Last committed URL of the tab before this navigation, if any.
+  DOMString sourceUrl;
+
+  // Whether this review is for a server redirect rather than the initial
+  // request.
+  required boolean isRedirect;
+
+  // Whether the navigation was initiated via a browser automation / extension
+  // API such as BiDi or <code>chrome.tabs.update()</code>
+  // (<code>true</code>) or by the page renderer (<code>false</code>).
+  required boolean isApiInitiated;
+};
+
 // Represents a task to start within a conversation.
 dictionary Task {
   // Display title of the task. Must be non-empty and at most 256 characters.
@@ -380,6 +423,15 @@ interface OnPanePresentationChangedEvent : ExtensionEvent {
   static boolean hasListener(OnPanePresentationChangedListener listener);
 };
 
+callback OnNavigationReviewRequestedListener = undefined (
+    NavigationReviewRequest request);
+
+interface OnNavigationReviewRequestedEvent : ExtensionEvent {
+  static undefined addListener(OnNavigationReviewRequestedListener listener);
+  static undefined removeListener(OnNavigationReviewRequestedListener listener);
+  static boolean hasListener(OnNavigationReviewRequestedListener listener);
+};
+
 // Use the <code>chrome.agent</code> API to surface agent state in the browser
 // UI.
 interface Agent {
@@ -436,6 +488,16 @@ interface Agent {
   // |PromiseValue|: origins
   static Promise<sequence<AllowedOrigin>> getTaskAllowedOrigins(
       DOMString conversationId);
+
+  // Responds to a pending <code>onNavigationReviewRequested</code> event from
+  // the agent's self-critic.
+  // |requestId|: Opaque <code>requestId</code> from the review event.
+  // |decision|: Whether to allow the navigation, deny it, or show Chrome's
+  // permission prompt/banner.
+  // |Returns|: Resolves once the decision has been accepted.
+  static Promise<undefined> respondToNavigationReview(
+      DOMString requestId,
+      NavigationReviewDecision decision);
 
   // Stops the active task in an existing conversation of the calling agent and
   // clears its permissions.
@@ -557,6 +619,13 @@ interface Agent {
   // Fired whenever a pane owned by the calling agent changes mode, tab
   // bindings, or window, or closes.
   static attribute OnPanePresentationChangedEvent onPanePresentationChanged;
+
+  // Fired when a writeable tab in an active task attempts a navigation to an
+  // unlisted origin after passing Chrome's navigation policy check, allowing
+  // the agent's self-critic to allow, deny, or request a user prompt via
+  // <code>chrome.agent.respondToNavigationReview()</code>.
+  static attribute OnNavigationReviewRequestedEvent
+      onNavigationReviewRequested;
 };
 
 partial interface Browser {

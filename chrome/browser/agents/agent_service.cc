@@ -22,15 +22,17 @@
 #include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/memory/scoped_refptr.h"
-#include "base/notreached.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "build/build_config.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_navigation_review.h"
 #include "chrome/browser/agents/agent_permissions_manager.h"
 #include "chrome/browser/agents/agent_prefs.h"
-#include "chrome/browser/origin_gating/origin_gating_service_factory.h"
+#include "chrome/browser/agents/agent_task_permission_request.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
@@ -40,14 +42,6 @@
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/extensions/api/agent/agent_info.h"
-#include "components/origin_gating/core/decision.h"
-#include "components/origin_gating/core/decision_attribution.h"
-#include "components/origin_gating/core/decision_source.h"
-#include "components/origin_gating/core/gateable_event.h"
-#include "components/origin_gating/core/gating_decision.h"
-#include "components/origin_gating/core/origin_gating_configuration.h"
-#include "components/origin_gating/core/origin_gating_registration.h"
-#include "components/origin_gating/core/origin_gating_service.h"
 #include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
@@ -72,26 +66,14 @@
 #include "chrome/browser/agents/agent_pane_host.h"
 #include "chrome/browser/agents/agent_pane_manager.h"
 #include "chrome/browser/agents/agent_tab_group_coordinator.h"
+#include "chrome/browser/ui/browser_window/public/browser_collection.h"
+#include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
+#include "chrome/browser/ui/views/agents/agent_task_permission_dialog.h"
+#include "components/constrained_window/constrained_window_views.h"
+#include "ui/base/base_window.h"
+#include "ui/base/models/dialog_model.h"
+#include "ui/views/widget/widget.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
-
-namespace {
-
-enum class AgentCustomPredicate {
-  kProfileAlwaysDisallowedOrigins,
-  kProfileAlwaysAllowedOrigins,
-  kTaskAllowedOrigins,
-};
-
-struct TabGatingContext : public origin_gating::GatingDecisionContext {
-  explicit TabGatingContext(tabs::TabHandle tab) : tab(tab) {}
-  tabs::TabHandle tab;
-};
-
-}  // namespace
-
-template <>
-const origin_gating::CustomPredicateDomain
-    origin_gating::CustomPredicateDomain::kInstance<AgentCustomPredicate>{};
 
 namespace agents {
 
@@ -99,6 +81,56 @@ namespace {
 
 // Matches the 16 dip size used by extension action icons in the toolbar.
 constexpr int kAgentIconSizeDip = extension_misc::EXTENSION_ICON_BITTY;
+
+// Safety timeout for an agent's self-critic response before failing closed.
+constexpr base::TimeDelta kNavigationReviewTimeout = base::Seconds(30);
+
+// Posts a navigation review decision asynchronously on the current sequence so
+// callers (e.g. `AgentNavigationThrottle`) never re-enter navigation or
+// `AgentService` state machines synchronously.
+void PostNavigationReviewDecision(base::OnceCallback<void(bool)> callback,
+                                  bool allowed) {
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(std::move(callback), allowed));
+}
+
+// PROTOTYPE ONLY -- SECURITY REVIEW REQUIRED BEFORE ANY FEATURE FLAG FLIP:
+// Default Chrome navigation policy stub invoked before forwarding a
+// writeable-tab navigation to the agent self-critic. While this returns
+// `kAllow`, an agent with a self-critic listener can self-approve unlisted
+// HTTP(S) destinations (still evaluated after this Chrome policy hook on every
+// navigation).
+//
+// TODO(crbug.com/593046030): Permissions team stub -- evaluate Chrome's
+// navigation policy here and reply with `kAllow`, `kDeny`, or `kPrompt`
+// (triggering Chrome's permission banner).
+void EvaluateDefaultChromeNavigationPolicy(
+    const NavigationReviewRequest& request,
+    base::OnceCallback<void(NavigationReviewDecision)> callback) {
+  std::move(callback).Run(NavigationReviewDecision::kAllow);
+}
+
+#if !BUILDFLAG(IS_ANDROID)
+BrowserWindowInterface* GetActiveBrowserForProfile(Profile* profile) {
+  ProfileBrowserCollection* collection =
+      ProfileBrowserCollection::GetForProfile(profile);
+  if (!collection) {
+    return nullptr;
+  }
+  BrowserWindowInterface* result = nullptr;
+  collection->ForEach(
+      [&](BrowserWindowInterface* browser) {
+        if (browser->GetType() == BrowserWindowInterface::TYPE_NORMAL &&
+            !browser->IsDeleteScheduled()) {
+          result = browser;
+          return false;
+        }
+        return true;
+      },
+      BrowserCollection::Order::kActivation);
+  return result;
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 constexpr char kTaskStoppedReason[] = "The task stopped.";
 constexpr char kTaskPermissionsChangedReason[] = "Task permissions changed.";
@@ -354,6 +386,20 @@ AgentService::ConversationUpdate& AgentService::ConversationUpdate::operator=(
     ConversationUpdate&&) = default;
 AgentService::ConversationUpdate::~ConversationUpdate() = default;
 
+struct AgentService::PendingNavigationReview {
+  enum class Stage {
+    kChromePolicy,
+    kAgentSelfCritic,
+    kPermissionBanner,
+  };
+
+  NavigationReviewRequest request;
+  base::OnceCallback<void(bool)> callback;
+  Stage stage = Stage::kChromePolicy;
+  base::OneShotTimer timeout_timer;
+  base::OnceClosure cancel_banner;
+};
+
 class AgentService::AgentCreatedTabObserver
     : public content::WebContentsObserver {
  public:
@@ -431,52 +477,6 @@ AgentService::AgentService(content::BrowserContext* context)
     if (extensions::AgentInfo::IsAgent(*extension)) {
       AddAgent(*extension);
     }
-  }
-
-  if (base::FeatureList::IsEnabled(features::kAgentsOriginGating)) {
-    origin_gating::OriginGatingService* origin_gating_service =
-        origin_gating::OriginGatingServiceFactory::GetForBrowserContext(
-            context_);
-    CHECK(origin_gating_service);
-    constexpr origin_gating::GateableEventSet kNavigationRequestOnly = {
-        origin_gating::GateableEvent::kNavigationRequest};
-    // No cache predicates are configured, so one stateless checker is shared
-    // across tasks in the profile and always evaluates live task permissions.
-    // `base::Unretained(this)` is safe because `origin_gating_registration_`
-    // unregisters and destroys the checker in `Shutdown()` and on destruction
-    // before `agents_` is cleared or destroyed.
-    origin_gating_registration_ =
-        origin_gating_service->CreateAndRegisterChecker(
-            weak_ptr_factory_.GetWeakPtr(),
-            origin_gating::OriginGatingConfiguration(
-                {
-                    {origin_gating::DecisionSource::kAllowAboutBlank,
-                     kNavigationRequestOnly},
-                    {origin_gating::DecisionSource::kRequireHttpsOrHttp,
-                     kNavigationRequestOnly},
-                    {origin_gating::CustomPredicate(
-                         base::BindRepeating(
-                             &AgentService::
-                                 EvaluateProfileAlwaysDisallowedOrigins,
-                             base::Unretained(this)),
-                         AgentCustomPredicate::kProfileAlwaysDisallowedOrigins),
-                     kNavigationRequestOnly},
-                    {origin_gating::DecisionSource::kAllowSameOrigin,
-                     kNavigationRequestOnly},
-                    {origin_gating::CustomPredicate(
-                         base::BindRepeating(
-                             &AgentService::EvaluateProfileAlwaysAllowedOrigins,
-                             base::Unretained(this)),
-                         AgentCustomPredicate::kProfileAlwaysAllowedOrigins),
-                     kNavigationRequestOnly},
-                    {origin_gating::CustomPredicate(
-                         base::BindRepeating(
-                             &AgentService::EvaluateTaskAllowedOrigins,
-                             base::Unretained(this)),
-                         AgentCustomPredicate::kTaskAllowedOrigins),
-                     kNavigationRequestOnly},
-                },
-                origin_gating::OriginGatingConfiguration::CacheScope::kOrigin));
   }
 }
 
@@ -594,7 +594,27 @@ bool AgentService::SetConversations(
         }
       }
     }
-    observers_.Notify(&Observer::OnAgentsChanged);
+    base::flat_set<std::string_view> active_conversation_ids;
+    for (const Agent::Conversation& conversation : agent->conversations) {
+      active_conversation_ids.insert(conversation.id);
+    }
+    std::vector<std::string> canceled_conversation_ids;
+    for (const Agent::Conversation& existing : previous_conversations) {
+      if (!active_conversation_ids.contains(existing.id) ||
+          replaced_task_ids.contains(existing.id)) {
+        canceled_conversation_ids.push_back(existing.id);
+      }
+    }
+    base::WeakPtr<AgentService> weak_this = weak_ptr_factory_.GetWeakPtr();
+    for (const std::string& canceled_id : canceled_conversation_ids) {
+      if (!weak_this) {
+        return true;
+      }
+      CancelPendingNavigationReviewsForTask(extension_id, canceled_id);
+    }
+    if (weak_this) {
+      observers_.Notify(&Observer::OnAgentsChanged);
+    }
   }
   return true;
 }
@@ -706,7 +726,11 @@ bool AgentService::UpdateTaskPermissions(
       manager->ReconcileSessions(conversation_id,
                                  kTaskPermissionsChangedReason);
     }
-    observers_.Notify(&Observer::OnAgentsChanged);
+    base::WeakPtr<AgentService> weak_this = weak_ptr_factory_.GetWeakPtr();
+    ReconcilePendingNavigationReviewsForTask(extension_id, conversation_id);
+    if (weak_this) {
+      observers_.Notify(&Observer::OnAgentsChanged);
+    }
   }
   return true;
 }
@@ -851,7 +875,11 @@ bool AgentService::StopTask(const extensions::ExtensionId& extension_id,
   if (AgentPermissionsManager* manager = GetPermissionsManager(extension_id)) {
     manager->ReconcileSessions(conversation_id, kTaskStoppedReason);
   }
-  observers_.Notify(&Observer::OnAgentsChanged);
+  base::WeakPtr<AgentService> weak_this = weak_ptr_factory_.GetWeakPtr();
+  CancelPendingNavigationReviewsForTask(extension_id, conversation_id);
+  if (weak_this) {
+    observers_.Notify(&Observer::OnAgentsChanged);
+  }
   return true;
 }
 
@@ -974,6 +1002,9 @@ bool AgentService::PauseTabActuation(tabs::TabHandle tab) {
             base::FindPtrOrNull(permissions_managers_, extension_id)) {
       manager->OnTabActuationPaused(tab);
     }
+  }
+  if (weak_this) {
+    ReconcilePendingNavigationReviewsForTab(tab);
   }
   if (weak_this) {
     observers_.Notify(&Observer::OnAgentsChanged);
@@ -1155,33 +1186,594 @@ bool AgentService::IsTabInAnyActiveTaskWriteSet(tabs::TabHandle tab) const {
   return false;
 }
 
-void AgentService::IsNavigationAllowed(
+base::WeakPtr<AgentService> AgentService::GetWeakPtr() {
+  return weak_ptr_factory_.GetWeakPtr();
+}
+
+std::string AgentService::ReviewWriteableTabNavigation(
     tabs::TabHandle tab,
     const GURL& source,
     const GURL& destination,
+    bool is_redirect,
+    bool is_api_initiated,
     base::OnceCallback<void(bool)> callback) {
-  if (!origin_gating_registration_ || IsTabActuationPaused(tab)) {
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(std::move(callback), false));
+  if (!base::FeatureList::IsEnabled(features::kAgentsOriginGating)) {
+    PostNavigationReviewDecision(std::move(callback), false);
+    return {};
+  }
+
+  // Locate owning active task(s) with write access to `tab` first so a plain
+  // user tab (e.g. after `StopTask()` runs between WillStartRequest and
+  // WillRedirectRequest, or after `Shutdown()`) is never blocked even on
+  // non-HTTP(S) schemes or always-disallowed origins.
+  const bool is_valid_http_dest = destination.SchemeIsHTTPOrHTTPS() &&
+                                  !url::Origin::Create(destination).opaque();
+  const url::Origin dest_origin =
+      is_valid_http_dest ? url::Origin::Create(destination) : url::Origin();
+
+  // TODO(crbug.com/593046030): If multiple agents share write access to `tab`,
+  // `primary_extension_id` deterministically selects the first one in `agents_`
+  // order. Move origin gating to a task/session-scoped owner (b/590118107) to
+  // attribute navigations to the initiating agent.
+  std::optional<extensions::ExtensionId> primary_extension_id;
+  std::optional<std::string> primary_conversation_id;
+  bool has_trusted_task_allow = false;
+  for (const Agent& agent : agents_) {
+    for (const Agent::Conversation& conversation : agent.conversations) {
+      if (!conversation.active_task) {
+        continue;
+      }
+      const Agent::Conversation::Permissions& permissions =
+          conversation.active_task->permissions;
+      if (!permissions.allowed_write_tabs.contains(tab)) {
+        continue;
+      }
+      if (!primary_extension_id) {
+        primary_extension_id = agent.extension_id;
+        primary_conversation_id = conversation.id;
+      }
+      if (is_valid_http_dest &&
+          permissions.allowed_origins.contains(dest_origin)) {
+        const OriginPermissionSource* tracked =
+            base::FindOrNull(permissions.allowed_origin_sources, dest_origin);
+        if (!tracked || *tracked != OriginPermissionSource::kAgent) {
+          has_trusted_task_allow = true;
+        }
+      }
+    }
+  }
+
+  if (!primary_extension_id) {
+    PostNavigationReviewDecision(std::move(callback), !is_api_initiated);
+    return {};
+  }
+
+  if (IsTabActuationPaused(tab)) {
+    // When the user pauses actuation on a tab, block API-driven navigations
+    // while allowing the user's own renderer-initiated browsing to proceed.
+    PostNavigationReviewDecision(std::move(callback), !is_api_initiated);
+    return {};
+  }
+
+  // Scheme checks for unpaused write tabs: allow `about:blank` and block
+  // non-HTTP(S) schemes (including `file:`, `chrome:`, `data:`, `blob:`, and
+  // external protocols; users can pause actuation to browse those freely).
+  if (destination.IsAboutBlank()) {
+    PostNavigationReviewDecision(std::move(callback), true);
+    return {};
+  }
+  if (!is_valid_http_dest) {
+    PostNavigationReviewDecision(std::move(callback), false);
+    return {};
+  }
+
+  // Profile-wide always-disallowed origins block immediately (over same-origin,
+  // task grants, and self-critic), though for now they are overridden by
+  // auto-approve (YOLO) mode.
+  const Profile* profile = Profile::FromBrowserContext(context_);
+  const PrefService* prefs = profile ? profile->GetPrefs() : nullptr;
+  if (!GetAutoApprovePermissions() &&
+      prefs::IsOriginAlwaysDisallowed(prefs, dest_origin)) {
+    PostNavigationReviewDecision(std::move(callback), false);
+    return {};
+  }
+
+  // Fast-path allow: same-origin navigation from a non-opaque committed URL.
+  if (!source.is_empty() && url::Origin::Create(source) == dest_origin) {
+    PostNavigationReviewDecision(std::move(callback), true);
+    return {};
+  }
+
+  // Fast-path allow: higher-trust origins (enterprise policy, profile-wide user
+  // always-allowed, or non-agent task grants). Active co-browse side-panel/pane
+  // tabs and self-critic (`kAgent`) grants are intentionally evaluated AFTER
+  // Chrome's navigation policy stub below so agents and co-browsing cannot
+  // bypass Chrome policy.
+  if (enterprise_policy_allowed_origins_.contains(dest_origin) ||
+      prefs::IsOriginAlwaysAllowed(prefs, dest_origin) ||
+      has_trusted_task_allow) {
+    PostNavigationReviewDecision(std::move(callback), true);
+    return {};
+  }
+
+  // For now, auto-approve (YOLO) mode bypasses navigation review prompts and
+  // overrides always-disallowed origins.
+  if (GetAutoApprovePermissions()) {
+    PostNavigationReviewDecision(std::move(callback), true);
+    return {};
+  }
+
+  const std::string request_id =
+      base::NumberToString(++next_navigation_review_id_);
+  auto pending = std::make_unique<PendingNavigationReview>();
+  pending->request.request_id = request_id;
+  pending->request.extension_id = *primary_extension_id;
+  pending->request.conversation_id = *primary_conversation_id;
+  pending->request.tab = tab;
+  pending->request.source_url = source;
+  pending->request.destination_url = destination;
+  pending->request.is_redirect = is_redirect;
+  pending->request.is_api_initiated = is_api_initiated;
+  pending->callback = std::move(callback);
+  pending->stage = PendingNavigationReview::Stage::kChromePolicy;
+
+  NavigationReviewRequest request_copy = pending->request;
+  pending_navigation_reviews_.emplace(request_id, std::move(pending));
+
+  auto policy_callback =
+      base::BindOnce(&AgentService::OnChromeNavigationPolicyDecision,
+                     weak_ptr_factory_.GetWeakPtr(), request_id);
+  if (chrome_navigation_policy_callback_) {
+    chrome_navigation_policy_callback_.Run(request_copy,
+                                           std::move(policy_callback));
+  } else {
+    EvaluateDefaultChromeNavigationPolicy(request_copy,
+                                          std::move(policy_callback));
+  }
+
+  return pending_navigation_reviews_.contains(request_id) ? request_id
+                                                          : std::string();
+}
+
+bool AgentService::RespondToNavigationReview(
+    const extensions::ExtensionId& extension_id,
+    std::string_view request_id,
+    NavigationReviewDecision decision) {
+  auto it = pending_navigation_reviews_.find(request_id);
+  if (it == pending_navigation_reviews_.end() ||
+      it->second->stage != PendingNavigationReview::Stage::kAgentSelfCritic ||
+      it->second->request.extension_id != extension_id) {
+    return false;
+  }
+
+  it->second->timeout_timer.Stop();
+  const NavigationReviewRequest request = it->second->request;
+  if (!HasActiveTaskWriteAccess(request.extension_id, request.conversation_id,
+                                request.tab) ||
+      IsTabActuationPaused(request.tab)) {
+    CompleteNavigationReview(request.request_id, false);
+    return true;
+  }
+
+  const Profile* profile = Profile::FromBrowserContext(context_);
+  const PrefService* prefs = profile ? profile->GetPrefs() : nullptr;
+  const url::Origin dest_origin = url::Origin::Create(request.destination_url);
+  if (!GetAutoApprovePermissions() &&
+      prefs::IsOriginAlwaysDisallowed(prefs, dest_origin)) {
+    CompleteNavigationReview(request.request_id, false);
+    return true;
+  }
+
+  switch (decision) {
+    case NavigationReviewDecision::kAllow:
+      GrantTaskOriginPermission(request.extension_id, request.conversation_id,
+                                dest_origin, OriginPermissionSource::kAgent);
+      CompleteNavigationReview(request.request_id, true);
+      return true;
+    case NavigationReviewDecision::kDeny:
+      CompleteNavigationReview(request.request_id, false);
+      return true;
+    case NavigationReviewDecision::kPrompt:
+      it->second->stage = PendingNavigationReview::Stage::kPermissionBanner;
+      RequestNavigationPermissionBanner(request.request_id);
+      return true;
+  }
+}
+
+void AgentService::CancelPendingNavigationReview(std::string_view request_id) {
+  auto it = pending_navigation_reviews_.find(request_id);
+  if (it == pending_navigation_reviews_.end()) {
     return;
   }
-  origin_gating::OriginGatingChecker* checker =
-      origin_gating_registration_->service().GetChecker(
-          origin_gating_registration_->id());
-  CHECK(checker);
-  checker->ComputeGatingDecision(
-      std::make_unique<TabGatingContext>(tab),
-      origin_gating::GateableEvent(origin_gating::NavigationRequestEvent{
-          .source = source, .destination = destination}),
+  std::unique_ptr<PendingNavigationReview> entry = std::move(it->second);
+  pending_navigation_reviews_.erase(it);
+  entry->timeout_timer.Stop();
+  if (entry->cancel_banner) {
+    std::move(entry->cancel_banner).Run();
+  }
+}
+
+void AgentService::SetNavigationReviewDispatchCallback(
+    NavigationReviewDispatchCallback callback) {
+  navigation_review_dispatch_callback_ = std::move(callback);
+}
+
+void AgentService::SetNavigationPermissionBannerCallback(
+    NavigationPermissionBannerCallback callback) {
+  navigation_permission_banner_callback_ = std::move(callback);
+}
+
+void AgentService::SetChromeNavigationPolicyCallbackForTesting(
+    ChromeNavigationPolicyCallback callback) {
+  chrome_navigation_policy_callback_ = std::move(callback);
+}
+
+void AgentService::OnChromeNavigationPolicyDecision(
+    const std::string& request_id,
+    NavigationReviewDecision decision) {
+  auto it = pending_navigation_reviews_.find(request_id);
+  if (it == pending_navigation_reviews_.end() ||
+      it->second->stage != PendingNavigationReview::Stage::kChromePolicy) {
+    return;
+  }
+
+  const NavigationReviewRequest request = it->second->request;
+  if (!HasActiveTaskWriteAccess(request.extension_id, request.conversation_id,
+                                request.tab) ||
+      IsTabActuationPaused(request.tab)) {
+    CompleteNavigationReview(request_id, false);
+    return;
+  }
+
+  switch (decision) {
+    case NavigationReviewDecision::kDeny:
+      CompleteNavigationReview(request_id, false);
+      return;
+    case NavigationReviewDecision::kPrompt:
+      it->second->stage = PendingNavigationReview::Stage::kPermissionBanner;
+      RequestNavigationPermissionBanner(request_id);
+      return;
+    case NavigationReviewDecision::kAllow: {
+      const url::Origin dest_origin =
+          url::Origin::Create(request.destination_url);
+      const Profile* profile = Profile::FromBrowserContext(context_);
+      const PrefService* prefs = profile ? profile->GetPrefs() : nullptr;
+      if (!GetAutoApprovePermissions() &&
+          prefs::IsOriginAlwaysDisallowed(prefs, dest_origin)) {
+        CompleteNavigationReview(request_id, false);
+        return;
+      }
+      // If the active task already holds a `kAgent` grant for `dest_origin`,
+      // allow immediately now that Chrome policy returned `kAllow` without
+      // prompting the self-critic again.
+      if (HasTaskOriginGrant(request.extension_id, request.conversation_id,
+                             dest_origin)) {
+        CompleteNavigationReview(request_id, true);
+        return;
+      }
+      it->second->stage = PendingNavigationReview::Stage::kAgentSelfCritic;
+      DispatchNavigationReviewToAgent(request_id);
+      return;
+    }
+  }
+}
+
+void AgentService::RequestNavigationPermissionBanner(
+    const std::string& request_id) {
+  auto it = pending_navigation_reviews_.find(request_id);
+  if (it == pending_navigation_reviews_.end()) {
+    return;
+  }
+  if (navigation_permission_banner_callback_) {
+    NavigationReviewRequest request_copy = it->second->request;
+    base::OnceClosure cancel_banner =
+        navigation_permission_banner_callback_.Run(
+            request_copy,
+            base::BindOnce(&AgentService::OnNavigationPermissionBannerDecision,
+                           weak_ptr_factory_.GetWeakPtr(), request_id));
+    // Re-lookup in case the banner callback resolved synchronously.
+    it = pending_navigation_reviews_.find(request_id);
+    if (it != pending_navigation_reviews_.end() &&
+        it->second->stage ==
+            PendingNavigationReview::Stage::kPermissionBanner) {
+      it->second->cancel_banner = std::move(cancel_banner);
+    }
+    return;
+  }
+  // Defer opening the default modal dialog to a posted task so it never opens
+  // synchronously inside `NavigationThrottle::WillStartRequest()` /
+  // `WillRedirectRequest()`.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
       base::BindOnce(
-          [](base::WeakPtr<AgentService> service, tabs::TabHandle tab,
-             std::unique_ptr<origin_gating::GatingDecisionContext>,
-             origin_gating::GatingDecision decision) {
-            return decision.is_allowed && service &&
-                   !service->IsTabActuationPaused(tab);
-          },
-          weak_ptr_factory_.GetWeakPtr(), tab)
-          .Then(std::move(callback)));
+          &AgentService::ShowDefaultNavigationPermissionBannerIfPending,
+          weak_ptr_factory_.GetWeakPtr(), request_id));
+}
+
+void AgentService::ShowDefaultNavigationPermissionBannerIfPending(
+    const std::string& request_id) {
+  auto it = pending_navigation_reviews_.find(request_id);
+  if (it == pending_navigation_reviews_.end() ||
+      it->second->stage != PendingNavigationReview::Stage::kPermissionBanner) {
+    return;
+  }
+  NavigationReviewRequest request_copy = it->second->request;
+  base::OnceClosure cancel_banner = ShowDefaultNavigationPermissionBanner(
+      request_copy,
+      base::BindOnce(&AgentService::OnNavigationPermissionBannerDecision,
+                     weak_ptr_factory_.GetWeakPtr(), request_id));
+  it = pending_navigation_reviews_.find(request_id);
+  if (it != pending_navigation_reviews_.end() &&
+      it->second->stage == PendingNavigationReview::Stage::kPermissionBanner) {
+    it->second->cancel_banner = std::move(cancel_banner);
+  }
+}
+
+base::OnceClosure AgentService::ShowDefaultNavigationPermissionBanner(
+    const NavigationReviewRequest& request,
+    base::OnceCallback<void(bool)> callback) {
+  // TODO(crbug.com/593046030): Permissions team stub -- replace this modal
+  // permission dialog reuse with a dedicated per-tab navigation permission
+  // banner UI that does not block or collide across tabs.
+#if !BUILDFLAG(IS_ANDROID)
+  if (active_permission_banner_widget_) {
+    std::move(callback).Run(false);
+    return base::OnceClosure();
+  }
+  Profile* profile = Profile::FromBrowserContext(context_);
+  const Agent* agent = GetAgent(request.extension_id);
+  tabs::TabInterface* tab = request.tab.Get();
+  BrowserWindowInterface* browser =
+      tab ? tab->GetBrowserWindowInterface()
+          : (profile ? GetActiveBrowserForProfile(profile) : nullptr);
+  if (!agent || !browser || browser->IsDeleteScheduled()) {
+    std::move(callback).Run(false);
+    return base::OnceClosure();
+  }
+
+  AgentTaskPermissionRequest perm_request;
+  perm_request.agent_title = agent->title;
+  perm_request.agent_icon = agent->icon;
+  if (const Agent::Conversation* conversation =
+          GetConversation(request.extension_id, request.conversation_id);
+      conversation && conversation->active_task) {
+    perm_request.task_title = conversation->active_task->title;
+    perm_request.task_description = conversation->active_task->description;
+  }
+  perm_request.allowed_origins.push_back(
+      url::Origin::Create(request.destination_url));
+
+  views::Widget* widget = constrained_window::ShowBrowserModal(
+      CreateAgentTaskPermissionDialogModel(
+          std::move(perm_request),
+          base::BindOnce(
+              [](base::WeakPtr<AgentService> service,
+                 base::OnceCallback<void(bool)> cb,
+                 AgentTaskPermissionResult result) {
+                if (service) {
+                  service->active_permission_banner_widget_.reset();
+                }
+                std::move(cb).Run(result.decision ==
+                                  AgentTaskPermissionDecision::kAllowed);
+              },
+              weak_ptr_factory_.GetWeakPtr(), std::move(callback))),
+      browser->GetWindow()->GetNativeWindow());
+  if (!widget) {
+    return base::OnceClosure();
+  }
+  base::WeakPtr<views::Widget> widget_weak = widget->GetWeakPtr();
+  active_permission_banner_widget_ = widget_weak;
+  return base::BindOnce(
+      [](base::WeakPtr<AgentService> service,
+         base::WeakPtr<views::Widget> widget) {
+        if (service &&
+            service->active_permission_banner_widget_.get() == widget.get()) {
+          service->active_permission_banner_widget_.reset();
+        }
+        if (widget) {
+          widget->CloseWithReason(views::Widget::ClosedReason::kUnspecified);
+        }
+      },
+      weak_ptr_factory_.GetWeakPtr(), std::move(widget_weak));
+#else
+  std::move(callback).Run(false);
+  return base::OnceClosure();
+#endif  // !BUILDFLAG(IS_ANDROID)
+}
+
+void AgentService::OnNavigationPermissionBannerDecision(
+    const std::string& request_id,
+    bool allowed) {
+  auto it = pending_navigation_reviews_.find(request_id);
+  if (it == pending_navigation_reviews_.end() ||
+      it->second->stage != PendingNavigationReview::Stage::kPermissionBanner) {
+    return;
+  }
+  it->second->cancel_banner.Reset();
+  const NavigationReviewRequest request = it->second->request;
+  if (!HasActiveTaskWriteAccess(request.extension_id, request.conversation_id,
+                                request.tab) ||
+      IsTabActuationPaused(request.tab)) {
+    CompleteNavigationReview(request_id, false);
+    return;
+  }
+
+  const Profile* profile = Profile::FromBrowserContext(context_);
+  const PrefService* prefs = profile ? profile->GetPrefs() : nullptr;
+  const url::Origin dest_origin = url::Origin::Create(request.destination_url);
+  if (!allowed || (!GetAutoApprovePermissions() &&
+                   prefs::IsOriginAlwaysDisallowed(prefs, dest_origin))) {
+    CompleteNavigationReview(request_id, false);
+    return;
+  }
+
+  GrantTaskOriginPermission(request.extension_id, request.conversation_id,
+                            dest_origin, OriginPermissionSource::kUser);
+  CompleteNavigationReview(request_id, true);
+}
+
+void AgentService::DispatchNavigationReviewToAgent(
+    const std::string& request_id) {
+  auto it = pending_navigation_reviews_.find(request_id);
+  if (it == pending_navigation_reviews_.end()) {
+    return;
+  }
+  const NavigationReviewRequest request = it->second->request;
+  const NavigationReviewDispatchResult dispatch_result =
+      navigation_review_dispatch_callback_
+          ? navigation_review_dispatch_callback_.Run(request)
+          : NavigationReviewDispatchResult::kNoListener;
+  switch (dispatch_result) {
+    case NavigationReviewDispatchResult::kFailed:
+      CompleteNavigationReview(request_id, false);
+      return;
+    case NavigationReviewDispatchResult::kNoListener: {
+      // PROTOTYPE ONLY -- SECURITY REVIEW REQUIRED BEFORE ANY FEATURE FLAG
+      // FLIP:
+      // TODO(crbug.com/593046030): No self-critic listener is registered on the
+      // owning agent. Allowing renderer-initiated navigations (e.g.
+      // `location.href`) and active co-browse side-panel/pane tabs here is a
+      // temporary backwards-compatibility fallback while agents adopt
+      // `onNavigationReviewRequested`; long term, renderer navigations should
+      // not bypass gating when API navigations are blocked, and side-panel /
+      // co-browse tabs should not bypass gating without review.
+      bool has_active_cobrowse_ui =
+          HasActiveTabScopedSidePanel(request.extension_id, request.tab);
+#if !BUILDFLAG(IS_ANDROID)
+      has_active_cobrowse_ui =
+          has_active_cobrowse_ui ||
+          HasActiveCobrowsePane(pane_manager_.get(), request.extension_id,
+                                request.tab);
+#endif  // !BUILDFLAG(IS_ANDROID)
+      CompleteNavigationReview(
+          request_id, !request.is_api_initiated || has_active_cobrowse_ui);
+      return;
+    }
+    case NavigationReviewDispatchResult::kDispatched:
+      break;
+  }
+  // Re-lookup in case a test dispatcher responded synchronously.
+  it = pending_navigation_reviews_.find(request_id);
+  if (it == pending_navigation_reviews_.end() ||
+      it->second->stage != PendingNavigationReview::Stage::kAgentSelfCritic) {
+    return;
+  }
+  it->second->timeout_timer.Start(
+      FROM_HERE, kNavigationReviewTimeout,
+      base::BindOnce(&AgentService::OnNavigationReviewTimedOut,
+                     weak_ptr_factory_.GetWeakPtr(), request_id));
+}
+
+void AgentService::OnNavigationReviewTimedOut(const std::string& request_id) {
+  CompleteNavigationReview(request_id, false);
+}
+
+void AgentService::CompleteNavigationReview(std::string_view request_id,
+                                            bool allowed) {
+  auto it = pending_navigation_reviews_.find(request_id);
+  if (it == pending_navigation_reviews_.end()) {
+    return;
+  }
+  std::unique_ptr<PendingNavigationReview> entry = std::move(it->second);
+  pending_navigation_reviews_.erase(it);
+  entry->timeout_timer.Stop();
+  if (entry->cancel_banner) {
+    std::move(entry->cancel_banner).Run();
+  }
+  PostNavigationReviewDecision(std::move(entry->callback), allowed);
+}
+
+void AgentService::ReconcilePendingNavigationReviewsForTab(
+    tabs::TabHandle tab) {
+  std::vector<std::unique_ptr<PendingNavigationReview>> to_resolve;
+  for (auto it = pending_navigation_reviews_.begin();
+       it != pending_navigation_reviews_.end();) {
+    if (it->second->request.tab == tab) {
+      to_resolve.push_back(std::move(it->second));
+      it = pending_navigation_reviews_.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  for (auto& entry : to_resolve) {
+    entry->timeout_timer.Stop();
+    if (entry->cancel_banner) {
+      std::move(entry->cancel_banner).Run();
+    }
+    // Fail closed for all reviews that were already in flight when the user
+    // paused actuation (they started before user takeover). New renderer
+    // navigations started after pause still proceed.
+    PostNavigationReviewDecision(std::move(entry->callback), false);
+  }
+}
+
+void AgentService::ReconcilePendingNavigationReviewsForTask(
+    const extensions::ExtensionId& extension_id,
+    std::string_view conversation_id) {
+  std::vector<std::unique_ptr<PendingNavigationReview>> to_resolve;
+  for (auto it = pending_navigation_reviews_.begin();
+       it != pending_navigation_reviews_.end();) {
+    if (it->second->request.extension_id == extension_id &&
+        it->second->request.conversation_id == conversation_id &&
+        !HasActiveTaskWriteAccess(extension_id, conversation_id,
+                                  it->second->request.tab)) {
+      to_resolve.push_back(std::move(it->second));
+      it = pending_navigation_reviews_.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  for (auto& entry : to_resolve) {
+    entry->timeout_timer.Stop();
+    if (entry->cancel_banner) {
+      std::move(entry->cancel_banner).Run();
+    }
+    PostNavigationReviewDecision(std::move(entry->callback), false);
+  }
+}
+
+void AgentService::CancelPendingNavigationReviewsForAgent(
+    const extensions::ExtensionId& extension_id) {
+  std::vector<std::unique_ptr<PendingNavigationReview>> to_cancel;
+  for (auto it = pending_navigation_reviews_.begin();
+       it != pending_navigation_reviews_.end();) {
+    if (it->second->request.extension_id == extension_id) {
+      to_cancel.push_back(std::move(it->second));
+      it = pending_navigation_reviews_.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  for (auto& entry : to_cancel) {
+    entry->timeout_timer.Stop();
+    if (entry->cancel_banner) {
+      std::move(entry->cancel_banner).Run();
+    }
+    PostNavigationReviewDecision(std::move(entry->callback), false);
+  }
+}
+
+void AgentService::CancelPendingNavigationReviewsForTask(
+    const extensions::ExtensionId& extension_id,
+    std::string_view conversation_id) {
+  std::vector<std::unique_ptr<PendingNavigationReview>> to_cancel;
+  for (auto it = pending_navigation_reviews_.begin();
+       it != pending_navigation_reviews_.end();) {
+    if (it->second->request.extension_id == extension_id &&
+        it->second->request.conversation_id == conversation_id) {
+      to_cancel.push_back(std::move(it->second));
+      it = pending_navigation_reviews_.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  for (auto& entry : to_cancel) {
+    entry->timeout_timer.Stop();
+    if (entry->cancel_banner) {
+      std::move(entry->cancel_banner).Run();
+    }
+    PostNavigationReviewDecision(std::move(entry->callback), false);
+  }
 }
 
 void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
@@ -1223,7 +1815,22 @@ void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
   for (const auto& [extension_id, manager] : permissions_managers_) {
     manager->ReconcileSessions(std::nullopt, std::nullopt);
   }
-  observers_.Notify(&Observer::OnAgentsChanged);
+  base::flat_set<extensions::ExtensionId> stale_review_agents;
+  for (const auto& [request_id, pending] : pending_navigation_reviews_) {
+    if (!GetAgent(pending->request.extension_id)) {
+      stale_review_agents.insert(pending->request.extension_id);
+    }
+  }
+  base::WeakPtr<AgentService> weak_this = weak_ptr_factory_.GetWeakPtr();
+  for (const extensions::ExtensionId& stale_id : stale_review_agents) {
+    if (!weak_this) {
+      return;
+    }
+    CancelPendingNavigationReviewsForAgent(stale_id);
+  }
+  if (weak_this) {
+    observers_.Notify(&Observer::OnAgentsChanged);
+  }
 }
 
 void AgentService::SetEnterprisePolicyAllowedOriginsForTesting(
@@ -1308,68 +1915,26 @@ Agent::Conversation* AgentService::GetMutableConversation(
       GetConversation(extension_id, conversation_id));
 }
 
-origin_gating::Decision AgentService::EvaluateProfileAlwaysDisallowedOrigins(
-    origin_gating::GatingDecisionContext* context,
-    const origin_gating::GateableEvent& event) const {
-  // For now, auto-approve (YOLO) mode overrides always-disallowed origins.
-  if (GetAutoApprovePermissions()) {
-    return origin_gating::Decision::kNoDecision;
-  }
-  const Profile* profile = Profile::FromBrowserContext(context_);
-  const PrefService* prefs = profile ? profile->GetPrefs() : nullptr;
-  const url::Origin destination = url::Origin::Create(event.destination());
-  if (prefs::IsOriginAlwaysDisallowed(prefs, destination)) {
-    return origin_gating::Decision::kBlocked;
-  }
-  return origin_gating::Decision::kNoDecision;
+bool AgentService::HasActiveTaskWriteAccess(
+    const extensions::ExtensionId& extension_id,
+    std::string_view conversation_id,
+    tabs::TabHandle tab) const {
+  const Agent::Conversation* conversation =
+      GetConversation(extension_id, conversation_id);
+  return conversation && conversation->active_task &&
+         conversation->active_task->permissions.allowed_write_tabs.contains(
+             tab);
 }
 
-origin_gating::Decision AgentService::EvaluateProfileAlwaysAllowedOrigins(
-    origin_gating::GatingDecisionContext* context,
-    const origin_gating::GateableEvent& event) const {
-  CHECK(context);
-  const tabs::TabHandle tab = static_cast<TabGatingContext*>(context)->tab;
-  if (!IsTabInAnyActiveTaskWriteSet(tab)) {
-    return origin_gating::Decision::kNoDecision;
-  }
-  const Profile* profile = Profile::FromBrowserContext(context_);
-  const PrefService* prefs = profile ? profile->GetPrefs() : nullptr;
-  const url::Origin destination = url::Origin::Create(event.destination());
-  if (prefs::IsOriginAlwaysAllowed(prefs, destination) ||
-      enterprise_policy_allowed_origins_.contains(destination)) {
-    return origin_gating::Decision::kAllowed;
-  }
-  return origin_gating::Decision::kNoDecision;
-}
-
-origin_gating::Decision AgentService::EvaluateTaskAllowedOrigins(
-    origin_gating::GatingDecisionContext* context,
-    const origin_gating::GateableEvent& event) const {
-  CHECK(context);
-  const tabs::TabHandle tab = static_cast<TabGatingContext*>(context)->tab;
-  const url::Origin destination = url::Origin::Create(event.destination());
-  for (const Agent& agent : agents_) {
-    for (const Agent::Conversation& conversation : agent.conversations) {
-      if (!conversation.active_task) {
-        continue;
-      }
-      const Agent::Conversation::Permissions& permissions =
-          conversation.active_task->permissions;
-      if (!permissions.allowed_write_tabs.contains(tab)) {
-        continue;
-      }
-      if (permissions.allowed_origins.contains(destination) ||
-          HasActiveTabScopedSidePanel(agent.extension_id, tab)) {
-        return origin_gating::Decision::kAllowed;
-      }
-#if !BUILDFLAG(IS_ANDROID)
-      if (HasActiveCobrowsePane(pane_manager_.get(), agent.extension_id, tab)) {
-        return origin_gating::Decision::kAllowed;
-      }
-#endif  // !BUILDFLAG(IS_ANDROID)
-    }
-  }
-  return origin_gating::Decision::kNoDecision;
+bool AgentService::HasTaskOriginGrant(
+    const extensions::ExtensionId& extension_id,
+    std::string_view conversation_id,
+    const url::Origin& origin) const {
+  const Agent::Conversation* conversation =
+      GetConversation(extension_id, conversation_id);
+  return conversation && conversation->active_task &&
+         conversation->active_task->permissions.allowed_origins.contains(
+             origin);
 }
 
 // TODO(crbug.com/597068760): Prevent agents from clearing a user pause without
@@ -1506,8 +2071,20 @@ void AgentService::SyncReplacedConversationsTabGroups(
 void AgentService::Shutdown() {
   registry_observation_.Reset();
   weak_ptr_factory_.InvalidateWeakPtrs();
-  origin_gating_registration_.reset();
+  auto pending_reviews = std::move(pending_navigation_reviews_);
+  pending_navigation_reviews_.clear();
+  for (auto& [request_id, entry] : pending_reviews) {
+    entry->timeout_timer.Stop();
+    if (entry->cancel_banner) {
+      std::move(entry->cancel_banner).Run();
+    }
+  }
 #if !BUILDFLAG(IS_ANDROID)
+  if (active_permission_banner_widget_) {
+    active_permission_banner_widget_->CloseWithReason(
+        views::Widget::ClosedReason::kUnspecified);
+    active_permission_banner_widget_.reset();
+  }
   pane_manager_.reset();
   tab_group_coordinator_.reset();
 #endif  // !BUILDFLAG(IS_ANDROID)
@@ -1519,6 +2096,9 @@ void AgentService::Shutdown() {
   done_tab_subscriptions_.clear();
   paused_actuation_tabs_.clear();
   enterprise_policy_allowed_origins_.clear();
+  chrome_navigation_policy_callback_.Reset();
+  navigation_permission_banner_callback_.Reset();
+  navigation_review_dispatch_callback_.Reset();
   agents_.clear();
 }
 
@@ -1557,30 +2137,9 @@ void AgentService::OnExtensionUnloaded(
       tab_group_coordinator_->ClearAgentState(extension->id());
     }
 #endif  // !BUILDFLAG(IS_ANDROID)
+    CancelPendingNavigationReviewsForAgent(extension->id());
     observers_.Notify(&Observer::OnAgentsChanged);
   }
-}
-
-void AgentService::DoesOriginRequireUserConfirmation(
-    origin_gating::GatingDecisionContext* context,
-    const origin_gating::GateableEvent& event,
-    DoesOriginRequireUserConfirmationCallback callback) const {
-  std::move(callback).Run(false);
-}
-
-void AgentService::EvaluateEnterprisePolicy(
-    const GURL& destination,
-    EvaluateEnterprisePolicyCallback callback) const {
-  NOTREACHED();
-}
-
-void AgentService::OnNoVerdict(
-    origin_gating::GatingDecisionContext* context,
-    const origin_gating::GateableEvent& event,
-    bool requires_user_confirmation,
-    base::OnceCallback<void(NoVerdictResult)> callback) {
-  std::move(callback).Run(
-      {.is_allowed = GetAutoApprovePermissions(), .did_prompt_user = false});
 }
 
 }  // namespace agents

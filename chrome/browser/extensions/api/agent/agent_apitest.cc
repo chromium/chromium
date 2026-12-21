@@ -986,6 +986,13 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest,
             CallAgentFunction(extension->id(), "getTaskAllowedOrigins",
                               "'existing'"));
 
+  EXPECT_EQ("ID must not be empty.",
+            CallAgentFunction(extension->id(), "respondToNavigationReview",
+                              "'', 'allow'"));
+  EXPECT_EQ("Navigation review request not found: missing-req.",
+            CallAgentFunction(extension->id(), "respondToNavigationReview",
+                              "'missing-req', 'deny'"));
+
   // Start a task and confirm invalid permission updates leave it unchanged.
   AgentService* service = AgentServiceFactory::GetForProfile(profile());
   ASSERT_NE(nullptr, service);
@@ -2151,6 +2158,9 @@ IN_PROC_BROWSER_TEST_F(AgentApiWithoutAgentsFeatureTest,
   EXPECT_EQ(
       "Agents are not available.",
       CallAgentFunction(extension->id(), "getTaskAllowedOrigins", "'c1'"));
+  EXPECT_EQ("Agents are not available.",
+            CallAgentFunction(extension->id(), "respondToNavigationReview",
+                              "'req-1', 'allow'"));
   EXPECT_EQ("Agents are not available.",
             CallAgentFunction(extension->id(), "stopTask", "'c1'"));
   EXPECT_EQ("Agents are not available.",

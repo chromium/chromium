@@ -27,6 +27,7 @@ source_set("prefs") {
 source_set("agents") {
   public = [
     "agent.h",
+    "agent_navigation_review.h",
     "agent_navigation_throttle.h",
     "agent_permissions_manager.h",
     "agent_service.h",
@@ -38,7 +39,6 @@ source_set("agents") {
     "//base",
     "//chrome/browser/profiles:profile",
     "//components/keyed_service/core",
-    "//components/origin_gating/core",
     "//components/tabs:public",
     "//content/public/browser",
     "//extensions/browser",
@@ -51,6 +51,7 @@ source_set("agents") {
 source_set("impl") {
   sources = [
     "agent.cc",
+    "agent_navigation_review.cc",
     "agent_navigation_throttle.cc",
     "agent_permissions_manager.cc",
     "agent_service.cc",
@@ -62,7 +63,6 @@ source_set("impl") {
     ":agents",
     ":prefs",
     "//base",
-    "//chrome/browser/origin_gating",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/side_panel",
@@ -70,7 +70,6 @@ source_set("impl") {
     "//chrome/common:chrome_features",
     "//chrome/common/extensions",
     "//components/keyed_service/core",
-    "//components/origin_gating/core",
     "//components/prefs",
     "//components/tabs:public",
     "//components/vector_icons",
@@ -88,7 +87,10 @@ source_set("impl") {
     deps += [
       ":pane_manager",
       ":tab_group_coordinator",
+      "//chrome/browser/ui/views/agents:task_permission_dialog",
+      "//components/constrained_window",
       "//ui/base/mojom",
+      "//ui/views",
     ]
   }
 }
@@ -238,6 +240,7 @@ if (!is_android) {
     deps = [
       ":agents",
       ":pane_manager",
+      ":prefs",
       ":tab_controller",
       "//base",
       "//base/test:test_support",

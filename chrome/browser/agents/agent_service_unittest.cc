@@ -18,6 +18,7 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/ref_counted_memory.h"
@@ -26,6 +27,7 @@
 #include "base/scoped_observation.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
+#include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -34,6 +36,7 @@
 #include "base/version_info/channel.h"
 #include "build/build_config.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_navigation_review.h"
 #include "chrome/browser/agents/agent_permissions_manager.h"
 #include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service_factory.h"
@@ -97,7 +100,11 @@ bool CheckNavigationAllowed(AgentService* service,
                             const GURL& source,
                             const GURL& destination) {
   base::test::TestFuture<bool> future;
-  service->IsNavigationAllowed(tab, source, destination, future.GetCallback());
+  std::string request_id = service->ReviewWriteableTabNavigation(
+      tab, source, destination, /*is_redirect=*/false,
+      /*is_api_initiated=*/true, future.GetCallback());
+  EXPECT_TRUE(request_id.empty());
+  // Review decisions are always posted asynchronously, never reentrantly.
   EXPECT_FALSE(future.IsReady());
   return future.Get();
 }
@@ -1716,7 +1723,8 @@ class AgentServiceOriginGatingTest : public AgentServiceTest {
                           features::kAgentsOriginGating}) {}
 };
 
-TEST_F(AgentServiceOriginGatingTest, IsNavigationAllowedPredicateOrdering) {
+TEST_F(AgentServiceOriginGatingTest,
+       ReviewWriteableTabNavigationPredicateOrdering) {
   AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
   ASSERT_NE(nullptr, service);
   const extensions::ExtensionId id =
@@ -1758,7 +1766,7 @@ TEST_F(AgentServiceOriginGatingTest, IsNavigationAllowedPredicateOrdering) {
 }
 
 TEST_F(AgentServiceOriginGatingTest,
-       IsNavigationAllowedAutoApproveAllowsHttpOnly) {
+       ReviewWriteableTabNavigationAutoApproveAllowsHttpOnly) {
   AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
   ASSERT_NE(nullptr, service);
   const extensions::ExtensionId id =
@@ -1793,7 +1801,7 @@ TEST_F(AgentServiceOriginGatingTest,
 }
 
 TEST_F(AgentServiceOriginGatingTest,
-       IsNavigationAllowedUnionsActiveWriteTasksLive) {
+       ReviewWriteableTabNavigationUnionsActiveWriteTasksLive) {
   AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
   ASSERT_NE(nullptr, service);
   const extensions::ExtensionId id1 =
@@ -1861,7 +1869,7 @@ TEST_F(AgentServiceOriginGatingTest,
 }
 
 TEST_F(AgentServiceOriginGatingTest,
-       IsNavigationAllowedReturnsFalseAfterShutdown) {
+       ReviewWriteableTabNavigationReturnsFalseAfterShutdown) {
   AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
   ASSERT_NE(nullptr, service);
   service->SetAutoApprovePermissions(true);
@@ -1874,7 +1882,7 @@ TEST_F(AgentServiceOriginGatingTest,
 }
 
 TEST_F(AgentServiceOriginGatingTest,
-       IsNavigationAllowedBlocksWhileActuationPaused) {
+       ReviewWriteableTabNavigationBlocksWhileActuationPaused) {
   AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
   ASSERT_NE(nullptr, service);
   service->SetAutoApprovePermissions(true);
@@ -1966,6 +1974,512 @@ TEST_F(AgentServiceOriginGatingTest,
   EXPECT_TRUE(CheckNavigationAllowed(service, kWriteTab,
                                      GURL("https://blocked.example/start"),
                                      GURL("https://blocked.example/next")));
+}
+
+TEST_F(AgentServiceOriginGatingTest,
+       ReviewWriteableTabNavigationPolicyBannerAndSelfCritic) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  PrefService* pref_service = profile_.GetPrefs();
+  ASSERT_NE(nullptr, pref_service);
+
+  const extensions::ExtensionId id =
+      LoadAgentWithConversations(service, {"c1"});
+  const tabs::TabHandle kWriteTab(1);
+  Agent::Conversation::Task task;
+  task.permissions.allowed_write_tabs = {kWriteTab};
+  ASSERT_TRUE(service->StartTask(id, "c1", task));
+
+  const url::Origin kDisallowed =
+      url::Origin::Create(GURL("https://disallowed.example"));
+  const url::Origin kAlwaysAllowed =
+      url::Origin::Create(GURL("https://always.example"));
+  ASSERT_TRUE(prefs::AddAlwaysDisallowedOrigin(pref_service, kDisallowed));
+  ASSERT_TRUE(prefs::AddAlwaysAllowedOrigin(pref_service, kAlwaysAllowed));
+
+  int policy_calls = 0;
+  NavigationReviewDecision next_policy_decision =
+      NavigationReviewDecision::kAllow;
+  service->SetChromeNavigationPolicyCallbackForTesting(
+      base::BindLambdaForTesting(
+          [&](const NavigationReviewRequest& req,
+              base::OnceCallback<void(NavigationReviewDecision)> cb) {
+            ++policy_calls;
+            std::move(cb).Run(next_policy_decision);
+          }));
+
+  int banner_calls = 0;
+  bool next_banner_allow = false;
+  service->SetNavigationPermissionBannerCallback(
+      base::BindLambdaForTesting([&](const NavigationReviewRequest& req,
+                                     base::OnceCallback<void(bool)> cb) {
+        ++banner_calls;
+        std::move(cb).Run(next_banner_allow);
+        return base::OnceClosure();
+      }));
+
+  std::vector<NavigationReviewRequest> dispatched_requests;
+  service->SetNavigationReviewDispatchCallback(
+      base::BindLambdaForTesting([&](const NavigationReviewRequest& req) {
+        dispatched_requests.push_back(req);
+        return NavigationReviewDispatchResult::kDispatched;
+      }));
+
+  auto run_review = [&](const GURL& source, const GURL& dest, bool is_api) {
+    base::test::TestFuture<bool> future;
+    std::string req_id = service->ReviewWriteableTabNavigation(
+        kWriteTab, source, dest, /*is_redirect=*/false, is_api,
+        future.GetCallback());
+    EXPECT_TRUE(req_id.empty());
+    EXPECT_FALSE(future.IsReady());
+    return future.Get();
+  };
+
+  // Always-disallowed and always-allowed short-circuit before Chrome policy.
+  EXPECT_FALSE(run_review(GURL("about:blank"),
+                          GURL("https://disallowed.example/a"),
+                          /*is_api=*/true));
+  EXPECT_FALSE(run_review(GURL("about:blank"),
+                          GURL("https://disallowed.example/b"),
+                          /*is_api=*/false));
+  EXPECT_TRUE(run_review(GURL("about:blank"), GURL("https://always.example/a"),
+                         /*is_api=*/true));
+  EXPECT_EQ(0, policy_calls);
+  EXPECT_TRUE(dispatched_requests.empty());
+
+  // Chrome policy kDeny blocks without invoking self-critic or banner.
+  next_policy_decision = NavigationReviewDecision::kDeny;
+  EXPECT_FALSE(run_review(GURL("about:blank"),
+                          GURL("https://chrome-denied.example/"),
+                          /*is_api=*/false));
+  EXPECT_EQ(1, policy_calls);
+  EXPECT_EQ(0, banner_calls);
+  EXPECT_TRUE(dispatched_requests.empty());
+
+  // Chrome policy kPrompt invokes banner; user approval grants kUser origin.
+  next_policy_decision = NavigationReviewDecision::kPrompt;
+  next_banner_allow = true;
+  EXPECT_TRUE(run_review(GURL("about:blank"),
+                         GURL("https://chrome-prompted.example/"),
+                         /*is_api=*/false));
+  EXPECT_EQ(2, policy_calls);
+  EXPECT_EQ(1, banner_calls);
+  EXPECT_TRUE(dispatched_requests.empty());
+  // Second navigation to the user-approved origin fast-paths.
+  EXPECT_TRUE(run_review(GURL("about:blank"),
+                         GURL("https://chrome-prompted.example/next"),
+                         /*is_api=*/true));
+  EXPECT_EQ(2, policy_calls);
+
+  // Chrome policy kAllow forwards to agent self-critic.
+  next_policy_decision = NavigationReviewDecision::kAllow;
+  {
+    base::test::TestFuture<bool> result;
+    std::string req_id = service->ReviewWriteableTabNavigation(
+        kWriteTab, GURL("https://start.example/"),
+        GURL("https://critic-allow.example/"), /*is_redirect=*/false,
+        /*is_api_initiated=*/true, result.GetCallback());
+    ASSERT_FALSE(req_id.empty());
+    EXPECT_FALSE(result.IsReady());
+    ASSERT_EQ(1u, dispatched_requests.size());
+    EXPECT_EQ(req_id, dispatched_requests.back().request_id);
+    // Another extension cannot respond to this request.
+    EXPECT_FALSE(service->RespondToNavigationReview(
+        "other-extension", req_id, NavigationReviewDecision::kAllow));
+    EXPECT_TRUE(service->RespondToNavigationReview(
+        id, req_id, NavigationReviewDecision::kAllow));
+    // Callback is posted asynchronously rather than invoked synchronously.
+    EXPECT_FALSE(result.IsReady());
+    EXPECT_TRUE(result.Get());
+    // Duplicate response is rejected.
+    EXPECT_FALSE(service->RespondToNavigationReview(
+        id, req_id, NavigationReviewDecision::kDeny));
+  }
+
+  // Subsequent navigation to a self-critic (`kAgent`) approved origin STILL
+  // runs Chrome's policy stub (so an agent cannot cache past Chrome policy),
+  // but skips a second self-critic dispatch when Chrome returns `kAllow`.
+  {
+    const int policy_calls_before = policy_calls;
+    const size_t dispatches_before = dispatched_requests.size();
+    next_policy_decision = NavigationReviewDecision::kAllow;
+    EXPECT_TRUE(run_review(GURL("https://start.example/"),
+                           GURL("https://critic-allow.example/second"),
+                           /*is_api=*/true));
+    EXPECT_EQ(policy_calls_before + 1, policy_calls);
+    EXPECT_EQ(dispatches_before, dispatched_requests.size());
+
+    // Chrome policy can still deny a specific URL on a `kAgent`-approved
+    // origin.
+    next_policy_decision = NavigationReviewDecision::kDeny;
+    EXPECT_FALSE(run_review(GURL("https://start.example/"),
+                            GURL("https://critic-allow.example/blocked"),
+                            /*is_api=*/true));
+    EXPECT_EQ(policy_calls_before + 2, policy_calls);
+    next_policy_decision = NavigationReviewDecision::kAllow;
+  }
+
+  // Self-critic kDeny cancels navigation.
+  {
+    base::test::TestFuture<bool> result;
+    std::string req_id = service->ReviewWriteableTabNavigation(
+        kWriteTab, GURL("https://start.example/"),
+        GURL("https://critic-deny.example/"), /*is_redirect=*/false,
+        /*is_api_initiated=*/false, result.GetCallback());
+    ASSERT_FALSE(req_id.empty());
+    EXPECT_TRUE(service->RespondToNavigationReview(
+        id, req_id, NavigationReviewDecision::kDeny));
+    EXPECT_FALSE(result.IsReady());
+    EXPECT_FALSE(result.Get());
+  }
+
+  // Self-critic kPrompt invokes banner and records kUser provenance on allow.
+  next_banner_allow = true;
+  {
+    base::test::TestFuture<bool> result;
+    std::string req_id = service->ReviewWriteableTabNavigation(
+        kWriteTab, GURL("https://start.example/"),
+        GURL("https://critic-prompt.example/"), /*is_redirect=*/false,
+        /*is_api_initiated=*/false, result.GetCallback());
+    ASSERT_FALSE(req_id.empty());
+    EXPECT_TRUE(service->RespondToNavigationReview(
+        id, req_id, NavigationReviewDecision::kPrompt));
+    EXPECT_FALSE(result.IsReady());
+    EXPECT_TRUE(result.Get());
+    EXPECT_EQ(2, banner_calls);
+  }
+
+  // Verify provenance recorded in `GetTaskAllowedOrigins()`.
+  std::optional<std::vector<AllowedOriginEntry>> allowed =
+      service->GetTaskAllowedOrigins(id, "c1");
+  ASSERT_TRUE(allowed.has_value());
+  EXPECT_THAT(
+      *allowed,
+      testing::ElementsAre(
+          AllowedOriginEntry{kAlwaysAllowed, OriginPermissionSource::kUser},
+          AllowedOriginEntry{
+              url::Origin::Create(GURL("https://chrome-prompted.example")),
+              OriginPermissionSource::kUser},
+          AllowedOriginEntry{
+              url::Origin::Create(GURL("https://critic-allow.example")),
+              OriginPermissionSource::kAgent},
+          AllowedOriginEntry{
+              url::Origin::Create(GURL("https://critic-prompt.example")),
+              OriginPermissionSource::kUser}));
+
+  // Stopping the task cancels any in-flight self-critic review (blocking API
+  // navigations) asynchronously without reentrancy.
+  {
+    base::test::TestFuture<bool> result;
+    std::string req_id = service->ReviewWriteableTabNavigation(
+        kWriteTab, GURL("https://start.example/"),
+        GURL("https://pending.example/"), /*is_redirect=*/false,
+        /*is_api_initiated=*/true, result.GetCallback());
+    ASSERT_FALSE(req_id.empty());
+    ASSERT_TRUE(service->StopTask(id, "c1"));
+    EXPECT_FALSE(result.IsReady());
+    EXPECT_FALSE(result.Get());
+  }
+}
+
+TEST_F(AgentServiceOriginGatingTest,
+       NavigationReviewLifecyclePauseRevocationCancelUnloadAndDispatchResults) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  PrefService* pref_service = profile_.GetPrefs();
+  ASSERT_NE(nullptr, pref_service);
+
+  const extensions::ExtensionId id =
+      LoadAgentWithConversations(service, {"c1"});
+  const tabs::TabHandle kWriteTab(1);
+  const tabs::TabHandle kOtherTab(2);
+  Agent::Conversation::Task task;
+  task.permissions.allowed_write_tabs = {kWriteTab, kOtherTab};
+  ASSERT_TRUE(service->StartTask(id, "c1", task));
+
+  // Unowned plain tab never gets blocked even for non-HTTP(S) or disallowed
+  // origins on renderer-initiated navigations.
+  ASSERT_TRUE(prefs::AddAlwaysDisallowedOrigin(
+      pref_service, url::Origin::Create(GURL("https://blocked.example"))));
+  {
+    base::test::TestFuture<bool> result;
+    std::string req_id = service->ReviewWriteableTabNavigation(
+        tabs::TabHandle(99), GURL("https://start.example/"),
+        GURL("https://blocked.example/"), /*is_redirect=*/true,
+        /*is_api_initiated=*/false, result.GetCallback());
+    EXPECT_TRUE(req_id.empty());
+    EXPECT_FALSE(result.IsReady());
+    EXPECT_TRUE(result.Get());
+  }
+  {
+    base::test::TestFuture<bool> result;
+    std::string req_id = service->ReviewWriteableTabNavigation(
+        tabs::TabHandle(99), GURL("https://start.example/"),
+        GURL("mailto:user@example.com"), /*is_redirect=*/true,
+        /*is_api_initiated=*/false, result.GetCallback());
+    EXPECT_TRUE(req_id.empty());
+    EXPECT_FALSE(result.IsReady());
+    EXPECT_TRUE(result.Get());
+  }
+
+  // Dispatch fallback: kNoListener blocks API and allows renderer; kFailed
+  // fails closed for BOTH API and renderer.
+  NavigationReviewDispatchResult dispatch_result =
+      NavigationReviewDispatchResult::kNoListener;
+  service->SetNavigationReviewDispatchCallback(base::BindLambdaForTesting(
+      [&](const NavigationReviewRequest&) { return dispatch_result; }));
+  {
+    base::test::TestFuture<bool> api_res;
+    base::test::TestFuture<bool> renderer_res;
+    EXPECT_TRUE(service
+                    ->ReviewWriteableTabNavigation(
+                        kWriteTab, GURL("https://start.example/"),
+                        GURL("https://nolistener.example/"),
+                        /*is_redirect=*/false, /*is_api_initiated=*/true,
+                        api_res.GetCallback())
+                    .empty());
+    EXPECT_TRUE(service
+                    ->ReviewWriteableTabNavigation(
+                        kWriteTab, GURL("https://start.example/"),
+                        GURL("https://nolistener.example/"),
+                        /*is_redirect=*/false, /*is_api_initiated=*/false,
+                        renderer_res.GetCallback())
+                    .empty());
+    EXPECT_FALSE(api_res.Get());
+    EXPECT_TRUE(renderer_res.Get());
+  }
+  dispatch_result = NavigationReviewDispatchResult::kFailed;
+  {
+    base::test::TestFuture<bool> api_res;
+    base::test::TestFuture<bool> renderer_res;
+    EXPECT_TRUE(service
+                    ->ReviewWriteableTabNavigation(
+                        kWriteTab, GURL("https://start.example/"),
+                        GURL("https://dispatch-fail.example/"),
+                        /*is_redirect=*/false, /*is_api_initiated=*/true,
+                        api_res.GetCallback())
+                    .empty());
+    EXPECT_TRUE(service
+                    ->ReviewWriteableTabNavigation(
+                        kWriteTab, GURL("https://start.example/"),
+                        GURL("https://dispatch-fail.example/"),
+                        /*is_redirect=*/false, /*is_api_initiated=*/false,
+                        renderer_res.GetCallback())
+                    .empty());
+    EXPECT_FALSE(api_res.Get());
+    EXPECT_FALSE(renderer_res.Get());
+  }
+
+  // Switch dispatcher to kDispatched and install a cancelable async banner.
+  dispatch_result = NavigationReviewDispatchResult::kDispatched;
+  int banner_cancel_count = 0;
+  base::OnceCallback<void(bool)> pending_banner_cb;
+  service->SetNavigationPermissionBannerCallback(base::BindLambdaForTesting(
+      [&](const NavigationReviewRequest&,
+          base::OnceCallback<void(bool)> cb) -> base::OnceClosure {
+        pending_banner_cb = std::move(cb);
+        return base::BindLambdaForTesting([&]() { ++banner_cancel_count; });
+      }));
+
+  // 1) PauseTabActuation fails closed (false) for ALL already-in-flight
+  // reviews (both API and renderer-initiated, since they started before user
+  // takeover) asynchronously, and cancels any open banner.
+  {
+    base::test::TestFuture<bool> api_res;
+    base::test::TestFuture<bool> renderer_res;
+    std::string api_req = service->ReviewWriteableTabNavigation(
+        kWriteTab, GURL("https://start.example/"),
+        GURL("https://pause-api.example/"), /*is_redirect=*/false,
+        /*is_api_initiated=*/true, api_res.GetCallback());
+    std::string renderer_req = service->ReviewWriteableTabNavigation(
+        kWriteTab, GURL("https://start.example/"),
+        GURL("https://pause-renderer.example/"), /*is_redirect=*/false,
+        /*is_api_initiated=*/false, renderer_res.GetCallback());
+    ASSERT_FALSE(api_req.empty());
+    ASSERT_FALSE(renderer_req.empty());
+    ASSERT_TRUE(service->RespondToNavigationReview(
+        id, renderer_req, NavigationReviewDecision::kPrompt));
+    EXPECT_TRUE(pending_banner_cb);
+
+    ASSERT_TRUE(service->PauseTabActuation(kWriteTab));
+    EXPECT_FALSE(api_res.IsReady());
+    EXPECT_FALSE(renderer_res.IsReady());
+    EXPECT_EQ(1, banner_cancel_count);
+    EXPECT_FALSE(api_res.Get());
+    EXPECT_FALSE(renderer_res.Get());
+    // Late banner callback after pause is ignored and does not grant origin.
+    std::move(pending_banner_cb).Run(true);
+    EXPECT_TRUE(service->GetTaskAllowedOrigins(id, "c1")->empty());
+
+    // New renderer navigations started AFTER pause still proceed.
+    base::test::TestFuture<bool> post_pause_renderer_res;
+    EXPECT_TRUE(service
+                    ->ReviewWriteableTabNavigation(
+                        kWriteTab, GURL("https://start.example/"),
+                        GURL("https://post-pause-renderer.example/"),
+                        /*is_redirect=*/false, /*is_api_initiated=*/false,
+                        post_pause_renderer_res.GetCallback())
+                    .empty());
+    EXPECT_TRUE(post_pause_renderer_res.Get());
+
+    ASSERT_TRUE(service->ResumeTabActuation(kWriteTab));
+  }
+
+  // 2) CancelPendingNavigationReview (throttle destruction) cancels open
+  // banner without invoking the navigation callback.
+  {
+    bool callback_called = false;
+    std::string req_id = service->ReviewWriteableTabNavigation(
+        kWriteTab, GURL("https://start.example/"),
+        GURL("https://cancel-banner.example/"), /*is_redirect=*/false,
+        /*is_api_initiated=*/false,
+        base::BindLambdaForTesting([&](bool) { callback_called = true; }));
+    ASSERT_FALSE(req_id.empty());
+    ASSERT_TRUE(service->RespondToNavigationReview(
+        id, req_id, NavigationReviewDecision::kPrompt));
+    service->CancelPendingNavigationReview(req_id);
+    base::RunLoop().RunUntilIdle();
+    EXPECT_FALSE(callback_called);
+    EXPECT_EQ(2, banner_cancel_count);
+  }
+
+  // 3) UpdateTaskPermissions revoking write access fails closed (false) for
+  // ALL already-in-flight reviews and prevents late self-critic responses from
+  // granting origins.
+  {
+    base::test::TestFuture<bool> api_res;
+    base::test::TestFuture<bool> renderer_res;
+    std::string api_req = service->ReviewWriteableTabNavigation(
+        kWriteTab, GURL("https://start.example/"),
+        GURL("https://revoke-api.example/"), /*is_redirect=*/false,
+        /*is_api_initiated=*/true, api_res.GetCallback());
+    std::string renderer_req = service->ReviewWriteableTabNavigation(
+        kWriteTab, GURL("https://start.example/"),
+        GURL("https://revoke-renderer.example/"), /*is_redirect=*/false,
+        /*is_api_initiated=*/false, renderer_res.GetCallback());
+    ASSERT_FALSE(api_req.empty());
+    ASSERT_FALSE(renderer_req.empty());
+
+    Agent::Conversation::Permissions updated;
+    updated.allowed_write_tabs = {kOtherTab};
+    ASSERT_TRUE(service->UpdateTaskPermissions(id, "c1", std::move(updated)));
+    EXPECT_FALSE(api_res.IsReady());
+    EXPECT_FALSE(renderer_res.IsReady());
+    EXPECT_FALSE(api_res.Get());
+    EXPECT_FALSE(renderer_res.Get());
+    EXPECT_FALSE(service->RespondToNavigationReview(
+        id, api_req, NavigationReviewDecision::kAllow));
+    EXPECT_TRUE(service->GetTaskAllowedOrigins(id, "c1")->empty());
+  }
+
+  // 4) StopTask and SetConversations fail closed (false) for both API and
+  // renderer reviews that were already in flight.
+  {
+    base::test::TestFuture<bool> api_res;
+    base::test::TestFuture<bool> renderer_res;
+    std::string api_req = service->ReviewWriteableTabNavigation(
+        kOtherTab, GURL("https://start.example/"),
+        GURL("https://drop-conv-api.example/"), /*is_redirect=*/false,
+        /*is_api_initiated=*/true, api_res.GetCallback());
+    std::string renderer_req = service->ReviewWriteableTabNavigation(
+        kOtherTab, GURL("https://start.example/"),
+        GURL("https://drop-conv-renderer.example/"), /*is_redirect=*/false,
+        /*is_api_initiated=*/false, renderer_res.GetCallback());
+    ASSERT_FALSE(api_req.empty());
+    ASSERT_FALSE(renderer_req.empty());
+    ASSERT_TRUE(service->SetConversations(id, {}));
+    EXPECT_FALSE(api_res.IsReady());
+    EXPECT_FALSE(renderer_res.IsReady());
+    EXPECT_FALSE(api_res.Get());
+    EXPECT_FALSE(renderer_res.Get());
+  }
+
+  // 5) OnExtensionUnloaded fails closed (false) for pending reviews of the
+  // unloaded agent.
+  {
+    Agent::Conversation c2;
+    c2.id = "c2";
+    ASSERT_TRUE(service->SetConversations(id, {c2}));
+    Agent::Conversation::Task t2;
+    t2.permissions.allowed_write_tabs = {kOtherTab};
+    ASSERT_TRUE(service->StartTask(id, "c2", t2));
+
+    base::test::TestFuture<bool> api_res;
+    base::test::TestFuture<bool> renderer_res;
+    std::string api_req = service->ReviewWriteableTabNavigation(
+        kOtherTab, GURL("https://start.example/"),
+        GURL("https://unload-agent-api.example/"), /*is_redirect=*/false,
+        /*is_api_initiated=*/true, api_res.GetCallback());
+    std::string renderer_req = service->ReviewWriteableTabNavigation(
+        kOtherTab, GURL("https://start.example/"),
+        GURL("https://unload-agent-renderer.example/"), /*is_redirect=*/false,
+        /*is_api_initiated=*/false, renderer_res.GetCallback());
+    ASSERT_FALSE(api_req.empty());
+    ASSERT_FALSE(renderer_req.empty());
+    scoped_refptr<const extensions::Extension> ext =
+        extensions::ExtensionRegistry::Get(&profile_)
+            ->enabled_extensions()
+            .GetByID(id);
+    ASSERT_TRUE(ext);
+    UnloadExtension(ext);
+    EXPECT_FALSE(api_res.IsReady());
+    EXPECT_FALSE(renderer_res.IsReady());
+    EXPECT_FALSE(api_res.Get());
+    EXPECT_FALSE(renderer_res.Get());
+  }
+}
+
+TEST(AgentServiceNavigationReviewTimeoutTest, SelfCriticTimeoutFailsClosed) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kAgents, extensions_features::kApiAgent,
+       features::kAgentsOriginGating},
+      {});
+  extensions::ScopedCurrentChannel current_channel(
+      version_info::Channel::STABLE);
+  content::BrowserTaskEnvironment task_environment(
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+  TestingProfile profile;
+
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile);
+  ASSERT_NE(nullptr, service);
+  scoped_refptr<const extensions::Extension> extension =
+      extensions::ExtensionBuilder("Timeout Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  auto* registry = extensions::ExtensionRegistry::Get(&profile);
+  registry->AddEnabled(extension);
+  registry->TriggerOnLoaded(extension.get());
+
+  Agent::Conversation conv;
+  conv.id = "c1";
+  ASSERT_TRUE(service->SetConversations(extension->id(), {conv}));
+  const tabs::TabHandle kWriteTab(1);
+  Agent::Conversation::Task task;
+  task.permissions.allowed_write_tabs = {kWriteTab};
+  ASSERT_TRUE(service->StartTask(extension->id(), "c1", task));
+
+  service->SetNavigationReviewDispatchCallback(
+      base::BindLambdaForTesting([](const NavigationReviewRequest&) {
+        return NavigationReviewDispatchResult::kDispatched;
+      }));
+
+  base::test::TestFuture<bool> result;
+  std::string req_id = service->ReviewWriteableTabNavigation(
+      kWriteTab, GURL("https://start.example/"),
+      GURL("https://timeout.example/"), /*is_redirect=*/false,
+      /*is_api_initiated=*/true, result.GetCallback());
+  ASSERT_FALSE(req_id.empty());
+  EXPECT_FALSE(result.IsReady());
+
+  task_environment.FastForwardBy(base::Seconds(29));
+  EXPECT_FALSE(result.IsReady());
+
+  task_environment.FastForwardBy(base::Seconds(1));
+  EXPECT_FALSE(result.Get());
+  // Late response after timeout is rejected.
+  EXPECT_FALSE(service->RespondToNavigationReview(
+      extension->id(), req_id, NavigationReviewDecision::kAllow));
 }
 
 TEST_F(AgentServiceTest, GetTaskAllowedOriginsTracksProvenanceAndPrecedence) {
