@@ -82,6 +82,8 @@ static_library("test_support") {
 
   if (enable_remoting_host) {
     sources += [
+      "local_cdp_client.cc",
+      "local_cdp_client.h",
       "local_cdp_websocket.cc",
       "local_cdp_websocket.h",
       "synthetic_video_capturer.cc",
@@ -148,6 +150,7 @@ if (enable_remoting_host) {
 
     sources = [
       "benchmark_profiler_unittest.cc",
+      "local_cdp_client_unittest.cc",
       "local_cdp_websocket_unittest.cc",
       "synthetic_video_capturer_unittest.cc",
       "video_benchmark_config_unittest.cc",
