@@ -25,7 +25,7 @@ build_webui("build") {
     "//ui/webui/resources/mojo:build_ts",
   ]
 
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
   grd_prefix = "connectivity_diagnostics"
   grit_output_dir = "$root_gen_dir/ash/webui"
 }

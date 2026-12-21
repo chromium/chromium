@@ -32,7 +32,7 @@ build_webui("build") {
     "//ui/webui/resources/mojo:build_ts",
   ]
 
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
   ts_composite = true
   extra_grdp_files = [ "$target_gen_dir/webui_cros_styles_resources.grdp" ]
   extra_grdp_deps = [ ":build_cros_styles_grdp" ]

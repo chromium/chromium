@@ -139,5 +139,5 @@ build_webui("build") {
 
   grit_output_dir = target_gen_dir
 
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
 }

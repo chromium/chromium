@@ -31,7 +31,7 @@ build_webui("build") {
 
   ts_composite = true
 
-  webui_context_type = "untrusted"
+  import_urls_type = "untrusted"
 
   grit_output_dir = "$root_gen_dir/ash/webui"
 }

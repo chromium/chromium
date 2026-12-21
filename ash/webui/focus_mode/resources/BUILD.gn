@@ -24,6 +24,6 @@ build_webui("build") {
       [ "$root_gen_dir/ash/webui/focus_mode/mojom/focus_mode.mojom-webui.ts" ]
   mojo_files_deps = [ "//ash/webui/focus_mode/mojom:mojom_ts__generator" ]
 
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
   grit_output_dir = "$root_gen_dir/ash/webui"
 }

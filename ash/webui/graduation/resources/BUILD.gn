@@ -54,6 +54,6 @@ build_webui("build") {
     "$root_gen_dir/ash/webui/graduation/mojom/graduation_ui.mojom-webui.ts",
   ]
 
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
   grit_output_dir = "$root_gen_dir/ash/webui"
 }

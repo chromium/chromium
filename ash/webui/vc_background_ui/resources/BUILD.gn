@@ -38,6 +38,6 @@ build_webui("build") {
   ]
   ts_extra_deps = [ "//ash/webui/common/resources:generate_definitions" ]
 
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
   grit_output_dir = "$root_gen_dir/ash/webui"
 }
