@@ -6,6 +6,6 @@
 // by `tools/crates/run_gnrt.py vendor`. Do not edit!
 //
 // This is an empty placeholder that has replaced the
-// `pin-project-lite-0.2.17` crate.
+// `pin-project-lite-0.2.19` crate.
 //
 // See `//tools/crates/gnrt/removed_crate.md` to learn more.
