@@ -1035,14 +1035,14 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelPermissionBrowserTest,
   EXPECT_THAT(ActiveTask(agent->id())->permissions.allowed_origins,
               ElementsAre(origin_c));
 
-  // Denying a mixed update leaves existing permissions unchanged.
+  // Denying a mixed update (upgrading tab2 from persisted read to write) leaves
+  // existing permissions unchanged.
   {
     int prompts = 0;
     auto deny = DenyPrompts(&prompts);
     EXPECT_EQ("Permission denied.",
               SetPermissions(agent->id(),
-                             base::StringPrintf("{allowedWriteTabs: [%d], "
-                                                "allowedReadTabs: [%d]}",
+                             base::StringPrintf("{allowedWriteTabs: [%d, %d]}",
                                                 TabId(tab1), TabId(tab2))));
     EXPECT_EQ(1, prompts);
     EXPECT_THAT(ActiveTask(agent->id())->permissions.allowed_origins,

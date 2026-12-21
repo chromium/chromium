@@ -74,8 +74,11 @@ dictionary Shortcut {
   required DOMString title;
 };
 
-// Permissions scoped to a conversation's active task. Omitted lists default to
-// empty sets.
+// Permissions requested or committed for a conversation's active task.
+// User-granted permissions are not task-scoped: they persist per agent in
+// memory across tasks until they expire after 16 hours of inactivity, are
+// revoked, the tab closes (for per-tab grants), or the browser shuts down.
+// Omitted lists default to empty sets.
 dictionary TaskPermissions {
   // Non-incognito regular-profile tab IDs the agent may capture screenshots
   // from (at most 100 entries).
@@ -164,9 +167,10 @@ dictionary NavigationReviewRequest {
 // deduplicated, in unspecified order, with origins canonicalized.
 dictionary QueryTaskPermissionsResult {
   // Queried permissions that are already granted or can be granted without
-  // prompting (including active task grants, implicit tab authorizations, and
-  // auto-approved permissions). Callers must still commit them via
-  // <code>startTask()</code> or <code>setTaskPermissions()</code> before use.
+  // prompting (including active task grants, persisted agent grants, implicit
+  // tab authorizations, and auto-approved permissions). Callers must still
+  // commit them via <code>startTask()</code> or
+  // <code>setTaskPermissions()</code> before use.
   required TaskPermissions granted;
 
   // Queried permissions that are not currently granted and would require
@@ -492,7 +496,7 @@ interface Agent {
 
   // Returns the current list of origins the active task in
   // <code>conversationId</code> is allowed to navigate to (combining
-  // enterprise policy, profile-wide always-allowed settings, and task-scoped
+  // enterprise policy, profile-wide always-allowed settings, and active task
   // grants, minus any always-disallowed origins), along with who granted each
   // permission.
   // TODO(crbug.com/593046030): Decide before launch whether this getter should
@@ -518,11 +522,11 @@ interface Agent {
 
   // Queries which of <code>permissions</code> are already granted or can be
   // granted without prompting for <code>conversationId</code> (including active
-  // task grants, implicit tab authorizations, and auto-approved permissions)
-  // and which are not. Does not show a prompt, does not mutate task or
-  // permission state, and does not require an active task. Returns a
-  // point-in-time snapshot; user-paused write tabs are not reflected. Write
-  // permission implies read permission, and tabs appearing in both
+  // task grants, persisted agent grants, implicit tab authorizations, and
+  // auto-approved permissions) and which are not. Does not show a prompt, does
+  // not mutate task or permission state, and does not require an active task.
+  // Returns a point-in-time snapshot; user-paused write tabs are not reflected.
+  // Write permission implies read permission, and tabs appearing in both
   // <code>allowedReadTabs</code> and <code>allowedWriteTabs</code> are
   // evaluated independently.
   // |conversationId|: Identifies the conversation. Must be non-empty, at most
@@ -537,7 +541,8 @@ interface Agent {
       TaskPermissions permissions);
 
   // Stops the active task in an existing conversation of the calling agent and
-  // clears its permissions.
+  // clears the active task's permissions (user-granted permissions remain
+  // persisted in memory for future tasks).
   // |conversationId|: Identifies the conversation. Must be non-empty, at most
   // 256 characters, and match an existing conversation with an active task.
   // |options|: Optional stop-task options, such as tabs to mark as done.

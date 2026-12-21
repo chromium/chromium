@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_AGENTS_AGENT_SERVICE_H_
 #define CHROME_BROWSER_AGENTS_AGENT_SERVICE_H_
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -15,6 +16,7 @@
 #include "base/callback_list.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
+#include "base/containers/lru_cache.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
@@ -27,6 +29,7 @@
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_navigation_review.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
 #include "extensions/browser/extension_registry.h"
@@ -208,6 +211,45 @@ class AgentService : public KeyedService,
   std::optional<std::vector<AllowedOriginEntry>> GetTaskAllowedOrigins(
       const extensions::ExtensionId& extension_id,
       std::string_view conversation_id) const;
+
+  // Maximum number of persisted per-tab and per-origin grants retained per
+  // agent in the in-memory LRU cache before the least-recently-used entries
+  // are evicted.
+  static constexpr size_t kMaxPersistedTabsPerAgent = 100;
+  static constexpr size_t kMaxPersistedOriginsPerAgent = 1000;
+  // Sliding lifetime for persisted in-memory grants; rechecking a grant
+  // refreshes its expiration.
+  static constexpr base::TimeDelta kPersistedPermissionLifetime =
+      base::Hours(16);
+
+  // Records user-granted permissions for `extension_id` in the bounded
+  // in-memory LRU cache with sliding lifetime `kPersistedPermissionLifetime`.
+  // Grants are also cleared on `Shutdown()`, extension unload, or (for per-tab
+  // grants) tab close.
+  void RecordGrantedPermissions(
+      const extensions::ExtensionId& extension_id,
+      const Agent::Conversation::Permissions& permissions);
+
+  // Returns whether `extension_id` has a live, non-expired persisted grant for
+  // `tab` (write implies read). When `refresh_ttl` is true, refreshes LRU
+  // recency and TTL on hit and lazily evicts expired or closed entries; when
+  // false, performs a read-only lookup.
+  bool HasPersistedTabPermission(const extensions::ExtensionId& extension_id,
+                                 tabs::TabHandle tab,
+                                 bool require_write,
+                                 bool refresh_ttl = false);
+
+  // Returns whether `extension_id` has a non-expired, non-disallowed persisted
+  // grant for `origin`. When `refresh_ttl` is true, refreshes LRU recency and
+  // TTL on hit and lazily evicts expired or disallowed entries; when false,
+  // performs a read-only lookup.
+  bool HasPersistedOriginPermission(const extensions::ExtensionId& extension_id,
+                                    const url::Origin& origin,
+                                    bool refresh_ttl = false);
+
+  // Revokes any persisted grant for `tab` for `extension_id`.
+  void RevokePersistedTabPermission(const extensions::ExtensionId& extension_id,
+                                    tabs::TabHandle tab);
 
   // Clears the active task, its permissions, and `standalone_tabs` on the
   // conversation identified by `conversation_id` for the agent backed by
@@ -441,6 +483,15 @@ class AgentService : public KeyedService,
   void OnDoneTabWillDetach(tabs::TabHandle tab,
                            tabs::TabInterface* tab_ptr,
                            tabs::TabInterface::DetachReason reason);
+  // Keeps `persisted_tab_subscriptions_` synchronized with the union of live
+  // tabs in `persisted_permissions_` so closed tabs are pruned immediately.
+  void SyncPersistedTabSubscriptions();
+  void OnPersistedTabWillDetach(tabs::TabHandle tab,
+                                tabs::TabInterface* tab_ptr,
+                                tabs::TabInterface::DetachReason reason);
+  // Prunes any newly disallowed origins from `persisted_permissions_` when
+  // `prefs::kAgentsAlwaysDisallowedOrigins` changes.
+  void OnAlwaysDisallowedOriginsChanged();
 #if !BUILDFLAG(IS_ANDROID)
   // Groups newly added active-task write tabs for `(extension_id,
   // conversation_id)` into the conversation's tab group (or records ineligible
@@ -516,6 +567,31 @@ class AgentService : public KeyedService,
   // Per-tab activation and detach subscriptions for live tabs currently present
   // in any conversation's `done_tabs`.
   base::flat_map<tabs::TabHandle, DoneTabSubscriptions> done_tab_subscriptions_;
+  struct PersistedTabGrant {
+    bool allow_write = false;
+    base::Time expires_at;
+  };
+  struct PersistedAgentPermissions {
+    PersistedAgentPermissions();
+    PersistedAgentPermissions(const PersistedAgentPermissions&) = delete;
+    PersistedAgentPermissions& operator=(const PersistedAgentPermissions&) =
+        delete;
+    PersistedAgentPermissions(PersistedAgentPermissions&&) noexcept;
+    PersistedAgentPermissions& operator=(PersistedAgentPermissions&&) noexcept;
+    ~PersistedAgentPermissions();
+
+    base::LRUCache<tabs::TabHandle, PersistedTabGrant> tabs;
+    base::LRUCache<url::Origin, base::Time> origins;
+  };
+  // User-granted permissions persisted in memory per agent in bounded LRU
+  // caches with sliding TTL until expiration, eviction, `Shutdown()`,
+  // extension unload, or (for per-tab grants) tab close.
+  base::flat_map<extensions::ExtensionId, PersistedAgentPermissions>
+      persisted_permissions_;
+  // Per-tab detach subscriptions pruning closed tabs from
+  // `persisted_permissions_`.
+  base::flat_map<tabs::TabHandle, base::CallbackListSubscription>
+      persisted_tab_subscriptions_;
   // Tabs in an active task's `allowed_write_tabs` that the user has
   // temporarily taken over. Tab-scoped across all agents and pruned only when
   // no active task holds write access to the tab.
@@ -544,6 +620,7 @@ class AgentService : public KeyedService,
   base::ScopedObservation<extensions::ExtensionRegistry,
                           extensions::ExtensionRegistryObserver>
       registry_observation_{this};
+  PrefChangeRegistrar pref_change_registrar_;
   base::WeakPtrFactory<AgentService> weak_ptr_factory_{this};
 };
 

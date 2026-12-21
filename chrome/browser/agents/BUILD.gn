@@ -39,6 +39,7 @@ source_set("agents") {
     "//base",
     "//chrome/browser/profiles:profile",
     "//components/keyed_service/core",
+    "//components/prefs",
     "//components/tabs:public",
     "//content/public/browser",
     "//extensions/browser",

@@ -717,7 +717,7 @@ bool IsTabAlreadyGranted(
 // additional origins.
 SplitPermissions SplitTaskPermissions(
     const Profile* profile,
-    const agents::AgentService& service,
+    agents::AgentService& service,
     const ExtensionId& extension_id,
     bool auto_approve,
     const agents::Agent::Conversation::Permissions& existing,
@@ -731,6 +731,8 @@ SplitPermissions SplitTaskPermissions(
   for (tabs::TabHandle handle : requested.allowed_write_tabs) {
     const bool skip_prompt =
         IsTabAlreadyGranted(existing, handle, /*require_write=*/true) ||
+        service.HasPersistedTabPermission(extension_id, handle,
+                                          /*require_write=*/true) ||
         IsTabImplicitlyAuthorized(profile, service, extension_id, handle);
     auto& target = skip_prompt ? split.implicit.allowed_write_tabs
                                : split.prompted.allowed_write_tabs;
@@ -743,6 +745,8 @@ SplitPermissions SplitTaskPermissions(
     }
     const bool skip_prompt =
         IsTabAlreadyGranted(existing, handle, /*require_write=*/false) ||
+        service.HasPersistedTabPermission(extension_id, handle,
+                                          /*require_write=*/false) ||
         IsTabImplicitlyAuthorized(profile, service, extension_id, handle);
     auto& target = skip_prompt ? split.implicit.allowed_read_tabs
                                : split.prompted.allowed_read_tabs;
@@ -755,6 +759,7 @@ SplitPermissions SplitTaskPermissions(
     // `getTaskAllowedOrigins`).
     const bool skip_prompt =
         existing.allowed_origins.contains(origin) ||
+        service.HasPersistedOriginPermission(extension_id, origin) ||
         agents::prefs::IsOriginAlwaysAllowed(profile->GetPrefs(), origin);
     auto& target = skip_prompt ? split.implicit.allowed_origins
                                : split.prompted.allowed_origins;
@@ -765,6 +770,8 @@ SplitPermissions SplitTaskPermissions(
 
 void PopulateImplicitOriginSources(
     const Profile* profile,
+    agents::AgentService& service,
+    const ExtensionId& extension_id,
     const agents::Agent::Conversation::Permissions& existing,
     agents::Agent::Conversation::Permissions& permissions) {
   for (const url::Origin& origin : permissions.allowed_origins) {
@@ -773,7 +780,8 @@ void PopulateImplicitOriginSources(
           base::FindOrNull(existing.allowed_origin_sources, origin);
       permissions.allowed_origin_sources[origin] =
           tracked ? *tracked : agents::OriginPermissionSource::kUser;
-    } else if (agents::prefs::IsOriginAlwaysAllowed(profile->GetPrefs(),
+    } else if (service.HasPersistedOriginPermission(extension_id, origin) ||
+               agents::prefs::IsOriginAlwaysAllowed(profile->GetPrefs(),
                                                     origin)) {
       permissions.allowed_origin_sources[origin] =
           agents::OriginPermissionSource::kUser;
@@ -785,13 +793,13 @@ void PopulateImplicitOriginSources(
 }
 
 // Applies `result` to `permissions` and merges back any tabs or origins from
-// `implicit_permissions` that are still granted in `existing` or still
-// implicitly authorized. `permissions.allowed_origins` must hold only the
-// prompted origins. Prompted tabs the user unchecked or downgraded stay that
-// way.
+// `implicit_permissions` that are still granted in `existing`, persisted in
+// memory, or still implicitly authorized. `permissions.allowed_origins` must
+// hold only the prompted origins. Prompted tabs the user unchecked or
+// downgraded stay that way.
 void ApplyApprovedPermissions(
     const Profile* profile,
-    const agents::AgentService& service,
+    agents::AgentService& service,
     const ExtensionId& extension_id,
     const agents::Agent::Conversation::Permissions& existing,
     const agents::Agent::Conversation::Permissions& implicit_permissions,
@@ -800,6 +808,8 @@ void ApplyApprovedPermissions(
   permissions.allowed_write_tabs = std::move(result.allowed_write_tabs);
   for (tabs::TabHandle tab : implicit_permissions.allowed_write_tabs) {
     if (IsTabAlreadyGranted(existing, tab, /*require_write=*/true) ||
+        service.HasPersistedTabPermission(extension_id, tab,
+                                          /*require_write=*/true) ||
         IsTabImplicitlyAuthorized(profile, service, extension_id, tab)) {
       permissions.allowed_write_tabs.insert(tab);
     }
@@ -813,6 +823,8 @@ void ApplyApprovedPermissions(
   for (tabs::TabHandle tab : implicit_permissions.allowed_read_tabs) {
     if (!permissions.allowed_write_tabs.contains(tab) &&
         (IsTabAlreadyGranted(existing, tab, /*require_write=*/false) ||
+         service.HasPersistedTabPermission(extension_id, tab,
+                                           /*require_write=*/false) ||
          IsTabImplicitlyAuthorized(profile, service, extension_id, tab))) {
       permissions.allowed_read_tabs.insert(tab);
     }
@@ -828,12 +840,32 @@ void ApplyApprovedPermissions(
           base::FindOrNull(existing.allowed_origin_sources, origin);
       permissions.allowed_origin_sources[origin] =
           tracked ? *tracked : agents::OriginPermissionSource::kUser;
-    } else if (agents::prefs::IsOriginAlwaysAllowed(profile->GetPrefs(),
+    } else if (service.HasPersistedOriginPermission(extension_id, origin) ||
+               agents::prefs::IsOriginAlwaysAllowed(profile->GetPrefs(),
                                                     origin)) {
       permissions.allowed_origins.insert(origin);
       permissions.allowed_origin_sources[origin] =
           agents::OriginPermissionSource::kUser;
     }
+  }
+}
+
+void RefreshCommittedPersistedPermissions(
+    agents::AgentService& service,
+    const ExtensionId& extension_id,
+    const agents::Agent::Conversation::Permissions& permissions) {
+  for (tabs::TabHandle tab : permissions.allowed_write_tabs) {
+    service.HasPersistedTabPermission(extension_id, tab, /*require_write=*/true,
+                                      /*refresh_ttl=*/true);
+  }
+  for (tabs::TabHandle tab : permissions.allowed_read_tabs) {
+    service.HasPersistedTabPermission(extension_id, tab,
+                                      /*require_write=*/false,
+                                      /*refresh_ttl=*/true);
+  }
+  for (const url::Origin& origin : permissions.allowed_origins) {
+    service.HasPersistedOriginPermission(extension_id, origin,
+                                         /*refresh_ttl=*/true);
   }
 }
 
@@ -1399,12 +1431,15 @@ ExtensionFunction::ResponseAction AgentStartTaskFunction::Run() {
                            context->service->GetAutoApprovePermissions(),
                            /*existing=*/{}, task->permissions);
   if (split.prompted.IsEmpty()) {
-    PopulateImplicitOriginSources(profile, /*existing=*/{}, task->permissions);
+    PopulateImplicitOriginSources(profile, *context->service, extension_id(),
+                                  /*existing=*/{}, task->permissions);
     if (!context->service->StartTask(extension_id(), context->conversation_id,
                                      std::move(*task))) {
       return RespondNow(
           Error(kTaskAlreadyActiveError, context->conversation_id));
     }
+    RefreshCommittedPersistedPermissions(*context->service, extension_id(),
+                                         split.implicit);
     return RespondNow(NoArguments());
   }
 
@@ -1433,6 +1468,10 @@ void AgentStartTaskFunction::OnPermissionDecision(
     Respond(Error(std::move(context.error())));
     return;
   }
+  agents::Agent::Conversation::Permissions user_granted;
+  user_granted.allowed_write_tabs = result.allowed_write_tabs;
+  user_granted.allowed_read_tabs = result.allowed_read_tabs;
+  user_granted.allowed_origins = task.permissions.allowed_origins;
   ApplyApprovedPermissions(Profile::FromBrowserContext(browser_context()),
                            *context->service, extension_id(), /*existing=*/{},
                            implicit_permissions, std::move(result),
@@ -1442,6 +1481,9 @@ void AgentStartTaskFunction::OnPermissionDecision(
     Respond(Error(kTaskAlreadyActiveError, context->conversation_id));
     return;
   }
+  context->service->RecordGrantedPermissions(extension_id(), user_granted);
+  RefreshCommittedPersistedPermissions(*context->service, extension_id(),
+                                       implicit_permissions);
   Respond(NoArguments());
 }
 
@@ -1490,13 +1532,16 @@ ExtensionFunction::ResponseAction AgentSetTaskPermissionsFunction::Run() {
       context->service->GetAutoApprovePermissions(),
       conversation->active_task->permissions, *permissions);
   if (split.prompted.IsEmpty()) {
-    PopulateImplicitOriginSources(
-        profile, conversation->active_task->permissions, *permissions);
+    PopulateImplicitOriginSources(profile, *context->service, extension_id(),
+                                  conversation->active_task->permissions,
+                                  *permissions);
     if (!context->service->UpdateTaskPermissions(extension_id(),
                                                  context->conversation_id,
                                                  std::move(*permissions))) {
       return RespondNow(Error(kNoActiveTaskError, context->conversation_id));
     }
+    RefreshCommittedPersistedPermissions(*context->service, extension_id(),
+                                         split.implicit);
     return RespondNow(NoArguments());
   }
 
@@ -1533,6 +1578,10 @@ void AgentSetTaskPermissionsFunction::OnPermissionDecision(
     Respond(Error(kNoActiveTaskError, context->conversation_id));
     return;
   }
+  agents::Agent::Conversation::Permissions user_granted;
+  user_granted.allowed_write_tabs = result.allowed_write_tabs;
+  user_granted.allowed_read_tabs = result.allowed_read_tabs;
+  user_granted.allowed_origins = permissions.allowed_origins;
   ApplyApprovedPermissions(
       Profile::FromBrowserContext(browser_context()), *context->service,
       extension_id(), conversation->active_task->permissions,
@@ -1542,6 +1591,9 @@ void AgentSetTaskPermissionsFunction::OnPermissionDecision(
     Respond(Error(kNoActiveTaskError, context->conversation_id));
     return;
   }
+  context->service->RecordGrantedPermissions(extension_id(), user_granted);
+  RefreshCommittedPersistedPermissions(*context->service, extension_id(),
+                                       implicit_permissions);
   Respond(NoArguments());
 }
 

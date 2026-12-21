@@ -16,6 +16,7 @@
 #include "base/check.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
+#include "base/containers/lru_cache.h"
 #include "base/containers/map_util.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -464,8 +465,15 @@ AgentService::AgentService(content::BrowserContext* context)
     : context_(context) {
   extensions::ExtensionRegistry* registry =
       extensions::ExtensionRegistry::Get(context_);
-#if !BUILDFLAG(IS_ANDROID)
   Profile* profile = Profile::FromBrowserContext(context_);
+  if (profile && profile->GetPrefs()) {
+    pref_change_registrar_.Init(profile->GetPrefs());
+    pref_change_registrar_.Add(
+        prefs::kAgentsAlwaysDisallowedOrigins,
+        base::BindRepeating(&AgentService::OnAlwaysDisallowedOriginsChanged,
+                            base::Unretained(this)));
+  }
+#if !BUILDFLAG(IS_ANDROID)
   tab_group_coordinator_ = std::make_unique<AgentTabGroupCoordinator>(profile);
   pane_manager_ = std::make_unique<AgentPaneManager>(
       profile,
@@ -768,10 +776,168 @@ bool AgentService::GrantTaskOriginPermission(
     it->second = granted_by;
     source_changed = true;
   }
+  if (granted_by == OriginPermissionSource::kUser) {
+    Agent::Conversation::Permissions user_origin;
+    user_origin.allowed_origins.insert(origin);
+    RecordGrantedPermissions(extension_id, user_origin);
+  }
   if (inserted || source_changed) {
     observers_.Notify(&Observer::OnAgentsChanged);
   }
   return true;
+}
+
+AgentService::PersistedAgentPermissions::PersistedAgentPermissions()
+    : tabs(kMaxPersistedTabsPerAgent), origins(kMaxPersistedOriginsPerAgent) {}
+AgentService::PersistedAgentPermissions::PersistedAgentPermissions(
+    PersistedAgentPermissions&&) noexcept = default;
+AgentService::PersistedAgentPermissions&
+AgentService::PersistedAgentPermissions::operator=(
+    PersistedAgentPermissions&&) noexcept = default;
+AgentService::PersistedAgentPermissions::~PersistedAgentPermissions() = default;
+
+void AgentService::RecordGrantedPermissions(
+    const extensions::ExtensionId& extension_id,
+    const Agent::Conversation::Permissions& permissions) {
+  if (!GetAgent(extension_id)) {
+    return;
+  }
+  const base::Time now = base::Time::Now();
+  const base::Time expires_at = now + kPersistedPermissionLifetime;
+
+  PersistedAgentPermissions* persisted = nullptr;
+  auto ensure_persisted = [&]() -> PersistedAgentPermissions& {
+    if (!persisted) {
+      persisted = &persisted_permissions_[extension_id];
+    }
+    return *persisted;
+  };
+
+  bool tabs_changed = false;
+  for (tabs::TabHandle tab : permissions.allowed_write_tabs) {
+    if (tab.Get()) {
+      ensure_persisted().tabs.Put(
+          tab,
+          PersistedTabGrant{.allow_write = true, .expires_at = expires_at});
+      tabs_changed = true;
+    }
+  }
+  for (tabs::TabHandle tab : permissions.allowed_read_tabs) {
+    if (!tab.Get()) {
+      continue;
+    }
+    auto& tabs_cache = ensure_persisted().tabs;
+    auto it = tabs_cache.Get(tab);
+    if (it != tabs_cache.end() && it->second.expires_at > now &&
+        it->second.allow_write) {
+      it->second.expires_at = expires_at;
+    } else {
+      tabs_cache.Put(tab, PersistedTabGrant{.allow_write = false,
+                                            .expires_at = expires_at});
+    }
+    tabs_changed = true;
+  }
+  if (!permissions.allowed_origins.empty()) {
+    const Profile* profile = Profile::FromBrowserContext(context_);
+    const PrefService* prefs = profile ? profile->GetPrefs() : nullptr;
+    for (const url::Origin& origin : permissions.allowed_origins) {
+      if (!origin.opaque() &&
+          (origin.scheme() == url::kHttpScheme ||
+           origin.scheme() == url::kHttpsScheme) &&
+          !prefs::IsOriginAlwaysDisallowed(prefs, origin)) {
+        ensure_persisted().origins.Put(origin, expires_at);
+      }
+    }
+  }
+  if (tabs_changed) {
+    SyncPersistedTabSubscriptions();
+  }
+}
+
+bool AgentService::HasPersistedTabPermission(
+    const extensions::ExtensionId& extension_id,
+    tabs::TabHandle tab,
+    bool require_write,
+    bool refresh_ttl) {
+  auto agent_it = persisted_permissions_.find(extension_id);
+  if (agent_it == persisted_permissions_.end()) {
+    return false;
+  }
+  auto& cache = agent_it->second.tabs;
+  auto it = cache.Peek(tab);
+  if (it == cache.end()) {
+    return false;
+  }
+  const base::Time now = base::Time::Now();
+  if (tab.Get() == nullptr || it->second.expires_at <= now) {
+    if (refresh_ttl) {
+      cache.Erase(it);
+      if (cache.empty() && agent_it->second.origins.empty()) {
+        persisted_permissions_.erase(agent_it);
+      }
+      SyncPersistedTabSubscriptions();
+    }
+    return false;
+  }
+  if (require_write && !it->second.allow_write) {
+    return false;
+  }
+  if (refresh_ttl) {
+    // Touch LRU recency and extend the sliding lifetime on commit.
+    auto touched = cache.Get(tab);
+    touched->second.expires_at = now + kPersistedPermissionLifetime;
+  }
+  return true;
+}
+
+bool AgentService::HasPersistedOriginPermission(
+    const extensions::ExtensionId& extension_id,
+    const url::Origin& origin,
+    bool refresh_ttl) {
+  auto agent_it = persisted_permissions_.find(extension_id);
+  if (agent_it == persisted_permissions_.end()) {
+    return false;
+  }
+  auto& cache = agent_it->second.origins;
+  auto it = cache.Peek(origin);
+  if (it == cache.end()) {
+    return false;
+  }
+  const Profile* profile = Profile::FromBrowserContext(context_);
+  const PrefService* prefs = profile ? profile->GetPrefs() : nullptr;
+  const base::Time now = base::Time::Now();
+  if (it->second <= now || prefs::IsOriginAlwaysDisallowed(prefs, origin)) {
+    if (refresh_ttl) {
+      cache.Erase(it);
+      if (cache.empty() && agent_it->second.tabs.empty()) {
+        persisted_permissions_.erase(agent_it);
+      }
+    }
+    return false;
+  }
+  if (refresh_ttl) {
+    // Touch LRU recency and extend the sliding lifetime on commit.
+    auto touched = cache.Get(origin);
+    touched->second = now + kPersistedPermissionLifetime;
+  }
+  return true;
+}
+
+void AgentService::RevokePersistedTabPermission(
+    const extensions::ExtensionId& extension_id,
+    tabs::TabHandle tab) {
+  auto agent_it = persisted_permissions_.find(extension_id);
+  if (agent_it == persisted_permissions_.end()) {
+    return;
+  }
+  auto it = agent_it->second.tabs.Peek(tab);
+  if (it != agent_it->second.tabs.end()) {
+    agent_it->second.tabs.Erase(it);
+    if (agent_it->second.tabs.empty() && agent_it->second.origins.empty()) {
+      persisted_permissions_.erase(agent_it);
+    }
+    SyncPersistedTabSubscriptions();
+  }
 }
 
 std::optional<std::vector<AllowedOriginEntry>>
@@ -1783,6 +1949,8 @@ void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
                 [this](const auto& entry) { return !GetAgent(entry.first); });
   base::EraseIf(agent_created_tabs_,
                 [this](const auto& entry) { return !GetAgent(entry.first); });
+  base::EraseIf(persisted_permissions_,
+                [this](const auto& entry) { return !GetAgent(entry.first); });
   PruneAgentCreatedTabObservers();
   for (const Agent& agent : agents_) {
     if (!permissions_managers_.contains(agent.extension_id)) {
@@ -1792,6 +1960,7 @@ void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
   }
   PrunePausedActuationTabs();
   SyncDoneTabSubscriptions();
+  SyncPersistedTabSubscriptions();
 #if !BUILDFLAG(IS_ANDROID)
   if (pane_manager_) {
     base::flat_set<extensions::ExtensionId> stale_agent_ids;
@@ -1994,6 +2163,90 @@ void AgentService::OnDoneTabWillDetach(
   }
 }
 
+void AgentService::SyncPersistedTabSubscriptions() {
+  base::flat_set<tabs::TabHandle> live_persisted_tabs;
+  for (auto agent_it = persisted_permissions_.begin();
+       agent_it != persisted_permissions_.end();) {
+    auto& persisted = agent_it->second;
+    for (auto it = persisted.tabs.begin(); it != persisted.tabs.end();) {
+      if (it->first.Get() == nullptr) {
+        it = persisted.tabs.Erase(it);
+      } else {
+        live_persisted_tabs.insert(it->first);
+        ++it;
+      }
+    }
+    if (persisted.tabs.empty() && persisted.origins.empty()) {
+      agent_it = persisted_permissions_.erase(agent_it);
+    } else {
+      ++agent_it;
+    }
+  }
+  base::EraseIf(persisted_tab_subscriptions_, [&](const auto& entry) {
+    return !live_persisted_tabs.contains(entry.first);
+  });
+  for (tabs::TabHandle tab : live_persisted_tabs) {
+    if (persisted_tab_subscriptions_.contains(tab)) {
+      continue;
+    }
+    tabs::TabInterface* live_tab = tab.Get();
+    if (!live_tab) {
+      continue;
+    }
+    persisted_tab_subscriptions_.emplace(
+        tab, live_tab->RegisterWillDetach(
+                 base::BindRepeating(&AgentService::OnPersistedTabWillDetach,
+                                     base::Unretained(this), tab)));
+  }
+}
+
+void AgentService::OnPersistedTabWillDetach(
+    tabs::TabHandle tab,
+    tabs::TabInterface* tab_ptr,
+    tabs::TabInterface::DetachReason reason) {
+  if (reason != tabs::TabInterface::DetachReason::kDelete) {
+    return;
+  }
+  for (auto agent_it = persisted_permissions_.begin();
+       agent_it != persisted_permissions_.end();) {
+    auto it = agent_it->second.tabs.Peek(tab);
+    if (it != agent_it->second.tabs.end()) {
+      agent_it->second.tabs.Erase(it);
+    }
+    if (agent_it->second.tabs.empty() && agent_it->second.origins.empty()) {
+      agent_it = persisted_permissions_.erase(agent_it);
+    } else {
+      ++agent_it;
+    }
+  }
+  persisted_tab_subscriptions_.erase(tab);
+}
+
+void AgentService::OnAlwaysDisallowedOriginsChanged() {
+  const Profile* profile = Profile::FromBrowserContext(context_);
+  const PrefService* prefs = profile ? profile->GetPrefs() : nullptr;
+  const std::vector<url::Origin> disallowed =
+      prefs::GetAlwaysDisallowedOrigins(prefs);
+  if (disallowed.empty()) {
+    return;
+  }
+  for (auto agent_it = persisted_permissions_.begin();
+       agent_it != persisted_permissions_.end();) {
+    auto& persisted = agent_it->second;
+    for (const url::Origin& origin : disallowed) {
+      auto it = persisted.origins.Peek(origin);
+      if (it != persisted.origins.end()) {
+        persisted.origins.Erase(it);
+      }
+    }
+    if (persisted.tabs.empty() && persisted.origins.empty()) {
+      agent_it = persisted_permissions_.erase(agent_it);
+    } else {
+      ++agent_it;
+    }
+  }
+}
+
 #if !BUILDFLAG(IS_ANDROID)
 void AgentService::SyncConversationTabGroup(
     const extensions::ExtensionId& extension_id,
@@ -2069,6 +2322,7 @@ void AgentService::SyncReplacedConversationsTabGroups(
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 void AgentService::Shutdown() {
+  pref_change_registrar_.Reset();
   registry_observation_.Reset();
   weak_ptr_factory_.InvalidateWeakPtrs();
   auto pending_reviews = std::move(pending_navigation_reviews_);
@@ -2094,6 +2348,8 @@ void AgentService::Shutdown() {
   agent_created_tab_observers_.clear();
   agent_created_tabs_.clear();
   done_tab_subscriptions_.clear();
+  persisted_tab_subscriptions_.clear();
+  persisted_permissions_.clear();
   paused_actuation_tabs_.clear();
   enterprise_policy_allowed_origins_.clear();
   chrome_navigation_policy_callback_.Reset();
@@ -2126,9 +2382,11 @@ void AgentService::OnExtensionUnloaded(
       }) > 0) {
     permissions_managers_.erase(extension->id());
     agent_created_tabs_.erase(extension->id());
+    persisted_permissions_.erase(extension->id());
     PruneAgentCreatedTabObservers();
     PrunePausedActuationTabs();
     SyncDoneTabSubscriptions();
+    SyncPersistedTabSubscriptions();
 #if !BUILDFLAG(IS_ANDROID)
     if (pane_manager_) {
       pane_manager_->RemovePanesForAgent(extension->id());

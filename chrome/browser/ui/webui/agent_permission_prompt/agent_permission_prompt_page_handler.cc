@@ -171,6 +171,7 @@ bool ApplyApprovedPermissionsToAgentService(
 
   agents::Agent::Conversation::Permissions merged =
       conv_it->active_task->permissions;
+  agents::Agent::Conversation::Permissions newly_approved;
 
   for (int32_t tab_id : request.actuate_tab_ids) {
     if (approved_actuate_ids.contains(tab_id)) {
@@ -178,6 +179,7 @@ bool ApplyApprovedPermissionsToAgentService(
               ResolveTabHandle(profile, *extension, tab_id)) {
         merged.allowed_write_tabs.insert(*handle);
         merged.allowed_read_tabs.erase(*handle);
+        newly_approved.allowed_write_tabs.insert(*handle);
       }
     } else if (approved_read_ids.contains(tab_id)) {
       if (std::optional<tabs::TabHandle> handle =
@@ -185,6 +187,7 @@ bool ApplyApprovedPermissionsToAgentService(
         if (!merged.allowed_write_tabs.contains(*handle)) {
           merged.allowed_read_tabs.insert(*handle);
         }
+        newly_approved.allowed_read_tabs.insert(*handle);
       }
     }
   }
@@ -198,6 +201,7 @@ bool ApplyApprovedPermissionsToAgentService(
       if (!merged.allowed_write_tabs.contains(*handle)) {
         merged.allowed_read_tabs.insert(*handle);
       }
+      newly_approved.allowed_read_tabs.insert(*handle);
     }
   }
 
@@ -206,14 +210,19 @@ bool ApplyApprovedPermissionsToAgentService(
   for (const url::Origin& origin : request.origins) {
     if (approved_origins.contains(origin.Serialize())) {
       merged.allowed_origins.insert(origin);
+      newly_approved.allowed_origins.insert(origin);
     }
   }
 
   // Copy `conversation_id` by value in case observers re-entrantly mutate
   // `ChromePermissionPromptState`.
   std::string conversation_id = request.conversation_id;
-  return agent_service->UpdateTaskPermissions(extension_id, conversation_id,
-                                              std::move(merged));
+  if (!agent_service->UpdateTaskPermissions(extension_id, conversation_id,
+                                            std::move(merged))) {
+    return false;
+  }
+  agent_service->RecordGrantedPermissions(extension_id, newly_approved);
+  return true;
 }
 
 }  // namespace

@@ -25,6 +25,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/bind.h"
@@ -3634,6 +3635,173 @@ TEST_F(AgentServiceTest, StartAndStopTaskSyncPaneCaptureProtection) {
   ASSERT_TRUE(pane_manager->ClosePane(id, pane->pane_id).has_value());
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
+
+TEST(AgentServicePersistedPermissionsTest, LruEvictionAndSlidingTtl) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kAgents, extensions_features::kApiAgent}, {});
+  extensions::ScopedCurrentChannel current_channel(
+      version_info::Channel::STABLE);
+  content::BrowserTaskEnvironment task_environment(
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+  TestingProfile profile;
+
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile);
+  ASSERT_NE(nullptr, service);
+  scoped_refptr<const extensions::Extension> extension =
+      extensions::ExtensionBuilder("Cache Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  auto* registry = extensions::ExtensionRegistry::Get(&profile);
+  registry->AddEnabled(extension);
+  registry->TriggerOnLoaded(extension.get());
+  const extensions::ExtensionId& id = extension->id();
+
+  // Fill the origin cache to capacity, then touch origin 0 so origin 1 becomes
+  // the least-recently-used entry and gets evicted when one more is inserted.
+  const auto make_origin = [](size_t i) {
+    return url::Origin::Create(
+        GURL("https://site" + base::NumberToString(i) + ".example"));
+  };
+  for (size_t i = 0; i < AgentService::kMaxPersistedOriginsPerAgent; ++i) {
+    Agent::Conversation::Permissions perms;
+    perms.allowed_origins.insert(make_origin(i));
+    service->RecordGrantedPermissions(id, perms);
+  }
+  // Read-only lookup does not touch LRU recency, while a refreshing lookup
+  // moves origin 0 to most-recently-used so origin 1 is evicted on overflow.
+  EXPECT_TRUE(service->HasPersistedOriginPermission(id, make_origin(1),
+                                                    /*refresh_ttl=*/false));
+  EXPECT_TRUE(service->HasPersistedOriginPermission(id, make_origin(0),
+                                                    /*refresh_ttl=*/true));
+
+  Agent::Conversation::Permissions overflow;
+  overflow.allowed_origins.insert(
+      make_origin(AgentService::kMaxPersistedOriginsPerAgent));
+  service->RecordGrantedPermissions(id, overflow);
+
+  EXPECT_TRUE(service->HasPersistedOriginPermission(id, make_origin(0)));
+  EXPECT_FALSE(service->HasPersistedOriginPermission(id, make_origin(1)));
+  EXPECT_TRUE(service->HasPersistedOriginPermission(
+      id, make_origin(AgentService::kMaxPersistedOriginsPerAgent)));
+
+  // Sliding TTL: a read-only lookup (as used by queryTaskPermissions()) does
+  // not extend origin 2's lifetime, whereas a refreshing lookup (on task
+  // commit) extends origin 0's lifetime.
+  task_environment.FastForwardBy(AgentService::kPersistedPermissionLifetime -
+                                 base::Minutes(1));
+  EXPECT_TRUE(service->HasPersistedOriginPermission(id, make_origin(2),
+                                                    /*refresh_ttl=*/false));
+  EXPECT_TRUE(service->HasPersistedOriginPermission(id, make_origin(0),
+                                                    /*refresh_ttl=*/true));
+
+  task_environment.FastForwardBy(base::Minutes(2));
+  EXPECT_TRUE(service->HasPersistedOriginPermission(id, make_origin(0)));
+  EXPECT_FALSE(service->HasPersistedOriginPermission(id, make_origin(2)));
+
+  // After another full lifetime without rechecks, origin 0 also expires.
+  task_environment.FastForwardBy(AgentService::kPersistedPermissionLifetime);
+  EXPECT_FALSE(service->HasPersistedOriginPermission(id, make_origin(0)));
+
+  // Always-disallowed origins are eagerly evicted when the pref changes (even
+  // with no intervening lookup) and are not recorded while disallowed.
+  const url::Origin disallowed_origin =
+      url::Origin::Create(GURL("https://blocked.example"));
+  {
+    Agent::Conversation::Permissions perms;
+    perms.allowed_origins.insert(disallowed_origin);
+    service->RecordGrantedPermissions(id, perms);
+  }
+  EXPECT_TRUE(service->HasPersistedOriginPermission(id, disallowed_origin));
+  ASSERT_TRUE(
+      prefs::AddAlwaysDisallowedOrigin(profile.GetPrefs(), disallowed_origin));
+  // Recording while disallowed is ignored.
+  {
+    Agent::Conversation::Permissions perms;
+    perms.allowed_origins.insert(disallowed_origin);
+    service->RecordGrantedPermissions(id, perms);
+  }
+  prefs::RemoveAlwaysDisallowedOrigin(profile.GetPrefs(), disallowed_origin);
+  EXPECT_FALSE(service->HasPersistedOriginPermission(id, disallowed_origin));
+}
+
+TEST(AgentServicePersistedPermissionsTest, TabPrecedenceRevokeAndUnload) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kAgents, extensions_features::kApiAgent}, {});
+  extensions::ScopedCurrentChannel current_channel(
+      version_info::Channel::STABLE);
+  content::BrowserTaskEnvironment task_environment(
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+  TestingProfile profile;
+
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile);
+  ASSERT_NE(nullptr, service);
+  scoped_refptr<const extensions::Extension> extension =
+      extensions::ExtensionBuilder("Tab Cache Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  auto* registry = extensions::ExtensionRegistry::Get(&profile);
+  registry->AddEnabled(extension);
+  registry->TriggerOnLoaded(extension.get());
+  const extensions::ExtensionId& id = extension->id();
+
+  tabs::MockTabInterface read_tab;
+  tabs::MockTabInterface write_tab;
+  ON_CALL(read_tab, RegisterWillDetach(testing::_))
+      .WillByDefault([](tabs::TabInterface::WillDetach) {
+        return base::CallbackListSubscription();
+      });
+  ON_CALL(write_tab, RegisterWillDetach(testing::_))
+      .WillByDefault([](tabs::TabInterface::WillDetach) {
+        return base::CallbackListSubscription();
+      });
+  const tabs::TabHandle read_handle = read_tab.GetHandle();
+  const tabs::TabHandle write_handle = write_tab.GetHandle();
+  const url::Origin origin = url::Origin::Create(GURL("https://a.example"));
+
+  // Read grant satisfies read only; write grant satisfies both read and write.
+  {
+    Agent::Conversation::Permissions perms;
+    perms.allowed_read_tabs.insert(read_handle);
+    perms.allowed_write_tabs.insert(write_handle);
+    perms.allowed_origins.insert(origin);
+    service->RecordGrantedPermissions(id, perms);
+  }
+  EXPECT_TRUE(service->HasPersistedTabPermission(id, read_handle,
+                                                 /*require_write=*/false));
+  EXPECT_FALSE(service->HasPersistedTabPermission(id, read_handle,
+                                                  /*require_write=*/true));
+  EXPECT_TRUE(service->HasPersistedTabPermission(id, write_handle,
+                                                 /*require_write=*/false));
+  EXPECT_TRUE(service->HasPersistedTabPermission(id, write_handle,
+                                                 /*require_write=*/true));
+
+  // A new read grant does not downgrade an unexpired write grant.
+  {
+    Agent::Conversation::Permissions perms;
+    perms.allowed_read_tabs.insert(write_handle);
+    service->RecordGrantedPermissions(id, perms);
+  }
+  EXPECT_TRUE(service->HasPersistedTabPermission(id, write_handle,
+                                                 /*require_write=*/true));
+
+  // RevokePersistedTabPermission() clears only the revoked tab.
+  service->RevokePersistedTabPermission(id, write_handle);
+  EXPECT_FALSE(service->HasPersistedTabPermission(id, write_handle,
+                                                  /*require_write=*/false));
+  EXPECT_TRUE(service->HasPersistedTabPermission(id, read_handle,
+                                                 /*require_write=*/false));
+  EXPECT_TRUE(service->HasPersistedOriginPermission(id, origin));
+
+  // Unloading the extension clears all remaining persisted grants.
+  registry->RemoveEnabled(id);
+  registry->TriggerOnUnloaded(extension.get(),
+                              extensions::UnloadedExtensionReason::DISABLE);
+  EXPECT_FALSE(service->HasPersistedTabPermission(id, read_handle,
+                                                  /*require_write=*/false));
+  EXPECT_FALSE(service->HasPersistedOriginPermission(id, origin));
+}
 
 }  // namespace
 }  // namespace agents

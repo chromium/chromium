@@ -1273,6 +1273,91 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, QueryTaskPermissions) {
        .origins = {"https://example.com"}});
 }
 
+// Tests that user-granted permissions persisted in memory survive `stopTask()`
+// across tasks and conversations for the same agent, and per-tab grants are
+// cleared when the tab closes.
+IN_PROC_BROWSER_TEST_F(AgentApiTest,
+                       PersistedPermissionsSurviveStopTaskUntilTabCloses) {
+  const Extension* extension = LoadAgentExtension();
+  ASSERT_TRUE(extension);
+
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
+    {id: 'c1', title: 'First', status: 'ongoing', lastActivityTime: 1000},
+    {id: 'c2', title: 'Second', status: 'ongoing', lastActivityTime: 2000}
+  ])"));
+
+  TabInfo tab1 = GetTabInfo(GetActiveWebContents());
+  TabInfo tab2 = OpenTab();
+
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+  service->SetAutoApprovePermissions(false);
+
+  // Record user-granted permissions on tab1 (read), tab2 (write), and an
+  // origin.
+  Agent::Conversation::Permissions granted;
+  granted.allowed_read_tabs.insert(tab1.handle);
+  granted.allowed_write_tabs.insert(tab2.handle);
+  granted.allowed_origins.insert(
+      url::Origin::Create(GURL("https://example.com")));
+  service->RecordGrantedPermissions(extension->id(), granted);
+
+  // Starting a task with those permissions succeeds without prompting even when
+  // auto-approve is disabled.
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "startTask",
+                                    base::StringPrintf(R"('c1', {
+                                title: 'Turn 1',
+                                permissions: {
+                                  allowedReadTabs: [%d],
+                                  allowedWriteTabs: [%d],
+                                  allowedOrigins: ['https://example.com']
+                                }
+                              })",
+                                                       tab1.id, tab2.id)));
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "stopTask", "'c1'"));
+
+  // After stopTask(), queryTaskPermissions() on both c1 and c2 still reports
+  // the persisted permissions as granted, while a new origin is notGranted.
+  ExpectQueryTaskPermissionsResult(
+      CallAgentFunctionForResult(extension->id(), "queryTaskPermissions",
+                                 base::StringPrintf(R"('c1', {
+            allowedReadTabs: [%d],
+            allowedWriteTabs: [%d],
+            allowedOrigins: ['https://example.com', 'https://example.org']
+          })",
+                                                    tab1.id, tab2.id)),
+      /*expected_granted=*/
+      {.read_tabs = {tab1.id},
+       .write_tabs = {tab2.id},
+       .origins = {"https://example.com"}},
+      /*expected_not_granted=*/
+      {.origins = {"https://example.org"}});
+
+  ExpectQueryTaskPermissionsResult(
+      CallAgentFunctionForResult(extension->id(), "queryTaskPermissions",
+                                 base::StringPrintf(R"('c2', {
+            allowedReadTabs: [%d],
+            allowedWriteTabs: [%d],
+            allowedOrigins: ['https://example.com']
+          })",
+                                                    tab1.id, tab2.id)),
+      /*expected_granted=*/
+      {.read_tabs = {tab1.id},
+       .write_tabs = {tab2.id},
+       .origins = {"https://example.com"}},
+      /*expected_not_granted=*/{});
+
+  // Closing tab2 prunes its persisted grant while keeping tab1 and the origin.
+  ASSERT_NE(nullptr, tab2.handle.Get());
+  tab2.handle.Get()->Close();
+  EXPECT_TRUE(service->HasPersistedTabPermission(extension->id(), tab1.handle,
+                                                 /*require_write=*/false));
+  EXPECT_FALSE(service->HasPersistedTabPermission(extension->id(), tab2.handle,
+                                                  /*require_write=*/true));
+  EXPECT_TRUE(service->HasPersistedOriginPermission(
+      extension->id(), url::Origin::Create(GURL("https://example.com"))));
+}
+
 // Tests that `chrome.agent.queryTaskPermissions()` rejects invalid input and
 // unknown conversations.
 IN_PROC_BROWSER_TEST_F(AgentApiTest, QueryTaskPermissionsRejectsInvalidInput) {

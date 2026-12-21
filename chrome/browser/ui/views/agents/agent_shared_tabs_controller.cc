@@ -174,6 +174,7 @@ void RevokeSharedTab(AgentService& agent_service,
                      extensions::ExtensionId extension_id,
                      const AgentSharedTabEntry& entry) {
   agent_service.ClearAgentCreatedTabForAgent(extension_id, entry.tab);
+  agent_service.RevokePersistedTabPermission(extension_id, entry.tab);
   for (const std::string& conversation_id : entry.conversation_ids) {
     const Agent* agent = agent_service.GetAgent(extension_id);
     if (!agent) {

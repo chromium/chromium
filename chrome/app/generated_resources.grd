@@ -9252,7 +9252,7 @@ Keep your key file in a safe place. You will need it to create new versions of y
           Sites the agent can open
         </message>
         <message name="IDS_AGENTS_TASK_PERMISSION_FOOTNOTE" desc="Placeholder note at the bottom of the agent task permission dialog explaining the scope of the access." translateable="false">
-          New tabs that the agent opens are also allowed. Access ends when the task stops.
+          New tabs that the agent opens are also allowed. Access ends after 16 hours of inactivity.
         </message>
         <message name="IDS_AGENTS_TASK_PERMISSION_ALLOW" desc="Placeholder label of the button that lets the agent start the task in the agent task permission dialog." translateable="false">
           Allow
