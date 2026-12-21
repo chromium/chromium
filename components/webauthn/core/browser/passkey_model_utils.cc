@@ -34,6 +34,7 @@
 #include "crypto/kdf.h"
 #include "crypto/keypair.h"
 #include "crypto/random.h"
+#include "crypto/secure_util.h"
 #include "crypto/sign.h"
 #include "device/fido/attestation_object.h"
 #include "device/fido/attestation_statement.h"
@@ -439,12 +440,14 @@ bool DecryptWebauthnCredentialSpecificsData(
               &security_domain_msg)) {
         return false;
       }
+      std::array<uint8_t, kEncryptionSecretSize> device_auth_secret =
+          DeriveDeviceAuthorizationEncryptionSecret(device_authorization_key);
       base::expected<std::vector<uint8_t>, AesGcmDecryptionError> decrypted =
           DecryptAesGcm(
-              DeriveDeviceAuthorizationEncryptionSecret(
-                  device_authorization_key),
+              device_auth_secret,
               security_domain_msg.device_authorization_encrypted(),
               kAadWebauthnCredentialSpecificsDeviceAuthorizationEncrypted);
+      crypto::SecureZeroBuffer(device_auth_secret);
       if (!decrypted.has_value()) {
         DVLOG(1) << "SecurityDomainEncrypted.device_authorization_encrypted "
                  << ToString(decrypted.error());
@@ -532,12 +535,14 @@ bool EncryptWebauthnCredentialSpecificsData(
     }
     sync_pb::WebauthnCredentialSpecifics_SecurityDomainEncrypted
         security_domain_msg;
+    std::array<uint8_t, kEncryptionSecretSize> device_auth_secret =
+        DeriveDeviceAuthorizationEncryptionSecret(
+            base::as_byte_span(device_authorization_key->key()));
     *security_domain_msg.mutable_device_authorization_encrypted() =
         EncryptAesGcm(
-            DeriveDeviceAuthorizationEncryptionSecret(
-                base::as_byte_span(device_authorization_key->key())),
-            plaintext,
+            device_auth_secret, plaintext,
             kAadWebauthnCredentialSpecificsDeviceAuthorizationEncrypted);
+    crypto::SecureZeroBuffer(device_auth_secret);
     std::string security_domain_plaintext;
     if (!security_domain_msg.SerializeToString(&security_domain_plaintext)) {
       return false;

@@ -4,10 +4,13 @@
 
 #include "components/webauthn/core/browser/device_authorization/device_authorization_keys_fetcher.h"
 
+#include <string>
 #include <utility>
 
 #include "base/check.h"
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/types/expected.h"
 #include "components/endpoint_fetcher/endpoint_fetcher.h"
 #include "components/signin/public/base/consent_level.h"
@@ -17,6 +20,7 @@
 #include "components/webauthn/core/browser/device_authorization/device_authorization_metrics.h"
 #include "components/webauthn/core/browser/device_authorization/device_authorization_switches.h"
 #include "components/webauthn/core/browser/device_authorization/proto/device_authorization_key.pb.h"
+#include "crypto/secure_util.h"
 #include "net/base/net_errors.h"
 #include "net/http/http_status_code.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
@@ -24,6 +28,21 @@
 #include "url/gurl.h"
 
 namespace webauthn {
+namespace {
+
+void ZeroResponseKeys(sync_pb::GetDeviceAuthorizationKeyResponse& response) {
+  if (!response.has_device_authorization_keys()) {
+    return;
+  }
+  for (auto& key :
+       *response.mutable_device_authorization_keys()->mutable_keys()) {
+    if (key.has_key()) {
+      crypto::SecureZeroBuffer(base::as_writable_byte_span(*key.mutable_key()));
+    }
+  }
+}
+
+}  // namespace
 
 DeviceAuthorizationKeysFetcher::DeviceAuthorizationKeysFetcher(
     version_info::Channel channel)
@@ -125,6 +144,12 @@ void DeviceAuthorizationKeysFetcher::OnFetchCompleted(
     return;
   }
 
+  base::ScopedClosureRunner zero_response(base::BindOnce(
+      [](std::string* buffer) {
+        crypto::SecureZeroBuffer(base::as_writable_byte_span(*buffer));
+      },
+      base::Unretained(&response->response)));
+
   if (response->http_status_code > 0 &&
       response->http_status_code != net::HTTP_OK) {
     RecordDeviceAuthorizationFetchResult(
@@ -142,6 +167,7 @@ void DeviceAuthorizationKeysFetcher::OnFetchCompleted(
 
   sync_pb::GetDeviceAuthorizationKeyResponse response_proto;
   if (!response_proto.ParseFromString(response->response)) {
+    ZeroResponseKeys(response_proto);
     RecordDeviceAuthorizationFetchResult(
         DeviceAuthorizationFetchResultForUMA::kProtoParseError);
     std::move(callback).Run(base::unexpected(Error::kProtoParseError));

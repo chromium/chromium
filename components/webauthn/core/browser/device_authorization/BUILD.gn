@@ -26,6 +26,7 @@ source_set("device_authorization") {
     "//components/sync/base",
     "//components/version_info",
     "//components/webauthn/core/browser:passkey_model",
+    "//crypto",
     "//google_apis",
     "//net",
     "//net/traffic_annotation",
