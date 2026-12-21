@@ -287,12 +287,13 @@ bool CompareValue(T actual_value, T query_value, MediaQueryOperator op) {
   return false;
 }
 
-bool CompareDoubleValue(double actual_value,
-                        double query_value,
-                        MediaQueryOperator op) {
-  if (query_value < 0) {
-    return HandleNegativeMediaFeatureValue(op);
-  }
+namespace {
+
+// Like CompareDoubleValue(), but without the "false in the negative range"
+// rule, which only applies to media features.
+bool CompareDoubleValueAllowNegative(double actual_value,
+                                     double query_value,
+                                     MediaQueryOperator op) {
   const double precision = LayoutUnit::Epsilon();
   switch (op) {
     case MediaQueryOperator::kGe:
@@ -309,6 +310,17 @@ bool CompareDoubleValue(double actual_value,
   }
   return false;
 }
+
+bool CompareDoubleValue(double actual_value,
+                        double query_value,
+                        MediaQueryOperator op) {
+  if (query_value < 0) {
+    return HandleNegativeMediaFeatureValue(op);
+  }
+  return CompareDoubleValueAllowNegative(actual_value, query_value, op);
+}
+
+}  // namespace
 
 static bool CompareAspectRatioValue(const MediaQueryExpValue& value,
                                     int width,
@@ -2000,8 +2012,9 @@ KleeneValue MediaQueryEvaluator::EvalStyleRange(const CSSValue& reference_value,
     op = ReverseOperator(op);
   }
 
-  return CompareDoubleValue(reference_numeric->DoubleValue(),
-                            query_numeric->DoubleValue(), op)
+  // Unlike media features, the values in style() ranges can be negative.
+  return CompareDoubleValueAllowNegative(reference_numeric->DoubleValue(),
+                                         query_numeric->DoubleValue(), op)
              ? KleeneValue::kTrue
              : KleeneValue::kFalse;
 }
