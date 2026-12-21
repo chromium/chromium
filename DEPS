@@ -449,7 +449,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling feed
   # and whatever else without interference from each other.
-  'dawn_revision': '45d53cb34e14eef0dee51acaf935c7b389df2a85',
+  'dawn_revision': '61579ca3009d3c62dfb5f9b737c8d69f7c7ff608',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling feed
   # and whatever else without interference from each other.
