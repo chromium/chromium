@@ -26,6 +26,7 @@ rust_static_library("ift_patcher_rs") {
     cpp_namespace = "ift_patcher_rs"
   }
   deps = [
+    "//base:safe_conversions",
     "//third_party/rust/incremental_font_transfer/v0_11:lib",
     "//third_party/rust/log/v0_4:lib",
     "//third_party/rust/read_fonts/v0_47:lib",

@@ -4,6 +4,10 @@
 
 // Exported as "third_party/blink/renderer/platform/fonts/ift_patcher_rs.h"
 
+chromium::import! {
+    "//base:safe_conversions";
+}
+
 use incremental_font_transfer::font_patch::PatchingError;
 use incremental_font_transfer::patch_group::{PatchGroup, UrlStatus};
 use incremental_font_transfer::patchmap::{
@@ -12,6 +16,7 @@ use incremental_font_transfer::patchmap::{
 use log::warn;
 use read_fonts::types::{Fixed, Tag};
 use read_fonts::{FontRef, TableProvider};
+use safe_conversions::IntCast;
 use std::collections::{HashMap, HashSet};
 
 /// Status code returned when applying patches to an Incremental Font
@@ -203,7 +208,9 @@ impl IftPatcher {
             self.patch_limit_exceeded = true;
             return Vec::new();
         };
-        self.requested_patch_count = requested as u32;
+        // Can't panic: the filter above caps `requested` at the `u32`
+        // `max_total_patches`.
+        self.requested_patch_count = requested.strict_as::<u32>();
         // TODO(wmedrano): Consider returning an iterator over &str to avoid
         // the &str -> std::string conversion.
         new_urls
