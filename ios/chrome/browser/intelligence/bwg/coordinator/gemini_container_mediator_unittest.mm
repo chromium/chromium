@@ -3793,15 +3793,17 @@ TEST_F(GeminiContainerMediatorTest,
   histogram_tester.ExpectTotalCount(kFloatyTimeMinimizedHistogram, 0);
 }
 
-// Tests that `config.shouldShowAccountSnackbar` is disabled for the SDK when
-// `IsIOSGeminiBottomSheetMigrationEnabled()` is true.
+// Tests that SDK-side account and page-loading snackbar flags are disabled on
+// `GeminiConfiguration` when `IsIOSGeminiBottomSheetMigrationEnabled()` is
+// true, while the page-loading histogram still records eligibility.
 TEST_F(GeminiContainerMediatorTest,
-       TestMigrationAccountSnackbarConfigurationDisabledForSDK) {
+       TestMigrationOpeningSnackbarConfigurationDisabledForSDK) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
       {kAssistantContainer, kIOSGeminiBottomSheetMigration,
        kAppSwitcherAISummarization, kPageActionMenu},
       {});
+  base::HistogramTester histogram_tester;
 
   AppendActiveWebState();
 
@@ -3813,21 +3815,32 @@ TEST_F(GeminiContainerMediatorTest,
       [mediator_ createGeminiConfigurationForActiveWebState:startup_state
                                                 pageContext:nil];
   EXPECT_FALSE(config.shouldShowAccountSnackbar);
+  EXPECT_FALSE(config.showPageLoadingSnackbarOnOpeningInvocation);
+  histogram_tester.ExpectUniqueSample(
+      kShowPageLoadingSnackbarOnOpeningInvocationHistogram, true, 1);
 }
 
 // Tests that when `IsIOSGeminiBottomSheetMigrationEnabled()` is true,
-// `didPresentContainer` and `updateWithStartupState:` delegate mismatched
-// account snackbars to `snackbarManager` instead of calling the SDK API.
+// `GeminiContainerMediator` delegates startup snackbars, page-context pending
+// and container expansion signals, and reset to `snackbarManager` in order
+// instead of calling the SDK snackbar APIs.
 TEST_F(GeminiContainerMediatorTest,
-       TestMigrationAccountSnackbarDelegatedToSnackbarManager) {
+       TestMigrationOpeningSnackbarsDelegatedToSnackbarManager) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
       {kAssistantContainer, kIOSGeminiBottomSheetMigration,
        kAppSwitcherAISummarization, kPageActionMenu},
       {});
+  ios::provider::ResetGemini();
+
+  web::FakeWebState* web_state = AppendActiveWebState();
+  web_state->SetCurrentURL(GURL("https://example.com"));
+  web_state->SetContentsMimeType("text/html");
+  web_state->WasShown();
 
   id mock_snackbar_manager =
       OCMClassMock([GeminiContainerSnackbarManager class]);
+  [mock_snackbar_manager setExpectationOrderMatters:YES];
   mediator_.snackbarManager = mock_snackbar_manager;
 
   GeminiStartupState* startup_state = [[GeminiStartupState alloc]
@@ -3835,20 +3848,70 @@ TEST_F(GeminiContainerMediatorTest,
   startup_state.isMismatchedAccount = YES;
   mediator_.startupState = startup_state;
 
-  OCMExpect([mock_snackbar_manager
-      showSnackbarIfAccountMismatchedForStartupState:startup_state]);
+  // Mirror `AssistantContainerViewController`: `animateToDetent:` synchronously
+  // notifies `didChangeDetent:` after `setupInitialUIState` initializes
+  // `_stateManager`.
+  GeminiContainerMediator* mediator = mediator_;
+  OCMExpect([mock_snackbar_manager setPageContextPending:YES]);
+  OCMExpect([mock_snackbar_manager showSnackbarsForStartupState:startup_state]);
+  OCMExpect(
+      [mock_container_handler_
+          animateAssistantContainerToDetent:AssistantContainerDetent::kMedium])
+      .andDo(^(NSInvocation* invocation) {
+        [mediator assistantContainer:nil
+                     didChangeDetent:AssistantContainerDetent::kMedium];
+      });
+  OCMExpect([mock_snackbar_manager setContainerExpanded:YES]);
   [mediator_ didPresentContainer];
   EXPECT_OCMOCK_VERIFY(mock_snackbar_manager);
+  EXPECT_OCMOCK_VERIFY(mock_container_handler_);
 
-  OCMExpect([mock_container_handler_
-      animateAssistantContainerToDetent:AssistantContainerDetent::kMedium]);
-  OCMExpect([mock_snackbar_manager
-      showSnackbarIfAccountMismatchedForStartupState:startup_state]);
+  OCMExpect([mock_snackbar_manager setContainerExpanded:NO]);
+  [mediator_ assistantContainer:nil
+                didChangeDetent:AssistantContainerDetent::kMinimized];
+  EXPECT_OCMOCK_VERIFY(mock_snackbar_manager);
+
+  OCMExpect([mock_snackbar_manager setPageContextPending:YES]);
+  OCMExpect([mock_snackbar_manager showSnackbarsForStartupState:startup_state]);
+  // Mirror `AssistantContainerViewController`: `animateToDetent:` synchronously
+  // notifies `didChangeDetent:`, so `showSnackbarsForStartupState:` must run
+  // first to clear any stale queue before `setContainerExpanded:YES`.
+  OCMExpect(
+      [mock_container_handler_
+          animateAssistantContainerToDetent:AssistantContainerDetent::kMedium])
+      .andDo(^(NSInvocation* invocation) {
+        [mediator assistantContainer:nil
+                     didChangeDetent:AssistantContainerDetent::kMedium];
+      });
+  OCMExpect([mock_snackbar_manager setContainerExpanded:YES]);
   [mediator_ updateWithStartupState:startup_state];
 
   EXPECT_FALSE(ios::provider::WasShowAccountSnackbarCalled());
+  EXPECT_THAT(
+      ios::provider::GetLastShowPageLoadingSnackbarOnOpeningInvocation(),
+      testing::Optional(false));
   EXPECT_OCMOCK_VERIFY(mock_snackbar_manager);
   EXPECT_OCMOCK_VERIFY(mock_container_handler_);
+
+  GeminiPageContext* page_context = [[GeminiPageContext alloc] init];
+  page_context.geminiPageContextComputationState =
+      ios::provider::GeminiPageContextComputationState::kSuccess;
+  OCMExpect([mock_snackbar_manager setPageContextPending:NO]);
+  [mediator_ propagatePageContext:page_context];
+  EXPECT_OCMOCK_VERIFY(mock_snackbar_manager);
+
+  // Closing the active tab clears the page-context pending signal. Clear the
+  // spy's cached pointer first so closing the WebState does not leave it
+  // dangling.
+  shared_tabs_manager_.last_updated_active_web_state_ = nullptr;
+  OCMExpect([mock_snackbar_manager setPageContextPending:NO]);
+  browser_->GetWebStateList()->CloseWebStateAt(
+      0, WebStateList::ClosingReason::kUserAction);
+  EXPECT_OCMOCK_VERIFY(mock_snackbar_manager);
+
+  OCMExpect([mock_snackbar_manager reset]);
+  [mediator_ onFloatyDismiss];
+  EXPECT_OCMOCK_VERIFY(mock_snackbar_manager);
 }
 
 // Tests that `geminiLocationPermissionState` is `kFullyGranted` when

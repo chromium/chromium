@@ -3757,6 +3757,9 @@ To continue from your computer, switch to <ph name="OTHER_EMAIL">$2<ex>john.doe@
       <message name="IDS_IOS_GEMINI_LIVE_SHARING_LABEL" desc="Label describing the current page context shown in Gemini Live mode, indicating that the current page is being shared. [iOS only]">
         Sharing <ph name="PAGE_TITLE">$1<ex>Example Page</ex></ph>
       </message>
+      <message name="IDS_IOS_GEMINI_PAGE_LOADING_SNACKBAR" desc="Snackbar message shown when Gemini is opened while the current page is still loading.">
+        Page is loading
+      </message>
       <message name="IDS_IOS_GEMINI_PERMISSION_CAMERA_DISABLED_PROMPT_BODY" desc="Text body of the Gemini-specific camera permission prompt when camera is already disabled.">
         To let Gemini use your camera, turn on Camera in iOS settings
       </message>

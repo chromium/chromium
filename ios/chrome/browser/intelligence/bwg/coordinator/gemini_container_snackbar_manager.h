@@ -12,7 +12,8 @@ class Browser;
 @class GeminiStartupState;
 @protocol SnackbarCommands;
 
-// Manages Chrome-presented snackbars for the Gemini container flow.
+// Manages Chrome-presented startup snackbars (mismatched-account and
+// "Page is loading") for the Gemini container flow.
 @interface GeminiContainerSnackbarManager : NSObject
 
 // Handler for displaying and dismissing snackbars.
@@ -26,10 +27,26 @@ class Browser;
 
 - (instancetype)init NS_UNAVAILABLE;
 
-// Presents the mismatched-account identity snackbar for `startupState` when
-// applicable.
-- (void)showSnackbarIfAccountMismatchedForStartupState:
-    (GeminiStartupState*)startupState;
+// Enqueues and presents eligible startup snackbars for `startupState` based on
+// the latest container and page-context signals. Clears any pending snackbars
+// from an earlier invocation first. If both snackbars are eligible, the
+// mismatched-account snackbar is presented first and the "Page is loading"
+// snackbar follows once it dismisses (if page context extraction is still
+// pending and the container is expanded).
+- (void)showSnackbarsForStartupState:(GeminiStartupState*)startupState;
+
+// Updates whether the Gemini container is currently expanded (not minimized),
+// presenting any deferred "Page is loading" snackbar when expanding.
+- (void)setContainerExpanded:(BOOL)expanded;
+
+// Updates whether active tab page context extraction is currently pending
+// (`GeminiPageContextComputationState::kPending`), canceling any deferred
+// "Page is loading" snackbar once extraction is no longer pending.
+- (void)setPageContextPending:(BOOL)pending;
+
+// Resets transient startup snackbar state (e.g. when the container is
+// dismissed).
+- (void)reset;
 
 // Disconnects raw pointers and handlers before deallocation.
 - (void)disconnect;
