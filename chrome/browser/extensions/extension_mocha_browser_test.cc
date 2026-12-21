@@ -4,7 +4,9 @@
 
 #include "chrome/browser/extensions/extension_mocha_browser_test.h"
 
+#include <memory>
 #include <string>
+#include <utility>
 
 #include "base/command_line.h"
 #include "base/files/file_path.h"
@@ -13,6 +15,8 @@
 #include "base/strings/strcat.h"
 #include "chrome/browser/extensions/extension_test_resources.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/test/base/devtools_agent_coverage_observer.h"
+#include "chrome/test/base/test_switches.h"
 #include "chrome/test/base/web_ui_mocha_browser_test.h"
 #include "chrome/test/base/web_ui_test_data_source.h"
 #include "content/public/browser/render_frame_host.h"
@@ -29,7 +33,9 @@
 
 namespace extensions {
 
-ExtensionMochaBrowserTest::ExtensionMochaBrowserTest() = default;
+ExtensionMochaBrowserTest::ExtensionMochaBrowserTest()
+    : sub_test_reporter_(std::make_unique<SubTestReporter>()) {}
+
 ExtensionMochaBrowserTest::~ExtensionMochaBrowserTest() = default;
 
 void ExtensionMochaBrowserTest::SetUpCommandLine(
@@ -51,6 +57,43 @@ void ExtensionMochaBrowserTest::SetUpOnMainThread() {
 
   // Register the chrome://webui-test data source.
   webui::CreateAndAddWebUITestDataSource(profile());
+
+  // Collect JavaScript code coverage if asked to, as WebUIMochaBrowserTest
+  // does.
+  const base::CommandLine* command_line =
+      base::CommandLine::ForCurrentProcess();
+  if (command_line->HasSwitch(::switches::kDevtoolsCodeCoverage)) {
+    const base::FilePath coverage_dir =
+        command_line->GetSwitchValuePath(::switches::kDevtoolsCodeCoverage);
+    if (!coverage_dir.empty()) {
+      coverage_handler_ =
+          std::make_unique<DevToolsAgentCoverageObserver>(coverage_dir);
+    }
+  }
+}
+
+void ExtensionMochaBrowserTest::TearDownOnMainThread() {
+  if (coverage_handler_ && coverage_handler_->CoverageEnabled()) {
+    const testing::TestInfo* test_info =
+        testing::UnitTest::GetInstance()->current_test_info();
+    coverage_handler_->CollectCoverage(
+        base::StrCat({test_info->test_suite_name(), test_info->name()}));
+    coverage_handler_.reset();
+  }
+  ExtensionApiTest::TearDownOnMainThread();
+}
+
+void ExtensionMochaBrowserTest::SetSubTestResultReportingEnabled(bool enabled) {
+  if (enabled) {
+    sub_test_reporter_ = std::make_unique<SubTestReporter>();
+  } else {
+    sub_test_reporter_.reset();
+  }
+}
+
+void ExtensionMochaBrowserTest::SetSubTestReporterForTesting(
+    std::unique_ptr<SubTestReporter> reporter) {
+  sub_test_reporter_ = std::move(reporter);
 }
 
 void ExtensionMochaBrowserTest::SetUpMochaTestProtocolHandler(
@@ -129,11 +172,19 @@ testing::AssertionResult ExtensionMochaBrowserTest::RunMochaTestsInFrame(
   }
 
   // Wait for and process messages from the Mocha reporter.
-  // TODO(crbug.com/525170703): Report `sub_test_results` to ResultDB, the way
-  // WebUIMochaBrowserTest does via SubTestReporter, so that individual Mocha
-  // tests show up in test history.
   auto [success, sub_test_results] = webui::ProcessMessagesFromJsTest(
       content::WebContents::FromRenderFrameHost(frame));
+
+  // Report each Mocha test, passing or failing, so that it shows up in test
+  // history.
+  if (sub_test_reporter_) {
+    testing::AssertionResult reported =
+        webui::ReportSubTestResults(*sub_test_reporter_, sub_test_results);
+    if (!reported) {
+      return reported;
+    }
+  }
+
   if (success) {
     return testing::AssertionSuccess();
   }

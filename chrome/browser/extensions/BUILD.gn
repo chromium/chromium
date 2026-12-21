@@ -1832,6 +1832,8 @@ if (!is_android) {
       ":extension_test_resources",
       "//base",
       "//chrome/browser/profiles:profile",
+      "//chrome/test/base:devtools_coverage",
+      "//chrome/test/base:test_switches",
       "//chrome/test/base:web_ui_mocha_browser_test",
       "//chrome/test/base:web_ui_test_support",
       "//content/public/browser",
@@ -2898,6 +2900,7 @@ source_set("browser_tests") {
       "//chrome/browser/ui/webui/location_internals:browser_tests",
       "//chrome/browser/ui/webui/policy:browser_tests",
       "//chrome/browser/web_applications/isolated_web_apps",
+      "//chrome/test/base:web_ui_mocha_browser_test",
       "//components/keep_alive_registry",
       "//components/webapps/isolated_web_apps/test_support",
     ]

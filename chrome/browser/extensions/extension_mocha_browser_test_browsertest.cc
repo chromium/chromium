@@ -4,12 +4,23 @@
 
 #include "chrome/browser/extensions/extension_mocha_browser_test.h"
 
+#include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
+#include "base/command_line.h"
 #include "base/files/file_path.h"
+#include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
+#include "base/memory/raw_ref.h"
 #include "base/path_service.h"
+#include "base/threading/thread_restrictions.h"
 #include "chrome/common/chrome_paths.h"
+#include "chrome/test/base/test_switches.h"
+#include "chrome/test/base/web_ui_mocha_browser_test.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
@@ -26,7 +37,9 @@ namespace extensions {
 
 namespace {
 
+using ::testing::ElementsAre;
 using ::testing::HasSubstr;
+using ::testing::IsEmpty;
 using ::testing::Not;
 
 // The test extensions live outside the api_test/ directory that
@@ -44,6 +57,35 @@ base::FilePath GetMochaTestExtensionPath() {
 constexpr char kPassingTests[] = "tests.js";
 constexpr char kFailingTests[] = "failing_tests.js";
 
+// Captures what would have been reported to ResultDB, so that tests can assert
+// on it without inspecting the XML output. Installing one also keeps expected
+// failures out of the real results.
+class RecordingSubTestReporter : public SubTestReporter {
+ public:
+  // The name a Mocha test was reported under, and why it failed, if it did.
+  using Entry = std::pair<std::string, std::optional<std::string>>;
+
+  // `entries` must be non-null and outlive this reporter.
+  explicit RecordingSubTestReporter(std::vector<Entry>* entries)
+      : entries_(raw_ref<std::vector<Entry>>::from_ptr(entries)) {}
+
+  // SubTestReporter:
+  void Report(std::string_view name,
+              testing::TimeInMillis elapsed_time,
+              std::optional<std::string_view> failure_message) const override {
+    std::optional<std::string> failure;
+    if (failure_message.has_value()) {
+      failure.emplace(*failure_message);
+    }
+    entries_->emplace_back(std::string(name), std::move(failure));
+  }
+
+ private:
+  const raw_ref<std::vector<Entry>> entries_;
+};
+
+using Entry = RecordingSubTestReporter::Entry;
+
 }  // namespace
 
 // Tests of the ExtensionMochaBrowserTest harness itself.
@@ -54,9 +96,94 @@ IN_PROC_BROWSER_TEST_F(ExtensionMochaSelfTest, RunTests) {
   const Extension* extension = LoadExtensionAsComponent(extension_path);
   ASSERT_TRUE(extension);
 
+  std::vector<Entry> reported;
+  SetSubTestReporterForTesting(
+      std::make_unique<RecordingSubTestReporter>(&reported));
+
   EXPECT_TRUE(RunTestOnExtensionPage(extension->id(), "test.html",
                                      extension_path, kPassingTests,
                                      "mocha.run()"));
+  SetSubTestReporterForTesting(nullptr);
+
+  // Each Mocha test is reported individually, under a name safe to use as a
+  // GTest identifier.
+  EXPECT_THAT(
+      reported,
+      ElementsAre(
+          Entry("ExtensionMochaTest_AssertionHelpers", std::nullopt),
+          Entry("ExtensionMochaTest_TestUtilHelpers", std::nullopt),
+          Entry("ExtensionMochaTest_ExtensionApiAccess", std::nullopt)));
+}
+
+// Verifies that reporting can be turned off and back on. Turning it off is
+// needed by tests that deliberately run failing Mocha tests so their failures
+// aren't recorded as real ones.
+IN_PROC_BROWSER_TEST_F(ExtensionMochaSelfTest, SubTestReportingCanBeDisabled) {
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(R"({
+    "name": "Overlong Name Test",
+    "version": "1.0",
+    "manifest_version": 3
+  })");
+  test_dir.WriteFile(FILE_PATH_LITERAL("test.html"),
+                     "<!doctype html><html><body></body></html>");
+  test_dir.WriteFile(FILE_PATH_LITERAL("long_name_tests.js"), R"(
+    suite('LongNameSuite', () => {
+      test('a'.repeat(520), () => {});
+    });
+  )");
+
+  const Extension* extension = LoadExtension(test_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+
+  // With reporting disabled, the >512-byte identifier check is skipped.
+  SetSubTestResultReportingEnabled(false);
+  EXPECT_TRUE(RunTestOnExtensionPage(extension->id(), "test.html",
+                                     test_dir.UnpackedPath(),
+                                     "long_name_tests.js", "mocha.run()"));
+
+  // Re-enabling reporting restores the identifier check.
+  SetSubTestResultReportingEnabled(true);
+  const testing::AssertionResult result = RunTestOnExtensionPage(
+      extension->id(), "test.html", test_dir.UnpackedPath(),
+      "long_name_tests.js", "mocha.run()");
+  EXPECT_FALSE(result);
+  EXPECT_THAT(result.message(), HasSubstr("Test name too long"));
+}
+
+// Verifies that if any Mocha test identifier exceeds ResultDB's 512-byte limit,
+// the run fails and no partial sub-test results are reported.
+IN_PROC_BROWSER_TEST_F(ExtensionMochaSelfTest, FailsForOverlongTestName) {
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(R"({
+    "name": "Overlong Name Test",
+    "version": "1.0",
+    "manifest_version": 3
+  })");
+  test_dir.WriteFile(FILE_PATH_LITERAL("test.html"),
+                     "<!doctype html><html><body></body></html>");
+  test_dir.WriteFile(FILE_PATH_LITERAL("long_name_tests.js"), R"(
+    suite('LongNameSuite', () => {
+      test('ShortTest', () => {});
+      test('a'.repeat(520), () => {});
+    });
+  )");
+
+  const Extension* extension = LoadExtension(test_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+
+  std::vector<Entry> reported;
+  SetSubTestReporterForTesting(
+      std::make_unique<RecordingSubTestReporter>(&reported));
+
+  const testing::AssertionResult result = RunTestOnExtensionPage(
+      extension->id(), "test.html", test_dir.UnpackedPath(),
+      "long_name_tests.js", "mocha.run()");
+  SetSubTestReporterForTesting(nullptr);
+
+  EXPECT_FALSE(result);
+  EXPECT_THAT(result.message(), HasSubstr("Test name too long"));
+  EXPECT_THAT(reported, IsEmpty());
 }
 
 // Verifies that a failing Mocha test fails the C++ test, and that the failure
@@ -66,9 +193,16 @@ IN_PROC_BROWSER_TEST_F(ExtensionMochaSelfTest, ReportsFailures) {
   const Extension* extension = LoadExtensionAsComponent(extension_path);
   ASSERT_TRUE(extension);
 
+  // These Mocha failures are expected, so keep them out of the real results
+  // while still checking what would have been reported.
+  std::vector<Entry> reported;
+  SetSubTestReporterForTesting(
+      std::make_unique<RecordingSubTestReporter>(&reported));
+
   const testing::AssertionResult result =
       RunTestOnExtensionPage(extension->id(), "test.html", extension_path,
                              kFailingTests, "mocha.run()");
+  SetSubTestReporterForTesting(nullptr);
 
   EXPECT_FALSE(result);
   EXPECT_THAT(result.message(),
@@ -78,6 +212,14 @@ IN_PROC_BROWSER_TEST_F(ExtensionMochaSelfTest, ReportsFailures) {
   EXPECT_THAT(result.message(), Not(HasSubstr("MixedSuite_Passes")));
   EXPECT_THAT(result.message(), Not(HasSubstr("PassingSuite_Passes")));
   EXPECT_THAT(result.message(), Not(HasSubstr("No Mocha tests ran")));
+
+  // Failures are reported along with the passes, each with its reason.
+  ASSERT_EQ(3u, reported.size());
+  EXPECT_EQ(Entry("PassingSuite_Passes", std::nullopt), reported[0]);
+  EXPECT_EQ(Entry("MixedSuite_Passes", std::nullopt), reported[1]);
+  EXPECT_EQ("MixedSuite_Fails", reported[2].first);
+  ASSERT_TRUE(reported[2].second.has_value());
+  EXPECT_THAT(reported[2].second.value(), HasSubstr("the actual value"));
 }
 
 // Verifies that a test file which fails to load fails the C++ test at the load
@@ -303,6 +445,65 @@ IN_PROC_BROWSER_TEST_F(ExtensionMochaSelfTest, RunTestsInCrossOriginIframe) {
   EXPECT_TRUE(iframe->IsCrossProcessSubframe());
 
   EXPECT_TRUE(RunMochaTestsInFrame(iframe, kPassingTests, "mocha.run()"));
+}
+
+// Verifies that the harness collects JavaScript code coverage when the
+// --devtools-code-coverage switch is set.
+class ExtensionMochaCoverageTest : public ExtensionMochaBrowserTest {
+ public:
+  // ExtensionMochaBrowserTest:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    ASSERT_TRUE(coverage_dir_.CreateUniqueTempDir());
+    command_line->AppendSwitchPath(::switches::kDevtoolsCodeCoverage,
+                                   coverage_dir_.GetPath());
+    ExtensionMochaBrowserTest::SetUpCommandLine(command_line);
+  }
+
+  void TearDownOnMainThread() override {
+    ExtensionMochaBrowserTest::TearDownOnMainThread();
+    if (expect_coverage_files_) {
+      base::ScopedAllowBlockingForTesting allow_blocking;
+      // The coverage directory gets "scripts" and "tests" subdirectories.
+      const base::FilePath js_coverage_dir =
+          coverage_dir_.GetPath().AppendASCII("webui_javascript_code_coverage");
+      EXPECT_FALSE(
+          base::IsDirectoryEmpty(js_coverage_dir.AppendASCII("scripts")));
+      EXPECT_FALSE(
+          base::IsDirectoryEmpty(js_coverage_dir.AppendASCII("tests")));
+    }
+  }
+
+ protected:
+  base::ScopedTempDir coverage_dir_;
+  bool expect_coverage_files_ = false;
+};
+
+IN_PROC_BROWSER_TEST_F(ExtensionMochaCoverageTest, CollectsCoverage) {
+  {
+    base::ScopedAllowBlockingForTesting allow_blocking;
+    ASSERT_TRUE(base::IsDirectoryEmpty(coverage_dir_.GetPath()));
+  }
+  expect_coverage_files_ = true;
+
+  const base::FilePath extension_path = GetMochaTestExtensionPath();
+  const Extension* extension = LoadExtensionAsComponent(extension_path);
+  ASSERT_TRUE(extension);
+
+  EXPECT_TRUE(RunTestOnExtensionPage(extension->id(), "test.html",
+                                     extension_path, kPassingTests,
+                                     "mocha.run()"));
+}
+
+// Verifies that an early failure before Mocha completes still detaches the
+// coverage observer cleanly during teardown.
+IN_PROC_BROWSER_TEST_F(ExtensionMochaCoverageTest, CleansUpOnEarlyFailure) {
+  const base::FilePath extension_path = GetMochaTestExtensionPath();
+  const Extension* extension = LoadExtensionAsComponent(extension_path);
+  ASSERT_TRUE(extension);
+
+  EXPECT_FALSE(RunTestOnExtensionPage(extension->id(), "test.html",
+                                      extension_path, "does_not_exist.js",
+                                      "mocha.run()"));
 }
 
 }  // namespace extensions

@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_EXTENSIONS_EXTENSION_MOCHA_BROWSER_TEST_H_
 #define CHROME_BROWSER_EXTENSIONS_EXTENSION_MOCHA_BROWSER_TEST_H_
 
+#include <memory>
 #include <string>
 
 #include "chrome/browser/extensions/extension_apitest.h"
@@ -15,6 +16,9 @@ namespace base {
 class CommandLine;
 class FilePath;
 }  // namespace base
+
+class DevToolsAgentCoverageObserver;
+class SubTestReporter;
 
 namespace content {
 class RenderFrameHost;
@@ -47,6 +51,13 @@ namespace extensions {
 // adds chrome://webui-test to component extensions' CSP. Helpers that import
 // from chrome://resources also need chrome://resources in the CSP, which only
 // allowlisted component extensions may use.
+//
+// Each Mocha test is also reported to ResultDB, so that it shows up in test
+// history under the enclosing GTest. Tests that deliberately run failing Mocha
+// tests should call SetSubTestResultReportingEnabled(false), so that their
+// expected failures aren't recorded as real ones. When the
+// --devtools-code-coverage switch is set, JavaScript code coverage is
+// collected as well.
 class ExtensionMochaBrowserTest : public ExtensionApiTest {
  public:
   ExtensionMochaBrowserTest();
@@ -58,6 +69,7 @@ class ExtensionMochaBrowserTest : public ExtensionApiTest {
   // ExtensionApiTest:
   void SetUpCommandLine(base::CommandLine* command_line) override;
   void SetUpOnMainThread() override;
+  void TearDownOnMainThread() override;
 
  protected:
   // Serves test resources requested under "_test_resources/" from
@@ -106,8 +118,23 @@ class ExtensionMochaBrowserTest : public ExtensionApiTest {
       const std::string& test_file_relative_path,
       const std::string& trigger);
 
+  // Turns reporting each Mocha test to ResultDB on or off. It's on by default.
+  // Call this before running any tests.
+  void SetSubTestResultReportingEnabled(bool enabled);
+
+  // Replaces the reporter used to record Mocha results, so that tests of this
+  // harness can check what would be reported. Pass null to disable sub-test
+  // reporting.
+  void SetSubTestReporterForTesting(std::unique_ptr<SubTestReporter> reporter);
+
  private:
   ExtensionProtocolTestHandler mocha_protocol_handler_;
+
+  // Null when reporting is turned off.
+  std::unique_ptr<SubTestReporter> sub_test_reporter_;
+
+  // Null unless --devtools-code-coverage is set.
+  std::unique_ptr<DevToolsAgentCoverageObserver> coverage_handler_;
 };
 
 }  // namespace extensions

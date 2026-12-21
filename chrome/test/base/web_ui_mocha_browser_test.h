@@ -7,6 +7,7 @@
 
 #include <string>
 #include <tuple>
+#include <vector>
 
 #include "build/build_config.h"
 #include "chrome/test/base/platform_browser_test.h"
@@ -57,6 +58,15 @@ void CanonicalizeTestName(std::string* test_name);
 // Receive messages from JS.
 std::tuple<bool, std::vector<SubTestResult>> ProcessMessagesFromJsTest(
     content::WebContents* web_contents);
+
+// Reports `sub_test_results` through `reporter`, so that individual JS tests
+// appear in test history. Returns a failure, without reporting anything, if
+// any resulting test identifier would exceed the limit ResultDB imposes.
+//
+// Must be called from the body of the GTest whose results are being reported.
+[[nodiscard]] testing::AssertionResult ReportSubTestResults(
+    const SubTestReporter& reporter,
+    const std::vector<SubTestResult>& sub_test_results);
 
 }  // namespace webui
 
