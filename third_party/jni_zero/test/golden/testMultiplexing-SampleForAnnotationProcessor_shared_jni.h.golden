@@ -13,7 +13,7 @@
 // Relevant jobject subclasses:
 #ifndef _JNI_ZERO_android_content_JContext_DEFINED
 #define _JNI_ZERO_android_content_JContext_DEFINED
-namespace android::content {
+namespace JNI::android::content {
 class _JContext : public _jobject {};
 using JContext = _JContext*;
 }
@@ -21,12 +21,12 @@ using JContext = _JContext*;
 
 #ifndef _JNI_ZERO_JContext_DEFINED
 #define _JNI_ZERO_JContext_DEFINED
-using ::android::content::JContext;
+using ::JNI::android::content::JContext;
 #endif
 
 #ifndef _JNI_ZERO_android_view_JView_DEFINED
 #define _JNI_ZERO_android_view_JView_DEFINED
-namespace android::view {
+namespace JNI::android::view {
 class _JView : public _jobject {};
 using JView = _JView*;
 }
@@ -34,12 +34,12 @@ using JView = _JView*;
 
 #ifndef _JNI_ZERO_JView_DEFINED
 #define _JNI_ZERO_JView_DEFINED
-using ::android::view::JView;
+using ::JNI::android::view::JView;
 #endif
 
 #ifndef _JNI_ZERO_java_lang_JBoolean_DEFINED
 #define _JNI_ZERO_java_lang_JBoolean_DEFINED
-namespace java::lang {
+namespace JNI::java::lang {
 class _JBoolean : public _jobject {};
 using JBoolean = _JBoolean*;
 }
@@ -47,12 +47,12 @@ using JBoolean = _JBoolean*;
 
 #ifndef _JNI_ZERO_JBoolean_DEFINED
 #define _JNI_ZERO_JBoolean_DEFINED
-using ::java::lang::JBoolean;
+using ::JNI::java::lang::JBoolean;
 #endif
 
 #ifndef _JNI_ZERO_java_util_function_JConsumer_DEFINED
 #define _JNI_ZERO_java_util_function_JConsumer_DEFINED
-namespace java::util::function {
+namespace JNI::java::util::function {
 template <::jni_zero::internal::IsJobject T>
 class _JConsumer : public _jobject {};
 template <typename T>
@@ -62,12 +62,12 @@ using JConsumer = _JConsumer<T>*;
 
 #ifndef _JNI_ZERO_JConsumer_DEFINED
 #define _JNI_ZERO_JConsumer_DEFINED
-using ::java::util::function::JConsumer;
+using ::JNI::java::util::function::JConsumer;
 #endif
 
 #ifndef _JNI_ZERO_org_jni_zero_JSampleForAnnotationProcessor_DEFINED
 #define _JNI_ZERO_org_jni_zero_JSampleForAnnotationProcessor_DEFINED
-namespace org::jni_zero {
+namespace JNI::org::jni_zero {
 class _JSampleForAnnotationProcessor : public _jobject {};
 using JSampleForAnnotationProcessor = _JSampleForAnnotationProcessor*;
 }
@@ -75,12 +75,12 @@ using JSampleForAnnotationProcessor = _JSampleForAnnotationProcessor*;
 
 #ifndef _JNI_ZERO_JSampleForAnnotationProcessor_DEFINED
 #define _JNI_ZERO_JSampleForAnnotationProcessor_DEFINED
-using ::org::jni_zero::JSampleForAnnotationProcessor;
+using ::JNI::org::jni_zero::JSampleForAnnotationProcessor;
 #endif
 
 #ifndef _JNI_ZERO_org_jni_zero_JSampleForAnnotationProcessor_MultiLine_DEFINED
 #define _JNI_ZERO_org_jni_zero_JSampleForAnnotationProcessor_MultiLine_DEFINED
-namespace org::jni_zero {
+namespace JNI::org::jni_zero {
 class _JSampleForAnnotationProcessor_MultiLine : public _jobject {};
 using JSampleForAnnotationProcessor_MultiLine = _JSampleForAnnotationProcessor_MultiLine*;
 }
@@ -88,12 +88,12 @@ using JSampleForAnnotationProcessor_MultiLine = _JSampleForAnnotationProcessor_M
 
 #ifndef _JNI_ZERO_JSampleForAnnotationProcessor_MultiLine_DEFINED
 #define _JNI_ZERO_JSampleForAnnotationProcessor_MultiLine_DEFINED
-using ::org::jni_zero::JSampleForAnnotationProcessor_MultiLine;
+using ::JNI::org::jni_zero::JSampleForAnnotationProcessor_MultiLine;
 #endif
 
 #ifndef _JNI_ZERO_org_jni_zero_JSampleForAnnotationProcessor_TestStruct_DEFINED
 #define _JNI_ZERO_org_jni_zero_JSampleForAnnotationProcessor_TestStruct_DEFINED
-namespace org::jni_zero {
+namespace JNI::org::jni_zero {
 class _JSampleForAnnotationProcessor_TestStruct : public _jobject {};
 using JSampleForAnnotationProcessor_TestStruct = _JSampleForAnnotationProcessor_TestStruct*;
 }
@@ -101,12 +101,12 @@ using JSampleForAnnotationProcessor_TestStruct = _JSampleForAnnotationProcessor_
 
 #ifndef _JNI_ZERO_JSampleForAnnotationProcessor_TestStruct_DEFINED
 #define _JNI_ZERO_JSampleForAnnotationProcessor_TestStruct_DEFINED
-using ::org::jni_zero::JSampleForAnnotationProcessor_TestStruct;
+using ::JNI::org::jni_zero::JSampleForAnnotationProcessor_TestStruct;
 #endif
 
 #ifndef _JNI_ZERO_org_stubs_JMyClass_SecondNestedInterface_DEFINED
 #define _JNI_ZERO_org_stubs_JMyClass_SecondNestedInterface_DEFINED
-namespace org::stubs {
+namespace JNI::org::stubs {
 class _JMyClass_SecondNestedInterface : public _jobject {};
 using JMyClass_SecondNestedInterface = _JMyClass_SecondNestedInterface*;
 }
@@ -114,7 +114,7 @@ using JMyClass_SecondNestedInterface = _JMyClass_SecondNestedInterface*;
 
 #ifndef _JNI_ZERO_JMyClass_SecondNestedInterface_DEFINED
 #define _JNI_ZERO_JMyClass_SecondNestedInterface_DEFINED
-using ::org::stubs::JMyClass_SecondNestedInterface;
+using ::JNI::org::stubs::JMyClass_SecondNestedInterface;
 #endif
 
 

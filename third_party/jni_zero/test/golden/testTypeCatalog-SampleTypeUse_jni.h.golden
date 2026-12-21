@@ -245,7 +245,7 @@ static void Java_SampleTypeUse_qux(JNIEnv* env, ::jni_zero::JniUniquePtr<::my::c
 namespace jni_zero_internal {
 
 template<>
-class _CalledByNativesStatics<::org::jni_zero::JSampleTypeUse> {
+class _CalledByNativesStatics<::JNI::org::jni_zero::JSampleTypeUse> {
   public:
   static void bar(JNIEnv* env, ::jni_zero::JniRawPtr<::my::cpp::Define> ptr) {
     Java_SampleTypeUse_bar(env, ptr);
@@ -272,12 +272,12 @@ class _CalledByNativesStatics<::org::jni_zero::JSampleTypeUse> {
 
 }  // namespace jni_zero_internal
 
-namespace org::jni_zero {
-using SampleTypeUseJni = ::jni_zero_internal::_CalledByNativesStatics<::org::jni_zero::JSampleTypeUse>;
+namespace JNI::org::jni_zero {
+using SampleTypeUseJni = ::jni_zero_internal::_CalledByNativesStatics<::JNI::org::jni_zero::JSampleTypeUse>;
 }
 #ifndef _JNI_ZERO_SampleTypeUseJni_DEFINED
 #define _JNI_ZERO_SampleTypeUseJni_DEFINED
-using ::org::jni_zero::SampleTypeUseJni;
+using ::JNI::org::jni_zero::SampleTypeUseJni;
 #endif
 
 

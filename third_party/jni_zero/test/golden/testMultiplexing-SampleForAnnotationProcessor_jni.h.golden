@@ -22,9 +22,9 @@
 // * JNIEnv* parameters are optional.
 // * Types do not have to be exact; they must accept rvalues of the examples.
 //
-// static jni_zero::ScopedJavaLocalRef<::org::jni_zero::JSampleForAnnotationProcessor> JNI_SampleForAnnotationProcessor_Bar(
+// static jni_zero::ScopedJavaLocalRef<::JNI::org::jni_zero::JSampleForAnnotationProcessor> JNI_SampleForAnnotationProcessor_Bar(
 //     JNIEnv* env,
-//     jni_zero::JavaRef<::org::jni_zero::JSampleForAnnotationProcessor> sample);
+//     jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForAnnotationProcessor> sample);
 //
 // static void JNI_SampleForAnnotationProcessor_Foo(JNIEnv* env);
 //
@@ -58,10 +58,10 @@
 // static jni_zero::ScopedJavaLocalRef<JArray<jstring>> JNI_SampleForAnnotationProcessor_ReturnStrings(
 //     JNIEnv* env);
 //
-// static jni_zero::ScopedJavaLocalRef<::org::jni_zero::JSampleForAnnotationProcessor_TestStruct> JNI_SampleForAnnotationProcessor_ReturnStruct(
+// static jni_zero::ScopedJavaLocalRef<::JNI::org::jni_zero::JSampleForAnnotationProcessor_TestStruct> JNI_SampleForAnnotationProcessor_ReturnStruct(
 //     JNIEnv* env);
 //
-// static jni_zero::ScopedJavaLocalRef<JArray<::org::jni_zero::JSampleForAnnotationProcessor_TestStruct>> JNI_SampleForAnnotationProcessor_ReturnStructs(
+// static jni_zero::ScopedJavaLocalRef<JArray<::JNI::org::jni_zero::JSampleForAnnotationProcessor_TestStruct>> JNI_SampleForAnnotationProcessor_ReturnStructs(
 //     JNIEnv* env);
 //
 // static jni_zero::ScopedJavaLocalRef<jthrowable> JNI_SampleForAnnotationProcessor_ReturnThrowable(
@@ -74,9 +74,9 @@
 //     JNIEnv* env,
 //     jni_zero::JavaRef<jstring> stringToReverse);
 //
-// static jni_zero::ScopedJavaLocalRef<JArray<::org::jni_zero::JSampleForAnnotationProcessor>> JNI_SampleForAnnotationProcessor_SendSamplesToNative(
+// static jni_zero::ScopedJavaLocalRef<JArray<::JNI::org::jni_zero::JSampleForAnnotationProcessor>> JNI_SampleForAnnotationProcessor_SendSamplesToNative(
 //     JNIEnv* env,
-//     jni_zero::JavaRef<JArray<::org::jni_zero::JSampleForAnnotationProcessor>> strs);
+//     jni_zero::JavaRef<JArray<::JNI::org::jni_zero::JSampleForAnnotationProcessor>> strs);
 //
 // static jni_zero::ScopedJavaLocalRef<JArray<jstring>> JNI_SampleForAnnotationProcessor_SendToNative(
 //     JNIEnv* env,
@@ -113,14 +113,14 @@
 //     const std::vector<std::string>& convertedStrings,
 //     const std::optional<std::string>& optionalString,
 //     const std::optional<void(*)(const std::vector<bool>&)>& funcType,
-//     jni_zero::JavaRef<::org::jni_zero::JSampleForAnnotationProcessor_TestStruct> tStruct,
-//     jni_zero::JavaRef<JArray<::org::jni_zero::JSampleForAnnotationProcessor_TestStruct>> structs,
+//     jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForAnnotationProcessor_TestStruct> tStruct,
+//     jni_zero::JavaRef<JArray<::JNI::org::jni_zero::JSampleForAnnotationProcessor_TestStruct>> structs,
 //     jni_zero::JavaRef<jobject> obj,
 //     const jni_zero::tests::CPPClass& convertedObj,
 //     jni_zero::JavaRef<JArray<jobject>> objects,
-//     jni_zero::JavaRef<::org::stubs::JMyClass_SecondNestedInterface> nestedInterface,
-//     jni_zero::JavaRef<::android::view::JView> view,
-//     jni_zero::JavaRef<::android::content::JContext> context,
+//     jni_zero::JavaRef<::JNI::org::stubs::JMyClass_SecondNestedInterface> nestedInterface,
+//     jni_zero::JavaRef<::JNI::android::view::JView> view,
+//     jni_zero::JavaRef<::JNI::android::content::JContext> context,
 //     const std::vector<jni_zero::tests::CPPClass>& convertedObjects);
 //
 
@@ -138,8 +138,8 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
     YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor();                                \
                                                                                                    \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
-    auto sample_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForAnnotationProcessor>::CreateLeaky(env, \
-        static_cast<::org::jni_zero::JSampleForAnnotationProcessor>(sample));                      \
+    auto sample_ref = jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForAnnotationProcessor>::CreateLeaky(env, \
+        static_cast<::JNI::org::jni_zero::JSampleForAnnotationProcessor>(sample));                 \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -265,7 +265,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \
-    auto converted_ret = jni_zero::ToJniType<JArray<::org::jni_zero::JSampleForAnnotationProcessor>>( \
+    auto converted_ret = jni_zero::ToJniType<JArray<::JNI::org::jni_zero::JSampleForAnnotationProcessor>>( \
         std::move(return_value),                                                                   \
         static_cast<jclass>(__arrayClazz)).Release();                                              \
     return converted_ret;                                                                          \
@@ -547,8 +547,8 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
       JNIEnv* env,                                                                                 \
       jobject strs) {                                                                              \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
-    auto strs_ref = jni_zero::JavaRef<JArray<::org::jni_zero::JSampleForAnnotationProcessor>>::CreateLeaky(env, \
-        static_cast<JArray<::org::jni_zero::JSampleForAnnotationProcessor>>(strs));                \
+    auto strs_ref = jni_zero::JavaRef<JArray<::JNI::org::jni_zero::JSampleForAnnotationProcessor>>::CreateLeaky(env, \
+        static_cast<JArray<::JNI::org::jni_zero::JSampleForAnnotationProcessor>>(strs));           \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -757,23 +757,23 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
     std::optional<std::string> optionalString_converted = jni_zero::FromJniType<std::optional<std::string>>( \
         jni_zero::CreateLeaky(env, static_cast<jstring>(optionalString)));                         \
     std::optional<void(*)(const std::vector<bool>&)> funcType_converted = jni_zero::FromJniType<std::optional<void(*)(const std::vector<bool>&)>>( \
-        jni_zero::CreateLeaky(env, static_cast<::java::util::function::JConsumer<::java::lang::JBoolean>>(funcType))); \
-    auto tStruct_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForAnnotationProcessor_TestStruct>::CreateLeaky(env, \
-        static_cast<::org::jni_zero::JSampleForAnnotationProcessor_TestStruct>(tStruct));          \
-    auto structs_ref = jni_zero::JavaRef<JArray<::org::jni_zero::JSampleForAnnotationProcessor_TestStruct>>::CreateLeaky(env, \
-        static_cast<JArray<::org::jni_zero::JSampleForAnnotationProcessor_TestStruct>>(structs));  \
+        jni_zero::CreateLeaky(env, static_cast<::JNI::java::util::function::JConsumer<::JNI::java::lang::JBoolean>>(funcType))); \
+    auto tStruct_ref = jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForAnnotationProcessor_TestStruct>::CreateLeaky(env, \
+        static_cast<::JNI::org::jni_zero::JSampleForAnnotationProcessor_TestStruct>(tStruct));     \
+    auto structs_ref = jni_zero::JavaRef<JArray<::JNI::org::jni_zero::JSampleForAnnotationProcessor_TestStruct>>::CreateLeaky(env, \
+        static_cast<JArray<::JNI::org::jni_zero::JSampleForAnnotationProcessor_TestStruct>>(structs)); \
     auto obj_ref = jni_zero::JavaRef<jobject>::CreateLeaky(env,                                    \
         obj);                                                                                      \
     jni_zero::tests::CPPClass convertedObj_converted = jni_zero::FromJniType<jni_zero::tests::CPPClass>( \
         jni_zero::CreateLeaky(env, convertedObj));                                                 \
     auto objects_ref = jni_zero::JavaRef<JArray<jobject>>::CreateLeaky(env,                        \
         static_cast<JArray<jobject>>(objects));                                                    \
-    auto nestedInterface_ref = jni_zero::JavaRef<::org::stubs::JMyClass_SecondNestedInterface>::CreateLeaky(env, \
-        static_cast<::org::stubs::JMyClass_SecondNestedInterface>(nestedInterface));               \
-    auto view_ref = jni_zero::JavaRef<::android::view::JView>::CreateLeaky(env,                    \
-        static_cast<::android::view::JView>(view));                                                \
-    auto context_ref = jni_zero::JavaRef<::android::content::JContext>::CreateLeaky(env,           \
-        static_cast<::android::content::JContext>(context));                                       \
+    auto nestedInterface_ref = jni_zero::JavaRef<::JNI::org::stubs::JMyClass_SecondNestedInterface>::CreateLeaky(env, \
+        static_cast<::JNI::org::stubs::JMyClass_SecondNestedInterface>(nestedInterface));          \
+    auto view_ref = jni_zero::JavaRef<::JNI::android::view::JView>::CreateLeaky(env,               \
+        static_cast<::JNI::android::view::JView>(view));                                           \
+    auto context_ref = jni_zero::JavaRef<::JNI::android::content::JContext>::CreateLeaky(env,      \
+        static_cast<::JNI::android::content::JContext>(context));                                  \
     std::vector<jni_zero::tests::CPPClass> convertedObjects_converted = jni_zero::FromJniType<std::vector<jni_zero::tests::CPPClass>>( \
         jni_zero::CreateLeaky(env, static_cast<JArray<jobject>>(convertedObjects)));               \
     /* Lambda required to make "if constexpr" work properly. */                                    \
@@ -909,10 +909,10 @@ inline void Java_MultiLine_foo(JNIEnv* env, ::jni_zero::JavaRef<jobject> obj) {
 namespace jni_zero_internal {
 
 template<>
-class _CalledByNatives<::org::jni_zero::JSampleForAnnotationProcessor_MultiLine> {
+class _CalledByNatives<::JNI::org::jni_zero::JSampleForAnnotationProcessor_MultiLine> {
   public:
   void foo(JNIEnv* env) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForAnnotationProcessor_MultiLine>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForAnnotationProcessor_MultiLine>*>(this);
     Java_MultiLine_foo(env, *this_obj);
   }
 

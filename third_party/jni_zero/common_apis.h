@@ -35,17 +35,17 @@ struct _JCollectionElementType {
 };
 
 template <typename T>
-struct _JCollectionElementType<::java::util::_JCollection<T>*> {
+struct _JCollectionElementType<JCollection<T>> {
   using type = T;
 };
 
 template <typename T>
-struct _JCollectionElementType<::java::util::_JList<T>*> {
+struct _JCollectionElementType<JList<T>> {
   using type = T;
 };
 
 template <typename T>
-struct _JCollectionElementType<::java::util::_JSet<T>*> {
+struct _JCollectionElementType<JSet<T>> {
   using type = T;
 };
 
@@ -69,7 +69,7 @@ struct _JMapTypes {
 };
 
 template <typename K, typename V>
-struct _JMapTypes<::java::util::_JMap<K, V>*> {
+struct _JMapTypes<JMap<K, V>> {
   static constexpr bool value = true;
   using key_type = K;
   using value_type = V;

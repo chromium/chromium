@@ -13,7 +13,7 @@
 // Relevant jobject subclasses:
 #ifndef _JNI_ZERO_internal_org_jni_zero_JSampleSafePointersKotlin_DEFINED
 #define _JNI_ZERO_internal_org_jni_zero_JSampleSafePointersKotlin_DEFINED
-namespace org::jni_zero {
+namespace JNI::org::jni_zero {
 class _JSampleSafePointersKotlin : public _jobject {};
 using JSampleSafePointersKotlin = _JSampleSafePointersKotlin*;
 }
@@ -21,7 +21,7 @@ using JSampleSafePointersKotlin = _JSampleSafePointersKotlin*;
 
 #ifndef _JNI_ZERO_JSampleSafePointersKotlin_DEFINED
 #define _JNI_ZERO_JSampleSafePointersKotlin_DEFINED
-using ::org::jni_zero::JSampleSafePointersKotlin;
+using ::JNI::org::jni_zero::JSampleSafePointersKotlin;
 #endif
 
 

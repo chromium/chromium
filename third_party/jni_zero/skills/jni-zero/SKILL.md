@@ -59,8 +59,8 @@ Creation and ownership of Java counterparts:
   `ScopedJavaGlobalRef` or `ScopedJavaGlobalWeakRef` members to classes that can
   have hundreds of live instances or more. Potential alternatives are keeping
   the Java object alive from Java (e.g. in a static map keyed by an ID stored by
-  native code, removing the entry when the native object is destroyed) or
-  having Java pass it in when needed.
+  native code, removing the entry when the native object is destroyed) or having
+  Java pass it in when needed.
 - Add a comment explaining the ownership and lifecycle of the class and its Java
   counterpart.
   - E.g.: "This class creates and owns its Java counterpart, and holds a strong
@@ -131,10 +131,11 @@ Defining native entry point methods:
 
 #### 3. Namespaces and Aliases
 
-- JNI types often have long namespaces (e.g., `::org::chromium::base::JFoo`).
+- JNI types often have long namespaces (e.g.,
+  `::JNI::org::chromium::base::JFoo`).
 - If a `using` statement isn't already in the `_jni.h` file, add an alias at the
   top of the `.cc` file.
-- E.g., `using ::org::chromium::base::JLogo;`.
+- E.g., `using ::JNI::org::chromium::base::JLogo;`.
 - Avoid fully-qualified names in method signatures within `.cc` files when an
   alias is available.
 

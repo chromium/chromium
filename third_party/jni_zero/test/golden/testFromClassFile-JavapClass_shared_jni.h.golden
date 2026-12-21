@@ -13,7 +13,7 @@
 // Relevant jobject subclasses:
 #ifndef _JNI_ZERO_java_lang_JRunnable_DEFINED
 #define _JNI_ZERO_java_lang_JRunnable_DEFINED
-namespace java::lang {
+namespace JNI::java::lang {
 class _JRunnable : public _jobject {};
 using JRunnable = _JRunnable*;
 }
@@ -21,12 +21,12 @@ using JRunnable = _JRunnable*;
 
 #ifndef _JNI_ZERO_JRunnable_DEFINED
 #define _JNI_ZERO_JRunnable_DEFINED
-using ::java::lang::JRunnable;
+using ::JNI::java::lang::JRunnable;
 #endif
 
 #ifndef _JNI_ZERO_java_util_JArrayList_DEFINED
 #define _JNI_ZERO_java_util_JArrayList_DEFINED
-namespace java::util {
+namespace JNI::java::util {
 template <::jni_zero::internal::IsJobject T>
 class _JArrayList : public _jobject {};
 template <typename T>
@@ -36,12 +36,12 @@ using JArrayList = _JArrayList<T>*;
 
 #ifndef _JNI_ZERO_JArrayList_DEFINED
 #define _JNI_ZERO_JArrayList_DEFINED
-using ::java::util::JArrayList;
+using ::JNI::java::util::JArrayList;
 #endif
 
 #ifndef _JNI_ZERO_org_jni_zero_JJavapClass_DEFINED
 #define _JNI_ZERO_org_jni_zero_JJavapClass_DEFINED
-namespace org::jni_zero {
+namespace JNI::org::jni_zero {
 template <::jni_zero::internal::IsJobject T>
 class _JJavapClass : public _jobject {};
 template <typename T>
@@ -51,7 +51,7 @@ using JJavapClass = _JJavapClass<T>*;
 
 #ifndef _JNI_ZERO_JJavapClass_DEFINED
 #define _JNI_ZERO_JJavapClass_DEFINED
-using ::org::jni_zero::JJavapClass;
+using ::JNI::org::jni_zero::JJavapClass;
 #endif
 
 

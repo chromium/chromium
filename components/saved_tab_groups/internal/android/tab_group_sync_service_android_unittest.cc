@@ -28,12 +28,6 @@ using testing::_;
 using testing::Eq;
 using testing::Return;
 using testing::SaveArg;
-using JTabGroupSyncService =
-    org::chromium::components::tab_group_sync::JTabGroupSyncService;
-using JLocalTabGroupId =
-    org::chromium::components::tab_group_sync::JLocalTabGroupId;
-using JSavedTabGroup =
-    org::chromium::components::tab_group_sync::JSavedTabGroup;
 
 namespace tab_groups {
 namespace {

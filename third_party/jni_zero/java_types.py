@@ -140,7 +140,9 @@ class JavaClass:
 
   @property
   def mirror_namespace(self):
-    return self.class_without_prefix.package_with_colons
+    # Prefix with JNI:: so Java package namespaces (e.g. android.content) do not
+    # shadow top-level C++ namespaces (e.g. ::content inside namespace android).
+    return f'JNI::{self.class_without_prefix.package_with_colons}'
 
   @property
   def package_with_slashes(self):

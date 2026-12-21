@@ -243,20 +243,20 @@ namespace jni_zero_internal {
 using namespace ::jni_zero::tests;
 
 template<>
-class _CalledByNatives<::org::jni_zero::JSampleSafePointersKotlin> {
+class _CalledByNatives<::JNI::org::jni_zero::JSampleSafePointersKotlin> {
   public:
   void onPtr(
       JNIEnv* env,
       ::jni_zero::tests::KotlinNativeObj* ptr,
       ::jni_zero::tests::KotlinNativeObj* nullablePtr) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleSafePointersKotlin>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JSampleSafePointersKotlin>*>(this);
     Java_SampleSafePointersKotlin_onPtr(env, *this_obj, ptr, nullablePtr);
   }
 
   void onUniquePtr(
       JNIEnv* env,
       ::jni_zero::JniUniquePtr<::jni_zero::tests::KotlinNativeObj>&& ptr) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleSafePointersKotlin>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JSampleSafePointersKotlin>*>(this);
     Java_SampleSafePointersKotlin_onUniquePtr(env, *this_obj, std::move(ptr));
   }
 

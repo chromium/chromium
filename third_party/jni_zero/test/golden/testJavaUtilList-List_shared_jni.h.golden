@@ -13,7 +13,7 @@
 // Relevant jobject subclasses:
 #ifndef _JNI_ZERO_java_util_JCollection_DEFINED
 #define _JNI_ZERO_java_util_JCollection_DEFINED
-namespace java::util {
+namespace JNI::java::util {
 template <::jni_zero::internal::IsJobject T>
 class _JCollection : public _jobject {};
 template <typename T>
@@ -23,12 +23,12 @@ using JCollection = _JCollection<T>*;
 
 #ifndef _JNI_ZERO_JCollection_DEFINED
 #define _JNI_ZERO_JCollection_DEFINED
-using ::java::util::JCollection;
+using ::JNI::java::util::JCollection;
 #endif
 
 #ifndef _JNI_ZERO_java_util_JComparator_DEFINED
 #define _JNI_ZERO_java_util_JComparator_DEFINED
-namespace java::util {
+namespace JNI::java::util {
 template <::jni_zero::internal::IsJobject T>
 class _JComparator : public _jobject {};
 template <typename T>
@@ -38,12 +38,12 @@ using JComparator = _JComparator<T>*;
 
 #ifndef _JNI_ZERO_JComparator_DEFINED
 #define _JNI_ZERO_JComparator_DEFINED
-using ::java::util::JComparator;
+using ::JNI::java::util::JComparator;
 #endif
 
 #ifndef _JNI_ZERO_java_util_JIterator_DEFINED
 #define _JNI_ZERO_java_util_JIterator_DEFINED
-namespace java::util {
+namespace JNI::java::util {
 template <::jni_zero::internal::IsJobject T>
 class _JIterator : public _jobject {};
 template <typename T>
@@ -53,12 +53,12 @@ using JIterator = _JIterator<T>*;
 
 #ifndef _JNI_ZERO_JIterator_DEFINED
 #define _JNI_ZERO_JIterator_DEFINED
-using ::java::util::JIterator;
+using ::JNI::java::util::JIterator;
 #endif
 
 #ifndef _JNI_ZERO_java_util_JList_DEFINED
 #define _JNI_ZERO_java_util_JList_DEFINED
-namespace java::util {
+namespace JNI::java::util {
 template <::jni_zero::internal::IsJobject T>
 class _JList : public _jobject {};
 template <typename T>
@@ -68,12 +68,12 @@ using JList = _JList<T>*;
 
 #ifndef _JNI_ZERO_JList_DEFINED
 #define _JNI_ZERO_JList_DEFINED
-using ::java::util::JList;
+using ::JNI::java::util::JList;
 #endif
 
 #ifndef _JNI_ZERO_java_util_JListIterator_DEFINED
 #define _JNI_ZERO_java_util_JListIterator_DEFINED
-namespace java::util {
+namespace JNI::java::util {
 template <::jni_zero::internal::IsJobject T>
 class _JListIterator : public _jobject {};
 template <typename T>
@@ -83,12 +83,12 @@ using JListIterator = _JListIterator<T>*;
 
 #ifndef _JNI_ZERO_JListIterator_DEFINED
 #define _JNI_ZERO_JListIterator_DEFINED
-using ::java::util::JListIterator;
+using ::JNI::java::util::JListIterator;
 #endif
 
 #ifndef _JNI_ZERO_java_util_JSpliterator_DEFINED
 #define _JNI_ZERO_java_util_JSpliterator_DEFINED
-namespace java::util {
+namespace JNI::java::util {
 template <::jni_zero::internal::IsJobject T>
 class _JSpliterator : public _jobject {};
 template <typename T>
@@ -98,12 +98,12 @@ using JSpliterator = _JSpliterator<T>*;
 
 #ifndef _JNI_ZERO_JSpliterator_DEFINED
 #define _JNI_ZERO_JSpliterator_DEFINED
-using ::java::util::JSpliterator;
+using ::JNI::java::util::JSpliterator;
 #endif
 
 #ifndef _JNI_ZERO_java_util_function_JUnaryOperator_DEFINED
 #define _JNI_ZERO_java_util_function_JUnaryOperator_DEFINED
-namespace java::util::function {
+namespace JNI::java::util::function {
 template <::jni_zero::internal::IsJobject T>
 class _JUnaryOperator : public _jobject {};
 template <typename T>
@@ -113,7 +113,7 @@ using JUnaryOperator = _JUnaryOperator<T>*;
 
 #ifndef _JNI_ZERO_JUnaryOperator_DEFINED
 #define _JNI_ZERO_JUnaryOperator_DEFINED
-using ::java::util::function::JUnaryOperator;
+using ::JNI::java::util::function::JUnaryOperator;
 #endif
 
 

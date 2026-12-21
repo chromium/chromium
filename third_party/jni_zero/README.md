@@ -118,8 +118,9 @@ classes. E.g.:
 - `JMap`
 - `JMyClass`
 
-Each of these types is defined in a C++ namespace that mirrors its Java package,
-and is aliased to the top-level scope on a first-come basis.
+Each of these types is defined in a C++ namespace under `JNI::` that mirrors its
+Java package (e.g. `JNI::org::example::JMyClass`), and is aliased to the
+top-level scope on a first-come basis.
 
 Example usage:
 
@@ -498,15 +499,16 @@ Example conversion trait:
 namespace jni_zero {
 
 template <>
-struct FromJniTrait<MyCppType, ::org::example::JMyClass> {
-  static MyCppType Convert(JNIEnv* env, JavaRef<::org::example::JMyClass> input) {
+struct FromJniTrait<MyCppType, ::JNI::org::example::JMyClass> {
+  static MyCppType Convert(JNIEnv* env,
+                           JavaRef<::JNI::org::example::JMyClass> input) {
     // JNIEnv* may be omitted if the conversion does not need it.
   }
 };
 
 template <>
-struct ToJniTrait<::org::example::JMyClass, MyCppType> {
-  static ScopedJavaLocalRef<::org::example::JMyClass> Convert(
+struct ToJniTrait<::JNI::org::example::JMyClass, MyCppType> {
+  static ScopedJavaLocalRef<::JNI::org::example::JMyClass> Convert(
       JNIEnv* env,
       const MyCppType& input) {
     // JNIEnv* may be omitted if the conversion does not need it.

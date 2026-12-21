@@ -296,7 +296,7 @@ namespace jni_zero_internal {
 using namespace ::JNI_JavapClass;
 
 template<>
-class _CalledByNativesStatics<::org::jni_zero::JJavapClass<jobject>> {
+class _CalledByNativesStatics<::JNI::org::jni_zero::JJavapClass<jobject>> {
   public:
   static inline constexpr int32_t CONST_INT = 3;
   static inline constexpr char CONST_STR[] = "\"VaLuE\"";
@@ -330,23 +330,25 @@ class _CalledByNativesStatics<::org::jni_zero::JJavapClass<jobject>> {
     return true;
   }
   template <typename T>
-  static ::jni_zero::ScopedJavaLocalRef<::org::jni_zero::JJavapClass<T>> New(JNIEnv* env) {
+  static ::jni_zero::ScopedJavaLocalRef<::JNI::org::jni_zero::JJavapClass<T>> New(JNIEnv* env) {
     return Java_JavapClass_Constructor(env)
-        .template As<::org::jni_zero::JJavapClass<T>>();
+        .template As<::JNI::org::jni_zero::JJavapClass<T>>();
   }
 
   template <typename T>
-  static ::jni_zero::ScopedJavaLocalRef<::org::jni_zero::JJavapClass<T>> New(JNIEnv* env, bool p0) {
+  static ::jni_zero::ScopedJavaLocalRef<::JNI::org::jni_zero::JJavapClass<T>> New(
+      JNIEnv* env,
+      bool p0) {
     return Java_JavapClass_Constructor__boolean(env, p0)
-        .template As<::org::jni_zero::JJavapClass<T>>();
+        .template As<::JNI::org::jni_zero::JJavapClass<T>>();
   }
 
   template <typename T>
-  static ::jni_zero::ScopedJavaLocalRef<::org::jni_zero::JJavapClass<T>> New(
+  static ::jni_zero::ScopedJavaLocalRef<::JNI::org::jni_zero::JJavapClass<T>> New(
       JNIEnv* env,
       JniIntWrapper p0) {
     return Java_JavapClass_Constructor__int(env, p0)
-        .template As<::org::jni_zero::JJavapClass<T>>();
+        .template As<::JNI::org::jni_zero::JJavapClass<T>>();
   }
 
   static void needsMangling(JNIEnv* env, JniIntWrapper p0) {
@@ -359,7 +361,7 @@ class _CalledByNativesStatics<::org::jni_zero::JJavapClass<jobject>> {
 
   static void needsMangling(
       JNIEnv* env,
-      ::jni_zero::JavaRef<::java::util::JArrayList<jstring>> p0) {
+      ::jni_zero::JavaRef<::JNI::java::util::JArrayList<jstring>> p0) {
     Java_JavapClass_needsMangling__java_util_ArrayList(env, p0);
   }
 
@@ -367,7 +369,7 @@ class _CalledByNativesStatics<::org::jni_zero::JJavapClass<jobject>> {
   static int32_t staticIntMethod(
       JNIEnv* env,
       ::jni_zero::JavaRef<jstring> p0,
-      ::jni_zero::JavaRef<::org::jni_zero::JJavapClass<T>> p1) {
+      ::jni_zero::JavaRef<::JNI::org::jni_zero::JJavapClass<T>> p1) {
     return Java_JavapClass_staticIntMethod(env, p0, p1);
   }
 
@@ -381,19 +383,19 @@ class _CalledByNativesStatics<::org::jni_zero::JJavapClass<jobject>> {
 };
 
 template <typename T>
-class _CalledByNatives<::org::jni_zero::JJavapClass<T>> {
+class _CalledByNatives<::JNI::org::jni_zero::JJavapClass<T>> {
   public:
   static inline constexpr int32_t mFinalInt = 7;
   ::jni_zero::ScopedJavaLocalRef<jstring> Get_mMutableString(JNIEnv* env) const {
     ::jni_zero::internal::AssumeThreadEnv(env);
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JJavapClass<T>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JJavapClass<T>>*>(this);
     jfieldID field_id = org_jni_1zero_JavapClass_fieldId_mMutableString(env);
     return ::jni_zero::ScopedJavaLocalRef<>::Adopt(env, env->GetObjectField(this_obj->obj(), field_id))
         .template As<jstring>();
   }
   void Set_mMutableString(JNIEnv* env, ::jni_zero::JavaRef<jstring> value) const {
     ::jni_zero::internal::AssumeThreadEnv(env);
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JJavapClass<T>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JJavapClass<T>>*>(this);
     jfieldID field_id = org_jni_1zero_JavapClass_fieldId_mMutableString(env);
     env->SetObjectField(this_obj->obj(), field_id, value.obj());
   }
@@ -401,12 +403,12 @@ class _CalledByNatives<::org::jni_zero::JJavapClass<T>> {
     return 7;
   }
   int32_t intMethod(JNIEnv* env, ::jni_zero::JavaRef<jstring> p0) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JJavapClass<T>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JJavapClass<T>>*>(this);
     return Java_JavapClass_intMethod(env, *this_obj, p0);
   }
 
   bool nativeMethod(JNIEnv* env, JniIntWrapper p0, ::jni_zero::JavaRef<jstring> p1) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JJavapClass<T>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JJavapClass<T>>*>(this);
     return Java_JavapClass_nativeMethod(env, *this_obj, p0, p1);
   }
 
@@ -415,7 +417,7 @@ class _CalledByNatives<::org::jni_zero::JJavapClass<T>> {
       JNIEnv* env,
       ::jni_zero::JavaRef<T> p0,
       ::jni_zero::JavaRef<JArray<T2>> p1) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JJavapClass<T>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JJavapClass<T>>*>(this);
     return Java_JavapClass_objTest(env, *this_obj, p0, p1);
   }
 
@@ -424,12 +426,12 @@ class _CalledByNatives<::org::jni_zero::JJavapClass<T>> {
 
 }  // namespace jni_zero_internal
 
-namespace org::jni_zero {
-using JavapClassJni = ::jni_zero_internal::_CalledByNativesStatics<::org::jni_zero::JJavapClass<jobject>>;
+namespace JNI::org::jni_zero {
+using JavapClassJni = ::jni_zero_internal::_CalledByNativesStatics<::JNI::org::jni_zero::JJavapClass<jobject>>;
 }
 #ifndef _JNI_ZERO_JavapClassJni_DEFINED
 #define _JNI_ZERO_JavapClassJni_DEFINED
-using ::org::jni_zero::JavapClassJni;
+using ::JNI::org::jni_zero::JavapClassJni;
 #endif
 
 

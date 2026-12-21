@@ -1121,62 +1121,62 @@ namespace jni_zero_internal {
 using namespace ::JNI_List;
 
 template<>
-class _CalledByNativesStatics<::java::util::JList<jobject>> {
+class _CalledByNativesStatics<::JNI::java::util::JList<jobject>> {
   public:
   template <typename E>
-  static ::jni_zero::ScopedJavaLocalRef<::java::util::JList<E>> copyOf(
+  static ::jni_zero::ScopedJavaLocalRef<::JNI::java::util::JList<E>> copyOf(
       JNIEnv* env,
-      ::jni_zero::JavaRef<::java::util::JCollection<E>> p0) {
+      ::jni_zero::JavaRef<::JNI::java::util::JCollection<E>> p0) {
     return Java_List_copyOf(env, p0)
-        .template As<::java::util::JList<E>>();
+        .template As<::JNI::java::util::JList<E>>();
   }
 
   template <typename E>
-  static ::jni_zero::ScopedJavaLocalRef<::java::util::JList<E>> of(JNIEnv* env) {
+  static ::jni_zero::ScopedJavaLocalRef<::JNI::java::util::JList<E>> of(JNIEnv* env) {
     return Java_List_of(env)
-        .template As<::java::util::JList<E>>();
+        .template As<::JNI::java::util::JList<E>>();
   }
 
   template <typename E>
-  static ::jni_zero::ScopedJavaLocalRef<::java::util::JList<E>> of(
+  static ::jni_zero::ScopedJavaLocalRef<::JNI::java::util::JList<E>> of(
       JNIEnv* env,
       ::jni_zero::JavaRef<E> p0) {
     return Java_List_of__E(env, p0)
-        .template As<::java::util::JList<E>>();
+        .template As<::JNI::java::util::JList<E>>();
   }
 
   template <typename E>
-  static ::jni_zero::ScopedJavaLocalRef<::java::util::JList<E>> of(
+  static ::jni_zero::ScopedJavaLocalRef<::JNI::java::util::JList<E>> of(
       JNIEnv* env,
       ::jni_zero::JavaRef<E> p0,
       ::jni_zero::JavaRef<E> p1) {
     return Java_List_of(env, p0, p1)
-        .template As<::java::util::JList<E>>();
+        .template As<::JNI::java::util::JList<E>>();
   }
 
   template <typename E>
-  static ::jni_zero::ScopedJavaLocalRef<::java::util::JList<E>> of(
+  static ::jni_zero::ScopedJavaLocalRef<::JNI::java::util::JList<E>> of(
       JNIEnv* env,
       ::jni_zero::JavaRef<E> p0,
       ::jni_zero::JavaRef<E> p1,
       ::jni_zero::JavaRef<E> p2) {
     return Java_List_of(env, p0, p1, p2)
-        .template As<::java::util::JList<E>>();
+        .template As<::JNI::java::util::JList<E>>();
   }
 
   template <typename E>
-  static ::jni_zero::ScopedJavaLocalRef<::java::util::JList<E>> of(
+  static ::jni_zero::ScopedJavaLocalRef<::JNI::java::util::JList<E>> of(
       JNIEnv* env,
       ::jni_zero::JavaRef<E> p0,
       ::jni_zero::JavaRef<E> p1,
       ::jni_zero::JavaRef<E> p2,
       ::jni_zero::JavaRef<E> p3) {
     return Java_List_of(env, p0, p1, p2, p3)
-        .template As<::java::util::JList<E>>();
+        .template As<::JNI::java::util::JList<E>>();
   }
 
   template <typename E>
-  static ::jni_zero::ScopedJavaLocalRef<::java::util::JList<E>> of(
+  static ::jni_zero::ScopedJavaLocalRef<::JNI::java::util::JList<E>> of(
       JNIEnv* env,
       ::jni_zero::JavaRef<E> p0,
       ::jni_zero::JavaRef<E> p1,
@@ -1184,11 +1184,11 @@ class _CalledByNativesStatics<::java::util::JList<jobject>> {
       ::jni_zero::JavaRef<E> p3,
       ::jni_zero::JavaRef<E> p4) {
     return Java_List_of(env, p0, p1, p2, p3, p4)
-        .template As<::java::util::JList<E>>();
+        .template As<::JNI::java::util::JList<E>>();
   }
 
   template <typename E>
-  static ::jni_zero::ScopedJavaLocalRef<::java::util::JList<E>> of(
+  static ::jni_zero::ScopedJavaLocalRef<::JNI::java::util::JList<E>> of(
       JNIEnv* env,
       ::jni_zero::JavaRef<E> p0,
       ::jni_zero::JavaRef<E> p1,
@@ -1197,11 +1197,11 @@ class _CalledByNativesStatics<::java::util::JList<jobject>> {
       ::jni_zero::JavaRef<E> p4,
       ::jni_zero::JavaRef<E> p5) {
     return Java_List_of(env, p0, p1, p2, p3, p4, p5)
-        .template As<::java::util::JList<E>>();
+        .template As<::JNI::java::util::JList<E>>();
   }
 
   template <typename E>
-  static ::jni_zero::ScopedJavaLocalRef<::java::util::JList<E>> of(
+  static ::jni_zero::ScopedJavaLocalRef<::JNI::java::util::JList<E>> of(
       JNIEnv* env,
       ::jni_zero::JavaRef<E> p0,
       ::jni_zero::JavaRef<E> p1,
@@ -1211,11 +1211,11 @@ class _CalledByNativesStatics<::java::util::JList<jobject>> {
       ::jni_zero::JavaRef<E> p5,
       ::jni_zero::JavaRef<E> p6) {
     return Java_List_of(env, p0, p1, p2, p3, p4, p5, p6)
-        .template As<::java::util::JList<E>>();
+        .template As<::JNI::java::util::JList<E>>();
   }
 
   template <typename E>
-  static ::jni_zero::ScopedJavaLocalRef<::java::util::JList<E>> of(
+  static ::jni_zero::ScopedJavaLocalRef<::JNI::java::util::JList<E>> of(
       JNIEnv* env,
       ::jni_zero::JavaRef<E> p0,
       ::jni_zero::JavaRef<E> p1,
@@ -1226,11 +1226,11 @@ class _CalledByNativesStatics<::java::util::JList<jobject>> {
       ::jni_zero::JavaRef<E> p6,
       ::jni_zero::JavaRef<E> p7) {
     return Java_List_of(env, p0, p1, p2, p3, p4, p5, p6, p7)
-        .template As<::java::util::JList<E>>();
+        .template As<::JNI::java::util::JList<E>>();
   }
 
   template <typename E>
-  static ::jni_zero::ScopedJavaLocalRef<::java::util::JList<E>> of(
+  static ::jni_zero::ScopedJavaLocalRef<::JNI::java::util::JList<E>> of(
       JNIEnv* env,
       ::jni_zero::JavaRef<E> p0,
       ::jni_zero::JavaRef<E> p1,
@@ -1242,11 +1242,11 @@ class _CalledByNativesStatics<::java::util::JList<jobject>> {
       ::jni_zero::JavaRef<E> p7,
       ::jni_zero::JavaRef<E> p8) {
     return Java_List_of(env, p0, p1, p2, p3, p4, p5, p6, p7, p8)
-        .template As<::java::util::JList<E>>();
+        .template As<::JNI::java::util::JList<E>>();
   }
 
   template <typename E>
-  static ::jni_zero::ScopedJavaLocalRef<::java::util::JList<E>> of(
+  static ::jni_zero::ScopedJavaLocalRef<::JNI::java::util::JList<E>> of(
       JNIEnv* env,
       ::jni_zero::JavaRef<E> p0,
       ::jni_zero::JavaRef<E> p1,
@@ -1259,216 +1259,221 @@ class _CalledByNativesStatics<::java::util::JList<jobject>> {
       ::jni_zero::JavaRef<E> p8,
       ::jni_zero::JavaRef<E> p9) {
     return Java_List_of(env, p0, p1, p2, p3, p4, p5, p6, p7, p8, p9)
-        .template As<::java::util::JList<E>>();
+        .template As<::JNI::java::util::JList<E>>();
   }
 
   template <typename E>
-  static ::jni_zero::ScopedJavaLocalRef<::java::util::JList<E>> of(
+  static ::jni_zero::ScopedJavaLocalRef<::JNI::java::util::JList<E>> of(
       JNIEnv* env,
       ::jni_zero::JavaRef<JArray<E>> p0) {
     return Java_List_of__EArray(env, p0)
-        .template As<::java::util::JList<E>>();
+        .template As<::JNI::java::util::JList<E>>();
   }
 
 };
 
 template <typename E>
-class _CalledByNatives<::java::util::JList<E>> {
+class _CalledByNatives<::JNI::java::util::JList<E>> {
   public:
   bool add(JNIEnv* env, ::jni_zero::JavaRef<E> p0) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_add(env, *this_obj, p0);
   }
 
   void add(JNIEnv* env, JniIntWrapper p0, ::jni_zero::JavaRef<E> p1) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     Java_List_add(env, *this_obj, p0, p1);
   }
 
-  bool addAll(JNIEnv* env, JniIntWrapper p0, ::jni_zero::JavaRef<::java::util::JCollection<E>> p1) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+  bool addAll(
+      JNIEnv* env,
+      JniIntWrapper p0,
+      ::jni_zero::JavaRef<::JNI::java::util::JCollection<E>> p1) const {
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_addAll(env, *this_obj, p0, p1);
   }
 
-  bool addAll(JNIEnv* env, ::jni_zero::JavaRef<::java::util::JCollection<E>> p0) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+  bool addAll(JNIEnv* env, ::jni_zero::JavaRef<::JNI::java::util::JCollection<E>> p0) const {
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_addAll(env, *this_obj, p0);
   }
 
   void addFirst(JNIEnv* env, ::jni_zero::JavaRef<E> p0) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     Java_List_addFirst(env, *this_obj, p0);
   }
 
   void addLast(JNIEnv* env, ::jni_zero::JavaRef<E> p0) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     Java_List_addLast(env, *this_obj, p0);
   }
 
   void clear(JNIEnv* env) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     Java_List_clear(env, *this_obj);
   }
 
   bool contains(JNIEnv* env, ::jni_zero::JavaRef<jobject> p0) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_contains(env, *this_obj, p0);
   }
 
-  bool containsAll(JNIEnv* env, ::jni_zero::JavaRef<::java::util::JCollection<jobject>> p0) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+  bool containsAll(JNIEnv* env, ::jni_zero::JavaRef<::JNI::java::util::JCollection<jobject>> p0) const {
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_containsAll(env, *this_obj, p0);
   }
 
   bool equals(JNIEnv* env, ::jni_zero::JavaRef<jobject> p0) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_equals(env, *this_obj, p0);
   }
 
   ::jni_zero::ScopedJavaLocalRef<E> get(JNIEnv* env, JniIntWrapper p0) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_get(env, *this_obj, p0)
         .template As<E>();
   }
 
   ::jni_zero::ScopedJavaLocalRef<E> getFirst(JNIEnv* env) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_getFirst(env, *this_obj)
         .template As<E>();
   }
 
   ::jni_zero::ScopedJavaLocalRef<E> getLast(JNIEnv* env) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_getLast(env, *this_obj)
         .template As<E>();
   }
 
   int32_t hashCode(JNIEnv* env) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_hashCode(env, *this_obj);
   }
 
   int32_t indexOf(JNIEnv* env, ::jni_zero::JavaRef<jobject> p0) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_indexOf(env, *this_obj, p0);
   }
 
   bool isEmpty(JNIEnv* env) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_isEmpty(env, *this_obj);
   }
 
-  ::jni_zero::ScopedJavaLocalRef<::java::util::JIterator<E>> iterator(JNIEnv* env) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+  ::jni_zero::ScopedJavaLocalRef<::JNI::java::util::JIterator<E>> iterator(JNIEnv* env) const {
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_iterator(env, *this_obj)
-        .template As<::java::util::JIterator<E>>();
+        .template As<::JNI::java::util::JIterator<E>>();
   }
 
   int32_t lastIndexOf(JNIEnv* env, ::jni_zero::JavaRef<jobject> p0) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_lastIndexOf(env, *this_obj, p0);
   }
 
-  ::jni_zero::ScopedJavaLocalRef<::java::util::JListIterator<E>> listIterator(JNIEnv* env) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+  ::jni_zero::ScopedJavaLocalRef<::JNI::java::util::JListIterator<E>> listIterator(JNIEnv* env) const {
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_listIterator(env, *this_obj)
-        .template As<::java::util::JListIterator<E>>();
+        .template As<::JNI::java::util::JListIterator<E>>();
   }
 
-  ::jni_zero::ScopedJavaLocalRef<::java::util::JListIterator<E>> listIterator(
+  ::jni_zero::ScopedJavaLocalRef<::JNI::java::util::JListIterator<E>> listIterator(
       JNIEnv* env,
       JniIntWrapper p0) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_listIterator(env, *this_obj, p0)
-        .template As<::java::util::JListIterator<E>>();
+        .template As<::JNI::java::util::JListIterator<E>>();
   }
 
   bool remove(JNIEnv* env, ::jni_zero::JavaRef<jobject> p0) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_remove__Object(env, *this_obj, p0);
   }
 
   ::jni_zero::ScopedJavaLocalRef<E> remove(JNIEnv* env, JniIntWrapper p0) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_remove__int(env, *this_obj, p0)
         .template As<E>();
   }
 
-  bool removeAll(JNIEnv* env, ::jni_zero::JavaRef<::java::util::JCollection<jobject>> p0) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+  bool removeAll(JNIEnv* env, ::jni_zero::JavaRef<::JNI::java::util::JCollection<jobject>> p0) const {
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_removeAll(env, *this_obj, p0);
   }
 
   ::jni_zero::ScopedJavaLocalRef<E> removeFirst(JNIEnv* env) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_removeFirst(env, *this_obj)
         .template As<E>();
   }
 
   ::jni_zero::ScopedJavaLocalRef<E> removeLast(JNIEnv* env) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_removeLast(env, *this_obj)
         .template As<E>();
   }
 
-  void replaceAll(JNIEnv* env, ::jni_zero::JavaRef<::java::util::function::JUnaryOperator<E>> p0) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+  void replaceAll(
+      JNIEnv* env,
+      ::jni_zero::JavaRef<::JNI::java::util::function::JUnaryOperator<E>> p0) const {
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     Java_List_replaceAll(env, *this_obj, p0);
   }
 
-  bool retainAll(JNIEnv* env, ::jni_zero::JavaRef<::java::util::JCollection<jobject>> p0) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+  bool retainAll(JNIEnv* env, ::jni_zero::JavaRef<::JNI::java::util::JCollection<jobject>> p0) const {
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_retainAll(env, *this_obj, p0);
   }
 
-  ::jni_zero::ScopedJavaLocalRef<::java::util::JList<E>> reversed(JNIEnv* env) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+  ::jni_zero::ScopedJavaLocalRef<::JNI::java::util::JList<E>> reversed(JNIEnv* env) const {
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_reversed(env, *this_obj)
-        .template As<::java::util::JList<E>>();
+        .template As<::JNI::java::util::JList<E>>();
   }
 
   ::jni_zero::ScopedJavaLocalRef<E> set(JNIEnv* env, JniIntWrapper p0, ::jni_zero::JavaRef<E> p1) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_set(env, *this_obj, p0, p1)
         .template As<E>();
   }
 
   int32_t size(JNIEnv* env) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_size(env, *this_obj);
   }
 
-  void sort(JNIEnv* env, ::jni_zero::JavaRef<::java::util::JComparator<jobject>> p0) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+  void sort(JNIEnv* env, ::jni_zero::JavaRef<::JNI::java::util::JComparator<jobject>> p0) const {
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     Java_List_sort(env, *this_obj, p0);
   }
 
-  ::jni_zero::ScopedJavaLocalRef<::java::util::JSpliterator<E>> spliterator(JNIEnv* env) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+  ::jni_zero::ScopedJavaLocalRef<::JNI::java::util::JSpliterator<E>> spliterator(JNIEnv* env) const {
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_spliterator(env, *this_obj)
-        .template As<::java::util::JSpliterator<E>>();
+        .template As<::JNI::java::util::JSpliterator<E>>();
   }
 
-  ::jni_zero::ScopedJavaLocalRef<::java::util::JList<E>> subList(
+  ::jni_zero::ScopedJavaLocalRef<::JNI::java::util::JList<E>> subList(
       JNIEnv* env,
       JniIntWrapper p0,
       JniIntWrapper p1) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_subList(env, *this_obj, p0, p1)
-        .template As<::java::util::JList<E>>();
+        .template As<::JNI::java::util::JList<E>>();
   }
 
   template <typename T>
   ::jni_zero::ScopedJavaLocalRef<JArray<T>> toArray(
       JNIEnv* env,
       ::jni_zero::JavaRef<JArray<T>> p0) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_toArray(env, *this_obj, p0)
         .template As<JArray<T>>();
   }
 
   ::jni_zero::ScopedJavaLocalRef<JArray<jobject>> toArray(JNIEnv* env) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::java::util::JList<E>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::java::util::JList<E>>*>(this);
     return Java_List_toArray(env, *this_obj)
         .template As<JArray<jobject>>();
   }
@@ -1478,12 +1483,12 @@ class _CalledByNatives<::java::util::JList<E>> {
 
 }  // namespace jni_zero_internal
 
-namespace java::util {
-using ListJni = ::jni_zero_internal::_CalledByNativesStatics<::java::util::JList<jobject>>;
+namespace JNI::java::util {
+using ListJni = ::jni_zero_internal::_CalledByNativesStatics<::JNI::java::util::JList<jobject>>;
 }
 #ifndef _JNI_ZERO_ListJni_DEFINED
 #define _JNI_ZERO_ListJni_DEFINED
-using ::java::util::ListJni;
+using ::JNI::java::util::ListJni;
 #endif
 
 

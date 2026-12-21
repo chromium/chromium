@@ -14,8 +14,6 @@
 #include "components/offline_items_collection/core/native_j_unittests_jni_headers/OfflineItemBridgeUnitTest_jni.h"
 
 using jni_zero::AttachCurrentThread;
-using JOfflineItem =
-    org::chromium::components::offline_items_collection::JOfflineItem;
 
 namespace offline_items_collection {
 namespace android {

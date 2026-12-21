@@ -24,16 +24,16 @@
 //
 // void CPPClass::AddStructB(
 //     JNIEnv* env,
-//     jni_zero::JavaRef<::org::jni_zero::JSampleForTests> caller,
-//     jni_zero::JavaRef<::org::jni_zero::JSampleForTests_InnerStructB> b);
+//     jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests> caller,
+//     jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests_InnerStructB> b);
 //
 // static void JNI_SampleForTests_ClassUnderSamePackageTest(
 //     JNIEnv* env,
-//     jni_zero::JavaRef<::org::jni_zero::JSampleUnderSamePackage> arg);
+//     jni_zero::JavaRef<::JNI::org::jni_zero::JSampleUnderSamePackage> arg);
 //
 // void CPPClass::Destroy(
 //     JNIEnv* env,
-//     jni_zero::JavaRef<::org::jni_zero::JSampleForTests> caller,
+//     jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests> caller,
 //     const std::vector<uint8_t>& bytes);
 //
 // static jni_zero::ScopedJavaLocalRef<jclass> JNI_SampleForTests_GetClass(
@@ -42,13 +42,13 @@
 //
 // static double JNI_SampleForTests_GetDoubleFunction(
 //     JNIEnv* env,
-//     jni_zero::JavaRef<::org::jni_zero::JSampleForTests> ret);
+//     jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests> ret);
 //
 // static float JNI_SampleForTests_GetFloatFunction(JNIEnv* env);
 //
 // static jni_zero::ScopedJavaLocalRef<jobject> JNI_SampleForTests_GetNonPODDatatype(
 //     JNIEnv* env,
-//     jni_zero::JavaRef<::org::jni_zero::JSampleForTests> _jcaller);
+//     jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests> _jcaller);
 //
 // static jni_zero::ScopedJavaLocalRef<jthrowable> JNI_SampleForTests_GetThrowable(
 //     JNIEnv* env,
@@ -56,7 +56,7 @@
 //
 // static int64_t JNI_SampleForTests_Init(
 //     JNIEnv* env,
-//     jni_zero::JavaRef<::org::jni_zero::JSampleForTests> caller,
+//     jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests> caller,
 //     jni_zero::JavaRef<jstring> param,
 //     jni_zero::JavaRef<JArray<int8_t>> bytes,
 //     jni_zero::tests::CPPClass* convertedType,
@@ -64,7 +64,7 @@
 //
 // void CPPClass::IterateAndDoSomethingWithStructB(
 //     JNIEnv* env,
-//     jni_zero::JavaRef<::org::jni_zero::JSampleForTests> caller);
+//     jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests> caller);
 //
 // static std::vector<jni_zero::ScopedJavaLocalRef<jobject>> JNI_SampleForTests_ListTest2(
 //     JNIEnv* env,
@@ -76,12 +76,12 @@
 //
 // int32_t CPPClass::Method(
 //     JNIEnv* env,
-//     jni_zero::JavaRef<::org::jni_zero::JSampleForTests> caller,
+//     jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests> caller,
 //     const std::vector<std::string>& strings);
 //
 // double CPPClass::InnerClass::MethodOtherP0(
 //     JNIEnv* env,
-//     jni_zero::JavaRef<::org::jni_zero::JSampleForTests> caller);
+//     jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests> caller);
 //
 // static std::vector<bool> JNI_SampleForTests_PrimitiveArrays(
 //     JNIEnv* env,
@@ -95,14 +95,14 @@
 //
 // jni_zero::ScopedJavaLocalRef<jstring> CPPClass::ReturnAString(
 //     JNIEnv* env,
-//     jni_zero::JavaRef<::org::jni_zero::JSampleForTests> caller);
+//     jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests> caller);
 //
 // static MyEnum JNI_SampleForTests_ReturnFromEnum(JNIEnv* env);
 //
 // static void JNI_SampleForTests_SetNonPODDatatype(
 //     JNIEnv* env,
-//     jni_zero::JavaRef<::org::jni_zero::JSampleForTests> obj,
-//     jni_zero::JavaRef<::android::graphics::JRect> rect);
+//     jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests> obj,
+//     jni_zero::JavaRef<::JNI::android::graphics::JRect> rect);
 //
 
 // Triggers a compiler warning if DEFINE_JNI(SampleForTests) is forgotten (requires -Wunused-function).
@@ -123,10 +123,10 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
     YouForgotToCallMacro_DEFINE_JNI_SampleForTests();                                              \
                                                                                                    \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
-    auto caller_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests>::CreateLeaky(env,        \
-        static_cast<::org::jni_zero::JSampleForTests>(caller));                                    \
-    auto b_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests_InnerStructB>::CreateLeaky(env, \
-        static_cast<::org::jni_zero::JSampleForTests_InnerStructB>(b));                            \
+    auto caller_ref = jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>::CreateLeaky(env,   \
+        static_cast<::JNI::org::jni_zero::JSampleForTests>(caller));                               \
+    auto b_ref = jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests_InnerStructB>::CreateLeaky(env, \
+        static_cast<::JNI::org::jni_zero::JSampleForTests_InnerStructB>(b));                       \
     CPPClass* _ptr = reinterpret_cast<CPPClass*>(nativeCPPClass);                                  \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
@@ -151,8 +151,8 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       jclass jcaller,                                                                              \
       jobject arg) {                                                                               \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
-    auto arg_ref = jni_zero::JavaRef<::org::jni_zero::JSampleUnderSamePackage>::CreateLeaky(env,   \
-        static_cast<::org::jni_zero::JSampleUnderSamePackage>(arg));                               \
+    auto arg_ref = jni_zero::JavaRef<::JNI::org::jni_zero::JSampleUnderSamePackage>::CreateLeaky(env, \
+        static_cast<::JNI::org::jni_zero::JSampleUnderSamePackage>(arg));                          \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -178,8 +178,8 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       jobject caller,                                                                              \
       jobject bytes) {                                                                             \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
-    auto caller_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests>::CreateLeaky(env,        \
-        static_cast<::org::jni_zero::JSampleForTests>(caller));                                    \
+    auto caller_ref = jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>::CreateLeaky(env,   \
+        static_cast<::JNI::org::jni_zero::JSampleForTests>(caller));                               \
     std::vector<uint8_t> bytes_converted = jni_zero::FromJniType<std::vector<uint8_t>>(            \
         jni_zero::CreateLeaky(env, static_cast<JArray<int8_t>>(bytes)));                           \
     CPPClass* _ptr = reinterpret_cast<CPPClass*>(nativeCPPClass);                                  \
@@ -232,8 +232,8 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       jclass jcaller,                                                                              \
       jobject ret) {                                                                               \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
-    auto ret_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests>::CreateLeaky(env,           \
-        static_cast<::org::jni_zero::JSampleForTests>(ret));                                       \
+    auto ret_ref = jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>::CreateLeaky(env,      \
+        static_cast<::JNI::org::jni_zero::JSampleForTests>(ret));                                  \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -281,8 +281,8 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       jclass jcaller,                                                                              \
       jobject _jcaller) {                                                                          \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
-    auto jcaller_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests>::CreateLeaky(env,       \
-        static_cast<::org::jni_zero::JSampleForTests>(_jcaller));                                  \
+    auto jcaller_ref = jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>::CreateLeaky(env,  \
+        static_cast<::JNI::org::jni_zero::JSampleForTests>(_jcaller));                             \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -337,16 +337,16 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       jobject convertedType,                                                                       \
       jobject nonConvertedArray) {                                                                 \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
-    auto caller_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests>::CreateLeaky(env,        \
-        static_cast<::org::jni_zero::JSampleForTests>(caller));                                    \
+    auto caller_ref = jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>::CreateLeaky(env,   \
+        static_cast<::JNI::org::jni_zero::JSampleForTests>(caller));                               \
     auto param_ref = jni_zero::JavaRef<jstring>::CreateLeaky(env,                                  \
         static_cast<jstring>(param));                                                              \
     auto bytes_ref = jni_zero::JavaRef<JArray<int8_t>>::CreateLeaky(env,                           \
         static_cast<JArray<int8_t>>(bytes));                                                       \
     jni_zero::tests::CPPClass* convertedType_converted = jni_zero::FromJniType<jni_zero::tests::CPPClass*>( \
-        jni_zero::CreateLeaky(env, static_cast<::org::jni_zero::JSampleForTests>(convertedType))); \
+        jni_zero::CreateLeaky(env, static_cast<::JNI::org::jni_zero::JSampleForTests>(convertedType))); \
     std::vector<jni_zero::ScopedJavaLocalRef<jobject>> nonConvertedArray_converted = jni_zero::FromJniType<std::vector<jni_zero::ScopedJavaLocalRef<jobject>>>( \
-        jni_zero::CreateLeaky(env, static_cast<JArray<::org::jni_zero::JSampleForTests>>(nonConvertedArray))); \
+        jni_zero::CreateLeaky(env, static_cast<JArray<::JNI::org::jni_zero::JSampleForTests>>(nonConvertedArray))); \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -394,8 +394,8 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       int64_t nativeCPPClass,                                                                      \
       jobject caller) {                                                                            \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
-    auto caller_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests>::CreateLeaky(env,        \
-        static_cast<::org::jni_zero::JSampleForTests>(caller));                                    \
+    auto caller_ref = jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>::CreateLeaky(env,   \
+        static_cast<::JNI::org::jni_zero::JSampleForTests>(caller));                               \
     CPPClass* _ptr = reinterpret_cast<CPPClass*>(nativeCPPClass);                                  \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
@@ -421,7 +421,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       jobject items) {                                                                             \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     std::vector<std::string> items_converted = jni_zero::FromJniType<std::vector<std::string>>(    \
-        jni_zero::CreateLeaky(env, static_cast<::java::util::JSet<jstring>>(items)));              \
+        jni_zero::CreateLeaky(env, static_cast<::JNI::java::util::JSet<jstring>>(items)));         \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -438,7 +438,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \
-    auto converted_ret = jni_zero::ToJniType<::java::util::JList<::org::jni_zero::JSampleForTests>>( \
+    auto converted_ret = jni_zero::ToJniType<::JNI::java::util::JList<::JNI::org::jni_zero::JSampleForTests>>( \
         std::move(return_value)).Release();                                                        \
     return converted_ret;                                                                          \
   }                                                                                                \
@@ -449,7 +449,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       jobject arg0) {                                                                              \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     std::map<std::string, std::string> arg0_converted = jni_zero::FromJniType<std::map<std::string, std::string>>( \
-        jni_zero::CreateLeaky(env, static_cast<::java::util::JMap<jstring, jstring>>(arg0)));      \
+        jni_zero::CreateLeaky(env, static_cast<::JNI::java::util::JMap<jstring, jstring>>(arg0))); \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -466,7 +466,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \
-    auto converted_ret = jni_zero::ToJniType<::java::util::JMap<jstring, jstring>>(                \
+    auto converted_ret = jni_zero::ToJniType<::JNI::java::util::JMap<jstring, jstring>>(           \
         std::move(return_value)).Release();                                                        \
     return converted_ret;                                                                          \
   }                                                                                                \
@@ -478,8 +478,8 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       jobject caller,                                                                              \
       jobject strings) {                                                                           \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
-    auto caller_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests>::CreateLeaky(env,        \
-        static_cast<::org::jni_zero::JSampleForTests>(caller));                                    \
+    auto caller_ref = jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>::CreateLeaky(env,   \
+        static_cast<::JNI::org::jni_zero::JSampleForTests>(caller));                               \
     std::vector<std::string> strings_converted = jni_zero::FromJniType<std::vector<std::string>>(  \
         jni_zero::CreateLeaky(env, static_cast<JArray<jstring>>(strings)));                        \
     CPPClass* _ptr = reinterpret_cast<CPPClass*>(nativeCPPClass);                                  \
@@ -508,8 +508,8 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       int64_t nativePtr,                                                                           \
       jobject caller) {                                                                            \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
-    auto caller_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests>::CreateLeaky(env,        \
-        static_cast<::org::jni_zero::JSampleForTests>(caller));                                    \
+    auto caller_ref = jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>::CreateLeaky(env,   \
+        static_cast<::JNI::org::jni_zero::JSampleForTests>(caller));                               \
     CPPClass::InnerClass* _ptr = reinterpret_cast<CPPClass::InnerClass*>(nativePtr);               \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
@@ -611,8 +611,8 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       int64_t nativeCPPClass,                                                                      \
       jobject caller) {                                                                            \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
-    auto caller_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests>::CreateLeaky(env,        \
-        static_cast<::org::jni_zero::JSampleForTests>(caller));                                    \
+    auto caller_ref = jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>::CreateLeaky(env,   \
+        static_cast<::JNI::org::jni_zero::JSampleForTests>(caller));                               \
     CPPClass* _ptr = reinterpret_cast<CPPClass*>(nativeCPPClass);                                  \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
@@ -663,10 +663,10 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
       jobject obj,                                                                                 \
       jobject rect) {                                                                              \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
-    auto obj_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests>::CreateLeaky(env,           \
-        static_cast<::org::jni_zero::JSampleForTests>(obj));                                       \
-    auto rect_ref = jni_zero::JavaRef<::android::graphics::JRect>::CreateLeaky(env,                \
-        static_cast<::android::graphics::JRect>(rect));                                            \
+    auto obj_ref = jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>::CreateLeaky(env,      \
+        static_cast<::JNI::org::jni_zero::JSampleForTests>(obj));                                  \
+    auto rect_ref = jni_zero::JavaRef<::JNI::android::graphics::JRect>::CreateLeaky(env,           \
+        static_cast<::JNI::android::graphics::JRect>(rect));                                       \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -1079,7 +1079,7 @@ static std::vector<jni_zero::ScopedJavaLocalRef<jobject>> Java_SampleForTests_li
     JNIEnv* env,
     std::vector<std::string> const& items) {
   ::jni_zero::internal::AssumeThreadEnv(env);
-  ::jni_zero::ScopedJavaLocalRef<::java::util::JList<jstring>> converted_items = jni_zero::ToJniType<::java::util::JList<jstring>>(
+  ::jni_zero::ScopedJavaLocalRef<::JNI::java::util::JList<jstring>> converted_items = jni_zero::ToJniType<::JNI::java::util::JList<jstring>>(
       std::move(items));
   jobject _ret;
   {
@@ -1095,14 +1095,14 @@ static std::vector<jni_zero::ScopedJavaLocalRef<jobject>> Java_SampleForTests_li
     _ret = env->CallStaticObjectMethod(clazz, call_context.method_id(), converted_items.obj());
   }
   return jni_zero::FromJniType<std::vector<jni_zero::ScopedJavaLocalRef<jobject>>>(
-      jni_zero::AdoptRef(env, static_cast<::java::util::JCollection<::org::jni_zero::JSampleForTests>>(_ret)));
+      jni_zero::AdoptRef(env, static_cast<::JNI::java::util::JCollection<::JNI::org::jni_zero::JSampleForTests>>(_ret)));
 }
 
 static std::map<std::string, std::string> Java_SampleForTests_mapTest1(
     JNIEnv* env,
     std::map<std::string, std::string> const& arg0) {
   ::jni_zero::internal::AssumeThreadEnv(env);
-  ::jni_zero::ScopedJavaLocalRef<::java::util::JMap<jstring, jstring>> converted_arg0 = jni_zero::ToJniType<::java::util::JMap<jstring, jstring>>(
+  ::jni_zero::ScopedJavaLocalRef<::JNI::java::util::JMap<jstring, jstring>> converted_arg0 = jni_zero::ToJniType<::JNI::java::util::JMap<jstring, jstring>>(
       std::move(arg0));
   jobject _ret;
   {
@@ -1118,7 +1118,7 @@ static std::map<std::string, std::string> Java_SampleForTests_mapTest1(
     _ret = env->CallStaticObjectMethod(clazz, call_context.method_id(), converted_arg0.obj());
   }
   return jni_zero::FromJniType<std::map<std::string, std::string>>(
-      jni_zero::AdoptRef(env, static_cast<::java::util::JMap<jstring, jstring>>(_ret)));
+      jni_zero::AdoptRef(env, static_cast<::JNI::java::util::JMap<jstring, jstring>>(_ret)));
 }
 
 static std::vector<bool> Java_SampleForTests_primitiveArrays(
@@ -1255,7 +1255,7 @@ namespace jni_zero_internal {
 using namespace ::jni_zero::tests;
 
 template<>
-class _CalledByNativesStatics<::org::jni_zero::JSampleForTests> {
+class _CalledByNativesStatics<::JNI::org::jni_zero::JSampleForTests> {
   public:
   static std::string Get_sJavaStringField(JNIEnv* env) {
     ::jni_zero::internal::AssumeThreadEnv(env);
@@ -1274,31 +1274,31 @@ class _CalledByNativesStatics<::org::jni_zero::JSampleForTests> {
     jfieldID field_id = org_jni_1zero_SampleForTests_fieldId_sJavaStringField(env);
     env->SetStaticObjectField(clazz, field_id, converted_value.obj());
   }
-  static ::jni_zero::ScopedJavaLocalRef<::org::jni_zero::JSampleForTests> New(
+  static ::jni_zero::ScopedJavaLocalRef<::JNI::org::jni_zero::JSampleForTests> New(
       JNIEnv* env,
       JniIntWrapper foo,
       JniIntWrapper bar) {
     return Java_SampleForTests_Constructor(env, foo, bar)
-        .As<::org::jni_zero::JSampleForTests>();
+        .As<::JNI::org::jni_zero::JSampleForTests>();
   }
 
-  static ::jni_zero::ScopedJavaLocalRef<::org::jni_zero::JSampleForTests_InnerEnum> getInnerEnum(
+  static ::jni_zero::ScopedJavaLocalRef<::JNI::org::jni_zero::JSampleForTests_InnerEnum> getInnerEnum(
       JNIEnv* env) {
     return Java_SampleForTests_getInnerEnum(env)
-        .As<::org::jni_zero::JSampleForTests_InnerEnum>();
+        .As<::JNI::org::jni_zero::JSampleForTests_InnerEnum>();
   }
 
-  static ::jni_zero::ScopedJavaLocalRef<::org::jni_zero::extrapackage::JImportsTinySample> getInnerEnum(
+  static ::jni_zero::ScopedJavaLocalRef<::JNI::org::jni_zero::extrapackage::JImportsTinySample> getInnerEnum(
       JNIEnv* env,
       JniIntWrapper a) {
     return Java_SampleForTests_getInnerEnum(env, a)
-        .As<::org::jni_zero::extrapackage::JImportsTinySample>();
+        .As<::JNI::org::jni_zero::extrapackage::JImportsTinySample>();
   }
 
-  static ::jni_zero::ScopedJavaLocalRef<::org::jni_zero::JSampleForTests_InnerInterface> getInnerInterface(
+  static ::jni_zero::ScopedJavaLocalRef<::JNI::org::jni_zero::JSampleForTests_InnerInterface> getInnerInterface(
       JNIEnv* env) {
     return Java_SampleForTests_getInnerInterface(env)
-        .As<::org::jni_zero::JSampleForTests_InnerInterface>();
+        .As<::JNI::org::jni_zero::JSampleForTests_InnerInterface>();
   }
 
   static std::vector<jni_zero::ScopedJavaLocalRef<jobject>> listTest1(
@@ -1340,37 +1340,37 @@ class _CalledByNativesStatics<::org::jni_zero::JSampleForTests> {
 };
 
 template<>
-class _CalledByNatives<::org::jni_zero::JSampleForTests> {
+class _CalledByNatives<::JNI::org::jni_zero::JSampleForTests> {
   public:
   int32_t Get_mJavaField(JNIEnv* env) const {
     ::jni_zero::internal::AssumeThreadEnv(env);
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>*>(this);
     jfieldID field_id = org_jni_1zero_SampleForTests_fieldId_mJavaField(env);
     return env->GetIntField(this_obj->obj(), field_id);
   }
   void Set_mJavaField(JNIEnv* env, JniIntWrapper value) const {
     ::jni_zero::internal::AssumeThreadEnv(env);
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>*>(this);
     jfieldID field_id = org_jni_1zero_SampleForTests_fieldId_mJavaField(env);
     env->SetIntField(this_obj->obj(), field_id, as_jint(value));
   }
   bool Get_mFinalField(JNIEnv* env) const {
     ::jni_zero::internal::AssumeThreadEnv(env);
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>*>(this);
     jfieldID field_id = org_jni_1zero_SampleForTests_fieldId_mFinalField(env);
     return env->GetBooleanField(this_obj->obj(), field_id);
   }
-  ::jni_zero::ScopedJavaLocalRef<::org::jni_zero::JSampleForTests_InnerStructA> addStructA(
+  ::jni_zero::ScopedJavaLocalRef<::JNI::org::jni_zero::JSampleForTests_InnerStructA> addStructA(
       JNIEnv* env,
-      ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests_InnerStructA> a,
-      ::jni_zero::JavaRef<::org::jni_zero::extrapackage::JImportsTinySample> b) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests>*>(this);
+      ::jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests_InnerStructA> a,
+      ::jni_zero::JavaRef<::JNI::org::jni_zero::extrapackage::JImportsTinySample> b) const {
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>*>(this);
     return Java_SampleForTests_addStructA(env, *this_obj, a, b)
-        .As<::org::jni_zero::JSampleForTests_InnerStructA>();
+        .As<::JNI::org::jni_zero::JSampleForTests_InnerStructA>();
   }
 
   ::jni_zero::ScopedJavaLocalRef<jclass> getClass(JNIEnv* env, ::jni_zero::JavaRef<jclass> arg0) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>*>(this);
     return Java_SampleForTests_getClass(env, *this_obj, arg0);
   }
 
@@ -1378,7 +1378,7 @@ class _CalledByNatives<::org::jni_zero::JSampleForTests> {
       JNIEnv* env,
       std::vector<const char*> const& array,
       const char* const& finalArg) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>*>(this);
     return Java_SampleForTests_getFirstString(
         env,
         *this_obj,
@@ -1389,17 +1389,17 @@ class _CalledByNatives<::org::jni_zero::JSampleForTests> {
   ::jni_zero::ScopedJavaLocalRef<jthrowable> getThrowable(
       JNIEnv* env,
       ::jni_zero::JavaRef<jthrowable> arg0) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>*>(this);
     return Java_SampleForTests_getThrowable(env, *this_obj, arg0);
   }
 
   void iterateAndDoSomething(JNIEnv* env) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>*>(this);
     Java_SampleForTests_iterateAndDoSomething(env, *this_obj);
   }
 
   int32_t javaMethod(JNIEnv* env, JniIntWrapper _jcaller, JniIntWrapper ret) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>*>(this);
     return Java_SampleForTests_javaMethod(env, *this_obj, _jcaller, ret);
   }
 
@@ -1409,7 +1409,7 @@ class _CalledByNatives<::org::jni_zero::JSampleForTests> {
       std::vector<int32_t> const& bar,
       JniIntWrapper baz,
       long bat) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>*>(this);
     return Java_SampleForTests_jniTypesAndAnnotations(
         env,
         *this_obj,
@@ -1420,54 +1420,54 @@ class _CalledByNatives<::org::jni_zero::JSampleForTests> {
   }
 
   void methodThatThrowsException(JNIEnv* env) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>*>(this);
     Java_SampleForTests_methodThatThrowsException(env, *this_obj);
   }
 
   bool methodWithAnnotationParamAssignment(JNIEnv* env) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>*>(this);
     return Java_SampleForTests_methodWithAnnotationParamAssignment(env, *this_obj);
   }
 
   void methodWithGenericParams(
       JNIEnv* env,
-      ::jni_zero::JavaRef<::java::util::JMap<jstring, ::java::util::JMap<jstring, jstring>>> _env,
-      ::jni_zero::JavaRef<::java::util::JLinkedList<::java::lang::JInteger>> bar) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests>*>(this);
+      ::jni_zero::JavaRef<::JNI::java::util::JMap<jstring, ::JNI::java::util::JMap<jstring, jstring>>> _env,
+      ::jni_zero::JavaRef<::JNI::java::util::JLinkedList<::JNI::java::lang::JInteger>> bar) const {
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>*>(this);
     Java_SampleForTests_methodWithGenericParams(env, *this_obj, _env, bar);
   }
 
   void packagePrivateJavaMethod(JNIEnv* env) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>*>(this);
     Java_SampleForTests_packagePrivateJavaMethod(env, *this_obj);
   }
 
 };
 
 template<>
-class _CalledByNativesStatics<::org::jni_zero::JSampleForTests_InnerStructA> {
+class _CalledByNativesStatics<::JNI::org::jni_zero::JSampleForTests_InnerStructA> {
   public:
-  static ::jni_zero::ScopedJavaLocalRef<::org::jni_zero::JSampleForTests_InnerStructA> create(
+  static ::jni_zero::ScopedJavaLocalRef<::JNI::org::jni_zero::JSampleForTests_InnerStructA> create(
       JNIEnv* env,
       int64_t l,
       JniIntWrapper i,
       ::jni_zero::JavaRef<jstring> s) {
     return Java_InnerStructA_create(env, l, i, s)
-        .As<::org::jni_zero::JSampleForTests_InnerStructA>();
+        .As<::JNI::org::jni_zero::JSampleForTests_InnerStructA>();
   }
 
 };
 
 template<>
-class _CalledByNatives<::org::jni_zero::JSampleForTests_InnerStructB> {
+class _CalledByNatives<::JNI::org::jni_zero::JSampleForTests_InnerStructB> {
   public:
   int64_t getKey(JNIEnv* env) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests_InnerStructB>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests_InnerStructB>*>(this);
     return Java_InnerStructB_getKey(env, *this_obj);
   }
 
   ::jni_zero::ScopedJavaLocalRef<jstring> getValue(JNIEnv* env) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleForTests_InnerStructB>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests_InnerStructB>*>(this);
     return Java_InnerStructB_getValue(env, *this_obj);
   }
 
@@ -1476,20 +1476,20 @@ class _CalledByNatives<::org::jni_zero::JSampleForTests_InnerStructB> {
 
 }  // namespace jni_zero_internal
 
-namespace org::jni_zero {
-using SampleForTestsJni = ::jni_zero_internal::_CalledByNativesStatics<::org::jni_zero::JSampleForTests>;
+namespace JNI::org::jni_zero {
+using SampleForTestsJni = ::jni_zero_internal::_CalledByNativesStatics<::JNI::org::jni_zero::JSampleForTests>;
 }
 #ifndef _JNI_ZERO_SampleForTestsJni_DEFINED
 #define _JNI_ZERO_SampleForTestsJni_DEFINED
-using ::org::jni_zero::SampleForTestsJni;
+using ::JNI::org::jni_zero::SampleForTestsJni;
 #endif
 
-namespace org::jni_zero {
-using SampleForTests_InnerStructAJni = ::jni_zero_internal::_CalledByNativesStatics<::org::jni_zero::JSampleForTests_InnerStructA>;
+namespace JNI::org::jni_zero {
+using SampleForTests_InnerStructAJni = ::jni_zero_internal::_CalledByNativesStatics<::JNI::org::jni_zero::JSampleForTests_InnerStructA>;
 }
 #ifndef _JNI_ZERO_SampleForTests_InnerStructAJni_DEFINED
 #define _JNI_ZERO_SampleForTests_InnerStructAJni_DEFINED
-using ::org::jni_zero::SampleForTests_InnerStructAJni;
+using ::JNI::org::jni_zero::SampleForTests_InnerStructAJni;
 #endif
 
 

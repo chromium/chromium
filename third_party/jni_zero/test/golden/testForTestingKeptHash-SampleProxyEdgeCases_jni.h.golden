@@ -24,8 +24,8 @@
 //
 // static int32_t JNI_SampleProxyEdgeCases_AddStructB(
 //     JNIEnv* env,
-//     jni_zero::JavaRef<::org::jni_zero::JSampleForTests> caller,
-//     jni_zero::JavaRef<::org::jni_zero::JSampleForTests_InnerStructB> b);
+//     jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests> caller,
+//     jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests_InnerStructB> b);
 //
 // static jni_zero::ScopedJavaLocalRef<JArray<JArray<jstring>>> JNI_SampleProxyEdgeCases_ArrayTypes1(
 //     JNIEnv* env,
@@ -39,18 +39,18 @@
 //
 // static void JNI_SampleProxyEdgeCases_Foo__weirdly__escaped_name1(JNIEnv* env);
 //
-// static jni_zero::ScopedJavaLocalRef<JArray<::java::util::JMap<::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass, JArray<::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass>>>> JNI_SampleProxyEdgeCases_GenericsWithNestedClassArray(
+// static jni_zero::ScopedJavaLocalRef<JArray<::JNI::java::util::JMap<::JNI::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass, JArray<::JNI::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass>>>> JNI_SampleProxyEdgeCases_GenericsWithNestedClassArray(
 //     JNIEnv* env,
-//     jni_zero::JavaRef<JArray<::java::util::JMap<::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass, JArray<::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass>>>> arg);
+//     jni_zero::JavaRef<JArray<::JNI::java::util::JMap<::JNI::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass, JArray<::JNI::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass>>>> arg);
 //
 // static void JNI_SampleProxyEdgeCases_SetBool(
 //     JNIEnv* env,
-//     jni_zero::JavaRef<::org::jni_zero::internal::JBoolean> b,
-//     jni_zero::JavaRef<::org::jni_zero::JSampleProxyEdgeCases_Integer> i);
+//     jni_zero::JavaRef<::JNI::org::jni_zero::internal::JBoolean> b,
+//     jni_zero::JavaRef<::JNI::org::jni_zero::JSampleProxyEdgeCases_Integer> i);
 //
 // static bool JNI_SampleProxyEdgeCases_SetStringBuilder(
 //     JNIEnv* env,
-//     jni_zero::JavaRef<::java::lang::JStringBuilder> sb);
+//     jni_zero::JavaRef<::JNI::java::lang::JStringBuilder> sb);
 //
 // static int32_t JNI_SampleProxyEdgeCases_SetStringBuilder(JNIEnv* env, int32_t sb);
 //
@@ -77,10 +77,10 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleProxyEdgeCases() {}
     YouForgotToCallMacro_DEFINE_JNI_SampleProxyEdgeCases();                                        \
                                                                                                    \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
-    auto caller_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests>::CreateLeaky(env,        \
-        static_cast<::org::jni_zero::JSampleForTests>(caller));                                    \
-    auto b_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForTests_InnerStructB>::CreateLeaky(env, \
-        static_cast<::org::jni_zero::JSampleForTests_InnerStructB>(b));                            \
+    auto caller_ref = jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests>::CreateLeaky(env,   \
+        static_cast<::JNI::org::jni_zero::JSampleForTests>(caller));                               \
+    auto b_ref = jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests_InnerStructB>::CreateLeaky(env, \
+        static_cast<::JNI::org::jni_zero::JSampleForTests_InnerStructB>(b));                       \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -185,8 +185,8 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleProxyEdgeCases() {}
       jclass jcaller,                                                                              \
       jobject arg) {                                                                               \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
-    auto arg_ref = jni_zero::JavaRef<JArray<::java::util::JMap<::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass, JArray<::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass>>>>::CreateLeaky(env, \
-        static_cast<JArray<::java::util::JMap<::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass, JArray<::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass>>>>(arg)); \
+    auto arg_ref = jni_zero::JavaRef<JArray<::JNI::java::util::JMap<::JNI::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass, JArray<::JNI::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass>>>>::CreateLeaky(env, \
+        static_cast<JArray<::JNI::java::util::JMap<::JNI::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass, JArray<::JNI::org::jni_zero::JSampleProxyEdgeCases_OtherInnerClass>>>>(arg)); \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -212,10 +212,10 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleProxyEdgeCases() {}
       jobject b,                                                                                   \
       jobject i) {                                                                                 \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
-    auto b_ref = jni_zero::JavaRef<::org::jni_zero::internal::JBoolean>::CreateLeaky(env,          \
-        static_cast<::org::jni_zero::internal::JBoolean>(b));                                      \
-    auto i_ref = jni_zero::JavaRef<::org::jni_zero::JSampleProxyEdgeCases_Integer>::CreateLeaky(env, \
-        static_cast<::org::jni_zero::JSampleProxyEdgeCases_Integer>(i));                           \
+    auto b_ref = jni_zero::JavaRef<::JNI::org::jni_zero::internal::JBoolean>::CreateLeaky(env,     \
+        static_cast<::JNI::org::jni_zero::internal::JBoolean>(b));                                 \
+    auto i_ref = jni_zero::JavaRef<::JNI::org::jni_zero::JSampleProxyEdgeCases_Integer>::CreateLeaky(env, \
+        static_cast<::JNI::org::jni_zero::JSampleProxyEdgeCases_Integer>(i));                      \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -239,8 +239,8 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleProxyEdgeCases() {}
       jclass jcaller,                                                                              \
       jobject sb) {                                                                                \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
-    auto sb_ref = jni_zero::JavaRef<::java::lang::JStringBuilder>::CreateLeaky(env,                \
-        static_cast<::java::lang::JStringBuilder>(sb));                                            \
+    auto sb_ref = jni_zero::JavaRef<::JNI::java::lang::JStringBuilder>::CreateLeaky(env,           \
+        static_cast<::JNI::java::lang::JStringBuilder>(sb));                                       \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \

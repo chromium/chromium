@@ -24,12 +24,12 @@
 //
 // static void JNI_SampleGenerics_MethodWithGenericParam(
 //     JNIEnv* env,
-//     jni_zero::JavaRef<::java::util::JList<jstring>> arg);
+//     jni_zero::JavaRef<::JNI::java::util::JList<jstring>> arg);
 //
-// static jni_zero::ScopedJavaLocalRef<::org::jni_zero::JSampleGenerics<::java::util::JList<jstring>>> JNI_SampleGenerics_SomeMethod(
+// static jni_zero::ScopedJavaLocalRef<::JNI::org::jni_zero::JSampleGenerics<::JNI::java::util::JList<jstring>>> JNI_SampleGenerics_SomeMethod(
 //     JNIEnv* env,
-//     jni_zero::JavaRef<::org::jni_zero::JSampleGenerics<::java::util::JList<jstring>>> arg,
-//     jni_zero::JavaRef<::java::util::JList<jstring>> arg2);
+//     jni_zero::JavaRef<::JNI::org::jni_zero::JSampleGenerics<::JNI::java::util::JList<jstring>>> arg,
+//     jni_zero::JavaRef<::JNI::java::util::JList<jstring>> arg2);
 //
 
 // Triggers a compiler warning if DEFINE_JNI(SampleGenerics) is forgotten (requires -Wunused-function).
@@ -48,8 +48,8 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleGenerics() {}
     YouForgotToCallMacro_DEFINE_JNI_SampleGenerics();                                              \
                                                                                                    \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
-    auto arg_ref = jni_zero::JavaRef<::java::util::JList<jstring>>::CreateLeaky(env,               \
-        static_cast<::java::util::JList<jstring>>(arg));                                           \
+    auto arg_ref = jni_zero::JavaRef<::JNI::java::util::JList<jstring>>::CreateLeaky(env,          \
+        static_cast<::JNI::java::util::JList<jstring>>(arg));                                      \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -74,10 +74,10 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleGenerics() {}
       jobject arg,                                                                                 \
       jobject arg2) {                                                                              \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
-    auto arg_ref = jni_zero::JavaRef<::org::jni_zero::JSampleGenerics<::java::util::JList<jstring>>>::CreateLeaky(env, \
-        static_cast<::org::jni_zero::JSampleGenerics<::java::util::JList<jstring>>>(arg));         \
-    auto arg2_ref = jni_zero::JavaRef<::java::util::JList<jstring>>::CreateLeaky(env,              \
-        static_cast<::java::util::JList<jstring>>(arg2));                                          \
+    auto arg_ref = jni_zero::JavaRef<::JNI::org::jni_zero::JSampleGenerics<::JNI::java::util::JList<jstring>>>::CreateLeaky(env, \
+        static_cast<::JNI::org::jni_zero::JSampleGenerics<::JNI::java::util::JList<jstring>>>(arg)); \
+    auto arg2_ref = jni_zero::JavaRef<::JNI::java::util::JList<jstring>>::CreateLeaky(env,         \
+        static_cast<::JNI::java::util::JList<jstring>>(arg2));                                     \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -185,31 +185,31 @@ namespace jni_zero_internal {
 using namespace ::jni_zero;
 
 template<>
-class _CalledByNativesStatics<::org::jni_zero::JSampleGenerics<jobject>> {
+class _CalledByNativesStatics<::JNI::org::jni_zero::JSampleGenerics<jobject>> {
   public:
   template <typename T>
-  static ::jni_zero::ScopedJavaLocalRef<::org::jni_zero::JSampleGenerics<T>> New(
+  static ::jni_zero::ScopedJavaLocalRef<::JNI::org::jni_zero::JSampleGenerics<T>> New(
       JNIEnv* env,
       JniIntWrapper noMethodGenerics) {
     return Java_SampleGenerics_Constructor__int(env, noMethodGenerics)
-        .template As<::org::jni_zero::JSampleGenerics<T>>();
+        .template As<::JNI::org::jni_zero::JSampleGenerics<T>>();
   }
 
   template <typename T, typename T2>
-  static ::jni_zero::ScopedJavaLocalRef<::org::jni_zero::JSampleGenerics<T>> New(
+  static ::jni_zero::ScopedJavaLocalRef<::JNI::org::jni_zero::JSampleGenerics<T>> New(
       JNIEnv* env,
       ::jni_zero::JavaRef<T2> mustMergeGenerics) {
     return Java_SampleGenerics_Constructor__T2(env, mustMergeGenerics)
-        .template As<::org::jni_zero::JSampleGenerics<T>>();
+        .template As<::JNI::org::jni_zero::JSampleGenerics<T>>();
   }
 
 };
 
 template <typename T>
-class _CalledByNatives<::org::jni_zero::JSampleGenerics<T>> {
+class _CalledByNatives<::JNI::org::jni_zero::JSampleGenerics<T>> {
   public:
   ::jni_zero::ScopedJavaLocalRef<T> someMethod(JNIEnv* env, ::jni_zero::JavaRef<T> someArg) const {
-    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::org::jni_zero::JSampleGenerics<T>>*>(this);
+    auto this_obj = reinterpret_cast<const ::jni_zero::JavaRef<::JNI::org::jni_zero::JSampleGenerics<T>>*>(this);
     return Java_SampleGenerics_someMethod(env, *this_obj, someArg)
         .template As<T>();
   }
@@ -219,12 +219,12 @@ class _CalledByNatives<::org::jni_zero::JSampleGenerics<T>> {
 
 }  // namespace jni_zero_internal
 
-namespace org::jni_zero {
-using SampleGenericsJni = ::jni_zero_internal::_CalledByNativesStatics<::org::jni_zero::JSampleGenerics<jobject>>;
+namespace JNI::org::jni_zero {
+using SampleGenericsJni = ::jni_zero_internal::_CalledByNativesStatics<::JNI::org::jni_zero::JSampleGenerics<jobject>>;
 }
 #ifndef _JNI_ZERO_SampleGenericsJni_DEFINED
 #define _JNI_ZERO_SampleGenericsJni_DEFINED
-using ::org::jni_zero::SampleGenericsJni;
+using ::JNI::org::jni_zero::SampleGenericsJni;
 #endif
 
 

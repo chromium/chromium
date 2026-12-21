@@ -13,7 +13,7 @@
 // Relevant jobject subclasses:
 #ifndef _JNI_ZERO_org_jni_zero_JTinySample_DEFINED
 #define _JNI_ZERO_org_jni_zero_JTinySample_DEFINED
-namespace org::jni_zero {
+namespace JNI::org::jni_zero {
 class _JTinySample : public _jobject {};
 using JTinySample = _JTinySample*;
 }
@@ -21,7 +21,7 @@ using JTinySample = _JTinySample*;
 
 #ifndef _JNI_ZERO_JTinySample_DEFINED
 #define _JNI_ZERO_JTinySample_DEFINED
-using ::org::jni_zero::JTinySample;
+using ::JNI::org::jni_zero::JTinySample;
 #endif
 
 

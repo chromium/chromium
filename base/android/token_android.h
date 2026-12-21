@@ -37,18 +37,16 @@ class BASE_EXPORT TokenAndroid {
 namespace jni_zero {
 
 template <>
-struct FromJniTrait<base::Token, ::org::chromium::base::JToken> {
-  static base::Token Convert(JNIEnv* env,
-                             JavaRef<::org::chromium::base::JToken> j_token) {
+struct FromJniTrait<base::Token, JToken> {
+  static base::Token Convert(JNIEnv* env, JavaRef<JToken> j_token) {
     return base::android::TokenAndroid::FromJavaToken(env, j_token);
   }
 };
 
 template <>
-struct ToJniTrait<::org::chromium::base::JToken, base::Token> {
-  static ScopedJavaLocalRef<::org::chromium::base::JToken> Convert(
-      JNIEnv* env,
-      const base::Token& token) {
+struct ToJniTrait<JToken, base::Token> {
+  static ScopedJavaLocalRef<JToken> Convert(JNIEnv* env,
+                                            const base::Token& token) {
     return base::android::TokenAndroid::Create(env, token);
   }
 };

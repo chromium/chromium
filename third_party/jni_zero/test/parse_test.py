@@ -1408,7 +1408,8 @@ public class MyClass<E extends Enum<E>> {
     self.assertTrue(ret_type.java_class.is_generic_type())
     self.assertTrue(ret_type.java_class.upper_bound_type.generics[0].java_class.
                     is_generic_type())
-    self.assertEqual(ret_type.to_jni_cpp_type(), '::java::lang::JEnum<jobject>')
+    self.assertEqual(ret_type.to_jni_cpp_type(),
+                     '::JNI::java::lang::JEnum<jobject>')
     lazy_java = {
         t.java_class.full_name_with_slashes
         for t in jni_generator.JniObject(
@@ -1427,7 +1428,8 @@ class MyClass<E : Enum<E>> {
     kt_ret = parsed_kt.classes_with_jni[0].called_by_natives[
         0].signature.return_type
     self.assertTrue(kt_ret.java_class.is_generic_type())
-    self.assertEqual(kt_ret.to_jni_cpp_type(), '::java::lang::JEnum<jobject>')
+    self.assertEqual(kt_ret.to_jni_cpp_type(),
+                     '::JNI::java::lang::JEnum<jobject>')
     lazy_kt = {
         t.java_class.full_name_with_slashes
         for t in jni_generator.JniObject(
@@ -1446,10 +1448,11 @@ public class Chained<B extends A, A extends Foo> {
     parsed_chained = _parse_java_file('Chained.java', chained_contents)
     cbn = parsed_chained.classes_with_jni[0].called_by_natives[0]
     self.assertEqual(cbn.signature.return_type.to_descriptor(), 'Lpkg/Foo;')
-    self.assertEqual(cbn.signature.return_type.to_jni_cpp_type(), '::pkg::JFoo')
+    self.assertEqual(cbn.signature.return_type.to_jni_cpp_type(),
+                     '::JNI::pkg::JFoo')
     self.assertEqual(cbn.signature.param_types[0].to_descriptor(), '[Lpkg/Foo;')
     self.assertEqual(cbn.signature.param_types[0].to_jni_cpp_type(),
-                     'JArray<::pkg::JFoo>')
+                     'JArray<::JNI::pkg::JFoo>')
     chained_obj = jni_generator.JniObject(parsed_chained, from_javap=False)
     self.assertEqual(
         {
@@ -1546,7 +1549,7 @@ public class ArrayReturns {
                                    'jarrayClazz')
     self.assertEqual(
         sb.to_string(),
-        'jni_zero::ToJniType<JArray<JArray<::pkg::JFoo>>>(v, jarrayClazz)')
+        'jni_zero::ToJniType<JArray<JArray<::JNI::pkg::JFoo>>>(v, jarrayClazz)')
 
     sb = common.StringBuilder()
     convert_type.from_jni_expression(sb, 'v', by_name['get2dFooArray'])
@@ -1554,7 +1557,7 @@ public class ArrayReturns {
         sb.to_string(),
         'jni_zero::FromJniType<std::vector<std::vector<CppFoo>>>(\n'
         '    jni_zero::CreateLeaky(env, '
-        'static_cast<JArray<JArray<::pkg::JFoo>>>(v)))')
+        'static_cast<JArray<JArray<::JNI::pkg::JFoo>>>(v)))')
 
 
 if __name__ == '__main__':

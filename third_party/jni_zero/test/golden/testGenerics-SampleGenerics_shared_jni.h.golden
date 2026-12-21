@@ -13,7 +13,7 @@
 // Relevant jobject subclasses:
 #ifndef _JNI_ZERO_java_util_JList_DEFINED
 #define _JNI_ZERO_java_util_JList_DEFINED
-namespace java::util {
+namespace JNI::java::util {
 template <::jni_zero::internal::IsJobject T>
 class _JList : public _jobject {};
 template <typename T>
@@ -23,12 +23,12 @@ using JList = _JList<T>*;
 
 #ifndef _JNI_ZERO_JList_DEFINED
 #define _JNI_ZERO_JList_DEFINED
-using ::java::util::JList;
+using ::JNI::java::util::JList;
 #endif
 
 #ifndef _JNI_ZERO_org_jni_zero_JSampleGenerics_DEFINED
 #define _JNI_ZERO_org_jni_zero_JSampleGenerics_DEFINED
-namespace org::jni_zero {
+namespace JNI::org::jni_zero {
 template <::jni_zero::internal::IsJobject T>
 class _JSampleGenerics : public _jobject {};
 template <typename T>
@@ -38,7 +38,7 @@ using JSampleGenerics = _JSampleGenerics<T>*;
 
 #ifndef _JNI_ZERO_JSampleGenerics_DEFINED
 #define _JNI_ZERO_JSampleGenerics_DEFINED
-using ::org::jni_zero::JSampleGenerics;
+using ::JNI::org::jni_zero::JSampleGenerics;
 #endif
 
 
