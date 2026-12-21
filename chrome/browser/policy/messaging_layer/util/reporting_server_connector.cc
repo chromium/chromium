@@ -55,6 +55,7 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ash/policy/core/browser_policy_connector_ash.h"
+#include "chrome/browser/ash/policy/core/device_cloud_policy_manager_ash.h"
 #include "chromeos/ash/components/install_attributes/install_attributes.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 

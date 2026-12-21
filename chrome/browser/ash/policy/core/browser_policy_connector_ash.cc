@@ -21,8 +21,10 @@
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/ptr_util.h"
+#include "base/memory/raw_ptr.h"
 #include "base/notreached.h"
 #include "base/path_service.h"
+#include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
@@ -145,6 +147,36 @@ scoped_refptr<base::SequencedTaskRunner> CreateUserVisibleTaskRunner() {
 
 }  // namespace
 
+class BrowserPolicyConnectorAsh::DeviceCloudPolicyManagerObserver final
+    : public DeviceCloudPolicyManagerAsh::Observer {
+ public:
+  DeviceCloudPolicyManagerObserver(BrowserPolicyConnectorAsh* connector,
+                                   DeviceCloudPolicyManagerAsh* manager)
+      : connector_(connector) {
+    CHECK(connector_);
+    observation_.Observe(manager);
+  }
+  DeviceCloudPolicyManagerObserver(const DeviceCloudPolicyManagerObserver&) =
+      delete;
+  DeviceCloudPolicyManagerObserver& operator=(
+      const DeviceCloudPolicyManagerObserver&) = delete;
+  ~DeviceCloudPolicyManagerObserver() override = default;
+
+  // DeviceCloudPolicyManagerAsh::Observer:
+  void OnDeviceCloudPolicyManagerConnected() override {
+    connector_->OnDeviceCloudPolicyManagerConnected();
+  }
+  void OnDeviceCloudPolicyManagerGotRegistry() override {
+    // Do nothing.
+  }
+
+ private:
+  const raw_ptr<BrowserPolicyConnectorAsh> connector_;
+  base::ScopedObservation<DeviceCloudPolicyManagerAsh,
+                          DeviceCloudPolicyManagerAsh::Observer>
+      observation_{this};
+};
+
 // static
 scoped_refptr<base::SequencedTaskRunner>
 BrowserPolicyConnectorAsh::CreateBackgroundTaskRunner() {
@@ -218,7 +250,9 @@ void BrowserPolicyConnectorAsh::Init(
 
     device_cloud_policy_manager_->Initialize(local_state, url_loader_factory);
     EnrollmentRequisitionManager::Initialize(CHECK_DEREF(local_state));
-    device_cloud_policy_manager_->AddDeviceCloudPolicyManagerObserver(this);
+    device_cloud_policy_manager_observer_ =
+        std::make_unique<DeviceCloudPolicyManagerObserver>(
+            this, device_cloud_policy_manager_);
     RestartDeviceCloudPolicyInitializer(url_loader_factory);
   }
 
@@ -404,9 +438,7 @@ void BrowserPolicyConnectorAsh::Shutdown() {
     device_cloud_policy_initializer_->Shutdown();
   }
 
-  if (device_cloud_policy_manager_) {
-    device_cloud_policy_manager_->RemoveDeviceCloudPolicyManagerObserver(this);
-  }
+  device_cloud_policy_manager_observer_.reset();
 
   device_cloud_policy_invalidator_.reset();
 
@@ -666,10 +698,6 @@ void BrowserPolicyConnectorAsh::OnDeviceCloudPolicyManagerConnected() {
                      kCertProvisioningInvalidationProjectNumber]
                     .get());
   }
-}
-
-void BrowserPolicyConnectorAsh::OnDeviceCloudPolicyManagerGotRegistry() {
-  // Do nothing.
 }
 
 bool BrowserPolicyConnectorAsh::IsCommandLineSwitchSupported() const {

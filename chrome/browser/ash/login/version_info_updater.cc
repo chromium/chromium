@@ -23,6 +23,7 @@
 #include "base/version_info/version_info_values.h"
 #include "build/util/LASTCHANGE_commit_position.h"
 #include "chrome/browser/ash/policy/core/browser_policy_connector_ash.h"
+#include "chrome/browser/ash/policy/core/device_cloud_policy_manager_ash.h"
 #include "chrome/grit/branded_strings.h"
 #include "chromeos/ash/components/settings/cros_settings.h"
 #include "chromeos/ash/components/settings/cros_settings_names.h"

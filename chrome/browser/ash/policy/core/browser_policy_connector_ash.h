@@ -17,7 +17,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
-#include "chrome/browser/ash/policy/core/device_cloud_policy_manager_ash.h"
 #include "chrome/browser/policy/chrome_browser_policy_connector.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 
@@ -60,6 +59,7 @@ class CloudExternalDataPolicyObserver;
 class CrdAdminSessionController;
 class DeviceCloudExternalDataPolicyHandler;
 class DeviceCloudPolicyInitializer;
+class DeviceCloudPolicyManagerAsh;
 class DeviceDlcPredownloadListPolicyHandler;
 class DeviceDockMacAddressHandler;
 class DeviceLocalAccountPolicyService;
@@ -79,8 +79,7 @@ class TPMAutoUpdateModePolicyHandler;
 class RemoteCommandsInvalidator;
 
 // Extends ChromeBrowserPolicyConnector with the setup specific to Chrome OS.
-class BrowserPolicyConnectorAsh : public ChromeBrowserPolicyConnector,
-                                  public DeviceCloudPolicyManagerAsh::Observer {
+class BrowserPolicyConnectorAsh : public ChromeBrowserPolicyConnector {
  public:
   BrowserPolicyConnectorAsh();
 
@@ -248,10 +247,6 @@ class BrowserPolicyConnectorAsh : public ChromeBrowserPolicyConnector,
   // Called when UserManager instance will be destroyed soon.
   void OnUserManagerWillBeDestroyed();
 
-  // DeviceCloudPolicyManagerAsh::Observer:
-  void OnDeviceCloudPolicyManagerConnected() override;
-  void OnDeviceCloudPolicyManagerGotRegistry() override;
-
   base::flat_set<std::string> device_affiliation_ids() const override;
 
   // BrowserPolicyConnector:
@@ -264,6 +259,11 @@ class BrowserPolicyConnectorAsh : public ChromeBrowserPolicyConnector,
   CreatePolicyProviders() override;
 
  private:
+  class DeviceCloudPolicyManagerObserver;
+
+  // Called when `device_cloud_policy_manager_` connects.
+  void OnDeviceCloudPolicyManagerConnected();
+
   // Set the timezone as soon as the policies are available.
   void SetTimezoneIfPolicyAvailable();
 
@@ -342,6 +342,9 @@ class BrowserPolicyConnectorAsh : public ChromeBrowserPolicyConnector,
       device_cert_provisioning_scheduler_;
 
   base::CallbackListSubscription timezone_policy_subscription_;
+
+  std::unique_ptr<DeviceCloudPolicyManagerObserver>
+      device_cloud_policy_manager_observer_;
 
   base::WeakPtrFactory<BrowserPolicyConnectorAsh> weak_ptr_factory_{this};
 };
