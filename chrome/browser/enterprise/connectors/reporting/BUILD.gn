@@ -14,6 +14,8 @@ source_set("reporting") {
     sources += [
       "browser_crash_event_router.h",
       "crash_reporting_context.h",
+      "enterprise_critical_action_observer.h",
+      "enterprise_critical_action_observer_factory.h",
       "event_initiator_utils.h",
       "extension_actor_attribution_metrics.h",
       "realtime_reporting_client.h",
@@ -41,6 +43,7 @@ source_set("reporting") {
 
   public_deps = [
     "//chrome/browser/profiles:profile",
+    "//components/critical_actions/core/browser",
     "//components/enterprise/common/proto:browser_events_proto",
     "//components/enterprise/common/proto:upload_request_response",
     "//components/enterprise/connectors/core",
@@ -74,6 +77,8 @@ source_set("impl") {
     sources += [
       "browser_crash_event_router.cc",
       "crash_reporting_context.cc",
+      "enterprise_critical_action_observer.cc",
+      "enterprise_critical_action_observer_factory.cc",
       "event_initiator_utils.cc",
       "realtime_reporting_client.cc",
       "realtime_reporting_client_factory.cc",
@@ -104,6 +109,7 @@ source_set("impl") {
     "//base",
     "//chrome/browser:browser_process",
     "//chrome/browser/actor",
+    "//chrome/browser/critical_actions",
     "//chrome/browser/enterprise",
     "//chrome/browser/profiles:profile_util",
     "//chrome/browser/safe_browsing",
@@ -147,6 +153,7 @@ source_set("unit_tests") {
 
   sources = [
     "crash_reporting_context_unittest.cc",
+    "enterprise_critical_action_observer_unittest.cc",
     "realtime_reporting_client_unittest.cc",
     "reporting_event_router_unittest.cc",
   ]
@@ -173,11 +180,13 @@ source_set("unit_tests") {
     ":reporting",
     "//base/test:test_support",
     "//chrome/browser",
+    "//chrome/browser/critical_actions",
     "//chrome/browser/enterprise/connectors/test:test_support",
     "//chrome/browser/signin:identity_test_support",
     "//chrome/test/base:chrome_render_view_host_test_harness",
     "//chrome/test/base:chrome_test_scoped_utils",
     "//chrome/test/base:testing_browser_process",
+    "//components/critical_actions/core/browser",
     "//components/device_signals/core/browser",
     "//components/enterprise",
     "//components/enterprise:test_support",

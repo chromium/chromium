@@ -110,6 +110,9 @@ BASE_FEATURE_PARAM(int,
 BASE_FEATURE(kEnterpriseGlicActorAttribution,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kEnterpriseCriticalActionReporting,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 BASE_FEATURE(kEnterpriseCustomMessageImprovements,
              base::FEATURE_DISABLED_BY_DEFAULT);
 

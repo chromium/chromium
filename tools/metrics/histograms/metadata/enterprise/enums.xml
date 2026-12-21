@@ -793,6 +793,16 @@ chromium-metrics-reviews@google.com.
   <int value="38" label="FAILURE_SOFTWARE_UPGRADED"/>
 </enum>
 
+<!-- LINT.IfChange(EnterpriseCriticalActionReportingOutcome) -->
+
+<enum name="EnterpriseCriticalActionReportingOutcome">
+  <int value="0" label="Matched: passes the reporting filter"/>
+  <int value="1" label="Ignored: action type is not reported"/>
+  <int value="2" label="Ignored: not logged by the actor"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/enterprise/connectors/reporting/enterprise_critical_action_observer.h:EnterpriseCriticalActionReportingOutcome) -->
+
 <!-- LINT.IfChange(EnterpriseDeviceManagementStatus) -->
 
 <enum name="EnterpriseDeviceManagementStatus">

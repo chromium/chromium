@@ -1605,6 +1605,20 @@ chromium-metrics-reviews@google.com.
   <token key="Comparison" variants="ContentAreaAccountComparison"/>
 </histogram>
 
+<histogram name="Enterprise.CriticalActionReporting.Outcome"
+    enum="EnterpriseCriticalActionReportingOutcome" expires_after="2027-11-27">
+  <owner>vsvirski@google.com</owner>
+  <owner>cbe-cep-eng@google.com</owner>
+  <summary>
+    Whether a critical action submitted to Critical Action History matches the
+    filter for enterprise reporting. For now only password manager actions
+    logged by the actor match, and nothing is uploaded. Recorded once each time
+    a critical action is submitted, including actions that Critical Action
+    History later drops. Recorded in every regular profile, managed or not,
+    while the kEnterpriseCriticalActionReporting feature is enabled.
+  </summary>
+</histogram>
+
 <histogram name="Enterprise.CwsPromotionBannerEvent"
     enum="CwsPromotionBannerEvent" expires_after="2027-01-29">
   <owner>przybytniowska@google.com</owner>

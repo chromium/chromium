@@ -102,6 +102,10 @@ BASE_DECLARE_FEATURE_PARAM(int, kCdpAttributionMaxPendingExtractions);
 // attribution). See crbug.com/570683671.
 BASE_DECLARE_FEATURE(kEnterpriseGlicActorAttribution);
 
+// Controls whether agent critical actions recorded by Critical Action History
+// are reported as enterprise security events.
+BASE_DECLARE_FEATURE(kEnterpriseCriticalActionReporting);
+
 // Controls UI improvements for admin-defined custom messages shown on
 // enterprise warn and block dialogs and pages, such as keeping the buttons
 // visible when the message is long and showing the company logo.
