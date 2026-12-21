@@ -100,47 +100,68 @@ impl BzDecompressor {
         Ok(Self { strm })
     }
 
+    /// Updates the input and output buffer fields on `self.strm` directly
+    /// through the raw pointer without creating a Rust reference to `BzStream`.
+    fn set_buffers(
+        &mut self,
+        next_in: *mut c_char,
+        avail_in: c_uint,
+        next_out: *mut c_char,
+        avail_out: c_uint,
+    ) {
+        // SAFETY: `self.strm` is valid and uniquely owned (see `new`).
+        unsafe { (*self.strm).next_in = next_in };
+        // SAFETY: `self.strm` is valid and uniquely owned (see `new`).
+        unsafe { (*self.strm).avail_in = avail_in };
+        // SAFETY: `self.strm` is valid and uniquely owned (see `new`).
+        unsafe { (*self.strm).next_out = next_out };
+        // SAFETY: `self.strm` is valid and uniquely owned (see `new`).
+        unsafe { (*self.strm).avail_out = avail_out };
+    }
+
     /// Runs one `BZ2_bzDecompress` step from `input` into `output`. Returns
     /// `(return_code, bytes_consumed, bytes_produced)`.
     fn step(&mut self, input: &[u8], output: &mut [u8]) -> (c_int, usize, usize) {
         let avail_in = std::cmp::min(input.len(), c_uint::MAX as usize) as c_uint;
         let avail_out = std::cmp::min(output.len(), c_uint::MAX as usize) as c_uint;
 
+        self.set_buffers(
+            input.as_ptr() as *mut c_char,
+            avail_in,
+            output.as_mut_ptr() as *mut c_char,
+            avail_out,
+        );
+
         // SAFETY: `self.strm` is valid and initialized (see `new`), and every
         // access goes through this single pointer. `next_in`/`next_out` point
         // into `input`/`output` with matching lengths, and both slices outlive
-        // the `BZ2_bzDecompress` call. The pointers are cleared before
+        // the `BZ2_bzDecompress` call. The pointers are cleared below before
         // returning so no dangling slice pointer is left in the stream.
-        unsafe {
-            (*self.strm).next_in = input.as_ptr() as *mut c_char;
-            (*self.strm).avail_in = avail_in;
-            (*self.strm).next_out = output.as_mut_ptr() as *mut c_char;
-            (*self.strm).avail_out = avail_out;
+        let rv = unsafe { BZ2_bzDecompress(self.strm) };
 
-            let rv = BZ2_bzDecompress(self.strm);
+        // SAFETY: `self.strm` is valid and `avail_in` is initialized.
+        let remaining_in = unsafe { (*self.strm).avail_in };
+        // SAFETY: `self.strm` is valid and `avail_out` is initialized.
+        let remaining_out = unsafe { (*self.strm).avail_out };
 
-            let consumed = (avail_in - (*self.strm).avail_in) as usize;
-            let produced = (avail_out - (*self.strm).avail_out) as usize;
+        self.set_buffers(std::ptr::null_mut(), 0, std::ptr::null_mut(), 0);
 
-            (*self.strm).next_in = std::ptr::null_mut();
-            (*self.strm).avail_in = 0;
-            (*self.strm).next_out = std::ptr::null_mut();
-            (*self.strm).avail_out = 0;
+        let consumed = (avail_in - remaining_in) as usize;
+        let produced = (avail_out - remaining_out) as usize;
 
-            (rv, consumed, produced)
-        }
+        (rv, consumed, produced)
     }
 }
 
 impl Drop for BzDecompressor {
     fn drop(&mut self) {
         // SAFETY: `self.strm` was initialized by `BZ2_bzDecompressInit` in
-        // `new` and must be released by `BZ2_bzDecompressEnd`. It was allocated
-        // by `Box::into_raw` and is freed exactly once here.
-        unsafe {
-            BZ2_bzDecompressEnd(self.strm);
-            drop(Box::from_raw(self.strm));
-        }
+        // `new` and has not yet been released.
+        unsafe { BZ2_bzDecompressEnd(self.strm) };
+        // SAFETY: `self.strm` was allocated by `Box::into_raw` in `new`,
+        // libbz2's internal state referencing it was released above, and it is
+        // freed exactly once here.
+        drop(unsafe { Box::from_raw(self.strm) });
     }
 }
 

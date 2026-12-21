@@ -289,10 +289,14 @@ impl SourceHandle {
         if raw.is_null() {
             return Err(io::Error::new(io::ErrorKind::NotConnected, "Source bridge not available"));
         }
-        // SAFETY: The pointer was initialized from a valid Pin<&mut> during the
-        // active call scope and remains valid and exclusively accessed
-        // on this thread sequence for the duration of `with_bridge`.
-        let pinned = unsafe { Pin::new_unchecked(&mut *raw) };
+        // SAFETY: The pointer is non-null, points to a live
+        // `SymphoniaSourceBridge` for the active `SourceScope`, and is
+        // exclusively accessed on this thread sequence during `with_bridge`.
+        let bridge_ref = unsafe { &mut *raw };
+        // SAFETY: `raw` originated from a `Pin<&mut SymphoniaSourceBridge>`
+        // whose pinning invariants have been upheld for the active scope, and
+        // `bridge_ref` is immediately re-pinned without moving the referent.
+        let pinned = unsafe { Pin::new_unchecked(bridge_ref) };
         f(pinned)
     }
 }

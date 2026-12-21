@@ -55,8 +55,8 @@ mod some_mod {
 fn crash_in_rust_with_overflow() {
     let mut some_array = Box::new([1usize, 2usize, 3usize, 4usize]);
     let array_ptr = &mut some_array[0] as *mut usize;
+    let bad_array_ptr = array_ptr.wrapping_add(4);
     unsafe {
-        let bad_array_ptr = array_ptr.offset(4);
         std::ptr::write_volatile(bad_array_ptr, 42);
     }
 }

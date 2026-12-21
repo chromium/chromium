@@ -42,17 +42,20 @@ pub fn parse(contents: &str) -> Result<ValidationTestData, String> {
     let mut num_handles: usize = 0;
     let_cxx_string!(error_message = "");
 
+    // SAFETY: The C++ code won't move the data here, and we drop it at the end
+    // of this function, so we won't violate any pinning invariants.
+    let error_message_ptr =
+        std::ptr::from_mut(unsafe { std::pin::Pin::into_inner_unchecked(error_message.as_mut()) });
+
     // SAFETY: We're using CXX types, which are designed to be compatible with
-    // C++. The pointers are coming from references, so they are never null.
+    // C++. The pointers come from live, non-null local objects/allocations for
+    // the duration of the call.
     let success = unsafe {
         ffi::ParseValidationTestInput(
             &input,
             data.as_mut_ptr(),
-            &mut num_handles as *mut _,
-            // SAFETY: The C++ code won't move the data here, and we drop it
-            // at the end of this function, so we won't violate any pinning
-            // invariants.
-            std::pin::Pin::into_inner_unchecked(error_message.as_mut()) as *mut _,
+            std::ptr::from_mut(&mut num_handles),
+            error_message_ptr,
         )
     };
 
