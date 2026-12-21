@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/views/drive_picker_host/drive_picker_host_view.h"
 
+#include <algorithm>
 #include <memory>
 
 #include "build/build_config.h"
@@ -15,6 +16,7 @@
 #include "chrome/browser/ui/webui/drive_picker_host/drive_picker_host_ui.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/input/native_web_keyboard_event.h"
+#include "components/web_modal/web_contents_modal_dialog_host.h"
 #include "content/public/browser/keyboard_event_processing_result.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
@@ -42,6 +44,30 @@
 #include "ui/aura/window.h"
 #include "ui/views/widget/desktop_aura/desktop_native_widget_aura.h"
 #endif
+
+namespace {
+
+gfx::Rect GetReferenceBounds(const views::Widget* widget) {
+  if (!widget) {
+    return gfx::Rect();
+  }
+  return widget->parent() ? widget->parent()->GetWindowBoundsInScreen()
+                          : widget->GetWindowBoundsInScreen();
+}
+
+#if BUILDFLAG(ENABLE_DESKTOP_AURA)
+bool IsDesktopAuraWidget(const views::Widget* widget) {
+  if (!widget) {
+    return false;
+  }
+  aura::Window* window = widget->GetNativeWindow();
+  return window && window->GetRootWindow() &&
+         views::DesktopNativeWidgetAura::ForWindow(window->GetRootWindow()) ==
+             widget->native_widget_private();
+}
+#endif
+
+}  // namespace
 
 DrivePickerHostView::DrivePickerHostView(
     Profile* profile,
@@ -108,13 +134,82 @@ gfx::Size DrivePickerHostView::CalculatePreferredSize(
     const views::SizeBounds& available_size) const {
   if (current_ui_type_ ==
       drive_picker_host::DrivePickerHostRequest::RequestType::kConsentDialog) {
-    return kConsentDialogSize;
+    return GetClampedConsentDialogSize();
   }
   if (current_ui_type_ ==
       drive_picker_host::DrivePickerHostRequest::RequestType::kErrorDialog) {
     return kErrorDialogSize;
   }
   return style_ == Style::kGlic ? kGlicPickerDialogSize : kPickerDialogSize;
+}
+
+gfx::Size DrivePickerHostView::GetClampedConsentDialogSize() const {
+  gfx::Size size = kConsentDialogSize;
+  const display::Screen* screen = display::Screen::Get();
+  if (!screen) {
+    return size;
+  }
+
+  // Leave vertical breathing room so the consent dialog never clips against
+  // the display work area or a shorter parent browser window.
+  constexpr int kVerticalMargin = 48;
+  int max_width = size.width();
+  int max_height = size.height();
+
+  const views::Widget* widget = GetWidget();
+  const gfx::Rect reference_bounds = GetReferenceBounds(widget);
+  const gfx::Rect work_area =
+      !reference_bounds.IsEmpty()
+          ? screen->GetDisplayMatching(reference_bounds).work_area()
+          : screen->GetPrimaryDisplay().work_area();
+  if (!work_area.IsEmpty()) {
+    max_width = std::min(max_width, work_area.width());
+    max_height = std::min(max_height, work_area.height() > kVerticalMargin
+                                          ? work_area.height() - kVerticalMargin
+                                          : work_area.height());
+  }
+
+  // Only clamp to the browser window when this dialog is parented to that
+  // browser's modal dialog host (avoid clamping to smaller standalone anchors
+  // such as the Omnibox Everywhere popup or Glic floaty).
+  if (widget && widget->parent() && browser_window_interface_) {
+    web_modal::WebContentsModalDialogHost* dialog_host =
+        browser_window_interface_->GetWebContentsModalDialogHostForWindow();
+    if (dialog_host && views::Widget::GetWidgetForNativeView(
+                           dialog_host->GetHostView()) == widget->parent()) {
+#if BUILDFLAG(IS_MAC)
+      // On macOS, window-modal sheets attach below the browser toolbar and
+      // AppKit does not shrink them to fit inside the browser window.
+      constexpr int kSheetBottomMargin = 24;
+      const int max_dialog_height =
+          dialog_host->GetMaximumDialogSize().height();
+      if (max_dialog_height > 0) {
+        max_height =
+            std::min(max_height, max_dialog_height > kSheetBottomMargin
+                                     ? max_dialog_height - kSheetBottomMargin
+                                     : max_dialog_height);
+      }
+#else
+      bool is_top_level_desktop_widget = false;
+#if BUILDFLAG(ENABLE_DESKTOP_AURA)
+      is_top_level_desktop_widget = IsDesktopAuraWidget(widget);
+#endif
+      if (!is_top_level_desktop_widget) {
+        const gfx::Rect parent_bounds =
+            widget->parent()->GetWindowBoundsInScreen();
+        if (!parent_bounds.IsEmpty()) {
+          max_height = std::min(max_height,
+                                parent_bounds.height() > kVerticalMargin
+                                    ? parent_bounds.height() - kVerticalMargin
+                                    : parent_bounds.height());
+        }
+      }
+#endif
+    }
+  }
+
+  size.SetToMin(gfx::Size(max_width, max_height));
+  return size;
 }
 
 void DrivePickerHostView::OnTransitionToPicker() {
@@ -156,13 +251,8 @@ void DrivePickerHostView::CenterPickerWidget(views::Widget* widget,
   // with its owner instead of centering and skips monitor clamping whenever an
   // owner `HWND` exists. Center over the parent widget (if any) and clamp to
   // the parent's display work area.
-  aura::Window* window = widget->GetNativeWindow();
-  if (window && window->GetRootWindow() &&
-      views::DesktopNativeWidgetAura::ForWindow(window->GetRootWindow()) ==
-          widget->native_widget_private()) {
-    const gfx::Rect reference_bounds =
-        widget->parent() ? widget->parent()->GetWindowBoundsInScreen()
-                         : widget->GetWindowBoundsInScreen();
+  if (IsDesktopAuraWidget(widget)) {
+    const gfx::Rect reference_bounds = GetReferenceBounds(widget);
     const gfx::Rect work_area = display::Screen::Get()
                                     ->GetDisplayMatching(reference_bounds)
                                     .work_area();
