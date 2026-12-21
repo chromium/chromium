@@ -74,12 +74,13 @@ class ToolbarViewControllerTest : public PlatformTest {
 
   // Returns a loaded toolbar view controller with the size classes of the
   // iPhone Duo folded posture, the only one with a vertical sidebar.
-  ToolbarViewController* CreateViewController(bool top_position) {
+  ToolbarViewController* CreateViewController(bool top_position,
+                                              bool incognito = false) {
     ToolbarViewController* view_controller =
-        [[ToolbarViewController alloc] initInIncognito:NO
+        [[ToolbarViewController alloc] initInIncognito:incognito
                                            topPosition:top_position];
     view_controller.buttonFactory =
-        [[ToolbarButtonFactory alloc] initWithIncognito:NO];
+        [[ToolbarButtonFactory alloc] initWithIncognito:incognito];
     view_controller.buttonActions = button_actions_;
     view_controller.layoutGuideCenter = layout_guide_center_;
     view_controller.traitOverrides.horizontalSizeClass =
@@ -468,4 +469,77 @@ TEST_F(ToolbarViewControllerTest,
 
   [top_view_controller_ updateForFullscreenProgress:1.0];
   EXPECT_EQ(tab_group_indicator.alpha, 1.0);
+}
+
+// Tests that resetting NTP scroll progress before the NTP becomes visible
+// still hides the toolbar once `-setNTPVisible:YES` arrives.
+TEST_F(ToolbarViewControllerTest,
+       HidesToolbarWhenNTPScrollResetsBeforeVisible) {
+  [top_view_controller_ setNTPVisible:YES isLoading:NO loadingProgress:0.0];
+  [top_view_controller_ setNTPScrollProgress:1.0];
+  ASSERT_FALSE(top_view_controller_.view.hidden);
+  ASSERT_EQ(top_view_controller_.view.alpha, 1.0);
+
+  // Leaving the NTP resets visibility, then returning sends scroll progress 0.0
+  // before `-setNTPVisible:YES`.
+  [top_view_controller_ setNTPVisible:NO isLoading:NO loadingProgress:0.0];
+  [top_view_controller_ setNTPScrollProgress:0.0];
+  [top_view_controller_ setNTPVisible:YES isLoading:NO loadingProgress:0.0];
+
+  EXPECT_TRUE(top_view_controller_.view.hidden);
+  EXPECT_EQ(top_view_controller_.view.alpha, 0.0);
+}
+
+// Tests that NTP scroll progress recorded while the NTP is not visible is
+// applied when the NTP becomes visible.
+TEST_F(ToolbarViewControllerTest,
+       AppliesNTPScrollProgressRecordedBeforeVisible) {
+  [bottom_view_controller_ setNTPScrollProgress:1.0];
+  [bottom_view_controller_ setNTPVisible:YES isLoading:NO loadingProgress:0.0];
+  EXPECT_FALSE(bottom_view_controller_.view.hidden);
+  EXPECT_EQ(bottom_view_controller_.view.alpha, 1.0);
+
+  // Leaving and re-entering the NTP reapplies partial scroll progress.
+  [bottom_view_controller_ setNTPScrollProgress:0.5];
+  [bottom_view_controller_ setNTPVisible:NO isLoading:NO loadingProgress:0.0];
+  EXPECT_EQ(bottom_view_controller_.view.alpha, 1.0);
+  [bottom_view_controller_ setNTPVisible:YES isLoading:NO loadingProgress:0.0];
+  EXPECT_FALSE(bottom_view_controller_.view.hidden);
+  EXPECT_EQ(bottom_view_controller_.view.alpha, 0.5);
+}
+
+// Tests that scrolling to progress 1.0 unhides a toolbar that was hidden with
+// alpha 1.0 after a compact size-class transition on the NTP.
+TEST_F(ToolbarViewControllerTest,
+       UnhidesToolbarWhenNTPScrollsAfterSizeClassChange) {
+  [top_view_controller_ setNTPVisible:YES isLoading:NO loadingProgress:0.0];
+  [top_view_controller_ setNTPScrollProgress:0.0];
+  top_view_controller_.traitOverrides.horizontalSizeClass =
+      UIUserInterfaceSizeClassRegular;
+  [top_view_controller_ updateTraitsIfNeeded];
+  top_view_controller_.traitOverrides.horizontalSizeClass =
+      UIUserInterfaceSizeClassCompact;
+  [top_view_controller_ updateTraitsIfNeeded];
+  ASSERT_TRUE(top_view_controller_.view.hidden);
+  ASSERT_EQ(top_view_controller_.view.alpha, 1.0);
+
+  [top_view_controller_ setNTPScrollProgress:1.0];
+  EXPECT_FALSE(top_view_controller_.view.hidden);
+  EXPECT_EQ(top_view_controller_.view.alpha, 1.0);
+}
+
+// Tests that an incognito toolbar stays visible on the NTP regardless of scroll
+// progress.
+TEST_F(ToolbarViewControllerTest, IncognitoToolbarStaysVisibleOnNTP) {
+  ToolbarViewController* incognito_view_controller =
+      CreateViewController(/*top_position=*/true, /*incognito=*/true);
+  [incognito_view_controller setHasOmnibox:YES];
+
+  [incognito_view_controller setNTPVisible:YES
+                                 isLoading:NO
+                           loadingProgress:0.0];
+  [incognito_view_controller setNTPScrollProgress:0.0];
+
+  EXPECT_FALSE(incognito_view_controller.view.hidden);
+  EXPECT_EQ(incognito_view_controller.view.alpha, 1.0);
 }

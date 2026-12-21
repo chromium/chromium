@@ -7,6 +7,7 @@ source_set("eg2_tests") {
   testonly = true
   sources = [ "toolbar_egtest.mm" ]
   deps = [
+    "//components/omnibox/browser:pref_names",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/app_bar/ui:constants",
     "//ios/chrome/browser/toolbar/ui:constants",

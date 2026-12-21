@@ -424,14 +424,17 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
 }
 
 - (void)setNTPScrollProgress:(CGFloat)progress {
-  if (!_NTPVisible) {
+  _NTPScrollProgress = progress;
+  if (!_NTPVisible || _incognito) {
     return;
   }
-  _NTPScrollProgress = progress;
 
   if (!CanShowTabStrip(self)) {
-    if (self.view.alpha == progress) {
-      // No change in toolbar visibility alpha.
+    UIView* view = self.view;
+    BOOL alphaUnchanged =
+        view.alpha == progress && _locationBarContainer.alpha == progress;
+    BOOL visibilityUnchanged = view.hidden == [self shouldHideToolbar];
+    if (alphaUnchanged && visibilityUnchanged) {
       return;
     }
     // On iPhone, the entire toolbar is initially hidden on the NTP, and appears
@@ -768,6 +771,9 @@ CGFloat ButtonAlphaForProgress(CGFloat progress) {
       _NTPVisible = NTPVisible;
       [self updateBackgroundColors];
       [self updateToolbarVisibility];
+      if (_NTPVisible) {
+        [self setNTPScrollProgress:_NTPScrollProgress];
+      }
     }
 
     // Loading UI should not be shown on the NTP.

@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import "components/omnibox/browser/omnibox_pref_names.h"
 #import "ios/chrome/browser/app_bar/ui/app_bar_constants.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_constants.h"
 #import "ios/chrome/grit/ios_strings.h"
@@ -228,6 +229,46 @@ id<GREYMatcher> LayerHidden() {
   } else {
     EARL_GREY_TEST_SKIPPED(@"Duo hinge simulation requires iOS 27.1+.");
   }
+}
+
+// Tests that moving the address bar to the bottom on a scrolled NTP keeps the
+// bottom toolbar visible, and switching to an unscrolled NTP hides it.
+- (void)testMoveAddressBarToBottomOnScrolledNTP {
+  if ([ChromeEarlGrey isIPadIdiom] || ![ChromeEarlGrey isCompactWidth]) {
+    EARL_GREY_TEST_SKIPPED(
+        @"Bottom address bar is only available in compact width on iPhone.");
+  }
+
+  [ChromeEarlGrey setBoolValue:NO
+             forLocalStatePref:omnibox::kIsOmniboxInBottomPosition];
+  [self setTearDownHandler:^{
+    [ChromeEarlGrey
+        resetDataForLocalStatePref:omnibox::kIsOmniboxInBottomPosition];
+  }];
+
+  id<GREYMatcher> topLocationView = chrome_test_util::OmniboxOnTop();
+  id<GREYMatcher> bottomLocationView = chrome_test_util::OmniboxAtBottom();
+
+  // Open a second NTP and scroll it to reveal the top toolbar.
+  [ChromeEarlGrey openNewTab];
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::NTPCollectionView()]
+      performAction:grey_swipeFastInDirection(kGREYDirectionUp)];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:topLocationView];
+
+  // Move the address bar to the bottom and verify the bottom toolbar appears.
+  [[EarlGrey selectElementWithMatcher:topLocationView]
+      performAction:grey_longPress()];
+  [[EarlGrey selectElementWithMatcher:
+                 chrome_test_util::ContextMenuItemWithAccessibilityLabelId(
+                     IDS_IOS_TOOLBAR_MENU_BOTTOM_OMNIBOX)]
+      performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:bottomLocationView];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:topLocationView];
+
+  // Switch back to the unscrolled NTP and verify the bottom toolbar hides.
+  [ChromeEarlGrey selectTabAtIndex:0];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:bottomLocationView];
 }
 
 @end
