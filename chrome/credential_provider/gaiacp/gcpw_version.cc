@@ -55,9 +55,7 @@ unsigned GcpwVersion::patch() const {
   return version_[3];
 }
 
-bool GcpwVersion::operator==(const GcpwVersion& other) const {
-  return version_ == other.version_;
-}
+bool GcpwVersion::operator==(const GcpwVersion& other) const = default;
 
 GcpwVersion& GcpwVersion::operator=(const GcpwVersion& other) {
   version_ = other.version_;

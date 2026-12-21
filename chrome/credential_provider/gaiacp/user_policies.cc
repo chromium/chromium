@@ -101,12 +101,6 @@ base::Value UserPolicies::ToValue() const {
   return base::Value(std::move(dict));
 }
 
-bool UserPolicies::operator==(const UserPolicies& other) const {
-  return (enable_dm_enrollment == other.enable_dm_enrollment) &&
-         (enable_gcpw_auto_update == other.enable_gcpw_auto_update) &&
-         (gcpw_pinned_version == other.gcpw_pinned_version) &&
-         (enable_multi_user_login == other.enable_multi_user_login) &&
-         (validity_period_days == other.validity_period_days);
-}
+bool UserPolicies::operator==(const UserPolicies& other) const = default;
 
 }  // namespace credential_provider

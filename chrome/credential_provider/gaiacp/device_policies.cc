@@ -91,13 +91,7 @@ void DevicePolicies::MergeWith(const DevicePolicies& other) {
                             : gcpw_pinned_version;
 }
 
-bool DevicePolicies::operator==(const DevicePolicies& other) const {
-  return (enable_dm_enrollment == other.enable_dm_enrollment) &&
-         (enable_gcpw_auto_update == other.enable_gcpw_auto_update) &&
-         (gcpw_pinned_version == other.gcpw_pinned_version) &&
-         (enable_multi_user_login == other.enable_multi_user_login) &&
-         (domains_allowed_to_login == other.domains_allowed_to_login);
-}
+bool DevicePolicies::operator==(const DevicePolicies& other) const = default;
 
 std::wstring DevicePolicies::GetAllowedDomainsStr() const {
   return base::JoinString(domains_allowed_to_login, L",");
