@@ -415,7 +415,7 @@ TEST_F(AccountInfoTest, ConvertCoreAccountInfoToJavaCoreAccountInfo) {
   core_account_info.gaia = GaiaId("test_gaia_id");
   core_account_info.email = "test_email@example.com";
 
-  jni_zero::ScopedJavaLocalRef<jobject> j_core_account_info =
+  jni_zero::ScopedJavaLocalRef<JCoreAccountInfo> j_core_account_info =
       ConvertToJavaCoreAccountInfo(env, core_account_info);
 
   EXPECT_EQ(signin::Java_CoreAccountInfo_getGaiaId(env, j_core_account_info),
@@ -441,7 +441,7 @@ TEST_F(AccountInfoTest, ConvertAccountInfoToJavaAccountInfo) {
           .UpdateAccountCapabilitiesWith(capabilities)
           .Build();
 
-  jni_zero::ScopedJavaLocalRef<jobject> j_account_info =
+  jni_zero::ScopedJavaLocalRef<JAccountInfo> j_account_info =
       ConvertToJavaAccountInfo(env, account_info);
 
   EXPECT_EQ(signin::Java_CoreAccountInfo_getGaiaId(env, j_account_info),
@@ -459,8 +459,7 @@ TEST_F(AccountInfoTest, ConvertAccountInfoToJavaAccountInfo) {
           signin::Java_AccountInfo_getRawHostedDomain(env, j_account_info)),
       "test_hosted_domain");
   EXPECT_EQ(AccountCapabilities::ConvertFromJavaAccountCapabilities(
-                env, signin::Java_AccountInfo_getAccountCapabilities(
-                         env, j_account_info)),
+                env, j_account_info->getAccountCapabilities(env)),
             capabilities);
   EXPECT_FALSE(
       signin::Java_AccountInfo_getAccountImage(env, j_account_info).is_null());
@@ -468,7 +467,7 @@ TEST_F(AccountInfoTest, ConvertAccountInfoToJavaAccountInfo) {
 
 TEST_F(AccountInfoTest, ConvertFromJavaCoreAccountInfo) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> coreAccountInfo =
+  jni_zero::ScopedJavaLocalRef<JCoreAccountInfo> coreAccountInfo =
       signin::Java_CoreAccountInfo_Constructor(
           env, CoreAccountId::FromGaiaId(GaiaId("test_gaia_id")),
           "test_email@example.com", GaiaId("test_gaia_id"));
@@ -487,7 +486,7 @@ TEST_F(AccountInfoTest, ConvertFromJavaAccountInfo) {
   AccountCapabilitiesTestMutator mutator(&capabilities);
   mutator.SetAllSupportedCapabilities(true);
 
-  jni_zero::ScopedJavaLocalRef<jobject> accountInfo =
+  jni_zero::ScopedJavaLocalRef<JAccountInfo> accountInfo =
       signin::Java_AccountInfo_Constructor(
           env, CoreAccountId::FromGaiaId(GaiaId("test_gaia_id")),
           "test_email@example.com", GaiaId("test_gaia_id"), "test_full_name",

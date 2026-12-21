@@ -85,8 +85,10 @@ source_set("identity_manager") {
   }
 
   if (is_android) {
-    public_deps += [ "//components/signin/public/android:jni_headers" ]
-    deps += [ "//google_apis/gaia/android:jni_headers" ]
+    public_deps += [
+      "//components/signin/public/android:jni_headers",
+      "//google_apis/gaia/android:jni_headers",
+    ]
   }
 
   allow_circular_includes_from = [

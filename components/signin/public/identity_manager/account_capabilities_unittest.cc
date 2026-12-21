@@ -718,7 +718,7 @@ TEST_F(AccountCapabilitiesTest, ConversionWithJNI_TriboolTrue) {
       true);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> java_capabilities =
+  jni_zero::ScopedJavaLocalRef<JAccountCapabilities> java_capabilities =
       capabilities.ConvertToJavaAccountCapabilities(env);
   AccountCapabilities converted_back =
       AccountCapabilities::ConvertFromJavaAccountCapabilities(
@@ -734,7 +734,7 @@ TEST_F(AccountCapabilitiesTest, ConversionWithJNI_TriboolFalse) {
       false);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> java_capabilities =
+  jni_zero::ScopedJavaLocalRef<JAccountCapabilities> java_capabilities =
       capabilities.ConvertToJavaAccountCapabilities(env);
   AccountCapabilities converted_back =
       AccountCapabilities::ConvertFromJavaAccountCapabilities(
@@ -747,7 +747,7 @@ TEST_F(AccountCapabilitiesTest, ConversionWithJNI_TriboolUnknown) {
   AccountCapabilities capabilities;
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> java_capabilities =
+  jni_zero::ScopedJavaLocalRef<JAccountCapabilities> java_capabilities =
       capabilities.ConvertToJavaAccountCapabilities(env);
   AccountCapabilities converted_back =
       AccountCapabilities::ConvertFromJavaAccountCapabilities(

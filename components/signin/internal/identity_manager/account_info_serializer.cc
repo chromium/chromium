@@ -17,7 +17,7 @@ namespace signin {
 static jni_zero::ScopedJavaLocalRef<jstring>
 JNI_AccountInfoSerializer_AccountInfoToJsonString(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_account_info) {
+    jni_zero::JavaRef<JAccountInfo> j_account_info) {
   // Convert the Java AccountInfo to the C++ AccountInfo struct.
   AccountInfo account_info = ConvertFromJavaAccountInfo(env, j_account_info);
 

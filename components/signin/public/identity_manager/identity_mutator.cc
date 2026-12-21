@@ -75,13 +75,11 @@ bool JniIdentityMutator::RemovePrimaryAccountButKeepTokens(
 
 void JniIdentityMutator::SeedAccountsThenReloadAllAccountsWithPrimaryAccount(
     JNIEnv* env,
-    jni_zero::JavaRef<jobjectArray> j_account_infos,
-    jni_zero::JavaRef<jobject> j_primary_account_id) {
+    jni_zero::JavaRef<JArray<JAccountInfo>> j_account_infos,
+    jni_zero::JavaRef<JCoreAccountId> j_primary_account_id) {
   std::vector<AccountInfo> accounts;
-  for (int32_t i = 0; i < j_account_infos.GetLength(env); ++i) {
-    auto account_info_java = jni_zero::AdoptRef(
-        env, env->GetObjectArrayElement(j_account_infos.obj(), i));
-    accounts.push_back(ConvertFromJavaAccountInfo(env, account_info_java));
+  for (auto j_account_info : j_account_infos.CreateView(env)) {
+    accounts.push_back(ConvertFromJavaAccountInfo(env, j_account_info));
   }
 
   std::optional<CoreAccountId> primary_account_id;
@@ -132,9 +130,10 @@ IdentityMutator::~IdentityMutator() {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-jni_zero::ScopedJavaLocalRef<jobject> IdentityMutator::GetJavaObject() {
+jni_zero::ScopedJavaLocalRef<JIdentityMutator>
+IdentityMutator::GetJavaObject() {
   DCHECK(java_identity_mutator_);
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_identity_mutator_);
+  return jni_zero::ScopedJavaLocalRef<JIdentityMutator>(java_identity_mutator_);
 }
 #endif
 

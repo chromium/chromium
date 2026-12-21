@@ -473,7 +473,7 @@ std::ostream& operator<<(std::ostream& os, const AccountInfo& account) {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaCoreAccountInfo(
+jni_zero::ScopedJavaLocalRef<JCoreAccountInfo> ConvertToJavaCoreAccountInfo(
     JNIEnv* env,
     const CoreAccountInfo& account_info) {
   CHECK(!account_info.IsEmpty());
@@ -481,7 +481,7 @@ jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaCoreAccountInfo(
       env, account_info.account_id, account_info.email, account_info.gaia);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaAccountInfo(
+jni_zero::ScopedJavaLocalRef<JAccountInfo> ConvertToJavaAccountInfo(
     JNIEnv* env,
     const AccountInfo& account_info) {
   CHECK(!account_info.IsEmpty());
@@ -513,7 +513,7 @@ jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaAccountInfo(
 
 CoreAccountInfo ConvertFromJavaCoreAccountInfo(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_core_account_info) {
+    jni_zero::JavaRef<JCoreAccountInfo> j_core_account_info) {
   CHECK(j_core_account_info);
   CoreAccountInfo account;
   account.account_id =
@@ -527,7 +527,7 @@ CoreAccountInfo ConvertFromJavaCoreAccountInfo(
 
 AccountInfo ConvertFromJavaAccountInfo(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_account_info) {
+    jni_zero::JavaRef<JAccountInfo> j_account_info) {
   CHECK(j_account_info);
 
   AccountInfo::Builder builder(
@@ -561,7 +561,7 @@ AccountInfo ConvertFromJavaAccountInfo(
     const gfx::Image avatar_image = gfx::Image::CreateFrom1xBitmap(avatar);
     builder.SetAvatarImage(avatar_image);
   }
-  if (jni_zero::ScopedJavaLocalRef<jobject> j_capabilities =
+  if (jni_zero::ScopedJavaLocalRef<JAccountCapabilities> j_capabilities =
           signin::Java_AccountInfo_getAccountCapabilities(env, j_account_info);
       !j_capabilities.is_null()) {
     const AccountCapabilities capabilities =

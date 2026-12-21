@@ -53,7 +53,8 @@ void AccountCapabilitiesFetcherAndroid::StartImpl() {
 void AccountCapabilitiesFetcherAndroid::OnCapabilitiesFetchComplete(
     jni_zero::JavaRef<jobject> account_capabilities) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
+  // AccountCapabilitiesFetcher's JNI callback still delivers JavaRef<jobject>.
   UpdateAndCompleteFetchAndMaybeDestroySelf(
       AccountCapabilities::ConvertFromJavaAccountCapabilities(
-          env, account_capabilities));
+          env, account_capabilities.As<JAccountCapabilities>()));
 }

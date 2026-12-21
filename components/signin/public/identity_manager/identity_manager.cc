@@ -479,15 +479,16 @@ void IdentityManager::PrepareForAddingNewAccount() {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-jni_zero::ScopedJavaLocalRef<jobject> IdentityManager::GetJavaObject() const {
+jni_zero::ScopedJavaLocalRef<JIdentityManager> IdentityManager::GetJavaObject()
+    const {
   DCHECK(java_identity_manager_);
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_identity_manager_);
+  return jni_zero::ScopedJavaLocalRef<JIdentityManager>(java_identity_manager_);
 }
 
 // static
 IdentityManager* IdentityManager::FromJavaObject(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_identity_manager) {
+    jni_zero::JavaRef<JIdentityManager> j_identity_manager) {
   if (!j_identity_manager) {
     return nullptr;
   }
@@ -495,14 +496,13 @@ IdentityManager* IdentityManager::FromJavaObject(
       Java_IdentityManagerImpl_getNativePointer(env, j_identity_manager));
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JIdentityMutator>
 IdentityManager::GetIdentityMutatorJavaObject() {
-  return jni_zero::ScopedJavaLocalRef<jobject>(
-      identity_mutator_->GetJavaObject());
+  return identity_mutator_->GetJavaObject();
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> IdentityManager::GetPrimaryAccountInfo(
-    JNIEnv* env) const {
+jni_zero::ScopedJavaLocalRef<JAccountInfo>
+IdentityManager::GetPrimaryAccountInfo(JNIEnv* env) const {
   CoreAccountInfo account_info = GetPrimaryAccountInfo(ConsentLevel::kSignin);
   if (account_info.IsEmpty()) {
     return nullptr;
@@ -512,10 +512,10 @@ jni_zero::ScopedJavaLocalRef<jobject> IdentityManager::GetPrimaryAccountInfo(
   return ConvertToJavaAccountInfo(env, extended_info);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JAccountInfo>
 IdentityManager::FindExtendedAccountInfoByAccountId(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_account_id) const {
+    jni_zero::JavaRef<JCoreAccountId> j_account_id) const {
   AccountInfo account_info = FindExtendedAccountInfoByAccountId(
       ConvertFromJavaCoreAccountId(env, j_account_id));
   if (account_info.IsEmpty()) {
@@ -524,7 +524,7 @@ IdentityManager::FindExtendedAccountInfoByAccountId(
   return ConvertToJavaAccountInfo(env, account_info);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JAccountInfo>
 IdentityManager::FindExtendedAccountInfoByEmailAddress(
     JNIEnv* env,
     jni_zero::JavaRef<jstring> j_email) const {
@@ -613,7 +613,7 @@ void IdentityManager::OnPrimaryAccountChanged(
 #if BUILDFLAG(IS_ANDROID)
   if (java_identity_manager_) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    jni_zero::ScopedJavaLocalRef<jobject> event =
+    jni_zero::ScopedJavaLocalRef<JPrimaryAccountChangeEvent> event =
         ConvertToJavaPrimaryAccountChangeEvent(env, event_details);
     if (event) {
       Java_IdentityManagerImpl_onPrimaryAccountChanged(

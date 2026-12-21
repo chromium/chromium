@@ -15,6 +15,7 @@
 #include "components/signin/public/identity_manager/account_info.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "components/signin/public/android/jni_headers/PrimaryAccountChangeEvent_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif
 
@@ -92,7 +93,8 @@ std::ostream& operator<<(std::ostream& os,
                          const PrimaryAccountChangeEvent& event);
 
 #if BUILDFLAG(IS_ANDROID)
-jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaPrimaryAccountChangeEvent(
+jni_zero::ScopedJavaLocalRef<JPrimaryAccountChangeEvent>
+ConvertToJavaPrimaryAccountChangeEvent(
     JNIEnv* env,
     const PrimaryAccountChangeEvent& event_details);
 #endif

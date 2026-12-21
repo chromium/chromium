@@ -18,6 +18,7 @@
 #include "components/signin/public/identity_manager/tribool.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "components/signin/public/android/jni_headers/AccountCapabilities_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif
 
@@ -47,10 +48,10 @@ class AccountCapabilities {
 #if BUILDFLAG(IS_ANDROID)
   static AccountCapabilities ConvertFromJavaAccountCapabilities(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> accountCapabilities);
+      jni_zero::JavaRef<JAccountCapabilities> accountCapabilities);
 
-  jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaAccountCapabilities(
-      JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<JAccountCapabilities>
+  ConvertToJavaAccountCapabilities(JNIEnv* env) const;
 #endif
 
   explicit AccountCapabilities(base::flat_map<std::string, bool> capabilities);

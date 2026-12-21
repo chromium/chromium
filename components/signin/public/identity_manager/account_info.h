@@ -358,24 +358,24 @@ bool operator!=(const AccountInfo& l, const AccountInfo& r) = delete;
 
 #if BUILDFLAG(IS_ANDROID)
 // Constructs a Java CoreAccountInfo from the provided C++ CoreAccountInfo.
-jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaCoreAccountInfo(
+jni_zero::ScopedJavaLocalRef<JCoreAccountInfo> ConvertToJavaCoreAccountInfo(
     JNIEnv* env,
     const CoreAccountInfo& account_info);
 
 // Constructs a Java AccountInfo from the provided C++ AccountInfo.
-jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaAccountInfo(
+jni_zero::ScopedJavaLocalRef<JAccountInfo> ConvertToJavaAccountInfo(
     JNIEnv* env,
     const AccountInfo& account_info);
 
 // Constructs a C++ CoreAccountInfo from the provided Java CoreAccountInfo.
 CoreAccountInfo ConvertFromJavaCoreAccountInfo(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_core_account_info);
+    jni_zero::JavaRef<JCoreAccountInfo> j_core_account_info);
 
 // Constructs a C++ AccountInfo from the provided Java AccountInfo.
 AccountInfo ConvertFromJavaAccountInfo(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_account_info);
+    jni_zero::JavaRef<JAccountInfo> j_account_info);
 
 namespace jni_zero {
 template <>
