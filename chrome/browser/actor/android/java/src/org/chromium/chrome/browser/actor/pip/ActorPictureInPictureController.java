@@ -315,14 +315,10 @@ public class ActorPictureInPictureController
                     mExitPipRunnable = null;
                     if (mInActorPiP && !shouldEnterPip()) {
                         Log.i(TAG, "Exiting PiP after 1 min delay.");
-                        ActorMetrics.getInstance().setIsInPip(false);
-                        mInActorPiP = false;
+                        finishPipSession();
                         hideOverlay();
                         mActivity.moveTaskToBack(true);
-                        ActorMetrics.recordPipStatus(ActorMetrics.ActorPipStatus.EXITED);
                         ActorMetrics.recordPipExitReason(ActorMetrics.ActorPipExitReason.COMPLETED);
-                        long duration = SystemClock.elapsedRealtime() - mPipStartTime;
-                        ActorMetrics.recordPipDuration(duration);
                     }
                 };
         mHandler.postDelayed(mExitPipRunnable, PIP_EXIT_DELAY_MS);
@@ -434,13 +430,7 @@ public class ActorPictureInPictureController
     private void exitPictureInPicture() {
         if (!mInActorPiP) return;
 
-        ActorMetrics.getInstance().setIsInPip(false);
-
-        mInActorPiP = false;
-        ActorMetrics.recordPipStatus(ActorMetrics.ActorPipStatus.EXITED);
-
-        long duration = SystemClock.elapsedRealtime() - mPipStartTime;
-        ActorMetrics.recordPipDuration(duration);
+        finishPipSession();
 
         // Delay the tab selection to ensure it runs after onNewIntent has been processed.
         // This allows us to detect if the expansion was caused by a new intent (e.g. launcher icon
@@ -464,6 +454,14 @@ public class ActorPictureInPictureController
         hideOverlay();
         updatePipState();
         cancelPendingExit();
+    }
+
+    /** Clears the PiP state and records the exit status and session duration. */
+    private void finishPipSession() {
+        ActorMetrics.getInstance().setIsInPip(false);
+        mInActorPiP = false;
+        ActorMetrics.recordPipStatus(ActorMetrics.ActorPipStatus.EXITED);
+        ActorMetrics.recordPipDuration(SystemClock.elapsedRealtime() - mPipStartTime);
     }
 
     private void maybeSelectActingTabOnExpand() {
