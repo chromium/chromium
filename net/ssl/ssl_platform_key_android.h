@@ -11,9 +11,9 @@
 #include "base/containers/span.h"
 #include "base/memory/scoped_refptr.h"
 #include "net/base/net_export.h"
+#include "net/private_key_jni_headers/PrivateKey_shared_jni.h"
 #include "third_party/boringssl/src/include/openssl/evp.h"
 #include "third_party/jni_zero/jni_zero.h"
-#include "third_party/jni_zero/system_jni/PrivateKey_shared_jni.h"
 
 namespace net {
 

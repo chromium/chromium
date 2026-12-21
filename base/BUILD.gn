@@ -5331,8 +5331,9 @@ if (is_android) {
 
   generate_jar_jni("system_jni") {
     classes = [
-      "java/util/UUID.class",
+      "android/graphics/Bitmap.class",
       "android/os/Debug\$MemoryInfo.class",
+      "java/util/UUID.class",
     ]
   }
 

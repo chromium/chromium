@@ -12,8 +12,8 @@
 #include <vector>
 
 #include "base/containers/span.h"
+#include "net/private_key_jni_headers/PrivateKey_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
-#include "third_party/jni_zero/system_jni/PrivateKey_shared_jni.h"
 
 // Misc functions to access the Android platform KeyStore.
 

@@ -2321,7 +2321,10 @@ source_set("net_public_deps") {
   }
 
   if (is_android) {
-    public_deps += [ ":net_jni_headers" ]
+    public_deps += [
+      ":net_jni_headers",
+      ":private_key_jni_headers",
+    ]
   }
 
   # See //build/rust/crubit/assert_no_deps_on_rust_api_from_cpp.gni.
@@ -2936,6 +2939,10 @@ if (is_android) {
       "android/java/src/org/chromium/net/ProxyChangeListener.java",
       "android/java/src/org/chromium/net/X509Util.java",
     ]
+  }
+
+  generate_jar_jni("private_key_jni_headers") {
+    classes = [ "java/security/PrivateKey.class" ]
   }
 }
 
