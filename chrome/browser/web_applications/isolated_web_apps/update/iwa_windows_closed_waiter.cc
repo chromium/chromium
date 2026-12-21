@@ -5,6 +5,7 @@
 #include "chrome/browser/web_applications/isolated_web_apps/update/iwa_windows_closed_waiter.h"
 
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
 #include "base/containers/flat_set.h"
@@ -22,6 +23,22 @@
 #include "components/webapps/common/web_app_id.h"
 
 namespace web_app {
+
+void CloseIwaAndSubAppWindows(const webapps::AppId& iwa_id,
+                              const WebAppRegistrar& registrar,
+                              WebAppUiManager& ui_manager) {
+  // Collect ids first: closing a window can run callbacks that change the
+  // registrar, which must not happen while iterating over it.
+  std::vector<webapps::AppId> app_ids = {iwa_id};
+  for (const WebApp& app : registrar.GetAppsIncludingStubs()) {
+    if (app.parent_app_id() == iwa_id) {
+      app_ids.push_back(app.app_id());
+    }
+  }
+  for (const webapps::AppId& app_id : app_ids) {
+    ui_manager.CloseAppWindows(app_id);
+  }
+}
 
 IwaWindowsClosedWaiter::IwaWindowsClosedWaiter(WebAppProvider& provider,
                                                webapps::AppId iwa_id)

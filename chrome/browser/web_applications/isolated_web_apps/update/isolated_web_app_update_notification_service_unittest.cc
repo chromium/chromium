@@ -19,6 +19,7 @@
 #include "chrome/browser/web_applications/test/fake_web_app_provider.h"
 #include "chrome/browser/web_applications/test/fake_web_app_ui_manager.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
+#include "chrome/browser/web_applications/web_app_command_manager.h"
 #include "chrome/browser/web_applications/web_app_install_info.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_registry_update.h"
@@ -29,6 +30,7 @@
 #include "components/user_manager/fake_user_manager.h"
 #include "components/user_manager/scoped_user_manager.h"
 #include "components/web_package/signed_web_bundles/signed_web_bundle_id.h"
+#include "components/webapps/common/web_app_id.h"
 #include "components/webapps/isolated_web_apps/test_support/signing_keys.h"
 #include "components/webapps/isolated_web_apps/types/iwa_version.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -79,6 +81,13 @@ class IsolatedWebAppUpdateNotificationServiceTest : public IsolatedWebAppTest {
             .Build());
 
     return url_info;
+  }
+
+  webapps::AppId InstallSubApp(const IsolatedWebAppUrlInfo& url_info) {
+    auto sub_app_info = WebAppInstallInfo::CreateWithStartUrlForTesting(
+        url_info.origin().GetURL().Resolve("/sub-app"));
+    sub_app_info->parent_app_id = url_info.app_id();
+    return test::InstallWebApp(profile(), std::move(sub_app_info));
   }
 
  protected:
@@ -136,6 +145,102 @@ TEST_F(IsolatedWebAppUpdateNotificationServiceTest, ClickRestartAppButton) {
                   ->GetDisplayedNotificationsForType(
                       NotificationHandler::Type::TRANSIENT)
                   .empty());
+}
+
+TEST_F(IsolatedWebAppUpdateNotificationServiceTest,
+       ShowsNotificationWhenOnlySubAppWindowOpen) {
+  feature_list_.InitAndEnableFeature(
+      ash::features::kIsolatedWebAppInlineUpdate);
+  IsolatedWebAppUrlInfo url_info =
+      InstallIwaWithPendingUpdate("IWA App", "1.0.0", "1.2.0");
+  ui_manager().SetNumWindowsForApp(InstallSubApp(url_info), 1);
+
+  update_manager().EnsurePendingUpdateApplyScheduled(url_info);
+
+  EXPECT_EQ(tester_
+                ->GetDisplayedNotificationsForType(
+                    NotificationHandler::Type::TRANSIENT)
+                .size(),
+            1u);
+}
+
+TEST_F(IsolatedWebAppUpdateNotificationServiceTest,
+       ClickRestartAppButtonClosesSubAppWindows) {
+  feature_list_.InitAndEnableFeature(
+      ash::features::kIsolatedWebAppInlineUpdate);
+  IsolatedWebAppUrlInfo url_info =
+      InstallIwaWithPendingUpdate("IWA App", "1.0.0", "1.2.0");
+  webapps::AppId sub_app_id = InstallSubApp(url_info);
+  ui_manager().SetNumWindowsForApp(url_info.app_id(), 1);
+  ui_manager().SetNumWindowsForApp(sub_app_id, 1);
+
+  update_manager().update_notification_service()->ShowUpdatePendingNotification(
+      url_info.app_id());
+  tester_->SimulateClick(NotificationHandler::Type::TRANSIENT,
+                         "iwa_pending_update_" + url_info.app_id(),
+                         /*action_index=*/0, /*reply=*/std::nullopt);
+
+  EXPECT_EQ(ui_manager().GetNumWindowsForApp(url_info.app_id()), 0u);
+  EXPECT_EQ(ui_manager().GetNumWindowsForApp(sub_app_id), 0u);
+}
+
+TEST_F(IsolatedWebAppUpdateNotificationServiceTest,
+       ClickRestartAppDoesNotRelaunchIwaThatWasNotOpen) {
+  feature_list_.InitAndEnableFeature(
+      ash::features::kIsolatedWebAppInlineUpdate);
+  IsolatedWebAppUrlInfo url_info =
+      InstallIwaWithPendingUpdate("IWA App", "1.0.0", "1.2.0");
+  ui_manager().SetNumWindowsForApp(InstallSubApp(url_info), 1);
+  base::test::TestFuture<apps::AppLaunchParams, LaunchWebAppWindowSetting>
+      launch_future;
+  ui_manager().SetOnLaunchWebAppCallback(launch_future.GetRepeatingCallback());
+
+  update_manager().update_notification_service()->ShowUpdatePendingNotification(
+      url_info.app_id());
+  tester_->SimulateClick(NotificationHandler::Type::TRANSIENT,
+                         "iwa_pending_update_" + url_info.app_id(),
+                         /*action_index=*/0, /*reply=*/std::nullopt);
+  static_cast<IsolatedWebAppUpdateManager::Observer*>(
+      update_manager().update_notification_service())
+      ->OnUpdateApplyTaskCompleted(url_info.app_id(), base::ok());
+  provider().command_manager().AwaitAllCommandsCompleteForTesting();
+
+  EXPECT_FALSE(launch_future.IsReady());
+}
+
+TEST_F(IsolatedWebAppUpdateNotificationServiceTest,
+       ClickRestartAppForgetsEarlierClickWhenIwaIsNotOpen) {
+  feature_list_.InitAndEnableFeature(
+      ash::features::kIsolatedWebAppInlineUpdate);
+  IsolatedWebAppUrlInfo url_info =
+      InstallIwaWithPendingUpdate("IWA App", "1.0.0", "1.2.0");
+  webapps::AppId sub_app_id = InstallSubApp(url_info);
+  base::test::TestFuture<apps::AppLaunchParams, LaunchWebAppWindowSetting>
+      launch_future;
+  ui_manager().SetOnLaunchWebAppCallback(launch_future.GetRepeatingCallback());
+  auto click_restart = [&] {
+    update_manager()
+        .update_notification_service()
+        ->ShowUpdatePendingNotification(url_info.app_id());
+    tester_->SimulateClick(NotificationHandler::Type::TRANSIENT,
+                           "iwa_pending_update_" + url_info.app_id(),
+                           /*action_index=*/0, /*reply=*/std::nullopt);
+  };
+
+  // The first click happens while the IWA is open and closes it. A reopened
+  // sub-app window then shows the notification again, and the second click
+  // happens while only that sub-app window is open.
+  ui_manager().SetNumWindowsForApp(url_info.app_id(), 1);
+  click_restart();
+  ASSERT_EQ(ui_manager().GetNumWindowsForApp(url_info.app_id()), 0u);
+  ui_manager().SetNumWindowsForApp(sub_app_id, 1);
+  click_restart();
+  static_cast<IsolatedWebAppUpdateManager::Observer*>(
+      update_manager().update_notification_service())
+      ->OnUpdateApplyTaskCompleted(url_info.app_id(), base::ok());
+  provider().command_manager().AwaitAllCommandsCompleteForTesting();
+
+  EXPECT_FALSE(launch_future.IsReady());
 }
 
 TEST_F(IsolatedWebAppUpdateNotificationServiceTest, CloseNotification) {

@@ -636,8 +636,9 @@ void IsolatedWebAppUpdateManager::CreateUpdateApplyWaiter(
             weak_factory_.GetWeakPtr(), url_info));
   }
 #if BUILDFLAG(IS_CHROMEOS)
-  if (provider_->ui_manager().GetNumWindowsForApp(app_id) > 0 &&
-      update_notification_service_) {
+  // The waiter is gone if it signalled synchronously, i.e. no window of the
+  // IWA or its sub-apps is open.
+  if (update_apply_waiters_.contains(app_id) && update_notification_service_) {
     update_notification_service_->ShowUpdatePendingNotification(app_id);
   }
 #endif

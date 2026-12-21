@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "base/functional/callback_helpers.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -19,6 +20,7 @@
 #include "chrome/browser/web_applications/web_app.h"
 #include "chrome/browser/web_applications/web_app_command_manager.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
+#include "chrome/browser/web_applications/web_app_install_info.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
 #include "chrome/browser/web_applications/web_app_registry_update.h"
@@ -44,11 +46,13 @@
 #include "chrome/browser/ash/app_list/arc/arc_app_utils.h"
 #include "chrome/browser/ash/apps/apk_web_app_service.h"
 #include "chrome/browser/ui/webui/app_management/app_management_page_handler_chromeos.h"
+#include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
 #include "chrome/browser/web_applications/isolated_web_apps/test/isolated_web_app_builder.h"
 #include "chromeos/ash/experiences/arc/app/arc_app_constants.h"
 #include "chromeos/ash/experiences/arc/test/fake_app_instance.h"
 #include "chromeos/ash/experiences/arc/test/fake_intent_helper_instance.h"
 #include "components/services/app_service/public/cpp/intent_filter_util.h"
+#include "components/webapps/common/web_app_id.h"
 #include "components/webapps/isolated_web_apps/test_support/signing_keys.h"
 #include "net/http/http_status_code.h"
 #else
@@ -1002,6 +1006,54 @@ TEST_F(AppManagementPageHandlerTestBase, ApplyIsolatedWebAppUpdate) {
   }));
 }
 
+TEST_F(AppManagementPageHandlerTestBase,
+       ApplyIsolatedWebAppUpdateClosesSubAppWindows) {
+  const web_package::test::KeyPair& key_pair =
+      web_app::test::GetDefaultEd25519KeyPair();
+  const std::unique_ptr<web_app::ScopedBundledIsolatedWebApp> bundle =
+      web_app::IsolatedWebAppBuilder(
+          web_app::ManifestBuilder().SetVersion("1.0.0").SetUpdateManifestUrl(
+              GURL("https://example.com/update_manifest.json")))
+          .BuildBundle(key_pair);
+  bundle->FakeInstallPageState(profile());
+  bundle->TrustSigningKey();
+  web_app::IsolatedWebAppUrlInfo url_info = bundle->InstallChecked(profile());
+  auto sub_app_info = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
+      url_info.origin().GetURL().Resolve("/sub-app"));
+  sub_app_info->parent_app_id = url_info.app_id();
+  webapps::AppId sub_app_id =
+      web_app::test::InstallWebApp(profile(), std::move(sub_app_info));
+
+  const std::unique_ptr<web_app::ScopedBundledIsolatedWebApp> update_bundle =
+      web_app::IsolatedWebAppBuilder(
+          web_app::ManifestBuilder().SetVersion("2.0.0"))
+          .BuildBundle(key_pair);
+  update_bundle->FakeInstallPageState(profile());
+  profile_url_loader_factory().AddResponse("https://example.com/bundle.swbn",
+                                           update_bundle->GetBundleData());
+  profile_url_loader_factory().AddResponse(
+      "https://example.com/update_manifest.json",
+      R"({"versions": [{"src": "https://example.com/bundle.swbn", "version": "2.0.0"}]})");
+
+  // Only a sub-app window is open.
+  fake_ui_manager().SetNumWindowsForApp(sub_app_id, 1);
+
+  base::test::TestFuture<bool> apply_future;
+  handler()->ApplyIsolatedWebAppUpdate(url_info.app_id(),
+                                       apply_future.GetCallback());
+  EXPECT_EQ(fake_ui_manager().GetNumWindowsForApp(sub_app_id), 0u);
+  EXPECT_TRUE(apply_future.Get());
+  web_app::WebAppProvider* provider =
+      web_app::WebAppProvider::GetForTest(profile());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return provider->registrar_unsafe()
+               .GetAppById(url_info.app_id())
+               ->isolation_data()
+               ->version()
+               .version() == base::Version("2.0.0");
+  }));
+}
+
 TEST_F(AppManagementPageHandlerTestBase, GetNumWindowsForApp) {
   const std::unique_ptr<web_app::ScopedBundledIsolatedWebApp> bundle =
       web_app::IsolatedWebAppBuilder(
@@ -1009,13 +1061,20 @@ TEST_F(AppManagementPageHandlerTestBase, GetNumWindowsForApp) {
           .BuildBundle();
   bundle->FakeInstallPageState(profile());
   bundle->TrustSigningKey();
-  std::string app_id = bundle->InstallChecked(profile()).app_id();
+  web_app::IsolatedWebAppUrlInfo url_info = bundle->InstallChecked(profile());
+  std::string app_id = url_info.app_id();
+  auto sub_app_info = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
+      url_info.origin().GetURL().Resolve("/sub-app"));
+  sub_app_info->parent_app_id = app_id;
+  webapps::AppId sub_app_id =
+      web_app::test::InstallWebApp(profile(), std::move(sub_app_info));
 
   fake_ui_manager().SetNumWindowsForApp(app_id, 3);
+  fake_ui_manager().SetNumWindowsForApp(sub_app_id, 2);
 
   base::test::TestFuture<uint32_t> num_windows_future;
   handler()->GetNumWindowsForApp(app_id, num_windows_future.GetCallback());
-  EXPECT_EQ(3u, num_windows_future.Get());
+  EXPECT_EQ(5u, num_windows_future.Get());
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 

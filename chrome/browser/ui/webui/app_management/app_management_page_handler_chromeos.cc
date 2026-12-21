@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/webui/app_management/app_management_page_handler_chromeos.h"
 
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -14,6 +15,7 @@
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/notimplemented.h"
+#include "base/numerics/safe_conversions.h"
 #include "chrome/browser/apps/app_service/app_service_proxy.h"
 #include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
 #include "chrome/browser/apps/link_capturing/chromeos_link_capturing_user_choice.h"
@@ -26,7 +28,9 @@
 #include "chrome/browser/ui/webui/ash/settings/os_settings_features_util.h"
 #include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
 #include "chrome/browser/web_applications/isolated_web_apps/update/isolated_web_app_update_manager.h"
+#include "chrome/browser/web_applications/isolated_web_apps/update/iwa_windows_closed_waiter.h"
 #include "chrome/browser/web_applications/model/isolation_data.h"
+#include "chrome/browser/web_applications/web_app.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
 #include "chrome/browser/web_applications/web_app_filter.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
@@ -36,6 +40,7 @@
 #include "components/services/app_service/public/cpp/intent_filter.h"
 #include "components/services/app_service/public/cpp/intent_filter_util.h"
 #include "components/services/app_service/public/cpp/preferred_apps_list_handle.h"
+#include "components/webapps/common/web_app_id.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
@@ -170,8 +175,16 @@ class AppManagementPageHandlerChromeOs::IsolatedWebAppUpdateHandler
 
   void GetNumWindowsForApp(const std::string& app_id,
                            GetNumWindowsForAppCallback callback) {
-    std::move(callback).Run(
-        provider_->ui_manager().GetNumWindowsForApp(app_id));
+    // Counts sub-app windows too, since applying the update closes them.
+    size_t num_windows = provider_->ui_manager().GetNumWindowsForApp(app_id);
+    for (const web_app::WebApp& app :
+         provider_->registrar_unsafe().GetAppsIncludingStubs()) {
+      if (app.parent_app_id() == app_id) {
+        num_windows +=
+            provider_->ui_manager().GetNumWindowsForApp(app.app_id());
+      }
+    }
+    std::move(callback).Run(base::saturated_cast<uint32_t>(num_windows));
   }
 
   void ApplyUpdate(const std::string& app_id,
@@ -183,25 +196,40 @@ class AppManagementPageHandlerChromeOs::IsolatedWebAppUpdateHandler
 
     const web_app::WebApp* iwa = provider_->registrar_unsafe().GetAppById(
         app_id, web_app::WebAppFilter::IsIsolatedApp());
+    // Only the IWA itself is relaunched after the update, and only if it had
+    // windows open.
     const bool was_running =
         provider_->ui_manager().GetNumWindowsForApp(app_id) > 0;
     const bool is_already_pending =
         iwa && iwa->isolation_data()->pending_update_info().has_value();
 
-    apply_requests_.emplace(
-        app_id, ApplyRequest{.callback = std::move(callback),
-                             .was_running = was_running,
-                             .is_already_pending = is_already_pending});
+    apply_requests_.emplace(app_id,
+                            ApplyRequest{.callback = std::move(callback),
+                                         .was_running = was_running});
 
-    if (was_running) {
-      provider_->ui_manager().CloseAppWindows(app_id);
-      provider_->ui_manager().NotifyOnAllAppWindowsClosed(
-          app_id,
-          base::BindOnce(&IsolatedWebAppUpdateHandler::OnAllAppWindowsClosed,
-                         weak_factory_.GetWeakPtr(), app_id));
-    } else {
-      OnAllAppWindowsClosed(app_id);
+    // The update also waits for sub-app windows, which share the IWA's bundle.
+    web_app::CloseIwaAndSubAppWindows(app_id, provider_->registrar_unsafe(),
+                                      provider_->ui_manager());
+    if (is_already_pending) {
+      // The update is already staged. The update manager applies it once the
+      // windows are closed: while an update is pending, it always has an apply
+      // waiter or a queued apply task. We just wait for
+      // OnUpdateApplyTaskCompleted.
+      return;
     }
+    // Defensive: some `WebAppUiManager` implementations run window-closed
+    // callbacks synchronously while closing, so look the request up again.
+    auto itr = apply_requests_.find(app_id);
+    if (itr == apply_requests_.end()) {
+      return;
+    }
+    // Closing windows is asynchronous.
+    itr->second.windows_closed_waiter =
+        std::make_unique<web_app::IwaWindowsClosedWaiter>(provider_.get(),
+                                                          app_id);
+    itr->second.windows_closed_waiter->Wait(
+        base::BindOnce(&IsolatedWebAppUpdateHandler::OnAllAppWindowsClosed,
+                       weak_factory_.GetWeakPtr(), app_id));
   }
 
   // web_app::IsolatedWebAppUpdateManager::Observer:
@@ -299,19 +327,13 @@ class AppManagementPageHandlerChromeOs::IsolatedWebAppUpdateHandler
   struct ApplyRequest {
     ApplyIsolatedWebAppUpdateCallback callback;
     bool was_running;
-    bool is_already_pending;
+    // Only set when the update is not staged yet.
+    std::unique_ptr<web_app::IwaWindowsClosedWaiter> windows_closed_waiter;
   };
 
   void OnAllAppWindowsClosed(const std::string& app_id) {
     auto itr = apply_requests_.find(app_id);
     if (itr == apply_requests_.end()) {
-      return;
-    }
-
-    if (itr->second.is_already_pending) {
-      // The update is already staged. The update manager will automatically
-      // apply it now that the windows are closed. We just wait for
-      // OnUpdateApplyTaskCompleted.
       return;
     }
 

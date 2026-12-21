@@ -24,6 +24,12 @@ class WebAppProvider;
 class WebAppRegistrar;
 class WebAppUiManager;
 
+// Closes all windows of the IWA `iwa_id` and of its sub-apps, including ones
+// being uninstalled.
+void CloseIwaAndSubAppWindows(const webapps::AppId& iwa_id,
+                              const WebAppRegistrar& registrar,
+                              WebAppUiManager& ui_manager);
+
 // Waits until no window of an IWA or of any of its sub-apps is open. Sub-apps
 // share the IWA's origin and bundle, so their windows run the IWA's code.
 class IwaWindowsClosedWaiter {

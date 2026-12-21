@@ -15,6 +15,7 @@
 #include "chrome/browser/notifications/notification_handler.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
+#include "chrome/browser/web_applications/isolated_web_apps/update/iwa_windows_closed_waiter.h"
 #include "chrome/browser/web_applications/web_app.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
@@ -157,9 +158,16 @@ void IsolatedWebAppUpdateNotificationService::OnNotificationClick(
     const webapps::AppId& app_id,
     std::optional<int> button_index) {
   if (button_index.has_value() && *button_index == 0) {
-    // "Restart app" button clicked.
-    restarted_apps_.insert(app_id);
-    provider_->ui_manager().CloseAppWindows(app_id);
+    // "Restart app" button clicked. Relaunch the IWA only if it is open now;
+    // forget an earlier click if it is not.
+    if (provider_->ui_manager().GetNumWindowsForApp(app_id) > 0) {
+      restarted_apps_.insert(app_id);
+    } else {
+      restarted_apps_.erase(app_id);
+    }
+    // The update also waits for sub-app windows, which share the IWA's bundle.
+    CloseIwaAndSubAppWindows(app_id, provider_->registrar_unsafe(),
+                             provider_->ui_manager());
     CloseNotification(app_id);
   }
 }
