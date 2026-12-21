@@ -5,7 +5,9 @@
 #ifndef BASE_ANDROID_MEMORY_PRESSURE_LISTENER_ANDROID_H_
 #define BASE_ANDROID_MEMORY_PRESSURE_LISTENER_ANDROID_H_
 
-#include "base/android/jni_android.h"
+#include <jni.h>
+
+#include "base/base_export.h"
 
 namespace base {
 namespace android {

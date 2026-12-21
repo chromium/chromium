@@ -7,7 +7,6 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "cc/slim/layer.h"
 #include "chrome/browser/ui/android/layouts/layouts_jni_headers/SceneLayer_shared_jni.h"

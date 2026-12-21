@@ -10,8 +10,8 @@
 #include <string>
 #include <string_view>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/base_export.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base {
 namespace android {

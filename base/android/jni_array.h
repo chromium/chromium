@@ -12,9 +12,9 @@
 #include <string>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base::android {
 

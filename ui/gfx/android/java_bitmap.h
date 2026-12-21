@@ -9,10 +9,10 @@
 
 #include <cstdint>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/component_export.h"
 #include "base/memory/raw_ptr.h"
 #include "base/numerics/checked_math.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/gfx_jni_headers/BitmapHelper_shared_jni.h"

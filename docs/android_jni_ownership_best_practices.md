@@ -28,7 +28,7 @@ C++ instance.
 ### [Option #2] C++ owns the Java counterpart
 For C++ objects, utilizing the appropriate smart java references
 ([link](/third_party/jni_zero/README.md#java-objects-and-garbage-collection),
-[code ref](/base/android/scoped_java_ref.h)) will ensure corresponding Java
+[code ref](/third_party/jni_zero/java_refs.h)) will ensure corresponding Java
 objects can be garbage collected. But if the Java object requires cleaning up
 dependencies, the C++ object should call a corresponding teardown method on the
 Java object in its destructor.
@@ -73,7 +73,9 @@ those into the same C++ file to minimize indirection.
 <...> cross platform includes
 
 #if BUILDFLAG(IS_ANDROID)
-#include “base/android/scoped_java_ref.h”
+#include “third_party/jni_zero/jni_zero.h”
+
+// Must come after headers that provide symbols used by @JniType.
 #include “components/[foo]/android/jni_headers/FooFactory_jni.h”
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -138,7 +140,7 @@ class FooAndroid {
 
  private:
   const raw_ptr<Foo> foo_;
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
 }
 ```
 
@@ -147,7 +149,7 @@ class FooAndroid {
 FooAndroid::FooAndroid(Foo* foo) : foo_(foo) {}
 
 FooAndroid::DoAThing() {
-  Java_Foo_DoAThing(base::android::AttachCurrentThread(), java_ref_);
+  Java_Foo_DoAThing(jni_zero::AttachCurrentThread(), java_ref_);
 }
 
 void FooAndroid::SomethingElse(JNIEnv* env) {

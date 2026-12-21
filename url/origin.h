@@ -28,7 +28,7 @@
 
 #if (BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_ROBOLECTRIC)) && \
     !BUILDFLAG(CRONET_BUILD)
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/url_jni_headers/Origin_shared_jni.h"
 #endif
 
