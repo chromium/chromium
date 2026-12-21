@@ -5,7 +5,6 @@
 #include "ash/wm/window_mirror_view.h"
 
 #include <algorithm>
-#include <tuple>
 
 #include "ash/wm/desks/desks_util.h"
 #include "ash/wm/window_state.h"
@@ -18,7 +17,7 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/compositor/layer.h"
 #include "ui/compositor/layer_tree_owner.h"
-#include "ui/decoration/shadow.h"
+#include "ui/decoration/decoration.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/transform.h"
 #include "ui/views/widget/widget.h"
@@ -33,58 +32,6 @@ void CollectWindowLayers(const aura::Window* window,
   window_layers.insert(window->layer());
   for (const aura::Window* child : window->children()) {
     CollectWindowLayers(child, window_layers);
-  }
-}
-
-void EnsureWindowLayersAreVisible(
-    const base::flat_set<const ui::Layer*>& window_layers,
-    const ui::Layer* src_layer,
-    ui::Layer* mirror_layer) {
-  if (window_layers.contains(src_layer)) {
-    mirror_layer->SetVisible(true);
-    mirror_layer->SetOpacity(1.f);
-  } else if (!mirror_layer->visible()) {
-    return;
-  }
-
-  CHECK_EQ(src_layer->children().size(), mirror_layer->children().size());
-  for (size_t i = 0; i < src_layer->children().size(); ++i) {
-    EnsureWindowLayersAreVisible(window_layers, src_layer->children()[i],
-                                 mirror_layer->children()[i]);
-  }
-}
-
-void DeleteNode(ui::Layer* node) {
-  while (node->children().size()) {
-    auto child = node->children().back();
-    CHECK_EQ(child->parent(), node);
-    node->Remove(child);
-    DeleteNode(child);
-  }
-  delete node;
-}
-
-// Excludes the shadow container layer from the mirrored window layer hierarchy.
-// The shadow container (named "Shadow Parent Container" or matching the source
-// window's shadow layer) holds all shadow sublayers (nine-patch, fading
-// shadows). Removing it from the root's direct children automatically discards
-// the entire shadow.
-// TODO(oshima): Avoid relying on layer names or bounds heuristics by either
-// matching the child index from the source window's layer or supporting a
-// layer filter callback in wm::MirrorLayers to skip mirroring the shadow.
-void ExcludeShadowContainer(ui::Layer* root, ui::Layer* shadow_layer) {
-  std::vector<ui::Layer*> to_remove;
-  for (ui::Layer* child : root->children()) {
-    if (child->name() == "Decoration-Shadow:Container" ||
-        child->name() == "Decoration-ShadowWithHighlightBorder:Container" ||
-        (shadow_layer && child->bounds() == shadow_layer->bounds() &&
-         (child->bounds().x() < 0 || child->bounds().y() < 0))) {
-      to_remove.push_back(child);
-    }
-  }
-
-  for (ui::Layer* child : to_remove) {
-    DeleteNode(child);
   }
 }
 
@@ -221,29 +168,42 @@ ui::Layer* WindowMirrorView::GetMirrorLayerForTesting() {
 }
 
 void WindowMirrorView::InitLayerOwner() {
-  layer_owner_ = wm::MirrorLayers(source_, sync_bounds_);
-  layer_owner_->root()->SetOpacity(1.f);
+  base::flat_set<const ui::Layer*> layers_to_exclude;
+  if (exclude_shadow_) {
+    if (ui::Decoration* decoration =
+            ::wm::DecorationController::GetDecorationForWindow(source_)) {
+      layers_to_exclude.insert(decoration->layer());
+    }
+  }
 
-  SetPaintToLayer();
-
-  ui::Layer* mirror_layer = GetMirrorLayer();
-  layer()->Add(mirror_layer);
-
-  // Some extra work is needed when the source window is minimized, tucked
-  // offscreen or is on an inactive desk.
+  // Force window layers to be visible when the source window is minimized,
+  // tucked offscreen, or on an inactive desk.
+  base::flat_set<const ui::Layer*> layers_to_force_visible;
   if (window_util::IsMinimizedOrTucked(source_) ||
       !desks_util::BelongsToActiveDesk(source_)) {
-    base::flat_set<const ui::Layer*> window_layers;
-    CollectWindowLayers(source_, window_layers);
-    EnsureWindowLayersAreVisible(window_layers, source_->layer(), mirror_layer);
+    CollectWindowLayers(source_, layers_to_force_visible);
   }
 
-  if (exclude_shadow_) {
-    ui::Decoration* decoration =
-        ::wm::DecorationController::GetDecorationForWindow(source_);
-    ExcludeShadowContainer(layer_owner_->root(),
-                           decoration ? decoration->layer() : nullptr);
-  }
+  layer_owner_ = wm::MirrorLayersWithClosure(
+      source_, [&](ui::Layer* src_layer) -> std::unique_ptr<ui::Layer> {
+        if (layers_to_exclude.contains(src_layer)) {
+          return nullptr;
+        }
+        const bool is_root = src_layer == source_->layer();
+        auto mirror =
+            src_layer->Mirror({.sync_bounds = !is_root && sync_bounds_});
+        if (is_root) {
+          mirror->SetOpacity(1.0f);
+        }
+        if (layers_to_force_visible.contains(src_layer)) {
+          mirror->SetVisible(true);
+          mirror->SetOpacity(1.0f);
+        }
+        return mirror;
+      });
+
+  SetPaintToLayer();
+  layer()->Add(GetMirrorLayer());
 
   DeprecatedLayoutImmediately();
 }

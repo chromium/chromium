@@ -42,17 +42,21 @@ void CloneChildren(ui::Layer* to_clone,
   }
 }
 
-// Invokes Mirror() on all the children of |to_mirror|, adding the newly cloned
-// children to |parent|.
+// Maps `mirror_func` over all children of `to_mirror`, adding each non-null
+// mirrored child to `parent` and recursing into its children.
 //
-// WARNING: It is assumed that |parent| is ultimately owned by a LayerTreeOwner.
+// WARNING: It is assumed that `parent` is ultimately owned by a LayerTreeOwner.
 void MirrorChildren(ui::Layer* to_mirror,
                     ui::Layer* parent,
-                    bool sync_bounds) {
+                    wm::MirrorLayerFunc mirror_func) {
   for (ui::Layer* child : to_mirror->children()) {
-    ui::Layer* mirror = child->Mirror({.sync_bounds = sync_bounds}).release();
-    parent->Add(mirror);
-    MirrorChildren(child, mirror, sync_bounds);
+    std::unique_ptr<ui::Layer> mirror = mirror_func(child);
+    if (!mirror) {
+      continue;
+    }
+    ui::Layer* mirror_ptr = mirror.release();
+    parent->Add(mirror_ptr);
+    MirrorChildren(child, mirror_ptr, mirror_func);
   }
 }
 
@@ -202,10 +206,24 @@ std::unique_ptr<ui::LayerTreeOwner> RecreateLayersWithClosure(
   return old_layer;
 }
 
-std::unique_ptr<ui::LayerTreeOwner> MirrorLayers(
-    ui::LayerOwner* root, bool sync_bounds) {
-  auto mirror = std::make_unique<ui::LayerTreeOwner>(root->layer()->Mirror());
-  MirrorChildren(root->layer(), mirror->root(), sync_bounds);
+std::unique_ptr<ui::LayerTreeOwner> MirrorLayers(ui::LayerOwner* root,
+                                                 bool sync_bounds) {
+  const ui::Layer* root_layer = root->layer();
+  return MirrorLayersWithClosure(root, [root_layer,
+                                        sync_bounds](ui::Layer* layer) {
+    return layer->Mirror({.sync_bounds = (layer != root_layer) && sync_bounds});
+  });
+}
+
+std::unique_ptr<ui::LayerTreeOwner> MirrorLayersWithClosure(
+    ui::LayerOwner* root,
+    MirrorLayerFunc mirror_func) {
+  std::unique_ptr<ui::Layer> mirror_root = mirror_func(root->layer());
+  if (!mirror_root) {
+    return nullptr;
+  }
+  auto mirror = std::make_unique<ui::LayerTreeOwner>(std::move(mirror_root));
+  MirrorChildren(root->layer(), mirror->root(), mirror_func);
   return mirror;
 }
 

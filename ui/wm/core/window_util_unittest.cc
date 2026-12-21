@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "base/containers/flat_set.h"
 #include "base/functional/bind.h"
 #include "base/time/time.h"
 #include "ui/aura/test/aura_test_base.h"
@@ -152,6 +153,63 @@ TEST_F(WindowUtilTest, RecreateLayersWithClosure) {
   ASSERT_EQ(2u, window1->layer()->children().size());
   EXPECT_EQ(window11->layer(), window1->layer()->children()[0]);
   EXPECT_EQ(window12->layer(), window1->layer()->children()[1]);
+}
+
+TEST_F(WindowUtilTest, MirrorLayersWithClosure) {
+  auto window1 =
+      aura::test::CreateTestWindow({.bounds = {100, 100}, .window_id = 0});
+  window1->layer()->SetName("window1");
+
+  auto window11 = aura::test::CreateTestWindow(
+      {.parent = window1.get(), .bounds = {100, 100}, .window_id = 1});
+  window11->layer()->SetName("window11");
+
+  auto window111 = aura::test::CreateTestWindow(
+      {.parent = window11.get(), .bounds = {50, 50}, .window_id = 2});
+  window111->layer()->SetName("window111");
+
+  auto window12 = aura::test::CreateTestWindow(
+      {.parent = window1.get(), .bounds = {100, 100}, .window_id = 3});
+  window12->layer()->SetName("window12");
+
+  auto window121 = aura::test::CreateTestWindow(
+      {.parent = window12.get(), .bounds = {50, 50}, .window_id = 4});
+  window121->layer()->SetName("window121");
+
+  auto window13 = aura::test::CreateTestWindow(
+      {.parent = window1.get(), .bounds = {100, 100}, .window_id = 5});
+  window13->layer()->SetName("window13");
+
+  // Returning nullptr for the root returns nullptr.
+  const ui::Layer* root_layer = window1->layer();
+  auto filtered_root = MirrorLayersWithClosure(
+      window1.get(),
+      [root_layer](ui::Layer* layer) -> std::unique_ptr<ui::Layer> {
+        return layer == root_layer ? nullptr : layer->Mirror();
+      });
+  EXPECT_FALSE(filtered_root);
+
+  // Returning nullptr for multiple layers skips each excluded layer and its
+  // subtree (window11 + window111, window121, and window13), while allowing
+  // per-layer configuration on mirrored layers.
+  const base::flat_set<const ui::Layer*> excluded_layers = {
+      window11->layer(), window121->layer(), window13->layer()};
+  auto filtered_children = MirrorLayersWithClosure(
+      window1.get(),
+      [&excluded_layers](ui::Layer* layer) -> std::unique_ptr<ui::Layer> {
+        if (excluded_layers.contains(layer)) {
+          return nullptr;
+        }
+        auto mirror = layer->Mirror();
+        mirror->SetOpacity(0.5f);
+        return mirror;
+      });
+  ASSERT_TRUE(filtered_children);
+  EXPECT_EQ(0.5f, filtered_children->root()->opacity());
+  ASSERT_EQ(1u, filtered_children->root()->children().size());
+  EXPECT_EQ("window12", filtered_children->root()->children()[0]->name());
+  EXPECT_EQ(0.5f, filtered_children->root()->children()[0]->opacity());
+  EXPECT_TRUE(filtered_children->root()->children()[0]->children().empty());
 }
 
 }  // namespace wm

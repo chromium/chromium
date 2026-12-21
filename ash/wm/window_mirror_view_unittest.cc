@@ -196,8 +196,9 @@ TEST_F(WindowMirrorViewTest, ExcludeShadow) {
   }
 
   // 2. With exclude_shadow = true, the shadow container and all of its
-  // sublayers are excluded.
+  // sublayers are excluded regardless of layer name or bounds.
   {
+    decoration->layer()->SetName("CustomDecorationName");
     auto* mirror_view = contents_view->AddChildView(
         std::make_unique<WindowMirrorView>(window,
                                            /*show_non_client_view=*/true,
@@ -205,8 +206,37 @@ TEST_F(WindowMirrorViewTest, ExcludeShadow) {
                                            /*exclude_shadow=*/true));
     mirror_view->RecreateMirrorLayers();
     EXPECT_EQ(0, CountNinePatchLayers(mirror_view->GetMirrorLayerForTesting()));
+    EXPECT_FALSE(FindLayerWithName(mirror_view->GetMirrorLayerForTesting(),
+                                   "CustomDecorationName"));
     contents_view->RemoveChildViewT(mirror_view);
   }
+}
+
+TEST_F(WindowMirrorViewTest, ExcludeShadowWhenMinimized) {
+  auto widget = CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  widget->SetBounds(gfx::Rect{0, 0, 100, 100});
+  aura::Window* window = widget->GetNativeWindow();
+  ::wm::SetShadowElevation(window, ::wm::kShadowElevationActiveWindow);
+
+  ASSERT_TRUE(::wm::DecorationController::GetDecorationForWindow(window));
+
+  widget->Minimize();
+  ASSERT_FALSE(window->layer()->visible());
+
+  auto mirror_widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  auto* mirror_view =
+      mirror_widget->widget_delegate()->GetContentsView()->AddChildView(
+          std::make_unique<WindowMirrorView>(window,
+                                             /*show_non_client_view=*/true,
+                                             /*sync_bounds=*/false,
+                                             /*exclude_shadow=*/true));
+  mirror_view->RecreateMirrorLayers();
+
+  ui::Layer* mirror_root = mirror_view->GetMirrorLayerForTesting();
+  ASSERT_TRUE(mirror_root);
+  EXPECT_TRUE(mirror_root->visible());
+  EXPECT_EQ(0, CountNinePatchLayers(mirror_root));
 }
 
 TEST_F(WindowMirrorViewTest, MinimizedWindowPreservesHiddenViewLayers) {

@@ -11,6 +11,7 @@
 
 #include "base/component_export.h"
 #include "base/functional/callback_forward.h"
+#include "base/functional/function_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "ui/base/mojom/window_show_state.mojom-forward.h"
 #include "ui/display/types/display_constants.h"
@@ -94,12 +95,24 @@ std::unique_ptr<ui::LayerTreeOwner> RecreateLayersWithClosure(
     ui::LayerOwner* root,
     const MapLayerFunc& map_func);
 
-// Returns a layer tree that mirrors |root|. Used for live window previews. If
-// |sync_bounds| is true, the bounds of all mirror layers except the root are
-// synchronized. See |sync_bounds_with_source_| in ui::Layer.
+// Returns a layer tree that mirrors `root`. Used for live window previews. If
+// `sync_bounds` is true, the bounds of all mirror layers except the root are
+// synchronized. See `sync_bounds_with_source_` in ui::Layer.
 COMPONENT_EXPORT(UI_WM)
 std::unique_ptr<ui::LayerTreeOwner> MirrorLayers(ui::LayerOwner* root,
                                                  bool sync_bounds);
+
+using MirrorLayerFunc =
+    base::FunctionRef<std::unique_ptr<ui::Layer>(ui::Layer*)>;
+
+// Maps `mirror_func` over each layer in `root`'s layer tree and returns a
+// mirrored layer tree. Returning nullptr from `mirror_func` skips mirroring
+// that layer and its subtree. Returns nullptr if `mirror_func` returns nullptr
+// for `root`'s layer.
+COMPONENT_EXPORT(UI_WM)
+std::unique_ptr<ui::LayerTreeOwner> MirrorLayersWithClosure(
+    ui::LayerOwner* root,
+    MirrorLayerFunc mirror_func);
 
 // Convenience functions that get the TransientWindowManager for the window and
 // redirect appropriately. These are preferable to calling functions on
