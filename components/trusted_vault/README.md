@@ -78,7 +78,7 @@ Background Sequence (MayBlock)                       v
 |   +-- TrustedVaultThrottlingConnectionImpl -> TrustedVaultConnection  |
 |   +-- EnrollmentHandler (per domain)                                  |
 |   |     +-- ChromeSyncEnrollmentHandler (kChromeSync)                 |
-|   +-- TrustedVaultDegradedRecoverabilityHandler (per domain)          |
+|   +-- DomainStateHandler (per domain)                                 |
 +-----------------------------------------------------------------------+
 ```
 
@@ -113,18 +113,18 @@ Background Sequence (MayBlock)                       v
     sequence. Coordinates key retrieval, factor registration, non-interactive
     enrollment and key rotation (`CanEnroll()` / `Enroll()`), pending trusted
     recovery methods, and per-domain `EnrollmentHandler` and
-    `TrustedVaultDegradedRecoverabilityHandler` instances.
+    `DomainStateHandler` instances.
 *   **`EnrollmentHandler`** (`enrollment_handler.h`) /
     **`ChromeSyncEnrollmentHandler`** (`chrome_sync_enrollment_handler.h`):
     Per-domain strategy for checking non-interactive enrollment eligibility
     (`CanEnroll()`) and performing enrollment (`Enroll()`) into a security
     domain. `ChromeSyncEnrollmentHandler` enrolls the `kChromeSync` domain using
     the user's Gaia password public key and rotates the shared key.
-*   **`TrustedVaultDegradedRecoverabilityHandler`**
-    (`trusted_vault_degraded_recoverability_handler.h`):
-    Periodically polls SDS to check whether the user's security domain
-    recoverability is degraded and persists the state via
-    `DegradedRecoverabilityStorage`.
+*   **`DomainStateHandler`** (`domain_state_handler.h`) /
+    **`DomainStateHandlerImpl`** (`domain_state_handler_impl.h`):
+    Manages per-domain server-side state, including periodically polling SDS to
+    check whether the user's security domain recoverability is degraded and
+    persisting the state via `DegradedRecoverabilityStorage`.
 
 ## Storage (`LocalDomainsStorage`)
 

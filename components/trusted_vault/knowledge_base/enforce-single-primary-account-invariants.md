@@ -5,9 +5,9 @@ severity: blocking
 ---
 
 **Rule.** Bind primary-account-scoped collaborators (such as
-`LocalRecoveryFactor` implementations and
-`TrustedVaultDegradedRecoverabilityHandler`) to a mandatory `CoreAccountInfo` at
-construction time and manage their in-flight requests via RAII. In
+`LocalRecoveryFactor` implementations and `DomainStateHandlerImpl`) to a
+mandatory `CoreAccountInfo` at construction time and manage their in-flight
+requests via RAII. In
 `StandaloneTrustedVaultBackend`, validate `primary_account_` and early-return
 preconditions before enqueuing callbacks into `ongoing_*` containers, verify
 `gaia_id == primary_account_->gaia` before draining deferred queues with

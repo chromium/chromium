@@ -2,12 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/trusted_vault/trusted_vault_degraded_recoverability_handler.h"
+#include "components/trusted_vault/domain_state_handler_impl.h"
 
 #include <memory>
 #include <string>
 #include <utility>
-#include <vector>
 
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
@@ -17,14 +16,15 @@
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "components/signin/public/identity_manager/account_info.h"
+#include "components/trusted_vault/domain_state_handler.h"
 #include "components/trusted_vault/local_domains_storage.h"
 #include "components/trusted_vault/proto/local_trusted_vault.pb.h"
 #include "components/trusted_vault/proto_time_conversion.h"
-#include "components/trusted_vault/securebox.h"
 #include "components/trusted_vault/standalone_trusted_vault_storage.h"
 #include "components/trusted_vault/test/fake_local_domains_storage_file_access.h"
 #include "components/trusted_vault/test/mock_trusted_vault_throttling_connection.h"
 #include "components/trusted_vault/trusted_vault_connection.h"
+#include "components/trusted_vault/trusted_vault_histograms.h"
 #include "components/trusted_vault/trusted_vault_server_constants.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -51,11 +51,10 @@ MATCHER_P(DegradedRecoverabilityStateEq, expected_state, "") {
              expected_state.last_refresh_time_millis_since_unix_epoch();
 }
 
-class MockObserver
-    : public TrustedVaultDegradedRecoverabilityHandler::Observer {
+class MockDelegate : public DomainStateHandler::Delegate {
  public:
-  MockObserver() = default;
-  ~MockObserver() override = default;
+  MockDelegate() = default;
+  ~MockDelegate() override = default;
 
   MOCK_METHOD(void,
               OnDegradedRecoverabilityChanged,
@@ -63,28 +62,26 @@ class MockObserver
               (override));
 };
 
-class TrustedVaultDegradedRecoverabilityHandlerTest : public ::testing::Test {
+class DomainStateHandlerImplTest : public ::testing::Test {
  public:
-  TrustedVaultDegradedRecoverabilityHandlerTest() {
+  DomainStateHandlerImplTest() {
     auto file_access = std::make_unique<FakeLocalDomainsStorageFileAccess>();
     file_access_ = file_access.get();
     storage_ = LocalDomainsStorage::CreateForTesting(std::move(file_access));
     storage_->ReadDataFromDisk();
   }
-  ~TrustedVaultDegradedRecoverabilityHandlerTest() override = default;
+  ~DomainStateHandlerImplTest() override = default;
 
   base::test::SingleThreadTaskEnvironment& task_environment() {
     return task_environment_;
   }
 
   base::TimeDelta short_refresh_period() const {
-    return TrustedVaultDegradedRecoverabilityHandler::
-        kShortDegradedRecoverabilityRefreshPeriod;
+    return DomainStateHandlerImpl::kShortDegradedRecoverabilityRefreshPeriod;
   }
 
   base::TimeDelta long_refresh_period() const {
-    return TrustedVaultDegradedRecoverabilityHandler::
-        kLongDegradedRecoverabilityRefreshPeriod;
+    return DomainStateHandlerImpl::kLongDegradedRecoverabilityRefreshPeriod;
   }
 
   DegradedRecoverabilityStorage* storage() { return storage_.get(); }
@@ -96,11 +93,11 @@ class TrustedVaultDegradedRecoverabilityHandlerTest : public ::testing::Test {
   raw_ptr<FakeLocalDomainsStorageFileAccess> file_access_ = nullptr;
 };
 
-TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
+TEST_F(DomainStateHandlerImplTest,
        ShouldRecordTheDegradedRecoverabilityValueOnStart) {
   base::HistogramTester histogram_tester;
   testing::NiceMock<MockTrustedVaultThrottlingConnection> connection;
-  testing::NiceMock<MockObserver> observer;
+  testing::NiceMock<MockDelegate> delegate;
   const CoreAccountInfo account_info = MakeAccountInfoWithGaiaId("user");
   trusted_vault_pb::LocalTrustedVaultDegradedRecoverabilityState
       degraded_recoverability_state;
@@ -110,10 +107,10 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
                                             SecurityDomainId::kChromeSync,
                                             degraded_recoverability_state);
 
-  std::unique_ptr<TrustedVaultDegradedRecoverabilityHandler> scheduler =
-      std::make_unique<TrustedVaultDegradedRecoverabilityHandler>(
-          &connection, &observer, storage(), account_info,
-          SecurityDomainId::kChromeSync);
+  std::unique_ptr<DomainStateHandlerImpl> scheduler =
+      std::make_unique<DomainStateHandlerImpl>(&connection, &delegate,
+                                               storage(), account_info,
+                                               SecurityDomainId::kChromeSync);
   histogram_tester.ExpectUniqueSample(
       "TrustedVault.TrustedVaultDegradedRecoverabilityValue.ChromeSync",
       /*sample=*/trusted_vault_pb::DegradedRecoverabilityValue::kNotDegraded,
@@ -127,18 +124,18 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
       /*expected_bucket_count=*/1);
 }
 
-TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
+TEST_F(DomainStateHandlerImplTest,
        ShouldPendTheCallbackUntilTheFirstRefreshIsCalled) {
   testing::NiceMock<MockTrustedVaultThrottlingConnection> connection;
-  testing::NiceMock<MockObserver> observer;
+  testing::NiceMock<MockDelegate> delegate;
   const CoreAccountInfo account_info = MakeAccountInfoWithGaiaId("user");
 
   // Empty state in storage indicates that this is the first initialization and
   // new state needs to be fetched immediately.
-  std::unique_ptr<TrustedVaultDegradedRecoverabilityHandler> scheduler =
-      std::make_unique<TrustedVaultDegradedRecoverabilityHandler>(
-          &connection, &observer, storage(), account_info,
-          SecurityDomainId::kChromeSync);
+  std::unique_ptr<DomainStateHandlerImpl> scheduler =
+      std::make_unique<DomainStateHandlerImpl>(&connection, &delegate,
+                                               storage(), account_info,
+                                               SecurityDomainId::kChromeSync);
   base::MockCallback<base::OnceCallback<void(bool)>> completion_callback;
 
   EXPECT_CALL(connection,
@@ -157,12 +154,12 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
   task_environment().FastForwardBy(base::Milliseconds(1));
 }
 
-TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
+TEST_F(DomainStateHandlerImplTest,
        ShouldInvokeTheCallbackImmediatelyWhenTheFirstRefreshIsAlreadyCalled) {
   // Note: The first Refresh() could already be happened on a previous handler
   // instance.
   testing::NiceMock<MockTrustedVaultThrottlingConnection> connection;
-  testing::NiceMock<MockObserver> observer;
+  testing::NiceMock<MockDelegate> delegate;
   const CoreAccountInfo account_info = MakeAccountInfoWithGaiaId("user");
   trusted_vault_pb::LocalTrustedVaultDegradedRecoverabilityState
       degraded_recoverability_state;
@@ -174,10 +171,10 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
                                             SecurityDomainId::kChromeSync,
                                             degraded_recoverability_state);
 
-  std::unique_ptr<TrustedVaultDegradedRecoverabilityHandler> scheduler =
-      std::make_unique<TrustedVaultDegradedRecoverabilityHandler>(
-          &connection, &observer, storage(), account_info,
-          SecurityDomainId::kChromeSync);
+  std::unique_ptr<DomainStateHandlerImpl> scheduler =
+      std::make_unique<DomainStateHandlerImpl>(&connection, &delegate,
+                                               storage(), account_info,
+                                               SecurityDomainId::kChromeSync);
   base::MockCallback<base::OnceCallback<void(bool)>> completion_callback;
 
   EXPECT_CALL(connection, DownloadSecurityDomainState).Times(0);
@@ -185,8 +182,7 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
   scheduler->GetIsRecoverabilityDegraded(completion_callback.Get());
 }
 
-TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
-       ShouldRefreshImmediatelyAndRecordTheReason) {
+TEST_F(DomainStateHandlerImplTest, ShouldRefreshImmediatelyAndRecordTheReason) {
   base::HistogramTester histogram_tester;
   testing::NiceMock<MockTrustedVaultThrottlingConnection> connection;
   const CoreAccountInfo account_info = MakeAccountInfoWithGaiaId("user");
@@ -201,14 +197,14 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
                 TrustedVaultRecoverabilityStatus::kNotDegraded});
         return std::make_unique<TrustedVaultConnection::Request>();
       });
-  testing::NiceMock<MockObserver> observer;
+  testing::NiceMock<MockDelegate> delegate;
 
   // Empty state in storage indicates that this is the first initialization and
   // new state needs to be fetched immediately.
-  std::unique_ptr<TrustedVaultDegradedRecoverabilityHandler> scheduler =
-      std::make_unique<TrustedVaultDegradedRecoverabilityHandler>(
-          &connection, &observer, storage(), account_info,
-          SecurityDomainId::kChromeSync);
+  std::unique_ptr<DomainStateHandlerImpl> scheduler =
+      std::make_unique<DomainStateHandlerImpl>(&connection, &delegate,
+                                               storage(), account_info,
+                                               SecurityDomainId::kChromeSync);
   // Start the scheduler.
   scheduler->GetIsRecoverabilityDegraded(base::DoNothing());
   // Moving the time forward by one millisecond to make sure that the first
@@ -228,10 +224,9 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
       /*expected_bucket_count=*/1);
 }
 
-TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
-       ShouldRefreshOncePerShortPeriod) {
+TEST_F(DomainStateHandlerImplTest, ShouldRefreshOncePerShortPeriod) {
   testing::NiceMock<MockTrustedVaultThrottlingConnection> connection;
-  testing::NiceMock<MockObserver> observer;
+  testing::NiceMock<MockDelegate> delegate;
   const CoreAccountInfo account_info = MakeAccountInfoWithGaiaId("user");
   trusted_vault_pb::LocalTrustedVaultDegradedRecoverabilityState
       degraded_recoverability_state;
@@ -243,10 +238,10 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
                                             SecurityDomainId::kChromeSync,
                                             degraded_recoverability_state);
 
-  std::unique_ptr<TrustedVaultDegradedRecoverabilityHandler> scheduler =
-      std::make_unique<TrustedVaultDegradedRecoverabilityHandler>(
-          &connection, &observer, storage(), account_info,
-          SecurityDomainId::kChromeSync);
+  std::unique_ptr<DomainStateHandlerImpl> scheduler =
+      std::make_unique<DomainStateHandlerImpl>(&connection, &delegate,
+                                               storage(), account_info,
+                                               SecurityDomainId::kChromeSync);
   // Start the scheduler.
   scheduler->GetIsRecoverabilityDegraded(base::DoNothing());
 
@@ -255,10 +250,9 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
                                    base::Milliseconds(1));
 }
 
-TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
-       ShouldRefreshOncePerLongPeriod) {
+TEST_F(DomainStateHandlerImplTest, ShouldRefreshOncePerLongPeriod) {
   testing::NiceMock<MockTrustedVaultThrottlingConnection> connection;
-  testing::NiceMock<MockObserver> observer;
+  testing::NiceMock<MockDelegate> delegate;
   const CoreAccountInfo account_info = MakeAccountInfoWithGaiaId("user");
   trusted_vault_pb::LocalTrustedVaultDegradedRecoverabilityState
       degraded_recoverability_state;
@@ -270,10 +264,10 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
                                             SecurityDomainId::kChromeSync,
                                             degraded_recoverability_state);
 
-  std::unique_ptr<TrustedVaultDegradedRecoverabilityHandler> scheduler =
-      std::make_unique<TrustedVaultDegradedRecoverabilityHandler>(
-          &connection, &observer, storage(), account_info,
-          SecurityDomainId::kChromeSync);
+  std::unique_ptr<DomainStateHandlerImpl> scheduler =
+      std::make_unique<DomainStateHandlerImpl>(&connection, &delegate,
+                                               storage(), account_info,
+                                               SecurityDomainId::kChromeSync);
   // Start the scheduler.
   scheduler->GetIsRecoverabilityDegraded(base::DoNothing());
 
@@ -287,18 +281,17 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
                                    short_refresh_period());
 }
 
-TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
-       ShouldSwitchToShortPeriod) {
+TEST_F(DomainStateHandlerImplTest, ShouldSwitchToShortPeriod) {
   testing::NiceMock<MockTrustedVaultThrottlingConnection> connection;
-  testing::NiceMock<MockObserver> observer;
+  testing::NiceMock<MockDelegate> delegate;
   const CoreAccountInfo account_info = MakeAccountInfoWithGaiaId("user");
 
   // Passing empty LocalDegradedRecoverability state indicates that this is the
   // first initialization and new state needs to be fetched immediately.
-  std::unique_ptr<TrustedVaultDegradedRecoverabilityHandler> scheduler =
-      std::make_unique<TrustedVaultDegradedRecoverabilityHandler>(
-          &connection, &observer, storage(), account_info,
-          SecurityDomainId::kChromeSync);
+  std::unique_ptr<DomainStateHandlerImpl> scheduler =
+      std::make_unique<DomainStateHandlerImpl>(&connection, &delegate,
+                                               storage(), account_info,
+                                               SecurityDomainId::kChromeSync);
 
   // Make handler aware about degraded recoverability.
   EXPECT_CALL(connection,
@@ -312,7 +305,7 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
                 TrustedVaultRecoverabilityStatus::kDegraded});
         return std::make_unique<TrustedVaultConnection::Request>();
       });
-  EXPECT_CALL(observer,
+  EXPECT_CALL(delegate,
               OnDegradedRecoverabilityChanged(SecurityDomainId::kChromeSync));
   // Start the scheduler.
   scheduler->GetIsRecoverabilityDegraded(base::DoNothing());
@@ -325,10 +318,9 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
                                    base::Milliseconds(1));
 }
 
-TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
-       ShouldSwitchToLongPeriod) {
+TEST_F(DomainStateHandlerImplTest, ShouldSwitchToLongPeriod) {
   testing::NiceMock<MockTrustedVaultThrottlingConnection> connection;
-  testing::NiceMock<MockObserver> observer;
+  testing::NiceMock<MockDelegate> delegate;
   const CoreAccountInfo account_info = MakeAccountInfoWithGaiaId("user");
   trusted_vault_pb::LocalTrustedVaultDegradedRecoverabilityState
       degraded_recoverability_state;
@@ -340,10 +332,10 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
                                             SecurityDomainId::kChromeSync,
                                             degraded_recoverability_state);
 
-  std::unique_ptr<TrustedVaultDegradedRecoverabilityHandler> scheduler =
-      std::make_unique<TrustedVaultDegradedRecoverabilityHandler>(
-          &connection, &observer, storage(), account_info,
-          SecurityDomainId::kChromeSync);
+  std::unique_ptr<DomainStateHandlerImpl> scheduler =
+      std::make_unique<DomainStateHandlerImpl>(&connection, &delegate,
+                                               storage(), account_info,
+                                               SecurityDomainId::kChromeSync);
   // Start the scheduler.
   scheduler->GetIsRecoverabilityDegraded(base::DoNothing());
 
@@ -359,7 +351,7 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
                 TrustedVaultRecoverabilityStatus::kNotDegraded});
         return std::make_unique<TrustedVaultConnection::Request>();
       });
-  EXPECT_CALL(observer,
+  EXPECT_CALL(delegate,
               OnDegradedRecoverabilityChanged(SecurityDomainId::kChromeSync));
   task_environment().FastForwardBy(short_refresh_period() +
                                    base::Milliseconds(1));
@@ -377,7 +369,7 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
                                    short_refresh_period());
 }
 
-TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
+TEST_F(DomainStateHandlerImplTest,
        ShouldWriteTheStateImmediatelyWithRecoverabilityDegradedAndCurrentTime) {
   testing::NiceMock<MockTrustedVaultThrottlingConnection> connection;
   const CoreAccountInfo account_info = MakeAccountInfoWithGaiaId("user");
@@ -392,14 +384,14 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
                 TrustedVaultRecoverabilityStatus::kNotDegraded});
         return std::make_unique<TrustedVaultConnection::Request>();
       });
-  testing::NiceMock<MockObserver> observer;
+  testing::NiceMock<MockDelegate> delegate;
 
   // Passing empty LocalDegradedRecoverability state indicates that this is the
   // first initialization and new state needs to be fetched immediately.
-  std::unique_ptr<TrustedVaultDegradedRecoverabilityHandler> scheduler =
-      std::make_unique<TrustedVaultDegradedRecoverabilityHandler>(
-          &connection, &observer, storage(), account_info,
-          SecurityDomainId::kChromeSync);
+  std::unique_ptr<DomainStateHandlerImpl> scheduler =
+      std::make_unique<DomainStateHandlerImpl>(&connection, &delegate,
+                                               storage(), account_info,
+                                               SecurityDomainId::kChromeSync);
   // Start the scheduler.
   scheduler->GetIsRecoverabilityDegraded(base::DoNothing());
   // Moving the time forward by one millisecond to make sure that the first
@@ -433,7 +425,7 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
 }
 
 TEST_F(
-    TrustedVaultDegradedRecoverabilityHandlerTest,
+    DomainStateHandlerImplTest,
     ShouldWriteTheStateImmediatelyWithRecoverabilityNotDegradedAndCurrentTime) {
   testing::NiceMock<MockTrustedVaultThrottlingConnection> connection;
   const CoreAccountInfo account_info = MakeAccountInfoWithGaiaId("user");
@@ -448,14 +440,14 @@ TEST_F(
                 TrustedVaultRecoverabilityStatus::kDegraded});
         return std::make_unique<TrustedVaultConnection::Request>();
       });
-  testing::NiceMock<MockObserver> observer;
+  testing::NiceMock<MockDelegate> delegate;
 
   // Passing empty LocalDegradedRecoverability state indicates that this is the
   // first initialization and new state needs to be fetched immediately.
-  std::unique_ptr<TrustedVaultDegradedRecoverabilityHandler> scheduler =
-      std::make_unique<TrustedVaultDegradedRecoverabilityHandler>(
-          &connection, &observer, storage(), account_info,
-          SecurityDomainId::kChromeSync);
+  std::unique_ptr<DomainStateHandlerImpl> scheduler =
+      std::make_unique<DomainStateHandlerImpl>(&connection, &delegate,
+                                               storage(), account_info,
+                                               SecurityDomainId::kChromeSync);
   // Start the scheduler.
   scheduler->GetIsRecoverabilityDegraded(base::DoNothing());
   // Moving the time forward by one millisecond to make sure that the first
@@ -488,10 +480,10 @@ TEST_F(
               DegradedRecoverabilityStateEq(expected_state));
 }
 
-TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
+TEST_F(DomainStateHandlerImplTest,
        ShouldComputeTheNextRefreshTimeBasedOnTheStoredState) {
   testing::NiceMock<MockTrustedVaultThrottlingConnection> connection;
-  testing::NiceMock<MockObserver> observer;
+  testing::NiceMock<MockDelegate> delegate;
   const CoreAccountInfo account_info = MakeAccountInfoWithGaiaId("user");
   trusted_vault_pb::LocalTrustedVaultDegradedRecoverabilityState
       degraded_recoverability_state;
@@ -502,28 +494,27 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
                                             degraded_recoverability_state);
 
   EXPECT_CALL(connection, DownloadSecurityDomainState);
-  std::unique_ptr<TrustedVaultDegradedRecoverabilityHandler> scheduler =
-      std::make_unique<TrustedVaultDegradedRecoverabilityHandler>(
-          &connection, &observer, storage(), account_info,
-          SecurityDomainId::kChromeSync);
+  std::unique_ptr<DomainStateHandlerImpl> scheduler =
+      std::make_unique<DomainStateHandlerImpl>(&connection, &delegate,
+                                               storage(), account_info,
+                                               SecurityDomainId::kChromeSync);
   // Start the scheduler.
   scheduler->GetIsRecoverabilityDegraded(base::DoNothing());
   task_environment().FastForwardBy(long_refresh_period() - base::Minutes(1) +
                                    base::Milliseconds(1));
 }
 
-TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
+TEST_F(DomainStateHandlerImplTest,
        ShouldRecordDegradedRecoverabilityStatusOnRequestCompletion) {
   testing::NiceMock<MockTrustedVaultThrottlingConnection> connection;
-  testing::NiceMock<MockObserver> observer;
+  testing::NiceMock<MockDelegate> delegate;
   const CoreAccountInfo account_info = MakeAccountInfoWithGaiaId("user");
 
   // Start the handler, this will trigger the first request.
-  std::unique_ptr<TrustedVaultDegradedRecoverabilityHandler>
-      degraded_recoverability_handler =
-          std::make_unique<TrustedVaultDegradedRecoverabilityHandler>(
-              &connection, &observer, storage(), account_info,
-              SecurityDomainId::kChromeSync);
+  std::unique_ptr<DomainStateHandlerImpl> handler =
+      std::make_unique<DomainStateHandlerImpl>(&connection, &delegate,
+                                               storage(), account_info,
+                                               SecurityDomainId::kChromeSync);
   {
     base::RunLoop run_loop;
     ON_CALL(connection,
@@ -541,8 +532,7 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
 
     base::HistogramTester histogram_tester;
     // This will start the handler and trigger the first request.
-    degraded_recoverability_handler->GetIsRecoverabilityDegraded(
-        base::DoNothing());
+    handler->GetIsRecoverabilityDegraded(base::DoNothing());
     run_loop.Run();
     histogram_tester.ExpectUniqueSample(
         "TrustedVault.RecoverabilityStatusOnRequestCompletion.ChromeSync",
@@ -568,7 +558,7 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
 
     base::HistogramTester histogram_tester;
     // This will force a request.
-    degraded_recoverability_handler->HintDegradedRecoverabilityChanged(
+    handler->HintDegradedRecoverabilityChanged(
         TrustedVaultHintDegradedRecoverabilityChangedReasonForUMA());
     run_loop.Run();
     histogram_tester.ExpectUniqueSample(
@@ -595,7 +585,7 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
 
     base::HistogramTester histogram_tester;
     // This will force a request.
-    degraded_recoverability_handler->HintDegradedRecoverabilityChanged(
+    handler->HintDegradedRecoverabilityChanged(
         TrustedVaultHintDegradedRecoverabilityChangedReasonForUMA());
     run_loop.Run();
     histogram_tester.ExpectUniqueSample(
@@ -606,11 +596,11 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
   }
 }
 
-TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
+TEST_F(DomainStateHandlerImplTest,
        ShouldRecordHistogramsForPasskeysSecurityDomain) {
   base::HistogramTester histogram_tester;
   testing::NiceMock<MockTrustedVaultThrottlingConnection> connection;
-  testing::NiceMock<MockObserver> observer;
+  testing::NiceMock<MockDelegate> delegate;
 
   ON_CALL(connection,
           DownloadSecurityDomainState(_, Eq(SecurityDomainId::kPasskeys), _))
@@ -623,9 +613,9 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
         return std::make_unique<TrustedVaultConnection::Request>();
       });
 
-  TrustedVaultDegradedRecoverabilityHandler handler(
-      &connection, &observer, storage(), MakeAccountInfoWithGaiaId("user"),
-      SecurityDomainId::kPasskeys);
+  DomainStateHandlerImpl handler(&connection, &delegate, storage(),
+                                 MakeAccountInfoWithGaiaId("user"),
+                                 SecurityDomainId::kPasskeys);
 
   handler.GetIsRecoverabilityDegraded(base::DoNothing());
   task_environment().FastForwardBy(base::Milliseconds(1));
@@ -647,10 +637,10 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
       1);
 }
 
-TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
-       ShouldResetCachedStateStopRefreshAndNotifyObserver) {
+TEST_F(DomainStateHandlerImplTest,
+       ShouldResetCachedStateStopRefreshAndNotifyDelegate) {
   testing::NiceMock<MockTrustedVaultThrottlingConnection> connection;
-  testing::NiceMock<MockObserver> observer;
+  testing::NiceMock<MockDelegate> delegate;
   const CoreAccountInfo account_info = MakeAccountInfoWithGaiaId("user");
 
   trusted_vault_pb::LocalTrustedVaultDegradedRecoverabilityState degraded_state;
@@ -661,25 +651,24 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
   storage()->SetDegradedRecoverabilityState(
       account_info.gaia, SecurityDomainId::kChromeSync, degraded_state);
 
-  TrustedVaultDegradedRecoverabilityHandler handler(
-      &connection, &observer, storage(), account_info,
-      SecurityDomainId::kChromeSync);
+  DomainStateHandlerImpl handler(&connection, &delegate, storage(),
+                                 account_info, SecurityDomainId::kChromeSync);
 
   // Start the handler so its periodic refresh timer is running.
   base::MockCallback<base::OnceCallback<void(bool)>> initial_cb;
   EXPECT_CALL(initial_cb, Run(true));
   handler.GetIsRecoverabilityDegraded(initial_cb.Get());
 
-  // Resetting clears cached state, notifies the observer, and stops scheduled
+  // Resetting clears cached state, notifies the delegate, and stops scheduled
   // refreshes without triggering a network request on its own.
-  EXPECT_CALL(observer,
+  EXPECT_CALL(delegate,
               OnDegradedRecoverabilityChanged(SecurityDomainId::kChromeSync));
   EXPECT_CALL(connection, DownloadSecurityDomainState).Times(0);
   handler.Reset();
   task_environment().FastForwardBy(long_refresh_period() +
                                    base::Milliseconds(1));
   testing::Mock::VerifyAndClearExpectations(&connection);
-  testing::Mock::VerifyAndClearExpectations(&observer);
+  testing::Mock::VerifyAndClearExpectations(&delegate);
 
   // A subsequent query fetches fresh state instead of returning cached `true`.
   EXPECT_CALL(connection,
@@ -699,15 +688,13 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
   task_environment().FastForwardBy(base::Milliseconds(1));
 }
 
-TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
-       ShouldResolvePendingCallbackOnReset) {
+TEST_F(DomainStateHandlerImplTest, ShouldResolvePendingCallbackOnReset) {
   testing::NiceMock<MockTrustedVaultThrottlingConnection> connection;
-  testing::NiceMock<MockObserver> observer;
+  testing::NiceMock<MockDelegate> delegate;
   const CoreAccountInfo account_info = MakeAccountInfoWithGaiaId("user");
 
-  TrustedVaultDegradedRecoverabilityHandler handler(
-      &connection, &observer, storage(), account_info,
-      SecurityDomainId::kChromeSync);
+  DomainStateHandlerImpl handler(&connection, &delegate, storage(),
+                                 account_info, SecurityDomainId::kChromeSync);
 
   EXPECT_CALL(connection,
               DownloadSecurityDomainState(Eq(account_info),
@@ -722,9 +709,9 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
   task_environment().FastForwardBy(base::Milliseconds(1));
 
   // Cached state was still unknown, so Reset() resolves the pending callback
-  // with `false` without notifying the observer.
+  // with `false` without notifying the delegate.
   EXPECT_CALL(pending_cb, Run(false));
-  EXPECT_CALL(observer, OnDegradedRecoverabilityChanged).Times(0);
+  EXPECT_CALL(delegate, OnDegradedRecoverabilityChanged).Times(0);
   handler.Reset();
 }
 

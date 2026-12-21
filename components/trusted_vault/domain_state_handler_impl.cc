@@ -2,11 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/trusted_vault/trusted_vault_degraded_recoverability_handler.h"
+#include "components/trusted_vault/domain_state_handler_impl.h"
 
 #include <utility>
 
 #include "base/check.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
@@ -53,20 +54,19 @@ MakeDegradedRecoverabilityState(
 
 }  // namespace
 
-TrustedVaultDegradedRecoverabilityHandler::
-    TrustedVaultDegradedRecoverabilityHandler(
-        TrustedVaultConnection* connection,
-        Observer* observer,
-        DegradedRecoverabilityStorage* storage,
-        const CoreAccountInfo& account_info,
-        SecurityDomainId security_domain)
+DomainStateHandlerImpl::DomainStateHandlerImpl(
+    TrustedVaultConnection* connection,
+    Delegate* delegate,
+    DegradedRecoverabilityStorage* storage,
+    const CoreAccountInfo& account_info,
+    SecurityDomainId security_domain)
     : connection_(connection),
-      observer_(observer),
+      delegate_(delegate),
       storage_(storage),
       account_info_(account_info),
       security_domain_(security_domain) {
   CHECK(connection_);
-  CHECK(observer_);
+  CHECK(delegate_);
   CHECK(storage_);
 
   const trusted_vault_pb::LocalTrustedVaultDegradedRecoverabilityState
@@ -88,12 +88,10 @@ TrustedVaultDegradedRecoverabilityHandler::
   UpdateCurrentRefreshPeriod();
 }
 
-TrustedVaultDegradedRecoverabilityHandler::
-    ~TrustedVaultDegradedRecoverabilityHandler() = default;
+DomainStateHandlerImpl::~DomainStateHandlerImpl() = default;
 
-void TrustedVaultDegradedRecoverabilityHandler::
-    HintDegradedRecoverabilityChanged(
-        TrustedVaultHintDegradedRecoverabilityChangedReasonForUMA reason) {
+void DomainStateHandlerImpl::HintDegradedRecoverabilityChanged(
+    TrustedVaultHintDegradedRecoverabilityChangedReasonForUMA reason) {
   if (next_refresh_timer_.IsRunning()) {
     trusted_vault::RecordTrustedVaultHintDegradedRecoverabilityChangedReason(
         security_domain_, reason);
@@ -102,9 +100,9 @@ void TrustedVaultDegradedRecoverabilityHandler::
   }
 }
 
-void TrustedVaultDegradedRecoverabilityHandler::Reset() {
+void DomainStateHandlerImpl::Reset() {
   next_refresh_timer_.Stop();
-  ongoing_get_recoverability_request_.reset();
+  ongoing_get_domain_state_request_.reset();
   const trusted_vault_pb::DegradedRecoverabilityValue
       old_degraded_recoverability_value = degraded_recoverability_value_;
   degraded_recoverability_value_ =
@@ -118,11 +116,11 @@ void TrustedVaultDegradedRecoverabilityHandler::Reset() {
   }
   if (old_degraded_recoverability_value !=
       trusted_vault_pb::DegradedRecoverabilityValue::kUnknown) {
-    observer_->OnDegradedRecoverabilityChanged(security_domain_);
+    delegate_->OnDegradedRecoverabilityChanged(security_domain_);
   }
 }
 
-void TrustedVaultDegradedRecoverabilityHandler::GetIsRecoverabilityDegraded(
+void DomainStateHandlerImpl::GetIsRecoverabilityDegraded(
     base::OnceCallback<void(bool)> cb) {
   if (last_refresh_time_.is_null()) {
     pending_get_is_recoverability_degraded_callback_ = std::move(cb);
@@ -135,7 +133,7 @@ void TrustedVaultDegradedRecoverabilityHandler::GetIsRecoverabilityDegraded(
   }
 }
 
-void TrustedVaultDegradedRecoverabilityHandler::UpdateCurrentRefreshPeriod() {
+void DomainStateHandlerImpl::UpdateCurrentRefreshPeriod() {
   if (degraded_recoverability_value_ ==
       trusted_vault_pb::DegradedRecoverabilityValue::kDegraded) {
     current_refresh_period_ = kShortDegradedRecoverabilityRefreshPeriod;
@@ -144,7 +142,7 @@ void TrustedVaultDegradedRecoverabilityHandler::UpdateCurrentRefreshPeriod() {
   current_refresh_period_ = kLongDegradedRecoverabilityRefreshPeriod;
 }
 
-void TrustedVaultDegradedRecoverabilityHandler::Start() {
+void DomainStateHandlerImpl::Start() {
   base::UmaHistogramExactLinear(
       base::StrCat({"TrustedVault.TrustedVaultDegradedRecoverabilityValue.",
                     GetSecurityDomainNameForUma(security_domain_)}),
@@ -154,23 +152,21 @@ void TrustedVaultDegradedRecoverabilityHandler::Start() {
       FROM_HERE,
       base::Time::Now() + ComputeTimeUntilNextRefresh(current_refresh_period_,
                                                       last_refresh_time_),
-      this, &TrustedVaultDegradedRecoverabilityHandler::Refresh);
+      this, &DomainStateHandlerImpl::Refresh);
 }
 
-void TrustedVaultDegradedRecoverabilityHandler::Refresh() {
+void DomainStateHandlerImpl::Refresh() {
   // Since destroying the request object causes actual request cancellation, so
   // it's safe to use base::Unretained() here.
-  ongoing_get_recoverability_request_ =
-      connection_->DownloadSecurityDomainState(
-          account_info_, security_domain_,
-          base::BindOnce(&TrustedVaultDegradedRecoverabilityHandler::
-                             OnSecurityDomainStateDownloaded,
-                         base::Unretained(this)));
+  ongoing_get_domain_state_request_ = connection_->DownloadSecurityDomainState(
+      account_info_, security_domain_,
+      base::BindOnce(&DomainStateHandlerImpl::OnSecurityDomainStateDownloaded,
+                     base::Unretained(this)));
 }
 
-void TrustedVaultDegradedRecoverabilityHandler::OnSecurityDomainStateDownloaded(
+void DomainStateHandlerImpl::OnSecurityDomainStateDownloaded(
     SecurityDomainState state) {
-  ongoing_get_recoverability_request_.reset();
+  ongoing_get_domain_state_request_.reset();
   const TrustedVaultRecoverabilityStatus status = state.recoverability_status;
   base::UmaHistogramEnumeration(
       base::StrCat({"TrustedVault.RecoverabilityStatusOnRequestCompletion.",
@@ -198,7 +194,7 @@ void TrustedVaultDegradedRecoverabilityHandler::OnSecurityDomainStateDownloaded(
     pending_get_is_recoverability_degraded_callback_ = base::NullCallback();
   }
   if (degraded_recoverability_value_ != old_degraded_recoverability_value) {
-    observer_->OnDegradedRecoverabilityChanged(security_domain_);
+    delegate_->OnDegradedRecoverabilityChanged(security_domain_);
     UpdateCurrentRefreshPeriod();
   }
   last_refresh_time_ = base::TimeTicks::Now();
@@ -206,9 +202,9 @@ void TrustedVaultDegradedRecoverabilityHandler::OnSecurityDomainStateDownloaded(
       account_info_.gaia, security_domain_,
       MakeDegradedRecoverabilityState(degraded_recoverability_value_,
                                       base::Time::Now()));
-  next_refresh_timer_.Start(
-      FROM_HERE, base::Time::Now() + current_refresh_period_, this,
-      &TrustedVaultDegradedRecoverabilityHandler::Refresh);
+  next_refresh_timer_.Start(FROM_HERE,
+                            base::Time::Now() + current_refresh_period_, this,
+                            &DomainStateHandlerImpl::Refresh);
 }
 
 }  // namespace trusted_vault

@@ -23,6 +23,7 @@
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 #include "components/trusted_vault/chrome_sync_enrollment_handler.h"
+#include "components/trusted_vault/domain_state_handler_impl.h"
 #include "components/trusted_vault/enrollment_handler.h"
 #include "components/trusted_vault/features.h"
 #include "components/trusted_vault/local_recovery_factor.h"
@@ -450,7 +451,7 @@ void StandaloneTrustedVaultBackend::StoreKeysInternal(
   if (primary_account_.has_value() && primary_account_->gaia == gaia_id &&
       reset_domain_state) {
     CancelOngoingRegistrations(security_domain);
-    ResetDegradedRecoverabilityHandler(security_domain);
+    ResetDomainStateHandler(security_domain);
   }
   if (keys_changed) {
     delegate_->NotifyVaultKeysChanged(security_domain, trigger);
@@ -477,7 +478,7 @@ void StandaloneTrustedVaultBackend::SetPrimaryAccount(
       MaybeProcessPendingTrustedRecoveryMethods();
       MaybeRegisterLocalRecoveryFactorsForAllDomains();
 
-      for (const auto& [domain, handler] : degraded_recoverability_handlers_) {
+      for (const auto& [domain, handler] : domain_state_handlers_) {
         handler->HintDegradedRecoverabilityChanged(
             TrustedVaultHintDegradedRecoverabilityChangedReasonForUMA::
                 kPersistentAuthErrorResolved);
@@ -489,7 +490,7 @@ void StandaloneTrustedVaultBackend::SetPrimaryAccount(
 
   primary_account_ = primary_account;
   primary_account_weak_ptr_factory_.InvalidateWeakPtrs();
-  degraded_recoverability_handlers_.clear();
+  domain_state_handlers_.clear();
   ongoing_add_recovery_method_requests_.clear();
   // This aborts all ongoing recoveries / registrations.
   local_recovery_factors_.clear();
@@ -513,10 +514,9 @@ void StandaloneTrustedVaultBackend::SetPrimaryAccount(
             storage_.get(), connection_.get(), *primary_account_);
 
     for (SecurityDomainId domain : GetSupportedSecurityDomainIdValues()) {
-      degraded_recoverability_handlers_[domain] =
-          std::make_unique<TrustedVaultDegradedRecoverabilityHandler>(
-              connection_.get(), /*observer=*/this, storage_.get(),
-              primary_account_.value(), domain);
+      domain_state_handlers_[domain] = std::make_unique<DomainStateHandlerImpl>(
+          connection_.get(), /*delegate=*/this, storage_.get(),
+          primary_account_.value(), domain);
       enrollment_handlers_[domain] =
           enrollment_handler_factory_->CreateEnrollmentHandler(
               domain, *primary_account_, storage_.get(), connection_.get());
@@ -534,8 +534,8 @@ void StandaloneTrustedVaultBackend::SetPrimaryAccount(
       std::exchange(pending_get_is_recoverability_degraded_, {});
   for (auto& pending : pending_degraded) {
     if (pending.account_info == *primary_account_) {
-      auto it = degraded_recoverability_handlers_.find(pending.security_domain);
-      if (it != degraded_recoverability_handlers_.end()) {
+      auto it = domain_state_handlers_.find(pending.security_domain);
+      if (it != domain_state_handlers_.end()) {
         it->second->GetIsRecoverabilityDegraded(
             std::move(pending.completion_callback));
       } else {
@@ -584,8 +584,8 @@ void StandaloneTrustedVaultBackend::GetIsRecoverabilityDegraded(
     base::OnceCallback<void(bool)> cb) {
   CHECK(GetSupportedSecurityDomainIdValues().contains(security_domain));
   if (account_info == primary_account_) {
-    auto it = degraded_recoverability_handlers_.find(security_domain);
-    if (it != degraded_recoverability_handlers_.end()) {
+    auto it = domain_state_handlers_.find(security_domain);
+    if (it != domain_state_handlers_.end()) {
       it->second->GetIsRecoverabilityDegraded(std::move(cb));
     } else {
       std::move(cb).Run(false);
@@ -792,8 +792,8 @@ void StandaloneTrustedVaultBackend::OnEnrolled(
     keys.push_back(new_shared_key);
     StoreKeys(primary_account_->gaia, security_domain, keys, new_key_version);
 
-    auto it = degraded_recoverability_handlers_.find(security_domain);
-    if (it != degraded_recoverability_handlers_.end()) {
+    auto it = domain_state_handlers_.find(security_domain);
+    if (it != domain_state_handlers_.end()) {
       it->second->HintDegradedRecoverabilityChanged(
           TrustedVaultHintDegradedRecoverabilityChangedReasonForUMA::kEnrolled);
     }
@@ -815,7 +815,7 @@ void StandaloneTrustedVaultBackend::ClearLocalDataForAccount(
       primary_account_->gaia == account_info.gaia) {
     if (base::FeatureList::IsEnabled(kTrustedVaultClearLocalStateOnReset)) {
       CancelOngoingRegistrations(security_domain);
-      ResetDegradedRecoverabilityHandler(security_domain);
+      ResetDomainStateHandler(security_domain);
     }
     MaybeRegisterLocalRecoveryFactors(security_domain);
   }
@@ -829,10 +829,10 @@ void StandaloneTrustedVaultBackend::CancelOngoingRegistrations(
   }
 }
 
-void StandaloneTrustedVaultBackend::ResetDegradedRecoverabilityHandler(
+void StandaloneTrustedVaultBackend::ResetDomainStateHandler(
     SecurityDomainId security_domain) {
-  auto handler_it = degraded_recoverability_handlers_.find(security_domain);
-  if (handler_it != degraded_recoverability_handlers_.end()) {
+  auto handler_it = domain_state_handlers_.find(security_domain);
+  if (handler_it != domain_state_handlers_.end()) {
     handler_it->second->Reset();
   }
 }
@@ -1079,8 +1079,8 @@ void StandaloneTrustedVaultBackend::OnTrustedRecoveryMethodAdded(
       break;
   }
 
-  auto it = degraded_recoverability_handlers_.find(security_domain);
-  if (it != degraded_recoverability_handlers_.end()) {
+  auto it = domain_state_handlers_.find(security_domain);
+  if (it != domain_state_handlers_.end()) {
     it->second->HintDegradedRecoverabilityChanged(
         TrustedVaultHintDegradedRecoverabilityChangedReasonForUMA::
             kRecoveryMethodAdded);
