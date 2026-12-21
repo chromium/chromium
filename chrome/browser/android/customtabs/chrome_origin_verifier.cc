@@ -32,7 +32,7 @@ int ChromeOriginVerifier::GetClearBrowsingDataCallCountForTesting() {
 static jni_zero::JniUniquePtr<OriginVerifier> JNI_ChromeOriginVerifier_Init(
     JNIEnv* env,
     jni_zero::JavaRef<jobject> obj,
-    jni_zero::JavaRef<jobject> jbrowser_context_handle) {
+    jni_zero::JavaRef<JBrowserContextHandle> jbrowser_context_handle) {
   if (!g_browser_process) {
     return nullptr;
   }

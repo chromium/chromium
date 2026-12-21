@@ -11,6 +11,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/task/cancelable_task_tracker.h"
 #include "components/favicon_base/favicon_types.h"
+#include "content/public/android/content_public_browser_jni/BrowserContextHandle_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace favicon {
@@ -26,22 +27,24 @@ class LargeIconBridge {
   LargeIconBridge& operator=(const LargeIconBridge& bridge) = delete;
 
   void Destroy(JNIEnv* env);
-  bool GetLargeIconForURL(JNIEnv* env,
-                          jni_zero::JavaRef<jobject> j_browser_context,
-                          jni_zero::JavaRef<jobject> j_page_url,
-                          int32_t min_source_size_px,
-                          int32_t desired_source_size_px,
-                          jni_zero::JavaRef<jobject> j_callback);
+  bool GetLargeIconForURL(
+      JNIEnv* env,
+      jni_zero::JavaRef<JBrowserContextHandle> j_browser_context,
+      jni_zero::JavaRef<jobject> j_page_url,
+      int32_t min_source_size_px,
+      int32_t desired_source_size_px,
+      jni_zero::JavaRef<jobject> j_callback);
   void GetLargeIconOrFallbackStyleFromGoogleServerSkippingLocalCache(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> j_browser_context,
+      jni_zero::JavaRef<JBrowserContextHandle> j_browser_context,
       jni_zero::JavaRef<jobject> j_page_url,
       bool should_trim_page_url_path,
       int32_t j_network_annotation_hash_code,
       jni_zero::JavaRef<jobject> j_callback);
-  void TouchIconFromGoogleServer(JNIEnv* env,
-                                 jni_zero::JavaRef<jobject> j_browser_context,
-                                 jni_zero::JavaRef<jobject> j_page_url);
+  void TouchIconFromGoogleServer(
+      JNIEnv* env,
+      jni_zero::JavaRef<JBrowserContextHandle> j_browser_context,
+      jni_zero::JavaRef<jobject> j_page_url);
 
  private:
   virtual ~LargeIconBridge();

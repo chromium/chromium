@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
+#include "content/public/android/content_public_browser_jni/RenderFrameHost_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 class ExclusiveAccessContextAndroid;
@@ -35,11 +36,11 @@ class ExclusiveAccessManagerAndroid {
 
   bool CanEnterFullscreenModeForTab(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> jrender_frame_host_android);
+      jni_zero::JavaRef<JRenderFrameHost> jrender_frame_host_android);
 
   void EnterFullscreenModeForTab(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> jrender_frame_host_android,
+      jni_zero::JavaRef<JRenderFrameHost> jrender_frame_host_android,
       bool prefersNavigationBar,
       bool prefersStatusBar,
       int64_t displayId);

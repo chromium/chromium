@@ -18,6 +18,8 @@
 #include "content/browser/renderer_host/navigation_controller_android.h"
 #include "content/browser/renderer_host/render_widget_host_view_android.h"
 #include "content/common/content_export.h"
+#include "content/public/android/content_public_browser_jni/MessagePayload_shared_jni.h"
+#include "content/public/android/content_public_browser_jni/MessagePort_shared_jni.h"
 #include "third_party/blink/public/mojom/input/input_handler.mojom-forward.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/browser_controls_offset_tag_definitions.h"
@@ -135,10 +137,10 @@ class CONTENT_EXPORT WebContentsAndroid {
                                    jni_zero::JavaRef<jstring> message);
 
   void PostMessageToMainFrame(JNIEnv* env,
-                              jni_zero::JavaRef<jobject> jmessage,
+                              jni_zero::JavaRef<JMessagePayload> jmessage,
                               jni_zero::JavaRef<jstring> jsource_origin,
                               jni_zero::JavaRef<jstring> jtarget_origin,
-                              jni_zero::JavaRef<jobjectArray> jports);
+                              jni_zero::JavaRef<JArray<JMessagePort>> jports);
 
   bool HasAccessedInitialDocument(JNIEnv* env);
 

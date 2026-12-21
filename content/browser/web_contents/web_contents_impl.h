@@ -663,7 +663,7 @@ class CONTENT_EXPORT WebContentsImpl
   gfx::Size GetSize() override;
   void UpdateWindowControlsOverlay(const gfx::Rect& bounding_rect) override;
 #if BUILDFLAG(IS_ANDROID)
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaWebContents() override;
+  jni_zero::ScopedJavaLocalRef<JWebContents> GetJavaWebContents() override;
   jni_zero::ScopedJavaLocalRef<jthrowable> GetJavaCreatorLocation() override;
   WebContentsAndroid* GetWebContentsAndroid();
   void ClearWebContentsAndroid();

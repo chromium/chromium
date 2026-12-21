@@ -17,7 +17,7 @@
 
 static bool JNI_SafetyCheckBridge_UserSignedIn(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jhandle) {
+    jni_zero::JavaRef<JBrowserContextHandle> jhandle) {
   return password_manager::LeakDetectionCheckImpl::HasAccountForRequest(
       IdentityManagerFactory::GetForProfile(Profile::FromBrowserContext(
           content::BrowserContextFromJavaHandle(jhandle))));
@@ -25,7 +25,7 @@ static bool JNI_SafetyCheckBridge_UserSignedIn(
 
 static int32_t JNI_SafetyCheckBridge_CheckSafeBrowsing(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jhandle) {
+    jni_zero::JavaRef<JBrowserContextHandle> jhandle) {
   return static_cast<int>(
       safety_check::CheckSafeBrowsing(user_prefs::UserPrefs::Get(
           content::BrowserContextFromJavaHandle(jhandle))));

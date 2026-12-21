@@ -302,9 +302,9 @@ void CompositorImpl::SetRootLayer(scoped_refptr<cc::slim::Layer> root_layer) {
 }
 
 std::optional<gpu::SurfaceHandle> CompositorImpl::SetSurface(
-    jni_zero::JavaRef<jobject> surface,
+    jni_zero::JavaRef<JSurface> surface,
     bool can_be_used_with_surface_control,
-    jni_zero::JavaRef<jobject> host_input_token) {
+    jni_zero::JavaRef<JInputTransferToken> host_input_token) {
   CHECK(!is_offscreen_rendering_);
   gpu::GpuSurfaceTracker* tracker = gpu::GpuSurfaceTracker::Get();
 

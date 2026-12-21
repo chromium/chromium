@@ -76,7 +76,7 @@ WrapWebAuthSecurityChecksCallback(JavaRef<jobject> callback) {
 
 // static
 RenderFrameHost* RenderFrameHost::FromJavaRenderFrameHost(
-    JavaRef<jobject> jrender_frame_host_android) {
+    JavaRef<JRenderFrameHost> jrender_frame_host_android) {
   CHECK_CURRENTLY_ON(BrowserThread::UI);
   if (jrender_frame_host_android.is_null())
     return nullptr;

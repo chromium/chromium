@@ -93,7 +93,7 @@ void CompositorViewImpl::SurfaceChanged(JNIEnv* env,
                                         int32_t width,
                                         int32_t height,
                                         bool can_be_used_with_surface_control,
-                                        JavaRef<jobject> surface) {
+                                        JavaRef<JSurface> surface) {
   DCHECK(surface);
   if (current_surface_format_ != format) {
     current_surface_format_ = format;

@@ -136,7 +136,7 @@ void MerchantSignalDB::Destroy(JNIEnv* env) {
 static void JNI_MerchantTrustSignalsEventStorage_Init(
     JNIEnv* env,
     jni_zero::JavaRef<jobject> obj,
-    jni_zero::JavaRef<jobject> jprofile) {
+    jni_zero::JavaRef<JBrowserContextHandle> jprofile) {
   Java_MerchantTrustSignalsEventStorage_setNativePtr(
       env, obj,
       reinterpret_cast<intptr_t>(base::MakeSelfDeleting<MerchantSignalDB>(

@@ -12367,7 +12367,8 @@ bool WebContentsImpl::CreateRenderViewForRenderManager(
 
 #if BUILDFLAG(IS_ANDROID)
 
-jni_zero::ScopedJavaLocalRef<jobject> WebContentsImpl::GetJavaWebContents() {
+jni_zero::ScopedJavaLocalRef<JWebContents>
+WebContentsImpl::GetJavaWebContents() {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   return GetWebContentsAndroid()->GetJavaObject();
 }

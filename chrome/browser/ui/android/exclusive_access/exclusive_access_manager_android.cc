@@ -51,7 +51,7 @@ void ExclusiveAccessManagerAndroid::HideExclusiveAccessBubble(JNIEnv* env) {
 
 bool ExclusiveAccessManagerAndroid::CanEnterFullscreenModeForTab(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jrender_frame_host_android) {
+    jni_zero::JavaRef<JRenderFrameHost> jrender_frame_host_android) {
   content::RenderFrameHost* rfh =
       content::RenderFrameHost::FromJavaRenderFrameHost(
           jrender_frame_host_android);
@@ -60,7 +60,7 @@ bool ExclusiveAccessManagerAndroid::CanEnterFullscreenModeForTab(
 
 void ExclusiveAccessManagerAndroid::EnterFullscreenModeForTab(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jrender_frame_host_android,
+    jni_zero::JavaRef<JRenderFrameHost> jrender_frame_host_android,
     bool prefersNavigationBar,
     bool prefersStatusBar,
     int64_t displayId) {

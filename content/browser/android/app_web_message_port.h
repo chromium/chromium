@@ -8,6 +8,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "content/common/content_export.h"
+#include "content/public/android/content_public_browser_jni/MessagePayload_shared_jni.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "third_party/blink/public/common/messaging/message_port_descriptor.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -55,7 +56,7 @@ class CONTENT_EXPORT AppWebMessagePort : public mojo::MessageReceiver {
   ~AppWebMessagePort() override;
 
   void PostMessage(JNIEnv* env,
-                   jni_zero::JavaRef<jobject> j_message_payload,
+                   jni_zero::JavaRef<JMessagePayload> j_message_payload,
                    jni_zero::JavaRef<jobjectArray> j_ports);
   void SetShouldReceiveMessages(JNIEnv* env, bool should_receive_message);
   void CloseAndDestroy(JNIEnv* env);

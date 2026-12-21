@@ -24,7 +24,7 @@ CookieControlsBridge::CookieControlsBridge(
     JNIEnv* env,
     JavaRef<jobject> obj,
     JavaRef<jobject> jweb_contents_android,
-    JavaRef<jobject> joriginal_browser_context_handle,
+    JavaRef<JBrowserContextHandle> joriginal_browser_context_handle,
     bool is_incognito_branded)
     : jobject_(obj) {
   UpdateWebContents(env, jweb_contents_android,
@@ -34,7 +34,7 @@ CookieControlsBridge::CookieControlsBridge(
 void CookieControlsBridge::UpdateWebContents(
     JNIEnv* env,
     JavaRef<jobject> jweb_contents_android,
-    JavaRef<jobject> joriginal_browser_context_handle,
+    JavaRef<JBrowserContextHandle> joriginal_browser_context_handle,
     bool is_incognito_branded) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents_android);
@@ -92,7 +92,7 @@ CookieControlsBridge::~CookieControlsBridge() = default;
 
 static bool JNI_CookieControlsBridge_IsCookieControlsEnabled(
     JNIEnv* env,
-    JavaRef<jobject> jbrowser_context_handle) {
+    JavaRef<JBrowserContextHandle> jbrowser_context_handle) {
   content::BrowserContext* context =
       content::BrowserContextFromJavaHandle(jbrowser_context_handle);
   return permissions::PermissionsClient::Get()
@@ -101,11 +101,12 @@ static bool JNI_CookieControlsBridge_IsCookieControlsEnabled(
 }
 
 static jni_zero::JniUniquePtr<CookieControlsBridge>
-JNI_CookieControlsBridge_Init(JNIEnv* env,
-                              JavaRef<jobject> obj,
-                              JavaRef<jobject> jweb_contents_android,
-                              JavaRef<jobject> joriginal_browser_context_handle,
-                              bool is_incognito_branded) {
+JNI_CookieControlsBridge_Init(
+    JNIEnv* env,
+    JavaRef<jobject> obj,
+    JavaRef<jobject> jweb_contents_android,
+    JavaRef<JBrowserContextHandle> joriginal_browser_context_handle,
+    bool is_incognito_branded) {
   return jni_zero::MakeUnique<CookieControlsBridge>(
       env, obj, jweb_contents_android, joriginal_browser_context_handle,
       is_incognito_branded);

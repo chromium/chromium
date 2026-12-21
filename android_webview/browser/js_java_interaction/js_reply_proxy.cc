@@ -59,10 +59,9 @@ jni_zero::ScopedJavaLocalRef<jobject> JsReplyProxy::GetJavaPeer() {
 }
 
 void JsReplyProxy::PostMessage(JNIEnv* env,
-                               jni_zero::JavaRef<jobject> payload) {
+                               jni_zero::JavaRef<JMessagePayload> payload) {
   reply_proxy_->PostWebMessage(
-      content::android::ConvertToWebMessagePayloadFromJava(
-          jni_zero::ScopedJavaLocalRef<jobject>(payload)));
+      content::android::ConvertToWebMessagePayloadFromJava(payload));
 }
 
 void JsReplyProxy::ExecuteJavaScript(JNIEnv* env,

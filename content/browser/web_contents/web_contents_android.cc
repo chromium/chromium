@@ -623,11 +623,12 @@ void WebContentsAndroid::AddMessageToDevToolsConsole(JNIEnv* env,
       ConvertJavaStringToUTF8(env, message));
 }
 
-void WebContentsAndroid::PostMessageToMainFrame(JNIEnv* env,
-                                                JavaRef<jobject> jmessage,
-                                                JavaRef<jstring> jsource_origin,
-                                                JavaRef<jstring> jtarget_origin,
-                                                JavaRef<jobjectArray> jports) {
+void WebContentsAndroid::PostMessageToMainFrame(
+    JNIEnv* env,
+    JavaRef<JMessagePayload> jmessage,
+    JavaRef<jstring> jsource_origin,
+    JavaRef<jstring> jtarget_origin,
+    JavaRef<JArray<JMessagePort>> jports) {
   content::MessagePortProvider::PostMessageToFrame(
       web_contents_->GetPrimaryPage(), env, jsource_origin, jtarget_origin,
       jmessage, jports);

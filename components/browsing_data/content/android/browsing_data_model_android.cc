@@ -50,7 +50,7 @@ BrowsingDataModelAndroid::~BrowsingDataModelAndroid() = default;
 
 ScopedJavaLocalRef<jobject> BrowsingDataModelAndroid::GetBrowsingDataInfo(
     JNIEnv* env,
-    JavaRef<jobject> jbrowser_context_handle,
+    JavaRef<JBrowserContextHandle> jbrowser_context_handle,
     JavaRef<jobject> map,
     bool fetch_important) {
   std::map<url::Origin, std::pair<uint64_t, uint64_t>> origin_to_data_map;

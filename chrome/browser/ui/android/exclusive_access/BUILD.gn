@@ -11,6 +11,7 @@ source_set("exclusive_access") {
     "exclusive_access_manager_android.cc",
     "exclusive_access_manager_android.h",
   ]
+  public_deps = [ "//content/public/android:content_public_browser_jni" ]
   deps = [
     "//base",
     "//chrome/android:jni_headers",

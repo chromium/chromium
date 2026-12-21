@@ -9,6 +9,7 @@
 
 #include "base/memory/scoped_refptr.h"
 #include "content/common/content_export.h"
+#include "content/public/android/content_public_browser_jni/AdditionalNavigationParams_shared_jni.h"
 #include "content/public/common/child_process_id.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -23,7 +24,7 @@ class InitiatorNavigationState;
 // the Java object that keeps the frame's navigation-relevant state available;
 // callers must ensure the returned Java object is destroyed when no longer
 // needed.
-CONTENT_EXPORT jni_zero::ScopedJavaLocalRef<jobject>
+CONTENT_EXPORT jni_zero::ScopedJavaLocalRef<JAdditionalNavigationParams>
 CreateJavaAdditionalNavigationParams(
     JNIEnv* env,
     const std::optional<blink::LocalFrameToken>& initiator_frame_token,

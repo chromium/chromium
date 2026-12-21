@@ -41,9 +41,9 @@ class MockCompositor : public content::Compositor {
               (override));
   MOCK_METHOD(std::optional<int>,
               SetSurface,
-              (jni_zero::JavaRef<jobject> surface,
+              (jni_zero::JavaRef<JSurface> surface,
                bool can_be_used_with_surface_control,
-               jni_zero::JavaRef<jobject> browser_input_token),
+               jni_zero::JavaRef<JInputTransferToken> browser_input_token),
               (override));
   MOCK_METHOD(void, SetWindowBounds, (const gfx::Size& size), (override));
   MOCK_METHOD(const gfx::Size&, GetWindowBounds, (), (override));

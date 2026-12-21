@@ -10,15 +10,17 @@
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings_pattern.h"
 #include "components/content_settings/core/common/content_settings_types.h"
+#include "content/public/android/content_public_browser_jni/BrowserContextHandle_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace content_settings {
 
 class AndroidObserver : public Observer {
  public:
-  AndroidObserver(JNIEnv* env,
-                  jni_zero::JavaRef<jobject> obj,
-                  jni_zero::JavaRef<jobject> jbrowser_context_handle);
+  AndroidObserver(
+      JNIEnv* env,
+      jni_zero::JavaRef<jobject> obj,
+      jni_zero::JavaRef<JBrowserContextHandle> jbrowser_context_handle);
 
   ~AndroidObserver() override;
 

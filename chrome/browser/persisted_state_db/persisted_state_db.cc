@@ -107,7 +107,7 @@ void PersistedStateDB::Destroy() {
 
 static int64_t JNI_LevelDBPersistedDataStorage_Init(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jprofile) {
+    jni_zero::JavaRef<JBrowserContextHandle> jprofile) {
   return reinterpret_cast<intptr_t>(
       new PersistedStateDB(content::BrowserContextFromJavaHandle(jprofile)));
 }

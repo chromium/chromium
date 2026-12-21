@@ -15,6 +15,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "components/browsing_data/content/browsing_data_model.h"
+#include "content/public/android/content_public_browser_jni/BrowserContextHandle_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 class BrowsingDataModelShared
@@ -54,7 +55,7 @@ class BrowsingDataModelAndroid {
 
   jni_zero::ScopedJavaLocalRef<jobject> GetBrowsingDataInfo(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> jbrowser_context_handle,
+      jni_zero::JavaRef<JBrowserContextHandle> jbrowser_context_handle,
       jni_zero::JavaRef<jobject> map,
       bool fetch_important);
 

@@ -120,7 +120,7 @@ static jni_zero::JniUniquePtr<PaymentManifestDownloaderAndroid>
 JNI_PaymentManifestDownloader_Init(
     JNIEnv* env,
     jni_zero::JavaRef<jobject> jweb_contents,
-    jni_zero::JavaRef<jobject> jrender_frame_host,
+    jni_zero::JavaRef<JRenderFrameHost> jrender_frame_host,
     int64_t native_csp_checker_android) {
   if (!jweb_contents || !jrender_frame_host || !native_csp_checker_android) {
     return nullptr;

@@ -44,7 +44,7 @@ static int32_t JNI_PageInfoAboutThisSiteController_GetJavaDrawableIconId(
 static jni_zero::ScopedJavaLocalRef<jbyteArray>
 JNI_PageInfoAboutThisSiteController_GetSiteInfo(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_browserContext,
+    jni_zero::JavaRef<JBrowserContextHandle> j_browserContext,
     jni_zero::JavaRef<jobject> j_url,
     jni_zero::JavaRef<jobject> j_webContents) {
   Profile* profile = Profile::FromBrowserContext(

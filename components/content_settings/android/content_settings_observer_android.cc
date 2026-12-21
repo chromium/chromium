@@ -17,9 +17,10 @@ namespace content_settings {
 using base::android::ConvertUTF8ToJavaString;
 using jni_zero::JavaRef;
 
-AndroidObserver::AndroidObserver(JNIEnv* env,
-                                 JavaRef<jobject> obj,
-                                 JavaRef<jobject> jbrowser_context_handle)
+AndroidObserver::AndroidObserver(
+    JNIEnv* env,
+    JavaRef<jobject> obj,
+    JavaRef<JBrowserContextHandle> jbrowser_context_handle)
     : jobject_(obj) {
   content::BrowserContext* browser_context =
       content::BrowserContextFromJavaHandle(jbrowser_context_handle);
@@ -44,7 +45,7 @@ void AndroidObserver::OnContentSettingChanged(
 static jni_zero::JniUniquePtr<AndroidObserver> JNI_ContentSettingsObserver_Init(
     JNIEnv* env,
     JavaRef<jobject> obj,
-    JavaRef<jobject> jbrowser_context_handle) {
+    JavaRef<JBrowserContextHandle> jbrowser_context_handle) {
   return jni_zero::MakeUnique<AndroidObserver>(env, obj,
                                                jbrowser_context_handle);
 }

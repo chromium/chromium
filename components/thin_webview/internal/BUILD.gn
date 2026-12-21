@@ -27,6 +27,7 @@ static_library("internal") {
     "//components/thin_webview",
     "//content/public/browser",
     "//ui/android",
+    "//ui/gl:surface_jni_headers",
   ]
 }
 

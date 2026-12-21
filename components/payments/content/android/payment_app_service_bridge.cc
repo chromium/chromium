@@ -101,7 +101,7 @@ void SetOptOutOffered(JavaRef<jobject> jcallback) {
 /* static */
 static void JNI_PaymentAppServiceBridge_Create(
     JNIEnv* env,
-    JavaRef<jobject> jrender_frame_host,
+    JavaRef<JRenderFrameHost> jrender_frame_host,
     JavaRef<jstring> jtop_origin,
     JavaRef<jobject> jpayment_request_spec,
     JavaRef<jstring> jtwa_package_name,

@@ -16,7 +16,8 @@ using jni_zero::JavaRef;
 namespace content {
 
 // static
-BrowserContext* BrowserContextFromJavaHandle(JavaRef<jobject> jhandle) {
+BrowserContext* BrowserContextFromJavaHandle(
+    JavaRef<JBrowserContextHandle> jhandle) {
   if (!jhandle)
     return nullptr;
 

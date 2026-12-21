@@ -677,7 +677,10 @@ source_set("browser_sources") {
   }
 
   if (is_android) {
-    public_deps += [ "//content/public/android:content_public_browser_jni" ]
+    public_deps += [
+      "//content/public/android:content_public_browser_jni",
+      "//ui/gl:surface_jni_headers",
+    ]
     deps += [
       "//cc/slim",
       "//third_party/jni_zero",

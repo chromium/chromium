@@ -20,6 +20,8 @@
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/gfx/presentation_feedback.h"
+#include "ui/gl/surface_jni_headers/InputTransferToken_shared_jni.h"
+#include "ui/gl/surface_jni_headers/Surface_shared_jni.h"
 
 namespace cc::slim {
 class Layer;
@@ -75,9 +77,9 @@ class CONTENT_EXPORT Compositor {
   // Set the output surface which the compositor renders into.
   // Banned for offscreen rendering.
   virtual std::optional<gpu::SurfaceHandle> SetSurface(
-      jni_zero::JavaRef<jobject> surface,
+      jni_zero::JavaRef<JSurface> surface,
       bool can_be_used_with_surface_control,
-      jni_zero::JavaRef<jobject> host_input_token) = 0;
+      jni_zero::JavaRef<JInputTransferToken> host_input_token) = 0;
 
   // Set the background color used by the layer tree host.
   virtual void SetBackgroundColor(int color) = 0;

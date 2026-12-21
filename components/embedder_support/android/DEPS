@@ -19,6 +19,7 @@ include_rules = [
   "+ui/android",
   "+ui/base",
   "+ui/gfx",
+  "+ui/gl/surface_jni_headers",
   "+ui/menus/android"
 ]
 

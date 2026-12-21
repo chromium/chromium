@@ -3384,6 +3384,7 @@ source_set("browser") {
       "//content/public/android:content_public_browser_jni",
       "//ui/android:ui_android_jni_headers",
       "//ui/gfx:gfx_jni_headers",
+      "//ui/gl:surface_jni_headers",
     ]
     deps += [
       ":fontations_name_table_ffi",

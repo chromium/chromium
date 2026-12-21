@@ -37,7 +37,7 @@ namespace installedapp {
 static void
 JNI_InstalledAppProviderImpl_CheckDigitalAssetLinksRelationshipForWebApk(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jhandle,
+    jni_zero::JavaRef<JBrowserContextHandle> jhandle,
     jni_zero::JavaRef<jstring> jwebDomain,
     jni_zero::JavaRef<jstring> jmanifestUrl,
     jni_zero::JavaRef<JCallback<JBoolean>> jcallback) {

@@ -62,7 +62,7 @@ static void JNI_SiteEngagementService_SetParamValuesForTesting(JNIEnv* env) {
 static jni_zero::ScopedJavaLocalRef<jobject>
 JNI_SiteEngagementService_SiteEngagementServiceForBrowserContext(
     JNIEnv* env,
-    JavaRef<jobject> jhandle) {
+    JavaRef<JBrowserContextHandle> jhandle) {
   SiteEngagementService* service = SiteEngagementService::Get(
       content::BrowserContextFromJavaHandle(jhandle));
   DCHECK(service);

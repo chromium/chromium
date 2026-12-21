@@ -86,6 +86,7 @@ include_rules = [
   "+components/webui/flags",
   "+components/webui/user_actions",
 
+  "+content/public/android/content_public_browser_jni",
   "+content/public/browser",
   "+content/public/test",
 

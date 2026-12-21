@@ -66,7 +66,7 @@ class JavaArrayBuffer : public blink::WebMessageArrayBufferPayload {
 
 namespace content::android {
 
-jni_zero::ScopedJavaLocalRef<jobject> ConvertWebMessagePayloadToJava(
+jni_zero::ScopedJavaLocalRef<JMessagePayload> ConvertWebMessagePayloadToJava(
     const blink::WebMessagePayload& payload) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return std::visit(
@@ -144,7 +144,7 @@ static base::UnsafeSharedMemoryRegion ConvertJavaSharedMemoryToUnsafeRegion(
 }
 
 blink::WebMessagePayload ConvertToWebMessagePayloadFromJava(
-    jni_zero::JavaRef<jobject> java_message) {
+    jni_zero::JavaRef<JMessagePayload> java_message) {
   CHECK(java_message);
   JNIEnv* env = jni_zero::AttachCurrentThread();
   const MessagePayloadType type = static_cast<MessagePayloadType>(

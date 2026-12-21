@@ -34,6 +34,8 @@
 #include "components/content_relationship_verification/digital_asset_links_handler.h"
 #include "components/js_injection/browser/js_communication_host.h"
 #include "components/js_injection/common/enum.mojom-forward.h"
+#include "content/public/android/content_public_browser_jni/MessagePayload_shared_jni.h"
+#include "content/public/android/content_public_browser_jni/MessagePort_shared_jni.h"
 #include "content/public/browser/prerender_handle.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/child_process_id.h"
@@ -161,9 +163,9 @@ class AwContents : public FindHelper::Listener,
   // wildcard.
   void PostSharedArrayBufferMessageToMainFrame(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> payload_obj,
+      jni_zero::JavaRef<JMessagePayload> payload_obj,
       const std::u16string& target_origin,
-      jni_zero::JavaRef<jobjectArray> ports);
+      jni_zero::JavaRef<JArray<JMessagePort>> ports);
   void GenerateMHTML(JNIEnv* env,
                      const std::string& path,
                      jni_zero::JavaRef<jobject> callback);

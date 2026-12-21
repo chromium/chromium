@@ -20,12 +20,11 @@ namespace content::android {
 
 // Construct Java `org.chromium.content_public.browser.MessagePayload` from
 // `blink::WebMessagePayload`.
-CONTENT_EXPORT jni_zero::ScopedJavaLocalRef<jobject>
+CONTENT_EXPORT jni_zero::ScopedJavaLocalRef<JMessagePayload>
 ConvertWebMessagePayloadToJava(const blink::WebMessagePayload& payload);
 
 CONTENT_EXPORT blink::WebMessagePayload ConvertToWebMessagePayloadFromJava(
-    jni_zero::JavaRef<
-        jobject> /* org.chromium.content_public.browser.MessagePayload */);
+    jni_zero::JavaRef<JMessagePayload>);
 
 }  // namespace content::android
 

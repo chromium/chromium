@@ -10,6 +10,8 @@
 #include "content/public/browser/android/compositor_client.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/native_ui_types.h"
+#include "ui/gl/surface_jni_headers/InputTransferToken_shared_jni.h"
+#include "ui/gl/surface_jni_headers/Surface_shared_jni.h"
 
 namespace content {
 class Compositor;
@@ -43,8 +45,8 @@ class ContentViewRenderView : public content::CompositorClient {
       int32_t format,
       int32_t width,
       int32_t height,
-      jni_zero::JavaRef<jobject> surface,
-      jni_zero::JavaRef<jobject> browser_input_token);
+      jni_zero::JavaRef<JSurface> surface,
+      jni_zero::JavaRef<JInputTransferToken> browser_input_token);
   void SetOverlayVideoMode(JNIEnv* env,
                            bool enabled);
 

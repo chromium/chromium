@@ -11,6 +11,7 @@
 #include "components/thin_webview/compositor_view.h"
 #include "content/public/browser/android/compositor_client.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "ui/gl/surface_jni_headers/Surface_shared_jni.h"
 
 namespace cc::slim {
 class Layer;
@@ -51,7 +52,7 @@ class CompositorViewImpl : public CompositorView,
                       int32_t width,
                       int32_t height,
                       bool can_be_used_with_surface_control,
-                      jni_zero::JavaRef<jobject> surface);
+                      jni_zero::JavaRef<JSurface> surface);
 
   // CompositorView implementation.
   void SetRootLayer(scoped_refptr<cc::slim::Layer> layer) override;

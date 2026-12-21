@@ -35,6 +35,8 @@ source_set("android") {
     "large_icon_bridge.h",
   ]
 
+  public_deps = [ "//content/public/android:content_public_browser_jni" ]
+
   deps = [
     ":jni_headers",
     "//base",

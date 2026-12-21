@@ -23,6 +23,7 @@ source_set("content_relationship_verification") {
       "origin_verifier.cc",
       "origin_verifier.h",
     ]
+    public_deps = [ "//content/public/android:content_public_browser_jni" ]
     deps +=
         [ "//components/content_relationship_verification/android:jni_headers" ]
   }

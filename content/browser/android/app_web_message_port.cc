@@ -6,7 +6,6 @@
 
 #include <memory>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/logging.h"
@@ -32,24 +31,27 @@
 
 namespace content::android {
 
-jni_zero::ScopedJavaLocalRef<jobjectArray> CreateJavaMessagePort(
+jni_zero::ScopedJavaLocalRef<JArray<JMessagePort>> CreateJavaMessagePort(
     std::vector<blink::MessagePortDescriptor> descriptors) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> j_descriptors;
+  std::vector<jni_zero::ScopedJavaLocalRef<JMessagePort>> j_descriptors;
   j_descriptors.reserve(descriptors.size());
   for (auto& descriptor : descriptors) {
     j_descriptors.push_back(AppWebMessagePort::Create(std::move(descriptor)));
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return base::android::ToTypedJavaArrayOfObjects(
-      env, base::span(j_descriptors),
+  // Keep the runtime element class as AppWebMessagePort (which implements
+  // MessagePort) because JNI_AppWebMessagePort_CreatePair returns
+  // AppWebMessagePort[] to Java.
+  return jni_zero::NewArray(
+      env, j_descriptors,
       org_chromium_content_browser_AppWebMessagePort_clazz(env));
 }
 
 std::vector<blink::MessagePortDescriptor> ReleaseJavaMessagePort(
     JNIEnv* env,
-    jni_zero::JavaRef<jobjectArray> jports) {
+    jni_zero::JavaRef<JArray<JMessagePort>> jports) {
   return AppWebMessagePort::Release(env, jports);
 }
 
@@ -109,7 +111,7 @@ AppWebMessagePort::~AppWebMessagePort() {
 // JNI
 void AppWebMessagePort::PostMessage(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_message_payload,
+    jni_zero::JavaRef<JMessagePayload> j_message_payload,
     jni_zero::JavaRef<jobjectArray> j_ports) {
   CHECK(runner_->BelongsToCurrentThread(), base::NotFatalUntil::M159);
   CHECK(descriptor_.IsValid(), base::NotFatalUntil::M159);

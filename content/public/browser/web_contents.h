@@ -1680,7 +1680,7 @@ class WebContents : public PageNavigator, public base::SupportsUserData {
 #if BUILDFLAG(IS_ANDROID)
   CONTENT_EXPORT static WebContents* FromJavaWebContents(
       jni_zero::JavaRef<jobject> jweb_contents_android);
-  virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaWebContents() = 0;
+  virtual jni_zero::ScopedJavaLocalRef<JWebContents> GetJavaWebContents() = 0;
 
   // Returns the value from CreateParams::java_creator_location.
   virtual jni_zero::ScopedJavaLocalRef<jthrowable> GetJavaCreatorLocation() = 0;

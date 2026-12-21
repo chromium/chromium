@@ -15,6 +15,8 @@
 #include "content/public/browser/gpu_feature_checker.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "ui/gl/surface_jni_headers/InputTransferToken_shared_jni.h"
+#include "ui/gl/surface_jni_headers/Surface_shared_jni.h"
 
 namespace cc::slim {
 class SolidColorLayer;
@@ -62,8 +64,8 @@ class CompositorView : public content::CompositorClient,
       int32_t width,
       int32_t height,
       bool can_be_used_with_surface_control,
-      jni_zero::JavaRef<jobject> surface,
-      jni_zero::JavaRef<jobject> browser_input_token);
+      jni_zero::JavaRef<JSurface> surface,
+      jni_zero::JavaRef<JInputTransferToken> browser_input_token);
   void OnPhysicalBackingSizeChanged(content::WebContents* web_contents,
                                     int32_t width,
                                     int32_t height,

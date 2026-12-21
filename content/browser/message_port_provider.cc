@@ -89,8 +89,8 @@ void MessagePortProvider::PostMessageToFrame(
     JNIEnv* env,
     jni_zero::JavaRef<jstring> source_origin,
     jni_zero::JavaRef<jstring> target_origin,
-    jni_zero::JavaRef<jobject> payload,
-    jni_zero::JavaRef<jobjectArray> ports) {
+    jni_zero::JavaRef<JMessagePayload> payload,
+    jni_zero::JavaRef<JArray<JMessagePort>> ports) {
   std::optional<url::Origin> source;
   std::u16string serialized_source = ToString16(env, source_origin);
   if (!serialized_source.empty()) {

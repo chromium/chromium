@@ -16,6 +16,8 @@
 #include "third_party/blink/public/common/messaging/web_message_port.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "content/public/android/content_public_browser_jni/MessagePayload_shared_jni.h"
+#include "content/public/android/content_public_browser_jni/MessagePort_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif
 
@@ -50,14 +52,12 @@ class CONTENT_EXPORT MessagePortProvider {
   // to teach the Android side of the house to use `org.chromium.url.Origin`
   // and to pass those across the JNI boundary (in e.g.
   // `org.chromium.content_public.browser.WebContents.postMessageToMainFrame`).
-  static void PostMessageToFrame(
-      Page& page,
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring> source_origin,
-      jni_zero::JavaRef<jstring> target_origin,
-      /* org.chromium.content_public.browser.MessagePayload */
-      jni_zero::JavaRef<jobject> payload,
-      jni_zero::JavaRef<jobjectArray> ports);
+  static void PostMessageToFrame(Page& page,
+                                 JNIEnv* env,
+                                 jni_zero::JavaRef<jstring> source_origin,
+                                 jni_zero::JavaRef<jstring> target_origin,
+                                 jni_zero::JavaRef<JMessagePayload> payload,
+                                 jni_zero::JavaRef<JArray<JMessagePort>> ports);
 #endif  // BUILDFLAG(IS_ANDROID)
 
 // Fuchsia WebEngine always uses this version.

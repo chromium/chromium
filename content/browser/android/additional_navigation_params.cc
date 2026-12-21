@@ -31,7 +31,8 @@ struct InitiatorNavigationStateWrapper {
 
 namespace content {
 
-jni_zero::ScopedJavaLocalRef<jobject> CreateJavaAdditionalNavigationParams(
+jni_zero::ScopedJavaLocalRef<JAdditionalNavigationParams>
+CreateJavaAdditionalNavigationParams(
     JNIEnv* env,
     const std::optional<blink::LocalFrameToken>& initiator_frame_token,
     ChildProcessId initiator_process_id,

@@ -671,14 +671,13 @@ void AwContents::DocumentHasImages(JNIEnv* env, JavaRef<jobject> message) {
 
 void AwContents::PostSharedArrayBufferMessageToMainFrame(
     JNIEnv* env,
-    JavaRef<jobject> payload_obj,
+    JavaRef<JMessagePayload> payload_obj,
     const std::u16string& target_origin,
-    JavaRef<jobjectArray> ports) {
+    JavaRef<JArray<JMessagePort>> ports) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
   blink::WebMessagePayload payload =
-      content::android::ConvertToWebMessagePayloadFromJava(
-          ScopedJavaLocalRef<jobject>(payload_obj));
+      content::android::ConvertToWebMessagePayloadFromJava(payload_obj);
   auto* region = std::get_if<base::UnsafeSharedMemoryRegion>(&payload);
 
   // Take the ports back from Java regardless of whether the message survives:

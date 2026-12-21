@@ -88,8 +88,8 @@ std::optional<int> ContentViewRenderView::SurfaceChanged(
     int32_t format,
     int32_t width,
     int32_t height,
-    JavaRef<jobject> surface,
-    JavaRef<jobject> browser_input_token) {
+    JavaRef<JSurface> surface,
+    JavaRef<JInputTransferToken> browser_input_token) {
   std::optional<int> surface_handle = std::nullopt;
   if (current_surface_format_ != format) {
     current_surface_format_ = format;

@@ -182,8 +182,8 @@ std::optional<int> CompositorView::SurfaceChanged(
     int32_t width,
     int32_t height,
     bool can_be_used_with_surface_control,
-    JavaRef<jobject> surface,
-    JavaRef<jobject> browser_input_token) {
+    JavaRef<JSurface> surface,
+    JavaRef<JInputTransferToken> browser_input_token) {
   // Java View layout sometimes unexpectedly cause CompositorView to be sized so
   // large that it exceeds the max texture size and memory on the device. This
   // then subsequently causes the GPU process to crash loop. See

@@ -28,9 +28,10 @@ using base::android::ConvertJavaStringToUTF8;
 using content_relationship_verification::RelationshipCheckResult;
 using jni_zero::JavaRef;
 
-OriginVerifier::OriginVerifier(JNIEnv* env,
-                               JavaRef<jobject> obj,
-                               JavaRef<jobject> jbrowser_context_handle) {
+OriginVerifier::OriginVerifier(
+    JNIEnv* env,
+    JavaRef<jobject> obj,
+    JavaRef<JBrowserContextHandle> jbrowser_context_handle) {
   jobject_.Reset(obj);
   content::BrowserContext* context =
       content::BrowserContextFromJavaHandle(jbrowser_context_handle);
@@ -91,7 +92,7 @@ void OriginVerifier::OnRelationshipCheckComplete(
 jni_zero::JniUniquePtr<OriginVerifier> OriginVerifier::Init(
     JNIEnv* env,
     JavaRef<jobject> obj,
-    JavaRef<jobject> jbrowser_context_handle) {
+    JavaRef<JBrowserContextHandle> jbrowser_context_handle) {
   return jni_zero::MakeUnique<OriginVerifier>(env, obj,
                                               jbrowser_context_handle);
 }
@@ -99,7 +100,7 @@ jni_zero::JniUniquePtr<OriginVerifier> OriginVerifier::Init(
 static jni_zero::JniUniquePtr<OriginVerifier> JNI_OriginVerifier_Init(
     JNIEnv* env,
     JavaRef<jobject> obj,
-    JavaRef<jobject> jbrowser_context_handle) {
+    JavaRef<JBrowserContextHandle> jbrowser_context_handle) {
   return OriginVerifier::Init(env, obj, jbrowser_context_handle);
 }
 

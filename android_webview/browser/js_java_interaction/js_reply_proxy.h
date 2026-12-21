@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "base/memory/raw_ptr.h"
+#include "content/public/android/content_public_browser_jni/MessagePayload_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace js_injection {
@@ -27,7 +28,7 @@ class JsReplyProxy {
 
   jni_zero::ScopedJavaLocalRef<jobject> GetJavaPeer();
 
-  void PostMessage(JNIEnv* env, jni_zero::JavaRef<jobject> payload);
+  void PostMessage(JNIEnv* env, jni_zero::JavaRef<JMessagePayload> payload);
 
   void ExecuteJavaScript(JNIEnv* env,
                          const std::u16string& java_script,
