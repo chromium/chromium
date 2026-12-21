@@ -251,7 +251,6 @@ const base::FeatureParam<int> kCALayerNewLimitManyVideos{&kCALayerNewLimit,
 // callback. Currently only for frames that handle interaction.
 BASE_FEATURE(kVSyncAlignedPresentationForScrolling,
              base::FEATURE_ENABLED_BY_DEFAULT);
-BASE_FEATURE(kVSyncAlignedPresentation, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kUseDisplayRefreshRateForTimer, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kForceMacVSyncTimerForDebugging,
              base::FEATURE_DISABLED_BY_DEFAULT);
@@ -631,9 +630,6 @@ NumCooldownFramesForAckOnSurfaceActivationDuringInteraction() {
 bool IsVSyncAlignedForScrolling() {
   return base::FeatureList::IsEnabled(
       features::kVSyncAlignedPresentationForScrolling);
-}
-bool IsVSyncAligned() {
-  return base::FeatureList::IsEnabled(features::kVSyncAlignedPresentation);
 }
 #endif
 

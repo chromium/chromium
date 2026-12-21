@@ -107,13 +107,8 @@ VIZ_COMMON_EXPORT extern const base::FeatureParam<int>
 
 #if BUILDFLAG(IS_MAC)
 VIZ_COMMON_EXPORT BASE_DECLARE_FEATURE(kVSyncAlignedPresentationForScrolling);
-VIZ_COMMON_EXPORT BASE_DECLARE_FEATURE(kVSyncAlignedPresentation);
 VIZ_COMMON_EXPORT BASE_DECLARE_FEATURE(kUseDisplayRefreshRateForTimer);
 VIZ_COMMON_EXPORT BASE_DECLARE_FEATURE(kForceMacVSyncTimerForDebugging);
-VIZ_COMMON_EXPORT extern const base::FeatureParam<std::string> kTargetForVSync;
-VIZ_COMMON_EXPORT extern const char kTargetForVSyncAllFrames[];
-VIZ_COMMON_EXPORT extern const char kTargetForVSyncAnimation[];
-VIZ_COMMON_EXPORT extern const char kTargetForVSyncInteraction[];
 #endif
 
 VIZ_COMMON_EXPORT BASE_DECLARE_FEATURE(kAllowUndamagedNonrootRenderPassToSkip);
@@ -241,7 +236,6 @@ VIZ_COMMON_EXPORT bool ShouldWebRtcLogCapturePipeline();
 VIZ_COMMON_EXPORT int MaxOverlaysConsidered();
 VIZ_COMMON_EXPORT bool ShouldOnBeginFrameThrottleVideo();
 VIZ_COMMON_EXPORT bool IsVSyncAlignedForScrolling();
-VIZ_COMMON_EXPORT bool IsVSyncAligned();
 VIZ_COMMON_EXPORT std::optional<uint64_t>
 NumCooldownFramesForAckOnSurfaceActivationDuringInteraction();
 VIZ_COMMON_EXPORT extern const base::FeatureParam<int>

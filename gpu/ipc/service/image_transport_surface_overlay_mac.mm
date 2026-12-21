@@ -207,19 +207,14 @@ void ImageTransportSurfaceOverlayMacEGL::Present(
             weak_ptr_factory_.GetWeakPtr()));
   }
 
-  bool delay_presentation_until_next_vsync =
-      features::IsVSyncAligned() ||
-      (features::IsVSyncAlignedForScrolling() && data.is_handling_interaction);
-
-  // The current frame has been added to
-  // ca_layer_tree_coordinator_->NumPendingSwaps() after calling
-  // ca_layer_tree_coordinator_->Present(). Check NumPendingSwaps() > 1 to see
-  // whether there is any previous pending frame. The current frame must wait in
-  // the queue if there is already one before this.
-  if ((features::IsVSyncAligned() || features::IsVSyncAlignedForScrolling()) &&
-      ca_layer_tree_coordinator_->NumPendingSwaps() > 1) {
-    delay_presentation_until_next_vsync = true;
-  }
+  // Delay presentation until the next VSync when scrolling alignment is enabled
+  // and either this frame handles interaction or a previous frame is already
+  // queued (`NumPendingSwaps() > 1`, since `Present()` above just added the
+  // current frame).
+  const bool delay_presentation_until_next_vsync =
+      features::IsVSyncAlignedForScrolling() &&
+      (data.is_handling_interaction ||
+       ca_layer_tree_coordinator_->NumPendingSwaps() > 1);
 
   if (vsync_callback_mac_) {
     vsync_callback_mac_keep_alive_counter_ = kMaxKeepAliveCounter;
