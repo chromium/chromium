@@ -14,7 +14,6 @@
 #include "build/build_config.h"
 #include "components/google/core/common/google_util.h"
 #include "components/signin/core/browser/cookie_settings_util.h"
-#include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/tribool.h"
 #include "google_apis/gaia/gaia_auth_util.h"
 #include "google_apis/gaia/gaia_id.h"
@@ -205,8 +204,7 @@ std::string ChromeConnectedHeaderHelper::BuildRequestHeader(
         base::StringPrintf("%s=%s", kSourceAttrName, source.c_str()));
   }
 
-  if (base::FeatureList::IsEnabled(switches::kNonDefaultGaiaOriginCheck) &&
-      !GaiaUrls::GetInstance()->IsUsingDefaultGaiaOrigin()) {
+  if (!GaiaUrls::GetInstance()->IsUsingDefaultGaiaOrigin()) {
     parts.push_back(
         base::StringPrintf("%s=%s", kGaiaOriginAttrName,
                            GaiaUrls::GetInstance()->gaia_origin().host()));
