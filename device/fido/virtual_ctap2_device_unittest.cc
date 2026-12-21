@@ -765,7 +765,7 @@ TEST_F(VirtualCtap2DeviceTest, BacksUpAndEvictsOldestWhenMaximumReached) {
   VirtualCtap2Device::Config config;
   config.resident_key_support = true;
   config.resident_credential_storage = 10;
-  config.maximum_credential_count_per_rp_and_user = 2;
+  state->maximum_credential_count_per_rp_and_user = 2;
   MakeDevice(state, config);
 
   const std::vector<uint8_t> kUserId = {1, 2, 3, 4};
@@ -808,7 +808,7 @@ TEST_F(VirtualCtap2DeviceTest, GetAssertionSelection) {
   VirtualCtap2Device::Config config;
   config.resident_key_support = true;
   config.resident_credential_storage = 10;
-  config.maximum_credential_count_per_rp_and_user = 2;
+  state->maximum_credential_count_per_rp_and_user = 2;
   config.include_credential_in_assertion_response =
       VirtualCtap2Device::Config::IncludeCredential::ALWAYS;
   MakeDevice(state, config);
@@ -864,7 +864,7 @@ TEST_F(VirtualCtap2DeviceTest,
   VirtualCtap2Device::Config config;
   config.resident_key_support = true;
   config.resident_credential_storage = 10;
-  config.maximum_credential_count_per_rp_and_user = 2;
+  state->maximum_credential_count_per_rp_and_user = 2;
   config.include_credential_in_assertion_response =
       VirtualCtap2Device::Config::IncludeCredential::ALWAYS;
   MakeDevice(state, config);
@@ -906,7 +906,7 @@ TEST_F(VirtualCtap2DeviceTest, GetAssertionCleanUpAllowed) {
   VirtualCtap2Device::Config config;
   config.resident_key_support = true;
   config.resident_credential_storage = 10;
-  config.maximum_credential_count_per_rp_and_user = 2;
+  state->maximum_credential_count_per_rp_and_user = 2;
   config.include_credential_in_assertion_response =
       VirtualCtap2Device::Config::IncludeCredential::ALWAYS;
   MakeDevice(state, config);
@@ -987,7 +987,7 @@ TEST_F(VirtualCtap2DeviceTest, EvictsBackedUpCredentialWhenStorageFull) {
   VirtualCtap2Device::Config config;
   config.resident_key_support = true;
   config.resident_credential_storage = 3;
-  config.maximum_credential_count_per_rp_and_user = 2;
+  state->maximum_credential_count_per_rp_and_user = 2;
   MakeDevice(state, config);
 
   const std::vector<uint8_t> kUserA = {1};
@@ -1046,7 +1046,7 @@ TEST_F(VirtualCtap2DeviceTest,
   VirtualCtap2Device::Config config;
   config.resident_key_support = true;
   config.resident_credential_storage = 4;
-  config.maximum_credential_count_per_rp_and_user = 2;
+  state->maximum_credential_count_per_rp_and_user = 2;
   MakeDevice(state, config);
 
   // User B sorts after User A in `resident_registrations`, but creates its

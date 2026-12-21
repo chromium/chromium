@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/containers/to_array.h"
 #include "base/containers/to_vector.h"
 #include "base/logging.h"
@@ -350,18 +351,23 @@ bool VirtualFidoDevice::State::InjectRegistration(
   if (FindRegistration(credential_id) != nullptr) {
     return false;
   }
-  registration.creation_order = next_creation_order++;
   if (registration.is_resident) {
+    CHECK_GE(maximum_credential_count_per_rp_and_user, 1u);
     CHECK(registration.user.has_value());
     ResidentRegistrationsKey key{registration.application_parameter,
                                  registration.user->id};
-    if (resident_registrations.contains(key)) {
+    const auto [it, inserted] =
+        resident_registrations.try_emplace(std::move(key));
+    if (!inserted &&
+        it->second.size() >= maximum_credential_count_per_rp_and_user) {
       return false;
     }
-    resident_registrations[std::move(key)].emplace_back(
-        base::ToVector(credential_id), std::move(registration));
+    registration.creation_order = next_creation_order++;
+    it->second.emplace_back(base::ToVector(credential_id),
+                            std::move(registration));
     return true;
   }
+  registration.creation_order = next_creation_order++;
   return non_resident_registrations
       .emplace(base::ToVector(credential_id), std::move(registration))
       .second;
@@ -382,30 +388,14 @@ bool VirtualFidoDevice::State::InjectResidentKey(
     device::PublicKeyCredentialUserEntity user,
     std::optional<uint32_t> signature_counter,
     std::unique_ptr<PrivateKey> private_key) {
-  if (FindRegistration(credential_id) != nullptr) {
-    return false;
-  }
-
-  auto application_parameter = crypto::hash::Sha256(rp.id);
-  ResidentRegistrationsKey key{application_parameter, user.id};
-  // Cannot create a duplicate credential for the same (RP ID, user ID) pair.
-  if (resident_registrations.contains(key)) {
-    return false;
-  }
-
   RegistrationData registration(std::move(private_key),
-                                std::move(application_parameter),
-                                signature_counter);
+                                crypto::hash::Sha256(rp.id), signature_counter);
   registration.is_resident = true;
   registration.rp = std::move(rp);
   registration.user = std::move(user);
   registration.backup_eligible = default_backup_eligibility;
   registration.backup_state = default_backup_state;
-  registration.creation_order = next_creation_order++;
-
-  resident_registrations[std::move(key)].emplace_back(
-      base::ToVector(credential_id), std::move(registration));
-  return true;
+  return InjectRegistration(credential_id, std::move(registration));
 }
 
 bool VirtualFidoDevice::State::InjectResidentKey(

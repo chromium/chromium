@@ -256,7 +256,6 @@ class CONTENT_EXPORT VirtualAuthenticator
   const bool has_hmac_secret_;
   const bool has_hmac_secret_mc_;
   const bool has_cmtg_key_;
-  const size_t maximum_credential_count_per_rp_and_user_;
   bool is_user_verified_ = true;
   const std::string unique_id_;
   bool is_user_present_;

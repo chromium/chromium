@@ -953,7 +953,7 @@ TEST_F(FidoGetAssertionHandlerTest, CleanUpAllowedFeatureDisabled) {
   VirtualCtap2Device::Config config;
   config.resident_key_support = true;
   config.resident_credential_storage = 10;
-  config.maximum_credential_count_per_rp_and_user = 2;
+  virtual_factory.mutable_state()->maximum_credential_count_per_rp_and_user = 2;
   virtual_factory.SetCtap2Config(config);
 
   const std::vector<uint8_t> kUserId = {1, 2, 3, 4};
@@ -1006,7 +1006,7 @@ TEST_F(FidoGetAssertionHandlerTest, CleanUpAllowedFeatureEnabledAllowList) {
   VirtualCtap2Device::Config config;
   config.resident_key_support = true;
   config.resident_credential_storage = 10;
-  config.maximum_credential_count_per_rp_and_user = 2;
+  virtual_factory.mutable_state()->maximum_credential_count_per_rp_and_user = 2;
   virtual_factory.SetCtap2Config(config);
 
   const std::vector<uint8_t> kUserId = {1, 2, 3, 4};
@@ -1066,7 +1066,7 @@ TEST_F(FidoGetAssertionHandlerTest,
   config.internal_uv_support = true;
   config.resident_key_support = true;
   config.resident_credential_storage = 10;
-  config.maximum_credential_count_per_rp_and_user = 2;
+  virtual_factory.mutable_state()->maximum_credential_count_per_rp_and_user = 2;
   virtual_factory.SetCtap2Config(config);
   virtual_factory.mutable_state()->fingerprints_enrolled = true;
 
@@ -1134,7 +1134,7 @@ TEST_F(FidoGetAssertionHandlerTest,
   VirtualCtap2Device::Config config;
   config.resident_key_support = true;
   config.resident_credential_storage = 10;
-  config.maximum_credential_count_per_rp_and_user = 2;
+  virtual_factory.mutable_state()->maximum_credential_count_per_rp_and_user = 2;
   config.max_credential_count_in_list = 1;
   virtual_factory.SetCtap2Config(config);
 

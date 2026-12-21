@@ -672,8 +672,8 @@ VirtualCtap2Device::VirtualCtap2Device(scoped_refptr<State> state,
     options_updated = true;
   }
 
-  CHECK_GE(config.maximum_credential_count_per_rp_and_user, 1u);
-  if (config.maximum_credential_count_per_rp_and_user > 1) {
+  CHECK_GE(mutable_state()->maximum_credential_count_per_rp_and_user, 1u);
+  if (mutable_state()->maximum_credential_count_per_rp_and_user > 1) {
     options.supports_restoring_credentials = true;
     options_updated = true;
   }
@@ -1474,7 +1474,7 @@ std::optional<CtapDeviceResponseCode> VirtualCtap2Device::OnMakeCredential(
         {rp_id_hash, request.user.id});
     if (it != mutable_state()->resident_registrations.end()) {
       while (it->second.size() >=
-             config_.maximum_credential_count_per_rp_and_user) {
+             mutable_state()->maximum_credential_count_per_rp_and_user) {
         evicted_ids.push_back(std::move(it->second.front().first));
         it->second.erase(it->second.begin());
       }

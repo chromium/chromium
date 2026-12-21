@@ -251,6 +251,12 @@ class COMPONENT_EXPORT(DEVICE_FIDO) VirtualFidoDevice : public FidoDevice {
     // one of the |Inject*| functions below.
     bool default_backup_state = false;
 
+    // Maximum number of resident credentials stored per (RP ID, user handle)
+    // tuple. When exceeded during MakeCredential, the oldest credential is
+    // evicted; InjectResidentKey returns false when already at the limit. Must
+    // be at least 1.
+    size_t maximum_credential_count_per_rp_and_user = 1;
+
     // Number of PIN retries remaining.
     int pin_retries = kMaxPinRetries;
     // The number of failed PIN attempts since the token was "inserted".
@@ -396,9 +402,10 @@ class COMPONENT_EXPORT(DEVICE_FIDO) VirtualFidoDevice : public FidoDevice {
                             const std::string& relying_party_id);
 
     // Adds a resident credential with the specified values.
-    // Returns false if there already exists a resident credential for the same
-    // (RP ID, user ID) pair, or for the same credential ID. Otherwise returns
-    // true.
+    // Returns false if the (RP ID, user ID) pair already has at least
+    // `maximum_credential_count_per_rp_and_user` resident credentials, or if
+    // a credential with the same credential ID already exists. Otherwise
+    // returns true.
     bool InjectResidentKey(base::span<const uint8_t> credential_id,
                            device::PublicKeyCredentialRpEntity rp,
                            device::PublicKeyCredentialUserEntity user,
