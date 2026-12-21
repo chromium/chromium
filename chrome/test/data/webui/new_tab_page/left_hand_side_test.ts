@@ -129,7 +129,12 @@ suite('NewTabPageLeftHandSideTest', () => {
     assertHostWidth(261);
     assertTrue(!!getGhostLoader());
     assertTrue(isGhostLoaderVisible());
-    assertTrue(iframe.hidden);
+    assertFalse(iframe.hidden);
+    assertFalse(leftHandSide.hasAttribute('is-expanded-ready_'));
+    assertTrue(iframe.inert);
+    assertEquals('visible', getComputedStyle(iframe).visibility);
+    assertEquals('0', getComputedStyle(iframe).opacity);
+    assertEquals('none', getComputedStyle(iframe).pointerEvents);
   });
 
   test('updates expanded width and ready state on NTP_LHS_READY', async () => {
@@ -146,7 +151,9 @@ suite('NewTabPageLeftHandSideTest', () => {
     assertTrue(!!iframe);
     assertEquals('320px', iframe.style.width);
     assertHostWidth(320);
-    assertFalse(iframe.hidden);
+    assertTrue(leftHandSide.hasAttribute('is-expanded-ready_'));
+    assertFalse(iframe.inert);
+    assertEquals('1', getComputedStyle(iframe).opacity);
   });
 
   test('falls back to default width on invalid or missing width', async () => {
@@ -172,7 +179,8 @@ suite('NewTabPageLeftHandSideTest', () => {
 
       assertEquals('261px', iframe.style.width);
       assertHostWidth(261);
-      assertFalse(iframe.hidden);
+      assertFalse(iframe.inert);
+      assertEquals('1', getComputedStyle(iframe).opacity);
     }
   });
 
@@ -202,7 +210,9 @@ suite('NewTabPageLeftHandSideTest', () => {
     const iframe = getExpandedIframe();
     assertTrue(!!iframe);
     assertEquals('261px', iframe.style.width);
-    assertTrue(iframe.hidden);
+    assertFalse(leftHandSide.hasAttribute('is-expanded-ready_'));
+    assertTrue(iframe.inert);
+    assertEquals('0', getComputedStyle(iframe).opacity);
   });
 
   test(
@@ -236,16 +246,17 @@ suite('NewTabPageLeftHandSideTest', () => {
     postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 320});
     folded.click();
     await microtasksFinished();
-    assertFalse(expanded.hidden);
     assertFalse(expanded.inert);
+    assertEquals('1', getComputedStyle(expanded).opacity);
     assertTrue(folded.inert);
     assertHostWidth(320);
 
     postLhsMessage({type: NtpLhsMessageType.NTP_LHS_CLOSE});
     await microtasksFinished();
     assertEquals(expanded, getExpandedIframe());
-    assertFalse(expanded.hidden);
     assertTrue(expanded.inert);
+    assertEquals('hidden', getComputedStyle(expanded).visibility);
+    assertEquals('0', getComputedStyle(expanded).opacity);
     assertFalse(folded.inert);
     assertHostWidth(collapsedWidth);
   });
@@ -262,15 +273,17 @@ suite('NewTabPageLeftHandSideTest', () => {
     assertEquals(1, windowProxy.getCallCount('ensureLazyLoaded'));
     const initialExpanded = getExpandedIframe();
     assertTrue(!!initialExpanded);
-    assertTrue(initialExpanded.hidden);
+    assertFalse(initialExpanded.hidden);
+    assertTrue(initialExpanded.inert);
+    assertEquals('0', getComputedStyle(initialExpanded).opacity);
     assertEquals('hidden', getComputedStyle(folded).visibility);
     assertTrue(isGhostLoaderVisible());
     assertHostWidth(261);
 
     postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 320});
     await microtasksFinished();
-    assertFalse(initialExpanded.hidden);
     assertFalse(initialExpanded.inert);
+    assertEquals('1', getComputedStyle(initialExpanded).opacity);
     assertTrue(folded.inert);
     assertFalse(isGhostLoaderVisible());
     assertHostWidth(320);
@@ -278,8 +291,8 @@ suite('NewTabPageLeftHandSideTest', () => {
     postLhsMessage({type: NtpLhsMessageType.NTP_LHS_CLOSE});
     await microtasksFinished();
     assertEquals(initialExpanded, getExpandedIframe());
-    assertFalse(initialExpanded.hidden);
     assertTrue(initialExpanded.inert);
+    assertEquals('hidden', getComputedStyle(initialExpanded).visibility);
     assertFalse(folded.inert);
     assertFalse(isGhostLoaderVisible());
     assertHostWidth(collapsedWidth);
@@ -287,8 +300,8 @@ suite('NewTabPageLeftHandSideTest', () => {
     await expandLeftHandSide();
     assertEquals(1, windowProxy.getCallCount('ensureLazyLoaded'));
     assertEquals(initialExpanded, getExpandedIframe());
-    assertFalse(initialExpanded.hidden);
     assertFalse(initialExpanded.inert);
+    assertEquals('1', getComputedStyle(initialExpanded).opacity);
     assertTrue(folded.inert);
     assertFalse(isGhostLoaderVisible());
     assertHostWidth(320);
@@ -306,14 +319,15 @@ suite('NewTabPageLeftHandSideTest', () => {
     assertEquals(1, windowProxy.getCallCount('ensureLazyLoaded'));
     const expanded = getExpandedIframe();
     assertTrue(!!expanded);
-    assertTrue(expanded.hidden);
+    assertTrue(expanded.inert);
+    assertEquals('0', getComputedStyle(expanded).opacity);
     assertEquals('hidden', getComputedStyle(folded).visibility);
     assertTrue(isGhostLoaderVisible());
 
     postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY});
     await microtasksFinished();
-    assertFalse(expanded.hidden);
     assertFalse(expanded.inert);
+    assertEquals('1', getComputedStyle(expanded).opacity);
     assertTrue(folded.inert);
     assertFalse(isGhostLoaderVisible());
   });
@@ -327,24 +341,31 @@ suite('NewTabPageLeftHandSideTest', () => {
       const collapsedWidth = folded.offsetWidth;
 
       // Hovering or focusing the folded rail preloads the expanded iframe
-      // while keeping the rail folded.
+      // while keeping the rail folded. The iframe stays rendered
+      // (visibility: visible, not hidden) at opacity 0 while loading so Chrome
+      // does not background or throttle the OOPIF renderer.
       folded.dispatchEvent(new Event(eventName));
       await microtasksFinished();
       assertEquals(1, windowProxy.getCallCount('ensureLazyLoaded'));
       const preloaded = getExpandedIframe();
       assertTrue(!!preloaded);
-      assertTrue(preloaded.hidden);
+      assertFalse(preloaded.hidden);
+      assertTrue(preloaded.inert);
+      assertEquals('visible', getComputedStyle(preloaded).visibility);
+      assertEquals('0', getComputedStyle(preloaded).opacity);
+      assertEquals('none', getComputedStyle(preloaded).pointerEvents);
       assertFalse(folded.inert);
       assertHostWidth(collapsedWidth);
 
       // Receiving NTP_LHS_READY while preloaded marks the iframe ready and
-      // updates its width, but keeps it visually hidden and inert until
-      // clicked.
+      // updates its width, then hides it (visibility: hidden) so Chrome can
+      // background the idle OOPIF until clicked.
       postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 320});
       await microtasksFinished();
       assertEquals('320px', preloaded.style.width);
-      assertFalse(preloaded.hidden);
       assertTrue(preloaded.inert);
+      assertEquals('hidden', getComputedStyle(preloaded).visibility);
+      assertEquals('0', getComputedStyle(preloaded).opacity);
       assertFalse(folded.inert);
       assertHostWidth(collapsedWidth);
 
@@ -352,8 +373,9 @@ suite('NewTabPageLeftHandSideTest', () => {
       // iframe is already ready.
       folded.click();
       await microtasksFinished();
-      assertFalse(preloaded.hidden);
       assertFalse(preloaded.inert);
+      assertEquals('visible', getComputedStyle(preloaded).visibility);
+      assertEquals('1', getComputedStyle(preloaded).opacity);
       assertTrue(folded.inert);
       assertHostWidth(320);
     });
@@ -642,14 +664,15 @@ suite('NewTabPageLeftHandSideTest', () => {
         assertEquals(1, windowProxy.getCallCount('ensureLazyLoaded'));
         const expanded = getExpandedIframe();
         assertTrue(!!expanded);
-        assertTrue(expanded.hidden);
+        assertTrue(expanded.inert);
+        assertEquals('0', getComputedStyle(expanded).opacity);
         assertEquals('hidden', getComputedStyle(folded).visibility);
         assertTrue(isGhostLoaderVisible());
 
         postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 320});
         await microtasksFinished();
-        assertFalse(expanded.hidden);
         assertFalse(expanded.inert);
+        assertEquals('1', getComputedStyle(expanded).opacity);
         assertTrue(folded.inert);
         assertFalse(isGhostLoaderVisible());
         assertHostWidth(320);
@@ -744,7 +767,10 @@ suite('NewTabPageLeftHandSideTest', () => {
         await expandLeftHandSide();
         const expanded = getExpandedIframe();
         assertTrue(!!expanded);
-        assertTrue(expanded.hidden);
+        assertFalse(expanded.hidden);
+        assertTrue(expanded.inert);
+        assertEquals('visible', getComputedStyle(expanded).visibility);
+        assertEquals('0', getComputedStyle(expanded).opacity);
         assertEquals('hidden', getComputedStyle(folded).visibility);
         const ghostLoader = getGhostLoader();
         assertTrue(!!ghostLoader);
@@ -795,8 +821,8 @@ suite('NewTabPageLeftHandSideTest', () => {
 
         postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 320});
         await microtasksFinished();
-        assertFalse(expanded.hidden);
         assertFalse(expanded.inert);
+        assertEquals('1', getComputedStyle(expanded).opacity);
         assertTrue(folded.inert);
         assertFalse(isGhostLoaderVisible());
         assertHostWidth(320);
@@ -854,14 +880,17 @@ suite('NewTabPageLeftHandSideTest', () => {
         assertHostWidth(collapsedWidth);
         const expanded = getExpandedIframe();
         assertTrue(!!expanded);
-        assertTrue(expanded.hidden);
+        assertTrue(expanded.inert);
+        assertEquals('visible', getComputedStyle(expanded).visibility);
+        assertEquals('0', getComputedStyle(expanded).opacity);
 
         // If the embedded page loads after the user closed the rail, the rail
-        // stays folded.
+        // stays folded and the iframe transitions to visibility: hidden.
         postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 320});
         await microtasksFinished();
-        assertFalse(expanded.hidden);
         assertTrue(expanded.inert);
+        assertEquals('hidden', getComputedStyle(expanded).visibility);
+        assertEquals('0', getComputedStyle(expanded).opacity);
         assertFalse(folded.inert);
         assertHostWidth(collapsedWidth);
       });
@@ -919,7 +948,9 @@ suite('NewTabPageLeftHandSideTest', () => {
     assertTrue(isErrorViewVisible());
     const expanded = getExpandedIframe();
     assertTrue(!!expanded);
-    assertTrue(expanded.hidden);
+    assertTrue(expanded.inert);
+    assertEquals('visible', getComputedStyle(expanded).visibility);
+    assertEquals('0', getComputedStyle(expanded).opacity);
     assertEquals(
         1,
         metrics.count(
@@ -953,7 +984,8 @@ suite('NewTabPageLeftHandSideTest', () => {
         assertFalse(isGhostLoaderVisible());
         const expanded = getExpandedIframe();
         assertTrue(!!expanded);
-        assertFalse(expanded.hidden);
+        assertFalse(expanded.inert);
+        assertEquals('1', getComputedStyle(expanded).opacity);
         assertEquals(
             1,
             metrics.count(
@@ -991,8 +1023,8 @@ suite('NewTabPageLeftHandSideTest', () => {
     assertEquals(7, windowProxy.getArgs('clearTimeout')[0]);
     const expanded = getExpandedIframe();
     assertTrue(!!expanded);
-    assertFalse(expanded.hidden);
     assertFalse(expanded.inert);
+    assertEquals('1', getComputedStyle(expanded).opacity);
     assertFalse(!!getErrorView());
   });
 
@@ -1065,7 +1097,9 @@ suite('NewTabPageLeftHandSideTest', () => {
         const newIframe = getExpandedIframe();
         assertTrue(!!newIframe);
         assertNotEquals(oldIframe, newIframe);
-        assertTrue(newIframe.hidden);
+        assertFalse(leftHandSide.hasAttribute('is-expanded-ready_'));
+        assertTrue(newIframe.inert);
+        assertEquals('0', getComputedStyle(newIframe).opacity);
       });
 
   test('reloads expanded iframe on retry when back online', async () => {
@@ -1105,8 +1139,8 @@ suite('NewTabPageLeftHandSideTest', () => {
 
     postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 320});
     await microtasksFinished();
-    assertFalse(newIframe.hidden);
     assertFalse(newIframe.inert);
+    assertEquals('1', getComputedStyle(newIframe).opacity);
     assertFalse(isGhostLoaderVisible());
     assertHostWidth(320);
   });
@@ -1145,8 +1179,8 @@ suite('NewTabPageLeftHandSideTest', () => {
 
     postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 320});
     await microtasksFinished();
-    assertFalse(newIframe.hidden);
     assertFalse(newIframe.inert);
+    assertEquals('1', getComputedStyle(newIframe).opacity);
   });
 
   test('stays on error view when retrying while offline', async () => {
@@ -1286,8 +1320,8 @@ suite('NewTabPageLeftHandSideTest', () => {
 
         postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 320});
         await microtasksFinished();
-        assertFalse(expanded.hidden);
         assertFalse(expanded.inert);
+        assertEquals('1', getComputedStyle(expanded).opacity);
         assertEquals(0, metrics.count('NewTabPage.ThreadsRail.LoadError'));
       });
 
@@ -1313,9 +1347,9 @@ suite('NewTabPageLeftHandSideTest', () => {
         await microtasksFinished();
         assertTrue(isErrorViewVisible());
         assertFalse(getErrorView()!.inert);
-        assertFalse(oldIframe.hidden);
         assertTrue(oldIframe.inert);
         assertEquals('hidden', getComputedStyle(oldIframe).visibility);
+        assertEquals('0', getComputedStyle(oldIframe).opacity);
         assertEquals(
             1,
             metrics.count('NewTabPage.ThreadsRail.ExpandedIframeLoaded', true));
@@ -1333,9 +1367,9 @@ suite('NewTabPageLeftHandSideTest', () => {
         assertFalse(!!getErrorView());
         assertFalse(isGhostLoaderVisible());
         assertEquals(oldIframe, getExpandedIframe());
-        assertFalse(oldIframe.hidden);
         assertFalse(oldIframe.inert);
         assertEquals('visible', getComputedStyle(oldIframe).visibility);
+        assertEquals('1', getComputedStyle(oldIframe).opacity);
         assertHostWidth(320);
         assertEquals(
             1, metrics.count('NewTabPage.ThreadsRail.ExpandedShown', true));
@@ -1414,10 +1448,20 @@ suite('NewTabPageLeftHandSideTest', () => {
     const folded = leftHandSide.$.folded;
     folded.dispatchEvent(new Event('pointerenter'));
     await microtasksFinished();
+
+    const expanded = getExpandedIframe()!;
+    // While preloading, the iframe remains rendered (visibility: visible, not
+    // display: none) so Chrome does not background or throttle its OOPIF, while
+    // staying invisible and non-interactive.
+    assertFalse(expanded.hidden);
+    assertTrue(expanded.inert);
+    assertEquals('visible', getComputedStyle(expanded).visibility);
+    assertEquals('0', getComputedStyle(expanded).opacity);
+    assertEquals('none', getComputedStyle(expanded).pointerEvents);
+
     postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 261});
     await microtasksFinished();
 
-    const expanded = getExpandedIframe()!;
     // setup() sets --cr-animations-disabled: 1, disabling transitions.
     assertEquals('0s', getComputedStyle(leftHandSide).transitionDuration);
     assertEquals('0s', getComputedStyle(folded).transitionDuration);

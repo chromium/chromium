@@ -184,7 +184,10 @@ export class LeftHandSideElement extends CrLitElement {
         type: Boolean,
         reflect: true,
       },
-      isExpandedReady_: {type: Boolean},
+      isExpandedReady_: {
+        type: Boolean,
+        reflect: true,
+      },
       loadError_: {type: Boolean},
       preloadStartTime_: {type: Number},
       suppressFoldedPointerHover_: {

@@ -57,8 +57,7 @@ ${this.isExpanded_ && this.loadError_ ? html`
 ${this.preloadStartTime_ !== null ? html`
   <ntp-iframe id="expanded" allow="clipboard-write; unbounded-element"
       .a11yLabel="${this.lhsLabel_}" style="width: ${this.expandedWidth_}px;"
-      src="${this.expandedLhsUrl_}" ?hidden="${!this.isExpandedReady_}"
-      ?inert="${this.view_ !== LhsView.EXPANDED}">
+      src="${this.expandedLhsUrl_}" ?inert="${this.view_ !== LhsView.EXPANDED}">
   </ntp-iframe>
 ` : ''}
 <!--_html_template_end_-->`;

@@ -59,6 +59,15 @@
   color-scheme: light;
 }
 
+/* Keep the preloading iframe rendered in the viewport so Chrome does not
+ * background/throttle its OOPIF renderer while loading. Stays invisible and
+ * non-interactive via opacity: 0, pointer-events: none, and inert. Once ready,
+ * reverts to visibility: hidden while folded so Chrome can background the idle
+ * OOPIF instead of treating it as actively rendered indefinitely. */
+:host(:not([is-expanded-ready_])) #expanded {
+  visibility: visible;
+}
+
 :host([is-dark]) #expanded {
   color-scheme: dark;
 }
@@ -94,12 +103,6 @@
 ntp-lhs-error-view,
 ntp-lhs-ghost-loader {
   height: 100%;
-}
-
-@starting-style {
-  :host([view_=expanded]) #expanded {
-    opacity: 0;
-  }
 }
 
 /* cr_shared_vars.css only defines --cr-animations-disabled: 1 under
