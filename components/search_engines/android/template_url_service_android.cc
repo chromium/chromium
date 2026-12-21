@@ -222,7 +222,7 @@ void TemplateUrlServiceAndroid::OnTemplateURLServiceChanged() {
 ScopedJavaLocalRef<jstring> TemplateUrlServiceAndroid::GetUrlForSearchQuery(
     JNIEnv* env,
     JavaRef<jstring> jquery,
-    JavaRef<jobjectArray> jsearch_params) {
+    JavaRef<JArray<jstring>> jsearch_params) {
   const TemplateURL* default_provider =
       template_url_service_->GetDefaultSearchProvider();
 

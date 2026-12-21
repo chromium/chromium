@@ -69,8 +69,8 @@ FakeModalDialogManagerBridge::GetMessageParagraphs() {
   auto java_paragraphs =
       Java_FakeModalDialogManager_getMessageParagraphs(env, j_fake_manager_);
   auto paragraphs = std::vector<std::u16string>();
-  base::android::AppendJavaStringArrayToStringVector(env, java_paragraphs,
-                                                     &paragraphs);
+  base::android::AppendJavaStringArrayToStringVector(
+      env, java_paragraphs.As<JArray<jstring>>(), &paragraphs);
   return paragraphs;
 }
 
@@ -85,7 +85,8 @@ std::vector<std::u16string> FakeModalDialogManagerBridge::GetMenuItemTexts() {
   auto java_texts =
       Java_FakeModalDialogManager_getMenuItemTexts(env, j_fake_manager_);
   auto texts = std::vector<std::u16string>();
-  base::android::AppendJavaStringArrayToStringVector(env, java_texts, &texts);
+  base::android::AppendJavaStringArrayToStringVector(
+      env, java_texts.As<JArray<jstring>>(), &texts);
   return texts;
 }
 

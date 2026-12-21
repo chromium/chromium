@@ -135,7 +135,7 @@ void UsageStatsBridge::DeleteEventsInRange(JNIEnv* j_env,
 
 void UsageStatsBridge::DeleteEventsWithMatchingDomains(
     JNIEnv* j_env,
-    JavaRef<jobjectArray> j_domains,
+    JavaRef<JArray<jstring>> j_domains,
     JavaRef<jobject> j_callback) {
   std::vector<std::string> domains;
   AppendJavaStringArrayToStringVector(j_env, j_domains, &domains);
@@ -158,7 +158,7 @@ void UsageStatsBridge::GetAllSuspensions(JNIEnv* j_env,
 }
 
 void UsageStatsBridge::SetSuspensions(JNIEnv* j_env,
-                                      JavaRef<jobjectArray> j_domains,
+                                      JavaRef<JArray<jstring>> j_domains,
                                       JavaRef<jobject> j_callback) {
   std::vector<std::string> domains;
   AppendJavaStringArrayToStringVector(j_env, j_domains, &domains);
@@ -180,8 +180,8 @@ void UsageStatsBridge::GetAllTokenMappings(JNIEnv* j_env,
 }
 
 void UsageStatsBridge::SetTokenMappings(JNIEnv* j_env,
-                                        JavaRef<jobjectArray> j_tokens,
-                                        JavaRef<jobjectArray> j_fqdns,
+                                        JavaRef<JArray<jstring>> j_tokens,
+                                        JavaRef<JArray<jstring>> j_fqdns,
                                         JavaRef<jobject> j_callback) {
   ScopedJavaGlobalRef<JCallback<JBoolean>> callback(j_callback);
 

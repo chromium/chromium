@@ -32,7 +32,7 @@ class PaintPreviewTestService : public PaintPreviewBaseService {
       int32_t j_width,
       int32_t j_height,
       jni_zero::JavaRef<jintArray> j_link_rects,
-      jni_zero::JavaRef<jobjectArray> j_link_urls,
+      jni_zero::JavaRef<JArray<jstring>> j_link_urls,
       jni_zero::JavaRef<jintArray> j_child_rects);
 
   bool SerializeFrames(JNIEnv* env,

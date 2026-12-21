@@ -24,7 +24,7 @@ namespace android {
 static jni_zero::ScopedJavaLocalRef<jstring>
 JNI_ErrorMessageUtil_GetNotSupportedErrorMessage(
     JNIEnv* env,
-    jni_zero::JavaRef<jobjectArray> jmethods) {
+    jni_zero::JavaRef<JArray<jstring>> jmethods) {
   std::vector<std::string> method_vector;
   base::android::AppendJavaStringArrayToStringVector(env, jmethods,
                                                      &method_vector);

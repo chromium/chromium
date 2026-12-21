@@ -69,7 +69,7 @@ class UI_ANDROID_EXPORT EventForwarder {
                    float y,
                    float screen_x,
                    float screen_y,
-                   jni_zero::JavaRef<jobjectArray> j_mimeTypes,
+                   jni_zero::JavaRef<JArray<jstring>> j_mimeTypes,
                    bool has_files,
                    jni_zero::JavaRef<jobjectArray> j_filenames,
                    jni_zero::JavaRef<jstring> j_text,

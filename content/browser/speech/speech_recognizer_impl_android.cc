@@ -132,7 +132,7 @@ class SpeechRecognizerImplAndroid::UiPeer {
   }
 
   void OnRecognitionResults(JNIEnv* env,
-                            JavaRef<jobjectArray> strings,
+                            JavaRef<JArray<jstring>> strings,
                             JavaRef<jfloatArray> floats,
                             bool provisional) {
     CHECK_CURRENTLY_ON(BrowserThread::UI);

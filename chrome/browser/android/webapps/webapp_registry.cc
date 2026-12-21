@@ -35,8 +35,8 @@ void WebappRegistry::ClearWebappHistoryForUrls(
 std::vector<std::string> WebappRegistry::GetOriginsWithWebApk() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  ScopedJavaLocalRef<jobjectArray> java_result =
-      Java_WebappRegistry_getOriginsWithWebApkAsArray(env);
+  ScopedJavaLocalRef<JArray<jstring>> java_result =
+      WebappRegistryJni::getOriginsWithWebApkAsArray(env);
 
   std::vector<std::string> origins;
   base::android::AppendJavaStringArrayToStringVector(env, java_result,
@@ -47,8 +47,8 @@ std::vector<std::string> WebappRegistry::GetOriginsWithWebApk() {
 std::vector<std::string> WebappRegistry::GetOriginsWithInstalledApp() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  ScopedJavaLocalRef<jobjectArray> java_result =
-      Java_WebappRegistry_getOriginsWithInstalledAppAsArray(env);
+  ScopedJavaLocalRef<JArray<jstring>> java_result =
+      WebappRegistryJni::getOriginsWithInstalledAppAsArray(env);
 
   std::vector<std::string> origins;
   base::android::AppendJavaStringArrayToStringVector(env, java_result,

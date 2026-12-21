@@ -46,7 +46,7 @@ class SpellCheckerSessionBridge {
       JNIEnv* env,
       jni_zero::JavaRef<jintArray> offset_array,
       jni_zero::JavaRef<jintArray> length_array,
-      jni_zero::JavaRef<jobjectArray> suggestions_array,
+      jni_zero::JavaRef<JArray<JArray<jstring>>> suggestions_array,
       jni_zero::JavaRef<jintArray> spellcheck_result_decorations,
       jni_zero::JavaRef<jbooleanArray> hide_suggestion_menu_booleans_array);
 

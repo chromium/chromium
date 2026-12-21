@@ -132,7 +132,7 @@ static void JNI_ImeAdapterImpl_AppendSuggestionSpan(
     bool remove_on_finish_composing,
     int32_t underline_color,
     int32_t suggestion_highlight_color,
-    JavaRef<jobjectArray> suggestions,
+    JavaRef<JArray<jstring>> suggestions,
     bool should_hide_suggestion_menu) {
   CHECK_GE(start, 0, base::NotFatalUntil::M159);
   CHECK_GE(end, 0, base::NotFatalUntil::M159);

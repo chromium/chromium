@@ -47,7 +47,7 @@ class TemplateUrlServiceAndroid : public TemplateURLServiceObserver {
   jni_zero::ScopedJavaLocalRef<jstring> GetUrlForSearchQuery(
       JNIEnv* env,
       jni_zero::JavaRef<jstring> jquery,
-      jni_zero::JavaRef<jobjectArray> jsearch_params);
+      jni_zero::JavaRef<JArray<jstring>> jsearch_params);
   jni_zero::ScopedJavaLocalRef<jstring> GetSearchQueryForUrl(
       JNIEnv* env,
       jni_zero::JavaRef<jobject> jurl);

@@ -37,7 +37,7 @@ void WebPaymentsWebDataServiceAndroid::Destroy(JNIEnv* env) {
 void WebPaymentsWebDataServiceAndroid::AddPaymentMethodManifest(
     JNIEnv* env,
     jni_zero::JavaRef<jstring> jmethod_name,
-    jni_zero::JavaRef<jobjectArray> japps_package_names) {
+    jni_zero::JavaRef<JArray<jstring>> japps_package_names) {
   std::vector<std::string> apps_package_names;
   base::android::AppendJavaStringArrayToStringVector(env, japps_package_names,
                                                      &apps_package_names);

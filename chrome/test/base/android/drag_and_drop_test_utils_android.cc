@@ -223,7 +223,7 @@ struct DragAndDropSimulator::PlatformState {
 
     JNIEnv* env = jni_zero::AttachCurrentThread();
 
-    jni_zero::ScopedJavaLocalRef<jobjectArray> j_mime_types;
+    jni_zero::ScopedJavaLocalRef<JArray<jstring>> j_mime_types;
     jni_zero::ScopedJavaLocalRef<jstring> j_text;
     jni_zero::ScopedJavaLocalRef<jstring> j_html;
     jni_zero::ScopedJavaLocalRef<jstring> j_url;

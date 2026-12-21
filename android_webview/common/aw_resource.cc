@@ -19,8 +19,8 @@ namespace AwResource {
 std::vector<std::string> GetConfigKeySystemUuidMapping() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   std::vector<std::string> key_system_uuid_mappings;
-  ScopedJavaLocalRef<jobjectArray> mappings =
-      Java_AwResource_getConfigKeySystemUuidMapping(env);
+  ScopedJavaLocalRef<JArray<jstring>> mappings =
+      AwResourceJni::getConfigKeySystemUuidMapping(env);
   base::android::AppendJavaStringArrayToStringVector(env, mappings,
                                                      &key_system_uuid_mappings);
   return key_system_uuid_mappings;

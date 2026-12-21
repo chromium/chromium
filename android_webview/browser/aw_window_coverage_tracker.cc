@@ -18,7 +18,7 @@ namespace android_webview {
 static void JNI_AwWindowCoverageTracker_UpdateScreenCoverage(
     JNIEnv* env,
     int32_t global_percentage,
-    jni_zero::JavaRef<jobjectArray> jschemes,
+    jni_zero::JavaRef<JArray<jstring>> jschemes,
     jni_zero::JavaRef<jintArray> jscheme_percentages) {
   std::vector<std::string> schemes;
   AppendJavaStringArrayToStringVector(env, jschemes, &schemes);

@@ -35,7 +35,7 @@ class OriginVerifier {
   // if the params are null.
   bool VerifyOrigin(JNIEnv* env,
                     jni_zero::JavaRef<jstring> j_package_name,
-                    jni_zero::JavaRef<jobjectArray> j_fingerprints,
+                    jni_zero::JavaRef<JArray<jstring>> j_fingerprints,
                     jni_zero::JavaRef<jstring> j_origin,
                     jni_zero::JavaRef<jstring> j_relationship,
                     jni_zero::JavaRef<jobject> jweb_contents);

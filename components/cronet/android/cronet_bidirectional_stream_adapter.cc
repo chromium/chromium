@@ -141,12 +141,13 @@ void CronetBidirectionalStreamAdapter::SendRequestHeaders(JNIEnv* env) {
           base::Unretained(this)));
 }
 
-int32_t CronetBidirectionalStreamAdapter::Start(JNIEnv* env,
-                                                JavaRef<jstring> jurl,
-                                                int32_t jpriority,
-                                                JavaRef<jstring> jmethod,
-                                                JavaRef<jobjectArray> jheaders,
-                                                bool jend_of_stream) {
+int32_t CronetBidirectionalStreamAdapter::Start(
+    JNIEnv* env,
+    JavaRef<jstring> jurl,
+    int32_t jpriority,
+    JavaRef<jstring> jmethod,
+    JavaRef<JArray<jstring>> jheaders,
+    bool jend_of_stream) {
   // Prepare request info here to be able to return the error.
   std::unique_ptr<net::BidirectionalStreamRequestInfo> request_info(
       new net::BidirectionalStreamRequestInfo());

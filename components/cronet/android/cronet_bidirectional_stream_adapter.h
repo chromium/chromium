@@ -113,7 +113,7 @@ class CronetBidirectionalStreamAdapter
                 jni_zero::JavaRef<jstring> jurl,
                 int32_t jpriority,
                 jni_zero::JavaRef<jstring> jmethod,
-                jni_zero::JavaRef<jobjectArray> jheaders,
+                jni_zero::JavaRef<JArray<jstring>> jheaders,
                 bool jend_of_stream);
 
   // Sends request headers to server.

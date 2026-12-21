@@ -196,7 +196,7 @@ class BookmarkBridge : public ProfileObserver,
   void SearchBookmarks(JNIEnv* env,
                        jni_zero::JavaRef<jobject> j_list,
                        const std::u16string& query,
-                       jni_zero::JavaRef<jobjectArray> j_tags,
+                       jni_zero::JavaRef<JArray<jstring>> j_tags,
                        int32_t type,
                        int32_t max_results);
   std::vector<const bookmarks::BookmarkNode*> SearchBookmarksImpl(

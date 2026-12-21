@@ -74,8 +74,8 @@ PlatformNotificationContext* GetContext(Profile* profile, const GURL& origin) {
 static void JNI_NotificationSuspender_StoreNotificationResources(
     JNIEnv* env,
     Profile* profile,
-    JavaRef<jobjectArray> j_notification_ids,
-    JavaRef<jobjectArray> j_origins,
+    JavaRef<JArray<jstring>> j_notification_ids,
+    JavaRef<JArray<jstring>> j_origins,
     JavaRef<jobjectArray> j_resources) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
   CHECK(profile, base::NotFatalUntil::M161);

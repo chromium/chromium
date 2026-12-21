@@ -19,7 +19,7 @@ namespace android {
 
 static int32_t JNI_MainRunner_RunMain(
     JNIEnv* env,
-    jni_zero::JavaRef<jobjectArray> command_line) {
+    jni_zero::JavaRef<JArray<jstring>> command_line) {
   // Guards against process being reused.
   // In most cases, running main again will cause problems (static variables,
   // singletons, lazy instances won't be in the same state as a clean run).

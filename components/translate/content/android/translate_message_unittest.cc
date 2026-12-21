@@ -302,7 +302,7 @@ class TranslateMessageTest : public ::testing::Test {
                    expected_items](jni_zero::JavaRef<jobjectArray> actual) {
               std::vector<std::string> actual_vector;
               base::android::AppendJavaStringArrayToStringVector(
-                  env, actual, &actual_vector);
+                  env, actual.As<JArray<jstring>>(), &actual_vector);
               return std::ranges::equal(expected_items, actual_vector,
                                         std::equal_to<>(),
                                         &SecondaryMenuItem::language_code);

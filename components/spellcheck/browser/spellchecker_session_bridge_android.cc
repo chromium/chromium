@@ -96,7 +96,7 @@ void SpellCheckerSessionBridge::ProcessSpellCheckResults(
     JNIEnv* env,
     JavaRef<jintArray> offset_array,
     JavaRef<jintArray> length_array,
-    JavaRef<jobjectArray> suggestions_array,
+    JavaRef<JArray<JArray<jstring>>> suggestions_array,
     JavaRef<jintArray> spellcheck_result_decorations_array,
     JavaRef<jbooleanArray> hide_suggestion_menu_booleans_array) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
@@ -114,9 +114,7 @@ void SpellCheckerSessionBridge::ProcessSpellCheckResults(
 
   std::vector<SpellCheckResult> results;
   for (size_t i = 0; i < offsets.size(); i++) {
-    auto suggestions_for_word_array = jni_zero::AdoptRef(
-        env, static_cast<jobjectArray>(
-                 env->GetObjectArrayElement(suggestions_array.obj(), i)));
+    auto suggestions_for_word_array = suggestions_array.Get(env, i);
     std::vector<std::u16string> suggestions_for_word;
     base::android::AppendJavaStringArrayToStringVector(
         env, suggestions_for_word_array, &suggestions_for_word);

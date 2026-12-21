@@ -349,8 +349,8 @@ MediaDrmBridge::SupportedContainers MediaDrmBridge::GetSupportedContainers(
   ScopedJavaLocalRef<jbyteArray> j_scheme_uuid =
       base::android::ToJavaByteArray(env, scheme_uuid);
 
-  ScopedJavaLocalRef<jobjectArray> j_containers =
-      Java_MediaDrmBridge_getSupportedContainers(
+  ScopedJavaLocalRef<JArray<jstring>> j_containers =
+      MediaDrmBridgeJni::getSupportedContainers(
           env, j_scheme_uuid, static_cast<int>(security_level));
 
   std::vector<std::string> containers;

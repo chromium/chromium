@@ -154,8 +154,8 @@ std::set<GURL> ShortcutHelper::GetOriginsWithInstalledWebApksOrTwas() {
   std::set<GURL> installed_origins;
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  ScopedJavaLocalRef<jobjectArray> j_installed_origins =
-      Java_ShortcutHelper_getOriginsWithInstalledWebApksOrTwas(env);
+  ScopedJavaLocalRef<JArray<jstring>> j_installed_origins =
+      ShortcutHelperJni::getOriginsWithInstalledWebApksOrTwas(env);
 
   if (j_installed_origins) {
     std::vector<std::string> installed_origins_list;

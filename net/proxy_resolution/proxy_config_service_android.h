@@ -47,7 +47,7 @@ class NET_EXPORT ProxyConfigServiceAndroid : public ProxyConfigService {
                                         jni_zero::JavaRef<jstring>,
                                         int32_t,
                                         jni_zero::JavaRef<jstring>,
-                                        jni_zero::JavaRef<jobjectArray>) = 0;
+                                        jni_zero::JavaRef<JArray<jstring>>) = 0;
 
     // Called from Java (on JNI thread) to signal that the proxy settings have
     // changed. New proxy settings are fetched from the system property store.

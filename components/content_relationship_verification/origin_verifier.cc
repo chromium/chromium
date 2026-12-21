@@ -43,7 +43,7 @@ OriginVerifier::~OriginVerifier() = default;
 
 bool OriginVerifier::VerifyOrigin(JNIEnv* env,
                                   JavaRef<jstring> j_package_name,
-                                  JavaRef<jobjectArray> j_fingerprints,
+                                  JavaRef<JArray<jstring>> j_fingerprints,
                                   JavaRef<jstring> j_origin,
                                   JavaRef<jstring> j_relationship,
                                   JavaRef<jobject> jweb_contents) {

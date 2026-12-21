@@ -52,7 +52,7 @@ bool GetDownloadsDirectory(FilePath* result) {
 std::vector<FilePath> GetAllPrivateDownloadsDirectories() {
   std::vector<std::string> dirs;
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  auto jarray = Java_PathUtils_getAllPrivateDownloadsDirectories(env);
+  auto jarray = PathUtilsJni::getAllPrivateDownloadsDirectories(env);
   base::android::AppendJavaStringArrayToStringVector(env, jarray, &dirs);
 
   std::vector<base::FilePath> file_paths;
@@ -65,7 +65,7 @@ std::vector<FilePath> GetAllPrivateDownloadsDirectories() {
 std::vector<FilePath> GetSecondaryStorageDownloadDirectories() {
   std::vector<std::string> dirs;
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  auto jarray = Java_PathUtils_getExternalDownloadVolumesNames(env);
+  auto jarray = PathUtilsJni::getExternalDownloadVolumesNames(env);
   base::android::AppendJavaStringArrayToStringVector(env, jarray, &dirs);
 
   std::vector<base::FilePath> file_paths;

@@ -46,7 +46,7 @@ class WebPaymentsWebDataServiceAndroid {
   void AddPaymentMethodManifest(
       JNIEnv* env,
       jni_zero::JavaRef<jstring> jmethod_name,
-      jni_zero::JavaRef<jobjectArray> japp_package_names);
+      jni_zero::JavaRef<JArray<jstring>> japp_package_names);
 
   // Adds the web app |jmanifest_sections| for |jmethod_name|.
   void AddPaymentWebAppManifest(

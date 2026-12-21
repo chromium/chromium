@@ -909,7 +909,7 @@ bool BookmarkBridge::IsFolderVisible(JNIEnv* env, int64_t id, int32_t type) {
 void BookmarkBridge::SearchBookmarks(JNIEnv* env,
                                      JavaRef<jobject> j_list,
                                      const std::u16string& j_query,
-                                     JavaRef<jobjectArray> j_tags,
+                                     JavaRef<JArray<jstring>> j_tags,
                                      int32_t type,
                                      int32_t max_results) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);

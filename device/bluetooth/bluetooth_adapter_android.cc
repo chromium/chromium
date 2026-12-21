@@ -206,9 +206,9 @@ void BluetoothAdapterAndroid::CreateOrUpdateDeviceOnScan(
         bluetooth_device_wrapper,  // Java Type: bluetoothDeviceWrapper
     JavaRef<jstring> local_name,
     int32_t rssi,
-    JavaRef<jobjectArray> advertised_uuids,  // Java Type: String[]
+    JavaRef<JArray<jstring>> advertised_uuids,
     int32_t tx_power,
-    JavaRef<jobjectArray> service_data_keys,  // Java Type: String[]
+    JavaRef<JArray<jstring>> service_data_keys,
     const std::vector<std::vector<uint8_t>>& service_data_values,
     JavaRef<jintArray> manufacturer_data_keys,  // Java Type: int[]
     const std::vector<std::vector<uint8_t>>& manufacturer_data_values,

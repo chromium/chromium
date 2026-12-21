@@ -212,7 +212,8 @@ TEST(JniArray, ArrayOfStringArrayConversionUTF8) {
       {"a", "f"}, {"a", ""}, {}, {""}, {"今日は"}};
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobjectArray> joa = ToJavaArrayOfStringArray(env, kArrays);
+  ScopedJavaLocalRef<JArray<JArray<jstring>>> joa =
+      ToJavaArrayOfStringArray(env, kArrays);
 
   std::vector<std::vector<std::string>> out;
   Java2dStringArrayTo2dStringVector(env, joa, &out);
@@ -224,7 +225,8 @@ TEST(JniArray, ArrayOfStringArrayConversionUTF16) {
       {u"a", u"f"}, {u"a", u""}, {}, {u""}};
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobjectArray> joa = ToJavaArrayOfStringArray(env, kArrays);
+  ScopedJavaLocalRef<JArray<JArray<jstring>>> joa =
+      ToJavaArrayOfStringArray(env, kArrays);
 
   std::vector<std::vector<std::u16string>> out;
   Java2dStringArrayTo2dStringVector(env, joa, &out);
@@ -416,7 +418,8 @@ TEST(JniArray, JavaArrayOfByteArrayToStringVector) {
 
   // Convert to std::vector<std::string>, check the content.
   std::vector<std::string> vec;
-  JavaArrayOfByteArrayToStringVector(env, array, &vec);
+  JavaArrayOfByteArrayToStringVector(env, array.As<JArray<JArray<int8_t>>>(),
+                                     &vec);
 
   EXPECT_EQ(static_cast<size_t>(kMaxItems), vec.size());
   for (int i = 0; i < kMaxItems; ++i) {
@@ -458,7 +461,8 @@ TEST(JniArray, JavaArrayOfByteArrayToBytesVector) {
 
   // Convert to std::vector<std::vector<uint8_t>>, check the content.
   std::vector<std::vector<uint8_t>> result;
-  JavaArrayOfByteArrayToBytesVector(env, array, &result);
+  JavaArrayOfByteArrayToBytesVector(env, array.As<JArray<JArray<int8_t>>>(),
+                                    &result);
 
   EXPECT_EQ(input_bytes.size(), result.size());
   for (size_t i = 0; i < kMaxItems; ++i) {
@@ -498,7 +502,8 @@ TEST(JniArray, JavaArrayOfStringArrayToVectorOfStringVector) {
   }
 
   std::vector<std::vector<std::u16string>> vec;
-  Java2dStringArrayTo2dStringVector(env, array, &vec);
+  Java2dStringArrayTo2dStringVector(env, array.As<JArray<JArray<jstring>>>(),
+                                    &vec);
 
   ASSERT_EQ(kArrays, vec);
 }
@@ -536,7 +541,8 @@ TEST(JniArray, JavaArrayOfIntArrayToIntVector) {
 
   // Convert to std::vector<std::vector<int>>, check the content.
   std::vector<std::vector<int>> out;
-  JavaArrayOfIntArrayToIntVector(env, array, &out);
+  JavaArrayOfIntArrayToIntVector(env, array.As<JArray<JArray<int32_t>>>(),
+                                 &out);
 
   EXPECT_EQ(kNumItems, out.size());
   EXPECT_EQ(kInts0.size(), out[0].size());

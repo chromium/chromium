@@ -432,7 +432,7 @@ class ProxyConfigServiceAndroid::Delegate
         JavaRef<jstring> jhost,
         int32_t jport,
         JavaRef<jstring> jpac_url,
-        JavaRef<jobjectArray> jexclusion_list) override {
+        JavaRef<JArray<jstring>> jexclusion_list) override {
       std::string host = ConvertJavaStringToUTF8(env, jhost);
       std::string pac_url;
       if (jpac_url)

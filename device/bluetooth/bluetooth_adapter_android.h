@@ -104,9 +104,9 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothAdapterAndroid final
           bluetooth_device_wrapper,  // Java Type: bluetoothDeviceWrapper
       jni_zero::JavaRef<jstring> local_name,
       int32_t rssi,
-      jni_zero::JavaRef<jobjectArray> advertised_uuids,  // Java Type: String[]
+      jni_zero::JavaRef<JArray<jstring>> advertised_uuids,
       int32_t tx_power,
-      jni_zero::JavaRef<jobjectArray> service_data_keys,  // Java Type: String[]
+      jni_zero::JavaRef<JArray<jstring>> service_data_keys,
       const std::vector<std::vector<uint8_t>>& service_data_values,
       jni_zero::JavaRef<jintArray> manufacturer_data_keys,  // Java Type: int[]
       const std::vector<std::vector<uint8_t>>& manufacturer_data_values,

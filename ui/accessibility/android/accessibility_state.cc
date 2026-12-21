@@ -127,7 +127,7 @@ std::vector<std::string> AccessibilityState::GetAccessibilityServiceIds() {
   JNIEnv* const env = jni_zero::AttachCurrentThread();
   std::vector<std::string> service_ids;
   base::android::AppendJavaStringArrayToStringVector(
-      env, Java_AccessibilityState_getAccessibilityServiceIds(env),
+      env, AccessibilityStateJni::getAccessibilityServiceIds(env),
       &service_ids);
   return service_ids;
 }

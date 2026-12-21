@@ -133,7 +133,7 @@ PaintPreviewTestService::CreateSingleSkp(JNIEnv* env,
                                          int32_t j_width,
                                          int32_t j_height,
                                          JavaRef<jintArray> j_link_rects,
-                                         JavaRef<jobjectArray> j_link_urls,
+                                         JavaRef<JArray<jstring>> j_link_urls,
                                          JavaRef<jintArray> j_child_rects) {
   const int id = static_cast<int>(j_id);
   uint32_t width = static_cast<uint32_t>(j_width);

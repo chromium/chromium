@@ -37,8 +37,8 @@ std::vector<std::string> GetOfflinePageInfoJava(
           env, base::android::ToJavaIntArray(env, requested_fields), url,
           web_contents->GetJavaWebContents());
   std::vector<std::string> resource_strings;
-  base::android::AppendJavaStringArrayToStringVector(env, java_result,
-                                                     &resource_strings);
+  base::android::AppendJavaStringArrayToStringVector(
+      env, java_result.As<JArray<jstring>>(), &resource_strings);
   return resource_strings;
 }
 
