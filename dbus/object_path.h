@@ -42,7 +42,6 @@ class CHROME_DBUS_EXPORT ObjectPath {
   // Permit testing for equality, required for mocks to work and useful for
   // observers.
   bool operator==(const ObjectPath&) const;
-  bool operator!=(const ObjectPath&) const;
 
  private:
   std::string value_;

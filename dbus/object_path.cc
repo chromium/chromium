@@ -18,13 +18,7 @@ bool ObjectPath::operator<(const ObjectPath& that) const {
   return value_ < that.value_;
 }
 
-bool ObjectPath::operator==(const ObjectPath& that) const {
-  return value_ == that.value_;
-}
-
-bool ObjectPath::operator!=(const ObjectPath& that) const {
-  return value_ != that.value_;
-}
+bool ObjectPath::operator==(const ObjectPath& that) const = default;
 
 void PrintTo(const ObjectPath& path, std::ostream* out) {
   *out << path.value();
