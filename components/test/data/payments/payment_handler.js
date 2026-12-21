@@ -130,7 +130,7 @@ async function launchAndWaitUntilAppReady(methodNameOverride) {
     request = new PaymentRequest([{supportedMethods: method}], {
       total: {label: 'Total', amount: {currency: 'USD', value: '0.01'}},
     });
-    request.show();
+    responsePromise = request.show();
     request.onpaymentmethodchange = (event) => {
       // The payment app service worker calls changePaymentMethod() when its
       // window client is ready. We leverage this event as a signaling channel

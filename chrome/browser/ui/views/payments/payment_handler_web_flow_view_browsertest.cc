@@ -8,6 +8,7 @@
 
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
+#include "base/strings/strcat.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -42,7 +43,10 @@
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/page_info/page_info.h"
 #include "components/payments/content/payment_request_state.h"
+#include "components/payments/core/error_strings.h"
 #include "components/payments/core/features.h"
+#include "components/payments/core/native_error_strings.h"
+#include "components/payments/core/payment_request_metrics.h"
 #include "components/permissions/permission_request_manager.h"
 #include "components/permissions/request_type.h"
 #include "components/permissions/test/mock_permission_request.h"
@@ -312,6 +316,8 @@ IN_PROC_BROWSER_TEST_F(PaymentHandlerWebFlowViewTest,
 
 IN_PROC_BROWSER_TEST_F(PaymentHandlerWebFlowViewTest,
                        WebModalDialogParentedToPaymentHandlerWidget) {
+  base::HistogramTester histogram_tester;
+
   NavigateTo("/payment_handler.html");
   std::string method_name;
   InstallPaymentApp("a.com", "/payment_handler_sw.js", &method_name);
@@ -372,10 +378,26 @@ IN_PROC_BROWSER_TEST_F(PaymentHandlerWebFlowViewTest,
   ASSERT_NE(nullptr, host);
   EXPECT_EQ(payment_dialog_widget->GetNativeView(), host->GetHostView());
 
-  // Close the payment request dialog and wait for child modal widget teardown.
-  views::test::WidgetDestroyedWaiter waiter(modal_widget);
+  // Close the payment request dialog and wait for child modal and outer dialog
+  // teardown.
+  views::test::WidgetDestroyedWaiter modal_destroyed_waiter(modal_widget);
+  views::test::WidgetDestroyedWaiter dialog_destroyed_waiter(
+      payment_dialog_widget);
   dialog_view()->CloseDialog();
-  waiter.Wait();
+  modal_destroyed_waiter.Wait();
+  dialog_destroyed_waiter.Wait();
+  WaitForAllPaymentRequestsDestroyed();
+
+  content::WebContents* payment_tab = GetActiveWebContents();
+  EXPECT_FALSE(
+      web_modal::WebContentsModalDialogManager::FromWebContents(payment_tab)
+          ->IsDialogActive());
+  EXPECT_TRUE(
+      tabs::TabInterface::GetFromContents(payment_tab)->CanShowModalUI());
+  EXPECT_THAT(content::EvalJs(payment_tab, "responsePromise").ExtractError(),
+              testing::HasSubstr(errors::kUserCancelled));
+  histogram_tester.ExpectUniqueSample("PaymentRequest.Outcome",
+                                      PaymentRequestOutcome::kAbortedByUser, 1);
 }
 
 // Closing a web-modal dialog shown by the payment handler restores focus to the
@@ -435,6 +457,53 @@ IN_PROC_BROWSER_TEST_F(PaymentHandlerWebFlowViewTest,
   views::test::WidgetDestroyedWaiter dialog_waiter(payment_dialog_widget);
   dialog_view()->CloseDialog();
   dialog_waiter.Wait();
+}
+
+// Starting a nested PaymentRequest inside a Payment Handler window is rejected
+// with ALREADY_SHOWING because the outer PaymentRequest already holds the
+// profile-wide display lock, leaving the outer Payment Handler dialog intact.
+IN_PROC_BROWSER_TEST_F(PaymentHandlerWebFlowViewTest,
+                       StartPaymentRequestInsidePaymentHandlerWindow) {
+  content::WebContents* payment_handler_contents = LaunchPaymentHandler();
+  ASSERT_NE(nullptr, payment_handler_contents);
+  ASSERT_TRUE(content::WaitForLoadStop(payment_handler_contents));
+  views::Widget* outer_widget = dialog_view()->GetWidget();
+  ASSERT_NE(nullptr, outer_widget);
+
+  base::HistogramTester histogram_tester;
+  EXPECT_EQ(
+      base::StrCat({"AbortError: ", errors::kAnotherUiShowing}),
+      content::EvalJs(payment_handler_contents,
+                      "new PaymentRequest("
+                      "    [{supportedMethods: window.location.origin}],"
+                      "    {total: {label: 'Total', amount: {currency: 'USD', "
+                      "value: '1.00'}}})"
+                      "  .show().then(r => String(r), e => e.toString());"));
+
+  histogram_tester.ExpectUniqueSample(
+      "PaymentRequest.Outcome", PaymentRequestOutcome::kNotShownAlreadyShowing,
+      1);
+
+  // The outer Payment Handler dialog should remain open.
+  EXPECT_FALSE(outer_widget->IsClosed());
+  EXPECT_TRUE(outer_widget->IsVisible());
+
+  views::test::WidgetDestroyedWaiter outer_destroyed_waiter(outer_widget);
+  outer_widget->Close();
+  outer_destroyed_waiter.Wait();
+  WaitForAllPaymentRequestsDestroyed();
+
+  content::WebContents* payment_tab = GetActiveWebContents();
+  EXPECT_FALSE(
+      web_modal::WebContentsModalDialogManager::FromWebContents(payment_tab)
+          ->IsDialogActive());
+  EXPECT_TRUE(
+      tabs::TabInterface::GetFromContents(payment_tab)->CanShowModalUI());
+  EXPECT_THAT(content::EvalJs(payment_tab, "responsePromise").ExtractError(),
+              testing::HasSubstr(errors::kUserCancelled));
+  histogram_tester.ExpectBucketCount("PaymentRequest.Outcome",
+                                     PaymentRequestOutcome::kAbortedByUser, 1);
+  histogram_tester.ExpectTotalCount("PaymentRequest.Outcome", 2);
 }
 
 IN_PROC_BROWSER_TEST_F(PaymentHandlerWebFlowViewTest,
@@ -848,13 +917,15 @@ IN_PROC_BROWSER_TEST_F(PaymentHandlerWebFlowViewMandatoryUiEnabledTest,
 
 IN_PROC_BROWSER_TEST_F(PaymentHandlerWebFlowViewMandatoryUiEnabledTest,
                        DialogClosedOnErrorAfterUserInteraction) {
+  base::HistogramTester histogram_tester;
+
   NavigateTo("/payment_handler.html");
   std::string method_name;
   InstallPaymentApp("a.com",
                     "/payment_handler_sw_error_after_user_interaction.js",
                     &method_name);
 
-  // Trigger PaymentRequest.
+  // Trigger PaymentRequest and wait until the payment app signals readiness.
   ResetEventWaiterForSequence(
       {DialogEvent::PROCESSING_SPINNER_SHOWN,
        DialogEvent::PROCESSING_SPINNER_HIDDEN, DialogEvent::DIALOG_OPENED,
@@ -870,25 +941,34 @@ IN_PROC_BROWSER_TEST_F(PaymentHandlerWebFlowViewMandatoryUiEnabledTest,
                                                method_name)));
   ASSERT_TRUE(WaitForObservedEvent());
 
-  // Get the payment handler web contents.
-  views::View* top_view = test_api(dialog_view()).view_stack()->top();
-  auto* sheet_controller =
-      test_api(dialog_view()).controller_map()->at(top_view).get();
-  auto* web_flow_controller =
-      static_cast<PaymentHandlerWebFlowViewController*>(sheet_controller);
+  PaymentRequestDialogView* current_dialog_view = dialog_view();
+  ASSERT_NE(nullptr, current_dialog_view);
   content::WebContents* payment_handler_contents =
-      web_flow_controller->web_contents();
-
-  // Expect the dialog to close.
-  ResetEventWaiter(DialogEvent::DIALOG_CLOSED);
+      test_api(current_dialog_view).GetPaymentHandlerWebContents();
+  ASSERT_NE(nullptr, payment_handler_contents);
+  views::Widget* dialog_widget = current_dialog_view->GetWidget();
+  ASSERT_NE(nullptr, dialog_widget);
+  views::test::WidgetDestroyedWaiter destroyed_waiter(dialog_widget);
 
   // Wait for the WebView to finish composition and load.
   content::WaitForCopyableViewInWebContents(payment_handler_contents);
   // Reject the promise with a user interaction.
   content::SimulateMouseClickOrTapElementWithId(payment_handler_contents,
                                                 "reject-button");
+  destroyed_waiter.Wait();
+  WaitForAllPaymentRequestsDestroyed();
 
-  ASSERT_TRUE(WaitForObservedEvent());
+  content::WebContents* payment_tab = GetActiveWebContents();
+  EXPECT_FALSE(
+      web_modal::WebContentsModalDialogManager::FromWebContents(payment_tab)
+          ->IsDialogActive());
+  EXPECT_TRUE(
+      tabs::TabInterface::GetFromContents(payment_tab)->CanShowModalUI());
+  EXPECT_THAT(content::EvalJs(payment_tab, "responsePromise").ExtractError(),
+              testing::HasSubstr(errors::kPaymentEventRejected));
+  histogram_tester.ExpectUniqueSample(
+      "PaymentRequest.Outcome",
+      PaymentRequestOutcome::kAbortedInstrumentDetailsError, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(PaymentHandlerWebFlowViewMandatoryUiEnabledTest,
