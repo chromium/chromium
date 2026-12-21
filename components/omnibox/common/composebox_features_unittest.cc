@@ -89,4 +89,16 @@ TEST(ComposeboxFeaturesTest, ImageFileSizeLimitHelpersDefaultAndFallback) {
   }
 }
 
+TEST(ComposeboxFeaturesTest, TabChipsRequireParam) {
+  {
+    base::test::ScopedFeatureList feature_list(kContextManagementInComposebox);
+    EXPECT_FALSE(IsTabChipsInComposeboxEnabled());
+  }
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kContextManagementInComposebox, {{"enable_tab_chips", "true"}});
+  EXPECT_TRUE(IsTabChipsInComposeboxEnabled());
+}
+
 }  // namespace omnibox

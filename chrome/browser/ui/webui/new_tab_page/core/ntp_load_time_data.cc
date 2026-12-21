@@ -858,7 +858,8 @@ base::DictValue BuildLoadTimeData(Profile* profile,
   dict.Set(
       "tabFaviconChipsToCoinsEnabled",
       base::FeatureList::IsEnabled(omnibox::kContextManagementInComposebox) &&
-          base::FeatureList::IsEnabled(omnibox::kTabFaviconChipsToCoins));
+          base::FeatureList::IsEnabled(omnibox::kTabFaviconChipsToCoins) &&
+          !omnibox::IsTabChipsInComposeboxEnabled());
   dict.Set("searchboxShowComposebox",
            ntp_composebox::IsNtpComposeboxEnabled(profile));
   dict.Set("composeboxContextMenuTooltipsEnabled",

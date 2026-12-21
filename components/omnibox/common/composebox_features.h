@@ -192,6 +192,14 @@ extern const base::FeatureParam<bool>
 // be true.
 bool IsTabStateUnificationInComposeboxEnabled();
 
+// If enabled, tabs added to the composebox show as tab chips instead of favicon
+// coins next to the "+" button, even when kTabFaviconChipsToCoins is enabled.
+extern const base::FeatureParam<bool> kContextManagementInComposeboxTabChips;
+
+// Returns whether tab chips are enabled, which requires the parent feature
+// kContextManagementInComposebox to be enabled and the param to be true.
+bool IsTabChipsInComposeboxEnabled();
+
 }  // namespace omnibox
 
 #endif  // COMPONENTS_OMNIBOX_COMMON_COMPOSEBOX_FEATURES_H_

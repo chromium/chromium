@@ -682,7 +682,8 @@ base::DictValue ContextualTasksUI::GetContextualTasksLoadTimeData(
       "contextManagementInComposeboxEnabled",
       base::FeatureList::IsEnabled(omnibox::kContextManagementInComposebox));
   dict.Set("tabFaviconChipsToCoinsEnabled",
-           base::FeatureList::IsEnabled(omnibox::kTabFaviconChipsToCoins));
+           base::FeatureList::IsEnabled(omnibox::kTabFaviconChipsToCoins) &&
+               !omnibox::IsTabChipsInComposeboxEnabled());
 
   dict.Set(
       "composeboxSource",

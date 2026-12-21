@@ -1377,6 +1377,9 @@ const FeatureEntry::FeatureParam
         {"enable_tab_deselection", "true"},
         {"enable_tabs_header", "false"}};
 
+const FeatureEntry::FeatureParam kContextManagementEnableTabChipsParams[] = {
+    {"enable_tab_chips", "true"}};
+
 // Normal 'Enabled' option is just the flag enabled with param 'realbox closes
 // menu on tab select' enabled by default. 'Disabled' option disables the flag,
 // and thus the context menu and 'realbox closes menu on tab select'.
@@ -1390,7 +1393,9 @@ const FeatureEntry::FeatureVariation
         {"With single tab above tab flyout",
          kContextManagementEnableSingleTabMenuItemParams, nullptr},
         {"With single tab above tab flyout, without Tabs header",
-         kContextManagementSingleTabMenuItemWithoutTabsHeaderParams, nullptr}};
+         kContextManagementSingleTabMenuItemWithoutTabsHeaderParams, nullptr},
+        {"With tab chips instead of favicon coins",
+         kContextManagementEnableTabChipsParams, nullptr}};
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC) || \
     BUILDFLAG(IS_WIN)

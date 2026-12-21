@@ -90,6 +90,11 @@ const base::FeatureParam<bool>
         "enable_tab_state_unification",
         true);
 
+const base::FeatureParam<bool> kContextManagementInComposeboxTabChips(
+    &kContextManagementInComposebox,
+    "enable_tab_chips",
+    false);
+
 const base::FeatureParam<int> kContextMenuAnimationDailyLimit(
     &kContextMenuAnimationLimiting,
     "ContextMenuAnimationDailyLimit",
@@ -142,6 +147,11 @@ bool IsSingleTabMenuItemInComposeboxEnabled() {
 bool IsTabStateUnificationInComposeboxEnabled() {
   return base::FeatureList::IsEnabled(kContextManagementInComposebox) &&
          kContextManagementInComposeboxTabStateUnification.Get();
+}
+
+bool IsTabChipsInComposeboxEnabled() {
+  return base::FeatureList::IsEnabled(kContextManagementInComposebox) &&
+         kContextManagementInComposeboxTabChips.Get();
 }
 
 bool IsComposeboxHeifMimeType(std::string_view mime_type) {

@@ -283,7 +283,8 @@ OmniboxPopupUI::OmniboxPopupUI(content::WebUI* web_ui)
       "tabFaviconChipsToCoinsEnabled",
       base::FeatureList::IsEnabled(omnibox::kContextManagementInComposebox) &&
           base::FeatureList::IsEnabled(omnibox::kContextManagementInOmnibox) &&
-          base::FeatureList::IsEnabled(omnibox::kTabFaviconChipsToCoins));
+          base::FeatureList::IsEnabled(omnibox::kTabFaviconChipsToCoins) &&
+          !omnibox::IsTabChipsInComposeboxEnabled());
   source->AddBoolean("composeboxContextMenuTooltipsEnabled",
                      omnibox::IsContextMenuTooltipsInComposeboxEnabled());
   source->AddBoolean("composeboxPersistentAimButton",

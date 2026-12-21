@@ -425,7 +425,8 @@ OmniboxEverywhereUI::OmniboxEverywhereUI(content::WebUI* web_ui)
       "tabFaviconChipsToCoinsEnabled",
       base::FeatureList::IsEnabled(omnibox::kContextManagementInComposebox) &&
           base::FeatureList::IsEnabled(omnibox::kContextManagementInOmnibox) &&
-          base::FeatureList::IsEnabled(omnibox::kTabFaviconChipsToCoins));
+          base::FeatureList::IsEnabled(omnibox::kTabFaviconChipsToCoins) &&
+          !omnibox::IsTabChipsInComposeboxEnabled());
   source->AddBoolean("composeboxSkillsEnabled",
                      base::FeatureList::IsEnabled(
                          omnibox::kComposeboxSkillsOmniboxEverywhere));
