@@ -1595,6 +1595,63 @@ suite('SpeechController', () => {
         assertTrue(onPlayingFromPosition);
       });
 
+  test(
+      'playFromContentPosition skips disconnected segment marked following',
+      () => {
+        const markerText = '1.';
+        const targetText = 'After the list.';
+        const markerNode = document.createTextNode(markerText);
+        const targetNode = document.createTextNode(targetText);
+        const container = document.createElement('p');
+        container.appendChild(targetNode);
+        document.body.appendChild(container);
+        nodeStore.setDomNode(targetNode, 2);
+        // compareDocumentPosition() sets FOLLOWING arbitrarily for disconnected
+        // nodes, so force it here to keep the test deterministic.
+        targetNode.compareDocumentPosition = () => {
+          return Node.DOCUMENT_POSITION_DISCONNECTED |
+              Node.DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC |
+              Node.DOCUMENT_POSITION_FOLLOWING;
+        };
+
+        const allSegments: Segment[][] = [
+          [{
+            node: ReadAloudNode.create(markerNode),
+            start: 0,
+            length: markerText.length,
+          }],
+          [{
+            node: ReadAloudNode.create(targetNode),
+            start: 0,
+            length: targetText.length,
+          }],
+        ];
+        const allContent = [markerText, targetText];
+        let index = 0;
+        readAloudModel.resetSpeechToBeginning = () => {
+          readAloudModel.methodCalled('resetSpeechToBeginning');
+          index = 0;
+          readAloudModel.setCurrentTextSegments(allSegments[index]!);
+          readAloudModel.setCurrentTextContent(allContent[index]!);
+        };
+        readAloudModel.moveSpeechForward = () => {
+          readAloudModel.methodCalled('moveSpeechForward');
+          index++;
+          readAloudModel.setCurrentTextSegments(allSegments[index] ?? []);
+          readAloudModel.setCurrentTextContent(allContent[index] ?? '');
+        };
+
+        speechController.onSelectionChange({
+          node: targetNode,
+          offset: 0,
+          source: ContentPositionSource.SELECTION,
+        });
+        playWithMockTimer(() => speechController.onPlayPauseToggle(container));
+
+        assertEquals(1, readAloudModel.getCallCount('moveSpeechForward'));
+        assertEquals(targetText, getSpokenText(speech));
+      });
+
   test('clearReadAloudState clears currentContentPosition', async () => {
     const text = 'Clearing state test.';
     setContent(text, readAloudModel);

@@ -1207,9 +1207,12 @@ export class SpeechController {
         return true;
       }
 
-      // Ensure findSegment_ terminates if no match is found.
+      // Ensure findSegment_ terminates if no match is found. Ignore
+      // disconnected nodes (such as injected ordered-list markers), since
+      // compareDocumentPosition() still sets FOLLOWING arbitrarily for them.
       const position = selectedDomNode.compareDocumentPosition(segmentDomNode);
-      return !!(position & Node.DOCUMENT_POSITION_FOLLOWING);
+      return !(position & Node.DOCUMENT_POSITION_DISCONNECTED) &&
+          !!(position & Node.DOCUMENT_POSITION_FOLLOWING);
     });
   }
 

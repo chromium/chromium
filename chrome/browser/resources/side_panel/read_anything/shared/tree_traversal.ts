@@ -16,7 +16,9 @@ export function getReadingModeTextNodes(root: Node): Node[] {
   const listNumbers: ListNumbers = new Map();
   let currentNode;
 
-  while ((currentNode = getNextValidNode(walker, listNumbers))) {
+  while (
+      (currentNode = getNextValidNode(
+           walker, /*includeListMarkers=*/ true, listNumbers))) {
     textNodes.push(currentNode);
   }
   return textNodes;
@@ -32,7 +34,8 @@ export function getNextValidNodeFromPosition(
   if (startNode) {
     walker.currentNode = startNode;
   }
-  return getNextValidNode(walker);
+  // Exclude injected ordered-list markers, which aren't attached to the DOM.
+  return getNextValidNode(walker, /*includeListMarkers=*/ false);
 }
 
 // Creates a TreeWalker configured to skip hidden elements, consistent with
@@ -53,12 +56,14 @@ function createVisibleTreeWalker(root: Node): TreeWalker {
 }
 
 // Gets the next valid node for reading mode using the given TreeWalker.
-// This includes valid marker elements and text nodes.
+// Includes injected ordered-list markers when `includeListMarkers` is true;
+// otherwise returns only DOM text nodes.
 function getNextValidNode(
-    walker: TreeWalker, listNumbers: ListNumbers = new Map()): Node|null {
+    walker: TreeWalker, includeListMarkers: boolean,
+    listNumbers: ListNumbers = new Map()): Node|null {
   let currentNode;
   while (currentNode = walker.nextNode()) {
-    if (currentNode.nodeType === Node.ELEMENT_NODE) {
+    if (includeListMarkers && currentNode.nodeType === Node.ELEMENT_NODE) {
       const marker =
           addNodeForListElement(currentNode as HTMLElement, listNumbers);
       if (marker) {

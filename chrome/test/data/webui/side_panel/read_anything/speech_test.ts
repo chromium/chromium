@@ -4,7 +4,7 @@
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
 import type {AppElement, ContentController, NodeStore, SpeechController} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {ContentType, SelectionController, setInstance, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {ContentPositionSource, ContentType, SelectionController, setInstance, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
 
@@ -261,6 +261,80 @@ suite('Speech', () => {
       // We shouldn't speak fragment2 even though it's in the same node
       // because the selection only covers fragment 3.
       assertEquals(fragment3, getSpokenText(speech));
+    });
+
+    function buildOrderedListDOM(): {ol: HTMLOListElement, target: Text} {
+      app.$.container.replaceChildren();
+      nodeStore.clearDomNodes();
+
+      const ol = document.createElement('ol');
+      nodeStore.setDomNode(ol, 2);
+      for (const [i, itemText] of ['First item.', 'Second item.'].entries()) {
+        const li = document.createElement('li');
+        const text = document.createTextNode(itemText);
+        const baseId = 3 + i * 2;
+        nodeStore.setDomNode(li, baseId);
+        nodeStore.setDomNode(text, baseId + 1);
+        li.appendChild(text);
+        ol.appendChild(li);
+      }
+      app.$.container.appendChild(ol);
+
+      const p = document.createElement('p');
+      const target = document.createTextNode(paragraph2[0]!);
+      nodeStore.setDomNode(p, 7);
+      nodeStore.setDomNode(target, 8);
+      p.appendChild(target);
+      app.$.container.appendChild(p);
+
+      nodeStore.setDomNode(app.$.container, 1);
+      contentController.setState(ContentType.HAS_CONTENT);
+      setInstance(null);
+      speechController.resetForNewContent();
+      speechController.initializeSpeechTree(app.$.container);
+      return {ol, target};
+    }
+
+    test('play from selection after ordered list', () => {
+      const {target} = buildOrderedListDOM();
+      // compareDocumentPosition() sets FOLLOWING arbitrarily for disconnected
+      // marker nodes, so force it here so this test fails without the fix.
+      const originalCompare = target.compareDocumentPosition.bind(target);
+      target.compareDocumentPosition = (other: Node) => {
+        if (!other.isConnected) {
+          return Node.DOCUMENT_POSITION_DISCONNECTED |
+              Node.DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC |
+              Node.DOCUMENT_POSITION_FOLLOWING;
+        }
+        return originalCompare(other);
+      };
+      const range = document.createRange();
+      range.setStart(target, 0);
+      range.setEnd(target, paragraph2[0]!.length);
+      const selection = app.getSelection();
+      assertTrue(!!selection);
+      selection.removeAllRanges();
+      selection.addRange(range);
+
+      const selectionController = SelectionController.getInstance();
+      selectionController.onSelectionChange(selection);
+      speechController.onSelectionChange(
+          selectionController.getCurrentSelectionStart());
+      playFromSelectionWithMockTimer(app);
+
+      assertEquals(paragraph2[0], getSpokenText(speech));
+    });
+
+    test('play from selection starting on ordered list element', () => {
+      const {ol} = buildOrderedListDOM();
+      speechController.onSelectionChange({
+        node: ol,
+        offset: 0,
+        source: ContentPositionSource.SELECTION,
+      });
+      playFromSelectionWithMockTimer(app);
+
+      assertEquals('First item.', getSpokenText(speech));
     });
   });
 
