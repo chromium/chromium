@@ -48,14 +48,16 @@ Decision EvaluateAllowSameOrigin(const url::Origin& source,
 }
 
 Decision EvaluateAllowHttpLocalhost(const GURL& destination) {
-  return net::IsLocalhost(destination) && destination.SchemeIsHTTPOrHTTPS()
+  return destination.is_valid() && net::IsLocalhost(destination) &&
+                 destination.SchemeIsHTTPOrHTTPS()
              ? Decision::kAllowed
              : Decision::kNoDecision;
 }
 
 Decision EvaluateAllowAboutBlank(const GURL& destination) {
-  return destination.IsAboutBlank() ? Decision::kAllowed
-                                    : Decision::kNoDecision;
+  return destination.is_valid() && destination.IsAboutBlank()
+             ? Decision::kAllowed
+             : Decision::kNoDecision;
 }
 
 Decision EvaluateForbidNonLocalhostIpAddress(const GURL& destination) {
@@ -65,16 +67,21 @@ Decision EvaluateForbidNonLocalhostIpAddress(const GURL& destination) {
 }
 
 Decision EvaluateRequireHttpsOrLocalhost(const GURL& destination) {
-  return destination.SchemeIs(url::kHttpsScheme) ||
-                 (net::IsLocalhost(destination) &&
-                  destination.SchemeIs(url::kHttpScheme))
+  if (!destination.is_valid()) {
+    return Decision::kBlocked;
+  }
+  if (destination.SchemeIs(url::kHttpsScheme)) {
+    return Decision::kNoDecision;
+  }
+  return net::IsLocalhost(destination) && destination.SchemeIs(url::kHttpScheme)
              ? Decision::kNoDecision
              : Decision::kBlocked;
 }
 
 Decision EvaluateRequireHttpsOrHttp(const GURL& destination) {
-  return destination.SchemeIsHTTPOrHTTPS() ? Decision::kNoDecision
-                                           : Decision::kBlocked;
+  return destination.is_valid() && destination.SchemeIsHTTPOrHTTPS()
+             ? Decision::kNoDecision
+             : Decision::kBlocked;
 }
 
 // Returns true if the verdict was final and `context` and `callback` were

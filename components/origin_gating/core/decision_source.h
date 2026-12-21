@@ -14,8 +14,8 @@ enum class DecisionSource {
   // Predicate that allows if the origins in question are same-origin with each
   // other. Not supported for `GateableEvent::kPageAction` events.
   kAllowSameOrigin,
-  // Predicate that allows if the destination is a localhost URL with an http or
-  // https scheme.
+  // Predicate that allows if the destination is a valid localhost URL with an
+  // http or https scheme.
   kAllowHttpLocalhost,
   // Predicate that allows if the destination is about:blank.
   kAllowAboutBlank,
@@ -32,11 +32,11 @@ enum class DecisionSource {
   // Predicate that blocks if the destination's host is an IP address, unless
   // it is a loopback/localhost IP address.
   kForbidNonLocalhostIpAddress,
-  // Predicate that blocks if the destination's scheme is not https, unless the
-  // destination is localhost.
+  // Predicate that blocks if the destination is invalid or its scheme is not
+  // https, unless the destination is localhost.
   kRequireHttpsOrLocalhost,
-  // Predicate that blocks if the destination's scheme is neither https nor
-  // http.
+  // Predicate that blocks if the destination is invalid or its scheme is
+  // neither https nor http.
   kRequireHttpsOrHttp,
   // Predicate that evaluates the destination against the task policy
   // configuration and blocks if blocked, otherwise returns kNoDecision.

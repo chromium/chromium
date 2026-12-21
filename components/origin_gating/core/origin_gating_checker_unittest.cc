@@ -598,6 +598,30 @@ TEST_F(OriginGatingCheckerTest,
 }
 
 TEST_F(OriginGatingCheckerTest,
+       BuiltInPredicate_RequireHttpsOrLocalhost_InvalidHttpsUrlBlocked) {
+  auto checker = OriginGatingChecker::CreateForTesting(
+      delegate_.GetWeakPtr(),
+      OriginGatingConfiguration(
+          {{DecisionSource::kRequireHttpsOrLocalhost, GateableEventSet::All()}},
+          OriginGatingConfiguration::CacheScope::kOrigin));
+
+  GURL source("https://example.com");
+  GURL invalid_https("https://example.com:9999999");
+  ASSERT_FALSE(invalid_https.is_valid());
+  ASSERT_TRUE(invalid_https.SchemeIs(url::kHttpsScheme));
+
+  EXPECT_CALL(delegate_, DoesOriginRequireUserConfirmation(_, _, _)).Times(0);
+  EXPECT_CALL(delegate_, OnNoVerdict(_, _, _, _)).Times(0);
+
+  EXPECT_THAT(ComputeGatingDecisionAndVerifyAsynchrony(
+                  *checker, nullptr,
+                  GateableEvent(NavigationResponseEvent{
+                      .source = source, .destination = invalid_https})),
+              GatingDecisionIs(/*is_allowed*/ false,
+                               DecisionSource::kRequireHttpsOrLocalhost));
+}
+
+TEST_F(OriginGatingCheckerTest,
        BuiltInPredicate_RequireHttpsOrHttp_HttpsFallsBack) {
   auto checker = OriginGatingChecker::CreateForTesting(
       delegate_.GetWeakPtr(),
@@ -670,6 +694,30 @@ TEST_F(OriginGatingCheckerTest,
 }
 
 TEST_F(OriginGatingCheckerTest,
+       BuiltInPredicate_RequireHttpsOrHttp_InvalidHttpUrlBlocked) {
+  auto checker = OriginGatingChecker::CreateForTesting(
+      delegate_.GetWeakPtr(),
+      OriginGatingConfiguration(
+          {{DecisionSource::kRequireHttpsOrHttp, GateableEventSet::All()}},
+          OriginGatingConfiguration::CacheScope::kOrigin));
+
+  GURL source("https://example.com");
+  GURL invalid_http("http://example.com:9999999");
+  ASSERT_FALSE(invalid_http.is_valid());
+  ASSERT_TRUE(invalid_http.SchemeIsHTTPOrHTTPS());
+
+  EXPECT_CALL(delegate_, DoesOriginRequireUserConfirmation(_, _, _)).Times(0);
+  EXPECT_CALL(delegate_, OnNoVerdict(_, _, _, _)).Times(0);
+
+  EXPECT_THAT(ComputeGatingDecisionAndVerifyAsynchrony(
+                  *checker, nullptr,
+                  GateableEvent(NavigationResponseEvent{
+                      .source = source, .destination = invalid_http})),
+              GatingDecisionIs(/*is_allowed*/ false,
+                               DecisionSource::kRequireHttpsOrHttp));
+}
+
+TEST_F(OriginGatingCheckerTest,
        BuiltInPredicate_AllowHttpLocalhost_HttpLocalhostAllowed) {
   auto checker = OriginGatingChecker::CreateForTesting(
       delegate_.GetWeakPtr(),
@@ -689,6 +737,34 @@ TEST_F(OriginGatingCheckerTest,
                       .source = source, .destination = destination})),
               GatingDecisionIs(/*is_allowed*/ true,
                                DecisionSource::kAllowHttpLocalhost));
+}
+
+TEST_F(OriginGatingCheckerTest,
+       BuiltInPredicate_AllowHttpLocalhost_InvalidHttpLocalhostFallsBack) {
+  auto checker = OriginGatingChecker::CreateForTesting(
+      delegate_.GetWeakPtr(),
+      OriginGatingConfiguration(
+          {{DecisionSource::kAllowHttpLocalhost, GateableEventSet::All()}},
+          OriginGatingConfiguration::CacheScope::kOrigin));
+
+  GURL source("https://example.com");
+  GURL invalid_localhost("http://localhost:9999999");
+  ASSERT_FALSE(invalid_localhost.is_valid());
+  ASSERT_TRUE(invalid_localhost.SchemeIsHTTPOrHTTPS());
+
+  SetUpDelegateExpectations(
+      GateableEvent(NavigationResponseEvent{.source = source,
+                                            .destination = invalid_localhost}),
+      /*requires_user_confirmation=*/false,
+      /*is_allowed=*/false,
+      /*did_prompt_user=*/false);
+
+  EXPECT_THAT(
+      ComputeGatingDecisionAndVerifyAsynchrony(
+          *checker, nullptr,
+          GateableEvent(NavigationResponseEvent{
+              .source = source, .destination = invalid_localhost})),
+      GatingDecisionIs(/*is_allowed*/ false, DecisionSource::kNoVerdict));
 }
 
 TEST_F(OriginGatingCheckerTest,
