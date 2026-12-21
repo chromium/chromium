@@ -99,6 +99,12 @@ void InsertWindowInContainerAtIndex(WindowAppleScript* window,
                                     int index,
                                     std::optional<base::FilePath> profile_path);
 
+// Closes the window at 0-based `index` within `GetWindowsForContainer()`.
+// Sets `Error::kWrongIndex` if `index` is out of bounds.
+void RemoveWindowFromContainerAtIndex(
+    int index,
+    std::optional<base::FilePath> profile_path);
+
 }  // namespace AppleScript
 
 #endif  // CHROME_BROWSER_UI_COCOA_APPLESCRIPT_WINDOW_APPLESCRIPT_H_

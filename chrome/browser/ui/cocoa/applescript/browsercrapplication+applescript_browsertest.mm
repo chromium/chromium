@@ -5,13 +5,17 @@
 #import <AppKit/AppKit.h>
 #import <Foundation/Foundation.h>
 
+#include <utility>
+
 #import "base/apple/foundation_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
+#import "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
 #import "chrome/browser/ui/cocoa/applescript/bookmark_folder_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/browsercrapplication+applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
+#include "chrome/browser/ui/cocoa/applescript/error_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/profile_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/window_applescript.h"
 #include "chrome/browser/ui/cocoa/test/run_loop_testing.h"
@@ -95,6 +99,27 @@ IN_PROC_BROWSER_TEST_F(BrowserCrApplicationAppleScriptTest,
     }
     count = count - 3;
     EXPECT_EQ(count, [NSApp appleScriptWindows].count);
+  }
+}
+
+// Out-of-bounds removal sets Error::kWrongIndex without throwing or closing
+// existing windows.
+IN_PROC_BROWSER_TEST_F(BrowserCrApplicationAppleScriptTest,
+                       RemoveWindowOutOfBounds) {
+  ASSERT_EQ(1U, [NSApp appleScriptWindows].count);
+
+  NSScriptCommand* fake_script_command = [[NSScriptCommand alloc] init];
+  AppleScript::ScopedCurrentScriptCommand scoped_current_command(
+      fake_script_command);
+
+  constexpr int kOutOfBoundsIndices[] = {-1, 1, 99};
+  for (int index : kOutOfBoundsIndices) {
+    SCOPED_TRACE(index);
+    fake_script_command.scriptErrorNumber = 0;
+    [NSApp removeFromAppleScriptWindowsAtIndex:index];
+    EXPECT_EQ(std::to_underlying(AppleScript::Error::kWrongIndex),
+              fake_script_command.scriptErrorNumber);
+    EXPECT_EQ(1U, [NSApp appleScriptWindows].count);
   }
 }
 

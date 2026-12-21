@@ -21,6 +21,7 @@
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_test_util.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #import "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
 #import "chrome/browser/ui/cocoa/applescript/applescript_test_utils.h"
 #import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
@@ -28,6 +29,7 @@
 #import "chrome/browser/ui/cocoa/applescript/profile_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/tab_applescript.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "chrome/test/base/ui_test_utils.h"
 #include "content/public/test/browser_test.h"
 #include "crypto/hash.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -386,6 +388,59 @@ IN_PROC_BROWSER_TEST_F(WindowAppleScriptTest, InsertWindowAtIndex) {
   EXPECT_NSEQ(window1, windows[0]);
   EXPECT_NSEQ(window2, windows[1]);
   EXPECT_NSEQ(windowA, windows[2]);
+}
+
+// Verify that a raw AppleScript `delete window 1` command invokes
+// `removeFromAppleScriptWindowsAtIndex:` and closes the target window.
+IN_PROC_BROWSER_TEST_F(WindowAppleScriptTest, DeleteWindowScriptCommand) {
+  ASSERT_TRUE(EnsureAppleScriptSuiteLoaded());
+
+  // The existing window will be in the rear, so call it "2".
+  WindowAppleScript* window2 =
+      [[WindowAppleScript alloc] initWithBrowser:browser()];
+  // A newly created window will be in the front, so call it "1".
+  BrowserWindowInterface* second_browser = CreateBrowser(GetProfile());
+  ASSERT_TRUE(second_browser);
+  WindowAppleScript* window1 =
+      [[WindowAppleScript alloc] initWithBrowser:second_browser];
+
+  NSArray<WindowAppleScript*>* windows = GetWindowsForContainer(std::nullopt);
+  ASSERT_EQ(2u, windows.count);
+  EXPECT_NSEQ(window1, windows[0]);
+  EXPECT_NSEQ(window2, windows[1]);
+
+  NSScriptClassDescription* app_class_desc =
+      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+          classDescriptionWithAppleEventCode:cApplication];
+  ASSERT_TRUE(app_class_desc);
+  NSIndexSpecifier* window1_spec = [[NSIndexSpecifier alloc]
+      initWithContainerClassDescription:app_class_desc
+                     containerSpecifier:nil
+                                    key:AppleScript::kWindowsProperty
+                                  index:0];
+  NSAppleEventDescriptor* target_desc = window1_spec.descriptor;
+  ASSERT_TRUE(target_desc);
+
+  NSAppleEventDescriptor* event =
+      [NSAppleEventDescriptor appleEventWithEventClass:kAECoreSuite
+                                               eventID:kAEDelete
+                                      targetDescriptor:nil
+                                              returnID:kAutoGenerateReturnID
+                                         transactionID:kAnyTransactionID];
+  [event setParamDescriptor:target_desc forKeyword:keyDirectObject];
+
+  ui_test_utils::BrowserDestroyedObserver destroyed_observer(second_browser);
+  NSAppleEventDescriptor* reply = DispatchAppleEvent(event);
+  ASSERT_TRUE(reply);
+  NSAppleEventDescriptor* err_desc =
+      [reply paramDescriptorForKeyword:keyErrorNumber];
+  EXPECT_EQ(0, err_desc ? err_desc.int32Value : 0);
+
+  windows = GetWindowsForContainer(std::nullopt);
+  ASSERT_EQ(1u, windows.count);
+  EXPECT_NSEQ(window2, windows[0]);
+
+  destroyed_observer.Wait();
 }
 
 }  // namespace

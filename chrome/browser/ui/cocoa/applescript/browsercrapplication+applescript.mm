@@ -45,8 +45,11 @@ using bookmarks::BookmarkModel;
 }
 
 - (void)removeFromAppleScriptWindowsAtIndex:(int)index {
-  // Closing a window is executed as a command; is this ever actually called?
-  [self.appleScriptWindows[index] handlesCloseScriptCommand:nil];
+  // Invoked by `NSDeleteCommand` (e.g. `delete window 1`). Note that while
+  // AppleScript is 1-based, this call is scripting KVC, so that offset has
+  // already been handled and the index passed in is 0-based.
+  AppleScript::RemoveWindowFromContainerAtIndex(index,
+                                                /*profile_path=*/std::nullopt);
 }
 
 - (NSScriptObjectSpecifier*)objectSpecifier {

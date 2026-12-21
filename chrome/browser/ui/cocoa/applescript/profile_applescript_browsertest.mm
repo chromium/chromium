@@ -191,4 +191,75 @@ IN_PROC_BROWSER_TEST_F(ProfileAppleScriptTest, InsertWindowAtPosition) {
   chrome::testing::NSRunLoopRunAllPending();
 }
 
+// Test 0-based profile-scoped window removal and out-of-bounds error handling.
+IN_PROC_BROWSER_TEST_F(ProfileAppleScriptTest, RemoveWindowAtPosition) {
+  ProfileManager* profile_manager = g_browser_process->profile_manager();
+  ASSERT_TRUE(profile_manager);
+
+  Profile* first_profile = browser()->GetProfile();
+  Profile& second_profile = profiles::testing::CreateProfileSync(
+      profile_manager, profile_manager->GenerateNextProfileDirectoryPath());
+
+  ProfileAppleScript* as_profile1 =
+      [[ProfileAppleScript alloc] initWithProfile:first_profile];
+  ProfileAppleScript* as_profile2 =
+      [[ProfileAppleScript alloc] initWithProfile:&second_profile];
+  ASSERT_EQ(1U, as_profile1.appleScriptWindows.count);
+  ASSERT_EQ(0U, as_profile2.appleScriptWindows.count);
+
+  NSScriptCommand* fake_script_command = [[NSScriptCommand alloc] init];
+  ScopedCurrentScriptCommand scoped_current_command(fake_script_command);
+
+  // Out-of-bounds indices on an empty profile set Error::kWrongIndex without
+  // throwing or affecting other profiles.
+  constexpr int kEmptyProfileOutOfBoundsIndices[] = {0, -1};
+  for (int index : kEmptyProfileOutOfBoundsIndices) {
+    SCOPED_TRACE(index);
+    fake_script_command.scriptErrorNumber = 0;
+    [as_profile2 removeFromAppleScriptWindowsAtIndex:index];
+    EXPECT_EQ(std::to_underlying(AppleScript::Error::kWrongIndex),
+              fake_script_command.scriptErrorNumber);
+    EXPECT_EQ(0U, as_profile2.appleScriptWindows.count);
+    EXPECT_EQ(1U, as_profile1.appleScriptWindows.count);
+  }
+
+  // Create two windows in the second profile.
+  WindowAppleScript* w1 =
+      [[WindowAppleScript alloc] initWithProfile:&second_profile];
+  ASSERT_TRUE(w1);
+  WindowAppleScript* w2 =
+      [[WindowAppleScript alloc] initWithProfile:&second_profile];
+  ASSERT_TRUE(w2);
+  ASSERT_EQ(2U, as_profile2.appleScriptWindows.count);
+  ASSERT_EQ(1U, as_profile1.appleScriptWindows.count);
+
+  // Out-of-bounds indices on a non-empty profile set Error::kWrongIndex
+  // without throwing or closing any windows.
+  constexpr int kOutOfBoundsIndices[] = {-1, 2, 99};
+  for (int index : kOutOfBoundsIndices) {
+    SCOPED_TRACE(index);
+    fake_script_command.scriptErrorNumber = 0;
+    [as_profile2 removeFromAppleScriptWindowsAtIndex:index];
+    EXPECT_EQ(std::to_underlying(AppleScript::Error::kWrongIndex),
+              fake_script_command.scriptErrorNumber);
+    EXPECT_EQ(2U, as_profile2.appleScriptWindows.count);
+    EXPECT_EQ(1U, as_profile1.appleScriptWindows.count);
+  }
+
+  // In-bounds removal closes only windows belonging to the target profile.
+  fake_script_command.scriptErrorNumber = 0;
+  [as_profile2 removeFromAppleScriptWindowsAtIndex:0];
+  EXPECT_EQ(0, fake_script_command.scriptErrorNumber);
+  EXPECT_EQ(1U, as_profile2.appleScriptWindows.count);
+  EXPECT_EQ(1U, as_profile1.appleScriptWindows.count);
+
+  fake_script_command.scriptErrorNumber = 0;
+  [as_profile2 removeFromAppleScriptWindowsAtIndex:0];
+  EXPECT_EQ(0, fake_script_command.scriptErrorNumber);
+  EXPECT_EQ(0U, as_profile2.appleScriptWindows.count);
+  EXPECT_EQ(1U, as_profile1.appleScriptWindows.count);
+
+  chrome::testing::NSRunLoopRunAllPending();
+}
+
 }  // namespace AppleScript

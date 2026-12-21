@@ -41,6 +41,7 @@
 #include "components/sessions/core/session_id.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/base_window.h"
+#include "ui/gfx/native_ui_types.h"
 #include "url/gurl.h"
 
 namespace {
@@ -399,7 +400,8 @@ NSArray<WindowAppleScript*>* GetWindowsForContainer(
   ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
       [&](BrowserWindowInterface* browser) {
         if (browser->IsDeleteScheduled() ||
-            browser->capabilities()->IsAttemptingToCloseBrowser()) {
+            (browser->capabilities() &&
+             browser->capabilities()->IsAttemptingToCloseBrowser())) {
           return true;
         }
 
@@ -409,9 +411,18 @@ NSArray<WindowAppleScript*>* GetWindowsForContainer(
           return true;
         }
 
-        browsers.emplace(
-            browser->GetWindow()->GetNativeWindow().GetNativeNSWindow(),
-            browser);
+        // GetWindow() can return null during startup.
+        ui::BaseWindow* window = browser->GetWindow();
+        if (!window) {
+          return true;
+        }
+
+        NSWindow* native_window = window->GetNativeWindow().GetNativeNSWindow();
+        if (!native_window) {
+          return true;
+        }
+
+        browsers.emplace(native_window, browser);
         return true;
       });
 
@@ -487,6 +498,23 @@ void InsertWindowInContainerAtIndex(
     // behavior. Perhaps another, better, way can be discovered.
     [NSApp.orderedWindows.firstObject makeKeyWindow];
   }
+}
+
+void RemoveWindowFromContainerAtIndex(
+    int index,
+    std::optional<base::FilePath> profile_path) {
+  if (index < 0) {
+    AppleScript::SetError(AppleScript::Error::kWrongIndex);
+    return;
+  }
+
+  NSArray<WindowAppleScript*>* windows = GetWindowsForContainer(profile_path);
+  if (static_cast<NSUInteger>(index) >= windows.count) {
+    AppleScript::SetError(AppleScript::Error::kWrongIndex);
+    return;
+  }
+
+  [windows[index] handlesCloseScriptCommand:nil];
 }
 
 }  // namespace AppleScript
