@@ -155,6 +155,16 @@ TEST_F(AudioToolboxAudioDecoderTest, KillSwitchDisablesUsacValidation) {
                   .is_ok());
 }
 
+TEST_F(AudioToolboxAudioDecoderTest, RejectsInvalidUniDrcExtraData) {
+  // Non-SBR 48 kHz stereo USAC ASC carrying a 6-band ID_EXT_ELE_UNI_DRC block.
+  constexpr auto kInvalidUniDrcAsc = std::to_array<uint8_t>({
+      0xf9, 0x46, 0x43, 0x22, 0x2c, 0xc0, 0xd3, 0x80, 0x01, 0x00, 0x10, 0x40,
+      0x80, 0xd0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00,
+  });
+  EXPECT_EQ(InitializeDecoder(MakeXheAacConfig(kInvalidUniDrcAsc)),
+            DecoderStatus::Codes::kFailedToCreateDecoder);
+}
+
 }  // namespace
 
 }  // namespace media

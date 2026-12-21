@@ -20,7 +20,10 @@ rust_static_library("safe_mpeg_audio_parsers") {
 
 rust_static_library("usac_parser") {
   crate_root = "mp4/usac.rs"
-  sources = [ "mp4/usac.rs" ]
+  sources = [
+    "mp4/uni_drc_config.rs",
+    "mp4/usac.rs",
+  ]
   cxx_bindings = [ "mp4/usac.rs" ]
   allow_unsafe = true
   visibility = [
@@ -45,7 +48,10 @@ rust_static_library("usac_parser_unittests") {
   testonly = true
   is_gtest_unittests = true
   crate_root = "mp4/usac_unittest.rs"
-  sources = [ "mp4/usac_unittest.rs" ]
+  sources = [
+    "mp4/uni_drc_config_unittest.rs",
+    "mp4/usac_unittest.rs",
+  ]
   deps = [
     ":usac_parser",
     "//testing/rust_gtest_interop",

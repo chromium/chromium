@@ -6,6 +6,8 @@ chromium::import! {
     "//media/formats:usac_parser";
 }
 
+mod uni_drc_config_unittest;
+
 use rust_gtest_interop::prelude::*;
 use usac_parser::ffi::{UsacConfig, UsacPreRollStatus};
 use usac_parser::{check_usac_config_change, parse_usac_config};
@@ -76,6 +78,17 @@ impl TestBitBuilder {
         for &b in bytes {
             self.write(u32::from(b), 8);
         }
+    }
+
+    fn write_bits_from(&mut self, other: &Self) {
+        self.write_bytes(&other.data);
+        if other.bits > 0 {
+            self.write(u32::from(other.cur), other.bits);
+        }
+    }
+
+    fn bit_count(&self) -> usize {
+        self.data.len() * 8 + self.bits
     }
 
     fn finish(mut self) -> Vec<u8> {
@@ -186,6 +199,21 @@ fn test_detects_in_band_config_switches() {
     expect_eq!(status18, UsacPreRollStatus::ConfigChanged);
     expect_true!(parse_opt(&s18.asc).is_some());
     expect_eq!(check(&s18, &s18_au).0, UsacPreRollStatus::Unchanged);
+
+    // In-band AudioPreRoll UsacConfig() from noise-xhe-aac-mono.mp4 sample 12
+    // (explicit 29400 Hz, mono, csfli=3, AudioPreRoll + UNI_DRC + SCE + FILL).
+    let mono_s12_usac_config: &[u8] = &[
+        0xf8, 0x03, 0x96, 0xc3, 0x09, 0xe6, 0x06, 0x9e, 0x40, 0x00, 0x00, 0x00, 0x52, 0x5a, 0x22,
+        0x44, 0x04, 0x10, 0x81, 0x80, 0x20, 0x60, 0x88, 0x18, 0x42, 0x06, 0x18, 0x40, 0x48, 0x40,
+        0x00, 0x2f, 0xe0, 0x08, 0x01, 0x10, 0x80, 0x00, 0x9f, 0xc0, 0x20, 0x03, 0x21, 0x00, 0x02,
+        0x3f, 0x80, 0x60, 0x08, 0x42, 0x00, 0x20, 0x7f, 0x01, 0x00, 0x00, 0x08, 0xbc, 0x30, 0x02,
+        0xb9, 0x00, 0x01, 0x16, 0x80, 0x04, 0x4e, 0x10, 0x00, 0x80, 0x00, 0x09, 0xd6, 0x04, 0x66,
+        0xcb, 0x00, 0x00,
+    ];
+    let mono = parse_opt(NOISE_MONO_ASC).unwrap();
+    let (mono_status, mono_cfg) = check(&mono, &build_preroll_au(mono_s12_usac_config));
+    expect_eq!(mono_status, UsacPreRollStatus::ConfigChanged);
+    expect_true!(parse_opt(&mono_cfg.asc).is_some());
 }
 
 #[gtest(UsacTest, ConfigEqualityHandlesOneTrailingZeroPaddingByte)]
@@ -278,6 +306,31 @@ fn test_rejects_invalid_usac_configs() {
         bad_ext_cfg_len.write(0, 2); // UsacCoreConfig
         expect_true!(parse_opt(&wrap_usac_config_as_asc(&bad_ext_cfg_len.finish())).is_none());
     }
+
+    // Non-SBR USAC ASC carrying an invalid 6-band ID_EXT_ELE_UNI_DRC payload.
+    let invalid_uni_drc_asc: &[u8] = &[
+        0xf9, 0x46, 0x43, 0x22, 0x2c, 0xc0, 0xd3, 0x80, 0x01, 0x00, 0x10, 0x40, 0x80, 0xd0, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00,
+    ];
+    expect_true!(parse_opt(invalid_uni_drc_asc).is_none());
+
+    // Duplicate ID_EXT_ELE_UNI_DRC elements (even zero-length) must be
+    // rejected.
+    let mut dup_uni_drc = TestBitBuilder::new();
+    dup_uni_drc.write(3, 5); // 48 kHz
+    dup_uni_drc.write(1, 3); // csfli = 1 (1024, no SBR)
+    dup_uni_drc.write(1, 5); // channel_config_index = 1 (mono)
+    dup_uni_drc.write(2, 4); // numElements = 3 (SCE + 2 * UNI_DRC)
+    dup_uni_drc.write(0, 2); // element[0]: SCE
+    dup_uni_drc.write(0, 2); // UsacCoreConfig
+    for _ in 0..2 {
+        dup_uni_drc.write(3, 2); // EXT
+        dup_uni_drc.write(4, 4); // EXT_ELEMENT_UNI_DRC
+        dup_uni_drc.write(0, 4); // extConfigLength = 0
+        dup_uni_drc.write(0, 1); // defaultLengthPresent = 0
+        dup_uni_drc.write(0, 1); // payloadFrag = 0
+    }
+    expect_true!(parse_opt(&wrap_usac_config_as_asc(&dup_uni_drc.finish())).is_none());
 }
 
 #[gtest(UsacTest, ParseAudioPreRollFrames)]
@@ -321,6 +374,14 @@ fn test_parse_audio_preroll_frames() {
         0x00,
     ];
     expect_eq!(check(&config, rate_44khz_switch_au).0, UsacPreRollStatus::Invalid);
+
+    // In-band AudioPreRoll carrying an invalid 6-band non-SBR uniDrcConfig()
+    // -> Invalid.
+    let invalid_uni_drc_switch_au: &[u8] = &[
+        0xc2, 0xfe, 0xc3, 0x22, 0x2c, 0xc0, 0xd3, 0x80, 0x01, 0x00, 0x10, 0x40, 0x80, 0xd0, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00,
+    ];
+    expect_eq!(check(&config, invalid_uni_drc_switch_au).0, UsacPreRollStatus::Invalid);
 
     // In-band AudioPreRoll omitting ID_EXT_ELE_AUDIOPREROLL -> Invalid.
     let no_preroll_switch_au: &[u8] = &[0xc0, 0x86, 0x32, 0x20, 0x40, 0x00];
