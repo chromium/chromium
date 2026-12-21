@@ -14,7 +14,6 @@
 #include "chrome/browser/ui/webui/actor_task/side_panel/actor_task_side_panel_page_handler.h"
 #include "chrome/browser/ui/webui/theme_source.h"
 #include "chrome/common/webui_url_constants.h"
-#include "chrome/grit/actor_task_shared_resources_map.h"
 #include "chrome/grit/actor_task_side_panel_resources.h"
 #include "chrome/grit/actor_task_side_panel_resources_map.h"
 #include "chrome/grit/generated_resources.h"
@@ -47,7 +46,6 @@ ActorTaskSidePanelUI::ActorTaskSidePanelUI(content::WebUI* web_ui)
 
   webui::SetupWebUIDataSource(source, kActorTaskSidePanelResources,
                               IDR_ACTOR_TASK_SIDE_PANEL_ACTOR_TASK_HTML);
-  source->AddResourcePaths(kActorTaskSharedResources);
 
   content::URLDataSource::Add(profile, std::make_unique<ThemeSource>(profile));
 }

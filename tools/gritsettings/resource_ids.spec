@@ -212,10 +212,6 @@
   },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/actor_overlay/resources.grd": {
     "META": {"sizes": {"includes": [10]}},
-    "includes": [2754],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/actor_task/shared/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
     "includes": [2755],
   },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/actor_task/side_panel/resources.grd": {
