@@ -332,7 +332,9 @@ NSString* AccessibilityIdentifierForSuggestion(ZeroStateSuggestion* suggestion,
   CGFloat requiredHeight =
       kContainerTopPadding + _headerStack.frame.size.height +
       kHeaderToSuggestionsSpacing + _suggestionsStack.frame.size.height;
-  BOOL headerFits = self.view.bounds.size.height >= requiredHeight;
+  // Compare against `_contentView.bounds` rather than `self.view.bounds`,
+  // which can temporarily lag behind during re-entrant sheet layout passes.
+  BOOL headerFits = _contentView.bounds.size.height >= requiredHeight;
   CGFloat targetAlpha = headerFits ? 1.0 : 0.0;
   if (_headerStack.alpha == targetAlpha) {
     return;

@@ -461,3 +461,31 @@ TEST_F(GeminiZeroStateViewControllerTest,
     EXPECT_EQ(placeholder_buttons[i].accessibilityIdentifier, nil);
   }
 }
+
+// Tests that the header hides when the view is too short to fit it above the
+// suggestion chips, and becomes visible again when enough height is available.
+TEST_F(GeminiZeroStateViewControllerTest,
+       HeaderVisibilityAdaptsToAvailableHeight) {
+  [view_controller_ loadViewIfNeeded];
+
+  UILabel* greeting_label = chrome_test_util::FindViewById<UILabel>(
+      view_controller_.view, kGeminiZeroStateGreetingAccessibilityIdentifier);
+  ASSERT_NE(greeting_label, nil);
+  UIView* header_stack = greeting_label.superview;
+  ASSERT_NE(header_stack, nil);
+
+  view_controller_.view.frame = CGRectMake(0, 0, 375, 600);
+  [view_controller_.view layoutIfNeeded];
+  EXPECT_FLOAT_EQ(header_stack.alpha, 1.0);
+  EXPECT_FALSE(header_stack.accessibilityElementsHidden);
+
+  view_controller_.view.frame = CGRectMake(0, 0, 375, 200);
+  [view_controller_.view layoutIfNeeded];
+  EXPECT_FLOAT_EQ(header_stack.alpha, 0.0);
+  EXPECT_TRUE(header_stack.accessibilityElementsHidden);
+
+  view_controller_.view.frame = CGRectMake(0, 0, 375, 600);
+  [view_controller_.view layoutIfNeeded];
+  EXPECT_FLOAT_EQ(header_stack.alpha, 1.0);
+  EXPECT_FALSE(header_stack.accessibilityElementsHidden);
+}
