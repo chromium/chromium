@@ -2,7 +2,7 @@ Name: WebP image encoder/decoder
 Short Name: libwebp
 URL: https://chromium.googlesource.com/webm/libwebp
 Version: N/A
-Revision: ad9b751336569443faf5ce8a8307d4b17a176af8
+Revision: c24a727bd26d5d02c9869eaf9d3683a2b5bceeb7
 Update Mechanism: Manual
 CPEPrefix: cpe:/a:webmproject:libwebp:1.6.0
 License: BSD-3-Clause, WebM-Project-Patent

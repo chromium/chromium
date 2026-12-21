@@ -2716,7 +2716,7 @@ deps = {
     Var('chromium_git') + '/webm/libwebm.git' + '@' + '3def93969e733172978969357049a56e9100667c',
 
   'src/third_party/libwebp/src':
-    Var('chromium_git') + '/webm/libwebp.git' + '@' +  'ad9b751336569443faf5ce8a8307d4b17a176af8',
+    Var('chromium_git') + '/webm/libwebp.git' + '@' +  'c24a727bd26d5d02c9869eaf9d3683a2b5bceeb7',
 
   'src/third_party/libyuv':
     Var('chromium_git') + '/libyuv/libyuv.git' + '@' + '8fde69a1903629131d371cc072e6409cbe646014',
