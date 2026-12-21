@@ -332,6 +332,12 @@ CustomizeChromeUI::CustomizeChromeUI(content::WebUI* web_ui)
       {"agentsFlyoutContentChrome", IDS_SHORT_PRODUCT_NAME},
       {"agentsFlyoutContentAgent",
        IDS_NTP_CUSTOMIZE_AGENTS_FLYOUT_CONTENT_AGENT},
+      {"agentsNotificationCenterButtonLabel",
+       IDS_NTP_CUSTOMIZE_AGENTS_NOTIFICATION_CENTER_BUTTON_LABEL},
+      {"agentsNotificationCenterButtonOn",
+       IDS_NTP_CUSTOMIZE_AGENTS_NOTIFICATION_CENTER_BUTTON_ON},
+      {"agentsNotificationCenterButtonOff",
+       IDS_NTP_CUSTOMIZE_AGENTS_NOTIFICATION_CENTER_BUTTON_OFF},
   };
   source->AddLocalizedStrings(kLocalizedStrings);
 

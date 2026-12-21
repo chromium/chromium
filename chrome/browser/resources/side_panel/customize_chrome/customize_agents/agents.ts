@@ -135,6 +135,7 @@ export class AgentsElement extends AgentsElementBase {
       agentTabIndicatorStyle_: {type: Number},
       agentAroundTabSupported_: {type: Boolean},
       agentFlyoutContent_: {type: Number},
+      showNotificationCenterButton_: {type: Boolean},
     };
   }
 
@@ -159,6 +160,7 @@ export class AgentsElement extends AgentsElementBase {
   protected accessor agentAroundTabSupported_: boolean = false;
   private accessor agentFlyoutContent_: AgentFlyoutContent =
       AgentFlyoutContent.kChrome;
+  private accessor showNotificationCenterButton_: boolean = true;
 
   constructor() {
     super();
@@ -227,6 +229,10 @@ export class AgentsElement extends AgentsElementBase {
 
   protected getAgentFlyoutContentName_(): string {
     return FLYOUT_CONTENT_ENUM_TO_NAME[this.agentFlyoutContent_];
+  }
+
+  protected getShowNotificationCenterButtonName_(): string {
+    return this.showNotificationCenterButton_ ? 'on' : 'off';
   }
 
   protected showAgentHoverDelay_(): boolean {
@@ -301,6 +307,19 @@ export class AgentsElement extends AgentsElementBase {
     this.apiProxy_.handler.setAgentFlyoutContent(content);
   }
 
+  protected onShowNotificationCenterButtonSelectedChanged_(
+      e: CustomEvent<{value: string}>) {
+    if (e.detail.value !== 'on' && e.detail.value !== 'off') {
+      return;
+    }
+    const show = e.detail.value === 'on';
+    if (show === this.showNotificationCenterButton_) {
+      return;
+    }
+    this.showNotificationCenterButton_ = show;
+    this.apiProxy_.handler.setAgentShowNotificationCenterButton(show);
+  }
+
   protected onAgentHoverDelayCrSliderValueChanged_(e: Event) {
     const slider = e.target as CrSliderElement;
     const tick = this.hoverDelayTicks_[slider.value];
@@ -337,6 +356,7 @@ export class AgentsElement extends AgentsElementBase {
     this.agentTabIndicatorStyle_ = settings.tabIndicatorStyle;
     this.agentAroundTabSupported_ = settings.aroundTabIndicatorSupported;
     this.agentFlyoutContent_ = settings.flyoutContent;
+    this.showNotificationCenterButton_ = settings.showNotificationCenterButton;
     const incomingDelayMs = Number(settings.hoverDelay.microseconds / 1000n);
     const slider = this.shadowRoot.querySelector<CrSliderElement>(
         '#agentHoverDelaySlider');

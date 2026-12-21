@@ -155,6 +155,24 @@ export function getHtml(this: AgentsElement) {
       </cr-radio-button>
     </cr-radio-group>
   </div>
+  <hr class="sp-hr">
+  <div class="agents-group">
+    <div class="agents-group-label" id="agentsNotificationCenterButtonLabel">
+      $i18n{agentsNotificationCenterButtonLabel}
+    </div>
+    <cr-radio-group id="agentNotificationCenterButtonGroup"
+        aria-labelledby="agentsNotificationCenterButtonLabel"
+        .selected="${this.getShowNotificationCenterButtonName_()}"
+        @selected-changed="${
+            this.onShowNotificationCenterButtonSelectedChanged_}">
+      <cr-radio-button name="off"
+          label="$i18n{agentsNotificationCenterButtonOff}">
+      </cr-radio-button>
+      <cr-radio-button name="on"
+          label="$i18n{agentsNotificationCenterButtonOn}">
+      </cr-radio-button>
+    </cr-radio-group>
+  </div>
 </div>
 <!--_html_template_end_-->`;
 }

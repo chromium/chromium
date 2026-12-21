@@ -68,6 +68,7 @@ class CustomizeToolbarHandler
       override;
   void SetAgentFlyoutContent(
       side_panel::customize_chrome::mojom::AgentFlyoutContent content) override;
+  void SetAgentShowNotificationCenterButton(bool show) override;
 
   // PinnedToolbarActionsModel::Observer:
   void OnActionsChanged() override;

@@ -8080,6 +8080,15 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_CUSTOMIZE_AGENTS_FLYOUT_CONTENT_AGENT" desc="Radio option to show the agent's own popup in its flyout." translateable="false">
         Agent
       </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_NOTIFICATION_CENTER_BUTTON_LABEL" desc="Label for choosing whether the agent notification center button is shown in the browser." translateable="false">
+        Notification center button
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_NOTIFICATION_CENTER_BUTTON_ON" desc="Radio option to show the agent notification center button." translateable="false">
+        On
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_NOTIFICATION_CENTER_BUTTON_OFF" desc="Radio option to hide the agent notification center button and show a status indicator on each agent button instead." translateable="false">
+        Off
+      </message>
 
       <!-- Composebox -->
       <message name="IDS_NTP_COMPOSE_ENTRYPOINT" desc="The text for the compose entrypoint in the searchbox on the New Tab Page.">

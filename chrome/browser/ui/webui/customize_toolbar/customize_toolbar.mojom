@@ -126,6 +126,8 @@ struct AgentSettings {
   // strip mode (unified horizontal tab strip or vertical tabs).
   bool around_tab_indicator_supported;
   AgentFlyoutContent flyout_content;
+  // Whether the agent notification center button is shown.
+  bool show_notification_center_button;
 };
 
 // Used by the WebUI page to bootstrap bidirectional communication.
@@ -200,6 +202,10 @@ interface CustomizeToolbarHandler {
   // Updates what an agent's flyout shows. Must only be called when Agents are
   // enabled for the profile; reports a bad message otherwise.
   SetAgentFlyoutContent(AgentFlyoutContent content);
+  // Updates whether the agent notification center button is shown. Must only
+  // be called when Agents are enabled for the profile; reports a bad message
+  // otherwise.
+  SetAgentShowNotificationCenterButton(bool show);
 };
 
 // WebUI-side handler for requests from the browser.
