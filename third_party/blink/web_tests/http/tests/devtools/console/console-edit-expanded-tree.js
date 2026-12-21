@@ -38,8 +38,10 @@ import * as Console from 'devtools/panels/console/console.js';
          node = node.traverseNextNode(message.contentElement())) {
       const treeElement =
           UIModule.TreeOutline.TreeElement.getTreeElementBylistItemNode(node);
-      if (treeElement?.firstChild()) {
-        onTreeElement(treeElement.firstChild());
+      const firstProperty = treeElement?.children().find(
+          child => child.titleElement?.querySelector?.('devtools-widget'));
+      if (firstProperty) {
+        onTreeElement(firstProperty);
         return;
       }
     }
