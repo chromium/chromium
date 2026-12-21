@@ -176,6 +176,13 @@
 #include "chrome/browser/renderer_host/chrome_render_widget_host_view_mac_delegate_options.h"
 #endif  // BUILDFLAG(IS_MAC)
 
+#if BUILDFLAG(IS_CHROMEOS)
+#include "ash/wm/window_pin_util.h"
+#include "chrome/browser/ui/chromeos/locked_state/locked_state_controller.h"
+#include "chrome/common/chrome_features.h"
+#include "ui/gfx/native_ui_types.h"
+#endif
+
 namespace {
 
 constexpr char kDocumentWithNamedElement[] = "/select.html";
@@ -2661,6 +2668,182 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserFullscreenDisabled,
         IDC_CONTENT_CONTEXT_LENS_OVERLAY);
   }));
 }
+
+#if BUILDFLAG(IS_CHROMEOS)
+class LensOverlayControllerLockedFullscreenBrowserTest
+    : public LensOverlayControllerBrowserTest {
+ protected:
+  void SetupFeatureList() override {
+    feature_list_.InitWithFeaturesAndParameters(
+        {{lens::features::kLensOverlay,
+          {
+              {"enable-in-fullscreen", "true"},
+          }}},
+        /*disabled_features=*/{
+            lens::features::kLensOverlayNonBlockingPrivacyNotice});
+  }
+
+  void SetLockedFullscreen(bool locked) {
+    if (features::IsUseUnifiedLockedStateControllerEnabled()) {
+      auto* controller = chromeos::LockedStateController::From(browser());
+      ASSERT_TRUE(controller);
+      if (locked) {
+        controller->Lock(chromeos::LockedState::kExtensionLocked);
+      } else {
+        controller->Unlock(controller->GetState());
+      }
+      return;
+    }
+    gfx::NativeWindow window = browser()->GetWindow()->GetNativeWindow();
+    if (locked) {
+      ash::PinWindow(window, /*trusted=*/true);
+    } else {
+      ash::UnpinWindow(window);
+    }
+    chrome::BrowserCommandController::From(browser())
+        ->LockedFullscreenStateChanged();
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerLockedFullscreenBrowserTest,
+                       ClosesOverlayAndBlocksReopen) {
+  WaitForPaint();
+  auto* controller = GetLensOverlayController();
+  ASSERT_EQ(controller->state(), State::kOff);
+
+  OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
+  ASSERT_EQ(controller->state(), State::kScreenshot);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return controller->state() == State::kOverlay; }));
+
+  auto* entry_point_controller =
+      lens::LensOverlayEntryPointController::From(browser());
+  ASSERT_TRUE(entry_point_controller);
+  actions::ActionItem* toolbar_entry_point =
+      actions::ActionManager::Get().FindAction(
+          kActionSidePanelShowLensOverlayResults,
+          BrowserActions::From(browser())->root_action_item());
+  ASSERT_TRUE(toolbar_entry_point);
+
+  // Enter locked fullscreen and verify the overlay and entry points are closed
+  // and disabled.
+  SetLockedFullscreen(true);
+  EXPECT_EQ(controller->state(), State::kOff);
+  EXPECT_FALSE(entry_point_controller->IsEnabled());
+  EXPECT_FALSE(toolbar_entry_point->GetEnabled());
+  EXPECT_FALSE(
+      chrome::BrowserCommandController::From(browser())->IsCommandEnabled(
+          IDC_CONTENT_CONTEXT_LENS_OVERLAY));
+
+  // Subsequent entry point refreshes keep Lens disabled while locked.
+  entry_point_controller->UpdateEntryPointsState(
+      /*hide_toolbar_entrypoint=*/true);
+  EXPECT_FALSE(toolbar_entry_point->GetEnabled());
+  EXPECT_FALSE(
+      chrome::BrowserCommandController::From(browser())->IsCommandEnabled(
+          IDC_CONTENT_CONTEXT_LENS_OVERLAY));
+
+  // Direct invocation attempts are blocked while locked.
+  OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
+  EXPECT_EQ(controller->state(), State::kOff);
+
+  // Exit locked fullscreen and verify entry points recover and Lens reopens.
+  SetLockedFullscreen(false);
+  EXPECT_TRUE(entry_point_controller->IsEnabled());
+  EXPECT_TRUE(toolbar_entry_point->GetEnabled());
+  EXPECT_TRUE(
+      chrome::BrowserCommandController::From(browser())->IsCommandEnabled(
+          IDC_CONTENT_CONTEXT_LENS_OVERLAY));
+
+  OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return controller->state() == State::kOverlay; }));
+}
+
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerLockedFullscreenBrowserTest,
+                       ClosesBackgroundTabOverlay) {
+  WaitForPaint();
+  auto* controller = GetLensOverlayController();
+  const int initial_tab_index = browser()->GetTabStripModel()->active_index();
+
+  OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return controller->state() == State::kOverlay; }));
+
+  // Open a new foreground tab so the initial tab's overlay moves to background.
+  WaitForPaint(kDocumentWithNamedElement,
+               ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+               ui_test_utils::BROWSER_TEST_WAIT_FOR_TAB |
+                   ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return controller->state() == State::kBackground; }));
+
+  // Locking fullscreen closes the backgrounded overlay too.
+  SetLockedFullscreen(true);
+  EXPECT_EQ(controller->state(), State::kOff);
+
+  // Switching back to the initial tab while locked does not reshow it.
+  browser()->GetTabStripModel()->ActivateTabAt(initial_tab_index);
+  EXPECT_EQ(controller->state(), State::kOff);
+}
+
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerLockedFullscreenBrowserTest,
+                       ClosesPermissionBubbleOnLock) {
+  WaitForPaint();
+  auto* controller = GetLensOverlayController();
+  ASSERT_EQ(controller->state(), State::kOff);
+
+  PrefService* prefs = browser()->GetProfile()->GetPrefs();
+  prefs->SetBoolean(lens::prefs::kLensSharingPageScreenshotEnabled, false);
+  prefs->SetBoolean(lens::prefs::kLensSharingPageContentEnabled, false);
+
+  views::NamedWidgetShownWaiter waiter(views::test::AnyWidgetTestPasskey{},
+                                       lens::kLensPermissionDialogName);
+  OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
+  ASSERT_EQ(controller->state(), State::kOff);
+  views::Widget* bubble_widget = waiter.WaitIfNeededAndGet();
+  views::test::WidgetVisibleWaiter(bubble_widget).Wait();
+  ASSERT_TRUE(bubble_widget->IsVisible());
+
+  auto* search_controller = GetLensSearchController();
+  ASSERT_TRUE(
+      search_controller->get_lens_permission_bubble_controller_for_testing()
+          ->HasOpenDialogWidget());
+
+  views::test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
+  SetLockedFullscreen(true);
+  destroyed_waiter.Wait();
+  EXPECT_EQ(
+      search_controller->get_lens_permission_bubble_controller_for_testing(),
+      nullptr);
+  EXPECT_EQ(controller->state(), State::kOff);
+}
+
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerLockedFullscreenBrowserTest,
+                       NormalFullscreenKeepsOverlayOpen) {
+  WaitForPaint();
+  auto* controller = GetLensOverlayController();
+  ASSERT_EQ(controller->state(), State::kOff);
+
+  OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return controller->state() == State::kOverlay; }));
+
+  // Normal (non-locked) fullscreen keeps the overlay open when
+  // enable-in-fullscreen is true.
+  FullscreenController* fullscreen_controller =
+      ExclusiveAccessManager::From(browser())->fullscreen_controller();
+  content::WebContents* tab_web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  fullscreen_controller->EnterFullscreenModeForTab(
+      tab_web_contents->GetPrimaryMainFrame());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return fullscreen_controller->IsWindowFullscreenForTabOrPending() &&
+           browser()->GetWindow()->IsFullscreen();
+  }));
+  EXPECT_EQ(controller->state(), State::kOverlay);
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 class LensOverlayControllerBrowserPDFTest : public PDFExtensionTestBase {
  public:

@@ -94,6 +94,9 @@
 #include "chrome/browser/glic/selection/selection_toolbar_controller.h"
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/ui/chromeos/locked_state/locked_state_controller.h"
+#include "chrome/browser/ui/lens/lens_overlay_entry_point_controller.h"
+#include "chrome/browser/ui/lens/lens_search_controller.h"
+#include "components/lens/lens_overlay_dismissal_source.h"
 #include "components/session_manager/core/session_manager.h"
 #endif
 
@@ -1536,12 +1539,22 @@ void BrowserCommandController::UpdateCommandsForLockedFullscreenMode() {
             glic::SelectionToolbarController::From(browser_)) {
       toolbar_controller->UpdateState();
     }
-    // The selection overlay isn't a glic instance, so close it here.
+    if (auto* const entry_point_controller =
+            lens::LensOverlayEntryPointController::From(browser_)) {
+      entry_point_controller->UpdateEntryPointsState(
+          /*hide_toolbar_entrypoint=*/true);
+    }
+    // The selection overlay isn't a glic instance, so close it here. Close any
+    // open Lens sessions across all tabs as well.
     for (tabs::TabInterface* tab : *browser_->GetTabStripModel()) {
       if (auto* overlay = glic::SelectionOverlayController::FromTabWebContents(
               tab->GetContents());
           overlay && overlay->IsOverlayShowing()) {
         overlay->Close();
+      }
+      if (auto* lens_search_controller = LensSearchController::From(tab)) {
+        lens_search_controller->CloseLensSync(
+            lens::LensOverlayDismissalSource::kFullscreened);
       }
     }
     if (auto* service =
@@ -1571,6 +1584,11 @@ void BrowserCommandController::UpdateCommandsForLockedFullscreenMode() {
     // Do an init call to re-initialize command state after the
     // DisableAllCommands.
     InitCommandState();
+    if (auto* const entry_point_controller =
+            lens::LensOverlayEntryPointController::From(browser_)) {
+      entry_point_controller->UpdateEntryPointsState(
+          /*hide_toolbar_entrypoint=*/true);
+    }
     if (auto* const toolbar_controller =
             glic::SelectionToolbarController::From(browser_)) {
       toolbar_controller->UpdateState();

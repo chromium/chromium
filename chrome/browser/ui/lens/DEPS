@@ -10,3 +10,9 @@ include_rules = [
   "+services/metrics/public/cpp",
   "+components/contextual_search/internal",
 ]
+
+specific_include_rules = {
+  "lens_overlay_controller_browsertest\\.cc": [
+    "+ash/wm/window_pin_util.h",
+  ],
+}

@@ -734,6 +734,8 @@ if (!is_android) {
       deps += [
         "//chrome/browser/ash/boca/on_task",
         "//chrome/browser/ui/chromeos/locked_state",
+        "//chrome/browser/ui/lens",
+        "//components/lens",
         "//components/session_manager/core",
       ]
     }

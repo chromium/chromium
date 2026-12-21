@@ -33,6 +33,7 @@
 #include "chrome/browser/ui/exclusive_access/exclusive_access_context.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
 #include "chrome/browser/ui/exclusive_access/fullscreen_controller.h"
+#include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
 #include "chrome/browser/ui/lens/lens_overlay_controller.h"
 #include "chrome/browser/ui/lens/lens_overlay_side_panel_coordinator.h"
 #include "chrome/browser/ui/lens/lens_search_controller.h"
@@ -209,6 +210,11 @@ bool LensOverlayEntryPointController::IsEnabled() const {
     return false;
   }
 
+  if (BrowserWindowFullscreenController::IsLockedFullscreen(
+          browser_window_interface_)) {
+    return false;
+  }
+
   // Disable in fullscreen without top-chrome.
   if (!lens::features::GetLensOverlayEnableInFullscreen()) {
     auto* const exclusive_access_manager =
@@ -231,6 +237,11 @@ bool LensOverlayEntryPointController::AreVisible() const {
 
 void LensOverlayEntryPointController::UpdateEntryPointsState(
     bool hide_toolbar_entrypoint) {
+  // This class is initialized if and only if it is subscribed.
+  if (!fullscreen_subscription_) {
+    return;
+  }
+
   const bool enabled = IsEnabled();
   const bool visible = AreVisible();
 

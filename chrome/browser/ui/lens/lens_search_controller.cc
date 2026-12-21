@@ -34,6 +34,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
 #include "chrome/browser/ui/hats/hats_service.h"
 #include "chrome/browser/ui/hats/hats_service_factory.h"
 #include "chrome/browser/ui/lens/lens_composebox_controller.h"
@@ -549,7 +550,9 @@ void LensSearchController::StartZeroStateSessionInSidePanel(
     omnibox::ChromeAimEntryPoint entry_point,
     lens::LensOverlayInvocationSource invocation_source,
     ZeroStateSidePanelOptions options) {
-  if (!tab_ || !tab_->GetContents() || !tab_->GetBrowserWindowInterface()) {
+  if (!tab_ || !tab_->GetContents() || !tab_->GetBrowserWindowInterface() ||
+      BrowserWindowFullscreenController::IsLockedFullscreen(
+          tab_->GetBrowserWindowInterface())) {
     return;
   }
 
@@ -617,7 +620,9 @@ bool LensSearchController::StartContextualAimQueryInSidePanel(
         session_handle,
     omnibox::ChromeAimEntryPoint aim_entry_point) {
   if (!tab_ || !tab_->GetContents() || !tab_->GetBrowserWindowInterface() ||
-      !session_handle) {
+      !session_handle ||
+      BrowserWindowFullscreenController::IsLockedFullscreen(
+          tab_->GetBrowserWindowInterface())) {
     return false;
   }
 
@@ -732,6 +737,7 @@ void LensSearchController::CloseLensAsync(
 
 void LensSearchController::CloseLensSync(
     lens::LensOverlayDismissalSource dismissal_source) {
+  lens_permission_bubble_controller_.reset();
   if (state() == State::kOff) {
     return;
   }
@@ -1077,6 +1083,11 @@ bool LensSearchController::RunLensEligibilityChecks(
   // The UI should only show if the tab is in the foreground or if the tab web
   // contents is not in a crash state.
   if (!tab_->IsActivated() || tab_->GetContents()->IsCrashed()) {
+    return false;
+  }
+
+  if (BrowserWindowFullscreenController::IsLockedFullscreen(
+          tab_->GetBrowserWindowInterface())) {
     return false;
   }
 
