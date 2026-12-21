@@ -177,8 +177,7 @@ bool TemplateUrlServiceAndroid::IsSearchByImageAvailable(JNIEnv* env) {
   const TemplateURL* default_search_provider =
       template_url_service_->GetDefaultSearchProvider();
   return default_search_provider &&
-         !default_search_provider->image_url().empty() &&
-         default_search_provider->image_url_ref().IsValid(
+         default_search_provider->IsImageURLValid(
              template_url_service_->search_terms_data());
 }
 

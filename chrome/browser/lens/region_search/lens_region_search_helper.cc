@@ -53,8 +53,7 @@ bool IsRegionSearchEnabled(BrowserWindowInterface* browser,
 
   const TemplateURL* provider = service->GetDefaultSearchProvider();
   const bool provider_supports_image_search =
-      provider && !provider->image_url().empty() &&
-      provider->image_url_ref().IsValid(service->search_terms_data());
+      provider && provider->IsImageURLValid(service->search_terms_data());
   return provider_supports_image_search &&
          !url.SchemeIs(content::kChromeUIScheme) &&
          profile->GetPrefs()->GetBoolean(prefs::kLensRegionSearchEnabled);

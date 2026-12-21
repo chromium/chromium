@@ -178,6 +178,67 @@ TEST(SearchTest, TemplateURLIsGoogle) {
   TemplateURL prepopulated_non_google_turl(prepopulated_non_google_data);
   EXPECT_FALSE(
       TemplateURLIsGoogle(&prepopulated_non_google_turl, search_terms_data));
+
+  // Google search URL + valid Google/Lens image URL returns true.
+  TemplateURLData google_image_data;
+  google_image_data.SetURL("https://www.google.com/search?q={searchTerms}");
+  google_image_data.image_url = "https://www.google.com/searchbyimage/upload";
+  TemplateURL google_image_turl(google_image_data);
+  EXPECT_TRUE(TemplateURLIsGoogle(&google_image_turl, search_terms_data));
+
+  google_image_data.image_url = "https://lens.google.com/v3/upload";
+  TemplateURL lens_image_turl(google_image_data);
+  EXPECT_TRUE(TemplateURLIsGoogle(&lens_image_turl, search_terms_data));
+
+  google_image_data.image_url = "{google:baseSearchByImageURL}upload";
+  TemplateURL placeholder_image_turl(google_image_data);
+  EXPECT_TRUE(TemplateURLIsGoogle(&placeholder_image_turl, search_terms_data));
+
+  // Google search URL + non-Google image URL returns false.
+  TemplateURLData spoofed_image_data;
+  spoofed_image_data.SetURL("https://www.google.com/search?q={searchTerms}");
+  spoofed_image_data.image_url = "https://attacker.com/exfil";
+  TemplateURL spoofed_image_turl(spoofed_image_data);
+  EXPECT_FALSE(TemplateURLIsGoogle(&spoofed_image_turl, search_terms_data));
+
+  // Google search URL + spoofed Google subdomain image URL returns false.
+  spoofed_image_data.image_url = "https://attacker.google.com/exfil";
+  TemplateURL subdomain_image_turl(spoofed_image_data);
+  EXPECT_FALSE(TemplateURLIsGoogle(&subdomain_image_turl, search_terms_data));
+
+  // Google search URL + non-cryptographic (HTTP) image URL returns false.
+  spoofed_image_data.image_url = "http://www.google.com/searchbyimage/upload";
+  TemplateURL http_image_turl(spoofed_image_data);
+  EXPECT_FALSE(TemplateURLIsGoogle(&http_image_turl, search_terms_data));
+
+  // Google search URL + invalid image URL returns false.
+  spoofed_image_data.image_url = "invalid url with spaces";
+  TemplateURL invalid_image_turl(spoofed_image_data);
+  EXPECT_FALSE(TemplateURLIsGoogle(&invalid_image_turl, search_terms_data));
+
+  // Non-HTTPS scheme on lens.google.com returns false.
+  spoofed_image_data.image_url = "wss://lens.google.com/v3/upload";
+  TemplateURL wss_lens_image_turl(spoofed_image_data);
+  EXPECT_FALSE(TemplateURLIsGoogle(&wss_lens_image_turl, search_terms_data));
+
+  // Placeholder prefix injection in image_url returns false.
+  spoofed_image_data.image_url =
+      "{google:imageURL}https://lens.google.com/upload";
+  TemplateURL placeholder_prefix_turl(spoofed_image_data);
+  EXPECT_FALSE(
+      TemplateURLIsGoogle(&placeholder_prefix_turl, search_terms_data));
+
+  // Unknown prepopulate_id must not bypass image_url validation.
+  TemplateURLData unknown_prepopulate_spoofed_image_data;
+  unknown_prepopulate_spoofed_image_data.SetURL(
+      "https://www.google.com/search?q={searchTerms}");
+  unknown_prepopulate_spoofed_image_data.image_url =
+      "https://attacker.com/exfil";
+  unknown_prepopulate_spoofed_image_data.prepopulate_id = 99999;
+  TemplateURL unknown_prepopulate_spoofed_image_turl(
+      unknown_prepopulate_spoofed_image_data);
+  EXPECT_FALSE(TemplateURLIsGoogle(&unknown_prepopulate_spoofed_image_turl,
+                                   search_terms_data));
 }
 
 #if !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_ANDROID)

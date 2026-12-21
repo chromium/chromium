@@ -34,6 +34,7 @@
 #include "components/omnibox/browser/verbatim_match.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/open_from_clipboard/clipboard_recent_content.h"
+#include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/url_formatter/url_formatter.h"
@@ -244,8 +245,8 @@ bool ClipboardProvider::TemplateURLSupportsImageSearch() {
   TemplateURLService* url_service = client_->GetTemplateURLService();
   const TemplateURL* default_url = url_service->GetDefaultSearchProvider();
 
-  return default_url && !default_url->image_url().empty() &&
-         default_url->image_url_ref().IsValid(url_service->search_terms_data());
+  return default_url &&
+         default_url->IsImageURLValid(url_service->search_terms_data());
 }
 
 void ClipboardProvider::CheckClipboardContent(const AutocompleteInput& input) {
@@ -441,9 +442,13 @@ scoped_refptr<base::RefCountedMemory> ClipboardProvider::EncodeClipboardImage(
 void ClipboardProvider::ConstructImageMatchCallback(
     ClipboardImageMatchCallback callback,
     scoped_refptr<base::RefCountedMemory> image_bytes) {
+  if (!TemplateURLSupportsImageSearch()) {
+    std::move(callback).Run(std::nullopt);
+    return;
+  }
+
   TemplateURLService* url_service = client_->GetTemplateURLService();
   const TemplateURL* default_url = url_service->GetDefaultSearchProvider();
-  DCHECK(default_url);
 
   AutocompleteMatch match = NewBlankImageMatch();
 

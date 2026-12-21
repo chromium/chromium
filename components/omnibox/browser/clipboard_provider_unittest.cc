@@ -25,6 +25,9 @@
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/open_from_clipboard/fake_clipboard_recent_content.h"
 #include "components/search_engines/search_engines_test_environment.h"
+#include "components/search_engines/template_url.h"
+#include "components/search_engines/template_url_data.h"
+#include "components/search_engines/template_url_service.h"
 #include "components/search_engines/template_url_service_client.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -438,6 +441,98 @@ TEST_F(ClipboardProviderTest, NewClipboardImageMatchWithEmptyOrNullImageSkia) {
     EXPECT_EQ(std::nullopt, future.Get());
   }
 #endif  // BUILDFLAG(IS_IOS)
+}
+
+TEST_F(ClipboardProviderTest, ImageSearchTrustValidation) {
+  TemplateURLService* template_url_service =
+      search_engines_test_environment_.template_url_service();
+  client_->set_template_url_service(template_url_service);
+  gfx::Image test_image = gfx::test::CreateImage(/*width=*/10, /*height=*/10);
+  SetClipboardImage(test_image);
+
+  auto set_dse = [&](const std::u16string& keyword,
+                     const std::string& search_url,
+                     const std::string& image_url) {
+    TemplateURLData data;
+    data.SetShortName(keyword);
+    data.SetKeyword(keyword);
+    data.SetURL(search_url);
+    data.image_url = image_url;
+    data.image_url_post_params = "encoded_image={google:imageThumbnail}";
+    TemplateURL* turl =
+        template_url_service->Add(std::make_unique<TemplateURL>(data));
+    ASSERT_TRUE(turl);
+    template_url_service->SetUserSelectedDefaultSearchProvider(turl);
+  };
+
+  // Google DSE with valid Google image_url is allowed.
+  {
+    ASSERT_NO_FATAL_FAILURE(set_dse(
+        u"google_valid", "https://www.google.com/search?q={searchTerms}",
+        "https://www.google.com/searchbyimage/upload"));
+    provider_->Start(
+        CreateAutocompleteInput(metrics::OmniboxFocusType::INTERACTION_FOCUS),
+        false);
+    ASSERT_EQ(1U, provider_->matches().size());
+    EXPECT_EQ(omnibox::AutocompleteMatchType::kClipboardImage,
+              provider_->matches().back().type);
+
+    base::test::TestFuture<std::optional<AutocompleteMatch>> future;
+    provider_->NewClipboardImageMatch(test_image, future.GetCallback());
+    ASSERT_TRUE(future.Get().has_value());
+    EXPECT_EQ(GURL("https://www.google.com/searchbyimage/upload"),
+              future.Get()->destination_url);
+  }
+
+  // Google DSE with attacker image_url is rejected on both Start() and
+  // NewClipboardImageMatch().
+  {
+    ASSERT_NO_FATAL_FAILURE(set_dse(
+        u"google_attacker", "https://www.google.com/search?q={searchTerms}",
+        "https://attacker.com/exfil"));
+    provider_->Start(
+        CreateAutocompleteInput(metrics::OmniboxFocusType::INTERACTION_FOCUS),
+        false);
+    EXPECT_TRUE(provider_->matches().empty());
+
+    base::test::TestFuture<std::optional<AutocompleteMatch>> future;
+    provider_->NewClipboardImageMatch(test_image, future.GetCallback());
+    EXPECT_EQ(std::nullopt, future.Get());
+  }
+
+  // Google DSE with non-HTTPS image_url is rejected.
+  {
+    ASSERT_NO_FATAL_FAILURE(
+        set_dse(u"google_http", "https://www.google.com/search?q={searchTerms}",
+                "http://www.google.com/searchbyimage/upload"));
+    provider_->Start(
+        CreateAutocompleteInput(metrics::OmniboxFocusType::INTERACTION_FOCUS),
+        false);
+    EXPECT_TRUE(provider_->matches().empty());
+
+    base::test::TestFuture<std::optional<AutocompleteMatch>> future;
+    provider_->NewClipboardImageMatch(test_image, future.GetCallback());
+    EXPECT_EQ(std::nullopt, future.Get());
+  }
+
+  // Non-Google DSE (e.g. Bing) with its own image_url remains unaffected.
+  {
+    ASSERT_NO_FATAL_FAILURE(
+        set_dse(u"bing", "https://www.bing.com/search?q={searchTerms}",
+                "https://www.bing.com/images/detail/search?iss=sbiupload"));
+    provider_->Start(
+        CreateAutocompleteInput(metrics::OmniboxFocusType::INTERACTION_FOCUS),
+        false);
+    ASSERT_EQ(1U, provider_->matches().size());
+    EXPECT_EQ(omnibox::AutocompleteMatchType::kClipboardImage,
+              provider_->matches().back().type);
+
+    base::test::TestFuture<std::optional<AutocompleteMatch>> future;
+    provider_->NewClipboardImageMatch(test_image, future.GetCallback());
+    ASSERT_TRUE(future.Get().has_value());
+    EXPECT_EQ(GURL("https://www.bing.com/images/detail/search?iss=sbiupload"),
+              future.Get()->destination_url);
+  }
 }
 
 #if BUILDFLAG(IS_ANDROID)

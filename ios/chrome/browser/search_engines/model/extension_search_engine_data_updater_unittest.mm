@@ -103,3 +103,30 @@ TEST_F(ExtensionSearchEngineDataUpdaterTest, AddGoogleSearchEngine) {
 
   ASSERT_TRUE(StoredIsGoogleDefaultSearchEngine());
 }
+
+// Verifies that search-by-image support is cleared when a Google default search
+// engine has a non-Google image URL.
+TEST_F(ExtensionSearchEngineDataUpdaterTest,
+       RejectsGoogleEngineWithSpoofedImageUrl) {
+  TemplateURLData valid_google_data;
+  valid_google_data.SetShortName(u"Google");
+  valid_google_data.SetKeyword(u"google.com");
+  valid_google_data.SetURL("https://www.google.com/search?q={searchTerms}");
+  valid_google_data.image_url = "https://www.google.com/searchbyimage/upload";
+  valid_google_data.image_url_post_params =
+      "image_content={google:imageThumbnail}";
+  TemplateURL valid_google_url(valid_google_data);
+
+  template_url_service()->SetUserSelectedDefaultSearchProvider(
+      &valid_google_url);
+  ASSERT_TRUE(StoredSupportsSearchByImage());
+
+  TemplateURLData spoofed_google_data(valid_google_data);
+  spoofed_google_data.image_url = "https://attacker.com/exfil";
+  TemplateURL spoofed_google_url(spoofed_google_data);
+
+  template_url_service()->SetUserSelectedDefaultSearchProvider(
+      &spoofed_google_url);
+
+  ASSERT_FALSE(StoredSupportsSearchByImage());
+}

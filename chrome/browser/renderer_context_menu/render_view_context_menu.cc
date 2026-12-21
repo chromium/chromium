@@ -1726,8 +1726,7 @@ const TemplateURL* RenderViewContextMenu::GetImageSearchProvider() const {
     return nullptr;
   }
 
-  if (provider->image_url().empty() ||
-      !provider->image_url_ref().IsValid(service->search_terms_data())) {
+  if (!provider->IsImageURLValid(service->search_terms_data())) {
     return nullptr;
   }
 

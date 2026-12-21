@@ -7,6 +7,7 @@
 #import "base/functional/bind.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/task/thread_pool.h"
+#import "components/search_engines/template_url.h"
 #import "components/search_engines/template_url_service.h"
 #import "ui/gfx/image/image.h"
 #import "ui/gfx/image/image_util.h"
@@ -94,9 +95,8 @@ ImageSearchParamGenerator::LoadParamsForResizedImageData(
   const TemplateURL* default_url =
       template_url_service->GetDefaultSearchProvider();
   DCHECK(default_url);
-  DCHECK(!default_url->image_url().empty());
-  DCHECK(default_url->image_url_ref().IsValid(
-      template_url_service->search_terms_data()));
+  DCHECK(
+      default_url->IsImageURLValid(template_url_service->search_terms_data()));
   TemplateURLRef::SearchTermsArgs search_args(u"");
   if (!url.is_empty()) {
     search_args.image_url = url;
