@@ -36,6 +36,10 @@ https://docs.google.com/document/d/1S7gsrJFsgoU5CH0K7-X_gL55zIIgd6UsFpCGrJqjdAg/
 
 ## Automated step: `create_update_cl.py`
 
+Every Monday a bot runs this step for the rotation (see
+[`crate_update_rotation.md`](crate_update_rotation.md)). Run it by hand only if
+the bot didn't run that week, because running it as well creates duplicate CLs.
+
 The first actual step of the rotation is running `create_update_cl.py`. You must
 invoke it from within the `src/` directory of a Chromium repository checkout,
 and it depends on `depot_tools` and `git` being present in the `PATH`.
@@ -105,10 +109,10 @@ updates and report the tracking bug until the entry is removed.
 
 ## New transitive dependencies
 
-Notes from `//third_party/rust/OWNERS-review-checklist.md` apply, in
-particular, an FYI email should be sent to
-[chrome-atls-discuss@google.com](mailto:chrome-atls-discuss@google.com)
-in order to record the addition.
+Notes from `//third_party/rust/OWNERS-review-checklist.md` apply. The rotation
+no longer sends an FYI email to
+[chrome-atls-discuss@google.com](mailto:chrome-atls-discuss@google.com) for new
+transitive dependencies.
 
 ### Optional: Adding the transitive dependency in its own CL
 
