@@ -118,18 +118,22 @@ class JniRepeatingCallback2 {
 };
 }  // namespace
 
-void RunObjectCallbackAndroid(jni_zero::JavaRef<jobject> callback,
-                              jni_zero::JavaRef<jobject> arg) {
+namespace internal {
+
+void RunObjectCallbackAndroidImpl(jni_zero::JavaRef<jobject> callback,
+                                  jni_zero::JavaRef<jobject> arg) {
   Java_Helper_onObjectResultFromNative(jni_zero::AttachCurrentThread(),
                                        callback, arg);
 }
 
-void RunObjectCallbackAndroid2(jni_zero::JavaRef<jobject> callback,
-                               jni_zero::JavaRef<jobject> arg1,
-                               jni_zero::JavaRef<jobject> arg2) {
+void RunObjectCallbackAndroid2Impl(jni_zero::JavaRef<jobject> callback,
+                                   jni_zero::JavaRef<jobject> arg1,
+                                   jni_zero::JavaRef<jobject> arg2) {
   Java_JniHelper_onResultFromNative(jni_zero::AttachCurrentThread(), callback,
                                     arg1, arg2);
 }
+
+}  // namespace internal
 
 void RunBooleanCallbackAndroid(jni_zero::JavaRef<JCallback<JBoolean>> callback,
                                bool arg) {

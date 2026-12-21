@@ -9,6 +9,7 @@
 
 #include <string>
 
+#include "base/callback_jni/Callback_shared_jni.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/themes/ntp_background_service_observer.h"
@@ -39,13 +40,15 @@ class NtpThemeCollectionBridge : public NtpBackgroundServiceObserver,
 
   // Fetches the list of background collections. The `j_callback` will be
   // invoked with the list of `BackgroundCollection` objects.
-  void GetBackgroundCollections(JNIEnv* env,
-                                jni_zero::JavaRef<jobject> j_callback);
+  void GetBackgroundCollections(
+      JNIEnv* env,
+      jni_zero::JavaRef<JCallback<JArray<jobject>>> j_callback);
 
   // Fetches the list of images for a given collection. The `j_callback` will be
   // invoked with the list of `CollectionImage` objects.
-  void GetBackgroundImages(const std::string& collection_id,
-                           jni_zero::JavaRef<jobject> j_callback);
+  void GetBackgroundImages(
+      const std::string& collection_id,
+      jni_zero::JavaRef<JCallback<JArray<jobject>>> j_callback);
 
   // Sets the New Tab Page background to a specific image from a theme
   // collection.
@@ -90,8 +93,10 @@ class NtpThemeCollectionBridge : public NtpBackgroundServiceObserver,
   raw_ptr<Profile> profile_;
   raw_ptr<NtpBackgroundService> ntp_background_service_;
   raw_ptr<NtpAndroidCustomBackgroundService> ntp_custom_background_service_;
-  jni_zero::ScopedJavaGlobalRef<jobject> j_background_collections_callback_;
-  jni_zero::ScopedJavaGlobalRef<jobject> j_background_images_callback_;
+  jni_zero::ScopedJavaGlobalRef<JCallback<JArray<jobject>>>
+      j_background_collections_callback_;
+  jni_zero::ScopedJavaGlobalRef<JCallback<JArray<jobject>>>
+      j_background_images_callback_;
   jni_zero::ScopedJavaGlobalRef<jobject> j_java_obj_;
 };
 

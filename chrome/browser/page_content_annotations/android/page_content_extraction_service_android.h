@@ -5,6 +5,9 @@
 #ifndef CHROME_BROWSER_PAGE_CONTENT_ANNOTATIONS_ANDROID_PAGE_CONTENT_EXTRACTION_SERVICE_ANDROID_H_
 #define CHROME_BROWSER_PAGE_CONTENT_ANNOTATIONS_ANDROID_PAGE_CONTENT_EXTRACTION_SERVICE_ANDROID_H_
 
+#include <cstdint>
+
+#include "base/callback_jni/Callback_shared_jni.h"
 #include "base/memory/raw_ptr.h"
 #include "base/supports_user_data.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -22,7 +25,9 @@ class PageContentExtractionServiceAndroid
   ~PageContentExtractionServiceAndroid() override;
 
   // Called from Java.
-  void GetAllCachedTabIds(JNIEnv* env, jni_zero::JavaRef<jobject> j_callback);
+  void GetAllCachedTabIds(
+      JNIEnv* env,
+      jni_zero::JavaRef<JCallback<JArray<int64_t>>> j_callback);
 
   jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 

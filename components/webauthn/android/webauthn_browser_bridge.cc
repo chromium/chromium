@@ -70,21 +70,29 @@ struct FromJniTrait<device::DiscoverableCredentialMetadata,
 
 namespace webauthn {
 
-void OnWebauthnCredentialSelected(jni_zero::JavaRef<jobject> jcallback,
-                                  const std::vector<uint8_t>& credential_id) {
+void OnWebauthnCredentialSelected(
+    jni_zero::JavaRef<JCallback<JWebauthnBrowserBridge_SelectedCredential>>
+        jcallback,
+    const std::vector<uint8_t>& credential_id) {
   JNIEnv* env = AttachCurrentThread();
   base::android::RunObjectCallbackAndroid(
-      jcallback, Java_WebauthnBrowserBridge_createSelectedPasskeyCredential(
-                     env, credential_id));
+      jcallback,
+      jni_zero::ScopedJavaLocalRef<JWebauthnBrowserBridge_SelectedCredential>(
+          Java_WebauthnBrowserBridge_createSelectedPasskeyCredential(
+              env, credential_id)));
 }
 
-void OnPasswordCredentialSelected(jni_zero::JavaRef<jobject> jcallback,
-                                  std::u16string_view username,
-                                  std::u16string_view password) {
+void OnPasswordCredentialSelected(
+    jni_zero::JavaRef<JCallback<JWebauthnBrowserBridge_SelectedCredential>>
+        jcallback,
+    std::u16string_view username,
+    std::u16string_view password) {
   JNIEnv* env = AttachCurrentThread();
   base::android::RunObjectCallbackAndroid(
-      jcallback, Java_WebauthnBrowserBridge_createSelectedPasswordCredential(
-                     env, username, password));
+      jcallback,
+      jni_zero::ScopedJavaLocalRef<JWebauthnBrowserBridge_SelectedCredential>(
+          Java_WebauthnBrowserBridge_createSelectedPasswordCredential(
+              env, username, password)));
 }
 
 void OnNonCredentialReturn(jni_zero::JavaRef<JCallback<JInteger>> jcallback,
@@ -134,12 +142,16 @@ void WebauthnBrowserBridge::OnCredentialsDetailsListReceived(
   base::RepeatingCallback<void(const std::vector<uint8_t>&)> passkey_callback =
       base::BindRepeating(
           &OnWebauthnCredentialSelected,
-          ScopedJavaGlobalRef<jobject>(env, jcredential_callback));
+          ScopedJavaGlobalRef<
+              JCallback<JWebauthnBrowserBridge_SelectedCredential>>(
+              env, jcredential_callback));
 
   base::RepeatingCallback<void(std::u16string_view, std::u16string_view)>
       password_callback = base::BindRepeating(
           &OnPasswordCredentialSelected,
-          ScopedJavaGlobalRef<jobject>(env, jcredential_callback));
+          ScopedJavaGlobalRef<
+              JCallback<JWebauthnBrowserBridge_SelectedCredential>>(
+              env, jcredential_callback));
 
   base::RepeatingClosure hybrid_closure;
   if (!jhybrid_callback.is_null()) {

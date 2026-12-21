@@ -4,6 +4,7 @@
 
 #include "chrome/browser/persisted_state_db/persisted_state_db.h"
 
+#include <cstdint>
 #include <utility>
 
 #include "base/android/callback_android.h"
@@ -33,7 +34,7 @@ void OnUpdateCallback(jni_zero::JavaRef<JRunnable> joncomplete_for_testing,
 }
 
 void OnLoadCallback(
-    jni_zero::JavaRef<jobject> jcallback,
+    jni_zero::JavaRef<JCallback<JArray<int8_t>>> jcallback,
     bool success,
     std::vector<SessionProtoDB<
         persisted_state_db::PersistedStateContentProto>::KeyAndValue> data) {
@@ -73,8 +74,10 @@ void PersistedStateDB::Save(JNIEnv* env,
 void PersistedStateDB::Load(const std::string& key,
                             jni_zero::JavaRef<jobject> callback) {
   proto_db_->LoadContentWithPrefix(
-      key, base::BindOnce(&OnLoadCallback,
-                          jni_zero::ScopedJavaGlobalRef<jobject>(callback)));
+      key,
+      base::BindOnce(
+          &OnLoadCallback,
+          jni_zero::ScopedJavaGlobalRef<JCallback<JArray<int8_t>>>(callback)));
 }
 
 void PersistedStateDB::Delete(

@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/memory/weak_ptr.h"
+#include "chrome/browser/android/httpclient/jni_headers/SimpleHttpClient_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
@@ -39,7 +40,8 @@ class HttpClientBridge {
                           jni_zero::JavaRef<jobject> j_callback);
 
  private:
-  void OnResult(const jni_zero::ScopedJavaGlobalRef<jobject>& j_callback,
+  void OnResult(const jni_zero::ScopedJavaGlobalRef<
+                    JCallback<JSimpleHttpClient_HttpResponse>>& j_callback,
                 int32_t http_code,
                 int32_t net_error_code,
                 std::vector<uint8_t>&& response_bytes,

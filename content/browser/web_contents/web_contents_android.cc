@@ -236,18 +236,18 @@ void WebContentsAndroid::CaptureContentAsBitmapForTesting(
       web_contents_->GetNativeView(), gfx::Rect(web_contents_->GetSize()),
       base::BindOnce(&WebContentsAndroid::OnFinishGetContentBitmapForTesting,
                      weak_factory_.GetWeakPtr(),
-                     ScopedJavaGlobalRef<jobject>(env, jcallback)));
+                     ScopedJavaGlobalRef<JCallback<JBitmap>>(env, jcallback)));
 }
 
 void WebContentsAndroid::OnFinishGetContentBitmapForTesting(
-    JavaRef<jobject> callback,
+    JavaRef<JCallback<JBitmap>> callback,
     gfx::Image snapshot) {
   const SkBitmap bitmap = snapshot.AsBitmap();
   CHECK(!bitmap.isNull());
   CHECK(!bitmap.empty());
   base::android::RunObjectCallbackAndroid(
-      callback,
-      gfx::ConvertToJavaBitmap(bitmap, gfx::OomBehavior::kReturnNullOnOom));
+      callback, ScopedJavaLocalRef<JBitmap>(gfx::ConvertToJavaBitmap(
+                    bitmap, gfx::OomBehavior::kReturnNullOnOom)));
 }
 
 void WebContentsAndroid::Init() {

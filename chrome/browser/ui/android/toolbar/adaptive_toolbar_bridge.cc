@@ -71,7 +71,7 @@ AdaptiveToolbarButtonVariant ActionLabelToAdaptiveToolbarButtonVariant(
 }
 
 void RunGetSelectedSegmentCallback(
-    JavaRef<jobject> j_callback,
+    JavaRef<JCallback<JPair<JBoolean, JInteger>>> j_callback,
     const segmentation_platform::SegmentSelectionResult& result) {
   AdaptiveToolbarButtonVariant button_variant =
       AdaptiveToolbarButtonVariant::kUnknown;
@@ -97,7 +97,7 @@ void RunGetSelectedSegmentCallback(
     }
   }
 
-  jni_zero::ScopedJavaLocalRef<jobject> j_result =
+  jni_zero::ScopedJavaLocalRef<JPair<JBoolean, JInteger>> j_result =
       Java_AdaptiveToolbarBridge_createResult(
           AttachCurrentThread(), result.is_ready,
           static_cast<int32_t>(button_variant));
@@ -105,7 +105,7 @@ void RunGetSelectedSegmentCallback(
 }
 
 void RunGetClassificationSingleResultCallback(
-    JavaRef<jobject> j_callback,
+    JavaRef<JCallback<JPair<JBoolean, JInteger>>> j_callback,
     const segmentation_platform::ClassificationResult& result) {
   std::string_view button_to_show = result.ordered_labels.empty()
                                         ? std::string_view()
@@ -116,7 +116,7 @@ void RunGetClassificationSingleResultCallback(
   int button_variant = static_cast<int32_t>(
       ActionLabelToAdaptiveToolbarButtonVariant(button_to_show));
 
-  jni_zero::ScopedJavaLocalRef<jobject> j_result =
+  jni_zero::ScopedJavaLocalRef<JPair<JBoolean, JInteger>> j_result =
       Java_AdaptiveToolbarBridge_createResult(AttachCurrentThread(), is_ready,
                                               button_variant);
   base::android::RunObjectCallbackAndroid(j_callback, j_result);
@@ -172,12 +172,13 @@ void RunGetAnnotatedNumericResultCallback(
   std::move(callback).Run(is_ready, sorted_buttons);
 }
 
-void RunJavaCallbackWithRankedButtons(JavaRef<jobject> j_callback,
-                                      bool is_ready,
-                                      std::vector<int> ranked_buttons) {
+void RunJavaCallbackWithRankedButtons(
+    JavaRef<JCallback<JPair<JBoolean, JList<JInteger>>>> j_callback,
+    bool is_ready,
+    std::vector<int> ranked_buttons) {
   jni_zero::ScopedJavaLocalRef<jintArray> java_ranked_buttons =
       base::android::ToJavaIntArray(AttachCurrentThread(), ranked_buttons);
-  jni_zero::ScopedJavaLocalRef<jobject> j_result =
+  jni_zero::ScopedJavaLocalRef<JPair<JBoolean, JList<JInteger>>> j_result =
       Java_AdaptiveToolbarBridge_createResultList(
           AttachCurrentThread(), is_ready, java_ranked_buttons);
   base::android::RunObjectCallbackAndroid(j_callback, j_result);
@@ -189,11 +190,13 @@ static void JNI_AdaptiveToolbarBridge_GetRankedSessionVariantButtons(
     JNIEnv* env,
     Profile* profile,
     bool j_use_raw_results,
-    JavaRef<jobject> j_callback) {
+    JavaRef<JCallback<JPair<JBoolean, JList<JInteger>>>> j_callback) {
   bool use_raw_results = j_use_raw_results;
   base::OnceCallback<void(bool, std::vector<int>)> wrapped_callback =
-      base::BindOnce(&RunJavaCallbackWithRankedButtons,
-                     jni_zero::ScopedJavaGlobalRef<jobject>(j_callback));
+      base::BindOnce(
+          &RunJavaCallbackWithRankedButtons,
+          jni_zero::ScopedJavaGlobalRef<
+              JCallback<JPair<JBoolean, JList<JInteger>>>>(j_callback));
   adaptive_toolbar::GetRankedSessionVariantButtons(profile, use_raw_results,
                                                    std::move(wrapped_callback));
 }
@@ -201,7 +204,7 @@ static void JNI_AdaptiveToolbarBridge_GetRankedSessionVariantButtons(
 static void JNI_AdaptiveToolbarBridge_GetSessionVariantButton(
     JNIEnv* env,
     Profile* profile,
-    JavaRef<jobject> j_callback) {
+    JavaRef<JCallback<JPair<JBoolean, JInteger>>> j_callback) {
   if (!profile) {
     RunGetClassificationSingleResultCallback(
         j_callback, segmentation_platform::ClassificationResult(
@@ -227,13 +230,17 @@ static void JNI_AdaptiveToolbarBridge_GetSessionVariantButton(
         segmentation_platform::kAdaptiveToolbarSegmentationKey,
         segmentation_platform::PredictionOptions(),
         base::MakeRefCounted<segmentation_platform::InputContext>(),
-        base::BindOnce(&RunGetClassificationSingleResultCallback,
-                       jni_zero::ScopedJavaGlobalRef<jobject>(j_callback)));
+        base::BindOnce(
+            &RunGetClassificationSingleResultCallback,
+            jni_zero::ScopedJavaGlobalRef<JCallback<JPair<JBoolean, JInteger>>>(
+                j_callback)));
   } else {
     segmentation_platform_service->GetSelectedSegment(
         segmentation_platform::kAdaptiveToolbarSegmentationKey,
-        base::BindOnce(&RunGetSelectedSegmentCallback,
-                       jni_zero::ScopedJavaGlobalRef<jobject>(j_callback)));
+        base::BindOnce(
+            &RunGetSelectedSegmentCallback,
+            jni_zero::ScopedJavaGlobalRef<JCallback<JPair<JBoolean, JInteger>>>(
+                j_callback)));
   }
 }
 

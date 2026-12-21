@@ -26,9 +26,10 @@ using MerchantSignalProto = merchant_signal_db::MerchantSignalContentProto;
 using MerchantSignals =
     std::vector<SessionProtoDB<MerchantSignalProto>::KeyAndValue>;
 
-void OnLoadCallbackSingleEntry(jni_zero::JavaRef<jobject> jcallback,
-                               bool success,
-                               MerchantSignals data) {
+void OnLoadCallbackSingleEntry(
+    jni_zero::JavaRef<JCallback<JMerchantTrustSignalsEvent>> jcallback,
+    bool success,
+    MerchantSignals data) {
   DCHECK(success) << "There was an error loading from MerchantSignalDB";
   if (data.size() == 0) {
     base::android::RunObjectCallbackAndroid(jcallback, nullptr);
@@ -37,19 +38,20 @@ void OnLoadCallbackSingleEntry(jni_zero::JavaRef<jobject> jcallback,
   CHECK(data.size() == 1, base::NotFatalUntil::M161);
   MerchantSignalProto proto = std::move(data.at(0).second);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> signal =
+  jni_zero::ScopedJavaLocalRef<JMerchantTrustSignalsEvent> signal =
       Java_MerchantTrustSignalsEvent_Constructor(
           env, proto.key() /*key*/,
           proto.trust_signals_message_displayed_timestamp() /*timestamp*/);
   base::android::RunObjectCallbackAndroid(jcallback, signal);
 }
 
-void OnLoadCallbackMultipleEntry(jni_zero::JavaRef<jobject> jcallback,
-                                 bool success,
-                                 MerchantSignals data) {
+void OnLoadCallbackMultipleEntry(
+    jni_zero::JavaRef<JCallback<JList<JMerchantTrustSignalsEvent>>> jcallback,
+    bool success,
+    MerchantSignals data) {
   DCHECK(success) << "There was an error loading from MerchantSignalDB";
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> jlist =
+  jni_zero::ScopedJavaLocalRef<JList<JMerchantTrustSignalsEvent>> jlist =
       Java_MerchantTrustSignalsEvent_createEventList(env);
   for (SessionProtoDB<MerchantSignalProto>::KeyAndValue& kv : data) {
     MerchantSignalProto proto = std::move(kv.second);
@@ -92,17 +94,21 @@ void MerchantSignalDB::Load(JNIEnv* env,
                             const std::string& key,
                             jni_zero::JavaRef<jobject> jcallback) {
   proto_db_->LoadOneEntry(
-      key, base::BindOnce(&OnLoadCallbackSingleEntry,
-                          jni_zero::ScopedJavaGlobalRef<jobject>(jcallback)));
+      key,
+      base::BindOnce(
+          &OnLoadCallbackSingleEntry,
+          jni_zero::ScopedJavaGlobalRef<JCallback<JMerchantTrustSignalsEvent>>(
+              jcallback)));
 }
 
 void MerchantSignalDB::LoadWithPrefix(JNIEnv* env,
                                       const std::string& prefix,
                                       jni_zero::JavaRef<jobject> jcallback) {
   proto_db_->LoadContentWithPrefix(
-      prefix,
-      base::BindOnce(&OnLoadCallbackMultipleEntry,
-                     jni_zero::ScopedJavaGlobalRef<jobject>(jcallback)));
+      prefix, base::BindOnce(&OnLoadCallbackMultipleEntry,
+                             jni_zero::ScopedJavaGlobalRef<
+                                 JCallback<JList<JMerchantTrustSignalsEvent>>>(
+                                 jcallback)));
 }
 
 void MerchantSignalDB::Delete(

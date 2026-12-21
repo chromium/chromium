@@ -10,6 +10,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/task/task_runner.h"
 #include "base/time/time.h"
+#include "components/paint_preview/player/android/jni_headers/PlayerCompositorDelegateImpl_shared_jni.h"
 #include "components/paint_preview/player/player_compositor_delegate.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -76,11 +77,11 @@ class PlayerCompositorDelegateAndroid : public PlayerCompositorDelegate {
       std::vector<int>* subframe_rects);
 
  private:
-  void OnJavaBitmapCallback(
-      const jni_zero::ScopedJavaGlobalRef<jobject>& j_bitmap_callback,
-      base::OnceClosure&& error_callback,
-      int request_id,
-      JavaBitmapResult result);
+  void OnJavaBitmapCallback(const jni_zero::ScopedJavaGlobalRef<
+                                JCallback<JBitmap>>& j_bitmap_callback,
+                            base::OnceClosure&& error_callback,
+                            int request_id,
+                            JavaBitmapResult result);
 
   // Points to corresponding the Java object.
   jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;

@@ -55,6 +55,23 @@ void JavaScriptResultCallback(
   Java_RenderFrameHostImpl_onEvaluateJavaScriptResult(env, j_json, callback);
 }
 
+base::OnceCallback<void(blink::mojom::AuthenticatorStatus, bool)>
+WrapWebAuthSecurityChecksCallback(JavaRef<jobject> callback) {
+  using JResultsCallback =
+      JCallback<JRenderFrameHost_WebAuthSecurityChecksResults>;
+  return base::BindOnce(
+      [](jni_zero::ScopedJavaGlobalRef<JResultsCallback> callback,
+         blink::mojom::AuthenticatorStatus status, bool is_cross_origin) {
+        base::android::RunObjectCallbackAndroid(
+            callback,
+            ScopedJavaLocalRef<JRenderFrameHost_WebAuthSecurityChecksResults>(
+                Java_RenderFrameHostImpl_createWebAuthSecurityChecksResults(
+                    AttachCurrentThread(), static_cast<int32_t>(status),
+                    is_cross_origin)));
+      },
+      jni_zero::ScopedJavaGlobalRef<JResultsCallback>(callback));
+}
+
 }  // namespace
 
 // static
@@ -230,16 +247,7 @@ void RenderFrameHostAndroid::PerformGetAssertionWebAuthSecurityChecks(
       ConvertJavaStringToUTF8(env, relying_party_id), origin,
       is_payment_credential_get_assertion,
       remote_desktop_client_override_origin_optional, app_id_optional,
-      base::BindOnce(
-          [](jni_zero::ScopedJavaGlobalRef<jobject> callback,
-             blink::mojom::AuthenticatorStatus status, bool is_cross_origin) {
-            base::android::RunObjectCallbackAndroid(
-                callback,
-                Java_RenderFrameHostImpl_createWebAuthSecurityChecksResults(
-                    AttachCurrentThread(), static_cast<int32_t>(status),
-                    is_cross_origin));
-          },
-          jni_zero::ScopedJavaGlobalRef<jobject>(callback)));
+      WrapWebAuthSecurityChecksCallback(callback));
 }
 
 void RenderFrameHostAndroid::PerformMakeCredentialWebAuthSecurityChecks(
@@ -264,16 +272,7 @@ void RenderFrameHostAndroid::PerformMakeCredentialWebAuthSecurityChecks(
       ConvertJavaStringToUTF8(env, relying_party_id), origin,
       is_payment_credential_creation,
       remote_desktop_client_override_origin_optional, app_id_optional,
-      base::BindOnce(
-          [](jni_zero::ScopedJavaGlobalRef<jobject> callback,
-             blink::mojom::AuthenticatorStatus status, bool is_cross_origin) {
-            base::android::RunObjectCallbackAndroid(
-                callback,
-                Java_RenderFrameHostImpl_createWebAuthSecurityChecksResults(
-                    AttachCurrentThread(), static_cast<int32_t>(status),
-                    is_cross_origin));
-          },
-          jni_zero::ScopedJavaGlobalRef<jobject>(callback)));
+      WrapWebAuthSecurityChecksCallback(callback));
 }
 
 void RenderFrameHostAndroid::PerformReportWebAuthSecurityChecks(
@@ -284,16 +283,7 @@ void RenderFrameHostAndroid::PerformReportWebAuthSecurityChecks(
   url::Origin origin = url::Origin::FromJavaObject(env, effective_origin);
   render_frame_host_->PerformReportWebAuthSecurityChecks(
       ConvertJavaStringToUTF8(env, relying_party_id), origin,
-      base::BindOnce(
-          [](jni_zero::ScopedJavaGlobalRef<jobject> callback,
-             blink::mojom::AuthenticatorStatus status, bool is_cross_origin) {
-            base::android::RunObjectCallbackAndroid(
-                callback,
-                Java_RenderFrameHostImpl_createWebAuthSecurityChecksResults(
-                    AttachCurrentThread(), static_cast<int32_t>(status),
-                    is_cross_origin));
-          },
-          jni_zero::ScopedJavaGlobalRef<jobject>(callback)));
+      WrapWebAuthSecurityChecksCallback(callback));
 }
 
 int32_t RenderFrameHostAndroid::GetLifecycleState(JNIEnv* env) const {

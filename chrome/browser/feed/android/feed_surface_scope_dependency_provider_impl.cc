@@ -36,8 +36,9 @@ static FeedApi* GetFeedApi(Profile* profile) {
   return service->GetStream();
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> ToJava(JNIEnv* env,
-                                             const NetworkResponse& response) {
+jni_zero::ScopedJavaLocalRef<
+    JFeedSurfaceScopeDependencyProviderImpl_NetworkResponse>
+ToJava(JNIEnv* env, const NetworkResponse& response) {
   return Java_NetworkResponse_Constructor(
       env, response.status_code == 200, response.status_code,
       base::android::ToJavaArrayOfStrings(
@@ -45,9 +46,12 @@ jni_zero::ScopedJavaLocalRef<jobject> ToJava(JNIEnv* env,
       base::android::ToJavaByteArray(env, response.response_bytes));
 }
 
-void OnFetchResourceFinished(JNIEnv* env,
-                             jni_zero::JavaRef<jobject> callback,
-                             NetworkResponse response) {
+void OnFetchResourceFinished(
+    JNIEnv* env,
+    jni_zero::JavaRef<
+        JCallback<JFeedSurfaceScopeDependencyProviderImpl_NetworkResponse>>
+        callback,
+    NetworkResponse response) {
   base::android::RunObjectCallbackAndroid(callback, ToJava(env, response));
 }
 
@@ -60,7 +64,9 @@ static void JNI_FeedSurfaceScopeDependencyProviderImpl_FetchResource(
     const std::string& method,
     const std::vector<std::string>& header_name_and_values,
     jni_zero::JavaRef<jbyteArray> j_post_data,
-    jni_zero::JavaRef<jobject> callback_obj) {
+    jni_zero::JavaRef<
+        JCallback<JFeedSurfaceScopeDependencyProviderImpl_NetworkResponse>>
+        callback_obj) {
   FeedApi* feed_stream_api = GetFeedApi(profile);
   if (!feed_stream_api) {
     OnFetchResourceFinished(env, callback_obj,
@@ -72,8 +78,11 @@ static void JNI_FeedSurfaceScopeDependencyProviderImpl_FetchResource(
   base::android::JavaByteArrayToString(env, j_post_data, &post_data);
   feed_stream_api->FetchResource(
       url, method, header_name_and_values, post_data,
-      base::BindOnce(&OnFetchResourceFinished, env,
-                     jni_zero::ScopedJavaGlobalRef<jobject>(callback_obj)));
+      base::BindOnce(
+          &OnFetchResourceFinished, env,
+          jni_zero::ScopedJavaGlobalRef<JCallback<
+              JFeedSurfaceScopeDependencyProviderImpl_NetworkResponse>>(
+              callback_obj)));
 }
 
 }  // namespace feed::android

@@ -18,6 +18,7 @@
 #include "components/image_fetcher/core/image_fetcher_service.h"
 #include "components/image_fetcher/core/image_fetcher_types.h"
 #include "components/image_fetcher/core/request_metadata.h"
+#include "components/image_fetcher/jni_headers/ImageFetcherBridge_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/image/image.h"
 #include "url/gurl.h"
@@ -129,13 +130,15 @@ class ImageFetcherBridge {
       JavaRef<jobject> j_bitmap,
       JavaRef<jobject> j_request_metadata);
 
-  static void OnImageDataFetched(ScopedJavaGlobalRef<jobject> callback,
-                                 ImageData image_data,
-                                 const RequestMetadata& request_metadata);
+  static void OnImageDataFetched(
+      ScopedJavaGlobalRef<JCallback<JImageDataFetchResult>> callback,
+      ImageData image_data,
+      const RequestMetadata& request_metadata);
 
-  static void OnImageFetched(ScopedJavaGlobalRef<jobject> callback,
-                             const gfx::Image& image,
-                             const RequestMetadata& request_metadata);
+  static void OnImageFetched(
+      ScopedJavaGlobalRef<JCallback<JImageFetchResult>> callback,
+      const gfx::Image& image,
+      const RequestMetadata& request_metadata);
 };
 
 }  // namespace image_fetcher

@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <cstdint>
 #include <memory>
 
 #include "base/android/callback_android.h"
@@ -27,9 +28,10 @@ std::string JavaByteArrayToString(JNIEnv* env, JavaRef<jbyteArray> byte_array) {
   return result;
 }
 
-void OnLookupFinished(JNIEnv* env,
-                      jni_zero::ScopedJavaGlobalRef<jobject> callback,
-                      PersistentKeyValueStore::Result result) {
+void OnLookupFinished(
+    JNIEnv* env,
+    jni_zero::ScopedJavaGlobalRef<JCallback<JArray<int8_t>>> callback,
+    PersistentKeyValueStore::Result result) {
   jni_zero::ScopedJavaLocalRef<jbyteArray> j_result;
   if (result.get_result) {
     j_result = base::android::ToJavaByteArray(env, *result.get_result);
@@ -65,7 +67,10 @@ static void JNI_FeedPersistentKeyValueCache_Lookup(
     JNIEnv* env,
     JavaRef<jbyteArray> j_key,
     JavaRef<jobject> j_response_callback) {
-  jni_zero::ScopedJavaGlobalRef<jobject> callback(j_response_callback);
+  // FeedPersistentKeyValueCache.Natives.lookup declares `Object` in Java and
+  // always passes a Callback<byte[]>.
+  jni_zero::ScopedJavaGlobalRef<JCallback<JArray<int8_t>>> callback(
+      j_response_callback);
 
   PersistentKeyValueStore* store = GetStore();
   if (!store) {

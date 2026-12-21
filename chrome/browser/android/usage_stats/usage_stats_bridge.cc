@@ -150,7 +150,7 @@ void UsageStatsBridge::DeleteEventsWithMatchingDomains(
 
 void UsageStatsBridge::GetAllSuspensions(JNIEnv* j_env,
                                          JavaRef<jobject> j_callback) {
-  ScopedJavaGlobalRef<jobject> callback(j_callback);
+  ScopedJavaGlobalRef<JCallback<JArray<jstring>>> callback(j_callback);
 
   usage_stats_database_->GetAllSuspensions(
       base::BindOnce(&UsageStatsBridge::OnGetAllSuspensionsDone,
@@ -231,7 +231,7 @@ void UsageStatsBridge::OnGetEventsDone(ScopedJavaGlobalRef<jobject> callback,
 }
 
 void UsageStatsBridge::OnGetAllSuspensionsDone(
-    ScopedJavaGlobalRef<jobject> callback,
+    ScopedJavaGlobalRef<JCallback<JArray<jstring>>> callback,
     UsageStatsDatabase::Error error,
     std::vector<std::string> suspensions) {
   JNIEnv* env = AttachCurrentThread();
@@ -240,7 +240,9 @@ void UsageStatsBridge::OnGetAllSuspensionsDone(
       isSuccess(error) ? ToJavaArrayOfStrings(env, suspensions)
                        : ToJavaArrayOfStrings(env, std::vector<std::string>());
 
-  base::android::RunObjectCallbackAndroid(callback, j_suspensions);
+  // ToJavaArrayOfStrings() returns an untyped jobjectArray.
+  base::android::RunObjectCallbackAndroid(callback,
+                                          j_suspensions.As<JArray<jstring>>());
 }
 
 void UsageStatsBridge::OnGetAllTokenMappingsDone(

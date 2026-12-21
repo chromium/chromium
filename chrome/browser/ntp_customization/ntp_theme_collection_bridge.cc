@@ -65,7 +65,7 @@ NtpThemeCollectionBridge::~NtpThemeCollectionBridge() {
 
 void NtpThemeCollectionBridge::GetBackgroundCollections(
     JNIEnv* env,
-    JavaRef<jobject> j_callback) {
+    JavaRef<JCallback<JArray<jobject>>> j_callback) {
   if (j_background_collections_callback_) {
     base::android::RunObjectCallbackAndroid(j_background_collections_callback_,
                                             nullptr);
@@ -82,7 +82,7 @@ void NtpThemeCollectionBridge::GetBackgroundCollections(
 
 void NtpThemeCollectionBridge::GetBackgroundImages(
     const std::string& collection_id,
-    JavaRef<jobject> j_callback) {
+    JavaRef<JCallback<JArray<jobject>>> j_callback) {
   if (j_background_images_callback_) {
     base::android::RunObjectCallbackAndroid(j_background_images_callback_,
                                             nullptr);

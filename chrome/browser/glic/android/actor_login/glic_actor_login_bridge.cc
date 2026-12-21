@@ -48,13 +48,15 @@ GlicActorLoginBridge::~GlicActorLoginBridge() = default;
 void GlicActorLoginBridge::GetAllPermissions(JavaRef<jobject> jcallback) {
   manager_->GetAllPermissions(
       SyncServiceFactory::GetForProfile(profile_),
-      base::BindOnce(&GlicActorLoginBridge::OnGetAllPermissionsComplete,
-                     weak_ptr_factory_.GetWeakPtr(),
-                     ScopedJavaGlobalRef<jobject>(jcallback)));
+      base::BindOnce(
+          &GlicActorLoginBridge::OnGetAllPermissionsComplete,
+          weak_ptr_factory_.GetWeakPtr(),
+          ScopedJavaGlobalRef<JCallback<JList<JActorLoginPermission>>>(
+              jcallback)));
 }
 
 void GlicActorLoginBridge::OnGetAllPermissionsComplete(
-    ScopedJavaGlobalRef<jobject> jcallback,
+    ScopedJavaGlobalRef<JCallback<JList<JActorLoginPermission>>> jcallback,
     base::flat_set<password_manager::ActorLoginPermission> permissions) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   auto j_permissions =
@@ -65,7 +67,8 @@ void GlicActorLoginBridge::OnGetAllPermissionsComplete(
             permission.favicon_url);
       });
   base::android::RunObjectCallbackAndroid(
-      jcallback, jni_zero::ToJniType<JList<jobject>>(j_permissions));
+      jcallback,
+      jni_zero::ToJniType<JList<JActorLoginPermission>>(j_permissions));
 }
 
 void GlicActorLoginBridge::RevokePermission(const std::string& signon_realm,

@@ -12,6 +12,7 @@
 #include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "chrome/browser/glic/android/jni_headers/GlicActorLoginBridge_shared_jni.h"
 #include "components/password_manager/core/browser/ui/actor_login_permission.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -40,7 +41,8 @@ class GlicActorLoginBridge {
 
  private:
   void OnGetAllPermissionsComplete(
-      jni_zero::ScopedJavaGlobalRef<jobject> jcallback,
+      jni_zero::ScopedJavaGlobalRef<JCallback<JList<JActorLoginPermission>>>
+          jcallback,
       base::flat_set<password_manager::ActorLoginPermission> permissions);
 
   void OnRevokePermissionComplete(

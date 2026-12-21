@@ -44,11 +44,12 @@ void RunVirtualCardEnrollmentUpdateResponseCallback(
 }
 
 void RunVirtualCardEnrollmentFieldsLoadedCallback(
-    JavaRef<jobject> j_callback,
+    JavaRef<JCallback<JVirtualCardEnrollmentFields>> j_callback,
     VirtualCardEnrollmentFields* virtual_card_enrollment_fields) {
   base::android::RunObjectCallbackAndroid(
-      j_callback, CreateVirtualCardEnrollmentFieldsJavaObject(
-                      virtual_card_enrollment_fields));
+      j_callback, jni_zero::ScopedJavaLocalRef<JVirtualCardEnrollmentFields>(
+                      CreateVirtualCardEnrollmentFieldsJavaObject(
+                          virtual_card_enrollment_fields)));
 }
 }  // namespace
 
@@ -85,8 +86,10 @@ void AutofillPaymentMethodsDelegate::InitVirtualCardEnrollment(
       payments_data_manager_->GetCreditCardByInstrumentId(instrument_id);
   virtual_card_enrollment_manager_->InitVirtualCardEnroll(
       *credit_card, VirtualCardEnrollmentSource::kSettingsPage,
-      base::BindOnce(&RunVirtualCardEnrollmentFieldsLoadedCallback,
-                     ScopedJavaGlobalRef<jobject>(jcallback)),
+      base::BindOnce(
+          &RunVirtualCardEnrollmentFieldsLoadedCallback,
+          ScopedJavaGlobalRef<JCallback<JVirtualCardEnrollmentFields>>(
+              jcallback)),
       std::nullopt, profile_->GetPrefs(),
       base::BindOnce(&risk_util::LoadRiskDataHelper));
 }

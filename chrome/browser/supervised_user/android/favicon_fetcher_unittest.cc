@@ -126,11 +126,12 @@ class MockFaviconFetcher : public ::FaviconFetcher {
       raw_ptr<favicon::LargeIconService> large_icon_service)
       : FaviconFetcher(large_icon_service) {}
 
-  MOCK_METHOD(void,
-              ExecuteFaviconCallback,
-              (const jni_zero::ScopedJavaGlobalRef<jobject>& callback,
-               SkBitmap bitmap),
-              (override));
+  MOCK_METHOD(
+      void,
+      ExecuteFaviconCallback,
+      (const jni_zero::ScopedJavaGlobalRef<JCallback<JBitmap>>& callback,
+       SkBitmap bitmap),
+      (override));
 };
 
 class FaviconFetcherTest : public ::testing::Test {
@@ -181,7 +182,7 @@ TEST_F(FaviconFetcherTest, SucessfullImageRequestSuccessfulImageFetch) {
   base::WeakPtr<FaviconFetcher> faviconFetcherWeakPtr =
       favicon_fetcher_->GetWeakPtr();
   favicon_fetcher_->FetchFavicon(StringToGURL("page.com"), true, 16, 32,
-                                 jni_zero::ScopedJavaGlobalRef<jobject>());
+                                 /*callback=*/nullptr);
 
   // Tests that the favicon_fetcher_ instance test is destroyed.
   EXPECT_TRUE(faviconFetcherWeakPtr.WasInvalidated());
@@ -218,7 +219,7 @@ TEST_F(FaviconFetcherTest, SucessfullImageRequestUnsuccessfulImageFetch) {
   base::WeakPtr<FaviconFetcher> faviconFetcherWeakPtr =
       favicon_fetcher_->GetWeakPtr();
   favicon_fetcher_->FetchFavicon(StringToGURL("page.com"), true, 16, 32,
-                                 jni_zero::ScopedJavaGlobalRef<jobject>());
+                                 /*callback=*/nullptr);
 
   // Tests that the favicon_fetcher_ instance test is destroyed.
   EXPECT_TRUE(faviconFetcherWeakPtr.WasInvalidated());
@@ -252,7 +253,7 @@ TEST_F(FaviconFetcherTest, SuccessfullImageFetchFromCache) {
   base::WeakPtr<FaviconFetcher> faviconFetcherWeakPtr =
       favicon_fetcher_->GetWeakPtr();
   favicon_fetcher_->FetchFavicon(StringToGURL("page.com"), true, 16, 32,
-                                 jni_zero::ScopedJavaGlobalRef<jobject>());
+                                 /*callback=*/nullptr);
 
   // Tests that the favicon_fetcher_ instance test is destroyed.
   EXPECT_TRUE(faviconFetcherWeakPtr.WasInvalidated());
@@ -288,7 +289,7 @@ TEST_F(FaviconFetcherTest, UnuccessfullImageRequest) {
   base::WeakPtr<FaviconFetcher> faviconFetcherWeakPtr =
       favicon_fetcher_->GetWeakPtr();
   favicon_fetcher_->FetchFavicon(StringToGURL("page.com"), true, 16, 32,
-                                 jni_zero::ScopedJavaGlobalRef<jobject>());
+                                 /*callback=*/nullptr);
 
   // Tests that the favicon_fetcher_ instance test is destroyed.
   EXPECT_TRUE(faviconFetcherWeakPtr.WasInvalidated());

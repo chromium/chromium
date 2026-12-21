@@ -84,6 +84,7 @@ source_set("supervised_user") {
       "//components/favicon/core",
       "//components/favicon_base",
       "//components/signin/public/identity_manager",
+      "//ui/gfx:gfx_jni_headers",
     ]
   }
 

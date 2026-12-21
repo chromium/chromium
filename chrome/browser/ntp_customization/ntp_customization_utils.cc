@@ -64,9 +64,10 @@ SkBitmap DownsampleImageIfNeededImpl(const SkBitmap& bitmap,
 // Callback invoked when image decoding in the sandboxed Utility process
 // finishes. Converts the decoded SkBitmap into an Android Bitmap and returns it
 // to Java.
-void OnImageDecoded(jni_zero::ScopedJavaGlobalRef<jobject> j_callback,
-                    const SkBitmap& bitmap) {
-  jni_zero::ScopedJavaLocalRef<jobject> j_bitmap;
+void OnImageDecoded(
+    jni_zero::ScopedJavaGlobalRef<JCallback<JBitmap>> j_callback,
+    const SkBitmap& bitmap) {
+  jni_zero::ScopedJavaLocalRef<JBitmap> j_bitmap;
   if (!bitmap.drawsNothing()) {
     SkBitmap scaled_bitmap = DownsampleImageIfNeededImpl(bitmap, kMaxImageSize);
     j_bitmap = gfx::ConvertToJavaBitmap(scaled_bitmap,
@@ -96,15 +97,16 @@ bool IsEnterpriseShortcutsVisible(const PrefService& prefs) {
 static void JNI_NtpCustomizationUtils_DecodeImage(
     JNIEnv* env,
     const std::vector<uint8_t>& data,
-    jni_zero::JavaRef<jobject> j_callback) {
+    jni_zero::JavaRef<JCallback<JBitmap>> j_callback) {
   data_decoder::DecodeImageIsolated(
       data, data_decoder::mojom::ImageCodec::kDefault,
       /*shrink_to_fit=*/true, kMaxImageBytes,
       // Desired frame size used by multi-frame container formats (e.g. .ico)
       // to select the closest matching resolution.
       gfx::Size(kMaxImageSize, kMaxImageSize),
-      base::BindOnce(&OnImageDecoded,
-                     jni_zero::ScopedJavaGlobalRef<jobject>(env, j_callback)));
+      base::BindOnce(
+          &OnImageDecoded,
+          jni_zero::ScopedJavaGlobalRef<JCallback<JBitmap>>(env, j_callback)));
 }
 
 }  // namespace ntp_customization

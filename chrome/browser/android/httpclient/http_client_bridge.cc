@@ -55,20 +55,22 @@ void HttpClientBridge::SendNetworkRequest(
 
   HttpClient::ResponseCallback callback = base::BindOnce(
       &HttpClientBridge::OnResult, weak_ptr_factory_.GetWeakPtr(),
-      ScopedJavaGlobalRef<jobject>(env, j_callback));
+      ScopedJavaGlobalRef<JCallback<JSimpleHttpClient_HttpResponse>>(
+          env, j_callback));
 
   http_client_->Send(gurl, request_type, std::move(request_body),
                      std::move(headers), tag, std::move(callback));
 }
 
 void HttpClientBridge::OnResult(
-    const ScopedJavaGlobalRef<jobject>& j_callback,
+    const ScopedJavaGlobalRef<JCallback<JSimpleHttpClient_HttpResponse>>&
+        j_callback,
     int32_t http_code,
     int32_t net_error_code,
     std::vector<uint8_t>&& response_bytes,
     std::map<std::string, std::string>&& response_headers) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_http_response =
+  ScopedJavaLocalRef<JSimpleHttpClient_HttpResponse> j_http_response =
       Java_SimpleHttpClient_createHttpResponse(
           env, http_code, net_error_code, response_bytes, response_headers);
   base::android::RunObjectCallbackAndroid(j_callback, j_http_response);

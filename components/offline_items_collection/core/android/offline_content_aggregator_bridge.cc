@@ -82,22 +82,25 @@ void RenameItemCallback(ScopedJavaGlobalRef<JCallback<JInteger>> j_callback,
 // chips, storage summary) and the availability check see only these.
 constexpr size_t kMaxItemsForJava = 1000;
 
-void RunGetAllItemsCallback(JavaRef<jobject> j_callback,
-                            const std::vector<OfflineItem>& items) {
+void RunGetAllItemsCallback(
+    JavaRef<JCallback<JArrayList<JOfflineItem>>> j_callback,
+    const std::vector<OfflineItem>& items) {
   JNIEnv* env = AttachCurrentThread();
   base::android::RunObjectCallbackAndroid(
-      j_callback,
-      OfflineItemBridge::CreateOfflineItemList(
-          env, OfflineItemBridge::SelectItemsForJava(items, kMaxItemsForJava)));
+      j_callback, ScopedJavaLocalRef<JArrayList<JOfflineItem>>(
+                      OfflineItemBridge::CreateOfflineItemList(
+                          env, OfflineItemBridge::SelectItemsForJava(
+                                   items, kMaxItemsForJava))));
 }
 
-void RunGetItemByIdCallback(JavaRef<jobject> j_callback,
+void RunGetItemByIdCallback(JavaRef<JCallback<JOfflineItem>> j_callback,
                             const std::optional<OfflineItem>& item) {
   JNIEnv* env = AttachCurrentThread();
-  base::android::RunObjectCallbackAndroid(
-      j_callback, item.has_value()
-                      ? OfflineItemBridge::CreateOfflineItem(env, item.value())
-                      : nullptr);
+  ScopedJavaLocalRef<JOfflineItem> j_item;
+  if (item.has_value()) {
+    j_item = OfflineItemBridge::CreateOfflineItem(env, item.value());
+  }
+  base::android::RunObjectCallbackAndroid(j_callback, j_item);
 }
 
 }  // namespace
@@ -192,8 +195,9 @@ void OfflineContentAggregatorBridge::GetItemById(JNIEnv* env,
                                                  JavaRef<jstring> j_namespace,
                                                  JavaRef<jstring> j_id,
                                                  JavaRef<jobject> jcallback) {
-  OfflineContentProvider::SingleItemCallback callback = base::BindOnce(
-      &RunGetItemByIdCallback, ScopedJavaGlobalRef<jobject>(jcallback));
+  OfflineContentProvider::SingleItemCallback callback =
+      base::BindOnce(&RunGetItemByIdCallback,
+                     ScopedJavaGlobalRef<JCallback<JOfflineItem>>(jcallback));
   provider_->GetItemById(JNI_OfflineContentAggregatorBridge_CreateContentId(
                              env, j_namespace, j_id),
                          std::move(callback));
@@ -202,7 +206,8 @@ void OfflineContentAggregatorBridge::GetItemById(JNIEnv* env,
 void OfflineContentAggregatorBridge::GetAllItems(JNIEnv* env,
                                                  JavaRef<jobject> jcallback) {
   OfflineContentProvider::MultipleItemCallback callback = base::BindOnce(
-      &RunGetAllItemsCallback, ScopedJavaGlobalRef<jobject>(jcallback));
+      &RunGetAllItemsCallback,
+      ScopedJavaGlobalRef<JCallback<JArrayList<JOfflineItem>>>(jcallback));
 
   provider_->GetAllItems(std::move(callback));
 }

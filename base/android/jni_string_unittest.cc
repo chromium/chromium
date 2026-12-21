@@ -4,6 +4,7 @@
 
 #include "base/android/jni_string.h"
 
+#include <cstddef>
 #include <map>
 #include <string>
 #include <vector>
@@ -143,6 +144,22 @@ TEST(JniString, TypeConversions) {
   RunObjectCallbackAndroid(j_once_cb, jni_zero::ToJniType<JInteger>(17));
   EXPECT_EQ(17, cb_arg);
 }
+
+template <typename Cb, typename Arg>
+concept CanRunObjectCallback =
+    requires(Cb cb, Arg arg) { RunObjectCallbackAndroid(cb, arg); };
+
+static_assert(CanRunObjectCallback<jni_zero::JavaRef<JCallback<JInteger>>,
+                                   jni_zero::JavaRef<JInteger>>);
+static_assert(CanRunObjectCallback<jni_zero::JavaRef<JCallback<JInteger>>,
+                                   std::nullptr_t>);
+static_assert(!CanRunObjectCallback<jni_zero::JavaRef<jobject>,
+                                    jni_zero::JavaRef<jobject>>);
+static_assert(!CanRunObjectCallback<jni_zero::JavaRef<JCallback<JInteger>>,
+                                    jni_zero::JavaRef<jstring>>);
+static_assert(
+    !CanRunObjectCallback<jni_zero::JavaRef<JCallback2<JInteger, jstring>>,
+                          jni_zero::JavaRef<JInteger>>);
 
 }  // namespace
 }  // namespace android

@@ -9,6 +9,7 @@
 
 #include <memory>
 
+#include "base/callback_jni/Callback_shared_jni.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -20,6 +21,7 @@
 #include "third_party/blink/public/mojom/input/input_handler.mojom-forward.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/browser_controls_offset_tag_definitions.h"
+#include "ui/gfx/gfx_jni_headers/BitmapHelper_shared_jni.h"
 
 class GURL;
 
@@ -233,8 +235,9 @@ class CONTENT_EXPORT WebContentsAndroid {
 
   void CaptureContentAsBitmapForTesting(JNIEnv* env,
                                         jni_zero::JavaRef<jobject> jcallback);
-  void OnFinishGetContentBitmapForTesting(jni_zero::JavaRef<jobject> callback,
-                                          gfx::Image snapshot);
+  void OnFinishGetContentBitmapForTesting(
+      jni_zero::JavaRef<JCallback<JBitmap>> callback,
+      gfx::Image snapshot);
 
   void SetLongPressLinkSelectText(JNIEnv* env, bool enabled);
 

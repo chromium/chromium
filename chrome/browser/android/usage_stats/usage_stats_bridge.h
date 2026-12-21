@@ -96,9 +96,10 @@ class UsageStatsBridge : public history::HistoryServiceObserver {
                        UsageStatsDatabase::Error error,
                        std::vector<WebsiteEvent> events);
 
-  void OnGetAllSuspensionsDone(ScopedJavaGlobalRef<jobject> callback,
-                               UsageStatsDatabase::Error error,
-                               std::vector<std::string> suspensions);
+  void OnGetAllSuspensionsDone(
+      ScopedJavaGlobalRef<JCallback<JArray<jstring>>> callback,
+      UsageStatsDatabase::Error error,
+      std::vector<std::string> suspensions);
 
   void OnGetAllTokenMappingsDone(ScopedJavaGlobalRef<jobject> callback,
                                  UsageStatsDatabase::Error error,

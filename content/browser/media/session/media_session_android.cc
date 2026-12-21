@@ -200,11 +200,12 @@ void MediaSessionAndroid::RequestSystemAudioFocus(JNIEnv* env) {
       media_session::mojom::AudioFocusType::kGain);
 }
 
-void MediaSessionAndroid::GetMediaImageBitmap(JNIEnv* env,
-                                              JavaRef<jobject> j_media_image,
-                                              int minimum_size_px,
-                                              int desired_size_px,
-                                              JavaRef<jobject> j_callback) {
+void MediaSessionAndroid::GetMediaImageBitmap(
+    JNIEnv* env,
+    JavaRef<jobject> j_media_image,
+    int minimum_size_px,
+    int desired_size_px,
+    JavaRef<JCallback<JBitmap>> j_callback) {
   if (!j_callback) {
     return;
   }
@@ -220,15 +221,15 @@ void MediaSessionAndroid::GetMediaImageBitmap(JNIEnv* env,
   media_session_->GetMediaImageBitmap(
       image, minimum_size_px, desired_size_px,
       base::BindOnce(
-          [](JavaRef<jobject> j_callback, const SkBitmap& bitmap) {
-            ScopedJavaLocalRef<jobject> j_bitmap;
+          [](JavaRef<JCallback<JBitmap>> j_callback, const SkBitmap& bitmap) {
+            ScopedJavaLocalRef<JBitmap> j_bitmap;
             if (!bitmap.drawsNothing()) {
               j_bitmap = gfx::ConvertToJavaBitmap(
                   bitmap, gfx::OomBehavior::kReturnNullOnOom);
             }
             base::android::RunObjectCallbackAndroid(j_callback, j_bitmap);
           },
-          jni_zero::ScopedJavaGlobalRef<jobject>(env, j_callback)));
+          jni_zero::ScopedJavaGlobalRef<JCallback<JBitmap>>(env, j_callback)));
 }
 
 ScopedJavaLocalRef<jobject> MediaSessionAndroid::GetJavaObject() {

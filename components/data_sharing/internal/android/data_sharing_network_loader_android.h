@@ -11,6 +11,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/supports_user_data.h"
+#include "components/data_sharing/internal/jni_headers/DataSharingNetworkLoaderImpl_shared_jni.h"
 #include "components/data_sharing/public/data_sharing_network_loader.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -42,7 +43,7 @@ class DataSharingNetworkLoaderAndroid {
  private:
   // Called when network response is received.
   void OnResponseAvailable(
-      ScopedJavaGlobalRef<jobject> j_callback,
+      ScopedJavaGlobalRef<JCallback<JDataSharingNetworkResult>> j_callback,
       std::unique_ptr<DataSharingNetworkLoader::LoadResult> response);
 
   // Called to get NetworkTrafficAnnotationTag from RequestType from Server.

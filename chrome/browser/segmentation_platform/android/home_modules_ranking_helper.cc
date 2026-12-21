@@ -28,12 +28,14 @@ using ::jni_zero::AttachCurrentThread;
 namespace {
 
 void RunGetClassificationResultCallback(
-    jni_zero::JavaRef<jobject> j_callback,
+    jni_zero::JavaRef<JCallback<JClassificationResult>> j_callback,
     const segmentation_platform::ClassificationResult& result) {
   JNIEnv* env = AttachCurrentThread();
   base::android::RunObjectCallbackAndroid(
-      j_callback, segmentation_platform::SegmentationPlatformConversionBridge::
-                      CreateJavaClassificationResult(env, result));
+      j_callback,
+      jni_zero::ScopedJavaLocalRef<JClassificationResult>(
+          segmentation_platform::SegmentationPlatformConversionBridge::
+              CreateJavaClassificationResult(env, result)));
 }
 
 }  // namespace
@@ -43,7 +45,7 @@ static void JNI_HomeModulesRankingHelper_GetClassificationResult(
     Profile* profile,
     jni_zero::JavaRef<jobject> prediction_options,
     jni_zero::JavaRef<jobject> input_context,
-    jni_zero::JavaRef<jobject> callback) {
+    jni_zero::JavaRef<JCallback<JClassificationResult>> callback) {
   segmentation_platform::SegmentationPlatformService* service =
       segmentation_platform::SegmentationPlatformServiceFactory::GetForProfile(
           profile);
@@ -59,8 +61,10 @@ static void JNI_HomeModulesRankingHelper_GetClassificationResult(
           ToNativePredictionOptions(env, prediction_options);
   registry->get_rank_fetcher_helper()->GetHomeModulesRank(
       service, native_prediction_options, native_input_context,
-      base::BindOnce(&RunGetClassificationResultCallback,
-                     jni_zero::ScopedJavaGlobalRef<jobject>(callback)));
+      base::BindOnce(
+          &RunGetClassificationResultCallback,
+          jni_zero::ScopedJavaGlobalRef<JCallback<JClassificationResult>>(
+              callback)));
 }
 
 static void JNI_HomeModulesRankingHelper_NotifyCardShown(

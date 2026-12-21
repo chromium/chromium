@@ -34,7 +34,7 @@ void FaviconFetcher::Destroy() {
 
 void FaviconFetcher::OnFaviconDownloaded(
     const GURL& url,
-    const jni_zero::ScopedJavaGlobalRef<jobject>& callback,
+    const jni_zero::ScopedJavaGlobalRef<JCallback<JBitmap>>& callback,
     FaviconDimensions faviconDimensions,
     favicon_base::GoogleFaviconServerRequestStatus status) {
   if (status == favicon_base::GoogleFaviconServerRequestStatus::SUCCESS) {
@@ -49,16 +49,17 @@ void FaviconFetcher::OnFaviconDownloaded(
 }
 
 void FaviconFetcher::ExecuteFaviconCallback(
-    const jni_zero::ScopedJavaGlobalRef<jobject>& callback,
+    const jni_zero::ScopedJavaGlobalRef<JCallback<JBitmap>>& callback,
     SkBitmap bitmap) {
-  base::android::RunObjectCallbackAndroid(callback,
-                                          gfx::ConvertToJavaBitmap(bitmap));
+  base::android::RunObjectCallbackAndroid(
+      callback,
+      jni_zero::ScopedJavaLocalRef<JBitmap>(gfx::ConvertToJavaBitmap(bitmap)));
 }
 
 void FaviconFetcher::OnGetFaviconFromCacheFinished(
     const GURL& url,
     bool continue_to_server,
-    const jni_zero::ScopedJavaGlobalRef<jobject>& callback,
+    const jni_zero::ScopedJavaGlobalRef<JCallback<JBitmap>>& callback,
     FaviconDimensions faviconDimensions,
     favicon_base::LargeIconImageResult image_result) {
   if (!image_result.image.IsEmpty()) {
@@ -118,7 +119,7 @@ void FaviconFetcher::FetchFavicon(
     bool continue_to_server,
     int min_source_side_size_in_pixel,
     int desired_side_size_in_pixel,
-    const jni_zero::ScopedJavaGlobalRef<jobject>& callback) {
+    const jni_zero::ScopedJavaGlobalRef<JCallback<JBitmap>>& callback) {
   FaviconDimensions faviconDimensions;
   faviconDimensions.min_source_size_in_pixel = min_source_side_size_in_pixel;
   faviconDimensions.desired_size_in_pixel = desired_side_size_in_pixel;

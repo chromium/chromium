@@ -55,11 +55,11 @@ namespace {
 // and background marshalling in the backend/service instead of callback-scoped
 // cleanup.
 base::OnceClosure BuildStorageLoadedDataAndroidOnDBThread(
-    ScopedJavaGlobalRef<jobject> j_loaded_data_callback,
+    ScopedJavaGlobalRef<JCallback<JStorageLoadedData>> j_loaded_data_callback,
     std::unique_ptr<StorageLoadedData> loaded_data) {
   CHECK(loaded_data);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaGlobalRef<jobject> j_data(
+  ScopedJavaGlobalRef<JStorageLoadedData> j_data(
       StorageLoadedDataAndroid::CreateJavaObject(env, std::move(loaded_data)));
   // Java `StorageLoadedData.mNativePtr` (`JniUniquePtr`) is the single owner of
   // `StorageLoadedDataAndroid` (with `LifetimeAssert`). Because Java has not
@@ -71,8 +71,9 @@ base::OnceClosure BuildStorageLoadedDataAndroidOnDBThread(
   base::ScopedClosureRunner cleanup_on_cancel(
       base::BindOnce(&StorageLoadedDataAndroid::DestroyJavaObject, j_data));
   return base::BindOnce(
-      [](ScopedJavaGlobalRef<jobject> callback,
-         ScopedJavaGlobalRef<jobject> data, base::ScopedClosureRunner cleanup) {
+      [](ScopedJavaGlobalRef<JCallback<JStorageLoadedData>> callback,
+         ScopedJavaGlobalRef<JStorageLoadedData> data,
+         base::ScopedClosureRunner cleanup) {
         std::ignore = cleanup.Release();
         base::android::RunObjectCallbackAndroid(callback, data);
       },
@@ -151,7 +152,8 @@ void TabStateStorageServiceAndroid::LoadAllData(
   tab_state_storage_service_->LoadAllNodes(
       window_tag, is_off_the_record,
       base::BindOnce(&BuildStorageLoadedDataAndroidOnDBThread,
-                     ScopedJavaGlobalRef<jobject>(j_loaded_data_callback)));
+                     ScopedJavaGlobalRef<JCallback<JStorageLoadedData>>(
+                         j_loaded_data_callback)));
 }
 
 void TabStateStorageServiceAndroid::CountTabsForWindow(

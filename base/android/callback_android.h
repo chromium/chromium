@@ -46,12 +46,46 @@ using JniRepeatingWrappedCallback2Type =
     base::RepeatingCallback<void(jni_zero::JavaRef<jobject>,
                                  jni_zero::JavaRef<jobject>)>;
 
-BASE_EXPORT void RunObjectCallbackAndroid(jni_zero::JavaRef<jobject> callback,
-                                          jni_zero::JavaRef<jobject> arg);
+namespace internal {
 
-BASE_EXPORT void RunObjectCallbackAndroid2(jni_zero::JavaRef<jobject> callback,
-                                           jni_zero::JavaRef<jobject> arg1,
-                                           jni_zero::JavaRef<jobject> arg2);
+BASE_EXPORT void RunObjectCallbackAndroidImpl(
+    jni_zero::JavaRef<jobject> callback,
+    jni_zero::JavaRef<jobject> arg);
+
+BASE_EXPORT void RunObjectCallbackAndroid2Impl(
+    jni_zero::JavaRef<jobject> callback,
+    jni_zero::JavaRef<jobject> arg1,
+    jni_zero::JavaRef<jobject> arg2);
+
+template <typename J>
+struct JCallbackInfo;
+
+// SFINAE-safe extraction of a 1-arg callback's Java argument type, avoiding a
+// hard error from std::tuple_element_t on 0-arg or non-callback types and
+// rejecting 2-arg callbacks.
+template <typename Tuple>
+struct JCallbackArg {};
+
+template <typename T>
+struct JCallbackArg<std::tuple<T>> {
+  using type = T;
+};
+
+}  // namespace internal
+
+// Constrained on IsJavaRef rather than taking JavaRef<JCallback<T>> so
+// ScopedJava{Local,Global}Ref arguments deduce cleanly (their conversion to
+// JavaRef does not participate in template argument deduction), and keyed on
+// JCallbackInfo so Jni{Once,Repeating}Callback are accepted alongside Callback
+// despite the flat JNI mirror hierarchy.
+template <jni_zero::IsJavaRef RefType>
+void RunObjectCallbackAndroid(
+    const RefType& callback,
+    jni_zero::JavaRef<
+        typename internal::JCallbackArg<typename internal::JCallbackInfo<
+            typename RefType::JavaType>::JArgs>::type> arg) {
+  internal::RunObjectCallbackAndroidImpl(callback, arg);
+}
 
 BASE_EXPORT void RunBooleanCallbackAndroid(
     jni_zero::JavaRef<JCallback<JBoolean>> callback,
@@ -203,13 +237,15 @@ struct JCallbackInfo<JJniRepeatingCallback2<T1, T2>>
 // JavaRef) before invoking Callback.onResult().
 inline void RunVoidJavaCallback(
     const jni_zero::ScopedJavaGlobalRef<jobject>& callback) {
-  base::android::RunObjectCallbackAndroid(callback, nullptr);
+  RunObjectCallbackAndroidImpl(callback, nullptr);
 }
 
 template <typename JArg, typename T>
 void RunJavaCallback(const jni_zero::ScopedJavaGlobalRef<jobject>& callback,
                      T arg) {
-  base::android::RunObjectCallbackAndroid(
+  // Call the type-erased helper because FromJniTrait stores a jobject ref and
+  // ToJniArg returns JavaRef<jobject> for JavaRef inputs.
+  RunObjectCallbackAndroidImpl(
       callback, jni_zero::internal::ToJniArg<JArg>(std::forward<T>(arg)));
 }
 
@@ -217,7 +253,7 @@ template <typename JArg1, typename JArg2, typename T1, typename T2>
 void RunJavaCallback2(const jni_zero::ScopedJavaGlobalRef<jobject>& callback,
                       T1 arg1,
                       T2 arg2) {
-  base::android::RunObjectCallbackAndroid2(
+  RunObjectCallbackAndroid2Impl(
       callback, jni_zero::internal::ToJniArg<JArg1>(std::forward<T1>(arg1)),
       jni_zero::internal::ToJniArg<JArg2>(std::forward<T2>(arg2)));
 }

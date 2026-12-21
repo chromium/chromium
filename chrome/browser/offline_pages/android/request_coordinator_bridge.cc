@@ -29,13 +29,16 @@ namespace android {
 namespace {
 
 void OnGetAllRequestsDone(
-    const ScopedJavaGlobalRef<jobject>& j_callback_obj,
+    const ScopedJavaGlobalRef<JCallback<JArray<JSavePageRequest>>>&
+        j_callback_obj,
     std::vector<std::unique_ptr<SavePageRequest>> all_requests) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ScopedJavaLocalRef<jobjectArray> j_result_obj =
       CreateJavaSavePageRequests(env, std::move(all_requests));
-  base::android::RunObjectCallbackAndroid(j_callback_obj, j_result_obj);
+  // CreateJavaSavePageRequests() returns an untyped jobjectArray.
+  base::android::RunObjectCallbackAndroid(
+      j_callback_obj, j_result_obj.As<JArray<JSavePageRequest>>());
 }
 
 UpdateRequestResult ToUpdateRequestResult(ItemActionStatus status) {
@@ -128,7 +131,7 @@ static JNI_EXPORT void JNI_RequestCoordinatorBridge_SavePageLater(
 
   if (!coordinator) {
     // Callback with null to signal that results are unavailable.
-    base::android::RunObjectCallbackAndroid(j_callback_obj, JavaRef<jobject>());
+    base::android::RunObjectCallbackAndroid(j_callback_obj, nullptr);
     return;
   }
 
@@ -149,16 +152,16 @@ static JNI_EXPORT void JNI_RequestCoordinatorBridge_SavePageLater(
 static JNI_EXPORT void JNI_RequestCoordinatorBridge_GetRequestsInQueue(
     JNIEnv* env,
     Profile* profile,
-    JavaRef<jobject> j_callback_obj) {
-  ScopedJavaGlobalRef<jobject> j_callback_ref(j_callback_obj);
+    JavaRef<JCallback<JArray<JSavePageRequest>>> j_callback_obj) {
+  ScopedJavaGlobalRef<JCallback<JArray<JSavePageRequest>>> j_callback_ref(
+      j_callback_obj);
 
   RequestCoordinator* coordinator =
       offline_pages::RequestCoordinatorFactory::GetForBrowserContext(profile);
 
   if (!coordinator) {
     // Callback with null to signal that results are unavailable.
-    const JavaRef<jobject> empty_result(nullptr);
-    base::android::RunObjectCallbackAndroid(j_callback_obj, empty_result);
+    base::android::RunObjectCallbackAndroid(j_callback_obj, nullptr);
     return;
   }
 

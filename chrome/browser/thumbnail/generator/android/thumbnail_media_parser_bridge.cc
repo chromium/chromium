@@ -18,15 +18,17 @@
 
 namespace {
 
-void OnMediaParsed(ThumbnailMediaParser*,
-                   const jni_zero::ScopedJavaGlobalRef<jobject> jcallback,
-                   bool success,
-                   chrome::mojom::MediaMetadataPtr metadata,
-                   SkBitmap thumbnail_bitmap) {
+void OnMediaParsed(
+    ThumbnailMediaParser*,
+    const jni_zero::ScopedJavaGlobalRef<JCallback<JThumbnailMediaData>>
+        jcallback,
+    bool success,
+    chrome::mojom::MediaMetadataPtr metadata,
+    SkBitmap thumbnail_bitmap) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   CHECK(metadata, base::NotFatalUntil::M163);
 
-  jni_zero::ScopedJavaLocalRef<jobject> media_data;
+  jni_zero::ScopedJavaLocalRef<JThumbnailMediaData> media_data;
   if (success) {
     media_data = Java_ThumbnailMediaData_Constructor(
         env, metadata->duration, metadata->title, metadata->artist,
@@ -42,14 +44,15 @@ void OnMediaParsed(ThumbnailMediaParser*,
 static void JNI_ThumbnailMediaParserBridge_Parse(
     const std::string& mime_type,
     const std::string& file_path,
-    jni_zero::JavaRef<jobject> jcallback) {
+    jni_zero::JavaRef<JCallback<JThumbnailMediaData>> jcallback) {
   // Deletes self
   ThumbnailMediaParser* parser =
       ThumbnailMediaParser::Create(mime_type, base::FilePath(file_path))
           .release();
-  parser->Start(
-      base::BindOnce(&OnMediaParsed, base::Owned(parser),
-                     jni_zero::ScopedJavaGlobalRef<jobject>(jcallback)));
+  parser->Start(base::BindOnce(
+      &OnMediaParsed, base::Owned(parser),
+      jni_zero::ScopedJavaGlobalRef<JCallback<JThumbnailMediaData>>(
+          jcallback)));
 }
 
 DEFINE_JNI(ThumbnailMediaData)

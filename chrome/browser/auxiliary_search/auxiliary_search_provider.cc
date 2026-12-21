@@ -103,7 +103,8 @@ class AuxiliarySearchProviderFactory : public ProfileKeyedServiceFactory {
 
 void CallJavaCallbackWithTabList(
     JNIEnv* env,
-    const jni_zero::ScopedJavaGlobalRef<jobject>& j_callback_obj,
+    const jni_zero::ScopedJavaGlobalRef<JCallback<JArray<jobject>>>&
+        j_callback_obj,
     std::vector<base::WeakPtr<TabAndroid>> non_sensitive_tabs) {
   CHECK_LE(non_sensitive_tabs.size(),
            AuxiliarySearchProvider::kMaxDonatedTabsCount,
@@ -171,7 +172,8 @@ void AuxiliarySearchProvider::GetNonSensitiveTabs(
   GetNonSensitiveTabsInternal(
       std::move(tabs), kMaxDonatedTabsCount,
       base::BindOnce(&CallJavaCallbackWithTabList, env,
-                     jni_zero::ScopedJavaGlobalRef<jobject>(j_callback_obj)));
+                     jni_zero::ScopedJavaGlobalRef<JCallback<JArray<jobject>>>(
+                         j_callback_obj)));
 }
 
 void AuxiliarySearchProvider::GetNonSensitiveHistoryData(

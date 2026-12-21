@@ -76,13 +76,15 @@ void MediaDrmStorageBridge::OnLoadInfo(JNIEnv* env,
   JavaByteArrayToString(env, j_session_id, &session_id);
   task_runner_->PostTask(
       FROM_HERE,
-      base::BindOnce(&MediaDrmStorage::LoadPersistentSession,
-                     impl_->AsWeakPtr(), session_id,
-                     base::BindOnce(&MediaDrmStorageBridge::OnSessionDataLoaded,
-                                    weak_factory_.GetWeakPtr(),
-                                    jni_zero::ScopedJavaGlobalRef<jobject>(
-                                        env, j_callback),
-                                    session_id)));
+      base::BindOnce(
+          &MediaDrmStorage::LoadPersistentSession, impl_->AsWeakPtr(),
+          session_id,
+          base::BindOnce(&MediaDrmStorageBridge::OnSessionDataLoaded,
+                         weak_factory_.GetWeakPtr(),
+                         jni_zero::ScopedJavaGlobalRef<
+                             JCallback<JMediaDrmStorageBridge_PersistentInfo>>(
+                             env, j_callback),
+                         session_id)));
 }
 
 void MediaDrmStorageBridge::OnSaveInfo(
@@ -181,7 +183,8 @@ void MediaDrmStorageBridge::OnInitialized(
 }
 
 void MediaDrmStorageBridge::OnSessionDataLoaded(
-    const jni_zero::ScopedJavaGlobalRef<jobject>& j_callback,
+    const jni_zero::ScopedJavaGlobalRef<
+        JCallback<JMediaDrmStorageBridge_PersistentInfo>>& j_callback,
     const std::string& session_id,
     std::unique_ptr<MediaDrmStorage::SessionData> session_data) {
   if (!session_data) {
@@ -196,10 +199,11 @@ void MediaDrmStorageBridge::OnSessionDataLoaded(
   ScopedJavaLocalRef<jstring> j_mime =
       ConvertUTF8ToJavaString(env, session_data->mime_type);
 
-  RunObjectCallbackAndroid(j_callback,
-                           Java_PersistentInfo_create(
-                               env, j_eme_id, j_key_set_id, j_mime,
-                               static_cast<uint32_t>(session_data->key_type)));
+  RunObjectCallbackAndroid(
+      j_callback, ScopedJavaLocalRef<JMediaDrmStorageBridge_PersistentInfo>(
+                      Java_PersistentInfo_create(
+                          env, j_eme_id, j_key_set_id, j_mime,
+                          static_cast<uint32_t>(session_data->key_type))));
 }
 
 }  // namespace media

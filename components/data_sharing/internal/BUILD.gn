@@ -78,10 +78,8 @@ static_library("internal") {
       "android/fake_preview_server_proxy.h",
     ]
 
-    deps += [
-      ":jni_headers",
-      "//components/data_sharing/public:android_utils",
-    ]
+    public_deps += [ ":jni_headers" ]
+    deps += [ "//components/data_sharing/public:android_utils" ]
   }
 }
 

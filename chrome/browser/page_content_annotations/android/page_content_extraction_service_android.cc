@@ -53,7 +53,7 @@ PageContentExtractionServiceAndroid::~PageContentExtractionServiceAndroid() {
 
 void PageContentExtractionServiceAndroid::GetAllCachedTabIds(
     JNIEnv* env,
-    JavaRef<jobject> j_callback) {
+    JavaRef<JCallback<JArray<int64_t>>> j_callback) {
   if (!service_ || !service_->IsOnDiskCacheEnabled()) {
     base::android::RunObjectCallbackAndroid(
         j_callback,
@@ -61,12 +61,13 @@ void PageContentExtractionServiceAndroid::GetAllCachedTabIds(
     return;
   }
   service_->GetOnDiskCachedTabIds(base::BindOnce(
-      [](JavaRef<jobject> callback, std::vector<int64_t> tab_ids) {
+      [](JavaRef<JCallback<JArray<int64_t>>> callback,
+         std::vector<int64_t> tab_ids) {
         JNIEnv* env = jni_zero::AttachCurrentThread();
         base::android::RunObjectCallbackAndroid(
             callback, base::android::ToJavaLongArray(env, tab_ids));
       },
-      jni_zero::ScopedJavaGlobalRef<jobject>(j_callback)));
+      jni_zero::ScopedJavaGlobalRef<JCallback<JArray<int64_t>>>(j_callback)));
 }
 
 ScopedJavaLocalRef<jobject>

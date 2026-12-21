@@ -24,7 +24,7 @@ namespace {
 
 // Handles the response from page_image_service::ImageService when requesting
 // a salient image url.
-void HandleImageUrlResponse(ScopedJavaGlobalRef<jobject> callback,
+void HandleImageUrlResponse(ScopedJavaGlobalRef<JCallback<JGURL>> callback,
                             const GURL& image_url) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   base::android::RunObjectCallbackAndroid(
@@ -59,7 +59,7 @@ void ImageServiceBridge::FetchImageUrlFor(JNIEnv* env,
                                           const int32_t client_id,
                                           const GURL& page_url,
                                           JavaRef<jobject> j_callback) {
-  ScopedJavaGlobalRef<jobject> callback(j_callback);
+  ScopedJavaGlobalRef<JCallback<JGURL>> callback(j_callback);
   FetchImageUrlForImpl(
       is_account_data,
       static_cast<page_image_service::mojom::ClientId>(client_id), page_url,

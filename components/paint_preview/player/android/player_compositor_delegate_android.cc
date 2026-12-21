@@ -219,12 +219,13 @@ int32_t PlayerCompositorDelegateAndroid::RequestBitmap(
   gfx::Rect rect(j_clip_x, j_clip_y, j_clip_width, j_clip_height);
   auto callback = base::BindPostTask(
       task_runner_,
-      base::BindOnce(&ConvertToJavaBitmap,
-                     base::BindPostTaskToCurrentDefault(base::BindOnce(
-                         &PlayerCompositorDelegateAndroid::OnJavaBitmapCallback,
-                         weak_factory_.GetWeakPtr(),
-                         ScopedJavaGlobalRef<jobject>(j_bitmap_callback),
-                         std::move(error_callback), request_id_))));
+      base::BindOnce(
+          &ConvertToJavaBitmap,
+          base::BindPostTaskToCurrentDefault(base::BindOnce(
+              &PlayerCompositorDelegateAndroid::OnJavaBitmapCallback,
+              weak_factory_.GetWeakPtr(),
+              ScopedJavaGlobalRef<JCallback<JBitmap>>(j_bitmap_callback),
+              std::move(error_callback), request_id_))));
   ++request_id_;
 
   // Callback can skip UI thread.
@@ -246,7 +247,7 @@ void PlayerCompositorDelegateAndroid::CancelAllBitmapRequests(JNIEnv* env) {
 }
 
 void PlayerCompositorDelegateAndroid::OnJavaBitmapCallback(
-    const ScopedJavaGlobalRef<jobject>& j_bitmap_callback,
+    const ScopedJavaGlobalRef<JCallback<JBitmap>>& j_bitmap_callback,
     base::OnceClosure&& error_callback,
     int request_id,
     JavaBitmapResult result) {
@@ -268,8 +269,10 @@ void PlayerCompositorDelegateAndroid::OnJavaBitmapCallback(
     return;
   }
 
+  // JavaBitmapResult::java_bitmap is still an untyped global ref; borrow it as
+  // JBitmap to avoid allocating an extra global ref.
   base::android::RunObjectCallbackAndroid(j_bitmap_callback,
-                                          result.java_bitmap);
+                                          result.java_bitmap.As<JBitmap>());
 
   if (request_id == 0) {
     auto delta = base::TimeTicks::Now() - startup_timestamp_;

@@ -767,11 +767,15 @@ void HostZoomMapImpl::NotifyJniObservers(
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  auto site_zoom_info = Java_HostZoomMapImpl_buildSiteZoomInfo(
-      env, change.host, change.zoom_level);
+  jni_zero::ScopedJavaLocalRef<JSiteZoomInfo> site_zoom_info =
+      Java_HostZoomMapImpl_buildSiteZoomInfo(env, change.host,
+                                             change.zoom_level);
 
   for (const auto& it : jni_callbacks_) {
-    base::android::RunObjectCallbackAndroid(it.second, site_zoom_info);
+    // Keep jni_callbacks_ untyped in host_zoom_map_impl.h to avoid adding
+    // content_jni_headers to //content/browser's public_deps for JSiteZoomInfo.
+    base::android::RunObjectCallbackAndroid(
+        it.second.As<JCallback<JSiteZoomInfo>>(), site_zoom_info);
   }
 }
 

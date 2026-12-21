@@ -211,7 +211,7 @@ void ImageFetcherBridge::FetchImageData(
     const bool j_block_local_requests,
     const bool j_bound_download_size,
     JavaRef<jobject> j_callback) {
-  ScopedJavaGlobalRef<jobject> callback(j_callback);
+  ScopedJavaGlobalRef<JCallback<JImageDataFetchResult>> callback(j_callback);
   ImageFetcherConfig config =
       static_cast<ImageFetcherConfig>(j_image_fetcher_config);
   std::string url = base::android::ConvertJavaStringToUTF8(j_url);
@@ -252,7 +252,7 @@ void ImageFetcherBridge::FetchImage(JNIEnv* j_env,
                                     const bool j_block_local_requests,
                                     const bool j_bound_download_size,
                                     JavaRef<jobject> j_callback) {
-  ScopedJavaGlobalRef<jobject> callback(j_callback);
+  ScopedJavaGlobalRef<JCallback<JImageFetchResult>> callback(j_callback);
   ImageFetcherConfig config =
       static_cast<ImageFetcherConfig>(j_image_fetcher_config);
   std::string url = base::android::ConvertJavaStringToUTF8(j_url);
@@ -463,7 +463,7 @@ ScopedJavaLocalRef<jobject> ImageFetcherBridge::CreateJavaImageFetchResult(
 
 // static
 void ImageFetcherBridge::OnImageDataFetched(
-    ScopedJavaGlobalRef<jobject> callback,
+    ScopedJavaGlobalRef<JCallback<JImageDataFetchResult>> callback,
     ImageData image_data,
     const RequestMetadata& request_metadata) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
@@ -473,7 +473,7 @@ void ImageFetcherBridge::OnImageDataFetched(
   ScopedJavaLocalRef<jobject> j_request_metadata =
       ConvertRequestMetadataToJava(env, request_metadata);
 
-  ScopedJavaLocalRef<jobject> j_image_data_result =
+  ScopedJavaLocalRef<JImageDataFetchResult> j_image_data_result =
       CreateJavaImageDataFetchResult(env, j_bytes, j_request_metadata);
 
   base::android::RunObjectCallbackAndroid(callback, j_image_data_result);
@@ -481,7 +481,7 @@ void ImageFetcherBridge::OnImageDataFetched(
 
 // static
 void ImageFetcherBridge::OnImageFetched(
-    ScopedJavaGlobalRef<jobject> callback,
+    ScopedJavaGlobalRef<JCallback<JImageFetchResult>> callback,
     const gfx::Image& image,
     const RequestMetadata& request_metadata) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
@@ -491,7 +491,7 @@ void ImageFetcherBridge::OnImageFetched(
   }
   ScopedJavaLocalRef<jobject> j_request_metadata =
       ConvertRequestMetadataToJava(env, request_metadata);
-  ScopedJavaLocalRef<jobject> j_image_fetch_result =
+  ScopedJavaLocalRef<JImageFetchResult> j_image_fetch_result =
       CreateJavaImageFetchResult(env, j_bitmap, j_request_metadata);
 
   base::android::RunObjectCallbackAndroid(callback, j_image_fetch_result);

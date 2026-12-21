@@ -80,7 +80,8 @@ class MediaDrmStorageBridge {
                      bool success,
                      const MediaDrmStorage::MediaDrmOriginId& origin_id);
   void OnSessionDataLoaded(
-      const jni_zero::ScopedJavaGlobalRef<jobject>& j_callback,
+      const jni_zero::ScopedJavaGlobalRef<
+          JCallback<JMediaDrmStorageBridge_PersistentInfo>>& j_callback,
       const std::string& session_id,
       std::unique_ptr<MediaDrmStorage::SessionData> session_data);
 

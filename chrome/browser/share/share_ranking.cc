@@ -221,11 +221,14 @@ std::vector<std::string> MaybeUpdateRankingFromHistory(
 }
 
 #if BUILDFLAG(IS_ANDROID)
-void RunJniRankCallback(jni_zero::ScopedJavaGlobalRef<jobject> callback,
-                        JNIEnv* env,
-                        std::optional<ShareRanking::Ranking> ranking) {
+void RunJniRankCallback(
+    jni_zero::ScopedJavaGlobalRef<JCallback<JArray<jstring>>> callback,
+    JNIEnv* env,
+    std::optional<ShareRanking::Ranking> ranking) {
   auto result = base::android::ToJavaArrayOfStrings(env, ranking.value());
-  base::android::RunObjectCallbackAndroid(callback, result);
+  // ToJavaArrayOfStrings() returns an untyped jobjectArray.
+  base::android::RunObjectCallbackAndroid(callback,
+                                          result.As<JArray<jstring>>());
 }
 #endif
 
@@ -567,8 +570,8 @@ static void JNI_ShareRankingBridge_Rank(
     int32_t jfold,
     int32_t jlength,
     bool jpersist,
-    JavaRef<jobject> jcallback) {
-  jni_zero::ScopedJavaGlobalRef<jobject> callback(jcallback);
+    JavaRef<JCallback<JArray<jstring>>> jcallback) {
+  jni_zero::ScopedJavaGlobalRef<JCallback<JArray<jstring>>> callback(jcallback);
 
   if (profile->IsOffTheRecord()) {
     // For incognito/guest profiles, we use the source ranking from the parent

@@ -52,13 +52,13 @@ class ContextMenuImageRequest : public ImageDecoder::ImageRequest {
  protected:
   void OnImageDecoded(const SkBitmap& decoded_image) override {
     base::android::RunObjectCallbackAndroid(
-        jcallback_, gfx::ConvertToJavaBitmap(decoded_image));
+        jcallback_, jni_zero::ScopedJavaLocalRef<JBitmap>(
+                        gfx::ConvertToJavaBitmap(decoded_image)));
     delete this;
   }
 
   void OnDecodeImageFailed() override {
-    jni_zero::ScopedJavaLocalRef<jobject> j_bitmap;
-    base::android::RunObjectCallbackAndroid(jcallback_, j_bitmap);
+    base::android::RunObjectCallbackAndroid(jcallback_, nullptr);
     delete this;
   }
 
@@ -66,7 +66,7 @@ class ContextMenuImageRequest : public ImageDecoder::ImageRequest {
   explicit ContextMenuImageRequest(JavaRef<jobject> jcallback)
       : jcallback_(jcallback) {}
 
-  const jni_zero::ScopedJavaGlobalRef<jobject> jcallback_;
+  const jni_zero::ScopedJavaGlobalRef<JCallback<JBitmap>> jcallback_;
 };
 
 chrome::mojom::ImageFormat ToChromeMojomImageFormat(int image_format) {
@@ -113,9 +113,15 @@ void OnRetrieveImageForShare(
   JNIEnv* env = jni_zero::AttachCurrentThread();
   auto j_data = base::android::ToJavaByteArray(env, thumbnail_data);
   std::string image_extension = GetExtensionFromMimeType(mime_type);
+  // ImageRetrieveCallback is shared with OnRetrieveImageForContextMenu, which
+  // receives a Callback<Bitmap>, so jcallback is type-erased across it.
   base::android::RunObjectCallbackAndroid(
-      jcallback, Java_ContextMenuNativeDelegateImpl_createImageCallbackResult(
-                     env, j_data, image_extension));
+      jcallback
+          .As<JCallback<JContextMenuNativeDelegateImpl_ImageCallbackResult>>(),
+      jni_zero::ScopedJavaLocalRef<
+          JContextMenuNativeDelegateImpl_ImageCallbackResult>(
+          Java_ContextMenuNativeDelegateImpl_createImageCallbackResult(
+              env, j_data, image_extension)));
 }
 
 void OnRetrieveImageForContextMenu(

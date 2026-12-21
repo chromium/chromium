@@ -38,30 +38,36 @@ namespace {
 const char kSegmentationPlatformServiceBridgeKey[] =
     "segmentation_platform_service_bridge";
 
-void RunGetSelectedSegmentCallback(JavaRef<jobject> j_callback,
-                                   const SegmentSelectionResult& result) {
+void RunGetSelectedSegmentCallback(
+    JavaRef<JCallback<JSegmentSelectionResult>> j_callback,
+    const SegmentSelectionResult& result) {
+  JNIEnv* env = AttachCurrentThread();
+  base::android::RunObjectCallbackAndroid(
+      j_callback, jni_zero::ScopedJavaLocalRef<JSegmentSelectionResult>(
+                      SegmentationPlatformConversionBridge::
+                          CreateJavaSegmentSelectionResult(env, result)));
+}
+
+void RunGetClassificationResultCallback(
+    JavaRef<JCallback<JClassificationResult>> j_callback,
+    const ClassificationResult& result) {
   JNIEnv* env = AttachCurrentThread();
   base::android::RunObjectCallbackAndroid(
       j_callback,
-      SegmentationPlatformConversionBridge::CreateJavaSegmentSelectionResult(
-          env, result));
+      jni_zero::ScopedJavaLocalRef<JClassificationResult>(
+          SegmentationPlatformConversionBridge::CreateJavaClassificationResult(
+              env, result)));
 }
 
-void RunGetClassificationResultCallback(JavaRef<jobject> j_callback,
-                                        const ClassificationResult& result) {
-  JNIEnv* env = AttachCurrentThread();
-  base::android::RunObjectCallbackAndroid(
-      j_callback,
-      SegmentationPlatformConversionBridge::CreateJavaClassificationResult(
-          env, result));
-}
-
-void RunInputKeysForModelCallback(JavaRef<jobject> j_callback,
-                                  std::set<std::string> input_keys) {
+void RunInputKeysForModelCallback(
+    JavaRef<JCallback<JArray<jstring>>> j_callback,
+    std::set<std::string> input_keys) {
   JNIEnv* env = AttachCurrentThread();
   std::vector<std::string> inputs_vector(input_keys.begin(), input_keys.end());
+  // ToJavaArrayOfStrings() returns an untyped jobjectArray.
   base::android::RunObjectCallbackAndroid(
-      j_callback, base::android::ToJavaArrayOfStrings(env, inputs_vector));
+      j_callback, base::android::ToJavaArrayOfStrings(env, inputs_vector)
+                      .As<JArray<jstring>>());
 }
 
 }  // namespace
@@ -104,8 +110,9 @@ void SegmentationPlatformServiceAndroid::GetSelectedSegment(
     JavaRef<jobject> jcallback) {
   segmentation_platform_service_->GetSelectedSegment(
       segmentation_key,
-      base::BindOnce(&RunGetSelectedSegmentCallback,
-                     ScopedJavaGlobalRef<jobject>(jcallback)));
+      base::BindOnce(
+          &RunGetSelectedSegmentCallback,
+          ScopedJavaGlobalRef<JCallback<JSegmentSelectionResult>>(jcallback)));
 }
 
 void SegmentationPlatformServiceAndroid::GetClassificationResult(
@@ -122,8 +129,9 @@ void SegmentationPlatformServiceAndroid::GetClassificationResult(
 
   segmentation_platform_service_->GetClassificationResult(
       segmentation_key, native_prediction_options, native_input_context,
-      base::BindOnce(&RunGetClassificationResultCallback,
-                     ScopedJavaGlobalRef<jobject>(j_callback)));
+      base::BindOnce(
+          &RunGetClassificationResultCallback,
+          ScopedJavaGlobalRef<JCallback<JClassificationResult>>(j_callback)));
 }
 
 ScopedJavaLocalRef<jobject>
@@ -141,8 +149,9 @@ void SegmentationPlatformServiceAndroid::GetInputKeysForModel(
     JavaRef<jobject> j_callback) {
   segmentation_platform_service_->GetInputKeysForModel(
       segmentation_key,
-      base::BindOnce(&RunInputKeysForModelCallback,
-                     ScopedJavaGlobalRef<jobject>(j_callback)));
+      base::BindOnce(
+          &RunInputKeysForModelCallback,
+          ScopedJavaGlobalRef<JCallback<JArray<jstring>>>(j_callback)));
 }
 
 void SegmentationPlatformServiceAndroid::CollectTrainingData(

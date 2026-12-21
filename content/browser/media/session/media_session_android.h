@@ -10,11 +10,13 @@
 #include <memory>
 #include <vector>
 
+#include "base/callback_jni/Callback_shared_jni.h"
 #include "base/memory/raw_ptr.h"
 #include "content/browser/web_contents/web_contents_android.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "services/media_session/public/mojom/media_session.mojom.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "ui/gfx/gfx_jni_headers/BitmapHelper_shared_jni.h"
 
 namespace content {
 
@@ -67,7 +69,7 @@ class MediaSessionAndroid final
                            jni_zero::JavaRef<jobject> j_media_image,
                            int minimum_size_px,
                            int desired_size_px,
-                           jni_zero::JavaRef<jobject> j_callback);
+                           jni_zero::JavaRef<JCallback<JBitmap>> j_callback);
 
  private:
   friend class WebContentsObserverProxy;

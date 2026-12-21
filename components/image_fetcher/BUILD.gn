@@ -45,8 +45,8 @@ source_set("android") {
     "android/image_fetcher_service_provider.cc",
     "android/image_fetcher_service_provider.h",
   ]
+  public_deps = [ ":jni_headers" ]
   deps = [
-    ":jni_headers",
     "//base",
     "//components/embedder_support/android:simple_factory_key",
     "//components/image_fetcher/core",
