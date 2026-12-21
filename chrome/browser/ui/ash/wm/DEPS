@@ -15,7 +15,7 @@ include_rules = [
 
 specific_include_rules = {
   "coral_delegate_impl\\.cc": [
-    "+chrome/browser/ui/waap/window_creation.h",
+    "+chrome/browser/ui/initial_webui/window_creation.h",
   ],
   ".*_browsertest\\.cc": [
     "+chrome/browser/ui/browser_tabstrip.h",

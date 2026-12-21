@@ -6,7 +6,7 @@
 
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
-#include "chrome/browser/ui/waap/window_creation.h"
+#include "chrome/browser/ui/initial_webui/window_creation.h"
 #include "ui/base/base_window.h"
 
 namespace chrome {

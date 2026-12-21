@@ -15,7 +15,7 @@
 #include "base/time/time.h"
 #include "base/types/expected_macros.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/waap/waap_ui_metrics_service.h"
+#include "chrome/browser/ui/initial_webui/initial_webui_metrics_service.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_user_profile.h"
 #include "components/browser_apis/browser_controls/browser_controls_api.mojom.h"
 #include "content/public/browser/render_frame_host.h"

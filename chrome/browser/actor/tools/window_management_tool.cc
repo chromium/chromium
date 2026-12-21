@@ -30,7 +30,7 @@
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window.h"
-#include "chrome/browser/ui/waap/window_creation.h"
+#include "chrome/browser/ui/initial_webui/window_creation.h"
 #include "url/url_constants.h"
 #endif
 

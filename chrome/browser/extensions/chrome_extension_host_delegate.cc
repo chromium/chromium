@@ -40,7 +40,7 @@
 #include "extensions/browser/view_type_utils.h"
 #include "extensions/common/mojom/view_type.mojom.h"
 #else
-#include "chrome/browser/ui/waap/window_creation.h"
+#include "chrome/browser/ui/initial_webui/window_creation.h"
 #endif
 
 // This file contains code shared between Android and non-Android platforms.

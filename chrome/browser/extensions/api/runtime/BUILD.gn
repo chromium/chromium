@@ -34,7 +34,7 @@ source_set("runtime") {
   ]
 
   if (!is_android) {
-    deps += [ "//chrome/browser/ui/waap:window_creation" ]
+    deps += [ "//chrome/browser/ui/initial_webui:window_creation" ]
   }
 
   if (is_chromeos) {

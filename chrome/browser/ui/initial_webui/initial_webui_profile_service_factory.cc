@@ -2,12 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/ui/waap/initial_webui_profile_service_factory.h"
+#include "chrome/browser/ui/initial_webui/initial_webui_profile_service_factory.h"
 
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_manager_service_factory.h"
-#include "chrome/browser/ui/waap/initial_webui_profile_service.h"
+#include "chrome/browser/ui/initial_webui/initial_webui_profile_service.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_profile.h"
 #include "chrome/browser/ui/webui_browser/webui_browser.h"
 

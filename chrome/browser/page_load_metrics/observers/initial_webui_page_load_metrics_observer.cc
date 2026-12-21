@@ -7,7 +7,7 @@
 #include "base/barrier_closure.h"
 #include "base/check.h"
 #include "base/strings/strcat.h"
-#include "chrome/browser/ui/waap/initial_webui_metrics_dispatcher.h"
+#include "chrome/browser/ui/initial_webui/initial_webui_metrics_dispatcher.h"
 #include "chrome/browser/ui/webui/metrics_reporter/metrics_reporter.h"
 #include "chrome/browser/ui/webui/metrics_reporter/metrics_reporter_service.h"
 #include "components/page_load_metrics/browser/page_load_metrics_observer_delegate.h"

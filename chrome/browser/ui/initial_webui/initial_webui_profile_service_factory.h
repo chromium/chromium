@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_UI_WAAP_INITIAL_WEBUI_PROFILE_SERVICE_FACTORY_H_
-#define CHROME_BROWSER_UI_WAAP_INITIAL_WEBUI_PROFILE_SERVICE_FACTORY_H_
+#ifndef CHROME_BROWSER_UI_INITIAL_WEBUI_INITIAL_WEBUI_PROFILE_SERVICE_FACTORY_H_
+#define CHROME_BROWSER_UI_INITIAL_WEBUI_INITIAL_WEBUI_PROFILE_SERVICE_FACTORY_H_
 
 #include "base/no_destructor.h"
 #include "chrome/browser/profiles/profile_keyed_service_factory.h"
@@ -40,4 +40,4 @@ class InitialWebUIProfileServiceFactory : public ProfileKeyedServiceFactory {
   bool has_single_profile_service_ = false;
 };
 
-#endif  // CHROME_BROWSER_UI_WAAP_INITIAL_WEBUI_PROFILE_SERVICE_FACTORY_H_
+#endif  // CHROME_BROWSER_UI_INITIAL_WEBUI_INITIAL_WEBUI_PROFILE_SERVICE_FACTORY_H_

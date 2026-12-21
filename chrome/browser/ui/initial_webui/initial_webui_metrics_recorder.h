@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_UI_WAAP_WAAP_UI_METRICS_RECORDER_H_
-#define CHROME_BROWSER_UI_WAAP_WAAP_UI_METRICS_RECORDER_H_
+#ifndef CHROME_BROWSER_UI_INITIAL_WEBUI_INITIAL_WEBUI_METRICS_RECORDER_H_
+#define CHROME_BROWSER_UI_INITIAL_WEBUI_INITIAL_WEBUI_METRICS_RECORDER_H_
 
 #include <optional>
 
@@ -71,4 +71,4 @@ class WaapUIMetricsRecorder {
   std::optional<LastInputInfo> last_input_info_;
 };
 
-#endif  // CHROME_BROWSER_UI_WAAP_WAAP_UI_METRICS_RECORDER_H_
+#endif  // CHROME_BROWSER_UI_INITIAL_WEBUI_INITIAL_WEBUI_METRICS_RECORDER_H_

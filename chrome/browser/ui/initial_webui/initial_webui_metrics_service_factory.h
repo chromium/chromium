@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_UI_WAAP_WAAP_UI_METRICS_SERVICE_FACTORY_H_
-#define CHROME_BROWSER_UI_WAAP_WAAP_UI_METRICS_SERVICE_FACTORY_H_
+#ifndef CHROME_BROWSER_UI_INITIAL_WEBUI_INITIAL_WEBUI_METRICS_SERVICE_FACTORY_H_
+#define CHROME_BROWSER_UI_INITIAL_WEBUI_INITIAL_WEBUI_METRICS_SERVICE_FACTORY_H_
 
 #include "base/no_destructor.h"
 #include "chrome/browser/profiles/profile_keyed_service_factory.h"
@@ -41,4 +41,4 @@ class WaapUIMetricsServiceFactory : public ProfileKeyedServiceFactory {
       content::BrowserContext* context) const override;
 };
 
-#endif  // CHROME_BROWSER_UI_WAAP_WAAP_UI_METRICS_SERVICE_FACTORY_H_
+#endif  // CHROME_BROWSER_UI_INITIAL_WEBUI_INITIAL_WEBUI_METRICS_SERVICE_FACTORY_H_

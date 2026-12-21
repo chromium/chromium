@@ -2,12 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/ui/waap/waap_ui_metrics_recorder.h"
+#include "chrome/browser/ui/initial_webui/initial_webui_metrics_recorder.h"
 
 #include "base/check.h"
 #include "base/strings/strcat.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/waap/waap_ui_metrics_service.h"
+#include "chrome/browser/ui/initial_webui/initial_webui_metrics_service.h"
 #include "ui/events/event.h"
 #include "ui/events/types/event_type.h"
 

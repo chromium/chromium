@@ -12,9 +12,9 @@ Top Chrome WebUIs.
 ## Scope
 
 This policy covers most files owned (directly or transitively) by
-`//chrome/browser/ui/waap/OWNERS`:
+`//chrome/browser/ui/initial_webui/OWNERS`:
 
-- `//chrome/browser/ui/waap/`
+- `//chrome/browser/ui/initial_webui/`
 - `//chrome/browser/ui/webui/webui_toolbar/`
 - `//chrome/browser/resources/webui_toolbar/`
 - `//chrome/browser/resources/webui_toolbar_shared/`

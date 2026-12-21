@@ -17,7 +17,7 @@
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "base/test/scoped_feature_list.h"
-#include "chrome/browser/ui/waap/waap_utils.h"
+#include "chrome/browser/ui/initial_webui/initial_webui_utils.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"

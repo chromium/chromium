@@ -116,11 +116,11 @@ source_set("impl") {
       "//chrome/browser/ui:browser_actions",
       "//chrome/browser/ui:browser_commands",
       "//chrome/browser/ui:browser_window_header",
+      "//chrome/browser/ui/initial_webui:window_creation",
       "//chrome/browser/ui/performance_controls",
       "//chrome/browser/ui/tabs:tab_group",
       "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/browser/ui/tabs/saved_tab_groups",
-      "//chrome/browser/ui/waap:window_creation",
     ]
   } else {
     sources += [

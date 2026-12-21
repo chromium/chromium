@@ -2,13 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_UI_WAAP_WINDOW_CREATION_H_
-#define CHROME_BROWSER_UI_WAAP_WINDOW_CREATION_H_
+#ifndef CHROME_BROWSER_UI_INITIAL_WEBUI_WINDOW_CREATION_H_
+#define CHROME_BROWSER_UI_INITIAL_WEBUI_WINDOW_CREATION_H_
 
 #include "base/functional/callback.h"
 #include "base/time/time.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
-#include "chrome/browser/ui/waap/waap_utils.h"
+#include "chrome/browser/ui/initial_webui/initial_webui_utils.h"
 
 class BrowserWindowInterface;
 
@@ -34,4 +34,4 @@ void CreateBrowserWindowAndRecordCreationSource(
 
 }  // namespace waap
 
-#endif  // CHROME_BROWSER_UI_WAAP_WINDOW_CREATION_H_
+#endif  // CHROME_BROWSER_UI_INITIAL_WEBUI_WINDOW_CREATION_H_

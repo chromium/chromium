@@ -10205,7 +10205,7 @@
   },
   {
     "name": "webui-toolbar",
-    "owners": [ "//chrome/browser/ui/waap/OWNERS" ],
+    "owners": [ "//chrome/browser/ui/initial_webui/OWNERS" ],
     "expiry_milestone": 170
   },
   {

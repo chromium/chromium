@@ -1,4 +1,4 @@
-file://chrome/browser/ui/waap/OWNERS
+file://chrome/browser/ui/initial_webui/OWNERS
 
 per-file *.mojom=set noparent
 per-file *.mojom=file://ipc/SECURITY_OWNERS

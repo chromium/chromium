@@ -88,7 +88,7 @@ source_set("app_shim") {
     # is a desktop-only (!is_android) target.
     deps += [
       "//chrome/browser/ui:chrome_pages",
-      "//chrome/browser/ui/waap:window_creation",
+      "//chrome/browser/ui/initial_webui:window_creation",
     ]
   }
 }

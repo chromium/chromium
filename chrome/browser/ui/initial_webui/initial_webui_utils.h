@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_UI_WAAP_WAAP_UTILS_H_
-#define CHROME_BROWSER_UI_WAAP_WAAP_UTILS_H_
+#ifndef CHROME_BROWSER_UI_INITIAL_WEBUI_INITIAL_WEBUI_UTILS_H_
+#define CHROME_BROWSER_UI_INITIAL_WEBUI_INITIAL_WEBUI_UTILS_H_
 
 #include <memory>
 
@@ -186,4 +186,4 @@ class PrewarmHelper {
 
 }  // namespace waap
 
-#endif  // CHROME_BROWSER_UI_WAAP_WAAP_UTILS_H_
+#endif  // CHROME_BROWSER_UI_INITIAL_WEBUI_INITIAL_WEBUI_UTILS_H_

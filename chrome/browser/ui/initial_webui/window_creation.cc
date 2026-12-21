@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/ui/waap/window_creation.h"
+#include "chrome/browser/ui/initial_webui/window_creation.h"
 
 #include <utility>
 
@@ -10,7 +10,7 @@
 #include "base/functional/callback.h"
 #include "base/time/time.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
-#include "chrome/browser/ui/waap/initial_webui_window_metrics_manager.h"
+#include "chrome/browser/ui/initial_webui/initial_webui_window_metrics_manager.h"
 
 namespace waap {
 

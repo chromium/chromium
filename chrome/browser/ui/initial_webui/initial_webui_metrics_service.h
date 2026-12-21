@@ -2,13 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_UI_WAAP_WAAP_UI_METRICS_SERVICE_H_
-#define CHROME_BROWSER_UI_WAAP_WAAP_UI_METRICS_SERVICE_H_
+#ifndef CHROME_BROWSER_UI_INITIAL_WEBUI_INITIAL_WEBUI_METRICS_SERVICE_H_
+#define CHROME_BROWSER_UI_INITIAL_WEBUI_INITIAL_WEBUI_METRICS_SERVICE_H_
 
 #include "base/time/time.h"
 #include "base/types/pass_key.h"
-#include "chrome/browser/ui/waap/waap_ui_metrics_recorder.h"
-#include "chrome/browser/ui/waap/waap_utils.h"
+#include "chrome/browser/ui/initial_webui/initial_webui_metrics_recorder.h"
+#include "chrome/browser/ui/initial_webui/initial_webui_utils.h"
 #include "components/keyed_service/core/keyed_service.h"
 
 class Profile;
@@ -150,4 +150,4 @@ class WaapUIMetricsService : public KeyedService {
       base::TimeTicks close_time);
 };
 
-#endif  // CHROME_BROWSER_UI_WAAP_WAAP_UI_METRICS_SERVICE_H_
+#endif  // CHROME_BROWSER_UI_INITIAL_WEBUI_INITIAL_WEBUI_METRICS_SERVICE_H_

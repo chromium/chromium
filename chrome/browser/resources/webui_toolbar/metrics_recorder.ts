@@ -16,7 +16,7 @@ export enum ReloadButtonInputType {
 }
 // LINT.ThenChange(
 //   //tools/metrics/histograms/metadata/ui/enums.xml:ReloadButtonInputType,
-//   //chrome/browser/ui/waap/waap_ui_metrics_recorder.h:ReloadButtonInputType
+//   //chrome/browser/ui/initial_webui/initial_webui_metrics_recorder.h:ReloadButtonInputType
 // )
 
 /**

@@ -261,7 +261,7 @@ chromium-metrics-reviews@google.com.
   <int value="5" label="Render Process Gone Before Browser Presentation"/>
 </enum>
 
-<!-- LINT.ThenChange(//chrome/browser/ui/waap/waap_utils.h:InitialWebUISurfaceSyncResult) -->
+<!-- LINT.ThenChange(//chrome/browser/ui/initial_webui/initial_webui_utils.h:InitialWebUISurfaceSyncResult) -->
 
 <!-- LINT.IfChange(InitialWebUIView) -->
 
@@ -270,7 +270,7 @@ chromium-metrics-reviews@google.com.
   <int value="1" label="ReloadButton"/>
 </enum>
 
-<!-- LINT.ThenChange(//chrome/browser/ui/waap/waap_ui_metrics_service.cc:InitialWebUIView) -->
+<!-- LINT.ThenChange(//chrome/browser/ui/initial_webui/initial_webui_metrics_service.cc:InitialWebUIView) -->
 
 <!-- LINT.IfChange(PinInfoBarUserInteraction) -->
 
@@ -294,7 +294,7 @@ chromium-metrics-reviews@google.com.
 </enum>
 
 <!-- LINT.ThenChange(
-  //chrome/browser/ui/waap/waap_ui_metrics_recorder.h:ReloadButtonInputType,
+  //chrome/browser/ui/initial_webui/initial_webui_metrics_recorder.h:ReloadButtonInputType,
   //chrome/browser/resources/webui_toolbar/metrics_recorder.ts:ReloadButtonInputType
 ) -->
 

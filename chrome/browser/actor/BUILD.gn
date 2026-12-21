@@ -475,9 +475,9 @@ source_set("impl") {
       "//chrome/browser/ui:browser_commands",
       "//chrome/browser/ui:browser_live_tab_context",
       "//chrome/browser/ui:browser_window_header",
+      "//chrome/browser/ui/initial_webui:window_creation",
       "//chrome/browser/ui/side_panel",
       "//chrome/browser/ui/side_panel:side_panel_views_dependent",
-      "//chrome/browser/ui/waap:window_creation",
       "//ui/views",
     ]
   }

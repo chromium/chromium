@@ -2,15 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_UI_WAAP_INITIAL_WEBUI_WINDOW_METRICS_MANAGER_H_
-#define CHROME_BROWSER_UI_WAAP_INITIAL_WEBUI_WINDOW_METRICS_MANAGER_H_
+#ifndef CHROME_BROWSER_UI_INITIAL_WEBUI_INITIAL_WEBUI_WINDOW_METRICS_MANAGER_H_
+#define CHROME_BROWSER_UI_INITIAL_WEBUI_INITIAL_WEBUI_WINDOW_METRICS_MANAGER_H_
 
 #include <optional>
 
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
-#include "chrome/browser/ui/waap/initial_webui_metrics_dispatcher.h"
-#include "chrome/browser/ui/waap/waap_utils.h"
+#include "chrome/browser/ui/initial_webui/initial_webui_metrics_dispatcher.h"
+#include "chrome/browser/ui/initial_webui/initial_webui_utils.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
 class WaapUIMetricsService;
@@ -192,4 +192,4 @@ class InitialWebUIWindowMetricsManager {
   bool should_skip_latency_metrics_ = false;
 };
 
-#endif  // CHROME_BROWSER_UI_WAAP_INITIAL_WEBUI_WINDOW_METRICS_MANAGER_H_
+#endif  // CHROME_BROWSER_UI_INITIAL_WEBUI_INITIAL_WEBUI_WINDOW_METRICS_MANAGER_H_

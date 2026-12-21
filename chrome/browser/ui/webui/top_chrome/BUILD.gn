@@ -170,7 +170,7 @@ source_set("unit_tests") {
     ":top_chrome",
     "//base",
     "//base/test:test_support",
-    "//chrome/browser/ui/waap:waap_utils",
+    "//chrome/browser/ui/initial_webui:utils",
     "//chrome/common",
     "//chrome/common:chrome_features",
     "//chrome/test/base:testing_profile",

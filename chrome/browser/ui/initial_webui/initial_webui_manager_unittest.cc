@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/ui/waap/initial_web_ui_manager.h"
+#include "chrome/browser/ui/initial_webui/initial_webui_manager.h"
 
 #include <vector>
 
@@ -10,8 +10,8 @@
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
-#include "chrome/browser/ui/waap/initial_webui_profile_service.h"
-#include "chrome/browser/ui/waap/initial_webui_profile_service_factory.h"
+#include "chrome/browser/ui/initial_webui/initial_webui_profile_service.h"
+#include "chrome/browser/ui/initial_webui/initial_webui_profile_service_factory.h"
 #include "chrome/browser/ui/webui/top_chrome/webui_contents_prerenderer.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"

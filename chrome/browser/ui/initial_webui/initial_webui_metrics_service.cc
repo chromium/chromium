@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/ui/waap/waap_ui_metrics_service.h"
+#include "chrome/browser/ui/initial_webui/initial_webui_metrics_service.h"
 
 #include <algorithm>
 #include <string>
@@ -13,8 +13,8 @@
 #include "base/strings/strcat.h"
 #include "base/trace_event/trace_event.h"
 #include "chrome/browser/sessions/session_restore.h"
-#include "chrome/browser/ui/waap/waap_ui_metrics_recorder.h"
-#include "chrome/browser/ui/waap/waap_ui_metrics_service_factory.h"
+#include "chrome/browser/ui/initial_webui/initial_webui_metrics_recorder.h"
+#include "chrome/browser/ui/initial_webui/initial_webui_metrics_service_factory.h"
 #include "components/startup_metric_utils/browser/startup_metric_utils.h"
 #include "components/startup_metric_utils/common/startup_metric_utils.h"
 #include "third_party/perfetto/include/perfetto/tracing/tracing.h"

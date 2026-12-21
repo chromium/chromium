@@ -2,4 +2,4 @@
 per-file *toolbar_action*=file://extensions/UI_OWNERS
 
 # WebUI related files
-per-file *webui*=file://chrome/browser/ui/waap/OWNERS
+per-file *webui*=file://chrome/browser/ui/initial_webui/OWNERS

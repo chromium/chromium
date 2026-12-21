@@ -41,8 +41,8 @@
 #include "ui/base/base_window.h"
 
 #if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/ui/waap/initial_webui_window_metrics_manager.h"
-#include "chrome/browser/ui/waap/waap_utils.h"  // nogncheck
+#include "chrome/browser/ui/initial_webui/initial_webui_utils.h"  // nogncheck
+#include "chrome/browser/ui/initial_webui/initial_webui_window_metrics_manager.h"
 #endif
 
 namespace glic {

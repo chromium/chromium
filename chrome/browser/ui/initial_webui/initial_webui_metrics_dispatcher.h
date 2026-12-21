@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_UI_WAAP_INITIAL_WEBUI_METRICS_DISPATCHER_H_
-#define CHROME_BROWSER_UI_WAAP_INITIAL_WEBUI_METRICS_DISPATCHER_H_
+#ifndef CHROME_BROWSER_UI_INITIAL_WEBUI_INITIAL_WEBUI_METRICS_DISPATCHER_H_
+#define CHROME_BROWSER_UI_INITIAL_WEBUI_INITIAL_WEBUI_METRICS_DISPATCHER_H_
 
 #include <optional>
 
@@ -132,4 +132,4 @@ class InitialWebUINativeMetricsDispatcher
   const raw_ptr<InitialWebUIWindowMetricsManager> window_metrics_manager_;
 };
 
-#endif  // CHROME_BROWSER_UI_WAAP_INITIAL_WEBUI_METRICS_DISPATCHER_H_
+#endif  // CHROME_BROWSER_UI_INITIAL_WEBUI_INITIAL_WEBUI_METRICS_DISPATCHER_H_
