@@ -15,10 +15,6 @@ declare global {
   }
 }
 
-interface OnSendHeadersDetails {
-  requestHeaders: chrome.webRequest.HttpHeaders;
-}
-
 const TARGET_URL = 'https://www.chromium.org';
 
 suite('ParentAccessWebviewManagerTest', function() {
@@ -42,7 +38,8 @@ suite('ParentAccessWebviewManagerTest', function() {
     // onSendHeaders listeners are called after onBeforeSendHeaders which are
     // used to add the token, so we use it to test the effects.
     webview.request.onSendHeaders.addListener(
-        (details: OnSendHeadersDetails) => {
+        (details) => {
+          assertTrue(!!details.requestHeaders);
           assertTrue(details.requestHeaders.some((header) => {
             return header.name === 'authorization' &&
                 header.value === 'Bearer abcdefg';
@@ -63,7 +60,8 @@ suite('ParentAccessWebviewManagerTest', function() {
     // onSendHeaders listeners are called after onBeforeSendHeaders which are
     // used to add the token, so we use it to test the effects.
     webview.request.onSendHeaders.addListener(
-        (details: OnSendHeadersDetails) => {
+        (details) => {
+          assertTrue(!!details.requestHeaders);
           assertFalse(details.requestHeaders.some((header) => {
             return header.name === 'authorization' &&
                 header.value === 'Bearer abcdefg';

@@ -329,10 +329,22 @@ declare global {
       export interface WebRequestEventInterface {
         // https://developer.chrome.com/docs/apps/reference/webviewTag#type-WebRequestEventInterface
         onAuthRequired: webRequest.WebRequestOnAuthRequiredEvent;
-        onBeforeRequest: webRequest.WebRequestOptionallySynchronousEvent;
-        onBeforeSendHeaders: webRequest.WebRequestOptionallySynchronousEvent;
-        onCompleted: webRequest.WebRequestBaseEvent<(details: object) => void>;
-        onSendHeaders: webRequest.WebRequestBaseEvent<(obj: any) => void>;
+        onBeforeRedirect: webRequest.WebRequestBaseEvent<
+            (details: webRequest.OnBeforeRedirectDetails) => void>;
+        onBeforeRequest: webRequest.WebRequestOptionallySynchronousEvent<
+            webRequest.OnBeforeRequestDetails>;
+        onBeforeSendHeaders: webRequest.WebRequestOptionallySynchronousEvent<
+            webRequest.OnBeforeSendHeadersDetails>;
+        onCompleted: webRequest.WebRequestBaseEvent<
+            (details: webRequest.OnCompletedDetails) => void>;
+        onErrorOccurred: webRequest.WebRequestBaseEvent<
+            (details: webRequest.OnErrorOccurredDetails) => void>;
+        onHeadersReceived: webRequest.WebRequestOptionallySynchronousEvent<
+            webRequest.OnHeadersReceivedDetails>;
+        onResponseStarted: webRequest.WebRequestBaseEvent<
+            (details: webRequest.OnResponseStartedDetails) => void>;
+        onSendHeaders: webRequest.WebRequestBaseEvent<
+            (details: webRequest.OnSendHeadersDetails) => void>;
       }
 
       // https://developer.chrome.com/docs/apps/reference/webviewTag

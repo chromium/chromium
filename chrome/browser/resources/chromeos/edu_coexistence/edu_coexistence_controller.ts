@@ -84,6 +84,7 @@ export class EduCoexistenceController extends PostMessageApiServer {
     this.webview.request.onBeforeSendHeaders.addListener(
         (details) => {
           if (this.originMatchesFilter(details.url)) {
+            details.requestHeaders = details.requestHeaders || [];
             details.requestHeaders.push({
               name: 'Authorization',
               value: 'Bearer ' + this.eduCoexistenceAccessToken,

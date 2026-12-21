@@ -341,12 +341,14 @@ declare global {
       }
 
       // Manually added to match the web_request.js Closure externs file.
-      export interface WebRequestOptionallySynchronousEvent extends
-          WebRequestBaseEvent<(obj: any) => BlockingResponse | null> {}
+      export interface WebRequestOptionallySynchronousEvent<DetailsType> extends
+          WebRequestBaseEvent<
+              (details: DetailsType) => BlockingResponse | null | void> {}
       export interface WebRequestOnAuthRequiredEvent extends
           WebRequestBaseEvent<
-              (obj: any, callback?: (response: BlockingResponse) => void) =>
-                  BlockingResponse | null> {}
+              (details: OnAuthRequiredDetails,
+               callback?: (response: BlockingResponse) => void) =>
+                  BlockingResponse | null | void> {}
 
       export function handlerBehaviorChanged(): Promise<void>;
 
