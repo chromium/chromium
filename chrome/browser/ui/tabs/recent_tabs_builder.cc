@@ -704,5 +704,20 @@ std::vector<RecentTabItem> RecentTabsBuilder::BuildOtherDeviceTabs(
   }
 
   AppendHistorySyncOffDevices(profile, sessions, items);
+
+  if (sync_sessions::SessionSyncPrefs::IsDeviceTabVisibilityEnabled()) {
+    if (!items.empty()) {
+      items.emplace_back(RecentTabItem::Type::kDivider, u"");
+    }
+    RecentTabItem manage_visibility(
+        RecentTabItem::Type::kCommand,
+        l10n_util::GetStringUTF16(IDS_OTHER_DEVICE_TABS_MANAGE_VISIBILITY));
+    manage_visibility.set_action_id(kActionOtherDeviceTabsManageVisibility);
+    manage_visibility.set_icon(CreateFavicon(features::IsRoundedIconsEnabled()
+                                                 ? kSettingsIcon
+                                                 : kSettingsMenuOldIcon));
+    items.push_back(std::move(manage_visibility));
+  }
+
   return items;
 }

@@ -115,6 +115,7 @@
 #include "ui/views/controls/menu/menu_delegate.h"
 #include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/controls/menu/menu_runner.h"
+#include "ui/views/controls/menu/menu_separator.h"
 #include "ui/views/controls/menu/submenu_view.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/interaction/interaction_test_util_views.h"
@@ -1383,6 +1384,77 @@ IN_PROC_BROWSER_TEST_F(ActionAppMenuOtherDeviceTabsInteractiveTest,
       ElementsAre(GetSessionName(helper, 0), u"Remote Tab", expected_header));
 
   menu_control->CloseMenu();
+}
+
+// Fixture name starts with `AppMenuOtherDeviceTabs` so it is matched by
+// `AppMenuOtherDeviceTabs*.*` in pixel_tests.filter.
+class AppMenuOtherDeviceTabsGlowUpVisibilityInteractiveTest
+    : public ActionAppMenuOtherDeviceTabsInteractiveTest {
+ public:
+  AppMenuOtherDeviceTabsGlowUpVisibilityInteractiveTest() {
+    visibility_feature_list_.InitAndEnableFeature(
+        syncer::kDeviceTabVisibilitySettings);
+  }
+
+ protected:
+  static constexpr char kManageVisibilityRow[] = "manage_visibility_row";
+  static constexpr char kDeviceTabVisibilityBaselineCl[] = "8992349";
+
+  auto ShowSubmenuAndScreenshotVisibilityFooter(bool expect_leading_divider) {
+    return Steps(
+        // Keeps a cursor left over by an earlier test from hovering the menus.
+        MoveMouseTo(kToolbarAppMenuButtonElementId),
+        PressButton(kToolbarAppMenuButtonElementId),
+        SelectMenuItem(AppMenuModel::kOtherDeviceTabsMenuItem, kMouse),
+        NameMenuItemWithTitle(
+            kManageVisibilityRow,
+            l10n_util::GetStringUTF16(IDS_OTHER_DEVICE_TABS_MANAGE_VISIBILITY)),
+        CheckView(kManageVisibilityRow,
+                  [expect_leading_divider](views::MenuItemView* item) {
+                    if (!item->GetEnabled()) {
+                      return false;
+                    }
+                    const auto& children = item->parent()->children();
+                    if (!expect_leading_divider) {
+                      return children.size() == 1u && children[0] == item;
+                    }
+                    return children.size() >= 2u && children.back() == item &&
+                           views::IsViewClass<views::MenuSeparator>(
+                               children[children.size() - 2]);
+                  }),
+        SetOnIncompatibleAction(OnIncompatibleAction::kIgnoreAndContinue,
+                                kSkipPixelTestsReason),
+        ScreenshotSurface(kManageVisibilityRow, "other_device_tabs_menu",
+                          kDeviceTabVisibilityBaselineCl));
+  }
+
+ private:
+  base::test::ScopedFeatureList visibility_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsGlowUpVisibilityInteractiveTest,
+                       ShowSubmenuWithDevices) {
+  SignInAndStartSessionSync();
+  const base::Time now = base::Time::Now();
+  RecentTabsBuilderTestHelper helper;
+  helper.AddSession();
+  // A fixed name keeps screenshots stable.
+  helper.SetSessionName(0, "Laptop");
+  helper.SetSessionFormFactor(0, syncer::DeviceInfo::FormFactor::kDesktop);
+  helper.AddWindow(0);
+  helper.AddTabWithInfo(0, 0, now - base::Minutes(1), u"Tab 0");
+  helper.AddTabWithInfo(0, 0, now - base::Minutes(2), u"Tab 1");
+  helper.ExportToSessionSync(sync_processor());
+
+  RunTestSequence(ShowSubmenuAndScreenshotVisibilityFooter(
+      /*expect_leading_divider=*/true));
+}
+
+IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsGlowUpVisibilityInteractiveTest,
+                       ShowSubmenuWithNoDevices) {
+  SignInAndStartSessionSync();
+  RunTestSequence(ShowSubmenuAndScreenshotVisibilityFooter(
+      /*expect_leading_divider=*/false));
 }
 
 namespace {

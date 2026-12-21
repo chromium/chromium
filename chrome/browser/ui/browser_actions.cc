@@ -3666,6 +3666,25 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
                                               : kSyncRefreshOldIcon,
             /*is_pinnable=*/false)
             .Build());
+
+    if (base::FeatureList::IsEnabled(syncer::kDeviceTabVisibilitySettings)) {
+      root_action_item_->AddChild(
+          ChromeMenuAction(
+              base::BindRepeating(
+                  [](BrowserWindowInterface* bwi, actions::ActionItem* item,
+                     actions::ActionInvocationContext context) {
+                    chrome::ShowSettingsSubPage(
+                        bwi, chrome::kDeviceTabVisibilitySubPage);
+                  },
+                  bwi),
+              kActionOtherDeviceTabsManageVisibility,
+              IDS_OTHER_DEVICE_TABS_MANAGE_VISIBILITY,
+              IDS_OTHER_DEVICE_TABS_MANAGE_VISIBILITY,
+              features::IsRoundedIconsEnabled() ? kSettingsIcon
+                                                : kSettingsMenuOldIcon,
+              /*is_pinnable=*/false)
+              .Build());
+    }
   }
 
   root_action_item_->AddChild(

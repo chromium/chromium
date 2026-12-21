@@ -14639,6 +14639,9 @@ Please help our engineers fix this problem. Tell us what happened right before y
       <message name="IDS_OTHER_DEVICE_TABS_HISTORY_SYNC_OFF" desc="Non-interactive header shown in the 'Other device tabs' sub-menu of the wrench menu when a synced remote device has history and tab sync disabled.">
         History sync is off on <ph name="DEVICE_NAME">$1<ex>iPad Air</ex></ph>
       </message>
+      <message name="IDS_OTHER_DEVICE_TABS_MANAGE_VISIBILITY" desc="Actionable footer menu item at the bottom of the 'Other device tabs' sub-menu of the wrench menu that opens the 'Device tab visibility' settings subpage.">
+        Manage device tabs visibility
+      </message>
       <message name="IDS_DEFAULT_DOWNLOAD_FILENAME" desc="Default name for downloaded files when we have no idea what they could be.">
         download
       </message>

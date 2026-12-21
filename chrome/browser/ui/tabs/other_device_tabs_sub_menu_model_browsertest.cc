@@ -40,6 +40,7 @@
 #include "chrome/browser/ui/tabs/remote_tabs_menu_util.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
+#include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/favicon/core/favicon_service.h"
@@ -89,6 +90,7 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/test_navigation_observer.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -100,6 +102,7 @@
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "ui/menus/simple_menu_model.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "base/command_line.h"
@@ -1965,20 +1968,25 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelDeviceVisibilityTest,
   SetDeviceVisibility("hidden_off_guid",
                       sync_sessions::SessionVisibility::kHidden);
 
+  const std::u16string manage_visibility_label =
+      l10n_util::GetStringUTF16(IDS_OTHER_DEVICE_TABS_MANAGE_VISIBILITY);
   std::unique_ptr<OtherDeviceTabsSubMenuModel> model = CreateModel();
   VerifyModel(*model, {{ui::MenuModel::TYPE_TITLE, false},
                        {ui::MenuModel::TYPE_SEPARATOR, true},
                        {ui::MenuModel::TYPE_TITLE, false},
                        {ui::MenuModel::TYPE_COMMAND, true},
                        {ui::MenuModel::TYPE_SEPARATOR, true},
-                       {ui::MenuModel::TYPE_TITLE, false}});
+                       {ui::MenuModel::TYPE_TITLE, false},
+                       {ui::MenuModel::TYPE_SEPARATOR, true},
+                       {ui::MenuModel::TYPE_COMMAND, true}});
   EXPECT_THAT(
       LabelsInRange(*model, 0, model->GetItemCount()),
       ElementsAre(l10n_util::GetStringFUTF16(IDS_OTHER_DEVICE_TABS_NO_OPEN_TABS,
                                              u"Visible Empty"),
                   u"", u"Visible Tabbed", u"Visible Tab", u"",
                   l10n_util::GetStringFUTF16(
-                      IDS_OTHER_DEVICE_TABS_HISTORY_SYNC_OFF, u"Visible Off")));
+                      IDS_OTHER_DEVICE_TABS_HISTORY_SYNC_OFF, u"Visible Off"),
+                  u"", manage_visibility_label));
 
   // Unhiding a session triggers a live rebuild and restores it to the menu.
   TestMenuModelDelegate delegate(model.get());
@@ -1993,7 +2001,8 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelDeviceVisibilityTest,
                   u"", u"Hidden Tabbed", u"Hidden Tab", u"", u"Visible Tabbed",
                   u"Visible Tab", u"",
                   l10n_util::GetStringFUTF16(
-                      IDS_OTHER_DEVICE_TABS_HISTORY_SYNC_OFF, u"Visible Off")));
+                      IDS_OTHER_DEVICE_TABS_HISTORY_SYNC_OFF, u"Visible Off"),
+                  u"", manage_visibility_label));
 
   // Unhiding a history-sync-off device also triggers a live rebuild and
   // restores it in recency order.
@@ -2010,7 +2019,8 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelDeviceVisibilityTest,
                       IDS_OTHER_DEVICE_TABS_HISTORY_SYNC_OFF, u"Hidden Off"),
                   u"",
                   l10n_util::GetStringFUTF16(
-                      IDS_OTHER_DEVICE_TABS_HISTORY_SYNC_OFF, u"Visible Off")));
+                      IDS_OTHER_DEVICE_TABS_HISTORY_SYNC_OFF, u"Visible Off"),
+                  u"", manage_visibility_label));
 
   // Hiding a visible session triggers a live rebuild and removes it.
   SetDeviceVisibility("visible_tabbed",
@@ -2025,7 +2035,8 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelDeviceVisibilityTest,
                       IDS_OTHER_DEVICE_TABS_HISTORY_SYNC_OFF, u"Hidden Off"),
                   u"",
                   l10n_util::GetStringFUTF16(
-                      IDS_OTHER_DEVICE_TABS_HISTORY_SYNC_OFF, u"Visible Off")));
+                      IDS_OTHER_DEVICE_TABS_HISTORY_SYNC_OFF, u"Visible Off"),
+                  u"", manage_visibility_label));
 
   // Hiding a visible history-sync-off device also triggers a live rebuild and
   // removes it.
@@ -2038,7 +2049,8 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelDeviceVisibilityTest,
                                              u"Visible Empty"),
                   u"", u"Hidden Tabbed", u"Hidden Tab", u"",
                   l10n_util::GetStringFUTF16(
-                      IDS_OTHER_DEVICE_TABS_HISTORY_SYNC_OFF, u"Hidden Off")));
+                      IDS_OTHER_DEVICE_TABS_HISTORY_SYNC_OFF, u"Hidden Off"),
+                  u"", manage_visibility_label));
 }
 
 IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelDeviceVisibilityTest,
@@ -2046,12 +2058,16 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelDeviceVisibilityTest,
   SetUpSignedInWithTabSync();
   RegisterDevices({12, 12, 12, 0});
 
+  // Divider + "Manage device tabs visibility" footer row appended when
+  // connected with `kDeviceTabVisibilitySettings` enabled.
+  constexpr size_t kFooterItemCount = 2u;
+
   // 4 visible devices (3 tabbed + 1 empty) -> 3 inline tabs + 9 in flyout per
   // tabbed device.
   std::unique_ptr<OtherDeviceTabsSubMenuModel> model = CreateModel();
   // 0-tab device (title + divider) + 3 tabbed devices (title + 3 inline +
-  // flyout + divider each, minus trailing divider).
-  ASSERT_EQ(2u + 3u * (3u + 3u) - 1u, model->GetItemCount());
+  // flyout + divider each, minus trailing divider) + footer.
+  ASSERT_EQ(2u + 3u * (3u + 3u) - 1u + kFooterItemCount, model->GetItemCount());
   EXPECT_EQ(
       l10n_util::GetPluralStringFUTF16(IDS_OTHER_DEVICE_TABS_SEE_MORE_TABS, 9),
       model->GetLabelAt(6));
@@ -2060,7 +2076,7 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelDeviceVisibilityTest,
   // flyout.
   SetDeviceVisibility(SessionTag(3), sync_sessions::SessionVisibility::kHidden);
   model = CreateModel();
-  ASSERT_EQ(3u * (5u + 3u) - 1u, model->GetItemCount());
+  ASSERT_EQ(3u * (5u + 3u) - 1u + kFooterItemCount, model->GetItemCount());
   EXPECT_EQ(
       l10n_util::GetPluralStringFUTF16(IDS_OTHER_DEVICE_TABS_SEE_MORE_TABS, 7),
       model->GetLabelAt(6));
@@ -2069,7 +2085,7 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelDeviceVisibilityTest,
   // flyout.
   SetDeviceVisibility(SessionTag(0), sync_sessions::SessionVisibility::kHidden);
   model = CreateModel();
-  ASSERT_EQ(2u * (5u + 3u) - 1u, model->GetItemCount());
+  ASSERT_EQ(2u * (5u + 3u) - 1u + kFooterItemCount, model->GetItemCount());
   EXPECT_EQ(
       l10n_util::GetPluralStringFUTF16(IDS_OTHER_DEVICE_TABS_SEE_MORE_TABS, 7),
       model->GetLabelAt(6));
@@ -2078,7 +2094,7 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelDeviceVisibilityTest,
   // flyout.
   SetDeviceVisibility(SessionTag(1), sync_sessions::SessionVisibility::kHidden);
   model = CreateModel();
-  ASSERT_EQ(12u, model->GetItemCount());
+  ASSERT_EQ(12u + kFooterItemCount, model->GetItemCount());
   EXPECT_EQ(
       l10n_util::GetPluralStringFUTF16(IDS_OTHER_DEVICE_TABS_SEE_MORE_TABS, 2),
       model->GetLabelAt(11));
@@ -2104,8 +2120,11 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelDeviceVisibilityTest,
                            "https://new.example.com", "New Tab");
   EXPECT_TRUE(VerifyMenuVisibility(/*expected_visible=*/true));
   std::unique_ptr<OtherDeviceTabsSubMenuModel> model = CreateModel();
-  EXPECT_THAT(LabelsInRange(*model, 0, model->GetItemCount()),
-              ElementsAre(u"New Laptop", u"New Tab"));
+  EXPECT_THAT(
+      LabelsInRange(*model, 0, model->GetItemCount()),
+      ElementsAre(u"New Laptop", u"New Tab", u"",
+                  l10n_util::GetStringUTF16(
+                      IDS_OTHER_DEVICE_TABS_MANAGE_VISIBILITY)));
 
   // Hiding the newly added device hides the row again.
   SetDeviceVisibility("new_device_tag",
@@ -2116,7 +2135,8 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelDeviceVisibilityTest,
   device_info_tracker()->Add(BuildDeviceInfo(
       "off_guid", "iPad Air", base::Time::Now(), /*has_sessions=*/false));
   EXPECT_TRUE(VerifyMenuVisibility(/*expected_visible=*/true));
-  EXPECT_EQ(1u, CreateModel()->GetItemCount());
+  // Header + divider + manage visibility footer.
+  EXPECT_EQ(3u, CreateModel()->GetItemCount());
 
   // Hiding that history-sync-off device hides the row again.
   SetDeviceVisibility("off_guid", sync_sessions::SessionVisibility::kHidden);
@@ -2206,7 +2226,9 @@ IN_PROC_BROWSER_TEST_F(
   VerifyModel(*model, {{ui::MenuModel::TYPE_TITLE, false},
                        {ui::MenuModel::TYPE_COMMAND, true},
                        {ui::MenuModel::TYPE_SEPARATOR, true},
-                       {ui::MenuModel::TYPE_TITLE, false}});
+                       {ui::MenuModel::TYPE_TITLE, false},
+                       {ui::MenuModel::TYPE_SEPARATOR, true},
+                       {ui::MenuModel::TYPE_COMMAND, true}});
   EXPECT_EQ(u"Work Laptop", model->GetLabelAt(0));
   EXPECT_EQ(expected_disambiguated, model->GetLabelAt(3));
 
@@ -2214,7 +2236,9 @@ IN_PROC_BROWSER_TEST_F(
   // visible history-sync-off device.
   SetDeviceVisibility("active_guid", sync_sessions::SessionVisibility::kHidden);
   model = CreateModel();
-  VerifyModel(*model, {{ui::MenuModel::TYPE_TITLE, false}});
+  VerifyModel(*model, {{ui::MenuModel::TYPE_TITLE, false},
+                       {ui::MenuModel::TYPE_SEPARATOR, true},
+                       {ui::MenuModel::TYPE_COMMAND, true}});
   EXPECT_EQ(expected_plain, model->GetLabelAt(0));
 
   // Unhiding the colliding active session restores the channel suffix.
@@ -2224,7 +2248,9 @@ IN_PROC_BROWSER_TEST_F(
   VerifyModel(*model, {{ui::MenuModel::TYPE_TITLE, false},
                        {ui::MenuModel::TYPE_COMMAND, true},
                        {ui::MenuModel::TYPE_SEPARATOR, true},
-                       {ui::MenuModel::TYPE_TITLE, false}});
+                       {ui::MenuModel::TYPE_TITLE, false},
+                       {ui::MenuModel::TYPE_SEPARATOR, true},
+                       {ui::MenuModel::TYPE_COMMAND, true}});
   EXPECT_EQ(u"Work Laptop", model->GetLabelAt(0));
   EXPECT_EQ(expected_disambiguated, model->GetLabelAt(3));
 }
@@ -2253,7 +2279,9 @@ IN_PROC_BROWSER_TEST_F(
   std::unique_ptr<OtherDeviceTabsSubMenuModel> model = CreateModel();
   VerifyModel(*model, {{ui::MenuModel::TYPE_TITLE, false},
                        {ui::MenuModel::TYPE_SEPARATOR, true},
-                       {ui::MenuModel::TYPE_TITLE, false}});
+                       {ui::MenuModel::TYPE_TITLE, false},
+                       {ui::MenuModel::TYPE_SEPARATOR, true},
+                       {ui::MenuModel::TYPE_COMMAND, true}});
   EXPECT_EQ(expected_plain, model->GetLabelAt(0));
   EXPECT_EQ(expected_disambiguated, model->GetLabelAt(2));
 
@@ -2262,7 +2290,9 @@ IN_PROC_BROWSER_TEST_F(
   SetDeviceVisibility("off_stable_guid",
                       sync_sessions::SessionVisibility::kHidden);
   model = CreateModel();
-  VerifyModel(*model, {{ui::MenuModel::TYPE_TITLE, false}});
+  VerifyModel(*model, {{ui::MenuModel::TYPE_TITLE, false},
+                       {ui::MenuModel::TYPE_SEPARATOR, true},
+                       {ui::MenuModel::TYPE_COMMAND, true}});
   EXPECT_EQ(expected_plain, model->GetLabelAt(0));
 
   // Unhiding it restores the channel suffix.
@@ -2271,7 +2301,9 @@ IN_PROC_BROWSER_TEST_F(
   model = CreateModel();
   VerifyModel(*model, {{ui::MenuModel::TYPE_TITLE, false},
                        {ui::MenuModel::TYPE_SEPARATOR, true},
-                       {ui::MenuModel::TYPE_TITLE, false}});
+                       {ui::MenuModel::TYPE_TITLE, false},
+                       {ui::MenuModel::TYPE_SEPARATOR, true},
+                       {ui::MenuModel::TYPE_COMMAND, true}});
   EXPECT_EQ(expected_plain, model->GetLabelAt(0));
   EXPECT_EQ(expected_disambiguated, model->GetLabelAt(2));
 }
@@ -2307,6 +2339,98 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelDeviceVisibilityFlagOffTest,
   EXPECT_EQ(l10n_util::GetStringFUTF16(IDS_OTHER_DEVICE_TABS_HISTORY_SYNC_OFF,
                                        u"iPad Air"),
             model->GetLabelAt(model->GetItemCount() - 1));
+}
+
+// --- Footer row: "Manage device tabs visibility" ---------------------------
+
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelDeviceVisibilityTest,
+                       ManageDeviceTabsVisibilityFooterRowWhenConnected) {
+  SetUpSignedInWithTabSync();
+  RegisterDevices({1});
+
+  std::unique_ptr<AppMenuModel> app_menu_model = CreateAppMenuModel(browser());
+  const std::optional<size_t> index = app_menu_model->GetIndexOfCommandId(
+      AppMenuModel::kOtherDeviceTabsMenuPlaceholder);
+  ASSERT_TRUE(index.has_value());
+  ui::MenuModel* submenu = app_menu_model->GetSubmenuModelAt(index.value());
+  ASSERT_NE(nullptr, submenu);
+
+  VerifyModel(*submenu, {{ui::MenuModel::TYPE_TITLE, false},
+                         {ui::MenuModel::TYPE_COMMAND, true},
+                         {ui::MenuModel::TYPE_SEPARATOR, true},
+                         {ui::MenuModel::TYPE_COMMAND, true}});
+  EXPECT_THAT(LabelsInRange(*submenu, 0, 2),
+              ElementsAre(DeviceName(0), TabTitle(0, 0)));
+  EXPECT_EQ(IDC_OTHER_DEVICE_TABS_MANAGE_VISIBILITY,
+            submenu->GetCommandIdAt(3));
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_OTHER_DEVICE_TABS_MANAGE_VISIBILITY),
+            submenu->GetLabelAt(3));
+  EXPECT_FALSE(submenu->GetIconAt(3).IsEmpty());
+
+  const GURL expected_url(chrome::kChromeUIDeviceTabVisibilitySettingsURL);
+  content::TestNavigationObserver navigation_observer(expected_url);
+  navigation_observer.StartWatchingNewWebContents();
+  navigation_observer.WatchExistingWebContents();
+
+  base::HistogramTester histogram_tester;
+  submenu->ActivatedAt(3);
+  navigation_observer.Wait();
+
+  EXPECT_EQ(expected_url, browser()
+                              ->tab_strip_model()
+                              ->GetActiveWebContents()
+                              ->GetLastCommittedURL());
+  histogram_tester.ExpectBucketCount(
+      "WrenchMenu.MenuAction", MENU_ACTION_OTHER_DEVICE_TABS_MANAGE_VISIBILITY,
+      1);
+  histogram_tester.ExpectTotalCount(
+      "WrenchMenu.TimeToAction.OtherDeviceTabsManageVisibility", 1);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    OtherDeviceTabsSubMenuModelDeviceVisibilityTest,
+    ManageDeviceTabsVisibilityOmittedWhenHiddenOrHistorySyncOff) {
+  // Signed out (`kHidden`): submenu is empty.
+  EXPECT_EQ(0u, CreateModel()->GetItemCount());
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  // Signed in with history sync off (`kHistorySyncOff`): only the opt-in
+  // prompt is shown, without the manage visibility footer row.
+  SignIn();
+  std::unique_ptr<OtherDeviceTabsSubMenuModel> model = CreateModel();
+  VerifyModel(*model, {{ui::MenuModel::TYPE_TITLE, false},
+                       {ui::MenuModel::TYPE_COMMAND, true}});
+  EXPECT_EQ(IDC_OTHER_DEVICE_TABS_SYNC_HISTORY, model->GetCommandIdAt(1));
+  EXPECT_FALSE(
+      model->GetIndexOfCommandId(IDC_OTHER_DEVICE_TABS_MANAGE_VISIBILITY)
+          .has_value());
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+}
+
+IN_PROC_BROWSER_TEST_F(
+    OtherDeviceTabsSubMenuModelDeviceVisibilityTest,
+    ManageDeviceTabsVisibilityWithoutLeadingDividerWhenNoDevices) {
+  SetUpSignedInWithTabSync();
+  CompleteInitialSessionSync();
+
+  std::unique_ptr<OtherDeviceTabsSubMenuModel> model = CreateModel();
+  VerifyModel(*model, {{ui::MenuModel::TYPE_COMMAND, true}});
+  EXPECT_EQ(IDC_OTHER_DEVICE_TABS_MANAGE_VISIBILITY, model->GetCommandIdAt(0));
+}
+
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelDeviceVisibilityFlagOffTest,
+                       ManageDeviceTabsVisibilityOmittedWhenFlagDisabled) {
+  SetUpSignedInWithTabSync();
+  RegisterDevices({1});
+
+  std::unique_ptr<OtherDeviceTabsSubMenuModel> model = CreateModel();
+  VerifyModel(*model, {{ui::MenuModel::TYPE_TITLE, false},
+                       {ui::MenuModel::TYPE_COMMAND, true}});
+  EXPECT_THAT(LabelsInRange(*model, 0, model->GetItemCount()),
+              ElementsAre(DeviceName(0), TabTitle(0, 0)));
+  EXPECT_FALSE(
+      model->GetIndexOfCommandId(IDC_OTHER_DEVICE_TABS_MANAGE_VISIBILITY)
+          .has_value());
 }
 
 }  // namespace

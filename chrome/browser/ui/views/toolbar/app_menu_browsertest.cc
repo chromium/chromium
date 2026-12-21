@@ -210,6 +210,10 @@ void AppMenuBrowserTest::ShowUi(const std::string& name) {
        AppMenuModel::kProfileMenuPlaceholder},
       {"profile_menu_in_app_menu_two_consecutive_rings",
        AppMenuModel::kProfileMenuPlaceholder},
+      {"other_device_tabs_with_devices",
+       AppMenuModel::kOtherDeviceTabsMenuPlaceholder},
+      {"other_device_tabs_no_devices",
+       AppMenuModel::kOtherDeviceTabsMenuPlaceholder},
   });
   const auto id_entry = kSubmenus.find(name);
   if (id_entry == kSubmenus.end()) {
@@ -1058,6 +1062,41 @@ IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsBrowserTest,
               other_device_tabs_item->GetSubmenu()->GetMenuItems().empty());
 
   app_menu_test_accessor().CloseMenu();
+}
+
+class AppMenuOtherDeviceTabsVisibilityBrowserTest
+    : public AppMenuOtherDeviceTabsBrowserTest {
+ public:
+  AppMenuOtherDeviceTabsVisibilityBrowserTest() {
+    visibility_feature_list_.InitAndEnableFeature(
+        syncer::kDeviceTabVisibilitySettings);
+  }
+
+ private:
+  base::test::ScopedFeatureList visibility_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsVisibilityBrowserTest,
+                       InvokeUi_other_device_tabs_with_devices) {
+  std::unique_ptr<syncer::DataTypeProcessor> sync_processor =
+      StartSessionSync();
+  const base::Time now = base::Time::Now();
+  RecentTabsBuilderTestHelper helper;
+  helper.AddSession();
+  helper.SetSessionName(0, "Laptop");
+  helper.AddWindow(0);
+  helper.AddTabWithInfo(0, 0, now - base::Minutes(1), u"Tab 1");
+  helper.AddTabWithInfo(0, 0, now - base::Minutes(2), u"Tab 2");
+  helper.ExportToSessionSync(sync_processor.get());
+  ShowAndVerifyUi();
+}
+
+IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsVisibilityBrowserTest,
+                       InvokeUi_other_device_tabs_no_devices) {
+  std::unique_ptr<syncer::DataTypeProcessor> sync_processor =
+      StartSessionSync();
+  RecentTabsBuilderTestHelper().ExportToSessionSync(sync_processor.get());
+  ShowAndVerifyUi();
 }
 
 }  // namespace

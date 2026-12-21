@@ -18,9 +18,11 @@
 #include "chrome/browser/sync/session_sync_service_factory.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/chrome_pages.h"
 #include "chrome/browser/ui/tabs/recent_tabs_builder.h"
 #include "chrome/browser/ui/tabs/remote_tabs_menu_util.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
+#include "chrome/common/webui_url_constants.h"
 #include "components/sync_device_info/device_info_sync_service.h"
 #include "components/sync_device_info/device_info_tracker.h"
 #include "components/sync_sessions/session_sync_service.h"
@@ -94,14 +96,24 @@ void OtherDeviceTabsSubMenuModel::Build() {
         break;
       }
       case RecentTabItem::Type::kCommand:
-        // History sync opt-in prompt.
-        CHECK(item.action_id() == kActionOtherDeviceTabsSyncHistory);
-        AddItemWithIcon(IDC_OTHER_DEVICE_TABS_SYNC_HISTORY, item.title(),
-                        item.icon());
-        SetExecuteCallbackAt(
-            GetItemCount() - 1,
-            base::BindRepeating(&OtherDeviceTabsSubMenuModel::SyncHistory,
-                                base::Unretained(this)));
+        if (item.action_id() == kActionOtherDeviceTabsSyncHistory) {
+          AddItemWithIcon(IDC_OTHER_DEVICE_TABS_SYNC_HISTORY, item.title(),
+                          item.icon());
+          SetExecuteCallbackAt(
+              GetItemCount() - 1,
+              base::BindRepeating(&OtherDeviceTabsSubMenuModel::SyncHistory,
+                                  base::Unretained(this)));
+        } else if (item.action_id() == kActionOtherDeviceTabsManageVisibility) {
+          AddItemWithIcon(IDC_OTHER_DEVICE_TABS_MANAGE_VISIBILITY, item.title(),
+                          item.icon());
+          SetExecuteCallbackAt(
+              GetItemCount() - 1,
+              base::BindRepeating(
+                  &OtherDeviceTabsSubMenuModel::ManageDeviceTabVisibility,
+                  base::Unretained(this)));
+        } else {
+          NOTREACHED();
+        }
         break;
       case RecentTabItem::Type::kTab:
         add_tab(*this, item);
@@ -142,6 +154,11 @@ void OtherDeviceTabsSubMenuModel::SyncHistory(int event_flags) {
   log_menu_metrics_callback_.Run(IDC_OTHER_DEVICE_TABS_SYNC_HISTORY);
   remote_tabs_menu_util::EnableHistorySyncFromOtherDeviceTabsMenu(
       browser_->GetProfile());
+}
+
+void OtherDeviceTabsSubMenuModel::ManageDeviceTabVisibility(int event_flags) {
+  log_menu_metrics_callback_.Run(IDC_OTHER_DEVICE_TABS_MANAGE_VISIBILITY);
+  chrome::ShowSettingsSubPage(browser_, chrome::kDeviceTabVisibilitySubPage);
 }
 
 void OtherDeviceTabsSubMenuModel::OpenTab(const std::string& session_tag,
