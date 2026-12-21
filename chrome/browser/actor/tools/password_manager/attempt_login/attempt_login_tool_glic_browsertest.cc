@@ -689,18 +689,9 @@ IN_PROC_BROWSER_TEST_P(AttemptLoginToolGlicBrowserTest, MAYBE_PopupNavigation) {
   }
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-// FederationEnabled tests are flaky on ChromeOS.
-// TODO(b/495445228): Fix flaky tests.
-INSTANTIATE_TEST_SUITE_P(All,
-                         AttemptLoginToolGlicBrowserTest,
-                         testing::Values(false),
-                         AttemptLoginToolGlicBrowserTest::DescribeParams);
-#else
 INSTANTIATE_TEST_SUITE_P(All,
                          AttemptLoginToolGlicBrowserTest,
                          testing::Bool(),
                          AttemptLoginToolGlicBrowserTest::DescribeParams);
-#endif
 
 }  // namespace actor
