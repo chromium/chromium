@@ -28,8 +28,8 @@ void GpmPinService::Shutdown() {
   identity_manager_ = nullptr;
 }
 
-void GpmPinService::SyncPinState(const CoreAccountInfo& account,
-                                 PinStateCallback callback) {
+void GpmPinService::FetchPinState(const CoreAccountInfo& account,
+                                  PinStateCallback callback) {
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, base::BindOnce(std::move(callback), std::nullopt));
 }

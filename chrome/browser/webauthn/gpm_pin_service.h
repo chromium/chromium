@@ -66,11 +66,11 @@ class GpmPinService : public KeyedService {
   // KeyedService:
   void Shutdown() override;
 
-  // Fetches the PIN from the security domain service, falling back to the
+  // Fetches the PIN state from the security domain service, falling back to the
   // locally cached state if that fails. Call before prompting for the PIN so
   // that PIN changes on other devices are picked up.
-  virtual void SyncPinState(const CoreAccountInfo& account,
-                            PinStateCallback callback);
+  virtual void FetchPinState(const CoreAccountInfo& account,
+                             PinStateCallback callback);
 
   virtual void VerifyPin(const CoreAccountInfo& account,
                          GpmPin pin,

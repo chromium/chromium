@@ -172,11 +172,11 @@ TEST_F(LocalChangePinControllerImplTest,
 }
 
 TEST_F(LocalChangePinControllerImplTest,
-       IsChangePinFlowAvailableFalseWhenSyncFails) {
+       IsChangePinFlowAvailableFalseWhenPinStateFetchFails) {
   CoreAccountInfo account = SignInPrimaryAccount();
   LocalChangePinControllerImpl* ctrl = controller();
 
-  EXPECT_CALL(mock_pin_service(), SyncPinState(Eq(account), _))
+  EXPECT_CALL(mock_pin_service(), FetchPinState(Eq(account), _))
       .WillOnce(RunOnceCallback<1>(std::nullopt));
 
   base::test::TestFuture<bool> future;
@@ -189,7 +189,7 @@ TEST_F(LocalChangePinControllerImplTest,
   CoreAccountInfo account = SignInPrimaryAccount();
   LocalChangePinControllerImpl* ctrl = controller();
 
-  EXPECT_CALL(mock_pin_service(), SyncPinState(Eq(account), _))
+  EXPECT_CALL(mock_pin_service(), FetchPinState(Eq(account), _))
       .WillOnce(RunOnceCallback<1>(GpmPinService::PinState{
           .availability = GpmPinAvailability::kGpmPinUnset}));
 
@@ -203,7 +203,7 @@ TEST_F(LocalChangePinControllerImplTest,
   CoreAccountInfo account = SignInPrimaryAccount();
   LocalChangePinControllerImpl* ctrl = controller();
 
-  EXPECT_CALL(mock_pin_service(), SyncPinState(Eq(account), _))
+  EXPECT_CALL(mock_pin_service(), FetchPinState(Eq(account), _))
       .WillOnce(RunOnceCallback<1>(GpmPinService::PinState{
           .availability = GpmPinAvailability::kGpmPinSetAndUsable}));
 
@@ -217,7 +217,7 @@ TEST_F(LocalChangePinControllerImplTest,
   CoreAccountInfo account = SignInPrimaryAccount();
   LocalChangePinControllerImpl* ctrl = controller();
 
-  EXPECT_CALL(mock_pin_service(), SyncPinState(Eq(account), _))
+  EXPECT_CALL(mock_pin_service(), FetchPinState(Eq(account), _))
       .WillOnce(RunOnceCallback<1>(GpmPinService::PinState{
           .availability = GpmPinAvailability::kGpmPinSetButNotUsable}));
 

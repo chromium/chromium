@@ -20,7 +20,7 @@ class MockGpmPinService : public GpmPinService {
   ~MockGpmPinService() override;
 
   MOCK_METHOD(void,
-              SyncPinState,
+              FetchPinState,
               (const CoreAccountInfo&, PinStateCallback),
               (override));
   MOCK_METHOD(void,

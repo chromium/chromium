@@ -96,9 +96,9 @@ void LocalChangePinControllerImpl::IsChangePinFlowAvailable(
   }
 
   // TODO(crbug.com/587265895): Evaluate reading cached local PIN state on
-  // Settings page open and syncing server state when the user clicks Change PIN
-  // once GpmPinService exposes cached local state.
-  gpm_pin_service_->SyncPinState(
+  // Settings page open and fetching server state when the user clicks Change
+  // PIN once GpmPinService exposes cached local state.
+  gpm_pin_service_->FetchPinState(
       primary_account,
       base::BindOnce([](std::optional<GpmPinService::PinState> state) {
         return state.has_value() &&
