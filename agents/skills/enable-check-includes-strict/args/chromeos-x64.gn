@@ -16,6 +16,7 @@ target_cpu = "x64"
 # Maximize target coverage
 proprietary_codecs = true
 ffmpeg_branding = "ChromeOS"
+is_chrome_branded = true
 optimize_for_fuzzing = true
 enable_platform_dts_audio = true
 v8_enable_generated_code_validator = true

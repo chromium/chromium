@@ -5,10 +5,17 @@
 import("//build/config/chrome_build.gni")
 import("//build/config/compiler/compiler.gni")
 
+_supports_internal_shape_detection =
+    is_chrome_branded && (is_chromeos || is_linux || is_win)
+
+# You should *never* set build_with_internal_shape_detection = true.
+# It is enabled where possible by default. This arg is purely to turn it *off*.
 declare_args() {
-  if (is_chrome_branded && (is_chromeos || is_linux || is_win)) {
-    build_with_internal_shape_detection = true
-  } else {
-    build_with_internal_shape_detection = false
-  }
+  build_with_internal_shape_detection = _supports_internal_shape_detection
+}
+
+if (current_toolchain == default_toolchain) {
+  assert(!build_with_internal_shape_detection ||
+             _supports_internal_shape_detection,
+         "internal shape detection is enabled but not supported")
 }

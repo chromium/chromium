@@ -18,7 +18,6 @@ tint_build_fuzzer_vulkan_support = true
 tint_build_cmds = true
 tint_build_fuzztest = true
 build_with_internal_optimization_guide = true
-build_with_internal_shape_detection = true
 enable_print_media_l10n = true
 use_blink_extensions_webview = true
 build_angle_deqp_tests = true
