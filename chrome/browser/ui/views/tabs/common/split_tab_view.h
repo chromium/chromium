@@ -54,6 +54,7 @@ class SplitTabView : public TabCollectionZOrderManager,
   void OnMouseExited(const ui::MouseEvent& event) override;
   void OnMouseMoved(const ui::MouseEvent& event) override;
   void OnPaint(gfx::Canvas* canvas) override;
+  void PaintChildren(const views::PaintInfo& info) override;
 
   // LayoutDelegate:
   views::ProposedLayout CalculateProposedLayout(
@@ -104,13 +105,16 @@ class SplitTabView : public TabCollectionZOrderManager,
 
   void OnCollapseStateChanged(tabs::VerticalTabStripCollapseState state);
 
-  // Computes a zero-width starting screen rect flush with its already-attached
-  // sibling for a brand-new vertical side-by-side split tab (e.g. from
-  // `chrome::NewSplitTab`) so it expands horizontally rather than vertically on
-  // top of its sibling. Returns `std::nullopt` when the split stacks vertically
-  // or no laid-out sibling is attached.
-  std::optional<gfx::Rect> GetNewVerticalSplitTabStartBounds(
-      const views::View* child_view) const;
+  struct NewSplitTabStartInfo;
+
+  // Computes starting screen bounds flush with its already-attached sibling
+  // for a brand-new split tab (e.g. from `chrome::NewSplitTab`): zero width
+  // for vertical side-by-side splits, or tab-overlap width for horizontal
+  // splits (plus the sibling if it lies inside `parent()`, so both horizontal
+  // halves can paint unlayered). Returns `std::nullopt` when stacked
+  // vertically or no laid-out sibling is attached.
+  std::optional<NewSplitTabStartInfo> GetNewSplitTabStartInfo(
+      const views::View* child_view);
 
   // Handles attaching a `child_view` reparented into this split from another
   // TabCollectionNode view. Merges `previous_bounds_in_screen` into this

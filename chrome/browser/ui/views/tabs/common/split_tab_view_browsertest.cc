@@ -9,6 +9,7 @@
 #include "base/test/run_until.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/browser_commands.h"
+#include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -32,7 +33,9 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "ui/compositor/canvas_painter.h"
 #include "ui/compositor/layer.h"
@@ -45,6 +48,7 @@
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/skia_conversions.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
+#include "ui/views/paint_info.h"
 #include "ui/views/view_utils.h"
 
 namespace {
@@ -1351,6 +1355,65 @@ IN_PROC_BROWSER_TEST_F(
   FinishAnimationsAndLayout();
 }
 
+// Creating a split with a newly added tab via `chrome::NewSplitTab` animates
+// the existing tab from its pre-split width and expands the new tab from the
+// existing tab's trailing edge (minus overlap) without being clipped.
+IN_PROC_BROWSER_TEST_F(HorizontalSplitTabViewBrowserTest,
+                       NewSplitTabAnimatesNewTabFromExistingTabTrailingEdge) {
+  ScopedEnableAnimations enable_animations;
+
+  AppendTab();
+  tab_strip_model()->ActivateTabAt(1);
+  FinishAnimationsAndLayout();
+
+  TabCollectionNode* unpinned = unpinned_collection_node();
+  ASSERT_EQ(unpinned->children().size(), 2u);
+  const gfx::Rect initial_tab1_bounds =
+      unpinned->children()[1]->view()->bounds();
+  const int tab_overlap = TabStyle::Get()->GetTabOverlap();
+
+  chrome::NewSplitTab(browser(), split_tabs::SplitTabLayout::kSideBySide,
+                      split_tabs::SplitTabCreatedSource::kTabContextMenu);
+
+  auto* split_view =
+      views::AsViewClass<SplitTabView>(unpinned->children()[1]->view());
+  ASSERT_NE(split_view, nullptr);
+  EXPECT_TRUE(TabCollectionAnimatingLayoutManager::IsViewAnimating(split_view));
+  ASSERT_EQ(split_view->children().size(), 2u);
+
+  const gfx::Rect target_split_bounds = GetTabStripViewTargetBounds(split_view);
+  const gfx::Rect target_tab0_bounds =
+      GetTabStripViewTargetBounds(split_view->children()[0]);
+  const gfx::Rect target_tab1_bounds =
+      GetTabStripViewTargetBounds(split_view->children()[1]);
+
+  RunScheduledLayouts();
+  EXPECT_EQ(split_view->bounds(), initial_tab1_bounds);
+  EXPECT_EQ(split_view->children()[0]->bounds(),
+            gfx::Rect(initial_tab1_bounds.size()));
+  EXPECT_EQ(split_view->children()[1]->bounds(),
+            gfx::Rect(initial_tab1_bounds.width() - tab_overlap, 0, tab_overlap,
+                      initial_tab1_bounds.height()));
+  EXPECT_EQ(split_view->children()[0]->layer(), nullptr);
+  EXPECT_EQ(split_view->children()[1]->layer(), nullptr);
+
+  gfx::SlideAnimation progress(nullptr);
+  progress.Reset(0.5);
+  tab_strip_collection_controller()
+      ->animation_coordinator()
+      .AnimationProgressed(&progress);
+  RunScheduledLayouts();
+  EXPECT_GT(split_view->children()[1]->width(), tab_overlap);
+  EXPECT_LE(split_view->children()[1]->bounds().right(), split_view->width());
+  EXPECT_NEAR(split_view->children()[1]->bounds().right(),
+              initial_tab1_bounds.width(), 1);
+
+  FinishAnimationsAndLayout();
+  EXPECT_EQ(split_view->bounds(), target_split_bounds);
+  EXPECT_EQ(split_view->children()[0]->bounds(), target_tab0_bounds);
+  EXPECT_EQ(split_view->children()[1]->bounds(), target_tab1_bounds);
+}
+
 // Creating a split tab in RTL preserves each tab's initial screen position and
 // animates them without reversing visual order (tab 0 stays right of tab 2).
 IN_PROC_BROWSER_TEST_F(HorizontalSplitTabViewBrowserTest,
@@ -1503,7 +1566,138 @@ bool HasOpaquePixelInColumn(const SkBitmap& bitmap,
   return false;
 }
 
+bool BitmapsEqual(const SkBitmap& a, const SkBitmap& b) {
+  if (a.dimensions() != b.dimensions()) {
+    return false;
+  }
+  for (int y = 0; y < a.height(); ++y) {
+    for (int x = 0; x < a.width(); ++x) {
+      if (a.getColor(x, y) != b.getColor(x, y)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 }  // namespace
+
+// Adding a new split tab to a grouped tab via `chrome::NewSplitTab` keeps both
+// split tabs unlayered inside the stationary `SplitTabView`, clips the split
+// children to the combined active silhouette, and keeps `TabGroupLineView`
+// pixel-identical to its pre-split and post-split states on every frame.
+class HorizontalNewSplitGroupLineBrowserTest
+    : public HorizontalSplitTabViewBrowserTest,
+      public testing::WithParamInterface<bool> {};
+
+IN_PROC_BROWSER_TEST_P(HorizontalNewSplitGroupLineBrowserTest,
+                       GroupLineUnchangedDuringNewSplitAnimation) {
+  const bool is_rtl = GetParam();
+  base::i18n::ScopedRTLForTesting scoped_rtl(is_rtl);
+  ScopedEnableAnimations enable_animations;
+
+  // Ensure the window is wide enough that tabs stay at standard width (where a
+  // split tab has the exact same width as an unsplit tab) on all platforms.
+  browser()->GetWindow()->SetBounds(gfx::Rect(0, 0, 1000, 600));
+  AppendTab();
+  tab_strip_model()->AddToNewGroup({0, 1});
+  tab_strip_model()->ActivateTabAt(0);
+  FinishAnimationsAndLayout();
+
+  TabCollectionNode* group_node =
+      unpinned_collection_node()->GetChildNodeOfType(
+          TabCollectionNode::Type::GROUP);
+  ASSERT_NE(group_node, nullptr);
+  auto* group_view = views::AsViewClass<TabGroupView>(group_node->view());
+  ASSERT_NE(group_view, nullptr);
+  TabGroupLineView* group_line = group_view->group_line();
+  ASSERT_NE(group_line, nullptr);
+  views::View* trailing_tab = group_node->children()[1]->view();
+  const int initial_tab0_width = group_node->children()[0]->view()->width();
+  ASSERT_EQ(initial_tab0_width,
+            TabStyle::Get()->GetStandardWidth(/*is_split=*/false));
+  const int tab_overlap = TabStyle::Get()->GetTabOverlap();
+  const SkBitmap initial_line_bmp = PaintView(group_line);
+
+  chrome::NewSplitTab(browser(), split_tabs::SplitTabLayout::kSideBySide,
+                      split_tabs::SplitTabCreatedSource::kTabContextMenu);
+
+  auto* split_view =
+      views::AsViewClass<SplitTabView>(group_node->children()[0]->view());
+  ASSERT_NE(split_view, nullptr);
+  ASSERT_EQ(split_view->children().size(), 2u);
+  ASSERT_EQ(GetTabStripViewTargetBounds(split_view).width(),
+            initial_tab0_width);
+
+  RunScheduledLayouts();
+  EXPECT_EQ(split_view->children()[0]->layer(), nullptr);
+  EXPECT_EQ(split_view->children()[1]->layer(), nullptr);
+  EXPECT_EQ(split_view->children()[1]->width(), tab_overlap);
+  EXPECT_EQ(split_view->children()[1]->bounds().right(), initial_tab0_width);
+
+  const int trailing_mid_x =
+      group_line->GetMirroredXInView(trailing_tab->bounds().CenterPoint().x());
+  const int split_mid_x =
+      group_line->GetMirroredXInView(split_view->bounds().CenterPoint().x());
+  const int mid_y = group_line->height() / 2;
+  ASSERT_TRUE(HasOpaquePixelInColumn(initial_line_bmp, split_mid_x, 0, mid_y));
+  ASSERT_FALSE(
+      HasOpaquePixelInColumn(initial_line_bmp, trailing_mid_x, 0, mid_y));
+  ASSERT_TRUE(HasOpaquePixelInColumn(initial_line_bmp, trailing_mid_x, mid_y,
+                                     group_line->height()));
+
+  // Verify `SplitTabView::PaintChildren` clips the existing tab's square inner
+  // seam while the new tab still covers the outer bottom flare at t = 0.
+  {
+    const gfx::Rect mirrored_bounds = split_view->GetMirroredBounds();
+    const gfx::Size canvas_size(mirrored_bounds.right(),
+                                mirrored_bounds.bottom());
+    SkBitmap split_bmp;
+    {
+      ui::CanvasPainter painter(&split_bmp, canvas_size, 1.0f,
+                                SK_ColorTRANSPARENT, true);
+      split_view->Paint(views::PaintInfo::CreateRootPaintInfo(painter.context(),
+                                                              canvas_size));
+    }
+    const int outer_margin_x =
+        mirrored_bounds.x() + (is_rtl ? 4 : split_view->width() - 4);
+    EXPECT_EQ(split_bmp.getColor(outer_margin_x, mirrored_bounds.y() +
+                                                     split_view->height() / 2),
+              SK_ColorTRANSPARENT);
+    EXPECT_EQ(
+        SkColorGetA(split_bmp.getColor(
+            outer_margin_x, mirrored_bounds.y() + split_view->height() - 1)),
+        255u);
+  }
+
+  // On every frame of the animation, the group line must remain pixel-identical
+  // to its initial pre-split state.
+  for (double value : {0.0, 0.15, 0.5}) {
+    if (value > 0.0) {
+      gfx::SlideAnimation progress(nullptr);
+      progress.Reset(value);
+      tab_strip_collection_controller()
+          ->animation_coordinator()
+          .AnimationProgressed(&progress);
+      RunScheduledLayouts();
+      EXPECT_NEAR(split_view->children()[1]->bounds().right(),
+                  initial_tab0_width, 1);
+    }
+    const SkBitmap line_bmp = PaintView(group_line);
+    EXPECT_TRUE(BitmapsEqual(line_bmp, initial_line_bmp))
+        << "group line deviated at progress " << value;
+  }
+
+  FinishAnimationsAndLayout();
+  EXPECT_EQ(split_view->children()[0]->layer(), nullptr);
+  EXPECT_EQ(split_view->children()[1]->layer(), nullptr);
+  const SkBitmap final_bmp = PaintView(group_line);
+  EXPECT_TRUE(BitmapsEqual(final_bmp, initial_line_bmp));
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         HorizontalNewSplitGroupLineBrowserTest,
+                         testing::Bool());
 
 // Splitting two non-adjacent tabs within a group neither bridges the group line
 // across the top of the intervening inactive tab nor overhangs past the

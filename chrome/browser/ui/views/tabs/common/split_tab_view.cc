@@ -6,14 +6,17 @@
 
 #include <algorithm>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "base/i18n/rtl.h"
+#include "base/memory/raw_ptr.h"
 #include "base/types/pass_key.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/views/tabs/common/child_view_targeter_delegate.h"
+#include "chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_drag_handler.h"
@@ -22,20 +25,29 @@
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
 #include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h"
 #include "chrome/browser/ui/views/tabs/tab/glow_hover_controller.h"
+#include "chrome/browser/ui/views/tabs/tab_style_views.h"
 #include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
+#include "third_party/skia/include/core/SkPath.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/compositor/clip_recorder.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/views/border.h"
 #include "ui/views/layout/delegating_layout_manager.h"
 #include "ui/views/layout/proposed_layout.h"
+#include "ui/views/paint_info.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_targeter.h"
 #include "ui/views/view_tracker.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
+
+struct SplitTabView::NewSplitTabStartInfo {
+  gfx::Rect start_bounds;
+  raw_ptr<views::View> unlayered_sibling = nullptr;
+};
 
 SplitTabView::SplitTabView(TabCollectionNode* collection_node)
     : TabCollectionZOrderManager(collection_node->GetController()),
@@ -142,6 +154,63 @@ void SplitTabView::OnPaint(gfx::Canvas* canvas) {
   views::View::OnPaint(canvas);
 }
 
+void SplitTabView::PaintChildren(const views::PaintInfo& info) {
+  ui::ClipRecorder clip_recorder(info.context());
+  if (orientation_ == TabStripOrientation::kHorizontal &&
+      layout_manager_->is_animating() && !size().IsEmpty()) {
+    int tab_count = 0;
+    TabView* active_tab = nullptr;
+    bool has_layered_tab = false;
+    for (views::View* child : children()) {
+      auto* tab_view = views::AsViewClass<TabView>(child);
+      if (!tab_view) {
+        continue;
+      }
+      ++tab_count;
+      if (tab_view->layer()) {
+        has_layered_tab = true;
+      }
+      if (tab_view->IsActive()) {
+        active_tab = tab_view;
+      }
+    }
+    // While unlayered horizontal split tabs animate within `this` (e.g.
+    // `chrome::NewSplitTab`), clip them to the combined unsplit active tab
+    // silhouette so the existing tab's square inner seam and the new tab's
+    // narrower top corner radius do not bleed outside the split's outer edge or
+    // group overline.
+    if (tab_count >= 2 && active_tab && !has_layered_tab) {
+      const TabStyleViewDelegate* delegate =
+          active_tab->tab_styling() ? active_tab->tab_styling()->delegate()
+                                    : nullptr;
+      // Ungrouped and focused-group tabs paint their own `kBorder` outline
+      // inside `SplitTabView`, so pass 0 to avoid clipping the outer half of
+      // that stroke; unfocused grouped tabs let `TabGroupLineView` draw it.
+      const int stroke_thickness =
+          delegate && delegate->GetGroup().has_value() &&
+                  !delegate->IsInFocusedGroup()
+              ? active_tab->tab_styling()->GetStrokeThickness()
+              : 0;
+      // Skip clipping when too narrow for `GetUnsplitTabPath()` to produce a
+      // valid, unclamped silhouette (otherwise `tab_left >= tab_right` yields a
+      // degenerate non-empty path).
+      const TabStyle* const tab_style = TabStyle::Get();
+      const int min_clip_width =
+          2 * tab_style->GetBottomCornerRadius() +
+          std::max(stroke_thickness, tab_style->GetSeparatorSize().width());
+      if (width() > min_clip_width) {
+        const SkPath clip_path = HorizontalTabStyleViews::GetUnsplitTabPath(
+            bounds(), TabStyle::PathType::kActiveTab,
+            info.paint_recording_scale_x(), stroke_thickness);
+        if (!clip_path.isEmpty()) {
+          clip_recorder.ClipPathWithAntiAliasing(clip_path);
+        }
+      }
+    }
+  }
+  TabCollectionZOrderManager::PaintChildren(info);
+}
+
 views::ProposedLayout SplitTabView::CalculateProposedLayout(
     const views::SizeBounds& size_bounds) const {
   if (orientation_ == TabStripOrientation::kHorizontal) {
@@ -170,6 +239,11 @@ bool SplitTabView::ShouldAnimateOpacityForAddAndRemove(
 
 void SplitTabView::OnAnimationEnded() {
   SetIsAnimatingMerge(false);
+  if (orientation_ == TabStripOrientation::kHorizontal) {
+    // Repaint so the temporary `PaintChildren()` clip is cleared even when the
+    // final animation step already placed both tabs at their target bounds.
+    SchedulePaint();
+  }
 }
 
 bool SplitTabView::ShouldPaintMergedPinnedBackground() const {
@@ -473,12 +547,23 @@ void SplitTabView::OnCollapseStateChanged(
   }
 }
 
-std::optional<gfx::Rect> SplitTabView::GetNewVerticalSplitTabStartBounds(
-    const views::View* child_view) const {
-  if (IsVerticalSplitStacked(
+std::optional<SplitTabView::NewSplitTabStartInfo>
+SplitTabView::GetNewSplitTabStartInfo(const views::View* child_view) {
+  const bool is_horizontal = orientation_ == TabStripOrientation::kHorizontal;
+  if (!is_horizontal &&
+      IsVerticalSplitStacked(
           layout_manager_->target_layout().host_size.width())) {
     return std::nullopt;
   }
+  // When splitting a tab with a brand-new tab that has not been laid out yet
+  // (e.g. `chrome::NewSplitTab`), start the new tab flush with its sibling's
+  // edge (at `tab_overlap` width for horizontal splits so the outer silhouette
+  // stays stationary, or zero width for vertical side-by-side splits so it
+  // expands horizontally). For horizontal splits whose existing sibling is
+  // already inside `parent()`, keep both split tabs unlayered so
+  // `TabGroupLineView` paints the continuous combined overline and
+  // `SplitTabView::PaintChildren()` clips them without layer-transition
+  // flicker.
   bool seen_child = false;
   for (views::View* sibling : collection_node_->GetDirectChildren()) {
     if (sibling == child_view) {
@@ -492,11 +577,24 @@ std::optional<gfx::Rect> SplitTabView::GetNewVerticalSplitTabStartBounds(
     if (sibling_bounds.IsEmpty()) {
       continue;
     }
+    const int initial_width =
+        is_horizontal
+            ? std::min(TabStyle::Get()->GetTabOverlap(), sibling_bounds.width())
+            : 0;
     const bool is_trailing = !seen_child;
     const bool attach_on_physical_right = is_trailing != base::i18n::IsRTL();
-    const int initial_x =
-        attach_on_physical_right ? sibling_bounds.right() : sibling_bounds.x();
-    return gfx::Rect(initial_x, sibling_bounds.y(), 0, sibling_bounds.height());
+    const int initial_x = attach_on_physical_right
+                              ? sibling_bounds.right() - initial_width
+                              : sibling_bounds.x();
+    return NewSplitTabStartInfo{
+        .start_bounds = gfx::Rect(initial_x, sibling_bounds.y(), initial_width,
+                                  sibling_bounds.height()),
+        .unlayered_sibling =
+            (is_horizontal && parent() &&
+             parent()->GetBoundsInScreen().Contains(sibling_bounds))
+                ? sibling
+                : nullptr,
+    };
   }
   return std::nullopt;
 }
@@ -506,12 +604,22 @@ void SplitTabView::AttachChildViewForReparenting(
     const gfx::Rect& previous_bounds_in_screen) {
   detached_first_child_.SetView(nullptr);
   detached_split_was_stacked_vertically_ = false;
-  if (orientation_ == TabStripOrientation::kVertical &&
-      previous_bounds_in_screen.IsEmpty()) {
-    if (std::optional<gfx::Rect> start_bounds =
-            GetNewVerticalSplitTabStartBounds(child_view.get())) {
+  if (previous_bounds_in_screen.IsEmpty()) {
+    views::View* const attached_child = child_view.get();
+    if (std::optional<NewSplitTabStartInfo> start_info =
+            GetNewSplitTabStartInfo(attached_child)) {
       layout_manager_->AnimateAndAddViewFromBounds(std::move(child_view),
-                                                   *start_bounds);
+                                                   start_info->start_bounds);
+      if (start_info->unlayered_sibling) {
+        TabCollectionAnimatingLayoutManager::ReleaseAnimationLayer(
+            start_info->unlayered_sibling);
+        // If no other holder owns a layer on the sibling, release the new tab's
+        // animation layer as well so both halves paint consistently.
+        if (!start_info->unlayered_sibling->layer()) {
+          TabCollectionAnimatingLayoutManager::ReleaseAnimationLayer(
+              attached_child);
+        }
+      }
       return;
     }
   }

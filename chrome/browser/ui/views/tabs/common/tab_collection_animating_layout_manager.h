@@ -234,6 +234,12 @@ class TabCollectionAnimatingLayoutManager : public views::LayoutManagerBase {
   // mid-animation.
   static void HoldLayerWhileParentAnimates(views::View* view);
 
+  // Releases any layer reference currently held on `view` by a layout
+  // animation, restoring full opacity first in case another holder keeps the
+  // layer alive. Callers should only invoke this when the layout animation is
+  // not expected to fade `view`'s opacity.
+  static void ReleaseAnimationLayer(views::View* view);
+
   bool is_animating() const { return is_animating_; }
   AnimationCoordinator& animation_coordinator() {
     return *animation_coordinator_;

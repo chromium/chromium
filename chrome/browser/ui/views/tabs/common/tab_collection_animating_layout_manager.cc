@@ -41,8 +41,10 @@ DEFINE_UI_CLASS_PROPERTY_KEY(bool, kPendingDeletion, false)
 
 // Stores explicit starting logical bounds for an added or reparented View in
 // the top-level animating container's coordinate space (instead of animating in
-// from empty bounds). Used for views reparented between collections as well as
-// newly created views or containers seeded with explicit starting bounds.
+// from empty bounds). Used for views reparented between collections, newly
+// created containers seeded from the combined bounds of their initial children
+// (e.g. SplitTabView), and newly created views seeded with explicit starting
+// bounds (e.g. the new tab created by chrome::NewSplitTab).
 DEFINE_OWNED_UI_CLASS_PROPERTY_KEY(gfx::Rect, kAnimationStartBounds)
 
 // Stores optional source layout information of the associated View. Used for
@@ -520,6 +522,17 @@ void TabCollectionAnimatingLayoutManager::HoldLayerWhileParentAnimates(
   if (IsViewAnimating(view->parent())) {
     AcquireLayoutAnimationLayer(view);
   }
+}
+
+// static
+void TabCollectionAnimatingLayoutManager::ReleaseAnimationLayer(
+    views::View* view) {
+  if (ui::Layer* const layer = GetLayoutAnimationLayer(view)) {
+    // Restore full opacity before releasing; another holder may keep the layer
+    // alive.
+    layer->SetOpacity(1.0f);
+  }
+  ReleaseLayoutAnimationLayer(view);
 }
 
 gfx::Size TabCollectionAnimatingLayoutManager::GetMinimumSize(
