@@ -4,14 +4,17 @@
 
 #include <algorithm>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "base/auto_reset.h"
 #include "base/i18n/test/scoped_rtl_for_testing.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
+#include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
@@ -20,7 +23,9 @@
 #include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/views/frame/base_tab_strip_region_view.h"
+#include "chrome/browser/ui/views/frame/browser_frame_view.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/frame/browser_widget.h"
 #include "chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_header_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_style.h"
@@ -30,8 +35,10 @@
 #include "chrome/browser/ui/views/tabs/horizontal/horizontal_tab_strip_overflow_indicator_view.h"
 #include "chrome/browser/ui/views/tabs/horizontal/tab_scroll_button_container.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.h"
+#include "chrome/browser/ui/views/tabs/tab_strip_control_button.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "chrome/test/base/ui_test_utils.h"
 #include "components/prefs/pref_service.h"
 #include "components/split_tabs/split_tab_visual_data.h"
 #include "components/tab_groups/tab_group_color.h"
@@ -42,9 +49,17 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "ui/base/hit_test.h"
+#include "ui/base/interaction/element_identifier.h"
 #include "ui/compositor/canvas_painter.h"
 #include "ui/compositor/layer.h"
+#include "ui/events/base_event_utils.h"
+#include "ui/events/event.h"
+#include "ui/events/event_constants.h"
+#include "ui/events/types/event_type.h"
 #include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rect_conversions.h"
@@ -52,12 +67,20 @@
 #include "ui/gfx/geometry/transform.h"
 #include "ui/views/controls/button/button.h"
 #include "ui/views/controls/scroll_view.h"
+#include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/layout/layout_types.h"
 #include "ui/views/paint_info.h"
+#include "ui/views/test/views_test_utils.h"
+#include "ui/views/test/widget_test_api.h"
 #include "ui/views/view.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
+#include "ui/views/window/non_client_view.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/ui/immersive/immersive_mode_controller.h"
+#endif
 
 class HorizontalTabStripViewLayoutBrowserTest : public InProcessBrowserTest {
  public:
@@ -118,11 +141,17 @@ class HorizontalTabStripViewLayoutBrowserTest : public InProcessBrowserTest {
     auto* unpinned_scroll = tab_strip_view->unpinned_tabs_scroll_view();
     ASSERT_NE(unpinned_scroll, nullptr);
 
+    const int min_tab_step =
+        std::max(1, TabStyle::Get()->GetMinimumInactiveWidth() -
+                        TabStyle::Get()->GetTabOverlap());
+    const int max_tabs =
+        std::max(kMaxTabsToAdd, tab_strip_view->width() / min_tab_step + 15);
     while (!unpinned_scroll->GetDrawOverflowIndicator() &&
-           GetTabStripModel()->count() < kMaxTabsToAdd) {
+           GetTabStripModel()->count() < max_tabs) {
       AppendTab();
       tab_strip_view->GetWidget()->LayoutRootViewIfNecessary();
     }
+    ASSERT_TRUE(unpinned_scroll->GetDrawOverflowIndicator());
   }
 
   void AddPinnedTabsUntilScrollable() {
@@ -135,6 +164,108 @@ class HorizontalTabStripViewLayoutBrowserTest : public InProcessBrowserTest {
            GetTabStripModel()->count() < kMaxTabsToAdd) {
       AppendPinnedTab();
       tab_strip_view->GetWidget()->LayoutRootViewIfNecessary();
+    }
+  }
+
+  static gfx::Point ConvertPoint(views::View* from,
+                                 views::View* to,
+                                 gfx::Point pt) {
+    views::View::ConvertPointToTarget(from, to, &pt);
+    return pt;
+  }
+
+  static gfx::Point TopEdgeInContainer(TabStripControlButton* button) {
+    return gfx::Point(button->GetMirroredX() + button->width() / 2, 0);
+  }
+
+  static void ClickAtRootPoint(views::Widget* widget, const gfx::Point& point) {
+    ui::MouseEvent press(ui::EventType::kMousePressed, point, point,
+                         ui::EventTimeForNow(), ui::EF_LEFT_MOUSE_BUTTON,
+                         ui::EF_LEFT_MOUSE_BUTTON);
+    widget->OnMouseEvent(&press);
+    ui::MouseEvent release(ui::EventType::kMouseReleased, point, point,
+                           ui::EventTimeForNow(), ui::EF_LEFT_MOUSE_BUTTON,
+                           ui::EF_LEFT_MOUSE_BUTTON);
+    widget->OnMouseEvent(&release);
+  }
+
+  std::pair<TabStripControlButton*, TabStripControlButton*> GetScrollButtons(
+      TabScrollButtonContainer* scroll_buttons) {
+    const ui::ElementContext context =
+        views::ElementTrackerViews::GetContextForWidget(
+            scroll_buttons->GetWidget());
+    auto* const start_button =
+        views::ElementTrackerViews::GetInstance()
+            ->GetFirstMatchingViewAs<TabStripControlButton>(
+                TabScrollButtonContainer::kStartScrollButton, context);
+    auto* const end_button =
+        views::ElementTrackerViews::GetInstance()
+            ->GetFirstMatchingViewAs<TabStripControlButton>(
+                TabScrollButtonContainer::kEndScrollButton, context);
+    return {start_button, end_button};
+  }
+
+  void ExpectScrollButtonsTopEdgeHitTest(
+      HorizontalTabStripRegionViewNew* region_view,
+      TabScrollButtonContainer* scroll_buttons,
+      TabStripControlButton* start_button,
+      TabStripControlButton* end_button,
+      bool condensed,
+      const char* phase) {
+    views::Widget* const widget = scroll_buttons->GetWidget();
+    for (TabStripControlButton* button : {start_button, end_button}) {
+      SCOPED_TRACE(testing::Message()
+                   << phase << ": "
+                   << (button == start_button ? "start_button" : "end_button"));
+      const gfx::Point top_in_container = TopEdgeInContainer(button);
+      const gfx::Point top_in_button =
+          ConvertPoint(scroll_buttons, button, top_in_container);
+      const gfx::Point top_in_region =
+          ConvertPoint(scroll_buttons, region_view, top_in_container);
+      const gfx::Point top_in_root =
+          ConvertPoint(scroll_buttons, widget->GetRootView(), top_in_container);
+      const gfx::Point bottom_center(button->width() / 2, button->height() - 1);
+
+      EXPECT_EQ(button->y(), 0);
+      EXPECT_EQ(ConvertPoint(button, region_view, gfx::Point(0, 0)).y(), 0);
+      EXPECT_EQ(button->height(), region_view->height());
+      EXPECT_FALSE(button->HitTestPoint(bottom_center));
+      EXPECT_EQ(button->HitTestPoint(top_in_button), condensed);
+      EXPECT_EQ(region_view->IsPositionInWindowCaption(top_in_region),
+                !condensed);
+
+      if (condensed) {
+        EXPECT_TRUE(button->HitTestPoint(gfx::Point(0, 0)));
+        EXPECT_TRUE(button->HitTestPoint(gfx::Point(button->width() - 1, 0)));
+        EXPECT_EQ(widget->GetRootView()->GetEventHandlerForPoint(top_in_root),
+                  button);
+        if (widget->non_client_view()) {
+          EXPECT_EQ(
+              widget->non_client_view()->NonClientHitTest(ConvertPoint(
+                  scroll_buttons, widget->non_client_view(), top_in_container)),
+              HTCLIENT);
+        }
+      } else {
+        const gfx::Point above_pill_in_container(top_in_container.x(),
+                                                 button->GetInsets().top() - 1);
+        const gfx::Point pill_center =
+            button->GetContentsBounds().CenterPoint();
+        EXPECT_FALSE(button->HitTestPoint(
+            ConvertPoint(scroll_buttons, button, above_pill_in_container)));
+        EXPECT_TRUE(region_view->IsPositionInWindowCaption(ConvertPoint(
+            scroll_buttons, region_view, above_pill_in_container)));
+        EXPECT_NE(widget->GetRootView()->GetEventHandlerForPoint(top_in_root),
+                  button);
+        if (widget->non_client_view()) {
+          EXPECT_NE(
+              widget->non_client_view()->NonClientHitTest(ConvertPoint(
+                  scroll_buttons, widget->non_client_view(), top_in_container)),
+              HTCLIENT);
+        }
+        EXPECT_TRUE(button->HitTestPoint(pill_center));
+        EXPECT_FALSE(region_view->IsPositionInWindowCaption(
+            ConvertPoint(button, region_view, pill_center)));
+      }
     }
   }
 
@@ -1203,4 +1334,134 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabStripViewLayoutBrowserTest,
   EXPECT_LE(last_bounds.right(),
             unpinned_scroll->GetVisibleRect().right() -
                 HorizontalTabStripOverflowIndicatorView::kShadowThickness);
+}
+
+// Verifies that TabScrollButtonContainer's scroll buttons pass top-edge clicks
+// through to the window caption when restored, extend hit-testing to y=0 for
+// Fitts's law (including click-to-scroll in both directions) when maximized or
+// fullscreen, and mirror properly under RTL (https://crbug.com/584340829).
+IN_PROC_BROWSER_TEST_F(HorizontalTabStripViewLayoutBrowserTest,
+                       ScrollButtonsTopEdgeHitTestFittsLaw) {
+#if BUILDFLAG(IS_LINUX)
+  // System titlebars on Linux make IsFrameCondensed() true even when restored.
+  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kUseCustomChromeFrame,
+                                                  true);
+#endif
+  BrowserView* const browser_view =
+      BrowserView::GetBrowserViewForBrowser(browser());
+  views::Widget* const browser_widget = browser_view->GetWidget();
+  {
+    gfx::Rect bounds = browser_widget->GetWindowBoundsInScreen();
+    bounds.set_width(500);
+    ui_test_utils::SetAndWaitForBounds(*browser(), bounds);
+    browser_widget->LayoutRootViewIfNecessary();
+  }
+  AddTabsUntilScrollable();
+
+  HorizontalTabStripRegionViewNew* const region_view = GetTabStripRegionView();
+  TabStripView* const tab_strip_view = GetTabStripView();
+  ASSERT_NE(region_view, nullptr);
+  ASSERT_NE(tab_strip_view, nullptr);
+  TabScrollButtonContainer* const scroll_buttons =
+      tab_strip_view->GetScrollButtonContainer();
+  ASSERT_NE(scroll_buttons, nullptr);
+  ASSERT_TRUE(scroll_buttons->GetVisible());
+  BrowserFrameView* const frame_view =
+      browser_view->browser_widget()->GetFrameView();
+  ASSERT_NE(frame_view, nullptr);
+  ASSERT_FALSE(frame_view->IsFrameCondensed());
+
+  auto [start_button, end_button] = GetScrollButtons(scroll_buttons);
+  ASSERT_NE(start_button, nullptr);
+  ASSERT_NE(end_button, nullptr);
+
+  // Restored window: top vertical border insets (y=0..5) must fall through to
+  // the window caption rather than hitting the scroll buttons.
+  ExpectScrollButtonsTopEdgeHitTest(region_view, scroll_buttons, start_button,
+                                    end_button, /*condensed=*/false,
+                                    "restored");
+
+  // Maximized window (IsFrameCondensed()): wait for async Wayland/X11 bounds
+  // configure to settle, keep the strip overflowing, and verify top-edge
+  // hit-testing and click-to-scroll in both directions.
+  {
+    auto widget_waiter =
+        ui_test_utils::CreateAsyncWidgetRequestWaiter(*browser());
+    browser_widget->Maximize();
+    EXPECT_TRUE(ui_test_utils::WaitForMaximized(browser()));
+    widget_waiter.Wait();
+  }
+  ASSERT_TRUE(browser_widget->IsMaximized());
+  views::test::RunScheduledLayout(browser_widget);
+  // Maximizing widens the window, so ensure the tab strip still overflows.
+  AddTabsUntilScrollable();
+  ASSERT_TRUE(frame_view->IsFrameCondensed());
+  ASSERT_TRUE(scroll_buttons->GetVisible());
+  ASSERT_FALSE(start_button->GetEnabled());
+  ASSERT_TRUE(end_button->GetEnabled());
+
+  ExpectScrollButtonsTopEdgeHitTest(region_view, scroll_buttons, start_button,
+                                    end_button, /*condensed=*/true,
+                                    "maximized");
+
+  // Click at y=0 above end_button to scroll forward, then at y=0 above
+  // start_button to scroll back.
+  views::ScrollView* const unpinned_scroll =
+      tab_strip_view->unpinned_tabs_scroll_view();
+  ASSERT_EQ(unpinned_scroll->CurrentOffset().x(), 0.0f);
+  ClickAtRootPoint(browser_widget,
+                   ConvertPoint(scroll_buttons, browser_widget->GetRootView(),
+                                TopEdgeInContainer(end_button)));
+
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return unpinned_scroll->CurrentOffset().x() > 0.0f; }));
+  ASSERT_TRUE(start_button->GetEnabled());
+
+  const float scrolled_x = unpinned_scroll->CurrentOffset().x();
+  ClickAtRootPoint(browser_widget,
+                   ConvertPoint(scroll_buttons, browser_widget->GetRootView(),
+                                TopEdgeInContainer(start_button)));
+
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return unpinned_scroll->CurrentOffset().x() < scrolled_x; }));
+
+  // Condensed fullscreen: verify top-edge hit-testing still targets the scroll
+  // buttons (including macOS overlay widget reparenting).
+  BrowserWindowFullscreenController::From(browser())
+      ->set_should_hide_ui_for_fullscreen_for_testing(false);
+  {
+    auto widget_waiter =
+        ui_test_utils::CreateAsyncWidgetRequestWaiter(*browser());
+    ui_test_utils::ToggleFullscreenModeAndWait(browser());
+    widget_waiter.Wait();
+  }
+#if BUILDFLAG(IS_CHROMEOS)
+  // Prevent TopContainerView from sliding out in ChromeOS immersive mode.
+  std::unique_ptr<ImmersiveRevealedLock> revealed_lock =
+      ImmersiveModeController::From(browser())->GetRevealedLock(
+          ImmersiveModeController::ANIMATE_REVEAL_NO);
+#endif
+  // Re-fetch widget and flush layout on both BrowserView and the tab strip's
+  // widget because macOS fullscreen moves the tab strip into an overlay.
+  views::Widget* const fullscreen_widget = scroll_buttons->GetWidget();
+  views::test::RunScheduledLayout(browser_view);
+  views::test::RunScheduledLayout(fullscreen_widget);
+  AddTabsUntilScrollable();
+  ASSERT_TRUE(frame_view->IsFrameCondensed());
+  ASSERT_TRUE(scroll_buttons->GetVisible());
+
+  ExpectScrollButtonsTopEdgeHitTest(region_view, scroll_buttons, start_button,
+                                    end_button, /*condensed=*/true,
+                                    "fullscreen");
+
+  // Condensed RTL: verify mirrored button positions keep top-edge hit-testing.
+  {
+    base::i18n::ScopedRTLForTesting scoped_rtl(true);
+    tab_strip_view->InvalidateLayout();
+    views::test::RunScheduledLayout(fullscreen_widget);
+    ASSERT_NE(scroll_buttons->GetMirroredX(), scroll_buttons->x());
+    ExpectScrollButtonsTopEdgeHitTest(region_view, scroll_buttons, start_button,
+                                      end_button, /*condensed=*/true,
+                                      "condensed RTL");
+  }
 }

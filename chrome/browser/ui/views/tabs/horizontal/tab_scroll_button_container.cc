@@ -21,16 +21,21 @@
 #include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
+#include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/tabs/horizontal_tab_strip_metrics.h"
 #include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
+#include "chrome/browser/ui/views/tabs/tab_strip_control_button.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/feature_engagement/public/feature_constants.h"
 #include "ui/actions/actions.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/color/color_id.h"
+#include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/border.h"
 #include "ui/views/controls/menu/menu_runner.h"
 #include "ui/views/controls/scroll_view.h"
 #include "ui/views/controls/scrollbar/scroll_bar.h"
@@ -52,6 +57,23 @@ constexpr base::TimeDelta kScrollAnimationTime = base::Milliseconds(300);
 constexpr int kScrollButtonSpacing = 1;
 constexpr int kScrollButtonHorizontalPadding = 4;
 constexpr base::TimeDelta kIPHDisplayDelay = base::Seconds(3);
+
+// Returns vertical empty border insets so the scroll buttons span the full tab
+// strip height — allowing `TabStripControlButton::GetHitTestMask()` to extend
+// clicks to y=0 when `IsFrameCondensed()` is true (Fitts's law) — while keeping
+// the 28x28 visual pill centered above `kTabstripToolbarOverlap`, matching
+// `HorizontalTabStripRegionViewNew::UpdateButtonBorders()`.
+gfx::Insets CalculateButtonBorderInsets() {
+  const int extra_vertical_space =
+      GetLayoutConstant(LayoutConstant::kTabStripHeight) -
+      GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap) -
+      TabStripControlButton::kButtonSize.height();
+  const int top_inset = extra_vertical_space / 2;
+  const int bottom_inset =
+      extra_vertical_space - top_inset +
+      GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap);
+  return gfx::Insets::TLBR(top_inset, 0, bottom_inset, 0);
+}
 }  // namespace
 
 class TabScrollButtonContainer::TabScrollButtonIPHController
@@ -194,8 +216,9 @@ TabScrollButtonContainer::TabScrollButtonContainer(
   end_scroll_button_->SetForegroundFrameInactiveColorId(
       kColorTabForegroundInactiveFrameInactive);
   end_scroll_button_->set_paint_transparent_for_glass(true);
-  start_scroll_button_->SetBorder(views::CreateEmptyBorder(gfx::Insets()));
-  end_scroll_button_->SetBorder(views::CreateEmptyBorder(gfx::Insets()));
+  const gfx::Insets border_insets = CalculateButtonBorderInsets();
+  start_scroll_button_->SetBorder(views::CreateEmptyBorder(border_insets));
+  end_scroll_button_->SetBorder(views::CreateEmptyBorder(border_insets));
   animation_.SetDuration(kScrollAnimationTime);
 
   if (auto* user_education =
