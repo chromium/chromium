@@ -218,8 +218,8 @@ struct Agent {
   // Highest-priority status across an agent's conversations, used to drive
   // toolbar iconography and notifications.
   enum class Status {
-    // No failed conversations, active work, pending user input, or unseen
-    // completed requests.
+    // No unseen failed conversations, active work, pending user input, or
+    // unseen completed requests.
     kIdle,
     // At least one completed conversation has not yet been seen by the user.
     kUnseenCompleted,
@@ -227,7 +227,7 @@ struct Agent {
     kOngoing,
     // At least one conversation is blocked waiting for user input.
     kNeedsHumanInput,
-    // At least one conversation has failed.
+    // At least one failed conversation has not yet been seen by the user.
     kFailed,
   };
 

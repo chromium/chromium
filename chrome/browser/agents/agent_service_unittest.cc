@@ -1372,11 +1372,21 @@ TEST_F(AgentServiceTest, AgentGetStatusPriority) {
   agent.conversations.push_back(needs_input);
   EXPECT_EQ(Agent::Status::kNeedsHumanInput, agent.GetStatus());
 
-  // Failed takes priority over all other statuses regardless of order.
+  // Already-seen failed conversations do not show a status.
+  Agent::Conversation seen_failed;
+  seen_failed.id = "seen_failed";
+  seen_failed.status = Agent::Conversation::Status::kFailed;
+  seen_failed.unseen = false;
+  agent.conversations = {seen_failed};
+  EXPECT_EQ(Agent::Status::kIdle, agent.GetStatus());
+
+  // Unseen failed takes priority over all other statuses regardless of order.
   Agent::Conversation failed;
   failed.id = "failed";
   failed.status = Agent::Conversation::Status::kFailed;
-  agent.conversations.push_back(failed);
+  failed.unseen = true;
+  agent.conversations = {seen_finished, unseen_finished, ongoing, needs_input,
+                         failed};
   EXPECT_EQ(Agent::Status::kFailed, agent.GetStatus());
   agent.conversations = {failed, needs_input, ongoing};
   EXPECT_EQ(Agent::Status::kFailed, agent.GetStatus());
@@ -1650,12 +1660,14 @@ TEST_F(AgentServiceTest, NotifyFlyoutActionMarksOpenedFailedConversationSeen) {
   const extensions::ExtensionId id = LoadAgentWithConversations(service, {});
   ASSERT_TRUE(service->SetConversations(
       id, {MakeConversation("c1", Agent::Conversation::Status::kFailed)}));
+  ASSERT_EQ(Agent::Status::kFailed, service->GetAgent(id)->GetStatus());
 
   ASSERT_TRUE(service->NotifyFlyoutAction(
       id, {.type = AgentService::FlyoutAction::Type::kOpenConversation,
            .id = "c1"}));
 
   EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
+  EXPECT_EQ(Agent::Status::kIdle, service->GetAgent(id)->GetStatus());
 }
 
 TEST_F(AgentServiceTest, MarkConversationsSeenClearsUnseenFailedConversation) {
@@ -1663,10 +1675,12 @@ TEST_F(AgentServiceTest, MarkConversationsSeenClearsUnseenFailedConversation) {
   const extensions::ExtensionId id = LoadAgentWithConversations(service, {});
   ASSERT_TRUE(service->SetConversations(
       id, {MakeConversation("c1", Agent::Conversation::Status::kFailed)}));
+  ASSERT_EQ(Agent::Status::kFailed, service->GetAgent(id)->GetStatus());
 
   ASSERT_TRUE(service->MarkConversationsSeen(id));
 
   EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
+  EXPECT_EQ(Agent::Status::kIdle, service->GetAgent(id)->GetStatus());
 }
 
 TEST_F(AgentServiceTest,

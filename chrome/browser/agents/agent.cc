@@ -33,7 +33,8 @@ int StatusPriority(Agent::Status status) {
 Agent::Status ToAgentStatus(const Agent::Conversation& conversation) {
   switch (conversation.status) {
     case Agent::Conversation::Status::kFailed:
-      return Agent::Status::kFailed;
+      return conversation.unseen ? Agent::Status::kFailed
+                                 : Agent::Status::kIdle;
     case Agent::Conversation::Status::kNeedsHumanInput:
       return Agent::Status::kNeedsHumanInput;
     case Agent::Conversation::Status::kOngoing:

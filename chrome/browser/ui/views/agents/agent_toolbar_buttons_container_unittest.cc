@@ -729,6 +729,17 @@ TEST_F(AgentToolbarButtonsContainerTest,
   EXPECT_EQ(u"Agent A", button_a->GetTooltipText());
   EXPECT_EQ(u"Agent A", button_a->GetViewAccessibility().GetCachedName());
   EXPECT_FALSE(button_a->StatusOverlayForTesting()->GetVisible());
+
+  // Clicking the button also clears unseen failed notifications back to idle.
+  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {failed}));
+  ASSERT_EQ(Agent::Status::kFailed, button_a->status());
+  views::test::ButtonTestApi(button_a).NotifyClick(
+      ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(), gfx::Point(),
+                     ui::EventTimeForNow(), 0, 0));
+  EXPECT_EQ(Agent::Status::kIdle, button_a->status());
+  EXPECT_EQ(u"Agent A", button_a->GetTooltipText());
+  EXPECT_EQ(u"Agent A", button_a->GetViewAccessibility().GetCachedName());
+  EXPECT_FALSE(button_a->StatusOverlayForTesting()->GetVisible());
 }
 
 TEST_F(AgentToolbarButtonsContainerTest, PaintsStatusOverlayForEachState) {
