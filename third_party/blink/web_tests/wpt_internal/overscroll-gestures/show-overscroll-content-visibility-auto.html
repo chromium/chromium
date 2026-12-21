@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>show-overscroll opens an area inside an off-screen content-visibility: auto subtree</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  html, body { margin: 0; }
+  #spacer { height: 5000px; }
+  #locked { content-visibility: auto; contain-intrinsic-size: 200px 200px; }
+  #container { width: 200px; height: 200px; overflow: clip; }
+  #area { width: 100%; height: 100%; right: 100%; }
+</style>
+<button id="show" command="show-overscroll" commandfor="area"></button>
+<div id="spacer"></div>
+<div id="locked">
+  <div id="container" overscrollcontainer>
+    <div id="area" overscrollarea></div>
+  </div>
+</div>
+<script>
+promise_test(async () => {
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  show.click();
+  assert_equals(area.getBoundingClientRect().left,
+                container.getBoundingClientRect().left);
+}, "show-overscroll opens an area inside an off-screen content-visibility: auto subtree");
+</script>

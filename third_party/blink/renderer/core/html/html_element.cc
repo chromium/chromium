@@ -3570,34 +3570,29 @@ bool HTMLElement::HandleCommandInternal(HTMLElement& invoker,
     return true;
   }
 
-  if (command == CommandEventType::kToggleOverscroll) {
+  if (Element::IsOverscrollCommand(command)) {
     CHECK(
         RuntimeEnabledFeatures::OverscrollAreasEnabled(GetExecutionContext()));
+    // Flush style and layout for this element so pending
+    // overscrollcontainer/overscrollarea changes and SnapContainerData are up
+    // to date before looking up the container and running the command.
+    GetDocument().UpdateStyleAndLayoutForNode(this,
+                                              DocumentUpdateReason::kScroll);
     if (Element* container = GetOverscrollContainer()) {
       if (auto* tracker = container->GetOverscrollAreaTracker()) {
-        tracker->ToggleArea(this);
-      }
-    }
-    return true;
-  }
-
-  if (command == CommandEventType::kShowOverscroll) {
-    CHECK(
-        RuntimeEnabledFeatures::OverscrollAreasEnabled(GetExecutionContext()));
-    if (Element* container = GetOverscrollContainer()) {
-      if (auto* tracker = container->GetOverscrollAreaTracker()) {
-        tracker->OpenArea(this);
-      }
-    }
-    return true;
-  }
-
-  if (command == CommandEventType::kHideOverscroll) {
-    CHECK(
-        RuntimeEnabledFeatures::OverscrollAreasEnabled(GetExecutionContext()));
-    if (Element* container = GetOverscrollContainer()) {
-      if (auto* tracker = container->GetOverscrollAreaTracker()) {
-        tracker->CloseArea(this);
+        switch (command) {
+          case CommandEventType::kToggleOverscroll:
+            tracker->ToggleArea(this);
+            break;
+          case CommandEventType::kShowOverscroll:
+            tracker->OpenArea(this);
+            break;
+          case CommandEventType::kHideOverscroll:
+            tracker->CloseArea(this);
+            break;
+          default:
+            NOTREACHED();
+        }
       }
     }
     return true;

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>toggle-overscroll opens a newly enabled area during an active scroll gesture</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<style>
+  html, body { margin: 0; }
+  #scroller { width: 200px; height: 200px; overflow: auto; }
+  #spacer { height: 2000px; }
+  #container { width: 200px; height: 200px; overflow: clip; }
+  #menu { width: 100%; height: 100%; right: 100%; }
+</style>
+<div id="scroller"><div id="spacer"></div></div>
+<div id="container" overscrollcontainer><div id="menu"></div></div>
+<button id="toggle_btn" command="toggle-overscroll" commandfor="menu"></button>
+<script>
+promise_test(async () => {
+  const scroller = document.getElementById("scroller");
+  const container = document.getElementById("container");
+  const menu = document.getElementById("menu");
+  const toggleBtn = document.getElementById("toggle_btn");
+
+  let menuLeftAfterToggle = null;
+  const scrollHandled = new Promise(resolve => {
+    scroller.addEventListener("scroll", () => {
+      menu.setAttribute("overscrollarea", "");
+      toggleBtn.click();
+      menuLeftAfterToggle = menu.getBoundingClientRect().left;
+      resolve();
+    }, { once: true });
+  });
+  const scrollEnded = new Promise(resolve => {
+    scroller.addEventListener("scrollend", resolve, { once: true });
+  });
+
+  await new test_driver.Actions()
+      .addPointer("touchPointer", "touch")
+      .pointerMove(100, 150)
+      .pointerDown()
+      .pointerMove(100, 50, { duration: 400 })
+      .pointerUp()
+      .send();
+
+  await scrollHandled;
+  await scrollEnded;
+
+  assert_equals(menuLeftAfterToggle, container.getBoundingClientRect().left,
+                "newly enabled overscroll area opens on toggle-overscroll during active scroll gesture");
+  assert_equals(menu.getBoundingClientRect().left,
+                container.getBoundingClientRect().left,
+                "overscroll area remains open after scroll gesture ends");
+}, "toggle-overscroll opens a newly enabled overscroll area during an active scroll gesture");
+</script>

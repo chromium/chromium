@@ -3162,6 +3162,72 @@ TEST_F(OverscrollAreaTrackerDeathTest,
       "recalc-forbidden");
 }
 
+TEST_F(OverscrollAreaTrackerPageTest,
+       OverscrollCommandFlushesStyleAndLayoutOnContainerChange) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #c1, #c2 { width: 200px; height: 200px; overflow: auto; }
+      #area { width: 100px; height: 100px; right: 100%; }
+    </style>
+    <div id="c1">
+      <div id="area" overscrollarea></div>
+    </div>
+    <div id="c2" overscrollcontainer></div>
+    <button id="toggle" command="toggle-overscroll" commandfor="area"></button>
+    <button id="show" command="show-overscroll" commandfor="area"></button>
+    <button id="hide" command="hide-overscroll" commandfor="area"></button>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  Element* c1 = GetElementById("c1");
+  Element* c2 = GetElementById("c2");
+  Element* area = GetElementById("area");
+  auto* toggle = To<HTMLElement>(GetElementById("toggle"));
+  auto* show = To<HTMLElement>(GetElementById("show"));
+  auto* hide = To<HTMLElement>(GetElementById("hide"));
+
+  ASSERT_FALSE(area->GetOverscrollContainer());
+
+  // 1. Adding `overscrollcontainer` without flushing style/layout must
+  //    register #area and open it.
+  c1->setAttribute(html_names::kOverscrollcontainerAttr, g_empty_atom);
+  toggle->click();
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(area->GetOverscrollContainer(), c1);
+  EXPECT_TRUE(area->MatchesOverscrollOpen());
+
+  // 2. Moving #area to #c2 with only style flushed (so GetOverscrollContainer()
+  //    and ::-internal-overscroll-area-parent exist, but layout and
+  //    SnapContainerData have not run yet) must flush layout and open #area.
+  c2->AppendChild(area);
+  GetDocument().UpdateStyleAndLayoutTree();
+  ASSERT_EQ(area->GetOverscrollContainer(), c2);
+  PseudoElement* area_parent =
+      area->GetPseudoElement(kPseudoIdOverscrollAreaParent);
+  ASSERT_TRUE(area_parent);
+  ASSERT_FALSE(
+      area_parent->GetLayoutBox()->GetScrollableArea()->GetSnapContainerData());
+  show->click();
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(area->GetOverscrollContainer(), c2);
+  EXPECT_TRUE(area->MatchesOverscrollOpen());
+
+  // 3. Removing `overscrollcontainer` from #c2 while #area is closed and
+  //    immediately invoking `show-overscroll` must flush and be a no-op rather
+  //    than scrolling the stale scroller.
+  hide->click();
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_FALSE(area->MatchesOverscrollOpen());
+
+  c2->removeAttribute(html_names::kOverscrollcontainerAttr);
+  ASSERT_EQ(area->GetOverscrollContainer(), c2);
+  show->click();
+  EXPECT_FALSE(area->GetOverscrollContainer());
+  EXPECT_FALSE(area->GetPseudoElement(kPseudoIdOverscrollAreaParent));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(area->MatchesOverscrollOpen());
+}
+
 INSTANTIATE_TEST_SUITE_P(All,
                          OverscrollAreaTrackerPageTest,
                          ::testing::Values(0, 1, 2));

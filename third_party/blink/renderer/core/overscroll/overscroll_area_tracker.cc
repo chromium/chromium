@@ -7,6 +7,7 @@
 #include "cc/input/scroll_snap_data.h"
 #include "third_party/blink/renderer/core/css/style_change_reason.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/dom_node_ids.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
 #include "third_party/blink/renderer/core/dom/node.h"
@@ -17,6 +18,7 @@
 #include "third_party/blink/renderer/core/layout/layout_box.h"
 #include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
+#include "third_party/blink/renderer/platform/graphics/compositor_element_id.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 
@@ -37,6 +39,72 @@ PaintLayerScrollableArea* GetScrollableAreaFor(Element* overscroll_area) {
   }
   return DynamicTo<PaintLayerScrollableArea>(
       overscroll_area_object->GetScrollableArea());
+}
+
+const cc::SnapAreaData* FindSnapAreaForNode(
+    const cc::SnapContainerData& container_data,
+    const Node& node) {
+  DOMNodeId dom_node_id = DOMNodeIds::ExistingIdForNode(&node);
+  if (dom_node_id == kInvalidDOMNodeId) {
+    return nullptr;
+  }
+  const CompositorElementId element_id =
+      CompositorElementIdFromDOMNodeId(dom_node_id);
+  for (size_t i = 0; i < container_data.size(); ++i) {
+    if (container_data.at(i).element_id == element_id) {
+      return &container_data.at(i);
+    }
+  }
+  return nullptr;
+}
+
+ScrollOffset ComputeOpenScrollOffset(
+    const PaintLayerScrollableArea& scrollable_area,
+    const gfx::RectF& target_rect) {
+  const gfx::PointF scroll_origin(scrollable_area.ScrollOrigin());
+  const PhysicalSize box_size =
+      scrollable_area.GetLayoutBox()->PhysicalContentBoxRect().size;
+
+  // `[min(start, end), max(start, end)]` is the range of scroll offsets that
+  // align `target_rect` with `box_size` (or cover `box_size` when `target_rect`
+  // is larger). Clamping 0 to this range yields the minimal scroll from the
+  // origin to open the area: 0 on the non-opening axis (even if the area
+  // overflows that axis) and the adjacent edge offset on the opening axis.
+  float start_x = target_rect.x() - scroll_origin.x();
+  float end_x =
+      target_rect.right() - box_size.width.ToFloat() - scroll_origin.x();
+  float start_y = target_rect.y() - scroll_origin.y();
+  float end_y =
+      target_rect.bottom() - box_size.height.ToFloat() - scroll_origin.y();
+
+  float open_x =
+      std::clamp(0.f, std::min(start_x, end_x), std::max(start_x, end_x));
+  float open_y =
+      std::clamp(0.f, std::min(start_y, end_y), std::max(start_y, end_y));
+
+  ScrollOffset new_offset;
+  if (open_x != 0.f || open_y != 0.f) {
+    if (std::abs(open_x) > std::abs(open_y)) {
+      new_offset.set_x(open_x);
+    } else {
+      new_offset.set_y(open_y);
+    }
+  } else {
+    // Fallback when `target_rect` already surrounds the origin on both axes.
+    float min_x_offset = std::min(start_x, 0.f);
+    float min_y_offset = std::min(start_y, 0.f);
+    float max_x_offset = std::max(end_x, 0.f);
+    float max_y_offset = std::max(end_y, 0.f);
+    if (std::max(-min_x_offset, max_x_offset) >
+        std::max(-min_y_offset, max_y_offset)) {
+      new_offset.set_x(-min_x_offset >= max_x_offset ? min_x_offset
+                                                     : max_x_offset);
+    } else {
+      new_offset.set_y(-min_y_offset >= max_y_offset ? min_y_offset
+                                                     : max_y_offset);
+    }
+  }
+  return new_offset;
 }
 
 void ScrollTo(PaintLayerScrollableArea* scrollable_area, ScrollOffset offset) {
@@ -329,6 +397,7 @@ void OverscrollAreaTracker::RemoveOverscroll(Element* element) {
 void OverscrollAreaTracker::ToggleArea(Element* overscroll_area) {
   CHECK(RuntimeEnabledFeatures::OverscrollAreasEnabled(
       overscroll_area->GetExecutionContext()));
+  CHECK_EQ(overscroll_area->GetOverscrollContainer(), container_);
   auto* scrollable_area = GetScrollableAreaFor(overscroll_area);
   if (!scrollable_area) {
     return;
@@ -336,23 +405,34 @@ void OverscrollAreaTracker::ToggleArea(Element* overscroll_area) {
 
   const cc::SnapContainerData* container_data =
       scrollable_area->GetSnapContainerData();
-  CHECK(container_data && container_data->size() >= 2);
+  if (!container_data) {
+    return;
+  }
+  const cc::SnapAreaData* area_snap_area =
+      FindSnapAreaForNode(*container_data, *overscroll_area);
+  if (!area_snap_area) {
+    return;
+  }
 
-  const cc::TargetSnapAreaElementIds& previous_snap_targets =
+  // Check whether either axis targets `overscroll_area` directly rather than
+  // comparing against the initial snap area, so empty target IDs (e.g. when
+  // layout snapping is deferred during an active scroll gesture) are treated
+  // as closed.
+  const cc::TargetSnapAreaElementIds& target_ids =
       container_data->GetTargetSnapAreaElementIds();
-  const auto& first_data = container_data->at(0);
-
-  if (previous_snap_targets.x == first_data.element_id &&
-      previous_snap_targets.y == first_data.element_id) {
-    OpenArea(overscroll_area);
-  } else {
+  const bool is_open = target_ids.x == area_snap_area->element_id ||
+                       target_ids.y == area_snap_area->element_id;
+  if (is_open) {
     CloseArea(overscroll_area);
+  } else {
+    OpenArea(overscroll_area);
   }
 }
 
 void OverscrollAreaTracker::OpenArea(Element* overscroll_area) {
   CHECK(RuntimeEnabledFeatures::OverscrollAreasEnabled(
       overscroll_area->GetExecutionContext()));
+  CHECK_EQ(overscroll_area->GetOverscrollContainer(), container_);
   auto* scrollable_area = GetScrollableAreaFor(overscroll_area);
   if (!scrollable_area) {
     return;
@@ -360,69 +440,23 @@ void OverscrollAreaTracker::OpenArea(Element* overscroll_area) {
 
   const cc::SnapContainerData* container_data =
       scrollable_area->GetSnapContainerData();
-  if (!container_data || container_data->size() < 2) {
+  if (!container_data) {
+    return;
+  }
+  const cc::SnapAreaData* area_snap_area =
+      FindSnapAreaForNode(*container_data, *overscroll_area);
+  if (!area_snap_area) {
     return;
   }
 
-  auto* overscroll_area_parent =
-      overscroll_area->GetPseudoElement(kPseudoIdOverscrollAreaParent);
-  auto* overscroll_area_object =
-      DynamicTo<LayoutBox>(overscroll_area_parent->GetLayoutObject());
-  if (!overscroll_area_object) {
-    return;
-  }
-
-  const gfx::PointF scroll_origin(scrollable_area->ScrollOrigin());
-  const gfx::RectF target_rect = container_data->at(1).rect;
-  const PhysicalSize box_size =
-      overscroll_area_object->PhysicalContentBoxRect().size;
-
-  // `[min(start, end), max(start, end)]` is the range of scroll offsets that
-  // align `target_rect` with `box_size` (or cover `box_size` when `target_rect`
-  // is larger). Clamping 0 to this range yields the minimal scroll from the
-  // origin to open the area: 0 on the non-opening axis (even if the area
-  // overflows that axis) and the adjacent edge offset on the opening axis.
-  float start_x = target_rect.x() - scroll_origin.x();
-  float end_x =
-      target_rect.right() - box_size.width.ToFloat() - scroll_origin.x();
-  float start_y = target_rect.y() - scroll_origin.y();
-  float end_y =
-      target_rect.bottom() - box_size.height.ToFloat() - scroll_origin.y();
-
-  float open_x =
-      std::clamp(0.f, std::min(start_x, end_x), std::max(start_x, end_x));
-  float open_y =
-      std::clamp(0.f, std::min(start_y, end_y), std::max(start_y, end_y));
-
-  ScrollOffset new_offset;
-  if (open_x != 0.f || open_y != 0.f) {
-    if (std::abs(open_x) > std::abs(open_y)) {
-      new_offset.set_x(open_x);
-    } else {
-      new_offset.set_y(open_y);
-    }
-  } else {
-    // Fallback when `target_rect` already surrounds the origin on both axes.
-    float min_x_offset = std::min(start_x, 0.f);
-    float min_y_offset = std::min(start_y, 0.f);
-    float max_x_offset = std::max(end_x, 0.f);
-    float max_y_offset = std::max(end_y, 0.f);
-    if (std::max(-min_x_offset, max_x_offset) >
-        std::max(-min_y_offset, max_y_offset)) {
-      new_offset.set_x(-min_x_offset >= max_x_offset ? min_x_offset
-                                                     : max_x_offset);
-    } else {
-      new_offset.set_y(-min_y_offset >= max_y_offset ? min_y_offset
-                                                     : max_y_offset);
-    }
-  }
-
-  ScrollTo(scrollable_area, new_offset);
+  ScrollTo(scrollable_area,
+           ComputeOpenScrollOffset(*scrollable_area, area_snap_area->rect));
 }
 
 void OverscrollAreaTracker::CloseArea(Element* overscroll_area) {
   CHECK(RuntimeEnabledFeatures::OverscrollAreasEnabled(
       overscroll_area->GetExecutionContext()));
+  CHECK_EQ(overscroll_area->GetOverscrollContainer(), container_);
   auto* scrollable_area = GetScrollableAreaFor(overscroll_area);
   if (!scrollable_area) {
     return;
