@@ -279,6 +279,53 @@ TEST(H264ParserTest, GetCurrentSubsamplesSubsampleNotStartingAtNaluBoundary) {
   EXPECT_EQ(0u, nalu_subsamples[0].cypher_bytes);
 }
 
+// Verify that a cypher_bytes value running past the end of the stream is
+// clamped to the end of the stream, i.e. the rest of the stream is encrypted.
+TEST(H264ParserTest, GetCurrentSubsamplesCypherBytesExceedStream) {
+  const uint8_t kStream[] = {
+      // Start code and NALU header (type = 5, IDR slice). Clear bytes = 4.
+      0x00, 0x00, 0x01, 0x65,
+      // Bogus encrypted data. The stream ends before the cypher bytes do.
+      0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19};
+  std::vector<SubsampleEntry> subsamples;
+  subsamples.emplace_back(4u, std::numeric_limits<uint32_t>::max());
+  H264Parser parser;
+  parser.SetEncryptedStream(kStream, subsamples);
+
+  H264NALU nalu;
+  ASSERT_EQ(H264Parser::kOk, parser.AdvanceToNextNALU(&nalu));
+  EXPECT_EQ(H264NALU::kIDRSlice, nalu.nal_unit_type);
+  auto nalu_subsamples = parser.GetCurrentSubsamples();
+  ASSERT_EQ(1u, nalu_subsamples.size());
+  EXPECT_EQ(1u, nalu_subsamples[0].clear_bytes);
+  EXPECT_EQ(10u, nalu_subsamples[0].cypher_bytes);
+
+  EXPECT_EQ(H264Parser::kEOStream, parser.AdvanceToNextNALU(&nalu));
+}
+
+// Verify that a clear_bytes value running past the end of the stream leaves
+// the rest of the stream clear.
+TEST(H264ParserTest, GetCurrentSubsamplesClearBytesExceedStream) {
+  const uint8_t kStream[] = {
+      // Start code and NALU header (type = 5, IDR slice).
+      0x00, 0x00, 0x01, 0x65,
+      // Bogus data.
+      0x10, 0x11, 0x12, 0x13};
+  std::vector<SubsampleEntry> subsamples;
+  subsamples.emplace_back(std::numeric_limits<uint32_t>::max(),
+                          std::numeric_limits<uint32_t>::max());
+  H264Parser parser;
+  parser.SetEncryptedStream(kStream, subsamples);
+
+  H264NALU nalu;
+  ASSERT_EQ(H264Parser::kOk, parser.AdvanceToNextNALU(&nalu));
+  EXPECT_EQ(H264NALU::kIDRSlice, nalu.nal_unit_type);
+  auto nalu_subsamples = parser.GetCurrentSubsamples();
+  ASSERT_EQ(1u, nalu_subsamples.size());
+  EXPECT_EQ(5u, nalu_subsamples[0].clear_bytes);
+  EXPECT_EQ(0u, nalu_subsamples[0].cypher_bytes);
+}
+
 // Verify recovery point SEI is correctly parsed.
 TEST(H264ParserTest, RecoveryPointSEIParsing) {
   constexpr uint8_t kStream[] = {
