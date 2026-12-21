@@ -7193,11 +7193,15 @@ suite('OmniboxEverywhereContextMenuTest', () => {
           const pillAfterStyle =
               window.getComputedStyle(omnibox.$.inputWrapper, '::after');
           const omniboxStyle = window.getComputedStyle(omnibox);
-          if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          const isDarkScheme =
+              window.matchMedia('(prefers-color-scheme: dark)').matches;
+          const collapsedBorderColor = pillAfterStyle.borderTopColor;
+          let expandedBorderColor = '';
+          if (isDarkScheme) {
             assertEquals('rgb(34, 36, 42)', pillBeforeStyle.backgroundColor);
             assertEquals('solid', pillAfterStyle.borderTopStyle);
             assertEquals('1px', pillAfterStyle.borderTopWidth);
-            assertNotEquals('rgba(0, 0, 0, 0)', pillAfterStyle.borderTopColor);
+            assertNotEquals('rgba(0, 0, 0, 0)', collapsedBorderColor);
             assertEquals('0px', pillAfterStyle.insetInlineStart);
             assertEquals('0px', pillAfterStyle.insetInlineEnd);
             assertEquals(
@@ -7265,6 +7269,15 @@ suite('OmniboxEverywhereContextMenuTest', () => {
               'rgb(60, 60, 60)',
               omniboxStyle.getPropertyValue('--color-searchbox-background')
                   .trim());
+          if (isDarkScheme) {
+            const expandedAfterStyle =
+                window.getComputedStyle(omnibox.$.inputWrapper, '::after');
+            expandedBorderColor = expandedAfterStyle.borderTopColor;
+            assertEquals('solid', expandedAfterStyle.borderTopStyle);
+            assertEquals('1px', expandedAfterStyle.borderTopWidth);
+            assertNotEquals('rgba(0, 0, 0, 0)', expandedBorderColor);
+            assertNotEquals(collapsedBorderColor, expandedBorderColor);
+          }
           omnibox.removeAttribute('dropdown-is-visible');
           await microtasksFinished();
           assertEquals(
@@ -7403,6 +7416,14 @@ suite('OmniboxEverywhereContextMenuTest', () => {
           const composebox =
               app.shadowRoot.querySelector('omnibox-everywhere-composebox')!;
           assertTrue(!!composebox);
+          if (isDarkScheme) {
+            const composeboxAfterStyle =
+                window.getComputedStyle(composebox.$.composebox, '::after');
+            assertEquals('solid', composeboxAfterStyle.borderTopStyle);
+            assertEquals('1px', composeboxAfterStyle.borderTopWidth);
+            assertEquals(
+                expandedBorderColor, composeboxAfterStyle.borderTopColor);
+          }
           const composeboxStyle = window.getComputedStyle(composebox);
           for (const prop
                    of ['--color-composebox-background',

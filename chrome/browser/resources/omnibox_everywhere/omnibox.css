@@ -167,7 +167,7 @@
 
   #inputWrapper::after {
     border-color: color-mix(
-        in srgb, var(--color-sys-outline) 25%, var(--color-sys-omnibox-container));
+        in srgb, var(--color-sys-outline) 25%, var(--color-searchbox-background));
   }
 
   :host(:not([dropdown-is-visible]):not([has-user-input])) #profileIcon {
