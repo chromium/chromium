@@ -431,8 +431,11 @@ suite('Logger', () => {
       const longText = Array(MAX_CHUNK_WORDS + 1).fill('word').join(' ');
 
       // Returns the counts logged for `umaName`.
-      function getCounts(umaName: string): number[] {
-        return metrics.getArgs('recordCount')
+      function getCounts(
+          umaName: string,
+          method: 'recordCount'|'recordMediumCount'|'recordSmallCount' =
+              'recordCount'): number[] {
+        return metrics.getArgs(method)
             .filter(([name]) => name === umaName)
             .map(([, count]) => count);
       }
@@ -499,6 +502,28 @@ suite('Logger', () => {
               ],
             ],
             metrics.getArgs('recordPercentage'));
+      });
+
+      test('logs break and chunk counts', async () => {
+        // On a 1-paragraph page every boundary scores 1, so it splits evenly
+        // into two chunks that are still over the word limit.
+        const sentence = `Word ${longText}.`;
+        container.setHTML(`<p>${Array(6).fill(sentence).join(' ')}</p>`);
+        logger.logDistilledPageStructure(container);
+        await waitForIdle();
+
+        const umaPrefix = 'Accessibility.ReadAnything.SmartSpacing.';
+        assertDeepEquals(
+            [1], getCounts(`${umaPrefix}BreakCount`, 'recordMediumCount'));
+        assertDeepEquals(
+            [2],
+            getCounts(`${umaPrefix}OversizedChunkCount`, 'recordMediumCount'));
+        assertDeepEquals(
+            [186, 186],
+            getCounts(`${umaPrefix}ChunkWordCount`, 'recordMediumCount'));
+        assertDeepEquals(
+            [3, 3],
+            getCounts(`${umaPrefix}ChunkSentenceCount`, 'recordSmallCount'));
       });
 
       test('logs once shown', async () => {

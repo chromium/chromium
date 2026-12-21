@@ -263,6 +263,20 @@ suite('SmartSpacing', () => {
       assertEquals(1, stats.noSignalParagraphs);
     });
 
+    test('counts the words and sentences in each chunk', () => {
+      const root = createRoot(
+          // A long paragraph that can't be split is one oversized chunk.
+          `<p>${LONG_TEXT}</p>` +
+          `<p>${Array(3).fill(DOLPHINS).join(' ')} ` +
+          `${Array(3).fill(VOLCANOES).join(' ')}</p>${FILLER}`);
+
+      const stats = getSmartSpacingStats(root);
+      assertDeepEquals([SINGLE_SENTENCE, SPLIT], stats.longParagraphOutcomes);
+      assertDeepEquals([61, 33, 33], stats.chunks.wordCounts);
+      assertDeepEquals([1, 3, 3], stats.chunks.sentenceCounts);
+      assertEquals(1, stats.oversizedChunks);
+    });
+
     test('logs a score for each break', () => {
       // 12 sentences of 16 words need 3 breaks to fit the word limit.
       const root = createRoot(`<p>${getSentences(12).join(' ')}</p>`);

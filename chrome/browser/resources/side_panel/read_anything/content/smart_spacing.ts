@@ -66,6 +66,17 @@ export interface SmartSpacingStats {
   noSignalParagraphs: number;
   // The score of each break chosen, from 0 to 1.
   breakScores: number[];
+  // The chunks of every long paragraph after splitting. A long paragraph that
+  // isn't split is one chunk.
+  chunks: ChunkSizes;
+  // Chunks still over MAX_CHUNK_WORDS after splitting.
+  oversizedChunks: number;
+}
+
+// The number of words and sentences in each chunk, in the same order.
+export interface ChunkSizes {
+  wordCounts: number[];
+  sentenceCounts: number[];
 }
 
 // A paragraph's text and its lowercase words.
@@ -84,6 +95,8 @@ export function getSmartSpacingStats(root: Element): SmartSpacingStats {
     scoredParagraphs: 0,
     noSignalParagraphs: 0,
     breakScores: [],
+    chunks: {wordCounts: [], sentenceCounts: []},
+    oversizedChunks: 0,
   };
   const segmenter = TextSegmenter.getInstance();
   const paragraphs: ParagraphWords[] = [];
@@ -105,14 +118,17 @@ export function getSmartSpacingStats(root: Element): SmartSpacingStats {
     stats.longParagraphs++;
     const sentenceWords =
         groupWordsBySentence(words, getSentenceStarts(blockText));
+    const sentenceSizes = sentenceWords.map(sentence => sentence.length);
     if (sentenceWords.length === 1) {
       stats.longParagraphOutcomes.push(
           ReadAnythingSmartSpacingParagraphOutcome.SINGLE_SENTENCE);
+      addChunks(stats.chunks, sentenceSizes, /*chunkStarts=*/[]);
       continue;
     }
     if (!hasMultipleSplitPoints(sentenceWords.length, MIN_CHUNK_SENTENCES)) {
       stats.longParagraphOutcomes.push(
           ReadAnythingSmartSpacingParagraphOutcome.TOO_FEW_SENTENCES);
+      addChunks(stats.chunks, sentenceSizes, /*chunkStarts=*/[]);
       continue;
     }
 
@@ -126,7 +142,7 @@ export function getSmartSpacingStats(root: Element): SmartSpacingStats {
 
     const chunkStarts = selectChunkStarts({
       boundaryScores: scores,
-      itemSizes: sentenceWords.map(sentence => sentence.length),
+      itemSizes: sentenceSizes,
       maxChunkSize: MAX_CHUNK_WORDS,
       minItemsPerChunk: MIN_CHUNK_SENTENCES,
       minBoundaryScore: MIN_BREAK_SCORE,
@@ -139,8 +155,26 @@ export function getSmartSpacingStats(root: Element): SmartSpacingStats {
         chunkStarts.length > 0 ?
             ReadAnythingSmartSpacingParagraphOutcome.SPLIT :
             ReadAnythingSmartSpacingParagraphOutcome.NO_STRONG_BREAK);
+    addChunks(stats.chunks, sentenceSizes, chunkStarts);
   }
+  stats.oversizedChunks =
+      stats.chunks.wordCounts.filter(count => count > MAX_CHUNK_WORDS).length;
   return stats;
+}
+
+// Adds the word and sentence count of each chunk of a paragraph to `chunks`,
+// given each sentence's word count and the sentences that start new chunks.
+function addChunks(
+    chunks: ChunkSizes, sentenceSizes: number[], chunkStarts: number[]) {
+  const chunkEnds = [...chunkStarts, sentenceSizes.length];
+  let chunkStart = 0;
+  for (const chunkEnd of chunkEnds) {
+    const wordCount = sentenceSizes.slice(chunkStart, chunkEnd)
+                          .reduce((total, size) => total + size, 0);
+    chunks.wordCounts.push(wordCount);
+    chunks.sentenceCounts.push(chunkEnd - chunkStart);
+    chunkStart = chunkEnd;
+  }
 }
 
 // Returns a weight for each word on the page, given each paragraph's lowercase

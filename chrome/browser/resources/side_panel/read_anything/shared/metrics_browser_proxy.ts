@@ -28,8 +28,14 @@ export enum UmaName {
   SPEECH_SETTINGS_CHANGE =
       'Accessibility.ReadAnything.ReadAloud.SettingsChange',
   SETTINGS_ACTION = 'Accessibility.ReadAnything.SettingsAction',
+  SMART_SPACING_BREAK_COUNT =
+      'Accessibility.ReadAnything.SmartSpacing.BreakCount',
   SMART_SPACING_BREAK_SCORE =
       'Accessibility.ReadAnything.SmartSpacing.BreakScore',
+  SMART_SPACING_CHUNK_SENTENCE_COUNT =
+      'Accessibility.ReadAnything.SmartSpacing.ChunkSentenceCount',
+  SMART_SPACING_CHUNK_WORD_COUNT =
+      'Accessibility.ReadAnything.SmartSpacing.ChunkWordCount',
   SMART_SPACING_LONG_NON_PARAGRAPH_BLOCK_COUNT =
       'Accessibility.ReadAnything.SmartSpacing.LongNonParagraphBlockCount',
   SMART_SPACING_LONG_PARAGRAPH_COUNT =
@@ -38,6 +44,8 @@ export enum UmaName {
       'Accessibility.ReadAnything.SmartSpacing.LongParagraphOutcome',
   SMART_SPACING_NO_SIGNAL_PARAGRAPH_PERCENT =
       'Accessibility.ReadAnything.SmartSpacing.NoSignalParagraphPercent',
+  SMART_SPACING_OVERSIZED_CHUNK_COUNT =
+      'Accessibility.ReadAnything.SmartSpacing.OversizedChunkCount',
   TEXT_SETTINGS_CHANGE = 'Accessibility.ReadAnything.SettingsChange',
   TOTAL_HEADER_COUNT =
       'Accessibility.ReadAnything.DistilledPageStructure.TotalHeaderCount',
@@ -252,6 +260,8 @@ export interface MetricsBrowserProxy {
   recordVoiceLanguageChange(): void;
   recordExtensionState(): void;
   recordCount(umaName: string, count: number): void;
+  recordMediumCount(umaName: string, count: number): void;
+  recordSmallCount(umaName: string, count: number): void;
   recordBoolean(umaName: string, value: boolean): void;
   recordPercentage(umaName: string, percent: number): void;
   recordMathMlDistillationStatus(status: ReadAnythingMathMlDistillationStatus):
@@ -392,6 +402,14 @@ export class MetricsBrowserProxyImpl implements MetricsBrowserProxy {
 
   recordCount(umaName: string, count: number) {
     chrome.metricsPrivate.recordCount(umaName, count);
+  }
+
+  recordMediumCount(umaName: string, count: number) {
+    chrome.metricsPrivate.recordMediumCount(umaName, count);
+  }
+
+  recordSmallCount(umaName: string, count: number) {
+    chrome.metricsPrivate.recordSmallCount(umaName, count);
   }
 
   recordBoolean(umaName: string, value: boolean) {

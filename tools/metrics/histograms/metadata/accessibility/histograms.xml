@@ -4177,6 +4177,32 @@ recorded in the same way, even if they fit the naming pattern. -->
 
 <!-- LINT.ThenChange() -->
 
+<histogram name="Accessibility.ReadAnything.SmartSpacing.ChunkSentenceCount"
+    units="sentences" expires_after="2027-06-01">
+  <owner>kristislee@google.com</owner>
+  <owner>komo-eng@google.com</owner>
+  <summary>
+    Records the number of sentences in each chunk of a long paragraph after
+    smart spacing would split it in the Reading Mode panel. A long paragraph has
+    more than 60 words, and one that isn't split counts as one chunk. Recorded
+    once per chunk when the browser is idle after content is distilled and
+    updated in the panel, if the panel is shown.
+  </summary>
+</histogram>
+
+<histogram name="Accessibility.ReadAnything.SmartSpacing.ChunkWordCount"
+    units="words" expires_after="2027-06-01">
+  <owner>kristislee@google.com</owner>
+  <owner>komo-eng@google.com</owner>
+  <summary>
+    Records the number of words in each chunk of a long paragraph after smart
+    spacing would split it in the Reading Mode panel. A long paragraph has more
+    than 60 words, and one that isn't split counts as one chunk. Recorded once
+    per chunk when the browser is idle after content is distilled and updated in
+    the panel, if the panel is shown.
+  </summary>
+</histogram>
+
 <!-- LINT.IfChange(SmartSpacingLongParagraphOutcome) -->
 
 <histogram name="Accessibility.ReadAnything.SmartSpacing.LongParagraphOutcome"
@@ -4224,6 +4250,9 @@ recorded in the same way, even if they fit the naming pattern. -->
     updated in the panel, if the panel is shown.
   </summary>
   <token key="CountMetric">
+    <variant name="BreakCount"
+        summary="the number of breaks smart spacing would add. Only recorded
+                 for pages with at least one long paragraph"/>
     <variant name="LongNonParagraphBlockCount"
         summary="the number of long li and blockquote elements, which smart
                  spacing doesn't split. Only text that isn't inside a nested
@@ -4231,6 +4260,11 @@ recorded in the same way, even if they fit the naming pattern. -->
                  isn't counted"/>
     <variant name="LongParagraphCount"
         summary="the number of long p elements, which smart spacing splits"/>
+    <variant name="OversizedChunkCount"
+        summary="the number of chunks still over 60 words after smart spacing
+                 would split long paragraphs, because no boundary scored high
+                 enough or there were too few sentences. Only recorded for
+                 pages with at least one long paragraph"/>
   </token>
 </histogram>
 

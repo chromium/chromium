@@ -37,6 +37,8 @@ export class TestMetricsBrowserProxy extends TestBrowserProxy implements
       'recordVoiceType',
       'recordVoiceLanguageChange',
       'recordCount',
+      'recordMediumCount',
+      'recordSmallCount',
       'recordBoolean',
       'recordPercentage',
       'updateWordsSeen',
@@ -144,6 +146,14 @@ export class TestMetricsBrowserProxy extends TestBrowserProxy implements
 
   recordCount(umaName: string, count: number) {
     this.methodCalled('recordCount', umaName, count);
+  }
+
+  recordMediumCount(umaName: string, count: number) {
+    this.methodCalled('recordMediumCount', umaName, count);
+  }
+
+  recordSmallCount(umaName: string, count: number) {
+    this.methodCalled('recordSmallCount', umaName, count);
   }
 
   recordBoolean(umaName: string, value: boolean) {
