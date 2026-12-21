@@ -6,15 +6,16 @@
 #define CHROME_BROWSER_ASH_LOGIN_VERSION_INFO_UPDATER_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "chromeos/ash/components/dbus/session_manager/session_manager_client.h"
-#include "components/policy/core/common/cloud/cloud_policy_store.h"
 
 namespace device {
 class BluetoothAdapter;
@@ -30,7 +31,7 @@ class CrosSettings;
 
 // Fetches all info we want to show on OOBE/Login screens about system
 // version, boot times and cloud policy.
-class VersionInfoUpdater : public policy::CloudPolicyStore::Observer {
+class VersionInfoUpdater {
  public:
   class Delegate {
    public:
@@ -59,7 +60,7 @@ class VersionInfoUpdater : public policy::CloudPolicyStore::Observer {
   VersionInfoUpdater(const VersionInfoUpdater&) = delete;
   VersionInfoUpdater& operator=(const VersionInfoUpdater&) = delete;
 
-  ~VersionInfoUpdater() override;
+  ~VersionInfoUpdater();
 
   // Sets delegate.
   void set_delegate(Delegate* delegate) { delegate_ = delegate; }
@@ -72,9 +73,7 @@ class VersionInfoUpdater : public policy::CloudPolicyStore::Observer {
   std::optional<bool> IsSystemInfoEnforced() const;
 
  private:
-  // policy::CloudPolicyStore::Observer interface:
-  void OnStoreLoaded(policy::CloudPolicyStore* store) override;
-  void OnStoreError(policy::CloudPolicyStore* store) override;
+  class CloudPolicyStoreObserver;
 
   // Update the version label.
   void UpdateVersionLabel();
@@ -111,6 +110,8 @@ class VersionInfoUpdater : public policy::CloudPolicyStore::Observer {
   raw_ptr<CrosSettings> cros_settings_;
 
   raw_ptr<Delegate> delegate_;
+
+  std::unique_ptr<CloudPolicyStoreObserver> cloud_policy_store_observer_;
 
   // Weak pointer factory so we can give our callbacks for invocation
   // at a later time without worrying that they will actually try to
