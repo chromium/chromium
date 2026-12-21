@@ -6,12 +6,13 @@
  * You can redistribute it or modify it under terms of the MIT, Apache License or Zlib license
  */
 #![allow(clippy::cast_sign_loss,clippy::cast_possible_wrap,clippy::cast_possible_truncation)]
-use alloc::{format, vec};
+use alloc::format;
 use core::convert::TryInto;
 use core::cmp::min;
 
 use zune_core::colorspace::ColorSpace;
 
+use crate::alloc_util::{try_resize_preserving, try_vec_filled};
 use crate::color_convert::{ycbcr_to_grayscale, ColorConvertRowPtr};
 use crate::components::{Components, SampleRatios};
 use crate::decoder::{ColorConvert16Ptr, MAX_COMPONENTS};
@@ -96,7 +97,7 @@ pub(crate) fn color_convert(
                 color_convert_16,
                 color_convert_row,
                 output
-            );
+            )?;
         }
         (ColorSpace::CMYK, ColorSpace::RGB) => {
             color_convert_cymk_to_rgb::<3>(unprocessed, width, padded_width, output);
@@ -291,8 +292,22 @@ fn color_convert_ycck_to_cmyk(
     mcu_block: &[&[i16]; MAX_COMPONENTS], width: usize, padded_width: usize,
     color_convert_16: ColorConvert16Ptr, color_convert_row: Option<ColorConvertRowPtr>,
     output: &mut [u8]
-) {
-    let mut rgb = vec![0_u8; width * 3 * (output.len() / (width * 4))];
+) -> Result<(), DecodeErrors> {
+    let rows = width
+        .checked_mul(4)
+        .filter(|&row_bytes| row_bytes != 0)
+        .map_or(0, |row_bytes| output.len() / row_bytes);
+    let rgb_len = width
+        .checked_mul(3)
+        .and_then(|row_bytes| row_bytes.checked_mul(rows))
+        .ok_or(DecodeErrors::FormatStatic(
+            "YCCK to CMYK scratch buffer size overflow"
+        ))?;
+    let mut rgb = try_vec_filled(
+        rgb_len,
+        0_u8,
+        "Could not allocate YCCK to CMYK scratch buffer"
+    )?;
     color_convert_ycbcr(
         mcu_block,
         width,
@@ -314,6 +329,7 @@ fn color_convert_ycck_to_cmyk(
             pix[3] = (*k) as u8;
         }
     }
+    Ok(())
 }
 
 #[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
@@ -585,9 +601,17 @@ pub(crate) fn upsample(
             //assert_eq!(component.raw_coeff.len() * 2, component.upsample_dest.len());
             // Before it was an assert, but numerous and numerous and numerous
             // bug fixes and ad hoc solutions later, I have now just decided  to keep it as a resize
-            component
-                .upsample_dest
-                .resize(component.raw_coeff.len() * 2, 0);
+            let dest_len = component.raw_coeff.len().checked_mul(2).ok_or(
+                DecodeErrors::FormatStatic("Upsampling destination buffer size overflow")
+            )?;
+            if component.upsample_dest.len() != dest_len {
+                try_resize_preserving(
+                    &mut component.upsample_dest,
+                    dest_len,
+                    0,
+                    "Could not allocate upsampling destination buffer"
+                )?;
+            }
 
             let raw_coeff = &component.raw_coeff;
             let dest_coeff = &mut component.upsample_dest;
@@ -669,6 +693,8 @@ pub(crate) fn upsample(
 }
 #[cfg(test)]
 mod color_row_tests {
+    use alloc::vec;
+
     use zune_core::options::DecoderOptions;
 
     use super::*;

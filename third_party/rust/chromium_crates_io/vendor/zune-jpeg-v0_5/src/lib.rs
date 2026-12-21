@@ -347,6 +347,7 @@ pub use crate::decoder::{
 };
 pub use crate::marker::Marker;
 pub use zune_core::options::JpegScale;
+mod alloc_util;
 mod bitstream;
 #[cfg(feature = "arith")]
 mod bitstream_arith;

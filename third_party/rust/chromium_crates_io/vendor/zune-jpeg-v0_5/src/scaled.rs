@@ -9,11 +9,13 @@
 //! Reduced-IDCT decoding with coded and decoded geometry kept separate.
 
 use alloc::boxed::Box;
-use alloc::vec;
 use alloc::vec::Vec;
 
 use zune_core::bytestream::ZByteReaderTrait;
 
+use crate::alloc_util::{
+    check_array_layout, try_push, try_vec_filled, try_vec_with_capacity
+};
 use crate::decoder::{IDCTPtr, McuDecodeOutput, MAX_COMPONENTS};
 use crate::errors::DecodeErrors;
 use crate::idct::scalar::{
@@ -158,6 +160,14 @@ struct ScaledPlane {
     samples:           Vec<i16>
 }
 
+fn scaled_plane_sample_count(stride: usize, rows: usize) -> Result<usize, DecodeErrors> {
+    let length = stride
+        .checked_mul(rows)
+        .ok_or(DecodeErrors::FormatStatic("scaled component size overflow"))?;
+    check_array_layout::<i16>(length, "scaled component size overflow")?;
+    Ok(length)
+}
+
 impl ScaledOutput {
     fn new<T: ZByteReaderTrait>(
         decoder: &JpegDecoder<T>, scale: JpegScale
@@ -182,7 +192,10 @@ impl ScaledOutput {
             .map(|c| c.vertical_sample)
             .max()
             .ok_or(DecodeErrors::FormatStatic("scaled image has no components"))?;
-        let mut planes = Vec::with_capacity(decoder.components.len());
+        let mut planes = try_vec_with_capacity(
+            decoder.components.len(),
+            "Could not allocate scaled component list"
+        )?;
         for component in &decoder.components {
             let mut block_size = minimum;
             // Match native component-size selection: e.g. half-scale 4:2:0
@@ -207,22 +220,34 @@ impl ScaledOutput {
                 14 => idct_scaled_14x14,
                 _ => unreachable!()
             };
-            let stride = width.div_ceil(h_max * 8) * component.horizontal_sample * block_size;
-            let rows = height.div_ceil(v_max * 8) * component.vertical_sample * block_size;
-            let length = stride
-                .checked_mul(rows)
+            let stride = width
+                .div_ceil(h_max * 8)
+                .checked_mul(component.horizontal_sample)
+                .and_then(|v| v.checked_mul(block_size))
                 .ok_or(DecodeErrors::FormatStatic("scaled component size overflow"))?;
-            planes.push(ScaledPlane {
-                width: (width * component.horizontal_sample * block_size).div_ceil(h_max * 8),
-                height: (height * component.vertical_sample * block_size).div_ceil(v_max * 8),
-                stride,
-                block_size,
-                horizontal_expand: h_max * minimum / (component.horizontal_sample * block_size),
-                vertical_expand: v_max * minimum / (component.vertical_sample * block_size),
-                fancy: minimum > 1,
-                transform,
-                samples: vec![128; length]
-            });
+            let rows = height
+                .div_ceil(v_max * 8)
+                .checked_mul(component.vertical_sample)
+                .and_then(|v| v.checked_mul(block_size))
+                .ok_or(DecodeErrors::FormatStatic("scaled component size overflow"))?;
+            let length = scaled_plane_sample_count(stride, rows)?;
+            let samples =
+                try_vec_filled(length, 128, "Could not allocate scaled component buffer")?;
+            try_push(
+                &mut planes,
+                ScaledPlane {
+                    width: (width * component.horizontal_sample * block_size).div_ceil(h_max * 8),
+                    height: (height * component.vertical_sample * block_size).div_ceil(v_max * 8),
+                    stride,
+                    block_size,
+                    horizontal_expand: h_max * minimum / (component.horizontal_sample * block_size),
+                    vertical_expand: v_max * minimum / (component.vertical_sample * block_size),
+                    fancy: minimum > 1,
+                    transform,
+                    samples
+                },
+                "Could not allocate scaled component list"
+            )?;
         }
         Ok(Self {
             width: (width * scale.numerator()).div_ceil(scale.denominator()),
@@ -258,8 +283,15 @@ impl ScaledOutput {
     fn pack<T: ZByteReaderTrait>(
         &self, decoder: &JpegDecoder<T>, output: &mut [u8]
     ) -> Result<(), DecodeErrors> {
-        let padded_width = self.width.div_ceil(16) * 16;
-        let mut rows: [Vec<i16>; MAX_COMPONENTS] = core::array::from_fn(|_| vec![0; padded_width]);
+        let padded_width = self
+            .width
+            .div_ceil(16)
+            .checked_mul(16)
+            .ok_or(DecodeErrors::FormatStatic("scaled row width overflow"))?;
+        let mut rows: [Vec<i16>; MAX_COMPONENTS] = core::array::from_fn(|_| Vec::new());
+        for row in &mut rows {
+            *row = try_vec_filled(padded_width, 0, "Could not allocate scaled row buffer")?;
+        }
         let output_colorspace = decoder.options.jpeg_get_out_colorspace();
         let row_bytes = self.width * output_colorspace.num_components();
         let mut cancel = decoder.cancel_debounced(self.width.div_ceil(8));
@@ -322,5 +354,22 @@ impl ScaledPlane {
             }
             _ => current
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use core::mem::size_of;
+
+    use super::scaled_plane_sample_count;
+
+    #[test]
+    fn scaled_plane_sample_count_checks_overflow_and_isize_limit() {
+        assert_eq!(scaled_plane_sample_count(16, 8).unwrap(), 128);
+        assert!(scaled_plane_sample_count(usize::MAX, 2).is_err());
+
+        let max_samples = (isize::MAX as usize) / size_of::<i16>();
+        assert_eq!(scaled_plane_sample_count(max_samples, 1).unwrap(), max_samples);
+        assert!(scaled_plane_sample_count(max_samples + 1, 1).is_err());
     }
 }

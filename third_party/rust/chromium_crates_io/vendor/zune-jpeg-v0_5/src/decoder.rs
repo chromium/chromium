@@ -21,6 +21,10 @@ use zune_core::colorspace::ColorSpace;
 use zune_core::log::{error, trace, warn};
 use zune_core::options::DecoderOptions;
 
+use crate::alloc_util::{
+    try_extend_from_slice, try_push, try_resize_preserving, try_vec_filled, try_vec_from_slice,
+    try_vec_with_capacity
+};
 #[cfg(feature = "arith")]
 use crate::bitstream::BitStream;
 use crate::bitstream::{BitStreamHuffman, BitstreamStateSnapshot};
@@ -1065,7 +1069,15 @@ where
             ))?;
         let mut staging = core::mem::take(&mut self.decoder.scanline_state.staging);
         if staging.len() != staging_len {
-            staging.resize(staging_len, 0);
+            if let Err(error) = try_resize_preserving(
+                &mut staging,
+                staging_len,
+                0,
+                "Could not allocate scanline staging buffer"
+            ) {
+                self.decoder.scanline_state.staging = staging;
+                return Err(error);
+            }
         }
         let result = self.decode_scanline_stripe(&mut staging, row_bytes);
         self.decoder.scanline_state.staging = staging;
@@ -2352,7 +2364,7 @@ where
             self.decode_headers()?;
             self.ensure_scaled_encoding()?;
             let size = self.output_buffer_size().ok_or(Self::SCALED_OUTPUT_SIZE_ERROR)?;
-            let mut out = vec![0; size];
+            let mut out = try_vec_filled(size, 0, "Could not allocate output image buffer")?;
             self.decode_into(&mut out)?;
             return Ok(out);
         }
@@ -2370,7 +2382,7 @@ where
             let max_size = self
                 .output_buffer_size_for_height(self.options.max_height())
                 .ok_or(DecodeErrors::FormatStatic("DNL image dimensions overflow usize"))?;
-            let mut out = vec![0u8; max_size];
+            let mut out = try_vec_filled(max_size, 0u8, "Could not allocate output image buffer")?;
             self.decode_into(&mut out)?;
             // After decode_into, info.height has been set by the DNL handler.
             let actual_size = self.output_buffer_size().ok_or(DecodeErrors::FormatStatic(
@@ -2380,8 +2392,10 @@ where
             return Ok(out);
         }
 
-        let size = self.output_buffer_size().unwrap();
-        let mut out = vec![0; size];
+        let size = self.output_buffer_size().ok_or(DecodeErrors::FormatStatic(
+            "Output image dimensions overflow usize"
+        ))?;
+        let mut out = try_vec_filled(size, 0, "Could not allocate output image buffer")?;
         self.decode_into(&mut out)?;
         Ok(out)
     }
@@ -2424,7 +2438,7 @@ where
             return None;
         }
 
-        return Some(self.info.clone());
+        return self.info.try_clone();
     }
 
     /// Return the number of bytes required to hold a decoded image frame
@@ -2970,8 +2984,8 @@ where
             return;
         }
 
-        // Sort by offset
-        self.extended_xmp_segments.sort_by_key(|a| a.offset);
+        // Sort in-place without allocating so large segment lists cannot OOM here.
+        self.extended_xmp_segments.sort_unstable_by_key(|a| a.offset);
 
         let guid = &self.extended_xmp_segments[0].guid;
         let total_size = self.extended_xmp_segments[0].total_size;
@@ -3008,12 +3022,32 @@ where
         }
 
         if complete && rolling_offset == total_size {
-            let mut result = Vec::with_capacity(total_size as usize);
+            let Ok(mut result) = try_vec_with_capacity(
+                total_size as usize,
+                "Could not allocate Extended XMP buffer"
+            ) else {
+                error!("Could not allocate Extended XMP buffer");
+                self.extended_xmp_segments.clear();
+                self.extended_xmp_bytes_received = 0;
+                return;
+            };
             for segment in &self.extended_xmp_segments {
-                result.extend_from_slice(&segment.data);
+                if try_extend_from_slice(
+                    &mut result,
+                    &segment.data,
+                    "Could not allocate Extended XMP buffer"
+                )
+                .is_err()
+                {
+                    error!("Could not allocate Extended XMP buffer");
+                    self.extended_xmp_segments.clear();
+                    self.extended_xmp_bytes_received = 0;
+                    return;
+                }
             }
+            let guid = core::mem::take(&mut self.extended_xmp_segments[0].guid);
             self.info.extended_xmp = Some(result);
-            self.info.extended_xmp_guid = Some(guid.clone());
+            self.info.extended_xmp_guid = Some(guid);
             self.extended_xmp_segments.clear();
             self.extended_xmp_bytes_received = 0;
         } else {
@@ -3435,14 +3469,22 @@ where
 
             marker_present[usize::from(chunk.seq_no)] = Some(chunk);
         }
-        let mut data = Vec::with_capacity(1000);
-        // assemble the data now
-        for chunk in marker_present.get(1..=num_markers).unwrap() {
+        let mut total_len: usize = 0;
+        for chunk in marker_present.get(1..=num_markers)? {
             if let Some(ch) = chunk {
-                data.extend_from_slice(&ch.data);
+                total_len = total_len.checked_add(ch.data.len())?;
             } else {
                 warn!("Missing icc sequence number, corrupt ICC chunk ");
                 return None;
+            }
+        }
+        let mut data =
+            try_vec_with_capacity(total_len, "Could not allocate ICC profile buffer").ok()?;
+        // assemble the data now
+        for chunk in marker_present.get(1..=num_markers)? {
+            if let Some(ch) = chunk {
+                try_extend_from_slice(&mut data, &ch.data, "Could not allocate ICC profile buffer")
+                    .ok()?;
             }
         }
 
@@ -3989,14 +4031,29 @@ where
     fn decode_buffered_raw_source(
         &mut self, requested_stripe: usize, layout: &[PlaneInfo; MAX_COMPONENTS], n: usize
     ) -> Result<(), DecodeErrors> {
-        let mut buffers: Vec<Vec<u8>> = layout[..n]
-            .iter()
-            .map(|plane| {
-                let rows = plane.vertical_sampling_factor * DCT_BLOCK_SIZE;
-                vec![0; plane.width * rows]
-            })
-            .collect();
-        let mut planes: Vec<&mut [u8]> = buffers.iter_mut().map(Vec::as_mut_slice).collect();
+        let mut buffers: Vec<Vec<u8>> =
+            try_vec_with_capacity(n, "Could not allocate raw source buffers")?;
+        for plane in &layout[..n] {
+            let rows = plane
+                .vertical_sampling_factor
+                .checked_mul(DCT_BLOCK_SIZE)
+                .ok_or(DecodeErrors::FormatStatic("Raw plane buffer size overflow"))?;
+            let len = plane
+                .width
+                .checked_mul(rows)
+                .ok_or(DecodeErrors::FormatStatic("Raw plane buffer size overflow"))?;
+            let buffer = try_vec_filled(len, 0, "Could not allocate raw plane buffer")?;
+            try_push(&mut buffers, buffer, "Could not allocate raw source buffers")?;
+        }
+        let mut planes: Vec<&mut [u8]> =
+            try_vec_with_capacity(n, "Could not allocate raw plane slices")?;
+        for buffer in &mut buffers {
+            try_push(
+                &mut planes,
+                buffer.as_mut_slice(),
+                "Could not allocate raw plane slices"
+            )?;
+        }
         let mut lengths = [0usize; MAX_COMPONENTS];
         let mut target_strides = [0usize; MAX_COMPONENTS];
         let mut target_widths = [0usize; MAX_COMPONENTS];
@@ -4228,11 +4285,11 @@ where
     }
 
     /// Set up-sampling routines in case an image is down sampled
-    pub(crate) fn set_upsampling(&mut self) {
+    pub(crate) fn set_upsampling(&mut self) -> Result<(), DecodeErrors> {
         // no sampling, return early
         // check if horizontal max ==1
         if self.h_max == self.v_max && self.h_max == 1 {
-            return;
+            return Ok(());
         }
 
         for comp in &mut self.components {
@@ -4264,9 +4321,10 @@ where
                     generic_sampler()
                 }
             };
-            comp.setup_upsample_scanline();
+            comp.setup_upsample_scanline()?;
             comp.up_sampler = samp_factor;
         }
+        Ok(())
     }
     #[must_use]
     /// Get the width of the image as a u16
@@ -4409,6 +4467,54 @@ impl ImageInfo {
     #[allow(dead_code)]
     pub(crate) fn set_y(&mut self, sample: u16) {
         self.y_density = sample;
+    }
+
+    fn try_clone(&self) -> Option<Self> {
+        fn try_clone_opt_bytes(src: &Option<Vec<u8>>) -> Option<Option<Vec<u8>>> {
+            match src {
+                Some(bytes) => {
+                    try_vec_from_slice(bytes, "Could not clone image metadata")
+                        .ok()
+                        .map(Some)
+                }
+                None => Some(None)
+            }
+        }
+
+        let mut gain_map_info = try_vec_with_capacity(
+            self.gain_map_info.len(),
+            "Could not clone gain map metadata"
+        )
+        .ok()?;
+        for entry in &self.gain_map_info {
+            let data =
+                try_vec_from_slice(&entry.data, "Could not clone gain map metadata").ok()?;
+            try_push(
+                &mut gain_map_info,
+                GainMapInfo { data },
+                "Could not clone gain map metadata"
+            )
+            .ok()?;
+        }
+
+        Some(Self {
+            width: self.width,
+            height: self.height,
+            pixel_density: self.pixel_density,
+            sof: self.sof,
+            x_density: self.x_density,
+            y_density: self.y_density,
+            components: self.components,
+            gain_map_info,
+            multi_picture_information: try_clone_opt_bytes(&self.multi_picture_information)?,
+            exif_data: try_clone_opt_bytes(&self.exif_data)?,
+            xmp_data: try_clone_opt_bytes(&self.xmp_data)?,
+            iptc_data: try_clone_opt_bytes(&self.iptc_data)?,
+            extended_xmp: try_clone_opt_bytes(&self.extended_xmp)?,
+            extended_xmp_guid: try_clone_opt_bytes(&self.extended_xmp_guid)?,
+            sample_ratio: self.sample_ratio,
+            multi_picture_information_offset: self.multi_picture_information_offset
+        })
     }
 }
 

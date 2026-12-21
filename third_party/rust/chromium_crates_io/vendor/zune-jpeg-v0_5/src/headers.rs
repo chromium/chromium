@@ -18,6 +18,9 @@ use core::cmp::max;
 use zune_core::bytestream::ZByteReaderTrait;
 use zune_core::log::{trace, warn};
 
+use crate::alloc_util::{
+    try_push, try_resize_preserving, try_vec_from_slice, try_vec_with_capacity
+};
 use crate::components::{Components, SampleRatios};
 use crate::decoder::{ExtendedXmpSegment, GainMapInfo, ICCChunk, JpegDecoder, MAX_COMPONENTS};
 use crate::errors::DecodeErrors;
@@ -101,8 +104,16 @@ where
         .ok_or(DecodeErrors::FormatStatic("Marker length < 2"))?;
 
     let mut bytes = core::mem::take(&mut decoder.marker_body_scratch);
-    bytes.clear();
-    bytes.resize(body_len, 0);
+    if let Err(error) = try_resize_preserving(
+        &mut bytes,
+        body_len,
+        0,
+        "Could not allocate marker body buffer"
+    ) {
+        bytes.clear();
+        decoder.marker_body_scratch = bytes;
+        return Err(error);
+    }
 
     for (chunk_index, chunk) in bytes.chunks_mut(MARKER_BODY_CANCEL_CHUNK_SIZE).enumerate() {
         if chunk_index > 0 {
@@ -187,7 +198,11 @@ where
                 .find(|(class, slot, _)| *class == dc_or_ac && *slot == index)
             {
                 Some(entry) => entry.2 = table,
-                None => new_tables.push((dc_or_ac, index, table))
+                None => try_push(
+                    &mut new_tables,
+                    (dc_or_ac, index, table),
+                    "Could not allocate Huffman table list"
+                )?
             }
         }
         if cursor.remaining() > 0 {
@@ -226,7 +241,10 @@ where
             Dc { index: usize, l: u8, u: u8 },
             Ac { index: usize, kx: u8 }
         }
-        let mut entries: Vec<DacEntry> = Vec::with_capacity(cursor.body().len() / 2);
+        let mut entries: Vec<DacEntry> = try_vec_with_capacity(
+            cursor.body().len() / 2,
+            "Could not allocate DAC entry buffer"
+        )?;
         while cursor.remaining() >= 2 {
             let ht_info = cursor.read_u8()?;
             let cs_value = cursor.read_u8()?;
@@ -251,7 +269,11 @@ where
                             "Invalid conditioning table value {cs_value:x} for AC table, lower nibble should not exceed upper"
                         )));
                     }
-                    entries.push(DacEntry::Dc { index, l, u });
+                    try_push(
+                        &mut entries,
+                        DacEntry::Dc { index, l, u },
+                        "Could not allocate DAC entry buffer"
+                    )?;
                 }
                 1 => {
                     /* AC */
@@ -260,7 +282,11 @@ where
                             "Invalid conditioning table value {cs_value} for AC table, should be in [1,63]"
                         )));
                     }
-                    entries.push(DacEntry::Ac { index, kx: cs_value });
+                    try_push(
+                        &mut entries,
+                        DacEntry::Ac { index, kx: cs_value },
+                        "Could not allocate DAC entry buffer"
+                    )?;
                 }
                 _ => {
                     return Err(DecodeErrors::ArithmeticDecode(format!(
@@ -436,12 +462,15 @@ pub(crate) fn parse_start_of_frame<T: ZByteReaderTrait>(
         }
 
         // Build components list locally; commit only when the whole body parses.
-        let mut components = Vec::with_capacity(num_components as usize);
+        let mut components = try_vec_with_capacity(
+            usize::from(num_components),
+            "Could not allocate component list"
+        )?;
         let mut temp = [0; 3];
         for pos in 0..num_components {
             cursor.read_exact(&mut temp)?;
             let component = Components::from(temp, pos)?;
-            components.push(component);
+            try_push(&mut components, component, "Could not allocate component list")?;
         }
 
         let mut h_max = 1;
@@ -593,7 +622,10 @@ pub(crate) fn parse_sos<T: ZByteReaderTrait>(
         // Validate inputs first; only mutate component table assignments at the
         // end so a malformed body cannot leave the decoder half-updated.
         let mut z_order = image.z_order;
-        let mut huff_assignments: Vec<(usize, u8)> = Vec::with_capacity(ns as usize);
+        let mut huff_assignments: Vec<(usize, u8)> = try_vec_with_capacity(
+            usize::from(ns),
+            "Could not allocate scan component assignments"
+        )?;
         let mut scan_subsampled = false;
         for i in 0..ns {
             let id = cursor.read_u8()?;
@@ -637,7 +669,11 @@ pub(crate) fn parse_sos<T: ZByteReaderTrait>(
                 )));
             }
 
-            huff_assignments.push((usize::from(j), y));
+            try_push(
+                &mut huff_assignments,
+                (usize::from(j), y),
+                "Could not allocate scan component assignments"
+            )?;
             z_order[i as usize] = j as usize;
 
             let component = &image.components[usize::from(j)];
@@ -735,7 +771,10 @@ pub(crate) fn parse_app13<T: ZByteReaderTrait>(
         let body = cursor.body();
 
         let new_iptc = if body.len() > IPTC_PREFIX.len() && &body[..IPTC_PREFIX.len()] == IPTC_PREFIX {
-            Some(body[IPTC_PREFIX.len()..].to_vec())
+            Some(try_vec_from_slice(
+                &body[IPTC_PREFIX.len()..],
+                "Could not allocate IPTC metadata buffer"
+            )?)
         } else {
             None
         };
@@ -813,12 +852,18 @@ pub(crate) fn parse_app1<T: ZByteReaderTrait>(
 
         let payload = if body.len() > 6 && &body[..6] == b"Exif\x00\x00" {
             trace!("Exif segment present");
-            App1Payload::Exif(body[6..].to_vec())
+            App1Payload::Exif(try_vec_from_slice(
+                &body[6..],
+                "Could not allocate EXIF metadata buffer"
+            )?)
         } else if body.len() > XMP_NAMESPACE_PREFIX.len()
             && &body[..XMP_NAMESPACE_PREFIX.len()] == XMP_NAMESPACE_PREFIX
         {
             trace!("XMP Data Present");
-            App1Payload::Xmp(body[XMP_NAMESPACE_PREFIX.len()..].to_vec())
+            App1Payload::Xmp(try_vec_from_slice(
+                &body[XMP_NAMESPACE_PREFIX.len()..],
+                "Could not allocate XMP metadata buffer"
+            )?)
         } else if body.len() > EXTENDED_XMP_NAMESPACE_PREFIX.len()
             && &body[..EXTENDED_XMP_NAMESPACE_PREFIX.len()] == EXTENDED_XMP_NAMESPACE_PREFIX
         {
@@ -827,7 +872,10 @@ pub(crate) fn parse_app1<T: ZByteReaderTrait>(
             if rest.len() < EXTENDED_XMP_HEADER_SIZE {
                 return Err(DecodeErrors::FormatStatic("Too small Extended XMP segment"));
             }
-            let guid = rest[0..EXTENDED_XMP_GUID_SIZE].to_vec();
+            let guid = try_vec_from_slice(
+                &rest[0..EXTENDED_XMP_GUID_SIZE],
+                "Could not allocate Extended XMP GUID buffer"
+            )?;
             let total_size_start = EXTENDED_XMP_GUID_SIZE;
             let total_size_end = total_size_start + EXTENDED_XMP_TOTAL_SIZE_SIZE;
             let total_size =
@@ -835,7 +883,10 @@ pub(crate) fn parse_app1<T: ZByteReaderTrait>(
             let offset_start = total_size_end;
             let offset_end = offset_start + EXTENDED_XMP_OFFSET_SIZE;
             let offset = u32::from_be_bytes(rest[offset_start..offset_end].try_into().unwrap());
-            let data = rest[EXTENDED_XMP_HEADER_SIZE..].to_vec();
+            let data = try_vec_from_slice(
+                &rest[EXTENDED_XMP_HEADER_SIZE..],
+                "Could not allocate Extended XMP segment buffer"
+            )?;
             App1Payload::ExtendedXmp(ExtendedXmpSegment { offset, total_size, guid, data })
         } else {
             warn!("Unknown format for APP1 tag, skipping");
@@ -851,7 +902,11 @@ pub(crate) fn parse_app1<T: ZByteReaderTrait>(
                     .extended_xmp_bytes_received
                     .checked_add(seg.data.len())
                     .ok_or(DecodeErrors::FormatStatic("Extended XMP size overflow"))?;
-                decoder.extended_xmp_segments.push(seg);
+                try_push(
+                    &mut decoder.extended_xmp_segments,
+                    seg,
+                    "Could not allocate Extended XMP segment list"
+                )?;
                 decoder.extended_xmp_bytes_received = bytes_received;
             }
             App1Payload::Unknown => {}
@@ -889,7 +944,7 @@ pub(crate) fn parse_app2<T: ZByteReaderTrait>(
             // numbering, with a warning. Keep the chunk, so that `icc_profile()`
             // returns `None` for the whole inconsistent profile.
 
-            let data = rest[2..].to_vec();
+            let data = try_vec_from_slice(&rest[2..], "Could not allocate ICC chunk buffer")?;
             App2Payload::IccChunk(ICCChunk {
                 seq_no,
                 num_markers,
@@ -904,7 +959,7 @@ pub(crate) fn parse_app2<T: ZByteReaderTrait>(
                     App2Payload::GainMap(GainMapInfo { data: Vec::new() })
                 }
                 n if n > 4 => App2Payload::GainMap(GainMapInfo {
-                    data: rest.to_vec()
+                    data: try_vec_from_slice(rest, "Could not allocate gain map metadata buffer")?
                 }),
                 _ => App2Payload::Unknown
             }
@@ -915,7 +970,10 @@ pub(crate) fn parse_app2<T: ZByteReaderTrait>(
             // body_start + body.len(); subtract to recover the origin.
             let body_start_pos = decoder.stream.position()? - body.len() as u64;
             let mpf_offset = body_start_pos + MPF_DATA.len() as u64;
-            let data = body[MPF_DATA.len()..].to_vec();
+            let data = try_vec_from_slice(
+                &body[MPF_DATA.len()..],
+                "Could not allocate MPF metadata buffer"
+            )?;
             App2Payload::Mpf { offset: mpf_offset, data }
         } else {
             App2Payload::Unknown
@@ -923,11 +981,21 @@ pub(crate) fn parse_app2<T: ZByteReaderTrait>(
 
         // Commit phase.
         match payload {
-            App2Payload::IccChunk(chunk) => decoder.icc_data.push(chunk),
+            App2Payload::IccChunk(chunk) => {
+                try_push(
+                    &mut decoder.icc_data,
+                    chunk,
+                    "Could not allocate ICC chunk list"
+                )?;
+            }
             App2Payload::GainMap(info) => {
                 // libultrahdr reads the first ISO 21496-1 segment of a JPEG and skips the rest.
                 if decoder.info.gain_map_info.is_empty() {
-                    decoder.info.gain_map_info.push(info);
+                    try_push(
+                        &mut decoder.info.gain_map_info,
+                        info,
+                        "Could not allocate gain map metadata list"
+                    )?;
                 } else {
                     warn!("Skipping an extra gain map metadata segment");
                 }

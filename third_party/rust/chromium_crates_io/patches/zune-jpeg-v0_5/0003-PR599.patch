@@ -1,0 +1,1301 @@
+From 60ef55a08a539389d3810229adc593c0a4692fe5 Mon Sep 17 00:00:00 2001
+From: Sergio Gonzalez Martin <sergiog@microsoft.com>
+Date: Mon, 21 Dec 2026 11:47:37 +0000
+Subject: [PATCH] [rust jpeg] Make remaining Vec allocations fallible (PR599)
+
+Backport of https://github.com/etemesi254/zune-image/pull/599
+Published head: 706c0a6c015ac73f63857914006284f6885c2e05
+Adapted for zune-jpeg 0.5.17 headers.rs and mcu_prog.rs context and
+omitting workspace-only tests/fallible_alloc.rs.
+
+Tracking: https://github.com/etemesi254/zune-image/issues/503
+---
+ .../vendor/zune-jpeg-v0_5/src/alloc_util.rs   | 143 ++++++++++++++++
+ .../vendor/zune-jpeg-v0_5/src/components.rs   |  50 ++++--
+ .../vendor/zune-jpeg-v0_5/src/decoder.rs      | 158 +++++++++++++++---
+ .../vendor/zune-jpeg-v0_5/src/headers.rs      | 110 +++++++++---
+ .../vendor/zune-jpeg-v0_5/src/lib.rs          |   1 +
+ .../vendor/zune-jpeg-v0_5/src/lossless.rs     |  36 ++--
+ .../vendor/zune-jpeg-v0_5/src/mcu.rs          |  70 +++++---
+ .../vendor/zune-jpeg-v0_5/src/mcu_prog.rs     |  44 +++--
+ .../vendor/zune-jpeg-v0_5/src/scaled.rs       |  87 +++++++---
+ .../vendor/zune-jpeg-v0_5/src/upsampler.rs    |   4 +-
+ .../vendor/zune-jpeg-v0_5/src/worker.rs       |  40 ++++-
+ 11 files changed, 607 insertions(+), 136 deletions(-)
+ create mode 100644 third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/alloc_util.rs
+
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/alloc_util.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/alloc_util.rs
+new file mode 100644
+index 0000000000000..b0e2634800bf5
+--- /dev/null
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/alloc_util.rs
+@@ -0,0 +1,143 @@
++/*
++ * Copyright (c) 2026.
++ *
++ * This software is free software;
++ *
++ * You can redistribute it or modify it under terms of the MIT, Apache License or Zlib license
++ */
++
++//! Fallible `Vec` allocation helpers for `no_std + alloc`.
++
++use alloc::vec::Vec;
++use core::alloc::Layout;
++
++use crate::errors::DecodeErrors;
++
++#[inline]
++pub(crate) fn check_array_layout<T>(len: usize, err: &'static str) -> Result<(), DecodeErrors> {
++    Layout::array::<T>(len)
++        .map(|_| ())
++        .map_err(|_| DecodeErrors::FormatStatic(err))
++}
++
++pub(crate) fn try_vec_with_capacity<T>(
++    cap: usize, err: &'static str
++) -> Result<Vec<T>, DecodeErrors> {
++    check_array_layout::<T>(cap, err)?;
++    let mut buf = Vec::new();
++    buf.try_reserve_exact(cap)
++        .map_err(|_| DecodeErrors::FormatStatic(err))?;
++    Ok(buf)
++}
++
++pub(crate) fn try_vec_filled<T: Copy>(
++    len: usize, value: T, err: &'static str
++) -> Result<Vec<T>, DecodeErrors> {
++    let mut buf = try_vec_with_capacity(len, err)?;
++    buf.resize(len, value);
++    Ok(buf)
++}
++
++pub(crate) fn try_resize_preserving<T: Copy>(
++    buf: &mut Vec<T>, len: usize, value: T, err: &'static str
++) -> Result<(), DecodeErrors> {
++    check_array_layout::<T>(len, err)?;
++    // Reserve before clearing so allocation failure preserves existing contents.
++    buf.try_reserve_exact(len.saturating_sub(buf.len()))
++        .map_err(|_| DecodeErrors::FormatStatic(err))?;
++    buf.clear();
++    buf.resize(len, value);
++    Ok(())
++}
++
++pub(crate) fn try_vec_from_slice<T: Copy>(
++    slice: &[T], err: &'static str
++) -> Result<Vec<T>, DecodeErrors> {
++    let mut buf = try_vec_with_capacity(slice.len(), err)?;
++    buf.extend_from_slice(slice);
++    Ok(buf)
++}
++
++pub(crate) fn try_extend_from_slice<T: Copy>(
++    buf: &mut Vec<T>, slice: &[T], err: &'static str
++) -> Result<(), DecodeErrors> {
++    let new_len = buf
++        .len()
++        .checked_add(slice.len())
++        .ok_or(DecodeErrors::FormatStatic(err))?;
++    check_array_layout::<T>(new_len, err)?;
++    buf.try_reserve_exact(slice.len())
++        .map_err(|_| DecodeErrors::FormatStatic(err))?;
++    buf.extend_from_slice(slice);
++    Ok(())
++}
++
++pub(crate) fn try_push<T>(
++    buf: &mut Vec<T>, value: T, err: &'static str
++) -> Result<(), DecodeErrors> {
++    if buf.len() == buf.capacity() {
++        let new_len = buf
++            .len()
++            .checked_add(1)
++            .ok_or(DecodeErrors::FormatStatic(err))?;
++        check_array_layout::<T>(new_len, err)?;
++        buf.try_reserve(1)
++            .or_else(|_| buf.try_reserve_exact(1))
++            .map_err(|_| DecodeErrors::FormatStatic(err))?;
++    }
++    buf.push(value);
++    Ok(())
++}
++
++#[cfg(test)]
++mod tests {
++    use alloc::vec;
++    use core::mem::size_of;
++
++    use super::{
++        try_extend_from_slice, try_push, try_resize_preserving, try_vec_filled,
++        try_vec_from_slice, try_vec_with_capacity
++    };
++
++    #[test]
++    fn try_vec_filled_rejects_overflow_and_isize_limit() {
++        assert_eq!(try_vec_filled(0, 7_i16, "oom").unwrap(), []);
++        assert_eq!(try_vec_filled(4, 128_i16, "oom").unwrap(), [128; 4]);
++        assert!(try_vec_filled::<i16>(usize::MAX, 0, "oom").is_err());
++
++        let too_many_i16 = (isize::MAX as usize) / size_of::<i16>() + 1;
++        assert!(try_vec_filled::<i16>(too_many_i16, 0, "oom").is_err());
++        assert!(try_vec_with_capacity::<i16>(too_many_i16, "oom").is_err());
++    }
++
++    #[test]
++    fn try_resize_preserving_keeps_previous_contents_on_failure() {
++        let mut buf = vec![42_i16; 8];
++        let cap = buf.capacity();
++        let too_many = (isize::MAX as usize) / size_of::<i16>() + 1;
++
++        assert!(try_resize_preserving(&mut buf, too_many, 0, "oom").is_err());
++        assert_eq!(buf, [42; 8]);
++        assert_eq!(buf.capacity(), cap);
++
++        try_resize_preserving(&mut buf, 4, 9, "oom").unwrap();
++        assert_eq!(buf, [9; 4]);
++        assert_eq!(buf.capacity(), cap);
++
++        try_resize_preserving(&mut buf, 12, 3, "oom").unwrap();
++        assert_eq!(buf, [3; 12]);
++        assert!(buf.capacity() >= 12);
++    }
++
++    #[test]
++    fn slice_and_push_helpers_copy_and_append() {
++        let mut buf = try_vec_from_slice(&[1_u8, 2, 3], "oom").unwrap();
++        assert_eq!(buf, [1, 2, 3]);
++
++        try_extend_from_slice(&mut buf, &[4, 5], "oom").unwrap();
++        assert_eq!(buf, [1, 2, 3, 4, 5]);
++
++        try_push(&mut buf, 6, "oom").unwrap();
++        assert_eq!(buf, [1, 2, 3, 4, 5, 6]);
++    }
++}
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/components.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/components.rs
+index a0f7e555dc06e..38c974991664e 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/components.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/components.rs
+@@ -17,6 +17,7 @@ use alloc::{format, vec};
+ use zune_core::log::trace;
+ 
+ use crate::alloc::string::ToString;
++use crate::alloc_util::try_resize_preserving;
+ use crate::decoder::MAX_COMPONENTS;
+ use crate::errors::DecodeErrors;
+ use crate::upsampler::upsample_no_op;
+@@ -198,24 +199,49 @@ impl Components {
+     ///
+     /// # Requirements
+     ///  - width stride of this element is set for the component.
+-    pub fn setup_upsample_scanline(&mut self) {
+-        fn init_if_size_changed(buffer: &mut Vec<i16>, len: usize, value: i16) {
++    pub fn setup_upsample_scanline(&mut self) -> Result<(), DecodeErrors> {
++        fn init_if_size_changed(
++            buffer: &mut Vec<i16>, len: usize, value: i16
++        ) -> Result<(), DecodeErrors> {
+             if buffer.len() != len {
+-                buffer.clear();
+-                buffer.resize(len, value);
++                try_resize_preserving(
++                    buffer,
++                    len,
++                    value,
++                    "Could not allocate upsampling scanline buffer"
++                )?;
+             }
++            Ok(())
+         }
+ 
+-        let row_len = self.width_stride * self.vertical_sample;
+-        init_if_size_changed(&mut self.row, row_len, 0);
+-        init_if_size_changed(&mut self.row_up, row_len, 0);
++        let row_len = self
++            .width_stride
++            .checked_mul(self.vertical_sample)
++            .ok_or(DecodeErrors::FormatStatic(
++                "Upsampling scanline buffer size overflow"
++            ))?;
++        init_if_size_changed(&mut self.row, row_len, 0)?;
++        init_if_size_changed(&mut self.row_up, row_len, 0)?;
+ 
+-        let first_row_len = self.vertical_sample * self.width_stride * self.sample_ratio.sample();
+-        init_if_size_changed(&mut self.first_row_upsample_dest, first_row_len, 128);
++        let first_row_len = self
++            .vertical_sample
++            .checked_mul(self.width_stride)
++            .and_then(|len| len.checked_mul(self.sample_ratio.sample()))
++            .ok_or(DecodeErrors::FormatStatic(
++                "Upsampling scanline buffer size overflow"
++            ))?;
++        init_if_size_changed(&mut self.first_row_upsample_dest, first_row_len, 128)?;
+ 
+-        let upsample_len =
+-            self.width_stride * self.sample_ratio.sample() * self.fix_an_annoying_bug * 8;
+-        init_if_size_changed(&mut self.upsample_dest, upsample_len, 0);
++        let upsample_len = self
++            .width_stride
++            .checked_mul(self.sample_ratio.sample())
++            .and_then(|len| len.checked_mul(self.fix_an_annoying_bug))
++            .and_then(|len| len.checked_mul(8))
++            .ok_or(DecodeErrors::FormatStatic(
++                "Upsampling scanline buffer size overflow"
++            ))?;
++        init_if_size_changed(&mut self.upsample_dest, upsample_len, 0)?;
++        Ok(())
+     }
+ }
+ 
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs
+index f3cc6ac077fbd..37dc3ee7cd608 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs
+@@ -21,6 +21,10 @@ use zune_core::colorspace::ColorSpace;
+ use zune_core::log::{error, trace, warn};
+ use zune_core::options::DecoderOptions;
+ 
++use crate::alloc_util::{
++    try_extend_from_slice, try_push, try_resize_preserving, try_vec_filled, try_vec_from_slice,
++    try_vec_with_capacity
++};
+ #[cfg(feature = "arith")]
+ use crate::bitstream::BitStream;
+ use crate::bitstream::{BitStreamHuffman, BitstreamStateSnapshot};
+@@ -1065,7 +1069,15 @@ where
+             ))?;
+         let mut staging = core::mem::take(&mut self.decoder.scanline_state.staging);
+         if staging.len() != staging_len {
+-            staging.resize(staging_len, 0);
++            if let Err(error) = try_resize_preserving(
++                &mut staging,
++                staging_len,
++                0,
++                "Could not allocate scanline staging buffer"
++            ) {
++                self.decoder.scanline_state.staging = staging;
++                return Err(error);
++            }
+         }
+         let result = self.decode_scanline_stripe(&mut staging, row_bytes);
+         self.decoder.scanline_state.staging = staging;
+@@ -2352,7 +2364,7 @@ where
+             self.decode_headers()?;
+             self.ensure_scaled_encoding()?;
+             let size = self.output_buffer_size().ok_or(Self::SCALED_OUTPUT_SIZE_ERROR)?;
+-            let mut out = vec![0; size];
++            let mut out = try_vec_filled(size, 0, "Could not allocate output image buffer")?;
+             self.decode_into(&mut out)?;
+             return Ok(out);
+         }
+@@ -2370,7 +2382,7 @@ where
+             let max_size = self
+                 .output_buffer_size_for_height(self.options.max_height())
+                 .ok_or(DecodeErrors::FormatStatic("DNL image dimensions overflow usize"))?;
+-            let mut out = vec![0u8; max_size];
++            let mut out = try_vec_filled(max_size, 0u8, "Could not allocate output image buffer")?;
+             self.decode_into(&mut out)?;
+             // After decode_into, info.height has been set by the DNL handler.
+             let actual_size = self.output_buffer_size().ok_or(DecodeErrors::FormatStatic(
+@@ -2380,8 +2392,10 @@ where
+             return Ok(out);
+         }
+ 
+-        let size = self.output_buffer_size().unwrap();
+-        let mut out = vec![0; size];
++        let size = self.output_buffer_size().ok_or(DecodeErrors::FormatStatic(
++            "Output image dimensions overflow usize"
++        ))?;
++        let mut out = try_vec_filled(size, 0, "Could not allocate output image buffer")?;
+         self.decode_into(&mut out)?;
+         Ok(out)
+     }
+@@ -2424,7 +2438,7 @@ where
+             return None;
+         }
+ 
+-        return Some(self.info.clone());
++        return self.info.try_clone();
+     }
+ 
+     /// Return the number of bytes required to hold a decoded image frame
+@@ -2970,8 +2984,8 @@ where
+             return;
+         }
+ 
+-        // Sort by offset
+-        self.extended_xmp_segments.sort_by_key(|a| a.offset);
++        // Sort in-place without allocating so large segment lists cannot OOM here.
++        self.extended_xmp_segments.sort_unstable_by_key(|a| a.offset);
+ 
+         let guid = &self.extended_xmp_segments[0].guid;
+         let total_size = self.extended_xmp_segments[0].total_size;
+@@ -3008,12 +3022,32 @@ where
+         }
+ 
+         if complete && rolling_offset == total_size {
+-            let mut result = Vec::with_capacity(total_size as usize);
++            let Ok(mut result) = try_vec_with_capacity(
++                total_size as usize,
++                "Could not allocate Extended XMP buffer"
++            ) else {
++                error!("Could not allocate Extended XMP buffer");
++                self.extended_xmp_segments.clear();
++                self.extended_xmp_bytes_received = 0;
++                return;
++            };
+             for segment in &self.extended_xmp_segments {
+-                result.extend_from_slice(&segment.data);
++                if try_extend_from_slice(
++                    &mut result,
++                    &segment.data,
++                    "Could not allocate Extended XMP buffer"
++                )
++                .is_err()
++                {
++                    error!("Could not allocate Extended XMP buffer");
++                    self.extended_xmp_segments.clear();
++                    self.extended_xmp_bytes_received = 0;
++                    return;
++                }
+             }
++            let guid = core::mem::take(&mut self.extended_xmp_segments[0].guid);
+             self.info.extended_xmp = Some(result);
+-            self.info.extended_xmp_guid = Some(guid.clone());
++            self.info.extended_xmp_guid = Some(guid);
+             self.extended_xmp_segments.clear();
+             self.extended_xmp_bytes_received = 0;
+         } else {
+@@ -3435,16 +3469,24 @@ where
+ 
+             marker_present[usize::from(chunk.seq_no)] = Some(chunk);
+         }
+-        let mut data = Vec::with_capacity(1000);
+-        // assemble the data now
+-        for chunk in marker_present.get(1..=num_markers).unwrap() {
++        let mut total_len: usize = 0;
++        for chunk in marker_present.get(1..=num_markers)? {
+             if let Some(ch) = chunk {
+-                data.extend_from_slice(&ch.data);
++                total_len = total_len.checked_add(ch.data.len())?;
+             } else {
+                 warn!("Missing icc sequence number, corrupt ICC chunk ");
+                 return None;
+             }
+         }
++        let mut data =
++            try_vec_with_capacity(total_len, "Could not allocate ICC profile buffer").ok()?;
++        // assemble the data now
++        for chunk in marker_present.get(1..=num_markers)? {
++            if let Some(ch) = chunk {
++                try_extend_from_slice(&mut data, &ch.data, "Could not allocate ICC profile buffer")
++                    .ok()?;
++            }
++        }
+ 
+         Some(data)
+     }
+@@ -3989,14 +4031,29 @@ where
+     fn decode_buffered_raw_source(
+         &mut self, requested_stripe: usize, layout: &[PlaneInfo; MAX_COMPONENTS], n: usize
+     ) -> Result<(), DecodeErrors> {
+-        let mut buffers: Vec<Vec<u8>> = layout[..n]
+-            .iter()
+-            .map(|plane| {
+-                let rows = plane.vertical_sampling_factor * DCT_BLOCK_SIZE;
+-                vec![0; plane.width * rows]
+-            })
+-            .collect();
+-        let mut planes: Vec<&mut [u8]> = buffers.iter_mut().map(Vec::as_mut_slice).collect();
++        let mut buffers: Vec<Vec<u8>> =
++            try_vec_with_capacity(n, "Could not allocate raw source buffers")?;
++        for plane in &layout[..n] {
++            let rows = plane
++                .vertical_sampling_factor
++                .checked_mul(DCT_BLOCK_SIZE)
++                .ok_or(DecodeErrors::FormatStatic("Raw plane buffer size overflow"))?;
++            let len = plane
++                .width
++                .checked_mul(rows)
++                .ok_or(DecodeErrors::FormatStatic("Raw plane buffer size overflow"))?;
++            let buffer = try_vec_filled(len, 0, "Could not allocate raw plane buffer")?;
++            try_push(&mut buffers, buffer, "Could not allocate raw source buffers")?;
++        }
++        let mut planes: Vec<&mut [u8]> =
++            try_vec_with_capacity(n, "Could not allocate raw plane slices")?;
++        for buffer in &mut buffers {
++            try_push(
++                &mut planes,
++                buffer.as_mut_slice(),
++                "Could not allocate raw plane slices"
++            )?;
++        }
+         let mut lengths = [0usize; MAX_COMPONENTS];
+         let mut target_strides = [0usize; MAX_COMPONENTS];
+         let mut target_widths = [0usize; MAX_COMPONENTS];
+@@ -4228,11 +4285,11 @@ where
+     }
+ 
+     /// Set up-sampling routines in case an image is down sampled
+-    pub(crate) fn set_upsampling(&mut self) {
++    pub(crate) fn set_upsampling(&mut self) -> Result<(), DecodeErrors> {
+         // no sampling, return early
+         // check if horizontal max ==1
+         if self.h_max == self.v_max && self.h_max == 1 {
+-            return;
++            return Ok(());
+         }
+ 
+         for comp in &mut self.components {
+@@ -4264,9 +4321,10 @@ where
+                     generic_sampler()
+                 }
+             };
+-            comp.setup_upsample_scanline();
++            comp.setup_upsample_scanline()?;
+             comp.up_sampler = samp_factor;
+         }
++        Ok(())
+     }
+     #[must_use]
+     /// Get the width of the image as a u16
+@@ -4410,6 +4468,54 @@ impl ImageInfo {
+     pub(crate) fn set_y(&mut self, sample: u16) {
+         self.y_density = sample;
+     }
++
++    fn try_clone(&self) -> Option<Self> {
++        fn try_clone_opt_bytes(src: &Option<Vec<u8>>) -> Option<Option<Vec<u8>>> {
++            match src {
++                Some(bytes) => {
++                    try_vec_from_slice(bytes, "Could not clone image metadata")
++                        .ok()
++                        .map(Some)
++                }
++                None => Some(None)
++            }
++        }
++
++        let mut gain_map_info = try_vec_with_capacity(
++            self.gain_map_info.len(),
++            "Could not clone gain map metadata"
++        )
++        .ok()?;
++        for entry in &self.gain_map_info {
++            let data =
++                try_vec_from_slice(&entry.data, "Could not clone gain map metadata").ok()?;
++            try_push(
++                &mut gain_map_info,
++                GainMapInfo { data },
++                "Could not clone gain map metadata"
++            )
++            .ok()?;
++        }
++
++        Some(Self {
++            width: self.width,
++            height: self.height,
++            pixel_density: self.pixel_density,
++            sof: self.sof,
++            x_density: self.x_density,
++            y_density: self.y_density,
++            components: self.components,
++            gain_map_info,
++            multi_picture_information: try_clone_opt_bytes(&self.multi_picture_information)?,
++            exif_data: try_clone_opt_bytes(&self.exif_data)?,
++            xmp_data: try_clone_opt_bytes(&self.xmp_data)?,
++            iptc_data: try_clone_opt_bytes(&self.iptc_data)?,
++            extended_xmp: try_clone_opt_bytes(&self.extended_xmp)?,
++            extended_xmp_guid: try_clone_opt_bytes(&self.extended_xmp_guid)?,
++            sample_ratio: self.sample_ratio,
++            multi_picture_information_offset: self.multi_picture_information_offset
++        })
++    }
+ }
+ 
+ #[cfg(test)]
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/headers.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/headers.rs
+index 1343848e598d0..5e7fe0250d7a0 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/headers.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/headers.rs
+@@ -18,6 +18,9 @@ use core::cmp::max;
+ use zune_core::bytestream::ZByteReaderTrait;
+ use zune_core::log::{trace, warn};
+ 
++use crate::alloc_util::{
++    try_push, try_resize_preserving, try_vec_from_slice, try_vec_with_capacity
++};
+ use crate::components::{Components, SampleRatios};
+ use crate::decoder::{ExtendedXmpSegment, GainMapInfo, ICCChunk, JpegDecoder, MAX_COMPONENTS};
+ use crate::errors::DecodeErrors;
+@@ -101,8 +104,16 @@ where
+         .ok_or(DecodeErrors::FormatStatic("Marker length < 2"))?;
+ 
+     let mut bytes = core::mem::take(&mut decoder.marker_body_scratch);
+-    bytes.clear();
+-    bytes.resize(body_len, 0);
++    if let Err(error) = try_resize_preserving(
++        &mut bytes,
++        body_len,
++        0,
++        "Could not allocate marker body buffer"
++    ) {
++        bytes.clear();
++        decoder.marker_body_scratch = bytes;
++        return Err(error);
++    }
+ 
+     for (chunk_index, chunk) in bytes.chunks_mut(MARKER_BODY_CANCEL_CHUNK_SIZE).enumerate() {
+         if chunk_index > 0 {
+@@ -187,7 +198,11 @@ where
+                 .find(|(class, slot, _)| *class == dc_or_ac && *slot == index)
+             {
+                 Some(entry) => entry.2 = table,
+-                None => new_tables.push((dc_or_ac, index, table))
++                None => try_push(
++                    &mut new_tables,
++                    (dc_or_ac, index, table),
++                    "Could not allocate Huffman table list"
++                )?
+             }
+         }
+         if cursor.remaining() > 0 {
+@@ -226,7 +241,10 @@ where
+             Dc { index: usize, l: u8, u: u8 },
+             Ac { index: usize, kx: u8 }
+         }
+-        let mut entries: Vec<DacEntry> = Vec::with_capacity(cursor.body().len() / 2);
++        let mut entries: Vec<DacEntry> = try_vec_with_capacity(
++            cursor.body().len() / 2,
++            "Could not allocate DAC entry buffer"
++        )?;
+         while cursor.remaining() >= 2 {
+             let ht_info = cursor.read_u8()?;
+             let cs_value = cursor.read_u8()?;
+@@ -251,7 +269,11 @@ where
+                             "Invalid conditioning table value {cs_value:x} for AC table, lower nibble should not exceed upper"
+                         )));
+                     }
+-                    entries.push(DacEntry::Dc { index, l, u });
++                    try_push(
++                        &mut entries,
++                        DacEntry::Dc { index, l, u },
++                        "Could not allocate DAC entry buffer"
++                    )?;
+                 }
+                 1 => {
+                     /* AC */
+@@ -260,7 +282,11 @@ where
+                             "Invalid conditioning table value {cs_value} for AC table, should be in [1,63]"
+                         )));
+                     }
+-                    entries.push(DacEntry::Ac { index, kx: cs_value });
++                    try_push(
++                        &mut entries,
++                        DacEntry::Ac { index, kx: cs_value },
++                        "Could not allocate DAC entry buffer"
++                    )?;
+                 }
+                 _ => {
+                     return Err(DecodeErrors::ArithmeticDecode(format!(
+@@ -436,12 +462,15 @@ pub(crate) fn parse_start_of_frame<T: ZByteReaderTrait>(
+         }
+ 
+         // Build components list locally; commit only when the whole body parses.
+-        let mut components = Vec::with_capacity(num_components as usize);
++        let mut components = try_vec_with_capacity(
++            usize::from(num_components),
++            "Could not allocate component list"
++        )?;
+         let mut temp = [0; 3];
+         for pos in 0..num_components {
+             cursor.read_exact(&mut temp)?;
+             let component = Components::from(temp, pos)?;
+-            components.push(component);
++            try_push(&mut components, component, "Could not allocate component list")?;
+         }
+ 
+         let mut h_max = 1;
+@@ -593,7 +622,10 @@ pub(crate) fn parse_sos<T: ZByteReaderTrait>(
+         // Validate inputs first; only mutate component table assignments at the
+         // end so a malformed body cannot leave the decoder half-updated.
+         let mut z_order = image.z_order;
+-        let mut huff_assignments: Vec<(usize, u8)> = Vec::with_capacity(ns as usize);
++        let mut huff_assignments: Vec<(usize, u8)> = try_vec_with_capacity(
++            usize::from(ns),
++            "Could not allocate scan component assignments"
++        )?;
+         let mut scan_subsampled = false;
+         for i in 0..ns {
+             let id = cursor.read_u8()?;
+@@ -637,7 +669,11 @@ pub(crate) fn parse_sos<T: ZByteReaderTrait>(
+                 )));
+             }
+ 
+-            huff_assignments.push((usize::from(j), y));
++            try_push(
++                &mut huff_assignments,
++                (usize::from(j), y),
++                "Could not allocate scan component assignments"
++            )?;
+             z_order[i as usize] = j as usize;
+ 
+             let component = &image.components[usize::from(j)];
+@@ -735,7 +771,10 @@ pub(crate) fn parse_app13<T: ZByteReaderTrait>(
+         let body = cursor.body();
+ 
+         let new_iptc = if body.len() > IPTC_PREFIX.len() && &body[..IPTC_PREFIX.len()] == IPTC_PREFIX {
+-            Some(body[IPTC_PREFIX.len()..].to_vec())
++            Some(try_vec_from_slice(
++                &body[IPTC_PREFIX.len()..],
++                "Could not allocate IPTC metadata buffer"
++            )?)
+         } else {
+             None
+         };
+@@ -813,12 +852,18 @@ pub(crate) fn parse_app1<T: ZByteReaderTrait>(
+ 
+         let payload = if body.len() > 6 && &body[..6] == b"Exif\x00\x00" {
+             trace!("Exif segment present");
+-            App1Payload::Exif(body[6..].to_vec())
++            App1Payload::Exif(try_vec_from_slice(
++                &body[6..],
++                "Could not allocate EXIF metadata buffer"
++            )?)
+         } else if body.len() > XMP_NAMESPACE_PREFIX.len()
+             && &body[..XMP_NAMESPACE_PREFIX.len()] == XMP_NAMESPACE_PREFIX
+         {
+             trace!("XMP Data Present");
+-            App1Payload::Xmp(body[XMP_NAMESPACE_PREFIX.len()..].to_vec())
++            App1Payload::Xmp(try_vec_from_slice(
++                &body[XMP_NAMESPACE_PREFIX.len()..],
++                "Could not allocate XMP metadata buffer"
++            )?)
+         } else if body.len() > EXTENDED_XMP_NAMESPACE_PREFIX.len()
+             && &body[..EXTENDED_XMP_NAMESPACE_PREFIX.len()] == EXTENDED_XMP_NAMESPACE_PREFIX
+         {
+@@ -827,7 +872,10 @@ pub(crate) fn parse_app1<T: ZByteReaderTrait>(
+             if rest.len() < EXTENDED_XMP_HEADER_SIZE {
+                 return Err(DecodeErrors::FormatStatic("Too small Extended XMP segment"));
+             }
+-            let guid = rest[0..EXTENDED_XMP_GUID_SIZE].to_vec();
++            let guid = try_vec_from_slice(
++                &rest[0..EXTENDED_XMP_GUID_SIZE],
++                "Could not allocate Extended XMP GUID buffer"
++            )?;
+             let total_size_start = EXTENDED_XMP_GUID_SIZE;
+             let total_size_end = total_size_start + EXTENDED_XMP_TOTAL_SIZE_SIZE;
+             let total_size =
+@@ -835,7 +883,10 @@ pub(crate) fn parse_app1<T: ZByteReaderTrait>(
+             let offset_start = total_size_end;
+             let offset_end = offset_start + EXTENDED_XMP_OFFSET_SIZE;
+             let offset = u32::from_be_bytes(rest[offset_start..offset_end].try_into().unwrap());
+-            let data = rest[EXTENDED_XMP_HEADER_SIZE..].to_vec();
++            let data = try_vec_from_slice(
++                &rest[EXTENDED_XMP_HEADER_SIZE..],
++                "Could not allocate Extended XMP segment buffer"
++            )?;
+             App1Payload::ExtendedXmp(ExtendedXmpSegment { offset, total_size, guid, data })
+         } else {
+             warn!("Unknown format for APP1 tag, skipping");
+@@ -851,7 +902,11 @@ pub(crate) fn parse_app1<T: ZByteReaderTrait>(
+                     .extended_xmp_bytes_received
+                     .checked_add(seg.data.len())
+                     .ok_or(DecodeErrors::FormatStatic("Extended XMP size overflow"))?;
+-                decoder.extended_xmp_segments.push(seg);
++                try_push(
++                    &mut decoder.extended_xmp_segments,
++                    seg,
++                    "Could not allocate Extended XMP segment list"
++                )?;
+                 decoder.extended_xmp_bytes_received = bytes_received;
+             }
+             App1Payload::Unknown => {}
+@@ -889,7 +944,7 @@ pub(crate) fn parse_app2<T: ZByteReaderTrait>(
+             // numbering, with a warning. Keep the chunk, so that `icc_profile()`
+             // returns `None` for the whole inconsistent profile.
+ 
+-            let data = rest[2..].to_vec();
++            let data = try_vec_from_slice(&rest[2..], "Could not allocate ICC chunk buffer")?;
+             App2Payload::IccChunk(ICCChunk {
+                 seq_no,
+                 num_markers,
+@@ -904,7 +959,7 @@ pub(crate) fn parse_app2<T: ZByteReaderTrait>(
+                     App2Payload::GainMap(GainMapInfo { data: Vec::new() })
+                 }
+                 n if n > 4 => App2Payload::GainMap(GainMapInfo {
+-                    data: rest.to_vec()
++                    data: try_vec_from_slice(rest, "Could not allocate gain map metadata buffer")?
+                 }),
+                 _ => App2Payload::Unknown
+             }
+@@ -915,7 +970,10 @@ pub(crate) fn parse_app2<T: ZByteReaderTrait>(
+             // body_start + body.len(); subtract to recover the origin.
+             let body_start_pos = decoder.stream.position()? - body.len() as u64;
+             let mpf_offset = body_start_pos + MPF_DATA.len() as u64;
+-            let data = body[MPF_DATA.len()..].to_vec();
++            let data = try_vec_from_slice(
++                &body[MPF_DATA.len()..],
++                "Could not allocate MPF metadata buffer"
++            )?;
+             App2Payload::Mpf { offset: mpf_offset, data }
+         } else {
+             App2Payload::Unknown
+@@ -923,11 +981,21 @@ pub(crate) fn parse_app2<T: ZByteReaderTrait>(
+ 
+         // Commit phase.
+         match payload {
+-            App2Payload::IccChunk(chunk) => decoder.icc_data.push(chunk),
++            App2Payload::IccChunk(chunk) => {
++                try_push(
++                    &mut decoder.icc_data,
++                    chunk,
++                    "Could not allocate ICC chunk list"
++                )?;
++            }
+             App2Payload::GainMap(info) => {
+                 // libultrahdr reads the first ISO 21496-1 segment of a JPEG and skips the rest.
+                 if decoder.info.gain_map_info.is_empty() {
+-                    decoder.info.gain_map_info.push(info);
++                    try_push(
++                        &mut decoder.info.gain_map_info,
++                        info,
++                        "Could not allocate gain map metadata list"
++                    )?;
+                 } else {
+                     warn!("Skipping an extra gain map metadata segment");
+                 }
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/lib.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/lib.rs
+index ff0adbfcdea66..b6b2e2aa4e41e 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/lib.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/lib.rs
+@@ -347,6 +347,7 @@ pub use crate::decoder::{
+ };
+ pub use crate::marker::Marker;
+ pub use zune_core::options::JpegScale;
++mod alloc_util;
+ mod bitstream;
+ #[cfg(feature = "arith")]
+ mod bitstream_arith;
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/lossless.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/lossless.rs
+index db36129c50f6c..42a341ad61341 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/lossless.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/lossless.rs
+@@ -17,6 +17,7 @@ use zune_core::bytestream::{ZByteReaderTrait, ZReader};
+ use zune_core::colorspace::ColorSpace;
+ use zune_core::log::warn;
+ 
++use crate::alloc_util::{try_push, try_vec_filled, try_vec_with_capacity};
+ use crate::decoder::{EntropyTables, JpegDecoder};
+ use crate::errors::{DecodeErrors, UnsupportedSchemes};
+ use crate::huffman::HuffmanTable;
+@@ -90,13 +91,12 @@ impl Entropy {
+     }
+ }
+ 
+-fn row<T: Clone + Default>(width: usize) -> Result<Vec<T>, DecodeErrors> {
+-    let mut samples = Vec::new();
+-    samples.try_reserve_exact(width).map_err(|_| {
+-        DecodeErrors::FormatStatic("Could not allocate lossless JPEG prediction row")
+-    })?;
+-    samples.resize(width, T::default());
+-    Ok(samples)
++fn row<T: Copy + Default>(width: usize) -> Result<Vec<T>, DecodeErrors> {
++    try_vec_filled(
++        width,
++        T::default(),
++        "Could not allocate lossless JPEG prediction row"
++    )
+ }
+ 
+ #[cfg(test)]
+@@ -337,18 +337,22 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+         let width = usize::from(self.info.width);
+         let height = usize::from(self.info.height);
+         let channels = self.options.jpeg_get_out_colorspace().num_components();
+-        let mut histories = self
+-            .components
+-            .iter()
+-            .map(|_| {
+-                let differences = if self.is_arithmetic { row(width)? } else { Vec::new() };
+-                Ok(History {
++        let mut histories = try_vec_with_capacity(
++            self.components.len(),
++            "Could not allocate lossless JPEG history list"
++        )?;
++        for _ in &self.components {
++            let differences = if self.is_arithmetic { row(width)? } else { Vec::new() };
++            try_push(
++                &mut histories,
++                History {
+                     previous: row(width)?,
+                     current: row(width)?,
+                     differences
+-                })
+-            })
+-            .collect::<Result<Vec<_>, DecodeErrors>>()?;
++                },
++                "Could not allocate lossless JPEG history list"
++            )?;
++        }
+         let mut bits = Entropy::Huffman(LosslessBits {
+             byte:      0,
+             remaining: 0
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu.rs
+index 548c66b6d932b..c5738402d99cc 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu.rs
+@@ -6,8 +6,8 @@
+  * You can redistribute it or modify it under terms of the MIT, Apache License or Zlib license
+  */
+ 
++use alloc::format;
+ use alloc::vec::Vec;
+-use alloc::{format, vec};
+ use core::cmp::min;
+ 
+ use zune_core::bytestream::ZByteReaderTrait;
+@@ -15,6 +15,7 @@ use zune_core::colorspace::ColorSpace;
+ use zune_core::colorspace::ColorSpace::Luma;
+ use zune_core::log::{error, trace, warn};
+ 
++use crate::alloc_util::{try_resize_preserving, try_vec_filled};
+ use crate::bitstream::BitStream;
+ use crate::components::SampleRatios;
+ use crate::decoder::{HeaderAppendStateSnapshot, McuDecodeOutput, MAX_COMPONENTS};
+@@ -293,7 +294,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+ 
+         if self.is_interleaved {
+             // set upsampling functions
+-            self.set_upsampling();
++            self.set_upsampling()?;
+ 
+             mcu_width = self.mcu_x;
+             mcu_height = self.mcu_y;
+@@ -379,13 +380,23 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                 // allocate enough space to hold a whole MCU width
+                 // this means we should take into account sampling ratios
+                 // `*8` is because each MCU spans 8 widths.
+-                let len = comp.width_stride * comp.vertical_sample * 8;
++                let len = comp
++                    .width_stride
++                    .checked_mul(comp.vertical_sample)
++                    .and_then(|len| len.checked_mul(8))
++                    .ok_or(DecodeErrors::FormatStatic(
++                        "MCU raw coefficient buffer size overflow"
++                    ))?;
+ 
+                 comp.needed = true;
+                 if !resuming || comp.raw_coeff.len() != len {
+                     // Reuse capacity across decodes; zero contents.
+-                    comp.raw_coeff.clear();
+-                    comp.raw_coeff.resize(len, 0);
++                    try_resize_preserving(
++                        &mut comp.raw_coeff,
++                        len,
++                        0,
++                        "Could not allocate MCU raw coefficient buffer"
++                    )?;
+                 }
+             } else {
+                 comp.needed = false;
+@@ -445,15 +456,24 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+ 
+         let is_hv = usize::from(self.is_interleaved && !raw_mode);
+         let upsampler_scratch_size = is_hv
+-            * self
+-                .components
+-                .iter()
+-                .map(|x| x.width_stride)
+-                .max()
+-                .unwrap_or(0)
+-            * 8;
++            .checked_mul(
++                self.components
++                    .iter()
++                    .map(|x| x.width_stride)
++                    .max()
++                    .unwrap_or(0)
++            )
++            .and_then(|len| len.checked_mul(8))
++            .ok_or(DecodeErrors::FormatStatic(
++                "Upsampler scratch buffer size overflow"
++            ))?;
+         if upsampler_scratch_space.len() != upsampler_scratch_size {
+-            upsampler_scratch_space.resize(upsampler_scratch_size, 0);
++            try_resize_preserving(
++                upsampler_scratch_space,
++                upsampler_scratch_size,
++                0,
++                "Could not allocate upsampler scratch buffer"
++            )?;
+         }
+ 
+         // Every scan walks the whole image, so bound the number of scans as the
+@@ -1426,17 +1446,25 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+         let raw_mode = output.is_raw();
+         let is_hv = usize::from(self.is_interleaved && !raw_mode);
+         let upsampler_scratch_size = is_hv
+-            * self
+-                .components
+-                .iter()
+-                .map(|x| x.width_stride)
+-                .max()
+-                .unwrap_or(0)
+-            * 8;
++            .checked_mul(
++                self.components
++                    .iter()
++                    .map(|x| x.width_stride)
++                    .max()
++                    .unwrap_or(0)
++            )
++            .and_then(|len| len.checked_mul(8))
++            .ok_or(DecodeErrors::FormatStatic(
++                "Upsampler scratch buffer size overflow"
++            ))?;
+         let width = usize::from(self.info.width);
+         let padded_width = calculate_padded_width(width, self.info.sample_ratio);
+ 
+-        let mut upsampler_scratch_space = vec![0; upsampler_scratch_size];
++        let mut upsampler_scratch_space = try_vec_filled(
++            upsampler_scratch_size,
++            0,
++            "Could not allocate upsampler scratch buffer"
++        )?;
+ 
+         for (pos, comp) in self.components.iter_mut().enumerate() {
+             // Mark only needed components for computing output colors.
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu_prog.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu_prog.rs
+index 718ba359df71d..db4c12e1bdcfc 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu_prog.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu_prog.rs
+@@ -17,6 +17,7 @@ use zune_core::bytestream::{ZByteReaderTrait, ZReader};
+ use zune_core::colorspace::ColorSpace;
+ use zune_core::log::{error, trace, warn};
+ 
++use crate::alloc_util::try_resize_preserving;
+ use crate::bitstream::BitStream;
+ use crate::components::SampleRatios;
+ use crate::decoder::{JpegDecoder, McuDecodeOutput, ProgressiveFineCheckpoint, MAX_COMPONENTS};
+@@ -268,7 +269,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+ 
+         if self.is_interleaved {
+             // this helps us catch component errors.
+-            self.set_upsampling();
++            self.set_upsampling()?;
+         }
+         if self.is_interleaved {
+             mcu_width = self.mcu_x;
+@@ -1363,18 +1364,26 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+         // Size of our output image(width*height)
+         let is_hv = usize::from(self.is_interleaved);
+         let upsampler_scratch_size = is_hv
+-            * self
+-                .components
+-                .iter()
+-                .map(|x| x.width_stride)
+-                .max()
+-                .unwrap_or(0)
+-            * 8;
++            .checked_mul(
++                self.components
++                    .iter()
++                    .map(|x| x.width_stride)
++                    .max()
++                    .unwrap_or(0)
++            )
++            .and_then(|len| len.checked_mul(8))
++            .ok_or(DecodeErrors::FormatStatic(
++                "Upsampler scratch buffer size overflow"
++            ))?;
+         let width = usize::from(self.info.width);
+         let padded_width = calculate_padded_width(width, self.info.sample_ratio);
+ 
+-        upsampler_scratch_space.clear();
+-        upsampler_scratch_space.resize(upsampler_scratch_size, 0);
++        try_resize_preserving(
++            upsampler_scratch_space,
++            upsampler_scratch_size,
++            0,
++            "Could not allocate upsampler scratch buffer"
++        )?;
+         let mut tmp = [0_i32; DCT_BLOCK];
+ 
+         let raw_mode = output.is_raw();
+@@ -1398,11 +1407,22 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                 // allocate enough space to hold a whole MCU width
+                 // this means we should take into account sampling ratios
+                 // `*8` is because each MCU spans 8 widths.
+-                let len = comp.width_stride * comp.vertical_sample * 8;
++                let len = comp
++                    .width_stride
++                    .checked_mul(comp.vertical_sample)
++                    .and_then(|len| len.checked_mul(8))
++                    .ok_or(DecodeErrors::FormatStatic(
++                        "MCU raw coefficient buffer size overflow"
++                    ))?;
+ 
+                 comp.needed = true;
+                 if comp.raw_coeff.len() != len {
+-                    comp.raw_coeff.resize(len, 0);
++                    try_resize_preserving(
++                        &mut comp.raw_coeff,
++                        len,
++                        0,
++                        "Could not allocate MCU raw coefficient buffer"
++                    )?;
+                 }
+             } else {
+                 comp.needed = false;
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/scaled.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/scaled.rs
+index cfcc19493293e..21d5b16107e68 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/scaled.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/scaled.rs
+@@ -9,11 +9,13 @@
+ //! Reduced-IDCT decoding with coded and decoded geometry kept separate.
+ 
+ use alloc::boxed::Box;
+-use alloc::vec;
+ use alloc::vec::Vec;
+ 
+ use zune_core::bytestream::ZByteReaderTrait;
+ 
++use crate::alloc_util::{
++    check_array_layout, try_push, try_vec_filled, try_vec_with_capacity
++};
+ use crate::decoder::{IDCTPtr, McuDecodeOutput, MAX_COMPONENTS};
+ use crate::errors::DecodeErrors;
+ use crate::idct::scalar::{
+@@ -158,6 +160,14 @@ struct ScaledPlane {
+     samples:           Vec<i16>
+ }
+ 
++fn scaled_plane_sample_count(stride: usize, rows: usize) -> Result<usize, DecodeErrors> {
++    let length = stride
++        .checked_mul(rows)
++        .ok_or(DecodeErrors::FormatStatic("scaled component size overflow"))?;
++    check_array_layout::<i16>(length, "scaled component size overflow")?;
++    Ok(length)
++}
++
+ impl ScaledOutput {
+     fn new<T: ZByteReaderTrait>(
+         decoder: &JpegDecoder<T>, scale: JpegScale
+@@ -182,7 +192,10 @@ impl ScaledOutput {
+             .map(|c| c.vertical_sample)
+             .max()
+             .ok_or(DecodeErrors::FormatStatic("scaled image has no components"))?;
+-        let mut planes = Vec::with_capacity(decoder.components.len());
++        let mut planes = try_vec_with_capacity(
++            decoder.components.len(),
++            "Could not allocate scaled component list"
++        )?;
+         for component in &decoder.components {
+             let mut block_size = minimum;
+             // Match native component-size selection: e.g. half-scale 4:2:0
+@@ -207,22 +220,34 @@ impl ScaledOutput {
+                 14 => idct_scaled_14x14,
+                 _ => unreachable!()
+             };
+-            let stride = width.div_ceil(h_max * 8) * component.horizontal_sample * block_size;
+-            let rows = height.div_ceil(v_max * 8) * component.vertical_sample * block_size;
+-            let length = stride
+-                .checked_mul(rows)
++            let stride = width
++                .div_ceil(h_max * 8)
++                .checked_mul(component.horizontal_sample)
++                .and_then(|v| v.checked_mul(block_size))
+                 .ok_or(DecodeErrors::FormatStatic("scaled component size overflow"))?;
+-            planes.push(ScaledPlane {
+-                width: (width * component.horizontal_sample * block_size).div_ceil(h_max * 8),
+-                height: (height * component.vertical_sample * block_size).div_ceil(v_max * 8),
+-                stride,
+-                block_size,
+-                horizontal_expand: h_max * minimum / (component.horizontal_sample * block_size),
+-                vertical_expand: v_max * minimum / (component.vertical_sample * block_size),
+-                fancy: minimum > 1,
+-                transform,
+-                samples: vec![128; length]
+-            });
++            let rows = height
++                .div_ceil(v_max * 8)
++                .checked_mul(component.vertical_sample)
++                .and_then(|v| v.checked_mul(block_size))
++                .ok_or(DecodeErrors::FormatStatic("scaled component size overflow"))?;
++            let length = scaled_plane_sample_count(stride, rows)?;
++            let samples =
++                try_vec_filled(length, 128, "Could not allocate scaled component buffer")?;
++            try_push(
++                &mut planes,
++                ScaledPlane {
++                    width: (width * component.horizontal_sample * block_size).div_ceil(h_max * 8),
++                    height: (height * component.vertical_sample * block_size).div_ceil(v_max * 8),
++                    stride,
++                    block_size,
++                    horizontal_expand: h_max * minimum / (component.horizontal_sample * block_size),
++                    vertical_expand: v_max * minimum / (component.vertical_sample * block_size),
++                    fancy: minimum > 1,
++                    transform,
++                    samples
++                },
++                "Could not allocate scaled component list"
++            )?;
+         }
+         Ok(Self {
+             width: (width * scale.numerator()).div_ceil(scale.denominator()),
+@@ -258,8 +283,15 @@ impl ScaledOutput {
+     fn pack<T: ZByteReaderTrait>(
+         &self, decoder: &JpegDecoder<T>, output: &mut [u8]
+     ) -> Result<(), DecodeErrors> {
+-        let padded_width = self.width.div_ceil(16) * 16;
+-        let mut rows: [Vec<i16>; MAX_COMPONENTS] = core::array::from_fn(|_| vec![0; padded_width]);
++        let padded_width = self
++            .width
++            .div_ceil(16)
++            .checked_mul(16)
++            .ok_or(DecodeErrors::FormatStatic("scaled row width overflow"))?;
++        let mut rows: [Vec<i16>; MAX_COMPONENTS] = core::array::from_fn(|_| Vec::new());
++        for row in &mut rows {
++            *row = try_vec_filled(padded_width, 0, "Could not allocate scaled row buffer")?;
++        }
+         let output_colorspace = decoder.options.jpeg_get_out_colorspace();
+         let row_bytes = self.width * output_colorspace.num_components();
+         let mut cancel = decoder.cancel_debounced(self.width.div_ceil(8));
+@@ -324,3 +356,20 @@ impl ScaledPlane {
+         }
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use core::mem::size_of;
++
++    use super::scaled_plane_sample_count;
++
++    #[test]
++    fn scaled_plane_sample_count_checks_overflow_and_isize_limit() {
++        assert_eq!(scaled_plane_sample_count(16, 8).unwrap(), 128);
++        assert!(scaled_plane_sample_count(usize::MAX, 2).is_err());
++
++        let max_samples = (isize::MAX as usize) / size_of::<i16>();
++        assert_eq!(scaled_plane_sample_count(max_samples, 1).unwrap(), max_samples);
++        assert!(scaled_plane_sample_count(max_samples + 1, 1).is_err());
++    }
++}
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/upsampler.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/upsampler.rs
+index 97b8038efaf6c..7e54180f2c8a2 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/upsampler.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/upsampler.rs
+@@ -206,7 +206,7 @@ mod tests {
+                     decoder.decode_headers().unwrap();
+                     decoder.info.width = width;
+                     crate::misc::setup_component_params(&mut decoder).unwrap();
+-                    decoder.set_upsampling();
++                    decoder.set_upsampling().unwrap();
+                     let component = &mut decoder.components[1];
+                     if width > 4 {
+                         assert_eq!(
+@@ -218,7 +218,7 @@ mod tests {
+                     assert_eq!(component.sample_ratio, SampleRatios::Generic(2, vertical));
+                     component.width_stride = 8;
+                     component.raw_coeff = (0_i16..64).collect();
+-                    component.setup_upsample_scanline();
++                    component.setup_upsample_scanline().unwrap();
+                     upsample(component, 1, 0, &mut [], false).unwrap();
+                     for y in 0..8 * vertical {
+                         for x in 0..16 {
+diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/worker.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/worker.rs
+index 91155c1d05483..afc4361ba083c 100644
+--- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/worker.rs
++++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/worker.rs
+@@ -6,12 +6,13 @@
+  * You can redistribute it or modify it under terms of the MIT, Apache License or Zlib license
+  */
+ #![allow(clippy::cast_sign_loss,clippy::cast_possible_wrap,clippy::cast_possible_truncation)]
+-use alloc::{format, vec};
++use alloc::format;
+ use core::convert::TryInto;
+ use core::cmp::min;
+ 
+ use zune_core::colorspace::ColorSpace;
+ 
++use crate::alloc_util::{try_resize_preserving, try_vec_filled};
+ use crate::color_convert::{ycbcr_to_grayscale, ColorConvertRowPtr};
+ use crate::components::{Components, SampleRatios};
+ use crate::decoder::{ColorConvert16Ptr, MAX_COMPONENTS};
+@@ -96,7 +97,7 @@ pub(crate) fn color_convert(
+                 color_convert_16,
+                 color_convert_row,
+                 output
+-            );
++            )?;
+         }
+         (ColorSpace::CMYK, ColorSpace::RGB) => {
+             color_convert_cymk_to_rgb::<3>(unprocessed, width, padded_width, output);
+@@ -291,8 +292,22 @@ fn color_convert_ycck_to_cmyk(
+     mcu_block: &[&[i16]; MAX_COMPONENTS], width: usize, padded_width: usize,
+     color_convert_16: ColorConvert16Ptr, color_convert_row: Option<ColorConvertRowPtr>,
+     output: &mut [u8]
+-) {
+-    let mut rgb = vec![0_u8; width * 3 * (output.len() / (width * 4))];
++) -> Result<(), DecodeErrors> {
++    let rows = width
++        .checked_mul(4)
++        .filter(|&row_bytes| row_bytes != 0)
++        .map_or(0, |row_bytes| output.len() / row_bytes);
++    let rgb_len = width
++        .checked_mul(3)
++        .and_then(|row_bytes| row_bytes.checked_mul(rows))
++        .ok_or(DecodeErrors::FormatStatic(
++            "YCCK to CMYK scratch buffer size overflow"
++        ))?;
++    let mut rgb = try_vec_filled(
++        rgb_len,
++        0_u8,
++        "Could not allocate YCCK to CMYK scratch buffer"
++    )?;
+     color_convert_ycbcr(
+         mcu_block,
+         width,
+@@ -314,6 +329,7 @@ fn color_convert_ycck_to_cmyk(
+             pix[3] = (*k) as u8;
+         }
+     }
++    Ok(())
+ }
+ 
+ #[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
+@@ -585,9 +601,17 @@ pub(crate) fn upsample(
+             //assert_eq!(component.raw_coeff.len() * 2, component.upsample_dest.len());
+             // Before it was an assert, but numerous and numerous and numerous
+             // bug fixes and ad hoc solutions later, I have now just decided  to keep it as a resize
+-            component
+-                .upsample_dest
+-                .resize(component.raw_coeff.len() * 2, 0);
++            let dest_len = component.raw_coeff.len().checked_mul(2).ok_or(
++                DecodeErrors::FormatStatic("Upsampling destination buffer size overflow")
++            )?;
++            if component.upsample_dest.len() != dest_len {
++                try_resize_preserving(
++                    &mut component.upsample_dest,
++                    dest_len,
++                    0,
++                    "Could not allocate upsampling destination buffer"
++                )?;
++            }
+ 
+             let raw_coeff = &component.raw_coeff;
+             let dest_coeff = &mut component.upsample_dest;
+@@ -669,6 +693,8 @@ pub(crate) fn upsample(
+ }
+ #[cfg(test)]
+ mod color_row_tests {
++    use alloc::vec;
++
+     use zune_core::options::DecoderOptions;
+ 
+     use super::*;
+-- 
+2.56.1
+

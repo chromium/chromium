@@ -17,6 +17,7 @@ use zune_core::bytestream::{ZByteReaderTrait, ZReader};
 use zune_core::colorspace::ColorSpace;
 use zune_core::log::warn;
 
+use crate::alloc_util::{try_push, try_vec_filled, try_vec_with_capacity};
 use crate::decoder::{EntropyTables, JpegDecoder};
 use crate::errors::{DecodeErrors, UnsupportedSchemes};
 use crate::huffman::HuffmanTable;
@@ -90,13 +91,12 @@ impl Entropy {
     }
 }
 
-fn row<T: Clone + Default>(width: usize) -> Result<Vec<T>, DecodeErrors> {
-    let mut samples = Vec::new();
-    samples.try_reserve_exact(width).map_err(|_| {
-        DecodeErrors::FormatStatic("Could not allocate lossless JPEG prediction row")
-    })?;
-    samples.resize(width, T::default());
-    Ok(samples)
+fn row<T: Copy + Default>(width: usize) -> Result<Vec<T>, DecodeErrors> {
+    try_vec_filled(
+        width,
+        T::default(),
+        "Could not allocate lossless JPEG prediction row"
+    )
 }
 
 #[cfg(test)]
@@ -337,18 +337,22 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
         let width = usize::from(self.info.width);
         let height = usize::from(self.info.height);
         let channels = self.options.jpeg_get_out_colorspace().num_components();
-        let mut histories = self
-            .components
-            .iter()
-            .map(|_| {
-                let differences = if self.is_arithmetic { row(width)? } else { Vec::new() };
-                Ok(History {
+        let mut histories = try_vec_with_capacity(
+            self.components.len(),
+            "Could not allocate lossless JPEG history list"
+        )?;
+        for _ in &self.components {
+            let differences = if self.is_arithmetic { row(width)? } else { Vec::new() };
+            try_push(
+                &mut histories,
+                History {
                     previous: row(width)?,
                     current: row(width)?,
                     differences
-                })
-            })
-            .collect::<Result<Vec<_>, DecodeErrors>>()?;
+                },
+                "Could not allocate lossless JPEG history list"
+            )?;
+        }
         let mut bits = Entropy::Huffman(LosslessBits {
             byte:      0,
             remaining: 0

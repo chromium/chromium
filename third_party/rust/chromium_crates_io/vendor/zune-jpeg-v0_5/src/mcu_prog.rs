@@ -17,6 +17,7 @@ use zune_core::bytestream::{ZByteReaderTrait, ZReader};
 use zune_core::colorspace::ColorSpace;
 use zune_core::log::{error, trace, warn};
 
+use crate::alloc_util::try_resize_preserving;
 use crate::bitstream::BitStream;
 use crate::components::SampleRatios;
 use crate::decoder::{JpegDecoder, McuDecodeOutput, ProgressiveFineCheckpoint, MAX_COMPONENTS};
@@ -268,7 +269,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
 
         if self.is_interleaved {
             // this helps us catch component errors.
-            self.set_upsampling();
+            self.set_upsampling()?;
         }
         if self.is_interleaved {
             mcu_width = self.mcu_x;
@@ -1363,18 +1364,26 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
         // Size of our output image(width*height)
         let is_hv = usize::from(self.is_interleaved);
         let upsampler_scratch_size = is_hv
-            * self
-                .components
-                .iter()
-                .map(|x| x.width_stride)
-                .max()
-                .unwrap_or(0)
-            * 8;
+            .checked_mul(
+                self.components
+                    .iter()
+                    .map(|x| x.width_stride)
+                    .max()
+                    .unwrap_or(0)
+            )
+            .and_then(|len| len.checked_mul(8))
+            .ok_or(DecodeErrors::FormatStatic(
+                "Upsampler scratch buffer size overflow"
+            ))?;
         let width = usize::from(self.info.width);
         let padded_width = calculate_padded_width(width, self.info.sample_ratio);
 
-        upsampler_scratch_space.clear();
-        upsampler_scratch_space.resize(upsampler_scratch_size, 0);
+        try_resize_preserving(
+            upsampler_scratch_space,
+            upsampler_scratch_size,
+            0,
+            "Could not allocate upsampler scratch buffer"
+        )?;
         let mut tmp = [0_i32; DCT_BLOCK];
 
         let raw_mode = output.is_raw();
@@ -1398,11 +1407,22 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                 // allocate enough space to hold a whole MCU width
                 // this means we should take into account sampling ratios
                 // `*8` is because each MCU spans 8 widths.
-                let len = comp.width_stride * comp.vertical_sample * 8;
+                let len = comp
+                    .width_stride
+                    .checked_mul(comp.vertical_sample)
+                    .and_then(|len| len.checked_mul(8))
+                    .ok_or(DecodeErrors::FormatStatic(
+                        "MCU raw coefficient buffer size overflow"
+                    ))?;
 
                 comp.needed = true;
                 if comp.raw_coeff.len() != len {
-                    comp.raw_coeff.resize(len, 0);
+                    try_resize_preserving(
+                        &mut comp.raw_coeff,
+                        len,
+                        0,
+                        "Could not allocate MCU raw coefficient buffer"
+                    )?;
                 }
             } else {
                 comp.needed = false;

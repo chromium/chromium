@@ -6,8 +6,8 @@
  * You can redistribute it or modify it under terms of the MIT, Apache License or Zlib license
  */
 
+use alloc::format;
 use alloc::vec::Vec;
-use alloc::{format, vec};
 use core::cmp::min;
 
 use zune_core::bytestream::ZByteReaderTrait;
@@ -15,6 +15,7 @@ use zune_core::colorspace::ColorSpace;
 use zune_core::colorspace::ColorSpace::Luma;
 use zune_core::log::{error, trace, warn};
 
+use crate::alloc_util::{try_resize_preserving, try_vec_filled};
 use crate::bitstream::BitStream;
 use crate::components::SampleRatios;
 use crate::decoder::{HeaderAppendStateSnapshot, McuDecodeOutput, MAX_COMPONENTS};
@@ -293,7 +294,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
 
         if self.is_interleaved {
             // set upsampling functions
-            self.set_upsampling();
+            self.set_upsampling()?;
 
             mcu_width = self.mcu_x;
             mcu_height = self.mcu_y;
@@ -379,13 +380,23 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                 // allocate enough space to hold a whole MCU width
                 // this means we should take into account sampling ratios
                 // `*8` is because each MCU spans 8 widths.
-                let len = comp.width_stride * comp.vertical_sample * 8;
+                let len = comp
+                    .width_stride
+                    .checked_mul(comp.vertical_sample)
+                    .and_then(|len| len.checked_mul(8))
+                    .ok_or(DecodeErrors::FormatStatic(
+                        "MCU raw coefficient buffer size overflow"
+                    ))?;
 
                 comp.needed = true;
                 if !resuming || comp.raw_coeff.len() != len {
                     // Reuse capacity across decodes; zero contents.
-                    comp.raw_coeff.clear();
-                    comp.raw_coeff.resize(len, 0);
+                    try_resize_preserving(
+                        &mut comp.raw_coeff,
+                        len,
+                        0,
+                        "Could not allocate MCU raw coefficient buffer"
+                    )?;
                 }
             } else {
                 comp.needed = false;
@@ -445,15 +456,24 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
 
         let is_hv = usize::from(self.is_interleaved && !raw_mode);
         let upsampler_scratch_size = is_hv
-            * self
-                .components
-                .iter()
-                .map(|x| x.width_stride)
-                .max()
-                .unwrap_or(0)
-            * 8;
+            .checked_mul(
+                self.components
+                    .iter()
+                    .map(|x| x.width_stride)
+                    .max()
+                    .unwrap_or(0)
+            )
+            .and_then(|len| len.checked_mul(8))
+            .ok_or(DecodeErrors::FormatStatic(
+                "Upsampler scratch buffer size overflow"
+            ))?;
         if upsampler_scratch_space.len() != upsampler_scratch_size {
-            upsampler_scratch_space.resize(upsampler_scratch_size, 0);
+            try_resize_preserving(
+                upsampler_scratch_space,
+                upsampler_scratch_size,
+                0,
+                "Could not allocate upsampler scratch buffer"
+            )?;
         }
 
         // Every scan walks the whole image, so bound the number of scans as the
@@ -1426,17 +1446,25 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
         let raw_mode = output.is_raw();
         let is_hv = usize::from(self.is_interleaved && !raw_mode);
         let upsampler_scratch_size = is_hv
-            * self
-                .components
-                .iter()
-                .map(|x| x.width_stride)
-                .max()
-                .unwrap_or(0)
-            * 8;
+            .checked_mul(
+                self.components
+                    .iter()
+                    .map(|x| x.width_stride)
+                    .max()
+                    .unwrap_or(0)
+            )
+            .and_then(|len| len.checked_mul(8))
+            .ok_or(DecodeErrors::FormatStatic(
+                "Upsampler scratch buffer size overflow"
+            ))?;
         let width = usize::from(self.info.width);
         let padded_width = calculate_padded_width(width, self.info.sample_ratio);
 
-        let mut upsampler_scratch_space = vec![0; upsampler_scratch_size];
+        let mut upsampler_scratch_space = try_vec_filled(
+            upsampler_scratch_size,
+            0,
+            "Could not allocate upsampler scratch buffer"
+        )?;
 
         for (pos, comp) in self.components.iter_mut().enumerate() {
             // Mark only needed components for computing output colors.

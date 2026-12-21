@@ -206,7 +206,7 @@ mod tests {
                     decoder.decode_headers().unwrap();
                     decoder.info.width = width;
                     crate::misc::setup_component_params(&mut decoder).unwrap();
-                    decoder.set_upsampling();
+                    decoder.set_upsampling().unwrap();
                     let component = &mut decoder.components[1];
                     if width > 4 {
                         assert_eq!(
@@ -218,7 +218,7 @@ mod tests {
                     assert_eq!(component.sample_ratio, SampleRatios::Generic(2, vertical));
                     component.width_stride = 8;
                     component.raw_coeff = (0_i16..64).collect();
-                    component.setup_upsample_scanline();
+                    component.setup_upsample_scanline().unwrap();
                     upsample(component, 1, 0, &mut [], false).unwrap();
                     for y in 0..8 * vertical {
                         for x in 0..16 {
