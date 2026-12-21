@@ -9,7 +9,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -1436,7 +1435,6 @@ void SearchboxHandler::SendAvailableKeywordModels() {
   std::vector<searchbox::mojom::InputKeywordModelPtr> models;
   const bool is_off_the_record = profile_ && profile_->IsOffTheRecord();
 
-  std::unordered_set<std::u16string> seen_keywords;
   for (TemplateURL* turl : template_url_service->GetTemplateURLs()) {
     if (!turl || turl->keyword().empty()) {
       continue;
@@ -1459,7 +1457,15 @@ void SearchboxHandler::SendAvailableKeywordModels() {
       continue;
     }
 
-    if (!seen_keywords.insert(base::ToLowerASCII(turl->keyword())).second) {
+    // Only expose the winning engine for each keyword so shadowed entries
+    // retained in `GetTemplateURLs()` cannot bypass eligibility checks or
+    // diverge in `type` from `GetTemplateURLForKeyword()`. Because
+    // `TemplateURLData::SetKeyword()` lowercases keywords and
+    // `GetTemplateURLForKeyword()` returns one winner per keyword, this also
+    // deduplicates `models`. Checked after the local predicates above to avoid
+    // map lookups on ineligible engines.
+    if (turl !=
+        template_url_service->GetTemplateURLForKeyword(turl->keyword())) {
       continue;
     }
 
@@ -1469,9 +1475,7 @@ void SearchboxHandler::SendAvailableKeywordModels() {
          turl->featured_by_policy())
             ? searchbox::mojom::KeywordType::kInstant
             : searchbox::mojom::KeywordType::kChip;
-    models.push_back(CreateInputKeywordModel(
-        type, turl->keyword(),
-        template_url_service->GetTemplateURLForKeyword(turl->keyword())));
+    models.push_back(CreateInputKeywordModel(type, turl->keyword(), turl));
   }
 
   page_->SetAvailableKeywordModels(std::move(models),

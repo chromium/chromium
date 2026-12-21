@@ -225,6 +225,44 @@ class SearchboxHandlerTest : public ::testing::Test {
     omnibox_edit_model_ = nullptr;
     autocomplete_controller_ = nullptr;
   }
+
+  std::vector<searchbox::mojom::InputKeywordModelPtr>
+  FetchAvailableKeywordModels() {
+    testing::NiceMock<MockBrowserWindowInterface> browser_window_interface;
+    ui::UnownedUserDataHost unowned_user_data_host;
+#if !BUILDFLAG(IS_ANDROID)
+    BrowserWindowFeatures browser_window_features;
+    SetupMockBrowserWindowInterface(browser_window_interface, profile(),
+                                    browser_window_features,
+                                    unowned_user_data_host);
+#else
+    ON_CALL(browser_window_interface, GetProfile())
+        .WillByDefault(testing::Return(profile()));
+    ON_CALL(browser_window_interface, GetUnownedUserDataHost())
+        .WillByDefault(testing::ReturnRef(unowned_user_data_host));
+#endif
+    auto web_contents = content::WebContents::Create(
+        content::WebContents::CreateParams(profile()));
+    webui::SetBrowserWindowInterface(web_contents.get(),
+                                     &browser_window_interface);
+
+    std::vector<searchbox::mojom::InputKeywordModelPtr> models;
+    testing::NiceMock<MockSearchboxPage> page;
+    EXPECT_CALL(page, SetAvailableKeywordModels(testing::_, testing::_))
+        .WillOnce(
+            [&](std::vector<searchbox::mojom::InputKeywordModelPtr> sent_models,
+                const std::string&) { models = std::move(sent_models); });
+
+    auto handler = std::make_unique<RealboxHandlerPublic>(
+        mojo::PendingReceiver<searchbox::mojom::PageHandler>(),
+        page.BindAndGetRemote(), profile(), web_contents.get(),
+        base::BindLambdaForTesting(
+            []() -> contextual_search::ContextualSearchSessionHandle* {
+              return nullptr;
+            }));
+    page.FlushForTesting();
+    return models;
+  }
 };
 
 TEST_F(SearchboxHandlerTest, GetWebUIDataSourceDictSetsDragAndDrop) {
@@ -660,6 +698,93 @@ TEST_F(SearchboxHandlerTest, AvailableKeywordModels) {
 
   // Deactivated models should no longer contain inactive.com!
   EXPECT_FALSE(has_keyword(deactivated_models, "inactive.com"));
+}
+
+TEST_F(SearchboxHandlerTest,
+       AvailableKeywordModelsOmitsKeywordWhenWinningEngineIsDeactivated) {
+  auto* template_url_service =
+      TemplateURLServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(template_url_service);
+  template_url_service->Load();
+
+  // Add a deactivated built-in starter pack, plus an active omnibox extension
+  // claiming the same keyword. Starter packs outrank extensions regardless of
+  // `is_active`, so the deactivated starter pack remains the resolved engine.
+  TemplateURLData gemini_data;
+  gemini_data.SetShortName(u"Gemini");
+  gemini_data.SetKeyword(u"@gemini");
+  gemini_data.SetURL("https://gemini.google.com/prompt?q={searchTerms}");
+  gemini_data.starter_pack_id =
+      static_cast<int>(template_url_starter_pack_data::StarterPackId::kGemini);
+  gemini_data.is_active = TemplateURLData::ActiveStatus::kFalse;
+  TemplateURL* deactivated_starter_pack =
+      template_url_service->Add(std::make_unique<TemplateURL>(gemini_data));
+
+  template_url_service->RegisterExtensionControlledTURL(
+      "ext_id", "Conflicting Extension", "@gemini",
+      "chrome-extension://ext_id/?q={searchTerms}", base::Time(),
+      /*unscoped_mode_allowed=*/false);
+
+  ASSERT_TRUE(deactivated_starter_pack);
+  ASSERT_EQ(template_url_service->GetTemplateURLForKeyword(u"@gemini"),
+            deactivated_starter_pack);
+  ASSERT_FALSE(deactivated_starter_pack->CanBeUsedForKeywordMatching());
+
+  const std::vector<searchbox::mojom::InputKeywordModelPtr> models =
+      FetchAvailableKeywordModels();
+  EXPECT_FALSE(std::ranges::any_of(
+      models, [](const auto& m) { return m->keyword == "@gemini"; }));
+}
+
+TEST_F(SearchboxHandlerTest,
+       AvailableKeywordModelsUsesWinningEngineOnConflict) {
+  auto* template_url_service =
+      TemplateURLServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(template_url_service);
+  template_url_service->Load();
+
+  // Add an earlier prepopulated engine, then a higher-priority featured policy
+  // engine sharing the same keyword. Both remain in `GetTemplateURLs()`, and
+  // `GetTemplateURLForKeyword()` resolves to the featured policy engine.
+  TemplateURLData shadowed_data;
+  shadowed_data.SetShortName(u"Shadowed");
+  shadowed_data.SetKeyword(u"conflict.com");
+  shadowed_data.SetURL("https://shadowed.example/?q={searchTerms}");
+  shadowed_data.prepopulate_id = 1;
+  shadowed_data.safe_for_autoreplace = true;
+  template_url_service->Add(std::make_unique<TemplateURL>(shadowed_data));
+
+  TemplateURLData winning_data;
+  winning_data.SetShortName(u"Winning Policy");
+  winning_data.SetKeyword(u"conflict.com");
+  winning_data.SetURL("https://winning.example/?q={searchTerms}");
+  winning_data.policy_origin = TemplateURLData::PolicyOrigin::kSiteSearch;
+  winning_data.featured_by_policy = true;
+  winning_data.is_active = TemplateURLData::ActiveStatus::kTrue;
+  winning_data.safe_for_autoreplace = false;
+  TemplateURL* winning_turl =
+      template_url_service->Add(std::make_unique<TemplateURL>(winning_data));
+  ASSERT_TRUE(winning_turl);
+  ASSERT_EQ(template_url_service->GetTemplateURLForKeyword(u"conflict.com"),
+            winning_turl);
+
+  const std::vector<searchbox::mojom::InputKeywordModelPtr> models =
+      FetchAvailableKeywordModels();
+  EXPECT_EQ(
+      std::ranges::count_if(
+          models, [](const auto& m) { return m->keyword == "conflict.com"; }),
+      1);
+  auto it = std::ranges::find_if(
+      models, [](const auto& m) { return m->keyword == "conflict.com"; });
+  ASSERT_NE(it, models.end());
+  EXPECT_EQ((*it)->type, searchbox::mojom::KeywordType::kInstant);
+  EXPECT_EQ((*it)->display_text, "Search Winning Policy");
+  EXPECT_EQ(
+      (*it)->icon_path,
+      features::IsWebUIRoundedIconsEnabled()
+          ? "//resources/cr_components/searchbox/icons/page_cr23.svg"
+          : "//resources/cr_components/searchbox/icons/page_cr23_old.svg");
+  EXPECT_EQ((*it)->placeholder, "");
 }
 
 TEST_F(SearchboxHandlerTest, CreateInputKeywordModelWithCustomIcon) {
