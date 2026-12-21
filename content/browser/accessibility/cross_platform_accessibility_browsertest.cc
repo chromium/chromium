@@ -171,13 +171,20 @@ class CrossPlatformAccessibilityBrowserTest : public ContentBrowserTest {
         ISOLATED_WORLD_ID_GLOBAL);
   }
 
-  void LoadInitialAccessibilityTreeFromHtml(const std::string& html) {
+  void LoadInitialAccessibilityTreeFromUrl(const GURL& url) {
     AccessibilityNotificationWaiter waiter(shell()->web_contents(),
                                            ax::mojom::Event::kLoadComplete);
+    ASSERT_TRUE(NavigateToURL(shell(), url));
+    ASSERT_TRUE(waiter.WaitForNotification());
+    // End paint-holding so simulated input events immediately after load are
+    // not dropped while waiting for the first compositor frame.
+    SimulateEndOfPaintHoldingOnPrimaryMainFrame(shell()->web_contents());
+  }
+
+  void LoadInitialAccessibilityTreeFromHtml(const std::string& html) {
     GURL html_data_url(
         base::EscapeExternalHandlerValue("data:text/html," + html));
-    ASSERT_TRUE(NavigateToURL(shell(), html_data_url));
-    ASSERT_TRUE(waiter.WaitForNotification());
+    LoadInitialAccessibilityTreeFromUrl(html_data_url);
   }
 
   void LoadInitialAccessibilityTreeFromHtmlFilePath(
@@ -186,13 +193,8 @@ class CrossPlatformAccessibilityBrowserTest : public ContentBrowserTest {
       ASSERT_TRUE(embedded_test_server()->Start());
     }
     ASSERT_TRUE(embedded_test_server()->Started());
-    AccessibilityNotificationWaiter waiter(shell()->web_contents(),
-                                           ax::mojom::Event::kLoadComplete);
-    ASSERT_TRUE(
-        NavigateToURL(shell(), embedded_test_server()->GetURL(html_file_path)));
-    // TODO(crbug.com/40844856): Investigate why this does not return
-    // true.
-    ASSERT_TRUE(waiter.WaitForNotification());
+    LoadInitialAccessibilityTreeFromUrl(
+        embedded_test_server()->GetURL(html_file_path));
   }
 
   ui::BrowserAccessibilityManager* GetManager() const {
@@ -2804,10 +2806,15 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
   ui::BrowserAccessibility* second_button = FindNodeByRole(
       second_iframe_root_browser_accessibility, ax::mojom::Role::kButton);
   ASSERT_NE(nullptr, second_button);
-  AccessibilityNotificationWaiter waiter(shell()->web_contents(),
-                                         ax::mojom::Event::kFocus);
+  // Cross-iframe SetFocus updates `second_iframe`'s tree via
+  // `RenderAccessibilityHost::HandleAXEvents` and updates the root tree's
+  // `focused_tree_id` via `LocalFrameHost::DidFocusFrame`. Because those two
+  // Mojo pipes are unassociated, wait until browser-side focus converges on
+  // `second_button`.
   second_iframe_root_browser_accessibility->manager()->SetFocus(*second_button);
-  ASSERT_TRUE(waiter.WaitForNotification());
+  while (root_accessibility_manager->GetFocus() != second_button) {
+    WaitForAccessibilityFocusChange();
+  }
   EXPECT_EQ(second_button, root_accessibility_manager->GetFocus());
 
   ui::BrowserAccessibility* first_iframe_browser_accessibility =
@@ -2821,10 +2828,14 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
   ASSERT_NE(nullptr, first_button);
 
   // The page in the first iframe will append the word "Focused" when onfocus is
-  // fired, so wait for that node to be added.
+  // fired, so wait for that node to be added and for browser-side focus to
+  // converge on `first_button`.
   first_iframe_root_browser_accessibility->manager()->SetFocus(*first_button);
   WaitForAccessibilityTreeToContainNodeWithName(shell()->web_contents(),
                                                 "Focused");
+  while (root_accessibility_manager->GetFocus() != first_button) {
+    WaitForAccessibilityFocusChange();
+  }
   EXPECT_EQ(first_button, root_accessibility_manager->GetFocus());
 }
 
@@ -3155,14 +3166,6 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
       "/accessibility/regression/iframe-navigation.html");
   WaitForAccessibilityTreeToContainNodeWithName(shell()->web_contents(),
                                                 "Go to Inner 2");
-
-  // According to a comment in `browser_test_utils.h`, which landed in
-  // crrev.com/c/6427062, "Input event to a page may not work right after a page
-  // load. See `SimulateEndOfPaintHoldingOnPrimaryMainFrame` for a workaround."
-  // This workaround is being attempted in order to eliminate some test
-  // flakiness in which `PressTabAndWaitForFocusChange` is called exactly once
-  // and then times out.
-  content::SimulateEndOfPaintHoldingOnPrimaryMainFrame(shell()->web_contents());
 
   // Keep pressing Tab until we get to the "Go to Inner 2" link in the
   // inner iframe.
