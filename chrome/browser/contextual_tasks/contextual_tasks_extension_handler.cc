@@ -72,13 +72,14 @@ void DeleteTabToken(
 }
 
 bool IsTabShareable(content::RenderFrameHost& rfh,
-                    int32_t tab_id,
+                    tabs::TabHandle tab_handle,
                     bool allow_empty_url) {
   Profile* profile = Profile::FromBrowserContext(rfh.GetBrowserContext());
   if (!profile || !contextual_tasks::CanShareTabContext(profile)) {
     return false;
   }
-  tabs::TabInterface* tab = contextual_tasks::GetTabForProfile(tab_id, profile);
+  tabs::TabInterface* tab =
+      contextual_tasks::GetTabForProfile(tab_handle.raw_value(), profile);
   content::WebContents* wc = tab ? tab->GetContents() : nullptr;
   if (!wc) {
     return false;
@@ -93,7 +94,7 @@ searchbox::mojom::TabInfoPtr CreateMojomTab(
     const contextual_tasks::ContextualTasksWebContentsUserData::
         ContextLibraryTab& tab) {
   auto mojom_tab = searchbox::mojom::TabInfo::New();
-  mojom_tab->tab_id = tab.tab_handle_id;
+  mojom_tab->tab_id = tab.GetMojoTabId();
   mojom_tab->title = tab.title;
   mojom_tab->url = tab.url;
   return mojom_tab;
@@ -524,26 +525,28 @@ void ContextualTasksExtensionHandler::WaitForTabFaviconLoad(
     int32_t tab_id,
     WaitForTabFaviconLoadCallback callback) {
 #if !BUILDFLAG(IS_ANDROID)
-  if (!IsTabShareable(render_frame_host(), tab_id, /*allow_empty_url=*/true)) {
+  const tabs::TabHandle tab_handle(tab_id);
+  if (!IsTabShareable(render_frame_host(), tab_handle,
+                      /*allow_empty_url=*/true)) {
     std::move(callback).Run(std::nullopt);
     return;
   }
   Profile* profile =
       Profile::FromBrowserContext(render_frame_host().GetBrowserContext());
   tab_favicon_helper_.WaitForTabFaviconLoad(
-      tab_id, profile,
+      tab_handle.raw_value(), profile,
       base::BindOnce(
           [](base::WeakPtr<ContextualTasksExtensionHandler> self,
-             int32_t tab_id, WaitForTabFaviconLoadCallback callback,
+             tabs::TabHandle tab_handle, WaitForTabFaviconLoadCallback callback,
              const std::optional<GURL>& favicon_data_url) {
             std::move(callback).Run(
                 (self && favicon_data_url.has_value() &&
-                 IsTabShareable(self->render_frame_host(), tab_id,
+                 IsTabShareable(self->render_frame_host(), tab_handle,
                                 /*allow_empty_url=*/false))
                     ? favicon_data_url
                     : std::nullopt);
           },
-          weak_ptr_factory_.GetWeakPtr(), tab_id, std::move(callback)));
+          weak_ptr_factory_.GetWeakPtr(), tab_handle, std::move(callback)));
 #else
   std::move(callback).Run(std::nullopt);
 #endif
@@ -599,8 +602,11 @@ void ContextualTasksExtensionHandler::AddTabContext(
     return;
   }
 
+  // `tab_id` is a `TabHandle` value. It is converted here, at the mojo
+  // boundary, so that it cannot be mixed up with the tab's `SessionID` below.
+  const tabs::TabHandle tab_handle(tab_id);
   tabs::TabInterface* const tab =
-      contextual_tasks::GetTabForProfile(tab_id, profile);
+      contextual_tasks::GetTabForProfile(tab_handle.raw_value(), profile);
   content::WebContents* const tab_contents = tab ? tab->GetContents() : nullptr;
   if (!tab || !tab_contents ||
       (!delay_upload && !lens::TabContextualizationController::From(tab))) {
@@ -615,7 +621,7 @@ void ContextualTasksExtensionHandler::AddTabContext(
                                          session_id);
     }
     for (const auto& selected_tab : user_data->GetSelectedTabs()) {
-      if (selected_tab.tab_id == session_id.id()) {
+      if (selected_tab.tab_id == session_id) {
         user_data->OnTabContextRemoved(selected_tab.context_token);
         DeleteTabToken(session_handle, selected_tab.context_token);
       }
@@ -628,14 +634,14 @@ void ContextualTasksExtensionHandler::AddTabContext(
           contextual_search::ContextUploadErrorType::kBrowserProcessingError));
       return;
     }
-    user_data->RecordTabIdMapping(tab_id, session_id.id());
+    user_data->RecordTabIdMapping(tab_handle, session_id);
     // Auto-suggested chip tabs are captured and uploaded by the user data's
     // `QueryContextualizer` on submit, so that their context is as recent as
     // possible. Until then, the session handle attaches them with a token for
     // the chip, so that they can be deleted. `user_data` is notified of the tab
     // context change and updates its context library input state.
     const base::UnguessableToken token = session_handle->AddPendingDelayedTab(
-        session_id.id(), tab_contents->GetLastCommittedURL(),
+        session_id, tab_contents->GetLastCommittedURL(),
         base::UTF16ToUTF8(tab_contents->GetTitle()));
     contextual_tasks::RecordTabAddedMetric(
         tab, session_handle->GetMetricsRecorder(),
@@ -648,7 +654,7 @@ void ContextualTasksExtensionHandler::AddTabContext(
 
   const bool should_attach_tab = session_id.is_valid();
   auto result = contextual_tasks::CaptureAndUploadTabContext(
-      tab_id, profile, session_handle,
+      tab_handle, profile, session_handle,
       /*on_context_uploaded=*/
       base::BindRepeating(
           [](base::WeakPtr<contextual_tasks::ContextualTasksWebContentsUserData>
@@ -665,12 +671,12 @@ void ContextualTasksExtensionHandler::AddTabContext(
       /*browser_window_interface=*/GetBrowserWindowInterface(),
       should_attach_tab ? user_data : nullptr);
   if (result.has_value() && should_attach_tab) {
-    user_data->RecordTabIdMapping(tab_id, session_id.id());
+    user_data->RecordTabIdMapping(tab_handle, session_id);
     // Attach the tab right away, while its page context is captured, so that
     // it is selected (and can be deleted) from now on. Its upload updates the
     // attached tab in place.
     session_handle->AttachTabPendingUpload(
-        *result, session_id.id(), tab_contents->GetLastCommittedURL(),
+        *result, session_id, tab_contents->GetLastCommittedURL(),
         base::UTF16ToUTF8(tab_contents->GetTitle()));
     // Associate the tab with the task as soon as it is attached as context so
     // the task knows which tabs are part of it.
@@ -696,7 +702,8 @@ void ContextualTasksExtensionHandler::DeleteContext(
 
 void ContextualTasksExtensionHandler::DeleteTabContext(int32_t tab_id) {
   if (auto* user_data = GetOrCreateWebContentsUserData()) {
-    user_data->DeleteTabContext(tab_id);
+    // `tab_id` is a `TabHandle` value, including for a closed tab.
+    user_data->DeleteTabContext(tabs::TabHandle(tab_id));
     UpdateInputStateModelContext();
   }
 }
@@ -934,7 +941,7 @@ void ContextualTasksExtensionHandler::SendTabContextToExtensionPage(
          user_data->GetContextLibraryTabs(state, uploaded_tokens)) {
       tabs.push_back(CreateMojomTab(tab));
       if (tab.is_submitted) {
-        submitted_tab_ids.push_back(tab.tab_handle_id);
+        submitted_tab_ids.push_back(tab.GetMojoTabId());
       }
     }
   }

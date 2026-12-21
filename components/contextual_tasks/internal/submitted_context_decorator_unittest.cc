@@ -370,7 +370,8 @@ TEST_F(SubmittedContextDecoratorTest,
   // skipped).
   base::UnguessableToken delayed_token = session_handle->CreateContextToken();
   session_handle->AttachTabPendingUpload(
-      delayed_token, 30, GURL("https://example.com/delayed"), "Delayed Tab");
+      delayed_token, SessionID::FromSerializedValue(30),
+      GURL("https://example.com/delayed"), "Delayed Tab");
   ASSERT_EQ(3u, session_handle->GetTabContextState().attached.size());
 
   ContextDecorationParams params;

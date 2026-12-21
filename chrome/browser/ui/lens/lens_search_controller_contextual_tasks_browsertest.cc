@@ -1985,7 +1985,7 @@ IN_PROC_BROWSER_TEST_F(LensSearchControllerRearchitectureZeroStateUploadTest,
   ASSERT_NE(session_handle, nullptr);
   const auto& attached = session_handle->GetTabContextState().attached;
   ASSERT_EQ(attached.size(), 1u);
-  EXPECT_EQ(attached[0].tab_id, tab_session_id.id());
+  EXPECT_EQ(attached[0].tab_id, tab_session_id);
   EXPECT_FALSE(attached[0].pending_delayed_upload);
 }
 
@@ -2111,7 +2111,7 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_NE(session_handle, nullptr);
   const auto& attached = session_handle->GetTabContextState().attached;
   ASSERT_EQ(attached.size(), 1u);
-  EXPECT_EQ(attached[0].tab_id, tab_session_id.id());
+  EXPECT_EQ(attached[0].tab_id, tab_session_id);
   EXPECT_FALSE(attached[0].pending_delayed_upload);
 }
 

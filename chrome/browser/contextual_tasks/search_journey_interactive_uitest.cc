@@ -288,12 +288,11 @@ class SearchJourneyInteractiveUiTest
               if (!session_handle) {
                 return false;
               }
-              const int32_t source_tab_id =
+              const SessionID source_tab_id =
                   sessions::SessionTabHelper::IdForTab(
                       TabListInterface::From(browser())
                           ->GetTab(0)
-                          ->GetContents())
-                      .id();
+                          ->GetContents());
               return std::ranges::any_of(
                   session_handle->GetTabContextState().attached,
                   [source_tab_id](const contextual_search::TabInfo& tab) {

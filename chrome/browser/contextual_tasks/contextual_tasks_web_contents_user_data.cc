@@ -158,8 +158,15 @@ IdentityState GetIdentityState(content::WebContents* web_contents) {
   return state;
 }
 
-std::optional<int32_t> FindOpenTabHandleForSessionTabId(
-    int32_t session_tab_id,
+// Returns the ID that identifies a context library tab to WebUI over mojo. See
+// `ContextualTasksWebContentsUserData::ContextLibraryTab::GetMojoTabId()`.
+int32_t ToMojoTabId(std::optional<tabs::TabHandle> tab_handle,
+                    SessionID session_tab_id) {
+  return tab_handle ? tab_handle->raw_value() : session_tab_id.id();
+}
+
+std::optional<tabs::TabHandle> FindOpenTabHandleForSessionTabId(
+    SessionID session_tab_id,
     BrowserWindowInterface* browser_window_interface) {
   if (!browser_window_interface) {
     return std::nullopt;
@@ -175,8 +182,8 @@ std::optional<int32_t> FindOpenTabHandleForSessionTabId(
     const SessionID open_tab_session_id =
         sessions::SessionTabHelper::IdForTab(tab->GetContents());
     if (open_tab_session_id.is_valid() &&
-        open_tab_session_id.id() == session_tab_id) {
-      return tab->GetHandle().raw_value();
+        open_tab_session_id == session_tab_id) {
+      return tab->GetHandle();
     }
   }
   return std::nullopt;
@@ -184,7 +191,7 @@ std::optional<int32_t> FindOpenTabHandleForSessionTabId(
 
 // An open tab that a restored tab can be resolved to.
 struct OpenTabInfo {
-  int32_t session_id;
+  SessionID session_id;
   GURL url;
   std::string title;
 };
@@ -204,7 +211,7 @@ std::vector<OpenTabInfo> GetOpenTabs(BrowserWindowInterface* browser_window) {
     }
     const SessionID session_id = sessions::SessionTabHelper::IdForTab(contents);
     if (session_id.is_valid()) {
-      open_tabs.push_back({session_id.id(), contents->GetLastCommittedURL(),
+      open_tabs.push_back({session_id, contents->GetLastCommittedURL(),
                            base::UTF16ToUTF8(contents->GetTitle())});
     }
   }
@@ -237,7 +244,7 @@ tabs::TabInterface* ResolveActiveBrowserTab(
 }
 
 void RemoveAttachedTabUnderline(
-    std::optional<int32_t> session_tab_id,
+    std::optional<SessionID> session_tab_id,
     ContextualTasksWebContentsUserData& user_data,
     BrowserWindowInterface* browser_window_interface) {
   if (!session_tab_id.has_value() || !browser_window_interface) {
@@ -245,18 +252,18 @@ void RemoveAttachedTabUnderline(
   }
   content::WebContents* source_web_contents = &user_data.GetWebContents();
   const Profile* const profile = browser_window_interface->GetProfile();
-  if (std::optional<int32_t> open_tab_handle_id =
+  if (std::optional<tabs::TabHandle> open_tab_handle =
           FindOpenTabHandleForSessionTabId(*session_tab_id,
                                            browser_window_interface)) {
-    contextual_tasks::RemoveTabUnderline(*open_tab_handle_id, profile,
+    contextual_tasks::RemoveTabUnderline(*open_tab_handle, profile,
                                          browser_window_interface,
                                          source_web_contents);
     return;
   }
-  if (std::optional<int32_t> tab_handle_id =
+  if (std::optional<tabs::TabHandle> tab_handle =
           user_data.GetTabHandleForSessionTabId(*session_tab_id)) {
     contextual_tasks::RemoveTabUnderline(
-        *tab_handle_id, profile, browser_window_interface, source_web_contents);
+        *tab_handle, profile, browser_window_interface, source_web_contents);
   }
 }
 #endif
@@ -1271,7 +1278,7 @@ void ContextualTasksWebContentsUserData::OnTaskDisassociatedFromTab(
     if (auto it =
             std::ranges::find_if(selected_tabs,
                                  [&](const contextual_search::TabInfo& tab) {
-                                   return tab.tab_id == tab_id.id();
+                                   return tab.tab_id == tab_id;
                                  });
         it != selected_tabs.end()) {
       token = it->context_token;
@@ -1455,9 +1462,9 @@ std::vector<int32_t> ContextualTasksWebContentsUserData::GetPendingDelayedTabs(
   std::vector<int32_t> tabs;
   for (SessionID delayed_tab_id : session_handle.GetPendingDelayedTabIds()) {
     // Delayed tabs are mapped when added in `AddTabContext()`.
-    if (std::optional<int32_t> tab_handle_id =
-            GetTabHandleForSessionTabId(delayed_tab_id.id())) {
-      tabs.push_back(*tab_handle_id);
+    if (std::optional<tabs::TabHandle> tab_handle =
+            GetTabHandleForSessionTabId(delayed_tab_id)) {
+      tabs.push_back(tab_handle->raw_value());
     }
   }
 
@@ -1471,11 +1478,11 @@ std::vector<int32_t> ContextualTasksWebContentsUserData::GetPendingDelayedTabs(
         !failed_context_uploads_.contains(attached_tab.context_token)) {
       continue;
     }
-    if (std::optional<int32_t> tab_handle_id =
+    if (std::optional<tabs::TabHandle> tab_handle =
             ResolveAndRecordTabHandleForSessionTabId(*attached_tab.tab_id);
-        tab_handle_id.has_value() &&
-        !std::ranges::contains(tabs, *tab_handle_id)) {
-      tabs.push_back(*tab_handle_id);
+        tab_handle.has_value() &&
+        !std::ranges::contains(tabs, tab_handle->raw_value())) {
+      tabs.push_back(tab_handle->raw_value());
     }
   }
   return tabs;
@@ -1773,7 +1780,7 @@ void ContextualTasksWebContentsUserData::
   const std::vector<OpenTabInfo> open_tabs =
       GetOpenTabs(GetBrowserWindowInterface());
   const auto find_open_tab =
-      [&open_tabs](int32_t session_id) -> const OpenTabInfo* {
+      [&open_tabs](SessionID session_id) -> const OpenTabInfo* {
     auto it =
         std::ranges::find_if(open_tabs, [session_id](const OpenTabInfo& tab) {
           return tab.session_id == session_id;
@@ -1793,10 +1800,10 @@ void ContextualTasksWebContentsUserData::
       continue;
     }
     ++tab_context_count;
-    std::optional<int32_t> tab_id;
+    std::optional<SessionID> tab_id;
     // The tab matched to this session's submitted context.
-    if (resource.tab_id.has_value() && find_open_tab(resource.tab_id->id())) {
-      tab_id = resource.tab_id->id();
+    if (resource.tab_id.has_value() && find_open_tab(*resource.tab_id)) {
+      tab_id = resource.tab_id;
     }
     // Any open tab showing the same page. This covers reopened threads and
     // later updates, which cannot match submitted context since its tokens are
@@ -1819,9 +1826,8 @@ void ContextualTasksWebContentsUserData::
     // next query submission, so deselected tabs are skipped if in AIM thread
     // updates.
     if (const OpenTabInfo* open_tab = find_open_tab(*tab_id);
-        open_tab &&
-        session_handle->IsTabDeselected(SessionID::FromSerializedValue(*tab_id),
-                                        open_tab->url, open_tab->title)) {
+        open_tab && session_handle->IsTabDeselected(*tab_id, open_tab->url,
+                                                    open_tab->title)) {
       continue;
     }
     // Record the resolved open tab's `SessionID` on the server `UrlResource` as
@@ -1830,8 +1836,7 @@ void ContextualTasksWebContentsUserData::
     // otherwise prevent `QueryContextualizer::GetMatchingAttachment()` from
     // matching the restored active tab on subsequent submissions.
     if (!active_committed_resources.back().tab_id.has_value()) {
-      active_committed_resources.back().tab_id =
-          SessionID::FromSerializedValue(*tab_id);
+      active_committed_resources.back().tab_id = *tab_id;
     }
     contextual_search::TabInfo tab;
     tab.tab_id = *tab_id;
@@ -2545,12 +2550,14 @@ ContextualTasksWebContentsUserData::GetContextLibraryTabs(
     base::span<const base::UnguessableToken> uploaded_tokens) {
   std::vector<ContextLibraryTab> tabs;
   ForEachContextLibraryTab(state, [&](const contextual_search::TabInfo& tab,
-                                      int32_t tab_handle_id, bool is_restored) {
+                                      std::optional<tabs::TabHandle> tab_handle,
+                                      bool is_restored) {
     const bool is_submitted =
         is_restored ||
         (!tab.pending_delayed_upload &&
          !std::ranges::contains(uploaded_tokens, tab.context_token));
-    tabs.push_back({.tab_handle_id = tab_handle_id,
+    tabs.push_back({.tab_handle = tab_handle,
+                    .session_tab_id = *tab.tab_id,
                     .title = tab.title,
                     .url = tab.url,
                     .is_submitted = is_submitted});
@@ -2565,7 +2572,8 @@ int32_t ContextualTasksWebContentsUserData::GetContextLibraryTabCount() {
   size_t count = 0;
   ForEachContextLibraryTab(
       subscribed_session_handle_->GetTabContextState(),
-      [&](const contextual_search::TabInfo&, int32_t, bool) { ++count; });
+      [&](const contextual_search::TabInfo&, std::optional<tabs::TabHandle>,
+          bool) { ++count; });
   return base::checked_cast<int32_t>(count);
 }
 
@@ -2574,7 +2582,7 @@ void ContextualTasksWebContentsUserData::DeleteContext(
   if (auto* session_handle = GetOrCreateContextualSessionHandle()) {
     const std::vector<contextual_search::TabInfo> selected_tabs =
         GetSelectedTabs();
-    const std::optional<int32_t> session_tab_id =
+    const std::optional<SessionID> session_tab_id =
         session_handle->DeleteTabContext(file_token);
     // `DeleteTabContext()` also deletes the tab's current token, if different.
     OnTabContextRemoved(file_token);
@@ -2605,20 +2613,22 @@ void ContextualTasksWebContentsUserData::DeleteContext(
   RefreshActiveTaskContext();
 }
 
-void ContextualTasksWebContentsUserData::DeleteTabContext(int32_t tab_id) {
-  std::optional<int32_t> session_tab_id;
+void ContextualTasksWebContentsUserData::DeleteTabContext(
+    tabs::TabHandle tab_handle) {
+  std::optional<SessionID> session_tab_id;
   Profile* const profile =
       Profile::FromBrowserContext(GetWebContents().GetBrowserContext());
-  tabs::TabInterface* const tab = GetTabForProfile(tab_id, profile);
+  tabs::TabInterface* const tab =
+      GetTabForProfile(tab_handle.raw_value(), profile);
   if (tab && tab->GetContents()) {
     SessionID session_id =
         sessions::SessionTabHelper::IdForTab(tab->GetContents());
     if (session_id.is_valid()) {
-      session_tab_id = session_id.id();
+      session_tab_id = session_id;
     }
   }
   if (!session_tab_id.has_value()) {
-    session_tab_id = GetSessionTabIdForTabHandle(tab_id);
+    session_tab_id = GetSessionTabIdForTabHandle(tab_handle);
   }
   auto* session_handle = GetOrCreateContextualSessionHandle();
   if (!session_tab_id.has_value() || !session_handle) {
@@ -2655,7 +2665,7 @@ void ContextualTasksWebContentsUserData::DeleteTabContext(int32_t tab_id) {
 #if !BUILDFLAG(IS_ANDROID)
   auto* const browser_window_interface = GetBrowserWindowInterface();
   contextual_tasks::RemoveTabUnderline(
-      tab_id, profile, browser_window_interface, &GetWebContents());
+      tab_handle, profile, browser_window_interface, &GetWebContents());
   RemoveAttachedTabUnderline(*session_tab_id, *this, browser_window_interface);
 #endif
   if (is_attached && attached_tab->url.is_valid()) {
@@ -2675,9 +2685,8 @@ void ContextualTasksWebContentsUserData::DeleteTabContext(int32_t tab_id) {
     dismissed_implicit_urls_.insert(current_url);
   }
   if (std::optional<std::vector<base::UnguessableToken>> removed_tokens =
-          session_handle->DeleteTabContext(
-              SessionID::FromSerializedValue(*session_tab_id), current_url,
-              current_title)) {
+          session_handle->DeleteTabContext(*session_tab_id, current_url,
+                                           current_title)) {
     for (const auto& token : *removed_tokens) {
       OnTabContextRemoved(token);
       if (implicit_tab_ && implicit_tab_->token == token) {
@@ -2728,12 +2737,12 @@ bool ContextualTasksWebContentsUserData::OnBrowserTabClosedOrNavigated(
     }
   };
   for (const auto& tab : session_handle->GetTabContextState().attached) {
-    if (tab.tab_id == tab_session_id.id()) {
+    if (tab.tab_id == tab_session_id) {
       record_candidate_url(tab.url);
     }
   }
   for (const auto& tab : session_handle->GetTabContextState().restored) {
-    if (tab.tab_id == tab_session_id.id()) {
+    if (tab.tab_id == tab_session_id) {
       record_candidate_url(tab.url);
     }
   }
@@ -2916,7 +2925,7 @@ void ContextualTasksWebContentsUserData::UpdateImplicitTabContext() {
                                    session_id, last_committed_url, tab_title)) {
     evicted_stale_context = true;
 #if !BUILDFLAG(IS_ANDROID)
-    RemoveAttachedTabUnderline(session_id.id(), *this, browser_window);
+    RemoveAttachedTabUnderline(session_id, *this, browser_window);
 #endif
   }
 
@@ -2973,7 +2982,7 @@ void ContextualTasksWebContentsUserData::UpdateImplicitTabContext() {
   const tabs::TabHandle tab_handle = active_tab->GetHandle();
   const std::vector<contextual_search::TabInfo> selected_tabs =
       GetSelectedTabs();
-  auto existing_it = std::ranges::find(selected_tabs, session_id.id(),
+  auto existing_it = std::ranges::find(selected_tabs, session_id,
                                        &contextual_search::TabInfo::tab_id);
   if (existing_it != selected_tabs.end()) {
     if (existing_it->url == last_committed_url &&
@@ -2986,7 +2995,7 @@ void ContextualTasksWebContentsUserData::UpdateImplicitTabContext() {
 
   const bool is_new_suggestion = (existing_it == selected_tabs.end()) ||
                                  (existing_it->url != last_committed_url);
-  RecordTabIdMapping(tab_handle.raw_value(), session_id.id());
+  RecordTabIdMapping(tab_handle, session_id);
   {
     // Defer the synchronous `AddPendingDelayedTab()` notification until
     // `implicit_tab_` stores the new token and
@@ -2995,7 +3004,7 @@ void ContextualTasksWebContentsUserData::UpdateImplicitTabContext() {
                                               true);
     implicit_tab_ = ImplicitTab{
         .token = session_handle->AddPendingDelayedTab(
-            session_id.id(), last_committed_url, tab_title),
+            session_id, last_committed_url, tab_title),
         .handle = tab_handle,
     };
   }
@@ -3045,7 +3054,7 @@ void ContextualTasksWebContentsUserData::OnManualTabContextAdded(
   if (implicit_tab_ &&
       std::ranges::any_of(GetSelectedTabs(), [&](const auto& t) {
         return t.context_token == implicit_tab_->token &&
-               t.tab_id == tab_session_id.id();
+               t.tab_id == tab_session_id;
       })) {
     implicit_tab_.reset();
     UpdateContextState();
@@ -3075,7 +3084,7 @@ void ContextualTasksWebContentsUserData::RemoveImplicitTabContext() {
                              &contextual_search::TabInfo::context_token)) {
     return;
   }
-  [[maybe_unused]] const std::optional<int32_t> session_tab_id =
+  [[maybe_unused]] const std::optional<SessionID> session_tab_id =
       session_handle->RemovePendingDelayedTab(old_token);
   OnTabContextRemoved(old_token);
 #if !BUILDFLAG(IS_ANDROID)
@@ -3200,54 +3209,59 @@ ContextualTasksWebContentsUserData::GetBrowserWindowInterface() const {
              : webui::GetBrowserWindowInterface(host_contents);
 }
 
-void ContextualTasksWebContentsUserData::RecordTabIdMapping(
-    int32_t tab_handle_id,
-    int32_t session_tab_id) {
-  tab_handle_to_session_id_[tab_handle_id] = session_tab_id;
+int32_t ContextualTasksWebContentsUserData::ContextLibraryTab::GetMojoTabId()
+    const {
+  return ToMojoTabId(tab_handle, session_tab_id);
 }
 
-std::optional<int32_t>
+void ContextualTasksWebContentsUserData::RecordTabIdMapping(
+    tabs::TabHandle tab_handle,
+    SessionID session_tab_id) {
+  tab_handle_to_session_id_.insert_or_assign(tab_handle, session_tab_id);
+}
+
+std::optional<SessionID>
 ContextualTasksWebContentsUserData::GetSessionTabIdForTabHandle(
-    int32_t tab_handle_id) const {
-  auto it = tab_handle_to_session_id_.find(tab_handle_id);
+    tabs::TabHandle tab_handle) const {
+  auto it = tab_handle_to_session_id_.find(tab_handle);
   if (it != tab_handle_to_session_id_.end()) {
     return it->second;
   }
   return std::nullopt;
 }
 
-std::optional<int32_t>
+std::optional<tabs::TabHandle>
 ContextualTasksWebContentsUserData::GetTabHandleForSessionTabId(
-    int32_t session_tab_id) const {
-  for (const auto& [tab_handle_id, mapped_session_id] :
+    SessionID session_tab_id) const {
+  for (const auto& [tab_handle, mapped_session_id] :
        tab_handle_to_session_id_) {
     if (mapped_session_id == session_tab_id) {
-      return tab_handle_id;
+      return tab_handle;
     }
   }
   return std::nullopt;
 }
 
-std::optional<int32_t>
+std::optional<tabs::TabHandle>
 ContextualTasksWebContentsUserData::ResolveAndRecordTabHandleForSessionTabId(
-    int32_t session_tab_id) {
-  if (std::optional<int32_t> handle_id =
+    SessionID session_tab_id) {
+  if (std::optional<tabs::TabHandle> tab_handle =
           GetTabHandleForSessionTabId(session_tab_id)) {
-    return handle_id;
+    return tab_handle;
   }
-  if (std::optional<int32_t> open_tab_handle_id =
+  if (std::optional<tabs::TabHandle> open_tab_handle =
           FindOpenTabHandleForSessionTabId(session_tab_id,
                                            GetBrowserWindowInterface())) {
-    RecordTabIdMapping(*open_tab_handle_id, session_tab_id);
-    return open_tab_handle_id;
+    RecordTabIdMapping(*open_tab_handle, session_tab_id);
+    return open_tab_handle;
   }
-  const int32_t mapped_handle =
+  const tabs::TabHandle mapped_handle(
       tabs::SessionMappedTabHandleFactory::GetInstance().GetHandleForSessionId(
-          session_tab_id);
+          session_tab_id.id()));
   const Profile* const profile =
       Profile::FromBrowserContext(GetWebContents().GetBrowserContext());
-  if (mapped_handle != tabs::TabHandle::NullValue &&
-      GetTabForProfile(mapped_handle, profile)) {
+  if (mapped_handle != tabs::TabHandle::Null() &&
+      GetTabForProfile(mapped_handle.raw_value(), profile)) {
     RecordTabIdMapping(mapped_handle, session_tab_id);
     return mapped_handle;
   }
@@ -3415,7 +3429,7 @@ void ContextualTasksWebContentsUserData::
           active_tab_contents->GetLastCommittedURL(),
           base::UTF16ToUTF8(active_tab_contents->GetTitle()))) {
     for (const auto& tab : attached_tabs) {
-      if (tab.submitted && tab.tab_id == active_tab_id.id() &&
+      if (tab.submitted && tab.tab_id == active_tab_id &&
           tab.request_id.has_value() && tab.request_id->has_context_id()) {
         active_tab_context_id = tab.request_id->context_id();
         break;
@@ -3839,27 +3853,30 @@ bool ContextualTasksWebContentsUserData::HasEligibleTabsForTabPicker() const {
 void ContextualTasksWebContentsUserData::ForEachContextLibraryTab(
     const contextual_search::TabContextState& state,
     base::FunctionRef<void(const contextual_search::TabInfo&,
-                           int32_t tab_handle_id,
+                           std::optional<tabs::TabHandle> tab_handle,
                            bool is_restored)> callback) {
   if (!CanShareTabsForCurrentPage() || IsSmartTabSharingActive()) {
     return;
   }
 
   base::flat_set<std::string_view> seen_urls;
-  base::flat_set<int32_t> seen_tab_ids;
+  // Tabs are deduplicated by the ID that identifies them to WebUI, so that
+  // WebUI never receives two tabs with the same ID. See the TODO on
+  // `ContextLibraryTab::GetMojoTabId()`: a tab without a `TabHandle` is dropped
+  // here if its `SessionID` value equals the `TabHandle` value of a tab listed
+  // before it.
+  base::flat_set<int32_t> seen_mojo_tab_ids;
 
   // Attached tabs are reversed to show the newest tabs first and processed
   // before restored tabs so they take precedence during deduplication.
   for (const auto& tab : std::views::reverse(state.attached)) {
-    if (!tab.tab_id.has_value() ||
-        state.deselected.contains(
-            SessionID::FromSerializedValue(*tab.tab_id))) {
+    if (!tab.tab_id.has_value() || state.deselected.contains(*tab.tab_id)) {
       continue;
     }
-    const int32_t tab_handle_id =
-        ResolveAndRecordTabHandleForSessionTabId(*tab.tab_id)
-            .value_or(*tab.tab_id);
-    if (!seen_tab_ids.insert(tab_handle_id).second) {
+    const std::optional<tabs::TabHandle> tab_handle =
+        ResolveAndRecordTabHandleForSessionTabId(*tab.tab_id);
+    if (!seen_mojo_tab_ids.insert(ToMojoTabId(tab_handle, *tab.tab_id))
+             .second) {
       continue;
     }
     // Record the URL so restored duplicates are skipped below. Attached tabs
@@ -3867,26 +3884,24 @@ void ContextualTasksWebContentsUserData::ForEachContextLibraryTab(
     if (tab.url.is_valid()) {
       seen_urls.insert(tab.url.spec());
     }
-    callback(tab, tab_handle_id, /*is_restored=*/false);
+    callback(tab, tab_handle, /*is_restored=*/false);
   }
 
   for (const auto& tab : std::views::reverse(state.restored)) {
-    if (!tab.tab_id.has_value() ||
-        state.deselected.contains(
-            SessionID::FromSerializedValue(*tab.tab_id))) {
+    if (!tab.tab_id.has_value() || state.deselected.contains(*tab.tab_id)) {
       continue;
     }
-    const int32_t tab_handle_id =
-        ResolveAndRecordTabHandleForSessionTabId(*tab.tab_id)
-            .value_or(*tab.tab_id);
-    if (!seen_tab_ids.insert(tab_handle_id).second) {
+    const std::optional<tabs::TabHandle> tab_handle =
+        ResolveAndRecordTabHandleForSessionTabId(*tab.tab_id);
+    if (!seen_mojo_tab_ids.insert(ToMojoTabId(tab_handle, *tab.tab_id))
+             .second) {
       continue;
     }
     // Allow empty URLs, but skip duplicate restored URLs.
     if (tab.url.is_valid() && !seen_urls.insert(tab.url.spec()).second) {
       continue;
     }
-    callback(tab, tab_handle_id, /*is_restored=*/true);
+    callback(tab, tab_handle, /*is_restored=*/true);
   }
 }
 

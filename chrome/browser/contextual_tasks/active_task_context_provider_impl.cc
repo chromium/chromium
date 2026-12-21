@@ -122,7 +122,7 @@ std::set<tabs::TabHandle> GetTabsFromContext(
       if (!is_active) {
         continue;
       }
-      SessionID id = SessionID::FromSerializedValue(*attached_tab.tab_id);
+      SessionID id = *attached_tab.tab_id;
       if (id.is_valid()) {
         context_session_ids_url_map.try_emplace(
             id, std::make_pair(attached_tab.url,
@@ -134,7 +134,7 @@ std::set<tabs::TabHandle> GetTabsFromContext(
       if (!restored_tab.tab_id.has_value()) {
         continue;
       }
-      SessionID id = SessionID::FromSerializedValue(*restored_tab.tab_id);
+      SessionID id = *restored_tab.tab_id;
       if (id.is_valid()) {
         context_session_ids_url_map.try_emplace(
             id, std::make_pair(restored_tab.url,

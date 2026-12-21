@@ -4765,7 +4765,8 @@ TEST_F(
   mock_panel_handle->GetUploadedContextTokensForTesting().push_back(
       manual_token);
   mock_panel_handle->AttachTabPendingUpload(
-      manual_token, 88, GURL("https://example.com/manual"), "Manual");
+      manual_token, SessionID::FromSerializedValue(88),
+      GURL("https://example.com/manual"), "Manual");
 
   content::WebContentsTester::For(panel_contents.get())
       ->TestDidReceiveMouseDownEvent();

@@ -5207,7 +5207,7 @@ TEST_F(ContextualTasksUiTest,
       .WillByDefault(Return(ContextualTask(base::Uuid::GenerateRandomV4())));
 
   contextual_search::TabInfo restored_tab;
-  restored_tab.tab_id = 99;
+  restored_tab.tab_id = SessionID::FromSerializedValue(99);
   restored_tab.url = GURL("https://example.com");
   mock_session_handle.SetRestoredTabs({restored_tab});
   expect_promo(1);
@@ -5227,7 +5227,8 @@ TEST_F(ContextualTasksUiTest,
 
   ON_CALL(mock_session_handle, GetSubmittedContextFileInfos())
       .WillByDefault(Return(std::vector<contextual_search::FileInfo>{}));
-  mock_session_handle.AddPendingDelayedTab(1, GURL("https://example.com"),
+  mock_session_handle.AddPendingDelayedTab(SessionID::FromSerializedValue(1),
+                                           GURL("https://example.com"),
                                            "Example");
   expect_promo(1);
   controller.MaybeTriggerPinningPromo();

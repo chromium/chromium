@@ -4151,18 +4151,15 @@ TEST_P(ContextualTasksSidePanelCoordinatorProfileGateTest,
   EXPECT_EQ(otr_ctrl.get_page_context_calls(), 0);
   ASSERT_EQ(session_ptr->GetTabContextState().attached.size(), 1u);
   EXPECT_EQ(session_ptr->GetTabContextState().attached[0].tab_id,
-            same_session_id.id());
+            same_session_id);
   if (IsRearchitectureEnabled()) {
-    EXPECT_EQ(user_data->GetSessionTabIdForTabHandle(
-                  same_tab->GetHandle().raw_value()),
-              same_session_id.id());
+    EXPECT_EQ(user_data->GetSessionTabIdForTabHandle(same_tab->GetHandle()),
+              same_session_id);
   }
-  EXPECT_EQ(
-      user_data->GetSessionTabIdForTabHandle(cross_tab.GetHandle().raw_value()),
-      std::nullopt);
-  EXPECT_EQ(
-      user_data->GetSessionTabIdForTabHandle(otr_tab.GetHandle().raw_value()),
-      std::nullopt);
+  EXPECT_EQ(user_data->GetSessionTabIdForTabHandle(cross_tab.GetHandle()),
+            std::nullopt);
+  EXPECT_EQ(user_data->GetSessionTabIdForTabHandle(otr_tab.GetHandle()),
+            std::nullopt);
 
   // `UnshareTabs` also ignores live foreign-profile handles without touching
   // local underlines or removing `same_tab`'s attached context.
@@ -4428,18 +4425,15 @@ TEST_P(ContextualTasksSidePanelCoordinatorProfileGateTest,
   EXPECT_EQ(otr_ctrl.get_page_context_calls(), 0);
   ASSERT_EQ(session_ptr->GetTabContextState().attached.size(), 1u);
   EXPECT_EQ(session_ptr->GetTabContextState().attached[0].tab_id,
-            same_session_id.id());
+            same_session_id);
   if (IsRearchitectureEnabled()) {
-    EXPECT_EQ(user_data->GetSessionTabIdForTabHandle(
-                  same_tab->GetHandle().raw_value()),
-              same_session_id.id());
+    EXPECT_EQ(user_data->GetSessionTabIdForTabHandle(same_tab->GetHandle()),
+              same_session_id);
   }
-  EXPECT_EQ(
-      user_data->GetSessionTabIdForTabHandle(cross_tab.GetHandle().raw_value()),
-      std::nullopt);
-  EXPECT_EQ(
-      user_data->GetSessionTabIdForTabHandle(otr_tab.GetHandle().raw_value()),
-      std::nullopt);
+  EXPECT_EQ(user_data->GetSessionTabIdForTabHandle(cross_tab.GetHandle()),
+            std::nullopt);
+  EXPECT_EQ(user_data->GetSessionTabIdForTabHandle(otr_tab.GetHandle()),
+            std::nullopt);
 }
 
 TEST_F(ContextualTasksSidePanelCoordinatorTest,
@@ -5515,16 +5509,16 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
                                                               token3};
   session_handle_ptr->SetSubmittedContextTokens({token2, token3});
   contextual_search::TabInfo restored_tab1;
-  restored_tab1.tab_id = session_id1.id();
+  restored_tab1.tab_id = session_id1;
   restored_tab1.url = GURL("https://example.com/1");
   restored_tab1.title = "Tab 1";
   session_handle_ptr->SetRestoredTabs({restored_tab1});
   session_handle_ptr->AttachTabPendingUpload(
-      token1, session_id1.id(), GURL("https://example.com/1"), "Tab 1");
+      token1, session_id1, GURL("https://example.com/1"), "Tab 1");
   session_handle_ptr->AttachTabPendingUpload(
-      token2, session_id2.id(), GURL("https://example.com/2"), "Tab 2");
+      token2, session_id2, GURL("https://example.com/2"), "Tab 2");
   session_handle_ptr->AttachTabPendingUpload(
-      token3, session_id3.id(), GURL("https://example.com/3"), "Tab 3");
+      token3, session_id3, GURL("https://example.com/3"), "Tab 3");
 
   std::vector<contextual_search::FileInfo> submitted_files = {submitted_file2,
                                                               submitted_file3};
@@ -5540,12 +5534,9 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   ASSERT_NE(user_data, nullptr);
   user_data->SetTaskId(task_id);
   user_data->SetContextualTasksServiceForTesting(mock_controller_);
-  user_data->RecordTabIdMapping(tab1->GetHandle().raw_value(),
-                                session_id1.id());
-  user_data->RecordTabIdMapping(tab2->GetHandle().raw_value(),
-                                session_id2.id());
-  user_data->RecordTabIdMapping(tab3->GetHandle().raw_value(),
-                                session_id3.id());
+  user_data->RecordTabIdMapping(tab1->GetHandle(), session_id1);
+  user_data->RecordTabIdMapping(tab2->GetHandle(), session_id2);
+  user_data->RecordTabIdMapping(tab3->GetHandle(), session_id3);
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE) && !BUILDFLAG(IS_ANDROID)
   std::vector<int32_t> updated_tab_ids;
@@ -5603,7 +5594,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   const auto& remaining_attached =
       session_handle_ptr->GetTabContextState().attached;
   ASSERT_EQ(remaining_attached.size(), 1u);
-  EXPECT_EQ(remaining_attached[0].tab_id, session_id3.id());
+  EXPECT_EQ(remaining_attached[0].tab_id, session_id3);
   EXPECT_THAT(session_handle_ptr->GetSubmittedContextTokens(),
               testing::ElementsAre(token3));
   EXPECT_TRUE(session_handle_ptr->IsTabDeselected(
@@ -5743,9 +5734,8 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   req_b1.set_context_id(22);
 
   session_a_ptr->GetUploadedContextTokensForTesting() = {token_a1};
-  session_a_ptr->AttachTabPendingUpload(token_a1, session_id1.id(),
-                                        GURL("https://example.com/shared"),
-                                        "Shared Tab");
+  session_a_ptr->AttachTabPendingUpload(
+      token_a1, session_id1, GURL("https://example.com/shared"), "Shared Tab");
   contextual_search::FileInfo file_a1;
   file_a1.file_token = token_a1;
   file_a1.tab_session_id = session_id1;
@@ -5758,11 +5748,10 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       .WillByDefault(Return(std::vector<contextual_search::FileInfo>{file_a1}));
 
   session_b_ptr->GetUploadedContextTokensForTesting() = {token_b1, token_b2};
-  session_b_ptr->AttachTabPendingUpload(token_b1, session_id1.id(),
-                                        GURL("https://example.com/shared"),
-                                        "Shared Tab");
   session_b_ptr->AttachTabPendingUpload(
-      token_b2, session_id2.id(), GURL("https://example.com/keep"), "Keep Tab");
+      token_b1, session_id1, GURL("https://example.com/shared"), "Shared Tab");
+  session_b_ptr->AttachTabPendingUpload(
+      token_b2, session_id2, GURL("https://example.com/keep"), "Keep Tab");
   contextual_search::FileInfo file_b1;
   file_b1.file_token = token_b1;
   file_b1.tab_session_id = session_id1;
@@ -5794,7 +5783,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
 
   ASSERT_EQ(session_b_ptr->GetTabContextState().attached.size(), 1u);
   EXPECT_EQ(session_b_ptr->GetTabContextState().attached[0].tab_id,
-            session_id2.id());
+            session_id2);
   const auto removed_b = session_b_ptr->TakeRemovedContexts();
   ASSERT_EQ(removed_b.size(), 1u);
   EXPECT_EQ(removed_b[0].context_id(), 22);
@@ -5844,10 +5833,8 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
           ai_tab->GetContents());
   ai_user_data->SetTaskId(full_tab_task_id);
-  ai_user_data->RecordTabIdMapping(tab1->GetHandle().raw_value(),
-                                   session_id1.id());
-  ai_user_data->RecordTabIdMapping(tab2->GetHandle().raw_value(),
-                                   session_id2.id());
+  ai_user_data->RecordTabIdMapping(tab1->GetHandle(), session_id1);
+  ai_user_data->RecordTabIdMapping(tab2->GetHandle(), session_id2);
 
   NiceMock<contextual_search::MockContextualSearchContextController>
       mock_context_controller;
@@ -5887,12 +5874,12 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
           controller_file1, controller_file2}));
 
   contextual_search::TabInfo restored_tab1;
-  restored_tab1.tab_id = session_id1.id();
+  restored_tab1.tab_id = session_id1;
   restored_tab1.url = GURL("https://example.com/1");
   restored_tab1.title = "Tab 1";
 
   contextual_search::TabInfo restored_tab2;
-  restored_tab2.tab_id = session_id2.id();
+  restored_tab2.tab_id = session_id2;
   restored_tab2.url = GURL("https://example.com/2");
   restored_tab2.title = "Tab 2";
 
@@ -5983,8 +5970,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
           ai_tab->GetContents());
   ASSERT_FALSE(ai_user_data->GetEffectiveTaskId().has_value());
-  ai_user_data->RecordTabIdMapping(tab1->GetHandle().raw_value(),
-                                   session_id1.id());
+  ai_user_data->RecordTabIdMapping(tab1->GetHandle(), session_id1);
 
   NiceMock<contextual_search::MockContextualSearchContextController>
       mock_context_controller;
@@ -6006,7 +5992,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   zero_state_session_ptr->GetUploadedContextTokensForTesting() = {
       attached_token};
   zero_state_session_ptr->AttachTabPendingUpload(
-      attached_token, session_id1.id(), GURL("https://example.com/1"), "Tab 1");
+      attached_token, session_id1, GURL("https://example.com/1"), "Tab 1");
   ContextualSearchWebContentsHelper::GetOrCreateForWebContents(
       ai_tab->GetContents())
       ->SetTaskSession(/*task_id=*/std::nullopt, std::move(zero_state_session),
@@ -7818,7 +7804,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       NiceMock<contextual_search::MockContextualSearchSessionHandle>>();
   auto* session_handle_ptr = session_handle.get();
   session_handle_ptr->AddPendingDelayedTab(
-      active_session_id.id(), GURL("https://protected.example.com"),
+      active_session_id, GURL("https://protected.example.com"),
       "Protected Tab");
 
   ContextualSearchWebContentsHelper::GetOrCreateForWebContents(panel_wc)
@@ -7831,8 +7817,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   user_data->SetTaskId(task_id);
   user_data->SetContextualTasksServiceForTesting(mock_controller_);
   user_data->SetSearchMessageDispatcherForTesting(base::DoNothing());
-  user_data->RecordTabIdMapping(active_tab->GetHandle().raw_value(),
-                                active_session_id.id());
+  user_data->RecordTabIdMapping(active_tab->GetHandle(), active_session_id);
 
   CountingTabContextualizationController tab_contextualization_controller(
       active_tab);
@@ -7860,7 +7845,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   EXPECT_FALSE(coordinator_->IsErrorPageVisible());
 
   session_handle_ptr->AddPendingDelayedTab(
-      active_session_id.id(), GURL("https://protected.example.com"),
+      active_session_id, GURL("https://protected.example.com"),
       "Protected Tab");
   task_environment_.FastForwardBy(base::Milliseconds(1));
   content::WebContentsTester::For(panel_wc)->TestDidReceiveMouseDownEvent();

@@ -113,7 +113,7 @@ std::string FormatRequestId(
 contextual_tasks_internals::mojom::TabContextEntryDebugPtr
 BuildTabContextEntryDebug(const contextual_search::TabInfo& tab) {
   auto entry = contextual_tasks_internals::mojom::TabContextEntryDebug::New();
-  entry->tab_id = tab.tab_id;
+  entry->tab_id = tab.tab_id.transform(&SessionID::id);
   entry->title = tab.title;
   entry->url = tab.url;
   if (!tab.context_token.is_empty()) {
@@ -222,10 +222,10 @@ BuildUserDataDebugState(
       }
     }
 
-    for (const auto& [tab_handle_id, mapped_session_id] :
+    for (const auto& [tab_handle, mapped_session_id] :
          user_data->tab_handle_to_session_id()) {
       auto mapping = contextual_tasks_internals::mojom::TabIdMappingDebug::New(
-          tab_handle_id, mapped_session_id);
+          tab_handle.raw_value(), mapped_session_id.id());
       user_data_state->tab_id_mappings.push_back(std::move(mapping));
     }
 

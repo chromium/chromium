@@ -486,8 +486,7 @@ class ContextualTasksExtensionHandlerBrowserTestBase
         sessions::SessionTabHelper::IdForTab(web_contents_);
     mock_session_handle_->GetUploadedContextTokensForTesting().push_back(token);
     mock_session_handle_->AttachTabPendingUpload(
-        token, active_tab_id.id(), web_contents_->GetLastCommittedURL(),
-        "Test Tab");
+        token, active_tab_id, web_contents_->GetLastCommittedURL(), "Test Tab");
     mock_page_.FlushForTesting();
   }
 
@@ -872,8 +871,8 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerBrowserTest,
   // An AI Mode tab that is already attached to the session stays listed so
   // that it can be deselected. An unattached AI Mode tab is still filtered out.
   mock_session_handle_->AddPendingDelayedTab(
-      sessions::SessionTabHelper::IdForTab(attached_contents).id(),
-      attached_aim_url, base::UTF16ToUTF8(attached_contents->GetTitle()));
+      sessions::SessionTabHelper::IdForTab(attached_contents), attached_aim_url,
+      base::UTF16ToUTF8(attached_contents->GetTitle()));
 
   base::RunLoop run_loop;
   static_cast<searchbox::mojom::PageHandler*>(handler_)->GetRecentTabs(
@@ -1099,7 +1098,7 @@ IN_PROC_BROWSER_TEST_F(
   // failed `AddTabContext()` calls do not delete it or start an upload.
   const base::UnguessableToken existing_token =
       mock_session_handle_->AddPendingDelayedTab(
-          active_session_id.id(), active_contents->GetLastCommittedURL(),
+          active_session_id, active_contents->GetLastCommittedURL(),
           "Existing Tab");
   EXPECT_CALL(*mock_session_handle_, StartTabContextUploadFlow(_, _, _))
       .Times(0);
@@ -1283,9 +1282,9 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerBrowserTest,
 
   base::UnguessableToken token = base::UnguessableToken::Create();
   new_session_ptr->GetUploadedContextTokensForTesting().push_back(token);
-  new_session_ptr->AttachTabPendingUpload(token, /*tab_id=*/42,
-                                          GURL("https://example.com/switched"),
-                                          "Switched Tab");
+  new_session_ptr->AttachTabPendingUpload(
+      token, SessionID::FromSerializedValue(42),
+      GURL("https://example.com/switched"), "Switched Tab");
 
   base::RunLoop set_session_loop;
   EXPECT_CALL(mock_page_, OnTabContextUpdated(_, _, _))
@@ -1578,7 +1577,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerContextualizerBrowserTest,
   const base::UnguessableToken chip_token = AddActiveTabChip();
 
   ASSERT_EQ(attached().size(), 1u);
-  EXPECT_EQ(attached()[0].tab_id, active_session_id_.id());
+  EXPECT_EQ(attached()[0].tab_id, active_session_id_);
   // The session handle holds the chip token.
   EXPECT_EQ(attached()[0].context_token, chip_token);
   EXPECT_TRUE(attached()[0].pending_delayed_upload);
@@ -2720,10 +2719,9 @@ IN_PROC_BROWSER_TEST_F(
   auto* user_data =
       ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
           web_contents_);
-  user_data->RecordTabIdMapping(tab->GetHandle().raw_value(),
-                                active_tab_id.id());
+  user_data->RecordTabIdMapping(tab->GetHandle(), active_tab_id);
   mock_session_handle_->AddPendingDelayedTab(
-      active_tab_id.id(), web_contents_->GetLastCommittedURL(),
+      active_tab_id, web_contents_->GetLastCommittedURL(),
       base::UTF16ToUTF8(web_contents_->GetTitle()));
   static_cast<searchbox::mojom::PageHandler*>(handler_)->DeleteTabContext(
       tab->GetHandle().raw_value());
@@ -3135,7 +3133,7 @@ IN_PROC_BROWSER_TEST_F(
   SessionID active_tab_id = sessions::SessionTabHelper::IdForTab(web_contents_);
   mock_session_handle_->GetUploadedContextTokensForTesting() = {overlay_token};
   mock_session_handle_->AttachTabPendingUpload(
-      overlay_token, active_tab_id.id(), GURL("https://example.com"), "Tab");
+      overlay_token, active_tab_id, GURL("https://example.com"), "Tab");
 
   contextual_search::FileInfo overlay_file_info;
   overlay_file_info.file_token = overlay_token;
@@ -3636,7 +3634,8 @@ IN_PROC_BROWSER_TEST_F(
   mock_session_handle_->GetUploadedContextTokensForTesting().push_back(
       manual_token);
   mock_session_handle_->AttachTabPendingUpload(
-      manual_token, 77, GURL("https://example.com/manual"), "Manual Tab");
+      manual_token, SessionID::FromSerializedValue(77),
+      GURL("https://example.com/manual"), "Manual Tab");
 
   EXPECT_CALL(
       *mock_lens_controller_,
@@ -4611,9 +4610,9 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerBrowserTest,
   const auto& attached = mock_session_handle_->GetTabContextState().attached;
   ASSERT_EQ(attached.size(), 2u);
   EXPECT_EQ(attached[0].context_token, first_token);
-  EXPECT_EQ(attached[0].tab_id, first_session_id.id());
+  EXPECT_EQ(attached[0].tab_id, first_session_id);
   EXPECT_EQ(attached[1].context_token, second_token);
-  EXPECT_EQ(attached[1].tab_id, second_session_id.id());
+  EXPECT_EQ(attached[1].tab_id, second_session_id);
 
   // Deleting the second tab should remove only the second tab's token even
   // when second_tab_id (TabHandle) equals first_session_id.id() (SessionID).
@@ -5007,7 +5006,8 @@ IN_PROC_BROWSER_TEST_F(
       });
 
   mock_session_handle_->AttachTabPendingUpload(
-      token, 101, GURL("https://example.com/one"), "Tab One");
+      token, SessionID::FromSerializedValue(101),
+      GURL("https://example.com/one"), "Tab One");
   add_run_loop.Run();
 
   base::RunLoop remove_run_loop;
@@ -5078,16 +5078,17 @@ IN_PROC_BROWSER_TEST_F(
         attach_run_loop.Quit();
       });
   mock_session_handle_->AttachTabPendingUpload(
-      token, 10, GURL("https://example.com/shared"), "Shared Tab");
+      token, SessionID::FromSerializedValue(10),
+      GURL("https://example.com/shared"), "Shared Tab");
   attach_run_loop.Run();
 
   contextual_search::TabInfo duplicate_restored;
-  duplicate_restored.tab_id = 99;
+  duplicate_restored.tab_id = SessionID::FromSerializedValue(99);
   duplicate_restored.url = GURL("https://example.com/shared");
   duplicate_restored.title = "Duplicate Restored";
 
   contextual_search::TabInfo unique_restored;
-  unique_restored.tab_id = 20;
+  unique_restored.tab_id = SessionID::FromSerializedValue(20);
   unique_restored.url = GURL("https://example.com/restored");
   unique_restored.title = "Restored Tab";
 
@@ -5123,16 +5124,17 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerBrowserTest,
       submitted_token);
 
   mock_session_handle_->AttachTabPendingUpload(
-      unsubmitted_token, 11, GURL("https://example.com/active"), "Active Tab");
+      unsubmitted_token, SessionID::FromSerializedValue(11),
+      GURL("https://example.com/active"), "Active Tab");
   mock_session_handle_->AttachTabPendingUpload(
-      submitted_token, 12, GURL("https://example.com/submitted"),
-      "Submitted Tab");
+      submitted_token, SessionID::FromSerializedValue(12),
+      GURL("https://example.com/submitted"), "Submitted Tab");
   // Simulate `submitted_token` having already been submitted in a prior turn.
   std::erase(mock_session_handle_->GetUploadedContextTokensForTesting(),
              submitted_token);
 
   contextual_search::TabInfo restored_tab;
-  restored_tab.tab_id = 13;
+  restored_tab.tab_id = SessionID::FromSerializedValue(13);
   restored_tab.url = GURL("https://example.com/restored");
   restored_tab.title = "Restored Tab";
   mock_session_handle_->SetRestoredTabs({restored_tab});
@@ -5195,8 +5197,8 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerBrowserTest,
           run_loop.Quit();
         });
 
-    mock_session_handle_->AttachTabPendingUpload(token, tab_id, GURL(url),
-                                                 title);
+    mock_session_handle_->AttachTabPendingUpload(
+        token, SessionID::FromSerializedValue(tab_id), GURL(url), title);
     run_loop.Run();
   };
 
@@ -5206,12 +5208,12 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerBrowserTest,
   attach_tab(4, "https://example.com/4", "Tab 4", {4, 3, 2, 1});
 
   contextual_search::TabInfo restored_1;
-  restored_1.tab_id = 10;
+  restored_1.tab_id = SessionID::FromSerializedValue(10);
   restored_1.url = GURL("https://example.com/r1");
   restored_1.title = "Restored 1";
 
   contextual_search::TabInfo restored_2;
-  restored_2.tab_id = 20;
+  restored_2.tab_id = SessionID::FromSerializedValue(20);
   restored_2.url = GURL("https://example.com/r2");
   restored_2.title = "Restored 2";
 
@@ -5417,8 +5419,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerTabDeselectionBrowserTest,
       PersistActiveTab(base::UnguessableToken::Create(), request_id);
   // After a turn, AIM's thread update also restores the submitted tab.
   contextual_search::TabInfo restored_tab;
-  restored_tab.tab_id =
-      sessions::SessionTabHelper::IdForTab(web_contents_).id();
+  restored_tab.tab_id = sessions::SessionTabHelper::IdForTab(web_contents_);
   restored_tab.url = web_contents_->GetLastCommittedURL();
   restored_tab.submitted = true;
   mock_session_handle_->SetRestoredTabs({restored_tab});
@@ -5511,12 +5512,12 @@ IN_PROC_BROWSER_TEST_F(
   // Restored tabs are resolved to the open tabs showing their URLs.
   const auto& restored = mock_session_handle_->GetTabContextState().restored;
   ASSERT_EQ(restored.size(), 2u);
-  EXPECT_EQ(restored[0].tab_id, tab_a.id());
+  EXPECT_EQ(restored[0].tab_id, tab_a);
   EXPECT_EQ(restored[0].url, url_a);
   EXPECT_EQ(restored[0].title, "Tab A");
   EXPECT_TRUE(restored[0].restored_from_aim);
   EXPECT_TRUE(restored[0].submitted);
-  EXPECT_EQ(restored[1].tab_id, tab_b.id());
+  EXPECT_EQ(restored[1].tab_id, tab_b);
   EXPECT_EQ(restored[1].url, url_b);
   EXPECT_EQ(restored[1].title, "Tab B");
   EXPECT_TRUE(restored[1].restored_from_aim);
@@ -5550,10 +5551,10 @@ IN_PROC_BROWSER_TEST_F(
 
   const auto& restored = mock_session_handle_->GetTabContextState().restored;
   ASSERT_EQ(restored.size(), 2u);
-  EXPECT_EQ(restored[0].tab_id, tab_c.id());
+  EXPECT_EQ(restored[0].tab_id, tab_c);
   EXPECT_EQ(restored[0].url, url_c);
   EXPECT_EQ(restored[0].title, "Tab C");
-  EXPECT_EQ(restored[1].tab_id, tab_a.id());
+  EXPECT_EQ(restored[1].tab_id, tab_a);
   EXPECT_EQ(restored[1].url, url_a);
   EXPECT_EQ(restored[1].title, "Tab A");
 }
@@ -5597,8 +5598,8 @@ IN_PROC_BROWSER_TEST_F(
   {
     const auto& restored = mock_session_handle_->GetTabContextState().restored;
     ASSERT_EQ(restored.size(), 2u);
-    EXPECT_EQ(restored[0].tab_id, open_tab.id());
-    EXPECT_EQ(restored[1].tab_id, submitted_tab.id());
+    EXPECT_EQ(restored[0].tab_id, open_tab);
+    EXPECT_EQ(restored[1].tab_id, submitted_tab);
   }
 
   // Later updates only match tabs that still show the page, so the submitted
@@ -5607,7 +5608,7 @@ IN_PROC_BROWSER_TEST_F(
   {
     const auto& restored = mock_session_handle_->GetTabContextState().restored;
     ASSERT_EQ(restored.size(), 1u);
-    EXPECT_EQ(restored[0].tab_id, open_tab.id());
+    EXPECT_EQ(restored[0].tab_id, open_tab);
   }
 
   // Once its tab is closed, the next update drops the restored tab.
@@ -5657,7 +5658,7 @@ IN_PROC_BROWSER_TEST_F(
   // The matching submitted FileInfo populates `tab_id` on the restored tab.
   const auto& restored = mock_session_handle_->GetTabContextState().restored;
   ASSERT_EQ(restored.size(), 1u);
-  EXPECT_EQ(restored[0].tab_id, active_tab_id.id());
+  EXPECT_EQ(restored[0].tab_id, active_tab_id);
   EXPECT_EQ(restored[0].url, GURL("https://example.com/a"));
   EXPECT_EQ(restored[0].title, "Tab A");
 
@@ -5789,7 +5790,7 @@ IN_PROC_BROWSER_TEST_F(
 
   const auto& restored = mock_session_handle_->GetTabContextState().restored;
   ASSERT_EQ(restored.size(), 1u);
-  EXPECT_EQ(restored[0].tab_id, tab_a.id());
+  EXPECT_EQ(restored[0].tab_id, tab_a);
   EXPECT_TRUE(mock_session_handle_->GetSubmittedContextTokens().empty());
   std::optional<ContextualTask> updated_task =
       tasks_service->GetContextualTaskForTab(active_tab_id);
@@ -5867,7 +5868,7 @@ IN_PROC_BROWSER_TEST_F(
 
   const auto& restored = mock_session_handle_->GetTabContextState().restored;
   ASSERT_EQ(restored.size(), 1u);
-  EXPECT_EQ(restored[0].tab_id, active_tab_id.id());
+  EXPECT_EQ(restored[0].tab_id, active_tab_id);
   EXPECT_EQ(restored[0].url, GURL("https://example.com/a"));
 }
 
@@ -6918,8 +6919,9 @@ IN_PROC_BROWSER_TEST_F(
                                          omnibox::INPUT_TYPE_BROWSER_TAB));
         context_library_run_loop.Quit();
       });
-  mock_session_handle_->AddPendingDelayedTab(123, GURL("https://example.com"),
-                                             "Example");
+  mock_session_handle_->AddPendingDelayedTab(
+      SessionID::FromSerializedValue(123), GURL("https://example.com"),
+      "Example");
   context_library_run_loop.Run();
   testing::Mock::VerifyAndClearExpectations(&mock_page_);
 
@@ -6934,7 +6936,7 @@ IN_PROC_BROWSER_TEST_F(
       });
 
   contextual_search::TabInfo restored_tab;
-  restored_tab.tab_id = 456;
+  restored_tab.tab_id = SessionID::FromSerializedValue(456);
   restored_tab.url = GURL("https://example.com/restored");
   restored_tab.title = "Restored";
   mock_session_handle_->SetRestoredTabs({restored_tab});
@@ -7459,7 +7461,7 @@ IN_PROC_BROWSER_TEST_F(
   }
 
   contextual_search::TabInfo restored_ntp;
-  restored_ntp.tab_id = ntp_session_id.id();
+  restored_ntp.tab_id = ntp_session_id;
   restored_ntp.url = GURL(chrome::kChromeUINewTabURL);
   restored_ntp.title = "New Tab";
   {
@@ -7606,7 +7608,7 @@ IN_PROC_BROWSER_TEST_F(
   mock_session_handle_->SetSubmittedContextTokens({submitted_token});
 
   contextual_search::TabInfo restored_tab;
-  restored_tab.tab_id = session_id.id();
+  restored_tab.tab_id = session_id;
   restored_tab.url = GURL("https://www.google.com/restored_page");
   restored_tab.title = "Restored Page";
   {
@@ -8226,7 +8228,6 @@ IN_PROC_BROWSER_TEST_F(
       ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
   tabs::TabInterface* tab1 = TabListInterface::From(browser())->GetActiveTab();
   ASSERT_NE(tab1, nullptr);
-  const int32_t tab1_handle_id = tab1->GetHandle().raw_value();
   const SessionID tab1_session_id =
       sessions::SessionTabHelper::IdForTab(tab1->GetContents());
 
@@ -8242,18 +8243,18 @@ IN_PROC_BROWSER_TEST_F(
   auto* user_data =
       ContextualTasksWebContentsUserData::FromWebContents(web_contents_);
   ASSERT_NE(user_data, nullptr);
-  user_data->RecordTabIdMapping(tab1_handle_id, tab1_session_id.id());
-  user_data->RecordTabIdMapping(tab2_handle_id, tab2_session_id.id());
+  user_data->RecordTabIdMapping(tab1->GetHandle(), tab1_session_id);
+  user_data->RecordTabIdMapping(tab2->GetHandle(), tab2_session_id);
 
   // Attach and submit both tabs on Turn 1.
   base::UnguessableToken token1 = base::UnguessableToken::Create();
   base::UnguessableToken token2 = base::UnguessableToken::Create();
   mock_session_handle_->GetUploadedContextTokensForTesting().push_back(token1);
   mock_session_handle_->GetUploadedContextTokensForTesting().push_back(token2);
-  mock_session_handle_->AttachTabPendingUpload(token1, tab1_session_id.id(),
-                                               url1, "Title 1");
-  mock_session_handle_->AttachTabPendingUpload(token2, tab2_session_id.id(),
-                                               url1, "Title 1");
+  mock_session_handle_->AttachTabPendingUpload(token1, tab1_session_id, url1,
+                                               "Title 1");
+  mock_session_handle_->AttachTabPendingUpload(token2, tab2_session_id, url1,
+                                               "Title 1");
 
   contextual_search::FileInfo file_info1;
   file_info1.file_token = token1;
@@ -8919,8 +8920,9 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_FALSE(initial_future.Get());
 
   // Seed an attached tab before toggling Smart Tab Sharing on.
-  mock_session_handle_->AddPendingDelayedTab(
-      10, GURL("https://example.com/manual"), "Manual Tab");
+  mock_session_handle_->AddPendingDelayedTab(SessionID::FromSerializedValue(10),
+                                             GURL("https://example.com/manual"),
+                                             "Manual Tab");
   mock_page_.FlushForTesting();
 
   // Toggling Smart Tab Sharing ON notifies the extension page and hides

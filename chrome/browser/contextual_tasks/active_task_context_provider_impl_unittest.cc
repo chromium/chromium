@@ -760,7 +760,7 @@ TEST_F(ActiveTaskContextProviderImplTest,
 
   base::UnguessableToken token = base::UnguessableToken::Create();
   dummy_handle_.GetUploadedContextTokensForTesting().push_back(token);
-  dummy_handle_.AttachTabPendingUpload(token, id1.id(), url1, "Example 1");
+  dummy_handle_.AttachTabPendingUpload(token, id1, url1, "Example 1");
 
   EXPECT_CALL(*contextual_tasks_panel_controller_,
               GetSessionHandleForActiveTabOrPanel())
@@ -819,7 +819,7 @@ TEST_F(ActiveTaskContextProviderImplTest,
   ContextualTask task(task_id);
 
   contextual_search::TabInfo restored_tab;
-  restored_tab.tab_id = id1.id();
+  restored_tab.tab_id = id1;
   restored_tab.url = url1;
   restored_tab.title = "Example 1";
   restored_tab.submitted = true;

@@ -7309,7 +7309,7 @@ TEST_F(ContextualTasksUiServiceTest,
   content::WebContentsTester::For(panel_contents.get())
       ->NavigateAndCommit(GURL(kAimHomepage));
   incoming_ptr->AddPendingDelayedTab(
-      tab_session_id.id(), GURL("https://example.com/stale"), "Stale");
+      tab_session_id, GURL("https://example.com/stale"), "Stale");
   user_data->set_has_unsubmitted_query(true);
   auto second_handle = std::make_unique<
       NiceMock<contextual_search::MockContextualSearchSessionHandle>>();

@@ -4813,7 +4813,7 @@ IN_PROC_BROWSER_TEST_F(
   session_handle_->set_deselected_tabs_urls(
       {{tab_session_id, {GURL("https://example.com"), "Example"}}});
   contextual_search::TabInfo restored_tab;
-  restored_tab.tab_id = tab_session_id.id();
+  restored_tab.tab_id = tab_session_id;
   restored_tab.url = GURL("https://restored.example.com");
   restored_tab.title = "Restored";
   session_handle_->SetRestoredTabs({restored_tab});

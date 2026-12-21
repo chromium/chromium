@@ -120,10 +120,24 @@ class ContextualTasksWebContentsUserData
   };
 
   struct ContextLibraryTab {
-    int32_t tab_handle_id = 0;
+    // The tab's `TabHandle`, or `std::nullopt` if it resolves to neither an
+    // open tab nor a recorded tab ID mapping (e.g. a closed tab).
+    std::optional<tabs::TabHandle> tab_handle;
+    // The tab's `SessionID`, as tracked by the session handle.
+    SessionID session_tab_id = SessionID::InvalidValue();
     std::string title;
     GURL url;
     bool is_submitted = false;
+
+    // Returns the ID that identifies this tab to WebUI over mojo (e.g.
+    // `searchbox::mojom::TabInfo::tab_id`), which is the raw value of
+    // `tab_handle`.
+    // TODO(crbug.com/568858103): A tab without a `TabHandle` is identified by
+    // the value of its `SessionID` instead. WebUI cannot tell that apart from
+    // a `TabHandle` value and passes it back as one (e.g. to
+    // `DeleteTabContext()`), and it can equal the `TabHandle` value of another
+    // tab. Stop listing such tabs or give them an ID from a distinct space.
+    int32_t GetMojoTabId() const;
   };
 
   struct ExtensionFrameInfo {
@@ -328,7 +342,9 @@ class ContextualTasksWebContentsUserData
     has_unsubmitted_query_ = has_unsubmitted_query;
   }
   void DeleteContext(const base::UnguessableToken& file_token);
-  void DeleteTabContext(int32_t tab_id);
+  // Deletes the context of the tab identified by `tab_handle`, which may be a
+  // closed tab if its tab ID mapping was recorded (see `RecordTabIdMapping()`).
+  void DeleteTabContext(tabs::TabHandle tab_handle);
   bool OnBrowserTabClosedOrNavigated(SessionID tab_session_id,
                                      std::optional<GURL> current_url,
                                      std::optional<std::string> current_title);
@@ -402,19 +418,33 @@ class ContextualTasksWebContentsUserData
     return weak_ptr_factory_.GetWeakPtr();
   }
 
-  void RecordTabIdMapping(int32_t tab_handle_id, int32_t session_tab_id);
-  std::optional<int32_t> GetSessionTabIdForTabHandle(
-      int32_t tab_handle_id) const;
-  std::optional<int32_t> GetTabHandleForSessionTabId(
-      int32_t session_tab_id) const;
-  // Resolves `session_tab_id` to its `TabHandle` ID by checking existing tab ID
+  // Tabs are identified in two ID spaces that must not be mixed:
+  // - `tabs::TabHandle`: what the WebUI and mojo APIs (e.g.
+  //   `searchbox::mojom::PageHandler::AddTabContext()`) pass as `tab_id`. It
+  //   no longer resolves to a tab once the tab is closed.
+  // - `SessionID`: what `ContextualSearchSessionHandle` (e.g.
+  //   `contextual_search::TabInfo::tab_id`) and `ContextualTasksService` are
+  //   keyed by. It stays valid after the tab is closed.
+  // The functions below are the only place where a tab ID is translated from
+  // one space to the other without an open tab. The two types do not convert
+  // to or compare with each other, so mixing them up fails to compile.
+  //
+  // Records that `tab_handle` and `session_tab_id` identify the same tab, so
+  // that the tab can still be translated after it is closed.
+  void RecordTabIdMapping(tabs::TabHandle tab_handle, SessionID session_tab_id);
+  std::optional<SessionID> GetSessionTabIdForTabHandle(
+      tabs::TabHandle tab_handle) const;
+  std::optional<tabs::TabHandle> GetTabHandleForSessionTabId(
+      SessionID session_tab_id) const;
+  // Resolves `session_tab_id` to its `TabHandle` by checking existing tab ID
   // mappings, scanning open tabs in the browser window, and falling back to
   // `SessionMappedTabHandleFactory` for live tabs in the same `Profile`
   // (recording the mapping when found). Returns `std::nullopt` if no matching
   // tab handle exists.
-  std::optional<int32_t> ResolveAndRecordTabHandleForSessionTabId(
-      int32_t session_tab_id);
-  const base::flat_map<int32_t, int32_t>& tab_handle_to_session_id() const {
+  std::optional<tabs::TabHandle> ResolveAndRecordTabHandleForSessionTabId(
+      SessionID session_tab_id);
+  const base::flat_map<tabs::TabHandle, SessionID>& tab_handle_to_session_id()
+      const {
     return tab_handle_to_session_id_;
   }
 
@@ -520,12 +550,13 @@ class ContextualTasksWebContentsUserData
   // lists so that they can be deselected.
   bool HasEligibleTabsForTabPicker() const;
   // Visits each deduplicated tab displayed in the context library (attached
-  // tabs newest-first, followed by restored tabs newest-first). No-ops when
-  // tab sharing is unavailable or Smart Tab Sharing is active.
+  // tabs newest-first, followed by restored tabs newest-first). `tab_handle` is
+  // `std::nullopt` if the tab's `SessionID` does not resolve to a `TabHandle`.
+  // No-ops when tab sharing is unavailable or Smart Tab Sharing is active.
   void ForEachContextLibraryTab(
       const contextual_search::TabContextState& state,
       base::FunctionRef<void(const contextual_search::TabInfo&,
-                             int32_t tab_handle_id,
+                             std::optional<tabs::TabHandle> tab_handle,
                              bool is_restored)> callback);
 
   struct ImplicitTab {
@@ -604,9 +635,9 @@ class ContextualTasksWebContentsUserData
   // plate state is reset (e.g. `ClearInputPlateState()`).
   std::optional<PendingSubmit> pending_submit_;
 
-  // Maps TabHandle raw values to SessionID values so closed tabs can still be
+  // Maps each tab's `TabHandle` to its `SessionID` so closed tabs can still be
   // resolved when deleting tab context or removing underlines.
-  base::flat_map<int32_t, int32_t> tab_handle_to_session_id_;
+  base::flat_map<tabs::TabHandle, SessionID> tab_handle_to_session_id_;
 
   SearchMessageDispatcherForTesting search_message_dispatcher_for_testing_;
 

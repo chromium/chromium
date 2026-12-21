@@ -1277,7 +1277,7 @@ TEST_F(ContextualTasksPageHandlerTest,
   ASSERT_EQ(restored.size(), 1u);
   EXPECT_EQ(restored[0].url, GURL(kExampleUrl));
   EXPECT_EQ(restored[0].title, "History Tab");
-  EXPECT_EQ(restored[0].tab_id, tab_resource.tab_id->id());
+  EXPECT_EQ(restored[0].tab_id, tab_resource.tab_id);
   EXPECT_TRUE(restored[0].submitted);
 }
 
@@ -1490,7 +1490,7 @@ TEST_F(ContextualTasksPageHandlerTest,
   ASSERT_EQ(restored.size(), 1u);
   EXPECT_EQ(restored[0].url, GURL(kExampleUrl));
   EXPECT_EQ(restored[0].title, "Active Turn Tab");
-  EXPECT_EQ(restored[0].tab_id, tab_resource.tab_id->id());
+  EXPECT_EQ(restored[0].tab_id, tab_resource.tab_id);
   EXPECT_TRUE(restored[0].submitted);
 }
 

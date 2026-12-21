@@ -777,10 +777,10 @@ TEST_F(ContextualTasksUtilsTest,
   ON_CALL(otr_tab, GetBrowserWindowInterface())
       .WillByDefault(testing::Return(&other_window));
 
-  int32_t closed_id = 0;
+  tabs::TabHandle closed_handle = tabs::TabHandle::Null();
   {
     tabs::MockTabInterface transient_tab;
-    closed_id = transient_tab.GetHandle().raw_value();
+    closed_handle = transient_tab.GetHandle();
   }
 
   // Null expected_profile, cross-profile tab, and OTR tab never remove any
@@ -789,24 +789,20 @@ TEST_F(ContextualTasksUtilsTest,
       .Times(0);
   EXPECT_CALL(other_provider, RemoveLocalTabUnderline(testing::_, testing::_))
       .Times(0);
-  RemoveTabUnderline(same_tab.GetHandle().raw_value(), nullptr,
+  RemoveTabUnderline(same_tab.GetHandle(), nullptr, browser_window_.get());
+  RemoveTabUnderline(closed_handle, nullptr, browser_window_.get());
+  RemoveTabUnderline(cross_tab.GetHandle(), profile_.get(),
                      browser_window_.get());
-  RemoveTabUnderline(closed_id, nullptr, browser_window_.get());
-  RemoveTabUnderline(cross_tab.GetHandle().raw_value(), profile_.get(),
-                     browser_window_.get());
-  RemoveTabUnderline(cross_tab.GetHandle().raw_value(), profile_.get(),
-                     nullptr);
-  RemoveTabUnderline(otr_tab.GetHandle().raw_value(), profile_.get(), nullptr);
+  RemoveTabUnderline(cross_tab.GetHandle(), profile_.get(), nullptr);
+  RemoveTabUnderline(otr_tab.GetHandle(), profile_.get(), nullptr);
   // Reverse direction: OTR expected_profile must reject a regular-profile tab.
-  RemoveTabUnderline(same_tab.GetHandle().raw_value(), otr_profile,
-                     browser_window_.get());
-  RemoveTabUnderline(same_tab.GetHandle().raw_value(), otr_profile, nullptr);
+  RemoveTabUnderline(same_tab.GetHandle(), otr_profile, browser_window_.get());
+  RemoveTabUnderline(same_tab.GetHandle(), otr_profile, nullptr);
   // Foreign browser window whose profile does not match expected_profile must
   // never have underlines removed, even for a closed handle or same-profile
   // tab.
-  RemoveTabUnderline(closed_id, profile_.get(), &other_window);
-  RemoveTabUnderline(same_tab.GetHandle().raw_value(), profile_.get(),
-                     &other_window);
+  RemoveTabUnderline(closed_handle, profile_.get(), &other_window);
+  RemoveTabUnderline(same_tab.GetHandle(), profile_.get(), &other_window);
   testing::Mock::VerifyAndClearExpectations(&own_provider);
   testing::Mock::VerifyAndClearExpectations(&other_provider);
 
@@ -817,14 +813,13 @@ TEST_F(ContextualTasksUtilsTest,
   EXPECT_CALL(own_provider,
               RemoveLocalTabUnderline(same_tab.GetHandle(), testing::_))
       .Times(2);
-  EXPECT_CALL(own_provider,
-              RemoveLocalTabUnderline(tabs::TabHandle(closed_id), testing::_))
+  EXPECT_CALL(own_provider, RemoveLocalTabUnderline(closed_handle, testing::_))
       .Times(1);
-  RemoveTabUnderline(same_tab.GetHandle().raw_value(), profile_.get(),
+  RemoveTabUnderline(same_tab.GetHandle(), profile_.get(),
                      browser_window_.get());
-  RemoveTabUnderline(same_tab.GetHandle().raw_value(), profile_.get(), nullptr);
-  RemoveTabUnderline(closed_id, profile_.get(), browser_window_.get());
-  RemoveTabUnderline(closed_id, profile_.get(), nullptr);
+  RemoveTabUnderline(same_tab.GetHandle(), profile_.get(), nullptr);
+  RemoveTabUnderline(closed_handle, profile_.get(), browser_window_.get());
+  RemoveTabUnderline(closed_handle, profile_.get(), nullptr);
   testing::Mock::VerifyAndClearExpectations(&own_provider);
 
   // Feature-flag gating: both underline features disabled -> no-op; side-panel
@@ -836,7 +831,7 @@ TEST_F(ContextualTasksUtilsTest,
              kContextualTasksSidePanelRearchitecture});
     EXPECT_CALL(own_provider, RemoveLocalTabUnderline(testing::_, testing::_))
         .Times(0);
-    RemoveTabUnderline(same_tab.GetHandle().raw_value(), profile_.get(),
+    RemoveTabUnderline(same_tab.GetHandle(), profile_.get(),
                        browser_window_.get());
     testing::Mock::VerifyAndClearExpectations(&own_provider);
   }
@@ -850,9 +845,9 @@ TEST_F(ContextualTasksUtilsTest,
     EXPECT_CALL(own_provider,
                 RemoveLocalTabUnderline(same_tab.GetHandle(), testing::_))
         .Times(1);
-    RemoveTabUnderline(cross_tab.GetHandle().raw_value(), profile_.get(),
+    RemoveTabUnderline(cross_tab.GetHandle(), profile_.get(),
                        browser_window_.get());
-    RemoveTabUnderline(same_tab.GetHandle().raw_value(), profile_.get(),
+    RemoveTabUnderline(same_tab.GetHandle(), profile_.get(),
                        browser_window_.get());
     testing::Mock::VerifyAndClearExpectations(&own_provider);
   }
@@ -1372,7 +1367,7 @@ TEST_F(ContextualTasksUtilsTest, ToRestoredTabInfos_FromContextualTaskContext) {
       ToRestoredTabInfos(&context);
 
   ASSERT_EQ(restored.size(), 1u);
-  EXPECT_EQ(restored[0].tab_id, tab_id.id());
+  EXPECT_EQ(restored[0].tab_id, tab_id);
   EXPECT_EQ(restored[0].url, GURL("https://example.com/1"));
   EXPECT_EQ(restored[0].title, "Valid Tab");
   EXPECT_TRUE(restored[0].submitted);

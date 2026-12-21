@@ -234,8 +234,8 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksTabNavigationObserverBrowserTest,
   contextual_search::ContextualSearchSessionHandle* session_handle =
       user_data()->GetOrCreateContextualSessionHandle();
   ASSERT_TRUE(session_handle);
-  session_handle->AddPendingDelayedTab(123, GURL("https://example.com"),
-                                       "Example");
+  session_handle->AddPendingDelayedTab(SessionID::FromSerializedValue(123),
+                                       GURL("https://example.com"), "Example");
 
   UpdateUrl("&mtid=t1");
   std::optional<base::Uuid> task_id1 = GetTaskForThread("t1");

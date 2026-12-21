@@ -2558,7 +2558,7 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksTabSubMenuInteractiveUiTest,
            std::ranges::any_of(
                user_data->GetSelectedTabs(),
                [shared_tab_id](const contextual_search::TabInfo& tab) {
-                 return tab.tab_id == shared_tab_id.id();
+                 return tab.tab_id == shared_tab_id;
                });
   };
 
@@ -3350,7 +3350,8 @@ class ContextualTasksOnboardingBubbleInteractiveUiTest
     auto* session_handle =
         GetCoordinator()->GetContextualSearchSessionHandleForPanel();
     ASSERT_NE(session_handle, nullptr);
-    session_handle->AddPendingDelayedTab(1, GURL("https://example.com"),
+    session_handle->AddPendingDelayedTab(SessionID::FromSerializedValue(1),
+                                         GURL("https://example.com"),
                                          "Example");
   }
 

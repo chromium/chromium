@@ -135,7 +135,8 @@ TEST_F(ContextualTasksInternalsPageHandlerTest,
   ASSERT_NE(user_data, nullptr);
 
   user_data->set_pending_task_id(task_id);
-  user_data->RecordTabIdMapping(/*tab_handle_id=*/21, /*session_tab_id=*/101);
+  user_data->RecordTabIdMapping(tabs::TabHandle(21),
+                                SessionID::FromSerializedValue(101));
   base::UnguessableToken upload_token = base::UnguessableToken::Create();
   user_data->OnTabContextUploadStarted(upload_token);
 
@@ -191,10 +192,11 @@ TEST_F(ContextualTasksInternalsPageHandlerTest,
       .WillByDefault(testing::Return("gsession_test_123"));
 
   base::UnguessableToken delayed_token = mock_handle->AddPendingDelayedTab(
-      /*tab_id=*/105, GURL("https://chromium.org"), "Chromium");
+      SessionID::FromSerializedValue(105), GURL("https://chromium.org"),
+      "Chromium");
 
   contextual_search::TabInfo restored_tab;
-  restored_tab.tab_id = 109;
+  restored_tab.tab_id = SessionID::FromSerializedValue(109);
   restored_tab.url = GURL("https://source.chromium.org");
   restored_tab.title = "Chromium Code Search";
   restored_tab.restored_from_aim = true;

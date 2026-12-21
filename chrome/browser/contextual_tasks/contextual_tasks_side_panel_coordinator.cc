@@ -1495,7 +1495,7 @@ void ContextualTasksSidePanelCoordinator::UnshareTabs(
       if (is_rearchitecture_enabled) {
         ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
             web_contents)
-            ->DeleteTabContext(tab_handle.raw_value());
+            ->DeleteTabContext(tab_handle);
       }
     }
   }
@@ -3451,7 +3451,6 @@ void ContextualTasksSidePanelCoordinator::AttachTabsToTask(
       continue;
     }
 
-    const int32_t tab_handle_id = tab_handle.raw_value();
     if (session_handle) {
       if (user_data) {
         user_data->OnManualTabContextAdded(url, session_id);
@@ -3462,7 +3461,7 @@ void ContextualTasksSidePanelCoordinator::AttachTabsToTask(
       const auto uploaded_tokens = session_handle->GetUploadedContextTokens();
       const auto attached_tabs = session_handle->GetTabContextState().attached;
       for (const auto& attached_tab : attached_tabs) {
-        if (attached_tab.tab_id == session_id.id() &&
+        if (attached_tab.tab_id == session_id &&
             (attached_tab.pending_delayed_upload ||
              std::ranges::contains(uploaded_tokens,
                                    attached_tab.context_token))) {
@@ -3493,8 +3492,8 @@ void ContextualTasksSidePanelCoordinator::AttachTabsToTask(
           panel_contents ? panel_contents->GetWeakPtr() : nullptr);
 
       auto result = CaptureAndUploadTabContext(
-          tab_handle_id, profile, session_handle,
-          std::move(on_context_uploaded), browser_window_, user_data);
+          tab_handle, profile, session_handle, std::move(on_context_uploaded),
+          browser_window_, user_data);
       base::UnguessableToken token =
           result.has_value() ? *result : session_handle->CreateContextToken();
       if (!result.has_value() && active_task_context_provider_) {
@@ -3502,7 +3501,7 @@ void ContextualTasksSidePanelCoordinator::AttachTabsToTask(
                                                             panel_contents);
       }
       if (user_data) {
-        user_data->RecordTabIdMapping(tab_handle_id, session_id.id());
+        user_data->RecordTabIdMapping(tab_handle, session_id);
         if (result.has_value()) {
           user_data->AssociateTabWithTask(session_id);
         }
@@ -3513,8 +3512,7 @@ void ContextualTasksSidePanelCoordinator::AttachTabsToTask(
         session_handle->RemoveDeselectedTab(session_id);
       }
       session_handle->AttachTabPendingUpload(
-          token, session_id.id(), url,
-          base::UTF16ToUTF8(tab_contents->GetTitle()));
+          token, session_id, url, base::UTF16ToUTF8(tab_contents->GetTitle()));
     } else if (active_task_context_provider_) {
       active_task_context_provider_->AddLocalTabUnderline(tab_handle,
                                                           panel_contents);

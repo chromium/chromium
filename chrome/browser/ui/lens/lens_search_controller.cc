@@ -169,7 +169,7 @@ void RemoveUncommittedTabAttachments(
   const std::vector<contextual_search::TabInfo> attached_tabs =
       session_handle.GetTabContextState().attached;
   for (const contextual_search::TabInfo& attached_tab : attached_tabs) {
-    if (attached_tab.tab_id == session_id.id() &&
+    if (attached_tab.tab_id == session_id &&
         (attached_tab.pending_delayed_upload ||
          std::ranges::contains(uploaded_tokens, attached_tab.context_token))) {
       user_data.OnTabContextRemoved(attached_tab.context_token);
@@ -1388,26 +1388,26 @@ void LensSearchController::MaybeUploadActiveTabContextForZeroState() {
   RemoveUncommittedTabAttachments(*target->session_handle, *target->user_data,
                                   target->session_id);
 
-  const int32_t tab_handle_id = tab_->GetHandle().raw_value();
+  const tabs::TabHandle tab_handle = tab_->GetHandle();
   base::RepeatingClosure on_context_uploaded =
       base::BindRepeating(&RefreshPanelContext, target->user_data->AsWeakPtr());
 
   base::expected<base::UnguessableToken,
                  contextual_search::ContextUploadErrorType>
       result = contextual_tasks::CaptureAndUploadTabContext(
-          tab_handle_id, &target->profile.get(), &target->session_handle.get(),
+          tab_handle, &target->profile.get(), &target->session_handle.get(),
           std::move(on_context_uploaded), &target->bwi.get(),
           &target->user_data.get());
   if (!result.has_value()) {
     return;
   }
 
-  target->user_data->RecordTabIdMapping(tab_handle_id, target->session_id.id());
+  target->user_data->RecordTabIdMapping(tab_handle, target->session_id);
   target->user_data->AssociateTabWithTask(target->session_id);
   if (!contextual_search::TabInfo::ContainsToken(
           target->session_handle->GetTabContextState().attached, *result)) {
     target->session_handle->AttachTabPendingUpload(
-        *result, target->session_id.id(), target->tab_url,
+        *result, target->session_id, target->tab_url,
         base::UTF16ToUTF8(target->tab_contents->GetTitle()));
   }
   target->user_data->PreservePreStagedContext();

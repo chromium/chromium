@@ -72,8 +72,11 @@ struct TabInfo {
   // were not uploaded by this session.
   base::UnguessableToken context_token;
 
-  // Browser tab SessionID (`FileInfo::tab_session_id->id()`), if known.
-  std::optional<int32_t> tab_id;
+  // Browser tab `SessionID` (`FileInfo::tab_session_id`), if known. This is
+  // deliberately a `SessionID` rather than a raw integer so that it cannot be
+  // compared with, or assigned from, a `tabs::TabHandle` raw value (the tab ID
+  // space used by the WebUI and mojo APIs).
+  std::optional<SessionID> tab_id;
 
   // Server-side Lens request ID for this tab upload, if assigned.
   std::optional<lens::LensOverlayRequestId> request_id;
@@ -581,7 +584,7 @@ class ContextualSearchSessionHandle {
   // Attaches a tab whose context, identified by `file_token`, is uploaded
   // later, e.g. while its page context is being captured, or when the upload
   // is delayed until query submission. Records the tab's URL, title and
-  // `tab_id`, its SessionID (`SessionID::id()`). It is attached with
+  // `tab_id`, its `SessionID`. It is attached with
   // `uploaded` set to false and is updated in place when
   // `StartTabContextUploadFlow()` is called for the same tab. No-op if
   // `file_token` is not an uploaded context token. Along with
@@ -590,7 +593,7 @@ class ContextualSearchSessionHandle {
   // `TabContextState`. Use it when a context token already exists for the tab;
   // otherwise use `AddPendingDelayedTab()`.
   void AttachTabPendingUpload(const base::UnguessableToken& file_token,
-                              int32_t tab_id,
+                              SessionID tab_id,
                               const GURL& url,
                               const std::string& title);
 
@@ -603,7 +606,7 @@ class ContextualSearchSessionHandle {
   // `DeleteFile()` or `RemoveUploadedContextToken()` with the returned token,
   // or by `ClearFiles(/*query_submitted=*/false)`. Clears any deselection of
   // the tab. Returns the token.
-  base::UnguessableToken AddPendingDelayedTab(int32_t tab_id,
+  base::UnguessableToken AddPendingDelayedTab(SessionID tab_id,
                                               const GURL& url,
                                               const std::string& title);
 
@@ -615,7 +618,7 @@ class ContextualSearchSessionHandle {
   // removing restored or submitted context for the same tab (e.g. when dropping
   // an ephemeral auto-suggested tab). Returns the removed `TabInfo::tab_id`, if
   // any.
-  std::optional<int32_t> RemovePendingDelayedTab(
+  std::optional<SessionID> RemovePendingDelayedTab(
       const base::UnguessableToken& token);
 
   // Deletes the tab that `token` refers to, e.g. when the user removes its
@@ -627,7 +630,8 @@ class ContextualSearchSessionHandle {
   // deleted via `DeleteFile()`, or else `RemoveUploadedContextToken()`, so
   // non-tab tokens are just deleted. Returns the `TabInfo::tab_id` of the
   // attached tab for `token`, if any.
-  std::optional<int32_t> DeleteTabContext(const base::UnguessableToken& token);
+  std::optional<SessionID> DeleteTabContext(
+      const base::UnguessableToken& token);
 
   // Deletes all uploaded, submitted, attached, and restored tab context entries
   // matching `session_id` (e.g. when unselecting a tab by ID). When tab

@@ -92,7 +92,7 @@ bool TabContextState::ContainsTab(SessionID tab_id) const {
     return false;
   }
   const auto has_tab_id = [tab_id](const TabInfo& tab) {
-    return tab.tab_id == tab_id.id();
+    return tab.tab_id == tab_id;
   };
   return std::ranges::any_of(attached, has_tab_id) ||
          std::ranges::any_of(restored, has_tab_id);
@@ -532,7 +532,7 @@ void ContextualSearchSessionHandle::StartTabContextUploadFlow(
     if (contextual_input_data->tab_session_id.has_value()) {
       TabInfo tab;
       tab.context_token = file_token;
-      tab.tab_id = contextual_input_data->tab_session_id->id();
+      tab.tab_id = *contextual_input_data->tab_session_id;
       tab.url = contextual_input_data->page_url.value_or(GURL());
       tab.title = contextual_input_data->page_title.value_or("");
       tab.uploaded = !contextual_input_data->is_implicit_upload;
@@ -758,7 +758,7 @@ bool ContextualSearchSessionHandle::DeleteFile(
         maybe_add_other_token(token);
       }
       for (const TabInfo& tab : tab_context_.attached) {
-        if (tab.tab_id == session_id.id()) {
+        if (tab.tab_id == session_id) {
           maybe_add_other_token(tab.context_token);
         }
       }
@@ -1061,7 +1061,7 @@ ContextualSearchSessionHandle::TakeRemovedContexts() {
     if (!tab.submitted || !tab.tab_id.has_value()) {
       return false;
     }
-    const SessionID session_id = SessionID::FromSerializedValue(*tab.tab_id);
+    const SessionID session_id = *tab.tab_id;
     const base::UnguessableToken& persisted_token = tab.context_token;
     base::UnguessableToken token_to_validate;
     bool should_remove_from_server = false;
@@ -1137,7 +1137,7 @@ ContextualSearchSessionHandle::TakeRemovedContexts() {
       if (!is_superceded) {
         auto attached_it = std::ranges::find_if(
             tab_context_.attached, [&](const TabInfo& attached_tab) {
-              return attached_tab.tab_id == session_id.id();
+              return attached_tab.tab_id == session_id;
             });
         if (attached_it == tab_context_.attached.end()) {
           should_remove_from_server = true;
@@ -1191,7 +1191,7 @@ ContextualSearchSessionHandle::TakeRemovedContexts() {
           (!active_token.is_empty() && active_token != persisted_token) ||
           std::ranges::any_of(
               tab_context_.attached, [&](const TabInfo& attached_tab) {
-                return attached_tab.tab_id == session_id.id() &&
+                return attached_tab.tab_id == session_id &&
                        attached_tab.context_token != persisted_token;
               });
     }
@@ -1336,8 +1336,7 @@ ContextualSearchSessionHandle::GetActiveSubmittedContextTokens() const {
   std::vector<base::UnguessableToken> tokens = submitted_context_tokens_;
   for (const TabInfo& tab : tab_context_.attached) {
     if (!tab.submitted || !tab.tab_id.has_value() ||
-        tab_context_.deselected.contains(
-            SessionID::FromSerializedValue(*tab.tab_id))) {
+        tab_context_.deselected.contains(*tab.tab_id)) {
       continue;
     }
     if (!std::ranges::contains(tokens, tab.context_token)) {
@@ -1398,8 +1397,7 @@ ContextualSearchSessionHandle::GetPersistedTabs() const {
       continue;
     }
     persisted.emplace(
-        SessionID::FromSerializedValue(*tab.tab_id),
-        std::make_pair(tab.context_token, tab.request_id.value()));
+        *tab.tab_id, std::make_pair(tab.context_token, tab.request_id.value()));
   }
   return persisted;
 }
@@ -1414,7 +1412,7 @@ void ContextualSearchSessionHandle::ClearAllPersistedTabs() {
 
 void ContextualSearchSessionHandle::SetPersistedTabs(
     PersistedTabsMap new_persisted_tabs) {
-  base::flat_map<int32_t, std::pair<GURL, std::string>> existing_tab_metadata;
+  base::flat_map<SessionID, std::pair<GURL, std::string>> existing_tab_metadata;
   for (const TabInfo& tab : tab_context_.attached) {
     if (tab.tab_id.has_value() && (!tab.url.is_empty() || !tab.title.empty())) {
       existing_tab_metadata[*tab.tab_id] = {tab.url, tab.title};
@@ -1424,7 +1422,7 @@ void ContextualSearchSessionHandle::SetPersistedTabs(
   auto* controller = GetController();
   for (auto& [session_id, token_and_req] : new_persisted_tabs) {
     TabInfo& tab = tab_context_.attached.emplace_back();
-    tab.tab_id = session_id.id();
+    tab.tab_id = session_id;
     tab.context_token = token_and_req.first;
     tab.request_id = std::move(token_and_req.second);
     if (const auto* file_info =
@@ -1437,7 +1435,7 @@ void ContextualSearchSessionHandle::SetPersistedTabs(
         tab.title = *file_info->tab_title;
       }
     }
-    if (auto it = existing_tab_metadata.find(session_id.id());
+    if (auto it = existing_tab_metadata.find(session_id);
         it != existing_tab_metadata.end()) {
       if (tab.url.is_empty()) {
         tab.url = it->second.first;
@@ -1475,7 +1473,7 @@ ContextualSearchSessionHandle::GetNonDeselectedTabSessionIds() const {
       if (!tab.tab_id.has_value()) {
         continue;
       }
-      SessionID id = SessionID::FromSerializedValue(*tab.tab_id);
+      SessionID id = *tab.tab_id;
       if (id.is_valid() && !tab_context_.deselected.contains(id)) {
         tab_ids.insert(id);
       }
@@ -1489,7 +1487,7 @@ ContextualSearchSessionHandle::GetNonDeselectedTabSessionIds() const {
 void ContextualSearchSessionHandle::SetRestoredTabs(std::vector<TabInfo> tabs) {
   std::vector<TabInfo> rebuilt_restored;
   rebuilt_restored.reserve(tabs.size());
-  std::set<int32_t> seen_tab_ids;
+  std::set<SessionID> seen_tab_ids;
   for (TabInfo& tab : tabs) {
     // Keep the first entry if the server returns the same tab more than once.
     if (tab.tab_id.has_value() && !seen_tab_ids.insert(*tab.tab_id).second) {
@@ -1509,7 +1507,7 @@ void ContextualSearchSessionHandle::SetRestoredTabs(std::vector<TabInfo> tabs) {
 
 void ContextualSearchSessionHandle::AttachTabPendingUpload(
     const base::UnguessableToken& file_token,
-    int32_t tab_id,
+    SessionID tab_id,
     const GURL& url,
     const std::string& title) {
   // Exit early if the token was deleted before the delayed tab was recorded.
@@ -1529,16 +1527,15 @@ void ContextualSearchSessionHandle::AttachTabPendingUpload(
 }
 
 base::UnguessableToken ContextualSearchSessionHandle::AddPendingDelayedTab(
-    int32_t tab_id,
+    SessionID tab_id,
     const GURL& url,
     const std::string& title) {
-  const SessionID session_id = SessionID::FromSerializedValue(tab_id);
   // Like `StartTabContextUploadFlow()`, re-adding a tab clears its deselection.
   // TODO(crbug.com/562939095): If a deselected submitted tab is re-added here
   // and its chip is deleted before submit, its removal is no longer reported,
   // since `TakeRemovedContexts()` checks the deselection. Keep the deselection
   // until the re-added tab is uploaded via `StartTabContextUploadFlow()`.
-  tab_context_.deselected.erase(session_id);
+  tab_context_.deselected.erase(tab_id);
   TabInfo tab;
   // Not added to `uploaded_context_tokens_`: the tab is uploaded with another
   // token via `StartTabContextUploadFlow()`, which replaces this entry.
@@ -1549,7 +1546,7 @@ base::UnguessableToken ContextualSearchSessionHandle::AddPendingDelayedTab(
   tab.uploaded = false;
   tab.pending_delayed_upload = true;
   const base::UnguessableToken token = tab.context_token;
-  delayed_tab_token_ids_.insert_or_assign(token, session_id);
+  delayed_tab_token_ids_.insert_or_assign(token, tab_id);
   AddAttachedTab(std::move(tab));
   return token;
 }
@@ -1559,15 +1556,15 @@ std::vector<SessionID> ContextualSearchSessionHandle::GetPendingDelayedTabIds()
   std::vector<SessionID> tab_ids;
   for (const auto& tab : tab_context_.attached) {
     if (tab.pending_delayed_upload && tab.tab_id.has_value()) {
-      tab_ids.push_back(SessionID::FromSerializedValue(*tab.tab_id));
+      tab_ids.push_back(*tab.tab_id);
     }
   }
   return tab_ids;
 }
 
-std::optional<int32_t> ContextualSearchSessionHandle::RemovePendingDelayedTab(
+std::optional<SessionID> ContextualSearchSessionHandle::RemovePendingDelayedTab(
     const base::UnguessableToken& token) {
-  std::optional<int32_t> removed_tab_id;
+  std::optional<SessionID> removed_tab_id;
   const bool attached_removed =
       std::erase_if(tab_context_.attached, [&](const TabInfo& tab) {
         if (!tab.pending_delayed_upload || tab.context_token != token) {
@@ -1582,7 +1579,7 @@ std::optional<int32_t> ContextualSearchSessionHandle::RemovePendingDelayedTab(
   if (auto it = delayed_tab_token_ids_.find(token);
       it != delayed_tab_token_ids_.end()) {
     if (!removed_tab_id.has_value()) {
-      removed_tab_id = it->second.id();
+      removed_tab_id = it->second;
     }
     delayed_tab_token_ids_.erase(it);
   }
@@ -1590,7 +1587,7 @@ std::optional<int32_t> ContextualSearchSessionHandle::RemovePendingDelayedTab(
   return removed_tab_id;
 }
 
-std::optional<int32_t> ContextualSearchSessionHandle::DeleteTabContext(
+std::optional<SessionID> ContextualSearchSessionHandle::DeleteTabContext(
     const base::UnguessableToken& token) {
   // Superseded tab uploads keep their tab in their file info, and delayed tab
   // tokens in `delayed_tab_token_ids_`.
@@ -1604,12 +1601,12 @@ std::optional<int32_t> ContextualSearchSessionHandle::DeleteTabContext(
     session_id = it->second;
   }
 
-  std::optional<int32_t> tab_id;
+  std::optional<SessionID> tab_id;
   base::UnguessableToken current_token;
   auto attached_tab =
       std::ranges::find_if(tab_context_.attached, [&](const TabInfo& tab) {
         return tab.context_token == token ||
-               (session_id && tab.tab_id == session_id->id());
+               (session_id && tab.tab_id == *session_id);
       });
   if (attached_tab != tab_context_.attached.end()) {
     tab_id = attached_tab->tab_id;
@@ -1618,7 +1615,7 @@ std::optional<int32_t> ContextualSearchSessionHandle::DeleteTabContext(
     }
   }
   if (!tab_id.has_value() && session_id.has_value()) {
-    tab_id = session_id->id();
+    tab_id = *session_id;
   }
 
   auto delete_token = [this](const base::UnguessableToken& token_to_delete) {
@@ -1653,15 +1650,12 @@ ContextualSearchSessionHandle::DeleteTabContext(
   if (!session_id.is_valid()) {
     return std::nullopt;
   }
-  const int32_t session_tab_id = session_id.id();
-  const bool in_attached =
-      std::ranges::any_of(tab_context_.attached, [&](const TabInfo& tab_info) {
-        return tab_info.tab_id == session_tab_id;
-      });
-  const bool in_restored =
-      std::ranges::any_of(tab_context_.restored, [&](const TabInfo& tab_info) {
-        return tab_info.tab_id == session_tab_id;
-      });
+  const bool in_attached = std::ranges::any_of(
+      tab_context_.attached,
+      [&](const TabInfo& tab_info) { return tab_info.tab_id == session_id; });
+  const bool in_restored = std::ranges::any_of(
+      tab_context_.restored,
+      [&](const TabInfo& tab_info) { return tab_info.tab_id == session_id; });
   if (!in_attached && !in_restored) {
     return std::nullopt;
   }
@@ -1678,7 +1672,7 @@ ContextualSearchSessionHandle::DeleteTabContext(
   bool was_submitted_or_restored = in_restored;
   add_unique_valid_token(GetTokenForTab(session_id));
   for (const auto& attached_tab : tab_context_.attached) {
-    if (attached_tab.tab_id == session_tab_id) {
+    if (attached_tab.tab_id == session_id) {
       add_unique_valid_token(attached_tab.context_token);
       if (!tab_url.is_valid() && attached_tab.url.is_valid()) {
         tab_url = attached_tab.url;
@@ -1690,7 +1684,7 @@ ContextualSearchSessionHandle::DeleteTabContext(
     }
   }
   for (const auto& restored_tab : tab_context_.restored) {
-    if (restored_tab.tab_id == session_tab_id && !tab_url.is_valid() &&
+    if (restored_tab.tab_id == session_id && !tab_url.is_valid() &&
         restored_tab.url.is_valid()) {
       tab_url = restored_tab.url;
       tab_title = restored_tab.title;
@@ -1710,7 +1704,7 @@ ContextualSearchSessionHandle::DeleteTabContext(
           file_info.request_id.has_value()) {
         submitted_restored_tab = TabInfo{
             .context_token = file_info.file_token,
-            .tab_id = session_tab_id,
+            .tab_id = session_id,
             .request_id = file_info.request_id,
             .uploaded = !file_info.is_implicit_upload,
             .submitted = true,
@@ -1742,16 +1736,14 @@ ContextualSearchSessionHandle::DeleteTabContext(
   }
 
   const bool restored_removed =
-      std::erase_if(tab_context_.restored,
-                    [session_tab_id](const TabInfo& tab) {
-                      return tab.tab_id == session_tab_id;
-                    }) > 0;
+      std::erase_if(tab_context_.restored, [session_id](const TabInfo& tab) {
+        return tab.tab_id == session_id;
+      }) > 0;
 
   if (deselection_enabled && was_submitted_or_restored) {
     const bool already_displaced = std::ranges::any_of(
-        displaced_submitted_tabs_, [session_tab_id](const TabInfo& tab) {
-          return tab.tab_id == session_tab_id;
-        });
+        displaced_submitted_tabs_,
+        [session_id](const TabInfo& tab) { return tab.tab_id == session_id; });
     if (!already_displaced && submitted_restored_tab.has_value()) {
       displaced_submitted_tabs_.push_back(std::move(*submitted_restored_tab));
     }
@@ -1806,7 +1798,7 @@ ContextualSearchSessionHandle::OnTabClosedOrNavigated(
 
   // 1. Inspect `tab_context_.attached`.
   if (std::erase_if(tab_context_.attached, [&](TabInfo& tab) {
-        if (tab.tab_id != tab_session_id.id()) {
+        if (tab.tab_id != tab_session_id) {
           return false;
         }
         GURL tab_url = tab.url;
@@ -1887,7 +1879,7 @@ ContextualSearchSessionHandle::OnTabClosedOrNavigated(
       if (!IsTokenInTabList(displaced_submitted_tabs_, token,
                             /*must_be_submitted=*/false)) {
         TabInfo displaced;
-        displaced.tab_id = tab_session_id.id();
+        displaced.tab_id = tab_session_id;
         displaced.context_token = token;
         displaced.request_id = info->request_id;
         displaced.url = info->tab_url.value_or(GURL());
@@ -1902,7 +1894,7 @@ ContextualSearchSessionHandle::OnTabClosedOrNavigated(
   // 3. Clean up any orphaned `delayed_tab_token_ids_` for this tab.
   const bool tab_still_attached = std::ranges::any_of(
       tab_context_.attached, [&](const TabInfo& attached_tab) {
-        return attached_tab.tab_id == tab_session_id.id();
+        return attached_tab.tab_id == tab_session_id;
       });
   if (!tab_still_attached) {
     base::EraseIf(delayed_tab_token_ids_, [&](const auto& entry) {
@@ -1916,7 +1908,7 @@ ContextualSearchSessionHandle::OnTabClosedOrNavigated(
 
   // 4. Inspect `tab_context_.restored`.
   if (std::erase_if(tab_context_.restored, [&](TabInfo& tab) {
-        if (tab.tab_id != tab_session_id.id()) {
+        if (tab.tab_id != tab_session_id) {
           return false;
         }
         if (should_keep_for_current_url(tab.url, tab.title)) {
@@ -1924,7 +1916,7 @@ ContextualSearchSessionHandle::OnTabClosedOrNavigated(
         }
         const bool already_displaced = std::ranges::any_of(
             displaced_submitted_tabs_, [&](const TabInfo& displaced) {
-              return displaced.tab_id == tab_session_id.id();
+              return displaced.tab_id == tab_session_id;
             });
         if (!already_displaced) {
           tab.submitted = true;
@@ -1959,7 +1951,6 @@ bool ContextualSearchSessionHandle::IsTabDisplaced(
   if (!tab_session_id.is_valid()) {
     return false;
   }
-  const int32_t tab_id = tab_session_id.id();
   auto matches_url = [&](const GURL& other_url,
                          const std::string& other_title) {
     return url.is_empty() || other_url.is_empty() ||
@@ -1967,7 +1958,7 @@ bool ContextualSearchSessionHandle::IsTabDisplaced(
   };
   const bool in_displaced =
       std::ranges::any_of(displaced_submitted_tabs_, [&](const TabInfo& tab) {
-        return tab.tab_id == tab_id && matches_url(tab.url, tab.title);
+        return tab.tab_id == tab_session_id && matches_url(tab.url, tab.title);
       });
   if (!in_displaced) {
     return false;
@@ -1983,7 +1974,7 @@ bool ContextualSearchSessionHandle::IsTabDisplaced(
     }
   }
   auto matches_active_tab = [&](const TabInfo& tab) {
-    return tab.tab_id == tab_id && matches_url(tab.url, tab.title);
+    return tab.tab_id == tab_session_id && matches_url(tab.url, tab.title);
   };
   const bool in_attached =
       std::ranges::any_of(tab_context_.attached, matches_active_tab);
@@ -2003,8 +1994,7 @@ bool ContextualSearchSessionHandle::IsContextDisplaced(
         // A tab that was recontextualized or re-attached at the same page
         // still owns this context.
         return !tab.tab_id.has_value() ||
-               IsTabDisplaced(SessionID::FromSerializedValue(*tab.tab_id),
-                              tab.url, tab.title);
+               IsTabDisplaced(*tab.tab_id, tab.url, tab.title);
       });
 }
 
@@ -2032,7 +2022,7 @@ void ContextualSearchSessionHandle::AddAttachedTab(TabInfo tab) {
 
 void ContextualSearchSessionHandle::RemoveAttachedTabForToken(
     const base::UnguessableToken& file_token) {
-  std::optional<int32_t> removed_tab_id;
+  std::optional<SessionID> removed_tab_id;
   bool changed = std::erase_if(tab_context_.attached, [&](TabInfo& tab) {
                    if (tab.context_token != file_token) {
                      return false;
@@ -2128,7 +2118,7 @@ base::UnguessableToken ContextualSearchSessionHandle::GetActiveTokenForTab(
   if (base::FeatureList::IsEnabled(omnibox::kContextManagementInComposebox)) {
     auto it = std::ranges::find_if(
         tab_context_.attached,
-        [&](const TabInfo& tab) { return tab.tab_id == tab_session_id.id(); });
+        [&](const TabInfo& tab) { return tab.tab_id == tab_session_id; });
     if (it != tab_context_.attached.end() && it->submitted) {
       return it->context_token;
     }
@@ -2152,7 +2142,7 @@ void ContextualSearchSessionHandle::MarkTabAckByServer(
   }
   // Request ID must exist, as the tab was already submitted to server.
   CHECK(file_info->request_id.has_value());
-  const int32_t tab_id = file_info->tab_session_id->id();
+  const SessionID tab_id = *file_info->tab_session_id;
   auto tab = std::ranges::find_if(
       tab_context_.attached,
       [&](const TabInfo& info) { return info.tab_id == tab_id; });
@@ -2219,7 +2209,7 @@ base::UnguessableToken ContextualSearchSessionHandle::GetTokenForTab(
   }
   auto it = std::ranges::find_if(
       tab_context_.attached,
-      [&](const TabInfo& tab) { return tab.tab_id == tab_session_id.id(); });
+      [&](const TabInfo& tab) { return tab.tab_id == tab_session_id; });
   if (it != tab_context_.attached.end() && it->submitted) {
     return it->context_token;
   }
@@ -2275,7 +2265,7 @@ bool ContextualSearchSessionHandle::HasTabInContext(
     if (ignored_token && tab.context_token == *ignored_token) {
       return false;
     }
-    return tab.tab_id == tab_session_id.id() || shows_same_page(tab);
+    return tab.tab_id == tab_session_id || shows_same_page(tab);
   });
 }
 

@@ -21,6 +21,7 @@
 #include "components/lens/lens_bitmap_processing.h"
 #include "components/omnibox/common/input_state.h"
 #include "components/sessions/core/session_id.h"
+#include "components/tabs/public/tab_interface.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 #include "url/gurl.h"
@@ -37,10 +38,6 @@ class NavigationHandle;
 class RenderFrameHost;
 class WebContents;
 }  // namespace content
-
-namespace tabs {
-class TabInterface;
-}  // namespace tabs
 
 namespace contextual_search {
 enum class ContextualSearchSource;
@@ -155,8 +152,8 @@ void RecordTabAddedMetric(
     BrowserWindowInterface* browser_window_interface = nullptr);
 
 #if !BUILDFLAG(IS_ANDROID)
-// Captures page context for the given `tab_id` and uploads it to
-// `session_handle` if the tab matches `expected_profile` (exact pointer
+// Captures page context for the tab identified by `tab_handle` and uploads it
+// to `session_handle` if the tab matches `expected_profile` (exact pointer
 // identity; fails closed if `expected_profile` is null). Creates a context
 // token on `session_handle`, initiates async page context extraction via
 // TabContextualizationController, underlines the tab strip if enabled, and on
@@ -173,21 +170,21 @@ void RecordTabAddedMetric(
 base::expected<base::UnguessableToken,
                contextual_search::ContextUploadErrorType>
 CaptureAndUploadTabContext(
-    int32_t tab_id,
+    tabs::TabHandle tab_handle,
     const Profile* expected_profile,
     contextual_search::ContextualSearchSessionHandle* session_handle,
     base::RepeatingClosure on_context_uploaded = base::DoNothing(),
     BrowserWindowInterface* browser_window_interface = nullptr,
     ContextualTasksWebContentsUserData* user_data = nullptr);
 
-// Removes the local tab underline for `tab_id` if context management is
+// Removes the local tab underline for `tab_handle` if context management is
 // enabled, `expected_profile` is non-null, and any resolved live tab matches
 // `expected_profile` (closed tab handles still clear stale underlines on
 // `browser_window_interface`). When `source_web_contents` belongs to the
-// Contextual Tasks side panel, only that panel's local underline for `tab_id`
-// is removed.
+// Contextual Tasks side panel, only that panel's local underline for
+// `tab_handle` is removed.
 void RemoveTabUnderline(
-    int32_t tab_id,
+    tabs::TabHandle tab_handle,
     const Profile* expected_profile,
     BrowserWindowInterface* browser_window_interface = nullptr,
     content::WebContents* source_web_contents = nullptr);
