@@ -5,54 +5,16 @@
 #include "chrome/browser/ui/lens/lens_search_feature_flag_utils.h"
 
 #include "base/feature_list.h"
-#include "base/i18n/language_tag.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
-#include "chrome/browser/browser_process.h"
-#include "chrome/browser/global_features.h"
-#include "components/application_locale_storage/application_locale_storage.h"
 #include "components/lens/lens_features.h"
 #include "components/lens/lens_overlay_permission_utils.h"
 #include "components/omnibox/browser/aim_eligibility_service.h"
 #include "components/prefs/pref_service.h"
-#include "components/variations/service/variations_service.h"
-
-namespace {
-constexpr char kUnitedStatesCountryCode[] = "us";
-
-bool IsEnUs() {
-  // Safety check since this is a CP'd change.
-  if (!g_browser_process) {
-    DCHECK(g_browser_process) << "g_browser_process is null";
-    return false;
-  }
-
-  // VariationsService and Features should exist.
-  auto* variations_service = g_browser_process->variations_service();
-  auto* features = g_browser_process->GetFeatures();
-
-  // Safety check since this is a CP'd change.
-  if (!variations_service || !features) {
-    return false;
-  }
-
-  // Otherwise, enable it in the US to en-US locales via client-side code.
-  return variations_service->GetStoredPermanentCountry() ==
-             kUnitedStatesCountryCode &&
-         features->application_locale_storage() &&
-         features->application_locale_storage()->GetTag() ==
-             base::i18n::GetKnownLanguageTag("en-US");
-}
-
-}  // namespace
 
 namespace lens {
 
 bool IsLensOverlayContextualSearchboxEnabled(Profile* profile) {
-  // If not AIM eligible or CSB eligible, return false.
-  auto* aim_eligibility_service =
-      AimEligibilityServiceFactory::GetForProfile(profile);
-  if (!aim_eligibility_service || !aim_eligibility_service->IsAimEligible() ||
-      !aim_eligibility_service->IsCsbEligible()) {
+  if (!IsAimAndCsbEligible(profile)) {
     return false;
   }
 
@@ -74,20 +36,11 @@ bool IsLensOverlayContextualSearchboxEnabled(Profile* profile) {
   return true;
 }
 
-bool IsAimM3Enabled(Profile* profile) {
+bool IsAimAndCsbEligible(Profile* profile) {
   auto* aim_eligibility_service =
       AimEligibilityServiceFactory::GetForProfile(profile);
-  if (!aim_eligibility_service || !aim_eligibility_service->IsAimEligible() ||
-      !aim_eligibility_service->IsCsbEligible()) {
-    return false;
-  }
-
-  if (base::FeatureList::IsEnabled(lens::features::kLensSearchAimM3EnUs) &&
-      IsEnUs()) {
-    return true;
-  }
-
-  return base::FeatureList::IsEnabled(lens::features::kLensSearchAimM3);
+  return aim_eligibility_service && aim_eligibility_service->IsAimEligible() &&
+         aim_eligibility_service->IsCsbEligible();
 }
 
 bool DidUserGrantLensOverlayNeededPermissions(Profile* profile) {

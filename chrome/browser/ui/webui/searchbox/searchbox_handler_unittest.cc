@@ -141,7 +141,6 @@
 #include "chrome/browser/ui/webui/searchbox/webui_omnibox_handler.h"
 #include "chrome/common/pref_names.h"
 #include "components/contextual_tasks/public/features.h"
-#include "components/lens/lens_features.h"
 #include "components/omnibox/common/composebox_features.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/sessions/content/session_tab_helper.h"
@@ -5250,8 +5249,7 @@ TEST_F(
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
       /*enabled_features=*/
-      {omnibox::kContextManagementInComposebox,
-       lens::features::kLensSearchAimM3},
+      {omnibox::kContextManagementInComposebox},
       /*disabled_features=*/{
           contextual_tasks::kContextualTasks,
           contextual_tasks::kContextualTasksSidePanel,

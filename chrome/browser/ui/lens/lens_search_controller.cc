@@ -37,7 +37,6 @@
 #include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
 #include "chrome/browser/ui/hats/hats_service.h"
 #include "chrome/browser/ui/hats/hats_service_factory.h"
-#include "chrome/browser/ui/lens/lens_composebox_controller.h"
 #include "chrome/browser/ui/lens/lens_overlay_controller.h"
 #include "chrome/browser/ui/lens/lens_overlay_entry_point_controller.h"
 #include "chrome/browser/ui/lens/lens_overlay_event_handler.h"
@@ -288,8 +287,6 @@ void LensSearchController::Initialize(
 
   lens_searchbox_controller_ = CreateLensSearchboxController();
 
-  lens_composebox_controller_ = CreateLensComposeboxController();
-
   lens_contextualization_controller_ =
       CreateLensSearchContextualizationController();
   // Create the page context eligibility API as soon as possible as it is needed
@@ -411,38 +408,6 @@ void LensSearchController::OpenLensOverlayWithPendingRegion(
   will_open_callbacks_.Notify();
   lens_overlay_controller_->ShowUIWithPendingRegion(
       invocation_source, std::move(region), region_bitmap);
-}
-
-void LensSearchController::OpenLensOverlayInCurrentSession() {
-  if (IsOff() || lens_overlay_controller_->IsOverlayShowing()) {
-    return;
-  }
-
-  // If the current tab origin does not match the session origin, do not allow
-  // opening the overlay in this session.
-  if (!IsCurrentTabSameOrigin()) {
-    return;
-  }
-
-  auto invocation_source = lens_session_metrics_logger_->GetInvocationSource();
-  if (!RunLensEligibilityChecks(
-          invocation_source,
-          base::BindRepeating(
-              &LensSearchController::OpenLensOverlayInCurrentSession,
-              weak_ptr_factory_.GetWeakPtr()))) {
-    return;
-  }
-
-  // If the overlay was already initialized, but hidden, reshow the overlay.
-  if (lens_overlay_controller_->state() ==
-      LensOverlayController::State::kHidden) {
-    lens_overlay_controller_->ReshowOverlay();
-    return;
-  }
-
-  // Otherwise, the overlay must be fully closed. Open the overlay as normal.
-  will_open_callbacks_.Notify();
-  lens_overlay_controller_->ShowUI(invocation_source);
 }
 
 void LensSearchController::StartContextualization(
@@ -660,7 +625,7 @@ bool LensSearchController::StartContextualAimQueryInSidePanel(
   auto* entry_point_controller = lens::LensOverlayEntryPointController::From(
       tab_->GetBrowserWindowInterface());
   if (!entry_point_controller || !entry_point_controller->IsEnabled() ||
-      !lens::IsAimM3Enabled(profile)) {
+      !lens::IsAimAndCsbEligible(profile)) {
     return false;
   }
 
@@ -909,12 +874,6 @@ LensSearchController::lens_searchbox_controller() {
   return lens_searchbox_controller_.get();
 }
 
-lens::LensComposeboxController*
-LensSearchController::lens_composebox_controller() {
-  CheckInitialized(initialized_);
-  return lens_composebox_controller_.get();
-}
-
 lens::LensOverlayEventHandler*
 LensSearchController::lens_overlay_event_handler() {
   CheckInitialized(initialized_);
@@ -991,13 +950,6 @@ LensSearchController::CreateLensOverlaySidePanelCoordinator() {
 std::unique_ptr<lens::LensSearchboxController>
 LensSearchController::CreateLensSearchboxController() {
   return std::make_unique<lens::LensSearchboxController>(this);
-}
-
-std::unique_ptr<lens::LensComposeboxController>
-LensSearchController::CreateLensComposeboxController() {
-  Profile* profile =
-      Profile::FromBrowserContext(tab_->GetContents()->GetBrowserContext());
-  return std::make_unique<lens::LensComposeboxController>(this, profile);
 }
 
 std::unique_ptr<lens::LensQueryFlowRouter>
@@ -1165,10 +1117,6 @@ void LensSearchController::OnThumbnailProcessed(
   if (lens_searchbox_controller_) {
     lens_searchbox_controller_->SetSearchboxThumbnail(thumbnail_uri);
   }
-  if (lens_composebox_controller_ && is_region_selection &&
-      lens_overlay_controller_->use_aim_for_visual_search()) {
-    lens_composebox_controller_->AddVisualSelectionContext(thumbnail_uri);
-  }
 }
 
 void LensSearchController::CloseLensPart2(
@@ -1186,7 +1134,6 @@ void LensSearchController::CloseLensPart2(
   }
   lens_overlay_controller_->CloseUI();
   lens_searchbox_controller_->CloseUI();
-  lens_composebox_controller_->CloseUI();
   lens_permission_bubble_controller_.reset();
   lens_contextualization_controller_->ResetState();
   lens_overlay_side_panel_coordinator_->DeregisterEntryAndCleanup();
@@ -1237,9 +1184,6 @@ void LensSearchController::OnOverlayHidden(
   // the overlay to restore state to the live page.
   lens_overlay_controller_->HideOverlayAndSetHiddenState();
   lens_overlay_controller_->ClearAllSelections();
-  // Any pending visual selection that had not yet been submitted should be
-  // cleared whenever the overlay is hidden.
-  lens_composebox_controller_->ClearVisualSelectionContext();
 }
 
 void LensSearchController::OnSidePanelWillHide(

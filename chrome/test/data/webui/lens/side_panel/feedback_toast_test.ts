@@ -71,7 +71,6 @@ suite('FeedbackToast', () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     lensSidePanelElement = document.createElement('lens-side-panel-app');
     document.body.appendChild(lensSidePanelElement);
-    lensSidePanelElement.$.composebox.setExpandingForTesting(false);
   });
 
   teardown(() => {
@@ -309,7 +308,6 @@ suite('FeedbackToastUpdated', () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     lensSidePanelElement = document.createElement('lens-side-panel-app');
     document.body.appendChild(lensSidePanelElement);
-    lensSidePanelElement.$.composebox.setExpandingForTesting(false);
   });
 
   teardown(() => {

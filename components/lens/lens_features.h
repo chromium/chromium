@@ -100,15 +100,6 @@ BASE_DECLARE_FEATURE(kLensOverlayKeyboardSelection);
 COMPONENT_EXPORT(LENS_FEATURES)
 BASE_DECLARE_FEATURE(kLensSearchNotFoundOnPageToast);
 
-
-// Enables AIM follow ups with the Lens overlay results side panel globally.
-COMPONENT_EXPORT(LENS_FEATURES)
-BASE_DECLARE_FEATURE(kLensSearchAimM3);
-
-// Enables AIM follow ups with the Lens overlay results side panel in en-US.
-COMPONENT_EXPORT(LENS_FEATURES)
-BASE_DECLARE_FEATURE(kLensSearchAimM3EnUs);
-
 // Enables the Lens button in the AIM Searchbox for reinvocation of selection
 // overlay.
 COMPONENT_EXPORT(LENS_FEATURES)
@@ -702,22 +693,6 @@ extern bool UpdateViewportEachQueryEnabled();
 COMPONENT_EXPORT(LENS_FEATURES)
 extern bool ShowContextualSearchboxZeroPrefixSuggest();
 
-// Whether to show open AIM search pages in the side panel.
-COMPONENT_EXPORT(LENS_FEATURES)
-extern bool ShouldShowAimInSidePanel();
-
-// Whether the AIM Searchbox is enabled.
-COMPONENT_EXPORT(LENS_FEATURES)
-extern bool GetAimSearchboxEnabled();
-
-// Whether the side panel ghost loader is disabled for AIM interactions.
-COMPONENT_EXPORT(LENS_FEATURES)
-extern bool GetSidePanelGhostLoaderDisabledForAim();
-
-// Whether the composebox should contextualize on focus.
-COMPONENT_EXPORT(LENS_FEATURES)
-extern bool GetShouldComposeboxContextualizeOnFocus();
-
 // Whether lens should show AIM suggestions.
 COMPONENT_EXPORT(LENS_FEATURES)
 extern bool GetAimSuggestionsEnabled();
@@ -745,20 +720,6 @@ extern bool IsLensAimTypeAheadSuggestionsEnabled();
 // region selection.
 COMPONENT_EXPORT(LENS_FEATURES)
 extern bool ClearVsintWhenNoRegionSelection();
-
-// Whether to close the overlay when the user transitions to the AIM UI.
-COMPONENT_EXPORT(LENS_FEATURES)
-extern bool ShouldCloseOverlayOnAimTransition();
-
-// Whether to enable the floating G for the header. This is a transparent G that
-// will float to on top of the remotely rendered header.
-COMPONENT_EXPORT(LENS_FEATURES)
-extern bool GetEnableFloatingGForHeader();
-
-// Whether to enable the client side header. This is a header that is rendered
-// on the client side and takes up space from the results UI.
-COMPONENT_EXPORT(LENS_FEATURES)
-extern bool GetEnableClientSideHeader();
 
 // Whether to enable the Lens button in the AIM searchbox.
 COMPONENT_EXPORT(LENS_FEATURES)

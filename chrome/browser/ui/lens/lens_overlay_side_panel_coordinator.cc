@@ -15,7 +15,6 @@
 #include "chrome/browser/lens/core/mojom/lens_side_panel.mojom.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/lens/lens_composebox_controller.h"
 #include "chrome/browser/ui/lens/lens_help_menu_utils.h"
 #include "chrome/browser/ui/lens/lens_media_link_handler.h"
 #include "chrome/browser/ui/lens/lens_overlay_controller.h"
@@ -486,10 +485,7 @@ void LensOverlaySidePanelCoordinator::RequestSendFeedback() {
 }
 
 void LensOverlaySidePanelCoordinator::OnAimMessage(
-    const std::vector<uint8_t>& message) {
-  // Pass the message to the LensComposeboxController to handle.
-  GetLensComposeboxController()->OnAimMessage(message);
-}
+    const std::vector<uint8_t>& message) {}
 
 void LensOverlaySidePanelCoordinator::OnImageQueryWithEmptyText() {
   // This flow is only triggered if at least one query was already issued.
@@ -763,7 +759,7 @@ void LensOverlaySidePanelCoordinator::AimHandshakeReceived() {
 
 void LensOverlaySidePanelCoordinator::AimResultsChanged(bool on_aim) {
   // Close the overlay if the user transitions to the AIM UI.
-  if (on_aim && lens::features::ShouldCloseOverlayOnAimTransition()) {
+  if (on_aim) {
     lens_search_controller_->HideOverlay();
   }
   if (side_panel_page_) {
@@ -951,7 +947,8 @@ void LensOverlaySidePanelCoordinator::DidStartNavigation(
   auto* const profile = lens_search_controller_->GetTabInterface()
                             ->GetBrowserWindowInterface()
                             ->GetProfile();
-  if (ShouldOpenSearchURLInNewTab(nav_url, lens::IsAimM3Enabled(profile))) {
+  if (ShouldOpenSearchURLInNewTab(nav_url,
+                                  lens::IsAimAndCsbEligible(profile))) {
     // Preserve security-relevant initiator information from the original
     // navigation.
     content::OpenURLParams params =
@@ -988,13 +985,10 @@ void LensOverlaySidePanelCoordinator::DidStartNavigation(
   // If this is an AIM query, to be opened in the side panel, exit early to
   // prevent the ghost loader from being shown. AIM supports soft navigations to
   // handle custom animations, and showing the ghost loader would cover those.
-  if (lens::features::GetSidePanelGhostLoaderDisabledForAim() && is_aim_query) {
+  if (is_aim_query) {
     return;
   }
   SetSidePanelIsLoadingResults(true);
-  // Notify the Composebox Controller that a new navigation has started so the
-  // AIM handshake is no longer established.
-  GetLensComposeboxController()->ResetAimHandshake();
 }
 
 void LensOverlaySidePanelCoordinator::DOMContentLoaded(

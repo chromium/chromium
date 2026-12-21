@@ -7,16 +7,13 @@ import './side_panel_error_page.js';
 import './feedback_toast.js';
 import '/strings.m.js';
 import '/lens/shared/searchbox_ghost_loader.js';
-import '//resources/cr_components/composebox/composebox.js';
 import '//resources/cr_elements/cr_button/cr_button.js';
 import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import '//resources/cr_elements/cr_toast/cr_toast.js';
 import '/lens/shared/searchbox/lens_searchbox.js';
 
 import {ColorChangeUpdater} from '//resources/cr_components/color_change_listener/colors_css_updater.js';
-import type {ComposeboxElement} from '//resources/cr_components/composebox/composebox.js';
 import {HelpBubbleMixinLit} from '//resources/cr_components/help_bubble/help_bubble_mixin_lit.js';
-import {GlowAnimationState} from '//resources/cr_components/search/constants.js';
 import type {CrButtonElement} from '//resources/cr_elements/cr_button/cr_button.js';
 import type {CrToastElement} from '//resources/cr_elements/cr_toast/cr_toast.js';
 import {I18nMixinLit} from '//resources/cr_elements/i18n_mixin_lit.js';
@@ -52,8 +49,6 @@ const RESHOW_FEEDBACK_TOAST_DELAY_MS = 4100;
 
 export interface LensSidePanelAppElement {
   $: {
-    composebox: ComposeboxElement,
-    composeboxContainer: HTMLElement,
     feedbackToast: FeedbackToastElement,
     ghostLoader: SidePanelGhostLoaderElement,
     messageToast: CrToastElement,
@@ -86,10 +81,6 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
   static override get properties() {
     return {
       autocompleteRequestStarted: {type: Boolean},
-      enableAimSearchbox: {
-        type: Boolean,
-        reflect: true,
-      },
       enableFloatingGForHeader: {
         type: Boolean,
         attribute: 'enable-floating-g-for-header',
@@ -163,14 +154,6 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
         type: Boolean,
         reflect: true,
       },
-      composeboxHeight_: {type: Number},
-      composeboxDropdownHeight_: {type: Number},
-      maxSuggestions: {type: Number},
-      isOverlayShowing: {type: Boolean},
-      isComposeboxFocused: {
-        type: Boolean,
-        reflect: true,
-      },
     };
   }
 
@@ -214,22 +197,12 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
   protected accessor toastMessage: string = '';
   // The number of suggestions currently being shown to the user.
   protected accessor searchboxSuggestionCount: number = 0;
-  protected accessor composeboxHeight_: number = 0;
-  protected accessor composeboxDropdownHeight_: number = 0;
-  protected accessor maxSuggestions: number = 0;
-  // Whether the visual selection overlay is currently showing.
-  protected accessor isOverlayShowing: boolean = true;
   // Whether the user is currently focused into the searchbox.
   private accessor isSearchboxFocused: boolean = false;
-  // Whether the composebox is currently focused.
-  private accessor isComposeboxFocused: boolean = false;
   private accessor showGhostLoader: boolean = false;
   private accessor showUploadProgress: boolean = false;
   // Whether this is an in flight request to autocomplete.
   private accessor autocompleteRequestStarted: boolean = false;
-  // Whether the AIM searchbox is enabled via feature flag.
-  private accessor enableAimSearchbox: boolean =
-      loadTimeData.getBoolean('enableAimSearchbox');
   private accessor isErrorPageVisible: boolean = false;
   // Whether the results iframe is currently loading. This needs to be done via
   // browser because the iframe is cross-origin. Default true since the side
@@ -265,9 +238,6 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
   // Used to decide whether to show back arrow onFocusOut in searchbox.
   private wasBackArrowAvailable: boolean = false;
   private eventTracker_: EventTracker = new EventTracker();
-  // Watches for changes in the height of the composebox.
-  private composeboxResizeObserver_: ResizeObserver|null = null;
-  private composeboxDropdownResizeObserver_: ResizeObserver|null = null;
   private searchboxBoundingClientRectObserver: ResizeObserver =
       new ResizeObserver(this.onSearchboxBoundsChanged.bind(this));
 
@@ -308,8 +278,6 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
           this.onAimResultsChanged.bind(this)),
       this.browserProxy.callbackRouter.focusResultsFrame.addListener(
           this.focusResultsFrame.bind(this)),
-      this.browserProxy.callbackRouter.setIsOverlayShowing.addListener(
-          this.setIsOverlayShowing.bind(this)),
       this.browserProxy.callbackRouter.focusSearchbox.addListener(
           this.focusSearchbox.bind(this)),
     ];
@@ -327,40 +295,10 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
     this.eventTracker_.add(
         this.$.feedbackToast, 'feedback-toast-dismissed',
         () => this.feedbackToastDismissed = true);
-    this.eventTracker_.add(this.$.composebox, 'composebox-focus-in', () => {
-      this.$.feedbackToast.hide();
-      this.$.composebox.playGlowAnimation();
-      this.isComposeboxFocused = true;
-    });
-    this.eventTracker_.add(this.$.composebox, 'composebox-focus-out', () => {
-      this.isComposeboxFocused = false;
-      this.$.composebox.animationState = GlowAnimationState.NONE;
-    });
-    this.eventTracker_.add(window, 'resize', () => {
-      this.updateMaxSuggestions();
-    });
-
 
     // Start listening to postMessages on the window.
     this.postMessageReceiver = new PostMessageReceiver(
         browserProxyFactory.getInstance(), this.$.results);
-
-    // If the composebox is enabled, start listening to resize events to update
-    // the composebox height.
-    if (this.enableAimSearchbox) {
-      const composebox = this.$.composebox;
-      this.composeboxResizeObserver_ = new ResizeObserver(() => {
-        this.composeboxHeight_ = composebox.offsetHeight;
-        this.updateMaxSuggestions();
-      });
-      this.composeboxDropdownResizeObserver_ = new ResizeObserver(() => {
-        this.composeboxDropdownHeight_ =
-            composebox.getDropdownElement().offsetHeight;
-      });
-      this.composeboxResizeObserver_.observe(composebox);
-      this.composeboxDropdownResizeObserver_.observe(
-          composebox.getDropdownElement());
-    }
   }
 
   override disconnectedCallback() {
@@ -373,16 +311,6 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
     // Let the postMessageReceiver cleanup before it is destroyed.
     this.postMessageReceiver!.detach();
     this.postMessageReceiver = undefined;
-
-    if (this.composeboxResizeObserver_) {
-      this.composeboxResizeObserver_.disconnect();
-      this.composeboxResizeObserver_ = null;
-    }
-
-    if (this.composeboxDropdownResizeObserver_) {
-      this.composeboxDropdownResizeObserver_.disconnect();
-      this.composeboxDropdownResizeObserver_ = null;
-    }
   }
 
   override willUpdate(changedProperties: PropertyValues<this>) {
@@ -410,10 +338,6 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
 
   override firstUpdated(changedProperties: PropertyValues<this>) {
     super.firstUpdated(changedProperties);
-    // Keep #composeboxContainer hidden with display: none during the initial
-    // render so <cr-composebox>.connectedCallback() cannot focus the input
-    // before user interaction (matching Polymer's stamping order).
-    this.$.composeboxContainer.classList.remove('initializing');
     this.registerHelpBubble(
         'kLensSidePanelSearchBoxElementId', this.$.searchbox);
   }
@@ -529,7 +453,6 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
 
   private blurSearchbox() {
     this.$.searchbox.blurInput();
-    this.$.composebox.blur();
   }
 
   protected onEscapeSearchbox(
@@ -650,16 +573,9 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
 
     if (loadTimeData.getBoolean('updatedFeedbackEnabled')) {
       this.feedbackToastShowAfterDelayTimeoutId = setTimeout(() => {
-        if (this.$.composebox.isExpanded()) {
-          return;
-        }
         this.feedbackToastShown = true;
         this.$.feedbackToast.show();
       }, loadTimeData.getInteger('updatedFeedbackToastTimeoutMs'));
-      return;
-    }
-
-    if (this.$.composebox.isExpanded()) {
       return;
     }
 
@@ -689,10 +605,6 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
     this.isOnAimResults = onAim;
   }
 
-  private setIsOverlayShowing(isShowing: boolean) {
-    this.isOverlayShowing = isShowing;
-  }
-
   private focusResultsFrame() {
     // If the results frame is called to be focused, it is because new results
     // are being loaded. This should dismiss the feedback toast and reshow it.
@@ -704,10 +616,6 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
   }
 
   private focusSearchbox() {
-    if (this.enableAimSearchbox) {
-      this.$.composebox.focusInput();
-      return;
-    }
     this.$.searchbox.focusInput();
   }
 
@@ -749,27 +657,6 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
     this.suppressGhostLoader = false;
     this.isSearchboxFocused = true;
     this.autocompleteRequestStarted = true;
-  }
-
-  private updateMaxSuggestions() {
-    // 66px is the height of the AIM header.
-    const headerHeight = this.enableClientSideAimHeader ? 66 : 0;
-    // 24px for the gradient that is under the header
-    const headerGradientHeight = this.enableClientSideAimHeader ? 24 : 0;
-    // 30px is the margin bottom of the composebox.
-    const marginBottom = 30;
-    // 136px is the height of the expanded composebox. Since suggestions are
-    // only shown when the composebox is expanded, take the max value of the
-    // soon to be coposebox height, or the current height to account for
-    // transitions.
-    const adjustedComposeboxHeight = Math.max(this.composeboxHeight_, 136);
-    // 54px is the height of a suggestion match.
-    const matchHeight = 54;
-
-    const availableHeight = window.innerHeight - adjustedComposeboxHeight -
-        marginBottom - headerHeight - headerGradientHeight;
-    this.maxSuggestions =
-        Math.max(0, Math.floor(availableHeight / matchHeight));
   }
 }
 

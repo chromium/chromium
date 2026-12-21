@@ -8,26 +8,20 @@
 #include <optional>
 #include <tuple>
 
-#include "base/i18n/language_tag.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "base/time/time_override.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/autocomplete/chrome_aim_eligibility_service.h"
-#include "chrome/browser/browser_process.h"
-#include "chrome/browser/global_features.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/lens/lens_overlay_edu_utils.h"
 #include "chrome/test/base/in_process_browser_test.h"
-#include "chrome/test/base/scoped_browser_locale.h"
-#include "components/application_locale_storage/application_locale_storage.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/lens/lens_features.h"
 #include "components/prefs/pref_service.h"
-#include "components/variations/service/variations_service.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/test/browser_test.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
@@ -142,24 +136,13 @@ class LensSearchFeatureFlagsUtilsBrowserTestBase : public InProcessBrowserTest {
   base::CallbackListSubscription create_services_subscription_;
 };
 
-// Test fixture with kLensSearchAimM3 feature enabled.
-class LensSearchFeatureFlagsUtilsAimM3EnabledTest
-    : public LensSearchFeatureFlagsUtilsBrowserTestBase {
- public:
-  LensSearchFeatureFlagsUtilsAimM3EnabledTest() = default;
-  ~LensSearchFeatureFlagsUtilsAimM3EnabledTest() override = default;
-
- protected:
-  base::test::ScopedFeatureList feature_list_{lens::features::kLensSearchAimM3};
-};
-
-IN_PROC_BROWSER_TEST_F(LensSearchFeatureFlagsUtilsAimM3EnabledTest,
-                       TestIsAimM3Enabled_IsTrue) {
+IN_PROC_BROWSER_TEST_F(LensSearchFeatureFlagsUtilsBrowserTestBase,
+                       TestIsAimAndCsbEligible_IsTrue) {
   SetUpAimEligibilityService(/*is_locally_eligible=*/true,
                              /*is_server_eligible=*/true,
                              /*server_eligibility_enabled=*/true,
                              /*is_csb_eligible=*/true);
-  EXPECT_TRUE(lens::IsAimM3Enabled(browser()->GetProfile()));
+  EXPECT_TRUE(lens::IsAimAndCsbEligible(browser()->GetProfile()));
 
   // Returns true when server eligibility checking is disabled as long as the
   // local eligibility check passes.
@@ -167,170 +150,24 @@ IN_PROC_BROWSER_TEST_F(LensSearchFeatureFlagsUtilsAimM3EnabledTest,
                              /*is_server_eligible=*/false,
                              /*server_eligibility_enabled=*/false,
                              /*is_csb_eligible=*/true);
-  EXPECT_TRUE(lens::IsAimM3Enabled(browser()->GetProfile()));
+  EXPECT_TRUE(lens::IsAimAndCsbEligible(browser()->GetProfile()));
 }
 
-IN_PROC_BROWSER_TEST_F(LensSearchFeatureFlagsUtilsAimM3EnabledTest,
-                       TestIsAimM3Enabled_CsbIneligible_IsFalse) {
+IN_PROC_BROWSER_TEST_F(LensSearchFeatureFlagsUtilsBrowserTestBase,
+                       TestIsAimAndCsbEligible_Ineligible_IsFalse) {
   // Returns false if CSB is ineligible, even if AIM is eligible.
   SetUpAimEligibilityService(/*is_locally_eligible=*/true,
                              /*is_server_eligible=*/true,
                              /*server_eligibility_enabled=*/true,
                              /*is_csb_eligible=*/false);
-  EXPECT_FALSE(lens::IsAimM3Enabled(browser()->GetProfile()));
-}
+  EXPECT_FALSE(lens::IsAimAndCsbEligible(browser()->GetProfile()));
 
-// Test fixture with kLensSearchAimM3 feature disabled.
-class LensSearchFeatureFlagsUtilsAimM3DisabledTest
-    : public LensSearchFeatureFlagsUtilsBrowserTestBase {
- public:
-  LensSearchFeatureFlagsUtilsAimM3DisabledTest() {
-    // Initialize the feature list to disable kLensSearchAimM3.
-    feature_list_.InitWithFeatures(/*enabled_features=*/{},
-                                   /*disabled_features=*/
-                                   {lens::features::kLensSearchAimM3});
-  }
-  ~LensSearchFeatureFlagsUtilsAimM3DisabledTest() override = default;
-
- protected:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(LensSearchFeatureFlagsUtilsAimM3DisabledTest,
-                       TestIsAimM3Enabled_WithFlagDisabled_IsFalse) {
-  SetUpAimEligibilityService(/*is_locally_eligible=*/true,
+  // Returns false if locally ineligible.
+  SetUpAimEligibilityService(/*is_locally_eligible=*/false,
                              /*is_server_eligible=*/true,
-                             /*server_eligibility_enabled=*/true);
-  EXPECT_FALSE(lens::IsAimM3Enabled(browser()->GetProfile()));
-}
-
-// Test fixture with kLensSearchAimM3EnUs enabled and kLensSearchAimM3 default.
-class LensSearchFeatureFlagsUtilsAimM3EnUsEnabledTest
-    : public LensSearchFeatureFlagsUtilsBrowserTestBase {
- public:
-  ~LensSearchFeatureFlagsUtilsAimM3EnUsEnabledTest() override = default;
-
- protected:
-  base::test::ScopedFeatureList feature_list_{
-      lens::features::kLensSearchAimM3EnUs};
-};
-
-IN_PROC_BROWSER_TEST_F(LensSearchFeatureFlagsUtilsAimM3EnUsEnabledTest,
-                       TestIsAimM3Enabled_IsTrueForEnUs) {
-  // Set locale to en-US.
-  ScopedBrowserLocale scoped_locale{"en-US"};
-  g_browser_process->variations_service()->OverrideStoredPermanentCountry("us");
-  g_browser_process->GetFeatures()->application_locale_storage()->SetTag(
-      base::i18n::GetKnownLanguageTag("en-US"));
-
-  // Returns true when server eligibility checking is disabled, the flag is
-  // enabled, and locale is en-US.
-  SetUpAimEligibilityService(/*is_locally_eligible=*/true,
-                             /*is_server_eligible=*/false,
                              /*server_eligibility_enabled=*/false,
                              /*is_csb_eligible=*/true);
-  EXPECT_TRUE(lens::IsAimM3Enabled(browser()->GetProfile()));
-}
-
-IN_PROC_BROWSER_TEST_F(LensSearchFeatureFlagsUtilsAimM3EnUsEnabledTest,
-                       TestIsAimM3Enabled_IsFalse) {
-  // Set locale to en-US.
-  ScopedBrowserLocale scoped_locale{"en-US"};
-  g_browser_process->variations_service()->OverrideStoredPermanentCountry("us");
-
-  // Returns false when locally ineligible.
-  SetUpAimEligibilityService(/*is_locally_eligible=*/false,
-                             /*is_server_eligible=*/false,
-                             /*server_eligibility_enabled=*/false);
-  EXPECT_FALSE(lens::IsAimM3Enabled(browser()->GetProfile()));
-
-  // Returns false when server eligibility checking is enabled and the server
-  // returns ineligible.
-  SetUpAimEligibilityService(/*is_locally_eligible=*/true,
-                             /*is_server_eligible=*/false,
-                             /*server_eligibility_enabled=*/true);
-  EXPECT_FALSE(lens::IsAimM3Enabled(browser()->GetProfile()));
-
-  // Country is not US.
-  {
-    ScopedBrowserLocale scoped_locale_ca{"en-US"};
-    g_browser_process->variations_service()->OverrideStoredPermanentCountry(
-        "ca");
-    SetUpAimEligibilityService(/*is_locally_eligible=*/true,
-                               /*is_server_eligible=*/false,
-                               /*server_eligibility_enabled=*/false);
-    EXPECT_FALSE(lens::IsAimM3Enabled(browser()->GetProfile()));
-  }
-
-  // Locale is not en.
-  {
-    ScopedBrowserLocale scoped_locale_fr{"fr-US"};
-    g_browser_process->variations_service()->OverrideStoredPermanentCountry(
-        "us");
-    SetUpAimEligibilityService(/*is_locally_eligible=*/true,
-                               /*is_server_eligible=*/false,
-                               /*server_eligibility_enabled=*/false);
-    EXPECT_FALSE(lens::IsAimM3Enabled(browser()->GetProfile()));
-  }
-}
-
-// Test fixture for verifying en-US users are routed to the eligibility service
-// when kLensSearchAimM3EnUs is enabled.
-class LensSearchFeatureFlagsUtilsAimM3EnUsUsesEligibilityTest
-    : public LensSearchFeatureFlagsUtilsBrowserTestBase {
- public:
-  LensSearchFeatureFlagsUtilsAimM3EnUsUsesEligibilityTest() = default;
-  ~LensSearchFeatureFlagsUtilsAimM3EnUsUsesEligibilityTest() override = default;
-
- protected:
-  base::test::ScopedFeatureList feature_list_{
-      lens::features::kLensSearchAimM3EnUs};
-};
-
-IN_PROC_BROWSER_TEST_F(LensSearchFeatureFlagsUtilsAimM3EnUsUsesEligibilityTest,
-                       TestIsAimM3Enabled_EnUsUsesAimEligibilityService) {
-  // Set locale to en-US.
-  ScopedBrowserLocale scoped_locale{"en-US"};
-  g_browser_process->variations_service()->OverrideStoredPermanentCountry("us");
-
-  // When the eligibility service returns eligible, IsAimM3Enabled should be
-  // true.
-  SetUpAimEligibilityService(/*is_locally_eligible=*/true,
-                             /*is_server_eligible=*/true,
-                             /*server_eligibility_enabled=*/true,
-                             /*is_csb_eligible=*/true);
-  EXPECT_TRUE(lens::IsAimM3Enabled(browser()->GetProfile()));
-
-  // When the eligibility service returns ineligible, IsAimM3Enabled should be
-  // false.
-  SetUpAimEligibilityService(/*is_locally_eligible=*/false,
-                             /*is_server_eligible=*/false,
-                             /*server_eligibility_enabled=*/false,
-                             /*is_csb_eligible=*/true);
-  EXPECT_FALSE(lens::IsAimM3Enabled(browser()->GetProfile()));
-}
-
-IN_PROC_BROWSER_TEST_F(LensSearchFeatureFlagsUtilsAimM3EnabledTest,
-                       TestIsAimM3Enabled_OtherUsersUseAimEligibilityService) {
-  // Set locale to something other than en-US.
-  ScopedBrowserLocale scoped_locale{"en-GB"};
-  g_browser_process->variations_service()->OverrideStoredPermanentCountry("gb");
-
-  // When the eligibility service returns eligible, IsAimM3Enabled should be
-  // true.
-  SetUpAimEligibilityService(/*is_locally_eligible=*/true,
-                             /*is_server_eligible=*/true,
-                             /*server_eligibility_enabled=*/true,
-                             /*is_csb_eligible=*/true);
-  EXPECT_TRUE(lens::IsAimM3Enabled(browser()->GetProfile()));
-
-  // When the eligibility service returns ineligible, IsAimM3Enabled should be
-  // false.
-  SetUpAimEligibilityService(/*is_locally_eligible=*/false,
-                             /*is_server_eligible=*/false,
-                             /*server_eligibility_enabled=*/false,
-                             /*is_csb_eligible=*/true);
-  EXPECT_FALSE(lens::IsAimM3Enabled(browser()->GetProfile()));
+  EXPECT_FALSE(lens::IsAimAndCsbEligible(browser()->GetProfile()));
 }
 
 // Test action chip functionality with frequency capping enabled.

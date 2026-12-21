@@ -4842,21 +4842,21 @@ TEST_F(LensOverlayQueryControllerTest,
 }
 
 TEST_F(LensOverlayQueryControllerTest,
-       SendContextualTextQuery_AimM3Disabled_StripsAimModeParam) {
+       SendContextualTextQuery_CsbIneligible_StripsAimModeParam) {
   feature_list_.Reset();
-  // Enable kWebUIOmniboxAimPopup but disable kLensSearchAimM3.
-  feature_list_.InitWithFeatures(
-      {omnibox::internal::kWebUIOmniboxAimPopup},
-      {lens::features::kLensSearchAimM3, lens::features::kLensSearchAimM3EnUs});
+  feature_list_.InitWithFeatures({omnibox::internal::kWebUIOmniboxAimPopup},
+                                 {});
 
-  // Set up the AimEligibilityService to be eligible so IsAimPopupEnabled is
-  // true.
+  // Set up the AimEligibilityService to be AIM-eligible so IsAimPopupEnabled()
+  // is true, but CSB-ineligible so IsAimAndCsbEligible() is false.
   auto* mock_aim_eligibility_service = static_cast<MockAimEligibilityService*>(
       AimEligibilityServiceFactory::GetForProfile(profile()));
   EXPECT_CALL(*mock_aim_eligibility_service, IsAimEligible())
       .WillRepeatedly(testing::Return(true));
   EXPECT_CALL(*mock_aim_eligibility_service, IsFuseboxEligible())
       .WillRepeatedly(testing::Return(true));
+  EXPECT_CALL(*mock_aim_eligibility_service, IsCsbEligible())
+      .WillRepeatedly(testing::Return(false));
 
   base::test::TestFuture<std::vector<lens::mojom::OverlayObjectPtr>,
                          lens::mojom::TextPtr, bool>
@@ -4907,7 +4907,7 @@ TEST_F(LensOverlayQueryControllerTest,
 
   ASSERT_TRUE(url_response_future.Wait());
 
-  // Verify that udm=50 was stripped since AimM3 is disabled.
+  // Verify that udm=50 was stripped since CSB is ineligible.
   GURL url(url_response_future.Get().url());
   std::string udm_val;
   EXPECT_FALSE(net::GetValueForKeyInQuery(url, "udm", &udm_val) &&
@@ -4917,11 +4917,9 @@ TEST_F(LensOverlayQueryControllerTest,
 }
 
 TEST_F(LensOverlayQueryControllerTest,
-       SendContextualTextQuery_AimM3Enabled_AppendsAimModeParam) {
+       SendContextualTextQuery_AimAndCsbEligible_AppendsAimModeParam) {
   feature_list_.Reset();
-  // Enable kWebUIOmniboxAimPopup and kLensSearchAimM3.
-  feature_list_.InitWithFeatures({omnibox::internal::kWebUIOmniboxAimPopup,
-                                  lens::features::kLensSearchAimM3},
+  feature_list_.InitWithFeatures({omnibox::internal::kWebUIOmniboxAimPopup},
                                  {});
 
   // Set up the AimEligibilityService to be eligible so IsAimPopupEnabled is
@@ -4981,8 +4979,8 @@ TEST_F(LensOverlayQueryControllerTest,
 
   ASSERT_TRUE(url_response_future.Wait());
 
-  // Verify that udm=50 is correctly appended since both AIM popup and M3
-  // features are enabled.
+  // Verify that udm=50 is correctly appended since AIM popup is enabled and the
+  // profile is AIM and CSB eligible.
   GURL url(url_response_future.Get().url());
   std::string udm_val;
   EXPECT_TRUE(net::GetValueForKeyInQuery(url, "udm", &udm_val) &&

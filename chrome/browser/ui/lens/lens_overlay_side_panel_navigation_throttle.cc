@@ -106,7 +106,7 @@ LensOverlaySidePanelNavigationThrottle::HandleSidePanelRequest() {
   auto* const profile =
       controller->GetTabInterface()->GetBrowserWindowInterface()->GetProfile();
   if (!lens::IsValidSearchResultsUrl(url) ||
-      ShouldOpenSearchURLInNewTab(url, lens::IsAimM3Enabled(profile))) {
+      ShouldOpenSearchURLInNewTab(url, lens::IsAimAndCsbEligible(profile))) {
     return content::NavigationThrottle::CANCEL;
   }
 

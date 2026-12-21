@@ -3378,11 +3378,6 @@ inline constexpr char kLensOverlayLatencyOptimizationsName[] =
 inline constexpr char kLensOverlayLatencyOptimizationsDescription[] =
     "Enables latency optimizations for the Lens overlay.";
 
-inline constexpr char kLensSearchAimM3Name[] =
-    "Enables AIM in Lens side panel.";
-inline constexpr char kLensSearchAimM3Description[] =
-    "Enables AIM follow ups with the Lens overlay results side panel.";
-
 inline constexpr char kLensAimSuggestionsName[] =
     "Lens AIM M3 Side Panel Suggestions";
 inline constexpr char kLensAimSuggestionsDescription[] =

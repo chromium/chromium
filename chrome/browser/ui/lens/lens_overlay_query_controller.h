@@ -50,7 +50,6 @@ namespace lens {
 
 class ImageCrop;
 class ImageData;
-class LensComposeboxController;
 enum LensOverlaySelectionType : int;
 struct ImageCropAndBitmap;
 
@@ -233,8 +232,6 @@ class LensOverlayQueryController : public lens::LensUploadChunker::Delegate {
   size_t total_chunk_upload_size_for_testing() {
     return total_chunk_upload_size_;
   }
-
-  friend class lens::LensComposeboxController;
 
  protected:
   // Returns the EndpointFetcher to use with the given params. Protected to

@@ -8,8 +8,6 @@
 #include "chrome/browser/ui/lens/lens_overlay_query_controller.h"
 #include "chrome/browser/ui/lens/lens_search_feature_flag_utils.h"
 #include "chrome/browser/ui/lens/page_content_type_conversions.h"
-#include "components/lens/lens_composebox_user_action.h"
-#include "components/lens/lens_features.h"
 #include "components/lens/lens_overlay_dismissal_source.h"
 #include "components/lens/lens_overlay_invocation_source.h"
 #include "components/lens/lens_overlay_metrics.h"
@@ -36,7 +34,6 @@ void LensSessionMetricsLogger::OnSessionStart(
   initial_document_type_ = lens::StringMimeTypeToDocumentType(
       tab_web_contents->GetContentsMimeType());
   csb_session_end_metrics_ = {};
-  aim_session_end_metrics_ = {};
   is_csb_enabled_ = lens::IsLensOverlayContextualSearchboxEnabled(
       Profile::FromBrowserContext(tab_web_contents->GetBrowserContext()));
 }
@@ -114,31 +111,6 @@ void LensSessionMetricsLogger::OnZeroSuggestShown(bool is_initial_query) {
   }
 }
 
-void LensSessionMetricsLogger::OnAimComposeboxShown() {
-  aim_session_end_metrics_.composebox_shown_ = true;
-}
-
-void LensSessionMetricsLogger::OnAimHandshakeCompleted() {
-  aim_session_end_metrics_.handshake_completed_ = true;
-}
-
-void LensSessionMetricsLogger::OnAimComposeboxFocused() {
-  aim_session_end_metrics_.composebox_focused_ = true;
-  lens::RecordAimComposeboxUserAction(lens::LensComposeboxUserAction::kFocused);
-}
-
-void LensSessionMetricsLogger::OnAimQueryIssued() {
-  aim_session_end_metrics_.query_issued_ = true;
-  lens::RecordAimComposeboxUserAction(
-      lens::LensComposeboxUserAction::kQueryIssued);
-}
-
-void LensSessionMetricsLogger::OnAimQuerySubmitted() {
-  aim_session_end_metrics_.query_submitted_ = true;
-  lens::RecordAimComposeboxUserAction(
-      lens::LensComposeboxUserAction::kQuerySubmitted);
-}
-
 void LensSessionMetricsLogger::RecordInvocation() {
   lens::RecordInvocation(invocation_source_, initial_document_type_);
 }
@@ -170,10 +142,6 @@ void LensSessionMetricsLogger::RecordEndOfSessionMetrics(
     lens::RecordContextualSearchboxSessionEndMetrics(
         ukm_source_id_, csb_session_end_metrics_, initial_page_content_type_,
         initial_document_type_);
-  }
-
-  if (lens::features::GetAimSearchboxEnabled()) {
-    lens::RecordAimSessionEndMetrics(aim_session_end_metrics_);
   }
 }
 

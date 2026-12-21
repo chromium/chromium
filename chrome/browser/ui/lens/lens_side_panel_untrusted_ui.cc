@@ -8,12 +8,10 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
-#include "chrome/browser/ui/lens/lens_composebox_controller.h"
 #include "chrome/browser/ui/lens/lens_overlay_controller.h"
 #include "chrome/browser/ui/lens/lens_overlay_side_panel_coordinator.h"
 #include "chrome/browser/ui/lens/lens_overlay_theme_utils.h"
 #include "chrome/browser/ui/lens/lens_search_controller.h"
-#include "chrome/browser/ui/lens/lens_search_feature_flag_utils.h"
 #include "chrome/browser/ui/lens/lens_searchbox_controller.h"
 #include "chrome/browser/ui/webui/cr_components/searchbox/plural_string_provider.h"
 #include "chrome/browser/ui/webui/searchbox/lens_searchbox_handler.h"
@@ -34,7 +32,6 @@
 #include "third_party/lens_server_proto/aim_communication.pb.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/webui/web_ui_util.h"
-#include "ui/webui/resources/cr_components/composebox/composebox.mojom.h"
 #include "ui/webui/tracked_element/tracked_element_handler_document_singleton.h"
 #include "ui/webui/webui_util.h"
 
@@ -96,23 +93,12 @@ LensSidePanelUntrustedUI::LensSidePanelUntrustedUI(content::WebUI* web_ui)
       "enableLensAimSuggestionsGradientBackground",
       lens::features::GetAimSuggestionsGradientBackgroundEnabled());
 
-  // Aim M3 flags
-  const bool aim_enabled = lens::IsAimM3Enabled(Profile::FromWebUI(web_ui));
-  html_source->AddBoolean(
-      "enableFloatingGForHeader",
-      aim_enabled && lens::features::GetEnableFloatingGForHeader());
-  html_source->AddBoolean(
-      "enableClientSideAimHeader",
-      aim_enabled && lens::features::GetEnableClientSideHeader());
-  html_source->AddBoolean(
-      "enableAimSearchbox",
-      aim_enabled && lens::features::GetAimSearchboxEnabled());
+  html_source->AddBoolean("enableFloatingGForHeader", false);
+  html_source->AddBoolean("enableClientSideAimHeader", false);
+  html_source->AddBoolean("enableAimSearchbox", false);
   html_source->AddBoolean("showLensButton",
                           lens::features::GetEnableLensButtonInSearchbox());
-  html_source->AddBoolean("updatedFeedbackEnabled",
-                          aim_enabled &&
-                              lens::features::GetAimSearchboxEnabled() &&
-                              lens::features::IsLensUpdatedFeedbackEnabled());
+  html_source->AddBoolean("updatedFeedbackEnabled", false);
 
   // Allow FrameSrc from all Google subdomains as redirects can occur.
   GURL results_side_panel_url =
@@ -273,12 +259,6 @@ void LensSidePanelUntrustedUI::BindInterface(
                                GetSearchboxPluralStringIds());
 }
 
-void LensSidePanelUntrustedUI::BindInterface(
-    mojo::PendingReceiver<composebox::mojom::PageHandlerFactory> receiver) {
-  composebox_page_handler_factory_receiver_.reset();
-  composebox_page_handler_factory_receiver_.Bind(std::move(receiver));
-}
-
 void LensSidePanelUntrustedUI::CreatePageHandler(
     mojo::PendingRemote<searchbox::mojom::Page> page,
     mojo::PendingReceiver<searchbox::mojom::PageHandler> receiver) {
@@ -289,17 +269,6 @@ void LensSidePanelUntrustedUI::CreatePageHandler(
       std::move(receiver), std::move(page), Profile::FromWebUI(web_ui()),
       web_ui()->GetWebContents(), /*lens_searchbox_client=*/controller);
   controller->SetSidePanelSearchboxHandler(std::move(handler));
-}
-
-void LensSidePanelUntrustedUI::CreatePageHandler(
-    mojo::PendingReceiver<composebox::mojom::PageHandler> pending_page_handler,
-    mojo::PendingRemote<searchbox::mojom::Page> pending_searchbox_page,
-    mojo::PendingReceiver<searchbox::mojom::PageHandler>
-        pending_searchbox_handler) {
-  auto* controller = GetLensSearchController().lens_composebox_controller();
-  controller->BindComposebox(std::move(pending_page_handler),
-                             std::move(pending_searchbox_page),
-                             std::move(pending_searchbox_handler));
 }
 
 LensSearchController& LensSidePanelUntrustedUI::GetLensSearchController() {

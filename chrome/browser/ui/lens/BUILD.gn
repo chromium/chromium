@@ -55,9 +55,7 @@ source_set("backend_logic_impl") {
     "//url",
   ]
   deps = [
-    "//base/i18n:language_tag",
     "//chrome/browser:browser_process",
-    "//chrome/browser:global_features",
     "//chrome/browser/autocomplete:aim_eligibility_service",
     "//chrome/browser/lens:lens_sapisid_generator",
     "//chrome/browser/profiles:profile",
@@ -66,7 +64,6 @@ source_set("backend_logic_impl") {
     "//chrome/browser/ui/omnibox",
     "//chrome/common",
     "//chrome/common:channel_info",
-    "//components/application_locale_storage",
     "//components/base32",
     "//components/google/core/common",
     "//components/language/core/common",
@@ -76,7 +73,6 @@ source_set("backend_logic_impl") {
     "//components/omnibox/browser",
     "//components/search_engines",
     "//components/signin/public/identity_manager",
-    "//components/variations/service",
     "//components/version_info:channel",
     "//google_apis",
     "//google_apis/common",
@@ -95,7 +91,6 @@ if (!is_android) {
     # The public interface is intentionally minimal. There should be a small
     # number of entry points and publicly used headers.
     public = [
-      "lens_composebox_controller.h",
       "lens_keyed_service.h",
       "lens_keyed_service_factory.h",
       "lens_media_link_handler.h",
@@ -117,7 +112,6 @@ if (!is_android) {
       "//chrome/browser/glic/selection:interactive_ui_tests",
     ]
     sources = [
-      "lens_composebox_handler.h",
       "lens_help_menu_utils.h",
       "lens_keyed_service.cc",
       "lens_keyed_service.h",
@@ -176,7 +170,6 @@ if (!is_android) {
       "//ui/base/mojom:ui_base_types",
       "//ui/base/unowned_user_data",
       "//ui/views",
-      "//ui/webui/resources/cr_components/composebox:mojo_bindings",
       "//ui/webui/resources/cr_components/search:mojo_bindings",
     ]
 
@@ -191,8 +184,6 @@ if (!is_android) {
 
   source_set("impl") {
     sources = [
-      "lens_composebox_controller.cc",
-      "lens_composebox_handler.cc",
       "lens_help_menu_utils.cc",
       "lens_media_link_handler.cc",
       "lens_overlay_blur_layer_delegate.cc",
@@ -627,7 +618,6 @@ if (!is_android) {
       "//base",
       "//base/test:test_support",
       "//chrome/browser:browser_process",
-      "//chrome/browser/bookmarks",
       "//chrome/browser/contextual_search",
       "//chrome/browser/contextual_tasks:test_support",
       "//chrome/browser/contextual_tasks:ui",
@@ -647,7 +637,6 @@ if (!is_android) {
       "//chrome/test:test_support",
       "//chrome/test/base:chrome_render_view_host_test_harness",
       "//components/base32",
-      "//components/bookmarks/browser",
       "//components/contextual_search:test_support",
       "//components/contextual_tasks/public",
       "//components/contextual_tasks/public:test_support",
@@ -665,7 +654,6 @@ if (!is_android) {
       "//content/test:test_support",
       "//google_apis/common",
       "//mojo/public/cpp/bindings",
-      "//mojo/public/cpp/test_support:test_utils",
       "//net",
       "//net/traffic_annotation",
       "//testing/gmock",
@@ -676,11 +664,9 @@ if (!is_android) {
       "//third_party/omnibox_proto",
       "//third_party/zlib/google:compression_utils",
       "//third_party/zstd:compress",
-      "//ui/base/mojom",
       "//ui/gfx",
       "//ui/gfx/codec",
       "//ui/gfx/geometry",
-      "//ui/webui/resources/cr_components/composebox:mojo_bindings",
       "//url",
     ]
 

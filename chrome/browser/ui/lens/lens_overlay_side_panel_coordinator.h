@@ -141,11 +141,6 @@ class LensOverlaySidePanelCoordinator
     return lens_search_controller_->lens_searchbox_controller();
   }
 
-  // Return the LensComposeboxController that is part of this tab.
-  LensComposeboxController* GetLensComposeboxController() {
-    return lens_search_controller_->lens_composebox_controller();
-  }
-
   // Handles rendering text highlights on the main browser window based on
   // navigations from the side panel. Returns true if handled, false otherwise.
   // The URL is extracted from the `navigation_handle` and compared to the URL
@@ -250,7 +245,6 @@ class LensOverlaySidePanelCoordinator
 
   friend class ::LensOverlayController;
   friend class lens::LensOverlaySidePanelNavigationThrottle;
-  friend class lens::LensComposeboxController;
 
  protected:
   // Returns whether the side panel is bound to the WebUI.

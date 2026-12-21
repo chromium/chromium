@@ -14,8 +14,8 @@ namespace lens {
 // Whether to show the contextual searchbox in the Lens Overlay.
 bool IsLensOverlayContextualSearchboxEnabled(Profile* profile);
 
-// Whether or not to enable the AIM M3 (side panel searchbox) experience.
-bool IsAimM3Enabled(Profile* profile);
+// Whether the profile is eligible for both AIM and the contextual searchbox.
+bool IsAimAndCsbEligible(Profile* profile);
 
 // Whether the user has granted the permissions needed for the overlay to appear
 // or, if the non-blocking privacy notice is being used, for contextualization.

@@ -4282,11 +4282,6 @@
     "expiry_milestone": 160
   },
   {
-    "name": "enable-lens-search-aim-m3",
-    "owners": [ "mercerd@google.com", "lens-chrome@google.com" ],
-    "expiry_milestone": 142
-  },
-  {
     "name": "enable-lens-view-finder-unified-experience",
     "owners": ["cmyang@google.com"],
     "expiry_milestone": 170

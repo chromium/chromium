@@ -390,11 +390,8 @@ bool ShouldOpenSearchURLInNewTab(const GURL& url, bool is_aim_feature_enabled) {
   std::string param_value;
   net::GetValueForKeyInQuery(url, kModeParameterKey, &param_value);
   const bool is_shopping_mode = param_value == kShoppingModeParameterValue;
-  const bool is_aim_in_side_panel_enabled =
-      is_aim_feature_enabled && lens::features::ShouldShowAimInSidePanel();
   return IsValidSearchResultsUrl(url) &&
-         (is_shopping_mode ||
-          (IsAimQuery(url) && !is_aim_in_side_panel_enabled));
+         (is_shopping_mode || (IsAimQuery(url) && !is_aim_feature_enabled));
 }
 
 GURL GetSearchResultsUrlFromRedirectUrl(const GURL& url) {

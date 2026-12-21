@@ -80,9 +80,6 @@ BASE_FEATURE(kLensSearchNotFoundOnPageToast,
              "kLensSearchNotFoundOnPageToast",
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kLensSearchAimM3, base::FEATURE_ENABLED_BY_DEFAULT);
-BASE_FEATURE(kLensSearchAimM3EnUs, base::FEATURE_ENABLED_BY_DEFAULT);
-
 BASE_FEATURE(kLensSearchReinvocationAffordance,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
@@ -458,28 +455,6 @@ const base::FeatureParam<base::TimeDelta>
     kLensOverlayEduActionChipShowDebounceInterval{
         &kLensOverlayEduActionChip, "lens-action-chip-show-debounce-interval",
         base::Seconds(1)};
-
-constexpr base::FeatureParam<bool> kOpenAimInSidePanel{
-    &kLensSearchAimM3, "open-aim-in-side-panel", true};
-
-constexpr base::FeatureParam<bool> kAimSearchboxEnabled{
-    &kLensSearchAimM3, "aim-searchbox-enabled", true};
-
-constexpr base::FeatureParam<bool> kSidePanelGhostLoaderDisabledForAim{
-    &kLensSearchAimM3, "side-panel-ghost-loader-disabled-for-aim", true};
-
-constexpr base::FeatureParam<bool> kContextualizeOnFocus{
-    &kLensSearchAimM3, "contextualize-on-focus", true};
-
-constexpr base::FeatureParam<bool> kCloseOverlayOnAimTransition{
-    &kLensSearchAimM3, "close-overlay-on-aim-transition", true};
-
-constexpr base::FeatureParam<bool> kEnableFloatingGForHeader{
-    &kLensSearchAimM3, "enable-floating-g-for-header", false};
-
-constexpr base::FeatureParam<bool> kEnableClientSideHeader{
-    &kLensSearchAimM3, "enable-client-side-header", true};
-
 
 constexpr base::FeatureParam<bool>
     kLensOverlayTextSelectionContextMenuEntrypointContextualize{
@@ -912,22 +887,6 @@ bool ShowContextualSearchboxZeroPrefixSuggest() {
   return kShowContextualSearchboxZeroPrefixSuggest.Get();
 }
 
-bool ShouldShowAimInSidePanel() {
-  return kOpenAimInSidePanel.Get();
-}
-
-bool GetAimSearchboxEnabled() {
-  return kAimSearchboxEnabled.Get();
-}
-
-bool GetSidePanelGhostLoaderDisabledForAim() {
-  return kSidePanelGhostLoaderDisabledForAim.Get();
-}
-
-bool GetShouldComposeboxContextualizeOnFocus() {
-  return kContextualizeOnFocus.Get();
-}
-
 bool GetAimSuggestionsEnabled() {
   return base::FeatureList::IsEnabled(kLensAimSuggestions) &&
          kLensAimSuggestionsType.Get() !=
@@ -956,18 +915,6 @@ bool IsLensAimTypeAheadSuggestionsEnabled() {
 
 bool ClearVsintWhenNoRegionSelection() {
   return GetAimSuggestionsEnabled() && kClearVsintWhenNoRegionSelection.Get();
-}
-
-bool ShouldCloseOverlayOnAimTransition() {
-  return kCloseOverlayOnAimTransition.Get();
-}
-
-bool GetEnableFloatingGForHeader() {
-  return kEnableFloatingGForHeader.Get();
-}
-
-bool GetEnableClientSideHeader() {
-  return kEnableClientSideHeader.Get();
 }
 
 bool GetEnableLensButtonInSearchbox() {

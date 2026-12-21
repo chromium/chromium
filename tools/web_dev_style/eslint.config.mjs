@@ -600,7 +600,6 @@ export default [
     files: [
       'chrome/browser/resources/contextual_tasks/composebox.ts',
       'chrome/browser/resources/contextual_tasks/onboarding_tooltip.ts',
-      'chrome/browser/resources/lens/overlay/side_panel/side_panel_app.ts',
       'chrome/browser/resources/new_tab_page/lazy_load.ts',
       'chrome/test/data/webui/contextual_tasks/composebox_misc_inputs_test.ts',
       'chrome/test/data/webui/cr_components/composebox/composebox_drag_drop_test.ts',
@@ -610,7 +609,6 @@ export default [
       'chrome/test/data/webui/cr_components/composebox/composebox_voice_search_recognition_test.ts',
       'chrome/test/data/webui/cr_components/composebox/composebox_voice_search_flags_test.ts',
       'chrome/test/data/webui/cr_components/composebox/composebox_test_utils.ts',
-      'chrome/test/data/webui/lens/side_panel/composebox_test.ts',
     ],
     rules: {
       'no-restricted-imports': [
