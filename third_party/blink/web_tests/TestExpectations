@@ -2541,6 +2541,10 @@ crbug.com/579037499 [ Mac14 ] external/wpt/html/document-isolation-policy/naviga
 crbug.com/579037499 [ Mac15 ] external/wpt/html/document-isolation-policy/navigate-across-policies.tentative.https.html [ Pass Timeout ]
 
 # ====== New tests from wpt-importer added here ======
+external/wpt/fetch/fetch-later/policies/csp-redirect-to-blocked-should-report-document-url.https.window.html [ Timeout ]
+[ Android ] external/wpt/webdriver/tests/bidi/network/set_cache_behavior/contexts.py [ Failure ]
+[ Android ] external/wpt/webdriver/tests/bidi/network/set_cache_behavior/set_cache_behavior.py [ Failure ]
+virtual/produce-compile-hints/external/wpt/fetch/fetch-later/policies/csp-redirect-to-blocked-should-report-document-url.https.window.html [ Timeout ]
 crbug.com/599147460 external/wpt/svg/styling/css-linked-parameters/link-parameters-filter-function-dynamic.html [ Failure ]
 crbug.com/599147460 external/wpt/svg/styling/css-linked-parameters/link-parameters-filter-function.html [ Failure ]
 crbug.com/598868795 external/wpt/html/rendering/replaced-elements/the-select-element/select-centering-002.html [ Failure ]
