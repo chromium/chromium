@@ -911,10 +911,25 @@ TEST_F(ContextualSearchboxHandlerTest, SetActiveModelModeSetByServerHistogram) {
 
 using ContextualSearchboxHandlerDeathTest = ContextualSearchboxHandlerTest;
 
-TEST_F(ContextualSearchboxHandlerDeathTest, NegativeKeyCheckFails) {
+// Each death check runs in its own test case so TSan runs stay well below the
+// test launcher timeout.
+TEST_F(ContextualSearchboxHandlerDeathTest,
+       SetActiveToolModeNegativeKeyCheckFails) {
   EXPECT_CHECK_DEATH(handler().SetActiveToolMode(-1, false));
+}
+
+TEST_F(ContextualSearchboxHandlerDeathTest,
+       RecordToolSelectionActionNegativeKeyCheckFails) {
   EXPECT_CHECK_DEATH(handler().RecordToolSelectionAction(-1));
+}
+
+TEST_F(ContextualSearchboxHandlerDeathTest,
+       SetActiveModelModeNegativeKeyCheckFails) {
   EXPECT_CHECK_DEATH(handler().SetActiveModelMode(-1, false));
+}
+
+TEST_F(ContextualSearchboxHandlerDeathTest,
+       RecordModelSelectionActionNegativeKeyCheckFails) {
   EXPECT_CHECK_DEATH(handler().RecordModelSelectionAction(-1));
 }
 
