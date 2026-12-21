@@ -22,6 +22,7 @@
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
 #import "base/test/values_test_util.h"
+#import "base/time/time.h"
 #import "base/values.h"
 #import "components/favicon/core/favicon_service.h"
 #import "components/favicon/ios/web_favicon_driver.h"
@@ -30,6 +31,7 @@
 #import "components/keyed_service/core/service_access_type.h"
 #import "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #import "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
+#import "components/segmentation_platform/embedder/home_modules/tips_manager/signal_constants.h"
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/base/signin_metrics.h"
 #import "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
@@ -88,6 +90,8 @@
 #import "ios/chrome/browser/snapshots/model/snapshot_tab_helper.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
+#import "ios/chrome/browser/tips_manager/model/tips_manager_ios.h"
+#import "ios/chrome/browser/tips_manager/model/tips_manager_ios_factory.h"
 #import "ios/chrome/browser/url_loading/model/fake_url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
 #import "ios/chrome/browser/web/model/web_view_proxy/web_view_proxy_tab_helper.h"
@@ -199,6 +203,9 @@ class GeminiBrowserAgentTest : public PlatformTest {
         IdentityManagerFactory::GetInstance(),
         base::BindOnce(&IdentityTestEnvironmentBrowserStateAdaptor::
                            BuildIdentityManagerForTests));
+    profile_builder.AddTestingFactory(
+        TipsManagerIOSFactory::GetInstance(),
+        TipsManagerIOSFactory::GetDefaultFactory());
     personal_profile_ =
         profile_manager_.AddProfileWithBuilder(std::move(profile_builder));
 
@@ -516,6 +523,114 @@ TEST_F(GeminiBrowserAgentTest, TestContainerInvokedObserverNotification) {
   EXPECT_EQ(2, observer.call_count_);
 
   gemini_browser_agent_->RemoveObserver(&observer);
+}
+
+// Tests that `InvokeFloaty` notifies `TipsManagerIOS` with `kGeminiUsed` and
+// `DismissFloaty` does not emit it again.
+TEST_F(GeminiBrowserAgentTest, TestInvokeFloatyNotifiesTipsManager) {
+  TipsManagerIOS* tips_manager =
+      TipsManagerIOSFactory::GetForProfile(personal_profile_.get());
+  ASSERT_NE(nullptr, tips_manager);
+  constexpr std::string_view kSignal =
+      segmentation_platform::tips_manager::signals::kGeminiUsed;
+  EXPECT_FALSE(tips_manager->WasSignalFired(kSignal));
+
+  SetIsFloatyInvoked(false);
+  InvokeFloaty([[GeminiConfiguration alloc] init]);
+  EXPECT_TRUE(tips_manager->WasSignalFiredWithin(kSignal, base::Hours(1)));
+
+  task_environment_.FastForwardBy(base::Hours(2));
+  EXPECT_FALSE(tips_manager->WasSignalFiredWithin(kSignal, base::Hours(1)));
+
+  gemini_browser_agent_->DismissFloaty();
+  EXPECT_FALSE(tips_manager->WasSignalFiredWithin(kSignal, base::Hours(1)));
+}
+
+// Tests that `SetContainerInvoked` notifies `TipsManagerIOS` with `kGeminiUsed`
+// only when transitioning to invoked.
+TEST_F(GeminiBrowserAgentTest, TestSetContainerInvokedNotifiesTipsManager) {
+  TipsManagerIOS* tips_manager =
+      TipsManagerIOSFactory::GetForProfile(personal_profile_.get());
+  ASSERT_NE(nullptr, tips_manager);
+  constexpr std::string_view kSignal =
+      segmentation_platform::tips_manager::signals::kGeminiUsed;
+  EXPECT_FALSE(tips_manager->WasSignalFired(kSignal));
+
+  gemini_browser_agent_->SetContainerInvoked(true);
+  EXPECT_TRUE(tips_manager->WasSignalFiredWithin(kSignal, base::Hours(1)));
+
+  task_environment_.FastForwardBy(base::Hours(2));
+  EXPECT_FALSE(tips_manager->WasSignalFiredWithin(kSignal, base::Hours(1)));
+
+  // Duplicate `true` and dismissal `false` should not emit the signal.
+  gemini_browser_agent_->SetContainerInvoked(true);
+  EXPECT_FALSE(tips_manager->WasSignalFiredWithin(kSignal, base::Hours(1)));
+  gemini_browser_agent_->SetContainerInvoked(false);
+  EXPECT_FALSE(tips_manager->WasSignalFiredWithin(kSignal, base::Hours(1)));
+
+  // A subsequent invocation emits the signal again.
+  gemini_browser_agent_->SetContainerInvoked(true);
+  EXPECT_TRUE(tips_manager->WasSignalFiredWithin(kSignal, base::Hours(1)));
+}
+
+// Tests that invoking Gemini does not notify `TipsManagerIOS` for an
+// off-the-record profile.
+TEST_F(GeminiBrowserAgentTest,
+       TestFloatyInvokedDoesNotNotifyTipsManagerForOffTheRecordProfile) {
+  TestProfileIOS* otr_profile =
+      personal_profile_->CreateOffTheRecordProfileWithTestingFactories(
+          {TestProfileIOS::TestingFactory{
+              TipsManagerIOSFactory::GetInstance(),
+              TipsManagerIOSFactory::GetDefaultFactory()}});
+  TipsManagerIOS* otr_tips_manager =
+      TipsManagerIOSFactory::GetForProfile(otr_profile);
+  ASSERT_NE(nullptr, otr_tips_manager);
+  TipsManagerIOS* regular_tips_manager =
+      TipsManagerIOSFactory::GetForProfile(personal_profile_.get());
+  ASSERT_NE(nullptr, regular_tips_manager);
+
+  auto otr_browser = std::make_unique<TestBrowser>(otr_profile);
+  FullscreenBrowserAgent::CreateForBrowser(otr_browser.get());
+  UrlLoadingNotifierBrowserAgent::CreateForBrowser(otr_browser.get());
+  FakeUrlLoadingBrowserAgent::InjectForBrowser(otr_browser.get());
+  GeminiBrowserAgent::CreateForBrowser(otr_browser.get(),
+                                       /*identity_manager=*/nullptr,
+                                       /*authentication_service=*/nullptr,
+                                       /*feature_engagement_tracker=*/nullptr,
+                                       /*gemini_capabilities_manager=*/nullptr);
+  GeminiBrowserAgent* otr_agent =
+      GeminiBrowserAgent::FromBrowser(otr_browser.get());
+
+  otr_agent->SetContainerInvoked(true);
+
+  constexpr std::string_view kSignal =
+      segmentation_platform::tips_manager::signals::kGeminiUsed;
+  EXPECT_FALSE(otr_tips_manager->WasSignalFired(kSignal));
+  EXPECT_FALSE(regular_tips_manager->WasSignalFired(kSignal));
+}
+
+// Tests that invoking Gemini handles a null `TipsManagerIOS` safely.
+TEST_F(GeminiBrowserAgentTest, TestFloatyInvokedSafeWhenTipsManagerIsNull) {
+  std::unique_ptr<TestProfileIOS> profile_without_tips_manager =
+      TestProfileIOS::Builder().Build();
+  ASSERT_EQ(nullptr, TipsManagerIOSFactory::GetForProfile(
+                         profile_without_tips_manager.get()));
+
+  auto scoped_browser =
+      std::make_unique<TestBrowser>(profile_without_tips_manager.get());
+  FullscreenBrowserAgent::CreateForBrowser(scoped_browser.get());
+  UrlLoadingNotifierBrowserAgent::CreateForBrowser(scoped_browser.get());
+  FakeUrlLoadingBrowserAgent::InjectForBrowser(scoped_browser.get());
+  GeminiBrowserAgent::CreateForBrowser(scoped_browser.get(),
+                                       /*identity_manager=*/nullptr,
+                                       /*authentication_service=*/nullptr,
+                                       /*feature_engagement_tracker=*/nullptr,
+                                       /*gemini_capabilities_manager=*/nullptr);
+  GeminiBrowserAgent* agent =
+      GeminiBrowserAgent::FromBrowser(scoped_browser.get());
+
+  agent->SetContainerInvoked(true);
+  EXPECT_TRUE(agent->is_floaty_invoked());
 }
 
 // Tests the presentation of the BWG overlay and state of tab helper side

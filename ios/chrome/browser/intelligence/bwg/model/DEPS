@@ -31,6 +31,8 @@ include_rules = [
   "+ios/chrome/browser/snapshots/model/snapshot_tab_helper.h",
   "+ios/chrome/browser/tab_picker/public",
   "+ios/chrome/browser/tabs/model/tabs_dependency_installer.h",
+  "+ios/chrome/browser/tips_manager/model/tips_manager_ios.h",
+  "+ios/chrome/browser/tips_manager/model/tips_manager_ios_factory.h",
   "+ios/chrome/browser/url_loading/model/url_loading_browser_agent.h",
   "+ios/chrome/browser/url_loading/model/url_loading_params.h",
   # keep-sorted end

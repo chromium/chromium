@@ -240,6 +240,11 @@ class GeminiBrowserAgent : public BrowserUserData<GeminiBrowserAgent>,
   // Invokes the floaty.
   void InvokeFloaty(GeminiConfiguration* config);
 
+  // Notifies observers that the floaty invocation state changed to
+  // `is_invoked`, and records the `kGeminiUsed` TipsManager signal when invoked
+  // on a regular (non-off-the-record) profile.
+  void NotifyFloatyInvokedChanged(bool is_invoked);
+
   // Invokes a new floaty for `startup_state`, configured with `page_context`
   // (the partial page context of the active web state is used when nil).
   void InvokeNewFloaty(UIViewController* base_view_controller,

@@ -22,6 +22,7 @@
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/feature_engagement/public/tracker.h"
 #import "components/prefs/pref_service.h"
+#import "components/segmentation_platform/embedder/home_modules/tips_manager/signal_constants.h"
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
 #import "ios/chrome/browser/app_bar/ui/app_bar_constants.h"
@@ -83,6 +84,8 @@
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
+#import "ios/chrome/browser/tips_manager/model/tips_manager_ios.h"
+#import "ios/chrome/browser/tips_manager/model/tips_manager_ios_factory.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/public/provider/chrome/browser/bwg/gemini_api.h"
@@ -969,9 +972,7 @@ void GeminiBrowserAgent::InvokeFloaty(GeminiConfiguration* config) {
   [gemini_container_mediator_ onFloatyInvoked];
   ios::provider::UpdateOverlayOffsetWithOpacity(GetFloatyOffset(),
                                                 GetFloatyProgress());
-  for (auto& observer : observers_) {
-    observer.OnFloatyInvokedChanged(is_floaty_invoked_);
-  }
+  NotifyFloatyInvokedChanged(is_floaty_invoked_);
   UpdateGeminiLiveIconVisibility();
 }
 
@@ -980,8 +981,22 @@ void GeminiBrowserAgent::SetContainerInvoked(bool is_invoked) {
     return;
   }
   is_gemini_invoked_ = is_invoked;
+  NotifyFloatyInvokedChanged(is_gemini_invoked_);
+}
+
+void GeminiBrowserAgent::NotifyFloatyInvokedChanged(bool is_invoked) {
+  if (is_invoked) {
+    ProfileIOS* profile = browser_->GetProfile();
+    if (profile && !profile->IsOffTheRecord()) {
+      if (TipsManagerIOS* tips_manager =
+              TipsManagerIOSFactory::GetForProfile(profile)) {
+        tips_manager->NotifySignal(
+            segmentation_platform::tips_manager::signals::kGeminiUsed);
+      }
+    }
+  }
   for (auto& observer : observers_) {
-    observer.OnFloatyInvokedChanged(is_gemini_invoked_);
+    observer.OnFloatyInvokedChanged(is_invoked);
   }
 }
 
@@ -1311,9 +1326,7 @@ void GeminiBrowserAgent::DismissFloaty() {
 
   last_shown_view_state_ = ios::provider::GeminiViewState::kUnknown;
   is_floaty_invoked_ = false;
-  for (auto& observer : observers_) {
-    observer.OnFloatyInvokedChanged(is_floaty_invoked_);
-  }
+  NotifyFloatyInvokedChanged(is_floaty_invoked_);
   is_hidden_by_keyboard_ = false;
   processing_status_ = ios::provider::GeminiClientMode::kUnknown;
   entry_point_ = gemini::EntryPoint::Unknown;
