@@ -22,6 +22,8 @@ static_library("arc") {
     "compat_mode/arc_resize_lock_manager.cc",
     "compat_mode/arc_resize_lock_manager.h",
     "compat_mode/arc_resize_lock_pref_delegate.h",
+    "compat_mode/arc_resize_lock_shadow.cc",
+    "compat_mode/arc_resize_lock_shadow.h",
     "compat_mode/arc_splash_screen_dialog_view.cc",
     "compat_mode/arc_splash_screen_dialog_view.h",
     "compat_mode/arc_window_property_util.cc",
@@ -129,6 +131,7 @@ static_library("arc") {
     ":prefs",
     "//chromeos/ash/components/cryptohome",
     "//chromeos/ash/experiences/arc/message_center",
+    "//ui/decoration",
   ]
 
   deps = [
@@ -463,6 +466,7 @@ source_set("unit_tests") {
     "camera/arc_camera_bridge_unittest.cc",
     "chrome_feature_flags/arc_chrome_feature_flags_bridge_unittest.cc",
     "compat_mode/arc_resize_lock_manager_unittest.cc",
+    "compat_mode/arc_resize_lock_shadow_unittest.cc",
     "compat_mode/arc_splash_screen_dialog_view_unittest.cc",
     "compat_mode/compat_mode_button_controller_unittest.cc",
     "compat_mode/compat_mode_button_unittest.cc",
@@ -565,6 +569,7 @@ source_set("unit_tests") {
     "//ui/aura:test_support",
     "//ui/base:test_support",
     "//ui/base/ime",
+    "//ui/decoration",
     "//ui/display:test_support",
     "//ui/display/manager",
     "//ui/events",
