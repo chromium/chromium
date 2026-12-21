@@ -1130,6 +1130,37 @@ TEST_F(ReadAnythingAppControllerTest,
             translation_state);
 }
 
+TEST_F(ReadAnythingAppControllerTest,
+       OnActiveAXTreeIDChanged_UnknownTree_ClearsTranslationBeforeEmpty) {
+  base::test::ScopedFeatureList feature_list(translate::kEnableTranslatePdf);
+  controller().OnReadingModeShown(
+      read_anything::mojom::ReadAnythingOpenTrigger::kPdfTranslation,
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
+  ASSERT_EQ(ReadAnythingAppModel::TranslationState::kAwaiting,
+            model().translation_state());
+
+  ExecuteJavaScriptForTests(
+      "var events = [];"
+      "chrome.readingMode.showLoading = () => events.push('showLoading');"
+      "chrome.readingMode.onTranslationStateChanged = () => "
+      "  events.push('translationState=' + "
+      "chrome.readingMode.translationState);"
+      "chrome.readingMode.showEmpty = () => events.push('showEmpty');");
+
+  controller().OnActiveAXTreeIDChanged(ui::AXTreeIDUnknown(),
+                                       ukm::kInvalidSourceId, /*is_pdf=*/false);
+
+  auto v8_env = SetUpV8Environment();
+  std::vector<std::string> events;
+  ASSERT_TRUE(gin::Dictionary(v8_env->isolate, v8_env->context->Global())
+                  .Get("events", &events));
+  const std::string cleared_state =
+      "translationState=" + base::NumberToString(static_cast<int>(
+                                ReadAnythingAppModel::TranslationState::kNone));
+  EXPECT_THAT(events,
+              testing::ElementsAre("showLoading", cleared_state, "showEmpty"));
+}
+
 TEST_F(ReadAnythingAppControllerTest, TranslationState_ExposedToJavaScript) {
   base::test::ScopedFeatureList feature_list(translate::kEnableTranslatePdf);
   int translation_state = -1;

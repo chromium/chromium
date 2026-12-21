@@ -30,6 +30,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/browser_task_environment.h"
+#include "content/public/test/browser_test_utils.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
@@ -78,12 +79,15 @@
 #include "components/pdf/browser/pdf_document_helper.h"
 #include "components/pdf/browser/pdf_document_helper_client.h"
 #include "components/pdf/common/pdf_accessibility.mojom.h"
-#include "content/public/test/browser_test_utils.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "extensions/common/constants.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
 #include "ui/accessibility/accessibility_features.h"
 #endif  // BUILDFLAG(ENABLE_PDF)
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "content/public/common/url_constants.h"
+#endif
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "chrome/common/webui_url_constants.h"
@@ -536,9 +540,10 @@ class ReadAnythingAccessibilityBridgeTest
   }
 
   void NavigateToFullPagePdf(content::WebContents* contents,
-                             bool attach_stream_manager = true) {
+                             bool attach_stream_manager = true,
+                             std::string_view url = kPdfUrl) {
     auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
-        GURL(kPdfUrl), contents);
+        GURL(url), contents);
     navigation->SetContentsMimeType(pdf::kPDFMimeType);
     navigation->Commit();
     if (attach_stream_manager) {
@@ -695,6 +700,17 @@ TEST_F(ReadAnythingAccessibilityBridgeTest,
   bridge_->SendActiveTree();
 }
 
+TEST_F(ReadAnythingAccessibilityBridgeTest,
+       SendActiveTree_WebUIPage_SendsUnknownTree) {
+  NavigateAndCommit(GURL("chrome://version/"));
+  bridge_->ObserveWebContents(web_contents());
+
+  EXPECT_CALL(page_,
+              OnActiveAXTreeIDChanged(ui::AXTreeIDUnknown(),
+                                      ukm::kInvalidSourceId, /*is_pdf=*/false));
+  bridge_->SendActiveTree();
+}
+
 TEST_F(ReadAnythingAccessibilityBridgeTest, IsPdf_NoWebContents_ReturnsFalse) {
   EXPECT_FALSE(bridge_->IsPdf());
 }
@@ -717,6 +733,14 @@ TEST_F(ReadAnythingAccessibilityBridgeTest,
 
   extensions::mime_handler::MimeHandlerStreamManager::Create(web_contents());
   EXPECT_TRUE(bridge_->IsPdf());
+}
+
+TEST_F(ReadAnythingAccessibilityBridgeTest,
+       IsPdf_PrivilegedOrigin_ReturnsFalse) {
+  NavigateToFullPagePdf(web_contents(), /*attach_stream_manager=*/true,
+                        "chrome://version/");
+  bridge_->ObserveWebContents(web_contents());
+  EXPECT_FALSE(bridge_->IsPdf());
 }
 
 #if BUILDFLAG(ENABLE_PDF)
@@ -950,6 +974,33 @@ TEST_F(ReadAnythingAccessibilityBridgeTest,
 }
 
 TEST_F(ReadAnythingAccessibilityBridgeTest,
+       AccessibilityEventReceived_WebUIPage_Dropped) {
+  NavigateAndCommit(GURL("chrome://version/"));
+  bridge_->ObserveWebContents(web_contents());
+
+  ExpectAccessibilityEventDropped(main_rfh()->GetAXTreeID());
+}
+
+TEST_F(ReadAnythingAccessibilityBridgeTest,
+       AccessibilityEventReceived_PrivilegedOriginOrPrecursor_Dropped) {
+  bridge_->ObserveWebContents(web_contents());
+
+  NavigateAndCommit(GURL(url::kAboutBlankURL));
+  content::OverrideLastCommittedOrigin(
+      main_rfh(), url::Origin::Create(GURL("chrome://version/")));
+  ExpectAccessibilityEventDropped(main_rfh()->GetAXTreeID());
+
+  NavigateAndCommit(GURL("data:text/html,secret"));
+  content::OverrideLastCommittedOrigin(
+      main_rfh(),
+      url::Origin::Create(
+          GURL("chrome-extension://abcdefghijklmnopabcdefghijklmnop/"))
+          .DeriveNewOpaqueOrigin());
+  ASSERT_TRUE(main_rfh()->GetLastCommittedOrigin().opaque());
+  ExpectAccessibilityEventDropped(main_rfh()->GetAXTreeID());
+}
+
+TEST_F(ReadAnythingAccessibilityBridgeTest,
        AccessibilityEventReceived_UnobservedAndUnknownTrees_Dropped) {
   // No WebContents observed yet.
   ExpectAccessibilityEventDropped(main_rfh()->GetAXTreeID());
@@ -1011,6 +1062,26 @@ TEST_F(ReadAnythingAccessibilityBridgeTest,
   ExpectAccessibilityEventForwarded(main_rfh()->GetAXTreeID());
   ExpectAccessibilityEventDropped(child->GetAXTreeID());
 }
+
+#if BUILDFLAG(IS_CHROMEOS)
+TEST_F(ReadAnythingAccessibilityBridgeTest,
+       AccessibilityEventReceived_ExternalFileSchemeSubframe_Dropped) {
+  const GURL main_url("externalfile:provider/main.html");
+  NavigateAndCommit(main_url);
+  ASSERT_EQ(main_rfh()->GetLastCommittedURL(), main_url);
+  // Use about:srcdoc (which inherits the externalfile: origin) to avoid a
+  // renderer-initiated externalfile: navigation in unit tests.
+  content::RenderFrameHost* child =
+      AddSubframe(main_rfh(), "child", GURL(url::kAboutSrcdocURL));
+  const url::Origin& main_origin = main_rfh()->GetLastCommittedOrigin();
+  ASSERT_EQ(main_origin.scheme(), content::kExternalFileScheme);
+  ASSERT_TRUE(child->GetLastCommittedOrigin().IsSameOriginWith(main_origin));
+  bridge_->ObserveWebContents(web_contents());
+
+  ExpectAccessibilityEventForwarded(main_rfh()->GetAXTreeID());
+  ExpectAccessibilityEventDropped(child->GetAXTreeID());
+}
+#endif
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 TEST_F(ReadAnythingAccessibilityBridgeTest,

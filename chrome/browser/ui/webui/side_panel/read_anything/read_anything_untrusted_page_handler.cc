@@ -1105,7 +1105,10 @@ void ReadAnythingUntrustedPageHandler::RequestReadabilityDistillation(
   auto wrapped_callback = mojo::WrapCallbackWithDefaultInvokeIfNotRun(
       std::move(callback),
       read_anything::mojom::ReadabilityDistillationResult::kIneligible, "", "");
-  if (!features::IsReadAnythingWithReadabilityEnabled()) {
+  // Return early when Readability is disabled or the active page is not
+  // allowed so `wrapped_callback` resolves with (kIneligible, "", "").
+  if (!features::IsReadAnythingWithReadabilityEnabled() ||
+      !accessibility_bridge_.IsAllowedPage()) {
     return;
   }
 
@@ -1301,7 +1304,8 @@ void ReadAnythingUntrustedPageHandler::DidFinishNavigation(
     content::NavigationHandle* navigation_handle) {
   if (!navigation_handle->HasCommitted() ||
       !navigation_handle->IsInPrimaryMainFrame() ||
-      !navigation_handle->IsSameDocument()) {
+      !navigation_handle->IsSameDocument() ||
+      !accessibility_bridge_.IsAllowedPage()) {
     return;
   }
 
@@ -1381,7 +1385,12 @@ void ReadAnythingUntrustedPageHandler::OnActiveAXTreeIDChanged() {
   }
 
   content::WebContents* contents = web_contents();
-  if (!contents) {
+  if (!contents || !accessibility_bridge_.IsAllowedPage()) {
+    // Stop observing the tab's translate driver while on a disallowed page and
+    // clear any prior translation state, since we return before Observe()
+    // below.
+    translate_observer_.Reset();
+    SendTranslationState(/*is_translated=*/false);
     accessibility_bridge_.SendActiveTree();
     return;
   }

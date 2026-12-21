@@ -3281,12 +3281,25 @@ TEST_F(ReadAnythingAppControllerTest,
                                        /*is_pdf=*/true);
   EXPECT_EQ(ReadAnythingAppModel::TranslationState::kAwaiting,
             model().translation_state());
+}
 
-  // An unknown tree doesn't mean that the page changed.
+TEST_F(ReadAnythingAppControllerTest,
+       OnActiveAXTreeIDChanged_UnknownTree_StopsAwaiting) {
+  base::test::ScopedFeatureList feature_list(translate::kEnableTranslatePdf);
+  constexpr ukm::SourceId kPage = 1;
+  controller().OnActiveAXTreeIDChanged(ui::AXTreeID::CreateNewAXTreeID(), kPage,
+                                       /*is_pdf=*/true);
+  controller().OnReadingModeShown(
+      read_anything::mojom::ReadAnythingOpenTrigger::kPdfTranslation,
+      read_anything::mojom::ReadAnythingWebUiOwner::kSidePanel);
+  ASSERT_EQ(ReadAnythingAppModel::TranslationState::kAwaiting,
+            model().translation_state());
+
   controller().OnActiveAXTreeIDChanged(ui::AXTreeIDUnknown(),
                                        ukm::kInvalidSourceId, /*is_pdf=*/false);
-  EXPECT_EQ(ReadAnythingAppModel::TranslationState::kAwaiting,
+  EXPECT_EQ(ReadAnythingAppModel::TranslationState::kNone,
             model().translation_state());
+  EXPECT_EQ(ukm::kInvalidSourceId, model().active_page_ukm_source_id());
 }
 
 TEST_F(ReadAnythingAppControllerTest,
@@ -3500,6 +3513,16 @@ TEST_F(ReadAnythingAppControllerTest, TranslationFailed_ClearedOnNewPage) {
 
   controller().OnActiveAXTreeIDChanged(ui::AXTreeID::CreateNewAXTreeID(),
                                        kSecondPage, /*is_pdf=*/false);
+  EXPECT_EQ(ReadAnythingAppModel::TranslationState::kNone,
+            model().translation_state());
+}
+
+TEST_F(ReadAnythingAppControllerTest, TranslationFailed_ClearedOnUnknownTree) {
+  base::test::ScopedFeatureList feature_list(translate::kEnableTranslatePdf);
+  FailAwaitedTranslation();
+
+  controller().OnActiveAXTreeIDChanged(ui::AXTreeIDUnknown(),
+                                       ukm::kInvalidSourceId, /*is_pdf=*/false);
   EXPECT_EQ(ReadAnythingAppModel::TranslationState::kNone,
             model().translation_state());
 }
@@ -3956,6 +3979,31 @@ class ReadAnythingAppControllerScreen2xTest
   }
   ~ReadAnythingAppControllerScreen2xTest() override = default;
 };
+
+TEST_F(ReadAnythingAppControllerScreen2xTest,
+       OnActiveAXTreeIDChanged_UnknownTreeSetsEmptyState) {
+  SendUpdateAndDistillNodes({test::TextNode(kId1, u"Sample text")});
+  ASSERT_FALSE(model().display_node_ids().empty());
+  page_handler_.FlushForTesting();
+  Mock::VerifyAndClearExpectations(&page_handler_);
+
+  ExpectDistill(0);
+  EXPECT_CALL(page_handler_,
+              OnDistillationStateChanged(
+                  read_anything::mojom::ReadAnythingDistillationState::
+                      kDistillationEmpty))
+      .Times(1);
+  controller().OnActiveAXTreeIDChanged(ui::AXTreeIDUnknown(),
+                                       ukm::kInvalidSourceId, /*is_pdf=*/false);
+  controller().OnNoTextContent();
+  page_handler_.FlushForTesting();
+
+  EXPECT_EQ(model().active_tree_id(), ui::AXTreeIDUnknown());
+  EXPECT_EQ(controller().RootId(), ui::kInvalidAXNodeID);
+  EXPECT_TRUE(model().display_node_ids().empty());
+  EXPECT_FALSE(model().screen2x_distiller_running());
+}
+
 TEST_F(ReadAnythingAppControllerScreen2xTest,
        OnDistillationStateChanged_CalledAfterDistillationEmpty) {
   page_handler_.FlushForTesting();
@@ -8702,6 +8750,33 @@ TEST_F(ReadAnythingAppControllerDistillerRefactorTest,
 
   EXPECT_EQ(active_distiller()->GetDistillationMethod(),
             ReadAnythingAppModel::DistillationMethod::kScreen2x);
+}
+
+TEST_F(ReadAnythingAppControllerDistillerRefactorTest,
+       OnActiveAXTreeIDChanged_UnknownTreeCancelsReadability) {
+  ui::AXTreeID tree_id = ui::AXTreeID::CreateNewAXTreeID();
+  AddTree(tree_id);
+  UseReadability();
+  ReadabilityReply& reply = ExpectReadabilityRequest();
+  controller().OnActiveAXTreeIDChanged(tree_id, ukm::kInvalidSourceId, false);
+  page_handler_.FlushForTesting();
+  VerifyAndClearPageHandlerExpectations();
+
+  EXPECT_CALL(page_handler_,
+              OnDistillationStateChanged(
+                  read_anything::mojom::ReadAnythingDistillationState::
+                      kDistillationEmpty))
+      .Times(1);
+  controller().OnActiveAXTreeIDChanged(ui::AXTreeIDUnknown(),
+                                       ukm::kInvalidSourceId, false);
+  page_handler_.FlushForTesting();
+
+  Reply(reply, read_anything::mojom::ReadabilityDistillationResult::kSuccess,
+        "Old Title", "<p>Old content</p>");
+  EXPECT_TRUE(model().readability_content_html().empty());
+  EXPECT_EQ(
+      model().distillation_state(),
+      read_anything::mojom::ReadAnythingDistillationState::kDistillationEmpty);
 }
 
 TEST_F(ReadAnythingAppControllerTest, IsInSelectionMode) {

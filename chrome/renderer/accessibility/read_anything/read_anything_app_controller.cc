@@ -557,7 +557,8 @@ void ReadAnythingAppController::OnActiveAXTreeIDChanged(
     const ui::AXTreeID& tree_id,
     ukm::SourceId ukm_source_id,
     bool is_pdf) {
-  if (tree_id == model_.active_tree_id() && !is_pdf) {
+  if (tree_id == model_.active_tree_id() && !is_pdf &&
+      tree_id != ui::AXTreeIDUnknown()) {
     VLOG(1) << "On active tree changed with same id: " << tree_id;
     return;
   }
@@ -631,6 +632,27 @@ void ReadAnythingAppController::OnActiveAXTreeIDChanged(
   model_.set_page_finished_loading(false);
   model_.set_page_start_time(std::nullopt);
   has_logged_distillation_status_ = false;
+
+  if (tree_id == ui::AXTreeIDUnknown()) {
+    active_distiller_.reset();
+    distillation_attempts_ = 0;
+    distillation_status_logging_delay_timer_.Stop();
+    model_.Reset({});
+    model_.set_next_distillation_method(
+        ReadAnythingAppModel::DistillationMethod::kScreen2x);
+    model_.set_distillation_state(
+        read_anything::mojom::ReadAnythingDistillationState::kNotAttempted);
+    SetDistillationState(read_anything::mojom::ReadAnythingDistillationState::
+                             kDistillationEmpty);
+    model_.set_active_page_ukm_source_id(ukm::kInvalidSourceId);
+    ExecuteJavaScript("chrome.readingMode.showLoading();");
+    // Clear after showLoading() so leaving kAwaiting does not flash the
+    // previous hidden content, and before DrawEmptyState() so the WebUI does
+    // not pick the translation empty state.
+    SetTranslationState(ReadAnythingAppModel::TranslationState::kNone);
+    DrawEmptyState();
+    return;
+  }
 
   // Reset the distillation method for the new page. Every navigation
   // starts with the flag-determined distillation method before potentially
@@ -861,6 +883,10 @@ void ReadAnythingAppController::Distill() {
   }
 
   model_.set_requires_distillation(false);
+
+  if (!model_.ContainsActiveTree()) {
+    return;
+  }
 
   ui::AXTree* tree = model_.GetActiveTree();
   if (tree->GetAXTreeID() == ui::AXTreeIDUnknown()) {
@@ -1568,6 +1594,9 @@ gin::ObjectTemplateBuilder ReadAnythingAppController::GetObjectTemplateBuilder(
 }
 
 ui::AXNodeID ReadAnythingAppController::RootId() const {
+  if (model_.active_tree_id() == ui::AXTreeIDUnknown()) {
+    return ui::kInvalidAXNodeID;
+  }
   ui::AXTree* tree = model_.GetActiveTree();
   // Fail gracefully if RootId() is ever called with an invalid active tree.
   DUMP_WILL_BE_CHECK(tree);

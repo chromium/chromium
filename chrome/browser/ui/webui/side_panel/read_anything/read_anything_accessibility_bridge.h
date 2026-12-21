@@ -85,11 +85,20 @@ class ReadAnythingAccessibilityBridge : public ui::AXActionHandlerObserver,
   // stops observing and releases the accessibility mode.
   void ObserveWebContents(content::WebContents* web_contents);
 
+  // Returns whether the observed WebContents' primary main frame is allowed to
+  // be forwarded to the Reading Mode page. Allows unprivileged web/local pages
+  // (http(s), file, data, blob, about:blank/srcdoc, or empty initial frames
+  // with non-privileged origins) plus desktop chrome://whats-new, and blocks
+  // privileged schemes such as chrome://, chrome-untrusted://,
+  // chrome-extension://, devtools://, and isolated-app://.
+  bool IsAllowedPage() const;
+
   // Resets cached PDF frame state and stops any pending PDF retry timer, then
   // sends the active accessibility tree ID for the observed WebContents to the
   // page (the PDF content frame for a full-page PDF, the primary main frame
-  // otherwise, or an unknown tree ID if no WebContents is observed). Does not
-  // notify the page if a PDF's content frame hasn't loaded yet.
+  // otherwise, or an unknown tree ID if no WebContents is observed or the page
+  // is not allowed). Does not notify the page if a PDF's content frame
+  // hasn't loaded yet.
   void SendActiveTree();
 
   // Returns whether the observed WebContents is displaying a full-page PDF.
@@ -130,10 +139,10 @@ class ReadAnythingAccessibilityBridge : public ui::AXActionHandlerObserver,
  private:
   // Returns whether `tree_id` belongs to a frame whose accessibility data may
   // be sent to, and whose nodes may be acted on by, the Reading Mode page.
-  // Allowed frames are:
+  // Requires IsAllowedPage() to be true. Allowed frames are:
   //  - the primary main frame of the observed tab;
-  //  - subframes of the primary page that are same-origin with the main frame
-  //    (not when the main frame's origin is opaque or file://);
+  //  - unprivileged subframes of the primary page that are same-origin with
+  //    the main frame (excluding opaque, file://, and ChromeOS externalfile:);
   //  - the direct https://www.google.com child of chrome://whats-new;
   //  - for full-page PDFs, the PDF extension host and PDF content frame.
   bool IsObservingTree(const ui::AXTreeID& tree_id) const;

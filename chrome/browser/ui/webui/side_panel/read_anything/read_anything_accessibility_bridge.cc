@@ -44,6 +44,7 @@
 #include "ui/gfx/geometry/size.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+#include "url/scheme_host_port.h"
 #include "url/url_constants.h"
 
 #if BUILDFLAG(ENABLE_PDF)
@@ -51,6 +52,10 @@
 #include "components/pdf/browser/pdf_frame_util.h"
 #include "ui/accessibility/accessibility_features.h"
 #endif  // BUILDFLAG(ENABLE_PDF)
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "content/public/common/url_constants.h"
+#endif
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "chrome/common/webui_url_constants.h"
@@ -86,10 +91,67 @@ constexpr std::string_view kRendererCopyRequestHistogram =
 constexpr std::string_view kRendererCollapseSelectionRequestHistogram =
     "Accessibility.ReadAnything.RendererRequestForCollapseSelection.Result";
 
+// Returns whether `scheme` is an unprivileged origin scheme allowed for
+// Reading Mode content frames.
+bool IsAllowedScheme(std::string_view scheme) {
+  bool allowed = scheme == url::kHttpScheme || scheme == url::kHttpsScheme ||
+                 scheme == url::kFileScheme;
+#if BUILDFLAG(IS_CHROMEOS)
+  allowed = allowed || scheme == content::kExternalFileScheme;
+#endif
+  return allowed;
+}
+
+// Returns whether `rfh` is an unprivileged frame whose content may be
+// forwarded to the untrusted Reading Mode WebUI (returns false if null).
+// Allowlists http(s), file, data, blob, about:blank/srcdoc, empty initial
+// frames, and (on ChromeOS) externalfile:, and rejects privileged
+// schemes/bindings (chrome://, chrome-untrusted://, chrome-extension://,
+// devtools://, isolated-app://).
+bool IsAllowedContentFrame(content::RenderFrameHost* rfh) {
+  if (!rfh || rfh->GetWebUI() || !rfh->GetEnabledBindings().empty()) {
+    return false;
+  }
+  const GURL& url = rfh->GetLastCommittedURL();
+  const bool allowed_url = IsAllowedScheme(url.scheme()) || url.is_empty() ||
+                           url.IsAboutBlank() || url.IsAboutSrcdoc() ||
+                           url.SchemeIsBlob() || url.SchemeIs(url::kDataScheme);
+  if (!allowed_url) {
+    return false;
+  }
+  // Check the origin (or precursor origin if opaque) so about:blank, srcdoc,
+  // blob:, and data: frames inherited from privileged pages stay blocked.
+  const url::Origin& origin = rfh->GetLastCommittedOrigin();
+  const url::SchemeHostPort& tuple = origin.GetTupleOrPrecursorTupleIfOpaque();
+  if (!tuple.IsValid()) {
+    return origin.opaque();
+  }
+  return IsAllowedScheme(tuple.scheme());
+}
+
+// Returns whether `main_frame` may be forwarded to Reading Mode (returns false
+// if null). Allows unprivileged content frames and, on Windows, Mac, and Linux,
+// chrome://whats-new.
+bool IsAllowedMainFrame(content::RenderFrameHost* main_frame) {
+  if (IsAllowedContentFrame(main_frame)) {
+    return true;
+  }
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  // Desktop chrome://whats-new is the one allowed WebUI main frame; its
+  // distillable article lives in an embedded https://www.google.com iframe.
+  return main_frame && main_frame->GetLastCommittedOrigin().IsSameOriginWith(
+                           GURL(chrome::kChromeUIWhatsNewURL));
+#else
+  return false;
+#endif
+}
+
 // The contents MIME type is fixed when the main frame commits, so this reliably
-// identifies full-page PDFs before their content frame exists.
+// identifies full-page PDFs before their content frame exists. Only allow
+// unprivileged origins so extension/WebUI PDFs aren't treated as allowed PDFs.
 bool IsFullPagePdf(content::WebContents* contents) {
-  return contents && contents->GetContentsMimeType() == pdf::kPDFMimeType;
+  return contents && contents->GetContentsMimeType() == pdf::kPDFMimeType &&
+         IsAllowedContentFrame(contents->GetPrimaryMainFrame());
 }
 
 // Returns the frame hosting the PDF's contents, or nullptr if `contents` is
@@ -114,13 +176,17 @@ content::RenderFrameHost* FindPdfContentFrame(content::WebContents* contents) {
 // Returns whether `rfh` is a subframe of the primary page that the primary main
 // frame can already script, i.e. it is same-origin with it. Opaque main frame
 // origins are excluded because opaque-origin frames cannot script each other.
-// file:// main frame origins are excluded because all file:// URLs share one
-// url::Origin even though Blink isolates local files from each other.
+// file:// and ChromeOS externalfile: main frame origins are excluded because
+// all URLs of each scheme share one url::Origin even though Blink isolates
+// local files from each other.
 bool IsSameOriginSubframe(content::RenderFrameHost* rfh,
                           content::RenderFrameHost* main_frame) {
   const url::Origin& main_origin = main_frame->GetLastCommittedOrigin();
   return rfh->GetMainFrame() == main_frame && !main_origin.opaque() &&
          main_origin.scheme() != url::kFileScheme &&
+#if BUILDFLAG(IS_CHROMEOS)
+         main_origin.scheme() != content::kExternalFileScheme &&
+#endif
          rfh->GetLastCommittedOrigin().IsSameOriginWith(main_origin);
 }
 
@@ -305,11 +371,17 @@ void ReadAnythingAccessibilityBridge::AccessibilityEventReceived(
 // ReadAnythingAccessibilityBridge:
 ///////////////////////////////////////////////////////////////////////////////
 
+bool ReadAnythingAccessibilityBridge::IsAllowedPage() const {
+  return web_contents() &&
+         IsAllowedMainFrame(web_contents()->GetPrimaryMainFrame());
+}
+
 void ReadAnythingAccessibilityBridge::SendActiveTree() {
   timer_.Stop();
   is_pdf_with_frame_ = false;
-  if (!web_contents()) {
-    VLOG(1) << "Sending unknown tree because no contents";
+  if (!IsAllowedPage()) {
+    VLOG(1) << "Sending unknown tree because contents unavailable or not "
+               "allowed";
     page_->OnActiveAXTreeIDChanged(ui::AXTreeIDUnknown(), ukm::kInvalidSourceId,
                                    /*is_pdf=*/false);
     return;
@@ -544,14 +616,21 @@ bool ReadAnythingAccessibilityBridge::IsObservingTree(
   }
 
   content::WebContents* contents = web_contents();
-  if (!contents) {
+  if (!IsAllowedPage()) {
     return false;
   }
 
   if (!IsPdf()) {
+    // `contents`' main frame was already allowed above. Allow that main frame
+    // itself, or an unprivileged subframe that is same-origin with it (or the
+    // chrome://whats-new article iframe).
     content::RenderFrameHost* main_frame = contents->GetPrimaryMainFrame();
-    return rfh == main_frame || IsSameOriginSubframe(rfh, main_frame) ||
-           IsWhatsNewEmbeddedContentFrame(rfh, main_frame);
+    if (rfh == main_frame) {
+      return true;
+    }
+    return IsAllowedContentFrame(rfh) &&
+           (IsSameOriginSubframe(rfh, main_frame) ||
+            IsWhatsNewEmbeddedContentFrame(rfh, main_frame));
   }
 
 #if BUILDFLAG(ENABLE_PDF)

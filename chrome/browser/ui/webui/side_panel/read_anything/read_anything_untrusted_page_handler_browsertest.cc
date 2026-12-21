@@ -3390,16 +3390,16 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerDistillerTest,
   histogram_tester.ExpectBucketCount(histogram,
                                      ReadAnythingDistillationScheme::kBlob, 1);
 
-  // Extension.
+  // Extension pages are blocked by the frame allowlist and are not distilled.
   ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
       browser(), GURL("chrome-extension://test/options.html"),
       ui::mojom::WindowOpenDisposition::kCurrentTab,
       ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
 
   histogram_tester.ExpectBucketCount(
-      histogram, ReadAnythingDistillationScheme::kExtension, 1);
+      histogram, ReadAnythingDistillationScheme::kExtension, 0);
 
-  histogram_tester.ExpectTotalCount(histogram, 6);
+  histogram_tester.ExpectTotalCount(histogram, 5);
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -3688,6 +3688,35 @@ IN_PROC_BROWSER_TEST_F(
 
   EXPECT_FALSE(received_title.empty());
   EXPECT_FALSE(received_content.empty());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ReadAnythingUntrustedPageHandlerDistillerTest,
+    RequestReadabilityDistillation_DisallowedPage_ReturnsIneligible) {
+  handler_ = CreateHandler();
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(),
+                                           GURL("chrome://settings/payments")));
+  page_.receiver_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&page_);
+
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(page_, OnReadabilityDistillationStateChanged).Times(0);
+  EXPECT_CALL(page_, UpdateContent).Times(0);
+
+  base::test::TestFuture<read_anything::mojom::ReadabilityDistillationResult,
+                         const std::string&, const std::string&>
+      future;
+  handler_->RequestReadabilityDistillation(
+      ReadabilityDistillationReason::kRedistill, future.GetCallback());
+
+  auto [result, title, content] = future.Get();
+  EXPECT_EQ(result,
+            read_anything::mojom::ReadabilityDistillationResult::kIneligible);
+  EXPECT_TRUE(title.empty());
+  EXPECT_TRUE(content.empty());
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.ReadAnything.DistillationScheme", 0);
+  page_.receiver_.FlushForTesting();
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerDistillerTest,
@@ -4213,17 +4242,17 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerDistillerRefactorTest,
   histogram_tester.ExpectBucketCount(histogram,
                                      ReadAnythingDistillationScheme::kBlob, 1);
 
-  // Extension.
+  // Extension pages are blocked by the frame allowlist and are not distilled.
   ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
       browser(), GURL("chrome-extension://test/options.html"),
       ui::mojom::WindowOpenDisposition::kCurrentTab,
       ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
   request_distillation();
   histogram_tester.ExpectBucketCount(
-      histogram, ReadAnythingDistillationScheme::kExtension, 1);
+      histogram, ReadAnythingDistillationScheme::kExtension, 0);
 
-  // Exactly one sample per renderer request.
-  histogram_tester.ExpectTotalCount(histogram, 6);
+  // Exactly one sample per allowed renderer request.
+  histogram_tester.ExpectTotalCount(histogram, 5);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerDistillerRefactorTest,
@@ -4901,48 +4930,75 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
 
   GrantUserActivation(rfh);
 
-  // Link clicks are dropped without error.
+  // WebUI pages are not observed, so all renderer requests targeting them are
+  // dropped as unobserved trees.
   handler_remote_->OnLinkClicked(tree_id, /*target_node_id=*/1);
-  handler_remote_.FlushForTesting();
-  histogram_tester.ExpectUniqueSample(
-      "Accessibility.ReadAnything.RendererRequestForLinkClick.Result",
-      ReadAnythingRendererRequestResult::kDisallowedActionOnPageType,
-      /*expected_bucket_count=*/1);
-
-  // Image data requests are dropped without error.
   handler_remote_->OnImageDataRequested(tree_id, /*target_node_id=*/1);
-  handler_remote_.FlushForTesting();
-  histogram_tester.ExpectUniqueSample(
-      "Accessibility.ReadAnything.RendererRequestForImageDataDownload.Result",
-      ReadAnythingRendererRequestResult::kDisallowedActionOnPageType,
-      /*expected_bucket_count=*/1);
-
-  // Selection change requests are dropped without error.
   base::test::TestFuture<bool> selection_applied;
   handler_remote_->OnSelectionChange(tree_id, /*anchor_node_id=*/1, 0,
                                      /*focus_node_id=*/2, 5,
                                      selection_applied.GetCallback());
   EXPECT_FALSE(selection_applied.Get());
-  histogram_tester.ExpectUniqueSample(
-      "Accessibility.ReadAnything.RendererRequestForSelection.Result",
-      ReadAnythingRendererRequestResult::kDisallowedActionOnPageType,
-      /*expected_bucket_count=*/1);
 
-  // Copy and collapse-selection requests are dropped: they act on the tab's
-  // focused frame, here the chrome:// main frame.
   GrantUserActivation(rfh);
   base::test::TestFuture<bool> collapse_applied;
   handler_remote_->OnCopy();
   handler_remote_->OnCollapseSelection(collapse_applied.GetCallback());
   EXPECT_FALSE(collapse_applied.Get());
-  histogram_tester.ExpectUniqueSample(
-      "Accessibility.ReadAnything.RendererRequestForCopy.Result",
-      ReadAnythingRendererRequestResult::kDisallowedActionOnPageType,
-      /*expected_bucket_count=*/1);
-  histogram_tester.ExpectUniqueSample(
-      "Accessibility.ReadAnything.RendererRequestForCollapseSelection.Result",
-      ReadAnythingRendererRequestResult::kDisallowedActionOnPageType,
-      /*expected_bucket_count=*/1);
+  handler_remote_.FlushForTesting();
+
+  for (const char* histogram : {
+           "Accessibility.ReadAnything.RendererRequestForLinkClick.Result",
+           "Accessibility.ReadAnything.RendererRequestForImageDataDownload."
+           "Result",
+           "Accessibility.ReadAnything.RendererRequestForSelection.Result",
+           "Accessibility.ReadAnything.RendererRequestForCopy.Result",
+           "Accessibility.ReadAnything.RendererRequestForCollapseSelection."
+           "Result",
+       }) {
+    histogram_tester.ExpectUniqueSample(
+        histogram, ReadAnythingRendererRequestResult::kNotObservedTree, 1);
+  }
+}
+
+IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
+                       DidFinishNavigation_WebUISameDocumentNotForwarded) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(),
+                                           GURL("chrome://settings/payments")));
+  SetUpHandler();
+
+  EXPECT_CALL(page_, OnMainFrameSameDocumentNavigation(_)).Times(0);
+  content::RenderFrameHost* settings_rfh = browser()
+                                               ->tab_strip_model()
+                                               ->GetActiveWebContents()
+                                               ->GetPrimaryMainFrame();
+  ASSERT_TRUE(content::ExecJs(settings_rfh,
+                              "history.pushState(null, '', '/privacy');"));
+  page_.receiver_.FlushForTesting();
+}
+
+IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
+                       OnActiveAXTreeIDChanged_WebUIPageSendsUnknownTree) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL article_url = embedded_test_server()->GetURL("/simple.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), article_url));
+  SetUpHandler();
+  page_.receiver_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&page_);
+
+  EXPECT_CALL(page_, OnActiveAXTreeIDChanged(ui::AXTreeIDUnknown(),
+                                             ukm::kInvalidSourceId, false))
+      .Times(1);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(),
+                                           GURL("chrome://settings/payments")));
+  page_.receiver_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&page_);
+
+  EXPECT_CALL(page_, OnActiveAXTreeIDChanged(testing::Ne(ui::AXTreeIDUnknown()),
+                                             _, false))
+      .Times(1);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), article_url));
+  page_.receiver_.FlushForTesting();
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,

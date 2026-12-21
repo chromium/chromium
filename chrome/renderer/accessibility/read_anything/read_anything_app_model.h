@@ -591,6 +591,9 @@ class ReadAnythingAppModel {
     return display_node_ids_.empty() && selection_node_ids_.empty();
   }
 
+  // Returns the active tree's ID, or ui::AXTreeIDUnknown() when none is active.
+  // That state is not always transient: besides startup, tree destruction, and
+  // no WebContents, it stays unknown on disallowed pages.
   const ui::AXTreeID& active_tree_id() const { return active_tree_id_; }
   void SetActiveTreeId(ui::AXTreeID active_tree_id);
   void SetRootTreeId(ui::AXTreeID root_tree_id);
