@@ -1489,6 +1489,162 @@ IN_PROC_BROWSER_TEST_P(HorizontalSplitTabViewPinnedStylingTest,
             SK_ColorTRANSPARENT);
 }
 
+namespace {
+
+bool HasOpaquePixelInColumn(const SkBitmap& bitmap,
+                            int x,
+                            int y_min,
+                            int y_max) {
+  for (int y = y_min; y < y_max; ++y) {
+    if (SkColorGetA(bitmap.getColor(x, y)) > 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+}  // namespace
+
+// Splitting two non-adjacent tabs within a group neither bridges the group line
+// across the top of the intervening inactive tab nor overhangs past the
+// trailingmost visible tab while the group shrinks.
+IN_PROC_BROWSER_TEST_F(
+    HorizontalSplitTabViewBrowserTest,
+    AddToNewSplitNonAdjacentInGroupDoesNotBridgeOrOverhangGroupLine) {
+  ScopedEnableAnimations enable_animations;
+
+  AppendTab();
+  AppendTab();
+  tab_strip_model()->AddToNewGroup({0, 1, 2});
+  tab_strip_model()->ActivateTabAt(0);
+  FinishAnimationsAndLayout();
+
+  TabCollectionNode* group_node =
+      unpinned_collection_node()->GetChildNodeOfType(
+          TabCollectionNode::Type::GROUP);
+  ASSERT_NE(group_node, nullptr);
+  auto* group_view = views::AsViewClass<TabGroupView>(group_node->view());
+  ASSERT_NE(group_view, nullptr);
+  TabGroupLineView* group_line = group_view->group_line();
+  ASSERT_NE(group_line, nullptr);
+  views::View* middle_tab = group_node->children()[1]->view();
+
+  tab_strip_model()->AddToNewSplit(
+      {2}, {}, split_tabs::SplitTabCreatedSource::kTabContextMenu);
+
+  auto* split_view =
+      views::AsViewClass<SplitTabView>(group_node->children()[0]->view());
+  ASSERT_NE(split_view, nullptr);
+  ASSERT_EQ(split_view->children().size(), 2u);
+
+  RunScheduledLayouts();
+  EXPECT_NE(split_view->children()[0]->layer(), nullptr);
+  EXPECT_NE(split_view->children()[1]->layer(), nullptr);
+
+  const int mid_y = group_line->height() / 2;
+  const int middle_x = middle_tab->bounds().CenterPoint().x();
+  {
+    const SkBitmap start_bmp = PaintView(group_line);
+    EXPECT_FALSE(HasOpaquePixelInColumn(start_bmp, middle_x, 0, mid_y));
+    EXPECT_TRUE(HasOpaquePixelInColumn(start_bmp, middle_x, mid_y,
+                                       group_line->height()));
+  }
+
+  gfx::SlideAnimation progress(nullptr);
+  progress.Reset(0.5);
+  tab_strip_collection_controller()
+      ->animation_coordinator()
+      .AnimationProgressed(&progress);
+  RunScheduledLayouts();
+  const int trailing_edge =
+      std::max(middle_tab->bounds().right(), split_view->bounds().right());
+  ASSERT_GT(group_line->width(),
+            trailing_edge + TabStyle::Get()->GetTabOverlap());
+  {
+    const SkBitmap mid_bmp = PaintView(group_line);
+    const int gap_x = (split_view->children()[0]->bounds().right() +
+                       split_view->children()[1]->bounds().x()) /
+                          2 +
+                      split_view->x();
+    EXPECT_FALSE(HasOpaquePixelInColumn(mid_bmp, gap_x, 0, mid_y));
+    EXPECT_TRUE(
+        HasOpaquePixelInColumn(mid_bmp, gap_x, mid_y, group_line->height()));
+    EXPECT_FALSE(HasOpaquePixelInColumn(mid_bmp, trailing_edge + 4, 0,
+                                        group_line->height()));
+  }
+
+  FinishAnimationsAndLayout();
+  const SkBitmap final_bmp = PaintView(group_line);
+  EXPECT_TRUE(HasOpaquePixelInColumn(
+      final_bmp, split_view->bounds().CenterPoint().x(), 0, mid_y));
+  EXPECT_FALSE(HasOpaquePixelInColumn(final_bmp, middle_x, 0, mid_y));
+  EXPECT_TRUE(
+      HasOpaquePixelInColumn(final_bmp, middle_x, mid_y, group_line->height()));
+}
+
+// `TabGroupLineView` computes an active split's overline from the combined
+// `SplitTabView` bounds so narrowing one split child does not break the
+// overline or lift the trailing underline, and falls back cleanly to a flat
+// bottom underline once `SplitTabView` itself shrinks below the minimum
+// overline width.
+IN_PROC_BROWSER_TEST_F(
+    HorizontalSplitTabViewBrowserTest,
+    GroupLineFollowsSplitContainerAndFallsBackWhenTooNarrow) {
+  AppendSplitTab();
+  AppendTab();
+  tab_strip_model()->AddToNewGroup({1, 2, 3});
+  tab_strip_model()->ActivateTabAt(1);
+  FinishAnimationsAndLayout();
+
+  TabCollectionNode* group_node =
+      unpinned_collection_node()->GetChildNodeOfType(
+          TabCollectionNode::Type::GROUP);
+  ASSERT_NE(group_node, nullptr);
+  auto* group_view = views::AsViewClass<TabGroupView>(group_node->view());
+  ASSERT_NE(group_view, nullptr);
+  TabGroupLineView* group_line = group_view->group_line();
+  auto* split_view =
+      views::AsViewClass<SplitTabView>(group_node->children()[0]->view());
+  views::View* trailing_tab = group_node->children()[1]->view();
+  ASSERT_NE(split_view, nullptr);
+  ASSERT_EQ(split_view->children().size(), 2u);
+  ASSERT_EQ(split_view->children()[0]->layer(), nullptr);
+  ASSERT_EQ(split_view->children()[1]->layer(), nullptr);
+
+  const int split_x = split_view->bounds().CenterPoint().x();
+  const int trailing_x = trailing_tab->bounds().CenterPoint().x();
+  const int mid_y = group_line->height() / 2;
+
+  // Shrinking only one split child below `min_overline_width` (26 DIP) keeps
+  // the combined overline over `split_view` and the underline along the bottom
+  // of `trailing_tab`.
+  {
+    gfx::Rect narrow_child = split_view->children()[1]->bounds();
+    narrow_child.set_width(10);
+    split_view->children()[1]->SetBoundsRect(narrow_child);
+
+    const SkBitmap line_bmp = PaintView(group_line);
+    EXPECT_TRUE(HasOpaquePixelInColumn(line_bmp, split_x, 0, mid_y));
+    EXPECT_FALSE(HasOpaquePixelInColumn(line_bmp, trailing_x, 0, mid_y));
+    EXPECT_TRUE(HasOpaquePixelInColumn(line_bmp, trailing_x, mid_y,
+                                       group_line->height()));
+  }
+
+  // Shrinking `split_view` itself below `min_overline_width` falls back to the
+  // flat bottom underline.
+  {
+    gfx::Rect narrow_split = split_view->bounds();
+    narrow_split.set_width(10);
+    split_view->SetBoundsRect(narrow_split);
+
+    const SkBitmap line_bmp = PaintView(group_line);
+    EXPECT_FALSE(HasOpaquePixelInColumn(line_bmp, split_x, 0, mid_y));
+    EXPECT_FALSE(HasOpaquePixelInColumn(line_bmp, trailing_x, 0, mid_y));
+    EXPECT_TRUE(HasOpaquePixelInColumn(line_bmp, trailing_x, mid_y,
+                                       group_line->height()));
+  }
+}
+
 // Closing the right tab of a standard-width horizontal split anchors the
 // closing tab's target bounds to the surviving left tab's target trailing edge
 // (minus overlap) so it never overshoots into the trailing tab.

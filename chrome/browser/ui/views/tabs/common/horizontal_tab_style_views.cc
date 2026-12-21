@@ -69,27 +69,68 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
     return GetPinnedPath(path_type, scale, flags).value_or(SkPath());
   }
 
-  const int stroke_thickness = GetStrokeThickness();
+  return GetTabPath(delegate_->GetView()->bounds(), path_type, scale,
+                    GetStrokeThickness(), delegate_.get(), flags);
+}
+
+// static
+SkPath HorizontalTabStyleViews::GetUnsplitTabPath(const gfx::Rect& bounds,
+                                                  TabStyle::PathType path_type,
+                                                  float scale,
+                                                  int stroke_thickness,
+                                                  const TabPathFlags& flags) {
+  CHECK(path_type == TabStyle::PathType::kActiveTab ||
+        path_type == TabStyle::PathType::kBorder);
+  return GetTabPath(bounds, path_type, scale, stroke_thickness,
+                    /*delegate=*/nullptr, flags);
+}
+
+// static
+SkPath HorizontalTabStyleViews::GetTabPath(const gfx::Rect& bounds,
+                                           TabStyle::PathType path_type,
+                                           float scale,
+                                           int stroke_thickness,
+                                           const TabStyleViewDelegate* delegate,
+                                           const TabPathFlags& flags) {
+  const bool is_split = delegate && delegate->IsSplit();
+  const bool is_left_split_tab = delegate && delegate->IsLeftSplitTab();
+  const bool is_right_split_tab = delegate && delegate->IsRightSplitTab();
+  const TabStyle* const style = TabStyle::Get();
 
   // We'll do the entire path calculation in aligned pixels.
   // TODO(dfried): determine if we actually want to use `stroke_thickness` as
   // the inset in this case.
-  gfx::RectF aligned_bounds = ScaleAndAlignBounds(
-      delegate_->GetView()->bounds(), scale, stroke_thickness);
+  gfx::RectF aligned_bounds =
+      ScaleAndAlignBounds(bounds, scale, stroke_thickness);
 
   // Calculate the corner radii. Note that corner radius is based on original
   // tab width (in DIP), not our new, scaled-and-aligned bounds.
   float content_corner_radius =
-      GetTopCornerRadiusForWidth(delegate_->GetView()->width()) * scale;
-  float extension_corner_radius = tab_style()->GetBottomCornerRadius() * scale;
+      GetTopCornerRadiusForWidth(bounds.width()) * scale;
+  float extension_corner_radius = style->GetBottomCornerRadius() * scale;
 
-  const float separator_overlap = (tab_style()->GetSeparatorMargins().width() +
-                                   tab_style()->GetSeparatorSize().width()) *
+  const float separator_overlap = (style->GetSeparatorMargins().width() +
+                                   style->GetSeparatorSize().width()) *
                                   scale;
+
+  auto finalize_path = [&](SkPathBuilder& path) {
+    // Convert path to be relative to the tab origin.
+    gfx::PointF origin(bounds.origin());
+    origin.Scale(scale);
+    path.offset(-origin.x(), -origin.y());
+
+    // Possibly convert back to DIPs.
+    if (flags.render_units == TabStyle::RenderUnits::kDips && scale != 1.0f) {
+      path.transform(SkMatrix::Scale(1.0f / scale, 1.0f / scale));
+    }
+
+    return path.detach();
+  };
 
   // Selected, hover, and inactive tab fills are a detached squarcle tab.
   if (path_type == TabStyle::PathType::kHighlight ||
       path_type == TabStyle::PathType::kHitTest) {
+    CHECK(delegate);
     float top_left_corner_radius = content_corner_radius;
     float top_right_corner_radius = content_corner_radius;
     float bottom_left_corner_radius = content_corner_radius;
@@ -117,7 +158,7 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
     const int bottom = top + tab_height;
 
     BrowserFrameView* const browser_frame_view =
-        delegate_->GetBrowserFrameView();
+        delegate->GetBrowserFrameView();
     const bool is_frame_condensed =
         browser_frame_view ? browser_frame_view->IsFrameCondensed() : false;
     // For maximized and full screen windows, extend the tab hit test to the top
@@ -132,7 +173,7 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
 
     // While the tab is closing do not add extra space as it degrades the close
     // tab animation.
-    if (!delegate_->IsClosing()) {
+    if (!delegate->IsClosing()) {
       // If the size of the space for the path is smaller than the size of a
       // favicon, if we are building a path for the hit test, or if we are
       // building a path for a split tab, expand to take the entire width of the
@@ -141,10 +182,10 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
           (right - left) < (gfx::kFaviconSize * scale);
       const bool expand_into_left_separator =
           limited_tab_space || path_type == TabStyle::PathType::kHitTest ||
-          delegate_->IsRightSplitTab();
+          is_right_split_tab;
       const bool expand_into_right_separator =
           limited_tab_space || path_type == TabStyle::PathType::kHitTest ||
-          delegate_->IsLeftSplitTab();
+          is_left_split_tab;
       if (expand_into_left_separator) {
         left -= separator_overlap / 2.0;
       }
@@ -153,11 +194,11 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
       }
     }
 
-    if (delegate_->IsSplit()) {
-      if (delegate_->IsLeftSplitTab()) {
+    if (is_split) {
+      if (is_left_split_tab) {
         top_right_corner_radius = 0;
         bottom_right_corner_radius = 0;
-      } else if (delegate_->IsRightSplitTab()) {
+      } else if (is_right_split_tab) {
         top_left_corner_radius = 0;
         bottom_left_corner_radius = 0;
       }
@@ -173,18 +214,7 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
     SkPathBuilder path;
     path.addRRect(SkRRect::MakeRectRadii(
         SkRect::MakeLTRB(left, top, right, bottom), radii));
-
-    // Convert path to be relative to the tab origin.
-    gfx::PointF origin(delegate_->GetView()->origin());
-    origin.Scale(scale);
-    path.offset(-origin.x(), -origin.y());
-
-    // Possibly convert back to DIPs.
-    if (flags.render_units == TabStyle::RenderUnits::kDips && scale != 1.0f) {
-      path.transform(SkMatrix::Scale(1.0f / scale, 1.0f / scale));
-    }
-
-    return path.detach();
+    return finalize_path(path);
   }
 
   // Compute `extension` as the width outside the separators.  This is a fixed
@@ -212,10 +242,10 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
   const float stroke_adjustment = stroke_thickness * scale;
   if (path_type == TabStyle::PathType::kActiveTab ||
       path_type == TabStyle::PathType::kBorder) {
-    if (!delegate_->IsRightSplitTab()) {
+    if (!is_right_split_tab) {
       tab_left += 0.5f * stroke_adjustment;
     }
-    if (!delegate_->IsLeftSplitTab()) {
+    if (!is_left_split_tab) {
       tab_right -= 0.5f * stroke_adjustment;
     }
     tab_top += 0.5f * stroke_adjustment;
@@ -225,12 +255,12 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
   }
 
   float left_extension_corner_radius = extension_corner_radius;
-  if (delegate_->IsLeftSplitTab()) {
+  if (is_left_split_tab) {
     top_right_corner_radius = 0;
     // Assign half of the tab overlap to each of the split tabs.
     tab_right = tab_right + extension - separator_overlap / 2.0;
     extension_corner_radius = 0;
-  } else if (delegate_->IsRightSplitTab()) {
+  } else if (is_right_split_tab) {
     top_left_corner_radius = 0;
     tab_left = tab_left - extension + separator_overlap / 2.0;
     left_extension_corner_radius = 0;
@@ -249,8 +279,8 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
   // extraneous descending pixel on displays with odd scaling and nonzero
   // stroke width.
 
-  if (path_type == TabStyle::PathType::kBorder && delegate_->IsSplit() &&
-      !delegate_->IsLeftSplitTab()) {
+  if (path_type == TabStyle::PathType::kBorder && is_split &&
+      !is_left_split_tab) {
     // Start with the top left side of the shape.
     path.moveTo(left, tab_top);
   } else {
@@ -295,8 +325,8 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
   // ┌─╯         ╰─┐
   path.lineTo(tab_right - top_right_corner_radius, tab_top);
 
-  if (path_type == TabStyle::PathType::kBorder && delegate_->IsSplit() &&
-      !delegate_->IsRightSplitTab()) {
+  if (path_type == TabStyle::PathType::kBorder && is_split &&
+      !is_right_split_tab) {
     // Finish to the top right corner.
     path.lineTo(right, tab_top);
   } else {
@@ -335,17 +365,7 @@ SkPath HorizontalTabStyleViews::GetPath(TabStyle::PathType path_type,
     path.close();
   }
 
-  // Convert path to be relative to the tab origin.
-  gfx::PointF origin(delegate_->GetView()->origin());
-  origin.Scale(scale);
-  path.offset(-origin.x(), -origin.y());
-
-  // Possibly convert back to DIPs.
-  if (flags.render_units == TabStyle::RenderUnits::kDips && scale != 1.0f) {
-    path.transform(SkMatrix::Scale(1.0f / scale, 1.0f / scale));
-  }
-
-  return path.detach();
+  return finalize_path(path);
 }
 
 std::optional<SkPath> HorizontalTabStyleViews::GetChildClipPath(
@@ -920,10 +940,11 @@ BrowserFrameView* HorizontalTabStyleViews::GetBrowserFrameView() const {
   return delegate_->GetBrowserFrameView();
 }
 
-float HorizontalTabStyleViews::GetTopCornerRadiusForWidth(int width) const {
+// static
+float HorizontalTabStyleViews::GetTopCornerRadiusForWidth(int width) {
   // Get the width of the top of the tab by subtracting the width of the outer
   // corners.
-  const int ideal_radius = tab_style()->GetTopCornerRadius();
+  const int ideal_radius = TabStyle::Get()->GetTopCornerRadius();
   const int top_width = width - ideal_radius * 2;
 
   // To maintain a round-rect appearance, ensure at least one third of the top

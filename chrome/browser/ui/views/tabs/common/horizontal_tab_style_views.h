@@ -32,6 +32,15 @@ class HorizontalTabStyleViews : public TabStyleViews {
   SkPath GetOverlinePath(float scale) const override;
   const TabStyleViewDelegate* delegate() const override;
 
+  // Computes an unsplit active-fill or border path for `bounds` (in local
+  // coordinates relative to `bounds.origin()`, scaled by `scale`). Used for
+  // painting or clipping the combined silhouette of a horizontal split tab.
+  static SkPath GetUnsplitTabPath(const gfx::Rect& bounds,
+                                  TabStyle::PathType path_type,
+                                  float scale,
+                                  int stroke_thickness,
+                                  const TabPathFlags& flags = {});
+
   // Gets the bounds for the leading and trailing separators for a tab or group
   // header with `bounds` in its parent's coordinate space. The bounds are
   // pixel-aligned in the parent's coordinate space, so that adjacent slots
@@ -95,12 +104,24 @@ class HorizontalTabStyleViews : public TabStyleViews {
       TabStyle::TabSelectionState selection_state,
       bool has_custom_background) const;
 
+  // Computes the `path_type` path for a tab with `bounds` (in parent
+  // coordinates), returned relative to `bounds.origin()` in the units specified
+  // by `flags.render_units`. `delegate` may be `nullptr` for `kActiveTab` and
+  // `kBorder` paths (producing an unsplit tab path), and must be non-null for
+  // `kHighlight` and `kHitTest`.
+  static SkPath GetTabPath(const gfx::Rect& bounds,
+                           TabStyle::PathType path_type,
+                           float scale,
+                           int stroke_thickness,
+                           const TabStyleViewDelegate* delegate,
+                           const TabPathFlags& flags);
+
   static gfx::RectF ScaleAndAlignBounds(const gfx::Rect& bounds,
                                         float scale,
                                         int stroke_thickness);
 
   // Given a tab of width `width`, returns the radius to use for the corners.
-  float GetTopCornerRadiusForWidth(int width) const;
+  static float GetTopCornerRadiusForWidth(int width);
 
   // Returns a single separator's opacity based on whether it is the
   // logically `leading` separator. `for_layout` has the same meaning as in

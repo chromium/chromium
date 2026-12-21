@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/views/tabs/common/tab_group_line_view.h"
 
+#include <algorithm>
 #include <optional>
 
 #include "base/check.h"
@@ -14,6 +15,8 @@
 #include "chrome/browser/ui/tabs/tab_group_data.h"
 #include "chrome/browser/ui/tabs/tab_group_theme.h"
 #include "chrome/browser/ui/tabs/tab_style.h"
+#include "chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.h"
+#include "chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_z_order_manager.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_header_view.h"
@@ -38,6 +41,11 @@
 
 namespace {
 constexpr int kGroupLineCornerRadius = 4;
+
+int GetMinOverlineWidth() {
+  return 2 * TabStyle::Get()->GetBottomCornerRadius() +
+         TabStyle::Get()->GetSeparatorSize().width();
+}
 }  // namespace
 
 TabGroupLineView::TabGroupLineView(TabGroupView& tab_group_view)
@@ -132,9 +140,25 @@ SkPath TabGroupLineView::GetHorizontalLinePath(
   const float stroke_thickness =
       TabGroupStyle::GetUnderlineStrokeThickness() * scale;
   const bool is_rtl = base::i18n::IsRTL();
+  int effective_width = width();
+  if (TabCollectionAnimatingLayoutManager::IsViewAnimating(
+          &tab_group_view_.get())) {
+    int max_logical_right = 0;
+    for (const views::View* child : tab_group_view_->children()) {
+      if (!child->GetVisible() ||
+          child->GetProperty(kIgnoredByAnimatingBoundsCalculationsKey) ||
+          IsViewDragging(child)) {
+        continue;
+      }
+      max_logical_right = std::max(max_logical_right, child->bounds().right());
+    }
+    effective_width = std::min(effective_width, max_logical_right);
+  }
   const float width_pixels = width() * scale;
-  const float start_x = is_rtl ? stroke_inset : 0.0f;
-  const float end_x = is_rtl ? width_pixels : (width_pixels - stroke_inset);
+  const float start_x =
+      is_rtl ? (width() - effective_width) * scale + stroke_inset : 0.0f;
+  const float end_x =
+      is_rtl ? width_pixels : (effective_width * scale - stroke_inset);
   if (end_x <= start_x) {
     return SkPath();
   }
@@ -166,9 +190,7 @@ SkPath TabGroupLineView::GetHorizontalLinePath(
 
 SkPath TabGroupLineView::GetOffsetOverlinePath(const TabView& tab_view,
                                                float scale) const {
-  const int min_overline_width = 2 * TabStyle::Get()->GetBottomCornerRadius() +
-                                 TabStyle::Get()->GetSeparatorSize().width();
-  if (!tab_view.tab_styling() || tab_view.width() <= min_overline_width) {
+  if (!tab_view.tab_styling() || tab_view.width() <= GetMinOverlineWidth()) {
     return SkPath();
   }
   SkPath path = tab_view.tab_styling()->GetOverlinePath(scale);
@@ -209,37 +231,42 @@ std::optional<SkPath> TabGroupLineView::GetActiveTabOverlinePath(
 std::optional<SkPath> TabGroupLineView::GetActiveSplitOverlinePath(
     const TabCollectionNode& split_node,
     float scale) const {
-  if (IsViewDragging(split_node.view())) {
+  const views::View* split_view = split_node.view();
+  if (!split_view || IsViewDragging(split_view) ||
+      split_view->width() <= GetMinOverlineWidth() ||
+      split_node.children().size() != 2) {
     return std::nullopt;
   }
   bool is_split_active = false;
-  TabView* left_tab = nullptr;
-  TabView* right_tab = nullptr;
+  bool all_tabs_layered = true;
   for (const auto& split_child : split_node.children()) {
     auto* tab_view = views::AsViewClass<TabView>(split_child->view());
     CHECK(tab_view);
-    CHECK(tab_view->tab_styling());
-    if (tab_view->IsActive()) {
-      is_split_active = true;
+    if (tab_view->parent() != split_view) {
+      return std::nullopt;
     }
-    if (tab_view->tab_styling()->delegate()->IsLeftSplitTab()) {
-      left_tab = tab_view;
-    } else if (tab_view->tab_styling()->delegate()->IsRightSplitTab()) {
-      right_tab = tab_view;
-    }
+    is_split_active |= tab_view->IsActive();
+    all_tabs_layered &= tab_view->layer() != nullptr;
   }
-  if (!is_split_active) {
+  // When both split tabs paint to their own layers above an unlayered group
+  // line (e.g. while splitting two existing tabs that animate in from outside),
+  // each tab draws its own `kBorder` stroke via
+  // `HorizontalTabStyleViews::PaintBackgroundStroke()`. Fall back to the flat
+  // bottom underline to avoid double-painting or bridging across intervening
+  // views while the split tabs animate together.
+  if (!is_split_active || (!layer() && all_tabs_layered)) {
     return std::nullopt;
   }
-  if (left_tab && right_tab) {
-    SkPath left_path = GetOffsetOverlinePath(*left_tab, scale);
-    SkPath right_path = GetOffsetOverlinePath(*right_tab, scale);
-    SkPathBuilder builder;
-    builder.addPath(left_path);
-    builder.addPath(right_path, SkPath::AddPathMode::kExtend_AddPathMode);
-    return builder.detach();
+  SkPath path = HorizontalTabStyleViews::GetUnsplitTabPath(
+      split_view->bounds(), TabStyle::PathType::kBorder, scale,
+      TabGroupStyle::GetUnderlineStrokeThickness(),
+      {.should_paint_extension = false});
+  if (path.isEmpty() || path.countPoints() == 0) {
+    return std::nullopt;
   }
-  return std::nullopt;
+  gfx::Point origin =
+      views::View::ConvertPointToTarget(split_view, this, gfx::Point(0, 0));
+  return path.makeOffset(origin.x() * scale, origin.y() * scale);
 }
 
 std::optional<SkPath> TabGroupLineView::GetActiveOverlinePath(
