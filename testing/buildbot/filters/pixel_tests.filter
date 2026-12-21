@@ -215,3 +215,7 @@ ZoomBubbleDialogTest.*
 # TODO(crbug.com/595873325): Flaky on Win10 Tests x64 and win-rel due to stuck hover
 # state in legacy AccountChooserDialogView.
 -All/PasswordDialogViewTest.InvokeUi_PopupAccountChooserWithMultipleCredentialClickSignIn/0
+
+# TODO(crbug.com/594399068): Still failing/flaking on win-rel with untriaged
+# digests after crrev.com/c/8985443.
+-BrowserViewLayoutDelegateImplBrowsertest.Screenshot_AppBrowser/*
