@@ -10,7 +10,6 @@
 #include "base/auto_reset.h"
 #include "base/check_deref.h"
 #include "base/containers/flat_map.h"
-#include "base/containers/flat_set.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_layout_utils.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_utils.h"
 #include "third_party/abseil-cpp/absl/container/inlined_vector.h"
@@ -618,24 +617,16 @@ void TabCollectionAnimatingLayoutManager::OnInstalled(views::View* host) {
 
 void TabCollectionAnimatingLayoutManager::SetStartingLayout(
     const views::ProposedLayout& starting_layout) {
-  // Create a set of current child views for fast lookup so `starting_layout_`
-  // and `start_view_layout_map_` never retain Views already removed from the
-  // View tree.
-  std::vector<const views::View*> child_views;
-  child_views.reserve(host_view()->children().size());
-  std::ranges::transform(
-      host_view()->children(), std::back_inserter(child_views),
-      [](const auto& child_view) { return child_view.get(); });
-  base::flat_set<const views::View*> child_view_set(std::move(child_views));
-
   if (&starting_layout_ != &starting_layout) {
     starting_layout_ = starting_layout;
   }
-  // Drop views no longer parented to `host_view()` so both the layout and
-  // lookup map stay valid.
+  // Drop views no longer included in layout (including views currently being
+  // removed during `ViewRemoved()`, which are still momentarily in
+  // `host_view()->children()`) so both the layout and lookup map stay valid.
   auto to_erase = std::ranges::remove_if(
-      starting_layout_.child_layouts, [&child_view_set](const auto& layout) {
-        return !child_view_set.contains(layout.child_view.get());
+      starting_layout_.child_layouts, [this](const auto& layout) {
+        return !IsChildIncludedInLayout(layout.child_view.get(),
+                                        /*include_hidden=*/true);
       });
   starting_layout_.child_layouts.erase(to_erase.begin(), to_erase.end());
 
@@ -655,23 +646,16 @@ void TabCollectionAnimatingLayoutManager::SetStartingLayout(
 
 void TabCollectionAnimatingLayoutManager::SetTargetLayout(
     const views::ProposedLayout& target_layout) {
-  // Create a set of current child views for fast lookup so `target_layout_`
-  // and `target_view_layout_map_` never retain removed or destroyed Views.
-  std::vector<const views::View*> child_views;
-  child_views.reserve(host_view()->children().size());
-  std::ranges::transform(
-      host_view()->children(), std::back_inserter(child_views),
-      [](const auto& child_view) { return child_view.get(); });
-  base::flat_set<const views::View*> child_view_set(std::move(child_views));
-
   if (&target_layout_ != &target_layout) {
     target_layout_ = target_layout;
   }
-  // Drop views no longer parented to `host_view()` so both the layout and
-  // lookup map stay valid.
+  // Drop views no longer included in layout (including views currently being
+  // removed during `ViewRemoved()`, which are still momentarily in
+  // `host_view()->children()`) so both the layout and lookup map stay valid.
   auto to_erase = std::ranges::remove_if(
-      target_layout_.child_layouts, [&child_view_set](const auto& layout) {
-        return !child_view_set.contains(layout.child_view.get());
+      target_layout_.child_layouts, [this](const auto& layout) {
+        return !IsChildIncludedInLayout(layout.child_view.get(),
+                                        /*include_hidden=*/true);
       });
   target_layout_.child_layouts.erase(to_erase.begin(), to_erase.end());
 
@@ -778,7 +762,8 @@ void TabCollectionAnimatingLayoutManager::PropagateRecalculateTarget() {
     UpdateCurrentLayout();
   }
   for (views::View* child : host_view()->children()) {
-    if (child->GetProperty(kHasAnimatingLayoutManagerKey)) {
+    if (IsChildIncludedInLayout(child, /*include_hidden=*/true) &&
+        child->GetProperty(kHasAnimatingLayoutManagerKey)) {
       static_cast<TabCollectionAnimatingLayoutManager*>(
           child->GetLayoutManager())
           ->PropagateRecalculateTarget();
@@ -992,6 +977,9 @@ views::ProposedLayout TabCollectionAnimatingLayoutManager::InterpolateLayout(
   const HostAnimationOffsets host_offsets = GetHostAnimationOffsets(value);
 
   for (views::View* child_view : host_view()->children()) {
+    if (!IsChildIncludedInLayout(child_view, /*include_hidden=*/true)) {
+      continue;
+    }
     auto target_it = target_view_layout_map_.find(child_view);
     if (target_it != target_view_layout_map_.end()) {
       views::ChildLayout interpolated_child = target_it->second;

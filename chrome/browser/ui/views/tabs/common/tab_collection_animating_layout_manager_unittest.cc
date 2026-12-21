@@ -80,6 +80,9 @@ class TestLayoutManager : public views::LayoutManagerBase {
       int y = 0;
       const int child_width = size_bounds.width().value_or(100);
       for (const auto& child : host_view()->children()) {
+        if (!IsChildIncludedInLayout(child, /*include_hidden=*/true)) {
+          continue;
+        }
         const int child_height = child->GetPreferredSize().height() > 0
                                      ? child->GetPreferredSize().height()
                                      : 20;
@@ -96,6 +99,9 @@ class TestLayoutManager : public views::LayoutManagerBase {
       // Place children horizontally within a fixed-width parent.
       int x = 0;
       for (const auto& child : host_view()->children()) {
+        if (!IsChildIncludedInLayout(child, /*include_hidden=*/true)) {
+          continue;
+        }
         const int child_width = child->GetPreferredSize().width() > 0
                                     ? child->GetPreferredSize().width()
                                     : 20;
@@ -110,6 +116,9 @@ class TestLayoutManager : public views::LayoutManagerBase {
       // Place children at full height, starting from the left of the parent.
       int x = 0;
       for (const auto& child : host_view()->children()) {
+        if (!IsChildIncludedInLayout(child, /*include_hidden=*/true)) {
+          continue;
+        }
         const int child_width = child->GetPreferredSize().width() > 0
                                     ? child->GetPreferredSize().width()
                                     : 20;
@@ -1606,6 +1615,51 @@ TEST_P(TabCollectionAnimatingLayoutManagerTest,
   animation_coordinator().CancelAllAnimations();
   EXPECT_THAT(states, testing::ElementsAre(true, false));
   animation_coordinator().InvalidateAllManagers();
+}
+
+// Removing a nested animating child drops it from its parent's cached target
+// layout immediately during `ViewRemoved()`, before the removed view is
+// destroyed.
+TEST_P(TabCollectionAnimatingLayoutManagerTest,
+       RemovingNestedChildDropsItFromParentTargetLayoutImmediately) {
+  gfx::ScopedAnimationDurationScaleMode normal_duration_mode(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+
+  widget()->SetBounds(gfx::Rect(0, 0, 200, 200));
+
+  auto* group_view = host_view()->AddChildView(std::make_unique<views::View>());
+  auto* group_layout_manager = group_view->SetLayoutManager(
+      std::make_unique<TabCollectionAnimatingLayoutManager>(
+          std::make_unique<TestLayoutManager>(animation_axis()),
+          *layout_manager_delegate(), *layout_manager_controller(),
+          animation_coordinator(), animation_axis()));
+
+  auto* nested_view = group_view->AddChildView(std::make_unique<views::View>());
+  nested_view->SetLayoutManager(
+      std::make_unique<TabCollectionAnimatingLayoutManager>(
+          std::make_unique<TestLayoutManager>(animation_axis()),
+          *layout_manager_delegate(), *layout_manager_controller(),
+          animation_coordinator(), animation_axis()));
+  auto* nested_tab = nested_view->AddChildView(std::make_unique<views::View>());
+  nested_tab->SetPreferredSize(gfx::Size(40, 40));
+
+  host_view()->InvalidateLayout();
+  widget()->LayoutRootViewIfNecessary();
+  task_environment()->FastForwardBy(base::Seconds(1));
+  widget()->LayoutRootViewIfNecessary();
+  ASSERT_NE(group_layout_manager->target_layout().GetLayoutFor(nested_view),
+            nullptr);
+
+  std::unique_ptr<views::View> removed_nested =
+      group_view->RemoveChildViewT(nested_view);
+  EXPECT_EQ(
+      group_layout_manager->target_layout().GetLayoutFor(removed_nested.get()),
+      nullptr);
+
+  removed_nested.reset();
+  host_view()->InvalidateLayout();
+  task_environment()->FastForwardBy(base::Seconds(1));
+  widget()->LayoutRootViewIfNecessary();
 }
 
 INSTANTIATE_TEST_SUITE_P(
