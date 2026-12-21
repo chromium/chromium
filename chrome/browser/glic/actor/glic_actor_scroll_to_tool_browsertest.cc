@@ -137,14 +137,8 @@ IN_PROC_BROWSER_TEST_F(GlicActorScrollToToolUiTest, ScrollsToValidApcNodeID) {
 
 // Test scrolling to an arbitrary DOM node that is NOT in the APC observation.
 // This requires TOCTOU validation to be disabled.
-// TODO(crbug.com/460810821): Flaky on Mac and ChromeOS.
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
-#define MAYBE_ScrollsToValidNonApcNodeID DISABLED_ScrollsToValidNonApcNodeID
-#else
-#define MAYBE_ScrollsToValidNonApcNodeID ScrollsToValidNonApcNodeID
-#endif
 IN_PROC_BROWSER_TEST_F(GlicActorScrollToToolValidationDisabledUiTest,
-                       MAYBE_ScrollsToValidNonApcNodeID) {
+                       ScrollsToValidNonApcNodeID) {
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kNewActorTabId);
   const GURL task_url = embedded_https_test_server().GetURL(
       "example.com", "/actor/scroll_to.html");

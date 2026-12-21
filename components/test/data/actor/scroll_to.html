@@ -14,8 +14,10 @@
         top: 300px;
       }
       #out-of-viewport {
-        left: 110vw;
-        top: 110vh;
+        /* Use integer viewport multiples so scroll clamping cannot leave a
+           subpixel remainder past window.innerWidth/innerHeight. */
+        left: 200vw;
+        top: 200vh;
       }
       #fixed {
         left: 400px;
