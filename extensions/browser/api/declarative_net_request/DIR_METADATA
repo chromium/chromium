@@ -1,0 +1,13 @@
+agentic_review {
+  capability_groups {
+    path_expression: "extensions/browser/api/declarative_net_request/(?:.*/)?[^/]*\\.(?:cc|cpp|h|hpp|mm)"
+    rules: "extensions/browser/api/declarative_net_request/knowledge_base/abort-dnr-ruleset-evaluation-for-file-urls-without-file-acce.md"
+    rules: "extensions/browser/api/declarative_net_request/knowledge_base/apply-dnr-redirect-transformations-across-all-stages.md"
+    rules: "extensions/browser/api/declarative_net_request/knowledge_base/disqualify-condition-on-exclusion-in-disjunctive-matching.md"
+    rules: "extensions/browser/api/declarative_net_request/knowledge_base/permit-dnr-request-header-rules-to-modify-response-headers.md"
+  }
+  capability_groups {
+    path_expression: "extensions/browser/api/declarative_net_request/.*"
+    rules: "extensions/browser/api/declarative_net_request/knowledge_base/increment-indexed-ruleset-format-version-on-schema-changes.md"
+  }
+}
