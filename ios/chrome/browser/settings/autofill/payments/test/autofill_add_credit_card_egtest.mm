@@ -100,10 +100,21 @@ id<GREYMatcher> CardNumberIconView(NSString* icon_type) {
   [ChromeEarlGreyUI
       tapSettingsMenuButton:grey_accessibilityID(
                                 kSettingsAutofillAndPasswordsCellId)];
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:grey_accessibilityID(
+                                                 kSettingsTableViewId)];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:PaymentMethodsButton()];
   [[EarlGrey selectElementWithMatcher:PaymentMethodsButton()]
       performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:PaymentMethodsButton()];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:SettingsToolbarAddButton()];
   [[EarlGrey selectElementWithMatcher:SettingsToolbarAddButton()]
       performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:NameOnCardField()];
 }
 
 - (void)tearDownHelper {

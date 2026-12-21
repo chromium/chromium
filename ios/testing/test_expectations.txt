@@ -637,11 +637,6 @@ crbug.com/592652013 [ Device ] PageInfoSecurityTestCase/testSecurity [ Pass Fail
 # Skipped on Simulator while fixing duplicate force request ping timeout (2026-12-07)
 crbug.com/593376685 [ Simulator ] SafeBrowsingTestCase/testClientSideDetectionForceRequest [ Skip ]
 
-# Gardening suppression 2026-12-08
-crbug.com/591879811 [ iOS27 Simulator ] AutofillEditCreditCardTestCase [ Pass Failure ]
-crbug.com/591879811 [ iOS27 Simulator ] AutofillEditCreditCardCvcMetricTestCase [ Pass Failure ]
-crbug.com/591879811 [ iOS27 Simulator ] AutofillAddCreditCardTestCase [ Pass Failure ]
-
 # Gardening suppression 2026-12-14
 crbug.com/596939774 [ iOS18 Simulator ] CredentialSuggestionBottomSheetEGTest/testOpenCredentialBottomSheetDeletePassword [ Pass Failure ]
 crbug.com/596939584 [ Device ] SafeBrowsingTestCase/testBackForwardNavigationWithWarning [ Pass Failure ]
@@ -656,10 +651,4 @@ crbug.com/597746182 [ iPhone Simulator ] IncognitoInterstitialTestCase/testOpenI
 # Gardening suppression 2026-12-17
 crbug.com/598105753 [ iPhone Device ] ForcedSigninTestCase/testHandlingIntentWhenSigninFromRegularPrompt [ Pass Failure Crash ]
 crbug.com/598104746 [ Release Device ] AutofillAIEGTest/testWalletFailureShowsErrorDialog [ Pass Failure Crash ]
-crbug.com/598105637 [ iPhone Device ] AutofillAddCreditCardTestCase/testAddButtonDisabledOnInvalidCvc [ Pass Failure ]
 crbug.com/598105695 [ Simulator ] PasswordCheckupTestCase/testDeleteLastPassword [ Pass Failure ]
-
-# Gardening suppression 2026-12-18
-crbug.com/591879811 [ iPhone Device ] AutofillEditCreditCardTestCase/testEmptyNickname [ Pass Failure ]
-crbug.com/598105637 [ iPhone Device ] AutofillAddCreditCardTestCase/testAddButtonEnabledOnEmptyCvc [ Pass Failure ]
-crbug.com/598105637 [ iPhone Device ] AutofillAddCreditCardTestCase/testInvalidInputDisplaysInlineError [ Pass Failure ]

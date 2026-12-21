@@ -69,10 +69,23 @@ id<GREYMatcher> DeleteConfirmationButton() {
   [ChromeEarlGreyUI
       tapSettingsMenuButton:grey_accessibilityID(
                                 kSettingsAutofillAndPasswordsCellId)];
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:grey_accessibilityID(
+                                                 kSettingsTableViewId)];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:PaymentMethodsButton()];
   [[EarlGrey selectElementWithMatcher:PaymentMethodsButton()]
       performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:PaymentMethodsButton()];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:CvcStorageButton()];
   [[EarlGrey selectElementWithMatcher:CvcStorageButton()]
       performAction:grey_tap()];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:
+                      chrome_test_util::AutofillCreditCardTableView()];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      grey_accessibilityID(kAutofillSecurityCvcsTableViewId)];
 }
 
 // Taps the delete CVCs button and waits for the confirmation dialog to be
@@ -185,6 +198,10 @@ id<GREYMatcher> DeleteConfirmationButton() {
   // Go back to the payment methods screen.
   [[EarlGrey selectElementWithMatcher:chrome_test_util::SettingsMenuBackButton(
                                           0)] performAction:grey_tap()];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:
+                      grey_accessibilityID(kAutofillSecurityCvcsTableViewId)];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      chrome_test_util::AutofillCreditCardTableView()];
 
   // Verify that the card still exists but CVC indicator is gone.
   id<GREYMatcher> cardCellMatcher =

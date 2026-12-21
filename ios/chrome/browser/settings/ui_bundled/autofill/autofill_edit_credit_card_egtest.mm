@@ -9,6 +9,7 @@
 #import "ios/chrome/browser/device_reauth/test/reauthentication_app_interface.h"
 #import "ios/chrome/browser/settings/ui_bundled/settings_table_view_controller_constants.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey_ui.h"
 #import "ios/chrome/test/earl_grey/chrome_matchers.h"
 #import "ios/chrome/test/earl_grey/chrome_test_case.h"
@@ -53,6 +54,37 @@ id<GREYMatcher> CvcTextField() {
   return TextFieldForCellWithLabelId(IDS_IOS_AUTOFILL_SECURITY_CODE);
 }
 
+// Navigates from Settings to the edit screen for the card with `card_label`,
+// waiting for each navigation transition to settle.
+void OpenEditCreditCardScreen(NSString* card_label) {
+  [ChromeEarlGreyUI openSettingsMenu];
+  [ChromeEarlGreyUI
+      tapSettingsMenuButton:grey_accessibilityID(
+                                kSettingsAutofillAndPasswordsCellId)];
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:grey_accessibilityID(
+                                                 kSettingsTableViewId)];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:PaymentMethodsButton()];
+  [[EarlGrey selectElementWithMatcher:PaymentMethodsButton()]
+      performAction:grey_tap()];
+
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:PaymentMethodsButton()];
+  id<GREYMatcher> card_matcher = grey_accessibilityLabel(card_label);
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:card_matcher];
+  [[EarlGrey selectElementWithMatcher:card_matcher] performAction:grey_tap()];
+
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:
+                      chrome_test_util::AutofillCreditCardTableView()];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:NavigationBarEditButton()];
+  [[EarlGrey selectElementWithMatcher:NavigationBarEditButton()]
+      performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:NavigationBarDoneButton()];
+}
+
 }  // namespace
 
 @implementation AutofillEditCreditCardTestCase
@@ -66,17 +98,7 @@ id<GREYMatcher> CvcTextField() {
   [AutofillAppInterface clearCreditCardStore];
   NSString* lastDigits = [AutofillAppInterface saveLocalCreditCard];
 
-  [ChromeEarlGreyUI openSettingsMenu];
-  [ChromeEarlGreyUI
-      tapSettingsMenuButton:grey_accessibilityID(
-                                kSettingsAutofillAndPasswordsCellId)];
-  [[EarlGrey selectElementWithMatcher:PaymentMethodsButton()]
-      performAction:grey_tap()];
-
-  [[EarlGrey selectElementWithMatcher:grey_accessibilityLabel(lastDigits)]
-      performAction:grey_tap()];
-  [[EarlGrey selectElementWithMatcher:NavigationBarEditButton()]
-      performAction:grey_tap()];
+  OpenEditCreditCardScreen(lastDigits);
 }
 
 - (void)tearDownHelper {
@@ -204,25 +226,13 @@ id<GREYMatcher> CvcTextField() {
 
 // Helper to navigate to the edit screen for a given card
 - (void)navigateToEditCard:(NSString*)lastDigits cvcIsSaved:(BOOL)cvcIsSaved {
-  [ChromeEarlGreyUI openSettingsMenu];
-  [ChromeEarlGreyUI
-      tapSettingsMenuButton:grey_accessibilityID(
-                                kSettingsAutofillAndPasswordsCellId)];
-  [[EarlGrey selectElementWithMatcher:PaymentMethodsButton()]
-      performAction:grey_tap()];
-
   // Construct the expected accessibility label
   NSString* expectedLabel = lastDigits;
   if (cvcIsSaved) {
     expectedLabel = [expectedLabel stringByAppendingString:@" | CVC saved"];
   }
 
-  [[EarlGrey selectElementWithMatcher:grey_accessibilityLabel(expectedLabel)]
-      performAction:grey_tap()];
-
-  // Tap the Edit button to proceed to the edit screen.
-  [[EarlGrey selectElementWithMatcher:NavigationBarEditButton()]
-      performAction:grey_tap()];
+  OpenEditCreditCardScreen(expectedLabel);
 }
 
 // Scrolls to CVC text field and types the string.
