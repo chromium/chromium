@@ -415,7 +415,6 @@ public class FullscreenSigninAndHistorySyncCoordinatorTest {
     private void setUpSigninScreenDependencies() {
         when(mExternalAuthUtilsMock.canUseGooglePlayServices()).thenReturn(true);
         ExternalAuthUtils.setInstanceForTesting(mExternalAuthUtilsMock);
-        when(mSigninManagerMock.isSigninSupported(true)).thenReturn(true);
         UserPrefs.setPrefServiceForTesting(mProfileMock, mPrefServiceMock);
         when(mPrefServiceMock.getBoolean(Pref.SIGNIN_ALLOWED)).thenReturn(true);
         SyncServiceFactory.setInstanceForTesting(mSyncServiceMock);

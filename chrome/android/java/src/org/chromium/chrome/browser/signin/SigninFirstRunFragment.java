@@ -376,7 +376,7 @@ public class SigninFirstRunFragment extends Fragment
 
     /** Implements {@link FullscreenSigninCoordinator.Delegate}. */
     @Override
-    public boolean isWelcomeScreenSupported() {
+    public boolean shouldShowWelcomeScreenWhenNoAccountCanBeAdded() {
         return true;
     }
 
