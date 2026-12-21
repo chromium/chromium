@@ -23,6 +23,7 @@
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/test_utils/test_event_waiter.h"
 #include "components/payments/content/payment_request.h"
+#include "components/payments/content/payment_ui_observer.h"
 #include "components/payments/core/const_csp_checker.h"
 #include "components/sync/test/test_sync_service.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
@@ -67,6 +68,7 @@ class PaymentRequestBrowserTestBase
     : public InProcessBrowserTest,
       public PaymentRequest::ObserverForTest,
       public PaymentRequestDialogView::ObserverForTest,
+      public PaymentUIObserver,
       public content::WebContentsObserver {
  public:
   // Various events that can be waited on by the EventWaiter.
@@ -104,6 +106,9 @@ class PaymentRequestBrowserTestBase
     PAYMENT_HANDLER_TITLE_SET,
     DIALOG_SIZE_CHECK_AFTER_BROWSER_RESIZE,
     PAYMENT_HANDLER_THEME_COLOR_SET,
+    // Signaled via PaymentUIObserver::OnUIDisplayed() (used by SPC; standard
+    // PaymentRequestDialogView emits DIALOG_OPENED instead).
+    UI_DISPLAYED,
   };
 
   PaymentRequestBrowserTestBase(const PaymentRequestBrowserTestBase&) = delete;
@@ -170,6 +175,9 @@ class PaymentRequestBrowserTestBase
   void OnPaymentHandlerTitleSet() override;
   void OnPaymentHandlerThemeColorSet() override;
   void OnDialogSizeCheckAfterBrowserResize() override;
+
+  // PaymentUIObserver:
+  void OnUIDisplayed() const override;
 
   void InstallPaymentApp(const std::string& hostname,
                          const std::string& service_worker_filename,

@@ -353,6 +353,12 @@ void PaymentRequestBrowserTestBase::OnDialogSizeCheckAfterBrowserResize() {
   }
 }
 
+void PaymentRequestBrowserTestBase::OnUIDisplayed() const {
+  if (event_waiter_) {
+    event_waiter_->OnEvent(DialogEvent::UI_DISPLAYED);
+  }
+}
+
 // Install the payment app specified by `hostname`, e.g., "a.com". Specify the
 // filename of the service worker with `service_worker_filename`. Note that
 // the origin has to be initialized first to be supported here. The payment
@@ -604,6 +610,7 @@ void PaymentRequestBrowserTestBase::CreatePaymentRequestForTest(
   auto delegate =
       std::make_unique<TestChromePaymentRequestDelegate>(render_frame_host);
   delegate->set_payment_request_dialog_view_observer_for_test(GetWeakPtr());
+  delegate->set_payment_ui_observer(GetWeakPtr());
   delegate->OverridePrefService(&prefs_);
   delegate->OverrideOffTheRecord(is_incognito_);
   delegate->OverrideValidSSL(is_valid_ssl_);
@@ -1051,6 +1058,9 @@ std::ostream& operator<<(
       break;
     case DialogEvent::DIALOG_SIZE_CHECK_AFTER_BROWSER_RESIZE:
       out << "DIALOG_SIZE_CHECK_AFTER_BROWSER_RESIZE";
+      break;
+    case DialogEvent::UI_DISPLAYED:
+      out << "UI_DISPLAYED";
       break;
   }
   return out;
