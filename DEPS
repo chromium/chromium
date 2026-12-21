@@ -551,7 +551,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling ffmpeg
   # and whatever else without interference from each other.
-  'ffmpeg_revision': '6c7ee778ffcc6c587806677d7d6b7e1c901409d9',
+  'ffmpeg_revision': '0a5289952dad3211a7b537859c65bb05668101cb',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling webpagereplay
   # and whatever else without interference from each other.
