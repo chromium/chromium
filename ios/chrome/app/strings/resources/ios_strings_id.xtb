@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">Samaran</translation>
 <translation id="1053651653201045802">Telah Logout. Login kembali untuk menggunakan bookmark, sandi, dan lainnya di akun Anda.</translation>
 <translation id="1054745118061919935">Dengan melanjutkan, Anda menyetujui <ph name="BEGIN_LINK" />Persyaratan Layanan<ph name="END_LINK" />.</translation>
+<translation id="1058710515475358002">Hapus <ph name="USER_EMAIL" /> dari perangkat ini</translation>
 <translation id="10614374240317010">Jangan pernah disimpan</translation>
 <translation id="1062138828266376352">PIN Anda tidak diubah. Periksa koneksi internet Anda, lalu coba lagi</translation>
 <translation id="1063070031224282617">Pilih tempat untuk menyimpan "<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />" (<ph name="FILE_SIZE" />)</translation>
@@ -646,6 +647,7 @@
 <translation id="2957817184363338604">Percakapan akan disimpan di Histori Gemini Anda. Histori mencakup audio, video dan aktivitas berbagi layar di Gemini Live, hal-hal yang Anda bagikan kepada Gemini (seperti perintah, <ph name="BEGIN_LINK" />lampiran<ph name="END_LINK" />, dan <ph name="BEGIN_LINK" />layar<ph name="END_LINK" />), respons Gemini, tugas dan panggilan alat, masukan, info dari situs yang Anda kunjungi dengan Gemini, data penggunaan produk, lokasi umum perangkat Anda, alamat IP, serta alamat Rumah atau Kantor di Akun Google Anda. Histori ini juga dapat mencakup data dari aplikasi yang Anda hubungkan ke Gemini.</translation>
 <translation id="2962516096219646456">Lihat semua data isi otomatis</translation>
 <translation id="2965594942405840553">Tindakan ini tidak dapat diurungkan</translation>
+<translation id="2966390291095181124">{count,plural, =1{Grup tab, {title}, 1 tab. Gemini sedang mengoperasikan grup ini.}other{Grup tab, {title}, {count} tab. Gemini sedang mengoperasikan grup ini.}}</translation>
 <translation id="2969979262385602596">Gagal masuk. Coba lagi nanti.</translation>
 <translation id="2975761176769946178">URL wajib diisi</translation>
 <translation id="2976021065742004496">Belanja, buat rencana, dan tanyakan apa pun di halaman Anda</translation>
@@ -846,6 +848,7 @@
 <translation id="3616161326314492065">Ambil foto dan bagikan ke Gemini untuk membuat dan meremix gambar.</translation>
 <translation id="3622175633937495219">Histori Penelusuran (<ph name="COUNT" /> ditemukan)</translation>
 <translation id="3622367523017909177">Gemini memerlukan bantuan Anda untuk langkah ini</translation>
+<translation id="3623571857570510177">Tambahkan</translation>
 <translation id="3625008969091706597">Anda dapat menggeser tepi untuk kembali.</translation>
 <translation id="362709345066740529">Sesuaikan kartu, feed, dan lainnya di sini</translation>
 <translation id="3630104167004786843">Jangan kirimkan info terbaru</translation>

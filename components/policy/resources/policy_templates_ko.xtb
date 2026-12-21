@@ -659,6 +659,7 @@ https://support.google.com/chrome/a/?p=extended_updates_support 페이지를 참
       정책을 사용 중지하거나 설정하지 않으면 <ph name="PRODUCT_NAME" />의 이미지로 인쇄 옵션이 인쇄 미리보기에서 사용자에게 제공되지 않으며, PDF가 대상 프린터로 전송되기 전에 이미지로 래스터화되지 않고 평소와 같이 인쇄됩니다.</translation>
 <translation id="1435659902881071157">기기 수준 네트워크 설정</translation>
 <translation id="143649776386947790">기본 동작 사용</translation>
+<translation id="1437256674701049771">로컬 온디바이스 생성형 AI 모델 설정</translation>
 <translation id="1438739959477268107">기본 키 생성 설정</translation>
 <translation id="1440408958042020947">휴대전화 허브를 통해 휴대전화의 최근 촬영 사진 및 동영상에 액세스하도록 선택한 사용자를 허용합니다.</translation>
 <translation id="1443532790824582949">터치 가상 키보드 사용 설정</translation>
@@ -1455,6 +1456,15 @@ Manifest V2 확장 프로그램 지원이 중단되며 향후 모든 확장 프�
 해당 설정은 직접적인 상한값을 정의하지 않으며, 실제 상한값은 설정값의 2배가 됩니다(다만 실제 평균값은 앞서 언급했듯이 약 1.2배 수준입니다).
 
 이 기능은 기본적으로 모든 풀에서 사용 설정되어 있지만, 이 정책을 사용하면 프록시 풀에 한해 기능을 사용 중지할 수 있습니다.</translation>
+<translation id="1863836235682774006">브라우저 종료 시 연결 유지 요청(https://fetch.spec.whatwg.org/#request-keepalive-flag)에 허용되는 시간(초)을 제어합니다.
+
+이 정책을 0으로 설정하면 이 프로필의 연결 유지 요청이 있더라도 브라우저 종료가 지연되지 않습니다.
+
+이 정책을 1~5 사이의 값으로 설정하면 프로필의 마지막 창이 닫힌 후 처리 중인 연결 유지 요청을 완료하기 위해 브라우저 종료가 해당 시간(초)까지 지연될 수 있습니다.
+
+정책을 설정하지 않으면 브라우저의 기본 종료 동작이 적용됩니다. 이 경우 처리 중인 연결 유지 요청을 완료하기 위해 마지막 창이 닫힌 후 최대 30초 동안 브라우저 프로세스가 활성 상태로 유지될 수 있습니다. 브라우저 프로세스를 즉시 종료해야 하는 경우, 관리자가 이 정책을 명시적으로 0으로 설정해야 합니다.
+
+이 정책은 프로필별 정책이므로 여러 프로필이 열려 있는 경우 각 프로필의 값이 각자의 요청에 적용되며, 모든 프로필의 활성 상태인 연결 유지 요청이 완료되거나 만료될 때까지 브라우저 프로세스는 활성 상태로 유지됩니다.</translation>
 <translation id="1865417998205858223">주요 권한</translation>
 <translation id="1865867000796030567">정책을 사용으로 설정하면 지연 없이 자동 실행되는 키오스크 앱의 <ph name="REQUIRED_PLATFORM_VERSION" /> 매니페스트 키 값이 자동 업데이트 대상 버전 접두사로 사용됩니다.
 
@@ -1546,6 +1556,7 @@ Manifest V2 확장 프로그램 지원이 중단되며 향후 모든 확장 프�
 <translation id="1924085079572112898">F11 설정이 사용 중지되었습니다.</translation>
 <translation id="1924393228810864764">분리형 웹 앱 출처에서 제어 프레임을 사용하도록 허용 안함</translation>
 <translation id="1925529914257504750">P2P 자동 업데이트 사용</translation>
+<translation id="1925735028517059334">모델 다운로드 안함</translation>
 <translation id="1928355425032308464">비디오 입력 사용 설정</translation>
 <translation id="1930094135927166199">USB 전력 공유 사용 중지</translation>
 <translation id="1930127294345368978">단일 인쇄 작업에 사용할 수 있는 최대 시트 수</translation>
@@ -3021,6 +3032,17 @@ Chrome에서 퍼스트 파티 세트 관련 통합을 지원하는지 제어합�
 
       외부 저장소가 차단되어 있지 않은 한 ExternalStorageReadOnly를 False로 설정하거나 설정하지 않으면 사용자가 실제로 작성 가능한 외부 저장소의 파일을 생성하고 수정할 수 있습니다. ExternalStorageDisable을 True로 설정하여 외부 저장소를 차단할 수 있습니다.</translation>
 <translation id="2789742777235177478">SAML 없이 GAIA를 통해 인증된 사용자가 잠금 화면에서 오프라인으로 로그인할 수 있는 기간 제한</translation>
+<translation id="279048546458017868">다운로드 시 자동으로 열려야 하는 파일 형식 목록입니다. 파일 형식을 나열할 때 접두 구분자가 포함되어서는 안 됩니다. '.txt' 대신 'txt'로 표시하세요.
+
+세이프 브라우징 확인이 사용 설정된 경우 자동으로 열려야 하는 형식의 파일에도 적용되며, 파일이 이 확인을 통과하지 못하면 열리지 않습니다.
+
+정책을 설정하지 않은 경우 사용자가 이미 자동으로 열리도록 지정한 파일 형식만 다운로드 시 자동으로 열립니다.
+
+Android에서 세이프 브라우징 다운로드 콘텐츠 검사는 .apk 파일만 검사합니다(다른 위험하지 않은 유형은 검사하지 않음). MIME 유형이 파일 확장자와 일치하는 다운로드는 완료되면 Android OS 백그라운드 활동 실행 제한에 따라 기본 앱 또는 <ph name="PRODUCT_NAME" /> 내부에서 열립니다(예: PDF 또는 지원되는 미디어 유형). 축소 모드 및 시스템 DownloadManager 또는 OMA 다운로드는 영향을 받지 않습니다.
+
+<ph name="MS_WIN_NAME" />의 경우 이 정책은 <ph name="MS_AD_NAME" /> 도메인에 연결되거나, <ph name="MS_AAD_NAME" />에 연결되거나, <ph name="CHROME_ENTERPRISE_CORE_NAME" />에 등록된 인스턴스에서만 사용할 수 있습니다.
+
+<ph name="MAC_OS_NAME" />의 경우 이 정책은 MDM을 통해 관리되거나, MCX를 통해 도메인에 연결되거나, <ph name="CHROME_ENTERPRISE_CORE_NAME" />에 등록된 인스턴스에서만 사용할 수 있습니다.</translation>
 <translation id="2794180170614133361">로그인 화면에서 기본 시스템 휴리스틱을 기반으로 터치 가상 키보드 사용 설정</translation>
 <translation id="2795923835422513629">정책을 1로 설정하면 웹사이트에서 팝업을 표시하도록 허용합니다. 정책을 2로 설정하면 팝업을 거부합니다.
 
@@ -5837,6 +5859,7 @@ URL 패턴은 <ph name="CONTROLLED_FRAME_BLOCKED_FOR_URLS_POLICY_NAME" /> 정책
 <translation id="4554429681167460828">출처가 격리를 명시적으로 요청하지 않는 한 동일한 사이트의 다른 출처와 격리되지 않습니다.</translation>
 <translation id="4554651132977135445">사용자 정책 루프백 처리 모드</translation>
 <translation id="4554991346503872538">번역 안 함</translation>
+<translation id="4555017620628652543">요건을 충족하는 <ph name="PRODUCT_NAME" /> 기능, 웹사이트 또는 확장 프로그램에서 요청한 경우에만 모델 다운로드 허용</translation>
 <translation id="4555850956567117258">사용자에 대한 원격 인증을 사용합니다.</translation>
 <translation id="455594321531952386">'입어 보기' 설정입니다.</translation>
 <translation id="4557134566541205630">기본 검색 공급자 새 탭 페이지 URL</translation>
@@ -6065,6 +6088,11 @@ SpeculationRules 미리 가져오기가 허용되지 않습니다. 이는 기존
 <translation id="4674542060943819878">유출된 비밀번호 경보 해제 사용 설정</translation>
 <translation id="4674871290487541952">확장 프로그램 업데이트 및 설치 시 무결성 확인에서 보안에 취약한 알고리즘을 허용합니다.</translation>
 <translation id="4680961954980851756">자동 완성 사용</translation>
+<translation id="4683649855646206165">이 정책은 관리자가 <ph name="PRODUCT_NAME" /> 설정에서 기본 언어의 순서를 구성할 수 있도록 허용합니다.
+
+      데스크톱 플랫폼의 경우 목록의 순서가 chrome://settings/languages의 '환경설정에 따른 언어 순서' 섹션의 순서와 동일하게 표시됩니다. Android의 경우 Chrome의 언어 설정에 적용됩니다. 사용자는 정책에서 설정된 언어를 삭제하거나 순서를 변경할 수는 없지만 정책에서 설정된 언어 아래에 언어를 추가할 수는 있습니다. 다른 정책에 의해 강제되지 않는 한 사용자는 브라우저의 UI 언어 및 번역/맞춤법 검사 설정을 원하는 대로 변경할 수 있습니다.
+
+      정책을 설정하지 않으면 사용자가 기본 언어의 전체 목록을 변경할 수 있습니다.</translation>
 <translation id="46845898956959634">글쓰기 도우미를 허용하고 AI 모델을 개선합니다.</translation>
 <translation id="4685721728282448265">TLS의 CECPQ2 포스트 퀀텀 키 협약 사용 설정됨</translation>
 <translation id="468822697351680932">Internet Explorer SiteList 정책을 규칙 소스로 사용</translation>
@@ -10714,6 +10742,15 @@ Gemini 앱이 사용 중지되면 이 정책은 아무런 영향을 미치지 �
 Chrome의 Gemini에 관한 자세한 내용은 https://support.google.com/chrome/a/answer/16291696 페이지를 참고하세요.
 
 일부 국가 또는 언어에서는 Gemini가 작동하지 않습니다. 이 정책을 설정해도 기능이 사용 설정된다는 보장은 없으며, 기능은 사용 가능 여부에 따라 달라집니다. 출시에 관한 자세한 내용은 Enterprise 출시 노트(https://support.google.com/chrome/a/answer/7679408?hl=ko)를 참고하세요.</translation>
+<translation id="7506491596101970074"><ph name="PRODUCT_NAME" />에서 로컬 온디바이스 생성형 AI 모델을 다운로드하고 로컬 추론에 사용하는 방식을 구성합니다.
+
+이 정책은 <ph name="GEMINI_NANO_MODEL_NAME" />, <ph name="GEMMA_MODEL_NAME" />, 생성형 음성 모델과 같은 범용 모델과 작업별 모델을 포함하여 로컬 온디바이스 생성형 AI 모델에만 적용됩니다. 번역(예: <ph name="TRANSLATOR_API_ALLOWED_POLICY_NAME" />) 및 비생성형 음성 인식에 사용되는 모델과 같은 비생성형 온디바이스 모델에는 적용되지 않습니다.
+
+정책을 허용됨(0)으로 설정하거나 따로 설정하지 않으면 <ph name="PRODUCT_NAME" />에서 로컬 온디바이스 생성형 AI 모델을 다운로드하여 로컬 추론에 사용할 수 있습니다. 모델은 요건을 충족하는 <ph name="PRODUCT_NAME" /> 기능, 웹사이트 또는 확장 프로그램에서 요청한 경우에만 다운로드됩니다. 시작 시 또는 정책이 사용 중지(1)에서 허용됨(0)으로 변경된 직후에는 <ph name="PRODUCT_NAME" />에서 모델을 사전에 다운로드하지 않습니다.
+
+정책을 사용 중지(1)로 설정하면 <ph name="PRODUCT_NAME" />에서 로컬 온디바이스 생성형 AI 모델을 다운로드하거나 사용하지 않습니다. 이 설정은 브라우저를 다시 시작할 필요 없이 정책을 새로고침하면 적용되며, 이때 진행 중인 다운로드가 즉시 취소되고 디스크에 다운로드된 모델이 삭제됩니다.
+
+데스크톱 플랫폼의 경우 <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> 정책을 false로 설정하여 모델 다운로드를 사용 중지할 수도 있습니다. 하지만 생성형 AI 모델을 타겟팅할 때는 <ph name="GEN_AI_LOCAL_FOUNDATIONAL_MODEL_SETTINGS_POLICY_NAME" /> 정책을 사용하는 것이 좋습니다. <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> 정책은 중요하지 않은 모든 브라우저 구성요소의 업데이트를 사용 중지하며, 이 정책을 적용하려면 브라우저를 다시 시작해야 하므로 진행 중인 다운로드가 즉시 중지되지는 않습니다.</translation>
 <translation id="7506745375479451616">이 정책은 <ph name="IE_PRODUCT_NAME" />에서 전환할 때 <ph name="PRODUCT_NAME" />에서 URL을 여는 데 사용할 명령을 제어합니다. 정책을 실행 파일 경로로 설정하거나 <ph name="PRODUCT_NAME_PLACEHOLDER" />으로 설정하여 <ph name="PRODUCT_NAME" />의 위치를 자동으로 감지할 수 있습니다.
 
       정책을 설정하지 않으면 Internet Explorer에서 <ph name="PRODUCT_NAME" />을 실행할 때 <ph name="IE_PRODUCT_NAME" />에서 <ph name="PRODUCT_NAME" />의 자체 실행 경로를 자동으로 감지합니다.
@@ -12606,6 +12643,9 @@ JavaScript 최적화를 사용 중지하면(이 정책의 값을 2로 설정) <p
 <translation id="8685024486845674965">비밀번호가 재사용되어 비밀번호 보호 경고가 실행됨</translation>
 <translation id="8685748277907759932">사용자가 터치하여 검색을 사용하지 못하도록 차단</translation>
 <translation id="8686700500128191717">기기 사용자 보고 사용 설정</translation>
+<translation id="8687331927343013974">이 정책을 설정하면 대체 브라우저에서 URL을 여는 데 사용할 명령을 제어할 수 있습니다. 정책은 <ph name="INTERNET_EXPLORER_VALUE_PLACEHOLDER" />, <ph name="FIREFOX_VALUE_PLACEHOLDER" />, <ph name="SAFARI_VALUE_PLACEHOLDER" />, <ph name="OPERA_VALUE_PLACEHOLDER" />, <ph name="EDGE_VALUE_PLACEHOLDER" /> 또는 파일 경로 중 하나로 설정할 수 있습니다. 정책을 파일 경로로 설정하면 해당 파일이 실행 파일로 사용됩니다. <ph name="INTERNET_EXPLORER_VALUE_PLACEHOLDER" />는 <ph name="MS_WIN_NAME" />에서만 사용할 수 있습니다. <ph name="SAFARI_VALUE_PLACEHOLDER" /> 및 <ph name="EDGE_VALUE_PLACEHOLDER" />는 <ph name="MS_WIN_NAME" /> 및 <ph name="MAC_OS_NAME" />에서만 사용할 수 있습니다. <ph name="MS_WIN_NAME" />에서는 배치 스크립트(.bat, .cmd, .btm)가 지원되지 않습니다.
+
+      정책을 설정하지 않으면 플랫폼별 기본값이 사용됩니다. <ph name="MS_WIN_NAME" />의 경우 <ph name="IE_PRODUCT_NAME" />, <ph name="MAC_OS_NAME" />의 경우 <ph name="SAFARI_PRODUCT_NAME" />입니다. <ph name="LINUX_OS_NAME" />에서는 대체 브라우저를 실행할 수 없습니다.</translation>
 <translation id="8687958770985542440">M84까지 Web Components v0 API를 다시 사용 설정합니다.</translation>
 <translation id="8693243869659262736">내장 DNS 클라이언트 사용</translation>
 <translation id="8695006038397632296">확장 프로그램 설치 요청을 만들고 관리 콘솔에 업로드</translation>

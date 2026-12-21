@@ -677,6 +677,7 @@ perubahan sandi, tetapi juga dapat diterapkan oleh kebijakan tertentu seperti
       Jika kebijakan ini disetel ke Nonaktif atau tidak disetel, opsi Cetak sebagai gambar di <ph name="PRODUCT_NAME" /> tidak akan tersedia bagi pengguna di Pratinjau Cetak dan PDF akan dicetak seperti biasa tanpa diraster ke gambar sebelum dikirim ke tujuan.</translation>
 <translation id="1435659902881071157">Konfigurasi jaringan tingkat perangkat</translation>
 <translation id="143649776386947790">Gunakan Perilaku Default</translation>
+<translation id="1437256674701049771">Setelan untuk model AI generatif lokal di perangkat</translation>
 <translation id="1438739959477268107">Setelan pembuatan kunci default</translation>
 <translation id="1440408958042020947">Mengizinkan pengguna yang telah mengizinkan Phone Hub mengakses foto dan video yang terakhir diambil di ponselnya</translation>
 <translation id="1443532790824582949">Mengaktifkan keyboard virtual sentuh</translation>
@@ -1484,6 +1485,15 @@ Hal ini memengaruhi setelan dari <ph name="MAX_CONNECTIONS_PER_PROXY_POLICY_NAME
 Alih-alih menjadi penentu batas atas, batas atas yang sebenarnya adalah 2x dari nilai tersebut (meskipun nilai yang diharapkan pada praktiknya berkisar di angka 1,2x).
 
 Fitur ini diaktifkan secara default untuk semua pool, tetapi kebijakan ini memungkinkan fitur tersebut dinonaktifkan khusus untuk pool proxy.</translation>
+<translation id="1863836235682774006">Mengontrol durasi (dalam detik) yang diizinkan untuk permintaan keepalive (https://fetch.spec.whatwg.org/#request-keepalive-flag) saat browser ditutup.
+
+Jika kebijakan ini disetel ke 0, penutupan browser tidak akan ditunda untuk permintaan keepalive dari profil ini.
+
+Jika kebijakan ini disetel ke nilai antara 1 hingga 5, penutupan browser dapat ditunda selama jumlah detik tersebut setelah jendela terakhir profil ditutup untuk menyelesaikan permintaan keepalive yang sedang berlangsung.
+
+Jika kebijakan ini tidak disetel, perilaku penutupan default browser akan berlaku (yang mungkin membiarkan proses browser tetap berjalan hingga 30 detik setelah jendela terakhir ditutup untuk menyelesaikan permintaan keepalive yang sedang berlangsung). Administrator yang ingin proses browser langsung keluar harus menyetel kebijakan ini ke 0 secara eksplisit.
+
+Karena kebijakan ini spesifik per profil, saat beberapa profil dibuka, nilai setiap profil akan berlaku untuk permintaannya masing-masing, dan proses browser akan tetap berjalan hingga semua penangguhan aktif pada profil tersebut selesai atau berakhir.</translation>
 <translation id="1865417998205858223">Izin Kunci</translation>
 <translation id="1865867000796030567">Jika kebijakan disetel ke Aktif, nilai kunci manifes <ph name="REQUIRED_PLATFORM_VERSION" /> pada aplikasi kios yang diluncurkan otomatis tanpa penundaan akan digunakan sebagai prefiks versi target update otomatis.
 
@@ -1575,6 +1585,7 @@ Jika kebijakan ini tidak disetel, fitur Klik untuk Menelepon akan diaktifkan sec
 <translation id="1924085079572112898">Setelan F11 dinonaktifkan</translation>
 <translation id="1924393228810864764">Jangan izinkan origin Aplikasi Web Terisolasi menggunakan Controlled Frame</translation>
 <translation id="1925529914257504750">Update P2P otomatis telah diaktifkan</translation>
+<translation id="1925735028517059334">Jangan download model</translation>
 <translation id="1928355425032308464">Aktifkan input video</translation>
 <translation id="1930094135927166199">Nonaktifkan berbagi daya USB</translation>
 <translation id="1930127294345368978">Jumlah sheet maksimal yang boleh digunakan untuk satu pekerjaan cetak</translation>
@@ -5959,6 +5970,7 @@ Untuk mengetahui informasi selengkapnya tentang pola URL yang valid, lihat https
 <translation id="4554429681167460828">Tidak ada origin yang akan diisolasi dari origin lain di situs yang sama, kecuali jika origin tersebut secara eksplisit meminta untuk diisolasi.</translation>
 <translation id="4554651132977135445">Mode pemrosesan loopback kebijakan pengguna</translation>
 <translation id="4554991346503872538">Jangan pernah tawarkan terjemahan</translation>
+<translation id="4555017620628652543">Izinkan download model hanya jika diminta oleh fitur, situs, atau ekstensi <ph name="PRODUCT_NAME" /> yang memenuhi syarat</translation>
 <translation id="4555850956567117258">Mengaktifkan pengesahan jarak jauh bagi pengguna</translation>
 <translation id="455594321531952386">Setelan fitur Coba untuk Anda.</translation>
 <translation id="4557134566541205630">URL halaman tab baru penyedia penelusuran default</translation>
@@ -10983,6 +10995,15 @@ Kebijakan ini tidak akan berpengaruh jika aplikasi Gemini dinonaktifkan. Misalny
 Untuk mengetahui informasi selengkapnya tentang Gemini di Chrome, lihat https://support.google.com/chrome/a/answer/16291696.
 
 Aktivasi Gemini hanya tersedia di negara atau bahasa tertentu. Menyetel kebijakan ini tidak menjamin fitur akan diaktifkan; fitur tetap bergantung pada ketersediaan. Untuk mengetahui info selengkapnya tentang peluncuran, baca Catatan Rilis Enterprise: https://support.google.com/chrome/a/answer/7679408?hl=id</translation>
+<translation id="7506491596101970074">Mengonfigurasi cara <ph name="PRODUCT_NAME" /> mendownload model AI generatif lokal di perangkat dan menggunakannya untuk inferensi lokal.
+
+Kebijakan ini hanya berlaku untuk model AI generatif lokal di perangkat, termasuk model umum dan model khusus tugas seperti <ph name="GEMINI_NANO_MODEL_NAME" />, <ph name="GEMMA_MODEL_NAME" />, serta model ucapan generatif. Kebijakan ini tidak berlaku untuk model di perangkat non-generatif, seperti model yang digunakan untuk terjemahan (misalnya, <ph name="TRANSLATOR_API_ALLOWED_POLICY_NAME" />) dan pengenalan ucapan non-generatif.
+
+Jika kebijakan disetel ke Diizinkan (0) atau tidak disetel, <ph name="PRODUCT_NAME" /> dapat mendownload model AI generatif lokal di perangkat dan menggunakannya untuk inferensi lokal. Model hanya akan didownload jika diminta oleh fitur, situs, atau ekstensi <ph name="PRODUCT_NAME" /> yang memenuhi syarat. <ph name="PRODUCT_NAME" /> tidak akan mendownload model secara proaktif saat sistem dimulai atau segera setelah kebijakan berubah dari Nonaktif (1) menjadi Diizinkan (0).
+
+Jika kebijakan disetel ke Nonaktif (1), <ph name="PRODUCT_NAME" /> tidak akan mendownload atau menggunakan model AI generatif lokal di perangkat. Setelan ini akan diterapkan setelah kebijakan dimuat ulang tanpa perlu memulai ulang browser, sehingga langsung membatalkan download yang aktif dan menghapus model yang didownload dari disk.
+
+Di platform desktop, download model juga dapat dinonaktifkan dengan menyetel <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> ke salah (false). Namun, <ph name="GEN_AI_LOCAL_FOUNDATIONAL_MODEL_SETTINGS_POLICY_NAME" /> direkomendasikan jika menargetkan model AI generatif. <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> menonaktifkan update untuk semua komponen browser yang tidak penting dan memerlukan mulai ulang browser agar dapat diterapkan, sehingga tidak langsung menghentikan download yang sedang berjalan.</translation>
 <translation id="7506745375479451616">Kebijakan ini mengontrol perintah yang akan digunakan untuk membuka URL di <ph name="PRODUCT_NAME" /> saat beralih dari <ph name="IE_PRODUCT_NAME" />. Kebijakan ini dapat disetel ke jalur file yang dapat dijalankan atau <ph name="PRODUCT_NAME_PLACEHOLDER" /> untuk otomatis mendeteksi lokasi dari <ph name="PRODUCT_NAME" />.
 
       Tidak menyetel kebijakan berarti <ph name="IE_PRODUCT_NAME" /> otomatis mendeteksi jalur yang dapat dijalankan milik <ph name="PRODUCT_NAME" /> saat meluncurkan <ph name="PRODUCT_NAME" /> dari Internet Explorer.
@@ -12911,6 +12932,9 @@ VM tersebut. Beberapa VM dapat diinstal dari konfigurasi yang sama di perangkat 
 <translation id="8685024486845674965">Peringatan perlindungan sandi dipicu oleh penggunaan ulang sandi</translation>
 <translation id="8685748277907759932">Cegah pengguna menggunakan fitur Sentuh untuk Menelusuri</translation>
 <translation id="8686700500128191717">Aktifkan pelaporan pengguna perangkat</translation>
+<translation id="8687331927343013974">Jika disetel, kebijakan ini akan mengontrol perintah yang digunakan untuk membuka URL di browser alternatif. Kebijakan ini dapat disetel ke salah satu dari <ph name="INTERNET_EXPLORER_VALUE_PLACEHOLDER" />, <ph name="FIREFOX_VALUE_PLACEHOLDER" />, <ph name="SAFARI_VALUE_PLACEHOLDER" />, <ph name="OPERA_VALUE_PLACEHOLDER" />, <ph name="EDGE_VALUE_PLACEHOLDER" />, atau ke jalur file. Jika kebijakan ini disetel ke jalur file, file tersebut akan digunakan sebagai file yang dapat dieksekusi. <ph name="INTERNET_EXPLORER_VALUE_PLACEHOLDER" /> hanya tersedia di <ph name="MS_WIN_NAME" />. <ph name="SAFARI_VALUE_PLACEHOLDER" /> dan <ph name="EDGE_VALUE_PLACEHOLDER" /> hanya tersedia di <ph name="MS_WIN_NAME" /> dan <ph name="MAC_OS_NAME" />. Di <ph name="MS_WIN_NAME" />, skrip batch (.bat, .cmd, .btm) tidak didukung.
+
+      Jika kebijakan ini tidak disetel, browser default khusus platform akan digunakan: <ph name="IE_PRODUCT_NAME" /> untuk <ph name="MS_WIN_NAME" />, atau <ph name="SAFARI_PRODUCT_NAME" /> untuk <ph name="MAC_OS_NAME" />. Di <ph name="LINUX_OS_NAME" />, upaya untuk meluncurkan browser alternatif akan gagal.</translation>
 <translation id="8687958770985542440">Mengaktifkan kembali Web Components v0 API hingga M84.</translation>
 <translation id="8693243869659262736">Gunakan klien DNS di dalamnya</translation>
 <translation id="8695006038397632296">Buat dan upload permintaan penginstalan ekstensi ke konsol Admin</translation>
