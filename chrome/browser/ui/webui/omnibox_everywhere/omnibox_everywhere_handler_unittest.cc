@@ -1214,20 +1214,18 @@ TEST_F(OmniboxEverywhereHandlerTest,
   profile()->GetPrefs()->SetInteger(
       omnibox_everywhere::prefs::kOmniboxEverywhereShowShortcuts,
       static_cast<int>(
-          omnibox_everywhere::prefs::ShowShortcutsPrefValue::kEnabled));
-  EXPECT_TRUE(
-      omnibox_everywhere::prefs::IsOmniboxEverywhereShortcutsVisible(
-          profile()));
+          omnibox_everywhere::prefs::ShowShortcutsPrefValue::kShortcuts));
+  EXPECT_TRUE(omnibox_everywhere::prefs::IsOmniboxEverywhereShortcutsVisible(
+      profile()));
 
   page_handler.OnDismissMostVisited();
 
   EXPECT_EQ(profile()->GetPrefs()->GetInteger(
                 omnibox_everywhere::prefs::kOmniboxEverywhereShowShortcuts),
             static_cast<int>(
-                omnibox_everywhere::prefs::ShowShortcutsPrefValue::kDisabled));
-  EXPECT_FALSE(
-      omnibox_everywhere::prefs::IsOmniboxEverywhereShortcutsVisible(
-          profile()));
+                omnibox_everywhere::prefs::ShowShortcutsPrefValue::kNone));
+  EXPECT_FALSE(omnibox_everywhere::prefs::IsOmniboxEverywhereShortcutsVisible(
+      profile()));
 }
 
 // Regression test for crbug.com/579037685: `OmniboxEverywhereUI::BindInterface`

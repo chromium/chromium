@@ -768,11 +768,10 @@ void OmniboxEverywhereUI::SetIsComposebox(bool is_composebox) {
 }
 
 void OmniboxEverywhereUI::OnDismissMostVisited() {
-  if (profile_ && profile_->GetPrefs()) {
-    profile_->GetPrefs()->SetInteger(
-        omnibox_everywhere::prefs::kOmniboxEverywhereShowShortcuts,
-        static_cast<int>(
-            omnibox_everywhere::prefs::ShowShortcutsPrefValue::kDisabled));
+  if (omnibox_everywhere::prefs::IsOmniboxEverywhereShortcutsVisible(
+          profile_)) {
+    omnibox_everywhere::prefs::SetShowShortcutsPrefValue(
+        profile_, omnibox_everywhere::prefs::ShowShortcutsPrefValue::kNone);
   }
 }
 

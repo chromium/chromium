@@ -2525,7 +2525,7 @@ TEST_F(OmniboxEverywhereUIManagerTest,
   profile_.GetPrefs()->SetInteger(
       omnibox_everywhere::prefs::kOmniboxEverywhereShowShortcuts,
       std::to_underlying(
-          omnibox_everywhere::prefs::ShowShortcutsPrefValue::kDisabled));
+          omnibox_everywhere::prefs::ShowShortcutsPrefValue::kNone));
   EXPECT_EQ(ui_manager->widget(), widget);
   EXPECT_FALSE(widget->IsVisible());
   EXPECT_TRUE(ui_manager->web_contents()->IsBeingCaptured());
@@ -2562,7 +2562,7 @@ TEST_F(OmniboxEverywhereUIManagerTest,
     profile_.GetPrefs()->SetInteger(
         omnibox_everywhere::prefs::kOmniboxEverywhereShowShortcuts,
         std::to_underlying(
-            omnibox_everywhere::prefs::ShowShortcutsPrefValue::kDisabled));
+            omnibox_everywhere::prefs::ShowShortcutsPrefValue::kNone));
 
     EXPECT_EQ(ui_manager->widget(), widget);
     EXPECT_EQ(ui_manager->contents_wrapper_for_testing(), contents_wrapper);
@@ -2581,7 +2581,7 @@ TEST_F(OmniboxEverywhereUIManagerTest,
   profile_.GetPrefs()->SetInteger(
       omnibox_everywhere::prefs::kOmniboxEverywhereShowShortcuts,
       std::to_underlying(
-          omnibox_everywhere::prefs::ShowShortcutsPrefValue::kEnabled));
+          omnibox_everywhere::prefs::ShowShortcutsPrefValue::kShortcuts));
   ASSERT_EQ(ui_manager->widget(), widget);
   ASSERT_TRUE(first_profile_web_contents);
 

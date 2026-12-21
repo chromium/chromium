@@ -28,8 +28,9 @@ import {getHtml} from './omnibox_everywhere_section.html.js';
 // LINT.IfChange(ShowShortcutsPrefValue)
 enum ShowShortcutsPrefValue {
   UNSET = 0,
-  DISABLED = 1,
-  ENABLED = 2,
+  NONE = 1,
+  SHORTCUTS = 2,
+  SMART_CHIPS = 3,
 }
 // LINT.ThenChange(//chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_prefs.h:ShowShortcutsPrefValue)
 
@@ -103,14 +104,18 @@ export class SettingsOmniboxEverywhereSectionElement extends
   private updateShortcutsShowing_() {
     let isShortcutsShowing: boolean;
     switch (this.showShortcutsPrefValue_) {
-      case ShowShortcutsPrefValue.ENABLED:
+      case ShowShortcutsPrefValue.SHORTCUTS:
         isShortcutsShowing = true;
         break;
-      case ShowShortcutsPrefValue.DISABLED:
+      case ShowShortcutsPrefValue.NONE:
+      case ShowShortcutsPrefValue.SMART_CHIPS:
         isShortcutsShowing = false;
         break;
-      default:
+      case ShowShortcutsPrefValue.UNSET:
         isShortcutsShowing = this.ntpShortcutsVisible_;
+        break;
+      default:
+        isShortcutsShowing = false;
         break;
     }
     PrefService.getInstance().setPrefValue(
@@ -131,8 +136,8 @@ export class SettingsOmniboxEverywhereSectionElement extends
     const isChecked = target.checked;
     await PrefService.getInstance().setPrefValue(
         'omnibox_everywhere.show_shortcuts',
-        isChecked ? ShowShortcutsPrefValue.ENABLED :
-                    ShowShortcutsPrefValue.DISABLED);
+        isChecked ? ShowShortcutsPrefValue.SHORTCUTS :
+                    ShowShortcutsPrefValue.NONE);
   }
 
   protected async onShortcutUpdated_(event: CustomEvent<string>) {

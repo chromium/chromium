@@ -80,7 +80,7 @@ TEST_F(OmniboxEverywhereDebugPageHandlerTest, ResetProfilePrefsClearsPrefs) {
   profile()->GetPrefs()->SetInteger(
       omnibox_everywhere::prefs::kOmniboxEverywhereShowShortcuts,
       std::to_underlying(
-          omnibox_everywhere::prefs::ShowShortcutsPrefValue::kEnabled));
+          omnibox_everywhere::prefs::ShowShortcutsPrefValue::kShortcuts));
   profile()->GetPrefs()->SetBoolean(
       omnibox_everywhere::prefs::kNtpPromoCompleted, true);
 
@@ -91,7 +91,7 @@ TEST_F(OmniboxEverywhereDebugPageHandlerTest, ResetProfilePrefsClearsPrefs) {
   EXPECT_EQ(profile()->GetPrefs()->GetInteger(
                 omnibox_everywhere::prefs::kOmniboxEverywhereShowShortcuts),
             std::to_underlying(
-                omnibox_everywhere::prefs::ShowShortcutsPrefValue::kDisabled));
+                omnibox_everywhere::prefs::ShowShortcutsPrefValue::kNone));
   EXPECT_FALSE(profile()->GetPrefs()->GetBoolean(
       omnibox_everywhere::prefs::kNtpPromoCompleted));
 }
@@ -112,7 +112,7 @@ TEST_F(OmniboxEverywhereDebugPageHandlerTest,
   profile()->GetPrefs()->SetInteger(
       omnibox_everywhere::prefs::kOmniboxEverywhereShowShortcuts,
       std::to_underlying(
-          omnibox_everywhere::prefs::ShowShortcutsPrefValue::kEnabled));
+          omnibox_everywhere::prefs::ShowShortcutsPrefValue::kShortcuts));
 
   bool destroyed_synchronously = false;
   PrefChangeRegistrar registrar;
@@ -131,7 +131,7 @@ TEST_F(OmniboxEverywhereDebugPageHandlerTest,
   EXPECT_EQ(profile()->GetPrefs()->GetInteger(
                 omnibox_everywhere::prefs::kOmniboxEverywhereShowShortcuts),
             std::to_underlying(
-                omnibox_everywhere::prefs::ShowShortcutsPrefValue::kDisabled));
+                omnibox_everywhere::prefs::ShowShortcutsPrefValue::kNone));
 }
 
 TEST_F(OmniboxEverywhereDebugPageHandlerTest,
@@ -146,7 +146,7 @@ TEST_F(OmniboxEverywhereDebugPageHandlerTest,
   profile()->GetPrefs()->SetInteger(
       omnibox_everywhere::prefs::kOmniboxEverywhereShowShortcuts,
       std::to_underlying(
-          omnibox_everywhere::prefs::ShowShortcutsPrefValue::kEnabled));
+          omnibox_everywhere::prefs::ShowShortcutsPrefValue::kShortcuts));
 
   bool destroyed_synchronously = false;
   PrefChangeRegistrar registrar;
@@ -228,7 +228,7 @@ TEST(OmniboxEverywhereDebugPageHandlerProfileManagerTest,
   loaded_profile->GetPrefs()->SetInteger(
       omnibox_everywhere::prefs::kOmniboxEverywhereShowShortcuts,
       std::to_underlying(
-          omnibox_everywhere::prefs::ShowShortcutsPrefValue::kEnabled));
+          omnibox_everywhere::prefs::ShowShortcutsPrefValue::kShortcuts));
 
   TestDebugPage page;
   mojo::Remote<mojom::PageHandler> handler_remote;
@@ -255,7 +255,7 @@ TEST(OmniboxEverywhereDebugPageHandlerProfileManagerTest,
   EXPECT_EQ(loaded_profile->GetPrefs()->GetInteger(
                 omnibox_everywhere::prefs::kOmniboxEverywhereShowShortcuts),
             std::to_underlying(
-                omnibox_everywhere::prefs::ShowShortcutsPrefValue::kDisabled));
+                omnibox_everywhere::prefs::ShowShortcutsPrefValue::kNone));
 }
 
 }  // namespace

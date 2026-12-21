@@ -192,9 +192,17 @@ suite('OmniboxEverywhereSectionTest', function() {
     await microtasksFinished();
     assertTrue(showShortcutsToggle.checked);
 
+    await prefService.setPrefValue('omnibox_everywhere.show_shortcuts', 3);
+    await microtasksFinished();
+    assertFalse(showShortcutsToggle.checked);
+
     await prefService.setPrefValue('omnibox_everywhere.show_shortcuts', 0);
     await microtasksFinished();
     assertTrue(showShortcutsToggle.checked);
+
+    await prefService.setPrefValue('omnibox_everywhere.show_shortcuts', 99);
+    await microtasksFinished();
+    assertFalse(showShortcutsToggle.checked);
   });
 
   test('InitialState_UnsetWithNtpDisabled', async function() {

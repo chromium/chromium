@@ -896,21 +896,21 @@ TEST_F(OmniboxEverywhereContextMenuControllerTest,
   profile_.GetPrefs()->SetInteger(
       omnibox_everywhere::prefs::kOmniboxEverywhereShowShortcuts,
       static_cast<int>(
-          omnibox_everywhere::prefs::ShowShortcutsPrefValue::kEnabled));
+          omnibox_everywhere::prefs::ShowShortcutsPrefValue::kShortcuts));
   EXPECT_TRUE(controller_->IsCommandIdChecked(CommandId::kShowShortcuts));
 
   controller_->ExecuteCommand(CommandId::kShowShortcuts, 0);
   EXPECT_EQ(profile_.GetPrefs()->GetInteger(
                 omnibox_everywhere::prefs::kOmniboxEverywhereShowShortcuts),
             static_cast<int>(
-                omnibox_everywhere::prefs::ShowShortcutsPrefValue::kDisabled));
+                omnibox_everywhere::prefs::ShowShortcutsPrefValue::kNone));
   EXPECT_FALSE(controller_->IsCommandIdChecked(CommandId::kShowShortcuts));
 
   controller_->ExecuteCommand(CommandId::kShowShortcuts, 0);
   EXPECT_EQ(profile_.GetPrefs()->GetInteger(
                 omnibox_everywhere::prefs::kOmniboxEverywhereShowShortcuts),
             static_cast<int>(
-                omnibox_everywhere::prefs::ShowShortcutsPrefValue::kEnabled));
+                omnibox_everywhere::prefs::ShowShortcutsPrefValue::kShortcuts));
   EXPECT_TRUE(controller_->IsCommandIdChecked(CommandId::kShowShortcuts));
 }
 

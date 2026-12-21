@@ -42,9 +42,11 @@ class OmniboxEverywherePrefsTest : public testing::Test {
 TEST_F(OmniboxEverywherePrefsTest, ShortcutsVisible_DefaultIsDisabled) {
   profile_.GetPrefs()->SetBoolean(ntp_prefs::kNtpShortcutsVisible, true);
 
-  EXPECT_EQ(std::to_underlying(ShowShortcutsPrefValue::kDisabled),
+  EXPECT_EQ(std::to_underlying(ShowShortcutsPrefValue::kNone),
             profile_.GetPrefs()->GetInteger(kOmniboxEverywhereShowShortcuts));
   EXPECT_FALSE(IsOmniboxEverywhereShortcutsVisible(&profile_));
+  EXPECT_FALSE(IsOmniboxEverywhereSmartChipsVisible(
+      &profile_, /*smart_chips_available=*/true));
 }
 
 TEST_F(OmniboxEverywherePrefsTest, ShortcutsVisible_FallbackToNtpTrue) {
@@ -70,7 +72,7 @@ TEST_F(OmniboxEverywherePrefsTest, ShortcutsVisible_ExplicitlyEnabled) {
   profile_.GetPrefs()->SetBoolean(ntp_prefs::kNtpShortcutsVisible, false);
   profile_.GetPrefs()->SetInteger(
       kOmniboxEverywhereShowShortcuts,
-      std::to_underlying(ShowShortcutsPrefValue::kEnabled));
+      std::to_underlying(ShowShortcutsPrefValue::kShortcuts));
 
   EXPECT_TRUE(IsOmniboxEverywhereShortcutsVisible(&profile_));
 }
@@ -80,7 +82,7 @@ TEST_F(OmniboxEverywherePrefsTest, ShortcutsVisible_ExplicitlyDisabled) {
   profile_.GetPrefs()->SetBoolean(ntp_prefs::kNtpShortcutsVisible, true);
   profile_.GetPrefs()->SetInteger(
       kOmniboxEverywhereShowShortcuts,
-      std::to_underlying(ShowShortcutsPrefValue::kDisabled));
+      std::to_underlying(ShowShortcutsPrefValue::kNone));
 
   EXPECT_FALSE(IsOmniboxEverywhereShortcutsVisible(&profile_));
 }
@@ -93,10 +95,10 @@ TEST_F(OmniboxEverywherePrefsTest, ShortcutsVisible_ProfileScopedIsolation) {
   TestingProfile profile2;
   profile_.GetPrefs()->SetInteger(
       kOmniboxEverywhereShowShortcuts,
-      std::to_underlying(ShowShortcutsPrefValue::kDisabled));
+      std::to_underlying(ShowShortcutsPrefValue::kNone));
   profile2.GetPrefs()->SetInteger(
       kOmniboxEverywhereShowShortcuts,
-      std::to_underlying(ShowShortcutsPrefValue::kEnabled));
+      std::to_underlying(ShowShortcutsPrefValue::kShortcuts));
 
   EXPECT_FALSE(IsOmniboxEverywhereShortcutsVisible(&profile_));
   EXPECT_TRUE(IsOmniboxEverywhereShortcutsVisible(&profile2));
@@ -129,7 +131,7 @@ TEST_F(OmniboxEverywherePrefsTest,
 
   profile_.GetPrefs()->SetInteger(
       kOmniboxEverywhereShowShortcuts,
-      std::to_underlying(ShowShortcutsPrefValue::kEnabled));
+      std::to_underlying(ShowShortcutsPrefValue::kShortcuts));
   EXPECT_FALSE(IsOmniboxEverywhereShortcutsVisible(&profile_));
 }
 
@@ -193,7 +195,7 @@ TEST_F(OmniboxEverywherePrefsTest,
 
   profile_.GetPrefs()->SetInteger(
       kOmniboxEverywhereShowShortcuts,
-      std::to_underlying(ShowShortcutsPrefValue::kEnabled));
+      std::to_underlying(ShowShortcutsPrefValue::kShortcuts));
   EXPECT_TRUE(IsOmniboxEverywhereShortcutsVisible(&profile_));
 }
 
@@ -317,7 +319,7 @@ TEST_F(OmniboxEverywherePrefsTest, ResetProfilePrefs_NullProfileDoesNotCrash) {
 TEST_F(OmniboxEverywherePrefsTest, ResetProfilePrefs) {
   profile_.GetPrefs()->SetInteger(
       kOmniboxEverywhereShowShortcuts,
-      std::to_underlying(ShowShortcutsPrefValue::kEnabled));
+      std::to_underlying(ShowShortcutsPrefValue::kShortcuts));
   profile_.GetPrefs()->SetBoolean(kOmniboxEverywhereShowAiMode, false);
   profile_.GetPrefs()->SetBoolean(kFreDismissed, true);
   profile_.GetPrefs()->SetInteger(kFreImpressionCount, 5);
@@ -332,7 +334,7 @@ TEST_F(OmniboxEverywherePrefsTest, ResetProfilePrefs) {
 
   ResetProfilePrefs(&profile_);
 
-  EXPECT_EQ(std::to_underlying(ShowShortcutsPrefValue::kDisabled),
+  EXPECT_EQ(std::to_underlying(ShowShortcutsPrefValue::kNone),
             profile_.GetPrefs()->GetInteger(kOmniboxEverywhereShowShortcuts));
   EXPECT_TRUE(profile_.GetPrefs()->GetBoolean(kOmniboxEverywhereShowAiMode));
   EXPECT_FALSE(profile_.GetPrefs()->GetBoolean(kFreDismissed));
@@ -347,6 +349,77 @@ TEST_F(OmniboxEverywherePrefsTest, ResetProfilePrefs) {
   EXPECT_EQ(
       0, profile_.GetPrefs()->GetInteger(kFreShortcutReminderImpressionCount));
   EXPECT_FALSE(profile_.GetPrefs()->GetBoolean(kScreenshotDisclosureAccepted));
+}
+
+TEST_F(OmniboxEverywherePrefsTest,
+       SmartChipsDisabledWhenUnsetOrShortcutsSelected) {
+  profile_.GetPrefs()->SetBoolean(ntp_prefs::kNtpShortcutsVisible, true);
+  profile_.GetPrefs()->SetInteger(
+      kOmniboxEverywhereShowShortcuts,
+      std::to_underlying(ShowShortcutsPrefValue::kUnset));
+
+  EXPECT_FALSE(IsOmniboxEverywhereSmartChipsVisible(
+      &profile_, /*smart_chips_available=*/true));
+  EXPECT_TRUE(IsOmniboxEverywhereShortcutsVisible(&profile_));
+  EXPECT_FALSE(IsOmniboxEverywhereSmartChipsVisible(nullptr, true));
+
+  profile_.GetPrefs()->SetInteger(
+      kOmniboxEverywhereShowShortcuts,
+      std::to_underlying(ShowShortcutsPrefValue::kShortcuts));
+
+  EXPECT_FALSE(IsOmniboxEverywhereSmartChipsVisible(
+      &profile_, /*smart_chips_available=*/true));
+  EXPECT_TRUE(IsOmniboxEverywhereShortcutsVisible(&profile_));
+}
+
+TEST_F(OmniboxEverywherePrefsTest, ExplicitSmartChipsHiddenWhenUnavailable) {
+  SetShowShortcutsPrefValue(&profile_, ShowShortcutsPrefValue::kSmartChips);
+
+  EXPECT_TRUE(IsOmniboxEverywhereSmartChipsVisible(
+      &profile_, /*smart_chips_available=*/true));
+  EXPECT_FALSE(IsOmniboxEverywhereShortcutsVisible(&profile_));
+
+  EXPECT_FALSE(IsOmniboxEverywhereSmartChipsVisible(
+      &profile_, /*smart_chips_available=*/false));
+  EXPECT_FALSE(IsOmniboxEverywhereShortcutsVisible(&profile_));
+}
+
+TEST_F(OmniboxEverywherePrefsTest, SetShowShortcutsPrefValueUpdatesState) {
+  // Enabling shortcuts hides smart chips; enabling smart chips hides shortcuts.
+  SetShowShortcutsPrefValue(&profile_, ShowShortcutsPrefValue::kShortcuts);
+  EXPECT_EQ(profile_.GetPrefs()->GetInteger(kOmniboxEverywhereShowShortcuts),
+            std::to_underlying(ShowShortcutsPrefValue::kShortcuts));
+  EXPECT_TRUE(IsOmniboxEverywhereShortcutsVisible(&profile_));
+  EXPECT_FALSE(IsOmniboxEverywhereSmartChipsVisible(
+      &profile_, /*smart_chips_available=*/true));
+
+  SetShowShortcutsPrefValue(&profile_, ShowShortcutsPrefValue::kSmartChips);
+  EXPECT_EQ(profile_.GetPrefs()->GetInteger(kOmniboxEverywhereShowShortcuts),
+            std::to_underlying(ShowShortcutsPrefValue::kSmartChips));
+  EXPECT_TRUE(IsOmniboxEverywhereSmartChipsVisible(
+      &profile_, /*smart_chips_available=*/true));
+  EXPECT_FALSE(IsOmniboxEverywhereShortcutsVisible(&profile_));
+
+  // Clearing from kSmartChips to kNone hides both rows.
+  SetShowShortcutsPrefValue(&profile_, ShowShortcutsPrefValue::kNone);
+  EXPECT_EQ(profile_.GetPrefs()->GetInteger(kOmniboxEverywhereShowShortcuts),
+            std::to_underlying(ShowShortcutsPrefValue::kNone));
+  EXPECT_FALSE(IsOmniboxEverywhereSmartChipsVisible(
+      &profile_, /*smart_chips_available=*/true));
+  EXPECT_FALSE(IsOmniboxEverywhereShortcutsVisible(&profile_));
+
+  // Null-profile calls must not crash.
+  EXPECT_NO_FATAL_FAILURE(
+      SetShowShortcutsPrefValue(nullptr, ShowShortcutsPrefValue::kShortcuts));
+}
+
+TEST_F(OmniboxEverywherePrefsTest, OutOfRangeShowShortcutsPrefIsHidden) {
+  profile_.GetPrefs()->SetBoolean(ntp_prefs::kNtpShortcutsVisible, true);
+  profile_.GetPrefs()->SetInteger(kOmniboxEverywhereShowShortcuts, 99);
+
+  EXPECT_FALSE(IsOmniboxEverywhereShortcutsVisible(&profile_));
+  EXPECT_FALSE(IsOmniboxEverywhereSmartChipsVisible(
+      &profile_, /*smart_chips_available=*/true));
 }
 
 TEST_F(OmniboxEverywherePrefsTest,

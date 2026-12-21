@@ -90,7 +90,7 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterIntegerPref(
       kOmniboxEverywhereShowShortcuts,
-      std::to_underlying(ShowShortcutsPrefValue::kDisabled));
+      std::to_underlying(ShowShortcutsPrefValue::kNone));
   registry->RegisterBooleanPref(kOmniboxEverywhereShowAiMode, true);
   registry->RegisterBooleanPref(kFreDismissed, false);
   registry->RegisterIntegerPref(kFreImpressionCount, 0);
@@ -255,25 +255,43 @@ bool AreShortcutsAvailableForProfile(Profile* profile) {
   return enterprise_visible || personal_visible;
 }
 
-bool IsOmniboxEverywhereShortcutsVisible(Profile* profile) {
-  if (profile && profile->GetPrefs()) {
-    PrefService* prefs = profile->GetPrefs();
-    const auto pref_value = static_cast<ShowShortcutsPrefValue>(
-        prefs->GetInteger(kOmniboxEverywhereShowShortcuts));
-    if (pref_value == ShowShortcutsPrefValue::kDisabled) {
-      return false;
-    }
-    if (pref_value == ShowShortcutsPrefValue::kEnabled) {
-      return AreShortcutsAvailableForProfile(profile);
-    }
-    // Fallback to Customize Chrome / NTP setting.
-    if (!prefs->GetBoolean(ntp_prefs::kNtpShortcutsVisible)) {
-      return false;
-    }
-    return AreShortcutsAvailableForProfile(profile);
+bool IsOmniboxEverywhereSmartChipsVisible(Profile* profile,
+                                          bool smart_chips_available) {
+  if (!smart_chips_available || !profile || !profile->GetPrefs()) {
+    return false;
   }
+  const auto pref_value = static_cast<ShowShortcutsPrefValue>(
+      profile->GetPrefs()->GetInteger(kOmniboxEverywhereShowShortcuts));
+  return pref_value == ShowShortcutsPrefValue::kSmartChips;
+}
 
+bool IsOmniboxEverywhereShortcutsVisible(Profile* profile) {
+  if (!profile || !profile->GetPrefs()) {
+    return false;
+  }
+  PrefService* prefs = profile->GetPrefs();
+  switch (static_cast<ShowShortcutsPrefValue>(
+      prefs->GetInteger(kOmniboxEverywhereShowShortcuts))) {
+    case ShowShortcutsPrefValue::kNone:
+    case ShowShortcutsPrefValue::kSmartChips:
+      return false;
+    case ShowShortcutsPrefValue::kShortcuts:
+      return AreShortcutsAvailableForProfile(profile);
+    case ShowShortcutsPrefValue::kUnset:
+      if (!prefs->GetBoolean(ntp_prefs::kNtpShortcutsVisible)) {
+        return false;
+      }
+      return AreShortcutsAvailableForProfile(profile);
+  }
   return false;
+}
+
+void SetShowShortcutsPrefValue(Profile* profile, ShowShortcutsPrefValue value) {
+  if (!profile || !profile->GetPrefs()) {
+    return;
+  }
+  profile->GetPrefs()->SetInteger(kOmniboxEverywhereShowShortcuts,
+                                  std::to_underlying(value));
 }
 
 bool IsScreenshotDisclosureAccepted(const PrefService* prefs) {

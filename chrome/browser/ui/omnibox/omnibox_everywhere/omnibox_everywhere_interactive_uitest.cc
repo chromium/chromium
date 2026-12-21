@@ -1784,7 +1784,7 @@ IN_PROC_BROWSER_TEST_F(OmniboxEverywhereBrowserTest,
   // popup auto-resize that cancels the open Views menu.
   profile_prefs->SetInteger(
       prefs::kOmniboxEverywhereShowShortcuts,
-      static_cast<int>(prefs::ShowShortcutsPrefValue::kDisabled));
+      static_cast<int>(prefs::ShowShortcutsPrefValue::kNone));
 
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kOmniboxWebContentsId);
   DEFINE_LOCAL_CUSTOM_ELEMENT_EVENT_TYPE(kOverflowMenuClosedEvent);

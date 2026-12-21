@@ -598,16 +598,10 @@ void OmniboxEverywhereContextMenuController::ExecuteCommand(int command_id,
       break;
     }
     case kShowShortcuts:
-      if (profile() && profile()->GetPrefs()) {
-        PrefService* prefs = profile()->GetPrefs();
-        const bool is_currently_visible =
-            prefs::IsOmniboxEverywhereShortcutsVisible(profile());
-        prefs->SetInteger(
-            prefs::kOmniboxEverywhereShowShortcuts,
-            static_cast<int>(is_currently_visible
-                                 ? prefs::ShowShortcutsPrefValue::kDisabled
-                                 : prefs::ShowShortcutsPrefValue::kEnabled));
-      }
+      prefs::SetShowShortcutsPrefValue(
+          profile(), prefs::IsOmniboxEverywhereShortcutsVisible(profile())
+                         ? prefs::ShowShortcutsPrefValue::kNone
+                         : prefs::ShowShortcutsPrefValue::kShortcuts);
       break;
     // TODO(b/543460015): Differentiate settings and shortcut
     // customize URLs once dedicated deep-link routing / subpage anchors land.
