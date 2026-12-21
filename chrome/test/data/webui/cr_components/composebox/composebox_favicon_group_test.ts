@@ -5,7 +5,7 @@
 import 'chrome://resources/cr_components/composebox/composebox_favicon_group.js';
 
 import type {ComposeboxFaviconGroupElement} from 'chrome://resources/cr_components/composebox/composebox_favicon_group.js';
-import {getUrlForCss} from 'chrome://resources/js/icon.js';
+import {getFaviconForPageURL, getUrlForCss} from 'chrome://resources/js/icon.js';
 import type {TabInfo} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 
@@ -246,4 +246,158 @@ suite('ComposeboxFaviconGroupTest', () => {
     assertEquals(16, item.clientWidth);
     assertEquals(16, item.clientHeight);
   });
+
+  function captureLoadRequests() {
+    const requests: Array<{
+      tabId: number,
+      onTabLoaded: (url?: string) => void,
+    }> = [];
+    element.addEventListener('wait-for-tab-load', (e: Event) => {
+      requests.push((e as CustomEvent).detail);
+    });
+    return requests;
+  }
+
+  function getFaviconImage(): string {
+    const item = element.shadowRoot.querySelector<HTMLElement>('.favicon-item');
+    assertTrue(!!item);
+    return item.style.getPropertyValue('--favicon-image').trim();
+  }
+
+  test(
+      'Keeps cached favicon during same-origin navigation until reload',
+      async () => {
+        const requests = captureLoadRequests();
+
+        element.tabs = [
+          createTab({tabId: 1, url: 'https://en.wikipedia.org/wiki/Dog'}),
+        ];
+        await element.updateComplete;
+        assertEquals(1, requests.length);
+        assertEquals(1, requests[0]!.tabId);
+
+        const initialFavicon = 'data:image/png;base64,dog';
+        requests[0]!.onTabLoaded(initialFavicon);
+        await element.updateComplete;
+        assertEquals(getUrlForCss(initialFavicon), getFaviconImage());
+
+        // Navigating within the same origin retains the cached favicon until
+        // the new page's favicon resolves, while still requesting a refresh.
+        element.tabs = [
+          createTab({tabId: 1, url: 'https://en.wikipedia.org/wiki/Cat'}),
+        ];
+        await element.updateComplete;
+        assertEquals(2, requests.length);
+        assertEquals(1, requests[1]!.tabId);
+        assertEquals(getUrlForCss(initialFavicon), getFaviconImage());
+
+        const updatedFavicon = 'data:image/png;base64,cat';
+        requests[1]!.onTabLoaded(updatedFavicon);
+        await element.updateComplete;
+        assertEquals(getUrlForCss(updatedFavicon), getFaviconImage());
+
+        // Re-updating tabs with the same loaded URL keeps the cached favicon
+        // without firing a duplicate wait-for-tab-load request.
+        element.tabs = [
+          createTab({tabId: 1, url: 'https://en.wikipedia.org/wiki/Cat'}),
+        ];
+        await element.updateComplete;
+        assertEquals(2, requests.length);
+        assertEquals(getUrlForCss(updatedFavicon), getFaviconImage());
+      });
+
+  test(
+      'Clears cached favicon immediately on cross-origin navigation',
+      async () => {
+        const requests = captureLoadRequests();
+
+        element.tabs = [
+          createTab({tabId: 1, url: 'https://en.wikipedia.org/wiki/Dog'}),
+        ];
+        await element.updateComplete;
+        assertEquals(1, requests.length);
+
+        const initialFavicon = 'data:image/png;base64,dog';
+        requests[0]!.onTabLoaded(initialFavicon);
+        await element.updateComplete;
+        assertEquals(getUrlForCss(initialFavicon), getFaviconImage());
+
+        const nextUrl = 'https://example.com/page';
+        element.tabs = [createTab({tabId: 1, url: nextUrl})];
+        await element.updateComplete;
+        assertEquals(2, requests.length);
+        assertEquals(1, requests[1]!.tabId);
+        assertEquals(getFaviconForPageURL(nextUrl, false), getFaviconImage());
+      });
+
+  test(
+      'Clears cached favicon on non-http(s) or invalid URL navigation',
+      async () => {
+        const requests = captureLoadRequests();
+
+        // Opaque origins serialize to 'null' and must not share favicons.
+        element.tabs = [createTab({tabId: 1, url: 'data:text/html,first'})];
+        await element.updateComplete;
+        assertEquals(1, requests.length);
+        requests[0]!.onTabLoaded('data:image/png;base64,opaque');
+        await element.updateComplete;
+        assertEquals(
+            getUrlForCss('data:image/png;base64,opaque'), getFaviconImage());
+
+        const nextOpaqueUrl = 'data:text/html,second';
+        element.tabs = [createTab({tabId: 1, url: nextOpaqueUrl})];
+        await element.updateComplete;
+        assertEquals(2, requests.length);
+        assertEquals(
+            getFaviconForPageURL(nextOpaqueUrl, false), getFaviconImage());
+
+        // Distinct file: URLs share the 'file://' origin string in Blink and
+        // must not reuse favicons across files.
+        element.tabs = [createTab({tabId: 1, url: 'file:///first.html'})];
+        await element.updateComplete;
+        assertEquals(3, requests.length);
+        requests[2]!.onTabLoaded('data:image/png;base64,localfile');
+        await element.updateComplete;
+        assertEquals(
+            getUrlForCss('data:image/png;base64,localfile'), getFaviconImage());
+
+        const nextFileUrl = 'file:///second.html';
+        element.tabs = [createTab({tabId: 1, url: nextFileUrl})];
+        await element.updateComplete;
+        assertEquals(4, requests.length);
+        assertEquals(
+            getFaviconForPageURL(nextFileUrl, false), getFaviconImage());
+
+        // Invalid URLs must clear the cached favicon without throwing.
+        element.tabs = [createTab({tabId: 1, url: 'https://example.com/a'})];
+        await element.updateComplete;
+        assertEquals(5, requests.length);
+        requests[4]!.onTabLoaded('data:image/png;base64,example');
+        await element.updateComplete;
+        assertEquals(
+            getUrlForCss('data:image/png;base64,example'), getFaviconImage());
+
+        const invalidUrl = 'not-a-valid-url';
+        element.tabs = [createTab({tabId: 1, url: invalidUrl})];
+        await element.updateComplete;
+        assertEquals(6, requests.length);
+        assertEquals(
+            getFaviconForPageURL(invalidUrl, false), getFaviconImage());
+
+        // A blob: URL shares the creator's origin while changing protocol, so
+        // it must not reuse the cached http(s) favicon.
+        element.tabs = [createTab({tabId: 1, url: 'https://example.com/a'})];
+        await element.updateComplete;
+        assertEquals(7, requests.length);
+        requests[6]!.onTabLoaded('data:image/png;base64,example');
+        await element.updateComplete;
+        assertEquals(
+            getUrlForCss('data:image/png;base64,example'), getFaviconImage());
+
+        const blobUrl = 'blob:https://example.com/1234';
+        element.tabs = [createTab({tabId: 1, url: blobUrl})];
+        await element.updateComplete;
+        assertEquals(8, requests.length);
+        assertEquals(getFaviconForPageURL(blobUrl, false), getFaviconImage());
+      });
 });

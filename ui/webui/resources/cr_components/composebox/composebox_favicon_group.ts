@@ -57,20 +57,44 @@ export class ComposeboxFaviconGroupElement extends CrLitElement {
     return typeof url === 'string' ? url : url.url;
   }
 
+  private canReuseCachedFavicon_(cachedUrl: string, targetUrl: string):
+      boolean {
+    if (cachedUrl === targetUrl) {
+      return true;
+    }
+    try {
+      const cached = new URL(cachedUrl);
+      const target = new URL(targetUrl);
+      // Only reuse cached favicons across distinct URLs for http(s) origins;
+      // opaque origins serialize to 'null', and in Blink file: URLs serialize
+      // to 'file://' regardless of path or host.
+      if (cached.protocol !== 'http:' && cached.protocol !== 'https:') {
+        return false;
+      }
+      return cached.protocol === target.protocol &&
+          cached.origin === target.origin;
+    } catch {
+      return false;
+    }
+  }
+
   private onTabsChanged_() {
     this.visibleTabs_ = this.tabs.slice(0, MAX_DISPLAY_COUNT);
     this.remainingCount_ = Math.max(0, this.tabs.length - MAX_DISPLAY_COUNT);
 
-    // Synchronously prune cached favicons when the tab list or a tab's
-    // navigation URL changes so same-tab navigations never display the
-    // previous page's favicon.
+    // Synchronously prune cached favicons for removed tabs and cross-origin
+    // navigations so a tab never displays another site's favicon. Same-origin
+    // navigations retain the cached favicon while the new URL's favicon loads
+    // in the background to avoid a blank frame.
     const nextLoadedFavicons = new Map<number, {url: string, cssUrl: string}>();
     for (const tab of this.visibleTabs_) {
       if (!tab.tabId) {
         continue;
       }
       const existing = this.loadedFavicons_.get(tab.tabId);
-      if (existing && existing.url === this.getTabUrlStr_(tab.url)) {
+      if (existing &&
+          this.canReuseCachedFavicon_(
+              existing.url, this.getTabUrlStr_(tab.url))) {
         nextLoadedFavicons.set(tab.tabId, existing);
       }
     }
@@ -81,9 +105,11 @@ export class ComposeboxFaviconGroupElement extends CrLitElement {
     // 'wait-for-tab-load' prompts the C++ backend to observe the tab and
     // invoke `onTabLoaded` once the favicon finishes loading.
     for (const tab of this.visibleTabs_) {
-      if (tab.tabId && !this.submittedTabIds.has(tab.tabId) &&
-          !this.loadedFavicons_.has(tab.tabId)) {
-        const expectedUrl = this.getTabUrlStr_(tab.url);
+      if (!tab.tabId || this.submittedTabIds.has(tab.tabId)) {
+        continue;
+      }
+      const expectedUrl = this.getTabUrlStr_(tab.url);
+      if (this.loadedFavicons_.get(tab.tabId)?.url !== expectedUrl) {
         this.fire('wait-for-tab-load', {
           tabId: tab.tabId,
           onTabLoaded: (faviconDataUrl?: string) => {
@@ -127,7 +153,9 @@ export class ComposeboxFaviconGroupElement extends CrLitElement {
       const cached = tabObj.tabId && !isSubmitted ?
           this.loadedFavicons_.get(tabObj.tabId) :
           undefined;
-      return (cached && cached.url === urlStr ? cached.cssUrl : undefined) ||
+      return (cached && this.canReuseCachedFavicon_(cached.url, urlStr) ?
+                  cached.cssUrl :
+                  undefined) ||
           getFaviconForPageURL(urlStr, false);
     }
     return getFaviconForPageURL(tab, false);
