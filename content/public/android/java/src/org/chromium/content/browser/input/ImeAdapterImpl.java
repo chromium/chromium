@@ -378,11 +378,6 @@ public class ImeAdapterImpl
     }
 
     @Override
-    public @Nullable InputConnection getActiveInputConnection() {
-        return mInputConnection;
-    }
-
-    @Override
     public @Nullable InputConnection onCreateInputConnection(EditorInfo outAttrs) {
         boolean allowKeyboardLearning = mWebContents != null && !mWebContents.isIncognito();
         InputConnection inputConnection = onCreateInputConnection(outAttrs, allowKeyboardLearning);

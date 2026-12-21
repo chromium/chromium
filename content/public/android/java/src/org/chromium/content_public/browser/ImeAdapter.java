@@ -45,13 +45,6 @@ public interface ImeAdapter {
     }
 
     /**
-     * @return the active {@link InputConnection} that the IME uses to communicate updates to its
-     * clients.
-     */
-    @Nullable
-    InputConnection getActiveInputConnection();
-
-    /**
      * Add {@link ImeEventObserver} object to {@link ImeAdapter}.
      *
      * @param observer imeEventObserver instance to add.
