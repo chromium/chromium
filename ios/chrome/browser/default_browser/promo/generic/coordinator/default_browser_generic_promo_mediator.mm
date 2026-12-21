@@ -16,17 +16,13 @@
 @implementation DefaultBrowserGenericPromoMediator {
   // Promos Manager used to report the dismissal of the promo.
   raw_ptr<PromosManager> _promosManager;
-  // Whether this promo was triggered as a Remind Me Later follow-up.
-  BOOL _fromRemindMeLater;
 }
 
-- (instancetype)initWithPromosManager:(PromosManager*)promosManager
-                    fromRemindMeLater:(BOOL)fromRemindMeLater {
+- (instancetype)initWithPromosManager:(PromosManager*)promosManager {
   self = [super init];
   if (self) {
     CHECK(promosManager);
     _promosManager = promosManager;
-    _fromRemindMeLater = fromRemindMeLater;
   }
   return self;
 }
@@ -35,18 +31,13 @@
 
 - (void)disconnect {
   if (_promosManager) {
-    // `DefaultBrowser` and `DefaultBrowserOffCycle` both display this promo
-    // when it is not shown from Remind Me Later. The dismissal is only reported
-    // if the matching promo is still the current one, as a newer promo (e.g. an
-    // incoming `DefaultBrowserRemindMeLater`) may have replaced it.
+    // `DefaultBrowser` and `DefaultBrowserOffCycle` both display this promo.
+    // The dismissal is only reported if the matching promo is still the current
+    // one, as a newer promo may have replaced it.
     std::optional<promos_manager::Promo> currentPromo =
         _promosManager->CurrentPromo();
-    BOOL matchesCurrentPromo =
-        _fromRemindMeLater
-            ? currentPromo == promos_manager::Promo::DefaultBrowserRemindMeLater
-            : (currentPromo == promos_manager::Promo::DefaultBrowser ||
-               currentPromo == promos_manager::Promo::DefaultBrowserOffCycle);
-    if (matchesCurrentPromo) {
+    if (currentPromo == promos_manager::Promo::DefaultBrowser ||
+        currentPromo == promos_manager::Promo::DefaultBrowserOffCycle) {
       _promosManager->PromoWasDismissed();
     }
     _promosManager = nullptr;

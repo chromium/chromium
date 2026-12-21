@@ -134,7 +134,7 @@ constexpr CGFloat kMagicStackCornerRadius = 24.0;
   [self addPromoRowWithType:kItemTypeGenericVideo
                       title:@"Generic Video Promo"
                    subtitle:@"Fullscreen animated instructions promo (shared "
-                            @"by Standard, Off-Cycle, and Remind Me Later)"
+                            @"by Standard and Off-Cycle)"
                   toSection:kSectionIdentifierFullscreen];
 
   [self addPromoRowWithType:kItemTypeTailoredAllTabs
@@ -268,7 +268,7 @@ constexpr CGFloat kMagicStackCornerRadius = 24.0;
                                      init]];
       return;
     case kItemTypeGenericVideo:
-      [self presentDefaultBrowserPromoWithRemindMeLater:YES];
+      [self presentDefaultBrowserPromo];
       return;
     case kItemTypeTailoredAllTabs:
       [self presentViewProviderPromo:[[AllTabsDefaultBrowserPromoViewProvider

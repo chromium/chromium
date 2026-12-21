@@ -4,19 +4,15 @@
 
 #import "ios/chrome/browser/default_browser/promo/generic/coordinator/default_browser_generic_promo_coordinator.h"
 
-#import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/user_metrics.h"
+#import "base/notreached.h"
 #import "base/time/time.h"
-#import "components/feature_engagement/public/event_constants.h"
-#import "components/feature_engagement/public/tracker.h"
 #import "ios/chrome/browser/default_browser/model/features.h"
 #import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/default_browser/promo/generic/coordinator/default_browser_generic_promo_mediator.h"
 #import "ios/chrome/browser/default_browser/promo/generic/public/default_browser_generic_promo_commands.h"
 #import "ios/chrome/browser/default_browser/promo/ui/default_browser_instructions_view_controller.h"
-#import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
-#import "ios/chrome/browser/promos_manager/model/promos_manager.h"
 #import "ios/chrome/browser/promos_manager/model/promos_manager_factory.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
@@ -38,8 +34,6 @@ using base::UserMetricsAction;
   DefaultBrowserInstructionsViewController* _viewController;
   // Default browser promo command handler.
   id<DefaultBrowserGenericPromoCommands> _defaultBrowserPromoHandler;
-  // Feature engagement tracker reference.
-  raw_ptr<feature_engagement::Tracker> _tracker;
 }
 
 #pragma mark - ChromeCoordinator
@@ -48,11 +42,8 @@ using base::UserMetricsAction;
   [super start];
   [self recordVideoDefaultBrowserPromoShown];
 
-  ProfileIOS* profile = self.profile;
-  _tracker = feature_engagement::TrackerFactory::GetForProfile(profile);
   self.mediator = [[DefaultBrowserGenericPromoMediator alloc]
-      initWithPromosManager:PromosManagerFactory::GetForProfile(profile)
-          fromRemindMeLater:self.promoWasFromRemindMeLater];
+      initWithPromosManager:PromosManagerFactory::GetForProfile(self.profile)];
 
   [self showPromo];
 }
@@ -63,7 +54,6 @@ using base::UserMetricsAction;
   [self.baseViewController dismissViewControllerAnimated:YES completion:nil];
   _viewController = nil;
   self.mediator = nil;
-  _tracker = nullptr;
 
   [super stop];
 }
@@ -106,23 +96,7 @@ using base::UserMetricsAction;
 }
 
 - (void)didTapTertiaryActionButton {
-  RecordDefaultBrowserPromoLastAction(
-      IOSDefaultBrowserPromoAction::kRemindMeLater);
-  base::UmaHistogramEnumeration(
-      "IOS.DefaultBrowserVideoPromo.Fullscreen",
-      IOSDefaultBrowserVideoPromoAction::kTertiaryActionTapped);
-  RecordAction(UserMetricsAction(
-      "IOS.DefaultBrowserVideoPromo.Fullscreen.RemindMeLater"));
-  if (_tracker) {
-    _tracker->NotifyEvent(
-        feature_engagement::events::kDefaultBrowserPromoRemindMeLater);
-  }
-  PromosManager* promosManager =
-      PromosManagerFactory::GetForProfile(self.profile);
-  promosManager->RegisterPromoForSingleDisplay(
-      promos_manager::Promo::DefaultBrowserRemindMeLater);
-
-  [_handler hidePromo];
+  NOTREACHED();
 }
 
 - (void)didDismissButtonStackViewController {
@@ -155,13 +129,8 @@ using base::UserMetricsAction;
 #pragma mark - Private
 
 - (void)showPromo {
-  BOOL hasRemindMeLater =
-      base::FeatureList::IsEnabled(
-          feature_engagement::kIPHiOSPromoDefaultBrowserReminderFeature) &&
-      !_promoWasFromRemindMeLater;
   _viewController = [[DefaultBrowserInstructionsViewController alloc]
       initWithDismissButton:YES
-           hasRemindMeLater:hasRemindMeLater
                    hasSteps:NO
                   titleText:nil];
   _viewController.actionDelegate = self;

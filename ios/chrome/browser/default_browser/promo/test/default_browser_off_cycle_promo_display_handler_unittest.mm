@@ -40,9 +40,6 @@
   self.showDefaultBrowserPromoCalled = YES;
 }
 
-- (void)showDefaultBrowserPromoAfterRemindMeLater {
-}
-
 - (void)showOmniboxPositionChoicePromo {
 }
 

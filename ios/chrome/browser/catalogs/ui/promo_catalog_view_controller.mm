@@ -81,11 +81,10 @@
   [self presentViewController:alert animated:YES completion:nil];
 }
 
-- (void)presentDefaultBrowserPromoWithRemindMeLater:(BOOL)hasRemindMeLater {
+- (void)presentDefaultBrowserPromo {
   DefaultBrowserInstructionsViewController* viewController =
       [[DefaultBrowserInstructionsViewController alloc]
           initWithDismissButton:YES
-               hasRemindMeLater:hasRemindMeLater
                        hasSteps:NO
                       titleText:nil];
   viewController.actionDelegate = self;

@@ -9,9 +9,6 @@
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/metrics/user_action_tester.h"
-#import "base/test/scoped_feature_list.h"
-#import "components/feature_engagement/public/event_constants.h"
-#import "components/feature_engagement/public/feature_constants.h"
 #import "components/feature_engagement/test/mock_tracker.h"
 #import "ios/chrome/browser/default_browser/model/features.h"
 #import "ios/chrome/browser/default_browser/model/utils.h"
@@ -132,8 +129,8 @@ class DefaultBrowserGenericPromoCoordinatorTest : public PlatformTest {
 
 #pragma mark - Tests.
 
-// Tests that the promo is presented without the "Remind me later" button by
-// default, and that its impression is recorded.
+// Tests that the promo is presented with its primary and secondary buttons and
+// without a tertiary button, and that its impression is recorded.
 TEST_F(DefaultBrowserGenericPromoCoordinatorTest, TestImpression) {
   base::UserActionTester user_action_tester;
   base::HistogramTester histogram_tester;
@@ -224,45 +221,6 @@ TEST_F(DefaultBrowserGenericPromoCoordinatorTest, TestSecondaryAction) {
       IOSDefaultBrowserVideoPromoAction::kSecondaryActionTapped, 1);
 }
 
-// Tests that the proper metrics, FET events, and Promos Manager registration
-// happen when tapping "Remind me later".
-TEST_F(DefaultBrowserGenericPromoCoordinatorTest, TestRemindMeLater) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {feature_engagement::kIPHiOSPromoDefaultBrowserReminderFeature}, {});
-  base::UserActionTester user_action_tester;
-  base::HistogramTester histogram_tester;
-
-  EXPECT_NSEQ(nil, view_controller_.presentedViewController);
-
-  coordinator_.promoWasFromRemindMeLater = NO;
-  DefaultBrowserInstructionsViewController* promo = StartAndGetPromo();
-  ASSERT_NSNE(nil, promo);
-  EXPECT_EQ(1, user_action_tester.GetActionCount(
-                   "IOS.DefaultBrowserVideoPromo.Appear"));
-
-  // Prepare to tap tertiary action.
-  EXPECT_CALL(
-      *mock_tracker_,
-      NotifyEvent(
-          feature_engagement::events::kDefaultBrowserPromoRemindMeLater));
-  EXPECT_CALL(*mock_promos_manager_,
-              RegisterPromoForSingleDisplay(
-                  promos_manager::Promo::DefaultBrowserRemindMeLater));
-  OCMExpect([default_browser_generic_promo_handler_ hidePromo]);
-
-  TapButton(promo, kButtonStackTertiaryActionAccessibilityIdentifier);
-
-  EXPECT_OCMOCK_VERIFY((id)default_browser_generic_promo_handler_);
-  EXPECT_EQ(IOSDefaultBrowserPromoAction::kRemindMeLater,
-            DefaultBrowserPromoLastAction());
-  EXPECT_EQ(1, user_action_tester.GetActionCount(
-                   "IOS.DefaultBrowserVideoPromo.Fullscreen.RemindMeLater"));
-  histogram_tester.ExpectUniqueSample(
-      "IOS.DefaultBrowserVideoPromo.Fullscreen",
-      IOSDefaultBrowserVideoPromoAction::kTertiaryActionTapped, 1);
-}
-
 // Tests that swiping the promo down does not stop the coordinator prematurely
 // in `-didDismissButtonStackViewController` and records swipe-down metrics in
 // `-presentationControllerDidDismiss:`.
@@ -292,31 +250,6 @@ TEST_F(DefaultBrowserGenericPromoCoordinatorTest, TestSwipeDown) {
   histogram_tester.ExpectUniqueSample(
       "IOS.DefaultBrowserVideoPromo.Fullscreen",
       IOSDefaultBrowserVideoPromoAction::kSwipeDown, 1);
-}
-
-// Tests that the promo shown from a reminder cannot be postponed again, and
-// that stopping it notifies the Promos Manager without directly dismissing the
-// FET feature (which the Promos Manager handles).
-TEST_F(DefaultBrowserGenericPromoCoordinatorTest, TestShownFromRemindMeLater) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {feature_engagement::kIPHiOSPromoDefaultBrowserReminderFeature}, {});
-  coordinator_.promoWasFromRemindMeLater = YES;
-
-  DefaultBrowserInstructionsViewController* promo = StartAndGetPromo();
-  ASSERT_NSNE(nil, promo);
-  EXPECT_FALSE(IsButtonVisible(
-      promo, kButtonStackTertiaryActionAccessibilityIdentifier));
-
-  EXPECT_CALL(*mock_tracker_, Dismissed(testing::_)).Times(0);
-  ON_CALL(*mock_promos_manager_, CurrentPromo())
-      .WillByDefault(
-          testing::Return(promos_manager::Promo::DefaultBrowserRemindMeLater));
-  EXPECT_CALL(*mock_promos_manager_, PromoWasDismissed());
-  [coordinator_ stop];
-  coordinator_ = nil;
-  testing::Mock::VerifyAndClearExpectations(mock_promos_manager_);
-  testing::Mock::VerifyAndClearExpectations(mock_tracker_);
 }
 
 // Tests that the promo shown from the off-cycle trigger gives the Default Apps

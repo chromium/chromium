@@ -130,7 +130,6 @@ const char kDefaultBrowserSettingsPageUsageHistogram[] =
   _instructionsViewController =
       [[DefaultBrowserInstructionsViewController alloc]
           initWithDismissButton:NO
-               hasRemindMeLater:NO
                        hasSteps:YES
                       titleText:nil];
   _instructionsViewController.actionDelegate = self;

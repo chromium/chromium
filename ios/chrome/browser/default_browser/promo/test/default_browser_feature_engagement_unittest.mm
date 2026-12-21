@@ -57,40 +57,6 @@ class DefaultBrowserFeatureEngagementTest : public PlatformTest {
   base::RunLoop run_loop_;
 };
 
-// Tests that the Remind Me Later promo only triggers after the corresponding
-// event has been fired.
-TEST_F(DefaultBrowserFeatureEngagementTest, TestRemindMeLater) {
-  feature_engagement::test::ScopedIphFeatureList list;
-  list.InitAndEnableFeatures(
-      {feature_engagement::kIPHiOSPromoDefaultBrowserReminderFeature});
-  std::unique_ptr<feature_engagement::Tracker> tracker = CreateAndInitTracker();
-  // At first, the user has not chosen to be reminded later, so it should not
-  // trigger.
-  EXPECT_FALSE(tracker->ShouldTriggerHelpUI(
-      feature_engagement::kIPHiOSPromoDefaultBrowserReminderFeature));
-
-  // The user taps remind me later.
-  tracker->NotifyEvent(
-      feature_engagement::events::kDefaultBrowserPromoRemindMeLater);
-
-  // The reminder should still not trigger, as not enough time has passed since
-  // the user saw it first.
-  EXPECT_FALSE(tracker->ShouldTriggerHelpUI(
-      feature_engagement::kIPHiOSPromoDefaultBrowserReminderFeature));
-
-  // After a day, the reminder should trigger.
-  test_clock_.Advance(base::Days(1));
-  EXPECT_TRUE(tracker->ShouldTriggerHelpUI(
-      feature_engagement::kIPHiOSPromoDefaultBrowserReminderFeature));
-  tracker->Dismissed(
-      feature_engagement::kIPHiOSPromoDefaultBrowserReminderFeature);
-
-  // After another day, the reminder should not trigger again
-  test_clock_.Advance(base::Days(1));
-  EXPECT_FALSE(tracker->ShouldTriggerHelpUI(
-      feature_engagement::kIPHiOSPromoDefaultBrowserReminderFeature));
-}
-
 // Basic test for the generic default browser promo.
 TEST_F(DefaultBrowserFeatureEngagementTest, DefaultBrowserBasicTest) {
   std::unique_ptr<feature_engagement::Tracker> tracker = CreateAndInitTracker();

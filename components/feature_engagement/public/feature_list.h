@@ -313,8 +313,6 @@ DEFINE_VARIATION_PARAM(kIPHiOSPromoPostRestoreFeature,
                        "IPH_iOSPromoPostRestore");
 DEFINE_VARIATION_PARAM(kIPHiOSPromoCredentialProviderExtensionFeature,
                        "IPH_iOSPromoCredentialProviderExtension");
-DEFINE_VARIATION_PARAM(kIPHiOSPromoDefaultBrowserReminderFeature,
-                       "IPH_iOSPromoDefaultBrowserReminder");
 DEFINE_VARIATION_PARAM(kIPHiOSPromoNonModalSigninPasswordFeature,
                        "IPH_iOSPromoNonModalSigninPassword");
 DEFINE_VARIATION_PARAM(kIPHiOSPromoNonModalSigninBookmarkFeature,

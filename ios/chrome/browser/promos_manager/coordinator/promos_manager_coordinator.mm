@@ -30,7 +30,6 @@
 #import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/default_browser/promo/model/default_browser_off_cycle_promo_display_handler.h"
 #import "ios/chrome/browser/default_browser/promo/model/default_browser_promo_display_handler.h"
-#import "ios/chrome/browser/default_browser/promo/model/default_browser_remind_me_later_promo_display_handler.h"
 #import "ios/chrome/browser/default_browser/promo/post_default_abandonment/public/features.h"
 #import "ios/chrome/browser/default_browser/promo/post_default_abandonment/ui/post_default_abandonment_promo_provider.h"
 #import "ios/chrome/browser/default_browser/promo/post_restore/coordinator/post_restore_default_browser_promo_provider.h"
@@ -588,9 +587,6 @@
   // Default browser promo handler.
   _displayHandlerPromos[promos_manager::Promo::DefaultBrowser] =
       [[DefaultBrowserPromoDisplayHandler alloc]
-          initWithPromosManagerHandler:promosManagerHandler];
-  _displayHandlerPromos[promos_manager::Promo::DefaultBrowserRemindMeLater] =
-      [[DefaultBrowserRemindMeLaterPromoDisplayHandler alloc]
           initWithPromosManagerHandler:promosManagerHandler];
   if (IsDefaultBrowserOffCyclePromoEnabled()) {
     _displayHandlerPromos[promos_manager::Promo::DefaultBrowserOffCycle] =

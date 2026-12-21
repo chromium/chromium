@@ -44,9 +44,8 @@
 // blocks so previewing does not invoke production promo side effects.
 - (void)presentAlertProviderPromo:(id<StandardPromoAlertProvider>)alertProvider;
 
-// Presents `DefaultBrowserInstructionsViewController` over `self` configured
-// with `hasRemindMeLater`.
-- (void)presentDefaultBrowserPromoWithRemindMeLater:(BOOL)hasRemindMeLater;
+// Presents `DefaultBrowserInstructionsViewController` over `self`.
+- (void)presentDefaultBrowserPromo;
 
 // Dismisses the currently presented promo preview, if any.
 - (void)dismissPresentedPromo;

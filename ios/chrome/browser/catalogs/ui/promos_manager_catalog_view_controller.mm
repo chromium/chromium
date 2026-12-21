@@ -66,7 +66,6 @@ enum ItemType {
   kItemTypeCredentialProviderExtension,
   kItemTypeDefaultBrowser,
   kItemTypeDefaultBrowserOffCycle,
-  kItemTypeDefaultBrowserRemindMeLater,
   kItemTypeEphemeralTheme,
   kItemTypeFullscreenSignin,
   kItemTypeHomeBackgroundCustomization,
@@ -155,12 +154,6 @@ constexpr char kPreviewGaiaId[] = "preview_gaia";
                        promo:promos_manager::Promo::DefaultBrowserOffCycle
                     subtitle:@"Shows off-cycle fullscreen Default Browser promo"
                    toSection:kSectionIdentifierFullscreen];
-
-  [self
-      addPromoItemWithType:kItemTypeDefaultBrowserRemindMeLater
-                     promo:promos_manager::Promo::DefaultBrowserRemindMeLater
-                  subtitle:@"Shows Default Browser promo from reminder trigger"
-                 toSection:kSectionIdentifierFullscreen];
 
   [self addPromoItemWithType:kItemTypeEphemeralTheme
                        promo:promos_manager::Promo::EphemeralTheme
@@ -342,10 +335,7 @@ constexpr char kPreviewGaiaId[] = "preview_gaia";
       return;
     case promos_manager::Promo::DefaultBrowser:
     case promos_manager::Promo::DefaultBrowserOffCycle:
-      [self presentDefaultBrowserPromoWithRemindMeLater:YES];
-      return;
-    case promos_manager::Promo::DefaultBrowserRemindMeLater:
-      [self presentDefaultBrowserPromoWithRemindMeLater:NO];
+      [self presentDefaultBrowserPromo];
       return;
     case promos_manager::Promo::EphemeralTheme:
     case promos_manager::Promo::HomeBackgroundCustomization:

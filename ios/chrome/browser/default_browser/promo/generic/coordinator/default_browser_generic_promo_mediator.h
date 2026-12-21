@@ -12,10 +12,8 @@ class PromosManager;
 // The mediator for the generic default browser promo.
 @interface DefaultBrowserGenericPromoMediator : NSObject
 
-// Designated initializer. `fromRemindMeLater` indicates whether the promo was
-// triggered as a Remind Me Later follow-up.
+// Designated initializer.
 - (instancetype)initWithPromosManager:(PromosManager*)promosManager
-                    fromRemindMeLater:(BOOL)fromRemindMeLater
     NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)init NS_UNAVAILABLE;

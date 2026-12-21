@@ -25,9 +25,6 @@
 // Display default browser promo.
 - (void)showDefaultBrowserPromo;
 
-// Shows the default browser promo after the user tapped Remind Me Later.
-- (void)showDefaultBrowserPromoAfterRemindMeLater;
-
 // Shows the fullscreen sign-in promo.
 - (void)showFullscreenSigninPromo;
 

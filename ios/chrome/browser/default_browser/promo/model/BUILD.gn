@@ -8,8 +8,6 @@ source_set("promo_handler") {
     "default_browser_off_cycle_promo_display_handler.mm",
     "default_browser_promo_display_handler.h",
     "default_browser_promo_display_handler.mm",
-    "default_browser_remind_me_later_promo_display_handler.h",
-    "default_browser_remind_me_later_promo_display_handler.mm",
   ]
   deps = [
     "//base",

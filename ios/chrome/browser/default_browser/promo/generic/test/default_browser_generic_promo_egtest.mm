@@ -4,7 +4,6 @@
 
 #import <string>
 
-#import "components/feature_engagement/public/feature_constants.h"
 #import "ios/chrome/browser/metrics/model/metrics_app_interface.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/grit/ios_branded_strings.h"
@@ -12,7 +11,6 @@
 #import "ios/chrome/test/earl_grey/chrome_matchers.h"
 #import "ios/chrome/test/earl_grey/chrome_test_case.h"
 #import "ios/testing/earl_grey/app_launch_configuration.h"
-#import "ios/testing/earl_grey/app_launch_manager.h"
 #import "ios/testing/earl_grey/earl_grey_test.h"
 #import "ui/base/l10n/l10n_util.h"
 
@@ -35,7 +33,6 @@ NSString* const kPromoActionHistogram =
     @"IOS.DefaultBrowserVideoPromo.Fullscreen";
 const int kSecondaryActionBucket = 1;
 const int kSwipeDownBucket = 2;
-const int kTertiaryActionBucket = 3;
 
 // Returns a matcher for the promo title.
 id<GREYMatcher> PromoTitle() {
@@ -54,9 +51,8 @@ id<GREYMatcher> PromoSubtitle() {
   return grey_text(l10n_util::GetNSString(subtitle_id));
 }
 
-// Checks that the promo is displayed, with or without its "Remind me later"
-// button.
-void VerifyPromoDisplayedWithRemindMeLater(BOOL has_remind_me_later) {
+// Checks that the promo is displayed without a tertiary button.
+void VerifyPromoDisplayed() {
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:PromoTitle()];
   [[EarlGrey selectElementWithMatcher:PromoSubtitle()]
       assertWithMatcher:grey_sufficientlyVisible()];
@@ -65,8 +61,7 @@ void VerifyPromoDisplayedWithRemindMeLater(BOOL has_remind_me_later) {
   [[EarlGrey selectElementWithMatcher:ButtonStackSecondaryButton()]
       assertWithMatcher:grey_sufficientlyVisible()];
   [[EarlGrey selectElementWithMatcher:ButtonStackTertiaryButton()]
-      assertWithMatcher:has_remind_me_later ? grey_sufficientlyVisible()
-                                            : grey_notVisible()];
+      assertWithMatcher:grey_notVisible()];
 }
 
 // Checks that the promo was dismissed and that `bucket` is the only action
@@ -100,10 +95,6 @@ void VerifyPromoDismissedWithActionBucket(int bucket) {
   config.relaunch_policy = ForceRelaunchByCleanShutdown;
   config.additional_args.push_back("-NextPromoForDisplayOverride");
   config.additional_args.push_back(kDefaultBrowserPromoName);
-  if ([self isRunningTest:@selector(testRemindMeLater)]) {
-    config.features_enabled.push_back(
-        feature_engagement::kIPHiOSPromoDefaultBrowserReminderFeature);
-  }
   return config;
 }
 
@@ -127,7 +118,7 @@ void VerifyPromoDismissedWithActionBucket(int bucket) {
 
 // Tests that the promo is displayed and dismissed with its secondary action.
 - (void)testDismissWithSecondaryAction {
-  VerifyPromoDisplayedWithRemindMeLater(/*has_remind_me_later=*/NO);
+  VerifyPromoDisplayed();
 
   [[EarlGrey selectElementWithMatcher:ButtonStackSecondaryButton()]
       performAction:grey_tap()];
@@ -137,48 +128,12 @@ void VerifyPromoDismissedWithActionBucket(int bucket) {
 
 // Tests that the promo is dismissed when swiped down.
 - (void)testDismissBySwipingDown {
-  VerifyPromoDisplayedWithRemindMeLater(/*has_remind_me_later=*/NO);
+  VerifyPromoDisplayed();
 
   [[EarlGrey selectElementWithMatcher:PromoTitle()]
       performAction:grey_swipeFastInDirection(kGREYDirectionDown)];
 
   VerifyPromoDismissedWithActionBucket(kSwipeDownBucket);
-}
-
-// Tests that the promo can be postponed with "Remind me later", and that the
-// registered reminder promo is displayed on the next launch without offering
-// to postpone it again.
-- (void)testRemindMeLater {
-  VerifyPromoDisplayedWithRemindMeLater(/*has_remind_me_later=*/YES);
-
-  [[EarlGrey selectElementWithMatcher:ButtonStackTertiaryButton()]
-      performAction:grey_tap()];
-
-  VerifyPromoDismissedWithActionBucket(kTertiaryActionBucket);
-
-  // Clear the forced promo override and relaunch with the reminder IPH enabled
-  // so the Promos Manager displays the registered reminder promo.
-  [ChromeEarlGrey
-      removeUserDefaultsObjectForKey:kNextPromoForDisplayOverrideKey];
-  chrome_test_util::GREYAssertErrorNil(
-      [MetricsAppInterface releaseHistogramTester]);
-
-  AppLaunchConfiguration config = [super appConfigurationForTestCase];
-  config.relaunch_policy = ForceRelaunchByCleanShutdown;
-  config.features_enabled.push_back(
-      feature_engagement::kIPHiOSPromoDefaultBrowserReminderFeature);
-  config.iph_feature_enabled =
-      feature_engagement::kIPHiOSPromoDefaultBrowserReminderFeature.name;
-  [[AppLaunchManager sharedManager] ensureAppLaunchedWithConfiguration:config];
-  chrome_test_util::GREYAssertErrorNil(
-      [MetricsAppInterface setupHistogramTester]);
-
-  VerifyPromoDisplayedWithRemindMeLater(/*has_remind_me_later=*/NO);
-
-  [[EarlGrey selectElementWithMatcher:ButtonStackSecondaryButton()]
-      performAction:grey_tap()];
-
-  VerifyPromoDismissedWithActionBucket(kSecondaryActionBucket);
 }
 
 @end

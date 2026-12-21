@@ -575,7 +575,7 @@ chromium-metrics-reviews@google.com.
 <enum name="IOSDefaultBrowserFullscreenPromoAction">
   <int value="0" label="Action Button"/>
   <int value="1" label="Cancel"/>
-  <int value="2" label="Remind Me Later"/>
+  <int value="2" label="(Obsolete) Remind Me Later"/>
   <int value="3" label="Dismiss"/>
 </enum>
 
@@ -659,7 +659,7 @@ chromium-metrics-reviews@google.com.
   <int value="0" label="Primary Action Button"/>
   <int value="1" label="Secondary Action Button"/>
   <int value="2" label="Swipe Down"/>
-  <int value="3" label="Tertiary Action Button"/>
+  <int value="3" label="(Obsolete) Tertiary Action Button"/>
 </enum>
 
 <!-- LINT.IfChange(IOSDefaultBrowserVideoPromoOpportunity) -->
@@ -2036,7 +2036,7 @@ chromium-metrics-reviews@google.com.
   <int value="6" label="What's New"/>
   <int value="7" label="Choice Promo"/>
   <int value="8" label="Post Restore Default Browser (Alert)"/>
-  <int value="9" label="Default Browser Remind Me Later"/>
+  <int value="9" label="(Obsolete) Default Browser Remind Me Later"/>
   <int value="10" label="Omnibox Position"/>
   <int value="11" label="Docking Promo"/>
   <int value="12" label="Docking Promo (Remind Me Later)"/>

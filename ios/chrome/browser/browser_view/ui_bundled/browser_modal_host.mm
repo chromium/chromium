@@ -2314,33 +2314,6 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
   [_defaultBrowserGenericPromoCoordinator start];
 }
 
-- (void)showDefaultBrowserPromoAfterRemindMeLater {
-  if (_defaultBrowserGenericPromoCoordinator) {
-    // Stop the existing default browser promo coordinator before starting a
-    // new one to ensure the promo is displayed with the correct configuration.
-    [_defaultBrowserGenericPromoCoordinator stop];
-    _defaultBrowserGenericPromoCoordinator = nil;
-  }
-
-  // The reminder was scheduled when Chrome was not the default browser. If the
-  // user has set it since, skip the promo, and tell the promo manager that it
-  // is done so that it does not keep blocking other promos.
-  if (IsChromeLikelyDefaultBrowser()) {
-    [self reportPromoDismissed:promos_manager::Promo::
-                                   DefaultBrowserRemindMeLater];
-    return;
-  }
-
-  _defaultBrowserGenericPromoCoordinator =
-      [[DefaultBrowserGenericPromoCoordinator alloc]
-          initWithBaseViewController:_baseViewController
-                             browser:_browser];
-  // TODO(crbug.com/557067296): Do not pass self as handler here.
-  _defaultBrowserGenericPromoCoordinator.handler = self;
-  _defaultBrowserGenericPromoCoordinator.promoWasFromRemindMeLater = YES;
-  [_defaultBrowserGenericPromoCoordinator start];
-}
-
 - (void)showFullscreenSigninPromo {
   __weak __typeof(self) weakSelf = self;
   [HandlerForProtocol(self.dispatcher, SceneSignInCommands)

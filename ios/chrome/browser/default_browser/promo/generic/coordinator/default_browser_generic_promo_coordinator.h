@@ -16,9 +16,6 @@
 // Handler for all actions of this coordinator.
 @property(nonatomic, weak) id<DefaultBrowserGenericPromoCommands> handler;
 
-// Whether or not the current showing came from a past Remind Me Later.
-@property(nonatomic, assign) BOOL promoWasFromRemindMeLater;
-
 // Whether or not this showing is from the off-cycle promo. If so, the promo
 // will use the Default Apps iOS Settings page, if available (iOS 18.3+).
 @property(nonatomic, assign) BOOL promoWasFromOffCycleTrigger;

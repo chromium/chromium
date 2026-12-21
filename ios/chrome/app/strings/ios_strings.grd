@@ -2613,9 +2613,6 @@ To continue from your computer, switch to <ph name="OTHER_EMAIL">$2<ex>john.doe@
       <message name="IDS_IOS_DEFAULT_BROWSER_PROMO_SECONDARY_BUTTON_TEXT" desc="Text of secondary button that will dismiss the default browser modal promo UI [iOS only]">
         No thanks
       </message>
-      <message name="IDS_IOS_DEFAULT_BROWSER_PROMO_TERTIARY_BUTTON_TEXT" desc="Text of button that will snooze/remind the user later about the default browser promo [iOS only]">
-        Remind me later
-      </message>
       <message name="IDS_IOS_DEFAULT_BROWSER_TAILORED_ALL_TABS_TITLE" desc="Text of title for 'All your tabs' tailored default browser promo [iOS only]">
         All your tabs in one browser
       </message>

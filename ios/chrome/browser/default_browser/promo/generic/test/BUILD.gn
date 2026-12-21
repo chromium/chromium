@@ -50,7 +50,6 @@ source_set("eg2_tests") {
   testonly = true
   sources = [ "default_browser_generic_promo_egtest.mm" ]
   deps = [
-    "//components/feature_engagement/public:feature_constants",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/metrics/model:eg_test_support+eg2",
     "//ios/chrome/browser/shared/model/prefs:pref_names",

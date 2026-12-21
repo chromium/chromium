@@ -15,10 +15,9 @@ namespace {
 // Test fixture for `DefaultBrowserGenericPromoMediator`.
 class DefaultBrowserGenericPromoMediatorTest : public PlatformTest {
  protected:
-  DefaultBrowserGenericPromoMediator* CreateMediator(BOOL fromRemindMeLater) {
+  DefaultBrowserGenericPromoMediator* CreateMediator() {
     return [[DefaultBrowserGenericPromoMediator alloc]
-        initWithPromosManager:&mock_promos_manager_
-            fromRemindMeLater:fromRemindMeLater];
+        initWithPromosManager:&mock_promos_manager_];
   }
 
   testing::StrictMock<MockPromosManager> mock_promos_manager_;
@@ -27,7 +26,7 @@ class DefaultBrowserGenericPromoMediatorTest : public PlatformTest {
 // Tests that disconnecting the mediator reports the dismissal of the generic
 // default browser promo to the Promos Manager, only once.
 TEST_F(DefaultBrowserGenericPromoMediatorTest, DisconnectReportsDismissalOnce) {
-  DefaultBrowserGenericPromoMediator* mediator = CreateMediator(NO);
+  DefaultBrowserGenericPromoMediator* mediator = CreateMediator();
   EXPECT_CALL(mock_promos_manager_, CurrentPromo())
       .WillOnce(testing::Return(promos_manager::Promo::DefaultBrowser));
   EXPECT_CALL(mock_promos_manager_, PromoWasDismissed()).Times(1);
@@ -36,11 +35,11 @@ TEST_F(DefaultBrowserGenericPromoMediatorTest, DisconnectReportsDismissalOnce) {
   [mediator disconnect];
 }
 
-// Tests that disconnecting a generic mediator also dismisses an off-cycle
-// default browser promo.
+// Tests that disconnecting the mediator also dismisses an off-cycle default
+// browser promo.
 TEST_F(DefaultBrowserGenericPromoMediatorTest,
        DisconnectReportsOffCycleDismissal) {
-  DefaultBrowserGenericPromoMediator* mediator = CreateMediator(NO);
+  DefaultBrowserGenericPromoMediator* mediator = CreateMediator();
   EXPECT_CALL(mock_promos_manager_, CurrentPromo())
       .WillOnce(testing::Return(promos_manager::Promo::DefaultBrowserOffCycle));
   EXPECT_CALL(mock_promos_manager_, PromoWasDismissed()).Times(1);
@@ -48,35 +47,15 @@ TEST_F(DefaultBrowserGenericPromoMediatorTest,
   [mediator disconnect];
 }
 
-// Tests that disconnecting a generic mediator does not dismiss an incoming
-// Remind Me Later promo.
+// Tests that disconnecting the mediator does not dismiss an unrelated promo.
 TEST_F(DefaultBrowserGenericPromoMediatorTest,
-       GenericMediatorDoesNotDismissRemindMeLaterPromo) {
-  DefaultBrowserGenericPromoMediator* mediator = CreateMediator(NO);
-  EXPECT_CALL(mock_promos_manager_, CurrentPromo())
-      .WillOnce(
-          testing::Return(promos_manager::Promo::DefaultBrowserRemindMeLater));
-  EXPECT_CALL(mock_promos_manager_, PromoWasDismissed()).Times(0);
-
-  [mediator disconnect];
-}
-
-// Tests that disconnecting a Remind Me Later mediator dismisses
-// `DefaultBrowserRemindMeLater` and skips unrelated promos.
-TEST_F(DefaultBrowserGenericPromoMediatorTest,
-       RemindMeLaterMediatorGuardsAgainstCurrentPromo) {
-  DefaultBrowserGenericPromoMediator* matching_mediator = CreateMediator(YES);
-  EXPECT_CALL(mock_promos_manager_, CurrentPromo())
-      .WillOnce(
-          testing::Return(promos_manager::Promo::DefaultBrowserRemindMeLater));
-  EXPECT_CALL(mock_promos_manager_, PromoWasDismissed()).Times(1);
-  [matching_mediator disconnect];
-
-  DefaultBrowserGenericPromoMediator* mismatched_mediator = CreateMediator(YES);
+       DisconnectDoesNotDismissUnrelatedPromo) {
+  DefaultBrowserGenericPromoMediator* mediator = CreateMediator();
   EXPECT_CALL(mock_promos_manager_, CurrentPromo())
       .WillOnce(testing::Return(promos_manager::Promo::WhatsNew));
   EXPECT_CALL(mock_promos_manager_, PromoWasDismissed()).Times(0);
-  [mismatched_mediator disconnect];
+
+  [mediator disconnect];
 }
 
 }  // namespace

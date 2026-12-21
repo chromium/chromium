@@ -673,8 +673,6 @@ should be able to be added at any place in this file.
       summary="For iOSPromoCredentialProviderExtension feature"/>
   <variant name="_iOSPromoDefaultBrowser"
       summary="For iOSPromoDefaultBrowser feature"/>
-  <variant name="_iOSPromoDefaultBrowserReminder"
-      summary="For iOSPromoDefaultBrowserReminder feature"/>
   <variant name="_iOSPromoEphemeralTheme"
       summary="For iOSPromoEphemeralTheme feature."/>
   <variant name="_iOSPromoGenericDefaultBrowser"
@@ -16480,16 +16478,6 @@ should be able to be added at any place in this file.
   <description>
     The user accepted the full screen default browser video promo, and was taken
     to the Settings app. iOS only.
-  </description>
-</action>
-
-<action name="IOS.DefaultBrowserVideoPromo.Fullscreen.RemindMeLater">
-  <owner>cheickcisse@google.com</owner>
-  <owner>sebsg@chromium.org</owner>
-  <owner>bling-pandamonium@google.com</owner>
-  <description>
-    The user asked to be reminded later on the full screen default browser video
-    promo. iOS only.
   </description>
 </action>
 

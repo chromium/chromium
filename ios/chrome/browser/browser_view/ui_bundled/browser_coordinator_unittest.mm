@@ -69,7 +69,6 @@
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/shared/public/commands/new_tab_page_commands.h"
 #import "ios/chrome/browser/shared/public/commands/primary_account_reauth_commands.h"
-#import "ios/chrome/browser/shared/public/commands/promos_manager_commands.h"
 #import "ios/chrome/browser/shared/public/commands/reader_mode_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_sign_in_commands.h"
@@ -325,22 +324,6 @@ TEST_F(BrowserCoordinatorTest, NewTabPageTabHelperDelegate) {
 
     [browser_coordinator stop];
   }
-}
-
-// Tests that the `-showDefaultBrowserPromoAfterRemindMeLater` command does not
-// crash.
-TEST_F(BrowserCoordinatorTest, ShowDefaultBrowserPromoAfterRemindMeLater) {
-  // Starts the `BrowserCoordinator`.
-  BrowserCoordinator* browser_coordinator = GetBrowserCoordinator();
-  [browser_coordinator start];
-
-  CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
-  id<PromosManagerCommands> handler =
-      HandlerForProtocol(dispatcher, PromosManagerCommands);
-
-  [handler showDefaultBrowserPromoAfterRemindMeLater];
-
-  [browser_coordinator stop];
 }
 
 // Tests that the `-showHomeBackgroundCustomizationPromo` command reports the

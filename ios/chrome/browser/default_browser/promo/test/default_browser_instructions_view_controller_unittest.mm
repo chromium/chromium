@@ -76,7 +76,6 @@ TEST_F(DefaultBrowserInstructionsViewControllerTest,
   DefaultBrowserInstructionsViewController* instructionsViewController =
       [[DefaultBrowserInstructionsViewController alloc]
           initWithDismissButton:NO
-               hasRemindMeLater:NO
                        hasSteps:NO
                       titleText:nil];
   UIView* view = instructionsViewController.view;
@@ -94,7 +93,6 @@ TEST_F(DefaultBrowserInstructionsViewControllerTest, CreateViewWithStepsTest) {
   DefaultBrowserInstructionsViewController* instructionsViewController =
       [[DefaultBrowserInstructionsViewController alloc]
           initWithDismissButton:NO
-               hasRemindMeLater:NO
                        hasSteps:YES
                       titleText:nil];
   UIView* view = instructionsViewController.view;
@@ -113,7 +111,6 @@ TEST_F(DefaultBrowserInstructionsViewControllerTest,
   DefaultBrowserInstructionsViewController* instructionsViewController =
       [[DefaultBrowserInstructionsViewController alloc]
           initWithDismissButton:YES
-               hasRemindMeLater:NO
                        hasSteps:NO
                       titleText:nil];
   UIView* view = instructionsViewController.view;
@@ -126,32 +123,12 @@ TEST_F(DefaultBrowserInstructionsViewControllerTest,
   EXPECT_FALSE(HasTertiaryActionButton(view));
 }
 
-// Test view creation with tertiary button.
-TEST_F(DefaultBrowserInstructionsViewControllerTest,
-       CreateViewWithTertiaryButtonTest) {
-  DefaultBrowserInstructionsViewController* instructionsViewController =
-      [[DefaultBrowserInstructionsViewController alloc]
-          initWithDismissButton:NO
-               hasRemindMeLater:YES
-                       hasSteps:NO
-                      titleText:nil];
-  UIView* view = instructionsViewController.view;
-  ASSERT_NE(instructionsViewController, nil);
-  EXPECT_TRUE(HasTitle(view));
-  EXPECT_TRUE(HasSubTitle(view));
-  EXPECT_FALSE(HasInstructionSteps(view));
-  EXPECT_TRUE(HasPrimaryActionButton(view));
-  EXPECT_FALSE(HasSecondaryActionButton(view));
-  EXPECT_TRUE(HasTertiaryActionButton(view));
-}
-
 // Tests that the animation uses dynamic colors instead of a separate dark mode
 // animation.
 TEST_F(DefaultBrowserInstructionsViewControllerTest, AnimationViewTest) {
   DefaultBrowserInstructionsViewController* instructionsViewController =
       [[DefaultBrowserInstructionsViewController alloc]
           initWithDismissButton:YES
-               hasRemindMeLater:NO
                        hasSteps:NO
                       titleText:nil];
   UIView* view = instructionsViewController.view;
@@ -174,7 +151,6 @@ TEST_F(DefaultBrowserInstructionsViewControllerTest,
   DefaultBrowserInstructionsViewController* instructions_view_controller =
       [[DefaultBrowserInstructionsViewController alloc]
           initWithDismissButton:YES
-               hasRemindMeLater:NO
                        hasSteps:NO
                       titleText:nil];
   UIView* view = instructions_view_controller.view;
@@ -200,7 +176,6 @@ TEST_F(DefaultBrowserInstructionsViewControllerTest,
   DefaultBrowserInstructionsViewController* instructions_view_controller =
       [[DefaultBrowserInstructionsViewController alloc]
           initWithDismissButton:YES
-               hasRemindMeLater:NO
                        hasSteps:NO
                       titleText:nil];
   UIView* view = instructions_view_controller.view;

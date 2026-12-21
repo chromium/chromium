@@ -128,7 +128,6 @@ NSString* const kDefaultBrowserInstructionsViewDarkAnimationViewId =
 @implementation DefaultBrowserInstructionsViewController
 
 - (instancetype)initWithDismissButton:(BOOL)hasDismissButton
-                     hasRemindMeLater:(BOOL)hasRemindMeLater
                              hasSteps:(BOOL)hasSteps
                             titleText:(NSString*)titleText {
   ButtonStackConfiguration* buttonStackConfiguration =
@@ -138,10 +137,6 @@ NSString* const kDefaultBrowserInstructionsViewDarkAnimationViewId =
   if (hasDismissButton) {
     buttonStackConfiguration.secondaryActionString = l10n_util::GetNSString(
         IDS_IOS_DEFAULT_BROWSER_PROMO_SECONDARY_BUTTON_TEXT);
-  }
-  if (hasRemindMeLater) {
-    buttonStackConfiguration.tertiaryActionString = l10n_util::GetNSString(
-        IDS_IOS_DEFAULT_BROWSER_PROMO_TERTIARY_BUTTON_TEXT);
   }
 
   AnimationBrickConfiguration* animationConfiguration =

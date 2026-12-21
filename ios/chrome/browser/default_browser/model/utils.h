@@ -25,6 +25,8 @@ enum class DefaultBrowserPromoOverflowMenuType;
 enum class IOSDefaultBrowserPromoAction {
   kActionButton = 0,
   kCancel = 1,
+  // Obsolete; no longer emitted, kept because it may be persisted in local
+  // state.
   kRemindMeLater = 2,
   kDismiss = 3,
   kMaxValue = kDismiss,
@@ -68,6 +70,7 @@ enum class IOSDefaultBrowserVideoPromoAction {
   kPrimaryActionTapped = 0,
   kSecondaryActionTapped = 1,
   kSwipeDown = 2,
+  // Obsolete; no longer emitted, kept to preserve `kMaxValue`.
   kTertiaryActionTapped = 3,
   kMaxValue = kTertiaryActionTapped,
 };

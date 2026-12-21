@@ -339,28 +339,6 @@ std::optional<FeatureConfig> GetCustomConfig(const base::Feature* feature) {
                                             /*window=*/365, /*storage=*/365));
     config.storage_type = StorageType::DEVICE;
     return config;
-  } else if (kIPHiOSPromoDefaultBrowserReminderFeature.name == feature->name) {
-    // A config for a feature to handle re-showing the default browser promo
-    // after a "Remind Me Later". Should trigger only if the reminder happened
-    // over X days ago (i.e count == 0 in the past X days and count >= 1 in
-    // general). The default configuration here allows snoozing once for 1 day,
-    // but this can be changed via Finch.
-    FeatureConfig config;
-    config.valid = true;
-    config.availability = kAlwaysAvailable;
-    config.session_rate = kNoRestrictions;
-    config.trigger =
-        EventConfig("default_browser_promo_reminder_trigger",
-                    Comparator(EQUAL, 0), /*window=*/360, /*storage=*/360);
-    config.used = EventConfig("default_browser_promo_reminder_used",
-                              kAlwaysTrue, 360, 360);
-    config.event_configs.insert(
-        EventConfig("default_browser_promo_remind_me_later",
-                    Comparator(EQUAL, 0), /*window=*/1, /*storage=*/360));
-    config.event_configs.insert(EventConfig(
-        "default_browser_promo_remind_me_later",
-        Comparator(GREATER_THAN_OR_EQUAL, 1), /*window=*/360, /*storage=*/360));
-    return config;
   } else if (kIPHiOSPromoPostRestoreDefaultBrowserFeature.name ==
              feature->name) {
     FeatureConfig config;

@@ -184,7 +184,6 @@
 				<string></string>
 				<string>promos_manager::Promo::AppStoreRating</string>
 				<string>promos_manager::Promo::DefaultBrowser</string>
-				<string>promos_manager::Promo::DefaultBrowserRemindMeLater</string>
 				<string>promos_manager::Promo::AllTabsDefaultBrowser</string>
 				<string>promos_manager::Promo::MadeForIOSDefaultBrowser</string>
 				<string>promos_manager::Promo::StaySafeDefaultBrowser</string>
@@ -201,7 +200,6 @@
 				<string>Disabled (No Promos Forced)</string>
 				<string>App Store Rating</string>
 				<string>Default Browser</string>
-				<string>Default Browser Reminder</string>
 				<string>Default Browser &quot;All Tabs&quot; version</string>
 				<string>Default Browser &quot;Made for iOS&quot; version</string>
 				<string>Default Browser &quot;Stay safe&quot; version</string>
