@@ -22,11 +22,6 @@ enum class VoiceSearchEntryPoint;
 // metrics.
 - (void)startVoiceSearchFromEntryPoint:(VoiceSearchEntryPoint)entryPoint;
 
-// Shows the voice search UI attributed to `VoiceSearchEntryPoint::kOther`.
-// TODO(crbug.com/571185104): Remove once all callers migrate to
-// `-startVoiceSearchFromEntryPoint:`.
-- (void)startVoiceSearch;
-
 // Stops voice search on this browser. To stop voice search on all browsers in
 // a scene, `stopAllVoiceSearch` from `SceneCommands` can be used.
 - (void)stopVoiceSearch;

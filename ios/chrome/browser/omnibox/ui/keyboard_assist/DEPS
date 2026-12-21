@@ -5,6 +5,9 @@ include_rules = [
 ]
 
 specific_include_rules = {
+  "^omnibox_assistive_keyboard_mediator\\.mm": [
+    "+ios/chrome/browser/voice/model/voice_search_metrics_constants.h",
+  ],
   "^omnibox_keyboard_accessory_view.mm": [
     "+ios/chrome/browser/bubble/ui_bundled/bubble_presenter.h",
   ],

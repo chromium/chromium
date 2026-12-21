@@ -92,6 +92,7 @@
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
+#import "ios/chrome/browser/voice/model/voice_search_metrics_constants.h"
 #import "ios/chrome/browser/voice/model/voice_search_navigations_tab_helper.h"
 #import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -109,6 +110,7 @@
 #import "third_party/ocmock/gtest_support.h"
 #import "third_party/omnibox_proto/aim_eligibility_response.pb.h"
 #import "third_party/omnibox_proto/searchbox_config.pb.h"
+#import "ui/base/test/ios/ui_image_test_utils.h"
 #import "url/gurl.h"
 
 @interface FakeComposeboxURLLoader : NSObject <ComposeboxURLLoader>
@@ -684,6 +686,25 @@ class ComposeboxInputPlateMediatorTest : public PlatformTest {
     return [NSURL fileURLWithPath:base::SysUTF8ToNSString(file_path.value())];
   }
 
+  // Writes a test PNG image inside `temp_dir` and returns a selection with that
+  // image in `files`.
+  ComposeboxAttachmentSelection* CreateImageFileAttachmentSelection(
+      base::ScopedTempDir& temp_dir) {
+    UIImage* image = ui::test::uiimage_utils::UIImageWithSizeAndSolidColor(
+        CGSizeMake(4, 4), UIColor.whiteColor);
+    NSData* png_data = UIImagePNGRepresentation(image);
+    EXPECT_TRUE(png_data);
+    NSURL* image_url =
+        WriteTempFile(temp_dir, "picked_photo.png",
+                      std::string_view(static_cast<const char*>(png_data.bytes),
+                                       png_data.length));
+    return [[ComposeboxAttachmentSelection alloc]
+        initWithTabSelection:{}
+                      images:@[]
+                       files:@[ image_url ]
+                  driveItems:@[]];
+  }
+
   // Creates a `ComposeboxInputPlateMediator` configured with `session`,
   // `entrypoint`, and `mode`. The caller is responsible for calling
   // `-disconnect` on the returned mediator before teardown.
@@ -1212,6 +1233,40 @@ TEST_F(ComposeboxInputPlateMediatorTest, SelectingToolLeavesCompactMode) {
       [consumer_ showsControls:ComposeboxInputPlateControls::kLeadingImage]);
 }
 
+// Tests that the composebox microphone is attributed to `kComposebox` for a
+// regular search without attachments.
+TEST_F(ComposeboxInputPlateMediatorTest, VoiceSearchEntryPointWithoutContext) {
+  EXPECT_EQ(VoiceSearchEntryPoint::kComposebox,
+            mediator_.voiceSearchEntryPoint);
+}
+
+// Tests that the composebox microphone is attributed to
+// `kComposeboxWithContext` while a tool is active.
+TEST_F(ComposeboxInputPlateMediatorTest, VoiceSearchEntryPointWithTool) {
+  SetAIMEligible(true);
+  SetDSEGoogle(true);
+  SetCanvasEligible(true);
+
+  [mediator_ setToolMode:omnibox::ToolMode::TOOL_MODE_CANVAS];
+
+  EXPECT_EQ(VoiceSearchEntryPoint::kComposeboxWithContext,
+            mediator_.voiceSearchEntryPoint);
+}
+
+// Tests that the composebox microphone is attributed to
+// `kComposeboxWithContext` while an attachment is present.
+TEST_F(ComposeboxInputPlateMediatorTest, VoiceSearchEntryPointWithAttachment) {
+  base::ScopedTempDir temp_dir;
+  ComposeboxAttachmentSelection* selection =
+      CreateImageFileAttachmentSelection(temp_dir);
+
+  [mediator_ updateAttachments:selection];
+  ASSERT_EQ(consumer_.items.count, 1U);
+
+  EXPECT_EQ(VoiceSearchEntryPoint::kComposeboxWithContext,
+            mediator_.voiceSearchEntryPoint);
+}
+
 // Tests that toggling a server tool without a dedicated `ComposeboxMode` in
 // Cobrowse leaves compact mode, enabling multimodal controls.
 TEST_F(ComposeboxInputPlateMediatorTest,
@@ -1619,24 +1674,9 @@ TEST_F(ComposeboxInputPlateMediatorTest, AwaitingSignalsSetOnFocus) {
 // attachment flow with `kFilePicker` source.
 TEST_F(ComposeboxInputPlateMediatorTest,
        UpdateAttachmentsRoutesImageFileToImagePath) {
-  UIGraphicsImageRenderer* renderer =
-      [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(4, 4)];
-  UIImage* image =
-      [renderer imageWithActions:^(UIGraphicsImageRendererContext* context){
-      }];
-  NSData* png_data = UIImagePNGRepresentation(image);
-  ASSERT_TRUE(png_data);
-
   base::ScopedTempDir temp_dir;
-  NSURL* image_url =
-      WriteTempFile(temp_dir, "picked_photo.png",
-                    std::string_view(static_cast<const char*>(png_data.bytes),
-                                     png_data.length));
   ComposeboxAttachmentSelection* selection =
-      [[ComposeboxAttachmentSelection alloc] initWithTabSelection:{}
-                                                           images:@[]
-                                                            files:@[ image_url ]
-                                                       driveItems:@[]];
+      CreateImageFileAttachmentSelection(temp_dir);
 
   [mediator_ updateAttachments:selection];
 

@@ -15,3 +15,9 @@ include_rules = [
   "+ios/chrome/browser/window_activities/model/window_activity_helpers.h",
   # keep-sorted end
 ]
+
+specific_include_rules = {
+  "^browser_action_factory\\.mm": [
+    "+ios/chrome/browser/voice/model/voice_search_metrics_constants.h",
+  ],
+}

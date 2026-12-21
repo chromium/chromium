@@ -52,3 +52,9 @@ include_rules = [
   "+ios/chrome/browser/url_loading/model",
   # keep-sorted end
 ]
+
+specific_include_rules = {
+  "^location_bar_view_controller\\.mm": [
+    "+ios/chrome/browser/voice/model/voice_search_metrics_constants.h",
+  ],
+}

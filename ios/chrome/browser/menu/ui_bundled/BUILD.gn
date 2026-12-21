@@ -34,6 +34,7 @@ source_set("ui_bundled") {
     "//ios/chrome/browser/shared/ui/util/color_palette:group_color",
     "//ios/chrome/browser/signin/model:system_identity",
     "//ios/chrome/browser/url_loading/model",
+    "//ios/chrome/browser/voice/model:metrics_constants",
     "//ios/chrome/browser/window_activities/model",
     "//ios/public/provider/chrome/browser/lens:lens_api",
     "//ios/web/public/ui",

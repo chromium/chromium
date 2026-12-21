@@ -34,6 +34,7 @@
 #import "ios/chrome/browser/url_loading/model/image_search_param_generator.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
+#import "ios/chrome/browser/voice/model/voice_search_metrics_constants.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/web/public/ui/context_menu_params.h"
 #import "ui/base/l10n/l10n_util_mac.h"
@@ -315,7 +316,8 @@
                                           kSymbolActionPointSize)
                  type:MenuActionType::StartVoiceSearch
                 block:^{
-                  [handler startVoiceSearch];
+                  [handler startVoiceSearchFromEntryPoint:
+                               VoiceSearchEntryPoint::kOther];
                 }];
 }
 

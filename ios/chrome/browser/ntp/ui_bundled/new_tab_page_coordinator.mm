@@ -189,6 +189,7 @@
 #import "ios/chrome/browser/toolbar/tab_group/coordinator/tab_group_indicator_coordinator.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
+#import "ios/chrome/browser/voice/model/voice_search_metrics_constants.h"
 #import "ios/chrome/browser/web/model/web_navigation_util.h"
 #import "ios/chrome/common/NSString+Chromium.h"
 #import "ios/chrome/common/material_timing.h"
@@ -2773,7 +2774,7 @@
 
   id<VoiceSearchCommands> handler = HandlerForProtocol(
       self.browser->GetCommandDispatcher(), VoiceSearchCommands);
-  [handler startVoiceSearch];
+  [handler startVoiceSearchFromEntryPoint:VoiceSearchEntryPoint::kNewTabPage];
 }
 
 - (void)openIncognitoSearch {

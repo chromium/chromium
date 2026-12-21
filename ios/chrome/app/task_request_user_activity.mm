@@ -55,6 +55,7 @@
 #import "ios/chrome/browser/shared/public/commands/voice_search_commands.h"
 #import "ios/chrome/browser/start_surface/ui_bundled/start_surface_recent_tab_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
+#import "ios/chrome/browser/voice/model/voice_search_metrics_constants.h"
 #import "ios/chrome/common/intents/AddBookmarkToChromeIntent.h"
 #import "ios/chrome/common/intents/AddReadingListItemToChromeIntent.h"
 #import "ios/chrome/common/intents/OpenInChromeIncognitoIntent.h"
@@ -480,7 +481,7 @@ void ShowPasswordManagerForCredentialImportWithBrowser(NSUUID* uuid,
 void OpenVoiceSearchWithBrowser(Browser* browser) {
   id<VoiceSearchCommands> handler =
       HandlerForProtocol(browser->GetCommandDispatcher(), VoiceSearchCommands);
-  [handler startVoiceSearch];
+  [handler startVoiceSearchFromEntryPoint:VoiceSearchEntryPoint::kExternal];
 }
 
 // Starts QR code scanner.

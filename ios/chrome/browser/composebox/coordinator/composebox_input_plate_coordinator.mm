@@ -84,6 +84,7 @@
 #import "ios/chrome/browser/url_loading/model/url_loading_util.h"
 #import "ios/chrome/browser/variations/model/client/variations_client_service.h"
 #import "ios/chrome/browser/variations/model/client/variations_client_service_factory.h"
+#import "ios/chrome/browser/voice/model/voice_search_metrics_constants.h"
 #import "ios/chrome/browser/web/model/web_navigation_util.h"
 #import "ios/chrome/common/channel_info.h"
 #import "ios/public/provider/chrome/browser/voice_search/voice_search_api.h"
@@ -432,10 +433,14 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
 - (void)composeboxViewController:
             (ComposeboxInputPlateViewController*)composeboxViewController
                  didTapMicButton:(UIButton*)micButton {
+  if (!_mediator || !_viewController || _voiceSearchCoordinator) {
+    return;
+  }
   [_metricsRecorder recordVoiceSearchButtonUsed];
+  VoiceSearchEntryPoint entryPoint = _mediator.voiceSearchEntryPoint;
 
   if (IsVoiceSearchEvolutionPhase1Enabled()) {
-    [self startVoiceSearchCoordinator];
+    [self startVoiceSearchCoordinatorFromEntryPoint:entryPoint];
     return;
   }
 
@@ -452,8 +457,18 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
       LayoutGuideCenterForBrowser(self.browser);
   [layoutGuideCenter referenceView:micButton underName:kVoiceSearchButtonGuide];
 
-  [_voiceSearchController startRecognitionOnViewController:_viewController
-                                                  webState:webState];
+  // TODO(crbug.com/571185104): Drop selector check once all providers implement
+  // the entry point method.
+  if ([_voiceSearchController
+          respondsToSelector:@selector(startRecognitionOnViewController:
+                                       webState:entryPoint:)]) {
+    [_voiceSearchController startRecognitionOnViewController:_viewController
+                                                    webState:webState
+                                                  entryPoint:entryPoint];
+  } else {
+    [_voiceSearchController startRecognitionOnViewController:_viewController
+                                                    webState:webState];
+  }
 }
 
 - (void)composeboxViewController:
@@ -741,14 +756,19 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
     return;
   }
   // Keeps this composebox and its state.
-  [self startVoiceSearchCoordinator];
+  [self startVoiceSearchCoordinatorFromEntryPoint:VoiceSearchEntryPoint::
+                                                      kRetrySnackbar];
 }
 
 #pragma mark - Private helpers
 
-// Starts a new Voice Search coordinator over the composebox.
-- (void)startVoiceSearchCoordinator {
+// Starts a new Voice Search coordinator over the composebox, attributed to
+// `entryPoint`.
+- (void)startVoiceSearchCoordinatorFromEntryPoint:
+    (VoiceSearchEntryPoint)entryPoint {
   [self stopVoiceSearchCoordinator];
+  // TODO(crbug.com/571185104): Pass `entryPoint` to the 4-arg
+  // `CreateVoiceSearchCoordinator()` overload once all providers implement it.
   _voiceSearchCoordinator = ios::provider::CreateVoiceSearchCoordinator(
       _viewController, self.browser, self);
   [_voiceSearchCoordinator start];

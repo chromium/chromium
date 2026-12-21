@@ -20,6 +20,7 @@
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
+#import "ios/chrome/browser/voice/model/voice_search_metrics_constants.h"
 #import "ios/public/provider/chrome/browser/voice_search/voice_search_api.h"
 
 @implementation OmniboxAssistiveKeyboardMediator
@@ -45,7 +46,8 @@
     DCHECK(view);
     [self.layoutGuideCenter referenceView:view
                                 underName:kVoiceSearchButtonGuide];
-    [self.voiceSearchHandler startVoiceSearch];
+    [self.voiceSearchHandler startVoiceSearchFromEntryPoint:
+                                 VoiceSearchEntryPoint::kKeyboardAccessory];
   }
 }
 
