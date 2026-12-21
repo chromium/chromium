@@ -5,6 +5,7 @@
 import 'chrome://omnibox-popup.top-chrome/omnibox_popup_full.js';
 
 import type {OmniboxFullAppElement} from 'chrome://omnibox-popup.top-chrome/omnibox_popup_full.js';
+import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
@@ -99,5 +100,60 @@ suite('FullAppTest', function() {
         '', searchbox.style.getPropertyValue('--cr_composebox_minimum_height'));
     assertEquals(
         '', searchbox.style.getPropertyValue('--cr_composebox_minimum_width'));
+  });
+
+  suite('UnboundedSupported', function() {
+    type UnboundedPrototype = HTMLElement&{
+      showUnboundedElement?: () => Promise<void>,
+    };
+    const proto = HTMLElement.prototype as UnboundedPrototype;
+    let prevUseUnbounded: boolean;
+    let originalShow: (() => Promise<void>)|undefined;
+
+    setup(() => {
+      prevUseUnbounded = loadTimeData.getBoolean('useUnbounded');
+      originalShow = proto.showUnboundedElement;
+    });
+
+    teardown(() => {
+      if (originalShow) {
+        proto.showUnboundedElement = originalShow;
+      } else {
+        delete proto.showUnboundedElement;
+      }
+      loadTimeData.overrideValues({useUnbounded: prevUseUnbounded});
+    });
+
+    async function createFullApp(): Promise<OmniboxFullAppElement> {
+      document.body.innerHTML = window.trustedTypes!.emptyHTML;
+      const fullApp = document.createElement('omnibox-full-app');
+      document.body.appendChild(fullApp);
+      await microtasksFinished();
+      return fullApp;
+    }
+
+    test('DoesNotReflectWhenFlagDisabled', async function() {
+      proto.showUnboundedElement = () => Promise.resolve();
+      loadTimeData.overrideValues({useUnbounded: false});
+
+      const fullApp = await createFullApp();
+      assertFalse(fullApp.hasAttribute('unbounded-supported_'));
+    });
+
+    test('ReflectsWhenFlagAndApiEnabled', async function() {
+      proto.showUnboundedElement = () => Promise.resolve();
+      loadTimeData.overrideValues({useUnbounded: true});
+
+      const fullApp = await createFullApp();
+      assertTrue(fullApp.hasAttribute('unbounded-supported_'));
+    });
+
+    test('DoesNotReflectWhenApiAbsent', async function() {
+      delete proto.showUnboundedElement;
+      loadTimeData.overrideValues({useUnbounded: true});
+
+      const fullApp = await createFullApp();
+      assertFalse(fullApp.hasAttribute('unbounded-supported_'));
+    });
   });
 });
