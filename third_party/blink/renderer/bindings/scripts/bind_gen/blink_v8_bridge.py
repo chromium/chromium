@@ -90,6 +90,144 @@ def v8_bridge_class_name(idl_definition):
     return "V8{}".format(idl_definition.identifier)
 
 
+class _BlinkTypeInfo(object):
+    def __init__(
+        self,
+        typename,
+        member_fmt="{}",
+        ref_fmt="{}",
+        const_ref_fmt="const {}",
+        value_fmt="{}",
+        has_null_value=False,
+        is_gc_type=False,
+        is_heap_vector_type=False,
+        is_move_effective=False,
+        is_traceable=False,
+        clear_member_var_fmt="{}.Clear()",
+    ):
+        self._typename = typename
+        self._has_null_value = has_null_value
+        self._is_gc_type = is_gc_type
+        self._is_heap_vector_type = is_heap_vector_type
+        self._is_move_effective = is_move_effective
+        self._is_traceable = is_gc_type or is_heap_vector_type or is_traceable
+        self._is_member_t_cppgc_member = member_fmt == "Member<{}>"
+        self._clear_member_var_fmt = clear_member_var_fmt
+
+        self._ref_t = ref_fmt.format(typename)
+        self._const_ref_t = const_ref_fmt.format(typename)
+        self._value_t = value_fmt.format(typename)
+        self._member_t = member_fmt.format(typename)
+        self._member_ref_t = (
+            self._ref_t if self._is_gc_type else self._const_ref_t
+        )
+
+    @property
+    def typename(self):
+        """Returns the internal-use-only name.  Do not use this."""
+        return self._typename
+
+    @property
+    def ref_t(self):
+        """
+        Returns the type of a local variable that references to an existing
+        value.  E.g. String => String&
+        """
+        return self._ref_t
+
+    @property
+    def const_ref_t(self):
+        """
+        Returns the const-qualified version of |ref_t|.  E.g. String =>
+        const String&
+        """
+        return self._const_ref_t
+
+    @property
+    def value_t(self):
+        """
+        Returns the type of a variable that behaves as a value. E.g. String
+        => String
+        """
+        return self._value_t
+
+    @property
+    def member_t(self):
+        """
+        Returns the type of a member variable.  E.g. Node => Member<Node>
+        """
+        return self._member_t
+
+    @property
+    def member_ref_t(self):
+        """
+        Returns the type used for input to and output from a member
+        variable.  E.g. Node* for Member<Node> and const String& for String
+        """
+        return self._member_ref_t
+
+    @property
+    def has_null_value(self):
+        """
+        Returns True if the Blink implementation type can represent IDL
+        null value without use of std::optional<T>.  E.g. pointer type =>
+        True and int32_t => False
+        """
+        return self._has_null_value
+
+    @property
+    def is_gc_type(self):
+        """
+        Returns True if the Blink implementation type is a GarbageCollected
+        type.
+        """
+        return self._is_gc_type
+
+    @property
+    def is_heap_vector_type(self):
+        """
+        Returns True if the Blink implementation type is HeapVector<T>.
+
+        HeapVector is very special because HeapVector is GarbageCollected
+        but it's used as a value type rather than a reference type for the
+        most cases because HeapVector had been implemented as a non-GC type
+        for a long time and it turned into a GC type in 2021 January.
+        """
+        return self._is_heap_vector_type
+
+    @property
+    def is_move_effective(self):
+        """
+        Returns True if support of std::move is effective and desired.
+        E.g. Vector => True and int32_t => False
+        """
+        return self._is_move_effective
+
+    @property
+    def is_traceable(self):
+        """
+        Returns True if the Blink implementation type has Trace method.
+        E.g. ScriptValue => True and int32_t => False
+        """
+        return self._is_traceable
+
+    def member_var_to_ref_expr(self, var_name):
+        """
+        Returns an expression to convert the given member variable into
+        a reference type. E.g. Member<T> => var_name.Get()
+        """
+        if self._is_member_t_cppgc_member:
+            return "{}.Get()".format(var_name)
+        return var_name
+
+    def clear_member_var_expr(self, var_name):
+        """
+        Returns an expression to reset the given member variable.  E.g.
+        Vector => var_name.clear() and int32_t => var_name = 0
+        """
+        return self._clear_member_var_fmt.format(var_name)
+
+
 def blink_type_info(idl_type):
     """
     Returns an object that represents the types of Blink implementation
@@ -98,144 +236,7 @@ def blink_type_info(idl_type):
     """
     assert isinstance(idl_type, web_idl.IdlType)
 
-    class TypeInfo(object):
-        def __init__(
-            self,
-            typename,
-            member_fmt="{}",
-            ref_fmt="{}",
-            const_ref_fmt="const {}",
-            value_fmt="{}",
-            has_null_value=False,
-            is_gc_type=False,
-            is_heap_vector_type=False,
-            is_move_effective=False,
-            is_traceable=False,
-            clear_member_var_fmt="{}.Clear()",
-        ):
-            self._typename = typename
-            self._has_null_value = has_null_value
-            self._is_gc_type = is_gc_type
-            self._is_heap_vector_type = is_heap_vector_type
-            self._is_move_effective = is_move_effective
-            self._is_traceable = (
-                is_gc_type or is_heap_vector_type or is_traceable
-            )
-            self._is_member_t_cppgc_member = member_fmt == "Member<{}>"
-            self._clear_member_var_fmt = clear_member_var_fmt
-
-            self._ref_t = ref_fmt.format(typename)
-            self._const_ref_t = const_ref_fmt.format(typename)
-            self._value_t = value_fmt.format(typename)
-            self._member_t = member_fmt.format(typename)
-            self._member_ref_t = (
-                self._ref_t if self._is_gc_type else self._const_ref_t
-            )
-
-        @property
-        def typename(self):
-            """Returns the internal-use-only name.  Do not use this."""
-            return self._typename
-
-        @property
-        def ref_t(self):
-            """
-            Returns the type of a local variable that references to an existing
-            value.  E.g. String => String&
-            """
-            return self._ref_t
-
-        @property
-        def const_ref_t(self):
-            """
-            Returns the const-qualified version of |ref_t|.  E.g. String =>
-            const String&
-            """
-            return self._const_ref_t
-
-        @property
-        def value_t(self):
-            """
-            Returns the type of a variable that behaves as a value. E.g. String
-            => String
-            """
-            return self._value_t
-
-        @property
-        def member_t(self):
-            """
-            Returns the type of a member variable.  E.g. Node => Member<Node>
-            """
-            return self._member_t
-
-        @property
-        def member_ref_t(self):
-            """
-            Returns the type used for input to and output from a member
-            variable.  E.g. Node* for Member<Node> and const String& for String
-            """
-            return self._member_ref_t
-
-        @property
-        def has_null_value(self):
-            """
-            Returns True if the Blink implementation type can represent IDL
-            null value without use of std::optional<T>.  E.g. pointer type =>
-            True and int32_t => False
-            """
-            return self._has_null_value
-
-        @property
-        def is_gc_type(self):
-            """
-            Returns True if the Blink implementation type is a GarbageCollected
-            type.
-            """
-            return self._is_gc_type
-
-        @property
-        def is_heap_vector_type(self):
-            """
-            Returns True if the Blink implementation type is HeapVector<T>.
-
-            HeapVector is very special because HeapVector is GarbageCollected
-            but it's used as a value type rather than a reference type for the
-            most cases because HeapVector had been implemented as a non-GC type
-            for a long time and it turned into a GC type in 2021 January.
-            """
-            return self._is_heap_vector_type
-
-        @property
-        def is_move_effective(self):
-            """
-            Returns True if support of std::move is effective and desired.
-            E.g. Vector => True and int32_t => False
-            """
-            return self._is_move_effective
-
-        @property
-        def is_traceable(self):
-            """
-            Returns True if the Blink implementation type has Trace method.
-            E.g. ScriptValue => True and int32_t => False
-            """
-            return self._is_traceable
-
-        def member_var_to_ref_expr(self, var_name):
-            """
-            Returns an expression to convert the given member variable into
-            a reference type. E.g. Member<T> => var_name.Get()
-            """
-            if self._is_member_t_cppgc_member:
-                return "{}.Get()".format(var_name)
-            return var_name
-
-        def clear_member_var_expr(self, var_name):
-            """
-            Returns an expression to reset the given member variable.  E.g.
-            Vector => var_name.clear() and int32_t => var_name = 0
-            """
-            return self._clear_member_var_fmt.format(var_name)
+    TypeInfo = _BlinkTypeInfo
 
     real_type = idl_type.unwrap(typedef=True)
 
@@ -715,6 +716,36 @@ def make_blink_to_v8_value(
     return SymbolNode(v8_var_name, definition_constructor=create_definition)
 
 
+class _DefaultValueExpr(object):
+    _ALLOWED_SYMBOLS_IN_DEPS = "isolate"
+
+    def __init__(
+        self,
+        initializer_expr,
+        initializer_deps,
+        is_initialization_lightweight,
+        assignment_value,
+        assignment_deps,
+    ):
+        assert initializer_expr is None or isinstance(initializer_expr, str)
+        assert isinstance(initializer_deps, (list, tuple)) and all(
+            dependency in _DefaultValueExpr._ALLOWED_SYMBOLS_IN_DEPS
+            for dependency in initializer_deps
+        )
+        assert isinstance(is_initialization_lightweight, bool)
+        assert isinstance(assignment_value, str)
+        assert isinstance(assignment_deps, (list, tuple)) and all(
+            dependency in _DefaultValueExpr._ALLOWED_SYMBOLS_IN_DEPS
+            for dependency in assignment_deps
+        )
+
+        self.initializer_expr = initializer_expr
+        self.initializer_deps = tuple(initializer_deps)
+        self.is_initialization_lightweight = is_initialization_lightweight
+        self.assignment_value = assignment_value
+        self.assignment_deps = tuple(assignment_deps)
+
+
 def make_default_value_expr(idl_type, default_value):
     """
     Returns a set of C++ expressions to be used for initialization with default
@@ -752,34 +783,7 @@ def make_default_value_expr(idl_type, default_value):
     )
     assert default_value.is_type_compatible_with(idl_type)
 
-    class DefaultValueExpr(object):
-        _ALLOWED_SYMBOLS_IN_DEPS = "isolate"
-
-        def __init__(
-            self,
-            initializer_expr,
-            initializer_deps,
-            is_initialization_lightweight,
-            assignment_value,
-            assignment_deps,
-        ):
-            assert initializer_expr is None or isinstance(initializer_expr, str)
-            assert isinstance(initializer_deps, (list, tuple)) and all(
-                dependency in DefaultValueExpr._ALLOWED_SYMBOLS_IN_DEPS
-                for dependency in initializer_deps
-            )
-            assert isinstance(is_initialization_lightweight, bool)
-            assert isinstance(assignment_value, str)
-            assert isinstance(assignment_deps, (list, tuple)) and all(
-                dependency in DefaultValueExpr._ALLOWED_SYMBOLS_IN_DEPS
-                for dependency in assignment_deps
-            )
-
-            self.initializer_expr = initializer_expr
-            self.initializer_deps = tuple(initializer_deps)
-            self.is_initialization_lightweight = is_initialization_lightweight
-            self.assignment_value = assignment_value
-            self.assignment_deps = tuple(assignment_deps)
+    DefaultValueExpr = _DefaultValueExpr
 
     if idl_type.unwrap(typedef=True).is_union:
         union_type = idl_type.unwrap(typedef=True)
