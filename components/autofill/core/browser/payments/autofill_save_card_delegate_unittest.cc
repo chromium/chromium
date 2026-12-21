@@ -4,12 +4,16 @@
 
 #include "components/autofill/core/browser/payments/autofill_save_card_delegate.h"
 
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "components/autofill/core/browser/metrics/payments/credit_card_save_metrics.h"
@@ -61,6 +65,11 @@ class AutofillSaveCardDelegateTest : public ::testing::Test,
   MakeUploadCallback();
   AutofillSaveCardDelegate CreateDelegate(
       payments::PaymentsAutofillClient::SaveCreditCardOptions options = {});
+  // Creates a delegate on the heap that runs `on_decision` once its prompt is
+  // resolved, for tests where the callback needs to outlive or destroy the
+  // delegate.
+  std::unique_ptr<AutofillSaveCardDelegate> CreateDelegateWithCallback(
+      base::OnceCallback<void(SaveCardOfferUserDecision)> on_decision);
   bool IsUpload() const { return GetParam(); }
 
   std::vector<SaveCardOfferUserDecision> local_offer_decisions_;
@@ -98,6 +107,28 @@ AutofillSaveCardDelegate AutofillSaveCardDelegateTest::CreateDelegate(
     return AutofillSaveCardDelegate(MakeUploadCallback(), options);
   }
   return AutofillSaveCardDelegate(MakeLocalCallback(), options);
+}
+
+std::unique_ptr<AutofillSaveCardDelegate>
+AutofillSaveCardDelegateTest::CreateDelegateWithCallback(
+    base::OnceCallback<void(SaveCardOfferUserDecision)> on_decision) {
+  payments::PaymentsAutofillClient::SaveCreditCardOptions options;
+  if (IsUpload()) {
+    payments::PaymentsAutofillClient::UploadSaveCardPromptCallback callback =
+        base::BindOnce(
+            [](base::OnceCallback<void(SaveCardOfferUserDecision)> on_decision,
+               SaveCardOfferUserDecision decision,
+               const UserProvidedCardDetails& /*user_card_details*/) {
+              std::move(on_decision).Run(decision);
+            },
+            std::move(on_decision));
+    return std::make_unique<AutofillSaveCardDelegate>(std::move(callback),
+                                                      options);
+  }
+  payments::PaymentsAutofillClient::LocalSaveCardPromptCallback callback =
+      std::move(on_decision);
+  return std::make_unique<AutofillSaveCardDelegate>(std::move(callback),
+                                                    options);
 }
 
 // Matcher of UserProvidedCardDetails matching equal fields.
@@ -144,6 +175,27 @@ TEST_P(AutofillSaveCardDelegateTest,
   base::MockOnceClosure mock_finish_gathering_consent_callback;
   EXPECT_CALL(mock_finish_gathering_consent_callback, Run).Times(1);
   CreateDelegate().OnUiAccepted(mock_finish_gathering_consent_callback.Get());
+}
+
+// The save card prompt callback may destroy the delegate, e.g. when it
+// re-enters the owning Android bottom sheet bridge and the bridge drops the
+// delegate. The delegate must not touch its members afterwards (ASan bots
+// catch a regression here) and must still run the callback that was passed to
+// OnUiAccepted().
+TEST_P(AutofillSaveCardDelegateTest,
+       OnUiAccepted_SaveCallbackDestroysDelegate_RunsFinishedCallback) {
+  std::unique_ptr<AutofillSaveCardDelegate> delegate;
+  delegate = CreateDelegateWithCallback(
+      base::BindLambdaForTesting([&](SaveCardOfferUserDecision decision) {
+        EXPECT_EQ(decision, SaveCardOfferUserDecision::kAccepted);
+        delegate.reset();
+      }));
+
+  base::MockOnceClosure mock_finish_gathering_consent_callback;
+  EXPECT_CALL(mock_finish_gathering_consent_callback, Run).Times(1);
+  delegate->OnUiAccepted(mock_finish_gathering_consent_callback.Get());
+
+  EXPECT_FALSE(delegate);
 }
 
 TEST_P(AutofillSaveCardDelegateTest, OnUiAcceptedRunsCallback) {

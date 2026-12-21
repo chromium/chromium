@@ -4,11 +4,14 @@
 
 package org.chromium.chrome.browser.autofill.save_card;
 
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
@@ -84,8 +87,12 @@ public final class AutofillSaveCardBottomSheetBridgeTest {
         mWindow.destroy();
     }
 
-    private void requestShowContent() {
-        mBridge.requestShowContent(
+    private boolean requestShowContent() {
+        return requestShowContent(mBridge);
+    }
+
+    private static boolean requestShowContent(AutofillSaveCardBottomSheetBridge bridge) {
+        return bridge.requestShowContent(
                 new AutofillSaveCardUiInfo.Builder()
                         .withLogoIconDescription("")
                         .withCardDetail(new CardDetail(/* iconId= */ 0, "label", "subLabel"))
@@ -102,12 +109,32 @@ public final class AutofillSaveCardBottomSheetBridgeTest {
 
     @Test
     public void testRequestShowContent() {
-        requestShowContent();
+        assertTrue(requestShowContent());
 
         verify(mBottomSheetController)
                 .requestShowContentWithResult(
                         any(AutofillSaveCardBottomSheetContent.class), /* animate= */ eq(true));
         verify(mBridgeNatives).onUiShown(eq(mNativeAutofillSaveCardBottomSheetBridge));
+        // No decision has been made yet.
+        verifyNoMoreInteractions(mBridgeNatives);
+    }
+
+    @Test
+    public void testRequestShowContent_withoutBottomSheetController_returnsFalse() {
+        // E.g. while the window is closing. The bridge looks the controller up on construction.
+        BottomSheetControllerFactory.detach(mBottomSheetController);
+        AutofillSaveCardBottomSheetBridge bridge =
+                new AutofillSaveCardBottomSheetBridge(
+                        mNativeAutofillSaveCardBottomSheetBridge,
+                        mWindow,
+                        new MockTabModel(mProfile, /* delegate= */ null));
+
+        // Native drops its delegate on false; no UI callback must follow, as that would count as a
+        // user decision for a prompt that was never shown.
+        assertFalse(requestShowContent(bridge));
+
+        verifyNoInteractions(mBridgeNatives);
+        verifyNoInteractions(mBottomSheetController);
     }
 
     @Test
@@ -120,6 +147,16 @@ public final class AutofillSaveCardBottomSheetBridgeTest {
                         any(AutofillSaveCardBottomSheetContent.class),
                         /* animate= */ eq(true),
                         eq(StateChangeReason.INTERACTION_COMPLETE));
+    }
+
+    @Test
+    public void testHide_whenCoordinatorHasNotBeenCreated() {
+        // Native hides the prompt whenever a card upload completes, which can happen before any
+        // prompt was created by this bridge.
+        mBridge.hide();
+
+        verifyNoInteractions(mBottomSheetController);
+        verifyNoInteractions(mBridgeNatives);
     }
 
     @Test

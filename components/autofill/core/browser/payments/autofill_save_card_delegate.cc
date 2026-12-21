@@ -8,7 +8,7 @@
 #include <variant>
 
 #include "base/check.h"
-#include "base/functional/callback_forward.h"
+#include "base/functional/callback.h"
 #include "components/autofill/core/browser/metrics/autofill_metrics.h"
 #include "components/autofill/core/browser/metrics/payments/credit_card_save_metrics.h"
 #include "components/autofill/core/browser/payments/payments_autofill_client.h"
@@ -67,9 +67,8 @@ void AutofillSaveCardDelegate::OnUiUpdatedAndAcceptedForSaveAndFill(
 
 void AutofillSaveCardDelegate::OnUiCanceled() {
   if (is_for_upload() || is_for_local_save()) {
-    RunSaveCardPromptCallback(
-        PaymentsAutofillClient::SaveCardOfferUserDecision::kDeclined,
-        /*user_provided_details=*/{});
+    // Log before running the callback: it may destroy `this` (see
+    // OnFinishedGatheringConsent()).
     // TODO(crbug.com/394337666): Remove logging
     // `AutofillMetrics::InfoBarMetric` for iOS.
     LogInfoBarAction(AutofillMetrics::INFOBAR_DENIED);
@@ -79,6 +78,9 @@ void AutofillSaveCardDelegate::OnUiCanceled() {
           autofill_metrics::SaveCreditCardPromptResult::kDenied,
           is_for_upload(), options_);
     }
+    RunSaveCardPromptCallback(
+        PaymentsAutofillClient::SaveCardOfferUserDecision::kDeclined,
+        /*user_provided_details=*/{});
   } else {
     RunSaveAndFillCardDialogCallback(
         PaymentsAutofillClient::CardSaveAndFillDialogUserDecision::kDeclined,
@@ -89,9 +91,8 @@ void AutofillSaveCardDelegate::OnUiCanceled() {
 void AutofillSaveCardDelegate::OnUiIgnored() {
   if (!had_user_interaction_) {
     if (is_for_upload() || is_for_local_save()) {
-      RunSaveCardPromptCallback(
-          PaymentsAutofillClient::SaveCardOfferUserDecision::kIgnored,
-          /*user_provided_details=*/{});
+      // Log before running the callback: it may destroy `this` (see
+      // OnFinishedGatheringConsent()).
       LogInfoBarAction(AutofillMetrics::INFOBAR_IGNORED);
       if (options_.card_save_type !=
           PaymentsAutofillClient::CardSaveType::kCvcSaveOnly) {
@@ -99,6 +100,9 @@ void AutofillSaveCardDelegate::OnUiIgnored() {
             autofill_metrics::SaveCreditCardPromptResult::kIgnored,
             is_for_upload(), options_);
       }
+      RunSaveCardPromptCallback(
+          PaymentsAutofillClient::SaveCardOfferUserDecision::kIgnored,
+          /*user_provided_details=*/{});
     } else {
       RunSaveAndFillCardDialogCallback(
           PaymentsAutofillClient::CardSaveAndFillDialogUserDecision::kIgnored,
@@ -115,9 +119,14 @@ AutofillSaveCardDelegate::GetSaveCreditCardOptions() const {
 void AutofillSaveCardDelegate::OnFinishedGatheringConsent(
     PaymentsAutofillClient::SaveCardOfferUserDecision user_decision,
     PaymentsAutofillClient::UserProvidedCardDetails user_provided_details) {
+  // Move the callback out first: running the save card prompt callback may
+  // destroy `this`, e.g. when the owner of this delegate hides the prompt in
+  // response, so no member may be touched after it has run.
+  base::OnceClosure on_finished_gathering_consent_callback =
+      std::move(on_finished_gathering_consent_callback_);
   RunSaveCardPromptCallback(user_decision, user_provided_details);
-  if (!on_finished_gathering_consent_callback_.is_null()) {
-    std::move(on_finished_gathering_consent_callback_).Run();
+  if (!on_finished_gathering_consent_callback.is_null()) {
+    std::move(on_finished_gathering_consent_callback).Run();
   }
 }
 

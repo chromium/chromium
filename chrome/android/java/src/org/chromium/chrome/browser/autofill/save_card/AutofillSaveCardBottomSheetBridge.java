@@ -4,8 +4,6 @@
 
 package org.chromium.chrome.browser.autofill.save_card;
 
-import static org.chromium.build.NullUtil.assumeNonNull;
-
 import android.content.Context;
 
 import androidx.annotation.VisibleForTesting;
@@ -72,16 +70,19 @@ public class AutofillSaveCardBottomSheetBridge
      *
      * @param uiInfo An object providing text and images to the bottom sheet view.
      * @param skipLoadingForFixFlow When true, loading is skipped due to the fix flow.
+     * @return Whether a prompt was created. If false, no UI callback (onUiShown, onUiAccepted,
+     *     onUiCanceled or onUiIgnored) will ever be sent to native for this request.
      */
     @CalledByNative
-    public void requestShowContent(AutofillSaveCardUiInfo uiInfo, boolean skipLoadingForFixFlow) {
+    public boolean requestShowContent(
+            AutofillSaveCardUiInfo uiInfo, boolean skipLoadingForFixFlow) {
         if (mNativeAutofillSaveCardBottomSheetBridge == null
                 || mContext == null
                 || mBottomSheetController == null
                 || mAnchoredDialogCoordinator == null
                 || mLayoutStateProvider == null) {
             // Likely only to happen when Chrome's window is being closed.
-            return;
+            return false;
         }
 
         mCoordinator =
@@ -95,6 +96,7 @@ public class AutofillSaveCardBottomSheetBridge
                         mTabModel,
                         /* delegate= */ this);
         mCoordinator.requestShowContent();
+        return true;
     }
 
     /**
@@ -104,8 +106,10 @@ public class AutofillSaveCardBottomSheetBridge
     @CalledByNative
     public void hide() {
         if (mNativeAutofillSaveCardBottomSheetBridge == null) return;
-        assumeNonNull(mCoordinator)
-                .hide(BottomSheetController.StateChangeReason.INTERACTION_COMPLETE);
+        if (mCoordinator == null) return;
+        AutofillSaveCardBottomSheetCoordinator coordinator = mCoordinator;
+        mCoordinator = null;
+        coordinator.hide(BottomSheetController.StateChangeReason.INTERACTION_COMPLETE);
     }
 
     /** Called when the bottom sheet has been shown. */
