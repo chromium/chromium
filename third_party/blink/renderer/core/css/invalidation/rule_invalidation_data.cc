@@ -372,8 +372,7 @@ String RuleInvalidationData::ToString() const {
 
   struct Entry {
     String name;
-    raw_ptr<const InvalidationSet, UnprotectedInRelease | DanglingUntriaged>
-        set;
+    raw_ptr<const InvalidationSet, DanglingUntriaged> set;
     unsigned flags;
   };
 

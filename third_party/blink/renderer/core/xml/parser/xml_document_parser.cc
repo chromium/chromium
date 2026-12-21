@@ -392,7 +392,7 @@ class PendingErrorCallback final : public XMLDocumentParser::PendingCallback {
 
  private:
   XMLErrors::ErrorType type_;
-  raw_ptr<xmlChar, UnprotectedInRelease | DanglingUntriaged> message_;
+  raw_ptr<xmlChar, DanglingUntriaged> message_;
 };
 
 void XMLDocumentParser::PushCurrentNode(ContainerNode* n) {

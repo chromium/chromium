@@ -207,8 +207,7 @@ class HtmlElementEquivalent : public GarbageCollected<HtmlElementEquivalent> {
   const CSSPropertyID property_id_;
   const Member<CSSIdentifierValue> identifier_value_;
   // We can store a pointer because HTML tag names are const global.
-  raw_ptr<const HTMLQualifiedName, UnprotectedInRelease | DanglingUntriaged>
-      tag_name_;
+  raw_ptr<const HTMLQualifiedName, DanglingUntriaged> tag_name_;
 };
 
 HtmlElementEquivalent::HtmlElementEquivalent(CSSPropertyID id)
@@ -336,8 +335,7 @@ class HtmlAttributeEquivalent : public HtmlElementEquivalent {
 
  protected:
   // We can store a reference because HTML attribute names are const global.
-  const raw_ref<const QualifiedName, UnprotectedInRelease | DanglingUntriaged>
-      attr_name_;
+  const raw_ref<const QualifiedName, DanglingUntriaged> attr_name_;
 };
 
 HtmlAttributeEquivalent::HtmlAttributeEquivalent(

@@ -262,8 +262,7 @@ class CORE_EXPORT Scrollbar : public GarbageCollected<Scrollbar>,
 
   Member<ScrollableArea> scrollable_area_;
   ScrollbarOrientation orientation_;
-  const raw_ref<ScrollbarTheme, UnprotectedInRelease | DanglingUntriaged>
-      theme_;
+  const raw_ref<ScrollbarTheme, DanglingUntriaged> theme_;
 
   int visible_size_;
   int total_size_;

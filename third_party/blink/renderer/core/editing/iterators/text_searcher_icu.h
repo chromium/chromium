@@ -54,8 +54,7 @@ class CORE_EXPORT TextSearcherIcu {
   bool IsCorrectKanaMatch(base::span<const UChar> text,
                           const MatchResultIcu&) const;
 
-  raw_ptr<UStringSearch, UnprotectedInRelease | DanglingUntriaged> searcher_ =
-      nullptr;
+  raw_ptr<UStringSearch, DanglingUntriaged> searcher_ = nullptr;
   wtf_size_t text_length_ = 0;
   Vector<UChar> normalized_search_text_;
   FindOptions options_;

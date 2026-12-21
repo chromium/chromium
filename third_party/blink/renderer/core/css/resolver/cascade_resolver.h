@@ -76,8 +76,7 @@ class CORE_EXPORT CascadeResolver {
 
     const Type type;
     // Used for Type::kProperty.
-    raw_ptr<const CSSProperty, UnprotectedInRelease | DanglingUntriaged>
-        property;
+    raw_ptr<const CSSProperty, DanglingUntriaged> property;
     // Used for Type::kAttribute and Type::kLocalVariable.
     const AtomicString name;
     // Used for Type::kFunction and Type::kLocalVariable.

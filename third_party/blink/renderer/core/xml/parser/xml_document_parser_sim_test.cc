@@ -53,7 +53,7 @@ class FinishResponseListener final : public NativeEventListener {
   bool WasInvoked() const { return was_invoked_; }
 
  private:
-  const raw_ptr<SimRequest, UnprotectedInRelease | DanglingUntriaged> response_;
+  const raw_ptr<SimRequest, DanglingUntriaged> response_;
   const String final_data_;
   const AutomaticallyFinish finish_;
   bool was_invoked_ = false;

@@ -152,8 +152,7 @@ class SVGAnimatedPropertyBase : public GarbageCollectedMixin {
   uint32_t content_attribute_state_ : 3 = kNotSet;
 
   Member<SVGElement> context_element_;
-  const raw_ref<const QualifiedName, UnprotectedInRelease | DanglingUntriaged>
-      attribute_name_;
+  const raw_ref<const QualifiedName, DanglingUntriaged> attribute_name_;
 };
 
 template <typename T>

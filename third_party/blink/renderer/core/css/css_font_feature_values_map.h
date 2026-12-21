@@ -70,8 +70,7 @@ class CSSFontFeatureValuesMap : public ScriptWrappable,
 
   Member<CSSFontFeatureValuesRule> parent_rule_;
   Member<StyleRuleFontFeatureValues> backing_style_rule_;
-  raw_ptr<FontFeatureAliases, UnprotectedInRelease | DanglingUntriaged>
-      aliases_ = nullptr;
+  raw_ptr<FontFeatureAliases, DanglingUntriaged> aliases_ = nullptr;
 };
 
 }  // namespace blink

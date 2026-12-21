@@ -148,8 +148,7 @@ class CORE_EXPORT ScrollAnimator : public ScrollAnimatorBase {
   // because we are already at targetPos.
   bool WillAnimateToOffset(const ScrollOffset& target_pos);
 
-  const raw_ptr<const base::TickClock, UnprotectedInRelease | DanglingUntriaged>
-      tick_clock_;
+  const raw_ptr<const base::TickClock, DanglingUntriaged> tick_clock_;
   base::TimeTicks start_time_;
 
   ScrollOffset target_offset_;

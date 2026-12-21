@@ -115,8 +115,7 @@ class ThemePainterDefault final : public ThemePainter {
                             float zoom_level);
 
   // ThemePaintDefault is a part object of m_theme.
-  const raw_ref<LayoutThemeDefault, UnprotectedInRelease | DanglingUntriaged>
-      theme_;
+  const raw_ref<LayoutThemeDefault, DanglingUntriaged> theme_;
 };
 
 }  // namespace blink

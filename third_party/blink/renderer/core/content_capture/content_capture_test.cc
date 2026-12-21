@@ -155,9 +155,7 @@ class ContentCaptureLocalFrameClientHelper : public EmptyLocalFrameClient {
   }
 
  private:
-  const raw_ref<WebContentCaptureClient,
-                UnprotectedInRelease | DanglingUntriaged>
-      client_;
+  const raw_ref<WebContentCaptureClient, DanglingUntriaged> client_;
 };
 
 class ContentCaptureTest : public PageTestBase,

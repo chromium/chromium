@@ -49,7 +49,7 @@ namespace blink {
 
 struct PresentationAttributeCacheKey {
   PresentationAttributeCacheKey() : tag_name(nullptr) {}
-  raw_ptr<StringImpl, UnprotectedInRelease | DanglingUntriaged> tag_name;
+  raw_ptr<StringImpl, DanglingUntriaged> tag_name;
   Vector<std::pair<StringImpl*, AtomicString>, 3> attributes_and_values;
 };
 

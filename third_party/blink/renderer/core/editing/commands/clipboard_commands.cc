@@ -100,8 +100,7 @@ class ExecutionContextClipboardEventState
   virtual ~ExecutionContextClipboardEventState() = default;
 
   struct State {
-    raw_ptr<const AtomicString, UnprotectedInRelease | DanglingUntriaged>
-        event_type = nullptr;
+    raw_ptr<const AtomicString, DanglingUntriaged> event_type = nullptr;
     std::optional<EditorCommandSource> source;
     std::optional<absl::uint128> sequence_number = 0;
     std::optional<String> synthetic_paste_text;

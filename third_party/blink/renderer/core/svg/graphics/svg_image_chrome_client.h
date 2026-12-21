@@ -88,7 +88,7 @@ class CORE_EXPORT SVGImageChromeClient final : public IsolatedSVGChromeClient {
   TimerBase& GetTimerForTesting() const { return animation_timer_->Value(); }
   void AnimationTimerFired(TimerBase*);
 
-  raw_ptr<SVGImage, UnprotectedInRelease> image_;
+  raw_ptr<SVGImage> image_;
   Member<DisallowNewWrapper<HeapTaskRunnerTimer<SVGImageChromeClient>>>
       animation_timer_;
   enum {

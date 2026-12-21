@@ -80,8 +80,7 @@ class CORE_EXPORT TextFragmentAnchorMetrics final
   TextFragmentLinkOpenSource open_source_ =
       TextFragmentLinkOpenSource::kUnknown;
 
-  raw_ptr<const base::TickClock, UnprotectedInRelease | DanglingUntriaged>
-      tick_clock_;
+  raw_ptr<const base::TickClock, DanglingUntriaged> tick_clock_;
 };
 
 }  // namespace blink

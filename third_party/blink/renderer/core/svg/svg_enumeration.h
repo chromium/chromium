@@ -114,9 +114,7 @@ class SVGEnumeration : public SVGPropertyBase {
   virtual void NotifyChange() {}
 
   uint16_t value_;
-  const raw_ref<const SVGEnumerationMap,
-                UnprotectedInRelease | DanglingUntriaged>
-      map_;
+  const raw_ref<const SVGEnumerationMap, DanglingUntriaged> map_;
 };
 
 template <>

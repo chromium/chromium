@@ -57,8 +57,7 @@ class CORE_EXPORT TransformedHitTestLocation {
 
  private:
   std::optional<HitTestLocation> storage_;
-  raw_ptr<const HitTestLocation, UnprotectedInRelease | DanglingUntriaged>
-      location_;
+  raw_ptr<const HitTestLocation, DanglingUntriaged> location_;
 };
 
 }  // namespace blink

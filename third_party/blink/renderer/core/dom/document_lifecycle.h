@@ -165,8 +165,7 @@ class CORE_EXPORT DocumentLifecycle {
     }
 
    private:
-    const raw_ref<DocumentLifecycle, UnprotectedInRelease | DanglingUntriaged>
-        document_lifecycle_;
+    const raw_ref<DocumentLifecycle, DanglingUntriaged> document_lifecycle_;
   };
 
   class [[nodiscard]] CheckNoTransitionScope {

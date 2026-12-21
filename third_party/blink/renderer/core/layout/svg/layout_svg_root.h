@@ -229,8 +229,7 @@ class CORE_EXPORT LayoutSVGRoot final : public LayoutReplaced {
   // The new content size for SVG roots. This is set during layout, and cleared
   // afterwards. Always nullptr when this object isn't in the process of being
   // laid out.
-  raw_ptr<const PhysicalSize, UnprotectedInRelease | DanglingUntriaged>
-      new_content_size_ = nullptr;
+  raw_ptr<const PhysicalSize, DanglingUntriaged> new_content_size_ = nullptr;
 
   // True if the local transform of this object is not up-to-date.
   bool needs_transform_update_ : 1 = true;

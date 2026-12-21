@@ -718,8 +718,7 @@ class ScriptOnDestroyPlugin : public GarbageCollected<ScriptOnDestroyPlugin>,
   bool DestroyCalled() const { return destroy_called_; }
 
  private:
-  raw_ptr<WebPluginContainer, UnprotectedInRelease | DanglingUntriaged>
-      container_;
+  raw_ptr<WebPluginContainer, DanglingUntriaged> container_;
   bool destroy_called_ = false;
 };
 

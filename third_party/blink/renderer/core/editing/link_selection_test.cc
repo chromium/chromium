@@ -53,8 +53,7 @@ class LinkSelectionTestBase : public testing::Test {
   test::TaskEnvironment task_environment_;
 
   frame_test_helpers::WebViewHelper helper_;
-  raw_ptr<WebViewImpl, UnprotectedInRelease | DanglingUntriaged> web_view_ =
-      nullptr;
+  raw_ptr<WebViewImpl, DanglingUntriaged> web_view_ = nullptr;
   Persistent<WebLocalFrameImpl> main_frame_ = nullptr;
 };
 

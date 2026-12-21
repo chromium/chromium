@@ -85,13 +85,12 @@ struct FontMapping {
   }
 
   const char* family_name;
-  base::raw_span<const char* const, UnprotectedInRelease>
-      candidate_family_names;
+  base::raw_span<const char* const> candidate_family_names;
 };
 
 struct ScriptToFontFamilies {
   UScriptCode script;
-  base::raw_span<const char* const, UnprotectedInRelease> families;
+  base::raw_span<const char* const> families;
 };
 
 // A simple mapping from UScriptCode to family name. This is a sparse array,

@@ -286,11 +286,11 @@ class CORE_EXPORT SelectorQuery : public GarbageCollected<SelectorQuery> {
     //
     // We do not store an explicit edge for (sibling, mismatch), since it's
     // always the same compound.
-    raw_ptr<const Compound, UnprotectedInRelease | DanglingUntriaged>
+    raw_ptr<const Compound, DanglingUntriaged>
         next_compound_for_children_on_match = nullptr;
-    raw_ptr<const Compound, UnprotectedInRelease | DanglingUntriaged>
+    raw_ptr<const Compound, DanglingUntriaged>
         next_compound_for_siblings_on_match = nullptr;
-    raw_ptr<const Compound, UnprotectedInRelease | DanglingUntriaged>
+    raw_ptr<const Compound, DanglingUntriaged>
         next_compound_for_children_on_mismatch = nullptr;
   };
 

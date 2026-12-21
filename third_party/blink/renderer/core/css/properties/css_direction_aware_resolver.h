@@ -29,9 +29,7 @@ class CSSDirectionAwareResolver {
     bool Contains(CSSPropertyID) const;
 
    private:
-    base::raw_span<const CSSProperty* const,
-                   UnprotectedInRelease | DanglingUntriaged>
-        properties_;
+    base::raw_span<const CSSProperty* const, DanglingUntriaged> properties_;
   };
 
  public:

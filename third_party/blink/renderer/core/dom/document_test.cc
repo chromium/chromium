@@ -1914,8 +1914,7 @@ class DocumentURLCacheTest : public DocumentTest {
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
-  raw_ptr<Document::URLCache, UnprotectedInRelease | DanglingUntriaged> cache_ =
-      nullptr;
+  raw_ptr<Document::URLCache, DanglingUntriaged> cache_ = nullptr;
 };
 
 TEST_F(DocumentURLCacheTest, Get) {
