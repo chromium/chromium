@@ -21,6 +21,7 @@
 #include "base/trace_event/common/trace_event_common.h"
 #include "base/trace_event/trace_event.h"
 #include "base/types/expected_macros.h"
+#include "build/build_config.h"
 #include "cc/paint/paint_record.h"
 #include "cc/paint/paint_recorder.h"
 #include "components/paint_preview/common/mojom/paint_preview_recorder.mojom.h"
@@ -31,6 +32,11 @@
 #include "content/public/renderer/render_frame.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_registry.h"
 #include "third_party/blink/public/web/web_local_frame.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/feature_list.h"
+#include "base/task/lazy_thread_pool_task_runner.h"
+#endif
 
 namespace paint_preview {
 
@@ -116,6 +122,21 @@ void RecordToFileOnThreadPool(sk_sp<const SkPicture> skp,
   BuildAndSendResponse(std::move(tracker), std::move(out), std::move(callback));
 }
 
+#if BUILDFLAG(IS_ANDROID)
+// Enables posting `SerializeFileRecording()` to a shared sequenced task runner
+// so Skia serialization (which may query `FontDataManager` via Mojo on Android)
+// has a valid default sequence without leaking per-capture sequence/Mojo pipe
+// cycles via sequence-local storage.
+BASE_FEATURE(kPaintPreviewUseSequencedTaskRunner,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
+base::LazyThreadPoolSequencedTaskRunner g_serialize_task_runner =
+    LAZY_THREAD_POOL_SEQUENCED_TASK_RUNNER_INITIALIZER(
+        base::TaskTraits(base::TaskPriority::USER_VISIBLE,
+                         base::MayBlock(),
+                         base::WithBaseSyncPrimitives()));
+#endif
+
 // Handles file persistence storage.
 void SerializeFileRecording(sk_sp<const SkPicture> skp,
                             base::File skp_file,
@@ -123,13 +144,19 @@ void SerializeFileRecording(sk_sp<const SkPicture> skp,
                             std::optional<size_t> max_capture_size,
                             FinishedRecording out,
                             CapturePaintPreviewCallback callback) {
-  base::ThreadPool::PostTask(
-      FROM_HERE,
-      {base::TaskPriority::USER_VISIBLE, base::MayBlock(),
-       base::WithBaseSyncPrimitives()},
-      BindOnce(&RecordToFileOnThreadPool, skp, std::move(skp_file),
-               std::move(tracker), max_capture_size, std::move(out),
-               base::BindPostTaskToCurrentDefault(std::move(callback))));
+  auto task = BindOnce(&RecordToFileOnThreadPool, skp, std::move(skp_file),
+                       std::move(tracker), max_capture_size, std::move(out),
+                       base::BindPostTaskToCurrentDefault(std::move(callback)));
+#if BUILDFLAG(IS_ANDROID)
+  if (base::FeatureList::IsEnabled(kPaintPreviewUseSequencedTaskRunner)) {
+    g_serialize_task_runner.Get()->PostTask(FROM_HERE, std::move(task));
+    return;
+  }
+#endif
+  base::ThreadPool::PostTask(FROM_HERE,
+                             {base::TaskPriority::USER_VISIBLE,
+                              base::MayBlock(), base::WithBaseSyncPrimitives()},
+                             std::move(task));
 }
 
 // Handles memory buffer persistence storage.

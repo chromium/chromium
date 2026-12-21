@@ -10079,6 +10079,26 @@
             ]
         }
     ],
+    "FontDataServiceAndroid": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "FontDataServiceAndroid",
+                        "PaintPreviewUseSequencedTaskRunner"
+                    ],
+                    "disable_features": [
+                        "AndroidSystemFontPrewarming"
+                    ]
+                }
+            ]
+        }
+    ],
     "FontDataServiceChromeOS": [
         {
             "platforms": [

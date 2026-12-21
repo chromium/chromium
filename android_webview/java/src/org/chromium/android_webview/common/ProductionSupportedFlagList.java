@@ -709,6 +709,10 @@ public final class ProductionSupportedFlagList {
                 "Controls whether to schedule a flush of persistent histogram memory "
                         + "immediately after writing a system profile to it."),
         Flag.baseFeature(
+                "FontDataServiceAndroid",
+                "Enables fetching system fonts from the browser's FontDataService in Android "
+                        + "renderers."),
+        Flag.baseFeature(
                 BlinkFeatures.FONT_RESOURCE_DECODED_MEMORY_ACCOUNTING,
                 "Counts decoded font data in MemoryCache size accounting."),
         Flag.baseFeature(
