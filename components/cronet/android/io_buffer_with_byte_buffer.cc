@@ -13,7 +13,7 @@ namespace cronet {
 
 IOBufferWithByteBuffer::IOBufferWithByteBuffer(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jbyte_buffer,
+    jni_zero::JavaRef<JByteBuffer> jbyte_buffer,
     int32_t position,
     int32_t limit)
     : net::WrappedIOBuffer(

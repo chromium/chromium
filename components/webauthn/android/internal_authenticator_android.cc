@@ -168,7 +168,7 @@ content::RenderFrameHost* InternalAuthenticatorAndroid::GetRenderFrameHost() {
 void InternalAuthenticatorAndroid::InvokeMakeCredentialResponse(
     JNIEnv* env,
     int32_t status,
-    JavaRef<jobject> byte_buffer) {
+    JavaRef<JByteBuffer> byte_buffer) {
   blink::mojom::MakeCredentialAuthenticatorResponsePtr response;
 
   // |byte_buffer| may be null if authentication failed.
@@ -190,7 +190,7 @@ void InternalAuthenticatorAndroid::InvokeMakeCredentialResponse(
 void InternalAuthenticatorAndroid::InvokeGetAssertionResponse(
     JNIEnv* env,
     int32_t status,
-    JavaRef<jobject> byte_buffer) {
+    JavaRef<JByteBuffer> byte_buffer) {
   blink::mojom::GetAssertionAuthenticatorResponsePtr response;
 
   // |byte_buffer| may be null if authentication failed.

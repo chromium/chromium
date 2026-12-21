@@ -88,7 +88,7 @@ class CONTENT_EXPORT ImeAdapterAndroid : public RenderWidgetHostConnector {
   bool RequestTextInputStateUpdate(JNIEnv*);
   void HandleStylusWritingGestureAction(JNIEnv*,
                                         const int32_t,
-                                        jni_zero::JavaRef<jobject>);
+                                        jni_zero::JavaRef<JByteBuffer>);
   void CancelPreviewGesture();
 
   void OnStylusWritingGestureActionCompleted(

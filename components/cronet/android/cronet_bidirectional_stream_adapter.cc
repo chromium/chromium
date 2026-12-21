@@ -184,10 +184,11 @@ int32_t CronetBidirectionalStreamAdapter::Start(
   return 0;
 }
 
-bool CronetBidirectionalStreamAdapter::ReadData(JNIEnv* env,
-                                                JavaRef<jobject> jbyte_buffer,
-                                                int32_t jposition,
-                                                int32_t jlimit) {
+bool CronetBidirectionalStreamAdapter::ReadData(
+    JNIEnv* env,
+    JavaRef<JByteBuffer> jbyte_buffer,
+    int32_t jposition,
+    int32_t jlimit) {
   DCHECK_LT(jposition, jlimit);
 
   scoped_refptr<IOBufferWithByteBuffer> read_buffer(

@@ -23,8 +23,8 @@ TEST(JniByteBuffer, ConversionDoesNotCopy) {
   uint8_t bytes[] = {0, 1, 2, 3};
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  auto jbuffer =
-      jni_zero::AdoptRef(env, env->NewDirectByteBuffer(bytes, sizeof(bytes)));
+  auto jbuffer = jni_zero::ScopedJavaLocalRef<JByteBuffer>::Adopt(
+      env, env->NewDirectByteBuffer(bytes, sizeof(bytes)));
   ASSERT_TRUE(jbuffer);
 
   base::span<const uint8_t> span = JavaByteBufferToSpan(env, jbuffer);
@@ -46,14 +46,16 @@ TEST(JniByteBuffer, DISABLED_ConversionFromNonBuffer) {
 
   auto jnonbuffer = jni_zero::AdoptRef(env, env->NewObject(cls, init));
 
+  // Cast deliberately to test passing a non-ByteBuffer object at runtime.
   std::optional<base::span<const uint8_t>> maybe_span =
-      MaybeJavaByteBufferToSpan(env, jnonbuffer);
+      MaybeJavaByteBufferToSpan(env, jnonbuffer.As<JByteBuffer>());
   EXPECT_FALSE(maybe_span.has_value());
 }
 
 TEST(JniByteBuffer, ZeroByteConversionSucceeds) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  auto jbuffer = jni_zero::AdoptRef(env, env->NewDirectByteBuffer(nullptr, 0));
+  auto jbuffer = jni_zero::ScopedJavaLocalRef<JByteBuffer>::Adopt(
+      env, env->NewDirectByteBuffer(nullptr, 0));
   ASSERT_TRUE(jbuffer);
 
   base::span<const uint8_t> span = JavaByteBufferToSpan(env, jbuffer);

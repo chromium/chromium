@@ -49,7 +49,7 @@ bool PaymentHandlerHost::IsWaitingForPaymentDetailsUpdate(JNIEnv* env) const {
 
 void PaymentHandlerHost::UpdateWith(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> response_buffer) {
+    jni_zero::JavaRef<JByteBuffer> response_buffer) {
   mojom::PaymentRequestDetailsUpdatePtr response;
   auto span = base::android::JavaByteBufferToSpan(env, response_buffer);
   bool success = mojom::PaymentRequestDetailsUpdate::Deserialize(

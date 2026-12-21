@@ -13,12 +13,12 @@
 
 namespace base::android {
 
-// Given a JNIEnv and a jobject representing a byte buffer, produce a base::span
-// corresponding to that byte buffer. These crash at runtime if the passed-in
-// jobject does not correspond to a java.nio.Buffer, or if the passed-in buffer
-// is unaligned and the current CPU architecture may sometimes require aligned
-// accesses - this requirement is enforced even if your code never actually
-// *does* the types of accesses that require alignment.
+// Given a JNIEnv and a JByteBuffer representing a direct byte buffer, produce a
+// base::span corresponding to that byte buffer. These crash at runtime if the
+// passed-in object does not correspond to a direct java.nio.Buffer, or if the
+// passed-in buffer is unaligned and the current CPU architecture may sometimes
+// require aligned accesses - this requirement is enforced even if your code
+// never actually *does* the types of accesses that require alignment.
 //
 // Usually, that is what you want, since both of those conditions are programmer
 // errors.
@@ -26,17 +26,17 @@ namespace base::android {
 // If needed, there are also variants below starting with Maybe that return
 // std::nullopt in that case and do not crash.
 base::span<const uint8_t> BASE_EXPORT
-JavaByteBufferToSpan(JNIEnv* env, jni_zero::JavaRef<jobject> buffer);
+JavaByteBufferToSpan(JNIEnv* env, jni_zero::JavaRef<JByteBuffer> buffer);
 
 base::span<uint8_t> BASE_EXPORT
-JavaByteBufferToMutableSpan(JNIEnv* env, jni_zero::JavaRef<jobject> buffer);
+JavaByteBufferToMutableSpan(JNIEnv* env, jni_zero::JavaRef<JByteBuffer> buffer);
 
 std::optional<base::span<const uint8_t>> BASE_EXPORT
-MaybeJavaByteBufferToSpan(JNIEnv* env, jni_zero::JavaRef<jobject> buffer);
+MaybeJavaByteBufferToSpan(JNIEnv* env, jni_zero::JavaRef<JByteBuffer> buffer);
 
 std::optional<base::span<uint8_t>> BASE_EXPORT
 MaybeJavaByteBufferToMutableSpan(JNIEnv* env,
-                                 jni_zero::JavaRef<jobject> buffer);
+                                 jni_zero::JavaRef<JByteBuffer> buffer);
 
 }  // namespace base::android
 

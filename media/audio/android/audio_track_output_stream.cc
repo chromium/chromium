@@ -156,7 +156,7 @@ void AudioTrackOutputStream::GetVolume(double* volume) {
 // AudioOutputStream::SourceCallback implementation methods called from Java.
 ScopedJavaLocalRef<jobject> AudioTrackOutputStream::OnMoreData(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> audio_data,
+    jni_zero::JavaRef<JByteBuffer> audio_data,
     int64_t delay_in_frame) {
   DCHECK(callback_);
 

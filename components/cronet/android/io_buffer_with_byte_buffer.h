@@ -23,7 +23,7 @@ class IOBufferWithByteBuffer : public net::WrappedIOBuffer {
   // written, preserved to verify that buffer is not changed externally during
   // networking operations.
   IOBufferWithByteBuffer(JNIEnv* env,
-                         jni_zero::JavaRef<jobject> jbyte_buffer,
+                         jni_zero::JavaRef<JByteBuffer> jbyte_buffer,
                          int32_t position,
                          int32_t limit);
 
@@ -33,12 +33,12 @@ class IOBufferWithByteBuffer : public net::WrappedIOBuffer {
   int32_t initial_position() const { return initial_position_; }
   int32_t initial_limit() const { return initial_limit_; }
 
-  const jni_zero::JavaRef<jobject>& byte_buffer() const { return byte_buffer_; }
+  jni_zero::JavaRef<JByteBuffer> byte_buffer() const { return byte_buffer_; }
 
  private:
   ~IOBufferWithByteBuffer() override;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> byte_buffer_;
+  jni_zero::ScopedJavaGlobalRef<JByteBuffer> byte_buffer_;
 
   const int32_t initial_position_;
   const int32_t initial_limit_;

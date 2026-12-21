@@ -87,7 +87,7 @@ class CronetURLRequestAdapter : public CronetURLRequest::Callback {
 
   // Reads more data.
   bool ReadData(JNIEnv* env,
-                jni_zero::JavaRef<jobject> jbyte_buffer,
+                jni_zero::JavaRef<JByteBuffer> jbyte_buffer,
                 int32_t jposition,
                 int32_t jcapacity);
 

@@ -63,7 +63,7 @@ static void JNI_TabStoragePackager_OnTabStorageMetadataFetched(
     bool tab_has_sensitive_content,
     std::optional<std::string> opener_app_id,
     bool has_pending_load_params,
-    jni_zero::JavaRef<jobject> web_contents_state_buffer,
+    jni_zero::JavaRef<JByteBuffer> web_contents_state_buffer,
     int32_t saved_state_version) {
   auto* metadata = reinterpret_cast<TabStorageMetadata*>(metadata_ptr);
   metadata->timestamp_millis = timestamp_millis;

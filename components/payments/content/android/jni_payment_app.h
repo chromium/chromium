@@ -32,7 +32,7 @@ class JniPaymentApp : public PaymentApp::Delegate {
   bool IsValidForPaymentMethodData(
       JNIEnv* env,
       jni_zero::JavaRef<jstring> jmethod,
-      jni_zero::JavaRef<jobject> jdata_byte_buffer);
+      jni_zero::JavaRef<JByteBuffer> jdata_byte_buffer);
 
   bool HandlesShippingAddress(JNIEnv* env);
 
@@ -51,7 +51,7 @@ class JniPaymentApp : public PaymentApp::Delegate {
   void InvokePaymentApp(JNIEnv* env, jni_zero::JavaRef<jobject> jcallback);
 
   void UpdateWith(JNIEnv* env,
-                  jni_zero::JavaRef<jobject> jresponse_byte_buffer);
+                  jni_zero::JavaRef<JByteBuffer> jresponse_byte_buffer);
 
   void OnPaymentDetailsNotUpdated(JNIEnv* env);
 
@@ -72,7 +72,7 @@ class JniPaymentApp : public PaymentApp::Delegate {
 
   jni_zero::ScopedJavaLocalRef<jbyteArray> SetAppSpecificResponseFields(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> jpayment_response);
+      jni_zero::JavaRef<JByteBuffer> jpayment_response);
 
   void FreeNativeObjectSoon(JNIEnv* env);
 

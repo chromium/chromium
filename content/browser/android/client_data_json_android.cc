@@ -26,7 +26,7 @@ namespace {
 
 void DeserializePaymentOptionsFromJavaByteBuffer(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jbuffer,
+    jni_zero::JavaRef<JByteBuffer> jbuffer,
     mojo::StructPtr<blink::mojom::PaymentOptions>* out) {
   CHECK(out, base::NotFatalUntil::M159);
   if (jbuffer.is_null()) {
@@ -52,7 +52,7 @@ JNI_ClientDataJsonImpl_BuildClientDataJson(
     jni_zero::JavaRef<jstring> jcaller_origin,
     jni_zero::JavaRef<jbyteArray> jchallenge,
     bool jis_cross_origin,
-    jni_zero::JavaRef<jobject> joptions_byte_buffer,
+    jni_zero::JavaRef<JByteBuffer> joptions_byte_buffer,
     jni_zero::JavaRef<jstring> jrelying_party_id,
     jni_zero::JavaRef<jobject> jtop_origin) {
   webauthn::ClientDataRequestType type =

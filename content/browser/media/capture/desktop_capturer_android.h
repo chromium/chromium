@@ -131,7 +131,7 @@ class CONTENT_EXPORT DesktopCapturerAndroid final
     // Java callback to run when this plane's buffer is no longer in use.
     jni_zero::ScopedJavaGlobalRef<JRunnable> release_cb;
     // Java ByteBuffer containing the plane data.
-    jni_zero::ScopedJavaGlobalRef<jobject> buf;
+    jni_zero::ScopedJavaGlobalRef<JByteBuffer> buf;
     // The number of bytes between the start of adjacent pixels in a row.
     base::CheckedNumeric<uint32_t> pixel_stride;
     // The number of bytes between the start of adjacent rows of pixels.

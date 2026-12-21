@@ -31,7 +31,7 @@ scoped_refptr<SharedDictionaryWithByteBuffer>
 SharedDictionaryWithByteBuffer::MaybeCreate(
     JNIEnv* env,
     jni_zero::JavaRef<jbyteArray> dictionary_sha256_hash,
-    jni_zero::JavaRef<jobject> dictionary_content_byte_buffer,
+    jni_zero::JavaRef<JByteBuffer> dictionary_content_byte_buffer,
     int32_t dictionary_content_position,
     int32_t dictionary_content_limit,
     jni_zero::JavaRef<jstring> dictionary_id) {
@@ -47,7 +47,7 @@ SharedDictionaryWithByteBuffer::MaybeCreate(
 SharedDictionaryWithByteBuffer::SharedDictionaryWithByteBuffer(
     JNIEnv* env,
     jni_zero::JavaRef<jbyteArray> dictionary_sha256_hash,
-    jni_zero::JavaRef<jobject> dictionary_content_byte_buffer,
+    jni_zero::JavaRef<JByteBuffer> dictionary_content_byte_buffer,
     int32_t dictionary_content_position,
     int32_t dictionary_content_limit,
     jni_zero::JavaRef<jstring> dictionary_id)

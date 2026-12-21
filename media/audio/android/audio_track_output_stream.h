@@ -42,8 +42,10 @@ class MEDIA_EXPORT AudioTrackOutputStream : public MuteableAudioOutputStream {
   void SetMute(bool muted) override;
 
   // AudioOutputStream::SourceCallback implementation methods called from Java.
-  jni_zero::ScopedJavaLocalRef<jobject>
-  OnMoreData(JNIEnv* env, jni_zero::JavaRef<jobject> audio_data, int64_t delay);
+  jni_zero::ScopedJavaLocalRef<jobject> OnMoreData(
+      JNIEnv* env,
+      jni_zero::JavaRef<JByteBuffer> audio_data,
+      int64_t delay);
   void OnError(JNIEnv* env);
   int64_t GetAddress(JNIEnv* env, jni_zero::JavaRef<jobject> byte_buffer);
 

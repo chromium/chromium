@@ -22,7 +22,7 @@ namespace android {
 // deserialization is successful.
 template <typename T>
 bool DeserializeFromJavaByteBuffer(JNIEnv* env,
-                                   jni_zero::JavaRef<jobject> jbuffer,
+                                   jni_zero::JavaRef<JByteBuffer> jbuffer,
                                    mojo::StructPtr<T>* out) {
   DCHECK(out);
   base::span<const uint8_t> native_buffer =
@@ -36,7 +36,7 @@ bool DeserializeFromJavaByteBuffer(JNIEnv* env,
 template <typename T>
 bool DeserializeFromJavaByteBufferArray(
     JNIEnv* env,
-    jni_zero::JavaRef<jobjectArray> jbuffers,
+    jni_zero::JavaRef<JArray<JByteBuffer>> jbuffers,
     std::vector<mojo::StructPtr<T>>* out) {
   DCHECK(out);
   out->clear();

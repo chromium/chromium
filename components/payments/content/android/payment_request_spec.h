@@ -46,10 +46,11 @@ class PaymentRequestSpec {
 
   // Called when the renderer updates the payment details in response to, e.g.,
   // new shipping address.
-  void UpdateWith(JNIEnv* env, jni_zero::JavaRef<jobject> jdetails_buffer);
+  void UpdateWith(JNIEnv* env, jni_zero::JavaRef<JByteBuffer> jdetails_buffer);
 
   // Called when the merchant retries a failed payment.
-  void Retry(JNIEnv* env, jni_zero::JavaRef<jobject> jvalidation_errors_buffer);
+  void Retry(JNIEnv* env,
+             jni_zero::JavaRef<JByteBuffer> jvalidation_errors_buffer);
 
   // Recomputes spec based on details.
   void RecomputeSpecForDetails(JNIEnv* env);

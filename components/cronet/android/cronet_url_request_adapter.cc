@@ -76,7 +76,7 @@ static int64_t JNI_CronetUrlRequest_CreateRequestAdapter(
     int32_t jtraffic_stats_uid,
     int32_t jidempotency,
     JavaRef<jbyteArray> jdictionary_sha256_hash,
-    JavaRef<jobject> jdictionary_byte_buffer,
+    JavaRef<JByteBuffer> jdictionary_byte_buffer,
     int32_t jdictionary_position,
     int32_t jdictionary_limit,
     JavaRef<jstring> jdictionary_id,
@@ -180,7 +180,7 @@ void CronetURLRequestAdapter::FollowDeferredRedirect(JNIEnv* env) {
 }
 
 bool CronetURLRequestAdapter::ReadData(JNIEnv* env,
-                                       JavaRef<jobject> jbyte_buffer,
+                                       JavaRef<JByteBuffer> jbyte_buffer,
                                        int32_t jposition,
                                        int32_t jlimit) {
   DCHECK_LT(jposition, jlimit);

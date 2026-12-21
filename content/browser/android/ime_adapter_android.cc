@@ -493,7 +493,7 @@ void ImeAdapterAndroid::OnEditElementFocusedForStylusWriting(
 void ImeAdapterAndroid::HandleStylusWritingGestureAction(
     JNIEnv* env,
     const int32_t id,
-    JavaRef<jobject> jgesture_data_byte_buffer) {
+    JavaRef<JByteBuffer> jgesture_data_byte_buffer) {
   auto* input_handler = GetFocusedFrameWidgetInputHandler();
   if (!input_handler)
     return;

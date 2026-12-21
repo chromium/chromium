@@ -35,7 +35,7 @@ namespace tabs {
 jni_zero::ScopedJavaLocalRef<jobject> CreateLoadedTabState(
     JNIEnv* env,
     tabs_pb::TabState& tab_state) {
-  jni_zero::ScopedJavaLocalRef<jobject> j_web_contents_state_buffer;
+  jni_zero::ScopedJavaLocalRef<JByteBuffer> j_web_contents_state_buffer;
   // Take ownership of the protobuf's C++ `std::string`, copy its bytes into a
   // Java-owned direct `ByteBuffer` (`ByteBuffer.allocateDirect`) when
   // non-empty, and free the C++ `std::string` immediately when `state_bytes`

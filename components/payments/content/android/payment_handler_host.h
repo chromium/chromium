@@ -72,7 +72,7 @@ class PaymentHandlerHost {
   // Notifies the payment handler that the merchant has updated the payment
   // details. The |response_buffer| should be a serialization of a valid
   // PaymentRequestDetailsUpdate.java object.
-  void UpdateWith(JNIEnv* env, jni_zero::JavaRef<jobject> response_buffer);
+  void UpdateWith(JNIEnv* env, jni_zero::JavaRef<JByteBuffer> response_buffer);
 
   // Notifies the payment handler that the merchant ignored the payment
   // method change event.

@@ -686,7 +686,7 @@ MediaCodecResult MediaCodecBridgeImpl::QueueSecureInputBuffer(
     }
 
     if (!data.empty()) {
-      ScopedJavaLocalRef<jobject> j_buffer =
+      ScopedJavaLocalRef<JByteBuffer> j_buffer =
           Java_ObtainBlockResult_buffer(env, j_result);
       base::android::JavaByteBufferToMutableSpan(env, j_buffer)
           .first(data.size())
@@ -875,7 +875,7 @@ base::span<uint8_t> MediaCodecBridgeImpl::GetInputBuffer(
     int input_buffer_index) {
   DCHECK(!use_block_model_);
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_buffer(
+  ScopedJavaLocalRef<JByteBuffer> j_buffer(
       Java_MediaCodecBridge_getInputBuffer(env, j_bridge_, input_buffer_index));
   return j_buffer.is_null()
              ? base::span<uint8_t>()
@@ -887,7 +887,7 @@ MediaCodecResult MediaCodecBridgeImpl::CopyFromOutputBuffer(
     size_t offset,
     base::span<uint8_t> dst) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_buffer(
+  ScopedJavaLocalRef<JByteBuffer> j_buffer(
       Java_MediaCodecBridge_getOutputBuffer(env, j_bridge_, index));
   if (j_buffer.is_null()) {
     return {MediaCodecResult::Codes::kError, "Unable to get output buffer."};
@@ -963,7 +963,8 @@ MediaCodecResult MediaCodecBridgeImpl::QueueInputBlock(
   }
 
   if (!data.empty()) {
-    auto j_buffer = Java_ObtainBlockResult_buffer(env, j_result);
+    ScopedJavaLocalRef<JByteBuffer> j_buffer =
+        Java_ObtainBlockResult_buffer(env, j_result);
     base::android::JavaByteBufferToMutableSpan(env, j_buffer)
         .first(data.size())
         .copy_from_nonoverlapping(data);

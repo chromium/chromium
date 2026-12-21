@@ -39,8 +39,9 @@ static ScopedJavaLocalRef<jobject> JNI_ValidationTestUtil_ParseData(
         base::android::ConvertUTF8ToJavaString(env, error_message);
     return Java_ValidationTestUtil_buildData(env, nullptr, 0, j_error_message);
   }
-  ScopedJavaLocalRef<jobject> byte_buffer = jni_zero::ByteBufferAllocateDirect(
-      env, base::checked_cast<int>(data.size()));
+  ScopedJavaLocalRef<JByteBuffer> byte_buffer =
+      jni_zero::ByteBufferAllocateDirect(env,
+                                         base::checked_cast<int>(data.size()));
   CHECK(byte_buffer);
   base::android::JavaByteBufferToMutableSpan(env, byte_buffer).copy_from(data);
   return Java_ValidationTestUtil_buildData(env, byte_buffer, num_handles,

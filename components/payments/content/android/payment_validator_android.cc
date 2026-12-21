@@ -30,7 +30,7 @@ namespace payments {
 
 static bool JNI_PaymentValidator_ValidatePaymentDetailsAndroid(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> buffer) {
+    jni_zero::JavaRef<JByteBuffer> buffer) {
   mojom::PaymentDetailsPtr details;
   auto span = base::android::JavaByteBufferToSpan(env, buffer);
   if (!mojom::PaymentDetails::Deserialize(span.data(), span.size(), &details)) {
@@ -43,7 +43,7 @@ static bool JNI_PaymentValidator_ValidatePaymentDetailsAndroid(
 
 static bool JNI_PaymentValidator_ValidatePaymentValidationErrorsAndroid(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> buffer) {
+    jni_zero::JavaRef<JByteBuffer> buffer) {
   mojom::PaymentValidationErrorsPtr errors;
   auto span = base::android::JavaByteBufferToSpan(env, buffer);
   if (!mojom::PaymentValidationErrors::Deserialize(span.data(), span.size(),
@@ -58,7 +58,7 @@ static bool JNI_PaymentValidator_ValidatePaymentValidationErrorsAndroid(
 static jint
 JNI_PaymentValidator_ValidateSecurePaymentConfirmationRequestAndroid(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> buffer,
+    jni_zero::JavaRef<JByteBuffer> buffer,
     const url::Origin& initiator_origin,
     const std::string& application_locale) {
   mojom::SecurePaymentConfirmationRequestPtr request;

@@ -64,10 +64,10 @@ class InternalAuthenticatorAndroid : public webauthn::InternalAuthenticator {
 
   void InvokeMakeCredentialResponse(JNIEnv* env,
                                     int32_t status,
-                                    jni_zero::JavaRef<jobject> byte_buffer);
+                                    jni_zero::JavaRef<JByteBuffer> byte_buffer);
   void InvokeGetAssertionResponse(JNIEnv* env,
                                   int32_t status,
-                                  jni_zero::JavaRef<jobject> byte_buffer);
+                                  jni_zero::JavaRef<JByteBuffer> byte_buffer);
   void InvokeIsUserVerifyingPlatformAuthenticatorAvailableResponse(
       JNIEnv* env,
       bool is_uvpaa);

@@ -69,7 +69,7 @@ ScopedJavaLocalRef<jobjectArray> JniPaymentApp::GetInstrumentMethodNames(
 bool JniPaymentApp::IsValidForPaymentMethodData(
     JNIEnv* env,
     JavaRef<jstring> jmethod,
-    JavaRef<jobject> jdata_byte_buffer) {
+    JavaRef<JByteBuffer> jdata_byte_buffer) {
   if (!jdata_byte_buffer) {
     bool is_valid = false;
     payment_app_->IsValidForPaymentMethodIdentifier(
@@ -125,7 +125,7 @@ void JniPaymentApp::InvokePaymentApp(JNIEnv* env, JavaRef<jobject> jcallback) {
 }
 
 void JniPaymentApp::UpdateWith(JNIEnv* env,
-                               JavaRef<jobject> jresponse_byte_buffer) {
+                               JavaRef<JByteBuffer> jresponse_byte_buffer) {
   mojom::PaymentRequestDetailsUpdatePtr response;
   bool success = android::DeserializeFromJavaByteBuffer(
       env, jresponse_byte_buffer, &response);
@@ -174,7 +174,7 @@ void JniPaymentApp::SetPaymentHandlerHost(
 
 ScopedJavaLocalRef<jbyteArray> JniPaymentApp::SetAppSpecificResponseFields(
     JNIEnv* env,
-    JavaRef<jobject> jpayment_response) {
+    JavaRef<JByteBuffer> jpayment_response) {
   mojom::PaymentResponsePtr response;
   bool success =
       android::DeserializeFromJavaByteBuffer(env, jpayment_response, &response);

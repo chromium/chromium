@@ -63,7 +63,7 @@ constexpr size_t kMaxNavigationStateSize =
     std::numeric_limits<sessions::SessionCommand::size_type>::max() -
     kSessionCommandOverheadBytes;
 
-ScopedJavaLocalRef<jobject> CreateByteBufferDirect(JNIEnv* env, int size) {
+ScopedJavaLocalRef<JByteBuffer> CreateByteBufferDirect(JNIEnv* env, int size) {
   return jni_zero::ByteBufferAllocateDirect(env, size);
 }
 
@@ -104,7 +104,7 @@ void WriteSerializedNavigationsIntoPickle(
   }
 }
 
-ScopedJavaLocalRef<jobject> WriteSerializedNavigationsAsByteBuffer(
+ScopedJavaLocalRef<JByteBuffer> WriteSerializedNavigationsAsByteBuffer(
     JNIEnv* env,
     bool is_off_the_record,
     base::span<const sessions::SerializedNavigationEntry> navigations,
@@ -112,7 +112,7 @@ ScopedJavaLocalRef<jobject> WriteSerializedNavigationsAsByteBuffer(
   base::Pickle pickle;
   WriteSerializedNavigationsIntoPickle(is_off_the_record, navigations,
                                        current_entry, pickle);
-  ScopedJavaLocalRef<jobject> buffer =
+  ScopedJavaLocalRef<JByteBuffer> buffer =
       CreateByteBufferDirect(env, static_cast<int>(pickle.size()));
   if (buffer) {
     base::span<uint8_t> buffer_span =
@@ -137,7 +137,7 @@ std::vector<sessions::SerializedNavigationEntry> SerializeNavigations(
 // Common implementation for GetContentsStateAsByteBuffer() and
 // CreateContentsStateAsByteBuffer(). Does not assume ownership of the
 // navigations.
-ScopedJavaLocalRef<jobject> WriteNavigationsAsByteBuffer(
+ScopedJavaLocalRef<JByteBuffer> WriteNavigationsAsByteBuffer(
     JNIEnv* env,
     bool is_off_the_record,
     base::span<content::NavigationEntry* const> navigations,
@@ -207,7 +207,7 @@ bool WriteContentsStateToPickle(content::WebContents* web_contents,
 }  // namespace
 
 WebContentsStateByteBuffer::WebContentsStateByteBuffer(
-    ScopedJavaLocalRef<jobject> web_contents_byte_buffer_result,
+    ScopedJavaLocalRef<JByteBuffer> web_contents_byte_buffer_result,
     int saved_state_version)
     : state_version_(saved_state_version) {
   java_buffer_.Reset(web_contents_byte_buffer_result);
@@ -235,7 +235,7 @@ std::unique_ptr<base::Pickle> WebContentsState::WriteContentsStateAsPickle(
   return pickle;
 }
 
-ScopedJavaLocalRef<jobject> WebContentsState::GetContentsStateAsByteBuffer(
+ScopedJavaLocalRef<JByteBuffer> WebContentsState::GetContentsStateAsByteBuffer(
     JNIEnv* env,
     content::WebContents* web_contents) {
   base::Pickle pickle;
@@ -243,7 +243,7 @@ ScopedJavaLocalRef<jobject> WebContentsState::GetContentsStateAsByteBuffer(
     return nullptr;
   }
 
-  ScopedJavaLocalRef<jobject> buffer =
+  ScopedJavaLocalRef<JByteBuffer> buffer =
       CreateByteBufferDirect(env, static_cast<int>(pickle.size()));
   if (buffer) {
     base::span<uint8_t> buffer_span =
@@ -254,7 +254,8 @@ ScopedJavaLocalRef<jobject> WebContentsState::GetContentsStateAsByteBuffer(
 }
 
 // static
-ScopedJavaLocalRef<jobject> WebContentsState::CreateContentsStateAsByteBuffer(
+ScopedJavaLocalRef<JByteBuffer>
+WebContentsState::CreateContentsStateAsByteBuffer(
     JNIEnv* env,
     bool is_off_the_record,
     base::span<const sessions::SerializedNavigationEntry> navigations,
@@ -267,7 +268,7 @@ ScopedJavaLocalRef<jobject> WebContentsState::CreateContentsStateAsByteBuffer(
                                                 navigations, current_entry);
 }
 
-ScopedJavaLocalRef<jobject>
+ScopedJavaLocalRef<JByteBuffer>
 WebContentsState::DeleteNavigationEntriesFromByteBuffer(
     JNIEnv* env,
     base::span<const uint8_t> buffer,
@@ -471,7 +472,7 @@ bool WebContentsState::ExtractMetadata(base::span<const uint8_t> buffer,
   return true;
 }
 
-ScopedJavaLocalRef<jobject>
+ScopedJavaLocalRef<JByteBuffer>
 WebContentsState::CreateSingleNavigationStateAsByteBuffer(
     JNIEnv* env,
     BrowserContext* browser_context,
@@ -517,7 +518,7 @@ base::Pickle WebContentsState::CreateSingleNavigationStateAsPickle(
   return pickle;
 }
 
-ScopedJavaLocalRef<jobject> WebContentsState::AppendPendingNavigation(
+ScopedJavaLocalRef<JByteBuffer> WebContentsState::AppendPendingNavigation(
     JNIEnv* env,
     BrowserContext* browser_context,
     base::span<const uint8_t> buffer,
@@ -569,7 +570,7 @@ ScopedJavaLocalRef<jobject> WebContentsState::AppendPendingNavigation(
 static content::WebContents* JNI_WebContentsState_RestoreContentsFromByteBuffer(
     JNIEnv* env,
     Profile* profile,
-    JavaRef<jobject> state,
+    JavaRef<JByteBuffer> state,
     int32_t saved_state_version,
     bool initially_hidden,
     bool no_renderer) {
@@ -581,17 +582,17 @@ static content::WebContents* JNI_WebContentsState_RestoreContentsFromByteBuffer(
       .release();
 }
 
-static ScopedJavaLocalRef<jobject>
+static ScopedJavaLocalRef<JByteBuffer>
 JNI_WebContentsState_GetContentsStateAsByteBuffer(JNIEnv* env,
                                                   WebContents* web_contents) {
   return WebContentsState::GetContentsStateAsByteBuffer(env, web_contents);
 }
 
-static ScopedJavaLocalRef<jobject> JNI_WebContentsState_DeleteNavigationEntries(
-    JNIEnv* env,
-    JavaRef<jobject> state,
-    int32_t saved_state_version,
-    int64_t predicate_ptr) {
+static ScopedJavaLocalRef<JByteBuffer>
+JNI_WebContentsState_DeleteNavigationEntries(JNIEnv* env,
+                                             JavaRef<JByteBuffer> state,
+                                             int32_t saved_state_version,
+                                             int64_t predicate_ptr) {
   base::span<const uint8_t> span =
       base::android::JavaByteBufferToSpan(env, state);
 
@@ -602,7 +603,7 @@ static ScopedJavaLocalRef<jobject> JNI_WebContentsState_DeleteNavigationEntries(
       env, span, saved_state_version, *predicate);
 }
 
-static ScopedJavaLocalRef<jobject>
+static ScopedJavaLocalRef<JByteBuffer>
 JNI_WebContentsState_CreateSingleNavigationStateAsByteBuffer(
     JNIEnv* env,
     Profile* profile,
@@ -616,10 +617,11 @@ JNI_WebContentsState_CreateSingleNavigationStateAsByteBuffer(
       referrer_policy, std::move(initiator_origin));
 }
 
-static ScopedJavaLocalRef<jobject> JNI_WebContentsState_AppendPendingNavigation(
+static ScopedJavaLocalRef<JByteBuffer>
+JNI_WebContentsState_AppendPendingNavigation(
     JNIEnv* env,
     Profile* profile,
-    JavaRef<jobject> state,
+    JavaRef<JByteBuffer> state,
     int32_t saved_state_version,
     bool clobber_current_entry,
     std::u16string&& title,
@@ -638,7 +640,7 @@ static ScopedJavaLocalRef<jobject> JNI_WebContentsState_AppendPendingNavigation(
 
 static ScopedJavaLocalRef<jobject> JNI_WebContentsState_GetMetadata(
     JNIEnv* env,
-    JavaRef<jobject> state,
+    JavaRef<JByteBuffer> state,
     int32_t saved_state_version) {
   base::span<const uint8_t> span =
       base::android::JavaByteBufferToSpan(env, state);
