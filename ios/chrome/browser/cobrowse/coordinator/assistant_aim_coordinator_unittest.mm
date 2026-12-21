@@ -16,6 +16,7 @@
 #import "ios/chrome/browser/assistant/coordinator/assistant_container_commands.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_delegate.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_detent.h"
+#import "ios/chrome/browser/cobrowse/coordinator/assistant_aim_mediator.h"
 #import "ios/chrome/browser/cobrowse/model/cobrowse_browser_agent.h"
 #import "ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_constants.h"
 #import "ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_recorder.h"
@@ -180,6 +181,24 @@ class AssistantAIMCoordinatorTest : public PlatformTest {
           [coordinator_ stopWithDismissalReason:reason];
           coordinator_ = nil;
         });
+  }
+
+  // Assigns `mock_view_controller` to `coordinator_`, triggers the close-button
+  // delegate callback, and returns the captured container dismissal completion.
+  ProceduralBlock TapCloseAndCaptureDismissalCompletion(
+      id mock_view_controller) {
+    [coordinator_ setValue:mock_view_controller forKey:@"viewController"];
+    __block ProceduralBlock dismissal_completion = nil;
+    OCMExpect([mock_container_handler_
+        dismissAssistantContainerAnimated:YES
+                               completion:[OCMArg checkWithBlock:^BOOL(
+                                                      ProceduralBlock block) {
+                                 dismissal_completion = block;
+                                 return YES;
+                               }]]);
+    [static_cast<id<AssistantAIMViewControllerDelegate>>(coordinator_)
+        assistantAIMViewControllerDidTapClose:mock_view_controller];
+    return dismissal_completion;
   }
 
  protected:
@@ -750,4 +769,107 @@ TEST_F(AssistantAIMCoordinatorTest,
       didDisappearAnimated:YES];
 
   EXPECT_OCMOCK_VERIFY(mock_scene_handler_);
+}
+
+// Tests that `assistantAIMMediator:didRequestCloseWithReason:` ends the session
+// and closes the assistant with `kWebStateClosed`.
+TEST_F(AssistantAIMCoordinatorTest,
+       MediatorDidRequestClose_EndsSessionAndCloses) {
+  id mock_mediator = OCMClassMock([AssistantAIMMediator class]);
+  [coordinator_ setValue:mock_mediator forKey:@"mediator"];
+
+  OCMExpect([mock_mediator endSession]);
+  OCMExpect([mock_scene_handler_
+      closeAssistantWithReason:AssistantAimDismissalReason::kWebStateClosed]);
+
+  [static_cast<id<AssistantAIMMediatorDelegate>>(coordinator_)
+           assistantAIMMediator:mock_mediator
+      didRequestCloseWithReason:AssistantAimDismissalReason::kWebStateClosed];
+
+  EXPECT_OCMOCK_VERIFY(mock_mediator);
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler_);
+  [coordinator_ setValue:nil forKey:@"mediator"];
+  [mock_mediator stopMocking];
+}
+
+// Tests that `assistantAIMMediator:didRequestCloseWithReason:` still closes the
+// assistant with `kWebStateClosed` when the session is inactive (e.g. during
+// the close undo window or from the debug entrypoint).
+TEST_F(AssistantAIMCoordinatorTest,
+       MediatorDidRequestClose_ClosesWhenSessionInactive) {
+  CobrowseBrowserAgent::CreateForBrowser(browser_.get());
+  ASSERT_FALSE(
+      CobrowseBrowserAgent::FromBrowser(browser_.get())->IsSessionActive());
+
+  OCMExpect([mock_scene_handler_
+      closeAssistantWithReason:AssistantAimDismissalReason::kWebStateClosed]);
+
+  [static_cast<id<AssistantAIMMediatorDelegate>>(coordinator_)
+           assistantAIMMediator:nil
+      didRequestCloseWithReason:AssistantAimDismissalReason::kWebStateClosed];
+
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler_);
+}
+
+// Tests that stopping the coordinator while the close undo snackbar is visible
+// dismisses it and clears its completion so it does not re-trigger close.
+TEST_F(AssistantAIMCoordinatorTest,
+       StopWithDismissalReason_DismissesVisibleUndoSnackbar) {
+  id mock_view_controller = OCMClassMock([AssistantAIMViewController class]);
+  ProceduralBlock dismissal_completion =
+      TapCloseAndCaptureDismissalCompletion(mock_view_controller);
+  ASSERT_NE(nil, dismissal_completion);
+
+  __block SnackbarMessage* captured_message = nil;
+  OCMExpect([mock_snackbar_handler_
+      showSnackbarMessage:[OCMArg checkWithBlock:^BOOL(SnackbarMessage* msg) {
+        captured_message = msg;
+        return YES;
+      }]]);
+  dismissal_completion();
+  ASSERT_NE(nil, captured_message);
+  ASSERT_NE(nil, captured_message.completionHandler);
+
+  OCMExpect([mock_snackbar_handler_ dismissAllSnackbars]);
+  OCMExpect([mock_container_handler_ dismissAssistantContainerAnimated:NO
+                                                            completion:nil]);
+  [[mock_scene_handler_ reject]
+      closeAssistantWithReason:AssistantAimDismissalReason::kCloseButton];
+
+  [coordinator_
+      stopWithDismissalReason:AssistantAimDismissalReason::kWebStateClosed];
+  captured_message.completionHandler(NO);
+
+  EXPECT_OCMOCK_VERIFY(mock_snackbar_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_container_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler_);
+  [mock_view_controller stopMocking];
+}
+
+// Tests that stopping the coordinator while the close dismissal animation is
+// still running does not show the undo snackbar if the container synchronously
+// invokes the queued dismissal completion during teardown.
+TEST_F(AssistantAIMCoordinatorTest,
+       StopWithDismissalReason_DoesNotShowUndoSnackbarDuringDismissal) {
+  id mock_view_controller = OCMClassMock([AssistantAIMViewController class]);
+  ProceduralBlock dismissal_completion =
+      TapCloseAndCaptureDismissalCompletion(mock_view_controller);
+  ASSERT_NE(nil, dismissal_completion);
+
+  // Mirror `AssistantContainerCoordinator` preserving and invoking the queued
+  // completion when `stopWithDismissalReason:` passes `completion:nil`.
+  OCMExpect([mock_container_handler_ dismissAssistantContainerAnimated:NO
+                                                            completion:nil])
+      .andDo(^(NSInvocation* invocation) {
+        dismissal_completion();
+      });
+  [[mock_snackbar_handler_ reject] showSnackbarMessage:[OCMArg any]];
+  [[mock_snackbar_handler_ reject] dismissAllSnackbars];
+
+  [coordinator_
+      stopWithDismissalReason:AssistantAimDismissalReason::kWebStateClosed];
+
+  EXPECT_OCMOCK_VERIFY(mock_container_handler_);
+  EXPECT_OCMOCK_VERIFY(mock_snackbar_handler_);
+  [mock_view_controller stopMocking];
 }

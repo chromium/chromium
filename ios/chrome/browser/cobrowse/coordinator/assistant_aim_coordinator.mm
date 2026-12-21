@@ -271,6 +271,12 @@ class AssistantAIMUIStateProvider
   _metricsRecorder = nil;
 
   [self stopTabSharingConsentAlert];
+  // Only dismiss when this coordinator's undo snackbar is still pending, so
+  // unrelated snackbars (or a snackbar that triggered teardown and already
+  // cleared the completion) are left alone.
+  if (self.undoSnackbarDismissCompletion) {
+    [self dismissSnackbars];
+  }
 
   Browser* browser = self.browser;
   CobrowseBrowserAgent* agent =
@@ -674,6 +680,10 @@ class AssistantAIMUIStateProvider
 // While the snackbar is shown the assistant is hidden. If the user presses
 // "undo" the assistant is revealed, otherwise it is permanently closed.
 - (void)showUndoSnackbar {
+  Browser* browser = self.browser;
+  if (_isStopping || !_viewController || !browser) {
+    return;
+  }
   __weak __typeof(self) weakSelf = self;
   __block BOOL didUndo = NO;
   SnackbarMessage* message = [[SnackbarMessage alloc]
@@ -710,7 +720,7 @@ class AssistantAIMUIStateProvider
     }
   };
 
-  [HandlerForProtocol(self.browser->GetCommandDispatcher(), SnackbarCommands)
+  [HandlerForProtocol(browser->GetCommandDispatcher(), SnackbarCommands)
       showSnackbarMessage:message];
 }
 
@@ -718,8 +728,14 @@ class AssistantAIMUIStateProvider
 // effects.
 - (void)dismissSnackbars {
   self.undoSnackbarDismissCompletion = nil;
-  [HandlerForProtocol(self.browser->GetCommandDispatcher(), SnackbarCommands)
-      dismissAllSnackbars];
+  Browser* browser = self.browser;
+  if (!browser) {
+    return;
+  }
+  CommandDispatcher* dispatcher = browser->GetCommandDispatcher();
+  if ([dispatcher dispatchingForProtocol:@protocol(SnackbarCommands)]) {
+    [HandlerForProtocol(dispatcher, SnackbarCommands) dismissAllSnackbars];
+  }
 }
 
 #pragma mark - AssistantContainerDelegate
@@ -777,6 +793,12 @@ class AssistantAIMUIStateProvider
 - (void)assistantAIMMediatorDidFocusFromMinimized:
     (AssistantAIMMediator*)mediator {
   [_inputPlateCoordinator focusComposebox];
+}
+
+- (void)assistantAIMMediator:(AssistantAIMMediator*)mediator
+    didRequestCloseWithReason:(AssistantAimDismissalReason)reason {
+  [_mediator endSession];
+  [self closeAssistantWithReason:reason];
 }
 
 - (BOOL)assistantContainer:(AssistantContainerViewController*)container

@@ -10,6 +10,7 @@
 #import "base/location.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/scoped_refptr.h"
+#import "base/memory/weak_ptr.h"
 #import "base/run_loop.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/task/sequenced_task_runner.h"
@@ -1691,4 +1692,30 @@ TEST_F(AssistantAIMMediatorTest,
   EXPECT_FALSE(agent->IsSessionActive());
   EXPECT_OCMOCK_VERIFY(mock_scene_handler_);
   EXPECT_OCMOCK_VERIFY(mock_container_handler_);
+}
+
+// Tests that `CloseWebState()` notifies the delegate to close and handles
+// synchronous disconnect without crashing.
+TEST_F(AssistantAIMMediatorTest, CloseWebState_RequestsDelegateToClose) {
+  web::WebState* web_state = fake_web_state_.get();
+  base::WeakPtr<web::WebState> weak_web_state = web_state->GetWeakPtr();
+  web::WebStateDelegate* delegate = web_state->GetDelegate();
+  ASSERT_TRUE(delegate);
+  // Clear `fake_web_state_` before `CloseWebState()` so the `.andDo` block does
+  // not capture `this` to release the `raw_ptr` ahead of `-disconnect`.
+  fake_web_state_ = nullptr;
+  __weak AssistantAIMMediator* weak_mediator = mediator_;
+
+  OCMExpect([mock_delegate_ assistantAIMMediator:mediator_
+                       didRequestCloseWithReason:AssistantAimDismissalReason::
+                                                     kWebStateClosed])
+      .andDo(^(NSInvocation* invocation) {
+        [weak_mediator disconnect];
+      });
+
+  delegate->CloseWebState(web_state);
+
+  EXPECT_FALSE(weak_web_state);
+  EXPECT_EQ(mediator_.loadedURL, GURL());
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
 }

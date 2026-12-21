@@ -16,6 +16,7 @@
 #import "ios/chrome/browser/composebox/coordinator/composebox_url_loader.h"
 
 @class AimSRPDebuggerEvent;
+enum class AssistantAimDismissalReason;
 @class AssistantAIMMediator;
 @class AssistantAIMMetricsRecorder;
 @protocol AssistantContainerCommands;
@@ -51,6 +52,10 @@ class WebStateDelegate;
 // Called when the mediator reacts to a tap in the minimized state.
 - (void)assistantAIMMediatorDidFocusFromMinimized:
     (AssistantAIMMediator*)mediator;
+
+// Called when the mediator requests to close the assistant with `reason`.
+- (void)assistantAIMMediator:(AssistantAIMMediator*)mediator
+    didRequestCloseWithReason:(AssistantAimDismissalReason)reason;
 
 @end
 

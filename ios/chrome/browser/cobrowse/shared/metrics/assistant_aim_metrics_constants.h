@@ -172,7 +172,10 @@ enum class AssistantAimDismissalReason {
   kModalOrPresentedViewsDismissed = 15,
   // Coordinator stopped during scene teardown.
   kSceneTeardown = 16,
-  kMaxValue = kSceneTeardown,
+  // The assistant's `WebState` requested to be closed (e.g. from an
+  // interstitial's "Go back" button with no navigation history).
+  kWebStateClosed = 17,
+  kMaxValue = kWebStateClosed,
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/ios/enums.xml:IOSSicBottomSheetDismissalReason)
 
@@ -203,6 +206,7 @@ AssistantAimReopenHistogramForDismissalReason(
     case AssistantAimDismissalReason::kGeminiSessionStarted:
     case AssistantAimDismissalReason::kModalOrPresentedViewsDismissed:
     case AssistantAimDismissalReason::kSceneTeardown:
+    case AssistantAimDismissalReason::kWebStateClosed:
       return std::nullopt;
   }
 }

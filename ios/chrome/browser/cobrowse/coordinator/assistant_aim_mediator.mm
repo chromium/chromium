@@ -376,6 +376,14 @@
       base::BindOnce(handler));
 }
 
+- (void)closeWebState:(web::WebState*)webState {
+  // Delegates closing so the coordinator disconnects and dismisses the sheet,
+  // even when inactive. May synchronously release `self` and `webState`.
+  [self.delegate
+           assistantAIMMediator:self
+      didRequestCloseWithReason:AssistantAimDismissalReason::kWebStateClosed];
+}
+
 #pragma mark - Private helpers
 
 // Opens `URL` in a new regular tab as a renderer-initiated link navigation

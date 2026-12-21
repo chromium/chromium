@@ -2323,6 +2323,7 @@ chromium-metrics-reviews@google.com.
   <int value="14" label="Gemini session started"/>
   <int value="15" label="Modal or presented views dismissed"/>
   <int value="16" label="Scene teardown"/>
+  <int value="17" label="WebState closed"/>
 </enum>
 
 <!-- LINT.ThenChange(/ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_constants.h:AssistantAimDismissalReason) -->

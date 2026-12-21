@@ -9040,7 +9040,8 @@ chromium-metrics-reviews@google.com.
     Sheet link click, Sheet menu link click, Tab switch, New tab, Tab closed,
     and Tab Grid (excluding Close button, Start Surface timeout, Eligibility
     revoked, New session started, Container dismissal request, Gemini session
-    started, Modal or presented views dismissed, Scene teardown, and Unknown).
+    started, Modal or presented views dismissed, Scene teardown, WebState
+    closed, and Unknown).
   </summary>
   <token key="Trigger">
     <variant name="" summary="aggregated across all automatic dismissals"/>
