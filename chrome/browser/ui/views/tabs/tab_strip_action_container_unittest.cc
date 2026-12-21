@@ -112,13 +112,6 @@
 #include "chrome/browser/ash/test/glic_user_session_test_helper.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
-// TODO(crbug.com/461140208): Re-enable failing tests on ChromeOS.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE(test_name) DISABLED_##test_name
-#else
-#define MAYBE(test_name) test_name
-#endif
-
 namespace {
 using testing::SizeIs;
 const gfx::VectorIcon* GetButtonVectorIcon(const views::LabelButton* button) {
@@ -345,7 +338,7 @@ class TabStripActionContainerTest : public ChromeViewsTestBase {
       prevent_feature_initialization_;
 };
 
-TEST_F(TabStripActionContainerTest, MAYBE(GlicButtonDrawing)) {
+TEST_F(TabStripActionContainerTest, GlicButtonDrawing) {
   BuildGlicContainer(/*use_otr_profile=*/false);
   EXPECT_TRUE(tab_strip_action_container_->GetGlicButtonForTesting());
 }
@@ -355,8 +348,7 @@ TEST_F(TabStripActionContainerTest, GlicButtonUnsupportedProfile) {
   EXPECT_FALSE(tab_strip_action_container_->GetGlicButtonForTesting());
 }
 
-TEST_F(TabStripActionContainerTest,
-       MAYBE(OrdersButtonsCorrectlyAtConstruction)) {
+TEST_F(TabStripActionContainerTest, OrdersButtonsCorrectlyAtConstruction) {
   BuildGlicContainer(/*use_otr_profile=*/false);
 
 // TODO(crbug.com/437141881): Fix flaky tests on Mac.
@@ -379,7 +371,7 @@ TEST_F(TabStripActionContainerTest,
 #endif  // !BUILDFLAG(IS_MAC)
 }
 
-TEST_F(TabStripActionContainerTest, MAYBE(OrdersButtonsCorrectlyWhenShown)) {
+TEST_F(TabStripActionContainerTest, OrdersButtonsCorrectlyWhenShown) {
   BuildGlicContainer(/*use_otr_profile=*/false);
 
 // TODO(crbug.com/437141881): Fix flaky tests on Mac.
@@ -1466,7 +1458,7 @@ TEST_F(TabStripActionContainerActivityHubTest,
   widget.reset();
 }
 
-TEST_F(TabStripActionContainerTest, MAYBE(GlicButtonUpdateLabel)) {
+TEST_F(TabStripActionContainerTest, GlicButtonUpdateLabel) {
   BuildGlicContainer(/*use_otr_profile=*/false);
   glic_nudge_controller()->UpdateNudgeLabel(
       web_contents(), "TEST", /*prompt_suggestion=*/std::nullopt,
@@ -1475,7 +1467,7 @@ TEST_F(TabStripActionContainerTest, MAYBE(GlicButtonUpdateLabel)) {
             u"TEST");
 }
 
-TEST_F(TabStripActionContainerTest, MAYBE(GlicButtonHideNudgeOnTabChange)) {
+TEST_F(TabStripActionContainerTest, GlicButtonHideNudgeOnTabChange) {
   BuildGlicContainer(/*use_otr_profile=*/false);
   ASSERT_FALSE(tab_strip_action_container_->GetIsShowingGlicNudge());
 
@@ -1578,7 +1570,7 @@ class TabStripActionContainerWayfindingTest
   std::optional<gfx::ScopedAnimationDurationScaleMode> normal_animations_;
 };
 
-TEST_F(TabStripActionContainerWayfindingTest, MAYBE(CueFadesOutOpenHighlight)) {
+TEST_F(TabStripActionContainerWayfindingTest, CueFadesOutOpenHighlight) {
   glic::TabStripGlicButton* button = ShowGlicButton();
   container_->SetGlicPanelIsOpen(true);
   ASSERT_TRUE(IsHighlighted(button));
@@ -1591,8 +1583,7 @@ TEST_F(TabStripActionContainerWayfindingTest, MAYBE(CueFadesOutOpenHighlight)) {
   EXPECT_FALSE(IsHighlighted(button));
 }
 
-TEST_F(TabStripActionContainerWayfindingTest,
-       MAYBE(CueEndsWithNoHighlightShowing)) {
+TEST_F(TabStripActionContainerWayfindingTest, CueEndsWithNoHighlightShowing) {
   glic::TabStripGlicButton* button = ShowGlicButton();
   container_->SetGlicPanelIsOpen(true);
   CloseGlicAndCue(button);
@@ -1607,7 +1598,7 @@ TEST_F(TabStripActionContainerWayfindingTest,
   EXPECT_TRUE(!highlight || !highlight->layer()->visible());
 }
 
-TEST_F(TabStripActionContainerWayfindingTest, MAYBE(ReopeningGlicStopsCue)) {
+TEST_F(TabStripActionContainerWayfindingTest, ReopeningGlicStopsCue) {
   glic::TabStripGlicButton* button = ShowGlicButton();
   container_->SetGlicPanelIsOpen(true);
   CloseGlicAndCue(button);
@@ -1620,7 +1611,7 @@ TEST_F(TabStripActionContainerWayfindingTest, MAYBE(ReopeningGlicStopsCue)) {
   EXPECT_EQ(button->GetOpenHighlightOpacityForTesting(), 1.0f);
 }
 
-TEST_F(TabStripActionContainerWayfindingTest, MAYBE(CueEndsOnNormalIcon)) {
+TEST_F(TabStripActionContainerWayfindingTest, CueEndsOnNormalIcon) {
   glic::TabStripGlicButton* button = ShowGlicButton();
   container_->SetGlicPanelIsOpen(true);
   CloseGlicAndCue(button);
@@ -1651,7 +1642,7 @@ TEST_F(TabStripActionContainerWayfindingTest, MAYBE(CueEndsOnNormalIcon)) {
 }
 
 TEST_F(TabStripActionContainerWayfindingTest,
-       MAYBE(CueWithReducedMotionEndsOnNormalIcon)) {
+       CueWithReducedMotionEndsOnNormalIcon) {
   auto reduced_motion =
       gfx::AnimationTestApi::SetPrefersReducedMotionForTesting(true);
   glic::TabStripGlicButton* button = ShowGlicButton();
@@ -1669,7 +1660,7 @@ TEST_F(TabStripActionContainerWayfindingTest,
   EXPECT_FALSE(IsIconHidden(button));
 }
 
-TEST_F(TabStripActionContainerWayfindingTest, MAYBE(CueIconsSitOverIconInRtl)) {
+TEST_F(TabStripActionContainerWayfindingTest, CueIconsSitOverIconInRtl) {
   base::test::ScopedRestoreICUDefaultLocale rtl_locale("he");
   ASSERT_TRUE(base::i18n::IsRTL());
   glic::TabStripGlicButton* button = ShowGlicButton();
@@ -1685,8 +1676,7 @@ TEST_F(TabStripActionContainerWayfindingTest, MAYBE(CueIconsSitOverIconInRtl)) {
             button->width() / 2);
 }
 
-TEST_F(TabStripActionContainerWayfindingTest,
-       MAYBE(ReopeningGlicShowsIconAgain)) {
+TEST_F(TabStripActionContainerWayfindingTest, ReopeningGlicShowsIconAgain) {
   glic::TabStripGlicButton* button = ShowGlicButton();
   container_->SetGlicPanelIsOpen(true);
   CloseGlicAndCue(button);
@@ -1700,7 +1690,7 @@ TEST_F(TabStripActionContainerWayfindingTest,
 }
 
 TEST_F(TabStripActionContainerWayfindingTest,
-       MAYBE(ClosingWithoutCueEndsHighlightAfterATask)) {
+       ClosingWithoutCueEndsHighlightAfterATask) {
   glic::TabStripGlicButton* button = ShowGlicButton();
   container_->SetGlicPanelIsOpen(true);
 
@@ -1711,8 +1701,7 @@ TEST_F(TabStripActionContainerWayfindingTest,
   EXPECT_FALSE(IsHighlighted(button));
 }
 
-TEST_F(TabStripActionContainerWayfindingTest,
-       MAYBE(ReopeningCancelsPendingClose)) {
+TEST_F(TabStripActionContainerWayfindingTest, ReopeningCancelsPendingClose) {
   glic::TabStripGlicButton* button = ShowGlicButton();
   container_->SetGlicPanelIsOpen(true);
   container_->SetGlicPanelIsOpen(false);
@@ -1731,7 +1720,7 @@ TEST_F(TabStripActionContainerWayfindingTest,
 }
 
 TEST_F(TabStripActionContainerWayfindingTest,
-       MAYBE(CueAfterAppliedCloseStartsFromHighlight)) {
+       CueAfterAppliedCloseStartsFromHighlight) {
   glic::TabStripGlicButton* button = ShowGlicButton();
   container_->SetGlicPanelIsOpen(true);
   container_->SetGlicPanelIsOpen(false);
@@ -1749,7 +1738,7 @@ TEST_F(TabStripActionContainerWayfindingTest,
           .IsVectorIcon());
 }
 
-TEST_F(TabStripActionContainerWayfindingTest, MAYBE(ContextMenuStopsCue)) {
+TEST_F(TabStripActionContainerWayfindingTest, ContextMenuStopsCue) {
   glic::TabStripGlicButton* button = ShowGlicButton();
   container_->SetGlicPanelIsOpen(true);
   CloseGlicAndCue(button);
@@ -1815,8 +1804,7 @@ GlowPixels CountGlowPixels(glic::TabStripGlicButton* button, SkRRect shape) {
 
 }  // namespace
 
-TEST_F(TabStripActionContainerWayfindingTest,
-       MAYBE(GlowPaintsInsideHighlightShape)) {
+TEST_F(TabStripActionContainerWayfindingTest, GlowPaintsInsideHighlightShape) {
   glic::TabStripGlicButton* button = ShowGlicButton();
   views::test::RunScheduledLayout(widget_.get());
   SkRRect shape;
@@ -1834,8 +1822,7 @@ TEST_F(TabStripActionContainerWayfindingTest,
   EXPECT_EQ(pixels.outside, 0);
 }
 
-TEST_F(TabStripActionContainerWayfindingTest,
-       MAYBE(NoGlowWithEmptyHighlightPath)) {
+TEST_F(TabStripActionContainerWayfindingTest, NoGlowWithEmptyHighlightPath) {
   glic::TabStripGlicButton* button = ShowGlicButton();
   views::test::RunScheduledLayout(widget_.get());
   views::HighlightPathGenerator::Install(
@@ -1850,7 +1837,7 @@ TEST_F(TabStripActionContainerWayfindingTest,
 }
 
 TEST_F(TabStripActionContainerWayfindingTest,
-       MAYBE(HoldingOpenLookKeepsHighlightUntilCuePlays)) {
+       HoldingOpenLookKeepsHighlightUntilCuePlays) {
   glic::TabStripGlicButton* button = ShowGlicButton();
   container_->SetGlicPanelIsOpen(true);
   ASSERT_TRUE(IsHighlighted(button));
@@ -1870,7 +1857,7 @@ TEST_F(TabStripActionContainerWayfindingTest,
 }
 
 TEST_F(TabStripActionContainerWayfindingTest,
-       MAYBE(ReleasingHeldOpenLookClearsHighlight)) {
+       ReleasingHeldOpenLookClearsHighlight) {
   glic::TabStripGlicButton* button = ShowGlicButton();
   container_->SetGlicPanelIsOpen(true);
   ASSERT_TRUE(IsHighlighted(button));
@@ -1885,8 +1872,7 @@ TEST_F(TabStripActionContainerWayfindingTest,
   EXPECT_FALSE(IsHighlighted(button));
 }
 
-TEST_F(TabStripActionContainerWayfindingTest,
-       MAYBE(ReopeningCancelsReleasedHold)) {
+TEST_F(TabStripActionContainerWayfindingTest, ReopeningCancelsReleasedHold) {
   glic::TabStripGlicButton* button = ShowGlicButton();
   container_->SetGlicPanelIsOpen(true);
   container_->SetGlicPanelIsOpen(false);
@@ -1909,7 +1895,7 @@ TEST_F(TabStripActionContainerWayfindingTest,
 }
 
 TEST_F(TabStripActionContainerWayfindingTest,
-       MAYBE(ReparentingWhileHeldAppliesPendingClose)) {
+       ReparentingWhileHeldAppliesPendingClose) {
   glic::TabStripGlicButton* button = ShowGlicButton();
   const std::u16string closed_tooltip = button->GetTooltipText();
   ASSERT_TRUE(button->GetImageModel(views::Button::STATE_NORMAL)->IsImage());
