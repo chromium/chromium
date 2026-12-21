@@ -29,6 +29,8 @@ import org.chromium.android_webview.test.util.JSUtils;
 import org.chromium.android_webview.test.util.JavascriptEventObserver;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.UserData;
+import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.CriteriaNotSatisfiedException;
@@ -233,6 +235,42 @@ public class AwContentsClientFullScreenTest extends AwParameterizedTest {
         newContainer.initialize(awContents);
         awContents.adopt(newContainer, newContainer.getInternalAccessDelegate());
         return newContainer;
+    }
+
+    private static class TestWebContentsUserData implements UserData {
+        private final CallbackHelper mDestroyedHelper;
+
+        TestWebContentsUserData(CallbackHelper destroyedHelper) {
+            mDestroyedHelper = destroyedHelper;
+        }
+
+        @Override
+        public void destroy() {
+            mDestroyedHelper.notifyCalled();
+        }
+    }
+
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    @Test
+    public void testDestroyInFullscreenDestroysWebContentsUserData() throws Throwable {
+        doOnShowCustomViewTest(VIDEO_INSIDE_DIV_TEST_URL);
+        AwContents awContents = mTestContainerView.getAwContents();
+        CallbackHelper destroyedHelper = new CallbackHelper();
+        WebContents webContents = getWebContentsOnUiThread();
+        TestWebContentsUserData userData =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () ->
+                                webContents.getOrSetUserData(
+                                        TestWebContentsUserData.class,
+                                        ignored -> new TestWebContentsUserData(destroyedHelper)));
+        Assert.assertNotNull(userData);
+
+        mActivityTestRule.destroyAwContentsOnMainSync(awContents);
+        destroyedHelper.waitForOnly();
+        Assert.assertNull(
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> webContents.getOrSetUserData(TestWebContentsUserData.class, null)));
     }
 
     public void doTestOnShowAndHideCustomViewWithCallback(String videoTestUrl) throws Throwable {

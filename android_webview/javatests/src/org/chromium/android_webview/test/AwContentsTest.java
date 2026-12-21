@@ -74,6 +74,7 @@ import org.chromium.base.FakeTimeTestRule;
 import org.chromium.base.Log;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.TimeUtils;
+import org.chromium.base.UserData;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.CriteriaHelper;
@@ -90,6 +91,7 @@ import org.chromium.components.content_capture.ContentCaptureFrame;
 import org.chromium.components.content_capture.FrameSession;
 import org.chromium.components.content_capture.OnscreenContentProvider;
 import org.chromium.components.signin.GAIAServiceType;
+import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.util.RenderProcessHostUtils;
 import org.chromium.content_public.browser.test.util.TouchCommon;
 import org.chromium.content_public.common.ContentSwitches;
@@ -108,6 +110,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
@@ -167,6 +170,50 @@ public class AwContentsTest extends AwParameterizedTest {
         mActivityTestRule.destroyAwContentsOnMainSync(awTestContainerView.getAwContents());
         // It should be safe to call destroy multiple times.
         mActivityTestRule.destroyAwContentsOnMainSync(awTestContainerView.getAwContents());
+    }
+
+    private static class TestWebContentsUserData implements UserData {
+        private final WebContents mWebContents;
+        private final CallbackHelper mDestroyedHelper;
+        private final AtomicBoolean mWasWebContentsDestroyed = new AtomicBoolean();
+
+        TestWebContentsUserData(WebContents webContents, CallbackHelper destroyedHelper) {
+            mWebContents = webContents;
+            mDestroyedHelper = destroyedHelper;
+        }
+
+        @Override
+        public void destroy() {
+            mWasWebContentsDestroyed.set(mWebContents.isDestroyed());
+            mDestroyedHelper.notifyCalled();
+        }
+    }
+
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    public void testDestroyDestroysWebContentsUserData() throws Throwable {
+        mActivityTestRule.startBrowserProcess();
+        AwTestContainerView testContainerView =
+                mActivityTestRule.createAwTestContainerViewOnMainSync(mContentsClient);
+        AwContents awContents = testContainerView.getAwContents();
+        CallbackHelper destroyedHelper = new CallbackHelper();
+        WebContents webContents =
+                ThreadUtils.runOnUiThreadBlocking(() -> awContents.getWebContents());
+        TestWebContentsUserData userData =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () ->
+                                webContents.getOrSetUserData(
+                                        TestWebContentsUserData.class,
+                                        wc -> new TestWebContentsUserData(wc, destroyedHelper)));
+        Assert.assertNotNull(userData);
+
+        mActivityTestRule.destroyAwContentsOnMainSync(awContents);
+        destroyedHelper.waitForOnly();
+        Assert.assertTrue(userData.mWasWebContentsDestroyed.get());
+        Assert.assertNull(
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> webContents.getOrSetUserData(TestWebContentsUserData.class, null)));
     }
 
     @Test

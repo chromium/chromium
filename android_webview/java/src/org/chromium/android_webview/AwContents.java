@@ -2295,14 +2295,17 @@ public class AwContents implements SmartClipProvider {
             mNativeAwContents = null;
             mSafePointers = null;
             mWebContents = null;
-            mWebContentsInternals = null;
             mNavigationController = null;
 
+            // Keep mWebContentsInternals reachable during cleanupNow() so
+            // WebContentsImpl.clearNativePtr() can destroy its UserDataHost.
             mCleanupReference.cleanupNow();
+            mWebContentsInternals = null;
             mCleanupReference = null;
         }
 
         assert mWebContents == null;
+        assert mWebContentsInternals == null;
         assert mNavigationController == null;
         assert mNativeAwContents == null;
 
