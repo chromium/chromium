@@ -3,8 +3,6 @@
 # found in the LICENSE file.
 """Codegen for calling Java methods from C++."""
 
-import json
-
 from codegen import convert_type
 from codegen import header_common
 import common
@@ -92,9 +90,11 @@ def field_accessor(sb, jni_class, field):
 
 
 def _const_value(field):
+  # javap -constants already emits quoted, escaped String literals, so return
+  # them verbatim instead of re-quoting. Assumes BMP-only characters, since
+  # javap formats non-BMP characters as UTF-16 surrogate \u escapes that are
+  # invalid in C++.
   value = field.const_value
-  if field.java_type.is_string():
-    return json.dumps(value)
   if field.java_type == java_types.LONG:
     # C++ parser can't parse MIN_VALUE :P.
     if value == '-9223372036854775808':

@@ -11,6 +11,7 @@ import pprint
 sys.path.insert(
     0, os.path.normpath(os.path.join(os.path.dirname(__file__), os.pardir)))
 
+from codegen import called_by_native_header
 from codegen import convert_type
 from codegen import proxy_impl_java
 from codegen import proxy_impl_kotlin
@@ -342,6 +343,26 @@ public class Debug.MemoryInfo {
     parsed_file = java_parse.parse_javap_data('Debug$MemoryInfo.class',
                                               contents)
     self._assert_golden(expected, parsed_file)
+
+  def testJavapStringConstants(self):
+    cases = (
+        ('EMPTY', r'""'),
+        ('ENDS_D', r'"food"'),
+        ('ESCAPED', r'"a\"b\\c\nd\u0000e\u00e9"'),
+        ('SEMICOLON', r'"a;b\";c"'),
+    )
+    fields = '\n'.join(f'  public static final java.lang.String {n} = {v};'
+                       for n, v in cases)
+    contents = f'public class org.jni_zero.StrConsts {{\n{fields}\n}}\n'
+    parsed_file = java_parse.parse_javap_data('StrConsts.class', contents)
+    jni_obj = jni_generator.JniObject(parsed_file, from_javap=True)
+    sb = common.StringBuilder()
+    called_by_native_header.called_by_natives_specialization(
+        sb, jni_obj.jni_classes[0], is_static=True)
+    rendered = sb.to_string()
+    for name, literal in cases:
+      self.assertIn(f'static inline constexpr char {name}[] = {literal};',
+                    rendered)
 
   def testParseWithPackagePrefix(self):
     contents = """

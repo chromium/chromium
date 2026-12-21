@@ -299,7 +299,7 @@ template<>
 class _CalledByNativesStatics<::JNI::org::jni_zero::JJavapClass<jobject>> {
   public:
   static inline constexpr int32_t CONST_INT = 3;
-  static inline constexpr char CONST_STR[] = "\"VaLuE\"";
+  static inline constexpr char CONST_STR[] = "VaLuE";
   static inline constexpr bool sBoolValue = true;
   static bool Get_sMutableInt(JNIEnv* env) {
     ::jni_zero::internal::AssumeThreadEnv(env);

@@ -355,12 +355,16 @@ def _parse_called_by_natives_or_javap(contents,
     c.called_by_natives = _filter_duplicate_return_types(c.called_by_natives)
 
 
-_FIELD_REGEX = re.compile(r'^(?:@\w+\s+)*'
-                          r'\s*(?P<modifiers>' + _MODIFIER_KEYWORDS + r')'
-                          r'(?P<type>[\w.<>\[\]]+)\s+'
-                          r'(?P<name>\w+)'
-                          r'(?:\s*=\s*(?P<value>[^;]+))?;',
-                          flags=re.MULTILINE)
+_FIELD_REGEX = re.compile(
+    r'^(?:@\w+\s+)*'
+    r'\s*(?P<modifiers>' + _MODIFIER_KEYWORDS + r')'
+    r'(?P<type>[\w.<>\[\]]+)\s+'
+    r'(?P<name>\w+)'
+    # Match quoted literals first so embedded semicolons
+    # do not truncate the value.
+    r'(?:\s*=\s*(?P<value>"(?:\\.|[^\\"])*"|'
+    r"'(?:\\.|[^\\'])*'|[^;]+))?;",
+    flags=re.MULTILINE)
 
 
 def _parse_fields(contents, parsed_classes):
