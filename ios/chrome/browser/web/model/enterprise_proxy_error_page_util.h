@@ -23,9 +23,11 @@ class WebState;
 // Takes the disguised error recorded for the navigation from the
 // `EnterpriseProxyErrorService` of the profile, so a later call for the same
 // navigation doesn't find it. The page is then the Secure Gateway interstitial
-// for that error, and the interstitial is associated with the navigation in the
-// `IOSBlockingPageTabHelper` of `web_state`. The `EnterpriseProxyTabHelper` of
-// `web_state`, if any, is also told, to record the result of the navigation
+// for that error (or its `kOther` "Go back" variant for an authentication error
+// when `web_state` has no `EnterpriseProxyTabHelper::Delegate` to start
+// re-authentication), and the interstitial is associated with the navigation in
+// the `IOSBlockingPageTabHelper` of `web_state`. The `EnterpriseProxyTabHelper`
+// of `web_state`, if any, is also told, to record the result of the navigation
 // once it finishes. Without a recorded disguised error, or when enterprise
 // proxy error handling is disabled, the page is the generic error page for a
 // failed tunnel connection. The profile must have an

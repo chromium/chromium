@@ -46,6 +46,19 @@ NSString* GetSecureGatewayErrorPageHtml(web::WebState* web_state,
   if (!error_data) {
     return nil;
   }
+  EnterpriseProxyTabHelper* tab_helper =
+      EnterpriseProxyTabHelper::FromWebState(web_state);
+  using ErrorCategory = enterprise_net::EnterpriseProxyErrorData::ErrorCategory;
+  // Without a tab helper delegate (e.g. Lens overlay or AI Mode), the
+  // authentication page's "Continue" button cannot start re-authentication, so
+  // downgrade it to `kOther` to show the "Go back" page instead.
+  if (error_data->error_category() == ErrorCategory::kAuthentication &&
+      (!tab_helper || !tab_helper->delegate())) {
+    error_data = enterprise_net::EnterpriseProxyErrorData(
+        error_data->destination_url(), error_data->proxy_url(),
+        error_data->error_code(), ErrorCategory::kOther,
+        error_data->redirect_url());
+  }
   // Empty when enterprise proxy error handling is disabled.
   base::DictValue error_page_params =
       error_service->GetErrorPageParams(*error_data);
@@ -61,8 +74,7 @@ NSString* GetSecureGatewayErrorPageHtml(web::WebState* web_state,
       ->AssociateBlockingPage(navigation_id, std::move(page));
   // Lets `EnterpriseProxyTabHelper` record the page load result of the
   // navigation once it finishes, when its disguised error is gone.
-  if (EnterpriseProxyTabHelper* tab_helper =
-          EnterpriseProxyTabHelper::FromWebState(web_state)) {
+  if (tab_helper) {
     tab_helper->OnSecureGatewayErrorPageCreated(navigation_id);
   }
   return base::SysUTF8ToNSString(error_page_content);

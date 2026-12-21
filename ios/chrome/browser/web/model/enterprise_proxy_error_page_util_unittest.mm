@@ -27,6 +27,7 @@
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_error_service_factory_ios.h"
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_service_factory_ios.h"
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_tab_helper.h"
+#import "ios/chrome/browser/enterprise/proxy/model/fake_enterprise_proxy_tab_helper_delegate.h"
 #import "ios/chrome/browser/enterprise/proxy/model/fake_proxy_configuration_provider.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -58,6 +59,12 @@ constexpr int64_t kNavigationId = 1;
 constexpr NSInteger kEnterpriseProxyErrorCode = 1;
 constexpr char kPageLoadResultRoutedHistogram[] =
     "Enterprise.SecureGateway.PageLoadResult.Routed";
+constexpr char kErrorPageEventOtherHistogram[] =
+    "Enterprise.SecureGateway.ErrorPage.Event.Other";
+constexpr char kErrorPageEventAuthenticationHistogram[] =
+    "Enterprise.SecureGateway.ErrorPage.Event.Authentication";
+constexpr char kErrorPageEventAuthorizationHistogram[] =
+    "Enterprise.SecureGateway.ErrorPage.Event.Authorization";
 
 // Returns an error of `domain` with `code` for the request to `kTestUrl`.
 NSError* CreateTestUrlError(NSErrorDomain domain, NSInteger code) {
@@ -100,13 +107,15 @@ class EnterpriseProxyErrorPageUtilTest : public PlatformTest {
         &web_state_);
   }
 
-  // Records a disguised error for `navigation_id`.
-  void RecordDisguisedError(int64_t navigation_id = kNavigationId) {
+  // Records a disguised error of `category` for `navigation_id`.
+  void RecordDisguisedError(
+      int64_t navigation_id = kNavigationId,
+      enterprise_net::EnterpriseProxyErrorData::ErrorCategory category =
+          enterprise_net::EnterpriseProxyErrorData::ErrorCategory::kOther) {
     error_service_->RecordDisguisedError(
         navigation_id,
         enterprise_net::EnterpriseProxyErrorData(
-            GURL(kTestUrl), GURL(kProxyUrl), net::HTTP_BAD_GATEWAY,
-            enterprise_net::EnterpriseProxyErrorData::ErrorCategory::kOther),
+            GURL(kTestUrl), GURL(kProxyUrl), net::HTTP_BAD_GATEWAY, category),
         net::NetLogWithSource());
   }
 
@@ -172,8 +181,10 @@ class EnterpriseProxyErrorPageUtilTest : public PlatformTest {
   web::WebTaskEnvironment task_environment_;
   std::unique_ptr<TestProfileIOS> profile_;
   raw_ptr<enterprise_net::EnterpriseProxyErrorService> error_service_ = nullptr;
-  // Outlives `web_state_`, whose tab helper points to it.
+  // Outlive `web_state_`, whose tab helper points to both the provider and
+  // delegate.
   std::optional<FakeProxyConfigurationProvider> proxy_configuration_provider_;
+  FakeEnterpriseProxyTabHelperDelegate delegate_;
   web::FakeWebState web_state_;
 };
 
@@ -188,6 +199,103 @@ TEST_F(EnterpriseProxyErrorPageUtilTest, SecureGatewayPage) {
       l10n_util::GetNSString(IDS_ENTERPRISE_PROXY_OTHER_ERROR_HEADING);
   EXPECT_TRUE([page containsString:heading]) << base::SysNSStringToUTF8(page);
   EXPECT_FALSE(error_service_->TakeDisguisedError(kNavigationId).has_value());
+}
+
+// Tests that the authentication page with its "Continue" button is shown when
+// `EnterpriseProxyTabHelper` has a delegate.
+TEST_F(EnterpriseProxyErrorPageUtilTest, AuthenticationPageWithDelegate) {
+  base::HistogramTester histogram_tester;
+  CreateTabHelper();
+  EnterpriseProxyTabHelper::FromWebState(&web_state_)->SetDelegate(&delegate_);
+  RecordDisguisedError(
+      kNavigationId,
+      enterprise_net::EnterpriseProxyErrorData::ErrorCategory::kAuthentication);
+
+  NSString* page = GetErrorPageHtml();
+
+  EXPECT_TRUE(
+      [page containsString:l10n_util::GetNSString(
+                               IDS_ENTERPRISE_PROXY_AUTHN_ERROR_HEADING)])
+      << base::SysNSStringToUTF8(page);
+  EXPECT_TRUE([page containsString:l10n_util::GetNSString(IDS_CONTINUE)])
+      << base::SysNSStringToUTF8(page);
+  histogram_tester.ExpectUniqueSample(
+      kErrorPageEventAuthenticationHistogram,
+      enterprise_net::SecureGatewayErrorPageEvent::kShown, 1);
+  histogram_tester.ExpectTotalCount(kErrorPageEventOtherHistogram, 0);
+}
+
+// Tests that an authentication error is downgraded to the `kOther` "Go back"
+// page when `EnterpriseProxyTabHelper` has no delegate (e.g. Lens overlay).
+TEST_F(EnterpriseProxyErrorPageUtilTest,
+       OtherPageForAuthenticationErrorWithoutDelegate) {
+  base::HistogramTester histogram_tester;
+  CreateTabHelper();
+  RecordDisguisedError(
+      kNavigationId,
+      enterprise_net::EnterpriseProxyErrorData::ErrorCategory::kAuthentication);
+
+  NSString* page = GetErrorPageHtml();
+
+  EXPECT_TRUE(
+      [page containsString:l10n_util::GetNSString(
+                               IDS_ENTERPRISE_PROXY_OTHER_ERROR_HEADING)])
+      << base::SysNSStringToUTF8(page);
+  EXPECT_TRUE([page
+      containsString:l10n_util::GetNSString(IDS_ENTERPRISE_BLOCK_GO_BACK)])
+      << base::SysNSStringToUTF8(page);
+  histogram_tester.ExpectUniqueSample(
+      kErrorPageEventOtherHistogram,
+      enterprise_net::SecureGatewayErrorPageEvent::kShown, 1);
+  histogram_tester.ExpectTotalCount(kErrorPageEventAuthenticationHistogram, 0);
+}
+
+// Tests that an authentication error is downgraded to the `kOther` "Go back"
+// page when `web_state_` has no `EnterpriseProxyTabHelper`.
+TEST_F(EnterpriseProxyErrorPageUtilTest,
+       OtherPageForAuthenticationErrorWithoutTabHelper) {
+  base::HistogramTester histogram_tester;
+  RecordDisguisedError(
+      kNavigationId,
+      enterprise_net::EnterpriseProxyErrorData::ErrorCategory::kAuthentication);
+
+  NSString* page = GetErrorPageHtml();
+
+  EXPECT_TRUE(
+      [page containsString:l10n_util::GetNSString(
+                               IDS_ENTERPRISE_PROXY_OTHER_ERROR_HEADING)])
+      << base::SysNSStringToUTF8(page);
+  EXPECT_TRUE([page
+      containsString:l10n_util::GetNSString(IDS_ENTERPRISE_BLOCK_GO_BACK)])
+      << base::SysNSStringToUTF8(page);
+  histogram_tester.ExpectUniqueSample(
+      kErrorPageEventOtherHistogram,
+      enterprise_net::SecureGatewayErrorPageEvent::kShown, 1);
+  histogram_tester.ExpectTotalCount(kErrorPageEventAuthenticationHistogram, 0);
+}
+
+// Tests that an authorization error is not downgraded to `kOther` when
+// `EnterpriseProxyTabHelper` has no delegate.
+TEST_F(EnterpriseProxyErrorPageUtilTest, AuthorizationPageWithoutDelegate) {
+  base::HistogramTester histogram_tester;
+  CreateTabHelper();
+  RecordDisguisedError(
+      kNavigationId,
+      enterprise_net::EnterpriseProxyErrorData::ErrorCategory::kAuthorization);
+
+  NSString* page = GetErrorPageHtml();
+
+  EXPECT_TRUE(
+      [page containsString:l10n_util::GetNSString(
+                               IDS_ENTERPRISE_PROXY_AUTHZ_ERROR_HEADING)])
+      << base::SysNSStringToUTF8(page);
+  EXPECT_TRUE([page
+      containsString:l10n_util::GetNSString(IDS_ENTERPRISE_BLOCK_GO_BACK)])
+      << base::SysNSStringToUTF8(page);
+  histogram_tester.ExpectUniqueSample(
+      kErrorPageEventAuthorizationHistogram,
+      enterprise_net::SecureGatewayErrorPageEvent::kShown, 1);
+  histogram_tester.ExpectTotalCount(kErrorPageEventOtherHistogram, 0);
 }
 
 // Tests that the generic error page for a failed tunnel connection is shown

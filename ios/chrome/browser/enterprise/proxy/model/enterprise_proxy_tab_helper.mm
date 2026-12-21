@@ -98,9 +98,9 @@ void EnterpriseProxyTabHelper::SetProxyConfigurationProvider(
 
 void EnterpriseProxyTabHelper::SignIn() {
   // The delegate is missing for the WebStates that aren't tabs, like the Lens
-  // overlay and AI Mode ones, which are handled separately
-  // (crbug.com/578096267), and for a tab that is no longer in a `Browser`, e.g.
-  // when a tap is delivered after the tab was detached.
+  // overlay and AI Mode ones (which are shown the `kOther` "Go back" error page
+  // instead), and for a tab that is no longer in a `Browser`, e.g. when a tap
+  // is delivered after the tab was detached.
   if (!delegate_) {
     return;
   }

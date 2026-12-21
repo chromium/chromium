@@ -16,8 +16,8 @@ class WebState;
 // Browser agent that acts as the `EnterpriseProxyTabHelper::Delegate` for the
 // tabs of a `Browser` and their Reader mode content, handling the re-sign-in
 // requests of the Secure Gateway authentication interstitial. Other WebStates
-// that aren't tabs, like the Lens overlay and AI Mode ones, are handled
-// separately (crbug.com/578096267).
+// that aren't tabs, like the Lens overlay and AI Mode ones, have no delegate
+// and fall back to the `kOther` "Go back" error page instead.
 class EnterpriseProxyBrowserAgent
     : public BrowserUserData<EnterpriseProxyBrowserAgent>,
       public EnterpriseProxyTabHelper::Delegate,
