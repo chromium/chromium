@@ -12,7 +12,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include <wchar.h>
 
 #include <algorithm>
 #include <array>
@@ -37,6 +36,7 @@
 namespace base {
 
 bool IsWprintfFormatPortable(const wchar_t* format) {
+  constexpr std::wstring_view kPortableSpecifiers = L"diouxXeEfgGaAcspn%";
   for (const wchar_t* position = format; *position != '\0';
        UNSAFE_TODO(++position)) {
     if (*position == '%') {
@@ -61,7 +61,7 @@ bool IsWprintfFormatPortable(const wchar_t* format) {
           return false;
         }
 
-        if (UNSAFE_TODO(wcschr(L"diouxXeEfgGaAcspn%", *position))) {
+        if (kPortableSpecifiers.contains(*position)) {
           // Portable, keep scanning the rest of the format string.
           in_specification = false;
         }

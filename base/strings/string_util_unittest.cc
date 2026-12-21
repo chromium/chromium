@@ -1694,7 +1694,12 @@ TEST(StringUtilTest, WprintfFormatPortabilityTest) {
   static const struct {
     const wchar_t* input;
     bool portable;
-  } cases[] = {{L"%ls", true},
+  } cases[] = {{L"", true},
+               {L"%", true},
+               {L"%l", true},
+               {L"%%s", true},
+               {L"%%%s", false},
+               {L"%ls", true},
                {L"%s", false},
                {L"%S", false},
                {L"%lS", false},
