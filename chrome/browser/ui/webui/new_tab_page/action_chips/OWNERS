@@ -1,3 +1,4 @@
+niharm@google.com
 file://chrome/browser/ui/webui/new_tab_page/OWNERS
 
 per-file *.mojom=set noparent
