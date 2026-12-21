@@ -1783,6 +1783,10 @@ bool IsExecuteJsToolName(std::string_view tool_name) {
   return tool_name == ExecuteJsToolRequest::kName;
 }
 
+int32_t GetObservationIdForTab(tabs::TabHandle tab_handle) {
+  return ActorSurfaceHandle::From(tab_handle).raw_value();
+}
+
 void BuildActionsResultWithObservations(
     content::BrowserContext& browser_context,
     base::TimeTicks actions_start_time,
@@ -1889,11 +1893,12 @@ void BuildActionsResultWithObservations(
 
         if (tabs::TabInterface* tab = browser->GetActiveTabInterface()) {
           window_observation->set_activated_tab_id(
-              tab->GetHandle().raw_value());
+              GetObservationIdForTab(tab->GetHandle()));
         }
 
         for (const tabs::TabInterface* tab : *browser->GetTabStripModel()) {
-          window_observation->add_tab_ids(tab->GetHandle().raw_value());
+          window_observation->add_tab_ids(
+              GetObservationIdForTab(tab->GetHandle()));
         }
         return true;
       });
@@ -1916,11 +1921,12 @@ void BuildActionsResultWithObservations(
         if (TabListInterface* tab_list = TabListInterface::From(browser)) {
           if (tabs::TabInterface* active_tab = tab_list->GetActiveTab()) {
             window_observation->set_activated_tab_id(
-                active_tab->GetHandle().raw_value());
+                GetObservationIdForTab(active_tab->GetHandle()));
           }
 
           for (const tabs::TabInterface* tab : tab_list->GetAllTabs()) {
-            window_observation->add_tab_ids(tab->GetHandle().raw_value());
+            window_observation->add_tab_ids(
+                GetObservationIdForTab(tab->GetHandle()));
           }
         }
 
@@ -1949,32 +1955,34 @@ void BuildActionsResultWithObservations(
     ActorSurface* actor_surface = actor_surface_handle.Get();
     if (!actor_surface) {
       apc::TabObservation* tab_observation = response->add_tabs();
-      tab_observation->set_id(tab_handle.raw_value());
+      tab_observation->set_id(actor_surface_handle.raw_value());
       tab_observation->set_result(
           apc::TabObservation::TAB_OBSERVATION_TAB_WENT_AWAY);
-      actor_service->GetJournal().Log(GURL(), task.id(), "TabObservationFailed",
-                                      JournalDetailsBuilder()
-                                          .Add("tabId", tab_handle.raw_value())
-                                          .AddError("TabWentAway")
-                                          .Build());
+      actor_service->GetJournal().Log(
+          GURL(), task.id(), "TabObservationFailed",
+          JournalDetailsBuilder()
+              .Add("actor_surface_id", actor_surface_handle.raw_value())
+              .AddError("TabWentAway")
+              .Build());
     } else if (!actor_surface->GetWebContents()
                     ->GetPrimaryMainFrame()
                     ->IsRenderFrameLive()) {
       // TODO(crbug.com/392167142): We should also handle the crashed subframes.
       // However we don't want unrelated subframe crash to terminate the task.
       apc::TabObservation* tab_observation = response->add_tabs();
-      tab_observation->set_id(tab_handle.raw_value());
+      tab_observation->set_id(actor_surface_handle.raw_value());
       tab_observation->set_result(
           apc::TabObservation::TAB_OBSERVATION_PAGE_CRASHED);
-      actor_service->GetJournal().Log(GURL(), task.id(), "TabObservationFailed",
-                                      JournalDetailsBuilder()
-                                          .Add("tabId", tab_handle.raw_value())
-                                          .AddError("Page crashed")
-                                          .Build());
+      actor_service->GetJournal().Log(
+          GURL(), task.id(), "TabObservationFailed",
+          JournalDetailsBuilder()
+              .Add("actor_surface_id", actor_surface_handle.raw_value())
+              .AddError("Page crashed")
+              .Build());
     } else {
       apc::TabObservation* tab_observation = response->add_tabs();
       tabs_to_fetch.emplace(actor_surface_handle, tab_observation);
-      tab_observation->set_id(tab_handle.raw_value());
+      tab_observation->set_id(actor_surface_handle.raw_value());
       if (skip_async_observation_information) {
         tab_observation->set_result(apc::TabObservation::TAB_OBSERVATION_OK);
       }
@@ -1992,7 +2000,7 @@ void BuildActionsResultWithObservations(
     // which doesn't add any tabs to the task's set, and is always the only
     // action in the task. Still, if there is overlap, use the new observation.
     if (last_acted_actor_surfaces.contains(
-            ActorSurfaceHandle::From(TabHandle(tab_observation.id())))) {
+            ActorSurfaceHandle::FromRawValue(tab_observation.id()))) {
       continue;
     }
 

@@ -5,6 +5,8 @@
 #include "chrome/browser/actor/tab_observation_controller.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <optional>
 
 #include "base/containers/span.h"
 #include "base/functional/callback_helpers.h"
@@ -294,6 +296,122 @@ IN_PROC_BROWSER_TEST_F(TabObservationControllerBrowserTest,
   ASSERT_NE(window, result->window_observations.end());
   EXPECT_EQ(window->id(), headless_id);
   EXPECT_TRUE(window->active());
+  EXPECT_EQ(window->activated_tab_id(), headless_id);
+  EXPECT_THAT(window->tab_ids(), testing::ElementsAre(headless_id));
+}
+
+// Promoting a headless page into a real tab preserves its surface ID in both
+// TabObservation and the real browser's WindowObservation.
+IN_PROC_BROWSER_TEST_F(TabObservationControllerBrowserTest,
+                       ObservePromotedHeadlessSurfaceKeepsSurfaceId) {
+  TaskId task_id = CreateTask();
+  ScopedHeadlessActorSurface headless =
+      actor_service()->CreateHeadlessActorSurface();
+  const ActorSurfaceHandle headless_handle = headless.actor_surface_handle();
+  const int32_t headless_id = headless_handle.raw_value();
+
+  ActorSurface* headless_surface = headless_handle.Get();
+  ASSERT_TRUE(headless_surface);
+  ASSERT_TRUE(
+      content::NavigateToURL(headless_surface->GetWebContents(),
+                             embedded_test_server()->GetURL("/title1.html")));
+  {
+    base::test::TestFuture<mojom::ActionResultPtr> add_result;
+    actor_service()->GetTask(task_id)->AddActorSurface(
+        headless_handle, /*stop_task_on_detach=*/true,
+        add_result.GetCallback());
+    ExpectOkResult(add_result);
+  }
+
+  tabs::TabInterface* promoted_tab =
+      actor_service()->PromoteHeadlessActorSurface(headless, *browser());
+  ASSERT_TRUE(promoted_tab);
+  const int32_t tab_id = promoted_tab->GetHandle().raw_value();
+  ASSERT_NE(tab_id, headless_id);
+
+  base::test::TestFuture<TabObservationController*,
+                         std::unique_ptr<ObservationResult>>
+      future;
+  TabObservationController controller(
+      browser()->GetProfile(), task_id, base::TimeTicks::Now(),
+      /*skip_async_observation_information=*/false, {},
+      TabObservationStrategy(), future.GetCallback());
+  controller.Start();
+
+  auto [controller_ptr, result] = future.Take();
+  ASSERT_EQ(result->tab_observations.size(), 1u);
+  EXPECT_EQ(result->tab_observations[0].id(), headless_id);
+  EXPECT_EQ(result->tab_observations[0].result(),
+            optimization_guide::proto::TabObservation::TAB_OBSERVATION_OK);
+
+  // The promoted page is reported under its surface ID inside the real browser
+  // window, not under its TabHandle ID, and no virtual headless window remains.
+  auto browser_window = std::ranges::find_if(
+      result->window_observations, [&](const auto& window_observation) {
+        return window_observation.id() == browser()->GetSessionID().id();
+      });
+  ASSERT_NE(browser_window, result->window_observations.end());
+  EXPECT_EQ(browser_window->activated_tab_id(), headless_id);
+  EXPECT_THAT(browser_window->tab_ids(), testing::Contains(headless_id));
+  EXPECT_THAT(browser_window->tab_ids(),
+              testing::Not(testing::Contains(tab_id)));
+
+  auto virtual_window = std::ranges::find_if(
+      result->window_observations, [&](const auto& window_observation) {
+        return window_observation.id() == headless_id;
+      });
+  EXPECT_EQ(virtual_window, result->window_observations.end());
+}
+
+// A headless page promoted to a tab and then demoted back to headless keeps the
+// same surface ID across the entire round-trip.
+IN_PROC_BROWSER_TEST_F(
+    TabObservationControllerBrowserTest,
+    ObservePromotedThenDemotedHeadlessSurfaceKeepsSurfaceId) {
+  TaskId task_id = CreateTask();
+  ScopedHeadlessActorSurface headless =
+      actor_service()->CreateHeadlessActorSurface();
+  const ActorSurfaceHandle headless_handle = headless.actor_surface_handle();
+  const int32_t headless_id = headless_handle.raw_value();
+
+  ActorSurface* headless_surface = headless_handle.Get();
+  ASSERT_TRUE(headless_surface);
+  ASSERT_TRUE(
+      content::NavigateToURL(headless_surface->GetWebContents(),
+                             embedded_test_server()->GetURL("/title1.html")));
+  {
+    base::test::TestFuture<mojom::ActionResultPtr> add_result;
+    actor_service()->GetTask(task_id)->AddActorSurface(
+        headless_handle, /*stop_task_on_detach=*/true,
+        add_result.GetCallback());
+    ExpectOkResult(add_result);
+  }
+
+  ASSERT_TRUE(
+      actor_service()->PromoteHeadlessActorSurface(headless, *browser()));
+  std::optional<ScopedHeadlessActorSurface> demoted =
+      actor_service()->DemoteTabToHeadlessActorSurface(headless_handle);
+  ASSERT_TRUE(demoted.has_value());
+  EXPECT_EQ(demoted->actor_surface_handle(), headless_handle);
+
+  base::test::TestFuture<TabObservationController*,
+                         std::unique_ptr<ObservationResult>>
+      future;
+  TabObservationController controller(
+      browser()->GetProfile(), task_id, base::TimeTicks::Now(),
+      /*skip_async_observation_information=*/false, {},
+      TabObservationStrategy(), future.GetCallback());
+  controller.Start();
+
+  auto [controller_ptr, result] = future.Take();
+  ASSERT_EQ(result->tab_observations.size(), 1u);
+  EXPECT_EQ(result->tab_observations[0].id(), headless_id);
+
+  auto window = std::ranges::find_if(
+      result->window_observations, [&](const auto& window_observation) {
+        return window_observation.id() == headless_id;
+      });
+  ASSERT_NE(window, result->window_observations.end());
   EXPECT_EQ(window->activated_tab_id(), headless_id);
   EXPECT_THAT(window->tab_ids(), testing::ElementsAre(headless_id));
 }

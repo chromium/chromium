@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_ACTOR_ACTOR_PROTO_CONVERSION_H_
 #define CHROME_BROWSER_ACTOR_ACTOR_PROTO_CONVERSION_H_
 
+#include <cstdint>
 #include <memory>
 #include <string_view>
 #include <vector>
@@ -99,6 +100,11 @@ bool PopulateTabIdsForScriptToolActions(
     Profile& profile,
     optimization_guide::proto::Actions& actions,
     tabs::TabInterface* active_tab = nullptr);
+
+// Returns the observation ID for a browser tab: its `ActorSurfaceHandle` raw
+// value so a promoted headless page keeps the same ID it had while headless,
+// or `ActorSurfaceHandle::kNullValue` (0) if no surface is registered.
+int32_t GetObservationIdForTab(tabs::TabHandle tab_handle);
 
 // Builds the ActionsResult proto from the output of a call to the
 // ActorKeyedService::PerformActions API and fetches new observations for

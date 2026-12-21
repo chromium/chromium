@@ -48,16 +48,6 @@ BASE_FEATURE(kGlicRetryFailedObservations, base::FEATURE_ENABLED_BY_DEFAULT);
 const base::FeatureParam<base::TimeDelta> kObservationRetryDelay{
     &kGlicRetryFailedObservations, "delay", base::Seconds(5)};
 
-// Returns the ID a page is observed under: a tab's tab ID, which window
-// observations and clients also use, or a headless page's surface ID, since it
-// has no tab.
-int32_t GetObservationId(ActorSurfaceHandle actor_surface_handle) {
-  const tabs::TabHandle tab_handle = actor_surface_handle.GetTabHandle();
-  return tab_handle != tabs::TabHandle::Null()
-             ? tab_handle.raw_value()
-             : actor_surface_handle.raw_value();
-}
-
 ActorSurface* GetCrashedSurface(actor::ActorTask& task) {
   for (ActorSurfaceHandle actor_surface_handle :
        task.GetLastActedActorSurfaces()) {
@@ -192,11 +182,13 @@ void TabObservationController::PopulateWindowObservations(ActorTask* task) {
         window_observation.set_active(browser->IsActive());
 
         if (tabs::TabInterface* tab = browser->GetActiveTabInterface()) {
-          window_observation.set_activated_tab_id(tab->GetHandle().raw_value());
+          window_observation.set_activated_tab_id(
+              GetObservationIdForTab(tab->GetHandle()));
         }
 
         for (const tabs::TabInterface* tab : *browser->GetTabStripModel()) {
-          window_observation.add_tab_ids(tab->GetHandle().raw_value());
+          window_observation.add_tab_ids(
+              GetObservationIdForTab(tab->GetHandle()));
         }
         result_->window_observations.push_back(std::move(window_observation));
         return true;
@@ -217,11 +209,12 @@ void TabObservationController::PopulateWindowObservations(ActorTask* task) {
         if (TabListInterface* tab_list = TabListInterface::From(browser)) {
           if (tabs::TabInterface* active_tab = tab_list->GetActiveTab()) {
             window_observation.set_activated_tab_id(
-                active_tab->GetHandle().raw_value());
+                GetObservationIdForTab(active_tab->GetHandle()));
           }
 
           for (const tabs::TabInterface* tab : tab_list->GetAllTabs()) {
-            window_observation.add_tab_ids(tab->GetHandle().raw_value());
+            window_observation.add_tab_ids(
+                GetObservationIdForTab(tab->GetHandle()));
           }
         }
 
@@ -250,7 +243,7 @@ void TabObservationController::PopulateHeadlessWindowObservations(
     if (!surface || surface->IsTab()) {
       continue;
     }
-    const int32_t id = GetObservationId(handle);
+    const int32_t id = handle.raw_value();
     optimization_guide::proto::WindowObservation window_observation;
     window_observation.set_id(id);
     // Mark the window active (most recently used) so actuation on the page
@@ -287,7 +280,7 @@ void TabObservationController::PopulateAndroidOffscreenWindowObservations(
 
       if (existing_observer) {
         // If the window already exists in observations, append this tab to it.
-        existing_observer->add_tab_ids(handle.raw_value());
+        existing_observer->add_tab_ids(actor_surface_handle.raw_value());
       } else {
         // Create a new window observation for the virtual window.
         optimization_guide::proto::WindowObservation window_observation;
@@ -297,8 +290,9 @@ void TabObservationController::PopulateAndroidOffscreenWindowObservations(
         window_observation.set_active(true);
         // TODO: This code assumes single tab actuation. Track active tab ID in
         // offscreen manager for multi tab support.
-        window_observation.set_activated_tab_id(handle.raw_value());
-        window_observation.add_tab_ids(handle.raw_value());
+        window_observation.set_activated_tab_id(
+            actor_surface_handle.raw_value());
+        window_observation.add_tab_ids(actor_surface_handle.raw_value());
         result_->window_observations.push_back(std::move(window_observation));
       }
     }
@@ -314,7 +308,7 @@ TabObservationController::PopulateTabObservations(ActorTask* task) {
   for (ActorSurfaceHandle actor_surface_handle : last_acted_actor_surfaces) {
     ActorSurface* actor_surface = actor_surface_handle.Get();
     optimization_guide::proto::TabObservation tab_observation;
-    tab_observation.set_id(GetObservationId(actor_surface_handle));
+    tab_observation.set_id(actor_surface_handle.raw_value());
 
     if (!actor_surface) {
       tab_observation.set_result(optimization_guide::proto::TabObservation::
@@ -350,7 +344,7 @@ TabObservationController::PopulateTabObservations(ActorTask* task) {
   // Add additional observations (e.g. from LoadAndExtractTool).
   for (const auto& additional_obs : task->GetAdditionalTabObservations()) {
     if (last_acted_actor_surfaces.contains(
-            ActorSurfaceHandle::From(tabs::TabHandle(additional_obs.id())))) {
+            ActorSurfaceHandle::FromRawValue(additional_obs.id()))) {
       continue;
     }
     result_->tab_observations.push_back(additional_obs);
@@ -377,7 +371,7 @@ void TabObservationController::StartFetchingObservations(
     // Find the observation we just added.
     optimization_guide::proto::TabObservation* observation = nullptr;
     for (auto& obs : result_->tab_observations) {
-      if (obs.id() == GetObservationId(actor_surface_handle)) {
+      if (obs.id() == actor_surface_handle.raw_value()) {
         observation = &obs;
         break;
       }

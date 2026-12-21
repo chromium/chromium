@@ -472,10 +472,7 @@ void LoadAndExtractContentTool::Invoke(ToolResultCallback callback) {
     CHECK(page_stability_config_.has_value());
 
     TabObservation tab_observation;
-    // TODO(b/565820285): Observations identify pages by tab id. A headless page
-    // needs an id the model accepts, e.g. its surface id.
-    tab_observation.set_id(
-        per_tab_state.actor_surface_handle.GetTabHandle().raw_value());
+    tab_observation.set_id(per_tab_state.actor_surface_handle.raw_value());
 
     // This tool doesn't support screenshots, so set it to error.
     // TODO(b/478282022): Consider adding a new enum value for this case.
@@ -516,7 +513,7 @@ void LoadAndExtractContentTool::RunFromDelayForTesting(
   PerTabState& state = per_tab_state_.at(0);
   state.actor_surface_handle = handle;
   state.tab_observation.emplace();
-  state.tab_observation->set_id(handle.GetTabHandle().raw_value());
+  state.tab_observation->set_id(handle.raw_value());
   state.tab_observation->set_screenshot_result(
       TabObservation::SCREENSHOT_ERROR);
   tool_delegate().AddActorSurface(handle, /*stop_task_on_detach=*/false,
