@@ -39,10 +39,14 @@ class GlicInternalsPageHandler : public glic::mojom::InternalsPageHandler {
   void GetInternalsDataPayload(
       GetInternalsDataPayloadCallback callback) override;
 
+  void SetGuestUrlPreset(mojom::GuestUrlPreset preset,
+                         SetGuestUrlPresetCallback callback) override;
+
   void SetGuestUrlPresets(const GURL& autopush_url,
                           const GURL& staging_url,
                           const GURL& preprod_url,
-                          const GURL& prod_url) override;
+                          const GURL& prod_url,
+                          SetGuestUrlPresetsCallback callback) override;
 
   void TriggerInvokeFromInternalsAction(
       mojom::TriggerInvokeFromInternalsOptionsPtr options,
@@ -66,6 +70,7 @@ class GlicInternalsPageHandler : public glic::mojom::InternalsPageHandler {
   void SetUiLocaleOverride(const std::string& locale,
                            SetUiLocaleOverrideCallback callback) override;
   void SetGuestUrlQueryParams(const std::string& query_params) override;
+  void RestartBrowser() override;
 
  private:
   void OnInvokeSuccess(TriggerInvokeFromInternalsActionCallback callback,

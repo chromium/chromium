@@ -99,10 +99,31 @@ struct LocaleOption {
   string label;
 };
 
+// Selected Glic guest URL preset slot in profile prefs
+// (`glic.guest_url_preset_type`).
+enum GuestUrlPreset {
+  kDefault = 0,
+  kAutopush = 1,
+  kStaging = 2,
+  kPreprod = 3,
+  kProd = 4,
+};
+
 // Basic configuration information about Glic.
 struct ConfigInfo {
   // The URL from which the guest web client is loaded from.
   url.mojom.Url guest_url;
+
+  // Active guest URL preset slot selected in profile prefs.
+  GuestUrlPreset guest_url_preset;
+
+  // True when the configured guest URL preset differs from the guest URL
+  // latched when this profile started and requires a Chrome restart to apply.
+  bool guest_url_restart_required;
+
+  // True when `--glic-guest-url` is set on the command line and overrides
+  // consumer guest URL presets.
+  bool guest_url_overridden_by_command_line;
 
   // User configured preset URLs for different environments of the guest web
   // client.
@@ -297,11 +318,14 @@ interface InternalsPageHandler {
   // Called by the internals WebUI page to get the data it will present.
   GetInternalsDataPayload() => (InternalsDataPayload internals_data);
 
+  // Sets the active guest URL preset slot in profile prefs.
+  SetGuestUrlPreset(GuestUrlPreset preset) => ();
+
   // Sets the guest URL presets for the internals page.
   SetGuestUrlPresets(url.mojom.Url autopush,
                      url.mojom.Url staging,
                      url.mojom.Url preprod,
-                     url.mojom.Url prod);
+                     url.mojom.Url prod) => ();
 
   // Triggers an invocation for testing from the internals page.
   TriggerInvokeFromInternalsAction(
@@ -341,6 +365,10 @@ interface InternalsPageHandler {
   // Replaces the stored query parameters appended to future Glic/GEiC guest URL
   // loads for this profile, parsed from a URL query string.
   SetGuestUrlQueryParams(string query_params);
+
+  // Restarts the browser to apply pending configuration changes (such as a
+  // guest URL preset change).
+  RestartBrowser();
 };
 
 // Factory for InternalsPageHandler used in chrome://glic/internals.

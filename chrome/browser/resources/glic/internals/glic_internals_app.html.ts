@@ -445,6 +445,19 @@ export function getHtml(this: GlicInternalsAppElement) {
               </td>
             </tr>
             <tr>
+              <td style="font-weight: 500;">Active Guest URL Preset</td>
+              <td>
+                ${!this.supportsGuestUrlPresets_() ? html`
+                  <code>Not supported</code>
+                ` : html`
+                  <code>${this.getActiveGuestUrlPresetLabel_()}</code>
+                  ${this.getActiveGuestUrlPresetStatusNote_() ? html`
+                    <span>${this.getActiveGuestUrlPresetStatusNote_()}</span>
+                  ` : ''}
+                `}
+              </td>
+            </tr>
+            <tr>
               <td style="font-weight: 500;">UI Language Override</td>
               <td>
                 <code>
@@ -990,26 +1003,85 @@ export function getHtml(this: GlicInternalsAppElement) {
     </h2>
     ${this.data_?.config ? html`
       <div class="presets-container">
+        <label for="guestUrlPresetSelect">Active Preset</label>
+        <select id="guestUrlPresetSelect"
+            .value="${this.data_.config.guestUrlPreset.toString()}"
+            ?disabled="${!this.supportsGuestUrlPresets_()}"
+            @change="${this.onGuestUrlPresetChange_}">
+          ${this.getGuestUrlPresetOptions_().map(item => html`
+            <option value="${item.value}"
+                ?selected="${item.value === this.data_!.config.guestUrlPreset}">
+              ${item.label}
+            </option>
+          `)}
+        </select>
+        ${this.isGuestUrlOverriddenByCommandLine_() ? html`
+          <div id="guestUrlCommandLineOverrideBanner" role="status"
+              class="warning-banner preset-warning-banner">
+            <span aria-hidden="true">&#x26a0;&#xfe0f;</span>
+            <span>
+              Guest URL presets are overridden by the --glic-guest-url
+              command-line flag.
+            </span>
+          </div>
+        ` : ''}
+        ${this.getInvalidSelectedGuestUrlPresetLabel_() ? html`
+          <div id="guestUrlPresetInvalidBanner" role="status"
+              class="warning-banner preset-warning-banner">
+            <span aria-hidden="true">&#x26a0;&#xfe0f;</span>
+            <span>
+              Selected preset
+              (${this.getInvalidSelectedGuestUrlPresetLabel_()}) does not have a
+              valid URL configured; ${
+                  this.data_.config.guestUrlRestartRequired ?
+                      'will use Default after restart.' :
+                      'using Default.'}
+            </span>
+          </div>
+        ` : ''}
+        ${this.shouldShowGuestUrlPresetRestartBanner_() ? html`
+          <div id="guestUrlPresetRestartBanner" role="status"
+              class="warning-banner preset-warning-banner">
+            <span aria-hidden="true">&#x26a0;&#xfe0f;</span>
+            <span>
+              Restart Chrome to apply the guest URL preset change.
+            </span>
+            <cr-button id="restartBrowserButton" class="banner-action-button"
+                @click="${this.onRestartBrowserClick_}">
+              Restart Chrome
+            </cr-button>
+            <button id="dismissGuestUrlPresetRestartButton"
+                class="banner-dismiss-button" type="button"
+                aria-label="Dismiss restart warning"
+                @click="${this.onDismissGuestUrlPresetRestartClick_}">
+              &#x2715;
+            </button>
+          </div>
+        ` : ''}
         <label for="autopushInput">Autopush</label>
-        <input id="autopushInput" .value="${this.data_.config.autopushGuestUrl}"
+        <input id="autopushInput" .value="${this.autopushGuestUrlInput_}"
             ?disabled="${!this.supportsGuestUrlPresets_()}"
-            @change="${this.onAutopushInputChange}">
+            @input="${this.onAutopushInput_}">
         <label for="stagingInput">Staging</label>
-        <input id="stagingInput" .value="${this.data_.config.stagingGuestUrl}"
+        <input id="stagingInput" .value="${this.stagingGuestUrlInput_}"
             ?disabled="${!this.supportsGuestUrlPresets_()}"
-            @change="${this.onStagingInputChange}">
+            @input="${this.onStagingInput_}">
         <label for="preprodInput">Preprod</label>
-        <input id="preprodInput" .value="${this.data_.config.preprodGuestUrl}"
+        <input id="preprodInput" .value="${this.preprodGuestUrlInput_}"
             ?disabled="${!this.supportsGuestUrlPresets_()}"
-            @change="${this.onPreprodInputChange}">
+            @input="${this.onPreprodInput_}">
         <label for="prodInput">Prod</label>
-        <input id="prodInput" .value="${this.data_.config.prodGuestUrl}"
+        <input id="prodInput" .value="${this.prodGuestUrlInput_}"
             ?disabled="${!this.supportsGuestUrlPresets_()}"
-            @change="${this.onProdInputChange}">
-        <div id="inputErrorMsg" class="hiddenElement">
-          Invalid URL submitted: presets not updated
-        </div>
-        <cr-button ?disabled="${!this.supportsGuestUrlPresets_()}"
+            @input="${this.onProdInput_}">
+        ${this.guestUrlPresetError_ ? html`
+          <div id="inputErrorMsg" role="alert" class="error-msg">
+            Invalid URL submitted: presets not updated (must be empty or an
+            http/https URL)
+          </div>
+        ` : ''}
+        <cr-button id="saveGuestUrlPresetsButton"
+            ?disabled="${!this.supportsGuestUrlPresets_()}"
             @click="${this.onSavePresetsClick_}">
           Save
         </cr-button>
@@ -1037,13 +1109,15 @@ export function getHtml(this: GlicInternalsAppElement) {
         <label for="webContinuityInput">Web Continuity</label>
         <input id="webContinuityInput"
             .value="${this.data_.config.webContinuityOriginatingHostUrl}"
-            ?disabled="${!this.supportsFeature_(GlicFeature.kGooglePageInvocation)}"
+            ?disabled="${
+                !this.supportsFeature_(GlicFeature.kGooglePageInvocation)}"
             @change="${this.onWebContinuityInputChange}">
         <div id="webContinuityInputErrorMsg" class="hiddenElement">
           Invalid URL submitted: presets not updated
         </div>
         <cr-button
-            ?disabled="${!this.supportsFeature_(GlicFeature.kGooglePageInvocation)}"
+            ?disabled="${
+                !this.supportsFeature_(GlicFeature.kGooglePageInvocation)}"
             @click="${this.onSaveWebContinuityPresetClick_}">
           Save
         </cr-button>

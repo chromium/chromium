@@ -326,12 +326,20 @@ td.property-name {
   font-weight: 600;
 }
 
-.language-warning-banner {
+.language-warning-banner,
+.preset-warning-banner {
   align-self: flex-start;
   box-sizing: border-box;
   margin: 4px 0 0;
   max-width: 100%;
   width: fit-content;
+}
+
+.banner-action-button {
+  flex-shrink: 0;
+  height: 26px;
+  margin-inline-start: 4px;
+  padding: 0 10px;
 }
 
 .banner-dismiss-button {

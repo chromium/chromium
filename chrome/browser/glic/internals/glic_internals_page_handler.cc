@@ -27,6 +27,7 @@
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/glic/actor/glic_actor_policy_checker.h"
+#include "chrome/browser/glic/common/glic_relaunch.h"
 #include "chrome/browser/glic/common/local_hotkey_manager.h"
 #include "chrome/browser/glic/experimental_opt_in/glic_experimental_opt_in_controller.h"
 #include "chrome/browser/glic/experimental_triggering/glic_experimental_triggering_manager.h"
@@ -57,6 +58,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/common/chrome_features.h"
+#include "chrome/common/chrome_switches.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/glic/glic_pref_names.h"
@@ -580,6 +582,51 @@ void LogGlicInvokeOptions(const GlicInvokeOptions& options,
   LOG(WARNING) << "GlicInvokeOptions {\n" << ss.str() << "}";
 }
 
+mojom::GuestUrlPreset ToMojomGuestUrlPreset(prefs::GuestUrlPreset preset) {
+  switch (preset) {
+    case prefs::GuestUrlPreset::kDefault:
+      return mojom::GuestUrlPreset::kDefault;
+    case prefs::GuestUrlPreset::kAutopush:
+      return mojom::GuestUrlPreset::kAutopush;
+    case prefs::GuestUrlPreset::kStaging:
+      return mojom::GuestUrlPreset::kStaging;
+    case prefs::GuestUrlPreset::kPreprod:
+      return mojom::GuestUrlPreset::kPreprod;
+    case prefs::GuestUrlPreset::kProd:
+      return mojom::GuestUrlPreset::kProd;
+  }
+}
+
+prefs::GuestUrlPreset FromMojomGuestUrlPreset(mojom::GuestUrlPreset preset) {
+  switch (preset) {
+    case mojom::GuestUrlPreset::kDefault:
+      return prefs::GuestUrlPreset::kDefault;
+    case mojom::GuestUrlPreset::kAutopush:
+      return prefs::GuestUrlPreset::kAutopush;
+    case mojom::GuestUrlPreset::kStaging:
+      return prefs::GuestUrlPreset::kStaging;
+    case mojom::GuestUrlPreset::kPreprod:
+      return prefs::GuestUrlPreset::kPreprod;
+    case mojom::GuestUrlPreset::kProd:
+      return prefs::GuestUrlPreset::kProd;
+  }
+}
+
+mojom::GuestUrlPreset GetActiveGuestUrlPreset(
+    const PrefService* profile_prefs) {
+  if (!profile_prefs) {
+    return mojom::GuestUrlPreset::kDefault;
+  }
+  const int preset_value =
+      profile_prefs->GetInteger(prefs::kGlicGuestUrlPresetType);
+  if (preset_value < 0 ||
+      preset_value > std::to_underlying(prefs::GuestUrlPreset::kMaxValue)) {
+    return mojom::GuestUrlPreset::kDefault;
+  }
+  return ToMojomGuestUrlPreset(
+      static_cast<prefs::GuestUrlPreset>(preset_value));
+}
+
 std::vector<mojom::LocaleOptionPtr> BuildAvailableUiLocales() {
   std::vector<mojom::LocaleOptionPtr> options;
   base::flat_set<std::string> seen_codes;
@@ -645,19 +692,35 @@ void GlicInternalsPageHandler::GetInternalsDataPayload(
     config->guest_url_explicit_locale = std::move(explicit_hl);
   }
 
-  config->autopush_guest_url = GURL(g_browser_process->local_state()->GetString(
-      prefs::kGlicGuestUrlPresetAutopush));
-  config->staging_guest_url = GURL(g_browser_process->local_state()->GetString(
-      prefs::kGlicGuestUrlPresetStaging));
-  config->preprod_guest_url = GURL(g_browser_process->local_state()->GetString(
-      prefs::kGlicGuestUrlPresetPreprod));
-  config->prod_guest_url = GURL(g_browser_process->local_state()->GetString(
-      prefs::kGlicGuestUrlPresetProd));
-
-  config->web_continuity_originating_host_url =
-      GURL(g_browser_process->local_state()->GetString(
-          prefs::kGlicWebContinuityOriginatingHostUrlPreset));
-  if (PrefService* local_state = g_browser_process->local_state()) {
+  config->guest_url_preset = GetActiveGuestUrlPreset(profile->GetPrefs());
+  const GlicProviderSpec& provider_spec = GetGlicProviderSpec(profile);
+  if (provider_spec.SupportsFeature(GlicFeature::kGuestUrlPresetControls)) {
+    const auto* command_line = base::CommandLine::ForCurrentProcess();
+    const bool overridden_by_command_line =
+        command_line->HasSwitch(::switches::kGlicGuestURL);
+    config->guest_url_overridden_by_command_line = overridden_by_command_line;
+    if (!overridden_by_command_line) {
+      const GURL latched_base_url =
+          provider_spec.GetUnlocalizedGuestUrl(/*profile=*/nullptr);
+      const GURL configured_base_url =
+          ResolveGuestUrlPreset(profile, /*log_warning=*/false)
+              .value_or(GURL(features::kGlicGuestURL.Get()));
+      config->guest_url_restart_required =
+          latched_base_url != configured_base_url;
+    }
+  }
+  PrefService* local_state = g_browser_process->local_state();
+  if (local_state) {
+    config->autopush_guest_url =
+        GURL(local_state->GetString(prefs::kGlicGuestUrlPresetAutopush));
+    config->staging_guest_url =
+        GURL(local_state->GetString(prefs::kGlicGuestUrlPresetStaging));
+    config->preprod_guest_url =
+        GURL(local_state->GetString(prefs::kGlicGuestUrlPresetPreprod));
+    config->prod_guest_url =
+        GURL(local_state->GetString(prefs::kGlicGuestUrlPresetProd));
+    config->web_continuity_originating_host_url = GURL(local_state->GetString(
+        prefs::kGlicWebContinuityOriginatingHostUrlPreset));
     config->ui_locale_override =
         local_state->GetString(prefs::kGlicUiLocaleOverride);
   }
@@ -866,18 +929,44 @@ void GlicInternalsPageHandler::GetInternalsDataPayload(
   std::move(callback).Run(std::move(payload));
 }
 
-void GlicInternalsPageHandler::SetGuestUrlPresets(const GURL& autopush_url,
-                                                  const GURL& staging_url,
-                                                  const GURL& preprod_url,
-                                                  const GURL& prod_url) {
-  g_browser_process->local_state()->SetString(
-      prefs::kGlicGuestUrlPresetAutopush, autopush_url.spec());
-  g_browser_process->local_state()->SetString(prefs::kGlicGuestUrlPresetStaging,
-                                              staging_url.spec());
-  g_browser_process->local_state()->SetString(prefs::kGlicGuestUrlPresetPreprod,
-                                              preprod_url.spec());
-  g_browser_process->local_state()->SetString(prefs::kGlicGuestUrlPresetProd,
-                                              prod_url.spec());
+void GlicInternalsPageHandler::SetGuestUrlPreset(
+    mojom::GuestUrlPreset preset,
+    SetGuestUrlPresetCallback callback) {
+  if (!mojom::IsKnownEnumValue(preset)) {
+    receiver_.ReportBadMessage("Invalid GuestUrlPreset value.");
+    return;
+  }
+  Profile* profile = Profile::FromBrowserContext(browser_context_);
+  profile->GetPrefs()->SetInteger(
+      prefs::kGlicGuestUrlPresetType,
+      std::to_underlying(FromMojomGuestUrlPreset(preset)));
+  std::move(callback).Run();
+}
+
+void GlicInternalsPageHandler::SetGuestUrlPresets(
+    const GURL& autopush_url,
+    const GURL& staging_url,
+    const GURL& preprod_url,
+    const GURL& prod_url,
+    SetGuestUrlPresetsCallback callback) {
+  for (const GURL* url :
+       {&autopush_url, &staging_url, &preprod_url, &prod_url}) {
+    if (!url->is_empty() && (!url->is_valid() || !url->SchemeIsHTTPOrHTTPS())) {
+      receiver_.ReportBadMessage(
+          "Guest URL preset must be empty or use HTTP/HTTPS.");
+      return;
+    }
+  }
+  if (PrefService* local_state = g_browser_process->local_state()) {
+    local_state->SetString(prefs::kGlicGuestUrlPresetAutopush,
+                           autopush_url.spec());
+    local_state->SetString(prefs::kGlicGuestUrlPresetStaging,
+                           staging_url.spec());
+    local_state->SetString(prefs::kGlicGuestUrlPresetPreprod,
+                           preprod_url.spec());
+    local_state->SetString(prefs::kGlicGuestUrlPresetProd, prod_url.spec());
+  }
+  std::move(callback).Run();
 }
 void GlicInternalsPageHandler::GetOpenTabs(GetOpenTabsCallback callback) {
   std::vector<std::string> tab_titles;
@@ -1198,6 +1287,10 @@ void GlicInternalsPageHandler::SetUiLocaleOverride(
 void GlicInternalsPageHandler::SetGuestUrlQueryParams(
     const std::string& query_params) {
   SetGuestUrlQueryParamsFromString(browser_context_, query_params);
+}
+
+void GlicInternalsPageHandler::RestartBrowser() {
+  RestartBrowserNow();
 }
 
 }  // namespace glic
