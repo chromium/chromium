@@ -82,6 +82,7 @@ public class TabGroupTitleUtilsUnitTest {
         when(mTabModel.getTabGroupTitle(TAB_GROUP_ID)).thenReturn(title);
         assertEquals(
                 title, TabGroupTitleUtils.getDisplayableTitle(mContext, mTabModel, TAB_GROUP_ID));
+        verify(mTabModel, never()).getTabsInGroup(any());
     }
 
     @Test
@@ -176,5 +177,27 @@ public class TabGroupTitleUtilsUnitTest {
         assertTrue(TabGroupTitleUtils.getDisplayableTitle(mContext, mTabModel, null).contains("0"));
 
         verify(mTabModel, never()).getTabsInGroup(any());
+    }
+
+    @Test
+    public void testGetDisplayableTitle_FromSupplier() {
+        boolean[] supplierCalled = {false};
+        assertEquals(
+                "Explicit",
+                TabGroupTitleUtils.getDisplayableTitle(
+                        mContext,
+                        "Explicit",
+                        () -> {
+                            supplierCalled[0] = true;
+                            return List.of();
+                        }));
+        assertFalse(supplierCalled[0]);
+
+        when(mTab1.isClosing()).thenReturn(false);
+        when(mTab2.isClosing()).thenReturn(true);
+        assertEquals(
+                TabGroupTitleUtils.getDefaultTitle(mContext, 1),
+                TabGroupTitleUtils.getDisplayableTitle(
+                        mContext, UNSET_TAB_GROUP_TITLE, () -> List.of(mTab1, mTab2)));
     }
 }

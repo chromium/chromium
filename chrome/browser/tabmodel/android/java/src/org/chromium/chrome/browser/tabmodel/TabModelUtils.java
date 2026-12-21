@@ -118,10 +118,23 @@ public class TabModelUtils {
             TabModelSelector selector, int tabId, @TabSelectionType int tabSelectionType) {
         if (tabId == Tab.INVALID_TAB_ID) return;
 
-        TabModel model = selector.getModelForTabId(tabId);
-        if (model == null) return;
+        selectTabById(selector.getModelForTabId(tabId), tabId, tabSelectionType);
+    }
 
-        model.setIndex(getTabIndexById(model, tabId), tabSelectionType);
+    /**
+     * Activates a tab by its ID in the tab model (setting it as the current tab).
+     *
+     * @param model The {@link TabModel} to act on.
+     * @param tabId The tab ID to activate.
+     * @param tabSelectionType {@link TabSelectionType} how the tab activation was initiated.
+     */
+    public static void selectTabById(
+            @Nullable TabModel model, int tabId, @TabSelectionType int tabSelectionType) {
+        if (model == null || tabId == Tab.INVALID_TAB_ID) return;
+
+        int index = getTabIndexById(model, tabId);
+        if (index == TabList.INVALID_TAB_INDEX) return;
+        model.setIndex(index, tabSelectionType);
     }
 
     /**

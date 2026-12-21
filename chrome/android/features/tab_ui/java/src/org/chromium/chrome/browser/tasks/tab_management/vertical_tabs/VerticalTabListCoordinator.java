@@ -318,8 +318,9 @@ public class VerticalTabListCoordinator {
         }
 
         @Override
-        public void onTabSelecting(int tabId) {
-            TabModelUtils.selectTabById(mTabModelSelector, tabId, TabSelectionType.FROM_USER);
+        public void onTabSelecting(@TabId int tabId) {
+            TabModelUtils.selectTabById(
+                    getTabModelForTabId(tabId), tabId, TabSelectionType.FROM_USER);
         }
 
         @Override
@@ -962,6 +963,15 @@ public class VerticalTabListCoordinator {
             mCollapseButtonContextMenuCoordinator.destroy();
             mCollapseButtonContextMenuCoordinator = null;
         }
+        // Clear and detach the drag shadow before destroying mDataProvider, which it references.
+        if (mDragShadowView != null) {
+            mDragShadowView.clear();
+            ViewGroup parent = (ViewGroup) mDragShadowView.getParent();
+            if (parent != null) {
+                parent.removeView(mDragShadowView);
+            }
+            mDragShadowView = null;
+        }
         if (mDataProvider != null) mDataProvider.destroy();
         mTabModelSelector.removeObserver(mTabModelSelectorObserver);
         mTabModelSelector.getCurrentTabModelSupplier().removeObserver(mCurrentTabModelObserver);
@@ -997,14 +1007,6 @@ public class VerticalTabListCoordinator {
         mReorderStrategy.clear();
         mDropIndicatorDecoration.clear();
         mPinnedDropIndicatorDecoration.clear();
-        if (mDragShadowView != null) {
-            mDragShadowView.clear();
-            ViewGroup parent = (ViewGroup) mDragShadowView.getParent();
-            if (parent != null) {
-                parent.removeView(mDragShadowView);
-            }
-            mDragShadowView = null;
-        }
         if (mMultiThumbnailCardProvider != null) {
             mMultiThumbnailCardProvider.destroy();
             mMultiThumbnailCardProvider = null;
@@ -1447,7 +1449,8 @@ public class VerticalTabListCoordinator {
                     if (mTabSwitcherDragHandler.hasActiveDragShadow()) {
                         mTabSwitcherDragHandler.refreshDragShadow(mDragShadowView);
                     }
-                });
+                },
+                mDataProvider);
     }
 
     private TabSwitcherDragHandler createTabSwitcherDragHandler(

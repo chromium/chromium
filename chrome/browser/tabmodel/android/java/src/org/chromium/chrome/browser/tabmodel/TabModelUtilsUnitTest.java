@@ -151,6 +151,33 @@ public class TabModelUtilsUnitTest {
     }
 
     @Test
+    public void testSelectTabById_WithTabModel() {
+        assertEquals(TabList.INVALID_TAB_INDEX, mTabModel.index());
+        TabModelUtils.selectTabById(mTabModel, TAB_ID, TabSelectionType.FROM_USER);
+        assertEquals(TAB_ID, mTabModel.getTabAt(mTabModel.index()).getId());
+    }
+
+    @Test
+    public void testSelectTabById_WithTabModel_NoOpNullModel() {
+        TabModelUtils.selectTabById((TabModel) null, TAB_ID, TabSelectionType.FROM_USER);
+        assertEquals(TabList.INVALID_TAB_INDEX, mTabModel.index());
+    }
+
+    @Test
+    public void testSelectTabById_WithTabModel_NoOpInvalidTabId() {
+        TabModel mockModel = mock(TabModel.class);
+        TabModelUtils.selectTabById(mockModel, Tab.INVALID_TAB_ID, TabSelectionType.FROM_USER);
+        verify(mockModel, never()).setIndex(anyInt(), anyInt());
+    }
+
+    @Test
+    public void testSelectTabById_WithTabModel_NoOpNotFound() {
+        TabModel mockModel = mock(TabModel.class);
+        TabModelUtils.selectTabById(mockModel, UNUSED_TAB_ID, TabSelectionType.FROM_USER);
+        verify(mockModel, never()).setIndex(anyInt(), anyInt());
+    }
+
+    @Test
     public void testRunOnTabStateInitializedCallback() {
         mTabModelSelector.markTabStateInitialized();
         TabModelUtils.runOnTabStateInitialized(mTabModelSelector, mTabModelSelectorCallback);

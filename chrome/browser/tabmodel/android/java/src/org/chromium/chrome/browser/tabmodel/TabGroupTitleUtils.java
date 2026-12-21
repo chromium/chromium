@@ -11,7 +11,9 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.tab_groups.TabGroupId;
 
+import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 /** Helper class to handle tab group title related utilities. */
 @NullMarked
@@ -67,10 +69,26 @@ public class TabGroupTitleUtils {
         if (tabGroupId == null || !tabModel.containsTabGroup(tabGroupId)) {
             return getDefaultTitle(context, /* numRelatedTabs= */ 0);
         }
-        String explicitTitle = tabModel.getTabGroupTitle(tabGroupId);
+        return getDisplayableTitle(
+                context,
+                tabModel.getTabGroupTitle(tabGroupId),
+                () -> tabModel.getTabsInGroup(tabGroupId));
+    }
+
+    /**
+     * Returns the displayable title for a tab group, falling back to a default title counting
+     * non-closing tabs when the explicit title is unset.
+     *
+     * @param context To load resources from.
+     * @param explicitTitle The stored explicit title, or {@link #UNSET_TAB_GROUP_TITLE}.
+     * @param tabsSupplier Supplies the group's tabs if {@code explicitTitle} is unset.
+     * @return A non-null string that can be shown to users.
+     */
+    public static String getDisplayableTitle(
+            Context context, String explicitTitle, Supplier<List<Tab>> tabsSupplier) {
         if (isTitleUnset(explicitTitle)) {
             int tabCount = 0;
-            for (Tab tab : tabModel.getTabsInGroup(tabGroupId)) {
+            for (Tab tab : tabsSupplier.get()) {
                 if (!tab.isClosing()) {
                     tabCount++;
                 }

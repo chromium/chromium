@@ -283,7 +283,8 @@ public class TabStripDragHandler extends TabDragHandlerBase {
                         // update the shadow after the drop has already ended. No-op in that case.
                         showDragShadow(builder.getShowDragShadow());
                     }
-                });
+                },
+                /* dataProvider= */ null);
     }
 
     @Override

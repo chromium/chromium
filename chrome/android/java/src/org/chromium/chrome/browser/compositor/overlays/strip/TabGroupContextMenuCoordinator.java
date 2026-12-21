@@ -1013,17 +1013,11 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
         if (mDataProvider == null) {
             return TabGroupTitleUtils.getDisplayableTitle(context, getTabModel(), tabGroupId);
         }
-        String explicitTitle = mDataProvider.getTabGroupTitle(tabGroupId);
-        if (!isTitleUnset(explicitTitle)) {
-            return explicitTitle;
-        }
-        int tabCount = 0;
-        for (Tab tab : mDataProvider.getTabsInGroup(tabGroupId)) {
-            if (!tab.isClosing()) {
-                tabCount++;
-            }
-        }
-        return TabGroupTitleUtils.getDefaultTitle(context, tabCount);
+        TabListDataProvider dataProvider = mDataProvider;
+        return TabGroupTitleUtils.getDisplayableTitle(
+                context,
+                dataProvider.getTabGroupTitle(tabGroupId),
+                () -> dataProvider.getTabsInGroup(tabGroupId));
     }
 
     public void destroy() {

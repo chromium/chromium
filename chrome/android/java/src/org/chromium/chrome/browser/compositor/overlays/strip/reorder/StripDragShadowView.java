@@ -45,6 +45,7 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tasks.tab_management.TabGridCardUtils;
 import org.chromium.chrome.browser.tasks.tab_management.TabUiThemeUtil;
+import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListDataProvider;
 import org.chromium.chrome.browser.ui.favicon.FaviconHelper.DefaultFaviconHelper;
 import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupColorPickerUtils;
@@ -98,6 +99,7 @@ public class StripDragShadowView extends FrameLayout {
     private BrowserControlsStateProvider mBrowserControlStateProvider;
     private TabModelSelector mTabModelSelector;
     private ShadowUpdateHost mShadowUpdateHost;
+    private @Nullable TabListDataProvider mDataProvider;
     private @Nullable DefaultFaviconHelper mDefaultFaviconHelper;
 
     // Thumbnail Providers
@@ -143,6 +145,7 @@ public class StripDragShadowView extends FrameLayout {
      * @param tabContentManager Manager providing tab thumbnail snapshots.
      * @param tabModelSelector The {@link TabModelSelector} to use.
      * @param shadowUpdateHost The host to push updates to.
+     * @param dataProvider Optional {@link TabListDataProvider} for tab group metadata.
      */
     @Initializer
     public void initialize(
@@ -150,10 +153,12 @@ public class StripDragShadowView extends FrameLayout {
             MultiThumbnailCardProvider multiThumbnailCardProvider,
             TabContentManager tabContentManager,
             TabModelSelector tabModelSelector,
-            ShadowUpdateHost shadowUpdateHost) {
+            ShadowUpdateHost shadowUpdateHost,
+            @Nullable TabListDataProvider dataProvider) {
         mBrowserControlStateProvider = browserControlsStateProvider;
         mTabModelSelector = tabModelSelector;
         mShadowUpdateHost = shadowUpdateHost;
+        mDataProvider = dataProvider;
 
         mMultiThumbnailCardProvider = multiThumbnailCardProvider;
         mSingleThumbnailCardProvider = new TabContentManagerThumbnailProvider(tabContentManager);
@@ -273,14 +278,27 @@ public class StripDragShadowView extends FrameLayout {
         clear();
         Context context = getContext();
         boolean isIncognito = tab.isIncognitoBranded();
-        TabModel tabModel = mTabModelSelector.getModel(tab.isOffTheRecord());
-        if (tabModel == null) return;
-
-        // Background color.
         TabGroupId tabGroupId = tab.getTabGroupId();
         assert tabGroupId != null : "The tab group ID should be non-null";
-        @TabGroupColorId int colorId = tabModel.getTabGroupColorWithFallback(tabGroupId);
 
+        @TabGroupColorId int colorId;
+        String defaultGroupTitle;
+        if (mDataProvider != null) {
+            TabListDataProvider dataProvider = mDataProvider;
+            colorId = dataProvider.getTabGroupColor(tabGroupId);
+            defaultGroupTitle =
+                    TabGroupTitleUtils.getDisplayableTitle(
+                            context,
+                            dataProvider.getTabGroupTitle(tabGroupId),
+                            () -> dataProvider.getTabsInGroup(tabGroupId));
+        } else {
+            TabModel tabModel = mTabModelSelector.getModel(tab.isOffTheRecord());
+            colorId = tabModel.getTabGroupColorWithFallback(tabGroupId);
+            defaultGroupTitle =
+                    TabGroupTitleUtils.getDisplayableTitle(context, tabModel, tabGroupId);
+        }
+
+        // Background color.
         @ColorInt
         int groupColor =
                 TabGroupColorPickerUtils.getTabGroupColorPickerItemColor(
@@ -288,8 +306,6 @@ public class StripDragShadowView extends FrameLayout {
         mCardView.setBackgroundTintList(ColorStateList.valueOf(groupColor));
 
         // Group title text.
-        String defaultGroupTitle =
-                TabGroupTitleUtils.getDisplayableTitle(context, tabModel, tabGroupId);
         mTitleView.setText(defaultGroupTitle);
         mTitleView.setTextColor(
                 TabGroupColorPickerUtils.getTabGroupColorPickerItemTextColor(

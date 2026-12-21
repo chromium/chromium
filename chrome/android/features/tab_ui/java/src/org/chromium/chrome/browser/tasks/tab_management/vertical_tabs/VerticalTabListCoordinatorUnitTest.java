@@ -45,7 +45,9 @@ import android.view.ViewStub;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ListView;
+import android.widget.TextView;
 
+import androidx.annotation.ColorInt;
 import androidx.annotation.Px;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -161,6 +163,7 @@ import org.chromium.components.prefs.PrefService;
 import org.chromium.components.split_tabs.SplitTabId;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_groups.TabGroupColorId;
+import org.chromium.components.tab_groups.TabGroupColorPickerUtils;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tab_groups.TabGroupsFeatureMap;
 import org.chromium.components.user_prefs.UserPrefs;
@@ -1551,11 +1554,9 @@ public class VerticalTabListCoordinatorUnitTest {
                 .setTabGroupCollapsed(any(TabGroupId.class), anyBoolean(), anyBoolean());
     }
 
-    @Test
-    public void testTabSelection_SelectsTabInSelector() {
+    private TabActionListener setupSingleTabAndGetClickListener() {
         Tab tab1 = prepareMockTab(mMockTab1, TAB_ID_1);
-        when(mTabModelSelector.getModelForTabId(TAB_ID_1)).thenReturn(mTabModel);
-        when(mTabModel.getTabById(anyInt())).thenReturn(tab1);
+        when(mTabModel.getTabById(TAB_ID_1)).thenReturn(tab1);
         when(mTabModel.indexOf(tab1)).thenReturn(0);
         when(mTabModel.getRepresentativeTabList()).thenReturn(List.of(tab1));
         when(mTabModel.isTabInTabGroup(tab1)).thenReturn(false);
@@ -1567,13 +1568,55 @@ public class VerticalTabListCoordinatorUnitTest {
         SimpleRecyclerViewAdapter adapter = (SimpleRecyclerViewAdapter) recycler.getAdapter();
 
         assertEquals(1, adapter.getModelList().size());
-        PropertyModel tabModel = adapter.getModelList().get(0).model;
-
-        TabActionListener clickListener = tabModel.get(TabProperties.TAB_CLICK_LISTENER);
+        TabActionListener clickListener =
+                adapter.getModelList().get(0).model.get(TabProperties.TAB_CLICK_LISTENER);
         assertNotNull("Tab click listener should be bound to model", clickListener);
-        clickListener.run(null, TAB_ID_1, null);
+        return clickListener;
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_UI_DATA_VIRTUALIZATION)
+    public void testTabSelection_IgnoresCurrentModel() {
+        TabActionListener clickListener = setupSingleTabAndGetClickListener();
+
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mEmptyTabModel);
+        when(mTabModelSelector.getModelForTabId(TAB_ID_1)).thenReturn(mEmptyTabModel);
+        when(mEmptyTabModel.getTabById(TAB_ID_1)).thenReturn(mMockTab1);
+        when(mEmptyTabModel.indexOf(mMockTab1)).thenReturn(0);
+
+        clickListener.run(/* view= */ null, TAB_ID_1, /* triggeringMotion= */ null);
 
         verify(mTabModel).setIndex(0, TabSelectionType.FROM_USER);
+        verify(mEmptyTabModel, never()).setIndex(anyInt(), anyInt());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_UI_DATA_VIRTUALIZATION)
+    public void testTabSelection_DeletedTab_IgnoresCurrentModel() {
+        TabActionListener clickListener = setupSingleTabAndGetClickListener();
+
+        when(mTabModel.getTabById(TAB_ID_1)).thenReturn(null);
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mEmptyTabModel);
+        when(mTabModelSelector.getModelForTabId(TAB_ID_1)).thenReturn(mEmptyTabModel);
+        when(mEmptyTabModel.getTabById(TAB_ID_1)).thenReturn(mMockTab1);
+        when(mEmptyTabModel.indexOf(mMockTab1)).thenReturn(0);
+
+        clickListener.run(/* view= */ null, TAB_ID_1, /* triggeringMotion= */ null);
+
+        verify(mTabModel, never()).setIndex(anyInt(), anyInt());
+        verify(mEmptyTabModel, never()).setIndex(anyInt(), anyInt());
+    }
+
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
+    @Test
+    @DisableFeatures(ChromeFeatureList.TAB_UI_DATA_VIRTUALIZATION)
+    public void testTabSelection_WithoutDataProvider() {
+        TabActionListener clickListener = setupSingleTabAndGetClickListener();
+
+        clickListener.run(/* view= */ null, TAB_ID_1, /* triggeringMotion= */ null);
+
+        verify(mTabModel).setIndex(0, TabSelectionType.FROM_USER);
+        verify(mTabModelSelector, never()).getModelForTabId(anyInt());
     }
 
     @Test
@@ -3760,6 +3803,45 @@ public class VerticalTabListCoordinatorUnitTest {
         assertNotNull(
                 "Thumbnail view should be present in drag shadow.",
                 shadowView.findViewById(R.id.tab_thumbnail));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_UI_DATA_VIRTUALIZATION)
+    public void testGroupHeaderDragOut_DragShadowIgnoresSelectorModel() {
+        TabGroupId tabGroupId = TabGroupId.generateNew();
+        Tab tab1 = prepareMockTab(mMockTab1, TAB_ID_1);
+        Tab tab2 = prepareMockTab(mMockTab2, TAB_ID_2);
+        setupMockTabGroup(tabGroupId, List.of(tab1, tab2));
+        when(mTabModel.getCount()).thenReturn(2);
+        when(mTabModel.getTabGroupColor(tabGroupId)).thenReturn(TabGroupColorId.BLUE);
+        when(mTabModel.getTabGroupTitle(tabGroupId)).thenReturn("Provider Group");
+
+        createCoordinator();
+        when(mTabModelSelector.getModel(/* incognito= */ false)).thenReturn(mEmptyTabModel);
+        when(mEmptyTabModel.getTabGroupColorWithFallback(tabGroupId))
+                .thenReturn(TabGroupColorId.RED);
+        when(mEmptyTabModel.getTabGroupTitle(tabGroupId)).thenReturn("Selector Group");
+
+        PropertyModel model = createTabPropertyModel();
+        model.set(TabProperties.TAB_GROUP_HEADER_ID, tabGroupId);
+        model.set(TabProperties.IS_COLLAPSED, true);
+
+        getOnDragOutListener().onDragOut(createViewHolder(model), /* dX= */ 100f, /* dY= */ 50f);
+
+        verify(mTabSwitcherDragHandler)
+                .startGroupDragAction(any(), eq(tabGroupId), any(), mShadowViewCaptor.capture());
+        View shadowView = mShadowViewCaptor.getValue();
+        TextView titleView = shadowView.findViewById(R.id.tab_title);
+        assertEquals("Provider Group", titleView.getText().toString());
+        @ColorInt
+        int expectedColor =
+                TabGroupColorPickerUtils.getTabGroupColorPickerItemColor(
+                        mActivity, TabGroupColorId.BLUE, /* isIncognito= */ false);
+        assertEquals(
+                expectedColor,
+                shadowView.findViewById(R.id.card_view).getBackgroundTintList().getDefaultColor());
+        verify(mEmptyTabModel, never()).getTabGroupColorWithFallback(any());
+        verify(mEmptyTabModel, never()).getTabGroupTitle(any());
     }
 
     @Test
