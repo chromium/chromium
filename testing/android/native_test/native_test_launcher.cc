@@ -81,7 +81,7 @@ static void JNI_NativeTest_RunTests(JNIEnv* env,
                                     JavaRef<jstring> jcommand_line_flags,
                                     JavaRef<jstring> jcommand_line_file_path,
                                     JavaRef<jstring> jstdout_file_path,
-                                    JavaRef<jobject> app_context,
+                                    JavaRef<JContext> app_context,
                                     JavaRef<jstring> jtest_data_dir) {
   base::ScopedAllowBlockingForTesting allow;
 

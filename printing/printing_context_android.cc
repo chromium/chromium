@@ -59,7 +59,7 @@ void PrintingContextAndroid::PdfWritingDone(int page_count,
 
 // static
 bool PrintingContextAndroid::StartPrint(ui::WindowAndroid* window,
-                                        jni_zero::JavaRef<jobject> printable,
+                                        jni_zero::JavaRef<JPrintable> printable,
                                         int render_process_id,
                                         int render_frame_id) {
   if (!window) {

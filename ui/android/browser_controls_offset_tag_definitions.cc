@@ -73,7 +73,7 @@ BrowserControlsOffsetTagDefinitions FromJavaBrowserControlsOffsetTagDefinitions(
     return offset_tag_definitions;
   }
 
-  jni_zero::ScopedJavaLocalRef<jobject> jtags =
+  jni_zero::ScopedJavaLocalRef<JBrowserControlsOffsetTags> jtags =
       Java_BrowserControlsOffsetTagDefinitions_getTags(
           env, jbrowser_controls_offset_tag_definitions);
   cc::BrowserControlsOffsetTags tags =

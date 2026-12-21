@@ -54,7 +54,7 @@ void TopToolbarSceneLayer::UpdateToolbarLayer(
     int32_t location_bar_top,
     int32_t location_bar_right,
     int32_t location_bar_bottom,
-    JavaRef<jobject> joffset_tag) {
+    JavaRef<JOffsetTag> joffset_tag) {
   // If the toolbar layer has not been created yet, create it.
   if (!toolbar_layer_) {
     ui::ResourceManager* resource_manager =

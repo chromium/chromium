@@ -17,7 +17,7 @@
 namespace cc::android {
 
 viz::OffsetTag FromJavaOffsetTag(JNIEnv* env,
-                                 jni_zero::JavaRef<jobject> joffset_tag) {
+                                 jni_zero::JavaRef<JOffsetTag> joffset_tag) {
   if (!joffset_tag) {
     return viz::OffsetTag();
   }
@@ -29,27 +29,28 @@ viz::OffsetTag FromJavaOffsetTag(JNIEnv* env,
 
 BrowserControlsOffsetTags FromJavaBrowserControlsOffsetTags(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jbrowser_controls_offset_tags) {
+    jni_zero::JavaRef<JBrowserControlsOffsetTags>
+        jbrowser_controls_offset_tags) {
   BrowserControlsOffsetTags offset_tags;
   if (!jbrowser_controls_offset_tags) {
     return offset_tags;
   }
 
-  jni_zero::ScopedJavaLocalRef<jobject> jtop_controls_offset_tag =
+  jni_zero::ScopedJavaLocalRef<JOffsetTag> jtop_controls_offset_tag =
       Java_BrowserControlsOffsetTags_getTopControlsOffsetTag(
           env, jbrowser_controls_offset_tags);
   viz::OffsetTag top_controls_offset_tag =
       android::FromJavaOffsetTag(env, jtop_controls_offset_tag);
   offset_tags.top_controls_offset_tag = top_controls_offset_tag;
 
-  jni_zero::ScopedJavaLocalRef<jobject> jcontent_offset_tag =
+  jni_zero::ScopedJavaLocalRef<JOffsetTag> jcontent_offset_tag =
       Java_BrowserControlsOffsetTags_getContentOffsetTag(
           env, jbrowser_controls_offset_tags);
   viz::OffsetTag content_offset_tag =
       android::FromJavaOffsetTag(env, jcontent_offset_tag);
   offset_tags.content_offset_tag = content_offset_tag;
 
-  jni_zero::ScopedJavaLocalRef<jobject> jbottom_controls_offset_tag =
+  jni_zero::ScopedJavaLocalRef<JOffsetTag> jbottom_controls_offset_tag =
       Java_BrowserControlsOffsetTags_getBottomControlsOffsetTag(
           env, jbrowser_controls_offset_tags);
   viz::OffsetTag bottom_controls_offset_tag =
@@ -62,13 +63,14 @@ BrowserControlsOffsetTags FromJavaBrowserControlsOffsetTags(
 BrowserControlsOffsetTagModifications
 FromJavaBrowserControlsOffsetTagModifications(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jbrowser_controls_offset_tag_modifications) {
+    jni_zero::JavaRef<JBrowserControlsOffsetTagModifications>
+        jbrowser_controls_offset_tag_modifications) {
   BrowserControlsOffsetTagModifications offset_tag_modifications;
   if (!jbrowser_controls_offset_tag_modifications) {
     return offset_tag_modifications;
   }
 
-  jni_zero::ScopedJavaLocalRef<jobject> jtags =
+  jni_zero::ScopedJavaLocalRef<JBrowserControlsOffsetTags> jtags =
       Java_BrowserControlsOffsetTagModifications_getTags(
           env, jbrowser_controls_offset_tag_modifications);
   BrowserControlsOffsetTags tags =

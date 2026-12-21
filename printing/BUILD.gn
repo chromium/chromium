@@ -240,10 +240,8 @@ component("printing") {
       "printing_context_android.h",
     ]
 
-    deps += [
-      ":printing_jni_headers",
-      "//ui/android",
-    ]
+    public_deps += [ ":printing_jni_headers" ]
+    deps += [ "//ui/android" ]
   }
 
   if (!enable_basic_print_dialog) {

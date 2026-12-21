@@ -208,10 +208,12 @@ void PrintViewManagerBasic::SetupScriptedPrintAndroid(
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
   auto weak_this = weak_ptr_factory_.GetWeakPtr();
+  jni_zero::ScopedJavaLocalRef<JPrintable> printable =
+      Java_TabPrinter_getPrintable(env, tab->GetJavaObject());
   // TODO(crbug.com/379869738) Remove GetUnsafeValue.
   const bool started = PrintingContextAndroid::StartPrint(
-      window, Java_TabPrinter_getPrintable(env, tab->GetJavaObject()),
-      rfh_id.child_id.GetUnsafeValue(), rfh_id.frame_routing_id);
+      window, printable, rfh_id.child_id.GetUnsafeValue(),
+      rfh_id.frame_routing_id);
   if (!weak_this || started || !scripted_print_callback_) {
     return;
   }

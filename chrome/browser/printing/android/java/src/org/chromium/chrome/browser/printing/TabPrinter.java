@@ -66,7 +66,7 @@ public class TabPrinter implements Printable {
     private @Nullable WebContentsPrinter mWebContentsPrinter;
 
     @CalledByNative
-    private static TabPrinter getPrintable(Tab tab) {
+    private static Printable getPrintable(Tab tab) {
         return new TabPrinter(tab);
     }
 
