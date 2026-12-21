@@ -102,11 +102,6 @@ class ASH_EXPORT CameraEffectsController
 
   ~CameraEffectsController() override;
 
-  // Returns 'true' if UI controls for `effect` are available to the user,
-  // 'false' otherwise.
-  bool IsEffectControlAvailable(
-      cros::mojom::CameraEffect effect = cros::mojom::CameraEffect::kNone);
-
   // Returns currently applied camera effects.
   // Should only be called after user logs in.
   cros::mojom::EffectsConfigPtr GetCameraEffects();

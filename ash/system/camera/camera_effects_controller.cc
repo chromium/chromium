@@ -1077,18 +1077,6 @@ void CameraEffectsController::SetEffectsConfigToPref(
   }
 }
 
-bool CameraEffectsController::IsEffectControlAvailable(
-    cros::mojom::CameraEffect effect /* = cros::mojom::CameraEffect::kNone*/) {
-  switch (effect) {
-    case cros::mojom::CameraEffect::kNone:
-    case cros::mojom::CameraEffect::kBackgroundBlur:
-    case cros::mojom::CameraEffect::kBackgroundReplace:
-      return features::IsVideoConferenceEnabled();
-    case cros::mojom::CameraEffect::kPortraitRelight:
-      return features::IsVcPortraitRelightEnabled();
-  }
-}
-
 void CameraEffectsController::InitializeEffectControls() {
   if (VideoConferenceTrayController::Get()
           ->GetEffectsManager()
@@ -1096,49 +1084,45 @@ void CameraEffectsController::InitializeEffectControls() {
     return;
   }
 
+  if (!features::IsVideoConferenceEnabled()) {
+    return;
+  }
+
   AddBackgroundBlurEffect();
 
-  // If portrait relight UI controls are present, construct the Studio Look
-  // effect and its state.
-  if (IsEffectControlAvailable(cros::mojom::CameraEffect::kPortraitRelight)) {
-    std::unique_ptr<VcHostedEffect> effect = std::make_unique<VcHostedEffect>(
-        /*type=*/VcEffectType::kToggle,
-        /*get_state_callback=*/
-        base::BindRepeating(&CameraEffectsController::GetEffectState,
-                            base::Unretained(this), VcEffectId::kStudioLook),
-        VcEffectId::kStudioLook);
+  // Construct the Studio Look effect and its state.
+  std::unique_ptr<VcHostedEffect> effect = std::make_unique<VcHostedEffect>(
+      /*type=*/VcEffectType::kToggle,
+      /*get_state_callback=*/
+      base::BindRepeating(&CameraEffectsController::GetEffectState,
+                          base::Unretained(this), VcEffectId::kStudioLook),
+      VcEffectId::kStudioLook);
 
-    auto effect_state = std::make_unique<VcEffectState>(
-        /*icon=*/&kVideoConferenceStudioLookIcon,
-        /*label_text=*/
-        l10n_util::GetStringUTF16(
-            IDS_ASH_VIDEO_CONFERENCE_BUBBLE_STUDIO_LOOK_NAME),
-        /*accessible_name_id=*/
-        IDS_ASH_VIDEO_CONFERENCE_BUBBLE_STUDIO_LOOK_NAME,
-        /*button_callback=*/
-        base::BindRepeating(&CameraEffectsController::OnEffectControlActivated,
-                            base::Unretained(this), VcEffectId::kStudioLook,
-                            /*value=*/std::nullopt));
-    effect->AddState(std::move(effect_state));
+  auto effect_state = std::make_unique<VcEffectState>(
+      /*icon=*/&kVideoConferenceStudioLookIcon,
+      /*label_text=*/
+      l10n_util::GetStringUTF16(
+          IDS_ASH_VIDEO_CONFERENCE_BUBBLE_STUDIO_LOOK_NAME),
+      /*accessible_name_id=*/
+      IDS_ASH_VIDEO_CONFERENCE_BUBBLE_STUDIO_LOOK_NAME,
+      /*button_callback=*/
+      base::BindRepeating(&CameraEffectsController::OnEffectControlActivated,
+                          base::Unretained(this), VcEffectId::kStudioLook,
+                          /*value=*/std::nullopt));
+  effect->AddState(std::move(effect_state));
 
-    effect->set_dependency_flags(VcHostedEffect::ResourceDependency::kCamera);
-    AddEffect(std::move(effect));
-  }
+  effect->set_dependency_flags(VcHostedEffect::ResourceDependency::kCamera);
+  AddEffect(std::move(effect));
 
-  // If *any* effects' UI controls are present, register with the effects
-  // manager.
-  if (IsEffectControlAvailable()) {
-    VideoConferenceTrayController::Get()->GetEffectsManager().RegisterDelegate(
-        this);
-  }
+  VideoConferenceTrayController::Get()->GetEffectsManager().RegisterDelegate(
+      this);
 }
 
 void CameraEffectsController::AddBackgroundBlurEffect() {
-  if (!IsEffectControlAvailable(cros::mojom::CameraEffect::kBackgroundBlur)) {
+  if (!features::IsVideoConferenceEnabled()) {
     return;
   }
-  // If background blur UI controls are present, construct the effect and its
-  // states.
+  // Construct the background blur effect and its states.
   auto effect = std::make_unique<VcHostedEffect>(
       /*type=*/VcEffectType::kSetValue,
       /*get_state_callback=*/

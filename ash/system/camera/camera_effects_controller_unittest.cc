@@ -247,45 +247,6 @@ class CameraEffectsControllerTest : public NoSessionAshTestBase {
   base::WeakPtrFactory<CameraEffectsControllerTest> weak_factory_{this};
 };
 
-TEST_F(CameraEffectsControllerTest, IsEffectControlAvailable) {
-  {
-    base::test::ScopedFeatureList scoped_feature_list;
-    scoped_feature_list.InitWithFeatures(
-        {}, {features::kFeatureManagementVideoConference});
-    EXPECT_FALSE(camera_effects_controller()->IsEffectControlAvailable(
-        cros::mojom::CameraEffect::kBackgroundBlur));
-    EXPECT_FALSE(camera_effects_controller()->IsEffectControlAvailable(
-        cros::mojom::CameraEffect::kPortraitRelight));
-    EXPECT_FALSE(camera_effects_controller()->IsEffectControlAvailable(
-        cros::mojom::CameraEffect::kBackgroundReplace));
-  }
-
-  {
-    base::test::ScopedFeatureList scoped_feature_list;
-    scoped_feature_list.InitWithFeatures(
-        {features::kFeatureManagementVideoConference}, {});
-    EXPECT_TRUE(camera_effects_controller()->IsEffectControlAvailable(
-        cros::mojom::CameraEffect::kBackgroundBlur));
-    EXPECT_TRUE(camera_effects_controller()->IsEffectControlAvailable(
-        cros::mojom::CameraEffect::kPortraitRelight));
-    EXPECT_TRUE(camera_effects_controller()->IsEffectControlAvailable(
-        cros::mojom::CameraEffect::kBackgroundReplace));
-  }
-
-  {
-    base::test::ScopedFeatureList scoped_feature_list;
-    scoped_feature_list.InitWithFeatures(
-        {features::kFeatureManagementVideoConference},
-        {features::kVcPortraitRelight});
-    EXPECT_TRUE(camera_effects_controller()->IsEffectControlAvailable(
-        cros::mojom::CameraEffect::kBackgroundBlur));
-    EXPECT_FALSE(camera_effects_controller()->IsEffectControlAvailable(
-        cros::mojom::CameraEffect::kPortraitRelight));
-    EXPECT_TRUE(camera_effects_controller()->IsEffectControlAvailable(
-        cros::mojom::CameraEffect::kBackgroundReplace));
-  }
-}
-
 TEST_F(CameraEffectsControllerTest, BackgroundBlurOnEffectControlActivated) {
   SimulateUserLogin(AccountId::FromUserEmail(kTestAccount));
 

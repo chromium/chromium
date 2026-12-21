@@ -1484,9 +1484,6 @@ BASE_FEATURE(kBirchVideoConferenceSuggestions,
 // Whether to resize thumbnail in VcBackgroundApp.
 BASE_FEATURE(kVcResizeThumbnail, base::FEATURE_ENABLED_BY_DEFAULT);
 
-// This is only used as a way to disable portrait relighting.
-BASE_FEATURE(kVcPortraitRelight, base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Enable or disable the fake effects for ChromeOS video conferencing controls
 // UI. Only meaningful in the emulator.
 BASE_FEATURE(kVcControlsUiFakeEffects, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -2516,11 +2513,6 @@ bool IsBirchVideoConferenceSuggestionsEnabled() {
 
 bool IsVcResizeThumbnailEnabled() {
   return base::FeatureList::IsEnabled(kVcResizeThumbnail);
-}
-
-bool IsVcPortraitRelightEnabled() {
-  return base::FeatureList::IsEnabled(kVcPortraitRelight) &&
-         IsVideoConferenceEnabled();
 }
 
 bool IsVcControlsUiFakeEffectsEnabled() {
