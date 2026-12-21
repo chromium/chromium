@@ -4,6 +4,8 @@
 
 #include "services/webnn/host/execution_provider_initializer.h"
 
+#include <objbase.h>
+
 #include <wrl.h>
 
 #include <algorithm>
@@ -470,6 +472,16 @@ class ExecutionProviderInitializer {
             .empty()) {
       return false;
     }
+
+    // Keep the process-wide COM MTA alive until process exit so that tearing
+    // down the last COM/WinRT thread (e.g., ThreadPool shutdown in unit tests)
+    // does not run combase's ProcessUninitialize / CoFreeUnusedLibrariesEx
+    // while fire-and-forget WinRT EnsureReadyAsync() calls are still in flight.
+    CO_MTA_USAGE_COOKIE cookie = nullptr;
+    const HRESULT hr = ::CoIncrementMTAUsage(&cookie);
+    LOG_IF(WARNING, FAILED(hr))
+        << "[WebNN] CoIncrementMTAUsage() failed. Error: "
+        << logging::SystemErrorCodeToString(hr);
 
     base::ThreadPool::PostTaskAndReplyWithResult(
         FROM_HERE,
