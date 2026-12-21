@@ -11,7 +11,6 @@
 #include <atomic>
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/auto_reset.h"
 #include "base/base_export.h"
 #include "base/compiler_specific.h"
@@ -35,64 +34,8 @@ BASE_EXPORT extern const char kUncaughtExceptionMessage[];
 BASE_EXPORT extern const char kUncaughtExceptionHandlerFailedMessage[];
 BASE_EXPORT extern const char kOomInGetJavaExceptionInfoMessage[];
 
-// Gets or creates the `JNIEnv*` for the current thread. Preserves the
-// thread name when attaching (unlike JNI's `AttachCurrentThread()`).
-[[nodiscard(
-    "Discarded calls may be optimized away; use AttachCurrentThreadWithName() "
-    "if only attaching")]] inline JNIEnv*
-AttachCurrentThread() {
-  return jni_zero::AttachCurrentThread();
-}
-
-// Same as `AttachCurrentThread()` except uses the given thread name when
-// attaching.
-inline JNIEnv* AttachCurrentThreadWithName(const std::string& thread_name) {
-  return jni_zero::AttachCurrentThreadWithName(thread_name);
-}
-
 // Initializes the global JVM.
 BASE_EXPORT void InitVM(JavaVM* vm);
-
-// Returns true if the global JVM has been initialized. This happens
-// immediately on native library load, so this is still correct even very
-// early in startup.
-inline bool IsJavaAvailable() {
-  return jni_zero::GetVM() != nullptr;
-}
-
-// Returns the global JVM, or nullptr if it has not been initialized.
-inline JavaVM* GetVM() {
-  return jni_zero::GetVM();
-}
-
-// Do not allow any future native->java calls.
-// This is necessary in gtest DEATH_TESTS to prevent
-// GetJavaStackTraceIfPresent() from accessing a defunct JVM (due to fork()).
-// https://crbug.com/1484834
-inline void DisableJvmForTesting() {
-  return jni_zero::DisableJvmForTesting();
-}
-
-// Finds the class named |class_name| and returns it.
-// Use this method instead of invoking directly the JNI FindClass method (to
-// prevent leaking local references).
-// This method triggers a fatal assertion if the class could not be found.
-// Use HasClass if you need to check whether the class exists.
-inline ScopedJavaLocalRef<jclass> GetClass(JNIEnv* env,
-                                           const char* class_name) {
-  return jni_zero::GetClass(env, class_name);
-}
-
-// Returns true if an exception is pending in the provided JNIEnv*.
-inline bool HasException(JNIEnv* env) {
-  return jni_zero::HasException(env);
-}
-
-// If an exception is pending in the provided JNIEnv*, this function clears it
-// and returns true.
-inline bool ClearException(JNIEnv* env) {
-  return jni_zero::ClearException(env);
-}
 
 // This function will call CHECK() macro if there's any pending exception.
 BASE_EXPORT void CheckException(JNIEnv* env);
@@ -109,8 +52,6 @@ BASE_EXPORT void UnhookJniFindClassForTesting(JNIEnv* env);
 #if !BUILDFLAG(IS_ROBOLECTRIC)
 BASE_EXPORT const JNINativeInterface* GetOriginalJniFunctionsForTesting();
 #endif
-
-using MethodID = jni_zero::MethodID;
 }  // namespace android
 }  // namespace base
 
