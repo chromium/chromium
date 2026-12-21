@@ -344,6 +344,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="1343920184519992513">Kontynuuj od tego samego miejsca i otwórz konkretny zestaw stron</translation>
 <translation id="1344216785734288669">Hasła Apple</translation>
 <translation id="1346748346194534595">W prawo</translation>
+<translation id="1348450173527248695">Aby ponownie użyć Gemini w Chrome, kliknij tutaj</translation>
 <translation id="1352834119074414157">Ten pakiet może być uszkodzony lub naruszono jego zabezpieczenia. Zamknij to okno i pobierz go ponownie.</translation>
 <translation id="1354045473509304750">Nadal zezwalaj witrynie <ph name="HOST" /> na używanie kamery i poruszanie nią</translation>
 <translation id="1354148503392558902">Zmieniam hasło…</translation>
@@ -892,6 +893,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="1949980990364952348">Nazwa aplikacji</translation>
 <translation id="1950875465199125152">Możesz przenieść karty z powrotem na bok, klikając prawym przyciskiem pasek kart i wybierając „Pokaż karty w pionie”</translation>
 <translation id="1951823516285577843">Znajdź rozszerzenie alternatywne</translation>
+<translation id="1953584308438464864">Otwarte okna</translation>
 <translation id="1953626242273481999">Czy zezwalać na debugowanie zdalne?</translation>
 <translation id="1953796913175502363">Skonfiguruj profil służbowy</translation>
 <translation id="1954597385941141174">Strony mogą prosić o zgodę na połączenie z urządzeniami USB</translation>
@@ -1538,6 +1540,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="2671451824761031126">Zakładki i ustawienia są gotowe</translation>
 <translation id="267276224968585180">Chrome ładuje flagi z pliku wiersza poleceń. Może to mieć wpływ na stabilność i bezpieczeństwo.</translation>
 <translation id="2673135533890720193">Odczytywanie historii przeglądania</translation>
+<translation id="2673647146397140906">Aby ponownie użyć Gemini w Chrome, kliknij przycisk Gemini u góry okna lub naciśnij <ph name="HOTKEY" /></translation>
 <translation id="2674756932811577764">Wstrzymaj efekty</translation>
 <translation id="2675160405921703214">Poznaj Gemini w Chrome</translation>
 <translation id="2676084251379299915">To rozszerzenie zostało wyłączone przez zasadę przedsiębiorstwa, ponieważ nie jest już dostępne w Chrome Web Store.</translation>
@@ -2210,6 +2213,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="3389326266972418853">Więcej informacji o automatycznym zmienianiu hasła</translation>
 <translation id="3390442085511866400">Zapisz &amp;klatkę wideo jako…</translation>
 <translation id="3390530051434634135">Notatka: <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">W każdej chwili możesz ponownie otworzyć Gemini w Chrome, klikając przycisk Gemini u góry okna</translation>
 <translation id="3393554941209044235">Analiza dokumentu w Chrome</translation>
 <translation id="3394072120086516913">Komputer jest w sieci przewodowej, a urządzenie do przesyłania w Wi-Fi</translation>
 <translation id="3394850431319394743">Mogą używać identyfikatorów do odtwarzania treści chronionych</translation>
@@ -5515,6 +5519,7 @@ Masz jeszcze # przejętego hasła. Menedżer haseł Google zaleca, aby jak najs
 <translation id="6970861306198150268">Upewnij się, że zapisujesz bieżące hasło do witryny</translation>
 <translation id="6971184043765343932">Przesłany obraz</translation>
 <translation id="6971570759801670426">Edytuj: <ph name="CREDENTIAL_TYPE" /> dla nazwy użytkownika: <ph name="USER_EMAIL" /></translation>
+<translation id="6972562776435626296">Nie można przenieść karty między oknami z różnymi profilami lub trybami.</translation>
 <translation id="697312151395002334">Zezwolono na wysyłanie wyskakujących okienek i używanie przekierowań</translation>
 <translation id="69739764870135975">Jeśli Google jest Twoją domyślną wyszukiwarką, zobaczysz lepiej dopasowane sugestie</translation>
 <translation id="6975703659587052829">Ważna aktualizacja zabezpieczeń</translation>
@@ -5531,6 +5536,7 @@ Masz jeszcze # przejętego hasła. Menedżer haseł Google zaleca, aby jak najs
 <translation id="698428203349952091">Dodaj witrynę do listy niedozwolonych</translation>
 <translation id="6985235333261347343">Agent odzyskiwania kluczy firmy Microsoft</translation>
 <translation id="698524779381350301">Automatycznie zezwól na dostęp na tych stronach</translation>
+<translation id="6985734337846842170">Nie można przenieść karty.</translation>
 <translation id="6986887242592019603">Spróbuj zwinąć pasek kart, aby uzyskać więcej miejsca</translation>
 <translation id="6988403677482707277">Karta została przeniesiona na początek paska kart</translation>
 <translation id="6988572888918530647">Zarządzaj kontem Google</translation>
@@ -5824,6 +5830,7 @@ Masz jeszcze # przejętego hasła. Menedżer haseł Google zaleca, aby jak najs
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" /> – zgłoszono prośbę o uprawnienia. Aby odpowiedzieć, naciśnij F6.</translation>
 <translation id="7290005709287747471">Dezaktywuj</translation>
 <translation id="7290139233643258082">Zastosuj motyw</translation>
+<translation id="7290439797519280788">W każdej chwili możesz ponownie otworzyć Gemini w Chrome</translation>
 <translation id="7292067737327289208">Twoją <ph name="BEGIN_LINK" />przeglądarką zarządza<ph name="END_LINK" /> Twoja organizacja, a Twoim <ph name="BEGIN_LINK" />profilem<ph name="END_LINK" /> – <ph name="PROFILE_DOMAIN" /></translation>
 <translation id="7293774463163321848">Historię wyszukiwania, historię Gemini i hasła można usunąć w ustawieniach zarządzania nimi</translation>
 <translation id="7296503797589217366">Wybierz folder <ph name="FOLDER_TITLE" /></translation>
@@ -6100,6 +6107,7 @@ Masz jeszcze # przejętego hasła. Menedżer haseł Google zaleca, aby jak najs
 <translation id="7586498138629385861">Przeglądarka będzie działać, dopóki są uruchomione aplikacje Chrome.</translation>
 <translation id="7587297195142686341">Gemini może logować się za Ciebie</translation>
 <translation id="7589448773774086276">Nowy widok dzielony z bieżącą kartą</translation>
+<translation id="7590653189062281777">Aby ponownie użyć Gemini w Chrome, kliknij tutaj lub naciśnij <ph name="HOTKEY" /></translation>
 <translation id="7592220421768782272">Brak widżetów</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (kod błędu: <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Otwórz z paska menu Maca</translation>
@@ -6169,6 +6177,7 @@ Masz jeszcze # przejętego hasła. Menedżer haseł Google zaleca, aby jak najs
 <translation id="7664442418269614729">Używaj tej karty na iPhonie</translation>
 <translation id="7665445336029073980">Pełna historia pobierania</translation>
 <translation id="766635563210446220">Nie udało się zaimportować haseł. Sprawdź, czy plik <ph name="FILENAME" /> jest poprawnie sformatowany. <ph name="BEGIN_LINK" />Więcej informacji<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">Aby ponownie użyć Gemini w Chrome, kliknij przycisk Gemini u góry okna</translation>
 <translation id="7668423670802040666">W menedżerze haseł Google w przypadku konta <ph name="ACCOUNT" /></translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{Nieprawidłowy kod PIN. Pozostała jedna próba.}few{Nieprawidłowy kod PIN. Pozostały # próby.}many{Nieprawidłowy kod PIN. Pozostało # prób.}other{Nieprawidłowy kod PIN. Pozostało # próby.}}</translation>
 <translation id="7671130400130574146">Użyj systemowego paska tytułu i ramek</translation>

@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">I fshehtë</translation>
 <translation id="1053651653201045802">Ke dalë. Identifikohu përsëri për të përdorur faqeshënuesit, fjalëkalimet etj. në llogarinë tënde.</translation>
 <translation id="1054745118061919935">Duke vazhduar, ti pranon <ph name="BEGIN_LINK" />Kushtet e shërbimit<ph name="END_LINK" />.</translation>
+<translation id="1058710515475358002">Hiqe <ph name="USER_EMAIL" /> nga kjo pajisje</translation>
 <translation id="10614374240317010">Nuk u ruaj asnjëherë</translation>
 <translation id="1062138828266376352">Kodi yt PIN nuk u ndryshua. Kontrollo lidhjen e internetit dhe provo përsëri</translation>
 <translation id="1063070031224282617">Zgjidh se ku do ta ruash "<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />" (<ph name="FILE_SIZE" />)</translation>
@@ -645,6 +646,7 @@
 <translation id="2957817184363338604">Bisedat e tua do të ruhen te "Historiku i Gemini". "Historiku" përfshin audion, videot dhe ndarjet e ekranit të Gemini Live, gjërat që ndan me Gemini (si p.sh. kërkesat, <ph name="BEGIN_LINK" />bashkëngjitjet<ph name="END_LINK" /> dhe <ph name="BEGIN_LINK" />ekranet<ph name="END_LINK" />), përgjigjet e Gemini, detyrat dhe thirrjet e veglave, komentet, informacionet nga uebsajtet që viziton me Gemini, të dhënat e përdorimit të produkteve, vendndodhjen e përgjithshme të pajisjes, adresën IP dhe adresat e shtëpisë ose të punës në "Llogarinë tënde të Google". Ai mund të përfshijë gjithashtu të dhëna nga aplikacionet që ti lidh me Gemini.</translation>
 <translation id="2962516096219646456">Shiko të gjitha të dhënat për plotësimin automatik</translation>
 <translation id="2965594942405840553">Ky veprim nuk mund të zhbëhet</translation>
+<translation id="2966390291095181124">{count,plural, =1{Grupi i skedave, {title}, 1 skedë. Gemini po punon në këtë grup.}other{Grupi i skedave, "{title}", {count} skeda. Gemini po punon në këtë grup.}}</translation>
 <translation id="2969979262385602596">Nuk mund të identifikohej. Provo përsëri.</translation>
 <translation id="2975761176769946178">Kërkohet një URL</translation>
 <translation id="2976021065742004496">Bli, planifiko dhe pyet për çdo gjë në faqen tënde</translation>
@@ -844,6 +846,7 @@
 <translation id="3616161326314492065">Nxirr fotografi dhe ndaji me Gemini për të krijuar dhe remiksuar imazhe.</translation>
 <translation id="3622175633937495219">Historiku i kërkimeve (u gjetën <ph name="COUNT" />)</translation>
 <translation id="3622367523017909177">Gemini ka nevojë për ndihmën tënde për këtë hap</translation>
+<translation id="3623571857570510177">Shto</translation>
 <translation id="3625008969091706597">Mund të rrëshqasësh shpejt anash për të kaluar pas.</translation>
 <translation id="362709345066740529">Personalizo kartat, furnizimin dhe më shumë këtu</translation>
 <translation id="3630104167004786843">Mos merr përditësime</translation>

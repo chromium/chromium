@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">Inkognito</translation>
 <translation id="1053651653201045802">Atsijungta. Vėl prisijunkite, kad paskyroje naudotumėte žymes, slaptažodžius ir kt.</translation>
 <translation id="1054745118061919935">Tęsdami sutinkate su <ph name="BEGIN_LINK" />paslaugų teikimo sąlygomis<ph name="END_LINK" />.</translation>
+<translation id="1058710515475358002">Pašalinti <ph name="USER_EMAIL" /> iš šio įrenginio</translation>
 <translation id="10614374240317010">Niekada neišsaugota</translation>
 <translation id="1062138828266376352">PIN kodas nepakeistas. Patikrinkite interneto ryšį ir bandykite dar kartą</translation>
 <translation id="1063070031224282617">Pasirinkite, kur noite išsaugoti <ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" /> (<ph name="FILE_SIZE" />)</translation>
@@ -645,6 +646,7 @@
 <translation id="2957817184363338604">Pokalbiai bus išsaugoti „Gemini“ istorijoje. Istorija apima jūsų garso įrašus, „Gemini Live“ vaizdo įrašus ir bendrinamus ekrano vaizdus, tai, ką bendrinate su „Gemini“ (pvz., užklausas, <ph name="BEGIN_LINK" />priedus<ph name="END_LINK" /> ir <ph name="BEGIN_LINK" />ekranus<ph name="END_LINK" />), „Gemini“ atsakymus, užduotis ir įrankių skambučius, atsiliepimus, informaciją iš svetainių, kuriose lankotės naudodami „Gemini“, produktų naudojimo duomenis, bendrąją įrenginio vietovę, IP adresą ir „Google“ paskyroje nurodytus namų ar darbo adresus. Ji taip pat gali apimti duomenis iš programų, kurias susiejate su „Gemini“.</translation>
 <translation id="2962516096219646456">Peržiūrėti visus automatinio pildymo duomenis</translation>
 <translation id="2965594942405840553">Šio veiksmo anuliuoti negalima</translation>
+<translation id="2966390291095181124">{count,plural, =1{Skirtukų grupė „{title}“, vienas skirtukas. „Gemini“ veikia šioje grupėje.}one{Skirtukų grupė „{title}“, {count} skirtukas. „Gemini“ veikia šioje grupėje.}few{Skirtukų grupė „{title}“, {count} skirtukai. „Gemini“ veikia šioje grupėje.}many{Skirtukų grupė „{title}“, {count} skirtuko. „Gemini“ veikia šioje grupėje.}other{Skirtukų grupė „{title}“, {count} skirtukų. „Gemini“ veikia šioje grupėje.}}</translation>
 <translation id="2969979262385602596">Nepavyko prisijungti. Bandykite dar kartą vėliau.</translation>
 <translation id="2975761176769946178">Būtina nurodyti URL</translation>
 <translation id="2976021065742004496">Apsipirkite, planuokite ir klauskite apie bet ką savo puslapyje</translation>
@@ -844,6 +846,7 @@
 <translation id="3616161326314492065">Fotografuokite ir bendrinkite su „Gemini“, kad galėtumėte kurti ir perkurti vaizdus.</translation>
 <translation id="3622175633937495219">Paieškos istorija (rasta: <ph name="COUNT" />)</translation>
 <translation id="3622367523017909177">„Gemini“ reikia jūsų pagalbos atliekant šį veiksmą</translation>
+<translation id="3623571857570510177">Pridėti</translation>
 <translation id="3625008969091706597">Galite perbraukti kraštą, kad grįžtumėte.</translation>
 <translation id="362709345066740529">Čia galite tinkinti korteles, sklaidos kanalą ir kt.</translation>
 <translation id="3630104167004786843">Negauti naujinių</translation>

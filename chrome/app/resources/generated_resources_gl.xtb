@@ -16,6 +16,7 @@
 <translation id="1008261151167010035">O <ph name="BRAND" /> lembrará a forma na que accedes e iniciará a túa sesión automaticamente cando sexa posible. Se esta opción está desactivada, pediráseche sempre unha confirmación.</translation>
 <translation id="1008557486741366299">Agora non</translation>
 <translation id="100881991356161927">Nome do sitio</translation>
+<translation id="1009435228598430690">Pestanas compartidas: <ph name="COUNT" /></translation>
 <translation id="1010833424573920260">{NUM_PAGES,plural, =1{Páxina que non responde}other{Páxinas que non responden}}</translation>
 <translation id="1011431628606634753">Cambia o PIN de recuperación do xestor de contrasinais de Google</translation>
 <translation id="1015318665228971643">Editar o nome do cartafol</translation>
@@ -235,6 +236,7 @@ Comproba os teus contrasinais cando queiras no <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1227260640693522019">Castelo</translation>
 <translation id="1227660082540388410">Editar a clave de acceso</translation>
 <translation id="1227993798763400520">Produciuse un erro ao emitir o contido. Téntao de novo.</translation>
+<translation id="123061949293974774">Volver cambiar de novo a <ph name="PRESET_NAME" /></translation>
 <translation id="1230961867057865279">A páxina non está en <ph name="LANGUAGE" /></translation>
 <translation id="1231489110997683307">A páxina non está en <ph name="LANGUAGE" /></translation>
 <translation id="1231572247662419826">Os sitios poden solicitar permiso para capturar e usar a entrada do rato</translation>
@@ -484,6 +486,7 @@ Comproba os teus contrasinais cando queiras no <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1512642802859169995"><ph name="FILE_NAME" /> está encriptado. Pídelle ao seu propietario que o desencripte.</translation>
 <translation id="151501797353681931">Importados de Safari</translation>
 <translation id="1517467582299994451">Para emitir contido cun código, activa a opción de configuración de sincronización do navegador Chrome</translation>
+<translation id="1518936887781519196">Editado · <ph name="WIDGET_SUMMARY" /></translation>
 <translation id="1521442365706402292">Xestionar certificados</translation>
 <translation id="1524903662136734524">Engadir desde Drive</translation>
 <translation id="1526274304859009691">Inicia sesión para acceder ás extensións e máis cousas do dispositivo: <ph name="DEVICE" /></translation>
@@ -803,6 +806,7 @@ Comproba os teus contrasinais cando queiras no <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1869433484041798909">Botón de marcador</translation>
 <translation id="1871098866036088250">Abrir no navegador Chrome</translation>
 <translation id="1871131409931646355">Historial de descargas completo</translation>
+<translation id="1871706713528993521">A caixa de busca e os teus atallos</translation>
 <translation id="1872846000961079826">Durante o cambio de contrasinal, o contido das páxinas de contrasinais e a información relacionada envíanse a Google e poden someterse a un proceso de revisión manual para mellorar a calidade desta función</translation>
 <translation id="1873513359268939357">Calendario de Outlook</translation>
 <translation id="1873920700418191231">Volver conceder permisos a <ph name="WEBSITE" /></translation>
@@ -1544,6 +1548,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="268053382412112343">Hi&amp;storial</translation>
 <translation id="2683638487103917598">Cartafol ordenado</translation>
 <translation id="2690024944919328218">Mostrar opcións de idioma</translation>
+<translation id="2691456337999647108">Non se pode emitir o vídeo protexido</translation>
 <translation id="2692901429679246677">Augamariña</translation>
 <translation id="2694330288297637442">Traballando na tarefa. Pregúntalle a Gemini</translation>
 <translation id="2695943520968279338">Descubrir extensións</translation>
@@ -3281,6 +3286,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="4531451811601110068">Podes tentalo de novo ou poñerte en contacto coa persoa administradora para que che axude</translation>
 <translation id="4532183705767666195">{COUNT,plural, =1{1 clave de acceso}other{{COUNT} claves de acceso}}</translation>
 <translation id="4532646538815530781">Este sitio usa sensores de movemento.</translation>
+<translation id="4533776209722472459">Conservar <ph name="PRESET_NAME" /></translation>
 <translation id="4533985347672295764">Tempo de CPU</translation>
 <translation id="4535127706710932914">Perfil predeterminado</translation>
 <translation id="4538417792467843292">Eliminar palabra</translation>
@@ -4726,6 +4732,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="6155141482566063812">Hai unha pestana en segundo plano que está compartindo a pantalla</translation>
 <translation id="6156323911414505561">Mostrar barra de marcadores</translation>
 <translation id="6156863943908443225">Caché de script</translation>
+<translation id="6157917544115107235">Pode que teñas que actualizar as pestanas dalgunhas aplicacións de Google, como Gmail ou YouTube.</translation>
 <translation id="615930144153753547">Os sitios poden mostrar imaxes</translation>
 <translation id="6160625263637492097">Proporcionar certificados para autenticación</translation>
 <translation id="6160887111111841751">A información gardada mostrarase aquí</translation>
@@ -4934,6 +4941,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="6390046581187330789">{COUNT,plural, =0{Para ningún sitio}=1{Para <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> e 1 sitio máis}other{Para <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> e {COUNT} sitios máis}}</translation>
 <translation id="6393156038355142111">Suxerir contrasinal seguro</translation>
 <translation id="6393550101331051049">Permiso concedido para mostrar contido inseguro</translation>
+<translation id="6394271730634470150">Seleccionar nesta pantalla</translation>
 <translation id="6394634179843537518">Engadir ficheiro</translation>
 <translation id="6395423953133416962">Enviar <ph name="BEGIN_LINK1" />información do sistema<ph name="END_LINK1" /> e <ph name="BEGIN_LINK2" />métricas<ph name="END_LINK2" /></translation>
 <translation id="6397487714290370018">Reiniciar para comezar a navegar con Gemini Enterprise en Chrome</translation>
@@ -5272,6 +5280,7 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="6756882635793733911">Pregunta sobre calquera cousa que apareza na pantalla</translation>
 <translation id="6757615605516049275">Desbloquea <ph name="TOKEN_NAME" />.</translation>
 <translation id="6760354150216532978">Advertencia: Este sitio poderá ver os cambios que fagas</translation>
+<translation id="6760445870754327294">Novidade na páxina Nova pestana</translation>
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">Non se permiten os datos dos sitios no dispositivo</translation>
 <translation id="6762861159308991328">Podes cambiar a maneira na que se abren as ligazóns na configuración da aplicación</translation>
@@ -5334,6 +5343,7 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="6815787852028615386">O ficheiro é enganoso e pode producir cambios inesperados no teu dispositivo</translation>
 <translation id="6816637904848970547">Usa as teclas de frecha cara arriba e cara abaixo para navegar pola lista.</translation>
 <translation id="6818198425579322765">Idioma da páxina que se quere traducir</translation>
+<translation id="6819620738406509436">Para comezar a usar esta extensión, abre o menú de extensións na barra de ferramentas e fai clic nela</translation>
 <translation id="6820107710950761542">Ponte en contacto coa persoa encargada de administrar a túa organización ou consulta <ph name="BEGIN_LINK" /><ph name="LINK_TEXT" /><ph name="END_LINK" /> para obter máis información</translation>
 <translation id="6821439254917412979">Deixar de fixar <ph name="EXTENSION_NAME" /></translation>
 <translation id="6822549133264420850">Estilo Enfoque pequeno</translation>
@@ -5738,6 +5748,7 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="7235873936132740888">Os sitios poden realizar tarefas especiais (por exemplo, crear unha mensaxe nova no teu cliente de correo electrónico ou engadir eventos novos ao teu calendario en liña) cando fas clic en certos tipos de ligazóns</translation>
 <translation id="7237454422623102448">Configuración do sistema</translation>
 <translation id="7237820815228048635">Para <ph name="EXAMPLE_DOMAIN_1" /> e <ph name="EXAMPLE_DOMAIN_2" /></translation>
+<translation id="7239335629631933323">Sincroniza o historial para ver as pestanas doutros dispositivos</translation>
 <translation id="7239401402533584029">Axudarache a escribir calquera cousa na Web cun pouco máis de creatividade ou esmero</translation>
 <translation id="7241763419756062043">Escolle a calidade de navegación e de busca</translation>
 <translation id="7243092385765551741">Queres eliminar a clave de acceso?</translation>
@@ -5861,6 +5872,7 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="7364796246159120393">Seleccionar ficheiro</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> (pestana fixada)</translation>
 <translation id="7366415735885268578">Engade un sitio</translation>
+<translation id="7368269419268714200">Comparte esta pantalla para seleccionar unha rexión</translation>
 <translation id="7368695150573390554">Eliminaranse todos os datos sen conexión</translation>
 <translation id="736877393389250337">O sitio <ph name="URL" /> non se puido abrir no explorador <ph name="ALTERNATIVE_BROWSER_NAME" />. Contacta coa persoa que administra o sistema.</translation>
 <translation id="7368927539449986686">Editar a busca do sitio</translation>
@@ -6005,6 +6017,7 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="7508707215237589321">Queres eliminar "<ph name="CERT_NAME" />"?</translation>
 <translation id="7508971277215079477">{MULTI_GROUP_TAB_COUNT,plural, =0{Queres pechar a pestana e eliminar o grupo?}=1{Queres pechar as pestanas e eliminar o grupo?}other{Queres pechar as pestanas e eliminar os grupos?}}</translation>
 <translation id="7509539379068593709">Desinstalar aplicación</translation>
+<translation id="7511089201454813690">Manter a miña páxina como está</translation>
 <translation id="7513438205469584978">As suxestións baséanse na túa <ph name="BEGIN_LINK_GOOGLE_ACTIVITY" />actividade de Google<ph name="END_LINK_GOOGLE_ACTIVITY" /></translation>
 <translation id="7514365320538308">Descargar</translation>
 <translation id="7515139121338932179">Para compartir a ventá, usa o selector de ventás do sistema</translation>
@@ -6039,6 +6052,7 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="7552196109089297786">Pechar sesión de Microsoft</translation>
 <translation id="7552846755917812628">Proba os seguintes consellos:</translation>
 <translation id="7554791636758816595">Nova pestana</translation>
+<translation id="755673540429820145">Probar configuración predeterminada <ph name="PRESET_NAME" /></translation>
 <translation id="7561196759112975576">Sempre</translation>
 <translation id="7563576896417108627">Personaliza e controla <ph name="APP_NAME" />. Hai unha actualización dispoñible.</translation>
 <translation id="756445078718366910">Abrir ventá do navegador</translation>
@@ -6062,6 +6076,7 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="7587297195142686341">Gemini pode iniciar sesión por ti</translation>
 <translation id="7589448773774086276">Nova vista dividida coa pestana actual</translation>
 <translation id="7590653189062281777">Para usar Gemini en Chrome de novo, fai clic aquí ou preme <ph name="HOTKEY" /></translation>
+<translation id="7592220421768782272">Sen widgets</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (código de erro <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Ábreo desde a barra de menú de Mac</translation>
 <translation id="7600054753482800821">Xestionar &amp;motores de busca e busca de sitios</translation>
@@ -7184,6 +7199,7 @@ Mantén o ficheiro de clave nun lugar seguro, xa que o precisarás para crear no
 <translation id="8805140816472474147">Para poder iniciar a sincronización debes confirmar a súa configuración.</translation>
 <translation id="8805255531353778052">Aforro moi elevado</translation>
 <translation id="8805385115381080995">Navegarás máis rápido porque é menos problable que os sitios che pidan que verifiques que es unha persoa real</translation>
+<translation id="8806541647632154365">Para comezar a usar esta extensión, fai clic na súa icona na barra de ferramentas ou selecciónaa no menú de extensións</translation>
 <translation id="8808478386290700967">Web Store</translation>
 <translation id="8808686172382650546">Gato</translation>
 <translation id="8809147117840417135">Verde azulado claro</translation>
@@ -7444,6 +7460,7 @@ Consulta máis información sobre os datos que recompila Google e por que o fai 
 <translation id="909554839118732438">Pechar ventás do modo de incógnito</translation>
 <translation id="9095819602391364796">Non permitir que os sitios controlen e volvan programar os teus dispositivos MIDI</translation>
 <translation id="9096776523567481218">non se instalou localmente</translation>
+<translation id="9097305144250507866">Alcanzouse o número máximo de pestanas compartidas</translation>
 <translation id="9099383880226822604">Bosque tropical</translation>
 <translation id="9100765901046053179">Configuración avanzada</translation>
 <translation id="9100928301185810363">Enfoque no grupo sen nome: <ph name="GROUP_CONTENTS" /></translation>

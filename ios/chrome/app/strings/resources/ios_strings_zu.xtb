@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">I-Incognito</translation>
 <translation id="1053651653201045802">Uphume ngemvume. Phinda ungene ngemvume ukuze usebenzise amabhukhimakhi, amaphasiwedi, nokunye okwengeziwe ku-akhawunti yakho.</translation>
 <translation id="1054745118061919935">Ngokuqhubeka, uyavumelana <ph name="BEGIN_LINK" />Nemigomo Yesevisi<ph name="END_LINK" />.</translation>
+<translation id="1058710515475358002">Susa i-<ph name="USER_EMAIL" /> kusuka kule divayisi</translation>
 <translation id="10614374240317010">Ayikaze yalondolozwa</translation>
 <translation id="1062138828266376352">Iphinikhodi yakho ayizange ishintshwe. Hlola ukuxhumeka kwe-inthanethi kwakho uphinde uzame futhi</translation>
 <translation id="1063070031224282617">Khetha lapho ozolondoloza khona okuthi "<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />" (<ph name="FILE_SIZE" />)</translation>
@@ -645,6 +646,7 @@
 <translation id="2957817184363338604">Izingxoxo zakho zizolondolozwa Emlandweni wakho weGemini. Umlando uhlanganisa umsindo wakho, amavidiyo eGemini Ebukhoma nokwabelana ngesikrini, lokho owabelana ngakho neGemini (njengemiyalelo, <ph name="BEGIN_LINK" />izinanyathiselwa<ph name="END_LINK" />, <ph name="BEGIN_LINK" />nezikrini<ph name="END_LINK" />), izimpendulo zeGemini, imisebenzi namakholi ethuluzi, impendulo, imininingwane evela kumawebhusayithi owavakashela ngeGemini, idatha yokusetshenziswa komkhiqizo, indawo evamile yedivayisi yakho, ikheli lasesizindeni se-inthanethi, namakheli Asekhaya noma Asemsebenzini kuGoogle Account yakho. Ingase futhi ihlanganise idatha evela kuma-app owaxhuma kuGemini.</translation>
 <translation id="2962516096219646456">Bona yonke idatha yokugcwalisa ngokuzenzekalela</translation>
 <translation id="2965594942405840553">Lesi senzo asikwazi ukuhlehliswa</translation>
+<translation id="2966390291095181124">{count,plural, =1{Iqembu lethebhu, {title}, ithebhu eli-1. IGemini isebenza kuleli qembu.}one{Iqembu lethebhu, {title}, amathebhu angu-{count}. IGemini iyasebenza kuleli qembu.}other{Iqembu lethebhu, {title}, amathebhu angu-{count}. IGemini isebenza kuleli qembu.}}</translation>
 <translation id="2969979262385602596">Yehlulekile ukungena ngemvume. Sicela uzame futhi emuva kwesikhathi.</translation>
 <translation id="2975761176769946178">I-URL iyadingeka</translation>
 <translation id="2976021065742004496">Thenga, hlela, futhi ubuze nganoma yini ekhasini lakho</translation>
@@ -844,6 +846,7 @@
 <translation id="3616161326314492065">Thatha izithombe bese wabelana ngeGemini ukuze usungule futhi uxube izithombe.</translation>
 <translation id="3622175633937495219">Umlando Wosesha (kutholakale okungu-<ph name="COUNT" />)</translation>
 <translation id="3622367523017909177">IGemini idinga usizo lwakho ngalesi sinyathelo</translation>
+<translation id="3623571857570510177">Engeza</translation>
 <translation id="3625008969091706597">Ungaswayipha unqenqema ukuze ubuyele emuva.</translation>
 <translation id="362709345066740529">Yenza ngokwezifiso amakhadi akho, okuphakelayo, nokunye okwengeziwe lapha</translation>
 <translation id="3630104167004786843">Ungatholi izibuyekezo</translation>

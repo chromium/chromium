@@ -495,7 +495,7 @@
 <translation id="1524903662136734524">從「雲端硬碟」加入</translation>
 <translation id="1526274304859009691">登入即可取用<ph name="DEVICE" />上的擴充程式及其他內容</translation>
 <translation id="1526560967942511387">無標題文件</translation>
-<translation id="1526836247730291539">小工具大小已調整為 <ph name="COLUMNS" /> 乘 <ph name="ROWS" /></translation>
+<translation id="1526836247730291539">小工具嘅大細已經調整做 <ph name="COLUMNS" /> 乘 <ph name="ROWS" /></translation>
 <translation id="1529769834253316556">行高</translation>
 <translation id="1530376661400379364">Chrome 已重設這些設定</translation>
 <translation id="1530466164747090379">「<ph name="FILE_NAME" />」含有敏感或危險的資料</translation>
@@ -1560,7 +1560,7 @@
 <translation id="2675160405921703214">為你介紹 Chrome 版 Gemini</translation>
 <translation id="2676084251379299915">由於 Chrome 網上應用程式商店已無法取得此擴充程式，因此企業政策已將其停用。</translation>
 <translation id="2676780859508944670">操作中…</translation>
-<translation id="2677256636249554916">「<ph name="PRESET_NAME" />」已重設為預設值</translation>
+<translation id="2677256636249554916">「<ph name="PRESET_NAME" />」重設咗做預設值</translation>
 <translation id="2677748264148917807">離開</translation>
 <translation id="268053382412112343">記錄(&amp;S)</translation>
 <translation id="2683638487103917598">資料夾已排序</translation>
@@ -2164,7 +2164,7 @@
 <translation id="3315158641124845231">隱藏 <ph name="PRODUCT_NAME" /></translation>
 <translation id="3317459757438853210">雙面</translation>
 <translation id="3317678681329786349">已禁止使用相機和麥克風</translation>
-<translation id="3317724529486126480"><ph name="COLUMNS" /> × <ph name="ROWS" /></translation>
+<translation id="3317724529486126480"><ph name="COLUMNS" />×<ph name="ROWS" /></translation>
 <translation id="3319863571062685443">地址已儲存</translation>
 <translation id="3320630259304269485">安全瀏覽功能 (可防範危險網站) 和其他安全性設定</translation>
 <translation id="3320957378743864387">不允許提供寫作輔助</translation>
@@ -3043,7 +3043,7 @@
 <translation id="4242825475818569385">你的<ph name="BEGIN_LINK" />瀏覽器和個人檔案<ph name="END_LINK" />由 <ph name="DOMAIN" /> 管理</translation>
 <translation id="424315890655130736">輸入密碼短語</translation>
 <translation id="4243504193894350135">打印機已暫停</translation>
-<translation id="4244104773575148749">依遞增順序排序</translation>
+<translation id="4244104773575148749">已經遞增排序</translation>
 <translation id="4246980464509998944">其他意見：</translation>
 <translation id="4248996886292862765">將左側網站靜音</translation>
 <translation id="4249373718504745892">系統已封鎖這個網頁存取您的相機和麥克風。</translation>
@@ -3623,7 +3623,7 @@
 <translation id="4857304314344645169">查看任何題目的逐步說明</translation>
 <translation id="4858913220355269194">飛球</translation>
 <translation id="4864334716800138793">你的機構已停用工作設定檔設定</translation>
-<translation id="4865064331698921918">外部應用程式為了偵錯，要求取得這個 Chrome 工作階段的完整控制權，包括存取你儲存的資料、Cookie 和網站資料，以及得以前往任何網址。允許這項權限後，此次偵錯工作階段期間重新連線時將不會再次詢問，直到閒置 30 分鐘或 Chrome 重新啟動為止。</translation>
+<translation id="4865064331698921918">外部應用程式想完全控制這個 Chrome 工作階段以進行偵錯，包括存取已儲存的資料、Cookie 和網站資料，以及前往任何網址。允許此操作後，系統在此偵錯工作階段期間將不再詢問，並准許後續的重新連線，直至閒置 30 分鐘或 Chrome 重新啟動為止。</translation>
 <translation id="4865526064010209178"><ph name="TASK_TITLE" />：正在 Chrome 處理 Gemini 應用程式工作。你可前往 Chrome 查看更多更新資訊</translation>
 <translation id="486635084936119914">下載特定類型的檔案後自動開啟</translation>
 <translation id="4867297348137739678">上星期</translation>
@@ -3687,7 +3687,7 @@
 <translation id="4918844574251943176">已複製圖片</translation>
 <translation id="4922104989726031751">如要在作業系統上使用「Google 密碼管理工具」，請重新啟動 Chromium，並允許存取電腦的密碼管理工具。分頁會在重新啟動後再次開啟。</translation>
 <translation id="4923561999941435531">{0,plural, =1{將 1 個項目儲存至帳戶}other{將 # 個項目儲存至帳戶}}</translation>
-<translation id="49237439808141617">AI 控制選項</translation>
+<translation id="49237439808141617">AI 控制項</translation>
 <translation id="4923977675318667854">顯示分頁群組</translation>
 <translation id="4924283156756356309">在裝置上</translation>
 <translation id="49265687513387605">無法投放畫面。請檢查您是否已確認提示，以開始共用您的畫面。</translation>
@@ -6360,7 +6360,7 @@
 <translation id="7877451762676714207">不明的伺服器錯誤。請再試一次，或與伺服器管理員聯絡。</translation>
 <translation id="7879631849810108578">快速鍵組合：<ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">正在載入帳戶資料…</translation>
-<translation id="7886005641021771511">依遞減順序排序</translation>
+<translation id="7886005641021771511">已經遞減排序</translation>
 <translation id="7887174313503389866">導覽重要的私隱和安全控制項。如要查看更多選項，請前往個別設定。</translation>
 <translation id="7887286029584695415">允許此網站查看和複製檔案嗎？</translation>
 <translation id="7887334752153342268">複製</translation>
@@ -6569,7 +6569,7 @@
 <translation id="8086121155774250556">此分頁正在共用您的螢幕畫面</translation>
 <translation id="80866457114322936">{NUM_FILES,plural, =1{此檔案已加密。請要求擁有者解密。}other{這些檔案部分已加密。請要求擁有者解密。}}</translation>
 <translation id="8087718206634224407">在瀏覽時提出任何問題，並取得根據工作所需資料顯示的答案</translation>
-<translation id="8088429680884215592">裝置端模型</translation>
+<translation id="8088429680884215592">裝置內置模型</translation>
 <translation id="808894953321890993">變更密碼</translation>
 <translation id="8089782219932231262">{BOOKMARK_COUNT,plural, =1{1 個書籤只會儲存至此裝置。如要在其他裝置上使用，請將項目儲存至 Google 帳戶。這也會清除任何重複項目。}other{{BOOKMARK_COUNT} 個書籤只會儲存至此裝置。如要在其他裝置上使用，請將項目儲存至 Google 帳戶。這也會清除任何重複項目。}}</translation>
 <translation id="8090234456044969073">讀取最常瀏覽的網站清單</translation>
@@ -6982,7 +6982,7 @@
 <translation id="8540136935098276800">請輸入正確格式的網址</translation>
 <translation id="854071720451629801">標示為已讀</translation>
 <translation id="8541158209346794904">藍牙裝置</translation>
-<translation id="854116719407178609">協助你處理日常工作、適時解答困難問題，並且在瀏覽網頁時獲得強化防護。使用這些功能時，系統會將相關資料傳送給 Google。這類功能採用 AI 技術，可能會出錯。</translation>
+<translation id="854116719407178609">不論是處理日常事務、為最棘手的難題尋找答案，抑或在瀏覽時強化保護，你隨時隨地都能獲得所需協助。使用這些功能時，相關資料會傳送至 Google。這些功能由 AI 驅動，可能會出錯。</translation>
 <translation id="8546306075665861288">圖片快取</translation>
 <translation id="8546817377311213339">唔顯示圖片</translation>
 <translation id="8546930481464505581">自訂 Touch Bar</translation>
@@ -7213,7 +7213,7 @@
 <translation id="8774934320277480003">上邊界</translation>
 <translation id="8775144690796719618">網址無效</translation>
 <translation id="8776294611668764629">由於此檔案太大，無法進行安全檢查，因此已被機構封鎖。您可開啟的檔案大小上限為 50 MB。</translation>
-<translation id="8779328296433045686">「<ph name="PRESET_NAME" />」的更多選項</translation>
+<translation id="8779328296433045686">「<ph name="PRESET_NAME" />」嘅其他選項</translation>
 <translation id="8779720597365936419">是，分開儲存個人和工作資料 (建議設定)</translation>
 <translation id="8780123805589053431">從 Google 取得圖片說明</translation>
 <translation id="8780443667474968681">語音搜尋功能已關閉。</translation>

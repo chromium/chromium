@@ -108,6 +108,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1101267749138963680">Tjekker sikkerheden…</translation>
 <translation id="1103523840287552314">Oversæt altid <ph name="LANGUAGE" /></translation>
 <translation id="1106270460549661906">Del ikke med Gemini</translation>
+<translation id="1108473767289845230">Skift layout med forindstillinger</translation>
 <translation id="1108600514891325577">&amp;Stop</translation>
 <translation id="1108938384783527433">Synkronisering af historik</translation>
 <translation id="1109482864356262001">Funktioner, der skal bruge bevægelses- eller lyssensorer, fungerer ikke</translation>
@@ -1044,6 +1045,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2120639962942052471">Blokerede <ph name="PERMISSION" /></translation>
 <translation id="2121825465123208577">Tilpas størrelse</translation>
 <translation id="2122446694240899610">Dine færdigheder gemmes på din Google-konto,</translation>
+<translation id="2122889057324699874">Tilpas widgets</translation>
 <translation id="2123766928840368256">Vælg en anden fil</translation>
 <translation id="2124153808069020510">Luk alle isolerede vinduer for at slette data</translation>
 <translation id="2124930039827422115">{1,plural, =1{Én bruger gav bedømmelsen <ph name="AVERAGE_RATING" />.}one{# bruger gav bedømmelsen <ph name="AVERAGE_RATING" />.}other{# brugere gav bedømmelsen <ph name="AVERAGE_RATING" />.}}</translation>
@@ -2864,6 +2866,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="4018953474106733212">Det er kun webudviklere, der bør aktivere denne funktion, og den bør kun bruges med apps, der er tillid til.</translation>
 <translation id="4019983356493507433">Rediger liste over bogmærker</translation>
 <translation id="4021279097213088397">–</translation>
+<translation id="4021691507183559445">Log ind for at se dine filer</translation>
 <translation id="4021941025609472374">Luk fanerne til venstre</translation>
 <translation id="4022426551683927403">&amp;Føj til ordbog</translation>
 <translation id="4024768890073681126">Din browser administreres af din forælder</translation>
@@ -3154,6 +3157,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="4352913519324947509">Din adgangskode blev ikke ændret, men du bør stadig kunne tilgå websitet med din aktuelle adgangskode</translation>
 <translation id="4354073718307267720">Spørg, når et website gerne vil oprette et 3D-kort over dine omgivelser eller registrere kamerapositionen</translation>
 <translation id="4354344420232759511">Her vises de websites, du besøger</translation>
+<translation id="4356575964410490946">Log ind for at se dine møder</translation>
 <translation id="4357583358198801992">Vis fanegrupper</translation>
 <translation id="4358538810087588054">inkognito, anonym, midlertidig, del, computer, ven</translation>
 <translation id="4358995225307748864">Vælg den app, du vil åbne</translation>
@@ -3759,6 +3763,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="4992066212339426712">Slå lyden til</translation>
 <translation id="4994754230098574403">Konfigurerer</translation>
 <translation id="4995676741161760215">Til, udvidelsen er aktiveret</translation>
+<translation id="4995737673457583031">Åbnet <ph name="DATE" /></translation>
 <translation id="4996127101220660414">Din telefon bruger en anden konto med flere gemte oplysninger. Du kan også bruge den pågældende konto på denne computer. Dine nuværende faner forbliver åbne.</translation>
 <translation id="4996607983523315798">Skift tilbage</translation>
 <translation id="4997086284911172121">Der er ingen internetforbindelse.</translation>
@@ -4513,6 +4518,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="5865733239029070421">Sender automatisk brugsstatistikker og nedbrudsrapporter til Google</translation>
 <translation id="58659335642601499">Vælg et vindue med lyd</translation>
 <translation id="5866363217037791319">Afslut opgave</translation>
+<translation id="5868034673899417153">Filer, du åbner, eller som deles med dig, vises her.</translation>
 <translation id="5868479397518301468">Der opstod timeout for login</translation>
 <translation id="5868822853313956582">Følg enhedens farver</translation>
 <translation id="5869029295770560994">OK</translation>
@@ -4858,6 +4864,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="6242605626259978229">Din browser og profil administreres</translation>
 <translation id="6243774244933267674">Serveren er utilgængelig</translation>
 <translation id="6244558433635108262">{COUNT,plural, =1{Dit isolerede vindue åbnes ikke igen.}one{# isoleret vindue åbnes ikke igen.}other{# isolerede vinduer åbnes ikke igen.}}</translation>
+<translation id="6244910240279763912">Nyt udseende og nye kort til denne side i dit tema.</translation>
 <translation id="6247557882553405851">Google Adgangs­ko­de­administrator</translation>
 <translation id="6248988683584659830">Søg efter indstillinger</translation>
 <translation id="6250186368828697007">Oplysningerne er skjulte, når du deler din skærm</translation>
@@ -5282,6 +5289,7 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="6710394144992407503">Tjek, om der er stavefejl, når du skriver tekst på websider</translation>
 <translation id="6711236403841768371">Før <ph name="END_DATE" /></translation>
 <translation id="6712943853047024245">Du har allerede gemt en adgangskode for dette brugernavn til <ph name="WEBSITE" /></translation>
+<translation id="6713435847489206635">Faner på dine andre enheder vises her.</translation>
 <translation id="6713668088933662563">Tilbyd aldrig at oversætte disse sprog</translation>
 <translation id="6714871567554212732">Se flere oplysninger om <ph name="GROUP_NAME" /></translation>
 <translation id="671868032356459320">Opdateringsomfang: <ph name="OUTCOMES" /></translation>
@@ -5429,6 +5437,7 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="68601584151169673">&amp;Gem og del</translation>
 <translation id="6860427144121307915">Åbn på en fane</translation>
 <translation id="6861179941841598556">Flere handlinger for <ph name="PROFILE_NAME" /></translation>
+<translation id="6861819234201957960">Log ind for at se faner</translation>
 <translation id="6863496016067551393">Alle udvidelser er tilladt</translation>
 <translation id="686366188661646310">Vil du slette adgangskoden?</translation>
 <translation id="6863925886424789941">Colosseum</translation>
@@ -5459,6 +5468,7 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="6885771755599377173">Forhåndsvisning af systemoplysninger</translation>
 <translation id="6886871292305414135">Åbn link i ny &amp;fane</translation>
 <translation id="689007770043972343">Prøv at trække andre åbne faner til din gruppe</translation>
+<translation id="6891979073597283003">Dagens møder og kommende begivenheder vises her.</translation>
 <translation id="6892812721183419409">Åbn linket som <ph name="USER" /></translation>
 <translation id="6896758677409633944">Kopiér</translation>
 <translation id="6897341342232909480">Flyt til venstre</translation>
@@ -5491,6 +5501,7 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="6916818963747321523">Udvid alle</translation>
 <translation id="6917873303492266709">Åbn indstillingerne, og aktivér Tillad login via Chrome for at dele, deltage i og samarbejde i fanegrupper</translation>
 <translation id="6918598482167821721">Faner på andre enheder</translation>
+<translation id="6919024778564101854">Redigeret <ph name="DATE" /></translation>
 <translation id="6919354101107095996">Prøv at logge ind på websitet. Download derefter igen</translation>
 <translation id="6919461818524183254">Vælg genvej</translation>
 <translation id="6919952941889172531">Vil du også aktivere Udvidet beskyttet browsing for denne Chrome-profil?</translation>
@@ -5618,6 +5629,7 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="7044207729381622209">Du logges ud af disse websites, også i åbne faner</translation>
 <translation id="7044211973375150246">En app er konfigureret til at åbne de samme links som <ph name="APP_NAME" />. Det gør, at <ph name="APP_NAME_2" /> ikke kan åbne understøttede links.</translation>
 <translation id="7044606776288350625">Synkroniser data</translation>
+<translation id="7047373475067132803">Kredit- og debetkort</translation>
 <translation id="7051222203795962489">{COUNT,plural, =1{Adgangskoden er gemt på din Google-konto, <ph name="USER_EMAIL" />}one{Adgangskoden er gemt på din Google-konto, <ph name="USER_EMAIL" />}other{Adgangskoderne er gemt på din Google-konto, <ph name="USER_EMAIL" />}}</translation>
 <translation id="7051728324516005763">AI i Chrome</translation>
 <translation id="7052762602787632571">&amp;Slet browserdata...</translation>
@@ -5668,6 +5680,7 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="710224247908684995">En udvidelse har deaktiveret Beskyttet browsing</translation>
 <translation id="7102832101143475489">Der opstod timeout for anmodningen</translation>
 <translation id="7103944802169726298">Pc'en og Cast-enheden har forbindelse til det samme Wi-Fi-netværk</translation>
+<translation id="7105161681701581385">Chrome-værktøjer</translation>
 <translation id="7105387152460258846"><ph name="PROFILE_NAME" />. Google-medlemskab</translation>
 <translation id="7108338896283013870">Skjul</translation>
 <translation id="7108419148561505648">Udfyld mindst ét felt, før du gemmer</translation>
@@ -5783,6 +5796,7 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="7223027547122518521">Vælg en fil, som dette website kan læse</translation>
 <translation id="7225082563376899794">Brug Windows Hello til at udfylde adgangskoder</translation>
 <translation id="7226163413959353072">AI-assistent, der giver vigtige oplysninger, afklarer begreber, finder svar og meget mere</translation>
+<translation id="7227391850294393931">Fjern fra side</translation>
 <translation id="7227458944009118910">De apps, der er angivet nedenfor, kan også håndtere protokollinks. Andre apps beder om tilladelse.</translation>
 <translation id="7232962679391151113">{BOOKMARK_COUNT,plural, =1{1 bogmærke og andre elementer gemmes kun på denne enhed. Hvis du vil bruge dem på dine andre enheder, skal du gemme dem på din Google-konto.}one{{BOOKMARK_COUNT} bogmærke og andre elementer gemmes kun på denne enhed. Hvis du vil bruge dem på dine andre enheder, skal du gemme dem på din Google-konto.}other{{BOOKMARK_COUNT} bogmærker og andre elementer gemmes kun på denne enhed. Hvis du vil bruge dem på dine andre enheder, skal du gemme dem på din Google-konto.}}</translation>
 <translation id="723343421145275488">Søg efter billeder med <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
@@ -5933,6 +5947,7 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="7382085868019811559">Emulator til ældre websites (LBS, Legacy Browser Support) tillader, at bestemte webadressemønstre åbnes i en alternativ browser, der understøtter forældede funktioner, som er nødvendige for at køre de pågældende websites korrekt.</translation>
 <translation id="7382980704744807223">Mistænkelig</translation>
 <translation id="738322632977123193">Det er ikke muligt at uploade. Sørg for, at billedet har et af følgende formater: .jpg, .gif, .png, .bmp, .tif eller .webp</translation>
+<translation id="7384190315573607569">Skift layout med forindstillinger. Du kan vælge en forindstilling, f.eks. Produktivitet eller Klassisk, ved hjælp af knappen Forindstillinger øverst på siden Ny fane.</translation>
 <translation id="7385713560829077068">Hvis du vil have dine bogmærker m.m. på alle dine enheder, skal du logge ind som <ph name="EMAIL" /></translation>
 <translation id="7385854874724088939">Noget gik galt, da du prøvede at udskrive. Tjek din printer, og prøv igen.</translation>
 <translation id="7385870590821097913">Følg vejledningen på din anden enhed</translation>
@@ -6970,6 +6985,7 @@ Opbevar din nøglefil på et sikkert sted. Du skal bruge den til at oprette nye 
 <translation id="8512476990829870887">Afslut proces</translation>
 <translation id="851263357009351303">Tillad altid, at <ph name="HOST" /> viser billeder</translation>
 <translation id="8513357934662532537">Vælg en CSV-fil for at importere adgangskoder til <ph name="BRAND" /> for <ph name="USER_EMAIL" />.</translation>
+<translation id="8513941948899979440">Rediger værktøjer</translation>
 <translation id="8514746246728959655">Prøv med en anden sikkerhedsnøgle</translation>
 <translation id="8514828975162859845">Popcakes</translation>
 <translation id="8514955299594277296">Tillad ikke, at websites gemmer data på din enhed (anbefales ikke)</translation>
@@ -7220,6 +7236,7 @@ Opbevar din nøglefil på et sikkert sted. Du skal bruge den til at oprette nye 
 <translation id="8767731819450513349">Slå lyden fra på websitet til højre</translation>
 <translation id="8768559850883798245">Aktivér automatisk udvidelse af faner</translation>
 <translation id="8770406935328356739">Udvidelsens rodmappe</translation>
+<translation id="8770890272694950929">Kredit-, debet- og loyalitetskort</translation>
 <translation id="8772460977477465365">Næste version: <ph name="VERSION" /></translation>
 <translation id="8773535891252326047">Linket til fremhævning er kopieret</translation>
 <translation id="8774934320277480003">Topmargen</translation>

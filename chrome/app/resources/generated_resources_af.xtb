@@ -344,6 +344,7 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="1343920184519992513">Gaan voort waar jy opgehou het en maak 'n spesifieke stel bladsye oop</translation>
 <translation id="1344216785734288669">Apple Passwords</translation>
 <translation id="1346748346194534595">Regs</translation>
+<translation id="1348450173527248695">Klik hier om Gemini in Chrome weer te gebruik</translation>
 <translation id="1352834119074414157">Hierdie bondel is dalk stukkend of gekompromitteer. Maak asseblief hierdie venster toe en laai dit weer af</translation>
 <translation id="1354045473509304750">Hou aan om <ph name="HOST" /> toe te laat om jou kamera te gebruik en te beweeg</translation>
 <translation id="1354148503392558902">Verander tans wagwoord …</translation>
@@ -901,6 +902,7 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="1949980990364952348">Appnaam</translation>
 <translation id="1950875465199125152">Jy kan jou oortjies terugskuif na die kant deur die oortjiestrook te regsklik en “Wys oortjies vertikaal” te kies</translation>
 <translation id="1951823516285577843">Soek alternatiewe</translation>
+<translation id="1953584308438464864">Maak vensters oop</translation>
 <translation id="1953626242273481999">Laat ontfouting oor ’n afstand toe?</translation>
 <translation id="1953796913175502363">Stel jou werkprofiel op</translation>
 <translation id="1954597385941141174">Werwe kan vra om aan USB-toestelle te koppel</translation>
@@ -1553,6 +1555,7 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="2671451824761031126">Jou boekmerke en instellings is gereed</translation>
 <translation id="267276224968585180">Chrome laai tans vlae van ’n opdraglynlêer af. Stabiliteit en sekuriteit kan geraak word.</translation>
 <translation id="2673135533890720193">Lees jou blaaigeskiedenis</translation>
+<translation id="2673647146397140906">Kies die Gemini-knoppie boaan die venster of druk <ph name="HOTKEY" /> om Gemini in Chrome weer te gebruik</translation>
 <translation id="2674756932811577764">Onderbreek effekte</translation>
 <translation id="2675160405921703214">Ontmoet Gemini op Chrome</translation>
 <translation id="2676084251379299915">Hierdie uitbreiding is deur die ondernemingbeleid gedeaktiveer omdat dit nie meer in die Chrome Webwinkel beskikbaar is nie.</translation>
@@ -2226,6 +2229,7 @@ Gaan jou wagwoorde enige tyd na in <ph name="GOOGLE_PASSWORD_MANAGER" />.</trans
 <translation id="3389326266972418853">Meer oor outomatiese wagwoordverandering</translation>
 <translation id="3390442085511866400">Stoor videoraam as …</translation>
 <translation id="3390530051434634135">Let wel: <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">Maak Gemini in Chrome enige tyd weer oop met die Gemini-knoppie boaan die venster</translation>
 <translation id="3393554941209044235">Chrome-dokumentontleding</translation>
 <translation id="3394072120086516913">Rekenaar is bedraad en uitsaaitoestel is op wi-fi</translation>
 <translation id="3394850431319394743">Word toegelaat om identifiseerders te gebruik om beskermde inhoud te speel</translation>
@@ -5529,6 +5533,7 @@ Jy het nog # gekompromitteerde wagwoorde. Google Wagwoordbestuurder beveel aan d
 <translation id="6970861306198150268">Maak seker jy stoor jou huidige wagwoord vir hierdie werf</translation>
 <translation id="6971184043765343932">Jou opgelaaide prent</translation>
 <translation id="6971570759801670426">Wysig <ph name="CREDENTIAL_TYPE" /> vir gebruikernaam: <ph name="USER_EMAIL" /></translation>
+<translation id="6972562776435626296">Kan nie ’n oortjie tussen vensters met verskillende profiele of modusse skuif nie.</translation>
 <translation id="697312151395002334">Mag opspringers stuur en herleidings gebruik</translation>
 <translation id="69739764870135975">As Google ook jou versteksoekenjin is, sal jy beter, kontekstueel relevante voorstelle sien</translation>
 <translation id="6975703659587052829">belangrike sekuriteitopdatering</translation>
@@ -5545,6 +5550,7 @@ Jy het nog # gekompromitteerde wagwoorde. Google Wagwoordbestuurder beveel aan d
 <translation id="698428203349952091">Voeg werf by die ontoelaatbaarlys</translation>
 <translation id="6985235333261347343">Microsoft-sleutelherwinningagent</translation>
 <translation id="698524779381350301">Laat toegang op die volgende werwe outomaties toe</translation>
+<translation id="6985734337846842170">Oortjie kan nie geskuif word nie.</translation>
 <translation id="6986887242592019603">Probeer die oortjiestrook invou om meer spasie te kry</translation>
 <translation id="6988403677482707277">Oortjie is na begin van oortjiestrook geskuif</translation>
 <translation id="6988572888918530647">Bestuur jou Google-rekening</translation>
@@ -5837,6 +5843,7 @@ Jy het nog # gekompromitteerde wagwoorde. Google Wagwoordbestuurder beveel aan d
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" /> – toestemming is versoek; druk F6 om te antwoord</translation>
 <translation id="7290005709287747471">Deaktiveer</translation>
 <translation id="7290139233643258082">Pas tema toe</translation>
+<translation id="7290439797519280788">Maak Gemini enige tyd weer in Chrome oop</translation>
 <translation id="7292067737327289208">Jou organisasie <ph name="BEGIN_LINK" />bestuur jou blaaier<ph name="END_LINK" /> en <ph name="PROFILE_DOMAIN" /> <ph name="BEGIN_LINK" />bestuur jou profiel<ph name="END_LINK" /></translation>
 <translation id="7293774463163321848">Soekgeskiedenis, Gemini-geskiedenis en wagwoorde kan in hul bestuurinstellings uitgevee word</translation>
 <translation id="7296503797589217366">Kies vouer <ph name="FOLDER_TITLE" /></translation>
@@ -6112,6 +6119,7 @@ Jy het nog # gekompromitteerde wagwoorde. Google Wagwoordbestuurder beveel aan d
 <translation id="7586498138629385861">Chrome sal aanhou werk terwyl Chrome-programme oop is.</translation>
 <translation id="7587297195142686341">Gemini kan vir jou aanmeld</translation>
 <translation id="7589448773774086276">Nuwe verdeelde aansig met huidige oortjie</translation>
+<translation id="7590653189062281777">Klik hier of druk <ph name="HOTKEY" /> om Gemini in Chrome weer te gebruik</translation>
 <translation id="7592220421768782272">Geen legstukke nie</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (foutkode <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Maak oop vanaf die Mac-kieslysbalk</translation>
@@ -6181,6 +6189,7 @@ Jy het nog # gekompromitteerde wagwoorde. Google Wagwoordbestuurder beveel aan d
 <translation id="7664442418269614729">Gebruik hierdie kaart op jou iPhone</translation>
 <translation id="7665445336029073980">Volledige aflaaigeskiedenis</translation>
 <translation id="766635563210446220">Kan nie wagwoorde invoer nie. Gaan <ph name="FILENAME" /> na en maak seker dat dit reg geformateer is. <ph name="BEGIN_LINK" />Kom meer te wete<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">Kies die Gemini-knoppie boaan die venster om Gemini in Chrome weer te gebruik</translation>
 <translation id="7668423670802040666">In Google Wagwoordbestuurder vir <ph name="ACCOUNT" /></translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{Verkeerde PIN. Jy het een poging oor.}other{Verkeerde PIN. Jy het # pogings oor.}}</translation>
 <translation id="7671130400130574146">Gebruik stelseltitelbalk en -grense</translation>

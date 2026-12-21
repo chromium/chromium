@@ -344,6 +344,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="1343920184519992513">Continue onde parou e abra um conjunto específico de páginas</translation>
 <translation id="1344216785734288669">Palavras-passe da Apple</translation>
 <translation id="1346748346194534595">Direita</translation>
+<translation id="1348450173527248695">Para voltar a usar o Gemini no Chrome, clique aqui</translation>
 <translation id="1352834119074414157">Este pacote pode estar danificado ou comprometido. Feche esta janela e transfira-a novamente</translation>
 <translation id="1354045473509304750">Continuar a permitir que <ph name="HOST" /> utilize e mova a câmara</translation>
 <translation id="1354148503392558902">A alterar a palavra-passe…</translation>
@@ -893,6 +894,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="1949980990364952348">Nome da app</translation>
 <translation id="1950875465199125152">Pode mover os separadores de volta para o lado clicando com o botão direito do rato na faixa de separadores e selecionando "Mostrar separadores na vertical"</translation>
 <translation id="1951823516285577843">Encontrar alternativa</translation>
+<translation id="1953584308438464864">Janelas abertas</translation>
 <translation id="1953626242273481999">Permitir depuração remota?</translation>
 <translation id="1953796913175502363">Configure o seu perfil de trabalho</translation>
 <translation id="1954597385941141174">Os sites podem solicitar a ligação a dispositivos USB</translation>
@@ -1543,6 +1545,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="2671451824761031126">Os seus marcadores e definições estão prontos</translation>
 <translation id="267276224968585180">O Chrome está a carregar sinalizações a partir de um ficheiro de linha de comandos. A estabilidade e a segurança podem ser afetadas.</translation>
 <translation id="2673135533890720193">Ler o seu histórico de navegação</translation>
+<translation id="2673647146397140906">Para voltar a usar o Gemini no Chrome, selecione o botão do Gemini na parte superior da janela ou prima <ph name="HOTKEY" /></translation>
 <translation id="2674756932811577764">Pausar efeitos</translation>
 <translation id="2675160405921703214">Conheça o Gemini no Chrome</translation>
 <translation id="2676084251379299915">Esta extensão foi desativada pela política da empresa porque já não está disponível na Web Store do Chrome.</translation>
@@ -2219,6 +2222,7 @@ Verifique as suas palavras-passe em qualquer altura no <ph name="GOOGLE_PASSWORD
 <translation id="3389326266972418853">Mais informações sobre a alteração automática de palavras-passe</translation>
 <translation id="3390442085511866400">Guardar &amp;frame do vídeo como…</translation>
 <translation id="3390530051434634135">Nota: <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">Reabra o Gemini no Chrome em qualquer altura através do botão do Gemini na parte superior da janela</translation>
 <translation id="3393554941209044235">Análise de documentos do Chrome</translation>
 <translation id="3394072120086516913">O PC está ligado com fios e o dispositivo de transmissão está ligado a uma rede Wi-Fi</translation>
 <translation id="3394850431319394743">Com autorização para utilizar identificadores para reproduzir conteúdo protegido</translation>
@@ -5527,6 +5531,7 @@ Tem mais # palavras-passe comprometidas. O Gestor de Palavras-passe da Google re
 <translation id="6970861306198150268">Certifique-se de que está a guardar a sua palavra-passe atual para este site</translation>
 <translation id="6971184043765343932">A sua imagem carregada</translation>
 <translation id="6971570759801670426">Editar <ph name="CREDENTIAL_TYPE" /> do nome de utilizador: <ph name="USER_EMAIL" /></translation>
+<translation id="6972562776435626296">Não é possível mover um separador entre janelas com perfis ou modos diferentes.</translation>
 <translation id="697312151395002334">Com autorização para enviar pop-ups e usar redirecionamentos</translation>
 <translation id="69739764870135975">Se o Google também for o seu motor de pesquisa predefinido, verá melhores sugestões contextualmente relevantes</translation>
 <translation id="6975703659587052829">atualização de segurança importante</translation>
@@ -5543,6 +5548,7 @@ Tem mais # palavras-passe comprometidas. O Gestor de Palavras-passe da Google re
 <translation id="698428203349952091">Adicionar site à lista de não permitidos</translation>
 <translation id="6985235333261347343">Microsoft Key Recovery Agent</translation>
 <translation id="698524779381350301">Autorizar automaticamente o acesso aos sites seguintes</translation>
+<translation id="6985734337846842170">Não é possível mover o separador.</translation>
 <translation id="6986887242592019603">Experimente reduzir a Faixa de separadores para ter mais espaço</translation>
 <translation id="6988403677482707277">Separador movido para o início da faixa de separadores</translation>
 <translation id="6988572888918530647">Faça a gestão da sua Conta Google</translation>
@@ -5836,6 +5842,7 @@ Tem mais # palavras-passe comprometidas. O Gestor de Palavras-passe da Google re
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" /> – Autorização solicitada, prima F6 para responder</translation>
 <translation id="7290005709287747471">Desativar</translation>
 <translation id="7290139233643258082">Aplicar tema</translation>
+<translation id="7290439797519280788">Reabra o Gemini no Chrome em qualquer altura</translation>
 <translation id="7292067737327289208">O <ph name="BEGIN_LINK" />navegador é gerido<ph name="END_LINK" /> pela sua organização e o seu <ph name="BEGIN_LINK" />perfil é gerido<ph name="END_LINK" /> pelo domínio <ph name="PROFILE_DOMAIN" /></translation>
 <translation id="7293774463163321848">Pode eliminar o histórico de pesquisas, o histórico do Gemini e as palavras-passe nas respetivas definições de gestão</translation>
 <translation id="7296503797589217366">Selecionar pasta <ph name="FOLDER_TITLE" /></translation>
@@ -6112,6 +6119,7 @@ Tem mais # palavras-passe comprometidas. O Gestor de Palavras-passe da Google re
 <translation id="7586498138629385861">O Chrome continuará em execução enquanto as Apps Chrome estiverem abertas.</translation>
 <translation id="7587297195142686341">O Gemini pode iniciar sessão por si</translation>
 <translation id="7589448773774086276">Nova vista dividida com separador atual</translation>
+<translation id="7590653189062281777">Para voltar a usar o Gemini no Chrome, clique aqui ou prima <ph name="HOTKEY" /></translation>
 <translation id="7592220421768782272">Sem widgets</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (código de erro <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Abra a partir da barra de menu do Mac</translation>
@@ -6181,6 +6189,7 @@ Tem mais # palavras-passe comprometidas. O Gestor de Palavras-passe da Google re
 <translation id="7664442418269614729">Use este cartão no seu iPhone</translation>
 <translation id="7665445336029073980">Histórico de transferências completo</translation>
 <translation id="766635563210446220">Não é possível importar palavras-passe. Verifique o ficheiro <ph name="FILENAME" /> e certifique-se de que tem o formato correto. <ph name="BEGIN_LINK" />Saiba mais<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">Para voltar a usar o Gemini no Chrome, selecione o botão do Gemini na parte superior da janela</translation>
 <translation id="7668423670802040666">No Gestor de palavras-passe da Google para a conta <ph name="ACCOUNT" /></translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{PIN incorreto. Tem mais uma tentativa.}other{PIN incorreto. Tem mais # tentativas.}}</translation>
 <translation id="7671130400130574146">Usar os limites e a barra de título do sistema</translation>

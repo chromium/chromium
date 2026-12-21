@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">Inkognito</translation>
 <translation id="1053651653201045802">Jūs izrakstījāties. Pierakstieties vēlreiz, lai izmantotu grāmatzīmes, paroles un citu saturu savā kontā.</translation>
 <translation id="1054745118061919935">Turpinot jūs piekrītat <ph name="BEGIN_LINK" />pakalpojumu sniegšanas noteikumiem<ph name="END_LINK" />.</translation>
+<translation id="1058710515475358002">Noņemt kontu <ph name="USER_EMAIL" /> no šīs ierīces</translation>
 <translation id="10614374240317010">Netiek saglabātas</translation>
 <translation id="1062138828266376352">PIN netika mainīts. Pārbaudiet interneta savienojumu un mēģiniet vēlreiz.</translation>
 <translation id="1063070031224282617">Izvēlieties, kur saglabāt failu “<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />” (<ph name="FILE_SIZE" />)</translation>
@@ -645,6 +646,7 @@
 <translation id="2957817184363338604">Jūsu tērzēšanas sarunas tiks saglabātas jūsu Gemini vēsturē. Vēsturē ir ietverti jūsu audio ieraksti, Gemini Live video un ekrāna kopīgošanas ieraksti, saturs, ko kopīgojat ar Gemini (piemēram, uzvednes, <ph name="BEGIN_LINK" />pielikumi<ph name="END_LINK" /> un <ph name="BEGIN_LINK" />ekrāni<ph name="END_LINK" />), Gemini atbildes, uzdevumi un rīku izsaukumi, atsauksmes, informācija no vietnēm, kuras apmeklējat, izmantojot Gemini, produktu lietojuma dati, jūsu ierīces vispārīgā atrašanās vieta, IP adrese un Google kontā iestatītā mājas vai darbavietas adrese. Tajā var tikt ietverti arī dati no lietotnēm, kuras saistāt ar Gemini.</translation>
 <translation id="2962516096219646456">Skatīt visus automātiskās aizpildes datus</translation>
 <translation id="2965594942405840553">Šo darbību nevar atsaukt.</translation>
+<translation id="2966390291095181124">{count,plural, =1{Ciļņu grupa, {title}, 1 cilne. Gemini ir aktīvs šajā grupā.}zero{Ciļņu grupa, {title}, {count} ciļņu. Gemini ir aktīvs šajā grupā.}one{Ciļņu grupa, {title}, {count} cilne. Gemini ir aktīvs šajā grupā.}other{Ciļņu grupa, {title}, {count} cilnes. Gemini ir aktīvs šajā grupā.}}</translation>
 <translation id="2969979262385602596">Neizdevās pierakstīties. Vēlāk mēģiniet vēlreiz.</translation>
 <translation id="2975761176769946178">Jānorāda URL.</translation>
 <translation id="2976021065742004496">Iepērcieties, plānojiet un jautājiet par jebko savā lapā.</translation>
@@ -844,6 +846,7 @@
 <translation id="3616161326314492065">Uzņemiet fotoattēlus un kopīgojiet tos ar Gemini, lai izveidotu un pārveidotu attēlus.</translation>
 <translation id="3622175633937495219">Meklēšanas vēsture (atrasti rezultāti: <ph name="COUNT" />)</translation>
 <translation id="3622367523017909177">Gemini nepieciešama jūsu palīdzība, lai veiktu šo darbību</translation>
+<translation id="3623571857570510177">Pievienot</translation>
 <translation id="3625008969091706597">Varat vilkt no malas, lai pārietu atpakaļ.</translation>
 <translation id="362709345066740529">Šeit varat pielāgot kartītes, plūsmu un citu saturu.</translation>
 <translation id="3630104167004786843">Nesaņemt jaunumus</translation>

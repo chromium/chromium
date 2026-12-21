@@ -343,6 +343,7 @@
 <translation id="1343920184519992513">Наставите где сте стали и отворите одређену групу страница</translation>
 <translation id="1344216785734288669">Apple лозинке</translation>
 <translation id="1346748346194534595">Удесно</translation>
+<translation id="1348450173527248695">Да бисте поново користили Gemini у Chrome-у, кликните овде</translation>
 <translation id="1352834119074414157">Овај пакет може да буде неисправан или угрожен. Затворите овај прозор и преузмите га поново</translation>
 <translation id="1354045473509304750">Наставите да дозвољавате сајту <ph name="HOST" /> да користи и помера камеру</translation>
 <translation id="1354148503392558902">Мења се лозинка…</translation>
@@ -892,6 +893,7 @@
 <translation id="1949980990364952348">Назив апликације</translation>
 <translation id="1950875465199125152">Можете да вратите картице на бочну страну тако што ћете кликнути десним тастером на траку са картицама и изабрати Прикажи картице вертикално</translation>
 <translation id="1951823516285577843">Пронађи алтернативу</translation>
+<translation id="1953584308438464864">Отворени прозори</translation>
 <translation id="1953626242273481999">Желите да дозволите даљинско отклањање грешака?</translation>
 <translation id="1953796913175502363">Подесите пословни профил</translation>
 <translation id="1954597385941141174">Сајтови могу да траже да се повезују са USB уређајима</translation>
@@ -1541,6 +1543,7 @@
 <translation id="2671451824761031126">Обележивачи и подешавања су спремни</translation>
 <translation id="267276224968585180">Chrome учитава ознаке из фајла командне линије. То може да утиче на стабилност и безбедност.</translation>
 <translation id="2673135533890720193">Читање ваше историје прегледања</translation>
+<translation id="2673647146397140906">Да бисте поново користили Gemini у Chrome-у, изаберите Gemini дугме у врху прозора или притисните <ph name="HOTKEY" /></translation>
 <translation id="2674756932811577764">Паузирај ефекте</translation>
 <translation id="2675160405921703214">Представљамо Gemini у Chrome-у</translation>
 <translation id="2676084251379299915">Овај додатак је онемогућен смерницама за предузећа зато што више није доступан у Chrome веб-продавници.</translation>
@@ -2217,6 +2220,7 @@
 <translation id="3389326266972418853">Више о аутоматској промени лозинке</translation>
 <translation id="3390442085511866400">Сачувај кадар &amp;видеа као...</translation>
 <translation id="3390530051434634135">Напомена: <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">Поново отворите Gemini у Chrome-у у било ком тренутку помоћу Gemini дугмета у врху прозора</translation>
 <translation id="3393554941209044235">Chrome анализа докумената</translation>
 <translation id="3394072120086516913">Рачунар користи жичану мрежу, а уређај за пребацивање је на WiFi-ју</translation>
 <translation id="3394850431319394743">Дозвољена употреба идентификатора за пуштање заштићеног садржаја</translation>
@@ -5519,6 +5523,7 @@
 <translation id="6970861306198150268">Уверите се да чувате актуелну лозинку за овај сајт</translation>
 <translation id="6971184043765343932">Отпремљена слика</translation>
 <translation id="6971570759801670426">Измените акредитив <ph name="CREDENTIAL_TYPE" /> за корисничко име: <ph name="USER_EMAIL" /></translation>
+<translation id="6972562776435626296">Не можете да преместите картицу између прозора са различитим профилима или режимима.</translation>
 <translation id="697312151395002334">Дозвољено им је да шаљу искачуће прозоре и да користе преусмеравања</translation>
 <translation id="69739764870135975">Ако вам је Google и подразумевани претраживач, видећете боље, контекстуално релевантне предлоге</translation>
 <translation id="6975703659587052829">важно безбедносно ажурирање</translation>
@@ -5535,6 +5540,7 @@
 <translation id="698428203349952091">Додај сајт на листу недозвољених</translation>
 <translation id="6985235333261347343">Microsoft агент опоравка кључа</translation>
 <translation id="698524779381350301">Аутоматски дозволи приступ на следећим сајтовима</translation>
+<translation id="6985734337846842170">Премештање картице није успело.</translation>
 <translation id="6986887242592019603">Пробајте да скупите траку са картицама да бисте добили више простора</translation>
 <translation id="6988403677482707277">Картица је премештена на почетак траке са картицама</translation>
 <translation id="6988572888918530647">Управљајте Google налогом</translation>
@@ -5825,6 +5831,7 @@
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" /> – Затражена је дозвола. Притисните F6 да бисте одговорили</translation>
 <translation id="7290005709287747471">Деактивирај</translation>
 <translation id="7290139233643258082">Примени тему</translation>
+<translation id="7290439797519280788">Поново отворите Gemini у Chrome-у у било ком тренутку</translation>
 <translation id="7292067737327289208"><ph name="BEGIN_LINK" />Прегледачем управља<ph name="END_LINK" /> организација, а <ph name="BEGIN_LINK" />профилом управља<ph name="END_LINK" /> <ph name="PROFILE_DOMAIN" /></translation>
 <translation id="7293774463163321848">Историја претраге, Gemini историја и лозинке могу да се бришу у подешавањима управљања</translation>
 <translation id="7296503797589217366">Изаберите фолдер <ph name="FOLDER_TITLE" /></translation>
@@ -6100,6 +6107,7 @@
 <translation id="7586498138629385861">Chrome ће наставити да ради док су Chrome апликације отворене.</translation>
 <translation id="7587297195142686341">Gemini може да се пријави уместо вас</translation>
 <translation id="7589448773774086276">Нови подељени приказ са актуелном картицом</translation>
+<translation id="7590653189062281777">Да бисте поново користили Gemini у Chrome-у, кликните овде или притисните <ph name="HOTKEY" /></translation>
 <translation id="7592220421768782272">Нема виџета</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (кôд грешке <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Отворите из траке менија на Mac-у</translation>
@@ -6169,6 +6177,7 @@
 <translation id="7664442418269614729">Користите ову картицу на iPhone-у</translation>
 <translation id="7665445336029073980">Комплетна историја преузимања</translation>
 <translation id="766635563210446220">Увоз лозинки није успео. Проверите фајл <ph name="FILENAME" /> и уверите се да је правилно форматиран. <ph name="BEGIN_LINK" />Сазнајте више<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">Да бисте поново користили Gemini у Chrome-у, изаберите Gemini дугме у врху прозора</translation>
 <translation id="7668423670802040666">У Google менаџеру лозинки за <ph name="ACCOUNT" /></translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{Нетачан PIN. Имате још један покушај.}one{Нетачан PIN. Имате још # покушај.}few{Нетачан PIN. Имате још # покушаја.}other{Нетачан PIN. Имате још # покушаја.}}</translation>
 <translation id="7671130400130574146">Користи системску траку наслова и ивице</translation>

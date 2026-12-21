@@ -872,6 +872,7 @@ Non poderás gardar máis ata que elimines uns cantos. Se pechas a sesión agora
 <translation id="93760716455950538">Reiniciar Chrome OS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Deixar de compartir pestana coa Busca de Google}other{Deixar de compartir # pestanas coa Busca de Google}}</translation>
 <translation id="945522503751344254">Enviar comentarios</translation>
+<translation id="977913350136942227">Pechar Google Lens</translation>
 <translation id="983803489796659991">Produciuse un erro na instalación porque o servidor de actualizacións non ten ningún dato de hash para a aplicación.</translation>
 <translation id="989816563149873169">O atallo <ph name="SHORTCUT" /> permite cambiar entre perfís de Chrome</translation>
 </translationbundle>

@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">ইনক’গনিট’</translation>
 <translation id="1053651653201045802">ছাইন আউট কৰা আছে। আপোনাৰ একাউণ্টত বুকমাৰ্ক, পাছৱৰ্ড আৰু অধিক ব্যৱহাৰ কৰিবলৈ পুনৰ ছাইন ইন কৰক।</translation>
 <translation id="1054745118061919935">অব্যাহত ৰাখি, আপুনি <ph name="BEGIN_LINK" />সেৱাৰ চৰ্তাৱলী<ph name="END_LINK" />ত সন্মতি দিছে।</translation>
+<translation id="1058710515475358002">এই ডিভাইচটোৰ পৰা <ph name="USER_EMAIL" />ক আঁতৰাওক</translation>
 <translation id="10614374240317010">কেতিয়াও ছেভ কৰা নহয়</translation>
 <translation id="1062138828266376352">আপোনাৰ পিন সলনি কৰা হোৱা নাই। আপোনাৰ ইণ্টাৰনেট সংযোগ পৰীক্ষা কৰক আৰু পুনৰ চেষ্টা কৰক</translation>
 <translation id="1063070031224282617">"<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />" (<ph name="FILE_SIZE" />) ক’ত ছেভ কৰিব বাছনি কৰক</translation>
@@ -645,6 +646,7 @@
 <translation id="2957817184363338604">আপোনাৰ চাটসমূহ আপোনাৰ Geminiৰ ইতিহাসত ছেভ কৰা হ’ব। ইতিহাসত আপোনাৰ অডিঅ’, Gemini Liveৰ ভিডিঅ’ আৰু স্ক্ৰীনশ্বেয়াৰ, আপুনি Geminiৰ সৈতে শ্বেয়াৰ কৰা সমল (যেনে- প্ৰ’ম্পট্‌, <ph name="BEGIN_LINK" />সংলগ্নক<ph name="END_LINK" /> আৰু <ph name="BEGIN_LINK" />স্ক্ৰীন<ph name="END_LINK" />), Geminiৰ সঁহাৰি, কাৰ্য আৰু সঁজুলিৰ কল, মতামত, আপুনি Geminiৰ জৰিয়তে চোৱা ৱেবছাইটৰ তথ্য, প্ৰ’ডাক্ট ব্যৱহাৰৰ ডেটা, আপোনাৰ ডিভাইচৰ সাধাৰণ অৱস্থান, IP ঠিকনা আৰু আপোনাৰ Google একাউণ্টত থকা ঘৰ বা কৰ্মস্থানৰ ঠিকনা অন্তৰ্ভুক্ত। ইয়াত আপুনি Geminiৰ সৈতে সংযোগ কৰা এপ্‌সমূহৰ ডেটাও অন্তৰ্ভুক্ত হ’ব পাৰে।</translation>
 <translation id="2962516096219646456">স্বয়ংক্ৰিয়ভাৱে পূৰ হোৱা আটাইবোৰ ডেটা চাওক</translation>
 <translation id="2965594942405840553">এই কাৰ্যটো আনডু কৰিব নোৱাৰি</translation>
+<translation id="2966390291095181124">{count,plural, =1{টেবৰ গোট, {title}, ১ টা টেব। Geminiএ এই গোটটোত কাম কৰি আছে।}one{টেবৰ গোট, {title}, {count} টা টেব। Geminiএ এই গোটটোত কাম কৰি আছে।}other{টেবৰ গোট, {title}, {count} টা টেব। Geminiএ এই গোটটোত কাম কৰি আছে।}}</translation>
 <translation id="2969979262385602596">ছাইন ইন কৰিব পৰা নগ’ল। অনুগ্ৰহ কৰি কিছু সময়ৰ পাছত পুনৰ চেষ্টা কৰক।</translation>
 <translation id="2975761176769946178">এটা URLৰ প্ৰয়োজন</translation>
 <translation id="2976021065742004496">বজাৰ কৰক, পৰিকল্পনা কৰক আৰু আপোনাৰ পৃষ্ঠাত থকা যিকোনো বস্তুৰ বিষয়ে সোধক</translation>
@@ -844,6 +846,7 @@
 <translation id="3616161326314492065">প্ৰতিচ্ছবি সৃষ্টি আৰু ৰিমিক্স কৰিবলৈ ফট’ তোলক আৰু Geminiৰ সৈতে শ্বেয়াৰ কৰক।</translation>
 <translation id="3622175633937495219">সন্ধানৰ ইতিহাস (<ph name="COUNT" /> টা পোৱা গৈছে)</translation>
 <translation id="3622367523017909177">এই পদক্ষেপটোৰ বাবে Geminiক আপোনাৰ সহায়ৰ প্ৰয়োজন</translation>
+<translation id="3623571857570510177">যোগ দিয়ক</translation>
 <translation id="3625008969091706597">পাছলৈ যাবলৈ আপুনি কাষৰ পৰা ছোৱাইপ কৰিব পাৰে।</translation>
 <translation id="362709345066740529">ইয়াত আপোনাৰ কাৰ্ড, ফীড আৰু আন বহুতো বস্তু কাষ্টমাইজ কৰক</translation>
 <translation id="3630104167004786843">আপডে’ট লাভ কৰা নাই</translation>
