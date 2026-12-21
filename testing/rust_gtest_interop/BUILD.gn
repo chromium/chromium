@@ -72,7 +72,10 @@ if (enable_rust) {
   source_set("cpp_unittests") {
     testonly = true
     sources = [ "rust_gtest_interop_unittest.cc" ]
-    deps = [ "//testing/gtest" ]
+    deps = [
+      ":rust_gtest_interop",
+      "//testing/gtest",
+    ]
   }
 
   rust_static_library("rust_unittests") {

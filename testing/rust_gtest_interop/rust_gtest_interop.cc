@@ -30,4 +30,12 @@ extern "C" void rust_gtest_add_failure_at(const char* file,
   ADD_FAILURE_AT(reinterpret_cast<const char*>(file), line) << message;
 }
 
+extern "C" void rust_gtest_skip_at(const char* file,
+                                   int32_t line,
+                                   const char* message) {
+  // GoogleTest provides no public GTEST_SKIP_AT macro; mirror GTEST_SKIP_ while
+  // forwarding the Rust call site's file and line.
+  GTEST_MESSAGE_AT_(file, line, message, ::testing::TestPartResult::kSkip);
+}
+
 }  // namespace rust_gtest_interop

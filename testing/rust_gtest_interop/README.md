@@ -114,6 +114,20 @@ expect_le!(2 * 1, 1 * 2);  // A <= B
 expect_ge!(3 * 1, 2 * 3);  // A >= B
 ```
 
+### Skipping tests at runtime
+
+Use `gtest_skip!()` (equivalent to C++'s `GTEST_SKIP()`) with an optional
+format-string message to skip a test at runtime. It returns from the enclosing
+function and works in tests returning either `()` or `Result<(), E>`:
+```rs
+#[gtest(MyTestSuite, RequiresFeature)]
+fn test() {
+  if !is_feature_supported() {
+    gtest_skip!("feature is not supported on this platform");
+  }
+}
+```
+
 ### Returning a Result
 
 A C++ test always returns void and Rust tests usually do as well. But if your

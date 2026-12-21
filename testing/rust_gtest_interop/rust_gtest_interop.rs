@@ -25,6 +25,7 @@ pub mod prelude {
     pub use crate::expect_lt;
     pub use crate::expect_ne;
     pub use crate::expect_true;
+    pub use crate::gtest_skip;
 }
 
 // The gtest_attribute proc-macro crate makes use of small_ctor, with a path
@@ -86,11 +87,16 @@ pub struct OpaqueTestingTest {
 #[doc(hidden)]
 pub trait TestResult {
     fn into_error_message(self) -> Option<String>;
+    /// Value returned from the test function when the test passes. A skipped
+    /// test returns this value after reporting the skip to GTest (see the
+    /// `gtest_skip!` macro).
+    fn passing_test_return_value() -> Self;
 }
 impl TestResult for () {
     fn into_error_message(self) -> Option<String> {
         None
     }
+    fn passing_test_return_value() -> Self {}
 }
 // This impl requires an `Error` not just a `String` so that in the future we
 // could print things like the backtrace too (though that field is currently
@@ -101,6 +107,9 @@ impl<E: Into<Box<dyn std::error::Error>>> TestResult for std::result::Result<(),
             Ok(_) => None,
             Err(e) => Some(format!("Test returned error: {}", e.into())),
         }
+    }
+    fn passing_test_return_value() -> Self {
+        Ok(())
     }
 }
 
@@ -143,6 +152,29 @@ pub mod __private {
         }
     }
 
+    /// Rust wrapper around C++'s `rust_gtest_skip_at()`.
+    pub fn skip_at(file: &'static str, line: u32, message: &str) {
+        let null_term_file = std::ffi::CString::new(make_canonical_file_path(file)).unwrap();
+        let null_term_message = std::ffi::CString::new(message).unwrap();
+        let file_ptr = null_term_file.as_ptr();
+        let line_i32 = line.try_into().unwrap_or(-1);
+        let message_ptr = null_term_message.as_ptr();
+
+        unsafe extern "C" {
+            fn rust_gtest_skip_at(
+                file: *const std::ffi::c_char,
+                line: i32,
+                message: *const std::ffi::c_char,
+            );
+        }
+
+        // SAFETY: Both pointers come from live `CString`s and are valid,
+        // non-null, NUL-terminated C strings for the duration of the call.
+        unsafe {
+            rust_gtest_skip_at(file_ptr, line_i32, message_ptr);
+        }
+    }
+
     /// Turn a file!() string for a source file into a path from the root of the
     /// source tree.
     pub fn make_canonical_file_path(file: &str) -> String {
@@ -163,8 +195,9 @@ pub mod __private {
         // directory.. but this is simple enough.
         let (keep_rev, _) = std::path::Path::new(file).iter().rev().fold(
             (Vec::new(), 0),
-            // Build the set of path components we want to keep, which we do by keeping a count of
-            // the `..` components and then dropping stuff that comes before them.
+            // Build the set of path components we want to keep, which we do by
+            // keeping a count of the `..` components and then dropping stuff
+            // that comes before them.
             |(mut keep, dotdot_count), path_component| {
                 if path_component == ".." {
                     // The `..` component will skip the next downward component.
@@ -218,8 +251,8 @@ pub mod __private {
     /// Gtest framework.
     pub struct TestRegistration {
         pub func: extern "C" fn(suite: Pin<&mut OpaqueTestingTest>),
-        // TODO(danakj): These a C-String-Literals. Maybe we should expose that as a type
-        // somewhere.
+        // TODO(danakj): These a C-String-Literals. Maybe we should expose that
+        // as a type somewhere.
         pub test_suite_name: &'static [std::os::raw::c_char],
         pub test_name: &'static [std::os::raw::c_char],
         pub file: &'static [std::os::raw::c_char],

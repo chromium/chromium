@@ -108,6 +108,16 @@ extern "C" void rust_gtest_add_failure_at(const char* file,
                                           int32_t line,
                                           const char* message);
 
+// Report a runtime test skip at a given file and line tuple, with a provided
+// message. Meant to be called from Rust tests via gtest_skip!().
+//
+// SAFETY: This function makes copies of the strings so the pointers do not need
+// to outlive the function call. Both pointers must be non-null NUL-terminated
+// strings.
+extern "C" void rust_gtest_skip_at(const char* file,
+                                   int32_t line,
+                                   const char* message);
+
 }  // namespace rust_gtest_interop
 
 #endif  // TESTING_RUST_GTEST_INTEROP_RUST_GTEST_INTEROP_H_

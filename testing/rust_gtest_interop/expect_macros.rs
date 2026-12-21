@@ -273,6 +273,28 @@ macro_rules! expect_le {
     };
 }
 
+/// Skips the current test at runtime and returns from the enclosing function,
+/// equivalent to C++'s `GTEST_SKIP()`. Works in `#[gtest]` functions returning
+/// either `()` or `Result<(), E>`.
+///
+/// # Examples
+/// ```
+/// gtest_skip!();
+/// gtest_skip!("feature not supported on this platform");
+/// gtest_skip!("expected at least {}, got {}", min_version, version);
+/// ```
+#[macro_export]
+macro_rules! gtest_skip {
+    () => {{
+        $crate::__private::skip_at(::std::file!(), ::std::line!(), "");
+        return $crate::TestResult::passing_test_return_value();
+    }};
+    ($($arg:tt)+) => {{
+        $crate::__private::skip_at(::std::file!(), ::std::line!(), &::std::format!($($arg)+));
+        return $crate::TestResult::passing_test_return_value();
+    }};
+}
+
 // TODO(danakj): There's a bunch more useful macros to write, even ignoring
 // gmock:
 // - EXPECT_NONFATAL_FAILURE

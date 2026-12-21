@@ -71,6 +71,29 @@ fn test() -> std::result::Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+#[gtest(RustGTestInteropTest, Skip)]
+#[allow(unreachable_code)]
+fn test() {
+    gtest_skip!();
+    expect_true!(false, "code after gtest_skip!() should not run");
+}
+
+#[gtest(RustGTestInteropTest, SkipWithMessage)]
+#[allow(unreachable_code)]
+fn test() {
+    gtest_skip!("skipping test with formatted arg {}", 42);
+    expect_true!(false, "code after gtest_skip!() should not run");
+}
+
+#[gtest(RustGTestInteropTest, SkipWithResultType)]
+fn test() -> std::io::Result<()> {
+    let maybe_value: Option<i32> = None;
+    let Some(_value) = maybe_value else {
+        gtest_skip!("skipping Result-returning test");
+    };
+    Err(std::io::Error::other("code after gtest_skip!() should not run"))
+}
+
 // This test intentionally fails due to returning Err, and displays the message
 // "uhoh."
 #[gtest(RustGTestInteropTest, DISABLED_WithError)]
