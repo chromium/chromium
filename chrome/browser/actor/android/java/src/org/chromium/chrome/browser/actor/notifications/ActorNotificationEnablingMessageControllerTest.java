@@ -430,9 +430,8 @@ public class ActorNotificationEnablingMessageControllerTest {
                 model.get(MessageBannerProperties.PRIMARY_BUTTON_TEXT));
         assertEquals(
                 R.drawable.ic_spark_blue_24dp, model.get(MessageBannerProperties.ICON_RESOURCE_ID));
-        assertEquals(
-                MessageBannerProperties.TINT_NONE,
-                model.get(MessageBannerProperties.ICON_TINT_COLOR));
+        // Left unset so the banner applies its default primary icon tint, like other messages.
+        assertFalse(model.getAllSetProperties().contains(MessageBannerProperties.ICON_TINT_COLOR));
 
         model.get(MessageBannerProperties.ON_FULLY_VISIBLE).onResult(false);
         assertEquals(

@@ -246,9 +246,6 @@ public class ActorNotificationEnablingMessageController implements Destroyable {
                         .with(
                                 MessageBannerProperties.ICON_RESOURCE_ID,
                                 R.drawable.ic_spark_blue_24dp)
-                        .with(
-                                MessageBannerProperties.ICON_TINT_COLOR,
-                                MessageBannerProperties.TINT_NONE)
                         .with(MessageBannerProperties.ON_PRIMARY_ACTION, this::onPrimaryAction)
                         .build();
         model.set(
