@@ -8,6 +8,7 @@
 
 import type {ActionTarget, Coordinate} from '//ios/chrome/browser/intelligence/actor/tools/model/resources/actor_tool_utils.js';
 import {getElementFromPoint, isCoordinateTarget, isNodeIdTarget} from '//ios/chrome/browser/intelligence/actor/tools/model/resources/actor_tool_utils.js';
+import {safeFlatParentElement} from '//ios/chrome/browser/intelligence/actor/tools/model/resources/safe_dom_utils.js';
 import {getNodeById} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/dom_node_ids.js';
 import {CrWebApi, gCrWeb} from '//ios/web/public/js_messaging/resources/gcrweb.js';
 
@@ -66,6 +67,7 @@ function dispatchClickEvents(
   const touchEventInit: TouchEventInit = {
     bubbles: true,
     cancelable: true,
+    composed: true,
     view: elementWindow,
     touches: [touch],
     targetTouches: [touch],
@@ -97,6 +99,7 @@ function dispatchClickEvents(
       const mouseEventInit: MouseEventInit = {
         bubbles: true,
         cancelable: true,
+        composed: true,
         view: elementWindow,
         detail: detail,
         clientX: clientX,
@@ -130,6 +133,7 @@ function dispatchClickEvents(
       const dblClickInit: MouseEventInit = {
         bubbles: true,
         cancelable: true,
+        composed: true,
         view: elementWindow,
         detail: 2,
         clientX: clientX,
@@ -194,12 +198,13 @@ function clickByNodeId(nodeId: number, clickType: number, clickCount: number):
     };
   }
 
-  let element: Element;
+  let element: Element|null = null;
   if (node.nodeType === Node.ELEMENT_NODE) {
     element = node as Element;
-  } else if (node.nodeType === Node.TEXT_NODE && node.parentElement) {
-    element = node.parentElement;
-  } else {
+  } else if (node.nodeType === Node.TEXT_NODE) {
+    element = safeFlatParentElement(node);
+  }
+  if (!element) {
     return {
       resultCode: ClickToolResultCode.INVALID_DOM_NODE_ID,
       message: `Node with id ${nodeId} is not clickable.`,

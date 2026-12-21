@@ -96,12 +96,13 @@ function simulateEventsAndCommitValue(
   let inputDispatched = false;
   if (element.dispatchEvent(new KeyboardEvent('keydown', keyEventInit)) &&
       element.dispatchEvent(new KeyboardEvent('keypress', keyEventInit)) &&
-      element.dispatchEvent(
-          new InputEvent('beforeinput', {bubbles: true, cancelable: true}))) {
+      element.dispatchEvent(new InputEvent(
+          'beforeinput', {bubbles: true, cancelable: true, composed: true}))) {
     if (newValue !== null) {
       commitValue(element, newValue);
     }
-    element.dispatchEvent(new InputEvent('input', {bubbles: true}));
+    element.dispatchEvent(
+        new InputEvent('input', {bubbles: true, composed: true}));
     inputDispatched = true;
   }
   element.dispatchEvent(new KeyboardEvent('keyup', keyEventInit));
@@ -156,7 +157,8 @@ function resolveLeafEditableElement(element: HTMLElement): HTMLElement|null {
     // Fail if unwrapping is ambiguous (multiple children, or sibling text
     // alongside a child element that would be clobbered by `innerText`).
     if (nonBrChildren.length > 1 || hasDirectNonWhitespaceText(current) ||
-        !(nonBrChildren[0] instanceof HTMLElement)) {
+        !(nonBrChildren[0] instanceof HTMLElement) ||
+        nonBrChildren[0] instanceof HTMLSlotElement) {
       return null;
     }
     current = nonBrChildren[0];
@@ -209,6 +211,7 @@ function dispatchEnterAndSubmitForm(leafElement: HTMLElement): void {
       leafElement, {
         bubbles: true,
         cancelable: true,
+        composed: true,
         key: 'Enter',
         code: 'Enter',
         keyCode: 13,
@@ -297,7 +300,7 @@ function updateElementAndDispatchTypeEvents(
   const fieldRendererId = Number.isFinite(parsedId) ? parsedId : undefined;
 
   simulateEventsAndCommitValue(
-      leafElement, {bubbles: true, cancelable: true}, newText);
+      leafElement, {bubbles: true, cancelable: true, composed: true}, newText);
 
   return {
     resultCode: TypeToolResultCode.OK,

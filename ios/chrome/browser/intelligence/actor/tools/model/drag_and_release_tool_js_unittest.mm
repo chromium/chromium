@@ -790,4 +790,186 @@ INSTANTIATE_TEST_SUITE_P(
       return from_str + "_" + to_str;
     });
 
+// Verifies that `result` is non-nil and carries `DragAndReleaseToolResultCode`
+// equal to `expected_code`.
+void AssertDragResultCode(NSDictionary* result,
+                          DragAndReleaseToolResultCode expected_code) {
+  ASSERT_NE(result, nil);
+  NSNumber* result_code =
+      base::apple::ObjCCast<NSNumber>(result[@"resultCode"]);
+  ASSERT_NE(result_code, nil);
+  EXPECT_EQ(result_code.intValue, static_cast<int>(expected_code));
+}
+
+// Tests that coordinate drags pierce open shadow roots for initial and
+// intermediate hit-testing, emit `composed: true` for mouse, drag, touch, and
+// range `input` events, and keep range `change` non-composed.
+TEST_F(DragAndReleaseToolJavaScriptTest,
+       DragByCoordinate_OpenShadowDom_PiercesAndPropagatesComposedEvents) {
+  ASSERT_TRUE(
+      LoadUrl(test_server_.GetURL("/actor/shadow_dom.html?section=drag")));
+  NSDictionary* points = base::apple::ObjCCast<NSDictionary>(
+      web::test::ExecuteJavaScript(web_view(), @R"(
+        (() => {
+          const sourceHost = document.getElementById('drag-source-host');
+          const destinationHost =
+              document.getElementById('drag-destination-host');
+          const touchHost = document.getElementById('touch-drag-host');
+          const rangeHost = document.getElementById('range-drag-host');
+          const rangeInput = rangeHost.shadowRoot.firstElementChild;
+          const dragEvents = [
+            'mousedown', 'mousemove', 'mouseup', 'dragstart', 'drag',
+            'dragenter', 'dragover', 'drop', 'dragend'
+          ];
+          window.hostDrag = [];
+          window.destinationInner = [];
+          window.hostTouch = [];
+          window.hostRange = [];
+          window.rangeChanges = [];
+          window.recordEvents(sourceHost, dragEvents, window.hostDrag);
+          window.recordEvents(destinationHost, dragEvents, window.hostDrag);
+          window.recordEvents(destinationHost.shadowRoot.firstElementChild,
+                              ['dragover', 'drop'], window.destinationInner);
+          window.recordEvents(
+              touchHost, ['touchstart', 'touchmove', 'touchend'],
+              window.hostTouch);
+          window.recordEvents(rangeHost, ['input', 'change'], window.hostRange);
+          window.recordEvents(rangeInput, ['change'], window.rangeChanges);
+          const rangeRect = rangeHost.getBoundingClientRect();
+          return {
+            source: window.centerOf(sourceHost),
+            destination: window.centerOf(destinationHost),
+            touch: window.centerOf(touchHost),
+            rangeLeft: Math.round(rangeRect.left),
+            rangeY: Math.round(rangeRect.top + rangeRect.height / 2),
+          };
+        })();
+      )"));
+  ASSERT_NE(points, nil);
+  NSDictionary* source = base::apple::ObjCCast<NSDictionary>(points[@"source"]);
+  NSDictionary* destination =
+      base::apple::ObjCCast<NSDictionary>(points[@"destination"]);
+  NSDictionary* touch = base::apple::ObjCCast<NSDictionary>(points[@"touch"]);
+  ASSERT_NE(source, nil);
+  ASSERT_NE(destination, nil);
+  ASSERT_NE(touch, nil);
+
+  const int dips = static_cast<int>(Coordinate::PIXEL_TYPE_DIPS);
+  AssertDragResultCode(
+      DragAndReleaseByCoordinates(
+          base::apple::ObjCCast<NSNumber>(source[@"x"]).doubleValue,
+          base::apple::ObjCCast<NSNumber>(source[@"y"]).doubleValue, dips,
+          base::apple::ObjCCast<NSNumber>(destination[@"x"]).doubleValue,
+          base::apple::ObjCCast<NSNumber>(destination[@"y"]).doubleValue, dips),
+      DragAndReleaseToolResultCode::kOk);
+  std::string destination_log = base::SysNSStringToUTF8(
+      base::apple::ObjCCast<NSString>(web::test::ExecuteJavaScript(
+          web_view(), @"window.destinationInner.join(',');")));
+  EXPECT_THAT(destination_log, testing::HasSubstr("dragover:true"));
+  EXPECT_THAT(destination_log, testing::HasSubstr("drop:true"));
+  std::string host_drag = base::SysNSStringToUTF8(
+      base::apple::ObjCCast<NSString>(web::test::ExecuteJavaScript(
+          web_view(), @"window.hostDrag.join(',');")));
+  EXPECT_THAT(host_drag, testing::HasSubstr("dragstart:true"));
+  EXPECT_THAT(host_drag, testing::HasSubstr("dragover:true"));
+  EXPECT_THAT(host_drag, testing::HasSubstr("drop:true"));
+  EXPECT_THAT(host_drag, testing::HasSubstr("mouseup:true"));
+  EXPECT_THAT(host_drag, testing::HasSubstr("dragend:true"));
+  EXPECT_THAT(host_drag, testing::Not(testing::HasSubstr(":false")));
+
+  const double touch_x =
+      base::apple::ObjCCast<NSNumber>(touch[@"x"]).doubleValue;
+  const double touch_y =
+      base::apple::ObjCCast<NSNumber>(touch[@"y"]).doubleValue;
+  AssertDragResultCode(DragAndReleaseByCoordinates(touch_x, touch_y, dips,
+                                                   touch_x + 40, touch_y, dips),
+                       DragAndReleaseToolResultCode::kOk);
+  std::string host_touch = base::SysNSStringToUTF8(
+      base::apple::ObjCCast<NSString>(web::test::ExecuteJavaScript(
+          web_view(), @"window.hostTouch.join(',');")));
+  EXPECT_THAT(host_touch, testing::HasSubstr("touchstart:true"));
+  EXPECT_THAT(host_touch, testing::HasSubstr("touchmove:true"));
+  EXPECT_THAT(host_touch, testing::HasSubstr("touchend:true"));
+
+  const double range_left =
+      base::apple::ObjCCast<NSNumber>(points[@"rangeLeft"]).doubleValue;
+  const double range_y =
+      base::apple::ObjCCast<NSNumber>(points[@"rangeY"]).doubleValue;
+  AssertDragResultCode(
+      DragAndReleaseByCoordinates(range_left + 5, range_y, dips,
+                                  range_left + 100, range_y, dips),
+      DragAndReleaseToolResultCode::kOk);
+  EXPECT_EQ(base::SysNSStringToUTF8(
+                base::apple::ObjCCast<NSString>(web::test::ExecuteJavaScript(
+                    web_view(),
+                    @"document.getElementById('range-drag-host').shadowRoot"
+                    @".firstElementChild.value;"))),
+            "50");
+  EXPECT_EQ(base::SysNSStringToUTF8(
+                base::apple::ObjCCast<NSString>(web::test::ExecuteJavaScript(
+                    web_view(), @"window.hostRange.join(',');"))),
+            "input:true");
+  EXPECT_EQ(base::SysNSStringToUTF8(
+                base::apple::ObjCCast<NSString>(web::test::ExecuteJavaScript(
+                    web_view(), @"window.rangeChanges.join(',');"))),
+            "change:false");
+}
+
+// Tests that dragging a child inside a `draggable="true"` shadow host keeps
+// HTML5 drag dispatch unless the child sets `draggable="false"`.
+TEST_F(DragAndReleaseToolJavaScriptTest,
+       DragByCoordinate_DraggableShadowHost_PreservesHtml5Drag) {
+  ASSERT_TRUE(
+      LoadUrl(test_server_.GetURL("/actor/shadow_dom.html?section=drag")));
+  NSDictionary* card_rect = base::apple::ObjCCast<NSDictionary>(
+      web::test::ExecuteJavaScript(web_view(), @R"(
+        (() => {
+          const card = document.getElementById('drag-card');
+          card.addEventListener(
+              'dragstart', () => window.eventLog.push('drag'));
+          card.addEventListener(
+              'touchstart', () => window.eventLog.push('touch'));
+          const rect = card.getBoundingClientRect();
+          return {left: Math.round(rect.left), top: Math.round(rect.top)};
+        })();
+      )"));
+  ASSERT_NE(card_rect, nil);
+  const double left =
+      base::apple::ObjCCast<NSNumber>(card_rect[@"left"]).doubleValue;
+  const double y =
+      base::apple::ObjCCast<NSNumber>(card_rect[@"top"]).doubleValue + 30;
+  const int dips = static_cast<int>(Coordinate::PIXEL_TYPE_DIPS);
+
+  AssertDragResultCode(
+      DragAndReleaseByCoordinates(left + 20, y, dips, left + 200, y, dips),
+      DragAndReleaseToolResultCode::kOk);
+  AssertDragResultCode(
+      DragAndReleaseByCoordinates(left + 80, y, dips, left + 200, y, dips),
+      DragAndReleaseToolResultCode::kOk);
+
+  EXPECT_EQ(base::SysNSStringToUTF8(
+                base::apple::ObjCCast<NSString>(web::test::ExecuteJavaScript(
+                    web_view(), @"window.eventLog.join(',');"))),
+            "drag,touch");
+}
+
+// Tests that dragging a direct `Text` child of an open `ShadowRoot` by node ID
+// resolves to the shadow host.
+TEST_F(DragAndReleaseToolJavaScriptTest,
+       DragByNodeId_DirectShadowTextChild_ResolvesHost) {
+  ASSERT_TRUE(LoadUrl(
+      test_server_.GetURL("/actor/shadow_dom.html?section=click-text-nodes")));
+  NSNumber* node_id = base::apple::ObjCCast<NSNumber>(
+      web::test::ExecuteJavaScript(web_view(), @R"(
+        __gCrWeb.getRegisteredApi('dom_node_ids_test')
+            .getFunction('getOrCreateNodeId')(
+                document.getElementById('direct-text-host')
+                    .shadowRoot.firstChild);
+      )"));
+  ASSERT_NE(node_id, nil);
+  AssertDragResultCode(
+      DragAndReleaseByNodeIds(node_id.intValue, node_id.intValue),
+      DragAndReleaseToolResultCode::kOk);
+}
+
 }  // namespace

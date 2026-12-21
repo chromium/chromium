@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Actor Shadow DOM Test Fixture</title>
+  <style>
+    body { margin: 0; padding: 0; }
+    body:not(.single-section) section {
+      padding: 8px;
+      border-bottom: 1px solid #ddd;
+    }
+    body:not(.single-section) section::before {
+      content: attr(id);
+      display: block;
+      font: 12px monospace;
+      color: #555;
+      margin-bottom: 4px;
+    }
+    .box { display: block; margin: 10px; }
+    .tall { height: 300px; }
+    .row { display: flex; gap: 20px; padding: 10px; }
+    #clobber-form,
+    #iframe-host,
+    #drag-source-host,
+    #drag-destination-host,
+    #touch-drag-host,
+    #drag-card,
+    #direct-scroll-host,
+    #slotted-scroll-host {
+      background: #f0f4f8;
+      outline: 1px solid #8899aa;
+    }
+  </style>
+</head>
+<body>
+  <section id="click-nested">
+    <div id="outer-host" class="box" style="width: 100px; height: 40px;"><template shadowrootmode="open"><div style="width: 100%; height: 100%;"><template shadowrootmode="open"><button style="width: 100%; height: 100%;"></button></template></div></template></div>
+  </section>
+
+  <section id="click-closed-clobber">
+    <div class="row">
+      <div id="closed-host" style="width: 60px; height: 30px;"></div>
+      <form id="clobber-form" style="width: 60px; height: 30px;">
+        <input name="shadowRoot" style="width: 10px; height: 10px;">
+      </form>
+    </div>
+  </section>
+
+  <section id="click-slotted">
+    <div id="slot-host" class="box" style="width: 100px; height: 40px;"><template shadowrootmode="open"><button style="width: 100%; height: 100%;"><slot></slot></button></template><span id="slotted-span">Go</span></div>
+    <div id="bare-host" class="box" style="width: 120px; height: 40px; font: 16px/40px sans-serif;"><template shadowrootmode="open"><button style="width: 100%; height: 100%; padding: 0; border: 0;"><slot></slot></button></template>Submit</div>
+    <div id="clip-host" class="box" style="width: 200px; height: 40px; background: white; font: 16px/40px sans-serif;"><template shadowrootmode="open"><div style="width: 20px; height: 40px; overflow: hidden;"><button style="white-space: nowrap; width: 180px; height: 40px; padding: 0; border: 0;"><slot></slot></button></div></template>VeryLongClippedText</div>
+  </section>
+
+  <section id="click-text-nodes">
+    <div id="direct-text-host" class="box" style="width: 40px; height: 20px;"><template shadowrootmode="open">Hi</template></div>
+    <div id="fallback-text-host" class="box" style="width: 80px; height: 30px;"><template shadowrootmode="open"><button style="width: 100%; height: 100%;"><slot>Default</slot></button></template></div>
+    <div id="bare-node-host" class="box"><template shadowrootmode="open"><button><slot></slot></button></template>Tap</div>
+    <div id="unslotted-host" class="box"><template shadowrootmode="open"><div></div></template>Hidden</div>
+  </section>
+
+  <section id="iframe">
+    <div id="iframe-host" class="box" style="width: 120px; height: 120px;"><template shadowrootmode="open"><iframe src="about:blank" style="width: 100%; height: 100%; border: 0;"></iframe></template></div>
+  </section>
+
+  <section id="type">
+    <div id="type-host" class="box" style="width: 200px; height: 40px;"><template shadowrootmode="open"><input type="text" style="width: 100%; height: 100%; box-sizing: border-box;"></template></div>
+    <div id="slot-editable-host"><template shadowrootmode="open"><div contenteditable="true"><slot>fallback</slot></div></template></div>
+    <div id="contenteditable-host" contenteditable="true">light<template shadowrootmode="open">shadow</template></div>
+  </section>
+
+  <section id="drag">
+    <div class="row">
+      <div id="drag-source-host" style="width: 60px; height: 60px;"><template shadowrootmode="open"><div draggable="true" style="width: 100%; height: 100%;"></div></template></div>
+      <div id="drag-destination-host" style="width: 60px; height: 60px;"><template shadowrootmode="open"><div style="width: 100%; height: 100%;"></div></template></div>
+    </div>
+    <div id="touch-drag-host" class="box" style="width: 60px; height: 60px;"><template shadowrootmode="open"><div style="width: 100%; height: 100%;"></div></template></div>
+    <div id="range-drag-host" class="box" style="width: 200px; height: 40px;"><template shadowrootmode="open"><input type="range" min="0" max="100" value="0" style="width: 100%; height: 100%; margin: 0;"></template></div>
+    <div id="drag-card" class="box" draggable="true" style="width: 120px; height: 60px;"><template shadowrootmode="open"><div style="display: flex; width: 100%; height: 100%;"><div style="width: 60px; height: 60px;"></div><div draggable="false" style="width: 60px; height: 60px;"></div></div></template></div>
+  </section>
+
+  <section id="scroll">
+    <div class="row">
+      <div id="direct-scroll-host" style="width: 100px; height: 100px;"><template shadowrootmode="open"><div style="width: 100px; height: 100px; overflow: auto;"><div style="height: 300px;"></div></div></template></div>
+      <div id="slotted-scroll-host" style="width: 100px; height: 100px;"><template shadowrootmode="open"><div style="width: 100px; height: 100px; overflow: auto;"><slot></slot></div></template><div class="tall"></div></div>
+    </div>
+  </section>
+
+  <script>
+    window.eventLog = [];
+    window.recordEvents = (element, types, targetLog = window.eventLog) => {
+      for (const type of types) {
+        element.addEventListener(
+            type, (e) => targetLog.push(`${e.type}:${e.composed}`));
+      }
+    };
+    window.centerOf = (node) => {
+      const rect = node.nodeType === Node.TEXT_NODE ?
+          (() => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            return range.getBoundingClientRect();
+          })() :
+          node.getBoundingClientRect();
+      return {
+        x: Math.round(rect.left + rect.width / 2),
+        y: Math.round(rect.top + rect.height / 2),
+      };
+    };
+    const closedHost = document.getElementById('closed-host');
+    const closedRoot = closedHost.attachShadow({mode: 'closed'});
+    const hiddenButton = document.createElement('button');
+    hiddenButton.style.cssText = 'width: 100%; height: 100%;';
+    hiddenButton.textContent = 'Closed';
+    closedHost.addEventListener(
+        'click', () => window.eventLog.push('closed-host'));
+    hiddenButton.addEventListener(
+        'click', () => window.eventLog.push('closed-inner'));
+    closedRoot.appendChild(hiddenButton);
+
+    window.showSection = (sectionId) => {
+      document.body.classList.add('single-section');
+      for (const section of document.querySelectorAll('section')) {
+        section.hidden = section.id !== sectionId;
+      }
+      if (sectionId === 'click-closed-clobber' && !window.clobberInitialized) {
+        window.clobberInitialized = true;
+        // Appended only for this section so `document.elementFromPoint` stays
+        // unclobbered in other sections and when browsing the full page.
+        const clobberImage = document.createElement('img');
+        clobberImage.name = 'elementFromPoint';
+        document.getElementById('click-closed-clobber')
+            .appendChild(clobberImage);
+      }
+    };
+    const requestedSection = new URLSearchParams(location.search).get('section');
+    if (requestedSection) {
+      window.showSection(requestedSection);
+    }
+  </script>
+</body>
+</html>

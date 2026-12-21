@@ -528,4 +528,59 @@ TEST_F(ScrollToolJavaScriptTest,
       }));
 }
 
+// Tests that coordinate scrolling finds scrollable containers inside an open
+// shadow root for both direct shadow children and slotted light-DOM content.
+TEST_F(ScrollToolJavaScriptTest,
+       ScrollByCoordinate_OpenShadowDomAndSlottedScroller) {
+  base::FilePath test_data_dir;
+  ASSERT_TRUE(
+      base::PathService::Get(base::DIR_SRC_TEST_DATA_ROOT, &test_data_dir));
+  std::string html;
+  ASSERT_TRUE(base::ReadFileToString(
+      test_data_dir.Append(
+          FILE_PATH_LITERAL("components/test/data/actor/shadow_dom.html")),
+      &html));
+  ASSERT_TRUE(LoadHtml(base::SysUTF8ToNSString(html)));
+  (void)web::test::ExecuteJavaScript(web_view(),
+                                     @"window.showSection('scroll');");
+
+  const ScrollActionFields scroll_down{static_cast<int>(ScrollAction::DOWN),
+                                       40.0};
+  const int dips = static_cast<int>(Coordinate::PIXEL_TYPE_DIPS);
+  for (NSString* host_id in
+       @[ @"direct-scroll-host", @"slotted-scroll-host" ]) {
+    NSString* scroll_top_script =
+        [NSString stringWithFormat:@"document.getElementById('%@').shadowRoot"
+                                   @".firstElementChild.scrollTop;",
+                                   host_id];
+    NSNumber* initial_scroll_top = base::apple::ObjCCast<NSNumber>(
+        web::test::ExecuteJavaScript(web_view(), scroll_top_script));
+    ASSERT_NE(initial_scroll_top, nil);
+    ASSERT_EQ(initial_scroll_top.intValue, 0);
+
+    NSString* center_script = [NSString
+        stringWithFormat:@"window.centerOf(document.getElementById('%@'));",
+                         host_id];
+    NSDictionary* center = base::apple::ObjCCast<NSDictionary>(
+        web::test::ExecuteJavaScript(web_view(), center_script));
+    ASSERT_NE(center, nil);
+
+    NSDictionary* result = ScrollByCoordinate(
+        base::apple::ObjCCast<NSNumber>(center[@"x"]).intValue,
+        base::apple::ObjCCast<NSNumber>(center[@"y"]).intValue, dips,
+        scroll_down);
+    ASSERT_NE(result, nil);
+    NSNumber* result_code =
+        base::apple::ObjCCast<NSNumber>(result[@"resultCode"]);
+    ASSERT_NE(result_code, nil);
+    ASSERT_EQ(result_code.intValue,
+              static_cast<int>(ScrollToolResultCode::kOk));
+
+    NSNumber* updated_scroll_top = base::apple::ObjCCast<NSNumber>(
+        web::test::ExecuteJavaScript(web_view(), scroll_top_script));
+    ASSERT_NE(updated_scroll_top, nil);
+    EXPECT_EQ(updated_scroll_top.intValue, 40);
+  }
+}
+
 }  // namespace actor

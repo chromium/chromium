@@ -16,8 +16,18 @@ const parentNodeGetter =
     Object.getOwnPropertyDescriptor(Node.prototype, 'parentNode')?.get;
 const isConnectedGetter =
     Object.getOwnPropertyDescriptor(Node.prototype, 'isConnected')?.get;
+const childNodesGetter =
+    Object.getOwnPropertyDescriptor(Node.prototype, 'childNodes')?.get;
+const shadowRootGetter =
+    Object.getOwnPropertyDescriptor(Element.prototype, 'shadowRoot')?.get;
+const elementAssignedSlotGetter =
+    Object.getOwnPropertyDescriptor(Element.prototype, 'assignedSlot')?.get;
+const textAssignedSlotGetter =
+    Object.getOwnPropertyDescriptor(Text.prototype, 'assignedSlot')?.get;
 const tagNameGetter =
     Object.getOwnPropertyDescriptor(Element.prototype, 'tagName')?.get;
+const getRootNodeMethod = Node.prototype.getRootNode;
+const documentElementFromPointMethod = Document.prototype.elementFromPoint;
 const hasAttributeMethod = Element.prototype.hasAttribute;
 const getAttributeMethod = Element.prototype.getAttribute;
 
@@ -47,6 +57,105 @@ export function safeParentElement(node: Node): Element|null {
  */
 export function safeParentNode(node: Node): Node|null {
   return parentNodeGetter ? parentNodeGetter.call(node) : node.parentNode;
+}
+
+/**
+ * Returns `node`'s open `ShadowRoot`, or null if absent or not in open mode.
+ * Checking `mode === 'open'` ignores both closed author shadow roots and
+ * browser-internal user-agent shadow roots (such as the inner DOM of `<input>`,
+ * `<textarea>`, or `<video>`) if a `WKContentWorld` is configured to expose
+ * non-open shadow roots.
+ */
+export function safeOpenShadowRoot(node: Node|null): ShadowRoot|null {
+  if (!node || safeNodeType(node) !== Node.ELEMENT_NODE) {
+    return null;
+  }
+  const shadowRoot = shadowRootGetter ? shadowRootGetter.call(node) :
+                                        (node as Element).shadowRoot;
+  return shadowRoot instanceof ShadowRoot && shadowRoot.mode === 'open' ?
+      shadowRoot :
+      null;
+}
+
+/**
+ * Returns the `assignedSlot` of an `Element` or `Text` node using the
+ * corresponding `Slottable` prototype getter, or null.
+ */
+export function safeAssignedSlot(node: Node): HTMLSlotElement|null {
+  const type = safeNodeType(node);
+  if (type === Node.ELEMENT_NODE) {
+    return elementAssignedSlotGetter ? elementAssignedSlotGetter.call(node) :
+                                       (node as Element).assignedSlot;
+  }
+  if (type === Node.TEXT_NODE) {
+    return textAssignedSlotGetter ? textAssignedSlotGetter.call(node) :
+                                    (node as Text).assignedSlot;
+  }
+  return null;
+}
+
+/**
+ * Returns the `childNodes` of a `Node` using the prototype getter.
+ */
+export function safeChildNodes(node: Node): NodeListOf<ChildNode> {
+  return childNodesGetter ? childNodesGetter.call(node) : node.childNodes;
+}
+
+/**
+ * Invokes `Node.prototype.getRootNode` safely on `node`.
+ */
+export function safeGetRootNode(node: Node): Node {
+  return getRootNodeMethod.call(node);
+}
+
+/**
+ * Invokes `Document.prototype.elementFromPoint` safely on `doc` to guard
+ * against DOM clobbering (for example, `<img name="elementFromPoint">`).
+ */
+export function safeElementFromPoint(
+    doc: Document, clientX: number, clientY: number): Element|null {
+  return documentElementFromPointMethod.call(doc, clientX, clientY);
+}
+
+/**
+ * Returns `node`'s parent in the composed (rendered) tree across open shadow
+ * boundaries, rather than the raw DOM tree: slotted children jump to their
+ * `<slot>`, and a `ShadowRoot` jumps to its host. Returns null for a direct
+ * light-DOM child of an open shadow host that has no matching `<slot>` (and is
+ * therefore not rendered).
+ */
+export function safeFlatParent(node: Node): Node|null {
+  if (node instanceof ShadowRoot) {
+    return node.host;
+  }
+  const slot = safeAssignedSlot(node);
+  if (slot) {
+    return slot;
+  }
+  const parent = safeParentNode(node);
+  const type = safeNodeType(node);
+  if (parent && (type === Node.ELEMENT_NODE || type === Node.TEXT_NODE) &&
+      safeOpenShadowRoot(parent)) {
+    return null;
+  }
+  return parent;
+}
+
+/**
+ * Returns the nearest non-`<slot>` `Element` ancestor of `node` in the flat
+ * tree. Skipping `<slot>` avoids 0x0 `display: contents` bounds for slotted
+ * and fallback text nodes.
+ */
+export function safeFlatParentElement(node: Node): Element|null {
+  let current = safeFlatParent(node);
+  while (current) {
+    if (safeNodeType(current) === Node.ELEMENT_NODE &&
+        !(current instanceof HTMLSlotElement)) {
+      return current as Element;
+    }
+    current = safeFlatParent(current);
+  }
+  return null;
 }
 
 /**

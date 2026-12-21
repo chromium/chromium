@@ -91,4 +91,33 @@ TEST_F(ActionTargetJavaScriptTest, InvalidCoordinates_Fails) {
       containsString:@"No element found at the target coordinates."]);
 }
 
+// Tests that `resolveTargetIframe` pierces an open shadow root to detect an
+// enclosed `<iframe>`.
+TEST_F(ActionTargetJavaScriptTest,
+       TargetOnIframeInOpenShadowDom_ReturnsChildFrameInfo) {
+  ASSERT_TRUE(LoadUrl(test_server_.GetURL("/shadow_dom.html?section=iframe")));
+  NSDictionary* center =
+      base::apple::ObjCCast<NSDictionary>(web::test::ExecuteJavaScript(
+          web_view(),
+          @"window.centerOf(document.getElementById('iframe-host'));"));
+  ASSERT_NE(center, nil);
+
+  NSDictionary* result =
+      GetTargetFrame(base::apple::ObjCCast<NSNumber>(center[@"x"]).intValue,
+                     base::apple::ObjCCast<NSNumber>(center[@"y"]).intValue,
+                     /*pixelType=*/1);
+  ASSERT_NE(result, nil);
+  NSNumber* result_code =
+      base::apple::ObjCCast<NSNumber>(result[@"resultCode"]);
+  ASSERT_NE(result_code, nil);
+  EXPECT_EQ(result_code.intValue,
+            static_cast<int>(actor::ActionTargetResultCode::kOk));
+  NSDictionary* child_frame =
+      base::apple::ObjCCast<NSDictionary>(result[@"childFrame"]);
+  ASSERT_NE(child_frame, nil);
+  EXPECT_NE(child_frame[@"remoteFrameToken"], nil);
+  EXPECT_NE(child_frame[@"frameX"], nil);
+  EXPECT_NE(child_frame[@"frameY"], nil);
+}
+
 }  // namespace

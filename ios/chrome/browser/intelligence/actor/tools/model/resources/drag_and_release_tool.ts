@@ -10,8 +10,8 @@
  */
 
 import type {ActionTarget, Coordinate} from '//ios/chrome/browser/intelligence/actor/tools/model/resources/actor_tool_utils.js';
-import {getElementFromPoint, isCoordinateTarget, isDisabled, isNodeIdTarget} from '//ios/chrome/browser/intelligence/actor/tools/model/resources/actor_tool_utils.js';
-import {areElementsConnected, safeIsDraggable, safeNodeType, safeParentElement} from '//ios/chrome/browser/intelligence/actor/tools/model/resources/safe_dom_utils.js';
+import {deepElementFromPoint, getElementFromPoint, isCoordinateTarget, isDisabled, isNodeIdTarget} from '//ios/chrome/browser/intelligence/actor/tools/model/resources/actor_tool_utils.js';
+import {areElementsConnected, safeFlatParentElement, safeGetAttribute, safeIsDraggable, safeNodeType} from '//ios/chrome/browser/intelligence/actor/tools/model/resources/safe_dom_utils.js';
 import {getNodeById} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/dom_node_ids.js';
 import {CrWebApi, gCrWeb} from '//ios/web/public/js_messaging/resources/gcrweb.js';
 
@@ -86,7 +86,7 @@ function resolveNodeTarget(
   if (nodeType === Node.ELEMENT_NODE) {
     element = node as Element;
   } else if (nodeType === Node.TEXT_NODE) {
-    element = safeParentElement(node);
+    element = safeFlatParentElement(node);
   }
 
   if (!element) {
@@ -192,6 +192,7 @@ function dispatchTouchEvent(
   element.dispatchEvent(new TouchEvent(type, {
     bubbles: true,
     cancelable: true,
+    composed: true,
     view: window,
     touches,
     targetTouches,
@@ -228,6 +229,7 @@ function createDragEvent(
   return new DragEvent(type, {
     bubbles: true,
     cancelable: true,
+    composed: true,
     view: window,
     dataTransfer,
     clientX,
@@ -256,6 +258,7 @@ function dispatchDragStart(
     fromElement.dispatchEvent(new MouseEvent('mousemove', {
       bubbles: true,
       cancelable: true,
+      composed: true,
       view: window,
       clientX: fromX,
       clientY: fromY,
@@ -264,6 +267,7 @@ function dispatchDragStart(
     fromElement.dispatchEvent(new MouseEvent('mousedown', {
       bubbles: true,
       cancelable: true,
+      composed: true,
       view: window,
       clientX: fromX,
       clientY: fromY,
@@ -318,12 +322,13 @@ function dispatchIntermediateDrag(
     const currentY = fromY + deltaY * progress;
 
     if (draggable && dataTransfer) {
-      const currentElement = document.elementFromPoint(currentX, currentY) ||
+      const currentElement = deepElementFromPoint(currentX, currentY) ||
           (i === stepCount ? toElement : fromElement);
 
       currentElement.dispatchEvent(new MouseEvent('mousemove', {
         bubbles: true,
         cancelable: true,
+        composed: true,
         view: window,
         clientX: currentX,
         clientY: currentY,
@@ -378,6 +383,7 @@ function dispatchDragRelease(
     toElement.dispatchEvent(new MouseEvent('mouseup', {
       bubbles: true,
       cancelable: true,
+      composed: true,
       view: window,
       clientX: toX,
       clientY: toY,
@@ -432,8 +438,28 @@ function updateRangeSliderValueIfNeeded(
   newValue = Math.max(min, Math.min(max, newValue));
 
   fromElement.value = String(newValue);
-  fromElement.dispatchEvent(new Event('input', {bubbles: true}));
+  fromElement.dispatchEvent(
+      new Event('input', {bubbles: true, composed: true}));
   fromElement.dispatchEvent(new Event('change', {bubbles: true}));
+}
+
+/**
+ * Returns whether `element` or a flat-tree ancestor is draggable, stopping at
+ * an explicit `draggable="false"` attribute so dragging inside a draggable
+ * shadow host still triggers HTML5 drag events.
+ */
+function isDraggableTarget(element: Element): boolean {
+  let current: Element|null = element;
+  while (current) {
+    if (safeGetAttribute(current, 'draggable') === 'false') {
+      return false;
+    }
+    if (safeIsDraggable(current)) {
+      return true;
+    }
+    current = safeFlatParentElement(current);
+  }
+  return false;
 }
 
 /**
@@ -454,7 +480,7 @@ function dispatchDragAndReleaseEvents(
   const {element: fromElement, clientX: fromX, clientY: fromY} = fromTarget;
   const {element: toElement, clientX: toX, clientY: toY} = toTarget;
 
-  const draggable = safeIsDraggable(fromElement);
+  const draggable = isDraggableTarget(fromElement);
   const dataTransfer = draggable ? createDataTransfer() : null;
 
   const suppressionResult = {

@@ -244,6 +244,40 @@ void AssertKeyboardStaysHidden() {
   [ChromeEarlGrey waitForWebStateContainingText:"Clicked"];
 }
 
+// Tests that `ClickTool` clicks a button inside an open shadow root by
+// coordinates and propagates the composed click event to the host element.
+- (void)testClickTool_clicksInOpenShadowDOMByCoordinates {
+  const std::string shadowHTML = R"(
+      <div id='host' style='display:inline-block;width:120px;height:48px;'
+           onclick='window.hostClicked = true;'>
+        <template shadowrootmode='open'>
+          <button style='width:100%;height:100%;'
+                  onclick='window.innerClicked = true;'>Click Me</button>
+        </template>
+      </div>
+  )";
+  [ChromeEarlGrey loadURL:[self URLForHTML:shadowHTML]];
+  [ChromeEarlGrey
+      waitForWebStateContainingElement:[ElementSelector
+                                           selectorWithCSSSelector:"#host"]];
+
+  optimization_guide::proto::Action action;
+  optimization_guide::proto::ClickAction* clickAction = action.mutable_click();
+  clickAction->set_tab_id([ChromeEarlGrey currentTabID].intValue);
+  clickAction->set_click_type(optimization_guide::proto::ClickAction::LEFT);
+  clickAction->set_click_count(optimization_guide::proto::ClickAction::SINGLE);
+
+  [self setCoordinatesOnTarget:clickAction->mutable_target()
+                  withSelector:"#host"];
+
+  GREYAssertNil([self executeAction:action], @"Action execution failed.");
+
+  base::Value result = [ChromeEarlGrey
+      evaluateJavaScript:@"Boolean(window.innerClicked && window.hostClicked)"];
+  GREYAssertTrue(result.GetIfBool().value_or(false),
+                 @"Expected click to reach both the shadow button and host.");
+}
+
 // Tests that the click tool successfully clicks an element using its DOM node
 // ID and frame token.
 - (void)testClickTool_clicksByIdentifiers {

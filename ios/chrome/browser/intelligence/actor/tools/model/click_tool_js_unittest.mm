@@ -483,4 +483,225 @@ TEST_F(
   ExecuteClickAndVerifyMouseEventLog(/*click_count=*/2, "");
 }
 
+// Verifies that `result` is non-nil and carries `expected_code` as its numeric
+// `resultCode` entry.
+void AssertClickResultCode(NSDictionary* result,
+                           actor::ClickToolResultCode expected_code) {
+  ASSERT_NE(result, nil);
+  NSNumber* result_code =
+      base::apple::ObjCCast<NSNumber>(result[@"resultCode"]);
+  ASSERT_NE(result_code, nil);
+  EXPECT_EQ(static_cast<actor::ClickToolResultCode>(result_code.intValue),
+            expected_code);
+}
+
+// Tests that coordinate clicks pierce nested open shadow roots and propagate
+// touch, mouse, `click`, and `dblclick` events to the outer host with
+// `composed: true`.
+TEST_F(ClickToolJavascriptTest,
+       ClickByCoordinate_NestedOpenShadowDom_PropagatesComposedEvents) {
+  ASSERT_TRUE(
+      LoadUrl(test_server_.GetURL("/shadow_dom.html?section=click-nested")));
+  (void)web::test::ExecuteJavaScript(web_view(), @R"(
+    (() => {
+      const outer = document.getElementById('outer-host');
+      const button = outer.shadowRoot.firstElementChild.shadowRoot
+                         .querySelector('button');
+      window.innerClickCount = 0;
+      button.addEventListener('click', () => window.innerClickCount++);
+      window.recordEvents(outer, [
+        'touchstart', 'touchend', 'mousemove', 'mousedown', 'mouseup', 'click',
+        'dblclick'
+      ]);
+    })();
+  )");
+
+  AssertClickResultCode(
+      ClickByCoordinate(GetElementCenterX(@"outer-host"),
+                        GetElementCenterY(@"outer-host"), /*clickType=*/1,
+                        /*clickCount=*/2, /*pixelType=*/1),
+      actor::ClickToolResultCode::kOk);
+
+  NSNumber* inner_click_count = base::apple::ObjCCast<NSNumber>(
+      web::test::ExecuteJavaScript(web_view(), @"window.innerClickCount;"));
+  ASSERT_NE(inner_click_count, nil);
+  EXPECT_EQ(inner_click_count.intValue, 2);
+
+  NSString* host_events = base::apple::ObjCCast<NSString>(
+      web::test::ExecuteJavaScript(web_view(), @"window.eventLog.join(',');"));
+  ASSERT_NE(host_events, nil);
+  EXPECT_EQ(base::SysNSStringToUTF8(host_events),
+            "touchstart:true,touchend:true,mousemove:true,mousedown:true,"
+            "mouseup:true,click:true,touchstart:true,touchend:true,"
+            "mousemove:true,mousedown:true,mouseup:true,click:true,"
+            "dblclick:true");
+}
+
+// Tests that hit-testing stops at a closed shadow host and ignores DOM
+// clobbering on `Element.shadowRoot` and `Document.elementFromPoint`.
+TEST_F(ClickToolJavascriptTest,
+       ClickByCoordinate_ClosedShadowAndDomClobbering_StopsSafely) {
+  ASSERT_TRUE(LoadUrl(
+      test_server_.GetURL("/shadow_dom.html?section=click-closed-clobber")));
+  (void)web::test::ExecuteJavaScript(web_view(), @R"(
+    (() => {
+      document.getElementById('clobber-form')
+          .addEventListener('click', () => window.eventLog.push('form'));
+    })();
+  )");
+
+  AssertClickResultCode(
+      ClickByCoordinate(GetElementCenterX(@"closed-host"),
+                        GetElementCenterY(@"closed-host"), /*clickType=*/1,
+                        /*clickCount=*/1, /*pixelType=*/1),
+      actor::ClickToolResultCode::kOk);
+
+  // Target the right side of the form so the click lands on the `<form>` itself
+  // rather than its 10x10 `<input name="shadowRoot">`.
+  NSDictionary* form_point = base::apple::ObjCCast<NSDictionary>(
+      web::test::ExecuteJavaScript(web_view(), @R"(
+        (() => {
+          const rect =
+              document.getElementById('clobber-form').getBoundingClientRect();
+          return {x: Math.round(rect.left + 45), y: Math.round(rect.top + 15)};
+        })();
+      )"));
+  ASSERT_NE(form_point, nil);
+  AssertClickResultCode(
+      ClickByCoordinate(
+          base::apple::ObjCCast<NSNumber>(form_point[@"x"]).intValue,
+          base::apple::ObjCCast<NSNumber>(form_point[@"y"]).intValue,
+          /*clickType=*/1, /*clickCount=*/1, /*pixelType=*/1),
+      actor::ClickToolResultCode::kOk);
+
+  NSString* event_log = base::apple::ObjCCast<NSString>(
+      web::test::ExecuteJavaScript(web_view(), @"window.eventLog.join(',');"));
+  ASSERT_NE(event_log, nil);
+  EXPECT_EQ(base::SysNSStringToUTF8(event_log), "closed-host,form");
+}
+
+// Tests that coordinate clicks hit slotted light-DOM elements and bare slotted
+// `Text` nodes inside wrapping shadow `<button>` elements, while ignoring
+// clipped bare slotted text.
+TEST_F(ClickToolJavascriptTest,
+       ClickByCoordinate_SlottedElementAndBareText_HitsWrappingShadowButton) {
+  ASSERT_TRUE(
+      LoadUrl(test_server_.GetURL("/shadow_dom.html?section=click-slotted")));
+  NSDictionary* points = base::apple::ObjCCast<NSDictionary>(
+      web::test::ExecuteJavaScript(web_view(), @R"(
+        (() => {
+          const add = (element, label) => element.addEventListener(
+              'click', () => window.eventLog.push(label));
+          const slotHost = document.getElementById('slot-host');
+          const bareHost = document.getElementById('bare-host');
+          const clipHost = document.getElementById('clip-host');
+          add(document.getElementById('slotted-span'), 'element-span');
+          add(slotHost.shadowRoot.querySelector('button'), 'element-button');
+          add(slotHost, 'element-host');
+          add(bareHost.shadowRoot.querySelector('button'), 'bare-button');
+          add(bareHost, 'bare-host');
+          add(clipHost.shadowRoot.querySelector('button'), 'clip-button');
+          add(clipHost, 'clip-host');
+          const clipRect = clipHost.getBoundingClientRect();
+          return {
+            bare: window.centerOf(bareHost.firstChild),
+            // 60px is past the 20px overflow clip but inside the unclipped text
+            // width, over `clipHost`'s background.
+            clip: {
+              x: Math.round(clipRect.left + 60),
+              y: Math.round(clipRect.top + 20),
+            },
+          };
+        })();
+      )"));
+  ASSERT_NE(points, nil);
+  NSDictionary* bare_point =
+      base::apple::ObjCCast<NSDictionary>(points[@"bare"]);
+  NSDictionary* clip_point =
+      base::apple::ObjCCast<NSDictionary>(points[@"clip"]);
+  ASSERT_NE(bare_point, nil);
+  ASSERT_NE(clip_point, nil);
+
+  AssertClickResultCode(
+      ClickByCoordinate(GetElementCenterX(@"slotted-span"),
+                        GetElementCenterY(@"slotted-span"), /*clickType=*/1,
+                        /*clickCount=*/1, /*pixelType=*/1),
+      actor::ClickToolResultCode::kOk);
+  AssertClickResultCode(
+      ClickByCoordinate(
+          base::apple::ObjCCast<NSNumber>(bare_point[@"x"]).intValue,
+          base::apple::ObjCCast<NSNumber>(bare_point[@"y"]).intValue,
+          /*clickType=*/1, /*clickCount=*/1, /*pixelType=*/1),
+      actor::ClickToolResultCode::kOk);
+  AssertClickResultCode(
+      ClickByCoordinate(
+          base::apple::ObjCCast<NSNumber>(clip_point[@"x"]).intValue,
+          base::apple::ObjCCast<NSNumber>(clip_point[@"y"]).intValue,
+          /*clickType=*/1, /*clickCount=*/1, /*pixelType=*/1),
+      actor::ClickToolResultCode::kOk);
+
+  NSString* event_log = base::apple::ObjCCast<NSString>(
+      web::test::ExecuteJavaScript(web_view(), @"window.eventLog.join(',');"));
+  ASSERT_NE(event_log, nil);
+  EXPECT_EQ(base::SysNSStringToUTF8(event_log),
+            "element-span,element-button,element-host,bare-button,bare-host,"
+            "clip-host");
+}
+
+// Tests that clicking shadow-DOM `Text` nodes by ID resolves the nearest
+// non-`<slot>` flat-tree element and rejects unassigned light-DOM text.
+TEST_F(ClickToolJavascriptTest,
+       ClickByNodeId_ShadowTextNodes_ResolvesFlatParent) {
+  ASSERT_TRUE(LoadUrl(
+      test_server_.GetURL("/shadow_dom.html?section=click-text-nodes")));
+  NSDictionary* node_ids = base::apple::ObjCCast<NSDictionary>(
+      web::test::ExecuteJavaScript(web_view(), @R"(
+        (() => {
+          const getId = __gCrWeb.getRegisteredApi('dom_node_ids_test')
+                            .getFunction('getOrCreateNodeId');
+          const directHost = document.getElementById('direct-text-host');
+          const fallbackHost = document.getElementById('fallback-text-host');
+          const bareHost = document.getElementById('bare-node-host');
+          const unslottedHost = document.getElementById('unslotted-host');
+          directHost.addEventListener(
+              'click', () => window.eventLog.push('direct'));
+          fallbackHost.shadowRoot.querySelector('button').addEventListener(
+              'click', (e) => {
+                window.eventLog.push(
+                    `fallback:${e.clientX > 0 && e.clientY > 0}`);
+              });
+          bareHost.shadowRoot.querySelector('button').addEventListener(
+              'click', () => window.eventLog.push('bare'));
+          return {
+            direct: getId(directHost.shadowRoot.firstChild),
+            fallback: getId(
+                fallbackHost.shadowRoot.querySelector('slot').firstChild),
+            bare: getId(bareHost.firstChild),
+            unslotted: getId(unslottedHost.firstChild),
+          };
+        })();
+      )"));
+  ASSERT_NE(node_ids, nil);
+
+  for (NSString* key in @[ @"direct", @"fallback", @"bare" ]) {
+    NSNumber* node_id = base::apple::ObjCCast<NSNumber>(node_ids[key]);
+    ASSERT_NE(node_id, nil);
+    AssertClickResultCode(
+        ClickByNodeId(node_id.intValue, /*clickType=*/1, /*clickCount=*/1),
+        actor::ClickToolResultCode::kOk);
+  }
+
+  NSNumber* unslotted_node_id =
+      base::apple::ObjCCast<NSNumber>(node_ids[@"unslotted"]);
+  ASSERT_NE(unslotted_node_id, nil);
+  AssertClickResultCode(ClickByNodeId(unslotted_node_id.intValue,
+                                      /*clickType=*/1, /*clickCount=*/1),
+                        actor::ClickToolResultCode::kInvalidDomNodeId);
+
+  NSString* event_log = base::apple::ObjCCast<NSString>(
+      web::test::ExecuteJavaScript(web_view(), @"window.eventLog.join(',');"));
+  ASSERT_NE(event_log, nil);
+  EXPECT_EQ(base::SysNSStringToUTF8(event_log), "direct,fallback:true,bare");
+}
+
 }  // namespace

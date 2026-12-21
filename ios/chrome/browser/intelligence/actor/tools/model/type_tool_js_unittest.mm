@@ -904,4 +904,144 @@ TEST_F(TypeToolJavaScriptTestBase,
   EXPECT_FALSE(IsFormSubmitted());
 }
 
+namespace {
+
+constexpr base::FilePath::CharType kShadowDomFixturePath[] =
+    FILE_PATH_LITERAL("components/test/data/actor/shadow_dom.html");
+
+// Reads the shared shadow DOM fixture HTML from the test data root. Returns
+// `false` if the file cannot be located or read.
+bool ReadShadowDomFixtureHtml(std::string* html) {
+  base::FilePath test_data_dir;
+  if (!base::PathService::Get(base::DIR_SRC_TEST_DATA_ROOT, &test_data_dir)) {
+    return false;
+  }
+  return base::ReadFileToString(test_data_dir.Append(kShadowDomFixturePath),
+                                html);
+}
+
+// Verifies that `result` is non-nil and carries `expected_code` as its numeric
+// `resultCode` entry.
+void AssertTypeResultCode(NSDictionary* result,
+                          TypeToolResultCode expected_code) {
+  ASSERT_NE(result, nil);
+  NSNumber* result_code =
+      base::apple::ObjCCast<NSNumber>(result[@"resultCode"]);
+  ASSERT_NE(result_code, nil);
+  EXPECT_EQ(result_code.intValue, static_cast<int>(expected_code));
+}
+
+}  // namespace
+
+// Tests that typing by coordinate and submitting via `submitWithEnterFallback`
+// inside an open shadow root propagates key and input events to the host with
+// `composed: true` while keeping `change` non-composed.
+TEST_F(TypeToolJavaScriptTestBase,
+       TypeByCoordinate_OpenShadowDom_ComposedEventsExceptChange) {
+  std::string html;
+  ASSERT_TRUE(ReadShadowDomFixtureHtml(&html));
+  ASSERT_TRUE(LoadHtml(base::SysUTF8ToNSString(html)));
+  (void)web::test::ExecuteJavaScript(web_view(), @R"(
+    (() => {
+      window.showSection('type');
+      const host = document.getElementById('type-host');
+      const input = host.shadowRoot.querySelector('input');
+      window.inputChanges = [];
+      window.recordEvents(host, [
+        'keydown', 'keypress', 'beforeinput', 'input', 'keyup', 'change'
+      ]);
+      window.recordEvents(input, ['change'], window.inputChanges);
+    })();
+  )");
+
+  NSDictionary* result = base::apple::ObjCCast<NSDictionary>(
+      web::test::ExecuteJavaScript(web_view(), @R"(
+        (() => {
+          const point = window.centerOf(document.getElementById('type-host'));
+          return __gCrWeb.getRegisteredApi('type_tool').getFunction('type')(
+              {coordinate: {x: point.x, y: point.y, pixelType: 1}}, 'hello', 1);
+        })();
+      )"));
+  AssertTypeResultCode(result, TypeToolResultCode::kOk);
+
+  NSString* value =
+      base::apple::ObjCCast<NSString>(web::test::ExecuteJavaScript(
+          web_view(), @"document.getElementById('type-host').shadowRoot"
+                      @".querySelector('input').value;"));
+  ASSERT_NE(value, nil);
+  EXPECT_EQ(base::SysNSStringToUTF8(value), "hello");
+
+  NSNumber* field_renderer_id =
+      base::apple::ObjCCast<NSNumber>(result[@"fieldRendererId"]);
+  ASSERT_NE(field_renderer_id, nil);
+  AssertTypeResultCode(SubmitWithEnterFallback(field_renderer_id.intValue),
+                       TypeToolResultCode::kOk);
+
+  NSString* host_events = base::apple::ObjCCast<NSString>(
+      web::test::ExecuteJavaScript(web_view(), @"window.eventLog.join(',');"));
+  ASSERT_NE(host_events, nil);
+  EXPECT_EQ(base::SysNSStringToUTF8(host_events),
+            "keydown:true,keypress:true,beforeinput:true,input:true,keyup:true,"
+            "keydown:true,keypress:true,beforeinput:true,input:true,"
+            "keyup:true");
+
+  NSString* input_changes =
+      base::apple::ObjCCast<NSString>(web::test::ExecuteJavaScript(
+          web_view(), @"window.inputChanges.join(',');"));
+  ASSERT_NE(input_changes, nil);
+  EXPECT_EQ(base::SysNSStringToUTF8(input_changes),
+            "change:false,change:false");
+}
+
+// Tests that `type` rejects unwrapping a `contentEditable` wrapper into a
+// `<slot>` and refuses to cross a `ShadowRoot` from a direct shadow `Text` node
+// into a `contentEditable` host.
+TEST_F(TypeToolJavaScriptTestBase,
+       TypeByNodeId_ContentEditableSlotAndShadowText_Rejected) {
+  std::string html;
+  ASSERT_TRUE(ReadShadowDomFixtureHtml(&html));
+  ASSERT_TRUE(LoadHtml(base::SysUTF8ToNSString(html)));
+  NSDictionary* node_ids = base::apple::ObjCCast<NSDictionary>(
+      web::test::ExecuteJavaScript(web_view(), @R"(
+        (() => {
+          window.showSection('type');
+          const getId = __gCrWeb.getRegisteredApi('dom_node_ids_test')
+                            .getFunction('getOrCreateNodeId');
+          const editable = document.getElementById('slot-editable-host')
+                               .shadowRoot.firstElementChild;
+          const shadowText = document.getElementById('contenteditable-host')
+                                 .shadowRoot.firstChild;
+          return {editable: getId(editable), shadowText: getId(shadowText)};
+        })();
+      )"));
+  ASSERT_NE(node_ids, nil);
+
+  NSNumber* editable_node_id =
+      base::apple::ObjCCast<NSNumber>(node_ids[@"editable"]);
+  ASSERT_NE(editable_node_id, nil);
+  AssertTypeResultCode(TypeByNodeId(editable_node_id.intValue, /*text=*/"x",
+                                    /*typeMode=*/1, /*followByEnter=*/false),
+                       TypeToolResultCode::kTypeTargetNotFocusable);
+  NSString* slot_text =
+      base::apple::ObjCCast<NSString>(web::test::ExecuteJavaScript(
+          web_view(),
+          @"document.getElementById('slot-editable-host').shadowRoot"
+          @".querySelector('slot').textContent;"));
+  ASSERT_NE(slot_text, nil);
+  EXPECT_EQ(base::SysNSStringToUTF8(slot_text), "fallback");
+
+  NSNumber* shadow_text_node_id =
+      base::apple::ObjCCast<NSNumber>(node_ids[@"shadowText"]);
+  ASSERT_NE(shadow_text_node_id, nil);
+  AssertTypeResultCode(TypeByNodeId(shadow_text_node_id.intValue, /*text=*/"x",
+                                    /*typeMode=*/1, /*followByEnter=*/false),
+                       TypeToolResultCode::kTypeTargetNotElement);
+  NSString* host_text =
+      base::apple::ObjCCast<NSString>(web::test::ExecuteJavaScript(
+          web_view(),
+          @"document.getElementById('contenteditable-host').textContent;"));
+  ASSERT_NE(host_text, nil);
+  EXPECT_EQ(base::SysNSStringToUTF8(host_text), "light");
+}
+
 }  // namespace actor

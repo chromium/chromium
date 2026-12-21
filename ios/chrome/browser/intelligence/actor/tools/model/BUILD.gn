@@ -288,6 +288,7 @@ bundle_data("drag_html_bundle_data") {
     "//components/test/data/actor/oov_elements.html",
     "//components/test/data/actor/page_with_clickable_element.html",
     "//components/test/data/actor/positioned_iframe.html",
+    "//components/test/data/actor/shadow_dom.html",
   ]
   outputs = [
     "{{bundle_resources_dir}}/components/test/data/actor/{{source_file_part}}",

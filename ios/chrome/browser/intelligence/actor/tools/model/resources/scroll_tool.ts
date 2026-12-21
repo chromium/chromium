@@ -9,6 +9,7 @@
 
 import type {ActionTarget, Coordinate} from '//ios/chrome/browser/intelligence/actor/tools/model/resources/actor_tool_utils.js';
 import {getElementFromPoint, isCoordinateTarget, isNodeIdTarget} from '//ios/chrome/browser/intelligence/actor/tools/model/resources/actor_tool_utils.js';
+import {safeFlatParent, safeNodeType} from '//ios/chrome/browser/intelligence/actor/tools/model/resources/safe_dom_utils.js';
 import {getNodeById} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/dom_node_ids.js';
 import {CrWebApi, gCrWeb} from '//ios/web/public/js_messaging/resources/gcrweb.js';
 
@@ -168,7 +169,7 @@ function findScrollableAncestor(
     element: Element, direction: ScrollDirection): Element|null {
   let current: Node|null = element as Node;
   while (current) {
-    if (current.nodeType === Node.DOCUMENT_NODE) {
+    if (safeNodeType(current) === Node.DOCUMENT_NODE) {
       const scrollingElement = document.scrollingElement;
       if (scrollingElement && isScrollable(scrollingElement, direction)) {
         return scrollingElement;
@@ -179,11 +180,9 @@ function findScrollableAncestor(
       return current;
     }
 
-    if (current instanceof ShadowRoot) {
-      current = current.host;
-    } else {
-      current = current.parentNode;
-    }
+    // Walk the flat tree (including `assignedSlot`) so slotted light-DOM
+    // content finds enclosing shadow-DOM scroll containers.
+    current = safeFlatParent(current);
   }
   return null;
 }
