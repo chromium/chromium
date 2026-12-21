@@ -17,7 +17,6 @@
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #import "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
 #import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
@@ -72,7 +71,7 @@ int InsertDetachedTab(TabStripModel* tab_strip,
   }
 
   BrowserWindowInterface* dest_browser = destination->browser.get();
-  if (!AppleScript::CanMutateNormalBrowser(dest_browser)) {
+  if (!AppleScript::CanEditTabStrip(dest_browser)) {
     AppleScript::SetError(AppleScript::Error::kMoveTabNotAllowed);
     return nil;
   }
@@ -97,7 +96,7 @@ int InsertDetachedTab(TabStripModel* tab_strip,
     BrowserWindowInterface* source_browser = &loc->browser.get();
     // `TabStripModel::DetachTabAtForInsertion` CHECKs that the source tab strip
     // has an active tab.
-    if (!AppleScript::CanMutateNormalBrowser(source_browser) ||
+    if (!AppleScript::CanEditTabStrip(source_browser) ||
         !loc->tab_strip->GetActiveTab() ||
         DevToolsWindow::IsDevToolsWindow(web_contents)) {
       AppleScript::SetError(AppleScript::Error::kMoveTabNotAllowed);
@@ -119,12 +118,6 @@ int InsertDetachedTab(TabStripModel* tab_strip,
     return source.is_multiple ? @[] : nil;
   }
 
-  // Don't mutate any tab strip while a drag session is active in this profile.
-  if (!TabListInterface::CanEditTabList(*dest_profile)) {
-    AppleScript::SetError(AppleScript::Error::kMoveTabNotAllowed);
-    return nil;
-  }
-
   // Maintain separate insertion gaps for the pinned and unpinned sections so
   // moving multiple tabs (including mixed pinned/unpinned sets) preserves order
   // while respecting TabStripModel's pinned-before-unpinned invariant.
@@ -141,8 +134,7 @@ int InsertDetachedTab(TabStripModel* tab_strip,
       destination->browser;
 
   for (size_t i = 0; i < tabs_to_move.size(); ++i) {
-    if (!AppleScript::CanMutateNormalBrowser(dest_browser_weak.get()) ||
-        !TabListInterface::CanEditTabList(*dest_browser_weak->GetProfile())) {
+    if (!AppleScript::CanEditTabStrip(dest_browser_weak.get())) {
       AppleScript::SetError(AppleScript::Error::kMoveTabNotAllowed);
       return nil;
     }
@@ -157,7 +149,7 @@ int InsertDetachedTab(TabStripModel* tab_strip,
     BrowserWindowInterface* source_browser = &source_loc->browser.get();
     // `TabStripModel::DetachTabAtForInsertion` CHECKs that the source tab strip
     // has an active tab.
-    if (!AppleScript::CanMutateNormalBrowser(source_browser) ||
+    if (!AppleScript::CanEditTabStrip(source_browser) ||
         source_browser->GetProfile() != dest_browser_weak->GetProfile() ||
         !source_loc->tab_strip->GetActiveTab()) {
       continue;
@@ -197,11 +189,11 @@ int InsertDetachedTab(TabStripModel* tab_strip,
         continue;
       }
 
-      if (!AppleScript::CanMutateNormalBrowser(dest_browser_weak.get())) {
+      if (!AppleScript::CanEditTabStrip(dest_browser_weak.get())) {
         // Destination became unusable during detach (e.g. closed by an
         // observer). Re-attach to the source browser if still alive so the tab
         // is not silently lost.
-        if (AppleScript::CanMutateNormalBrowser(source_browser_weak.get())) {
+        if (AppleScript::CanEditTabStrip(source_browser_weak.get())) {
           InsertDetachedTab(source_browser_weak->GetTabStripModel(),
                             std::move(detached_tab), from_index, was_pinned);
         }

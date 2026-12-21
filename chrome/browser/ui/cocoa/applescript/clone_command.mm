@@ -22,7 +22,6 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sessions/session_service_base.h"
 #include "chrome/browser/sessions/session_service_lookup.h"
-#include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #import "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
@@ -83,7 +82,7 @@ struct DuplicateTabProperties {
 bool CanDuplicateTab(BrowserWindowInterface* browser,
                      int index,
                      content::WebContents* web_contents) {
-  return AppleScript::CanMutateNormalBrowser(browser) &&
+  return AppleScript::CanEditTabStrip(browser) &&
          chrome::CanDuplicateTabAt(browser, index) &&
          !DevToolsWindow::IsDevToolsWindow(web_contents) &&
          !web_contents->IsPrivileged();
@@ -155,9 +154,9 @@ bool ApplyDescriptorTabProperty(NSScriptCommand* command,
       command.scriptErrorNumber = errAECoercionFail;
       return false;
     }
-    value_spec.evaluationErrorNumber = NSNoSpecifierError;
-    id evaluated = value_spec.objectsByEvaluatingSpecifier;
-    if (value_spec.evaluationErrorNumber != NSNoSpecifierError || !evaluated) {
+    id evaluated = AppleScript::EvaluateSpecifier(
+        command, value_spec, NSArgumentEvaluationScriptError);
+    if (!evaluated) {
       if (command.scriptErrorNumber == NSNoScriptError) {
         command.scriptErrorNumber = NSArgumentEvaluationScriptError;
       }
@@ -418,7 +417,7 @@ std::optional<DuplicateTabProperties> ParseDuplicateTabProperties(
     if (!destination) {
       return nil;
     }
-    if (!AppleScript::CanMutateNormalBrowser(destination->browser.get())) {
+    if (!AppleScript::CanEditTabStrip(destination->browser.get())) {
       AppleScript::SetError(AppleScript::Error::kDuplicateTabNotAllowed);
       return nil;
     }
@@ -464,15 +463,6 @@ std::optional<DuplicateTabProperties> ParseDuplicateTabProperties(
       return nil;
     }
 
-    // For in-place duplication, each source tab's own tab strip will be
-    // mutated, so reject the command while a drag session is active in its
-    // profile.
-    if (!destination &&
-        !TabListInterface::CanEditTabList(*source_browser->GetProfile())) {
-      AppleScript::SetError(AppleScript::Error::kDuplicateTabNotAllowed);
-      return nil;
-    }
-
     tabs_to_duplicate.push_back(web_contents->GetWeakPtr());
   }
 
@@ -483,13 +473,6 @@ std::optional<DuplicateTabProperties> ParseDuplicateTabProperties(
 
   if (tabs_to_duplicate.empty()) {
     return source.is_multiple ? @[] : nil;
-  }
-
-  // Don't mutate the destination tab strip while a drag session is active in
-  // its profile.
-  if (dest_profile && !TabListInterface::CanEditTabList(*dest_profile)) {
-    AppleScript::SetError(AppleScript::Error::kDuplicateTabNotAllowed);
-    return nil;
   }
 
   // When an explicit destination is provided, maintain separate insertion gaps
@@ -520,6 +503,11 @@ std::optional<DuplicateTabProperties> ParseDuplicateTabProperties(
 
   for (const base::WeakPtr<content::WebContents>& source_weak :
        tabs_to_duplicate) {
+    if (destination && !AppleScript::CanEditTabStrip(dest_browser_weak.get())) {
+      AppleScript::SetError(AppleScript::Error::kDuplicateTabNotAllowed);
+      return nil;
+    }
+
     content::WebContents* source_wc = source_weak.get();
     std::optional<AppleScript::TabStripLocation> source_loc =
         AppleScript::FindTabStripLocation(source_wc);
@@ -528,6 +516,10 @@ std::optional<DuplicateTabProperties> ParseDuplicateTabProperties(
     }
 
     BrowserWindowInterface* source_browser = &source_loc->browser.get();
+    if (!destination && !AppleScript::CanEditTabStrip(source_browser)) {
+      AppleScript::SetError(AppleScript::Error::kDuplicateTabNotAllowed);
+      return nil;
+    }
     if (!CanDuplicateTab(source_browser, source_loc->index, source_wc)) {
       continue;
     }
@@ -535,21 +527,12 @@ std::optional<DuplicateTabProperties> ParseDuplicateTabProperties(
     base::WeakPtr<BrowserWindowInterface> target_browser_weak;
     WindowAppleScript* target_window = nil;
     if (destination) {
-      if (!AppleScript::CanMutateNormalBrowser(dest_browser_weak.get()) ||
-          !TabListInterface::CanEditTabList(*dest_browser_weak->GetProfile())) {
-        AppleScript::SetError(AppleScript::Error::kDuplicateTabNotAllowed);
-        return nil;
-      }
       if (source_browser->GetProfile() != dest_browser_weak->GetProfile()) {
         continue;
       }
       target_browser_weak = dest_browser_weak;
       target_window = destination->window;
     } else {
-      if (!TabListInterface::CanEditTabList(*source_browser->GetProfile())) {
-        AppleScript::SetError(AppleScript::Error::kDuplicateTabNotAllowed);
-        return nil;
-      }
       target_browser_weak = source_browser->GetWeakPtr();
       target_window =
           [[WindowAppleScript alloc] initWithBrowser:source_browser];
@@ -570,8 +553,7 @@ std::optional<DuplicateTabProperties> ParseDuplicateTabProperties(
 
     // Re-validate `target_browser_weak` after `Clone()`, whose observer
     // notifications may have closed the target browser or started a drag.
-    if (!AppleScript::CanMutateNormalBrowser(target_browser_weak.get()) ||
-        !TabListInterface::CanEditTabList(*target_browser_weak->GetProfile())) {
+    if (!AppleScript::CanEditTabStrip(target_browser_weak.get())) {
       AppleScript::SetError(AppleScript::Error::kDuplicateTabNotAllowed);
       return nil;
     }

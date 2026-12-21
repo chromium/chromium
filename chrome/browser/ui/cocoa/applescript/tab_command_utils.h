@@ -19,8 +19,9 @@ class TabStripModel;
 @class TabAppleScript;
 @class WindowAppleScript;
 
-// This file contains common utilities for tab-related AppleScript commands. It
-// is used by the `clone` and `move` commands to hold common logic.
+// This file contains common utilities for AppleScript commands. It is used by
+// the `clone`, `create`, and `move` commands to share specifier, validation,
+// and tab insertion logic.
 
 namespace AppleScript {
 
@@ -74,15 +75,29 @@ struct TabInsertionPlacement {
   std::optional<tab_groups::TabGroupId> group;
 };
 
-// Returns true if `spec` identifies `TabAppleScript`.
-bool IsTabSpecifier(NSScriptObjectSpecifier* spec);
+// Returns true if `class_description` describes `expected_class`.
+bool IsClassDescriptionForClass(NSScriptClassDescription* class_description,
+                                Class expected_class);
 
-// Returns true if `spec` identifies `WindowAppleScript`.
-bool IsWindowSpecifier(NSScriptObjectSpecifier* spec);
+// Returns true if `spec` identifies `expected_class`.
+bool IsSpecifierForClass(NSScriptObjectSpecifier* spec, Class expected_class);
+
+// Resolves an AppleScript object specifier (`spec`, e.g. `window 1` or
+// `URL of tab 1`) to the underlying Objective-C object(s). Because
+// `NSScriptObjectSpecifier` stores failures in a sticky
+// `evaluationErrorNumber` property without propagating them to the running
+// command, this clears any prior error on `spec`, evaluates it, and on failure
+// sets `fallback_error` on `command` (preserving any error already recorded)
+// and returns `nil`. May also return `nil` without setting an error if `spec`
+// legitimately resolves to no value.
+id EvaluateSpecifier(NSScriptCommand* command,
+                     NSScriptObjectSpecifier* spec,
+                     NSInteger fallback_error);
 
 // Returns true if `browser` is a live, normal tabbed browser window that is
-// not closing or scheduled for deletion.
-bool CanMutateNormalBrowser(BrowserWindowInterface* browser);
+// not closing or scheduled for deletion and whose profile's tab lists are
+// currently editable (e.g. no tab drag session is active).
+bool CanEditTabStrip(BrowserWindowInterface* browser);
 
 // Extracts the source tabs targeted by a `move` or `duplicate` command.
 // `key_specifier` is the innermost specifier split off from

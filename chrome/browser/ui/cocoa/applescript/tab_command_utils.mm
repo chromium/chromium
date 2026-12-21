@@ -13,6 +13,8 @@
 
 #import "base/apple/foundation_util.h"
 #include "base/memory/weak_ptr.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/desktop_browser_window_capabilities.h"
 #import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
@@ -92,7 +94,7 @@ void InspectDirectParameterList(id object,
     info.mentions_tabs = true;
   } else if (NSScriptObjectSpecifier* spec =
                  base::apple::ObjCCast<NSScriptObjectSpecifier>(object)) {
-    if (IsTabSpecifier(spec)) {
+    if (IsSpecifierForClass(spec, [TabAppleScript class])) {
       info.mentions_tabs = true;
     }
   }
@@ -109,7 +111,7 @@ bool IsTabDestination(id to_location) {
   }
   if (NSScriptObjectSpecifier* spec =
           base::apple::ObjCCast<NSScriptObjectSpecifier>(to_location)) {
-    return IsWindowSpecifier(spec);
+    return IsSpecifierForClass(spec, [WindowAppleScript class]);
   }
   NSPositionalSpecifier* positional =
       base::apple::ObjCCast<NSPositionalSpecifier>(to_location);
@@ -123,27 +125,59 @@ bool IsTabDestination(id to_location) {
   switch (positional.position) {
     case NSPositionBefore:
     case NSPositionAfter:
-      return IsTabSpecifier(spec);
+      return IsSpecifierForClass(spec, [TabAppleScript class]);
     case NSPositionReplace:
-      return IsWindowSpecifier(spec);
+      return IsSpecifierForClass(spec, [WindowAppleScript class]);
     case NSPositionBeginning:
     case NSPositionEnd:
-      return IsWindowSpecifier(spec) ||
+      return IsSpecifierForClass(spec, [WindowAppleScript class]) ||
              [spec.key isEqualToString:kTabsProperty];
   }
   return false;
 }
 
-void SetSpecifierEvaluationError(NSScriptCommand* command,
-                                 NSInteger specifier_error,
-                                 NSInteger fallback_script_error) {
-  if (specifier_error == NSInvalidIndexSpecifierError) {
+// Shared implementation for `EvaluateSpecifier()` and `EvaluateTabSpecifier()`.
+// Clears any stale error on `spec`, then resolves it against `container` (when
+// non-nil, used for a `keySpecifier` split from its container specifier) or
+// through its own container chain (when `container` is nil). On evaluation
+// failure, records `Error::kInvalidTab` for out-of-bounds index errors when
+// `map_invalid_tab` is true, or `fallback_error` otherwise (preserving any
+// error already set on `command`), and returns `nil`. When `map_invalid_tab`
+// is true, a `nil` result with no specifier error is also mapped to
+// `Error::kInvalidTab`.
+id EvaluateSpecifierImpl(NSScriptCommand* command,
+                         NSScriptObjectSpecifier* spec,
+                         id container,
+                         NSInteger fallback_error,
+                         bool map_invalid_tab) {
+  if (!spec) {
+    return nil;
+  }
+  spec.evaluationErrorNumber = NSNoSpecifierError;
+  id evaluated = container ? [spec objectsByEvaluatingWithContainers:container]
+                           : spec.objectsByEvaluatingSpecifier;
+  if (spec.evaluationErrorNumber != NSNoSpecifierError) {
+    if (map_invalid_tab &&
+        spec.evaluationErrorNumber == NSInvalidIndexSpecifierError) {
+      SetError(Error::kInvalidTab);
+    } else if (command.scriptErrorNumber == NSNoScriptError) {
+      command.scriptErrorNumber = fallback_error;
+    }
+    return nil;
+  }
+  if (!evaluated && map_invalid_tab &&
+      command.scriptErrorNumber == NSNoScriptError) {
     SetError(Error::kInvalidTab);
-    return;
   }
-  if (command.scriptErrorNumber == NSNoScriptError) {
-    command.scriptErrorNumber = fallback_script_error;
-  }
+  return evaluated;
+}
+
+id EvaluateTabSpecifier(NSScriptCommand* command,
+                        NSScriptObjectSpecifier* spec,
+                        NSInteger fallback_error,
+                        id container = nil) {
+  return EvaluateSpecifierImpl(command, spec, container, fallback_error,
+                               /*map_invalid_tab=*/true);
 }
 
 // Evaluates every item in a direct-parameter list (recursively flattening
@@ -168,19 +202,13 @@ bool EvaluateDirectParameterTabList(NSScriptCommand* command,
       }
     } else if (NSScriptObjectSpecifier* spec =
                    base::apple::ObjCCast<NSScriptObjectSpecifier>(item)) {
-      if (!IsTabSpecifier(spec)) {
+      if (!IsSpecifierForClass(spec, [TabAppleScript class])) {
         command.scriptErrorNumber = NSArgumentsWrongScriptError;
         return false;
       }
-      spec.evaluationErrorNumber = NSNoSpecifierError;
-      id evaluated = spec.objectsByEvaluatingSpecifier;
-      if (spec.evaluationErrorNumber != NSNoSpecifierError) {
-        SetSpecifierEvaluationError(command, spec.evaluationErrorNumber,
-                                    NSKeySpecifierEvaluationScriptError);
-        return false;
-      }
+      id evaluated = EvaluateTabSpecifier(command, spec,
+                                          NSKeySpecifierEvaluationScriptError);
       if (!evaluated) {
-        SetError(Error::kInvalidTab);
         return false;
       }
       if (!CollectTabsFromEvaluatedObject(evaluated, out_tabs)) {
@@ -227,23 +255,31 @@ TabDestination::TabDestination(TabDestination&&) = default;
 TabDestination& TabDestination::operator=(TabDestination&&) = default;
 TabDestination::~TabDestination() = default;
 
-bool IsTabSpecifier(NSScriptObjectSpecifier* spec) {
-  return [spec.keyClassDescription.implementationClassName
-      isEqualToString:NSStringFromClass([TabAppleScript class])];
+bool IsClassDescriptionForClass(NSScriptClassDescription* class_description,
+                                Class expected_class) {
+  return [class_description.implementationClassName
+      isEqualToString:NSStringFromClass(expected_class)];
 }
 
-bool IsWindowSpecifier(NSScriptObjectSpecifier* spec) {
-  return [spec.keyClassDescription.implementationClassName
-      isEqualToString:NSStringFromClass([WindowAppleScript class])];
+bool IsSpecifierForClass(NSScriptObjectSpecifier* spec, Class expected_class) {
+  return IsClassDescriptionForClass(spec.keyClassDescription, expected_class);
 }
 
-bool CanMutateNormalBrowser(BrowserWindowInterface* browser) {
+id EvaluateSpecifier(NSScriptCommand* command,
+                     NSScriptObjectSpecifier* spec,
+                     NSInteger fallback_error) {
+  return EvaluateSpecifierImpl(command, spec, /*container=*/nil, fallback_error,
+                               /*map_invalid_tab=*/false);
+}
+
+bool CanEditTabStrip(BrowserWindowInterface* browser) {
   return browser && browser->GetTabStripModel() && browser->GetProfile() &&
          browser->GetType() == BrowserWindowInterface::TYPE_NORMAL &&
          !browser->IsDeleteScheduled() &&
          !browser->GetTabStripModel()->closing_all() &&
          !(browser->capabilities() &&
-           browser->capabilities()->IsAttemptingToCloseBrowser());
+           browser->capabilities()->IsAttemptingToCloseBrowser()) &&
+         TabListInterface::CanEditTabList(*browser->GetProfile());
 }
 
 TabSourceResult ExtractSourceTabs(NSScriptCommand* command,
@@ -258,7 +294,7 @@ TabSourceResult ExtractSourceTabs(NSScriptCommand* command,
   // `key_specifier` (e.g. `tab 1`, `active tab`, `tabs 1 thru 2`) and leaves
   // its container in `receiversSpecifier` (e.g. `window 1`, `every window`).
   if (key_specifier) {
-    if (!IsTabSpecifier(key_specifier)) {
+    if (!IsSpecifierForClass(key_specifier, [TabAppleScript class])) {
       return result;
     }
 
@@ -288,17 +324,10 @@ TabSourceResult ExtractSourceTabs(NSScriptCommand* command,
     }
 
     for (id receiver in receiver_list) {
-      key_specifier.evaluationErrorNumber = NSNoSpecifierError;
-      id evaluated = [key_specifier objectsByEvaluatingWithContainers:receiver];
-      if (key_specifier.evaluationErrorNumber != NSNoSpecifierError) {
-        SetSpecifierEvaluationError(command,
-                                    key_specifier.evaluationErrorNumber,
-                                    NSKeySpecifierEvaluationScriptError);
-        result.kind = TabSourceKind::kError;
-        return result;
-      }
+      id evaluated =
+          EvaluateTabSpecifier(command, key_specifier,
+                               NSKeySpecifierEvaluationScriptError, receiver);
       if (!evaluated) {
-        SetError(Error::kInvalidTab);
         result.kind = TabSourceKind::kError;
         return result;
       }
@@ -403,24 +432,19 @@ std::optional<TabDestination> ResolveTabDestination(NSScriptCommand* command,
       // a `window` (appending to the end of its tabs), but reject replacing an
       // existing `tab` or any other object.
       NSScriptObjectSpecifier* ref_spec = positional.objectSpecifier;
-      if (!IsWindowSpecifier(ref_spec)) {
+      if (!IsSpecifierForClass(ref_spec, [WindowAppleScript class])) {
         command.scriptErrorNumber = NSArgumentsWrongScriptError;
         return std::nullopt;
       }
 
-      ref_spec.evaluationErrorNumber = NSNoSpecifierError;
-      id evaluated_ref = ref_spec.objectsByEvaluatingSpecifier;
-      if (ref_spec.evaluationErrorNumber != NSNoSpecifierError) {
-        if (command.scriptErrorNumber == NSNoScriptError) {
-          command.scriptErrorNumber = NSArgumentEvaluationScriptError;
-        }
-        return std::nullopt;
-      }
-
+      id evaluated_ref =
+          EvaluateSpecifier(command, ref_spec, NSArgumentEvaluationScriptError);
       WindowAppleScript* dest_window =
           base::apple::ObjCCast<WindowAppleScript>(evaluated_ref);
       if (!dest_window) {
-        command.scriptErrorNumber = NSArgumentsWrongScriptError;
+        if (command.scriptErrorNumber == NSNoScriptError) {
+          command.scriptErrorNumber = NSArgumentsWrongScriptError;
+        }
         return std::nullopt;
       }
       return MakeWindowDestination(dest_window, /*at_beginning=*/false,
@@ -439,16 +463,14 @@ std::optional<TabDestination> ResolveTabDestination(NSScriptCommand* command,
       //    bounds-check `NSIndexSpecifier` and sets `insertionIndex` to 98
       //    without error.
       NSScriptObjectSpecifier* ref_spec = positional.objectSpecifier;
-      if (!IsTabSpecifier(ref_spec)) {
+      if (!IsSpecifierForClass(ref_spec, [TabAppleScript class])) {
         command.scriptErrorNumber = NSArgumentsWrongScriptError;
         return std::nullopt;
       }
 
-      ref_spec.evaluationErrorNumber = NSNoSpecifierError;
-      id evaluated_ref = ref_spec.objectsByEvaluatingSpecifier;
-      if (ref_spec.evaluationErrorNumber != NSNoSpecifierError) {
-        SetSpecifierEvaluationError(command, ref_spec.evaluationErrorNumber,
-                                    NSArgumentEvaluationScriptError);
+      id evaluated_ref = EvaluateTabSpecifier(command, ref_spec,
+                                              NSArgumentEvaluationScriptError);
+      if (!evaluated_ref) {
         return std::nullopt;
       }
 

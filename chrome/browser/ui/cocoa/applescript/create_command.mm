@@ -17,6 +17,7 @@
 #import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
 #include "chrome/browser/ui/cocoa/applescript/error_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/profile_applescript.h"
+#import "chrome/browser/ui/cocoa/applescript/tab_command_utils.h"
 #import "chrome/browser/ui/cocoa/applescript/window_applescript.h"
 
 namespace {
@@ -114,12 +115,9 @@ ProfileAppleScript* ProfileForCreateCommand(NSScriptCommand* command) {
       base::apple::ObjCCast<NSPositionalSpecifier>(
           command.evaluatedArguments[kLocationArgument]);
   if (location) {
-    NSString* profile_class_name =
-        NSStringFromClass([ProfileAppleScript class]);
     for (NSScriptObjectSpecifier* spec = location.objectSpecifier; spec;
          spec = spec.containerSpecifier) {
-      if ([spec.keyClassDescription.implementationClassName
-              isEqualToString:profile_class_name]) {
+      if (IsSpecifierForClass(spec, [ProfileAppleScript class])) {
         if ((profile = ResolveProfileAppleScript(spec))) {
           return profile;
         }
@@ -138,8 +136,8 @@ ProfileAppleScript* ProfileForCreateCommand(NSScriptCommand* command) {
   // Profiles only need to be loaded in the case of window creation, so if this
   // creation command isn't for a window, let the default implementation
   // continue.
-  if (![self.createClassDescription.implementationClassName
-          isEqualToString:NSStringFromClass([WindowAppleScript class])]) {
+  if (!AppleScript::IsClassDescriptionForClass(self.createClassDescription,
+                                               [WindowAppleScript class])) {
     return [super performDefaultImplementation];
   }
 
