@@ -24,8 +24,15 @@ class LocaleTemplateUrlLoader : public ProfileObserver {
                           Profile* profile);
   bool LoadTemplateUrls();
   void RemoveTemplateUrls();
-  void OverrideDefaultSearchProvider();
-  void SetGoogleAsDefaultSearch();
+  // Overrides the default search provider to the designated special-locale
+  // engine when Google is currently the default and user-modifiable. Returns
+  // whether the effective default search provider was changed.
+  bool OverrideDefaultSearchProvider();
+
+  // Reverts the default search provider back to Google when the designated
+  // special-locale engine is currently the default and user-modifiable.
+  // Returns whether the effective default search provider was changed.
+  bool SetGoogleAsDefaultSearch();
 
   LocaleTemplateUrlLoader(const LocaleTemplateUrlLoader&) = delete;
   LocaleTemplateUrlLoader& operator=(const LocaleTemplateUrlLoader&) = delete;
@@ -45,6 +52,13 @@ class LocaleTemplateUrlLoader : public ProfileObserver {
                            GetLocalPrepopulatedEngines);
   FRIEND_TEST_ALL_PREFIXES(LocaleTemplateUrlLoaderTest,
                            OnProfileWillBeDestroyed);
+
+  // Switches the default search provider from the prepopulated engine with
+  // `expected_id` to `target_id` when the current default matches
+  // `expected_id`, `target_id` is present, and the user can modify it. Returns
+  // whether the effective default search provider matches `target_id`
+  // afterward.
+  bool SwitchDefaultSearchProvider(int expected_id, int target_id);
 
   std::string locale_;
 

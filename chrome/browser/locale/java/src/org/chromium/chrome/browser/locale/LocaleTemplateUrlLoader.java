@@ -75,15 +75,24 @@ public class LocaleTemplateUrlLoader {
         }
     }
 
-    /** Overrides the default search provider in special locale. */
-    public void overrideDefaultSearchProvider() {
-        LocaleTemplateUrlLoaderJni.get()
+    /**
+     * Overrides the default search provider in special locale.
+     *
+     * @return Whether the effective default search provider was changed.
+     */
+    public boolean overrideDefaultSearchProvider() {
+        return LocaleTemplateUrlLoaderJni.get()
                 .overrideDefaultSearchProvider(mNativeLocaleTemplateUrlLoader);
     }
 
-    /** Sets the default search provider back to Google. */
-    public void setGoogleAsDefaultSearch() {
-        LocaleTemplateUrlLoaderJni.get().setGoogleAsDefaultSearch(mNativeLocaleTemplateUrlLoader);
+    /**
+     * Sets the default search provider back to Google.
+     *
+     * @return Whether the effective default search provider was changed.
+     */
+    public boolean setGoogleAsDefaultSearch() {
+        return LocaleTemplateUrlLoaderJni.get()
+                .setGoogleAsDefaultSearch(mNativeLocaleTemplateUrlLoader);
     }
 
     @NativeMethods
@@ -95,8 +104,8 @@ public class LocaleTemplateUrlLoader {
 
         void removeTemplateUrls(JniPtr<NativeLocaleTemplateUrlLoader> self);
 
-        void overrideDefaultSearchProvider(JniPtr<NativeLocaleTemplateUrlLoader> self);
+        boolean overrideDefaultSearchProvider(JniPtr<NativeLocaleTemplateUrlLoader> self);
 
-        void setGoogleAsDefaultSearch(JniPtr<NativeLocaleTemplateUrlLoader> self);
+        boolean setGoogleAsDefaultSearch(JniPtr<NativeLocaleTemplateUrlLoader> self);
     }
 }

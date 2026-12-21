@@ -159,9 +159,10 @@ public class LocaleManagerDelegate {
      */
     private void overrideDefaultSearchEngine(Profile profile) {
         if (!isSearchEngineAutoSwitchEnabled() || !isSpecialLocaleEnabled()) return;
-        getOrCreateLocaleTemplateUrlLoader(profile).overrideDefaultSearchProvider();
-        showSnackbarForSpecialLocale(
-                ContextUtils.getApplicationContext().getString(R.string.using_sogou));
+        if (getOrCreateLocaleTemplateUrlLoader(profile).overrideDefaultSearchProvider()) {
+            showSnackbarForSpecialLocale(
+                    ContextUtils.getApplicationContext().getString(R.string.using_sogou));
+        }
     }
 
     /**
@@ -170,9 +171,10 @@ public class LocaleManagerDelegate {
      */
     private void revertDefaultSearchEngineOverride(Profile profile) {
         if (!isSearchEngineAutoSwitchEnabled() || isSpecialLocaleEnabled()) return;
-        getOrCreateLocaleTemplateUrlLoader(profile).setGoogleAsDefaultSearch();
-        showSnackbarForSpecialLocale(
-                ContextUtils.getApplicationContext().getString(R.string.using_google));
+        if (getOrCreateLocaleTemplateUrlLoader(profile).setGoogleAsDefaultSearch()) {
+            showSnackbarForSpecialLocale(
+                    ContextUtils.getApplicationContext().getString(R.string.using_google));
+        }
     }
 
     protected void maybeAutoSwitchSearchEngine() {

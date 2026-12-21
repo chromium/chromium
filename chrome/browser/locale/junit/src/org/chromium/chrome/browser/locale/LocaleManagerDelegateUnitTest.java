@@ -65,6 +65,8 @@ public class LocaleManagerDelegateUnitTest {
      */
     private static class TestLocaleManagerDelegate extends LocaleManagerDelegate {
         boolean mSpecialLocaleEnabled;
+        boolean mOverrideReturnsTrue;
+        boolean mRevertReturnsTrue;
         final Map<Profile, LocaleTemplateUrlLoader> mCreatedLoaders = new HashMap<>();
 
         @Override
@@ -75,6 +77,12 @@ public class LocaleManagerDelegateUnitTest {
         @Override
         LocaleTemplateUrlLoader createLocaleTemplateUrlLoader(Profile profile) {
             LocaleTemplateUrlLoader loader = mock(LocaleTemplateUrlLoader.class);
+            if (mOverrideReturnsTrue) {
+                doReturn(true).when(loader).overrideDefaultSearchProvider();
+            }
+            if (mRevertReturnsTrue) {
+                doReturn(true).when(loader).setGoogleAsDefaultSearch();
+            }
             assertNull(mCreatedLoaders.put(profile, loader));
             return loader;
         }
@@ -129,6 +137,8 @@ public class LocaleManagerDelegateUnitTest {
 
     @Test
     public void testEnterAndLeaveSpecialLocaleSwitchesAndShowsSnackbar() {
+        mDelegate.mOverrideReturnsTrue = true;
+        mDelegate.mRevertReturnsTrue = true;
         mDelegate.setSearchEngineAutoSwitch(true);
         mDelegate.mSpecialLocaleEnabled = true;
         mDelegate.startObservingPhoneChanges();
@@ -155,6 +165,28 @@ public class LocaleManagerDelegateUnitTest {
     }
 
     @Test
+    public void testNoSnackbarWhenOverrideOrRevertReturnsFalse() {
+        mDelegate.mOverrideReturnsTrue = true;
+        mDelegate.setSearchEngineAutoSwitch(true);
+        mDelegate.mSpecialLocaleEnabled = true;
+        mDelegate.startObservingPhoneChanges();
+
+        LocaleTemplateUrlLoader loaderA = mDelegate.getLoader(mProfileA);
+        assertNotNull(loaderA);
+        doReturn(false).when(loaderA).overrideDefaultSearchProvider();
+        doReturn(false).when(loaderA).setGoogleAsDefaultSearch();
+
+        mDelegate.mSpecialLocaleEnabled = false;
+        mDelegate.startObservingPhoneChanges();
+        mDelegate.mSpecialLocaleEnabled = true;
+        mDelegate.startObservingPhoneChanges();
+
+        verify(loaderA).setGoogleAsDefaultSearch();
+        verify(loaderA, times(2)).overrideDefaultSearchProvider();
+        verify(mSnackbarManager, times(1)).showSnackbar(any());
+    }
+
+    @Test
     public void testRemoveSpecialSearchEnginesDoesNotCreateLoaderWhenAbsent() {
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(ChromePreferenceKeys.LOCALE_MANAGER_WAS_IN_SPECIAL_LOCALE, true);
@@ -168,6 +200,7 @@ public class LocaleManagerDelegateUnitTest {
     @Test
     public void testPromoSelectionCreatesLoaderForCurrentProfile() {
         setUpPromoMocks();
+        mDelegate.mOverrideReturnsTrue = true;
         mDelegate.mSpecialLocaleEnabled = true;
         Activity activity = Robolectric.buildActivity(Activity.class).create().get();
         activity.setTheme(R.style.Theme_BrowserUI_DayNight);

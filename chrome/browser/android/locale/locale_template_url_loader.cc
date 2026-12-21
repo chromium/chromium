@@ -116,50 +116,43 @@ void LocaleTemplateUrlLoader::RemoveTemplateUrls() {
   }
 }
 
-void LocaleTemplateUrlLoader::OverrideDefaultSearchProvider() {
-  if (!template_url_service_) {
-    // TODO(b/318339172): Test profile state from Java, switch to CHECK here.
-    base::debug::DumpWithoutCrashing();  // Investigating b/317335096.
-    return;
-  }
-
-  // If the user has changed their default search provider, no-op.
-  const TemplateURL* current_dsp =
-      template_url_service_->GetDefaultSearchProvider();
-  if (!current_dsp ||
-      current_dsp->prepopulate_id() != TemplateURLPrepopulateData::google.id) {
-    return;
-  }
-
-  TemplateURL* turl =
-      FindURLByPrepopulateID(template_url_service_->GetTemplateURLs(),
-                             GetDesignatedSearchEngineForChina());
-  if (turl) {
-    template_url_service_->SetUserSelectedDefaultSearchProvider(turl);
-  }
+bool LocaleTemplateUrlLoader::OverrideDefaultSearchProvider() {
+  return SwitchDefaultSearchProvider(TemplateURLPrepopulateData::google.id,
+                                     GetDesignatedSearchEngineForChina());
 }
 
-void LocaleTemplateUrlLoader::SetGoogleAsDefaultSearch() {
+bool LocaleTemplateUrlLoader::SetGoogleAsDefaultSearch() {
+  return SwitchDefaultSearchProvider(GetDesignatedSearchEngineForChina(),
+                                     TemplateURLPrepopulateData::google.id);
+}
+
+bool LocaleTemplateUrlLoader::SwitchDefaultSearchProvider(int expected_id,
+                                                          int target_id) {
   if (!template_url_service_) {
     // TODO(b/318339172): Test profile state from Java, switch to CHECK here.
     base::debug::DumpWithoutCrashing();  // Investigating b/317335096.
-    return;
+    return false;
+  }
+  if (!template_url_service_->CanDefaultSearchProviderBeModifiedByUser()) {
+    return false;
   }
 
   // If the user has changed their default search provider, no-op.
   const TemplateURL* current_dsp =
       template_url_service_->GetDefaultSearchProvider();
-  if (!current_dsp ||
-      current_dsp->prepopulate_id() != GetDesignatedSearchEngineForChina()) {
-    return;
+  if (!current_dsp || current_dsp->prepopulate_id() != expected_id) {
+    return false;
   }
 
-  TemplateURL* turl =
-      FindURLByPrepopulateID(template_url_service_->GetTemplateURLs(),
-                             TemplateURLPrepopulateData::google.id);
-  if (turl) {
-    template_url_service_->SetUserSelectedDefaultSearchProvider(turl);
+  TemplateURL* turl = FindURLByPrepopulateID(
+      template_url_service_->GetTemplateURLs(), target_id);
+  if (!turl) {
+    return false;
   }
+  template_url_service_->SetUserSelectedDefaultSearchProvider(turl);
+  const TemplateURL* updated_dsp =
+      template_url_service_->GetDefaultSearchProvider();
+  return updated_dsp && updated_dsp->prepopulate_id() == target_id;
 }
 
 std::vector<std::unique_ptr<TemplateURLData>>

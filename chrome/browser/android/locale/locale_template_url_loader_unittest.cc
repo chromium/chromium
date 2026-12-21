@@ -11,6 +11,8 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/search_engines/template_url_service_test_util.h"
+#include "components/prefs/pref_service.h"
+#include "components/search_engines/default_search_manager.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data_util.h"
 #include "components/search_engines/template_url_prepopulate_data.h"
@@ -129,14 +131,71 @@ TEST_F(LocaleTemplateUrlLoaderTest, OverrideDefaultSearch) {
             model()->GetDefaultSearchProvider()->prepopulate_id());
 
   // Set one of the local search engine as default.
-  loader()->OverrideDefaultSearchProvider();
+  EXPECT_TRUE(loader()->OverrideDefaultSearchProvider());
   ASSERT_EQ(TemplateURLPrepopulateData::naver.id,
             model()->GetDefaultSearchProvider()->prepopulate_id());
 
   // Revert the default search engine tweak.
-  loader()->SetGoogleAsDefaultSearch();
+  EXPECT_TRUE(loader()->SetGoogleAsDefaultSearch());
   ASSERT_EQ(TemplateURLPrepopulateData::google.id,
             model()->GetDefaultSearchProvider()->prepopulate_id());
+}
+
+TEST_F(LocaleTemplateUrlLoaderTest,
+       OverrideDefaultSearchNoOpWhenTargetMissing) {
+  test_util()->VerifyLoad();
+  ASSERT_EQ(TemplateURLPrepopulateData::google.id,
+            model()->GetDefaultSearchProvider()->prepopulate_id());
+
+  EXPECT_FALSE(loader()->OverrideDefaultSearchProvider());
+  EXPECT_EQ(TemplateURLPrepopulateData::google.id,
+            model()->GetDefaultSearchProvider()->prepopulate_id());
+}
+
+TEST_F(LocaleTemplateUrlLoaderTest, OverrideDefaultSearchNoOpWhenOtherDse) {
+  test_util()->VerifyLoad();
+  ASSERT_TRUE(loader()->LoadTemplateUrls());
+
+  TemplateURL* so_360 = model()->GetTemplateURLForKeyword(u"so.com");
+  ASSERT_NE(nullptr, so_360);
+  model()->SetUserSelectedDefaultSearchProvider(so_360);
+
+  EXPECT_FALSE(loader()->OverrideDefaultSearchProvider());
+  EXPECT_FALSE(loader()->SetGoogleAsDefaultSearch());
+  EXPECT_EQ(TemplateURLPrepopulateData::so_360.id,
+            model()->GetDefaultSearchProvider()->prepopulate_id());
+}
+
+TEST_F(LocaleTemplateUrlLoaderTest, OverrideDefaultSearchNoOpWhenManaged) {
+  test_util()->VerifyLoad();
+  ASSERT_TRUE(loader()->LoadTemplateUrls());
+
+  auto google_data =
+      TemplateURLDataFromPrepopulatedEngine(TemplateURLPrepopulateData::google);
+  SetManagedDefaultSearchPreferences(*google_data, /*enabled=*/true,
+                                     test_util()->profile());
+  ASSERT_FALSE(model()->CanDefaultSearchProviderBeModifiedByUser());
+  ASSERT_EQ(nullptr,
+            test_util()->profile()->GetPrefs()->GetUserPrefValue(
+                DefaultSearchManager::kDefaultSearchProviderDataPrefName));
+
+  EXPECT_FALSE(loader()->OverrideDefaultSearchProvider());
+  EXPECT_EQ(TemplateURLPrepopulateData::google.id,
+            model()->GetDefaultSearchProvider()->prepopulate_id());
+  EXPECT_EQ(nullptr,
+            test_util()->profile()->GetPrefs()->GetUserPrefValue(
+                DefaultSearchManager::kDefaultSearchProviderDataPrefName));
+
+  auto naver_data =
+      TemplateURLDataFromPrepopulatedEngine(TemplateURLPrepopulateData::naver);
+  SetManagedDefaultSearchPreferences(*naver_data, /*enabled=*/true,
+                                     test_util()->profile());
+  EXPECT_FALSE(loader()->SetGoogleAsDefaultSearch());
+  EXPECT_EQ(TemplateURLPrepopulateData::naver.id,
+            model()->GetDefaultSearchProvider()->prepopulate_id());
+  EXPECT_EQ(nullptr,
+            test_util()->profile()->GetPrefs()->GetUserPrefValue(
+                DefaultSearchManager::kDefaultSearchProviderDataPrefName));
 }
 
 TEST_F(LocaleTemplateUrlLoaderTest, GetLocalPrepopulatedEngines) {
@@ -167,8 +226,8 @@ TEST_F(LocaleTemplateUrlLoaderTest, OnProfileWillBeDestroyed) {
   // destroying.
   loader->LoadTemplateUrls();
   loader->RemoveTemplateUrls();
-  loader->OverrideDefaultSearchProvider();
-  loader->SetGoogleAsDefaultSearch();
+  EXPECT_FALSE(loader->OverrideDefaultSearchProvider());
+  EXPECT_FALSE(loader->SetGoogleAsDefaultSearch());
   EXPECT_TRUE(loader->GetLocalPrepopulatedEngines().empty());
   EXPECT_GT(loader->GetDesignatedSearchEngineForChina(), 0);
 }
