@@ -97,7 +97,6 @@ component("android") {
     "//ui/display",
     "//ui/display/util",
     "//ui/events",
-    "//ui/events:motionevent_jni_headers",
     "//ui/events/blink",
     "//ui/events/devices",
     "//ui/gfx",
@@ -111,6 +110,7 @@ component("android") {
     ":ui_android_feature_map_jni",
     ":ui_android_jni_headers",
     "//ui/color:color_headers",
+    "//ui/events:motionevent_jni_headers",
   ]
 }
 

@@ -9,6 +9,7 @@
 #include "base/observer_list.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/ui_android_export.h"
+#include "ui/events/motionevent_jni_headers/MotionEvent_shared_jni.h"
 #include "ui/gfx/geometry/point_f.h"
 
 namespace ui {
@@ -43,7 +44,7 @@ class UI_ANDROID_EXPORT EventForwarder {
   // |latest_event_time| will be the event time of most recent event i.e.
   // MotionEvent.getEventTimeNanos().
   bool OnTouchEvent(JNIEnv* env,
-                    jni_zero::JavaRef<jobject> motion_event,
+                    jni_zero::JavaRef<JMotionEvent> motion_event,
                     int64_t oldest_event_time_ns,
                     int64_t latest_event_time_ns,
                     int32_t android_action,
@@ -56,7 +57,7 @@ class UI_ANDROID_EXPORT EventForwarder {
                     bool is_latest_event_time_resampled);
 
   void OnMouseEvent(JNIEnv* env,
-                    jni_zero::JavaRef<jobject> motion_event,
+                    jni_zero::JavaRef<JMotionEvent> motion_event,
                     int64_t time_ns,
                     int32_t android_action,
                     int32_t android_changed_button,
@@ -98,12 +99,12 @@ class UI_ANDROID_EXPORT EventForwarder {
   bool OnGestureEvent(int32_t type, int64_t time_ms, float scale);
 
   bool OnGenericMotionEvent(JNIEnv* env,
-                            jni_zero::JavaRef<jobject> motion_event,
+                            jni_zero::JavaRef<JMotionEvent> motion_event,
                             int64_t event_time_ns,
                             int64_t down_time_ms);
 
   void OnMouseWheelEvent(JNIEnv* env,
-                         jni_zero::JavaRef<jobject> motion_event,
+                         jni_zero::JavaRef<JMotionEvent> motion_event,
                          int64_t time_ns,
                          int32_t action,
                          float x,

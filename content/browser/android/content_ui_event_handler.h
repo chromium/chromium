@@ -7,6 +7,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "ui/events/motionevent_jni_headers/MotionEvent_shared_jni.h"
 
 namespace ui {
 class KeyEventAndroid;
@@ -37,10 +38,10 @@ class ContentUiEventHandler {
   bool ScrollTo(float x, float y);
 
   void SendMouseWheelEvent(JNIEnv* env,
-                           jni_zero::JavaRef<jobject> event,
+                           jni_zero::JavaRef<JMotionEvent> event,
                            int64_t time_ns);
   void SendMouseEvent(JNIEnv* env,
-                      jni_zero::JavaRef<jobject> event,
+                      jni_zero::JavaRef<JMotionEvent> event,
                       int64_t time_ns,
                       int32_t android_action_button,
                       int32_t android_tool_type);

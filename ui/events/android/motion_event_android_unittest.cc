@@ -91,7 +91,7 @@ TEST(MotionEventAndroidTest, Constructor) {
   int action_index = -1;
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> obj =
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj =
       JNI_MotionEvent::Java_MotionEvent_obtain(
           env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
           /*metaState=*/kAndroidAltKeyDown);
@@ -164,7 +164,7 @@ TEST(MotionEventAndroidTest, ZeroPressureOnActionUpEvent) {
                                  0.2f, kAndroidToolTypeFinger);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> obj =
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj =
       JNI_MotionEvent::Java_MotionEvent_obtain(
           env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
           /*metaState=*/0);
@@ -198,7 +198,7 @@ TEST(MotionEventAndroidTest, Clone) {
   MotionEventAndroid::Pointer p0(1, 13.7f, -7.13f, 5.3f, 1.2f, 0.4f, 0.1f, 0.2f,
                                  kAndroidToolTypeFinger);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> obj =
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj =
       JNI_MotionEvent::Java_MotionEvent_obtain(
           env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
           /*metaState=*/0);
@@ -236,7 +236,7 @@ TEST(MotionEventAndroidTest, Cancel) {
                                  kAndroidToolTypeFinger);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> obj =
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj =
       JNI_MotionEvent::Java_MotionEvent_obtain(
           env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
           /*metaState=*/0);
@@ -280,7 +280,7 @@ TEST(MotionEventAndroidTest, InvalidOrientationsSanitized) {
   MotionEventAndroid::Pointer p1(1, 0, 0, 0, 0, 0, orientation1, 0, 0);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> obj =
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj =
       JNI_MotionEvent::Java_MotionEvent_obtain(
           env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
           /*metaState=*/0);
@@ -315,7 +315,7 @@ TEST(MotionEventAndroidTest, NonEmptyHistoryForNonMoveEventsSanitized) {
   MotionEventAndroid::Pointer p0(0, 0, 0, 0, 0, 0, 0, 0, 0);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> obj =
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj =
       JNI_MotionEvent::Java_MotionEvent_obtain(
           env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
           /*metaState=*/0);
@@ -355,7 +355,7 @@ TEST(MotionEventAndroidTest, ActionIndexForPointerDown) {
   int action_index = 1;
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> obj =
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj =
       JNI_MotionEvent::Java_MotionEvent_obtain(
           env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
           /*metaState=*/0);
@@ -394,7 +394,7 @@ TEST(MotionEventAndroidTest, CreateFor) {
   const int64_t event_time_ms = down_time_ms;
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> obj =
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj =
       JNI_MotionEvent::Java_MotionEvent_obtain(env, /*downTime=*/down_time_ms,
                                                /*eventTime=*/event_time_ms,
                                                /*action=*/0, /*x=*/0, /*y=*/0,

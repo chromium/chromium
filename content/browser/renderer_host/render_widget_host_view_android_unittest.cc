@@ -611,7 +611,7 @@ TEST_F(RenderWidgetHostViewAndroidTest,
   auto time_ns = (ui::EventTimeForNow() - base::TimeTicks()).InNanoseconds();
   auto action = ui::MotionEvent::Action::DOWN;
 
-  jni_zero::ScopedJavaLocalRef<jobject> obj =
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj =
       JNI_MotionEvent::Java_MotionEvent_obtain(
           env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
           /*metaState=*/0);
@@ -660,7 +660,7 @@ TEST_F(RenderWidgetHostViewAndroidTest, ResetGestureDetectionGeneratesCancel) {
   auto time_ns = (ui::EventTimeForNow() - base::TimeTicks()).InNanoseconds();
   auto action = ui::MotionEvent::Action::DOWN;
 
-  jni_zero::ScopedJavaLocalRef<jobject> obj =
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj =
       JNI_MotionEvent::Java_MotionEvent_obtain(
           env, /*downTime=*/time_ns / 1000000, /*eventTime=*/0, /*action=*/0,
           /*x=*/0, /*y=*/0,
@@ -748,7 +748,7 @@ TEST_F(RenderWidgetHostViewAndroidTest, StopFlingingOnViz) {
   auto time_ns = (ui::EventTimeForNow() - base::TimeTicks()).InNanoseconds();
   auto action = ui::MotionEvent::Action::DOWN;
 
-  jni_zero::ScopedJavaLocalRef<jobject> obj1 =
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj1 =
       JNI_MotionEvent::Java_MotionEvent_obtain(
           env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
           /*metaState=*/0);
@@ -777,7 +777,7 @@ TEST_F(RenderWidgetHostViewAndroidTest, StopFlingingOnViz) {
 
   time_ns = (ui::EventTimeForNow() - base::TimeTicks()).InNanoseconds();
 
-  jni_zero::ScopedJavaLocalRef<jobject> obj2 =
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj2 =
       JNI_MotionEvent::Java_MotionEvent_obtain(
           env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
           /*metaState=*/0);

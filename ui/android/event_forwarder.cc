@@ -63,7 +63,7 @@ void EventForwarder::SetAllowIntraAppImageDrops(bool allow) {
 }
 
 bool EventForwarder::OnTouchEvent(JNIEnv* env,
-                                  JavaRef<jobject> motion_event,
+                                  JavaRef<JMotionEvent> motion_event,
                                   int64_t oldest_event_time_ns,
                                   int64_t latest_event_time_ns,
                                   int32_t android_action,
@@ -166,7 +166,7 @@ bool EventForwarder::OnTouchEvent(JNIEnv* env,
 }
 
 void EventForwarder::OnMouseEvent(JNIEnv* env,
-                                  jni_zero::JavaRef<jobject> motion_event,
+                                  JavaRef<JMotionEvent> motion_event,
                                   int64_t time_ns,
                                   int32_t android_action,
                                   int32_t android_action_button,
@@ -275,7 +275,7 @@ bool EventForwarder::OnGestureEvent(int32_t type,
 }
 
 bool EventForwarder::OnGenericMotionEvent(JNIEnv* env,
-                                          JavaRef<jobject> motion_event,
+                                          JavaRef<JMotionEvent> motion_event,
                                           int64_t event_time_ns,
                                           int64_t down_time_ms) {
   auto size = view_->GetSizeDIPs();
@@ -318,7 +318,7 @@ bool EventForwarder::OnGenericMotionEvent(JNIEnv* env,
 }
 
 void EventForwarder::OnMouseWheelEvent(JNIEnv* env,
-                                       JavaRef<jobject> motion_event,
+                                       JavaRef<JMotionEvent> motion_event,
                                        int64_t time_ns,
                                        int32_t action,
                                        float x,

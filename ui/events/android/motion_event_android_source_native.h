@@ -50,7 +50,7 @@ class MotionEventAndroidSourceNative : public MotionEventAndroidSource {
                           size_t historical_index) const override;
   bool IsLatestEventTimeResampled() const override;
   int GetSource() const override;
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const override;
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> GetJavaObject() const override;
   int GetMetaState() const override;
   std::unique_ptr<MotionEventAndroidSource> Clone() const override;
 

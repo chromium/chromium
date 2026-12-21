@@ -16,7 +16,7 @@ namespace ui {
 // static
 std::unique_ptr<MotionEventAndroid> MotionEventAndroidFactory::CreateFromJava(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> event,
+    jni_zero::JavaRef<JMotionEvent> event,
     float pix_to_dip,
     float ticks_x,
     float ticks_y,
@@ -47,7 +47,7 @@ std::unique_ptr<MotionEventAndroid> MotionEventAndroidFactory::CreateFromJava(
 // static
 std::unique_ptr<MotionEventAndroid> MotionEventAndroidFactory::CreateFromJava(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> event,
+    jni_zero::JavaRef<JMotionEvent> event,
     float pix_to_dip,
     float ticks_x,
     float ticks_y,

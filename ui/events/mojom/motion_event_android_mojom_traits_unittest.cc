@@ -26,7 +26,7 @@ std::unique_ptr<MotionEventAndroid> GetMotionEvent() {
   const base::TimeTicks oldest_event_time = down_time + base::Milliseconds(8);
   const base::TimeTicks latest_event_time = down_time + base::Milliseconds(16);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> java_motion_event =
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> java_motion_event =
       Java_MotionEventTestUtils_getMultiTouchEventWithHistory(
           env, oldest_event_time.ToUptimeMillis(), down_time.ToUptimeMillis(),
           latest_event_time.ToUptimeMillis());

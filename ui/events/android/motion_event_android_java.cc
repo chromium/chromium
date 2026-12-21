@@ -81,7 +81,7 @@ std::unique_ptr<MotionEventAndroid> MotionEventAndroidJava::CreateFor(
 
 MotionEventAndroidJava::~MotionEventAndroidJava() = default;
 
-ScopedJavaLocalRef<jobject> MotionEventAndroidJava::GetJavaObject() const {
+ScopedJavaLocalRef<JMotionEvent> MotionEventAndroidJava::GetJavaObject() const {
   return source()->GetJavaObject();
 }
 

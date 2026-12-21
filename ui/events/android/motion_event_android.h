@@ -18,6 +18,7 @@
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/events/android/motion_event_android_source.h"
 #include "ui/events/events_export.h"
+#include "ui/events/motionevent_jni_headers/MotionEvent_shared_jni.h"
 #include "ui/events/velocity_tracker/motion_event.h"
 #include "ui/gfx/geometry/point_f.h"
 
@@ -163,7 +164,7 @@ class EVENTS_EXPORT MotionEventAndroid : public MotionEvent {
   float GetXPix(size_t pointer_index) const;
   float GetYPix(size_t pointer_index) const;
 
-  virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const;
+  virtual jni_zero::ScopedJavaLocalRef<JMotionEvent> GetJavaObject() const;
 
   struct PointerCoordinates {
     gfx::PointF position;

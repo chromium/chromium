@@ -41,7 +41,7 @@ class EVENTS_EXPORT MotionEventAndroidJava : public MotionEventAndroid {
   // Start MotionEventAndroid overrides
   std::unique_ptr<MotionEventAndroid> CreateFor(
       const gfx::PointF& point) const override;
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const override;
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> GetJavaObject() const override;
   // End MotionEventAndroid overrides
 
  private:

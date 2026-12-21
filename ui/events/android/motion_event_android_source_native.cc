@@ -120,7 +120,7 @@ int MotionEventAndroidSourceNative::GetSource() const {
   return AInputEvent_getSource(event_.a_input_event());
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JMotionEvent>
 MotionEventAndroidSourceNative::GetJavaObject() const {
   return nullptr;
 }

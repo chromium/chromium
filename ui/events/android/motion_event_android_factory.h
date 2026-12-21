@@ -14,6 +14,7 @@
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/events/android/motion_event_android.h"
 #include "ui/events/events_export.h"
+#include "ui/events/motionevent_jni_headers/MotionEvent_shared_jni.h"
 #include "ui/gfx/geometry/point_f.h"
 
 namespace ui {
@@ -24,7 +25,7 @@ class EVENTS_EXPORT MotionEventAndroidFactory {
   // Creates a MotionEventAndroid from a Java MotionEvent object.
   static std::unique_ptr<MotionEventAndroid> CreateFromJava(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> event,
+      jni_zero::JavaRef<JMotionEvent> event,
       float pix_to_dip,
       float ticks_x,
       float ticks_y,
@@ -45,7 +46,7 @@ class EVENTS_EXPORT MotionEventAndroidFactory {
 
   static std::unique_ptr<MotionEventAndroid> CreateFromJava(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> event,
+      jni_zero::JavaRef<JMotionEvent> event,
       float pix_to_dip,
       float ticks_x,
       float ticks_y,

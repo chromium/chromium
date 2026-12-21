@@ -8,6 +8,7 @@
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/events/android/motion_event_android_source.h"
 #include "ui/events/events_export.h"
+#include "ui/events/motionevent_jni_headers/MotionEvent_shared_jni.h"
 
 namespace ui {
 
@@ -16,7 +17,7 @@ class EVENTS_EXPORT MotionEventAndroidSourceJava
     : public MotionEventAndroidSource {
  public:
   static std::unique_ptr<MotionEventAndroidSource> Create(
-      jni_zero::JavaRef<jobject> event,
+      jni_zero::JavaRef<JMotionEvent> event,
       bool is_latest_event_time_resampled);
 
   MotionEventAndroidSourceJava(const MotionEventAndroidSourceJava&) = delete;
@@ -49,15 +50,15 @@ class EVENTS_EXPORT MotionEventAndroidSourceJava
                           size_t historical_index) const override;
   bool IsLatestEventTimeResampled() const override;
   int GetSource() const override;
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const override;
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> GetJavaObject() const override;
   int GetMetaState() const override;
   std::unique_ptr<MotionEventAndroidSource> Clone() const override;
 
  private:
-  explicit MotionEventAndroidSourceJava(jni_zero::JavaRef<jobject> event,
+  explicit MotionEventAndroidSourceJava(jni_zero::JavaRef<JMotionEvent> event,
                                         bool is_latest_event_time_resampled);
 
-  jni_zero::ScopedJavaGlobalRef<jobject> event_;
+  jni_zero::ScopedJavaGlobalRef<JMotionEvent> event_;
   const bool is_latest_event_time_resampled_;
 };
 

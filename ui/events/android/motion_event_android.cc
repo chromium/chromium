@@ -310,7 +310,7 @@ float MotionEventAndroid::GetYPix(size_t pointer_index) const {
   return source()->GetYPix(pointer_index);
 }
 
-ScopedJavaLocalRef<jobject> MotionEventAndroid::GetJavaObject() const {
+ScopedJavaLocalRef<JMotionEvent> MotionEventAndroid::GetJavaObject() const {
   DUMP_WILL_BE_NOTREACHED();
   return nullptr;
 }

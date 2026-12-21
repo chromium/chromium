@@ -436,10 +436,8 @@ component("events") {
       "android/motion_event_android_source_native.cc",
       "back_gesture_event.cc",
     ]
-    deps += [
-      ":keyevent_jni_headers",
-      ":motionevent_jni_headers",
-    ]
+    public_deps += [ ":motionevent_jni_headers" ]
+    deps += [ ":keyevent_jni_headers" ]
   }
 
   if (is_mac) {

@@ -115,7 +115,7 @@ int CachedHistoricalEventSource::GetSource() const {
   return input_source_;
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JMotionEvent>
 CachedHistoricalEventSource::GetJavaObject() const {
   return nullptr;
 }

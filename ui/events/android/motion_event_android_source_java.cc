@@ -18,14 +18,14 @@ namespace ui {
 
 // static
 std::unique_ptr<MotionEventAndroidSource> MotionEventAndroidSourceJava::Create(
-    jni_zero::JavaRef<jobject> event,
+    jni_zero::JavaRef<JMotionEvent> event,
     bool is_latest_event_time_resampled) {
   return base::WrapUnique(
       new MotionEventAndroidSourceJava(event, is_latest_event_time_resampled));
 }
 
 MotionEventAndroidSourceJava::MotionEventAndroidSourceJava(
-    jni_zero::JavaRef<jobject> event,
+    jni_zero::JavaRef<JMotionEvent> event,
     bool is_latest_event_time_resampled)
     : event_(event),
       is_latest_event_time_resampled_(is_latest_event_time_resampled) {
@@ -142,9 +142,9 @@ int MotionEventAndroidSourceJava::GetSource() const {
                                                      event_);
 }
 
-ScopedJavaLocalRef<jobject> MotionEventAndroidSourceJava::GetJavaObject()
+ScopedJavaLocalRef<JMotionEvent> MotionEventAndroidSourceJava::GetJavaObject()
     const {
-  return ScopedJavaLocalRef<jobject>(event_);
+  return ScopedJavaLocalRef<JMotionEvent>(event_);
 }
 
 int MotionEventAndroidSourceJava::GetMetaState() const {
