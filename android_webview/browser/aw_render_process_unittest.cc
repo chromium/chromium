@@ -108,12 +108,10 @@ class AwRenderProcessKeepAliveTest : public testing::Test {
   content::TestBrowserContext browser_context_;
 };
 
-TEST_F(AwRenderProcessKeepAliveTest, UnchangedWithoutShards) {
-  content::MockRenderProcessHost used_host(&browser_context_);
-  used_host.SetIsUsed();
-
+TEST_F(AwRenderProcessKeepAliveTest, ReleasesUnusedHostWhenNeverStarted) {
   content::MockRenderProcessHost unused_host(&browser_context_);
   ASSERT_TRUE(unused_host.IsUnused());
+  ASSERT_FALSE(unused_host.IsInitializedAndNotDead());
 
   auto* keep_alive =
       AwRenderProcessKeepAlive::GetInstanceForRenderProcessHost(&unused_host);
@@ -122,7 +120,29 @@ TEST_F(AwRenderProcessKeepAliveTest, UnchangedWithoutShards) {
   EXPECT_TRUE(keep_alive->kept_alive());
   EXPECT_EQ(1, unused_host.GetPendingReuseRefCountForTesting());
 
+  // Removing one of two AwContents keeps the host alive until the last leaves.
+  keep_alive->AddAwContents(/*has_shards=*/false);
   keep_alive->RemoveAwContents();
+  EXPECT_TRUE(keep_alive->kept_alive());
+  EXPECT_EQ(1, unused_host.GetPendingReuseRefCountForTesting());
+
+  keep_alive->RemoveAwContents();
+  EXPECT_FALSE(keep_alive->kept_alive());
+  EXPECT_EQ(0, unused_host.GetPendingReuseRefCountForTesting());
+}
+
+TEST_F(AwRenderProcessKeepAliveTest, KeepsStartedUnusedHostAlive) {
+  content::MockRenderProcessHost unused_host(&browser_context_);
+  ASSERT_TRUE(unused_host.IsUnused());
+
+  auto* keep_alive =
+      AwRenderProcessKeepAlive::GetInstanceForRenderProcessHost(&unused_host);
+  keep_alive->AddAwContents(/*has_shards=*/false);
+  ASSERT_TRUE(unused_host.Init());
+  ASSERT_TRUE(unused_host.IsInitializedAndNotDead());
+
+  keep_alive->RemoveAwContents();
+  EXPECT_TRUE(unused_host.IsUnused());
   EXPECT_TRUE(keep_alive->kept_alive());
   EXPECT_EQ(1, unused_host.GetPendingReuseRefCountForTesting());
 }
@@ -189,9 +209,6 @@ TEST_F(AwRenderProcessKeepAliveTest, KillSwitchDisabled) {
       AwRenderProcessKeepAlive::GetInstanceForRenderProcessHost(&unused_host);
   keep_alive->AddAwContents(/*has_shards=*/true);
   EXPECT_TRUE(unused_host.IsUnused());
-  EXPECT_TRUE(keep_alive->kept_alive());
-
-  keep_alive->RemoveAwContents();
   EXPECT_TRUE(keep_alive->kept_alive());
   EXPECT_EQ(1, unused_host.GetPendingReuseRefCountForTesting());
 }
