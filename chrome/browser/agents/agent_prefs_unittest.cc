@@ -36,6 +36,8 @@ TEST_F(AgentPrefsTest, RegistersExpectedDefaults) {
   EXPECT_EQ(GetDefaultSidePanelRightAligned(),
             IsSidePanelRightAligned(&prefs_));
   EXPECT_EQ(kDefaultTabIndicatorStyle, GetTabIndicatorStyle(&prefs_));
+  EXPECT_EQ(kDefaultShowNotificationCenterButton,
+            ShouldShowNotificationCenterButton(&prefs_));
   EXPECT_THAT(GetAlwaysAllowedOrigins(&prefs_), IsEmpty());
   EXPECT_THAT(GetAlwaysDisallowedOrigins(&prefs_), IsEmpty());
 }
@@ -49,6 +51,8 @@ TEST_F(AgentPrefsTest, NullPrefsReturnsDefaults) {
   EXPECT_EQ(GetDefaultSidePanelRightAligned(),
             IsSidePanelRightAligned(nullptr));
   EXPECT_EQ(kDefaultTabIndicatorStyle, GetTabIndicatorStyle(nullptr));
+  EXPECT_EQ(kDefaultShowNotificationCenterButton,
+            ShouldShowNotificationCenterButton(nullptr));
   EXPECT_THAT(GetAlwaysAllowedOrigins(nullptr), IsEmpty());
   EXPECT_THAT(GetAlwaysDisallowedOrigins(nullptr), IsEmpty());
   const url::Origin example = url::Origin::Create(GURL("https://example.com"));
@@ -144,6 +148,17 @@ TEST_F(AgentPrefsTest, SidePanelRightAlignedHonorsPrefAndClear) {
   EXPECT_FALSE(IsSidePanelRightAligned(&prefs_));
   prefs_.ClearPref(kAgentsSidePanelRightAligned);
   EXPECT_EQ(base::i18n::IsRTL(), IsSidePanelRightAligned(&prefs_));
+}
+
+TEST_F(AgentPrefsTest, ShowNotificationCenterButtonHonorsFalse) {
+  prefs_.SetBoolean(kAgentsShowNotificationCenterButton, false);
+  EXPECT_FALSE(ShouldShowNotificationCenterButton(&prefs_));
+}
+
+TEST_F(AgentPrefsTest, ShowNotificationCenterButtonHonorsTrue) {
+  prefs_.SetBoolean(kAgentsShowNotificationCenterButton, false);
+  prefs_.SetBoolean(kAgentsShowNotificationCenterButton, true);
+  EXPECT_TRUE(ShouldShowNotificationCenterButton(&prefs_));
 }
 
 TEST_F(AgentPrefsTest, ParseOriginSettingNormalizesAndValidates) {

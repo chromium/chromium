@@ -117,6 +117,8 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
                                 GetDefaultSidePanelRightAligned());
   registry->RegisterIntegerPref(kAgentsTabIndicatorStyle,
                                 static_cast<int>(kDefaultTabIndicatorStyle));
+  registry->RegisterBooleanPref(kAgentsShowNotificationCenterButton,
+                                kDefaultShowNotificationCenterButton);
   registry->RegisterListPref(kAgentsAlwaysAllowedOrigins);
   registry->RegisterListPref(kAgentsAlwaysDisallowedOrigins);
 }
@@ -194,6 +196,13 @@ bool IsSidePanelRightAligned(const PrefService* prefs) {
     return GetDefaultSidePanelRightAligned();
   }
   return prefs->GetBoolean(kAgentsSidePanelRightAligned);
+}
+
+bool ShouldShowNotificationCenterButton(const PrefService* prefs) {
+  if (!prefs) {
+    return kDefaultShowNotificationCenterButton;
+  }
+  return prefs->GetBoolean(kAgentsShowNotificationCenterButton);
 }
 
 std::optional<url::Origin> ParseOriginSetting(std::string_view input) {

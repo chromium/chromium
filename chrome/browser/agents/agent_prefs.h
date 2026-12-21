@@ -93,6 +93,12 @@ inline constexpr char kAgentsSidePanelRightAligned[] =
 // Integer preference storing `TabIndicatorStyle`.
 inline constexpr char kAgentsTabIndicatorStyle[] = "agents.tab_indicator_style";
 
+// Boolean preference controlling whether the agent notification center button
+// is shown. When it is hidden, each agent button shows its own status
+// indicator instead.
+inline constexpr char kAgentsShowNotificationCenterButton[] =
+    "agents.show_notification_center_button";
+
 // List preference storing canonical serialized HTTP(S) origins configured by
 // the user in chrome://settings/ai/agents that agents are always allowed to
 // navigate to without prompting.
@@ -117,6 +123,7 @@ inline constexpr int kMaxHoverDelayMs = 1000;
 inline constexpr TabIndicatorStyle kDefaultTabIndicatorStyle =
     TabIndicatorStyle::kRightOfTab;
 inline constexpr FlyoutContent kDefaultFlyoutContent = FlyoutContent::kChrome;
+inline constexpr bool kDefaultShowNotificationCenterButton = true;
 
 // Registers profile preferences for agents.
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
@@ -137,6 +144,10 @@ bool GetDefaultSidePanelRightAligned();
 // right edge, falling back to `GetDefaultSidePanelRightAligned()` when `prefs`
 // is null or the preference is unset.
 bool IsSidePanelRightAligned(const PrefService* prefs);
+
+// Returns whether the agent notification center button is shown, or
+// `kDefaultShowNotificationCenterButton` when `prefs` is null.
+bool ShouldShowNotificationCenterButton(const PrefService* prefs);
 
 // Returns the configured hover delay clamped to [0, kMaxHoverDelayMs], or
 // `kDefaultHoverDelayMs` when `prefs` is null.
