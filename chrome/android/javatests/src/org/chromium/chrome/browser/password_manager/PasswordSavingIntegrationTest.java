@@ -4,13 +4,14 @@
 
 package org.chromium.chrome.browser.password_manager;
 
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
+
 import static org.chromium.base.ThreadUtils.runOnUiThreadBlocking;
 import static org.chromium.base.test.util.Matchers.is;
 import static org.chromium.content_public.browser.test.util.DOMUtils.enterInputIntoTextField;
 
 import android.widget.TextView;
 
-import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.filters.MediumTest;
 
 import org.junit.After;
@@ -20,6 +21,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.FakeTimeTestRule;
+import org.chromium.base.test.transit.ViewElement;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
@@ -32,15 +34,14 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.ui.BottomSheetFacility;
 import org.chromium.chrome.test.util.browser.signin.SigninTestRule;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerProvider;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
 import org.chromium.components.messages.MessagesTestHelper;
 import org.chromium.components.signin.test.util.TestAccounts;
 import org.chromium.content_public.browser.ImeAdapter;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.content_public.browser.test.transit.HtmlElement;
+import org.chromium.content_public.browser.test.transit.WebPage;
 import org.chromium.content_public.browser.test.util.DOMUtils;
 import org.chromium.content_public.browser.test.util.TestInputMethodManagerWrapper;
 import org.chromium.content_public.browser.test.util.WebContentsUtils;
@@ -88,10 +89,19 @@ public class PasswordSavingIntegrationTest {
 
     private WebPageStation mStartingPage;
     private PasswordStoreBridge mPasswordStoreBridge;
-    private BottomSheetController mBottomSheetController;
-    private BottomSheetTestSupport mBottomSheetTestSupport;
     private WebContents mWebContents;
     private TestInputMethodManagerWrapper mInputMethodManagerWrapper;
+
+    private static class ChangePasswordFormPage extends WebPage {
+        public final HtmlElement annotatedOldPasswordField =
+                declareHtmlElement(
+                        "#" + OLD_PASSWORD_NODE_ID + "[" + PASSWORD_MANAGER_ANNOTATION + "]");
+    }
+
+    private static class TouchToFillSheetFacility extends BottomSheetFacility<WebPageStation> {
+        public final ViewElement<ButtonCompat> continueButtonElement =
+                declareDescendantView(ButtonCompat.class, withId(R.id.touch_to_fill_button_title));
+    }
 
     @Before
     public void setup() throws Exception {
@@ -102,10 +112,6 @@ public class PasswordSavingIntegrationTest {
 
         runOnUiThreadBlocking(
                 () -> {
-                    mBottomSheetController =
-                            BottomSheetControllerProvider.from(
-                                    mActivityTestRule.getActivity().getWindowAndroid());
-                    mBottomSheetTestSupport = new BottomSheetTestSupport(mBottomSheetController);
                     mPasswordStoreBridge =
                             new PasswordStoreBridge(mActivityTestRule.getProfile(false));
                 });
@@ -177,31 +183,25 @@ public class PasswordSavingIntegrationTest {
                     mPasswordStoreBridge.insertPasswordCredential(testCredential);
                 });
 
+        // Load the page and wait for autofill to parse the form and label the password field.
+        ChangePasswordFormPage changePasswordFormPage = new ChangePasswordFormPage();
         WebPageStation formPage =
-                mStartingPage.loadWebPageProgrammatically(
-                        mActivityTestRule.getTestServer().getURL(CHANGE_PASSWORD_FORM_URL));
+                mStartingPage.loadPageProgrammatically(
+                        mActivityTestRule.getTestServer().getURL(CHANGE_PASSWORD_FORM_URL),
+                        WebPageStation.newBuilder().withState(changePasswordFormPage));
 
-        // Wait for autofill to parse the form and label the password field.
-        waitForPmParserAnnotation(mWebContents, OLD_PASSWORD_NODE_ID);
-
-        // Focus the field to bring up the TouchToFillSuggestions.
-        DOMUtils.clickNode(mWebContents, OLD_PASSWORD_NODE_ID);
-
-        // Wait for TTF to show up.
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        // Focus the field to bring up the TouchToFillSuggestions and wait for TTF to show up.
+        TouchToFillSheetFacility sheet =
+                changePasswordFormPage
+                        .annotatedOldPasswordField
+                        .clickTo()
+                        .enterFacility(new TouchToFillSheetFacility());
 
         // The sheet ignores taps that arrive too soon after it is shown.
         mFakeTimeTestRule.advanceMillis(TOUCH_TO_FILL_INPUT_PROTECTION_MS);
 
-        // Click the TTF button that inserts the credential in the form.
-        ButtonCompat continueButton = (ButtonCompat) getCredentials().getChildAt(2);
-        runOnUiThreadBlocking(
-                () -> {
-                    continueButton.performClick();
-                });
-
-        // Wait till TTF closes.
-        waitForBottomSheetClosed();
+        // Click the TTF button that inserts the credential in the form and wait till TTF closes.
+        sheet.continueButtonElement.clickTo().exitFacility();
 
         // Enter the new password.
         DOMUtils.clickNode(
@@ -277,14 +277,5 @@ public class PasswordSavingIntegrationTest {
                                     PASSWORD_MANAGER_ANNOTATION, webContents, nodeID, String.class);
                     return attribute != null;
                 });
-    }
-
-    private void waitForBottomSheetClosed() {
-        runOnUiThreadBlocking(() -> mBottomSheetTestSupport.endAllAnimations());
-        BottomSheetTestSupport.waitForState(mBottomSheetController, SheetState.HIDDEN);
-    }
-
-    private RecyclerView getCredentials() {
-        return mActivityTestRule.getActivity().findViewById(R.id.sheet_item_list);
     }
 }

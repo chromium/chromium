@@ -44,11 +44,7 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerProvider;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
+import org.chromium.chrome.test.transit.ui.BottomSheetFacility;
 import org.chromium.components.messages.MessagesTestHelper;
 import org.chromium.components.signin.base.CoreAccountInfo;
 import org.chromium.content_public.browser.test.transit.HtmlElement;
@@ -63,6 +59,7 @@ import org.chromium.ui.test.util.GmsCoreVersionRestriction;
 
 import java.util.ArrayList;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Integration tests for password generation. */
 @RunWith(ChromeJUnit4ClassRunner.class)
@@ -102,7 +99,6 @@ public class PasswordGenerationIntegrationTest {
     private PasswordStoreBridge mPasswordStoreBridge;
     private ChromeTabbedActivity mActivity;
     private RecyclerView mKeyboardAccessoryBarItems;
-    private BottomSheetController mBottomSheetController;
     private WebPageStation mPage;
     private PasswordGenerationFormPage mFormPage;
 
@@ -124,9 +120,6 @@ public class PasswordGenerationIntegrationTest {
                 () -> {
                     mPasswordStoreBridge =
                             new PasswordStoreBridge(mActivityTestRule.getProfile(false));
-                    mBottomSheetController =
-                            BottomSheetControllerProvider.from(
-                                    mActivityTestRule.getActivity().getWindowAndroid());
                 });
 
         mTestServer =
@@ -159,14 +152,14 @@ public class PasswordGenerationIntegrationTest {
     @DisabledTest(message = "https://crbug.com/562982887")
     public void testAutomaticGenerationCancel() throws TimeoutException {
         waitForGenerationLabel();
-        focusField(PASSWORD_NODE_ID);
-        dismissBottomSheet();
+        BottomSheetFacility<WebPageStation> sheet =
+                mFormPage.passwordField.clickTo().enterFacility(new BottomSheetFacility<>());
+        sheet.dismiss();
         // Focus again, because the sheet steals the focus from web contents.
         focusField(PASSWORD_NODE_ID);
         mHelper.waitForKeyboardAccessoryToBeShown(true);
-        clickSuggestPasswordInItemsBar();
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
-        rejectPasswordInGenerationBottomSheet(mActivity);
+        sheet = clickSuggestPasswordInItemsBar();
+        sheet.runTo(() -> rejectPasswordInGenerationBottomSheet(mActivity)).exitFacility();
         mPage.noopTo().waitFor(mFormPage.passwordField.valueIs(""));
         assertNoMessagesAreShown();
         CriteriaHelper.pollUiThread(
@@ -191,9 +184,8 @@ public class PasswordGenerationIntegrationTest {
         focusField(PASSWORD_NODE_ID_MANUAL);
         mHelper.waitForKeyboardAccessoryToBeShown();
         toggleAccessorySheet();
-        pressManualGenerationSuggestion();
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
-        rejectPasswordInGenerationBottomSheet(mActivity);
+        BottomSheetFacility<WebPageStation> sheet = pressManualGenerationSuggestion();
+        sheet.runTo(() -> rejectPasswordInGenerationBottomSheet(mActivity)).exitFacility();
         mPage.noopTo().waitFor(mFormPage.manualPasswordField.valueIs(""));
         assertNoMessagesAreShown();
         CriteriaHelper.pollUiThread(
@@ -215,14 +207,14 @@ public class PasswordGenerationIntegrationTest {
     @DisabledTest(message = "https://crbug.com/562982887")
     public void testAutomaticGenerationUsePassword() throws InterruptedException, TimeoutException {
         waitForGenerationLabel();
-        focusField(PASSWORD_NODE_ID);
-        dismissBottomSheet();
+        BottomSheetFacility<WebPageStation> sheet =
+                mFormPage.passwordField.clickTo().enterFacility(new BottomSheetFacility<>());
+        sheet.dismiss();
         // Focus again, because the sheet steals the focus from web contents.
         focusField(PASSWORD_NODE_ID);
         mHelper.waitForKeyboardAccessoryToBeShown(true);
-        clickSuggestPasswordInItemsBar();
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
-        String generatedPassword = acceptPasswordInGenerationBottomSheet(mActivity);
+        sheet = clickSuggestPasswordInItemsBar();
+        String generatedPassword = acceptPasswordInGenerationSheet(sheet);
         mPage.noopTo().waitFor(mFormPage.passwordField.valueIs(generatedPassword));
         submitForm(SUBMIT_NODE_ID);
         waitForMessageShown();
@@ -249,9 +241,8 @@ public class PasswordGenerationIntegrationTest {
         focusField(PASSWORD_NODE_ID_MANUAL);
         mHelper.waitForKeyboardAccessoryToBeShown();
         toggleAccessorySheet();
-        pressManualGenerationSuggestion();
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
-        String generatedPassword = acceptPasswordInGenerationBottomSheet(mActivity);
+        BottomSheetFacility<WebPageStation> sheet = pressManualGenerationSuggestion();
+        String generatedPassword = acceptPasswordInGenerationSheet(sheet);
         mPage.noopTo().waitFor(mFormPage.manualPasswordField.valueIs(generatedPassword));
         submitForm(SUBMIT_NODE_ID_MANUAL);
         waitForMessageShown();
@@ -265,7 +256,7 @@ public class PasswordGenerationIntegrationTest {
                 });
     }
 
-    private void pressManualGenerationSuggestion() {
+    private BottomSheetFacility<WebPageStation> pressManualGenerationSuggestion() {
         CriteriaHelper.pollUiThread(() -> mActivity.findViewById(R.id.passwords_sheet) != null);
         ArrayList<View> selectedViews = new ArrayList<>();
         mActivity
@@ -275,7 +266,8 @@ public class PasswordGenerationIntegrationTest {
                         mActivity.getString(R.string.password_generation_accessory_button),
                         View.FIND_VIEWS_WITH_TEXT);
         View generationButton = selectedViews.get(0);
-        runOnUiThreadBlocking(generationButton::callOnClick);
+        return mPage.runOnUiThreadTo(generationButton::callOnClick)
+                .enterFacility(new BottomSheetFacility<>());
     }
 
     private void toggleAccessorySheet() {
@@ -303,19 +295,30 @@ public class PasswordGenerationIntegrationTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
     }
 
-    private void clickSuggestPasswordInItemsBar() {
+    private BottomSheetFacility<WebPageStation> clickSuggestPasswordInItemsBar() {
+        AtomicReference<Button> buttonRef = new AtomicReference<>();
         CriteriaHelper.pollUiThread(
                 () -> {
                     mKeyboardAccessoryBarItems = mActivity.findViewById(R.id.bar_items_view);
-                    Button button =
-                            (Button)
-                                    mKeyboardAccessoryBarItems.findViewHolderForLayoutPosition(0)
-                                            .itemView;
+                    Criteria.checkThat(mKeyboardAccessoryBarItems, Matchers.notNullValue());
+                    RecyclerView.ViewHolder viewHolder =
+                            mKeyboardAccessoryBarItems.findViewHolderForLayoutPosition(0);
+                    Criteria.checkThat(viewHolder, Matchers.notNullValue());
+                    Button button = (Button) viewHolder.itemView;
                     Assert.assertEquals(
                             mActivity.getString(R.string.password_generation_accessory_button),
                             button.getText());
-                    button.performClick();
+                    buttonRef.set(button);
                 });
+        return mPage.runOnUiThreadTo(() -> buttonRef.get().performClick())
+                .enterFacility(new BottomSheetFacility<>());
+    }
+
+    private String acceptPasswordInGenerationSheet(BottomSheetFacility<WebPageStation> sheet) {
+        AtomicReference<String> generatedPassword = new AtomicReference<>();
+        sheet.runTo(() -> generatedPassword.set(acceptPasswordInGenerationBottomSheet(mActivity)))
+                .exitFacility();
+        return generatedPassword.get();
     }
 
     private void focusField(String node) throws TimeoutException {
@@ -355,16 +358,5 @@ public class PasswordGenerationIntegrationTest {
                                 "Message is not enqueued.",
                                 MessagesTestHelper.getMessageCount(window),
                                 Matchers.is(1)));
-    }
-
-    private void dismissBottomSheet() {
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
-        ThreadUtils.runOnUiThreadBlocking(
-                () ->
-                        mBottomSheetController.hideContent(
-                                mBottomSheetController.getCurrentSheetContent(),
-                                false,
-                                StateChangeReason.BACK_PRESS));
-        BottomSheetTestSupport.waitForState(mBottomSheetController, SheetState.HIDDEN);
     }
 }
