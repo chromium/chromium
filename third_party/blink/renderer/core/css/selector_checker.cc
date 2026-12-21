@@ -1598,6 +1598,10 @@ bool SelectorChecker::MatchesAnyInList(const SelectorCheckingContext& context,
 
 namespace {
 
+Element* TraverseToParent(Element* element) {
+  return element->parentElement();
+}
+
 Element* TraverseToParentOrShadowHost(Element* element) {
   return element->ParentOrShadowHostElement();
 }
@@ -1672,19 +1676,23 @@ inline bool CacheMatchedElementsAndReturnMatchedResultForDirectRelation(
 }
 
 inline bool CacheMatchedElementsAndReturnMatchedResult(
-    CSSSelector::RelationType leftmost_relation,
+    const CheckPseudoHasArgumentContext& argument_context,
     Element* has_anchor_element,
     HeapVector<Member<Element>>& has_argument_leftmost_compound_matches,
     CheckPseudoHasCacheScope::Context& cache_scope_context) {
-  switch (leftmost_relation) {
+  // Stop at the shadow root unless matching :host:has().
+  auto* next_ancestor = argument_context.MatchInShadowTree()
+                            ? TraverseToParentOrShadowHost
+                            : TraverseToParent;
+  switch (argument_context.LeftmostRelation()) {
     case CSSSelector::kRelativeDescendant:
       return CacheMatchedElementsAndReturnMatchedResultForIndirectRelation(
           has_anchor_element, has_argument_leftmost_compound_matches,
-          cache_scope_context, TraverseToParentOrShadowHost);
+          cache_scope_context, next_ancestor);
     case CSSSelector::kRelativeChild:
       return CacheMatchedElementsAndReturnMatchedResultForDirectRelation(
           has_anchor_element, has_argument_leftmost_compound_matches,
-          cache_scope_context, TraverseToParentOrShadowHost);
+          cache_scope_context, next_ancestor);
     case CSSSelector::kRelativeDirectAdjacent:
       return CacheMatchedElementsAndReturnMatchedResultForDirectRelation(
           has_anchor_element, has_argument_leftmost_compound_matches,
@@ -2192,8 +2200,6 @@ bool SelectorChecker::CheckPseudoHas(const SelectorCheckingContext& context,
       continue;
     }
 
-    CSSSelector::RelationType leftmost_relation =
-        argument_context.LeftmostRelation();
     CheckPseudoHasCacheScope::Context cache_scope_context(&document,
                                                           argument_context);
 
@@ -2260,7 +2266,7 @@ bool SelectorChecker::CheckPseudoHas(const SelectorCheckingContext& context,
       last_argument_checked_depth = iterator.CurrentDepth();
 
       selector_matched = CacheMatchedElementsAndReturnMatchedResult(
-          leftmost_relation, has_anchor_element,
+          argument_context, has_anchor_element,
           has_argument_leftmost_compound_matches, cache_scope_context);
 
       if (selector_matched) {
