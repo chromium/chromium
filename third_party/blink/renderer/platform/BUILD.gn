@@ -2814,9 +2814,13 @@ if (current_cpu == "x86" || current_cpu == "x64") {
       "//third_party/blink/renderer:non_test_config",
     ]
     public_deps = [ ":blink_platform_public_deps" ]
+
+    # On Android, Clang enables AVX per function in vector_math_avx.h.
+    # Otherwise the linker can reuse AVX-compiled template instantiations
+    # in code that runs on CPUs without AVX.
     if (is_win) {
       cflags = [ "/arch:AVX" ]
-    } else {
+    } else if (!is_android || !is_clang) {
       cflags = [ "-mavx" ]
     }
   }

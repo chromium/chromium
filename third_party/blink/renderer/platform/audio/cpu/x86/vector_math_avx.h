@@ -8,6 +8,7 @@
 #include <cstddef>
 
 #include "base/containers/span.h"
+#include "build/build_config.h"
 #include "third_party/blink/renderer/platform/audio/audio_array.h"
 
 namespace blink::vector_math::avx {
@@ -16,6 +17,14 @@ constexpr size_t kBitsPerRegister = 256u;
 constexpr size_t kPackedFloatsPerRegister =
     kBitsPerRegister / (sizeof(float) * 8u);
 constexpr size_t kFramesToProcessMask = ~(kPackedFloatsPerRegister - 1u);
+
+#if BUILDFLAG(IS_ANDROID) && defined(__clang__)
+// Limit AVX to these functions. Compiling the entire translation unit
+// with -mavx can emit AVX instructions in shared template instantiations
+// that also run on CPUs without AVX support.
+#pragma clang attribute push(__attribute__((target("avx"))), \
+                             apply_to = function)
+#endif
 
 bool IsAligned(const float*);
 
@@ -77,6 +86,10 @@ void Zvmul(base::span<const float> real1,
            base::span<const float> imag2,
            base::span<float> real_dest,
            base::span<float> imag_dest);
+
+#if BUILDFLAG(IS_ANDROID) && defined(__clang__)
+#pragma clang attribute pop
+#endif
 
 }  // namespace blink::vector_math::avx
 
