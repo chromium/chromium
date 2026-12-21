@@ -12,6 +12,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
+import android.view.MenuItem;
 import android.widget.LinearLayout;
 
 import org.junit.Before;
@@ -24,6 +25,7 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.chrome.browser.bookmarks.BookmarkToolbarProperties.OverflowMenuItem;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.bookmarks.BookmarkType;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectableListToolbar.NavigationButton;
@@ -117,6 +119,22 @@ public class BookmarkToolbarViewBinderTest {
 
         mModel.set(BookmarkToolbarProperties.SELECTION_MODE_SHOW_COPY_LINK, false);
         assertFalse(isCopyLinkVisible());
+    }
+
+    @Test
+    public void testBindOverflowMenuItems() {
+        PropertyModelChangeProcessor.create(
+                mModel, mBookmarkToolbar, BookmarkToolbarViewBinder::bind);
+        MenuItem overflowItem = mBookmarkToolbar.getMenu().findItem(R.id.normal_overflow_menu_id);
+
+        mModel.set(
+                BookmarkToolbarProperties.OVERFLOW_MENU_ITEMS,
+                List.of(new OverflowMenuItem(/* menuId= */ 1, R.string.create_new_folder)));
+        assertTrue(overflowItem.isVisible());
+        assertEquals(1, overflowItem.getSubMenu().size());
+
+        mModel.set(BookmarkToolbarProperties.OVERFLOW_MENU_ITEMS, List.of());
+        assertFalse(overflowItem.isVisible());
     }
 
     @Test

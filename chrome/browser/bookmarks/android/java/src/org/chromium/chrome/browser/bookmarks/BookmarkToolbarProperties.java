@@ -6,7 +6,11 @@ package org.chromium.chrome.browser.bookmarks;
 
 import android.view.View;
 
+import androidx.annotation.IdRes;
+import androidx.annotation.StringRes;
+
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.bookmarks.BookmarkUiState.BookmarkUiMode;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate;
@@ -17,6 +21,7 @@ import org.chromium.ui.modelutil.PropertyModel.WritableIntPropertyKey;
 import org.chromium.ui.modelutil.PropertyModel.WritableObjectPropertyKey;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
 
 /**
@@ -25,6 +30,29 @@ import java.util.function.Function;
  */
 @NullMarked
 class BookmarkToolbarProperties {
+    /** An item in the toolbar's overflow menu; clicks dispatch its menu id. */
+    static final class OverflowMenuItem {
+        public final @IdRes int menuId;
+        public final @StringRes int titleRes;
+
+        OverflowMenuItem(@IdRes int menuId, @StringRes int titleRes) {
+            this.menuId = menuId;
+            this.titleRes = titleRes;
+        }
+
+        @Override
+        public boolean equals(@Nullable Object o) {
+            if (this == o) return true;
+            if (!(o instanceof OverflowMenuItem other)) return false;
+            return menuId == other.menuId && titleRes == other.titleRes;
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(menuId, titleRes);
+        }
+    }
+
     /** Dependencies */
     static final WritableObjectPropertyKey<SelectionDelegate<BookmarkId>> SELECTION_DELEGATE =
             new WritableObjectPropertyKey<>();
@@ -46,6 +74,9 @@ class BookmarkToolbarProperties {
     static final WritableBooleanPropertyKey NEW_FOLDER_BUTTON_ENABLED =
             new WritableBooleanPropertyKey();
     static final WritableBooleanPropertyKey CHROME_ICON_VISIBLE = new WritableBooleanPropertyKey();
+    // Items in the overflow menu before the close button; the menu is hidden while empty.
+    static final WritableObjectPropertyKey<List<OverflowMenuItem>> OVERFLOW_MENU_ITEMS =
+            new WritableObjectPropertyKey<>();
     // Can change within SelectableListToolbar which makes the model value to become stale.
     static final WritableObjectPropertyKey<Integer> NAVIGATION_BUTTON_STATE =
             new WritableObjectPropertyKey<>(/* skipEquality= */ true);
@@ -94,6 +125,7 @@ class BookmarkToolbarProperties {
         NEW_FOLDER_BUTTON_VISIBLE,
         NEW_FOLDER_BUTTON_ENABLED,
         CHROME_ICON_VISIBLE,
+        OVERFLOW_MENU_ITEMS,
         NAVIGATION_BUTTON_STATE,
         SORT_MENU_IDS,
         SORT_MENU_IDS_ENABLED,

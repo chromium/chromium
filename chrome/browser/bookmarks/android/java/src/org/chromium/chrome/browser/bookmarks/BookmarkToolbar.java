@@ -8,7 +8,9 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.content.Context;
 import android.util.AttributeSet;
+import android.view.Menu;
 import android.view.MenuItem;
+import android.view.SubMenu;
 import android.view.View;
 import android.view.View.OnClickListener;
 
@@ -19,6 +21,7 @@ import androidx.core.view.MenuCompat;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.bookmarks.BookmarkToolbarProperties.OverflowMenuItem;
 import org.chromium.chrome.browser.bookmarks.BookmarkUiState.BookmarkUiMode;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.browser_ui.util.ToolbarUtils;
@@ -50,6 +53,7 @@ public class BookmarkToolbar extends SelectableListToolbar<BookmarkId>
     private boolean mSelectionShowMarkRead;
     private boolean mSelectionShowMarkUnread;
     private boolean mChromeIconVisible;
+    private List<OverflowMenuItem> mOverflowMenuItems = List.of();
     private @NavigationButton int mNavigationButtonState = NavigationButton.NONE;
 
     public static final List<Integer> SORT_MENU_IDS =
@@ -61,6 +65,14 @@ public class BookmarkToolbar extends SelectableListToolbar<BookmarkId>
                     R.id.sort_by_alpha,
                     R.id.sort_by_reverse_alpha);
     public static final List<Integer> VIEW_MENU_IDS = List.of(R.id.visual_view, R.id.compact_view);
+    // Normal-mode actions kept as icons while the overflow menu shows.
+    private static final List<Integer> OVERFLOW_ROW_MENU_IDS =
+            List.of(
+                    R.id.normal_options_submenu,
+                    R.id.edit_menu_id,
+                    R.id.create_new_folder_menu_id,
+                    R.id.normal_overflow_menu_id,
+                    R.id.close_menu_id);
 
     private @Nullable List<Integer> mSortMenuIds;
     private boolean mSortMenuIdsEnabled;
@@ -122,6 +134,34 @@ public class BookmarkToolbar extends SelectableListToolbar<BookmarkId>
     void setNewFolderButtonEnabled(boolean enabled) {
         mNewFolderButtonEnabled = enabled;
         getMenu().findItem(R.id.create_new_folder_menu_id).setEnabled(enabled);
+    }
+
+    /**
+     * Sets the items in the overflow menu before the close button. Clicks are dispatched with each
+     * item's menu id. The menu is hidden while there are none.
+     */
+    void setOverflowMenuItems(List<OverflowMenuItem> items) {
+        mOverflowMenuItems = items;
+        // Selection mode hides the normal menu group; showNormalView() re-applies the items.
+        if (mIsSelectionEnabled) return;
+        MenuItem overflowMenu = getMenu().findItem(R.id.normal_overflow_menu_id);
+        SubMenu subMenu = assumeNonNull(overflowMenu.getSubMenu());
+        subMenu.clear();
+        for (OverflowMenuItem item : items) {
+            subMenu.add(Menu.NONE, item.menuId, Menu.NONE, item.titleRes);
+        }
+        boolean visible = !items.isEmpty();
+        overflowMenu.setVisible(visible);
+        // With the overflow menu, the actions may not all fit on narrow phones. Keep them all
+        // as icons so no system overflow appears after the close button; the title ellipsizes
+        // instead.
+        int showAsAction =
+                visible ? MenuItem.SHOW_AS_ACTION_ALWAYS : MenuItem.SHOW_AS_ACTION_IF_ROOM;
+        for (int id : OVERFLOW_ROW_MENU_IDS) {
+            // setIsDialogUi(false) removes the close button.
+            MenuItem item = getMenu().findItem(id);
+            if (item != null) item.setShowAsAction(showAsAction);
+        }
     }
 
     void setChromeIconVisible(boolean visible) {
@@ -265,6 +305,7 @@ public class BookmarkToolbar extends SelectableListToolbar<BookmarkId>
         setEditButtonVisible(mEditButtonVisible);
         setNewFolderButtonVisible(mNewFolderButtonVisible);
         setNewFolderButtonEnabled(mNewFolderButtonEnabled);
+        setOverflowMenuItems(mOverflowMenuItems);
         setSortMenuIdsEnabled(mSortMenuIdsEnabled);
         setChromeIconVisible(mChromeIconVisible);
     }

@@ -536,6 +536,12 @@ public class BookmarkToolbarMediatorTest {
     }
 
     @Test
+    public void testOnMenuItemClick_overflowMenu() {
+        // Tapping the overflow menu itself only opens its submenu.
+        assertTrue(mMediator.onMenuIdClick(R.id.normal_overflow_menu_id));
+    }
+
+    @Test
     public void testOnMenuItemClick_selectionModeEditMenu() {
         setCurrentSelection(
                 mBookmarkModel.addBookmark(

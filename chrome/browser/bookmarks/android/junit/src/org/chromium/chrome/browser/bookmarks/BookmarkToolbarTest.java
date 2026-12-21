@@ -14,7 +14,9 @@ import static org.mockito.Mockito.when;
 
 import android.app.Activity;
 import android.graphics.Color;
+import android.view.Menu;
 import android.view.MenuItem;
+import android.view.SubMenu;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -35,9 +37,11 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
+import org.robolectric.annotation.Config;
 
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.chrome.browser.bookmarks.BookmarkToolbarProperties.OverflowMenuItem;
 import org.chromium.chrome.browser.bookmarks.BookmarkUiState.BookmarkUiMode;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.bookmarks.BookmarkType;
@@ -46,6 +50,7 @@ import org.chromium.components.browser_ui.widget.selectable_list.SelectableListT
 import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate;
 import org.chromium.ui.base.TestActivity;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
@@ -162,6 +167,105 @@ public class BookmarkToolbarTest {
     public void onNavigationBack() {
         mBookmarkToolbar.onNavigationBack();
         verify(mNavigateBackRunnable).run();
+    }
+
+    // Not a toolbar menu id, so lookups can only find the overflow item.
+    private static final int OVERFLOW_ITEM_ID = 12345;
+
+    private static OverflowMenuItem createOverflowItem() {
+        return new OverflowMenuItem(OVERFLOW_ITEM_ID, R.string.create_new_folder);
+    }
+
+    @Test
+    public void testOverflowMenu_hiddenWithoutItems() {
+        MenuItem overflowItem = mBookmarkToolbar.getMenu().findItem(R.id.normal_overflow_menu_id);
+        assertFalse(overflowItem.isVisible());
+
+        mBookmarkToolbar.setOverflowMenuItems(List.of(createOverflowItem()));
+        assertTrue(overflowItem.isVisible());
+
+        mBookmarkToolbar.setOverflowMenuItems(List.of());
+        assertFalse(overflowItem.isVisible());
+
+        // Tablets and desktop remove the close button; the button still shows.
+        mBookmarkToolbar.setIsDialogUi(/* isDialogUi= */ false);
+        mBookmarkToolbar.setOverflowMenuItems(List.of(createOverflowItem()));
+        assertTrue(overflowItem.isVisible());
+    }
+
+    @Test
+    public void testOverflowMenu_hiddenInSelectionMode() {
+        MenuItem overflowItem = mBookmarkToolbar.getMenu().findItem(R.id.normal_overflow_menu_id);
+        when(mSelectionDelegate.isSelectionEnabled()).thenReturn(true);
+        mBookmarkToolbar.onSelectionStateChange(List.of(BOOKMARK_ID_ONE));
+
+        mBookmarkToolbar.setOverflowMenuItems(List.of(createOverflowItem()));
+        assertFalse(overflowItem.isVisible());
+
+        when(mSelectionDelegate.isSelectionEnabled()).thenReturn(false);
+        mBookmarkToolbar.onSelectionStateChange(List.of());
+        assertTrue(overflowItem.isVisible());
+        SubMenu subMenu = overflowItem.getSubMenu();
+        assertEquals(1, subMenu.size());
+        assertEquals(OVERFLOW_ITEM_ID, subMenu.getItem(0).getItemId());
+    }
+
+    @Test
+    public void testOverflowMenu_beforeClose() {
+        Menu menu = mBookmarkToolbar.getMenu();
+        int overflowIndex = -1;
+        int closeIndex = -1;
+        for (int i = 0; i < menu.size(); i++) {
+            int id = menu.getItem(i).getItemId();
+            if (id == R.id.normal_overflow_menu_id) overflowIndex = i;
+            if (id == R.id.close_menu_id) closeIndex = i;
+        }
+        assertTrue(overflowIndex >= 0 && overflowIndex < closeIndex);
+    }
+
+    @Test
+    public void testOverflowMenu_itemDispatchesItsMenuId() {
+        List<Integer> clickedIds = new ArrayList<>();
+        mBookmarkToolbar.setMenuIdClickedFunction(
+                id -> {
+                    clickedIds.add(id);
+                    return true;
+                });
+        mBookmarkToolbar.setOverflowMenuItems(List.of(createOverflowItem()));
+        // Setting the items again replaces them rather than adding duplicates.
+        mBookmarkToolbar.setOverflowMenuItems(List.of(createOverflowItem()));
+
+        SubMenu subMenu =
+                mBookmarkToolbar.getMenu().findItem(R.id.normal_overflow_menu_id).getSubMenu();
+        assertEquals(1, subMenu.size());
+        assertEquals(
+                mBookmarkToolbar.getContext().getString(R.string.create_new_folder),
+                subMenu.getItem(0).getTitle());
+        assertTrue(subMenu.performIdentifierAction(OVERFLOW_ITEM_ID, 0));
+
+        assertEquals(List.of(OVERFLOW_ITEM_ID), clickedIds);
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp")
+    public void testOverflowMenu_closeStaysLastOnNarrowScreen() {
+        // Sort, edit and new folder plus close don't all fit at 320dp as "ifRoom".
+        mBookmarkToolbar.setEditButtonVisible(/* visible= */ true);
+        mBookmarkToolbar.setNewFolderButtonVisible(/* visible= */ true);
+        String closeTitle =
+                mBookmarkToolbar.getContext().getString(R.string.bookmark_toolbar_close);
+
+        mBookmarkToolbar.setOverflowMenuItems(List.of(createOverflowItem()));
+        forceLayout();
+        ActionMenuView menuView = getActionMenuView();
+        View lastChild = menuView.getChildAt(menuView.getChildCount() - 1);
+        assertEquals(closeTitle, lastChild.getContentDescription());
+        assertNull(getOverflowMenuButton());
+
+        // Without items, the actions go back to "ifRoom" and the system overflow returns.
+        mBookmarkToolbar.setOverflowMenuItems(List.of());
+        forceLayout();
+        assertNotNull(getOverflowMenuButton());
     }
 
     @Test

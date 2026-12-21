@@ -20,6 +20,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.build.annotations.RequiresNonNull;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel.BookmarkDeleteObserver;
+import org.chromium.chrome.browser.bookmarks.BookmarkToolbarProperties.OverflowMenuItem;
 import org.chromium.chrome.browser.bookmarks.BookmarkUiPrefs.BookmarkRowDisplayPref;
 import org.chromium.chrome.browser.bookmarks.BookmarkUiPrefs.BookmarkRowSortOrder;
 import org.chromium.chrome.browser.bookmarks.BookmarkUiPrefs.Observer;
@@ -143,6 +144,7 @@ class BookmarkToolbarMediator
         mBookmarkDeleteObserver = bookmarkDeleteObserver;
 
         mModel.set(BookmarkToolbarProperties.SORT_MENU_IDS, SORT_MENU_IDS);
+        mModel.set(BookmarkToolbarProperties.OVERFLOW_MENU_ITEMS, List.of());
         mModel.set(
                 BookmarkToolbarProperties.CHECKED_SORT_MENU_ID,
                 getMenuIdFromSortOrder(mBookmarkUiPrefs.getBookmarkRowSortOrder()));
@@ -184,9 +186,9 @@ class BookmarkToolbarMediator
         if (id == R.id.create_new_folder_menu_id) {
             mBookmarkAddNewFolderCoordinator.show(assumeNonNull(mCurrentFolder));
             return true;
-        } else if (id == R.id.normal_options_submenu) {
-            // Handled to open the sorting/viewing submenu without triggering the unhandled-click
-            // assert.
+        } else if (id == R.id.normal_options_submenu || id == R.id.normal_overflow_menu_id) {
+            // Handled to open the sorting/viewing submenu or the overflow menu without triggering
+            // the unhandled-click assert.
             return true;
         } else if (SORT_MENU_IDS.contains(id)) {
             mBookmarkUiPrefs.setBookmarkRowSortOrder(getSortOrderFromMenuId(id));
@@ -309,6 +311,7 @@ class BookmarkToolbarMediator
             mModel.set(BookmarkToolbarProperties.TITLE, null);
             mModel.set(BookmarkToolbarProperties.EDIT_BUTTON_VISIBLE, false);
             mModel.set(BookmarkToolbarProperties.CHROME_ICON_VISIBLE, false);
+            mModel.set(BookmarkToolbarProperties.OVERFLOW_MENU_ITEMS, List.of());
         } else if (mode == BookmarkUiMode.SEARCHING) {
             mModel.set(
                     BookmarkToolbarProperties.NAVIGATION_BUTTON_STATE,
@@ -321,12 +324,18 @@ class BookmarkToolbarMediator
             mModel.set(BookmarkToolbarProperties.EDIT_BUTTON_VISIBLE, false);
             mModel.set(BookmarkToolbarProperties.NEW_FOLDER_BUTTON_ENABLED, false);
             mModel.set(BookmarkToolbarProperties.CHROME_ICON_VISIBLE, false);
+            mModel.set(BookmarkToolbarProperties.OVERFLOW_MENU_ITEMS, List.of());
         } else {
             // All modes besides LOADING require a folder to be set. If there's none available,
             // then the button visibilities will be updated accordingly. Additionally, it's
             // possible that the folder was renamed, so refresh the folder UI just in case.
             onFolderStateSet(mCurrentFolder);
         }
+    }
+
+    /** Returns the items for the overflow menu in folder modes; none yet. */
+    private List<OverflowMenuItem> getOverflowMenuItems() {
+        return List.of();
     }
 
     @Override
@@ -338,7 +347,10 @@ class BookmarkToolbarMediator
         mModel.set(
                 BookmarkToolbarProperties.EDIT_BUTTON_VISIBLE,
                 folderItem != null && folderItem.isEditable());
-        if (folderItem == null) return;
+        if (folderItem == null) {
+            mModel.set(BookmarkToolbarProperties.OVERFLOW_MENU_ITEMS, List.of());
+            return;
+        }
 
         assumeNonNull(mCurrentFolder);
 
@@ -380,6 +392,7 @@ class BookmarkToolbarMediator
                         && mCurrentUiMode != BookmarkUiMode.LOADING
                         && !mSelectionDelegate.isSelectionEnabled();
         mModel.set(BookmarkToolbarProperties.CHROME_ICON_VISIBLE, showChromeIcon);
+        mModel.set(BookmarkToolbarProperties.OVERFLOW_MENU_ITEMS, getOverflowMenuItems());
 
         // Selection state isn't routed through MVC, but instead the View directly subscribes to
         // events. The view then changes/ignores/overrides properties that were set above, based on

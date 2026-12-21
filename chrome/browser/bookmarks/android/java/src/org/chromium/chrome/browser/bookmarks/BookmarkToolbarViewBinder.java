@@ -38,6 +38,9 @@ class BookmarkToolbarViewBinder {
         } else if (key == BookmarkToolbarProperties.NEW_FOLDER_BUTTON_ENABLED) {
             bookmarkToolbar.setNewFolderButtonEnabled(
                     model.get(BookmarkToolbarProperties.NEW_FOLDER_BUTTON_ENABLED));
+        } else if (key == BookmarkToolbarProperties.OVERFLOW_MENU_ITEMS) {
+            bookmarkToolbar.setOverflowMenuItems(
+                    model.get(BookmarkToolbarProperties.OVERFLOW_MENU_ITEMS));
         } else if (key == BookmarkToolbarProperties.CHROME_ICON_VISIBLE) {
             bookmarkToolbar.setChromeIconVisible(
                     model.get(BookmarkToolbarProperties.CHROME_ICON_VISIBLE));

@@ -51,6 +51,19 @@ found in the LICENSE file.
             android:title="@string/create_new_folder"
             app:showAsAction="ifRoom"
             app:iconTint="@color/default_icon_color_secondary_tint_list" />
+        <!-- Overflow menu before the close button, hidden until
+             BookmarkToolbar adds items to its submenu. While visible,
+             BookmarkToolbar shows every normal-mode action, including close,
+             as an icon so close stays last. -->
+        <item
+            android:id="@+id/normal_overflow_menu_id"
+            android:icon="@drawable/ic_more_vert_24dp"
+            android:title="@string/more"
+            android:visible="false"
+            app:showAsAction="ifRoom"
+            app:iconTint="@color/default_icon_color_secondary_tint_list">
+            <menu />
+        </item>
         <item
             android:id="@+id/close_menu_id"
             android:icon="@drawable/material_ic_close_24dp"
