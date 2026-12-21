@@ -1,20 +1,27 @@
-apachaury@google.com
+# Please prefer more specific subdirectory OWNERS where available.
+# See //docs/code_reviews.md#expectations-of-owners for general OWNERS
+# expectations.
+
+# Core reviewers
 bokan@chromium.org
 dtapuska@chromium.org
 jbroman@chromium.org
-kevinshah@google.com
 mcnee@chromium.org
 mfoltz@chromium.org
 qinmin@chromium.org
 ritikagup@google.com
 rodneyding@google.com
-romanarora@chromium.org
 shaktisahu@chromium.org
-shobiz@google.com
 ssid@chromium.org
-vsergio@google.com
 weiguo@google.com
 
+# Secondary reviewers
+apachaury@google.com #{LAST_RESORT_SUGGESTION}  # Side panel
+kevinshah@google.com #{LAST_RESORT_SUGGESTION}  # ActorSurface / headless
+romanarora@chromium.org #{LAST_RESORT_SUGGESTION}  # Task UI
+shobiz@google.com #{LAST_RESORT_SUGGESTION}  # Task UI / side panel
+vsergio@google.com #{LAST_RESORT_SUGGESTION}  # Transport / user-yield
+
 # For Script-Tools / WebMCP
-khushalsagar@chromium.org
-bengr@chromium.org
+bengr@chromium.org #{LAST_RESORT_SUGGESTION}
+khushalsagar@chromium.org #{LAST_RESORT_SUGGESTION}
