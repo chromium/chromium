@@ -82,11 +82,18 @@ source_set("impl") {
 if (!is_android) {
   source_set("unit_tests") {
     testonly = true
-    sources = [ "theme_tracking_non_accessible_image_view_unittest.cc" ]
+    sources = [
+      "caption_bubble_context_views_unittest.cc",
+      "theme_tracking_non_accessible_image_view_unittest.cc",
+    ]
     deps = [
       ":accessibility",
+      "//base/test:test_support",
+      "//chrome/test/base:chrome_render_view_host_test_harness",
+      "//content/public/browser",
       "//testing/gtest",
       "//ui/color:color_headers",
+      "//ui/gfx/geometry",
       "//ui/views",
       "//ui/views:test_support",
     ]

@@ -7,7 +7,7 @@
 
 #include <string>
 
-#include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/accessibility/caption_bubble_context_browser.h"
 
 namespace content {
@@ -44,7 +44,8 @@ class CaptionBubbleContextViews : public CaptionBubbleContextBrowser {
  private:
   void OpenCaptionSettings();
 
-  raw_ptr<content::WebContents, AcrossTasksDanglingUntriaged> web_contents_;
+  const base::WeakPtr<content::WebContents> web_contents_;
+  const std::string session_id_;
 
   std::unique_ptr<CaptionBubbleSessionObserver> web_contents_observer_;
 };
