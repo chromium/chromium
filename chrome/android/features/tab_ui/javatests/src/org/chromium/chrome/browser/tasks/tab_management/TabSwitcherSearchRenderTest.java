@@ -8,19 +8,23 @@ import static android.content.res.Configuration.ORIENTATION_LANDSCAPE;
 
 import static org.chromium.ui.base.DeviceFormFactor.PHONE;
 
+import android.app.Activity;
 import android.view.View;
 
 import androidx.test.filters.MediumTest;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.params.ParameterAnnotations;
 import org.chromium.base.test.params.ParameterizedRunner;
+import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
@@ -98,6 +102,16 @@ public class TabSwitcherSearchRenderTest {
         mTestServer =
                 mCtaTestRule.getEmbeddedTestServerRule().setServerPort(SERVER_PORT).getServer();
         mInitialPage = mCtaTestRule.startOnBlankPage();
+    }
+
+    @After
+    public void tearDown() {
+        if (!ApplicationStatus.isInitialized()) return;
+        for (Activity activity : ApplicationStatus.getRunningActivities()) {
+            if (!(activity instanceof ChromeTabbedActivity)) {
+                ApplicationTestUtils.finishActivity(activity);
+            }
+        }
     }
 
     @Test
@@ -292,10 +306,6 @@ public class TabSwitcherSearchRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     @ParameterAnnotations.UseMethodParameter(NightModeTestUtils.NightModeParams.class)
-    @DisableIf.Build(
-            sdk_equals = 32,
-            supported_abis_includes = "x86_64",
-            message = "SearchActivity teardown timeouts on android-12l, crbug.com/594568446")
     public void testRenderTypedTabGroupSuggestions_URLMatch(boolean nightModeEnabled)
             throws IOException {
         Tab firstTab = mInitialPage.loadedTabElement.value();
