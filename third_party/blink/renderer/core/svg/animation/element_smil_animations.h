@@ -7,6 +7,7 @@
 
 #include "third_party/blink/renderer/core/dom/qualified_name.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
 
@@ -14,6 +15,7 @@ namespace blink {
 
 class SMILAnimationSandwich;
 class SMILTime;
+class SmilAnimationUpdate;
 class SVGAnimationElement;
 
 // This class manages all the SMIL animations (sandwiches) that apply to a
@@ -27,7 +29,8 @@ class ElementSMILAnimations : public GarbageCollected<ElementSMILAnimations> {
   void RemoveAnimation(const QualifiedName& attribute, SVGAnimationElement*);
   bool HasAnimations() const { return !sandwiches_.empty(); }
 
-  bool Apply(SMILTime elapsed);
+  using UpdateQueue = HeapVector<Member<const SmilAnimationUpdate>>;
+  bool UpdateSandwichesAndComputeUpdate(SMILTime elapsed, UpdateQueue&);
 
   void Trace(Visitor*) const;
 

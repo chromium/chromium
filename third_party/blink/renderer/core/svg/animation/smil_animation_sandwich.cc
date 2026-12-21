@@ -87,15 +87,14 @@ bool SMILAnimationSandwich::UpdateActive(SMILTime presentation_time) {
   return !active_.empty() || was_active;
 }
 
-bool SMILAnimationSandwich::ApplyAnimationValues() {
+SmilAnimationUpdate* SMILAnimationSandwich::ComputeAnimationUpdate() const {
   // For now we need an element to setup and apply an animation. Any animation
   // element in the sandwich will do.
   SVGAnimationElement* animation = sandwich_.front();
   SmilAnimationUpdate* update = animation->CreateAnimationUpdate();
 
   if (active_.empty()) {
-    update->Apply(*animation->targetElement());
-    return false;
+    return update;
   }
 
   // Animations have to be applied lowest to highest prio.
@@ -120,8 +119,7 @@ bool SMILAnimationSandwich::ApplyAnimationValues() {
   }
 
   update->SetAnimationValue(animation_value);
-  update->Apply(*animation->targetElement());
-  return true;
+  return update;
 }
 
 void SMILAnimationSandwich::Trace(Visitor* visitor) const {

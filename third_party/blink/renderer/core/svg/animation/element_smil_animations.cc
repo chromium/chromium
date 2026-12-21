@@ -40,18 +40,19 @@ void ElementSMILAnimations::RemoveAnimation(const QualifiedName& attribute,
   }
 }
 
-bool ElementSMILAnimations::Apply(SMILTime elapsed) {
-  bool did_apply = false;
+bool ElementSMILAnimations::UpdateSandwichesAndComputeUpdate(
+    SMILTime elapsed,
+    UpdateQueue& update_queue) {
+  bool have_updates = false;
   HeapVector<Member<SMILAnimationSandwich>> sandwiches(sandwiches_.Values());
   for (SMILAnimationSandwich* sandwich : sandwiches) {
     if (!sandwich->UpdateActive(elapsed)) {
       continue;
     }
-    if (sandwich->ApplyAnimationValues()) {
-      did_apply = true;
-    }
+    update_queue.push_back(sandwich->ComputeAnimationUpdate());
+    have_updates = true;
   }
-  return did_apply;
+  return have_updates;
 }
 
 void ElementSMILAnimations::Trace(Visitor* visitor) const {

@@ -34,6 +34,7 @@
 namespace blink {
 
 class SVGAnimationElement;
+class SmilAnimationUpdate;
 
 // This class implements/helps with implementing the "sandwich model" from SMIL.
 // https://www.w3.org/TR/SMIL3/smil-animation.html#animationNS-AnimationSandwichModel
@@ -92,9 +93,10 @@ class SVGAnimationElement;
 // UpdateActive() handles the sorting described above and constructs a vector
 // containing only the active elements.
 //
-// ApplyAnimationValues() computes the actual animation value based on the
-// vector of active elements and applies it to the target element. If there
-// are no active elements the animation value is cleared.
+// ComputeAnimationUpdate() computes the actual animation value based on the
+// vector of active elements and returns a SmilAnimationUpdate that can apply
+// it to the target element. If there are no active elements an update that
+// clears the animation value will be returned.
 //
 class SMILAnimationSandwich : public GarbageCollected<SMILAnimationSandwich> {
  public:
@@ -109,7 +111,7 @@ class SMILAnimationSandwich : public GarbageCollected<SMILAnimationSandwich> {
   // Update the active part of the sandwich for the specified presentation
   // time. Returns true if the animation value needs to be updated.
   [[nodiscard]] bool UpdateActive(SMILTime presentation_time);
-  bool ApplyAnimationValues();
+  SmilAnimationUpdate* ComputeAnimationUpdate() const;
 
   bool IsEmpty() { return sandwich_.empty(); }
 

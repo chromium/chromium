@@ -108,7 +108,9 @@ class CORE_EXPORT SMILTimeContainer final
   void ResetIntervals(SMILTime presentation_time, SMILTime rewind_target);
   void UpdateIntervals(TimingUpdate&);
   void UpdateTimedElements(TimingUpdate&);
-  bool ApplyTimedEffects(SMILTime elapsed);
+  struct PendingUpdates;
+  void ComputeTimedUpdates(SMILTime elapsed, PendingUpdates&);
+  bool ApplyTimedEffects(const PendingUpdates&);
   SMILTime NextProgressTime(SMILTime presentation_time,
                             bool disable_throttling) const;
   void ServiceOnNextFrame();

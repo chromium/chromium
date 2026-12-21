@@ -36,6 +36,7 @@
 #include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/core/svg/animation/element_smil_animations.h"
+#include "third_party/blink/renderer/core/svg/animation/smil_animation_update.h"
 #include "third_party/blink/renderer/core/svg/animation/svg_smil_element.h"
 #include "third_party/blink/renderer/core/svg/graphics/svg_image.h"
 #include "third_party/blink/renderer/core/svg/svg_component_transfer_function_element.h"
@@ -526,6 +527,14 @@ bool SMILTimeContainer::ServiceAnimations() {
   return UpdateAnimationsAndScheduleFrameIfNeeded(update);
 }
 
+struct SMILTimeContainer::PendingUpdates {
+  STACK_ALLOCATED();
+
+ public:
+  HeapVector<std::pair<Member<SVGElement>, wtf_size_t>> targets;
+  ElementSMILAnimations::UpdateQueue updates;
+};
+
 bool SMILTimeContainer::UpdateAnimationsAndScheduleFrameIfNeeded(
     TimingUpdate& update) {
   DCHECK(GetDocument().IsActive());
@@ -545,7 +554,10 @@ bool SMILTimeContainer::UpdateAnimationsAndScheduleFrameIfNeeded(
     return false;
   }
   UpdateTimedElements(update);
-  bool disable_throttling = ApplyTimedEffects(update.TargetTime());
+
+  PendingUpdates pending;
+  ComputeTimedUpdates(update.TargetTime(), pending);
+  bool disable_throttling = ApplyTimedEffects(pending);
   DCHECK(!wakeup_timer_.IsActive());
   DCHECK(!HasPendingSynchronization());
 
@@ -699,21 +711,37 @@ bool CanThrottleTarget(const SVGElement& target) {
 
 }  // namespace
 
-bool SMILTimeContainer::ApplyTimedEffects(SMILTime elapsed) {
+void SMILTimeContainer::ComputeTimedUpdates(SMILTime elapsed,
+                                            PendingUpdates& pending) {
   if (document_order_indexes_dirty_)
     UpdateDocumentOrderIndexes();
 
-  bool did_apply_effects = false;
-  bool disable_throttling =
-      !RuntimeEnabledFeatures::InvisibleSVGAnimationThrottlingEnabled();
   HeapVector<Member<SVGElement>> targets(animated_targets_.Values());
   for (SVGElement* target : targets) {
     ElementSMILAnimations* animations = target->GetSMILAnimations();
-    if (animations && animations->Apply(elapsed)) {
-      did_apply_effects = true;
+    if (!animations) {
+      continue;
+    }
+    if (animations->UpdateSandwichesAndComputeUpdate(elapsed,
+                                                     pending.updates)) {
+      pending.targets.emplace_back(target, pending.updates.size());
+    }
+  }
+}
 
-      if (!disable_throttling && !CanThrottleTarget(*target)) {
-        disable_throttling = true;
+bool SMILTimeContainer::ApplyTimedEffects(const PendingUpdates& pending) {
+  bool did_apply_effects = false;
+  bool disable_throttling =
+      !RuntimeEnabledFeatures::InvisibleSVGAnimationThrottlingEnabled();
+  wtf_size_t update_index = 0;
+  for (auto [target, until] : pending.targets) {
+    for (; update_index < until; ++update_index) {
+      if (pending.updates[update_index]->Apply(*target)) {
+        did_apply_effects = true;
+
+        if (!disable_throttling && !CanThrottleTarget(*target)) {
+          disable_throttling = true;
+        }
       }
     }
   }
@@ -722,7 +750,6 @@ bool SMILTimeContainer::ApplyTimedEffects(SMILTime elapsed) {
     UseCounter::Count(&GetDocument(),
                       WebFeature::kSVGSMILAnimationAppliedEffect);
   }
-
   return disable_throttling;
 }
 
