@@ -15,7 +15,6 @@
 #include <utility>
 
 #include "base/command_line.h"
-#include "base/compiler_specific.h"
 #include "base/containers/heap_array.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
@@ -286,9 +285,9 @@ class ChunkDemuxerTest : public ::testing::Test {
       DCHECK_EQ(audio_track_entry_span[10], 0x81);
       // Ensure the track id in TrackNum EBML element matches kAudioTrackNum.
       DCHECK_EQ(audio_track_entry_span[11], kAudioTrackNum);
-      if (stream_flags & USE_ALTERNATE_AUDIO_TRACK_ID)
-        UNSAFE_TODO(audio_track_entry->writable_data()[11]) =
-            kAlternateAudioTrackNum;
+      if (stream_flags & USE_ALTERNATE_AUDIO_TRACK_ID) {
+        audio_track_entry->writable_span()[11] = kAlternateAudioTrackNum;
+      }
       if (is_audio_encrypted) {
         audio_content_encodings = ReadTestDataFile("webm_content_encodings");
         tracks_element_size += audio_content_encodings->size();
@@ -306,9 +305,9 @@ class ChunkDemuxerTest : public ::testing::Test {
       DCHECK_EQ(video_track_entry_span[10], 0x81);
       // Ensure the track id in TrackNum EBML element matches kVideoTrackNum.
       DCHECK_EQ(video_track_entry_span[11], kVideoTrackNum);
-      if (stream_flags & USE_ALTERNATE_VIDEO_TRACK_ID)
-        UNSAFE_TODO(video_track_entry->writable_data()[11]) =
-            kAlternateVideoTrackNum;
+      if (stream_flags & USE_ALTERNATE_VIDEO_TRACK_ID) {
+        video_track_entry->writable_span()[11] = kAlternateVideoTrackNum;
+      }
       if (is_video_encrypted) {
         video_content_encodings = ReadTestDataFile("webm_content_encodings");
         tracks_element_size += video_content_encodings->size();
