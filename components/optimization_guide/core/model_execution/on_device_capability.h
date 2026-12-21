@@ -432,21 +432,22 @@ class OnDeviceModelControl {
 
   // Installs a specific base model capability identified by `base_model` along
   // with any dependent adaptations and safety models. No-op unless the model
-  // is user-visible (i.e. returned by `GetModels()`) and currently in
-  // `kDownloadable` status.
+  // has complete manifest UI metadata, is currently in `kDownloadable` status,
+  // and is enabled by client-side feature flags.
   virtual void InstallCapability(OnDeviceBaseModel base_model) = 0;
 
   // Uninstalls a specific base model capability identified by `base_model`
   // along with any dependent adaptations and unshared safety models. No-op
-  // unless the model is user-visible (i.e. returned by `GetModels()`) and
-  // currently in `kReady` status.
+  // unless the model has complete manifest UI metadata and is currently in
+  // `kReady` status.
   virtual void UninstallCapability(OnDeviceBaseModel base_model) = 0;
 
   // Waits for broker initialization (raising manifest load priority), then
   // replies on the calling sequence with user-visible base models (those with
-  // complete manifest UI metadata that are also enabled by client-side feature
-  // flags), their status, and their sizes (for `kReady` models) already
-  // computed. Models hidden by the manifest or feature flags are omitted.
+  // complete manifest UI metadata), their status, and their sizes (for `kReady`
+  // models) already computed. Installed or in-progress models (`kReady`,
+  // `kDownloading`, `kUpdating`) are always included; `kDownloadable` models
+  // are gated by feature flags.
   virtual void GetModels(ModelsCallback callback) = 0;
 
   // Synchronously returns the live operational status of `base_model` if the

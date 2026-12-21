@@ -44,7 +44,7 @@ struct OnDeviceModelUiMetadata {
 
 // Returns whether `base_model` in `category` is enabled for user-facing
 // surfaces by client-side feature flags. Passed to `ManifestBrokerState` to
-// gate model visibility and install/uninstall actions.
+// gate `kDownloadable` visibility and `InstallCapability()`.
 bool IsOnDeviceModelEnabled(OnDeviceBaseModel base_model,
                             OnDeviceModelCategory category);
 

@@ -44,11 +44,12 @@ class ManifestBrokerState final : public OnDeviceCapability,
                                   public OnDeviceModelControl,
                                   mojom::ModelBrokerDebug {
  public:
-  // Callback returning whether a model from the manifest is enabled for
-  // user-facing `OnDeviceModelControl` surfaces (e.g. client-side feature
-  // flags). Only filters `GetModels()`, `GetModelStatus()`,
-  // `InstallCapability()`, and `UninstallCapability()`; does not gate
-  // background downloads or execution.
+  // Callback returning whether a `kDownloadable` model from the manifest is
+  // enabled for user-facing `OnDeviceModelControl` surfaces (e.g. client-side
+  // feature flags). Only gates `kDownloadable` visibility in `GetModels()` /
+  // `GetModelStatus()` and `InstallCapability()`; does not hide or block
+  // uninstall of installed/in-progress models, and does not gate background
+  // downloads or execution.
   using IsModelEnabledCallback =
       base::RepeatingCallback<bool(OnDeviceBaseModel, OnDeviceModelCategory)>;
 
@@ -151,7 +152,8 @@ class ManifestBrokerState final : public OnDeviceCapability,
       const std::string& use_case,
       mojo::PendingRemote<on_device_model::mojom::DownloadObserver> observer);
 
-  // Returns `asset_manager_` capabilities enabled by `is_model_enabled_`.
+  // Returns `asset_manager_` capabilities, filtering out `kDownloadable`
+  // models that are disabled by `is_model_enabled_`.
   std::vector<std::pair<OnDeviceModelControl::ModelInfo, base::FilePath>>
   GetVisibleCapabilities() const;
 

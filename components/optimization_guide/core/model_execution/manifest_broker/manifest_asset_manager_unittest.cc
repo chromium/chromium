@@ -2428,7 +2428,7 @@ TEST_F(ManifestAssetManagerTest, GetModelsReadsManifestModelIdAndUiMetadata) {
       component_state_.WaitForRegistration(visible_asset.ToInstallTarget()));
 }
 
-TEST_F(ManifestAssetManagerTest, IsModelEnabledGatesGetModelsAndActions) {
+TEST_F(ManifestAssetManagerTest, IsModelEnabledGatesDownloadableOnly) {
   DummyAsset nano_asset =
       DummyAsset::For("compose").WithAssetId("nano_v3_gpu_component");
   DummyAsset proofreader_asset =
@@ -2486,31 +2486,41 @@ TEST_F(ManifestAssetManagerTest, IsModelEnabledGatesGetModelsAndActions) {
                                UsageTracker::Priority::kUserBlocking);
 
   bool proofreading_enabled = false;
+  int predicate_calls = 0;
   Startup(base::BindRepeating(
-      [](bool* proofreading_enabled, OnDeviceBaseModel,
+      [](bool* proofreading_enabled, int* predicate_calls, OnDeviceBaseModel,
          OnDeviceModelCategory category) {
+        ++(*predicate_calls);
         return category != OnDeviceModelCategory::kProofreading ||
                *proofreading_enabled;
       },
-      base::Unretained(&proofreading_enabled)));
+      base::Unretained(&proofreading_enabled),
+      base::Unretained(&predicate_calls)));
   EXPECT_TRUE(
       component_state_.WaitForRegistration(nano_asset.ToInstallTarget()));
 
-  // Proofreading is disabled by the predicate: hidden from GetModels() and
-  // InstallCapability() is a no-op.
+  // Proofreading is `kDownloadable` and disabled by the predicate: hidden from
+  // `GetModels()` / `GetModelStatus()` and `InstallCapability()` is a no-op.
   {
+    predicate_calls = 0;
     base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
     manifest_broker_state_->GetModels(future.GetCallback());
     EXPECT_THAT(future.Take(), testing::ElementsAre(testing::Field(
                                    &OnDeviceModelControl::ModelInfo::base_model,
                                    OnDeviceBaseModel::kV3NanoGpu)));
+    // Only the `kDownloadable` model consults `is_model_enabled`.
+    EXPECT_EQ(predicate_calls, 1);
+    EXPECT_EQ(manifest_broker_state_->GetModelStatus(
+                  OnDeviceBaseModel::kProofreaderSmallExpert),
+              std::nullopt);
   }
   manifest_broker_state_->InstallCapability(
       OnDeviceBaseModel::kProofreaderSmallExpert);
   task_environment_.FastForwardBy(base::Seconds(2));
   EXPECT_FALSE(component_state_.IsRegistered(proofreader_asset.public_key));
 
-  // Enabling proofreading exposes it in GetModels() and allows install.
+  // Enabling proofreading exposes it in `GetModels()` / `GetModelStatus()` and
+  // allows `InstallCapability()`.
   proofreading_enabled = true;
   {
     base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
@@ -2522,25 +2532,103 @@ TEST_F(ManifestAssetManagerTest, IsModelEnabledGatesGetModelsAndActions) {
                            OnDeviceBaseModel::kV3NanoGpu),
             testing::Field(&OnDeviceModelControl::ModelInfo::base_model,
                            OnDeviceBaseModel::kProofreaderSmallExpert)));
+    EXPECT_EQ(manifest_broker_state_->GetModelStatus(
+                  OnDeviceBaseModel::kProofreaderSmallExpert),
+              OnDeviceModelControl::ModelStatus::kDownloadable);
   }
   manifest_broker_state_->InstallCapability(
       OnDeviceBaseModel::kProofreaderSmallExpert);
   EXPECT_TRUE(component_state_.WaitForRegistration(
       proofreader_asset.ToInstallTarget()));
 
-  // Disabling proofreading again blocks UninstallCapability() even though the
-  // model is kReady; re-enabling allows uninstall.
+  // Once installed (`kReady`), disabling proofreading must NOT hide the model
+  // or block `UninstallCapability()`.
   proofreading_enabled = false;
-  manifest_broker_state_->UninstallCapability(
-      OnDeviceBaseModel::kProofreaderSmallExpert);
-  task_environment_.FastForwardBy(base::Seconds(2));
-  EXPECT_FALSE(
-      component_state_.WasUninstallRequested(proofreader_asset.public_key));
+  predicate_calls = 0;
+  {
+    base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
+    manifest_broker_state_->GetModels(future.GetCallback());
+    EXPECT_THAT(
+        future.Take(),
+        testing::UnorderedElementsAre(
+            testing::Field(&OnDeviceModelControl::ModelInfo::base_model,
+                           OnDeviceBaseModel::kV3NanoGpu),
+            testing::Field(&OnDeviceModelControl::ModelInfo::base_model,
+                           OnDeviceBaseModel::kProofreaderSmallExpert)));
+  }
+  EXPECT_EQ(manifest_broker_state_->GetModelStatus(
+                OnDeviceBaseModel::kProofreaderSmallExpert),
+            OnDeviceModelControl::ModelStatus::kReady);
+  EXPECT_EQ(predicate_calls, 0);
 
-  proofreading_enabled = true;
   manifest_broker_state_->UninstallCapability(
       OnDeviceBaseModel::kProofreaderSmallExpert);
   EXPECT_TRUE(component_state_.WaitForUninstall(proofreader_asset.public_key));
+}
+
+TEST_F(ManifestAssetManagerTest,
+       InProgressModelsVisibleWhenIsModelEnabledReturnsFalse) {
+  DummyAsset updating_asset =
+      DummyAsset::For("compose").WithAssetId("gemma4_component");
+  DummyAsset downloading_asset =
+      DummyAsset::For("prompt_api").WithAssetId("nano_v3_cpu_component");
+
+  usage_tracker_.RaisePriority(updating_asset.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  usage_tracker_.RaisePriority(downloading_asset.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+
+  MakeAssetInstallable(updating_asset);
+  UpdateManifest(DummyManifest().Add(updating_asset).Add(downloading_asset));
+
+  int predicate_calls = 0;
+  Startup(base::BindRepeating(
+      [](int* predicate_calls, OnDeviceBaseModel, OnDeviceModelCategory) {
+        ++(*predicate_calls);
+        return false;
+      },
+      base::Unretained(&predicate_calls)));
+  EXPECT_TRUE(
+      component_state_.WaitForRegistration(updating_asset.ToInstallTarget()));
+  EXPECT_TRUE(component_state_.WaitForRegistration(
+      downloading_asset.ToInstallTarget()));
+
+  // Transition `downloading_asset` to `kDownloading` and `updating_asset` to
+  // `kUpdating`.
+  component_state_.UpdateDownloadProgress(downloading_asset.public_key, 100,
+                                          1000);
+  DummyAsset updating_asset_v2 = updating_asset.WithVersion("2.0");
+  UpdateManifest(DummyManifest().Add(updating_asset_v2).Add(downloading_asset));
+  EXPECT_TRUE(component_state_.WaitForRegistration(
+      updating_asset_v2.ToInstallTarget()));
+  component_state_.UpdateDownloadProgress(updating_asset_v2.public_key, 100,
+                                          1000);
+
+  predicate_calls = 0;
+  {
+    base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
+    manifest_broker_state_->GetModels(future.GetCallback());
+    EXPECT_THAT(
+        future.Take(),
+        testing::UnorderedElementsAre(
+            testing::AllOf(
+                testing::Field(&OnDeviceModelControl::ModelInfo::base_model,
+                               OnDeviceBaseModel::kV3NanoCpu),
+                testing::Field(
+                    &OnDeviceModelControl::ModelInfo::status,
+                    OnDeviceModelControl::ModelStatus::kDownloading)),
+            testing::AllOf(
+                testing::Field(&OnDeviceModelControl::ModelInfo::base_model,
+                               OnDeviceBaseModel::kGemma4),
+                testing::Field(&OnDeviceModelControl::ModelInfo::status,
+                               OnDeviceModelControl::ModelStatus::kUpdating))));
+  }
+  EXPECT_EQ(
+      manifest_broker_state_->GetModelStatus(OnDeviceBaseModel::kV3NanoCpu),
+      OnDeviceModelControl::ModelStatus::kDownloading);
+  EXPECT_EQ(manifest_broker_state_->GetModelStatus(OnDeviceBaseModel::kGemma4),
+            OnDeviceModelControl::ModelStatus::kUpdating);
+  EXPECT_EQ(predicate_calls, 0);
 }
 
 TEST_F(ManifestAssetManagerTest, GetModelStatusRespectsIsModelEnabled) {

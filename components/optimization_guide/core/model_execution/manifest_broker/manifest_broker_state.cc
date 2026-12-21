@@ -460,7 +460,9 @@ ManifestBrokerState::GetVisibleCapabilities() const {
   }
   auto models = asset_manager_->GetCapabilities();
   std::erase_if(models, [&](const auto& entry) {
-    return !is_model_enabled_.Run(entry.first.base_model, entry.first.category);
+    return entry.first.status ==
+               OnDeviceModelControl::ModelStatus::kDownloadable &&
+           !is_model_enabled_.Run(entry.first.base_model, entry.first.category);
   });
   return models;
 }
