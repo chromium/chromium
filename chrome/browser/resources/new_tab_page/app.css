@@ -251,6 +251,40 @@ ntp-action-chips,
   translate: 0 -12px;
 }
 
+/* A classic vertical scrollbar takes its width from the content box of
+ * #rhsContent. This moves the centered children by half of that width when
+ * the scrollbar appears or disappears, e.g. when focus mode hides the
+ * modules. Move them back, so that they stay where they are without a
+ * scrollbar. For a child of #rhsContent, 100cqw is the width of the rhsWrapper
+ * (query container) and 100% is the width of the content box of #rhsContent.
+ * The difference is the width of the scrollbar. It is 0 without a scrollbar
+ * and with overlay scrollbars.
+ * The two margins are equal and opposite: they move the child, but they add
+ * nothing to the width that it needs, so the min-width: fit-content of
+ * #rhsContent does not change.
+ * This applies only with the widget platform, where focus mode shows and
+ * hides the scrollbar. */
+:host([widget-platform-enabled]) #logo,
+:host([widget-platform-enabled]) #searchboxContainer,
+:host([widget-platform-enabled]) ntp-action-chips,
+:host([widget-platform-enabled]) #mostVisited,
+:host([widget-platform-enabled]) #onboardingBanner,
+:host([widget-platform-enabled]) #modules {
+  margin-inline: max(0px, (100cqw - 100%) / 2) min(0px, (100% - 100cqw) / 2);
+}
+
+/* Action chips that wrap fill the content box. Make them narrower by the
+ * width of the scrollbar, so that they are not under it after the move. */
+:host([widget-platform-enabled]) ntp-action-chips {
+  max-width: calc(200% - 100cqw);
+}
+
+/* <individual-promos> sets its own inline margins and is positioned, so it is
+ * moved with an offset. */
+:host([widget-platform-enabled]) individual-promos {
+  inset-inline-start: max(0px, (100cqw - 100%) / 2);
+}
+
 /* Cap at 916px with 24px inline gutters; width: 100% plus margin-inline
  * would exceed 100% and overflow #rhsContent. */
 #onboardingBanner {
