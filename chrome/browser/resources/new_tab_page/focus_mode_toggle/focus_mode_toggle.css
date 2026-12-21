@@ -26,10 +26,6 @@
   padding: 4px;
 }
 
-:host([show-background-image]) .mode-rail {
-  background-color: var(--ntp-protected-icon-background-color);
-}
-
 .mode-btn {
   align-items: center;
   background-color: transparent;
@@ -60,18 +56,9 @@
 }
 
 .mode-btn.active {
-  background-color: var(--color-new-tab-page-module-item-background);
+  background-color: var(--color-new-tab-page-background-override);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
   color: var(--color-new-tab-page-primary-foreground);
-}
-
-:host([show-background-image]) .mode-btn:not(.active) {
-  color: rgba(255, 255, 255, 0.8);
-}
-
-:host([show-background-image]) .mode-btn:not(.active):hover {
-  background-color: var(--ntp-protected-icon-background-color-hovered);
-  color: white;
 }
 
 .mode-btn:focus-visible {
@@ -85,7 +72,7 @@
 }
 
 .mode-tip {
-  background-color: var(--color-new-tab-page-module-item-background);
+  background-color: var(--color-new-tab-page-background-override);
   border-radius: 100px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
   color: var(--color-new-tab-page-primary-foreground);
@@ -121,23 +108,20 @@
 }
 
 @media (forced-colors: active) {
-  .mode-rail,
-  :host([show-background-image]) .mode-rail {
+  .mode-rail {
     background-color: ButtonFace;
     border: 1px solid ButtonBorder;
     forced-color-adjust: none;
   }
 
-  .mode-btn,
-  :host([show-background-image]) .mode-btn:not(.active) {
+  .mode-btn {
     color: ButtonText;
     forced-color-adjust: none;
   }
 
   .mode-btn:hover,
   .mode-btn:focus-visible,
-  .mode-btn.active,
-  :host([show-background-image]) .mode-btn:not(.active):hover {
+  .mode-btn.active {
     background-color: Highlight;
     box-shadow: none;
     color: HighlightText;
