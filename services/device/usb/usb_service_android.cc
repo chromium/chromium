@@ -86,13 +86,10 @@ UsbServiceAndroid::UsbServiceAndroid()
   JNIEnv* env = AttachCurrentThread();
   j_object_.Reset(Java_ChromeUsbService_create(
       env, reinterpret_cast<int64_t>(jni_delegate_.get())));
-  ScopedJavaLocalRef<jobjectArray> devices =
-      Java_ChromeUsbService_getDevices(env, j_object_);
+  ScopedJavaLocalRef<JArray<JUsbDevice>> devices = j_object_->getDevices(env);
   for (auto usb_device : devices.CreateView(env)) {
-    // ChromeUsbService.getDevices() returns Object[] holding UsbDevice
-    // instances (via Collection.toArray()), so cast each element.
-    scoped_refptr<UsbDeviceAndroid> device = UsbDeviceAndroid::Create(
-        env, weak_factory_.GetWeakPtr(), usb_device.As<JUsbDevice>());
+    scoped_refptr<UsbDeviceAndroid> device =
+        UsbDeviceAndroid::Create(env, weak_factory_.GetWeakPtr(), usb_device);
     AddDevice(device);
   }
 }

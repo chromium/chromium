@@ -134,12 +134,8 @@ UsbDeviceAndroid::UsbDeviceAndroid(JNIEnv* env,
       device_id_(Java_ChromeUsbDevice_getDeviceId(env, wrapper)),
       service_(service),
       j_object_(wrapper) {
-  // Java_ChromeUsbDevice_getConfigurations() returns UsbConfiguration[] as
-  // jobjectArray, which does not implicitly convert to
-  // JArray<JUsbConfiguration>.
   ScopedJavaLocalRef<JArray<JUsbConfiguration>> configs_array =
-      Java_ChromeUsbDevice_getConfigurations(env, j_object_)
-          .As<JArray<JUsbConfiguration>>();
+      j_object_->getConfigurations(env);
   jni_zero::JArrayView<JUsbConfiguration> configs =
       configs_array.CreateView(env);
   device_info_->configurations.reserve(configs.size());

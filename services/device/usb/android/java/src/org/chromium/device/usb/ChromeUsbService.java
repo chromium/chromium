@@ -59,9 +59,9 @@ final class ChromeUsbService {
     }
 
     @CalledByNative
-    private Object[] getDevices() {
+    private UsbDevice[] getDevices() {
         HashMap<String, UsbDevice> deviceList = mUsbManager.getDeviceList();
-        return deviceList.values().toArray();
+        return deviceList.values().toArray(new UsbDevice[0]);
     }
 
     @CalledByNative

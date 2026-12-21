@@ -30,11 +30,8 @@ mojom::UsbInterfaceInfoPtr UsbInterfaceAndroid::Convert(
       Java_ChromeUsbInterface_getInterfaceSubclass(env, wrapper),
       Java_ChromeUsbInterface_getInterfaceProtocol(env, wrapper));
 
-  // Java_ChromeUsbInterface_getEndpoints() returns UsbEndpoint[] as
-  // jobjectArray, which does not implicitly convert to JArray<JUsbEndpoint>.
   ScopedJavaLocalRef<JArray<JUsbEndpoint>> endpoints_array =
-      Java_ChromeUsbInterface_getEndpoints(env, wrapper)
-          .As<JArray<JUsbEndpoint>>();
+      wrapper->getEndpoints(env);
   jni_zero::JArrayView<JUsbEndpoint> endpoints =
       endpoints_array.CreateView(env);
   interface->alternates[0]->endpoints.reserve(endpoints.size());
