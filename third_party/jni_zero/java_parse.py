@@ -129,7 +129,7 @@ def _parse_type(type_resolver, value):
     # strip to remove possible spaces between type and [].
     parsed_value = parsed_value[:-2].rstrip()
 
-  generics = None
+  generics = ()
   if parsed_value in java_types.PRIMITIVES:
     java_class = None
     primitive_name = parsed_value
@@ -238,7 +238,11 @@ def _iter_java_proxy_methods(type_resolver, interface_body):
 def _filter_duplicate_return_types(called_by_natives):
   cbn_by_key = {}
   for cbn in called_by_natives:
-    cbn_by_key.setdefault((cbn.name, cbn.signature.param_types), cbn)
+    # Key on erased descriptors so synthetic bridge methods with raw params
+    # (e.g. Object foo(List) alongside String foo(List<?>)) are deduplicated.
+    param_descriptors = tuple(t.to_descriptor()
+                              for t in cbn.signature.param_types)
+    cbn_by_key.setdefault((cbn.name, param_descriptors), cbn)
   return list(cbn_by_key.values())
 
 
@@ -555,6 +559,54 @@ def resolve_safe_pointers(parsed_files, type_catalog):
       raise
 
 
+def _normalize_raw_javap_types(parsed_class):
+  """Fills raw mirror types with Object type args when arity is known.
+
+  Precompiled classes (e.g. android.os.Parcel) can mix legacy raw types with
+  parameterized uses of the same class and cannot be edited like source files.
+  Parameterized occurrences are left untouched, so
+  CollectTypesToBeLazilyDefined() still rejects conflicting non-zero arities.
+  """
+  arity_by_class = {}
+  raw_types = []
+
+  def visit(java_type):
+    java_class = java_type.java_class
+    if not java_class:
+      return
+    if java_class.is_generic_type():
+      visit(java_class.upper_bound_type)
+      return
+    if not java_class.enable_mirror():
+      return
+    if java_type.generics:
+      arity_by_class.setdefault(java_class, len(java_type.generics))
+      for g in java_type.generics:
+        visit(g)
+    else:
+      raw_types.append(java_type)
+
+  own_type_params = parsed_class.type_resolver.type_params
+  if own_type_params:
+    arity_by_class[parsed_class.type_resolver.java_class] = len(own_type_params)
+    for tp in own_type_params:
+      visit(tp.upper_bound_type)
+  for field in parsed_class.fields:
+    visit(field.java_type)
+  for cbn in parsed_class.called_by_natives:
+    for tp in cbn.type_params:
+      visit(tp.upper_bound_type)
+    for java_type in cbn.signature.iter_types():
+      visit(java_type)
+
+  # Mutate frozen JavaType in place (matching _resolve_type above): no JavaType
+  # is stored in a live set or dict key yet, mirror types are never shared
+  # module-level singletons, and mutating keeps TypeResolver._cache consistent.
+  for java_type in raw_types:
+    if arity := arity_by_class.get(java_type.java_class):
+      object.__setattr__(java_type, 'generics', (java_types.OBJECT, ) * arity)
+
+
 def parse_javap_data(filename, contents, natives_only=False):
   try:
     if contents.startswith('Compiled from'):
@@ -574,6 +626,7 @@ def parse_javap_data(filename, contents, natives_only=False):
     else:
       _parse_fields(contents, parsed_classes)
       _parse_called_by_natives_or_javap(contents, parsed_classes, is_javap=True)
+      _normalize_raw_javap_types(parsed_classes[0])
 
     parse_common.sort_jni(parsed_classes)
     return parse_common.ParsedFile(filename=filename,

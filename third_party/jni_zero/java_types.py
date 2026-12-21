@@ -252,11 +252,12 @@ class JavaType:
   array_dimensions: int = 0
   converted_type: Optional[str] = dataclasses.field(default=None, compare=False)
   nullable: bool = dataclasses.field(default=True, compare=False)
-  generics: Optional[Tuple['JavaType', ...]] = None
+  generics: Tuple['JavaType', ...] = ()
 
   def __post_init__(self):
     assert (self.java_class is None) != (self.primitive_name is None), self
     assert not (self.is_primitive() and self.nullable), self
+    assert isinstance(self.generics, tuple), self
 
   def with_generics(self, generics):
     return dataclasses.replace(self, generics=generics)
@@ -271,7 +272,7 @@ class JavaType:
 
   @property
   def num_generics(self):
-    return 0 if not self.generics else len(self.generics)
+    return len(self.generics)
 
   # Cannot use dataclass(order=True) because some fields are None.
   def __lt__(self, other):

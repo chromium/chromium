@@ -197,7 +197,7 @@ def _parse_type(type_resolver, value, boxed=False):
   java_class = None
   primitive_name = None
   array_dimensions = 0
-  generics = None
+  generics = ()
 
   if parsed_value in _PRIMITIVE_MAP:
     if nullable or boxed:

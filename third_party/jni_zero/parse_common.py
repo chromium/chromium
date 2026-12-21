@@ -275,7 +275,7 @@ def make_java_type(type_resolver, *, value, parsed_value, java_class,
       _validate_safe_pointer(type_resolver, value, parsed_value, java_class,
                              generics, array_dimensions)
     elif java_class == java_types.CLASS_CLASS:
-      generics = None
+      generics = ()
 
   if primitive_name and array_dimensions == 0:
     nullable = False

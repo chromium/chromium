@@ -1642,6 +1642,82 @@ public class ArrayReturns {
         '    jni_zero::CreateLeaky(env, '
         'static_cast<JArray<JArray<::JNI::pkg::JFoo>>>(v)))')
 
+  def testJavaTypeOrderingWithRawAndParameterizedGenerics(self):
+    raw = java_types.LIST_CLASS.as_type()
+    param = java_types.JavaType(java_class=java_types.LIST_CLASS,
+                                generics=(java_types.STRING, ))
+    self.assertEqual(raw.generics, ())
+    self.assertLess(raw, param)
+    self.assertFalse(param < raw)
+
+    # from-source still rejects mixed raw and parameterized uses with the
+    # explicit arity error instead of crashing with TypeError while sorting.
+    contents = """
+package org.jni_zero;
+import java.util.List;
+public class MixedRaw {
+  @CalledByNative
+  static List<String> read(int a) { return null; }
+  @CalledByNative
+  static List read() { return null; }
+}
+"""
+    parsed = _parse_java_file('MixedRaw.java', contents)
+    jni_obj = jni_generator.JniObject(parsed, from_javap=False)
+    with self.assertRaisesRegex(Exception, 'different number of generics'):
+      jni_obj.CollectTypesToBeLazilyDefined()
+
+  def testParseJavapNormalizesMixedRawAndParameterizedTypes(self):
+    contents = """
+public final class android.os.FakeParcel<T extends java.lang.Comparable> {
+  public java.util.List rawField;
+  public static android.os.FakeParcel createRaw();
+  public T getItem();
+  public <U extends java.lang.Comparable> U echo(U);
+  public <W extends java.util.Set<java.lang.String>> void onlyInBound(java.lang.Class<W>);
+  public void takeRawSet(java.util.Set);
+  public java.lang.String getBridge(java.util.List<?>);
+  public java.lang.Object getBridge(java.util.List);
+  public java.util.ArrayList readArrayList(java.lang.ClassLoader);
+  public <E> java.util.ArrayList<E> readArrayList(java.lang.ClassLoader, java.lang.Class<? extends E>);
+  public void readMap(java.util.Map, java.lang.ClassLoader);
+  public <K, V> void readMap(java.util.Map<? super K, ? super V>, java.lang.ClassLoader, java.lang.Class<K>, java.lang.Class<V>);
+  public void takeNested(java.util.List<java.util.Map>);
+  public void takeComparable(java.lang.Comparable<java.lang.String>);
+}
+"""
+    expected = """\
+public class FakeParcel<T extends Comparable<Object>> {
+  public <U extends Comparable<Object>> @Nullable U echo(@Nullable U p0);
+  public @Nullable String getBridge(@Nullable java.util.List<Object> p0);
+  public @Nullable T getItem();
+  public <W extends java.util.Set<String>> void onlyInBound(@Nullable Class p0);
+  public <E> @Nullable java.util.ArrayList<E> readArrayList(@Nullable ClassLoader p0, @Nullable Class p1);
+  public @Nullable java.util.ArrayList<Object> readArrayList(@Nullable ClassLoader p0);
+  public void readMap(@Nullable java.util.Map<Object, Object> p0, @Nullable ClassLoader p1);
+  public <K, V> void readMap(@Nullable java.util.Map<Object, Object> p0, @Nullable ClassLoader p1, @Nullable Class p2, @Nullable Class p3);
+  public void takeComparable(@Nullable Comparable<String> p0);
+  public void takeNested(@Nullable java.util.List<java.util.Map<Object, Object>> p0);
+  public void takeRawSet(@Nullable java.util.Set<Object> p0);
+  public static @Nullable FakeParcel<Object> createRaw();
+  public @Nullable java.util.List<Object> rawField;
+}
+"""
+    parsed = java_parse.parse_javap_data('android/os/FakeParcel.class',
+                                         contents)
+    self._assert_golden(expected, parsed)
+    jni_obj = jni_generator.JniObject(parsed, from_javap=True)
+    arities = {
+        t.java_class.full_name_with_slashes: t.num_generics
+        for t in jni_obj.CollectTypesToBeLazilyDefined()
+    }
+    self.assertEqual(arities['android/os/FakeParcel'], 1)
+    self.assertEqual(arities['java/lang/Comparable'], 1)
+    self.assertEqual(arities['java/util/ArrayList'], 1)
+    self.assertEqual(arities['java/util/List'], 1)
+    self.assertEqual(arities['java/util/Map'], 2)
+    self.assertEqual(arities['java/util/Set'], 1)
+
 
 if __name__ == '__main__':
   unittest.main()
