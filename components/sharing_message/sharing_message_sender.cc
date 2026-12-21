@@ -172,9 +172,15 @@ base::OnceClosure SharingMessageSender::SendIosPushMessageToDevice(
     return base::NullCallback();
   }
 
-  // TODO(crbug.com/585389233): Consider adding a timeout to bound how long
-  // queued iOS push messages wait for `local_device_info_provider_` or
-  // `sync_service_` to initialize.
+  // Start the timeout timer immediately so `kSharingMessageTTL` bounds how long
+  // the iOS push message waits for `local_device_info_provider_`,
+  // `sync_service_`, or commit completion.
+  task_runner_->PostDelayedTask(
+      FROM_HERE,
+      base::BindOnce(&SharingMessageSender::OnMessageTimeout,
+                     weak_ptr_factory_.GetWeakPtr(), message_guid),
+      kSharingMessageTTL);
+
   SendOrQueueMessage(PendingOutgoingMessage::CreatePendingIosPushMessage(
                          message_guid, std::move(message), device),
                      local_device_info);

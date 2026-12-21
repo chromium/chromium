@@ -103,7 +103,9 @@ class SharingService : public KeyedService,
       components_sharing_message::SharingMessage message,
       SharingMessageSender::ResponseCallback callback);
 
-  // Unencrypted message counterpart to the above function.
+  // Unencrypted message counterpart to the above function. Uses
+  // `kSharingMessageTTL` as the timeout before invoking `callback` with
+  // `kCommitTimeout`.
   virtual base::OnceClosure SendIosPushMessageToDevice(
       const SharingTargetDeviceInfo& device,
       sync_pb::UnencryptedSharingMessage message,

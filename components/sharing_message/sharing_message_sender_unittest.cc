@@ -1522,3 +1522,102 @@ TEST_F(SharingMessageSenderTest,
       "Sharing.SendMessageResult.DESKTOP_TO_MOBILE_PROMO_PUSH_NOTIFICATION",
       SharingSendMessageResult::kSuccessful, 1);
 }
+
+// Tests that an iOS push message that times out while queued waiting for
+// `SHARING_MESSAGE` sync reports `kCommitTimeout` and is not sent once Sync
+// becomes active.
+TEST_F(SharingMessageSenderTest,
+       SendIosPushMessageToDevice_TimedOutWhileWaitingForSync) {
+  base::HistogramTester histogram_tester;
+  SharingTargetDeviceInfo device_info = SetupReceiverDevice();
+  test_sync_service_.SetMaxTransportState(
+      syncer::SyncService::TransportState::INITIALIZING);
+
+  sync_pb::UnencryptedSharingMessage message;
+  message.mutable_send_tab_message();
+
+  base::MockCallback<SharingMessageSender::ResponseCallback> mock_callback;
+  EXPECT_CALL(mock_callback, Run).Times(0);
+  EXPECT_CALL(*mock_sharing_channel_sender_, SendIosPushMessageToDevice)
+      .Times(0);
+
+  sharing_message_sender_->SendIosPushMessageToDevice(
+      device_info, std::move(message), mock_callback.Get());
+  testing::Mock::VerifyAndClearExpectations(&mock_callback);
+
+  EXPECT_CALL(mock_callback, Run(SharingSendMessageResult::kCommitTimeout,
+                                 /*response=*/IsNull()));
+  task_environment_.FastForwardBy(kSharingMessageTTL);
+  testing::Mock::VerifyAndClearExpectations(&mock_callback);
+  histogram_tester.ExpectUniqueSample("Sharing.SendMessageResult.IosPush",
+                                      SharingSendMessageResult::kCommitTimeout,
+                                      1);
+
+  // Activating Sync afterwards should skip the already-timed-out message.
+  EXPECT_CALL(mock_callback, Run).Times(0);
+  test_sync_service_.SetMaxTransportState(
+      syncer::SyncService::TransportState::ACTIVE);
+  test_sync_service_.FireStateChanged();
+}
+
+// Tests that an iOS push message that times out while queued waiting for
+// `LocalDeviceInfo` reports `kCommitTimeout` and is not sent once ready.
+TEST_F(SharingMessageSenderTest,
+       SendIosPushMessageToDevice_TimedOutWhileWaitingForLocalDeviceInfo) {
+  base::HistogramTester histogram_tester;
+  fake_device_info_sync_service_.GetLocalDeviceInfoProvider()->SetReady(false);
+  SharingTargetDeviceInfo device_info = SetupReceiverDevice();
+
+  sync_pb::UnencryptedSharingMessage message;
+  message.mutable_send_tab_message();
+
+  base::MockCallback<SharingMessageSender::ResponseCallback> mock_callback;
+  EXPECT_CALL(mock_callback, Run).Times(0);
+  EXPECT_CALL(*mock_sharing_channel_sender_, SendIosPushMessageToDevice)
+      .Times(0);
+
+  sharing_message_sender_->SendIosPushMessageToDevice(
+      device_info, std::move(message), mock_callback.Get());
+  testing::Mock::VerifyAndClearExpectations(&mock_callback);
+
+  EXPECT_CALL(mock_callback, Run(SharingSendMessageResult::kCommitTimeout,
+                                 /*response=*/IsNull()));
+  task_environment_.FastForwardBy(kSharingMessageTTL);
+  testing::Mock::VerifyAndClearExpectations(&mock_callback);
+  histogram_tester.ExpectUniqueSample("Sharing.SendMessageResult.IosPush",
+                                      SharingSendMessageResult::kCommitTimeout,
+                                      1);
+
+  // Initializing `LocalDeviceInfo` afterwards should skip the timed-out
+  // message.
+  EXPECT_CALL(mock_callback, Run).Times(0);
+  fake_device_info_sync_service_.GetLocalDeviceInfoProvider()->SetReady(true);
+}
+
+// Tests that an iOS push message that succeeds before `kSharingMessageTTL`
+// ignores the delayed timeout once it later elapses.
+TEST_F(SharingMessageSenderTest,
+       SendIosPushMessageToDevice_SuccessIgnoresLaterTimeout) {
+  base::HistogramTester histogram_tester;
+  SharingTargetDeviceInfo device_info = SetupReceiverDevice();
+
+  sync_pb::UnencryptedSharingMessage message;
+  message.mutable_send_tab_message();
+
+  base::MockCallback<SharingMessageSender::ResponseCallback> mock_callback;
+  EXPECT_CALL(mock_callback, Run(SharingSendMessageResult::kSuccessful,
+                                 /*response=*/IsNull()));
+  EXPECT_CALL(*mock_sharing_channel_sender_, SendIosPushMessageToDevice)
+      .WillOnce(base::test::RunOnceCallback<2>(
+          SharingSendMessageResult::kSuccessful, kSenderMessageID,
+          SharingChannelType::kIosPush));
+
+  sharing_message_sender_->SendIosPushMessageToDevice(
+      device_info, std::move(message), mock_callback.Get());
+  testing::Mock::VerifyAndClearExpectations(&mock_callback);
+
+  EXPECT_CALL(mock_callback, Run).Times(0);
+  task_environment_.FastForwardBy(kSharingMessageTTL);
+  histogram_tester.ExpectUniqueSample("Sharing.SendMessageResult.IosPush",
+                                      SharingSendMessageResult::kSuccessful, 1);
+}
