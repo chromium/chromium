@@ -139,14 +139,14 @@ sk_sp<PaintFilter> FELighting::CreateImageFilter() {
 }
 
 PaintFilter::LightingType FELighting::GetLightingType() {
-  return specular_constant_ > 0 ? PaintFilter::LightingType::kSpecular
-                                : PaintFilter::LightingType::kDiffuse;
+  return lighting_type_ == kSpecularLighting
+             ? PaintFilter::LightingType::kSpecular
+             : PaintFilter::LightingType::kDiffuse;
 }
 
 float FELighting::GetFilterConstant() {
-  return GetLightingType() == PaintFilter::LightingType::kSpecular
-             ? specular_constant_
-             : diffuse_constant_;
+  return lighting_type_ == kSpecularLighting ? specular_constant_
+                                             : diffuse_constant_;
 }
 
 }  // namespace blink
