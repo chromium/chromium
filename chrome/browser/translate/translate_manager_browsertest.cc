@@ -529,14 +529,7 @@ IN_PROC_BROWSER_TEST_F(TranslateManagerBrowserTest,
 }
 
 // Test that the translation was successful.
-// TODO(crbug.com/518688037): Flaky on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_PageTranslationSuccess DISABLED_PageTranslationSuccess
-#else
-#define MAYBE_PageTranslationSuccess PageTranslationSuccess
-#endif
-IN_PROC_BROWSER_TEST_F(TranslateManagerBrowserTest,
-                       MAYBE_PageTranslationSuccess) {
+IN_PROC_BROWSER_TEST_F(TranslateManagerBrowserTest, PageTranslationSuccess) {
   SetTranslateScript(kTestValidScript);
 
   ChromeTranslateClient* chrome_translate_client = GetChromeTranslateClient();
@@ -1143,14 +1136,7 @@ IN_PROC_BROWSER_TEST_F(TranslateManagerBrowserTest,
             chrome_translate_client->GetLanguageState().source_language());
 }
 
-// TODO(crbug.com/518213587): Flaky on Windows
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_TranslateSessionRestore DISABLED_TranslateSessionRestore
-#else
-#define MAYBE_TranslateSessionRestore TranslateSessionRestore
-#endif
-IN_PROC_BROWSER_TEST_F(TranslateManagerBrowserTest,
-                       MAYBE_TranslateSessionRestore) {
+IN_PROC_BROWSER_TEST_F(TranslateManagerBrowserTest, TranslateSessionRestore) {
   // Make restored tab active to (on some platforms) initiate language
   // detection.
   browser()->tab_strip_model()->ActivateTabAt(
@@ -1325,16 +1311,8 @@ class TranslateManagerBackForwardCacheBrowserTest
   logging::ScopedVmoduleSwitches vmodule_switches_;
 };
 
-// TODO(crbug.com/520500034): Re-enable once consistent failures are fixed.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_RestorePageTranslatorAfterBackForwardCache \
-  DISABLED_RestorePageTranslatorAfterBackForwardCache
-#else
-#define MAYBE_RestorePageTranslatorAfterBackForwardCache \
-  RestorePageTranslatorAfterBackForwardCache
-#endif
 IN_PROC_BROWSER_TEST_F(TranslateManagerBackForwardCacheBrowserTest,
-                       MAYBE_RestorePageTranslatorAfterBackForwardCache) {
+                       RestorePageTranslatorAfterBackForwardCache) {
   SetTranslateScript(kTestValidScript);
 
   EXPECT_TRUE(content::NavigateToURL(web_contents(), GetURL("a.com")));
