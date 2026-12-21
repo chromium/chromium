@@ -205,3 +205,47 @@ IN_PROC_BROWSER_TEST_F(SavedTabGroupWebContentsListenerBrowserTest,
   // 3. Verify that the tab state was NOT cleared.
   EXPECT_TRUE(TabGroupSyncTabState::FromWebContents(test_tab_->GetContents()));
 }
+
+// Regression test for crbug.com/379723704: NavigateToUrlInternal() should not
+// crash if the tab is not currently associated with a SavedTabGroup.
+IN_PROC_BROWSER_TEST_F(SavedTabGroupWebContentsListenerBrowserTest,
+                       NavigateToUrlDoesNotCrashWhenNotInSavedGroup) {
+  auto* listener =
+      tab_groups::SavedTabGroupWebContentsListener::From(test_tab_);
+  ASSERT_TRUE(listener);
+
+  // `test_tab_` is not in any saved tab group.
+  EXPECT_EQ(GURL(kFirstURL), CurrentTabURL());
+  listener->NavigateToUrlForTest(GURL(kSecondURL));
+  WaitForNavigationCompleted();
+  EXPECT_EQ(GURL(kFirstURL), CurrentTabURL());
+}
+
+// Regression test for crbug.com/379723704: NavigateToUrlInternal() should not
+// crash if the local tab is in a group that exists in SavedTabGroupModel, but
+// the tab itself is not found in the SavedTabGroup.
+IN_PROC_BROWSER_TEST_F(SavedTabGroupWebContentsListenerBrowserTest,
+                       NavigateToUrlDoesNotCrashWhenTabMissingFromSavedGroup) {
+  SaveGroup();
+
+  // Add a second tab to the browser so the saved group stays non-empty when we
+  // remove `saved_tab_guid_` from the model directly.
+  tabs::TabInterface* second_tab = tab_strip_model()->GetTabForWebContents(
+      chrome::AddAndReturnTabAt(browser(), GURL(kSecondURL), -1, false));
+  tab_strip_model()->AddToExistingGroup(
+      {tab_strip_model()->GetIndexOfTab(second_tab)}, local_group_id_.value());
+
+  tab_groups::SavedTabGroupModel* model = saved_tab_group_model();
+  const tab_groups::SavedTabGroup* group = model->Get(local_group_id_.value());
+  ASSERT_TRUE(group);
+  model->RemoveTabFromGroupLocally(group->saved_guid(),
+                                   saved_tab_guid_.value());
+
+  auto* listener =
+      tab_groups::SavedTabGroupWebContentsListener::From(test_tab_);
+  ASSERT_TRUE(listener);
+
+  listener->NavigateToUrlForTest(GURL(kThirdURL));
+  WaitForNavigationCompleted();
+  EXPECT_EQ(GURL(kFirstURL), CurrentTabURL());
+}

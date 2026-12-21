@@ -120,9 +120,13 @@ void SavedTabGroupWebContentsListener::NavigateToUrlInternal(const GURL& url) {
   }
 
   std::optional<SavedTabGroup> group = saved_group();
-  CHECK(group);
+  if (!group) {
+    return;
+  }
   SavedTabGroupTab* saved_tab = group->GetTab(local_tab_id());
-  CHECK(saved_tab);
+  if (!saved_tab) {
+    return;
+  }
 
   // If the URL is inside current tab URL's redirect chain, there is no need to
   // navigate as the navigation will end up with the current tab URL.
@@ -215,7 +219,9 @@ void SavedTabGroupWebContentsListener::DidFinishNavigation(
   UpdateTabRedirectChain(navigation_handle);
 
   SavedTabGroupTab* tab = group->GetTab(local_tab_id());
-  CHECK(tab);
+  if (!tab) {
+    return;
+  }
 
   service_->NavigateTab(group->local_group_id().value(), local_tab_id(),
                         contents()->GetURL(), contents()->GetTitle());
@@ -233,7 +239,9 @@ void SavedTabGroupWebContentsListener::UpdateTabRedirectChain(
   }
 
   std::optional<SavedTabGroup> group = saved_group();
-  CHECK(group);
+  if (!group) {
+    return;
+  }
 
   SavedTabGroupTabBuilder tab_builder;
   tab_builder.SetRedirectURLChain(navigation_handle->GetRedirectChain());
