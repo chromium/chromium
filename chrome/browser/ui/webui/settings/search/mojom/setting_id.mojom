@@ -200,6 +200,10 @@ enum SettingId {
   kFindAndFillWithGemini = 726,
   kManageConnectedApps = 727,
   kPasskeys = 728,
+  kAutofillSettings = 729,
+  kPaymentMethods = 730,
+  kAddresses = 731,
+  kLoyaltyCards = 732,
 
   // AI section (800-899).
   kAi = 800,

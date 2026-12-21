@@ -170,6 +170,7 @@ TEST_F(AutofillSectionTest, RegistersStaticAutofillItems) {
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
       SettingId::kPasskeys,
 #endif
+      SettingId::kAutofillSettings,
       SettingId::kSmarterFormUnderstanding,
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_CHROMEOS)
       SettingId::kAutofillSensitiveInfoReauth,
@@ -182,12 +183,15 @@ TEST_F(AutofillSectionTest, RegistersStaticAutofillItems) {
       SettingId::kSaveSecurityCodes,
       SettingId::kCardBenefits,
       SettingId::kCanMakePayment,
+      SettingId::kPaymentMethods,
       SettingId::kSaveAndFillAddresses,
+      SettingId::kAddresses,
       SettingId::kEmailVerification,
       SettingId::kSaveAndFillIdentityDocs,
       SettingId::kSaveAndFillTravelInfo,
       SettingId::kDealsAndRewards,
       SettingId::kFillDealsAndRewards,
+      SettingId::kLoyaltyCards,
       SettingId::kShopping,
       SettingId::kFillShoppingInfo,
   };
@@ -269,6 +273,18 @@ TEST_F(AutofillSectionTest, TopLevelControlsAndEntryRows) {
   EXPECT_THAT(passkeys.GetSynonyms(),
               ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_PASSKEYS)));
 #endif
+
+  const SettingsSearchItem& autofill_settings =
+      GetItem(SettingId::kAutofillSettings);
+  EXPECT_EQ("/autofill", autofill_settings.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(
+                IDS_SETTINGS_YOUR_SAVED_INFO_AUTOFILL_SETTINGS_LABEL),
+            autofill_settings.GetTitle());
+  EXPECT_THAT(autofill_settings.breadcrumbs(),
+              ElementsAre(autofill_breadcrumb));
+  EXPECT_THAT(
+      autofill_settings.GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_AUTOFILL_SETTINGS)));
 }
 
 TEST_F(AutofillSectionTest, SmarterFormUnderstandingTitle) {
@@ -372,23 +388,40 @@ TEST_F(AutofillSectionTest, PaymentsSubpageItemMetadata) {
       can_make_payment.GetTitle());
   EXPECT_EQ(save_and_fill.breadcrumbs(), can_make_payment.breadcrumbs());
   EXPECT_THAT(can_make_payment.GetSynonyms(), IsEmpty());
+
+  const SettingsSearchItem& payment_methods =
+      GetItem(SettingId::kPaymentMethods);
+  EXPECT_EQ("/payments", payment_methods.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_AUTOFILL_PAYMENT_METHODS),
+            payment_methods.GetTitle());
+  EXPECT_EQ(save_and_fill.breadcrumbs(), payment_methods.breadcrumbs());
+  EXPECT_THAT(payment_methods.GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_PAYMENT_METHODS)));
 }
 
 TEST_F(AutofillSectionTest, ContactInfoSubpageItemMetadata) {
   RegisterItems();
 
-  const SettingsSearchItem& addresses =
+  const SettingsSearchItem& save_and_fill =
       GetItem(SettingId::kSaveAndFillAddresses);
-  EXPECT_EQ("/contactInfo", addresses.route_path());
+  EXPECT_EQ("/contactInfo", save_and_fill.route_path());
   EXPECT_EQ(
       l10n_util::GetStringUTF16(IDS_AUTOFILL_ENABLE_PROFILES_TOGGLE_LABEL),
-      addresses.GetTitle());
+      save_and_fill.GetTitle());
   EXPECT_THAT(
-      addresses.breadcrumbs(),
+      save_and_fill.breadcrumbs(),
       ElementsAre(
           l10n_util::GetStringUTF16(IDS_SETTINGS_AUTOFILL_AND_PASSWORDS),
           l10n_util::GetStringUTF16(IDS_AUTOFILL_CONTACT_INFO_TITLE)));
-  EXPECT_THAT(addresses.GetSynonyms(), IsEmpty());
+  EXPECT_THAT(save_and_fill.GetSynonyms(), IsEmpty());
+
+  const SettingsSearchItem& addresses = GetItem(SettingId::kAddresses);
+  EXPECT_EQ("/contactInfo", addresses.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_AUTOFILL_ADDRESSES),
+            addresses.GetTitle());
+  EXPECT_EQ(save_and_fill.breadcrumbs(), addresses.breadcrumbs());
+  EXPECT_THAT(addresses.GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_ADDRESSES)));
 }
 
 TEST_F(AutofillSectionTest, EmailVerificationGatedByFeature) {
@@ -452,6 +485,7 @@ TEST_F(AutofillSectionTest, DealsAndRewardsGatedByFeature) {
 
   ASSERT_THAT(GetIds(), Contains(SettingId::kDealsAndRewards));
   ASSERT_THAT(GetIds(), Contains(SettingId::kFillDealsAndRewards));
+  ASSERT_THAT(GetIds(), Contains(SettingId::kLoyaltyCards));
 
   const SettingsSearchItem& deals_and_rewards =
       GetItem(SettingId::kDealsAndRewards);
@@ -476,6 +510,14 @@ TEST_F(AutofillSectionTest, DealsAndRewardsGatedByFeature) {
           l10n_util::GetStringUTF16(IDS_AUTOFILL_DEALS_AND_REWARDS_TITLE)));
   EXPECT_THAT(fill_deals_and_rewards.GetSynonyms(), IsEmpty());
 
+  const SettingsSearchItem& loyalty_cards = GetItem(SettingId::kLoyaltyCards);
+  EXPECT_EQ("/dealsAndRewards", loyalty_cards.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_AUTOFILL_LOYALTY_CARDS_SUBMENU_TITLE),
+            loyalty_cards.GetTitle());
+  EXPECT_EQ(fill_deals_and_rewards.breadcrumbs(), loyalty_cards.breadcrumbs());
+  EXPECT_THAT(loyalty_cards.GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_LOYALTY_CARDS)));
+
   feature_list.Reset();
   feature_list.InitAndDisableFeature(
       autofill::features::kAutofillEnableOffersAndLoyaltyCardsSettings);
@@ -483,6 +525,7 @@ TEST_F(AutofillSectionTest, DealsAndRewardsGatedByFeature) {
 
   EXPECT_THAT(GetIds(), Not(Contains(SettingId::kDealsAndRewards)));
   EXPECT_THAT(GetIds(), Not(Contains(SettingId::kFillDealsAndRewards)));
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kLoyaltyCards)));
 }
 
 TEST_F(AutofillSectionTest, ShoppingGatedByEitherFeature) {

@@ -91,6 +91,9 @@ void AutofillSection::RegisterSearchItems(Profile* profile) {
                    IDS_AUTOFILL_MANAGE_PASSKEYS_TITLE,
                    IDS_SETTINGS_TAG_PASSKEYS);
 #endif
+  autofill.Add(SettingId::kAutofillSettings,
+               IDS_SETTINGS_YOUR_SAVED_INFO_AUTOFILL_SETTINGS_LABEL,
+               IDS_SETTINGS_TAG_AUTOFILL_SETTINGS);
   // Mirrors loadTimeData "autofillAiPageTitle".
   autofill.Add(SettingId::kSmarterFormUnderstanding,
                base::FeatureList::IsEnabled(
@@ -133,6 +136,8 @@ void AutofillSection::RegisterSearchItems(Profile* profile) {
   }
   payments.Add(SettingId::kCanMakePayment,
                IDS_SETTINGS_CAN_MAKE_PAYMENT_TOGGLE_LABEL);
+  payments.Add(SettingId::kPaymentMethods, IDS_AUTOFILL_PAYMENT_METHODS,
+               IDS_SETTINGS_TAG_PAYMENT_METHODS);
 
   Page contact_info(registry(), chrome::kContactInfoSubPage,
                     kContactInfoBreadcrumbs);
@@ -152,6 +157,8 @@ void AutofillSection::RegisterSearchItems(Profile* profile) {
     identity_manager_observation_.Observe(identity_manager);
     UpdateGmailOtpFillingItem();
   }
+  contact_info.Add(SettingId::kAddresses, IDS_AUTOFILL_ADDRESSES,
+                   IDS_SETTINGS_TAG_ADDRESSES);
   // Mirrors loadTimeData "emailVerificationProtocolEnabled".
   if (base::FeatureList::IsEnabled(features::kEmailVerificationProtocol)) {
     contact_info.Add(SettingId::kEmailVerification,
@@ -177,6 +184,9 @@ void AutofillSection::RegisterSearchItems(Profile* profile) {
                            kDealsAndRewardsBreadcrumbs);
     deals_and_rewards.Add(SettingId::kFillDealsAndRewards,
                           IDS_AUTOFILL_DEALS_AND_REWARDS_OPT_IN_TOGGLE_LABEL);
+    deals_and_rewards.Add(SettingId::kLoyaltyCards,
+                          IDS_AUTOFILL_LOYALTY_CARDS_SUBMENU_TITLE,
+                          IDS_SETTINGS_TAG_LOYALTY_CARDS);
   }
 
   // Mirrors loadTimeData "shoppingIntegrationEnabled".
