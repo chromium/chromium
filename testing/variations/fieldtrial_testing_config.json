@@ -20711,6 +20711,22 @@
             ]
         }
     ],
+    "SuppressSpareRendererOnWaivedKillBurst": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "SuppressSpareRendererOnWaivedKillBurst"
+                    ]
+                }
+            ]
+        }
+    ],
     "SuspiciousSiteWarnings": [
         {
             "platforms": [

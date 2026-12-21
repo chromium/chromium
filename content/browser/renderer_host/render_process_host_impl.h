@@ -1004,6 +1004,9 @@ class CONTENT_EXPORT RenderProcessHostImpl
   friend class VisitRelayingRenderProcessHost;
   friend class StoragePartitonInterceptor;
   friend class RenderProcessHostTestBase;
+#if BUILDFLAG(IS_ANDROID)
+  friend class SpareRenderProcessHostUnitTest;
+#endif
   // TODO(crbug.com/40142495): This class is a friend so that it can call our
   // private mojo implementation methods, acting as a pass-through. This is only
   // necessary during the associated interface migration, after which,

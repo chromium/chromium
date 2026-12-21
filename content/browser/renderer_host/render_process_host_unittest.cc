@@ -54,6 +54,12 @@
 #include "third_party/blink/public/mojom/frame/frame_owner_properties.mojom.h"
 #include "ui/webui/untrusted_web_ui_browsertest_util.h"
 
+#if BUILDFLAG(IS_ANDROID)
+#include "base/android/child_process_binding_types.h"
+#include "content/browser/storage_partition_impl.h"
+#include "content/public/browser/child_process_termination_info.h"
+#endif
+
 #if BUILDFLAG(IS_LINUX)
 #include <sys/resource.h>
 #endif
@@ -1564,6 +1570,34 @@ class SpareRenderProcessHostUnitTest : public RenderViewHostImplTestHarness {
     }
   }
 
+#if BUILDFLAG(IS_ANDROID)
+  struct ProcessDiedParams {
+    base::android::ChildBindingState binding_state =
+        base::android::ChildBindingState::WAIVED;
+    bool clean_exit = false;
+    bool killed_intentionally = false;
+    bool shutdown_requested = false;
+    bool fast_shutdown_started = false;
+  };
+
+  void SimulateProcessDied(const ProcessDiedParams& params) {
+    auto* rph = new RenderProcessHostImpl(
+        browser_context(),
+        static_cast<StoragePartitionImpl*>(
+            browser_context()->GetDefaultStoragePartition()),
+        /*flags=*/0, /*is_spare_renderer=*/false,
+        /*is_for_outermost_main_frame=*/false);
+    rph->shutdown_requested_ = params.shutdown_requested;
+    rph->fast_shutdown_started_ = params.fast_shutdown_started;
+    ChildProcessTerminationInfo info;
+    info.binding_state = params.binding_state;
+    info.clean_exit = params.clean_exit;
+    info.was_killed_intentionally_by_browser = params.killed_intentionally;
+    rph->ProcessDied(info);
+    rph->Cleanup();
+  }
+#endif
+
   MockRenderProcessHostFactory rph_factory_;
 };
 
@@ -2194,5 +2228,28 @@ TEST_F(RenderProcessHostUnitTest,
   EXPECT_FALSE(rph.IsBlocked());
   EXPECT_THAT(notifications, testing::ElementsAre(true, false));
 }
+
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(SpareRenderProcessHostUnitTest, WaivedKillBurstProcessDiedFilter) {
+  base::test::ScopedFeatureList enabled(
+      kSuppressSpareRendererOnWaivedKillBurst);
+
+  auto& spare_manager = SpareRenderProcessHostManagerImpl::Get();
+  spare_manager.ResetWaivedKillBurstStateForTesting();
+
+  SimulateProcessDied({.clean_exit = true});
+  SimulateProcessDied({.killed_intentionally = true});
+  SimulateProcessDied({.shutdown_requested = true});
+  SimulateProcessDied({.fast_shutdown_started = true});
+  SimulateProcessDied(
+      {.binding_state = base::android::ChildBindingState::VISIBLE});
+  EXPECT_EQ(0u, spare_manager.recent_waived_kills_count_for_testing());
+
+  SimulateProcessDied({});
+  EXPECT_EQ(1u, spare_manager.recent_waived_kills_count_for_testing());
+
+  spare_manager.ResetWaivedKillBurstStateForTesting();
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace content

@@ -27,6 +27,7 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/byte_size.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/process/process_metrics.h"
 #endif
 
@@ -46,10 +47,35 @@ BASE_FEATURE(kKillSpareRenderOnCriticalMemoryPressure,
 BASE_FEATURE(kSpareRPHUseCriticalMemoryPressure,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-using SpareProcessMaybeTakeAction =
-    content::RenderProcessHostImpl::SpareProcessMaybeTakeAction;
+#if BUILDFLAG(IS_ANDROID)
+// Suppresses new spare renderer creation for a cooldown period when multiple
+// `WAIVED` renderer processes are unexpectedly killed (e.g., by lmkd) within a
+// short sliding window.
+BASE_FEATURE(kSuppressSpareRendererOnWaivedKillBurst,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+#endif
 
 namespace {
+
+#if BUILDFLAG(IS_ANDROID)
+BASE_FEATURE_PARAM(int,
+                   kWaivedKillBurstThreshold,
+                   &kSuppressSpareRendererOnWaivedKillBurst,
+                   3);
+
+BASE_FEATURE_PARAM(base::TimeDelta,
+                   kWaivedKillBurstWindow,
+                   &kSuppressSpareRendererOnWaivedKillBurst,
+                   base::Seconds(10));
+
+BASE_FEATURE_PARAM(base::TimeDelta,
+                   kWaivedKillBurstCooldown,
+                   &kSuppressSpareRendererOnWaivedKillBurst,
+                   base::Seconds(15));
+#endif
+
+using SpareProcessMaybeTakeAction =
+    content::RenderProcessHostImpl::SpareProcessMaybeTakeAction;
 
 constexpr char kSpareProcessMaybeTakeActionUmaName[] =
     "BrowserRenderProcessHost.SpareProcessMaybeTakeAction";
@@ -155,6 +181,8 @@ std::string_view GetNoSpareRendererReasonName(NoSpareRendererReason reason) {
       return "NotYetCreatedFirstLaunch";
     case NoSpareRendererReason::kNotYetCreatedAfterWarmup:
       return "NotYetCreatedAfterWarmup";
+    case NoSpareRendererReason::kWaivedKillBurst:
+      return "WaivedKillBurst";
   }
 }
 
@@ -409,6 +437,11 @@ RenderProcessHost* SpareRenderProcessHostManagerImpl::WarmupSpare(
   }
 
 #if BUILDFLAG(IS_ANDROID)
+  if (base::TimeTicks::Now() < waived_kill_burst_suppress_until_) {
+    no_spare_renderer_reason_ = NoSpareRendererReason::kWaivedKillBurst;
+    return nullptr;
+  }
+
   base::SystemMemoryInfo meminfo;
   base::GetSystemMemoryInfo(&meminfo);
 
@@ -696,6 +729,33 @@ void SpareRenderProcessHostManagerImpl::SetDeferTimerTaskRunnerForTesting(
     scoped_refptr<base::SequencedTaskRunner> task_runner) {
   deferred_warmup_timer_.SetTaskRunner(task_runner);
 }
+
+#if BUILDFLAG(IS_ANDROID)
+void SpareRenderProcessHostManagerImpl::OnUnexpectedWaivedRendererKill() {
+  if (!base::FeatureList::IsEnabled(kSuppressSpareRendererOnWaivedKillBurst)) {
+    return;
+  }
+
+  const base::TimeTicks now = base::TimeTicks::Now();
+  const base::TimeDelta window = kWaivedKillBurstWindow.Get();
+  while (!recent_waived_kills_.empty() &&
+         now - recent_waived_kills_.front() > window) {
+    recent_waived_kills_.pop_front();
+  }
+  recent_waived_kills_.push_back(now);
+
+  const size_t threshold =
+      static_cast<size_t>(std::max(1, kWaivedKillBurstThreshold.Get()));
+  if (recent_waived_kills_.size() >= threshold) {
+    waived_kill_burst_suppress_until_ = now + kWaivedKillBurstCooldown.Get();
+  }
+}
+
+void SpareRenderProcessHostManagerImpl::ResetWaivedKillBurstStateForTesting() {
+  recent_waived_kills_.clear();
+  waived_kill_burst_suppress_until_ = base::TimeTicks();
+}
+#endif
 
 void SpareRenderProcessHostManagerImpl::ReleaseSpare(
     RenderProcessHost* host,

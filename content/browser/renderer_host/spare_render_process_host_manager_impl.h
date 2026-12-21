@@ -5,6 +5,7 @@
 #ifndef CONTENT_BROWSER_RENDERER_HOST_SPARE_RENDER_PROCESS_HOST_MANAGER_IMPL_H_
 #define CONTENT_BROWSER_RENDERER_HOST_SPARE_RENDER_PROCESS_HOST_MANAGER_IMPL_H_
 
+#include <cstddef>
 #include <optional>
 
 #include "base/feature_list.h"
@@ -14,11 +15,16 @@
 #include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
 #include "base/timer/timer.h"
+#include "build/build_config.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/process_allocation_context.h"
 #include "content/public/browser/render_process_host_observer.h"
 #include "content/public/browser/spare_render_process_host_manager.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/containers/circular_deque.h"
+#endif
 
 namespace content {
 
@@ -60,13 +66,17 @@ enum class NoSpareRendererReason {
   kNotYetCreatedFirstLaunch = 8,
   kNotYetCreatedAfterWarmup = 9,
   // Obsolete: kOnceBackgrounded = 10,
-  kMaxValue = kNotYetCreatedAfterWarmup
+  kWaivedKillBurst = 11,
+  kMaxValue = kWaivedKillBurst
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/browser/enums.xml:NoSpareRendererReason)
 
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kKillSpareRenderOnMemoryPressure);
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kKillSpareRenderOnCriticalMemoryPressure);
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kSpareRPHUseCriticalMemoryPressure);
+#if BUILDFLAG(IS_ANDROID)
+CONTENT_EXPORT BASE_DECLARE_FEATURE(kSuppressSpareRendererOnWaivedKillBurst);
+#endif
 
 class CONTENT_EXPORT SpareRenderProcessHostManagerImpl
     : public SpareRenderProcessHostManager,
@@ -128,6 +138,20 @@ class CONTENT_EXPORT SpareRenderProcessHostManagerImpl
       scoped_refptr<base::SequencedTaskRunner> task_runner);
 
   bool HasSpareRenderer() { return !spare_rphs_.empty(); }
+
+#if BUILDFLAG(IS_ANDROID)
+  // Called when an Android renderer process with a `WAIVED` binding dies
+  // unexpectedly (e.g., killed by lmkd). Tracks kills in a sliding window and
+  // suppresses new spare renderer creation for a cooldown period during a kill
+  // burst.
+  void OnUnexpectedWaivedRendererKill();
+
+  void ResetWaivedKillBurstStateForTesting();
+
+  size_t recent_waived_kills_count_for_testing() const {
+    return recent_waived_kills_.size();
+  }
+#endif
 
  private:
   // Release ownership of a spare renderer. Called when the spare has either
@@ -191,6 +215,14 @@ class CONTENT_EXPORT SpareRenderProcessHostManagerImpl
 
   std::optional<LastSpareRendererCreationInfo>
       last_spare_renderer_creation_info_;
+
+#if BUILDFLAG(IS_ANDROID)
+  // Timestamps of recent unexpected `WAIVED` renderer kills within the sliding
+  // burst-detection window, and the deadline until which `WarmupSpare()` is
+  // suppressed.
+  base::circular_deque<base::TimeTicks> recent_waived_kills_;
+  base::TimeTicks waived_kill_burst_suppress_until_;
+#endif
 };
 
 }  // namespace content

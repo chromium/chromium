@@ -6052,6 +6052,14 @@ void RenderProcessHostImpl::ProcessDied(
 
   within_process_died_observer_ = false;
 
+#if BUILDFLAG(IS_ANDROID)
+  if (!shutdown_requested_ && !fast_shutdown_started_ &&
+      !info.was_killed_intentionally_by_browser && !info.clean_exit &&
+      info.binding_state == base::android::ChildBindingState::WAIVED) {
+    SpareRenderProcessHostManagerImpl::Get().OnUnexpectedWaivedRendererKill();
+  }
+#endif
+
   if (!sent_process_launched_) {
     // Observers who listen for process creation will not get the
     // RenderProcessExited event if the process fails to launch and dies

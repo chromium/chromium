@@ -401,6 +401,7 @@ chromium-metrics-reviews@google.com.
   <int value="8" label="kNotYetCreatedFirstLaunch"/>
   <int value="9" label="kNotYetCreatedAfterWarmup"/>
   <int value="10" label="(Obsolete) kOnceBackgrounded"/>
+  <int value="11" label="kWaivedKillBurst"/>
 </enum>
 
 <!-- LINT.ThenChange(//tools/metrics/histograms/metadata/browser/histograms.xml:NoSpareRendererReason) -->

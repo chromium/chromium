@@ -34,6 +34,7 @@ chromium-metrics-reviews@google.com.
   <variant name="ProcessHostDestroyed"/>
   <variant name="ProcessLimit"/>
   <variant name="TakenByPreviousNavigation"/>
+  <variant name="WaivedKillBurst"/>
 </variants>
 
 <!-- LINT.ThenChange(//content/browser/renderer_host/spare_render_process_host_manager_impl.h:NoSpareRendererReason) -->
