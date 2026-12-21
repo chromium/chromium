@@ -303,15 +303,7 @@ struct SurfaceControlMethods {
     LOAD_FUNCTION_MAYBE(main_dl_handle,
                         ASurfaceTransaction_setEnableBackPressure,
                         base::android::android_info::SDK_VERSION_S);
-    // ASurfaceTransaction_setSecure is not in a released NDK yet (expected in
-    // a future API level). Look it up without an SDK check or LOG(FATAL),
-    // because pre-release OS builds have it while reporting an older SDK
-    // level.
-    // TODO(crbug.com/390223056): Use LOAD_FUNCTION_MAYBE once the API level
-    // is final.
-    ASurfaceTransaction_setSecureFn =
-        reinterpret_cast<pASurfaceTransaction_setSecure>(
-            dlsym(main_dl_handle, "ASurfaceTransaction_setSecure"));
+    functions_loaded = true;
   }
 
   ~SurfaceControlMethods() = default;
@@ -358,7 +350,7 @@ struct SurfaceControlMethods {
       nullptr;
   pASurfaceTransaction_setEnableBackPressure
       ASurfaceTransaction_setEnableBackPressureFn = nullptr;
-  pASurfaceTransaction_setSecure ASurfaceTransaction_setSecureFn = nullptr;
+  bool functions_loaded = false;
 
   // TransactionStats methods.
   pASurfaceTransactionStats_getPresentFenceFd
@@ -729,8 +721,33 @@ class LegacySetSecure {
   std::atomic<bool> failed_{false};
 };
 
+pASurfaceTransaction_setSecure GetNdkSetSecureFn() {
+  if (!SurfaceControlMethods::Get().functions_loaded) {
+    return nullptr;
+  }
+  // `ASurfaceTransaction_setSecure` targets API 38; pre-release builds report
+  // `SDK_VERSION_CINNAMON_BUN`. Skip older SDKs and resolve lazily on first use
+  // (without filtering `"REL"`, so QPR/trunk builds with the symbol still hit
+  // it) to avoid missing-symbol `dlsym` stalls during GPU startup.
+  // TODO(crbug.com/390223056): Use `LOAD_FUNCTION_MAYBE` once the API level is
+  // final.
+  if (base::android::android_info::sdk_int() <
+      base::android::android_info::SDK_VERSION_CINNAMON_BUN) {
+    return nullptr;
+  }
+  static const pASurfaceTransaction_setSecure set_secure_fn = []() {
+    void* main_dl_handle = dlopen("libandroid.so", RTLD_NOW | RTLD_NOLOAD);
+    if (!main_dl_handle) {
+      return static_cast<pASurfaceTransaction_setSecure>(nullptr);
+    }
+    return reinterpret_cast<pASurfaceTransaction_setSecure>(
+        dlsym(main_dl_handle, "ASurfaceTransaction_setSecure"));
+  }();
+  return set_secure_fn;
+}
+
 pASurfaceTransaction_setSecure GetSetSecureFn() {
-  if (auto fn = SurfaceControlMethods::Get().ASurfaceTransaction_setSecureFn) {
+  if (auto fn = GetNdkSetSecureFn()) {
     return fn;
   }
   return LegacySetSecure::GetIfAvailable();
