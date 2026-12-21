@@ -26,7 +26,6 @@
 #include "ui/views/border.h"
 #include "ui/views/bubble/tooltip_icon.h"
 #include "ui/views/controls/button/button.h"
-#include "ui/views/controls/focus_ring.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/layout/box_layout.h"
@@ -121,16 +120,24 @@ CredentialsItemView::CredentialsItemView(
   }
 
   SetFocusBehavior(FocusBehavior::ALWAYS);
-  SetInstallFocusRingOnFocus(true);
-  // With Focus Ring on Focus there is a line around the button.
-  // We want to remove this line so setting the thickness as 0.
-  views::FocusRing::Get(this)->SetHaloThickness(0.0f);
+  // The selected background indicates keyboard focus.
+  SetInstallFocusRingOnFocus(false);
 }
 
 CredentialsItemView::~CredentialsItemView() = default;
 
 int CredentialsItemView::GetPreferredHeight() const {
   return GetPreferredSize().height();
+}
+
+void CredentialsItemView::OnFocus() {
+  Button::OnFocus();
+  SchedulePaint();
+}
+
+void CredentialsItemView::OnBlur() {
+  Button::OnBlur();
+  SchedulePaint();
 }
 
 void CredentialsItemView::OnPaintBackground(gfx::Canvas* canvas) {

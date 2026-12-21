@@ -36,6 +36,8 @@ class CredentialsItemView : public views::Button {
 
  private:
   // views::View:
+  void OnFocus() override;
+  void OnBlur() override;
   void OnPaintBackground(gfx::Canvas* canvas) override;
 
   raw_ptr<views::Label> upper_label_ = nullptr;

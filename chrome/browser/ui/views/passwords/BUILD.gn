@@ -181,6 +181,7 @@ source_set("test_support") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "credentials_item_view_unittest.cc",
     "manage_passwords_view_unittest.cc",
     "move_to_account_store_bubble_view_unittest.cc",
     "password_add_username_view_unittest.cc",
