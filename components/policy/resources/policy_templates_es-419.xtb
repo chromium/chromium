@@ -2944,9 +2944,6 @@ Si estableces la política en 1 - "Habilitada sin insignias", se permite la inte
 Si estableces la política en 2 - "Inhabilitada", no se permitirá la integración de Google Developer Program con <ph name="CHROME_DEVTOOLS_NAME" />.</translation>
 <translation id="268134026533587276">Habilitar la pantalla de bloqueo del protector de pantalla de usuario</translation>
 <translation id="268577405881275241">Habilitar la función del proxy de compresión de datos</translation>
-<translation id="268695908564263739">Esta política habilita o inhabilita la configuración del modo de alta eficiencia. Esta configuración hace que, a fin de recuperar memoria, se cierren las pestañas tras un período en segundo plano.
-      Si no estableces esta política, el usuario final podrá controlar esta configuración desde chrome://settings/performance.
-      </translation>
 <translation id="2687600966277668971">No se puede enviar la carga previa de SpeculationRules a las URLs controladas por ServiceWorker (comportamiento heredado).</translation>
 <translation id="2691668238491124549">Si estableces esta política (como solo recomendadas), se moverán al principio de la lista las configuraciones regionales recomendadas para una sesión administrada, en el orden en el que aparecen en la política. De forma predeterminada, estará seleccionada la primera configuración regional recomendada.
 

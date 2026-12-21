@@ -2801,9 +2801,6 @@ Si la règle est définie sur 1 (activée sans badges), l'intégration du Googl
 Si la règle est définie sur 2 (désactivée), l'intégration du Google Developer Program à <ph name="CHROME_DEVTOOLS_NAME" /> n'est pas autorisée.</translation>
 <translation id="268134026533587276">Écran de verrouillage de l'économiseur d'écran de l'utilisateur activé.</translation>
 <translation id="268577405881275241">Activer la fonctionnalité de proxy pour la compression de données</translation>
-<translation id="268695908564263739">Cette règle active ou désactive le mode Haute efficacité. Avec ce paramètre, les onglets sont supprimés en arrière-plan après un certain temps afin de récupérer de la mémoire.
-      Si cette règle n'est pas configurée, l'utilisateur final peut contrôler ce paramètre dans chrome://settings/performance.
-      </translation>
 <translation id="2687600966277668971">Le préchargement SpeculationRules ne peut pas être envoyé aux URL contrôlées par ServiceWorker (ancien comportement).</translation>
 <translation id="2691668238491124549">Cette règle (recommandation uniquement) permet de placer les langues recommandées pour une session gérée en haut de la liste, conformément à leur ordre d'affichage dans la règle. La première langue recommandée est présélectionnée.
 
@@ -2966,6 +2963,17 @@ Définir "command_line" empêche le chargement de l'extension à partir de la li
 
       À moins que les supports de stockage externes ne soient bloqués, si vous définissez la règle ExternalStorageReadOnly sur "False" ou qu'elle n'est pas configurée, les utilisateurs peuvent créer et modifier des fichiers sur les périphériques de stockage externes accessibles en écriture. (Vous pouvez bloquer les supports de stockage externes en définissant la règle ExternalStorageDisable sur "True".)</translation>
 <translation id="2789742777235177478">Limiter la durée pendant laquelle un utilisateur authentifié via GAIA sans SAML peut se connecter hors connexion sur l'écran de verrouillage</translation>
+<translation id="279048546458017868">Cette règle permet de lister les types de fichiers à ouvrir automatiquement une fois téléchargés. Les types de fichiers doivent être indiqués sans le séparateur qui les précède (par exemple "txt" et non ".txt").
+
+Ces fichiers à ouvrir automatiquement restent soumis aux vérifications de la navigation sécurisée (si activée) et ne seront ouverts que si le résultat est conforme aux attentes.
+
+Si cette règle n'est pas configurée, les seuls types de fichiers qui s'ouvriront automatiquement une fois téléchargés sont ceux que l'utilisateur aura spécifiés auparavant.
+
+Sur Android, l'analyse du contenu téléchargé par la navigation sécurisée ne couvre que les fichiers .apk (et pas les autres types de fichiers non dangereux). Les téléchargements correspondants dont le type MIME est cohérent avec leur extension de fichier s'ouvrent dans l'application par défaut ou en interne dans <ph name="PRODUCT_NAME" /> (comme les PDF ou les types de contenus compatibles) une fois terminés, sous réserve des restrictions de lancement d'activité en arrière-plan de l'OS Android. Les téléchargements en mode réduit, du gestionnaire de téléchargement du système ou encore les téléchargements OMA ne sont pas affectés.
+
+Sous <ph name="MS_WIN_NAME" />, cette règle n'est disponible que sur les instances associées à un domaine <ph name="MS_AD_NAME" />, à <ph name="MS_AAD_NAME" /> ou qui bénéficient de la <ph name="CHROME_ENTERPRISE_CORE_NAME" />.
+
+Sous <ph name="MAC_OS_NAME" />, cette règle n'est disponible que sur les instances gérées via MDM, associées à un domaine via MCX ou qui bénéficient de la <ph name="CHROME_ENTERPRISE_CORE_NAME" />.</translation>
 <translation id="2794180170614133361">Active le clavier virtuel tactile en fonction de l'heuristique système par défaut sur l'écran de connexion</translation>
 <translation id="2795923835422513629">Si cette règle est définie sur "1", les sites Web peuvent afficher des pop-ups. Si cette règle est définie sur "2", les sites ne sont pas autorisés à afficher de pop-ups.
 
@@ -5969,6 +5977,11 @@ Cette règle nécessite une licence <ph name="CHROME_ENTERPRISE_PREMIUM_NAME" />
 <translation id="4674542060943819878">Activer la fermeture des alertes de mot de passe compromis</translation>
 <translation id="4674871290487541952">Autoriser les algorithmes non sécurisés dans les vérifications de l'intégrité des mises à jour et des installations d'extension</translation>
 <translation id="4680961954980851756">Activer la saisie automatique</translation>
+<translation id="4683649855646206165">Cette règle permet aux administrateurs de configurer l'ordre des langues préférées dans les paramètres de <ph name="PRODUCT_NAME" />.
+
+      Sur les plates-formes de bureau, l'ordre de la liste sera le même que celui de la section "Classer les langues selon vos préférences" dans chrome://settings/languages. Sur Android, cet ordre s'applique dans les paramètres de langue de Chrome. Les utilisateurs ne pourront pas supprimer ni réorganiser les langues définies par la règle, mais pourront en ajouter sous celles définies. Les utilisateurs auront un contrôle total de la langue de l'UI du navigateur et des paramètres de traduction/du correcteur orthographique, sauf si d'autres règles s'appliquent.
+
+      Si cette règle n'est pas définie, les utilisateurs peuvent manipuler toute la liste des langues préférées.</translation>
 <translation id="46845898956959634">Autoriser Aide-moi à écrire et améliorer les modèles d'IA.</translation>
 <translation id="4685721728282448265">Algorithme clé-contrat post-quantique CECPQ2 activé pour TLS</translation>
 <translation id="468822697351680932">Utiliser la règle SiteList d'Internet Explorer comme source des règles</translation>

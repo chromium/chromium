@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">无痕模式</translation>
 <translation id="1053651653201045802">已退出账号。重新登录即可使用账号中的书签、密码等信息。</translation>
 <translation id="1054745118061919935">继续操作即表示您同意遵守<ph name="BEGIN_LINK" />《服务条款》<ph name="END_LINK" />。</translation>
+<translation id="1058710515475358002">将 <ph name="USER_EMAIL" /> 从该设备中移除</translation>
 <translation id="10614374240317010">一律不保存</translation>
 <translation id="1062138828266376352">PIN 码未更改。请检查网络连接，然后重试</translation>
 <translation id="1063070031224282617">选择保存“<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />”(<ph name="FILE_SIZE" />) 的位置</translation>
@@ -645,6 +646,7 @@
 <translation id="2957817184363338604">您的对话会保存在 Gemini 历史记录中。历史记录包括您的音频、Gemini Live 视频和屏幕共享内容、您与 Gemini 共享的内容（例如提示词、<ph name="BEGIN_LINK" />附件<ph name="END_LINK" />和<ph name="BEGIN_LINK" />屏幕内容<ph name="END_LINK" />）、Gemini 的回答、任务和工具调用、反馈、您通过 Gemini 访问的网站中的信息、产品使用情况数据、设备的大致位置、IP 地址，以及 Google 账号中的住址或工作地址。其中还可能包括您关联到 Gemini 的应用中的数据。</translation>
 <translation id="2962516096219646456">查看所有自动填充数据</translation>
 <translation id="2965594942405840553">此操作无法撤销</translation>
+<translation id="2966390291095181124">{count,plural, =1{标签页组“{title}”，1 个标签页。Gemini 正在此分组中工作。}other{标签页组“{title}”，{count} 个标签页。Gemini 正在此分组中工作。}}</translation>
 <translation id="2969979262385602596">登录失败，请稍后重试。</translation>
 <translation id="2975761176769946178">必须提供网址</translation>
 <translation id="2976021065742004496">购物、规划，以及就网页内容提问</translation>
@@ -844,6 +846,7 @@
 <translation id="3616161326314492065">拍摄照片并与 Gemini 分享，即可创作图片和改换图片风格。</translation>
 <translation id="3622175633937495219">在历史记录中搜索（找到 <ph name="COUNT" /> 项结果）</translation>
 <translation id="3622367523017909177">Gemini 需要您协助完成此步骤</translation>
+<translation id="3623571857570510177">添加</translation>
 <translation id="3625008969091706597">滑动边缘即可返回。</translation>
 <translation id="362709345066740529">在此处自定义卡片、信息流等</translation>
 <translation id="3630104167004786843">不接收动态资讯</translation>
@@ -948,7 +951,6 @@
 <translation id="3955740319737378355">完成</translation>
 <translation id="3955822496205734389">您有些密码的安全系数较低。</translation>
 <translation id="3957737662589242353"><ph name="NAME" />，<ph name="EMAIL" />，Google 会员。</translation>
-<translation id="3958312024468322930">将图标拖动到主屏幕底部的程序坞中</translation>
 <translation id="3962326069546168954">保存</translation>
 <translation id="3967327056943561740">书签</translation>
 <translation id="3967822245660637423">下载完毕</translation>

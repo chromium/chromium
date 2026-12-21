@@ -343,6 +343,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="1343920184519992513">Reprendre là où vous en étiez et ouvrir un ensemble de pages spécifiques</translation>
 <translation id="1344216785734288669">Mots de passe Apple</translation>
 <translation id="1346748346194534595">À droite</translation>
+<translation id="1348450173527248695">Pour utiliser à nouveau Gemini dans Chrome, cliquez ici</translation>
 <translation id="1352834119074414157">Ce package est peut-être endommagé ou compromis. Veuillez fermer cette fenêtre et le télécharger de nouveau.</translation>
 <translation id="1354045473509304750">Continuer d'autoriser <ph name="HOST" /> à utiliser et bouger la caméra</translation>
 <translation id="1354148503392558902">Modification du mot de passe...</translation>
@@ -892,6 +893,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="1949980990364952348">Nom de l'appli</translation>
 <translation id="1950875465199125152">Vous pouvez remettre vos onglets sur le côté en effectuant un clic droit sur la barre d'onglets, puis en sélectionnant "Afficher les onglets verticalement"</translation>
 <translation id="1951823516285577843">Trouver un remplacement</translation>
+<translation id="1953584308438464864">Fenêtres ouvertes</translation>
 <translation id="1953626242273481999">Autoriser le débogage à distance ?</translation>
 <translation id="1953796913175502363">Configurer votre profil professionnel</translation>
 <translation id="1954597385941141174">Les sites peuvent demander à se connecter à des appareils USB</translation>
@@ -1541,6 +1543,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="2671451824761031126">Vos favoris et vos paramètres sont prêts</translation>
 <translation id="267276224968585180">Chrome charge des flags à partir d'un fichier de ligne de commande, ce qui peut affecter la stabilité et la sécurité.</translation>
 <translation id="2673135533890720193">Consulter votre historique de navigation</translation>
+<translation id="2673647146397140906">Pour utiliser à nouveau Gemini dans Chrome, sélectionnez le bouton Gemini en haut de la fenêtre ou appuyez sur <ph name="HOTKEY" /></translation>
 <translation id="2674756932811577764">Mettre les effets en pause</translation>
 <translation id="2675160405921703214">Découvrez Gemini dans Chrome</translation>
 <translation id="2676084251379299915">Cette extension a été désactivée par une règle d'entreprise, car elle n'est plus disponible sur le Chrome Web Store.</translation>
@@ -2215,6 +2218,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="3389326266972418853">En savoir plus sur la modification automatisée du mot de passe</translation>
 <translation id="3390442085511866400">Enregistrer l'&amp;image vidéo sous...</translation>
 <translation id="3390530051434634135">Remarque : <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">Rouvrez Gemini dans Chrome à tout moment à l'aide du bouton Gemini en haut de la fenêtre</translation>
 <translation id="3393554941209044235">Analyse de documents Chrome</translation>
 <translation id="3394072120086516913">PC connecté par câble et appareil Cast connecté en Wi-Fi</translation>
 <translation id="3394850431319394743">Sites autorisés à utiliser des ID pour lire du contenu protégé</translation>
@@ -5514,6 +5518,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="6970861306198150268">Veillez à enregistrer votre mot de passe actuel pour ce site</translation>
 <translation id="6971184043765343932">Votre image importée</translation>
 <translation id="6971570759801670426">Modifier le <ph name="CREDENTIAL_TYPE" /> pour <ph name="USER_EMAIL" /></translation>
+<translation id="6972562776435626296">Impossible de déplacer un onglet vers une fenêtre utilisant un profil ou un mode différent.</translation>
 <translation id="697312151395002334">Autorisé à afficher des pop-ups et à utiliser des redirections</translation>
 <translation id="69739764870135975">Si Google est aussi votre moteur de recherche par défaut, vous obtiendrez des suggestions plus pertinentes en fonction du contexte</translation>
 <translation id="6975703659587052829">mise à jour de sécurité importante</translation>
@@ -5530,6 +5535,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="698428203349952091">Ajouter le site à la liste des sites non autorisés</translation>
 <translation id="6985235333261347343">Agent de récupération de clé Microsoft</translation>
 <translation id="698524779381350301">Autoriser automatiquement l'accès aux sites suivants</translation>
+<translation id="6985734337846842170">Impossible de déplacer l'onglet.</translation>
 <translation id="6986887242592019603">Essayez de réduire la barre d'onglets pour gagner de l'espace</translation>
 <translation id="6988403677482707277">Onglet déplacé au début de la barre d'onglets</translation>
 <translation id="6988572888918530647">Gérer votre compte Google</translation>
@@ -5820,6 +5826,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" /> : autorisation demandée, appuyez sur F6 pour répondre</translation>
 <translation id="7290005709287747471">Désactiver</translation>
 <translation id="7290139233643258082">Appliquer le thème</translation>
+<translation id="7290439797519280788">Rouvrez Gemini dans Chrome à tout moment</translation>
 <translation id="7292067737327289208">Votre <ph name="BEGIN_LINK" />navigateur est géré<ph name="END_LINK" /> par votre organisation, et votre <ph name="BEGIN_LINK" />profil est géré<ph name="END_LINK" /> par <ph name="PROFILE_DOMAIN" /></translation>
 <translation id="7293774463163321848">L'historique des recherches, l'historique Gemini et les mots de passe peuvent être supprimés dans leurs paramètres de gestion</translation>
 <translation id="7296503797589217366">Sélectionner le dossier <ph name="FOLDER_TITLE" /></translation>
@@ -6095,6 +6102,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="7586498138629385861">Chrome continuera à fonctionner tant que des applications Chrome sont ouvertes.</translation>
 <translation id="7587297195142686341">Gemini peut se connecter pour vous</translation>
 <translation id="7589448773774086276">Nouvelle vue fractionnée avec l'onglet actuel</translation>
+<translation id="7590653189062281777">Pour utiliser à nouveau Gemini dans Chrome, cliquez ici ou appuyez sur <ph name="HOTKEY" /></translation>
 <translation id="7592220421768782272">Aucun widget</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (code d'erreur : <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Ouvrez depuis la barre de menu du Mac</translation>
@@ -6164,6 +6172,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="7664442418269614729">Utiliser cette carte sur votre iPhone</translation>
 <translation id="7665445336029073980">Historique complet des téléchargements</translation>
 <translation id="766635563210446220">Impossible d'importer les mots de passe. Vérifiez que <ph name="FILENAME" /> est au bon format. <ph name="BEGIN_LINK" />En savoir plus<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">Pour utiliser à nouveau Gemini dans Chrome, sélectionnez le bouton Gemini en haut de la fenêtre</translation>
 <translation id="7668423670802040666">Dans le Gestionnaire de mots de passe de Google pour <ph name="ACCOUNT" /></translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{Code incorrect. Il vous reste une tentative.}one{Code incorrect. Il vous reste # tentative.}other{Code incorrect. Il vous reste # tentatives.}}</translation>
 <translation id="7671130400130574146">Utiliser la barre de titre et les bordures de fenêtre du système</translation>

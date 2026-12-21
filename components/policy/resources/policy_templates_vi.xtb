@@ -2846,9 +2846,6 @@ Khi bạn đặt chính sách này thành 1 ("Đã bật mà không có huy hi�
 Nếu bạn đặt chính sách này thành 2 – "Đã tắt", thì bạn sẽ không thể tích hợp Google Developer Program với <ph name="CHROME_DEVTOOLS_NAME" />.</translation>
 <translation id="268134026533587276">Đã bật màn hình khoá trên trình bảo vệ màn hình của người dùng.</translation>
 <translation id="268577405881275241">Bật tính năng proxy nén dữ liệu</translation>
-<translation id="268695908564263739">Chính sách này bật hoặc tắt Chế độ hiệu quả cao. Chế độ cài đặt này sẽ đóng những thẻ đã ở chế độ nền trong một khoảng thời gian nhất định để giải phóng bộ nhớ.
-      Nếu bạn không đặt chính sách này, thì người dùng cuối có thể kiểm soát chế độ cài đặt này trong chrome://settings/performance.
-      </translation>
 <translation id="2687600966277668971">Không thể gửi yêu cầu tìm nạp trước SpeculationRules tới các URL do ServiceWorker kiểm soát (hành vi cũ).</translation>
 <translation id="2691668238491124549">Nếu bạn đặt chính sách này (chỉ khi được khuyên dùng), thì các ngôn ngữ đề xuất cho phiên được quản lý sẽ chuyển lên đầu danh sách, theo thứ tự xuất hiện trong chính sách. Ngôn ngữ đề xuất đầu tiên sẽ được chọn trước.
 

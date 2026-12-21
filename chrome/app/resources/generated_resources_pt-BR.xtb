@@ -343,6 +343,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="1343920184519992513">Continuar de onde parou e abrir um conjunto específico de páginas</translation>
 <translation id="1344216785734288669">Senhas da Apple</translation>
 <translation id="1346748346194534595">À direita</translation>
+<translation id="1348450173527248695">Para usar o Gemini no Chrome de novo, clique aqui</translation>
 <translation id="1352834119074414157">O pacote pode estar corrompido ou comprometido. Feche esta janela e faça o download de novo</translation>
 <translation id="1354045473509304750">Continuar permitindo que <ph name="HOST" /> use e mova sua câmera</translation>
 <translation id="1354148503392558902">Mudando senha…</translation>
@@ -902,6 +903,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="1949980990364952348">Nome do app</translation>
 <translation id="1950875465199125152">Para mover as guias de volta para a lateral, clique com o botão direito do mouse na barra de guias e selecione "Mostrar guias verticalmente"</translation>
 <translation id="1951823516285577843">Encontrar alternativa</translation>
+<translation id="1953584308438464864">Janelas abertas</translation>
 <translation id="1953626242273481999">Permitir a depuração remota?</translation>
 <translation id="1953796913175502363">Configurar perfil de trabalho</translation>
 <translation id="1954597385941141174">Os sites podem pedir permissão para se conectar a dispositivos USB</translation>
@@ -1554,6 +1556,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="2671451824761031126">Seus favoritos e configurações estão prontos</translation>
 <translation id="267276224968585180">O Chrome está carregando flags de um arquivo de linha de comando. A estabilidade e a segurança podem ser afetadas.</translation>
 <translation id="2673135533890720193">Ler seu histórico de navegação</translation>
+<translation id="2673647146397140906">Para usar o Gemini no Chrome de novo, selecione o botão do Gemini no topo da janela ou pressione <ph name="HOTKEY" /></translation>
 <translation id="2674756932811577764">Pausar efeitos</translation>
 <translation id="2675160405921703214">Conheça o Gemini no Chrome</translation>
 <translation id="2676084251379299915">Esta extensão foi desativada pela política da empresa porque não está mais disponível na Chrome Web Store.</translation>
@@ -2230,6 +2233,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="3389326266972418853">Mais informações sobre a mudança automatizada de senha</translation>
 <translation id="3390442085511866400">Salvar frame de vídeo como…</translation>
 <translation id="3390530051434634135">Observação: <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">Reabra o Gemini no Chrome a qualquer momento usando o botão do Gemini no topo da janela</translation>
 <translation id="3393554941209044235">Chrome Document Analysis</translation>
 <translation id="3394072120086516913">O PC está conectado a uma rede com fio e o dispositivo de transmissão está no Wi-Fi</translation>
 <translation id="3394850431319394743">Com permissão para usar identificadores para abrir conteúdo protegido</translation>
@@ -5531,6 +5535,7 @@ Há # outras senhas comprometidas. O Gerenciador de senhas do Google recomenda q
 <translation id="6970861306198150268">Salve a senha atual para este site</translation>
 <translation id="6971184043765343932">Sua imagem enviada</translation>
 <translation id="6971570759801670426">Editar <ph name="CREDENTIAL_TYPE" /> para o nome de usuário <ph name="USER_EMAIL" /></translation>
+<translation id="6972562776435626296">Não é possível mover uma guia entre janelas com perfis ou modos diferentes.</translation>
 <translation id="697312151395002334">Permitir o envio de pop-ups e o uso de redirecionamentos</translation>
 <translation id="69739764870135975">Se o Google também for seu mecanismo de pesquisa padrão, você vai receber sugestões melhores e relevantes para o contexto</translation>
 <translation id="6975703659587052829">atualização de segurança importante</translation>
@@ -5547,6 +5552,7 @@ Há # outras senhas comprometidas. O Gerenciador de senhas do Google recomenda q
 <translation id="698428203349952091">Adicionar site à lista de bloqueio</translation>
 <translation id="6985235333261347343">Agente de recuperação de chave da Microsoft</translation>
 <translation id="698524779381350301">Permitir acesso automaticamente nos seguintes sites</translation>
+<translation id="6985734337846842170">Não é possível mover a guia.</translation>
 <translation id="6986887242592019603">Tente fechar a barra de guias para ter mais espaço</translation>
 <translation id="6988403677482707277">A guia foi movida para o começo da faixa de guias</translation>
 <translation id="6988572888918530647">Gerenciar sua Conta do Google</translation>
@@ -5837,6 +5843,7 @@ Há # outras senhas comprometidas. O Gerenciador de senhas do Google recomenda q
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" />: permissão solicitada. Pressione F6 para responder</translation>
 <translation id="7290005709287747471">Desativar</translation>
 <translation id="7290139233643258082">Aplicar tema</translation>
+<translation id="7290439797519280788">Reabra o Gemini no Chrome quando quiser</translation>
 <translation id="7292067737327289208">O <ph name="BEGIN_LINK" />navegador é gerenciado<ph name="END_LINK" /> pela sua organização, e seu <ph name="BEGIN_LINK" />perfil<ph name="END_LINK" /> é gerenciado por <ph name="PROFILE_DOMAIN" />.</translation>
 <translation id="7293774463163321848">O histórico de pesquisa, do Gemini e as senhas podem ser excluídos nas configurações de gerenciamento</translation>
 <translation id="7296503797589217366">Selecionar pasta <ph name="FOLDER_TITLE" /></translation>
@@ -6112,6 +6119,7 @@ Há # outras senhas comprometidas. O Gerenciador de senhas do Google recomenda q
 <translation id="7586498138629385861">O Google Chrome continuará funcionando enquanto os aplicativos do Chrome estiverem abertos.</translation>
 <translation id="7587297195142686341">O Gemini pode fazer login por você</translation>
 <translation id="7589448773774086276">Nova visualização dividida com a guia atual</translation>
+<translation id="7590653189062281777">Para usar o Gemini no Chrome de novo, clique aqui ou pressione <ph name="HOTKEY" /></translation>
 <translation id="7592220421768782272">Nenhum widget</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (código de erro <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Abra na barra de menus do Mac</translation>
@@ -6181,6 +6189,7 @@ Há # outras senhas comprometidas. O Gerenciador de senhas do Google recomenda q
 <translation id="7664442418269614729">Use o cartão no seu iPhone</translation>
 <translation id="7665445336029073980">Histórico completo de downloads</translation>
 <translation id="766635563210446220">Não é possível importar as senhas. Confira se o arquivo <ph name="FILENAME" /> está formatado corretamente. <ph name="BEGIN_LINK" />Saiba mais<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">Para usar o Gemini no Chrome de novo, use o botão do Gemini no topo da janela</translation>
 <translation id="7668423670802040666">No Gerenciador de senhas do Google da conta <ph name="ACCOUNT" /></translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{PIN incorreto. Você tem apenas uma tentativa restante.}one{PIN incorreto. Você tem apenas # tentativa restante.}other{PIN incorreto. Você tem apenas # tentativas restantes.}}</translation>
 <translation id="7671130400130574146">Usar barra de título e bordas do sistema</translation>

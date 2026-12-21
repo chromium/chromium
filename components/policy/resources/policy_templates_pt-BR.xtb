@@ -2942,9 +2942,6 @@ Se a política for definida como 1 ("Ativada sem selos"), a integração do Goog
 Se a política for definida como 2 ("Desativada"), a integração do Google Developer Program com o <ph name="CHROME_DEVTOOLS_NAME" /> não será permitida.</translation>
 <translation id="268134026533587276">O protetor da tela de bloqueio do usuário está ativado.</translation>
 <translation id="268577405881275241">Ativar o recurso de proxy de compactação de dados</translation>
-<translation id="268695908564263739">Esta política ativa ou desativa a configuração do modo de alta eficiência. Com essa configuração, as guias são descartadas após um determinado período em segundo plano para recuperar memória.
-      Se a política não for definida, o usuário final vai poder controlar essa configuração em chrome://settings/performance.
-      </translation>
 <translation id="2687600966277668971">A pré-busca de SpeculationRules não pode ser enviada para URLs controlados pelo ServiceWorkers (comportamento legado).</translation>
 <translation id="2691668238491124549">A definição da política (apenas como recomendado) move localidades recomendadas de uma sessão gerenciada para o topo da lista, na ordem em que elas aparecem na política. A primeira localidade recomendada é pré-selecionada.
 
@@ -3108,6 +3105,17 @@ linha de comando.</translation>
 
       A não ser que o armazenamento externo seja bloqueado, se você definir a política ExternalStorageReadOnly como falsa ou deixá-la sem definição, os usuários poderão criar e modificar arquivos de dispositivos de armazenamento externo fisicamente graváveis. É possível bloquear o armazenamento externo definindo a ExternalStorageDisable como verdadeira.</translation>
 <translation id="2789742777235177478">Limitar o tempo em que um usuário autenticado por GAIA sem SAML pode fazer login off-line na tela de bloqueio</translation>
+<translation id="279048546458017868">Lista de tipos de arquivo que serão abertos automaticamente após o download. O separador à esquerda não pode ser incluído ao listar os tipos de arquivo. Então, liste "txt" em vez de ".txt".
+
+Os arquivos dos tipos que devem ser automaticamente abertos vão continuar sujeitos às verificações ativadas da Navegação Segura e não serão abertos se forem reprovados nelas.
+
+Se essa política não for configurada, apenas os tipos de arquivo que o usuário já especificou para abrir automaticamente serão abertos após o download.
+
+No Android, a verificação de conteúdo da Navegação Segura para downloads abrange apenas arquivos .apk, e não outros tipos de arquivo inofensivos. Os downloads correspondentes com tipo MIME consistente com a extensão de arquivo são abertos no app padrão ou internamente no <ph name="PRODUCT_NAME" /> (como PDFs ou mídias compatíveis) após a conclusão, sujeitos às restrições de inicialização de atividades em segundo plano do SO Android; downloads no modo reduzido e do DownloadManager do sistema ou OMA não são afetados.
+
+No <ph name="MS_WIN_NAME" />, essa política só está disponível em instâncias associadas a um domínio do <ph name="MS_AD_NAME" />, associadas ao <ph name="MS_AAD_NAME" /> ou registradas no <ph name="CHROME_ENTERPRISE_CORE_NAME" />.
+
+No <ph name="MAC_OS_NAME" />, essa política só está disponível em instâncias controladas por MDM, associadas a um domínio via MCX ou registradas no <ph name="CHROME_ENTERPRISE_CORE_NAME" />.</translation>
 <translation id="2794180170614133361">Ativar o teclado virtual de toque com base na heurística padrão do sistema na tela de login</translation>
 <translation id="2795923835422513629">Se a política for definida como 1, os sites poderão mostrar pop-ups. Se ela for definida como 2, os pop-ups serão negados.
 
@@ -6184,6 +6192,11 @@ Esta política exige uma licença do <ph name="CHROME_ENTERPRISE_PREMIUM_NAME" /
 <translation id="4674542060943819878">Ativar a opção de dispensar alertas de senha comprometida</translation>
 <translation id="4674871290487541952">Permite algoritmos inseguros em verificações de integridade nas atualizações e instalações de extensão</translation>
 <translation id="4680961954980851756">Ativar Preenchimento automático</translation>
+<translation id="4683649855646206165">Esta política permite que admins configurem a ordem dos idiomas preferidos nas configurações do <ph name="PRODUCT_NAME" />.
+
+      Nas plataformas para computador, a ordem da lista vai aparecer na mesma ordem na seção "Ordenar idiomas com base na sua preferência" em chrome://settings/languages. No Android, ela se aplica às configurações de idiomas do Chrome. Os usuários não poderão remover ou reorganizar os idiomas definidos pela política, mas conseguirão adicionar mais idiomas abaixo deles. Além disso, os usuários terão total controle sobre as configurações de tradução/verificação ortográfica e o idioma da interface do navegador, a menos que eles sejam impostos por outras políticas.
+
+      Se a política não for definida, os usuários poderão manipular toda a lista de idiomas preferidos.</translation>
 <translation id="46845898956959634">Permitir o recurso Me ajude a escrever e melhorar os modelos de IA.</translation>
 <translation id="4685721728282448265">CECPQ2 de acordo de chave pós-quântico ativado para TLS</translation>
 <translation id="468822697351680932">Usar a política de lista de sites do Internet Explorer como fonte de regras</translation>

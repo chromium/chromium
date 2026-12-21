@@ -2866,9 +2866,6 @@ Chrome에서 퍼스트 파티 세트 관련 통합을 지원하는지 제어합�
 정책을 2- '사용 중지됨'으로 설정하면 Google Developer Program과 <ph name="CHROME_DEVTOOLS_NAME" />를 통합할 수 없습니다.</translation>
 <translation id="268134026533587276">사용자 화면 보호기 잠금 화면이 사용 설정되었습니다.</translation>
 <translation id="268577405881275241">데이터 압축 프록시 기능 사용</translation>
-<translation id="268695908564263739">이 정책은 고효율 모드 설정을 사용 또는 사용 중지합니다. 이렇게 설정하면 백그라운드에서 일정 시간이 지난 후에 탭을 닫아 메모리를 확보할 수 있습니다.
-      정책을 설정하지 않으면 최종 사용자가 chrome://settings/performance에서 이 설정을 제어할 수 있습니다.
-      </translation>
 <translation id="2687600966277668971">SpeculationRules 미리 가져오기는 ServiceWorker가 제어하는 URL로 전송될 수 없습니다(기존 동작).</translation>
 <translation id="2691668238491124549">정책을 설정하면(추천으로만) 관리 세션의 추천 언어가 목록 상단으로 이동하며, 정책에 표시되는 순서를 따릅니다. 첫 번째 추천 언어는 사전 선택됩니다.
 

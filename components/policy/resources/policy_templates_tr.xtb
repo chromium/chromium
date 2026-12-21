@@ -2892,9 +2892,6 @@ Politika, 1 - "Rozetler olmadan etkin" olarak ayarlanırsa Google Developer Prog
 Politika, 2 - "Devre Dışı" değerine ayarlanırsa Google Developer Program'ın <ph name="CHROME_DEVTOOLS_NAME" /> ile entegrasyonuna izin verilmez.</translation>
 <translation id="268134026533587276">Kullanıcı ekran koruyucusu kilit ekranı etkinleştirildi.</translation>
 <translation id="268577405881275241">Veri sıkıştırma proxy özelliğini etkinleştir</translation>
-<translation id="268695908564263739">Bu politika, Yüksek Verimlilik Modu ayarını etkinleştirir veya devre dışı bırakır. Bu ayar, belleğin geri kazanılması için sekmelerin arka planda bir süre sonra silinmesini sağlar.
-      Bu politika ayarlanmazsa son kullanıcı bu ayarı chrome://settings/performance bölümünden kontrol edebilir.
-      </translation>
 <translation id="2687600966277668971">SpeculationRules önceden getirme işlemi, ServiceWorker tarafından kontrol edilen URL'lere gönderilemez (eski davranış).</translation>
 <translation id="2691668238491124549">Politikayı (yalnızca önerildiği gibi) ayarlarsanız yönetilen bir oturum için önerilen yerel ayarlar politikada göründükleri sıraya göre listenin başına taşınır. Önerilen ilk yerel ayar önceden seçilmiştir.
 

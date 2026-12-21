@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">Anonymní režim</translation>
 <translation id="1053651653201045802">Jste odhlášeni. Pokud chcete používat záložky, hesla a další položky ve svém účtu, znovu se přihlaste.</translation>
 <translation id="1054745118061919935">Pokračováním vyjadřujete souhlas se <ph name="BEGIN_LINK" />smluvními podmínkami<ph name="END_LINK" />.</translation>
+<translation id="1058710515475358002">Odstranit účet <ph name="USER_EMAIL" /> z tohoto zařízení</translation>
 <translation id="10614374240317010">Nikdy se neukládají</translation>
 <translation id="1062138828266376352">Kód PIN nebyl změněn. Zkontrolujte připojení k internetu a zkuste to znovu</translation>
 <translation id="1063070031224282617">Vyberte, kam chcete uložit soubor „<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />“ (<ph name="FILE_SIZE" />)</translation>
@@ -645,6 +646,7 @@
 <translation id="2957817184363338604">Vaše chaty se budou ukládat do historie Gemini. Historie zahrnuje váš zvuk, videa a sdílení obrazovky z Gemini Live, co s Gemini sdílíte (jako jsou prompty, <ph name="BEGIN_LINK" />přílohy<ph name="END_LINK" /> a <ph name="BEGIN_LINK" />obrazovky<ph name="END_LINK" />), odpovědi Gemini, úkoly a volání nástrojů, zpětnou vazbu, informace z webů navštívených s Gemini, data o využití služeb, obecnou polohu zařízení, IP adresu a adresu domů nebo do práce v účtu Google. Může zahrnovat také data z aplikací, které s Gemini propojíte.</translation>
 <translation id="2962516096219646456">Zobrazit všechna data automatického vyplňování</translation>
 <translation id="2965594942405840553">Tuto akci nebude možné vrátit zpět</translation>
+<translation id="2966390291095181124">{count,plural, =1{Skupina karet, {title}, 1 karta. V této skupině pracuje Gemini.}few{Skupina karet, {title}, {count} karty. V této skupině pracuje Gemini.}many{Skupina karet, {title}, {count} karty. V této skupině pracuje Gemini.}other{Skupina karet, {title}, {count} karet. V této skupině pracuje Gemini.}}</translation>
 <translation id="2969979262385602596">Přihlášení se nezdařilo. Zkuste to znovu později.</translation>
 <translation id="2975761176769946178">Adresa URL je povinná</translation>
 <translation id="2976021065742004496">Nakupujte, plánujte a ptejte se na cokoli na stránce</translation>
@@ -844,6 +846,7 @@
 <translation id="3616161326314492065">Foťte, sdílejte fotky s Gemini a vytvářejte a remixujte tak obrázky.</translation>
 <translation id="3622175633937495219">Historie vyhledávání (nalezeno: <ph name="COUNT" />)</translation>
 <translation id="3622367523017909177">Tenhle krok Gemini bez vaší pomoci nezvládne</translation>
+<translation id="3623571857570510177">Přidat</translation>
 <translation id="3625008969091706597">Přejetím přes okraj se můžete vrátit zpět.</translation>
 <translation id="362709345066740529">Tady si můžete přizpůsobit své karty, feed a další věci</translation>
 <translation id="3630104167004786843">Nechci dostávat novinky</translation>
@@ -948,7 +951,6 @@
 <translation id="3955740319737378355">Hotovo</translation>
 <translation id="3955822496205734389">Máte slabá hesla.</translation>
 <translation id="3957737662589242353"><ph name="NAME" />, <ph name="EMAIL" />, členství Google.</translation>
-<translation id="3958312024468322930">Přetáhněte ho do Docku v dolní části plochy</translation>
 <translation id="3962326069546168954">Uložit</translation>
 <translation id="3967327056943561740">Záložky</translation>
 <translation id="3967822245660637423">Stahování bylo dokončeno</translation>

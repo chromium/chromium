@@ -2734,9 +2734,6 @@ PAC 樣式的字串：
 如果將政策設為 2 -「停用」，表示不允許整合 Google Developer Program 與 <ph name="CHROME_DEVTOOLS_NAME" />。</translation>
 <translation id="268134026533587276">使用者螢幕保護程式鎖定畫面已啟用。</translation>
 <translation id="268577405881275241">啟用資料壓縮 Proxy 功能</translation>
-<translation id="268695908564263739">這項政策可啟用或停用高效率模式設定。這項設定能讓系統在一段時間後於背景捨棄分頁，以便回收記憶體。
-      如果不設定這項政策，使用者將可透過 chrome://settings/performance 控制這項設定。
-      </translation>
 <translation id="2687600966277668971">SpeculationRules 預先擷取無法傳送到 ServiceWorkers 控管的網址 (舊版行為)。</translation>
 <translation id="2691668238491124549">如果設定了這項政策 (只能設為「建議」)，系統會將受管理工作階段的建議語言代碼移至清單頂端，並按照政策中顯示的順序排列。系統會預先選取第一個建議語言代碼。
       如果未設定，系統會預先選取目前的 UI 語言代碼。

@@ -643,6 +643,7 @@ Chrome 政策的优先级高于此政策，例如：如果某个扩展程序已�
 如果此政策已停用或未设置，<ph name="PRODUCT_NAME" /> 将不会在“打印预览”对话框中向用户提供“以图片形式打印”选项，PDF 将会像平常一样打印，而不会在发送到目标打印机之前光栅化为图片。</translation>
 <translation id="1435659902881071157">设备级网络配置</translation>
 <translation id="143649776386947790">使用默认行为</translation>
+<translation id="1437256674701049771">本地设备端生成式 AI 模型的设置</translation>
 <translation id="1438739959477268107">默认的密钥生成设置</translation>
 <translation id="1440408958042020947">允许已选择启用 Phone Hub 的用户访问其手机上近期拍摄的照片和视频</translation>
 <translation id="1443532790824582949">启用触摸虚拟键盘</translation>
@@ -1393,6 +1394,15 @@ ChromeOS M184 将是最后一个支持 Chrome 应用的 ChromeOS 里程碑版本
 上限不再由它们直接定义，而是设为其值的 2 倍（不过，实际上，预期值更接近于其值的 1.2 倍）。
 
 默认情况下，所有池都启用此功能，但此政策允许专门为代理池停用此功能。</translation>
+<translation id="1863836235682774006">控制在浏览器关闭时允许 keepalive 请求 (https://fetch.spec.whatwg.org/#request-keepalive-flag) 持续的时长（以秒为单位）。
+
+如果此政策设为 0，浏览器不会因该个人资料的 keepalive 请求而延迟关闭。
+
+如果此政策设为 1 到 5 之间的值，那么在个人资料的最后一个窗口关闭后，浏览器最多会延迟相应秒数再关闭，以便完成传输中的 keepalive 请求。
+
+如果此政策未设置，系统将采用浏览器的默认关闭行为：在最后一个窗口关闭后，浏览器进程可能会保持活跃状态长达 30 秒，以便完成传输中的 keepalive 请求。需要浏览器进程立即退出的管理员，应将此政策明确设置为 0。
+
+由于这是一项按个人资料生效的政策，因此当打开多个个人资料时，每个个人资料的设置值适用于各自的请求，且浏览器进程会保持活跃状态，直至所有个人资料的有效保留均已完成或过期。</translation>
 <translation id="1865417998205858223">密钥使用权限</translation>
 <translation id="1865867000796030567">如果此政策已启用，那么零延迟、自动启动的自助服务终端应用的 <ph name="REQUIRED_PLATFORM_VERSION" /> 清单键值便会被用作自动更新目标版本前缀。
 
@@ -1482,6 +1492,7 @@ ChromeOS M184 将是最后一个支持 Chrome 应用的 ChromeOS 里程碑版本
 <translation id="1924085079572112898">F11 设置已停用</translation>
 <translation id="1924393228810864764">不允许独立式 Web 应用 (IWA) 源使用 Controlled Frame</translation>
 <translation id="1925529914257504750">已启用点对点技术自动更新</translation>
+<translation id="1925735028517059334">不下载模型</translation>
 <translation id="1928355425032308464">启用视频输入</translation>
 <translation id="1930094135927166199">停用 USB 电源共享</translation>
 <translation id="1930127294345368978">单个打印任务可以使用的纸张数上限</translation>
@@ -2780,9 +2791,6 @@ PAC 样式的字符串：
 如果将此政策设为 2 -“已停用”，则不允许将 Google 开发者计划与 <ph name="CHROME_DEVTOOLS_NAME" />集成。</translation>
 <translation id="268134026533587276">已启用用户屏保锁定屏幕。</translation>
 <translation id="268577405881275241">启用数据压缩代理功能</translation>
-<translation id="268695908564263739">此政策用于启用或停用“高效模式”设置。如果启用了该设置，系统会在一段时间后在后台舍弃标签页以回收内存。
-      如果此政策未设置，最终用户可在 chrome://settings/performance 上控制该设置。
-      </translation>
 <translation id="2687600966277668971">SpeculationRules 预提取无法发送到由 ServiceWorker 控制的网址（旧版行为）。</translation>
 <translation id="2691668238491124549">通过设置此政策（仅当推荐您这样做时），您可将系统为受管理自助服务终端推荐的语言区域移至列表顶部，并使它们按照在此政策中的显示顺序排列。系统会预先选择所推荐的第一个语言区域。
 
@@ -2944,6 +2952,17 @@ PAC 样式的字符串：
 
       除非外部存储设备已被禁用，否则如果您将 ExternalStorageReadOnly 设为 False 或不设置它，用户便能在没有使用防写入保护的外部存储设备上创建和修改文件。（您可以通过将 ExternalStorageDisable 设为 True 来禁用外部存储设备。）</translation>
 <translation id="2789742777235177478">限制通过 GAIA（不使用 SAML）验证身份的用户可在锁定屏幕上离线登录的时长</translation>
+<translation id="279048546458017868">以列表形式指定应在下载完毕后自动打开的文件类型。列出文件类型时不应包含前导分隔符，因此请输入“txt”而非“.txt”。
+
+对于指定为自动打开的文件类型，相应文件仍须接受已启用的安全浏览检查；如果未通过该检查，便不会打开。
+
+如果未设置此政策，只有当用户已明确指定自动打开的文件类型时，相应类型的文件才会在下载完毕后自动打开。
+
+在 Android 设备上，安全浏览下载内容扫描功能仅涵盖 .apk 文件（不涵盖其他属于非危险类型的文件）。下载完成后，如果匹配的下载内容的 MIME 类型与其文件扩展名一致，则会在默认应用或 <ph name="PRODUCT_NAME" /> 内部（例如 PDF 或支持的媒体类型）打开，但须遵守 Android OS 后台 activity 启动限制；精简模式和系统 DownloadManager 或 OMA 下载不受影响。
+
+在 <ph name="MS_WIN_NAME" /> 上，此政策仅适用于已加入 <ph name="MS_AD_NAME" /> 网域的实例、已加入 <ph name="MS_AAD_NAME" /> 的实例或已在 <ph name="CHROME_ENTERPRISE_CORE_NAME" />中注册的实例。
+
+在 <ph name="MAC_OS_NAME" /> 上，此政策仅适用于通过 MDM 进行管理的实例、已通过 MCX 加入网域的实例或已在 <ph name="CHROME_ENTERPRISE_CORE_NAME" />中注册的实例。</translation>
 <translation id="2794180170614133361">在登录屏幕上基于默认系统启发法启用触控虚拟键盘</translation>
 <translation id="2795923835422513629">如果此政策设为 1，系统会允许网站显示弹出式窗口；如果设为 2，系统会禁止网站显示弹出式窗口；
 
@@ -5693,6 +5712,7 @@ SwiftShader 曾用于在没有 GPU 加速的系统（例如无头系统或虚拟
 <translation id="4554429681167460828">除非源明确要求进行隔离，否则不会将任何源与同一网站中的其他源隔离。</translation>
 <translation id="4554651132977135445">用户政策环回处理模式</translation>
 <translation id="4554991346503872538">一律不提供翻译</translation>
+<translation id="4555017620628652543">仅允许在符合条件的 <ph name="PRODUCT_NAME" /> 功能、网站或扩展程序请求时下载模型</translation>
 <translation id="4555850956567117258">为该用户启用远程认证</translation>
 <translation id="455594321531952386">“虚拟试穿”的设置。</translation>
 <translation id="4557134566541205630">默认搜索服务提供商新标签页网址</translation>
@@ -5905,6 +5925,11 @@ SwiftShader 曾用于在没有 GPU 加速的系统（例如无头系统或虚拟
 <translation id="4674542060943819878">允许关闭密码泄露警示</translation>
 <translation id="4674871290487541952">在对扩展程序更新和安装进行完整性检查时允许使用不安全的算法</translation>
 <translation id="4680961954980851756">启用自动填充</translation>
+<translation id="4683649855646206165">此政策让管理员能够在 <ph name="PRODUCT_NAME" /> 设置中以列表形式配置首选语言的顺序。
+
+      在桌面平台上，此列表的顺序将与 chrome://settings/languages 中“根据您的偏好设置对语言进行顺序”部分下的顺序相同；在 Android 设备上，此政策会应用于 Chrome 的语言设置。用户将无法移除或重新排列此政策设定的语言，但能在这些语言下方添加语言。此外，用户还能完全控制浏览器的界面语言和翻译/拼写检查设置，除非其他政策已强制执行这些设置。
+
+      如果未设置此政策，用户便可自由调整整个首选语言列表。</translation>
 <translation id="46845898956959634">允许使用“帮我写”功能并改进 AI 模型。</translation>
 <translation id="4685721728282448265">已为 TLS 启用 CECPQ2 后量子密钥协议算法</translation>
 <translation id="468822697351680932">使用 Internet Explorer SiteList 政策作为规则来源</translation>
@@ -10417,6 +10442,15 @@ Related Website Set 中的所有网站都必须是采用 HTTPS 协议的可注�
 如需详细了解 Chrome 中的 Gemini，请访问 https://support.google.com/chrome/a/answer/16291696。
 
 Gemini 只能在部分国家/地区启用，并且仅支持部分语言。设置此政策并不能保证该功能会启用，仍需取决于实际可用情况。如需详细了解推出情况，请查看企业版版本说明：https://support.google.com/chrome/a/answer/7679408?hl=en</translation>
+<translation id="7506491596101970074">配置 <ph name="PRODUCT_NAME" /> 如何下载本地设备端生成式 AI 模型，以及如何将这些模型用于本地推理。
+
+此政策仅适用于本地设备端生成式 AI 模型，包括通用模型和特定任务模型，例如 <ph name="GEMINI_NANO_MODEL_NAME" />、<ph name="GEMMA_MODEL_NAME" /> 和生成式语音模型。此政策不适用于非生成式设备端模型，例如用于翻译的模型（例如 <ph name="TRANSLATOR_API_ALLOWED_POLICY_NAME" />）以及非生成式语音识别的模型。
+
+如果此政策设为“允许”（即值为 0）或未设置，<ph name="PRODUCT_NAME" /> 可以下载本地设备端生成式 AI 模型，并将其用于本地推理。只有在符合条件的 <ph name="PRODUCT_NAME" /> 功能、网站或扩展程序发出请求时，系统才会下载模型。<ph name="PRODUCT_NAME" /> 不会在启动时主动下载模型，也不会在政策从“停用”（即值为 1）更改为“允许”（即值为 0）时立即下载。
+
+如果此政策设为“停用”（即值为 1），<ph name="PRODUCT_NAME" /> 不会下载或使用本地设备端生成式 AI 模型。此设置会在政策刷新后生效，无需重启浏览器，并会立即取消正在进行的下载，同时从磁盘中删除已下载的模型。
+
+在桌面平台上，也可以通过将 <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> 设置为 false 来禁止下载模型。不过，如果是针对生成式 AI 模型，建议使用 <ph name="GEN_AI_LOCAL_FOUNDATIONAL_MODEL_SETTINGS_POLICY_NAME" />。<ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> 会停用所有非关键浏览器组件的更新，并且需要重启浏览器才能生效，因此不会立即停止正在进行的下载。</translation>
 <translation id="7506745375479451616">此政策旨在控制从 <ph name="IE_PRODUCT_NAME" /> 切换至 <ph name="PRODUCT_NAME" /> 时应使用哪个命令打开网址。此政策可设为一个可执行文件路径，也可设为 <ph name="PRODUCT_NAME_PLACEHOLDER" /> 以自动检测 <ph name="PRODUCT_NAME" /> 的位置。
 
       如果您不设置此政策，当从 Internet Explorer 中启动 <ph name="PRODUCT_NAME" /> 时，<ph name="IE_PRODUCT_NAME" /> 将会自动检测 <ph name="PRODUCT_NAME" /> 自有的可执行文件路径。
@@ -12261,6 +12295,9 @@ Gemini 只能在部分国家/地区启用，并且仅支持部分语言。设置
 <translation id="8685024486845674965">重复使用密码可触发密码保护服务警告功能</translation>
 <translation id="8685748277907759932">阻止用户使用“轻触搜索”功能</translation>
 <translation id="8686700500128191717">启用设备用户报告功能</translation>
+<translation id="8687331927343013974">通过设置此政策，您可以控制应使用哪个命令在备用浏览器中打开网址。此政策可以设为下列任一值：<ph name="INTERNET_EXPLORER_VALUE_PLACEHOLDER" />、<ph name="FIREFOX_VALUE_PLACEHOLDER" />、<ph name="SAFARI_VALUE_PLACEHOLDER" />、<ph name="OPERA_VALUE_PLACEHOLDER" />、<ph name="EDGE_VALUE_PLACEHOLDER" /> 或文件路径。如果此政策设为文件路径，系统会将相应文件用作可执行文件。<ph name="INTERNET_EXPLORER_VALUE_PLACEHOLDER" /> 仅适用于 <ph name="MS_WIN_NAME" />。<ph name="SAFARI_VALUE_PLACEHOLDER" /> 和 <ph name="EDGE_VALUE_PLACEHOLDER" /> 仅适用于 <ph name="MS_WIN_NAME" /> 和 <ph name="MAC_OS_NAME" />。在 <ph name="MS_WIN_NAME" /> 上，不支持批处理脚本（.bat、.cmd、.btm）。
+
+      如果您未设置此政策，系统会使用平台专用默认值：<ph name="MS_WIN_NAME" /> 使用 <ph name="IE_PRODUCT_NAME" />，<ph name="MAC_OS_NAME" /> 使用 <ph name="SAFARI_PRODUCT_NAME" />。在 <ph name="LINUX_OS_NAME" /> 上，将无法启动备用浏览器。</translation>
 <translation id="8687958770985542440">重新启用 Web Components v0 API 直至 M84。</translation>
 <translation id="8693243869659262736">使用内置 DNS 客户端</translation>
 <translation id="8695006038397632296">创建扩展程序安装请求并将其上传到管理控制台</translation>

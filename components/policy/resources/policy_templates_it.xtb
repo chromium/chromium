@@ -2869,9 +2869,6 @@ Se imposti la policy su 1 - "Abilitata senza badge", consenti l'integrazione del
 Se la policy viene impostata su 2 - "Disattivata", l'integrazione del Google Developer Program con <ph name="CHROME_DEVTOOLS_NAME" /> non è consentita.</translation>
 <translation id="268134026533587276">Schermata di blocco salvaschermo attivata.</translation>
 <translation id="268577405881275241">Attiva la funzione proxy di compressione dei dati</translation>
-<translation id="268695908564263739">Questa policy attiva o disattiva l'impostazione della modalità ad alta efficienza. Questa impostazione fa sì che le schede vengano chiuse dopo un certo periodo di tempo in background per recuperare memoria.
-      Se questa policy non è impostata, l'utente finale può controllare questa impostazione all'indirizzo chrome://settings/performance.
-      </translation>
 <translation id="2687600966277668971">Impossibile inviare il precaricamento di SpeculationRules agli URL controllati da ServiceWorkers (comportamento legacy).</translation>
 <translation id="2691668238491124549">Se questa policy viene impostata (come consigliato), le lingue consigliate per una sessione gestita vengono spostate in cima all'elenco, nell'ordine di visualizzazione nella policy. La prima lingua consigliata è preselezionata.
 
