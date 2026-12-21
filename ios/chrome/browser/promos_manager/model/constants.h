@@ -40,7 +40,7 @@ enum class Promo {
   // DefaultBrowserRemindMeLater = 9,  // Obsolete. Remind me later for default
   // browser.
   // OmniboxPosition = 10,  // Obsolete. Choose between top and bottom omnibox.
-  DockingPromo = 11,  // Docking Promo.
+  // DockingPromo = 11,     // Obsolete. Docking Promo.
   // DockingPromoRemindMeLater = 12,  //  Obsolete. Docking Promo (Reminder).
   AllTabsDefaultBrowser = 13,     // "All Tabs" default browser promo.
   MadeForIOSDefaultBrowser = 14,  // "Made For iOS" default browser promo.

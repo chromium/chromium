@@ -6,23 +6,13 @@
 
 #import <UIKit/UIKit.h>
 
-#import <optional>
-
-#import "base/feature_list.h"
-#import "base/metrics/histogram_functions.h"
 #import "base/notreached.h"
-#import "components/feature_engagement/public/event_constants.h"
-#import "ios/chrome/app/application_delegate/app_state.h"
-#import "ios/chrome/app/profile/profile_state.h"
 #import "ios/chrome/browser/docking_promo/model/utils.h"
 #import "ios/chrome/browser/docking_promo/ui/docking_promo_metrics.h"
 #import "ios/chrome/browser/docking_promo/ui/docking_promo_view_controller.h"
-#import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/docking_promo_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
-#import "ios/chrome/browser/start_surface/ui_bundled/start_surface_util.h"
 #import "ios/chrome/common/ui/button_stack/button_stack_action_delegate.h"
 
 @interface DockingPromoCoordinator () <

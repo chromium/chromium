@@ -4,19 +4,13 @@
 
 #import "ios/chrome/browser/docking_promo/model/utils.h"
 
-#import "base/strings/sys_string_conversions.h"
+#import <Foundation/Foundation.h>
+
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/feature_engagement/public/tracker.h"
-#import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
-#import "ios/chrome/browser/promos_manager/model/constants.h"
-#import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
-#import "ios/chrome/browser/shared/model/utils/first_run_util.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
-#import "ios/chrome/browser/shared/public/features/system_flags.h"
-#import "ios/chrome/browser/start_surface/ui_bundled/start_surface_util.h"
 
 IOSDockingPromoEligibility DockingPromoEligibility(ProfileIOS* profile) {
   feature_engagement::Tracker* tracker =

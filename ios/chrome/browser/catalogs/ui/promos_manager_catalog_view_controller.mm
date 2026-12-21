@@ -379,10 +379,9 @@ constexpr char kPreviewGaiaId[] = "preview_gaia";
       return;
     case promos_manager::Promo::Test:
     case promos_manager::Promo::PostRestoreSignInFullscreen:
-    case promos_manager::Promo::DockingPromo:
       // Not registered in `PromosManagerCoordinator` (`Test` is unit-test-only,
-      // and `PostRestoreSignInFullscreen` / `DockingPromo` are legacy enum
-      // values without coordinator handlers), so no catalog rows are shown.
+      // and `PostRestoreSignInFullscreen` is a legacy enum value without a
+      // coordinator handler), so no catalog rows are shown.
       NOTREACHED();
     case promos_manager::Promo::DeferredFirstRun:
       // Replays the First Run screens deferred in Local State, so it can't

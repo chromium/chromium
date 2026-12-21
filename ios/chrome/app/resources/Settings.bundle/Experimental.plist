@@ -189,7 +189,6 @@
 				<string>promos_manager::Promo::StaySafeDefaultBrowser</string>
 				<string>promos_manager::Promo::DefaultBrowserOffCycle</string>
 				<string>promos_manager::Promo::PostRestoreDefaultBrowserAlert</string>
-				<string>promos_manager::Promo::DockingPromo</string>
 				<string>promos_manager::Promo::BWGPromo</string>
 				<string>promos_manager::Promo::FullscreenSignin</string>
 				<string>promos_manager::Promo::AccountSwitching</string>
@@ -205,7 +204,6 @@
 				<string>Default Browser &quot;Stay safe&quot; version</string>
 				<string>Default Browser off-cycle version</string>
 				<string>Post Restore Default Browser Alert</string>
-				<string>Docking Promo</string>
 				<string>BWG Promo</string>
 				<string>Fullscreen sign-in</string>
 				<string>Account Switching Promo</string>

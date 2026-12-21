@@ -24,7 +24,6 @@ source_set("coordinator") {
     "//ios/chrome/browser/authentication/history_sync/coordinator",
     "//ios/chrome/browser/authentication/ui_bundled:continuation",
     "//ios/chrome/browser/authentication/ui_bundled/signin:constants",
-    "//ios/chrome/browser/docking_promo/coordinator",
     "//ios/chrome/browser/feature_engagement/model",
     "//ios/chrome/browser/first_run/animated_lens/coordinator",
     "//ios/chrome/browser/first_run/best_features/coordinator",

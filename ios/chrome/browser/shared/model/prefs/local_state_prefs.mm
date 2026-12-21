@@ -139,6 +139,10 @@ constexpr auto kDeprecatedPreferences = std::to_array<DeprecatedPreference>({
         .kind = PreferenceKind::kInteger,
         .name = "set_up_list.background_customization_item.state",
     },
+    {
+        .kind = PreferenceKind::kBoolean,
+        .name = "ios.docking_promo.eligibility_met",
+    },
 });
 
 }  // namespace
@@ -278,10 +282,6 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
   registry->RegisterStringPref(kIOSChromeNextVersionKey, std::string());
   registry->RegisterStringPref(kIOSChromeUpgradeURLKey, std::string());
   registry->RegisterTimePref(kLastInfobarDisplayTimeKey, base::Time());
-
-  // Preferences related to the Docking Promo feature (used only if
-  // `kIOSDockingPromoForEligibleUsersOnly` is enabled).
-  registry->RegisterBooleanPref(prefs::kIosDockingPromoEligibilityMet, false);
 
   registry->RegisterTimePref(prefs::kLensLastOpened, base::Time());
 

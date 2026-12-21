@@ -8,18 +8,10 @@ source_set("utils") {
     "utils.mm",
   ]
   deps = [
-    "//base",
     "//components/feature_engagement/public",
     "//components/feature_engagement/public:feature_constants",
-    "//ios/chrome/browser/default_browser/model:utils",
     "//ios/chrome/browser/feature_engagement/model",
-    "//ios/chrome/browser/promos_manager/model:constants",
-    "//ios/chrome/browser/shared/coordinator/scene:scene_state_header",
     "//ios/chrome/browser/shared/model/profile",
-    "//ios/chrome/browser/shared/model/utils",
-    "//ios/chrome/browser/shared/public/features",
-    "//ios/chrome/browser/shared/public/features:system_flags",
-    "//ios/chrome/browser/start_surface/ui_bundled",
   ]
-  frameworks = [ "UIKit.framework" ]
+  frameworks = [ "Foundation.framework" ]
 }

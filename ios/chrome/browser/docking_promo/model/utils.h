@@ -5,13 +5,6 @@
 #ifndef IOS_CHROME_BROWSER_DOCKING_PROMO_MODEL_UTILS_H_
 #define IOS_CHROME_BROWSER_DOCKING_PROMO_MODEL_UTILS_H_
 
-#import <UIKit/UIKit.h>
-
-#import <optional>
-
-#import "base/time/time.h"
-
-@class SceneState;
 class ProfileIOS;
 
 // Categorizes users based on their eligibility for the Docking Promo,
