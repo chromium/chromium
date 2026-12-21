@@ -57,8 +57,6 @@ import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
-import org.chromium.chrome.test.transit.SoftKeyboardFacility;
-import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent.ContentPriority;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerProvider;
@@ -67,9 +65,6 @@ import org.chromium.components.browser_ui.bottomsheet.TestBottomSheetContent;
 import org.chromium.components.browser_ui.desktop_windowing.AppHeaderState;
 import org.chromium.components.omnibox.AutocompleteInput;
 import org.chromium.components.omnibox.OmniboxFocusReason;
-import org.chromium.content_public.browser.test.transit.HtmlElement;
-import org.chromium.content_public.browser.test.transit.WebPage;
-import org.chromium.content_public.browser.test.util.JavaScriptUtils;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.ViewUtils;
 import org.chromium.ui.insets.CaptionBarInsetsRectProvider;
@@ -86,7 +81,6 @@ import java.util.concurrent.atomic.AtomicReference;
 public class AppHeaderCoordinatorBrowserTest {
     private static final int APP_HEADER_LEFT_PADDING = 10;
     private static final int APP_HEADER_RIGHT_PADDING = 20;
-    private static final String TEXTFIELD_DOM_ID = "inputElement";
     private static final int KEYBOARD_TIMEOUT = 10000;
 
     private static final WindowInsetsCompat BOTTOM_NAV_BAR_INSETS =
@@ -107,11 +101,6 @@ public class AppHeaderCoordinatorBrowserTest {
     private final Rect mWidestUnoccludedRect = new Rect();
     private final Rect mWindowRect = new Rect();
     private int mTestAppHeaderHeight;
-    private WebPageStation mPage;
-
-    private static class EditablePage extends WebPage {
-        public final HtmlElement inputElement = declareHtmlElement("#" + TEXTFIELD_DOM_ID);
-    }
 
     @Before
     public void setup() {
@@ -121,7 +110,7 @@ public class AppHeaderCoordinatorBrowserTest {
         doAnswer(args -> mWidestUnoccludedRect).when(mInsetsRectProvider).getWidestUnoccludedRect();
         doAnswer(args -> mWindowRect).when(mInsetsRectProvider).getWindowRect();
 
-        mPage = mActivityTestRule.startOnBlankPage();
+        mActivityTestRule.startOnBlankPage();
 
         // Initialize the strip height for testing. This is due to bots might have different
         // densities.
@@ -358,69 +347,6 @@ public class AppHeaderCoordinatorBrowserTest {
         // Exit desktop windowing mode and finish the second activity.
         AppHeaderUtils.setAppInDesktopWindowForTesting(false);
         secondActivity.finish();
-    }
-
-    @Test
-    @MediumTest
-    @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
-    @DisabledTest(message = "crbug.com/444486094")
-    public void testKeyboardInDesktopWindow_RootViewNotPadded() {
-        ChromeTabbedActivity activity = mActivityTestRule.getActivity();
-        triggerDesktopWindowingModeChange(activity, true);
-        var insetObserver = activity.getWindowAndroid().getInsetObserver();
-
-        // Navigate to a URL with an input field. Clicking on it should trigger the OSK.
-        loadEditablePageAndShowKeyboard();
-
-        // Verify that the root view is not padded by keyboard insets because it has been handled
-        // by E2E controller.
-        var rootView = activity.getWindow().getDecorView().getRootView();
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    Criteria.checkThat(rootView.getPaddingBottom(), Matchers.is(0));
-                });
-
-        // Remove input field focus to hide the keyboard.
-        JavaScriptUtils.executeJavaScript(
-                mActivityTestRule.getWebContents(), "document.querySelector('input').blur()");
-
-        // Verify that the root view is not padded by any inset because it has been handled
-        // by E2E controller.
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    Criteria.checkThat(rootView.getPaddingBottom(), Matchers.is(0));
-                });
-
-        // Dispatch window insets to simulate no overlap of the app window with the nav bar.
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    insetObserver.onApplyWindowInsets(
-                            rootView,
-                            new WindowInsetsCompat.Builder()
-                                    .setInsets(
-                                            WindowInsetsCompat.Type.navigationBars(),
-                                            Insets.of(0, 0, 0, 0))
-                                    .build());
-                });
-
-        // Verify that the root view bottom padding is reset.
-        CriteriaHelper.pollUiThread(
-                () -> Criteria.checkThat(rootView.getPaddingBottom(), Matchers.is(0)));
-    }
-
-    private void loadEditablePageAndShowKeyboard() {
-        EditablePage editablePage = new EditablePage();
-        mPage =
-                mPage.loadPageProgrammatically(
-                        mActivityTestRule
-                                .getTestServer()
-                                .getURL("/chrome/test/data/android/page_with_editable.html"),
-                        WebPageStation.newBuilder().withState(editablePage));
-        editablePage
-                .inputElement
-                .clickTo()
-                .withTimeout(KEYBOARD_TIMEOUT)
-                .enterFacility(new SoftKeyboardFacility());
     }
 
     @Test
