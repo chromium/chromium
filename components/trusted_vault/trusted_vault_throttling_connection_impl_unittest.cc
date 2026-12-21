@@ -206,6 +206,19 @@ TEST_F(TrustedVaultThrottlingConnectionImplTest,
   EXPECT_THAT(request, NotNull());
 }
 
+TEST_F(TrustedVaultThrottlingConnectionImplTest,
+       ShouldCallReregisterLocalDevice) {
+  EXPECT_CALL(*delegate(), ReregisterLocalDevice).WillOnce([]() {
+    return std::make_unique<TrustedVaultConnection::Request>();
+  });
+  std::unique_ptr<TrustedVaultConnection::Request> request =
+      throttling_connection()->ReregisterLocalDevice(
+          account_info(), SecurityDomainId::kChromeSync,
+          {TrustedVaultKeyAndVersion(std::vector<uint8_t>{1, 2, 3}, 1)},
+          SecureBoxKeyPair::GenerateRandom()->public_key(), base::DoNothing());
+  EXPECT_THAT(request, NotNull());
+}
+
 TEST_F(TrustedVaultThrottlingConnectionImplTest, ShouldCallDownloadNewKeys) {
   EXPECT_CALL(*delegate(), DownloadNewKeys).WillOnce([]() {
     return std::make_unique<TrustedVaultConnection::Request>();

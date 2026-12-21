@@ -389,6 +389,21 @@ class TrustedVaultConnection {
       const SecureBoxPublicKey& device_public_key,
       RegisterAuthenticationFactorCallback callback) = 0;
 
+  // Special version of `RegisterAuthenticationFactor()` for re-registering a
+  // local physical device without retrying on transient errors (e.g. during key
+  // recovery).
+  // `trusted_vault_keys` must be non-empty, ordered by strictly ascending
+  // `version`, and every entry must have `version > 0`. On the trusted vault
+  // server, joining with `version == 0` (epoch 0) can create a new or empty
+  // security domain, whereas `version > 0` can only join an existing domain and
+  // never silently creates one.
+  [[nodiscard]] virtual std::unique_ptr<Request> ReregisterLocalDevice(
+      const CoreAccountInfo& account_info,
+      SecurityDomainId security_domain,
+      const std::vector<TrustedVaultKeyAndVersion>& trusted_vault_keys,
+      const SecureBoxPublicKey& device_public_key,
+      RegisterAuthenticationFactorCallback callback) = 0;
+
   // Asynchronously attempts to download new vault keys (i.e. keys with version
   // greater than `known_trusted_vault_keys.back().version`) from the trusted
   // vault server, verifying that all returned keys have contiguous versions at

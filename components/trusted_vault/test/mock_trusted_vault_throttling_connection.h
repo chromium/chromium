@@ -41,6 +41,14 @@ class MockTrustedVaultThrottlingConnection
                const SecureBoxPublicKey& device_public_key,
                RegisterAuthenticationFactorCallback callback),
               (override));
+  MOCK_METHOD(std::unique_ptr<Request>,
+              ReregisterLocalDevice,
+              (const CoreAccountInfo& account_info,
+               SecurityDomainId security_domain,
+               const std::vector<TrustedVaultKeyAndVersion>& trusted_vault_keys,
+               const SecureBoxPublicKey& device_public_key,
+               RegisterAuthenticationFactorCallback callback),
+              (override));
   MOCK_METHOD(
       std::unique_ptr<Request>,
       DownloadNewKeys,

@@ -366,6 +366,7 @@ chromium-metrics-reviews@google.com.
                  local password)"/>
     <variant name=".RegisterUnspecifiedAuthenticationFactor"
         summary="Registration of an authentication factor of unspecified type"/>
+    <variant name=".ReregisterDevice" summary="Local device re-registration"/>
     <variant name=".RotateSharedKey" summary="Rotation of the shared key"/>
   </token>
 <!-- LINT.ThenChange(/components/trusted_vault/trusted_vault_histograms.cc:TrustedVaultURLFetchReason) -->

@@ -76,6 +76,7 @@ enum class TrustedVaultURLFetchReasonForUMA {
   kDownloadGaiaPasswordPublicKey,
   kDownloadRecoveryFactorsForKeyRotation,
   kRotateSharedKey,
+  kReregisterDevice,
 };
 
 // Used to provide UMA metric breakdowns.

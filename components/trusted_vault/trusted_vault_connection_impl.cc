@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -941,6 +942,9 @@ TrustedVaultConnectionImpl::RegisterAuthenticationFactor(
       account_info, security_domain, member_keys_source,
       authentication_factor_public_key,
       authentication_factor_type_and_registration_params,
+      kMaxJoinSecurityDomainRetryDuration,
+      GetURLFetchReasonForUMAForJoinSecurityDomainsRequest(
+          authentication_factor_type_and_registration_params),
       base::BindOnce(&RunRegisterAuthenticationFactorCallback,
                      std::move(callback)));
 }
@@ -953,7 +957,28 @@ TrustedVaultConnectionImpl::RegisterLocalDeviceWithoutKeys(
     RegisterAuthenticationFactorCallback callback) {
   return SendJoinSecurityDomainsRequest(
       account_info, security_domain, ConstantKeySource(), device_public_key,
-      LocalPhysicalDevice(),
+      LocalPhysicalDevice(), kMaxJoinSecurityDomainRetryDuration,
+      TrustedVaultURLFetchReasonForUMA::kRegisterDevice,
+      base::BindOnce(&RunRegisterAuthenticationFactorCallback,
+                     std::move(callback)));
+}
+
+std::unique_ptr<TrustedVaultConnection::Request>
+TrustedVaultConnectionImpl::ReregisterLocalDevice(
+    const CoreAccountInfo& account_info,
+    SecurityDomainId security_domain,
+    const std::vector<TrustedVaultKeyAndVersion>& trusted_vault_keys,
+    const SecureBoxPublicKey& device_public_key,
+    RegisterAuthenticationFactorCallback callback) {
+  CHECK(!trusted_vault_keys.empty());
+  CHECK_GT(trusted_vault_keys.front().version, 0);
+  CHECK(std::ranges::adjacent_find(trusted_vault_keys, std::greater_equal<>(),
+                                   &TrustedVaultKeyAndVersion::version) ==
+        trusted_vault_keys.end());
+  return SendJoinSecurityDomainsRequest(
+      account_info, security_domain, trusted_vault_keys, device_public_key,
+      LocalPhysicalDevice(), /*max_retry_duration=*/base::Seconds(0),
+      TrustedVaultURLFetchReasonForUMA::kReregisterDevice,
       base::BindOnce(&RunRegisterAuthenticationFactorCallback,
                      std::move(callback)));
 }
@@ -1057,17 +1082,15 @@ TrustedVaultConnectionImpl::SendJoinSecurityDomainsRequest(
     const SecureBoxPublicKey& authentication_factor_public_key,
     AuthenticationFactorTypeAndRegistrationParams
         authentication_factor_type_and_registration_params,
+    base::TimeDelta max_retry_duration,
+    TrustedVaultURLFetchReasonForUMA uma_reason,
     JoinSecurityDomainsCallback callback) {
   return security_domain_service_client_->JoinSecurityDomains(
       account_info.account_id, security_domain,
       CreateJoinSecurityDomainsRequest(
           security_domain, member_keys_source, authentication_factor_public_key,
           authentication_factor_type_and_registration_params),
-      kMaxJoinSecurityDomainRetryDuration,
-      MakeFetchStatusCallback(
-          security_domain,
-          GetURLFetchReasonForUMAForJoinSecurityDomainsRequest(
-              authentication_factor_type_and_registration_params)),
+      max_retry_duration, MakeFetchStatusCallback(security_domain, uma_reason),
       base::BindOnce(&ProcessJoinSecurityDomainsResponse, std::move(callback)));
 }
 

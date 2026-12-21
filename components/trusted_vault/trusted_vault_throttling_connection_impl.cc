@@ -106,6 +106,18 @@ TrustedVaultThrottlingConnectionImpl::RegisterLocalDeviceWithoutKeys(
 }
 
 std::unique_ptr<TrustedVaultConnection::Request>
+TrustedVaultThrottlingConnectionImpl::ReregisterLocalDevice(
+    const CoreAccountInfo& account_info,
+    SecurityDomainId security_domain,
+    const std::vector<TrustedVaultKeyAndVersion>& trusted_vault_keys,
+    const SecureBoxPublicKey& device_public_key,
+    RegisterAuthenticationFactorCallback callback) {
+  return delegate_->ReregisterLocalDevice(account_info, security_domain,
+                                          trusted_vault_keys, device_public_key,
+                                          std::move(callback));
+}
+
+std::unique_ptr<TrustedVaultConnection::Request>
 TrustedVaultThrottlingConnectionImpl::DownloadNewKeys(
     const CoreAccountInfo& account_info,
     SecurityDomainId security_domain,

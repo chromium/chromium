@@ -26,6 +26,7 @@ enum class SecurityDomainId;
 class SecurityDomainServiceClient;
 class TrustedVaultAccessTokenFetcher;
 struct TrustedVaultKeyAndVersion;
+enum class TrustedVaultURLFetchReasonForUMA;
 
 // This class is created on UI thread and used/destroyed on trusted vault
 // backend thread.
@@ -82,6 +83,13 @@ class TrustedVaultConnectionImpl : public TrustedVaultConnection {
       const SecureBoxPublicKey& device_public_key,
       RegisterAuthenticationFactorCallback callback) override;
 
+  std::unique_ptr<Request> ReregisterLocalDevice(
+      const CoreAccountInfo& account_info,
+      SecurityDomainId security_domain,
+      const std::vector<TrustedVaultKeyAndVersion>& trusted_vault_keys,
+      const SecureBoxPublicKey& device_public_key,
+      RegisterAuthenticationFactorCallback callback) override;
+
   std::unique_ptr<Request> DownloadNewKeys(
       const CoreAccountInfo& account_info,
       SecurityDomainId security_domain,
@@ -129,6 +137,8 @@ class TrustedVaultConnectionImpl : public TrustedVaultConnection {
       const SecureBoxPublicKey& authentication_factor_public_key,
       AuthenticationFactorTypeAndRegistrationParams
           authentication_factor_type_and_registration_params,
+      base::TimeDelta max_retry_duration,
+      TrustedVaultURLFetchReasonForUMA uma_reason,
       JoinSecurityDomainsCallback callback);
 
   const std::unique_ptr<SecurityDomainServiceClient>

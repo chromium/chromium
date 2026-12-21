@@ -30,6 +30,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_move_support.h"
+#include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
@@ -293,13 +294,13 @@ class TrustedVaultConnectionImplTest
     return *mock_security_domain_service_client_;
   }
 
-  void ExpectJoinSecurityDomains(PendingJoinCall* pending_call) {
-    EXPECT_CALL(
-        *mock_security_domain_service_client_,
-        JoinSecurityDomains(
-            Eq(CoreAccountId()), Eq(security_domain()), _,
-            Eq(TrustedVaultConnectionImpl::kMaxJoinSecurityDomainRetryDuration),
-            _, _))
+  void ExpectJoinSecurityDomains(
+      PendingJoinCall* pending_call,
+      base::TimeDelta expected_max_retry_duration =
+          TrustedVaultConnectionImpl::kMaxJoinSecurityDomainRetryDuration) {
+    EXPECT_CALL(*mock_security_domain_service_client_,
+                JoinSecurityDomains(Eq(CoreAccountId()), Eq(security_domain()),
+                                    _, Eq(expected_max_retry_duration), _, _))
         .WillOnce(
             [pending_call](
                 const CoreAccountId&, SecurityDomainId,
@@ -827,6 +828,116 @@ TEST_P(TrustedVaultConnectionImplTest,
     EXPECT_CALL(callback, Run(Eq(error_case.expected_status), Eq(0)));
     std::move(join_call.callback).Run(base::unexpected(error_case.http_status));
   }
+}
+
+TEST_P(TrustedVaultConnectionImplTest, ShouldReregisterLocalDevice) {
+  const std::vector<TrustedVaultKeyAndVersion> kKeysAndVersions = {
+      TrustedVaultKeyAndVersion(/*key=*/{1, 2}, /*version=*/100),
+      TrustedVaultKeyAndVersion(/*key=*/{1, 2, 3, 4}, /*version=*/101),
+  };
+  std::unique_ptr<SecureBoxKeyPair> key_pair = MakeTestKeyPair();
+  ASSERT_THAT(key_pair, NotNull());
+
+  base::HistogramTester histogram_tester;
+  PendingJoinCall join_call;
+  // `ReregisterLocalDevice()` must not retry on transient errors.
+  ExpectJoinSecurityDomains(&join_call,
+                            /*expected_max_retry_duration=*/base::Seconds(0));
+
+  base::MockCallback<
+      TrustedVaultConnection::RegisterAuthenticationFactorCallback>
+      callback;
+  std::unique_ptr<TrustedVaultConnection::Request> request =
+      connection()->ReregisterLocalDevice(
+          /*account_info=*/CoreAccountInfo(), security_domain(),
+          kKeysAndVersions, key_pair->public_key(), callback.Get());
+  ASSERT_THAT(request, NotNull());
+
+  EXPECT_THAT(join_call.request.security_domain().name(),
+              Eq(GetSecurityDomainPath(security_domain())));
+  EXPECT_THAT(
+      join_call.request.security_domain_member().member_type(),
+      Eq(trusted_vault_pb::SecurityDomainMember::MEMBER_TYPE_PHYSICAL_DEVICE));
+  ASSERT_THAT(join_call.request.shared_member_key(), SizeIs(2));
+  EXPECT_EQ(join_call.request.shared_member_key(0).epoch(), 100);
+  EXPECT_THAT(DecryptTrustedVaultWrappedKey(
+                  key_pair->private_key(),
+                  ProtoStringToBytes(
+                      join_call.request.shared_member_key(0).wrapped_key())),
+              Eq(kKeysAndVersions[0].key));
+  EXPECT_TRUE(VerifyMemberProof(
+      key_pair->public_key(), kKeysAndVersions[0].key,
+      ProtoStringToBytes(
+          join_call.request.shared_member_key(0).member_proof())));
+  EXPECT_EQ(join_call.request.shared_member_key(1).epoch(), 101);
+  EXPECT_THAT(DecryptTrustedVaultWrappedKey(
+                  key_pair->private_key(),
+                  ProtoStringToBytes(
+                      join_call.request.shared_member_key(1).wrapped_key())),
+              Eq(kKeysAndVersions[1].key));
+  EXPECT_TRUE(VerifyMemberProof(
+      key_pair->public_key(), kKeysAndVersions[1].key,
+      ProtoStringToBytes(
+          join_call.request.shared_member_key(1).member_proof())));
+
+  join_call.record_fetch_status_callback.Run(net::HTTP_OK, net::OK);
+  EXPECT_CALL(callback, Run(Eq(TrustedVaultRegistrationStatus::kSuccess),
+                            /*key_version=*/Eq(101)));
+  std::move(join_call.callback)
+      .Run(SecurityDomainServiceClient::JoinSecurityDomainsResult{
+          MakeJoinSecurityDomainsResponse(security_domain(),
+                                          /*current_epoch=*/101),
+          /*already_exists=*/false});
+
+  histogram_tester.ExpectUniqueSample(
+      "TrustedVault.SecurityDomainServiceURLFetchResponse",
+      /*sample=*/net::HTTP_OK,
+      /*expected_bucket_count=*/1);
+  histogram_tester.ExpectUniqueSample(
+      "TrustedVault.SecurityDomainServiceURLFetchResponse.ReregisterDevice",
+      /*sample=*/net::HTTP_OK,
+      /*expected_bucket_count=*/1);
+  histogram_tester.ExpectUniqueSample(
+      base::StrCat({"TrustedVault.SecurityDomainServiceURLFetchResponse."
+                    "ReregisterDevice.",
+                    security_domain_name_uma()}),
+      /*sample=*/net::HTTP_OK,
+      /*expected_bucket_count=*/1);
+}
+
+TEST(TrustedVaultConnectionImplDeathTest,
+     ReregisterLocalDeviceRejectsInvalidKeys) {
+  TrustedVaultConnectionImpl connection(
+      std::make_unique<testing::NiceMock<MockSecurityDomainServiceClient>>());
+  std::unique_ptr<SecureBoxKeyPair> key_pair = MakeTestKeyPair();
+  ASSERT_THAT(key_pair, NotNull());
+
+  EXPECT_CHECK_DEATH(static_cast<void>(connection.ReregisterLocalDevice(
+      /*account_info=*/CoreAccountInfo(), SecurityDomainId::kChromeSync,
+      /*trusted_vault_keys=*/{}, key_pair->public_key(), base::DoNothing())));
+  EXPECT_CHECK_DEATH(static_cast<void>(connection.ReregisterLocalDevice(
+      /*account_info=*/CoreAccountInfo(), SecurityDomainId::kChromeSync,
+      {TrustedVaultKeyAndVersion(/*key=*/{1, 2, 3}, /*version=*/0)},
+      key_pair->public_key(), base::DoNothing())));
+  EXPECT_CHECK_DEATH(static_cast<void>(connection.ReregisterLocalDevice(
+      /*account_info=*/CoreAccountInfo(), SecurityDomainId::kChromeSync,
+      {TrustedVaultKeyAndVersion(/*key=*/{1, 2, 3}, /*version=*/0),
+       TrustedVaultKeyAndVersion(/*key=*/{4, 5, 6}, /*version=*/1)},
+      key_pair->public_key(), base::DoNothing())));
+  EXPECT_CHECK_DEATH(static_cast<void>(connection.ReregisterLocalDevice(
+      /*account_info=*/CoreAccountInfo(), SecurityDomainId::kChromeSync,
+      {TrustedVaultKeyAndVersion(/*key=*/{1, 2, 3}, /*version=*/-1)},
+      key_pair->public_key(), base::DoNothing())));
+  EXPECT_CHECK_DEATH(static_cast<void>(connection.ReregisterLocalDevice(
+      /*account_info=*/CoreAccountInfo(), SecurityDomainId::kChromeSync,
+      {TrustedVaultKeyAndVersion(/*key=*/{4, 5, 6}, /*version=*/2),
+       TrustedVaultKeyAndVersion(/*key=*/{1, 2, 3}, /*version=*/1)},
+      key_pair->public_key(), base::DoNothing())));
+  EXPECT_CHECK_DEATH(static_cast<void>(connection.ReregisterLocalDevice(
+      /*account_info=*/CoreAccountInfo(), SecurityDomainId::kChromeSync,
+      {TrustedVaultKeyAndVersion(/*key=*/{1, 2, 3}, /*version=*/1),
+       TrustedVaultKeyAndVersion(/*key=*/{4, 5, 6}, /*version=*/1)},
+      key_pair->public_key(), base::DoNothing())));
 }
 
 TEST_P(TrustedVaultConnectionImplTest,

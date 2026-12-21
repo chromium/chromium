@@ -53,6 +53,8 @@ std::string GetTrustedVaultURLFetchReasonSuffix(
       return "DownloadRecoveryFactorsForKeyRotation";
     case TrustedVaultURLFetchReasonForUMA::kRotateSharedKey:
       return "RotateSharedKey";
+    case TrustedVaultURLFetchReasonForUMA::kReregisterDevice:
+      return "ReregisterDevice";
   }
 
   NOTREACHED();
