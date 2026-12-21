@@ -5,6 +5,7 @@
 #include "components/optimization_guide/core/model_execution/manifest_broker/test/fake_manifest_broker.h"
 
 #include "base/functional/bind.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/test_future.h"
 #include "base/trace_event/trace_event.h"
 #include "components/optimization_guide/core/model_execution/on_device_prefs.h"
@@ -28,7 +29,16 @@ ModelBrokerPrefService::ModelBrokerPrefService() {
 ModelBrokerPrefService::~ModelBrokerPrefService() = default;
 
 FakeManifestBroker::FakeManifestBroker() = default;
-FakeManifestBroker::~FakeManifestBroker() = default;
+FakeManifestBroker::~FakeManifestBroker() {
+  // Destroy the broker before flushing the thread pool so no new asset-loading
+  // or prefetch tasks can be posted, then wait for any in-flight tasks to
+  // finish before `component_state_` deletes the temporary asset directories.
+  model_broker_client_.reset();
+  manifest_broker_state_.reset();
+  if (auto* thread_pool = base::ThreadPoolInstance::Get()) {
+    thread_pool->FlushForTesting();
+  }
+}
 
 void FakeManifestBroker::Startup() {
   if (!manifest_broker_state_) {
