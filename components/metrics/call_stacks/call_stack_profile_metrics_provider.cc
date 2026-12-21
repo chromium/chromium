@@ -371,6 +371,13 @@ void ReceivedProfileCounter::ResetToDefaultStateForTesting() {
 }
 
 #endif  // BUILDFLAG(IS_CHROMEOS)
+
+bool IsHeapOrRefSetProfile(SampledProfile::TriggerEvent trigger) {
+  return trigger == SampledProfile::PERIODIC_HEAP_COLLECTION ||
+         trigger == SampledProfile::PERIODIC_HEAP_CHURN_COLLECTION ||
+         trigger == SampledProfile::PERIODIC_REFSET_COLLECTION;
+}
+
 }  // namespace
 
 // CallStackProfileMetricsProvider --------------------------------------------
@@ -392,9 +399,7 @@ void CallStackProfileMetricsProvider::ReceiveProfile(
     return;
   }
 
-  if (profile.trigger_event() != SampledProfile::PERIODIC_HEAP_COLLECTION &&
-      profile.trigger_event() !=
-          SampledProfile::PERIODIC_HEAP_CHURN_COLLECTION &&
+  if (!IsHeapOrRefSetProfile(profile.trigger_event()) &&
       !SamplingProfilerReportingEnabled()) {
     return;
   }
@@ -465,13 +470,10 @@ void CallStackProfileMetricsProvider::ProvideCurrentSessionData(
 #endif
 
   for (auto& profile : profiles) {
-    // Only heap and heap churn samples should ever be received if
+    // Only heap, heap churn, or RefSet samples should ever be received if
     // SamplingProfilerReporting is disabled.
     DCHECK(SamplingProfilerReportingEnabled() ||
-           profile.trigger_event() ==
-               SampledProfile::PERIODIC_HEAP_COLLECTION ||
-           profile.trigger_event() ==
-               SampledProfile::PERIODIC_HEAP_CHURN_COLLECTION);
+           IsHeapOrRefSetProfile(profile.trigger_event()));
     *uma_proto->add_sampled_profile() = std::move(profile);
   }
 }

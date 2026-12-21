@@ -79,6 +79,8 @@ SampledProfile::TriggerEvent ToSampledProfileTriggerEvent(
       return SampledProfile::PERIODIC_HEAP_COLLECTION;
     case mojom::TriggerEvent::kPeriodicHeapChurnCollection:
       return SampledProfile::PERIODIC_HEAP_CHURN_COLLECTION;
+    case mojom::TriggerEvent::kPeriodicRefsetCollection:
+      return SampledProfile::PERIODIC_REFSET_COLLECTION;
   }
   NOTREACHED();
 }
@@ -105,8 +107,7 @@ mojom::TriggerEvent ToMojomTriggerEvent(
     case SampledProfile::PERIODIC_HEAP_CHURN_COLLECTION:
       return mojom::TriggerEvent::kPeriodicHeapChurnCollection;
     case SampledProfile::PERIODIC_REFSET_COLLECTION:
-      // Not yet wired into metrics::mojom::TriggerEvent.
-      break;
+      return mojom::TriggerEvent::kPeriodicRefsetCollection;
   }
   NOTREACHED();
 }

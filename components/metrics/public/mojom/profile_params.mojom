@@ -18,4 +18,5 @@ enum TriggerEvent {
   kThreadHung,
   kPeriodicHeapCollection,
   kPeriodicHeapChurnCollection,
+  kPeriodicRefsetCollection,
 };

@@ -29,7 +29,8 @@ void CallStackProfileCollector::Collect(base::TimeTicks start_timestamp,
   CallStackProfileMetricsProvider::ReceiveSerializedProfile(
       start_timestamp,
       trigger_event == mojom::TriggerEvent::kPeriodicHeapCollection ||
-          trigger_event == mojom::TriggerEvent::kPeriodicHeapChurnCollection,
+          trigger_event == mojom::TriggerEvent::kPeriodicHeapChurnCollection ||
+          trigger_event == mojom::TriggerEvent::kPeriodicRefsetCollection,
       std::move(profile));
 }
 
