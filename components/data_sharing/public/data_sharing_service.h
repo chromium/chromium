@@ -20,6 +20,7 @@
 #include "components/keyed_service/core/keyed_service.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "components/data_sharing/public/service_jni/DataSharingService_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -124,7 +125,7 @@ class DataSharingService : public KeyedService, public base::SupportsUserData {
 #if BUILDFLAG(IS_ANDROID)
   // Returns a Java object of the type DataSharingService for the given
   // DataSharingService.
-  static jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(
+  static jni_zero::ScopedJavaLocalRef<JDataSharingService> GetJavaObject(
       DataSharingService* data_sharing_service);
 #endif  // BUILDFLAG(IS_ANDROID)
 

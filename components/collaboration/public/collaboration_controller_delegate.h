@@ -13,6 +13,7 @@
 #include "ui/base/l10n/l10n_util.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "components/collaboration/public/core_jni_headers/CollaborationControllerDelegate_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -248,7 +249,8 @@ class CollaborationControllerDelegate {
 
 #if BUILDFLAG(IS_ANDROID)
   // Returns the Java object of the CollaborationControllerDelegate.
-  virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() = 0;
+  virtual jni_zero::ScopedJavaLocalRef<JCollaborationControllerDelegate>
+  GetJavaObject() = 0;
 #endif  // BUILDFLAG(IS_ANDROID)
 };
 

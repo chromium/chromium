@@ -131,8 +131,7 @@ TEST_F(TabGroupSyncServiceAndroidTest, SavedTabGroupConversion_NativeToJava) {
                         /*saved_tab_guid=*/std::nullopt, /*local_tab_id=*/9,
                         "creator_cache_guid", "last_updater_cache_guid");
   group.AddTabLocally(tab3);
-  auto j_group = TabGroupSyncConversionsBridge::CreateGroup(env, group)
-                     .As<JSavedTabGroup>();
+  auto j_group = TabGroupSyncConversionsBridge::CreateGroup(env, group);
   j_test_->testSavedTabGroupConversionNativeToJava(env, j_group);
 }
 
@@ -317,11 +316,9 @@ TEST_F(TabGroupSyncServiceAndroidTest, GetGroupByLocalId) {
       .WillOnce(Return(std::nullopt));
 
   auto j_local_id_1 =
-      TabGroupSyncConversionsBridge::ToJavaTabGroupId(env, local_id_1)
-          .As<JLocalTabGroupId>();
+      TabGroupSyncConversionsBridge::ToJavaTabGroupId(env, local_id_1);
   auto j_local_id_2 =
-      TabGroupSyncConversionsBridge::ToJavaTabGroupId(env, local_id_2)
-          .As<JLocalTabGroupId>();
+      TabGroupSyncConversionsBridge::ToJavaTabGroupId(env, local_id_2);
   j_test_->testGetGroupByLocalId(env, j_local_id_1, j_local_id_2);
 }
 
@@ -348,8 +345,7 @@ TEST_F(TabGroupSyncServiceAndroidTest, UpdateLocalTabGroupMapping) {
   auto j_group_id = UuidToJavaString(env, group_id);
 
   auto j_tab_group_id =
-      TabGroupSyncConversionsBridge::ToJavaTabGroupId(env, test_tab_group_id_)
-          .As<JLocalTabGroupId>();
+      TabGroupSyncConversionsBridge::ToJavaTabGroupId(env, test_tab_group_id_);
 
   // Update the mapping.
   EXPECT_CALL(
@@ -373,8 +369,7 @@ TEST_F(TabGroupSyncServiceAndroidTest, UpdateLocalTabId) {
   auto j_tab_id = UuidToJavaString(env, tab_id);
 
   auto j_tab_group_id =
-      TabGroupSyncConversionsBridge::ToJavaTabGroupId(env, test_tab_group_id_)
-          .As<JLocalTabGroupId>();
+      TabGroupSyncConversionsBridge::ToJavaTabGroupId(env, test_tab_group_id_);
 
   EXPECT_CALL(tab_group_sync_service_,
               UpdateLocalTabId(Eq(test_tab_group_id_), Eq(tab_id), Eq(4)));
@@ -390,8 +385,7 @@ TEST_F(TabGroupSyncServiceAndroidTest, OnTabSelected) {
       base::android::ConvertUTF16ToJavaString(env, kTestTabTitle);
 
   auto j_tab_group_id =
-      TabGroupSyncConversionsBridge::ToJavaTabGroupId(env, test_tab_group_id_)
-          .As<JLocalTabGroupId>();
+      TabGroupSyncConversionsBridge::ToJavaTabGroupId(env, test_tab_group_id_);
   EXPECT_CALL(
       tab_group_sync_service_,
       OnTabSelected(Eq(test_tab_group_id_), Eq(tab_id), Eq(kTestTabTitle)));

@@ -18,6 +18,7 @@
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "components/collaboration/public/core_jni_headers/CollaborationService_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -51,7 +52,7 @@ class CollaborationService : public KeyedService,
 #if BUILDFLAG(IS_ANDROID)
   // Returns a Java object of the type CollaborationService for the given
   // CollaborationService.
-  static jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(
+  static jni_zero::ScopedJavaLocalRef<JCollaborationService> GetJavaObject(
       CollaborationService* collaboration_service);
 #endif  // BUILDFLAG(IS_ANDROID)
 

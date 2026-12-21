@@ -4,9 +4,6 @@
 
 package org.chromium.components.data_sharing;
 
-import org.jni_zero.CalledByNative;
-import org.jni_zero.JNINamespace;
-
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.data_sharing.configs.DataSharingAvatarBitmapConfig;
@@ -17,7 +14,6 @@ import org.chromium.components.data_sharing.configs.DataSharingRuntimeDataConfig
 import org.chromium.url.GURL;
 
 /** An interface that shows sharing UI screens. */
-@JNINamespace("data_sharing")
 @NullMarked
 public interface DataSharingUIDelegate {
 
@@ -26,7 +22,6 @@ public interface DataSharingUIDelegate {
      *
      * @param url The URL of the current share action.
      */
-    @CalledByNative
     void handleShareURLIntercepted(GURL url);
 
     /**

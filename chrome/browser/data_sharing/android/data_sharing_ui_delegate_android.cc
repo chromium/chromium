@@ -28,10 +28,10 @@ void DataSharingUIDelegateAndroid::HandleShareURLIntercepted(
                                                               url);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JDataSharingUIDelegate>
 DataSharingUIDelegateAndroid::GetJavaObject() {
   LazyInitializeIfNeeded();
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_obj_);
+  return jni_zero::ScopedJavaLocalRef<JDataSharingUIDelegate>(java_obj_);
 }
 
 void DataSharingUIDelegateAndroid::LazyInitializeIfNeeded() {

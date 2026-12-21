@@ -34,6 +34,10 @@ source_set("public") {
     "//net/traffic_annotation",
     "//url",
   ]
+
+  if (is_android) {
+    public_deps += [ ":service_jni" ]
+  }
 }
 
 source_set("personal_collaboration_data") {
@@ -185,14 +189,27 @@ if (is_android) {
     ]
   }
 
+  # Kept separate from :jni_headers so :public dependents do not pull in
+  # DataSharingConversionUtils.java's @NativeMethods (implemented in
+  # :android_utils).
+  generate_jni("service_jni") {
+    visibility = [ ":*" ]
+
+    sources = [
+      "android/java/src/org/chromium/components/data_sharing/DataSharingSDKDelegate.java",
+      "android/java/src/org/chromium/components/data_sharing/DataSharingService.java",
+      "android/java/src/org/chromium/components/data_sharing/DataSharingUIDelegate.java",
+    ]
+  }
+
   static_library("android_utils") {
     sources = [
       "android/conversion_utils.cc",
       "android/conversion_utils.h",
     ]
 
+    public_deps = [ ":jni_headers" ]
     deps = [
-      ":jni_headers",
       ":public",
       "//base",
     ]

@@ -9,6 +9,7 @@
 #include "components/data_sharing/public/share_url_interception_context.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "components/data_sharing/public/service_jni/DataSharingUIDelegate_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -30,7 +31,8 @@ class DataSharingUIDelegate {
 #if BUILDFLAG(IS_ANDROID)
   // Returns a Java object of the type DataSharingService for the given
   // DataSharingService.
-  virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() = 0;
+  virtual jni_zero::ScopedJavaLocalRef<JDataSharingUIDelegate>
+  GetJavaObject() = 0;
 #endif  // BUILDFLAG(IS_ANDROID)
 };
 

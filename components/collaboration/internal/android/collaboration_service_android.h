@@ -28,16 +28,18 @@ class CollaborationServiceAndroid : public base::SupportsUserData::Data,
   void StartJoinFlow(JNIEnv* env,
                      int64_t delegate,
                      jni_zero::JavaRef<jobject> j_url);
-  void StartShareOrManageFlow(JNIEnv* env,
-                              int64_t delegate,
-                              const std::string& sync_group_id,
-                              jni_zero::JavaRef<jobject> j_local_group_id,
-                              int32_t entry);
-  void StartLeaveOrDeleteFlow(JNIEnv* env,
-                              int64_t delegate,
-                              const std::string& sync_group_id,
-                              jni_zero::JavaRef<jobject> j_local_group_id,
-                              int32_t entry);
+  void StartShareOrManageFlow(
+      JNIEnv* env,
+      int64_t delegate,
+      const std::string& sync_group_id,
+      jni_zero::JavaRef<JLocalTabGroupId> j_local_group_id,
+      int32_t entry);
+  void StartLeaveOrDeleteFlow(
+      JNIEnv* env,
+      int64_t delegate,
+      const std::string& sync_group_id,
+      jni_zero::JavaRef<JLocalTabGroupId> j_local_group_id,
+      int32_t entry);
   jni_zero::ScopedJavaLocalRef<jobject> GetServiceStatus(JNIEnv* env);
   int32_t GetCurrentUserRoleForGroup(JNIEnv* env, const std::string& group_id);
   jni_zero::ScopedJavaLocalRef<jobject> GetGroupData(

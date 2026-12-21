@@ -100,7 +100,7 @@ JNI_TabGroupSyncConversionsBridge_createGroup(JNIEnv* env,
 static void JNI_TabGroupSyncConversionsBridge_UpdateVisualData(
     JNIEnv* env,
     int64_t j_group_ptr,
-    JavaRef<jobject> j_group_id,
+    JavaRef<JLocalTabGroupId> j_group_id,
     JavaRef<jstring> j_title,
     int32_t j_color) {
   // Set visuals on the given SavedTabGroup.
@@ -139,7 +139,7 @@ static void JNI_TabGroupSyncConversionsBridge_AddTab(JNIEnv* env,
 // Native-to-Java conversion helper methods.
 
 // static
-ScopedJavaLocalRef<jobject> TabGroupSyncConversionsBridge::CreateGroup(
+ScopedJavaLocalRef<JSavedTabGroup> TabGroupSyncConversionsBridge::CreateGroup(
     JNIEnv* env,
     const SavedTabGroup& group) {
   auto j_tab_group = JNI_TabGroupSyncConversionsBridge_createGroup(env, group);
@@ -154,26 +154,27 @@ ScopedJavaLocalRef<jobject> TabGroupSyncConversionsBridge::CreateGroup(
 // static
 LocalTabGroupID TabGroupSyncConversionsBridge::FromJavaTabGroupId(
     JNIEnv* env,
-    JavaRef<jobject> j_group_id) {
+    JavaRef<JLocalTabGroupId> j_group_id) {
   return Java_TabGroupSyncConversionsBridge_getNativeTabGroupId(env, j_group_id)
       .token();
 }
 
 // static
-ScopedJavaLocalRef<jobject> TabGroupSyncConversionsBridge::ToJavaTabGroupId(
+ScopedJavaLocalRef<JLocalTabGroupId>
+TabGroupSyncConversionsBridge::ToJavaTabGroupId(
     JNIEnv* env,
     const std::optional<LocalTabGroupID>& group_id) {
   return group_id.has_value()
              ? Java_TabGroupSyncConversionsBridge_createJavaTabGroupId(
                    env, TabGroupId::FromRawToken(group_id.value()))
-             : ScopedJavaLocalRef<jobject>();
+             : nullptr;
 }
 
 // static
 void TabGroupSyncConversionsBridge::FillNativeSavedTabGroup(
     JNIEnv* env,
     const int64_t native_saved_tab_group_ptr,
-    JavaRef<jobject> j_saved_tab_group) {
+    JavaRef<JSavedTabGroup> j_saved_tab_group) {
   Java_TabGroupSyncConversionsBridge_toNativeSavedTabGroup(
       env, native_saved_tab_group_ptr, j_saved_tab_group);
 }

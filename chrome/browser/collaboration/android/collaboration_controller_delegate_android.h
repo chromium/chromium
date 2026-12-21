@@ -8,6 +8,7 @@
 #include "base/supports_user_data.h"
 #include "components/collaboration/public/collaboration_controller_delegate.h"
 #include "components/collaboration/public/collaboration_flow_type.h"
+#include "components/collaboration/public/core_jni_headers/CollaborationControllerDelegate_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace collaboration {
@@ -48,7 +49,8 @@ class CollaborationControllerDelegateAndroid
   void PromoteCurrentScreen() override;
   void OnFlowFinished() override;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() override;
+  jni_zero::ScopedJavaLocalRef<JCollaborationControllerDelegate> GetJavaObject()
+      override;
 
  private:
   bool on_flow_finished_called_{false};

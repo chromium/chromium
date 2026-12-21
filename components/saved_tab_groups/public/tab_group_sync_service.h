@@ -27,6 +27,7 @@
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "components/saved_tab_groups/public/tab_group_sync_service_jni/TabGroupSyncService_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -148,7 +149,7 @@ class TabGroupSyncService : public KeyedService, public base::SupportsUserData {
 #if BUILDFLAG(IS_ANDROID)
   // Returns a Java object of the type TabGroupSyncService for the given
   // TabGroupSyncService.
-  static jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(
+  static jni_zero::ScopedJavaLocalRef<JTabGroupSyncService> GetJavaObject(
       TabGroupSyncService* tab_group_sync_service);
 #endif  // BUILDFLAG(IS_ANDROID)
 

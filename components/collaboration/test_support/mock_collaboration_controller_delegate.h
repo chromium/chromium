@@ -5,8 +5,13 @@
 #ifndef COMPONENTS_COLLABORATION_TEST_SUPPORT_MOCK_COLLABORATION_CONTROLLER_DELEGATE_H_
 #define COMPONENTS_COLLABORATION_TEST_SUPPORT_MOCK_COLLABORATION_CONTROLLER_DELEGATE_H_
 
+#include "build/build_config.h"
 #include "components/collaboration/public/collaboration_controller_delegate.h"
 #include "testing/gmock/include/gmock/gmock.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "components/collaboration/public/core_jni_headers/CollaborationControllerDelegate_shared_jni.h"
+#endif  // BUILDFLAG(IS_ANDROID)
 
 namespace collaboration {
 
@@ -71,7 +76,7 @@ class MockCollaborationControllerDelegate
   MOCK_METHOD(void, PromoteCurrentScreen, (), (override));
   MOCK_METHOD(void, OnFlowFinished, (), (override));
 #if BUILDFLAG(IS_ANDROID)
-  MOCK_METHOD(jni_zero::ScopedJavaLocalRef<jobject>,
+  MOCK_METHOD(jni_zero::ScopedJavaLocalRef<JCollaborationControllerDelegate>,
               GetJavaObject,
               (),
               (override));

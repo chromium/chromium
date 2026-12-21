@@ -134,7 +134,7 @@ void DataSharingServiceAndroid::GroupDataObserverBridge::OnGroupRemoved(
 // should be linked in to any binary using
 // DataSharingService::GetJavaObject.
 // static
-ScopedJavaLocalRef<jobject> DataSharingService::GetJavaObject(
+ScopedJavaLocalRef<JDataSharingService> DataSharingService::GetJavaObject(
     DataSharingService* service) {
   if (!service->GetUserData(kDataSharingServiceBridgeKey)) {
     service->SetUserData(kDataSharingServiceBridgeKey,

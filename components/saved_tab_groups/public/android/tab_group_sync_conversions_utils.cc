@@ -45,7 +45,7 @@ base::Uuid JavaStringToUuid(JNIEnv* env, JavaRef<jstring> j_uuid) {
 EitherGroupID JavaSyncOrLocalGroupIdToEitherGroupId(
     JNIEnv* env,
     const std::string& sync_group_id,
-    JavaRef<jobject> j_local_group_id) {
+    JavaRef<JLocalTabGroupId> j_local_group_id) {
   if (j_local_group_id.is_null()) {
     return base::Uuid::ParseLowercase(sync_group_id);
   } else {

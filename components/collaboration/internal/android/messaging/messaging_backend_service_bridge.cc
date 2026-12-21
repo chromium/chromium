@@ -32,7 +32,7 @@ constexpr int32_t kInvalidTabId = -1;
 }  // namespace
 
 // static
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JMessagingBackendService>
 MessagingBackendServiceBridge::GetBridgeForMessagingBackendService(
     MessagingBackendService* service) {
   if (!service->GetUserData(kMessagingBackendServiceBridgeUserDataKey)) {
@@ -73,9 +73,9 @@ MessagingBackendServiceBridge::~MessagingBackendServiceBridge() {
       jni_zero::AttachCurrentThread(), java_ref_);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JMessagingBackendService>
 MessagingBackendServiceBridge::GetJavaObject() {
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_ref_);
+  return jni_zero::ScopedJavaLocalRef<JMessagingBackendService>(java_ref_);
 }
 
 bool MessagingBackendServiceBridge::IsInitialized(JNIEnv* env) {
@@ -109,7 +109,7 @@ MessagingBackendServiceBridge::GetMessagesForTab(
 jni_zero::ScopedJavaLocalRef<jobject>
 MessagingBackendServiceBridge::GetMessagesForGroup(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_local_group_id,
+    jni_zero::JavaRef<JLocalTabGroupId> j_local_group_id,
     const std::optional<std::string>& sync_group_id_str,
     int32_t j_type) {
   auto type = static_cast<PersistentNotificationType>(j_type);

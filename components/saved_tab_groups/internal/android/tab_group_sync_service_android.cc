@@ -42,7 +42,7 @@ const int kInvalidTabId = -1;
 // This function is declared in tab_group_sync_service.h and
 // should be linked in to any binary using TabGroupSyncService::GetJavaObject.
 // static
-ScopedJavaLocalRef<jobject> TabGroupSyncService::GetJavaObject(
+ScopedJavaLocalRef<JTabGroupSyncService> TabGroupSyncService::GetJavaObject(
     TabGroupSyncService* service) {
   if (!service->GetUserData(kTabGroupSyncServiceBridgeKey)) {
     service->SetUserData(kTabGroupSyncServiceBridgeKey,
@@ -127,8 +127,9 @@ void TabGroupSyncServiceAndroid::OnTabGroupLocalIdChanged(
       env, java_obj_, UuidToJavaString(env, sync_id), j_local_id);
 }
 
-void TabGroupSyncServiceAndroid::AddGroup(JNIEnv* env,
-                                          JavaRef<jobject> j_saved_tab_group) {
+void TabGroupSyncServiceAndroid::AddGroup(
+    JNIEnv* env,
+    JavaRef<JSavedTabGroup> j_saved_tab_group) {
   // Create an empty SavedTabGroup.
   SavedTabGroup group(std::u16string(), tab_groups::TabGroupColorId::kGrey,
                       std::vector<SavedTabGroupTab>());
@@ -143,7 +144,7 @@ void TabGroupSyncServiceAndroid::AddGroup(JNIEnv* env,
 
 void TabGroupSyncServiceAndroid::RemoveGroupByLocalId(
     JNIEnv* env,
-    JavaRef<jobject> j_local_group_id) {
+    JavaRef<JLocalTabGroupId> j_local_group_id) {
   auto group_id =
       TabGroupSyncConversionsBridge::FromJavaTabGroupId(env, j_local_group_id);
   tab_group_sync_service_->RemoveGroup(group_id);
@@ -156,10 +157,11 @@ void TabGroupSyncServiceAndroid::RemoveGroupBySyncId(
   tab_group_sync_service_->RemoveGroup(sync_group_id);
 }
 
-void TabGroupSyncServiceAndroid::UpdateVisualData(JNIEnv* env,
-                                                  JavaRef<jobject> j_group_id,
-                                                  JavaRef<jstring> j_title,
-                                                  int32_t j_color) {
+void TabGroupSyncServiceAndroid::UpdateVisualData(
+    JNIEnv* env,
+    JavaRef<JLocalTabGroupId> j_group_id,
+    JavaRef<jstring> j_title,
+    int32_t j_color) {
   auto group_id =
       TabGroupSyncConversionsBridge::FromJavaTabGroupId(env, j_group_id);
   auto title = ConvertJavaStringToUTF16(env, j_title);
@@ -170,7 +172,7 @@ void TabGroupSyncServiceAndroid::UpdateVisualData(JNIEnv* env,
 
 void TabGroupSyncServiceAndroid::MakeTabGroupShared(
     JNIEnv* env,
-    JavaRef<jobject> j_group_id,
+    JavaRef<JLocalTabGroupId> j_group_id,
     JavaRef<jstring> j_collaboration_id,
     JavaRef<jobject> j_callback) {
   LocalTabGroupID tab_group_id =
@@ -196,7 +198,7 @@ void TabGroupSyncServiceAndroid::MakeTabGroupShared(
 
 void TabGroupSyncServiceAndroid::AboutToUnShareTabGroup(
     JNIEnv* env,
-    JavaRef<jobject> j_group_id,
+    JavaRef<JLocalTabGroupId> j_group_id,
     JavaRef<jobject> j_callback) {
   LocalTabGroupID tab_group_id =
       TabGroupSyncConversionsBridge::FromJavaTabGroupId(env, j_group_id);
@@ -211,7 +213,7 @@ void TabGroupSyncServiceAndroid::AboutToUnShareTabGroup(
 
 void TabGroupSyncServiceAndroid::OnTabGroupUnShareComplete(
     JNIEnv* env,
-    JavaRef<jobject> j_group_id,
+    JavaRef<JLocalTabGroupId> j_group_id,
     const bool j_success) {
   LocalTabGroupID tab_group_id =
       TabGroupSyncConversionsBridge::FromJavaTabGroupId(env, j_group_id);
@@ -219,7 +221,7 @@ void TabGroupSyncServiceAndroid::OnTabGroupUnShareComplete(
 }
 
 void TabGroupSyncServiceAndroid::AddTab(JNIEnv* env,
-                                        JavaRef<jobject> j_group_id,
+                                        JavaRef<JLocalTabGroupId> j_group_id,
                                         int32_t j_tab_id,
                                         JavaRef<jstring> j_title,
                                         JavaRef<jobject> j_url,
@@ -235,7 +237,7 @@ void TabGroupSyncServiceAndroid::AddTab(JNIEnv* env,
 }
 
 void TabGroupSyncServiceAndroid::UpdateTab(JNIEnv* env,
-                                           JavaRef<jobject> j_group_id,
+                                           JavaRef<JLocalTabGroupId> j_group_id,
                                            int32_t j_tab_id,
                                            JavaRef<jstring> j_title,
                                            JavaRef<jobject> j_url) {
@@ -248,7 +250,7 @@ void TabGroupSyncServiceAndroid::UpdateTab(JNIEnv* env,
 }
 
 void TabGroupSyncServiceAndroid::RemoveTab(JNIEnv* env,
-                                           JavaRef<jobject> j_group_id,
+                                           JavaRef<JLocalTabGroupId> j_group_id,
                                            int32_t j_tab_id) {
   auto group_id =
       TabGroupSyncConversionsBridge::FromJavaTabGroupId(env, j_group_id);
@@ -257,7 +259,7 @@ void TabGroupSyncServiceAndroid::RemoveTab(JNIEnv* env,
 }
 
 void TabGroupSyncServiceAndroid::MoveTab(JNIEnv* env,
-                                         JavaRef<jobject> j_group_id,
+                                         JavaRef<JLocalTabGroupId> j_group_id,
                                          int32_t j_tab_id,
                                          int j_new_index_in_group) {
   auto group_id =
@@ -266,10 +268,11 @@ void TabGroupSyncServiceAndroid::MoveTab(JNIEnv* env,
   tab_group_sync_service_->MoveTab(group_id, tab_id, j_new_index_in_group);
 }
 
-void TabGroupSyncServiceAndroid::SetTabSelected(JNIEnv* env,
-                                                JavaRef<jobject> j_group_id,
-                                                int32_t j_tab_id,
-                                                JavaRef<jstring> j_tab_title) {
+void TabGroupSyncServiceAndroid::SetTabSelected(
+    JNIEnv* env,
+    JavaRef<JLocalTabGroupId> j_group_id,
+    int32_t j_tab_id,
+    JavaRef<jstring> j_tab_title) {
   std::optional<LocalTabGroupID> group_id;
   if (j_group_id) {
     group_id =
@@ -307,7 +310,7 @@ ScopedJavaLocalRef<jobject> TabGroupSyncServiceAndroid::GetGroupBySyncGroupId(
 
 ScopedJavaLocalRef<jobject> TabGroupSyncServiceAndroid::GetGroupByLocalGroupId(
     JNIEnv* env,
-    JavaRef<jobject> j_local_group_id) {
+    JavaRef<JLocalTabGroupId> j_local_group_id) {
   auto local_group_id =
       TabGroupSyncConversionsBridge::FromJavaTabGroupId(env, j_local_group_id);
   std::optional<SavedTabGroup> group =
@@ -344,7 +347,7 @@ TabGroupSyncServiceAndroid::GetDeletedGroupIds(JNIEnv* env) {
 void TabGroupSyncServiceAndroid::UpdateLocalTabGroupMapping(
     JNIEnv* env,
     JavaRef<jstring> j_sync_id,
-    JavaRef<jobject> j_local_id,
+    JavaRef<JLocalTabGroupId> j_local_id,
     int32_t j_opening_source) {
   auto sync_id = JavaStringToUuid(env, j_sync_id);
   auto local_id =
@@ -356,7 +359,7 @@ void TabGroupSyncServiceAndroid::UpdateLocalTabGroupMapping(
 
 void TabGroupSyncServiceAndroid::RemoveLocalTabGroupMapping(
     JNIEnv* env,
-    JavaRef<jobject> j_local_id,
+    JavaRef<JLocalTabGroupId> j_local_id,
     int32_t j_closing_source) {
   auto local_id =
       TabGroupSyncConversionsBridge::FromJavaTabGroupId(env, j_local_id);
@@ -366,7 +369,7 @@ void TabGroupSyncServiceAndroid::RemoveLocalTabGroupMapping(
 
 void TabGroupSyncServiceAndroid::UpdateLocalTabId(
     JNIEnv* env,
-    JavaRef<jobject> j_group_id,
+    JavaRef<JLocalTabGroupId> j_group_id,
     JavaRef<jstring> j_sync_tab_id,
     int32_t j_local_tab_id) {
   auto local_group_id =
@@ -398,7 +401,7 @@ bool TabGroupSyncServiceAndroid::WasTabGroupClosedLocally(
 void TabGroupSyncServiceAndroid::RecordTabGroupEvent(
     JNIEnv* env,
     int32_t j_event_type,
-    JavaRef<jobject> j_local_group_id,
+    JavaRef<JLocalTabGroupId> j_local_group_id,
     int32_t j_local_tab_id,
     int32_t j_opening_source,
     int32_t j_closing_source) {

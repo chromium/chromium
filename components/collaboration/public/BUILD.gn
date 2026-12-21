@@ -41,6 +41,10 @@ static_library("core_public") {
     "//components/strings:components_strings_grit",
     "//url",
   ]
+
+  if (is_android) {
+    public_deps += [ ":core_jni_headers" ]
+  }
 }
 
 source_set("data_type_controller") {
@@ -188,7 +192,11 @@ if (is_android) {
       "//components/collaboration/internal:core_internal",
     ]
 
-    sources = [ "android/java/src/org/chromium/components/collaboration/ServiceStatus.java" ]
+    sources = [
+      "android/java/src/org/chromium/components/collaboration/CollaborationControllerDelegate.java",
+      "android/java/src/org/chromium/components/collaboration/CollaborationService.java",
+      "android/java/src/org/chromium/components/collaboration/ServiceStatus.java",
+    ]
   }
 
   android_library("messaging_java") {
@@ -214,6 +222,15 @@ if (is_android) {
     ]
 
     srcjar_deps = [ ":messaging_enums_java" ]
+  }
+
+  generate_jni("messaging_jni") {
+    visibility = [
+      ":*",
+      "//components/collaboration/internal:messaging_internal",
+    ]
+
+    sources = [ "android/java/src/org/chromium/components/collaboration/messaging/MessagingBackendService.java" ]
   }
 
   java_cpp_enum("messaging_enums_java") {

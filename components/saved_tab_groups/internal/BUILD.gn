@@ -50,6 +50,8 @@ source_set("internal") {
     "//url",
   ]
 
+  public_deps = [ ":model" ]
+
   if (is_android) {
     sources += [
       "android/tab_group_sync_service_android.cc",
@@ -58,13 +60,9 @@ source_set("internal") {
       "android/versioning_message_controller_android.h",
     ]
 
-    deps += [
-      ":jni_headers",
-      "//components/saved_tab_groups/public:conversion_utils",
-    ]
+    public_deps += [ ":jni_headers" ]
+    deps += [ "//components/saved_tab_groups/public:conversion_utils" ]
   }
-
-  public_deps = [ ":model" ]
 }
 
 source_set("migration") {

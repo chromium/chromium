@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_DATA_SHARING_DATA_SHARING_SERVICE_FACTORY_BRIDGE_H_
 
 #include "chrome/browser/profiles/profile.h"
+#include "components/data_sharing/public/service_jni/DataSharingSDKDelegate_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace data_sharing {
@@ -15,8 +16,8 @@ class DataSharingServiceFactoryBridge {
   DataSharingServiceFactoryBridge();
   ~DataSharingServiceFactoryBridge();
 
-  static jni_zero::ScopedJavaLocalRef<jobject> CreateJavaSDKDelegate(
-      Profile* profile);
+  static jni_zero::ScopedJavaLocalRef<JDataSharingSDKDelegate>
+  CreateJavaSDKDelegate(Profile* profile);
 };
 
 }  // namespace data_sharing

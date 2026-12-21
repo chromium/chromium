@@ -9,6 +9,7 @@
 #include "base/supports_user_data.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/data_sharing/public/data_sharing_ui_delegate.h"
+#include "components/data_sharing/public/service_jni/DataSharingUIDelegate_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace data_sharing {
@@ -24,7 +25,7 @@ class DataSharingUIDelegateAndroid : public DataSharingUIDelegate {
       const GURL& url,
       std::unique_ptr<ShareURLInterceptionContext> context) override;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() override;
+  jni_zero::ScopedJavaLocalRef<JDataSharingUIDelegate> GetJavaObject() override;
 
  private:
   void LazyInitializeIfNeeded();

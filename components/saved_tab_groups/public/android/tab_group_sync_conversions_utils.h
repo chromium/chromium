@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "base/uuid.h"
+#include "components/saved_tab_groups/public/conversion_utils_jni_headers/TabGroupSyncConversionsBridge_shared_jni.h"
 #include "components/saved_tab_groups/public/types.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -31,7 +32,7 @@ base::Uuid JavaStringToUuid(JNIEnv* env, jni_zero::JavaRef<jstring> j_uuid);
 EitherGroupID JavaSyncOrLocalGroupIdToEitherGroupId(
     JNIEnv* env,
     const std::string& sync_group_id,
-    jni_zero::JavaRef<jobject> j_local_group_id);
+    jni_zero::JavaRef<JLocalTabGroupId> j_local_group_id);
 
 }  // namespace tab_groups
 

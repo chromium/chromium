@@ -12,7 +12,9 @@
 #include "base/supports_user_data.h"
 #include "base/uuid.h"
 #include "components/collaboration/internal/android/messaging/conversion_utils.h"
+#include "components/collaboration/internal/messaging_jni_headers/MessagingBackendServiceBridge_shared_jni.h"
 #include "components/collaboration/public/messaging/messaging_backend_service.h"
+#include "components/collaboration/public/messaging_jni/MessagingBackendService_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace collaboration::messaging::android {
@@ -28,7 +30,7 @@ class MessagingBackendServiceBridge
  public:
   // Returns the Java object that can be used as a Java proxy for the passed in
   // MessagingBackendService.
-  static jni_zero::ScopedJavaLocalRef<jobject>
+  static jni_zero::ScopedJavaLocalRef<JMessagingBackendService>
   GetBridgeForMessagingBackendService(MessagingBackendService* service);
 
   static std::unique_ptr<MessagingBackendServiceBridge> CreateForTest(
@@ -41,7 +43,7 @@ class MessagingBackendServiceBridge
   ~MessagingBackendServiceBridge() override;
 
   // Returns the companion Java object for this bridge.
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JMessagingBackendService> GetJavaObject();
 
   // Methods called from Java via JNI.
   bool IsInitialized(JNIEnv* env);
@@ -52,7 +54,7 @@ class MessagingBackendServiceBridge
       int32_t j_type);
   jni_zero::ScopedJavaLocalRef<jobject> GetMessagesForGroup(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> j_local_group_id,
+      jni_zero::JavaRef<JLocalTabGroupId> j_local_group_id,
       const std::optional<std::string>& sync_group_id,
       int32_t j_type);
   jni_zero::ScopedJavaLocalRef<jobject> GetMessages(JNIEnv* env,

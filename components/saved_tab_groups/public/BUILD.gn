@@ -46,6 +46,9 @@ source_set("public") {
     ":features",
     ":prefs",
   ]
+  if (is_android) {
+    public_deps += [ ":tab_group_sync_service_jni" ]
+  }
   if (enable_extensions_core) {
     deps += [ "//extensions/common:common_constants" ]
   }
@@ -59,8 +62,8 @@ if (is_android) {
       "android/tab_group_sync_conversions_utils.cc",
       "android/tab_group_sync_conversions_utils.h",
     ]
+    public_deps = [ ":conversion_utils_jni_headers" ]
     deps = [
-      ":conversion_utils_jni_headers",
       "//base",
       "//components/saved_tab_groups/public",
       "//components/tab_groups",
@@ -183,6 +186,14 @@ if (is_android) {
     ]
 
     srcjar_deps = [ ":tab_group_sync_enums_java" ]
+  }
+
+  # Kept separate from :conversion_utils_jni_headers so tab_group_sync_service.h
+  # includers do not pull in TabGroupSyncConversionsBridge.java or its
+  # @NativeMethods.
+  generate_jni("tab_group_sync_service_jni") {
+    visibility = [ ":*" ]
+    sources = [ "android/java/src/org/chromium/components/tab_group_sync/TabGroupSyncService.java" ]
   }
 
   java_cpp_enum("tab_group_sync_enums_java") {

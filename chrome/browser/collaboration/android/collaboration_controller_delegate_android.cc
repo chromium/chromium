@@ -270,9 +270,10 @@ void CollaborationControllerDelegateAndroid::OnFlowFinished() {
   Java_CollaborationControllerDelegateImpl_onFlowFinished(env, java_obj_);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JCollaborationControllerDelegate>
 CollaborationControllerDelegateAndroid::GetJavaObject() {
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_obj_);
+  return jni_zero::ScopedJavaLocalRef<JCollaborationControllerDelegate>(
+      java_obj_);
 }
 
 }  // namespace collaboration

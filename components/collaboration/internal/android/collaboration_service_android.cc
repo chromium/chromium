@@ -39,7 +39,7 @@ const char kCollaborationServiceBridgeKey[] = "collaboration_service_bridge";
 // should be linked in to any binary using
 // CollaborationService::GetJavaObject.
 // static
-ScopedJavaLocalRef<jobject> CollaborationService::GetJavaObject(
+ScopedJavaLocalRef<JCollaborationService> CollaborationService::GetJavaObject(
     CollaborationService* service) {
   if (!service->GetUserData(kCollaborationServiceBridgeKey)) {
     service->SetUserData(
@@ -84,7 +84,7 @@ void CollaborationServiceAndroid::StartShareOrManageFlow(
     JNIEnv* env,
     int64_t delegateNativePtr,
     const std::string& sync_group_id,
-    JavaRef<jobject> j_local_group_id,
+    JavaRef<JLocalTabGroupId> j_local_group_id,
     int32_t entry) {
   tab_groups::EitherGroupID either_id =
       tab_groups::JavaSyncOrLocalGroupIdToEitherGroupId(env, sync_group_id,
@@ -99,7 +99,7 @@ void CollaborationServiceAndroid::StartLeaveOrDeleteFlow(
     JNIEnv* env,
     int64_t delegateNativePtr,
     const std::string& sync_group_id,
-    JavaRef<jobject> j_local_group_id,
+    JavaRef<JLocalTabGroupId> j_local_group_id,
     int32_t entry) {
   tab_groups::EitherGroupID either_id =
       tab_groups::JavaSyncOrLocalGroupIdToEitherGroupId(env, sync_group_id,

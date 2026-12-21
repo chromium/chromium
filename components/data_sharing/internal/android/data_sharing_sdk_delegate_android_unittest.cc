@@ -31,7 +31,7 @@ class DataSharingSDKDelegateAndroidTest : public testing::Test {
   void SetUp() override {
     JNIEnv* env = jni_zero::AttachCurrentThread();
     auto callback = base::BindOnce(
-        &Java_DataSharingSDKDelegateAndroidTestSupport_createDelegateTestImpl,
+        &DataSharingSDKDelegateAndroidTestSupportJni::createDelegateTestImpl,
         env);
     delegate_ =
         std::make_unique<DataSharingSDKDelegateAndroid>(std::move(callback));
