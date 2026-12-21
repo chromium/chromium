@@ -395,6 +395,14 @@ suite('ContentController', () => {
         ContentType.NO_SELECTABLE_CONTENT, contentController.getState().type);
   });
 
+  test('setEmpty uses no selectable content state when no active tree', () => {
+    contentBrowserProxy.activeTree = false;
+    contentController.setEmpty();
+
+    assertEquals(
+        ContentType.NO_SELECTABLE_CONTENT, contentController.getState().type);
+  });
+
   test('hasContent', () => {
     assertFalse(contentController.hasContent());
 

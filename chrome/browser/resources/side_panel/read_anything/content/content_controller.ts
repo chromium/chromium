@@ -398,6 +398,12 @@ export class ContentController {
     if (this.contentBrowserProxy_.isGoogleDocs()) {
       return ContentType.NO_SELECTABLE_CONTENT;
     }
+    // Without an active tree (restricted/disallowed pages, or other no-tree
+    // states like startup, no WebContents, or after tree destruction), there is
+    // no page content to select.
+    if (!this.contentBrowserProxy_.hasActiveTree()) {
+      return ContentType.NO_SELECTABLE_CONTENT;
+    }
     // Distillation that finds no content while awaiting a translation means
     // there's nothing to translate. A translated PDF is redistilled as more of
     // it loads, so a later distillation that finds no content is still part of

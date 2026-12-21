@@ -2421,6 +2421,18 @@ TEST_F(ReadAnythingAppControllerTest, IsGoogleDocs) {
   Mock::VerifyAndClearExpectations(distiller_);
 }
 
+TEST_F(ReadAnythingAppControllerTest, HasActiveTree) {
+  EXPECT_TRUE(controller().HasActiveTree());
+
+  controller().OnActiveAXTreeIDChanged(ui::AXTreeIDUnknown(),
+                                       ukm::kInvalidSourceId, /*is_pdf=*/false);
+  EXPECT_FALSE(controller().HasActiveTree());
+
+  controller().OnActiveAXTreeIDChanged(tree_id_, ukm::kInvalidSourceId,
+                                       /*is_pdf=*/false);
+  EXPECT_TRUE(controller().HasActiveTree());
+}
+
 TEST_F(ReadAnythingAppControllerTest, DoesNotCrashIfActiveAXTreeIDUnknown) {
   ExpectDistill(0);
   ui::AXTreeID tree_id = ui::AXTreeIDUnknown();

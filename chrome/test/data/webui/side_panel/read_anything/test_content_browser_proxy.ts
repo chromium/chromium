@@ -41,6 +41,7 @@ export class TestContentBrowserProxy extends TestBrowserProxy implements
   htmlContent: string = '';
   documentUrl: string = '';
   googleDocs: boolean = false;
+  activeTree: boolean = true;
   unexpectedUpdateContentStopSource: number = 0;
   axMapping: AxSegment[] = [];
   htmlTagMap: {[key: number]: string} = {1: 'div'};
@@ -91,6 +92,7 @@ export class TestContentBrowserProxy extends TestBrowserProxy implements
       'getHtmlContent',
       'getDocumentUrl',
       'isGoogleDocs',
+      'hasActiveTree',
       'getUnexpectedUpdateContentStopSource',
       'getAxMapping',
       'getHtmlTag',
@@ -235,6 +237,11 @@ export class TestContentBrowserProxy extends TestBrowserProxy implements
   isGoogleDocs(): boolean {
     this.methodCalled('isGoogleDocs');
     return this.googleDocs;
+  }
+
+  hasActiveTree(): boolean {
+    this.methodCalled('hasActiveTree');
+    return this.activeTree;
   }
 
   getUnexpectedUpdateContentStopSource(): number {

@@ -264,6 +264,7 @@ class ReadAnythingAppController
   void OnRenderedTextBlocksAvailable(const std::vector<std::u16string>& blocks);
   v8::Local<v8::Value> GetAXMapping(int index);
   bool IsGoogleDocs() const;
+  bool HasActiveTree() const;
   bool IsPdf() const;
   bool IsContentTranslated() const;
   // The model's TranslationState, as an int for the WebUI.

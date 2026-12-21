@@ -116,6 +116,9 @@ declare namespace chrome {
     // Indicates if this page is a Google doc.
     let isGoogleDocs: boolean;
 
+    // Indicates whether Reading Mode has an active tree for the current page.
+    let hasActiveTree: boolean;
+
     // Indicates if this page is a PDF.
     let isPdf: boolean;
 

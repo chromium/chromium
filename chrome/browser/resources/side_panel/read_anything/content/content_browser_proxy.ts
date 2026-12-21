@@ -80,6 +80,7 @@ export interface ContentBrowserProxy {
   isTranslatePdfEnabled(): boolean;
   isReadAnythingSendFeedbackEnabled(): boolean;
   isGoogleDocs(): boolean;
+  hasActiveTree(): boolean;
   isLeafNode(nodeId: number): boolean;
   isOverline(nodeId: number): boolean;
   isSuperscript(nodeId: number): boolean;
@@ -223,6 +224,10 @@ export class ContentBrowserProxyImpl implements ContentBrowserProxy {
 
   isGoogleDocs(): boolean {
     return chrome.readingMode.isGoogleDocs;
+  }
+
+  hasActiveTree(): boolean {
+    return chrome.readingMode.hasActiveTree;
   }
 
   isLeafNode(nodeId: number): boolean {

@@ -1422,6 +1422,7 @@ gin::ObjectTemplateBuilder ReadAnythingAppController::GetObjectTemplateBuilder(
       .SetProperty<&ReadAnythingAppController::WebUiOwner>("webUiOwner")
       .SetProperty<&ReadAnythingAppController::SpeechRate>("speechRate")
       .SetProperty<&ReadAnythingAppController::IsGoogleDocs>("isGoogleDocs")
+      .SetProperty<&ReadAnythingAppController::HasActiveTree>("hasActiveTree")
       .SetProperty<&ReadAnythingAppController::IsPdf>("isPdf")
       .SetProperty<&ReadAnythingAppController::IsContentTranslated>(
           "isContentTranslated")
@@ -2038,6 +2039,10 @@ bool ReadAnythingAppController::IsReadabilityEnabled() const {
 
 bool ReadAnythingAppController::IsGoogleDocs() const {
   return model_.IsDocs();
+}
+
+bool ReadAnythingAppController::HasActiveTree() const {
+  return model_.active_tree_id() != ui::AXTreeIDUnknown();
 }
 
 bool ReadAnythingAppController::IsPdf() const {
