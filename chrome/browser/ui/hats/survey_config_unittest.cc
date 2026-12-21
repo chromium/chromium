@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/hats/survey_config.h"
 
+#include <string>
 #include <vector>
 
 #include "base/feature_list.h"
@@ -98,4 +99,29 @@ TEST_F(SurveyConfigTest,
   EXPECT_TRUE(config.enabled);
   EXPECT_EQ(config.trigger_id, "site_id");
   EXPECT_DOUBLE_EQ(config.probability, 0.75);
+}
+
+// The launched Trust & Safety sentiment surveys are not configured by Finch,
+// so they must be able to show with the default feature state.
+TEST_F(SurveyConfigTest, TrustSafetyV2SurveysAreShownByDefault) {
+  const std::vector<std::string> triggers = {
+      kHatsSurveyTriggerTrustSafetyV2BrowsingData,
+      kHatsSurveyTriggerTrustSafetyV2ControlGroup,
+      kHatsSurveyTriggerTrustSafetyV2DownloadWarningUI,
+      kHatsSurveyTriggerTrustSafetyV2PasswordCheck,
+      kHatsSurveyTriggerTrustSafetyV2PasswordProtectionUI,
+      kHatsSurveyTriggerTrustSafetyV2SafetyCheck,
+      kHatsSurveyTriggerTrustSafetyV2TrustedSurface,
+      kHatsSurveyTriggerTrustSafetyV2PrivacyGuide,
+      kHatsSurveyTriggerTrustSafetyV2SafeBrowsingInterstitial};
+
+  hats::SurveyConfigs active_configs;
+  hats::GetActiveSurveyConfigs(active_configs);
+  for (const std::string& trigger : triggers) {
+    SCOPED_TRACE(trigger);
+    const auto it = active_configs.find(trigger);
+    ASSERT_NE(it, active_configs.end());
+    EXPECT_DOUBLE_EQ(it->second.probability, 1.0);
+    EXPECT_FALSE(it->second.trigger_id.empty());
+  }
 }

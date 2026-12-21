@@ -1878,7 +1878,7 @@ const base::FeatureParam<double>
         &kTrustSafetySentimentSurveyV2, "browsing-data-probability", 0.006};
 const base::FeatureParam<double>
     kTrustSafetySentimentSurveyV2ControlGroupProbability{
-        &kTrustSafetySentimentSurveyV2, "control-group-probability", 0.000025};
+        &kTrustSafetySentimentSurveyV2, "control-group-probability", 0.00025};
 const base::FeatureParam<double>
     kTrustSafetySentimentSurveyV2DownloadWarningUIProbability{
         &kTrustSafetySentimentSurveyV2, "download-warning-ui-probability",

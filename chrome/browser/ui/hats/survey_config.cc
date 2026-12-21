@@ -186,42 +186,52 @@ std::vector<hats::SurveyConfig> GetAllSurveyConfigs() {
       std::vector<std::string>{"Saved password"});
 
   // Trust & Safety Sentiment surveys - Version 2.
-  survey_configs.emplace_back(
+  // These surveys are launched and are no longer configured by Finch, so the
+  // survey probability needs a non-zero default. How often a trigger leads to
+  // a survey request is decided by the feature area probabilities in
+  // chrome_features.cc.
+  survey_configs.push_back(hats::PermanentSurveyConfig(
       &features::kTrustSafetySentimentSurveyV2,
       kHatsSurveyTriggerTrustSafetyV2BrowsingData,
       features::kTrustSafetySentimentSurveyV2BrowsingDataTriggerId.Get(),
+      /*default_probability=*/1.0,
       std::vector<std::string>{"Deleted history", "Deleted downloads",
-                               "Deleted autofill form data"});
-  survey_configs.emplace_back(
+                               "Deleted autofill form data"}));
+  survey_configs.push_back(hats::PermanentSurveyConfig(
       &features::kTrustSafetySentimentSurveyV2,
       kHatsSurveyTriggerTrustSafetyV2ControlGroup,
-      features::kTrustSafetySentimentSurveyV2ControlGroupTriggerId.Get());
-  survey_configs.emplace_back(
+      features::kTrustSafetySentimentSurveyV2ControlGroupTriggerId.Get(),
+      /*default_probability=*/1.0));
+  survey_configs.push_back(hats::PermanentSurveyConfig(
       &features::kTrustSafetySentimentSurveyV2,
       kHatsSurveyTriggerTrustSafetyV2DownloadWarningUI,
       features::kTrustSafetySentimentSurveyV2DownloadWarningUITriggerId.Get(),
+      /*default_probability=*/1.0,
       std::vector<std::string>{"Enhanced protection enabled", "Is mainpage UI",
                                "Is subpage UI", "Is downloads page UI",
                                "Is download prompt UI",
-                               "User proceeded past warning"});
-  survey_configs.emplace_back(
+                               "User proceeded past warning"}));
+  survey_configs.push_back(hats::PermanentSurveyConfig(
       &features::kTrustSafetySentimentSurveyV2,
       kHatsSurveyTriggerTrustSafetyV2PasswordCheck,
-      features::kTrustSafetySentimentSurveyV2PasswordCheckTriggerId.Get());
-  survey_configs.emplace_back(
+      features::kTrustSafetySentimentSurveyV2PasswordCheckTriggerId.Get(),
+      /*default_probability=*/1.0));
+  survey_configs.push_back(hats::PermanentSurveyConfig(
       &features::kTrustSafetySentimentSurveyV2,
       kHatsSurveyTriggerTrustSafetyV2PasswordProtectionUI,
       features::kTrustSafetySentimentSurveyV2PasswordProtectionUITriggerId
           .Get(),
+      /*default_probability=*/1.0,
       std::vector<std::string>{
           "Enhanced protection enabled", "Is page info UI",
           "Is modal dialog UI", "Is interstitial UI",
           "User completed password change", "User clicked change password",
-          "User ignored warning", "User marked as legitimate"});
-  survey_configs.emplace_back(
+          "User ignored warning", "User marked as legitimate"}));
+  survey_configs.push_back(hats::PermanentSurveyConfig(
       &features::kTrustSafetySentimentSurveyV2,
       kHatsSurveyTriggerTrustSafetyV2SafetyCheck,
-      features::kTrustSafetySentimentSurveyV2SafetyCheckTriggerId.Get());
+      features::kTrustSafetySentimentSurveyV2SafetyCheckTriggerId.Get(),
+      /*default_probability=*/1.0));
   std::vector<std::string> sh_psd_fields{
       "User visited Safety Hub page",
       "User clicked Safety Hub notification",
@@ -247,24 +257,27 @@ std::vector<hats::SurveyConfig> GetAllSurveyConfigs() {
       features::kTrustSafetySentimentSurveyV2SafetyHubNotificationTriggerId
           .Get(),
       sh_psd_fields);
-  survey_configs.emplace_back(
+  survey_configs.push_back(hats::PermanentSurveyConfig(
       &features::kTrustSafetySentimentSurveyV2,
       kHatsSurveyTriggerTrustSafetyV2TrustedSurface,
       features::kTrustSafetySentimentSurveyV2TrustedSurfaceTriggerId.Get(),
-      std::vector<std::string>{"Interacted with Page Info"});
-  survey_configs.emplace_back(
+      /*default_probability=*/1.0,
+      std::vector<std::string>{"Interacted with Page Info"}));
+  survey_configs.push_back(hats::PermanentSurveyConfig(
       &features::kTrustSafetySentimentSurveyV2,
       kHatsSurveyTriggerTrustSafetyV2PrivacyGuide,
-      features::kTrustSafetySentimentSurveyV2PrivacyGuideTriggerId.Get());
-  survey_configs.emplace_back(
+      features::kTrustSafetySentimentSurveyV2PrivacyGuideTriggerId.Get(),
+      /*default_probability=*/1.0));
+  survey_configs.push_back(hats::PermanentSurveyConfig(
       &features::kTrustSafetySentimentSurveyV2,
       kHatsSurveyTriggerTrustSafetyV2SafeBrowsingInterstitial,
       features::kTrustSafetySentimentSurveyV2SafeBrowsingInterstitialTriggerId
           .Get(),
+      /*default_probability=*/1.0,
       std::vector<std::string>{
           "User proceeded past interstitial", "Enhanced protection enabled",
           "Threat is phishing", "Threat is malware",
-          "Threat is unwanted software", "Threat is billing"});
+          "Threat is unwanted software", "Threat is billing"}));
 
   // Autofill surveys.
   survey_configs.emplace_back(
