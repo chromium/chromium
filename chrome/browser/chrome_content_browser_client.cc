@@ -629,6 +629,7 @@
 #include "components/keep_alive_registry/keep_alive_registry.h"
 #include "components/password_manager/content/common/web_ui_constants.h"
 #include "components/password_manager/core/common/password_manager_features.h"
+#include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
 #include "components/soda/soda_util.h"
 #include "components/webapps/isolated_web_apps/url_loading/url_loader_factory.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom.h"
@@ -2798,6 +2799,12 @@ ChromeContentBrowserClient::GetOriginsRequiringDedicatedProcess() {
   if (DoesGaiaOriginRequireDedicatedProcess()) {
     isolated_origin_list.push_back(GaiaUrls::GetInstance()->gaia_origin());
   }
+
+#if !BUILDFLAG(IS_ANDROID)
+  std::ranges::move(
+      password_manager::GetRemoteActorOriginsRequiringDedicatedProcess(),
+      std::back_inserter(isolated_origin_list));
+#endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   auto origins_from_extensions = ChromeContentBrowserClientExtensionsPart::

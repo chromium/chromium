@@ -50,6 +50,13 @@ BASE_FEATURE(kRemoteActorCredentialSharingRequireUserActivation,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
 #if !BUILDFLAG(IS_IOS)
+// Kill switch for isolating enabled hardcoded remote actor origins (and their
+// non-OAC host subtrees, per `AddFutureIsolatedOrigins()`) in dedicated
+// processes on Desktop so they cannot share a renderer process with other
+// `*.google.com` or `*.corp.google.com` origins. Enabled by default.
+BASE_FEATURE(kRemoteActorCredentialSharingOriginIsolation,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // When enabled, skips device reauthentication when auto-sharing a single
 // credential for pre-consented (`user_has_already_consented`) remote actor
 // requests on Desktop. Disabled by default so device reauthentication is
@@ -152,6 +159,15 @@ bool RemoteActorCredentialSharingRequireUserActivationEnabled() {
       kRemoteActorCredentialSharingRequireUserActivation);
 #else
   return true;
+#endif
+}
+
+bool RemoteActorCredentialSharingOriginIsolationEnabled() {
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+  return base::FeatureList::IsEnabled(
+      kRemoteActorCredentialSharingOriginIsolation);
+#else
+  return false;
 #endif
 }
 

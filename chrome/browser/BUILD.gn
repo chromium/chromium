@@ -1655,6 +1655,7 @@ source_set("core") {
       "//chrome/browser/web_applications/isolated_web_apps",
       "//chrome/browser/webapps:desktop",
       "//components/keep_alive_registry",
+      "//components/password_manager/core/common/remote_actor",
       "//components/soda",
       "//components/soda:constants",
       "//components/soda:utils",

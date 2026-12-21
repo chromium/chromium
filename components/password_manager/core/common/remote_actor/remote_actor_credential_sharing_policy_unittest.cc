@@ -6,7 +6,9 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
+#include "base/containers/flat_set.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_features.h"
@@ -411,6 +413,58 @@ TEST(RemoteActorCredentialSharingPolicyManualAuthArgsTest,
     EXPECT_FALSE(
         AreManualAuthenticationArgumentsValid("gaia", bad_domain, "task_1"));
   }
+}
+
+TEST_F(RemoteActorCredentialSharingPolicyTest,
+       DedicatedProcessOriginsFollowFlags) {
+#if BUILDFLAG(IS_IOS)
+  EXPECT_TRUE(GetRemoteActorOriginsRequiringDedicatedProcess().empty());
+#else
+  auto to_origin_set = [](const std::vector<url::Origin>& origins) {
+    return base::flat_set<url::Origin>(origins.begin(), origins.end());
+  };
+  const base::flat_set<url::Origin> kGeminiOrigins = {
+      url::Origin::Create(GURL("https://gemini.google.com")),
+      url::Origin::Create(GURL("https://gemini.corp.google.com")),
+      url::Origin::Create(GURL("https://gemini-preprod.corp.google.com")),
+      url::Origin::Create(GURL("https://gemini-staging.corp.google.com")),
+      url::Origin::Create(GURL("https://gemini-autopush.corp.google.com")),
+  };
+  const url::Origin kSearchOrigin =
+      url::Origin::Create(GURL("https://search.google.com"));
+  base::flat_set<url::Origin> all_origins = kGeminiOrigins;
+  all_origins.insert(kSearchOrigin);
+
+  // Default state on Desktop: both parent flags are enabled by the fixture and
+  // the origin isolation kill switch is enabled by default.
+  EXPECT_EQ(to_origin_set(GetRemoteActorOriginsRequiringDedicatedProcess()),
+            all_origins);
+
+  // Disabling Gemini leaves only Search.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(features::kRemoteActorCredentialSharing);
+    EXPECT_EQ(GetRemoteActorOriginsRequiringDedicatedProcess(),
+              std::vector<url::Origin>{kSearchOrigin});
+  }
+
+  // Disabling Search leaves only Gemini origins.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(
+        features::kRemoteActorCredentialSharingSearch);
+    EXPECT_EQ(to_origin_set(GetRemoteActorOriginsRequiringDedicatedProcess()),
+              kGeminiOrigins);
+  }
+
+  // Disabling the origin isolation kill switch returns empty.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(
+        features::kRemoteActorCredentialSharingOriginIsolation);
+    EXPECT_TRUE(GetRemoteActorOriginsRequiringDedicatedProcess().empty());
+  }
+#endif  // BUILDFLAG(IS_IOS)
 }
 
 }  // namespace

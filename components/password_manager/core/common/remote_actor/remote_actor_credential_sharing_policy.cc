@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 #include "base/containers/flat_map.h"
 #include "base/no_destructor.h"
@@ -26,6 +27,23 @@ namespace {
 
 using ActorByOriginMap = base::flat_map<url::Origin, RemoteActorType>;
 
+const ActorByOriginMap& GetActorByOrigin() {
+  static const base::NoDestructor<ActorByOriginMap> kActorByOrigin({
+      {url::Origin::Create(GURL("https://gemini.google.com")),
+       RemoteActorType::kGemini},
+      {url::Origin::Create(GURL("https://gemini.corp.google.com")),
+       RemoteActorType::kGemini},
+      {url::Origin::Create(GURL("https://gemini-preprod.corp.google.com")),
+       RemoteActorType::kGemini},
+      {url::Origin::Create(GURL("https://gemini-staging.corp.google.com")),
+       RemoteActorType::kGemini},
+      {url::Origin::Create(GURL("https://gemini-autopush.corp.google.com")),
+       RemoteActorType::kGemini},
+      {url::Origin::Create(GURL("https://search.google.com")),
+       RemoteActorType::kSearch},
+  });
+  return *kActorByOrigin;
+}
 static_assert(kAllRemoteActorTypes.size() ==
               static_cast<size_t>(RemoteActorType::kMaxValue) + 1);
 
@@ -100,23 +118,9 @@ std::optional<RemoteActorType> GetRemoteActorTypeForOrigin(
     return std::nullopt;
   }
 
-  static const base::NoDestructor<ActorByOriginMap> kActorByOrigin({
-      {url::Origin::Create(GURL("https://gemini.google.com")),
-       RemoteActorType::kGemini},
-      {url::Origin::Create(GURL("https://gemini.corp.google.com")),
-       RemoteActorType::kGemini},
-      {url::Origin::Create(GURL("https://gemini-preprod.corp.google.com")),
-       RemoteActorType::kGemini},
-      {url::Origin::Create(GURL("https://gemini-staging.corp.google.com")),
-       RemoteActorType::kGemini},
-      {url::Origin::Create(GURL("https://gemini-autopush.corp.google.com")),
-       RemoteActorType::kGemini},
-      {url::Origin::Create(GURL("https://search.google.com")),
-       RemoteActorType::kSearch},
-  });
-
-  auto it = kActorByOrigin->find(origin);
-  if (it == kActorByOrigin->end() || !IsActorTypeEnabled(it->second)) {
+  const ActorByOriginMap& actor_by_origin = GetActorByOrigin();
+  auto it = actor_by_origin.find(origin);
+  if (it == actor_by_origin.end() || !IsActorTypeEnabled(it->second)) {
     return std::nullopt;
   }
   return it->second;
@@ -135,6 +139,19 @@ bool IsRemoteActorManualAuthenticationEnabledForActor(
       return features::RemoteActorManualAuthenticationSearchEnabled();
   }
   NOTREACHED();
+}
+
+std::vector<url::Origin> GetRemoteActorOriginsRequiringDedicatedProcess() {
+  std::vector<url::Origin> origins;
+  if (!features::RemoteActorCredentialSharingOriginIsolationEnabled()) {
+    return origins;
+  }
+  for (const auto& [origin, actor_type] : GetActorByOrigin()) {
+    if (IsActorTypeEnabled(actor_type)) {
+      origins.push_back(origin);
+    }
+  }
+  return origins;
 }
 
 bool AreSaveAgentPasswordArgumentsValid(

@@ -21,6 +21,7 @@ BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingSaveNewCredential);
 BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingUploadNewCredential);
 BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingRequireUserActivation);
 #if !BUILDFLAG(IS_IOS)
+BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingOriginIsolation);
 BASE_DECLARE_FEATURE(kRemoteActorCredentialSharingSkipReauthAlreadyConsented);
 BASE_DECLARE_FEATURE(kRemoteActorManualAuthentication);
 BASE_DECLARE_FEATURE(kRemoteActorManualAuthenticationSearch);
@@ -67,6 +68,12 @@ bool RemoteActorCredentialSharingUploadNewCredentialEnabled();
 // credential sharing requests (`chrome.requestAgentAuthentication()`). Disabled
 // by default; returns true on platforms where the feature is not available.
 bool RemoteActorCredentialSharingRequireUserActivationEnabled();
+
+// Returns whether hardcoded remote actor origins should be isolated in
+// dedicated processes on Desktop
+// (`kRemoteActorCredentialSharingOriginIsolation`). Always returns false on
+// Android and iOS.
+bool RemoteActorCredentialSharingOriginIsolationEnabled();
 
 // Returns whether device reauthentication should be skipped during
 // pre-consented remote actor credential sharing on Desktop

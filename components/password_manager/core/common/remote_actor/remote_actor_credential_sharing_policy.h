@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 #include "url/origin.h"
 
@@ -41,6 +42,11 @@ bool IsRemoteActorCredentialSharingAllowedForOrigin(const url::Origin& origin);
 // Returns true if manual authentication is enabled for `actor_type`.
 bool IsRemoteActorManualAuthenticationEnabledForActor(
     RemoteActorType actor_type);
+
+// Returns the compiled-in remote actor origins that require a dedicated
+// renderer process on Desktop (for enabled actor types, when origin isolation
+// is enabled).
+std::vector<url::Origin> GetRemoteActorOriginsRequiringDedicatedProcess();
 
 // Inclusive length limits for remote actor credential sharing identifiers
 // (`gaia_id`, `domain`, `task_id`) and credential fields.

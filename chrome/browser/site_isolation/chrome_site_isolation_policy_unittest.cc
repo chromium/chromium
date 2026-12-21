@@ -2,6 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <algorithm>
+#include <iterator>
+
 #include "base/base_switches.h"
 #include "base/byte_size.h"
 #include "base/command_line.h"
@@ -26,6 +29,10 @@
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "extensions/common/extension_urls.h"
+#endif
+
+#if !BUILDFLAG(IS_ANDROID)
+#include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
 #endif
 
 namespace {
@@ -170,6 +177,12 @@ TEST_F(ChromeSiteIsolationPolicyTest, IsolatedOriginsContainChromeOrigins) {
   if (ChromeContentBrowserClient::DoesGaiaOriginRequireDedicatedProcess()) {
     expected_embedder_origins.push_back(GaiaUrls::GetInstance()->gaia_origin());
   }
+
+#if !BUILDFLAG(IS_ANDROID)
+  std::ranges::move(
+      password_manager::GetRemoteActorOriginsRequiringDedicatedProcess(),
+      std::back_inserter(expected_embedder_origins));
+#endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   expected_embedder_origins.push_back(

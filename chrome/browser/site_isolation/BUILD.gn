@@ -48,6 +48,10 @@ source_set("unit_tests") {
   if (enable_extensions_core) {
     deps += [ "//extensions/common" ]
   }
+
+  if (!is_android) {
+    deps += [ "//components/password_manager/core/common/remote_actor" ]
+  }
 }
 
 if (!is_android) {
