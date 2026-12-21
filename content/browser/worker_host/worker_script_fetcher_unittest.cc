@@ -6,6 +6,7 @@
 
 #include <vector>
 
+#include "net/ssl/ssl_info.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/worker/worker_main_script_load_params.mojom.h"
 #include "url/gurl.h"
@@ -148,6 +149,35 @@ TEST(WorkerScriptFetcherTest, ComputePolicyContainerPolicies_LocalScheme) {
           &creator_policies);
   EXPECT_EQ(network::mojom::WebSandboxFlags::kOrigin,
             policies.sandbox_flags & network::mojom::WebSandboxFlags::kOrigin);
+}
+
+TEST(WorkerScriptFetcherTest, MaybeStripSslInfoForRenderer) {
+  auto make_params_with_ssl = []() {
+    auto params = blink::mojom::WorkerMainScriptLoadParams::New();
+    auto redirect_head = network::mojom::URLResponseHead::New();
+    redirect_head->ssl_info = net::SSLInfo();
+    params->redirect_response_heads.push_back(std::move(redirect_head));
+    params->redirect_response_heads.push_back(nullptr);
+    params->response_head = network::mojom::URLResponseHead::New();
+    params->response_head->ssl_info = net::SSLInfo();
+    return params;
+  };
+
+  // When strip_ssl_info is false, ssl_info is preserved on redirect and final
+  // response heads.
+  auto preserved = make_params_with_ssl();
+  WorkerScriptFetcher::MaybeStripSslInfoForRenderer(
+      /*strip_ssl_info=*/false, *preserved);
+  EXPECT_TRUE(preserved->redirect_response_heads[0]->ssl_info.has_value());
+  EXPECT_TRUE(preserved->response_head->ssl_info.has_value());
+
+  // When strip_ssl_info is true, ssl_info is stripped from both redirect and
+  // final response heads before forwarding to the renderer.
+  auto stripped = make_params_with_ssl();
+  WorkerScriptFetcher::MaybeStripSslInfoForRenderer(
+      /*strip_ssl_info=*/true, *stripped);
+  EXPECT_FALSE(stripped->redirect_response_heads[0]->ssl_info.has_value());
+  EXPECT_FALSE(stripped->response_head->ssl_info.has_value());
 }
 
 }  // namespace content

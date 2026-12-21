@@ -21,6 +21,8 @@
 #include "content/browser/service_worker/service_worker_context_core.h"
 #include "content/browser/service_worker/service_worker_test_utils.h"
 #include "content/common/features.h"
+#include "content/public/browser/devtools_agent_host.h"
+#include "content/public/browser/devtools_agent_host_client.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/url_loader_interceptor.h"
 #include "mojo/public/cpp/system/data_pipe.h"
@@ -32,6 +34,7 @@
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
 #include "net/url_request/redirect_info.h"
+#include "services/network/public/cpp/features.h"
 #include "services/network/public/cpp/parsed_headers.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/url_loader_completion_status.h"
@@ -133,6 +136,8 @@ class MockNetwork {
     client->OnComplete(status);
     return true;
   }
+
+  const network::ResourceRequest& last_request() const { return last_request_; }
 
  private:
   // |mock_server_| is owned by ServiceWorkerNewScriptLoaderTest.
@@ -894,6 +899,69 @@ TEST_F(ServiceWorkerNewScriptLoaderTest, PolicyDowngrade_FlagEnabled) {
             version_->policy_container_host()
                 ->policies()
                 .cross_origin_embedder_policy.value);
+}
+
+TEST_F(ServiceWorkerNewScriptLoaderTest, DevToolsLoadTimingGate) {
+  const GURL kScriptURL(kNormalScriptURL);
+  mock_server_.Set(kScriptURL,
+                   MockHTTPServer::Response(
+                       "HTTP/1.1 200 OK\nContent-Type: text/javascript\n\n",
+                       "self.onfetch = () => {};"));
+
+  auto run_main_script_load = [&]() {
+    SetUpRegistration(kScriptURL);
+    std::unique_ptr<network::TestURLLoaderClient> client;
+    std::unique_ptr<ServiceWorkerNewScriptLoader> loader;
+    DoRequest(kScriptURL, &client, &loader);
+    client->RunUntilComplete();
+    EXPECT_EQ(net::OK, client->completion_status().error_code);
+  };
+
+  // With the feature enabled and no root DevTools session, enable_load_timing
+  // stays false.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeature(
+        network::features::kDevToolsNetworkEventsInBrowser);
+    run_main_script_load();
+    EXPECT_FALSE(mock_network_.last_request().enable_load_timing);
+  }
+
+  class DummyDevToolsClient : public DevToolsAgentHostClient {
+   public:
+    void DispatchProtocolMessage(DevToolsAgentHost*,
+                                 base::span<const uint8_t>) override {}
+    void AgentHostClosed(DevToolsAgentHost*) override {}
+  };
+  DummyDevToolsClient devtools_client;
+  scoped_refptr<DevToolsAgentHost> browser_host =
+      DevToolsAgentHost::CreateForBrowser(
+          nullptr, DevToolsAgentHost::CreateServerSocketCallback());
+  ASSERT_TRUE(browser_host->AttachClient(&devtools_client));
+  base::ScopedClosureRunner detach_devtools(base::BindOnce(
+      [](scoped_refptr<DevToolsAgentHost> host,
+         DevToolsAgentHostClient* client) { host->DetachClient(client); },
+      browser_host, &devtools_client));
+
+  // With a root DevTools session attached and the feature disabled,
+  // enable_load_timing stays false.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(
+        network::features::kDevToolsNetworkEventsInBrowser);
+    run_main_script_load();
+    EXPECT_FALSE(mock_network_.last_request().enable_load_timing);
+  }
+
+  // With a root DevTools session attached and the feature enabled,
+  // enable_load_timing is true.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeature(
+        network::features::kDevToolsNetworkEventsInBrowser);
+    run_main_script_load();
+    EXPECT_TRUE(mock_network_.last_request().enable_load_timing);
+  }
 }
 
 }  // namespace service_worker_new_script_loader_unittest

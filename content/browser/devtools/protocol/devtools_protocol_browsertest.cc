@@ -10928,4 +10928,155 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolNetworkEventsInBrowserTest,
               Pointee(std::string("http/1.1")));
 }
 
+// Verifies end-to-end that when a root DevTools session is active without
+// Network.enable on the creator page, WorkerScriptFetcher records trusted
+// connection and security metadata (including redirects) so the worker target
+// reports full metadata when it enables Network.
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolNetworkEventsInBrowserTest,
+                       HttpsWorkerMainScriptReportsMetadataWithoutPageNetwork) {
+  net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
+  https_server.RegisterRequestHandler(base::BindRepeating(
+      [](const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        if (request.relative_url == "/page.html") {
+          response->set_code(net::HTTP_OK);
+          response->set_content_type("text/html");
+          response->set_content("<!doctype html>");
+          return response;
+        }
+        if (request.relative_url == "/worker-redirect.js") {
+          response->set_code(net::HTTP_FOUND);
+          response->AddCustomHeader("Location", "/worker.js");
+          return response;
+        }
+        if (request.relative_url == "/worker.js") {
+          response->set_code(net::HTTP_OK);
+          response->set_content_type("text/javascript");
+          response->set_content("self.onmessage = () => {};");
+          return response;
+        }
+        return nullptr;
+      }));
+  ASSERT_TRUE(https_server.Start());
+
+  EXPECT_TRUE(NavigateToURL(shell(), https_server.GetURL("/page.html")));
+  // Attach to the page target without enabling Network on the creator page.
+  Attach();
+
+  base::DictValue auto_attach_params;
+  auto_attach_params.Set("autoAttach", true);
+  auto_attach_params.Set("waitForDebuggerOnStart", true);
+  auto_attach_params.Set("flatten", true);
+  SendCommandSync("Target.setAutoAttach", std::move(auto_attach_params));
+
+  ExecuteScriptAsync(shell()->web_contents(),
+                     "new Worker('/worker-redirect.js');");
+
+  base::DictValue attached =
+      WaitForNotification("Target.attachedToTarget", true);
+  const std::string* worker_session_id = attached.FindString("sessionId");
+  ASSERT_TRUE(worker_session_id);
+
+  SendSessionCommand("Network.enable", base::DictValue(), *worker_session_id,
+                     /*wait=*/true);
+  SendSessionCommand("Runtime.runIfWaitingForDebugger", base::DictValue(),
+                     *worker_session_id, /*wait=*/false);
+
+  base::DictValue response_event = WaitForMatchingNotification(
+      "Network.responseReceived",
+      base::BindRepeating([](const base::DictValue& params) {
+        const std::string* url = params.FindStringByDottedPath("response.url");
+        return url && url->ends_with("/worker.js");
+      }));
+  const base::DictValue* response = response_event.FindDict("response");
+  ASSERT_TRUE(response);
+  EXPECT_THAT(response->FindString("securityState"),
+              Pointee(std::string("secure")));
+  EXPECT_TRUE(response->FindDict("securityDetails"));
+  EXPECT_THAT(response->FindString("remoteIPAddress"),
+              Pointee(std::string("127.0.0.1")));
+  EXPECT_EQ(https_server.port(), response->FindInt("remotePort"));
+  EXPECT_THAT(response->FindString("protocol"),
+              Pointee(std::string("http/1.1")));
+  EXPECT_GT(response->FindDouble("connectionId").value_or(0.0), 0.0);
+}
+
+// Verifies end-to-end that when a root DevTools session is active without
+// Network.enable on the page, ServiceWorkerNewScriptLoader records trusted
+// connection and security metadata so the installing service worker target
+// reports full metadata when it enables Network.
+IN_PROC_BROWSER_TEST_F(
+    DevToolsProtocolNetworkEventsInBrowserTest,
+    HttpsServiceWorkerMainScriptReportsMetadataWithoutPageNetwork) {
+  net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
+  https_server.RegisterRequestHandler(base::BindRepeating(
+      [](const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        if (request.relative_url == "/page.html") {
+          response->set_code(net::HTTP_OK);
+          response->set_content_type("text/html");
+          response->set_content("<!doctype html>");
+          return response;
+        }
+        if (request.relative_url == "/sw.js") {
+          response->set_code(net::HTTP_OK);
+          response->set_content_type("text/javascript");
+          response->set_content("self.addEventListener('install', () => {});");
+          return response;
+        }
+        return nullptr;
+      }));
+  ASSERT_TRUE(https_server.Start());
+
+  EXPECT_TRUE(NavigateToURL(shell(), https_server.GetURL("/page.html")));
+  // Attach to the page target without enabling Network on the page.
+  Attach();
+
+  base::DictValue auto_attach_params;
+  auto_attach_params.Set("autoAttach", true);
+  auto_attach_params.Set("waitForDebuggerOnStart", true);
+  auto_attach_params.Set("flatten", true);
+  SendCommandSync("Target.setAutoAttach", std::move(auto_attach_params));
+
+  ExecuteScriptAsync(shell()->web_contents(),
+                     "navigator.serviceWorker.register('/sw.js');");
+
+  base::DictValue attached = WaitForMatchingNotification(
+      "Target.attachedToTarget",
+      base::BindRepeating([](const base::DictValue& params) {
+        const std::string* type =
+            params.FindStringByDottedPath("targetInfo.type");
+        return type && *type == "service_worker";
+      }));
+  const std::string* sw_session_id = attached.FindString("sessionId");
+  ASSERT_TRUE(sw_session_id);
+
+  // Send Network.enable asynchronously before resuming the paused service
+  // worker target so it runs before the main script response is delivered.
+  SendSessionCommand("Network.enable", base::DictValue(), *sw_session_id,
+                     /*wait=*/false);
+  SendSessionCommand("Runtime.runIfWaitingForDebugger", base::DictValue(),
+                     *sw_session_id, /*wait=*/false);
+
+  base::DictValue response_event = WaitForMatchingNotification(
+      "Network.responseReceived",
+      base::BindRepeating([](const base::DictValue& params) {
+        const std::string* url = params.FindStringByDottedPath("response.url");
+        return url && url->ends_with("/sw.js");
+      }));
+  const base::DictValue* response = response_event.FindDict("response");
+  ASSERT_TRUE(response);
+  EXPECT_THAT(response->FindString("securityState"),
+              Pointee(std::string("secure")));
+  EXPECT_TRUE(response->FindDict("securityDetails"));
+  EXPECT_THAT(response->FindString("remoteIPAddress"),
+              Pointee(std::string("127.0.0.1")));
+  EXPECT_EQ(https_server.port(), response->FindInt("remotePort"));
+  EXPECT_THAT(response->FindString("protocol"),
+              Pointee(std::string("http/1.1")));
+  EXPECT_GT(response->FindDouble("connectionId").value_or(0.0), 0.0);
+}
+
 }  // namespace content

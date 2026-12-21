@@ -180,6 +180,14 @@ class WorkerScriptFetcher : public network::mojom::URLLoaderClient {
       network::mojom::URLResponseHead* response_head,
       const PolicyContainerPolicies* creator_policies);
 
+  // Strips `ssl_info` from `main_script_load_params` (both redirect heads and
+  // the final response head) before forwarding to the renderer when
+  // `strip_ssl_info` is true (meaning ssl_info was requested solely for
+  // browser-side DevTools recording).
+  CONTENT_EXPORT static void MaybeStripSslInfoForRenderer(
+      bool strip_ssl_info,
+      blink::mojom::WorkerMainScriptLoadParams& main_script_load_params);
+
  private:
   // Callback invoked by this instance when the load ends, successfully or not.
   //
@@ -199,6 +207,7 @@ class WorkerScriptFetcher : public network::mojom::URLLoaderClient {
   WorkerScriptFetcher(
       std::unique_ptr<WorkerScriptLoaderFactory> script_loader_factory,
       std::unique_ptr<network::ResourceRequest> resource_request,
+      bool send_ssl_info,
       CreateAndStartCallback callback);
 
   ~WorkerScriptFetcher() override;
@@ -264,6 +273,10 @@ class WorkerScriptFetcher : public network::mojom::URLLoaderClient {
 
   std::vector<net::RedirectInfo> redirect_infos_;
   std::vector<network::mojom::URLResponseHeadPtr> redirect_response_heads_;
+
+  // True when SSLInfo is requested only for the browser-side DevTools worker
+  // main script store and stripped before forwarding to the renderer.
+  const bool send_ssl_info_;
 
   // True while `url_loader_` runs its throttles inside Start().
   bool is_starting_ = false;

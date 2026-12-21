@@ -21,6 +21,7 @@
 #include "base/trace_event/trace_event.h"
 #include "content/browser/connection_allowlist_utils.h"
 #include "content/browser/devtools/devtools_instrumentation.h"
+#include "content/browser/devtools/devtools_session.h"
 #include "content/browser/renderer_host/policy_container_host.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/service_worker/service_worker_cache_writer.h"
@@ -40,6 +41,7 @@
 #include "net/base/net_errors.h"
 #include "net/cert/cert_status_flags.h"
 #include "net/http/http_response_info.h"
+#include "services/network/public/cpp/features.h"
 #include "services/network/public/mojom/early_hints.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "third_party/blink/public/common/loader/throttling_url_loader.h"
@@ -160,6 +162,15 @@ ServiceWorkerNewScriptLoader::ServiceWorkerNewScriptLoader(
     // by this service worker.
     options |= network::mojom::kURLLoadOptionSendSSLInfoWithResponse;
     resource_request.headers.SetHeader("Service-Worker", "script");
+    if (should_update_policy_container_ &&
+        base::FeatureList::IsEnabled(
+            network::features::kDevToolsNetworkEventsInBrowser) &&
+        DevToolsSession::GetRootSessionCount() > 0) {
+      // Populate load_timing so the browser-side worker main script store can
+      // report connectionReused and connectionId for installing service worker
+      // main scripts.
+      resource_request.enable_load_timing = true;
+    }
   }
 
   // Validate the browser cache if needed, e.g., updateViaCache demands it or 24
@@ -361,6 +372,14 @@ void ServiceWorkerNewScriptLoader::OnReceiveResponse(
       header_writer_state_ == WriterState::kCompleted &&
       body_writer_state_ == WriterState::kCompleted) {
     return;
+  }
+
+  // TODO(crbug.com/590592171): Also record trusted metadata for
+  // ServiceWorkerUpdatedScriptLoader.
+  if (should_update_policy_container_ && version_->context()) {
+    devtools_instrumentation::OnServiceWorkerMainScriptResponseReceived(
+        version_->context()->wrapper(), version_->version_id(), request_url_,
+        *response_head);
   }
 
   // Don't pass SSLInfo to the client when the original request doesn't ask

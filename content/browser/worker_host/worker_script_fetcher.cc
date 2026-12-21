@@ -15,6 +15,7 @@
 #include "content/browser/data_url_loader_factory.h"
 #include "content/browser/devtools/devtools_agent_host_impl.h"
 #include "content/browser/devtools/devtools_instrumentation.h"
+#include "content/browser/devtools/devtools_session.h"
 #include "content/browser/devtools/network_service_devtools_observer.h"
 #include "content/browser/devtools/render_frame_devtools_agent_host.h"
 #include "content/browser/file_system/file_system_url_loader_factory.h"
@@ -158,8 +159,10 @@ void DidCreateScriptLoader(
         subresource_loader_factories,
     const network::mojom::ClientSecurityStatePtr& client_security_state,
     std::optional<GlobalRenderFrameHostId> ancestor_render_frame_host_id,
+    const base::UnguessableToken& devtools_worker_token,
     const GURL& initial_request_url,
     std::optional<PolicyContainerPolicies> creator_policies,
+    bool strip_ssl_info,
     blink::mojom::WorkerMainScriptLoadParamsPtr main_script_load_params,
     const network::URLLoaderCompletionStatus* completion_status) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
@@ -201,6 +204,12 @@ void DidCreateScriptLoader(
 
   // The load succeeded iff `main_script_load_params` is not nullptr.
   if (main_script_load_params) {
+    devtools_instrumentation::OnWorkerMainScriptResponseReceived(
+        devtools_worker_token, initial_request_url, final_response_url,
+        *main_script_load_params);
+    WorkerScriptFetcher::MaybeStripSslInfoForRenderer(strip_ssl_info,
+                                                      *main_script_load_params);
+
     // Note: Unlike in the spec, the referrer policy will be lazily calculated
     // by the renderer in `(Shared/Dedicated)WorkerGlobalScope::Initialize()`.
     // https://html.spec.whatwg.org/C/#creating-a-policy-container-from-a-fetch-response
@@ -620,6 +629,21 @@ void WorkerScriptFetcher::CreateScriptLoader(
       base::BindRepeating(&ServiceWorkerContextWrapper::browser_context,
                           std::move(service_worker_context));
 
+  const bool capture_devtools_record =
+      base::FeatureList::IsEnabled(
+          network::features::kDevToolsNetworkEventsInBrowser) &&
+      DevToolsSession::GetRootSessionCount() > 0;
+  // Request load timing and SSLInfo so the browser-side worker main script
+  // store can populate connection and security fields even when the creator
+  // target has no enabled NetworkHandler. Strip SSLInfo before forwarding to
+  // the renderer if DevTools did not already request it via
+  // devtools_request_id.
+  bool strip_ssl_info = false;
+  if (capture_devtools_record) {
+    resource_request->enable_load_timing = true;
+    strip_ssl_info = !resource_request->devtools_request_id.has_value();
+  }
+
   // This fetcher will delete itself. See the class level comment.
   // TODO(crbug.com/379869738) Remove FromUnsafeValue.
   auto* script_fetcher = new WorkerScriptFetcher(
@@ -627,12 +651,13 @@ void WorkerScriptFetcher::CreateScriptLoader(
           ChildProcessId::FromUnsafeValue(worker_process_id), worker_token,
           worker_storage_key, trusted_isolation_info, service_worker_handle,
           browser_context_getter, std::move(url_loader_factory)),
-      std::move(resource_request),
+      std::move(resource_request), strip_ssl_info,
       base::BindOnce(DidCreateScriptLoader, std::move(callback),
                      std::move(subresource_loader_factories),
                      std::move(client_security_state),
                      ancestor_render_frame_host.GetGlobalId(),
-                     initial_request_url, std::move(creator_policies)));
+                     devtools_worker_token, initial_request_url,
+                     std::move(creator_policies), strip_ssl_info));
   script_fetcher->Start(std::move(throttles));
 }
 
@@ -760,11 +785,13 @@ WorkerScriptFetcher::ComputePolicyContainerPoliciesForTesting(
 WorkerScriptFetcher::WorkerScriptFetcher(
     std::unique_ptr<WorkerScriptLoaderFactory> script_loader_factory,
     std::unique_ptr<network::ResourceRequest> resource_request,
+    bool send_ssl_info,
     CreateAndStartCallback callback)
     : script_loader_factory_(std::move(script_loader_factory)),
       request_id_(GlobalRequestID::MakeBrowserInitiated().request_id),
       resource_request_(std::move(resource_request)),
-      callback_(std::move(callback)) {
+      callback_(std::move(callback)),
+      send_ssl_info_(send_ssl_info) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
 }
 
@@ -790,7 +817,9 @@ void WorkerScriptFetcher::Start(
   // see their callback run re-entrantly.
   base::AutoReset<bool> is_starting(&is_starting_, true);
   url_loader_->Start(std::move(shared_url_loader_factory), request_id_,
-                     network::mojom::kURLLoadOptionNone,
+                     send_ssl_info_
+                         ? network::mojom::kURLLoadOptionSendSSLInfoWithResponse
+                         : network::mojom::kURLLoadOptionNone,
                      resource_request_.get(),
                      base::SingleThreadTaskRunner::GetCurrentDefault(),
                      /*cors_exempt_header_list=*/std::nullopt);
@@ -927,6 +956,23 @@ void WorkerScriptFetcher::DidParseHeaders(
     script_loader->OnFetcherCallbackCalled();
   }
   delete this;
+}
+
+// static
+void WorkerScriptFetcher::MaybeStripSslInfoForRenderer(
+    bool strip_ssl_info,
+    blink::mojom::WorkerMainScriptLoadParams& main_script_load_params) {
+  if (!strip_ssl_info) {
+    return;
+  }
+  for (auto& redirect_head : main_script_load_params.redirect_response_heads) {
+    if (redirect_head) {
+      redirect_head->ssl_info.reset();
+    }
+  }
+  if (main_script_load_params.response_head) {
+    main_script_load_params.response_head->ssl_info.reset();
+  }
 }
 
 }  // namespace content
