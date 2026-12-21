@@ -158,16 +158,6 @@ ElementAccessibilityIssueReason MenuMutationObserver::CheckForIssue(
     return ElementAccessibilityIssueReason::kValidChild;
   }
 
-  if (IsA<HTMLAnchorElement>(descendant)) {
-    // This is extra strict. SelectMutationObserver::IsInteractiveElement
-    // returns true only if the anchor tag has an href attribute, so this check
-    // ensures <a>Blah</a> is also considered invalid.
-    return ElementAccessibilityIssueReason::kAnchorMenuDescendant;
-  }
-  if (SelectMutationObserver::IsInteractiveElement(descendant)) {
-    return ElementAccessibilityIssueReason::kInteractiveContentMenuDescendant;
-  }
-
   DCHECK(!!disconnected_root == !!disconnected_parent)
       << "CheckRemovedNodes has to pass both, and neither can be nullptr";
   auto get_parent_even_if_disconnected =
@@ -177,6 +167,31 @@ ElementAccessibilityIssueReason MenuMutationObserver::CheckForIssue(
     }
     return n->parentNode();
   };
+
+  // Script-supporting elements (<script> and <template>) and their descendants
+  // are allowed in <menubar> and <menulist>.
+  for (const Node* ancestor = &descendant; ancestor;
+       ancestor = get_parent_even_if_disconnected(ancestor)) {
+    if (auto* ancestor_element = DynamicTo<Element>(ancestor)) {
+      if (ancestor_element->HasTagName(html_names::kScriptTag) ||
+          ancestor_element->HasTagName(html_names::kTemplateTag)) {
+        return ElementAccessibilityIssueReason::kValidChild;
+      }
+      if (IsA<HTMLMenuOwnerElement>(*ancestor_element)) {
+        break;
+      }
+    }
+  }
+
+  if (IsA<HTMLAnchorElement>(descendant)) {
+    // This is extra strict. SelectMutationObserver::IsInteractiveElement
+    // returns true only if the anchor tag has an href attribute, so this check
+    // ensures <a>Blah</a> is also considered invalid.
+    return ElementAccessibilityIssueReason::kAnchorMenuDescendant;
+  }
+  if (SelectMutationObserver::IsInteractiveElement(descendant)) {
+    return ElementAccessibilityIssueReason::kInteractiveContentMenuDescendant;
+  }
 
   // Text nodes must be inside <menuitem> or <legend>.
   if (descendant.getNodeType() == Node::kTextNode) {
