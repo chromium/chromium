@@ -10397,6 +10397,17 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
+<histogram name="MediaRouter.AndroidCaf.SessionStartError"
+    enum="MediaRouterAndroidCafCastStatusCode" expires_after="2027-08-01">
+  <owner>jophba@chromium.org</owner>
+  <owner>openscreen-eng@google.com</owner>
+  <summary>
+    Records the GMSCore Cast SDK status code (CastStatusCodes /
+    CommonStatusCodes) when a Cast session fails to start on Android. Recorded
+    in CafBaseMediaRouteProvider.onSessionStartFailed.
+  </summary>
+</histogram>
+
 <histogram name="MediaRouter.Cast.App.Availability{MediaRouterSuccess}"
     units="ms" expires_after="2027-08-01">
   <owner>jophba@chromium.org</owner>

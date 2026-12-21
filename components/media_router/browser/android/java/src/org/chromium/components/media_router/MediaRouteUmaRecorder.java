@@ -20,4 +20,13 @@ public class MediaRouteUmaRecorder {
     public static void recordDeviceCountWithDelay(int count) {
         RecordHistogram.recordCount100Histogram("MediaRouter.Ui.Device.Count", count);
     }
+
+    /**
+     * Records the GMSCore Cast SDK status code when a Cast session fails to start.
+     *
+     * @param error the {@code CastStatusCodes} value reported to {@code onSessionStartFailed}.
+     */
+    public static void recordCastSessionStartError(int error) {
+        RecordHistogram.recordSparseHistogram("MediaRouter.AndroidCaf.SessionStartError", error);
+    }
 }

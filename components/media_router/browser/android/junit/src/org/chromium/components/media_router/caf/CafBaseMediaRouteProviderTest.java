@@ -48,6 +48,7 @@ import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
+import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.components.media_router.MediaRoute;
 import org.chromium.components.media_router.MediaRouteManager;
 import org.chromium.components.media_router.MediaRouterClient;
@@ -404,7 +405,11 @@ public class CafBaseMediaRouteProviderTest {
         inOrder.verify(mManager, never()).onCreateRouteRequestError(anyString(), anyInt());
 
         // Session start failed.
-        mProvider.onSessionStartFailed(mCastSession, 1);
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "MediaRouter.AndroidCaf.SessionStartError", 2004);
+        mProvider.onSessionStartFailed(mCastSession, 2004);
+        histogramWatcher.assertExpected();
 
         inOrder.verify(mProvider).removeAllRoutes("Launch error");
         inOrder.verify(mManager).onCreateRouteRequestError("Launch error", 1);
@@ -794,7 +799,8 @@ public class CafBaseMediaRouteProviderTest {
                         mSessionManager,
                         mMediaRouterHelper.getShadowImpl());
 
-        mProvider.createRoute("source-id", "cast-route", "presentation-id-2", "origin", 2, false, 2);
+        mProvider.createRoute(
+                "source-id", "cast-route", "presentation-id-2", "origin", 2, false, 2);
 
         inOrder.verify(mSessionController).endSession();
         verifySessionEnd(inOrder);

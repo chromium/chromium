@@ -2113,6 +2113,37 @@ chromium-metrics-reviews@google.com.
   <int value="14" label="NotificationDisabled"/>
 </enum>
 
+<enum name="MediaRouterAndroidCafCastStatusCode">
+  <int value="0" label="SUCCESS"/>
+  <int value="7" label="NETWORK_ERROR"/>
+  <int value="8" label="INTERNAL_ERROR"/>
+  <int value="13" label="UNKNOWN_ERROR"/>
+  <int value="14" label="INTERRUPTED"/>
+  <int value="15" label="TIMEOUT"/>
+  <int value="16" label="CANCELED_COMMON"/>
+  <int value="17" label="API_NOT_CONNECTED"/>
+  <int value="18" label="DEAD_CLIENT"/>
+  <int value="19" label="REMOTE_EXCEPTION"/>
+  <int value="20" label="CONNECTION_SUSPENDED_DURING_CALL"/>
+  <int value="21" label="RECONNECTION_TIMED_OUT_DURING_UPDATE"/>
+  <int value="22" label="RECONNECTION_TIMED_OUT"/>
+  <int value="2000" label="AUTHENTICATION_FAILED"/>
+  <int value="2001" label="INVALID_REQUEST"/>
+  <int value="2002" label="CANCELED"/>
+  <int value="2003" label="NOT_ALLOWED"/>
+  <int value="2004" label="APPLICATION_NOT_FOUND"/>
+  <int value="2005" label="APPLICATION_NOT_RUNNING"/>
+  <int value="2006" label="MESSAGE_TOO_LARGE"/>
+  <int value="2007" label="MESSAGE_SEND_BUFFER_TOO_FULL"/>
+  <int value="2016" label="DEVICE_CONNECTION_SUSPENDED"/>
+  <int value="2100" label="FAILED"/>
+  <int value="2103" label="REPLACED"/>
+  <int value="2104" label="MEDIA_ERROR"/>
+  <int value="2200" label="ERROR_SERVICE_CREATION_FAILED"/>
+  <int value="2201" label="ERROR_SERVICE_DISCONNECTED"/>
+  <int value="2202" label="ERROR_STOPPING_SERVICE_FAILED"/>
+</enum>
+
 <enum name="MediaRouterAndroidDialogAction">
   <int value="0" label="kTerminateRoute"/>
   <int value="1" label="kStartRoute"/>
