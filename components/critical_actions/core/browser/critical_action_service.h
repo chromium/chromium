@@ -97,8 +97,6 @@ class CriticalActionService : public KeyedService,
   // own `conversation_anchor_id` don't use the cache: they keep it and record
   // `kAlreadyPresent`. No-op unless
   // features::IsActionLevelChatLinkoutsEnabled().
-  // TODO(b/583743246): Capture the anchor when an action is initiated so that
-  // asynchronously logged actions are attributed to the turn that caused them.
   virtual void SetActorTaskConversationAnchorId(
       std::string_view actor_task_id,
       std::string_view conversation_anchor_id);
