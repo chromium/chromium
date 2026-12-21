@@ -6,7 +6,6 @@
 
 #import <Foundation/Foundation.h>
 
-#include <cstddef>
 #include <memory>
 #include <optional>
 #include <set>
@@ -30,6 +29,17 @@
 
 namespace {
 
+struct MoveTabEntry {
+  base::WeakPtr<content::WebContents> web_contents;
+  TabAppleScript* script_tab = nil;
+};
+
+enum class CrossWindowMoveResult {
+  kMoved,
+  kSkipped,
+  kFailed,
+};
+
 int InsertDetachedTab(TabStripModel* tab_strip,
                       std::unique_ptr<tabs::TabModel> detached_tab,
                       const AppleScript::TabInsertionPlacement& placement,
@@ -38,6 +48,98 @@ int InsertDetachedTab(TabStripModel* tab_strip,
       was_pinned ? AddTabTypes::ADD_PINNED : AddTabTypes::ADD_NONE;
   return tab_strip->InsertDetachedTabAt(
       placement.index, std::move(detached_tab), add_types, placement.group);
+}
+
+// Validates and deduplicates all source tabs before mutating any tab strip so
+// that an error on a later tab never leaves the browser partially mutated.
+// Records an AppleScript error and returns `std::nullopt` on failure.
+std::optional<std::vector<MoveTabEntry>> ValidateAndDeduplicateSourceTabs(
+    NSArray<TabAppleScript*>* source_tabs,
+    Profile* dest_profile) {
+  std::vector<MoveTabEntry> entries;
+  entries.reserve(source_tabs.count);
+  std::set<content::WebContents*> seen_contents;
+
+  for (TabAppleScript* tab in source_tabs) {
+    content::WebContents* web_contents = tab.webContents;
+    std::optional<AppleScript::TabStripLocation> loc =
+        AppleScript::FindTabStripLocation(web_contents);
+    if (!loc) {
+      AppleScript::SetError(AppleScript::Error::kInvalidTab);
+      return std::nullopt;
+    }
+
+    BrowserWindowInterface* source_browser = &loc->browser.get();
+    // `TabStripModel::DetachTabAtForInsertion` CHECKs that the source tab strip
+    // has an active tab.
+    if (!AppleScript::CanEditTabStrip(source_browser) ||
+        !loc->tab_strip->GetActiveTab() ||
+        DevToolsWindow::IsDevToolsWindow(web_contents)) {
+      AppleScript::SetError(AppleScript::Error::kMoveTabNotAllowed);
+      return std::nullopt;
+    }
+
+    if (source_browser->GetProfile() != dest_profile) {
+      AppleScript::SetError(AppleScript::Error::kMoveTabIncompatibleProfile);
+      return std::nullopt;
+    }
+
+    if (seen_contents.insert(web_contents).second) {
+      entries.push_back({web_contents->GetWeakPtr(), tab});
+    }
+  }
+
+  return entries;
+}
+
+void MoveTabWithinWindow(TabStripModel* tab_strip,
+                         int from_index,
+                         bool was_pinned,
+                         AppleScript::TabInsertionCursor& cursor) {
+  const int desired_index =
+      cursor.NextSameWindowMoveIndex(*tab_strip, from_index, was_pinned);
+  int actual_index = from_index;
+  if (desired_index != from_index) {
+    actual_index = tab_strip->MoveWebContentsAt(from_index, desired_index,
+                                                /*select_after_move=*/false);
+  }
+  cursor.AdvanceAfterSameWindowMove(actual_index, was_pinned);
+}
+
+CrossWindowMoveResult MoveTabAcrossWindows(
+    base::WeakPtr<BrowserWindowInterface> source_browser_weak,
+    int from_index,
+    bool was_pinned,
+    base::WeakPtr<BrowserWindowInterface> dest_browser_weak,
+    AppleScript::TabInsertionCursor& cursor) {
+  std::unique_ptr<tabs::TabModel> detached_tab =
+      source_browser_weak->GetTabStripModel()->DetachTabAtForInsertion(
+          from_index);
+  if (!detached_tab) {
+    return CrossWindowMoveResult::kSkipped;
+  }
+
+  if (!AppleScript::CanEditTabStrip(dest_browser_weak.get())) {
+    // Destination became unusable during detach (e.g. closed by an observer).
+    // Re-attach to the source browser if still alive so the tab is not silently
+    // lost.
+    if (AppleScript::CanEditTabStrip(source_browser_weak.get())) {
+      TabStripModel* source_strip = source_browser_weak->GetTabStripModel();
+      InsertDetachedTab(source_strip, std::move(detached_tab),
+                        AppleScript::ComputeTabInsertionPlacement(
+                            *source_strip, from_index, was_pinned),
+                        was_pinned);
+    }
+    AppleScript::SetError(AppleScript::Error::kMoveTabNotAllowed);
+    return CrossWindowMoveResult::kFailed;
+  }
+
+  TabStripModel* dest_strip = dest_browser_weak->GetTabStripModel();
+  const int actual_index = InsertDetachedTab(
+      dest_strip, std::move(detached_tab),
+      cursor.NextInsertionPlacement(*dest_strip, was_pinned), was_pinned);
+  cursor.AdvanceAfterInsert(actual_index, was_pinned);
+  return CrossWindowMoveResult::kMoved;
 }
 
 }  // namespace
@@ -72,45 +174,12 @@ int InsertDetachedTab(TabStripModel* tab_strip,
     return nil;
   }
 
-  // Validate and deduplicate all source tabs before mutating any tab strip so
-  // that an error on a later tab never leaves the browser partially mutated.
-  Profile* dest_profile = dest_browser->GetProfile();
-  std::vector<base::WeakPtr<content::WebContents>> tabs_to_move;
-  NSMutableArray<TabAppleScript*>* unique_source_tabs =
-      [NSMutableArray arrayWithCapacity:source.tabs.count];
-  std::set<content::WebContents*> seen_contents;
-
-  for (TabAppleScript* tab in source.tabs) {
-    content::WebContents* web_contents = tab.webContents;
-    std::optional<AppleScript::TabStripLocation> loc =
-        AppleScript::FindTabStripLocation(web_contents);
-    if (!loc) {
-      AppleScript::SetError(AppleScript::Error::kInvalidTab);
-      return nil;
-    }
-
-    BrowserWindowInterface* source_browser = &loc->browser.get();
-    // `TabStripModel::DetachTabAtForInsertion` CHECKs that the source tab strip
-    // has an active tab.
-    if (!AppleScript::CanEditTabStrip(source_browser) ||
-        !loc->tab_strip->GetActiveTab() ||
-        DevToolsWindow::IsDevToolsWindow(web_contents)) {
-      AppleScript::SetError(AppleScript::Error::kMoveTabNotAllowed);
-      return nil;
-    }
-
-    if (source_browser->GetProfile() != dest_profile) {
-      AppleScript::SetError(AppleScript::Error::kMoveTabIncompatibleProfile);
-      return nil;
-    }
-
-    if (seen_contents.insert(web_contents).second) {
-      tabs_to_move.push_back(web_contents->GetWeakPtr());
-      [unique_source_tabs addObject:tab];
-    }
+  std::optional<std::vector<MoveTabEntry>> tabs_to_move =
+      ValidateAndDeduplicateSourceTabs(source.tabs, dest_browser->GetProfile());
+  if (!tabs_to_move) {
+    return nil;
   }
-
-  if (tabs_to_move.empty()) {
+  if (tabs_to_move->empty()) {
     return source.is_multiple ? @[] : nil;
   }
 
@@ -118,19 +187,18 @@ int InsertDetachedTab(TabStripModel* tab_strip,
                                          destination->insertion_index);
 
   NSMutableArray<NSScriptObjectSpecifier*>* moved_specifiers =
-      [NSMutableArray arrayWithCapacity:tabs_to_move.size()];
+      [NSMutableArray arrayWithCapacity:tabs_to_move->size()];
   base::WeakPtr<BrowserWindowInterface> dest_browser_weak =
       destination->browser;
 
-  for (size_t i = 0; i < tabs_to_move.size(); ++i) {
+  for (const MoveTabEntry& entry : *tabs_to_move) {
     if (!AppleScript::CanEditTabStrip(dest_browser_weak.get())) {
       AppleScript::SetError(AppleScript::Error::kMoveTabNotAllowed);
       return nil;
     }
 
-    content::WebContents* web_contents = tabs_to_move[i].get();
     std::optional<AppleScript::TabStripLocation> source_loc =
-        AppleScript::FindTabStripLocation(web_contents);
+        AppleScript::FindTabStripLocation(entry.web_contents.get());
     if (!source_loc) {
       continue;
     }
@@ -157,49 +225,23 @@ int InsertDetachedTab(TabStripModel* tab_strip,
     source_loc.reset();
 
     if (same_window) {
-      const int desired_index = cursor.NextSameWindowMoveIndex(
-          *live_dest_tab_strip, from_index, was_pinned);
-      int actual_index = from_index;
-      if (desired_index != from_index) {
-        actual_index = live_dest_tab_strip->MoveWebContentsAt(
-            from_index, desired_index, /*select_after_move=*/false);
-      }
-      cursor.AdvanceAfterSameWindowMove(actual_index, was_pinned);
+      MoveTabWithinWindow(live_dest_tab_strip, from_index, was_pinned, cursor);
     } else {
-      std::unique_ptr<tabs::TabModel> detached_tab =
-          source_browser_weak->GetTabStripModel()->DetachTabAtForInsertion(
-              from_index);
-      if (!detached_tab) {
-        continue;
+      switch (MoveTabAcrossWindows(source_browser_weak, from_index, was_pinned,
+                                   dest_browser_weak, cursor)) {
+        case CrossWindowMoveResult::kMoved:
+          break;
+        case CrossWindowMoveResult::kSkipped:
+          continue;
+        case CrossWindowMoveResult::kFailed:
+          return nil;
       }
-
-      if (!AppleScript::CanEditTabStrip(dest_browser_weak.get())) {
-        // Destination became unusable during detach (e.g. closed by an
-        // observer). Re-attach to the source browser if still alive so the tab
-        // is not silently lost.
-        if (AppleScript::CanEditTabStrip(source_browser_weak.get())) {
-          TabStripModel* source_strip = source_browser_weak->GetTabStripModel();
-          InsertDetachedTab(source_strip, std::move(detached_tab),
-                            AppleScript::ComputeTabInsertionPlacement(
-                                *source_strip, from_index, was_pinned),
-                            was_pinned);
-        }
-        AppleScript::SetError(AppleScript::Error::kMoveTabNotAllowed);
-        return nil;
-      }
-
-      TabStripModel* dest_strip = dest_browser_weak->GetTabStripModel();
-      const int actual_index = InsertDetachedTab(
-          dest_strip, std::move(detached_tab),
-          cursor.NextInsertionPlacement(*dest_strip, was_pinned), was_pinned);
-      cursor.AdvanceAfterInsert(actual_index, was_pinned);
     }
 
-    if (tabs_to_move[i]) {
-      TabAppleScript* moved_tab = unique_source_tabs[i];
-      [moved_tab setContainer:destination->window
-                     property:AppleScript::kTabsProperty];
-      if (NSScriptObjectSpecifier* spec = moved_tab.objectSpecifier) {
+    if (entry.web_contents) {
+      [entry.script_tab setContainer:destination->window
+                            property:AppleScript::kTabsProperty];
+      if (NSScriptObjectSpecifier* spec = entry.script_tab.objectSpecifier) {
         [moved_specifiers addObject:spec];
       }
     }
