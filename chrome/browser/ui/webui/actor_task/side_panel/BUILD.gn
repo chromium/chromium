@@ -33,6 +33,7 @@ source_set("impl") {
     "//base",
     "//chrome/browser/actor",
     "//chrome/browser/profiles:profile",
+    "//chrome/browser/resources/actor_task/shared:resources",
     "//chrome/browser/resources/actor_task/side_panel:resources",
     "//chrome/browser/ui/views/side_panel",
     "//chrome/browser/ui/webui:theme_source",

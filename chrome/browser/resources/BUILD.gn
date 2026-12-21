@@ -68,6 +68,7 @@ group("resources") {
       "about_sys:resources",
       "access_code_cast:resources",
       "actor_overlay:resources",
+      "actor_task/shared:resources",
       "actor_task/side_panel:resources",
       "agent_permission_prompt:resources",
       "agents_flyout:resources",
