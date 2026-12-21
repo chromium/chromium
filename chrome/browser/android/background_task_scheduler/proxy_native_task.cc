@@ -24,7 +24,7 @@ static jni_zero::JniUniquePtr<ProxyNativeTask> JNI_ProxyNativeTask_Init(
     JavaRef<jobject> jobj,
     int32_t task_id,
     const std::string& extras,
-    JavaRef<jobject> jcallback) {
+    JavaRef<JCallback<JBoolean>> jcallback) {
   std::unique_ptr<background_task::BackgroundTask> background_task =
       ChromeBackgroundTaskFactory::GetNativeBackgroundTaskFromTaskId(task_id);
 
@@ -35,9 +35,9 @@ static jni_zero::JniUniquePtr<ProxyNativeTask> JNI_ProxyNativeTask_Init(
     params.extras = extras;
   }
 
-  background_task::TaskFinishedCallback finish_callback =
-      base::BindOnce(&base::android::RunBooleanCallbackAndroid,
-                     jni_zero::ScopedJavaGlobalRef<jobject>(jcallback));
+  background_task::TaskFinishedCallback finish_callback = base::BindOnce(
+      &base::android::RunBooleanCallbackAndroid,
+      jni_zero::ScopedJavaGlobalRef<JCallback<JBoolean>>(jcallback));
 
   return jni_zero::MakeUnique<ProxyNativeTask>(std::move(background_task),
                                                std::move(params),

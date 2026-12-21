@@ -40,7 +40,7 @@ JNI_InstalledAppProviderImpl_CheckDigitalAssetLinksRelationshipForWebApk(
     jni_zero::JavaRef<jobject> jhandle,
     jni_zero::JavaRef<jstring> jwebDomain,
     jni_zero::JavaRef<jstring> jmanifestUrl,
-    jni_zero::JavaRef<jobject> jcallback) {
+    jni_zero::JavaRef<JCallback<JBoolean>> jcallback) {
   content::BrowserContext* browser_context =
       content::BrowserContextFromJavaHandle(jhandle);
 
@@ -48,9 +48,9 @@ JNI_InstalledAppProviderImpl_CheckDigitalAssetLinksRelationshipForWebApk(
       base::android::ConvertJavaStringToUTF8(env, jwebDomain);
   std::string manifest_url =
       base::android::ConvertJavaStringToUTF8(env, jmanifestUrl);
-  auto callback =
-      base::BindOnce(&base::android::RunBooleanCallbackAndroid,
-                     jni_zero::ScopedJavaGlobalRef<jobject>(jcallback));
+  auto callback = base::BindOnce(
+      &base::android::RunBooleanCallbackAndroid,
+      jni_zero::ScopedJavaGlobalRef<JCallback<JBoolean>>(jcallback));
 
   auto handler = std::make_unique<
       content_relationship_verification::DigitalAssetLinksHandler>(

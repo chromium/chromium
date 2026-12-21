@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "base/callback_jni/Callback_shared_jni.h"
 #include "base/functional/callback_forward.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -40,7 +41,7 @@ class WebauthnBrowserBridge {
       int32_t mediation_type,
       jni_zero::JavaRef<jobject> jcredential_callback,
       jni_zero::JavaRef<jobject> jhybrid_callback,
-      jni_zero::JavaRef<jobject> jnon_credential_callback) const;
+      jni_zero::JavaRef<JCallback<JInteger>> jnon_credential_callback) const;
 
   void CleanupRequest(content::RenderFrameHost* render_frame_host) const;
 

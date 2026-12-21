@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "base/callback_jni/Callback_shared_jni.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
@@ -103,7 +104,7 @@ class UsageStatsBridge : public history::HistoryServiceObserver {
                                  UsageStatsDatabase::Error error,
                                  UsageStatsDatabase::TokenMap mappings);
 
-  void OnUpdateDone(ScopedJavaGlobalRef<jobject> callback,
+  void OnUpdateDone(ScopedJavaGlobalRef<JCallback<JBoolean>> callback,
                     UsageStatsDatabase::Error error);
 
   std::unique_ptr<UsageStatsDatabase> usage_stats_database_;

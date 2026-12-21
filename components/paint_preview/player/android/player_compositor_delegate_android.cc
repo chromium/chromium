@@ -97,7 +97,8 @@ PlayerCompositorDelegateAndroid::PlayerCompositorDelegateAndroid(
           base::android::ConvertJavaStringToUTF8(env, j_directory_key)},
       j_main_frame_mode,
       base::BindOnce(&base::android::RunIntCallbackAndroid,
-                     ScopedJavaGlobalRef<jobject>(j_compositor_error_callback)),
+                     ScopedJavaGlobalRef<JCallback<JInteger>>(
+                         j_compositor_error_callback)),
       base::Seconds(15),
       (j_is_low_mem ? kMaxParallelBitmapRequestsLowMemory
                     : kMaxParallelBitmapRequests));

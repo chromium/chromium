@@ -75,11 +75,11 @@ void GlicActorLoginBridge::RevokePermission(const std::string& signon_realm,
       signon_realm, username,
       base::BindOnce(&GlicActorLoginBridge::OnRevokePermissionComplete,
                      weak_ptr_factory_.GetWeakPtr(),
-                     ScopedJavaGlobalRef<jobject>(jcallback)));
+                     ScopedJavaGlobalRef<JCallback<JBoolean>>(jcallback)));
 }
 
 void GlicActorLoginBridge::OnRevokePermissionComplete(
-    ScopedJavaGlobalRef<jobject> jcallback,
+    ScopedJavaGlobalRef<JCallback<JBoolean>> jcallback,
     bool success) {
   base::android::RunBooleanCallbackAndroid(jcallback, success);
 }

@@ -81,8 +81,9 @@ JNI_DownloadManagerService_CreateJavaDownloadItem(
       item->GetFileExternallyRemoved());
 }
 
-void RenameItemCallback(const jni_zero::ScopedJavaGlobalRef<jobject> j_callback,
-                        download::DownloadItem::DownloadRenameResult result) {
+void RenameItemCallback(
+    const jni_zero::ScopedJavaGlobalRef<JCallback<JInteger>> j_callback,
+    download::DownloadItem::DownloadRenameResult result) {
   base::android::RunIntCallbackAndroid(
       j_callback,
       static_cast<int32_t>(
@@ -614,7 +615,7 @@ void DownloadManagerService::RenameDownload(JNIEnv* env,
         FROM_HERE,
         base::BindOnce(
             &RenameItemCallback,
-            jni_zero::ScopedJavaGlobalRef<jobject>(env, j_callback),
+            jni_zero::ScopedJavaGlobalRef<JCallback<JInteger>>(env, j_callback),
             download::DownloadItem::DownloadRenameResult::FAILURE_UNAVAILABLE));
 
     return;
@@ -622,7 +623,7 @@ void DownloadManagerService::RenameDownload(JNIEnv* env,
   base::OnceCallback<void(download::DownloadItem::DownloadRenameResult)>
       callback = base::BindOnce(
           &RenameItemCallback,
-          jni_zero::ScopedJavaGlobalRef<jobject>(env, j_callback));
+          jni_zero::ScopedJavaGlobalRef<JCallback<JInteger>>(env, j_callback));
   item->Rename(base::FilePath(target_name), std::move(callback));
 }
 

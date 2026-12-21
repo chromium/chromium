@@ -206,9 +206,9 @@ void BrowsingHistoryBridge::GetLastVisitToHostBeforeRecentNavigations(
     const std::string& host_name,
     JavaRef<jobject> jcallback) {
   browsing_history_service_->GetLastVisitToHostBeforeRecentNavigations(
-      host_name,
-      base::BindOnce(&base::android::RunTimeCallbackAndroid,
-                     jni_zero::ScopedJavaGlobalRef<jobject>(jcallback)));
+      host_name, base::BindOnce(&base::android::RunTimeCallbackAndroid,
+                                jni_zero::ScopedJavaGlobalRef<JCallback<JLong>>(
+                                    jcallback)));
 }
 
 void BrowsingHistoryBridge::OnQueryComplete(
@@ -321,12 +321,12 @@ void BrowsingHistoryBridge::OpenCriticalActionConversation(
       profile_, tab, critical_action_id,
       critical_actions::OpenConversationSource::kEntryMenu,
       base::BindOnce(
-          [](jni_zero::ScopedJavaGlobalRef<jobject> j_cb,
+          [](jni_zero::ScopedJavaGlobalRef<JCallback<JInteger>> j_cb,
              critical_actions::OpenConversationResult result) {
             base::android::RunIntCallbackAndroid(j_cb,
                                                  static_cast<int>(result));
           },
-          jni_zero::ScopedJavaGlobalRef<jobject>(j_callback)));
+          jni_zero::ScopedJavaGlobalRef<JCallback<JInteger>>(j_callback)));
 }
 
 void BrowsingHistoryBridge::OnRemoveVisitsComplete() {
@@ -399,11 +399,12 @@ static void JNI_BrowsingHistoryBridge_GetPageTitleForUrl(
     JNIEnv* env,
     Profile* profile,
     const GURL& url,
-    JavaRef<jobject> j_callback) {
+    JavaRef<JCallback<jstring>> j_callback) {
   BrowsingHistoryBridge::GetPageTitleForUrl(
       profile, url,
-      base::BindOnce(&base::android::RunStringCallbackAndroid,
-                     jni_zero::ScopedJavaGlobalRef<jobject>(j_callback)));
+      base::BindOnce(
+          &base::android::RunStringCallbackAndroid,
+          jni_zero::ScopedJavaGlobalRef<JCallback<jstring>>(j_callback)));
 }
 
 static bool JNI_BrowsingHistoryBridge_IsBrowsingHistoryFilterByDeviceEnabled(

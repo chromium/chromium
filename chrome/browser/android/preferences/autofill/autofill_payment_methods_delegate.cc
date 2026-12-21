@@ -36,7 +36,7 @@ using jni_zero::ScopedJavaGlobalRef;
 namespace autofill {
 namespace {
 void RunVirtualCardEnrollmentUpdateResponseCallback(
-    ScopedJavaGlobalRef<jobject> callback,
+    ScopedJavaGlobalRef<JCallback<JBoolean>> callback,
     payments::PaymentsAutofillClient::PaymentsRpcResult result) {
   base::android::RunBooleanCallbackAndroid(
       callback,
@@ -96,7 +96,7 @@ void AutofillPaymentMethodsDelegate::EnrollOfferedVirtualCard(
     JavaRef<jobject> jcallback) {
   virtual_card_enrollment_manager_->Enroll(
       base::BindOnce(&RunVirtualCardEnrollmentUpdateResponseCallback,
-                     ScopedJavaGlobalRef<jobject>(jcallback)));
+                     ScopedJavaGlobalRef<JCallback<JBoolean>>(jcallback)));
 }
 
 void AutofillPaymentMethodsDelegate::UnenrollVirtualCard(
@@ -106,7 +106,7 @@ void AutofillPaymentMethodsDelegate::UnenrollVirtualCard(
   virtual_card_enrollment_manager_->Unenroll(
       instrument_id,
       base::BindOnce(&RunVirtualCardEnrollmentUpdateResponseCallback,
-                     ScopedJavaGlobalRef<jobject>(jcallback)));
+                     ScopedJavaGlobalRef<JCallback<JBoolean>>(jcallback)));
 }
 
 void AutofillPaymentMethodsDelegate::DeleteSavedCvcs(JNIEnv* env) {

@@ -104,7 +104,7 @@ void UsageStatsBridge::AddEvents(
     events.emplace_back(event);
   }
 
-  ScopedJavaGlobalRef<jobject> callback(j_callback);
+  ScopedJavaGlobalRef<JCallback<JBoolean>> callback(j_callback);
 
   usage_stats_database_->AddEvents(
       events, base::BindOnce(&UsageStatsBridge::OnUpdateDone,
@@ -113,7 +113,7 @@ void UsageStatsBridge::AddEvents(
 
 void UsageStatsBridge::DeleteAllEvents(JNIEnv* j_env,
                                        JavaRef<jobject> j_callback) {
-  ScopedJavaGlobalRef<jobject> callback(j_callback);
+  ScopedJavaGlobalRef<JCallback<JBoolean>> callback(j_callback);
 
   usage_stats_database_->DeleteAllEvents(
       base::BindOnce(&UsageStatsBridge::OnUpdateDone,
@@ -124,7 +124,7 @@ void UsageStatsBridge::DeleteEventsInRange(JNIEnv* j_env,
                                            const int64_t j_start,
                                            const int64_t j_end,
                                            JavaRef<jobject> j_callback) {
-  ScopedJavaGlobalRef<jobject> callback(j_callback);
+  ScopedJavaGlobalRef<JCallback<JBoolean>> callback(j_callback);
 
   usage_stats_database_->DeleteEventsInRange(
       base::Time::FromMillisecondsSinceUnixEpoch(j_start),
@@ -140,7 +140,7 @@ void UsageStatsBridge::DeleteEventsWithMatchingDomains(
   std::vector<std::string> domains;
   AppendJavaStringArrayToStringVector(j_env, j_domains, &domains);
 
-  ScopedJavaGlobalRef<jobject> callback(j_callback);
+  ScopedJavaGlobalRef<JCallback<JBoolean>> callback(j_callback);
 
   usage_stats_database_->DeleteEventsWithMatchingDomains(
       base::flat_set<std::string>(domains),
@@ -163,7 +163,7 @@ void UsageStatsBridge::SetSuspensions(JNIEnv* j_env,
   std::vector<std::string> domains;
   AppendJavaStringArrayToStringVector(j_env, j_domains, &domains);
 
-  ScopedJavaGlobalRef<jobject> callback(j_callback);
+  ScopedJavaGlobalRef<JCallback<JBoolean>> callback(j_callback);
 
   usage_stats_database_->SetSuspensions(
       domains, base::BindOnce(&UsageStatsBridge::OnUpdateDone,
@@ -183,7 +183,7 @@ void UsageStatsBridge::SetTokenMappings(JNIEnv* j_env,
                                         JavaRef<jobjectArray> j_tokens,
                                         JavaRef<jobjectArray> j_fqdns,
                                         JavaRef<jobject> j_callback) {
-  ScopedJavaGlobalRef<jobject> callback(j_callback);
+  ScopedJavaGlobalRef<JCallback<JBoolean>> callback(j_callback);
 
   std::vector<std::string> tokens, fqdns;
   AppendJavaStringArrayToStringVector(j_env, j_tokens, &tokens);
@@ -275,8 +275,9 @@ void UsageStatsBridge::OnGetAllTokenMappingsDone(
                                                 callback);
 }
 
-void UsageStatsBridge::OnUpdateDone(ScopedJavaGlobalRef<jobject> callback,
-                                    UsageStatsDatabase::Error error) {
+void UsageStatsBridge::OnUpdateDone(
+    ScopedJavaGlobalRef<JCallback<JBoolean>> callback,
+    UsageStatsDatabase::Error error) {
   base::android::RunBooleanCallbackAndroid(callback, isSuccess(error));
 }
 

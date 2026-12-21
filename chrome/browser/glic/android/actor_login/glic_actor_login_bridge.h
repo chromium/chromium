@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 
+#include "base/callback_jni/Callback_shared_jni.h"
 #include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -43,7 +44,7 @@ class GlicActorLoginBridge {
       base::flat_set<password_manager::ActorLoginPermission> permissions);
 
   void OnRevokePermissionComplete(
-      jni_zero::ScopedJavaGlobalRef<jobject> jcallback,
+      jni_zero::ScopedJavaGlobalRef<JCallback<JBoolean>> jcallback,
       bool success);
 
   raw_ptr<Profile> profile_ = nullptr;

@@ -12,6 +12,7 @@
 #include <memory>
 #include <optional>
 
+#include "base/callback_jni/Callback_shared_jni.h"
 #include "base/callback_list.h"
 #include "base/containers/flat_set.h"
 #include "base/containers/queue.h"
@@ -663,7 +664,7 @@ class CONTENT_EXPORT RenderWidgetHostViewAndroid
   void OnDidUpdateVisualPropertiesComplete(
       const cc::RenderFrameMetadata& metadata);
 
-  void OnFinishGetContentBitmap(jni_zero::JavaRef<jobject> callback,
+  void OnFinishGetContentBitmap(jni_zero::JavaRef<JCallback<jstring>> callback,
                                 const std::string& path,
                                 const content::CopyFromSurfaceResult& result);
 

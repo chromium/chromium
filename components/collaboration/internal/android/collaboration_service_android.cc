@@ -147,7 +147,7 @@ void CollaborationServiceAndroid::LeaveGroup(JNIEnv* env,
   collaboration_service_->LeaveGroup(
       GroupId(group_id),
       base::BindOnce(&base::android::RunBooleanCallbackAndroid,
-                     ScopedJavaGlobalRef<jobject>(j_callback)));
+                     ScopedJavaGlobalRef<JCallback<JBoolean>>(j_callback)));
 }
 
 void CollaborationServiceAndroid::DeleteGroup(JNIEnv* env,
@@ -156,7 +156,7 @@ void CollaborationServiceAndroid::DeleteGroup(JNIEnv* env,
   collaboration_service_->DeleteGroup(
       GroupId(group_id),
       base::BindOnce(&base::android::RunBooleanCallbackAndroid,
-                     ScopedJavaGlobalRef<jobject>(j_callback)));
+                     ScopedJavaGlobalRef<JCallback<JBoolean>>(j_callback)));
 }
 
 ScopedJavaLocalRef<jobject> CollaborationServiceAndroid::GetJavaObject() {

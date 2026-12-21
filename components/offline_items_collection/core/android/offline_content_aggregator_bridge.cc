@@ -71,7 +71,7 @@ void ForwardShareInfoToJavaCallback(
           env, std::move(shareInfo)));
 }
 
-void RenameItemCallback(ScopedJavaGlobalRef<jobject> j_callback,
+void RenameItemCallback(ScopedJavaGlobalRef<JCallback<JInteger>> j_callback,
                         RenameResult result) {
   base::android::RunIntCallbackAndroid(j_callback,
                                        static_cast<int32_t>(result));
@@ -237,8 +237,9 @@ void OfflineContentAggregatorBridge::RenameItem(JNIEnv* env,
                                                 JavaRef<jstring> j_id,
                                                 JavaRef<jstring> j_name,
                                                 JavaRef<jobject> j_callback) {
-  base::OnceCallback<void(RenameResult)> callback = base::BindOnce(
-      &RenameItemCallback, ScopedJavaGlobalRef<jobject>(env, j_callback));
+  base::OnceCallback<void(RenameResult)> callback =
+      base::BindOnce(&RenameItemCallback,
+                     ScopedJavaGlobalRef<JCallback<JInteger>>(env, j_callback));
 
   provider_->RenameItem(JNI_OfflineContentAggregatorBridge_CreateContentId(
                             env, j_namespace, j_id),

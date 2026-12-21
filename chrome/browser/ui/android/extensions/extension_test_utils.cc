@@ -42,16 +42,17 @@ static void JNI_ExtensionTestUtils_LoadUnpackedExtensionAsync(
     JNIEnv* env,
     Profile* profile,
     const std::string& root_dir,
-    jni_zero::JavaRef<jobject> callback) {
+    jni_zero::JavaRef<JCallback<jstring>> callback) {
   ExtensionManagement::SetAllowUnpackedWithoutDeveloperModeForTesting(true);
   ChromeTestExtensionLoader loader(profile);
   loader.LoadUnpackedExtensionAsync(
       FilePath::FromUTF8Unsafe(root_dir),
       base::BindOnce(
-          [](jni_zero::JavaRef<jobject> callback, const Extension* extension) {
+          [](jni_zero::JavaRef<JCallback<jstring>> callback,
+             const Extension* extension) {
             base::android::RunStringCallbackAndroid(callback, extension->id());
           },
-          jni_zero::ScopedJavaGlobalRef<jobject>(callback)));
+          jni_zero::ScopedJavaGlobalRef<JCallback<jstring>>(callback)));
 }
 
 static void

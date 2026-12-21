@@ -75,8 +75,9 @@ void OnRemoveRequestsDone(const ScopedJavaGlobalRef<jobject>& j_callback_obj,
                                         j_result_codes);
 }
 
-void SavePageLaterCallback(const ScopedJavaGlobalRef<jobject>& j_callback_obj,
-                           AddRequestResult value) {
+void SavePageLaterCallback(
+    const ScopedJavaGlobalRef<JCallback<JInteger>>& j_callback_obj,
+    AddRequestResult value) {
   base::android::RunIntCallbackAndroid(j_callback_obj,
                                        static_cast<int32_t>(value));
 }
@@ -110,7 +111,7 @@ ScopedJavaLocalRef<jobjectArray> CreateJavaSavePageRequests(
 static JNI_EXPORT void JNI_RequestCoordinatorBridge_SavePageLater(
     JNIEnv* env,
     Profile* profile,
-    JavaRef<jobject> j_callback_obj,
+    JavaRef<JCallback<JInteger>> j_callback_obj,
     const std::string& url_spec,
     const std::string& namespace_str,
     const std::string& client_id_str,
@@ -140,8 +141,9 @@ static JNI_EXPORT void JNI_RequestCoordinatorBridge_SavePageLater(
   params.request_origin = origin;
 
   coordinator->SavePageLater(
-      params, base::BindOnce(&SavePageLaterCallback,
-                             ScopedJavaGlobalRef<jobject>(j_callback_obj)));
+      params,
+      base::BindOnce(&SavePageLaterCallback,
+                     ScopedJavaGlobalRef<JCallback<JInteger>>(j_callback_obj)));
 }
 
 static JNI_EXPORT void JNI_RequestCoordinatorBridge_GetRequestsInQueue(

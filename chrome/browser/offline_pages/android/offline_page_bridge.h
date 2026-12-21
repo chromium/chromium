@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/callback_jni/Callback_shared_jni.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/supports_user_data.h"
@@ -186,11 +187,11 @@ class OfflinePageBridge : public OfflinePageModel::Observer,
       const ClientId& clientId) const;
 
   void PublishInternalArchive(
-      const jni_zero::ScopedJavaGlobalRef<jobject>& j_callback_obj,
+      const jni_zero::ScopedJavaGlobalRef<JCallback<jstring>>& j_callback_obj,
       const OfflinePageItem* offline_pages);
 
   void PublishInternalArchiveOfFirstItem(
-      const jni_zero::ScopedJavaGlobalRef<jobject>& j_callback_obj,
+      const jni_zero::ScopedJavaGlobalRef<JCallback<jstring>>& j_callback_obj,
       const std::vector<OfflinePageItem>& offline_pages);
 
   jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;

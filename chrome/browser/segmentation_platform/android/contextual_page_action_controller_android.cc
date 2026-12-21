@@ -48,7 +48,7 @@ AdaptiveToolbarButtonVariant ActionLabelToAdaptiveToolbarButtonVariant(
 }
 
 void RunGetClassificationResultCallback(
-    jni_zero::JavaRef<jobject> j_callback,
+    jni_zero::JavaRef<JCallback<JInteger>> j_callback,
     const segmentation_platform::ClassificationResult& result) {
   std::string action_label =
       result.ordered_labels.empty() ? "" : result.ordered_labels[0];
@@ -64,7 +64,7 @@ static void JNI_ContextualPageActionController_ComputeContextualPageAction(
     JNIEnv* env,
     Profile* profile,
     jni_zero::JavaRef<jobject> j_input_context,
-    jni_zero::JavaRef<jobject> j_callback) {
+    jni_zero::JavaRef<JCallback<JInteger>> j_callback) {
   if (!profile) {
     RunGetClassificationResultCallback(
         j_callback, segmentation_platform::ClassificationResult(
@@ -92,8 +92,9 @@ static void JNI_ContextualPageActionController_ComputeContextualPageAction(
   segmentation_platform_service->GetClassificationResult(
       segmentation_platform::kContextualPageActionsKey, prediction_options,
       input_context,
-      base::BindOnce(&RunGetClassificationResultCallback,
-                     jni_zero::ScopedJavaGlobalRef<jobject>(j_callback)));
+      base::BindOnce(
+          &RunGetClassificationResultCallback,
+          jni_zero::ScopedJavaGlobalRef<JCallback<JInteger>>(j_callback)));
 }
 
 DEFINE_JNI(ContextualPageActionController)

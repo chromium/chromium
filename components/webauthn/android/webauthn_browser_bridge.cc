@@ -87,7 +87,7 @@ void OnPasswordCredentialSelected(jni_zero::JavaRef<jobject> jcallback,
                      env, username, password));
 }
 
-void OnNonCredentialReturn(jni_zero::JavaRef<jobject> jcallback,
+void OnNonCredentialReturn(jni_zero::JavaRef<JCallback<JInteger>> jcallback,
                            NonCredentialReturnReason return_reason) {
   base::android::RunIntCallbackAndroid(jcallback,
                                        static_cast<int32_t>(return_reason));
@@ -113,7 +113,7 @@ void WebauthnBrowserBridge::OnCredentialsDetailsListReceived(
     int32_t mediation_type,
     jni_zero::JavaRef<jobject> jcredential_callback,
     jni_zero::JavaRef<jobject> jhybrid_callback,
-    jni_zero::JavaRef<jobject> jnon_credential_callback) const {
+    jni_zero::JavaRef<JCallback<JInteger>> jnon_credential_callback) const {
   auto* client = WebAuthnClientAndroid::GetClient();
   // A null client indicates the embedder does not support Conditional UI.
   // Also, crash reports suggest that there can be null WebContents at this
@@ -150,8 +150,8 @@ void WebauthnBrowserBridge::OnCredentialsDetailsListReceived(
 
   base::RepeatingCallback<void(NonCredentialReturnReason)>
       non_credential_callback = base::BindRepeating(
-          &OnNonCredentialReturn,
-          ScopedJavaGlobalRef<jobject>(env, jnon_credential_callback));
+          &OnNonCredentialReturn, ScopedJavaGlobalRef<JCallback<JInteger>>(
+                                      env, jnon_credential_callback));
 
   client->OnWebAuthnRequestPending(
       render_frame_host, std::move(credentials),

@@ -15,7 +15,8 @@ namespace {
 
 struct TestState {
   std::unique_ptr<AutoPictureInPictureTabModelObserverHelper> helper;
-  jni_zero::ScopedJavaGlobalRef<jobject> on_activated_changed_callback;
+  jni_zero::ScopedJavaGlobalRef<JCallback<JBoolean>>
+      on_activated_changed_callback;
 };
 
 TestState* g_test_state = nullptr;
@@ -39,7 +40,7 @@ namespace picture_in_picture {
 static void JNI_AutoPiPTabModelObserverHelperTestUtils_Initialize(
     JNIEnv* env,
     content::WebContents* web_contents,
-    jni_zero::JavaRef<jobject> j_callback) {
+    jni_zero::JavaRef<JCallback<JBoolean>> j_callback) {
   // Ensure no previous test state is leaking.
   CHECK(!g_test_state);
 

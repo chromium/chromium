@@ -32,7 +32,7 @@ void OnGotInnerText(
 static void JNI_InnerTextBridge_GetInnerText(
     JNIEnv* env,
     JavaRef<jobject> jrender_frame_host,
-    JavaRef<jobject> jcallback) {
+    JavaRef<JCallback<jstring>> jcallback) {
   CHECK(jcallback);
   auto* render_frame_host =
       content::RenderFrameHost::FromJavaRenderFrameHost(jrender_frame_host);
@@ -42,9 +42,9 @@ static void JNI_InnerTextBridge_GetInnerText(
     return;
   }
 
-  auto callback =
-      base::BindOnce(&base::android::RunOptionalStringCallbackAndroid,
-                     jni_zero::ScopedJavaGlobalRef<jobject>(jcallback));
+  auto callback = base::BindOnce(
+      &base::android::RunOptionalStringCallbackAndroid,
+      jni_zero::ScopedJavaGlobalRef<JCallback<jstring>>(jcallback));
 
   content_extraction::GetInnerText(
       *render_frame_host, std::nullopt,

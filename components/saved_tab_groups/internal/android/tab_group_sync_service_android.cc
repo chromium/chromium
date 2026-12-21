@@ -181,13 +181,13 @@ void TabGroupSyncServiceAndroid::MakeTabGroupShared(
   TabGroupSyncService::TabGroupSharingCallback native_sharing_callback;
   if (j_callback) {
     native_sharing_callback = base::BindOnce(
-        [](jni_zero::JavaRef<jobject> j_callback,
+        [](jni_zero::JavaRef<JCallback<JBoolean>> j_callback,
            TabGroupSyncService::TabGroupSharingResult result) {
           bool success =
               (result == TabGroupSyncService::TabGroupSharingResult::kSuccess);
           base::android::RunBooleanCallbackAndroid(j_callback, success);
         },
-        ScopedJavaGlobalRef<jobject>(j_callback));
+        ScopedJavaGlobalRef<JCallback<JBoolean>>(j_callback));
   }
 
   tab_group_sync_service_->MakeTabGroupShared(
@@ -202,11 +202,11 @@ void TabGroupSyncServiceAndroid::AboutToUnShareTabGroup(
       TabGroupSyncConversionsBridge::FromJavaTabGroupId(env, j_group_id);
   tab_group_sync_service_->AboutToUnShareTabGroup(
       tab_group_id, base::BindOnce(
-                        [](jni_zero::JavaRef<jobject> j_callback) {
+                        [](jni_zero::JavaRef<JCallback<JBoolean>> j_callback) {
                           base::android::RunBooleanCallbackAndroid(j_callback,
                                                                    true);
                         },
-                        ScopedJavaGlobalRef<jobject>(j_callback)));
+                        ScopedJavaGlobalRef<JCallback<JBoolean>>(j_callback)));
 }
 
 void TabGroupSyncServiceAndroid::OnTabGroupUnShareComplete(

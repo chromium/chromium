@@ -1143,11 +1143,11 @@ void RenderWidgetHostViewAndroid::WriteContentBitmapToDiskAsync(
     jni_zero::JavaRef<jstring> jpath,
     jni_zero::JavaRef<jobject> jcallback) {
   base::OnceCallback<void(const content::CopyFromSurfaceResult&)>
-      result_callback =
-          base::BindOnce(&RenderWidgetHostViewAndroid::OnFinishGetContentBitmap,
-                         weak_ptr_factory_.GetWeakPtr(),
-                         jni_zero::ScopedJavaGlobalRef<jobject>(env, jcallback),
-                         base::android::ConvertJavaStringToUTF8(env, jpath));
+      result_callback = base::BindOnce(
+          &RenderWidgetHostViewAndroid::OnFinishGetContentBitmap,
+          weak_ptr_factory_.GetWeakPtr(),
+          jni_zero::ScopedJavaGlobalRef<JCallback<jstring>>(env, jcallback),
+          base::android::ConvertJavaStringToUTF8(env, jpath));
 
   CopyFromSurface(gfx::Rect(), gfx::Size(width, height), base::TimeDelta(),
                   std::move(result_callback));
@@ -2597,7 +2597,7 @@ void RenderWidgetHostViewAndroid::OnDidUpdateVisualPropertiesComplete(
 }
 
 void RenderWidgetHostViewAndroid::OnFinishGetContentBitmap(
-    jni_zero::JavaRef<jobject> callback,
+    jni_zero::JavaRef<JCallback<jstring>> callback,
     const std::string& path,
     const content::CopyFromSurfaceResult& result) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
@@ -2606,8 +2606,9 @@ void RenderWidgetHostViewAndroid::OnFinishGetContentBitmap(
         {base::MayBlock(), base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN});
     task_runner->PostTaskAndReplyWithResult(
         FROM_HERE, base::BindOnce(&CompressAndSaveBitmap, path, result->bitmap),
-        base::BindOnce(&base::android::RunStringCallbackAndroid,
-                       jni_zero::ScopedJavaGlobalRef<jobject>(env, callback)));
+        base::BindOnce(
+            &base::android::RunStringCallbackAndroid,
+            jni_zero::ScopedJavaGlobalRef<JCallback<jstring>>(env, callback)));
     return;
   }
   // If readback failed, call empty callback

@@ -124,8 +124,9 @@ void OnGetAllRequestsDone(
   base::android::RunObjectCallbackAndroid(j_callback_obj, j_result_obj);
 }
 
-void OnRemoveRequestsDone(const ScopedJavaGlobalRef<jobject>& j_callback_obj,
-                          const MultipleItemStatuses& removed_request_results) {
+void OnRemoveRequestsDone(
+    const ScopedJavaGlobalRef<JCallback<JInteger>>& j_callback_obj,
+    const MultipleItemStatuses& removed_request_results) {
   base::android::RunIntCallbackAndroid(
       j_callback_obj, static_cast<int32_t>(removed_request_results.size()));
 }
@@ -302,9 +303,9 @@ void OfflinePageEvaluationBridge::GetAllPages(JNIEnv* env,
 bool OfflinePageEvaluationBridge::PushRequestProcessing(
     JNIEnv* env,
     JavaRef<jobject> j_callback_obj) {
-  ScopedJavaGlobalRef<jobject> j_callback_ref(j_callback_obj);
+  ScopedJavaGlobalRef<JCallback<JBoolean>> j_callback_ref(j_callback_obj);
   CHECK(request_coordinator_, base::NotFatalUntil::M161);
-  base::android::RunBooleanCallbackAndroid(j_callback_obj, false);
+  base::android::RunBooleanCallbackAndroid(j_callback_ref, false);
 
   return request_coordinator_->StartImmediateProcessing(base::BindRepeating(
       &base::android::RunBooleanCallbackAndroid, j_callback_ref));
@@ -336,7 +337,7 @@ void OfflinePageEvaluationBridge::GetRequestsInQueue(
 void OfflinePageEvaluationBridge::RemoveRequestsFromQueue(
     const std::vector<int64_t>& request_ids,
     JavaRef<jobject> j_callback_obj) {
-  ScopedJavaGlobalRef<jobject> j_callback_ref(j_callback_obj);
+  ScopedJavaGlobalRef<JCallback<JInteger>> j_callback_ref(j_callback_obj);
   request_coordinator_->RemoveRequests(
       request_ids, base::BindOnce(&OnRemoveRequestsDone, j_callback_ref));
 }

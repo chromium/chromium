@@ -19,13 +19,13 @@
 // static
 static void JNI_NotificationSchedulerTask_OnStartTask(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_callback) {
+    jni_zero::JavaRef<JCallback<JBoolean>> j_callback) {
   ProfileKey* profile_key = ::android::GetLastUsedRegularProfileKey();
   auto* service = NotificationScheduleServiceFactory::GetForKey(profile_key);
   auto* handler = service->GetBackgroundTaskSchedulerHandler();
-  auto callback =
-      base::BindOnce(&base::android::RunBooleanCallbackAndroid,
-                     jni_zero::ScopedJavaGlobalRef<jobject>(j_callback));
+  auto callback = base::BindOnce(
+      &base::android::RunBooleanCallbackAndroid,
+      jni_zero::ScopedJavaGlobalRef<JCallback<JBoolean>>(j_callback));
   handler->OnStartTask(std::move(callback));
 }
 

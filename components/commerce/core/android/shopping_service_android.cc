@@ -316,8 +316,9 @@ void ShoppingServiceAndroid::Subscribe(int32_t j_type,
       std::make_unique<std::vector<CommerceSubscription>>();
   subs->push_back(std::move(sub));
 
-  auto callback = base::BindOnce(&RunBooleanCallbackAndroid,
-                                 ScopedJavaGlobalRef<jobject>(j_callback));
+  auto callback =
+      base::BindOnce(&RunBooleanCallbackAndroid,
+                     ScopedJavaGlobalRef<JCallback<JBoolean>>(j_callback));
 
   shopping_service_->Subscribe(std::move(subs), std::move(callback));
 }
@@ -336,8 +337,9 @@ void ShoppingServiceAndroid::Unsubscribe(int32_t j_type,
       std::make_unique<std::vector<CommerceSubscription>>();
   subs->push_back(std::move(sub));
 
-  auto callback = base::BindOnce(&RunBooleanCallbackAndroid,
-                                 ScopedJavaGlobalRef<jobject>(j_callback));
+  auto callback =
+      base::BindOnce(&RunBooleanCallbackAndroid,
+                     ScopedJavaGlobalRef<JCallback<JBoolean>>(j_callback));
 
   shopping_service_->Unsubscribe(std::move(subs), std::move(callback));
 }
@@ -356,10 +358,11 @@ void ShoppingServiceAndroid::IsSubscribed(int32_t j_type,
   shopping_service_->IsSubscribed(
       std::move(sub),
       base::BindOnce(
-          [](const ScopedJavaGlobalRef<jobject>& callback, bool is_tracked) {
+          [](const ScopedJavaGlobalRef<JCallback<JBoolean>>& callback,
+             bool is_tracked) {
             base::android::RunBooleanCallbackAndroid(callback, is_tracked);
           },
-          ScopedJavaGlobalRef<jobject>(j_callback)));
+          ScopedJavaGlobalRef<JCallback<JBoolean>>(j_callback)));
 }
 
 bool ShoppingServiceAndroid::IsSubscribedFromCache(int32_t j_type,

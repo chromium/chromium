@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <cstdint>
+
 #include "base/android/callback_android.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "content/public/browser/web_contents.h"
@@ -19,14 +21,14 @@ namespace optimization_guide::android {
 static void JNI_PageContentProtoProviderBridge_GetAiPageContent(
     JNIEnv* env,
     content::WebContents* web_contents,
-    JavaRef<jobject> j_callback) {
+    JavaRef<JCallback<JArray<int8_t>>> j_callback) {
   blink::mojom::AIPageContentOptionsPtr extraction_options =
       optimization_guide::DefaultAIPageContentOptions(
           /* on_critical_path =*/true);
   optimization_guide::GetAIPageContent(
       web_contents, std::move(extraction_options),
       base::BindOnce(
-          [](JavaRef<jobject> j_callback,
+          [](JavaRef<JCallback<JArray<int8_t>>> j_callback,
              optimization_guide::AIPageContentResultOrError result) -> void {
             if (!result.has_value()) {
               base::android::RunByteArrayCallbackAndroid(
@@ -43,7 +45,7 @@ static void JNI_PageContentProtoProviderBridge_GetAiPageContent(
             base::android::RunByteArrayCallbackAndroid(j_callback,
                                                        serialized_data_vector);
           },
-          ScopedJavaGlobalRef<jobject>(j_callback)));
+          ScopedJavaGlobalRef<JCallback<JArray<int8_t>>>(j_callback)));
 }
 
 }  // namespace optimization_guide::android

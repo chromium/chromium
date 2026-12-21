@@ -33,8 +33,8 @@ static bool JNI_BackgroundSchedulerBridge_StartScheduledProcessing(
     const bool j_power_connected,
     const int32_t j_battery_percentage,
     const int32_t j_net_connection_type,
-    JavaRef<jobject> j_callback_obj) {
-  ScopedJavaGlobalRef<jobject> j_callback_ref;
+    JavaRef<JCallback<JBoolean>> j_callback_obj) {
+  ScopedJavaGlobalRef<JCallback<JBoolean>> j_callback_ref;
   j_callback_ref.Reset(env, j_callback_obj);
 
   Profile* profile = ProfileManager::GetLastUsedProfile();

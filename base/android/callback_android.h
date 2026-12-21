@@ -7,6 +7,7 @@
 
 #include <concepts>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -52,56 +53,57 @@ BASE_EXPORT void RunObjectCallbackAndroid2(jni_zero::JavaRef<jobject> callback,
                                            jni_zero::JavaRef<jobject> arg1,
                                            jni_zero::JavaRef<jobject> arg2);
 
-BASE_EXPORT void RunBooleanCallbackAndroid(jni_zero::JavaRef<jobject> callback,
-                                           bool arg);
+BASE_EXPORT void RunBooleanCallbackAndroid(
+    jni_zero::JavaRef<JCallback<JBoolean>> callback,
+    bool arg);
 
-BASE_EXPORT void RunIntCallbackAndroid(jni_zero::JavaRef<jobject> callback,
-                                       int32_t arg);
+BASE_EXPORT void RunIntCallbackAndroid(
+    jni_zero::JavaRef<JCallback<JInteger>> callback,
+    int32_t arg);
 
-BASE_EXPORT void RunLongCallbackAndroid(jni_zero::JavaRef<jobject> callback,
-                                        int64_t arg);
+BASE_EXPORT void RunLongCallbackAndroid(
+    jni_zero::JavaRef<JCallback<JLong>> callback,
+    int64_t arg);
 
-BASE_EXPORT void RunTimeCallbackAndroid(jni_zero::JavaRef<jobject> callback,
-                                        base::Time time);
+BASE_EXPORT void RunTimeCallbackAndroid(
+    jni_zero::JavaRef<JCallback<JLong>> callback,
+    base::Time time);
 
-BASE_EXPORT void RunStringCallbackAndroid(jni_zero::JavaRef<jobject> callback,
-                                          const std::string& arg);
+BASE_EXPORT void RunStringCallbackAndroid(
+    jni_zero::JavaRef<JCallback<jstring>> callback,
+    const std::string& arg);
 
 BASE_EXPORT void RunOptionalStringCallbackAndroid(
-    jni_zero::JavaRef<jobject> callback,
+    jni_zero::JavaRef<JCallback<jstring>> callback,
     base::optional_ref<const std::string> optional_string_arg);
 
 BASE_EXPORT void RunByteArrayCallbackAndroid(
-    jni_zero::JavaRef<jobject> callback,
+    jni_zero::JavaRef<JCallback<JArray<int8_t>>> callback,
     const std::vector<uint8_t>& arg);
 
-BASE_EXPORT jni_zero::ScopedJavaLocalRef<jobject> ToJniCallback(
+BASE_EXPORT jni_zero::ScopedJavaLocalRef<JJniOnceRunnable> ToJniCallback(
     JNIEnv* env,
     base::OnceClosure&& callback);
-BASE_EXPORT jni_zero::ScopedJavaLocalRef<jobject> ToJniCallback(
+BASE_EXPORT jni_zero::ScopedJavaLocalRef<JJniRepeatingRunnable> ToJniCallback(
     JNIEnv* env,
     const base::RepeatingClosure& callback);
-BASE_EXPORT jni_zero::ScopedJavaLocalRef<jobject> ToJniCallback(
+BASE_EXPORT jni_zero::ScopedJavaLocalRef<JJniRepeatingRunnable> ToJniCallback(
     JNIEnv* env,
     base::RepeatingClosure&& callback);
-BASE_EXPORT jni_zero::ScopedJavaLocalRef<jobject> ToJniCallback(
-    JNIEnv* env,
-    JniOnceWrappedCallbackType&& callback);
-BASE_EXPORT jni_zero::ScopedJavaLocalRef<jobject> ToJniCallback(
-    JNIEnv* env,
-    JniRepeatingWrappedCallbackType&& callback);
-BASE_EXPORT jni_zero::ScopedJavaLocalRef<jobject> ToJniCallback(
-    JNIEnv* env,
-    const JniRepeatingWrappedCallbackType& callback);
-BASE_EXPORT jni_zero::ScopedJavaLocalRef<jobject> ToJniCallback(
-    JNIEnv* env,
-    JniOnceWrappedCallback2Type&& callback);
-BASE_EXPORT jni_zero::ScopedJavaLocalRef<jobject> ToJniCallback(
-    JNIEnv* env,
-    JniRepeatingWrappedCallback2Type&& callback);
-BASE_EXPORT jni_zero::ScopedJavaLocalRef<jobject> ToJniCallback(
-    JNIEnv* env,
-    const JniRepeatingWrappedCallback2Type& callback);
+BASE_EXPORT jni_zero::ScopedJavaLocalRef<JJniOnceCallback<jobject>>
+ToJniCallback(JNIEnv* env, JniOnceWrappedCallbackType&& callback);
+BASE_EXPORT jni_zero::ScopedJavaLocalRef<JJniRepeatingCallback<jobject>>
+ToJniCallback(JNIEnv* env, JniRepeatingWrappedCallbackType&& callback);
+BASE_EXPORT jni_zero::ScopedJavaLocalRef<JJniRepeatingCallback<jobject>>
+ToJniCallback(JNIEnv* env, const JniRepeatingWrappedCallbackType& callback);
+BASE_EXPORT jni_zero::ScopedJavaLocalRef<JJniOnceCallback2<jobject, jobject>>
+ToJniCallback(JNIEnv* env, JniOnceWrappedCallback2Type&& callback);
+BASE_EXPORT
+jni_zero::ScopedJavaLocalRef<JJniRepeatingCallback2<jobject, jobject>>
+ToJniCallback(JNIEnv* env, JniRepeatingWrappedCallback2Type&& callback);
+BASE_EXPORT
+jni_zero::ScopedJavaLocalRef<JJniRepeatingCallback2<jobject, jobject>>
+ToJniCallback(JNIEnv* env, const JniRepeatingWrappedCallback2Type& callback);
 
 namespace internal {
 

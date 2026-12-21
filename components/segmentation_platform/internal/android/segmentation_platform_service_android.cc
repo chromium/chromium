@@ -160,7 +160,7 @@ void SegmentationPlatformServiceAndroid::CollectTrainingData(
       segmentation_platform::TrainingRequestId::FromUnsafeValue(j_request_id),
       j_ukm_source_id, std::move(training_labels),
       base::BindOnce(&base::android::RunBooleanCallbackAndroid,
-                     ScopedJavaGlobalRef<jobject>(j_callback)));
+                     ScopedJavaGlobalRef<JCallback<JBoolean>>(j_callback)));
 }
 
 ScopedJavaLocalRef<jobject>

@@ -13,6 +13,7 @@
 #include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "media/base/android/media_jni_headers/MediaDrmStorageBridge_shared_jni.h"
 #include "media/base/media_drm_storage.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/origin.h"
@@ -63,8 +64,7 @@ class MediaDrmStorageBridge {
   void OnSaveInfo(JNIEnv* env,
                   // PersistentInfo
                   jni_zero::JavaRef<jobject> j_persist_info,
-                  // Callback<Boolean>
-                  jni_zero::JavaRef<jobject> j_callback);
+                  jni_zero::JavaRef<JCallback<JBoolean>> j_callback);
 
   // Called by the java object to remove persistent session data.
   void OnClearInfo(JNIEnv* env,
@@ -73,8 +73,9 @@ class MediaDrmStorageBridge {
                    jni_zero::JavaRef<jobject> j_callback);
 
  private:
-  void RunAndroidBoolCallback(jni_zero::ScopedJavaGlobalRef<jobject> j_callback,
-                              bool success);
+  void RunAndroidBoolCallback(
+      jni_zero::ScopedJavaGlobalRef<JCallback<JBoolean>> j_callback,
+      bool success);
   void OnInitialized(InitCB init_cb,
                      bool success,
                      const MediaDrmStorage::MediaDrmOriginId& origin_id);

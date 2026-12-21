@@ -103,8 +103,9 @@ void SavePageCallback(const ScopedJavaGlobalRef<jobject>& j_callback_obj,
       env, j_callback_obj, static_cast<int>(result), url.spec(), offline_id);
 }
 
-void DeletePageCallback(const ScopedJavaGlobalRef<jobject>& j_callback_obj,
-                        OfflinePageModel::DeletePageResult result) {
+void DeletePageCallback(
+    const ScopedJavaGlobalRef<JCallback<JInteger>>& j_callback_obj,
+    OfflinePageModel::DeletePageResult result) {
   base::android::RunIntCallbackAndroid(j_callback_obj,
                                        static_cast<int32_t>(result));
 }
@@ -196,7 +197,7 @@ void ValidateFileCallback(
 }
 
 void PublishPageDone(
-    const ScopedJavaGlobalRef<jobject>& j_published_callback_obj,
+    const ScopedJavaGlobalRef<JCallback<jstring>>& j_published_callback_obj,
     const base::FilePath& file_path,
     SavePageResult result) {
   base::FilePath file_path_or_empty;
@@ -365,8 +366,9 @@ void OfflinePageBridge::DeletePagesByClientId(
   PageCriteria criteria;
   criteria.client_ids = getClientIds(namespaces, ids);
   offline_page_model_->DeletePagesWithCriteria(
-      criteria, base::BindOnce(&DeletePageCallback,
-                               ScopedJavaGlobalRef<jobject>(j_callback_obj)));
+      criteria,
+      base::BindOnce(&DeletePageCallback,
+                     ScopedJavaGlobalRef<JCallback<JInteger>>(j_callback_obj)));
 }
 
 void OfflinePageBridge::DeletePagesByClientIdAndOrigin(
@@ -378,8 +380,9 @@ void OfflinePageBridge::DeletePagesByClientIdAndOrigin(
   criteria.client_ids = getClientIds(namespaces, ids);
   criteria.request_origin = origin;
   offline_page_model_->DeletePagesWithCriteria(
-      criteria, base::BindOnce(&DeletePageCallback,
-                               ScopedJavaGlobalRef<jobject>(j_callback_obj)));
+      criteria,
+      base::BindOnce(&DeletePageCallback,
+                     ScopedJavaGlobalRef<JCallback<JInteger>>(j_callback_obj)));
 }
 
 void OfflinePageBridge::DeletePagesByOfflineId(
@@ -388,8 +391,9 @@ void OfflinePageBridge::DeletePagesByOfflineId(
   PageCriteria criteria;
   criteria.offline_ids = std::move(offline_ids);
   offline_page_model_->DeletePagesWithCriteria(
-      criteria, base::BindOnce(&DeletePageCallback,
-                               ScopedJavaGlobalRef<jobject>(j_callback_obj)));
+      criteria,
+      base::BindOnce(&DeletePageCallback,
+                     ScopedJavaGlobalRef<JCallback<JInteger>>(j_callback_obj)));
 }
 
 void OfflinePageBridge::GetPagesByClientId(
@@ -480,10 +484,10 @@ void OfflinePageBridge::PublishInternalPageByOfflineId(
   CHECK(offline_page_model, base::NotFatalUntil::M161);
 
   offline_page_model->GetPageByOfflineId(
-      j_offline_id,
-      base::BindOnce(&OfflinePageBridge::PublishInternalArchive,
-                     weak_ptr_factory_.GetWeakPtr(),
-                     ScopedJavaGlobalRef<jobject>(j_published_callback)));
+      j_offline_id, base::BindOnce(&OfflinePageBridge::PublishInternalArchive,
+                                   weak_ptr_factory_.GetWeakPtr(),
+                                   ScopedJavaGlobalRef<JCallback<jstring>>(
+                                       j_published_callback)));
 }
 
 void OfflinePageBridge::PublishInternalPageByGuid(
@@ -498,13 +502,14 @@ void OfflinePageBridge::PublishInternalPageByGuid(
   criteria.maximum_matches = 1;
   offline_page_model->GetPagesWithCriteria(
       criteria,
-      base::BindOnce(&OfflinePageBridge::PublishInternalArchiveOfFirstItem,
-                     weak_ptr_factory_.GetWeakPtr(),
-                     ScopedJavaGlobalRef<jobject>(j_published_callback)));
+      base::BindOnce(
+          &OfflinePageBridge::PublishInternalArchiveOfFirstItem,
+          weak_ptr_factory_.GetWeakPtr(),
+          ScopedJavaGlobalRef<JCallback<jstring>>(j_published_callback)));
 }
 
 void OfflinePageBridge::PublishInternalArchiveOfFirstItem(
-    const ScopedJavaGlobalRef<jobject>& j_callback_obj,
+    const ScopedJavaGlobalRef<JCallback<jstring>>& j_callback_obj,
     const std::vector<OfflinePageItem>& offline_pages) {
   // Should only ever be called with 0 or 1 page.
   CHECK_GE(1UL, offline_pages.size(), base::NotFatalUntil::M161);
@@ -516,7 +521,7 @@ void OfflinePageBridge::PublishInternalArchiveOfFirstItem(
 }
 
 void OfflinePageBridge::PublishInternalArchive(
-    const ScopedJavaGlobalRef<jobject>& j_callback_obj,
+    const ScopedJavaGlobalRef<JCallback<jstring>>& j_callback_obj,
     const OfflinePageItem* offline_page) {
   if (!offline_page) {
     PublishPageDone(j_callback_obj, base::FilePath(),
