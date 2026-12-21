@@ -96,7 +96,7 @@ public class RequestCoordinatorBridge {
     /**
      * Removes SavePageRequests from the request queue.
      *
-     * <p>The callback will be called with {@code null} in the case that the queue is unavailable.
+     * <p>The callback will be called with an empty list in the case that the queue is unavailable.
      * This can happen in incognito, for example.
      *
      * @param requestIdList The IDs of the requests to remove.

@@ -180,9 +180,10 @@ static JNI_EXPORT void JNI_RequestCoordinatorBridge_RemoveRequestsFromQueue(
       offline_pages::RequestCoordinatorFactory::GetForBrowserContext(profile);
 
   if (!coordinator) {
-    // Callback with null to signal that results are unavailable.
-    const JavaRef<jobject> empty_result(nullptr);
-    base::android::RunObjectCallbackAndroid(j_callback_obj, empty_result);
+    // RequestsRemovedCallback does not implement org.chromium.base.Callback and
+    // wraps a non-null Callback<List<RequestRemovedResult>>, so report an empty
+    // result through onResult() instead of RunObjectCallbackAndroid().
+    OnRemoveRequestsDone(j_callback_ref, {});
     return;
   }
 
