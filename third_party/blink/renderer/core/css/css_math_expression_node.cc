@@ -2780,7 +2780,7 @@ bool CSSMathExpressionOperation::InvolvesLayout() const {
 }
 
 static bool AnyOperandHasComparisons(
-    CSSMathExpressionOperation::Operands& operands) {
+    const CSSMathExpressionOperation::Operands& operands) {
   for (const CSSMathExpressionNode* operand : operands) {
     if (operand->HasComparisons()) {
       return true;
@@ -2790,7 +2790,7 @@ static bool AnyOperandHasComparisons(
 }
 
 static bool AnyOperandHasAnchorFunctions(
-    CSSMathExpressionOperation::Operands& operands) {
+    const CSSMathExpressionOperation::Operands& operands) {
   for (const CSSMathExpressionNode* operand : operands) {
     if (operand->HasAnchorFunctions()) {
       return true;
@@ -2800,7 +2800,7 @@ static bool AnyOperandHasAnchorFunctions(
 }
 
 static bool AnyOperandHasRandom(
-    CSSMathExpressionOperation::Operands& operands) {
+    const CSSMathExpressionOperation::Operands& operands) {
   for (const CSSMathExpressionNode* operand : operands) {
     if (operand->HasRandomFunctions()) {
       return true;
@@ -2810,7 +2810,7 @@ static bool AnyOperandHasRandom(
 }
 
 static bool AnyOperandHasUnresolvablePercentages(
-    CSSMathExpressionOperation::Operands& operands) {
+    const CSSMathExpressionOperation::Operands& operands) {
   for (const CSSMathExpressionNode* operand : operands) {
     if (operand->HasUnresolvablePercentages()) {
       return true;
@@ -2820,7 +2820,7 @@ static bool AnyOperandHasUnresolvablePercentages(
 }
 
 static bool AnyOperandNeedsTreeScopePopulation(
-    CSSMathExpressionOperation::Operands& operands) {
+    const CSSMathExpressionOperation::Operands& operands) {
   for (const CSSMathExpressionNode* operand : operands) {
     if (!operand->IsScopedValue()) {
       return true;
