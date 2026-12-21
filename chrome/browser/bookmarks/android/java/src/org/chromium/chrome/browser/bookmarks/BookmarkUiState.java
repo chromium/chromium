@@ -14,6 +14,7 @@ import androidx.annotation.IntDef;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.bookmarks.BookmarkId;
+import org.chromium.components.bookmarks.BookmarkItem;
 import org.chromium.components.embedder_support.util.UrlConstants;
 
 import java.lang.annotation.ElementType;
@@ -92,7 +93,11 @@ public class BookmarkUiState {
 
         BookmarkId defaultFolder = bookmarkModel.getDefaultFolderViewLocation();
         assumeNonNull(defaultFolder);
-        return createFolderState(defaultFolder, bookmarkModel);
+        return new BookmarkUiState(
+                BookmarkUiMode.FOLDER,
+                createFolderUrl(defaultFolder).toString(),
+                defaultFolder,
+                /* queryString= */ null);
     }
 
     public static Uri createFolderUrl(BookmarkId folderId) {
@@ -137,7 +142,9 @@ public class BookmarkUiState {
         if (mUiMode == BookmarkUiMode.INVALID) return false;
 
         if (mUiMode == BookmarkUiMode.FOLDER) {
-            return mFolder != null && bookmarkModel.doesBookmarkExist(mFolder);
+            if (mFolder == null || !bookmarkModel.doesBookmarkExist(mFolder)) return false;
+            BookmarkItem item = bookmarkModel.getBookmarkById(mFolder);
+            return item != null && item.isFolder();
         }
 
         return true;

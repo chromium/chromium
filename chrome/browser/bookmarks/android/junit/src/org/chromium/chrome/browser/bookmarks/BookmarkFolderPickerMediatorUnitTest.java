@@ -270,6 +270,8 @@ public class BookmarkFolderPickerMediatorUnitTest {
         TrackerFactory.setTrackerForTests(mTracker);
 
         // Setup BookmarkModel.
+        doReturn(true).when(mBookmarkModel).isBookmarkModelLoaded();
+        doReturn(true).when(mBookmarkModel).isEditBookmarksEnabled();
         doReturn(mProfile).when(mBookmarkModel).getProfile();
         doReturn(mProfile).when(mProfile).getOriginalProfile();
         doReturn(false).when(mBookmarkModel).areAccountBookmarkFoldersActive();

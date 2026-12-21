@@ -9,6 +9,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 
 import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalNativeBookmarksUrl;
@@ -25,8 +26,10 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.components.bookmarks.BookmarkId;
+import org.chromium.components.bookmarks.BookmarkItem;
 import org.chromium.components.bookmarks.BookmarkType;
 import org.chromium.components.embedder_support.util.UrlConstants;
+import org.chromium.url.JUnitTestGURLs;
 
 /** Unit tests for {@link BookmarkUiState} */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -40,8 +43,26 @@ public class BookmarkUiStateTest {
     @Before
     public void before() {
         doReturn(true).when(mBookmarkModel).doesBookmarkExist(any());
+        doAnswer(invocation -> makeItem(invocation.getArgument(0), /* isFolder= */ true))
+                .when(mBookmarkModel)
+                .getBookmarkById(any());
         mRoot = new BookmarkId(0, BookmarkType.NORMAL);
         doReturn(mRoot).when(mBookmarkModel).getDefaultFolderViewLocation();
+    }
+
+    private BookmarkItem makeItem(BookmarkId id, boolean isFolder) {
+        return new BookmarkItem(
+                id,
+                isFolder ? "Folder" : "Webpage",
+                isFolder ? null : JUnitTestGURLs.EXAMPLE_URL,
+                isFolder,
+                mRoot,
+                /* isEditable= */ true,
+                /* isManaged= */ false,
+                /* dateAdded= */ 0,
+                /* read= */ false,
+                /* dateLastOpened= */ 0,
+                /* isAccountBookmark= */ false);
     }
 
     @Test
@@ -130,5 +151,26 @@ public class BookmarkUiStateTest {
         assertTrue(folderState.isValid(mBookmarkModel));
         doReturn(false).when(mBookmarkModel).doesBookmarkExist(any());
         assertFalse(folderState.isValid(mBookmarkModel));
+    }
+
+    @Test
+    public void testNonFolderUrl_fallsBackToDefaultFolder() {
+        BookmarkId readingListUrlId = new BookmarkId(/* id= */ 1, BookmarkType.READING_LIST);
+        doReturn(makeItem(readingListUrlId, /* isFolder= */ false))
+                .when(mBookmarkModel)
+                .getBookmarkById(readingListUrlId);
+
+        BookmarkUiState state =
+                BookmarkUiState.createStateFromUrl(
+                        BookmarkUiState.createFolderUrl(readingListUrlId), mBookmarkModel);
+        assertEquals(mRoot, state.getFolder());
+
+        // Invalid default folder must fall back without recursing.
+        doReturn(/* toBeReturned= */ null).when(mBookmarkModel).getBookmarkById(mRoot);
+        BookmarkUiState fallbackState =
+                BookmarkUiState.createStateFromUrl(
+                        BookmarkUiState.createFolderUrl(readingListUrlId), mBookmarkModel);
+        assertEquals(mRoot, fallbackState.getFolder());
+        assertFalse(fallbackState.isValid(mBookmarkModel));
     }
 }

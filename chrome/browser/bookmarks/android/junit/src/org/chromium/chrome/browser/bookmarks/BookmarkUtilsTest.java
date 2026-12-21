@@ -1028,6 +1028,68 @@ public class BookmarkUtilsTest {
     }
 
     @Test
+    public void testCanAddToParent_enforcesFolderTypePolicyAndLoaded() {
+        BookmarkId mobileId = mBookmarkModel.getMobileFolderId();
+        BookmarkId normalUrl =
+                mBookmarkModel.addBookmark(
+                        mobileId, /* index= */ 0, "url", JUnitTestGURLs.EXAMPLE_URL);
+        BookmarkId readingListUrl =
+                mBookmarkModel.addToReadingList(
+                        mBookmarkModel.getLocalOrSyncableReadingListFolder(),
+                        "rl",
+                        JUnitTestGURLs.EXAMPLE_URL);
+        for (BookmarkId invalid : new BookmarkId[] {null, normalUrl, readingListUrl}) {
+            assertFalse(BookmarkUtils.canAddBookmarkToParent(mBookmarkModel, invalid));
+            assertFalse(BookmarkUtils.canAddFolderToParent(mBookmarkModel, invalid));
+        }
+
+        assertTrue(
+                BookmarkUtils.canAddBookmarkToParent(
+                        mBookmarkModel, mBookmarkModel.getLocalOrSyncableReadingListFolder()));
+        assertTrue(
+                BookmarkUtils.canAddFolderToParent(
+                        mBookmarkModel, mBookmarkModel.getOtherFolderId()));
+
+        mBookmarkModel.setEditBookmarksEnabled(/* enabled= */ false);
+        assertFalse(BookmarkUtils.canAddFolderToParent(mBookmarkModel, mobileId));
+
+        // Stub a non-null, non-managed folder on mMockBookmarkModel so PARTNER-type and unloaded
+        // checks cannot pass vacuously via null parentItem or disabled edit policy.
+        BookmarkId partnerSubfolder = new BookmarkId(/* id= */ 99, BookmarkType.PARTNER);
+        BookmarkItem mobileFolderItem = mBookmarkModel.getBookmarkById(mobileId);
+        doReturn(true).when(mMockBookmarkModel).isEditBookmarksEnabled();
+        doReturn(true).when(mMockBookmarkModel).isBookmarkModelLoaded();
+        doReturn(mobileFolderItem).when(mMockBookmarkModel).getBookmarkById(partnerSubfolder);
+        assertFalse(BookmarkUtils.canAddBookmarkToParent(mMockBookmarkModel, partnerSubfolder));
+        assertFalse(BookmarkUtils.canAddFolderToParent(mMockBookmarkModel, partnerSubfolder));
+
+        doReturn(false).when(mMockBookmarkModel).isBookmarkModelLoaded();
+        doReturn(mobileFolderItem).when(mMockBookmarkModel).getBookmarkById(mobileId);
+        assertFalse(BookmarkUtils.canAddFolderToParent(mMockBookmarkModel, mobileId));
+        verify(mMockBookmarkModel, never()).getBookmarkById(mobileId);
+    }
+
+    @Test
+    public void testAddTabsToBookmarksFolder_nullFolderReturnsEmpty() {
+        doReturn(mBookmarkModel.getMobileFolderId())
+                .when(mMockBookmarkModel)
+                .getDefaultBookmarkFolder();
+        doReturn(/* toBeReturned= */ null)
+                .when(mMockBookmarkModel)
+                .addFolder(/* parent= */ any(), /* index= */ eq(0), /* title= */ any());
+
+        List<@Nullable BookmarkId> result =
+                BookmarkUtils.addTabsToBookmarksFolder(
+                        mActivity,
+                        mMockBookmarkModel,
+                        Collections.singletonList(mTab),
+                        mSnackbarManager,
+                        mBookmarkManagerOpener);
+        assertTrue(result.isEmpty());
+        verify(mSnackbarManager, never()).showSnackbar(any());
+    }
+
+    @Test
     public void isReadingListSupported() {
         assertFalse(BookmarkUtils.isReadingListSupported(null));
         assertFalse(BookmarkUtils.isReadingListSupported(GURL.emptyGURL()));

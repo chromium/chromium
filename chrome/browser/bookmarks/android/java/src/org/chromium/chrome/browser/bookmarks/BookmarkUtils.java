@@ -599,7 +599,7 @@ public class BookmarkUtils {
                         dateFormat.format(new Date(System.currentTimeMillis())));
         BookmarkId newFolder =
                 bookmarkModel.addFolder(bookmarkModel.getDefaultBookmarkFolder(), 0, fileName);
-        assumeNonNull(newFolder);
+        if (newFolder == null) return new ArrayList<>();
         List<@Nullable BookmarkId> createdIds = new ArrayList<>();
         Profile profile = null;
         for (Tab tab : tabList) {
@@ -904,12 +904,15 @@ public class BookmarkUtils {
     }
 
     /**
-     * Returns whether the given folder can have a folder added to it. Uses the base implementation
-     * of {@link #canAddBookmarkToParent} with the additional constraint that a folder can't be
-     * added to the reading list.
+     * Returns whether a folder can be added to the given NORMAL folder: requires {@link
+     * #canAddBookmarkToParent} and excludes reading-list folders.
      */
     public static boolean canAddFolderToParent(
             BookmarkModel bookmarkModel, @Nullable BookmarkId parentId) {
+        if (parentId == null || parentId.getType() != BookmarkType.NORMAL) {
+            return false;
+        }
+
         if (!canAddBookmarkToParent(bookmarkModel, parentId)) {
             return false;
         }
@@ -924,8 +927,14 @@ public class BookmarkUtils {
     /** Returns whether the given folder can have a bookmark added to it. */
     public static boolean canAddBookmarkToParent(
             BookmarkModel bookmarkModel, @Nullable BookmarkId parentId) {
+        if (parentId == null
+                || !bookmarkModel.isBookmarkModelLoaded()
+                || !bookmarkModel.isEditBookmarksEnabled()
+                || parentId.getType() == BookmarkType.PARTNER) {
+            return false;
+        }
         BookmarkItem parentItem = bookmarkModel.getBookmarkById(parentId);
-        if (parentItem == null) return false;
+        if (parentItem == null || !parentItem.isFolder()) return false;
         if (parentItem.isManaged()) return false;
         if (Objects.equals(parentId, bookmarkModel.getPartnerFolderId())) return false;
         if (Objects.equals(parentId, bookmarkModel.getRootFolderId())) return false;

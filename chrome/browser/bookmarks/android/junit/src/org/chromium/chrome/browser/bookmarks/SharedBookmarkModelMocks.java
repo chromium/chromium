@@ -80,6 +80,8 @@ public class SharedBookmarkModelMocks {
             makeUrlItem(URL_BOOKMARK_ID_H, "Url H", URL_A, MOBILE_BOOKMARK_ID);
 
     public static void initMocks(BookmarkModel bookmarkModel) {
+        doReturn(true).when(bookmarkModel).isBookmarkModelLoaded();
+        doReturn(true).when(bookmarkModel).isEditBookmarksEnabled();
         doReturn(ROOT_BOOKMARK_ID).when(bookmarkModel).getRootFolderId();
         doReturn(DESKTOP_BOOKMARK_ID).when(bookmarkModel).getDesktopFolderId();
         doReturn(OTHER_BOOKMARK_ID).when(bookmarkModel).getOtherFolderId();

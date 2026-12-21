@@ -9,6 +9,7 @@ import androidx.annotation.NonNull;
 import org.mockito.Mockito;
 
 import org.chromium.base.Callback;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.bookmarks.BookmarkItem;
@@ -680,7 +681,7 @@ public class FakeBookmarkModel extends BookmarkModel {
         }
 
         @Override
-        public BookmarkId addFolder(
+        public @Nullable BookmarkId addFolder(
                 long nativeBookmarkBridge, BookmarkId parent, int index, String title) {
             return FakeBookmarkModel.this.addFolder(parent, index, title, /* isManaged= */ false);
         }

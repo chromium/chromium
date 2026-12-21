@@ -288,6 +288,7 @@ public class BookmarkManagerMediatorTest {
     private final BookmarkId mPriceTrackedBookmarkId = new BookmarkId(mId++, BookmarkType.NORMAL);
     private final BookmarkId mPartnerBookmarkFolderId = new BookmarkId(mId++, BookmarkType.PARTNER);
 
+    private BookmarkItem mRootFolderItem;
     private BookmarkItem mDesktopFolderItem;
     private BookmarkItem mMobileFolderItem;
     private BookmarkItem mOtherFolderItem;
@@ -346,6 +347,19 @@ public class BookmarkManagerMediatorTest {
                         false,
                         0,
                         false);
+        mRootFolderItem =
+                new BookmarkItem(
+                        mRootFolderId,
+                        "Root",
+                        /* url= */ null,
+                        /* isFolder= */ true,
+                        /* parentId= */ null,
+                        /* isEditable= */ false,
+                        /* isManaged= */ false,
+                        /* dateAdded= */ 0,
+                        /* read= */ false,
+                        /* dateLastOpened= */ 0,
+                        /* isAccountBookmark= */ false);
         mMobileFolderItem =
                 new BookmarkItem(
                         mMobileFolderId,
@@ -503,6 +517,7 @@ public class BookmarkManagerMediatorTest {
         // Setup BookmarkModel.
         doReturn(false).when(mBookmarkModel).areAccountBookmarkFoldersActive();
         doReturn(mRootFolderId).when(mBookmarkModel).getRootFolderId();
+        doReturn(mRootFolderItem).when(mBookmarkModel).getBookmarkById(mRootFolderId);
         doReturn(mRootFolderId).when(mBookmarkModel).getDefaultFolderViewLocation();
         doReturn(mDesktopFolderId).when(mBookmarkModel).getDesktopFolderId();
         doReturn(mDesktopFolderItem).when(mBookmarkModel).getBookmarkById(mDesktopFolderId);

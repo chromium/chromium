@@ -980,11 +980,15 @@ ScopedJavaLocalRef<jobject> BookmarkBridge::AddFolder(
     int32_t index,
     const std::u16string& title) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
-  CHECK(IsLoaded(), base::NotFatalUntil::M161);
+  if (!IsLoaded()) {
+    return ScopedJavaLocalRef<jobject>();
+  }
 
-  long bookmark_id = JavaBookmarkIdGetId(env, j_parent_id_obj);
-  int type = JavaBookmarkIdGetType(env, j_parent_id_obj);
-  const BookmarkNode* parent = GetNodeByID(bookmark_id, type);
+  const BookmarkNode* parent = GetNormalBookmarkNode(env, j_parent_id_obj);
+  if (!CanPasteIntoParent(parent) || index < 0 ||
+      static_cast<size_t>(index) > parent->children().size()) {
+    return ScopedJavaLocalRef<jobject>();
+  }
 
   const BookmarkNode* new_node =
       bookmark_model_->AddFolder(parent, static_cast<size_t>(index), title);

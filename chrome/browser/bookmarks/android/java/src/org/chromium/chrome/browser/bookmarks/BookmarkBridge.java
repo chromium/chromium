@@ -667,14 +667,19 @@ class BookmarkBridge {
      *     bookmark folder or a managed bookmark folder or root node of the entire bookmark model.
      * @param index The position to locate the new folder
      * @param title The title text of the new folder
-     * @return Id of the added node. If adding failed (index is invalid, string is null, parent is
-     *     not editable), returns null.
+     * @return Id of the added node, or null if the bridge is destroyed, the model is not loaded,
+     *     {@code parent} is null or not a NORMAL editable folder, or {@code index} is out of
+     *     bounds.
      */
     public @Nullable BookmarkId addFolder(@Nullable BookmarkId parent, int index, String title) {
         ThreadUtils.assertOnUiThread();
-        if (mNativeBookmarkBridge == 0 || parent == null) return null;
-        assert parent.getType() == BookmarkType.NORMAL;
-        assert index >= 0;
+        if (mNativeBookmarkBridge == 0
+                || !mIsNativeBookmarkModelLoaded
+                || parent == null
+                || parent.getType() != BookmarkType.NORMAL
+                || index < 0) {
+            return null;
+        }
         assert title != null;
 
         return BookmarkBridgeJni.get().addFolder(mNativeBookmarkBridge, parent, index, title);
@@ -1136,7 +1141,7 @@ class BookmarkBridge {
 
         boolean isFolderVisible(long nativeBookmarkBridge, long id, int type);
 
-        BookmarkId addFolder(
+        @Nullable BookmarkId addFolder(
                 long nativeBookmarkBridge,
                 BookmarkId parent,
                 int index,

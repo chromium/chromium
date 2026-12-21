@@ -4,10 +4,12 @@
 
 #include "chrome/browser/bookmarks/android/bookmark_bridge.h"
 
+#include <cstdint>
 #include <memory>
 #include <string>
 
 #include "base/memory/weak_ptr.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/simple_test_clock.h"
@@ -1186,4 +1188,34 @@ TEST_F(BookmarkBridgeClipboardTest, PasteGuardsAndIndexClamping) {
   ASSERT_EQ(3u, bar->children().size());
   EXPECT_EQ(u"First (1)", bar->children()[1]->GetTitle());
   EXPECT_EQ(u"First (2)", bar->children()[2]->GetTitle());
+}
+
+TEST_F(BookmarkBridgeTest, AddFolderGuardsInvalidParentsAndIndex) {
+  JNIEnv* const env = AttachCurrentThread();
+  const BookmarkNode* bar = bookmark_model()->bookmark_bar_node();
+  const BookmarkNode* rl_url = local_or_syncable_reading_list_manager()->Add(
+      GURL("https://rl.example/"), "RL");
+  ASSERT_THAT(rl_url, NotNull());
+
+  auto can_add = [&](int64_t id, int32_t index = 0,
+                     bookmarks::BookmarkType type =
+                         bookmarks::BOOKMARK_TYPE_NORMAL) {
+    return !bookmark_bridge()
+                ->AddFolder(env, JavaBookmarkIdCreateBookmarkId(env, id, type),
+                            index, u"Folder")
+                .is_null();
+  };
+
+  const int32_t bar_size = base::checked_cast<int32_t>(bar->children().size());
+  EXPECT_FALSE(can_add(rl_url->id(), /*index=*/0,
+                       bookmarks::BOOKMARK_TYPE_READING_LIST));
+  EXPECT_FALSE(can_add(/*id=*/999999));
+  EXPECT_FALSE(can_add(managed_bookmark_service_->managed_node()->id()));
+  EXPECT_FALSE(can_add(bar->id(), /*index=*/-1));
+  EXPECT_FALSE(can_add(bar->id(), bar_size + 1));
+  EXPECT_TRUE(can_add(bar->id(), bar_size));
+
+  CreateBookmarkBridge(/*enable_account_bookmarks=*/false,
+                       /*load_reading_list_model=*/false);
+  EXPECT_FALSE(can_add(bookmark_model()->bookmark_bar_node()->id()));
 }
