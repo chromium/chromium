@@ -12,6 +12,7 @@
 #include "base/strings/string_util.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/unguessable_token.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/testing_pref_service.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/navigation_simulator.h"
@@ -361,10 +362,20 @@ TEST_F(MediaDrmStorageImplTest, RemoveSession_Success) {
 TEST_F(MediaDrmStorageImplTest, RemoveSession_InvalidSession) {
   OnProvisioned();
   SaveAndLoadPersistentSession("session_id", {1, 0}, "mime/type");
+  base::RunLoop().RunUntilIdle();
+
+  int pref_changes = 0;
+  PrefChangeRegistrar registrar;
+  registrar.Init(pref_service_.get());
+  registrar.Add(
+      prefs::kMediaDrmStorage,
+      base::BindRepeating([](int* count) { ++(*count); }, &pref_changes));
+
   RemovePersistentSession("invalid_session_id", true);
   // Can still load "session_id" session.
   LoadPersistentSession("session_id", {1, 0}, "mime/type");
   base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(0, pref_changes);
 }
 
 TEST_F(MediaDrmStorageImplTest, GetAllOrigins) {
@@ -495,6 +506,55 @@ TEST_F(MediaDrmStorageImplTest, TestClearLicensesMatchingFilter) {
       loop_two.QuitClosure());
   loop_two.Run();
   EXPECT_FALSE(MediaDrmStorageContains(kTestOrigin));
+}
+TEST_F(MediaDrmStorageImplTest, ClearMatchingLicensesNoOpDoesNotDirtyPrefs) {
+  OnProvisioned();
+  base::Time after_provision = base::Time::Now();
+  SavePersistentSession("session_id", {1, 0}, "mime/type");
+  base::RunLoop().RunUntilIdle();
+
+  int pref_changes = 0;
+  PrefChangeRegistrar registrar;
+  registrar.Init(pref_service_.get());
+  registrar.Add(
+      prefs::kMediaDrmStorage,
+      base::BindRepeating([](int* count) { ++(*count); }, &pref_changes));
+
+  // Filter rejects every origin -> no pref write.
+  {
+    base::RunLoop loop;
+    MediaDrmStorageImpl::ClearMatchingLicenses(
+        pref_service_.get(), base::Time::Min(), base::Time::Max(),
+        base::BindRepeating([](const GURL&) { return false; }),
+        loop.QuitClosure());
+    loop.Run();
+  }
+  EXPECT_EQ(0, pref_changes);
+
+  // Time range ends before origin was provisioned -> no pref write.
+  {
+    base::RunLoop loop;
+    MediaDrmStorageImpl::ClearMatchingLicenses(
+        pref_service_.get(), base::Time::Min(),
+        after_provision - base::Seconds(10), ClearMatchingLicensesFilterCB(),
+        loop.QuitClosure());
+    loop.Run();
+  }
+  EXPECT_EQ(0, pref_changes);
+
+  // Time range starts after the saved session -> provision_time <= end, but
+  // no session matches [start, end], so nothing is deleted or dirtied.
+  {
+    base::RunLoop loop;
+    MediaDrmStorageImpl::ClearMatchingLicenses(
+        pref_service_.get(), base::Time::Now() + base::Seconds(10),
+        base::Time::Max(), ClearMatchingLicensesFilterCB(), loop.QuitClosure());
+    loop.Run();
+  }
+  EXPECT_EQ(0, pref_changes);
+  EXPECT_TRUE(MediaDrmStorageContains(kTestOrigin));
+  LoadPersistentSession("session_id", {1, 0}, "mime/type");
+  base::RunLoop().RunUntilIdle();
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 

@@ -288,18 +288,17 @@ base::DictValue& CreateOriginDictAndReturnSessionsDict(
 }
 
 #if BUILDFLAG(IS_ANDROID)
-// Clear sessions whose creation time falls in [start, end] from
-// |sessions_dict|. This function also cleans corruption data and should never
-// fail.
-void ClearSessionDataForTimePeriod(base::DictValue& sessions_dict,
-                                   base::Time start,
-                                   base::Time end) {
+// Returns session IDs whose creation time falls in [start, end] (or that are
+// corrupted) from |sessions_dict|.
+std::vector<std::string> GetSessionsToClearForTimePeriod(
+    const base::DictValue& sessions_dict,
+    base::Time start,
+    base::Time end) {
   std::vector<std::string> sessions_to_clear;
   for (const auto key_value : sessions_dict) {
     const std::string& session_id = key_value.first;
-
-    base::Value* session_dict = &key_value.second;
-    if (!session_dict->is_dict()) {
+    const base::Value& session_dict = key_value.second;
+    if (!session_dict.is_dict()) {
       DLOG(WARNING) << "Session dict for " << session_id
                     << " is corrupted, removing.";
       sessions_to_clear.push_back(session_id);
@@ -307,7 +306,7 @@ void ClearSessionDataForTimePeriod(base::DictValue& sessions_dict,
     }
 
     std::unique_ptr<SessionData> session_data =
-        SessionData::FromDictValue(session_dict->GetDict());
+        SessionData::FromDictValue(session_dict.GetDict());
     if (!session_data) {
       DLOG(WARNING) << "Session data for " << session_id
                     << " is corrupted, removing.";
@@ -318,35 +317,39 @@ void ClearSessionDataForTimePeriod(base::DictValue& sessions_dict,
     if (session_data->creation_time() >= start &&
         session_data->creation_time() <= end) {
       sessions_to_clear.push_back(session_id);
-      continue;
     }
   }
-
-  // Remove session data.
-  for (const auto& session_id : sessions_to_clear)
-    sessions_dict.Remove(session_id);
+  return sessions_to_clear;
 }
 
 // 1. Removes the session data from origin dict if the session's creation time
 // falls in [|start|, |end|] and |filter| returns true on its origin.
 // 2. Removes the origin data if all of the sessions are removed.
 // 3. Returns a list of origin IDs to unprovision.
+// Avoids opening ScopedDictPrefUpdate if nothing matches so no-op clears do not
+// dirty PrefService.
 std::vector<base::UnguessableToken> ClearMatchingLicenseData(
-    base::DictValue& storage_dict,
+    PrefService* pref_service,
     base::Time start,
     base::Time end,
     const MediaDrmStorageImpl::ClearMatchingLicensesFilterCB& filter) {
+  const base::DictValue& storage_dict =
+      pref_service->GetDict(prefs::kMediaDrmStorage);
+
   std::vector<std::string> origins_to_delete;
+  std::vector<std::pair<std::string, std::vector<std::string>>>
+      sessions_to_delete;
   std::vector<base::UnguessableToken> origin_ids_to_unprovision;
 
   for (const auto key_value : storage_dict) {
     const std::string& origin_str = key_value.first;
 
-    if (filter && !filter.Run(GURL(origin_str)))
+    if (filter && !filter.Run(GURL(origin_str))) {
       continue;
+    }
 
-    base::Value* origin_dict = &key_value.second;
-    if (!origin_dict->is_dict()) {
+    const base::Value& origin_dict = key_value.second;
+    if (!origin_dict.is_dict()) {
       DLOG(WARNING) << "Origin dict for " << origin_str
                     << " is corrupted, removing.";
       origins_to_delete.push_back(origin_str);
@@ -354,7 +357,7 @@ std::vector<base::UnguessableToken> ClearMatchingLicenseData(
     }
 
     std::unique_ptr<OriginData> origin_data =
-        OriginData::FromDictValue(origin_dict->GetDict());
+        OriginData::FromDictValue(origin_dict.GetDict());
     if (!origin_data) {
       DLOG(WARNING) << "Origin data for " << origin_str
                     << " is corrupted, removing.";
@@ -362,10 +365,11 @@ std::vector<base::UnguessableToken> ClearMatchingLicenseData(
       continue;
     }
 
-    if (origin_data->provision_time() > end)
+    if (origin_data->provision_time() > end) {
       continue;
+    }
 
-    base::DictValue* sessions = origin_dict->GetDict().FindDict(kSessions);
+    const base::DictValue* sessions = origin_dict.GetDict().FindDict(kSessions);
     if (!sessions) {
       // The origin is provisioned, but no persistent license is installed.
       origins_to_delete.push_back(origin_str);
@@ -373,18 +377,35 @@ std::vector<base::UnguessableToken> ClearMatchingLicenseData(
       continue;
     }
 
-    ClearSessionDataForTimePeriod(*sessions, start, end);
-
-    if (sessions->empty()) {
-      // Session data will be removed when removing origin data.
+    std::vector<std::string> sessions_to_clear =
+        GetSessionsToClearForTimePeriod(*sessions, start, end);
+    if (sessions_to_clear.size() == sessions->size()) {
+      // All sessions are removed (or none existed); remove the whole origin.
       origins_to_delete.push_back(origin_str);
       origin_ids_to_unprovision.push_back(origin_data->origin_id());
+    } else if (!sessions_to_clear.empty()) {
+      sessions_to_delete.emplace_back(origin_str, std::move(sessions_to_clear));
     }
   }
 
-  // Remove origin data.
-  for (const auto& origin_str : origins_to_delete)
-    storage_dict.Remove(origin_str);
+  if (origins_to_delete.empty() && sessions_to_delete.empty()) {
+    return origin_ids_to_unprovision;
+  }
+
+  ScopedDictPrefUpdate update(pref_service, prefs::kMediaDrmStorage);
+  base::DictValue& mutable_storage = update.Get();
+
+  for (const auto& origin_str : origins_to_delete) {
+    mutable_storage.Remove(origin_str);
+  }
+  for (const auto& [origin_str, session_ids] : sessions_to_delete) {
+    if (base::DictValue* sessions =
+            GetSessionsDictFromStorageDict(mutable_storage, origin_str)) {
+      for (const auto& session_id : session_ids) {
+        sessions->Remove(session_id);
+      }
+    }
+  }
 
   return origin_ids_to_unprovision;
 }
@@ -661,10 +682,8 @@ void MediaDrmStorageImpl::ClearMatchingLicenses(
     base::OnceClosure complete_cb) {
   DVLOG(1) << __func__ << ": Clear licenses [" << start << ", " << end << "]";
 
-  ScopedDictPrefUpdate update(pref_service, prefs::kMediaDrmStorage);
-
   std::vector<base::UnguessableToken> no_license_origin_ids =
-      ClearMatchingLicenseData(update.Get(), start, end, filter);
+      ClearMatchingLicenseData(pref_service, start, end, filter);
   if (no_license_origin_ids.empty()) {
     std::move(complete_cb).Run();
     return;
@@ -901,16 +920,19 @@ void MediaDrmStorageImpl::RemovePersistentSession(
     return;
   }
 
-  ScopedDictPrefUpdate update(pref_service_, prefs::kMediaDrmStorage);
-
-  base::DictValue* sessions_dict =
-      GetSessionsDictFromStorageDict(update.Get(), origin().Serialize());
-
-  if (!sessions_dict) {
+  const std::string origin_str = origin().Serialize();
+  const base::DictValue* const_sessions_dict = GetSessionsDictFromStorageDict(
+      pref_service_->GetDict(prefs::kMediaDrmStorage), origin_str);
+  if (!const_sessions_dict || !const_sessions_dict->contains(session_id)) {
     std::move(callback).Run(true);
     return;
   }
 
+  ScopedDictPrefUpdate update(pref_service_, prefs::kMediaDrmStorage);
+
+  base::DictValue* sessions_dict =
+      GetSessionsDictFromStorageDict(update.Get(), origin_str);
+  CHECK(sessions_dict);
   sessions_dict->Remove(session_id);
   std::move(callback).Run(true);
 }
