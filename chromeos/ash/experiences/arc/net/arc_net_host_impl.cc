@@ -446,6 +446,12 @@ void ArcNetHostImpl::CreateNetwork(mojom::WifiConfigurationPtr cfg,
     std::move(callback).Run(std::string());
     return;
   }
+  // b/595149254
+  if (cfg->eap->use_login_password) {
+    NET_LOG(ERROR) << __func__ << ": use_login_password is forbidden";
+    std::move(callback).Run(std::string());
+    return;
+  }
   mojom::EapCredentialsPtr eap = cfg->eap.Clone();
   TranslateEapCredentialsToDict(
       std::move(eap),
@@ -987,6 +993,14 @@ void ArcNetHostImpl::TranslateEapCredentialsToOncDictWithCertID(
   std::move(callback).Run(std::move(eap_dict));
 }
 
+void ArcNetHostImpl::TranslateEapCredentialsToShillDictForTesting(
+    mojom::EapCredentialsPtr cred,
+    base::OnceCallback<void(base::DictValue)> callback) {
+  TranslateEapCredentialsToShillDictWithCertID(
+      std::move(cred), std::move(callback), /*cert_id=*/std::nullopt,
+      /*slot_id=*/std::nullopt);
+}
+
 void ArcNetHostImpl::TranslateEapCredentialsToShillDictWithCertID(
     mojom::EapCredentialsPtr cred,
     base::OnceCallback<void(base::DictValue)> callback,
@@ -1052,7 +1066,8 @@ void ArcNetHostImpl::TranslateEapCredentialsToShillDictWithCertID(
   dict.Set(shill::kEapUseSystemCasProperty, cred->use_system_cas);
   dict.Set(shill::kEapUseProactiveKeyCachingProperty,
            cred->use_proactive_key_caching);
-  dict.Set(shill::kEapUseLoginPasswordProperty, cred->use_login_password);
+  // Field cred->use_login_password is ignored (b/595149254), as using the
+  // user's login password from ARC is not allowed.
 
   std::move(callback).Run(std::move(dict));
 }
@@ -1076,6 +1091,11 @@ void ArcNetHostImpl::TranslatePasspointCredentialsToDict(
     NET_LOG(ERROR) << __func__ << ": \""
                    << onc::substitutes::kPasswordPlaceholderVerbatim
                    << "\" password literal is forbidden";
+    return;
+  }
+  // b/595149254
+  if (cred->eap->use_login_password) {
+    NET_LOG(ERROR) << __func__ << ": use_login_password is forbidden";
     return;
   }
   mojom::EapCredentialsPtr eap = cred->eap.Clone();

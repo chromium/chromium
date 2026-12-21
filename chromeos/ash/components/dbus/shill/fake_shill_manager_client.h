@@ -182,6 +182,9 @@ class COMPONENT_EXPORT(SHILL_CLIENT) FakeShillManagerClient
   void SetConfigureServiceHook(
       base::RepeatingCallback<void(const base::DictValue&)>
           configure_service_hook) override;
+  void SetAddPasspointCredentialsHook(
+      base::RepeatingCallback<void(const base::DictValue&)>
+          add_passpoint_credentials_hook) override;
   base::ListValue GetEnabledServiceList() const override;
   void ClearProfiles() override;
   void SetShouldReturnNullProperties(bool value) override;
@@ -296,6 +299,8 @@ class COMPONENT_EXPORT(SHILL_CLIENT) FakeShillManagerClient
   std::string simulate_disconnect_p2p_group_result_code_;
 
   base::RepeatingCallback<void(const base::DictValue&)> configure_service_hook_;
+  base::RepeatingCallback<void(const base::DictValue&)>
+      add_passpoint_credentials_hook_;
 
   bool return_null_properties_ = false;
   bool wifi_services_visible_by_default_ = true;

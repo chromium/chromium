@@ -549,7 +549,11 @@ void FakeShillManagerClient::AddPasspointCredentials(
     const dbus::ObjectPath& profile_path,
     const base::DictValue& properties,
     base::OnceClosure callback,
-    ErrorCallback error_callback) {}
+    ErrorCallback error_callback) {
+  if (add_passpoint_credentials_hook_) {
+    add_passpoint_credentials_hook_.Run(properties);
+  }
+}
 
 void FakeShillManagerClient::RemovePasspointCredentials(
     const dbus::ObjectPath& profile_path,
@@ -1257,6 +1261,12 @@ void FakeShillManagerClient::SetConfigureServiceHook(
     base::RepeatingCallback<void(const base::DictValue&)>
         configure_service_hook) {
   configure_service_hook_ = configure_service_hook;
+}
+
+void FakeShillManagerClient::SetAddPasspointCredentialsHook(
+    base::RepeatingCallback<void(const base::DictValue&)>
+        add_passpoint_credentials_hook) {
+  add_passpoint_credentials_hook_ = std::move(add_passpoint_credentials_hook);
 }
 
 void FakeShillManagerClient::SetupDefaultEnvironment() {

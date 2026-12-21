@@ -235,6 +235,10 @@ class COMPONENT_EXPORT(SHILL_CLIENT) ShillManagerClient {
         base::RepeatingCallback<void(const base::DictValue&)>
             configure_service_hook) = 0;
 
+    virtual void SetAddPasspointCredentialsHook(
+        base::RepeatingCallback<void(const base::DictValue&)>
+            add_passpoint_credentials_hook) = 0;
+
     // Clears profile list.
     virtual void ClearProfiles() = 0;
 

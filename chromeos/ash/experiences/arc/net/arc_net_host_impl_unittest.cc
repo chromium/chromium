@@ -7,11 +7,13 @@
 #include <string>
 
 #include "base/memory/raw_ptr.h"
+#include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/test_future.h"
 #include "chromeos/ash/components/dbus/patchpanel/fake_patchpanel_client.h"
 #include "chromeos/ash/components/dbus/patchpanel/patchpanel_client.h"
 #include "chromeos/ash/components/dbus/shill/shill_clients.h"
+#include "chromeos/ash/components/dbus/shill/shill_manager_client.h"
 #include "chromeos/ash/components/network/managed_network_configuration_handler.h"
 #include "chromeos/ash/components/network/network_handler_test_helper.h"
 #include "chromeos/ash/components/network/network_profile_handler.h"
@@ -26,6 +28,7 @@
 #include "components/user_prefs/test/test_browser_context_with_prefs.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/cros_system_api/dbus/shill/dbus-constants.h"
 
 namespace arc {
 namespace {
@@ -76,6 +79,19 @@ arc::mojom::WifiConfigurationPtr CreateWifiConfigWithEAP() {
   mojo->eap->method = arc::mojom::EapMethod::kTtls;
   mojo->eap->phase2_method = arc::mojom::EapPhase2Method::kMschapv2;
   return mojo;
+}
+
+arc::mojom::PasspointCredentialsPtr CreatePasspointCredentials() {
+  auto cred = arc::mojom::PasspointCredentials::New();
+  cred->domains = {"example.com"};
+  cred->realm = "example.com";
+  cred->package_name = "com.example.passpoint";
+  cred->eap = arc::mojom::EapCredentials::New();
+  cred->eap->method = arc::mojom::EapMethod::kTtls;
+  cred->eap->phase2_method = arc::mojom::EapPhase2Method::kPap;
+  cred->eap->identity = "user@example.com";
+  cred->eap->password = "secret";
+  return cred;
 }
 
 void VerifyNetworkConfigurationWithoutEAP(
@@ -168,6 +184,14 @@ class ArcNetHostImplTest : public testing::Test {
 
   ArcNetHostImpl* service() { return service_; }
   TestingPrefServiceSimple* pref_service() { return &pref_service_; }
+
+  base::DictValue TranslateEapCredentialsToShillDict(
+      mojom::EapCredentialsPtr cred) {
+    base::test::TestFuture<base::DictValue> future;
+    service_->TranslateEapCredentialsToShillDictForTesting(
+        std::move(cred), future.GetCallback());
+    return future.Take();
+  }
 
  private:
   content::BrowserTaskEnvironment task_environment_;
@@ -336,6 +360,59 @@ TEST_F(ArcNetHostImplTest, StartConnectDisconnect) {
   service()->StartDisconnect(target_guid,
                              start_disconnect_future.GetCallback());
   EXPECT_EQ(start_disconnect_future.Take(), arc::mojom::NetworkResult::FAILURE);
+}
+
+TEST_F(ArcNetHostImplTest, CreateNetworkRejectsUseLoginPassword) {
+  base::test::TestFuture<const std::string&> future;
+
+  auto config = CreateWifiConfigWithEAP();
+  config->eap->password.reset();
+  config->eap->use_login_password = true;
+  service()->CreateNetwork(std::move(config), future.GetCallback());
+  EXPECT_TRUE(future.Take().empty());
+}
+
+TEST_F(ArcNetHostImplTest, AddPasspointCredentialsRejectsUseLoginPassword) {
+  int shill_calls = 0;
+  ash::ShillManagerClient::Get()
+      ->GetTestInterface()
+      ->SetAddPasspointCredentialsHook(
+          base::BindLambdaForTesting([&](const base::DictValue& properties) {
+            ++shill_calls;
+            EXPECT_NE(properties.FindBool(shill::kEapUseLoginPasswordProperty),
+                      true);
+          }));
+
+  // Credentials with use_login_password = true and unset password must be
+  // rejected and not forwarded to ShillManagerClient.
+  auto rejected_cred = CreatePasspointCredentials();
+  rejected_cred->eap->password.reset();
+  rejected_cred->eap->use_login_password = true;
+  service()->AddPasspointCredentials(std::move(rejected_cred));
+  EXPECT_EQ(shill_calls, 0);
+
+  // Valid credentials with use_login_password = false are forwarded to
+  // ShillManagerClient without EAP.UseLoginPassword = true.
+  auto valid_cred = CreatePasspointCredentials();
+  valid_cred->eap->use_login_password = false;
+  service()->AddPasspointCredentials(std::move(valid_cred));
+  EXPECT_EQ(shill_calls, 1);
+
+  ash::ShillManagerClient::Get()
+      ->GetTestInterface()
+      ->SetAddPasspointCredentialsHook({});
+}
+
+TEST_F(ArcNetHostImplTest,
+       TranslateEapCredentialsToShillDictNeverSetsUseLoginPassword) {
+  auto eap = arc::mojom::EapCredentials::New();
+  eap->method = arc::mojom::EapMethod::kTtls;
+  eap->phase2_method = arc::mojom::EapPhase2Method::kPap;
+  eap->identity = "user@example.com";
+  eap->use_login_password = true;
+
+  base::DictValue dict = TranslateEapCredentialsToShillDict(std::move(eap));
+  EXPECT_FALSE(dict.contains(shill::kEapUseLoginPasswordProperty));
 }
 
 }  // namespace

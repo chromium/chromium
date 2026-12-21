@@ -142,6 +142,10 @@ class ArcNetHostImpl : public KeyedService,
 
   static void EnsureFactoryBuilt();
 
+  void TranslateEapCredentialsToShillDictForTesting(
+      mojom::EapCredentialsPtr cred,
+      base::OnceCallback<void(base::DictValue)> callback);
+
  private:
   const ash::NetworkState* GetDefaultNetworkFromChrome();
   void UpdateHostNetworks(
