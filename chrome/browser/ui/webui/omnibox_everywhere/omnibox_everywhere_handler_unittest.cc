@@ -1555,7 +1555,12 @@ class OmniboxEverywhereWindowChipsTest : public OmniboxEverywhereHandlerTest {
   }
 
   void SetUp() override {
+    smart_chips_feature_.InitAndEnableFeature(
+        omnibox::kOmniboxEverywhereSmartChips);
     OmniboxEverywhereHandlerTest::SetUp();
+    omnibox_everywhere::prefs::SetShowShortcutsPrefValue(
+        profile(),
+        omnibox_everywhere::prefs::ShowShortcutsPrefValue::kSmartChips);
     // Configure attachment limits so fake-captured PNG screenshots can attach.
     auto* composebox = scoped_config().config.mutable_composebox();
     composebox->set_max_num_files(5);
@@ -1688,6 +1693,7 @@ class OmniboxEverywhereWindowChipsTest : public OmniboxEverywhereHandlerTest {
     return capturer;
   }
 
+  base::test::ScopedFeatureList smart_chips_feature_;
   testing::StrictMock<MockDesktopWindowService> desktop_windows_;
   raw_ptr<testing::NiceMock<MockOmniboxEverywhereService>> service_ = nullptr;
   testing::NiceMock<MockOmniboxEverywherePage> mock_everywhere_page_;
@@ -1736,6 +1742,33 @@ TEST_F(OmniboxEverywhereWindowChipsTest, GetWindowChipsRespectsGating) {
       static_cast<int>(
           contextual_search::SearchContentSharingSettingsValue::kDisabled));
   EXPECT_TRUE(GetWindowChips().empty());
+  profile()->GetPrefs()->SetInteger(
+      contextual_search::kSearchContentSharingSettings,
+      static_cast<int>(
+          contextual_search::SearchContentSharingSettingsValue::kEnabled));
+
+  // Disabled smart chips pref or explicitly enabled shortcuts returns empty
+  // without calling GetSnapshot().
+  omnibox_everywhere::prefs::SetShowShortcutsPrefValue(
+      profile(), omnibox_everywhere::prefs::ShowShortcutsPrefValue::kNone);
+  EXPECT_TRUE(GetWindowChips().empty());
+
+  omnibox_everywhere::prefs::SetShowShortcutsPrefValue(
+      profile(), omnibox_everywhere::prefs::ShowShortcutsPrefValue::kShortcuts);
+  EXPECT_TRUE(GetWindowChips().empty());
+}
+
+TEST_F(OmniboxEverywhereWindowChipsTest,
+       OnDismissMostVisitedDoesNotDisableSmartChips) {
+  ui_->page_handler()->OnDismissMostVisited();
+
+  EXPECT_EQ(
+      profile()->GetPrefs()->GetInteger(
+          omnibox_everywhere::prefs::kOmniboxEverywhereShowShortcuts),
+      static_cast<int>(
+          omnibox_everywhere::prefs::ShowShortcutsPrefValue::kSmartChips));
+  EXPECT_TRUE(omnibox_everywhere::prefs::IsOmniboxEverywhereSmartChipsVisible(
+      profile(), /*smart_chips_available=*/true));
 }
 
 // `AddWindowChipContext()` rejects clicks without transient user activation

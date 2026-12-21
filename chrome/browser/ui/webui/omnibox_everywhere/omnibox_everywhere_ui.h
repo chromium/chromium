@@ -147,6 +147,11 @@ class OmniboxEverywhereUI
   // Omnibox Everywhere "Show AI Mode" preference for `profile`.
   static bool IsFuseboxEnabled(Profile* profile);
 
+  // Returns whether `profile` is eligible for smart chips (feature flag,
+  // AI Mode, and context sharing enabled), independent of
+  // `kOmniboxEverywhereShowShortcuts` or popup visibility.
+  static bool AreSmartChipsEligible(Profile* profile);
+
   // most_visited::mojom::MostVisitedPageHandlerFactory:
   void BindInterface(
       mojo::PendingReceiver<most_visited::mojom::MostVisitedPageHandlerFactory>
@@ -333,8 +338,9 @@ class OmniboxEverywhereUI
   // Returns false, after resetting the page, if AI Mode is no longer
   // available.
   bool OpenPendingComposebox();
-  // Whether the page may list window chips and attach their windows.
-  bool CanUseWindowChips() const;
+  // Whether smart chips are enabled and the popup is visible, allowing the page
+  // to list window chips and attach their windows.
+  bool CanAccessWindowChips() const;
   // Whether the controller is ready to capture and attach a window chip.
   bool CanCaptureWindowChip() const;
   // Checks `CanCaptureWindowChip()` and records `kBusy` if a screenshare is

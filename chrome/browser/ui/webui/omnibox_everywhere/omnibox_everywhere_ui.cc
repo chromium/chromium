@@ -490,6 +490,15 @@ bool OmniboxEverywhereUI::IsFuseboxEnabled(Profile* profile) {
              omnibox_everywhere::prefs::kOmniboxEverywhereShowAiMode);
 }
 
+// static
+bool OmniboxEverywhereUI::AreSmartChipsEligible(Profile* profile) {
+  return base::FeatureList::IsEnabled(omnibox::kOmniboxEverywhereSmartChips) &&
+         IsFuseboxEnabled(profile) &&
+         ContextualSearchServiceFactory::GetForProfile(profile) &&
+         contextual_search::ContextualSearchService::IsContextSharingEnabled(
+             profile->GetPrefs());
+}
+
 void OmniboxEverywhereUI::BindInterface(
     mojo::PendingReceiver<plural_string::mojom::PluralStringProvider>
         receiver) {
@@ -1026,7 +1035,7 @@ void OmniboxEverywhereUI::ExecuteScreenshotCommand(
 
 void OmniboxEverywhereUI::GetWindowChips(
     omnibox_everywhere::WindowChips::GetChipsCallback callback) {
-  if (!window_chips_ || !CanUseWindowChips()) {
+  if (!window_chips_ || !CanAccessWindowChips()) {
     std::move(callback).Run({});
     return;
   }
@@ -1109,7 +1118,7 @@ bool OmniboxEverywhereUI::OpenPendingComposebox() {
   return true;
 }
 
-bool OmniboxEverywhereUI::CanUseWindowChips() const {
+bool OmniboxEverywhereUI::CanAccessWindowChips() const {
   // Window titles and screenshots are shared with AI Mode, and the page should
   // only ask while the popup is showing (not demoted to the background).
   content::WebContents* web_contents = web_ui()->GetWebContents();
@@ -1117,15 +1126,13 @@ bool OmniboxEverywhereUI::CanUseWindowChips() const {
   return web_contents &&
          web_contents->GetVisibility() == content::Visibility::VISIBLE &&
          service && service->IsPopupVisibleForProfile() &&
-         IsFuseboxEnabled(profile_) &&
-         ContextualSearchServiceFactory::GetForProfile(profile_) &&
-         contextual_search::ContextualSearchService::IsContextSharingEnabled(
-             profile_->GetPrefs());
+         omnibox_everywhere::prefs::IsOmniboxEverywhereSmartChipsVisible(
+             profile_, AreSmartChipsEligible(profile_));
 }
 
 bool OmniboxEverywhereUI::CanCaptureWindowChip() const {
   return window_chips_ && GetContextualSearchboxHandler() &&
-         CanUseWindowChips() && IsCommandIdEnabled(kScreenshotWindow);
+         CanAccessWindowChips() && IsCommandIdEnabled(kScreenshotWindow);
 }
 
 bool OmniboxEverywhereUI::CanStartWindowChipCaptureOrRecordBusy() {
