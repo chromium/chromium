@@ -300,6 +300,7 @@
 #include "chrome/browser/password_manager/password_change/features.h"
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/webui/webui_toolbar/initial_webui_features_switch.h"
+#include "chrome/browser/voice/features.h"
 #include "chrome/browser/web_applications/preinstalled_app_install_features.h"
 #include "components/component_updater/installer_policies/iwa_key_distribution_component_installer_policy.h"
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -13008,6 +13009,9 @@ const FeatureEntry kFeatureEntries[] = {
     {"dictation-press-and-hold", flag_descriptions::kDictationPressAndHoldName,
      flag_descriptions::kDictationPressAndHoldDescription, kOsDesktop,
      FEATURE_VALUE_TYPE(dictation::kDictationPressAndHold)},
+    {"voice-single-key-hotkeys", flag_descriptions::kVoiceSingleKeyHotkeysName,
+     flag_descriptions::kVoiceSingleKeyHotkeysDescription, kOsDesktop,
+     FEATURE_VALUE_TYPE(voice::kVoiceSingleKeyHotkeys)},
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_ANDROID)

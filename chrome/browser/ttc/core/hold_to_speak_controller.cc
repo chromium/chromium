@@ -5,6 +5,7 @@
 #include "chrome/browser/ttc/core/hold_to_speak_controller.h"
 
 #include <utility>
+#include <variant>
 
 #include "base/check.h"
 #include "base/check_deref.h"
@@ -17,8 +18,10 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/voice/features.h"
 #include "chrome/browser/voice/hotkeys/hotkey.h"
 #include "chrome/browser/voice/hotkeys/hotkey_pref_util.h"
+#include "chrome/browser/voice/hotkeys/modifier_key_press_observer.h"
 #include "components/prefs/pref_service.h"
 #include "ui/views/widget/widget.h"
 
@@ -51,35 +54,11 @@ bool HoldToSpeakController::AcceleratorPressed(
     return true;
   }
   // Don't CHECK: an outdated registration may still be dispatched.
-  if (accelerator != GetHotkey()) {
+  const voice::Hotkey hotkey = GetHotkey();
+  if (accelerator != hotkey.accelerator()) {
     return false;
   }
-  // Only a live session's microphone can be turned on.
-  if (delegate_->GetSessionLifecycle() != SessionLifecycle::kLive) {
-    return true;
-  }
-
-  BrowserWindowInterface* const browser =
-      GlobalBrowserCollection::GetInstance()->GetLastActiveBrowser();
-  if (!browser || browser->GetProfile() != delegate_->GetProfile()) {
-    return true;
-  }
-  BrowserView* const browser_view =
-      BrowserView::GetBrowserViewForBrowser(browser);
-  views::Widget* const widget =
-      browser_view ? browser_view->GetWidget() : nullptr;
-  if (!widget || !widget->GetNativeWindow()) {
-    return true;
-  }
-
-  // `base::Unretained(this)` is safe because `this` owns `hold_watcher_`.
-  hold_watcher_ = std::make_unique<voice::HotkeyHoldWatcher>(
-      *browser, *widget, voice::Hotkey::FromAccelerator(accelerator),
-      kTtcHoldToSpeakThreshold.Get(),
-      base::BindOnce(&HoldToSpeakController::OnHoldThresholdReached,
-                     base::Unretained(this)),
-      base::BindOnce(&HoldToSpeakController::OnHoldEnded,
-                     base::Unretained(this)));
+  StartHoldWatcher(hotkey);
   return true;
 }
 
@@ -87,21 +66,76 @@ bool HoldToSpeakController::CanHandleAccelerators() const {
   return true;
 }
 
-ui::Accelerator HoldToSpeakController::GetHotkey() const {
-  return voice::ParseAcceleratorHotkey(
+voice::Hotkey HoldToSpeakController::GetHotkey() const {
+  return voice::ParseHotkey(
       pref_registrar_.prefs()->GetString(prefs::kTtcHoldToSpeakShortcut));
 }
 
 void HoldToSpeakController::UpdateRegistration() {
-  browser_registration_.reset();
-  overlay_registration_.reset();
-  const ui::Accelerator hotkey = GetHotkey();
-  if (!hotkey.IsEmpty()) {
-    browser_registration_ =
-        browser_registration_delegate_->Register(hotkey, *this);
-    overlay_registration_ =
-        overlay_registration_delegate_->Register(hotkey, *this);
+  // Tear down existing registrations/observer before creating new ones.
+  watch_state_ = std::monostate{};
+  const voice::Hotkey hotkey = GetHotkey();
+  if (hotkey.IsModifierOnly()) {
+    // A modifier by itself can't be an accelerator: observe it instead, in all
+    // windows including the voice plate. `base::Unretained(this)` is safe
+    // because `this` owns `watch_state_`.
+    watch_state_ = std::make_unique<voice::ModifierKeyPressObserver>(
+        hotkey,
+        base::BindRepeating(&HoldToSpeakController::OnModifierOnlyHotkeyPressed,
+                            base::Unretained(this)));
+    return;
   }
+  if (!hotkey.IsEmpty()) {
+    watch_state_ = AcceleratorWatchState{
+        .browser = browser_registration_delegate_->Register(
+            hotkey.accelerator(), *this),
+        .overlay = overlay_registration_delegate_->Register(
+            hotkey.accelerator(), *this),
+    };
+  }
+}
+
+void HoldToSpeakController::OnModifierOnlyHotkeyPressed() {
+  if (hold_watcher_) {
+    return;
+  }
+  // The press may be the start of another shortcut, e.g. Ctrl+C, but the
+  // microphone is only turned on once the hold threshold is reached, and a
+  // press of another key first cancels the hold.
+  StartHoldWatcher(CHECK_DEREF(modifier_key_observer()).hotkey());
+}
+
+void HoldToSpeakController::StartHoldWatcher(const voice::Hotkey& hotkey) {
+  CHECK(!hold_watcher_);
+  CHECK(!hotkey.IsEmpty());
+  // Only a live session's microphone can be turned on.
+  if (delegate_->GetSessionLifecycle() != SessionLifecycle::kLive) {
+    return;
+  }
+
+  BrowserWindowInterface* const browser =
+      GlobalBrowserCollection::GetInstance()->GetLastActiveBrowser();
+  if (!browser || browser->GetProfile() != delegate_->GetProfile()) {
+    return;
+  }
+  BrowserView* const browser_view =
+      BrowserView::GetBrowserViewForBrowser(browser);
+  views::Widget* const widget =
+      browser_view ? browser_view->GetWidget() : nullptr;
+  if (!widget || !widget->GetNativeWindow()) {
+    return;
+  }
+
+  const base::TimeDelta hold_threshold =
+      hotkey.IsModifierOnly() ? voice::kModifierKeyHoldThreshold.Get()
+                              : kTtcHoldToSpeakThreshold.Get();
+  // `base::Unretained(this)` is safe because `this` owns `hold_watcher_`.
+  hold_watcher_ = std::make_unique<voice::HotkeyHoldWatcher>(
+      *browser, *widget, hotkey, hold_threshold,
+      base::BindOnce(&HoldToSpeakController::OnHoldThresholdReached,
+                     base::Unretained(this)),
+      base::BindOnce(&HoldToSpeakController::OnHoldEnded,
+                     base::Unretained(this)));
 }
 
 void HoldToSpeakController::OnHoldThresholdReached() {

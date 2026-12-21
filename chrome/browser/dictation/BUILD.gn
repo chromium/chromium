@@ -112,6 +112,7 @@ source_set("impl") {
     "//chrome/browser/ui/views/dictation",
     "//chrome/browser/ui/views/interaction",
     "//chrome/browser/ui/webui:webui_util",
+    "//chrome/browser/voice:features",
     "//chrome/common/extensions/api",
     "//components/feature_engagement/public",
     "//components/input",
@@ -213,6 +214,7 @@ source_set("unit_tests") {
     "//chrome/browser/ui/toasts:test_support",
     "//chrome/browser/ui/toasts/api:toasts",
     "//chrome/browser/ui/webui:webui_util",
+    "//chrome/browser/voice:features",
     "//chrome/browser/voice/hotkeys:test_support",
     "//chrome/test:test_support",
     "//chrome/test/base:chrome_render_view_host_test_harness",
@@ -227,6 +229,7 @@ source_set("unit_tests") {
     "//media",
     "//services/device/public/mojom",
     "//ui/base",
+    "//ui/events:dom_keycode_converter",
     "//ui/events/blink",
   ]
 }
@@ -302,9 +305,14 @@ source_set("interactive_ui_tests") {
     "//chrome/browser/ui/toasts",
     "//chrome/browser/ui/toasts/api:toasts",
     "//chrome/browser/ui/views/dictation",
+    "//chrome/browser/voice:features",
     "//chrome/test:test_support",
     "//components/tabs:test_support",
     "//content/test:test_support",
+    "//ui/events:dom_keycode_converter",
+    "//ui/gfx/geometry",
+    "//ui/views",
+    "//ui/views:test_support",
   ]
 
   if (!is_android) {

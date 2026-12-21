@@ -5,14 +5,20 @@
 #include "chrome/browser/dictation/hotkey_manager.h"
 
 #include <memory>
+#include <string>
+#include <string_view>
 
+#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/dictation/dictation_keyed_service_factory.h"
 #include "chrome/browser/dictation/features.h"
 #include "chrome/browser/dictation/scoped_global_hotkey.h"
 #include "chrome/browser/dictation/session_state.h"
 #include "chrome/browser/dictation/test_util.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/voice/features.h"
 #include "chrome/browser/voice/hotkeys/fake_hotkey_registry.h"
+#include "chrome/browser/voice/hotkeys/hotkey.h"
+#include "chrome/browser/voice/hotkeys/modifier_key_press_observer.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/prefs/pref_service.h"
@@ -21,8 +27,11 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/accelerators/command.h"
+#include "ui/events/event.h"
 #include "ui/events/event_constants.h"
+#include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/events/types/event_type.h"
 
 namespace dictation {
 
@@ -51,9 +60,12 @@ class DictationHotkeyManagerTest : public testing::Test {
 
   // The fake installed by MockDictationKeyedService for all managers.
   FakeGlobalAcceleratorListener& global_listener() {
-    return static_cast<MockDictationKeyedService*>(
-               DictationKeyedService::Get(&profile_))
-        ->fake_global_listener();
+    return mock_service().fake_global_listener();
+  }
+
+  MockDictationKeyedService& mock_service() {
+    return *static_cast<MockDictationKeyedService*>(
+        DictationKeyedService::Get(&profile_));
   }
 
  protected:
@@ -272,6 +284,94 @@ TEST_F(DictationHotkeyManagerTest, AcceleratorRepeatIgnored) {
   ui::Accelerator repeat_accelerator(ui::VKEY_D,
                                      ui::EF_CONTROL_DOWN | ui::EF_IS_REPEAT);
   EXPECT_TRUE(manager_->AcceleratorPressed(repeat_accelerator));
+}
+
+class DictationSingleKeyHotkeyManagerTest : public DictationHotkeyManagerTest {
+ public:
+  DictationSingleKeyHotkeyManagerTest() {
+    single_key_features_.InitWithFeatures(
+        {kDictationPressAndHold, voice::kVoiceSingleKeyHotkeys}, {});
+  }
+
+ protected:
+  void SetPrefs(std::string_view hold_hotkey) {
+    profile_.GetPrefs()->SetString(
+        prefs::kVoiceTypingHotkey,
+        ui::Command::AcceleratorToString(toggle_accelerator_));
+    profile_.GetPrefs()->SetString(prefs::kVoiceTypingPressAndHoldHotkey,
+                                   hold_hotkey);
+  }
+
+  const ui::Accelerator toggle_accelerator_{ui::VKEY_D, ui::EF_CONTROL_DOWN};
+  base::test::ScopedFeatureList single_key_features_;
+};
+
+TEST_F(DictationSingleKeyHotkeyManagerTest,
+       ModifierOnlyPressAndHoldHotkeyIsObservedNotRegistered) {
+  SetPrefs("ControlRight");
+  CreateManager();
+
+  // Only the toggle hotkey is an accelerator.
+  EXPECT_EQ(fake_registry_.registration_count(), 1);
+  EXPECT_EQ(fake_registry_.last_registered_accelerator(), toggle_accelerator_);
+  ASSERT_TRUE(manager_->modifier_key_observer_for_testing());
+  EXPECT_EQ(manager_->modifier_key_observer_for_testing()->hotkey(),
+            voice::Hotkey::FromSingleKey(ui::DomCode::CONTROL_RIGHT));
+  EXPECT_TRUE(GetDictationPressAndHoldHotkeyFromPrefs(&profile_).IsEmpty());
+}
+
+TEST_F(DictationSingleKeyHotkeyManagerTest,
+       ModifierOnlyPressDoesNotActOnThePress) {
+  SetPrefs("ControlRight");
+  CreateManager();
+  ASSERT_TRUE(manager_->modifier_key_observer_for_testing());
+
+  // The press may be the start of e.g. Ctrl+C, so Dictation is neither started
+  // nor stopped by it.
+  EXPECT_CALL(mock_service(), PressAndHoldHotkeyHandler()).Times(0);
+  EXPECT_CALL(mock_service(), ToggleHotkeyHandler()).Times(0);
+  manager_->modifier_key_observer_for_testing()->OnEvent(
+      ui::KeyEvent(ui::EventType::kKeyPressed, ui::VKEY_CONTROL,
+                   ui::DomCode::CONTROL_RIGHT, ui::EF_CONTROL_DOWN));
+}
+
+TEST_F(DictationSingleKeyHotkeyManagerTest,
+       PrefChangeFromModifierOnlyToChordStopsObserving) {
+  SetPrefs("ControlRight");
+  CreateManager();
+  ASSERT_TRUE(manager_->modifier_key_observer_for_testing());
+
+  const ui::Accelerator hold_accelerator(
+      ui::VKEY_D, ui::EF_CONTROL_DOWN | ui::EF_SHIFT_DOWN);
+  profile_.GetPrefs()->SetString(
+      prefs::kVoiceTypingPressAndHoldHotkey,
+      ui::Command::AcceleratorToString(hold_accelerator));
+  EXPECT_FALSE(manager_->modifier_key_observer_for_testing());
+  EXPECT_EQ(fake_registry_.last_registered_accelerator(), hold_accelerator);
+}
+
+TEST_F(DictationSingleKeyHotkeyManagerTest,
+       SingleNonModifierPressAndHoldHotkeyIsRegistered) {
+  SetPrefs("F13");
+  CreateManager();
+
+  EXPECT_EQ(fake_registry_.registration_count(), 2);
+  EXPECT_EQ(fake_registry_.last_registered_accelerator(),
+            ui::Accelerator(ui::VKEY_F13, ui::EF_NONE));
+  EXPECT_FALSE(manager_->modifier_key_observer_for_testing());
+}
+
+TEST_F(DictationHotkeyManagerTest,
+       SingleKeyIgnoredWhenSingleKeyHotkeysAreDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({kDictationPressAndHold},
+                                {voice::kVoiceSingleKeyHotkeys});
+  profile_.GetPrefs()->SetString(prefs::kVoiceTypingPressAndHoldHotkey,
+                                 "ControlRight");
+  CreateManager();
+
+  EXPECT_EQ(fake_registry_.registration_count(), 1);
+  EXPECT_FALSE(manager_->modifier_key_observer_for_testing());
 }
 
 }  // namespace

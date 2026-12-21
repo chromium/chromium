@@ -1627,6 +1627,13 @@ inline constexpr char kVisualGuidedSetterDockingName[] =
 inline constexpr char kVisualGuidedSetterDockingDescription[] =
     "Enables continuous docking in visual guided setter.";
 
+inline constexpr char kVoiceSingleKeyHotkeysName[] =
+    "Single-key voice press-and-hold hotkeys";
+inline constexpr char kVoiceSingleKeyHotkeysDescription[] =
+    "Allows the Dictation and TTC press-and-hold hotkeys to be a single key "
+    "pressed by itself, such as Right Ctrl or F13, in addition to key "
+    "combinations.";
+
 inline constexpr char kDoubleBufferCompositingName[] =
     "Double buffered compositing";
 inline constexpr char kDoubleBufferCompositingDescription[] =

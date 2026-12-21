@@ -12,6 +12,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "chrome/browser/dictation/session_state.h"
+#include "chrome/browser/voice/hotkeys/hotkey.h"
 #include "chrome/browser/voice/hotkeys/hotkey_hold_watcher.h"
 #include "chrome/browser/voice/hotkeys/hotkey_registration_delegate.h"
 #include "components/prefs/pref_change_registrar.h"
@@ -24,6 +25,10 @@ namespace ui {
 class GlobalAcceleratorListener;
 }
 
+namespace voice {
+class ModifierKeyPressObserver;
+}  // namespace voice
+
 namespace dictation {
 
 class DictationKeyedService;
@@ -34,10 +39,17 @@ class ScopedGlobalHotkey;
 ui::Accelerator GetDictationHotkeyFromPrefs(Profile* profile);
 
 // Returns the Dictation press-and-hold hotkey from prefs, or an empty
-// accelerator if it is unset or not registrable. May equal
-// GetDictationHotkeyFromPrefs() when the user configures the same shortcut for
-// both toggle and press-and-hold.
+// accelerator if it is unset, not registrable, or a modifier by itself (see
+// GetDictationPressAndHoldHotkey()). May equal GetDictationHotkeyFromPrefs()
+// when the user configures the same shortcut for both toggle and
+// press-and-hold.
 ui::Accelerator GetDictationPressAndHoldHotkeyFromPrefs(Profile* profile);
+
+// Returns the Dictation press-and-hold hotkey from prefs, which unlike the
+// toggle hotkey may also be a single key, such as Right Ctrl or F13, when
+// voice::kVoiceSingleKeyHotkeys is enabled. Empty if it is unset or invalid,
+// or kDictationPressAndHold is disabled.
+voice::Hotkey GetDictationPressAndHoldHotkey(Profile* profile);
 
 // Returns whether `state` counts as listening, i.e. whether the OS-wide hotkey
 // should be registered.
@@ -48,7 +60,9 @@ bool IsListeningState(SessionState state);
 //   listening.
 // - Press-and-hold hotkey: holding the shortcut starts listening and releasing
 //   it stops listening (push-to-talk). A shorter press does nothing, unless the
-//   shortcut is also the toggle hotkey, in which case it toggles.
+//   shortcut is also the toggle hotkey, in which case it toggles. It may also
+//   be a single key; a modifier by itself (e.g. Right Ctrl) is observed rather
+//   than registered, and a press of it while already listening does nothing.
 // It listens to preference changes and registers both hotkeys with standard
 // priority using a delegate. While Dictation is listening, it also registers
 // the toggle hotkey OS-wide so that Dictation can be stopped from any window.
@@ -84,6 +98,10 @@ class HotkeyManager : public ui::AcceleratorTarget {
   voice::HotkeyHoldWatcher* hold_watcher_for_testing() {
     return hold_watcher_.get();
   }
+  // Non-null while the press-and-hold hotkey is a modifier by itself.
+  voice::ModifierKeyPressObserver* modifier_key_observer_for_testing() {
+    return modifier_key_observer_.get();
+  }
 
   // ui::AcceleratorTarget:
   bool AcceleratorPressed(const ui::Accelerator& accelerator) override;
@@ -108,6 +126,9 @@ class HotkeyManager : public ui::AcceleratorTarget {
   // key-release events are not intercepted.
   void StartHoldWatcher();
   void OnHoldThresholdReached();
+  // Handles a press of a modifier-only press-and-hold hotkey, observed by
+  // `modifier_key_observer_`.
+  void OnModifierOnlyHoldHotkeyPressed();
   void OnHotkeyHoldEnded(voice::HotkeyHoldWatcher::Result result);
   void OnWatchedTabWillDeactivate(tabs::TabInterface* tab);
   void OnWatchedTabWillDetach(tabs::TabInterface* tab,
@@ -131,6 +152,9 @@ class HotkeyManager : public ui::AcceleratorTarget {
       toggle_hotkey_registration_;
   std::unique_ptr<voice::HotkeyRegistrationDelegate::ScopedRegistration>
       press_and_hold_hotkey_registration_;
+  // Observes the press-and-hold hotkey instead of
+  // `press_and_hold_hotkey_registration_` when it's a modifier by itself.
+  std::unique_ptr<voice::ModifierKeyPressObserver> modifier_key_observer_;
 
   bool listening_ = false;
   std::unique_ptr<voice::HotkeyHoldWatcher> hold_watcher_;

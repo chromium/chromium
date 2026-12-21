@@ -14,12 +14,14 @@ source_set("hotkeys") {
     "hotkey_hold_watcher.h",
     "hotkey_pref_util.h",
     "hotkey_registration_delegate.h",
+    "modifier_key_press_observer.h",
   ]
   sources = [
     "application_hotkey_registration_delegate.cc",
     "hotkey.cc",
     "hotkey_hold_watcher.cc",
     "hotkey_pref_util.cc",
+    "modifier_key_press_observer.cc",
   ]
   public_deps = [
     "//base",
@@ -56,6 +58,7 @@ source_set("unit_tests") {
     "hotkey_hold_watcher_unittest.cc",
     "hotkey_pref_util_unittest.cc",
     "hotkey_unittest.cc",
+    "modifier_key_press_observer_unittest.cc",
   ]
   deps = [
     ":hotkeys",

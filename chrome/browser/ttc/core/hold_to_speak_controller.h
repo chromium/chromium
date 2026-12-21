@@ -6,12 +6,18 @@
 #define CHROME_BROWSER_TTC_CORE_HOLD_TO_SPEAK_CONTROLLER_H_
 
 #include <memory>
+#include <variant>
 
 #include "base/memory/raw_ref.h"
+#include "chrome/browser/voice/hotkeys/hotkey.h"
 #include "chrome/browser/voice/hotkeys/hotkey_hold_watcher.h"
 #include "chrome/browser/voice/hotkeys/hotkey_registration_delegate.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "ui/base/accelerators/accelerator.h"
+
+namespace voice {
+class ModifierKeyPressObserver;
+}  // namespace voice
 
 namespace ttc {
 
@@ -22,6 +28,11 @@ class SessionViewDelegate;
 // kTtcHoldToSpeakThreshold turns the microphone on, and releasing it turns
 // the microphone off. Shorter presses do nothing. The hotkey works while any of
 // the profile's browser windows, or the session's voice plate, has focus.
+//
+// The shortcut may also be a single key (see voice::kVoiceSingleKeyHotkeys).
+// A modifier by itself, such as Right Ctrl, is observed rather than registered
+// as an accelerator, uses voice::kModifierKeyHoldThreshold, and a press of
+// another key (e.g. Ctrl+C) before the threshold cancels the hold.
 //
 // Owned by SessionViewImpl, so the hotkey is only registered during a session.
 class HoldToSpeakController : public ui::AcceleratorTarget {
@@ -44,30 +55,59 @@ class HoldToSpeakController : public ui::AcceleratorTarget {
   voice::HotkeyHoldWatcher* hold_watcher_for_testing() {
     return hold_watcher_.get();
   }
+  // Non-null while the hotkey is a modifier by itself.
+  voice::ModifierKeyPressObserver* modifier_key_observer_for_testing() {
+    return modifier_key_observer();
+  }
 
   // ui::AcceleratorTarget:
   bool AcceleratorPressed(const ui::Accelerator& accelerator) override;
   bool CanHandleAccelerators() const override;
 
  private:
-  // Returns the hotkey from prefs, or an empty accelerator if there is none.
-  ui::Accelerator GetHotkey() const;
+  using ScopedRegistrationPtr =
+      std::unique_ptr<voice::HotkeyRegistrationDelegate::ScopedRegistration>;
+  struct AcceleratorWatchState {
+    ScopedRegistrationPtr browser;
+    ScopedRegistrationPtr overlay;
+  };
+  // Used only for modifier-only single keys; non-modifier single keys (e.g.
+  // F13) register as accelerators and use AcceleratorWatchState.
+  using ModifierKeyWatchState =
+      std::unique_ptr<voice::ModifierKeyPressObserver>;
+  using WatchState = std::variant<std::monostate,
+                                  AcceleratorWatchState,
+                                  ModifierKeyWatchState>;
+
+  // Returns the hotkey from prefs, or an empty hotkey if there is none.
+  voice::Hotkey GetHotkey() const;
   void UpdateRegistration();
+  voice::ModifierKeyPressObserver* modifier_key_observer() const {
+    auto* observer = std::get_if<ModifierKeyWatchState>(&watch_state_);
+    return observer ? observer->get() : nullptr;
+  }
+  // Handles a press of a modifier-only hotkey, observed by
+  // ModifierKeyWatchState.
+  void OnModifierOnlyHotkeyPressed();
+  // Starts watching a press of `hotkey` if the session is live.
+  void StartHoldWatcher(const voice::Hotkey& hotkey);
 
   void OnHoldThresholdReached();
   void OnHoldEnded(voice::HotkeyHoldWatcher::Result result);
 
   const raw_ref<SessionViewDelegate> delegate_;
+  // Used only while `watch_state_` holds AcceleratorWatchState, kept for the
+  // controller's lifetime so the shortcut pref can switch back to an
+  // accelerator at runtime. Declared before `watch_state_` so registrations are
+  // destroyed before the delegates.
   const std::unique_ptr<voice::HotkeyRegistrationDelegate>
       browser_registration_delegate_;
   const raw_ref<voice::HotkeyRegistrationDelegate>
       overlay_registration_delegate_;
   PrefChangeRegistrar pref_registrar_;
-  // The hotkey's registrations through the delegates above.
-  std::unique_ptr<voice::HotkeyRegistrationDelegate::ScopedRegistration>
-      browser_registration_;
-  std::unique_ptr<voice::HotkeyRegistrationDelegate::ScopedRegistration>
-      overlay_registration_;
+  // Mutually exclusive watch state: unset (monostate), accelerator
+  // registrations, or an observer for a modifier-only hotkey.
+  WatchState watch_state_;
   // Watches the hotkey from its press until its release.
   std::unique_ptr<voice::HotkeyHoldWatcher> hold_watcher_;
 };

@@ -14420,6 +14420,7 @@ from previous Chrome versions.
   <int value="-217722237" label="OmniboxSuggestRequestPriority:disabled"/>
   <int value="-217352290"
       label="BindingManagerUseNotPerceptibleBinding:disabled"/>
+  <int value="-217220273" label="VoiceSingleKeyHotkeys:enabled"/>
   <int value="-217127288" label="HistoryPageHistorySyncPromo:enabled"/>
   <int value="-216219963" label="ash-shelf-color-scheme"/>
   <int value="-216189310"
@@ -15914,6 +15915,7 @@ from previous Chrome versions.
   <int value="225059444" label="ViewTransitionLayeredCapture:enabled"/>
   <int value="225610933" label="SystemLatinPhysicalTyping:enabled"/>
   <int value="225857705" label="NtpNextFeatures:disabled"/>
+  <int value="225960893" label="VoiceSingleKeyHotkeys:disabled"/>
   <int value="226317496" label="PermissionsGestureGatedPrompts:disabled"/>
   <int value="226590039" label="OverviewButton:disabled"/>
   <int value="226633333"

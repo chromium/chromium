@@ -1649,6 +1649,7 @@ source_set("core") {
       "//chrome/browser/ui/webui/webui_toolbar:initial_webui_features_switch",
       "//chrome/browser/ui/webui/whats_new",
       "//chrome/browser/ui/webui_browser",
+      "//chrome/browser/voice:features",
       "//chrome/browser/web_applications",
       "//chrome/browser/web_applications:features",
       "//chrome/browser/web_applications:sub_apps_service",

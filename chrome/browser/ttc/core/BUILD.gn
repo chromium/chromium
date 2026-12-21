@@ -342,6 +342,7 @@ source_set("impl") {
       "//chrome/browser/ui/views/frame:browser_view_header",
       "//chrome/browser/ui/views/interaction",
       "//chrome/browser/ui/views/toolbar",
+      "//chrome/browser/voice:features",
       "//components/prefs",
       "//components/signin/public/base",
       "//components/signin/public/identity_manager",
@@ -547,10 +548,12 @@ source_set("unit_tests") {
     deps += [
       ":prefs",
       "//chrome/browser/ui/toasts/api:toasts",
+      "//chrome/browser/voice:features",
       "//chrome/browser/voice/hotkeys:test_support",
       "//components/prefs",
       "//ui/base",
       "//ui/events",
+      "//ui/events:dom_keycode_converter",
     ]
     if (is_mac || is_win || is_linux) {
       sources += [ "async_output_volume_monitor_unittest.cc" ]
