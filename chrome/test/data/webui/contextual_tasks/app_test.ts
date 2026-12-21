@@ -4,7 +4,6 @@
 
 import 'chrome://contextual-tasks/app.js';
 
-import type {OnBeforeRequestDetails} from 'chrome://contextual-tasks/app.js';
 import {ToolbarBrowserProxyImpl} from 'chrome://contextual-tasks/contextual_tasks_toolbar_browser_proxy.js';
 import {PostMessageHandler} from 'chrome://contextual-tasks/post_message_handler.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
@@ -29,7 +28,8 @@ import {PageCallbackRouter as SearchboxPageCallbackRouter, PageHandlerRemote as 
 // </if>
 // clang-format on
 
-function createBeforeRequestDetails(url: string): OnBeforeRequestDetails {
+function createBeforeRequestDetails(url: string):
+    chrome.webRequest.OnBeforeRequestDetails {
   return {
     requestId: '1',
     url,

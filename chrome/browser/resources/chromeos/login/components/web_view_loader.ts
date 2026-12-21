@@ -64,31 +64,6 @@ interface WebviewCallback {
   (): void;
 }
 
-interface ErrorDetailsListener {
-  (details: ErrorDetails): void;
-}
-
-interface OnCompletedDetailsListener {
-  (details: OnCompletedDetails): void;
-}
-
-interface ErrorDetails {
-  url?: string;
-  error?: string;
-}
-
-interface OnCompletedDetails {
-  statusCode?: number;
-}
-
-interface WebRequestObserver {
-  onCompleted:
-      chrome.webRequest.WebRequestBaseEvent<OnCompletedDetailsListener>;
-  onErrorOccurred: chrome.webRequest.WebRequestBaseEvent<ErrorDetailsListener>;
-}
-
-
-
 // WebViewLoader assists on the process of loading an URL into a webview.
 // It listens for events from the webRequest API for the given URL and
 // calls loadFailureCallback case of failure.
@@ -153,28 +128,20 @@ export class WebViewLoader {
       });
     }
 
-    const request = this.webview.request;
     // Monitor webRequests API events
-    assert(this.isWebRequestObserver(request));
+    this.webview.request.onCompleted.addListener(this.onCompleted.bind(this), {
+      urls: ['<all_urls>'],
+      types: ['main_frame' as chrome.webRequest.ResourceType],
+    });
 
-    (request as WebRequestObserver)
-        .onCompleted.addListener(this.onCompleted.bind(this), {
-          urls: ['<all_urls>'],
-          types: ['main_frame' as chrome.webRequest.ResourceType],
-        });
-
-    (request as WebRequestObserver)
-        .onErrorOccurred.addListener(this.onErrorOccurred.bind(this), {
+    this.webview.request.onErrorOccurred.addListener(
+        this.onErrorOccurred.bind(this), {
           urls: ['<all_urls>'],
           types: ['main_frame' as chrome.webRequest.ResourceType],
         });
 
     // The only instance of the WebViewLoader.
     WebViewLoader.instances[webview.id] = this;
-  }
-
-  private isWebRequestObserver(obj: any): obj is WebRequestObserver {
-    return 'onCompleted' in obj && 'onErrorOccurred' in obj;
   }
 
   // Clears the internal state of the EULA loader. Stops the timeout timer
@@ -236,7 +203,7 @@ export class WebViewLoader {
   /**
    * webRequest API Event Handler for 'onErrorOccurred'.
    */
-  onErrorOccurred(details: ErrorDetails) {
+  onErrorOccurred(details: chrome.webRequest.OnErrorOccurredDetails) {
     console.warn(
         'Failed to load ' + details.url + ' with error ' + details.error);
     if (!this.isPerformingRequests) {
@@ -263,9 +230,8 @@ export class WebViewLoader {
 
   /**
    * webRequest API Event Handler for 'onCompleted'
-   * @suppress {missingProperties} no statusCode for details
    */
-  onCompleted(details: OnCompletedDetails) {
+  onCompleted(details: chrome.webRequest.OnCompletedDetails) {
     if (!this.isPerformingRequests) {
       return;
     }

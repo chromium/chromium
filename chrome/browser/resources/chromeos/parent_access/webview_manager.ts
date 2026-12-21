@@ -4,10 +4,12 @@
 
 type ShouldSendTokenToUrlFunction = (token: string) => boolean;
 type AllowedRequestFunction = (request: string) => boolean;
-type OnBeforeSendHeadersListener = (obj: any) =>
-    chrome.webRequest.BlockingResponse|null;
-type OnBeforeRequestListener = (obj: any) =>
-    chrome.webRequest.BlockingResponse|null;
+type OnBeforeSendHeadersListener =
+    (details: chrome.webRequest.OnBeforeSendHeadersDetails) =>
+        chrome.webRequest.BlockingResponse|null;
+type OnBeforeRequestListener =
+    (details: chrome.webRequest.OnBeforeRequestDetails) =>
+        chrome.webRequest.BlockingResponse|null;
 
 /**
  * Class that handles managing and configuring a <webview> for use
@@ -50,8 +52,9 @@ export class WebviewManager {
           this.shouldSendTokenToUrlListener_);
       this.shouldSendTokenToUrlListener_ = null;
     }
-    this.shouldSendTokenToUrlListener_ = (details) => {
+    this.shouldSendTokenToUrlListener_ = details => {
       if (shouldSendTokenToUrlFn(details.url)) {
+        details.requestHeaders = details.requestHeaders || [];
         details.requestHeaders.push({
           name: 'Authorization',
           value: 'Bearer ' + accessToken,
@@ -78,7 +81,7 @@ export class WebviewManager {
           this.allowedRequestListener_);
       this.allowedRequestListener_ = null;
     }
-    this.allowedRequestListener_ = (details) => {
+    this.allowedRequestListener_ = details => {
       return {cancel: !allowedRequestFn(details.url)};
     };
 

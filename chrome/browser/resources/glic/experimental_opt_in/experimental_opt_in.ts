@@ -150,7 +150,7 @@ export class ExperimentalOptInApp {
 
     if (isFullWebView(this.webview_)) {
       this.webview_.request.onBeforeRequest.addListener(
-          (details: {url: string, frameId: number}) => {
+          details => {
             if (details.frameId !== 0) {
               return {};
             }
@@ -173,7 +173,7 @@ export class ExperimentalOptInApp {
           },
           {
             urls: ['<all_urls>'],
-            types: ['main_frame'],
+            types: ['main_frame' as chrome.webRequest.ResourceType],
           },
           ['blocking']);
     } else {

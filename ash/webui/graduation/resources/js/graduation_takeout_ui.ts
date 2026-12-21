@@ -199,7 +199,7 @@ export class GraduationTakeoutUi extends PolymerElement {
 
     // The done button is made visible when the image shown at the end of the
     // Takeout flow is displayed to the user.
-    this.webview.request.onCompleted.addListener((details: any) => {
+    this.webview.request.onCompleted.addListener(details => {
       if (details.statusCode === 200 &&
           details.url.startsWith(TAKEOUT_COMPLETED_BANNER_BASE_URL)) {
         getGraduationUiHandler().onTransferComplete();

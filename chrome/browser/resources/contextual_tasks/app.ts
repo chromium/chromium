@@ -35,7 +35,6 @@ import './ghost_loader.js';
 import './top_toolbar.js';
 
 import type {LoadAbortEvent, LoadEvent, NewWindowEvent, PermissionRequestEvent} from '/shared/guest_view/slim_webview.js';
-import type {ChromeEvent} from '/tools/typescript/definitions/chrome_event.js';
 import {assert} from 'chrome://resources/js/assert.js';
 import {EventTracker} from 'chrome://resources/js/event_tracker.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
@@ -106,12 +105,6 @@ declare global {
         PermissionRequestEvent;
   }
 }
-
-type ChromeEventFunctionType<T> =
-    T extends ChromeEvent<infer ListenerType>? ListenerType : never;
-
-export type OnBeforeRequestDetails = Parameters<
-    ChromeEventFunctionType<typeof chrome.webRequest.onBeforeRequest>>[0];
 
 // The url query parameter keys for the viewport size.
 const VIEWPORT_HEIGHT_KEY = 'bih';
@@ -1853,22 +1846,21 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
     return url;
   }
 
-  private onBeforeRequest:
-      ChromeEventFunctionType<typeof chrome.webRequest.onBeforeRequest> =
-          (details): chrome.webRequest.BlockingResponse => {
-            const url = new URL(details.url);
-            const newUrl = this.addCommonSearchParams(url);
-            const isSigninDomain =
-                !!this.signInDomains_.find((domain) => domain === url.host);
+  private onBeforeRequest = (details: chrome.webRequest.OnBeforeRequestDetails):
+                                chrome.webRequest.BlockingResponse => {
+    const url = new URL(details.url);
+    const newUrl = this.addCommonSearchParams(url);
+    const isSigninDomain =
+        !!this.signInDomains_.find((domain) => domain === url.host);
 
-            if (this.host_ && !isSigninDomain) {
-              newUrl.host = this.host_;
-            }
-            if (newUrl.href !== details.url) {
-              return {redirectUrl: newUrl.href};
-            }
-            return {};
-          };
+    if (this.host_ && !isSigninDomain) {
+      newUrl.host = this.host_;
+    }
+    if (newUrl.href !== details.url) {
+      return {redirectUrl: newUrl.href};
+    }
+    return {};
+  };
 
   getThreadUrlForTesting() {
     return this.$.threadFrame.src;
@@ -1970,7 +1962,7 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
     return this.isNavigatingFromAiPage_;
   }
 
-  onBeforeRequestForTesting(details: OnBeforeRequestDetails) {
+  onBeforeRequestForTesting(details: chrome.webRequest.OnBeforeRequestDetails) {
     return this.onBeforeRequest(details);
   }
 

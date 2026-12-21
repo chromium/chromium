@@ -585,13 +585,13 @@ suite('WebviewContentScriptTest', function() {
 
 
     // Set up request interception for normal and WebSocket requests.
-    webview.request.onBeforeRequest.addListener((details: {url: string}) => {
+    webview.request.onBeforeRequest.addListener(details => {
       signalObservation(details.url, 'onBeforeRequest');
       return {};
     }, {urls: ['*://*/*', 'ws://*/*']}, ['blocking']);
 
     // Set up request interception for basic authentication.
-    webview.request.onAuthRequired.addListener((details: {url: string}) => {
+    webview.request.onAuthRequired.addListener(details => {
       signalObservation(details.url, 'onAuthRequired');
       return {
         authCredentials: {

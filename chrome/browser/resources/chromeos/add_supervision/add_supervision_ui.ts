@@ -140,7 +140,7 @@ export class AddSupervisionUi extends PolymerElement {
 
       // Block any requests to URLs other than one specified
       // by eventOriginFilter.
-      webview.request.onBeforeRequest.addListener((details: {url: string}) => {
+      webview.request.onBeforeRequest.addListener(details => {
         return {cancel: !isAllowedRequest(details.url)};
       }, {urls: ['<all_urls>']}, ['blocking']);
 
