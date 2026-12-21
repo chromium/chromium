@@ -294,6 +294,10 @@ public class LocationBarMediator
             _ -> {
                 updateActivationChip();
             };
+    private final Callback<String> mUserTextObserver =
+            _ -> {
+                updateActivationChip();
+            };
 
     private SelectableView mUrlBarSelectableView;
     private SelectableView mFuseboxAttachmentsSelectableView;
@@ -3023,8 +3027,7 @@ public class LocationBarMediator
                     .setDisplayState(DisplayState.DRAFTING);
             // TODO(https://crbug.com/534359434): Remove bespoke update calls.
             updateButtonVisibility();
-        } else if (!TextUtils.equals(
-                mCurrentInput.getUserText(), mCurrentInput.getInitialUserText())) {
+        } else if (userInputDiffersFromInitial()) {
             revertChanges();
             updateButtonVisibility();
         } else {
@@ -3466,6 +3469,7 @@ public class LocationBarMediator
                 .getSiteSearchDataSupplier()
                 .addSyncObserverAndCallIfNonNull(mSiteSearchDataObserver);
         mCurrentInput.getPreviewMatchUrlSupplier().addSyncObserver(mPreviewMatchUrlObserver);
+        mCurrentInput.getUserTextSupplier().addSyncObserver(mUserTextObserver);
     }
 
     /**
@@ -3480,6 +3484,7 @@ public class LocationBarMediator
         input.getDisplayStateSupplier().removeObserver(mDisplayStateObserver);
         input.getSiteSearchDataSupplier().removeObserver(mSiteSearchDataObserver);
         input.getPreviewMatchUrlSupplier().removeObserver(mPreviewMatchUrlObserver);
+        input.getUserTextSupplier().removeObserver(mUserTextObserver);
     }
 
     @Override
@@ -4052,13 +4057,14 @@ public class LocationBarMediator
      * attachments. The unchanged page URL does not count, and third party engines keep navigating
      * to their own AI Mode destination.
      */
+    @RequiresNonNull("mCurrentInput")
     private boolean canSubmitToAiModeFromSrp() {
         if (!mIsFuseboxEligible || !OmniboxFeatures.isDynamicAimFulfillmentEnabled()) {
             return false;
         }
         boolean hasEnteredText =
-                !isUrlBarTextUnchanged()
-                        && !TextUtils.isEmpty(mUrlCoordinator.getTextWithAutocomplete());
+                mCurrentInput.userInputDiffersFromInitial()
+                        && !TextUtils.isEmpty(mCurrentInput.getUserText());
         return hasEnteredText || mFuseboxCoordinator.getHasAttachmentsSupplier().get();
     }
 

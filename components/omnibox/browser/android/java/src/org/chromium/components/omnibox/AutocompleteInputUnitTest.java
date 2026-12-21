@@ -6,6 +6,7 @@ package org.chromium.components.omnibox;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.verify;
@@ -219,6 +220,11 @@ public class AutocompleteInputUnitTest {
         mInput.setUserText("");
         mInput.setSiteSearchData(new SiteSearchData("example.com", "Example"));
         assertTrue(mInput.userInputDiffersFromInitial());
+
+        // Restoring initial input clears active site search as well.
+        mInput.restoreInitialInput();
+        assertNull(mInput.getSiteSearchData());
+        assertFalse(mInput.userInputDiffersFromInitial());
     }
 
     @Test
@@ -410,6 +416,30 @@ public class AutocompleteInputUnitTest {
 
         assertEquals("user text", mInput.getUserText());
         assertEquals(JUnitTestGURLs.BLUE_1, mInput.getPreviewMatchUrl());
+    }
+
+    @Test
+    public void restoreInitialInput_clearsSiteSearchData() {
+        mInput.setInitialInput("en.wikipedia.org/wiki/Main_Page", JUnitTestGURLs.BLUE_1);
+        mInput.setUserText("wiki");
+        mInput.setPreviewMatchUrl(JUnitTestGURLs.RED_1);
+        mInput.setSiteSearchData(new SiteSearchData("@bookmarks", "Search Bookmarks"));
+
+        assertTrue(mInput.userInputDiffersFromInitial());
+        assertTrue(mInput.allowExactKeywordMatch());
+
+        SiteSearchData[] observedSiteSearchData = {mInput.getSiteSearchData()};
+        mInput.getSiteSearchDataSupplier()
+                .addSyncObserver(data -> observedSiteSearchData[0] = data);
+
+        mInput.restoreInitialInput();
+
+        assertEquals("en.wikipedia.org/wiki/Main_Page", mInput.getUserText());
+        assertEquals(JUnitTestGURLs.BLUE_1, mInput.getPreviewMatchUrl());
+        assertNull(mInput.getSiteSearchData());
+        assertNull(observedSiteSearchData[0]);
+        assertFalse(mInput.allowExactKeywordMatch());
+        assertFalse(mInput.userInputDiffersFromInitial());
     }
 
     @Test

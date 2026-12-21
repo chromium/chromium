@@ -487,10 +487,14 @@ public class AutocompleteInput implements UserData {
         return this;
     }
 
-    /** Restores the user text and preview match URL to their initial values. */
+    /**
+     * Restores the user text and preview match URL to their initial values, and clears any active
+     * site search state.
+     */
     public AutocompleteInput restoreInitialInput() {
         setUserText(mInitialUserText);
         setPreviewMatchUrl(mInitialPreviewMatchUrl);
+        setSiteSearchData(null);
         return this;
     }
 

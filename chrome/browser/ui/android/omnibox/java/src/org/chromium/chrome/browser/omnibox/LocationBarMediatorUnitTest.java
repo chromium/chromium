@@ -1790,6 +1790,84 @@ public class LocationBarMediatorUnitTest {
     }
 
     @Test
+    public void testEscapePress_revertChangesClearsSiteSearchData() {
+        mMediator.onFinishNativeInitialization();
+        mProfileSupplier.set(mProfile);
+        mMediator.onUrlFocusChange(/* hasFocus= */ true);
+
+        AutocompleteInput input = mSessionState.getAutocompleteInput();
+        SiteSearchData siteSearchData = new SiteSearchData("@bookmarks", "Search Bookmarks");
+        input.setInitialUserText("en.wikipedia.org/wiki/Main_Page");
+        input.setUserText("wiki");
+        input.setSiteSearchData(siteSearchData);
+        input.setDisplayState(DisplayState.SUGGESTIONS);
+
+        // 1st ESC: dismiss suggestions -> DRAFTING + STANDBY, keeping active site search chip.
+        assertTrue(mMediator.handleEscPress());
+        assertEquals(DisplayState.DRAFTING, input.getDisplayState());
+        assertAutocompleteState(AutocompleteState.STANDBY);
+        assertEquals(siteSearchData, input.getSiteSearchData());
+
+        // 2nd ESC: revert changes -> restores initial URL and clears site search chip.
+        clearInvocations(mAutocompleteCoordinator, mUrlCoordinator);
+        assertTrue(mMediator.handleEscPress());
+        assertNull(input.getSiteSearchData());
+        assertEquals(input.getInitialUserText(), input.getUserText());
+        assertEquals(DisplayState.DRAFTING, input.getDisplayState());
+        assertAutocompleteState(AutocompleteState.STANDBY);
+        verify(mUrlCoordinator)
+                .setUrlBarData(
+                        mUrlBarDataCaptor.capture(),
+                        eq(ScrollType.NO_SCROLL),
+                        eq(TextSelection.SELECT_ALL));
+        assertEquals("en.wikipedia.org/wiki/Main_Page", mUrlBarDataCaptor.getValue().displayText);
+        verify(mUrlCoordinator).setKeyboardVisibility(false);
+        verify(mAutocompleteCoordinator, never()).endInput();
+        verify(mUrlCoordinator, never()).endInput();
+
+        // 3rd ESC: input matches initial and has no site search -> ends input.
+        assertTrue(mMediator.handleEscPress());
+        verify(mAutocompleteCoordinator, atLeastOnce()).endInput();
+        verify(mUrlCoordinator).endInput();
+    }
+
+    @Test
+    public void testEscapePress_activeSiteSearchWithMatchingUserTextRevertsChanges() {
+        mMediator.onFinishNativeInitialization();
+        mProfileSupplier.set(mProfile);
+        mMediator.onUrlFocusChange(/* hasFocus= */ true);
+
+        AutocompleteInput input = mSessionState.getAutocompleteInput();
+        input.setInitialUserText("");
+        input.setUserText("");
+        input.setSiteSearchData(new SiteSearchData("@bookmarks", "Search Bookmarks"));
+        input.setAutocompleteState(AutocompleteState.STANDBY);
+        input.setDisplayState(DisplayState.DRAFTING);
+
+        // Even though userText matches initialUserText, active site search should trigger
+        // revertChanges() rather than immediately ending input.
+        clearInvocations(mAutocompleteCoordinator, mUrlCoordinator);
+        assertTrue(mMediator.handleEscPress());
+        assertNull(input.getSiteSearchData());
+        assertEquals("", input.getUserText());
+        assertEquals(DisplayState.DRAFTING, input.getDisplayState());
+        verify(mUrlCoordinator)
+                .setUrlBarData(
+                        mUrlBarDataCaptor.capture(),
+                        eq(ScrollType.NO_SCROLL),
+                        eq(TextSelection.SELECT_ALL));
+        assertEquals("", mUrlBarDataCaptor.getValue().displayText);
+        verify(mUrlCoordinator).setKeyboardVisibility(false);
+        verify(mAutocompleteCoordinator, never()).endInput();
+        verify(mUrlCoordinator, never()).endInput();
+
+        // Next ESC ends input now that site search is cleared.
+        assertTrue(mMediator.handleEscPress());
+        verify(mAutocompleteCoordinator, atLeastOnce()).endInput();
+        verify(mUrlCoordinator).endInput();
+    }
+
+    @Test
     public void testEscapePress_restoresFocusToTabAfterScrimDismissed() {
         AutocompleteInput input = new AutocompleteInput();
         input.setDisplayState(DisplayState.SUGGESTIONS);
@@ -6599,7 +6677,7 @@ public class LocationBarMediatorUnitTest {
         verify(mLocationBarLayout, times(2)).setAiModeButtonState(AiModeButtonState.HIDDEN);
 
         input.setPreviewMatchUrl(null);
-        verify(mLocationBarLayout, times(2))
+        verify(mLocationBarLayout, times(3))
                 .setAiModeButtonState(AiModeButtonState.VISIBLE_INACTIVE);
 
         clearInvocations(mLocationBarLayout);
@@ -7341,16 +7419,19 @@ public class LocationBarMediatorUnitTest {
     })
     public void testAiModeButtonState_srpRoutedTool_inactiveUntilAimFulfillment() {
         OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
-        beginSrpRoutedInputForAiModeButton(AutocompleteRequestType.IMAGE_GENERATION);
+        AutocompleteInput input =
+                beginSrpRoutedInputForAiModeButton(AutocompleteRequestType.IMAGE_GENERATION);
+        input.setPreviewMatchUrl(null);
         assertEquals(AiModeButtonState.VISIBLE_INACTIVE, mMediator.computeAiModeButtonState());
 
-        doReturn("query").when(mUrlCoordinator).getTextWithoutAutocomplete();
+        input.setUserText("query");
         mUrlTextWithAutocomplete = "query";
         assertEquals(AiModeButtonState.VISIBLE_INACTIVE_SEND, mMediator.computeAiModeButtonState());
 
         setWillFulfillInAim(true);
         assertEquals(AiModeButtonState.VISIBLE_ACTIVE_SEND, mMediator.computeAiModeButtonState());
 
+        input.setUserText("");
         mUrlTextWithAutocomplete = "";
         assertEquals(AiModeButtonState.VISIBLE_ACTIVE, mMediator.computeAiModeButtonState());
     }
@@ -7472,10 +7553,12 @@ public class LocationBarMediatorUnitTest {
     })
     public void testAiModeButtonState_updatedWhenFulfillmentModeChanges() {
         OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
-        beginSrpRoutedInputForAiModeButton(AutocompleteRequestType.IMAGE_GENERATION);
+        AutocompleteInput input =
+                beginSrpRoutedInputForAiModeButton(AutocompleteRequestType.IMAGE_GENERATION);
+        input.setPreviewMatchUrl(null);
         mMediator.onUrlFocusChange(/* hasFocus= */ true);
         mFuseboxStateSupplier.set(FuseboxState.EXPANDED);
-        doReturn("query").when(mUrlCoordinator).getTextWithoutAutocomplete();
+        input.setUserText("query");
         mUrlTextWithAutocomplete = "query";
         clearInvocations(mLocationBarLayout);
 
@@ -7593,7 +7676,8 @@ public class LocationBarMediatorUnitTest {
         OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
         AutocompleteInput input =
                 beginSrpRoutedInputForAiModeButton(AutocompleteRequestType.IMAGE_GENERATION);
-        doReturn("a cat").when(mUrlCoordinator).getTextWithoutAutocomplete();
+        input.setPreviewMatchUrl(null);
+        input.setUserText("a cat");
         mUrlTextWithAutocomplete = "a cat";
         assertEquals(AiModeButtonState.VISIBLE_INACTIVE_SEND, mMediator.computeAiModeButtonState());
         stubEnterExplicitAimModeSwitchesToAim();
@@ -7627,7 +7711,8 @@ public class LocationBarMediatorUnitTest {
         OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
         AutocompleteInput input =
                 beginSrpRoutedInputForAiModeButton(AutocompleteRequestType.SEARCH);
-        doReturn("a cat").when(mUrlCoordinator).getTextWithoutAutocomplete();
+        input.setPreviewMatchUrl(null);
+        input.setUserText("a cat");
         mUrlTextWithAutocomplete = "a cat";
         assertEquals(AiModeButtonState.VISIBLE_INACTIVE_SEND, mMediator.computeAiModeButtonState());
         stubEnterExplicitAimModeSwitchesToAim();
@@ -7652,13 +7737,9 @@ public class LocationBarMediatorUnitTest {
         // Focusing the omnibox on a web page keeps the page URL in the URL bar.
         input.setPreviewMatchUrl(null);
         input.setInitialUserText("example.com").setUserText("example.com");
-        doReturn("example.com").when(mUrlCoordinator).getTextWithoutAutocomplete();
-        mUrlTextWithAutocomplete = "example.com";
         assertEquals(AiModeButtonState.VISIBLE_INACTIVE, mMediator.computeAiModeButtonState());
 
         input.setUserText("cats");
-        doReturn("cats").when(mUrlCoordinator).getTextWithoutAutocomplete();
-        mUrlTextWithAutocomplete = "cats";
         assertEquals(AiModeButtonState.VISIBLE_INACTIVE_SEND, mMediator.computeAiModeButtonState());
     }
 
@@ -7674,11 +7755,43 @@ public class LocationBarMediatorUnitTest {
                 createTestAiModeButtonUiConfig(
                         "https://3p.com/ai?q={searchTerms}", new GURL("https://3p.com/ai")));
         OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
-        beginSrpRoutedInputForAiModeButton(AutocompleteRequestType.SEARCH);
-        mUrlTextWithAutocomplete = "cat pictures";
+        AutocompleteInput input =
+                beginSrpRoutedInputForAiModeButton(AutocompleteRequestType.SEARCH);
+        input.setPreviewMatchUrl(null);
+        input.setUserText("cat pictures");
 
         // Third party engines keep the click that navigates to their own AI Mode destination.
         assertEquals(AiModeButtonState.VISIBLE_INACTIVE, mMediator.computeAiModeButtonState());
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    @DisableFeatures(OmniboxFeatureList.OMNIBOX_STATEFUL_AI_MODE_BUTTON)
+    public void testAiModeButtonState_revertChangesWithSiteSearch_reactivelyUpdatesToInactive() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
+        AutocompleteInput input =
+                beginSrpRoutedInputForAiModeButton(AutocompleteRequestType.SEARCH);
+        input.setPreviewMatchUrl(null);
+        input.setInitialUserText("");
+        input.setUserText("wiki");
+        input.setSiteSearchData(new SiteSearchData("@bookmarks", "Search Bookmarks"));
+        // Simulate stale view text that has not yet been updated before revertChanges() runs.
+        mUrlTextWithAutocomplete = "wiki";
+        assertEquals(AiModeButtonState.HIDDEN, mMediator.computeAiModeButtonState());
+
+        clearInvocations(mLocationBarLayout);
+        mMediator.revertChanges();
+
+        assertNull(input.getSiteSearchData());
+        assertEquals("", input.getUserText());
+        assertEquals(AiModeButtonState.VISIBLE_INACTIVE, mMediator.computeAiModeButtonState());
+        verify(mLocationBarLayout, atLeastOnce())
+                .setAiModeButtonState(AiModeButtonState.VISIBLE_INACTIVE);
+        verify(mLocationBarLayout, never())
+                .setAiModeButtonState(AiModeButtonState.VISIBLE_INACTIVE_SEND);
     }
 
     @Test

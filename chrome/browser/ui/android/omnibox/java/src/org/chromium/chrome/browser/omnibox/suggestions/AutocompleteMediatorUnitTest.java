@@ -613,6 +613,26 @@ public class AutocompleteMediatorUnitTest {
         verify(mTextStateProvider).setSiteSearchChip("Search history");
     }
 
+    @Test
+    public void restoreInitialInput_clearsSiteSearchChipInStandby() {
+        var session = createEmptySession();
+        var input = session.getAutocompleteInput();
+        input.setInitialUserText("https://example.com");
+        input.setUserText("wiki");
+        mMediator.beginInput(session);
+        input.setSiteSearchData(new SiteSearchData("@bookmarks", "Search Bookmarks"));
+        verify(mTextStateProvider).setSiteSearchChip("Search Bookmarks");
+
+        clearInvocations(mTextStateProvider, mAutocompleteController);
+        input.setAutocompleteState(AutocompleteState.STANDBY);
+        input.restoreInitialInput();
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        verify(mTextStateProvider).setSiteSearchChip(null);
+        verify(mAutocompleteController, never()).start(any(), any(), anyInt(), anyBoolean());
+        verify(mAutocompleteController, never()).startZeroSuggest(any(), any());
+    }
+
     /**
      * Verifies that triggerSiteSearch successfully executes a SITE_SEARCH action when a matching
      * suggestion with an action is available.
