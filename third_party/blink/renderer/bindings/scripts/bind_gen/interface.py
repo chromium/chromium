@@ -1494,7 +1494,7 @@ def _make_overload_dispatcher_per_arg_size(cg_context, items):
             idl_type.unwrap().type_definition_object
         )
         dispatch_if(
-            _format("{}::HasInstance(${isolate}, {value})", v8_bridge_name)
+            _format("{}::HasInstance(${isolate}, {{value}})", v8_bridge_name)
         )
 
     # V8 specific optimization: BufferSource = ArrayBufferView or ArrayBuffer
@@ -1545,7 +1545,7 @@ def _make_overload_dispatcher_per_arg_size(cg_context, items):
     for typed_array_type in typed_array_types:
         func_like = find(lambda t, u: u.keyword_typename == typed_array_type)
         if func_like:
-            dispatch_if(_format("{value}->Is{}()", typed_array_type))
+            dispatch_if(_format("{{value}}->Is{}()", typed_array_type))
 
     # 12.8. if IsCallable(V) is true, ...
     func_like = find(lambda t, u: u.is_callback_function)
@@ -3032,9 +3032,9 @@ if (!bindings::CreateLegacyFactoryFunctionFunction(
          "{func_name}",
          {func_length},
          {v8_bridge}::GetWrapperTypeInfo())
-     .ToLocal(&v8_value)) {
+     .ToLocal(&v8_value)) {{
   return;
-}
+}}
 bindings::V8SetReturnValue(${info}, v8_value);
 """
     create_legacy_factory_function_function = _format(

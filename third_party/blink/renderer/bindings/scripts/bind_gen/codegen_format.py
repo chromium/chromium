@@ -2,33 +2,31 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import string
+import functools
+import re
+
+_MAKO_VAR_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+
+
+@functools.cache
+def _escape_mako_vars(format_string):
+    return _MAKO_VAR_RE.sub(r"${{\1}}", format_string)
 
 
 def format_template(format_string, *args, **kwargs):
     """
-    Formats a string like the built-in |format| allowing unbound keys.
+    Formats a string like the built-in |format| while preserving plain Mako
+    "${var}" identifier placeholders (even if |var| is passed as a keyword
+    argument).
 
         format_template("${template_var} {format_var}", format_var=42)
     will produce
         "${template_var} 42"
-    without raising an exception that |template_var| is unbound.
+    without raising an exception that |template_var| is unbound.  Other
+    literal braces (including non-identifier Mako expressions and placeholders
+    meant for a later format pass) must be escaped as "{{" and "}}".
     """
-    return _template_formatter.format(format_string, *args, **kwargs)
-
-
-class _TemplateFormatter(string.Formatter):
-    def get_value(self, key, args, kwargs):
-        if isinstance(key, int):
-            return args[key]
-        value = kwargs.get(key)
-        if value is None:
-            return "{" + key + "}"
-        else:
-            return value
-
-
-_template_formatter = _TemplateFormatter()
+    return _escape_mako_vars(format_string).format(*args, **kwargs)
 
 
 class NonRenderable(object):
