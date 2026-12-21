@@ -670,7 +670,7 @@ TEST_F(MediaDrmBridgeFactoryTest, NotifyMediaCryptoReady_NoDoubleCallback) {
   scoped_refptr<MediaDrmBridge> bridge = CreateL3Bridge();
   ASSERT_TRUE(bridge);
 
-  base::test::TestFuture<jni_zero::ScopedJavaGlobalRef<jobject>, bool>
+  base::test::TestFuture<jni_zero::ScopedJavaGlobalRef<JMediaCrypto>, bool>
       first_ready;
   bridge->SetMediaCryptoReadyCB(first_ready.GetCallback());
   JNIEnv* env = jni_zero::AttachCurrentThread();
@@ -686,7 +686,7 @@ TEST_F(MediaDrmBridgeFactoryTest, NotifyMediaCryptoReady_NoDoubleCallback) {
   histogram_tester.ExpectUniqueSample("Media.EME.MediaCryptoAvailable", false,
                                       1);
 
-  base::test::TestFuture<jni_zero::ScopedJavaGlobalRef<jobject>, bool>
+  base::test::TestFuture<jni_zero::ScopedJavaGlobalRef<JMediaCrypto>, bool>
       second_ready;
   bridge->SetMediaCryptoReadyCB(second_ready.GetCallback());
   EXPECT_TRUE(second_ready.IsReady());

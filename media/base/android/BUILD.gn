@@ -52,7 +52,10 @@ if (is_android) {
       "media_format_color_space.h",
     ]
     configs += [ "//media:subcomponent_config" ]
-    public_deps = [ ":media_jni_headers" ]
+    public_deps = [
+      ":media_jni_headers",
+      "//ui/gl:surface_jni_headers",
+    ]
     deps = [
       "//media/audio",
       "//media/base",

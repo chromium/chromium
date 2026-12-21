@@ -119,10 +119,8 @@ component("midi") {
       "midi_output_port_android.h",
     ]
 
-    deps += [
-      ":midi_jni_headers",
-      "//base:i18n",
-    ]
+    public_deps += [ ":midi_jni_headers" ]
+    deps += [ "//base:i18n" ]
   }
 
   if (is_apple) {

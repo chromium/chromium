@@ -25,6 +25,7 @@
 #include "media/base/android/media_crypto_context.h"
 #include "media/base/android/media_crypto_context_impl.h"
 #include "media/base/android/media_drm_storage_bridge.h"
+#include "media/base/android/media_jni_headers/MediaDrmBridge_shared_jni.h"
 #include "media/base/callback_registry.h"
 #include "media/base/cdm_context.h"
 #include "media/base/cdm_factory.h"
@@ -281,7 +282,7 @@ class MEDIA_EXPORT MediaDrmBridge : public ContentDecryptionModule,
 
   // Called by Java after a MediaCrypto object is created.
   void OnMediaCryptoReady(JNIEnv* env,
-                          jni_zero::JavaRef<jobject> j_media_crypto);
+                          jni_zero::JavaRef<JMediaCrypto> j_media_crypto);
 
   // Called by Java when we need to send a provisioning request,
   void OnProvisionRequest(JNIEnv* env,
@@ -399,7 +400,7 @@ class MEDIA_EXPORT MediaDrmBridge : public ContentDecryptionModule,
 
   // A helper method that is called when MediaCrypto is ready.
   void NotifyMediaCryptoReady(
-      jni_zero::ScopedJavaGlobalRef<jobject> j_media_crypto);
+      jni_zero::ScopedJavaGlobalRef<JMediaCrypto> j_media_crypto);
 
   // Sends HTTP provisioning request to a provisioning server.
   void SendProvisioningRequest(const GURL& default_url,
@@ -430,7 +431,7 @@ class MEDIA_EXPORT MediaDrmBridge : public ContentDecryptionModule,
   std::unique_ptr<MediaDrmStorageBridge> storage_;
 
   // Java MediaDrm instance.
-  jni_zero::ScopedJavaGlobalRef<jobject> j_media_drm_;
+  jni_zero::ScopedJavaGlobalRef<JMediaDrmBridge> j_media_drm_;
 
   // Java MediaCrypto instance. Possible values are:
   // `!j_media_crypto_.has_value()`:
@@ -440,7 +441,7 @@ class MEDIA_EXPORT MediaDrmBridge : public ContentDecryptionModule,
   //   MediaCrypto creation failed and it has been notified.
   // `j_media_crypto_.has_value() && !j_media_crypto_->is_null()`:
   //   MediaCrypto creation succeeded and it has been notified.
-  std::optional<jni_zero::ScopedJavaGlobalRef<jobject>> j_media_crypto_;
+  std::optional<jni_zero::ScopedJavaGlobalRef<JMediaCrypto>> j_media_crypto_;
 
   // The callback to create a ProvisionFetcher.
   CreateFetcherCB create_fetcher_cb_;

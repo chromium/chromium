@@ -30,7 +30,7 @@ class MojoAndroidOverlay : public AndroidOverlay,
 
   // AndroidOverlay
   void ScheduleLayout(const gfx::Rect& rect) override;
-  const jni_zero::JavaRef<jobject>& GetJavaSurface() const override;
+  const jni_zero::JavaRef<JSurface>& GetJavaSurface() const override;
 
   // mojom::AndroidOverlayClient
   void OnSurfaceReady(uint64_t surface_key) override;

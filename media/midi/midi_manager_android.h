@@ -19,6 +19,7 @@
 #include "base/time/time.h"
 #include "media/midi/midi_export.h"
 #include "media/midi/midi_input_port_android.h"
+#include "media/midi/midi_jni_headers/MidiManagerAndroid_shared_jni.h"
 #include "media/midi/midi_manager.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -57,8 +58,8 @@ class MIDI_EXPORT MidiManagerAndroid final
   // Called from the Java world.
   void OnInitialized(JNIEnv* env, jni_zero::JavaRef<jobjectArray> devices);
   void OnInitializationFailed(JNIEnv* env);
-  void OnAttached(JNIEnv* env, jni_zero::JavaRef<jobject> device);
-  void OnDetached(JNIEnv* env, jni_zero::JavaRef<jobject> device);
+  void OnAttached(JNIEnv* env, jni_zero::JavaRef<JMidiDeviceAndroid> device);
+  void OnDetached(JNIEnv* env, jni_zero::JavaRef<JMidiDeviceAndroid> device);
 
  private:
   void AddDevice(std::unique_ptr<MidiDeviceAndroid> device);
@@ -91,7 +92,7 @@ class MIDI_EXPORT MidiManagerAndroid final
   // See https://crbug.com/490254128.
   std::vector<std::unique_ptr<MidiDeviceAndroid>> devices_ GUARDED_BY(lock_);
 
-  jni_zero::ScopedJavaGlobalRef<jobject> raw_manager_;
+  jni_zero::ScopedJavaGlobalRef<JMidiManagerAndroid> raw_manager_;
 };
 
 }  // namespace midi

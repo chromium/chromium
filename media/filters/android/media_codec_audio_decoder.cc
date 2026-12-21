@@ -319,7 +319,7 @@ void MediaCodecAudioDecoder::OnCdmContextEvent(CdmContext::Event event) {
 
 void MediaCodecAudioDecoder::OnMediaCryptoReady(
     InitCB init_cb,
-    jni_zero::ScopedJavaGlobalRef<jobject> media_crypto,
+    jni_zero::ScopedJavaGlobalRef<JMediaCrypto> media_crypto,
     bool /*requires_secure_video_codec*/) {
   DVLOG(1) << __func__;
 

@@ -23,8 +23,8 @@ source_set("android") {
     "video_capture_device_factory_android.h",
   ]
   configs += [ "//media:media_config" ]
+  public_deps = [ ":capture_jni_headers" ]
   deps = [
-    ":capture_jni_headers",
     "//gpu/config",
     "//gpu/ipc/client",
     "//gpu/vulkan",

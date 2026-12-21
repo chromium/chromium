@@ -298,8 +298,8 @@ class MediaCodecVideoDecoderTest : public testing::TestWithParam<VideoCodec> {
     // use it for anything.  Just send in some random java object, so that
     // it's not null.
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    media_crypto_ = jni_zero::ScopedJavaGlobalRef<jobject>(
-        base::android::ConvertUTF8ToJavaString(env, "crypto"));
+    media_crypto_ = base::android::ConvertUTF8ToJavaString(env, "crypto")
+                        .As<JMediaCrypto>();
   }
 
   // Just call Initialize(). MCVD will be waiting for a call to Decode() before
@@ -479,7 +479,7 @@ class MediaCodecVideoDecoderTest : public testing::TestWithParam<VideoCodec> {
   scoped_refptr<VideoFrame> most_recent_frame_;
 
   // This is not an actual media crypto object.
-  jni_zero::ScopedJavaGlobalRef<jobject> media_crypto_;
+  jni_zero::ScopedJavaGlobalRef<JMediaCrypto> media_crypto_;
   bool require_secure_video_decoder_ = false;
 
   // This must outlive |mcvd_| .

@@ -828,7 +828,7 @@ void MediaDrmBridge::PostToTaskRunner(JNIEnv* env, base::OnceClosure runnable) {
 // posted by MediaDrm listeners run after preceding promise resolutions.
 
 void MediaDrmBridge::OnMediaCryptoReady(JNIEnv* env,
-                                        JavaRef<jobject> j_media_crypto) {
+                                        JavaRef<JMediaCrypto> j_media_crypto) {
   DCHECK(task_runner_->BelongsToCurrentThread());
   DVLOG(1) << __func__;
 
@@ -836,7 +836,7 @@ void MediaDrmBridge::OnMediaCryptoReady(JNIEnv* env,
       FROM_HERE,
       base::BindOnce(&MediaDrmBridge::NotifyMediaCryptoReady,
                      weak_factory_.GetWeakPtr(),
-                     ScopedJavaGlobalRef<jobject>(env, j_media_crypto)));
+                     ScopedJavaGlobalRef<JMediaCrypto>(env, j_media_crypto)));
 }
 
 void MediaDrmBridge::OnProvisionRequest(JNIEnv* env,
@@ -1076,7 +1076,7 @@ MediaDrmBridge::~MediaDrmBridge() {
   }
 
   if (media_crypto_ready_cb_) {
-    ScopedJavaGlobalRef<jobject> global_ref;
+    ScopedJavaGlobalRef<JMediaCrypto> global_ref;
     std::move(media_crypto_ready_cb_).Run(global_ref, false);
   }
 
@@ -1127,7 +1127,7 @@ HdcpVersion MediaDrmBridge::GetCurrentHdcpLevel() {
 }
 
 void MediaDrmBridge::NotifyMediaCryptoReady(
-    ScopedJavaGlobalRef<jobject> j_media_crypto) {
+    ScopedJavaGlobalRef<JMediaCrypto> j_media_crypto) {
   DCHECK(task_runner_->BelongsToCurrentThread());
   DCHECK(!j_media_crypto_.has_value());
 

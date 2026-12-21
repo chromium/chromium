@@ -14,6 +14,7 @@
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gl/android/scoped_java_surface.h"
+#include "ui/gl/surface_jni_headers/Surface_shared_jni.h"
 
 namespace media {
 
@@ -48,8 +49,10 @@ class MEDIA_EXPORT AndroidOverlay {
   // notified that the surface is created, then the call will be ignored.
   virtual void ScheduleLayout(const gfx::Rect& rect) = 0;
 
-  // May be called during / after ReadyCB and before DestroyedCB.
-  virtual const jni_zero::JavaRef<jobject>& GetJavaSurface() const = 0;
+  // May be called during / after ReadyCB and before DestroyedCB. Returned by
+  // const ref because callers forward it as a `const JavaRef&` and pass it to
+  // gmock `ReturnRef()`.
+  virtual const jni_zero::JavaRef<JSurface>& GetJavaSurface() const = 0;
 
   // Add a destruction callback that will be called if the surface is destroyed.
   // Note that this refers to the destruction of the Android Surface, caused by

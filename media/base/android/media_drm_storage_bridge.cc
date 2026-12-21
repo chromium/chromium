@@ -51,9 +51,9 @@ void MediaDrmStorageBridge::Initialize(const CreateStorageCB& create_storage_cb,
                                    std::move(init_cb)));
 }
 
-void MediaDrmStorageBridge::OnProvisioned(JNIEnv* env,
-                                          // Callback<Boolean>
-                                          JavaRef<jobject> j_callback) {
+void MediaDrmStorageBridge::OnProvisioned(
+    JNIEnv* env,
+    JavaRef<JCallback<JBoolean>> j_callback) {
   DCHECK(impl_);
   task_runner_->PostTask(
       FROM_HERE,
@@ -67,10 +67,10 @@ void MediaDrmStorageBridge::OnProvisioned(JNIEnv* env,
                              env, j_callback))));
 }
 
-void MediaDrmStorageBridge::OnLoadInfo(JNIEnv* env,
-                                       JavaRef<jbyteArray> j_session_id,
-                                       // Callback<PersistentInfo>
-                                       JavaRef<jobject> j_callback) {
+void MediaDrmStorageBridge::OnLoadInfo(
+    JNIEnv* env,
+    JavaRef<jbyteArray> j_session_id,
+    JavaRef<JCallback<JMediaDrmStorageBridge_PersistentInfo>> j_callback) {
   DCHECK(impl_);
   std::string session_id;
   JavaByteArrayToString(env, j_session_id, &session_id);
@@ -89,7 +89,7 @@ void MediaDrmStorageBridge::OnLoadInfo(JNIEnv* env,
 
 void MediaDrmStorageBridge::OnSaveInfo(
     JNIEnv* env,
-    JavaRef<jobject> j_persist_info,
+    JavaRef<JMediaDrmStorageBridge_PersistentInfo> j_persist_info,
     JavaRef<JCallback<JBoolean>> j_callback) {
   DCHECK(impl_);
   ScopedJavaLocalRef<jbyteArray> j_key_set_id =
@@ -134,10 +134,10 @@ void MediaDrmStorageBridge::OnSaveInfo(
                              env, j_callback))));
 }
 
-void MediaDrmStorageBridge::OnClearInfo(JNIEnv* env,
-                                        JavaRef<jbyteArray> j_session_id,
-                                        // Callback<Boolean>
-                                        JavaRef<jobject> j_callback) {
+void MediaDrmStorageBridge::OnClearInfo(
+    JNIEnv* env,
+    JavaRef<jbyteArray> j_session_id,
+    JavaRef<JCallback<JBoolean>> j_callback) {
   DCHECK(impl_);
   std::string session_id;
   JavaByteArrayToString(env, j_session_id, &session_id);

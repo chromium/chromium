@@ -158,7 +158,8 @@ class JniDelegateImpl : public AudioManagerAndroid::JniDelegate {
     ScopedJavaLocalRef<jobjectArray> j_devices =
         Java_AudioManagerAndroid_getDevices(env, j_audio_manager_, inputs);
     std::vector<JniAudioDevice> devices;
-    for (ScopedJavaLocalRef<jobject> j_device : j_devices.CreateView(env)) {
+    for (ScopedJavaLocalRef<JAudioManagerAndroid_AudioDevice> j_device :
+         j_devices.CreateView(env)) {
       devices.emplace_back(Java_AudioDevice_id(env, j_device),
                            Java_AudioDevice_name(env, j_device),
                            Java_AudioDevice_type(env, j_device),
@@ -177,7 +178,8 @@ class JniDelegateImpl : public AudioManagerAndroid::JniDelegate {
     }
 
     std::vector<JniAudioDevice> devices;
-    for (ScopedJavaLocalRef<jobject> j_device : j_devices.CreateView(env)) {
+    for (ScopedJavaLocalRef<JAudioManagerAndroid_AudioDevice> j_device :
+         j_devices.CreateView(env)) {
       devices.emplace_back(Java_AudioDevice_id(env, j_device),
                            Java_AudioDevice_name(env, j_device),
                            Java_AudioDevice_type(env, j_device),
@@ -260,7 +262,7 @@ class JniDelegateImpl : public AudioManagerAndroid::JniDelegate {
 
  private:
   const raw_ref<AudioManagerAndroid> audio_manager_;
-  jni_zero::ScopedJavaGlobalRef<jobject> j_audio_manager_;
+  jni_zero::ScopedJavaGlobalRef<JAudioManagerAndroid> j_audio_manager_;
 };
 
 void AddDefaultDevice(AudioDeviceNames* device_names) {

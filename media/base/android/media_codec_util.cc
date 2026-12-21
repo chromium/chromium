@@ -53,7 +53,8 @@ constexpr char kDtsxP2MimeType[] = "audio/vnd.dts.uhd;profile=p2";
 
 static CodecProfileLevel MediaCodecProfileLevelToChromiumProfileLevel(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_codec_profile_level) {
+    jni_zero::JavaRef<JCodecProfileLevelList_CodecProfileLevelAdapter>
+        j_codec_profile_level) {
   VideoCodec codec = static_cast<VideoCodec>(
       Java_CodecProfileLevelAdapter_getCodec(env, j_codec_profile_level));
   VideoCodecProfile profile = static_cast<VideoCodecProfile>(
@@ -322,7 +323,8 @@ void MediaCodecUtil::AddSupportedCodecProfileLevels(
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobjectArray> j_codec_profile_levels(
       Java_MediaCodecUtil_getSupportedCodecProfileLevels(env));
-  for (auto java_codec_profile_level : j_codec_profile_levels.CreateView(env)) {
+  for (ScopedJavaLocalRef<JCodecProfileLevelList_CodecProfileLevelAdapter>
+           java_codec_profile_level : j_codec_profile_levels.CreateView(env)) {
     result->push_back(MediaCodecProfileLevelToChromiumProfileLevel(
         env, java_codec_profile_level));
   }
@@ -330,7 +332,7 @@ void MediaCodecUtil::AddSupportedCodecProfileLevels(
 
 // static
 bool MediaCodecUtil::RequiresSecureDecoderComponent(
-    jni_zero::JavaRef<jobject> media_crypto,
+    jni_zero::JavaRef<JMediaCrypto> media_crypto,
     std::string_view mime_type) {
   JNIEnv* env = AttachCurrentThread();
   return Java_MediaCodecUtil_requiresSecureDecoderComponent(

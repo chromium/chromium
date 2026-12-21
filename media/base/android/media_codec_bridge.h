@@ -24,6 +24,7 @@
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
+#include "ui/gl/surface_jni_headers/Surface_shared_jni.h"
 
 namespace media {
 
@@ -257,7 +258,7 @@ class MEDIA_EXPORT MediaCodecBridge {
 
   // Changes the output surface for the MediaCodec. May only be used on API
   // level 23 and higher (Marshmallow).
-  virtual bool SetSurface(jni_zero::JavaRef<jobject> surface) = 0;
+  virtual bool SetSurface(jni_zero::JavaRef<JSurface> surface) = 0;
 
   // Returns the CodecType this codec was created with.
   virtual CodecType GetCodecType() const = 0;

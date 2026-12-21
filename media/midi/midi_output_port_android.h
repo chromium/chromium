@@ -10,13 +10,15 @@
 
 #include <vector>
 
+#include "media/midi/midi_jni_headers/MidiOutputPortAndroid_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace midi {
 
 class MidiOutputPortAndroid final {
  public:
-  MidiOutputPortAndroid(JNIEnv* env, jni_zero::JavaRef<jobject> raw);
+  MidiOutputPortAndroid(JNIEnv* env,
+                        jni_zero::JavaRef<JMidiOutputPortAndroid> raw);
   ~MidiOutputPortAndroid();
 
   // Returns the when the operation succeeds or the port is already open.
@@ -25,7 +27,7 @@ class MidiOutputPortAndroid final {
   void Send(const std::vector<uint8_t>& data);
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> raw_port_;
+  jni_zero::ScopedJavaGlobalRef<JMidiOutputPortAndroid> raw_port_;
 };
 
 }  // namespace midi

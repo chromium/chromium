@@ -154,10 +154,10 @@ void AudioTrackOutputStream::GetVolume(double* volume) {
 }
 
 // AudioOutputStream::SourceCallback implementation methods called from Java.
-ScopedJavaLocalRef<jobject> AudioTrackOutputStream::OnMoreData(
-    JNIEnv* env,
-    jni_zero::JavaRef<JByteBuffer> audio_data,
-    int64_t delay_in_frame) {
+ScopedJavaLocalRef<JAudioTrackOutputStream_AudioBufferInfo>
+AudioTrackOutputStream::OnMoreData(JNIEnv* env,
+                                   jni_zero::JavaRef<JByteBuffer> audio_data,
+                                   int64_t delay_in_frame) {
   DCHECK(callback_);
 
   base::TimeDelta delay =
@@ -218,7 +218,7 @@ void AudioTrackOutputStream::OnError(JNIEnv* env) {
 
 int64_t AudioTrackOutputStream::GetAddress(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> byte_buffer) {
+    jni_zero::JavaRef<JByteBuffer> byte_buffer) {
   return reinterpret_cast<int64_t>(
       env->GetDirectBufferAddress(byte_buffer.obj()));
 }

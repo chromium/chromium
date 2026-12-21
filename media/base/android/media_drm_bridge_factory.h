@@ -48,8 +48,9 @@ class MEDIA_EXPORT MediaDrmBridgeFactory final : public CdmFactory {
   void OnStorageInitialized(bool success);
 
   // Callback for MediaCrypto readiness on |media_drm_bridge_|.
-  void OnMediaCryptoReady(jni_zero::ScopedJavaGlobalRef<jobject> media_crypto,
-                          bool requires_secure_video_codec);
+  void OnMediaCryptoReady(
+      jni_zero::ScopedJavaGlobalRef<JMediaCrypto> media_crypto,
+      bool requires_secure_video_codec);
 
   CreateFetcherCB create_fetcher_cb_;
   CreateStorageCB create_storage_cb_;

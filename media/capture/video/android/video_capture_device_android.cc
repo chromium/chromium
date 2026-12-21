@@ -399,18 +399,19 @@ void VideoCaptureDeviceAndroid::SetPhotoOptions(
   DoSetPhotoOptions(std::move(settings), std::move(callback));
 }
 
-void VideoCaptureDeviceAndroid::OnI420FrameAvailable(JNIEnv* env,
-                                                     JavaRef<jobject> y_buffer,
-                                                     int32_t y_stride,
-                                                     JavaRef<jobject> u_buffer,
-                                                     JavaRef<jobject> v_buffer,
-                                                     int32_t uv_row_stride,
-                                                     int32_t uv_pixel_stride,
-                                                     int32_t width,
-                                                     int32_t height,
-                                                     int32_t rotation,
-                                                     int64_t timestamp,
-                                                     int32_t data_space) {
+void VideoCaptureDeviceAndroid::OnI420FrameAvailable(
+    JNIEnv* env,
+    JavaRef<JByteBuffer> y_buffer,
+    int32_t y_stride,
+    JavaRef<JByteBuffer> u_buffer,
+    JavaRef<JByteBuffer> v_buffer,
+    int32_t uv_row_stride,
+    int32_t uv_pixel_stride,
+    int32_t width,
+    int32_t height,
+    int32_t rotation,
+    int64_t timestamp,
+    int32_t data_space) {
   TRACE_EVENT0(TRACE_DISABLED_BY_DEFAULT("video_and_image_capture"),
                "VideoCaptureDeviceAndroid::OnI420FrameAvailable");
   if (!IsClientConfigured())
@@ -589,7 +590,7 @@ void VideoCaptureDeviceAndroid::OnHardwareBufferAvailableOnMainThread(
 
 void VideoCaptureDeviceAndroid::OnHardwareBufferAvailable(
     JNIEnv* env,
-    JavaRef<jobject> hardware_buffer,
+    JavaRef<JHardwareBuffer> hardware_buffer,
     int32_t data_space,
     int32_t rotation,
     int64_t timestamp) {
@@ -666,7 +667,7 @@ void VideoCaptureDeviceAndroid::OnFrameDropped(
 void VideoCaptureDeviceAndroid::OnGetPhotoCapabilitiesReply(
     JNIEnv* env,
     int64_t callback_id,
-    JavaRef<jobject> result) {
+    JavaRef<JPhotoCapabilities> result) {
   base::AutoLock lock(photo_callbacks_lock_);
 
   const auto reference_it = get_photo_state_callbacks_.find(callback_id);
@@ -678,7 +679,7 @@ void VideoCaptureDeviceAndroid::OnGetPhotoCapabilitiesReply(
     return;
   }
 
-  ScopedJavaLocalRef<jobject> scoped_photo_capabilities(env, result);
+  ScopedJavaLocalRef<JPhotoCapabilities> scoped_photo_capabilities(env, result);
   PhotoCapabilities caps(scoped_photo_capabilities);
 
   // TODO(mcasas): Manual member copying sucks, consider adding typemapping from

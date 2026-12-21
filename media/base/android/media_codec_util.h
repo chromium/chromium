@@ -15,6 +15,7 @@
 
 #include "base/compiler_specific.h"
 #include "media/base/android/media_codec_direction.h"
+#include "media/base/android/media_jni_headers/MediaCodecUtil_shared_jni.h"
 #include "media/base/audio_codecs.h"
 #include "media/base/media_export.h"
 #include "media/base/sample_format.h"
@@ -67,7 +68,7 @@ class MEDIA_EXPORT MediaCodecUtil {
   // Returns true if the decoder requires a secure decoder component for the
   // given |mime_type| based on the MediaCrypto session.
   static bool RequiresSecureDecoderComponent(
-      jni_zero::JavaRef<jobject> media_crypto,
+      jni_zero::JavaRef<JMediaCrypto> media_crypto,
       std::string_view mime_type);
 
   // Returns whether it's possible to create a MediaCodec for the given codec

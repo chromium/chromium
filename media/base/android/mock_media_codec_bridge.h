@@ -75,7 +75,7 @@ class MockMediaCodecBridge : public MediaCodecBridge,
                                 base::span<uint8_t> dst));
   std::string GetName() override;
   bool IsSoftwareCodec() override;
-  MOCK_METHOD1(SetSurface, bool(jni_zero::JavaRef<jobject> surface));
+  MOCK_METHOD1(SetSurface, bool(jni_zero::JavaRef<JSurface> surface));
   MOCK_METHOD2(SetVideoBitrate, void(int bps, int frame_rate));
   MOCK_METHOD0(RequestKeyFrameSoon, void());
   MOCK_METHOD0(IsAdaptivePlaybackSupported, bool());

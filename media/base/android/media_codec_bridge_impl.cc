@@ -411,7 +411,7 @@ VideoCodecConfig::~VideoCodecConfig() = default;
 // static
 std::unique_ptr<MediaCodecBridge> MediaCodecBridgeImpl::CreateAudioDecoder(
     const AudioDecoderConfig& config,
-    JavaRef<jobject> media_crypto,
+    JavaRef<JMediaCrypto> media_crypto,
     base::RepeatingClosure on_buffers_available_cb) {
   DVLOG(2) << __func__ << ": " << config.AsHumanReadableString()
            << " media_crypto:" << media_crypto.obj();
@@ -439,7 +439,7 @@ std::unique_ptr<MediaCodecBridge> MediaCodecBridgeImpl::CreateAudioDecoder(
   ScopedJavaLocalRef<jbyteArray> j_csd1 = ToJavaByteArray(env, csd1);
   ScopedJavaLocalRef<jbyteArray> j_csd2 = ToJavaByteArray(env, csd2);
 
-  ScopedJavaGlobalRef<jobject> j_bridge(
+  ScopedJavaGlobalRef<JMediaCodecBridge> j_bridge(
       Java_MediaCodecBridgeBuilder_createAudioDecoder(
           env, j_mime, media_crypto, config.samples_per_second(), channel_count,
           j_csd0, j_csd1, j_csd2, output_frame_has_adts_header,
@@ -474,7 +474,7 @@ std::unique_ptr<MediaCodecBridge> MediaCodecBridgeImpl::CreateVideoDecoder(
   auto j_hdr_metadata = jni_hdr_metadata ? jni_hdr_metadata->obj() : nullptr;
   auto j_decoder_name = ConvertUTF8ToJavaString(env, config.name);
 
-  ScopedJavaGlobalRef<jobject> j_bridge(
+  ScopedJavaGlobalRef<JMediaCodecBridge> j_bridge(
       Java_MediaCodecBridgeBuilder_createVideoDecoder(
           env, j_mime, static_cast<int>(config.codec_type), config.media_crypto,
           config.initial_expected_coded_size.width(),
@@ -504,7 +504,7 @@ void MediaCodecBridgeImpl::SetupCallbackHandlerForTesting() {
 MediaCodecBridgeImpl::MediaCodecBridgeImpl(
     CodecType codec_type,
     std::optional<VideoCodec> video_decoder_codec,
-    ScopedJavaGlobalRef<jobject> j_bridge,
+    ScopedJavaGlobalRef<JMediaCodecBridge> j_bridge,
     bool use_block_model,
     base::RepeatingClosure on_buffers_available_cb)
     : use_block_model_(use_block_model),
@@ -548,7 +548,7 @@ MediaCodecResult MediaCodecBridgeImpl::GetOutputSizeAndCropRect(
     gfx::Size& size,
     gfx::Rect& crop_rect) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> result =
+  ScopedJavaLocalRef<JMediaCodecBridge_MediaFormatWrapper> result =
       Java_MediaCodecBridge_getOutputFormat(env, j_bridge_);
   if (!result) {
     return {MediaCodecResult::Codes::kError, "Unable to get output format."};
@@ -564,7 +564,7 @@ MediaCodecResult MediaCodecBridgeImpl::GetOutputSizeAndCropRect(
 MediaCodecResult MediaCodecBridgeImpl::GetOutputSamplingRate(
     int* sampling_rate) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> result =
+  ScopedJavaLocalRef<JMediaCodecBridge_MediaFormatWrapper> result =
       Java_MediaCodecBridge_getOutputFormat(env, j_bridge_);
   if (!result) {
     return {MediaCodecResult::Codes::kError, "Unable to get output format."};
@@ -577,7 +577,7 @@ MediaCodecResult MediaCodecBridgeImpl::GetOutputSamplingRate(
 MediaCodecResult MediaCodecBridgeImpl::GetOutputChannelCount(
     int* channel_count) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> result =
+  ScopedJavaLocalRef<JMediaCodecBridge_MediaFormatWrapper> result =
       Java_MediaCodecBridge_getOutputFormat(env, j_bridge_);
   if (!result) {
     return {MediaCodecResult::Codes::kError, "Unable to get output format."};
@@ -590,7 +590,7 @@ MediaCodecResult MediaCodecBridgeImpl::GetOutputChannelCount(
 MediaCodecResult MediaCodecBridgeImpl::GetOutputColorSpace(
     MediaFormatColorSpace* color_space) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> result =
+  ScopedJavaLocalRef<JMediaCodecBridge_MediaFormatWrapper> result =
       Java_MediaCodecBridge_getOutputFormat(env, j_bridge_);
   if (!result) {
     return {MediaCodecResult::Codes::kError, "Unable to get output format."};
@@ -676,9 +676,9 @@ MediaCodecResult MediaCodecBridgeImpl::QueueSecureInputBuffer(
   }
 
   if (use_block_model_) {
-    ScopedJavaLocalRef<jobject> j_result =
+    ScopedJavaLocalRef<JMediaCodecBridge_ObtainBlockResult> j_result =
         Java_MediaCodecBridge_obtainBlock(env, j_bridge_, data.size());
-    ScopedJavaLocalRef<jobject> j_block =
+    ScopedJavaLocalRef<JMediaCodec_LinearBlock> j_block =
         Java_ObtainBlockResult_block(env, j_result);
     if (j_block.is_null()) {
       ReportAnyErrorToUMA(MediaCodecStatus::MEDIA_CODEC_LINEAR_BLOCK_EXCEPTION);
@@ -744,9 +744,9 @@ MediaCodecResult MediaCodecBridgeImpl::QueueEOS(int input_buffer_index) {
 
   auto status = MediaCodecStatus::MEDIA_CODEC_OK;
   if (use_block_model_) {
-    ScopedJavaLocalRef<jobject> j_result =
+    ScopedJavaLocalRef<JMediaCodecBridge_ObtainBlockResult> j_result =
         Java_MediaCodecBridge_obtainBlock(env, j_bridge_, 0);
-    ScopedJavaLocalRef<jobject> j_block =
+    ScopedJavaLocalRef<JMediaCodec_LinearBlock> j_block =
         Java_ObtainBlockResult_block(env, j_result);
     if (j_block.is_null()) {
       ReportAnyErrorToUMA(MediaCodecStatus::MEDIA_CODEC_LINEAR_BLOCK_EXCEPTION);
@@ -775,8 +775,9 @@ MediaCodecResult MediaCodecBridgeImpl::DequeueInputBuffer(
     base::TimeDelta timeout,
     int* index) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> result = Java_MediaCodecBridge_dequeueInputBuffer(
-      env, j_bridge_, timeout.InMicroseconds());
+  ScopedJavaLocalRef<JMediaCodecBridge_DequeueInputResult> result =
+      Java_MediaCodecBridge_dequeueInputBuffer(env, j_bridge_,
+                                               timeout.InMicroseconds());
   *index = Java_DequeueInputResult_index(env, result);
   MediaCodecStatus status = static_cast<MediaCodecStatus>(
       Java_DequeueInputResult_status(env, result));
@@ -794,7 +795,7 @@ MediaCodecResult MediaCodecBridgeImpl::DequeueOutputBuffer(
     bool* end_of_stream,
     bool* key_frame) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> result =
+  ScopedJavaLocalRef<JMediaCodecBridge_DequeueOutputResult> result =
       Java_MediaCodecBridge_dequeueOutputBuffer(env, j_bridge_,
                                                 timeout.InMicroseconds());
   *index = Java_DequeueOutputResult_index(env, result);
@@ -832,9 +833,9 @@ base::expected<base::android::ScopedHardwareBufferHandle, OutputFrameStatus>
 MediaCodecBridgeImpl::GetOutputFrame(int index) {
   TRACE_EVENT("media", "MediaCodecBridge::GetOutputFrame");
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_result =
+  ScopedJavaLocalRef<JMediaCodecBridge_GetOutputFrameResult> j_result =
       Java_MediaCodecBridge_getOutputFrame(env, j_bridge_, index);
-  ScopedJavaLocalRef<jobject> j_hardware_buffer =
+  ScopedJavaLocalRef<JHardwareBuffer> j_hardware_buffer =
       Java_GetOutputFrameResult_hardwareBuffer(env, j_result);
   // GetOutputFrameResult holds a HardwareBuffer iff status is kOk.
   // OutputFrameStatus is tracked separately from Media.MediaCodecError.*, so
@@ -913,7 +914,7 @@ bool MediaCodecBridgeImpl::IsSoftwareCodec() {
   return Java_MediaCodecBridge_isSoftwareCodec(env, j_bridge_);
 }
 
-bool MediaCodecBridgeImpl::SetSurface(JavaRef<jobject> surface) {
+bool MediaCodecBridgeImpl::SetSurface(JavaRef<JSurface> surface) {
   JNIEnv* env = AttachCurrentThread();
   return Java_MediaCodecBridge_setSurface(env, j_bridge_, surface);
 }
@@ -953,9 +954,9 @@ MediaCodecResult MediaCodecBridgeImpl::QueueInputBlock(
   CHECK_LE(data.size(), size_t{std::numeric_limits<int32_t>::max()});
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_result =
+  ScopedJavaLocalRef<JMediaCodecBridge_ObtainBlockResult> j_result =
       Java_MediaCodecBridge_obtainBlock(env, j_bridge_, data.size());
-  ScopedJavaLocalRef<jobject> j_block =
+  ScopedJavaLocalRef<JMediaCodec_LinearBlock> j_block =
       Java_ObtainBlockResult_block(env, j_result);
   if (j_block.is_null()) {
     ReportAnyErrorToUMA(MediaCodecStatus::MEDIA_CODEC_LINEAR_BLOCK_EXCEPTION);

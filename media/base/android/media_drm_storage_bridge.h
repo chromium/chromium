@@ -50,27 +50,26 @@ class MediaDrmStorageBridge {
   // Called by the java object when device provision is finished. Implementation
   // will record the time as provisioning time.
   void OnProvisioned(JNIEnv* env,
-                     // Callback<Boolean>
-                     jni_zero::JavaRef<jobject> j_callback);
+                     jni_zero::JavaRef<JCallback<JBoolean>> j_callback);
 
   // Called by the java object to load session data into memory. |j_callback|
   // will return a null object if load fails.
-  void OnLoadInfo(JNIEnv* env,
-                  jni_zero::JavaRef<jbyteArray> j_session_id,
-                  // Callback<PersistentInfo>
-                  jni_zero::JavaRef<jobject> j_callback);
+  void OnLoadInfo(
+      JNIEnv* env,
+      jni_zero::JavaRef<jbyteArray> j_session_id,
+      jni_zero::JavaRef<JCallback<JMediaDrmStorageBridge_PersistentInfo>>
+          j_callback);
 
   // Called by the java object to persistent session data.
-  void OnSaveInfo(JNIEnv* env,
-                  // PersistentInfo
-                  jni_zero::JavaRef<jobject> j_persist_info,
-                  jni_zero::JavaRef<JCallback<JBoolean>> j_callback);
+  void OnSaveInfo(
+      JNIEnv* env,
+      jni_zero::JavaRef<JMediaDrmStorageBridge_PersistentInfo> j_persist_info,
+      jni_zero::JavaRef<JCallback<JBoolean>> j_callback);
 
   // Called by the java object to remove persistent session data.
   void OnClearInfo(JNIEnv* env,
                    jni_zero::JavaRef<jbyteArray> j_session_id,
-                   // Callback<Boolean>
-                   jni_zero::JavaRef<jobject> j_callback);
+                   jni_zero::JavaRef<JCallback<JBoolean>> j_callback);
 
  private:
   void RunAndroidBoolCallback(

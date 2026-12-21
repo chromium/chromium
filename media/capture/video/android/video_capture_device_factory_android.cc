@@ -23,7 +23,7 @@ using jni_zero::ScopedJavaLocalRef;
 namespace media {
 
 // static
-ScopedJavaLocalRef<jobject>
+ScopedJavaLocalRef<JVideoCapture>
 VideoCaptureDeviceFactoryAndroid::createVideoCaptureAndroid(
     const std::string& id,
     VideoCaptureDeviceAndroid* nativeVideoCaptureDeviceAndroid) {

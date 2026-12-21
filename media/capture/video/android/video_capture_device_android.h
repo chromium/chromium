@@ -24,6 +24,7 @@
 #include "gpu/vulkan/vulkan_implementation.h"
 #include "gpu/vulkan/vulkan_ycbcr_info.h"
 #include "media/capture/capture_export.h"
+#include "media/capture/video/android/capture_jni_headers/VideoCapture_shared_jni.h"
 #include "media/capture/video/video_capture_device.h"
 #include "media/capture/video/video_capture_gpu_channel_host.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -130,10 +131,10 @@ class CAPTURE_EXPORT VideoCaptureDeviceAndroid
 
   // Implement org.chromium.media.VideoCapture.Natives.OnI420FrameAvailable.
   void OnI420FrameAvailable(JNIEnv* env,
-                            jni_zero::JavaRef<jobject> y_buffer,
+                            jni_zero::JavaRef<JByteBuffer> y_buffer,
                             int32_t y_stride,
-                            jni_zero::JavaRef<jobject> u_buffer,
-                            jni_zero::JavaRef<jobject> v_buffer,
+                            jni_zero::JavaRef<JByteBuffer> u_buffer,
+                            jni_zero::JavaRef<JByteBuffer> v_buffer,
                             int32_t uv_row_stride,
                             int32_t uv_pixel_stride,
                             int32_t width,
@@ -144,11 +145,12 @@ class CAPTURE_EXPORT VideoCaptureDeviceAndroid
 
   // Implement
   // org.chromium.media.VideoCapture.Natives.onHardwareBufferAvailable.
-  void OnHardwareBufferAvailable(JNIEnv* env,
-                                 jni_zero::JavaRef<jobject> hardwareBuffer,
-                                 int32_t data_space,
-                                 int32_t rotation,
-                                 int64_t timestamp);
+  void OnHardwareBufferAvailable(
+      JNIEnv* env,
+      jni_zero::JavaRef<JHardwareBuffer> hardwareBuffer,
+      int32_t data_space,
+      int32_t rotation,
+      int64_t timestamp);
 
   // Implement org.chromium.media.VideoCapture.Natives.OnError.
   void OnError(JNIEnv* env,
@@ -162,7 +164,7 @@ class CAPTURE_EXPORT VideoCaptureDeviceAndroid
   void OnGetPhotoCapabilitiesReply(
       JNIEnv* env,
       int64_t callback_id,
-      jni_zero::JavaRef<jobject> photo_capabilities);
+      jni_zero::JavaRef<JPhotoCapabilities> photo_capabilities);
 
   // Implement org.chromium.media.VideoCapture.nativeOnPhotoTaken.
   void OnPhotoTaken(JNIEnv* env,
@@ -249,7 +251,7 @@ class CAPTURE_EXPORT VideoCaptureDeviceAndroid
   base::HeapArray<uint8_t> i420_buffer_;
 
   // Java VideoCaptureAndroid instance.
-  jni_zero::ScopedJavaLocalRef<jobject> j_capture_;
+  jni_zero::ScopedJavaLocalRef<JVideoCapture> j_capture_;
 
   const gpu::GpuDriverBugWorkarounds gpu_workarounds_;
 

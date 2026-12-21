@@ -12,6 +12,7 @@
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
+#include "media/midi/midi_jni_headers/MidiInputPortAndroid_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace midi {
@@ -26,7 +27,7 @@ class MidiInputPortAndroid final {
                                 base::TimeTicks time) = 0;
   };
   MidiInputPortAndroid(JNIEnv* env,
-                       jni_zero::JavaRef<jobject> raw,
+                       jni_zero::JavaRef<JMidiInputPortAndroid> raw,
                        Delegate* delegate);
   ~MidiInputPortAndroid();
 
@@ -42,7 +43,7 @@ class MidiInputPortAndroid final {
               int64_t timestamp);
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> raw_port_;
+  jni_zero::ScopedJavaGlobalRef<JMidiInputPortAndroid> raw_port_;
   const raw_ptr<Delegate> delegate_;
 };
 

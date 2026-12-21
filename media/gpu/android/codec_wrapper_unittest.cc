@@ -521,7 +521,7 @@ TEST_P(CodecWrapperTest, RecordsSubVsyncReleaseHistogramsForTextureOwner) {
 TEST_P(CodecWrapperTest, RecordsSubVsyncReleaseHistogramsForOverlay) {
   base::HistogramTester histogram_tester;
 
-  jni_zero::ScopedJavaLocalRef<jobject> fake_surface;
+  jni_zero::ScopedJavaLocalRef<JSurface> fake_surface;
   auto overlay = std::make_unique<MockAndroidOverlay>();
   ON_CALL(*overlay, GetJavaSurface()).WillByDefault(ReturnRef(fake_surface));
   auto overlay_bundle =

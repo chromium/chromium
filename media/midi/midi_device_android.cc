@@ -28,19 +28,21 @@ std::string ConvertMaybeJavaString(JNIEnv* env, JavaRef<jstring> str) {
 }
 
 MidiDeviceAndroid::MidiDeviceAndroid(JNIEnv* env,
-                                     JavaRef<jobject> raw_device,
+                                     JavaRef<JMidiDeviceAndroid> raw_device,
                                      MidiInputPortAndroid::Delegate* delegate)
     : raw_device_(raw_device) {
   ScopedJavaLocalRef<jobjectArray> raw_input_ports =
       Java_MidiDeviceAndroid_getInputPorts(env, raw_device);
-  for (auto j_port : raw_input_ports.CreateView(env)) {
+  for (ScopedJavaLocalRef<JMidiInputPortAndroid> j_port :
+       raw_input_ports.CreateView(env)) {
     input_ports_.push_back(
         std::make_unique<MidiInputPortAndroid>(env, j_port, delegate));
   }
 
   ScopedJavaLocalRef<jobjectArray> raw_output_ports =
       Java_MidiDeviceAndroid_getOutputPorts(env, raw_device);
-  for (auto j_port : raw_output_ports.CreateView(env)) {
+  for (ScopedJavaLocalRef<JMidiOutputPortAndroid> j_port :
+       raw_output_ports.CreateView(env)) {
     output_ports_.push_back(
         std::make_unique<MidiOutputPortAndroid>(env, j_port));
   }

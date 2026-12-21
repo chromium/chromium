@@ -39,7 +39,7 @@ class MEDIA_GPU_EXPORT CodecSurfaceBundle
   CodecSurfaceBundle(const CodecSurfaceBundle&) = delete;
   CodecSurfaceBundle& operator=(const CodecSurfaceBundle&) = delete;
 
-  const jni_zero::JavaRef<jobject>& GetJavaSurface() const;
+  const jni_zero::JavaRef<JSurface>& GetJavaSurface() const;
 
   // Returns a callback that can be used to position this overlay.  It must be
   // called on the correct thread for the overlay.  It will not keep a ref to

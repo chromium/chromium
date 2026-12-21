@@ -16,7 +16,7 @@ using jni_zero::JavaRef;
 namespace midi {
 
 MidiInputPortAndroid::MidiInputPortAndroid(JNIEnv* env,
-                                           JavaRef<jobject> raw,
+                                           JavaRef<JMidiInputPortAndroid> raw,
                                            Delegate* delegate)
     : raw_port_(env, raw), delegate_(delegate) {}
 

@@ -123,7 +123,7 @@ void MediaDrmBridgeFactory::OnStorageInitialized(bool success) {
 }
 
 void MediaDrmBridgeFactory::OnMediaCryptoReady(
-    jni_zero::ScopedJavaGlobalRef<jobject> media_crypto,
+    jni_zero::ScopedJavaGlobalRef<JMediaCrypto> media_crypto,
     bool requires_secure_video_codec) {
   DCHECK(media_drm_bridge_);
 

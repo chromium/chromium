@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "base/functional/callback.h"
+#include "media/base/android/media_jni_headers/MediaDrmBridge_shared_jni.h"
 #include "media/base/media_export.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -39,7 +40,7 @@ class MEDIA_EXPORT MediaCryptoContext {
   //                                 Should be ignored if |media_crypto|
   //                                 contains null MediaCrypto object.
   using MediaCryptoReadyCB = base::OnceCallback<void(
-      jni_zero::ScopedJavaGlobalRef<jobject> media_crypto,
+      jni_zero::ScopedJavaGlobalRef<JMediaCrypto> media_crypto,
       bool requires_secure_video_codec)>;
   virtual void SetMediaCryptoReadyCB(
       MediaCryptoReadyCB media_crypto_ready_cb) = 0;

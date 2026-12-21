@@ -291,7 +291,7 @@ source_set("audio") {
     }
     libs += [ "aaudio" ]
 
-    deps += [ "//media/base/android:media_jni_headers" ]
+    public_deps = [ "//media/base/android:media_jni_headers" ]
   }
 
   if (is_linux || is_chromeos) {

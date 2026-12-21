@@ -13,8 +13,9 @@ using jni_zero::ScopedJavaLocalRef;
 
 namespace midi {
 
-MidiOutputPortAndroid::MidiOutputPortAndroid(JNIEnv* env,
-                                             jni_zero::JavaRef<jobject> raw)
+MidiOutputPortAndroid::MidiOutputPortAndroid(
+    JNIEnv* env,
+    jni_zero::JavaRef<JMidiOutputPortAndroid> raw)
     : raw_port_(env, raw) {}
 MidiOutputPortAndroid::~MidiOutputPortAndroid() {
   Close();

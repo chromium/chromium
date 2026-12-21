@@ -16,7 +16,7 @@ using jni_zero::AttachCurrentThread;
 namespace media {
 
 PhotoCapabilities::PhotoCapabilities(
-    jni_zero::ScopedJavaLocalRef<jobject> object)
+    jni_zero::ScopedJavaLocalRef<JPhotoCapabilities> object)
     : object_(object) {}
 
 PhotoCapabilities::~PhotoCapabilities() {}

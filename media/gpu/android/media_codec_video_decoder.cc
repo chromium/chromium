@@ -485,7 +485,7 @@ void MediaCodecVideoDecoder::SetCdm(CdmContext* cdm_context, InitCB init_cb) {
 
 void MediaCodecVideoDecoder::OnMediaCryptoReady(
     InitCB init_cb,
-    jni_zero::ScopedJavaGlobalRef<jobject> media_crypto,
+    jni_zero::ScopedJavaGlobalRef<JMediaCrypto> media_crypto,
     bool requires_secure_video_codec) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DVLOG(1) << __func__
@@ -750,7 +750,7 @@ void MediaCodecVideoDecoder::OnCodecConfiguredInternal(
     base::WeakPtr<MediaCodecVideoDecoder> weak_this,
     CodecAllocator* codec_allocator,
     scoped_refptr<CodecSurfaceBundle> surface_bundle,
-    jni_zero::ScopedJavaGlobalRef<jobject> media_crypto,
+    jni_zero::ScopedJavaGlobalRef<JMediaCrypto> media_crypto,
     scoped_refptr<CdmContextRefHolder> cdm_context_ref,
     std::unique_ptr<MediaCodecBridge> codec) {
   if (!weak_this) {
@@ -760,7 +760,7 @@ void MediaCodecVideoDecoder::OnCodecConfiguredInternal(
           base::BindOnce(
               [](scoped_refptr<base::SequencedTaskRunner> task_runner,
                  scoped_refptr<CodecSurfaceBundle> surface_bundle,
-                 jni_zero::ScopedJavaGlobalRef<jobject> media_crypto,
+                 jni_zero::ScopedJavaGlobalRef<JMediaCrypto> media_crypto,
                  scoped_refptr<CdmContextRefHolder> cdm_context_ref) {
                 task_runner->ReleaseSoon(FROM_HERE, std::move(surface_bundle));
                 task_runner->ReleaseSoon(FROM_HERE, std::move(cdm_context_ref));
@@ -1527,7 +1527,7 @@ void MediaCodecVideoDecoder::ReleaseCodec() {
       base::BindOnce(
           [](scoped_refptr<base::SequencedTaskRunner> task_runner,
              scoped_refptr<CodecSurfaceBundle> surface_bundle,
-             jni_zero::ScopedJavaGlobalRef<jobject> media_crypto,
+             jni_zero::ScopedJavaGlobalRef<JMediaCrypto> media_crypto,
              scoped_refptr<CdmContextRefHolder> cdm_context_ref) {
             task_runner->ReleaseSoon(FROM_HERE, std::move(surface_bundle));
             task_runner->ReleaseSoon(FROM_HERE, std::move(cdm_context_ref));

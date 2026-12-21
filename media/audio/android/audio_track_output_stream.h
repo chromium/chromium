@@ -10,6 +10,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/time/tick_clock.h"
 #include "media/audio/android/muteable_audio_output_stream.h"
+#include "media/base/android/media_jni_headers/AudioTrackOutputStream_shared_jni.h"
 #include "media/base/audio_parameters.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -42,12 +43,12 @@ class MEDIA_EXPORT AudioTrackOutputStream : public MuteableAudioOutputStream {
   void SetMute(bool muted) override;
 
   // AudioOutputStream::SourceCallback implementation methods called from Java.
-  jni_zero::ScopedJavaLocalRef<jobject> OnMoreData(
-      JNIEnv* env,
-      jni_zero::JavaRef<JByteBuffer> audio_data,
-      int64_t delay);
+  jni_zero::ScopedJavaLocalRef<JAudioTrackOutputStream_AudioBufferInfo>
+  OnMoreData(JNIEnv* env,
+             jni_zero::JavaRef<JByteBuffer> audio_data,
+             int64_t delay);
   void OnError(JNIEnv* env);
-  int64_t GetAddress(JNIEnv* env, jni_zero::JavaRef<jobject> byte_buffer);
+  int64_t GetAddress(JNIEnv* env, jni_zero::JavaRef<JByteBuffer> byte_buffer);
 
  private:
   const AudioParameters params_;
@@ -63,7 +64,7 @@ class MEDIA_EXPORT AudioTrackOutputStream : public MuteableAudioOutputStream {
   raw_ptr<const base::TickClock> tick_clock_;
 
   // Java AudioTrackOutputStream instance.
-  jni_zero::ScopedJavaGlobalRef<jobject> j_audio_output_stream_;
+  jni_zero::ScopedJavaGlobalRef<JAudioTrackOutputStream> j_audio_output_stream_;
 };
 
 }  // namespace media

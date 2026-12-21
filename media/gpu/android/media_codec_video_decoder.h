@@ -127,9 +127,10 @@ class MEDIA_GPU_EXPORT MediaCodecVideoDecoder final
 
   // Called when the Cdm provides |media_crypto|.  Will signal |init_cb| based
   // on the result, and set the codec config properly.
-  void OnMediaCryptoReady(InitCB init_cb,
-                          jni_zero::ScopedJavaGlobalRef<jobject> media_crypto,
-                          bool requires_secure_video_codec);
+  void OnMediaCryptoReady(
+      InitCB init_cb,
+      jni_zero::ScopedJavaGlobalRef<JMediaCrypto> media_crypto,
+      bool requires_secure_video_codec);
 
   enum class State {
     // Initializing resources required to create a codec.
@@ -182,7 +183,7 @@ class MEDIA_GPU_EXPORT MediaCodecVideoDecoder final
       base::WeakPtr<MediaCodecVideoDecoder> weak_this,
       CodecAllocator* codec_allocator,
       scoped_refptr<CodecSurfaceBundle> surface_bundle,
-      jni_zero::ScopedJavaGlobalRef<jobject> media_crypto,
+      jni_zero::ScopedJavaGlobalRef<JMediaCrypto> media_crypto,
       scoped_refptr<CdmContextRefHolder> cdm_context_ref,
       std::unique_ptr<MediaCodecBridge> codec);
   void OnCodecConfigured(scoped_refptr<CodecSurfaceBundle> surface_bundle,
@@ -384,7 +385,7 @@ class MEDIA_GPU_EXPORT MediaCodecVideoDecoder final
   bool video_input_exceeds_max_capacity_ = false;
 
   // Optional crypto object from the Cdm.
-  jni_zero::ScopedJavaGlobalRef<jobject> media_crypto_;
+  jni_zero::ScopedJavaGlobalRef<JMediaCrypto> media_crypto_;
 
   // If set, then the next call to `CodecConfig()` will be allowed to retry if
   // it fails to get a codec.  This is to work around b/191966399.
