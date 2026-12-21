@@ -776,6 +776,20 @@ std::vector<chrome_pdf::AccessibilityImageInfo> FilterImages(
   return filtered_images;
 }
 
+// Sorts `images` in reading order: anchor text run, top-to-bottom, and
+// horizontally by page direction (right-to-left on RTL pages, left-to-right
+// otherwise).
+void SortImagesInReadingOrder(
+    base::span<chrome_pdf::AccessibilityImageInfo> images,
+    bool is_rtl_page) {
+  std::ranges::stable_sort(images, {}, [is_rtl_page](const auto& img) {
+    // Negate `right()` on RTL pages so larger right edges sort first.
+    const float horizontal_key =
+        is_rtl_page ? -img.bounds.right() : img.bounds.x();
+    return std::tuple(img.text_run_index, img.bounds.y(), horizontal_key);
+  });
+}
+
 HeuristicPageProperties ComputeHeuristicPageProperties(
     const std::vector<chrome_pdf::AccessibilityTextRunInfo>& text_runs,
     const std::vector<chrome_pdf::AccessibilityFormGraphicInfo>& graphics,
@@ -849,6 +863,7 @@ HeuristicPageProperties ComputeHeuristicPageProperties(
   page_properties.paragraph_spacing_threshold =
       ComputeLineSpacings(std::move(line_spacings));
   page_properties.body_text_color = ComputeColors(all_color_char_counts);
+  page_properties.is_rtl = IsRightToLeftPage(text_runs);
 
   return page_properties;
 }
@@ -1065,11 +1080,26 @@ bool IsOverlappingBodyBlock(const ui::AXNodeData& block,
          OverlapsHorizontally(bounds, image);
 }
 
+// Returns whether `block` sits on the same row as `image` without horizontal
+// overlap and precedes it in reading order (to the left on LTR pages, or to the
+// right on RTL pages).
+bool IsBeforeOnSameLine(const gfx::RectF& block,
+                        const gfx::RectF& image,
+                        bool is_rtl) {
+  if (OverlapsHorizontally(block, image) ||
+      !DoBoundsOverlapOnLine(block.y(), block.height(), image.y(),
+                             image.height())) {
+    return false;
+  }
+  return is_rtl ? block.right() > image.right() : block.x() < image.x();
+}
+
 // Returns the index in `blocks` before which `image` belongs (document coords).
 // Margin images match only headers or footers on the same edge (falling back to
 // the page start or end). Body images prefer horizontally overlapping
 // non-header/footer blocks so column images stay in column; if none match, this
-// falls back to all blocks and treats a same-row block to the left as above.
+// falls back to all blocks and treats a same-row block to the left (or right
+// when `page_properties.is_rtl` is true) as above.
 //
 // Because `blocks` is still in stream order (indices shown in brackets below),
 // `below` only advances to a higher block in the same column, while `above`
@@ -1121,15 +1151,8 @@ size_t FindImageBlockInsertionIndex(
     } else if (column_only && !IsOverlappingBodyBlock(block_node, image)) {
       continue;
     }
-    // On the same row with no horizontal overlap (margin images or the
-    // all-blocks fallback), a block to the left precedes the image.
-    // TODO(crbug.com/594426817): Support RTL horizontal ordering.
-    const bool left_of_image =
-        !OverlapsHorizontally(block, image) &&
-        DoBoundsOverlapOnLine(block.y(), block.height(), image.y(),
-                              image.height()) &&
-        block.x() < image.x();
-    if (block.CenterPoint().y() >= image.y() && !left_of_image) {
+    if (block.CenterPoint().y() >= image.y() &&
+        !IsBeforeOnSameLine(block, image, page_properties.is_rtl)) {
       // Track the highest block below the image without jumping to another
       // column (e.g., an offset second column).
       if (!below.has_value() ||
@@ -3559,21 +3582,18 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
   };
 
   const gfx::RectF& page_bounds = builder_->page_node()->relative_bounds.bounds;
+  const HeuristicPageProperties page_properties =
+      ComputeHeuristicPageProperties(builder_->text_runs(), filtered_graphics_,
+                                     page_bounds);
+
   std::vector<chrome_pdf::AccessibilityImageInfo> filtered_images;
   base::span<const chrome_pdf::AccessibilityImageInfo> images =
       builder_->images();
   if (features::IsPdfAccessibilityHeuristicEnhancementsEnabled()) {
     filtered_images = FilterImages(builder_->images());
-    // TODO(crbug.com/594426817): Support RTL horizontal ordering.
-    std::ranges::stable_sort(filtered_images, {}, [](const auto& img) {
-      return std::tuple(img.text_run_index, img.bounds.y(), img.bounds.x());
-    });
+    SortImagesInReadingOrder(filtered_images, page_properties.is_rtl);
     images = filtered_images;
   }
-
-  const HeuristicPageProperties page_properties =
-      ComputeHeuristicPageProperties(builder_->text_runs(), filtered_graphics_,
-                                     page_bounds);
 
   ui::AXNodeData* block_node = nullptr;
   // The index of the text run that `block_node` starts with.

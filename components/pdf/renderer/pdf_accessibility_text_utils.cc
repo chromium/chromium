@@ -5,9 +5,11 @@
 #include "components/pdf/renderer/pdf_accessibility_text_utils.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <string>
 
 #include "base/containers/fixed_flat_map.h"
+#include "base/containers/span.h"
 #include "base/strings/string_util.h"
 #include "pdf/accessibility_structs.h"
 #include "third_party/icu/source/common/unicode/uchar.h"
@@ -50,6 +52,21 @@ bool IsLeftToRightRun(const chrome_pdf::AccessibilityTextRunInfo& run) {
 
 bool IsRightToLeftRun(const chrome_pdf::AccessibilityTextRunInfo& run) {
   return run.direction == chrome_pdf::AccessibilityTextDirection::kRightToLeft;
+}
+
+bool IsRightToLeftPage(
+    base::span<const chrome_pdf::AccessibilityTextRunInfo> text_runs) {
+  size_t rtl_chars = 0;
+  size_t ltr_chars = 0;
+  for (const auto& run : text_runs) {
+    if (IsRightToLeftRun(run)) {
+      rtl_chars += run.len;
+    } else if (run.direction ==
+               chrome_pdf::AccessibilityTextDirection::kLeftToRight) {
+      ltr_chars += run.len;
+    }
+  }
+  return rtl_chars > ltr_chars;
 }
 
 bool IsVerticalTextDirection(chrome_pdf::AccessibilityTextDirection direction) {

@@ -34,6 +34,13 @@ bool IsLeftToRightRun(const chrome_pdf::AccessibilityTextRunInfo& run);
 // Returns whether `run` is horizontal right-to-left text.
 bool IsRightToLeftRun(const chrome_pdf::AccessibilityTextRunInfo& run);
 
+// Returns whether `text_runs` has more right-to-left than explicit
+// left-to-right characters. Ignores `kNone` (single-character) and vertical
+// runs, defaulting to false on ties or when no directional horizontal runs are
+// present.
+bool IsRightToLeftPage(
+    base::span<const chrome_pdf::AccessibilityTextRunInfo> text_runs);
+
 // Returns whether `direction` represents vertical text.
 bool IsVerticalTextDirection(chrome_pdf::AccessibilityTextDirection direction);
 

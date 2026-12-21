@@ -4,6 +4,8 @@
 
 #include "components/pdf/renderer/pdf_accessibility_text_utils.h"
 
+#include <array>
+#include <cstdint>
 #include <string_view>
 #include <vector>
 
@@ -19,6 +21,14 @@ namespace {
 using chrome_pdf::AccessibilityCharInfo;
 using chrome_pdf::AccessibilityTextDirection;
 using chrome_pdf::AccessibilityTextRunInfo;
+
+AccessibilityTextRunInfo CreateTextRun(AccessibilityTextDirection direction,
+                                       uint32_t len) {
+  AccessibilityTextRunInfo run;
+  run.direction = direction;
+  run.len = len;
+  return run;
+}
 
 // Returns a character for each code point in the UTF-8 `text`.
 std::vector<AccessibilityCharInfo> CreateChars(std::string_view text) {
@@ -43,6 +53,47 @@ TEST(PdfAccessibilityTextUtilsTest, IsRightToLeftRun) {
   EXPECT_FALSE(IsRightToLeftRun(run));
   run.direction = AccessibilityTextDirection::kBottomToTop;
   EXPECT_FALSE(IsRightToLeftRun(run));
+}
+
+TEST(PdfAccessibilityTextUtilsTest, IsRightToLeftPage) {
+  EXPECT_FALSE(IsRightToLeftPage({}));
+
+  EXPECT_TRUE(IsRightToLeftPage(
+      std::array{CreateTextRun(AccessibilityTextDirection::kRightToLeft, 5)}));
+  EXPECT_FALSE(IsRightToLeftPage(
+      std::array{CreateTextRun(AccessibilityTextDirection::kLeftToRight, 5)}));
+
+  // Ties default to false (LTR).
+  EXPECT_FALSE(IsRightToLeftPage(
+      std::array{CreateTextRun(AccessibilityTextDirection::kRightToLeft, 5),
+                 CreateTextRun(AccessibilityTextDirection::kLeftToRight, 5)}));
+
+  // Character length determines direction, not run count (e.g., short LTR
+  // numbers do not outvote a longer RTL line).
+  EXPECT_TRUE(IsRightToLeftPage(
+      std::array{CreateTextRun(AccessibilityTextDirection::kLeftToRight, 2),
+                 CreateTextRun(AccessibilityTextDirection::kLeftToRight, 2),
+                 CreateTextRun(AccessibilityTextDirection::kLeftToRight, 2),
+                 CreateTextRun(AccessibilityTextDirection::kRightToLeft, 10)}));
+  EXPECT_FALSE(IsRightToLeftPage(
+      std::array{CreateTextRun(AccessibilityTextDirection::kRightToLeft, 2),
+                 CreateTextRun(AccessibilityTextDirection::kRightToLeft, 2),
+                 CreateTextRun(AccessibilityTextDirection::kLeftToRight, 10)}));
+
+  // Neutral (`kNone`) and vertical runs are ignored.
+  EXPECT_TRUE(IsRightToLeftPage(
+      std::array{CreateTextRun(AccessibilityTextDirection::kRightToLeft, 3),
+                 CreateTextRun(AccessibilityTextDirection::kNone, 10),
+                 CreateTextRun(AccessibilityTextDirection::kTopToBottom, 10),
+                 CreateTextRun(AccessibilityTextDirection::kBottomToTop, 10)}));
+  EXPECT_FALSE(IsRightToLeftPage(
+      std::array{CreateTextRun(AccessibilityTextDirection::kNone, 5),
+                 CreateTextRun(AccessibilityTextDirection::kTopToBottom, 5),
+                 CreateTextRun(AccessibilityTextDirection::kBottomToTop, 5)}));
+
+  // Zero-length runs do not contribute.
+  EXPECT_FALSE(IsRightToLeftPage(
+      std::array{CreateTextRun(AccessibilityTextDirection::kRightToLeft, 0)}));
 }
 
 TEST(PdfAccessibilityTextUtilsTest, IsVerticalTextDirection) {

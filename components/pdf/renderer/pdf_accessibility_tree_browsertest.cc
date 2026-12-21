@@ -6315,13 +6315,15 @@ class PdfAccessibilityTreeHeuristicImageOrderTest
   const ui::AXNode* BuildPage(
       const std::vector<std::string>& words,
       const std::vector<gfx::RectF>& text_bounds,
-      const std::vector<std::pair<std::string_view, gfx::RectF>>& images) {
+      const std::vector<std::pair<std::string_view, gfx::RectF>>& images,
+      const std::vector<chrome_pdf::AccessibilityTextDirection>& directions =
+          {}) {
     CHECK(page_objects_.images.empty());
     for (size_t i = 0; i < images.size(); ++i) {
       page_objects_.images.emplace_back(std::string(images[i].first),
                                         words.size(), images[i].second, i);
     }
-    return SetUpUniformHeuristicPage(words, text_bounds);
+    return SetUpUniformHeuristicPage(words, text_bounds, directions);
   }
 
  private:
@@ -6599,6 +6601,66 @@ TEST_F(PdfAccessibilityTreeHeuristicImageOrderTest,
   CheckImageParagraph(page->GetChildAtIndex(2u), "Between");
   EXPECT_EQ(ax::mojom::Role::kTable, page->GetChildAtIndex(3u)->GetRole());
   CheckImageParagraph(page->GetChildAtIndex(4u), "AfterTable");
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageOrderTest,
+       SortsImagesRightToLeftOnRtlPage) {
+  const ui::AXNode* page =
+      BuildPage({"Body"}, {{200.0f, 400.0f, 200.0f, 12.0f}},
+                {{"Bottom", {10.0f, 200.0f, 50.0f, 50.0f}},
+                 {"TopLeft", {10.0f, 50.0f, 50.0f, 50.0f}},
+                 {"TopRight", {100.0f, 50.0f, 50.0f, 50.0f}}},
+                {chrome_pdf::AccessibilityTextDirection::kRightToLeft});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(4u, page->GetChildCount());
+  CheckImageParagraph(page->GetChildAtIndex(0u), "TopRight");
+  CheckImageParagraph(page->GetChildAtIndex(1u), "TopLeft");
+  CheckImageParagraph(page->GetChildAtIndex(2u), "Bottom");
+  CheckParagraph(page->GetChildAtIndex(3u), "Body");
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageOrderTest,
+       PlacesSameRowImagesRightToLeftOnRtlPage) {
+  // The two `kNone` runs check that neutral runs don't count toward the page
+  // direction.
+  const ui::AXNode* page =
+      BuildPage({"Hi", "1", "2"},
+                {{200.0f, 150.0f, 200.0f, 12.0f},
+                 {200.0f, 400.0f, 20.0f, 12.0f},
+                 {200.0f, 500.0f, 20.0f, 12.0f}},
+                {{"LeftSide", {100.0f, 150.0f, 20.0f, 20.0f}},
+                 {"RightSide", {450.0f, 150.0f, 20.0f, 20.0f}}},
+                {chrome_pdf::AccessibilityTextDirection::kRightToLeft,
+                 chrome_pdf::AccessibilityTextDirection::kNone,
+                 chrome_pdf::AccessibilityTextDirection::kNone});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(5u, page->GetChildCount());
+  CheckImageParagraph(page->GetChildAtIndex(0u), "RightSide");
+  CheckParagraph(page->GetChildAtIndex(1u), "Hi");
+  CheckImageParagraph(page->GetChildAtIndex(2u), "LeftSide");
+  CheckParagraph(page->GetChildAtIndex(3u), "1");
+  CheckParagraph(page->GetChildAtIndex(4u), "2");
+}
+
+TEST_F(PdfAccessibilityTreeHeuristicImageOrderTest,
+       KeepsLeftToRightOrderWhenLtrTextOutnumbersRtl) {
+  const ui::AXNode* page =
+      BuildPage({"Top", "Bottom", "Quote"},
+                {{100.0f, 150.0f, 200.0f, 12.0f},
+                 {100.0f, 400.0f, 200.0f, 12.0f},
+                 {100.0f, 600.0f, 200.0f, 12.0f}},
+                {{"RightSide", {350.0f, 150.0f, 20.0f, 20.0f}},
+                 {"LeftSide", {10.0f, 150.0f, 20.0f, 20.0f}}},
+                {chrome_pdf::AccessibilityTextDirection::kLeftToRight,
+                 chrome_pdf::AccessibilityTextDirection::kLeftToRight,
+                 chrome_pdf::AccessibilityTextDirection::kRightToLeft});
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(5u, page->GetChildCount());
+  CheckImageParagraph(page->GetChildAtIndex(0u), "LeftSide");
+  CheckParagraph(page->GetChildAtIndex(1u), "Top");
+  CheckImageParagraph(page->GetChildAtIndex(2u), "RightSide");
+  CheckParagraph(page->GetChildAtIndex(3u), "Bottom");
+  CheckParagraph(page->GetChildAtIndex(4u), "Quote");
 }
 
 TEST_F(PdfAccessibilityTreeHeuristicImageOrderTest,

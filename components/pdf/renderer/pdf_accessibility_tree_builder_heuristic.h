@@ -253,6 +253,10 @@ struct HeuristicPageProperties {
   // A mapping from a text run's font size to its heading level (ranges from 1
   // to 6).
   std::map<float, int> heading_font_size_mapping;
+
+  // Whether the page's directional horizontal text is predominantly
+  // right-to-left.
+  bool is_rtl = false;
 };
 
 // This class implements the complete heuristic accessibility tree building
