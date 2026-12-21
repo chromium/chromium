@@ -220,7 +220,9 @@ bool MediaCodecLoop::ProcessOneOutputBuffer() {
       break;
 
     case MediaCodecResult::Codes::kOk:
-      // We got the decoded frame or EOS.
+      // We got a decoded frame, EOS, or both in the same buffer (e.g., OMX
+      // software AAC attaches BUFFER_FLAG_END_OF_STREAM to the final non-empty
+      // output buffer).
       if (out.is_eos) {
         // Set state STATE_DRAINED after we have received EOS frame at the
         // output. media_decoder_job.cc says: once output EOS has occurred, we
@@ -231,13 +233,28 @@ bool MediaCodecLoop::ProcessOneOutputBuffer() {
         DCHECK_NE(out.index, kInvalidBufferIndex);
         DCHECK(media_codec_);
 
-        media_codec_->ReleaseOutputBuffer(out.index, false);
+        if (out.size > 0) {
+          // OnDecodedFrame() takes ownership of releasing the output buffer.
+          if (!client_->OnDecodedFrame(out)) {
+            SetState(STATE_ERROR);
+            did_work = true;
+            break;
+          }
+        } else {
+          media_codec_->ReleaseOutputBuffer(out.index, false);
+        }
 
-        if (!client_->OnDecodedEos(out))
+        if (!client_->OnDecodedEos(out)) {
           SetState(STATE_ERROR);
+        }
+      } else if (out.size > 0) {
+        if (!client_->OnDecodedFrame(out)) {
+          SetState(STATE_ERROR);
+        }
       } else {
-        if (!client_->OnDecodedFrame(out))
-          SetState(STATE_ERROR);
+        DCHECK_NE(out.index, kInvalidBufferIndex);
+        DCHECK(media_codec_);
+        media_codec_->ReleaseOutputBuffer(out.index, false);
       }
 
       did_work = true;

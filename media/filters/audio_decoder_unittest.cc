@@ -63,7 +63,11 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "media/base/android/media_codec_util.h"
+#include "media/base/decoder_buffer_side_data.h"
 #include "media/filters/android/media_codec_audio_decoder.h"
+#if BUILDFLAG(USE_PROPRIETARY_CODECS)
+#include "media/filters/ffmpeg_aac_bitstream_converter.h"
+#endif
 #endif
 
 #if BUILDFLAG(IS_MAC)
@@ -1602,12 +1606,166 @@ INSTANTIATE_TEST_SUITE_P(MediaCodec,
                          AudioDecoderTest,
                          Combine(Values(AudioDecoderType::kMediaCodec),
                                  ValuesIn(GetAndroidParams())));
+
 #if BUILDFLAG(USE_PROPRIETARY_CODECS)
 INSTANTIATE_TEST_SUITE_P(MediaCodecXheAac,
                          XheAacDecodingTest,
                          Combine(Values(AudioDecoderType::kMediaCodec),
                                  ValuesIn(kXheAacTestParams)));
-#endif
+
+TEST(MediaCodecAudioDecoderTest, RejectsInvalidDiscardPadding) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      kStrictMediaCodecAudioDecoderSupport);
+  base::test::SingleThreadTaskEnvironment task_environment;
+
+  auto data = ReadTestDataFile("440hz-10ms.m4a");
+  InMemoryUrlProtocol protocol(*data, false);
+  AudioFileReader reader(&protocol);
+  ASSERT_TRUE(reader.OpenDemuxerForTesting());
+
+  AudioDecoderConfig config;
+  ASSERT_TRUE(
+      AVStreamToAudioDecoderConfig(reader.GetAVStreamForTesting(), &config));
+
+  MediaCodecAudioDecoder decoder(task_environment.GetMainThreadTaskRunner());
+  base::test::TestFuture<DecoderStatus> init_future;
+  decoder.Initialize(config, nullptr, init_future.GetCallback(),
+                     base::DoNothing(), base::DoNothing());
+  ASSERT_TRUE(init_future.Take().is_ok());
+
+  constexpr auto kInvalidCases =
+      std::to_array<DecoderBufferSideData::DiscardPadding>({
+          {base::Microseconds(-1), base::TimeDelta()},
+          {kNoTimestamp, base::TimeDelta()},
+          {base::TimeDelta(), base::Microseconds(-1)},
+          {base::TimeDelta(), kNoTimestamp},
+          {base::TimeDelta(), kInfiniteDuration},
+          {kInfiniteDuration, base::Microseconds(1)},
+          {kInfiniteDuration, kInfiniteDuration},
+      });
+  for (const auto& padding : kInvalidCases) {
+    auto buffer = DecoderBuffer::CopyFrom(base::byte_span_from_cstring("a"));
+    buffer->set_timestamp(base::TimeDelta());
+    buffer->set_discard_padding(padding);
+    base::test::TestFuture<DecoderStatus> decode_future;
+    decoder.Decode(std::move(buffer), decode_future.GetCallback());
+    EXPECT_EQ(decode_future.Take().code(),
+              DecoderStatus::Codes::kInvalidArgument);
+  }
+
+  // Infinite timestamps (`kNoTimestamp` and `kInfiniteDuration`) are rejected.
+  for (base::TimeDelta invalid_ts : {kNoTimestamp, kInfiniteDuration}) {
+    auto buffer = DecoderBuffer::CopyFrom(base::byte_span_from_cstring("a"));
+    buffer->set_timestamp(invalid_ts);
+    base::test::TestFuture<DecoderStatus> decode_future;
+    decoder.Decode(std::move(buffer), decode_future.GetCallback());
+    EXPECT_EQ(decode_future.Take().code(),
+              DecoderStatus::Codes::kMissingTimestamp);
+  }
+
+  // Empty non-EOS buffers short-circuit cleanly with kOk.
+  auto empty_buffer = base::MakeRefCounted<DecoderBuffer>(0);
+  empty_buffer->set_timestamp(base::TimeDelta());
+  base::test::TestFuture<DecoderStatus> empty_future;
+  decoder.Decode(std::move(empty_buffer), empty_future.GetCallback());
+  EXPECT_TRUE(empty_future.Take().is_ok());
+}
+
+TEST(MediaCodecAudioDecoderTest, DiscardPadding) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      kStrictMediaCodecAudioDecoderSupport);
+  base::test::SingleThreadTaskEnvironment task_environment;
+
+  struct Case {
+    const char* filename;
+    int expected_frames;
+  };
+  constexpr Case kCases[] = {
+      {"440hz-10ms.m4a", 441},
+      {"sfx.m4a", 12701},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.filename);
+    auto data = ReadTestDataFile(test_case.filename);
+    InMemoryUrlProtocol protocol(*data, false);
+    AudioFileReader reader(&protocol);
+    ASSERT_TRUE(reader.OpenDemuxerForTesting());
+
+    const AVStream* stream = reader.GetAVStreamForTesting();
+    AudioDecoderConfig config;
+    ASSERT_TRUE(AVStreamToAudioDecoderConfig(stream, &config));
+    ASSERT_EQ(config.codec(), AudioCodec::kAAC);
+
+    std::vector<scoped_refptr<AudioBuffer>> outputs;
+    MediaCodecAudioDecoder decoder(task_environment.GetMainThreadTaskRunner());
+    base::test::TestFuture<DecoderStatus> init_future;
+    decoder.Initialize(config, nullptr, init_future.GetCallback(),
+                       base::BindRepeating(
+                           [](std::vector<scoped_refptr<AudioBuffer>>* out,
+                              scoped_refptr<AudioBuffer> buffer) {
+                             EXPECT_FALSE(buffer->end_of_stream());
+                             out->push_back(std::move(buffer));
+                           },
+                           &outputs),
+                       base::DoNothing());
+    ASSERT_TRUE(init_future.Take().is_ok());
+
+    std::unique_ptr<FFmpegAACBitstreamConverter> converter;
+    if (decoder.NeedsBitstreamConversion()) {
+      converter =
+          std::make_unique<FFmpegAACBitstreamConverter>(stream->codecpar);
+    }
+
+    auto packet = ScopedAVPacket::Allocate();
+    while (reader.ReadPacketForTesting(packet.get())) {
+      const base::TimeDelta timestamp =
+          ConvertStreamTimestamp(stream->time_base, packet->pts);
+      const base::TimeDelta duration =
+          ConvertStreamTimestamp(stream->time_base, packet->duration);
+      const bool is_key_frame = (packet->flags & AV_PKT_FLAG_KEY) != 0;
+      const std::optional<DecoderBufferSideData::DiscardPadding>
+          discard_padding = GetDiscardPaddingFromAVPacket(
+              packet.get(), config.samples_per_second());
+
+      if (converter) {
+        ASSERT_TRUE(converter->ConvertPacket(packet.get()));
+      }
+
+      auto buffer = DecoderBuffer::CopyFrom(AVPacketData(*packet));
+      av_packet_unref(packet.get());
+      buffer->set_timestamp(timestamp);
+      buffer->set_duration(duration);
+      buffer->set_is_key_frame(is_key_frame);
+      if (discard_padding) {
+        buffer->set_discard_padding(*discard_padding);
+      }
+
+      base::test::TestFuture<DecoderStatus> decode_future;
+      decoder.Decode(std::move(buffer), decode_future.GetCallback());
+      ASSERT_TRUE(decode_future.Take().is_ok());
+    }
+
+    base::test::TestFuture<DecoderStatus> eos_future;
+    decoder.Decode(DecoderBuffer::CreateEOSBuffer(), eos_future.GetCallback());
+    ASSERT_TRUE(eos_future.Take().is_ok());
+
+    ASSERT_FALSE(outputs.empty());
+    // ConvertStreamTimestamp() rounds negative preroll timestamps (e.g.
+    // -1024/44100 -> -23220us) while AudioTimestampHelper truncates frame
+    // durations (1024/44100 -> 23219us), so allow 1us of rounding.
+    EXPECT_LE(outputs.front()->timestamp().magnitude(), base::Microseconds(1));
+
+    int total_frames = 0;
+    for (const auto& buffer : outputs) {
+      total_frames += buffer->frame_count();
+    }
+    EXPECT_EQ(total_frames, test_case.expected_frames);
+  }
+}
+#endif  // BUILDFLAG(USE_PROPRIETARY_CODECS)
 #endif
 
 #if BUILDFLAG(USE_PROPRIETARY_CODECS)

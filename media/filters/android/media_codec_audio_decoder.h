@@ -17,6 +17,7 @@
 #include "media/base/audio_buffer.h"
 #include "media/base/audio_decoder.h"
 #include "media/base/audio_decoder_config.h"
+#include "media/base/audio_discard_helper.h"
 #include "media/base/callback_registry.h"
 #include "media/base/cdm_context.h"
 #include "media/base/media_export.h"
@@ -147,9 +148,14 @@ class MEDIA_EXPORT MediaCodecAudioDecoder : public AudioDecoder,
   // Helper method to change the state.
   void SetState(State new_state);
 
-  // Helper method to set sample rate, channel count  and |timestamp_helper_|
-  // from |config_|.
+  // Helper method to set sample rate, channel count, and timestamp/discard
+  // state from `config_`.
   void SetInitialConfiguration();
+
+  // Resets `timestamp_helper_` (passthrough) or `discard_helper_` (PCM) for
+  // the current `sample_rate_`. Does not clear `time_info_queue_` because
+  // OnOutputFormatChanged() may run after initial buffers are already queued.
+  void ResetTimestampState(bool preserve_codec_delay);
 
   void PumpMediaCodecLoop();
 
@@ -195,7 +201,10 @@ class MEDIA_EXPORT MediaCodecAudioDecoder : public AudioDecoder,
 
   std::unique_ptr<MediaCodecLoop> codec_loop_;
 
+  // Used for passthrough bitstreams; PCM output uses `discard_helper_`.
   std::unique_ptr<AudioTimestampHelper> timestamp_helper_;
+  std::unique_ptr<AudioDiscardHelper> discard_helper_;
+  AudioDiscardHelper::TimeInfoQueue time_info_queue_;
 
   // CDM related stuff.
 

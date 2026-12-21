@@ -4,19 +4,28 @@
 
 #include "media/filters/android/media_codec_audio_decoder.h"
 
+#include <stddef.h>
+#include <stdint.h>
+
 #include <cmath>
 #include <memory>
+#include <optional>
+#include <utility>
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
 #include "media/base/android/media_codec_bridge_impl.h"
 #include "media/base/android/media_codec_util.h"
+#include "media/base/audio_discard_helper.h"
 #include "media/base/audio_timestamp_helper.h"
+#include "media/base/decoder_buffer_side_data.h"
 #include "media/base/media_serializers.h"
 #include "media/base/media_switches.h"
 #include "media/base/status.h"
@@ -26,6 +35,17 @@
 #include "media/media_buildflags.h"
 
 namespace media {
+
+namespace {
+
+bool IsValidDiscardPadding(
+    const DecoderBufferSideData::DiscardPadding& padding) {
+  return !padding.first.is_negative() && !padding.second.is_negative() &&
+         padding.second != kInfiniteDuration &&
+         (padding.first != kInfiniteDuration || padding.second.is_zero());
+}
+
+}  // namespace
 
 MediaCodecAudioDecoder::MediaCodecAudioDecoder(
     scoped_refptr<base::SequencedTaskRunner> task_runner)
@@ -228,11 +248,21 @@ void MediaCodecAudioDecoder::Decode(scoped_refptr<DecoderBuffer> buffer,
     return;
   }
 
-  if (!buffer->end_of_stream() && buffer->timestamp() == kNoTimestamp) {
-    DVLOG(2) << __func__ << " " << buffer->AsHumanReadableString()
-             << ": no timestamp, skipping this buffer";
-    std::move(bound_decode_cb).Run(DecoderStatus::Codes::kMissingTimestamp);
-    return;
+  if (!buffer->end_of_stream()) {
+    if (buffer->timestamp().is_inf()) {
+      DVLOG(2) << __func__ << " " << buffer->AsHumanReadableString()
+               << ": invalid timestamp, skipping this buffer";
+      std::move(bound_decode_cb).Run(DecoderStatus::Codes::kMissingTimestamp);
+      return;
+    }
+
+    if (buffer->side_data() &&
+        !IsValidDiscardPadding(buffer->side_data()->discard_padding)) {
+      DVLOG(2) << __func__ << " " << buffer->AsHumanReadableString()
+               << ": invalid discard padding";
+      std::move(bound_decode_cb).Run(DecoderStatus::Codes::kInvalidArgument);
+      return;
+    }
   }
 
   // Note that we transition to STATE_ERROR if |codec_loop_| does.
@@ -243,6 +273,11 @@ void MediaCodecAudioDecoder::Decode(scoped_refptr<DecoderBuffer> buffer,
     ClearInputQueue(DecoderStatus::Codes::kPlatformDecodeFailure);
     std::move(bound_decode_cb)
         .Run(DecoderStatus::Codes::kPlatformDecodeFailure);
+    return;
+  }
+
+  if (!buffer->end_of_stream() && buffer->empty()) {
+    std::move(bound_decode_cb).Run(DecoderStatus::Codes::kOk);
     return;
   }
 
@@ -273,7 +308,7 @@ void MediaCodecAudioDecoder::Reset(base::OnceClosure closure) {
   if (!success)
     success = CreateMediaCodecLoop();
 
-  timestamp_helper_->Reset();
+  ResetTimestampState(/*preserve_codec_delay=*/true);
 
   SetState(success ? STATE_READY : STATE_ERROR);
 
@@ -370,6 +405,11 @@ void MediaCodecAudioDecoder::OnInputDataQueued(bool success) {
   if (input_queue_.front().first->end_of_stream() && success)
     return;
 
+  if (success && !is_passthrough_) {
+    time_info_queue_.Push(
+        AudioDiscardHelper::TimeInfo::FromBuffer(*input_queue_.front().first));
+  }
+
   std::move(input_queue_.front().second)
       .Run(success ? DecoderStatus::Codes::kOk
                    : DecoderStatus::Codes::kPlatformDecodeFailure);
@@ -383,6 +423,7 @@ void MediaCodecAudioDecoder::ClearInputQueue(DecoderStatus decode_status) {
     std::move(entry.second).Run(decode_status);
 
   input_queue_.clear();
+  time_info_queue_.Clear();
 }
 
 void MediaCodecAudioDecoder::SetState(State new_state) {
@@ -418,6 +459,7 @@ bool MediaCodecAudioDecoder::OnDecodedEos(
 
   std::move(input_queue_.front()).second.Run(DecoderStatus::Codes::kOk);
   input_queue_.pop_front();
+  time_info_queue_.Clear();
 
   return true;
 }
@@ -498,17 +540,24 @@ bool MediaCodecAudioDecoder::OnDecodedFrame(
     return false;
   }
 
-  // Calculate and set buffer timestamp.
-  if (!timestamp_helper_->base_timestamp()) {
-    // Clamp the base timestamp to zero.
-    timestamp_helper_->SetBaseTimestamp(std::max(base::TimeDelta(), out.pts));
+  if (is_passthrough_) {
+    // Calculate and set buffer timestamp.
+    if (!timestamp_helper_->base_timestamp()) {
+      // Clamp the base timestamp to zero.
+      timestamp_helper_->SetBaseTimestamp(std::max(base::TimeDelta(), out.pts));
+    }
+
+    audio_buffer->set_timestamp(timestamp_helper_->GetTimestamp());
+    timestamp_helper_->AddFrames(frame_count);
+    output_cb_.Run(audio_buffer);
+    return true;
   }
 
-  audio_buffer->set_timestamp(timestamp_helper_->GetTimestamp());
-  timestamp_helper_->AddFrames(frame_count);
-
-  // Call the |output_cb_|.
-  output_cb_.Run(audio_buffer);
+  const AudioDiscardHelper::TimeInfo time_info =
+      time_info_queue_.Take(out.pts, audio_buffer->duration());
+  if (discard_helper_->ProcessBuffers(time_info, audio_buffer.get())) {
+    output_cb_.Run(audio_buffer);
+  }
 
   return true;
 }
@@ -538,13 +587,18 @@ bool MediaCodecAudioDecoder::OnOutputFormatChanged() {
 
     sample_rate_ = new_sampling_rate;
 
-    std::optional<base::TimeDelta> base_timestamp;
-    if (timestamp_helper_->base_timestamp()) {
-      base_timestamp = timestamp_helper_->GetTimestamp();
-    }
-    timestamp_helper_ = std::make_unique<AudioTimestampHelper>(sample_rate_);
-    if (base_timestamp) {
-      timestamp_helper_->SetBaseTimestamp(*base_timestamp);
+    if (is_passthrough_) {
+      std::optional<base::TimeDelta> base_timestamp;
+      if (timestamp_helper_->base_timestamp()) {
+        base_timestamp = timestamp_helper_->GetTimestamp();
+      }
+      timestamp_helper_ = std::make_unique<AudioTimestampHelper>(sample_rate_);
+      if (base_timestamp) {
+        timestamp_helper_->SetBaseTimestamp(*base_timestamp);
+      }
+    } else {
+      ResetTimestampState(
+          /*preserve_codec_delay=*/!discard_helper_->initialized());
     }
   }
 
@@ -571,7 +625,26 @@ void MediaCodecAudioDecoder::SetInitialConfiguration() {
   channel_count_ = config_.channels();
 
   sample_rate_ = config_.samples_per_second();
-  timestamp_helper_ = std::make_unique<AudioTimestampHelper>(sample_rate_);
+  ResetTimestampState(/*preserve_codec_delay=*/true);
+}
+
+void MediaCodecAudioDecoder::ResetTimestampState(bool preserve_codec_delay) {
+  if (is_passthrough_) {
+    timestamp_helper_ = std::make_unique<AudioTimestampHelper>(sample_rate_);
+    discard_helper_.reset();
+    return;
+  }
+
+  timestamp_helper_.reset();
+  // MediaCodecBridgeImpl passes Opus codec delay via csd-1, and
+  // AVCodecContextToAudioDecoderConfig already zeroes codec_delay for AAC.
+  const size_t codec_delay =
+      (preserve_codec_delay && config_.codec() != AudioCodec::kOpus)
+          ? base::checked_cast<size_t>(config_.codec_delay())
+          : 0;
+  discard_helper_ = std::make_unique<AudioDiscardHelper>(
+      sample_rate_, codec_delay, /*delayed_discard=*/false);
+  discard_helper_->Reset(codec_delay);
 }
 
 void MediaCodecAudioDecoder::PumpMediaCodecLoop() {

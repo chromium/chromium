@@ -111,7 +111,10 @@ class MediaCodecLoopTest : public testing::Test {
   };
 
   struct EosOutputBuffer : public OutputBuffer {
-    EosOutputBuffer() { eos = true; }
+    EosOutputBuffer() {
+      size = 0;
+      eos = true;
+    }
   };
 
   void ExpectDequeueOutputBuffer(MediaCodecResult status) {
@@ -247,6 +250,83 @@ TEST_F(MediaCodecLoopTest, TestQueueEosFailure) {
     EXPECT_CALL(Codec(), ReleaseOutputBuffer(eos.index, false));
     EXPECT_CALL(*client_, OnDecodedEos(_)).Times(1).WillOnce(Return(false));
     EXPECT_CALL(*client_, OnCodecLoopError()).Times(1);
+  }
+  codec_loop_->ExpectWork();
+}
+
+TEST_F(MediaCodecLoopTest, TestQueueEosWithData) {
+  // Some codecs attach BUFFER_FLAG_END_OF_STREAM to the final non-empty output
+  // buffer. Verify that MCL delivers the frame via OnDecodedFrame() before
+  // signaling OnDecodedEos() without double-releasing the buffer.
+  ConstructCodecLoop();
+  EXPECT_CALL(Codec(), ReleaseOutputBuffer(_, _)).Times(0);
+  {
+    InSequence _s;
+
+    ExpectIsAnyInputPending(true);
+    int input_buffer_index = 123;
+    ExpectDequeueInputBuffer(input_buffer_index);
+
+    auto data = DecoderBuffer::CreateEOSBuffer();
+    ExpectProvideInputData(data);
+    EXPECT_CALL(Codec(), QueueEOS(input_buffer_index));
+    ExpectInputDataQueued(true);
+
+    OutputBuffer eos_with_data;
+    eos_with_data.eos = true;
+    ExpectDequeueOutputBuffer(eos_with_data);
+    ExpectOnDecodedFrame(eos_with_data);
+    EXPECT_CALL(*client_, OnDecodedEos(_)).Times(1).WillOnce(Return(true));
+
+    EXPECT_CALL(Codec(), DequeueOutputBuffer(_, _, _, _, _, _, _))
+        .Times(1)
+        .WillOnce(Return(MediaCodecResult::Codes::kTryAgainLater));
+  }
+  codec_loop_->ExpectWork();
+}
+
+TEST_F(MediaCodecLoopTest, TestQueueEosWithDataFrameFailure) {
+  ConstructCodecLoop();
+  EXPECT_CALL(Codec(), ReleaseOutputBuffer(_, _)).Times(0);
+  EXPECT_CALL(*client_, OnDecodedEos(_)).Times(0);
+  {
+    InSequence _s;
+
+    ExpectIsAnyInputPending(true);
+    int input_buffer_index = 123;
+    ExpectDequeueInputBuffer(input_buffer_index);
+
+    auto data = DecoderBuffer::CreateEOSBuffer();
+    ExpectProvideInputData(data);
+    EXPECT_CALL(Codec(), QueueEOS(input_buffer_index));
+    ExpectInputDataQueued(true);
+
+    OutputBuffer eos_with_data;
+    eos_with_data.eos = true;
+    ExpectDequeueOutputBuffer(eos_with_data);
+    EXPECT_CALL(*client_,
+                OnDecodedFrame(Field(&MediaCodecLoop::OutputBuffer::index,
+                                     Eq(eos_with_data.index))))
+        .Times(1)
+        .WillOnce(Return(false));
+    EXPECT_CALL(*client_, OnCodecLoopError()).Times(1);
+  }
+  codec_loop_->ExpectWork();
+}
+
+TEST_F(MediaCodecLoopTest, TestEmptyNonEosOutputBuffer) {
+  ConstructCodecLoop();
+  EXPECT_CALL(*client_, OnDecodedFrame(_)).Times(0);
+  {
+    InSequence _s;
+
+    ExpectIsAnyInputPending(false);
+    OutputBuffer empty_buf;
+    empty_buf.size = 0;
+    ExpectDequeueOutputBuffer(empty_buf);
+    EXPECT_CALL(Codec(), ReleaseOutputBuffer(empty_buf.index, false));
+
+    ExpectEmptyIOLoop();
   }
   codec_loop_->ExpectWork();
 }

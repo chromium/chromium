@@ -242,7 +242,7 @@ MEDIA_EXPORT base::TimeDelta ConvertStreamTimestamp(const AVRational& time_base,
 // Discard padding is used to specify the number of samples to discard from the
 // beginning and end of a decoded audio frame. `samples_per_second` is used to
 // convert the discard padding from samples to a `base::TimeDelta`.
-std::optional<DecoderBufferSideData::DiscardPadding>
+MEDIA_EXPORT std::optional<DecoderBufferSideData::DiscardPadding>
 GetDiscardPaddingFromAVPacket(const AVPacket* packet, int samples_per_second);
 
 }  // namespace media
