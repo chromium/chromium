@@ -129,7 +129,7 @@ class CONTENT_EXPORT DesktopCapturerAndroid final
     PlaneInfo& operator=(const PlaneInfo&) = delete;
 
     // Java callback to run when this plane's buffer is no longer in use.
-    jni_zero::ScopedJavaGlobalRef<jobject> release_cb;
+    jni_zero::ScopedJavaGlobalRef<JRunnable> release_cb;
     // Java ByteBuffer containing the plane data.
     jni_zero::ScopedJavaGlobalRef<jobject> buf;
     // The number of bytes between the start of adjacent pixels in a row.

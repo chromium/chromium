@@ -18,18 +18,18 @@ namespace content {
 static void JNI_PrefetchTestUtil_WaitUntilPrefetchResponseCompleted(
     JNIEnv* env,
     const GURL& url,
-    jni_zero::JavaRef<jobject> callback) {
+    jni_zero::JavaRef<JRunnable> callback) {
   PrefetchContainer::SetPrefetchResponseCompletedCallbackForTesting(
       base::BindRepeating(
           [](const GURL& url,
-             const jni_zero::ScopedJavaGlobalRef<jobject>& callback,
+             const jni_zero::ScopedJavaGlobalRef<JRunnable>& callback,
              base::WeakPtr<PrefetchContainer> container) {
             PrefetchKey key{std::nullopt, url};
             if (key == container->key()) {
               jni_zero::RunRunnable(callback);
             }
           },
-          url, jni_zero::ScopedJavaGlobalRef<jobject>(callback)));
+          url, jni_zero::ScopedJavaGlobalRef<JRunnable>(callback)));
 }
 
 }  // namespace content

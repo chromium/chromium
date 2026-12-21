@@ -11,7 +11,7 @@
 namespace base {
 namespace android {
 
-jni_zero::ScopedJavaLocalRef<jobject> UnguessableTokenAndroid::Create(
+jni_zero::ScopedJavaLocalRef<JUnguessableToken> UnguessableTokenAndroid::Create(
     JNIEnv* env,
     const base::UnguessableToken& token) {
   const uint64_t high = token.GetHighForSerialization();
@@ -24,7 +24,7 @@ jni_zero::ScopedJavaLocalRef<jobject> UnguessableTokenAndroid::Create(
 
 base::UnguessableToken UnguessableTokenAndroid::FromJavaUnguessableToken(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> token) {
+    jni_zero::JavaRef<JUnguessableToken> token) {
   const uint64_t high =
       static_cast<uint64_t>(Java_TokenBase_getHighForSerialization(env, token));
   const uint64_t low =
@@ -34,10 +34,10 @@ base::UnguessableToken UnguessableTokenAndroid::FromJavaUnguessableToken(
   return base::UnguessableToken::Deserialize(high, low).value();
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JUnguessableToken>
 UnguessableTokenAndroid::ParcelAndUnparcelForTesting(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> token) {
+    jni_zero::JavaRef<JUnguessableToken> token) {
   return Java_UnguessableToken_parcelAndUnparcelForTesting(env, token);
 }
 

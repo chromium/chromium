@@ -19,7 +19,7 @@ namespace android {
 namespace {
 struct LockAndMap {
   base::Lock lock;
-  base::flat_map<const char*, jni_zero::ScopedJavaGlobalRef<jobject>> map
+  base::flat_map<const char*, jni_zero::ScopedJavaGlobalRef<JClassLoader>> map
       GUARDED_BY(lock);
 };
 LockAndMap* GetLockAndMap() {
@@ -28,7 +28,7 @@ LockAndMap* GetLockAndMap() {
 }
 }  // namespace
 
-jobject GetSplitClassLoader(JNIEnv* env, const char* split_name) {
+JClassLoader GetSplitClassLoader(JNIEnv* env, const char* split_name) {
   LockAndMap* lock_and_map = GetLockAndMap();
   base::AutoLock guard(lock_and_map->lock);
   auto it = lock_and_map->map.find(split_name);
@@ -36,9 +36,9 @@ jobject GetSplitClassLoader(JNIEnv* env, const char* split_name) {
     return it->second.obj();
   }
 
-  jni_zero::ScopedJavaGlobalRef<jobject> class_loader(
+  jni_zero::ScopedJavaGlobalRef<JClassLoader> class_loader(
       env, Java_JNIUtils_getSplitClassLoader(env, split_name));
-  jobject class_loader_obj = class_loader.obj();
+  JClassLoader class_loader_obj = class_loader.obj();
   lock_and_map->map.try_emplace(split_name, std::move(class_loader));
   return class_loader_obj;
 }

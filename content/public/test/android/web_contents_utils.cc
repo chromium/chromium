@@ -106,13 +106,14 @@ static void JNI_WebContentsUtils_CrashTab(JNIEnv* env,
 static void JNI_WebContentsUtils_NotifyCopyableViewInWebContents(
     JNIEnv* env,
     JavaRef<jobject> jweb_contents,
-    JavaRef<jobject> done_callback) {
+    JavaRef<JRunnable> done_callback) {
   WebContentsImpl* web_contents = static_cast<WebContentsImpl*>(
       WebContents::FromJavaWebContents(jweb_contents));
 
   NotifyCopyableViewInWebContents(
-      web_contents, base::BindOnce(jni_zero::RunRunnable,
-                                   ScopedJavaGlobalRef<>(done_callback)));
+      web_contents,
+      base::BindOnce(jni_zero::RunRunnable,
+                     ScopedJavaGlobalRef<JRunnable>(done_callback)));
 }
 
 static void JNI_WebContentsUtils_SimulateEndOfPaintHolding(

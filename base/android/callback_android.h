@@ -252,7 +252,12 @@ template <template <typename> class CallbackT, typename... Args, typename JType>
     constexpr bool kIsOnce = std::same_as<CallbackT<void(Args...)>,
                                           base::OnceCallback<void(Args...)>>;
     auto bind = [&](auto fn) {
-      ScopedJavaGlobalRef<jobject> global_ref(env, obj);
+      // Jni{Once,Repeating}Runnable mirror classes inherit _jobject directly
+      // rather than _JRunnable, so cast explicitly for RunRunnable().
+      using StoredJType =
+          std::conditional_t<Info::is_runnable, JRunnable, jobject>;
+      ScopedJavaGlobalRef<StoredJType> global_ref(
+          env, obj.template As<StoredJType>());
       if constexpr (kIsOnce) {
         return base::BindOnce(fn, std::move(global_ref));
       } else {

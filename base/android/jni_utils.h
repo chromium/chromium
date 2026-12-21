@@ -7,18 +7,20 @@
 
 #include <jni.h>
 
+#include "third_party/jni_zero/system_jni_unchecked_exceptions/ClassLoader_shared_jni.h"
+
 namespace base {
 
 namespace android {
 
 // Gets a ClassLoader instance which can load Java classes from the specified
 // split.
-jobject GetSplitClassLoader(JNIEnv* env, const char* split_name);
+JClassLoader GetSplitClassLoader(JNIEnv* env, const char* split_name);
 
 // Gets a ClassLoader instance capable of loading Chromium java classes.
 // This should be called either from JNI_OnLoad or from within a method called
 // via JNI from Java.
-inline jobject GetClassLoader(JNIEnv* env) {
+inline JClassLoader GetClassLoader(JNIEnv* env) {
   return GetSplitClassLoader(env, "");
 }
 

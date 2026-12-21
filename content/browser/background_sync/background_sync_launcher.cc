@@ -69,7 +69,7 @@ void BackgroundSyncLauncher::FireBackgroundSyncEventsImpl(
   base::RepeatingClosure done_closure = base::BarrierClosure(
       browser_context->GetLoadedStoragePartitionCount(),
       base::BindOnce(jni_zero::RunRunnable,
-                     jni_zero::ScopedJavaGlobalRef<jobject>(j_runnable)));
+                     jni_zero::ScopedJavaGlobalRef<JRunnable>(j_runnable)));
 
   browser_context->ForEachLoadedStoragePartition(
       [&](StoragePartition* storage_partition) {

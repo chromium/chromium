@@ -67,8 +67,8 @@ class TestSurveyUiDelegate : public SurveyUiDelegateAndroid {
 
  private:
   raw_ptr<JNIEnv> env_;
-  ScopedJavaGlobalRef<jobject> on_accepted_callback_;
-  ScopedJavaGlobalRef<jobject> on_declined_callback_;
+  ScopedJavaGlobalRef<JRunnable> on_accepted_callback_;
+  ScopedJavaGlobalRef<JRunnable> on_declined_callback_;
   ScopedJavaGlobalRef<jobject> on_presentation_failed_callback_;
 };
 

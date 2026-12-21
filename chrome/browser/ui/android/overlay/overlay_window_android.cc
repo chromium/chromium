@@ -243,10 +243,11 @@ void OverlayWindowAndroid::OnDismissal(JNIEnv* env) {
 }
 
 static jni_zero::JniRawPtr<OverlayWindowAndroid>
-JNI_VideoOverlayActivity_OnActivityStart(JNIEnv* env,
-                                         jni_zero::JavaRef<jobject> j_token,
-                                         jni_zero::JavaRef<jobject> self,
-                                         jni_zero::JavaRef<jobject> window) {
+JNI_VideoOverlayActivity_OnActivityStart(
+    JNIEnv* env,
+    jni_zero::JavaRef<JUnguessableToken> j_token,
+    jni_zero::JavaRef<jobject> self,
+    jni_zero::JavaRef<jobject> window) {
   auto token = base::android::UnguessableTokenAndroid::FromJavaUnguessableToken(
       env, j_token);
   OverlayWindowAndroid* thiz = OverlayWindowAndroid::FromToken(token);

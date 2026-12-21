@@ -60,7 +60,7 @@ void OnLoadCallbackMultipleEntry(jni_zero::JavaRef<jobject> jcallback,
   base::android::RunObjectCallbackAndroid(jcallback, jlist);
 }
 
-void OnUpdateCallback(jni_zero::JavaRef<jobject> joncomplete_for_testing,
+void OnUpdateCallback(jni_zero::JavaRef<JRunnable> joncomplete_for_testing,
                       bool success) {
   DCHECK(success) << "There was an error modifying MerchantSignalDB";
   if (joncomplete_for_testing)
@@ -85,7 +85,7 @@ void MerchantSignalDB::Save(JNIEnv* env,
   proto_db_->InsertContent(
       key, proto,
       base::BindOnce(&OnUpdateCallback,
-                     jni_zero::ScopedJavaGlobalRef<jobject>(jcallback)));
+                     jni_zero::ScopedJavaGlobalRef<JRunnable>(jcallback)));
 }
 
 void MerchantSignalDB::Load(JNIEnv* env,
@@ -110,9 +110,9 @@ void MerchantSignalDB::Delete(
     const std::string& key,
     jni_zero::JavaRef<jobject> joncomplete_for_testing) {
   proto_db_->DeleteOneEntry(
-      key,
-      base::BindOnce(&OnUpdateCallback, jni_zero::ScopedJavaGlobalRef<jobject>(
-                                            joncomplete_for_testing)));
+      key, base::BindOnce(&OnUpdateCallback,
+                          jni_zero::ScopedJavaGlobalRef<JRunnable>(
+                              joncomplete_for_testing)));
 }
 
 void MerchantSignalDB::DeleteAll(
@@ -120,7 +120,7 @@ void MerchantSignalDB::DeleteAll(
     jni_zero::JavaRef<jobject> joncomplete_for_testing) {
   proto_db_->DeleteAllContent(base::BindOnce(
       &OnUpdateCallback,
-      jni_zero::ScopedJavaGlobalRef<jobject>(joncomplete_for_testing)));
+      jni_zero::ScopedJavaGlobalRef<JRunnable>(joncomplete_for_testing)));
 }
 
 void MerchantSignalDB::Destroy(JNIEnv* env) {

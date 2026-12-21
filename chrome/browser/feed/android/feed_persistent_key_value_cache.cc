@@ -37,7 +37,7 @@ void OnLookupFinished(JNIEnv* env,
   base::android::RunObjectCallbackAndroid(callback, j_result);
 }
 
-void CallRunnable(jni_zero::ScopedJavaGlobalRef<jobject> runnable,
+void CallRunnable(jni_zero::ScopedJavaGlobalRef<JRunnable> runnable,
                   PersistentKeyValueStore::Result result) {
   if (runnable) {
     jni_zero::RunRunnable(runnable);
@@ -80,7 +80,7 @@ static void JNI_FeedPersistentKeyValueCache_Lookup(
 static void JNI_FeedPersistentKeyValueCache_Put(JNIEnv* env,
                                                 JavaRef<jbyteArray> j_key,
                                                 JavaRef<jbyteArray> j_value,
-                                                JavaRef<jobject> j_runnable) {
+                                                JavaRef<JRunnable> j_runnable) {
   jni_zero::ScopedJavaGlobalRef<jobject> callback(j_runnable);
 
   PersistentKeyValueStore* store = GetStore();
@@ -93,12 +93,13 @@ static void JNI_FeedPersistentKeyValueCache_Put(JNIEnv* env,
   return store->Put(
       JavaByteArrayToString(env, j_key), JavaByteArrayToString(env, j_value),
       base::BindOnce(&CallRunnable,
-                     jni_zero::ScopedJavaGlobalRef<jobject>(j_runnable)));
+                     jni_zero::ScopedJavaGlobalRef<JRunnable>(j_runnable)));
 }
 
-static void JNI_FeedPersistentKeyValueCache_Evict(JNIEnv* env,
-                                                  JavaRef<jbyteArray> j_key,
-                                                  JavaRef<jobject> j_runnable) {
+static void JNI_FeedPersistentKeyValueCache_Evict(
+    JNIEnv* env,
+    JavaRef<jbyteArray> j_key,
+    JavaRef<JRunnable> j_runnable) {
   jni_zero::ScopedJavaGlobalRef<jobject> callback(j_runnable);
 
   PersistentKeyValueStore* store = GetStore();
@@ -111,7 +112,7 @@ static void JNI_FeedPersistentKeyValueCache_Evict(JNIEnv* env,
   return store->Delete(
       JavaByteArrayToString(env, j_key),
       base::BindOnce(&CallRunnable,
-                     jni_zero::ScopedJavaGlobalRef<jobject>(j_runnable)));
+                     jni_zero::ScopedJavaGlobalRef<JRunnable>(j_runnable)));
 }
 
 }  // namespace feed

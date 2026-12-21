@@ -16,7 +16,7 @@ TEST(TokenAndroid, CreateToken) {
   uint64_t low = 0xABCDEF0123456789;
 
   base::Token token(high, low);
-  jni_zero::ScopedJavaLocalRef<jobject> j_token =
+  jni_zero::ScopedJavaLocalRef<JToken> j_token =
       TokenAndroid::Create(env, token);
   base::Token result = TokenAndroid::FromJavaToken(env, j_token);
 

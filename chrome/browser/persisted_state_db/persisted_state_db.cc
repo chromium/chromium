@@ -22,7 +22,7 @@
 
 namespace {
 
-void OnUpdateCallback(jni_zero::JavaRef<jobject> joncomplete_for_testing,
+void OnUpdateCallback(jni_zero::JavaRef<JRunnable> joncomplete_for_testing,
                       bool success) {
   if (!success)
     LOG(WARNING) << "There was an error modifying PersistedStateDB";
@@ -65,8 +65,9 @@ void PersistedStateDB::Save(JNIEnv* env,
   proto.set_content_data(std::move(data));
   proto_db_->InsertContent(
       key, proto,
-      base::BindOnce(&OnUpdateCallback, jni_zero::ScopedJavaGlobalRef<jobject>(
-                                            oncomplete_for_testing)));
+      base::BindOnce(
+          &OnUpdateCallback,
+          jni_zero::ScopedJavaGlobalRef<JRunnable>(oncomplete_for_testing)));
 }
 
 void PersistedStateDB::Load(const std::string& key,
@@ -80,9 +81,9 @@ void PersistedStateDB::Delete(
     const std::string& key,
     jni_zero::JavaRef<jobject> oncomplete_for_testing) {
   proto_db_->DeleteContentWithPrefix(
-      key, base::BindOnce(
-               &OnUpdateCallback,
-               jni_zero::ScopedJavaGlobalRef<jobject>(oncomplete_for_testing)));
+      key, base::BindOnce(&OnUpdateCallback,
+                          jni_zero::ScopedJavaGlobalRef<JRunnable>(
+                              oncomplete_for_testing)));
 }
 
 void PersistedStateDB::PerformMaintenance(
@@ -91,8 +92,9 @@ void PersistedStateDB::PerformMaintenance(
     jni_zero::JavaRef<jobject> oncomplete_for_testing) {
   proto_db_->PerformMaintenance(
       keys_to_keep, key_substring_to_match,
-      base::BindOnce(&OnUpdateCallback, jni_zero::ScopedJavaGlobalRef<jobject>(
-                                            oncomplete_for_testing)));
+      base::BindOnce(
+          &OnUpdateCallback,
+          jni_zero::ScopedJavaGlobalRef<JRunnable>(oncomplete_for_testing)));
 }
 
 void PersistedStateDB::Destroy() {

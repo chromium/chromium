@@ -183,11 +183,11 @@ void AutocompleteMatch::UpdateWithClipboardContent(
       weak_ptr_factory_.GetWeakPtr(),
       base::BindOnce(&AutocompleteMatch::OnClipboardSuggestionContentUpdated,
                      weak_ptr_factory_.GetWeakPtr(),
-                     ScopedJavaGlobalRef<jobject>(j_callback)));
+                     ScopedJavaGlobalRef<JRunnable>(j_callback)));
 }
 
 void AutocompleteMatch::OnClipboardSuggestionContentUpdated(
-    jni_zero::JavaRef<jobject> j_callback) {
+    jni_zero::JavaRef<JRunnable> j_callback) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   UpdateClipboardContent(env);
   jni_zero::RunRunnable(j_callback);

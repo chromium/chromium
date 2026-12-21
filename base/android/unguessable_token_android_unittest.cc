@@ -16,7 +16,7 @@ TEST(UnguessableTokenAndroid, BasicCreateToken) {
   uint64_t low = 0x0583503029282304;
   base::UnguessableToken token =
       base::UnguessableToken::CreateForTesting(high, low);
-  jni_zero::ScopedJavaLocalRef<jobject> jtoken =
+  jni_zero::ScopedJavaLocalRef<JUnguessableToken> jtoken =
       UnguessableTokenAndroid::Create(env, token);
   std::optional<base::UnguessableToken> result =
       UnguessableTokenAndroid::FromJavaUnguessableToken(env, jtoken);
@@ -31,9 +31,9 @@ TEST(UnguessableTokenAndroid, ParcelAndUnparcel) {
   uint64_t low = 0x0583503029282304;
   base::UnguessableToken token =
       base::UnguessableToken::CreateForTesting(high, low);
-  jni_zero::ScopedJavaLocalRef<jobject> jtoken =
+  jni_zero::ScopedJavaLocalRef<JUnguessableToken> jtoken =
       UnguessableTokenAndroid::Create(env, token);
-  jni_zero::ScopedJavaLocalRef<jobject> jtoken_clone =
+  jni_zero::ScopedJavaLocalRef<JUnguessableToken> jtoken_clone =
       UnguessableTokenAndroid::ParcelAndUnparcelForTesting(env, jtoken);
   std::optional<base::UnguessableToken> token_clone =
       UnguessableTokenAndroid::FromJavaUnguessableToken(env, jtoken_clone);

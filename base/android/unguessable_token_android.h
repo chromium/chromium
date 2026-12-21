@@ -16,21 +16,21 @@ namespace android {
 class BASE_EXPORT UnguessableTokenAndroid {
  public:
   // Create a Java UnguessableToken with the same value as |token|.
-  static jni_zero::ScopedJavaLocalRef<jobject> Create(
+  static jni_zero::ScopedJavaLocalRef<JUnguessableToken> Create(
       JNIEnv* env,
       const base::UnguessableToken& token);
 
   // Create a native UnguessableToken from Java UnguessableToken |token|.
   static base::UnguessableToken FromJavaUnguessableToken(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> token);
+      jni_zero::JavaRef<JUnguessableToken> token);
 
   // Parcel UnguessableToken |token| and unparcel it, and return the result.
   // While this method is intended for facilitating unit tests, it results only
   // in a clone of |token|.
-  static jni_zero::ScopedJavaLocalRef<jobject> ParcelAndUnparcelForTesting(
-      JNIEnv* env,
-      jni_zero::JavaRef<jobject> token);
+  static jni_zero::ScopedJavaLocalRef<JUnguessableToken>
+  ParcelAndUnparcelForTesting(JNIEnv* env,
+                              jni_zero::JavaRef<JUnguessableToken> token);
 
   UnguessableTokenAndroid() = delete;
   UnguessableTokenAndroid(const UnguessableTokenAndroid&) = delete;

@@ -21,7 +21,7 @@ viz::OffsetTag FromJavaOffsetTag(JNIEnv* env,
   if (!joffset_tag) {
     return viz::OffsetTag();
   }
-  jni_zero::ScopedJavaLocalRef<jobject> jtoken =
+  jni_zero::ScopedJavaLocalRef<JToken> jtoken =
       Java_OffsetTag_getToken(env, joffset_tag);
   base::Token token = base::android::TokenAndroid::FromJavaToken(env, jtoken);
   return viz::OffsetTag(token);

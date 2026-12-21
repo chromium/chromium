@@ -22,6 +22,7 @@
 #include "third_party/jni_zero/system_jni/List_shared_jni.h"
 #include "third_party/jni_zero/system_jni/Long_shared_jni.h"
 #include "third_party/jni_zero/system_jni/Map_shared_jni.h"
+#include "third_party/jni_zero/system_jni/Runnable_shared_jni.h"
 #include "third_party/jni_zero/system_jni/Set_shared_jni.h"
 #include "third_party/jni_zero/type_conversions.h"
 
@@ -100,7 +101,7 @@ ScopedJavaLocalRef<jobject> ArrayToMap(JNIEnv* env,
 
 // Does not accept "env" to allow it to be used with base::Bind(), and do not
 // offer such an overload to not make &RunRunnable hard to work with.
-void RunRunnable(JavaRef<> runnable);
+void RunRunnable(JavaRef<JRunnable> runnable);
 
 //
 // java.util.List

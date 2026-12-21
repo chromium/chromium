@@ -51,7 +51,7 @@ ScopedJavaLocalRef<jobject> ArrayToMap(JNIEnv* env,
 // java.lang.Runnable
 //
 
-void RunRunnable(JavaRef<> runnable) {
+void RunRunnable(JavaRef<JRunnable> runnable) {
   JNI_Runnable::Java_Runnable_run(AttachCurrentThread(), runnable);
 }
 

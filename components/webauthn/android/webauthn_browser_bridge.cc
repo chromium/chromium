@@ -93,7 +93,7 @@ void OnNonCredentialReturn(jni_zero::JavaRef<jobject> jcallback,
                                        static_cast<int32_t>(return_reason));
 }
 
-void OnHybridAssertionInvoked(jni_zero::JavaRef<jobject> jcallback) {
+void OnHybridAssertionInvoked(jni_zero::JavaRef<JRunnable> jcallback) {
   jni_zero::RunRunnable(jcallback);
 }
 
@@ -145,7 +145,7 @@ void WebauthnBrowserBridge::OnCredentialsDetailsListReceived(
   if (!jhybrid_callback.is_null()) {
     hybrid_closure = base::BindRepeating(
         &OnHybridAssertionInvoked,
-        ScopedJavaGlobalRef<jobject>(env, jhybrid_callback));
+        ScopedJavaGlobalRef<JRunnable>(env, jhybrid_callback));
   }
 
   base::RepeatingCallback<void(NonCredentialReturnReason)>

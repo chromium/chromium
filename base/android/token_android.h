@@ -20,12 +20,12 @@ namespace base::android {
 class BASE_EXPORT TokenAndroid {
  public:
   // Create a Java Token with the same value as `token`.
-  static jni_zero::ScopedJavaLocalRef<jobject> Create(JNIEnv* env,
-                                                      const base::Token& token);
+  static jni_zero::ScopedJavaLocalRef<JToken> Create(JNIEnv* env,
+                                                     const base::Token& token);
 
   // Creates a Token from `j_token`.
   static base::Token FromJavaToken(JNIEnv* env,
-                                   jni_zero::JavaRef<jobject> j_token);
+                                   jni_zero::JavaRef<JToken> j_token);
 
   TokenAndroid() = delete;
   TokenAndroid(const TokenAndroid&) = delete;

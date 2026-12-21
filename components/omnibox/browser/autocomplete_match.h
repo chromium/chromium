@@ -350,7 +350,7 @@ struct AutocompleteMatch {
 
   // Called when the match is updated with the clipboard content.
   void OnClipboardSuggestionContentUpdated(
-      jni_zero::JavaRef<jobject> j_callback);
+      jni_zero::JavaRef<JRunnable> j_callback);
 
   // Rasterizes the vector icon resolved for the Java object (see
   // GetOrCreateJavaObject()) into a square bitmap exactly `size_px` physical
