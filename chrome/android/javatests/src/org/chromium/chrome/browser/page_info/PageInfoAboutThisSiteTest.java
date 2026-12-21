@@ -23,6 +23,8 @@ import static org.mockito.Mockito.verify;
 import static org.chromium.base.test.transit.ViewFinder.waitForView;
 
 import android.annotation.SuppressLint;
+import android.view.View;
+import android.widget.ImageView;
 
 import androidx.test.filters.MediumTest;
 
@@ -36,6 +38,8 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.supplier.SupplierUtils;
+import org.chromium.base.test.transit.Condition;
+import org.chromium.base.test.transit.SimpleConditions;
 import org.chromium.base.test.transit.ViewElement;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CallbackHelper;
@@ -155,12 +159,32 @@ public class PageInfoAboutThisSiteTest {
         helper.waitForCallback(0);
     }
 
-    private BottomSheetFacility<WebPageStation> openAboutThisSiteBottomSheet() {
+    private BottomSheetFacility<WebPageStation> openAboutThisSiteBottomSheet(
+            boolean waitForToolbarSettled) {
+        BottomSheetFacility<WebPageStation> facility = new BottomSheetFacility<>(SheetState.FULL);
+        if (waitForToolbarSettled) {
+            facility.declareEnterCondition(
+                    SimpleConditions.uiThreadCondition(
+                            "EphemeralTab toolbar settled",
+                            facility.bottomSheetElement,
+                            (view) -> {
+                                View progressBar = view.findViewById(R.id.progress_bar);
+                                if (progressBar == null
+                                        || progressBar.getVisibility() != View.GONE) {
+                                    return Condition.notFulfilled("progress_bar is still visible");
+                                }
+                                ImageView favicon = view.findViewById(R.id.favicon);
+                                if (favicon == null || favicon.getDrawable() == null) {
+                                    return Condition.notFulfilled("favicon drawable not set");
+                                }
+                                return Condition.fulfilled();
+                            }));
+        }
         return waitForView(withId(PageInfoAboutThisSiteController.ROW_ID))
                 .clickTo()
                 .exitStateAnd()
                 .withContext(mStartingPage)
-                .enterFacility(new BottomSheetFacility<>(SheetState.FULL));
+                .enterFacility(facility);
     }
 
     private void closeBottomSheet(BottomSheetFacility<WebPageStation> bottomSheet) {
@@ -245,7 +269,8 @@ public class PageInfoAboutThisSiteTest {
         mockResponse(createDescription());
         openPageInfo();
 
-        BottomSheetFacility<WebPageStation> bottomSheet = openAboutThisSiteBottomSheet();
+        BottomSheetFacility<WebPageStation> bottomSheet =
+                openAboutThisSiteBottomSheet(/* waitForToolbarSettled= */ true);
         verify(mMockAboutThisSiteJni).onAboutThisSiteRowClicked(true);
         assertTrue(
                 "The bottomsheet did not open",
@@ -270,7 +295,8 @@ public class PageInfoAboutThisSiteTest {
         mockResponse(createDescription().clearDescription());
         openPageInfo();
 
-        BottomSheetFacility<WebPageStation> bottomSheet = openAboutThisSiteBottomSheet();
+        BottomSheetFacility<WebPageStation> bottomSheet =
+                openAboutThisSiteBottomSheet(/* waitForToolbarSettled= */ false);
         assertTrue(
                 "The bottomsheet did not open",
                 ThreadUtils.runOnUiThreadBlocking(mEphemeralTabCoordinator::isOpened));
