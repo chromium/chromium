@@ -71,6 +71,7 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
 import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
@@ -456,14 +457,51 @@ public class CollaborationIntegrationTest {
         waitForView(withText(R.string.tab_grid_share_button_text));
     }
 
+    private RecyclerView getTabSwitcherRecyclerView(ChromeTabbedActivity cta) {
+        return ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        cta.findViewById(TabUiTestHelper.getTabSwitcherAncestorId(cta))
+                                .findViewById(R.id.tab_list_recycler_view));
+    }
+
+    private void createTabGroupWithExtraTabAndOpenTabGridDialog(ChromeTabbedActivity cta) {
+        addBlankTabs(cta, false, 2);
+        enterTabSwitcher(cta);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    TabModel tabModel = cta.getTabModelSelector().getModel(false);
+                    TabUiTestHelper.createTabGroup(
+                            cta, false, List.of(tabModel.getTabAt(0), tabModel.getTabAt(1)));
+                });
+        RecyclerViewTestUtils.waitForStableRecyclerView(getTabSwitcherRecyclerView(cta));
+        verifyTabSwitcherCardCount(cta, 2);
+        clickFirstCardFromTabSwitcher(cta);
+        CriteriaHelper.pollUiThread(() -> CollaborationTestUtils.isDialogFullyVisible(cta));
+    }
+
+    private void verifySharedGroupExited(ChromeTabbedActivity cta) {
+        CriteriaHelper.pollUiThread(
+                () -> cta.getTabModelSelector().getTotalTabCount() == 1, "Group tabs not closed.");
+        CriteriaHelper.pollInstrumentationThread(
+                () ->
+                        !mCollaborationTestUtils.collaborationExistsInSyncService(
+                                TEST_COLLABORATION_ID),
+                "Collaboration still exists.");
+        CriteriaHelper.pollUiThread(
+                () -> !cta.getModalDialogManager().isShowing(),
+                "Confirmation dialog still showing.");
+        waitForView(withId(R.id.hub_pane_host));
+        RecyclerViewTestUtils.waitForStableRecyclerView(getTabSwitcherRecyclerView(cta));
+        verifyTabSwitcherCardCount(cta, 1);
+    }
+
     @Test
     @MediumTest
-    @DisabledTest(message = "Flaky test, see crbug.com/441333492")
     public void testDataSharingDeleteGroup() {
         mCollaborationTestUtils.setUpSyncAndSignIn();
         final ChromeTabbedActivity cta = mActivityTestRule.getActivity();
 
-        mCollaborationTestUtils.createTabGroupAndOpenTabGridDialog(cta);
+        createTabGroupWithExtraTabAndOpenTabGridDialog(cta);
 
         // Setting create flow callback to show share sheet with share link.
         Callback<Boolean> callback =
@@ -493,25 +531,16 @@ public class CollaborationIntegrationTest {
         // Click "Delete group" in confirmation dialog.
         waitForView(withText(R.string.delete_tab_group_action)).click();
 
-        // Verify that the group is deleted and the card is gone from the tab switcher.
-        CriteriaHelper.pollUiThread(
-                () -> cta.getTabModelSelector().getTotalTabCount() == 0, "Tabs not closed.");
-        CriteriaHelper.pollInstrumentationThread(
-                () ->
-                        !mCollaborationTestUtils.collaborationExistsInSyncService(
-                                TEST_COLLABORATION_ID),
-                "Collaboration still exists.");
-        verifyTabSwitcherCardCount(cta, 0);
+        verifySharedGroupExited(cta);
     }
 
     @Test
     @MediumTest
-    @DisabledTest(message = "Flaky, see crbug.com/440302092")
     public void testDataSharingLeaveGroup() {
         mCollaborationTestUtils.setUpSyncAndSignIn();
         final ChromeTabbedActivity cta = mActivityTestRule.getActivity();
 
-        mCollaborationTestUtils.createTabGroupAndOpenTabGridDialog(cta);
+        createTabGroupWithExtraTabAndOpenTabGridDialog(cta);
 
         // Setting create flow callback to show share sheet with share link.
         Callback<Boolean> callback =
@@ -541,15 +570,7 @@ public class CollaborationIntegrationTest {
         // Click "Leave group" in confirmation dialog.
         waitForView(withText(R.string.keep_tab_group_dialog_leave_action)).click();
 
-        // Verify that the group is deleted and the card is gone from the tab switcher.
-        CriteriaHelper.pollUiThread(
-                () -> cta.getTabModelSelector().getTotalTabCount() == 0, "Tabs not closed.");
-        CriteriaHelper.pollInstrumentationThread(
-                () ->
-                        !mCollaborationTestUtils.collaborationExistsInSyncService(
-                                TEST_COLLABORATION_ID),
-                "Collaboration still exists.");
-        verifyTabSwitcherCardCount(cta, 0);
+        verifySharedGroupExited(cta);
     }
 
     @Test
