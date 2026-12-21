@@ -31,6 +31,10 @@ class TableLayoutView;
 class Textarea;
 }  // namespace views
 
+namespace web_modal {
+class WebContentsModalDialogHost;
+}  // namespace web_modal
+
 namespace enterprise_connectors {
 
 // Views implementation of `ContentAnalysisDialogDelegateBase`, used to show a
@@ -101,7 +105,9 @@ class ContentAnalysisDialogDelegate : public ContentAnalysisDialogDelegateBase,
   void OnWidgetClosed(CloseCallback on_closed,
                       views::Widget::ClosedReason reason);
 
-  // Resizes the already shown dialog to accommodate changes in its content.
+  // Grows the already shown dialog by `height_to_add`, with an animation, to
+  // fit a longer message. Only used with `kEnterpriseCustomMessageImprovements`
+  // disabled; with it enabled, `FitDialogToWindow()` resizes the dialog.
   void Resize(int height_to_add);
 
   // Helper methods to get the admin message shown in dialog.
@@ -114,6 +120,32 @@ class ContentAnalysisDialogDelegate : public ContentAnalysisDialogDelegateBase,
   // Returns whether `message_` is in `message_scroll_view_` and is taller than
   // its max height at the current width.
   bool MessageOverflows() const;
+
+  // Switches the dialog to the large width if `message_` overflows at the
+  // current width and `max_dialog_width` fits it, so more of a long message is
+  // visible. Returns whether the width changed. The dialog never goes back to
+  // the normal width.
+  bool UseLargeWidthIfMessageOverflows(int max_dialog_width);
+
+  // Returns the host the dialog is shown in, if any.
+  web_modal::WebContentsModalDialogHost* GetDialogHost() const;
+
+  // Fits the dialog to the browser window: lowers `message_scroll_view_`'s max
+  // height by however much the dialog is taller than the window allows (keeping
+  // a few lines of the message visible), widens to the large width if
+  // `is_result()` and the message overflows (when the window is wide enough),
+  // and updates scroll view focusability. If `update_position` is true, also
+  // resizes and repositions the widget. Called from `ShowDialog()` before the
+  // widget is shown and from `UpdateDialogAppearance()` after each verdict
+  // update. Does nothing without a widget or `message_scroll_view_` (feature
+  // disabled).
+  // TODO(b/593191981): Also handle browser window resizes — consider making the
+  // view hierarchy itself shrinkable (e.g., flexing `contents_layout_` and the
+  // `message_scroll_view_` row down to a minimum height instead of fixed-size
+  // TableLayout rows) so
+  // `constrained_window::UpdateWebContentsModalDialogPosition()` handles
+  // resizes automatically, rather than adding a `ModalDialogHostObserver`.
+  void FitDialogToWindow(bool update_position = true);
 
   // Makes `message_scroll_view_`, if there is one, focusable and named after
   // the message when the message overflows, and unfocusable otherwise.
