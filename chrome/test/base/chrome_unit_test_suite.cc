@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 
+#include "base/command_line.h"
 #include "base/environment.h"
 #include "base/i18n/language_tag.h"
 #include "base/path_service.h"
@@ -61,6 +62,7 @@
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "chrome/common/scoped_chrome_extensions_client.h"
+#include "extensions/common/extensions_client.h"
 #endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
@@ -143,6 +145,13 @@ class ChromeUnitTestSuiteInitializer : public testing::EmptyTestEventListener {
     publisher_host_factory_resetter_.reset();
 #endif
     idle_state_override_.reset();
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+    // Reset cached Web Store URLs after `ResetCommandLineBetweenTests` has
+    // restored the process command line so `SetGalleryUpdateURL()` overrides do
+    // not leak into later tests in the same batch.
+    extensions::ExtensionsClient::Get()->InitializeWebStoreUrls(
+        base::CommandLine::ForCurrentProcess());
+#endif
   }
 
 #if !BUILDFLAG(IS_ANDROID)
