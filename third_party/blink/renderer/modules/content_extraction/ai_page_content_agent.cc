@@ -2724,7 +2724,7 @@ void OffsetNodeGeometry(mojom::blink::AIPageContentNode& node,
     OffsetNodeGeometry(*child, offset);
   }
 }
-// LINT.ThenChange(//ios/chrome/browser/intelligence/proto_wrappers/resources/annotated_page_content_extraction.ts:ExtractAnnotatedPageContent)
+// LINT.ThenChange(//components/content_extraction/core/resources/annotated_page_content_extraction.ts:ExtractAnnotatedPageContent)
 
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
@@ -4574,6 +4574,6 @@ AIPageContentAgent::ContentBuilder::RecursionData::RecursionData(
     const ComputedStyle& document_style,
     VisualRectFlags visual_rect_flags)
     : document_style(document_style), visual_rect_flags(visual_rect_flags) {}
-// LINT.ThenChange(//ios/chrome/browser/intelligence/proto_wrappers/resources/annotated_page_content_extraction.ts:ExtractAnnotatedPageContent)
+// LINT.ThenChange(//components/content_extraction/core/resources/annotated_page_content_extraction.ts:ExtractAnnotatedPageContent)
 
 }  // namespace blink

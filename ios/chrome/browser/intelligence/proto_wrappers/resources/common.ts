@@ -5,7 +5,7 @@
 // Common things used by the page context extraction scripts.
 
 import {registerChildFrame} from '//components/autofill/ios/form_util/resources/child_frame_registration_lib.js';
-import type {ApcCrashPhase} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/page_content_constants.js';
+import type {ApcCrashPhase} from '//components/content_extraction/core/resources/page_content_constants.js';
 import {clearCrashKey, setCrashKey} from '//ios/web/public/js_messaging/resources/crash_keys.js';
 
 // Crash key names attached to PageContext extraction JS error reports.

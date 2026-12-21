@@ -341,7 +341,8 @@ constexpr char kNonceTriggeredBackNavigationScript[] = R"(
 </script>)";
 
 // Corresponds to MASKED_TEXT_LENGTH in
-// resources/annotated_page_content_extraction.ts.
+// components/content_extraction/core/resources/
+// annotated_page_content_extraction.ts.
 constexpr size_t MASKED_TEXT_LENGTH = 7;
 
 // A fake web state that can be controlled to simulate PDF generation failures

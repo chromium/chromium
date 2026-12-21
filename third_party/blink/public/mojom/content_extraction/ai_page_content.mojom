@@ -840,7 +840,7 @@ struct AIPageContentOptions {
   // Whether to include data for detected OTP (one-time pin) fields.
   bool include_otps_for_redaction = false;
 };
-// LINT.ThenChange(//ios/chrome/browser/intelligence/proto_wrappers/resources/page_content_types.ts:AIPageContentMojomTypes)
+// LINT.ThenChange(//components/content_extraction/core/resources/page_content_types.ts:AIPageContentMojomTypes)
 
 // Result containing extracted image bytes and associated metadata. Supports
 // normal images (e.g. <img>, <picture>), content images with

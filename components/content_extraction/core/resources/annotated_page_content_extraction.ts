@@ -2,9 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {APC_NODE_DEPTH_COST, ApcCrashPhase, NONCE_ATTR} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/page_content_constants.js';
-import {AxRole, FormControlType, PageContentAnchorRel, PageContentAnnotatedRole, PageContentAriaAutocomplete, PageContentAttributeType, PageContentClickabilityReason, PageContentCssPosition, PageContentInteractionDisabledReason, PageContentMediaType, PageContentRedactionDecision, PageContentTableRowType, PageContentTextSize} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/page_content_types.js';
-import type {PageContent, PageContentAttributes, PageContentFormControlData, PageContentFormData, PageContentFrameData, PageContentFrameInteractionInfo, PageContentGeometry, PageContentMediaData, PageContentNode, PageContentNodeInteractionInfo, PageContentPageInteractionInfo, PageContentRangeData, PageContentScrollerInfo, PageContentTableData, Point, Rect} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/page_content_types.js';
+import {APC_NODE_DEPTH_COST, ApcCrashPhase, NONCE_ATTR} from '//components/content_extraction/core/resources/page_content_constants.js';
+import {AxRole, FormControlType, PageContentAnchorRel, PageContentAnnotatedRole, PageContentAriaAutocomplete, PageContentAttributeType, PageContentClickabilityReason, PageContentCssPosition, PageContentInteractionDisabledReason, PageContentMediaType, PageContentRedactionDecision, PageContentTableRowType, PageContentTextSize} from '//components/content_extraction/core/resources/page_content_types.js';
+import type {PageContent, PageContentAttributes, PageContentFormControlData, PageContentFormData, PageContentFrameData, PageContentFrameInteractionInfo, PageContentGeometry, PageContentMediaData, PageContentNode, PageContentNodeInteractionInfo, PageContentPageInteractionInfo, PageContentRangeData, PageContentScrollerInfo, PageContentTableData, Point, Rect} from '//components/content_extraction/core/resources/page_content_types.js';
 
 // TODO(crbug.com/504261632): Report metrics from here down to the native
 // browser side so they can be uma-reported.
@@ -1725,7 +1725,8 @@ function getAriaRangeData(
  * information.
  *
  * Matches Blink's `MayContainSensitiveData` in
- * third_party/blink/renderer/modules/content_extraction/ai_page_content_agent.cc.
+ * third_party/blink/renderer/modules/content_extraction/
+ * ai_page_content_agent.cc.
  *
  * @param element The DOM element to check.
  * @return True if the form control may contain sensitive payments.
@@ -2112,9 +2113,10 @@ function isGenericContainer(
   // generic containers.
   if (interactionInfo) {
     const hasOtherDisabledReasons =
-        interactionInfo.interactionDisabledReasons.some(
-            reason => reason !==
-                PageContentInteractionDisabledReason.POINTER_EVENTS_NONE);
+        interactionInfo.interactionDisabledReasons.some(reason => {
+          return reason !==
+              PageContentInteractionDisabledReason.POINTER_EVENTS_NONE;
+        });
     if (interactionInfo.scrollerInfo ||
         interactionInfo.clickabilityReasons.length > 0 ||
         interactionInfo.isFocusable || hasOtherDisabledReasons) {
@@ -2816,7 +2818,7 @@ function extractFrameData(
  * @param colorString The CSS color string to parse.
  * @return The packed color value ((a << 24) | (r << 16) | (g << 8) | b).
  */
-function parseCssColor(colorString: string): number | undefined {
+function parseCssColor(colorString: string): number|undefined {
   if (!colorString) {
     return undefined;
   }
@@ -2829,7 +2831,8 @@ function parseCssColor(colorString: string): number | undefined {
     const b = parseInt(rgbMatch[3]!, 10);
     // Fully opaque alpha = 255
     return ((0xFF << 24) | ((r & 0xFF) << 16) | ((g & 0xFF) << 8) |
-            (b & 0xFF)) >>> 0;
+            (b & 0xFF)) >>>
+        0;
   }
 
   // Handle rgba(r, g, b, a).
@@ -2841,7 +2844,8 @@ function parseCssColor(colorString: string): number | undefined {
     const b = parseInt(rgbaMatch[3]!, 10);
     const a = Math.round(parseFloat(rgbaMatch[4]!) * 255);
     return (((a & 0xFF) << 24) | ((r & 0xFF) << 16) | ((g & 0xFF) << 8) |
-            (b & 0xFF)) >>> 0;
+            (b & 0xFF)) >>>
+        0;
   }
 
   return undefined;
@@ -4358,7 +4362,7 @@ function getContentForElementNode(
     extractPasswordScreenshotRedactions: boolean,
     parentContext?: ClippingContext, styleCache?: StyleCache): PageContentNode|
     null {
-  let labelForDOMNodeID: number | undefined = undefined;
+  let labelForDOMNodeID: number|undefined = undefined;
   if (actionableMode && getStandardTagName(domNode) === TAG_LABEL) {
     labelForDOMNodeID = getAssociatedControlDOMNodeID(
         domNode as HTMLLabelElement, interactiveNodeIds);
@@ -4954,10 +4958,13 @@ function addNodeGeometry(
   const position = style?.position;
 
   let unemittedFixedClip: Rect|null|undefined;
-  const getUnemittedFixedClip = () => unemittedFixedClip === undefined ?
-      (unemittedFixedClip =
-           getUnemittedFixedContainingBlockClip(element, context)) :
-      unemittedFixedClip;
+  const getUnemittedFixedClip = () => {
+    if (unemittedFixedClip === undefined) {
+      unemittedFixedClip =
+          getUnemittedFixedContainingBlockClip(element, context);
+    }
+    return unemittedFixedClip;
+  };
 
   // Select the appropriate clip rect based on position.
   const elementDoc = safeOwnerDocument(element);
@@ -5111,8 +5118,9 @@ function addNodeGeometry(
 
   // Lazily evaluate `formsContainingBlockForFixed()` at most once.
   let isFixedContainingBlock: boolean|undefined;
-  const formsFixedContainingBlock = () => isFixedContainingBlock ??=
-      formsContainingBlockForFixed(style);
+  const formsFixedContainingBlock = () => {
+    return isFixedContainingBlock ??= formsContainingBlockForFixed(style);
+  };
   let absoluteClip: Rect|null|undefined;
   let fixedClip: Rect|null|undefined;
   const isPositioned = !!position && position !== ATTR_POSITION_STATIC;

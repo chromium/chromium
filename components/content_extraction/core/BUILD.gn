@@ -1,0 +1,38 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//tools/typescript/ts_library.gni")
+
+ts_library("page_content_constants_ts") {
+  visibility = [
+    ":*",
+    "//ios/chrome/browser/intelligence/proto_wrappers:*",
+  ]
+  composite = true
+  out_dir = "$target_gen_dir/tsc"
+  in_files = [ "resources/page_content_constants.ts" ]
+}
+
+ts_library("page_content_types_ts") {
+  visibility = [ ":*" ]
+  composite = true
+  out_dir = "$target_gen_dir/tsc"
+  in_files = [ "resources/page_content_types.ts" ]
+}
+
+ts_library("annotated_page_content_extraction_ts") {
+  visibility = [
+    ":*",
+    "//ios/chrome/browser/intelligence/proto_wrappers:*",
+  ]
+  composite = true
+  out_dir = "$target_gen_dir/tsc"
+  in_files = [ "resources/annotated_page_content_extraction.ts" ]
+  path_mappings = [ "//components/content_extraction/core/resources/*|" +
+                    rebase_path("resources/*", target_gen_dir) ]
+  deps = [
+    ":page_content_constants_ts",
+    ":page_content_types_ts",
+  ]
+}

@@ -1,0 +1,4 @@
+team_email: "chrome-intelligence-core@google.com"
+buganizer_public: {
+  component_id: 1456757  # Internals > OptimizationGuide
+}

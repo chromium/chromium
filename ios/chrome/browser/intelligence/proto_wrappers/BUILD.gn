@@ -5,19 +5,11 @@
 import("//ios/web/public/js_messaging/compile_ts.gni")
 import("//ios/web/public/js_messaging/optimize_ts.gni")
 
-compile_ts("page_content_constants_ts") {
-  sources = [ "resources/page_content_constants.ts" ]
-}
-
-compile_ts("page_content_types_ts") {
-  sources = [ "resources/page_content_types.ts" ]
-}
-
 compile_ts("common_ts") {
   sources = [ "resources/common.ts" ]
   deps = [
-    ":page_content_constants_ts",
     "//components/autofill/ios/form_util:child_frame_registration_ts",
+    "//components/content_extraction/core:page_content_constants_ts",
     "//ios/web/public/js_messaging:crash_keys",
   ]
 }
@@ -37,24 +29,16 @@ optimize_ts("dom_node_ids_test_ts") {
   ]
 }
 
-compile_ts("annotated_page_content_extraction_ts") {
-  sources = [ "resources/annotated_page_content_extraction.ts" ]
-  deps = [
-    ":page_content_constants_ts",
-    ":page_content_types_ts",
-  ]
-}
-
 optimize_ts("page_context_extractor_js") {
   visibility = [ ":page_context_extractor_feature" ]
   sources = [ "resources/page_context_extractor.ts" ]
   deps = [
-    ":annotated_page_content_extraction_ts",
     ":common_ts",
     ":dom_node_ids_ts",
-    ":page_content_constants_ts",
     "//components/autofill/ios/form_util:child_frame_registration_ts",
     "//components/autofill/ios/form_util:fill_js_constants",
+    "//components/content_extraction/core:annotated_page_content_extraction_ts",
+    "//components/content_extraction/core:page_content_constants_ts",
     "//ios/web/public/js_messaging:gcrweb",
   ]
 }

@@ -142,7 +142,7 @@ constexpr char kCurrentValueKey[] = "currentValue";
 constexpr char kStepKey[] = "step";
 
 // Values matching the `RedactedFrameMetadata.Reason` enum in
-// page_content_types.ts.
+// components/content_extraction/core/resources/page_content_types.ts.
 constexpr int kRedactedFrameReasonCrossSite = 1;
 constexpr int kRedactedFrameReasonCrossOrigin = 2;
 

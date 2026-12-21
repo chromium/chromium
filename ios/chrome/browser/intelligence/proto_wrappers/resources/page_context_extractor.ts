@@ -3,11 +3,11 @@
 // found in the LICENSE file.
 
 import {HAS_BEEN_PASSWORD_SYMBOL} from '//components/autofill/ios/form_util/resources/fill_constants.js';
-import {extractAnnotatedPageContent} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/annotated_page_content_extraction.js';
-import type {AnnotatedPageContentDelegate} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/annotated_page_content_extraction.js';
+import {extractAnnotatedPageContent} from '//components/content_extraction/core/resources/annotated_page_content_extraction.js';
+import type {AnnotatedPageContentDelegate} from '//components/content_extraction/core/resources/annotated_page_content_extraction.js';
+import {ApcCrashPhase, MAX_APC_NODE_DEPTH, MAX_APC_RESPONSE_DEPTH, NONCE_ATTR} from '//components/content_extraction/core/resources/page_content_constants.js';
 import {clearApcCrashKeys, getRemoteFrameRemoteToken, setApcCrashConfig, setApcCrashPhase} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/common.js';
 import {getNodeId, getOrCreateNodeId} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/dom_node_ids.js';
-import {ApcCrashPhase, MAX_APC_NODE_DEPTH, MAX_APC_RESPONSE_DEPTH, NONCE_ATTR} from '//ios/chrome/browser/intelligence/proto_wrappers/resources/page_content_constants.js';
 import {CrWebApi, gCrWeb} from '//ios/web/public/js_messaging/resources/gcrweb.js';
 
 // An HTMLInputElement that can be tracked with a Symbol property to indicate
