@@ -309,8 +309,24 @@ void InstallAppViaService(UpdaterScope scope,
 void GetAppStates(UpdaterScope updater_scope,
                   const base::DictValue& expected_app_states);
 
-// Deletes the file.
+// Deletes `path` (a file, empty directory, or link itself) in the current
+// process, ignoring `scope`. Succeeds if absent; fails the test fatally on
+// error or timeout. On Windows, sleeps between retries of transient errors on
+// the calling thread up to `TestTimeouts::action_timeout()` until `path` is
+// absent, including while delete-pending; other platforms try once.
 void DeleteFile(UpdaterScope scope, const base::FilePath& path);
+
+#if BUILDFLAG(IS_WIN)
+// Retries `delete_fn(path)` on transient Win32 errors (reading the thread last
+// error when `delete_fn` returns false), sleeping on the calling thread up to
+// `timeout` (defaulting to `TestTimeouts::action_timeout()`), until `path` is
+// absent (`ERROR_FILE_NOT_FOUND` or `ERROR_PATH_NOT_FOUND`). Returns
+// `std::nullopt` on success, or the last failing Win32 error code.
+[[nodiscard]] std::optional<DWORD> RetryDeleteFile(
+    const base::FilePath& path,
+    base::FunctionRef<bool(const base::FilePath&)> delete_fn,
+    std::optional<base::TimeDelta> timeout = std::nullopt);
+#endif  // BUILDFLAG(IS_WIN)
 
 // Deletes the updater executable directory. Does not do any kind of cleanup
 // related to service registration. The intent of this command is to replicate

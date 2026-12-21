@@ -92,6 +92,8 @@
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_WIN)
+#include <windows.h>
+
 #include "base/file_version_info_win.h"
 #include "base/process/process_handle.h"
 #include "base/win/elevation_util.h"
@@ -1442,14 +1444,14 @@ void DeleteActiveUpdaterExecutable(UpdaterScope scope) {
       GetUpdaterExecutablePath(scope, active_version);
   ASSERT_TRUE(exe_path.has_value())
       << "No path for active updater. Version: " << active_version;
-  DeleteFile(*exe_path);
+  ASSERT_NO_FATAL_FAILURE(DeleteFile(scope, *exe_path));
 #if BUILDFLAG(IS_LINUX)
   // On Linux, a qualified service makes a full copy of itself, so we have to
   // delete the copy that systemd uses too.
   std::optional<base::FilePath> launcher_path =
       GetUpdateServiceLauncherPath(GetUpdaterScopeForTesting());
   ASSERT_TRUE(launcher_path.has_value()) << "No launcher path.";
-  DeleteFile(*launcher_path);
+  ASSERT_NO_FATAL_FAILURE(DeleteFile(scope, *launcher_path));
 #endif  // BUILDFLAG(IS_LINUX)
 
   // The broken updater should still be active. Tests using this method will
@@ -1457,8 +1459,74 @@ void DeleteActiveUpdaterExecutable(UpdaterScope scope) {
   ExpectVersionActive(scope, active_version.GetString());
 }
 
+#if BUILDFLAG(IS_WIN)
+namespace {
+
+bool IsTransientDeleteError(DWORD error) {
+  return error == ERROR_ACCESS_DENIED || error == ERROR_SHARING_VIOLATION ||
+         error == ERROR_DIR_NOT_EMPTY || error == ERROR_DELETE_PENDING ||
+         error == ERROR_FILE_EXISTS;
+}
+
+}  // namespace
+
+std::optional<DWORD> RetryDeleteFile(
+    const base::FilePath& path,
+    base::FunctionRef<bool(const base::FilePath&)> delete_fn,
+    std::optional<base::TimeDelta> timeout) {
+  bool deleted = false;
+  DWORD last_error = ERROR_TIMEOUT;
+  auto record_error = [&](DWORD error) {
+    last_error = error;
+    return !IsTransientDeleteError(error);
+  };
+  const bool finished = WaitFor(
+      [&] {
+        if (!delete_fn(path)) {
+          return record_error(::GetLastError());
+        }
+
+        // `base::DeleteFile()` can return true while a file or empty directory
+        // stays delete-pending (e.g., an open `FILE_SHARE_DELETE` handle).
+        // `::GetFileAttributes()` then fails with `ERROR_ACCESS_DENIED` (so
+        // `base::PathExists()` returns false); wait for a not-found error.
+        if (::GetFileAttributes(path.value().c_str()) !=
+            INVALID_FILE_ATTRIBUTES) {
+          return record_error(ERROR_FILE_EXISTS);
+        }
+        const DWORD error = ::GetLastError();
+        if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) {
+          deleted = true;
+          return true;
+        }
+        return record_error(error);
+      },
+      [&] {
+        VLOG(0) << "Still waiting to delete " << path << ": "
+                << logging::SystemErrorCodeToString(last_error);
+      },
+      timeout);
+  if (finished && deleted) {
+    return std::nullopt;
+  }
+  return last_error;
+}
+#endif  // BUILDFLAG(IS_WIN)
+
 void DeleteFile(UpdaterScope /*scope*/, const base::FilePath& path) {
-  ASSERT_TRUE(base::DeleteFile(path)) << "Can't delete " << path;
+#if BUILDFLAG(IS_WIN)
+  const std::optional<DWORD> last_error =
+      RetryDeleteFile(path, &base::DeleteFile);
+  ASSERT_FALSE(last_error.has_value())
+      << "Can't delete " << path << ": "
+      << logging::SystemErrorCodeToString(*last_error);
+#else
+  const bool deleted = base::DeleteFile(path);
+  const logging::SystemErrorCode last_error =
+      deleted ? 0 : logging::GetLastSystemErrorCode();
+  ASSERT_TRUE(deleted) << "Can't delete " << path << ": "
+                       << logging::SystemErrorCodeToString(last_error);
+#endif  // BUILDFLAG(IS_WIN)
 }
 
 void SetupFakeUpdaterLowerVersion(UpdaterScope scope) {

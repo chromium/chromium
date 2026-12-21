@@ -35,17 +35,21 @@
 #include "third_party/re2/src/re2/re2.h"
 
 #if BUILDFLAG(IS_POSIX)
+#include <errno.h>
 #include <signal.h>
 #include <unistd.h>
 
 #include "base/files/scoped_file.h"
 #include "base/posix/eintr_wrapper.h"
 #include "base/test/multiprocess_test.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest-spi.h"
 #include "testing/multiprocess_func_list.h"
 #elif BUILDFLAG(IS_WIN)
 #include <windows.h>
 
 #include "base/strings/string_number_conversions_win.h"
+#include "base/win/scoped_handle.h"
 #include "chrome/updater/util/win_util.h"
 #include "chrome/updater/win/test/test_executables.h"
 #include "chrome/updater/win/test/test_strings.h"
@@ -208,6 +212,198 @@ TEST(UnitTestUtil, TerminateTimedOutProcess) {
   EXPECT_TRUE(process.WaitForExitWithTimeout(base::TimeDelta(), &exit_code));
   EXPECT_EQ(exit_code, -1);
 }
+
+namespace {
+
+void ExpectPathNotFound(const base::FilePath& path) {
+  const DWORD attrs = ::GetFileAttributes(path.value().c_str());
+  const DWORD error = ::GetLastError();
+  ASSERT_EQ(attrs, INVALID_FILE_ATTRIBUTES);
+  EXPECT_EQ(error, DWORD{ERROR_FILE_NOT_FOUND});
+}
+
+// Uses `FileDispositionInfo` so the file stays delete-pending until `handle`
+// closes, even on NTFS versions where `::DeleteFileW()` unlinks eagerly.
+bool MarkDeletePending(HANDLE handle) {
+  FILE_DISPOSITION_INFO disposition = {/*DeleteFile=*/TRUE};
+  return ::SetFileInformationByHandle(handle, FileDispositionInfo, &disposition,
+                                      sizeof(disposition)) != 0;
+}
+
+}  // namespace
+
+TEST(UnitTestUtil, DeleteFileRetriesWhileLocked) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath file_path =
+      temp_dir.GetPath().Append(FILE_PATH_LITERAL("locked.bin"));
+  ASSERT_TRUE(base::WriteFile(file_path, "data"));
+
+  base::win::ScopedHandle handle(::CreateFile(
+      file_path.value().c_str(), GENERIC_READ,
+      FILE_SHARE_READ | FILE_SHARE_WRITE, /*lpSecurityAttributes=*/nullptr,
+      OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, /*hTemplateFile=*/nullptr));
+  ASSERT_TRUE(handle.is_valid());
+
+  int attempts = 0;
+  const std::optional<DWORD> error =
+      RetryDeleteFile(file_path, [&](const base::FilePath& path) {
+        ++attempts;
+        const bool deleted = base::DeleteFile(path);
+        const DWORD last_error = ::GetLastError();
+        if (attempts == 1) {
+          EXPECT_FALSE(deleted);
+          EXPECT_EQ(last_error, DWORD{ERROR_SHARING_VIOLATION});
+          handle.Close();
+          ::SetLastError(last_error);
+        }
+        return deleted;
+      });
+  EXPECT_EQ(error, std::nullopt);
+  EXPECT_EQ(attempts, 2);
+  ExpectPathNotFound(file_path);
+}
+
+TEST(UnitTestUtil, DeleteFileRetriesWhileAlreadyDeletePending) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath file_path =
+      temp_dir.GetPath().Append(FILE_PATH_LITERAL("already_pending.bin"));
+  ASSERT_TRUE(base::WriteFile(file_path, "data"));
+
+  base::win::ScopedHandle handle(
+      ::CreateFile(file_path.value().c_str(), DELETE,
+                   FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                   /*lpSecurityAttributes=*/nullptr, OPEN_EXISTING,
+                   FILE_ATTRIBUTE_NORMAL, /*hTemplateFile=*/nullptr));
+  ASSERT_TRUE(handle.is_valid());
+  ASSERT_TRUE(MarkDeletePending(handle.get()));
+
+  // Exercises `base::DeleteFile()` returning false on a delete-pending entry.
+  int attempts = 0;
+  const std::optional<DWORD> error =
+      RetryDeleteFile(file_path, [&](const base::FilePath& path) {
+        ++attempts;
+        const bool deleted = base::DeleteFile(path);
+        const DWORD last_error = ::GetLastError();
+        if (attempts == 1) {
+          EXPECT_FALSE(deleted);
+          EXPECT_EQ(last_error, DWORD{ERROR_ACCESS_DENIED});
+          handle.Close();
+          ::SetLastError(last_error);
+        }
+        return deleted;
+      });
+  EXPECT_EQ(error, std::nullopt);
+  EXPECT_EQ(attempts, 2);
+  ExpectPathNotFound(file_path);
+}
+
+TEST(UnitTestUtil, DeleteFileRetriesWhileDeletePendingAfterDelete) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath file_path =
+      temp_dir.GetPath().Append(FILE_PATH_LITERAL("pending_after_delete.bin"));
+  ASSERT_TRUE(base::WriteFile(file_path, "data"));
+
+  base::win::ScopedHandle handle(
+      ::CreateFile(file_path.value().c_str(), DELETE,
+                   FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                   /*lpSecurityAttributes=*/nullptr, OPEN_EXISTING,
+                   FILE_ATTRIBUTE_NORMAL, /*hTemplateFile=*/nullptr));
+  ASSERT_TRUE(handle.is_valid());
+
+  // Exercises the post-delete attribute check when `delete_fn` returns true
+  // while leaving the entry delete-pending.
+  int attempts = 0;
+  const std::optional<DWORD> error =
+      RetryDeleteFile(file_path, [&](const base::FilePath& path) {
+        ++attempts;
+        if (attempts == 1) {
+          EXPECT_TRUE(MarkDeletePending(handle.get()));
+          return true;
+        }
+        handle.Close();
+        return base::DeleteFile(path);
+      });
+  EXPECT_EQ(error, std::nullopt);
+  EXPECT_EQ(attempts, 2);
+  ExpectPathNotFound(file_path);
+}
+
+TEST(UnitTestUtil, DeleteFileRetriesWhileEntryStillPresentAfterDelete) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath file_path =
+      temp_dir.GetPath().Append(FILE_PATH_LITERAL("still_present.bin"));
+  ASSERT_TRUE(base::WriteFile(file_path, "data"));
+
+  int attempts = 0;
+  const std::optional<DWORD> error =
+      RetryDeleteFile(file_path, [&](const base::FilePath& path) {
+        ++attempts;
+        if (attempts == 1) {
+          return true;
+        }
+        return base::DeleteFile(path);
+      });
+  EXPECT_EQ(error, std::nullopt);
+  EXPECT_EQ(attempts, 2);
+  ExpectPathNotFound(file_path);
+}
+
+TEST(UnitTestUtil, DeleteFileSucceedsForExistingAbsentAndMissingParent) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath existing =
+      temp_dir.GetPath().Append(FILE_PATH_LITERAL("existing.bin"));
+  ASSERT_TRUE(base::WriteFile(existing, "data"));
+
+  ASSERT_NO_FATAL_FAILURE(DeleteFile(UpdaterScope::kUser, existing));
+  ExpectPathNotFound(existing);
+  ASSERT_NO_FATAL_FAILURE(
+      DeleteFile(UpdaterScope::kUser,
+                 temp_dir.GetPath().Append(FILE_PATH_LITERAL("missing.bin"))));
+  ASSERT_NO_FATAL_FAILURE(DeleteFile(
+      UpdaterScope::kUser, temp_dir.GetPath()
+                               .Append(FILE_PATH_LITERAL("missing_dir"))
+                               .Append(FILE_PATH_LITERAL("missing.bin"))));
+}
+
+TEST(UnitTestUtil, DeleteFileFailsFastOnNonTransientError) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath file_path =
+      temp_dir.GetPath().Append(FILE_PATH_LITERAL("bad.bin"));
+
+  int attempts = 0;
+  const std::optional<DWORD> error =
+      RetryDeleteFile(file_path, [&](const base::FilePath&) {
+        ++attempts;
+        ::SetLastError(ERROR_BAD_PATHNAME);
+        return false;
+      });
+  EXPECT_EQ(error, DWORD{ERROR_BAD_PATHNAME});
+  EXPECT_EQ(attempts, 1);
+}
+
+TEST(UnitTestUtil, DeleteFileFailsOnTimeoutWithLastError) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath file_path =
+      temp_dir.GetPath().Append(FILE_PATH_LITERAL("timeout.bin"));
+  ASSERT_TRUE(base::WriteFile(file_path, "data"));
+
+  base::win::ScopedHandle handle(::CreateFile(
+      file_path.value().c_str(), GENERIC_READ,
+      FILE_SHARE_READ | FILE_SHARE_WRITE, /*lpSecurityAttributes=*/nullptr,
+      OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, /*hTemplateFile=*/nullptr));
+  ASSERT_TRUE(handle.is_valid());
+
+  EXPECT_EQ(RetryDeleteFile(file_path, &base::DeleteFile,
+                            TestTimeouts::tiny_timeout()),
+            DWORD{ERROR_SHARING_VIOLATION});
+}
 #endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(IS_POSIX)
@@ -349,5 +545,33 @@ TEST(UnitTestUtil, GetFileLengthAndReadLogDelta) {
   EXPECT_EQ(ReadLogDelta(no_newline_path, /*start_offset=*/-5, /*max_bytes=*/4),
             "... (truncated) ...\nghij");
 }
+
+#if BUILDFLAG(IS_POSIX)
+TEST(UnitTestUtil, DeleteFileFailsWithErrorOnNonEmptyDirectory) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  ASSERT_TRUE(base::WriteFile(
+      temp_dir.GetPath().Append(FILE_PATH_LITERAL("child.txt")), "data"));
+
+  testing::TestPartResultArray failures;
+  {
+    testing::ScopedFakeTestPartResultReporter reporter(
+        testing::ScopedFakeTestPartResultReporter::
+            INTERCEPT_ONLY_CURRENT_THREAD,
+        &failures);
+    DeleteFile(UpdaterScope::kUser, temp_dir.GetPath());
+  }
+  ASSERT_EQ(failures.size(), 1);
+  EXPECT_EQ(failures.GetTestPartResult(0).type(),
+            testing::TestPartResult::kFatalFailure);
+  EXPECT_THAT(
+      failures.GetTestPartResult(0).message(),
+      testing::AllOf(
+          testing::HasSubstr("Can't delete"),
+          testing::AnyOf(
+              testing::HasSubstr(logging::SystemErrorCodeToString(ENOTEMPTY)),
+              testing::HasSubstr(logging::SystemErrorCodeToString(EEXIST)))));
+}
+#endif  // BUILDFLAG(IS_POSIX)
 
 }  // namespace updater::test
