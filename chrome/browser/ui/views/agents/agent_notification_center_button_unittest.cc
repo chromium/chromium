@@ -220,18 +220,18 @@ TEST_F(AgentNotificationCenterButtonTest, FinishedShowsCheckCircleIcon) {
             GetStatusVectorIcon().vector_icon());
 }
 
-TEST_F(AgentNotificationCenterButtonTest, StatusIconUsesToolbarIconColor) {
+TEST_F(AgentNotificationCenterButtonTest, StatusIconUsesPrimaryColor) {
   button_->UpdateFromSummary({.needs_human_input_count = 1});
 
-  EXPECT_EQ(ui::ColorVariant(kColorToolbarButtonIcon),
+  EXPECT_EQ(ui::ColorVariant(ui::kColorSysPrimary),
             GetStatusVectorIcon().color());
 }
 
-TEST_F(AgentNotificationCenterButtonTest, SpinnerUsesToolbarIconColor) {
+TEST_F(AgentNotificationCenterButtonTest, SpinnerUsesPrimaryColor) {
   button_->UpdateFromSummary({.ongoing_count = 1});
 
   ASSERT_TRUE(GetSpinner());
-  EXPECT_EQ(kColorToolbarButtonIcon, GetSpinner()->GetColorId());
+  EXPECT_EQ(ui::kColorSysPrimary, GetSpinner()->GetColorId());
 }
 
 TEST_F(AgentNotificationCenterButtonTest, UsesGlicButtonBackground) {
@@ -461,7 +461,7 @@ class AgentNotificationCenterTabStripButtonTest : public ChromeViewsTestBase {
             base::BindRepeating([](int* count) { ++*count; }, &pressed_count_),
             base::BindRepeating([](int* count) { ++*count; },
                                 &press_started_count_)));
-    widget_->Show();
+    widget_->ShowInactive();
   }
 
   void TearDown() override {
@@ -555,9 +555,42 @@ TEST_F(AgentNotificationCenterTabStripButtonTest,
   EXPECT_EQ(gfx::Size(13, 13), FindSpinner(button_)->size());
 }
 
-TEST_F(AgentNotificationCenterTabStripButtonTest,
-       StatusIconUsesForegroundColor) {
+TEST_F(AgentNotificationCenterTabStripButtonTest, StatusIconUsesPrimaryColor) {
   button_->UpdateFromSummary({.needs_human_input_count = 1});
+
+  EXPECT_EQ(ui::ColorVariant(ui::kColorSysPrimary),
+            button_->GetImageModel(views::Button::STATE_NORMAL)
+                ->GetVectorIcon()
+                .color());
+}
+
+TEST_F(AgentNotificationCenterTabStripButtonTest, SpinnerUsesPrimaryColor) {
+  button_->UpdateFromSummary({.ongoing_count = 2});
+
+  ASSERT_TRUE(FindSpinner(button_));
+  EXPECT_EQ(ui::kColorSysPrimary, FindSpinner(button_)->GetColorId());
+}
+
+TEST_F(AgentNotificationCenterTabStripButtonTest,
+       ForegroundColorChangeUpdatesSpinnerColorForExtensionTheme) {
+  ASSERT_TRUE(theme_service_);
+  theme_service_->set_using_extension_theme(true);
+  button_->OnThemeChanged();
+  button_->UpdateFromSummary({.ongoing_count = 2});
+
+  button_->SetForegroundFrameActiveColorId(ui::kColorSysError);
+
+  ASSERT_TRUE(FindSpinner(button_));
+  EXPECT_EQ(ui::kColorSysError, FindSpinner(button_)->GetColorId());
+}
+
+TEST_F(AgentNotificationCenterTabStripButtonTest,
+       StatusIconUsesForegroundColorForExtensionTheme) {
+  button_->UpdateFromSummary({.needs_human_input_count = 1});
+  ASSERT_TRUE(theme_service_);
+  theme_service_->set_using_extension_theme(true);
+
+  button_->OnThemeChanged();
 
   EXPECT_EQ(ui::ColorVariant(button_->GetForegroundColor()),
             button_->GetImageModel(views::Button::STATE_NORMAL)
@@ -565,21 +598,72 @@ TEST_F(AgentNotificationCenterTabStripButtonTest,
                 .color());
 }
 
-TEST_F(AgentNotificationCenterTabStripButtonTest, SpinnerUsesForegroundColor) {
+TEST_F(AgentNotificationCenterTabStripButtonTest,
+       SpinnerUsesForegroundColorForExtensionTheme) {
   button_->UpdateFromSummary({.ongoing_count = 2});
+  ASSERT_TRUE(theme_service_);
+  theme_service_->set_using_extension_theme(true);
+
+  button_->OnThemeChanged();
 
   ASSERT_TRUE(FindSpinner(button_));
   EXPECT_EQ(button_->GetForegroundColor(), FindSpinner(button_)->GetColorId());
 }
 
 TEST_F(AgentNotificationCenterTabStripButtonTest,
-       ForegroundColorChangeUpdatesSpinnerColor) {
+       LeavingExtensionThemeRestoresStatusIconPrimaryColor) {
+  button_->UpdateFromSummary({.needs_human_input_count = 1});
+  ASSERT_TRUE(theme_service_);
+  theme_service_->set_using_extension_theme(true);
+  button_->OnThemeChanged();
+  theme_service_->set_using_extension_theme(false);
+
+  button_->OnThemeChanged();
+
+  EXPECT_EQ(ui::ColorVariant(ui::kColorSysPrimary),
+            button_->GetImageModel(views::Button::STATE_NORMAL)
+                ->GetVectorIcon()
+                .color());
+}
+
+TEST_F(AgentNotificationCenterTabStripButtonTest,
+       StatusIconUsesForegroundColorWhenFrameInactive) {
+  button_->UpdateFromSummary({.needs_human_input_count = 1});
+
+  paint_as_active_lock_.reset();
+
+  ASSERT_FALSE(widget_->ShouldPaintAsActive());
+  ASSERT_NE(ui::kColorSysPrimary, button_->GetForegroundColor());
+  EXPECT_EQ(ui::ColorVariant(button_->GetForegroundColor()),
+            button_->GetImageModel(views::Button::STATE_NORMAL)
+                ->GetVectorIcon()
+                .color());
+}
+
+TEST_F(AgentNotificationCenterTabStripButtonTest,
+       SpinnerUsesForegroundColorWhenFrameInactive) {
   button_->UpdateFromSummary({.ongoing_count = 2});
 
-  button_->SetForegroundFrameActiveColorId(ui::kColorSysError);
+  paint_as_active_lock_.reset();
 
+  ASSERT_FALSE(widget_->ShouldPaintAsActive());
+  ASSERT_NE(ui::kColorSysPrimary, button_->GetForegroundColor());
   ASSERT_TRUE(FindSpinner(button_));
-  EXPECT_EQ(ui::kColorSysError, FindSpinner(button_)->GetColorId());
+  EXPECT_EQ(button_->GetForegroundColor(), FindSpinner(button_)->GetColorId());
+}
+
+TEST_F(AgentNotificationCenterTabStripButtonTest,
+       ReactivatingFrameRestoresStatusIconPrimaryColor) {
+  button_->UpdateFromSummary({.needs_human_input_count = 1});
+  paint_as_active_lock_.reset();
+  ASSERT_FALSE(widget_->ShouldPaintAsActive());
+
+  paint_as_active_lock_ = widget_->LockPaintAsActive();
+
+  EXPECT_EQ(ui::ColorVariant(ui::kColorSysPrimary),
+            button_->GetImageModel(views::Button::STATE_NORMAL)
+                ->GetVectorIcon()
+                .color());
 }
 
 TEST_F(AgentNotificationCenterTabStripButtonTest, UsesTabStripCornerRadius) {

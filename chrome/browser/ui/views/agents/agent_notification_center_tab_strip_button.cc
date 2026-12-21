@@ -11,6 +11,7 @@
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/views/agents/agent_tab_strip_button.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/color/color_id.h"
 #include "ui/events/event.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/size.h"
@@ -177,7 +178,11 @@ void AgentNotificationCenterTabStripButton::ApplyThemeColorIds() {
 }
 
 ui::ColorId AgentNotificationCenterTabStripButton::GetStatusIconColorId() {
-  return GetForegroundColor();
+  if (using_custom_theme_fallback_.value() ||
+      !(GetWidget() && GetWidget()->ShouldPaintAsActive())) {
+    return GetForegroundColor();
+  }
+  return ui::kColorSysPrimary;
 }
 
 BEGIN_METADATA(AgentNotificationCenterTabStripButton)

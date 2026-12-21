@@ -8,6 +8,7 @@
 
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/color/color_id.h"
 #include "ui/events/event.h"
 #include "ui/gfx/text_constants.h"
 
@@ -75,7 +76,7 @@ int AgentNotificationCenterToolbarButton::GetStatusIconSize() const {
 }
 
 ui::ColorId AgentNotificationCenterToolbarButton::GetStatusIconColorId() {
-  return kColorToolbarButtonIcon;
+  return ui::kColorSysPrimary;
 }
 
 BEGIN_METADATA(AgentNotificationCenterToolbarButton)
