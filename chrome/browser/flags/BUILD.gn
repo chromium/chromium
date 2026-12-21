@@ -75,6 +75,7 @@ static_library("flags_android_impl") {
     "//chrome/browser/android/webapk:webapk_sources",
     "//chrome/browser/finds/core",
     "//chrome/browser/glic/public:features",
+    "//chrome/browser/glic/public:provider_features",
     "//chrome/browser/notifications/chime/android",
     "//chrome/browser/predictors",
     "//chrome/browser/task_manager/common",

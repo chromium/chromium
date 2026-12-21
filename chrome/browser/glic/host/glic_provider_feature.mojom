@@ -78,4 +78,6 @@ enum GlicFeature {
   kWakeTransportSession,
   // The "Ask Gemini" item in the page context menu.
   kContextMenu,
+  // The Activity Hub split button and activity list bubble.
+  kActivityHub,
 };

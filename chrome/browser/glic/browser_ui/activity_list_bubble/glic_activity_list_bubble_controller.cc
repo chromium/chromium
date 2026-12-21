@@ -25,7 +25,6 @@
 #include "chrome/browser/glic/browser_ui/glic_split_button_controller.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_delegate.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
-#include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_invoke_options.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
@@ -334,7 +333,7 @@ GlicActivityListBubbleController::CreateRowViewModels() {
 std::vector<GlicActivityRowViewModel>
 GlicActivityListBubbleController::CreateRowViewModelsImpl() {
   Profile* profile = browser_->GetProfile();
-  if (!base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
+  if (!GlicActivityManager::IsEnabled(profile)) {
     auto* manager = glic::LegacyGlicActivityManager::Get(profile);
     if (!manager) {
       return {};
@@ -383,8 +382,8 @@ GlicActivityListBubbleController::GlicActivityListBubbleController(
       scoped_unowned_user_data_(browser_window->GetUnownedUserDataHost(),
                                 *this) {
   CHECK(base::FeatureList::IsEnabled(features::kGlicActor) ||
-        base::FeatureList::IsEnabled(features::kGlicActivityHub));
-  if (base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
+        GlicActivityManager::IsEnabled(browser_->GetProfile()));
+  if (GlicActivityManager::IsEnabled(browser_->GetProfile())) {
     if (auto* activity_manager =
             glic::GlicActivityManager::Get(browser_->GetProfile())) {
       bubble_state_change_callback_subscription_.push_back(
@@ -437,8 +436,7 @@ void GlicActivityListBubbleController::ShowBubbleImpl(
     return;
   }
 
-  const bool is_activity_hub =
-      base::FeatureList::IsEnabled(features::kGlicActivityHub);
+  const bool is_activity_hub = GlicActivityManager::IsEnabled(browser_->GetProfile());
   auto* manager =
       !is_activity_hub
           ? glic::LegacyGlicActivityManager::Get(browser_->GetProfile())
@@ -578,7 +576,7 @@ void GlicActivityListBubbleController::OnTaskRowClicked(actor::TaskId task_id) {
   // Mark the task seen before activating tabs so UI state reflects the click
   // immediately and the row is processed regardless of tab navigation.
   std::optional<std::string> fallback_conversation_id;
-  if (base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
+  if (GlicActivityManager::IsEnabled(profile)) {
     if (auto* activity_manager = glic::GlicActivityManager::Get(profile)) {
       if (const GlicActivityItem* item =
               activity_manager->GetActivityForTask(task_id)) {

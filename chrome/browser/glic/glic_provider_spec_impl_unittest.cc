@@ -512,6 +512,7 @@ TEST(GlicProviderSpecImplTest, GeminiEnterpriseSupportsOnlyContextMenu) {
   std::vector<base::test::FeatureRef> enabled_features = {
       browser_actuator::kBrowserActuator,
       features::kGlicWakeTransportSession,
+      features::kGlicActivityHub,
       features::kGlicLiveMode,
       features::kGlicShareImage,
       features::kGlicExperimentalTriggering,
@@ -541,13 +542,43 @@ TEST(GlicProviderSpecImplTest, GeminiEnterpriseSupportsOnlyContextMenu) {
 #endif
   };
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(enabled_features, {});
+  feature_list.InitWithFeatures(enabled_features, {features::kGeicActivityHub});
   auto spec = CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise, {});
   for (int i = 0; i <= static_cast<int>(GlicFeature::kMaxValue); ++i) {
     const auto feature = static_cast<GlicFeature>(i);
     EXPECT_EQ(spec->SupportsFeature(feature),
               feature == GlicFeature::kContextMenu)
         << i;
+  }
+}
+
+TEST(GlicProviderSpecImplTest, GeminiActivityHubFollowsGlicActivityHub) {
+  ExpectGeminiFeatureFollowsFlag(GlicFeature::kActivityHub,
+                                 features::kGlicActivityHub);
+}
+
+TEST(GlicProviderSpecImplTest, GeminiActivityHubIgnoresGeicFlag) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({features::kGeicActivityHub},
+                                {features::kGlicActivityHub});
+  EXPECT_FALSE(GeminiSupportsFeature(GlicFeature::kActivityHub));
+}
+
+TEST(GlicProviderSpecImplTest,
+     GeminiEnterpriseActivityHubFollowsGeicFlag) {
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures({features::kGeicActivityHub},
+                                  {features::kGlicActivityHub});
+    auto spec = CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise, {});
+    EXPECT_TRUE(spec->SupportsFeature(GlicFeature::kActivityHub));
+  }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures({features::kGlicActivityHub},
+                                  {features::kGeicActivityHub});
+    auto spec = CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise, {});
+    EXPECT_FALSE(spec->SupportsFeature(GlicFeature::kActivityHub));
   }
 }
 

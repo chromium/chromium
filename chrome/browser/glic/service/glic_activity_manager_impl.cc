@@ -23,9 +23,10 @@
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/ui/actor_ui_state_manager.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
-#include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/public/glic_feature.h"
 #include "chrome/browser/glic/public/glic_instance.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
+#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
 #include "chrome/browser/glic/service/glic_actuation_locality_tracker.h"
 #include "chrome/browser/glic/service/glic_instance_coordinator_impl.h"
@@ -80,8 +81,14 @@ ActivityPriority GetActivityPriority(const GlicActivityItem& item) {
 }  // namespace
 
 // static
+bool GlicActivityManager::IsEnabled(Profile* profile) {
+  return GetGlicProviderSpec(profile).SupportsFeature(
+      GlicFeature::kActivityHub);
+}
+
+// static
 GlicActivityManager* GlicActivityManager::Get(Profile* profile) {
-  if (!base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
+  if (!IsEnabled(profile)) {
     return nullptr;
   }
   auto* glic_service = GlicKeyedService::Get(profile);
@@ -92,7 +99,7 @@ GlicActivityManagerImpl::GlicActivityManagerImpl(
     Profile* profile,
     GlicInstanceCoordinatorImpl& instance_coordinator)
     : profile_(profile) {
-  CHECK(base::FeatureList::IsEnabled(features::kGlicActivityHub));
+  CHECK(IsEnabled(profile_));
   for (GlicInstanceImpl* instance : instance_coordinator.GetInstances()) {
     OnInstanceCreated(instance);
   }

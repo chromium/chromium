@@ -329,9 +329,10 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
         return base::FeatureList::IsEnabled(
                    features::kGlicWakeTransportSession) &&
                base::FeatureList::IsEnabled(browser_actuator::kBrowserActuator);
-
       case GlicFeature::kContextMenu:
         return base::FeatureList::IsEnabled(features::kGlicContextMenu);
+      case GlicFeature::kActivityHub:
+        return base::FeatureList::IsEnabled(features::kGlicActivityHub);
     }
 
     NOTREACHED();
@@ -637,11 +638,13 @@ class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
       case GlicFeature::kSelectionSmallChip:
       case GlicFeature::kWakeTransportSession:
         return false;
-
       case GlicFeature::kContextMenu:
         // Gemini Enterprise keeps the page context menu item, including its
         // kill switch, but not its consumer experiment arms.
         return base::FeatureList::IsEnabled(features::kGlicContextMenu);
+
+      case GlicFeature::kActivityHub:
+        return base::FeatureList::IsEnabled(features::kGeicActivityHub);
     }
 
     NOTREACHED();

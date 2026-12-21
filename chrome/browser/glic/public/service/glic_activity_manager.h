@@ -22,6 +22,11 @@ namespace glic {
 // asynchronous Glic activities (Actor tasks, conversation responses, etc.).
 class GlicActivityManager {
  public:
+  // Returns whether the Activity Hub (the split button, activity list, and
+  // `GlicActivityManager`) is enabled for `profile`. `profile` may be null,
+  // in which case this falls back to the consumer Gemini provider spec.
+  static bool IsEnabled(Profile* profile);
+
   // Returns the GlicActivityManager instance associated with `profile`, or
   // nullptr if GlicKeyedService or Activity Hub is not available.
   static GlicActivityManager* Get(Profile* profile);

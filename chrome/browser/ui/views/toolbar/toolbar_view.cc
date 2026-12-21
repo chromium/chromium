@@ -34,9 +34,11 @@
 #include "chrome/browser/glic/browser_ui/glic_split_button_controller.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_feature.h"
 #include "chrome/browser/glic/public/glic_invoke_options.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
+#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
 #include "chrome/browser/glic/public/service/legacy_glic_activity_manager.h"
 #include "chrome/browser/media/router/media_router_feature.h"
@@ -756,7 +758,8 @@ void ToolbarView::Init() {
 void ToolbarView::InitGlicContainer() {
   if ((base::FeatureList::IsEnabled(features::kGlicActorUi) &&
        features::kGlicActorUiTaskIcon.Get()) ||
-      base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
+      glic::GetGlicProviderSpec(browser_->GetProfile())
+          .SupportsFeature(glic::GlicFeature::kActivityHub)) {
     glic_actor_button_container_ =
         AddChildView(CreateGlicActorButtonContainer());
     glic_secondary_button_view_ =
@@ -825,7 +828,8 @@ ToolbarView::CreateGlicSecondaryButton() {
 }
 
 void ToolbarView::OnGlicSecondaryButtonClicked() {
-  if (base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
+  if (glic::GetGlicProviderSpec(browser_->GetProfile())
+          .SupportsFeature(glic::GlicFeature::kActivityHub)) {
     if (glic_split_button_controller_) {
       glic_split_button_controller_->OnSecondaryButtonClicked();
     }
@@ -1005,7 +1009,8 @@ void ToolbarView::ShowGlicSecondaryButton() {
     UpdateGlicButtonVisibility();
   }
   if (glic_button_view_ &&
-      !base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
+      !glic::GetGlicProviderSpec(browser_->GetProfile())
+           .SupportsFeature(glic::GlicFeature::kActivityHub)) {
     glic_button_view_->Collapse();
   }
   glic_button_->SetIsSplit(true);
@@ -1216,7 +1221,8 @@ void ToolbarView::ExecuteHideToolbarNudge(GlicNudgeTarget target) {
       glic_secondary_button_->SetIsShowingNudge(false);
       // TODO(crbug.com/585185281): Support Activity Hub in the WebUI toolbar.
       if (glic_button_view_ &&
-          base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
+          glic::GetGlicProviderSpec(browser_->GetProfile())
+              .SupportsFeature(glic::GlicFeature::kActivityHub)) {
         glic_button_view_->Expand();
       }
       return;

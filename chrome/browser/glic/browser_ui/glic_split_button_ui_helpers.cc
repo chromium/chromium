@@ -4,12 +4,12 @@
 
 #include "chrome/browser/glic/browser_ui/glic_split_button_ui_helpers.h"
 
-#include "base/feature_list.h"
 #include "base/notreached.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_delegate.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_ui_state.h"
-#include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/public/glic_feature.h"
+#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/vector_icons/vector_icons.h"
 #include "ui/base/ui_base_features.h"
@@ -37,8 +37,8 @@ const gfx::VectorIcon& GetGlicSecondaryButtonVectorIcon(
   NOTREACHED();
 }
 
-int GetGlicSecondaryButtonDefaultTooltipMessageId() {
-  return base::FeatureList::IsEnabled(features::kGlicActivityHub)
+int GetGlicSecondaryButtonDefaultTooltipMessageId(Profile* profile) {
+  return GetGlicProviderSpec(profile).SupportsFeature(GlicFeature::kActivityHub)
              ? IDS_GLIC_ACTIVITY_INDICATOR_TOOLTIP
              : IDS_ACTOR_TASK_INDICATOR_TOOLTIP;
 }

@@ -229,7 +229,7 @@ void GlicActorTaskNotificationHandler::OnClick(
                                 notification_id);
   }
 
-  if (base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
+  if (glic::GlicActivityManager::IsEnabled(profile)) {
     if (auto* activity_manager = glic::GlicActivityManager::Get(profile)) {
       activity_manager->MarkActivitySeen(task_id);
     }

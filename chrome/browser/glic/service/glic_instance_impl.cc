@@ -52,6 +52,7 @@
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_feature.h"
 #include "chrome/browser/glic/public/glic_fre_store.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
@@ -2684,7 +2685,8 @@ void GlicInstanceImpl::OnTabAddedToTask(
     return;
   }
 
-  if (!base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
+  if (!GetGlicProviderSpec(profile_).SupportsFeature(
+          GlicFeature::kActivityHub)) {
     if (auto* activity_manager = LegacyGlicActivityManager::Get(profile_)) {
       activity_manager->OnTabAddedToTask(task_id);
     }

@@ -203,13 +203,13 @@ GlicKeyedService::GlicKeyedService(
           this,
           enabling_.get(),
           contextual_cueing_service)),
-      activity_manager_(base::FeatureList::IsEnabled(features::kGlicActivityHub)
+      activity_manager_(GlicActivityManager::IsEnabled(profile_)
                             ? std::make_unique<GlicActivityManagerImpl>(
                                   profile_,
                                   *instance_coordinator_)
                             : nullptr),
       legacy_activity_manager_(
-          base::FeatureList::IsEnabled(features::kGlicActivityHub)
+          GlicActivityManager::IsEnabled(profile_)
               ? nullptr
               : std::make_unique<LegacyGlicActivityManager>(
                     profile_,

@@ -320,8 +320,6 @@ BASE_DECLARE_FEATURE(kGlicGuestUrlQueryParams);
 BASE_DECLARE_FEATURE(kGlicShowNotTellTutorials);
 extern const base::FeatureParam<int> kGlicShowNotTellTutorialsArm;
 
-BASE_DECLARE_FEATURE(kGlicActivityHub);
-
 // Uses the updated copy and title layout for the Glic experimental triggering
 // OS notification. Kill switch: when disabled, the original strings are shown.
 BASE_DECLARE_FEATURE(kGlicExperimentalTriggeringOsNotificationUpdatedStrings);

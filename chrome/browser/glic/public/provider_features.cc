@@ -190,6 +190,9 @@ BASE_FEATURE(kGlicLiveMode,
 #endif
 );
 
+BASE_FEATURE(kGlicActivityHub, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kGeicActivityHub, base::FEATURE_DISABLED_BY_DEFAULT);
+
 BASE_FEATURE(kGlicNetworkWarmup, base::FEATURE_DISABLED_BY_DEFAULT);
 glic::GlicNetworkWarmupFeatureParams PopulateNetworkWarmupFeatureParams(
     const base::Feature& feature) {

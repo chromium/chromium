@@ -23,9 +23,13 @@
 #include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
+#include "chrome/browser/glic/public/glic_provider.h"
+#include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/browser/glic/public/service/glic_activity_types.h"
+#include "chrome/browser/glic/public/service/legacy_glic_activity_manager.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
+#include "chrome/browser/glic/test_support/scoped_glic_provider_override.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/common/actor_webui.mojom.h"
 #include "chrome/common/chrome_features.h"
@@ -701,6 +705,70 @@ IN_PROC_BROWSER_TEST_F(GlicActivityManagerBrowserTest,
   ASSERT_OK(RunUntilEqual(
       [&]() { return activity_manager().activities().at(key).state; },
       GlicActivityState::kIdle));
+}
+
+// Gemini Enterprise profiles follow `kGeicActivityHub`, not
+// `features::kGlicActivityHub`.
+class GlicActivityHubGeminiEnterpriseBrowserTest
+    : public GlicBrowserTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  GlicActivityHubGeminiEnterpriseBrowserTest() {
+    if (IsGeminiEnterpriseActivityHubEnabled()) {
+      feature_list_.InitWithFeatures({features::kGeicActivityHub},
+                                     {features::kGlicActivityHub});
+    } else {
+      feature_list_.InitWithFeatures({features::kGlicActivityHub},
+                                     {features::kGeicActivityHub});
+    }
+  }
+
+  bool IsGeminiEnterpriseActivityHubEnabled() const { return GetParam(); }
+
+ private:
+  ScopedGlicProviderOverride provider_override_{
+      GlicProvider::kGeminiEnterprise};
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_P(GlicActivityHubGeminiEnterpriseBrowserTest,
+                       CreatesActivityManagerOnlyWithGeminiEnterpriseFlag) {
+  Profile* profile = GetProfile();
+  const bool enabled = IsGeminiEnterpriseActivityHubEnabled();
+  EXPECT_EQ(GlicActivityManager::IsEnabled(profile), enabled);
+  EXPECT_EQ(GlicActivityManager::Get(profile) != nullptr, enabled);
+  // `LegacyGlicActivityManager::Get()` may only be called when the Activity
+  // Hub is disabled.
+  if (!enabled) {
+    EXPECT_NE(LegacyGlicActivityManager::Get(profile), nullptr);
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         GlicActivityHubGeminiEnterpriseBrowserTest,
+                         testing::Bool());
+
+// Consumer Gemini profiles keep following `features::kGlicActivityHub` and
+// ignore `kGeicActivityHub`.
+class GlicActivityHubConsumerIgnoresGeminiEnterpriseFlagBrowserTest
+    : public GlicBrowserTest {
+ public:
+  GlicActivityHubConsumerIgnoresGeminiEnterpriseFlagBrowserTest() {
+    feature_list_.InitWithFeatures({features::kGeicActivityHub},
+                                   {features::kGlicActivityHub});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(
+    GlicActivityHubConsumerIgnoresGeminiEnterpriseFlagBrowserTest,
+    UsesLegacyActivityManager) {
+  Profile* profile = GetProfile();
+  EXPECT_FALSE(GlicActivityManager::IsEnabled(profile));
+  EXPECT_EQ(GlicActivityManager::Get(profile), nullptr);
+  EXPECT_NE(LegacyGlicActivityManager::Get(profile), nullptr);
 }
 
 }  // namespace

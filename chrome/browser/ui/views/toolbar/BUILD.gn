@@ -874,7 +874,7 @@ if (toolkit_views) {
       "//chrome/app/vector_icons",
       "//chrome/browser:flags",
       "//chrome/browser/glic/browser_ui",
-      "//chrome/browser/glic/public:features",
+      "//chrome/browser/glic/public:provider_features",
       "//chrome/browser/history",
       "//chrome/browser/performance_manager:test_support",
       "//chrome/browser/profiles:profile",

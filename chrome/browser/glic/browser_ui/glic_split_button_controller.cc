@@ -44,7 +44,7 @@ bool ShouldCreateActivityListBubbleController(Profile* profile) {
   if (!profile || !profile->IsRegularProfile()) {
     return false;
   }
-  if (base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
+  if (GlicActivityManager::IsEnabled(profile)) {
     return true;
   }
   return base::FeatureList::IsEnabled(features::kGlicActor) &&
@@ -105,12 +105,12 @@ GlicSplitButtonController::GlicSplitButtonController(
             base::BindRepeating(
                 &GlicSplitButtonController::OnBubbleVisibilityChange,
                 weak_factory_.GetWeakPtr(), /*is_bubble_open=*/false)));
-    if (!base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
+    if (!GlicActivityManager::IsEnabled(browser->GetProfile())) {
       glic_actor_nudge_controller_ =
           std::make_unique<GlicActorNudgeController>(browser, this);
     }
   }
-  if (base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
+  if (GlicActivityManager::IsEnabled(browser->GetProfile())) {
     InitActivityHub();
   }
 }
@@ -130,7 +130,7 @@ void GlicSplitButtonController::SetHorizontalTabsDelegate(
     GlicSplitButtonDelegate* delegate) {
   horizontal_tabs_delegate_ = delegate;
   glic_button_controller_->UpdateButton();
-  if (base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
+  if (GlicActivityManager::IsEnabled(browser_->GetProfile())) {
     if (delegate) {
       delegate->UpdateGlicSplitButtonUi(current_ui_state_);
     }
@@ -142,7 +142,7 @@ void GlicSplitButtonController::SetVerticalTabsDelegate(
     GlicSplitButtonDelegate* delegate) {
   vertical_tabs_delegate_ = delegate;
   glic_button_controller_->UpdateButton();
-  if (base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
+  if (GlicActivityManager::IsEnabled(browser_->GetProfile())) {
     if (delegate) {
       delegate->UpdateGlicSplitButtonUi(current_ui_state_);
     }
@@ -225,7 +225,7 @@ void GlicSplitButtonController::OnSecondaryButtonClicked() {
 
   // TODO(b/565017590): Record unified Activity Hub secondary-button click
   // metrics across chat and actor states.
-  if (base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
+  if (GlicActivityManager::IsEnabled(browser_->GetProfile())) {
     if (auto nudge_state =
             ToActorTaskNudgeStateForMetrics(glic_service_->activity_manager()
                                                 .GetCurrentActivityNudgeState()
@@ -237,7 +237,7 @@ void GlicSplitButtonController::OnSecondaryButtonClicked() {
 }
 
 void GlicSplitButtonController::UpdateSplitButtonState() {
-  if (!base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
+  if (!GlicActivityManager::IsEnabled(browser_->GetProfile())) {
     return;
   }
 

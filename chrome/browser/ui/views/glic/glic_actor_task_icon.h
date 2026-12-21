@@ -182,8 +182,9 @@ class GlicActorTaskIcon : public GlicBaseShim<T> {
   // Sets the task icon to its default colors, label, and tooltip text.
   virtual void SetTaskIconToDefault() {
     SetText(std::u16string());
-    this->SetTooltipText(l10n_util::GetStringUTF16(
-        GetGlicSecondaryButtonDefaultTooltipMessageId()));
+    this->SetTooltipText(
+        l10n_util::GetStringUTF16(GetGlicSecondaryButtonDefaultTooltipMessageId(
+            browser_window_interface_->GetProfile())));
     SetDefaultColors();
   }
 

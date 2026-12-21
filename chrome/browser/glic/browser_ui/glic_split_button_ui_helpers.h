@@ -11,6 +11,8 @@ namespace gfx {
 struct VectorIcon;
 }  // namespace gfx
 
+class Profile;
+
 namespace glic {
 
 class GlicSplitButtonDelegate;
@@ -24,7 +26,7 @@ const gfx::VectorIcon& GetGlicSecondaryButtonVectorIcon(
 
 // Returns the localized string ID for the secondary button's default tooltip
 // when no nudge label is shown.
-int GetGlicSecondaryButtonDefaultTooltipMessageId();
+int GetGlicSecondaryButtonDefaultTooltipMessageId(Profile* profile);
 
 // Applies `state` to the secondary button via `set_icon` and
 // `reset_to_default`, and notifies `delegate` to show, hide, or trigger/update

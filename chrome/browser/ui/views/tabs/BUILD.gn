@@ -575,6 +575,7 @@ source_set("unit_tests") {
     "//chrome/browser/glic",
     "//chrome/browser/glic/browser_ui",
     "//chrome/browser/glic/public:features",
+    "//chrome/browser/glic/public:provider_features",
     "//chrome/browser/glic/test_support",
     "//chrome/browser/ui:layout_constants",
     "//chrome/browser/ui:test_support",

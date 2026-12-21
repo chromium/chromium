@@ -28,10 +28,12 @@
 #include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_feature.h"
 #include "chrome/browser/glic/public/glic_instance.h"
 #include "chrome/browser/glic/public/glic_invoke_options.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
+#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
 #include "chrome/browser/glic/public/service/legacy_glic_activity_manager.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
@@ -122,7 +124,8 @@ TabStripActionContainer::TabStripActionContainer(
           features::kGlicHorizontalTabToolbarButtonWhitespace)) {
     if ((base::FeatureList::IsEnabled(features::kGlicActorUi) &&
          features::kGlicActorUiTaskIcon.Get()) ||
-        base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
+        glic::GetGlicProviderSpec(browser_window_interface_->GetProfile())
+            .SupportsFeature(glic::GlicFeature::kActivityHub)) {
       glic_actor_button_container_ =
           AddChildView(CreateGlicActorButtonContainer());
       glic_secondary_button_ = glic_actor_button_container_->AddChildView(
@@ -187,7 +190,9 @@ void TabStripActionContainer::AddedToWidget() {
     if (glic_split_button_controller_->actor_nudge_controller()) {
       glic_split_button_controller_->actor_nudge_controller()
           ->UpdateCurrentActorNudgeState();
-    } else if (base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
+    } else if (glic::GetGlicProviderSpec(
+                   browser_window_interface_->GetProfile())
+                   .SupportsFeature(glic::GlicFeature::kActivityHub)) {
       glic_split_button_controller_->UpdateSplitButtonState();
     }
   }
@@ -297,7 +302,8 @@ void TabStripActionContainer::ShowGlicSecondaryButton() {
   }
 
   AttachGlicSecondaryButton();
-  if (base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
+  if (glic::GetGlicProviderSpec(browser_window_interface_->GetProfile())
+          .SupportsFeature(glic::GlicFeature::kActivityHub)) {
     glic_button_->Expand();
   } else {
     glic_button_->Collapse();
@@ -564,7 +570,8 @@ TabStripActionContainer::CreateGlicSecondaryButton() {
 }
 
 void TabStripActionContainer::OnGlicSecondaryButtonClicked() {
-  if (base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
+  if (glic::GetGlicProviderSpec(browser_window_interface_->GetProfile())
+          .SupportsFeature(glic::GlicFeature::kActivityHub)) {
     if (glic_split_button_controller_) {
       glic_split_button_controller_->OnSecondaryButtonClicked();
     }
@@ -714,7 +721,8 @@ void TabStripActionContainer::ExecuteHideTabStripNudge(
       return;
     }
     if (glic_button_ &&
-        base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
+        glic::GetGlicProviderSpec(browser_window_interface_->GetProfile())
+            .SupportsFeature(glic::GlicFeature::kActivityHub)) {
       glic_button_->Expand();
     }
     AnimateSecondaryButton(WidthState::kIcon);

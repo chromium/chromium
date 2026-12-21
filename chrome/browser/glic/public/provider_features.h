@@ -146,6 +146,13 @@ BASE_DECLARE_FEATURE(kGlicShareImage);
 // Live mode and the glic floating panel. See GlicFeature::kLive.
 BASE_DECLARE_FEATURE(kGlicLiveMode);
 
+// The Activity Hub on consumer Gemini profiles. See GlicFeature::kActivityHub.
+BASE_DECLARE_FEATURE(kGlicActivityHub);
+
+// The Activity Hub on Gemini Enterprise profiles. See
+// GlicFeature::kActivityHub.
+BASE_DECLARE_FEATURE(kGeicActivityHub);
+
 // Enables lightweight network-only HTTP cache warming for Glic via
 // Sec-Purpose: prefetch and Link: rel=preload / rel=modulepreload /
 // rel=compression-dictionary headers. See

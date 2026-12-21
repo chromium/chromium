@@ -1308,6 +1308,7 @@ source_set("unit_tests") {
     deps += [
       "//chrome/browser/background",
       "//chrome/browser/glic/media:unit_tests",
+      "//chrome/browser/glic/public:provider_features",
       "//chrome/browser/glic/public:public_feature_access",
       "//chrome/browser/notifications",
       "//chrome/browser/status_icons",

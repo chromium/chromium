@@ -10,14 +10,14 @@
 
 #include "base/android/jni_string.h"
 #include "base/check.h"
-#include "base/feature_list.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/glic/browser_ui/activity_list_bubble/glic_activity_list_bubble_controller.h"
 #include "chrome/browser/glic/browser_ui/activity_list_bubble/glic_activity_row_view_model.h"
 #include "chrome/browser/glic/browser_ui/glic_nudge_controller.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_controller.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_ui_state.h"
-#include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/public/glic_feature.h"
+#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "components/actor/core/task_id.h"
 #include "third_party/jni_zero/default_conversions.h"
@@ -37,21 +37,22 @@ using jni_zero::AttachCurrentThread;
 class GlicSplitButtonDelegateAndroid : public GlicSplitButtonDelegate {
  public:
   GlicSplitButtonDelegateAndroid(
-      BrowserWindowInterface* browser,
+      BrowserWindowInterface& browser,
       base::WeakPtr<GlicNudgeController> controller,
       const jni_zero::ScopedJavaGlobalRef<JGlicSplitButtonDelegateBridge>&
           j_delegate)
-      : controller_(controller), j_delegate_(j_delegate) {
+      : activity_hub_enabled_(GetGlicProviderSpec(browser.GetProfile())
+                                  .SupportsFeature(GlicFeature::kActivityHub)),
+        controller_(controller),
+        j_delegate_(j_delegate) {
     CHECK(controller_);
     controller_->SetHorizontalTabsDelegate(this);
-    if (browser) {
-      if (auto* split_controller = GlicSplitButtonController::From(browser)) {
-        split_controller_ = split_controller->GetWeakPtr();
-      }
-      if (auto* bubble_controller =
-              GlicActivityListBubbleController::From(browser)) {
-        bubble_controller_ = bubble_controller->GetWeakPtr();
-      }
+    if (auto* split_controller = GlicSplitButtonController::From(&browser)) {
+      split_controller_ = split_controller->GetWeakPtr();
+    }
+    if (auto* bubble_controller =
+            GlicActivityListBubbleController::From(&browser)) {
+      bubble_controller_ = bubble_controller->GetWeakPtr();
     }
   }
 
@@ -193,8 +194,7 @@ class GlicSplitButtonDelegateAndroid : public GlicSplitButtonDelegate {
   }
 
   void OnGlicActorButtonClicked() {
-    if (base::FeatureList::IsEnabled(features::kGlicActivityHub) &&
-        split_controller_) {
+    if (activity_hub_enabled_ && split_controller_) {
       split_controller_->OnSecondaryButtonClicked();
     } else if (bubble_controller_) {
       bubble_controller_->ShowBubble();
@@ -210,6 +210,9 @@ class GlicSplitButtonDelegateAndroid : public GlicSplitButtonDelegate {
   void Destroy() { delete this; }
 
  private:
+  // Whether the Activity Hub is enabled for the browser's profile. A profile's
+  // provider doesn't change, so this is computed once.
+  const bool activity_hub_enabled_;
   base::WeakPtr<GlicNudgeController> controller_;
   base::WeakPtr<GlicSplitButtonController> split_controller_;
   base::WeakPtr<GlicActivityListBubbleController> bubble_controller_;
@@ -230,7 +233,7 @@ static int64_t JNI_GlicSplitButtonDelegateBridge_Create(
     return 0l;
   }
   return reinterpret_cast<int64_t>(new GlicSplitButtonDelegateAndroid(
-      browser, glic_nudge_controller->GetWeakPtr(),
+      *browser, glic_nudge_controller->GetWeakPtr(),
       jni_zero::ScopedJavaGlobalRef<JGlicSplitButtonDelegateBridge>(
           j_delegate)));
 }
