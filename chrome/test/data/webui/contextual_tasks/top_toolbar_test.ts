@@ -764,7 +764,8 @@ suite('TopToolbarTest', () => {
       await toolbarProxy.callbackRouterRemote.$.flushForTesting();
       await topToolbar.updateComplete;
 
-      assertFalse((topToolbar as any).isPinned);
+      const menu = topToolbar.$.overflowMenu.get();
+      assertFalse(menu.isPinned);
     });
   });
 

@@ -709,22 +709,16 @@ suite('ContextualTasksAppComposeboxBasicModeTest', function() {
       assertTrue(!!onboardingTooltip, 'onboardingTooltip should exist');
       await onboardingTooltip.updateComplete;
 
-      (onboardingTooltip as any).isOnboardingTooltipDismissCountBelowCap_ =
-          true;
-      (onboardingTooltip as any).maximumTimesTooltipShown_ = 3;
-      (onboardingTooltip as any).numberOfTimesTooltipShown_ = 0;
-
       const targetElement = document.createElement('div');
       document.body.appendChild(targetElement);
 
       const crComposebox = appElement.$.composebox.getComposebox();
       assertTrue(!!crComposebox, 'crComposebox should exist');
-      (crComposebox as any).getHasAutomaticActiveTabChipToken = () => true;
-      (crComposebox as any).getAutomaticActiveTabChipElement = () =>
-          targetElement;
+      crComposebox.getHasAutomaticActiveTabChipToken = () => true;
+      crComposebox.getAutomaticActiveTabChipElement = () => targetElement;
 
       // Trigger tooltip visibility update in normal mode.
-      (appElement as any).updateTooltipVisibility_();
+      appElement.updateTooltipVisibilityForTesting();
       await microtasksFinished();
       assertTrue(onboardingTooltip.shouldShow, 'tooltip should initially show');
 

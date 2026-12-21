@@ -3253,12 +3253,6 @@ function createVoiceResults(transcripts: string[]): SpeechRecognitionEvent {
         let parts: CtComposeboxAppParts;
 
         setup(async () => {
-          const voiceSearchClass =
-              window.customElements.get('cr-composebox-voice-search') as any;
-          if (voiceSearchClass) {
-            voiceSearchClass.activeRecognition_ = null;
-            voiceSearchClass.pendingStartInstance_ = null;
-          }
           if (!window.chrome) {
             Object.assign(window, {chrome: {}});
           }
