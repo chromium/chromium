@@ -1,0 +1,58 @@
+Tests side-effect checks for Runtime.evaluate and Debugger.evaluateOnCallFrame.
+
+Testing Runtime.evaluate for (async function(){ await 1; })() with throwOnSideEffect true
+Exception: EvalError: Possible side-effect in debug-evaluate
+
+Testing Runtime.evaluate for (async function(){ await 1; })() with throwOnSideEffect false
+Result: Promise
+
+Testing Runtime.evaluate for 1 + 1 with throwOnSideEffect true
+Result: 2
+
+Testing Runtime.evaluate for 1 + 1 with throwOnSideEffect false
+Result: 2
+
+Testing Runtime.evaluate for (async function(){ await 1; })() with throwOnSideEffect true (replMode)
+Exception: EvalError: Possible side-effect in debug-evaluate
+
+Testing Runtime.evaluate for (async function(){ await 1; })() with throwOnSideEffect false (replMode)
+Result: Promise
+
+Testing Runtime.evaluate for 1 + 1 with throwOnSideEffect true (replMode)
+Result: 2
+
+Testing Runtime.evaluate for 1 + 1 with throwOnSideEffect false (replMode)
+Result: 2
+Script execution paused.
+
+Testing Debugger.evaluateOnCallFrame for (async function(){ await 1; })() with throwOnSideEffect true
+Exception: EvalError: Possible side-effect in debug-evaluate
+
+Testing Debugger.evaluateOnCallFrame for (async function(){ await 1; })() with throwOnSideEffect false
+Result: Promise
+
+Testing Debugger.evaluateOnCallFrame for 1 + 1 with throwOnSideEffect true
+Result: 2
+
+Testing Debugger.evaluateOnCallFrame for 1 + 1 with throwOnSideEffect false
+Result: 2
+
+Testing Debugger.evaluateOnCallFrame for (async function(){ await 1; })() with throwOnSideEffect true (console options)
+Exception: EvalError: Possible side-effect in debug-evaluate
+
+Testing Debugger.evaluateOnCallFrame for (async function(){ await 1; })() with throwOnSideEffect false (console options)
+Result: Promise
+
+Testing Debugger.evaluateOnCallFrame for 1 + 1 with throwOnSideEffect true (console options)
+Result: 2
+
+Testing Debugger.evaluateOnCallFrame for 1 + 1 with throwOnSideEffect false (console options)
+Result: 2
+
+Testing Debugger.evaluateOnCallFrame for (async function(){ await 1; })() with throwOnSideEffect true (popover options)
+Exception: EvalError: Possible side-effect in debug-evaluate
+
+Testing Debugger.evaluateOnCallFrame for 1 + 1 with throwOnSideEffect true (popover options)
+Result: 2
+Script execution resumed.
+

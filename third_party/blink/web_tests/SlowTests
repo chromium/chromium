@@ -724,8 +724,6 @@ crbug.com/1043310 [ Release Win ] external/wpt/css/cssom-view/idlharness.html [ 
 crbug.com/1043454 [ Linux Release ] http/tests/devtools/console-xhr-logging-async.js [ Slow ]
 crbug.com/1043454 [ Release Win ] http/tests/devtools/console-xhr-logging-async.js [ Slow ]
 crbug.com/1043792 [ Release Win ] http/tests/devtools/template-content-inspect-crash.js [ Slow ]
-crbug.com/1044415 [ Linux Release ] http/tests/devtools/runtime/evaluate-without-side-effects.js [ Slow ]
-crbug.com/1044415 [ Release Win ] http/tests/devtools/runtime/evaluate-without-side-effects.js [ Slow ]
 crbug.com/1044429 [ Linux Release ] http/tests/devtools/oopif/oopif-navigator.js [ Slow ]
 crbug.com/1044429 [ Release Win ] http/tests/devtools/oopif/oopif-navigator.js [ Slow ]
 crbug.com/1044459 [ Linux Release ] inspector-protocol/dom/set-outer-html-for-xhtml.js [ Slow ]
