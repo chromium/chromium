@@ -102,17 +102,23 @@ void HTMLConstructionSite::SetAttributes(Element* element,
   }
   // If a synchronous custom element constructor already ran on `element`, it
   // may have manipulated attributes, children, or tree connectivity, so
-  // ParserSetAttributes() is no longer safe. This only happens for customized
-  // built-in elements (is="...") in InsertHTMLHtmlStartTagBeforeHTML and
-  // InsertScriptElement, and can be removed if customized built-in elements are
-  // removed.
-  if (element->GetCustomElementState() == CustomElementState::kCustom ||
-      element->GetCustomElementState() == CustomElementState::kFailed) {
-    for (const auto& attribute : token->Attributes()) {
-      element->setAttribute(attribute.GetName(), attribute.Value());
-    }
-  } else {
-    element->ParserSetAttributes(token->Attributes());
+  // ParserSetAttributes() is no longer safe. Only elements still in a
+  // pre-construction state (`kUncustomized` or `kUndefined`) can use
+  // ParserSetAttributes(). This only happens for customized built-in elements
+  // (is="...") in InsertHTMLHtmlStartTagBeforeHTML and InsertScriptElement,
+  // and can be removed if customized built-in elements are removed.
+  switch (element->GetCustomElementState()) {
+    case CustomElementState::kUncustomized:
+    case CustomElementState::kUndefined:
+      element->ParserSetAttributes(token->Attributes());
+      break;
+    case CustomElementState::kPreCustomized:
+    case CustomElementState::kCustom:
+    case CustomElementState::kFailed:
+      for (const auto& attribute : token->Attributes()) {
+        element->setAttribute(attribute.GetName(), attribute.Value());
+      }
+      break;
   }
   if (token->HasDuplicateAttribute()) {
     // UseCounter is not free, and only the first call matters. Only call to it
@@ -527,6 +533,11 @@ void HTMLConstructionSite::InsertHTMLHtmlStartTagBeforeHTML(
     element = MakeGarbageCollected<HTMLHtmlElement>(*document_);
   }
   SetAttributes(element, token);
+  // SetAttributes() may call setAttribute() on a connected element, which can
+  // synchronously run script (e.g., via blur events) and detach the parser.
+  if (!attachment_root_) {
+    return;
+  }
   Attach(attachment_root_, element);
   open_elements_.PushHTMLHtmlElement(HTMLStackItem::Create(element, token));
   element->InsertedByParser();
