@@ -71,7 +71,7 @@ bool CallbackInvokeHelper<CallbackBase, mode, return_type_is_promise>::
             &callback_->ScriptAncestry());
         if (!callback_->CallbackObject()
                  ->Get(callback_->CallbackRelevantScriptState()->GetContext(),
-                       V8String(isolate, property_name_))
+                       V8AtomicString(isolate, property_name_))
                  .ToLocal(&value)) {
           return Abort();
         }

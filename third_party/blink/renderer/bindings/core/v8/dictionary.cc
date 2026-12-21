@@ -63,7 +63,7 @@ bool Dictionary::HasProperty(const StringView& key,
 
   TryRethrowScope rethrow_scope(isolate_, exception_state);
   bool has_key = false;
-  if (!dictionary_object_->Has(V8Context(), V8String(isolate_, key))
+  if (!dictionary_object_->Has(V8Context(), V8AtomicString(isolate_, key))
            .To(&has_key)) {
     return false;
   }

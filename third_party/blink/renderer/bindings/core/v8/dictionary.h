@@ -83,13 +83,13 @@ class CORE_EXPORT Dictionary final {
   }
 
   bool Get(const StringView& key, v8::Local<v8::Value>& value) const {
-    return isolate_ && Get(V8String(isolate_, key), value);
+    return isolate_ && Get(V8AtomicString(isolate_, key), value);
   }
   bool Get(const StringView& key,
            v8::Local<v8::Value>& value,
            ExceptionState& exception_state) const {
     return isolate_ &&
-           GetInternal(V8String(isolate_, key), value, exception_state);
+           GetInternal(V8AtomicString(isolate_, key), value, exception_state);
   }
   bool Get(const StringView& key, Dictionary&) const;
 

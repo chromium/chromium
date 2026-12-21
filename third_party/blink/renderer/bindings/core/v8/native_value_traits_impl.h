@@ -1232,6 +1232,8 @@ struct NativeValueTraits<IDLRecord<K, V>>
     // the latter part.
     HashMap<String, uint32_t> seen_keys;
 
+    const v8::Local<v8::String> enumerable_name =
+        V8AtomicString(isolate, "enumerable");
     for (uint32_t i = 0; i < length; ++i) {
       // "4. Repeat, for each element key of keys in List order:"
       v8::Local<v8::Value> key;
@@ -1254,10 +1256,9 @@ struct NativeValueTraits<IDLRecord<K, V>>
       if (desc->IsUndefined())
         continue;
       DCHECK(desc->IsObject());
-      v8::Local<v8::Value> enumerable =
-          v8::Local<v8::Object>::Cast(desc)
-              ->Get(context, V8AtomicString(isolate, "enumerable"))
-              .ToLocalChecked();
+      v8::Local<v8::Value> enumerable = v8::Local<v8::Object>::Cast(desc)
+                                            ->Get(context, enumerable_name)
+                                            .ToLocalChecked();
       if (!enumerable->BooleanValue(isolate))
         continue;
 
@@ -1279,19 +1280,17 @@ struct NativeValueTraits<IDLRecord<K, V>>
       if (exception_state.HadException())
         return ImplType();
 
-      if (seen_keys.Contains(typed_key)) {
+      const auto add_result = seen_keys.insert(typed_key, result.size());
+      if (!add_result.is_new_entry) {
         // "4.2.4. If typedKey is already a key in result, set its value to
         //         typedValue.
         //         Note: This can happen when K is USVString and key contains
         //         unpaired surrogates."
-        const uint32_t pos = seen_keys.at(typed_key);
-        result[pos].second = std::move(typed_value);
+        result[add_result.stored_value->value].second = std::move(typed_value);
       } else {
         // "4.2.5. Otherwise, append to result a mapping (typedKey,
         // typedValue)."
         // Note we can take this shortcut because we are always appending.
-        const uint32_t pos = result.size();
-        seen_keys.Set(typed_key, pos);
         result.UncheckedAppend(
             std::make_pair(std::move(typed_key), std::move(typed_value)));
       }
