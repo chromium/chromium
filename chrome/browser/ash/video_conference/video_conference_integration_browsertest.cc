@@ -150,8 +150,7 @@ class VideoConferenceIntegrationTest
     // kOnDeviceSpeechRecognition is to support live caption.
     scoped_feature_list_.InitWithFeatures(
         {ash::features::kOnDeviceSpeechRecognition,
-         ash::features::kFeatureManagementVideoConference,
-         ash::features::kShowLiveCaptionInVideoConferenceTray},
+         ash::features::kFeatureManagementVideoConference},
         {});
   }
 

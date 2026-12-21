@@ -7,7 +7,6 @@
 #include <memory>
 
 #include "ash/accessibility/accessibility_controller.h"
-#include "ash/constants/ash_features.h"
 #include "ash/resources/vector_icons/vector_icons.h"
 #include "ash/session/session_controller_impl.h"
 #include "ash/shell.h"
@@ -69,9 +68,7 @@ bool AudioEffectsController::IsEffectSupported(VcEffectId effect_id) {
     case VcEffectId::kStyleTransfer:
       return IsStyleTransferSupportedByVc();
     case VcEffectId::kLiveCaption:
-      return base::FeatureList::IsEnabled(
-                 features::kShowLiveCaptionInVideoConferenceTray) &&
-             captions::IsLiveCaptionFeatureSupported();
+      return captions::IsLiveCaptionFeatureSupported();
     case VcEffectId::kBackgroundBlur:
     case VcEffectId::kPortraitRelighting:
     case VcEffectId::kCameraFraming:

@@ -515,14 +515,12 @@ TEST_F(AudioEffectsControllerTest, LiveCaptionNotSupported) {
 
 TEST_F(AudioEffectsControllerTest, LiveCaptionSupported) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {features::kOnDeviceSpeechRecognition,
-       features::kShowLiveCaptionInVideoConferenceTray},
-      {});
+  scoped_feature_list.InitAndEnableFeature(
+      features::kOnDeviceSpeechRecognition);
 
   SimulateUserLogin(AccountId::FromUserEmail("testuser1@gmail.com"));
 
-  // Live caption feature flags are enabled, so `AudioEffectsController` reports
+  // Live caption feature flag is enabled, so `AudioEffectsController` reports
   // that live caption is supported.
   EXPECT_TRUE(
       audio_effects_controller()->IsEffectSupported(VcEffectId::kLiveCaption));
@@ -533,22 +531,6 @@ TEST_F(AudioEffectsControllerTest, LiveCaptionSupported) {
   EXPECT_TRUE(VideoConferenceTrayController::Get()
                   ->GetEffectsManager()
                   .IsDelegateRegistered(audio_effects_controller()));
-}
-
-// Tests that with `features::kShowLiveCaptionInVideoConferenceTray`
-// disabled, the live caption button does not show up in the vc tray.
-TEST_F(AudioEffectsControllerTest, DoNotShowLiveCaptionInVcTray) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {features::kOnDeviceSpeechRecognition},
-      {features::kShowLiveCaptionInVideoConferenceTray});
-
-  SimulateUserLogin(AccountId::FromUserEmail("testuser1@gmail.com"));
-
-  EXPECT_FALSE(
-      audio_effects_controller()->IsEffectSupported(VcEffectId::kLiveCaption));
-  EXPECT_FALSE(
-      audio_effects_controller()->GetEffectById(VcEffectId::kLiveCaption));
 }
 
 TEST_F(AudioEffectsControllerTest, LiveCaptionNotEnabled) {
@@ -644,10 +626,8 @@ TEST_F(AudioEffectsControllerTest, LiveCaptionAndNoiseCancellationAdded) {
 
   // Ensure that live caption is supported.
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {features::kOnDeviceSpeechRecognition,
-       features::kShowLiveCaptionInVideoConferenceTray},
-      {});
+  scoped_feature_list.InitAndEnableFeature(
+      features::kOnDeviceSpeechRecognition);
 
   SimulateUserLogin(AccountId::FromUserEmail("testuser1@gmail.com"));
 
