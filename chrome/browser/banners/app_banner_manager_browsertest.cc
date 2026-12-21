@@ -62,6 +62,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/manifest/manifest_util.h"
+#include "third_party/blink/public/mojom/manifest/display_mode.mojom.h"
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
@@ -420,6 +421,57 @@ IN_PROC_BROWSER_TEST_P(AppBannerManagerBrowserTest,
   observer->PrepareDone(run_loop.QuitClosure());
   observer->app_banner_manager()->SendBannerDismissed();
   run_loop.Run();
+
+  observer->app_banner_manager()->ResetCurrentPageDataForTesting();
+}
+
+IN_PROC_BROWSER_TEST_P(AppBannerManagerBrowserTest,
+                       SendBannerDismissedWithNonLiveRenderFrame) {
+  auto observer = CreateAppBannerManagerObserver();
+  RunBannerTest(
+      web_contents(), observer.get(),
+      embedded_test_server()->GetURL("/banners/manifest_test_page.html"),
+      std::nullopt);
+  EXPECT_EQ(observer->state_for_testing(), State::PENDING_PROMPT);
+  EXPECT_TRUE(observer->app_banner_manager()->IsPromptAvailableForTesting());
+
+  content::CrashTab(web_contents());
+  ASSERT_FALSE(web_contents()->GetPrimaryMainFrame()->IsRenderFrameLive());
+
+  base::HistogramTester histograms;
+  base::RunLoop run_loop;
+  observer->PrepareDone(run_loop.QuitClosure());
+  observer->app_banner_manager()->SendBannerDismissed();
+  run_loop.Run();
+
+  EXPECT_FALSE(observer->app_banner_manager()->IsPromptAvailableForTesting());
+  EXPECT_EQ(observer->state_for_testing(), State::COMPLETE);
+  histograms.ExpectUniqueSample(kInstallableStatusCodeHistogram,
+                                InstallableStatusCode::RENDERER_EXITING, 1);
+}
+
+IN_PROC_BROWSER_TEST_P(AppBannerManagerBrowserTest,
+                       OnInstallWithNonLiveRenderFrame) {
+  auto observer = CreateAppBannerManagerObserver();
+  RunBannerTest(
+      web_contents(), observer.get(),
+      embedded_test_server()->GetURL("/banners/manifest_test_page.html"),
+      std::nullopt);
+  EXPECT_EQ(observer->state_for_testing(), State::PENDING_PROMPT);
+  EXPECT_TRUE(observer->app_banner_manager()->IsPromptAvailableForTesting());
+  EXPECT_EQ(observer->GetInstallableWebAppCheckResult(),
+            InstallableWebAppCheckResult::kYes_Promotable);
+
+  content::CrashTab(web_contents());
+  ASSERT_FALSE(web_contents()->GetPrimaryMainFrame()->IsRenderFrameLive());
+
+  observer->app_banner_manager()->OnInstall(
+      blink::mojom::DisplayMode::kStandalone,
+      /*set_current_web_app_not_installable=*/true);
+
+  EXPECT_FALSE(observer->app_banner_manager()->IsPromptAvailableForTesting());
+  EXPECT_EQ(observer->GetInstallableWebAppCheckResult(),
+            InstallableWebAppCheckResult::kNo);
 }
 
 // Verify that after removing manifest and then re-adding it, the installable

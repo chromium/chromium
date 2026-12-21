@@ -214,11 +214,14 @@ void AppBannerManager::RequestAppBanner() {
 void AppBannerManager::OnInstall(blink::mojom::DisplayMode display,
                                  bool set_current_web_app_not_installable) {
   TrackInstallDisplayMode(display);
-  mojo::Remote<blink::mojom::InstallationService> installation_service;
-  web_contents()->GetPrimaryMainFrame()->GetRemoteInterfaces()->GetInterface(
-      installation_service.BindNewPipeAndPassReceiver());
-  DCHECK(installation_service);
-  installation_service->OnInstall();
+  if (web_contents() && !web_contents()->IsBeingDestroyed() &&
+      web_contents()->GetPrimaryMainFrame()->IsRenderFrameLive()) {
+    mojo::Remote<blink::mojom::InstallationService> installation_service;
+    web_contents()->GetPrimaryMainFrame()->GetRemoteInterfaces()->GetInterface(
+        installation_service.BindNewPipeAndPassReceiver());
+    CHECK(installation_service);
+    installation_service->OnInstall();
+  }
 
   for (Observer& observer : observer_list_) {
     observer.OnInstall();
@@ -647,6 +650,12 @@ void AppBannerManager::Stop(InstallableStatusCode code) {
 }
 
 void AppBannerManager::SendBannerPromptRequest() {
+  if (!web_contents() || web_contents()->IsBeingDestroyed() ||
+      !web_contents()->GetPrimaryMainFrame()->IsRenderFrameLive()) {
+    Stop(InstallableStatusCode::RENDERER_EXITING);
+    return;
+  }
+
   std::optional<InstallBannerConfig> install_config = GetCurrentBannerConfig();
   CHECK(install_config.has_value());
   // Record that the banner could be shown at this point, if the triggering

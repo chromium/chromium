@@ -4,6 +4,7 @@
 
 #include "components/webapps/browser/banners/before_install_prompt_event.h"
 
+#include "base/check.h"
 #include "components/webapps/browser/banners/app_banner_metrics.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
@@ -36,6 +37,7 @@ BeforeInstallPromptEvent::~BeforeInstallPromptEvent() {
 }
 
 void BeforeInstallPromptEvent::Send(std::vector<std::string> platforms) {
+  CHECK(web_contents_->GetPrimaryMainFrame()->IsRenderFrameLive());
   mojo::Remote<blink::mojom::AppBannerController> controller;
   web_contents_->GetPrimaryMainFrame()->GetRemoteInterfaces()->GetInterface(
       controller.BindNewPipeAndPassReceiver());
