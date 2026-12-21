@@ -18,16 +18,15 @@
   width: 100%;
 }
 
-:host(:not(:first-of-type)) {
-  border-top: 1px solid var(--color-new-tab-page-module-background);
-}
-
 #taskCard {
   align-items: center;
+  background-color: var(--color-new-tab-page-module-item-background);
+  border-radius: 4px;
   box-sizing: border-box;
   display: flex;
-  gap: 8px;
-  padding: var(--launchpad-task-card-padding-block, 10px) 12px;
+  gap: 10px;
+  min-height: 64px;
+  padding: 10px;
   width: 100%;
 }
 
@@ -39,7 +38,7 @@ cr-icon-button {
 
 #completeButton {
   --cr-icon-button-icon-size: 20px;
-  --cr-icon-button-size: 32px;
+  --cr-icon-button-size: 28px;
 }
 
 #taskCard.completing #completeButton {
@@ -83,7 +82,7 @@ cr-icon-button {
   display: flex;
   flex: 1;
   flex-direction: column;
-  margin-inline: 4px;
+  gap: 2px;
   min-width: 0;
 }
 
@@ -105,8 +104,8 @@ cr-icon-button {
 #title {
   color: var(--color-new-tab-page-primary-foreground);
   font-size: var(--ntp-module-text-size, 13px);
-  font-weight: 400;
-  line-height: var(--ntp-module-line-height, 20px);
+  font-weight: 500;
+  line-height: 20px;
   min-width: 0;
 }
 
@@ -119,17 +118,16 @@ cr-icon-button {
 
 #deadlineChip {
   background-color: var(--color-new-tab-page-control-background-hovered);
-  border: 1px solid transparent;
   border-radius: 9999px;
   box-sizing: border-box;
   color: var(--color-new-tab-page-primary-foreground);
   flex-shrink: 0;
-  font-size: 10px;
-  font-weight: 500;
-  line-height: 14px;
+  font-size: var(--ntp-module-secondary-text-size, 11px);
+  font-weight: 400;
+  line-height: var(--ntp-module-secondary-line-height, 16px);
   max-width: 50%;
   overflow: hidden;
-  padding: 1px 6px;
+  padding: 2px 8px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -138,7 +136,7 @@ cr-icon-button {
   align-items: center;
   display: flex;
   flex-shrink: 0;
-  gap: 8px;
+  gap: 6px;
 }
 
 #autoBrowseButton {
@@ -157,9 +155,9 @@ cr-icon-button {
 }
 
 #ctaButton {
-  font-size: var(--ntp-module-text-size, 13px);
+  font-size: 12px;
   height: 28px;
-  line-height: var(--ntp-module-line-height, 20px);
+  line-height: 16px;
   max-width: 180px;
   min-width: auto;
   padding: 4px 12px;
@@ -171,7 +169,8 @@ cr-icon-button {
 }
 
 #moreActionsButton {
-  --cr-icon-button-icon-size: 20px;
+  --cr-icon-button-fill-color: var(--color-new-tab-page-primary-foreground);
+  --cr-icon-button-icon-size: 18px;
   --cr-icon-button-size: 28px;
 }
 
@@ -240,14 +239,11 @@ cr-icon-button {
   }
 
   #taskInfo {
-    gap: 2px;
     grid-column: 1 / -1;
     grid-row: 2;
-    margin-inline: 0;
   }
 
   #taskActions {
-    gap: 6px;
     grid-column: 1 / -1;
     grid-row: 3;
     min-width: 0;
@@ -272,13 +268,16 @@ cr-icon-button {
 }
 
 @media (forced-colors: active) {
-  :host(:not(:first-of-type)),
   #actionMenuDivider {
     border-top-color: CanvasText;
   }
 
+  #taskCard {
+    border: 1px solid CanvasText;
+  }
+
   #deadlineChip {
-    border-color: CanvasText;
+    border: 1px solid CanvasText;
   }
 
   #taskCard.completing #completeButton {

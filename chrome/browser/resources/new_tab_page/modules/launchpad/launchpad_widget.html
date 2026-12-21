@@ -5,10 +5,6 @@
     more-actions-text="${this.i18nRecursive(
         '', 'modulesMoreActions', 'modulesLaunchpadTitle')}"
     @disable-button-click="${this.onDisableButtonClick_}">
-  <img id="titleIcon" slot="title-icon"
-      srcset="chrome://theme/current-channel-logo@1x 1x,
-              chrome://theme/current-channel-logo@2x 2x"
-      alt="">
   <!-- TODO(b/585642638): Localize header refresh strings once UX copy is
        finalized. -->
   <div id="headerActions" slot="title-actions"
@@ -36,22 +32,13 @@
      modulesLaunchpadZeroStateGreeting /
      IDS_NTP_MODULES_LAUNCHPAD_ZERO_STATE_GREETING string. -->
 <div id="greetingRow"
-    ?hidden="${this.isBodyHidden_() ||
-        (this.totalActiveTaskCount_ === 0 && !this.feedbackFormUrl_)}">
-  <div id="greeting" ?hidden="${this.totalActiveTaskCount_ === 0}">
+    ?hidden="${this.isBodyHidden_() || this.totalActiveTaskCount_ === 0}">
+  <div id="greeting">
     ${this.userName_ ?
       html`Hi ${this.userName_} <span aria-hidden="true">👋</span> ` :
       ''}You have <span id="todoCount">${this.getTodoCountText_()}</span>
     to catch up on
   </div>
-  <a id="feedbackLink" href="${this.feedbackFormUrl_}" target="_blank"
-      rel="noopener" aria-label="Provide feedback for Chrome Launchpad"
-      ?hidden="${!this.feedbackFormUrl_}"
-      @click="${this.onFeedbackLinkClick_}">
-    <cr-icon id="feedbackIcon" icon="launchpad:feedback" aria-hidden="true">
-    </cr-icon>
-    <span>Provide feedback</span>
-  </a>
 </div>
 <div id="generatingCard" ?hidden="${!this.isRunningInitialGeneration_}">
   <p id="generatingTitle">Generating your to-dos…</p>
@@ -93,3 +80,23 @@
     .controlsDisabled="${this.isShowingSampleTasks_()}"
     ?hidden="${this.isBodyHidden_() || this.getDisplayedTasks_().length === 0}">
 </ntp-launchpad-task-list>
+<!-- TODO(b/585642638): Localize See all link label and aria-label once UX copy
+     is finalized. -->
+<div id="seeMore"
+    ?hidden="${this.isBodyHidden_() ||
+        (this.getDisplayedTasks_().length === 0 && !this.feedbackFormUrl_)}">
+  <a id="seeMoreLink" href="chrome://context-hub/#launchpad" target="_blank"
+      rel="noopener" aria-label="See more Chrome Launchpad to-dos"
+      ?hidden="${this.getDisplayedTasks_().length === 0}"
+      @click="${this.onSeeMoreLinkClick_}">
+    See more
+  </a>
+  <a id="feedbackLink" href="${this.feedbackFormUrl_}" target="_blank"
+      rel="noopener" aria-label="Give feedback for Chrome Launchpad"
+      ?hidden="${!this.feedbackFormUrl_}"
+      @click="${this.onFeedbackLinkClick_}">
+    <cr-icon id="feedbackIcon" icon="launchpad:feedback" aria-hidden="true">
+    </cr-icon>
+    <span>Give feedback</span>
+  </a>
+</div>

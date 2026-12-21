@@ -153,6 +153,8 @@ export interface LaunchpadWidgetElement {
     refreshSpinner: HTMLElement,
     refreshingStatus: HTMLElement,
     refreshingText: HTMLElement,
+    seeMore: HTMLElement,
+    seeMoreLink: HTMLAnchorElement,
     showSampleTodosButton: CrButtonElement,
     taskList: LaunchpadTaskListElement,
     updatedText: HTMLElement,
@@ -375,18 +377,22 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
     this.fire('usage');
   }
 
+  protected onSeeMoreLinkClick_() {
+    this.fire('usage');
+    recordLaunchpadUserAction(LaunchpadUserAction.SHOW_MORE_CLICKED);
+  }
+
   protected onShowSampleTodosClick_() {
     this.fire('usage');
     this.showSampleTasks_ = true;
     // TODO(b/585642638): Localize status announcement once UX copy is
     // finalized.
     getAnnouncerInstance().announce('Showing sample to-dos');
-    void this.updateComplete.then(() => this.$.taskList.updateComplete)
-        .then(() => {
-          if (this.isConnected && this.isShowingSampleTasks_()) {
-            this.$.taskList.$.seeMoreLink.focus({preventScroll: true});
-          }
-        });
+    void this.updateComplete.then(() => {
+      if (this.isConnected && this.isShowingSampleTasks_()) {
+        this.$.seeMoreLink.focus({preventScroll: true});
+      }
+    });
   }
 
   protected onDebuggingDocButtonClick_() {

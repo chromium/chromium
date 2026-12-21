@@ -12,7 +12,6 @@
  * #css_wrapper_metadata_end */
 
 :host {
-  container-name: launchpad-widget;
   container-type: inline-size;
   display: flex;
   flex-direction: column;
@@ -45,16 +44,10 @@ ntp-module-header {
   margin: 8px 8px 4px;
 }
 
-#titleIcon {
-  height: 16px;
-  width: 16px;
-}
-
 #headerActions {
   align-items: center;
   display: flex;
-  gap: 4px;
-  margin-inline-end: 4px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -76,7 +69,7 @@ ntp-module-header {
 #refreshingText,
 #updatedText {
   color: var(--color-new-tab-page-secondary-foreground);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 400;
   line-height: 16px;
   min-width: 0;
@@ -89,8 +82,8 @@ ntp-module-header {
   --cr-icon-button-fill-color: var(--color-new-tab-page-primary-foreground);
   --cr-icon-button-hover-background-color:
       var(--color-new-tab-page-control-background-hovered);
-  --cr-icon-button-icon-size: 20px;
-  --cr-icon-button-size: 32px;
+  --cr-icon-button-icon-size: 18px;
+  --cr-icon-button-size: 28px;
   flex-shrink: 0;
 }
 
@@ -107,56 +100,20 @@ ntp-module-header {
   align-items: center;
   display: flex;
   flex-shrink: 0;
-  gap: 8px;
-  justify-content: space-between;
-  margin: 0 20px 8px;
+  margin: 0 20px 12px;
 }
 
 #greeting {
   color: var(--color-new-tab-page-primary-foreground);
-  font-size: 15px;
-  font-weight: 450;
-  line-height: 20px;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
   min-width: 0;
 }
 
-#feedbackLink {
-  align-items: center;
-  border-radius: 9999px;
-  box-sizing: border-box;
-  color: var(--color-new-tab-page-link);
-  cursor: pointer;
-  display: inline-flex;
-  flex-shrink: 0;
-  font-size: 13px;
-  font-weight: 500;
-  gap: 6px;
-  height: 28px;
-  justify-content: center;
-  line-height: 20px;
-  margin-inline-end: -10px;
-  padding-inline: 10px;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-#feedbackLink:hover {
-  background-color: var(--color-new-tab-page-control-background-hovered);
-}
-
-#feedbackLink:active {
-  background-color: var(--color-new-tab-page-active-background);
-}
-
-:host-context(.focus-outline-visible) #feedbackLink:focus,
-#feedbackLink:focus-visible {
-  box-shadow: var(--ntp-focus-shadow, 0 0 0 2px var(--cr-focus-outline-color));
-  outline: none;
-}
-
 #feedbackIcon {
-  --iron-icon-height: 16px;
-  --iron-icon-width: 16px;
+  --iron-icon-height: 12px;
+  --iron-icon-width: 12px;
   flex-shrink: 0;
 }
 
@@ -227,7 +184,8 @@ ntp-module-header {
 @container not style(--cr-animations-disabled: 1) {
   :host(:not([suppress-entry-animation])) #greetingRow:not([hidden]),
   :host(:not([suppress-entry-animation])) #emptyStateCard:not([hidden]),
-  :host(:not([suppress-entry-animation])) #taskList:not([hidden]) {
+  :host(:not([suppress-entry-animation])) #taskList:not([hidden]),
+  :host(:not([suppress-entry-animation])) #seeMore:not([hidden]) {
     animation: launchpad-card-in 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
@@ -360,30 +318,61 @@ ntp-module-header {
   min-height: 0;
 }
 
-/* 1-column widget widths (< 460px, e.g. NTP narrow 312px and medium 360px):
- * compact greeting typography, stack feedback link below greeting, and hide
- * header status text. */
-@container (min-width: 460px) {
-  #greeting[hidden] + #feedbackLink {
-    margin-inline-start: auto;
-  }
+#seeMore {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  height: 24px;
+  justify-content: space-between;
+  margin: 0 20px 12px;
 }
 
-@container (max-width: 459px) {
-  #greetingRow {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 4px;
-  }
+#seeMore a {
+  align-items: center;
+  border-radius: 9999px;
+  box-sizing: border-box;
+  color: var(--color-new-tab-page-link);
+  cursor: pointer;
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: 12px;
+  height: 24px;
+  justify-content: center;
+  line-height: 18px;
+  padding-inline: 8px;
+  text-decoration: none;
+  white-space: nowrap;
+}
 
+#seeMoreLink {
+  font-weight: var(--ntp-module-see-more-font-weight, 500);
+  margin-inline-start: -8px;
+}
+
+#feedbackLink {
+  font-weight: 500;
+  gap: 8px;
+  margin-inline-end: -8px;
+  margin-inline-start: auto;
+}
+
+#seeMore a:hover {
+  text-decoration: underline;
+}
+
+:host-context(.focus-outline-visible) #seeMore a:focus,
+#seeMore a:focus-visible {
+  box-shadow: var(--ntp-focus-shadow, 0 0 0 2px var(--cr-focus-outline-color));
+  outline: none;
+}
+
+/* 1-column widget widths (< 460px, e.g. NTP narrow 312px and medium 360px):
+ * compact greeting typography and hide header status text. */
+@container (max-width: 459px) {
   #greeting {
     font-size: 14px;
     line-height: 20px;
-  }
-
-  #feedbackLink {
-    margin-inline-end: 0;
-    margin-inline-start: -6px;
   }
 
   #refreshingText,
@@ -392,36 +381,9 @@ ntp-module-header {
   }
 }
 
-/* Single-row multi-column widget-platform spans (2+ cols x 1 row: >= 460px
- * width, 276px cell / 244px inner height): tighten vertical rhythm so all 3
- * horizontal tasks + "See more", as well as generating and empty states, fit
- * without clipping or scrolling. Only matches under widget-platform-enabled
- * where :host enables block-size containment. */
-@container launchpad-widget (min-width: 460px) and (max-height: 320px) {
-  #greeting {
-    font-size: 14px;
-  }
-
-  #feedbackLink {
-    margin-block: -4px;
-  }
-
-  #emptyStateCard {
-    padding: 12px 24px;
-  }
-
-  #taskList {
-    --launchpad-task-card-padding-block: 6px;
-  }
-}
-
 @media (forced-colors: active) {
-  #feedbackLink:hover {
-    text-decoration: underline;
-  }
-
-  :host-context(.focus-outline-visible) #feedbackLink:focus,
-  #feedbackLink:focus-visible {
+  :host-context(.focus-outline-visible) #seeMore a:focus,
+  #seeMore a:focus-visible {
     outline: var(--cr-focus-outline-hcm);
   }
 
@@ -456,7 +418,14 @@ ntp-module-header {
   margin: 0;
 }
 
-:host-context([widget-platform-enabled]) #errorStatus,
-:host-context([widget-platform-enabled]) #greetingRow {
+:host-context([widget-platform-enabled]) #errorStatus {
   margin-inline: 0;
+}
+
+:host-context([widget-platform-enabled]) #greetingRow {
+  margin: 12px 0;
+}
+
+:host-context([widget-platform-enabled]) #seeMore {
+  margin: 12px 0 0;
 }

@@ -8,14 +8,11 @@ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {LaunchpadTask} from '../../launchpad_types.mojom-webui.js';
 
-import {LaunchpadUserAction, recordLaunchpadUserAction} from './launchpad_metrics.js';
 import {getCss} from './launchpad_task_list.css.js';
 import {getHtml} from './launchpad_task_list.html.js';
 
 export interface LaunchpadTaskListElement {
   $: {
-    seeMore: HTMLElement,
-    seeMoreLink: HTMLAnchorElement,
     taskList: HTMLElement,
   };
 }
@@ -50,11 +47,6 @@ export class LaunchpadTaskListElement extends CrLitElement {
   // while the parent widget is refreshing tasks.
   accessor isRefreshing: boolean = false;
   accessor tasks: LaunchpadTask[] = [];
-
-  protected onSeeMoreLinkClick_() {
-    this.fire('usage');
-    recordLaunchpadUserAction(LaunchpadUserAction.SHOW_MORE_CLICKED);
-  }
 }
 
 declare global {

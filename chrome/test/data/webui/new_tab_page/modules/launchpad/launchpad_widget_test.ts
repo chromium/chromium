@@ -8,7 +8,7 @@ import type {CrA11yAnnouncerMessagesSentEvent} from 'chrome://new-tab-page/new_t
 import {getAnnouncerInstance, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
-import {assertDeepEquals, assertEquals, assertFalse, assertLT, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertLT, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
 import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
 import {TestMock} from 'chrome://webui-test/test_mock.js';
@@ -263,17 +263,15 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
             normalizeText(module.$.greeting));
         assertFalse(isVisible(module.$.emptyStateCard));
         assertTrue(isVisible(module.$.taskList));
-        assertTrue(isVisible(module.$.taskList.$.seeMore));
+        assertTrue(isVisible(module.$.seeMore));
         assertEquals(
-            'chrome://context-hub/#launchpad',
-            module.$.taskList.$.seeMoreLink.href);
-        assertEquals('_blank', module.$.taskList.$.seeMoreLink.target);
-        assertEquals('noopener', module.$.taskList.$.seeMoreLink.rel);
-        assertEquals(
-            'See more', normalizeText(module.$.taskList.$.seeMoreLink));
+            'chrome://context-hub/#launchpad', module.$.seeMoreLink.href);
+        assertEquals('_blank', module.$.seeMoreLink.target);
+        assertEquals('noopener', module.$.seeMoreLink.rel);
+        assertEquals('See more', normalizeText(module.$.seeMoreLink));
         assertEquals(
             'See more Chrome Launchpad to-dos',
-            module.$.taskList.$.seeMoreLink.getAttribute('aria-label'));
+            module.$.seeMoreLink.getAttribute('aria-label'));
 
         document.body.innerHTML = window.trustedTypes!.emptyHTML;
         loadTimeData.overrideValues({
@@ -348,15 +346,16 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
 
         const usageFired = eventToPromise('usage', namedModule);
         const listenerOptions: AddEventListenerOptions = {once: true};
-        namedModule.$.taskList.$.seeMoreLink.addEventListener(
+        namedModule.$.seeMoreLink.addEventListener(
             'click', e => e.preventDefault(), listenerOptions);
-        namedModule.$.taskList.$.seeMoreLink.click();
+        namedModule.$.seeMoreLink.click();
         await usageFired;
 
         await pushTasks([]);
         assertFalse(isVisible(namedModule.$.greeting));
         assertTrue(isVisible(namedModule.$.emptyStateCard));
         assertFalse(isVisible(namedModule.$.taskList));
+        assertFalse(isVisible(namedModule.$.seeMore));
       });
 
   test(
@@ -392,7 +391,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         assertEquals(
             'You have 5 to-dos to catch up on',
             normalizeText(module.$.greeting));
-        assertTrue(isVisible(module.$.taskList.$.seeMore));
+        assertTrue(isVisible(module.$.seeMore));
 
         const items = Array.from(module.$.taskList.shadowRoot.querySelectorAll(
             'ntp-launchpad-task-item'));
@@ -562,7 +561,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
             lastGenerationTime: createMojoTime(FIXED_NOW_MS - 5 * 60 * 1000),
           });
 
-          assertEquals('15px', getComputedStyle(module.$.greeting).fontSize);
+          assertEquals('16px', getComputedStyle(module.$.greeting).fontSize);
           assertTrue(isVisible(module.$.updatedText));
           assertEquals('Updated 5m ago', normalizeText(module.$.updatedText));
           assertTrue(isVisible(module.$.refreshButton));
@@ -851,7 +850,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         await assertAnnounced(errorAnnounced, ['Failed to update to-dos']);
         module.style.width = '312px';
         assertTrue(isVisible(module.$.errorStatus));
-        assertEquals('Failed to update', normalizeText(module.$.errorStatus));
+        assertFalse(isVisible(module.$.updatedText));
 
         // Stale getTasks() rejection after newer observer metadata arrives
         // finishes initial load without clobbering the observer status.
@@ -1047,13 +1046,13 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         failGen.resolve({success: false});
         await microtasksFinished();
 
-        assertTrue(isVisible(module.$.errorStatus));
-        assertEquals('Failed to update', normalizeText(module.$.errorStatus));
         assertTrue(isVisible(module.$.updatedText));
         assertEquals('Updated 2m ago', normalizeText(module.$.updatedText));
         assertTrue(isVisible(module.$.refreshButton));
         assertFalse(module.$.refreshButton.disabled);
         assertTrue(isVisible(module.$.taskList));
+        assertTrue(isVisible(module.$.errorStatus));
+        assertEquals('Failed to update', normalizeText(module.$.errorStatus));
         await assertAnnounced(errorAnnounced, ['Failed to update to-dos']);
 
         // Error status remains visible and within bounds at 1-column widths
@@ -1136,9 +1135,9 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         await pushMetadata(
             {isGenerating: false, hasError: true, lastGenerationTime});
         assertFalse(isVisible(module.$.refreshingStatus));
-        assertTrue(isVisible(module.$.refreshButton));
         assertTrue(isVisible(module.$.errorStatus));
         assertEquals('Failed to update', normalizeText(module.$.errorStatus));
+        assertTrue(isVisible(module.$.refreshButton));
 
         gen1Resolver.resolve({success: true});
         await microtasksFinished();
@@ -1156,8 +1155,8 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         await pushMetadata(
             {isGenerating: false, hasError: false, lastGenerationTime});
         assertFalse(isVisible(module.$.refreshingStatus));
-        assertFalse(module.$.refreshButton.disabled);
         assertFalse(isVisible(module.$.errorStatus));
+        assertFalse(module.$.refreshButton.disabled);
         assertEquals('Updated just now', normalizeText(module.$.updatedText));
 
         const secondRetry = new PromiseResolver<{success: boolean}>();
@@ -1170,6 +1169,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         firstRetry.resolve({success: false});
         await microtasksFinished();
         assertTrue(isVisible(module.$.refreshingStatus));
+        assertFalse(isVisible(module.$.errorStatus));
 
         secondRetry.resolve({success: true});
         await microtasksFinished();
@@ -1194,14 +1194,14 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         lateReject.reject(new Error('Late Mojo error'));
         await microtasksFinished();
         assertTrue(isVisible(module.$.refreshingStatus));
-        assertFalse(isVisible(module.$.refreshButton));
         assertFalse(isVisible(module.$.errorStatus));
+        assertFalse(isVisible(module.$.refreshButton));
 
         await pushMetadata(
             {isGenerating: false, hasError: false, lastGenerationTime});
         assertFalse(isVisible(module.$.refreshingStatus));
-        assertTrue(isVisible(module.$.refreshButton));
         assertFalse(isVisible(module.$.errorStatus));
+        assertTrue(isVisible(module.$.refreshButton));
       });
 
   test(
@@ -1241,6 +1241,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
           lastGenerationTime: createMojoTime(FIXED_NOW_MS),
         });
         assertFalse(isVisible(module.$.refreshingStatus));
+        assertFalse(isVisible(module.$.errorStatus));
         assertFalse(module.$.refreshButton.disabled);
         assertEquals('Updated just now', normalizeText(module.$.updatedText));
       });
@@ -1360,6 +1361,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
           metadata: LaunchpadTasksGenerationMetadata,
         }>();
         handler.setResultFor('getTasks', pendingGetTasks.promise);
+        const initialErrorAnnounced = listenForAnnouncement();
         const loadingModule = await createLaunchpadWidget();
         await pushMetadata({
           isGenerating: false,
@@ -1374,6 +1376,8 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         });
         await microtasksFinished();
         assertTrue(isVisible(loadingModule.$.errorStatus));
+        await assertAnnounced(
+            initialErrorAnnounced, ['Failed to update to-dos']);
       });
 
   test(
@@ -1426,16 +1430,15 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
           await assertAnnounced(midGenRefreshAnnounced, ['Refreshing to-dos']);
           await pushMetadata({isGenerating: true, lastGenerationTime});
           assertTrue(isVisible(module.$.refreshingStatus));
-          assertFalse(isVisible(module.$.errorStatus));
 
           const midGenErrorAnnounced = listenForAnnouncement();
           failGeneration(midGenResolver);
           await microtasksFinished();
           assertFalse(isVisible(module.$.refreshingStatus));
-          assertTrue(isVisible(module.$.refreshButton));
-          assertFalse(module.$.refreshButton.disabled);
           assertTrue(isVisible(module.$.errorStatus));
           assertEquals('Failed to update', normalizeText(module.$.errorStatus));
+          assertTrue(isVisible(module.$.refreshButton));
+          assertFalse(module.$.refreshButton.disabled);
           assertEquals('Updated 2m ago', normalizeText(module.$.updatedText));
           assertTrue(isVisible(module.$.taskList));
           await assertAnnounced(
@@ -1452,15 +1455,15 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
 
         module.remove();
         await microtasksFinished();
-        assertTrue(module.$.errorStatus.hidden);
         assertTrue(module.$.refreshingStatus.hidden);
+        assertTrue(module.$.errorStatus.hidden);
         assertFalse(module.$.refreshButton.disabled);
         assertEquals('Updated 2m ago', normalizeText(module.$.updatedText));
 
         pendingGen.reject(new Error('Disconnected'));
         await microtasksFinished();
-        assertTrue(module.$.errorStatus.hidden);
         assertTrue(module.$.refreshingStatus.hidden);
+        assertTrue(module.$.errorStatus.hidden);
         assertFalse(module.$.updatedText.hidden);
         assertEquals('Updated 2m ago', normalizeText(module.$.updatedText));
 
@@ -2684,24 +2687,16 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         const taskListContainer =
             module.$.taskList.shadowRoot.querySelector('#container')!;
         const taskListScroller = module.$.taskList.$.taskList;
-        const seeMore = module.$.taskList.$.seeMore;
+        const seeMore = module.$.seeMore;
         const items = Array.from(module.$.taskList.shadowRoot.querySelectorAll(
             'ntp-launchpad-task-item'));
         assertEquals(3, items.length);
         const containerStyle = getComputedStyle(taskListContainer);
-        const seeMoreLinkStyle =
-            getComputedStyle(module.$.taskList.$.seeMoreLink);
         assertEquals('hidden', containerStyle.overflow);
-        assertEquals(
-            containerStyle.borderBottomLeftRadius,
-            seeMoreLinkStyle.borderBottomLeftRadius);
-        assertEquals(
-            containerStyle.borderBottomRightRadius,
-            seeMoreLinkStyle.borderBottomRightRadius);
         assertEquals('13px', getComputedStyle(items[0]!.$.title).fontSize);
         assertEquals(
             '11px', getComputedStyle(items[0]!.$.description).fontSize);
-        assertEquals('13px', getComputedStyle(items[0]!.$.ctaButton).fontSize);
+        assertEquals('12px', getComputedStyle(items[0]!.$.ctaButton).fontSize);
 
         const setHostSize = async (width: number, height: number) => {
           host.style.width = `${width}px`;
@@ -2709,11 +2704,11 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
           await microtasksFinished();
         };
 
-        // 2x1 (632x276), 3x1 (952x276), and 4x1 (1272x276) with wrapper
-        // padding (inner height 244px): all 3 horizontal tasks + "See more"
+        // 2x1 (632x360), 3x1 (952x360), and 4x1 (1272x360) with wrapper
+        // padding (inner height 328px): all 3 horizontal tasks + "See more"
         // fit within a single row with no vertical scrollbar.
         for (const width of [632, 952, 1272]) {
-          await setHostSize(width, 276);
+          await setHostSize(width, 360);
           const moduleRect = module.getBoundingClientRect();
           assertEquals('flex', getComputedStyle(items[0]!.$.taskCard).display);
           assertEquals('auto', getComputedStyle(taskListScroller).overflowY);
@@ -2729,9 +2724,20 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
               taskListScroller.getBoundingClientRect().bottom + 1);
         }
 
+        // Constrained height (e.g. 1-column stacked cards at 360x360):
+        // taskList scrolls vertically while "See more" stays pinned inside
+        // the module.
+        await setHostSize(360, 360);
+        assertTrue(
+            taskListScroller.scrollHeight > taskListScroller.clientHeight);
+        assertTrue(isVisible(seeMore));
+        assertTrue(
+            seeMore.getBoundingClientRect().bottom <=
+            module.getBoundingClientRect().bottom + 1);
+
         // If error status appears alongside 3 tasks in 2x1, "See more" stays
-        // pinned unclipped inside the widget while the task list scrolls.
-        await setHostSize(632, 276);
+        // pinned unclipped inside the widget.
+        await setHostSize(632, 360);
         await pushMetadata({hasError: true});
         const errorModuleRect = module.getBoundingClientRect();
         assertTrue(isVisible(module.$.errorStatus));
@@ -2740,16 +2746,19 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
             seeMore.getBoundingClientRect().bottom <=
             errorModuleRect.bottom + 1);
 
-        // With fewer than 3 tasks in 2x1, "See more" stays directly below the
-        // last task rather than stretching an empty gap.
+        // With fewer than 3 tasks in 2x1, the task card hugs the single task
+        // while "See more" stays pinned at the bottom of the widget.
         await pushMetadata({hasError: false});
         await pushTasks([tasks[0]!]);
         const singleItem = module.$.taskList.shadowRoot.querySelector(
             'ntp-launchpad-task-item')!;
         const singleItemRect = singleItem.getBoundingClientRect();
+        const containerRect = taskListContainer.getBoundingClientRect();
         const seeMoreRect = seeMore.getBoundingClientRect();
-        assertTrue(seeMoreRect.top >= singleItemRect.bottom - 1);
-        assertTrue(seeMoreRect.top - singleItemRect.bottom <= 4);
+        assertTrue(containerRect.bottom - singleItemRect.bottom <= 2);
+        assertTrue(seeMoreRect.top > singleItemRect.bottom);
+        assertTrue(
+            seeMoreRect.bottom <= module.getBoundingClientRect().bottom + 1);
       });
 
   test(
@@ -2767,7 +2776,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         host.style.display = 'flex';
         host.style.padding = '16px';
         host.style.width = '632px';
-        host.style.height = '276px';
+        host.style.height = '360px';
         host.style.setProperty('--cr-animations-disabled', '1');
         document.body.append(host);
 
@@ -2826,113 +2835,103 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         assertEquals('visible', getComputedStyle(taskListScroller).overflowY);
       });
 
-  test('hides provide feedback link when URL is empty or invalid', async () => {
+  test('hides give feedback link when URL is empty or invalid', async () => {
     for (const url
              of ['', '   ', 'http://example.com/form', 'javascript:alert(1)',
                  'not-a-url']) {
       document.body.innerHTML = window.trustedTypes!.emptyHTML;
       loadTimeData.overrideValues({launchpadFeedbackUrl: url});
       const module = await createLaunchpadWidget();
-      assertFalse(isVisible(module.$.greetingRow));
+      assertFalse(isVisible(module.$.seeMore));
       assertFalse(isVisible(module.$.feedbackLink));
     }
   });
 
-  test('renders provide feedback link and adapts across widths', async () => {
-    const feedbackUrl = 'https://docs.google.com/forms/d/e/test-form/viewform';
-    loadTimeData.overrideValues({
-      launchpadFeedbackUrl: feedbackUrl,
-      userGivenName: 'Camille',
-    });
-    const resolver = new PromiseResolver<{
-      tasks: LaunchpadTask[],
-      metadata: LaunchpadTasksGenerationMetadata,
-    }>();
-    handler.setResultFor('getTasks', resolver.promise);
-    const module = await createLaunchpadWidget();
+  test(
+      'renders give feedback link in footer and adapts across widths',
+      async () => {
+        const feedbackUrl =
+            'https://docs.google.com/forms/d/e/test-form/viewform';
+        loadTimeData.overrideValues({
+          launchpadFeedbackUrl: feedbackUrl,
+          userGivenName: 'Camille',
+        });
+        const resolver = new PromiseResolver<{
+          tasks: LaunchpadTask[],
+          metadata: LaunchpadTasksGenerationMetadata,
+        }>();
+        handler.setResultFor('getTasks', resolver.promise);
+        const module = await createLaunchpadWidget();
 
-    // Hidden during initial load wait before body content is shown.
-    assertFalse(isVisible(module.$.greetingRow));
-    assertFalse(isVisible(module.$.feedbackLink));
+        // Hidden during initial load wait before body content is shown.
+        assertFalse(isVisible(module.$.seeMore));
+        assertFalse(isVisible(module.$.feedbackLink));
 
-    // Still hidden during full-card initial generation shimmer.
-    resolver.resolve({
-      tasks: [],
-      metadata: createMetadata({isGenerating: true}),
-    });
-    await microtasksFinished();
-    assertFalse(isVisible(module.$.greetingRow));
-    assertFalse(isVisible(module.$.feedbackLink));
+        // Still hidden during full-card initial generation shimmer.
+        resolver.resolve({
+          tasks: [],
+          metadata: createMetadata({isGenerating: true}),
+        });
+        await microtasksFinished();
+        assertFalse(isVisible(module.$.seeMore));
+        assertFalse(isVisible(module.$.feedbackLink));
 
-    // Visible in zero/empty state once generation finishes, aligned to the
-    // inline-end at wide widths even though #greeting is hidden.
-    await pushMetadata({isGenerating: false});
-    assertTrue(isVisible(module.$.greetingRow));
-    assertFalse(isVisible(module.$.greeting));
-    assertTrue(isVisible(module.$.feedbackLink));
-    module.style.width = '728px';
-    await microtasksFinished();
-    assertTrue(
-        module.$.feedbackLink.getBoundingClientRect().left >
-        module.$.greetingRow.getBoundingClientRect().left + 100);
-    assertEquals(feedbackUrl, module.$.feedbackLink.href);
-    assertEquals('_blank', module.$.feedbackLink.target);
-    assertEquals('noopener', module.$.feedbackLink.rel);
-    assertEquals('Provide feedback', normalizeText(module.$.feedbackLink));
-    assertEquals(
-        'Provide feedback for Chrome Launchpad',
-        module.$.feedbackLink.getAttribute('aria-label'));
+        // Visible in zero/empty state once generation finishes, aligned to the
+        // inline-end in the footer even though #seeMoreLink is hidden.
+        await pushMetadata({isGenerating: false});
+        assertTrue(isVisible(module.$.seeMore));
+        assertFalse(isVisible(module.$.seeMoreLink));
+        assertTrue(isVisible(module.$.feedbackLink));
+        module.style.width = '728px';
+        await microtasksFinished();
+        assertTrue(
+            module.$.feedbackLink.getBoundingClientRect().left >
+            module.$.seeMore.getBoundingClientRect().left + 100);
+        assertEquals(feedbackUrl, module.$.feedbackLink.href);
+        assertEquals('_blank', module.$.feedbackLink.target);
+        assertEquals('noopener', module.$.feedbackLink.rel);
+        assertEquals('Give feedback', normalizeText(module.$.feedbackLink));
+        assertEquals(
+            'Give feedback for Chrome Launchpad',
+            module.$.feedbackLink.getAttribute('aria-label'));
 
-    // Clicking fires `usage`.
-    const usageFired = eventToPromise('usage', module);
-    const listenerOptions: AddEventListenerOptions = {once: true};
-    module.$.feedbackLink.addEventListener(
-        'click', e => e.preventDefault(), listenerOptions);
-    module.$.feedbackLink.click();
-    await usageFired;
+        // Clicking fires `usage`.
+        const usageFired = eventToPromise('usage', module);
+        const listenerOptions: AddEventListenerOptions = {once: true};
+        module.$.feedbackLink.addEventListener(
+            'click', e => e.preventDefault(), listenerOptions);
+        module.$.feedbackLink.click();
+        await usageFired;
 
-    // Remains visible in populated state and during in-place refresh.
-    await pushTasks([createTask({id: '1', title: 'Task 1'})]);
-    assertTrue(isVisible(module.$.feedbackLink));
-    await pushMetadata({
-      isGenerating: true,
-      lastGenerationTime: createMojoTime(FIXED_NOW_MS - 2 * 60 * 1000),
-    });
-    assertTrue(isVisible(module.$.feedbackLink));
-    await pushMetadata({
-      isGenerating: false,
-      lastGenerationTime: createMojoTime(FIXED_NOW_MS - 2 * 60 * 1000),
-    });
+        // Remains visible in populated state and during in-place refresh.
+        await pushTasks([createTask({id: '1', title: 'Task 1'})]);
+        assertTrue(isVisible(module.$.seeMoreLink));
+        assertTrue(isVisible(module.$.feedbackLink));
+        await pushMetadata({
+          isGenerating: true,
+          lastGenerationTime: createMojoTime(FIXED_NOW_MS - 2 * 60 * 1000),
+        });
+        assertTrue(isVisible(module.$.feedbackLink));
+        await pushMetadata({
+          isGenerating: false,
+          lastGenerationTime: createMojoTime(FIXED_NOW_MS - 2 * 60 * 1000),
+        });
 
-    // Wide widths place the feedback link inline at the end of the
-    // greeting row; 1-column widths (< 460px) stack it below the greeting.
-    for (const width of ['728px', '460px']) {
-      module.style.width = width;
-      await microtasksFinished();
-      assertEquals('row', getComputedStyle(module.$.greetingRow).flexDirection);
-      assertEquals(
-          '0px', getComputedStyle(module.$.feedbackLink).marginInlineStart);
-      const greetingRect = module.$.greeting.getBoundingClientRect();
-      const feedbackRect = module.$.feedbackLink.getBoundingClientRect();
-      assertTrue(feedbackRect.left >= greetingRect.right - 1);
-    }
-
-    for (const width of ['459px', '360px', '312px']) {
-      module.style.width = width;
-      await microtasksFinished();
-      assertEquals(
-          'column', getComputedStyle(module.$.greetingRow).flexDirection);
-      assertEquals(
-          '-6px', getComputedStyle(module.$.feedbackLink).marginInlineStart);
-      const greetingRect = module.$.greeting.getBoundingClientRect();
-      const feedbackRect = module.$.feedbackLink.getBoundingClientRect();
-      assertTrue(feedbackRect.top >= greetingRect.bottom - 1);
-    }
-  });
+        // Placed inline at the end of the footer across widths.
+        for (const width of ['728px', '460px', '360px', '312px']) {
+          module.style.width = width;
+          await microtasksFinished();
+          assertEquals('row', getComputedStyle(module.$.seeMore).flexDirection);
+          const seeMoreLinkRect = module.$.seeMoreLink.getBoundingClientRect();
+          const feedbackRect = module.$.feedbackLink.getBoundingClientRect();
+          assertTrue(feedbackRect.left >= seeMoreLinkRect.right - 1);
+          assertTrue(
+              feedbackRect.right <= module.getBoundingClientRect().right + 1);
+        }
+      });
 
   test(
-      'fits provide feedback link inside 2x1 widget-platform cell',
-      async () => {
+      'fits give feedback link inside 2x1 widget-platform cell', async () => {
         const feedbackUrl =
             'https://docs.google.com/forms/d/e/test-form/viewform';
         loadTimeData.overrideValues({
@@ -2955,7 +2954,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         host.style.display = 'flex';
         host.style.padding = '16px';
         host.style.width = '632px';
-        host.style.height = '276px';
+        host.style.height = '360px';
         host.style.setProperty('--cr-animations-disabled', '1');
         document.body.append(host);
 
@@ -2967,13 +2966,11 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
 
         const moduleRect = module.getBoundingClientRect();
         const taskListScroller = module.$.taskList.$.taskList;
-        const seeMore = module.$.taskList.$.seeMore;
-        const greetingRect = module.$.greeting.getBoundingClientRect();
+        const seeMore = module.$.seeMore;
+        const seeMoreLinkRect = module.$.seeMoreLink.getBoundingClientRect();
         const feedbackRect = module.$.feedbackLink.getBoundingClientRect();
         assertTrue(isVisible(module.$.feedbackLink));
-        assertEquals(
-            '0px', getComputedStyle(module.$.greetingRow).marginInlineStart);
-        assertTrue(feedbackRect.left >= greetingRect.right - 1);
+        assertTrue(feedbackRect.left >= seeMoreLinkRect.right - 1);
         assertTrue(module.scrollHeight <= module.clientHeight + 1);
         assertTrue(
             taskListScroller.scrollHeight <= taskListScroller.clientHeight + 1);
@@ -3051,7 +3048,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
 
         assertFalse(isVisible(module.$.emptyStateCard));
         assertTrue(isVisible(module.$.taskList));
-        assertTrue(isVisible(module.$.taskList.$.seeMore));
+        assertTrue(isVisible(module.$.seeMore));
 
         const items = module.$.taskList.shadowRoot.querySelectorAll(
             'ntp-launchpad-task-item');
@@ -3076,7 +3073,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         // controls.
         await pushTasks([createTask({id: 'real-1'})]);
         assertTrue(isVisible(module.$.taskList));
-        assertTrue(isVisible(module.$.taskList.$.seeMore));
+        assertTrue(isVisible(module.$.seeMore));
         const realItems = module.$.taskList.shadowRoot.querySelectorAll(
             'ntp-launchpad-task-item');
         assertEquals(1, realItems.length);
@@ -3138,9 +3135,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         const event: CrA11yAnnouncerMessagesSentEvent = await announced;
         assertTrue(event.detail.messages.includes('Showing sample to-dos'));
         await microtasksFinished();
-        assertEquals(
-            module.$.taskList.$.seeMoreLink,
-            module.$.taskList.shadowRoot.activeElement);
+        assertEquals(module.$.seeMoreLink, module.shadowRoot.activeElement);
 
         // Reconnecting resets sample mode back to the empty state.
         module.remove();
@@ -3179,14 +3174,14 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         module.$.refreshButton.click();
         await handler.whenCalled('generateTasks');
         await pushMetadata({isGenerating: false});
-        assertEquals(null, module.$.taskList.shadowRoot.activeElement);
+        assertNotEquals(module.$.seeMoreLink, module.shadowRoot.activeElement);
 
         // Disconnecting before `updateComplete` settles does not focus
         // `#seeMoreLink`.
         module.$.showSampleTodosButton.click();
         module.remove();
         await microtasksFinished();
-        assertEquals(null, module.$.taskList.shadowRoot.activeElement);
+        assertNotEquals(module.$.seeMoreLink, module.shadowRoot.activeElement);
       });
 
   test(
@@ -3792,9 +3787,9 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
       await microtasksFinished();
 
       // ShowMoreClicked.
-      module.$.taskList.$.seeMoreLink.addEventListener(
+      module.$.seeMoreLink.addEventListener(
           'click', e => e.preventDefault(), {once : true});
-      module.$.taskList.$.seeMoreLink.click();
+      module.$.seeMoreLink.click();
       await microtasksFinished();
       assertEquals(
           1,
