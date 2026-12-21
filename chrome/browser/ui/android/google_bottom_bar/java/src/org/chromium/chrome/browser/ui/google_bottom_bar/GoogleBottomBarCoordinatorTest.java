@@ -10,7 +10,6 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import static org.chromium.chrome.browser.flags.ChromeFeatureList.sCctGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled;
 import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.IS_CHROME_DEFAULT_SEARCH_ENGINE_GOOGLE;
 import static org.chromium.chrome.browser.ui.google_bottom_bar.BottomBarConfig.ButtonId.CUSTOM;
 import static org.chromium.chrome.browser.ui.google_bottom_bar.BottomBarConfig.ButtonId.PIH_BASIC;
@@ -37,6 +36,7 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.browserservices.intents.CustomButtonParams;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
@@ -130,7 +130,8 @@ public class GoogleBottomBarCoordinatorTest {
     @EnableFeatures(ChromeFeatureList.CCT_GOOGLE_BOTTOM_BAR_VARIANT_LAYOUTS)
     public void
             initDefaultSearchEngine_variantLayoutsEnabled_defaultSearchEngineCheckEnabled_doesNotCheckDefaultSearchEngine() {
-        sCctGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setForTesting(false);
+        ChromeFeatures.CCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setValueForTesting(
+                false);
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(IS_CHROME_DEFAULT_SEARCH_ENGINE_GOOGLE, false);
         when(mTemplateUrlService.isDefaultSearchEngineGoogle()).thenReturn(true);
@@ -150,7 +151,8 @@ public class GoogleBottomBarCoordinatorTest {
     @EnableFeatures(ChromeFeatureList.CCT_GOOGLE_BOTTOM_BAR_VARIANT_LAYOUTS)
     public void
             initDefaultSearchEngine_variantLayoutsEnabled_defaultSearchEngineCheckEnabledAndNotEqualToGoogle_writesFalse() {
-        sCctGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setForTesting(true);
+        ChromeFeatures.CCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setValueForTesting(
+                true);
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(IS_CHROME_DEFAULT_SEARCH_ENGINE_GOOGLE, true);
         when(mTemplateUrlService.isDefaultSearchEngineGoogle()).thenReturn(false);
@@ -168,7 +170,8 @@ public class GoogleBottomBarCoordinatorTest {
     @EnableFeatures(ChromeFeatureList.CCT_GOOGLE_BOTTOM_BAR_VARIANT_LAYOUTS)
     public void
             initDefaultSearchEngine_variantLayoutsEnabled_defaultSearchEngineCheckEnabledAndEqualsToGoogle_writesTrue() {
-        sCctGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setForTesting(true);
+        ChromeFeatures.CCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setValueForTesting(
+                true);
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(IS_CHROME_DEFAULT_SEARCH_ENGINE_GOOGLE, false);
         when(mTemplateUrlService.isDefaultSearchEngineGoogle()).thenReturn(true);
@@ -253,7 +256,8 @@ public class GoogleBottomBarCoordinatorTest {
     @EnableFeatures(ChromeFeatureList.CCT_GOOGLE_BOTTOM_BAR_VARIANT_LAYOUTS)
     public void
             getSupportedCustomButtonParamIds_variantLayoutsEnabledButNotSupported_singleDecker_returnsSetWithAllSupportedCustomParams() {
-        sCctGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setForTesting(true);
+        ChromeFeatures.CCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setValueForTesting(
+                true);
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(IS_CHROME_DEFAULT_SEARCH_ENGINE_GOOGLE, false);
         GoogleBottomBarIntentParams intentParams =
@@ -289,7 +293,8 @@ public class GoogleBottomBarCoordinatorTest {
     @EnableFeatures(ChromeFeatureList.CCT_GOOGLE_BOTTOM_BAR_VARIANT_LAYOUTS)
     public void
             getSupportedCustomButtonParamIds_variantLayoutsEnabledButNotSupported_singleDeckerWithButtonsOnRight_returnsSetWithAllSupportedCustomParams() {
-        sCctGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setForTesting(true);
+        ChromeFeatures.CCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setValueForTesting(
+                true);
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(IS_CHROME_DEFAULT_SEARCH_ENGINE_GOOGLE, false);
         GoogleBottomBarIntentParams intentParams =

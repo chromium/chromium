@@ -95,7 +95,6 @@ import org.chromium.chrome.browser.browserservices.intents.SessionHolder;
 import org.chromium.chrome.browser.customtabs.CustomTabsFeatureUsage.CustomTabsFeature;
 import org.chromium.chrome.browser.firstrun.FirstRunStatus;
 import org.chromium.chrome.browser.flags.ActivityType;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.flags.CustomTabProfileType;
 import org.chromium.chrome.browser.share.ShareUtils;
@@ -1196,12 +1195,12 @@ public class CustomTabIntentDataProvider extends BrowserServicesIntentDataProvid
         int openInBrowserState = getOpenInBrowserButtonState();
 
         if (openInBrowserState == CustomTabsButtonState.BUTTON_STATE_ON
-                && !ChromeFeatureList.sCctOpenInBrowserButtonIfEnabledByEmbedder.isEnabled()) {
+                && !ChromeFeatures.CCTOpenInBrowserButtonIfEnabledByEmbedder.isEnabled()) {
             openInBrowserState = CustomTabsButtonState.BUTTON_STATE_DEFAULT;
         }
 
         if (openInBrowserState == CustomTabsButtonState.BUTTON_STATE_DEFAULT) {
-            if (ChromeFeatureList.sCctOpenInBrowserButtonIfAllowedByEmbedder.isEnabled()
+            if (ChromeFeatures.CCTOpenInBrowserButtonIfAllowedByEmbedder.isEnabled()
                     && mDataHolder.mOpenInBrowserButtonAllowed) {
                 openInBrowserState = CustomTabsButtonState.BUTTON_STATE_ON;
             } else {

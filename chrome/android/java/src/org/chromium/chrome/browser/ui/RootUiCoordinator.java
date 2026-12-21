@@ -1418,7 +1418,7 @@ public class RootUiCoordinator
 
         if (mWindowAndroid.getInsetObserver() != null
                 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-                && ChromeFeatureList.sEdgeToEdgeMonitorConfigurations.isEnabled()) {
+                && ChromeFeatures.EdgeToEdgeMonitorConfigurations.isEnabled()) {
             mEdgeToEdgeControllerCreator =
                     new EdgeToEdgeControllerCreator(
                             new WeakReference<Activity>(mActivity),

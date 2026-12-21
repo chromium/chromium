@@ -309,7 +309,7 @@ public class ChromeBaseAppCompatActivity extends AppCompatActivity
      * EdgeToEdgeController when all conditions are met for the device to draw edge-to-edge.
      */
     public MonotonicObservableSupplier<EdgeToEdgeController> getEdgeToEdgeSupplier() {
-        if (ChromeFeatureList.sEdgeToEdgeMonitorConfigurations.isEnabled()) {
+        if (ChromeFeatures.EdgeToEdgeMonitorConfigurations.isEnabled()) {
             if (mEdgeToEdgeControllerCreator == null) {
                 mEdgeToEdgeControllerCreator =
                         new EdgeToEdgeControllerCreator(

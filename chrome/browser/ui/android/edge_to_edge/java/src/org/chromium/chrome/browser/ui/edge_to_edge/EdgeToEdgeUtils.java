@@ -22,6 +22,7 @@ import org.chromium.blink.mojom.ViewportFit;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.native_page.NativePage;
@@ -494,7 +495,7 @@ public class EdgeToEdgeUtils {
     static void recordConfigurationSwitchScenario(
             Insets originalInsets, Insets newInsets, Insets paddingApplied) {
         // Do not record when configuration change is disabled.
-        if (!ChromeFeatureList.sEdgeToEdgeMonitorConfigurations.isEnabled()) return;
+        if (!ChromeFeatures.EdgeToEdgeMonitorConfigurations.isEnabled()) return;
 
         // Do not record landscape mode. Assuming the configuration change will be triggered
         // mostly with nav bar in portrait mode.

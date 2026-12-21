@@ -5732,7 +5732,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
     }
 
     private void maybeSetAppIdForViewIntent(@Nullable Tab tab, Intent intent) {
-        if (!ChromeFeatureList.sAppSpecificHistoryViewIntent.isEnabled()) return;
+        if (!ChromeFeatures.AppSpecificHistoryViewIntent.isEnabled()) return;
         // The tab object might be null if the tab is not created in current window.
         if (tab == null) return;
 

@@ -675,6 +675,7 @@ const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
     &features::kGlicNativeFreAndroidUseTrainEnterpriseCopy,
     &kAndroidDeviceSignalsDisclaimerClearConsent,
     &kAndroidThemeResourceProviderForceLight,
+    &kCCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled,
     &kFREStringChangesPersonalized,
     &kFREStringChangesSafety,
     &kFREStringChangesSeamlessness,
@@ -695,6 +696,8 @@ const base::FeatureParam<int>* const kIntParamsExposedToJava[] = {
 // go/keep-sorted start
     &features::kGlicNativeFreAndroidSkeletonTimeoutMs,
     &kCCTGoogleBottomBarNoVariantHeightDp,
+    &kCCTGoogleBottomBarVariantLayoutsSingleDeckerHeightDp,
+    &kCCTGoogleBottomBarVariantLayoutsVariantLayout,
     &kClampAutomotiveScalingMaxScalingPercentage,
     &kClankStartupLatencyInjectionAmountMs,
     &kNotificationTrampolineImmediateJobDurationMs,
@@ -1141,6 +1144,13 @@ BASE_FEATURE_PARAM(bool,
                    &kAndroidThemeResourceProvider,
                    "force_light_theme",
                    false);
+// Whether to check that Google is Chrome's default search engine before
+// showing a Google Bottom Bar variant layout.
+BASE_FEATURE_PARAM(bool,
+                   kCCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled,
+                   &kCCTGoogleBottomBarVariantLayouts,
+                   "google_bottom_bar_variant_is_google_default_search_engine_check_enabled",
+                   false);
 BASE_FEATURE_PARAM(bool,
                    kFREStringChangesPersonalized,
                    &kFREStringChanges,
@@ -1197,6 +1207,19 @@ BASE_FEATURE_PARAM(int,
                    &kCCTGoogleBottomBar,
                    "google_bottom_bar_no_variant_height_dp",
                    64);
+// The height of the Google Bottom Bar in DP, when its variant is SINGLE_DECKER.
+BASE_FEATURE_PARAM(int,
+                   kCCTGoogleBottomBarVariantLayoutsSingleDeckerHeightDp,
+                   &kCCTGoogleBottomBarVariantLayouts,
+                   "google_bottom_bar_single_decker_height_dp",
+                   62);
+// The variant layout of the Google Bottom Bar, as a
+// GoogleBottomBarVariantLayoutType. Defaults to DOUBLE_DECKER.
+BASE_FEATURE_PARAM(int,
+                   kCCTGoogleBottomBarVariantLayoutsVariantLayout,
+                   &kCCTGoogleBottomBarVariantLayouts,
+                   "google_bottom_bar_variant_layout",
+                   1);
 BASE_FEATURE_PARAM(int,
                    kClampAutomotiveScalingMaxScalingPercentage,
                    &kClampAutomotiveScaling,

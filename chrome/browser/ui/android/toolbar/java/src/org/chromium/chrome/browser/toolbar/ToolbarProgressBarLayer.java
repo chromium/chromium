@@ -23,6 +23,7 @@ import org.chromium.chrome.browser.browser_controls.TopControlsStacker;
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker.TopControlType;
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker.TopControlVisibility;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider.LayoutStateObserver;
 import org.chromium.chrome.browser.layouts.LayoutType;
@@ -295,7 +296,7 @@ public class ToolbarProgressBarLayer implements TopControlLayer {
 
     private boolean shouldAdjustForTabletTabStripStartupCapture() {
         return ChromeFeatureList.sAndroidTabstripStartupCaptureBugFix.isEnabled()
-                && !ChromeFeatureList.sToolbarSnapshotRefactor.isEnabled()
+                && !ChromeFeatures.ToolbarSnapshotRefactor.isEnabled()
                 && DeviceFormFactor.isNonMultiDisplayContextOnTablet(mToolbarLayout.getContext());
     }
 

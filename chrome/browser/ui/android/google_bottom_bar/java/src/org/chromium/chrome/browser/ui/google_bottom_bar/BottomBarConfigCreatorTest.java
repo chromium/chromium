@@ -13,9 +13,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import static org.chromium.chrome.browser.flags.ChromeFeatureList.sCctGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled;
-import static org.chromium.chrome.browser.flags.ChromeFeatureList.sCctGoogleBottomBarVariantLayoutsSingleDeckerHeightDp;
-import static org.chromium.chrome.browser.flags.ChromeFeatureList.sCctGoogleBottomBarVariantLayoutsVariantLayout;
 import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.IS_CHROME_DEFAULT_SEARCH_ENGINE_GOOGLE;
 import static org.chromium.chrome.browser.ui.google_bottom_bar.BottomBarConfig.ButtonId.ADD_NOTES;
 import static org.chromium.chrome.browser.ui.google_bottom_bar.BottomBarConfig.ButtonId.CUSTOM;
@@ -411,7 +408,8 @@ public class BottomBarConfigCreatorTest {
     @EnableFeatures(ChromeFeatureList.CCT_GOOGLE_BOTTOM_BAR_VARIANT_LAYOUTS)
     public void
             getVariantLayoutType_variantLayoutsEnabled_defaultSearchEngineCheckDisabledAndNotEqualToGoogle_doubleDeckerLayoutSet_showsDoubleDeckerLayout() {
-        sCctGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setForTesting(false);
+        ChromeFeatures.CCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setValueForTesting(
+                false);
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(IS_CHROME_DEFAULT_SEARCH_ENGINE_GOOGLE, false);
         GoogleBottomBarIntentParams params =
@@ -429,7 +427,8 @@ public class BottomBarConfigCreatorTest {
     @EnableFeatures(ChromeFeatureList.CCT_GOOGLE_BOTTOM_BAR_VARIANT_LAYOUTS)
     public void
             getVariantLayoutType_variantLayoutsEnabled_defaultSearchEngineCheckEnabledAndNotEqualToGoogle_doubleDeckerLayoutSet_showsNoVariantLayout() {
-        sCctGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setForTesting(true);
+        ChromeFeatures.CCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setValueForTesting(
+                true);
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(IS_CHROME_DEFAULT_SEARCH_ENGINE_GOOGLE, false);
         GoogleBottomBarIntentParams params =
@@ -467,7 +466,8 @@ public class BottomBarConfigCreatorTest {
                         .addAllEncodedButton(List.of(0, 1, 2, 3))
                         .setVariantLayoutType(VariantLayoutType.CHROME_CONTROLLED)
                         .build();
-        sCctGoogleBottomBarVariantLayoutsVariantLayout.setForTesting(DOUBLE_DECKER);
+        ChromeFeatures.CCTGoogleBottomBarVariantLayoutsVariantLayout.setValueForTesting(
+                DOUBLE_DECKER);
 
         BottomBarConfig bottomBarConfig = mConfigCreator.create(params, List.of());
 
@@ -483,7 +483,8 @@ public class BottomBarConfigCreatorTest {
                         .addAllEncodedButton(List.of(0, 1, 2, 3))
                         .setVariantLayoutType(VariantLayoutType.CHROME_CONTROLLED)
                         .build();
-        sCctGoogleBottomBarVariantLayoutsVariantLayout.setForTesting(SINGLE_DECKER);
+        ChromeFeatures.CCTGoogleBottomBarVariantLayoutsVariantLayout.setValueForTesting(
+                SINGLE_DECKER);
 
         BottomBarConfig bottomBarConfig = mConfigCreator.create(params, List.of());
 
@@ -499,7 +500,7 @@ public class BottomBarConfigCreatorTest {
                         .addAllEncodedButton(List.of(0, 1, 2, 3))
                         .setVariantLayoutType(VariantLayoutType.CHROME_CONTROLLED)
                         .build();
-        sCctGoogleBottomBarVariantLayoutsVariantLayout.setForTesting(
+        ChromeFeatures.CCTGoogleBottomBarVariantLayoutsVariantLayout.setValueForTesting(
                 SINGLE_DECKER_WITH_RIGHT_BUTTONS);
 
         BottomBarConfig bottomBarConfig = mConfigCreator.create(params, List.of());
@@ -516,7 +517,7 @@ public class BottomBarConfigCreatorTest {
                         .addAllEncodedButton(List.of(0, 1, 2, 3))
                         .setVariantLayoutType(VariantLayoutType.DOUBLE_DECKER)
                         .build();
-        sCctGoogleBottomBarVariantLayoutsVariantLayout.setForTesting(NO_VARIANT);
+        ChromeFeatures.CCTGoogleBottomBarVariantLayoutsVariantLayout.setValueForTesting(NO_VARIANT);
 
         BottomBarConfig bottomBarConfig = mConfigCreator.create(params, List.of());
 
@@ -532,7 +533,7 @@ public class BottomBarConfigCreatorTest {
                         .addAllEncodedButton(List.of(0, 1, 2, 3))
                         .setVariantLayoutType(VariantLayoutType.SINGLE_DECKER)
                         .build();
-        sCctGoogleBottomBarVariantLayoutsVariantLayout.setForTesting(NO_VARIANT);
+        ChromeFeatures.CCTGoogleBottomBarVariantLayoutsVariantLayout.setValueForTesting(NO_VARIANT);
 
         BottomBarConfig bottomBarConfig = mConfigCreator.create(params, List.of());
 
@@ -548,7 +549,7 @@ public class BottomBarConfigCreatorTest {
                         .addAllEncodedButton(List.of(0, 1, 2, 3))
                         .setVariantLayoutType(VariantLayoutType.SINGLE_DECKER)
                         .build();
-        sCctGoogleBottomBarVariantLayoutsVariantLayout.setForTesting(NO_VARIANT);
+        ChromeFeatures.CCTGoogleBottomBarVariantLayoutsVariantLayout.setValueForTesting(NO_VARIANT);
 
         BottomBarConfig bottomBarConfig = mConfigCreator.create(params, List.of());
 
@@ -639,16 +640,13 @@ public class BottomBarConfigCreatorTest {
 
         BottomBarConfig bottomBarConfig = mConfigCreator.create(params, List.of());
 
-        assertEquals(
-                ChromeFeatureList.sCctGoogleBottomBarVariantLayoutsSingleDeckerHeightDp
-                        .getDefaultValue(),
-                bottomBarConfig.getHeightDp());
+        assertEquals(62, bottomBarConfig.getHeightDp());
     }
 
     @Test
     @EnableFeatures(ChromeFeatureList.CCT_GOOGLE_BOTTOM_BAR_VARIANT_LAYOUTS)
     public void create_singleDecker_heightSpecifiedByFinch_hasFinchHeight() {
-        sCctGoogleBottomBarVariantLayoutsSingleDeckerHeightDp.setForTesting(123);
+        ChromeFeatures.CCTGoogleBottomBarVariantLayoutsSingleDeckerHeightDp.setValueForTesting(123);
         GoogleBottomBarIntentParams params =
                 GoogleBottomBarIntentParams.newBuilder()
                         .setVariantLayoutType(VariantLayoutType.SINGLE_DECKER)
@@ -676,7 +674,7 @@ public class BottomBarConfigCreatorTest {
     @Test
     @EnableFeatures(ChromeFeatureList.CCT_GOOGLE_BOTTOM_BAR_VARIANT_LAYOUTS)
     public void create_singleDecker_heightSpecifiedByFinchAndIntent_hasIntentHeight() {
-        sCctGoogleBottomBarVariantLayoutsSingleDeckerHeightDp.setForTesting(123);
+        ChromeFeatures.CCTGoogleBottomBarVariantLayoutsSingleDeckerHeightDp.setValueForTesting(123);
         GoogleBottomBarIntentParams params =
                 GoogleBottomBarIntentParams.newBuilder()
                         .setVariantLayoutType(VariantLayoutType.SINGLE_DECKER)
@@ -707,7 +705,8 @@ public class BottomBarConfigCreatorTest {
     @Test
     @DisableFeatures(ChromeFeatureList.CCT_GOOGLE_BOTTOM_BAR_VARIANT_LAYOUTS)
     public void initDefaultSearchEngine_variantLayoutsDisabled_doesNotCheckDefaultSearchEngine() {
-        sCctGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setForTesting(false);
+        ChromeFeatures.CCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setValueForTesting(
+                false);
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(IS_CHROME_DEFAULT_SEARCH_ENGINE_GOOGLE, false);
         when(mTemplateUrlService.isDefaultSearchEngineGoogle()).thenReturn(true);
@@ -727,7 +726,8 @@ public class BottomBarConfigCreatorTest {
     @EnableFeatures(ChromeFeatureList.CCT_GOOGLE_BOTTOM_BAR_VARIANT_LAYOUTS)
     public void
             initDefaultSearchEngine_variantLayoutsEnabled_defaultSearchEngineCheckEnabled_doesNotCheckDefaultSearchEngine() {
-        sCctGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setForTesting(false);
+        ChromeFeatures.CCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setValueForTesting(
+                false);
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(IS_CHROME_DEFAULT_SEARCH_ENGINE_GOOGLE, false);
         when(mTemplateUrlService.isDefaultSearchEngineGoogle()).thenReturn(true);
@@ -747,7 +747,8 @@ public class BottomBarConfigCreatorTest {
     @EnableFeatures(ChromeFeatureList.CCT_GOOGLE_BOTTOM_BAR_VARIANT_LAYOUTS)
     public void
             initDefaultSearchEngine_variantLayoutsEnabled_defaultSearchEngineCheckEnabledAndNotEqualToGoogle_writesFalse() {
-        sCctGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setForTesting(true);
+        ChromeFeatures.CCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setValueForTesting(
+                true);
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(IS_CHROME_DEFAULT_SEARCH_ENGINE_GOOGLE, true);
         when(mTemplateUrlService.isDefaultSearchEngineGoogle()).thenReturn(false);
@@ -765,7 +766,8 @@ public class BottomBarConfigCreatorTest {
     @EnableFeatures(ChromeFeatureList.CCT_GOOGLE_BOTTOM_BAR_VARIANT_LAYOUTS)
     public void
             initDefaultSearchEngine_variantLayoutsEnabled_defaultSearchEngineCheckEnabledAndEqualsToGoogle_writesTrue() {
-        sCctGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setForTesting(true);
+        ChromeFeatures.CCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setValueForTesting(
+                true);
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(IS_CHROME_DEFAULT_SEARCH_ENGINE_GOOGLE, false);
         when(mTemplateUrlService.isDefaultSearchEngineGoogle()).thenReturn(true);
@@ -850,7 +852,8 @@ public class BottomBarConfigCreatorTest {
     @EnableFeatures(ChromeFeatureList.CCT_GOOGLE_BOTTOM_BAR_VARIANT_LAYOUTS)
     public void
             getSupportedCustomButtonParamIds_variantLayoutsEnabledButNotSupported_singleDecker_returnsSetWithAllSupportedCustomParams() {
-        sCctGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setForTesting(true);
+        ChromeFeatures.CCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setValueForTesting(
+                true);
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(IS_CHROME_DEFAULT_SEARCH_ENGINE_GOOGLE, false);
         GoogleBottomBarIntentParams intentParams =
@@ -886,7 +889,8 @@ public class BottomBarConfigCreatorTest {
     @EnableFeatures(ChromeFeatureList.CCT_GOOGLE_BOTTOM_BAR_VARIANT_LAYOUTS)
     public void
             getSupportedCustomButtonParamIds_variantLayoutsEnabledButNotSupported_singleDeckerWithButtonsOnRight_returnsSetWithAllSupportedCustomParams() {
-        sCctGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setForTesting(true);
+        ChromeFeatures.CCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.setValueForTesting(
+                true);
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(IS_CHROME_DEFAULT_SEARCH_ENGINE_GOOGLE, false);
         GoogleBottomBarIntentParams intentParams =
@@ -940,10 +944,7 @@ public class BottomBarConfigCreatorTest {
             }
             case SINGLE_DECKER -> {
                 assertEquals(0, config.getButtonList().size());
-                assertEquals(
-                        ChromeFeatureList.sCctGoogleBottomBarVariantLayoutsSingleDeckerHeightDp
-                                .getDefaultValue(),
-                        config.getHeightDp());
+                assertEquals(62, config.getHeightDp());
             }
             default ->
                     throw new IllegalArgumentException(

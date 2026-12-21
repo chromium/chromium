@@ -35,6 +35,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.fullscreen.FullscreenOptions;
 import org.chromium.chrome.browser.layouts.LayoutManager;
@@ -1354,7 +1355,7 @@ public class EdgeToEdgeControllerImpl
     }
 
     private static boolean shouldMonitorConfigurationChanges() {
-        return ChromeFeatureList.sEdgeToEdgeMonitorConfigurations.isEnabled();
+        return ChromeFeatures.EdgeToEdgeMonitorConfigurations.isEnabled();
     }
 
     TabObserver getTabObserverForTesting() {

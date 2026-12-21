@@ -27,7 +27,7 @@ import org.chromium.base.ResettersForTesting;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.notifications.NotificationUmaTracker;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
@@ -134,7 +134,7 @@ public class DownloadNotificationService {
     @VisibleForTesting
     DownloadNotificationService() {
         mNotificationManager =
-                ChromeFeatureList.sAsyncNotificationManagerForDownload.isEnabled()
+                ChromeFeatures.AsyncNotificationManagerForDownload.isEnabled()
                         ? BaseNotificationManagerProxyFactory.create()
                         : NotificationManagerProxyImpl.getInstance();
         mDownloadSharedPreferenceHelper = DownloadSharedPreferenceHelper.getInstance();

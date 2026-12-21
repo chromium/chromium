@@ -55,6 +55,7 @@ import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.browser.browser_controls.BrowserStateBrowserControlsVisibilityDelegate;
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider;
 import org.chromium.chrome.browser.layouts.LayoutType;
@@ -497,7 +498,7 @@ public class ToolbarControlContainer extends OptimizedFrameLayout
         // mToolbarContainer (which is also offset by getVerticalTabsTopMargin()), neither should
         // include getVerticalTabsTopMargin() in its own topMargin.
         int toolbarViewTopMargin =
-                ChromeFeatureList.sToolbarSnapshotRefactor.isEnabled() ? 0 : tabStripHeight;
+                ChromeFeatures.ToolbarSnapshotRefactor.isEnabled() ? 0 : tabStripHeight;
         mutateToolbarLayoutParams().topMargin = toolbarViewTopMargin;
 
         int toolbarAndTabStripHeight = tabStripHeight + getToolbarHeight();
@@ -533,7 +534,7 @@ public class ToolbarControlContainer extends OptimizedFrameLayout
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        if (ChromeFeatureList.sToolbarSnapshotRefactor.isEnabled() && mToolbarHairline != null) {
+        if (ChromeFeatures.ToolbarSnapshotRefactor.isEnabled() && mToolbarHairline != null) {
             // Set the hairline's top margin to toolbar view when anchored to the bottom of the
             // top toolbar to avoid the hairline's top margin from becoming too big (e.g. toolbar
             // height + tab strip height). When the toolbar is bottom-anchored, the hairline is
@@ -1541,7 +1542,7 @@ public class ToolbarControlContainer extends OptimizedFrameLayout
      */
     private void updateToolbarContainerTopMargin() {
         int tabStripHeight =
-                ChromeFeatureList.sToolbarSnapshotRefactor.isEnabled() && mToolbar != null
+                ChromeFeatures.ToolbarSnapshotRefactor.isEnabled() && mToolbar != null
                         ? mToolbar.getTabStripHeight()
                         : 0;
         var containerParams = (MarginLayoutParams) mToolbarContainer.getLayoutParams();

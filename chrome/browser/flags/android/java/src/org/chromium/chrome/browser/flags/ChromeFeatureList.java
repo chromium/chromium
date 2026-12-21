@@ -1037,8 +1037,6 @@ public abstract class ChromeFeatureList {
             newCachedFlag(ANDROID_WINDOW_MANAGEMENT_WEB_API, true);
     public static final CachedFlag sAndroidXrImmersivePlayer =
             newCachedFlag(ANDROID_XR_IMMERSIVE_PLAYER, false);
-    public static final CachedFlag sAppSpecificHistoryViewIntent =
-            newCachedFlag(APP_SPECIFIC_HISTORY_VIEW_INTENT, true);
     public static final CachedFlag sArchivedTabsTeardown =
             newCachedFlag(ARCHIVED_TABS_TEARDOWN, /* defaultValue= */ false);
     public static final CachedFlag sAsyncFirstFrameDrawn =
@@ -1048,8 +1046,6 @@ public abstract class ChromeFeatureList {
                     /* defaultValueInTests= */ true);
     public static final CachedFlag sAsyncNotificationManager =
             newCachedFlag(ASYNC_NOTIFICATION_MANAGER, false, true);
-    public static final CachedFlag sAsyncNotificationManagerForDownload =
-            newCachedFlag(ASYNC_NOTIFICATION_MANAGER_FOR_DOWNLOAD, true);
     public static final CachedFlag sAutomotiveBackButtonBarStreamline =
             newCachedFlag(AUTOMOTIVE_BACK_BUTTON_BAR_STREAMLINE, /* defaultValue= */ true);
     public static final CachedFlag sAvoidRecreateOnTouchscreenOrColorModeChange =
@@ -1096,8 +1092,6 @@ public abstract class ChromeFeatureList {
                     CCT_EARLY_INIT_POWER_MANAGER,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sCctGoogleBottomBarVariantLayouts =
-            newCachedFlag(CCT_GOOGLE_BOTTOM_BAR_VARIANT_LAYOUTS, false);
     public static final CachedFlag sCctNavigationInfoScreenshot =
             newCachedFlag(CCT_NAVIGATION_INFO_SCREENSHOT, false);
     public static final CachedFlag sCctNavigationalPrefetch =
@@ -1105,16 +1099,10 @@ public abstract class ChromeFeatureList {
                     CCT_NAVIGATIONAL_PREFETCH,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sCctOpenInBrowserButtonIfAllowedByEmbedder =
-            newCachedFlag(CCT_OPEN_IN_BROWSER_BUTTON_IF_ALLOWED_BY_EMBEDDER, false);
-    public static final CachedFlag sCctOpenInBrowserButtonIfEnabledByEmbedder =
-            newCachedFlag(CCT_OPEN_IN_BROWSER_BUTTON_IF_ENABLED_BY_EMBEDDER, true);
     public static final CachedFlag sCctPageContentRequestAllowed =
             newCachedFlag(CCT_PAGE_CONTENT_REQUEST_ALLOWED, true);
     public static final CachedFlag sCctPageContentRequestEnabled =
             newCachedFlag(CCT_PAGE_CONTENT_REQUEST_ENABLED, false);
-    public static final CachedFlag sCctRealtimeEngagementEventsInBackground =
-            newCachedFlag(CCT_REALTIME_ENGAGEMENT_EVENTS_IN_BACKGROUND, true);
     public static final CachedFlag sCctResetTimeoutAllowed =
             newCachedFlag(CCT_RESET_TIMEOUT_ALLOWED, true);
     public static final CachedFlag sCctResetTimeoutSkipConfigurationChanges =
@@ -1187,8 +1175,6 @@ public abstract class ChromeFeatureList {
             newCachedFlag(EDGE_TO_EDGE_EVERYWHERE_FULL_ROLLOUT, /* defaultValue= */ true);
     public static final CachedFlag sEdgeToEdgeExtraLogs =
             newCachedFlag(EDGE_TO_EDGE_EXTRA_LOGS, /* defaultValue= */ false);
-    public static final CachedFlag sEdgeToEdgeMonitorConfigurations =
-            newCachedFlag(EDGE_TO_EDGE_MONITOR_CONFIGURATIONS, /* defaultValue= */ true);
     public static final CachedFlag sEdgeToEdgeTablet =
             newCachedFlag(EDGE_TO_EDGE_TABLET, /* defaultValue= */ true);
     public static final CachedFlag sEdgeToEdgeTopInset =
@@ -1393,26 +1379,14 @@ public abstract class ChromeFeatureList {
                     TOOLBAR_CAPTURE_FIX_FOR_SPAS,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sToolbarPhoneAnimationRefactor =
-            newCachedFlag(
-                    TOOLBAR_PHONE_ANIMATION_REFACTOR,
-                    /* defaultValue= */ false,
-                    /* defaultValueInTests= */ false);
     public static final CachedFlag sToolbarProgressBarRefactor =
             newCachedFlag(
                     TOOLBAR_PROGRESS_BAR_REFACTOR,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ false);
-    public static final CachedFlag sToolbarSnapshotRefactor =
-            newCachedFlag(
-                    TOOLBAR_SNAPSHOT_REFACTOR,
-                    /* defaultValue= */ false,
-                    /* defaultValueInTests= */ true);
     public static final CachedFlag sTtc = newCachedFlag(TTC, false);
     public static final CachedFlag sUseAppTaskForCustomTabActivation =
             newCachedFlag(USE_APP_TASK_FOR_CUSTOM_TAB_ACTIVATION, /* defaultValue= */ true);
-    public static final CachedFlag sUseChimeAndroidSdk =
-            newCachedFlag(USE_CHIME_ANDROID_SDK, false);
     public static final CachedFlag sUseWebUiBookmarksAndroid =
             newCachedFlag(USE_WEB_UI_BOOKMARKS_ANDROID, /* defaultValue= */ false);
     public static final CachedFlag sUseWebUiNtp3PDSE =
@@ -1472,7 +1446,6 @@ public abstract class ChromeFeatureList {
                     sAndroidVerticalTabs,
                     sAndroidWindowManagementWebApi,
                     sAndroidXrImmersivePlayer,
-                    sAppSpecificHistoryViewIntent,
                     sArchivedTabsTeardown,
                     sAsyncFirstFrameDrawn,
                     sAsyncNotificationManager,
@@ -1492,14 +1465,10 @@ public abstract class ChromeFeatureList {
                     sCctCloseLogging,
                     sCctDestroyTabWhenModelIsEmpty,
                     sCctEarlyInitPowerManager,
-                    sCctGoogleBottomBarVariantLayouts,
                     sCctNavigationInfoScreenshot,
                     sCctNavigationalPrefetch,
-                    sCctOpenInBrowserButtonIfAllowedByEmbedder,
-                    sCctOpenInBrowserButtonIfEnabledByEmbedder,
                     sCctPageContentRequestAllowed,
                     sCctPageContentRequestEnabled,
-                    sCctRealtimeEngagementEventsInBackground,
                     sCctResetTimeoutAllowed,
                     sCctResetTimeoutSkipConfigurationChanges,
                     sCctTabResumption,
@@ -1532,7 +1501,6 @@ public abstract class ChromeFeatureList {
                     sEdgeToEdgeAutomotive,
                     sEdgeToEdgeEverywhereFullRollout,
                     sEdgeToEdgeExtraLogs,
-                    sEdgeToEdgeMonitorConfigurations,
                     sEdgeToEdgeTablet,
                     sEdgeToEdgeTopInset,
                     sEdgeToEdgeTopPageColorSampling,
@@ -1592,12 +1560,9 @@ public abstract class ChromeFeatureList {
                     sTabbedCctIfEnabledByEmbedder,
                     sThreeDotMenuBackButton,
                     sToolbarCaptureFixForSPAs,
-                    sToolbarPhoneAnimationRefactor,
                     sToolbarProgressBarRefactor,
-                    sToolbarSnapshotRefactor,
                     sTtc,
                     sUseAppTaskForCustomTabActivation,
-                    sUseChimeAndroidSdk,
                     sUseWebUiBookmarksAndroid,
                     sUseWebUiNtp3PDSE,
                     sUseWebUiNtpAndroid,
@@ -1607,8 +1572,7 @@ public abstract class ChromeFeatureList {
                     // keep-sorted end
                     );
 
-    public static final List<CachedFlag> sFlagsCachedInMinimalBrowser =
-            List.of(sAsyncNotificationManagerForDownload);
+    public static final List<CachedFlag> sFlagsCachedInMinimalBrowser = List.of();
 
     public static final List<CachedFlag> sTestCachedFlags =
             List.of(sTestDefaultDisabled, sTestDefaultEnabled);
@@ -2028,38 +1992,6 @@ public abstract class ChromeFeatureList {
                     /* defaultValue= */ true);
 
     /**
-     * A cached parameter used for specifying the height of the Google Bottom Bar in DP, when its
-     * variant is SINGLE_DECKER.
-     */
-    public static final IntCachedFeatureParam
-            sCctGoogleBottomBarVariantLayoutsSingleDeckerHeightDp =
-                    newIntCachedFeatureParam(
-                            CCT_GOOGLE_BOTTOM_BAR_VARIANT_LAYOUTS,
-                            "google_bottom_bar_single_decker_height_dp",
-                            62);
-
-    /**
-     * A cached parameter representing the Google Bottom Bar layout variants value based on
-     * experiment configuration.
-     */
-    public static final IntCachedFeatureParam sCctGoogleBottomBarVariantLayoutsVariantLayout =
-            newIntCachedFeatureParam(
-                    CCT_GOOGLE_BOTTOM_BAR_VARIANT_LAYOUTS,
-                    "google_bottom_bar_variant_layout",
-                    1 /* GoogleBottomBarVariantLayoutType.DOUBLE_DECKER */);
-
-    /**
-     * A cached boolean parameter to decide whether to check if Google is Chrome's default search
-     * engine.
-     */
-    public static final BooleanCachedFeatureParam
-            sCctGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled =
-                    newBooleanCachedFeatureParam(
-                            CCT_GOOGLE_BOTTOM_BAR_VARIANT_LAYOUTS,
-                            "google_bottom_bar_variant_is_google_default_search_engine_check_enabled",
-                            false);
-
-    /**
      * A cached parameter representing the timeout minutes for CustomTabs. If set to a positive
      * value, this value will be used as the timeout minutes instead of the embedder value. Used for
      * override/testing purposes.
@@ -2210,10 +2142,6 @@ public abstract class ChromeFeatureList {
             newBooleanCachedFeatureParam(
                     TABBED_CCT_IF_ENABLED_BY_EMBEDDER, "show_expiry_banner", false);
 
-    /** Always register to push notification service. */
-    public static final BooleanCachedFeatureParam sUseChimeAndroidSdkAlwaysRegister =
-            newBooleanCachedFeatureParam(USE_CHIME_ANDROID_SDK, "always_register", false);
-
     public static final IntCachedFeatureParam sAndroidTipsNotificationsV2CooldownDays =
             newIntCachedFeatureParam(
                     ANDROID_TIPS_NOTIFICATIONS_V2, "tips_opt_in_promo_cooldown_days", 7);
@@ -2270,9 +2198,6 @@ public abstract class ChromeFeatureList {
                     sBackgroundThreadPoolFieldTrialConfig,
                     sBrowserControlsLockoutFullscreenLoadDelayMs,
                     sBrowserControlsLockoutMinimumShowDurationMs,
-                    sCctGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled,
-                    sCctGoogleBottomBarVariantLayoutsSingleDeckerHeightDp,
-                    sCctGoogleBottomBarVariantLayoutsVariantLayout,
                     sCctMinimizedEnabledByDefaultManufacturerExcludeList,
                     sCctResetMinimumTimeoutMinutesAllowed,
                     sCctResetTimeoutMinutesOverride,
@@ -2310,7 +2235,6 @@ public abstract class ChromeFeatureList {
                     sTabbedCctShowExpiryBanner,
                     sTipsSelfServiceAlwaysShowOptInPromo,
                     sTipsSelfServiceResetFeatureTipShown,
-                    sUseChimeAndroidSdkAlwaysRegister,
                     sWebAppShortEdgesCutoutModeStandalone,
                     sWebAppShortEdgesCutoutModeTwa
                     // keep-sorted end

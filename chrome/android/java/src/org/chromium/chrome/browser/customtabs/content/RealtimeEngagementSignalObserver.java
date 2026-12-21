@@ -28,7 +28,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.customtabs.CustomTabsConnection;
 import org.chromium.chrome.browser.customtabs.content.TabObserverRegistrar.CustomTabTabObserver;
 import org.chromium.chrome.browser.customtabs.features.TabInteractionRecorder;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManagerImpl;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabHidingType;
@@ -358,7 +358,7 @@ class RealtimeEngagementSignalObserver extends CustomTabTabObserver {
         try {
             long currentTimeInNanos = SystemClock.elapsedRealtimeNanos();
 
-            if (ChromeFeatureList.sCctRealtimeEngagementEventsInBackground.isEnabled()) {
+            if (ChromeFeatures.CCTRealtimeEngagementEventsInBackground.isEnabled()) {
                 new BackgroundOnlyAsyncTask<@Nullable Void>() {
                     @Override
                     protected @Nullable Void doInBackground() {
@@ -385,7 +385,7 @@ class RealtimeEngagementSignalObserver extends CustomTabTabObserver {
         if (mScrollState == null || mScrollState.isSignalsPaused()) return;
         try {
             long currentTimeInNanos = SystemClock.elapsedRealtimeNanos();
-            if (ChromeFeatureList.sCctRealtimeEngagementEventsInBackground.isEnabled()) {
+            if (ChromeFeatures.CCTRealtimeEngagementEventsInBackground.isEnabled()) {
                 new BackgroundOnlyAsyncTask<@Nullable Void>() {
                     @Override
                     protected @Nullable Void doInBackground() {
@@ -417,7 +417,7 @@ class RealtimeEngagementSignalObserver extends CustomTabTabObserver {
 
         try {
             long currentTimeInNanos = SystemClock.elapsedRealtimeNanos();
-            if (ChromeFeatureList.sCctRealtimeEngagementEventsInBackground.isEnabled()) {
+            if (ChromeFeatures.CCTRealtimeEngagementEventsInBackground.isEnabled()) {
                 new BackgroundOnlyAsyncTask<@Nullable Void>() {
                     @Override
                     protected @Nullable Void doInBackground() {

@@ -410,7 +410,11 @@ BASE_DECLARE_FEATURE_PARAM(bool, kMostVisitedTilesReselectLaxSchemeHost);
 BASE_DECLARE_FEATURE_PARAM(bool, kNtpAuroraChangeButtonColor);
 BASE_DECLARE_FEATURE_PARAM(bool, kTouchToSearchCalloutIph);
 BASE_DECLARE_FEATURE_PARAM(bool, kXplatSyncedSetupThemesObservationOnly);
+BASE_DECLARE_FEATURE_PARAM(
+    bool,
+    kCCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled);
 BASE_DECLARE_FEATURE_PARAM(int, kCCTGoogleBottomBarNoVariantHeightDp);
+BASE_DECLARE_FEATURE_PARAM(int, kCCTGoogleBottomBarVariantLayoutsVariantLayout);
 BASE_DECLARE_FEATURE_PARAM(int, kClampAutomotiveScalingMaxScalingPercentage);
 BASE_DECLARE_FEATURE_PARAM(int, kClankStartupLatencyInjectionAmountMs);
 BASE_DECLARE_FEATURE_PARAM(int, kNotificationTrampolineImmediateJobDurationMs);
@@ -420,6 +424,9 @@ BASE_DECLARE_FEATURE_PARAM(int, kNtpAuroraPaddingStyle);
 BASE_DECLARE_FEATURE_PARAM(int, kNtpAuroraV2ActionChips);
 BASE_DECLARE_FEATURE_PARAM(int, kNtpAuroraV2LayoutType);
 BASE_DECLARE_FEATURE_PARAM(int, kStartSurfaceReturnTimeTabletSecs);
+BASE_DECLARE_FEATURE_PARAM(
+    int,
+    kCCTGoogleBottomBarVariantLayoutsSingleDeckerHeightDp);
 BASE_DECLARE_FEATURE_PARAM(int,
                            kNotificationTrampolineTimeoutPriorNativeInitMs);
 BASE_DECLARE_FEATURE_PARAM(

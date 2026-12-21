@@ -64,6 +64,7 @@ import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider.ControlsPosition;
 import org.chromium.chrome.browser.device.DeviceClassManager;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.layouts.toolbar.ToolbarWidthConsumer;
 import org.chromium.chrome.browser.lens.LensController;
@@ -873,7 +874,7 @@ public class LocationBarMediator
                 onUrlFocusedFromNtpScrollChanged();
             }
 
-            if (!ChromeFeatureList.sToolbarPhoneAnimationRefactor.isEnabled()) {
+            if (!ChromeFeatures.ToolbarPhoneAnimationRefactor.isEnabled()) {
                 if (fraction > 0f) {
                     setUrlActionContainerVisibility(true);
                 } else if (fraction == 0f && !mIsUrlFocusChangeInProgress) {

@@ -18,7 +18,6 @@ import org.chromium.base.Log;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.browserservices.intents.CustomButtonParams;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -329,8 +328,7 @@ public class BottomBarConfigCreator {
             case SINGLE_DECKER ->
                     intentParams.getSingleDeckerHeightDp() > 0
                             ? intentParams.getSingleDeckerHeightDp()
-                            : ChromeFeatureList
-                                    .sCctGoogleBottomBarVariantLayoutsSingleDeckerHeightDp
+                            : ChromeFeatures.CCTGoogleBottomBarVariantLayoutsSingleDeckerHeightDp
                                     .getValue();
             case SINGLE_DECKER_WITH_RIGHT_BUTTONS -> SINGLE_DECKER_WITH_RIGHT_BUTTONS_HEIGHT_DP;
             default ->
@@ -358,8 +356,7 @@ public class BottomBarConfigCreator {
 
     private static @GoogleBottomBarVariantLayoutType int
             convertFinchParamToGoogleBottomBarVariantLayoutType() {
-        int finchParam =
-                ChromeFeatureList.sCctGoogleBottomBarVariantLayoutsVariantLayout.getValue();
+        int finchParam = ChromeFeatures.CCTGoogleBottomBarVariantLayoutsVariantLayout.getValue();
         return switch (finchParam) {
             case SINGLE_DECKER -> SINGLE_DECKER;
             case SINGLE_DECKER_WITH_RIGHT_BUTTONS -> SINGLE_DECKER_WITH_RIGHT_BUTTONS;
@@ -547,7 +544,7 @@ public class BottomBarConfigCreator {
     }
 
     private static boolean isGoogleBottomBarVariantLayoutsEnabledInFinch() {
-        return ChromeFeatureList.sCctGoogleBottomBarVariantLayouts.isEnabled();
+        return ChromeFeatures.CCTGoogleBottomBarVariantLayouts.isEnabled();
     }
 
     private static boolean isGoogleBottomBarVariantLayoutsEnabled(
@@ -559,7 +556,7 @@ public class BottomBarConfigCreator {
     }
 
     private static boolean shouldPerformIsGoogleDefaultSearchEngineCheck() {
-        return ChromeFeatureList.sCctGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.getValue();
+        return ChromeFeatures.CCTGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled.getValue();
     }
 
     private static boolean isGoogleBottomBarVariantLayoutsSupported() {

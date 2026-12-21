@@ -47,6 +47,7 @@ import org.chromium.chrome.browser.download.DownloadFeatures;
 import org.chromium.chrome.browser.download.DownloadToolbarButtonState;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.layouts.LayoutManager;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider;
@@ -482,7 +483,7 @@ public class TopToolbarCoordinator implements Toolbar, TopControlLayer {
         mTopControlsStacker.addControl(this);
         mTopControlsStacker.requestLayerUpdatePost(false);
 
-        if (ChromeFeatureList.sToolbarSnapshotRefactor.isEnabled()) {
+        if (ChromeFeatures.ToolbarSnapshotRefactor.isEnabled()) {
             // Remove the top margin directly from the toolbar.
             mControlContainer.mutateToolbarLayoutParams().topMargin = 0;
         }
@@ -1200,7 +1201,7 @@ public class TopToolbarCoordinator implements Toolbar, TopControlLayer {
         // Skip the layout params in non-resting position to avoid trigger layout during browser
         // controls reposition.
         if (reachRestingPosition) {
-            if (ChromeFeatureList.sToolbarSnapshotRefactor.isEnabled()) {
+            if (ChromeFeatures.ToolbarSnapshotRefactor.isEnabled()) {
                 mControlContainer.mutateToolbarLayoutParams().topMargin = 0;
             } else {
                 mControlContainer.mutateToolbarLayoutParams().topMargin = getTabStripHeight();
@@ -1243,7 +1244,7 @@ public class TopToolbarCoordinator implements Toolbar, TopControlLayer {
 
         int tabStripHeight = getTabStripHeight();
         if (ChromeFeatureList.sAndroidTabstripStartupCaptureBugFix.isEnabled()
-                && !ChromeFeatureList.sToolbarSnapshotRefactor.isEnabled()
+                && !ChromeFeatures.ToolbarSnapshotRefactor.isEnabled()
                 && captureHeight == 0
                 && DeviceFormFactor.isNonMultiDisplayContextOnTablet(mToolbarLayout.getContext())) {
             // TODO(peilinwang): This is a temporary fix for https://crbug.com/504438014. The
