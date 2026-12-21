@@ -1947,7 +1947,7 @@ public class SelectionPopupControllerTest {
                         false,
                         "test",
                         mController.getSelectionActionMenuDelegate());
-        SelectActionMenuHelper.addTextProcessingItems(pendingMenu, mContext, true);
+        SelectActionMenuHelper.addTextProcessingItems(pendingMenu, true);
         pendingMenu.getMenuAsActionMode(menu);
     }
 }

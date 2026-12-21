@@ -174,7 +174,7 @@ public class SelectionTestUtils {
                         selectedText,
                         delegate);
         SelectActionMenuHelper.populateMenuItems(
-                createCapabilitiesDelegate(capabilities), menu, context, null, true);
+                createCapabilitiesDelegate(capabilities), menu, null, true);
         return menu.getMenuItemsForTesting();
     }
 

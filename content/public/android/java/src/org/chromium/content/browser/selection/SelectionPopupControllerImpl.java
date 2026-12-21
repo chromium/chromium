@@ -2097,11 +2097,7 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
                         getSelectedText(),
                         mSelectionActionMenuDelegate);
         SelectActionMenuHelper.populateMenuItems(
-                this,
-                pendingMenu,
-                mContext,
-                result,
-                isSelectActionModeAllowed(MENU_ITEM_PROCESS_TEXT));
+                this, pendingMenu, result, isSelectActionModeAllowed(MENU_ITEM_PROCESS_TEXT));
         return pendingMenu;
     }
 

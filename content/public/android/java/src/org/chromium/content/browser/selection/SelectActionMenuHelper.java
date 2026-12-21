@@ -20,7 +20,6 @@ import androidx.annotation.IntDef;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.content.ContextCompat;
 
-import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
 import org.chromium.base.PackageManagerUtils;
 import org.chromium.base.SelectionActionMenuClientWrapper.DefaultItem;
@@ -96,25 +95,24 @@ public class SelectActionMenuHelper {
      *
      * @param delegate a delegate used to determine which default actions can be taken.
      * @param menu the pending menu used to build the context menu. Items should be added via add().
-     * @param context the context used by the menu.
      * @param classificationResult the text classification result.
      * @param isTextProcessingAllowed whether to show text processing items in this menu.
      */
     public static void populateMenuItems(
             TextSelectionCapabilitiesDelegate delegate,
             PendingSelectionMenu menu,
-            Context context,
             @Nullable Result classificationResult,
             boolean isTextProcessingAllowed) {
         // Add the groups in order. We sort the items on order when we create the menu and the sort
         // is stable so this ensures that the primary assist item will always appear first even if
         // another item has order 0.
         SelectionMenuItem primaryAssistItem =
-                getPrimaryAssistItem(context, menu.getSelectedText(), classificationResult);
+                getPrimaryAssistItem(
+                        menu.getContext(), menu.getSelectedText(), classificationResult);
         if (primaryAssistItem != null) menu.addMenuItem(primaryAssistItem);
-        addDefaultItems(menu, context, delegate);
+        addDefaultItems(menu, delegate);
         addSecondaryAssistItems(menu, classificationResult);
-        addTextProcessingItems(menu, context, isTextProcessingAllowed);
+        addTextProcessingItems(menu, isTextProcessingAllowed);
         menu.addAll(
                 menu.getDelegate()
                         .getAdditionalMenuItems(
@@ -148,9 +146,7 @@ public class SelectActionMenuHelper {
 
     @VisibleForTesting
     static void addDefaultItems(
-            PendingSelectionMenu menu,
-            @Nullable Context context,
-            TextSelectionCapabilitiesDelegate delegate) {
+            PendingSelectionMenu menu, TextSelectionCapabilitiesDelegate delegate) {
         @DefaultItem int[] itemOrder = menu.getDelegate().getDefaultMenuItemOrder(menu.getType());
         for (int pos = 0; pos < itemOrder.length; pos++) {
             @DefaultItem int item = itemOrder[pos];
@@ -160,10 +156,11 @@ public class SelectActionMenuHelper {
                 case DefaultItem.PASTE -> menu.maybeAddMenuItem(paste(pos, delegate.canPaste()));
                 case DefaultItem.PASTE_AS_PLAIN_TEXT ->
                         menu.maybeAddMenuItem(
-                                pasteAsPlainText(context, pos, delegate.canPasteAsPlainText()));
+                                pasteAsPlainText(
+                                        menu.getContext(), pos, delegate.canPasteAsPlainText()));
                 case DefaultItem.SHARE ->
                         menu.maybeAddMenuItem(
-                                share(context, pos, delegate.canShare(menu.getType())));
+                                share(menu.getContext(), pos, delegate.canShare(menu.getType())));
                 case DefaultItem.SELECT_ALL ->
                         menu.maybeAddMenuItem(
                                 selectAll(pos, delegate.canSelectAll(menu.getType())));
@@ -220,7 +217,7 @@ public class SelectActionMenuHelper {
 
     @VisibleForTesting
     /* package */ static void addTextProcessingItems(
-            PendingSelectionMenu menu, Context context, boolean isTextProcessingAllowed) {
+            PendingSelectionMenu menu, boolean isTextProcessingAllowed) {
         if (menu.getSelectedText().isEmpty()) return;
         if (menu.isPassword() || !isTextProcessingAllowed) {
             return;
@@ -233,7 +230,7 @@ public class SelectActionMenuHelper {
         if (supportedActivities.isEmpty()) {
             return;
         }
-        final PackageManager packageManager = context.getPackageManager();
+        final PackageManager packageManager = menu.getContext().getPackageManager();
         boolean shouldLoadIcon = menu.getDelegate().shouldLoadTextProcessingIcons();
         for (int i = 0; i < supportedActivities.size(); i++) {
             int category = ItemGroupOffset.TEXT_PROCESSING_ITEMS;
@@ -328,11 +325,7 @@ public class SelectActionMenuHelper {
                 .setIsIconTintable(true);
     }
 
-    private static SelectionMenuItem.Builder share(
-            @Nullable Context context, int order, boolean isEnabled) {
-        if (context == null) {
-            context = ContextUtils.getApplicationContext();
-        }
+    private static SelectionMenuItem.Builder share(Context context, int order, boolean isEnabled) {
         return new SelectionMenuItem.Builder(context.getString(R.string.actionbar_share))
                 .setId(R.id.select_action_menu_share)
                 .setGroupId(R.id.select_action_menu_default_items)
@@ -358,21 +351,16 @@ public class SelectActionMenuHelper {
     }
 
     private static SelectionMenuItem.Builder pasteAsPlainText(
-            @Nullable Context context, int order, boolean isEnabled) {
-        SelectionMenuItem.Builder builder =
-                new SelectionMenuItem.Builder(android.R.string.paste_as_plain_text)
-                        .setId(android.R.id.pasteAsPlainText)
-                        .setGroupId(R.id.select_action_menu_default_items)
-                        .setOrderAndCategory(order, ItemGroupOffset.DEFAULT_ITEMS)
-                        .setShowAsActionFlags(
-                                MenuItem.SHOW_AS_ACTION_ALWAYS | MenuItem.SHOW_AS_ACTION_WITH_TEXT)
-                        .setIsEnabled(isEnabled);
-
-        if (context != null) {
-            builder.setIcon(ContextCompat.getDrawable(context, R.drawable.ic_paste_as_plain_text))
-                    .setIsIconTintable(true);
-        }
-        return builder;
+            Context context, int order, boolean isEnabled) {
+        return new SelectionMenuItem.Builder(android.R.string.paste_as_plain_text)
+                .setId(android.R.id.pasteAsPlainText)
+                .setGroupId(R.id.select_action_menu_default_items)
+                .setOrderAndCategory(order, ItemGroupOffset.DEFAULT_ITEMS)
+                .setShowAsActionFlags(
+                        MenuItem.SHOW_AS_ACTION_ALWAYS | MenuItem.SHOW_AS_ACTION_WITH_TEXT)
+                .setIsEnabled(isEnabled)
+                .setIcon(ContextCompat.getDrawable(context, R.drawable.ic_paste_as_plain_text))
+                .setIsIconTintable(true);
     }
 
     private static SelectionMenuItem.Builder webSearch(int order, boolean isEnabled) {

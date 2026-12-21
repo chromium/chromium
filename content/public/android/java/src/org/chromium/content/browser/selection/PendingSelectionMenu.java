@@ -186,6 +186,10 @@ public final class PendingSelectionMenu {
         }
     }
 
+    /* package */ Context getContext() {
+        return mContext;
+    }
+
     /* package */ @MenuType
     int getType() {
         return mMenuType;

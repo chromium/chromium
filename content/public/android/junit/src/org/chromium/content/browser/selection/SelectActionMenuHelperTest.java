@@ -88,7 +88,7 @@ public class SelectActionMenuHelperTest {
         PendingSelectionMenu pendingMenu =
                 new PendingSelectionMenu(
                         mContext, MenuType.FLOATING, false, false, "text", mDelegate);
-        SelectActionMenuHelper.addDefaultItems(pendingMenu, mContext, mCapabilities);
+        SelectActionMenuHelper.addDefaultItems(pendingMenu, mCapabilities);
         List<SelectionMenuItem> menuItems = pendingMenu.getMenuItemsForTesting();
         assertEquals(7, menuItems.size());
         assertIdsAreEqual(R.id.select_action_menu_cut, menuItems.get(0).id);
@@ -105,7 +105,7 @@ public class SelectActionMenuHelperTest {
     public void testDefaultMenuItemsOrder_dropdown() {
         PendingSelectionMenu pendingMenu =
                 new PendingSelectionMenu(mContext, MenuType.DROPDOWN, false, false, "", mDelegate);
-        SelectActionMenuHelper.addDefaultItems(pendingMenu, mContext, mCapabilities);
+        SelectActionMenuHelper.addDefaultItems(pendingMenu, mCapabilities);
         List<SelectionMenuItem> menuItems = pendingMenu.getMenuItemsForTesting();
         assertEquals(7, menuItems.size());
         assertIdsAreEqual(R.id.select_action_menu_cut, menuItems.get(0).id);
@@ -122,7 +122,7 @@ public class SelectActionMenuHelperTest {
     public void testOrderConstants() {
         PendingSelectionMenu pendingMenu =
                 new PendingSelectionMenu(mContext, MenuType.FLOATING, false, false, "", mDelegate);
-        SelectActionMenuHelper.addDefaultItems(pendingMenu, mContext, mCapabilities);
+        SelectActionMenuHelper.addDefaultItems(pendingMenu, mCapabilities);
         List<SelectionMenuItem> menuItems = pendingMenu.getMenuItemsForTesting();
         assertEquals(7, menuItems.size());
         int defaultItemsOffset = SelectionMenuItem.ItemGroupOffset.DEFAULT_ITEMS - 1;
@@ -142,7 +142,7 @@ public class SelectActionMenuHelperTest {
         PendingSelectionMenu pendingMenu =
                 new PendingSelectionMenu(mContext, MenuType.DROPDOWN, false, false, "", mDelegate);
 
-        SelectActionMenuHelper.addDefaultItems(pendingMenu, mContext, mCapabilities);
+        SelectActionMenuHelper.addDefaultItems(pendingMenu, mCapabilities);
         List<SelectionMenuItem> menuItems = pendingMenu.getMenuItemsForTesting();
         assertEquals(6, menuItems.size());
         assertIdsAreEqual(R.id.select_action_menu_cut, menuItems.get(0).id);
@@ -160,7 +160,7 @@ public class SelectActionMenuHelperTest {
 
         PendingSelectionMenu pendingMenu =
                 new PendingSelectionMenu(mContext, MenuType.DROPDOWN, false, false, "", mDelegate);
-        SelectActionMenuHelper.addDefaultItems(pendingMenu, mContext, mCapabilities);
+        SelectActionMenuHelper.addDefaultItems(pendingMenu, mCapabilities);
         List<SelectionMenuItem> menuItems = pendingMenu.getMenuItemsForTesting();
         assertEquals(0, menuItems.size());
     }
@@ -172,7 +172,7 @@ public class SelectActionMenuHelperTest {
 
         PendingSelectionMenu pendingMenu =
                 new PendingSelectionMenu(mContext, MenuType.FLOATING, false, false, "", mDelegate);
-        SelectActionMenuHelper.addDefaultItems(pendingMenu, mContext, mCapabilities);
+        SelectActionMenuHelper.addDefaultItems(pendingMenu, mCapabilities);
         List<SelectionMenuItem> menuItems = pendingMenu.getMenuItemsForTesting();
         assertEquals(0, menuItems.size());
     }
@@ -200,7 +200,7 @@ public class SelectActionMenuHelperTest {
                 new PendingSelectionMenu(
                         mContext, MenuType.DROPDOWN, false, false, "", selectionActionMenuDelegate);
 
-        SelectActionMenuHelper.addDefaultItems(pendingMenu, mContext, mCapabilities);
+        SelectActionMenuHelper.addDefaultItems(pendingMenu, mCapabilities);
         List<SelectionMenuItem> menuItems = pendingMenu.getMenuItemsForTesting();
         assertEquals(7, menuItems.size());
         assertIdsAreEqual(R.id.select_action_menu_cut, menuItems.get(0).id);
@@ -234,7 +234,7 @@ public class SelectActionMenuHelperTest {
                 new PendingSelectionMenu(
                         mContext, MenuType.FLOATING, false, false, "", selectionActionMenuDelegate);
 
-        SelectActionMenuHelper.addDefaultItems(pendingMenu, mContext, mCapabilities);
+        SelectActionMenuHelper.addDefaultItems(pendingMenu, mCapabilities);
         List<SelectionMenuItem> menuItems = pendingMenu.getMenuItemsForTesting();
         assertEquals(7, menuItems.size());
         assertIdsAreEqual(R.id.select_action_menu_cut, menuItems.get(0).id);
@@ -279,7 +279,7 @@ public class SelectActionMenuHelperTest {
         PendingSelectionMenu pendingMenu =
                 new PendingSelectionMenu(
                         mContext, MenuType.FLOATING, false, true, "test", mDelegate);
-        SelectActionMenuHelper.addTextProcessingItems(pendingMenu, mContext, true);
+        SelectActionMenuHelper.addTextProcessingItems(pendingMenu, true);
         List<SelectionMenuItem> menuItems = pendingMenu.getMenuItemsForTesting();
         assertNotNull(menuItems);
         assertEquals(1, menuItems.size());
@@ -294,7 +294,7 @@ public class SelectActionMenuHelperTest {
                         true,
                         "test",
                         selectionActionMenuDelegate);
-        SelectActionMenuHelper.addTextProcessingItems(pendingMenu, mContext, true);
+        SelectActionMenuHelper.addTextProcessingItems(pendingMenu, true);
         menuItems = pendingMenu.getMenuItemsForTesting();
         assertNotNull(menuItems);
         assertTrue(menuItems.isEmpty());
@@ -305,7 +305,7 @@ public class SelectActionMenuHelperTest {
     public void testAddTextProcessingItems_emptySelection() {
         PendingSelectionMenu pendingMenu =
                 new PendingSelectionMenu(mContext, MenuType.FLOATING, false, true, "", mDelegate);
-        SelectActionMenuHelper.addTextProcessingItems(pendingMenu, mContext, true);
+        SelectActionMenuHelper.addTextProcessingItems(pendingMenu, true);
         assertTrue(pendingMenu.getMenuItemsForTesting().isEmpty());
     }
 
@@ -364,7 +364,7 @@ public class SelectActionMenuHelperTest {
                         true,
                         "test",
                         selectionActionMenuDelegate);
-        SelectActionMenuHelper.addTextProcessingItems(pendingMenu, mContext, true);
+        SelectActionMenuHelper.addTextProcessingItems(pendingMenu, true);
         List<SelectionMenuItem> menuItems = pendingMenu.getMenuItemsForTesting();
         assertNotNull(menuItems);
         assertEquals(1, menuItems.size());
@@ -399,7 +399,7 @@ public class SelectActionMenuHelperTest {
                         true,
                         "test",
                         selectionActionMenuDelegate);
-        SelectActionMenuHelper.addTextProcessingItems(pendingMenu, mContext, true);
+        SelectActionMenuHelper.addTextProcessingItems(pendingMenu, true);
         List<SelectionMenuItem> menuItems = pendingMenu.getMenuItemsForTesting();
         assertNotNull(menuItems);
         assertEquals(1, menuItems.size());
