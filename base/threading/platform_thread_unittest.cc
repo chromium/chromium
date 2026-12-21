@@ -87,6 +87,8 @@ std::ostream& operator<<(std::ostream& os, MessagePumpType type) {
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
+#include <errno.h>
+
 #include "base/system/sys_info.h"
 #endif
 
@@ -1165,6 +1167,28 @@ TEST(PlatformThreadCpuAffinity,
   EXPECT_FALSE(SetThreadCoreAffinityPolicy(
       PlatformThread::CurrentId(), CoreAffinityPolicy::kMidAndBigCores));
   EXPECT_EQ(initial_cpus, GetCurrentAllowedCpus());
+}
+
+// Verifies which `sched_setaffinity()` errors are treated as expected non-fatal
+// failures for each Android `CoreAffinityPolicy`.
+TEST(PlatformThreadCpuAffinity, IsExpectedSetAffinityError) {
+  constexpr std::array<CoreAffinityPolicy, 3> kAllPolicies = {
+      CoreAffinityPolicy::kLittleAndMidCores,
+      CoreAffinityPolicy::kAllCores,
+      CoreAffinityPolicy::kMidAndBigCores,
+  };
+
+  for (CoreAffinityPolicy policy : kAllPolicies) {
+    EXPECT_TRUE(internal::IsExpectedSetAffinityError(EPERM, policy));
+    EXPECT_FALSE(internal::IsExpectedSetAffinityError(ESRCH, policy));
+    EXPECT_FALSE(internal::IsExpectedSetAffinityError(EFAULT, policy));
+  }
+  EXPECT_FALSE(internal::IsExpectedSetAffinityError(
+      EINVAL, CoreAffinityPolicy::kLittleAndMidCores));
+  EXPECT_FALSE(internal::IsExpectedSetAffinityError(
+      EINVAL, CoreAffinityPolicy::kAllCores));
+  EXPECT_TRUE(internal::IsExpectedSetAffinityError(
+      EINVAL, CoreAffinityPolicy::kMidAndBigCores));
 }
 
 TEST(PlatformThreadTest, AndroidThreadPriorityInitializeFeatures) {

@@ -54,6 +54,11 @@ int GetThreadNiceValue(PlatformThreadId id);
 bool SetThreadNiceFromType(PlatformThreadId thread_id, ThreadType thread_type);
 
 #if BUILDFLAG(IS_ANDROID)
+// Returns whether a failed `sched_setaffinity()` call with `error` is an
+// expected non-fatal outcome for `policy` on Android.
+BASE_EXPORT bool IsExpectedSetAffinityError(int error,
+                                            CoreAffinityPolicy policy);
+
 // Must be called on a newly created thread, which inherits the CPU affinity of
 // its creator. Once `CoreAffinityPolicy::kMidAndBigCores` has been requested in
 // this process, resets it to `CoreAffinityPolicy::kAllCores` when the thread

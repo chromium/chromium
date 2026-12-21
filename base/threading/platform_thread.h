@@ -472,9 +472,10 @@ BASE_EXPORT bool IsEligibleForCoreAffinityPolicy(CoreAffinityPolicy policy);
 
 // Sets the clusters that a thread of the current process is allowed to run on.
 // Returns false and leaves the affinity of the thread unchanged if the CPU
-// configuration is not eligible for `policy`, or if the thread can currently
-// not use any of the CPUs that `policy` allows (e.g. the process is in a cpuset
-// that only contains little cores, and `policy` is `kMidAndBigCores`).
+// configuration is not eligible for `policy`, if the OS denies the change
+// (`EPERM`), or if the thread can currently not use any of the CPUs that
+// `policy` allows (e.g. the process is in a cpuset that only contains little
+// cores, and `policy` is `kMidAndBigCores`).
 //
 // Shares the thread's single CPU affinity mask with `SetCanRunOnBigCore()`; the
 // last call wins. Must not be called while `kRestrictBigCoreThreadAffinity` is
