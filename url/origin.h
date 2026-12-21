@@ -483,18 +483,13 @@ class CRUBIT_UNSAFE_BITWISE_RELOCATABLE COMPONENT_EXPORT(URL) Origin {
   const base::UnguessableToken* GetNonceForSerialization() const;
 
   // Serializes this Origin, including its nonce if it is opaque. If an opaque
-  // origin's |tuple_| is invalid nullopt is returned. If the nonce is not
-  // initialized, a nonce of 0 is used. Use of this method should be limited as
-  // an opaque origin will never be matchable in future browser sessions.
+  // origin's nonce is not yet initialized, this lazily initializes it first.
+  // Returns std::nullopt if this is a non-opaque origin with an invalid tuple.
+  // Use of this method should be limited as an opaque origin will never be
+  // matchable in future browser sessions.
   std::optional<std::string> SerializeWithNonce() const;
 
-  // Like SerializeWithNonce(), but forces |nonce_| to be initialized prior to
-  // serializing.
-  std::optional<std::string> SerializeWithNonceAndInitIfNeeded();
-
-  std::optional<std::string> SerializeWithNonceImpl() const;
-
-  // Deserializes an origin from |ToValueWithNonce|. Returns nullopt if the
+  // Deserializes an origin from `SerializeWithNonce()`. Returns nullopt if the
   // value was invalid in any way.
   static std::optional<Origin> Deserialize(std::string_view value);
 

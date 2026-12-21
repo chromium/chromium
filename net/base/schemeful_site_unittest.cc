@@ -414,11 +414,11 @@ TEST(SchemefulSiteTest, FileURLWithHostEquality) {
 
 TEST(SchemefulSiteTest, OpaqueSerialization) {
   // List of origins which should all share a schemeful site.
-  SchemefulSite kTestSites[] = {
+  const SchemefulSite test_sites[] = {
       SchemefulSite(), SchemefulSite(url::Origin()),
       SchemefulSite(GURL("data:text/html,<body>Hello World</body>"))};
 
-  for (auto& site : kTestSites) {
+  for (const auto& site : test_sites) {
     std::optional<SchemefulSite> deserialized_site =
         SchemefulSite::DeserializeWithNonce(*site.SerializeWithNonce());
     EXPECT_TRUE(deserialized_site);

@@ -297,9 +297,6 @@ class NET_EXPORT NetworkAnonymizationKey {
   std::string GetSiteDebugString(
       const std::optional<SchemefulSite>& site) const;
 
-  static std::optional<std::string> SerializeSiteWithNonce(
-      const SchemefulSite& site);
-
   // A non-null Data.
   scoped_refptr<const Data> data_;
 };

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <compare>
+#include <optional>
 #include <ostream>
 #include <string>
 #include <string_view>
@@ -313,32 +314,21 @@ Origin::Origin(const Nonce& nonce, SchemeHostPort precursor)
   DCHECK_EQ(0U, port());
 }
 
-std::optional<std::string> Origin::SerializeWithNonce() const {
-  return SerializeWithNonceImpl();
-}
-
-std::optional<std::string> Origin::SerializeWithNonceAndInitIfNeeded() {
-  GetNonceForSerialization();
-  return SerializeWithNonceImpl();
-}
-
 // The pickle is saved in the following format, in order:
-// string - tuple_.GetURL().spec().
-// uint64_t (if opaque) - high bits of nonce if opaque. 0 if not initialized.
-// uint64_t (if opaque) - low bits of nonce if opaque. 0 if not initialized.
-std::optional<std::string> Origin::SerializeWithNonceImpl() const {
-  if (!opaque() && !tuple_.IsValid())
+// string - tuple_.Serialize().
+// uint64_t (if opaque) - high bits of nonce.
+// uint64_t (if opaque) - low bits of nonce.
+std::optional<std::string> Origin::SerializeWithNonce() const {
+  if (!opaque() && !tuple_.IsValid()) {
     return std::nullopt;
+  }
 
   base::Pickle pickle;
   pickle.WriteString(tuple_.Serialize());
-  if (opaque() && !nonce_->raw_token().is_empty()) {
-    pickle.WriteUInt64(nonce_->token().GetHighForSerialization());
-    pickle.WriteUInt64(nonce_->token().GetLowForSerialization());
-  } else if (opaque()) {
-    // Nonce hasn't been initialized.
-    pickle.WriteUInt64(0);
-    pickle.WriteUInt64(0);
+  if (opaque()) {
+    const base::UnguessableToken& token = nonce_->token();
+    pickle.WriteUInt64(token.GetHighForSerialization());
+    pickle.WriteUInt64(token.GetLowForSerialization());
   }
 
   // Base64 encode the data to make it nicer to play with.
@@ -385,9 +375,13 @@ std::optional<Origin> Origin::Deserialize(std::string_view value) {
   std::optional<base::UnguessableToken> nonce_token =
       base::UnguessableToken::Deserialize(nonce_high, nonce_low);
 
+  // Legacy serialized origins with an uninitialized (0, 0) nonce are still
+  // accepted as an uninitialized `Origin::Nonce`.
+  //
+  // TODO(https://crbug.com/599491030): Simplify this code by rejecting `(0, 0)`
+  // nonces instead of special-casing them.
   Origin::Nonce nonce;
   if (nonce_token.has_value()) {
-    // The serialized nonce wasn't empty, so copy it here.
     nonce = Origin::Nonce(nonce_token.value());
   }
   Origin origin;

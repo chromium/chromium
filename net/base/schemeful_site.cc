@@ -4,13 +4,17 @@
 
 #include "net/base/schemeful_site.h"
 
+#include <optional>
+#include <string>
 #include <string_view>
 
 #include "base/check.h"
 #include "base/trace_event/memory_usage_estimator.h"
+#include "base/types/pass_key.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "net/base/url_util.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 #include "url/url_canon.h"
 #include "url/url_constants.h"
 
@@ -269,12 +273,12 @@ std::optional<SchemefulSite> SchemefulSite::DeserializeWithNonce(
 }
 
 std::optional<std::string> SchemefulSite::SerializeWithNonce(
-    base::PassKey<NetworkAnonymizationKey>) {
+    base::PassKey<NetworkAnonymizationKey>) const {
   return SerializeWithNonce();
 }
 
-std::optional<std::string> SchemefulSite::SerializeWithNonce() {
-  return site_as_origin_.SerializeWithNonceAndInitIfNeeded();
+std::optional<std::string> SchemefulSite::SerializeWithNonce() const {
+  return site_as_origin_.SerializeWithNonce();
 }
 
 bool SchemefulSite::SchemelesslyEqual(const SchemefulSite& other) const {

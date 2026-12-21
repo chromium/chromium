@@ -5,6 +5,7 @@
 
 #include <atomic>
 #include <optional>
+#include <string>
 
 #include "base/check.h"
 #include "base/feature_list.h"
@@ -162,7 +163,8 @@ bool NetworkAnonymizationKey::ToValue(base::Value* out_value) const {
   }
 
   std::optional<std::string> top_frame_value =
-      SerializeSiteWithNonce(*GetTopFrameSite());
+      GetTopFrameSite()->SerializeWithNonce(
+          base::PassKey<NetworkAnonymizationKey>());
   if (!top_frame_value) {
     return false;
   }
@@ -244,12 +246,6 @@ bool NetworkAnonymizationKey::FromValue(
 std::string NetworkAnonymizationKey::GetSiteDebugString(
     const std::optional<SchemefulSite>& site) const {
   return site ? site->GetDebugString() : "null";
-}
-
-std::optional<std::string> NetworkAnonymizationKey::SerializeSiteWithNonce(
-    const SchemefulSite& site) {
-  return *(const_cast<SchemefulSite&>(site).SerializeWithNonce(
-      base::PassKey<NetworkAnonymizationKey>()));
 }
 
 // static

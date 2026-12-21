@@ -134,9 +134,9 @@ class NET_EXPORT SchemefulSite {
 
   // Returns a serialized version of `site_as_origin_`. For an opaque
   // `site_as_origin_`, this serializes with the nonce.  See
-  // `url::origin::SerializeWithNonce()` for usage information.
+  // `url::Origin::SerializeWithNonce()` for usage information.
   std::optional<std::string> SerializeWithNonce(
-      base::PassKey<NetworkAnonymizationKey>);
+      base::PassKey<NetworkAnonymizationKey>) const;
 
   bool opaque() const { return site_as_origin_.opaque(); }
 
@@ -206,8 +206,8 @@ class NET_EXPORT SchemefulSite {
 
   // Returns a serialized version of `site_as_origin_`. For an opaque
   // `site_as_origin_`, this serializes with the nonce.  See
-  // `url::origin::SerializeWithNonce()` for usage information.
-  std::optional<std::string> SerializeWithNonce();
+  // `url::Origin::SerializeWithNonce()` for usage information.
+  std::optional<std::string> SerializeWithNonce() const;
 
   // Returns whether `this` and `other` share a host or registrable domain.
   // Should NOT be used to check equality or equivalence. This is only used
