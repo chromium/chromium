@@ -36,11 +36,16 @@ chromium-metrics-reviews@google.com.
 
 <variants name="AbaSearchJourneyType">
   <variant name="ContextMenuSearch"
-      summary="journeys whose query matched text selected for a context-menu
-               search on the source tab"/>
-  <variant name="CopyMatch"
-      summary="journeys whose query matched text copied or selected for a
+      summary="journeys whose query exactly matched text selected for a
                context-menu search on the source tab"/>
+  <variant name="CopyMatch"
+      summary="(obsolete) journeys whose query matched text copied or
+               selected for a context-menu search on the source tab; replaced
+               by CopyMatch2"/>
+  <variant name="CopyMatch2"
+      summary="journeys whose query exactly matched text copied on the source
+               tab (replaces CopyMatch, which also included context-menu
+               searches)"/>
   <variant name="EduConceptual"
       summary="journeys labeled EduConceptual by the search results page"/>
   <variant name="EduHomework"
@@ -983,20 +988,21 @@ chromium-metrics-reviews@google.com.
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
     Recorded when the ABA search journey contextual cue is {Interaction}.
-    Records whether the journey's search query matched text selected for a
-    context-menu search on the source tab.
+    Records whether the journey's search query exactly matched text selected for
+    a context-menu search on the source tab.
   </summary>
   <token key="Interaction" variants="AbaSearchJourneyCueInteraction"/>
 </histogram>
 
-<histogram name="ContextualTasks.SearchJourney.Cue.{Interaction}.CopyMatch"
-    enum="Boolean" expires_after="2027-06-18">
+<histogram name="ContextualTasks.SearchJourney.Cue.{Interaction}.CopyMatchType"
+    enum="SearchJourneyCopyMatchType" expires_after="2027-06-18">
   <owner>juanmojica@google.com</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
     Recorded when the ABA search journey contextual cue is {Interaction}.
-    Records whether the journey's search query matched text copied or selected
-    for a context-menu search on the source tab.
+    Records whether the journey's search query did not match or exactly matched
+    text copied on the source tab (context-menu searches are recorded as None
+    here and tracked under ContextMenuSearch).
   </summary>
   <token key="Interaction" variants="AbaSearchJourneyCueInteraction"/>
 </histogram>
@@ -1101,7 +1107,7 @@ chromium-metrics-reviews@google.com.
     Recorded once when an armed ABA search journey ends, for {JourneyType}.
     Records why the journey ended (restored, expired, source tab navigated or
     closed, replaced by a new search, intermediate tab, state cleared, cue
-    dismissed, or cue settings opened). CopyMatch and ContextMenuSearch are
+    dismissed, or cue settings opened). CopyMatch2 and ContextMenuSearch are
     recorded for all armed journeys, whereas query-hint slices (EduConceptual,
     EduHomework, HowToWebApp, and NoQueryHint) are only recorded once the search
     results page has registered restore parameters. A journey labeled with

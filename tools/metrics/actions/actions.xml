@@ -10760,16 +10760,16 @@ should be able to be added at any place in this file.
     Recorded alongside ContextualTasks.SearchJourney.Restored when an ABA search
     journey is restored in the Contextual Tasks side panel, for {JourneyType}.
     These slice actions are not mutually exclusive: a single restore may emit
-    CopyMatch, ContextMenuSearch, and multiple query hint actions simultaneously
-    if more than one applies.
+    CopyMatch2 (or ContextMenuSearch) and multiple query hint actions
+    simultaneously if more than one applies.
   </description>
   <token key="JourneyType">
     <variant name="ContextMenuSearch"
-        summary="journeys whose query matched text selected for a
+        summary="journeys whose query exactly matched text selected for a
                  context-menu search on the source tab"/>
-    <variant name="CopyMatch"
-        summary="journeys whose query matched text copied or selected for a
-                 context-menu search on the source tab"/>
+    <variant name="CopyMatch2"
+        summary="journeys whose query exactly matched text copied on the
+                 source tab (excludes context-menu searches)"/>
     <variant name="EduConceptual"
         summary="journeys labeled EduConceptual by the search results page"/>
     <variant name="EduHomework"

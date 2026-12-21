@@ -109,10 +109,11 @@ TEST_F(SearchJourneyTrackerTest, NormalizeForJourneyMatchMultiLineNoSpaces) {
   // Omnibox StripJavascriptSchemas strips raw \r and \n before collapsing
   // whitespace when no space precedes the line break.
   const std::optional<size_t> copied =
-      SearchJourneyTracker::NormalizeForJourneyMatch(
+      SearchJourneyTracker::NormalizeForJourneyMatchForTesting(
           u"apple\nbanana\r\ncherry");
   const std::optional<size_t> omnibox =
-      SearchJourneyTracker::NormalizeForJourneyMatch(u"applebananacherry");
+      SearchJourneyTracker::NormalizeForJourneyMatchForTesting(
+          u"applebananacherry");
   ASSERT_TRUE(copied.has_value());
   ASSERT_TRUE(omnibox.has_value());
   EXPECT_EQ(*copied, *omnibox);
@@ -120,10 +121,11 @@ TEST_F(SearchJourneyTrackerTest, NormalizeForJourneyMatchMultiLineNoSpaces) {
 
 TEST_F(SearchJourneyTrackerTest, NormalizeForJourneyMatchMultiLineWithSpaces) {
   const std::optional<size_t> copied =
-      SearchJourneyTracker::NormalizeForJourneyMatch(
+      SearchJourneyTracker::NormalizeForJourneyMatchForTesting(
           u"what is \n photosynthesis");
   const std::optional<size_t> google_web =
-      SearchJourneyTracker::NormalizeForJourneyMatch(u"what is photosynthesis");
+      SearchJourneyTracker::NormalizeForJourneyMatchForTesting(
+          u"what is photosynthesis");
   ASSERT_TRUE(copied.has_value());
   ASSERT_TRUE(google_web.has_value());
   EXPECT_EQ(*copied, *google_web);
@@ -131,25 +133,28 @@ TEST_F(SearchJourneyTrackerTest, NormalizeForJourneyMatchMultiLineWithSpaces) {
 
 TEST_F(SearchJourneyTrackerTest, NormalizeForJourneyMatchWhitespaceAndCase) {
   const std::optional<size_t> padded =
-      SearchJourneyTracker::NormalizeForJourneyMatch(
+      SearchJourneyTracker::NormalizeForJourneyMatchForTesting(
           u"  \t  RÉSUMÉ   TIPS  \n ");
   const std::optional<size_t> canonical =
-      SearchJourneyTracker::NormalizeForJourneyMatch(u"résumé tips");
+      SearchJourneyTracker::NormalizeForJourneyMatchForTesting(u"résumé tips");
   ASSERT_TRUE(padded.has_value());
   ASSERT_TRUE(canonical.has_value());
   EXPECT_EQ(*padded, *canonical);
 }
 
 TEST_F(SearchJourneyTrackerTest, NormalizeForJourneyMatchShortStrings) {
-  EXPECT_FALSE(SearchJourneyTracker::NormalizeForJourneyMatch(u"").has_value());
+  EXPECT_FALSE(SearchJourneyTracker::NormalizeForJourneyMatchForTesting(u"")
+                   .has_value());
+  EXPECT_FALSE(SearchJourneyTracker::NormalizeForJourneyMatchForTesting(u"abcd")
+                   .has_value());
   EXPECT_FALSE(
-      SearchJourneyTracker::NormalizeForJourneyMatch(u"abcd").has_value());
+      SearchJourneyTracker::NormalizeForJourneyMatchForTesting(u"  a\nb  ")
+          .has_value());
   EXPECT_FALSE(
-      SearchJourneyTracker::NormalizeForJourneyMatch(u"  a\nb  ").has_value());
-  EXPECT_FALSE(
-      SearchJourneyTracker::NormalizeForJourneyMatch(u"ab   c").has_value());
-  EXPECT_TRUE(
-      SearchJourneyTracker::NormalizeForJourneyMatch(u"abcde").has_value());
+      SearchJourneyTracker::NormalizeForJourneyMatchForTesting(u"ab   c")
+          .has_value());
+  EXPECT_TRUE(SearchJourneyTracker::NormalizeForJourneyMatchForTesting(u"abcde")
+                  .has_value());
 
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeatureWithParameters(
@@ -157,9 +162,11 @@ TEST_F(SearchJourneyTrackerTest, NormalizeForJourneyMatchShortStrings) {
       {{"aba_search_journeys_min_query_match_length", "8"}});
   EXPECT_EQ(GetABASearchJourneysMinQueryMatchLength(), 8u);
   EXPECT_FALSE(
-      SearchJourneyTracker::NormalizeForJourneyMatch(u"abcdefg").has_value());
+      SearchJourneyTracker::NormalizeForJourneyMatchForTesting(u"abcdefg")
+          .has_value());
   EXPECT_TRUE(
-      SearchJourneyTracker::NormalizeForJourneyMatch(u"abcdefgh").has_value());
+      SearchJourneyTracker::NormalizeForJourneyMatchForTesting(u"abcdefgh")
+          .has_value());
 }
 
 TEST_F(SearchJourneyTrackerTest, GetSearchTerms) {
@@ -240,7 +247,7 @@ TEST_F(SearchJourneyTrackerTest, ArmsJourneyForCrossTabSearch) {
   EXPECT_EQ(journey->search_tab_id, kSearchTab1);
   EXPECT_EQ(journey->search_terms, u"how do plants make food");
   EXPECT_EQ(journey->search_committed_time, base::TimeTicks::Now());
-  EXPECT_FALSE(journey->matched_copy);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kNone);
   EXPECT_FALSE(journey->search_tab_closed);
 }
 
@@ -250,7 +257,7 @@ TEST_F(SearchJourneyTrackerTest, ShortQueryArmsJourney) {
   const JourneyState* journey = GetJourney(kSourceTab1);
   ASSERT_TRUE(journey);
   EXPECT_EQ(journey->search_terms, u"tax");
-  EXPECT_FALSE(journey->matched_copy);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kNone);
 }
 
 TEST_F(SearchJourneyTrackerTest, CopyFromSourceTabLabelsJourney) {
@@ -262,7 +269,7 @@ TEST_F(SearchJourneyTrackerTest, CopyFromSourceTabLabelsJourney) {
 
   const JourneyState* journey = GetJourney(kSourceTab1);
   ASSERT_TRUE(journey);
-  EXPECT_TRUE(journey->matched_copy);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kExact);
 }
 
 TEST_F(SearchJourneyTrackerTest, ContextMenuSearchFromSourceTabLabelsJourney) {
@@ -274,7 +281,131 @@ TEST_F(SearchJourneyTrackerTest, ContextMenuSearchFromSourceTabLabelsJourney) {
 
   const JourneyState* journey = GetJourney(kSourceTab1);
   ASSERT_TRUE(journey);
-  EXPECT_TRUE(journey->matched_copy);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kNone);
+  EXPECT_TRUE(journey->is_context_menu_search);
+  EXPECT_EQ(tracker_.GetRingBufferSizeForTesting(), 0u);
+}
+
+TEST_F(SearchJourneyTrackerTest, ContextMenuSearchConsumesNonTrailingRecord) {
+  const std::u16string kQuery = u"quantum computing basics";
+  const std::u16string kOtherCopy = u"newer unrelated copy";
+  tracker_.OnContextMenuSearchRecorded(kSourceTab1, kNavEntryId, kQuery);
+  tracker_.OnCopyRecorded(kSourceTab2, kNavEntryId, kOtherCopy);
+  ASSERT_EQ(tracker_.GetRingBufferSizeForTesting(), 2u);
+
+  StartJourney(kSourceTab1, kSearchTab1, kQuery);
+  const JourneyState* journey = GetJourney(kSourceTab1);
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kNone);
+  EXPECT_TRUE(journey->is_context_menu_search);
+  EXPECT_EQ(tracker_.GetRingBufferSizeForTesting(), 1u);
+
+  // Without a prior clipboard copy, a subsequent search for the same query is
+  // neither a context-menu search nor a copy match.
+  StartJourney(kSourceTab1, kOtherTab, kQuery);
+  journey = GetJourney(kSourceTab1);
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kNone);
+  EXPECT_FALSE(journey->is_context_menu_search);
+
+  // The newer record pushed after the consumed entry remains intact.
+  StartJourney(kSourceTab2, kSearchTab1, kOtherCopy);
+  journey = GetJourney(kSourceTab2);
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kExact);
+  EXPECT_FALSE(journey->is_context_menu_search);
+}
+
+TEST_F(SearchJourneyTrackerTest, ContextMenuSearchIgnoresDifferentNavEntry) {
+  const std::u16string kQuery = u"quantum computing basics";
+  // A stale context-menu record from an earlier navigation entry on the same
+  // tab neither labels the journey nor shadows a clipboard copy.
+  tracker_.OnCopyRecorded(kSourceTab1, kOtherNavEntryId, kQuery);
+  tracker_.OnContextMenuSearchRecorded(kSourceTab1, kOtherNavEntryId, kQuery);
+  StartJourney(kSourceTab1, kSearchTab1, kQuery);
+  const JourneyState* journey = GetJourney(kSourceTab1);
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kExact);
+  EXPECT_FALSE(journey->is_context_menu_search);
+  EXPECT_EQ(tracker_.GetRingBufferSizeForTesting(), 2u);
+
+  // Without a clipboard copy, the stale record yields no match at all.
+  tracker_.OnContextMenuSearchRecorded(kSourceTab2, kOtherNavEntryId, kQuery);
+  StartJourney(kSourceTab2, kOtherTab, kQuery);
+  journey = GetJourney(kSourceTab2);
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kNone);
+  EXPECT_FALSE(journey->is_context_menu_search);
+  EXPECT_EQ(tracker_.GetRingBufferSizeForTesting(), 3u);
+}
+
+TEST_F(SearchJourneyTrackerTest,
+       SourceTabNavigationPrunesStaleContextMenuRecords) {
+  const std::u16string kQuery = u"quantum computing basics";
+  const std::u16string kOtherQuery = u"general relativity overview";
+  // Returning to `kSourceTab1` leaves it as `source_tab_` while active; a
+  // navigation on the active tab should still prune its stale record.
+  tracker_.OnTabDeactivated(kSourceTab1, kNavEntryId, GURL(kSourceUrl),
+                            SessionID::InvalidValue());
+  tracker_.OnTabActivated(kSourceTab1, kNavEntryId);
+
+  tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId, kQuery);
+  tracker_.OnContextMenuSearchRecorded(kSourceTab1, kNavEntryId, kQuery);
+  tracker_.OnContextMenuSearchRecorded(kSourceTab1, kOtherNavEntryId, kQuery);
+  tracker_.OnContextMenuSearchRecorded(kSourceTab2, kNavEntryId, kOtherQuery);
+  ASSERT_EQ(tracker_.GetRingBufferSizeForTesting(), 4u);
+
+  tracker_.OnSourceTabNavigated(kSourceTab1, kOtherNavEntryId);
+  EXPECT_EQ(tracker_.GetRingBufferSizeForTesting(), 3u);
+
+  // Navigating away on `kSourceTab2` drops its unconsumed context-menu record
+  // so going back to `kNavEntryId` later does not re-match it.
+  tracker_.OnSourceTabNavigated(kSourceTab2, kOtherNavEntryId);
+  EXPECT_EQ(tracker_.GetRingBufferSizeForTesting(), 2u);
+  StartJourney(kSourceTab2, kSearchTab1, kOtherQuery);
+  const JourneyState* journey = GetJourney(kSourceTab2);
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kNone);
+  EXPECT_FALSE(journey->is_context_menu_search);
+
+  // The earlier clipboard copy on `kSourceTab1` remains intact and matches.
+  StartJourney(kSourceTab1, kOtherTab, kQuery);
+  journey = GetJourney(kSourceTab1);
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kExact);
+  EXPECT_FALSE(journey->is_context_menu_search);
+
+  // The context-menu record for `kOtherNavEntryId` on `kSourceTab1` was kept.
+  tracker_.OnTabDeactivated(kSourceTab1, kOtherNavEntryId, GURL(kSourceUrl),
+                            SessionID::InvalidValue());
+  tracker_.OnTabActivated(kSearchTab1, /*nav_entry_id=*/0);
+  tracker_.OnSearchNavigationCommitted(kSearchTab1, kQuery);
+  journey = GetJourney(kSourceTab1);
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kNone);
+  EXPECT_TRUE(journey->is_context_menu_search);
+  EXPECT_EQ(tracker_.GetRingBufferSizeForTesting(), 1u);
+}
+
+TEST_F(SearchJourneyTrackerTest,
+       SourceTabNavigationPreservesPendingCandidateContextMenuRecord) {
+  const std::u16string kQuery = u"quantum computing basics";
+  tracker_.OnContextMenuSearchRecorded(kSourceTab1, kNavEntryId, kQuery);
+  tracker_.OnTabDeactivated(kSourceTab1, kNavEntryId, GURL(kSourceUrl),
+                            SessionID::InvalidValue());
+  tracker_.OnTabActivated(kSearchTab1, /*nav_entry_id=*/0);
+
+  // A background navigation on `kSourceTab1` before `kSearchTab1` commits
+  // preserves the context-menu record matching the pending candidate entry.
+  tracker_.OnSourceTabNavigated(kSourceTab1, kOtherNavEntryId);
+  EXPECT_EQ(tracker_.GetRingBufferSizeForTesting(), 1u);
+
+  tracker_.OnSearchNavigationCommitted(kSearchTab1, kQuery);
+  const JourneyState* journey = GetJourney(kSourceTab1);
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kNone);
+  EXPECT_TRUE(journey->is_context_menu_search);
+  EXPECT_EQ(tracker_.GetRingBufferSizeForTesting(), 0u);
 }
 
 TEST_F(SearchJourneyTrackerTest, CopyFromOtherTabDoesNotLabelJourney) {
@@ -285,7 +416,7 @@ TEST_F(SearchJourneyTrackerTest, CopyFromOtherTabDoesNotLabelJourney) {
 
   const JourneyState* journey = GetJourney(kSourceTab1);
   ASSERT_TRUE(journey);
-  EXPECT_FALSE(journey->matched_copy);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kNone);
 }
 
 TEST_F(SearchJourneyTrackerTest, SameTabSearchIgnored) {
@@ -712,7 +843,8 @@ TEST_F(SearchJourneyTrackerTest, RecordsFunnelAndCueSliceMetrics) {
                 "ContextualTasks.SearchJourney.Eligible"),
             1);
   histogram_tester.ExpectUniqueSample(
-      "ContextualTasks.SearchJourney.Cue.Eligible.CopyMatch", true, 1);
+      "ContextualTasks.SearchJourney.Cue.Eligible.CopyMatchType",
+      SearchJourneyCopyMatchType::kNone, 1);
   histogram_tester.ExpectUniqueSample(
       "ContextualTasks.SearchJourney.Cue.Eligible.ContextMenuSearch", true, 1);
   histogram_tester.ExpectUniqueSample(
@@ -738,7 +870,8 @@ TEST_F(SearchJourneyTrackerTest, RecordsFunnelAndCueSliceMetrics) {
                 "ContextualTasks.SearchJourney.Cue.Shown.Chip"),
             0);
   histogram_tester.ExpectUniqueSample(
-      "ContextualTasks.SearchJourney.Cue.Shown.CopyMatch", true, 1);
+      "ContextualTasks.SearchJourney.Cue.Shown.CopyMatchType",
+      SearchJourneyCopyMatchType::kNone, 1);
   histogram_tester.ExpectUniqueSample(
       "ContextualTasks.SearchJourney.Cue.Shown.ContextMenuSearch", true, 1);
   histogram_tester.ExpectUniqueSample(
@@ -766,8 +899,8 @@ TEST_F(SearchJourneyTrackerTest, RecordsFunnelAndCueSliceMetrics) {
                 "ContextualTasks.SearchJourney.Restored"),
             1);
   EXPECT_EQ(user_action_tester.GetActionCount(
-                "ContextualTasks.SearchJourney.Restored.CopyMatch"),
-            1);
+                "ContextualTasks.SearchJourney.Restored.CopyMatch2"),
+            0);
   EXPECT_EQ(user_action_tester.GetActionCount(
                 "ContextualTasks.SearchJourney.Restored.ContextMenuSearch"),
             1);
@@ -784,7 +917,8 @@ TEST_F(SearchJourneyTrackerTest, RecordsFunnelAndCueSliceMetrics) {
                 "ContextualTasks.SearchJourney.Restored.NoQueryHint"),
             0);
   histogram_tester.ExpectUniqueSample(
-      "ContextualTasks.SearchJourney.Cue.Clicked.CopyMatch", true, 1);
+      "ContextualTasks.SearchJourney.Cue.Clicked.CopyMatchType",
+      SearchJourneyCopyMatchType::kNone, 1);
   histogram_tester.ExpectUniqueSample(
       "ContextualTasks.SearchJourney.Cue.Clicked.ContextMenuSearch", true, 1);
   histogram_tester.ExpectUniqueSample(
@@ -802,8 +936,8 @@ TEST_F(SearchJourneyTrackerTest,
        RecordsRestoredSliceActionsForCopyAndBaseline) {
   base::UserActionTester user_action_tester;
 
-  // Clipboard copy with EduConceptual hint records CopyMatch and EduConceptual,
-  // but not ContextMenuSearch or NoQueryHint.
+  // Clipboard copy with EduConceptual hint records CopyMatch2 and
+  // EduConceptual, but not ContextMenuSearch or NoQueryHint.
   const std::u16string kCopyQuery = u"how do ocean tides work";
   tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId, kCopyQuery);
   StartEligibleJourney(kCopyQuery, {AimPromoQueryHint::kEduConceptual});
@@ -813,7 +947,7 @@ TEST_F(SearchJourneyTrackerTest,
                 "ContextualTasks.SearchJourney.Restored"),
             1);
   EXPECT_EQ(user_action_tester.GetActionCount(
-                "ContextualTasks.SearchJourney.Restored.CopyMatch"),
+                "ContextualTasks.SearchJourney.Restored.CopyMatch2"),
             1);
   EXPECT_EQ(user_action_tester.GetActionCount(
                 "ContextualTasks.SearchJourney.Restored.ContextMenuSearch"),
@@ -843,7 +977,7 @@ TEST_F(SearchJourneyTrackerTest,
                 "ContextualTasks.SearchJourney.Restored.NoQueryHint"),
             1);
   EXPECT_EQ(user_action_tester.GetActionCount(
-                "ContextualTasks.SearchJourney.Restored.CopyMatch"),
+                "ContextualTasks.SearchJourney.Restored.CopyMatch2"),
             0);
   EXPECT_EQ(user_action_tester.GetActionCount(
                 "ContextualTasks.SearchJourney.Restored.ContextMenuSearch"),
@@ -871,7 +1005,6 @@ TEST_F(SearchJourneyTrackerTest, RecordsAnchoredMessageClickedOutcome) {
 
   for (const char* histogram : {
            "ContextualTasks.SearchJourney.EndReason",
-           "ContextualTasks.SearchJourney.EndReason.CopyMatch",
            "ContextualTasks.SearchJourney.EndReason.ContextMenuSearch",
            "ContextualTasks.SearchJourney.EndReason.EduHomework",
            "ContextualTasks.SearchJourney.EndReason.HowToWebApp",
@@ -880,12 +1013,13 @@ TEST_F(SearchJourneyTrackerTest, RecordsAnchoredMessageClickedOutcome) {
                                         SearchJourneyEndReason::kRestored, 1);
   }
   histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SearchJourney.EndReason.CopyMatch2", 0);
+  histogram_tester.ExpectTotalCount(
       "ContextualTasks.SearchJourney.EndReason.EduConceptual", 0);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.SearchJourney.EndReason.NoQueryHint", 0);
   for (const char* histogram : {
            "ContextualTasks.SearchJourney.CueOutcome",
-           "ContextualTasks.SearchJourney.CueOutcome.CopyMatch",
            "ContextualTasks.SearchJourney.CueOutcome.ContextMenuSearch",
            "ContextualTasks.SearchJourney.CueOutcome.EduHomework",
            "ContextualTasks.SearchJourney.CueOutcome.HowToWebApp",
@@ -893,6 +1027,8 @@ TEST_F(SearchJourneyTrackerTest, RecordsAnchoredMessageClickedOutcome) {
     histogram_tester.ExpectUniqueSample(
         histogram, SearchJourneyCueOutcome::kAnchoredMessageClicked, 1);
   }
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SearchJourney.CueOutcome.CopyMatch2", 0);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.SearchJourney.CueOutcome.EduConceptual", 0);
   histogram_tester.ExpectTotalCount(
@@ -904,7 +1040,7 @@ TEST_F(SearchJourneyTrackerTest,
   base::HistogramTester histogram_tester;
   const std::u16string kCopyQuery = u"how do ocean tides work";
 
-  // Armed journey with CopyMatch + EduConceptual dropped via intermediate tab
+  // Armed journey with CopyMatch2 + EduConceptual dropped via intermediate tab
   // before returning to Tab A still records per-slice EndReason histograms.
   tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId, kCopyQuery);
   StartJourney(kSourceTab1, kSearchTab1, kCopyQuery);
@@ -915,7 +1051,7 @@ TEST_F(SearchJourneyTrackerTest,
 
   for (const char* histogram : {
            "ContextualTasks.SearchJourney.EndReason",
-           "ContextualTasks.SearchJourney.EndReason.CopyMatch",
+           "ContextualTasks.SearchJourney.EndReason.CopyMatch2",
            "ContextualTasks.SearchJourney.EndReason.EduConceptual",
        }) {
     histogram_tester.ExpectUniqueSample(
@@ -935,14 +1071,14 @@ TEST_F(SearchJourneyTrackerTest,
   const std::u16string kPrePromoCopyQuery = u"photosynthesis light reactions";
 
   // Armed journey ending BEFORE promo params arrive records EndReason and
-  // CopyMatch, but does not record query-hint slices (including NoQueryHint).
+  // CopyMatch2, but does not record query-hint slices (including NoQueryHint).
   tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId, kPrePromoCopyQuery);
   StartJourney(kSourceTab1, kSearchTab1, kPrePromoCopyQuery);
   tracker_.OnTabDestroyed(kSourceTab1);
 
   for (const char* histogram : {
            "ContextualTasks.SearchJourney.EndReason",
-           "ContextualTasks.SearchJourney.EndReason.CopyMatch",
+           "ContextualTasks.SearchJourney.EndReason.CopyMatch2",
        }) {
     histogram_tester.ExpectUniqueSample(
         histogram, SearchJourneyEndReason::kSourceTabClosed, 1);
@@ -973,7 +1109,7 @@ TEST_F(SearchJourneyTrackerTest,
         histogram, SearchJourneyEndReason::kSourceTabClosed, 1);
   }
   histogram_tester.ExpectTotalCount(
-      "ContextualTasks.SearchJourney.EndReason.CopyMatch", 0);
+      "ContextualTasks.SearchJourney.EndReason.CopyMatch2", 0);
   histogram_tester.ExpectTotalCount("ContextualTasks.SearchJourney.CueOutcome",
                                     0);
 }
@@ -999,7 +1135,7 @@ TEST_F(SearchJourneyTrackerTest, RecordsAnchoredMessageCollapsedThenClicked) {
       "ContextualTasks.SearchJourney.CueOutcome.NoQueryHint",
       SearchJourneyCueOutcome::kAnchoredMessageCollapsedThenClicked, 1);
   histogram_tester.ExpectTotalCount(
-      "ContextualTasks.SearchJourney.CueOutcome.CopyMatch", 0);
+      "ContextualTasks.SearchJourney.CueOutcome.CopyMatch2", 0);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.SearchJourney.CueOutcome.ContextMenuSearch", 0);
 }
@@ -1036,7 +1172,7 @@ TEST_F(SearchJourneyTrackerTest, RecordsChipClickedOutcome) {
             1);
   for (const char* histogram : {
            "ContextualTasks.SearchJourney.CueOutcome",
-           "ContextualTasks.SearchJourney.CueOutcome.CopyMatch",
+           "ContextualTasks.SearchJourney.CueOutcome.CopyMatch2",
            "ContextualTasks.SearchJourney.CueOutcome.EduConceptual",
        }) {
     histogram_tester.ExpectUniqueSample(
@@ -1232,14 +1368,15 @@ TEST_F(SearchJourneyTrackerTest, RecordsCueDismissedMetrics) {
   // A dismissal before the cue shows isn't recorded and keeps the journey.
   tracker_.OnJourneyCueDismissed(kSourceTab1);
   histogram_tester.ExpectTotalCount(
-      "ContextualTasks.SearchJourney.Cue.Dismissed.CopyMatch", 0);
+      "ContextualTasks.SearchJourney.Cue.Dismissed.CopyMatchType", 0);
   EXPECT_TRUE(GetJourney(kSourceTab1));
 
   tracker_.OnJourneyCueShown(kSourceTab1, /*is_anchored_message=*/true);
   tracker_.OnJourneyCueDismissed(kSourceTab1);
 
   histogram_tester.ExpectUniqueSample(
-      "ContextualTasks.SearchJourney.Cue.Dismissed.CopyMatch", true, 1);
+      "ContextualTasks.SearchJourney.Cue.Dismissed.CopyMatchType",
+      SearchJourneyCopyMatchType::kExact, 1);
   histogram_tester.ExpectUniqueSample(
       "ContextualTasks.SearchJourney.Cue.Dismissed.ContextMenuSearch", false,
       1);
@@ -1249,12 +1386,12 @@ TEST_F(SearchJourneyTrackerTest, RecordsCueDismissedMetrics) {
   histogram_tester.ExpectUniqueSample(
       "ContextualTasks.SearchJourney.Cue.Dismissed.WordCount", 5, 1);
   histogram_tester.ExpectTotalCount(
-      "ContextualTasks.SearchJourney.Cue.SettingsOpened.CopyMatch", 0);
+      "ContextualTasks.SearchJourney.Cue.SettingsOpened.CopyMatchType", 0);
   histogram_tester.ExpectUniqueSample("ContextualTasks.SearchJourney.EndReason",
                                       SearchJourneyEndReason::kCueDismissed, 1);
   for (const char* histogram : {
            "ContextualTasks.SearchJourney.CueOutcome",
-           "ContextualTasks.SearchJourney.CueOutcome.CopyMatch",
+           "ContextualTasks.SearchJourney.CueOutcome.CopyMatch2",
            "ContextualTasks.SearchJourney.CueOutcome.EduConceptual",
        }) {
     histogram_tester.ExpectUniqueSample(
@@ -1288,12 +1425,13 @@ TEST_F(SearchJourneyTrackerTest, RecordsCueSettingsOpenedMetrics) {
   tracker_.OnJourneyCueSuggestionsSettingsOpened(kSourceTab2);
 
   histogram_tester.ExpectUniqueSample(
-      "ContextualTasks.SearchJourney.Cue.SettingsOpened.CopyMatch", false, 1);
+      "ContextualTasks.SearchJourney.Cue.SettingsOpened.CopyMatchType",
+      SearchJourneyCopyMatchType::kNone, 1);
   histogram_tester.ExpectUniqueSample(
       "ContextualTasks.SearchJourney.Cue.SettingsOpened.QueryHint",
       AimPromoQueryHint::kNone, 1);
   histogram_tester.ExpectTotalCount(
-      "ContextualTasks.SearchJourney.Cue.Dismissed.CopyMatch", 0);
+      "ContextualTasks.SearchJourney.Cue.Dismissed.CopyMatchType", 0);
   histogram_tester.ExpectUniqueSample(
       "ContextualTasks.SearchJourney.EndReason",
       SearchJourneyEndReason::kCueSettingsOpened, 1);
@@ -1334,12 +1472,43 @@ TEST_F(SearchJourneyTrackerTest,
 
   tracker_.OnJourneyCueEligible(kSourceTab1);
   histogram_tester.ExpectUniqueSample(
-      "ContextualTasks.SearchJourney.Cue.Eligible.CopyMatch", true, 1);
+      "ContextualTasks.SearchJourney.Cue.Eligible.CopyMatchType",
+      SearchJourneyCopyMatchType::kExact, 1);
   histogram_tester.ExpectUniqueSample(
       "ContextualTasks.SearchJourney.Cue.Eligible.ContextMenuSearch", false, 1);
   histogram_tester.ExpectUniqueSample(
       "ContextualTasks.SearchJourney.Cue.Eligible.QueryHint",
       AimPromoQueryHint::kNone, 1);
+  // Conversely, a clipboard copy followed by a context-menu search of the same
+  // text labels the journey as a context-menu search, not a copy match.
+  tracker_.OnCopyRecorded(kSourceTab2, kNavEntryId, kQuery);
+  tracker_.OnContextMenuSearchRecorded(kSourceTab2, kNavEntryId, kQuery);
+  StartJourney(kSourceTab2, kOtherTab, kQuery);
+  const JourneyState* journey = GetJourney(kSourceTab2);
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kNone);
+  EXPECT_TRUE(journey->is_context_menu_search);
+
+  // Reloading the same search tab keeps the context-menu label even though the
+  // record was consumed.
+  tracker_.OnSearchNavigationCommitted(kOtherTab, kQuery);
+  journey = GetJourney(kSourceTab2);
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kNone);
+  EXPECT_TRUE(journey->is_context_menu_search);
+
+  // A subsequent search for the same query matches the earlier clipboard copy,
+  // staying consistent with `MaybeAppendCopyMatchParam()` emitting `ictfc=1`.
+  const GURL search_url(
+      "https://www.google.com/search?q=how+do+ocean+tides+work");
+  EXPECT_EQ(tracker_.MaybeAppendCopyMatchParam(search_url),
+            GURL("https://www.google.com/search?q=how+do+ocean+tides+work"
+                 "&ictfc=1"));
+  StartJourney(kSourceTab2, kSearchTab1, kQuery);
+  journey = GetJourney(kSourceTab2);
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kExact);
+  EXPECT_FALSE(journey->is_context_menu_search);
 }
 
 TEST_F(SearchJourneyTrackerTest, JourneyTtlExpiry) {
@@ -1385,11 +1554,13 @@ TEST_F(SearchJourneyTrackerTest, RingBufferBoundedCapacity) {
   // Entry 0 was evicted; entry 3 is still present.
   StartJourney(kSourceTab1, kSearchTab1, u"copied query number 0");
   ASSERT_TRUE(GetJourney(kSourceTab1));
-  EXPECT_FALSE(GetJourney(kSourceTab1)->matched_copy);
+  EXPECT_EQ(GetJourney(kSourceTab1)->copy_match_type,
+            SearchJourneyCopyMatchType::kNone);
 
   tracker_.OnSearchNavigationCommitted(kSearchTab1, u"copied query number 3");
   ASSERT_TRUE(GetJourney(kSourceTab1));
-  EXPECT_TRUE(GetJourney(kSourceTab1)->matched_copy);
+  EXPECT_EQ(GetJourney(kSourceTab1)->copy_match_type,
+            SearchJourneyCopyMatchType::kExact);
 }
 
 TEST_F(SearchJourneyTrackerTest, RingBufferTtlExpiry) {
@@ -1404,8 +1575,27 @@ TEST_F(SearchJourneyTrackerTest, RingBufferTtlExpiry) {
   task_environment_.AdvanceClock(base::Minutes(6));
   StartJourney(kSourceTab1, kSearchTab1, kQuery);
   ASSERT_TRUE(GetJourney(kSourceTab1));
-  EXPECT_FALSE(GetJourney(kSourceTab1)->matched_copy);
+  EXPECT_EQ(GetJourney(kSourceTab1)->copy_match_type,
+            SearchJourneyCopyMatchType::kNone);
   EXPECT_EQ(tracker_.GetRingBufferSizeForTesting(), 0u);
+}
+
+TEST_F(SearchJourneyTrackerTest, CopyMatchTypeRecordsExactAndNone) {
+  base::HistogramTester histogram_tester;
+
+  StartEligibleJourney(u"how do tides work");
+  histogram_tester.ExpectBucketCount(
+      "ContextualTasks.SearchJourney.Cue.Eligible.CopyMatchType",
+      SearchJourneyCopyMatchType::kNone, 1);
+
+  const std::u16string kCopied = u"quantum computing";
+  tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId, kCopied);
+  StartEligibleJourney(kCopied);
+  histogram_tester.ExpectBucketCount(
+      "ContextualTasks.SearchJourney.Cue.Eligible.CopyMatchType",
+      SearchJourneyCopyMatchType::kExact, 1);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SearchJourney.Cue.Eligible.CopyMatchType", 2);
 }
 
 TEST_F(SearchJourneyTrackerTest, FeatureParamsZeroWhenFeatureDisabled) {
@@ -1416,8 +1606,9 @@ TEST_F(SearchJourneyTrackerTest, FeatureParamsZeroWhenFeatureDisabled) {
   EXPECT_EQ(GetABASearchJourneysMinQueryMatchLength(), 0u);
   EXPECT_EQ(GetABASearchJourneysMinWordsWithoutHint(), 0u);
   EXPECT_FALSE(ShouldAllowABASearchJourneysIntermediateTabs());
-  EXPECT_FALSE(SearchJourneyTracker::NormalizeForJourneyMatch(u"valid query")
-                   .has_value());
+  EXPECT_FALSE(
+      SearchJourneyTracker::NormalizeForJourneyMatchForTesting(u"valid query")
+          .has_value());
 }
 
 TEST_F(SearchJourneyTrackerTest, NonGoogleDseDoesNotRecordOrArm) {

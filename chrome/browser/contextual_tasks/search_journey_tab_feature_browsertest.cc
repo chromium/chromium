@@ -220,7 +220,7 @@ IN_PROC_BROWSER_TEST_F(SearchJourneyTabFeatureBrowserTest,
   EXPECT_EQ(it->second.source_nav_entry_id, source_nav_entry_id);
   EXPECT_EQ(it->second.search_tab_id, search_tab_id);
   EXPECT_EQ(it->second.search_terms, u"quantum entanglement physics");
-  EXPECT_TRUE(it->second.matched_copy);
+  EXPECT_EQ(it->second.copy_match_type, SearchJourneyCopyMatchType::kExact);
 }
 
 IN_PROC_BROWSER_TEST_F(SearchJourneyTabFeatureBrowserTest,
@@ -239,7 +239,7 @@ IN_PROC_BROWSER_TEST_F(SearchJourneyTabFeatureBrowserTest,
   auto it = journeys.find(source_tab_id);
   ASSERT_NE(it, journeys.end());
   EXPECT_EQ(it->second.search_terms, u"how do tides work");
-  EXPECT_FALSE(it->second.matched_copy);
+  EXPECT_EQ(it->second.copy_match_type, SearchJourneyCopyMatchType::kNone);
 }
 
 IN_PROC_BROWSER_TEST_F(SearchJourneyTabFeatureBrowserTest,

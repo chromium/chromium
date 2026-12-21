@@ -42,6 +42,19 @@ struct CopyRecord {
   bool is_context_menu_search = false;
 };
 
+// How an ABA search journey's query matched text copied on the source tab
+// (context-menu searches are tracked separately). These values are persisted to
+// logs. Entries should not be renumbered and numeric values should never be
+// reused. Recorded in
+// `ContextualTasks.SearchJourney.Cue.{Interaction}.CopyMatchType`.
+// LINT.IfChange(SearchJourneyCopyMatchType)
+enum class SearchJourneyCopyMatchType {
+  kNone = 0,
+  kExact = 1,
+  kMaxValue = kExact,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/contextual_tasks/enums.xml:SearchJourneyCopyMatchType)
+
 // Coarse labels that Search can send about the query. Used to slice metrics and
 // allow short queries when `kABASearchJourneysMinWordsWithoutHint` is set.
 // These values are persisted to logs. Entries should not be renumbered and
@@ -164,11 +177,13 @@ struct JourneyState {
   // The search terms of Tab B's committed results page.
   std::u16string search_terms;
   base::TimeTicks search_committed_time;
-  // Whether the query matches text copied, or selected for a context-menu
-  // search, on Tab A. This only labels the journey; it never gates it.
-  bool matched_copy = false;
-  // Whether the query matches text selected for a context-menu ("Search Google
-  // for...") search on Tab A.
+  // How the query matched text copied on Tab A (context-menu searches are
+  // tracked separately via `is_context_menu_search`). This only labels the
+  // journey; it never gates it.
+  SearchJourneyCopyMatchType copy_match_type =
+      SearchJourneyCopyMatchType::kNone;
+  // Whether the query exactly matches text selected for a context-menu ("Search
+  // Google for...") search on Tab A. Mutually exclusive with `copy_match_type`.
   bool is_context_menu_search = false;
   // Whether Tab B has closed. Closing Tab B usually re-activates Tab A, which
   // counts as a return, so the journey is kept.
@@ -215,21 +230,28 @@ class SearchJourneyTracker : public KeyedService,
   // lower-cases the result, and returns its `base::FastHash`. Returns
   // `std::nullopt` if the feature is disabled or the normalized string is
   // shorter than `GetABASearchJourneysMinQueryMatchLength()`.
-  static std::optional<size_t> NormalizeForJourneyMatch(
+  static std::optional<size_t> NormalizeForJourneyMatchForTesting(
       std::u16string_view text);
 
   // Records a copy of `copied_text` on `source_tab_id` at
   // `source_nav_entry_id`. No-op if the default search provider is not Google,
-  // `source_tab_id` is invalid, or `copied_text` is rejected by
-  // `NormalizeForJourneyMatch`.
+  // `source_tab_id` is invalid, the feature is disabled, or `copied_text` is
+  // shorter than `GetABASearchJourneysMinQueryMatchLength()` after
+  // normalization.
   void OnCopyRecorded(SessionID source_tab_id,
                       int source_nav_entry_id,
                       std::u16string_view copied_text);
 
   // Like `OnCopyRecorded()`, for `selected_text` selected for a context-menu
-  // search. It labels journeys the same way as a copy, but
+  // search. It labels journeys on the same `source_nav_entry_id` via
+  // `JourneyState::is_context_menu_search` rather than `copy_match_type`, and
   // `MaybeAppendCopyMatchParam()` ignores it, since the context-menu search
-  // already tells Search where its query came from.
+  // already tells Search where its query came from. The record is consumed once
+  // it labels a committed journey, or dropped when `source_tab_id` navigates to
+  // a different entry (unless it is still the inactive candidate Tab A), so a
+  // later search for the same query isn't mislabeled as a context-menu search.
+  // Records from navigations that never arm a journey, such as background or
+  // aborted tabs, otherwise expire at TTL.
   void OnContextMenuSearchRecorded(SessionID source_tab_id,
                                    int source_nav_entry_id,
                                    std::u16string_view selected_text);
@@ -322,7 +344,9 @@ class SearchJourneyTracker : public KeyedService,
   void OnJourneyCueSuggestionsSettingsOpened(SessionID source_tab_id);
 
   // Ends any active journey whose Tab A is `source_tab_id` if its recorded
-  // `NavigationEntry` no longer matches `nav_entry_id`.
+  // `NavigationEntry` no longer matches `nav_entry_id`, and drops context-menu
+  // search records for other entries on `source_tab_id` (unless `source_tab_id`
+  // is still the inactive candidate Tab A for that entry).
   void OnSourceTabNavigated(SessionID source_tab_id, int nav_entry_id);
 
   // Clears copy records for `tab_id` and any journey whose Tab A is `tab_id`.
@@ -363,12 +387,6 @@ class SearchJourneyTracker : public KeyedService,
                   int source_nav_entry_id,
                   std::u16string_view text,
                   bool is_context_menu_search);
-
-  // Returns the most recent copy record on `tab_id` whose hash matches
-  // `search_terms`, or nullptr if none matches.
-  const CopyRecord* FindMatchingCopyFromTab(
-      SessionID tab_id,
-      std::u16string_view search_terms) const;
 
   raw_ptr<TemplateURLService> template_url_service_ = nullptr;
   base::ScopedObservation<TemplateURLService, TemplateURLServiceObserver>

@@ -5,14 +5,17 @@
 #include "chrome/browser/contextual_tasks/search_journey_tracker.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <deque>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
-#include "base/containers/adapters.h"
+#include "base/check_op.h"
 #include "base/containers/span.h"
+#include "base/functional/function_ref.h"
 #include "base/hash/hash.h"
 #include "base/i18n/case_conversion.h"
 #include "base/metrics/histogram_functions.h"
@@ -41,6 +44,60 @@ namespace {
 // an exact match.
 constexpr char kCopyMatchParam[] = "ictfc";
 
+struct CopyMatchResult {
+  // Mutually exclusive with `context_menu_record_index.has_value()`.
+  SearchJourneyCopyMatchType type = SearchJourneyCopyMatchType::kNone;
+  // Index in `ring_buffer` when the match is a context-menu search record.
+  std::optional<size_t> context_menu_record_index;
+};
+
+std::optional<std::u16string> NormalizeTextForJourneyMatch(
+    std::u16string_view text) {
+  if (!IsABASearchJourneysEnabled()) {
+    return std::nullopt;
+  }
+  std::u16string normalized = base::i18n::ToLower(base::CollapseWhitespace(
+      omnibox::SanitizeTextForPaste(std::u16string(text)),
+      /*trim_sequences_with_line_breaks=*/false));
+  if (normalized.size() < GetABASearchJourneysMinQueryMatchLength()) {
+    return std::nullopt;
+  }
+  return normalized;
+}
+
+size_t HashNormalizedText(std::u16string_view normalized) {
+  return base::FastHash(base::as_byte_span(normalized));
+}
+
+// Matches `search_terms` against the most recent record in `ring_buffer`
+// matching `predicate`.
+CopyMatchResult FindMatchingCopy(
+    const std::deque<CopyRecord>& ring_buffer,
+    std::u16string_view search_terms,
+    base::FunctionRef<bool(const CopyRecord&)> predicate) {
+  if (std::ranges::none_of(ring_buffer, predicate)) {
+    return {};
+  }
+  std::optional<std::u16string> normalized =
+      NormalizeTextForJourneyMatch(search_terms);
+  if (!normalized.has_value()) {
+    return {};
+  }
+  const size_t query_hash = HashNormalizedText(*normalized);
+
+  for (size_t i = ring_buffer.size(); i > 0; --i) {
+    const CopyRecord& record = ring_buffer[i - 1];
+    if (predicate(record) && record.normalized_query_hash == query_hash) {
+      if (record.is_context_menu_search) {
+        return {.context_menu_record_index = i - 1};
+      }
+      return {.type = SearchJourneyCopyMatchType::kExact};
+    }
+  }
+
+  return {};
+}
+
 size_t CountWords(std::u16string_view text) {
   return base::SplitStringPiece(text, base::kWhitespaceUTF16,
                                 base::TRIM_WHITESPACE,
@@ -52,8 +109,8 @@ void RecordCueSliceMetrics(std::string_view interaction,
                            const JourneyState& journey) {
   const std::string prefix =
       base::StrCat({"ContextualTasks.SearchJourney.Cue.", interaction, "."});
-  base::UmaHistogramBoolean(base::StrCat({prefix, "CopyMatch"}),
-                            journey.matched_copy);
+  base::UmaHistogramEnumeration(base::StrCat({prefix, "CopyMatchType"}),
+                                journey.copy_match_type);
   base::UmaHistogramBoolean(base::StrCat({prefix, "ContextMenuSearch"}),
                             journey.is_context_menu_search);
   base::UmaHistogramBoolean(base::StrCat({prefix, "SearchTabClosed"}),
@@ -126,9 +183,9 @@ SearchJourneyCueOutcome GetCueOutcome(const JourneyState& journey,
 // followed by `ContextualTasks.SearchJourney.Restored` (emitting slices first
 // preserves `Restored`'s immediate successor in UMA user action sequences).
 void RecordRestoredActions(const JourneyState& journey) {
-  if (journey.matched_copy) {
+  if (journey.copy_match_type == SearchJourneyCopyMatchType::kExact) {
     base::RecordAction(base::UserMetricsAction(
-        "ContextualTasks.SearchJourney.Restored.CopyMatch"));
+        "ContextualTasks.SearchJourney.Restored.CopyMatch2"));
   }
   if (journey.is_context_menu_search) {
     base::RecordAction(base::UserMetricsAction(
@@ -170,8 +227,8 @@ void RecordByJourneyType(std::string_view base_name,
                          const JourneyState& journey,
                          Enum value) {
   base::UmaHistogramEnumeration(base_name, value);
-  if (journey.matched_copy) {
-    base::UmaHistogramEnumeration(base::StrCat({base_name, ".CopyMatch"}),
+  if (journey.copy_match_type == SearchJourneyCopyMatchType::kExact) {
+    base::UmaHistogramEnumeration(base::StrCat({base_name, ".CopyMatch2"}),
                                   value);
   }
   if (journey.is_context_menu_search) {
@@ -252,19 +309,13 @@ void SearchJourneyTracker::OnTemplateURLServiceShuttingDown() {
 }
 
 // static
-std::optional<size_t> SearchJourneyTracker::NormalizeForJourneyMatch(
+std::optional<size_t> SearchJourneyTracker::NormalizeForJourneyMatchForTesting(
     std::u16string_view text) {
-  if (!IsABASearchJourneysEnabled()) {
+  std::optional<std::u16string> normalized = NormalizeTextForJourneyMatch(text);
+  if (!normalized.has_value()) {
     return std::nullopt;
   }
-  const std::u16string normalized =
-      base::i18n::ToLower(base::CollapseWhitespace(
-          omnibox::SanitizeTextForPaste(std::u16string(text)),
-          /*trim_sequences_with_line_breaks=*/false));
-  if (normalized.size() < GetABASearchJourneysMinQueryMatchLength()) {
-    return std::nullopt;
-  }
-  return base::FastHash(base::as_byte_span(normalized));
+  return HashNormalizedText(*normalized);
 }
 
 void SearchJourneyTracker::OnCopyRecorded(SessionID source_tab_id,
@@ -366,20 +417,22 @@ GURL SearchJourneyTracker::MaybeAppendCopyMatchParam(const GURL& url) {
   if (!search::DefaultSearchProviderIsGoogle(template_url_service_)) {
     return url;
   }
-  const std::optional<size_t> query_hash =
-      NormalizeForJourneyMatch(GetSearchTerms(url));
-  if (!query_hash.has_value()) {
+  const std::u16string search_terms = GetSearchTerms(url);
+  if (search_terms.empty()) {
     return url;
   }
 
   EvictExpiredRecords();
-  if (std::ranges::none_of(ring_buffer_, [&](const CopyRecord& record) {
-        return !record.is_context_menu_search &&
-               record.normalized_query_hash == *query_hash;
-      })) {
-    return url;
+  const CopyMatchResult match = FindMatchingCopy(
+      ring_buffer_, search_terms,
+      [](const CopyRecord& record) { return !record.is_context_menu_search; });
+  switch (match.type) {
+    case SearchJourneyCopyMatchType::kNone:
+      return url;
+    case SearchJourneyCopyMatchType::kExact:
+      return net::AppendOrReplaceQueryParameter(url, kCopyMatchParam, "1");
   }
-  return net::AppendOrReplaceQueryParameter(url, kCopyMatchParam, "1");
+  NOTREACHED();
 }
 
 void SearchJourneyTracker::OnSearchNavigationCommitted(
@@ -424,10 +477,29 @@ void SearchJourneyTracker::OnSearchNavigationCommitted(
   journey.search_tab_id = search_tab_id;
   journey.search_terms = std::u16string(search_terms);
   journey.search_committed_time = base::TimeTicks::Now();
-  if (const CopyRecord* matching_copy =
-          FindMatchingCopyFromTab(source_tab_->tab_id, search_terms)) {
-    journey.matched_copy = true;
-    journey.is_context_menu_search = matching_copy->is_context_menu_search;
+  const SessionID source_tab_id = source_tab_->tab_id;
+  const int source_nav_entry_id = source_tab_->nav_entry_id;
+  const CopyMatchResult match = FindMatchingCopy(
+      ring_buffer_, search_terms,
+      [source_tab_id, source_nav_entry_id](const CopyRecord& record) {
+        return record.source_tab_id == source_tab_id &&
+               (!record.is_context_menu_search ||
+                record.source_nav_entry_id == source_nav_entry_id);
+      });
+  journey.copy_match_type = match.type;
+  journey.is_context_menu_search = match.context_menu_record_index.has_value();
+  if (match.context_menu_record_index.has_value()) {
+    // Consume the one-shot context-menu record so a later omnibox/realbox
+    // search for the same query (which receives `ictfc` from an earlier
+    // clipboard copy) isn't mislabeled as a context-menu search. Known
+    // limitation: context-menu searches that never arm a journey (e.g., opened
+    // in the background or aborted before commit) remain in `ring_buffer_`
+    // until `source_tab_id` navigates away or TTL; a follow-up can key directly
+    // off `chrome_navigation_initiator::kContextMenuSearch` instead.
+    CHECK_LT(*match.context_menu_record_index, ring_buffer_.size());
+    ring_buffer_.erase(
+        ring_buffer_.begin() +
+        base::checked_cast<std::ptrdiff_t>(*match.context_menu_record_index));
   }
   // A new journey for Tab A replaces its earlier one, as in A -> B -> A -> C.
   EraseJourney(source_tab_->tab_id,
@@ -564,6 +636,24 @@ void SearchJourneyTracker::OnSourceTabNavigated(SessionID source_tab_id,
   }
   // Journeys past their TTL are recorded as expired rather than navigated.
   EvictExpiredRecords();
+  // Drop stale context-menu records from other entries on `source_tab_id` so
+  // they don't occupy `ring_buffer_` until TTL or re-match after navigating
+  // back. Keep records matching `source_tab_` while `source_tab_id` is inactive
+  // so a background navigation doesn't drop the label for an in-flight
+  // context-menu search.
+  const std::optional<int> pending_source_nav_entry_id =
+      (source_tab_ && active_tab_id_ != source_tab_id &&
+       source_tab_->tab_id == source_tab_id)
+          ? std::make_optional(source_tab_->nav_entry_id)
+          : std::nullopt;
+  std::erase_if(
+      ring_buffer_, [source_tab_id, nav_entry_id,
+                     pending_source_nav_entry_id](const CopyRecord& record) {
+        return record.is_context_menu_search &&
+               record.source_tab_id == source_tab_id &&
+               record.source_nav_entry_id != nav_entry_id &&
+               record.source_nav_entry_id != pending_source_nav_entry_id;
+      });
   if (auto it = active_journeys_.find(source_tab_id);
       it != active_journeys_.end() &&
       it->second.source_nav_entry_id != nav_entry_id) {
@@ -674,8 +764,8 @@ void SearchJourneyTracker::RecordCopy(SessionID source_tab_id,
       !source_tab_id.is_valid()) {
     return;
   }
-  std::optional<size_t> hash = NormalizeForJourneyMatch(text);
-  if (!hash.has_value()) {
+  std::optional<std::u16string> normalized = NormalizeTextForJourneyMatch(text);
+  if (!normalized.has_value()) {
     return;
   }
 
@@ -683,7 +773,7 @@ void SearchJourneyTracker::RecordCopy(SessionID source_tab_id,
 
   CopyRecord record;
   record.timestamp = base::TimeTicks::Now();
-  record.normalized_query_hash = *hash;
+  record.normalized_query_hash = HashNormalizedText(*normalized);
   record.source_tab_id = source_tab_id;
   record.source_nav_entry_id = source_nav_entry_id;
   record.nonce = base::RandUint64();
@@ -694,23 +784,6 @@ void SearchJourneyTracker::RecordCopy(SessionID source_tab_id,
   while (ring_buffer_.size() > max_ring_buffer_size) {
     ring_buffer_.pop_front();
   }
-}
-
-const CopyRecord* SearchJourneyTracker::FindMatchingCopyFromTab(
-    SessionID tab_id,
-    std::u16string_view search_terms) const {
-  const std::optional<size_t> query_hash =
-      NormalizeForJourneyMatch(search_terms);
-  if (!query_hash.has_value()) {
-    return nullptr;
-  }
-  for (const CopyRecord& record : base::Reversed(ring_buffer_)) {
-    if (record.source_tab_id == tab_id &&
-        record.normalized_query_hash == *query_hash) {
-      return &record;
-    }
-  }
-  return nullptr;
 }
 
 }  // namespace contextual_tasks

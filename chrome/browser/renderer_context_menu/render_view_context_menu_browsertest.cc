@@ -6302,9 +6302,9 @@ class ABASearchJourneysContextMenuBrowserTest : public ContextMenuBrowserTest {
 
 // Verifies that executing "Search Google for…" records the selected text in
 // `SearchJourneyTracker` with the source tab's SessionID and committed
-// NavigationEntry ID, and that `NormalizeForJourneyMatch` produces the same
-// hash as the committed SRP's `q` parameter even when the selection contains
-// `AutocompleteInput::kInvalidChars`.
+// NavigationEntry ID, and that `NormalizeForJourneyMatchForTesting` produces
+// the same hash as the committed SRP's `q` parameter even when the selection
+// contains `AutocompleteInput::kInvalidChars`.
 IN_PROC_BROWSER_TEST_F(ABASearchJourneysContextMenuBrowserTest,
                        SearchWebForRecordsCopyMatchingCommittedSrpQuery) {
   // Only HTTPS pages can be the source tab of a journey.
@@ -6349,7 +6349,7 @@ IN_PROC_BROWSER_TEST_F(ABASearchJourneysContextMenuBrowserTest,
 
   // Extract the search terms from the SRP URL opened by the context menu and
   // verify that its normalized hash agrees with the recorded selection and
-  // labels the journey as a copy match.
+  // labels the journey as a context-menu search rather than a copy match.
   TemplateURLService* template_url_service =
       TemplateURLServiceFactory::GetForProfile(browser()->GetProfile());
   ASSERT_TRUE(template_url_service);
@@ -6361,23 +6361,27 @@ IN_PROC_BROWSER_TEST_F(ABASearchJourneysContextMenuBrowserTest,
   ASSERT_TRUE(default_provider->ExtractSearchTermsFromURL(
       search_web_contents->GetVisibleURL(),
       template_url_service->search_terms_data(), &extracted_search_terms));
-  EXPECT_EQ(contextual_tasks::SearchJourneyTracker::NormalizeForJourneyMatch(
-                kRawSelection),
-            contextual_tasks::SearchJourneyTracker::NormalizeForJourneyMatch(
-                extracted_search_terms));
+  EXPECT_EQ(contextual_tasks::SearchJourneyTracker::
+                NormalizeForJourneyMatchForTesting(kRawSelection),
+            contextual_tasks::SearchJourneyTracker::
+                NormalizeForJourneyMatchForTesting(extracted_search_terms));
+
+  // Check before `OnSearchNavigationCommitted()` consumes the record: the
+  // selection isn't a copy, so an omnibox search for it doesn't get the
+  // copy-match parameter.
+  const GURL search_url = search_web_contents->GetVisibleURL();
+  EXPECT_EQ(tracker()->MaybeAppendCopyMatchParam(search_url), search_url);
 
   tracker()->OnSearchNavigationCommitted(search_tab_id, extracted_search_terms);
+  EXPECT_EQ(0u, tracker()->GetRingBufferSizeForTesting());
   const auto& journeys = tracker()->GetActiveJourneysForTesting();
   auto it = journeys.find(source_tab_id);
   ASSERT_NE(it, journeys.end());
   EXPECT_EQ(source_nav_entry_id, it->second.source_nav_entry_id);
   EXPECT_EQ(search_tab_id, it->second.search_tab_id);
-  EXPECT_TRUE(it->second.matched_copy);
-
-  // The selection isn't a copy, so a later omnibox search for it doesn't get
-  // the copy-match parameter.
-  const GURL search_url = search_web_contents->GetVisibleURL();
-  EXPECT_EQ(tracker()->MaybeAppendCopyMatchParam(search_url), search_url);
+  EXPECT_EQ(it->second.copy_match_type,
+            contextual_tasks::SearchJourneyCopyMatchType::kNone);
+  EXPECT_TRUE(it->second.is_context_menu_search);
 }
 
 // Verifies that if Enterprise Data Controls cancels the context-menu search,

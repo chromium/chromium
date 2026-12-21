@@ -176,6 +176,15 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/contextual_tasks/contextual_tasks_web_contents_user_data.h:ContextualTasksThreadContextLibraryUpdateOutcome) -->
 
+<!-- LINT.IfChange(SearchJourneyCopyMatchType) -->
+
+<enum name="SearchJourneyCopyMatchType">
+  <int value="0" label="None"/>
+  <int value="1" label="Exact"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/contextual_tasks/search_journey_tracker.h:SearchJourneyCopyMatchType) -->
+
 <!-- LINT.IfChange(SearchJourneyCueOutcome) -->
 
 <enum name="SearchJourneyCueOutcome">
