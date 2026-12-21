@@ -35,9 +35,10 @@ declare_args() {
   pgo_data_path = ""
 
   # Whether to apply Chrome PGO instrumentation and optimization flags to Rust
-  # targets when chrome_pgo_phase is 1 or 2.
-  # TODO(crbug.com/593610928): Enable by default once verified.
-  enable_rust_pgo = false
+  # targets when chrome_pgo_phase is 1 or 2. Enabled on desktop first; Android,
+  # Fuchsia, and iOS Blink remain opt-in for a follow-up rollout.
+  # TODO(crbug.com/593610928): Enable on Android and evaluate Fuchsia/iOS.
+  enable_rust_pgo = is_win || is_mac || (is_linux && !is_castos)
 
   # Whether to enable temporal pgo or not (experimental).
   temporal_pgo_profile = false
