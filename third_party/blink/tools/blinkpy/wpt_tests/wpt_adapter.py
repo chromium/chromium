@@ -166,7 +166,9 @@ class WPTAdapter:
 
     def _set_up_runner_options(self, tmp_dir):
         """Set up wptrunner options based on run_wpt_tests.py arguments and defaults."""
-        parser = wptcommandline.create_parser()
+        parser = wptcommandline.create_parser(
+            product_choices=[self.product.name]
+        )
         # Nightly installation is not supported, so just add defaults.
         parser.set_defaults(
             prompt=False,
