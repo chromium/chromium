@@ -1,0 +1,4 @@
+Tests that skipping a view transition while paused on a node-removed DOM breakpoint during Unbind does not UAF the view transition names vector.
+Paused on node-removed
+Completed
+
