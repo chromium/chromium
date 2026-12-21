@@ -72,7 +72,7 @@ class DebugRecordingFileProviderTest : public testing::Test {
         .AddExtension(kWavExtension);
   }
 
-  MOCK_METHOD1(OnFileCreated, void(bool));
+  MOCK_METHOD(void, OnFileCreated, (bool));
   void FileCreated(base::File file) { OnFileCreated(file.IsValid()); }
 
  protected:

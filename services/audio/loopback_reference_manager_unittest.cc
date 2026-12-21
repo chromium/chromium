@@ -41,16 +41,18 @@ using Error = media::AudioInputStream::AudioInputCallback::Error;
 class MockAudioLog : public media::AudioLog {
  public:
   MockAudioLog() {}
-  MOCK_METHOD2(OnCreated,
-               void(const media::AudioParameters& params,
-                    const std::string& device_id));
+  MOCK_METHOD(void,
+              OnCreated,
+              (const media::AudioParameters& params,
+               const std::string& device_id),
+              (override));
 
-  MOCK_METHOD0(OnStarted, void());
-  MOCK_METHOD0(OnStopped, void());
-  MOCK_METHOD0(OnClosed, void());
-  MOCK_METHOD0(OnError, void());
-  MOCK_METHOD1(OnSetVolume, void(double));
-  MOCK_METHOD1(OnProcessingStateChanged, void(const std::string&));
+  MOCK_METHOD(void, OnStarted, (), (override));
+  MOCK_METHOD(void, OnStopped, (), (override));
+  MOCK_METHOD(void, OnClosed, (), (override));
+  MOCK_METHOD(void, OnError, (), (override));
+  MOCK_METHOD(void, OnSetVolume, (double), (override));
+  MOCK_METHOD(void, OnProcessingStateChanged, (const std::string&), (override));
   void OnLogMessage(const std::string& message) override {
     logged_messages += message;
   }
@@ -58,17 +60,19 @@ class MockAudioLog : public media::AudioLog {
 };
 class MockAudioInputStream : public media::AudioInputStream {
  public:
-  MOCK_METHOD0(Open, OpenOutcome());
-  MOCK_METHOD0(Stop, void());
-  MOCK_METHOD0(Close, void());
-  MOCK_METHOD0(GetMaxVolume, double());
-  MOCK_METHOD1(SetVolume, void(double volume));
-  MOCK_METHOD0(GetVolume, double());
-  MOCK_METHOD1(SetAutomaticGainControl, bool(bool enabled));
-  MOCK_METHOD0(GetAutomaticGainControl, bool());
-  MOCK_METHOD0(IsMuted, bool());
-  MOCK_METHOD1(SetOutputDeviceForAec,
-               void(const std::string& output_device_id));
+  MOCK_METHOD(OpenOutcome, Open, (), (override));
+  MOCK_METHOD(void, Stop, (), (override));
+  MOCK_METHOD(void, Close, (), (override));
+  MOCK_METHOD(double, GetMaxVolume, (), (override));
+  MOCK_METHOD(void, SetVolume, (double volume), (override));
+  MOCK_METHOD(double, GetVolume, (), (override));
+  MOCK_METHOD(bool, SetAutomaticGainControl, (bool enabled), (override));
+  MOCK_METHOD(bool, GetAutomaticGainControl, (), (override));
+  MOCK_METHOD(bool, IsMuted, (), (override));
+  MOCK_METHOD(void,
+              SetOutputDeviceForAec,
+              (const std::string& output_device_id),
+              (override));
 
   void Start(AudioInputCallback* callback) override {
     captured_callback_ = callback;

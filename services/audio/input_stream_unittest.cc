@@ -70,9 +70,9 @@ class MockStreamClient : public media::mojom::AudioInputStreamClient {
 
   void CloseBinding() { receiver_.reset(); }
 
-  MOCK_METHOD1(OnError, void(media::mojom::InputStreamErrorCode));
-  MOCK_METHOD1(OnMutedStateChanged, void(bool));
-  MOCK_METHOD0(BindingConnectionError, void());
+  MOCK_METHOD(void, OnError, (media::mojom::InputStreamErrorCode), (override));
+  MOCK_METHOD(void, OnMutedStateChanged, (bool), (override));
+  MOCK_METHOD(void, BindingConnectionError, ());
 
  private:
   mojo::Receiver<media::mojom::AudioInputStreamClient> receiver_{this};
@@ -96,9 +96,9 @@ class MockStreamObserver : public media::mojom::AudioInputStreamObserver {
 
   void CloseBinding() { receiver_.reset(); }
 
-  MOCK_METHOD0(DidStartRecording, void());
+  MOCK_METHOD(void, DidStartRecording, (), (override));
 
-  MOCK_METHOD0(BindingConnectionError, void());
+  MOCK_METHOD(void, BindingConnectionError, ());
 
  private:
   mojo::Receiver<media::mojom::AudioInputStreamObserver> receiver_{this};
@@ -113,16 +113,16 @@ class MockStream : public media::AudioInputStream {
 
   double GetMaxVolume() override { return 1; }
 
-  MOCK_METHOD0(Open, media::AudioInputStream::OpenOutcome());
-  MOCK_METHOD1(Start, void(AudioInputCallback*));
-  MOCK_METHOD0(Stop, void());
-  MOCK_METHOD0(Close, void());
-  MOCK_METHOD1(SetVolume, void(double));
-  MOCK_METHOD0(GetVolume, double());
-  MOCK_METHOD1(SetAutomaticGainControl, bool(bool));
-  MOCK_METHOD0(GetAutomaticGainControl, bool());
-  MOCK_METHOD0(IsMuted, bool());
-  MOCK_METHOD1(SetOutputDeviceForAec, void(const std::string&));
+  MOCK_METHOD(media::AudioInputStream::OpenOutcome, Open, (), (override));
+  MOCK_METHOD(void, Start, (AudioInputCallback*), (override));
+  MOCK_METHOD(void, Stop, (), (override));
+  MOCK_METHOD(void, Close, (), (override));
+  MOCK_METHOD(void, SetVolume, (double), (override));
+  MOCK_METHOD(double, GetVolume, (), (override));
+  MOCK_METHOD(bool, SetAutomaticGainControl, (bool), (override));
+  MOCK_METHOD(bool, GetAutomaticGainControl, (), (override));
+  MOCK_METHOD(bool, IsMuted, (), (override));
+  MOCK_METHOD(void, SetOutputDeviceForAec, (const std::string&), (override));
 };
 
 }  // namespace
@@ -217,8 +217,10 @@ class AudioServiceInputStreamTest : public testing::Test {
     CreatedCallback(!!ptr, initially_muted);
   }
 
-  MOCK_METHOD2(CreatedCallback, void(bool /*valid*/, bool /*initially_muted*/));
-  MOCK_METHOD1(BadMessageCallback, void(const std::string&));
+  MOCK_METHOD(void,
+              CreatedCallback,
+              (bool /*valid*/, bool /*initially_muted*/));
+  MOCK_METHOD(void, BadMessageCallback, (const std::string&));
 
  protected:
   base::test::TaskEnvironment scoped_task_env_;

@@ -33,18 +33,20 @@ class MockLog : public media::mojom::AudioLog {
     return remote;
   }
 
-  MOCK_METHOD2(OnCreated,
-               void(const media::AudioParameters& params,
-                    const std::string& device_id));
-  MOCK_METHOD0(OnStarted, void());
-  MOCK_METHOD0(OnStopped, void());
-  MOCK_METHOD0(OnClosed, void());
-  MOCK_METHOD0(OnError, void());
-  MOCK_METHOD1(OnSetVolume, void(double));
-  MOCK_METHOD1(OnProcessingStateChanged, void(const std::string&));
-  MOCK_METHOD1(OnLogMessage, void(const std::string&));
+  MOCK_METHOD(void,
+              OnCreated,
+              (const media::AudioParameters& params,
+               const std::string& device_id),
+              (override));
+  MOCK_METHOD(void, OnStarted, (), (override));
+  MOCK_METHOD(void, OnStopped, (), (override));
+  MOCK_METHOD(void, OnClosed, (), (override));
+  MOCK_METHOD(void, OnError, (), (override));
+  MOCK_METHOD(void, OnSetVolume, (double), (override));
+  MOCK_METHOD(void, OnProcessingStateChanged, (const std::string&), (override));
+  MOCK_METHOD(void, OnLogMessage, (const std::string&), (override));
 
-  MOCK_METHOD0(BindingConnectionError, void());
+  MOCK_METHOD(void, BindingConnectionError, ());
 
  private:
   mojo::Receiver<media::mojom::AudioLog> receiver_;

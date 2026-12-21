@@ -30,17 +30,19 @@ namespace {
 class MockAudioLog : public media::mojom::AudioLog {
  public:
   MockAudioLog() {}
-  MOCK_METHOD2(OnCreated,
-               void(const media::AudioParameters& params,
-                    const std::string& device_id));
+  MOCK_METHOD(void,
+              OnCreated,
+              (const media::AudioParameters& params,
+               const std::string& device_id),
+              (override));
 
-  MOCK_METHOD0(OnStarted, void());
-  MOCK_METHOD0(OnStopped, void());
-  MOCK_METHOD0(OnClosed, void());
-  MOCK_METHOD0(OnError, void());
-  MOCK_METHOD1(OnSetVolume, void(double));
-  MOCK_METHOD1(OnProcessingStateChanged, void(const std::string&));
-  MOCK_METHOD1(OnLogMessage, void(const std::string&));
+  MOCK_METHOD(void, OnStarted, (), (override));
+  MOCK_METHOD(void, OnStopped, (), (override));
+  MOCK_METHOD(void, OnClosed, (), (override));
+  MOCK_METHOD(void, OnError, (), (override));
+  MOCK_METHOD(void, OnSetVolume, (double), (override));
+  MOCK_METHOD(void, OnProcessingStateChanged, (const std::string&), (override));
+  MOCK_METHOD(void, OnLogMessage, (const std::string&), (override));
 };
 
 class MockAudioLogFactory : public media::mojom::AudioLogFactory {
@@ -56,8 +58,9 @@ class MockAudioLogFactory : public media::mojom::AudioLogFactory {
   MockAudioLogFactory(const MockAudioLogFactory&) = delete;
   MockAudioLogFactory& operator=(const MockAudioLogFactory&) = delete;
 
-  MOCK_METHOD2(MockCreateAudioLog,
-               void(media::mojom::AudioLogComponent, int32_t));
+  MOCK_METHOD(void,
+              MockCreateAudioLog,
+              (media::mojom::AudioLogComponent, int32_t));
 
   void CreateAudioLog(media::mojom::AudioLogComponent component,
                       int32_t component_id,

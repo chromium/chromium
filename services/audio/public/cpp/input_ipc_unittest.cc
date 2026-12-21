@@ -34,8 +34,8 @@ const double kNewVolume = 0.271828;
 
 class MockStream : public media::mojom::AudioInputStream {
  public:
-  MOCK_METHOD0(Record, void());
-  MOCK_METHOD1(SetVolume, void(double));
+  MOCK_METHOD(void, Record, (), (override));
+  MOCK_METHOD(void, SetVolume, (double), (override));
 };
 
 class TestStreamFactory : public audio::FakeStreamFactory {
@@ -78,9 +78,11 @@ class TestStreamFactory : public audio::FakeStreamFactory {
              initially_muted_, base::UnguessableToken::Create());
   }
 
-  MOCK_METHOD2(AssociateInputAndOutputForAec,
-               void(const base::UnguessableToken& input_stream_id,
-                    const std::string& output_device_id));
+  MOCK_METHOD(void,
+              AssociateInputAndOutputForAec,
+              (const base::UnguessableToken& input_stream_id,
+               const std::string& output_device_id),
+              (override));
 
   mojo::PendingRemote<media::mojom::AudioStreamFactory> MakeRemote() {
     return receiver_.BindNewPipeAndPassRemote();
@@ -105,10 +107,13 @@ class MockDelegate : public media::AudioInputIPCDelegate {
     GotOnStreamCreated(initially_muted);
   }
 
-  MOCK_METHOD1(GotOnStreamCreated, void(bool initially_muted));
-  MOCK_METHOD1(OnError, void(media::AudioCapturerSource::ErrorCode));
-  MOCK_METHOD1(OnMuted, void(bool));
-  MOCK_METHOD0(OnIPCClosed, void());
+  MOCK_METHOD(void, GotOnStreamCreated, (bool initially_muted));
+  MOCK_METHOD(void,
+              OnError,
+              (media::AudioCapturerSource::ErrorCode),
+              (override));
+  MOCK_METHOD(void, OnMuted, (bool), (override));
+  MOCK_METHOD(void, OnIPCClosed, (), (override));
 };
 
 class InputIPCTest : public ::testing::Test {

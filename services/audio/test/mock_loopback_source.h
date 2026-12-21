@@ -19,12 +19,15 @@ class MockLoopbackSource : public LoopbackSource {
   MockLoopbackSource(const MockLoopbackSource&) = delete;
   MockLoopbackSource& operator=(const MockLoopbackSource&) = delete;
 
-  MOCK_CONST_METHOD0(GetAudioParameters, const media::AudioParameters&());
-  MOCK_METHOD1(StartSnooping, void(Snooper* snooper));
-  MOCK_METHOD1(StopSnooping, void(Snooper* snooper));
-  MOCK_METHOD0(StartMuting, void());
-  MOCK_METHOD0(StopMuting, void());
-  MOCK_METHOD0(IsMuting, bool());
+  MOCK_METHOD(const media::AudioParameters&,
+              GetAudioParameters,
+              (),
+              (const, override));
+  MOCK_METHOD(void, StartSnooping, (Snooper * snooper), (override));
+  MOCK_METHOD(void, StopSnooping, (Snooper * snooper), (override));
+  MOCK_METHOD(void, StartMuting, (), (override));
+  MOCK_METHOD(void, StopMuting, (), (override));
+  MOCK_METHOD(bool, IsMuting, ());
 };
 
 }  // namespace audio

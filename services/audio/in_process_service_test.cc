@@ -147,7 +147,7 @@ class FakeSystemInfoTest : public InProcessServiceTest<false>,
   ~FakeSystemInfoTest() override = default;
 
  protected:
-  MOCK_METHOD0(MethodCalled, void());
+  MOCK_METHOD(void, MethodCalled, ());
 
  private:
   void HasInputDevices(HasInputDevicesCallback callback) override {

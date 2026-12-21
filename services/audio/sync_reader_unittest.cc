@@ -148,7 +148,7 @@ class MockOutputGlitchCounter : public OutputGlitchCounter {
   MockOutputGlitchCounter(const MockOutputGlitchCounter&) = delete;
   MockOutputGlitchCounter& operator=(const MockOutputGlitchCounter&) = delete;
 
-  MOCK_METHOD2(ReportMissedCallback, void(bool, bool));
+  MOCK_METHOD(void, ReportMissedCallback, (bool, bool), (override));
 };
 
 class SyncReaderTest : public ::testing::Test {

@@ -29,7 +29,7 @@ class MockDeviceListener : public mojom::DeviceListener {
   MockDeviceListener(const MockDeviceListener&) = delete;
   MockDeviceListener& operator=(const MockDeviceListener&) = delete;
 
-  MOCK_METHOD0(DevicesChanged, void());
+  MOCK_METHOD(void, DevicesChanged, (), (override));
 
  private:
   mojo::Receiver<audio::mojom::DeviceListener> receiver_;

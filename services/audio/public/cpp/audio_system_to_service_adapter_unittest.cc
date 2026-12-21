@@ -438,8 +438,8 @@ class AudioSystemToServiceAdapterDisconnectTest : public testing::Test {
     ClientDisconnected();
   }
 
-  MOCK_METHOD0(ClientConnected, void(void));
-  MOCK_METHOD0(ClientDisconnected, void(void));
+  MOCK_METHOD(void, ClientConnected, ());
+  MOCK_METHOD(void, ClientDisconnected, ());
 
   base::test::SingleThreadTaskEnvironment task_environment_{
       base::test::SingleThreadTaskEnvironment::TimeSource::MOCK_TIME};

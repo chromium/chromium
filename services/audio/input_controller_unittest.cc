@@ -118,9 +118,12 @@ class MockInputControllerEventHandler : public InputController::EventHandler {
 
   const std::vector<std::string>& log_messages() const { return log_messages_; }
 
-  MOCK_METHOD1(OnCreated, void(bool initially_muted));
-  MOCK_METHOD1(OnError, void(InputController::ErrorCode error_code));
-  MOCK_METHOD1(OnMuted, void(bool is_muted));
+  MOCK_METHOD(void, OnCreated, (bool initially_muted), (override));
+  MOCK_METHOD(void,
+              OnError,
+              (InputController::ErrorCode error_code),
+              (override));
+  MOCK_METHOD(void, OnMuted, (bool is_muted), (override));
 
  private:
   std::vector<std::string> log_messages_;
@@ -138,22 +141,24 @@ class MockSyncWriter : public InputController::SyncWriter {
                const media::AudioGlitchInfo& audio_glitch_info,
                const media::AudioProcessingMetadata& metadata),
               (override));
-  MOCK_METHOD0(Close, void());
+  MOCK_METHOD(void, Close, (), (override));
 };
 
 class MockAudioInputStream : public media::AudioInputStream {
  public:
-  MOCK_METHOD0(Open, OpenOutcome());
-  MOCK_METHOD0(Stop, void());
-  MOCK_METHOD0(Close, void());
-  MOCK_METHOD0(GetMaxVolume, double());
-  MOCK_METHOD1(SetVolume, void(double volume));
-  MOCK_METHOD0(GetVolume, double());
-  MOCK_METHOD1(SetAutomaticGainControl, bool(bool enabled));
-  MOCK_METHOD0(GetAutomaticGainControl, bool());
-  MOCK_METHOD0(IsMuted, bool());
-  MOCK_METHOD1(SetOutputDeviceForAec,
-               void(const std::string& output_device_id));
+  MOCK_METHOD(OpenOutcome, Open, (), (override));
+  MOCK_METHOD(void, Stop, (), (override));
+  MOCK_METHOD(void, Close, (), (override));
+  MOCK_METHOD(double, GetMaxVolume, (), (override));
+  MOCK_METHOD(void, SetVolume, (double volume), (override));
+  MOCK_METHOD(double, GetVolume, (), (override));
+  MOCK_METHOD(bool, SetAutomaticGainControl, (bool enabled), (override));
+  MOCK_METHOD(bool, GetAutomaticGainControl, (), (override));
+  MOCK_METHOD(bool, IsMuted, (), (override));
+  MOCK_METHOD(void,
+              SetOutputDeviceForAec,
+              (const std::string& output_device_id),
+              (override));
 
   void Start(AudioInputCallback* callback) override {
     captured_callback_ = callback;

@@ -88,9 +88,9 @@ class MockOutputControllerEventHandler : public OutputController::EventHandler {
   MockOutputControllerEventHandler& operator=(
       const MockOutputControllerEventHandler&) = delete;
 
-  MOCK_METHOD0(OnControllerPlaying, void());
-  MOCK_METHOD0(OnControllerPaused, void());
-  MOCK_METHOD0(OnControllerError, void());
+  MOCK_METHOD(void, OnControllerPlaying, (), (override));
+  MOCK_METHOD(void, OnControllerPaused, (), (override));
+  MOCK_METHOD(void, OnControllerError, (), (override));
   void OnLog(std::string_view message) override {
     log_messages_.emplace_back(message);
   }
@@ -110,12 +110,14 @@ class MockOutputControllerSyncReader : public OutputController::SyncReader {
   MockOutputControllerSyncReader& operator=(
       const MockOutputControllerSyncReader&) = delete;
 
-  MOCK_METHOD3(RequestMoreData,
-               void(base::TimeDelta delay,
-                    base::TimeTicks delay_timestamp,
-                    const media::AudioGlitchInfo& glitch_info));
-  MOCK_METHOD2(Read, bool(AudioBus* dest, bool is_mixing));
-  MOCK_METHOD0(Close, void());
+  MOCK_METHOD(void,
+              RequestMoreData,
+              (base::TimeDelta delay,
+               base::TimeTicks delay_timestamp,
+               const media::AudioGlitchInfo& glitch_info),
+              (override));
+  MOCK_METHOD(bool, Read, (AudioBus * dest, bool is_mixing), (override));
+  MOCK_METHOD(void, Close, (), (override));
 };
 
 class MockStreamFactory {
@@ -149,12 +151,12 @@ class MockAudioOutputStream : public AudioOutputStream,
 
   // We forward to a fake stream to get automatic OnMoreData callbacks,
   // required by some tests.
-  MOCK_METHOD0(DidOpen, void());
-  MOCK_METHOD0(DidStart, void());
-  MOCK_METHOD0(DidStop, void());
-  MOCK_METHOD0(DidClose, void());
-  MOCK_METHOD1(DidSetVolume, void(double));
-  MOCK_METHOD0(DidFlush, void());
+  MOCK_METHOD(void, DidOpen, ());
+  MOCK_METHOD(void, DidStart, ());
+  MOCK_METHOD(void, DidStop, ());
+  MOCK_METHOD(void, DidClose, ());
+  MOCK_METHOD(void, DidSetVolume, (double));
+  MOCK_METHOD(void, DidFlush, ());
 
   bool Open() override {
     if (impl_)
@@ -262,7 +264,7 @@ class MockSnooper : public Snoopable::Snooper {
 
   ~MockSnooper() override = default;
 
-  MOCK_METHOD0(DidProvideData, void());
+  MOCK_METHOD(void, DidProvideData, ());
 
   void OnData(const media::AudioBus& audio_bus,
               base::TimeTicks reference_time,
@@ -863,11 +865,11 @@ TEST_F(OutputControllerTest, FlushesAfterDeviceChange) {
 
 class MockAudioOutputStreamForMixing : public AudioOutputStream {
  public:
-  MOCK_METHOD0(Open, bool());
-  MOCK_METHOD0(DidStart, void());
-  MOCK_METHOD0(Stop, void());
-  MOCK_METHOD0(Close, void());
-  MOCK_METHOD0(Flush, void());
+  MOCK_METHOD(bool, Open, (), (override));
+  MOCK_METHOD(void, DidStart, ());
+  MOCK_METHOD(void, Stop, (), (override));
+  MOCK_METHOD(void, Close, (), (override));
+  MOCK_METHOD(void, Flush, (), (override));
 
   void SetVolume(double volume) override {}
   void GetVolume(double* volume) override {}

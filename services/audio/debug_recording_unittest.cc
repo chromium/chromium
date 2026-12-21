@@ -49,10 +49,10 @@ class MockFileProvider : public mojom::DebugRecordingFileProvider {
   MockFileProvider(const MockFileProvider&) = delete;
   MockFileProvider& operator=(const MockFileProvider&) = delete;
 
-  MOCK_METHOD2(DoCreateWavFile,
-               void(media::AudioDebugRecordingStreamType stream_type,
-                    uint32_t id));
-  MOCK_METHOD1(DoCreateAecdumpFile, void(uint32_t id));
+  MOCK_METHOD(void,
+              DoCreateWavFile,
+              (media::AudioDebugRecordingStreamType stream_type, uint32_t id));
+  MOCK_METHOD(void, DoCreateAecdumpFile, (uint32_t id));
 
   void CreateWavFile(media::AudioDebugRecordingStreamType stream_type,
                      uint32_t id,
@@ -77,8 +77,8 @@ class MockAecdumpRecordingManager : public media::AecdumpRecordingManager {
       scoped_refptr<base::SingleThreadTaskRunner> task_runner)
       : AecdumpRecordingManager(task_runner) {}
 
-  MOCK_METHOD1(EnableDebugRecording, void(CreateFileCallback));
-  MOCK_METHOD0(DisableDebugRecording, void());
+  MOCK_METHOD(void, EnableDebugRecording, (CreateFileCallback), (override));
+  MOCK_METHOD(void, DisableDebugRecording, (), (override));
 };
 
 class DebugRecordingTest : public media::AudioDebugRecordingTest {

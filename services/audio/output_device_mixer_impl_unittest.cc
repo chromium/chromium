@@ -36,10 +36,12 @@ MATCHER_P(AudioParamsEq, other, "AudioParameters matcher") {
 // Mock listener.
 class MockListener : public ReferenceOutput::Listener {
  public:
-  MOCK_METHOD3(OnPlayoutData,
-               void(const media::AudioBus& audio_bus,
-                    int sample_rate,
-                    base::TimeDelta delay));
+  MOCK_METHOD(void,
+              OnPlayoutData,
+              (const media::AudioBus& audio_bus,
+               int sample_rate,
+               base::TimeDelta delay),
+              (override));
   MOCK_METHOD(void, OnReferenceStreamError, (), (override));
 };
 
@@ -57,14 +59,14 @@ class MockAudioOutputStream : public AudioOutputStream {
     StartCalled();
   }
 
-  MOCK_METHOD0(StartCalled, void());
-  MOCK_METHOD0(Stop, void());
-  MOCK_METHOD0(Open, bool());
+  MOCK_METHOD(void, StartCalled, ());
+  MOCK_METHOD(void, Stop, (), (override));
+  MOCK_METHOD(bool, Open, (), (override));
   void SetVolume(double volume) final { volume_ = volume; }
   double GetVolume() { return volume_; }
-  MOCK_METHOD1(GetVolume, void(double*));
-  MOCK_METHOD0(Close, void());
-  MOCK_METHOD0(Flush, void());
+  MOCK_METHOD(void, GetVolume, (double*), (override));
+  MOCK_METHOD(void, Close, (), (override));
+  MOCK_METHOD(void, Flush, (), (override));
 
   void SimulateOnMoreData() {
     DCHECK(provided_callback_);
@@ -88,14 +90,18 @@ class MockAudioSourceCallback : public AudioOutputStream::AudioSourceCallback {
   MockAudioSourceCallback() = default;
   MockAudioSourceCallback(MockAudioSourceCallback&& other) {}
 
-  MOCK_METHOD4(OnMoreData,
-               int(base::TimeDelta delay,
-                   base::TimeTicks delay_timestamp,
-                   const media::AudioGlitchInfo& glitch_info,
-                   media::AudioBus* dest));
+  MOCK_METHOD(int,
+              OnMoreData,
+              (base::TimeDelta delay,
+               base::TimeTicks delay_timestamp,
+               const media::AudioGlitchInfo& glitch_info,
+               media::AudioBus* dest),
+              (override));
 
-  MOCK_METHOD1(OnError,
-               void(AudioOutputStream::AudioSourceCallback::ErrorType type));
+  MOCK_METHOD(void,
+              OnError,
+              (AudioOutputStream::AudioSourceCallback::ErrorType type),
+              (override));
 };
 
 // Mocks interesting calls of MixingGraph::Input.
@@ -103,16 +109,20 @@ class MockMixingGraphInput : public MixingGraph::Input {
  public:
   MockMixingGraphInput() = default;
   MockMixingGraphInput(MockMixingGraphInput&& other) {}
-  MOCK_CONST_METHOD0(GetParams, const media::AudioParameters&());
+  MOCK_METHOD(const media::AudioParameters&, GetParams, (), (const, override));
   void SetVolume(double volume) final { volume_ = volume; }
   double GetVolume() { return volume_; }
-  MOCK_METHOD1(Start,
-               void(AudioOutputStream::AudioSourceCallback* source_callback));
-  MOCK_METHOD0(Stop, void());
-  MOCK_METHOD3(ProvideInput,
-               double(media::AudioBus* audio_bus,
-                      uint32_t frames_delayed,
-                      const media::AudioGlitchInfo& glitch_info));
+  MOCK_METHOD(void,
+              Start,
+              (AudioOutputStream::AudioSourceCallback * source_callback),
+              (override));
+  MOCK_METHOD(void, Stop, (), (override));
+  MOCK_METHOD(double,
+              ProvideInput,
+              (media::AudioBus * audio_bus,
+               uint32_t frames_delayed,
+               const media::AudioGlitchInfo& glitch_info),
+              (override));
 
  private:
   double volume_ = 0;
@@ -132,10 +142,12 @@ class FakeMixingGraphInput : public MixingGraph::Input {
   }
   void Stop() final { mock_input_->Stop(); }
 
-  MOCK_METHOD3(ProvideInput,
-               double(media::AudioBus* audio_bus,
-                      uint32_t frames_delayed,
-                      const media::AudioGlitchInfo& glitch_info));
+  MOCK_METHOD(double,
+              ProvideInput,
+              (media::AudioBus * audio_bus,
+               uint32_t frames_delayed,
+               const media::AudioGlitchInfo& glitch_info),
+              (override));
 
  private:
   const media::AudioParameters params_;
@@ -162,11 +174,13 @@ class MockMixingGraph : public MixingGraph {
     return create_graph_input_cb_.Run(params);
   }
 
-  MOCK_METHOD4(OnMoreData,
-               int(base::TimeDelta delay,
-                   base::TimeTicks delay_timestamp,
-                   const media::AudioGlitchInfo& glitch_info,
-                   media::AudioBus* dest));
+  MOCK_METHOD(int,
+              OnMoreData,
+              (base::TimeDelta delay,
+               base::TimeTicks delay_timestamp,
+               const media::AudioGlitchInfo& glitch_info,
+               media::AudioBus* dest),
+              (override));
 
   void OnError(AudioOutputStream::AudioSourceCallback::ErrorType type) final {
     on_error_cb_.Run(type);
@@ -178,8 +192,8 @@ class MockMixingGraph : public MixingGraph {
   }
 
  private:
-  MOCK_METHOD1(AddInput, void(MixingGraph::Input* input));
-  MOCK_METHOD1(RemoveInput, void(MixingGraph::Input* input));
+  MOCK_METHOD(void, AddInput, (MixingGraph::Input * input), (override));
+  MOCK_METHOD(void, RemoveInput, (MixingGraph::Input * input), (override));
   CreateGraphInputCallback create_graph_input_cb_;
   MixingGraph::OnMoreDataCallback on_more_data_cb_;
   MixingGraph::OnErrorCallback on_error_cb_;
@@ -217,8 +231,9 @@ class OutputDeviceMixerImplTestBase {
     ON_CALL(*this, MockCreateOutputStream).WillByDefault(Return(true));
   }
   // Registers physical output stream creation.
-  MOCK_METHOD1(MockCreateOutputStream,
-               bool(const media::AudioParameters& params));
+  MOCK_METHOD(bool,
+              MockCreateOutputStream,
+              (const media::AudioParameters& params));
 
   // Creates the mixer for testing, passing callbacks to produce mock
   // MixingGraph and mock physical output stream_under_test.
@@ -418,8 +433,9 @@ class OutputDeviceMixerImplTestBase {
   }
 
   // Called when device change callback of a MixTrack is called.
-  MOCK_METHOD1(OnDeviceChangeForMixMember,
-               void(const media::AudioParameters& params));
+  MOCK_METHOD(void,
+              OnDeviceChangeForMixMember,
+              (const media::AudioParameters& params));
 
   std::vector<base::OnceClosure> ProcessDeviceChangeAndVerifyNoCallbacksYet(
       OutputDeviceMixer* mixer) {

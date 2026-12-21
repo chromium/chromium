@@ -54,13 +54,13 @@ class MockStream : public media::AudioOutputStream {
   MockStream(const MockStream&) = delete;
   MockStream& operator=(const MockStream&) = delete;
 
-  MOCK_METHOD0(Open, bool());
-  MOCK_METHOD1(Start, void(AudioSourceCallback* callback));
-  MOCK_METHOD0(Stop, void());
-  MOCK_METHOD1(SetVolume, void(double volume));
-  MOCK_METHOD1(GetVolume, void(double* volume));
-  MOCK_METHOD0(Close, void());
-  MOCK_METHOD0(Flush, void());
+  MOCK_METHOD(bool, Open, (), (override));
+  MOCK_METHOD(void, Start, (AudioSourceCallback * callback), (override));
+  MOCK_METHOD(void, Stop, (), (override));
+  MOCK_METHOD(void, SetVolume, (double volume), (override));
+  MOCK_METHOD(void, GetVolume, (double* volume), (override));
+  MOCK_METHOD(void, Close, (), (override));
+  MOCK_METHOD(void, Flush, (), (override));
 };
 
 constexpr uint32_t kPlatformErrorDisconnectReason = static_cast<uint32_t>(
@@ -89,12 +89,13 @@ class MockObserver : public media::mojom::AudioOutputStreamObserver {
 
   void CloseBinding() { receiver_.reset(); }
 
-  MOCK_METHOD0(DidStartPlaying, void());
-  MOCK_METHOD0(DidStopPlaying, void());
-  MOCK_METHOD1(DidChangeAudibleState, void(bool));
+  MOCK_METHOD(void, DidStartPlaying, (), (override));
+  MOCK_METHOD(void, DidStopPlaying, (), (override));
+  MOCK_METHOD(void, DidChangeAudibleState, (bool), (override));
 
-  MOCK_METHOD2(BindingConnectionError,
-               void(uint32_t /*disconnect_reason*/, const std::string&));
+  MOCK_METHOD(void,
+              BindingConnectionError,
+              (uint32_t /*disconnect_reason*/, const std::string&));
 
  private:
   mojo::AssociatedReceiver<media::mojom::AudioOutputStreamObserver> receiver_{
@@ -108,7 +109,7 @@ class MockCreatedCallback {
   MockCreatedCallback(const MockCreatedCallback&) = delete;
   MockCreatedCallback& operator=(const MockCreatedCallback&) = delete;
 
-  MOCK_METHOD1(Created, void(bool /*valid*/));
+  MOCK_METHOD(void, Created, (bool /*valid*/));
 
   void OnCreated(media::mojom::ReadWriteAudioDataPipePtr ptr) {
     Created(!!ptr);
@@ -806,8 +807,8 @@ class OutputStreamAudibilityHelperTest : public ::testing::Test {
   OutputStreamAudibilityHelperTest()
       : helper_(OutputStream::MakeAudibilityHelperForTest()) {}
 
-  MOCK_METHOD0(GetPowerLevel, float());
-  MOCK_METHOD1(OnAudiblityStateChanged, void(bool));
+  MOCK_METHOD(float, GetPowerLevel, ());
+  MOCK_METHOD(void, OnAudiblityStateChanged, (bool));
 
   void VerifyAndClear() { testing::Mock::VerifyAndClear(this); }
 

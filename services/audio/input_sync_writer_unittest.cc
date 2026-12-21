@@ -106,8 +106,8 @@ class MockInputGlitchCounter : public InputGlitchCounter {
   MockInputGlitchCounter(const MockInputGlitchCounter&) = delete;
   MockInputGlitchCounter& operator=(const MockInputGlitchCounter&) = delete;
 
-  MOCK_METHOD1(ReportDroppedData, void(bool));
-  MOCK_METHOD1(ReportMissedReadDeadline, void(bool));
+  MOCK_METHOD(void, ReportDroppedData, (bool), (override));
+  MOCK_METHOD(void, ReportMissedReadDeadline, (bool), (override));
 };
 
 class InputSyncWriterTest : public testing::Test {

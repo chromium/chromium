@@ -58,11 +58,13 @@ class MockRenderCallback : public media::AudioRendererSink::RenderCallback {
 
   ~MockRenderCallback() override = default;
 
-  MOCK_METHOD4(Render,
-               int(base::TimeDelta delay,
-                   base::TimeTicks timestamp,
-                   const media::AudioGlitchInfo& glitch_info,
-                   media::AudioBus* dest));
+  MOCK_METHOD(int,
+              Render,
+              (base::TimeDelta delay,
+               base::TimeTicks timestamp,
+               const media::AudioGlitchInfo& glitch_info,
+               media::AudioBus* dest),
+              (override));
   void OnRenderError() override {}
 };
 
@@ -71,18 +73,22 @@ class MockAudioOutputIPC : public media::AudioOutputIPC {
   MockAudioOutputIPC() = default;
   ~MockAudioOutputIPC() override = default;
 
-  MOCK_METHOD3(RequestDeviceAuthorization,
-               void(media::AudioOutputIPCDelegate* delegate,
-                    const base::UnguessableToken& session_id,
-                    const std::string& device_id));
-  MOCK_METHOD2(CreateStream,
-               void(media::AudioOutputIPCDelegate* delegate,
-                    const media::AudioParameters& params));
-  MOCK_METHOD0(PlayStream, void());
-  MOCK_METHOD0(PauseStream, void());
-  MOCK_METHOD0(FlushStream, void());
-  MOCK_METHOD0(CloseStream, void());
-  MOCK_METHOD1(SetVolume, void(double volume));
+  MOCK_METHOD(void,
+              RequestDeviceAuthorization,
+              (media::AudioOutputIPCDelegate * delegate,
+               const base::UnguessableToken& session_id,
+               const std::string& device_id),
+              (override));
+  MOCK_METHOD(void,
+              CreateStream,
+              (media::AudioOutputIPCDelegate * delegate,
+               const media::AudioParameters& params),
+              (override));
+  MOCK_METHOD(void, PlayStream, (), (override));
+  MOCK_METHOD(void, PauseStream, (), (override));
+  MOCK_METHOD(void, FlushStream, (), (override));
+  MOCK_METHOD(void, CloseStream, (), (override));
+  MOCK_METHOD(void, SetVolume, (double volume), (override));
 };
 
 struct DataFlowTestEnvironment {

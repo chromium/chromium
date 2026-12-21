@@ -91,8 +91,8 @@ class MockClientAndObserver : public media::mojom::AudioInputStreamClient,
   void CloseClientBinding() { client_receiver_.reset(); }
   void CloseObserverBinding() { observer_receiver_.reset(); }
 
-  MOCK_METHOD1(OnError, void(media::mojom::InputStreamErrorCode));
-  MOCK_METHOD0(DidStartRecording, void());
+  MOCK_METHOD(void, OnError, (media::mojom::InputStreamErrorCode), (override));
+  MOCK_METHOD(void, DidStartRecording, (), (override));
   void OnMutedStateChanged(bool) override { NOTREACHED(); }
 
  private:

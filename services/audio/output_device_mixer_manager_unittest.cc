@@ -93,13 +93,16 @@ class MockAudioOutputStream : public AudioOutputStream {
   MockAudioOutputStream() = default;
   ~MockAudioOutputStream() override = default;
 
-  MOCK_METHOD1(Start, void(AudioOutputStream::AudioSourceCallback*));
-  MOCK_METHOD0(Stop, void());
-  MOCK_METHOD0(Open, bool());
-  MOCK_METHOD1(SetVolume, void(double volume));
-  MOCK_METHOD1(GetVolume, void(double* volume));
-  MOCK_METHOD0(Close, void());
-  MOCK_METHOD0(Flush, void());
+  MOCK_METHOD(void,
+              Start,
+              (AudioOutputStream::AudioSourceCallback*),
+              (override));
+  MOCK_METHOD(void, Stop, (), (override));
+  MOCK_METHOD(bool, Open, (), (override));
+  MOCK_METHOD(void, SetVolume, (double volume), (override));
+  MOCK_METHOD(void, GetVolume, (double* volume), (override));
+  MOCK_METHOD(void, Close, (), (override));
+  MOCK_METHOD(void, Flush, (), (override));
 };
 
 template <typename... Closures>

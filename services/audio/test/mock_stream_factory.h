@@ -17,10 +17,10 @@ class MockReceiverAudioOutputStream : public media::mojom::AudioOutputStream {
   MockReceiverAudioOutputStream();
   ~MockReceiverAudioOutputStream() override;
 
-  MOCK_METHOD0(Play, void());
-  MOCK_METHOD0(Pause, void());
-  MOCK_METHOD1(SetVolume, void(double));
-  MOCK_METHOD0(Flush, void());
+  MOCK_METHOD(void, Play, (), (override));
+  MOCK_METHOD(void, Pause, (), (override));
+  MOCK_METHOD(void, SetVolume, (double), (override));
+  MOCK_METHOD(void, Flush, (), (override));
 
   void Bind(mojo::PendingReceiver<media::mojom::AudioOutputStream> receiver) {
     receiver_.reset();

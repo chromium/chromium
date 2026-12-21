@@ -41,13 +41,13 @@ class MockAudioOutputStream : public AudioOutputStream {
     StartCalled(provided_callback_);
   }
 
-  MOCK_METHOD1(StartCalled, void(AudioSourceCallback*));
-  MOCK_METHOD0(Stop, void());
-  MOCK_METHOD0(Open, bool());
-  MOCK_METHOD1(SetVolume, void(double volume));
-  MOCK_METHOD1(GetVolume, void(double* volume));
-  MOCK_METHOD0(Close, void());
-  MOCK_METHOD0(Flush, void());
+  MOCK_METHOD(void, StartCalled, (AudioSourceCallback*));
+  MOCK_METHOD(void, Stop, (), (override));
+  MOCK_METHOD(bool, Open, (), (override));
+  MOCK_METHOD(void, SetVolume, (double volume), (override));
+  MOCK_METHOD(void, GetVolume, (double* volume), (override));
+  MOCK_METHOD(void, Close, (), (override));
+  MOCK_METHOD(void, Flush, (), (override));
 
   int SimulateOnMoreData(base::TimeDelta delay,
                          base::TimeTicks delay_timestamp,
@@ -86,10 +86,12 @@ class FakeAudioManagerForDeviceChange : public media::FakeAudioManager {
     RemoveOutputDeviceChangeListenerCalled(listener);
   }
 
-  MOCK_METHOD1(AddOutputDeviceChangeListenerCalled,
-               void(AudioManager::AudioDeviceListener*));
-  MOCK_METHOD1(RemoveOutputDeviceChangeListenerCalled,
-               void(AudioManager::AudioDeviceListener*));
+  MOCK_METHOD(void,
+              AddOutputDeviceChangeListenerCalled,
+              (AudioManager::AudioDeviceListener*));
+  MOCK_METHOD(void,
+              RemoveOutputDeviceChangeListenerCalled,
+              (AudioManager::AudioDeviceListener*));
 
   void SimulateDeviceChange() { NotifyAllOutputDeviceChangeListeners(); }
 
@@ -101,7 +103,7 @@ class DeviceListenerOutputStreamTest : public ::testing::Test {
  public:
   using ErrorType = AudioOutputStream::AudioSourceCallback::ErrorType;
 
-  MOCK_METHOD0(DeviceChangeCallbackCalled, void());
+  MOCK_METHOD(void, DeviceChangeCallbackCalled, ());
 };
 
 // Verifies DeviceListenerOutputStream forwards all calls to the wrapped stream.
