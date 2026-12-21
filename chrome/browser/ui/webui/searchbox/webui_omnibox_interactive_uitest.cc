@@ -4,6 +4,7 @@
 
 #include <optional>
 
+#include "base/auto_reset.h"
 #include "base/base64.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
@@ -26,6 +27,7 @@
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
+#include "chrome/browser/ui/omnibox/omnibox_popup_webui_creation.h"
 #include "chrome/browser/ui/tabs/public/tab_features.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -36,6 +38,7 @@
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_presenter_base.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_presenter_delegate.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_view_webui.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_base_content.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_content.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_view_views.h"
 #include "chrome/browser/ui/views/omnibox/webui_readonly_omnibox.h"
@@ -78,11 +81,6 @@
 #include "ui/shell_dialogs/select_file_dialog.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/controls/webview/webview.h"
-
-#if BUILDFLAG(IS_MAC)
-#include "base/auto_reset.h"
-#include "chrome/browser/ui/omnibox/omnibox_popup_webui_creation.h"
-#endif  // BUILDFLAG(IS_MAC)
 
 namespace {
 DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kClassicPopupWebView);
@@ -972,9 +970,44 @@ class OmniboxAimUploadInteractiveTest
     OmniboxAimWebUiInteractiveTestBase::TearDownOnMainThread();
   }
 
+  // Waits until the AI Mode popup's page has bound its composebox handler.
+  // Production creates that page after the window's first frame, and a file
+  // picked before the page binds has no handler to take it.
+  auto WaitForAimComposeboxHandler() {
+    // Whether the AI Mode popup's page has bound its composebox handler.
+    DEFINE_LOCAL_STATE_IDENTIFIER_VALUE(ui::test::PollingStateObserver<bool>,
+                                        kAimComposeboxHandlerState);
+    return Steps(
+        PollState(kAimComposeboxHandlerState,
+                  [this]() {
+                    auto* aim_presenter =
+                        BrowserView::GetBrowserViewForBrowser(browser())
+                            ->GetLocationBar()
+                            ->GetPresenterDelegate()
+                            ->GetOmniboxPopupAimPresenter();
+                    OmniboxPopupWebUIBaseContent* aim_content =
+                        aim_presenter ? aim_presenter->GetWebUIContent()
+                                      : nullptr;
+                    return aim_content &&
+                           OmniboxContextMenuController::
+                                   GetContextualSearchboxHandler(
+                                       aim_content->GetWrappedWebContents()) !=
+                               nullptr;
+                  }),
+        WaitForState(kAimComposeboxHandlerState, true),
+        StopObservingState(kAimComposeboxHandlerState));
+  }
+
  private:
   base::test::ScopedFeatureList feature_list_;
   std::unique_ptr<ntp_composebox::ScopedFeatureConfigForTesting> scoped_config_;
+  // These tests pick a file for the AI Mode popup's page from the classic
+  // popup, which needs that page to have bound its handler by then.
+  // Production creates it ahead of time, but browser tests otherwise create it
+  // only when it is needed (on show, or when the "+" menu opens), which starts
+  // its load too late for the picked file (see `InProcessBrowserTest`).
+  base::AutoReset<bool> create_popup_webui_on_demand_ =
+      omnibox::SetCreatePopupWebUIOnDemandForTesting(false);
 };
 
 INSTANTIATE_TEST_SUITE_P(
@@ -1005,9 +1038,17 @@ INSTANTIATE_TEST_SUITE_P(
       return prefix + name;
     });
 
-// TODO(crbug.com/505527138): The tests are flaky.
+// This tests the following CUJ:
+//  (1) User opens a new tab and types into the Omnibox.
+//  (2) The classic Omnibox popup opens with the "+" context button.
+//  (3) User clicks the "+" button and selects image or file upload.
+//  (4) User picks a file in the file dialog.
+//  (5) The classic popup closes and the AI Mode popup opens.
+//  (6) The picked file's thumbnail shows in the AI Mode composebox.
+//  (7) User types a query and presses Enter.
+//  (8) The tab navigates to a Google search for the query.
 IN_PROC_BROWSER_TEST_P(OmniboxAimUploadInteractiveTest,
-                       DISABLED_ClassicContextMenuUploadTriggersAimPopup) {
+                       ClassicContextMenuUploadTriggersAimPopup) {
   base::FilePath test_data_dir;
   ASSERT_TRUE(base::PathService::Get(chrome::DIR_TEST_DATA, &test_data_dir));
   base::FilePath file_path = test_data_dir.AppendASCII(GetParam().file_name);
@@ -1031,6 +1072,8 @@ IN_PROC_BROWSER_TEST_P(OmniboxAimUploadInteractiveTest,
       // wait for it to be ready.
       FocusElement(kOmniboxElementId), EnterText(kOmniboxElementId, u"result"),
       WaitForClassicPopupReady(),
+      // Wait for the AI Mode popup's page to be able to take the file.
+      WaitForAimComposeboxHandler(),
       // Wait for the context menu button to render.
       InAnyContext(
           WaitForElementToRender(kClassicPopupWebView, kClassicContextMenu)),
