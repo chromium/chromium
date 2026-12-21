@@ -1512,14 +1512,6 @@ void PageHandler::CaptureScreenshotImpl(
                               "Screenshot clip dimensions are too large");
   };
   if (clip) {
-    if (!std::isfinite(static_cast<float>(clip->GetX())) ||
-        !std::isfinite(static_cast<float>(clip->GetY())) ||
-        !std::isfinite(clip->GetWidth()) || !std::isfinite(clip->GetHeight()) ||
-        !std::isfinite(static_cast<float>(clip->GetScale()))) {
-      callback->sendFailure(
-          Response::InvalidParams("Clip parameters must be finite"));
-      return;
-    }
     if (clip->GetWidth() == 0) {
       callback->sendFailure(
           Response::ServerError("Cannot take screenshot with 0 width."));
@@ -1614,21 +1606,27 @@ void PageHandler::CaptureScreenshotImpl(
 
     if (clip) {
       const double view_scale = dpfactor * clip->GetScale();
+      const std::optional<float> viewport_offset_x =
+          base::try_cast<float>(clip->GetX() * widget_host_device_scale_factor);
+      const std::optional<float> viewport_offset_y =
+          base::try_cast<float>(clip->GetY() * widget_host_device_scale_factor);
+      const std::optional<float> viewport_scale =
+          base::try_cast<float>(view_scale);
+      if (!viewport_offset_x || !viewport_offset_y || !viewport_scale) {
+        callback->sendFailure(
+            Response::InvalidParams("Clip parameters must be finite"));
+        return;
+      }
+      modified_params.viewport_offset.SetPoint(*viewport_offset_x,
+                                               *viewport_offset_y);
+      modified_params.viewport_scale = *viewport_scale;
+
       const double image_scale = widget_host_device_scale_factor * view_scale;
       const double scaled_view_width = clip->GetWidth() * view_scale;
       const double scaled_view_height = clip->GetHeight() * view_scale;
       const double scaled_image_width = clip->GetWidth() * image_scale;
       const double scaled_image_height = clip->GetHeight() * image_scale;
-      if (!std::isfinite(static_cast<float>(view_scale)) ||
-          !std::isfinite(static_cast<float>(clip->GetX() *
-                                            widget_host_device_scale_factor)) ||
-          !std::isfinite(static_cast<float>(clip->GetY() *
-                                            widget_host_device_scale_factor)) ||
-          !std::isfinite(scaled_view_width) ||
-          !std::isfinite(scaled_view_height) ||
-          !std::isfinite(scaled_image_width) ||
-          !std::isfinite(scaled_image_height) ||
-          scaled_view_width >= kMaxScreenshotDimension ||
+      if (scaled_view_width >= kMaxScreenshotDimension ||
           scaled_view_height >= kMaxScreenshotDimension ||
           scaled_image_width >= kMaxScreenshotDimension ||
           scaled_image_height >= kMaxScreenshotDimension) {
@@ -1703,13 +1701,6 @@ void PageHandler::CaptureScreenshotImpl(
   // metrics!
   pending_request->original_emulation_params = original_emulation_params;
   pending_request->original_view_size = original_view_size;
-
-  // Set up viewport in renderer.
-  if (clip) {
-    modified_params.viewport_offset.SetPoint(clip->GetX(), clip->GetY());
-    modified_params.viewport_scale = clip->GetScale() * dpfactor;
-    modified_params.viewport_offset.Scale(widget_host_device_scale_factor);
-  }
 
   if (capture_beyond_viewport.value_or(false)) {
     pending_request->original_web_prefs =

@@ -7,6 +7,7 @@
 #include <cmath>
 #include <memory>
 
+#include "base/check.h"
 #include "base/location.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/task/single_thread_task_runner.h"
@@ -366,10 +367,10 @@ protocol::Response InspectorAnimationAgent::getPlaybackRate(
 
 protocol::Response InspectorAnimationAgent::setPlaybackRate(
     double playback_rate) {
-  if (!std::isfinite(playback_rate) ||
-      (playback_rate != 0 &&
-       (std::abs(playback_rate) < kMinNonZeroPlaybackRate ||
-        std::abs(playback_rate) > kMaxPlaybackRate))) {
+  CHECK(std::isfinite(playback_rate));
+  if (playback_rate != 0 &&
+      (std::abs(playback_rate) < kMinNonZeroPlaybackRate ||
+       std::abs(playback_rate) > kMaxPlaybackRate)) {
     return protocol::Response::InvalidParams(
         "playbackRate must be 0 or have a magnitude between 1e-6 and 1e6");
   }

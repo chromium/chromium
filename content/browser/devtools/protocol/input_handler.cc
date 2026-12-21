@@ -76,12 +76,12 @@ bool IsFiniteFloatValue(double value) {
 bool ValidateTouchPointId(double raw_id,
                           int* out_id,
                           std::string* error_message) {
-  if (std::isfinite(raw_id) && raw_id >= 0 &&
+  if (raw_id >= 0 &&
       raw_id <= static_cast<double>(ui::MotionEvent::MAX_POINTER_ID)) {
     *out_id = static_cast<int>(raw_id);
     return true;
   }
-  if (std::isfinite(raw_id) && raw_id >= std::numeric_limits<int>::min() &&
+  if (raw_id >= std::numeric_limits<int>::min() &&
       raw_id <= std::numeric_limits<int>::max()) {
     *error_message = base::StringPrintf(
         "TouchPoint id '%d' is out of valid range.", static_cast<int>(raw_id));
@@ -165,6 +165,7 @@ base::TimeTicks GetEventTimeTicks(const std::optional<double>& timestamp) {
   if (!timestamp.has_value()) {
     return base::TimeTicks::Now();
   }
+  CHECK(std::isfinite(timestamp.value()));
   const base::Time event_time =
       base::Time::UnixEpoch() + base::Seconds(timestamp.value());
   return base::TimeTicks::Now() - (base::Time::Now() - event_time);
@@ -306,17 +307,18 @@ std::string ValidatePointerEventProperties(double force,
                                            double tilt_x,
                                            double tilt_y,
                                            int twist) {
-  if (!std::isfinite(force) || force < 0.0f || force > 1.0f) {
+  CHECK(std::isfinite(force) && std::isfinite(tangential_pressure) &&
+        std::isfinite(tilt_x) && std::isfinite(tilt_y));
+  if (force < 0.0f || force > 1.0f) {
     return "'force' should be in the range of [0,1]";
   }
-  if (!std::isfinite(tangential_pressure) || tangential_pressure < -1.0f ||
-      tangential_pressure > 1.0f) {
+  if (tangential_pressure < -1.0f || tangential_pressure > 1.0f) {
     return "'tangential_pressure' should be in the range of [-1,1]";
   }
-  if (!std::isfinite(tilt_x) || tilt_x < -90.0f || tilt_x > 90.0f) {
+  if (tilt_x < -90.0f || tilt_x > 90.0f) {
     return "'tilt_x' should be in the range of [-90,90]";
   }
-  if (!std::isfinite(tilt_y) || tilt_y < -90.0f || tilt_y > 90.0f) {
+  if (tilt_y < -90.0f || tilt_y > 90.0f) {
     return "'tilt_y' should be in the range of [-90,90]";
   }
   if (twist < 0 || twist > 359)
@@ -491,10 +493,6 @@ CreateWebMouseEvent(const std::string& event_type,
       !IsFiniteFloatValue(y * scale_factor)) {
     return base::unexpected(Response::InvalidParams("Invalid coordinates"));
   }
-  if (timestamp.has_value() && !std::isfinite(timestamp.value())) {
-    return base::unexpected(
-        Response::InvalidParams("Invalid 'timestamp' parameter"));
-  }
 
   int event_modifiers =
       GetEventModifiers(modifiers.value_or(blink::WebInputEvent::kNoModifiers),
@@ -569,11 +567,6 @@ CreateWebTouchEvents(
   if (type == blink::WebInputEvent::Type::kUndefined) {
     return base::unexpected(Response::InvalidParams(
         base::StringPrintf("Unexpected event type '%s'", event_type.c_str())));
-  }
-
-  if (timestamp.has_value() && !std::isfinite(timestamp.value())) {
-    return base::unexpected(
-        Response::InvalidParams("Invalid 'timestamp' parameter"));
   }
 
   int event_modifiers =
@@ -1346,12 +1339,6 @@ void InputHandler::DispatchKeyEvent(
     return;
   }
 
-  if (timestamp.has_value() && !std::isfinite(timestamp.value())) {
-    callback->sendFailure(
-        Response::InvalidParams("Invalid 'timestamp' parameter"));
-    return;
-  }
-
   if (windows_virtual_key_code.has_value()) {
     if (windows_virtual_key_code.value() < 0 ||
         windows_virtual_key_code.value() > kMaxVirtualKeyCode) {
@@ -1575,11 +1562,6 @@ void InputHandler::DispatchDragEvent(
     std::unique_ptr<Input::DragData> data,
     std::optional<int> modifiers,
     std::unique_ptr<DispatchDragEventCallback> callback) {
-  if (!std::isfinite(x) || !std::isfinite(y)) {
-    callback->sendFailure(Response::InvalidParams("Invalid coordinates"));
-    return;
-  }
-
   if (HasFileRelatedItem(data.get()) && !allow_file_access_) {
     callback->sendFailure(Response::InvalidParams("Not allowed"));
     return;
@@ -1936,12 +1918,6 @@ void InputHandler::DispatchSyntheticPointerActionTouch(
     return;
   }
 
-  if (timestamp.has_value() && !std::isfinite(timestamp.value())) {
-    callback->sendFailure(
-        Response::InvalidParams("Invalid 'timestamp' parameter"));
-    return;
-  }
-
   int event_modifiers =
       GetEventModifiers(modifiers.value_or(blink::WebInputEvent::kNoModifiers),
                         false, false, 0, 0);
@@ -2146,10 +2122,6 @@ Response InputHandler::EmulateTouchFromMouseEvent(
     std::optional<double> delta_y,
     std::optional<int> modifiers,
     std::optional<int> click_count) {
-  if (timestamp.has_value() && !std::isfinite(timestamp.value())) {
-    return Response::InvalidParams("Invalid 'timestamp' parameter");
-  }
-
   blink::WebInputEvent::Type event_type;
   if (type == Input::EmulateTouchFromMouseEvent::TypeEnum::MouseWheel) {
     event_type = blink::WebInputEvent::Type::kMouseWheel;
@@ -2275,11 +2247,7 @@ void InputHandler::SynthesizePinchGesture(
     std::optional<int> relative_speed,
     std::optional<std::string> gesture_source_type,
     std::unique_ptr<SynthesizePinchGestureCallback> callback) {
-  if (!std::isfinite(x) || !std::isfinite(y)) {
-    callback->sendFailure(Response::InvalidParams("Invalid coordinates"));
-    return;
-  }
-  if (!std::isfinite(scale_factor) || scale_factor < kMinPinchScaleFactor ||
+  if (scale_factor < kMinPinchScaleFactor ||
       scale_factor > kMaxPinchScaleFactor) {
     callback->sendFailure(
         Response::InvalidParams("scaleFactor must be between 0.001 and 1000"));
@@ -2345,10 +2313,6 @@ void InputHandler::SynthesizeScrollGesture(
     std::optional<int> repeat_delay_ms,
     std::optional<std::string> interaction_marker_name,
     std::unique_ptr<SynthesizeScrollGestureCallback> callback) {
-  if (!std::isfinite(x) || !std::isfinite(y)) {
-    callback->sendFailure(Response::InvalidParams("Invalid coordinates"));
-    return;
-  }
   if ((x_distance.has_value() && !IsFiniteFloatValue(x_distance.value())) ||
       (y_distance.has_value() && !IsFiniteFloatValue(y_distance.value())) ||
       (x_overscroll.has_value() && !IsFiniteFloatValue(x_overscroll.value())) ||
@@ -2478,10 +2442,6 @@ void InputHandler::SynthesizeTapGesture(
     std::optional<int> tap_count,
     std::optional<std::string> gesture_source_type,
     std::unique_ptr<SynthesizeTapGestureCallback> callback) {
-  if (!std::isfinite(x) || !std::isfinite(y)) {
-    callback->sendFailure(Response::InvalidParams("Invalid coordinates"));
-    return;
-  }
   if (duration.has_value() && duration.value() < 0) {
     callback->sendFailure(
         Response::InvalidParams("Duration must be non-negative"));

@@ -4,7 +4,6 @@
 
 #include "content/browser/devtools/protocol/emulation_handler.h"
 
-#include <cmath>
 #include <utility>
 
 #include "base/check_deref.h"
@@ -750,42 +749,9 @@ Response EmulationHandler::SetDeviceMetricsOverride(
         "deviceScaleFactor must be zero or between 0.01 and 100");
   }
 
-  if (!std::isfinite(scale.value_or(1)) || scale.value_or(1) <= 0 ||
-      scale.value_or(1) > max_scale) {
+  if (scale.value_or(1) <= 0 || scale.value_or(1) > max_scale) {
     return Response::InvalidParams("scale must be positive, not greater than " +
                                    base::NumberToString(max_scale));
-  }
-
-  std::optional<double> validated_viewport_scale;
-  if (viewport) {
-    if (!std::isfinite(static_cast<float>(viewport->GetX())) ||
-        !std::isfinite(static_cast<float>(viewport->GetY())) ||
-        !std::isfinite(viewport->GetWidth()) ||
-        !std::isfinite(viewport->GetHeight()) ||
-        !std::isfinite(static_cast<float>(viewport->GetScale()))) {
-      return Response::InvalidParams("Viewport parameters must be finite");
-    }
-    if (viewport->GetWidth() < 0 || viewport->GetHeight() < 0 ||
-        viewport->GetScale() < 0) {
-      return Response::InvalidParams(
-          "Viewport width, height, and scale must be non-negative");
-    }
-    double dpfactor =
-        device_scale_factor
-            ? device_scale_factor /
-                  host_->GetRenderWidgetHost()->GetDeviceScaleFactor()
-            : 1;
-    double viewport_scale = viewport->GetScale() * dpfactor;
-    double scaled_width = viewport->GetWidth() * viewport_scale;
-    double scaled_height = viewport->GetHeight() * viewport_scale;
-    if (!std::isfinite(static_cast<float>(viewport_scale)) ||
-        !std::isfinite(scaled_width) || !std::isfinite(scaled_height) ||
-        scaled_width > max_size || scaled_height > max_size) {
-      return Response::InvalidParams(
-          "Viewport width and height values must not be greater than " +
-          base::NumberToString(max_size));
-    }
-    validated_viewport_scale = viewport_scale;
   }
 
   display::mojom::ScreenOrientation orientationType =
@@ -882,12 +848,6 @@ Response EmulationHandler::SetDeviceMetricsOverride(
         content_display_feature->ComputeViewportSegments(params.view_size);
   }
 
-  if (device_posture) {
-    params.device_posture =
-        DevicePostureTypeFromString(device_posture->GetType()).value();
-    SetDevicePostureOverride(std::move(device_posture));
-  }
-
   params.scrollbar_type_override = scrollbar_type_override;
 
   params.force_viewport_meta =
@@ -903,12 +863,42 @@ Response EmulationHandler::SetDeviceMetricsOverride(
            Emulation::SetDeviceMetricsOverride::TextLayoutModeEnum::Mobile);
 
   if (viewport) {
-    params.viewport_offset.SetPoint(viewport->GetX(), viewport->GetY());
-    params.viewport_scale = *validated_viewport_scale;
+    if (viewport->GetWidth() < 0 || viewport->GetHeight() < 0 ||
+        viewport->GetScale() < 0) {
+      return Response::InvalidParams(
+          "Viewport width, height, and scale must be non-negative");
+    }
+    double dpfactor =
+        device_scale_factor
+            ? device_scale_factor /
+                  host_->GetRenderWidgetHost()->GetDeviceScaleFactor()
+            : 1;
+    std::optional<float> viewport_x = base::try_cast<float>(viewport->GetX());
+    std::optional<float> viewport_y = base::try_cast<float>(viewport->GetY());
+    std::optional<float> viewport_scale =
+        base::try_cast<float>(viewport->GetScale() * dpfactor);
+    if (!viewport_x || !viewport_y || !viewport_scale) {
+      return Response::InvalidParams("Viewport parameters must be finite");
+    }
+    double scaled_width = viewport->GetWidth() * *viewport_scale;
+    double scaled_height = viewport->GetHeight() * *viewport_scale;
+    if (scaled_width > max_size || scaled_height > max_size) {
+      return Response::InvalidParams(
+          "Viewport width and height values must not be greater than " +
+          base::NumberToString(max_size));
+    }
+    params.viewport_offset.SetPoint(*viewport_x, *viewport_y);
+    params.viewport_scale = *viewport_scale;
 
     // Resize the RenderWidgetHostView to the size of the overridden viewport.
-    width = base::ClampRound(viewport->GetWidth() * params.viewport_scale);
-    height = base::ClampRound(viewport->GetHeight() * params.viewport_scale);
+    width = base::ClampRound(scaled_width);
+    height = base::ClampRound(scaled_height);
+  }
+
+  if (device_posture) {
+    params.device_posture =
+        DevicePostureTypeFromString(device_posture->GetType()).value();
+    SetDevicePostureOverride(std::move(device_posture));
   }
 
   bool size_changed = false;
