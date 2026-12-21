@@ -412,13 +412,6 @@ bool HeadlessContentBrowserClient::
   return false;
 }
 
-bool HeadlessContentBrowserClient::IsPrivacySandboxReportingDestinationAttested(
-    content::BrowserContext* browser_context,
-    const url::Origin& destination_origin) {
-  base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
-  return command_line->HasSwitch(switches::kForceReportingDestinationAttested);
-}
-
 void HeadlessContentBrowserClient::ConfigureNetworkContextParams(
     content::BrowserContext* context,
     bool in_memory,

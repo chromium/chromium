@@ -82,10 +82,6 @@ class HeadlessContentBrowserClient : public content::ContentBrowserClient {
   std::unique_ptr<content::DigitalIdentityProvider>
   CreateDigitalIdentityProvider() override;
 
-  bool IsPrivacySandboxReportingDestinationAttested(
-      content::BrowserContext* browser_context,
-      const url::Origin& destination_origin) override;
-
   void ConfigureNetworkContextParams(
       content::BrowserContext* context,
       bool in_memory,
