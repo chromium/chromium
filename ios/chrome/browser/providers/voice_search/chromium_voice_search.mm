@@ -34,6 +34,15 @@ id<VoiceSearchController> CreateVoiceSearchController(Browser* browser) {
 ChromeCoordinator* CreateVoiceSearchCoordinator(
     UIViewController* base_view_controller,
     Browser* browser,
+    id<VoiceSearchCoordinatorDelegate> delegate,
+    VoiceSearchEntryPoint entry_point) {
+  // Voice Search is disabled in Chromium.
+  return nil;
+}
+
+ChromeCoordinator* CreateVoiceSearchCoordinator(
+    UIViewController* base_view_controller,
+    Browser* browser,
     id<VoiceSearchCoordinatorDelegate> delegate) {
   // Voice Search is disabled in Chromium.
   return nil;

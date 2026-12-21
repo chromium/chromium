@@ -100,6 +100,7 @@
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/fullscreen/toolbars_size_broadcasting_util.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
+#import "ios/chrome/browser/voice/model/voice_search_metrics_constants.h"
 #import "ios/chrome/browser/voice/ui_bundled/voice_search_notification_names.h"
 #import "ios/chrome/browser/web/model/page_placeholder_browser_agent.h"
 #import "ios/chrome/browser/web/model/web_navigation_browser_agent.h"
@@ -205,9 +206,9 @@ bool IsFullscreenNextIAEnabled() {
   // Used to display the Voice Search UI.  Nil if not visible.
   id<VoiceSearchController> _voiceSearchController;
 
-  // YES if Voice Search should be started when the new tab animation is
-  // finished.
-  BOOL _startVoiceSearchAfterNewTabAnimation;
+  // Entry point of the Voice Search to start when the new tab animation is
+  // finished, if any.
+  std::optional<VoiceSearchEntryPoint> _pendingVoiceSearchEntryPoint;
   ActivityReporterWithIncognito* _activityReporter;
 
   // Whether or not -shutdown has been called.
@@ -800,10 +801,10 @@ bool IsFullscreenNextIAEnabled() {
   }
 }
 
-- (void)startVoiceSearch {
+- (void)startVoiceSearchFromEntryPoint:(VoiceSearchEntryPoint)entryPoint {
   // Delay Voice Search until new tab animations have finished.
   if (self.inNewTabAnimation) {
-    _startVoiceSearchAfterNewTabAnimation = YES;
+    _pendingVoiceSearchEntryPoint = entryPoint;
     return;
   }
 
@@ -814,10 +815,33 @@ bool IsFullscreenNextIAEnabled() {
   [self.viewForCurrentWebState endEditing:NO];
 
   // Present voice search.
+  // TODO(crbug.com/571185104): Drop selector check once all providers implement
+  // the entry point method.
+  if ([_voiceSearchController
+          respondsToSelector:@selector(startRecognitionOnViewController:
+                                       webState:entryPoint:)]) {
+    [_voiceSearchController
+        startRecognitionOnViewController:self
+                                webState:self.currentWebState
+                              entryPoint:entryPoint];
+  } else {
+    [_voiceSearchController
+        startRecognitionOnViewController:self
+                                webState:self.currentWebState];
+  }
+  [_browserCoordinatorHandler hideComposebox];
+}
+
+- (void)stopLegacyVoiceSearchAudio {
+  if (!_voiceSearchController.audioPlaying) {
+    return;
+  }
+  // The legacy controller cancels the playback instead of starting a new
+  // recognition when audio is playing. The entry-point-less method is used so
+  // this isn't attributed as a Voice Search attempt.
   [_voiceSearchController
       startRecognitionOnViewController:self
                               webState:self.currentWebState];
-  [_browserCoordinatorHandler hideComposebox];
 }
 
 #pragma mark - browser_view_controller+private.h
@@ -935,6 +959,7 @@ bool IsFullscreenNextIAEnabled() {
   [self cleanUpToolbarConstraints];
   _sideSwipeCoordinator = nil;
   [_voiceSearchController disconnect];
+  _pendingVoiceSearchEntryPoint.reset();
   [_layoutState removeObserver:self];
   [_lensOverlayStateNotifier removeObserver:self];
   _layoutState = nil;
@@ -2957,11 +2982,13 @@ bool IsFullscreenNextIAEnabled() {
 // Helper which starts voice search at the end of new Tab animation if
 // necessary.
 - (void)startVoiceSearchIfNecessary {
-  if (_startVoiceSearchAfterNewTabAnimation) {
-    _startVoiceSearchAfterNewTabAnimation = NO;
-    [self startVoiceSearch];
-    [IntentDonationHelper donateIntent:IntentType::kOpenVoiceSearch];
+  if (_isShutdown || !_pendingVoiceSearchEntryPoint) {
+    return;
   }
+  VoiceSearchEntryPoint entryPoint = *_pendingVoiceSearchEntryPoint;
+  _pendingVoiceSearchEntryPoint.reset();
+  [self startVoiceSearchFromEntryPoint:entryPoint];
+  [IntentDonationHelper donateIntent:IntentType::kOpenVoiceSearch];
 }
 
 // Returns the frame for the new tab page view for the given web state.

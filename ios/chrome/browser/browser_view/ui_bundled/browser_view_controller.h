@@ -51,6 +51,7 @@ class TabUsageRecorderBrowserAgent;
 @protocol ToolbarCommands;
 class UrlLoadingBrowserAgent;
 @protocol VoiceSearchController;
+enum class VoiceSearchEntryPoint;
 
 struct BrowserViewControllerDependencies {
   ToolbarAccessoryPresenter* toolbarAccessoryPresenter;
@@ -146,9 +147,14 @@ struct BrowserViewControllerDependencies {
 // with.
 - (void)appendTabAddedCompletion:(ProceduralBlock)tabAddedCompletion;
 
-// Shows the legacy Voice Search UI.
+// Shows the legacy Voice Search UI, attributed to `entryPoint`. If a new tab
+// animation is in progress, Voice Search starts once it finishes.
 // TODO(crbug.com/549858749): Remove once the legacy Voice Search UI is removed.
-- (void)startVoiceSearch;
+- (void)startVoiceSearchFromEntryPoint:(VoiceSearchEntryPoint)entryPoint;
+
+// Stops the legacy Voice Search spoken result playback, if playing.
+// TODO(crbug.com/549858749): Remove once the legacy Voice Search UI is removed.
+- (void)stopLegacyVoiceSearchAudio;
 
 // Dismisses all presented views, excluding the omnibox if `dismissOmnibox` is
 // NO, then calls `completion`. if `dismissPresentedViewController` is NO, the

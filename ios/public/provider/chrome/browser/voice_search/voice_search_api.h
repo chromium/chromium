@@ -14,6 +14,7 @@ class Browser;
 @class ChromeCoordinator;
 @class UIViewController;
 @protocol VoiceSearchCoordinatorDelegate;
+enum class VoiceSearchEntryPoint;
 
 namespace ios {
 namespace provider {
@@ -28,8 +29,18 @@ NSArray<VoiceSearchLanguage*>* GetAvailableLanguages();
 // TODO(crbug.com/549858749): Remove once the legacy Voice Search UI is removed.
 id<VoiceSearchController> CreateVoiceSearchController(Browser* browser);
 
+// Creates a coordinator presenting the Voice Plate on `base_view_controller`,
+// attributed to `entry_point`. The outcome of the session is reported to
+// `delegate`.
+ChromeCoordinator* CreateVoiceSearchCoordinator(
+    UIViewController* base_view_controller,
+    Browser* browser,
+    id<VoiceSearchCoordinatorDelegate> delegate,
+    VoiceSearchEntryPoint entry_point);
+
 // Creates a coordinator presenting the Voice Plate on `base_view_controller`.
 // The outcome of the session is reported to `delegate`.
+// TODO(crbug.com/571185104): Remove once callers migrate to the 4-arg overload.
 ChromeCoordinator* CreateVoiceSearchCoordinator(
     UIViewController* base_view_controller,
     Browser* browser,

@@ -158,6 +158,7 @@ include_rules = [
   "+ios/chrome/browser/translate/model/chrome_ios_translate_client.h",
   "+ios/chrome/browser/unit_conversion/ui_bundled/unit_conversion_coordinator.h",
   "+ios/chrome/browser/url_loading/model",
+  "+ios/chrome/browser/voice/model/voice_search_metrics_constants.h",
   "+ios/chrome/browser/voice/model/voice_search_navigations_tab_helper.h",
   "+ios/chrome/browser/voice/ui_bundled",
   "+ios/chrome/browser/web/model",
