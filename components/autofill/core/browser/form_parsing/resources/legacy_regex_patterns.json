@@ -4009,7 +4009,7 @@
   "MERCHANT_PROMO_CODE": {
     "en": [
       {
-        "positive_pattern": "(promo(tion|tional)?|gift|discount|coupon)[-_. ]*code",
+        "positive_pattern": "(promo(tion|tional)?|gift|discount|coupon)[-_. ]*code|^(?:(?:enter|apply|add)(?:[-_. ]+(?:a|your)[-_. ]+|[-_. ]*))?coupons?$",
         "positive_score": 0.85,
         "negative_pattern": null,
         "match_field_attributes": [

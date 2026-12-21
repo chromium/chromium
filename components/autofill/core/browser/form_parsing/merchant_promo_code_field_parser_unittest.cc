@@ -4,8 +4,11 @@
 
 #include "components/autofill/core/browser/form_parsing/merchant_promo_code_field_parser.h"
 
+#include <string_view>
+
 #include "components/autofill/core/browser/form_parsing/parsing_test_util.h"
 #include "components/autofill/core/common/autofill_payments_features.h"
+#include "testing/gtest/include/gtest/gtest.h"
 
 using base::ASCIIToUTF16;
 
@@ -75,12 +78,83 @@ TEST_F(MerchantPromoCodeFieldParserTest, ParseDiscountCode) {
   ClassifyAndVerify(ParseResult::kParsed);
 }
 
-TEST_F(MerchantPromoCodeFieldParserTest, ParseNonPromoCode) {
-  // Regex relies on "promo/coupon/gift" + "code" together.
-  AddTextFormFieldData("otherField", "Field for gift card or promo details",
-                       UNKNOWN_TYPE);
+// Match standalone "coupon"/"coupons" on label or name.
+TEST_F(MerchantPromoCodeFieldParserTest, ParseStandaloneCoupon) {
+  struct TestCase {
+    std::string_view name;
+    std::string_view label;
+  };
+  constexpr TestCase kTestCases[] = {
+      {"mat-input-serverApp0", "Coupons"},
+      {"otherField", "Coupon"},
+      {"coupon", "Enter code"},
+      {"coupons", "Enter code"},
+  };
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(testing::Message()
+                 << "name=" << test_case.name << ", label=" << test_case.label);
+    AddTextFormFieldData(test_case.name, test_case.label, MERCHANT_PROMO_CODE);
+    ClassifyAndVerify(ParseResult::kParsed);
+    ClearFieldsAndExpectations();
+  }
+}
 
-  ClassifyAndVerify(ParseResult::kNotParsed);
+// Match action-prefixed "coupon"/"coupons" (with optional "a"/"your").
+TEST_F(MerchantPromoCodeFieldParserTest, ParseActionPrefixedCoupon) {
+  struct TestCase {
+    std::string_view name;
+    std::string_view label;
+  };
+  constexpr TestCase kTestCases[] = {
+      {"otherField", "Enter Coupon"},
+      {"otherField", "Enter Coupons"},
+      {"otherField", "Apply Coupon"},
+      {"otherField", "Apply Coupons"},
+      {"otherField", "Add Coupon"},
+      {"otherField", "Add Coupons"},
+      {"otherField", "Enter a coupon"},
+      {"otherField", "Add a Coupon"},
+      {"otherField", "Enter your coupon"},
+      {"otherField", "Apply your coupons"},
+      {"enter_coupon", "Code"},
+      {"apply-coupons", "Code"},
+      {"enterCoupon", "Code"},
+      {"applyCoupon", "Code"},
+      {"addCoupon", "Code"},
+  };
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(testing::Message()
+                 << "name=" << test_case.name << ", label=" << test_case.label);
+    AddTextFormFieldData(test_case.name, test_case.label, MERCHANT_PROMO_CODE);
+    ClassifyAndVerify(ParseResult::kParsed);
+    ClearFieldsAndExpectations();
+  }
+}
+
+TEST_F(MerchantPromoCodeFieldParserTest, ParseNonPromoCode) {
+  // Regex relies on "promo/coupon/gift" + "code" together, or anchored
+  // standalone/action-prefixed "coupon(s)".
+  struct TestCase {
+    std::string_view name;
+    std::string_view label;
+  };
+  constexpr TestCase kTestCases[] = {
+      {"otherField", "Field for gift card or promo details"},
+      {"otherField", "Coupon title"},
+      {"otherField", "Coupon description"},
+      {"otherField", "Coupon amount"},
+      {"otherField", "Number of coupons"},
+      {"otherField", "Email for coupons"},
+      {"otherField", "Receive coupons by email"},
+      {"otherField", "enteracoupon"},
+  };
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(testing::Message()
+                 << "name=" << test_case.name << ", label=" << test_case.label);
+    AddTextFormFieldData(test_case.name, test_case.label, UNKNOWN_TYPE);
+    ClassifyAndVerify(ParseResult::kNotParsed);
+    ClearFieldsAndExpectations();
+  }
 }
 
 }  // namespace autofill
