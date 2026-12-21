@@ -142,6 +142,8 @@ source_set("isolated_web_apps") {
     "update/isolated_web_app_update_check_and_prepare_task.h",
     "update/isolated_web_app_update_manager.cc",
     "update/isolated_web_app_update_manager.h",
+    "update/iwa_windows_closed_waiter.cc",
+    "update/iwa_windows_closed_waiter.h",
     "web_app_isolation_delegate_impl.cc",
     "web_app_isolation_delegate_impl.h",
   ]

@@ -1001,12 +1001,12 @@ void WebAppUiManagerImpl::OnBrowserClosed(BrowserWindowInterface* browser) {
   if (it == windows_closed_requests_map_.end()) {
     return;
   }
-
-  for (auto& callback : it->second) {
+  // Callbacks may register new requests, so detach them from the map first.
+  std::vector<base::OnceClosure> callbacks = std::move(it->second);
+  windows_closed_requests_map_.erase(it);
+  for (auto& callback : callbacks) {
     std::move(callback).Run();
   }
-
-  windows_closed_requests_map_.erase(app_id);
 }
 
 #if BUILDFLAG(IS_CHROMEOS)

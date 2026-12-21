@@ -622,22 +622,18 @@ void IsolatedWebAppUpdateManager::MaybeResetScheduledUpdateDiscoveryCheck() {
 }
 
 void IsolatedWebAppUpdateManager::CreateUpdateApplyWaiter(
-    const IsolatedWebAppUrlInfo& url_info,
-    base::OnceClosure on_update_apply_task_created) {
+    const IsolatedWebAppUrlInfo& url_info) {
   const webapps::AppId& app_id = url_info.app_id();
-  CHECK(!on_update_apply_task_created ||
-        !update_apply_waiters_.contains(app_id));
   if (!update_apply_waiters_.contains(app_id)) {
     auto [it, was_insertion] = update_apply_waiters_.emplace(
-        app_id, std::make_unique<IsolatedWebAppUpdateApplyWaiter>(
-                    url_info, provider_->ui_manager()));
+        app_id, std::make_unique<IsolatedWebAppUpdateApplyWaiter>(url_info,
+                                                                  *provider_));
     CHECK(was_insertion);
     it->second->Wait(
         &*profile_,
         base::BindOnce(
             &IsolatedWebAppUpdateManager::OnUpdateApplyWaiterFinished,
-            weak_factory_.GetWeakPtr(), url_info,
-            std::move(on_update_apply_task_created)));
+            weak_factory_.GetWeakPtr(), url_info));
   }
 #if BUILDFLAG(IS_CHROMEOS)
   if (provider_->ui_manager().GetNumWindowsForApp(app_id) > 0 &&
@@ -705,7 +701,6 @@ void IsolatedWebAppUpdateManager::TrackResultOfUpdateDiscoveryTask(
 
 void IsolatedWebAppUpdateManager::OnUpdateApplyWaiterFinished(
     IsolatedWebAppUrlInfo url_info,
-    base::OnceClosure on_update_apply_task_created,
     std::unique_ptr<ScopedKeepAlive> keep_alive,
     std::unique_ptr<ScopedProfileKeepAlive> profile_keep_alive) {
 #if BUILDFLAG(IS_CHROMEOS)
@@ -718,9 +713,6 @@ void IsolatedWebAppUpdateManager::OnUpdateApplyWaiterFinished(
   task_queue_.Push(std::make_unique<IsolatedWebAppUpdateApplyTask>(
       url_info, std::move(keep_alive), std::move(profile_keep_alive),
       IwaCommandScheduler::From(*provider_), &*profile_));
-  if (on_update_apply_task_created) {
-    std::move(on_update_apply_task_created).Run();
-  }
   task_queue_.MaybeStartNextTask();
 }
 
@@ -775,25 +767,23 @@ void IsolatedWebAppUpdateManager::OnLocalUpdateDiscovered(
     observer.OnPendingUpdatePrepared(url_info.app_id());
   }
 
-  if (provider_->ui_manager().GetNumWindowsForApp(url_info.app_id()) > 0) {
-    CreateUpdateApplyWaiter(url_info);
+  const webapps::AppId& app_id = url_info.app_id();
+  if (IsUpdateBeingApplied(app_id)) {
+    OnLocalUpdateApplyTaskCreated(url_info, std::move(update_version),
+                                  std::move(callback));
+    return;
+  }
+  // Signals synchronously and queues the apply task if no window of the IWA or
+  // its sub-apps is open. Does nothing if a waiter already exists.
+  CreateUpdateApplyWaiter(url_info);
+  if (update_apply_waiters_.contains(app_id)) {
     std::move(callback).Run(LocalDevModeUpdateSuccess{
         .version = std::move(update_version),
         .status = LocalDevModeUpdateSuccess::Status::kPendingWindowClose});
     return;
   }
-
-  if (IsUpdateBeingApplied(url_info.app_id())) {
-    OnLocalUpdateApplyTaskCreated(url_info, std::move(update_version),
-                                  std::move(callback));
-    return;
-  }
-
-  CreateUpdateApplyWaiter(
-      url_info, base::BindOnce(
-                    &IsolatedWebAppUpdateManager::OnLocalUpdateApplyTaskCreated,
-                    weak_factory_.GetWeakPtr(), url_info,
-                    std::move(update_version), std::move(callback)));
+  OnLocalUpdateApplyTaskCreated(url_info, std::move(update_version),
+                                std::move(callback));
 }
 
 void IsolatedWebAppUpdateManager::OnLocalUpdateApplyTaskCreated(

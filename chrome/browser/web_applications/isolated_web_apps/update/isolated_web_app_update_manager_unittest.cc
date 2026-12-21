@@ -29,6 +29,7 @@
 #include "base/test/bind.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/test/test_timeouts.h"
@@ -53,6 +54,7 @@
 #include "chrome/browser/web_applications/isolated_web_apps/test/policy_generator.h"
 #include "chrome/browser/web_applications/isolated_web_apps/test/policy_test_utils.h"
 #include "chrome/browser/web_applications/isolated_web_apps/update/isolated_web_app_update_check_and_prepare_task.h"
+#include "chrome/browser/web_applications/locks/all_apps_lock.h"
 #include "chrome/browser/web_applications/model/isolation_data.h"
 #include "chrome/browser/web_applications/test/fake_web_app_database_factory.h"
 #include "chrome/browser/web_applications/test/fake_web_app_provider.h"
@@ -64,6 +66,7 @@
 #include "chrome/browser/web_applications/web_app_command_manager.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
 #include "chrome/browser/web_applications/web_app_helpers.h"
+#include "chrome/browser/web_applications/web_app_install_info.h"
 #include "chrome/browser/web_applications/web_app_management_type.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_contents/web_contents_manager.h"
@@ -427,6 +430,78 @@ TEST_F(IsolatedWebAppUpdateManagerDevModeUpdateTest,
 }
 
 TEST_F(IsolatedWebAppUpdateManagerDevModeUpdateTest,
+       LocalDevModeUpdatePendingWhenOnlySubAppWindowOpen) {
+  web_package::SignedWebBundleId bundle_id =
+      test::GetDefaultEd25519WebBundleId();
+  auto initial_bundle =
+      IsolatedWebAppBuilder(ManifestBuilder().SetVersion(kInitialIwaVersion))
+          .BuildBundle(bundle_id, {test::GetDefaultEd25519KeyPair()});
+  auto update_bundle =
+      IsolatedWebAppBuilder(ManifestBuilder().SetVersion(kUpdateIwaVersion))
+          .BuildBundle(bundle_id, {test::GetDefaultEd25519KeyPair()});
+  auto update_bundle_v3 =
+      IsolatedWebAppBuilder(ManifestBuilder().SetVersion("3.0.0"))
+          .BuildBundle(bundle_id, {test::GetDefaultEd25519KeyPair()});
+  ASSERT_OK_AND_ASSIGN(IsolatedWebAppUrlInfo url_info,
+                       initial_bundle->InstallWithSource(
+                           profile(), &IsolatedWebAppInstallSource::FromDevUi,
+                           web_app::IwaSourceBundleDevFileOp::kCopy));
+  update_bundle->FakeInstallPageState(profile());
+  auto sub_app_info = WebAppInstallInfo::CreateWithStartUrlForTesting(
+      url_info.origin().GetURL().Resolve("/sub-app"));
+  sub_app_info->parent_app_id = url_info.app_id();
+  webapps::AppId sub_app_id =
+      test::InstallWebApp(profile(), std::move(sub_app_info));
+  auto& ui_manager = *provider().ui_manager().AsFakeWebAppUiManagerForTesting();
+  ui_manager.SetNumWindowsForApp(sub_app_id, 1);
+
+  base::test::TestFuture<base::expected<
+      IsolatedWebAppUpdateManager::LocalDevModeUpdateSuccess, std::string>>
+      future;
+  IsolatedWebAppUpdateManager::From(provider())
+      .DiscoverApplyAndPrioritizeLocalDevModeUpdate(
+          IwaSourceBundleDevModeWithFileOp(update_bundle->path(),
+                                           IwaSourceBundleDevFileOp::kCopy),
+          url_info, future.GetCallback());
+
+  EXPECT_THAT(
+      future.Get(),
+      ValueIs(Eq(IsolatedWebAppUpdateManager::LocalDevModeUpdateSuccess{
+          .version = *IwaVersion::Create(kUpdateIwaVersion),
+          .status = IsolatedWebAppUpdateManager::LocalDevModeUpdateSuccess::
+              Status::kPendingWindowClose})));
+
+  // A second update while the apply waiter still waits is also pending.
+  update_bundle_v3->FakeInstallPageState(profile());
+  base::test::TestFuture<base::expected<
+      IsolatedWebAppUpdateManager::LocalDevModeUpdateSuccess, std::string>>
+      future_v3;
+  IsolatedWebAppUpdateManager::From(provider())
+      .DiscoverApplyAndPrioritizeLocalDevModeUpdate(
+          IwaSourceBundleDevModeWithFileOp(update_bundle_v3->path(),
+                                           IwaSourceBundleDevFileOp::kCopy),
+          url_info, future_v3.GetCallback());
+  EXPECT_THAT(
+      future_v3.Get(),
+      ValueIs(Eq(IsolatedWebAppUpdateManager::LocalDevModeUpdateSuccess{
+          .version = *IwaVersion::Create("3.0.0"),
+          .status = IsolatedWebAppUpdateManager::LocalDevModeUpdateSuccess::
+              Status::kPendingWindowClose})));
+
+  WebAppTestManifestUpdatedObserver manifest_updated_observer(
+      &provider().install_manager());
+  manifest_updated_observer.BeginListening({url_info.app_id()});
+  ui_manager.SetNumWindowsForApp(sub_app_id, 0);
+  manifest_updated_observer.Wait();
+  EXPECT_EQ(provider()
+                .registrar_unsafe()
+                .GetAppById(url_info.app_id())
+                ->isolation_data()
+                ->version(),
+            *IwaVersion::Create("3.0.0"));
+}
+
+TEST_F(IsolatedWebAppUpdateManagerDevModeUpdateTest,
        LocalDevModeUpdatePendingWhenWindowOpenAndAppliesAfterClose) {
   web_package::SignedWebBundleId bundle_id =
       test::GetDefaultEd25519WebBundleId();
@@ -605,7 +680,8 @@ TEST_F(IsolatedWebAppUpdateManagerDevModeUpdateTest,
   // Closing the window moves the pending update from a waiter into a queued
   // (not yet started) apply task.
   ui_manager.SetNumWindowsForApp(url_info.app_id(), 0);
-  ASSERT_TRUE(update_manager.IsUpdateBeingApplied(url_info.app_id()));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return update_manager.IsUpdateBeingApplied(url_info.app_id()); }));
 
   // Triggering another local dev-mode update while an apply task is already
   // queued takes the `IsUpdateBeingApplied()` path, prioritizes the queued
@@ -1239,7 +1315,8 @@ TEST_F(IsolatedWebAppUpdateManagerUpdateTest,
   // Closing IWA 2's window queues its apply task without starting it because
   // IWA 1's discovery task is still running.
   fake_ui_manager().SetNumWindowsForApp(iwa2_url_info.app_id(), 0);
-  ASSERT_THAT(UpdateApplyWaiters(), IsEmpty());
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return UpdateApplyWaiters().empty(); }));
   ASSERT_THAT(UpdateApplyTasks(),
               ElementsAre(DictionaryHasValue(
                   "app_id", base::Value(iwa2_url_info.app_id()))));
@@ -1761,21 +1838,29 @@ TEST_F(IsolatedWebAppUpdateManagerUpdateTest,
                   DictionaryHasValue(
                       "app_id", base::Value(GetAppId(GetIwa2WebBundleId())))));
 
-  // Schedule uninstallation of IWA 2 first so its exclusive `AllAppsLock`
-  // queues ahead of IWA 1's `IsolatedWebAppApplyUpdateCommand`. Closing both
-  // windows synchronously starts IWA 1's apply task (blocked on the lock) while
-  // leaving IWA 2's apply task queued and non-started.
+  // Closing both windows queues each waiter's re-check under an `AppLock`.
+  // Locks are granted in order: the `AllAppsLock` check queued next runs after
+  // both re-checks and sees both apply tasks queued. IWA 2's uninstallation is
+  // queued after that, so its `AllAppsLock` runs ahead of IWA 1's
+  // `IsolatedWebAppApplyUpdateCommand`, leaving IWA 2's apply task non-started.
+  fake_ui_manager().SetNumWindowsForApp(GetAppId(GetIwa1WebBundleId()), 0);
+  fake_ui_manager().SetNumWindowsForApp(GetAppId(GetIwa2WebBundleId()), 0);
+  base::test::TestFuture<void> tasks_checked;
+  provider().scheduler().ScheduleCallback<AllAppsLock>(
+      "CheckUpdateApplyTasks", AllAppsLockDescription(),
+      base::BindLambdaForTesting([&](AllAppsLock&, base::DictValue&) {
+        EXPECT_THAT(UpdateApplyTasks(), SizeIs(2));  // two tasks are queued
+        EXPECT_THAT(UpdateApplyLog(), IsEmpty());    // no task has finished
+      }),
+      tasks_checked.GetCallback());
+
   WebAppTestUninstallObserver uninstall_observer(profile());
   uninstall_observer.BeginListening({GetAppId(GetIwa2WebBundleId())});
 
   provider().scheduler().RemoveInstallManagementMaybeUninstall(
       GetAppId(GetIwa2WebBundleId()), WebAppManagement::Type::kIwaPolicy,
       webapps::WebappUninstallSource::kIwaEnterprisePolicy, base::DoNothing());
-  fake_ui_manager().SetNumWindowsForApp(GetAppId(GetIwa1WebBundleId()), 0);
-  fake_ui_manager().SetNumWindowsForApp(GetAppId(GetIwa2WebBundleId()), 0);
-
-  EXPECT_THAT(UpdateApplyTasks(), SizeIs(2));  // two tasks should be queued
-  EXPECT_THAT(UpdateApplyLog(), IsEmpty());    // no task should have finished
+  EXPECT_TRUE(tasks_checked.Wait());
 
   test::RemoveForceInstalledIwaFromPolicy(profile()->GetPrefs(),
                                           GetIwa2WebBundleId());

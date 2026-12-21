@@ -158,6 +158,8 @@ class WebAppUiManager {
   // Close app windows. Does not affect tabs in a non-app browser.
   virtual void CloseAppWindows(const webapps::AppId& app_id) = 0;
 
+  // Runs `callback` once `app_id` has no open windows. `callback` may call this
+  // method again to register a new wait.
   virtual void NotifyOnAllAppWindowsClosed(const webapps::AppId& app_id,
                                            base::OnceClosure callback) = 0;
 

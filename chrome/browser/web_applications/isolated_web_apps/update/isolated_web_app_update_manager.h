@@ -368,9 +368,7 @@ class IsolatedWebAppUpdateManager : public WebAppInstallManagerObserver {
   void MaybeScheduleUpdateDiscoveryCheck();
   void MaybeResetScheduledUpdateDiscoveryCheck();
 
-  void CreateUpdateApplyWaiter(
-      const IsolatedWebAppUrlInfo& url_info,
-      base::OnceClosure on_update_apply_task_created = base::OnceClosure());
+  void CreateUpdateApplyWaiter(const IsolatedWebAppUrlInfo& url_info);
 
   void OnUpdateDiscoverAndPrepareTaskCompleted(
       std::unique_ptr<IsolatedWebAppUpdateCheckAndPrepareTask> task,
@@ -378,7 +376,6 @@ class IsolatedWebAppUpdateManager : public WebAppInstallManagerObserver {
 
   void OnUpdateApplyWaiterFinished(
       IsolatedWebAppUrlInfo url_info,
-      base::OnceClosure on_update_apply_task_created,
       std::unique_ptr<ScopedKeepAlive> keep_alive,
       std::unique_ptr<ScopedProfileKeepAlive> profile_keep_alive);
 

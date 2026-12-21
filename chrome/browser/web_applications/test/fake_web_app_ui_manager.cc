@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
@@ -46,11 +47,12 @@ void FakeWebAppUiManager::SetNumWindowsForApp(const webapps::AppId& app_id,
   if (it == windows_closed_requests_map_.end()) {
     return;
   }
-  for (auto& callback : it->second) {
+  // Callbacks may register new requests, so detach them from the map first.
+  std::vector<base::OnceClosure> callbacks = std::move(it->second);
+  windows_closed_requests_map_.erase(it);
+  for (auto& callback : callbacks) {
     std::move(callback).Run();
   }
-
-  windows_closed_requests_map_.erase(it);
 }
 
 void FakeWebAppUiManager::SetOnNotifyOnAllAppWindowsClosedCallback(
