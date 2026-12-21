@@ -9,6 +9,7 @@
 #include <memory>
 #include <set>
 
+#include "base/functional/bind.h"
 #include "base/memory/ptr_util.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
@@ -19,6 +20,7 @@
 #include "ui/base/clipboard/clipboard_format_type.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/views/widget/sublevel_manager.h"
+#include "ui/views/widget/widget.h"
 
 // static
 std::unique_ptr<OverlayWidgetMac> OverlayWidgetMac::Create(
@@ -121,6 +123,28 @@ void TabContainerOverlayViewMac::OnPaintBackground(gfx::Canvas* canvas) {
         browser_view_->browser_widget()->GetFrameView());
     frame_view->PaintThemedFrame(canvas);
   }
+}
+
+void TabContainerOverlayViewMac::OnThemeChanged() {
+  views::View::OnThemeChanged();
+  SchedulePaint();
+}
+
+void TabContainerOverlayViewMac::AddedToWidget() {
+  views::View::AddedToWidget();
+  // Subscribe to the browser widget because OnPaintBackground() renders its
+  // active/inactive frame color from this separate overlay widget.
+  if (browser_view_ && browser_view_->GetWidget()) {
+    paint_as_active_subscription_ =
+        browser_view_->GetWidget()->RegisterPaintAsActiveChangedCallback(
+            base::BindRepeating(&views::View::SchedulePaint,
+                                base::Unretained(this)));
+  }
+}
+
+void TabContainerOverlayViewMac::RemovedFromWidget() {
+  paint_as_active_subscription_ = {};
+  views::View::RemovedFromWidget();
 }
 
 //

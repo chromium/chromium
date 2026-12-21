@@ -8,12 +8,14 @@
 #include <memory>
 #include <set>
 
+#include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/views/theme_copying_widget.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/gfx/canvas.h"
+#include "ui/views/view.h"
 
 class BrowserView;
 class BrowserWindowModalDialogDelegate;
@@ -71,6 +73,9 @@ class TabContainerOverlayViewMac : public views::View {
 
   // views::View:
   void OnPaintBackground(gfx::Canvas* canvas) override;
+  void OnThemeChanged() override;
+  void AddedToWidget() override;
+  void RemovedFromWidget() override;
 
   // `BrowserRootView` handles drag and drop for the tab strip. In immersive
   // fullscreen, the tab strip is hosted in a separate Widget, in a separate
@@ -91,6 +96,7 @@ class TabContainerOverlayViewMac : public views::View {
   // The BrowserView this overlay is created for. WeakPtr is used since
   // this view is held in a different hierarchy.
   base::WeakPtr<BrowserView> browser_view_;
+  base::CallbackListSubscription paint_as_active_subscription_;
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_FRAME_IMMERSIVE_MODE_OVERLAY_VIEWS_MAC_H_
