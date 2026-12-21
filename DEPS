@@ -397,7 +397,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling CrossBench
   # and whatever else without interference from each other.
-  'crossbench_web_tests_revision': 'f5f45df32cbc153ee88081b36913ecf2f3b2107e',
+  'crossbench_web_tests_revision': 'efa1ad347d52153b0b224491b22af856cb3283d5',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling libFuzzer
   # and whatever else without interference from each other.
