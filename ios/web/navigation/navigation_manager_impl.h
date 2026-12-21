@@ -182,9 +182,18 @@ class NavigationManagerImpl final : public NavigationManager {
   // matches `url`.  Applies the workaround for crbug.com/997182
   void SetWKWebViewNextPendingUrlNotSerializable(const GURL& url);
 
+  // Restores the session history cached by `DetachFromWebView()` into a new web
+  // view, as `LoadIfNecessary()` does from detached mode, but tries
+  // `session_data` (may be nil) before the synthesized session data. Must be
+  // called in detached mode with web usage enabled. Returns whether session
+  // data was restored into a new web view; if the cached history is empty,
+  // returns to attached mode without creating a web view.
+  bool RestoreAfterWebViewRemoval(NSData* session_data);
+
   // Restores the session using the native WKWebView API from the sources
-  // appended with `AppendSessionDataBlobFetcher`.
-  void RestoreNativeSession();
+  // appended with `AppendSessionDataBlobFetcher`. Returns whether session data
+  // was restored into the web view.
+  bool RestoreNativeSession();
 
   // Resets the transient url rewriter list.
   void RemoveTransientURLRewriters();
@@ -349,8 +358,9 @@ class NavigationManagerImpl final : public NavigationManager {
                                     SessionDataBlobSource source);
 
   // Internal implementation of the public method Restore(...) after casting
-  // the NavigationItem* to NavigationItemImpl.
-  void RestoreImpl(int last_committed_item_index,
+  // the NavigationItem* to NavigationItemImpl. Returns whether session data
+  // was restored into the web view.
+  bool RestoreImpl(int last_committed_item_index,
                    std::vector<std::unique_ptr<NavigationItemImpl>> items);
 
   // Restores the state of the `items_restored` in the navigation items

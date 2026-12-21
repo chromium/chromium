@@ -8,12 +8,15 @@
 
 #import <memory>
 #import <optional>
+#import <utility>
 
 #import "base/apple/foundation_util.h"
 #import "base/base64.h"
 #import "base/functional/bind.h"
+#import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
 #import "base/logging.h"
+#import "base/scoped_observation.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/task/sequenced_task_runner.h"
@@ -28,9 +31,11 @@
 #import "ios/web/navigation/crw_error_page_helper.h"
 #import "ios/web/navigation/navigation_context_impl.h"
 #import "ios/web/navigation/navigation_item_impl.h"
+#import "ios/web/navigation/navigation_manager_impl.h"
 #import "ios/web/navigation/wk_navigation_util.h"
 #import "ios/web/public/navigation/navigation_item.h"
 #import "ios/web/public/navigation/navigation_util.h"
+#import "ios/web/public/navigation/referrer.h"
 #import "ios/web/public/navigation/web_state_policy_decider.h"
 #import "ios/web/public/session/proto/proto_util.h"
 #import "ios/web/public/session/proto/storage.pb.h"
@@ -62,7 +67,9 @@
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
+#import "third_party/ocmock/OCMock/OCMock.h"
 #import "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#import "ui/base/page_transition_types.h"
 #import "url/gurl.h"
 #import "url/origin.h"
 
@@ -95,6 +102,40 @@ class MockWebStatePolicyDecider : public WebStatePolicyDecider {
                     WebStatePolicyDecider::ResponseInfo response_info,
                     WebStatePolicyDecider::PolicyDecisionCallback callback));
   MOCK_METHOD0(WebStateDestroyed, void());
+};
+
+// Stops mocking on `mock_controller`.
+void StopMockingWebController(OCMockObject* mock_controller) {
+  [mock_controller stopMocking];
+}
+
+// Destroys the `WebState` owned by `web_state`.
+void DestroyWebState(std::unique_ptr<WebStateImpl>* web_state) {
+  web_state->reset();
+}
+
+// Observer that runs `closure` the first time the under page background color
+// changes, which `-[CRWWebController removeWebView]` reports once the web view
+// is gone.
+class WebViewRemovalObserver : public WebStateObserver {
+ public:
+  WebViewRemovalObserver(WebState* web_state, base::OnceClosure closure)
+      : closure_(std::move(closure)) {
+    observation_.Observe(web_state);
+  }
+
+  // WebStateObserver:
+  void UnderPageBackgroundColorChanged(WebState* web_state) override {
+    if (closure_) {
+      std::move(closure_).Run();
+    }
+  }
+
+  void WebStateDestroyed(WebState* web_state) override { observation_.Reset(); }
+
+ private:
+  base::OnceClosure closure_;
+  base::ScopedObservation<WebState, WebStateObserver> observation_{this};
 };
 
 }  // namespace
@@ -147,6 +188,58 @@ class WebStateImplTest : public WebTestWithWebStateImpl {
 
     return callback_data != nil;
   }
+
+  // Creates a `WebStateImpl` whose web view finished loading the "/echo" page
+  // of `test_server_`, starting the server if needed. Returns nullptr if the
+  // page fails to load.
+  std::unique_ptr<WebStateImpl> CreateWebStateWithLoadedEchoPage() {
+    if (!test_server_.Started()) {
+      net::test_server::RegisterDefaultHandlers(&test_server_);
+      if (!test_server_.Start()) {
+        return nullptr;
+      }
+    }
+
+    std::unique_ptr<WebStateImpl> web_state =
+        CreateWebStateImpl(WebState::CreateParams(GetBrowserState()));
+    web_state->GetView();
+    NavigationManager::WebLoadParams load_params(test_server_.GetURL("/echo"));
+    web_state->GetNavigationManager()->LoadURLWithParams(load_params);
+    if (!test::WaitForWebViewContainingText(web_state.get(), "Echo")) {
+      return nullptr;
+    }
+
+    WebStateImpl* web_state_ptr = web_state.get();
+    const bool finished_loading =
+        WaitUntilConditionOrTimeout(kWaitForPageLoadTimeout, ^bool {
+          NavigationManager* navigation_manager =
+              web_state_ptr->GetNavigationManager();
+          return !web_state_ptr->IsLoading() &&
+                 navigation_manager->GetItemCount() == 1 &&
+                 navigation_manager->GetPendingItem() == nullptr;
+        });
+    if (!finished_loading) {
+      return nullptr;
+    }
+
+    return web_state;
+  }
+
+  // Waits until `web_state` is done loading and restoring its session and has
+  // no pending navigation. Returns false on timeout. Assumes `web_state` is
+  // non-null.
+  [[nodiscard]] bool WaitUntilLoadedAndRestored(WebStateImpl* web_state) {
+    return WaitUntilConditionOrTimeout(kWaitForPageLoadTimeout, ^bool {
+      NavigationManagerImpl& navigation_manager =
+          web_state->GetNavigationManagerImpl();
+      return !web_state->IsLoading() &&
+             !navigation_manager.IsRestoreSessionInProgress() &&
+             navigation_manager.GetPendingItem() == nullptr;
+    });
+  }
+
+  // Serves the page loaded by `CreateWebStateWithLoadedEchoPage()`.
+  net::EmbeddedTestServer test_server_;
 };
 
 // Tests WebState::GetWeakPtr.
@@ -1619,6 +1712,212 @@ TEST_F(WebStateImplTest, SetSustainedPageModeDoesNotRealize) {
 
   EXPECT_FALSE(web_state->SetSustainedPageMode(SustainedPageMode::kDefault));
   EXPECT_FALSE(web_state->IsRealized());
+}
+
+// Tests that `SetSustainedPageMode()` keeps a web view created in the other
+// mode when `kSustainedPageMode` is disabled.
+TEST_F(WebStateImplTest, SetSustainedPageModeKeepsWebViewWhenFlagDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(features::kSustainedPageMode);
+  std::unique_ptr<WebStateImpl> web_state = CreateWebStateWithLoadedEchoPage();
+  ASSERT_TRUE(web_state);
+  id<CRWWebViewNavigationProxy> initial_web_view =
+      web_state->GetWebViewNavigationProxy();
+  ASSERT_NE(initial_web_view, nil);
+  id mock_controller = OCMPartialMock(web_state->GetWebController());
+  base::ScopedClosureRunner stop_mocking(
+      base::BindOnce(&StopMockingWebController, mock_controller));
+  OCMStub([mock_controller isWebViewCreatedInSustainedPageMode]).andReturn(YES);
+
+  EXPECT_FALSE(web_state->SetSustainedPageMode(SustainedPageMode::kDefault));
+  EXPECT_EQ(web_state->GetWebViewNavigationProxy(), initial_web_view);
+}
+
+// Tests that `SetSustainedPageMode()` refuses to replace a live web view on a
+// `WebState` opened by another page (`HasOpener()`).
+TEST_F(WebStateImplTest, SetSustainedPageModeRefusesWithOpener) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kSustainedPageMode);
+  WebState::CreateParams params(GetBrowserState());
+  params.created_with_opener = true;
+  std::unique_ptr<WebStateImpl> web_state = CreateWebStateImpl(params);
+  CRWWebController* web_controller = web_state->GetWebController();
+  [web_controller loadHTML:@"<html><body>Foo</body></html>"
+                    forURL:GURL("https://chromium.test/")];
+  ASSERT_TRUE(test::WaitForWebViewContainingText(web_state.get(), "Foo"));
+  id<CRWWebViewNavigationProxy> initial_web_view =
+      web_state->GetWebViewNavigationProxy();
+  ASSERT_NE(initial_web_view, nil);
+
+  id mock_controller = OCMPartialMock(web_controller);
+  base::ScopedClosureRunner stop_mocking(
+      base::BindOnce(&StopMockingWebController, mock_controller));
+  OCMStub([mock_controller isWebViewCreatedInSustainedPageMode]).andReturn(YES);
+
+  ASSERT_EQ(web_state->GetNavigationManager()->GetPendingItem(), nullptr);
+  EXPECT_FALSE(web_state->SetSustainedPageMode(SustainedPageMode::kDefault));
+  EXPECT_EQ(web_state->GetWebViewNavigationProxy(), initial_web_view);
+}
+
+// Tests that `SetSustainedPageMode()` refuses replacement while a navigation is
+// pending and replaces the web view once the pending item is cleared.
+TEST_F(WebStateImplTest, SetSustainedPageModeRefusesWithPendingNavigation) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kSustainedPageMode);
+  std::unique_ptr<WebStateImpl> web_state = CreateWebStateWithLoadedEchoPage();
+  ASSERT_TRUE(web_state);
+  const GURL url = test_server_.GetURL("/echo");
+
+  CRWWebController* web_controller = web_state->GetWebController();
+  id<CRWWebViewNavigationProxy> initial_web_view =
+      web_state->GetWebViewNavigationProxy();
+  ASSERT_NE(initial_web_view, nil);
+  ASSERT_EQ(web_state->GetNavigationManager()->GetItemCount(), 1);
+
+  EXPECT_FALSE(web_state->SetSustainedPageMode(SustainedPageMode::kDefault));
+  EXPECT_EQ(web_state->GetWebViewNavigationProxy(), initial_web_view);
+
+  id mock_controller = OCMPartialMock(web_controller);
+  base::ScopedClosureRunner stop_mocking(
+      base::BindOnce(&StopMockingWebController, mock_controller));
+  OCMStub([mock_controller isWebViewCreatedInSustainedPageMode]).andReturn(YES);
+
+  NavigationManagerImpl& navigation_manager =
+      web_state->GetNavigationManagerImpl();
+  navigation_manager.AddPendingItem(
+      GURL("https://chromium.test/p2"), Referrer(), ui::PAGE_TRANSITION_TYPED,
+      NavigationInitiationType::BROWSER_INITIATED,
+      /*is_post_navigation=*/false, /*is_error_navigation=*/false,
+      HttpsUpgradeType::kNone);
+  ASSERT_NE(navigation_manager.GetPendingItem(), nullptr);
+
+  EXPECT_FALSE(web_state->SetSustainedPageMode(SustainedPageMode::kDefault));
+  EXPECT_EQ(web_state->GetWebViewNavigationProxy(), initial_web_view);
+
+  navigation_manager.DiscardNonCommittedItems();
+  ASSERT_EQ(navigation_manager.GetPendingItem(), nullptr);
+
+  EXPECT_TRUE(web_state->SetSustainedPageMode(SustainedPageMode::kDefault));
+  EXPECT_NE(web_state->GetWebViewNavigationProxy(), nil);
+  EXPECT_NE(web_state->GetWebViewNavigationProxy(), initial_web_view);
+  ASSERT_TRUE(test::WaitForWebViewContainingText(web_state.get(), "Echo"));
+  ASSERT_TRUE(WaitUntilLoadedAndRestored(web_state.get()));
+  EXPECT_EQ(navigation_manager.GetItemCount(), 1);
+  EXPECT_EQ(web_state->GetLastCommittedURL(), url);
+}
+
+// Tests that `SetSustainedPageMode()` refuses replacement while a back
+// navigation that has no pending item yet is in flight, and that the navigation
+// then finishes in the kept web view.
+TEST_F(WebStateImplTest,
+       SetSustainedPageModeRefusesWithBackNavigationInFlight) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kSustainedPageMode);
+  std::unique_ptr<WebStateImpl> web_state = CreateWebStateWithLoadedEchoPage();
+  ASSERT_TRUE(web_state);
+  NavigationManager* navigation_manager = web_state->GetNavigationManager();
+  navigation_manager->LoadURLWithParams(
+      NavigationManager::WebLoadParams(test_server_.GetURL("/echo?Foo")));
+  ASSERT_TRUE(WaitUntilLoadedAndRestored(web_state.get()));
+  ASSERT_EQ(navigation_manager->GetItemCount(), 2);
+  id<CRWWebViewNavigationProxy> initial_web_view =
+      web_state->GetWebViewNavigationProxy();
+  ASSERT_NE(initial_web_view, nil);
+  id mock_controller = OCMPartialMock(web_state->GetWebController());
+  base::ScopedClosureRunner stop_mocking(
+      base::BindOnce(&StopMockingWebController, mock_controller));
+  OCMStub([mock_controller isWebViewCreatedInSustainedPageMode]).andReturn(YES);
+
+  navigation_manager->GoBack();
+  ASSERT_EQ(navigation_manager->GetPendingItem(), nullptr);
+
+  EXPECT_FALSE(web_state->SetSustainedPageMode(SustainedPageMode::kDefault));
+  EXPECT_EQ(web_state->GetWebViewNavigationProxy(), initial_web_view);
+  ASSERT_TRUE(WaitUntilLoadedAndRestored(web_state.get()));
+  EXPECT_EQ(navigation_manager->GetItemCount(), 2);
+  EXPECT_EQ(navigation_manager->GetLastCommittedItemIndex(), 0);
+  EXPECT_EQ(web_state->GetLastCommittedURL(), test_server_.GetURL("/echo"));
+}
+
+// Tests that `SetSustainedPageMode()` returns false without restoring when an
+// observer destroys the `WebState` while the web view is removed.
+TEST_F(WebStateImplTest,
+       SetSustainedPageModeAbortsWhenObserverDestroysWebState) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kSustainedPageMode);
+  std::unique_ptr<WebStateImpl> web_state = CreateWebStateWithLoadedEchoPage();
+  ASSERT_TRUE(web_state);
+  id mock_controller = OCMPartialMock(web_state->GetWebController());
+  base::ScopedClosureRunner stop_mocking(
+      base::BindOnce(&StopMockingWebController, mock_controller));
+  OCMStub([mock_controller isWebViewCreatedInSustainedPageMode]).andReturn(YES);
+  WebViewRemovalObserver observer(
+      web_state.get(),
+      base::BindOnce(&DestroyWebState, base::Unretained(&web_state)));
+
+  EXPECT_FALSE(web_state->SetSustainedPageMode(SustainedPageMode::kDefault));
+  EXPECT_EQ(web_state, nullptr);
+}
+
+// Tests that `SetSustainedPageMode()` returns false without restoring when an
+// observer disables web usage while the web view is removed.
+TEST_F(WebStateImplTest,
+       SetSustainedPageModeAbortsWhenObserverDisablesWebUsage) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kSustainedPageMode);
+  std::unique_ptr<WebStateImpl> web_state = CreateWebStateWithLoadedEchoPage();
+  ASSERT_TRUE(web_state);
+  id mock_controller = OCMPartialMock(web_state->GetWebController());
+  base::ScopedClosureRunner stop_mocking(
+      base::BindOnce(&StopMockingWebController, mock_controller));
+  OCMStub([mock_controller isWebViewCreatedInSustainedPageMode]).andReturn(YES);
+  WebViewRemovalObserver observer(
+      web_state.get(),
+      base::BindOnce(&WebState::SetWebUsageEnabled,
+                     base::Unretained(web_state.get()), false));
+
+  EXPECT_FALSE(web_state->SetSustainedPageMode(SustainedPageMode::kDefault));
+  EXPECT_FALSE(web_state->IsWebUsageEnabled());
+  EXPECT_EQ(web_state->GetWebViewNavigationProxy(), nil);
+  EXPECT_FALSE(
+      web_state->GetNavigationManagerImpl().IsRestoreSessionInProgress());
+  EXPECT_EQ(web_state->GetNavigationManager()->GetItemCount(), 1);
+}
+
+// Tests that `SetSustainedPageMode()` returns false without restoring again
+// when an observer recreates the web view while the previous one is removed,
+// and that the restore started by the observer still loads the page.
+TEST_F(WebStateImplTest,
+       SetSustainedPageModeAbortsWhenObserverRecreatesWebView) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kSustainedPageMode);
+  std::unique_ptr<WebStateImpl> web_state = CreateWebStateWithLoadedEchoPage();
+  ASSERT_TRUE(web_state);
+  id<CRWWebViewNavigationProxy> initial_web_view =
+      web_state->GetWebViewNavigationProxy();
+  ASSERT_NE(initial_web_view, nil);
+  id mock_controller = OCMPartialMock(web_state->GetWebController());
+  base::ScopedClosureRunner stop_mocking(
+      base::BindOnce(&StopMockingWebController, mock_controller));
+  OCMStub([mock_controller isWebViewCreatedInSustainedPageMode]).andReturn(YES);
+  WebViewRemovalObserver observer(
+      web_state.get(),
+      base::BindOnce(&NavigationManager::LoadIfNecessary,
+                     base::Unretained(web_state->GetNavigationManager())));
+
+  EXPECT_FALSE(web_state->SetSustainedPageMode(SustainedPageMode::kDefault));
+  EXPECT_NE(web_state->GetWebViewNavigationProxy(), nil);
+  EXPECT_NE(web_state->GetWebViewNavigationProxy(), initial_web_view);
+
+  // TODO(crbug.com/587358758): Expect `!IsEvicted()` right after
+  // `SetSustainedPageMode()` once `-[CRWWebController removeWebView]` stops
+  // when an observer recreates the web view. Until then, the new web view is
+  // only displayed once its load commits.
+  ASSERT_TRUE(test::WaitForWebViewContainingText(web_state.get(), "Echo"));
+  ASSERT_TRUE(WaitUntilLoadedAndRestored(web_state.get()));
+  EXPECT_FALSE(web_state->IsEvicted());
+  EXPECT_EQ(web_state->GetNavigationManager()->GetItemCount(), 1);
+  EXPECT_EQ(web_state->GetLastCommittedURL(), test_server_.GetURL("/echo"));
 }
 
 // Test fixture for main-frame Mojo capability origin-gate tests on

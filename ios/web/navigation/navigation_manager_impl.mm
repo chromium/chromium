@@ -11,15 +11,19 @@
 #import <utility>
 
 #import "base/auto_reset.h"
+#import "base/check.h"
 #import "base/containers/span.h"
 #import "base/feature_list.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
+#import "base/functional/callback_helpers.h"
 #import "base/ios/ios_util.h"
 #import "base/logging.h"
 #import "base/memory/ptr_util.h"
+#import "base/memory/weak_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/histogram_macros.h"
+#import "base/not_fatal_until.h"
 #import "base/numerics/checked_math.h"
 #import "base/numerics/safe_conversions.h"
 #import "base/strings/string_util.h"
@@ -566,7 +570,45 @@ void NavigationManagerImpl::SetWKWebViewNextPendingUrlNotSerializable(
   next_pending_url_should_skip_serialization_ = url;
 }
 
-void NavigationManagerImpl::RestoreNativeSession() {
+bool NavigationManagerImpl::RestoreAfterWebViewRemoval(NSData* session_data) {
+  CHECK(!web_view_cache_.IsAttachedToWebView(), base::NotFatalUntil::M166);
+  if (web_view_cache_.IsAttachedToWebView()) {
+    return false;
+  }
+
+  CHECK(GetWebState()->IsWebUsageEnabled(), base::NotFatalUntil::M166);
+  if (!GetWebState()->IsWebUsageEnabled()) {
+    return false;
+  }
+
+  // Drop any leftover fetchers from an earlier empty or failed restore before
+  // queueing this replacement's session data.
+  session_data_blob_fetchers_.clear();
+
+  const int detached_index = web_view_cache_.GetCurrentItemIndex();
+  std::vector<std::unique_ptr<NavigationItemImpl>> items =
+      web_view_cache_.ReleaseCachedItems();
+  if (items.empty()) {
+    web_view_cache_.ResetToAttached();
+    return false;
+  }
+
+  if (session_data.length != 0) {
+    // TODO(crbug.com/587358758): Skip the session restoration metrics for this
+    // restore.
+    SetNativeSessionFetcher(base::ReturnValueOnce(session_data));
+  }
+
+  base::WeakPtr<WebState> weak_web_state = GetWebState()->GetWeakPtr();
+  const bool restored = RestoreImpl(detached_index, std::move(items));
+  if (weak_web_state && !restored) {
+    session_data_blob_fetchers_.clear();
+  }
+
+  return restored;
+}
+
+bool NavigationManagerImpl::RestoreNativeSession() {
   RecordSessionRestorationHasFetchers(!session_data_blob_fetchers_.empty());
 
   // Try to load session data blob from each registered source in order,
@@ -587,7 +629,7 @@ void NavigationManagerImpl::RestoreNativeSession() {
   }
 
   if (!success) {
-    return;
+    return false;
   }
 
   // Native restore worked, abort unsafe restore.
@@ -604,6 +646,8 @@ void NavigationManagerImpl::RestoreNativeSession() {
   }
   restored_visible_item_.reset();
   FinalizeSessionRestore();
+
+  return true;
 }
 
 void NavigationManagerImpl::RemoveTransientURLRewriters() {
@@ -1117,7 +1161,7 @@ void NavigationManagerImpl::Restore(
   RestoreImpl(last_committed_item_index, std::move(impl_items));
 }
 
-void NavigationManagerImpl::RestoreImpl(
+bool NavigationManagerImpl::RestoreImpl(
     int last_committed_item_index,
     std::vector<std::unique_ptr<NavigationItemImpl>> items) {
   if (!web_view_cache_.IsAttachedToWebView() &&
@@ -1132,7 +1176,7 @@ void NavigationManagerImpl::RestoreImpl(
     // crash in CRWWebController when attempting to create the
     // web view while web usage is disabled).
     web_view_cache_.SetCachedItems(last_committed_item_index, std::move(items));
-    return;
+    return false;
   }
 
   WillRestore(items.size());
@@ -1151,7 +1195,7 @@ void NavigationManagerImpl::RestoreImpl(
   }
 
   if (items.empty()) {
-    return;
+    return false;
   }
 
   DiscardNonCommittedItems();
@@ -1196,11 +1240,13 @@ void NavigationManagerImpl::RestoreImpl(
     forward_items.push_back(std::move(items[index]));
   }
 
-  RestoreNativeSession();
+  const bool restored = RestoreNativeSession();
 
   RestoreItemsState(RestoreItemListType::kBackList, std::move(back_items));
   RestoreItemsState(RestoreItemListType::kForwardList,
                     std::move(forward_items));
+
+  return restored;
 }
 
 NavigationItemImpl* NavigationManagerImpl::GetNavigationItemImplAtIndex(

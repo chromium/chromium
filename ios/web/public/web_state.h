@@ -602,8 +602,12 @@ class WebState : public base::SupportsUserData {
   // Returns whether this started a reload of the page: if the current web view
   // was not created in `mode`, it is replaced by one that is, which reloads the
   // page.
-  // TODO(crbug.com/587358758): Replace the current web view. Until then, this
-  // returns false.
+  //
+  // Replacing the web view restores session history into the new one and loses
+  // any page state that is not part of the session history. The web view is
+  // kept if the `WebState` has an opener, or while it is loading or a
+  // navigation is pending; the mode stays stored, so callers can call again
+  // later.
   virtual bool SetSustainedPageMode(SustainedPageMode mode);
 
   // Helper that calls ForceRealizedWithPolicy() with default policy.

@@ -1100,9 +1100,11 @@ bool WebStateImpl::SetSustainedPageMode(SustainedPageMode mode) {
   }
 
   sustained_page_mode_ = mode;
+  if (!pimpl_) {
+    return false;
+  }
 
-  // TODO(crbug.com/587358758): Replace a web view created in the other mode.
-  return false;
+  return pimpl_->ReplaceWebViewForSustainedPageMode();
 }
 
 #pragma mark - WebStateImpl private methods

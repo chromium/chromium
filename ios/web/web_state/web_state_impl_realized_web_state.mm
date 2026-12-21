@@ -37,6 +37,7 @@
 #import "ios/web/public/session/proto/navigation.pb.h"
 #import "ios/web/public/session/proto/proto_util.h"
 #import "ios/web/public/session/proto/storage.pb.h"
+#import "ios/web/public/sustained_page_mode.h"
 #import "ios/web/public/ui/java_script_dialog_presenter.h"
 #import "ios/web/public/web_client.h"
 #import "ios/web/public/web_state_delegate.h"
@@ -1129,6 +1130,34 @@ void WebStateImpl::RealizedWebState::
   }
 }
 
+bool WebStateImpl::RealizedWebState::ReplaceWebViewForSustainedPageMode() {
+  if (!ShouldReplaceWebViewForSustainedPageMode()) {
+    return false;
+  }
+
+  NSData* session_data = SessionStateData();
+  base::WeakPtr<WebState> weak_owner = owner_->GetWeakPtr();
+  // An observer notified while the web view is removed may have closed the
+  // `WebState`, so keep `web_controller_` alive across the removal.
+  CRWWebController* web_controller = web_controller_;
+  // Removing the web view also detaches `navigation_manager_`, which caches the
+  // session history restored below. As in
+  // `-[CRWWebController setWebUsageEnabled:]`, release what the removed web
+  // view autoreleased before another web view is created.
+  @autoreleasepool {
+    [web_controller removeWebView];
+  }
+  if (!weak_owner || !IsWebUsageEnabled() ||
+      web_controller_.webViewNavigationProxy != nil) {
+    return false;
+  }
+
+  // This creates the new web view: restoring session data into the `WebState`
+  // calls `-[CRWWebController ensureWebViewCreated]`, which uses the stored
+  // sustained page mode.
+  return navigation_manager_->RestoreAfterWebViewRemoval(session_data);
+}
+
 #pragma mark - NavigationManagerDelegate implementation
 
 void WebStateImpl::RealizedWebState::ClearDialogs() {
@@ -1215,6 +1244,30 @@ NavigationItemImpl* WebStateImpl::RealizedWebState::GetPendingItem() {
 }
 
 #pragma mark - WebStateImpl::RealizedWebState private methods
+
+bool WebStateImpl::RealizedWebState::ShouldReplaceWebViewForSustainedPageMode()
+    const {
+  if (!features::IsSustainedPageModeEnabled()) {
+    return false;
+  }
+
+  // A web view opened by another page depends on WebKit's opener configuration,
+  // and replacing the web view while it is loading or a navigation is pending
+  // would drop that navigation. `IsLoading()` covers navigations that have no
+  // pending item yet, such as browser-initiated back/forward navigations and
+  // `LoadData()`.
+  const bool can_replace =
+      !created_with_opener_ && web_controller_.webViewNavigationProxy != nil &&
+      !IsLoading() && navigation_manager_->GetPendingItem() == nullptr;
+  if (!can_replace) {
+    return false;
+  }
+
+  const bool wants_active =
+      owner_->GetSustainedPageMode() == SustainedPageMode::kActive;
+
+  return web_controller_.webViewCreatedInSustainedPageMode != wants_active;
+}
 
 std::unique_ptr<WebUIIOS> WebStateImpl::RealizedWebState::CreateWebUIIOS(
     const GURL& url) {

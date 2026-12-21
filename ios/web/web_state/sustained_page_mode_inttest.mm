@@ -15,6 +15,7 @@
 #import "base/test/scoped_feature_list.h"
 #import "ios/web/common/features.h"
 #import "ios/web/common/uikit_ui_util.h"
+#import "ios/web/navigation/navigation_manager_impl.h"
 #import "ios/web/public/sustained_page_mode.h"
 #import "ios/web/public/test/navigation_test_util.h"
 #import "ios/web/public/test/web_state_test_util.h"
@@ -130,6 +131,46 @@ TEST_F(SustainedPageModeTest, UnsupportedProviderLeavesWebViewUntouched) {
   EXPECT_FALSE(web_state()->SetSustainedPageMode(SustainedPageMode::kActive));
   EXPECT_EQ(CurrentWebView(web_state()), initial_web_view);
   EXPECT_FALSE(web_state()->IsLoading());
+  EXPECT_FALSE(
+      test::GetWebController(web_state()).webViewCreatedInSustainedPageMode);
+}
+
+// Tests that removing a real `WKWebView` and restoring via
+// `NavigationManagerImpl::RestoreAfterWebViewRemoval()` creates a new web view
+// and preserves navigation history and the last committed URL.
+TEST_F(SustainedPageModeTest,
+       RestoreAfterWebViewRemovalPreservesHistoryWithRealWebView) {
+  ASSERT_TRUE(LoadTestPage("/echo?1"));
+  ASSERT_TRUE(LoadTestPage("/echo?2"));
+  NavigationManagerImpl& navigation_manager =
+      WebStateImpl::FromWebState(web_state())->GetNavigationManagerImpl();
+  ASSERT_EQ(navigation_manager.GetItemCount(), 2);
+  ASSERT_EQ(web_state()->GetLastCommittedURL(), server_.GetURL("/echo?2"));
+
+  WKWebView* initial_web_view = CurrentWebView(web_state());
+  ASSERT_NE(initial_web_view, nil);
+  NSData* session_data = web_state()->SessionStateData();
+  ASSERT_GT(session_data.length, 0u);
+
+  [test::GetWebController(web_state()) removeWebView];
+  ASSERT_EQ(CurrentWebView(web_state()), nil);
+
+  __block bool restored = false;
+  NavigationManagerImpl* navigation_manager_ptr = &navigation_manager;
+  ASSERT_TRUE(TriggerAndWaitForPageLoad(^{
+    restored = navigation_manager_ptr->RestoreAfterWebViewRemoval(session_data);
+  }));
+
+  EXPECT_TRUE(restored);
+  WKWebView* restored_web_view = CurrentWebView(web_state());
+  ASSERT_NE(restored_web_view, nil);
+  EXPECT_NE(restored_web_view, initial_web_view);
+  ASSERT_EQ(navigation_manager.GetItemCount(), 2);
+  EXPECT_TRUE(navigation_manager.CanGoBack());
+  EXPECT_EQ(navigation_manager.GetItemAtIndex(0)->GetURL(),
+            server_.GetURL("/echo?1"));
+  EXPECT_EQ(web_state()->GetLastCommittedURL(), server_.GetURL("/echo?2"));
+  EXPECT_FALSE(navigation_manager.IsRestoreSessionInProgress());
 }
 
 // Integration tests with `kSustainedPageMode` disabled.
@@ -144,14 +185,24 @@ class SustainedPageModeFlagDisabledTest : public SustainedPageModeTest {
 };
 
 // Tests that with `kSustainedPageMode` disabled, requesting `kActive` is
-// ignored: the mode stays `kDefault` and the page still loads in a web view.
+// ignored: the mode stays `kDefault`, the page still loads in a web view, and
+// requesting `kActive` again does not replace that web view.
 TEST_F(SustainedPageModeFlagDisabledTest, ActiveModeIsIgnoredWhenFlagDisabled) {
   EXPECT_FALSE(web_state()->SetSustainedPageMode(SustainedPageMode::kActive));
 
   ASSERT_TRUE(LoadTestPage("/echo"));
   EXPECT_EQ(WebStateImpl::FromWebState(web_state())->GetSustainedPageMode(),
             SustainedPageMode::kDefault);
-  EXPECT_NE(CurrentWebView(web_state()), nil);
+  WKWebView* initial_web_view = CurrentWebView(web_state());
+  ASSERT_NE(initial_web_view, nil);
+  EXPECT_FALSE(
+      test::GetWebController(web_state()).webViewCreatedInSustainedPageMode);
+
+  EXPECT_FALSE(web_state()->SetSustainedPageMode(SustainedPageMode::kActive));
+  EXPECT_FALSE(web_state()->IsLoading());
+  EXPECT_EQ(CurrentWebView(web_state()), initial_web_view);
+  EXPECT_FALSE(
+      test::GetWebController(web_state()).webViewCreatedInSustainedPageMode);
 }
 
 }  // namespace web

@@ -239,6 +239,10 @@ class WebStateImpl::RealizedWebState final : public NavigationManagerDelegate {
       const GURL& origin,
       PermissionDecisionHandler web_view_decision_handler);
 
+  // Replaces the web view if it was created in the other sustained page mode
+  // and restores session history. Returns whether a reload started.
+  bool ReplaceWebViewForSustainedPageMode();
+
   // NavigationManagerDelegate:
   void ClearDialogs() final;
   void RecordPageStateInNavigationItem() final;
@@ -267,6 +271,10 @@ class WebStateImpl::RealizedWebState final : public NavigationManagerDelegate {
   // Class storing metadata needed while the navigation history restoration
   // is in progress. The instance is deleted when the restoration completes.
   class PendingSession;
+
+  // Returns whether the current web view can be replaced and was created in a
+  // different sustained page mode.
+  bool ShouldReplaceWebViewForSustainedPageMode() const;
 
   // Creates a WebUIIOS object for `url` that is owned by the caller. Returns
   // nullptr if `url` does not correspond to a WebUI page.

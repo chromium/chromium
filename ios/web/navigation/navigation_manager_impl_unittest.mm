@@ -5,11 +5,14 @@
 #import "ios/web/navigation/navigation_manager_impl.h"
 
 #import <array>
+#import <deque>
 #import <string>
 #import <string_view>
+#import <vector>
 
 #import "base/apple/foundation_util.h"
 #import "base/functional/bind.h"
+#import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
 #import "base/strings/escape.h"
 #import "base/strings/sys_string_conversions.h"
@@ -86,6 +89,17 @@ bool AppendingUrlRewriter(GURL* url, BrowserState* browser_state) {
   return false;
 }
 
+// Returns fake session data standing in for the session of a removed web view.
+NSData* LiveSessionData() {
+  return [@"live-session" dataUsingEncoding:NSUTF8StringEncoding];
+}
+
+// Returns fake session data standing in for a native session fetcher left
+// queued by an earlier `Restore()`.
+NSData* LeftoverSessionData() {
+  return [@"leftover-session" dataUsingEncoding:NSUTF8StringEncoding];
+}
+
 // Mock class for NavigationManagerDelegate.
 class MockNavigationManagerDelegate : public NavigationManagerDelegate {
  public:
@@ -130,6 +144,44 @@ class MockNavigationManagerDelegate : public NavigationManagerDelegate {
   raw_ptr<WebState> web_state_ = nullptr;
 };
 
+// `FakeWebState` that records `SetSessionStateData()` calls and returns
+// scripted results in FIFO order (defaulting to `false` once exhausted).
+class RecordingSessionRestoreWebState : public FakeWebState {
+ public:
+  explicit RecordingSessionRestoreWebState(
+      MockNavigationManagerDelegate* delegate)
+      : delegate_(delegate) {
+    delegate_->SetWebState(this);
+  }
+
+  ~RecordingSessionRestoreWebState() override {
+    delegate_->SetWebState(nullptr);
+  }
+
+  void QueueSetSessionStateDataResult(bool result) {
+    results_.push_back(result);
+  }
+
+  const std::vector<NSData*>& received_session_data() const {
+    return received_session_data_;
+  }
+
+  // FakeWebState:
+  bool SetSessionStateData(NSData* data) override {
+    received_session_data_.push_back(data);
+    bool result = false;
+    if (!results_.empty()) {
+      result = results_.front();
+      results_.pop_front();
+    }
+    return result;
+  }
+
+ private:
+  raw_ptr<MockNavigationManagerDelegate> delegate_;
+  std::deque<bool> results_;
+  std::vector<NSData*> received_session_data_;
+};
 // Data holder for the informations to be restored in the items.
 struct ItemInfoToBeRestored {
   GURL url;
@@ -3213,6 +3265,168 @@ TEST_P(NavigationManagerDetachedModeTest, NotSerializable) {
       /*is_post_navigation=*/false, /*is_error_navigation=*/false,
       web::HttpsUpgradeType::kNone);
   EXPECT_FALSE(manager_->GetPendingItemImpl()->ShouldSkipSerialization());
+}
+
+// Tests that `RestoreAfterWebViewRemoval()` with empty cached history resets
+// the cache to attached state, drops a leftover native session fetcher, and
+// returns false without calling `SetSessionStateData()`.
+TEST_P(NavigationManagerDetachedModeTest,
+       RestoreAfterWebViewRemovalEmptyHistoryResetsToAttached) {
+  RecordingSessionRestoreWebState recording_web_state(&delegate_);
+  manager_->SetNativeSessionFetcher(
+      base::ReturnValueOnce(LeftoverSessionData()));
+  manager_->Restore(0, {});
+  // Remove the mock web view before `DetachFromWebView()` (the reverse of the
+  // non-empty tests below) so the detached cache captures an empty history.
+  delegate_.RemoveWebView();
+  manager_->DetachFromWebView();
+
+  EXPECT_FALSE(manager_->RestoreAfterWebViewRemoval(nil));
+  EXPECT_TRUE(recording_web_state.received_session_data().empty());
+  EXPECT_FALSE(manager_->IsRestoreSessionInProgress());
+  // A later restore can queue its fetcher: `SetNativeSessionFetcher()` requires
+  // an empty queue.
+  manager_->SetNativeSessionFetcher(base::ReturnValueOnce(LiveSessionData()));
+
+  delegate_.SetWKWebView(mock_web_view_);
+  EXPECT_EQ(3, manager_->GetItemCount());
+}
+
+// Tests that `RestoreAfterWebViewRemoval()` tries non-empty live session data
+// first and leaves `IsRestoreSessionInProgress()` true when it succeeds.
+TEST_P(NavigationManagerDetachedModeTest,
+       RestoreAfterWebViewRemovalUsesLiveSessionDataFirst) {
+  RecordingSessionRestoreWebState recording_web_state(&delegate_);
+  recording_web_state.QueueSetSessionStateDataResult(true);
+  manager_->DetachFromWebView();
+  delegate_.RemoveWebView();
+
+  NSData* live_session_data = LiveSessionData();
+  EXPECT_TRUE(manager_->RestoreAfterWebViewRemoval(live_session_data));
+  EXPECT_TRUE(manager_->IsRestoreSessionInProgress());
+  ASSERT_EQ(1u, recording_web_state.received_session_data().size());
+  EXPECT_NSEQ(live_session_data,
+              recording_web_state.received_session_data()[0]);
+}
+
+// Tests that `RestoreAfterWebViewRemoval()` falls back to synthesized session
+// data and returns true when live session data is rejected.
+TEST_P(NavigationManagerDetachedModeTest,
+       RestoreAfterWebViewRemovalFallsBackToSynthesizedSessionData) {
+  RecordingSessionRestoreWebState recording_web_state(&delegate_);
+  recording_web_state.QueueSetSessionStateDataResult(false);
+  recording_web_state.QueueSetSessionStateDataResult(true);
+  manager_->DetachFromWebView();
+  delegate_.RemoveWebView();
+
+  NSData* live_session_data = LiveSessionData();
+  EXPECT_TRUE(manager_->RestoreAfterWebViewRemoval(live_session_data));
+  EXPECT_TRUE(manager_->IsRestoreSessionInProgress());
+  ASSERT_EQ(2u, recording_web_state.received_session_data().size());
+  EXPECT_NSEQ(live_session_data,
+              recording_web_state.received_session_data()[0]);
+  EXPECT_NSNE(live_session_data,
+              recording_web_state.received_session_data()[1]);
+  EXPECT_GT(recording_web_state.received_session_data()[1].length, 0u);
+}
+
+// Tests that `RestoreAfterWebViewRemoval()` restores from synthesized session
+// data directly when `session_data` is nil.
+TEST_P(NavigationManagerDetachedModeTest,
+       RestoreAfterWebViewRemovalUsesSynthesizedDataWhenSessionDataIsNil) {
+  RecordingSessionRestoreWebState recording_web_state(&delegate_);
+  recording_web_state.QueueSetSessionStateDataResult(true);
+  manager_->DetachFromWebView();
+  delegate_.RemoveWebView();
+
+  EXPECT_TRUE(manager_->RestoreAfterWebViewRemoval(nil));
+  EXPECT_TRUE(manager_->IsRestoreSessionInProgress());
+  ASSERT_EQ(1u, recording_web_state.received_session_data().size());
+  EXPECT_GT(recording_web_state.received_session_data()[0].length, 0u);
+}
+
+// Tests that `RestoreAfterWebViewRemoval()` skips live session data when
+// `kForceSynthesizedRestoreSession` is enabled.
+TEST_P(NavigationManagerDetachedModeTest,
+       RestoreAfterWebViewRemovalSkipsLiveDataWhenSynthesizedForced) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kForceSynthesizedRestoreSession);
+  RecordingSessionRestoreWebState recording_web_state(&delegate_);
+  recording_web_state.QueueSetSessionStateDataResult(true);
+  manager_->DetachFromWebView();
+  delegate_.RemoveWebView();
+
+  NSData* live_session_data = LiveSessionData();
+  EXPECT_TRUE(manager_->RestoreAfterWebViewRemoval(live_session_data));
+  EXPECT_TRUE(manager_->IsRestoreSessionInProgress());
+  ASSERT_EQ(1u, recording_web_state.received_session_data().size());
+  EXPECT_NSNE(live_session_data,
+              recording_web_state.received_session_data()[0]);
+  EXPECT_GT(recording_web_state.received_session_data()[0].length, 0u);
+}
+
+// Tests that `RestoreAfterWebViewRemoval()` returns false and leaves no fetcher
+// queued when both live and synthesized session restores fail.
+TEST_P(NavigationManagerDetachedModeTest,
+       RestoreAfterWebViewRemovalReturnsFalseWhenAllRestoresFail) {
+  RecordingSessionRestoreWebState recording_web_state(&delegate_);
+  recording_web_state.QueueSetSessionStateDataResult(false);
+  recording_web_state.QueueSetSessionStateDataResult(false);
+  manager_->DetachFromWebView();
+  delegate_.RemoveWebView();
+
+  NSData* live_session_data = LiveSessionData();
+  EXPECT_FALSE(manager_->RestoreAfterWebViewRemoval(live_session_data));
+  ASSERT_EQ(2u, recording_web_state.received_session_data().size());
+  EXPECT_NSEQ(live_session_data,
+              recording_web_state.received_session_data()[0]);
+  EXPECT_GT(recording_web_state.received_session_data()[1].length, 0u);
+  // A later restore can queue its fetcher: `SetNativeSessionFetcher()` requires
+  // an empty queue.
+  manager_->SetNativeSessionFetcher(base::ReturnValueOnce(live_session_data));
+}
+
+// Tests that `RestoreAfterWebViewRemoval()` drops a leftover native session
+// fetcher from an earlier empty `Restore()` before queueing live session data.
+TEST_P(NavigationManagerDetachedModeTest,
+       RestoreAfterWebViewRemovalDropsLeftoverFetcherBeforeLiveRestore) {
+  RecordingSessionRestoreWebState recording_web_state(&delegate_);
+  recording_web_state.QueueSetSessionStateDataResult(true);
+  NSData* leftover_session_data = LeftoverSessionData();
+  manager_->SetNativeSessionFetcher(
+      base::ReturnValueOnce(leftover_session_data));
+  manager_->Restore(0, {});
+  manager_->DetachFromWebView();
+  delegate_.RemoveWebView();
+
+  NSData* live_session_data = LiveSessionData();
+  EXPECT_TRUE(manager_->RestoreAfterWebViewRemoval(live_session_data));
+  EXPECT_TRUE(manager_->IsRestoreSessionInProgress());
+  ASSERT_EQ(1u, recording_web_state.received_session_data().size());
+  EXPECT_NSEQ(live_session_data,
+              recording_web_state.received_session_data()[0]);
+}
+
+// Tests that `RestoreAfterWebViewRemoval(nil)` drops a leftover native session
+// fetcher from an earlier empty `Restore()` and restores from synthesized
+// session data.
+TEST_P(NavigationManagerDetachedModeTest,
+       RestoreAfterWebViewRemovalDropsLeftoverFetcherBeforeSynthesizedRestore) {
+  RecordingSessionRestoreWebState recording_web_state(&delegate_);
+  recording_web_state.QueueSetSessionStateDataResult(true);
+  NSData* leftover_session_data = LeftoverSessionData();
+  manager_->SetNativeSessionFetcher(
+      base::ReturnValueOnce(leftover_session_data));
+  manager_->Restore(0, {});
+  manager_->DetachFromWebView();
+  delegate_.RemoveWebView();
+
+  EXPECT_TRUE(manager_->RestoreAfterWebViewRemoval(nil));
+  EXPECT_TRUE(manager_->IsRestoreSessionInProgress());
+  ASSERT_EQ(1u, recording_web_state.received_session_data().size());
+  EXPECT_NSNE(leftover_session_data,
+              recording_web_state.received_session_data()[0]);
+  EXPECT_GT(recording_web_state.received_session_data()[0].length, 0u);
 }
 
 class NavigationManagerSerialisationTest : public WebTestWithWebStateImpl {
