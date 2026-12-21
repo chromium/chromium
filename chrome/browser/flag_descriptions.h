@@ -1739,6 +1739,15 @@ inline constexpr char kGlicZeroStateSuggestionsName[] =
 inline constexpr char kGlicZeroStateSuggestionsDescription[] =
     "Enables the Glic zero state suggestions.";
 
+inline constexpr char kContextualCueingTravelName[] =
+    "Contextual cueing travel";
+inline constexpr char kContextualCueingTravelDescription[] =
+    "Enables travel contextual cues features (on-device travel classifier, "
+    "Glic travel cues, WebMCP, and active-user backoff override). Requires "
+    "#contextual-cueing-v2 set to 'Enabled travel (no backoff)' or "
+    "'Enabled travel (with backoff)' (the latter retains cue backoff while "
+    "still bypassing active-user backoff).";
+
 inline constexpr char kContextualCueingV2Name[] = "Contextual cueing V2";
 inline constexpr char kContextualCueingV2Description[] =
     "Enables the contextual cueing system version 2.";

@@ -2361,6 +2361,11 @@
     "expiry_milestone": 160
   },
   {
+    "name": "contextual-cueing-travel",
+    "owners": [ "sophiechang@chromium.org", "poojita@google.com", "//chrome/browser/contextual_cueing/OWNERS" ],
+    "expiry_milestone": 165
+  },
+  {
     "name": "contextual-cueing-v2",
     "owners": [ "iwells@chromium.org", "sophiechang@chromium.org"],
     "expiry_milestone": 165

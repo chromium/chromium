@@ -3484,9 +3484,33 @@ const FeatureEntry::FeatureVariation kContextualCueingV2Options[] = {
     {"max 10 historical tabs", kContextualCueingV2Max10HistoricalTabs, nullptr},
     {"disable backoff and max 10 historical tabs",
      kContextualCueingV2DisableCueBackoffAndMax10HistoricalTabs, nullptr},
+#if !BUILDFLAG(IS_ANDROID)
+    {"travel (no backoff)",
+     kContextualCueingV2DisableCueBackoffAndMax10HistoricalTabs, "t101008263"},
+    {"travel (with backoff)", kContextualCueingV2Max10HistoricalTabs,
+     "t101008263"},
+#endif  // !BUILDFLAG(IS_ANDROID)
 };
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
         // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+
+#if !BUILDFLAG(IS_ANDROID)
+constexpr char kContextualCueingTravelEnableFeatures[] =
+    "OnDeviceCategoryClassifier,"
+    "OnDeviceTravelClassifier,"
+    "GlicContextualCuesHandleTravel,"
+    "GlicContextualCuesWebMcp,"
+    "WebMCP,"
+    "GlicContextualCueV2ActiveUserBackoff"
+    "<ContextualCueingTravelAboutFlags.Enabled:MinDaysSinceLastInvocation/0";
+// Only disable travel-specific features so setting this flag to Disabled does
+// not disable shared category classification (Shopping/Edu), kill-switch WebMCP
+// origin trials, or disable active-user backoff.
+constexpr char kContextualCueingTravelDisableFeatures[] =
+    "OnDeviceTravelClassifier,"
+    "GlicContextualCuesHandleTravel,"
+    "GlicContextualCuesWebMcp";
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 const FeatureEntry::FeatureParam
@@ -10380,6 +10404,15 @@ const FeatureEntry kFeatureEntries[] = {
      FEATURE_WITH_PARAMS_VALUE_TYPE(contextual_cueing::kContextualCueingV2,
                                     kContextualCueingV2Options,
                                     "ContextualCueingV2Options")},
+#if !BUILDFLAG(IS_ANDROID)
+    {"contextual-cueing-travel", flag_descriptions::kContextualCueingTravelName,
+     flag_descriptions::kContextualCueingTravelDescription, kOsDesktop,
+     ENABLE_DISABLE_VALUE_TYPE_AND_VALUE(
+         switches::kEnableFeatures,
+         kContextualCueingTravelEnableFeatures,
+         switches::kDisableFeatures,
+         kContextualCueingTravelDisableFeatures)},
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
     {"partition-alloc-scheduler-loop-quarantine",
