@@ -7,10 +7,15 @@
 #include <cmath>
 #include <limits>
 #include <numeric>
+#include <string>
 #include <utility>
 
+#include "base/auto_reset.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/memory/stack_allocated.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest-death-test.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -23,9 +28,19 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_test_sequence_callback.h"
 #include "third_party/blink/renderer/core/testing/internals.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/bindings/to_blink_string.h"
+#include "third_party/blink/renderer/platform/bindings/v8_binding.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_view.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
+#include "v8/include/v8-callbacks.h"
+#include "v8/include/v8-isolate.h"
+#include "v8/include/v8-local-handle.h"
+#include "v8/include/v8-persistent-handle.h"
+#include "v8/include/v8-primitive.h"
 
 namespace blink {
 
@@ -1177,6 +1192,130 @@ TEST(NativeValueTraitsImplTest,
         "provided double value is non-finite.",
         ExtractCaughtExceptionMessage(scope, try_catch));
   }
+}
+
+TEST(NativeValueTraitsImplTest,
+     StringAdapterToStringViewReentrantExternalization) {
+  // Though triggering re-entrant externalization from a GC epilogue callback
+  // is contrived, real Blink paths such as LazySourceLocation::Url() can
+  // externalize strings at surprising times during GC/sweeping.
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  v8::Isolate* isolate = scope.GetIsolate();
+  NonThrowableExceptionState exception_state;
+
+  struct CallbackState {
+    STACK_ALLOCATED();
+
+   public:
+    v8::Local<v8::String> target;
+    String reentrant_string;
+  } state;
+
+  // When armed during ToStringView(), externalize the target v8::String first
+  // with a separate String so the outer externalization attempt fails.
+  auto gc_epilogue = [](v8::Isolate* isolate, v8::GCType, v8::GCCallbackFlags,
+                        void* data) {
+    auto* s = static_cast<CallbackState*>(data);
+    v8::Local<v8::String> target = std::exchange(s->target, {});
+    if (!target.IsEmpty() && !target->IsExternal()) {
+      s->reentrant_string =
+          ToBlinkString<String>(isolate, target, kExternalize);
+    }
+  };
+  isolate->AddGCEpilogueCallback(gc_epilogue, &state);
+  base::ScopedClosureRunner remove_callback(base::BindOnce(
+      [](v8::Isolate* isolate, v8::Isolate::GCCallbackWithData cb, void* data) {
+        isolate->RemoveGCEpilogueCallback(cb, data);
+      },
+      isolate, gc_epilogue, &state));
+
+  // Pre-allocate distinct 512 KB ConsStrings sharing one 4 KB leaf, then
+  // promote them to old space so ToStringView() can externalize them and cross
+  // V8's external-memory GC threshold with minimal V8 heap growth.
+  Vector<v8::Global<v8::String>> candidates;
+  {
+    v8::HandleScope handle_scope(isolate);
+    v8::Local<v8::String> tail =
+        v8::String::NewFromUtf8(isolate, std::string(4096, 'a').c_str())
+            .ToLocalChecked();
+    for (int i = 0; i < 7; ++i) {  // 4 KB * 2^7 = 512 KB.
+      tail = v8::String::Concat(isolate, tail, tail);
+    }
+    for (int i = 0; i < 256; ++i) {
+      v8::Local<v8::String> prefix = V8String(isolate, String::Number(i));
+      candidates.emplace_back(isolate,
+                              v8::String::Concat(isolate, prefix, tail));
+    }
+  }
+  ThreadState::Current()->CollectAllGarbageForTesting();
+
+  // Convert candidates until V8's external-memory accounting triggers the GC
+  // callback inside ToStringView(), then verify the returned view stays valid.
+  for (const auto& candidate : candidates) {
+    v8::HandleScope handle_scope(isolate);
+    v8::Local<v8::String> v8_string = candidate.Get(isolate);
+
+    auto adapter = NativeValueTraits<IDLString>::NativeValue(isolate, v8_string,
+                                                             exception_state);
+    StringView view;
+    {
+      base::AutoReset<v8::Local<v8::String>> arm(&state.target, v8_string);
+      view = adapter;
+    }
+    if (!state.reentrant_string.IsNull()) {
+      EXPECT_EQ(view, state.reentrant_string);
+      break;
+    }
+  }
+  EXPECT_FALSE(state.reentrant_string.IsNull());
+
+  // Release the large externalized strings before subsequent tests run.
+  candidates.clear();
+  ThreadState::Current()->CollectAllGarbageForTesting();
+}
+
+TEST(NativeValueTraitsImplTest,
+     StringAdapterToStringViewSurvivesInternalizationAndGC) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  v8::Isolate* isolate = scope.GetIsolate();
+  NonThrowableExceptionState exception_state;
+
+  // Pre-externalize an internalized string-table entry with a separate String
+  // so internalizing `v8_string` below may detach its external resource and
+  // redirect it to a different one.
+  String expected(std::string(128, 'b'));
+  v8::Local<v8::String> existing_internalized =
+      V8AtomicString(isolate, expected);
+  ToBlinkString<String>(isolate, existing_internalized, kExternalize);
+
+  // Create a separate non-internalized string with the same content and
+  // promote it to old space so ToStringView() can externalize it.
+  v8::Local<v8::String> v8_string =
+      v8::String::NewFromOneByte(isolate, expected.Span8().data(),
+                                 v8::NewStringType::kNormal, expected.length())
+          .ToLocalChecked();
+  ThreadState::Current()->CollectAllGarbageForTesting();
+
+  auto adapter = NativeValueTraits<IDLString>::NativeValue(isolate, v8_string,
+                                                           exception_state);
+  StringView view = adapter;
+
+  // Internalizing may turn `v8_string` into a ThinString pointing to
+  // `existing_internalized`, allowing GC to dispose `v8_string`'s external
+  // resource while `view` is still live.
+  v8_string->InternalizeString(isolate);
+  ThreadState::Current()->CollectAllGarbageForTesting();
+
+  EXPECT_EQ(view, expected);
+
+  // A repeated conversion must reuse the same backing StringImpl rather than
+  // overwriting `wtf_string_` and freeing `view`.
+  StringView second_view = adapter;
+  EXPECT_EQ(second_view.SharedImpl(), view.SharedImpl());
+  EXPECT_EQ(second_view, expected);
+  EXPECT_EQ(view, expected);
 }
 
 }  // namespace
