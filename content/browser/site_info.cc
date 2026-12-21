@@ -57,20 +57,22 @@ GURL SchemeAndHostToSite(std::string_view scheme, std::string_view host) {
   return GURL(base::StrCat({scheme, url::kStandardSchemeSeparator, host}));
 }
 
-// Returns the shared process lock URL for `url` if it is a trusted `chrome://`
-// WebUI whose registered WebUIConfig specifies a `process_lock_host()`. This
-// allows WebUIs that share a process lock host to share a RenderProcessHost
-// while keeping their own site URL (`chrome://<host>/`) for WebUIType
-// differentiation.
-std::optional<GURL> GetWebUIProcessLockURL(const GURL& url) {
+// Returns the shared process lock URL for `site_url` if it is a trusted
+// `chrome://` WebUI whose registered WebUIConfig specifies a
+// `process_lock_host()`. Callers must pass an already-resolved site URL (such
+// as `agent_cluster_key.GetSite()`), not a raw navigation URL like `blob:`,
+// `filesystem:`, or `about:blank`. This allows WebUIs that share a process lock
+// host to share a RenderProcessHost while keeping their own site URL
+// (`chrome://<host>/`) for WebUIType differentiation.
+std::optional<GURL> GetWebUIProcessLockURL(const GURL& site_url) {
   // Only `chrome://` WebUIs can use a shared process lock host. Other URLs,
   // including `chrome-untrusted://` WebUIs, use the normal process lock.
-  if (!url.SchemeIs(kChromeUIScheme)) {
+  if (!site_url.SchemeIs(kChromeUIScheme)) {
     return std::nullopt;
   }
 
   std::optional<std::string_view> lock_host =
-      WebUIConfigMap::GetInstance().GetProcessLockHost(url);
+      WebUIConfigMap::GetInstance().GetProcessLockHost(site_url);
   if (!lock_host.has_value()) {
     return std::nullopt;
   }
@@ -303,11 +305,21 @@ SiteInfo SiteInfo::Create(const IsolationContext& isolation_context,
   // Allow WebUIs whose WebUIConfig specifies a shared process lock host to
   // share a RenderProcessHost while keeping their own site URL
   // (`chrome://<host>/`) as `site_url` to differentiate WebUIType.
-  if (std::optional<GURL> webui_lock_url =
-          GetWebUIProcessLockURL(url_info.url)) {
-    CHECK(!effective_url.has_value());
-    agent_cluster_key = AgentClusterKey::CreateSiteKeyed(
-        *webui_lock_url, AgentClusterKey::OACStatus::kSiteKeyedByDefault);
+  // Use `agent_cluster_key.GetSite()` rather than `url_info.url` so that
+  // `filesystem:chrome://...`, `blob:chrome://...`, and `about:blank`
+  // inheriting a `chrome://` initiator origin resolve to the same shared
+  // process lock as `ChildProcessSecurityPolicyImpl` computes for the origin,
+  // avoiding lock mismatches. Guard on `IsSiteKeyed()` so origin-keyed
+  // contexts (such as cross-origin-isolated WebUIs or COI `data:` URLs with a
+  // `chrome://` precursor) keep their `CrossOriginIsolationKey` and avoid
+  // unnecessary `Origin::GetURL()` conversions on the hot path.
+  if (agent_cluster_key.IsSiteKeyed()) {
+    if (std::optional<GURL> webui_lock_url =
+            GetWebUIProcessLockURL(agent_cluster_key.GetSite())) {
+      CHECK(!effective_url.has_value());
+      agent_cluster_key = AgentClusterKey::CreateSiteKeyed(
+          *webui_lock_url, AgentClusterKey::OACStatus::kSiteKeyedByDefault);
+    }
   }
 
   BrowserContext* browser_context = isolation_context.browser_context();

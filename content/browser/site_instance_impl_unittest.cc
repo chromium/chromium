@@ -24,6 +24,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/unguessable_token.h"
 #include "build/build_config.h"
+#include "content/browser/agent_cluster_key.h"
 #include "content/browser/browser_context_impl.h"
 #include "content/browser/browsing_instance.h"
 #include "content/browser/embedder_isolation_info.h"
@@ -64,7 +65,9 @@
 #include "content/test/test_render_view_host.h"
 #include "net/base/schemeful_site.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/mojom/frame/agent_cluster_key.mojom.h"
 #include "url/origin.h"
+#include "url/url_constants.h"
 #include "url/url_util.h"
 
 namespace content {
@@ -77,6 +80,21 @@ bool DoesURLRequireDedicatedProcess(const IsolationContext& isolation_context,
   return SiteInfo::CreateForTesting(isolation_context, url)
       .RequiresDedicatedProcess(isolation_context);
 }
+
+class TestProcessLockWebUIConfig : public WebUIConfig {
+ public:
+  TestProcessLockWebUIConfig(
+      std::string_view scheme,
+      std::string_view host,
+      std::optional<std::string_view> process_lock_host = std::nullopt)
+      : WebUIConfig(scheme, host, process_lock_host) {}
+
+  std::unique_ptr<WebUIController> CreateWebUIController(
+      WebUI* web_ui,
+      const GURL& url) override {
+    return nullptr;
+  }
+};
 
 SiteInfo CreateSimpleSiteInfo(
     const GURL& process_lock_url,
@@ -2270,21 +2288,6 @@ TEST_F(SiteInstanceTest, DoesSiteRequireDedicatedProcess) {
 }
 
 TEST_F(SiteInstanceTest, WebUIConfigProcessLockHost) {
-  class TestProcessLockWebUIConfig : public WebUIConfig {
-   public:
-    TestProcessLockWebUIConfig(
-        std::string_view scheme,
-        std::string_view host,
-        std::optional<std::string_view> process_lock_host = std::nullopt)
-        : WebUIConfig(scheme, host, process_lock_host) {}
-
-    std::unique_ptr<WebUIController> CreateWebUIController(
-        WebUI* web_ui,
-        const GURL& url) override {
-      return nullptr;
-    }
-  };
-
   ScopedWebUIConfigRegistration bar_registration(
       std::make_unique<TestProcessLockWebUIConfig>(kChromeUIScheme, "bar.foo",
                                                    "foo"));
@@ -2330,6 +2333,78 @@ TEST_F(SiteInstanceTest, WebUIConfigProcessLockHost) {
   EXPECT_EQ(webui_standalone_url,
             webui_standalone_site_info.GetProcessLockURL());
   EXPECT_EQ(untrusted_url, untrusted_site_info.GetProcessLockURL());
+}
+
+TEST_F(SiteInstanceTest, WebUISharedProcessLockDerivedOrigins) {
+  ScopedWebUIConfigRegistration shared_registration(
+      std::make_unique<TestProcessLockWebUIConfig>(kChromeUIScheme,
+                                                   "foo.web-ui", "shared"));
+  ScopedWebUIConfigRegistration standalone_registration(
+      std::make_unique<TestProcessLockWebUIConfig>(kChromeUIScheme,
+                                                   "standalone.web-ui"));
+
+  const GURL webui_url("chrome://foo.web-ui/");
+  const GURL shared_lock_url("chrome://shared/");
+  const GURL standalone_url("chrome://standalone.web-ui/");
+  const url::Origin webui_origin = url::Origin::Create(webui_url);
+  IsolationContext isolation_context(context());
+
+  const SiteInfo filesystem_site_info = GetSiteInfoForURL(
+      GURL("filesystem:chrome://foo.web-ui/temporary/file.html"));
+  EXPECT_EQ(webui_url, filesystem_site_info.site_url());
+  EXPECT_EQ(shared_lock_url, filesystem_site_info.GetProcessLockURL());
+
+  const SiteInfo blob_site_info =
+      GetSiteInfoForURL(GURL("blob:chrome://foo.web-ui/1234"));
+  EXPECT_EQ(webui_url, blob_site_info.site_url());
+  EXPECT_EQ(shared_lock_url, blob_site_info.GetProcessLockURL());
+
+  const SiteInfo about_blank_site_info = SiteInfo::Create(
+      isolation_context,
+      UrlInfo(UrlInfoInit(GURL(url::kAboutBlankURL)).WithOrigin(webui_origin)));
+  EXPECT_EQ(webui_url, about_blank_site_info.site_url());
+  EXPECT_EQ(shared_lock_url, about_blank_site_info.GetProcessLockURL());
+
+  // Derived origins for a WebUI without a shared `process_lock_host()` stay
+  // locked to their own site URL.
+  const SiteInfo standalone_blob_site_info =
+      GetSiteInfoForURL(GURL("blob:chrome://standalone.web-ui/1234"));
+  EXPECT_EQ(standalone_url, standalone_blob_site_info.site_url());
+  EXPECT_EQ(standalone_url, standalone_blob_site_info.GetProcessLockURL());
+
+  // Non-sandboxed opaque `data:` URLs do not acquire the shared WebUI lock.
+  const url::Origin opaque_origin = webui_origin.DeriveNewOpaqueOrigin();
+  const SiteInfo data_site_info = SiteInfo::Create(
+      isolation_context,
+      UrlInfo(
+          UrlInfoInit(GURL("data:text/html,foo")).WithOrigin(opaque_origin)));
+  EXPECT_EQ(SiteInfo::GetOriginBasedSiteURLForDataURL(opaque_origin),
+            data_site_info.GetProcessLockURL());
+
+  // Cross-origin-isolated WebUIs and COI `data:` URLs with a `chrome://`
+  // precursor stay origin-keyed and retain their `CrossOriginIsolationKey`
+  // rather than sharing the non-COI WebUI process lock.
+  const AgentClusterKey::CrossOriginIsolationKey coi_key(
+      webui_origin, blink::mojom::CrossOriginIsolationMode::kConcrete,
+      /*cross_origin_isolated_through_dip=*/false);
+  const SiteInfo coi_webui_site_info = SiteInfo::Create(
+      isolation_context,
+      UrlInfo(UrlInfoInit(webui_url).WithCrossOriginIsolationKey(coi_key)));
+  EXPECT_TRUE(coi_webui_site_info.agent_cluster_key().IsOriginKeyed());
+  EXPECT_EQ(
+      coi_key,
+      coi_webui_site_info.agent_cluster_key().GetCrossOriginIsolationKey());
+  EXPECT_EQ(webui_url, coi_webui_site_info.GetProcessLockURL());
+
+  const SiteInfo coi_data_site_info = SiteInfo::Create(
+      isolation_context, UrlInfo(UrlInfoInit(GURL("data:text/html,foo"))
+                                     .WithOrigin(opaque_origin)
+                                     .WithCrossOriginIsolationKey(coi_key)));
+  EXPECT_TRUE(coi_data_site_info.agent_cluster_key().IsOriginKeyed());
+  EXPECT_EQ(
+      coi_key,
+      coi_data_site_info.agent_cluster_key().GetCrossOriginIsolationKey());
+  EXPECT_EQ(webui_url, coi_data_site_info.GetProcessLockURL());
 }
 
 TEST_F(SiteInstanceTest, ErrorPage) {
