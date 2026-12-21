@@ -165,10 +165,15 @@ class ContextualCueingTabHelper
   void RecordCueDismissed();
 
   // Records that a contextual cue went away without the user interacting with
-  // it (e.g. its infobar banner timed out, or its omnibox chip collapsed or
-  // was hidden). Ends the presentation without notifying the cap tracker of an
-  // explicit dismissal or recording a dismissal interaction.
+  // it (e.g. its infobar banner timed out, or its omnibox badge was hidden).
+  // Ends the presentation without notifying the cap tracker of an explicit
+  // dismissal or recording a dismissal interaction.
   void RecordCueTimedOut();
+
+  // Called when the omnibox chip of the contextual cue collapses into its
+  // badge. The badge stays in the location bar and can still be tapped, so the
+  // presentation continues; only the Feature Engagement Tracker promo ends.
+  void OnCueChipCollapsed();
 
   // Records that a contextual cue was clicked by the user.
   void RecordCueClicked();

@@ -716,16 +716,16 @@ TEST_F(LocationBarBadgeMediatorTest, TestGeminiChipNotShownIfFloatyInvoked) {
   EXPECT_OCMOCK_VERIFY(mock_consumer_);
 }
 
-// Tests that collapsing the chip of a server-driven contextual cue ends the
-// cue presentation without recording a dismissal interaction, as the chip
-// collapses on its own.
+// Tests that collapsing the chip of a server-driven contextual cue dismisses
+// the Feature Engagement Tracker promo but keeps the cue presentation, so that
+// tapping the badge that stays in the location bar is recorded as a click.
 TEST_F(LocationBarBadgeMediatorTest,
-       TestGeminiContextualCueChipCollapsedDismissed) {
+       TestGeminiContextualCueChipCollapseKeepsBadgeTappable) {
   const base::HistogramTester histogram_tester;
   contextual_cueing::ContextualCueingTabHelper* tab_helper =
       BeginContextualCuePresentation("Summarize this page");
   ASSERT_TRUE(tab_helper);
-  ShowServerContextualCueChip();
+  LocationBarBadgeConfiguration* config = ShowServerContextualCueChip();
   ExpandActiveChip();
 
   ExpectGeminiCueDismissed();
@@ -733,8 +733,17 @@ TEST_F(LocationBarBadgeMediatorTest,
   [mediator_ handleBadgeContainerCollapse:LocationBarBadgeType::
                                               kGeminiServerContextualCueChip];
 
-  EXPECT_FALSE(tab_helper->HasActiveCuePresentationForTesting());
+  testing::Mock::VerifyAndClearExpectations(tracker_);
+  EXPECT_TRUE(tab_helper->HasActiveCuePresentationForTesting());
   histogram_tester.ExpectTotalCount(kContextualCueInteractionHistogram, 0);
+
+  OCMExpect([mock_delegate_ locationBarBadgeMediator:mediator_
+                startGeminiEntryFlowWithStartupState:[OCMArg any]]);
+  [mediator_ badgeTapped:config];
+
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
+  EXPECT_FALSE(tab_helper->HasActiveCuePresentationForTesting());
+  histogram_tester.ExpectTotalCount(kContextualCueInteractionHistogram, 1);
 }
 
 // Tests that collapsing the "Ask Gemini" chip does not end the presentation of

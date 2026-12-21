@@ -289,6 +289,10 @@ void ContextualCueingTabHelper::RecordCueTimedOut() {
   EndCuePresentation();
 }
 
+void ContextualCueingTabHelper::OnCueChipCollapsed() {
+  DismissFeatureEngagementPromo();
+}
+
 void ContextualCueingTabHelper::RecordCueSettingsSheetOpened() {
   // Overwritten even without an active presentation, so that the sheet never
   // records an interaction for a presentation it was not opened from.
@@ -428,7 +432,9 @@ bool ContextualCueingTabHelper::ShowContextualCueChip(
       accessibilityLabel:action_text
               badgeImage:icon];
   config.badgeText = action_text;
-  config.shouldHideBadgeAfterChipCollapse = YES;
+  // The badge stays in the location bar after the chip collapses, so the cue
+  // can still be opened for as long as its page is shown.
+  config.shouldHideBadgeAfterChipCollapse = NO;
 
   [handler updateBadgeConfig:config];
   return true;
