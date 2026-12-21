@@ -28,6 +28,8 @@
 #include "components/viz/common/display/overlay_strategy.h"
 #include "components/viz/common/features.h"
 #include "components/viz/common/quads/aggregated_render_pass.h"
+#include "components/viz/common/quads/aggregated_render_pass_draw_quad.h"
+#include "components/viz/common/quads/draw_quad.h"
 #include "components/viz/common/quads/quad_list.h"
 #include "components/viz/common/quads/solid_color_draw_quad.h"
 #include "components/viz/common/quads/texture_draw_quad.h"
@@ -42,6 +44,7 @@
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/transform.h"
+#include "ui/gfx/video_types.h"
 
 namespace viz {
 namespace {
@@ -59,6 +62,38 @@ using OverlayProposedCandidateIndex =
     std::vector<OverlayProposedCandidate>::size_type;
 using ConstOverlayProposedCandidateIterator =
     std::vector<OverlayProposedCandidate>::const_iterator;
+
+bool HasSoftwareProtectedQuad(const AggregatedRenderPassList& render_passes) {
+  if (render_passes.back()->quad_list.empty()) {
+    return false;
+  }
+  // `render_passes` is in draw order (child passes before parent passes), so a
+  // single forward walk propagates protection from any embedded child pass up
+  // to the root pass while ignoring occluded or unembedded passes.
+  base::flat_set<AggregatedRenderPassId> protected_passes;
+  for (const auto& pass : render_passes) {
+    for (const DrawQuad* quad : pass->quad_list) {
+      if (quad->visible_rect.IsEmpty() ||
+          OverlayCandidate::IsInvisibleQuad(quad)) {
+        continue;
+      }
+      if ((quad->material == DrawQuad::Material::kTextureContent &&
+           TextureDrawQuad::MaterialCast(quad)->protected_video_type ==
+               gfx::ProtectedVideoType::kSoftwareProtected) ||
+          (quad->material == DrawQuad::Material::kAggregatedRenderPass &&
+           protected_passes.contains(
+               AggregatedRenderPassDrawQuad::MaterialCast(quad)
+                   ->render_pass_id))) {
+        if (&pass == &render_passes.back()) {
+          return true;
+        }
+        protected_passes.insert(pass->id);
+        break;
+      }
+    }
+  }
+  return false;
+}
 
 // Appends candidates with display masks at the end of `test_candidates` if they
 // occlude any candidate in `test_candidates`. These candidates are in the list
@@ -325,6 +360,10 @@ void OverlayProcessorUsingStrategy::ProcessForOverlays(
   }
 
   if (primary_plane) {
+    if (HasSoftwareProtectedQuad(*render_passes)) {
+      primary_plane->protected_video_type =
+          gfx::ProtectedVideoType::kSoftwareProtected;
+    }
     InsertPrimaryPlane(std::move(primary_plane).value(), *candidates);
     primary_plane.reset();
   }

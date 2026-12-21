@@ -4443,6 +4443,14 @@ void SkiaRenderer::Reshape(const OutputSurface::ReshapeParams& reshape_params) {
   skia_output_surface_->Reshape(reshape_params);
 }
 
+void SkiaRenderer::RecreateRootBuffers() {
+#if !BUILDFLAG(IS_CHROMEOS)
+  if (root_buffer_queue_) {
+    root_buffer_queue_->RecreateBuffers();
+  }
+#endif
+}
+
 void SkiaRenderer::EnsureMinNumberOfBuffers(int n) {
   CHECK(root_buffer_queue_);
   root_buffer_queue_->EnsureMinNumberOfBuffers(n);

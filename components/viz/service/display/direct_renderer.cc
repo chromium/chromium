@@ -54,6 +54,7 @@
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/geometry/transform.h"
 #include "ui/gfx/geometry/transform_util.h"
+#include "ui/gfx/video_types.h"
 
 namespace viz {
 
@@ -161,6 +162,8 @@ void DirectRenderer::Reshape(
     const OutputSurface::ReshapeParams& reshape_params) {
   output_surface_->Reshape(reshape_params);
 }
+
+void DirectRenderer::RecreateRootBuffers() {}
 
 void DirectRenderer::DecideRenderPassAllocationsForFrame(
     const AggregatedRenderPassList& render_passes_in_draw_order,
@@ -275,9 +278,8 @@ void DirectRenderer::DrawFrame(
       current_frame()->display_color_spaces.GetOutputFormat(
           current_frame()->root_render_pass->content_color_usage,
           current_frame()->root_render_pass->has_transparent_background);
-#if BUILDFLAG(IS_WIN)
   bool has_primary_plane = false;
-#endif
+  bool primary_plane_is_software_protected = false;
   if (overlay_processor_) {
     TRACE_EVENT_BEGIN("viz,benchmark",
                       "DirectRenderer::DrawFrame ProcessForOverlays");
@@ -327,11 +329,13 @@ void DirectRenderer::DrawFrame(
         "Compositing.DirectRenderer.OverlayProcessingUs",
         overlay_processing_time, kMinTime, kMaxTime, kTimeBuckets);
 
-#if BUILDFLAG(IS_WIN)
-    has_primary_plane = std::ranges::any_of(
+    auto primary_plane = std::ranges::find_if(
         current_frame()->overlay_list,
         [](const auto& candidate) { return candidate.is_root_render_pass; });
-#endif
+    has_primary_plane = primary_plane != current_frame()->overlay_list.end();
+    primary_plane_is_software_protected =
+        has_primary_plane && primary_plane->protected_video_type ==
+                                 gfx::ProtectedVideoType::kSoftwareProtected;
 #if BUILDFLAG(IS_OZONE)
     MaybeEnableHdrVideoPassthrough(frame_color_space);
 #endif
@@ -340,11 +344,18 @@ void DirectRenderer::DrawFrame(
                     current_frame()->root_damage_rect.ToString());
   }
 
+  const bool dropped_software_protected =
+      last_frame_had_software_protected_primary_plane_ &&
+      !primary_plane_is_software_protected;
+  last_frame_had_software_protected_primary_plane_ =
+      primary_plane_is_software_protected;
+
   // Only reshape when we know we are going to draw. Otherwise, the reshape
   // can leave the window at the wrong size if we never draw and the proper
   // viewport size is never set.
   skipped_render_pass_ids_.clear();
   bool needs_full_frame_redraw = false;
+  bool root_buffers_recreated = false;
   auto display_transform = output_surface_->GetDisplayTransform();
   OutputSurface::ReshapeParams reshape_params;
   reshape_params.size = surface_resource_size;
@@ -356,6 +367,11 @@ void DirectRenderer::DrawFrame(
                                   : RenderPassAlphaType::kOpaque;
   if (reshape_params != reshape_params_ ||
       display_transform != reshape_display_transform_) {
+    root_buffers_recreated =
+        !reshape_params_ || reshape_params.size != reshape_params_->size ||
+        reshape_params.color_space != reshape_params_->color_space ||
+        reshape_params.format != reshape_params_->format ||
+        reshape_params.alpha_type != reshape_params_->alpha_type;
     reshape_params_ = reshape_params;
     reshape_display_transform_ = display_transform;
     Reshape(reshape_params);
@@ -378,6 +394,19 @@ void DirectRenderer::DrawFrame(
     // The entire surface has to be redrawn if reshape is requested.
     needs_full_frame_redraw = true;
 #endif
+  }
+
+  if (dropped_software_protected) {
+    if (!root_buffers_recreated) {
+      RecreateRootBuffers();
+    }
+    needs_root_buffer_redraw_ = true;
+  }
+
+  if (needs_root_buffer_redraw_ &&
+      (has_primary_plane || needs_full_frame_redraw)) {
+    needs_full_frame_redraw = true;
+    needs_root_buffer_redraw_ = false;
   }
 
 #if BUILDFLAG(IS_WIN)

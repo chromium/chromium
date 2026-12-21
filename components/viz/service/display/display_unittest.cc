@@ -10,11 +10,13 @@
 #include <string>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -33,6 +35,7 @@
 #include "components/viz/common/frame_sinks/begin_frame_source.h"
 #include "components/viz/common/frame_sinks/copy_output_request.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
+#include "components/viz/common/gpu/context_provider.h"
 #include "components/viz/common/quads/aggregated_render_pass.h"
 #include "components/viz/common/quads/aggregated_render_pass_draw_quad.h"
 #include "components/viz/common/quads/compositor_frame.h"
@@ -51,6 +54,8 @@
 #include "components/viz/service/display/direct_renderer.h"
 #include "components/viz/service/display/display_client.h"
 #include "components/viz/service/display/display_scheduler.h"
+#include "components/viz/service/display/overlay_candidate.h"
+#include "components/viz/service/display/overlay_processor_interface.h"
 #include "components/viz/service/display/overlay_processor_stub.h"
 #include "components/viz/service/frame_sinks/compositor_frame_sink_support.h"
 #include "components/viz/service/frame_sinks/frame_sink_manager_impl.h"
@@ -67,7 +72,9 @@
 #include "components/viz/test/viz_test_suite.h"
 #include "gpu/GLES2/gl2extchromium.h"
 #include "gpu/command_buffer/client/client_shared_image.h"
+#include "gpu/command_buffer/common/mailbox.h"
 #include "gpu/command_buffer/common/swap_buffers_complete_params.h"
+#include "gpu/command_buffer/common/sync_token.h"
 #include "gpu/command_buffer/service/scheduler.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_manager.h"
 #include "gpu/command_buffer/service/sync_point_manager.h"
@@ -75,12 +82,15 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkCanvas.h"
+#include "third_party/skia/include/core/SkM44.h"
 #include "third_party/skia/include/core/SkRect.h"
+#include "ui/gfx/ca_layer_result.h"
 #include "ui/gfx/delegated_ink_metadata.h"
 #include "ui/gfx/delegated_ink_point.h"
 #include "ui/gfx/geometry/skia_conversions.h"
 #include "ui/gfx/mojom/delegated_ink_point_renderer.mojom.h"
 #include "ui/gfx/overlay_transform.h"
+#include "ui/gfx/video_types.h"
 
 using testing::_;
 using testing::AnyNumber;
@@ -116,6 +126,17 @@ class TestDisplayScheduler : public DisplayScheduler {
   }
 
   void DidSwapBuffers() override { swapped_ = true; }
+
+  void DidReceiveSwapBuffersAck() override {
+    DisplayScheduler::DidReceiveSwapBuffersAck();
+    if (swap_ack_closure_) {
+      std::move(swap_ack_closure_).Run();
+    }
+  }
+
+  void SetSwapAckClosure(base::OnceClosure closure) {
+    swap_ack_closure_ = std::move(closure);
+  }
 
   void ReportFrameTime(
       base::TimeDelta frame_time,
@@ -158,6 +179,7 @@ class TestDisplayScheduler : public DisplayScheduler {
   base::flat_set<base::PlatformThreadId>
       last_excluded_renderer_main_thread_ids_;
   base::OnceClosure report_frame_time_closure_;
+  base::OnceClosure swap_ack_closure_;
 };
 
 class StubDisplayClient : public DisplayClient {
@@ -242,13 +264,15 @@ class DisplayTest : public testing::Test {
   void CreateDisplaySchedulerAndDisplay(
       const RendererSettings& settings,
       const FrameSinkId& frame_sink_id,
-      std::unique_ptr<OutputSurface> output_surface) {
+      std::unique_ptr<OutputSurface> output_surface,
+      std::unique_ptr<OverlayProcessorInterface> overlay_processor = nullptr) {
     begin_frame_source_ = std::make_unique<StubBeginFrameSource>();
     auto scheduler = std::make_unique<TestDisplayScheduler>(
         begin_frame_source_.get(), task_runner_.get());
     scheduler_ = scheduler.get();
-    display_ = CreateDisplay(settings, kArbitraryFrameSinkId,
-                             std::move(scheduler), std::move(output_surface));
+    display_ =
+        CreateDisplay(settings, kArbitraryFrameSinkId, std::move(scheduler),
+                      std::move(output_surface), std::move(overlay_processor));
     manager_.RegisterBeginFrameSource(begin_frame_source_.get(),
                                       kArbitraryFrameSinkId);
   }
@@ -257,8 +281,11 @@ class DisplayTest : public testing::Test {
       const RendererSettings& settings,
       const FrameSinkId& frame_sink_id,
       std::unique_ptr<DisplayScheduler> scheduler,
-      std::unique_ptr<OutputSurface> output_surface) {
-    auto overlay_processor = std::make_unique<OverlayProcessorStub>();
+      std::unique_ptr<OutputSurface> output_surface,
+      std::unique_ptr<OverlayProcessorInterface> overlay_processor = nullptr) {
+    if (!overlay_processor) {
+      overlay_processor = std::make_unique<OverlayProcessorStub>();
+    }
     // Normally display will need to take ownership of a
     // DisplayCompositorMemoryAndTaskController in order to keep it alive to
     // share between the output surface and the overlay processor. In this case
@@ -2995,5 +3022,203 @@ TEST_F(DisplayResourceTest,
   EXPECT_TRUE(
       returned[0].shared_image_export_result.IsEqualForTesting(release_token));
 }
+
+#if !BUILDFLAG(IS_WIN)
+TEST_F(DisplayTest, RecreatesRootBuffersWhenSoftwareProtectionDrops) {
+  class FakePrimaryPlaneOverlayProcessor : public OverlayProcessorInterface {
+   public:
+    bool IsOverlaySupported() const override { return true; }
+    gfx::Rect GetAndResetOverlayDamage() override { return gfx::Rect(); }
+    bool NeedsSurfaceDamageRectList() const override { return false; }
+    void SetDisplayTransformHint(gfx::OverlayTransform) override {}
+    void SetViewportSize(const gfx::Size&) override {}
+    gfx::CALayerResult GetCALayerErrorCode() const override {
+      return gfx::kCALayerSuccess;
+    }
+
+    void ProcessForOverlays(DisplayResourceProvider*,
+                            AggregatedRenderPassList*,
+                            const SkM44&,
+                            SurfaceDamageRectList,
+                            const PrimaryPlaneParams&,
+                            CandidateList* candidates,
+                            gfx::Rect* damage_rect) override {
+      if (has_primary_plane) {
+        OverlayCandidate primary;
+        primary.is_root_render_pass = true;
+        primary.protected_video_type = protected_video_type;
+        candidates->push_back(primary);
+      }
+      if (clear_damage) {
+        *damage_rect = gfx::Rect();
+      }
+    }
+
+    gfx::ProtectedVideoType protected_video_type =
+        gfx::ProtectedVideoType::kClear;
+    bool has_primary_plane = true;
+    bool clear_damage = false;
+  };
+
+  class PartialSwapFakeSkiaOutputSurface : public FakeSkiaOutputSurface {
+   public:
+    explicit PartialSwapFakeSkiaOutputSurface(
+        scoped_refptr<ContextProvider> context_provider)
+        : FakeSkiaOutputSurface(std::move(context_provider)) {
+      capabilities_.supports_post_sub_buffer = true;
+      SetRendererAllocatesImagesForTesting(true);
+    }
+
+    void ScheduleOverlays(OverlayList overlays,
+                          std::vector<gpu::SyncToken> sync_tokens) override {
+      last_scheduled_primary_plane_mailbox_ = gpu::Mailbox();
+      for (const auto& overlay : overlays) {
+        if (overlay.is_root_render_pass) {
+          last_scheduled_primary_plane_mailbox_ = overlay.mailbox;
+        }
+      }
+    }
+
+    const gpu::Mailbox& last_scheduled_primary_plane_mailbox() const {
+      return last_scheduled_primary_plane_mailbox_;
+    }
+
+   private:
+    gpu::Mailbox last_scheduled_primary_plane_mailbox_;
+  };
+
+  auto overlay_processor = std::make_unique<FakePrimaryPlaneOverlayProcessor>();
+  auto* overlay_processor_ptr = overlay_processor.get();
+
+  scoped_refptr<TestContextProvider> provider =
+      TestContextProvider::CreateGLES();
+  provider->BindToCurrentSequence();
+  auto output_surface =
+      std::make_unique<PartialSwapFakeSkiaOutputSurface>(std::move(provider));
+  auto* output_surface_ptr = output_surface.get();
+  skia_output_surface_ = output_surface_ptr;
+
+  RendererSettings settings;
+  settings.partial_swap_enabled = true;
+  CreateDisplaySchedulerAndDisplay(settings, kArbitraryFrameSinkId,
+                                   std::move(output_surface),
+                                   std::move(overlay_processor));
+  display_->Initialize(client_.get(), manager_.surface_manager());
+
+  constexpr gfx::Size kSize(100, 100);
+  constexpr gfx::Rect kSmallDamage(10, 10);
+  display_->Resize(kSize);
+
+  ParentLocalSurfaceIdAllocator allocator;
+  allocator.GenerateId();
+  LocalSurfaceId local_surface_id = allocator.GetCurrentLocalSurfaceId();
+  display_->SetLocalSurfaceId(local_surface_id, 1.0f);
+
+  auto submit_and_draw = [&](const gfx::Rect& damage_rect,
+                             bool transparent_bg = false) {
+    CompositorRenderPassList pass_list;
+    auto pass = CompositorRenderPass::Create();
+    pass->SetNew(CompositorRenderPassId{1}, gfx::Rect(kSize), damage_rect,
+                 gfx::Transform());
+    pass->has_transparent_background = transparent_bg;
+    pass_list.push_back(std::move(pass));
+    SubmitCompositorFrame(&pass_list, local_surface_id);
+
+    base::RunLoop run_loop;
+    scheduler_->SetSwapAckClosure(run_loop.QuitClosure());
+    DrawAndSwapParams params;
+    params.expected_display_time = base::TimeTicks::Now();
+    EXPECT_TRUE(display_->DrawAndSwap(params));
+    run_loop.Run();
+  };
+
+  // Frame 1+: Primary plane carries software-protected video. Draw enough
+  // frames to warm all BufferQueue buffers so partial damage is distinct from
+  // a forced full-frame redraw.
+  overlay_processor_ptr->protected_video_type =
+      gfx::ProtectedVideoType::kSoftwareProtected;
+  submit_and_draw(gfx::Rect(kSize));
+  EXPECT_TRUE(skia_output_surface_->destroyed_mailboxes().empty());
+  const size_t allocated_buffers =
+      display_->renderer_for_testing()->GetCurrentAllocatedBuffers();
+  ASSERT_GT(allocated_buffers, 0u);
+  for (size_t i = 0; i < allocated_buffers; ++i) {
+    submit_and_draw(kSmallDamage);
+  }
+  ASSERT_EQ(
+      display_->renderer_for_testing()->GetLastRootScissorRectForTesting(),
+      kSmallDamage);
+
+  // Protection drops with empty root damage (for example SingleOnTop
+  // promotion) and no Reshape; all prior buffers are destroyed and the root
+  // pass is fully redrawn.
+  overlay_processor_ptr->protected_video_type = gfx::ProtectedVideoType::kClear;
+  overlay_processor_ptr->clear_damage = true;
+  submit_and_draw(kSmallDamage);
+  EXPECT_EQ(skia_output_surface_->destroyed_mailboxes().size(),
+            BUILDFLAG(IS_CHROMEOS) ? 0u : allocated_buffers);
+  EXPECT_EQ(
+      display_->renderer_for_testing()->GetLastRootScissorRectForTesting(),
+      gfx::Rect(kSize));
+
+  // Steady-state kClear does not recreate buffers again.
+  skia_output_surface_->clear_destroyed_mailboxes();
+  overlay_processor_ptr->clear_damage = false;
+  submit_and_draw(kSmallDamage);
+  EXPECT_TRUE(skia_output_surface_->destroyed_mailboxes().empty());
+
+  // Dropping protection alongside an alpha_type Reshape only recreates buffers
+  // once (no double reallocation).
+  overlay_processor_ptr->protected_video_type =
+      gfx::ProtectedVideoType::kSoftwareProtected;
+  submit_and_draw(kSmallDamage);
+  EXPECT_TRUE(skia_output_surface_->destroyed_mailboxes().empty());
+
+  overlay_processor_ptr->protected_video_type = gfx::ProtectedVideoType::kClear;
+  submit_and_draw(kSmallDamage, /*transparent_bg=*/true);
+  EXPECT_EQ(skia_output_surface_->destroyed_mailboxes().size(),
+            BUILDFLAG(IS_CHROMEOS) ? 0u : allocated_buffers);
+
+  // Dropping protection while the primary plane is omitted (for example
+  // Fullscreen overlay promotion) destroys old buffers immediately, and
+  // returning to a primary plane with empty root damage forces a full redraw
+  // so ScheduleOverlays() cannot schedule a destroyed mailbox.
+  skia_output_surface_->clear_destroyed_mailboxes();
+  overlay_processor_ptr->protected_video_type =
+      gfx::ProtectedVideoType::kSoftwareProtected;
+  for (size_t i = 0; i <= allocated_buffers; ++i) {
+    submit_and_draw(kSmallDamage, /*transparent_bg=*/true);
+  }
+  ASSERT_EQ(
+      display_->renderer_for_testing()->GetLastRootScissorRectForTesting(),
+      kSmallDamage);
+  EXPECT_TRUE(skia_output_surface_->destroyed_mailboxes().empty());
+
+  overlay_processor_ptr->has_primary_plane = false;
+  overlay_processor_ptr->protected_video_type = gfx::ProtectedVideoType::kClear;
+  overlay_processor_ptr->clear_damage = true;
+  submit_and_draw(kSmallDamage, /*transparent_bg=*/true);
+  const std::vector<gpu::Mailbox> destroyed_on_fullscreen =
+      skia_output_surface_->destroyed_mailboxes();
+  EXPECT_EQ(destroyed_on_fullscreen.size(),
+            BUILDFLAG(IS_CHROMEOS) ? 0u : allocated_buffers);
+  EXPECT_EQ(
+      display_->renderer_for_testing()->GetLastRootScissorRectForTesting(),
+      kSmallDamage);
+
+  skia_output_surface_->clear_destroyed_mailboxes();
+  overlay_processor_ptr->has_primary_plane = true;
+  submit_and_draw(kSmallDamage, /*transparent_bg=*/true);
+  EXPECT_TRUE(skia_output_surface_->destroyed_mailboxes().empty());
+  EXPECT_EQ(
+      display_->renderer_for_testing()->GetLastRootScissorRectForTesting(),
+      gfx::Rect(kSize));
+  EXPECT_FALSE(
+      output_surface_ptr->last_scheduled_primary_plane_mailbox().IsZero());
+  EXPECT_THAT(destroyed_on_fullscreen,
+              testing::Not(testing::Contains(
+                  output_surface_ptr->last_scheduled_primary_plane_mailbox())));
+}
+#endif  // !BUILDFLAG(IS_WIN)
 
 }  // namespace viz

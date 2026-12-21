@@ -75,6 +75,7 @@
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/geometry/test/geometry_util.h"
+#include "ui/gfx/video_types.h"
 #include "ui/latency/latency_info.h"
 
 #if BUILDFLAG(ENABLE_CAST_OVERLAY_STRATEGY)
@@ -5837,6 +5838,65 @@ TEST_P(MultiUnderlayPromotedTest, UnderlaysBlendPrimaryPlane) {
 INSTANTIATE_TEST_SUITE_P(PromotedTrueFalse,
                          MultiUnderlayPromotedTest,
                          testing::Bool());
+
+TEST_F(SingleOverlayOnTopTest, SoftwareProtectedPrimaryPlaneFallback) {
+  auto make_l3_pass = [&](AggregatedRenderPassId id, float opacity = 1.0f) {
+    auto pass = CreateRenderPass();
+    pass->id = id;
+    pass->shared_quad_state_list.back()->opacity = opacity;
+    CreateCandidateQuadAt(pass->shared_quad_state_list.back(), pass.get(),
+                          kOverlayRect,
+                          gfx::ProtectedVideoType::kSoftwareProtected,
+                          SinglePlaneFormat::kRGBA_8888);
+    return pass;
+  };
+  auto process = [&](AggregatedRenderPassList& passes,
+                     size_t expected_overlays) {
+    OverlayCandidateList candidates;
+    damage_rect_ = gfx::Rect();
+    overlay_processor_->ProcessForOverlays(
+        resource_provider(), &passes, GetIdentityColorMatrix(),
+        SurfaceDamageRectList(), GetDefaultPrimaryPlane(), &candidates,
+        &damage_rect_);
+    EXPECT_EQ(expected_overlays,
+              test::NumOverlaysExcludingPrimaryPlane(candidates));
+    for (const auto& candidate : candidates) {
+      if (candidate.is_root_render_pass) {
+        return candidate.protected_video_type;
+      }
+    }
+    ADD_FAILURE() << "Missing primary plane";
+    return gfx::ProtectedVideoType::kClear;
+  };
+
+  // Frame 1: Demoted L3 quad (opacity < 1) marks primary plane protected.
+  AggregatedRenderPassList passes;
+  passes.push_back(make_l3_pass(AggregatedRenderPassId(1), /*opacity=*/0.99f));
+  EXPECT_EQ(process(passes, 0u), gfx::ProtectedVideoType::kSoftwareProtected);
+
+  // Frame 2: Promoted L3 overlay clears primary plane protection.
+  passes.clear();
+  passes.push_back(make_l3_pass(AggregatedRenderPassId(1)));
+  EXPECT_EQ(process(passes, 1u), gfx::ProtectedVideoType::kClear);
+
+  // Frame 3: Embedded child pass propagates protection; occluding its RPDQ
+  // clears it even with an unembedded protected sibling pass in the list.
+  constexpr AggregatedRenderPassId kEmbeddedId(2);
+  auto root = CreateRenderPass();
+  auto* rpdq = root->CreateAndAppendDrawQuad<AggregatedRenderPassDrawQuad>();
+  rpdq->SetNew(root->shared_quad_state_list.back(), kOverlayRect, kOverlayRect,
+               kEmbeddedId, kInvalidResourceId, gfx::RectF(), gfx::Size(),
+               /*force_anti_aliasing_off=*/false);
+
+  passes.clear();
+  passes.push_back(make_l3_pass(kEmbeddedId));
+  passes.push_back(make_l3_pass(AggregatedRenderPassId(3)));
+  passes.push_back(std::move(root));
+  EXPECT_EQ(process(passes, 0u), gfx::ProtectedVideoType::kSoftwareProtected);
+
+  passes.back()->quad_list.front()->visible_rect = gfx::Rect();
+  EXPECT_EQ(process(passes, 0u), gfx::ProtectedVideoType::kClear);
+}
 
 }  // namespace
 }  // namespace viz

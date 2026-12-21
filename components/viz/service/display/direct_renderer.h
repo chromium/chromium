@@ -178,6 +178,11 @@ class VIZ_SERVICE_EXPORT DirectRenderer {
   // Reshapes the output surface.
   virtual void Reshape(const OutputSurface::ReshapeParams& reshape_params);
 
+  // Recreates root buffers so stale pixels (for example from
+  // software-protected video) cannot persist across backbuffer rotation when
+  // primary-plane protection drops.
+  virtual void RecreateRootBuffers();
+
   // Set the number of frame buffers to use when
   // `supports_dynamic_frame_buffer_allocation` is true. `n` must satisfy
   // 0 < n <= capabilities_.number_of_buffers.
@@ -447,6 +452,8 @@ class VIZ_SERVICE_EXPORT DirectRenderer {
   gfx::OverlayTransform reshape_display_transform_ =
       gfx::OVERLAY_TRANSFORM_INVALID;
   uint64_t total_pixels_rendered_this_frame_ = 0;
+  bool last_frame_had_software_protected_primary_plane_ = false;
+  bool needs_root_buffer_redraw_ = false;
 };
 
 }  // namespace viz

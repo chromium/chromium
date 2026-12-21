@@ -84,6 +84,7 @@ class VIZ_SERVICE_EXPORT SkiaRenderer
   gfx::Rect GetCurrentFramebufferDamage(
       const AggregatedRenderPassId& render_pass_id) const override;
   void Reshape(const OutputSurface::ReshapeParams& reshape_params) override;
+  void RecreateRootBuffers() override;
   void EnsureMinNumberOfBuffers(int n) override;
   int GetCurrentAllocatedBuffers() const override;
 #if BUILDFLAG(IS_OZONE)
