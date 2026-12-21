@@ -110,60 +110,12 @@ fn unextend_sign128(val: i128, nbytes: usize) -> u128 {
 
 #[inline]
 fn pack_size(n: u64) -> usize {
-    if n < 1 << 8 {
-        1
-    } else if n < 1 << 16 {
-        2
-    } else if n < 1 << 24 {
-        3
-    } else if n < 1 << 32 {
-        4
-    } else if n < 1 << 40 {
-        5
-    } else if n < 1 << 48 {
-        6
-    } else if n < 1 << 56 {
-        7
-    } else {
-        8
-    }
+    (8 - ((n | 1).leading_zeros() >> 3)) as usize
 }
 
 #[inline]
 fn pack_size128(n: u128) -> usize {
-    if n < 1 << 8 {
-        1
-    } else if n < 1 << 16 {
-        2
-    } else if n < 1 << 24 {
-        3
-    } else if n < 1 << 32 {
-        4
-    } else if n < 1 << 40 {
-        5
-    } else if n < 1 << 48 {
-        6
-    } else if n < 1 << 56 {
-        7
-    } else if n < 1 << 64 {
-        8
-    } else if n < 1 << 72 {
-        9
-    } else if n < 1 << 80 {
-        10
-    } else if n < 1 << 88 {
-        11
-    } else if n < 1 << 96 {
-        12
-    } else if n < 1 << 104 {
-        13
-    } else if n < 1 << 112 {
-        14
-    } else if n < 1 << 120 {
-        15
-    } else {
-        16
-    }
+    (16 - ((n | 1).leading_zeros() >> 3)) as usize
 }
 
 mod private {
@@ -1267,11 +1219,26 @@ pub trait ByteOrder:
     /// ```
     #[inline]
     fn read_f64_into(src: &[u8], dst: &mut [f64]) {
-        let dst = unsafe {
-            const _: () = assert!(align_of::<u64>() <= align_of::<f64>());
-            slice::from_raw_parts_mut(dst.as_mut_ptr() as *mut u64, dst.len())
-        };
-        Self::read_u64_into(src, dst);
+        #[cfg(not(target_os = "aix"))]
+        {
+            let dst = unsafe {
+                const _: () = assert!(align_of::<u64>() <= align_of::<f64>());
+                slice::from_raw_parts_mut(
+                    dst.as_mut_ptr() as *mut u64,
+                    dst.len(),
+                )
+            };
+            Self::read_u64_into(src, dst);
+        }
+        #[cfg(target_os = "aix")]
+        {
+            // On AIX, `f64` may be less aligned than `u64`, so we cannot safely
+            // reinterpret `dst` as `&mut [u64]`.
+            const _: () = assert!(align_of::<f64>() <= align_of::<u64>());
+            for (s, d) in src.chunks_exact(8).zip(dst.iter_mut()) {
+                *d = Self::read_f64(s);
+            }
+        }
     }
 
     /// **DEPRECATED**.
@@ -2102,10 +2069,7 @@ impl ByteOrder for BigEndian {
     fn from_slice_f32(numbers: &mut [f32]) {
         if cfg!(target_endian = "little") {
             for n in numbers {
-                unsafe {
-                    let int = *(n as *const f32 as *const u32);
-                    *n = *(&int.to_be() as *const u32 as *const f32);
-                }
+                *n = f32::from_bits(n.to_bits().to_be());
             }
         }
     }
@@ -2114,10 +2078,7 @@ impl ByteOrder for BigEndian {
     fn from_slice_f64(numbers: &mut [f64]) {
         if cfg!(target_endian = "little") {
             for n in numbers {
-                unsafe {
-                    let int = *(n as *const f64 as *const u64);
-                    *n = *(&int.to_be() as *const u64 as *const f64);
-                }
+                *n = f64::from_bits(n.to_bits().to_be());
             }
         }
     }
@@ -2182,7 +2143,7 @@ impl ByteOrder for LittleEndian {
 
     #[inline]
     fn write_uint(buf: &mut [u8], n: u64, nbytes: usize) {
-        assert!(pack_size(n as u64) <= nbytes && nbytes <= 8);
+        assert!(pack_size(n) <= nbytes && nbytes <= 8);
         assert!(nbytes <= buf.len());
         unsafe {
             let bytes = *(&n.to_le() as *const u64 as *const [u8; 8]);
@@ -2192,7 +2153,7 @@ impl ByteOrder for LittleEndian {
 
     #[inline]
     fn write_uint128(buf: &mut [u8], n: u128, nbytes: usize) {
-        assert!(pack_size128(n as u128) <= nbytes && nbytes <= 16);
+        assert!(pack_size128(n) <= nbytes && nbytes <= 16);
         assert!(nbytes <= buf.len());
         unsafe {
             let bytes = *(&n.to_le() as *const u128 as *const [u8; 16]);
@@ -2280,10 +2241,7 @@ impl ByteOrder for LittleEndian {
     fn from_slice_f32(numbers: &mut [f32]) {
         if cfg!(target_endian = "big") {
             for n in numbers {
-                unsafe {
-                    let int = *(n as *const f32 as *const u32);
-                    *n = *(&int.to_le() as *const u32 as *const f32);
-                }
+                *n = f32::from_bits(n.to_bits().to_le());
             }
         }
     }
@@ -2292,10 +2250,7 @@ impl ByteOrder for LittleEndian {
     fn from_slice_f64(numbers: &mut [f64]) {
         if cfg!(target_endian = "big") {
             for n in numbers {
-                unsafe {
-                    let int = *(n as *const f64 as *const u64);
-                    *n = *(&int.to_le() as *const u64 as *const f64);
-                }
+                *n = f64::from_bits(n.to_bits().to_le());
             }
         }
     }

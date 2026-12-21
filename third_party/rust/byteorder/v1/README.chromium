@@ -1,7 +1,7 @@
 Name: byteorder
 URL: https://crates.io/crates/byteorder
-Version: 1.5.0
-Revision: ec068eefa042d494475db125c4b034bd8e9e34dd
+Version: 1.5.1
+Revision: 26fab7072f690578170fec7dc1563d8a7b0e15a6
 Update Mechanism: Manual (https://crbug.com/449898466)
 License: MIT
 License File: //third_party/rust/chromium_crates_io/vendor/byteorder-v1/LICENSE-MIT
