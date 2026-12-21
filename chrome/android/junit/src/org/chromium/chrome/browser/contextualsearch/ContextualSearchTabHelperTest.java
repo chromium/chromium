@@ -4,8 +4,10 @@
 
 package org.chromium.chrome.browser.contextualsearch;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -13,6 +15,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import android.os.Looper;
 
 import org.junit.After;
 import org.junit.Before;
@@ -22,16 +26,20 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.robolectric.Shadows;
 
 import org.chromium.base.UnownedUserDataHost;
 import org.chromium.base.UserDataHost;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
+import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.readaloud.ReadAloudController;
+import org.chromium.chrome.browser.readaloud.ReadAloudControllerSupplier;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.search_engines.TemplateUrlService;
@@ -52,6 +60,7 @@ public class ContextualSearchTabHelperTest {
     @Mock private TemplateUrlService mTemplateUrlService;
     @Mock private SelectionPopupControllerImpl mSelectionPopupController;
     @Mock private ContextualSearchManager mContextualSearchManager;
+    @Mock private ReadAloudController mReadAloudController;
 
     private final UserDataHost mUserDataHost = new UserDataHost();
     private final UnownedUserDataHost mUnownedUserDataHost = new UnownedUserDataHost();
@@ -128,6 +137,47 @@ public class ContextualSearchTabHelperTest {
         verify(mTabHelperJniMock, times(1)).destroy(NATIVE_PTR);
         verify(mTemplateUrlService, times(1)).removeObserver(any());
         verify(mTab).removeObserver(mHelper);
+    }
+
+    @Test
+    public void testActivityDetachStopsObservingReadAloudController() {
+        SettableNullableObservableSupplier<Tab> activePlaybackTabSupplier =
+                ObservableSuppliers.createNullable();
+        SettableMonotonicObservableSupplier<ReadAloudController> readAloudControllerSupplier =
+                ObservableSuppliers.createMonotonic();
+        when(mReadAloudController.getActivePlaybackTabSupplier())
+                .thenReturn(activePlaybackTabSupplier);
+        ReadAloudControllerSupplier.attach(mUnownedUserDataHost, readAloudControllerSupplier);
+        readAloudControllerSupplier.set(mReadAloudController);
+
+        mHelper = ContextualSearchTabHelper.from(mTab);
+        assertNotNull(mHelper);
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertTrue(activePlaybackTabSupplier.hasObservers());
+
+        mHelper.onActivityAttachmentChanged(mTab, null);
+
+        assertFalse(activePlaybackTabSupplier.hasObservers());
+        ReadAloudControllerSupplier.destroy(readAloudControllerSupplier);
+    }
+
+    @Test
+    public void testActivityDetachCancelsPendingReadAloudControllerCallback() {
+        SettableMonotonicObservableSupplier<ReadAloudController> readAloudControllerSupplier =
+                ObservableSuppliers.createMonotonic();
+        ReadAloudControllerSupplier.attach(mUnownedUserDataHost, readAloudControllerSupplier);
+
+        mHelper = ContextualSearchTabHelper.from(mTab);
+        assertNotNull(mHelper);
+        assertTrue(readAloudControllerSupplier.hasObservers());
+
+        mHelper.onActivityAttachmentChanged(mTab, null);
+
+        assertFalse(readAloudControllerSupplier.hasObservers());
+        readAloudControllerSupplier.set(mReadAloudController);
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        verify(mReadAloudController, never()).getActivePlaybackTabSupplier();
+        ReadAloudControllerSupplier.destroy(readAloudControllerSupplier);
     }
 
     @Test

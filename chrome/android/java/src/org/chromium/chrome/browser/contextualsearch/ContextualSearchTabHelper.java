@@ -21,7 +21,6 @@ import org.chromium.base.Log;
 import org.chromium.base.UserData;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.NullableObservableSupplier;
-import org.chromium.base.supplier.OneShotCallback;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.compositor.overlay_panel.OverlayPanel.StateChangeReason;
@@ -100,8 +99,10 @@ public class ContextualSearchTabHelper
     private final Callback<ContextualSearchManager> mManagerCallback;
 
     /** The ReadAloudController supplier to get the active playback tab supplier when available. */
-    private final @Nullable MonotonicObservableSupplier<ReadAloudController>
-            mReadAloudControllerSupplier;
+    private @Nullable MonotonicObservableSupplier<ReadAloudController> mReadAloudControllerSupplier;
+
+    private final Callback<ReadAloudController> mReadAloudControllerCallback =
+            this::onReadAloudControllerAvailable;
 
     private final Callback<@Nullable Tab> mActivePlaybackTabCallback =
             this::onActivePlaybackTabUpdated;
@@ -158,11 +159,7 @@ public class ContextualSearchTabHelper
                 (ContextualSearchManager manager) -> {
                     if (mTab != null) updateHooksForTab(mTab);
                 };
-        mReadAloudControllerSupplier = getReadAloudControllerSupplier(tab);
-        if (mReadAloudControllerSupplier != null) {
-            new OneShotCallback<>(
-                    mReadAloudControllerSupplier, this::onReadAloudControllerSupplierReady);
-        }
+        observeReadAloudController(tab);
     }
 
     // ============================================================================================
@@ -184,6 +181,13 @@ public class ContextualSearchTabHelper
         if (mReadAloudActivePlaybackTab != null) {
             mReadAloudActivePlaybackTab.addSyncObserverAndPostIfNonNull(mActivePlaybackTabCallback);
         }
+    }
+
+    private void onReadAloudControllerAvailable(ReadAloudController readAloudController) {
+        MonotonicObservableSupplier<ReadAloudController> supplier = mReadAloudControllerSupplier;
+        if (supplier == null) return;
+        supplier.removeObserver(mReadAloudControllerCallback);
+        onReadAloudControllerSupplierReady(readAloudController);
     }
 
     private void onActivePlaybackTabUpdated(@Nullable Tab tab) {
@@ -217,10 +221,7 @@ public class ContextualSearchTabHelper
         if (NetworkChangeNotifier.isInitialized()) {
             NetworkChangeNotifier.removeConnectionTypeObserver(this);
         }
-        if (mReadAloudActivePlaybackTab != null) {
-            mReadAloudActivePlaybackTab.removeObserver(mActivePlaybackTabCallback);
-            mReadAloudActivePlaybackTab = null;
-        }
+        stopObservingReadAloudController();
         removeContextualSearchHooks(mWebContents);
         mWebContents = null;
         mContextualSearchManager = null;
@@ -244,9 +245,11 @@ public class ContextualSearchTabHelper
     @Override
     public void onActivityAttachmentChanged(Tab tab, @Nullable WindowAndroid window) {
         if (window != null) {
+            observeReadAloudController(tab);
             updateHooksForTab(tab);
             maybeObserveManagerCreation();
         } else {
+            stopObservingReadAloudController();
             if (mContextualSearchManagerSupplier != null) {
                 mContextualSearchManagerSupplier.removeObserver(mManagerCallback);
                 mContextualSearchManagerSupplier = null;
@@ -389,6 +392,7 @@ public class ContextualSearchTabHelper
 
     /**
      * Removes Contextual Search hooks for its client and listener from the given WebContents.
+     *
      * @param webContents The WebContents to detach the gesture state listener from.
      */
     private void removeContextualSearchHooks(@Nullable WebContents webContents) {
@@ -537,6 +541,26 @@ public class ContextualSearchTabHelper
         // Window may be null in tests.
         WindowAndroid window = tab.getWindowAndroid();
         return window != null ? ReadAloudControllerSupplier.from(window) : null;
+    }
+
+    private void observeReadAloudController(Tab tab) {
+        stopObservingReadAloudController();
+        mReadAloudControllerSupplier = getReadAloudControllerSupplier(tab);
+        MonotonicObservableSupplier<ReadAloudController> supplier = mReadAloudControllerSupplier;
+        if (supplier != null) {
+            supplier.addSyncObserverAndPostIfNonNull(mReadAloudControllerCallback);
+        }
+    }
+
+    private void stopObservingReadAloudController() {
+        if (mReadAloudControllerSupplier != null) {
+            mReadAloudControllerSupplier.removeObserver(mReadAloudControllerCallback);
+            mReadAloudControllerSupplier = null;
+        }
+        if (mReadAloudActivePlaybackTab != null) {
+            mReadAloudActivePlaybackTab.removeObserver(mActivePlaybackTabCallback);
+            mReadAloudActivePlaybackTab = null;
+        }
     }
 
     // ============================================================================================
