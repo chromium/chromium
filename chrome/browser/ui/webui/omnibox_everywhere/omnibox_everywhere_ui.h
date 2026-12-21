@@ -38,7 +38,6 @@
 class ComposeboxEverywhereHandler;
 class ContextualSearchboxHandler;
 class MostVisitedHandler;
-class MostVisitedPrefObserver;
 class OmniboxContextMenu;
 class OmniboxEverywhereFileSelector;
 class OmniboxEverywhereHandler;
@@ -378,7 +377,6 @@ class OmniboxEverywhereUI
   std::unique_ptr<OmniboxEverywhereHandler> omnibox_handler_;
   std::unique_ptr<OmniboxEverywherePageHandler> page_handler_;
   std::unique_ptr<MostVisitedHandler> most_visited_handler_;
-  std::unique_ptr<MostVisitedPrefObserver> most_visited_pref_observer_;
 
   std::unique_ptr<omnibox_everywhere_debug::OmniboxEverywhereDebugPageHandler>
       debug_page_handler_;

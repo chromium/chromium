@@ -26,6 +26,7 @@
 #endif
 
 class GURL;
+class MostVisitedPrefObserver;
 class Profile;
 class NewTabPagePreloadPipelineManager;
 
@@ -68,6 +69,11 @@ class MostVisitedHandler : public most_visited::mojom::MostVisitedPageHandler,
   ~MostVisitedHandler() override;
 
   static base::DictValue GetWebUIDataSourceDict();
+
+  // Attaches an optional pref observer owned by this handler. Destroyed first
+  // during handler teardown so rebinding the handler cannot leave the observer
+  // with a dangling pointer to this handler.
+  void SetPrefObserver(std::unique_ptr<MostVisitedPrefObserver> pref_observer);
 
   // See MostVisitedSites::EnableTileTypes.
   virtual void EnableTileTypes(
@@ -139,6 +145,7 @@ class MostVisitedHandler : public most_visited::mojom::MostVisitedPageHandler,
 
   mojo::Receiver<most_visited::mojom::MostVisitedPageHandler> page_handler_;
   mojo::Remote<most_visited::mojom::MostVisitedPage> page_;
+  std::unique_ptr<MostVisitedPrefObserver> pref_observer_;
 
 // TODO(b/502297163): Implement for Android.
 #if !BUILDFLAG(IS_ANDROID)

@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/webui/cr_components/most_visited/most_visited_handler.h"
 
 #include <map>
+#include <utility>
 #include <vector>
 
 #include "base/feature_list.h"
@@ -26,6 +27,7 @@
 #include "chrome/browser/preloading/new_tab_page_preload/new_tab_page_preload_pipeline_manager.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/browser/ui/webui/cr_components/most_visited/most_visited_pref_observer.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/history/core/browser/features.h"
@@ -105,7 +107,16 @@ MostVisitedHandler::MostVisitedHandler(
 #endif
 }
 
-MostVisitedHandler::~MostVisitedHandler() = default;
+MostVisitedHandler::~MostVisitedHandler() {
+  // Destroy the pref observer before handler teardown so its raw_ptr to this
+  // handler cannot dangle and no pref notifications fire during destruction.
+  pref_observer_.reset();
+}
+
+void MostVisitedHandler::SetPrefObserver(
+    std::unique_ptr<MostVisitedPrefObserver> pref_observer) {
+  pref_observer_ = std::move(pref_observer);
+}
 
 // static
 base::DictValue MostVisitedHandler::GetWebUIDataSourceDict() {

@@ -5,7 +5,9 @@
 #include "chrome/browser/ui/webui/cr_components/most_visited/most_visited_pref_observer.h"
 
 #include <memory>
+#include <utility>
 
+#include "base/functional/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -185,6 +187,9 @@ TEST_F(MostVisitedPrefObserverTest,
 
   ASSERT_FALSE(prefs()->HasPrefPath(ntp_prefs::kNtpEnterpriseShortcutsVisible));
 
+  EXPECT_CALL(mock_handler(), EnableTileTypes(testing::_)).Times(1);
+  EXPECT_CALL(mock_handler(), SetShortcutsVisible(true)).Times(1);
+
   MostVisitedPrefObserver observer(&profile(), &mock_handler());
 
   // Policy presence should automatically enable enterprise shortcuts
@@ -322,6 +327,51 @@ TEST_F(MostVisitedPrefObserverTest,
   EXPECT_FALSE(prefs()->GetBoolean(ntp_prefs::kNtpCustomLinksVisible));
   EXPECT_TRUE(prefs()->GetBoolean(ntp_prefs::kNtpEnterpriseShortcutsVisible));
   EXPECT_EQ(nullptr, prefs()->GetUserPrefValue(ntp_prefs::kNtpShortcutsType));
+}
+
+TEST_F(MostVisitedPrefObserverTest,
+       CustomVisibilityCallback_SingleInitAndReevaluatesOnChanges) {
+  // 1P NTP shortcuts visibility is true, while the custom visibility pref is
+  // false. Construction must invoke SetShortcutsVisible(false) exactly once
+  // without first applying the base 1P NTP pref.
+  prefs()->SetBoolean(ntp_prefs::kNtpShortcutsVisible, true);
+  prefs()->SetBoolean(ntp_prefs::kNtpShowAllMostVisitedTiles, false);
+
+  auto custom_visibility = base::BindRepeating([](Profile* profile) {
+    return profile->GetPrefs()->GetBoolean(
+        ntp_prefs::kNtpShowAllMostVisitedTiles);
+  });
+
+  EXPECT_CALL(mock_handler(), SetShortcutsVisible(true)).Times(0);
+  EXPECT_CALL(mock_handler(), SetShortcutsVisible(false)).Times(1);
+
+  MostVisitedPrefObserver observer(&profile(), &mock_handler(),
+                                   ntp_prefs::kNtpShowAllMostVisitedTiles,
+                                   std::move(custom_visibility));
+  testing::Mock::VerifyAndClearExpectations(&mock_handler());
+
+  // Updating the extra visibility pref notifies the handler via the callback.
+  EXPECT_CALL(mock_handler(), SetShortcutsVisible(true)).Times(1);
+  prefs()->SetBoolean(ntp_prefs::kNtpShowAllMostVisitedTiles, true);
+  testing::Mock::VerifyAndClearExpectations(&mock_handler());
+
+  // Tile-type pref changes also re-evaluate the custom visibility callback.
+  EXPECT_CALL(mock_handler(), EnableTileTypes(testing::_)).Times(1);
+  EXPECT_CALL(mock_handler(), SetShortcutsVisible(true)).Times(1);
+  prefs()->SetBoolean(ntp_prefs::kNtpCustomLinksVisible, false);
+}
+
+TEST_F(MostVisitedPrefObserverTest,
+       HandlerOwnedObserver_DestroyedBeforeHandlerRebind) {
+  mock_handler_->SetPrefObserver(
+      std::make_unique<MostVisitedPrefObserver>(&profile(), &mock_handler()));
+
+  // Rebinding replaces `mock_handler_`; the owned observer must be destroyed
+  // first so its `raw_ptr<MostVisitedHandler>` does not dangle and subsequent
+  // pref updates do not crash or use-after-free the destroyed handler.
+  mock_handler_ = std::make_unique<testing::NiceMock<MockMostVisitedHandler>>(
+      &profile_, web_contents_.get());
+  prefs()->SetBoolean(ntp_prefs::kNtpShortcutsVisible, false);
 }
 
 }  // namespace

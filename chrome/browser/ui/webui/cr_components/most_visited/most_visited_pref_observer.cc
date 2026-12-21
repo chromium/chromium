@@ -4,7 +4,12 @@
 
 #include "chrome/browser/ui/webui/cr_components/most_visited/most_visited_pref_observer.h"
 
+#include <string_view>
+#include <utility>
+
+#include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "chrome/browser/new_tab_page/new_tab_page_util.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "chrome/browser/profiles/profile.h"
@@ -17,9 +22,25 @@
 
 MostVisitedPrefObserver::MostVisitedPrefObserver(Profile* profile,
                                                  MostVisitedHandler* handler)
-    : profile_(profile), handler_(handler) {
+    : MostVisitedPrefObserver(profile,
+                              handler,
+                              /*extra_visibility_pref=*/{},
+                              base::NullCallback()) {}
+
+MostVisitedPrefObserver::MostVisitedPrefObserver(
+    Profile* profile,
+    MostVisitedHandler* handler,
+    std::string_view extra_visibility_pref,
+    IsShortcutsVisibleCallback is_shortcuts_visible)
+    : profile_(profile),
+      handler_(handler),
+      is_shortcuts_visible_(std::move(is_shortcuts_visible)) {
   CHECK(profile_);
   CHECK(handler_);
+
+  // Enable enterprise shortcuts visibility before observing prefs so initial
+  // setup does not fire redundant notifications.
+  MaybeEnableEnterpriseShortcutsVisibility();
 
   pref_change_registrar_.Init(profile_->GetPrefs());
   pref_change_registrar_.Add(
@@ -44,10 +65,18 @@ MostVisitedPrefObserver::MostVisitedPrefObserver(Profile* profile,
       base::BindRepeating(
           &MostVisitedPrefObserver::OnEnterpriseShortcutsPolicyChanged,
           base::Unretained(this)));
-  MaybeEnableEnterpriseShortcutsVisibility();
+  if (!extra_visibility_pref.empty()) {
+    CHECK(is_shortcuts_visible_);
+    CHECK(!pref_change_registrar_.IsObserved(extra_visibility_pref));
+    pref_change_registrar_.Add(
+        extra_visibility_pref,
+        base::BindRepeating(
+            &MostVisitedPrefObserver::OnTilesVisibilityPrefChanged,
+            base::Unretained(this)));
+  }
 
   UpdateMostVisitedTileTypes();
-  handler_->SetShortcutsVisible(IsShortcutsVisible());
+  OnTilesVisibilityPrefChanged();
 }
 
 MostVisitedPrefObserver::~MostVisitedPrefObserver() = default;
@@ -138,6 +167,9 @@ void MostVisitedPrefObserver::MigrateDeprecatedShortcutsTypePref(
 }
 
 bool MostVisitedPrefObserver::IsShortcutsVisible() const {
+  if (is_shortcuts_visible_) {
+    return is_shortcuts_visible_.Run(profile_);
+  }
   return profile_->GetPrefs()->GetBoolean(ntp_prefs::kNtpShortcutsVisible);
 }
 
@@ -155,6 +187,9 @@ void MostVisitedPrefObserver::UpdateMostVisitedTileTypes() {
 
 void MostVisitedPrefObserver::OnTileTypesChanged() {
   UpdateMostVisitedTileTypes();
+  if (is_shortcuts_visible_) {
+    OnTilesVisibilityPrefChanged();
+  }
 }
 
 void MostVisitedPrefObserver::OnTilesVisibilityPrefChanged() {
