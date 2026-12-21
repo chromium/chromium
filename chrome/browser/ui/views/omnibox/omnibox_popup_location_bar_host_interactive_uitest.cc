@@ -39,13 +39,16 @@
 #include "chrome/browser/ui/views/interaction/browser_elements_views.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_full_popup_webui_content.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_popup_aim_presenter.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_host.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_view_full_webui.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_base_content.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_view_views.h"
 #include "chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h"
 #include "chrome/browser/ui/views/toolbar/reload_button.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_handler.h"
+#include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
@@ -56,6 +59,8 @@
 #include "components/omnibox/common/omnibox_features.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_ui.h"
+#include "content/public/browser/web_ui_controller.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -2372,4 +2377,105 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostEntrypointFocusTest,
     input.scrollLeft = input.scrollWidth;
     return input.scrollWidth > input.clientWidth && input.scrollLeft > 0;
   )"));
+}
+
+// Leaving the AI Mode popup with a draft returns focus and text to the
+// location-bar-hosted omnibox with the caret at the end of the draft instead of
+// restoring the prior URL's selection saved when hiding the host's content.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostTest,
+                       LeavingAiModeRestoresDraftWithCaretAtEnd) {
+  NavigateTo("/title1.html");
+  FocusAndWaitForPopup();
+  ASSERT_TRUE(
+      WaitForJs("input.selectionStart === 0 && "
+                "input.selectionEnd === input.value.length"));
+  ASSERT_TRUE(ActivateBrowserWindow());
+
+  controller()->popup_state_manager()->SetPopupState(OmniboxPopupState::kAim);
+  OmniboxPopupAimPresenter* aim_presenter =
+      location_bar()->GetOmniboxPopupAimPresenter();
+  ASSERT_TRUE(aim_presenter);
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return !location_bar()->in_popup_state_transition() &&
+           aim_presenter->IsShown() && aim_presenter->GetWidget() &&
+           aim_presenter->GetWidget()->IsVisible() &&
+           aim_presenter->GetWidget()->IsActive();
+  }));
+  content::WebContents* aim_contents =
+      aim_presenter->GetWebUIContent()->GetWebContents();
+  ASSERT_TRUE(aim_contents);
+  ASSERT_TRUE(content::WaitForLoadStop(aim_contents));
+  OmniboxPopupUI* popup_ui =
+      (aim_contents->GetWebUI() && aim_contents->GetWebUI()->GetController())
+          ? aim_contents->GetWebUI()->GetController()->GetAs<OmniboxPopupUI>()
+          : nullptr;
+  ASSERT_TRUE(popup_ui);
+  // Wait for both AI Mode Mojo handlers to bind (which proves the browser
+  // bound the handler and queued `OnPopupShown`, not that `onPopupShown_()`
+  // has run in the renderer yet) and for browser-side view focus.
+  // `ReadyForInputObserver` then waits for `RenderWidgetHostImpl`'s
+  // `InputRouter` to exit post-navigation paint-holding so `SimulateKeyPress`
+  // does not drop Escape. Renderer `onPopupShown_()` execution and cross-pipe
+  // `SetPageFocus(true)` are waited for explicitly below before typing.
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return popup_ui->popup_aim_handler() && popup_ui->composebox_handler() &&
+           aim_contents->GetRenderWidgetHostView() &&
+           aim_contents->GetRenderWidgetHostView()->HasFocus();
+  }));
+  content::ReadyForInputObserver(aim_contents).Wait();
+
+  // Wait for `onPopupShown_()` (`addSearchContext()` -> `queryAutocomplete()`
+  // sets `activeQueryId >= 0` from its `-1` initial state while
+  // `firstUpdated()` and `connectedCallback()` leave it `-1`), native-to-Blink
+  // focus, and the page's own focus on `#input`.
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return content::EvalJs(aim_contents, R"((async () => {
+             await customElements.whenDefined('omnibox-aim-app');
+             await customElements.whenDefined('cr-omnibox-composebox');
+             await customElements.whenDefined('cr-composebox-input');
+             const aimApp = document.querySelector('omnibox-aim-app');
+             await aimApp?.updateComplete;
+             const composebox =
+                 aimApp?.shadowRoot?.querySelector('#composebox');
+             await composebox?.updateComplete;
+             const crInput =
+                 composebox?.shadowRoot?.querySelector('cr-composebox-input');
+             await crInput?.updateComplete;
+             const aimInput = crInput?.shadowRoot?.querySelector('#input');
+             return !!aimInput && composebox.activeQueryId >= 0 &&
+                 document.hasFocus() && document.activeElement === aimApp &&
+                 aimApp.shadowRoot?.activeElement === composebox &&
+                 composebox.shadowRoot?.activeElement === crInput &&
+                 crInput.shadowRoot?.activeElement === aimInput;
+           })())") == true;
+  }));
+
+  ASSERT_EQ(true, content::EvalJs(aim_contents, R"((async () => {
+    const aimApp = document.querySelector('omnibox-aim-app');
+    const composebox = aimApp.shadowRoot.querySelector('#composebox');
+    const crInput = composebox.shadowRoot.querySelector('cr-composebox-input');
+    const aimInput = crInput.shadowRoot.querySelector('#input');
+    const draft = 'draft';
+    for (let i = 0; i < draft.length; i++) {
+      aimInput.value = draft.substring(0, i + 1);
+      aimInput.dispatchEvent(
+          new Event('input', {bubbles: true, composed: true}));
+    }
+    await composebox.updateComplete;
+    await crInput.updateComplete;
+    return composebox.input === draft && aimInput.value === draft;
+  })())"));
+
+  content::SimulateKeyPress(aim_contents, ui::DomKey::ESCAPE,
+                            ui::DomCode::ESCAPE, ui::VKEY_ESCAPE,
+                            /*control=*/false, /*shift=*/false, /*alt=*/false,
+                            /*command=*/false);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return popup_state() == OmniboxPopupState::kFull; }));
+  ASSERT_TRUE(WaitForOmniboxRefocused());
+  ASSERT_TRUE(WaitForInputValue("draft"));
+  EXPECT_EQ(true, Eval("return input.selectionStart === 5 && "
+                       "input.selectionEnd === 5;"))
+      << "selection=[" << Eval("return input.selectionStart;") << ","
+      << Eval("return input.selectionEnd;") << "]";
 }

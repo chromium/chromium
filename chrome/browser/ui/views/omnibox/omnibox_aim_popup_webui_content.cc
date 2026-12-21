@@ -129,6 +129,14 @@ void OmniboxAimPopupWebUIContent::ApplyInputAndCleanup(const std::string& input,
                                                        bool query_submitted) {
   const bool is_full_webui = is_full_webui_omnibox();
   if (is_full_webui) {
+    // Drop any selection saved before or while entering AI Mode (e.g. when
+    // `OmniboxPopupLocationBarHost::Hide()` blurs its embedded content) so
+    // `OmniboxPopupViewFullWebUI::SyncNativeStateToWebUIImpl()` doesn't apply
+    // the prior URL's range onto the AI Mode draft, matching
+    // `OmniboxViewViews::RevertAll()`.
+    if (OmniboxPopupView* popup_view = location_bar()->GetOmniboxPopupView()) {
+      popup_view->ClearSavedSelectionForFocusChange();
+    }
     controller()->edit_model()->Revert();
   } else {
     location_bar()->GetOmniboxView()->RevertAll();
