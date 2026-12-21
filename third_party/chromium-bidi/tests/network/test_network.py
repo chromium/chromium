@@ -15,6 +15,7 @@
 #
 import gzip
 import json
+import sys
 
 import pytest
 from anys import ANY_DICT, ANY_LIST, ANY_NUMBER, ANY_STR, AnyOr
@@ -880,6 +881,10 @@ async def test_network_should_not_block_queue_shared_workers_with_data_url(
 
 
 @pytest.mark.asyncio
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="https://crbug.com/582781197: Flaky on Win10 Tests x64",
+)
 async def test_network_preflight(
     websocket, context_id, html, url_example, read_messages
 ):
