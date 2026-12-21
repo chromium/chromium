@@ -139,8 +139,8 @@ TEST_F(QuickAnswersStateAshTest, InitObserver) {
   prefs()->SetInteger(quick_answers::prefs::kQuickAnswersConsentStatus,
                       ConsentStatus::kAccepted);
   const auto application_locale = base::i18n::GetKnownLanguageTag("en-US");
-  prefs()->SetString(language::prefs::kApplicationLocale,
-                     std::string(application_locale.tag_string()));
+  prefs()->SetLanguageTag(language::prefs::kApplicationLocale,
+                          application_locale);
 
   EXPECT_TRUE(QuickAnswersState::IsEnabled());
   EXPECT_EQ(QuickAnswersState::GetConsentStatus(), ConsentStatus::kAccepted);
@@ -160,8 +160,8 @@ TEST_F(QuickAnswersStateAshTest, InitObserver) {
 TEST_F(QuickAnswersStateAshTest, NotifySettingsEnabled) {
   QuickAnswersState::Get()->AddObserver(observer());
 
-  const std::string application_locale = "en-US";
-  prefs()->SetString(language::prefs::kApplicationLocale, application_locale);
+  prefs()->SetLanguageTag(language::prefs::kApplicationLocale,
+                          base::i18n::GetKnownLanguageTag("en-US"));
 
   EXPECT_FALSE(QuickAnswersState::IsEnabled());
   EXPECT_FALSE(observer()->settings_enabled());
@@ -208,8 +208,8 @@ TEST_F(QuickAnswersStateAshTest, UpdateConsentStatus) {
 }
 
 TEST_F(QuickAnswersStateAshTest, UpdateDefinitionEnabled) {
-  const std::string application_locale = "en-US";
-  prefs()->SetString(language::prefs::kApplicationLocale, application_locale);
+  prefs()->SetLanguageTag(language::prefs::kApplicationLocale,
+                          base::i18n::GetKnownLanguageTag("en-US"));
 
   // Definition subfeature is default on.
   EXPECT_TRUE(
@@ -222,8 +222,8 @@ TEST_F(QuickAnswersStateAshTest, UpdateDefinitionEnabled) {
 }
 
 TEST_F(QuickAnswersStateAshTest, UpdateTranslationEnabled) {
-  const std::string application_locale = "en-US";
-  prefs()->SetString(language::prefs::kApplicationLocale, application_locale);
+  prefs()->SetLanguageTag(language::prefs::kApplicationLocale,
+                          base::i18n::GetKnownLanguageTag("en-US"));
 
   // Translation subfeature is default on.
   EXPECT_TRUE(
@@ -236,8 +236,8 @@ TEST_F(QuickAnswersStateAshTest, UpdateTranslationEnabled) {
 }
 
 TEST_F(QuickAnswersStateAshTest, UpdateUnitConversionEnabled) {
-  const std::string application_locale = "en-US";
-  prefs()->SetString(language::prefs::kApplicationLocale, application_locale);
+  prefs()->SetLanguageTag(language::prefs::kApplicationLocale,
+                          base::i18n::GetKnownLanguageTag("en-US"));
 
   // Unit conversion subfeature is default on.
   EXPECT_TRUE(QuickAnswersState::IsIntentEligible(
@@ -258,8 +258,8 @@ TEST_F(QuickAnswersStateAshTest, NotifyApplicationLocaleReady) {
   const auto application_locale = base::i18n::GetKnownLanguageTag("en-US");
 
   // The observer class should get an notification when the pref value changes.
-  prefs()->SetString(language::prefs::kApplicationLocale,
-                     std::string(application_locale.tag_string()));
+  prefs()->SetLanguageTag(language::prefs::kApplicationLocale,
+                          application_locale);
   EXPECT_EQ(QuickAnswersState::Get()->application_locale(), application_locale);
   EXPECT_EQ(observer()->application_locale(), application_locale);
 
@@ -294,14 +294,16 @@ TEST_F(QuickAnswersStateAshTest, EligibleLocales) {
   EXPECT_FALSE(QuickAnswersState::IsEligible());
   EXPECT_FALSE(observer()->is_eligible());
 
-  prefs()->SetString(language::prefs::kApplicationLocale, "pt");
+  prefs()->SetLanguageTag(language::prefs::kApplicationLocale,
+                          base::i18n::GetKnownLanguageTag("pt"));
   SimulateUserLogin(AccountId::FromUserEmail(kTestUser));
   EXPECT_TRUE(QuickAnswersState::IsEligible());
   EXPECT_TRUE(observer()->is_eligible());
 
   ClearLogin();
 
-  prefs()->SetString(language::prefs::kApplicationLocale, "en");
+  prefs()->SetLanguageTag(language::prefs::kApplicationLocale,
+                          base::i18n::GetKnownLanguageTag("en"));
   SimulateUserLogin(AccountId::FromUserEmail(kTestUser));
   EXPECT_TRUE(QuickAnswersState::IsEligible());
   EXPECT_TRUE(observer()->is_eligible());
@@ -313,14 +315,16 @@ TEST_F(QuickAnswersStateAshTest, IneligibleLocales) {
   EXPECT_FALSE(QuickAnswersState::IsEligible());
   EXPECT_FALSE(observer()->is_eligible());
 
-  prefs()->SetString(language::prefs::kApplicationLocale, "zh");
+  prefs()->SetLanguageTag(language::prefs::kApplicationLocale,
+                          base::i18n::GetKnownLanguageTag("zh"));
   SimulateUserLogin(AccountId::FromUserEmail(kTestUser));
   EXPECT_FALSE(QuickAnswersState::IsEligible());
   EXPECT_FALSE(observer()->is_eligible());
 
   ClearLogin();
 
-  prefs()->SetString(language::prefs::kApplicationLocale, "ja");
+  prefs()->SetLanguageTag(language::prefs::kApplicationLocale,
+                          base::i18n::GetKnownLanguageTag("ja"));
   SimulateUserLogin(AccountId::FromUserEmail(kTestUser));
   EXPECT_FALSE(QuickAnswersState::IsEligible());
   EXPECT_FALSE(observer()->is_eligible());
