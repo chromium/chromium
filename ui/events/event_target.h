@@ -113,11 +113,7 @@ class EVENTS_EXPORT EventTarget {
 
   // A handler with a priority.
   struct PrioritizedHandler {
-    // Uses UnprotectedInRelease | DanglingUntriaged: Performance reasons: based
-    // on this sampling profiler result on ChromeOS.
-    // go/brp-cros-prof-diff-20230403
-    raw_ptr<EventHandler, UnprotectedInRelease | DanglingUntriaged> handler =
-        nullptr;
+    raw_ptr<EventHandler, DanglingUntriaged> handler = nullptr;
     Priority priority = Priority::kDefault;
 
     bool operator<(const PrioritizedHandler& ph) const {
