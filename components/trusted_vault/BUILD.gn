@@ -143,6 +143,7 @@ source_set("unit_tests") {
       "recovery_key_store_certificate_unittest.cc",
       "recovery_key_store_connection_unittest.cc",
       "securebox_unittest.cc",
+      "security_domain_service_client_impl_unittest.cc",
       "standalone_trusted_vault_backend_unittest.cc",
       "standalone_trusted_vault_client_unittest.cc",
       "standalone_trusted_vault_frontend_unittest.cc",
@@ -225,6 +226,8 @@ static_library("test_support") {
       "test/fake_security_domains_url_loader_factory.h",
       "test/legacy_fake_file_access.cc",
       "test/legacy_fake_file_access.h",
+      "test/mock_security_domain_service_client.cc",
+      "test/mock_security_domain_service_client.h",
       "test/mock_trusted_vault_throttling_connection.cc",
       "test/mock_trusted_vault_throttling_connection.h",
     ]

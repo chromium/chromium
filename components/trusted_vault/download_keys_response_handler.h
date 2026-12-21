@@ -5,13 +5,13 @@
 #ifndef COMPONENTS_TRUSTED_VAULT_DOWNLOAD_KEYS_RESPONSE_HANDLER_H_
 #define COMPONENTS_TRUSTED_VAULT_DOWNLOAD_KEYS_RESPONSE_HANDLER_H_
 
+#include <cstdint>
 #include <memory>
-#include <optional>
-#include <string>
 #include <vector>
 
 #include "base/types/expected.h"
 #include "components/trusted_vault/trusted_vault_connection.h"
+#include "components/trusted_vault/trusted_vault_key_and_version.h"
 #include "components/trusted_vault/trusted_vault_request.h"
 
 namespace trusted_vault_pb {
@@ -22,7 +22,6 @@ namespace trusted_vault {
 
 enum class SecurityDomainId;
 class SecureBoxKeyPair;
-struct TrustedVaultKeyAndVersion;
 
 // Helper class to extract and validate trusted vault keys for a specific
 // security domain from a GetSecurityDomainMember response.
@@ -43,12 +42,6 @@ class DownloadKeysResponseHandler {
     std::vector<std::vector<uint8_t>> downloaded_keys;
     int last_key_version;
   };
-
-  // Returns error cases that can be directly determined from the HTTP status,
-  // or nullopt if successful. Exposed publicly for membership-verification
-  // purposes.
-  static std::optional<TrustedVaultDownloadKeysStatus> GetErrorFromHttpStatus(
-      TrustedVaultRequest::HttpStatus http_status);
 
   // `known_trusted_vault_keys` must be non-empty and have strictly ascending,
   // contiguous versions. `device_key_pair` must not be null. Returned keys
@@ -72,8 +65,6 @@ class DownloadKeysResponseHandler {
   ProcessedResponse ProcessResponse(
       const base::expected<trusted_vault_pb::SecurityDomainMember,
                            TrustedVaultRequest::HttpStatus>& response) const;
-  ProcessedResponse ProcessResponse(TrustedVaultRequest::HttpStatus http_status,
-                                    const std::string& response_body) const;
 
  private:
   const SecurityDomainId security_domain_;

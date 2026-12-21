@@ -31,6 +31,28 @@ namespace trusted_vault {
 
 namespace {
 
+TrustedVaultDownloadKeysStatus GetErrorFromHttpStatus(
+    TrustedVaultRequest::HttpStatus http_status) {
+  switch (http_status) {
+    case TrustedVaultRequest::HttpStatus::kSuccess:
+      NOTREACHED();
+    case TrustedVaultRequest::HttpStatus::kNotFound:
+      return TrustedVaultDownloadKeysStatus::kMemberNotFound;
+    case TrustedVaultRequest::HttpStatus::kTransientAccessTokenFetchError:
+    case TrustedVaultRequest::HttpStatus::kPersistentAccessTokenFetchError:
+    case TrustedVaultRequest::HttpStatus::
+        kPrimaryAccountChangeAccessTokenFetchError:
+      return TrustedVaultDownloadKeysStatus::kAccessTokenFetchingFailure;
+    case TrustedVaultRequest::HttpStatus::kNetworkError:
+      return TrustedVaultDownloadKeysStatus::kNetworkError;
+    case TrustedVaultRequest::HttpStatus::kBadRequest:
+    case TrustedVaultRequest::HttpStatus::kConflict:
+    case TrustedVaultRequest::HttpStatus::kOtherError:
+      return TrustedVaultDownloadKeysStatus::kOtherError;
+  }
+  NOTREACHED();
+}
+
 struct ExtractedSharedKey {
   int version;
   std::vector<uint8_t> trusted_vault_key;
@@ -153,31 +175,6 @@ DownloadKeysResponseHandler::ProcessedResponse::operator=(
 
 DownloadKeysResponseHandler::ProcessedResponse::~ProcessedResponse() = default;
 
-// static
-std::optional<TrustedVaultDownloadKeysStatus>
-DownloadKeysResponseHandler::GetErrorFromHttpStatus(
-    TrustedVaultRequest::HttpStatus http_status) {
-  switch (http_status) {
-    case TrustedVaultRequest::HttpStatus::kSuccess:
-      return std::nullopt;
-    case TrustedVaultRequest::HttpStatus::kNotFound:
-      return TrustedVaultDownloadKeysStatus::kMemberNotFound;
-    case TrustedVaultRequest::HttpStatus::kTransientAccessTokenFetchError:
-    case TrustedVaultRequest::HttpStatus::kPersistentAccessTokenFetchError:
-    case TrustedVaultRequest::HttpStatus::
-        kPrimaryAccountChangeAccessTokenFetchError:
-      return TrustedVaultDownloadKeysStatus::kAccessTokenFetchingFailure;
-    case TrustedVaultRequest::HttpStatus::kNetworkError:
-      return TrustedVaultDownloadKeysStatus::kNetworkError;
-    case TrustedVaultRequest::HttpStatus::kBadRequest:
-    case TrustedVaultRequest::HttpStatus::kConflict:
-    case TrustedVaultRequest::HttpStatus::kOtherError:
-      return TrustedVaultDownloadKeysStatus::kOtherError;
-  }
-
-  NOTREACHED();
-}
-
 DownloadKeysResponseHandler::DownloadKeysResponseHandler(
     SecurityDomainId security_domain,
     std::vector<TrustedVaultKeyAndVersion> known_trusted_vault_keys,
@@ -193,31 +190,10 @@ DownloadKeysResponseHandler::~DownloadKeysResponseHandler() = default;
 
 DownloadKeysResponseHandler::ProcessedResponse
 DownloadKeysResponseHandler::ProcessResponse(
-    TrustedVaultRequest::HttpStatus http_status,
-    const std::string& response_body) const {
-  std::optional<TrustedVaultDownloadKeysStatus> error_from_http_status =
-      GetErrorFromHttpStatus(http_status);
-  if (error_from_http_status.has_value()) {
-    return ProcessedResponse(*error_from_http_status);
-  }
-
-  trusted_vault_pb::SecurityDomainMember member;
-  if (!member.ParseFromString(response_body)) {
-    return ProcessResponse(
-        base::unexpected(TrustedVaultRequest::HttpStatus::kOtherError));
-  }
-  return ProcessResponse(std::move(member));
-}
-
-DownloadKeysResponseHandler::ProcessedResponse
-DownloadKeysResponseHandler::ProcessResponse(
     const base::expected<trusted_vault_pb::SecurityDomainMember,
                          TrustedVaultRequest::HttpStatus>& response) const {
   if (!response.has_value()) {
-    std::optional<TrustedVaultDownloadKeysStatus> error =
-        GetErrorFromHttpStatus(response.error());
-    CHECK(error.has_value());
-    return ProcessedResponse(*error);
+    return ProcessedResponse(GetErrorFromHttpStatus(response.error()));
   }
   const trusted_vault_pb::SecurityDomainMember& member = *response;
 

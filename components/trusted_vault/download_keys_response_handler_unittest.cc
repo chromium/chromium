@@ -4,12 +4,18 @@
 
 #include "components/trusted_vault/download_keys_response_handler.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/types/expected.h"
 #include "components/trusted_vault/features.h"
 #include "components/trusted_vault/proto/vault.pb.h"
 #include "components/trusted_vault/proto_string_bytes_conversion.h"
@@ -18,6 +24,7 @@
 #include "components/trusted_vault/trusted_vault_connection.h"
 #include "components/trusted_vault/trusted_vault_crypto.h"
 #include "components/trusted_vault/trusted_vault_key_and_version.h"
+#include "components/trusted_vault/trusted_vault_request.h"
 #include "components/trusted_vault/trusted_vault_server_constants.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -110,9 +117,7 @@ class DownloadKeysResponseHandlerTest : public testing::Test {
         GetSecurityDomainPath(SecurityDomainId::kChromeSync),
         MakeTestKeyPair()->public_key(), trusted_vault_keys,
         trusted_vault_keys_versions, signing_keys, &member);
-    return handler.ProcessResponse(
-        /*http_status=*/TrustedVaultRequest::HttpStatus::kSuccess,
-        /*response_body=*/member.SerializeAsString());
+    return handler.ProcessResponse(member);
   }
 
   DownloadKeysResponseHandler::ProcessedResponse ProcessSuccessfulResponse(
@@ -134,44 +139,52 @@ class DownloadKeysResponseHandlerTest : public testing::Test {
   const DownloadKeysResponseHandler handler_;
 };
 
-// All HttpStatuses except kSuccess should end up in kOtherError, kNetworkError
-// or kMemberNotFound reporting.
+// All non-success HttpStatuses should end up in kOtherError, kNetworkError,
+// kAccessTokenFetchingFailure or kMemberNotFound reporting.
 TEST_F(DownloadKeysResponseHandlerTest, ShouldHandleHttpErrors) {
+  EXPECT_THAT(handler()
+                  .ProcessResponse(base::unexpected(
+                      TrustedVaultRequest::HttpStatus::kNotFound))
+                  .status,
+              Eq(TrustedVaultDownloadKeysStatus::kMemberNotFound));
+  EXPECT_THAT(handler()
+                  .ProcessResponse(base::unexpected(
+                      TrustedVaultRequest::HttpStatus::kBadRequest))
+                  .status,
+              Eq(TrustedVaultDownloadKeysStatus::kOtherError));
+  EXPECT_THAT(handler()
+                  .ProcessResponse(base::unexpected(
+                      TrustedVaultRequest::HttpStatus::kConflict))
+                  .status,
+              Eq(TrustedVaultDownloadKeysStatus::kOtherError));
+  EXPECT_THAT(handler()
+                  .ProcessResponse(base::unexpected(
+                      TrustedVaultRequest::HttpStatus::kNetworkError))
+                  .status,
+              Eq(TrustedVaultDownloadKeysStatus::kNetworkError));
+  EXPECT_THAT(handler()
+                  .ProcessResponse(base::unexpected(
+                      TrustedVaultRequest::HttpStatus::kOtherError))
+                  .status,
+              Eq(TrustedVaultDownloadKeysStatus::kOtherError));
+  EXPECT_THAT(handler()
+                  .ProcessResponse(
+                      base::unexpected(TrustedVaultRequest::HttpStatus::
+                                           kPersistentAccessTokenFetchError))
+                  .status,
+              Eq(TrustedVaultDownloadKeysStatus::kAccessTokenFetchingFailure));
   EXPECT_THAT(
       handler()
-          .ProcessResponse(
-              /*http_status=*/TrustedVaultRequest::HttpStatus::kNotFound,
-              /*response_body=*/std::string())
+          .ProcessResponse(base::unexpected(
+              TrustedVaultRequest::HttpStatus::kTransientAccessTokenFetchError))
           .status,
-      Eq(TrustedVaultDownloadKeysStatus::kMemberNotFound));
-  EXPECT_THAT(
-      handler()
-          .ProcessResponse(
-              /*http_status=*/TrustedVaultRequest::HttpStatus::kBadRequest,
-              /*response_body=*/std::string())
-          .status,
-      Eq(TrustedVaultDownloadKeysStatus::kOtherError));
-  EXPECT_THAT(
-      handler()
-          .ProcessResponse(
-              /*http_status=*/TrustedVaultRequest::HttpStatus::kConflict,
-              /*response_body=*/std::string())
-          .status,
-      Eq(TrustedVaultDownloadKeysStatus::kOtherError));
-  EXPECT_THAT(
-      handler()
-          .ProcessResponse(
-              /*http_status=*/TrustedVaultRequest::HttpStatus::kNetworkError,
-              /*response_body=*/std::string())
-          .status,
-      Eq(TrustedVaultDownloadKeysStatus::kNetworkError));
-  EXPECT_THAT(
-      handler()
-          .ProcessResponse(
-              /*http_status=*/TrustedVaultRequest::HttpStatus::kOtherError,
-              /*response_body=*/std::string())
-          .status,
-      Eq(TrustedVaultDownloadKeysStatus::kOtherError));
+      Eq(TrustedVaultDownloadKeysStatus::kAccessTokenFetchingFailure));
+  EXPECT_THAT(handler()
+                  .ProcessResponse(base::unexpected(
+                      TrustedVaultRequest::HttpStatus::
+                          kPrimaryAccountChangeAccessTokenFetchError))
+                  .status,
+              Eq(TrustedVaultDownloadKeysStatus::kAccessTokenFetchingFailure));
 }
 
 // Simplest legitimate case of key rotation, server side state corresponds to
@@ -276,11 +289,7 @@ TEST_F(DownloadKeysResponseHandlerTest, ShouldHandleUndecryptableKey) {
   member.mutable_memberships(0)->mutable_keys(1)->set_wrapped_key(
       "undecryptable_key");
 
-  EXPECT_THAT(handler()
-                  .ProcessResponse(
-                      /*http_status=*/TrustedVaultRequest::HttpStatus::kSuccess,
-                      /*response_body=*/member.SerializeAsString())
-                  .status,
+  EXPECT_THAT(handler().ProcessResponse(member).status,
               Eq(TrustedVaultDownloadKeysStatus::kMembershipCorrupted));
 }
 
@@ -335,25 +344,11 @@ TEST_F(DownloadKeysResponseHandlerTest, ShouldHandleAbsenceOfNewKeys) {
               ElementsAre(kKnownTrustedVaultKey));
 }
 
-// Tests handling the situation, when response isn't a valid serialized
-// SecurityDomainMemberProto proto.
-TEST_F(DownloadKeysResponseHandlerTest, ShouldHandleCorruptedResponseProto) {
-  EXPECT_THAT(handler()
-                  .ProcessResponse(
-                      /*http_status=*/TrustedVaultRequest::HttpStatus::kSuccess,
-                      /*response_body=*/"corrupted_proto")
-                  .status,
-              Eq(TrustedVaultDownloadKeysStatus::kOtherError));
-}
-
 // Client expects that the sync security domain membership exists, but the
 // response indicates it doesn't by having no memberships.
 TEST_F(DownloadKeysResponseHandlerTest, ShouldHandleAbsenceOfMemberships) {
   EXPECT_THAT(handler()
-                  .ProcessResponse(
-                      /*http_status=*/TrustedVaultRequest::HttpStatus::kSuccess,
-                      /*response_body=*/trusted_vault_pb::SecurityDomainMember()
-                          .SerializeAsString())
+                  .ProcessResponse(trusted_vault_pb::SecurityDomainMember())
                   .status,
               Eq(TrustedVaultDownloadKeysStatus::kMembershipNotFound));
 }
@@ -367,11 +362,7 @@ TEST_F(DownloadKeysResponseHandlerTest, ShouldHandleAbsenceOfSyncMembership) {
       /*trusted_vault_keys_versions=*/{kKnownTrustedVaultKeyVersion + 1},
       /*signing_keys=*/{kKnownTrustedVaultKey}, &member);
 
-  EXPECT_THAT(handler()
-                  .ProcessResponse(
-                      /*http_status=*/TrustedVaultRequest::HttpStatus::kSuccess,
-                      /*response_body=*/member.SerializeAsString())
-                  .status,
+  EXPECT_THAT(handler().ProcessResponse(member).status,
               Eq(TrustedVaultDownloadKeysStatus::kMembershipNotFound));
 }
 
@@ -384,11 +375,7 @@ TEST_F(DownloadKeysResponseHandlerTest, ShouldHandleEmptyMembership) {
       /*trusted_vault_keys_versions=*/{},
       /*signing_keys=*/{}, &member);
 
-  EXPECT_THAT(handler()
-                  .ProcessResponse(
-                      /*http_status=*/TrustedVaultRequest::HttpStatus::kSuccess,
-                      /*response_body=*/member.SerializeAsString())
-                  .status,
+  EXPECT_THAT(handler().ProcessResponse(member).status,
               Eq(TrustedVaultDownloadKeysStatus::kMembershipEmpty));
 }
 
@@ -407,9 +394,7 @@ TEST_F(DownloadKeysResponseHandlerTest, ShouldHandleAllSecurityDomains) {
             {TrustedVaultKeyAndVersion(kKnownTrustedVaultKey,
                                        kKnownTrustedVaultKeyVersion)},
             MakeTestKeyPair())
-            .ProcessResponse(
-                /*http_status=*/TrustedVaultRequest::HttpStatus::kSuccess,
-                /*response_body=*/member.SerializeAsString());
+            .ProcessResponse(member);
 
     EXPECT_THAT(processed_response.status,
                 Eq(TrustedVaultDownloadKeysStatus::kSuccess));
@@ -439,9 +424,7 @@ TEST_F(DownloadKeysResponseHandlerTest, ShouldHandleMultipleSecurityDomains) {
       /*signing_keys=*/{kKnownTrustedVaultKey}, &member);
 
   const DownloadKeysResponseHandler::ProcessedResponse processed_response =
-      handler().ProcessResponse(
-          /*http_status=*/TrustedVaultRequest::HttpStatus::kSuccess,
-          /*response_body=*/member.SerializeAsString());
+      handler().ProcessResponse(member);
 
   EXPECT_THAT(processed_response.status,
               Eq(TrustedVaultDownloadKeysStatus::kSuccess));

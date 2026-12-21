@@ -4,8 +4,12 @@
 
 #include "components/trusted_vault/trusted_vault_connection_impl.h"
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -14,34 +18,36 @@
 
 #include "base/base64url.h"
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/functional/callback_helpers.h"
-#include "base/memory/scoped_refptr.h"
-#include "base/run_loop.h"
+#include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
+#include "base/test/gmock_move_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "base/types/expected.h"
-#include "components/signin/public/identity_manager/access_token_info.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/trusted_vault/proto/vault.pb.h"
 #include "components/trusted_vault/proto_string_bytes_conversion.h"
 #include "components/trusted_vault/securebox.h"
+#include "components/trusted_vault/security_domain_service_client.h"
 #include "components/trusted_vault/standalone_trusted_vault_server_constants.h"
-#include "components/trusted_vault/test/fake_trusted_vault_access_token_fetcher.h"
-#include "components/trusted_vault/trusted_vault_access_token_fetcher.h"
+#include "components/trusted_vault/test/mock_security_domain_service_client.h"
 #include "components/trusted_vault/trusted_vault_connection.h"
 #include "components/trusted_vault/trusted_vault_crypto.h"
 #include "components/trusted_vault/trusted_vault_histograms.h"
+#include "components/trusted_vault/trusted_vault_key_and_version.h"
+#include "components/trusted_vault/trusted_vault_request.h"
 #include "components/trusted_vault/trusted_vault_server_constants.h"
-#include "services/network/public/cpp/url_loader_completion_status.h"
-#include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
-#include "services/network/public/mojom/url_response_head.mojom.h"
-#include "services/network/test/test_url_loader_factory.h"
-#include "services/network/test/test_utils.h"
+#include "google_apis/gaia/core_account_id.h"
+#include "net/base/net_errors.h"
+#include "net/http/http_status_code.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
@@ -51,15 +57,14 @@ namespace trusted_vault {
 namespace {
 
 using testing::_;
+using testing::ByMove;
 using testing::ElementsAreArray;
 using testing::Eq;
 using testing::IsEmpty;
-using testing::IsNull;
-using testing::Ne;
 using testing::NotNull;
+using testing::Return;
 using testing::SizeIs;
 
-const char kAccessToken[] = "access_token";
 const char kEncodedPrivateKey[] =
     "49e052293c29b5a50b0013eec9d030ac2ad70a42fe093be084264647cb04e16f";
 
@@ -212,13 +217,6 @@ trusted_vault_pb::ListSecurityDomainMembersResponse MakeSecurityDomainMembers(
   return response;
 }
 
-signin::AccessTokenInfo MakeAccessTokenInfo(const std::string& access_token) {
-  return signin::AccessTokenInfo(
-      access_token,
-      /*expiration_time_param=*/base::Time::Now() + base::Hours(1),
-      /*id_token=*/std::string());
-}
-
 const trusted_vault_pb::RotatedSharedMemberKey* FindRotatedSharedMemberKey(
     const trusted_vault_pb::RotateSharedKeyRequest& request,
     const SecureBoxPublicKey& public_key) {
@@ -240,14 +238,41 @@ const trusted_vault_pb::RotatedSharedMemberKey* FindRotatedSharedMemberKey(
   return FindRotatedSharedMemberKey(request, key_pair.public_key());
 }
 
-// TODO(crbug.com/40143544): revisit this tests suite and determine what
-// actually should be tested on the Connection level and what should be done on
-// lower levels (DownloadKeysResponseHandler and
-// RegisterAuthenticationFactorRequest).
+struct PendingJoinCall {
+  trusted_vault_pb::JoinSecurityDomainsRequest request;
+  TrustedVaultRequest::RecordFetchStatusCallback record_fetch_status_callback;
+  SecurityDomainServiceClient::JoinSecurityDomainsCallback callback;
+};
+
+struct PendingGetSecurityDomainCall {
+  TrustedVaultRequest::RecordFetchStatusCallback record_fetch_status_callback;
+  SecurityDomainServiceClient::GetSecurityDomainCallback callback;
+};
+
+struct PendingListMembersCall {
+  TrustedVaultRequest::RecordFetchStatusCallback record_fetch_status_callback;
+  SecurityDomainServiceClient::ListSecurityDomainMembersPageCallback
+      page_callback;
+  SecurityDomainServiceClient::ListSecurityDomainMembersCallback
+      completion_callback;
+};
+
+struct PendingRotateSharedKeyCall {
+  trusted_vault_pb::RotateSharedKeyRequest request;
+  TrustedVaultRequest::RecordFetchStatusCallback record_fetch_status_callback;
+  SecurityDomainServiceClient::RotateSharedKeyCallback callback;
+};
+
 class TrustedVaultConnectionImplTest
     : public testing::TestWithParam<SecurityDomainId> {
  public:
-  TrustedVaultConnectionImplTest() = default;
+  TrustedVaultConnectionImplTest() {
+    auto mock_client =
+        std::make_unique<testing::NiceMock<MockSecurityDomainServiceClient>>();
+    mock_security_domain_service_client_ = mock_client.get();
+    connection_ =
+        std::make_unique<TrustedVaultConnectionImpl>(std::move(mock_client));
+  }
   ~TrustedVaultConnectionImplTest() override = default;
 
   SecurityDomainId security_domain() { return GetParam(); }
@@ -256,154 +281,121 @@ class TrustedVaultConnectionImplTest
     return GetSecurityDomainNameForUma(security_domain());
   }
 
-  TrustedVaultConnectionImpl* connection() {
-    if (!connection_) {
-      connection_ = std::make_unique<TrustedVaultConnectionImpl>(
-          kTestURL,
-          base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
-              &test_url_loader_factory_)
-              ->Clone(),
-          std::make_unique<FakeTrustedVaultAccessTokenFetcher>(
-              MakeAccessTokenInfo(kAccessToken)));
-    }
-    return connection_.get();
+  TrustedVaultConnectionImpl* connection() { return connection_.get(); }
+
+  MockSecurityDomainServiceClient& mock_security_domain_service_client() {
+    return *mock_security_domain_service_client_;
   }
 
-  // Allows overloading of FakeTrustedVaultAccessTokenFetcher behavior, doesn't
-  // overwrite connection().
-  std::unique_ptr<TrustedVaultConnectionImpl>
-  CreateConnectionWithAccessTokenError(
-      TrustedVaultAccessTokenFetcher::FetchingError fetching_error) {
-    return std::make_unique<TrustedVaultConnectionImpl>(
-        kTestURL,
-        base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
-            &test_url_loader_factory_)
-            ->Clone(),
-        std::make_unique<FakeTrustedVaultAccessTokenFetcher>(
-            base::unexpected(fetching_error)));
+  void ExpectJoinSecurityDomains(PendingJoinCall* pending_call) {
+    EXPECT_CALL(
+        *mock_security_domain_service_client_,
+        JoinSecurityDomains(
+            Eq(CoreAccountId()), Eq(security_domain()), _,
+            Eq(TrustedVaultConnectionImpl::kMaxJoinSecurityDomainRetryDuration),
+            _, _))
+        .WillOnce(
+            [pending_call](
+                const CoreAccountId&, SecurityDomainId,
+                const trusted_vault_pb::JoinSecurityDomainsRequest& req_proto,
+                base::TimeDelta,
+                TrustedVaultRequest::RecordFetchStatusCallback
+                    fetch_status_callback,
+                SecurityDomainServiceClient::JoinSecurityDomainsCallback
+                    callback) {
+              pending_call->request = req_proto;
+              pending_call->record_fetch_status_callback =
+                  std::move(fetch_status_callback);
+              pending_call->callback = std::move(callback);
+              return std::make_unique<TrustedVaultConnection::Request>();
+            });
   }
 
-  network::TestURLLoaderFactory::PendingRequest* GetPendingHTTPRequest() {
-    // Allow request to reach |test_url_loader_factory_|.
-    base::RunLoop().RunUntilIdle();
-    return test_url_loader_factory_.GetPendingRequest(/*index=*/0);
+  void ExpectGetSecurityDomain(PendingGetSecurityDomainCall* pending_call) {
+    EXPECT_CALL(
+        *mock_security_domain_service_client_,
+        GetSecurityDomain(Eq(CoreAccountId()), Eq(security_domain()), _, _))
+        .WillOnce([pending_call](
+                      const CoreAccountId&, SecurityDomainId,
+                      TrustedVaultRequest::RecordFetchStatusCallback
+                          fetch_status_callback,
+                      SecurityDomainServiceClient::GetSecurityDomainCallback
+                          callback) {
+          pending_call->record_fetch_status_callback =
+              std::move(fetch_status_callback);
+          pending_call->callback = std::move(callback);
+          return std::make_unique<TrustedVaultConnection::Request>();
+        });
   }
 
-  bool RespondToJoinSecurityDomainsRequest(
-      net::HttpStatusCode response_http_code,
-      const std::string& response_content) {
-    // Allow request to reach |test_url_loader_factory_|.
-    base::RunLoop().RunUntilIdle();
-    return test_url_loader_factory_.SimulateResponseForPendingRequest(
-        GetFullJoinSecurityDomainsURLForTesting(kTestURL, security_domain())
-            .spec(),
-        response_content, response_http_code);
-  }
-
-  bool RespondToJoinSecurityDomainsRequestWithNetworkError() {
-    // Allow request to reach |test_url_loader_factory_|.
-    base::RunLoop().RunUntilIdle();
-    return test_url_loader_factory_.SimulateResponseForPendingRequest(
-        GetFullJoinSecurityDomainsURLForTesting(kTestURL, security_domain()),
-        network::URLLoaderCompletionStatus(net::ERR_FAILED),
-        /*response_head=*/network::mojom::URLResponseHead::New(),
-        /*content=*/std::string());
-  }
-
-  bool RespondToGetSecurityDomainMemberRequest(
-      net::HttpStatusCode response_http_code) {
-    // Allow request to reach |test_url_loader_factory_|.
-    base::RunLoop().RunUntilIdle();
-    return test_url_loader_factory_.SimulateResponseForPendingRequest(
-        GetFullGetSecurityDomainMemberURLForTesting(
-            kTestURL, MakeTestKeyPair()->public_key().ExportToBytes())
-            .spec(),
-        /*content=*/std::string(), response_http_code);
-  }
-
-  bool RespondToGetSecurityDomainRequest(net::HttpStatusCode response_http_code,
-                                         const std::string& response_body) {
-    // Allow request to reach |test_url_loader_factory_|.
-    base::RunLoop().RunUntilIdle();
-    return test_url_loader_factory_.SimulateResponseForPendingRequest(
-        GetFullGetSecurityDomainURLForTesting(kTestURL, security_domain())
-            .spec(),
-        response_body, response_http_code);
-  }
-
-  bool RespondToListSecurityDomainMembersRequest(
-      const std::set<SecurityDomainId>& security_domain_filter,
+  void ExpectListSecurityDomainMembers(
+      PendingListMembersCall* pending_call,
       const std::set<trusted_vault_pb::SecurityDomainMember_MemberType>&
-          member_filter,
-      bool force_strong_read,
-      std::optional<std::string_view> next_page_token,
-      net::HttpStatusCode response_http_code,
-      const std::string& response_body) {
-    // Allow request to reach |test_url_loader_factory_|.
-    base::RunLoop().RunUntilIdle();
-
-    GURL request_url = GetFullListSecurityDomainMembersURLForTesting(
-        kTestURL, security_domain_filter, member_filter, next_page_token,
-        force_strong_read);
-
-    return test_url_loader_factory_.SimulateResponseForPendingRequest(
-        request_url.spec(), response_body, response_http_code);
+          expected_filter = {},
+      bool expected_force_strong_read = false,
+      base::TimeDelta expected_max_retry_duration = base::Seconds(0)) {
+    EXPECT_CALL(*mock_security_domain_service_client_,
+                ListSecurityDomainMembers(
+                    Eq(CoreAccountId()), Eq(security_domain()),
+                    Eq(expected_filter), Eq(expected_force_strong_read),
+                    Eq(expected_max_retry_duration), _, _, _))
+        .WillOnce(
+            [pending_call](
+                const CoreAccountId&, SecurityDomainId,
+                std::set<trusted_vault_pb::SecurityDomainMember_MemberType>,
+                bool, base::TimeDelta,
+                TrustedVaultRequest::RecordFetchStatusCallback
+                    fetch_status_callback,
+                SecurityDomainServiceClient::
+                    ListSecurityDomainMembersPageCallback page_callback,
+                SecurityDomainServiceClient::ListSecurityDomainMembersCallback
+                    completion_callback) {
+              pending_call->record_fetch_status_callback =
+                  std::move(fetch_status_callback);
+              pending_call->page_callback = std::move(page_callback);
+              pending_call->completion_callback =
+                  std::move(completion_callback);
+              return std::make_unique<TrustedVaultConnection::Request>();
+            });
   }
 
-  bool RespondToDownloadGaiaPasswordPublicKeyRequest(
-      net::HttpStatusCode response_http_code,
-      const std::string& response_content) {
-    base::RunLoop().RunUntilIdle();
-    return test_url_loader_factory_.SimulateResponseForPendingRequest(
-        GetFullDownloadGaiaPasswordPublicKeyURLForTesting(kTestURL).spec(),
-        response_content, response_http_code);
+  void ExpectListMembersForKeyRotation(PendingListMembersCall* pending_call) {
+    ExpectListSecurityDomainMembers(
+        pending_call, /*expected_filter=*/{},
+        /*expected_force_strong_read=*/true,
+        TrustedVaultConnectionImpl::kMaxKeyRotationRetryDuration);
   }
 
-  bool RespondToDownloadGaiaPasswordPublicKeyRequestWithNetworkError() {
-    base::RunLoop().RunUntilIdle();
-    return test_url_loader_factory_.SimulateResponseForPendingRequest(
-        GetFullDownloadGaiaPasswordPublicKeyURLForTesting(kTestURL),
-        network::URLLoaderCompletionStatus(net::ERR_FAILED),
-        /*response_head=*/network::mojom::URLResponseHead::New(),
-        /*content=*/std::string());
+  void ExpectRotateSharedKey(PendingRotateSharedKeyCall* pending_call) {
+    EXPECT_CALL(
+        *mock_security_domain_service_client_,
+        RotateSharedKey(
+            Eq(CoreAccountId()), Eq(security_domain()), _,
+            Eq(TrustedVaultConnectionImpl::kMaxKeyRotationRetryDuration), _, _))
+        .WillOnce(
+            [pending_call](
+                const CoreAccountId&, SecurityDomainId,
+                const trusted_vault_pb::RotateSharedKeyRequest& req,
+                base::TimeDelta,
+                TrustedVaultRequest::RecordFetchStatusCallback
+                    fetch_status_callback,
+                SecurityDomainServiceClient::RotateSharedKeyCallback callback) {
+              pending_call->request = req;
+              pending_call->record_fetch_status_callback =
+                  std::move(fetch_status_callback);
+              pending_call->callback = std::move(callback);
+              return std::make_unique<TrustedVaultConnection::Request>();
+            });
   }
-
-  bool RespondToRotateSharedKeyRequest(net::HttpStatusCode response_http_code,
-                                       const std::string& response_content) {
-    base::RunLoop().RunUntilIdle();
-    return test_url_loader_factory_.SimulateResponseForPendingRequest(
-        GetFullRotateSharedKeyURLForTesting(kTestURL, security_domain()).spec(),
-        response_content, response_http_code);
-  }
-
-  bool RespondToRotateSharedKeyRequestWithNetworkError() {
-    base::RunLoop().RunUntilIdle();
-    return test_url_loader_factory_.SimulateResponseForPendingRequest(
-        GetFullRotateSharedKeyURLForTesting(kTestURL, security_domain()),
-        network::URLLoaderCompletionStatus(net::ERR_FAILED),
-        /*response_head=*/network::mojom::URLResponseHead::New(),
-        /*content=*/std::string());
-  }
-
-  base::test::SingleThreadTaskEnvironment& task_environment() {
-    return task_environment_;
-  }
-
-  base::HistogramTester& histogram_tester() { return histogram_tester_; }
 
   const std::vector<std::vector<uint8_t>> kTrustedVaultKeys = {{1, 2},
                                                                {1, 2, 3, 4}};
-  const GURL kTestURL = GURL("https://test.com/test/");
 
  private:
-  base::test::SingleThreadTaskEnvironment task_environment_{
-      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
-
-  network::TestURLLoaderFactory test_url_loader_factory_;
-
-  base::HistogramTester histogram_tester_;
-
+  base::test::SingleThreadTaskEnvironment task_environment_;
   std::unique_ptr<TrustedVaultConnectionImpl> connection_;
+  raw_ptr<testing::NiceMock<MockSecurityDomainServiceClient>>
+      mock_security_domain_service_client_ = nullptr;
 };
 
 INSTANTIATE_TEST_SUITE_P(ForSecurityDomain,
@@ -416,36 +408,27 @@ TEST_P(TrustedVaultConnectionImplTest,
   std::unique_ptr<SecureBoxKeyPair> key_pair = MakeTestKeyPair();
   ASSERT_THAT(key_pair, NotNull());
 
+  PendingJoinCall join_call;
+  ExpectJoinSecurityDomains(&join_call);
+
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->RegisterLocalDeviceWithoutKeys(
           /*account_info=*/CoreAccountInfo(), security_domain(),
           key_pair->public_key(),
           TrustedVaultConnection::RegisterAuthenticationFactorCallback());
-  EXPECT_THAT(request, NotNull());
+  ASSERT_THAT(request, NotNull());
 
-  const network::TestURLLoaderFactory::PendingRequest* pending_request =
-      GetPendingHTTPRequest();
-  ASSERT_THAT(pending_request, NotNull());
-  const network::ResourceRequest& resource_request = pending_request->request;
-  EXPECT_THAT(resource_request.method, Eq("POST"));
-  EXPECT_THAT(resource_request.url, Eq(GetFullJoinSecurityDomainsURLForTesting(
-                                        kTestURL, security_domain())));
-
-  trusted_vault_pb::JoinSecurityDomainsRequest deserialized_body;
-  EXPECT_TRUE(deserialized_body.ParseFromString(
-      network::GetUploadData(resource_request)));
-  EXPECT_THAT(deserialized_body.security_domain().name(),
+  EXPECT_THAT(join_call.request.security_domain().name(),
               Eq(GetSecurityDomainPath(security_domain())));
 
   std::string public_key_string;
   AssignBytesToProtoString(key_pair->public_key().ExportToBytes(),
                            &public_key_string);
-
   std::string encoded_public_key = base::Base64UrlEncode(
       public_key_string, base::Base64UrlEncodePolicy::OMIT_PADDING);
 
   const trusted_vault_pb::SecurityDomainMember& member =
-      deserialized_body.security_domain_member();
+      join_call.request.security_domain_member();
   EXPECT_THAT(member.name(),
               Eq(kSecurityDomainMemberNamePrefix + encoded_public_key));
   EXPECT_THAT(member.public_key(), Eq(public_key_string));
@@ -454,9 +437,9 @@ TEST_P(TrustedVaultConnectionImplTest,
       Eq(trusted_vault_pb::SecurityDomainMember::MEMBER_TYPE_PHYSICAL_DEVICE));
 
   // Constant key with |epoch| set to kUnknownConstantKeyVersion must be sent.
-  ASSERT_THAT(deserialized_body.shared_member_key(), SizeIs(1));
+  ASSERT_THAT(join_call.request.shared_member_key(), SizeIs(1));
   const trusted_vault_pb::SharedMemberKey& shared_key =
-      deserialized_body.shared_member_key(0);
+      join_call.request.shared_member_key(0);
   EXPECT_THAT(shared_key.epoch(), Eq(0));
 
   EXPECT_THAT(DecryptTrustedVaultWrappedKey(
@@ -470,11 +453,12 @@ TEST_P(TrustedVaultConnectionImplTest,
 
 TEST_P(TrustedVaultConnectionImplTest,
        ShouldSendJoinSecurityDomainsRequestWithKeys) {
-  const std::vector<std::vector<uint8_t>> kTrustedVaultKeys = {{1, 2},
-                                                               {1, 2, 3, 4}};
   const int kLastKeyVersion = 1234;
   std::unique_ptr<SecureBoxKeyPair> key_pair = MakeTestKeyPair();
   ASSERT_THAT(key_pair, NotNull());
+
+  PendingJoinCall join_call;
+  ExpectJoinSecurityDomains(&join_call);
 
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->RegisterAuthenticationFactor(
@@ -484,29 +468,17 @@ TEST_P(TrustedVaultConnectionImplTest,
           TrustedVaultConnection::RegisterAuthenticationFactorCallback());
   EXPECT_THAT(request, NotNull());
 
-  const network::TestURLLoaderFactory::PendingRequest* pending_request =
-      GetPendingHTTPRequest();
-  ASSERT_THAT(pending_request, NotNull());
-  const network::ResourceRequest& resource_request = pending_request->request;
-  EXPECT_THAT(resource_request.method, Eq("POST"));
-  EXPECT_THAT(resource_request.url, Eq(GetFullJoinSecurityDomainsURLForTesting(
-                                        kTestURL, security_domain())));
-
-  trusted_vault_pb::JoinSecurityDomainsRequest deserialized_body;
-  EXPECT_TRUE(deserialized_body.ParseFromString(
-      network::GetUploadData(resource_request)));
-  EXPECT_THAT(deserialized_body.security_domain().name(),
+  EXPECT_THAT(join_call.request.security_domain().name(),
               Eq(GetSecurityDomainPath(security_domain())));
 
   std::string public_key_string;
   AssignBytesToProtoString(key_pair->public_key().ExportToBytes(),
                            &public_key_string);
-
   std::string encoded_public_key = base::Base64UrlEncode(
       public_key_string, base::Base64UrlEncodePolicy::OMIT_PADDING);
 
   const trusted_vault_pb::SecurityDomainMember& member =
-      deserialized_body.security_domain_member();
+      join_call.request.security_domain_member();
   EXPECT_THAT(member.name(),
               Eq(kSecurityDomainMemberNamePrefix + encoded_public_key));
   EXPECT_THAT(member.public_key(), Eq(public_key_string));
@@ -514,12 +486,11 @@ TEST_P(TrustedVaultConnectionImplTest,
       member.member_type(),
       Eq(trusted_vault_pb::SecurityDomainMember::MEMBER_TYPE_PHYSICAL_DEVICE));
 
-  ASSERT_THAT(deserialized_body.shared_member_key(),
+  ASSERT_THAT(join_call.request.shared_member_key(),
               SizeIs(kTrustedVaultKeys.size()));
   const trusted_vault_pb::SharedMemberKey& shared_key_1 =
-      deserialized_body.shared_member_key(0);
+      join_call.request.shared_member_key(0);
   EXPECT_THAT(shared_key_1.epoch(), Eq(kLastKeyVersion - 1));
-
   EXPECT_THAT(DecryptTrustedVaultWrappedKey(key_pair->private_key(),
                                             /*wrapped_key=*/ProtoStringToBytes(
                                                 shared_key_1.wrapped_key())),
@@ -529,9 +500,8 @@ TEST_P(TrustedVaultConnectionImplTest,
                         ProtoStringToBytes(shared_key_1.member_proof())));
 
   const trusted_vault_pb::SharedMemberKey& shared_key_2 =
-      deserialized_body.shared_member_key(1);
+      join_call.request.shared_member_key(1);
   EXPECT_THAT(shared_key_2.epoch(), Eq(kLastKeyVersion));
-
   EXPECT_THAT(DecryptTrustedVaultWrappedKey(key_pair->private_key(),
                                             /*wrapped_key=*/ProtoStringToBytes(
                                                 shared_key_2.wrapped_key())),
@@ -547,26 +517,21 @@ TEST_P(TrustedVaultConnectionImplTest,
   const std::vector<uint8_t> kWrappedKey{1, 2, 3};
   const std::vector<uint8_t> kProof{4, 5, 6};
   std::unique_ptr<SecureBoxKeyPair> key_pair = MakeTestKeyPair();
+
+  PendingJoinCall join_call;
+  ExpectJoinSecurityDomains(&join_call);
+
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->RegisterAuthenticationFactor(
           /*account_info=*/CoreAccountInfo(), security_domain(),
           MemberKeys(kVersion, kWrappedKey, kProof), key_pair->public_key(),
           LocalPhysicalDevice(),
           TrustedVaultConnection::RegisterAuthenticationFactorCallback());
+  EXPECT_THAT(request, NotNull());
 
-  const network::TestURLLoaderFactory::PendingRequest* pending_request =
-      GetPendingHTTPRequest();
-  const network::ResourceRequest& resource_request = pending_request->request;
-  EXPECT_THAT(resource_request.method, Eq("POST"));
-  EXPECT_THAT(resource_request.url, Eq(GetFullJoinSecurityDomainsURLForTesting(
-                                        kTestURL, security_domain())));
-
-  trusted_vault_pb::JoinSecurityDomainsRequest deserialized_body;
-  EXPECT_TRUE(deserialized_body.ParseFromString(
-      network::GetUploadData(resource_request)));
-  ASSERT_THAT(deserialized_body.shared_member_key(), SizeIs(1));
+  ASSERT_THAT(join_call.request.shared_member_key(), SizeIs(1));
   const trusted_vault_pb::SharedMemberKey& shared_key_1 =
-      deserialized_body.shared_member_key(0);
+      join_call.request.shared_member_key(0);
   EXPECT_THAT(shared_key_1.epoch(), Eq(kVersion));
   EXPECT_THAT(shared_key_1.wrapped_key(),
               Eq(std::string(kWrappedKey.begin(), kWrappedKey.end())));
@@ -580,6 +545,9 @@ TEST_P(TrustedVaultConnectionImplTest,
   std::unique_ptr<SecureBoxKeyPair> key_pair = MakeTestKeyPair();
   ASSERT_THAT(key_pair, NotNull());
 
+  PendingJoinCall join_call;
+  ExpectJoinSecurityDomains(&join_call);
+
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->RegisterAuthenticationFactor(
           /*account_info=*/CoreAccountInfo(), security_domain(),
@@ -588,22 +556,11 @@ TEST_P(TrustedVaultConnectionImplTest,
           key_pair->public_key(),
           UnspecifiedAuthenticationFactorType(kTypeHint),
           TrustedVaultConnection::RegisterAuthenticationFactorCallback());
-  EXPECT_THAT(request, NotNull());
+  ASSERT_THAT(request, NotNull());
 
-  const network::TestURLLoaderFactory::PendingRequest* pending_request =
-      GetPendingHTTPRequest();
-  ASSERT_THAT(pending_request, NotNull());
-  const network::ResourceRequest& resource_request = pending_request->request;
-  EXPECT_THAT(resource_request.method, Eq("POST"));
-  EXPECT_THAT(resource_request.url, Eq(GetFullJoinSecurityDomainsURLForTesting(
-                                        kTestURL, security_domain())));
-
-  trusted_vault_pb::JoinSecurityDomainsRequest deserialized_body;
-  ASSERT_TRUE(deserialized_body.ParseFromString(
-      network::GetUploadData(resource_request)));
-  EXPECT_THAT(deserialized_body.member_type_hint(), Eq(kTypeHint));
+  EXPECT_THAT(join_call.request.member_type_hint(), Eq(kTypeHint));
   EXPECT_THAT(
-      deserialized_body.security_domain_member().member_type(),
+      join_call.request.security_domain_member().member_type(),
       Eq(trusted_vault_pb::SecurityDomainMember::MEMBER_TYPE_UNSPECIFIED));
 }
 
@@ -613,6 +570,9 @@ TEST_P(TrustedVaultConnectionImplTest,
   const std::string metadata = "metadata";
   std::unique_ptr<SecureBoxKeyPair> key_pair = MakeTestKeyPair();
   ASSERT_THAT(key_pair, NotNull());
+
+  PendingJoinCall join_call;
+  ExpectJoinSecurityDomains(&join_call);
 
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->RegisterAuthenticationFactor(
@@ -624,25 +584,14 @@ TEST_P(TrustedVaultConnectionImplTest,
                          UsableRecoveryPinMetadata(metadata,
                                                    /*expiry=*/base::Time())),
           TrustedVaultConnection::RegisterAuthenticationFactorCallback());
-  EXPECT_THAT(request, NotNull());
+  ASSERT_THAT(request, NotNull());
 
-  const network::TestURLLoaderFactory::PendingRequest* pending_request =
-      GetPendingHTTPRequest();
-  ASSERT_THAT(pending_request, NotNull());
-  const network::ResourceRequest& resource_request = pending_request->request;
-  EXPECT_THAT(resource_request.method, Eq("POST"));
-  EXPECT_THAT(resource_request.url, Eq(GetFullJoinSecurityDomainsURLForTesting(
-                                        kTestURL, security_domain())));
-
-  trusted_vault_pb::JoinSecurityDomainsRequest deserialized_body;
-  ASSERT_TRUE(deserialized_body.ParseFromString(
-      network::GetUploadData(resource_request)));
-  EXPECT_THAT(deserialized_body.current_public_key_to_replace(),
+  EXPECT_THAT(join_call.request.current_public_key_to_replace(),
               Eq(old_public_key));
-  EXPECT_THAT(deserialized_body.security_domain_member().member_type(),
+  EXPECT_THAT(join_call.request.security_domain_member().member_type(),
               Eq(trusted_vault_pb::SecurityDomainMember::
                      MEMBER_TYPE_GOOGLE_PASSWORD_MANAGER_PIN));
-  EXPECT_THAT(deserialized_body.security_domain_member()
+  EXPECT_THAT(join_call.request.security_domain_member()
                   .member_metadata()
                   .google_password_manager_pin_metadata()
                   .encrypted_pin_hash(),
@@ -654,6 +603,9 @@ TEST_P(TrustedVaultConnectionImplTest,
   std::unique_ptr<SecureBoxKeyPair> key_pair = MakeTestKeyPair();
   ASSERT_THAT(key_pair, NotNull());
 
+  PendingJoinCall join_call;
+  ExpectJoinSecurityDomains(&join_call);
+
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->RegisterAuthenticationFactor(
           /*account_info=*/CoreAccountInfo(), security_domain(),
@@ -661,20 +613,9 @@ TEST_P(TrustedVaultConnectionImplTest,
                                           /*last_key_version=*/1234),
           key_pair->public_key(), LockScreenKnowledgeFactor(),
           TrustedVaultConnection::RegisterAuthenticationFactorCallback());
-  EXPECT_THAT(request, NotNull());
+  ASSERT_THAT(request, NotNull());
 
-  const network::TestURLLoaderFactory::PendingRequest* pending_request =
-      GetPendingHTTPRequest();
-  ASSERT_THAT(pending_request, NotNull());
-  const network::ResourceRequest& resource_request = pending_request->request;
-  EXPECT_THAT(resource_request.method, Eq("POST"));
-  EXPECT_THAT(resource_request.url, Eq(GetFullJoinSecurityDomainsURLForTesting(
-                                        kTestURL, security_domain())));
-
-  trusted_vault_pb::JoinSecurityDomainsRequest deserialized_body;
-  ASSERT_TRUE(deserialized_body.ParseFromString(
-      network::GetUploadData(resource_request)));
-  EXPECT_THAT(deserialized_body.security_domain_member().member_type(),
+  EXPECT_THAT(join_call.request.security_domain_member().member_type(),
               Eq(trusted_vault_pb::SecurityDomainMember::
                      MEMBER_TYPE_LOCKSCREEN_KNOWLEDGE_FACTOR));
 }
@@ -684,6 +625,9 @@ TEST_P(TrustedVaultConnectionImplTest,
   std::unique_ptr<SecureBoxKeyPair> key_pair = MakeTestKeyPair();
   ASSERT_THAT(key_pair, NotNull());
 
+  PendingJoinCall join_call;
+  ExpectJoinSecurityDomains(&join_call);
+
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->RegisterAuthenticationFactor(
           /*account_info=*/CoreAccountInfo(), security_domain(),
@@ -691,21 +635,10 @@ TEST_P(TrustedVaultConnectionImplTest,
                                           /*last_key_version=*/1234),
           key_pair->public_key(), GaiaPassword(),
           TrustedVaultConnection::RegisterAuthenticationFactorCallback());
-  EXPECT_THAT(request, NotNull());
+  ASSERT_THAT(request, NotNull());
 
-  const network::TestURLLoaderFactory::PendingRequest* pending_request =
-      GetPendingHTTPRequest();
-  ASSERT_THAT(pending_request, NotNull());
-  const network::ResourceRequest& resource_request = pending_request->request;
-  EXPECT_THAT(resource_request.method, Eq("POST"));
-  EXPECT_THAT(resource_request.url, Eq(GetFullJoinSecurityDomainsURLForTesting(
-                                        kTestURL, security_domain())));
-
-  trusted_vault_pb::JoinSecurityDomainsRequest deserialized_body;
-  ASSERT_TRUE(deserialized_body.ParseFromString(
-      network::GetUploadData(resource_request)));
   EXPECT_THAT(
-      deserialized_body.security_domain_member().member_type(),
+      join_call.request.security_domain_member().member_type(),
       Eq(trusted_vault_pb::SecurityDomainMember::MEMBER_TYPE_GAIA_PASSWORD));
 }
 
@@ -714,10 +647,13 @@ TEST_P(TrustedVaultConnectionImplTest,
   std::unique_ptr<SecureBoxKeyPair> key_pair = MakeTestKeyPair();
   ASSERT_THAT(key_pair, NotNull());
 
+  base::HistogramTester histogram_tester;
+  PendingJoinCall join_call;
+  ExpectJoinSecurityDomains(&join_call);
+
   base::MockCallback<
       TrustedVaultConnection::RegisterAuthenticationFactorCallback>
       callback;
-
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->RegisterAuthenticationFactor(
           /*account_info=*/CoreAccountInfo(), security_domain(),
@@ -726,26 +662,28 @@ TEST_P(TrustedVaultConnectionImplTest,
           key_pair->public_key(), LocalPhysicalDevice(), callback.Get());
   ASSERT_THAT(request, NotNull());
 
+  join_call.record_fetch_status_callback.Run(net::HTTP_OK, net::OK);
   EXPECT_CALL(callback, Run(Eq(TrustedVaultRegistrationStatus::kSuccess),
                             /*key_version=*/Eq(2)));
-  EXPECT_TRUE(RespondToJoinSecurityDomainsRequest(
-      net::HTTP_OK, MakeJoinSecurityDomainsResponse(security_domain(),
-                                                    /*current_epoch=*/2)
-                        .SerializeAsString()));
+  std::move(join_call.callback)
+      .Run(SecurityDomainServiceClient::JoinSecurityDomainsResult{
+          MakeJoinSecurityDomainsResponse(security_domain(),
+                                          /*current_epoch=*/2),
+          /*already_exists=*/false});
 
-  histogram_tester().ExpectUniqueSample(
+  histogram_tester.ExpectUniqueSample(
       "TrustedVault.SecurityDomainServiceURLFetchResponse",
-      /*sample=*/200,
+      /*sample=*/net::HTTP_OK,
       /*expected_bucket_count=*/1);
-  histogram_tester().ExpectUniqueSample(
+  histogram_tester.ExpectUniqueSample(
       "TrustedVault.SecurityDomainServiceURLFetchResponse.RegisterDevice",
-      /*sample=*/200,
+      /*sample=*/net::HTTP_OK,
       /*expected_bucket_count=*/1);
-  histogram_tester().ExpectUniqueSample(
+  histogram_tester.ExpectUniqueSample(
       base::StrCat(
           {"TrustedVault.SecurityDomainServiceURLFetchResponse.RegisterDevice.",
            security_domain_name_uma()}),
-      /*sample=*/200,
+      /*sample=*/net::HTTP_OK,
       /*expected_bucket_count=*/1);
 }
 
@@ -754,10 +692,12 @@ TEST_P(TrustedVaultConnectionImplTest,
   std::unique_ptr<SecureBoxKeyPair> key_pair = MakeTestKeyPair();
   ASSERT_THAT(key_pair, NotNull());
 
+  PendingJoinCall join_call;
+  ExpectJoinSecurityDomains(&join_call);
+
   base::MockCallback<
       TrustedVaultConnection::RegisterAuthenticationFactorCallback>
       callback;
-
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->RegisterLocalDeviceWithoutKeys(
           /*account_info=*/CoreAccountInfo(), security_domain(),
@@ -767,11 +707,12 @@ TEST_P(TrustedVaultConnectionImplTest,
   const int kServerConstantKeyVersion = 100;
   EXPECT_CALL(callback, Run(Eq(TrustedVaultRegistrationStatus::kSuccess),
                             Eq(kServerConstantKeyVersion)));
-  EXPECT_TRUE(RespondToJoinSecurityDomainsRequest(
-      net::HTTP_OK, MakeJoinSecurityDomainsResponse(
-                        security_domain(),
-                        /*current_epoch=*/kServerConstantKeyVersion)
-                        .SerializeAsString()));
+  std::move(join_call.callback)
+      .Run(SecurityDomainServiceClient::JoinSecurityDomainsResult{
+          MakeJoinSecurityDomainsResponse(
+              security_domain(),
+              /*current_epoch=*/kServerConstantKeyVersion),
+          /*already_exists=*/false});
 }
 
 TEST_P(TrustedVaultConnectionImplTest,
@@ -779,10 +720,12 @@ TEST_P(TrustedVaultConnectionImplTest,
   std::unique_ptr<SecureBoxKeyPair> key_pair = MakeTestKeyPair();
   ASSERT_THAT(key_pair, NotNull());
 
+  PendingJoinCall join_call;
+  ExpectJoinSecurityDomains(&join_call);
+
   base::MockCallback<
       TrustedVaultConnection::RegisterAuthenticationFactorCallback>
       callback;
-
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->RegisterLocalDeviceWithoutKeys(
           /*account_info=*/CoreAccountInfo(), security_domain(),
@@ -793,20 +736,12 @@ TEST_P(TrustedVaultConnectionImplTest,
   EXPECT_CALL(callback,
               Run(Eq(TrustedVaultRegistrationStatus::kAlreadyRegistered),
                   Eq(kServerConstantKeyVersion)));
-
-  trusted_vault_pb::JoinSecurityDomainsErrorDetail error_detail;
-  *error_detail.mutable_already_exists_response() =
-      MakeJoinSecurityDomainsResponse(
-          security_domain(),
-          /*current_epoch=*/kServerConstantKeyVersion);
-
-  trusted_vault_pb::RPCStatus response;
-  trusted_vault_pb::Proto3Any* status_detail = response.add_details();
-  status_detail->set_type_url(kJoinSecurityDomainsErrorDetailTypeURL);
-  status_detail->set_value(error_detail.SerializeAsString());
-
-  EXPECT_TRUE(RespondToJoinSecurityDomainsRequest(
-      net::HTTP_CONFLICT, response.SerializeAsString()));
+  std::move(join_call.callback)
+      .Run(SecurityDomainServiceClient::JoinSecurityDomainsResult{
+          MakeJoinSecurityDomainsResponse(
+              security_domain(),
+              /*current_epoch=*/kServerConstantKeyVersion),
+          /*already_exists=*/true});
 }
 
 TEST_P(TrustedVaultConnectionImplTest,
@@ -814,10 +749,12 @@ TEST_P(TrustedVaultConnectionImplTest,
   std::unique_ptr<SecureBoxKeyPair> key_pair = MakeTestKeyPair();
   ASSERT_THAT(key_pair, NotNull());
 
+  PendingJoinCall join_call;
+  ExpectJoinSecurityDomains(&join_call);
+
   base::MockCallback<
       TrustedVaultConnection::RegisterAuthenticationFactorCallback>
       callback;
-
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->RegisterAuthenticationFactor(
           /*account_info=*/CoreAccountInfo(), security_domain(),
@@ -828,196 +765,75 @@ TEST_P(TrustedVaultConnectionImplTest,
 
   EXPECT_CALL(callback,
               Run(Eq(TrustedVaultRegistrationStatus::kOtherError), Eq(0)));
-  EXPECT_TRUE(
-      RespondToJoinSecurityDomainsRequest(net::HTTP_OK,
-                                          /*response_content=*/std::string()));
+  std::move(join_call.callback)
+      .Run(SecurityDomainServiceClient::JoinSecurityDomainsResult{
+          trusted_vault_pb::JoinSecurityDomainsResponse(),
+          /*already_exists=*/false});
 }
 
 TEST_P(TrustedVaultConnectionImplTest,
-       ShouldHandleJoinSecurityDomainsRequestWithCorruptedResponse) {
+       ShouldHandleJoinSecurityDomainsRequestErrors) {
   std::unique_ptr<SecureBoxKeyPair> key_pair = MakeTestKeyPair();
   ASSERT_THAT(key_pair, NotNull());
 
-  base::MockCallback<
-      TrustedVaultConnection::RegisterAuthenticationFactorCallback>
-      callback;
+  struct ErrorCase {
+    TrustedVaultRequest::HttpStatus http_status;
+    TrustedVaultRegistrationStatus expected_status;
+  };
+  constexpr ErrorCase kErrorCases[] = {
+      {TrustedVaultRequest::HttpStatus::kOtherError,
+       TrustedVaultRegistrationStatus::kOtherError},
+      {TrustedVaultRequest::HttpStatus::kConflict,
+       TrustedVaultRegistrationStatus::kOtherError},
+      {TrustedVaultRequest::HttpStatus::kNetworkError,
+       TrustedVaultRegistrationStatus::kNetworkError},
+      {TrustedVaultRequest::HttpStatus::kNotFound,
+       TrustedVaultRegistrationStatus::kLocalDataObsolete},
+      {TrustedVaultRequest::HttpStatus::kBadRequest,
+       TrustedVaultRegistrationStatus::kLocalDataObsolete},
+      {TrustedVaultRequest::HttpStatus::kPersistentAccessTokenFetchError,
+       TrustedVaultRegistrationStatus::kPersistentAccessTokenFetchError},
+      {TrustedVaultRequest::HttpStatus::kTransientAccessTokenFetchError,
+       TrustedVaultRegistrationStatus::kTransientAccessTokenFetchError},
+      {TrustedVaultRequest::HttpStatus::
+           kPrimaryAccountChangeAccessTokenFetchError,
+       TrustedVaultRegistrationStatus::
+           kPrimaryAccountChangeAccessTokenFetchError},
+  };
 
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->RegisterAuthenticationFactor(
-          /*account_info=*/CoreAccountInfo(), security_domain(),
-          GetTrustedVaultKeysWithVersions(kTrustedVaultKeys,
-                                          /*last_key_version=*/2),
-          key_pair->public_key(), LocalPhysicalDevice(), callback.Get());
-  ASSERT_THAT(request, NotNull());
+  for (const ErrorCase& error_case : kErrorCases) {
+    SCOPED_TRACE(testing::Message()
+                 << "http_status=" << static_cast<int>(error_case.http_status));
+    PendingJoinCall join_call;
+    ExpectJoinSecurityDomains(&join_call);
 
-  EXPECT_CALL(callback,
-              Run(Eq(TrustedVaultRegistrationStatus::kOtherError), Eq(0)));
-  EXPECT_TRUE(RespondToJoinSecurityDomainsRequest(
-      net::HTTP_OK,
-      /*response_content=*/"corrupted_proto"));
-}
+    base::MockCallback<
+        TrustedVaultConnection::RegisterAuthenticationFactorCallback>
+        callback;
+    std::unique_ptr<TrustedVaultConnection::Request> request =
+        connection()->RegisterAuthenticationFactor(
+            /*account_info=*/CoreAccountInfo(), security_domain(),
+            GetTrustedVaultKeysWithVersions(kTrustedVaultKeys,
+                                            /*last_key_version=*/2),
+            key_pair->public_key(), LocalPhysicalDevice(), callback.Get());
+    ASSERT_THAT(request, NotNull());
 
-TEST_P(TrustedVaultConnectionImplTest,
-       ShouldHandleFailedJoinSecurityDomainsRequestWithHttpError) {
-  std::unique_ptr<SecureBoxKeyPair> key_pair = MakeTestKeyPair();
-  ASSERT_THAT(key_pair, NotNull());
-
-  base::MockCallback<
-      TrustedVaultConnection::RegisterAuthenticationFactorCallback>
-      callback;
-
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->RegisterAuthenticationFactor(
-          /*account_info=*/CoreAccountInfo(), security_domain(),
-          GetTrustedVaultKeysWithVersions(kTrustedVaultKeys,
-                                          /*last_key_version=*/2),
-          key_pair->public_key(), LocalPhysicalDevice(), callback.Get());
-  ASSERT_THAT(request, NotNull());
-
-  EXPECT_CALL(callback,
-              Run(Eq(TrustedVaultRegistrationStatus::kOtherError), Eq(0)));
-  EXPECT_TRUE(
-      RespondToJoinSecurityDomainsRequest(net::HTTP_INTERNAL_SERVER_ERROR,
-                                          /*response_content=*/std::string()));
-}
-
-TEST_P(TrustedVaultConnectionImplTest,
-       ShouldHandleFailedJoinSecurityDomainsRequestWithNetworkError) {
-  std::unique_ptr<SecureBoxKeyPair> key_pair = MakeTestKeyPair();
-  ASSERT_THAT(key_pair, NotNull());
-
-  base::MockCallback<
-      TrustedVaultConnection::RegisterAuthenticationFactorCallback>
-      callback;
-
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->RegisterAuthenticationFactor(
-          /*account_info=*/CoreAccountInfo(), security_domain(),
-          GetTrustedVaultKeysWithVersions(kTrustedVaultKeys,
-                                          /*last_key_version=*/2),
-          key_pair->public_key(), LocalPhysicalDevice(), callback.Get());
-  ASSERT_THAT(request, NotNull());
-
-  // Advance time to bypass retry logic.
-  task_environment().FastForwardBy(
-      TrustedVaultConnectionImpl::kMaxJoinSecurityDomainRetryDuration);
-  EXPECT_CALL(callback,
-              Run(Eq(TrustedVaultRegistrationStatus::kNetworkError), Eq(0)));
-  EXPECT_TRUE(RespondToJoinSecurityDomainsRequestWithNetworkError());
-}
-
-TEST_P(TrustedVaultConnectionImplTest,
-       ShouldHandleFailedJoinSecurityDomainsRequestWithNotFoundStatus) {
-  std::unique_ptr<SecureBoxKeyPair> key_pair = MakeTestKeyPair();
-  ASSERT_THAT(key_pair, NotNull());
-
-  base::MockCallback<
-      TrustedVaultConnection::RegisterAuthenticationFactorCallback>
-      callback;
-
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->RegisterAuthenticationFactor(
-          /*account_info=*/CoreAccountInfo(), security_domain(),
-          GetTrustedVaultKeysWithVersions(kTrustedVaultKeys,
-                                          /*last_key_version=*/2),
-          key_pair->public_key(), LocalPhysicalDevice(), callback.Get());
-  ASSERT_THAT(request, NotNull());
-
-  // In particular, HTTP_NOT_FOUND indicates that security domain was removed.
-  EXPECT_CALL(
-      callback,
-      Run(Eq(TrustedVaultRegistrationStatus::kLocalDataObsolete), Eq(0)));
-  EXPECT_TRUE(
-      RespondToJoinSecurityDomainsRequest(net::HTTP_NOT_FOUND,
-                                          /*response_content=*/std::string()));
-}
-
-TEST_P(TrustedVaultConnectionImplTest,
-       ShouldHandleFailedJoinSecurityDomainsRequestWithBadRequestStatus) {
-  std::unique_ptr<SecureBoxKeyPair> key_pair = MakeTestKeyPair();
-  ASSERT_THAT(key_pair, NotNull());
-
-  base::MockCallback<
-      TrustedVaultConnection::RegisterAuthenticationFactorCallback>
-      callback;
-
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->RegisterAuthenticationFactor(
-          /*account_info=*/CoreAccountInfo(), security_domain(),
-          GetTrustedVaultKeysWithVersions(kTrustedVaultKeys,
-                                          /*last_key_version=*/2),
-          key_pair->public_key(), LocalPhysicalDevice(), callback.Get());
-  ASSERT_THAT(request, NotNull());
-
-  // In particular, HTTP_BAD_REQUEST indicates that
-  // |last_trusted_vault_key_and_version| is not actually the last on the server
-  // side.
-  EXPECT_CALL(
-      callback,
-      Run(Eq(TrustedVaultRegistrationStatus::kLocalDataObsolete), Eq(0)));
-  EXPECT_TRUE(
-      RespondToJoinSecurityDomainsRequest(net::HTTP_BAD_REQUEST,
-                                          /*response_content=*/std::string()));
-}
-
-TEST_P(
-    TrustedVaultConnectionImplTest,
-    ShouldHandleAccessTokenFetchingFailureWhenRegisteringAuthenticationFactor) {
-  std::unique_ptr<TrustedVaultConnectionImpl> connection =
-      CreateConnectionWithAccessTokenError(
-          TrustedVaultAccessTokenFetcher::FetchingError::kPersistentAuthError);
-
-  std::unique_ptr<SecureBoxKeyPair> key_pair = MakeTestKeyPair();
-  ASSERT_THAT(key_pair, NotNull());
-
-  base::MockCallback<
-      TrustedVaultConnection::RegisterAuthenticationFactorCallback>
-      callback;
-
-  // |callback| is called immediately after RegisterAuthenticationFactor(),
-  // because there is no access token.
-  EXPECT_CALL(
-      callback,
-      Run(Eq(TrustedVaultRegistrationStatus::kPersistentAccessTokenFetchError),
-          Eq(0)));
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection->RegisterAuthenticationFactor(
-          /*account_info=*/CoreAccountInfo(), security_domain(),
-          GetTrustedVaultKeysWithVersions(kTrustedVaultKeys,
-                                          /*last_key_version=*/2),
-          key_pair->public_key(), LocalPhysicalDevice(), callback.Get());
-  ASSERT_THAT(request, NotNull());
-
-  // No requests should be sent to the network.
-  EXPECT_THAT(GetPendingHTTPRequest(), IsNull());
-}
-
-TEST_P(TrustedVaultConnectionImplTest, ShouldCancelJoinSecurityDomainsRequest) {
-  std::unique_ptr<SecureBoxKeyPair> key_pair = MakeTestKeyPair();
-  ASSERT_THAT(key_pair, NotNull());
-
-  base::MockCallback<
-      TrustedVaultConnection::RegisterAuthenticationFactorCallback>
-      callback;
-
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->RegisterAuthenticationFactor(
-          /*account_info=*/CoreAccountInfo(), security_domain(),
-          GetTrustedVaultKeysWithVersions(kTrustedVaultKeys,
-                                          /*last_key_version=*/2),
-          key_pair->public_key(), LocalPhysicalDevice(), callback.Get());
-  ASSERT_THAT(request, NotNull());
-
-  EXPECT_CALL(callback, Run).Times(0);
-  request.reset();
-  // Returned value isn't checked here, because the request can be cancelled
-  // before reaching TestURLLoaderFactory.
-  RespondToJoinSecurityDomainsRequest(net::HTTP_OK,
-                                      /*response_content=*/std::string());
+    EXPECT_CALL(callback, Run(Eq(error_case.expected_status), Eq(0)));
+    std::move(join_call.callback).Run(base::unexpected(error_case.http_status));
+  }
 }
 
 TEST_P(TrustedVaultConnectionImplTest,
        ShouldSendGetSecurityDomainMemberRequest) {
+  EXPECT_CALL(
+      mock_security_domain_service_client(),
+      GetSecurityDomainMember(
+          Eq(CoreAccountId()),
+          ElementsAreArray(MakeTestKeyPair()->public_key().ExportToBytes()), _,
+          _))
+      .WillOnce(
+          Return(ByMove(std::make_unique<TrustedVaultConnection::Request>())));
+
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->DownloadNewKeys(
           /*account_info=*/CoreAccountInfo(), security_domain(),
@@ -1025,26 +841,18 @@ TEST_P(TrustedVaultConnectionImplTest,
                                      /*version=*/1)},
           /*device_key_pair=*/MakeTestKeyPair(), base::DoNothing());
   EXPECT_THAT(request, NotNull());
-
-  network::TestURLLoaderFactory::PendingRequest* pending_http_request =
-      GetPendingHTTPRequest();
-  ASSERT_THAT(pending_http_request, NotNull());
-
-  const network::ResourceRequest& resource_request =
-      pending_http_request->request;
-  EXPECT_THAT(resource_request.method, Eq("GET"));
-  EXPECT_THAT(resource_request.url,
-              Eq(GetFullGetSecurityDomainMemberURLForTesting(
-                  kTestURL, MakeTestKeyPair()->public_key().ExportToBytes())));
 }
 
-// TODO(crbug.com/40143544): add coverage for at least one successful case
-// (need to share some helper functions with
-// download_keys_response_handler_unittest.cc).
+// TODO(crbug.com/40143544): Add coverage for at least one successful case.
 TEST_P(TrustedVaultConnectionImplTest,
        ShouldHandleFailedGetSecurityDomainMemberRequest) {
-  base::MockCallback<TrustedVaultConnection::DownloadNewKeysCallback> callback;
+  SecurityDomainServiceClient::GetSecurityDomainMemberCallback client_callback;
+  EXPECT_CALL(mock_security_domain_service_client(), GetSecurityDomainMember)
+      .WillOnce(MoveArgAndReturn<3>(
+          &client_callback,
+          std::make_unique<TrustedVaultConnection::Request>()));
 
+  base::MockCallback<TrustedVaultConnection::DownloadNewKeysCallback> callback;
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->DownloadNewKeys(
           /*account_info=*/CoreAccountInfo(), security_domain(),
@@ -1055,74 +863,8 @@ TEST_P(TrustedVaultConnectionImplTest,
 
   EXPECT_CALL(callback,
               Run(Eq(TrustedVaultDownloadKeysStatus::kOtherError), _, _));
-  EXPECT_TRUE(
-      RespondToGetSecurityDomainMemberRequest(net::HTTP_INTERNAL_SERVER_ERROR));
-}
-
-TEST_P(TrustedVaultConnectionImplTest,
-       ShouldHandleAccessTokenFetchingFailureWhenDownloadingKeys) {
-  std::unique_ptr<TrustedVaultConnectionImpl> connection =
-      CreateConnectionWithAccessTokenError(
-          TrustedVaultAccessTokenFetcher::FetchingError::kPersistentAuthError);
-
-  base::MockCallback<TrustedVaultConnection::DownloadNewKeysCallback> callback;
-
-  // |callback| is called immediately after DownloadNewKeys(), because there is
-  // no access token.
-  EXPECT_CALL(
-      callback,
-      Run(Eq(TrustedVaultDownloadKeysStatus::kAccessTokenFetchingFailure), _,
-          _));
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection->DownloadNewKeys(
-          /*account_info=*/CoreAccountInfo(), security_domain(),
-          {TrustedVaultKeyAndVersion(
-              /*key=*/std::vector<uint8_t>(),
-              /*version=*/1)},
-          /*device_key_pair=*/MakeTestKeyPair(), callback.Get());
-  ASSERT_THAT(request, NotNull());
-
-  // No requests should be sent to the network.
-  EXPECT_THAT(GetPendingHTTPRequest(), IsNull());
-}
-
-TEST_P(TrustedVaultConnectionImplTest,
-       ShouldCancelGetSecurityDomainMemberRequest) {
-  base::MockCallback<TrustedVaultConnection::DownloadNewKeysCallback> callback;
-
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->DownloadNewKeys(
-          /*account_info=*/CoreAccountInfo(), security_domain(),
-          {TrustedVaultKeyAndVersion(
-              /*key=*/std::vector<uint8_t>(),
-              /*version=*/1)},
-          /*device_key_pair=*/MakeTestKeyPair(), callback.Get());
-  ASSERT_THAT(request, NotNull());
-
-  EXPECT_CALL(callback, Run).Times(0);
-  request.reset();
-  // Returned value isn't checked here, because the request can be cancelled
-  // before reaching TestURLLoaderFactory.
-  RespondToGetSecurityDomainMemberRequest(net::HTTP_OK);
-}
-
-TEST_P(TrustedVaultConnectionImplTest,
-       ShouldSendGetSecurityDomainRequestWhenDownloadingState) {
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->DownloadSecurityDomainState(
-          /*account_info=*/CoreAccountInfo(), security_domain(),
-          TrustedVaultConnection::DownloadSecurityDomainStateCallback());
-  ASSERT_THAT(request, NotNull());
-
-  const network::TestURLLoaderFactory::PendingRequest* pending_http_request =
-      GetPendingHTTPRequest();
-  ASSERT_THAT(pending_http_request, NotNull());
-
-  const network::ResourceRequest& resource_request =
-      pending_http_request->request;
-  EXPECT_THAT(resource_request.method, Eq("GET"));
-  EXPECT_THAT(resource_request.url, Eq(GetFullGetSecurityDomainURLForTesting(
-                                        kTestURL, security_domain())));
+  std::move(client_callback)
+      .Run(base::unexpected(TrustedVaultRequest::HttpStatus::kOtherError));
 }
 
 TEST_P(TrustedVaultConnectionImplTest,
@@ -1131,44 +873,56 @@ TEST_P(TrustedVaultConnectionImplTest,
       TrustedVaultConnection::DownloadSecurityDomainStateCallback>
       callback;
 
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->DownloadSecurityDomainState(
-          /*account_info=*/CoreAccountInfo(), security_domain(),
-          callback.Get());
-  ASSERT_THAT(request, NotNull());
+  base::HistogramTester histogram_tester;
+  {
+    PendingGetSecurityDomainCall get_call;
+    ExpectGetSecurityDomain(&get_call);
 
-  EXPECT_CALL(callback,
-              Run(SecurityDomainState{
-                  .recoverability_status =
-                      TrustedVaultRecoverabilityStatus::kNotDegraded}));
-  EXPECT_TRUE(RespondToGetSecurityDomainRequest(
-      net::HTTP_OK,
-      /*response_body=*/MakeSecurityDomainWithDegradedRecoverability(
-          security_domain(),
-          /*recoverability_degraded=*/false)
-          .SerializeAsString()));
-  testing::Mock::VerifyAndClearExpectations(&callback);
+    std::unique_ptr<TrustedVaultConnection::Request> request =
+        connection()->DownloadSecurityDomainState(
+            /*account_info=*/CoreAccountInfo(), security_domain(),
+            callback.Get());
+    ASSERT_THAT(request, NotNull());
 
-  request = connection()->DownloadSecurityDomainState(
-      /*account_info=*/CoreAccountInfo(), security_domain(), callback.Get());
-  ASSERT_THAT(request, NotNull());
+    get_call.record_fetch_status_callback.Run(net::HTTP_OK, net::OK);
+    EXPECT_CALL(callback,
+                Run(SecurityDomainState{
+                    .recoverability_status =
+                        TrustedVaultRecoverabilityStatus::kNotDegraded}));
+    std::move(get_call.callback)
+        .Run(MakeSecurityDomainWithDegradedRecoverability(
+            security_domain(),
+            /*recoverability_degraded=*/false));
+    testing::Mock::VerifyAndClearExpectations(&callback);
+  }
 
-  EXPECT_CALL(callback, Run(SecurityDomainState{
-                            .recoverability_status =
-                                TrustedVaultRecoverabilityStatus::kDegraded}));
-  EXPECT_TRUE(RespondToGetSecurityDomainRequest(
-      net::HTTP_OK,
-      /*response_body=*/MakeSecurityDomainWithDegradedRecoverability(
-          security_domain(),
-          /*recoverability_degraded=*/true)
-          .SerializeAsString()));
+  {
+    PendingGetSecurityDomainCall get_call;
+    ExpectGetSecurityDomain(&get_call);
 
-  histogram_tester().ExpectUniqueSample(
+    std::unique_ptr<TrustedVaultConnection::Request> request =
+        connection()->DownloadSecurityDomainState(
+            /*account_info=*/CoreAccountInfo(), security_domain(),
+            callback.Get());
+    ASSERT_THAT(request, NotNull());
+
+    get_call.record_fetch_status_callback.Run(net::HTTP_OK, net::OK);
+    EXPECT_CALL(callback,
+                Run(SecurityDomainState{
+                    .recoverability_status =
+                        TrustedVaultRecoverabilityStatus::kDegraded}));
+    std::move(get_call.callback)
+        .Run(MakeSecurityDomainWithDegradedRecoverability(
+            security_domain(),
+            /*recoverability_degraded=*/true));
+  }
+
+  histogram_tester.ExpectUniqueSample(
       "TrustedVault.SecurityDomainServiceURLFetchResponse."
       "DownloadSecurityDomainState",
       /*sample=*/net::HTTP_OK,
       /*expected_bucket_count=*/2);
-  histogram_tester().ExpectUniqueSample(
+  histogram_tester.ExpectUniqueSample(
       base::StrCat({"TrustedVault.SecurityDomainServiceURLFetchResponse."
                     "DownloadSecurityDomainState.",
                     security_domain_name_uma()}),
@@ -1177,87 +931,46 @@ TEST_P(TrustedVaultConnectionImplTest,
 }
 
 TEST_P(TrustedVaultConnectionImplTest,
-       ShouldHandleFailedRequestWhenDownloadingState) {
+       ShouldHandleFailedAndCorruptedResponseWhenDownloadingState) {
   base::MockCallback<
       TrustedVaultConnection::DownloadSecurityDomainStateCallback>
       callback;
 
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->DownloadSecurityDomainState(
-          /*account_info=*/CoreAccountInfo(), security_domain(),
-          callback.Get());
-  ASSERT_THAT(request, NotNull());
+  // Error from SecurityDomainServiceClient.
+  {
+    PendingGetSecurityDomainCall get_call;
+    ExpectGetSecurityDomain(&get_call);
 
-  EXPECT_CALL(
-      callback,
-      Run(SecurityDomainState{.recoverability_status =
-                                  TrustedVaultRecoverabilityStatus::kError}));
-  EXPECT_TRUE(RespondToGetSecurityDomainRequest(
-      net::HTTP_INTERNAL_SERVER_ERROR,
-      /*response_body=*/MakeSecurityDomainWithDegradedRecoverability(
-          security_domain(),
-          /*recoverability_degraded=*/false)
-          .SerializeAsString()));
-}
+    std::unique_ptr<TrustedVaultConnection::Request> request =
+        connection()->DownloadSecurityDomainState(
+            /*account_info=*/CoreAccountInfo(), security_domain(),
+            callback.Get());
+    ASSERT_THAT(request, NotNull());
+    EXPECT_CALL(
+        callback,
+        Run(SecurityDomainState{.recoverability_status =
+                                    TrustedVaultRecoverabilityStatus::kError}));
+    std::move(get_call.callback)
+        .Run(base::unexpected(TrustedVaultRequest::HttpStatus::kOtherError));
+    testing::Mock::VerifyAndClearExpectations(&callback);
+  }
 
-TEST_P(TrustedVaultConnectionImplTest,
-       ShouldHandleCorruptedResponseWhenDownloadingState) {
-  base::MockCallback<
-      TrustedVaultConnection::DownloadSecurityDomainStateCallback>
-      callback;
+  // Empty SecurityDomain proto (missing sync_details).
+  {
+    PendingGetSecurityDomainCall get_call;
+    ExpectGetSecurityDomain(&get_call);
 
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->DownloadSecurityDomainState(
-          /*account_info=*/CoreAccountInfo(), security_domain(),
-          callback.Get());
-  ASSERT_THAT(request, NotNull());
-
-  EXPECT_CALL(
-      callback,
-      Run(SecurityDomainState{.recoverability_status =
-                                  TrustedVaultRecoverabilityStatus::kError}));
-  // Respond with invalid proto.
-  EXPECT_TRUE(
-      RespondToGetSecurityDomainRequest(net::HTTP_OK,
-                                        /*response_body=*/"invalid proto"));
-
-  request = connection()->DownloadSecurityDomainState(
-      /*account_info=*/CoreAccountInfo(), security_domain(), callback.Get());
-  ASSERT_THAT(request, NotNull());
-
-  EXPECT_CALL(
-      callback,
-      Run(SecurityDomainState{.recoverability_status =
-                                  TrustedVaultRecoverabilityStatus::kError}));
-  // Respond with empty proto.
-  EXPECT_TRUE(RespondToGetSecurityDomainRequest(
-      net::HTTP_OK,
-      /*response_body=*/trusted_vault_pb::SecurityDomain()
-          .SerializeAsString()));
-}
-
-TEST_P(TrustedVaultConnectionImplTest,
-       ShouldCancelRequestWhenDownloadingState) {
-  base::MockCallback<
-      TrustedVaultConnection::DownloadSecurityDomainStateCallback>
-      callback;
-
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->DownloadSecurityDomainState(
-          /*account_info=*/CoreAccountInfo(), security_domain(),
-          callback.Get());
-  ASSERT_THAT(request, NotNull());
-
-  EXPECT_CALL(callback, Run).Times(0);
-  request.reset();
-  // Returned value isn't checked here, because the request can be cancelled
-  // before reaching TestURLLoaderFactory.
-  RespondToGetSecurityDomainRequest(
-      net::HTTP_OK,
-      /*response_body=*/MakeSecurityDomainWithDegradedRecoverability(
-          security_domain(),
-          /*recoverability_degraded=*/false)
-          .SerializeAsString());
+    std::unique_ptr<TrustedVaultConnection::Request> request =
+        connection()->DownloadSecurityDomainState(
+            /*account_info=*/CoreAccountInfo(), security_domain(),
+            callback.Get());
+    ASSERT_THAT(request, NotNull());
+    EXPECT_CALL(
+        callback,
+        Run(SecurityDomainState{.recoverability_status =
+                                    TrustedVaultRecoverabilityStatus::kError}));
+    std::move(get_call.callback).Run(trusted_vault_pb::SecurityDomain());
+  }
 }
 
 MATCHER_P(HasRecoveryState,
@@ -1266,116 +979,29 @@ MATCHER_P(HasRecoveryState,
   return arg.state == state;
 }
 
-MATCHER_P2(
-    HasGpmPinMetadata,
-    public_key,
-    wrapped_pin,
-    "DownloadAuthenticationFactorsRegistrationStateResult::GpmPinMetadata") {
-  if (!arg.gpm_pin_metadata) {
-    return false;
-  }
-  return testing::ExplainMatchResult(
-      *arg.gpm_pin_metadata,
-      UsableRecoveryPinMetadata(public_key, wrapped_pin));
-}
-
 TEST_P(TrustedVaultConnectionImplTest,
-       DownloadAuthenticationFactorsRegistrationState_Basic_ServerFiltering) {
-  const TrustedVaultKeyAndVersion key_and_version(/*key=*/{1, 2, 3, 4},
-                                                  /*version=*/kTestKeyVersion);
+       DownloadAuthenticationFactorsRegistrationState_RecoveryFactorFilter) {
+  const std::set<trusted_vault_pb::SecurityDomainMember_MemberType> kFilter = {
+      trusted_vault_pb::SecurityDomainMember::MEMBER_TYPE_PHYSICAL_DEVICE};
+  PendingListMembersCall list_call;
+  ExpectListSecurityDomainMembers(&list_call, kFilter);
 
-  base::MockCallback<TrustedVaultConnection::
-                         DownloadAuthenticationFactorsRegistrationStateCallback>
-      callback;
-
+  base::test::TestFuture<DownloadAuthenticationFactorsRegistrationStateResult>
+      result_future;
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->DownloadAuthenticationFactorsRegistrationState(
-          /*account_info=*/CoreAccountInfo(), security_domain(), callback.Get(),
+          /*account_info=*/CoreAccountInfo(), security_domain(), kFilter,
+          /*force_strong_read=*/false, result_future.GetCallback(),
           base::NullCallback());
   ASSERT_THAT(request, NotNull());
 
-  EXPECT_CALL(callback,
-              Run(HasRecoveryState(
-                  DownloadAuthenticationFactorsRegistrationStateResult::State::
-                      kRecoverable)));
-
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/false,
-      /*next_page_token=*/std::nullopt, net::HTTP_OK,
-      /*response_body=*/
-      MakeSecurityDomainMembers(
-          {{
-               .member_type = Member::MemberType::kPhysical,
-               .security_domains = {security_domain()},
-               .public_key = GenerateRandomPublicKey(),
-               .key_and_version = key_and_version,
-           },
-           {
-               .member_type = Member::MemberType::kPhysical,
-               .security_domains = {"other_security_domain"},
-               .public_key = GenerateRandomPublicKey(),
-               .key_and_version = key_and_version,
-           },
-           {
-               .member_type = Member::MemberType::kUsableVirtual,
-               .security_domains = {"other_security_domain", security_domain()},
-               .public_key = GenerateRandomPublicKey(),
-               .key_and_version = key_and_version,
-           }},
-          /*next_page_token=*/std::nullopt)
-          .SerializeAsString()));
-}
-
-TEST_P(TrustedVaultConnectionImplTest,
-       DownloadAuthenticationFactorsRegistrationState_RecoveryFactorFilter) {
-  const TrustedVaultKeyAndVersion key_and_version(/*key=*/{1, 2, 3, 4},
-                                                  /*version=*/kTestKeyVersion);
-
-  base::MockCallback<TrustedVaultConnection::
-                         DownloadAuthenticationFactorsRegistrationStateCallback>
-      callback;
-
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->DownloadAuthenticationFactorsRegistrationState(
-          /*account_info=*/CoreAccountInfo(), security_domain(),
-          {trusted_vault_pb::SecurityDomainMember::MEMBER_TYPE_PHYSICAL_DEVICE},
-          /*force_strong_read=*/false, callback.Get(), base::NullCallback());
-  ASSERT_THAT(request, NotNull());
-
-  EXPECT_CALL(callback,
-              Run(HasRecoveryState(
-                  DownloadAuthenticationFactorsRegistrationStateResult::State::
-                      kRecoverable)));
-
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/
-      {trusted_vault_pb::SecurityDomainMember::MEMBER_TYPE_PHYSICAL_DEVICE},
-      /*force_strong_read=*/false,
-      /*next_page_token=*/std::nullopt, net::HTTP_OK,
-      /*response_body=*/
-      MakeSecurityDomainMembers(
-          {{
-               .member_type = Member::MemberType::kPhysical,
-               .security_domains = {security_domain()},
-               .public_key = GenerateRandomPublicKey(),
-               .key_and_version = key_and_version,
-           },
-           {
-               .member_type = Member::MemberType::kPhysical,
-               .security_domains = {"other_security_domain"},
-               .public_key = GenerateRandomPublicKey(),
-               .key_and_version = key_and_version,
-           },
-           {
-               .member_type = Member::MemberType::kUsableVirtual,
-               .security_domains = {security_domain()},
-               .public_key = GenerateRandomPublicKey(),
-               .key_and_version = key_and_version,
-           }},
-          /*next_page_token=*/std::nullopt)
-          .SerializeAsString()));
+  EXPECT_TRUE(list_call.page_callback.Run(
+      MakeSecurityDomainMembers({}, /*next_page_token=*/std::nullopt)));
+  std::move(list_call.completion_callback)
+      .Run(TrustedVaultRequest::HttpStatus::kSuccess);
+  EXPECT_EQ(
+      result_future.Get().state,
+      DownloadAuthenticationFactorsRegistrationStateResult::State::kEmpty);
 }
 
 TEST_P(TrustedVaultConnectionImplTest,
@@ -1597,6 +1223,9 @@ TEST_P(TrustedVaultConnectionImplTest,
     SCOPED_TRACE(test_case);
     test_case++;
 
+    PendingListMembersCall list_call;
+    ExpectListSecurityDomainMembers(&list_call);
+
     std::optional<DownloadAuthenticationFactorsRegistrationStateResult> result;
     auto callback = base::BindLambdaForTesting(
         [&result](
@@ -1610,34 +1239,21 @@ TEST_P(TrustedVaultConnectionImplTest,
             std::move(callback), keep_alive_callback.Get());
     ASSERT_THAT(request, NotNull());
 
-    std::optional<std::string> prev_next_page_token;
-    size_t num_pages_downloaded = 0;
     for (size_t i = 0; i < test.responses.size(); i++) {
-      if (result.has_value()) {
-        // The process stopped early. (This is valid if enough members have been
-        // seen to determine the result.)
-        break;
-      }
-
       std::optional<std::string> next_page_token;
       if (i < test.responses.size() - 1) {
         EXPECT_CALL(keep_alive_callback, Run());
         next_page_token = base::NumberToString(i);
       }
-      ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-          /*security_domain_filter=*/{security_domain()},
-          /*member_filter=*/{}, /*force_strong_read=*/false,
-          prev_next_page_token, net::HTTP_OK,
-          /*response_body=*/
-          MakeSecurityDomainMembers(test.responses[i], next_page_token)
-              .SerializeAsString()));
+      EXPECT_TRUE(list_call.page_callback.Run(
+          MakeSecurityDomainMembers(test.responses[i], next_page_token)));
       EXPECT_TRUE(
           testing::Mock::VerifyAndClearExpectations(&keep_alive_callback));
-      num_pages_downloaded++;
-      prev_next_page_token = std::move(next_page_token);
     }
+    std::move(list_call.completion_callback)
+        .Run(TrustedVaultRequest::HttpStatus::kSuccess);
 
-    EXPECT_EQ(num_pages_downloaded, test.responses.size());
+    ASSERT_TRUE(result.has_value());
     EXPECT_EQ(result->state, test.expected_result);
     EXPECT_EQ(result->key_version, test.expected_key_version);
     EXPECT_EQ(result->gpm_pin_metadata, test.expected_gpm_pin_metadata);
@@ -1663,10 +1279,12 @@ TEST_P(TrustedVaultConnectionImplTest,
 
 TEST_P(TrustedVaultConnectionImplTest,
        DownloadAuthenticationFactorsRegistrationState_Error) {
+  PendingListMembersCall list_call;
+  ExpectListSecurityDomainMembers(&list_call);
+
   base::MockCallback<TrustedVaultConnection::
                          DownloadAuthenticationFactorsRegistrationStateCallback>
       callback;
-
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->DownloadAuthenticationFactorsRegistrationState(
           /*account_info=*/CoreAccountInfo(), security_domain(), callback.Get(),
@@ -1677,40 +1295,16 @@ TEST_P(TrustedVaultConnectionImplTest,
               Run(HasRecoveryState(
                   DownloadAuthenticationFactorsRegistrationStateResult::State::
                       kError)));
-
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/false,
-      /*next_page_token=*/std::nullopt, net::HTTP_INTERNAL_SERVER_ERROR,
-      /*response_body=*/""));
-}
-
-TEST_P(TrustedVaultConnectionImplTest,
-       DownloadAuthenticationFactorsRegistrationState_InvalidResponse) {
-  base::MockCallback<TrustedVaultConnection::
-                         DownloadAuthenticationFactorsRegistrationStateCallback>
-      callback;
-
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->DownloadAuthenticationFactorsRegistrationState(
-          /*account_info=*/CoreAccountInfo(), security_domain(), callback.Get(),
-          base::NullCallback());
-  ASSERT_THAT(request, NotNull());
-
-  EXPECT_CALL(callback,
-              Run(HasRecoveryState(
-                  DownloadAuthenticationFactorsRegistrationStateResult::State::
-                      kError)));
-
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/false,
-      /*next_page_token=*/std::nullopt, net::HTTP_OK,
-      /*response_body=*/"not a valid protobuf"));
+  std::move(list_call.completion_callback)
+      .Run(TrustedVaultRequest::HttpStatus::kOtherError);
 }
 
 TEST_P(TrustedVaultConnectionImplTest,
        DownloadAuthenticationFactorsRegistrationState_ForceStrongRead) {
+  PendingListMembersCall list_call;
+  ExpectListSecurityDomainMembers(&list_call, /*expected_filter=*/{},
+                                  /*expected_force_strong_read=*/true);
+
   base::test::TestFuture<DownloadAuthenticationFactorsRegistrationStateResult>
       result_future;
   std::unique_ptr<TrustedVaultConnection::Request> request =
@@ -1720,13 +1314,10 @@ TEST_P(TrustedVaultConnectionImplTest,
           result_future.GetCallback(), base::NullCallback());
   ASSERT_THAT(request, NotNull());
 
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/true,
-      /*next_page_token=*/std::nullopt, net::HTTP_OK,
-      /*response_body=*/
-      MakeSecurityDomainMembers({}, /*next_page_token=*/std::nullopt)
-          .SerializeAsString()));
+  EXPECT_TRUE(list_call.page_callback.Run(
+      MakeSecurityDomainMembers({}, /*next_page_token=*/std::nullopt)));
+  std::move(list_call.completion_callback)
+      .Run(TrustedVaultRequest::HttpStatus::kSuccess);
   EXPECT_EQ(
       result_future.Get().state,
       DownloadAuthenticationFactorsRegistrationStateResult::State::kEmpty);
@@ -1738,42 +1329,55 @@ TEST_P(TrustedVaultConnectionImplTest, DownloadGaiaPasswordPublicKeySuccess) {
   response.mutable_current_gaia_password_encryption_key_data()->set_public_key(
       expected_public_key);
 
+  base::HistogramTester histogram_tester;
+  TrustedVaultRequest::RecordFetchStatusCallback record_fetch_status_callback;
+  SecurityDomainServiceClient::GetCurrentGaiaPasswordEncryptionKeyDataCallback
+      client_callback;
+  EXPECT_CALL(
+      mock_security_domain_service_client(),
+      GetCurrentGaiaPasswordEncryptionKeyData(Eq(CoreAccountId()), _, _))
+      .WillOnce(
+          [&](const CoreAccountId&,
+              TrustedVaultRequest::RecordFetchStatusCallback
+                  fetch_status_callback,
+              SecurityDomainServiceClient::
+                  GetCurrentGaiaPasswordEncryptionKeyDataCallback callback) {
+            record_fetch_status_callback = std::move(fetch_status_callback);
+            client_callback = std::move(callback);
+            return std::make_unique<TrustedVaultConnection::Request>();
+          });
+
   base::test::TestFuture<TrustedVaultDownloadPasswordPublicKeyStatus,
                          const std::vector<uint8_t>&>
       future;
-
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->DownloadGaiaPasswordPublicKey(CoreAccountInfo(),
                                                   future.GetCallback());
   ASSERT_THAT(request, NotNull());
 
-  EXPECT_TRUE(RespondToDownloadGaiaPasswordPublicKeyRequest(
-      net::HTTP_OK, response.SerializeAsString()));
+  record_fetch_status_callback.Run(net::HTTP_OK, net::OK);
+  std::move(client_callback).Run(response);
 
   EXPECT_EQ(future.Get<0>(),
             TrustedVaultDownloadPasswordPublicKeyStatus::kSuccess);
   EXPECT_THAT(future.Get<1>(), ElementsAreArray(expected_public_key.begin(),
                                                 expected_public_key.end()));
-  histogram_tester().ExpectUniqueSample(
-      /*name=*/"TrustedVault.AccessTokenFetchSuccess",
-      /*sample=*/true,
-      /*expected_bucket_count=*/1);
-  histogram_tester().ExpectUniqueSample(
+  histogram_tester.ExpectUniqueSample(
       /*name=*/"TrustedVault.SecurityDomainServiceURLFetchResponse",
       /*sample=*/net::HTTP_OK,
       /*expected_bucket_count=*/1);
-  histogram_tester().ExpectUniqueSample(
+  histogram_tester.ExpectUniqueSample(
       /*name=*/
       "TrustedVault.SecurityDomainServiceURLFetchResponse.NoSecurityDomain",
       /*sample=*/net::HTTP_OK,
       /*expected_bucket_count=*/1);
-  histogram_tester().ExpectUniqueSample(
+  histogram_tester.ExpectUniqueSample(
       /*name=*/
       "TrustedVault.SecurityDomainServiceURLFetchResponse."
       "DownloadGaiaPasswordPublicKey",
       /*sample=*/net::HTTP_OK,
       /*expected_bucket_count=*/1);
-  histogram_tester().ExpectUniqueSample(
+  histogram_tester.ExpectUniqueSample(
       /*name=*/
       "TrustedVault.SecurityDomainServiceURLFetchResponse."
       "DownloadGaiaPasswordPublicKey.NoSecurityDomain",
@@ -1781,90 +1385,85 @@ TEST_P(TrustedVaultConnectionImplTest, DownloadGaiaPasswordPublicKeySuccess) {
       /*expected_bucket_count=*/1);
 }
 
-TEST_P(TrustedVaultConnectionImplTest,
-       DownloadGaiaPasswordPublicKeyNetworkError) {
-  base::test::TestFuture<TrustedVaultDownloadPasswordPublicKeyStatus,
-                         const std::vector<uint8_t>&>
-      future;
+TEST_P(TrustedVaultConnectionImplTest, DownloadGaiaPasswordPublicKeyErrors) {
+  struct ErrorCase {
+    TrustedVaultRequest::HttpStatus http_status;
+    TrustedVaultDownloadPasswordPublicKeyStatus expected_status;
+  };
+  constexpr ErrorCase kErrorCases[] = {
+      {TrustedVaultRequest::HttpStatus::kNetworkError,
+       TrustedVaultDownloadPasswordPublicKeyStatus::kNetworkError},
+      {TrustedVaultRequest::HttpStatus::kBadRequest,
+       TrustedVaultDownloadPasswordPublicKeyStatus::kOtherError},
+      {TrustedVaultRequest::HttpStatus::kNotFound,
+       TrustedVaultDownloadPasswordPublicKeyStatus::kOtherError},
+      {TrustedVaultRequest::HttpStatus::kConflict,
+       TrustedVaultDownloadPasswordPublicKeyStatus::kOtherError},
+      {TrustedVaultRequest::HttpStatus::kOtherError,
+       TrustedVaultDownloadPasswordPublicKeyStatus::kOtherError},
+      {TrustedVaultRequest::HttpStatus::kTransientAccessTokenFetchError,
+       TrustedVaultDownloadPasswordPublicKeyStatus::
+           kTransientAccessTokenFetchError},
+      {TrustedVaultRequest::HttpStatus::kPersistentAccessTokenFetchError,
+       TrustedVaultDownloadPasswordPublicKeyStatus::
+           kPersistentAccessTokenFetchError},
+      {TrustedVaultRequest::HttpStatus::
+           kPrimaryAccountChangeAccessTokenFetchError,
+       TrustedVaultDownloadPasswordPublicKeyStatus::
+           kPrimaryAccountChangeAccessTokenFetchError},
+  };
 
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->DownloadGaiaPasswordPublicKey(CoreAccountInfo(),
-                                                  future.GetCallback());
-  ASSERT_THAT(request, NotNull());
+  for (const ErrorCase& error_case : kErrorCases) {
+    SCOPED_TRACE(testing::Message()
+                 << "http_status=" << static_cast<int>(error_case.http_status));
+    SecurityDomainServiceClient::GetCurrentGaiaPasswordEncryptionKeyDataCallback
+        client_callback;
+    EXPECT_CALL(mock_security_domain_service_client(),
+                GetCurrentGaiaPasswordEncryptionKeyData)
+        .WillOnce(MoveArgAndReturn<2>(
+            &client_callback,
+            std::make_unique<TrustedVaultConnection::Request>()));
 
-  EXPECT_TRUE(RespondToDownloadGaiaPasswordPublicKeyRequestWithNetworkError());
+    base::test::TestFuture<TrustedVaultDownloadPasswordPublicKeyStatus,
+                           const std::vector<uint8_t>&>
+        future;
+    std::unique_ptr<TrustedVaultConnection::Request> request =
+        connection()->DownloadGaiaPasswordPublicKey(CoreAccountInfo(),
+                                                    future.GetCallback());
+    ASSERT_THAT(request, NotNull());
 
-  EXPECT_EQ(future.Get<0>(),
-            TrustedVaultDownloadPasswordPublicKeyStatus::kNetworkError);
-  EXPECT_THAT(future.Get<1>(), IsEmpty());
-}
+    std::move(client_callback).Run(base::unexpected(error_case.http_status));
 
-TEST_P(TrustedVaultConnectionImplTest,
-       DownloadGaiaPasswordPublicKeyParsingError) {
-  base::test::TestFuture<TrustedVaultDownloadPasswordPublicKeyStatus,
-                         const std::vector<uint8_t>&>
-      future;
-
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->DownloadGaiaPasswordPublicKey(CoreAccountInfo(),
-                                                  future.GetCallback());
-  ASSERT_THAT(request, NotNull());
-
-  EXPECT_TRUE(RespondToDownloadGaiaPasswordPublicKeyRequest(
-      net::HTTP_OK, "corrupted_proto_bytes"));
-
-  EXPECT_EQ(future.Get<0>(),
-            TrustedVaultDownloadPasswordPublicKeyStatus::kOtherError);
-  EXPECT_THAT(future.Get<1>(), IsEmpty());
+    EXPECT_EQ(future.Get<0>(), error_case.expected_status);
+    EXPECT_THAT(future.Get<1>(), IsEmpty());
+  }
 }
 
 TEST_P(TrustedVaultConnectionImplTest,
        DownloadGaiaPasswordPublicKeyNoPublicKey) {
-  trusted_vault_pb::GetCurrentGaiaPasswordEncryptionKeyDataResponse response;
-  // The public key inside the response is empty.
+  SecurityDomainServiceClient::GetCurrentGaiaPasswordEncryptionKeyDataCallback
+      client_callback;
+  EXPECT_CALL(mock_security_domain_service_client(),
+              GetCurrentGaiaPasswordEncryptionKeyData)
+      .WillOnce(MoveArgAndReturn<2>(
+          &client_callback,
+          std::make_unique<TrustedVaultConnection::Request>()));
 
   base::test::TestFuture<TrustedVaultDownloadPasswordPublicKeyStatus,
                          const std::vector<uint8_t>&>
       future;
-
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->DownloadGaiaPasswordPublicKey(CoreAccountInfo(),
                                                   future.GetCallback());
   ASSERT_THAT(request, NotNull());
 
-  EXPECT_TRUE(RespondToDownloadGaiaPasswordPublicKeyRequest(
-      net::HTTP_OK, response.SerializeAsString()));
+  // The public key inside the response is empty.
+  std::move(client_callback)
+      .Run(trusted_vault_pb::GetCurrentGaiaPasswordEncryptionKeyDataResponse());
 
   EXPECT_EQ(future.Get<0>(),
             TrustedVaultDownloadPasswordPublicKeyStatus::kNoPublicKey);
   EXPECT_THAT(future.Get<1>(), IsEmpty());
-}
-
-TEST_P(TrustedVaultConnectionImplTest,
-       DownloadGaiaPasswordPublicKeyAccessTokenFetchingFailure) {
-  std::unique_ptr<TrustedVaultConnectionImpl> connection =
-      CreateConnectionWithAccessTokenError(
-          TrustedVaultAccessTokenFetcher::FetchingError::kPersistentAuthError);
-
-  base::test::TestFuture<TrustedVaultDownloadPasswordPublicKeyStatus,
-                         const std::vector<uint8_t>&>
-      future;
-
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection->DownloadGaiaPasswordPublicKey(CoreAccountInfo(),
-                                                future.GetCallback());
-  ASSERT_THAT(request, NotNull());
-
-  EXPECT_EQ(future.Get<0>(), TrustedVaultDownloadPasswordPublicKeyStatus::
-                                 kPersistentAccessTokenFetchError);
-  EXPECT_THAT(future.Get<1>(), IsEmpty());
-  histogram_tester().ExpectUniqueSample(
-      /*name=*/"TrustedVault.AccessTokenFetchSuccess",
-      /*sample=*/false,
-      /*expected_bucket_count=*/1);
-
-  // No requests should be sent to the network.
-  EXPECT_THAT(GetPendingHTTPRequest(), IsNull());
 }
 
 TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeySuccess) {
@@ -1880,59 +1479,48 @@ TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeySuccess) {
   const std::vector<const SecureBoxKeyPair*> member_key_pairs = {
       member_key_pair_1.get(), member_key_pair_2.get()};
 
-  trusted_vault_pb::RotateSharedKeyResponse response_proto;
-  response_proto.set_new_epoch(new_epoch);
+  PendingListMembersCall list_call;
+  ExpectListMembersForKeyRotation(&list_call);
+  PendingRotateSharedKeyCall rotate_call;
+  ExpectRotateSharedKey(&rotate_call);
 
   base::HistogramTester histogram_tester;
   base::test::TestFuture<TrustedVaultKeyRotationStatus, int> future;
-
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->RotateSharedKey(CoreAccountInfo(), security_domain(),
                                     last_key_and_version, new_key,
                                     future.GetCallback());
   ASSERT_THAT(request, NotNull());
 
-  // 1. Respond to ListSecurityDomainMembers request with two distinct members.
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/true,
-      /*next_page_token=*/std::nullopt, net::HTTP_OK,
-      MakeSecurityDomainMembers(
-          {{
-               .member_type = Member::MemberType::kPhysical,
-               .security_domains = {security_domain()},
-               .public_key = member_key_pair_1->public_key().ExportToBytes(),
-               .key_and_version = last_key_and_version,
-           },
-           {
-               .member_type = Member::MemberType::kUsableVirtual,
-               .security_domains = {"other_security_domain", security_domain()},
-               .public_key = member_key_pair_2->public_key().ExportToBytes(),
-               .key_and_version = last_key_and_version,
-           }},
-          /*next_page_token=*/std::nullopt)
-          .SerializeAsString()));
+  // 1. Deliver ListSecurityDomainMembers page with two distinct members.
+  list_call.record_fetch_status_callback.Run(net::HTTP_OK, net::OK);
+  EXPECT_TRUE(list_call.page_callback.Run(MakeSecurityDomainMembers(
+      {{
+           .member_type = Member::MemberType::kPhysical,
+           .security_domains = {security_domain()},
+           .public_key = member_key_pair_1->public_key().ExportToBytes(),
+           .key_and_version = last_key_and_version,
+       },
+       {
+           .member_type = Member::MemberType::kUsableVirtual,
+           .security_domains = {"other_security_domain", security_domain()},
+           .public_key = member_key_pair_2->public_key().ExportToBytes(),
+           .key_and_version = last_key_and_version,
+       }},
+      /*next_page_token=*/std::nullopt)));
+  std::move(list_call.completion_callback)
+      .Run(TrustedVaultRequest::HttpStatus::kSuccess);
 
-  // 2. Verify RotateSharedKey POST request sent.
-  const network::TestURLLoaderFactory::PendingRequest* pending_request =
-      GetPendingHTTPRequest();
-  ASSERT_THAT(pending_request, NotNull());
-  const network::ResourceRequest& resource_request = pending_request->request;
-  EXPECT_THAT(resource_request.method, Eq("POST"));
-  EXPECT_THAT(resource_request.url, Eq(GetFullRotateSharedKeyURLForTesting(
-                                        kTestURL, security_domain())));
-
-  trusted_vault_pb::RotateSharedKeyRequest deserialized_body;
-  EXPECT_TRUE(deserialized_body.ParseFromString(
-      network::GetUploadData(resource_request)));
-  EXPECT_THAT(deserialized_body.security_domain(),
+  // 2. Verify RotateSharedKey request proto.
+  EXPECT_THAT(rotate_call.request.security_domain(),
               Eq(GetSecurityDomainPath(security_domain())));
-  EXPECT_THAT(deserialized_body.base_epoch(), Eq(last_key_and_version.version));
-  ASSERT_THAT(deserialized_body.rotated_shared_member_keys(),
+  EXPECT_THAT(rotate_call.request.base_epoch(),
+              Eq(last_key_and_version.version));
+  ASSERT_THAT(rotate_call.request.rotated_shared_member_keys(),
               SizeIs(member_key_pairs.size()));
   for (const auto* key_pair : member_key_pairs) {
     const trusted_vault_pb::RotatedSharedMemberKey* rotated_key =
-        FindRotatedSharedMemberKey(deserialized_body, *key_pair);
+        FindRotatedSharedMemberKey(rotate_call.request, *key_pair);
     ASSERT_THAT(rotated_key, NotNull());
     EXPECT_THAT(DecryptTrustedVaultWrappedKey(
                     key_pair->private_key(),
@@ -1944,11 +1532,14 @@ TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeySuccess) {
   }
   EXPECT_TRUE(VerifyRotationProof(
       new_key, last_key_and_version.key,
-      ProtoStringToBytes(deserialized_body.rotation_proof())));
+      ProtoStringToBytes(rotate_call.request.rotation_proof())));
 
-  // 3. Respond to RotateSharedKey request.
-  EXPECT_TRUE(RespondToRotateSharedKeyRequest(
-      net::HTTP_OK, response_proto.SerializeAsString()));
+  // 3. Deliver RotateSharedKey response.
+  trusted_vault_pb::RotateSharedKeyResponse response_proto;
+  response_proto.set_new_epoch(new_epoch);
+  ASSERT_TRUE(rotate_call.callback);
+  rotate_call.record_fetch_status_callback.Run(net::HTTP_OK, net::OK);
+  std::move(rotate_call.callback).Run(response_proto);
 
   EXPECT_THAT(future.Get<0>(), Eq(TrustedVaultKeyRotationStatus::kSuccess));
   EXPECT_THAT(future.Get<1>(), Eq(new_epoch));
@@ -1957,17 +1548,15 @@ TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeySuccess) {
       /*sample=*/TrustedVaultKeyRotationStatus::kSuccess,
       /*expected_bucket_count=*/1);
   histogram_tester.ExpectUniqueSample(
-      /*name=*/
-      "TrustedVault.SecurityDomainServiceURLFetchResponse."
-      "DownloadRecoveryFactorsForKeyRotation." +
-          security_domain_name_uma(),
+      base::StrCat({"TrustedVault.SecurityDomainServiceURLFetchResponse."
+                    "DownloadRecoveryFactorsForKeyRotation.",
+                    security_domain_name_uma()}),
       /*sample=*/net::HTTP_OK,
       /*expected_bucket_count=*/1);
   histogram_tester.ExpectUniqueSample(
-      /*name=*/
-      "TrustedVault.SecurityDomainServiceURLFetchResponse."
-      "RotateSharedKey." +
-          security_domain_name_uma(),
+      base::StrCat({"TrustedVault.SecurityDomainServiceURLFetchResponse."
+                    "RotateSharedKey.",
+                    security_domain_name_uma()}),
       /*sample=*/net::HTTP_OK,
       /*expected_bucket_count=*/1);
 }
@@ -1983,8 +1572,10 @@ TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeySuccessWithPagination) {
   std::unique_ptr<SecureBoxKeyPair> member_key_pair_2 =
       SecureBoxKeyPair::GenerateRandom();
 
-  trusted_vault_pb::RotateSharedKeyResponse response_proto;
-  response_proto.set_new_epoch(new_epoch);
+  PendingListMembersCall list_call;
+  ExpectListMembersForKeyRotation(&list_call);
+  PendingRotateSharedKeyCall rotate_call;
+  ExpectRotateSharedKey(&rotate_call);
 
   base::test::TestFuture<TrustedVaultKeyRotationStatus, int> future;
   std::unique_ptr<TrustedVaultConnection::Request> request =
@@ -1993,62 +1584,42 @@ TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeySuccessWithPagination) {
                                     future.GetCallback());
   ASSERT_THAT(request, NotNull());
 
-  // Page 1: valid member of `security_domain()`, with next_page_token =
-  // "page2".
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/true,
-      /*next_page_token=*/std::nullopt, net::HTTP_OK,
-      MakeSecurityDomainMembers(
-          {{
-              .member_type = Member::MemberType::kPhysical,
-              .security_domains = {security_domain()},
-              .public_key = member_key_pair_1->public_key().ExportToBytes(),
-              .key_and_version = last_key_and_version,
-          }},
-          "page2")
-          .SerializeAsString()));
+  // Page 1: valid member of `security_domain()`.
+  EXPECT_TRUE(list_call.page_callback.Run(MakeSecurityDomainMembers(
+      {{
+          .member_type = Member::MemberType::kPhysical,
+          .security_domains = {security_domain()},
+          .public_key = member_key_pair_1->public_key().ExportToBytes(),
+          .key_and_version = last_key_and_version,
+      }},
+      "page2")));
 
-  // Page 2: member of another domain, with next_page_token = "page3".
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/true,
-      /*next_page_token=*/"page2", net::HTTP_OK,
-      MakeSecurityDomainMembers(
-          {{
-              .member_type = Member::MemberType::kPhysical,
-              .security_domains = {"other_security_domain"},
-              .public_key = GenerateRandomPublicKey(),
-              .key_and_version =
-                  TrustedVaultKeyAndVersion(/*key=*/{9, 9}, /*version=*/100),
-          }},
-          "page3")
-          .SerializeAsString()));
+  // Page 2: member of another domain.
+  EXPECT_TRUE(list_call.page_callback.Run(MakeSecurityDomainMembers(
+      {{
+          .member_type = Member::MemberType::kPhysical,
+          .security_domains = {"other_security_domain"},
+          .public_key = GenerateRandomPublicKey(),
+          .key_and_version =
+              TrustedVaultKeyAndVersion(/*key=*/{9, 9}, /*version=*/100),
+      }},
+      "page3")));
 
-  // Page 3: second valid member of `security_domain()`, no next_page_token.
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/true,
-      /*next_page_token=*/"page3", net::HTTP_OK,
-      MakeSecurityDomainMembers(
-          {{
-              .member_type = Member::MemberType::kUsableVirtual,
-              .security_domains = {security_domain()},
-              .public_key = member_key_pair_2->public_key().ExportToBytes(),
-              .key_and_version = last_key_and_version,
-          }},
-          /*next_page_token=*/std::nullopt)
-          .SerializeAsString()));
+  // Page 3: second valid member of `security_domain()`.
+  EXPECT_TRUE(list_call.page_callback.Run(MakeSecurityDomainMembers(
+      {{
+          .member_type = Member::MemberType::kUsableVirtual,
+          .security_domains = {security_domain()},
+          .public_key = member_key_pair_2->public_key().ExportToBytes(),
+          .key_and_version = last_key_and_version,
+      }},
+      /*next_page_token=*/std::nullopt)));
+  std::move(list_call.completion_callback)
+      .Run(TrustedVaultRequest::HttpStatus::kSuccess);
 
-  const network::TestURLLoaderFactory::PendingRequest* pending_request =
-      GetPendingHTTPRequest();
-  ASSERT_THAT(pending_request, NotNull());
-  trusted_vault_pb::RotateSharedKeyRequest deserialized_body;
-  ASSERT_TRUE(deserialized_body.ParseFromString(
-      network::GetUploadData(pending_request->request)));
-  ASSERT_THAT(deserialized_body.rotated_shared_member_keys(), SizeIs(2));
+  ASSERT_THAT(rotate_call.request.rotated_shared_member_keys(), SizeIs(2));
   const trusted_vault_pb::RotatedSharedMemberKey* rotated_key_1 =
-      FindRotatedSharedMemberKey(deserialized_body, *member_key_pair_1);
+      FindRotatedSharedMemberKey(rotate_call.request, *member_key_pair_1);
   ASSERT_THAT(rotated_key_1, NotNull());
   EXPECT_THAT(DecryptTrustedVaultWrappedKey(
                   member_key_pair_1->private_key(),
@@ -2056,15 +1627,17 @@ TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeySuccessWithPagination) {
               Eq(new_key));
 
   const trusted_vault_pb::RotatedSharedMemberKey* rotated_key_2 =
-      FindRotatedSharedMemberKey(deserialized_body, *member_key_pair_2);
+      FindRotatedSharedMemberKey(rotate_call.request, *member_key_pair_2);
   ASSERT_THAT(rotated_key_2, NotNull());
   EXPECT_THAT(DecryptTrustedVaultWrappedKey(
                   member_key_pair_2->private_key(),
                   ProtoStringToBytes(rotated_key_2->wrapped_key())),
               Eq(new_key));
 
-  EXPECT_TRUE(RespondToRotateSharedKeyRequest(
-      net::HTTP_OK, response_proto.SerializeAsString()));
+  trusted_vault_pb::RotateSharedKeyResponse response_proto;
+  response_proto.set_new_epoch(new_epoch);
+  ASSERT_TRUE(rotate_call.callback);
+  std::move(rotate_call.callback).Run(response_proto);
 
   EXPECT_THAT(future.Get<0>(), Eq(TrustedVaultKeyRotationStatus::kSuccess));
   EXPECT_THAT(future.Get<1>(), Eq(new_epoch));
@@ -2082,8 +1655,10 @@ TEST_P(TrustedVaultConnectionImplTest,
   std::unique_ptr<SecureBoxKeyPair> member_key_pair_2 =
       SecureBoxKeyPair::GenerateRandom();
 
-  trusted_vault_pb::RotateSharedKeyResponse response_proto;
-  response_proto.set_new_epoch(new_epoch);
+  PendingListMembersCall list_call;
+  ExpectListMembersForKeyRotation(&list_call);
+  PendingRotateSharedKeyCall rotate_call;
+  ExpectRotateSharedKey(&rotate_call);
 
   base::test::TestFuture<TrustedVaultKeyRotationStatus, int> future;
   std::unique_ptr<TrustedVaultConnection::Request> request =
@@ -2093,51 +1668,37 @@ TEST_P(TrustedVaultConnectionImplTest,
   ASSERT_THAT(request, NotNull());
 
   // Page 1: contains member 1.
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/true,
-      /*next_page_token=*/std::nullopt, net::HTTP_OK,
-      MakeSecurityDomainMembers(
-          {{
-              .member_type = Member::MemberType::kPhysical,
-              .security_domains = {security_domain()},
-              .public_key = member_key_pair_1->public_key().ExportToBytes(),
-              .key_and_version = last_key_and_version,
-          }},
-          "page2")
-          .SerializeAsString()));
+  EXPECT_TRUE(list_call.page_callback.Run(MakeSecurityDomainMembers(
+      {{
+          .member_type = Member::MemberType::kPhysical,
+          .security_domains = {security_domain()},
+          .public_key = member_key_pair_1->public_key().ExportToBytes(),
+          .key_and_version = last_key_and_version,
+      }},
+      "page2")));
 
   // Page 2: returns member 1 again (duplicate across pages) and member 2.
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/true,
-      /*next_page_token=*/"page2", net::HTTP_OK,
-      MakeSecurityDomainMembers(
-          {{
-               .member_type = Member::MemberType::kPhysical,
-               .security_domains = {security_domain()},
-               .public_key = member_key_pair_1->public_key().ExportToBytes(),
-               .key_and_version = last_key_and_version,
-           },
-           {
-               .member_type = Member::MemberType::kUsableVirtual,
-               .security_domains = {security_domain()},
-               .public_key = member_key_pair_2->public_key().ExportToBytes(),
-               .key_and_version = last_key_and_version,
-           }},
-          /*next_page_token=*/std::nullopt)
-          .SerializeAsString()));
+  EXPECT_TRUE(list_call.page_callback.Run(MakeSecurityDomainMembers(
+      {{
+           .member_type = Member::MemberType::kPhysical,
+           .security_domains = {security_domain()},
+           .public_key = member_key_pair_1->public_key().ExportToBytes(),
+           .key_and_version = last_key_and_version,
+       },
+       {
+           .member_type = Member::MemberType::kUsableVirtual,
+           .security_domains = {security_domain()},
+           .public_key = member_key_pair_2->public_key().ExportToBytes(),
+           .key_and_version = last_key_and_version,
+       }},
+      /*next_page_token=*/std::nullopt)));
+  std::move(list_call.completion_callback)
+      .Run(TrustedVaultRequest::HttpStatus::kSuccess);
 
-  const network::TestURLLoaderFactory::PendingRequest* pending_request =
-      GetPendingHTTPRequest();
-  ASSERT_THAT(pending_request, NotNull());
-  trusted_vault_pb::RotateSharedKeyRequest deserialized_body;
-  ASSERT_TRUE(deserialized_body.ParseFromString(
-      network::GetUploadData(pending_request->request)));
   // Verify member 1 was deduplicated and only 2 rotated keys were generated.
-  ASSERT_THAT(deserialized_body.rotated_shared_member_keys(), SizeIs(2));
+  ASSERT_THAT(rotate_call.request.rotated_shared_member_keys(), SizeIs(2));
   const trusted_vault_pb::RotatedSharedMemberKey* rotated_key_1 =
-      FindRotatedSharedMemberKey(deserialized_body, *member_key_pair_1);
+      FindRotatedSharedMemberKey(rotate_call.request, *member_key_pair_1);
   ASSERT_THAT(rotated_key_1, NotNull());
   EXPECT_THAT(DecryptTrustedVaultWrappedKey(
                   member_key_pair_1->private_key(),
@@ -2145,15 +1706,17 @@ TEST_P(TrustedVaultConnectionImplTest,
               Eq(new_key));
 
   const trusted_vault_pb::RotatedSharedMemberKey* rotated_key_2 =
-      FindRotatedSharedMemberKey(deserialized_body, *member_key_pair_2);
+      FindRotatedSharedMemberKey(rotate_call.request, *member_key_pair_2);
   ASSERT_THAT(rotated_key_2, NotNull());
   EXPECT_THAT(DecryptTrustedVaultWrappedKey(
                   member_key_pair_2->private_key(),
                   ProtoStringToBytes(rotated_key_2->wrapped_key())),
               Eq(new_key));
 
-  EXPECT_TRUE(RespondToRotateSharedKeyRequest(
-      net::HTTP_OK, response_proto.SerializeAsString()));
+  trusted_vault_pb::RotateSharedKeyResponse response_proto;
+  response_proto.set_new_epoch(new_epoch);
+  ASSERT_TRUE(rotate_call.callback);
+  std::move(rotate_call.callback).Run(response_proto);
 
   EXPECT_THAT(future.Get<0>(), Eq(TrustedVaultKeyRotationStatus::kSuccess));
   EXPECT_THAT(future.Get<1>(), Eq(new_epoch));
@@ -2164,20 +1727,55 @@ TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyListMembersFailed) {
                                                        /*version=*/200);
   const std::vector<uint8_t> new_key = {4, 5, 6};
 
-  base::test::TestFuture<TrustedVaultKeyRotationStatus, int> future;
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->RotateSharedKey(CoreAccountInfo(), security_domain(),
-                                    last_key_and_version, new_key,
-                                    future.GetCallback());
-  ASSERT_THAT(request, NotNull());
+  struct ErrorCase {
+    TrustedVaultRequest::HttpStatus http_status;
+    TrustedVaultKeyRotationStatus expected_status;
+  };
+  constexpr ErrorCase kErrorCases[] = {
+      {TrustedVaultRequest::HttpStatus::kNetworkError,
+       TrustedVaultKeyRotationStatus::kNetworkError},
+      {TrustedVaultRequest::HttpStatus::kBadRequest,
+       TrustedVaultKeyRotationStatus::kOtherError},
+      {TrustedVaultRequest::HttpStatus::kNotFound,
+       TrustedVaultKeyRotationStatus::kOtherError},
+      {TrustedVaultRequest::HttpStatus::kConflict,
+       TrustedVaultKeyRotationStatus::kOtherError},
+      {TrustedVaultRequest::HttpStatus::kOtherError,
+       TrustedVaultKeyRotationStatus::kOtherError},
+      {TrustedVaultRequest::HttpStatus::kTransientAccessTokenFetchError,
+       TrustedVaultKeyRotationStatus::kTransientAccessTokenFetchError},
+      {TrustedVaultRequest::HttpStatus::kPersistentAccessTokenFetchError,
+       TrustedVaultKeyRotationStatus::kPersistentAccessTokenFetchError},
+      {TrustedVaultRequest::HttpStatus::
+           kPrimaryAccountChangeAccessTokenFetchError,
+       TrustedVaultKeyRotationStatus::
+           kPrimaryAccountChangeAccessTokenFetchError},
+  };
 
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/true,
-      /*next_page_token=*/std::nullopt, net::HTTP_INTERNAL_SERVER_ERROR, ""));
+  EXPECT_CALL(mock_security_domain_service_client(), RotateSharedKey).Times(0);
 
-  EXPECT_THAT(future.Get<0>(), Eq(TrustedVaultKeyRotationStatus::kOtherError));
-  EXPECT_THAT(future.Get<1>(), Eq(0));
+  for (const ErrorCase& error_case : kErrorCases) {
+    SCOPED_TRACE(testing::Message()
+                 << "http_status=" << static_cast<int>(error_case.http_status));
+    PendingListMembersCall list_call;
+    ExpectListMembersForKeyRotation(&list_call);
+
+    base::HistogramTester histogram_tester;
+    base::test::TestFuture<TrustedVaultKeyRotationStatus, int> future;
+    std::unique_ptr<TrustedVaultConnection::Request> request =
+        connection()->RotateSharedKey(CoreAccountInfo(), security_domain(),
+                                      last_key_and_version, new_key,
+                                      future.GetCallback());
+    ASSERT_THAT(request, NotNull());
+
+    std::move(list_call.completion_callback).Run(error_case.http_status);
+
+    EXPECT_THAT(future.Get<0>(), Eq(error_case.expected_status));
+    EXPECT_THAT(future.Get<1>(), Eq(0));
+    histogram_tester.ExpectUniqueSample(
+        "TrustedVault.KeyRotationStatus." + security_domain_name_uma(),
+        error_case.expected_status, 1);
+  }
 }
 
 TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyEmptySecurityDomain) {
@@ -2185,6 +1783,10 @@ TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyEmptySecurityDomain) {
                                                        /*version=*/200);
   const std::vector<uint8_t> new_key = {4, 5, 6};
 
+  PendingListMembersCall list_call;
+  ExpectListMembersForKeyRotation(&list_call);
+  EXPECT_CALL(mock_security_domain_service_client(), RotateSharedKey).Times(0);
+
   base::test::TestFuture<TrustedVaultKeyRotationStatus, int> future;
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->RotateSharedKey(CoreAccountInfo(), security_domain(),
@@ -2192,19 +1794,16 @@ TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyEmptySecurityDomain) {
                                     future.GetCallback());
   ASSERT_THAT(request, NotNull());
 
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/true,
-      /*next_page_token=*/std::nullopt, net::HTTP_OK,
-      MakeSecurityDomainMembers(
-          {{
-              .member_type = Member::MemberType::kPhysical,
-              .security_domains = {"other_security_domain"},
-              .public_key = GenerateRandomPublicKey(),
-              .key_and_version = last_key_and_version,
-          }},
-          /*next_page_token=*/std::nullopt)
-          .SerializeAsString()));
+  EXPECT_TRUE(list_call.page_callback.Run(MakeSecurityDomainMembers(
+      {{
+          .member_type = Member::MemberType::kPhysical,
+          .security_domains = {"other_security_domain"},
+          .public_key = GenerateRandomPublicKey(),
+          .key_and_version = last_key_and_version,
+      }},
+      /*next_page_token=*/std::nullopt)));
+  std::move(list_call.completion_callback)
+      .Run(TrustedVaultRequest::HttpStatus::kSuccess);
 
   EXPECT_THAT(future.Get<0>(),
               Eq(TrustedVaultKeyRotationStatus::kEmptySecurityDomain));
@@ -2217,6 +1816,10 @@ TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyInvalidMemberProof) {
                                                         epoch);
   const std::vector<uint8_t> new_key = {4, 5, 6};
 
+  PendingListMembersCall list_call;
+  ExpectListMembersForKeyRotation(&list_call);
+  EXPECT_CALL(mock_security_domain_service_client(), RotateSharedKey).Times(0);
+
   base::test::TestFuture<TrustedVaultKeyRotationStatus, int> future;
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->RotateSharedKey(CoreAccountInfo(), security_domain(),
@@ -2224,45 +1827,18 @@ TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyInvalidMemberProof) {
                                     future.GetCallback());
   ASSERT_THAT(request, NotNull());
 
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/true,
-      /*next_page_token=*/std::nullopt, net::HTTP_OK,
-      MakeSecurityDomainMembers(
-          {{
-              .member_type = Member::MemberType::kPhysical,
-              .security_domains = {security_domain()},
-              .public_key = GenerateRandomPublicKey(),
-              .key_and_version =
-                  TrustedVaultKeyAndVersion(/*key=*/{1, 2, 3, 4}, epoch),
-          }},
-          /*next_page_token=*/std::nullopt)
-          .SerializeAsString()));
+  EXPECT_FALSE(list_call.page_callback.Run(MakeSecurityDomainMembers(
+      {{
+          .member_type = Member::MemberType::kPhysical,
+          .security_domains = {security_domain()},
+          .public_key = GenerateRandomPublicKey(),
+          .key_and_version =
+              TrustedVaultKeyAndVersion(/*key=*/{1, 2, 3, 4}, epoch),
+      }},
+      /*next_page_token=*/std::nullopt)));
 
   EXPECT_THAT(future.Get<0>(),
               Eq(TrustedVaultKeyRotationStatus::kKeyProofsVerificationFailed));
-  EXPECT_THAT(future.Get<1>(), Eq(0));
-}
-
-TEST_P(TrustedVaultConnectionImplTest,
-       RotateSharedKeyListMembersCorruptedProto) {
-  const TrustedVaultKeyAndVersion last_key_and_version(/*key=*/{1, 2, 3, 4},
-                                                       /*version=*/200);
-  const std::vector<uint8_t> new_key = {4, 5, 6};
-
-  base::test::TestFuture<TrustedVaultKeyRotationStatus, int> future;
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->RotateSharedKey(CoreAccountInfo(), security_domain(),
-                                    last_key_and_version, new_key,
-                                    future.GetCallback());
-  ASSERT_THAT(request, NotNull());
-
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/true,
-      /*next_page_token=*/std::nullopt, net::HTTP_OK, "corrupted_proto_bytes"));
-
-  EXPECT_THAT(future.Get<0>(), Eq(TrustedVaultKeyRotationStatus::kOtherError));
   EXPECT_THAT(future.Get<1>(), Eq(0));
 }
 
@@ -2270,6 +1846,10 @@ TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyInvalidMemberPublicKey) {
   const TrustedVaultKeyAndVersion last_key_and_version(/*key=*/{1, 2, 3, 4},
                                                        /*version=*/200);
   const std::vector<uint8_t> new_key = {4, 5, 6};
+
+  PendingListMembersCall list_call;
+  ExpectListMembersForKeyRotation(&list_call);
+  EXPECT_CALL(mock_security_domain_service_client(), RotateSharedKey).Times(0);
 
   base::test::TestFuture<TrustedVaultKeyRotationStatus, int> future;
   std::unique_ptr<TrustedVaultConnection::Request> request =
@@ -2296,11 +1876,7 @@ TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyInvalidMemberPublicKey) {
   members_response.mutable_security_domain_members(1)->set_public_key(
       "invalid-public-key");
 
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/true,
-      /*next_page_token=*/std::nullopt, net::HTTP_OK,
-      members_response.SerializeAsString()));
+  EXPECT_FALSE(list_call.page_callback.Run(members_response));
 
   EXPECT_THAT(future.Get<0>(),
               Eq(TrustedVaultKeyRotationStatus::kKeyProofsVerificationFailed));
@@ -2313,6 +1889,10 @@ TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyMissingMemberEpochKey) {
       key, /*version=*/201);
   const std::vector<uint8_t> new_key = {4, 5, 6};
 
+  PendingListMembersCall list_call;
+  ExpectListMembersForKeyRotation(&list_call);
+  EXPECT_CALL(mock_security_domain_service_client(), RotateSharedKey).Times(0);
+
   base::test::TestFuture<TrustedVaultKeyRotationStatus, int> future;
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->RotateSharedKey(CoreAccountInfo(), security_domain(),
@@ -2320,22 +1900,15 @@ TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyMissingMemberEpochKey) {
                                     future.GetCallback());
   ASSERT_THAT(request, NotNull());
 
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/true,
-      /*next_page_token=*/std::nullopt, net::HTTP_OK,
-      MakeSecurityDomainMembers(
-          {{
-              .member_type = Member::MemberType::kPhysical,
-              .security_domains = {security_domain()},
-              .public_key = GenerateRandomPublicKey(),
-              .key_and_version =
-                  TrustedVaultKeyAndVersion(key, /*version=*/200),
-          }},
-          /*next_page_token=*/std::nullopt)
-          .SerializeAsString()));
+  EXPECT_FALSE(list_call.page_callback.Run(MakeSecurityDomainMembers(
+      {{
+          .member_type = Member::MemberType::kPhysical,
+          .security_domains = {security_domain()},
+          .public_key = GenerateRandomPublicKey(),
+          .key_and_version = TrustedVaultKeyAndVersion(key, /*version=*/200),
+      }},
+      /*next_page_token=*/std::nullopt)));
 
-  EXPECT_THAT(GetPendingHTTPRequest(), IsNull());
   EXPECT_THAT(future.Get<0>(),
               Eq(TrustedVaultKeyRotationStatus::kKeyProofsVerificationFailed));
   EXPECT_THAT(future.Get<1>(), Eq(0));
@@ -2347,6 +1920,10 @@ TEST_P(TrustedVaultConnectionImplTest,
   const TrustedVaultKeyAndVersion last_key_and_version(key, /*version=*/200);
   const std::vector<uint8_t> new_key = {4, 5, 6};
 
+  PendingListMembersCall list_call;
+  ExpectListMembersForKeyRotation(&list_call);
+  EXPECT_CALL(mock_security_domain_service_client(), RotateSharedKey).Times(0);
+
   base::test::TestFuture<TrustedVaultKeyRotationStatus, int> future;
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->RotateSharedKey(CoreAccountInfo(), security_domain(),
@@ -2354,22 +1931,15 @@ TEST_P(TrustedVaultConnectionImplTest,
                                     future.GetCallback());
   ASSERT_THAT(request, NotNull());
 
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/true,
-      /*next_page_token=*/std::nullopt, net::HTTP_OK,
-      MakeSecurityDomainMembers(
-          {{
-              .member_type = Member::MemberType::kPhysical,
-              .security_domains = {security_domain()},
-              .public_key = GenerateRandomPublicKey(),
-              .key_and_version =
-                  TrustedVaultKeyAndVersion(key, /*version=*/201),
-          }},
-          /*next_page_token=*/std::nullopt)
-          .SerializeAsString()));
+  EXPECT_FALSE(list_call.page_callback.Run(MakeSecurityDomainMembers(
+      {{
+          .member_type = Member::MemberType::kPhysical,
+          .security_domains = {security_domain()},
+          .public_key = GenerateRandomPublicKey(),
+          .key_and_version = TrustedVaultKeyAndVersion(key, /*version=*/201),
+      }},
+      /*next_page_token=*/std::nullopt)));
 
-  EXPECT_THAT(GetPendingHTTPRequest(), IsNull());
   EXPECT_THAT(future.Get<0>(),
               Eq(TrustedVaultKeyRotationStatus::kLocalDataObsolete));
   EXPECT_THAT(future.Get<1>(), Eq(0));
@@ -2405,6 +1975,10 @@ TEST_P(TrustedVaultConnectionImplTest,
       ComputeMemberProof(member_key_pair->public_key(), newer_key),
       newer_shared_key->mutable_member_proof());
 
+  PendingListMembersCall list_call;
+  ExpectListMembersForKeyRotation(&list_call);
+  EXPECT_CALL(mock_security_domain_service_client(), RotateSharedKey).Times(0);
+
   base::test::TestFuture<TrustedVaultKeyRotationStatus, int> future;
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->RotateSharedKey(CoreAccountInfo(), security_domain(),
@@ -2412,13 +1986,8 @@ TEST_P(TrustedVaultConnectionImplTest,
                                     future.GetCallback());
   ASSERT_THAT(request, NotNull());
 
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/true,
-      /*next_page_token=*/std::nullopt, net::HTTP_OK,
-      members_response.SerializeAsString()));
+  EXPECT_FALSE(list_call.page_callback.Run(members_response));
 
-  EXPECT_THAT(GetPendingHTTPRequest(), IsNull());
   EXPECT_THAT(future.Get<0>(),
               Eq(TrustedVaultKeyRotationStatus::kLocalDataObsolete));
   EXPECT_THAT(future.Get<1>(), Eq(0));
@@ -2442,6 +2011,10 @@ TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyEmptyMemberKeys) {
       ->mutable_memberships(0)
       ->clear_keys();
 
+  PendingListMembersCall list_call;
+  ExpectListMembersForKeyRotation(&list_call);
+  EXPECT_CALL(mock_security_domain_service_client(), RotateSharedKey).Times(0);
+
   base::test::TestFuture<TrustedVaultKeyRotationStatus, int> future;
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->RotateSharedKey(CoreAccountInfo(), security_domain(),
@@ -2449,35 +2022,18 @@ TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyEmptyMemberKeys) {
                                     future.GetCallback());
   ASSERT_THAT(request, NotNull());
 
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/true,
-      /*next_page_token=*/std::nullopt, net::HTTP_OK,
-      members_response.SerializeAsString()));
+  EXPECT_FALSE(list_call.page_callback.Run(members_response));
 
-  EXPECT_THAT(GetPendingHTTPRequest(), IsNull());
   EXPECT_THAT(future.Get<0>(),
               Eq(TrustedVaultKeyRotationStatus::kKeyProofsVerificationFailed));
   EXPECT_THAT(future.Get<1>(), Eq(0));
 }
 
-TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyNetworkError) {
+TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyErrors) {
   const TrustedVaultKeyAndVersion last_key_and_version(/*key=*/{1, 2, 3, 4},
                                                        /*version=*/200);
   const std::vector<uint8_t> new_key = {4, 5, 6};
-
-  base::test::TestFuture<TrustedVaultKeyRotationStatus, int> future;
-
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->RotateSharedKey(CoreAccountInfo(), security_domain(),
-                                    last_key_and_version, new_key,
-                                    future.GetCallback());
-  ASSERT_THAT(request, NotNull());
-
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/true,
-      /*next_page_token=*/std::nullopt, net::HTTP_OK,
+  const trusted_vault_pb::ListSecurityDomainMembersResponse members_response =
       MakeSecurityDomainMembers(
           {{
               .member_type = Member::MemberType::kPhysical,
@@ -2485,201 +2041,70 @@ TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyNetworkError) {
               .public_key = GenerateRandomPublicKey(),
               .key_and_version = last_key_and_version,
           }},
-          /*next_page_token=*/std::nullopt)
-          .SerializeAsString()));
+          /*next_page_token=*/std::nullopt);
 
-  // Advance time to bypass retry logic.
-  task_environment().FastForwardBy(
-      TrustedVaultConnectionImpl::kMaxKeyRotationRetryDuration);
+  struct ErrorCase {
+    TrustedVaultRequest::HttpStatus http_status;
+    TrustedVaultKeyRotationStatus expected_status;
+  };
+  constexpr ErrorCase kErrorCases[] = {
+      {TrustedVaultRequest::HttpStatus::kNetworkError,
+       TrustedVaultKeyRotationStatus::kNetworkError},
+      {TrustedVaultRequest::HttpStatus::kBadRequest,
+       TrustedVaultKeyRotationStatus::kMembershipMismatch},
+      {TrustedVaultRequest::HttpStatus::kNotFound,
+       TrustedVaultKeyRotationStatus::kEmptySecurityDomain},
+      {TrustedVaultRequest::HttpStatus::kConflict,
+       TrustedVaultKeyRotationStatus::kLocalDataObsolete},
+      {TrustedVaultRequest::HttpStatus::kOtherError,
+       TrustedVaultKeyRotationStatus::kOtherError},
+      {TrustedVaultRequest::HttpStatus::kTransientAccessTokenFetchError,
+       TrustedVaultKeyRotationStatus::kTransientAccessTokenFetchError},
+      {TrustedVaultRequest::HttpStatus::kPersistentAccessTokenFetchError,
+       TrustedVaultKeyRotationStatus::kPersistentAccessTokenFetchError},
+      {TrustedVaultRequest::HttpStatus::
+           kPrimaryAccountChangeAccessTokenFetchError,
+       TrustedVaultKeyRotationStatus::
+           kPrimaryAccountChangeAccessTokenFetchError},
+  };
 
-  EXPECT_TRUE(RespondToRotateSharedKeyRequestWithNetworkError());
+  for (const ErrorCase& error_case : kErrorCases) {
+    SCOPED_TRACE(testing::Message()
+                 << "http_status=" << static_cast<int>(error_case.http_status));
+    PendingListMembersCall list_call;
+    ExpectListMembersForKeyRotation(&list_call);
+    PendingRotateSharedKeyCall rotate_call;
+    ExpectRotateSharedKey(&rotate_call);
 
-  EXPECT_THAT(future.Get<0>(),
-              Eq(TrustedVaultKeyRotationStatus::kNetworkError));
-  EXPECT_THAT(future.Get<1>(), Eq(0));
-}
+    base::HistogramTester histogram_tester;
+    base::test::TestFuture<TrustedVaultKeyRotationStatus, int> future;
+    std::unique_ptr<TrustedVaultConnection::Request> request =
+        connection()->RotateSharedKey(CoreAccountInfo(), security_domain(),
+                                      last_key_and_version, new_key,
+                                      future.GetCallback());
+    ASSERT_THAT(request, NotNull());
 
-TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyBadRequest) {
-  const TrustedVaultKeyAndVersion last_key_and_version(/*key=*/{1, 2, 3, 4},
-                                                       /*version=*/200);
-  const std::vector<uint8_t> new_key = {4, 5, 6};
-  const std::string members_response =
-      MakeSecurityDomainMembers(
-          {{
-              .member_type = Member::MemberType::kPhysical,
-              .security_domains = {security_domain()},
-              .public_key = GenerateRandomPublicKey(),
-              .key_and_version = last_key_and_version,
-          }},
-          /*next_page_token=*/std::nullopt)
-          .SerializeAsString();
+    EXPECT_TRUE(list_call.page_callback.Run(members_response));
+    std::move(list_call.completion_callback)
+        .Run(TrustedVaultRequest::HttpStatus::kSuccess);
 
-  base::HistogramTester histogram_tester;
-  base::test::TestFuture<TrustedVaultKeyRotationStatus, int> future;
+    ASSERT_TRUE(rotate_call.callback);
+    std::move(rotate_call.callback)
+        .Run(base::unexpected(error_case.http_status));
 
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->RotateSharedKey(CoreAccountInfo(), security_domain(),
-                                    last_key_and_version, new_key,
-                                    future.GetCallback());
-  ASSERT_THAT(request, NotNull());
-
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/true,
-      /*next_page_token=*/std::nullopt, net::HTTP_OK, members_response));
-  EXPECT_TRUE(RespondToRotateSharedKeyRequest(net::HTTP_BAD_REQUEST, ""));
-
-  EXPECT_THAT(future.Get<0>(),
-              Eq(TrustedVaultKeyRotationStatus::kMembershipMismatch));
-  EXPECT_THAT(future.Get<1>(), Eq(0));
-  histogram_tester.ExpectUniqueSample(
-      /*name=*/"TrustedVault.KeyRotationStatus." + security_domain_name_uma(),
-      /*sample=*/TrustedVaultKeyRotationStatus::kMembershipMismatch,
-      /*expected_bucket_count=*/1);
-}
-
-TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyNotFound) {
-  const TrustedVaultKeyAndVersion last_key_and_version(/*key=*/{1, 2, 3, 4},
-                                                       /*version=*/200);
-  const std::vector<uint8_t> new_key = {4, 5, 6};
-
-  base::test::TestFuture<TrustedVaultKeyRotationStatus, int> future;
-
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->RotateSharedKey(CoreAccountInfo(), security_domain(),
-                                    last_key_and_version, new_key,
-                                    future.GetCallback());
-  ASSERT_THAT(request, NotNull());
-
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/true,
-      /*next_page_token=*/std::nullopt, net::HTTP_OK,
-      MakeSecurityDomainMembers(
-          {{
-              .member_type = Member::MemberType::kPhysical,
-              .security_domains = {security_domain()},
-              .public_key = GenerateRandomPublicKey(),
-              .key_and_version = last_key_and_version,
-          }},
-          /*next_page_token=*/std::nullopt)
-          .SerializeAsString()));
-  EXPECT_TRUE(RespondToRotateSharedKeyRequest(net::HTTP_NOT_FOUND, ""));
-
-  EXPECT_THAT(future.Get<0>(),
-              Eq(TrustedVaultKeyRotationStatus::kEmptySecurityDomain));
-  EXPECT_THAT(future.Get<1>(), Eq(0));
-}
-
-TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyConflict) {
-  const TrustedVaultKeyAndVersion last_key_and_version(/*key=*/{1, 2, 3, 4},
-                                                       /*version=*/200);
-  const std::vector<uint8_t> new_key = {4, 5, 6};
-
-  base::HistogramTester histogram_tester;
-  base::test::TestFuture<TrustedVaultKeyRotationStatus, int> future;
-
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->RotateSharedKey(CoreAccountInfo(), security_domain(),
-                                    last_key_and_version, new_key,
-                                    future.GetCallback());
-  ASSERT_THAT(request, NotNull());
-
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/true,
-      /*next_page_token=*/std::nullopt, net::HTTP_OK,
-      MakeSecurityDomainMembers(
-          {{
-              .member_type = Member::MemberType::kPhysical,
-              .security_domains = {security_domain()},
-              .public_key = GenerateRandomPublicKey(),
-              .key_and_version = last_key_and_version,
-          }},
-          /*next_page_token=*/std::nullopt)
-          .SerializeAsString()));
-  EXPECT_TRUE(RespondToRotateSharedKeyRequest(net::HTTP_CONFLICT, ""));
-
-  EXPECT_THAT(future.Get<0>(),
-              Eq(TrustedVaultKeyRotationStatus::kLocalDataObsolete));
-  EXPECT_THAT(future.Get<1>(), Eq(0));
-  histogram_tester.ExpectUniqueSample(
-      /*name=*/"TrustedVault.KeyRotationStatus." + security_domain_name_uma(),
-      /*sample=*/TrustedVaultKeyRotationStatus::kLocalDataObsolete,
-      /*expected_bucket_count=*/1);
-}
-
-TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyInternalServerError) {
-  const TrustedVaultKeyAndVersion last_key_and_version(/*key=*/{1, 2, 3, 4},
-                                                       /*version=*/200);
-  const std::vector<uint8_t> new_key = {4, 5, 6};
-
-  base::test::TestFuture<TrustedVaultKeyRotationStatus, int> future;
-
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->RotateSharedKey(CoreAccountInfo(), security_domain(),
-                                    last_key_and_version, new_key,
-                                    future.GetCallback());
-  ASSERT_THAT(request, NotNull());
-
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/true,
-      /*next_page_token=*/std::nullopt, net::HTTP_OK,
-      MakeSecurityDomainMembers(
-          {{
-              .member_type = Member::MemberType::kPhysical,
-              .security_domains = {security_domain()},
-              .public_key = GenerateRandomPublicKey(),
-              .key_and_version = last_key_and_version,
-          }},
-          /*next_page_token=*/std::nullopt)
-          .SerializeAsString()));
-  EXPECT_TRUE(
-      RespondToRotateSharedKeyRequest(net::HTTP_INTERNAL_SERVER_ERROR, ""));
-
-  EXPECT_THAT(future.Get<0>(), Eq(TrustedVaultKeyRotationStatus::kOtherError));
-  EXPECT_THAT(future.Get<1>(), Eq(0));
-}
-
-TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyParsingError) {
-  const TrustedVaultKeyAndVersion last_key_and_version(/*key=*/{1, 2, 3, 4},
-                                                       /*version=*/200);
-  const std::vector<uint8_t> new_key = {4, 5, 6};
-
-  base::test::TestFuture<TrustedVaultKeyRotationStatus, int> future;
-
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->RotateSharedKey(CoreAccountInfo(), security_domain(),
-                                    last_key_and_version, new_key,
-                                    future.GetCallback());
-  ASSERT_THAT(request, NotNull());
-
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/true,
-      /*next_page_token=*/std::nullopt, net::HTTP_OK,
-      MakeSecurityDomainMembers(
-          {{
-              .member_type = Member::MemberType::kPhysical,
-              .security_domains = {security_domain()},
-              .public_key = GenerateRandomPublicKey(),
-              .key_and_version = last_key_and_version,
-          }},
-          /*next_page_token=*/std::nullopt)
-          .SerializeAsString()));
-  EXPECT_TRUE(
-      RespondToRotateSharedKeyRequest(net::HTTP_OK, "corrupted_proto_bytes"));
-
-  EXPECT_THAT(future.Get<0>(), Eq(TrustedVaultKeyRotationStatus::kOtherError));
-  EXPECT_THAT(future.Get<1>(), Eq(0));
+    EXPECT_THAT(future.Get<0>(), Eq(error_case.expected_status));
+    EXPECT_THAT(future.Get<1>(), Eq(0));
+    histogram_tester.ExpectUniqueSample(
+        "TrustedVault.KeyRotationStatus." + security_domain_name_uma(),
+        error_case.expected_status, 1);
+  }
 }
 
 TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyInvalidNewEpoch) {
   const TrustedVaultKeyAndVersion last_key_and_version(/*key=*/{1, 2, 3, 4},
                                                        /*version=*/200);
   const std::vector<uint8_t> new_key = {4, 5, 6};
-  const std::string members_response =
+  const trusted_vault_pb::ListSecurityDomainMembersResponse members_response =
       MakeSecurityDomainMembers(
           {{
               .member_type = Member::MemberType::kPhysical,
@@ -2687,88 +2112,51 @@ TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyInvalidNewEpoch) {
               .public_key = GenerateRandomPublicKey(),
               .key_and_version = last_key_and_version,
           }},
-          /*next_page_token=*/std::nullopt)
-          .SerializeAsString();
+          /*next_page_token=*/std::nullopt);
 
-  // Case 1: Empty response body (proto3 `new_epoch` defaults to 0).
-  {
+  for (int invalid_epoch : {0, last_key_and_version.version}) {
+    PendingListMembersCall list_call;
+    ExpectListMembersForKeyRotation(&list_call);
+    PendingRotateSharedKeyCall rotate_call;
+    ExpectRotateSharedKey(&rotate_call);
+
     base::test::TestFuture<TrustedVaultKeyRotationStatus, int> future;
     std::unique_ptr<TrustedVaultConnection::Request> request =
         connection()->RotateSharedKey(CoreAccountInfo(), security_domain(),
                                       last_key_and_version, new_key,
                                       future.GetCallback());
     ASSERT_THAT(request, NotNull());
-    ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-        /*security_domain_filter=*/{security_domain()},
-        /*member_filter=*/{}, /*force_strong_read=*/true,
-        /*next_page_token=*/std::nullopt, net::HTTP_OK, members_response));
-    EXPECT_TRUE(RespondToRotateSharedKeyRequest(net::HTTP_OK, ""));
-    EXPECT_THAT(future.Get<0>(),
-                Eq(TrustedVaultKeyRotationStatus::kOtherError));
-    EXPECT_THAT(future.Get<1>(), Eq(0));
-  }
 
-  // Case 2: Non-advancing `new_epoch` (`new_epoch == base_epoch`).
-  {
+    EXPECT_TRUE(list_call.page_callback.Run(members_response));
+    std::move(list_call.completion_callback)
+        .Run(TrustedVaultRequest::HttpStatus::kSuccess);
+
     trusted_vault_pb::RotateSharedKeyResponse response_proto;
-    response_proto.set_new_epoch(last_key_and_version.version);
+    response_proto.set_new_epoch(invalid_epoch);
+    ASSERT_TRUE(rotate_call.callback);
+    std::move(rotate_call.callback).Run(response_proto);
 
-    base::test::TestFuture<TrustedVaultKeyRotationStatus, int> future;
-    std::unique_ptr<TrustedVaultConnection::Request> request =
-        connection()->RotateSharedKey(CoreAccountInfo(), security_domain(),
-                                      last_key_and_version, new_key,
-                                      future.GetCallback());
-    ASSERT_THAT(request, NotNull());
-    ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-        /*security_domain_filter=*/{security_domain()},
-        /*member_filter=*/{}, /*force_strong_read=*/true,
-        /*next_page_token=*/std::nullopt, net::HTTP_OK, members_response));
-    EXPECT_TRUE(RespondToRotateSharedKeyRequest(
-        net::HTTP_OK, response_proto.SerializeAsString()));
     EXPECT_THAT(future.Get<0>(),
                 Eq(TrustedVaultKeyRotationStatus::kOtherError));
     EXPECT_THAT(future.Get<1>(), Eq(0));
   }
-}
-
-TEST_P(TrustedVaultConnectionImplTest,
-       RotateSharedKeyAccessTokenFetchingFailure) {
-  std::unique_ptr<TrustedVaultConnectionImpl> connection =
-      CreateConnectionWithAccessTokenError(
-          TrustedVaultAccessTokenFetcher::FetchingError::kPersistentAuthError);
-
-  const TrustedVaultKeyAndVersion last_key_and_version(/*key=*/{1, 2, 3, 4},
-                                                       /*version=*/200);
-  const std::vector<uint8_t> new_key = {4, 5, 6};
-
-  base::HistogramTester histogram_tester;
-  base::test::TestFuture<TrustedVaultKeyRotationStatus, int> future;
-
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection->RotateSharedKey(CoreAccountInfo(), security_domain(),
-                                  last_key_and_version, new_key,
-                                  future.GetCallback());
-  ASSERT_THAT(request, NotNull());
-
-  // No requests should be sent to the network.
-  EXPECT_THAT(GetPendingHTTPRequest(), IsNull());
-
-  EXPECT_THAT(
-      future.Get<0>(),
-      Eq(TrustedVaultKeyRotationStatus::kPersistentAccessTokenFetchError));
-  EXPECT_THAT(future.Get<1>(), Eq(0));
-  histogram_tester.ExpectUniqueSample(
-      /*name=*/"TrustedVault.KeyRotationStatus." + security_domain_name_uma(),
-      /*sample=*/
-      TrustedVaultKeyRotationStatus::kPersistentAccessTokenFetchError,
-      /*expected_bucket_count=*/1);
 }
 
 TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyCancellation) {
+  class DestructionTrackingRequest : public TrustedVaultConnection::Request {
+   public:
+    explicit DestructionTrackingRequest(bool* destroyed)
+        : destroyed_(CHECK_DEREF(destroyed)) {}
+    ~DestructionTrackingRequest() override { *destroyed_ = true; }
+
+   private:
+    const raw_ref<bool> destroyed_;
+  };
+
   const TrustedVaultKeyAndVersion last_key_and_version(/*key=*/{1, 2, 3, 4},
                                                        /*version=*/200);
   const std::vector<uint8_t> new_key = {4, 5, 6};
-  const std::string members_response =
+  const trusted_vault_pb::ListSecurityDomainMembersResponse members_response =
       MakeSecurityDomainMembers(
           {{
               .member_type = Member::MemberType::kPhysical,
@@ -2776,39 +2164,105 @@ TEST_P(TrustedVaultConnectionImplTest, RotateSharedKeyCancellation) {
               .public_key = GenerateRandomPublicKey(),
               .key_and_version = last_key_and_version,
           }},
-          /*next_page_token=*/std::nullopt)
-          .SerializeAsString();
+          /*next_page_token=*/std::nullopt);
 
   base::HistogramTester histogram_tester;
   base::MockCallback<TrustedVaultConnection::RotateSharedKeyCallback> callback;
   EXPECT_CALL(callback, Run).Times(0);
 
-  // Cancel while ListSecurityDomainMembers is in flight.
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->RotateSharedKey(CoreAccountInfo(), security_domain(),
-                                    last_key_and_version, new_key,
-                                    callback.Get());
-  ASSERT_THAT(request, NotNull());
-  request.reset();
-  RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/true,
-      /*next_page_token=*/std::nullopt, net::HTTP_OK, members_response);
+  // 1. Cancel while ListSecurityDomainMembers is in flight.
+  {
+    bool list_request_destroyed = false;
+    EXPECT_CALL(
+        mock_security_domain_service_client(),
+        ListSecurityDomainMembers(Eq(CoreAccountId()), Eq(security_domain()), _,
+                                  Eq(true), _, _, _, _))
+        .WillOnce(testing::WithoutArgs([&] {
+          return std::make_unique<DestructionTrackingRequest>(
+              &list_request_destroyed);
+        }));
 
-  // Cancel while RotateSharedKey POST is in flight.
-  request = connection()->RotateSharedKey(CoreAccountInfo(), security_domain(),
-                                          last_key_and_version, new_key,
-                                          callback.Get());
-  ASSERT_THAT(request, NotNull());
-  ASSERT_TRUE(RespondToListSecurityDomainMembersRequest(
-      /*security_domain_filter=*/{security_domain()},
-      /*member_filter=*/{}, /*force_strong_read=*/true,
-      /*next_page_token=*/std::nullopt, net::HTTP_OK, members_response));
-  request.reset();
-  RespondToRotateSharedKeyRequest(net::HTTP_OK, /*response_content=*/"");
+    std::unique_ptr<TrustedVaultConnection::Request> request =
+        connection()->RotateSharedKey(CoreAccountInfo(), security_domain(),
+                                      last_key_and_version, new_key,
+                                      callback.Get());
+    ASSERT_THAT(request, NotNull());
+    EXPECT_FALSE(list_request_destroyed);
+    request.reset();
+    EXPECT_TRUE(list_request_destroyed);
+  }
+  testing::Mock::VerifyAndClearExpectations(
+      &mock_security_domain_service_client());
+
+  // 2. Cancel while RotateSharedKey is in flight.
+  {
+    PendingListMembersCall list_call;
+    ExpectListMembersForKeyRotation(&list_call);
+
+    bool rotate_request_destroyed = false;
+    EXPECT_CALL(
+        mock_security_domain_service_client(),
+        RotateSharedKey(Eq(CoreAccountId()), Eq(security_domain()), _, _, _, _))
+        .WillOnce(testing::WithoutArgs([&] {
+          return std::make_unique<DestructionTrackingRequest>(
+              &rotate_request_destroyed);
+        }));
+
+    std::unique_ptr<TrustedVaultConnection::Request> request =
+        connection()->RotateSharedKey(CoreAccountInfo(), security_domain(),
+                                      last_key_and_version, new_key,
+                                      callback.Get());
+    ASSERT_THAT(request, NotNull());
+    EXPECT_TRUE(list_call.page_callback.Run(members_response));
+    std::move(list_call.completion_callback)
+        .Run(TrustedVaultRequest::HttpStatus::kSuccess);
+    EXPECT_FALSE(rotate_request_destroyed);
+    request.reset();
+    EXPECT_TRUE(rotate_request_destroyed);
+  }
 
   histogram_tester.ExpectTotalCount(
       "TrustedVault.KeyRotationStatus." + security_domain_name_uma(), 0);
+
+  // 3. Destroying `request` synchronously inside the `RotateSharedKey` callback
+  // (e.g. on synchronous access token fetch failure) must not cause UAF.
+  {
+    PendingListMembersCall list_call;
+    ExpectListMembersForKeyRotation(&list_call);
+    EXPECT_CALL(
+        mock_security_domain_service_client(),
+        RotateSharedKey(Eq(CoreAccountId()), Eq(security_domain()), _, _, _, _))
+        .WillOnce([](const CoreAccountId&, SecurityDomainId,
+                     const trusted_vault_pb::RotateSharedKeyRequest&,
+                     base::TimeDelta,
+                     TrustedVaultRequest::RecordFetchStatusCallback,
+                     SecurityDomainServiceClient::RotateSharedKeyCallback
+                         rotate_callback) {
+          std::move(rotate_callback)
+              .Run(base::unexpected(
+                  TrustedVaultRequest::HttpStatus::
+                      kPrimaryAccountChangeAccessTokenFetchError));
+          return std::make_unique<TrustedVaultConnection::Request>();
+        });
+
+    std::unique_ptr<TrustedVaultConnection::Request> request;
+    TrustedVaultKeyRotationStatus received_status =
+        TrustedVaultKeyRotationStatus::kSuccess;
+    request = connection()->RotateSharedKey(
+        CoreAccountInfo(), security_domain(), last_key_and_version, new_key,
+        base::BindLambdaForTesting(
+            [&](TrustedVaultKeyRotationStatus status, int) {
+              received_status = status;
+              request.reset();
+            }));
+    ASSERT_THAT(request, NotNull());
+    EXPECT_TRUE(list_call.page_callback.Run(members_response));
+    std::move(list_call.completion_callback)
+        .Run(TrustedVaultRequest::HttpStatus::kSuccess);
+    EXPECT_EQ(received_status, TrustedVaultKeyRotationStatus::
+                                   kPrimaryAccountChangeAccessTokenFetchError);
+    EXPECT_EQ(request, nullptr);
+  }
 }
 
 }  // namespace

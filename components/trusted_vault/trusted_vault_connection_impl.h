@@ -60,6 +60,7 @@ class TrustedVaultConnectionImpl : public TrustedVaultConnection {
       const TrustedVaultConnectionImpl& other) = delete;
   ~TrustedVaultConnectionImpl() override;
 
+  // TrustedVaultConnection:
   std::unique_ptr<Request> RegisterAuthenticationFactor(
       const CoreAccountInfo& account_info,
       SecurityDomainId security_domain,
