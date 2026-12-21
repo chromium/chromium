@@ -52,7 +52,6 @@
 
 using base::android::ConvertJavaStringToUTF8;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaByteArrayToByteVector;
 using base::android::JavaByteArrayToString;
 using base::android::ToJavaByteArray;
 using jni_zero::AttachCurrentThread;
@@ -899,23 +898,17 @@ void MediaDrmBridge::OnPromiseRejected(JNIEnv* env,
                      ConvertJavaStringToUTF8(env, j_error_message)));
 }
 
-void MediaDrmBridge::OnSessionMessage(JNIEnv* env,
-                                      JavaRef<jbyteArray> j_session_id,
-                                      int32_t j_message_type,
-                                      JavaRef<jbyteArray> j_message) {
+void MediaDrmBridge::OnSessionMessage(std::string&& session_id,
+                                      int32_t message_type,
+                                      std::vector<uint8_t>&& message) {
   DCHECK(task_runner_->BelongsToCurrentThread());
   DVLOG(2) << __func__;
 
-  std::vector<uint8_t> message;
-  JavaByteArrayToByteVector(env, j_message, &message);
-  CdmMessageType message_type =
-      GetMessageType(static_cast<RequestType>(j_message_type));
-
-  std::string session_id;
-  JavaByteArrayToString(env, j_session_id, &session_id);
   task_runner_->PostTask(
-      FROM_HERE, base::BindOnce(session_message_cb_, std::move(session_id),
-                                message_type, message));
+      FROM_HERE,
+      base::BindOnce(session_message_cb_, std::move(session_id),
+                     GetMessageType(static_cast<RequestType>(message_type)),
+                     std::move(message)));
 }
 
 void MediaDrmBridge::OnSessionClosed(JNIEnv* env,

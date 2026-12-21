@@ -1971,7 +1971,10 @@ public class MediaDrmBridge {
                 long nativeMediaDrmBridge, long promiseId, long systemCode, String errorMessage);
 
         void onSessionMessage(
-                long nativeMediaDrmBridge, byte[] emeSessionId, int requestType, byte[] message);
+                long nativeMediaDrmBridge,
+                @JniType("std::string") byte[] emeSessionId,
+                int requestType,
+                @JniType("std::vector<uint8_t>") byte[] message);
 
         void onSessionClosed(long nativeMediaDrmBridge, byte[] emeSessionId, int reason);
 

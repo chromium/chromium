@@ -311,10 +311,9 @@ class MEDIA_EXPORT MediaDrmBridge : public ContentDecryptionModule,
 
   // Session event callbacks.
 
-  void OnSessionMessage(JNIEnv* env,
-                        jni_zero::JavaRef<jbyteArray> j_session_id,
-                        int32_t j_message_type,
-                        jni_zero::JavaRef<jbyteArray> j_message);
+  void OnSessionMessage(std::string&& session_id,
+                        int32_t message_type,
+                        std::vector<uint8_t>&& message);
   void OnSessionClosed(JNIEnv* env,
                        jni_zero::JavaRef<jbyteArray> j_session_id,
                        int32_t j_reason);
