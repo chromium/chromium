@@ -12,6 +12,7 @@
 #include "third_party/libaddressinput/chromium/chrome_address_validator.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "components/autofill/android/main_autofill_jni_headers/AddressNormalizer_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif
 
@@ -48,7 +49,7 @@ class AddressNormalizer : public LoadRulesListener {
 
 #if BUILDFLAG(IS_ANDROID)
   // Return the java object that provides access to the AddressNormalizer.
-  virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() = 0;
+  virtual jni_zero::ScopedJavaLocalRef<JAddressNormalizer> GetJavaObject() = 0;
 #endif  // BUILDFLAG(IS_ANDROID)
 };
 

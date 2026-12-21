@@ -275,12 +275,13 @@ bool AddressNormalizerImpl::NormalizeAddressSync(AutofillProfile* profile) {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-jni_zero::ScopedJavaLocalRef<jobject> AddressNormalizerImpl::GetJavaObject() {
+jni_zero::ScopedJavaLocalRef<JAddressNormalizer>
+AddressNormalizerImpl::GetJavaObject() {
   if (!java_ref_) {
     java_ref_.Reset(Java_AddressNormalizer_Constructor(
         jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this)));
   }
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_ref_);
+  return jni_zero::ScopedJavaLocalRef<JAddressNormalizer>(java_ref_);
 }
 
 void AddressNormalizerImpl::LoadRulesForAddressNormalization(
@@ -289,9 +290,10 @@ void AddressNormalizerImpl::LoadRulesForAddressNormalization(
 }
 
 void AddressNormalizerImpl::StartAddressNormalization(
-    jni_zero::JavaRef<jobject> jprofile,
+    jni_zero::JavaRef<JAutofillProfile> jprofile,
     int32_t jtimeout_seconds,
-    jni_zero::JavaRef<jobject> jdelegate) {
+    jni_zero::JavaRef<JAddressNormalizer_NormalizedAddressRequestDelegate>
+        jdelegate) {
   // TODO(crbug.com/40282123): Check if existing profile needs to be passed.
   AutofillProfile profile = AutofillProfile::CreateFromJavaObject(
       jprofile, /*existing_profile=*/nullptr, app_locale_);

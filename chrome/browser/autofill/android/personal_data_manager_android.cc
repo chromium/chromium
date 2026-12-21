@@ -122,7 +122,7 @@ void PersonalDataManagerAndroid::Destroy() {
 }
 
 // static
-ScopedJavaLocalRef<jobject>
+ScopedJavaLocalRef<JPersonalDataManager_CreditCard>
 PersonalDataManagerAndroid::CreateJavaCreditCardFromNative(
     JNIEnv* env,
     const CreditCard& card) {
@@ -154,7 +154,7 @@ PersonalDataManagerAndroid::CreateJavaCreditCardFromNative(
 
 // static
 void PersonalDataManagerAndroid::PopulateNativeCreditCardFromJava(
-    JavaRef<jobject> jcard,
+    JavaRef<JPersonalDataManager_CreditCard> jcard,
     JNIEnv* env,
     CreditCard* card) {
   card->set_is_user_confirmed(Java_CreditCard_getIsUserConfirmed(env, jcard));
@@ -230,8 +230,9 @@ std::string PersonalDataManagerAndroid::GetDefaultCountryCodeForNewAddress()
   return address_data_manager().GetDefaultCountryCodeForNewAddress().value();
 }
 
-std::string PersonalDataManagerAndroid::SetProfile(JavaRef<jobject> jprofile,
-                                                   const std::string& guid) {
+std::string PersonalDataManagerAndroid::SetProfile(
+    JavaRef<JAutofillProfile> jprofile,
+    const std::string& guid) {
   AutofillProfile profile = AutofillProfile::CreateFromJavaObject(
       jprofile, address_data_manager().GetProfileByGUID(guid),
       g_browser_process->GetFeatures()->application_locale_storage()->GetTag());
@@ -254,7 +255,7 @@ std::string PersonalDataManagerAndroid::SetProfile(JavaRef<jobject> jprofile,
 }
 
 std::string PersonalDataManagerAndroid::SetProfileToLocal(
-    JavaRef<jobject> jprofile,
+    JavaRef<JAutofillProfile> jprofile,
     const std::string& guid) {
   const AutofillProfile* target_profile =
       address_data_manager().GetProfileByGUID(guid);
@@ -285,7 +286,7 @@ std::u16string PersonalDataManagerAndroid::GetProfileDescriptionForEditor(
 
 std::u16string
 PersonalDataManagerAndroid::GetShippingAddressLabelForPaymentRequest(
-    JavaRef<jobject> jprofile,
+    JavaRef<JAutofillProfile> jprofile,
     const std::string& guid,
     bool include_country_in_label) {
   // The full name is not included in the label for shipping address. It is
@@ -338,8 +339,9 @@ ScopedJavaLocalRef<jobject> PersonalDataManagerAndroid::GetCreditCardForNumber(
   return PersonalDataManagerAndroid::CreateJavaCreditCardFromNative(env, card);
 }
 
-std::string PersonalDataManagerAndroid::SetCreditCard(JNIEnv* env,
-                                                      JavaRef<jobject> jcard) {
+std::string PersonalDataManagerAndroid::SetCreditCard(
+    JNIEnv* env,
+    JavaRef<JPersonalDataManager_CreditCard> jcard) {
   std::string guid = Java_CreditCard_getGUID(env, jcard);
 
   CreditCard card;
@@ -356,7 +358,7 @@ std::string PersonalDataManagerAndroid::SetCreditCard(JNIEnv* env,
 
 void PersonalDataManagerAndroid::UpdateServerCardBillingAddress(
     JNIEnv* env,
-    JavaRef<jobject> jcard) {
+    JavaRef<JPersonalDataManager_CreditCard> jcard) {
   CreditCard card;
   PopulateNativeCreditCardFromJava(jcard, env, &card);
 
@@ -402,7 +404,7 @@ void PersonalDataManagerAndroid::RecordAndLogCreditCardUse(
 }
 
 // static
-ScopedJavaLocalRef<jobject>
+ScopedJavaLocalRef<JBankAccount>
 PersonalDataManagerAndroid::CreateJavaBankAccountFromNative(
     JNIEnv* env,
     const BankAccount& bank_account) {
@@ -422,7 +424,7 @@ PersonalDataManagerAndroid::CreateJavaBankAccountFromNative(
 // static
 BankAccount PersonalDataManagerAndroid::CreateNativeBankAccountFromJava(
     JNIEnv* env,
-    JavaRef<jobject> jbank_account) {
+    JavaRef<JBankAccount> jbank_account) {
   int64_t instrument_id =
       Java_PaymentInstrument_getInstrumentId(env, jbank_account);
   std::u16string nickname =
@@ -461,7 +463,8 @@ PersonalDataManagerAndroid::GetProfiles(
   std::vector<ScopedJavaLocalRef<JAutofillProfile>> jprofiles;
   jprofiles.reserve(profiles.size());
   for (size_t i = 0; i < profiles.size(); ++i) {
-    ScopedJavaLocalRef<jobject> jprofile = profiles[i]->CreateJavaObject();
+    ScopedJavaLocalRef<JAutofillProfile> jprofile =
+        profiles[i]->CreateJavaObject();
     Java_AutofillProfile_setLabel(env, jprofile, labels[i]);
     jprofiles.push_back(std::move(jprofile));
   }
@@ -472,10 +475,9 @@ std::vector<ScopedJavaLocalRef<JPersonalDataManager_CreditCard>>
 PersonalDataManagerAndroid::GetCreditCards(
     JNIEnv* env,
     base::span<const CreditCard* const> credit_cards) {
-  return base::ToVector<ScopedJavaLocalRef<JPersonalDataManager_CreditCard>>(
-      credit_cards, [env](const CreditCard* card) {
-        return CreateJavaCreditCardFromNative(env, *card);
-      });
+  return base::ToVector(credit_cards, [env](const CreditCard* card) {
+    return CreateJavaCreditCardFromNative(env, *card);
+  });
 }
 
 std::vector<std::u16string> PersonalDataManagerAndroid::GetProfileLabels(
@@ -517,7 +519,7 @@ PersonalDataManagerAndroid::GetPaymentRailsFromPaymentInstrument(
 }
 
 void PersonalDataManagerAndroid::PopulateNativeIbanFromJava(
-    JavaRef<jobject> jiban,
+    JavaRef<JIban> jiban,
     JNIEnv* env,
     Iban* iban) {
   iban->set_nickname(Java_Iban_getNickname(env, jiban));
@@ -558,7 +560,7 @@ std::vector<const Iban*> PersonalDataManagerAndroid::GetIbansForSettings() {
 
 std::string PersonalDataManagerAndroid::AddOrUpdateLocalIban(
     JNIEnv* env,
-    JavaRef<jobject> jiban) {
+    JavaRef<JIban> jiban) {
   Iban iban;
   PopulateNativeIbanFromJava(jiban, env, &iban);
 
@@ -582,13 +584,13 @@ bool PersonalDataManagerAndroid::ShouldShowAddIbanButtonOnSettingsPage() {
 
 ScopedJavaLocalRef<jobjectArray>
 PersonalDataManagerAndroid::GetMaskedBankAccounts(JNIEnv* env) {
-  std::vector<ScopedJavaLocalRef<jobject>> j_bank_accounts_list =
+  auto j_bank_accounts_list =
       base::ToVector(payments_data_manager().GetMaskedBankAccounts(),
                      [env](const BankAccount& bank_account) {
                        return CreateJavaBankAccountFromNative(env,
                                                               bank_account);
                      });
-  return base::android::ToTypedJavaArrayOfObjects(
+  return jni_zero::NewArray(
       env, j_bank_accounts_list,
       org_chromium_components_autofill_payments_BankAccount_clazz(env));
 }

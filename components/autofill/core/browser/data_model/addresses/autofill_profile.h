@@ -33,6 +33,7 @@
 #include "components/signin/public/identity_manager/account_info.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "components/autofill/android/main_autofill_jni_headers/AutofillProfile_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif
 
@@ -168,7 +169,7 @@ class AutofillProfile : public FormGroup {
   // Android/Java API.
 #if BUILDFLAG(IS_ANDROID)
   // Create a new Java AutofillProfile instance.
-  jni_zero::ScopedJavaLocalRef<jobject> CreateJavaObject() const;
+  jni_zero::ScopedJavaLocalRef<JAutofillProfile> CreateJavaObject() const;
 
   // Given a Java AutofillProfile object, create an equivalent C++ instance.
   // Java profile can represent either a new or an existing address profile
@@ -179,7 +180,7 @@ class AutofillProfile : public FormGroup {
   // substructure by creating AutofillProfile from scratch based only on the
   // available Java fields.
   static AutofillProfile CreateFromJavaObject(
-      jni_zero::JavaRef<jobject> jprofile,
+      jni_zero::JavaRef<JAutofillProfile> jprofile,
       const AutofillProfile* existing_profile,
       const base::i18n::LanguageTag& app_locale);
 #endif  // BUILDFLAG(IS_ANDROID)

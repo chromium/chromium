@@ -14,6 +14,7 @@
 #include "components/autofill/core/browser/data_quality/addresses/address_normalizer.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "components/autofill/android/main_autofill_jni_headers/AddressNormalizer_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif
 
@@ -34,7 +35,7 @@ class TestAddressNormalizer : public AddressNormalizer {
       AddressNormalizer::NormalizationCallback callback) override;
   bool NormalizeAddressSync(AutofillProfile* profile) override;
 #if BUILDFLAG(IS_ANDROID)
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() override;
+  jni_zero::ScopedJavaLocalRef<JAddressNormalizer> GetJavaObject() override;
 #endif  // BUILDFLAG(IS_ANDROID)
 
   void OnAddressValidationRulesLoaded(const std::string& region_code,

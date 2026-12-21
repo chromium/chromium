@@ -17,6 +17,8 @@
 #include "components/autofill/core/browser/data_quality/addresses/address_normalizer.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "components/autofill/android/main_autofill_jni_headers/AddressNormalizer_shared_jni.h"
+#include "components/autofill/android/main_autofill_jni_headers/AutofillProfile_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -51,12 +53,14 @@ class AddressNormalizerImpl : public AddressNormalizer {
   bool NormalizeAddressSync(AutofillProfile* profile) override;
 
 #if BUILDFLAG(IS_ANDROID)
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() override;
+  jni_zero::ScopedJavaLocalRef<JAddressNormalizer> GetJavaObject() override;
 
   void LoadRulesForAddressNormalization(const std::string& region_code);
-  void StartAddressNormalization(jni_zero::JavaRef<jobject> jprofile,
-                                 int32_t jtimeout_seconds,
-                                 jni_zero::JavaRef<jobject> jdelegate);
+  void StartAddressNormalization(
+      jni_zero::JavaRef<JAutofillProfile> jprofile,
+      int32_t jtimeout_seconds,
+      jni_zero::JavaRef<JAddressNormalizer_NormalizedAddressRequestDelegate>
+          jdelegate);
 #endif  // BUILDFLAG(IS_ANDROID)
 
  private:
@@ -86,7 +90,7 @@ class AddressNormalizerImpl : public AddressNormalizer {
 
 #if BUILDFLAG(IS_ANDROID)
   // Java-side version of the AddressNormalizer.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JAddressNormalizer> java_ref_;
 #endif  // BUILDFLAG(IS_ANDROID)
 
   SEQUENCE_CHECKER(sequence_checker_);

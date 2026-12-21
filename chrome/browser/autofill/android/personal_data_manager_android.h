@@ -11,6 +11,8 @@
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/autofill/android/jni_headers/PersonalDataManager_shared_jni.h"
 #include "components/autofill/android/main_autofill_jni_headers/AutofillProfile_shared_jni.h"
+#include "components/autofill/android/payments_jni_headers/BankAccount_shared_jni.h"
+#include "components/autofill/android/payments_jni_headers/Iban_shared_jni.h"
 #include "components/autofill/core/browser/data_manager/personal_data_manager.h"
 #include "components/autofill/core/browser/data_manager/personal_data_manager_observer.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -41,12 +43,12 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
   // Trigger the destruction of the C++ object from Java.
   void Destroy();
 
-  static jni_zero::ScopedJavaLocalRef<jobject> CreateJavaCreditCardFromNative(
+  static jni_zero::ScopedJavaLocalRef<JPersonalDataManager_CreditCard>
+  CreateJavaCreditCardFromNative(JNIEnv* env, const CreditCard& card);
+  static void PopulateNativeCreditCardFromJava(
+      jni_zero::JavaRef<JPersonalDataManager_CreditCard> jcard,
       JNIEnv* env,
-      const CreditCard& card);
-  static void PopulateNativeCreditCardFromJava(jni_zero::JavaRef<jobject> jcard,
-                                               JNIEnv* env,
-                                               CreditCard* card);
+      CreditCard* card);
 
   // Returns true if personal data manager has loaded the initial data.
   bool IsDataLoaded() const;
@@ -83,11 +85,11 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
   // Adds or modifies a profile.  If `guid` is an empty string, we are creating
   // a new profile.  Else we are updating an existing profile.  Always returns
   // the GUID for this profile; the GUID it may have just been created.
-  std::string SetProfile(jni_zero::JavaRef<jobject> jprofile,
+  std::string SetProfile(jni_zero::JavaRef<JAutofillProfile> jprofile,
                          const std::string& guid);
   // Adds or modifies a profile like SetProfile interface if `jprofile` is
   // local. Otherwise it creates a local copy of it.
-  std::string SetProfileToLocal(jni_zero::JavaRef<jobject> jprofile,
+  std::string SetProfileToLocal(jni_zero::JavaRef<JAutofillProfile> jprofile,
                                 const std::string& guid);
 
   // Gets the summary of the profile which will be displayed in the editor.
@@ -99,7 +101,7 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
   // the country depending on the value of `include_country_in_label`. All other
   // fields are included in the label.
   std::u16string GetShippingAddressLabelForPaymentRequest(
-      jni_zero::JavaRef<jobject> jprofile,
+      jni_zero::JavaRef<JAutofillProfile> jprofile,
       const std::string& guid,
       bool include_country_in_label);
 
@@ -134,11 +136,14 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
   // Adds or modifies a local credit card.  If `guid` is an empty string, we
   // are creating a new card. Else we are updating an existing card. Always
   // returns the GUID for this card; the GUID it may have just been created.
-  std::string SetCreditCard(JNIEnv* env, jni_zero::JavaRef<jobject> jcard);
+  std::string SetCreditCard(
+      JNIEnv* env,
+      jni_zero::JavaRef<JPersonalDataManager_CreditCard> jcard);
 
   // Updates the billing address of a server credit card `jcard`.
-  void UpdateServerCardBillingAddress(JNIEnv* env,
-                                      jni_zero::JavaRef<jobject> jcard);
+  void UpdateServerCardBillingAddress(
+      JNIEnv* env,
+      jni_zero::JavaRef<JPersonalDataManager_CreditCard> jcard);
 
   // Removes the credit card or IBAN represented by `guid`.
   void RemoveByGUID(const std::string& guid);
@@ -165,7 +170,7 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
   // date to the current time.
   void RecordAndLogCreditCardUse(const std::string& guid);
 
-  static void PopulateNativeIbanFromJava(jni_zero::JavaRef<jobject> jiban,
+  static void PopulateNativeIbanFromJava(jni_zero::JavaRef<JIban> jiban,
                                          JNIEnv* env,
                                          Iban* iban);
 
@@ -182,8 +187,7 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
   // Adds or modifies a local IBAN. If `jiban`'s GUID is an empty string we
   // create a new IBAN, otherwise we update the existing IBAN. Always returns
   // the GUID for this IBAN; the GUID may have just been created.
-  std::string AddOrUpdateLocalIban(JNIEnv* env,
-                                   jni_zero::JavaRef<jobject> jiban);
+  std::string AddOrUpdateLocalIban(JNIEnv* env, jni_zero::JavaRef<JIban> jiban);
 
   // Checks if `jiban_value` is a valid IBAN.
   static bool IsValidIban(const std::u16string& jiban_value);
@@ -207,14 +211,13 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
   jni_zero::ScopedJavaLocalRef<jobjectArray> GetMaskedBankAccounts(JNIEnv* env);
 
   // Create an object of Java BankAccount from native BankAccount.
-  static jni_zero::ScopedJavaLocalRef<jobject> CreateJavaBankAccountFromNative(
-      JNIEnv* env,
-      const BankAccount& bank_account);
+  static jni_zero::ScopedJavaLocalRef<JBankAccount>
+  CreateJavaBankAccountFromNative(JNIEnv* env, const BankAccount& bank_account);
 
   // Create an object of native BankAccount from Java BankAccount.
   static BankAccount CreateNativeBankAccountFromJava(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> jbank_account);
+      jni_zero::JavaRef<JBankAccount> jbank_account);
 
   // Returns an array of Ewallet objects retrieved from the PersonalDataManager.
   base::span<const Ewallet> GetEwallets();

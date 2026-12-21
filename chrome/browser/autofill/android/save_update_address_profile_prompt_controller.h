@@ -14,6 +14,7 @@
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/autofill/android/save_update_address_profile_prompt_mode.h"
 #include "chrome/browser/autofill/android/save_update_address_profile_prompt_view.h"
+#include "components/autofill/android/main_autofill_jni_headers/AutofillProfile_shared_jni.h"
 #include "components/autofill/core/browser/data_model/addresses/autofill_profile.h"
 #include "components/autofill/core/browser/data_model/addresses/autofill_profile_comparator.h"
 #include "components/autofill/core/browser/foundations/autofill_client.h"
@@ -66,7 +67,7 @@ class SaveUpdateAddressProfilePromptController {
   jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
   void OnUserAccepted(JNIEnv* env);
   void OnUserDeclined(JNIEnv* env);
-  void OnUserEdited(JNIEnv* env, jni_zero::JavaRef<jobject> jprofile);
+  void OnUserEdited(JNIEnv* env, jni_zero::JavaRef<JAutofillProfile> jprofile);
   // Called whenever the prompt is dismissed (e.g. because the user already
   // accepted/declined/edited the profile (after OnUserAccepted/Declined/Edited
   // is called) or it was closed without interaction).

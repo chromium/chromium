@@ -100,12 +100,12 @@ class Ewallet {
 };
 
 #if BUILDFLAG(IS_ANDROID)
-jni_zero::ScopedJavaLocalRef<jobject> CreateJavaEwalletFromNative(
+jni_zero::ScopedJavaLocalRef<JEwallet> CreateJavaEwalletFromNative(
     JNIEnv* env,
     const Ewallet& ewallet);
 
 Ewallet CreateNativeEwalletFromJava(JNIEnv* env,
-                                    jni_zero::JavaRef<jobject> jewallet);
+                                    jni_zero::JavaRef<JEwallet> jewallet);
 #endif
 
 }  // namespace autofill

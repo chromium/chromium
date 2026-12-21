@@ -36,6 +36,9 @@
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "components/autofill/android/main_autofill_jni_headers/AutofillAiPayload_shared_jni.h"
+#include "components/autofill/android/main_autofill_jni_headers/AutofillProfilePayload_shared_jni.h"
+#include "components/autofill/android/main_autofill_jni_headers/PaymentsPayload_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -142,7 +145,7 @@ struct Suggestion {
     ~AutofillAiPayload();
 
 #if BUILDFLAG(IS_ANDROID)
-    jni_zero::ScopedJavaLocalRef<jobject> CreateJavaObject() const;
+    jni_zero::ScopedJavaLocalRef<JAutofillAiPayload> CreateJavaObject() const;
 #endif  // BUILDFLAG(IS_ANDROID)
 
     friend bool operator==(const AutofillAiPayload&,
@@ -172,7 +175,7 @@ struct Suggestion {
     ~PaymentsPayload();
 
 #if BUILDFLAG(IS_ANDROID)
-    jni_zero::ScopedJavaLocalRef<jobject> CreateJavaObject() const;
+    jni_zero::ScopedJavaLocalRef<JPaymentsPayload> CreateJavaObject() const;
 #endif  // BUILDFLAG(IS_ANDROID)
 
     friend bool operator==(const PaymentsPayload&,
@@ -204,7 +207,8 @@ struct Suggestion {
     ~AutofillProfilePayload();
 
 #if BUILDFLAG(IS_ANDROID)
-    jni_zero::ScopedJavaLocalRef<jobject> CreateJavaObject() const;
+    jni_zero::ScopedJavaLocalRef<JAutofillProfilePayload> CreateJavaObject()
+        const;
 #endif  // BUILDFLAG(IS_ANDROID)
 
     friend bool operator==(const AutofillProfilePayload&,

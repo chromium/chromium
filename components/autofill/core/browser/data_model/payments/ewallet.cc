@@ -66,7 +66,7 @@ bool Ewallet::SupportsPaymentLink(std::string_view payment_link) const {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-jni_zero::ScopedJavaLocalRef<jobject> CreateJavaEwalletFromNative(
+jni_zero::ScopedJavaLocalRef<JEwallet> CreateJavaEwalletFromNative(
     JNIEnv* env,
     const Ewallet& ewallet) {
   const DenseSet<PaymentInstrument::PaymentRail>&
@@ -88,7 +88,7 @@ jni_zero::ScopedJavaLocalRef<jobject> CreateJavaEwalletFromNative(
 }
 
 Ewallet CreateNativeEwalletFromJava(JNIEnv* env,
-                                    jni_zero::JavaRef<jobject> jewallet) {
+                                    jni_zero::JavaRef<JEwallet> jewallet) {
   int64_t instrument_id = Java_PaymentInstrument_getInstrumentId(env, jewallet);
   std::u16string nickname = Java_PaymentInstrument_getNickname(env, jewallet);
   GURL display_icon_url =

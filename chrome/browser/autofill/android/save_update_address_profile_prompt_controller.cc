@@ -302,7 +302,7 @@ void SaveUpdateAddressProfilePromptController::OnUserDeclined(JNIEnv* env) {
 
 void SaveUpdateAddressProfilePromptController::OnUserEdited(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jprofile) {
+    jni_zero::JavaRef<JAutofillProfile> jprofile) {
   had_user_interaction_ = true;
   AutofillProfile* existing_profile = nullptr;
   // For Home and Work profiles, edits can happen, so we treat this flow as a

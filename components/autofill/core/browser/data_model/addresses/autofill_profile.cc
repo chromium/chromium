@@ -300,10 +300,10 @@ AutofillProfile& AutofillProfile::operator=(const AutofillProfile& profile) {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-jni_zero::ScopedJavaLocalRef<jobject> AutofillProfile::CreateJavaObject()
-    const {
+jni_zero::ScopedJavaLocalRef<JAutofillProfile>
+AutofillProfile::CreateJavaObject() const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> jprofile =
+  jni_zero::ScopedJavaLocalRef<JAutofillProfile> jprofile =
       Java_AutofillProfile_Constructor(
           env, guid(), std::to_underlying(record_type()), language_code());
 
@@ -317,7 +317,7 @@ jni_zero::ScopedJavaLocalRef<jobject> AutofillProfile::CreateJavaObject()
 
 // static
 AutofillProfile AutofillProfile::CreateFromJavaObject(
-    jni_zero::JavaRef<jobject> jprofile,
+    jni_zero::JavaRef<JAutofillProfile> jprofile,
     const AutofillProfile* existing_profile,
     const base::i18n::LanguageTag& app_locale) {
   JNIEnv* env = jni_zero::AttachCurrentThread();

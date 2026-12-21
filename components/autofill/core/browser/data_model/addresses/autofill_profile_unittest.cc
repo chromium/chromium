@@ -2499,7 +2499,7 @@ TEST_F(AutofillProfileTest, ProfilesMerge_InvalidCountryCode) {
 TEST_F(AutofillProfileTest, JavaObjectConversion_ExistingProfile) {
   const AutofillProfile profile =
       test::GetFullProfile(AddressCountryCode("DE"));
-  const jni_zero::ScopedJavaLocalRef<jobject> jprofile =
+  const jni_zero::ScopedJavaLocalRef<JAutofillProfile> jprofile =
       profile.CreateJavaObject();
   ASSERT_TRUE(jprofile);
 
@@ -2518,7 +2518,7 @@ TEST_F(AutofillProfileTest, JavaObjectConversion_ExistingProfile) {
 TEST_F(AutofillProfileTest, JavaObjectConversion_WithoutExistingProfile) {
   const AutofillProfile profile =
       test::GetFullProfile(AddressCountryCode("DE"));
-  const jni_zero::ScopedJavaLocalRef<jobject> jprofile =
+  const jni_zero::ScopedJavaLocalRef<JAutofillProfile> jprofile =
       profile.CreateJavaObject();
   ASSERT_TRUE(jprofile);
 
@@ -2570,7 +2570,7 @@ TEST_F(AutofillProfileTest,
   JNIEnv* env = jni_zero::AttachCurrentThread();
   const AutofillProfile profile =
       test::GetFullProfile(AddressCountryCode("DE"));
-  const jni_zero::ScopedJavaLocalRef<jobject> jprofile =
+  const jni_zero::ScopedJavaLocalRef<JAutofillProfile> jprofile =
       profile.CreateJavaObject();
   ASSERT_TRUE(jprofile);
 

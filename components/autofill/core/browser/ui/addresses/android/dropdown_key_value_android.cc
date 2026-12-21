@@ -16,7 +16,7 @@ DropdownKeyValueAndroid::DropdownKeyValueAndroid(std::string key,
                                                  std::u16string value)
     : key(std::move(key)), value(std::move(value)) {}
 
-jni_zero::ScopedJavaLocalRef<jobject> DropdownKeyValueAndroid::Create(
+jni_zero::ScopedJavaLocalRef<JDropdownKeyValue> DropdownKeyValueAndroid::Create(
     JNIEnv* env,
     const DropdownKeyValueAndroid& key_value) {
   return Java_DropdownKeyValue_Constructor(env, key_value.key, key_value.value);
@@ -24,7 +24,7 @@ jni_zero::ScopedJavaLocalRef<jobject> DropdownKeyValueAndroid::Create(
 
 DropdownKeyValueAndroid DropdownKeyValueAndroid::FromJavaDropdownKeyValue(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> key_value) {
+    jni_zero::JavaRef<JDropdownKeyValue> key_value) {
   return DropdownKeyValueAndroid(
       Java_DropdownKeyValue_getKey(env, key_value),
       Java_DropdownKeyValue_getValue(env, key_value));

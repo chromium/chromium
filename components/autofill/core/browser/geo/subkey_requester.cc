@@ -163,12 +163,13 @@ void SubKeyRequester::CancelPendingGetSubKeys() {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-jni_zero::ScopedJavaLocalRef<jobject> SubKeyRequester::GetJavaObject() {
+jni_zero::ScopedJavaLocalRef<JSubKeyRequester>
+SubKeyRequester::GetJavaObject() {
   if (!java_ref_) {
     java_ref_.Reset(Java_SubKeyRequester_Constructor(
         jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this)));
   }
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_ref_);
+  return jni_zero::ScopedJavaLocalRef<JSubKeyRequester>(java_ref_);
 }
 
 void SubKeyRequester::LoadRulesForSubKeys(const std::string& region_code) {
@@ -178,7 +179,7 @@ void SubKeyRequester::LoadRulesForSubKeys(const std::string& region_code) {
 void SubKeyRequester::StartRegionSubKeysRequest(
     const std::string& region_code,
     int32_t jtimeout_seconds,
-    jni_zero::JavaRef<jobject> jdelegate) {
+    jni_zero::JavaRef<JSubKeyRequester_GetSubKeysRequestDelegate> jdelegate) {
   SubKeyReceiverCallback cb = base::BindOnce(
       &OnSubKeysReceived, jni_zero::ScopedJavaGlobalRef<jobject>(jdelegate));
 

@@ -15,6 +15,7 @@
 #include "third_party/libaddressinput/chromium/chrome_address_validator.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "components/autofill/android/main_autofill_jni_headers/SubKeyRequester_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -70,7 +71,7 @@ class SubKeyRequester : public LoadRulesListener {
   void CancelPendingGetSubKeys();
 
 #if BUILDFLAG(IS_ANDROID)
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JSubKeyRequester> GetJavaObject();
 
   // Starts loading the rules for the specified |region_code| for the further
   // subkey request.
@@ -79,9 +80,10 @@ class SubKeyRequester : public LoadRulesListener {
   // Gets the subkeys for the region with |region_code| code, if the
   // |region_code| rules have finished loading. Otherwise, sets up a task to
   // get the subkeys, when the rules are loaded.
-  void StartRegionSubKeysRequest(const std::string& region_code,
-                                 int32_t jtimeout_seconds,
-                                 jni_zero::JavaRef<jobject> jdelegate);
+  void StartRegionSubKeysRequest(
+      const std::string& region_code,
+      int32_t jtimeout_seconds,
+      jni_zero::JavaRef<JSubKeyRequester_GetSubKeysRequestDelegate> jdelegate);
 #endif  // BUILDFLAG(IS_ANDROID)
 
  private:
@@ -101,7 +103,7 @@ class SubKeyRequester : public LoadRulesListener {
 
 #if BUILDFLAG(IS_ANDROID)
   // Java-side version of the SubKeyRequester.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JSubKeyRequester> java_ref_;
 #endif  // BUILDFLAG(IS_ANDROID)
 };
 

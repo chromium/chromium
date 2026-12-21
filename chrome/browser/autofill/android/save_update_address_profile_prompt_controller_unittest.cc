@@ -228,7 +228,7 @@ TEST_F(SaveUpdateAddressProfilePromptControllerTest,
               Run(AutofillClient::AddressPromptUserDecision::kEditAccepted,
                   AllOf(Property(&profile_ref::has_value, true),
                         Property(&profile_ref::value, edited_profile))));
-  jni_zero::ScopedJavaLocalRef<jobject> edited_profile_java =
+  jni_zero::ScopedJavaLocalRef<JAutofillProfile> edited_profile_java =
       edited_profile.CreateJavaObject();
 
   controller_->OnUserEdited(env_, edited_profile_java);

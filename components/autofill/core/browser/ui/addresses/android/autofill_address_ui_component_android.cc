@@ -22,7 +22,8 @@ AutofillAddressUiComponentAndroid::AutofillAddressUiComponentAndroid(
       is_required(is_required),
       is_full_line(is_full_line) {}
 
-jni_zero::ScopedJavaLocalRef<jobject> AutofillAddressUiComponentAndroid::Create(
+jni_zero::ScopedJavaLocalRef<JAutofillAddressUiComponent>
+AutofillAddressUiComponentAndroid::Create(
     JNIEnv* env,
     const AutofillAddressUiComponentAndroid& component) {
   return Java_AutofillAddressUiComponent_Constructor(
@@ -33,7 +34,7 @@ jni_zero::ScopedJavaLocalRef<jobject> AutofillAddressUiComponentAndroid::Create(
 AutofillAddressUiComponentAndroid
 AutofillAddressUiComponentAndroid::FromJavaAutofillAddressUiComponent(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_component) {
+    jni_zero::JavaRef<JAutofillAddressUiComponent> j_component) {
   FieldType field_type =
       ToSafeFieldType(
           Java_AutofillAddressUiComponent_getFieldType(env, j_component))

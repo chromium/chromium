@@ -20,13 +20,13 @@ namespace autofill {
 // pass the information about the list of fields to display in the Chrome
 // address editors.
 struct COMPONENT_EXPORT(AUTOFILL) AutofillAddressEditorUiInfoAndroid {
-  static jni_zero::ScopedJavaLocalRef<jobject> Create(
+  static jni_zero::ScopedJavaLocalRef<JAutofillAddressEditorUiInfo> Create(
       JNIEnv* env,
       const AutofillAddressEditorUiInfoAndroid& component);
 
   static AutofillAddressEditorUiInfoAndroid FromJavaAutofillAddressEditorUIInfo(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> j_token);
+      jni_zero::JavaRef<JAutofillAddressEditorUiInfo> j_token);
 
   AutofillAddressEditorUiInfoAndroid(
       std::string best_language_tag,
