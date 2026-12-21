@@ -109,6 +109,15 @@ export class AgentsFlyoutAppElement extends CrLitElement {
     return Number((e.currentTarget as HTMLElement).dataset['index']);
   }
 
+  protected getAgentIconSrc_(extensionId: string): string {
+    return `chrome://extension-icon/${extensionId}/24/1`;
+  }
+
+  protected getAgentIconSrcSet_(extensionId: string): string {
+    return `${this.getAgentIconSrc_(extensionId)} 1x, ` +
+        `chrome://extension-icon/${extensionId}/48/1 2x`;
+  }
+
   protected getStatusClass_(status: ConversationStatus): string {
     switch (status) {
       case ConversationStatus.kOngoing:

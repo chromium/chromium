@@ -13,18 +13,28 @@ export function getHtml(this: AgentsFlyoutAppElement) {
 ${this.conversations_.length ? html`
   <ul id="conversations">
     <!-- TODO(erikchen): Support keyboard navigation. -->
-    ${this.conversations_.map(({conversation: item}, index) => html`
+    ${this.conversations_.map(
+        ({extensionId, conversation: item, formattedTime}, index) => html`
       <li class="conversation" data-index="${index}"
           @click="${this.onConversationClick_}">
-        ${item.status === ConversationStatus.kOngoing ? html`
-          <div class="spinner status ongoing" aria-hidden="true"></div>
-        ` : html`
-          <cr-icon class="status ${this.getStatusClass_(item.status)}"
-              icon="${this.getStatusIcon_(item.status)}" aria-hidden="true">
-          </cr-icon>
-        `}
+        <div class="icon-container">
+          <img class="agent-icon" src="${this.getAgentIconSrc_(extensionId)}"
+              srcset="${this.getAgentIconSrcSet_(extensionId)}" alt="">
+          ${item.status === ConversationStatus.kOngoing ? html`
+            <div class="spinner status ongoing" aria-hidden="true"></div>
+          ` : html`
+            <cr-icon class="status ${this.getStatusClass_(item.status)}"
+                icon="${this.getStatusIcon_(item.status)}" aria-hidden="true">
+            </cr-icon>
+          `}
+        </div>
         <div class="text">
-          <div class="title">${item.title}</div>
+          <div class="title-row">
+            <div class="title">${item.title}</div>
+            ${formattedTime ? html`
+              <span class="time">${formattedTime}</span>
+            ` : nothing}
+          </div>
           <div class="label">${this.getStatusLabel_(item.status)}</div>
         </div>
       </li>

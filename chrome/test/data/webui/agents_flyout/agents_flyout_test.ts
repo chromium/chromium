@@ -7,6 +7,7 @@ import 'chrome://agents-flyout/app.js';
 import type {Agent, Conversation} from 'chrome://agents-flyout/agents_flyout.mojom-webui.js';
 import {browserProxyFactory, ConversationStatus} from 'chrome://agents-flyout/agents_flyout.mojom-webui.js';
 import type {AgentsFlyoutAppElement} from 'chrome://agents-flyout/app.js';
+import {formatConversationTime, getFlyoutConversations} from 'chrome://agents-flyout/conversation_utils.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
@@ -397,6 +398,195 @@ suite('AgentsFlyoutApp', function() {
         [createAgent({conversations: [createConversation({title: markup})]})]);
     assertEquals(
         markup, app.shadowRoot.querySelector('.title')!.textContent.trim());
-    assertFalse(!!app.shadowRoot.querySelector('img'));
+    assertFalse(!!app.shadowRoot.querySelector('.title img'));
+  });
+
+  test('ShowsAgentIconWithoutExtensionId', async function() {
+    await createApp([createAgent()]);
+    assertEquals(
+        'chrome://extension-icon/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/24/1',
+        app.shadowRoot.querySelector('.agent-icon')!.getAttribute('src'));
+  });
+
+  test('ShowsHighResolutionAgentIconWithoutExtensionId', async function() {
+    await createApp([createAgent()]);
+    assertEquals(
+        'chrome://extension-icon/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/24/1 1x, ' +
+            'chrome://extension-icon/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/48/1 2x',
+        app.shadowRoot.querySelector('.agent-icon')!.getAttribute('srcset'));
+  });
+
+  test('BadgesAgentIconWithStatus', async function() {
+    await createApp([createAgent()]);
+    assertTrue(!!app.shadowRoot.querySelector('.icon-container .status'));
+  });
+
+  test('ShowsAgentIconWithExtensionId', async function() {
+    setExtensionId('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    await createApp([createAgent()]);
+    assertEquals(
+        'chrome://extension-icon/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/24/1',
+        app.shadowRoot.querySelector('.agent-icon')!.getAttribute('src'));
+  });
+
+  test('ShowsStatusIconWithExtensionId', async function() {
+    setExtensionId('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    await createApp([createAgent()]);
+    assertTrue(!!app.shadowRoot.querySelector('.conversation .status'));
+  });
+
+  test('ShowsIconOfEachConversationAgent', async function() {
+    await createApp([
+      createAgent({conversations: [createConversation({id: 'a1'})]}),
+      createAgent({
+        extensionId: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        conversations: [createConversation({
+          id: 'b1',
+          lastActivityTime: new Date(2026, 1),
+        })],
+      }),
+    ]);
+    assertDeepEquals(
+        [
+          'chrome://extension-icon/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/24/1',
+          'chrome://extension-icon/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/24/1',
+        ],
+        Array.from(
+            app.shadowRoot.querySelectorAll('.agent-icon'),
+            icon => icon.getAttribute('src')));
+  });
+
+  test('ShowsTimeOfFinishedConversation', async function() {
+    await createApp([createAgent({
+      conversations: [createConversation({
+        status: ConversationStatus.kFinished,
+        unseen: true,
+        lastActivityTime: new Date(2020, 0, 15),
+      })],
+    })]);
+    assertEquals(
+        'Jan 15', app.shadowRoot.querySelector('.time')!.textContent.trim());
+  });
+
+  test('HidesTimeOfOngoingConversation', async function() {
+    await createApp([createAgent({
+      conversations: [createConversation({
+        lastActivityTime: new Date(2020, 0, 15),
+      })],
+    })]);
+    assertFalse(!!app.shadowRoot.querySelector('.time'));
+  });
+});
+
+suite('FormatConversationTime', function() {
+  const now = new Date(2026, 11, 17, 12, 0);
+
+  test('HidesTimeOfOngoingConversation', function() {
+    assertEquals(
+        null,
+        formatConversationTime(
+            new Date(2026, 11, 17, 11, 55), ConversationStatus.kOngoing, now));
+  });
+
+  test('HidesMissingTime', function() {
+    assertEquals(
+        null, formatConversationTime(null, ConversationStatus.kFinished, now));
+  });
+
+  test('HidesInvalidTime', function() {
+    assertEquals(
+        null,
+        formatConversationTime(
+            new Date(NaN), ConversationStatus.kFinished, now));
+  });
+
+  test('HidesFutureTime', function() {
+    assertEquals(
+        null,
+        formatConversationTime(
+            new Date(2026, 11, 17, 12, 5), ConversationStatus.kFinished, now));
+  });
+
+  test('ShowsMinutesAgoWithinAnHour', function() {
+    assertEquals(
+        '59m ago',
+        formatConversationTime(
+            new Date(2026, 11, 17, 11, 0, 30), ConversationStatus.kFailed,
+            now));
+  });
+
+  test('ShowsOneMinuteAgoForLessThanAMinute', function() {
+    assertEquals(
+        '1m ago',
+        formatConversationTime(
+            new Date(2026, 11, 17, 11, 59, 30),
+            ConversationStatus.kNeedsHumanInput, now));
+  });
+
+  test('ShowsOneMinuteAgoForNow', function() {
+    assertEquals(
+        '1m ago',
+        formatConversationTime(
+            new Date(now.getTime()), ConversationStatus.kFinished, now));
+  });
+
+  test('ShowsMinutesAgoAcrossMidnight', function() {
+    assertEquals(
+        '30m ago',
+        formatConversationTime(
+            new Date(2026, 11, 16, 23, 45), ConversationStatus.kFinished,
+            new Date(2026, 11, 17, 0, 15)));
+  });
+
+  test('ShowsDayForYesterdayWithinADay', function() {
+    assertEquals(
+        'Dec 16',
+        formatConversationTime(
+            new Date(2026, 11, 16, 23, 0), ConversationStatus.kFinished,
+            new Date(2026, 11, 17, 0, 30)));
+  });
+
+  test('ShowsTimeOfDayEarlierToday', function() {
+    const date = new Date(2026, 11, 17, 11, 0);
+    assertEquals(
+        date.toLocaleTimeString(
+            undefined, {hour: 'numeric', minute: '2-digit'}),
+        formatConversationTime(date, ConversationStatus.kFinished, now));
+  });
+
+  test('ShowsDayBeforeToday', function() {
+    assertEquals(
+        'Dec 15',
+        formatConversationTime(
+            new Date(2026, 11, 15, 23, 0), ConversationStatus.kFinished, now));
+  });
+});
+
+suite('GetFlyoutConversations', function() {
+  test('FormatsTimesAgainstGivenNow', function() {
+    const now = new Date(2026, 11, 17, 12, 0);
+    const conversations = getFlyoutConversations(
+        [createAgent({
+          conversations: [
+            createConversation({
+              status: ConversationStatus.kFinished,
+              unseen: true,
+              lastActivityTime: new Date(2026, 11, 17, 11, 55),
+            }),
+            createConversation({
+              status: ConversationStatus.kOngoing,
+              lastActivityTime: new Date(2026, 11, 17, 11, 50),
+            }),
+            createConversation({
+              status: ConversationStatus.kFailed,
+              unseen: true,
+              lastActivityTime: new Date(2026, 11, 15, 23, 0),
+            }),
+          ],
+        })],
+        now);
+    assertDeepEquals(
+        ['5m ago', null, 'Dec 15'],
+        conversations.map(item => item.formattedTime));
   });
 });

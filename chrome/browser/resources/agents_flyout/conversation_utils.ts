@@ -11,6 +11,7 @@ import {ConversationStatus} from './agents_flyout.mojom-webui.js';
 export interface FlyoutConversation {
   extensionId: string;
   conversation: Conversation;
+  formattedTime: string|null;
 }
 
 // Returns whether the flyout shows `conversation`. Finished and failed
@@ -46,12 +47,46 @@ function compareConversations(
 }
 
 // Returns the shown conversations of `agents`, most recently updated first.
-export function getFlyoutConversations(agents: Agent[]): FlyoutConversation[] {
+export function getFlyoutConversations(
+    agents: Agent[], now: Date = new Date()): FlyoutConversation[] {
   return agents
       .flatMap(agent => {
-        return agent.conversations.map(
-            conversation => ({extensionId: agent.extensionId, conversation}));
+        return agent.conversations.filter(isShown).map(conversation => {
+          return {
+            extensionId: agent.extensionId,
+            conversation,
+            formattedTime: formatConversationTime(
+                conversation.lastActivityTime, conversation.status, now),
+          };
+        });
       })
-      .filter(item => isShown(item.conversation))
       .sort(compareConversations);
+}
+
+const relativeTimeFormat =
+    new Intl.RelativeTimeFormat(undefined, {style: 'narrow'});
+const timeFormat =
+    new Intl.DateTimeFormat(undefined, {hour: 'numeric', minute: '2-digit'});
+const dateFormat =
+    new Intl.DateTimeFormat(undefined, {month: 'short', day: 'numeric'});
+
+// Returns when `date` was, as minutes ago within the last hour, the time of
+// day earlier today, or the day before that. Returns null while the
+// conversation is ongoing, and for missing, invalid, and future dates.
+export function formatConversationTime(
+    date: Date|null, status: ConversationStatus,
+    now: Date = new Date()): string|null {
+  if (status === ConversationStatus.kOngoing || !date ||
+      Number.isNaN(date.getTime()) || date.getTime() > now.getTime()) {
+    return null;
+  }
+  const diffMs = now.getTime() - date.getTime();
+  if (diffMs < 60 * 60 * 1000) {
+    const minutes = Math.max(1, Math.floor(diffMs / (60 * 1000)));
+    return relativeTimeFormat.format(-minutes, 'minute');
+  }
+  if (date.toDateString() === now.toDateString()) {
+    return timeFormat.format(date);
+  }
+  return dateFormat.format(date);
 }

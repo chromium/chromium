@@ -4,14 +4,15 @@
 
 /* #css_wrapper_metadata_start
  * #type=style-lit
+ * #import=//resources/cr_elements/cr_shared_vars.css.js
  * #import=//resources/cr_elements/cr_spinner_style_lit.css.js
  * #include=cr-spinner-style-lit
  * #css_wrapper_metadata_end */
 
 :host {
-  /* TODO(crbug.com/597891133): Replace the hardcoded placeholder amber
-   * colors (here and in dark mode below) with a theme color token once one
-   * exists. */
+  /* TODO(crbug.com/597891133): Replace these hardcoded status colors (here and
+   * in dark mode below) with theme color tokens once they exist. */
+  --agents-flyout-finished-color: var(--google-green-700);
   --agents-flyout-needs-input-color: #f9ab00;
   color: var(--color-sys-on-surface);
   display: block;
@@ -21,6 +22,7 @@
 
 @media (prefers-color-scheme: dark) {
   :host {
+    --agents-flyout-finished-color: var(--google-green-300);
     --agents-flyout-needs-input-color: #fdd663;
   }
 }
@@ -50,13 +52,15 @@
 }
 
 .status {
-  --iron-icon-height: 20px;
-  --iron-icon-width: 20px;
-  flex-shrink: 0;
+  --iron-icon-height: 14px;
+  --iron-icon-width: 14px;
+  bottom: 0;
+  inset-inline-end: 0;
+  position: absolute;
 }
 
 .status.finished {
-  color: var(--color-sys-primary);
+  color: var(--agents-flyout-finished-color);
 }
 
 .status.needs-human-input {
@@ -69,8 +73,8 @@
 
 .status.ongoing {
   --cr-spinner-color: var(--color-sys-primary);
-  --cr-spinner-size: 16px;
-  margin: 2px;
+  --cr-spinner-size: 12px;
+  margin: 1px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -83,6 +87,26 @@
   }
 }
 
+.icon-container {
+  display: block;
+  flex-shrink: 0;
+  height: 28px;
+  position: relative;
+  width: 28px;
+}
+
+.agent-icon {
+  display: block;
+  height: 24px;
+  mask-image: radial-gradient(circle at 21px 21px, transparent 8.5px, #000 9px);
+  object-fit: contain;
+  width: 24px;
+}
+
+:host-context([dir='rtl']) .agent-icon {
+  mask-image: radial-gradient(circle at 3px 21px, transparent 8.5px, #000 9px);
+}
+
 .text {
   display: flex;
   flex: 1;
@@ -91,7 +115,14 @@
   min-width: 0;
 }
 
+.title-row {
+  align-items: baseline;
+  display: flex;
+  gap: 8px;
+}
+
 .title {
+  flex: 1;
   font-size: 14px;
   font-weight: 500;
   line-height: 20px;
@@ -100,6 +131,14 @@
 .label {
   color: var(--color-sys-on-surface-subtle);
   line-height: 20px;
+}
+
+.time {
+  color: var(--color-sys-on-surface-subtle);
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
 }
 
 .title,
