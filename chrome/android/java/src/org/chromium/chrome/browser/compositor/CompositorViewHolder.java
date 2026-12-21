@@ -193,7 +193,7 @@ public class CompositorViewHolder extends FrameLayout
     private Activity mActivity;
     private CompositorView mCompositorView;
 
-    private boolean mContentOverlayVisiblity = true;
+    private boolean mContentOverlayVisibility = true;
     private boolean mCanBeFocusable = true;
 
     /** A task to be performed after a resize event. */
@@ -1675,7 +1675,7 @@ public class CompositorViewHolder extends FrameLayout
                 controlsResizeViewChanged = true;
             }
         }
-        // Reflect the changes that may have happened in in view/control size.
+        // Reflect the changes that may have happened in view/control size.
         updateWebContentsSize();
         if (controlsResizeViewChanged) {
             // Send this after updateWebContentsSize, so that RenderWidgetHost doesn't
@@ -1724,7 +1724,8 @@ public class CompositorViewHolder extends FrameLayout
         if (request.mSuppressAnimations) return;
         // Trigger changes to Java Views, but delay any direct changes to composited views until
         // #onSideUiSpecsChangeCompleted().
-        repositionTabViewForSideUi(sideUiSpecs);
+        repositionTabViewForSideUi(sideUiSpecs, /* isLiveResize= */ false);
+
         // Padding will not be animated by the Transition as doing so would request a layout on
         // every frame. Instead, padding is allowed to remain at its final state during a
         // Transition. Disable clipToPadding to prevent clipping during the Transition. This will
@@ -1788,10 +1789,6 @@ public class CompositorViewHolder extends FrameLayout
                 /* isLiveResize= */ false);
     }
 
-    private void repositionTabViewForSideUi(SideUiSpecs sideUiSpecs) {
-        repositionTabViewForSideUi(sideUiSpecs, /* isLiveResize= */ false);
-    }
-
     /**
      * Repositions the visible tab's custom view or native page to account for the given {@link
      * SideUiSpecs}.
@@ -1840,7 +1837,7 @@ public class CompositorViewHolder extends FrameLayout
         ForegroundTabHolder holder = getFirstForegroundTabHolder();
         View trackedTabView = holder.getTrackedTabView();
         if (trackedTabView == null) return;
-        if (mResetClipToPaddingRunnable != null) resetClipToPadding();
+        resetClipToPadding();
 
         // Skip for NTP as the scrollable MV tiles depend on padding clipping.
         Tab foregroundTab = holder.getTab();
@@ -1920,9 +1917,9 @@ public class CompositorViewHolder extends FrameLayout
             ViewGroup contentView, float topMargin, float bottomMargin) {
         for (int i = 0; i < contentView.getChildCount(); i++) {
             View child = contentView.getChildAt(i);
-            if (!(child.getLayoutParams() instanceof FrameLayout.LayoutParams)) continue;
-            FrameLayout.LayoutParams layoutParams =
-                    (FrameLayout.LayoutParams) child.getLayoutParams();
+            if (!(child.getLayoutParams() instanceof FrameLayout.LayoutParams layoutParams)) {
+                continue;
+            }
 
             if (layoutParams.height == LayoutParams.MATCH_PARENT
                     && (layoutParams.topMargin != (int) topMargin
@@ -2060,10 +2057,10 @@ public class CompositorViewHolder extends FrameLayout
 
     @Override
     public void setContentOverlayVisibility(boolean show, boolean canBeFocusable) {
-        if (show != mContentOverlayVisiblity || canBeFocusable != mCanBeFocusable) {
-            mContentOverlayVisiblity = show;
+        if (show != mContentOverlayVisibility || canBeFocusable != mCanBeFocusable) {
+            mContentOverlayVisibility = show;
             mCanBeFocusable = canBeFocusable;
-            updateContentOverlayVisibility(mContentOverlayVisiblity);
+            updateContentOverlayVisibility(mContentOverlayVisibility);
         }
     }
 
@@ -2155,7 +2152,7 @@ public class CompositorViewHolder extends FrameLayout
     }
 
     /**
-     * Sets the URL bar. This is needed so that the ContentViewHolder can find out whether it can
+     * Sets the URL bar. This is needed so that the CompositorViewHolder can find out whether it can
      * claim focus.
      */
     public void setUrlBar(View urlBar) {
@@ -2293,7 +2290,7 @@ public class CompositorViewHolder extends FrameLayout
     public void onContentChanged() {
         if (mTabModelSelector == null) {
             // Not yet initialized, onContentChanged() will eventually get called by
-            // setTabModelSelector.
+            // onFinishNativeInitialization.
             return;
         }
         Tab tab = mTabModelSelector.getCurrentTab();
@@ -2357,7 +2354,7 @@ public class CompositorViewHolder extends FrameLayout
             holder.updateTrackedTabView();
         }
 
-        updateContentOverlayVisibility(mContentOverlayVisiblity);
+        updateContentOverlayVisibility(mContentOverlayVisibility);
 
         Tab foregroundTab = holder.getTab();
         if (foregroundTab != null) initializeTab(foregroundTab);
@@ -2566,17 +2563,21 @@ public class CompositorViewHolder extends FrameLayout
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         // If mSceneOverlay == null, i.e. we're not handling keyboard focus, return early.
+        if (mSceneOverlay == null) return super.dispatchKeyEvent(event);
+
         // If the event is not one of the ones we need to process, return early.
         // Returning early allows us to avoid getting the list of virtual views.
-        if ((mSceneOverlay == null)
-                || (!isMoveFocusForward(event)
-                        && !isMoveFocusBackward(event)
-                        && !isButtonActivate(event))) {
+        boolean isMoveFocusForward = isMoveFocusForward(event);
+        boolean isMoveFocusBackward = !isMoveFocusForward && isMoveFocusBackward(event);
+        boolean isButtonActivate =
+                !isMoveFocusForward && !isMoveFocusBackward && isButtonActivate(event);
+        if (!isMoveFocusForward && !isMoveFocusBackward && !isButtonActivate) {
             return super.dispatchKeyEvent(event);
         }
+
         List<VirtualView> keyboardFocusableViews = getVirtualViewsForCurrentSceneOverlay();
         int keyboardFocusableViewCount = keyboardFocusableViews.size();
-        if (isMoveFocusForward(event)) {
+        if (isMoveFocusForward) {
             mKeyboardFocusIndex++;
             if (mKeyboardFocusIndex >= keyboardFocusableViewCount) {
                 mKeyboardFocusIndex = 0;
@@ -2584,7 +2585,7 @@ public class CompositorViewHolder extends FrameLayout
             updateKeyboardFocus(keyboardFocusableViews);
             return true;
         }
-        if (isMoveFocusBackward(event)) {
+        if (isMoveFocusBackward) {
             mKeyboardFocusIndex--;
             if (mKeyboardFocusIndex < 0) {
                 mKeyboardFocusIndex = keyboardFocusableViewCount - 1;
@@ -2592,9 +2593,9 @@ public class CompositorViewHolder extends FrameLayout
             updateKeyboardFocus(keyboardFocusableViews);
             return true;
         }
-        if (isButtonActivate(event)
+        if (isButtonActivate
                 && 0 <= mKeyboardFocusIndex
-                && mKeyboardFocusIndex < keyboardFocusableViews.size()) {
+                && mKeyboardFocusIndex < keyboardFocusableViewCount) {
             keyboardFocusableViews
                     .get(mKeyboardFocusIndex)
                     .handleClick(
@@ -2672,9 +2673,6 @@ public class CompositorViewHolder extends FrameLayout
     /**
      * Class used to provide a virtual view hierarchy to the Accessibility framework for this view
      * and its contained items.
-     *
-     * <p><strong>NOTE:</strong> This class is fully backwards compatible for compilation, but will
-     * only provide touch exploration on devices running Ice Cream Sandwich and above.
      */
     private class CompositorAccessibilityProvider extends ExploreByTouchHelper {
         private final float mDpToPx;
@@ -2691,8 +2689,6 @@ public class CompositorViewHolder extends FrameLayout
 
         @Override
         protected int getVirtualViewAt(float x, float y) {
-            if (mVirtualViews == null) return INVALID_ID;
-
             int id = INVALID_ID;
             @VirtualViewPriority int priority = VirtualViewPriority.INVALID;
             for (int i = 0; i < mVirtualViews.size(); i++) {
@@ -2744,7 +2740,7 @@ public class CompositorViewHolder extends FrameLayout
 
         @Override
         protected void onPopulateEventForVirtualView(int virtualViewId, AccessibilityEvent event) {
-            if (mVirtualViews == null || mVirtualViews.size() <= virtualViewId) {
+            if (mVirtualViews.size() <= virtualViewId) {
                 // TODO(clholgat): Remove this work around when the Android bug is fixed.
                 // crbug.com/40387595
                 event.setContentDescription(PLACE_HOLDER_STRING);
@@ -2769,7 +2765,7 @@ public class CompositorViewHolder extends FrameLayout
         @Override
         protected void onPopulateNodeForVirtualView(
                 int virtualViewId, AccessibilityNodeInfoCompat node) {
-            if (mVirtualViews == null || mVirtualViews.size() <= virtualViewId) {
+            if (mVirtualViews.size() <= virtualViewId) {
                 // TODO(clholgat): Remove this work around when the Android bug is fixed.
                 // crbug.com/40387595
                 node.setBoundsInParent(mPlaceHolderRect);
