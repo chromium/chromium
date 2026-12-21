@@ -11,6 +11,7 @@ source_set("user_type_filter") {
   public_deps = [ "//base" ]
 
   deps = [
+    "//chrome/browser/policy",
     "//chrome/browser/profiles:profile",
     "//content/public/browser",
   ]
