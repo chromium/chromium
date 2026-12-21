@@ -10,6 +10,8 @@
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_style.h"
+#include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
+#include "chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_line_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_view.h"
@@ -31,13 +33,33 @@
 #include "ui/events/base_event_utils.h"
 #include "ui/events/event.h"
 #include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/animation/slide_animation.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/skia_conversions.h"
+#include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/views/view_utils.h"
+
+namespace {
+
+struct ScopedEnableAnimations {
+  gfx::AnimationTestApi::RenderModeResetter rich_animations =
+      gfx::AnimationTestApi::SetRichAnimationRenderMode(
+          gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  gfx::ScopedAnimationDurationScaleMode normal_duration_mode{
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION};
+};
+
+}  // namespace
 
 class SplitTabViewTestBase
     : public TabStripBrowserTestMixin<InProcessBrowserTest> {
  protected:
+  void FinishAnimationsAndLayout() {
+    tab_strip_collection_controller()
+        ->animation_coordinator()
+        .StopAllAnimationsForTesting();
+    RunScheduledLayouts();
+  }
   SplitTabView* CreateActivePinnedSplitTab() {
     AppendPinnedTab();
     AppendPinnedTab();
@@ -560,7 +582,112 @@ IN_PROC_BROWSER_TEST_F(VerticalSplitTabViewBrowserTest,
       active_bg);
 }
 
-class HorizontalSplitTabViewBrowserTest : public SplitTabViewTestBase {};
+// Closing either the top or bottom tab of a vertically stacked (collapsed)
+// split collapses the closing tab vertically upward (`kEndToStart`) while
+// preserving its width.
+IN_PROC_BROWSER_TEST_F(VerticalSplitTabViewBrowserTest,
+                       ClosingStackedSplitTabCollapsesVertically) {
+  {
+    auto disable_animations = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+        gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
+    vertical_tab_strip_state_controller()->RequestCollapse(true);
+    RunScheduledLayouts();
+    ASSERT_TRUE(vertical_tab_strip_state_controller()->IsCollapsed());
+  }
+
+  ScopedEnableAnimations enable_animations;
+  for (int close_index : {0, 1}) {
+    SCOPED_TRACE(close_index);
+    AppendTab();
+    tab_strip_model()->ActivateTabAt(0);
+    tab_strip_model()->AddToNewSplit(
+        {1}, {}, split_tabs::SplitTabCreatedSource::kTabContextMenu);
+    FinishAnimationsAndLayout();
+
+    TabCollectionNode* unpinned = unpinned_collection_node();
+    ASSERT_EQ(unpinned->children().size(), 1u);
+    views::View* top_tab = unpinned->children()[0]->children()[0]->view();
+    views::View* bottom_tab = unpinned->children()[0]->children()[1]->view();
+    ASSERT_LT(top_tab->y(), bottom_tab->y());
+
+    views::View* closing_tab = close_index == 0 ? top_tab : bottom_tab;
+    const gfx::Rect initial_bounds = closing_tab->GetBoundsInScreen();
+
+    tab_strip_model()->CloseWebContentsAt(close_index,
+                                          TabCloseTypes::CLOSE_USER_GESTURE);
+    ASSERT_TRUE(
+        TabCollectionAnimatingLayoutManager::IsViewAnimating(unpinned->view()));
+    RunScheduledLayouts();
+
+    gfx::SlideAnimation progress(nullptr);
+    int prev_height = initial_bounds.height();
+    for (double value : {0.25, 0.5, 0.75}) {
+      progress.Reset(value);
+      tab_strip_collection_controller()
+          ->animation_coordinator()
+          .AnimationProgressed(&progress);
+      RunScheduledLayouts();
+
+      const gfx::Rect current_bounds = closing_tab->GetBoundsInScreen();
+      EXPECT_EQ(current_bounds.x(), initial_bounds.x())
+          << "at progress " << value;
+      EXPECT_EQ(current_bounds.width(), initial_bounds.width())
+          << "at progress " << value;
+      EXPECT_EQ(current_bounds.y(), initial_bounds.y())
+          << "at progress " << value;
+      EXPECT_LT(current_bounds.height(), prev_height)
+          << "at progress " << value;
+      EXPECT_GT(current_bounds.height(), 0) << "at progress " << value;
+      prev_height = current_bounds.height();
+    }
+    FinishAnimationsAndLayout();
+  }
+}
+
+class HorizontalSplitTabViewBrowserTest : public SplitTabViewTestBase {
+ protected:
+  void VerifyClosingRightSplitTabTracksSurvivingTab(views::View* container,
+                                                    views::View* surviving_tab,
+                                                    views::View* closing_tab,
+                                                    views::View* trailing_tab) {
+    const int tab_overlap = TabStyle::Get()->GetTabOverlap();
+    ASSERT_TRUE(
+        TabCollectionAnimatingLayoutManager::IsViewAnimating(container));
+    const gfx::Rect target_surviving =
+        static_cast<TabCollectionAnimatingLayoutManager*>(
+            container->GetLayoutManager())
+            ->target_layout()
+            .GetLayoutFor(surviving_tab)
+            ->bounds;
+
+    RunScheduledLayouts();
+    gfx::SlideAnimation progress(nullptr);
+    for (double value : {0.0, 0.25, 0.5, 0.75, 0.9}) {
+      if (value > 0.0) {
+        progress.Reset(value);
+        tab_strip_collection_controller()
+            ->animation_coordinator()
+            .AnimationProgressed(&progress);
+        RunScheduledLayouts();
+      }
+      // The closing right tab's leading edge stays joined to the surviving
+      // tab's trailing edge (minus overlap) and never overshoots into
+      // `trailing_tab`.
+      EXPECT_NEAR(closing_tab->bounds().x(),
+                  surviving_tab->bounds().right() - tab_overlap, 1)
+          << "at progress " << value;
+      EXPECT_LE(closing_tab->bounds().x(),
+                target_surviving.right() - tab_overlap + 1)
+          << "at progress " << value;
+      if (trailing_tab) {
+        EXPECT_LE(closing_tab->bounds().right(),
+                  trailing_tab->bounds().x() + tab_overlap + 1)
+            << "at progress " << value;
+      }
+    }
+    FinishAnimationsAndLayout();
+  }
+};
 
 IN_PROC_BROWSER_TEST_F(HorizontalSplitTabViewBrowserTest,
                        ProposedLayout_Unbounded) {
@@ -751,6 +878,125 @@ IN_PROC_BROWSER_TEST_P(HorizontalSplitTabViewPinnedStylingTest,
             SK_ColorTRANSPARENT);
   EXPECT_EQ(split_bitmap.getColor(4, split_view->height() / 2),
             SK_ColorTRANSPARENT);
+}
+
+// Closing the right tab of a standard-width horizontal split anchors the
+// closing tab's target bounds to the surviving left tab's target trailing edge
+// (minus overlap) so it never overshoots into the trailing tab.
+IN_PROC_BROWSER_TEST_F(HorizontalSplitTabViewBrowserTest,
+                       ClosingRightSplitTabTracksSurvivingTab_StandardWidth) {
+  ScopedEnableAnimations enable_animations;
+
+  AppendTab();
+  AppendTab();
+  tab_strip_model()->ActivateTabAt(0);
+  tab_strip_model()->AddToNewSplit(
+      {1}, {}, split_tabs::SplitTabCreatedSource::kTabContextMenu);
+  FinishAnimationsAndLayout();
+
+  TabCollectionNode* unpinned = unpinned_collection_node();
+  ASSERT_EQ(unpinned->children().size(), 2u);
+  views::View* split_left = unpinned->children()[0]->children()[0]->view();
+  views::View* split_right = unpinned->children()[0]->children()[1]->view();
+  views::View* trailing_tab = unpinned->children()[1]->view();
+
+  tab_strip_model()->CloseWebContentsAt(1, TabCloseTypes::CLOSE_USER_GESTURE);
+  VerifyClosingRightSplitTabTracksSurvivingTab(unpinned->view(), split_left,
+                                               split_right, trailing_tab);
+}
+
+// Same as above on a shrunk tabstrip where the unsplit surviving tab is
+// narrower than the pre-close split.
+IN_PROC_BROWSER_TEST_F(HorizontalSplitTabViewBrowserTest,
+                       ClosingRightSplitTabTracksSurvivingTab_ShrunkTabStrip) {
+  ScopedEnableAnimations enable_animations;
+
+  for (int i = 0; i < 9; ++i) {
+    AppendTab();
+  }
+  tab_strip_model()->ActivateTabAt(0);
+  tab_strip_model()->AddToNewSplit(
+      {1}, {}, split_tabs::SplitTabCreatedSource::kTabContextMenu);
+  FinishAnimationsAndLayout();
+
+  TabCollectionNode* unpinned = unpinned_collection_node();
+  views::View* split_left = unpinned->children()[0]->children()[0]->view();
+  views::View* split_right = unpinned->children()[0]->children()[1]->view();
+  views::View* trailing_tab = unpinned->children()[1]->view();
+  const int pre_close_split_right =
+      unpinned->children()[0]->view()->bounds().right();
+
+  tab_strip_model()->CloseWebContentsAt(1, TabCloseTypes::CLOSE_USER_GESTURE);
+  const gfx::Rect target_left =
+      static_cast<TabCollectionAnimatingLayoutManager*>(
+          unpinned->view()->GetLayoutManager())
+          ->target_layout()
+          .GetLayoutFor(split_left)
+          ->bounds;
+  EXPECT_LT(target_left.right(), pre_close_split_right);
+  VerifyClosingRightSplitTabTracksSurvivingTab(unpinned->view(), split_left,
+                                               split_right, trailing_tab);
+}
+
+// Same as above for a pinned horizontal split followed by another pinned tab.
+IN_PROC_BROWSER_TEST_F(HorizontalSplitTabViewBrowserTest,
+                       ClosingRightSplitTabTracksSurvivingTab_Pinned) {
+  ScopedEnableAnimations enable_animations;
+
+  AppendPinnedTab();
+  AppendPinnedTab();
+  AppendPinnedTab();
+  tab_strip_model()->ActivateTabAt(0);
+  tab_strip_model()->AddToNewSplit(
+      {1}, {}, split_tabs::SplitTabCreatedSource::kTabContextMenu);
+  FinishAnimationsAndLayout();
+
+  TabCollectionNode* pinned = pinned_collection_node();
+  ASSERT_EQ(pinned->children().size(), 2u);
+  views::View* pin_left = pinned->children()[0]->children()[0]->view();
+  views::View* pin_right = pinned->children()[0]->children()[1]->view();
+  views::View* trailing_pin = pinned->children()[1]->view();
+
+  tab_strip_model()->CloseWebContentsAt(1, TabCloseTypes::CLOSE_USER_GESTURE);
+  VerifyClosingRightSplitTabTracksSurvivingTab(pinned->view(), pin_left,
+                                               pin_right, trailing_pin);
+}
+
+// Closing the left tab of a horizontal split keeps the closing tab's trailing
+// edge joined to the surviving right tab's leading edge (plus overlap).
+IN_PROC_BROWSER_TEST_F(HorizontalSplitTabViewBrowserTest,
+                       ClosingLeftSplitTabTracksSurvivingTabOverlap) {
+  ScopedEnableAnimations enable_animations;
+  const int tab_overlap = TabStyle::Get()->GetTabOverlap();
+
+  AppendTab();
+  AppendTab();
+  tab_strip_model()->ActivateTabAt(0);
+  tab_strip_model()->AddToNewSplit(
+      {1}, {}, split_tabs::SplitTabCreatedSource::kTabContextMenu);
+  FinishAnimationsAndLayout();
+
+  TabCollectionNode* unpinned = unpinned_collection_node();
+  views::View* split_left = unpinned->children()[0]->children()[0]->view();
+  views::View* split_right = unpinned->children()[0]->children()[1]->view();
+
+  tab_strip_model()->CloseWebContentsAt(0, TabCloseTypes::CLOSE_USER_GESTURE);
+  RunScheduledLayouts();
+
+  gfx::SlideAnimation progress(nullptr);
+  for (double value : {0.0, 0.25, 0.5, 0.75, 0.9}) {
+    if (value > 0.0) {
+      progress.Reset(value);
+      tab_strip_collection_controller()
+          ->animation_coordinator()
+          .AnimationProgressed(&progress);
+      RunScheduledLayouts();
+    }
+    EXPECT_NEAR(split_left->bounds().right(),
+                split_right->bounds().x() + tab_overlap, 1)
+        << "at progress " << value;
+  }
+  FinishAnimationsAndLayout();
 }
 
 INSTANTIATE_TEST_SUITE_P(All,

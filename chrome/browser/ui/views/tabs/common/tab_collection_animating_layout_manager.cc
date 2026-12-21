@@ -20,6 +20,7 @@
 #include "ui/views/controls/scroll_view.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
+#include "ui/views/view_tracker.h"
 #include "ui/views/view_utils.h"
 
 DEFINE_UI_CLASS_PROPERTY_TYPE(
@@ -137,6 +138,11 @@ void SortChildLayoutsByMidpointX(
 }
 
 }  // namespace
+
+TabCollectionAnimatingLayoutManager::SourceLayoutInfo::SourceLayoutInfo() =
+    default;
+TabCollectionAnimatingLayoutManager::SourceLayoutInfo::~SourceLayoutInfo() =
+    default;
 
 bool TabCollectionAnimatingLayoutManager::Delegate::ShouldSnapToTarget(
     const views::View& child_view) const {
@@ -1169,32 +1175,8 @@ views::ProposedLayout TabCollectionAnimatingLayoutManager::InterpolateLayout(
         !start_view_layout_map_.contains(child_view)) {
       const gfx::Rect start_bounds =
           *animation_start_bounds - host_offsets.start;
-
-      // Target bounds for the animate-out animation depends on
-      // source_layout_info.
-      gfx::Rect target_bounds = start_bounds;
-      SourceLayoutInfo* source_layout_info =
-          child_view->GetProperty(kSourceLayoutInfo);
-      if (!source_layout_info) {
-        if (animation_axis_ == AnimationAxis::kVertical) {
-          target_bounds.set_height(0);
-        } else {
-          target_bounds.set_width(0);
-        }
-      } else if (source_layout_info->animation_axis.value_or(animation_axis_) ==
-                 AnimationAxis::kVertical) {
-        if (source_layout_info->animation_direction ==
-            AnimationDirection::kStartToEnd) {
-          target_bounds.set_y(start_bounds.bottom());
-        }
-        target_bounds.set_height(0);
-      } else {
-        if (source_layout_info->animation_direction ==
-            AnimationDirection::kStartToEnd) {
-          target_bounds.set_x(start_bounds.right());
-        }
-        target_bounds.set_width(0);
-      }
+      const gfx::Rect target_bounds =
+          GetReparentedClosingTargetBounds(child_view, start_bounds);
 
       views::ChildLayout interpolated_child;
       interpolated_child.visible = child_view->GetVisible();
@@ -1212,6 +1194,68 @@ views::ProposedLayout TabCollectionAnimatingLayoutManager::InterpolateLayout(
   }
 
   return result;
+}
+
+gfx::Rect TabCollectionAnimatingLayoutManager::GetReparentedClosingTargetBounds(
+    const views::View* child_view,
+    const gfx::Rect& start_bounds) const {
+  gfx::Rect target_bounds = start_bounds;
+  SourceLayoutInfo* source_layout_info =
+      child_view->GetProperty(kSourceLayoutInfo);
+  if (!source_layout_info) {
+    if (animation_axis_ == AnimationAxis::kVertical) {
+      target_bounds.set_height(0);
+    } else {
+      target_bounds.set_width(0);
+    }
+    return target_bounds;
+  }
+
+  if (source_layout_info->animation_axis.value_or(animation_axis_) ==
+      AnimationAxis::kVertical) {
+    if (source_layout_info->animation_direction ==
+        AnimationDirection::kStartToEnd) {
+      target_bounds.set_y(start_bounds.bottom());
+    }
+    target_bounds.set_height(0);
+    return target_bounds;
+  }
+
+  // Horizontal animate-out (e.g. closing a tab from a side-by-side split).
+  // Anchor the closing tab to its surviving sibling's target bounds
+  // (preserving tab overlap in horizontal strips) so it tracks the surviving
+  // tab without overshooting into neighboring tabs when tabs resize or shift.
+  const bool is_start_to_end = source_layout_info->animation_direction ==
+                               AnimationDirection::kStartToEnd;
+  if (const views::View* anchor_view = source_layout_info->anchor_view.view()) {
+    if (auto anchor_it = target_view_layout_map_.find(anchor_view);
+        anchor_it != target_view_layout_map_.end() &&
+        anchor_it->second.visible &&
+        !anchor_view->GetProperty(kIgnoredByAnimatingBoundsCalculationsKey)) {
+      const gfx::Rect& anchor_target_bounds = anchor_it->second.bounds;
+      const int overlap =
+          animation_axis_ == AnimationAxis::kHorizontal
+              ? std::clamp(is_start_to_end
+                               ? GetChildOverlap(anchor_view, child_view)
+                               : GetChildOverlap(child_view, anchor_view),
+                           0,
+                           std::min(start_bounds.width(),
+                                    anchor_target_bounds.width()))
+              : 0;
+      target_bounds.set_y(anchor_target_bounds.y());
+      target_bounds.set_x(is_start_to_end
+                              ? anchor_target_bounds.right() - overlap
+                              : anchor_target_bounds.x());
+      target_bounds.set_width(overlap);
+      return target_bounds;
+    }
+  }
+
+  if (is_start_to_end) {
+    target_bounds.set_x(start_bounds.right());
+  }
+  target_bounds.set_width(0);
+  return target_bounds;
 }
 
 void TabCollectionAnimatingLayoutManager::CalculateAddingViewsStartX() const {

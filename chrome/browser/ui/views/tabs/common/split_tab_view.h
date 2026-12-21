@@ -15,6 +15,7 @@
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/views/layout/delegating_layout_manager.h"
 #include "ui/views/view.h"
+#include "ui/views/view_tracker.h"
 
 class TabCollectionNode;
 class GlowHoverController;
@@ -101,6 +102,12 @@ class SplitTabView : public TabCollectionZOrderManager,
   base::CallbackListSubscription node_destroyed_subscription_;
   base::CallbackListSubscription paint_as_active_subscription_;
   base::CallbackListSubscription collapsed_state_changed_subscription_;
+
+  // Tracks the first tab detached from this split during an unsplit/close
+  // sequence (and whether the split was vertically stacked at detach time) so
+  // the second tab's `SourceLayoutInfo` stays consistent and can anchor to it.
+  views::ViewTracker detached_first_child_;
+  bool detached_split_was_stacked_vertically_ = false;
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_TABS_COMMON_SPLIT_TAB_VIEW_H_

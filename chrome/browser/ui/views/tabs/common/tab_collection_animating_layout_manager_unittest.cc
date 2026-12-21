@@ -16,6 +16,7 @@
 #include "base/strings/strcat.h"
 #include "base/test/bind.h"
 #include "base/time/time.h"
+#include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -198,6 +199,54 @@ class EqualWidthGridLayoutManager : public views::LayoutManagerBase {
     layout.host_size = gfx::Size(host_width, 100);
     return layout;
   }
+};
+
+// Layout manager backed by an explicit list of live model children, matching
+// how production containers omit pending-delete views from `target_layout_`.
+class ModelChildrenLayoutManager : public views::LayoutManagerBase {
+ public:
+  explicit ModelChildrenLayoutManager(
+      TabCollectionAnimatingLayoutManager::AnimationAxis axis)
+      : axis_(axis) {}
+  void SetModelChildren(std::vector<raw_ptr<views::View>> children) {
+    model_children_ = std::move(children);
+  }
+
+ protected:
+  views::ProposedLayout CalculateProposedLayout(
+      const views::SizeBounds& size_bounds) const override {
+    views::ProposedLayout layout;
+    if (axis_ ==
+        TabCollectionAnimatingLayoutManager::AnimationAxis::kVertical) {
+      int y = 0;
+      const int width = size_bounds.width().value_or(200);
+      for (views::View* child : model_children_) {
+        const int h = child->GetPreferredSize().height();
+        layout.child_layouts.emplace_back(child, true,
+                                          gfx::Rect(0, y, width, h));
+        y += h;
+      }
+      layout.host_size = gfx::Size(width, y);
+    } else {
+      int x = 0;
+      for (views::View* child : model_children_) {
+        const int w = child->GetPreferredSize().width();
+        layout.child_layouts.emplace_back(child, true, gfx::Rect(x, 0, w, 100));
+        x += w;
+      }
+      layout.host_size =
+          gfx::Size(axis_ == TabCollectionAnimatingLayoutManager::
+                                 AnimationAxis::kHorizontalWrappingVertically
+                        ? size_bounds.width().value_or(x)
+                        : x,
+                    100);
+    }
+    return layout;
+  }
+
+ private:
+  TabCollectionAnimatingLayoutManager::AnimationAxis axis_;
+  std::vector<raw_ptr<views::View>> model_children_;
 };
 
 }  // namespace
@@ -2198,6 +2247,106 @@ TEST_P(TabCollectionAnimatingLayoutManagerTest,
 
   ON_CALL(*layout_manager_controller(), IsViewDragging)
       .WillByDefault(testing::Return(false));
+}
+
+// When a reparented `kStartToEnd` child is immediately destroyed in the same
+// layout turn (e.g. closing the right tab of a split), its animate-out target
+// tracks its preceding surviving sibling's target bounds rather than flying out
+// to its old `start_bounds.right()`.
+TEST_P(TabCollectionAnimatingLayoutManagerTest,
+       ReparentedClosingStartToEndChildTracksPrecedingSiblingTarget) {
+  if (!std::get<0>(GetParam())) {
+    GTEST_SKIP();
+  }
+  gfx::ScopedAnimationDurationScaleMode normal_duration_mode(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+  const bool is_horizontal =
+      animation_axis() ==
+      TabCollectionAnimatingLayoutManager::AnimationAxis::kHorizontal;
+  const bool is_vertical =
+      animation_axis() ==
+      TabCollectionAnimatingLayoutManager::AnimationAxis::kVertical;
+  widget()->SetBounds(gfx::Rect(0, 0, is_vertical ? 200 : 500, 100));
+
+  auto* container = host_view()->AddChildView(std::make_unique<views::View>());
+  auto model_layout =
+      std::make_unique<ModelChildrenLayoutManager>(animation_axis());
+  auto* raw_model_layout = model_layout.get();
+  auto* container_lm = container->SetLayoutManager(
+      std::make_unique<TabCollectionAnimatingLayoutManager>(
+          std::move(model_layout), *layout_manager_delegate(),
+          *layout_manager_controller(), animation_coordinator(),
+          animation_axis()));
+
+  // Build a nested side-by-side container (`split_view`) with two children,
+  // `left_tab` (0..100) and `right_tab` (100..200).
+  auto* split_view = container->AddChildView(std::make_unique<views::View>());
+  split_view->SetLayoutManager(
+      std::make_unique<TabCollectionAnimatingLayoutManager>(
+          std::make_unique<TestLayoutManager>(
+              TabCollectionAnimatingLayoutManager::AnimationAxis::kHorizontal),
+          *layout_manager_delegate(), *layout_manager_controller(),
+          animation_coordinator(),
+          TabCollectionAnimatingLayoutManager::AnimationAxis::kHorizontal));
+  auto* left_tab = split_view->AddChildView(std::make_unique<views::View>());
+  auto* right_tab = split_view->AddChildView(std::make_unique<views::View>());
+  left_tab->SetPreferredSize(gfx::Size(100, 100));
+  right_tab->SetPreferredSize(gfx::Size(100, 100));
+  raw_model_layout->SetModelChildren({split_view});
+  host_view()->InvalidateLayout();
+  widget()->LayoutRootViewIfNecessary();
+  task_environment()->FastForwardBy(base::Seconds(1));
+  widget()->LayoutRootViewIfNecessary();
+  ASSERT_FALSE(container_lm->is_animating());
+
+  // Unsplit both children into `container`, shrink `left_tab`'s target width
+  // to 140 (narrower than the 200px split for horizontal/wrapping axes), and
+  // immediately close `right_tab`.
+  const gfx::Rect left_screen = left_tab->GetBoundsInScreen();
+  const gfx::Rect right_screen = right_tab->GetBoundsInScreen();
+  ASSERT_EQ(left_tab->bounds(), gfx::Rect(0, 0, 100, 100));
+  ASSERT_EQ(right_tab->bounds(), gfx::Rect(100, 0, 100, 100));
+
+  left_tab->SetPreferredSize(gfx::Size(140, 100));
+  raw_model_layout->SetModelChildren({left_tab});
+  container_lm->AnimateAndReparentView(split_view->RemoveChildViewT(left_tab),
+                                       left_screen);
+  auto detached_right = split_view->RemoveChildViewT(right_tab);
+  auto source_layout_info =
+      std::make_unique<TabCollectionAnimatingLayoutManager::SourceLayoutInfo>();
+  source_layout_info->animation_axis =
+      TabCollectionAnimatingLayoutManager::AnimationAxis::kHorizontal;
+  source_layout_info->animation_direction =
+      TabCollectionAnimatingLayoutManager::AnimationDirection::kStartToEnd;
+  source_layout_info->anchor_view.SetView(left_tab);
+  TabCollectionAnimatingLayoutManager::SetSourceLayoutInfo(
+      detached_right.get(), std::move(source_layout_info));
+  container_lm->AnimateAndReparentView(std::move(detached_right), right_screen);
+  container_lm->AnimateAndDestroyChildView(split_view);
+  container_lm->AnimateAndDestroyChildView(right_tab);
+  widget()->LayoutRootViewIfNecessary();
+  ASSERT_TRUE(container_lm->is_animating());
+
+  const gfx::Rect left_target =
+      container_lm->target_layout().GetLayoutFor(left_tab)->bounds;
+  const int expected_overlap =
+      is_horizontal ? std::min(TabStyle::Get()->GetTabOverlap(),
+                               std::min(100, left_target.width()))
+                    : 0;
+  const int expected_target_x = left_target.right() - expected_overlap;
+
+  int max_right_tab_x = right_tab->bounds().x();
+  while (container_lm->is_animating()) {
+    task_environment()->FastForwardBy(base::Milliseconds(10));
+    widget()->LayoutRootViewIfNecessary();
+    if (!container_lm->is_animating()) {
+      break;
+    }
+    max_right_tab_x = std::max(max_right_tab_x, right_tab->bounds().x());
+    EXPECT_LE(right_tab->bounds().x(), expected_target_x + 1);
+  }
+  EXPECT_LE(max_right_tab_x, expected_target_x + 1);
+  raw_model_layout->SetModelChildren({});
 }
 
 INSTANTIATE_TEST_SUITE_P(

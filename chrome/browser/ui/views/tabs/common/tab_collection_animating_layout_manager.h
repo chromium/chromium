@@ -20,6 +20,7 @@
 #include "ui/views/animation/animation_delegate_views.h"
 #include "ui/views/layout/layout_manager_base.h"
 #include "ui/views/layout/proposed_layout.h"
+#include "ui/views/view_tracker.h"
 
 // A simple LayoutManager for TabCollectionNode containers that animates changes
 // to child view bounds. It wraps another LayoutManager (the
@@ -116,12 +117,22 @@ class TabCollectionAnimatingLayoutManager : public views::LayoutManagerBase {
   // collection, after which it is discarded and the view follows the layout
   // rules of its destination layout manager.
   struct SourceLayoutInfo {
+    SourceLayoutInfo();
+    SourceLayoutInfo(const SourceLayoutInfo&) = delete;
+    SourceLayoutInfo& operator=(const SourceLayoutInfo&) = delete;
+    ~SourceLayoutInfo();
+
     // Optional override for the axis along which the moved view should animate.
     // If unset host parameters will be used instead.
     std::optional<AnimationAxis> animation_axis;
 
     // The direction the moved view should animate.
     AnimationDirection animation_direction = AnimationDirection::kEndToStart;
+
+    // Optional surviving sibling view in the destination container whose target
+    // bounds anchor a horizontal animate-out transition (e.g. closing one tab
+    // of a side-by-side split).
+    views::ViewTracker anchor_view;
   };
 
   class Delegate {
@@ -351,6 +362,13 @@ class TabCollectionAnimatingLayoutManager : public views::LayoutManagerBase {
   // jitter on stationary children and parabolic overshoot on reparented
   // children across arbitrary nesting depths.
   HostAnimationOffsets GetHostAnimationOffsets(double value) const;
+
+  // Computes the animate-out target bounds for a reparented child view whose
+  // `TabCollectionNode` was destroyed before a layout pass occurred (e.g.
+  // closing one tab of a split).
+  gfx::Rect GetReparentedClosingTargetBounds(
+      const views::View* child_view,
+      const gfx::Rect& start_bounds) const;
 
   // Clears any metadata specific to the animating layout manager from `view`.
   void ClearViewAnimationMetadataForView(views::View* view);

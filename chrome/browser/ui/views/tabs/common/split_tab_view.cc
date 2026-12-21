@@ -31,6 +31,7 @@
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_targeter.h"
+#include "ui/views/view_tracker.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 
@@ -425,21 +426,37 @@ std::unique_ptr<views::View> SplitTabView::RemoveChildViewForReparenting(
   CHECK(collection_node_);
 
   auto children = collection_node_->GetDirectChildren();
-  auto source_layout_info = std::make_unique<
-      TabCollectionAnimatingLayoutManager::SourceLayoutInfo>(
-      TabCollectionAnimatingLayoutManager::SourceLayoutInfo{
-          .animation_axis =
-              TabCollectionAnimatingLayoutManager::AnimationAxis::kHorizontal,
-          // Note: Tabs are removed from the split view collection from the
-          // front first and the node is removed from `collection_node_` before
-          // detaching the view, so 1 remaining child indicates the first tab
-          // is being removed.
-          .animation_direction = children.size() == 1
-                                     ? TabCollectionAnimatingLayoutManager::
-                                           AnimationDirection::kEndToStart
-                                     : TabCollectionAnimatingLayoutManager::
-                                           AnimationDirection::kStartToEnd,
-      });
+  // Tabs are removed from the split view collection from the front first and
+  // the node is removed from `collection_node_` before detaching the view, so
+  // 1 remaining child indicates the first tab is being removed.
+  const bool is_first_detached = children.size() == 1;
+  views::View* sibling_view =
+      is_first_detached ? children[0] : detached_first_child_.view();
+  detached_first_child_.SetView(is_first_detached ? child_view : nullptr);
+
+  const bool is_stacked_vertically =
+      is_first_detached ? (orientation_ == TabStripOrientation::kVertical &&
+                           children[0]->y() != child_view->y())
+                        : detached_split_was_stacked_vertically_;
+  detached_split_was_stacked_vertically_ =
+      is_first_detached && is_stacked_vertically;
+  auto source_layout_info =
+      std::make_unique<TabCollectionAnimatingLayoutManager::SourceLayoutInfo>();
+  source_layout_info->animation_axis =
+      is_stacked_vertically
+          ? TabCollectionAnimatingLayoutManager::AnimationAxis::kVertical
+          : TabCollectionAnimatingLayoutManager::AnimationAxis::kHorizontal;
+  // Stacked vertical split tabs always collapse upward (`kEndToStart`) so a
+  // closing bottom tab animates toward the top tab, matching standard vertical
+  // tab closing; side-by-side split tabs collapse toward their sibling.
+  source_layout_info->animation_direction =
+      (is_stacked_vertically || is_first_detached)
+          ? TabCollectionAnimatingLayoutManager::AnimationDirection::kEndToStart
+          : TabCollectionAnimatingLayoutManager::AnimationDirection::
+                kStartToEnd;
+  if (!is_stacked_vertically && sibling_view) {
+    source_layout_info->anchor_view.SetView(sibling_view);
+  }
 
   // Ensure we remove the child view before setting source layout info to
   // prevent the manager from clearing the metadata.
