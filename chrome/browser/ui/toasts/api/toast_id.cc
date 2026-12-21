@@ -146,6 +146,12 @@ std::string_view GetToastName(ToastId toast_id) {
       return "TtcPageRestricted";
     case ToastId::kReadAnythingAiPlaybackFeedback:
       return "ReadAnythingAiPlaybackFeedback";
+    case ToastId::kDictationOnDeviceModelInitializing:
+      return "DictationOnDeviceModelInitializing";
+    case ToastId::kDictationOnDeviceModelDownloading:
+      return "DictationOnDeviceModelDownloading";
+    case ToastId::kDictationOnDeviceModelUnsupported:
+      return "DictationOnDeviceModelUnsupported";
   }
 
   NOTREACHED();

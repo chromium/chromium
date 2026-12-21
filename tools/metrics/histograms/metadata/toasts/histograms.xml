@@ -31,6 +31,12 @@ found in the LICENSE file.
   <variant name="DictationError" summary="dictation error"/>
   <variant name="DictationNoMicrophoneError"
       summary="dictation no microphone detected error"/>
+  <variant name="DictationOnDeviceModelDownloading"
+      summary="dictation on-device model downloading"/>
+  <variant name="DictationOnDeviceModelInitializing"
+      summary="dictation on-device model initializing"/>
+  <variant name="DictationOnDeviceModelUnsupported"
+      summary="dictation on-device model unsupported"/>
   <variant name="DictationStopped" summary="dictation stopped"/>
   <variant name="EmailVerificationError" summary="email verification error"/>
   <variant name="EmailVerificationLoading"

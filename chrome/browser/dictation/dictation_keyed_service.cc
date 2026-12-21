@@ -33,6 +33,8 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+#include "chrome/browser/ui/toasts/api/toast_id.h"
+#include "chrome/browser/ui/toasts/toast_controller.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
@@ -66,6 +68,20 @@ constexpr int kVoiceTypingSettingsDisabled = 2;
 bool IsVoiceTypingDisabledByPolicy(const PrefService& prefs) {
   return prefs.GetInteger(prefs::kVoiceTypingSettings) ==
          kVoiceTypingSettingsDisabled;
+}
+
+ToastId GetOnDeviceModelNotAvailableToastId(
+    OnDeviceModelManager::Availability availability) {
+  switch (availability) {
+    case OnDeviceModelManager::Availability::kInitializing:
+      return ToastId::kDictationOnDeviceModelInitializing;
+    case OnDeviceModelManager::Availability::kNotReady:
+      return ToastId::kDictationOnDeviceModelDownloading;
+    case OnDeviceModelManager::Availability::kUnsupported:
+      return ToastId::kDictationOnDeviceModelUnsupported;
+    case OnDeviceModelManager::Availability::kAvailable:
+      NOTREACHED();
+  }
 }
 
 content::WebContents* GetWebContentsForHotkey(
@@ -287,6 +303,9 @@ void DictationKeyedService::DidCompleteOnboarding(
     return;
   }
   UpdateHotkeyManager();
+  if (!EnsureOnDeviceModelReady(tab, params)) {
+    return;
+  }
   StartSession(tab, std::move(target), std::move(params),
                base::TimeTicks::Now());
 }
@@ -365,6 +384,28 @@ bool DictationKeyedService::ShouldShowSettingsPage() const {
   return IsEnabledAndReady() && HasCompletedOnboarding();
 }
 
+bool DictationKeyedService::EnsureOnDeviceModelReady(
+    tabs::TabInterface& tab,
+    const SessionParams& params) {
+  if (!on_device_model_manager_.ShouldUseOnDeviceBackend()) {
+    return true;
+  }
+  const OnDeviceModelManager::Availability availability =
+      on_device_model_manager_.CheckAvailabilityOrRequestDownload();
+  if (availability == OnDeviceModelManager::Availability::kAvailable) {
+    return true;
+  }
+  EndActiveSession(DictationStreamEndTrigger::kNewSessionTriggered);
+  if (!params.ui_factory) {
+    if (ToastController* const toast_controller =
+            ToastController::MaybeGetForTabInterface(&tab)) {
+      toast_controller->MaybeShowToast(
+          ToastParams(GetOnDeviceModelNotAvailableToastId(availability)));
+    }
+  }
+  return false;
+}
+
 base::WeakPtr<SessionController> DictationKeyedService::TriggerSession(
     std::unique_ptr<Target> target,
     SessionParams params) {
@@ -380,6 +421,20 @@ base::WeakPtr<SessionController> DictationKeyedService::TriggerSession(
 
   tabs::TabInterface* tab = target->GetHostTab();
   if (!tab) {
+    return nullptr;
+  }
+
+  // Show onboarding before checking on-device model readiness so we do not
+  // request a user-blocking download or show a model toast before the user
+  // accepts onboarding. `DidCompleteOnboarding()` checks readiness once
+  // onboarding completes.
+  if (!session_ && onboarding_manager_.NeedsOnboarding()) {
+    onboarding_manager_.ShowOnboarding(*tab, std::move(target),
+                                       std::move(params));
+    return nullptr;
+  }
+
+  if (!EnsureOnDeviceModelReady(*tab, params)) {
     return nullptr;
   }
 

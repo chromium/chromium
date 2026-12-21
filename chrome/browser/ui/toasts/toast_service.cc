@@ -721,6 +721,29 @@ void ToastService::RegisterToasts() {
             IDS_DICTATION_STOPPED_TOAST)
             .SetPersistOnNavigation()
             .Build());
+    toast_registry_->RegisterToast(
+        ToastId::kDictationOnDeviceModelInitializing,
+        ToastSpecification::Builder(
+            features::IsRoundedIconsEnabled()
+                ? vector_icons::kInfoIcon
+                : vector_icons::kInfoRefreshOldIcon,
+            IDS_DICTATION_ON_DEVICE_MODEL_INITIALIZING_TOAST)
+            .Build());
+    toast_registry_->RegisterToast(
+        ToastId::kDictationOnDeviceModelDownloading,
+        ToastSpecification::Builder(
+            features::IsRoundedIconsEnabled()
+                ? vector_icons::kInfoIcon
+                : vector_icons::kInfoRefreshOldIcon,
+            IDS_DICTATION_ON_DEVICE_MODEL_DOWNLOADING_TOAST)
+            .Build());
+    toast_registry_->RegisterToast(
+        ToastId::kDictationOnDeviceModelUnsupported,
+        ToastSpecification::Builder(
+            features::IsRoundedIconsEnabled() ? vector_icons::kErrorIcon
+                                              : vector_icons::kErrorOldIcon,
+            IDS_DICTATION_ON_DEVICE_MODEL_UNSUPPORTED_TOAST)
+            .Build());
   }
   toast_registry_->RegisterToast(
       ToastId::kGlicSelectionHiddenForSite,

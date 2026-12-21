@@ -21,6 +21,7 @@
 #include "chrome/browser/dictation/dictation_context_fetcher.h"
 #include "chrome/browser/dictation/dictation_keyed_service_factory.h"
 #include "chrome/browser/dictation/dom_target.h"
+#include "chrome/browser/dictation/fake_model_broker.h"
 #include "chrome/browser/dictation/features.h"
 #include "chrome/browser/dictation/listener_stream_provider.h"
 #include "chrome/browser/dictation/metrics.h"
@@ -31,9 +32,18 @@
 #include "chrome/browser/dictation/session_ui_delegate.h"
 #include "chrome/browser/dictation/stream_provider.h"
 #include "chrome/browser/dictation/test_util.h"
+#include "chrome/browser/optimization_guide/mock_optimization_guide_keyed_service.h"
+#include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
+#include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/toasts/api/toast_id.h"
+#include "chrome/browser/ui/toasts/test/mock_toast_controller.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/language/core/browser/pref_names.h"
+#include "components/optimization_guide/core/model_execution/model_broker_client.h"
+#include "components/optimization_guide/core/model_execution/on_device_features.h"
+#include "components/optimization_guide/public/mojom/model_broker.mojom.h"
 #include "components/prefs/pref_service.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/browser/global_dom_node_id.h"
@@ -44,6 +54,7 @@
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "extensions/browser/test_event_router.h"
+#include "media/base/media_switches.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/dom/dom_node_id.h"
@@ -885,6 +896,358 @@ TEST_F(DictationKeyedServiceTest,
   histogram_tester.ExpectUniqueSample(kStreamExitReasonHistogramName,
                                       DictationStreamExitStatus::kAutoDone, 1);
 }
+
+namespace {
+
+class DictationKeyedServiceOnDeviceTriggerTest : public testing::Test {
+ public:
+  DictationKeyedServiceOnDeviceTriggerTest() : tab_weak_factory_(&tab_) {
+    scoped_feature_list_.InitWithFeaturesAndParameters(
+        {{kDictation,
+          {{"use_component_extension", "false"},
+           {"auto_session_end_delay", "0ms"}}},
+         {kDictationOnDeviceSetting, {}},
+         {media::kOnDeviceWebSpeechSmallExpertModel, {}}},
+        {});
+
+    TestingProfile::Builder builder;
+    builder.AddTestingFactory(
+        OptimizationGuideKeyedServiceFactory::GetInstance(),
+        base::BindRepeating(
+            [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+              return std::make_unique<
+                  testing::NiceMock<MockOptimizationGuideKeyedService>>();
+            }));
+    builder.AddTestingFactory(
+        DictationKeyedServiceFactory::GetInstance(),
+        base::BindRepeating([](content::BrowserContext* context)
+                                -> std::unique_ptr<KeyedService> {
+          return std::make_unique<testing::NiceMock<MockDictationKeyedService>>(
+              Profile::FromBrowserContext(context));
+        }));
+    profile_ = builder.Build();
+    profile_->GetPrefs()->SetString(language::prefs::kAcceptLanguages,
+                                    "en-US,en");
+    mock_opt_guide_ = static_cast<MockOptimizationGuideKeyedService*>(
+        OptimizationGuideKeyedServiceFactory::GetForProfile(profile_.get()));
+    service_ = static_cast<MockDictationKeyedService*>(
+        DictationKeyedService::Get(profile_.get()));
+    CHECK(mock_opt_guide_);
+    CHECK(service_);
+
+    web_contents_ = content::WebContentsTester::CreateTestWebContents(
+        profile_.get(), nullptr);
+    content::WebContentsTester::For(web_contents_.get())
+        ->NavigateAndCommit(GURL("https://example.com/initial"));
+    ON_CALL(tab_, GetWeakPtr())
+        .WillByDefault(testing::Return(tab_weak_factory_.GetWeakPtr()));
+    ON_CALL(tab_, GetContents())
+        .WillByDefault(testing::Return(web_contents_.get()));
+    ON_CALL(tab_, GetBrowserWindowInterface())
+        .WillByDefault(testing::Return(&mock_browser_));
+    ON_CALL(tab_, CanShowModalUI()).WillByDefault(testing::Return(true));
+    ON_CALL(tab_, RegisterWillDetach(testing::_))
+        .WillByDefault([this](tabs::TabInterface::WillDetach cb) {
+          return tab_detach_callbacks_.Add(std::move(cb));
+        });
+    webui::SetTabInterface(web_contents_.get(), &tab_);
+
+    profile_->GetPrefs()->SetBoolean(prefs::kPrefDictationOnboardingCompleted,
+                                     true);
+    extensions::CreateAndUseTestEventRouter(profile_.get());
+  }
+
+  ~DictationKeyedServiceOnDeviceTriggerTest() override {
+    if (SessionController* const controller = service_->session_controller()) {
+      controller->EndSessionSynchronously(DictationStreamEndTrigger::kTest);
+    }
+    webui::SetTabInterface(web_contents_.get(), nullptr);
+    service_ = nullptr;
+    mock_opt_guide_ = nullptr;
+    web_contents_.reset();
+    profile_.reset();
+  }
+
+ protected:
+  void EnableOnDeviceAndSubscribe() {
+    EXPECT_CALL(*mock_opt_guide_, CreateModelBrokerClient()).WillOnce([this]() {
+      return std::make_unique<optimization_guide::ModelBrokerClient>(
+          fake_broker_.BindAndPassRemote(), /*logger=*/nullptr);
+    });
+    profile_->GetPrefs()->SetBoolean(prefs::kVoiceTypingOnDeviceEnabled, true);
+    CHECK(fake_broker_.WaitForSubscriber());
+    CHECK(base::test::RunUntil(
+        [this]() { return !fake_broker_.asset_requests().empty(); }));
+    fake_broker_.ClearAssetRequests();
+  }
+
+  std::unique_ptr<DomTarget> MakeDomTarget() {
+    return std::make_unique<DomTarget>(
+        TargetDetails(content::GlobalDOMNodeId{
+            web_contents_->GetPrimaryMainFrame()->GetWeakDocumentPtr(),
+            blink::DOMNodeIdType(1)}),
+        service_->ShouldShowPartials());
+  }
+
+  base::WeakPtr<SessionController> TriggerDomSession(
+      SessionParams params = SessionParams()) {
+    return service_->TriggerSession(MakeDomTarget(), std::move(params));
+  }
+
+  content::BrowserTaskEnvironment task_environment_;
+  content::RenderViewHostTestEnabler rvh_test_enabler_;
+  base::test::ScopedFeatureList scoped_feature_list_;
+  std::unique_ptr<TestingProfile> profile_;
+  raw_ptr<MockOptimizationGuideKeyedService> mock_opt_guide_;
+  raw_ptr<MockDictationKeyedService> service_;
+  std::unique_ptr<content::WebContents> web_contents_;
+  tabs::MockTabInterface tab_;
+  testing::NiceMock<MockBrowserWindowInterface> mock_browser_;
+  testing::NiceMock<MockToastController> mock_toast_controller_{&mock_browser_};
+  base::RepeatingCallbackList<void(tabs::TabInterface*,
+                                   tabs::TabInterface::DetachReason)>
+      tab_detach_callbacks_;
+  base::WeakPtrFactory<tabs::TabInterface> tab_weak_factory_;
+  FakeModelBroker fake_broker_;
+};
+
+TEST_F(DictationKeyedServiceOnDeviceTriggerTest,
+       StartsSessionWhenModelAvailable) {
+  EnableOnDeviceAndSubscribe();
+  fake_broker_.SendAvailable();
+  EXPECT_CALL(mock_toast_controller_, MaybeShowToast(testing::_)).Times(0);
+
+  base::WeakPtr<SessionController> controller = TriggerDomSession();
+  ASSERT_TRUE(controller);
+  EXPECT_EQ(service_->session_controller(), controller.get());
+}
+
+TEST_F(DictationKeyedServiceOnDeviceTriggerTest,
+       ShowsInitializingToastWhenBrokerStatePending) {
+  EnableOnDeviceAndSubscribe();
+  EXPECT_CALL(mock_toast_controller_,
+              MaybeShowToast(
+                  testing::Field(&ToastParams::toast_id,
+                                 ToastId::kDictationOnDeviceModelInitializing)))
+      .Times(1);
+
+  EXPECT_FALSE(TriggerDomSession());
+  EXPECT_EQ(service_->session_controller(), nullptr);
+}
+
+TEST_F(DictationKeyedServiceOnDeviceTriggerTest,
+       ShowsDownloadingToastAndRequestsUserBlockingWhenPendingAssets) {
+  EnableOnDeviceAndSubscribe();
+  fake_broker_.SendUnavailable(
+      optimization_guide::mojom::ModelUnavailableReason::kPendingAssets);
+  EXPECT_CALL(
+      mock_toast_controller_,
+      MaybeShowToast(testing::Field(
+          &ToastParams::toast_id, ToastId::kDictationOnDeviceModelDownloading)))
+      .Times(1);
+
+  EXPECT_FALSE(TriggerDomSession());
+  EXPECT_EQ(service_->session_controller(), nullptr);
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [this]() { return !fake_broker_.asset_requests().empty(); }));
+  ASSERT_EQ(fake_broker_.asset_requests().size(), 1u);
+  EXPECT_EQ(fake_broker_.asset_requests()[0].use_case,
+            optimization_guide::ToUseCaseName(
+                optimization_guide::mojom::OnDeviceFeature::
+                    kSpeechRecognitionSmallExpertModel));
+  EXPECT_EQ(fake_broker_.asset_requests()[0].priority,
+            optimization_guide::mojom::AssetRequestPriority::kUserBlocking);
+}
+
+TEST_F(DictationKeyedServiceOnDeviceTriggerTest,
+       ShowsDownloadingToastAndRequestsUserBlockingWhenPendingUsage) {
+  EnableOnDeviceAndSubscribe();
+  fake_broker_.SendUnavailable(
+      optimization_guide::mojom::ModelUnavailableReason::kPendingUsage);
+  EXPECT_CALL(
+      mock_toast_controller_,
+      MaybeShowToast(testing::Field(
+          &ToastParams::toast_id, ToastId::kDictationOnDeviceModelDownloading)))
+      .Times(1);
+
+  EXPECT_FALSE(TriggerDomSession());
+  EXPECT_EQ(service_->session_controller(), nullptr);
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [this]() { return !fake_broker_.asset_requests().empty(); }));
+  ASSERT_EQ(fake_broker_.asset_requests().size(), 1u);
+  EXPECT_EQ(fake_broker_.asset_requests()[0].use_case,
+            optimization_guide::ToUseCaseName(
+                optimization_guide::mojom::OnDeviceFeature::
+                    kSpeechRecognitionSmallExpertModel));
+  EXPECT_EQ(fake_broker_.asset_requests()[0].priority,
+            optimization_guide::mojom::AssetRequestPriority::kUserBlocking);
+}
+
+TEST_F(DictationKeyedServiceOnDeviceTriggerTest,
+       ShowsUnsupportedToastWhenNotSupportedWithoutExtraRequest) {
+  EnableOnDeviceAndSubscribe();
+  fake_broker_.SendUnavailable(
+      optimization_guide::mojom::ModelUnavailableReason::kNotSupported);
+  EXPECT_CALL(
+      mock_toast_controller_,
+      MaybeShowToast(testing::Field(
+          &ToastParams::toast_id, ToastId::kDictationOnDeviceModelUnsupported)))
+      .Times(1);
+
+  EXPECT_FALSE(TriggerDomSession());
+  EXPECT_EQ(service_->session_controller(), nullptr);
+  fake_broker_.FlushForTesting();
+  EXPECT_TRUE(fake_broker_.asset_requests().empty());
+}
+
+TEST_F(DictationKeyedServiceOnDeviceTriggerTest,
+       ShowsUnsupportedToastAndRequestsUserBlockingWhenTransientError) {
+  EnableOnDeviceAndSubscribe();
+  fake_broker_.SendUnavailable(
+      optimization_guide::mojom::ModelUnavailableReason::kTransientError);
+  EXPECT_CALL(
+      mock_toast_controller_,
+      MaybeShowToast(testing::Field(
+          &ToastParams::toast_id, ToastId::kDictationOnDeviceModelUnsupported)))
+      .Times(1);
+
+  EXPECT_FALSE(TriggerDomSession());
+  EXPECT_EQ(service_->session_controller(), nullptr);
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [this]() { return !fake_broker_.asset_requests().empty(); }));
+  ASSERT_EQ(fake_broker_.asset_requests().size(), 1u);
+  EXPECT_EQ(fake_broker_.asset_requests()[0].priority,
+            optimization_guide::mojom::AssetRequestPriority::kUserBlocking);
+}
+
+TEST_F(DictationKeyedServiceOnDeviceTriggerTest,
+       ShowsUnsupportedToastWhenAcceptLanguageUnsupported) {
+  EnableOnDeviceAndSubscribe();
+  fake_broker_.SendAvailable();
+  profile_->GetPrefs()->SetString(language::prefs::kAcceptLanguages,
+                                  "sv-SE,en-US");
+  EXPECT_CALL(
+      mock_toast_controller_,
+      MaybeShowToast(testing::Field(
+          &ToastParams::toast_id, ToastId::kDictationOnDeviceModelUnsupported)))
+      .Times(1);
+
+  EXPECT_FALSE(TriggerDomSession());
+  EXPECT_EQ(service_->session_controller(), nullptr);
+}
+
+TEST_F(DictationKeyedServiceOnDeviceTriggerTest,
+       NotReadyEndsExistingActiveSession) {
+  // Start a cloud session before enabling on-device dictation.
+  ASSERT_TRUE(TriggerDomSession());
+  ASSERT_NE(service_->session_controller(), nullptr);
+
+  EnableOnDeviceAndSubscribe();
+  fake_broker_.SendUnavailable(
+      optimization_guide::mojom::ModelUnavailableReason::kPendingAssets);
+  EXPECT_CALL(
+      mock_toast_controller_,
+      MaybeShowToast(testing::Field(
+          &ToastParams::toast_id, ToastId::kDictationOnDeviceModelDownloading)))
+      .Times(1);
+
+  EXPECT_FALSE(TriggerDomSession());
+  EXPECT_EQ(service_->session_controller(), nullptr);
+}
+
+TEST_F(DictationKeyedServiceOnDeviceTriggerTest,
+       CustomUiFactorySuppressesToastWhenNotReady) {
+  EnableOnDeviceAndSubscribe();
+  fake_broker_.SendUnavailable(
+      optimization_guide::mojom::ModelUnavailableReason::kPendingAssets);
+  EXPECT_CALL(mock_toast_controller_, MaybeShowToast(testing::_)).Times(0);
+
+  SessionParams params;
+  params.entry_point = DictationSessionEntryPoint::kSelectionOverlay;
+  params.ui_factory = base::BindRepeating(
+      [](tabs::TabInterface& tab,
+         SessionUiDelegate& delegate) -> std::unique_ptr<SessionUi> {
+        return std::make_unique<NoopSessionUi>(tab, delegate);
+      });
+  EXPECT_FALSE(TriggerDomSession(std::move(params)));
+  EXPECT_EQ(service_->session_controller(), nullptr);
+}
+
+TEST_F(DictationKeyedServiceOnDeviceTriggerTest,
+       WebSpeechApiBackendParamIsGatedOnModelAvailability) {
+  base::test::ScopedFeatureList backend_feature_list;
+  backend_feature_list.InitAndEnableFeatureWithParameters(
+      kDictation, {{"use_component_extension", "false"},
+                   {"web_speech_api_backend", "true"}});
+  EXPECT_CALL(*mock_opt_guide_, CreateModelBrokerClient()).WillOnce([this]() {
+    return std::make_unique<optimization_guide::ModelBrokerClient>(
+        fake_broker_.BindAndPassRemote(), /*logger=*/nullptr);
+  });
+  EXPECT_CALL(mock_toast_controller_,
+              MaybeShowToast(
+                  testing::Field(&ToastParams::toast_id,
+                                 ToastId::kDictationOnDeviceModelInitializing)))
+      .Times(1);
+
+  EXPECT_FALSE(TriggerDomSession());
+  EXPECT_EQ(service_->session_controller(), nullptr);
+
+  fake_broker_.SendAvailable();
+  EXPECT_CALL(mock_toast_controller_, MaybeShowToast(testing::_)).Times(0);
+  ASSERT_TRUE(TriggerDomSession());
+  EXPECT_NE(service_->session_controller(), nullptr);
+}
+
+TEST_F(DictationKeyedServiceOnDeviceTriggerTest,
+       EvalModeBypassesOnDeviceAvailabilityCheck) {
+  base::test::ScopedFeatureList eval_feature_list;
+  eval_feature_list.InitAndEnableFeatureWithParameters(
+      kDictation,
+      {{"use_component_extension", "false"}, {"eval_mode", "true"}});
+  EXPECT_CALL(*mock_opt_guide_, CreateModelBrokerClient()).Times(0);
+  profile_->GetPrefs()->SetBoolean(prefs::kVoiceTypingOnDeviceEnabled, true);
+
+  ASSERT_TRUE(TriggerDomSession());
+  EXPECT_NE(service_->session_controller(), nullptr);
+}
+
+TEST_F(DictationKeyedServiceOnDeviceTriggerTest,
+       TriggerSessionChecksOnboardingBeforeOnDeviceAvailability) {
+  profile_->GetPrefs()->SetBoolean(prefs::kPrefDictationOnboardingCompleted,
+                                   false);
+  ON_CALL(tab_, CanShowModalUI()).WillByDefault(testing::Return(false));
+  EnableOnDeviceAndSubscribe();
+  fake_broker_.SendUnavailable(
+      optimization_guide::mojom::ModelUnavailableReason::kPendingAssets);
+  EXPECT_CALL(mock_toast_controller_, MaybeShowToast(testing::_)).Times(0);
+
+  EXPECT_FALSE(TriggerDomSession());
+  EXPECT_EQ(service_->session_controller(), nullptr);
+  fake_broker_.FlushForTesting();
+  EXPECT_TRUE(fake_broker_.asset_requests().empty());
+}
+
+TEST_F(DictationKeyedServiceOnDeviceTriggerTest,
+       DidCompleteOnboardingChecksOnDeviceAvailability) {
+  profile_->GetPrefs()->SetBoolean(prefs::kPrefDictationOnboardingCompleted,
+                                   false);
+  EnableOnDeviceAndSubscribe();
+  fake_broker_.SendUnavailable(
+      optimization_guide::mojom::ModelUnavailableReason::kPendingAssets);
+  EXPECT_CALL(
+      mock_toast_controller_,
+      MaybeShowToast(testing::Field(
+          &ToastParams::toast_id, ToastId::kDictationOnDeviceModelDownloading)))
+      .Times(1);
+
+  service_->DidCompleteOnboarding(tab_, MakeDomTarget(), SessionParams());
+  EXPECT_EQ(service_->session_controller(), nullptr);
+}
+
+}  // namespace
 
 TEST_F(DictationKeyedServiceTest, OnDeviceBackendAndPartialsDisabledByDefault) {
   EXPECT_FALSE(service_->ShouldUseOnDeviceBackend());

@@ -3353,6 +3353,15 @@ Chromium is unable to recover your settings.
         <message name="IDS_DICTATION_ONBOARDING_BULLET_DISCLAIMER" desc="The disclaimer text in the onboarding dialog describing the use of AI and potential for mistakes and providing a link for more details." translateable="false">
           Dictation uses AI and can make mistakes. <ph name="LEARN_MORE_LINK">$1<ex>Learn more</ex></ph>
         </message>
+        <message name="IDS_DICTATION_ON_DEVICE_MODEL_INITIALIZING_TOAST" translateable="false" desc="Text shown in a toast notification when voice typing is triggered while the on-device speech recognition model is still initializing.">
+          On-device model for Dictation is initializing
+        </message>
+        <message name="IDS_DICTATION_ON_DEVICE_MODEL_DOWNLOADING_TOAST" translateable="false" desc="Text shown in a toast notification when voice typing is triggered while the on-device speech recognition model is still downloading.">
+          On-device model for Dictation is downloading
+        </message>
+        <message name="IDS_DICTATION_ON_DEVICE_MODEL_UNSUPPORTED_TOAST" translateable="false" desc="Text shown in a toast notification when voice typing is triggered and the on-device speech recognition model is unsupported.">
+          On-device model for Dictation is unsupported
+        </message>
       </if>
 
       <!--Desktop to iOS promo strings-->

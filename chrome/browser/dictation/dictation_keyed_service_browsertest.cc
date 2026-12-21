@@ -17,6 +17,7 @@
 #include "chrome/browser/dictation/dictation_browser_test_base.h"
 #include "chrome/browser/dictation/dictation_keyed_service_factory.h"
 #include "chrome/browser/dictation/dom_target.h"
+#include "chrome/browser/dictation/fake_model_broker.h"
 #include "chrome/browser/dictation/features.h"
 #include "chrome/browser/dictation/listener_stream_provider.h"
 #include "chrome/browser/dictation/metrics.h"
@@ -27,11 +28,15 @@
 #include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/browser/glic/selection/selection_overlay_controller.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
+#include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
+#include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/renderer_context_menu/render_view_context_menu_test_util.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/toasts/api/toast_id.h"
+#include "chrome/browser/ui/toasts/toast_controller.h"
 #include "chrome/browser/ui/views/dictation/onboarding_dialog_controller.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
@@ -45,6 +50,9 @@
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/feature_engagement/public/tracker.h"
 #include "components/feature_engagement/test/scoped_iph_feature_list.h"
+#include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/optimization_guide/core/model_execution/model_broker_client.h"
+#include "components/optimization_guide/public/mojom/model_broker.mojom.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/device_service.h"
 #include "content/public/browser/global_dom_node_id.h"
@@ -53,6 +61,8 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "extensions/common/switches.h"
+#include "media/base/media_switches.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "services/device/public/mojom/wake_lock.mojom.h"
@@ -1269,6 +1279,132 @@ IN_PROC_BROWSER_TEST_F(DictationGlicSelectionOverlayBrowserTest,
   overlay_controller->Close();
   EXPECT_TRUE(base::test::RunUntil(
       [&]() { return dictation_service().session_controller() == nullptr; }));
+}
+
+class TestOnDeviceOptimizationGuideService
+    : public OptimizationGuideKeyedService {
+ public:
+  explicit TestOnDeviceOptimizationGuideService(
+      content::BrowserContext* context)
+      : OptimizationGuideKeyedService(context) {}
+  ~TestOnDeviceOptimizationGuideService() override = default;
+
+  FakeModelBroker& fake_broker() { return fake_broker_; }
+
+  std::unique_ptr<optimization_guide::ModelBrokerClient>
+  CreateModelBrokerClient() override {
+    return std::make_unique<optimization_guide::ModelBrokerClient>(
+        fake_broker_.BindAndPassRemote(), /*logger=*/nullptr);
+  }
+
+ private:
+  FakeModelBroker fake_broker_;
+};
+
+class DictationKeyedServiceOnDeviceBrowserTest
+    : public DictationBrowserTestBase {
+ public:
+  DictationKeyedServiceOnDeviceBrowserTest() {
+    on_device_feature_list_.InitWithFeatures(
+        {kDictationOnDeviceSetting, media::kOnDeviceWebSpeechSmallExpertModel},
+        {});
+  }
+
+  void SetUpInProcessBrowserTestFixture() override {
+    DictationBrowserTestBase::SetUpInProcessBrowserTestFixture();
+    create_services_subscription_ =
+        BrowserContextDependencyManager::GetInstance()
+            ->RegisterCreateServicesCallbackForTesting(
+                base::BindRepeating([](content::BrowserContext* context) {
+                  OptimizationGuideKeyedServiceFactory::GetInstance()
+                      ->SetTestingFactory(
+                          context,
+                          base::BindRepeating(
+                              [](content::BrowserContext* context)
+                                  -> std::unique_ptr<KeyedService> {
+                                return std::make_unique<
+                                    TestOnDeviceOptimizationGuideService>(
+                                    context);
+                              }));
+                }));
+  }
+
+ protected:
+  FakeModelBroker& fake_broker() {
+    auto* opt_guide = static_cast<TestOnDeviceOptimizationGuideService*>(
+        OptimizationGuideKeyedServiceFactory::GetForProfile(profile()));
+    CHECK(opt_guide);
+    return opt_guide->fake_broker();
+  }
+
+  ToastController* toast_controller() {
+    return ToastController::MaybeGetForTabInterface(
+        chrome_test_utils::GetActiveTab(this));
+  }
+
+ private:
+  base::test::ScopedFeatureList on_device_feature_list_;
+  base::CallbackListSubscription create_services_subscription_;
+};
+
+IN_PROC_BROWSER_TEST_F(DictationKeyedServiceOnDeviceBrowserTest,
+                       OnDeviceInitializingShowsToastAndExits) {
+  profile()->GetPrefs()->SetBoolean(prefs::kVoiceTypingOnDeviceEnabled, true);
+  ASSERT_TRUE(fake_broker().WaitForSubscriber());
+
+  SimulateInvokeViaContextMenu(web_contents()->GetPrimaryMainFrame(),
+                               blink::DOMNodeIdType(123));
+
+  EXPECT_EQ(session_controller(), nullptr);
+  ASSERT_NE(toast_controller(), nullptr);
+  EXPECT_TRUE(toast_controller()->IsShowingToast());
+  EXPECT_EQ(toast_controller()->GetCurrentToastId(),
+            ToastId::kDictationOnDeviceModelInitializing);
+}
+
+IN_PROC_BROWSER_TEST_F(DictationKeyedServiceOnDeviceBrowserTest,
+                       OnDeviceDownloadingShowsToastAndExits) {
+  profile()->GetPrefs()->SetBoolean(prefs::kVoiceTypingOnDeviceEnabled, true);
+  fake_broker().SendUnavailable(
+      optimization_guide::mojom::ModelUnavailableReason::kPendingAssets);
+
+  SimulateInvokeViaContextMenu(web_contents()->GetPrimaryMainFrame(),
+                               blink::DOMNodeIdType(123));
+
+  EXPECT_EQ(session_controller(), nullptr);
+  ASSERT_NE(toast_controller(), nullptr);
+  EXPECT_TRUE(toast_controller()->IsShowingToast());
+  EXPECT_EQ(toast_controller()->GetCurrentToastId(),
+            ToastId::kDictationOnDeviceModelDownloading);
+}
+
+IN_PROC_BROWSER_TEST_F(DictationKeyedServiceOnDeviceBrowserTest,
+                       OnDeviceUnsupportedShowsToastAndExits) {
+  profile()->GetPrefs()->SetBoolean(prefs::kVoiceTypingOnDeviceEnabled, true);
+  fake_broker().SendUnavailable(
+      optimization_guide::mojom::ModelUnavailableReason::kNotSupported);
+
+  SimulateInvokeViaContextMenu(web_contents()->GetPrimaryMainFrame(),
+                               blink::DOMNodeIdType(123));
+
+  EXPECT_EQ(session_controller(), nullptr);
+  ASSERT_NE(toast_controller(), nullptr);
+  EXPECT_TRUE(toast_controller()->IsShowingToast());
+  EXPECT_EQ(toast_controller()->GetCurrentToastId(),
+            ToastId::kDictationOnDeviceModelUnsupported);
+}
+
+IN_PROC_BROWSER_TEST_F(DictationKeyedServiceOnDeviceBrowserTest,
+                       OnDeviceAvailableStartsSessionWithoutToast) {
+  profile()->GetPrefs()->SetBoolean(prefs::kVoiceTypingOnDeviceEnabled, true);
+  fake_broker().SendAvailable();
+
+  SimulateInvokeViaContextMenu(web_contents()->GetPrimaryMainFrame(),
+                               blink::DOMNodeIdType(123));
+
+  ASSERT_NE(session_controller(), nullptr);
+  ASSERT_NE(toast_controller(), nullptr);
+  EXPECT_FALSE(toast_controller()->IsShowingToast());
 }
 
 }  // namespace

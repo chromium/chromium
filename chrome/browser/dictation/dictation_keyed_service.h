@@ -146,8 +146,9 @@ class DictationKeyedService : public KeyedService,
   // incompatible active session first (e.g., when either session uses a custom
   // `SessionUiFactory`, or for selection-overlay/non-DOM sessions). Returns a
   // weak pointer to the active `SessionController`, or null if dictation is not
-  // enabled and ready, `target->GetHostTab()` is null, or onboarding was
-  // shown/failed closed instead.
+  // enabled and ready, `target->GetHostTab()` is null, on-device mode is
+  // enabled and the model is not available, or onboarding was shown/failed
+  // closed instead.
   base::WeakPtr<SessionController> TriggerSession(
       std::unique_ptr<Target> target,
       SessionParams params);
@@ -208,6 +209,11 @@ class DictationKeyedService : public KeyedService,
           callback);
 
  private:
+  // If on-device mode is active and the model is not ready, ends any active
+  // session, shows a toast (when using the default UI), and returns false.
+  bool EnsureOnDeviceModelReady(tabs::TabInterface& tab,
+                                const SessionParams& params);
+
   // Starts a new session for `target` and `params`. It's the caller's
   // responsibility to ensure this is never called while an existing session is
   // in progress.

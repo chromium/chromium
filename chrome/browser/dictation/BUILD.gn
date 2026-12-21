@@ -209,6 +209,9 @@ source_set("unit_tests") {
     "//chrome/browser/optimization_guide:test_support",
     "//chrome/browser/ui:accelerator_table",
     "//chrome/browser/ui:test_support",
+    "//chrome/browser/ui/browser_window/test:test_support",
+    "//chrome/browser/ui/toasts:test_support",
+    "//chrome/browser/ui/toasts/api:toasts",
     "//chrome/browser/ui/webui:webui_util",
     "//chrome/browser/voice/hotkeys:test_support",
     "//chrome/test:test_support",
@@ -267,10 +270,12 @@ source_set("browser_tests") {
     "//components/content_settings/core/common",
     "//components/feature_engagement/public",
     "//components/feature_engagement/test:test_support",
+    "//components/keyed_service/content",
     "//components/optimization_guide/core",
     "//components/optimization_guide/proto:optimization_guide_proto",
     "//components/tabs:test_support",
     "//content/test:test_support",
+    "//media",
     "//services/device/public/mojom",
   ]
 
