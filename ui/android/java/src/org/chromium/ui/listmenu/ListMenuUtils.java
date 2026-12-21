@@ -20,9 +20,12 @@ import android.content.res.Resources;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.view.View;
+import android.view.View.MeasureSpec;
 import android.view.ViewGroup;
+import android.widget.AbsListView;
 import android.widget.CompoundButton;
 import android.widget.ImageView;
+import android.widget.ListAdapter;
 import android.widget.ListView;
 
 import androidx.annotation.AttrRes;
@@ -36,6 +39,7 @@ import org.chromium.ui.R;
 import org.chromium.ui.hierarchicalmenu.HierarchicalMenuController;
 import org.chromium.ui.hierarchicalmenu.HierarchicalMenuController.SubmenuHeaderFactory;
 import org.chromium.ui.hierarchicalmenu.HierarchicalMenuKeyProvider;
+import org.chromium.ui.hierarchicalmenu.MenuItemWithSubmenuView;
 import org.chromium.ui.modelutil.LayoutViewBuilder;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
@@ -297,5 +301,104 @@ public class ListMenuUtils {
                         ? view.getContext().getColorStateList(colorResId)
                         : null;
         applyTintToAllIcons(view, tintList);
+    }
+
+    /**
+     * Computes the content width and total height of a menu's {@link ListAdapter}, sizing menus
+     * that display keyboard shortcut hints so hints start after the longest label row ({@code
+     * longest label + gap + longest shortcut hint}).
+     *
+     * <p>When no item in the menu has a visible {@code R.id.menu_item_shortcut} view, returns the
+     * maximum single-row width.
+     *
+     * <p>WARNING: do not call this on a {@link ListAdapter} with more than a handful of items, as
+     * it measures every single item.
+     *
+     * @param adapter The adapter for the menu list.
+     * @param parentView The parent view for the list, or {@code null}.
+     * @param excludedTypesForWidth Set of item view types to exclude from width calculation.
+     * @return An int array with content width at index 0 and total height at index 1.
+     */
+    public static int[] computeMenuContentDimensions(
+            ListAdapter adapter,
+            @Nullable ViewGroup parentView,
+            Set<Integer> excludedTypesForWidth) {
+        final int widthMeasureSpec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+        final int heightMeasureSpec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+        AbsListView.LayoutParams params =
+                new AbsListView.LayoutParams(
+                        AbsListView.LayoutParams.WRAP_CONTENT,
+                        AbsListView.LayoutParams.WRAP_CONTENT);
+
+        int maxRowWidth = 0;
+        int maxLabelAreaWidth = 0;
+        int maxShortcutWidth = 0;
+        int totalHeight = 0;
+        View[] itemViews = new View[adapter.getViewTypeCount()];
+        for (int i = 0; i < adapter.getCount(); ++i) {
+            View itemView;
+            int type = adapter.getItemViewType(i);
+            if (type < 0) {
+                itemView = adapter.getView(i, null, parentView);
+            } else {
+                itemViews[type] = adapter.getView(i, itemViews[type], parentView);
+                itemView = itemViews[type];
+            }
+
+            itemView.setLayoutParams(params);
+            itemView.measure(widthMeasureSpec, heightMeasureSpec);
+            if (!excludedTypesForWidth.contains(type)) {
+                int rowWidth = itemView.getMeasuredWidth();
+                maxRowWidth = Math.max(maxRowWidth, rowWidth);
+
+                View shortcutView = itemView.findViewById(R.id.menu_item_shortcut);
+                if (shortcutView != null && shortcutView.getParent() == itemView) {
+                    int shortcutWidth = getMeasuredWidthWithMargins(shortcutView);
+                    // Exclude trailing icons from label width so they don't inflate the gap before
+                    // shortcuts. custom_view_menu_item.xml's R.id.trailing_icon is intentionally
+                    // unhandled because it is defined in chrome/ (inaccessible from ui/) and only
+                    // appears on policy-forced "New tab" / "New window" rows, which are narrower
+                    // than other AppMenu rows and don't affect menu width.
+                    int endIconWidth =
+                            getMeasuredWidthWithMargins(
+                                    itemView.findViewById(R.id.menu_item_end_icon));
+                    // Also exclude R.id.menu_item_icon when placed after R.id.menu_item_text (e.g.
+                    // menu_item.xml).
+                    if (itemView instanceof ViewGroup row) {
+                        View iconView = row.findViewById(R.id.menu_item_icon);
+                        View textView = row.findViewById(R.id.menu_item_text);
+                        int textIndex = textView == null ? -1 : row.indexOfChild(textView);
+                        if (textIndex >= 0 && row.indexOfChild(iconView) > textIndex) {
+                            endIconWidth += getMeasuredWidthWithMargins(iconView);
+                        }
+                    }
+                    maxLabelAreaWidth =
+                            Math.max(maxLabelAreaWidth, rowWidth - shortcutWidth - endIconWidth);
+                    if (shortcutView.getVisibility() == View.VISIBLE) {
+                        maxShortcutWidth = Math.max(maxShortcutWidth, shortcutWidth);
+                    }
+                } else if (itemView instanceof MenuItemWithSubmenuView) {
+                    int arrowWidth =
+                            getMeasuredWidthWithMargins(itemView.findViewById(R.id.submenu_arrow));
+                    maxLabelAreaWidth = Math.max(maxLabelAreaWidth, rowWidth - arrowWidth);
+                }
+            }
+            totalHeight += itemView.getMeasuredHeight();
+        }
+
+        int contentWidth =
+                maxShortcutWidth > 0
+                        ? Math.max(maxRowWidth, maxLabelAreaWidth + maxShortcutWidth)
+                        : maxRowWidth;
+        return new int[] {contentWidth, totalHeight};
+    }
+
+    private static int getMeasuredWidthWithMargins(@Nullable View view) {
+        if (view == null || view.getVisibility() == View.GONE) return 0;
+        int width = view.getMeasuredWidth();
+        if (view.getLayoutParams() instanceof ViewGroup.MarginLayoutParams lp) {
+            width += lp.getMarginStart() + lp.getMarginEnd();
+        }
+        return width;
     }
 }

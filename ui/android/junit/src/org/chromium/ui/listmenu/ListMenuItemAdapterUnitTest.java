@@ -8,6 +8,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.view.View;
+import android.view.View.MeasureSpec;
 import android.widget.ListView;
 
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
@@ -18,9 +19,11 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.ui.R;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
+import org.chromium.ui.modelutil.ModelListAdapter;
 import org.chromium.ui.modelutil.PropertyModel;
 
 import java.util.ArrayList;
@@ -244,5 +247,64 @@ public class ListMenuItemAdapterUnitTest {
         assertTrue(row.performClick());
 
         assertEquals(List.of(firstModel, secondModel), delegatedModels);
+    }
+
+    private View measureItem(ModelListAdapter adapter, int position) {
+        View view = adapter.getView(position, null, mParent);
+        int spec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+        view.measure(spec, spec);
+        return view;
+    }
+
+    @Test
+    public void testComputeMenuContentDimensions() {
+        // Put the shortcut row first so the next MENU_ITEM exercises recycled VISIBLE -> GONE.
+        ModelList items = new ModelList();
+        items.add(
+                new ListItem(
+                        ListItemType.MENU_ITEM,
+                        new PropertyModel.Builder(ListMenuItemProperties.ALL_KEYS)
+                                .with(ListMenuItemProperties.TITLE, "Duplicate")
+                                .with(ListMenuItemProperties.SHORTCUT_TEXT, "Alt+Shift+D")
+                                .build()));
+        items.add(
+                new ListItem(
+                        ListItemType.MENU_ITEM,
+                        new PropertyModel.Builder(ListMenuItemProperties.ALL_KEYS)
+                                .with(ListMenuItemProperties.TITLE, "A".repeat(40))
+                                .with(
+                                        ListMenuItemProperties.END_ICON_ID,
+                                        R.drawable.ic_delete_fill_24dp)
+                                .with(ListMenuItemProperties.END_ICON_MARGIN_START, 12)
+                                .build()));
+        ModelListAdapter adapter = ListMenuUtils.createAdapter(items);
+
+        int shortcutWidth =
+                measureItem(adapter, 0).findViewById(R.id.menu_item_shortcut).getMeasuredWidth();
+        View endIconRow = measureItem(adapter, 1);
+        int endIconWidth = endIconRow.findViewById(R.id.menu_item_end_icon).getMeasuredWidth() + 12;
+        assertEquals(
+                endIconRow.getMeasuredWidth() - endIconWidth + shortcutWidth,
+                ListMenuUtils.computeMenuContentDimensions(adapter, mParent, Set.of())[0]);
+
+        items.add(
+                new ListItem(
+                        ListItemType.MENU_ITEM_WITH_SUBMENU,
+                        new PropertyModel.Builder(ListMenuSubmenuItemProperties.ALL_KEYS)
+                                .with(ListMenuItemProperties.TITLE, "A".repeat(60))
+                                .with(ListMenuSubmenuItemProperties.SUBMENU_PROVIDER, List::of)
+                                .build()));
+        View submenuRow = measureItem(adapter, 2);
+        int submenuLabelArea =
+                submenuRow.getMeasuredWidth()
+                        - submenuRow.findViewById(R.id.submenu_arrow).getMeasuredWidth();
+        assertEquals(
+                submenuLabelArea + shortcutWidth,
+                ListMenuUtils.computeMenuContentDimensions(adapter, mParent, Set.of())[0]);
+
+        items.get(0).model.set(ListMenuItemProperties.SHORTCUT_TEXT, null);
+        assertEquals(
+                submenuRow.getMeasuredWidth(),
+                ListMenuUtils.computeMenuContentDimensions(adapter, mParent, Set.of())[0]);
     }
 }

@@ -30,7 +30,6 @@ import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.ui.R;
-import org.chromium.ui.UiUtils;
 import org.chromium.ui.hierarchicalmenu.HierarchicalMenuController;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
@@ -242,7 +241,8 @@ public class BasicListMenu implements ListMenu {
 
     @Override
     public int getMaxItemWidth() {
-        return UiUtils.computeListAdapterContentDimensions(mContentAdapter, mContentListView)[0];
+        return ListMenuUtils.computeMenuContentDimensions(
+                mContentAdapter, mContentListView, Set.of())[0];
     }
 
     /**
@@ -253,9 +253,11 @@ public class BasicListMenu implements ListMenu {
     public int[] getMenuDimensions() {
         // Compute vertical size of header + content.
         int[] headerDimensions =
-                UiUtils.computeListAdapterContentDimensions(mHeaderAdapter, mHeaderListView);
+                ListMenuUtils.computeMenuContentDimensions(
+                        mHeaderAdapter, mHeaderListView, Set.of());
         int[] contentDimensions =
-                UiUtils.computeListAdapterContentDimensions(mContentAdapter, mContentListView);
+                ListMenuUtils.computeMenuContentDimensions(
+                        mContentAdapter, mContentListView, Set.of());
         int dividerHeight = 0;
         View hairline = mListMenuLayout.findViewById(R.id.menu_header_bottom_hairline);
         if (hairline != null && hairline.getVisibility() != View.GONE) {
