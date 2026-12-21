@@ -426,6 +426,7 @@ void HTMLTableElement::ParseAttribute(
     const AttributeModificationParams& params) {
   const QualifiedName& name = params.name;
   CellBorders borders_before = GetCellBorders();
+  const bool had_group_borders = rules_attr_ == kGroupsRules;
   uint16_t old_padding = padding_;
 
   if (name == html_names::kBorderAttr) {
@@ -468,7 +469,10 @@ void HTMLTableElement::ParseAttribute(
     HTMLElement::ParseAttribute(params);
   }
 
-  if (borders_before != GetCellBorders() || old_padding != padding_) {
+  // "groups" and "none" have identical cell borders, but only "groups"
+  // supplies borders to row and column groups.
+  if (borders_before != GetCellBorders() || old_padding != padding_ ||
+      had_group_borders != (rules_attr_ == kGroupsRules)) {
     shared_cell_style_ = nullptr;
     SetNeedsTableStyleRecalc();
   }

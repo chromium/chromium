@@ -3010,7 +3010,6 @@ crbug.com/588508351 external/wpt/html/cross-origin-embedder-policy/reporting-to-
 crbug.com/588508351 external/wpt/html/cross-origin-embedder-policy/reporting-to-worker-owner.https.html [ Timeout ]
 crbug.com/588511564 external/wpt/html/dom/documents/resource-metadata-management/document-promises-with-document-open-inside-domcontentloaded-of-parsed-document.tentative.html [ Timeout ]
 crbug.com/588511564 external/wpt/html/dom/documents/resource-metadata-management/document-promises-with-document-open-inside-domcontentloaded.tentative.html [ Crash ]
-crbug.com/588507946 external/wpt/html/rendering/non-replaced-elements/tables/table-attribute-rules-dynamic.html [ Failure ]
 crbug.com/588507946 external/wpt/html/rendering/non-replaced-elements/tables/table-rules-rows-vertical.html [ Failure ]
 crbug.com/588507946 external/wpt/html/rendering/non-replaced-elements/tables/table-rules-separate.html [ Failure ]
 crbug.com/588511564 external/wpt/html/rendering/widgets/input-checkbox-switch-indeterminate.html [ Failure ]
