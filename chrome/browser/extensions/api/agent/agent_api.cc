@@ -446,6 +446,45 @@ ParseTaskPermissions(const api::agent::TaskPermissions& input,
   return permissions;
 }
 
+std::optional<int> ToExtensionTabId(tabs::TabHandle handle) {
+  tabs::TabInterface* tab = handle.Get();
+  if (!tab || !tab->GetContents()) {
+    return std::nullopt;
+  }
+  const int tab_id = ExtensionTabUtil::GetTabId(tab->GetContents());
+  if (tab_id == api::tabs::TAB_ID_NONE) {
+    return std::nullopt;
+  }
+  return tab_id;
+}
+
+std::vector<int> ToExtensionTabIds(
+    const base::flat_set<tabs::TabHandle>& handles) {
+  std::vector<int> tab_ids;
+  tab_ids.reserve(handles.size());
+  for (tabs::TabHandle handle : handles) {
+    if (std::optional<int> tab_id = ToExtensionTabId(handle)) {
+      tab_ids.push_back(*tab_id);
+    }
+  }
+  return tab_ids;
+}
+
+api::agent::TaskPermissions ToApiTaskPermissions(
+    const agents::Agent::Conversation::Permissions& permissions) {
+  api::agent::TaskPermissions api_permissions;
+  api_permissions.allowed_read_tabs =
+      ToExtensionTabIds(permissions.allowed_read_tabs);
+  api_permissions.allowed_write_tabs =
+      ToExtensionTabIds(permissions.allowed_write_tabs);
+  api_permissions.allowed_origins.emplace();
+  api_permissions.allowed_origins->reserve(permissions.allowed_origins.size());
+  for (const url::Origin& origin : permissions.allowed_origins) {
+    api_permissions.allowed_origins->push_back(origin.Serialize());
+  }
+  return api_permissions;
+}
+
 base::expected<agents::Agent::Conversation::Task, std::string> ParseTask(
     const api::agent::Task& input,
     content::BrowserContext* browser_context,
@@ -500,18 +539,6 @@ agents::NavigationReviewDecision FromApiNavigationReviewDecision(
       break;
   }
   NOTREACHED();
-}
-
-std::optional<int> ToExtensionTabId(tabs::TabHandle handle) {
-  tabs::TabInterface* tab = handle.Get();
-  if (!tab || !tab->GetContents()) {
-    return std::nullopt;
-  }
-  const int tab_id = ExtensionTabUtil::GetTabId(tab->GetContents());
-  if (tab_id == api::tabs::TAB_ID_NONE) {
-    return std::nullopt;
-  }
-  return tab_id;
 }
 
 api::agent::FlyoutActionType ToApiFlyoutActionType(
@@ -680,8 +707,11 @@ bool IsTabAlreadyGranted(
 
 // Splits `requested` into permissions to skip (already granted in `existing`,
 // or tabs implicitly authorized for `extension_id` via tab-scoped side panel or
-// agent creation) and permissions to prompt for. Leaves `prompted` empty when
-// `auto_approve` is true so the caller commits `requested` as is. New
+// agent creation) and permissions to prompt for. When `auto_approve` is true,
+// places all of `requested` in `implicit` and leaves `prompted` empty. When
+// `deduplicate_read_write` is true, tabs present in `allowed_write_tabs` are
+// omitted from `allowed_read_tabs` (for prompt/apply flows); when false, read
+// and write lists are evaluated independently (for query flows). New
 // `allowed_origins` are still prompted: same-origin navigation on an approved
 // write tab is already allowed by `AgentService`, so agents only need to pass
 // additional origins.
@@ -691,9 +721,11 @@ SplitPermissions SplitTaskPermissions(
     const ExtensionId& extension_id,
     bool auto_approve,
     const agents::Agent::Conversation::Permissions& existing,
-    const agents::Agent::Conversation::Permissions& requested) {
+    const agents::Agent::Conversation::Permissions& requested,
+    bool deduplicate_read_write = true) {
   SplitPermissions split;
   if (auto_approve) {
+    split.implicit = requested;
     return split;
   }
   for (tabs::TabHandle handle : requested.allowed_write_tabs) {
@@ -705,7 +737,8 @@ SplitPermissions SplitTaskPermissions(
     target.insert(handle);
   }
   for (tabs::TabHandle handle : requested.allowed_read_tabs) {
-    if (requested.allowed_write_tabs.contains(handle)) {
+    if (deduplicate_read_write &&
+        requested.allowed_write_tabs.contains(handle)) {
       continue;
     }
     const bool skip_prompt =
@@ -1586,6 +1619,59 @@ AgentRespondToNavigationReviewFunction::Run() {
     return RespondNow(Error(kNavigationReviewNotFoundError, *request_id));
   }
   return RespondNow(NoArguments());
+}
+
+AgentQueryTaskPermissionsFunction::AgentQueryTaskPermissionsFunction() =
+    default;
+AgentQueryTaskPermissionsFunction::~AgentQueryTaskPermissionsFunction() =
+    default;
+
+ExtensionFunction::ResponseAction AgentQueryTaskPermissionsFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
+  std::optional<api::agent::QueryTaskPermissions::Params> params =
+      api::agent::QueryTaskPermissions::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+
+  base::expected<AgentCallContext, std::string> context =
+      ResolveAgentCallContext(browser_context(), extension_id(),
+                              params->conversation_id);
+  if (!context.has_value()) {
+    return RespondNow(Error(std::move(context.error())));
+  }
+
+  base::expected<agents::Agent::Conversation::Permissions, std::string>
+      requested = ParseTaskPermissions(params->permissions, browser_context(),
+                                       extension());
+  if (!requested.has_value()) {
+    return RespondNow(Error(std::move(requested.error())));
+  }
+
+  const agents::Agent::Conversation* conversation =
+      FindConversation(*context->agent, context->conversation_id);
+  if (!conversation) {
+    return RespondNow(
+        Error(kConversationNotFoundError, context->conversation_id));
+  }
+
+  // TODO(crbug.com/595634851): Revisit whether exposing auto-approve and
+  // implicit tab authorization via silent probing should be restricted before
+  // launching outside `features::kAgents` / `extensions_features::kApiAgent`.
+  Profile* profile = Profile::FromBrowserContext(browser_context());
+  const agents::Agent::Conversation::Permissions empty_existing;
+  const agents::Agent::Conversation::Permissions& existing =
+      conversation->active_task.has_value()
+          ? conversation->active_task->permissions
+          : empty_existing;
+  SplitPermissions split = SplitTaskPermissions(
+      profile, *context->service, extension_id(),
+      context->service->GetAutoApprovePermissions(), existing, *requested,
+      /*deduplicate_read_write=*/false);
+
+  api::agent::QueryTaskPermissionsResult result;
+  result.granted = ToApiTaskPermissions(split.implicit);
+  result.not_granted = ToApiTaskPermissions(split.prompted);
+  return RespondNow(
+      ArgumentList(api::agent::QueryTaskPermissions::Results::Create(result)));
 }
 
 AgentStopTaskFunction::AgentStopTaskFunction() = default;

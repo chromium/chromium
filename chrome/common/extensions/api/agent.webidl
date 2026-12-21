@@ -157,6 +157,23 @@ dictionary NavigationReviewRequest {
   required boolean isApiInitiated;
 };
 
+// Result of <code>chrome.agent.queryTaskPermissions()</code>, partitioning the
+// queried permissions into those that are already granted or can be granted
+// without prompting and those that are not. All three lists in each
+// <code>TaskPermissions</code> are always populated (possibly empty),
+// deduplicated, in unspecified order, with origins canonicalized.
+dictionary QueryTaskPermissionsResult {
+  // Queried permissions that are already granted or can be granted without
+  // prompting (including active task grants, implicit tab authorizations, and
+  // auto-approved permissions). Callers must still commit them via
+  // <code>startTask()</code> or <code>setTaskPermissions()</code> before use.
+  required TaskPermissions granted;
+
+  // Queried permissions that are not currently granted and would require
+  // prompting.
+  required TaskPermissions notGranted;
+};
+
 // Represents a task to start within a conversation.
 dictionary Task {
   // Display title of the task. Must be non-empty and at most 256 characters.
@@ -498,6 +515,26 @@ interface Agent {
   static Promise<undefined> respondToNavigationReview(
       DOMString requestId,
       NavigationReviewDecision decision);
+
+  // Queries which of <code>permissions</code> are already granted or can be
+  // granted without prompting for <code>conversationId</code> (including active
+  // task grants, implicit tab authorizations, and auto-approved permissions)
+  // and which are not. Does not show a prompt, does not mutate task or
+  // permission state, and does not require an active task. Returns a
+  // point-in-time snapshot; user-paused write tabs are not reflected. Write
+  // permission implies read permission, and tabs appearing in both
+  // <code>allowedReadTabs</code> and <code>allowedWriteTabs</code> are
+  // evaluated independently.
+  // |conversationId|: Identifies the conversation. Must be non-empty, at most
+  // 256 characters, and match an existing conversation of the agent.
+  // |permissions|: The permissions to query. Omitted lists default to empty
+  // sets.
+  // |Returns|: Resolves with the queried permissions partitioned into
+  // <code>granted</code> and <code>notGranted</code>.
+  // |PromiseValue|: result
+  static Promise<QueryTaskPermissionsResult> queryTaskPermissions(
+      DOMString conversationId,
+      TaskPermissions permissions);
 
   // Stops the active task in an existing conversation of the calling agent and
   // clears its permissions.

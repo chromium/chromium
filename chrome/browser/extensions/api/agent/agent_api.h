@@ -217,6 +217,22 @@ class AgentRespondToNavigationReviewFunction : public ExtensionFunction {
   ResponseAction Run() override;
 };
 
+// Implements `chrome.agent.queryTaskPermissions()`.
+class AgentQueryTaskPermissionsFunction : public ExtensionFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("agent.queryTaskPermissions",
+                             AGENT_QUERYTASKPERMISSIONS)
+  AgentQueryTaskPermissionsFunction();
+  AgentQueryTaskPermissionsFunction(const AgentQueryTaskPermissionsFunction&) =
+      delete;
+  AgentQueryTaskPermissionsFunction& operator=(
+      const AgentQueryTaskPermissionsFunction&) = delete;
+
+ private:
+  ~AgentQueryTaskPermissionsFunction() override;
+  ResponseAction Run() override;
+};
+
 // Implements `chrome.agent.stopTask()`.
 class AgentStopTaskFunction : public ExtensionFunction {
  public:
