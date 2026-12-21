@@ -9743,7 +9743,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.WebView.RendererKeepAlive.TimeToReuse" units="ms"
-    expires_after="2027-01-11">
+    expires_after="2027-07-11">
   <owner>ziadyoussef@chromium.org</owner>
   <owner>src/android_webview/OWNERS</owner>
   <summary>
