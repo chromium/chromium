@@ -14,6 +14,8 @@
 #include "base/compiler_specific.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
+#include "base/i18n/tag_converters.h"
 #include "base/json/string_escape.h"
 #include "base/location.h"
 #include "base/metrics/histogram_functions.h"
@@ -288,9 +290,16 @@ void TranslateAgent::RunLanguageDetectionAndRegisterPage(
     details.has_run_lang_detection = true;
   } else {
     // Use CLD3 and page contents to assist with language detection.
+    base::i18n::LanguageTag model_detected_tag =
+        base::i18n::GetKnownLanguageTag("und");
     language = DeterminePageLanguage(
-        content_language, html_lang, contents, &model_detected_language,
-        &is_model_reliable, model_reliability_score);
+        base::i18n::GetLanguageTagFromString(content_language)
+            .value_or(base::i18n::GetKnownLanguageTag("und")),
+        base::i18n::GetLanguageTagFromString(html_lang).value_or(
+            base::i18n::GetKnownLanguageTag("und")),
+        contents, &model_detected_tag, &is_model_reliable,
+        model_reliability_score);
+    model_detected_language = std::string(model_detected_tag.tag_string());
     detection_model_version = kCLDModelVersion;
     details.has_run_lang_detection = true;
   }

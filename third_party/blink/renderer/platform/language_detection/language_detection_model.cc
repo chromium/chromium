@@ -10,6 +10,7 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/i18n/language_tag.h"
 #include "base/no_destructor.h"
 #include "base/types/expected.h"
 #include "components/language_detection/content/common/language_detection.mojom-blink.h"
@@ -74,9 +75,10 @@ void LanguageDetectionModel::DetectLanguageImpl(
       static base::NoDestructor<language_detection::ChineseScriptClassifier>
           zh_classifier;
       if (zh_classifier->IsInitialized()) {
-        std::string zh_refined = zh_classifier->Classify(text_16.View16());
-        DCHECK(!zh_refined.empty());
-        it.language = zh_refined;
+        base::i18n::LanguageTag zh_refined =
+            zh_classifier->Classify(text_16.View16());
+        DCHECK(!zh_refined.IsUndefined());
+        it.language = std::string(zh_refined.tag_string());
       }
     }
     predictions.emplace_back(it.language, it.score);

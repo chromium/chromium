@@ -4,6 +4,7 @@
 
 #include "components/touch_to_search/core/browser/contextual_search_context.h"
 
+#include "base/i18n/language_tag.h"
 #include "components/language_detection/core/constants.h"
 #include "components/translate/core/language_detection/language_detection_util.h"
 
@@ -57,13 +58,14 @@ base::WeakPtr<ContextualSearchContext> ContextualSearchContext::AsWeakPtr() {
 
 std::string ContextualSearchContext::GetReliableLanguage(
     const std::u16string& contents) const {
-  std::string model_detected_language;
+  base::i18n::LanguageTag model_detected_language =
+      base::i18n::GetKnownLanguageTag("und");
   bool is_model_reliable;
   float model_reliability_score;
   std::string language = translate::DeterminePageLanguage(
-      /*code=*/std::string(),
-      /*html_lang=*/std::string(), contents, &model_detected_language,
-      &is_model_reliable, model_reliability_score);
+      /*code=*/base::i18n::GetKnownLanguageTag("und"),
+      /*html_lang=*/base::i18n::GetKnownLanguageTag("und"), contents,
+      &model_detected_language, &is_model_reliable, model_reliability_score);
   // Make sure we return an empty string when unreliable or an unknown result.
   if (!is_model_reliable ||
       language == language_detection::kUnknownLanguageCode) {

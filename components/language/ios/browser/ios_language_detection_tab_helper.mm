@@ -5,6 +5,8 @@
 #include "components/language/ios/browser/ios_language_detection_tab_helper.h"
 
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
+#include "base/i18n/tag_converters.h"
 #include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/utf_string_conversions.h"
@@ -206,9 +208,19 @@ std::string IOSLanguageDetectionTabHelper::DeterminePageLanguage(
         "IOS.Translate.PageLoad.LanguageDetectionMethod",
         LanguageDetectionMethod::kTFLiteModelDisabled);
   }
-  return ::translate::DeterminePageLanguage(
-      code, html_lang, contents, model_detected_language, is_model_reliable,
+  base::i18n::LanguageTag model_detected_tag =
+      base::i18n::GetKnownLanguageTag("und");
+  std::string language = ::translate::DeterminePageLanguage(
+      base::i18n::GetLanguageTagFromString(code).value_or(
+          base::i18n::GetKnownLanguageTag("und")),
+      base::i18n::GetLanguageTagFromString(html_lang).value_or(
+          base::i18n::GetKnownLanguageTag("und")),
+      contents, &model_detected_tag, is_model_reliable,
       model_reliability_score);
+  if (model_detected_language) {
+    *model_detected_language = std::string(model_detected_tag.tag_string());
+  }
+  return language;
 }
 
 void IOSLanguageDetectionTabHelper::OnTextRetrieved(

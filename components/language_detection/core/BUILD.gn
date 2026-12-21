@@ -25,6 +25,7 @@ component("core") {
       "language_detection_provider.h",
     ]
   }
+  public_deps = [ "//base/i18n:language_tag" ]
   deps = [
     ":internals",
     "//base",
@@ -79,6 +80,7 @@ source_set("unit_tests") {
     ":core",
     ":internals",
     "//base",
+    "//base/i18n:language_tag",
     "//base/test:test_support",
     "//components/language_detection/testing",
     "//components/translate/core/common",

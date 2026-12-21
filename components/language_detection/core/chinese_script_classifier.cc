@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 
+#include "base/i18n/language_tag.h"
 #include "base/logging.h"
 #include "base/strings/string_util.h"
 #include "third_party/icu/source/common/unicode/uniset.h"
@@ -16,11 +17,13 @@
 namespace language_detection {
 
 namespace {
-// BCP 47 language code representing Chinese in Han Simplified script.
-const char kChineseSimplifiedCode[] = "zh-Hans";
+// BCP 47 language tag representing Chinese in Han Simplified script.
+constexpr base::i18n::LanguageTag kChineseSimplifiedTag =
+    base::i18n::GetKnownLanguageTag("zh-Hans");
 
-// BCP 47 language code representing Chinese in Han Traditional script.
-const char kChineseTraditionalCode[] = "zh-Hant";
+// BCP 47 language tag representing Chinese in Han Traditional script.
+constexpr base::i18n::LanguageTag kChineseTraditionalTag =
+    base::i18n::GetKnownLanguageTag("zh-Hant");
 }  // namespace
 
 ChineseScriptClassifier::ChineseScriptClassifier() {
@@ -772,9 +775,10 @@ bool ChineseScriptClassifier::IsInitialized() const {
 
 ChineseScriptClassifier::~ChineseScriptClassifier() = default;
 
-std::string ChineseScriptClassifier::Classify(std::string_view input) const {
+base::i18n::LanguageTag ChineseScriptClassifier::Classify(
+    std::string_view input) const {
   if (!IsInitialized()) {
-    return "";
+    return base::i18n::GetKnownLanguageTag("und");
   }
 
   // Operate only on first 500 bytes.
@@ -787,9 +791,10 @@ std::string ChineseScriptClassifier::Classify(std::string_view input) const {
   return Classify(icu::UnicodeString::fromUTF8(input_subset));
 }
 
-std::string ChineseScriptClassifier::Classify(std::u16string_view input) const {
+base::i18n::LanguageTag ChineseScriptClassifier::Classify(
+    std::u16string_view input) const {
   if (!IsInitialized()) {
-    return "";
+    return base::i18n::GetKnownLanguageTag("und");
   }
 
   // Operate only on first 250 characters (roughly equivalent to 500 bytes of
@@ -802,7 +807,7 @@ std::string ChineseScriptClassifier::Classify(std::u16string_view input) const {
   return Classify(icu::UnicodeString(input_subset));
 }
 
-std::string ChineseScriptClassifier::Classify(
+base::i18n::LanguageTag ChineseScriptClassifier::Classify(
     const icu::UnicodeString& input_codepoints) const {
   // Count matches between the original input chars and the Hant and Hans
   // versions of the input.
@@ -822,13 +827,13 @@ std::string ChineseScriptClassifier::Classify(
   DVLOG(1) << "Found " << hant_count << " zh-Hant chars in input";
 
   if (hant_count > hans_count) {
-    return kChineseTraditionalCode;
+    return kChineseTraditionalTag;
   } else if (hans_count > hant_count) {
-    return kChineseSimplifiedCode;
+    return kChineseSimplifiedTag;
   } else {  // hans_count == hant_count
     // All characters are the same in both scripts. In this case, we return the
-    // following code.
-    return kChineseSimplifiedCode;
+    // following tag.
+    return kChineseSimplifiedTag;
   }
 }
 

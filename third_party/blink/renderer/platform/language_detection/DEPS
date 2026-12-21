@@ -6,6 +6,7 @@ include_rules = [
     "+third_party/blink/renderer/platform/language_detection",
 
     # Dependencies.
+    "+base/i18n/language_tag.h",
     "+components/language_detection/core",
     "+components/language_detection/content/common",
     "+components/language_detection/content/renderer",

@@ -6,10 +6,10 @@
 #define COMPONENTS_LANGUAGE_DETECTION_CORE_CHINESE_SCRIPT_CLASSIFIER_H_
 
 #include <memory>
-#include <string>
 #include <string_view>
 
 #include "base/component_export.h"
+#include "base/i18n/language_tag.h"
 #include "third_party/icu/source/common/unicode/uniset.h"
 
 namespace language_detection {
@@ -21,21 +21,23 @@ class COMPONENT_EXPORT(LANGUAGE_DETECTION) ChineseScriptClassifier {
   ChineseScriptClassifier();
   ~ChineseScriptClassifier();
 
-  // Given Chinese text as input, returns either zh-Hant or zh-Hans.
+  // Given Chinese text as input, returns either zh-Hant or zh-Hans (or "und" if
+  // not initialized).
   // When the input is ambiguous, i.e. not completely zh-Hans and not
-  // completely zh-Hant, this function returns the closest language code
+  // completely zh-Hant, this function returns the closest language tag
   // matching the input.
   //
   // Behavior is undefined for non-Chinese input.
-  std::string Classify(std::string_view input) const;
-  std::string Classify(std::u16string_view input) const;
+  base::i18n::LanguageTag Classify(std::string_view input) const;
+  base::i18n::LanguageTag Classify(std::u16string_view input) const;
 
   // Returns true if the underlying transliterators were properly initialized
   // by the constructor.
   bool IsInitialized() const;
 
  private:
-  std::string Classify(const icu::UnicodeString& input_codepoints) const;
+  base::i18n::LanguageTag Classify(
+      const icu::UnicodeString& input_codepoints) const;
 
   // Set of chars generally unique to zh-Hans.
   std::unique_ptr<icu::UnicodeSet> hans_set_;

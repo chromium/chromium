@@ -77,8 +77,12 @@ std::string LanguageDetectionModel::DeterminePageLanguage(
   // If the content is shorter than the minimum content length, return early
   // without attempting detection.
   if (utf8_contents.length() < kMinimumContentLengthBytes) {
-    return translate::DeterminePageLanguage(
-        code, html_lang, language_detection::kUnknownLanguageCode, false);
+    return std::string(translate::DeterminePageLanguage(
+                           base::i18n::GetLanguageTagFromString(code).value_or(
+                               base::i18n::GetKnownLanguageTag("und")),
+                           html_lang, base::i18n::GetKnownLanguageTag("und"),
+                           false)
+                           .tag_string());
   }
 
   if (!tflite_model_->IsAvailable()) {
@@ -93,8 +97,11 @@ std::string LanguageDetectionModel::DeterminePageLanguage(
   bool is_reliable = prediction_reliability_score > kTFLiteReliabilityThreshold;
 
   std::optional<base::i18n::LanguageTag> final_prediction =
-      translate::FilterDetectedLanguage(utf8_contents, prediction.language,
-                                        is_reliable);
+      translate::FilterDetectedLanguage(
+          utf8_contents,
+          base::i18n::GetLanguageTagFromString(prediction.language)
+              .value_or(base::i18n::GetKnownLanguageTag("und")),
+          is_reliable);
   *is_prediction_reliable = is_reliable;
 
   base::i18n::LanguageTag translate_final_prediction =
@@ -106,8 +113,11 @@ std::string LanguageDetectionModel::DeterminePageLanguage(
   }
 
   LOCAL_HISTOGRAM_BOOLEAN("LanguageDetection.TFLite.DidAttemptDetection", true);
-  return translate::DeterminePageLanguage(
-      code, html_lang, translate_final_prediction.tag_string(), is_reliable);
+  return std::string(translate::DeterminePageLanguage(
+                         base::i18n::GetLanguageTagFromString(code).value_or(
+                             base::i18n::GetKnownLanguageTag("und")),
+                         html_lang, translate_final_prediction, is_reliable)
+                         .tag_string());
 }
 
 language_detection::Prediction LanguageDetectionModel::DetectLanguage(

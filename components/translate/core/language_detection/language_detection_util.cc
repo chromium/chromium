@@ -18,8 +18,6 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/metrics/metrics_hashes.h"
-#include "base/strings/string_split.h"
-#include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "components/language_detection/core/chinese_script_classifier.h"
 #include "components/language_detection/core/constants.h"
@@ -61,9 +59,8 @@ bool IsSameOrSimilarLanguages(const LanguageTag& first_lang,
 // in the Content-Language, to a language supported by Translate, with the
 // exception of generic Chinese (see below). Returns nullopt if there is no
 // match.
-std::optional<LanguageTag> GetTranslateLanguage(
-    std::optional<LanguageTag> tag) {
-  if (!tag) {
+std::optional<LanguageTag> GetTranslateLanguage(const LanguageTag& tag) {
+  if (tag.IsUndefined()) {
     return std::nullopt;
   }
   // Translate has no generic Chinese, only Chinese (Simplified) and Chinese
@@ -71,26 +68,25 @@ std::optional<LanguageTag> GetTranslateLanguage(
   // the model can complement the script from the page contents (see
   // CanModelComplementSubCode()) and no translation is offered from a guessed
   // script when the model cannot tell. See crbug.com/575677364.
-  if (*tag == kGenericChinese) {
+  if (tag == kGenericChinese) {
     return tag;
   }
-  return GetTranslateLanguageMatcher().Match(*tag);
+  return GetTranslateLanguageMatcher().Match(tag);
 }
 
 // Get page language from html language code if it is not empty, otherwise get
 // page language from Content-Language code. It returns nullopt when none are
 // valid.
 std::optional<LanguageTag> GetHTMLOrHTTPContentLanguage(
-    std::string_view content_lang,
-    std::string_view html_lang) {
+    const LanguageTag& content_lang,
+    const LanguageTag& html_lang) {
   // Check if html lang attribute is valid.
-  std::optional<LanguageTag> html_lang_tag =
-      GetTranslateLanguage(GetLanguageTagFromString(html_lang));
+  std::optional<LanguageTag> html_lang_tag = GetTranslateLanguage(html_lang);
   if (html_lang_tag) {
     return *html_lang_tag;
   }
 
-  return GetTranslateLanguage(GetLanguageTagFromString(content_lang));
+  return GetTranslateLanguage(content_lang);
 }
 
 // Checks if the model can complement a sub code when the page language doesn't
@@ -110,38 +106,47 @@ bool CanModelComplementSubCode(const LanguageTag& page_language,
 
 std::optional<LanguageTag> FilterDetectedLanguage(
     const std::string& utf8_text,
-    const std::string& detected_language,
+    const LanguageTag& detected_language,
     bool is_detection_reliable) {
   // Ignore unreliable, "unknown", and xx-Latn predictions that are currently
   // not supported.
-  if (!is_detection_reliable)
+  if (!is_detection_reliable) {
     return std::nullopt;
+  }
   // TODO(crbug.com/40169055): Determine if ar-Latn and hi-Latn need to be added
   // for the TFLite-based detection model.
-  if (detected_language == "bg-Latn" || detected_language == "el-Latn" ||
-      detected_language == "ja-Latn" || detected_language == "ru-Latn" ||
-      detected_language == "zh-Latn" ||
-      detected_language == chrome_lang_id::NNetLanguageIdentifier::kUnknown) {
+  static constexpr auto kUnsupportedLatnTags =
+      base::MakeFixedFlatSet<LanguageTag>({
+          GetKnownLanguageTag("bg-Latn"),
+          GetKnownLanguageTag("el-Latn"),
+          GetKnownLanguageTag("ja-Latn"),
+          GetKnownLanguageTag("ru-Latn"),
+          GetKnownLanguageTag("zh-Latn"),
+      });
+  if (kUnsupportedLatnTags.contains(detected_language) ||
+      detected_language.IsUndefined()) {
     return std::nullopt;
   }
 
-  if (detected_language == "zh") {
+  if (detected_language == kGenericChinese) {
     // If prediction is "zh" (Chinese), then we need to determine whether the
     // text is zh-Hant (Chinese Traditional) or zh-Hans (Chinese Simplified).
     language_detection::ChineseScriptClassifier zh_classifier;
 
     // The Classify function returns either "zh-Hant" or "zh-Hans".
     // Convert to the old-style language codes used by the Translate API.
-    const std::string zh_classification = zh_classifier.Classify(utf8_text);
-    if (zh_classification == "zh-Hant")
+    const LanguageTag zh_classification = zh_classifier.Classify(utf8_text);
+    if (base::i18n::IsTraditionalChinese(zh_classification)) {
       return GetKnownLanguageTag("zh-TW");
-    if (zh_classification == "zh-Hans")
+    }
+    if (base::i18n::IsSimplifiedChinese(zh_classification)) {
       return GetKnownLanguageTag("zh-CN");
+    }
     return std::nullopt;
   }
   // The detection is reliable and none of the cases that are not handled by the
   // language detection model.
-  return GetLanguageTagFromString(detected_language);
+  return detected_language;
 }
 
 // Returns the ISO 639 language code of the specified |utf8_text|, or 'unknown'
@@ -174,14 +179,19 @@ std::optional<LanguageTag> DetermineTextLanguage(
     *is_model_reliable = is_detection_reliable;
   }
   model_reliability_score = model_probability;
-  return FilterDetectedLanguage(utf8_text, detected_language,
+  std::optional<LanguageTag> detected_tag =
+      GetLanguageTagFromString(detected_language);
+  if (!detected_tag) {
+    return std::nullopt;
+  }
+  return FilterDetectedLanguage(utf8_text, *detected_tag,
                                 is_detection_reliable);
 }
 
-std::string DeterminePageLanguage(std::string_view code,
-                                  std::string_view html_lang,
+std::string DeterminePageLanguage(const LanguageTag& code,
+                                  const LanguageTag& html_lang,
                                   const std::u16string& contents,
-                                  std::string* model_detected_language,
+                                  LanguageTag* model_detected_language,
                                   bool* is_model_reliable,
                                   float& model_reliability_score) {
   // First determine the language for the text contents.
@@ -192,18 +202,20 @@ std::string DeterminePageLanguage(std::string_view code,
       DetermineTextLanguage(utf8_text, &is_reliable, model_score)
           .value_or(GetKnownLanguageTag("und"));
   if (model_detected_language != nullptr) {
-    *model_detected_language = std::string(detected_language_tag.tag_string());
+    *model_detected_language = detected_language_tag;
   }
-  if (is_model_reliable != nullptr)
+  if (is_model_reliable != nullptr) {
     *is_model_reliable = is_reliable;
+  }
   model_reliability_score = model_score;
   LanguageTag translate_detected_tag =
       GetTranslateLanguageMatcher()
           .Match(detected_language_tag)
           .value_or(GetKnownLanguageTag("und"));
 
-  return DeterminePageLanguage(
-      code, html_lang, translate_detected_tag.tag_string(), is_reliable);
+  return std::string(DeterminePageLanguage(code, html_lang.tag_string(),
+                                           translate_detected_tag, is_reliable)
+                         .tag_string());
 }
 
 std::string DeterminePageLanguageNoModel(
@@ -211,56 +223,52 @@ std::string DeterminePageLanguageNoModel(
     std::string_view html_lang,
     LanguageVerificationType language_verification_type) {
   translate::ReportLanguageVerification(language_verification_type);
-  std::optional<LanguageTag> language =
-      GetHTMLOrHTTPContentLanguage(code, html_lang);
+  std::optional<LanguageTag> language = GetHTMLOrHTTPContentLanguage(
+      GetLanguageTagFromString(code).value_or(GetKnownLanguageTag("und")),
+      GetLanguageTagFromString(html_lang).value_or(GetKnownLanguageTag("und")));
   return !language.has_value() ? language_detection::kUnknownLanguageCode
                                : std::string(language->tag_string());
 }
 
 // Now consider the web page language details along with the contents language.
-std::string DeterminePageLanguage(std::string_view code,
+LanguageTag DeterminePageLanguage(const LanguageTag& code,
                                   std::string_view html_lang,
-                                  std::string_view model_detected_language,
+                                  const LanguageTag& model_detected_language,
                                   bool is_model_reliable) {
-  std::optional<LanguageTag> language =
-      GetHTMLOrHTTPContentLanguage(code, html_lang);
+  std::optional<LanguageTag> language = GetHTMLOrHTTPContentLanguage(
+      code,
+      GetLanguageTagFromString(html_lang).value_or(GetKnownLanguageTag("und")));
   // If |language| is nullopt, just use model result even though it might be
-  // language_detection::kUnknownLanguageCode.
+  // "und".
   if (!language.has_value()) {
     translate::ReportLanguageVerification(
         translate::LanguageVerificationType::kModelOnly);
-    return std::string(model_detected_language);
+    return model_detected_language;
   }
 
-  // If |model_detected_language| is empty, just use |language|.
-  if (model_detected_language.empty() ||
-      model_detected_language == language_detection::kUnknownLanguageCode) {
+  // If |model_detected_language| is "und", just use |language|.
+  if (model_detected_language.IsUndefined()) {
     translate::ReportLanguageVerification(
         translate::LanguageVerificationType::kModelUnknown);
-    return std::string(language->tag_string());
+    return *language;
   }
 
-  std::optional<LanguageTag> model_detected_language_tag =
-      GetLanguageTagFromString(model_detected_language);
-  if (model_detected_language_tag &&
-      CanModelComplementSubCode(*language, *model_detected_language_tag)) {
+  if (CanModelComplementSubCode(*language, model_detected_language)) {
     translate::ReportLanguageVerification(
         translate::LanguageVerificationType::kModelComplementsCountry);
-    return std::string(model_detected_language);
+    return model_detected_language;
   }
 
-  if (model_detected_language_tag &&
-      IsSameOrSimilarLanguages(*language, *model_detected_language_tag)) {
+  if (IsSameOrSimilarLanguages(*language, model_detected_language)) {
     translate::ReportLanguageVerification(
         translate::LanguageVerificationType::kModelAgrees);
-    return std::string(language->tag_string());
+    return *language;
   }
 
-  if (MaybeServerWrongConfiguration(language->tag_string(),
-                                    model_detected_language)) {
+  if (MaybeServerWrongConfiguration(*language, model_detected_language)) {
     translate::ReportLanguageVerification(
         translate::LanguageVerificationType::kModelOverrides);
-    return std::string(model_detected_language);
+    return model_detected_language;
   }
 
   // Content-Language value might be wrong because model says that this page is
@@ -268,85 +276,36 @@ std::string DeterminePageLanguage(std::string_view code,
   // rely on any of the language codes, and gives up suggesting a translation.
   translate::ReportLanguageVerification(
       translate::LanguageVerificationType::kModelDisagrees);
-  return language_detection::kUnknownLanguageCode;
+  return GetKnownLanguageTag("und");
 }
 
-void CorrectLanguageCodeTypo(std::string* code) {
-  DCHECK(code);
-
-  size_t coma_index = code->find(',');
-  if (coma_index != std::string::npos) {
-    // There are more than 1 language specified, just keep the first one.
-    *code = code->substr(0, coma_index);
-  }
-  base::TrimWhitespaceASCII(*code, base::TRIM_ALL, code);
-
-  // An underscore instead of a dash is a frequent mistake.
-  size_t underscore_index = code->find('_');
-  if (underscore_index != std::string::npos)
-    (*code)[underscore_index] = '-';
-
-  // Change everything up to a dash to lower-case and everything after to upper.
-  size_t dash_index = code->find('-');
-  if (dash_index != std::string::npos) {
-    *code = base::ToLowerASCII(code->substr(0, dash_index)) +
-        base::ToUpperASCII(code->substr(dash_index));
-  } else {
-    *code = base::ToLowerASCII(*code);
-  }
-}
-
-bool IsValidLanguageCode(std::string_view code) {
-  // Roughly check if the language code follows /[a-zA-Z]{2,3}(-[a-zA-Z]{2})?/.
-  // TODO(hajimehoshi): How about es-419, which is used as an Accept language?
-  std::vector<std::string_view> chunks = base::SplitStringPiece(
-      code, "-", base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
-
-  if (chunks.size() < 1 || 2 < chunks.size())
-    return false;
-
-  std::string_view main_code = chunks[0];
-
-  if (main_code.size() < 1 || 3 < main_code.size())
-    return false;
-
-  for (char c : main_code) {
-    if (!base::IsAsciiAlpha(c))
-      return false;
-  }
-
-  if (chunks.size() == 1)
-    return true;
-
-  std::string_view sub_code = chunks[1];
-
-  if (sub_code.size() != 2)
-    return false;
-
-  for (char c : sub_code) {
-    if (!base::IsAsciiAlpha(c))
-      return false;
-  }
-
-  return true;
-}
-
-bool IsServerWrongConfigurationLanguage(std::string_view language_code) {
+bool IsServerWrongConfigurationLanguage(const LanguageTag& language) {
   // Well-known languages which often have wrong server configuration of
   // Content-Language: en.
-  constexpr auto kSet = base::MakeFixedFlatSet<std::string_view>(
-      {"es", "pt", "ja", "ru", "de", "zh-CN", "zh-TW", "ar", "id", "fr", "it",
-       "th"});
+  constexpr auto kSet = base::MakeFixedFlatSet<LanguageTag>({
+      GetKnownLanguageTag("ar"),
+      GetKnownLanguageTag("de"),
+      GetKnownLanguageTag("es"),
+      GetKnownLanguageTag("fr"),
+      GetKnownLanguageTag("id"),
+      GetKnownLanguageTag("it"),
+      GetKnownLanguageTag("ja"),
+      GetKnownLanguageTag("pt"),
+      GetKnownLanguageTag("ru"),
+      GetKnownLanguageTag("th"),
+      GetKnownLanguageTag("zh-CN"),
+      GetKnownLanguageTag("zh-TW"),
+  });
 
-  return kSet.contains(language_code);
+  return kSet.contains(language);
 }
 
-bool MaybeServerWrongConfiguration(std::string_view page_language,
-                                   std::string_view model_detected_language) {
+bool MaybeServerWrongConfiguration(const LanguageTag& page_language,
+                                   const LanguageTag& model_detected_language) {
   // If |page_language| is not "en-*", respect it and just return false here.
-  if (!base::StartsWith(page_language, "en",
-                        base::CompareCase::INSENSITIVE_ASCII))
+  if (page_language.language_subtag() != "en") {
     return false;
+  }
 
   // A server provides a language meta information representing "en-*". But it
   // might be just a default value due to missing user configuration.
