@@ -38,6 +38,7 @@ import org.chromium.chrome.browser.signin.services.SigninFlowTimestampsLogger.Ev
 import org.chromium.chrome.browser.signin.services.SigninFlowTimestampsLogger.FlowVariant;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninManager.SignInCallback;
+import org.chromium.chrome.browser.signin.services.SigninManager.SignInStateObserver;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils;
 import org.chromium.chrome.browser.signin.services.SigninPreferencesManager;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
@@ -82,7 +83,8 @@ import java.util.List;
 class FullscreenSigninMediatorLegacy
         implements FullscreenSigninCoordinator.Mediator,
                 AccountPickerCoordinator.Listener,
-                UMADialogCoordinator.Listener {
+                UMADialogCoordinator.Listener,
+                SignInStateObserver {
     private static final String TAG = "SigninFRMediator";
 
     private static final int SIGNIN_ANIMATION_DELAY_MS = 600;
@@ -247,6 +249,9 @@ class FullscreenSigninMediatorLegacy
             mForcedSigninStatusProvider.hideForcedSigninScreen(mForcedSigninToken);
             mForcedSigninToken = TokenHolder.INVALID_TOKEN;
         }
+        if (mSigninManager != null) {
+            mSigninManager.removeSignInStateObserver(this);
+        }
         mDestroyed = true;
     }
 
@@ -262,7 +267,11 @@ class FullscreenSigninMediatorLegacy
         mModel.set(FullscreenSigninProperties.SHOW_SIGNIN_PROGRESS_SPINNER, false);
         mModel.set(FullscreenSigninProperties.ANIMATOR_LISTENER, null);
         mModel.set(FullscreenSigninProperties.START_ANIMATION, false);
+        // The sign-in animation replaced the title and the logo.
+        mModel.set(FullscreenSigninProperties.TITLE_STRING, getTitleText());
+        mModel.set(FullscreenSigninProperties.PROFILE_PICTURE, null);
         refreshAccountsIfLoaded();
+        refreshSigninSupported();
         logPromoShownFunnelEvent(/* isBackPress= */ true);
     }
 
@@ -365,18 +374,6 @@ class FullscreenSigninMediatorLegacy
             mIsSigninForcedByPolicy = false;
         }
 
-        // With no accounts and no way to add one, the user can't sign in on this screen, so a
-        // flow that asks for it (the first run) shows its welcome screen without sign-in.
-        // canAddAccount() is last because it can enter the device into the field trial.
-        // TODO(crbug.com/579875669): Do the same in FullscreenSigninMediator.
-        if (mIsSigninSupported
-                && accounts.isEmpty()
-                && mDelegate.shouldShowWelcomeScreenWhenNoAccountCanBeAdded()
-                && !ForcedSigninController.isForcedSigninPolicyEnabled()
-                && !mSigninManager.canAddAccount()) {
-            mIsSigninSupported = false;
-        }
-
         // The account of a sign-in deep link that isn't on the device would have to be added
         // first. When the device doesn't allow that, this screen can't sign the user in.
         final boolean isSelectedAccountMissing = isSelectedAccountMissing();
@@ -385,23 +382,31 @@ class FullscreenSigninMediatorLegacy
             return;
         }
 
+        // SIGNIN_ALLOWED may have been turned off since the flow started, e.g. by the BrowserSignin
+        // policy. Like refreshSigninSupported(), end the flow on screens without a welcome
+        // version. Not for other reasons that sign-in isn't supported: launchers don't check all of
+        // them, so the flow would close right away without a message.
+        if (!mDelegate.isWelcomeScreenSupported()
+                && !UserPrefs.get(profile).getBoolean(Pref.SIGNIN_ALLOWED)) {
+            abortFlowBecauseSigninIsNotSupported();
+            return;
+        }
+
+        // Sign-in can become allowed or disallowed while this screen is shown, e.g. when the
+        // BrowserSignin policy arrives through cloud policy.
+        // TODO(crbug.com/579875669): Do the same in FullscreenSigninMediator.
+        mSigninManager.addSignInStateObserver(this);
+
         mForcedSigninToken =
                 mIsSigninForcedByPolicy
                         ? mForcedSigninStatusProvider.showForcedSigninScreen()
                         : TokenHolder.INVALID_TOKEN;
 
         // 2. Update the property model.
-        mModel.set(FullscreenSigninProperties.IS_SIGNIN_SUPPORTED, mIsSigninSupported);
         mModel.set(
                 FullscreenSigninProperties.SHOW_ENTERPRISE_MANAGEMENT_NOTICE,
                 hasPolicies && mDelegate.shouldDisplayManagementNoticeOnManagedDevices());
-
-        updateShouldHideDismissButton();
-
-        mModel.set(FullscreenSigninProperties.TITLE_STRING, getTitleText());
-        mModel.set(
-                FullscreenSigninProperties.SUBTITLE_STRING,
-                getSubtitleText(profile, hasPolicies, accountPreference));
+        updateSigninSupportedProperties(profile, accountPreference);
 
         mModel.set(
                 FullscreenSigninProperties.FOOTER_STRING,
@@ -433,6 +438,14 @@ class FullscreenSigninMediatorLegacy
         // when the initial load was already complete when this mediator was created.
         mModel.set(FullscreenSigninProperties.SHOW_INITIAL_LOAD_PROGRESS_SPINNER, true);
         SigninUtils.showCantAddAccountToast(mContext);
+        mDelegate.abortFlow();
+    }
+
+    /** Ends the flow because sign-in isn't supported and this screen has no welcome version. */
+    private void abortFlowBecauseSigninIsNotSupported() {
+        // As in abortFlowBecauseAccountCantBeAdded(), hide the screen's content while the screen
+        // fades out, so that nothing can be tapped.
+        mModel.set(FullscreenSigninProperties.SHOW_INITIAL_LOAD_PROGRESS_SPINNER, true);
         mDelegate.abortFlow();
     }
 
@@ -485,10 +498,15 @@ class FullscreenSigninMediatorLegacy
         updateSelectedAccountData();
     }
 
+    /** Returns whether this screen can sign the user in. */
     private boolean isSigninSupported(Profile profile) {
-        return ExternalAuthUtils.getInstance().canUseGooglePlayServices()
+        // SigninManager.isSigninAllowed() isn't used, since it's false once the user is signed in,
+        // e.g. after going back from the next page. SigninManager.isSigninSupported() is last
+        // because it can enter the device into a field trial, through canAddAccount().
+        return !mConfig.shouldDisableSignin
                 && UserPrefs.get(profile).getBoolean(Pref.SIGNIN_ALLOWED)
-                && !mConfig.shouldDisableSignin;
+                && assertNonNull(mSigninManager)
+                        .isSigninSupported(/* requireUpdatedPlayServices= */ true);
     }
 
     private String getTitleText() {
@@ -541,6 +559,25 @@ class FullscreenSigninMediatorLegacy
             }
         }
         return mConfig.subtitle;
+    }
+
+    /**
+     * Updates the properties that depend on whether sign-in is supported. Called on initial load,
+     * and again when sign-in becomes allowed or disallowed.
+     *
+     * @param accountPreference The preferred account to tailor the subtitle to, if any.
+     */
+    private void updateSigninSupportedProperties(
+            Profile profile, @Nullable AccountPreviewPreference accountPreference) {
+        mModel.set(FullscreenSigninProperties.IS_SIGNIN_SUPPORTED, mIsSigninSupported);
+        updateShouldHideDismissButton();
+        mModel.set(FullscreenSigninProperties.TITLE_STRING, getTitleText());
+        mModel.set(
+                FullscreenSigninProperties.SUBTITLE_STRING,
+                getSubtitleText(
+                        profile,
+                        assertNonNull(mDelegate.getPolicyLoadListener().get()),
+                        accountPreference));
     }
 
     private void updateShouldHideDismissButton() {
@@ -677,6 +714,40 @@ class FullscreenSigninMediatorLegacy
     @Override
     public void onAllowMetricsAndCrashUploadingChecked(boolean allowMetricsAndCrashUploading) {
         mAllowMetricsAndCrashUploading = allowMetricsAndCrashUploading;
+    }
+
+    /** Implements {@link SignInStateObserver}. */
+    @Override
+    public void onSignInAllowedChanged() {
+        if (mDestroyed) return;
+        // Keep the screen as is while signing in. onSignInAborted() and reset() apply the change.
+        if (isContinueOrDismissClicked()) return;
+        refreshSigninSupported();
+        if (!mIsSigninSupported && mDialogCoordinator != null) {
+            // Close the account picker, which selects the account to sign in with.
+            mDialogCoordinator.dismissDialog();
+        }
+    }
+
+    /**
+     * Updates the screen if sign-in became allowed or disallowed. Screens without a welcome version
+     * end the flow instead when sign-in isn't supported.
+     */
+    private void refreshSigninSupported() {
+        if (!mInitialLoadCompleted) return;
+        Profile profile = getProfile();
+        boolean isSigninSupported = isSigninSupported(profile);
+        if (isSigninSupported == mIsSigninSupported) return;
+
+        mIsSigninSupported = isSigninSupported;
+        if (!mIsSigninSupported && !mDelegate.isWelcomeScreenSupported()) {
+            abortFlowBecauseSigninIsNotSupported();
+            return;
+        }
+        // Read the preferred account again, as the service clears it when sign-in becomes
+        // disallowed.
+        updateSigninSupportedProperties(
+                profile, getValidAccountPreference(getAccountsIfLoadedOrEmpty()));
     }
 
     private void openUmaDialog() {
@@ -853,8 +924,7 @@ class FullscreenSigninMediatorLegacy
                 assertNonNull(mSigninManager),
                 signinTimestampsLogger,
                 mAccessPoint,
-                /* isSigninForced= */ mModel.get(
-                        FullscreenSigninProperties.SHOULD_HIDE_DISMISS_BUTTON),
+                /* isSigninForced= */ mIsChild || mIsSigninForcedByPolicy,
                 signInCallback,
                 mContext,
                 mModalDialogManager,
@@ -894,6 +964,7 @@ class FullscreenSigninMediatorLegacy
                 mModel.set(FullscreenSigninProperties.START_ANIMATION, false);
                 mModel.set(FullscreenSigninProperties.PROFILE_PICTURE, null);
                 refreshAccountsIfLoaded();
+                refreshSigninSupported();
             }
         };
     }
