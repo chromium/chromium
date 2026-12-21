@@ -1479,7 +1479,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="IOS.CredentialExchange.CredentialsReceivedCount.{Type}"
-    units="count" expires_after="2027-02-01">
+    units="count" expires_after="2027-11-01">
   <owner>rgod@google.com</owner>
   <owner>sinhasourav@google.com</owner>
   <owner>bling-transactions@google.com</owner>
