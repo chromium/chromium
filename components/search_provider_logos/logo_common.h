@@ -218,6 +218,9 @@ struct EncodedLogo {
   scoped_refptr<base::RefCountedString> encoded_image;
   // The jpeg- or png-encoded dark image. May be null.
   scoped_refptr<base::RefCountedString> dark_encoded_image;
+  // Sanitized png-encoded light and dark SuperG doodle images. May be null.
+  scoped_refptr<base::RefCountedString> super_g_encoded_image;
+  scoped_refptr<base::RefCountedString> dark_super_g_encoded_image;
   // Metadata about the logo.
   LogoMetadata metadata;
 };

@@ -8,13 +8,16 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <utility>
 
+#include "base/check_op.h"
 #include "base/containers/span.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/logging.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/values.h"
 #include "components/search_provider_logos/logo_cache_dir.h"
@@ -36,6 +39,8 @@ const char kMimeTypeKey[] = "mime_type";
 const char kDarkMimeTypeKey[] = "dark_mime_type";
 const char kNumBytesKey[] = "num_bytes";
 const char kDarkNumBytesKey[] = "dark_num_bytes";
+constexpr char kSuperGNumBytesKey[] = "super_g_num_bytes";
+constexpr char kDarkSuperGNumBytesKey[] = "dark_super_g_num_bytes";
 const char kAnimatedUrlKey[] = "animated_url";
 const char kDarkAnimatedUrlKey[] = "dark_animated_url";
 const char kLogUrlKey[] = "log_url";
@@ -97,6 +102,10 @@ const char kInteractiveType[] = "INTERACTIVE";
 constexpr base::FilePath::CharType kLogoFileName[] = FILE_PATH_LITERAL("logo");
 constexpr base::FilePath::CharType kDarkLogoFileName[] =
     FILE_PATH_LITERAL("dark_logo");
+constexpr base::FilePath::CharType kSuperGLogoFileName[] =
+    FILE_PATH_LITERAL("super_g_logo");
+constexpr base::FilePath::CharType kDarkSuperGLogoFileName[] =
+    FILE_PATH_LITERAL("dark_super_g_logo");
 constexpr base::FilePath::CharType kMetadataFileName[] =
     FILE_PATH_LITERAL("metadata");
 
@@ -153,7 +162,33 @@ std::string LogoTypeToString(LogoType type) {
 void DeleteLogoAndMetadataInDir(LogoCacheDir& dir) {
   dir.RemoveFile(kLogoFileName);
   dir.RemoveFile(kDarkLogoFileName);
+  dir.RemoveFile(kSuperGLogoFileName);
+  dir.RemoveFile(kDarkSuperGLogoFileName);
   dir.RemoveFile(kMetadataFileName);
+}
+
+// Reads `filename` from `dir` and verifies its length matches `expected_bytes`.
+// Returns `std::nullopt` on read failure or size mismatch (deleting corrupt
+// cache files on mismatch), a null `scoped_refptr` when `expected_bytes == 0`,
+// or the encoded image bytes otherwise.
+std::optional<scoped_refptr<base::RefCountedString>> ReadImageInDir(
+    LogoCacheDir& dir,
+    const base::FilePath::CharType* filename,
+    int expected_bytes) {
+  CHECK_GE(expected_bytes, 0);
+  if (expected_bytes == 0) {
+    return nullptr;
+  }
+  auto data = base::MakeRefCounted<base::RefCountedString>();
+  if (!dir.ReadFile(filename, &data->as_string())) {
+    return std::nullopt;
+  }
+  if (data->size() != static_cast<size_t>(expected_bytes)) {
+    // Delete corrupt metadata and logo.
+    DeleteLogoAndMetadataInDir(dir);
+    return std::nullopt;
+  }
+  return data;
 }
 
 }  // namespace
@@ -193,14 +228,24 @@ void LogoCache::SetCachedLogo(const EncodedLogo* logo) {
     return;
   }
 
-  logo_num_bytes_ =
-      logo->encoded_image ? static_cast<int>(logo->encoded_image->size()) : 0;
+  logo_num_bytes_ = logo->encoded_image
+                        ? base::checked_cast<int>(logo->encoded_image->size())
+                        : 0;
   dark_logo_num_bytes_ =
       logo->dark_encoded_image
-          ? static_cast<int>(logo->dark_encoded_image->size())
+          ? base::checked_cast<int>(logo->dark_encoded_image->size())
+          : 0;
+  super_g_num_bytes_ =
+      logo->super_g_encoded_image
+          ? base::checked_cast<int>(logo->super_g_encoded_image->size())
+          : 0;
+  dark_super_g_num_bytes_ =
+      logo->dark_super_g_encoded_image
+          ? base::checked_cast<int>(logo->dark_super_g_encoded_image->size())
           : 0;
   UpdateMetadata(std::make_unique<LogoMetadata>(logo->metadata));
-  WriteLogo(logo->encoded_image, logo->dark_encoded_image);
+  WriteLogo(logo->encoded_image, logo->dark_encoded_image,
+            logo->super_g_encoded_image, logo->dark_super_g_encoded_image);
 }
 
 std::unique_ptr<EncodedLogo> LogoCache::GetCachedLogo() {
@@ -217,44 +262,24 @@ std::unique_ptr<EncodedLogo> LogoCache::GetCachedLogo() {
     return nullptr;
   }
 
-  scoped_refptr<base::RefCountedString> encoded_image;
-  if (logo_num_bytes_ != 0) {
-    encoded_image = new base::RefCountedString();
-
-    if (!dir.ReadFile(kLogoFileName, &encoded_image->as_string())) {
-      UpdateMetadata(nullptr);
-      return nullptr;
-    }
-
-    if (encoded_image->size() != static_cast<size_t>(logo_num_bytes_)) {
-      // Delete corrupt metadata and logo.
-      DeleteLogoAndMetadataInDir(dir);
-      UpdateMetadata(nullptr);
-      return nullptr;
-    }
+  auto encoded_image = ReadImageInDir(dir, kLogoFileName, logo_num_bytes_);
+  auto dark_encoded_image =
+      ReadImageInDir(dir, kDarkLogoFileName, dark_logo_num_bytes_);
+  auto super_g_encoded_image =
+      ReadImageInDir(dir, kSuperGLogoFileName, super_g_num_bytes_);
+  auto dark_super_g_encoded_image =
+      ReadImageInDir(dir, kDarkSuperGLogoFileName, dark_super_g_num_bytes_);
+  if (!encoded_image || !dark_encoded_image || !super_g_encoded_image ||
+      !dark_super_g_encoded_image) {
+    UpdateMetadata(nullptr);
+    return nullptr;
   }
 
-  scoped_refptr<base::RefCountedString> dark_encoded_image;
-  if (dark_logo_num_bytes_ != 0) {
-    dark_encoded_image = new base::RefCountedString();
-
-    if (!dir.ReadFile(kDarkLogoFileName, &dark_encoded_image->as_string())) {
-      UpdateMetadata(nullptr);
-      return nullptr;
-    }
-
-    if (dark_encoded_image->size() !=
-        static_cast<size_t>(dark_logo_num_bytes_)) {
-      // Delete corrupt metadata and logo.
-      DeleteLogoAndMetadataInDir(dir);
-      UpdateMetadata(nullptr);
-      return nullptr;
-    }
-  }
-
-  std::unique_ptr<EncodedLogo> logo(new EncodedLogo());
-  logo->encoded_image = encoded_image;
-  logo->dark_encoded_image = dark_encoded_image;
+  auto logo = std::make_unique<EncodedLogo>();
+  logo->encoded_image = std::move(*encoded_image);
+  logo->dark_encoded_image = std::move(*dark_encoded_image);
+  logo->super_g_encoded_image = std::move(*super_g_encoded_image);
+  logo->dark_super_g_encoded_image = std::move(*dark_super_g_encoded_image);
   logo->metadata = *metadata_;
   return logo;
 }
@@ -263,7 +288,9 @@ std::unique_ptr<EncodedLogo> LogoCache::GetCachedLogo() {
 std::unique_ptr<LogoMetadata> LogoCache::LogoMetadataFromString(
     const std::string& str,
     int* logo_num_bytes,
-    int* dark_logo_num_bytes) {
+    int* dark_logo_num_bytes,
+    int* super_g_num_bytes,
+    int* dark_super_g_num_bytes) {
   std::optional<base::Value> value =
       base::JSONReader::Read(str, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
   if (!value) {
@@ -339,6 +366,8 @@ std::unique_ptr<LogoMetadata> LogoCache::LogoMetadataFromString(
                    &metadata->can_show_after_expiration) ||
       !get_integer(kNumBytesKey, logo_num_bytes) ||
       !get_integer(kDarkNumBytesKey, dark_logo_num_bytes) ||
+      !get_integer(kSuperGNumBytesKey, super_g_num_bytes) ||
+      !get_integer(kDarkSuperGNumBytesKey, dark_super_g_num_bytes) ||
       !get_integer(kShareButtonX, &metadata->share_button_x) ||
       !get_integer(kShareButtonY, &metadata->share_button_y) ||
       !get_double(kShareButtonOpacity, &metadata->share_button_opacity) ||
@@ -397,6 +426,10 @@ std::unique_ptr<LogoMetadata> LogoCache::LogoMetadataFromString(
       !GetTimeValue(*dict, kExpirationTimeKey, &metadata->expiration_time)) {
     return nullptr;
   }
+  if (*logo_num_bytes < 0 || *dark_logo_num_bytes < 0 ||
+      *super_g_num_bytes < 0 || *dark_super_g_num_bytes < 0) {
+    return nullptr;
+  }
   metadata->type = LogoTypeFromString(type);
   metadata->source_url = GURL(source_url);
   metadata->on_click_url = GURL(on_click_url);
@@ -422,6 +455,8 @@ std::unique_ptr<LogoMetadata> LogoCache::LogoMetadataFromString(
 void LogoCache::LogoMetadataToString(const LogoMetadata& metadata,
                                      int num_bytes,
                                      int dark_num_bytes,
+                                     int super_g_num_bytes,
+                                     int dark_super_g_num_bytes,
                                      std::string* str) {
   base::DictValue dict;
   dict.Set(kSourceUrlKey, metadata.source_url.spec());
@@ -442,6 +477,8 @@ void LogoCache::LogoMetadataToString(const LogoMetadata& metadata,
   dict.Set(kCanShowAfterExpirationKey, metadata.can_show_after_expiration);
   dict.Set(kNumBytesKey, num_bytes);
   dict.Set(kDarkNumBytesKey, dark_num_bytes);
+  dict.Set(kSuperGNumBytesKey, super_g_num_bytes);
+  dict.Set(kDarkSuperGNumBytesKey, dark_super_g_num_bytes);
   dict.Set(kShareButtonX, metadata.share_button_x);
   dict.Set(kShareButtonY, metadata.share_button_y);
   dict.Set(kShareButtonOpacity, metadata.share_button_opacity);
@@ -504,6 +541,14 @@ base::FilePath LogoCache::GetDarkLogoPath() {
   return cache_directory_.Append(kDarkLogoFileName);
 }
 
+base::FilePath LogoCache::GetSuperGLogoPathForTesting() const {
+  return cache_directory_.Append(kSuperGLogoFileName);
+}
+
+base::FilePath LogoCache::GetDarkSuperGLogoPathForTesting() const {
+  return cache_directory_.Append(kDarkSuperGLogoFileName);
+}
+
 base::FilePath LogoCache::GetMetadataPath() {
   return cache_directory_.Append(kMetadataFileName);
 }
@@ -523,7 +568,8 @@ void LogoCache::ReadMetadataIfNeeded() {
   std::string str;
   if (dir.IsValid() && dir.ReadFile(kMetadataFileName, &str)) {
     metadata =
-        LogoMetadataFromString(str, &logo_num_bytes_, &dark_logo_num_bytes_);
+        LogoMetadataFromString(str, &logo_num_bytes_, &dark_logo_num_bytes_,
+                               &super_g_num_bytes_, &dark_super_g_num_bytes_);
     if (!metadata) {
       // Delete corrupt metadata and logo.
       DeleteLogoAndMetadataInDir(dir);
@@ -541,13 +587,16 @@ void LogoCache::WriteMetadata() {
   }
 
   std::string str;
-  LogoMetadataToString(*metadata_, logo_num_bytes_, dark_logo_num_bytes_, &str);
+  LogoMetadataToString(*metadata_, logo_num_bytes_, dark_logo_num_bytes_,
+                       super_g_num_bytes_, dark_super_g_num_bytes_, &str);
   dir.WriteFile(kMetadataFileName, base::as_byte_span(str));
 }
 
 void LogoCache::WriteLogo(
     scoped_refptr<base::RefCountedMemory> encoded_image,
-    scoped_refptr<base::RefCountedMemory> dark_encoded_image) {
+    scoped_refptr<base::RefCountedMemory> dark_encoded_image,
+    scoped_refptr<base::RefCountedMemory> super_g_encoded_image,
+    scoped_refptr<base::RefCountedMemory> dark_super_g_encoded_image) {
   if (!metadata_) {
     DeleteLogoAndMetadata();
     return;
@@ -560,25 +609,29 @@ void LogoCache::WriteLogo(
   }
 
   // To minimize the chances of ending up in an undetectably broken state:
-  // First, delete the metadata file, then update the logo file, then update the
-  // metadata file.
+  // First, delete the metadata file, then update the logo files, then update
+  // the metadata file.
   if (!dir.RemoveFile(kMetadataFileName)) {
     return;
   }
 
-  if (encoded_image && !dir.WriteFile(kLogoFileName, *encoded_image)) {
-    return;
-  }
-  if (dark_encoded_image &&
-      !dir.WriteFile(kDarkLogoFileName, *dark_encoded_image)) {
-    if (encoded_image) {
-      dir.RemoveFile(kLogoFileName);
-    }
+  auto write_if_present = [&dir](const base::FilePath::CharType* filename,
+                                 const base::RefCountedMemory* data) -> bool {
+    return !data || dir.WriteFile(filename, *data);
+  };
+
+  if (!write_if_present(kLogoFileName, encoded_image.get()) ||
+      !write_if_present(kDarkLogoFileName, dark_encoded_image.get()) ||
+      !write_if_present(kSuperGLogoFileName, super_g_encoded_image.get()) ||
+      !write_if_present(kDarkSuperGLogoFileName,
+                        dark_super_g_encoded_image.get())) {
+    DeleteLogoAndMetadataInDir(dir);
     return;
   }
 
   std::string str;
-  LogoMetadataToString(*metadata_, logo_num_bytes_, dark_logo_num_bytes_, &str);
+  LogoMetadataToString(*metadata_, logo_num_bytes_, dark_logo_num_bytes_,
+                       super_g_num_bytes_, dark_super_g_num_bytes_, &str);
   dir.WriteFile(kMetadataFileName, base::as_byte_span(str));
 }
 

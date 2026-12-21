@@ -8,14 +8,19 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <tuple>
 
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/json/json_reader.h"
+#include "base/json/json_writer.h"
 #include "base/run_loop.h"
 #include "base/time/time.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -114,6 +119,8 @@ std::unique_ptr<EncodedLogo> GetExampleLogo() {
   auto logo = std::make_unique<EncodedLogo>();
   logo->encoded_image = CreateExampleImage(837);
   logo->dark_encoded_image = CreateExampleImage(738);
+  logo->super_g_encoded_image = CreateExampleImage(123);
+  logo->dark_super_g_encoded_image = CreateExampleImage(234);
   logo->metadata = GetExampleMetadata();
   return logo;
 }
@@ -233,6 +240,20 @@ void ExpectLogosEqual(const EncodedLogo& expected_logo,
   ASSERT_TRUE(actual_logo.dark_encoded_image.get());
   EXPECT_TRUE(
       expected_logo.dark_encoded_image->Equals(actual_logo.dark_encoded_image));
+  if (expected_logo.super_g_encoded_image) {
+    ASSERT_TRUE(actual_logo.super_g_encoded_image.get());
+    EXPECT_TRUE(expected_logo.super_g_encoded_image->Equals(
+        actual_logo.super_g_encoded_image));
+  } else {
+    EXPECT_FALSE(actual_logo.super_g_encoded_image);
+  }
+  if (expected_logo.dark_super_g_encoded_image) {
+    ASSERT_TRUE(actual_logo.dark_super_g_encoded_image.get());
+    EXPECT_TRUE(expected_logo.dark_super_g_encoded_image->Equals(
+        actual_logo.dark_super_g_encoded_image));
+  } else {
+    EXPECT_FALSE(actual_logo.dark_super_g_encoded_image);
+  }
   ExpectMetadataEqual(expected_logo.metadata, actual_logo.metadata);
 }
 
@@ -301,29 +322,77 @@ TEST(LogoCacheSerializationTest, SerializeMetadata) {
   std::string metadata_str;
   int logo_num_bytes = 33;
   int dark_logo_num_bytes = 44;
+  int super_g_num_bytes = 55;
+  int dark_super_g_num_bytes = 66;
   LogoCache::LogoMetadataToString(metadata, logo_num_bytes, dark_logo_num_bytes,
+                                  super_g_num_bytes, dark_super_g_num_bytes,
                                   &metadata_str);
+  int out_logo_num_bytes = 0;
+  int out_dark_logo_num_bytes = 0;
+  int out_super_g_num_bytes = 0;
+  int out_dark_super_g_num_bytes = 0;
   std::unique_ptr<LogoMetadata> metadata2 = LogoCache::LogoMetadataFromString(
-      metadata_str, &logo_num_bytes, &dark_logo_num_bytes);
+      metadata_str, &out_logo_num_bytes, &out_dark_logo_num_bytes,
+      &out_super_g_num_bytes, &out_dark_super_g_num_bytes);
   ASSERT_TRUE(metadata2);
+  EXPECT_EQ(logo_num_bytes, out_logo_num_bytes);
+  EXPECT_EQ(dark_logo_num_bytes, out_dark_logo_num_bytes);
+  EXPECT_EQ(super_g_num_bytes, out_super_g_num_bytes);
+  EXPECT_EQ(dark_super_g_num_bytes, out_dark_super_g_num_bytes);
   ExpectMetadataEqual(metadata, *metadata2);
 }
 
 TEST(LogoCacheSerializationTest, DeserializeCorruptMetadata) {
   int logo_num_bytes = 33;
   int dark_logo_num_bytes = 44;
+  int super_g_num_bytes = 55;
+  int dark_super_g_num_bytes = 66;
   std::unique_ptr<LogoMetadata> metadata = LogoCache::LogoMetadataFromString(
-      "", &logo_num_bytes, &dark_logo_num_bytes);
+      "", &logo_num_bytes, &dark_logo_num_bytes, &super_g_num_bytes,
+      &dark_super_g_num_bytes);
   ASSERT_FALSE(metadata);
 
   LogoMetadata example_metadata = GetExampleMetadata2();
   std::string corrupt_str;
   LogoCache::LogoMetadataToString(example_metadata, logo_num_bytes,
-                                  dark_logo_num_bytes, &corrupt_str);
+                                  dark_logo_num_bytes, super_g_num_bytes,
+                                  dark_super_g_num_bytes, &corrupt_str);
   corrupt_str.append("@");
-  metadata = LogoCache::LogoMetadataFromString(corrupt_str, &logo_num_bytes,
-                                               &dark_logo_num_bytes);
+  metadata = LogoCache::LogoMetadataFromString(
+      corrupt_str, &logo_num_bytes, &dark_logo_num_bytes, &super_g_num_bytes,
+      &dark_super_g_num_bytes);
   ASSERT_FALSE(metadata);
+
+  for (const auto& [logo_bytes, dark_logo_bytes, super_g_bytes,
+                    dark_super_g_bytes] :
+       {std::tuple{-1, 44, 55, 66}, std::tuple{33, -1, 55, 66},
+        std::tuple{33, 44, -1, 66}, std::tuple{33, 44, 55, -1}}) {
+    std::string negative_bytes_str;
+    LogoCache::LogoMetadataToString(example_metadata, logo_bytes,
+                                    dark_logo_bytes, super_g_bytes,
+                                    dark_super_g_bytes, &negative_bytes_str);
+    metadata = LogoCache::LogoMetadataFromString(
+        negative_bytes_str, &logo_num_bytes, &dark_logo_num_bytes,
+        &super_g_num_bytes, &dark_super_g_num_bytes);
+    EXPECT_FALSE(metadata);
+  }
+
+  // Legacy metadata written before Super G caching lacked super_g_num_bytes and
+  // dark_super_g_num_bytes and should be invalidated cleanly on upgrade.
+  std::string valid_str;
+  LogoCache::LogoMetadataToString(example_metadata, 33, 44, 55, 66, &valid_str);
+  for (const auto* missing_key :
+       {"super_g_num_bytes", "dark_super_g_num_bytes"}) {
+    std::optional<base::DictValue> dict =
+        base::JSONReader::ReadDict(valid_str, base::JSON_PARSE_RFC);
+    ASSERT_TRUE(dict.has_value());
+    ASSERT_TRUE(dict->Remove(missing_key));
+    std::optional<std::string> legacy_str = base::WriteJson(*dict);
+    ASSERT_TRUE(legacy_str.has_value());
+    EXPECT_FALSE(LogoCache::LogoMetadataFromString(
+        *legacy_str, &logo_num_bytes, &dark_logo_num_bytes, &super_g_num_bytes,
+        &dark_super_g_num_bytes));
+  }
 }
 
 TEST_F(LogoCacheTest, StoreAndRetrieveMetadata) {
@@ -341,9 +410,10 @@ TEST_F(LogoCacheTest, StoreAndRetrieveMetadata) {
   cache_->UpdateCachedLogoMetadata(metadata);
   ExpectMetadata(&metadata);
 
-  // Read metadata back from disk.
+  // Read metadata and logo (including Super G images) back from disk.
   SimulateRestart();
   ExpectMetadata(&metadata);
+  ExpectLogo(logo.get());
 
   // Ensure metadata is cached in memory.
   base::DeleteFile(cache_->GetMetadataPath());
@@ -354,25 +424,56 @@ TEST_F(LogoCacheTest, StoreAndRetrieveLogo) {
   // Expect no metadata at first.
   ExpectLogo(nullptr);
 
-  // Set initial logo.
+  // Set initial logo (with Super G images) and verify round-trip across a
+  // restart before overwriting.
   std::unique_ptr<EncodedLogo> logo = GetExampleLogo();
   cache_->SetCachedLogo(logo.get());
   ExpectLogo(logo.get());
+  ASSERT_TRUE(base::PathExists(cache_->GetSuperGLogoPathForTesting()));
+  ASSERT_TRUE(base::PathExists(cache_->GetDarkSuperGLogoPathForTesting()));
 
-  // Update logo to null.
-  cache_->SetCachedLogo(nullptr);
-  ExpectLogo(nullptr);
-
-  // Read logo back from disk.
   SimulateRestart();
-  ExpectLogo(nullptr);
+  ExpectLogo(logo.get());
 
-  // Update logo.
+  // Directly overwriting with a logo that has no Super G images does not read
+  // back the previous Super G files after a restart.
   logo = GetExampleLogo2();
   cache_->SetCachedLogo(logo.get());
   ExpectLogo(logo.get());
 
   // Read logo back from disk.
+  SimulateRestart();
+  ExpectLogo(logo.get());
+
+  // Update logo to null and verify all cached files are deleted.
+  cache_->SetCachedLogo(nullptr);
+  ExpectLogo(nullptr);
+  EXPECT_FALSE(base::PathExists(cache_->GetSuperGLogoPathForTesting()));
+  EXPECT_FALSE(base::PathExists(cache_->GetDarkSuperGLogoPathForTesting()));
+
+  // Read logo back from disk.
+  SimulateRestart();
+  ExpectLogo(nullptr);
+}
+
+TEST_F(LogoCacheTest, StoreAndRetrieveAsymmetricSuperGLogo) {
+  std::unique_ptr<EncodedLogo> logo = GetExampleLogo();
+  logo->dark_super_g_encoded_image = nullptr;
+  cache_->SetCachedLogo(logo.get());
+  ExpectLogo(logo.get());
+  EXPECT_TRUE(base::PathExists(cache_->GetSuperGLogoPathForTesting()));
+  EXPECT_FALSE(base::PathExists(cache_->GetDarkSuperGLogoPathForTesting()));
+
+  SimulateRestart();
+  ExpectLogo(logo.get());
+
+  // Overwrite with dark-only Super G and verify only dark Super G is read back.
+  logo = GetExampleLogo();
+  logo->super_g_encoded_image = nullptr;
+  cache_->SetCachedLogo(logo.get());
+  ExpectLogo(logo.get());
+  EXPECT_TRUE(base::PathExists(cache_->GetDarkSuperGLogoPathForTesting()));
+
   SimulateRestart();
   ExpectLogo(logo.get());
 }
@@ -405,10 +506,13 @@ TEST_F(LogoCacheTest, StoreAndRetrieveLogoWithoutImage) {
 }
 
 TEST_F(LogoCacheTest, RetrieveCorruptMetadata) {
-  // Set initial logo.
-  std::unique_ptr<EncodedLogo> logo = GetExampleLogo2();
+  // Set initial logo (with Super G images) so cleanup assertions exercise all
+  // cached files.
+  std::unique_ptr<EncodedLogo> logo = GetExampleLogo();
   cache_->SetCachedLogo(logo.get());
   ExpectLogo(logo.get());
+  ASSERT_TRUE(base::PathExists(cache_->GetSuperGLogoPathForTesting()));
+  ASSERT_TRUE(base::PathExists(cache_->GetDarkSuperGLogoPathForTesting()));
 
   // Corrupt metadata and expect null for both logo and metadata.
   SimulateRestart();
@@ -419,6 +523,8 @@ TEST_F(LogoCacheTest, RetrieveCorruptMetadata) {
   // Ensure corrupt cache files are deleted.
   EXPECT_FALSE(base::PathExists(cache_->GetMetadataPath()));
   EXPECT_FALSE(base::PathExists(cache_->GetLogoPath()));
+  EXPECT_FALSE(base::PathExists(cache_->GetSuperGLogoPathForTesting()));
+  EXPECT_FALSE(base::PathExists(cache_->GetDarkSuperGLogoPathForTesting()));
 }
 
 TEST_F(LogoCacheTest, RetrieveCorruptLogo) {
@@ -438,6 +544,33 @@ TEST_F(LogoCacheTest, RetrieveCorruptLogo) {
   // Ensure corrupt cache files are deleted.
   EXPECT_FALSE(base::PathExists(cache_->GetMetadataPath()));
   EXPECT_FALSE(base::PathExists(cache_->GetLogoPath()));
+  EXPECT_FALSE(base::PathExists(cache_->GetSuperGLogoPathForTesting()));
+  EXPECT_FALSE(base::PathExists(cache_->GetDarkSuperGLogoPathForTesting()));
+}
+
+TEST_F(LogoCacheTest, RetrieveCorruptSuperGLogo) {
+  std::unique_ptr<EncodedLogo> logo = GetExampleLogo();
+  cache_->SetCachedLogo(logo.get());
+  ExpectLogo(logo.get());
+
+  SimulateRestart();
+  ShortenFile(cache_->GetSuperGLogoPathForTesting());
+  ExpectLogo(nullptr);
+  ExpectMetadata(nullptr);
+  EXPECT_FALSE(base::PathExists(cache_->GetMetadataPath()));
+  EXPECT_FALSE(base::PathExists(cache_->GetLogoPath()));
+  EXPECT_FALSE(base::PathExists(cache_->GetSuperGLogoPathForTesting()));
+  EXPECT_FALSE(base::PathExists(cache_->GetDarkSuperGLogoPathForTesting()));
+
+  cache_->SetCachedLogo(logo.get());
+  SimulateRestart();
+  ShortenFile(cache_->GetDarkSuperGLogoPathForTesting());
+  ExpectLogo(nullptr);
+  ExpectMetadata(nullptr);
+  EXPECT_FALSE(base::PathExists(cache_->GetMetadataPath()));
+  EXPECT_FALSE(base::PathExists(cache_->GetLogoPath()));
+  EXPECT_FALSE(base::PathExists(cache_->GetSuperGLogoPathForTesting()));
+  EXPECT_FALSE(base::PathExists(cache_->GetDarkSuperGLogoPathForTesting()));
 }
 
 #if BUILDFLAG(IS_POSIX)
@@ -456,6 +589,8 @@ TEST_F(LogoCacheTest, SymlinkedCacheFilesDoNotLeakOrOverwriteTargets) {
 
   for (const auto* file_name :
        {FILE_PATH_LITERAL("logo"), FILE_PATH_LITERAL("dark_logo"),
+        FILE_PATH_LITERAL("super_g_logo"),
+        FILE_PATH_LITERAL("dark_super_g_logo"),
         FILE_PATH_LITERAL("metadata")}) {
     InitCache();
     cache_->SetCachedLogo(logo.get());

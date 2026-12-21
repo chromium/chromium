@@ -62,25 +62,34 @@ class LogoCache {
   FRIEND_TEST_ALL_PREFIXES(LogoCacheSerializationTest,
                            DeserializeCorruptMetadata);
   FRIEND_TEST_ALL_PREFIXES(LogoCacheTest, StoreAndRetrieveMetadata);
+  FRIEND_TEST_ALL_PREFIXES(LogoCacheTest, StoreAndRetrieveLogo);
+  FRIEND_TEST_ALL_PREFIXES(LogoCacheTest, StoreAndRetrieveAsymmetricSuperGLogo);
   FRIEND_TEST_ALL_PREFIXES(LogoCacheTest, RetrieveCorruptMetadata);
   FRIEND_TEST_ALL_PREFIXES(LogoCacheTest, RetrieveCorruptLogo);
+  FRIEND_TEST_ALL_PREFIXES(LogoCacheTest, RetrieveCorruptSuperGLogo);
 
   // Converts string |str| to a LogoMetadata object and returns it. Returns null
   // if |str| cannot be converted.
   static std::unique_ptr<LogoMetadata> LogoMetadataFromString(
       const std::string& str,
       int* logo_num_bytes,
-      int* dark_logo_num_bytes);
+      int* dark_logo_num_bytes,
+      int* super_g_num_bytes,
+      int* dark_super_g_num_bytes);
 
   // Converts |metadata| to a string and stores it in |str|.
   static void LogoMetadataToString(const LogoMetadata& metadata,
                                    int logo_num_bytes,
                                    int dark_logo_num_bytes,
+                                   int super_g_num_bytes,
+                                   int dark_super_g_num_bytes,
                                    std::string* str);
 
   // Returns the path where the cached logo will be saved.
   base::FilePath GetLogoPath();
   base::FilePath GetDarkLogoPath();
+  base::FilePath GetSuperGLogoPathForTesting() const;
+  base::FilePath GetDarkSuperGLogoPathForTesting() const;
 
   // Returns the path where the metadata for the cached logo will be saved.
   base::FilePath GetMetadataPath();
@@ -96,10 +105,13 @@ class LogoCache {
   // Writes the metadata for the cached logo to disk.
   void WriteMetadata();
 
-  // Writes |metadata_| to the cached metadata file and |encoded_image| to the
-  // cached logo file.
-  void WriteLogo(scoped_refptr<base::RefCountedMemory> encoded_image,
-                 scoped_refptr<base::RefCountedMemory> dark_encoded_image);
+  // Writes `metadata_` to the cached metadata file and encoded images to the
+  // cached logo files.
+  void WriteLogo(
+      scoped_refptr<base::RefCountedMemory> encoded_image,
+      scoped_refptr<base::RefCountedMemory> dark_encoded_image,
+      scoped_refptr<base::RefCountedMemory> super_g_encoded_image,
+      scoped_refptr<base::RefCountedMemory> dark_super_g_encoded_image);
 
   // Deletes all the cache files.
   void DeleteLogoAndMetadata();
@@ -119,6 +131,8 @@ class LogoCache {
   // is complete and corresponds to the current metadata file.
   int logo_num_bytes_ = 0;
   int dark_logo_num_bytes_ = 0;
+  int super_g_num_bytes_ = 0;
+  int dark_super_g_num_bytes_ = 0;
 
   // Ensure LogoCache is only used sequentially.
   SEQUENCE_CHECKER(sequence_checker_);
