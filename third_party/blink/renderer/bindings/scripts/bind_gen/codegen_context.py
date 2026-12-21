@@ -2,8 +2,6 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import copy
-
 import web_idl
 
 from .codegen_format import NonRenderable
@@ -150,57 +148,45 @@ class CodeGenContext(object):
             "return_type",
         )
 
-        # Define public readonly properties of this class.
-        for attr in cls._context_attrs.keys():
-
-            def make_get():
-                _attr = cls._internal_attr(attr)
-
-                def get(self):
-                    return getattr(self, _attr)
-
-                return get
-
-            setattr(cls, attr, property(make_get()))
-
-    @staticmethod
-    def _internal_attr(attr):
-        return "_{}".format(attr)
+        # Reuse immutable sentinels instead of allocating per
+        # template_bindings() call.
+        cls._non_renderables = {
+            attr: NonRenderable(attr)
+            for attr in (*cls._context_attrs, *cls._computational_attrs)
+        }
 
     def __init__(self, **kwargs):
         assert CodeGenContext._was_initialized
+        self._init_attrs(self._context_attrs, kwargs)
 
-        for arg in kwargs.keys():
-            assert arg in self._context_attrs, "Unknown argument: {}".format(
-                arg
+    def _init_attrs(self, base_attrs, kwargs):
+        values = base_attrs.copy()
+        for attr, value in kwargs.items():
+            assert attr in values, "Unknown argument: {}".format(attr)
+            old_value = values[attr]
+            assert old_value is None or type(value) is type(old_value), (
+                "Type mismatch at argument: {}".format(attr)
             )
+            values[attr] = value
+        # Store attributes directly under their public names to avoid per-read
+        # property getter and getattr() calls; __setattr__/__delattr__ enforce
+        # immutability.
+        object.__setattr__(self, "__dict__", values)
 
-        for attr, default_value in self._context_attrs.items():
-            value = kwargs[attr] if attr in kwargs else default_value
-            assert default_value is None or type(value) is type(
-                default_value
-            ), "Type mismatch at argument: {}".format(attr)
-            setattr(self, self._internal_attr(attr), value)
+    def __setattr__(self, name, value):
+        raise AttributeError("CodeGenContext is immutable")
+
+    def __delattr__(self, name):
+        raise AttributeError("CodeGenContext is immutable")
 
     def make_copy(self, **kwargs):
         """
         Returns a copy of this context applying the updates given as the
         arguments.
         """
-        for arg in kwargs.keys():
-            assert arg in self._context_attrs, "Unknown argument: {}".format(
-                arg
-            )
-
-        new_object = copy.copy(self)
-
-        for attr, new_value in kwargs.items():
-            old_value = getattr(self, attr)
-            assert old_value is None or type(new_value) is type(old_value), (
-                "Type mismatch at argument: {}".format(attr)
-            )
-            setattr(new_object, self._internal_attr(attr), new_value)
-
+        # Copy __dict__ directly to avoid copy.copy()'s generic dispatch.
+        new_object = object.__new__(type(self))
+        new_object._init_attrs(self.__dict__, kwargs)
         return new_object
 
     def template_bindings(self):
@@ -211,17 +197,17 @@ class CodeGenContext(object):
         template variable raises a NameError).
         """
         bindings = {}
+        non_renderables = self._non_renderables
 
-        for attr in self._context_attrs.keys():
-            value = getattr(self, attr)
+        for attr, value in self.__dict__.items():
             if value is None:
-                value = NonRenderable(attr)
+                value = non_renderables[attr]
             bindings[attr] = value
 
         for attr in self._computational_attrs:
             value = getattr(self, attr)
             if value is None:
-                value = NonRenderable(attr)
+                value = non_renderables[attr]
             bindings[attr.strip("_")] = value
 
         return bindings
