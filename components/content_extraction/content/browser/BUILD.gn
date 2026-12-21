@@ -28,13 +28,21 @@ source_set("unit_tests") {
 
 source_set("browser_tests") {
   testonly = true
-  sources = [ "inner_text_browsertest.cc" ]
+  sources = [
+    "annotated_page_content_extraction_js_browsertest.cc",
+    "inner_text_browsertest.cc",
+  ]
   defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
 
   deps = [
     ":browser",
+    "//components/content_extraction/core/test:js_test_suite",
     "//content/shell:content_shell_lib",
     "//content/test:browsertest_support",
     "//content/test:test_support",
+    "//net:test_support",
+    "//ui/display",
+    "//url",
   ]
+  data_deps = [ "//components/content_extraction/core:annotated_page_content_extraction_test_js" ]
 }

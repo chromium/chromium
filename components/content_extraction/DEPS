@@ -1,0 +1,5 @@
+include_rules = [
+  "+components/content_extraction/core",
+  "-components/content_extraction/content",
+  "-components/content_extraction/ios",
+]

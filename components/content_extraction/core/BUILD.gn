@@ -36,3 +36,51 @@ ts_library("annotated_page_content_extraction_ts") {
     ":page_content_types_ts",
   ]
 }
+
+ts_library("annotated_page_content_extraction_test_entry_ts") {
+  testonly = true
+  visibility = [ ":annotated_page_content_extraction_test_js" ]
+  out_dir = "$target_gen_dir/tsc"
+  in_files = [ "resources/annotated_page_content_extraction_test_entry.ts" ]
+  path_mappings = [ "//components/content_extraction/core/resources/*|" +
+                    rebase_path("resources/*", target_gen_dir) ]
+  deps = [
+    ":annotated_page_content_extraction_ts",
+    ":page_content_constants_ts",
+  ]
+}
+
+_annotated_page_content_extraction_test_js_files = [
+  "$target_gen_dir/tsc/resources/annotated_page_content_extraction.js",
+  "$target_gen_dir/tsc/resources/annotated_page_content_extraction_test_entry.js",
+  "$target_gen_dir/tsc/resources/page_content_constants.js",
+  "$target_gen_dir/tsc/resources/page_content_types.js",
+]
+
+group("annotated_page_content_extraction_test_js") {
+  testonly = true
+  visibility = [
+    ":annotated_page_content_extraction_test_js_data",
+    "//components/content_extraction/content/browser:*",
+  ]
+  public_deps = [
+    ":annotated_page_content_extraction_test_entry_ts",
+    ":annotated_page_content_extraction_ts",
+    ":page_content_constants_ts",
+    ":page_content_types_ts",
+  ]
+  data = _annotated_page_content_extraction_test_js_files
+}
+
+if (is_ios) {
+  bundle_data("annotated_page_content_extraction_test_js_data") {
+    testonly = true
+    visibility = [
+      "//components:*",
+      "//components/content_extraction/ios:*",
+    ]
+    public_deps = [ ":annotated_page_content_extraction_test_js" ]
+    sources = _annotated_page_content_extraction_test_js_files
+    outputs = [ "{{bundle_resources_dir}}/gen/components/content_extraction/core/tsc/resources/{{source_file_part}}" ]
+  }
+}

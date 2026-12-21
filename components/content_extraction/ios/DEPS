@@ -1,0 +1,5 @@
+include_rules = [
+  "+ios/web/public/test",
+  "+net/base/apple",
+  "+net/test/embedded_test_server",
+]

@@ -9,6 +9,10 @@ include_rules = [
 ]
 
 specific_include_rules = {
+  "annotated_page_content_extraction_js_browsertest\\.cc": [
+    "+content/shell",
+    "+net/test/embedded_test_server",
+  ],
   "inner_text_browsertest\\.cc": [
     "+content/shell",
   ],

@@ -1,0 +1,25 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "annotated_page_content_extraction_js_unittest.mm" ]
+  deps = [
+    "//base",
+    "//base/test:test_support",
+    "//components/content_extraction/core:annotated_page_content_extraction_test_js_data",
+    "//components/content_extraction/core/test:js_test_suite",
+    "//components/test:optimization_guide_test_bundle_data",
+    "//ios/web/public/test:javascript_test",
+    "//ios/web/public/test:util",
+    "//net:test_support",
+    "//testing/gtest",
+    "//url",
+  ]
+  frameworks = [
+    "Foundation.framework",
+    "UIKit.framework",
+    "WebKit.framework",
+  ]
+}

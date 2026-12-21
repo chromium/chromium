@@ -1,0 +1,23 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+source_set("js_test_suite") {
+  testonly = true
+  visibility = [
+    "//components/content_extraction/content/browser:*",
+    "//components/content_extraction/ios:*",
+  ]
+  sources = [
+    "annotated_page_content_extraction_js_test_suite.cc",
+    "annotated_page_content_extraction_js_test_suite.h",
+  ]
+  public_deps = [ "//testing/gtest" ]
+  deps = [
+    "//base",
+    "//components/optimization_guide/proto:optimization_guide_proto",
+    "//net:test_support",
+    "//testing/gmock",
+    "//url",
+  ]
+}
