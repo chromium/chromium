@@ -1213,6 +1213,7 @@ if (_is_default_toolchain) {
       "//chrome/browser/language/android:junit",
       "//chrome/browser/lens:junit",
       "//chrome/browser/loading_modal/android:junit",
+      "//chrome/browser/locale:junit",
       "//chrome/browser/magic_stack/android:junit",
       "//chrome/browser/mandatory_reauth/android/internal:junit",
       "//chrome/browser/notifications:junit_tests",

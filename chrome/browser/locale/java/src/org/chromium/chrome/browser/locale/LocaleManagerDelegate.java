@@ -22,6 +22,8 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
+import org.chromium.chrome.browser.profiles.ProfileKeyedMap.ProfileSelection;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.search_engines.DefaultSearchEngineDialogCoordinator;
 import org.chromium.chrome.browser.search_engines.DefaultSearchEngineDialogHelper;
@@ -72,7 +74,9 @@ public class LocaleManagerDelegate {
     private @SearchEngineType int mIsSnackbarQueuedForDeviceSearchEngineType =
             SearchEngineType.SEARCH_ENGINE_UNKNOWN;
 
-    private @Nullable LocaleTemplateUrlLoader mLocaleTemplateUrlLoader;
+    private final ProfileKeyedMap<LocaleTemplateUrlLoader> mLocaleTemplateUrlLoaders =
+            new ProfileKeyedMap<>(
+                    ProfileSelection.REDIRECTED_TO_ORIGINAL, LocaleTemplateUrlLoader::destroy);
     private DefaultSearchEngineDialogHelper.Delegate mSearchEngineHelperDelegate;
 
     private final SnackbarController mSnackbarController =
@@ -135,54 +139,61 @@ public class LocaleManagerDelegate {
     }
 
     /** Adds local search engines for special locale. */
-    private void addSpecialSearchEngines() {
+    private void addSpecialSearchEngines(Profile profile) {
         if (!isSpecialLocaleEnabled()) return;
-        getLocaleTemplateUrlLoader().loadTemplateUrls();
+        getOrCreateLocaleTemplateUrlLoader(profile).loadTemplateUrls();
     }
 
     /** Removes local search engines for special locale. */
-    private void removeSpecialSearchEngines() {
+    private void removeSpecialSearchEngines(Profile profile) {
         if (isSpecialLocaleEnabled()) return;
-        getLocaleTemplateUrlLoader().removeTemplateUrls();
+        // Use the non-creating lookup so leaving the special locale (for example, in a fresh
+        // process where no local engines were added) does not allocate a native loader.
+        LocaleTemplateUrlLoader loader = mLocaleTemplateUrlLoaders.getForProfile(profile);
+        if (loader != null) loader.removeTemplateUrls();
     }
 
     /**
      * Overrides the default search engine to a different search engine we designate. This is a
      * no-op if the user has manually changed DSP settings.
      */
-    void overrideDefaultSearchEngine() {
+    private void overrideDefaultSearchEngine(Profile profile) {
         if (!isSearchEngineAutoSwitchEnabled() || !isSpecialLocaleEnabled()) return;
-        getLocaleTemplateUrlLoader().overrideDefaultSearchProvider();
+        getOrCreateLocaleTemplateUrlLoader(profile).overrideDefaultSearchProvider();
         showSnackbarForSpecialLocale(
                 ContextUtils.getApplicationContext().getString(R.string.using_sogou));
     }
 
     /**
-     * Reverts the temporary change made in {@link #overrideDefaultSearchEngine()}. This is a no-op
-     * if the user has manually changed DSP settings.
+     * Reverts the temporary change made in {@link #overrideDefaultSearchEngine(Profile)}. This is a
+     * no-op if the user has manually changed DSP settings.
      */
-    private void revertDefaultSearchEngineOverride() {
+    private void revertDefaultSearchEngineOverride(Profile profile) {
         if (!isSearchEngineAutoSwitchEnabled() || isSpecialLocaleEnabled()) return;
-        getLocaleTemplateUrlLoader().setGoogleAsDefaultSearch();
+        getOrCreateLocaleTemplateUrlLoader(profile).setGoogleAsDefaultSearch();
         showSnackbarForSpecialLocale(
                 ContextUtils.getApplicationContext().getString(R.string.using_google));
     }
 
     protected void maybeAutoSwitchSearchEngine() {
+        // TODO(crbug.com/598079648): Pass the caller's Profile instead of calling
+        // getLastUsedRegularProfile().
+        Profile profile = ProfileManager.getLastUsedRegularProfile();
+        if (profile.shutdownStarted()) return;
         var preferences = ChromeSharedPreferences.getInstance();
         boolean wasInSpecialLocale =
                 preferences.readBoolean(
                         ChromePreferenceKeys.LOCALE_MANAGER_WAS_IN_SPECIAL_LOCALE, false);
         boolean isInSpecialLocale = isSpecialLocaleEnabled();
         if (wasInSpecialLocale && !isInSpecialLocale) {
-            revertDefaultSearchEngineOverride();
-            removeSpecialSearchEngines();
+            revertDefaultSearchEngineOverride(profile);
+            removeSpecialSearchEngines(profile);
         } else if (isInSpecialLocale && !wasInSpecialLocale) {
-            addSpecialSearchEngines();
-            overrideDefaultSearchEngine();
+            addSpecialSearchEngines(profile);
+            overrideDefaultSearchEngine(profile);
         } else if (isInSpecialLocale) {
             // As long as the user is in the special locale, special engines should be in the list.
-            addSpecialSearchEngines();
+            addSpecialSearchEngines(profile);
         }
         preferences.writeBoolean(
                 ChromePreferenceKeys.LOCALE_MANAGER_WAS_IN_SPECIAL_LOCALE, isInSpecialLocale);
@@ -273,12 +284,17 @@ public class LocaleManagerDelegate {
 
     /**
      * Called when search engine to use is selected on SogouPromoDialog.
+     *
      * @param useSogou {@code true} if Sogou engine is chosen.
      */
     private void onSelectSearchEngine(boolean useSogou) {
         setSearchEngineAutoSwitch(useSogou);
-        addSpecialSearchEngines();
-        if (useSogou) overrideDefaultSearchEngine();
+        // TODO(crbug.com/598079648): Pass the caller's Profile instead of calling
+        // getLastUsedRegularProfile().
+        Profile profile = ProfileManager.getLastUsedRegularProfile();
+        if (profile.shutdownStarted()) return;
+        addSpecialSearchEngines(profile);
+        if (useSogou) overrideDefaultSearchEngine(profile);
     }
 
     /**
@@ -407,20 +423,19 @@ public class LocaleManagerDelegate {
     }
 
     /**
-     *       To be called when the search engine promo dialog is dismissed without the user
-     * confirming a valid search engine selection.
+     * To be called when the search engine promo dialog is dismissed without the user confirming a
+     * valid search engine selection.
      */
     protected void onUserLeavePromoDialogWithNoConfirmedChoice(@SearchEnginePromoType int type) {}
 
-    private LocaleTemplateUrlLoader getLocaleTemplateUrlLoader() {
-        if (mLocaleTemplateUrlLoader == null) {
-            // TODO(crbug.com/344633755): Pass Profile instead of calling
-            // getLastUsedRegularProfile().
-            mLocaleTemplateUrlLoader =
-                    new LocaleTemplateUrlLoader(
-                            getSpecialLocaleId(), ProfileManager.getLastUsedRegularProfile());
-        }
-        return mLocaleTemplateUrlLoader;
+    private LocaleTemplateUrlLoader getOrCreateLocaleTemplateUrlLoader(Profile profile) {
+        return mLocaleTemplateUrlLoaders.getForProfile(
+                profile, this::createLocaleTemplateUrlLoader);
+    }
+
+    @VisibleForTesting
+    LocaleTemplateUrlLoader createLocaleTemplateUrlLoader(Profile profile) {
+        return new LocaleTemplateUrlLoader(getSpecialLocaleId(), profile);
     }
 
     /**
