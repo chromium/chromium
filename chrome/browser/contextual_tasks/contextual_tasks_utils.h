@@ -289,15 +289,25 @@ int GetContextualTasksEphemeralButtonContextMenuCloseTextId();
 // Returns whether dark mode should be used for `web_contents` showing `url`,
 // checking in order of priority:
 // 1. The 'cs' parameter of `url`, if present.
-// 2. ShouldUseDarkModeForProfile() for the profile of `web_contents`.
-// 3. On Android, which has no ThemeService, the color mode of `web_contents`.
+// 2. ShouldUseDarkModeForWebContents(`web_contents`).
 // `web_contents` must not be null.
 bool ShouldUseDarkMode(content::WebContents* web_contents, const GURL& url);
 
+// Returns whether dark mode should be used for `web_contents` without
+// inspecting a URL's 'cs' parameter:
+// - On Android, Incognito-branded profiles return true; otherwise the color
+//   mode of `web_contents` when attached to a window, or its host
+//   BrowserWindowInterface's WindowAndroid when unattached (matching the source
+//   bound at creation), falling back to ShouldUseDarkModeForProfile() when no
+//   window is available.
+// - On desktop, delegates to ShouldUseDarkModeForProfile() for the profile of
+//   `web_contents`.
+// `web_contents` must not be null.
+bool ShouldUseDarkModeForWebContents(content::WebContents* web_contents);
+
 // Returns whether dark mode should be used for the given profile. Returns true
-// if ThemeService uses dark colors or if the profile is off-the-record
-// (Incognito). On Android, which has no ThemeService, returns true only for
-// off-the-record profiles.
+// if the profile is Incognito-branded (including Incognito CCTs on Android) or
+// if ThemeService (including ThemeServiceAndroid on Android) uses dark colors.
 bool ShouldUseDarkModeForProfile(Profile* profile);
 
 // Returns the ClientToAimMessage containing the HandshakePing

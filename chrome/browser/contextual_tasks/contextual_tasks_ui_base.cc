@@ -47,6 +47,7 @@
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/webui/sanitized_image/sanitized_image_source.h"
+#include "chrome/browser/ui/webui/theme_source.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/channel_info.h"
 #include "chrome/common/pref_names.h"
@@ -116,7 +117,6 @@
 #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/views/permissions/chip/permission_chip_view.h"
-#include "chrome/browser/ui/webui/theme_source.h"
 #include "chrome/browser/ui/webui/webui_toolbar/webui_toolbar_layout_css_helper.h"
 #include "chrome/grit/webui_toolbar_shared_resources.h"
 #include "chrome/grit/webui_toolbar_shared_resources_map.h"
@@ -666,8 +666,8 @@ content::WebUIDataSource* ContextualTasksUIBase::RegisterWebUIDataSource(
 
   content::URLDataSource::Add(profile,
                               std::make_unique<SanitizedImageSource>(profile));
-#if !BUILDFLAG(IS_ANDROID)
   content::URLDataSource::Add(profile, std::make_unique<ThemeSource>(profile));
+#if !BUILDFLAG(IS_ANDROID)
   source->AddResourcePaths(kWebuiToolbarSharedResources);
 #endif
   source->SetRequestFilter(
@@ -780,6 +780,10 @@ base::DictValue ContextualTasksUIBase::GetContextualTasksLoadTimeData(
       aim_eligibility_service && aim_eligibility_service->IsAimEligible();
   dict.Set("isAimEligible", is_aim_eligible);
 
+  // Profile-scoped default: GetContextualTasksLoadTimeData() has no WebContents
+  // (and WebUIDataSource is shared per profile). Callers with a WebContents
+  // override "darkMode" using ShouldUseDarkMode(), and toolbar_app uses
+  // //theme/colors.css with ColorChangeUpdater for live per-window colors.
   dict.Set("darkMode", contextual_tasks::ShouldUseDarkModeForProfile(profile));
   dict.Set("isAiPage", false);
   signin::IdentityManager* identity_manager =

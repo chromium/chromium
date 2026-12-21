@@ -63,6 +63,8 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
+#include "chrome/browser/themes/theme_service.h"
+#include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
@@ -74,8 +76,6 @@
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/contextual_tasks/contextual_tasks_onboarding_tooltip_controller.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_web_view.h"
-#include "chrome/browser/themes/theme_service.h"
-#include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/page_info/page_info_bubble_specification.h"
 #include "chrome/browser/ui/views/page_info/page_info_bubble_view.h"
@@ -87,7 +87,6 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_extensions_container.h"
 #endif
 #include "ui/base/interaction/element_tracker.h"
-#include "ui/native_theme/native_theme.h"
 #include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/widget/widget.h"
@@ -137,6 +136,7 @@
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/geometry/size.h"
+#include "ui/native_theme/native_theme.h"
 #include "url/gurl.h"
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -149,7 +149,10 @@
 #include "chrome/browser/ui/lens/lens_search_controller.h"
 #include "ui/actions/actions.h"
 #else
+#include "chrome/browser/android/chrome_window_color_provider_delegate.h"
 #include "chrome/browser/contextual_tasks/android/contextual_tasks_bridge.h"
+#include "ui/android/window_android.h"
+#include "ui/base/base_window.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
@@ -200,6 +203,39 @@ std::string GetContextualTasksArmShortName() {
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
+void RefreshWebContentsUrlForDarkMode(content::WebContents* wc,
+                                      bool only_if_cs_changed = false) {
+  GURL url = wc->GetVisibleURL();
+  if (url.is_empty()) {
+    url = wc->GetLastCommittedURL();
+  }
+  if (only_if_cs_changed) {
+    auto* ui_service = contextual_tasks::ContextualTasksUiServiceFactory::
+        GetForBrowserContextIfExists(wc->GetBrowserContext());
+    if (!ui_service || (!ui_service->IsValidSearchResultsPage(url) &&
+                        !ui_service->IsAiUrl(url))) {
+      return;
+    }
+  }
+  const GURL updated_url = contextual_tasks::ContextualTasksUiService::
+      AddRequiredSidePanelUrlChanges(url, wc);
+  if (updated_url == url) {
+    return;
+  }
+  if (only_if_cs_changed) {
+    std::string old_cs;
+    std::string new_cs;
+    const bool has_old_cs = net::GetValueForKeyInQuery(url, "cs", &old_cs);
+    const bool has_new_cs =
+        net::GetValueForKeyInQuery(updated_url, "cs", &new_cs);
+    if (has_old_cs == has_new_cs && old_cs == new_cs) {
+      return;
+    }
+  }
+  wc->GetController().LoadURL(updated_url, content::Referrer(),
+                              ui::PAGE_TRANSITION_RELOAD, std::string());
+}
+
 std::unique_ptr<content::WebContents> CreateWebContents(
     BrowserWindowInterface* browser_window) {
   content::WebContents::CreateParams create_params(
@@ -216,6 +252,22 @@ std::unique_ptr<content::WebContents> CreateWebContents(
   if (contextual_tasks::IsContextualTasksSidePanelRearchitectureEnabled()) {
     contextual_tasks::ContextualTasksWebView::ConfigureWebContentsBackground(
         web_contents.get(), browser_window->GetProfile());
+  }
+#else
+  // At creation the ViewAndroid has no parent window yet, so
+  // InitWebContentsColorProviderSource() is a no-op for regular profiles until
+  // ThinWebView attaches it. Bind to the host window immediately when
+  // available, falling back to InitWebContentsColorProviderSource() otherwise
+  // (which binds Incognito-branded / enterprise-isolated singletons without a
+  // redundant Default -> nullptr -> Default notification bounce).
+  ui::BaseWindow* base_window = browser_window->GetWindow();
+  if (ui::WindowAndroid* native_window =
+          base_window ? base_window->GetNativeWindow() : nullptr) {
+    ChromeWindowColorProviderDelegate::UpdateWebContentsColorProviderSource(
+        web_contents.get(), native_window);
+  } else {
+    ChromeWindowColorProviderDelegate::InitWebContentsColorProviderSource(
+        web_contents.get());
   }
 #endif
 
@@ -437,6 +489,27 @@ class ContextualTasksSidePanelCoordinator::SidePanelWebContentsObserver
     RecordContextualTasksNavigationMetrics(navigation_handle, is_zero_state);
   }
 
+#if BUILDFLAG(IS_ANDROID)
+  void OnColorProviderChanged() override {
+    // On Android, an attached WebContents's color mode comes from its window
+    // delegate (pinned on attach) rather than immediately following
+    // NativeTheme. When the window attaches or updates its color provider after
+    // a theme/OS toggle, re-sync the URL's `cs=` parameter here even if the
+    // coordinator's profile-level `is_dark_mode_` already flipped earlier.
+    // Guard on a valid Search/AI URL and an actual `cs` change because
+    // OnColorProviderChanged() also fires on ThinWebView re-attach and
+    // non-dark-mode color updates, while AddRequiredSidePanelUrlChanges() also
+    // inserts missing viewport params (`biw`/`bih`) without checking URL type.
+    if (!IsContextualTasksSidePanelRearchitectureEnabled() || !web_contents() ||
+        web_contents()->IsBeingDestroyed() ||
+        !web_contents()->GetTopLevelNativeWindow()) {
+      return;
+    }
+    RefreshWebContentsUrlForDarkMode(web_contents(),
+                                     /*only_if_cs_changed=*/true);
+  }
+#endif
+
  private:
   PaintCallback on_fcp_callback_;
   base::RepeatingClosure on_navigation_callback_;
@@ -523,7 +596,6 @@ ContextualTasksSidePanelCoordinator::ContextualTasksSidePanelCoordinator(
     }
   }
 
-#if !BUILDFLAG(IS_ANDROID)
   if (Profile* profile = browser_window_->GetProfile()) {
     is_dark_mode_ = contextual_tasks::ShouldUseDarkModeForProfile(profile);
     if (ThemeService* theme_service =
@@ -535,7 +607,6 @@ ContextualTasksSidePanelCoordinator::ContextualTasksSidePanelCoordinator(
           ui::NativeTheme::GetInstanceForNativeUi()) {
     native_theme_observation_.Observe(native_theme);
   }
-#endif
 
   if (eligibility_manager) {
     eligibility_change_subscription_ =
@@ -547,10 +618,8 @@ ContextualTasksSidePanelCoordinator::ContextualTasksSidePanelCoordinator(
 }
 
 ContextualTasksSidePanelCoordinator::~ContextualTasksSidePanelCoordinator() {
-#if !BUILDFLAG(IS_ANDROID)
   theme_service_observation_.Reset();
   native_theme_observation_.Reset();
-#endif
   for (auto& observer : observers_) {
     observer.OnControllerDestroyed();
   }
@@ -2022,7 +2091,6 @@ void ContextualTasksSidePanelCoordinator::OnTabRemoved(
   tabs_with_closed_panel_.erase(tab->GetHandle());
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 void ContextualTasksSidePanelCoordinator::OnThemeChanged() {
   MaybeRefreshWebContentsForDarkModeChange();
 }
@@ -2031,7 +2099,6 @@ void ContextualTasksSidePanelCoordinator::OnNativeThemeUpdated(
     ui::NativeTheme* observed_theme) {
   MaybeRefreshWebContentsForDarkModeChange();
 }
-#endif
 
 void ContextualTasksSidePanelCoordinator::OnAccountsInCookieUpdated(
     const signin::AccountsInCookieJarInfo& accounts_in_cookie_jar_info,
@@ -4020,7 +4087,6 @@ void ContextualTasksSidePanelCoordinator::OnLogoPointerDown() {
 #endif
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 void ContextualTasksSidePanelCoordinator::
     MaybeRefreshWebContentsForDarkModeChange() {
   if (!IsContextualTasksSidePanelRearchitectureEnabled()) {
@@ -4048,23 +4114,15 @@ void ContextualTasksSidePanelCoordinator::
     if (!wc) {
       continue;
     }
-    GURL url = wc->GetVisibleURL();
-    if (url.is_empty()) {
-      url = wc->GetLastCommittedURL();
-    }
-    const GURL updated_url =
-        ContextualTasksUiService::AddRequiredSidePanelUrlChanges(url, wc);
-    if (updated_url != url) {
-      wc->GetController().LoadURL(updated_url, content::Referrer(),
-                                  ui::PAGE_TRANSITION_RELOAD, std::string());
-    }
+    RefreshWebContentsUrlForDarkMode(wc);
+#if !BUILDFLAG(IS_ANDROID)
     if (weak_wc) {
       ContextualTasksWebView::ConfigureWebContentsBackground(weak_wc.get(),
                                                              profile);
     }
+#endif
   }
 }
-#endif
 
 std::string_view GetEntryPointMetricVariant(
     omnibox::ChromeAimEntryPoint entry_point,

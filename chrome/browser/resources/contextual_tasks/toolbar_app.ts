@@ -4,10 +4,7 @@
 
 import './top_toolbar.js';
 
-// clang-format off
-// <if expr="not is_android">
 import {ColorChangeUpdater} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
-// </if>
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {CSSResultGroup} from 'chrome://resources/lit/v3_0/lit.rollup.js';
@@ -17,7 +14,6 @@ import {ToolbarBrowserProxyImpl} from './contextual_tasks_toolbar_browser_proxy.
 import {getCss} from './toolbar_app.css.js';
 import {getHtml} from './toolbar_app.html.js';
 import {recordAction} from './utils.js';
-// clang-format on
 
 export class ContextualTasksToolbarAppElement extends CrLitElement {
   static get is() {
@@ -83,9 +79,7 @@ export class ContextualTasksToolbarAppElement extends CrLitElement {
       this.addEventListener('contextmenu', this.onContextMenu_);
     }
 
-    // <if expr="not is_android">
     ColorChangeUpdater.forDocument().start();
-    // </if>
 
     const toolbarCallbackRouter = this.toolbarBrowserProxy_.callbackRouter;
     this.toolbarListenerIds_ = [

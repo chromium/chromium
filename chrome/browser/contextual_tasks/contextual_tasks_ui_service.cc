@@ -1805,10 +1805,6 @@ bool ContextualTasksUiService::ShouldAddRequiredSidePanelUrlChanges(
   auto expected_params =
       GetCommonSearchParamsMapForContextualTasks(source_contents);
 
-  // TODO(crbug.com/536100150): Sync `cs` on Android once
-  // `GetCommonSearchParamsMapForContextualTasks()` supports dark mode there.
-  constexpr bool kSyncDarkModeParam = !BUILDFLAG(IS_ANDROID);
-
   // Check if any expected parameter is missing, or if `cs` (dark mode) or
   // `gsc` (side panel) is out of sync.
   for (const auto& [key, value] : expected_params) {
@@ -1822,8 +1818,7 @@ bool ContextualTasksUiService::ShouldAddRequiredSidePanelUrlChanges(
           << "ShouldAddRequiredSidePanelUrlChanges: missing param " << key;
       return true;  // Missing parameter -> needs handling.
     }
-    if ((key == lens::kChromeSidePanelParameterKey ||
-         (kSyncDarkModeParam && key == "cs")) &&
+    if ((key == lens::kChromeSidePanelParameterKey || key == "cs") &&
         current_val != value) {
       OMNIBOX_LOG("nav_trace")
           << "ShouldAddRequiredSidePanelUrlChanges: " << key
@@ -1884,16 +1879,11 @@ GURL ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
   auto common_params =
       GetCommonSearchParamsMapForContextualTasks(source_contents);
 
-  // TODO(crbug.com/536100150): Sync `cs` on Android once
-  // `GetCommonSearchParamsMapForContextualTasks()` supports dark mode there.
-  constexpr bool kSyncDarkModeParam = !BUILDFLAG(IS_ANDROID);
-
   GURL new_url = url;
   for (const auto& [key, value] : common_params) {
     std::string current_val;
-    // Skip existing keys except `gsc` and (on desktop) `cs`.
-    if (key != lens::kChromeSidePanelParameterKey &&
-        (!kSyncDarkModeParam || key != "cs") &&
+    // Skip existing keys except `gsc` and `cs`.
+    if (key != lens::kChromeSidePanelParameterKey && key != "cs" &&
         net::GetValueForKeyInQuery(new_url, key, &current_val)) {
       continue;
     }
@@ -2376,11 +2366,10 @@ ContextualTasksUiService::GetCommonSearchParamsMapForContextualTasks(
     return {};
   }
 
-  // TODO(crbug.com/536100150): On Desktop Android, this is only true for
-  // incognito; regular profiles don't follow the app's light/dark setting yet.
-  Profile* profile =
-      Profile::FromBrowserContext(source_contents->GetBrowserContext());
-  bool is_dark_mode = ShouldUseDarkModeForProfile(profile);
+  // Use `ShouldUseDarkModeForWebContents()` so Android respects per-window
+  // `WebContents::GetColorMode()` overrides (and Incognito-branded profiles),
+  // matching the rest of the side panel dark mode logic.
+  bool is_dark_mode = ShouldUseDarkModeForWebContents(source_contents);
 
   bool is_side_panel =
       tabs::TabInterface::MaybeGetFromContents(source_contents) == nullptr;

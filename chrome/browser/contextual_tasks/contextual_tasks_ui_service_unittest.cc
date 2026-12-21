@@ -85,6 +85,8 @@
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/device_info.h"
 #include "ui/android/view_android.h"
+#include "ui/native_theme/mock_os_settings_provider.h"
+#include "ui/native_theme/native_theme.h"
 #else
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_thread_observer.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_service_factory.h"
@@ -6744,11 +6746,24 @@ TEST_F(ContextualTasksUiServiceTest,
   EXPECT_EQ(closed_panel_contents->GetController().GetPendingEntry(), nullptr);
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ContextualTasksUiServiceTest, SidePanelUrlChangesSyncStaleCsParam) {
+#if BUILDFLAG(IS_ANDROID)
+  ui::MockOsSettingsProvider os_settings_provider;
+  auto set_dark_mode = [&](bool dark) {
+    os_settings_provider.SetPreferredColorScheme(
+        dark ? ui::NativeTheme::PreferredColorScheme::kDark
+             : ui::NativeTheme::PreferredColorScheme::kLight);
+  };
+#else
   ThemeService* theme_service =
       ThemeServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(theme_service, nullptr);
+  auto set_dark_mode = [&](bool dark) {
+    theme_service->SetBrowserColorScheme(
+        dark ? ThemeService::BrowserColorScheme::kDark
+             : ThemeService::BrowserColorScheme::kLight);
+  };
+#endif
   std::unique_ptr<content::WebContents> panel_contents =
       content::WebContentsTester::CreateTestWebContents(
           profile_.get(), content::SiteInstance::Create(profile_.get()));
@@ -6756,8 +6771,7 @@ TEST_F(ContextualTasksUiServiceTest, SidePanelUrlChangesSyncStaleCsParam) {
   ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
       .WillByDefault(Return(true));
 
-  theme_service->SetBrowserColorScheme(
-      ThemeService::BrowserColorScheme::kLight);
+  set_dark_mode(false);
   const GURL stale_light_url = service_for_nav_->AddRequiredSidePanelUrlChanges(
       GURL("https://www.google.com/search?udm=50&q=test"),
       panel_contents.get());
@@ -6768,7 +6782,7 @@ TEST_F(ContextualTasksUiServiceTest, SidePanelUrlChangesSyncStaleCsParam) {
       CreateOpenUrlParams(stale_light_url, /*is_renderer_initiated=*/true),
       panel_contents.get()));
 
-  theme_service->SetBrowserColorScheme(ThemeService::BrowserColorScheme::kDark);
+  set_dark_mode(true);
   EXPECT_TRUE(service_for_nav_->ShouldAddRequiredSidePanelUrlChanges(
       CreateOpenUrlParams(stale_light_url, /*is_renderer_initiated=*/true),
       panel_contents.get()));
@@ -6780,8 +6794,7 @@ TEST_F(ContextualTasksUiServiceTest, SidePanelUrlChangesSyncStaleCsParam) {
       CreateOpenUrlParams(updated_dark, /*is_renderer_initiated=*/true),
       panel_contents.get()));
 
-  theme_service->SetBrowserColorScheme(
-      ThemeService::BrowserColorScheme::kLight);
+  set_dark_mode(false);
   EXPECT_TRUE(service_for_nav_->ShouldAddRequiredSidePanelUrlChanges(
       CreateOpenUrlParams(updated_dark, /*is_renderer_initiated=*/true),
       panel_contents.get()));
@@ -6799,7 +6812,6 @@ TEST_F(ContextualTasksUiServiceTest, SidePanelUrlChangesSyncStaleCsParam) {
   EXPECT_EQ(captcha_url, service_for_nav_->AddRequiredSidePanelUrlChanges(
                              captcha_url, panel_contents.get()));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Incognito always uses dark mode, on all platforms.
 TEST_F(ContextualTasksUiServiceTest,

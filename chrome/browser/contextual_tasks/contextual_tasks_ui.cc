@@ -690,6 +690,9 @@ base::DictValue ContextualTasksUI::GetContextualTasksLoadTimeData(
       contextual_search::ContextualSearchMetricsRecorder::
           ContextualSearchSourceToString(
               contextual_search::ContextualSearchSource::kContextualTasks));
+  // Profile-scoped default: GetContextualTasksLoadTimeData() has no WebContents
+  // (and WebUIDataSource is shared per profile). ContextualTasksUI overrides
+  // "darkMode" with ShouldUseDarkMode(web_contents, url) when constructed.
   dict.Set("darkMode", contextual_tasks::ShouldUseDarkModeForProfile(profile));
   dict.Set("protectedErrorPageTopLine",
            l10n_util::GetStringUTF16(

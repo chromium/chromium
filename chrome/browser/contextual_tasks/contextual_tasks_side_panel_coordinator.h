@@ -21,6 +21,7 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_host.h"
 #include "chrome/browser/tab_list/tab_list_interface_observer.h"
+#include "chrome/browser/themes/theme_service_observer.h"
 #include "components/sessions/core/session_id.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/tabs/public/tab_interface.h"
@@ -31,20 +32,17 @@
 #include "services/network/public/mojom/cookie_manager.mojom.h"
 #include "third_party/omnibox_proto/chrome_aim_entry_point.pb.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
+#include "ui/native_theme/native_theme_observer.h"
 #include "url/gurl.h"
 
 #if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/themes/theme_service_observer.h"
 #include "chrome/browser/ui/views/bubble/webui_bubble_reopen_suppressor.h"
-#include "ui/native_theme/native_theme_observer.h"
 #include "ui/views/bubble/bubble_anchor.h"
 #endif
 
 class BrowserWindowInterface;
 class PrefService;
-#if !BUILDFLAG(IS_ANDROID)
 class ThemeService;
-#endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE) && !BUILDFLAG(IS_ANDROID)
 namespace contextual_tasks {
@@ -97,13 +95,9 @@ class ContextualTasksSidePanelCoordinator
       public TabListInterfaceObserver,
       public signin::IdentityManager::Observer,
       public network::mojom::CookieChangeListener,
-      content::WebContentsObserver
-#if !BUILDFLAG(IS_ANDROID)
-    ,
+      content::WebContentsObserver,
       public ThemeServiceObserver,
-      public ui::NativeThemeObserver
-#endif
-{
+      public ui::NativeThemeObserver {
  public:
   using PaintCallback = base::OnceCallback<void(content::WebContents*)>;
 
@@ -309,13 +303,11 @@ class ContextualTasksSidePanelCoordinator
   // network::mojom::CookieChangeListener:
   void OnCookieChange(const net::CookieChangeInfo& change) override;
 
-#if !BUILDFLAG(IS_ANDROID)
   // ThemeServiceObserver:
   void OnThemeChanged() override;
 
   // ui::NativeThemeObserver:
   void OnNativeThemeUpdated(ui::NativeTheme* observed_theme) override;
-#endif
 
   // Get the WebContentsCacheItem for web_contents, return nullptr if not found.
   ContextualTasksSidePanelCoordinator::WebContentsCacheItem*
@@ -647,7 +639,6 @@ class ContextualTasksSidePanelCoordinator
   mojo::Receiver<network::mojom::CookieChangeListener>
       otr_cookie_listener_receiver_{this};
 
-#if !BUILDFLAG(IS_ANDROID)
   // Refreshes cached side panel `WebContents` when the profile's effective dark
   // mode changes so embedded pages stay in sync with the shared toolbar.
   void MaybeRefreshWebContentsForDarkModeChange();
@@ -657,6 +648,8 @@ class ContextualTasksSidePanelCoordinator
       theme_service_observation_{this};
   base::ScopedObservation<ui::NativeTheme, ui::NativeThemeObserver>
       native_theme_observation_{this};
+
+#if !BUILDFLAG(IS_ANDROID)
   std::unique_ptr<ContextualTasksOnboardingTooltipController>
       onboarding_controller_;
 #endif

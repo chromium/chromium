@@ -37,6 +37,8 @@
 #include "chrome/browser/search/search.h"
 #include "chrome/browser/tab_list/constants.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
+#include "chrome/browser/themes/theme_service.h"
+#include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
@@ -56,8 +58,6 @@
 #include "build/branding_buildflags.h"
 #include "chrome/browser/contextual_tasks/active_task_context_provider.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_web_contents_user_data.h"
-#include "chrome/browser/themes/theme_service.h"
-#include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/contextual_search/tab_contextualization_controller.h"
@@ -103,10 +103,11 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/contextual_tasks/android/contextual_tasks_panel_host_desktop_android.h"
+#include "chrome/browser/ui/webui/webui_embedding_context.h"
+#include "ui/android/window_android.h"
+#include "ui/base/base_window.h"
 #else
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_host_desktop.h"
-#include "chrome/browser/themes/theme_service.h"
-#include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
@@ -1151,17 +1152,42 @@ bool ShouldUseDarkMode(content::WebContents* web_contents, const GURL& url) {
   if (std::optional<bool> url_dark_mode = GetDarkModeFromUrl(url)) {
     return *url_dark_mode;
   }
-  // 2. Use dark mode if it's incognito or the Desktop theme is dark.
-  if (ShouldUseDarkModeForProfile(
-          Profile::FromBrowserContext(web_contents->GetBrowserContext()))) {
+  return ShouldUseDarkModeForWebContents(web_contents);
+}
+
+bool ShouldUseDarkModeForWebContents(content::WebContents* web_contents) {
+  CHECK(web_contents);
+  Profile* profile =
+      Profile::FromBrowserContext(web_contents->GetBrowserContext());
+#if BUILDFLAG(IS_ANDROID)
+  // Always use dark mode in Incognito-branded profiles (including Incognito
+  // CCTs), even if `web_contents` has not yet bound its color provider source.
+  if (profile && profile->IsIncognitoBranded()) {
     return true;
   }
-#if BUILDFLAG(IS_ANDROID)
-  // 3. TODO(crbug.com/536100150): Android has no ThemeService, so fall back to
-  // the WebContents color mode, which follows the app's light/dark setting.
-  return web_contents->GetColorMode() == ui::ColorProviderKey::ColorMode::kDark;
+  // When attached to a window on Android, prefer the WebContents color mode
+  // so per-window light/dark overrides take precedence. Before ThinWebView
+  // attaches `web_contents`, CreateWebContents() already binds it to its host
+  // BrowserWindowInterface's WindowAndroid (so attaching that same window
+  // later will not re-fire OnColorProviderChanged()); check that host window's
+  // color mode here so initial loads match it. For windowless WebContents,
+  // fall back to the profile's ThemeServiceAndroid setting.
+  if (web_contents->GetTopLevelNativeWindow()) {
+    return web_contents->GetColorMode() ==
+           ui::ColorProviderKey::ColorMode::kDark;
+  }
+  if (auto* browser_window = webui::GetBrowserWindowInterface(web_contents)) {
+    if (ui::BaseWindow* base_window = browser_window->GetWindow()) {
+      if (ui::WindowAndroid* native_window = base_window->GetNativeWindow()) {
+        return native_window->GetColorMode() ==
+               ui::ColorProviderKey::ColorMode::kDark;
+      }
+    }
+  }
+  return ShouldUseDarkModeForProfile(profile);
 #else
-  return false;
+  // Use dark mode if it's incognito or the Desktop theme is dark.
+  return ShouldUseDarkModeForProfile(profile);
 #endif
 }
 
@@ -1171,18 +1197,16 @@ bool ShouldUseDarkModeForProfile(Profile* profile) {
     return false;
   }
 
-  // Always use dark mode in incognito.
-  if (profile->IsIncognitoProfile()) {
+  // Always use dark mode in Incognito-branded profiles (including Incognito
+  // CCTs on Android), matching ChromeWindowColorProviderDelegate.
+  if (profile->IsIncognitoBranded()) {
     return true;
   }
 
-#if !BUILDFLAG(IS_ANDROID)
-  // In all other cases, respect the theme service dark mode preferences.
+  // In all other cases, respect the theme service dark mode preferences
+  // (including ThemeServiceAndroid on Android).
   ThemeService* theme_service = ThemeServiceFactory::GetForProfile(profile);
   return theme_service && theme_service->BrowserUsesDarkColors();
-#else
-  return false;
-#endif
 }
 
 bool IsInLockedChromeOsFullscreen(const BrowserWindowInterface* browser) {
