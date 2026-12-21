@@ -343,6 +343,7 @@
 <translation id="1343920184519992513">ካቆሙበት ይቀጥሉ እና አንድ የተወሰነ የገጾች ስብስብን ክፈት</translation>
 <translation id="1344216785734288669">Apple የይለፍ ቃላት</translation>
 <translation id="1346748346194534595">ቀኝ</translation>
+<translation id="1348450173527248695">Gemini በChrome ውስጥ እንደገና ለመጠቀም እዚህ ጠቅ ያድርጉ</translation>
 <translation id="1352834119074414157">ይህ ጥቅል የተጠለፈ ወይም የተጋለጠ ሊሆን ይችላል። እባክዎ ይህን መስኮት ይዝጉት እና እንደገና ለማውረድ ይምክሩ</translation>
 <translation id="1354045473509304750"><ph name="HOST" /> የእርስዎን ካሜራ እንዲጠቀም እና እንዲያንቀሳቅስ መፍቀዱን ይቀጥሉ</translation>
 <translation id="1354148503392558902">የይለፍ ቃልን በመለወጥ ላይ...</translation>
@@ -493,6 +494,7 @@
 <translation id="1524903662136734524">ከDrive ላይ ያክሉ</translation>
 <translation id="1526274304859009691">ከ<ph name="DEVICE" /> ቅጥያዎችዎን እና ሌሎችንም ለማግኘት በመለያ ይግቡ</translation>
 <translation id="1526560967942511387">ርዕስ አልባ ሰነድ</translation>
+<translation id="1526836247730291539">ምግብር በ<ph name="ROWS" /> ወደ <ph name="COLUMNS" /> መጠን ተቀይሯል</translation>
 <translation id="1529769834253316556">የመስመር ቁመት</translation>
 <translation id="1530376661400379364">Chrome እነዚህን ቅንብሮች ዳግም አስጀምሯል</translation>
 <translation id="1530466164747090379"><ph name="FILE_NAME" /> ልዩ ጥንቃቄ የሚያስፈልገው ወይም አደገኛ ውሂብ አለው።</translation>
@@ -741,6 +743,7 @@
 <translation id="1796460466266263589">Geminiን መጠቀም ለመቀጠል፣ እርስዎ መሆንዎን ያረጋግጡ</translation>
 <translation id="1796588414813960292">ድምፅ የሚያስፈልጋቸው ባህሪዎች አይሰሩም</translation>
 <translation id="1798726622311813209">ክሬዲት እና ዴቢት ካርዶች</translation>
+<translation id="1799030480311994998">ባህሪያት</translation>
 <translation id="1802687198411089702">ይህ ገፅ ምላሽ እየሰጠ አይደለም። እሱን መጠበቅ ወይም ትተው መውጣት ይችላል።</translation>
 <translation id="1803287124763873748">በስልክ ላይ ይገባሉ?</translation>
 <translation id="1803357771926359311">የእርስዎ የውይይት ታሪክ ወይም ቅንብሮች ተጽዕኖ ሊደርስባቸው ይችላል።</translation>
@@ -897,6 +900,7 @@
 <translation id="1949980990364952348">የመተግበሪያ ስም</translation>
 <translation id="1950875465199125152">የትር ድርድሩ ላይ የቀኝ ጠቅታ በማድረግ እና «ትሮችን በአቀባዊ አሳይ» የሚለውን በመምረጥ ትሮችዎን ወደ ጎን መልሰው ማንቀሳቀስ ይችላሉ</translation>
 <translation id="1951823516285577843">አማራጭ ፈልግ</translation>
+<translation id="1953584308438464864">ክፍት መስኮቶች</translation>
 <translation id="1953626242273481999">በርቀት ስህተትን ማረም ይፈቀድ?</translation>
 <translation id="1953796913175502363">የስራ መገለጫዎን ያዋቅሩ</translation>
 <translation id="1954597385941141174">ጣቢያዎች ከዩኤስቢ መሣሪያዎች ጋር ለመገናኘት መጠየቅ ይችላሉ</translation>
@@ -1299,6 +1303,7 @@
 <translation id="2413009156320833859">አሳሽዎን ከ<ph name="BEGIN_LINK1" />Chrome የድር መደብር<ph name="END_LINK1" /> በሚገኙ ቅጥያዎች የበለጠ ያብጁ</translation>
 <translation id="2414159296888870200">ለ<ph name="MODULE_TITLE" /> ማሰስን ከቆመበት ይቀጥሉ</translation>
 <translation id="2414886740292270097">ጨለማ</translation>
+<translation id="2419717966364610028">የካርድ መጠን</translation>
 <translation id="2423226060967554289">የዕልባት አሞሌን አሳይ</translation>
 <translation id="2423506062824112361">ባልታወቀ ምክንያት ይዘትን ማውረድ አልተሳካም።</translation>
 <translation id="2423578206845792524">ምስል አስ&amp;ቀምጥ እንደ…</translation>
@@ -1546,10 +1551,12 @@
 <translation id="2671451824761031126">የእርስዎ ዕልባቶች እና ቅንብሮች ዝግጁ ናቸው</translation>
 <translation id="267276224968585180">Chrome ከትዕዛዝ መስመር ፋይል ላይ ጥቆማዎችን እየጫነ ነው። እርጋታ እና ደህንነት ተጽዕኖ ሊደርስባቸው ይችላል።</translation>
 <translation id="2673135533890720193">የአሰሳ ታሪክዎን ያነብባል</translation>
+<translation id="2673647146397140906">Gemini በChrome ውስጥ እንደገና ለመጠቀም በመስኮቱ አናት ላይ ያለውን የGemini አዝራር ይምረጡ ወይም <ph name="HOTKEY" /> ይጫኑ</translation>
 <translation id="2674756932811577764">ተጽዕኖዎችን ባለበት አቁም</translation>
 <translation id="2675160405921703214">Geminiን በChrome ላይ ይተዋወቁ</translation>
 <translation id="2676084251379299915">ይህ ቅጥያ ከአሁን ወዲህ በChrome የድር መደብር ላይ ስለማይገኝ በድርጅት መመሪያ ተሰናክሏል።</translation>
 <translation id="2676780859508944670">በመስራት ላይ…</translation>
+<translation id="2677256636249554916"><ph name="PRESET_NAME" /> ወደ ነባሪ ዳግም አስጀምር</translation>
 <translation id="2677748264148917807">ለቅቀህ ውጣ</translation>
 <translation id="268053382412112343">&amp;ታሪክ</translation>
 <translation id="2683638487103917598">አቃፊ ተለይቶ ተደርድሯል</translation>
@@ -1829,6 +1836,7 @@
 <translation id="2993517869960930405">የመተግበሪያ መረጃ</translation>
 <translation id="2994495699095559601">ይበልጥ አግባብነት ላላቸው መልሶች፣ Google የተጋሩ ትሮችን ይዘት እና ዩአርኤል ይጠቀማል። የአሁኑ ትርዎ በአዲስ ውይይቶች ውስጥ ይጋራል። ይህን ቅንብር በማንኛውም ጊዜ መለወጥ ይችላሉ።</translation>
 <translation id="2994804273850542871">Tier 4፦ ULTRA</translation>
+<translation id="2995099996969398285">የGemini መተግበሪያ ቅንብሮች</translation>
 <translation id="2996071302059856125">ሰው ሠራሽ አስተውሎት እንዴት ተሞክሮዎን እና በChrome የሚቀርቡትን መቆጣጠሪያዎች እንደሚቀርፅ የበለጠ ይወቁ</translation>
 <translation id="2996722619877761919">በረጅም ጠርዝ ላይ ገልብጥ</translation>
 <translation id="2998097899774209901">በርቷል • ይህ ቅጥያ የChrome የድር መደብር መመሪያን ይጥሳል</translation>
@@ -2154,6 +2162,7 @@
 <translation id="3315158641124845231"><ph name="PRODUCT_NAME" />ን ደብቅ</translation>
 <translation id="3317459757438853210">ፊትና ጀርባ</translation>
 <translation id="3317678681329786349">ካሜራ እና ማይክሮፎን ታግደዋል</translation>
+<translation id="3317724529486126480"><ph name="COLUMNS" />×<ph name="ROWS" /></translation>
 <translation id="3319863571062685443">የእርስዎ አድራሻ ተቀምጧል</translation>
 <translation id="3320630259304269485">የጥንቃቄ አሰሳ (ከአደገኛ ጣቢያዎች መጠበቅ) እና ሌሎች የደህንነት ቅንብሮች</translation>
 <translation id="3320957378743864387">የአጻጻፍ እገዛን ማቅረብ አይፈቀድም</translation>
@@ -2219,6 +2228,7 @@
 <translation id="3389326266972418853">ስለ ራስ-ሰር የተደረገ የይለፍ ቃል ለውጥ ተጨማሪ</translation>
 <translation id="3390442085511866400">ቪዲዮ እና ፍሬም አስቀምጥ እንደ...</translation>
 <translation id="3390530051434634135">ማስታወሻ፦ <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">በመስኮቱ አናት ላይ ያለውን የGemini አዝራር በመጠቀም በማንኛውም ጊዜ Gemini በChrome ውስጥ እንደገና ይክፈቱ</translation>
 <translation id="3393554941209044235">የChrome ሰነድ ትንታኔ</translation>
 <translation id="3394072120086516913">ፒሲ በገመድ ተገናኝቷል እና የcasti ማድረጊያ መሣሪያው ከWi-Fi ጋር ተገናኝቷል</translation>
 <translation id="3394850431319394743">የተጠበቀ ይዘት ለማጫወት ለዪዎችን እንዲጠቀም ተፈቅዷል</translation>
@@ -2960,6 +2970,7 @@
 <translation id="4167924027691268367">ለ<ph name="SHORTCUT_TITLE" /> አቋራጭ ተጨማሪ እርምጃዎች</translation>
 <translation id="4168651806173792090">በ<ph name="LAST_FOUR_DIGITS" /> የሚያበቃ <ph name="NETWORK_NAME" /></translation>
 <translation id="4169275505426201952">ደረጃ ይስጡት...</translation>
+<translation id="4170035554999067699">ዳግም ተከፍቷል</translation>
 <translation id="4170685671197375581">አቋራጭን አብራ</translation>
 <translation id="417112242673828206">{NUM_TABS,plural, =1{ትርን ከGemini ጋር አጋራ}one{# ትርን ከGemini ጋር አጋራ}other{# ትሮችን ከGemini ጋር አጋራ}}</translation>
 <translation id="4172051516777682613">ሁልጊዜ አሳይ</translation>
@@ -3028,6 +3039,7 @@
 <translation id="4242825475818569385">የእርስዎ <ph name="BEGIN_LINK" />አሳሸ እና መገለጫ የሚተዳደሩት<ph name="END_LINK" /> በ<ph name="DOMAIN" /> ነው</translation>
 <translation id="424315890655130736">የይለፍ ሐረግ ያስገቡ</translation>
 <translation id="4243504193894350135">አታሚ ላፍታ ቆሟል</translation>
+<translation id="4244104773575148749">በሽቅብታ ቅደም-ተከተል ተደርድሯል</translation>
 <translation id="4246980464509998944">ተጨማሪ አስተያየቶች፦</translation>
 <translation id="4248996886292862765">የግራ ጣቢያን ድምፀ-ከል አድርግ</translation>
 <translation id="4249373718504745892">ይህ ገፅ ካሜራዎን እና ማይክሮፎንዎን እንዳይደርስባቸው ታግዷል።</translation>
@@ -3608,6 +3620,7 @@
 <translation id="4857304314344645169">የማንኛውም ችግር የደረጃ በደረጃ ማብራሪያ ይመልከቱ</translation>
 <translation id="4858913220355269194">Fritz</translation>
 <translation id="4864334716800138793">የሥራ መገለጫን ማዋቀር በድርጅትዎ ተሰናክሏል</translation>
+<translation id="4865064331698921918">የውጭ መተግበሪያ ስሕተቱን ለማረም በዚህ የChrome ክፍለ ጊዜ ላይ ሙሉ ቁጥጥር ይፈልጋል። ይህ የእርስዎን የተቀመጠ ውሂብ፣ ኩኪዎች እና የጣቢያ ውሂብ መዳረሻ እና ወደ ማንኛውም ዩአርኤል የመሄድ ችሎታን ያካትታል። ይህን መፍቀድ እንዲሁም እስከ 30 ደቂቃዎች እንቅስቃሴ-አልባነት ወይም Chrome እንደገና እስከሚጀምር ድረስ እንደገና ሳይጠይቁ በዚህ የማረም ክፍለ-ጊዜ ወቅት ተከታይ ዳግም ግንኙነቶችን ይፈቅዳል።</translation>
 <translation id="4865526064010209178"><ph name="TASK_TITLE" />፦ Chrome ውስጥ በእርስዎ የGemini መተግበሪያ ተግባር ላይ በመሥራት ላይ። ለተጨማሪ ዝማኔዎች Chromeን ይፈትሹ</translation>
 <translation id="486635084936119914">ካወረዱ በኋላ የተወሰኑ የፋይል አይነቶችን ክፈት</translation>
 <translation id="4867297348137739678">በአለፈው ሳምንት</translation>
@@ -3671,6 +3684,7 @@
 <translation id="4918844574251943176">ምስል ተቀድቷል</translation>
 <translation id="4922104989726031751">ከስርዓተ ክወናዎ ጋር የይለፍ ቃል አስተዳዳሪን ለመጠቀም Chromiumን ዳግም ያስጀምሩ እና የኮምፒውተርዎን ይለፍ ቃል አቀናባሪ የመግቢያ ፍቃድ ይስጡ። ዳግም ከጀመረ በኋላ ትሮችዎ እንደገና ይከፈታሉ።</translation>
 <translation id="4923561999941435531">{0,plural, =1{በመለያ ውስጥ 1 ንጥል አስቀምጥ}one{በመለያ ውስጥ # ንጥል አስቀምጥ}other{በመለያ ውስጥ # ንጥሎች አስቀምጥ}}</translation>
+<translation id="49237439808141617">የሰው ሠራሽ አስተውሎት መቆጣጠሪያዎች</translation>
 <translation id="4923977675318667854">የትር ቡድኖችን አሳይ</translation>
 <translation id="4924283156756356309">በመሣሪያዎ ላይ</translation>
 <translation id="49265687513387605">ማያ ገጽን cast ማድረግ አልተቻለም።  ማያ ገጽዎን ማጋራት ለመጀመር ጥያቄውን ማረጋገጥዎን ይመልከቱ።</translation>
@@ -4159,6 +4173,7 @@
 <translation id="5470741195701938302">ቁጥሮች</translation>
 <translation id="5472627187093107397">ለዚህ ጣቢያ የይለፍ ቃላትን ያስቀምጡ</translation>
 <translation id="5473156705047072749">{NUM_CHARACTERS,plural, =1{ፒን ቢያንስ አንድ ቁምፊ መሆን አለበት}one{ፒን ቢያንስ # ቁምፊዎች መሆን አለበት}other{ፒን ቢያንስ # ቁምፊዎች መሆን አለበት}}</translation>
+<translation id="5473949546099936452">የተገናኙ የይዘት መተግበሪያዎች</translation>
 <translation id="5475490160544819366">አቀማመጥ፣ የጎን አሞሌ፣ አቀባዊ፣ ጎን፣ የሚታይ፣ ማያ ገጽ፣ ቦታ፣ ሰፊ፣ መከታተያዎች፣ ድርጅት</translation>
 <translation id="547615291475756075">ከፍተኛ&amp;አድርግ</translation>
 <translation id="5481273127572794904">ብዙ ፋይሎችን በራስ-ሰር ለማውረድ አልተፈቀደም</translation>
@@ -5512,6 +5527,7 @@
 <translation id="6970861306198150268">ለዚህ ጣቢያ የአሁኑን የይለፍ ቃልዎን ማስቀመጥዎን ያረጋግጡ</translation>
 <translation id="6971184043765343932">የእርስዎ የተሰቀለ ምስል</translation>
 <translation id="6971570759801670426">ለተጠቃሚ ስም <ph name="USER_EMAIL" /> አርትዕ፦ <ph name="CREDENTIAL_TYPE" /></translation>
+<translation id="6972562776435626296">የተለያዩ መገለጫዎች ወይም ሁነታዎች ባሏቸው መስኮቶች መካከል ትርን ማንቀሳቀስ አይቻልም።</translation>
 <translation id="697312151395002334">ብቅ-ባዮችን ለመላክ እና ማዞሪያዎችን ለመጠቀም ተፈቅዷል</translation>
 <translation id="69739764870135975">Google እንዲሁ የእርስዎ ነባሪ የፍለጋ ፕሮግራምዎ ከሆነ፣ የተሻለ፣ ከአውድ ጋር ተዛማጅነት ያላቸውን የአስተያየት ጥቆማዎች ያያሉ</translation>
 <translation id="6975703659587052829">አስፈላጊ የደኅንነት ዝማኔ</translation>
@@ -5528,6 +5544,7 @@
 <translation id="698428203349952091">ጣቢያን ወደ ያልተፈቀደ ዝርዝር አክል</translation>
 <translation id="6985235333261347343">Microsoft Key Recovery Agent</translation>
 <translation id="698524779381350301">በሚከተሉት ጣቢያዎች ላይ መዳረሻን በራስሰር ፍቀድ</translation>
+<translation id="6985734337846842170">ትር ሊንቀሳቀስ አይችልም።</translation>
 <translation id="6986887242592019603">ተጨማሪ ቦታ ለማግኘት የትር ድርድርን ለመሰብሰብ ይሞክሩ</translation>
 <translation id="6988403677482707277">ትር ወደ የትር ቅንጥብ መጀመሪያ ተወስዷል</translation>
 <translation id="6988572888918530647">የGoogle መለያዎን ያቀናብሩ</translation>
@@ -5818,6 +5835,7 @@
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" /> - ፈቃድ ተጠይቋል፣ ምላሽ ለመስጠት F6 ይጫኑ</translation>
 <translation id="7290005709287747471">አቦዝን</translation>
 <translation id="7290139233643258082">ገጽታን ተግብር</translation>
+<translation id="7290439797519280788">በማንኛውም ጊዜ Gemini በChrome ውስጥ እንደገና ይክፈቱ</translation>
 <translation id="7292067737327289208">የእርስዎ <ph name="BEGIN_LINK" />አሳሽ የሚተዳደረው<ph name="END_LINK" /> በድርጅትዎ ነው እና የእርስዎ <ph name="BEGIN_LINK" />መገለጫ የሚተዳደረው<ph name="END_LINK" /> በ<ph name="PROFILE_DOMAIN" /> ነው</translation>
 <translation id="7293774463163321848">የፍለጋ ታሪክ፣ የGemini ታሪክ እና የይለፍ ቃላት በአስተዳደር ቅንብሮቻቸው ውስጥ መሰረዝ ይችላሉ</translation>
 <translation id="7296503797589217366">አቃፊ <ph name="FOLDER_TITLE" /> የሚለውን ምረጥ</translation>
@@ -6018,6 +6036,7 @@
 <translation id="7493355200491857618">ጥበቃ የሚደረግላቸው የይዘት ለዪዎች ተከልክለዋል</translation>
 <translation id="7496914811650928195">ፍለጋ እና አቋራጮች</translation>
 <translation id="7497981768003291373">ምንም በቅርብ ጊዜ የተቀረጹ WebRTC የጽሑፍ ምዝግብ ማስታወሻዎች የለዎትም።</translation>
+<translation id="7498008562185496986"><ph name="COLUMNS" /> በ<ph name="ROWS" /></translation>
 <translation id="7502220299952823578">ወደ «እነዚህን ጣቢያዎች ሁልጊዜ ገቢር አድርገህ አቆይ» ዝርዝሩ ያክሉ</translation>
 <translation id="7502528909759062987">ትርን ወደ <ph name="DEVICE_NAME" /> cast ማድረግን ባለበት አቁም</translation>
 <translation id="750275011730776314">ወደ Gemini ተመለስ</translation>
@@ -6092,6 +6111,7 @@
 <translation id="7586498138629385861">Chrome መተግበሪያዎች ክፍት ሲሆኑ Chrome መስራቱን ይቀጥላል።</translation>
 <translation id="7587297195142686341">Gemini ለእርስዎ በመለያ መግባት ይችላል</translation>
 <translation id="7589448773774086276">በአሁን ትር አዲስ የተከፋፈለ ዕይታ</translation>
+<translation id="7590653189062281777">Gemini በChrome ውስጥ እንደገና ለመጠቀም እዚህ ጠቅ ያድርጉ ወይም <ph name="HOTKEY" /> ይጫኑ</translation>
 <translation id="7592220421768782272">ምንም ምግብሮች የሉም</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (ስህተት ኮድ <ph name="ERROR_CODE" />)።</translation>
 <translation id="7597816893408026784">ከMac የምናሌ አሞሌ ይክፈቱ</translation>
@@ -6161,6 +6181,7 @@
 <translation id="7664442418269614729">ይህን ካርድ በእርስዎ iPhone ላይ ይጠቀሙ</translation>
 <translation id="7665445336029073980">ሙሉ የውርድ ታሪክ</translation>
 <translation id="766635563210446220">የይለፍ ቃላትን ማምጣት አልተቻለም። <ph name="FILENAME" />ን ይፈትሹ እና በአግባቡ ቅርጸት እንደተሰራለት ያረጋግጡ። <ph name="BEGIN_LINK" />የበለጠ ለመረዳት<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">Gemini በChrome ውስጥ እንደገና ለመጠቀም በመስኮቱ አናት ላይ ያለውን የGemini አዝራር ይምረጡ</translation>
 <translation id="7668423670802040666">በGoogle የይለፍ ቃል አስተዳዳሪ ውስጥ ለ<ph name="ACCOUNT" /></translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{ትክክል ያልሆነ ፒን። አንድ ቀሪ ሙከራ አልዎት።}one{ትክክል ያልሆነ ፒን። # ቀሪ ሙከራዎች አልዎት።}other{ትክክል ያልሆነ ፒን። # ቀሪ ሙከራዎች አልዎት።}}</translation>
 <translation id="7671130400130574146">የሥርዓት ርእሰ አሞሌ እና ጠርዞች</translation>
@@ -6342,6 +6363,7 @@
 <translation id="7877451762676714207">ያልታወቀ የአገልጋይ ስህተት። እባክዎ እንደገና ይሞክሩ ወይም የአገልጋይ አስተዳዳሪውን ያግኙ።</translation>
 <translation id="7879631849810108578">የአቋራጭ ስብስብ፦ <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">የመለያ መረጃን በመጫን ላይ...</translation>
+<translation id="7886005641021771511">በቁልቁለት ቅደም-ተከተል ተደርድሯል</translation>
 <translation id="7887174313503389866">የቁልፍ ግላዊነት እና ደህንነት ቁጥጥሮች በአስጎብኚ የሚወሰድ ጉብኝት ያድርጉ። ለተጨማሪ አማራጮች ወደ ግለሰብ ቅንብሮች ይሂዱ።</translation>
 <translation id="7887286029584695415">ይህ ጣቢያ ፋይሎችን እንዲመለከት እና እንዲቀዳ ይፈቀድ?</translation>
 <translation id="7887334752153342268">አባዛ</translation>
@@ -6555,6 +6577,7 @@ nil</translation>
 <translation id="8086121155774250556">ይህ ትር ማያ ገጽዎን እያጋራ ነው</translation>
 <translation id="80866457114322936">{NUM_FILES,plural, =1{ይህ ፋይል ተመስጥሯል። ባለቤቱ ምስጠራውን እንዲፈቱት ይጠይቋቸው።}one{አንዳንድ እነዚህ ፋይሎች ተመስጥረዋል። ባለቤታቸው ምስጠራቸውን እንዲፈቱት ይጠይቋቸው።}other{አንዳንድ እነዚህ ፋይሎች ተመስጥረዋል። ባለቤታቸው ምስጠራቸውን እንዲፈቱት ይጠይቋቸው።}}</translation>
 <translation id="8087718206634224407">በሚያስሱበት ጊዜ ስለማንኛውም ነገር ይጠይቁ እና ለሥራ በሚፈልጉት መረጃ ላይ የተመሠረቱ መልሶችን ያግኙ</translation>
+<translation id="8088429680884215592">በመሣሪያ ላይ ያሉ ሞዴሎች</translation>
 <translation id="808894953321890993">የይለፍ ቃል ለውጥ</translation>
 <translation id="8089782219932231262">{BOOKMARK_COUNT,plural, =1{1 ዕልባት በዚህ መሣሪያ ላይ ብቻ ተቀምጧል። በሌሎች መሣሪያዎችዎ ላይ እሱን ለመጠቀም በGoogle መለያዎ ውስጥ ያስቀምጡት። ይህ ማናቸውም የተባዙትን ያጸዳል።}one{{BOOKMARK_COUNT} ዕልባት ብቻ በዚህ መሣሪያ ላይ ተቀምጧል። በሌሎች መሣሪያዎችዎ ላይ እሱን ለመጠቀም በGoogle መለያዎ ውስጥ ያስቀምጡት። ይህ ማናቸውም የተባዙትን ያጸዳል።}other{{BOOKMARK_COUNT} ዕልባቶች ብቻ በዚህ መሣሪያ ላይ ተቀምጠዋል። በሌሎች መሣሪያዎችዎ ላይ እነሱን ለመጠቀም በGoogle መለያዎ ውስጥ ያስቀምጧቸው። ይህ ማናቸውም የተባዙትን ያጸዳል።}}</translation>
 <translation id="8090234456044969073">የእርስዎ በጣም በተደጋጋሚነት የተጎበኙ ድር ጣቢያዎች ዝርዝር ያነብባል</translation>
@@ -6967,6 +6990,7 @@ nil</translation>
 <translation id="8540136935098276800">በትክክል የተቀረጸ ዩአርኤል ያስገቡ</translation>
 <translation id="854071720451629801">እንደ የተነበበ ምልክት አድርግ</translation>
 <translation id="8541158209346794904">የብሉቱዝ መሣሪያ</translation>
+<translation id="854116719407178609">በዕለት ተዕለት ተግባሮችዎ ላይ እገዛ፣ በጣም ከባድ ለሆኑ ጥያቄዎችዎ መልሶችን በሚፈልጉበት ቦታ እና በሚያስሱበት ጊዜ የላቁ ጥበቃዎችን ያግኙ። እነዚህን ባህሪያት ሲጠቀሙ አግባብነት ያለው ውሂብ ወደ Google ይላካል። እነዚህ ባህሪያት በሰው ሠራሽ አስተውሎት የተጎላበቱ ናቸው እና ስሕተቶችን ሊሠሩ ይችላሉ።</translation>
 <translation id="8546306075665861288">የምስል መሸጎጫ</translation>
 <translation id="8546817377311213339">ምስሎችን አሰናክል</translation>
 <translation id="8546930481464505581">ተነኪ አሞሌን አብጅ</translation>
@@ -7197,6 +7221,7 @@ nil</translation>
 <translation id="8774934320277480003">የላይኛው ህዳግ</translation>
 <translation id="8775144690796719618">ልክ ያልሆነ ዩአርኤል</translation>
 <translation id="8776294611668764629">ይህ ፋይል ለደህንነት ፍተሻ በጣም ትልቅ ስለሆነ የእርስዎ ድርጅት አግዶታል። እስከ 50 ሜባ የሚያህሉ ፋይሎችን መክፈት ይችላሉ።</translation>
+<translation id="8779328296433045686">ለ<ph name="PRESET_NAME" /> ተጨማሪ አማራጮች</translation>
 <translation id="8779720597365936419">አዎ፣ ውሂቤን ከሥራ ጋር ለያይተህ አቆይ (የሚመከር)</translation>
 <translation id="8780123805589053431">የምስል ዝርዝሮችን ከGoogle ያግኙ</translation>
 <translation id="8780443667474968681">የድምጽ ፍለጋ ጠፍቷል።</translation>

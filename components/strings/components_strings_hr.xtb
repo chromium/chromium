@@ -550,7 +550,6 @@ To će u suprotnom biti onemogućeno na temelju vaših postavki privatnosti. To 
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Nijedna}=1{1 web-lokacija}one{# web-lokacija}few{# web-lokacije}other{# web-lokacija}}</translation>
 <translation id="1924727005275031552">Novo</translation>
-<translation id="1927930548546198515">Chrome bilježi kako upotrebljavate značajku, na primjer vaše zahtjeve i ponašanje kad prihvatite ili zanemarite prijedloge</translation>
 <translation id="1932098463447129402">Ne prije</translation>
 <translation id="1932629105611536854">Poštanski broj za isporuku</translation>
 <translation id="1935353813610900265">Pošaljite povratne informacije za pretraživanje povijesti pomoću AI-ja</translation>
@@ -1321,7 +1320,6 @@ Da biste sakrili opcije plaćanja kasnije, otvorite <ph name="BEGIN_LINK" />post
 <translation id="3207830513221832868"><ph name="BLOCKED_URL" /> može imati sadržaj za odrasle</translation>
 <translation id="3207960819495026254">Označeno</translation>
 <translation id="3209034400446768650">Stranica se možda naplaćuje</translation>
-<translation id="3209071504641569648">Vaši zahtjevi, naslovi stranica i URL-ovi šalju se Googleu i mogu se pregledati radi poboljšanja poboljšanog automatskog popunjavanja</translation>
 <translation id="3211727636285361260">Otvaranje veza protokola <ph name="PROTOCOL" /> putem rukovatelja protokola <ph name="HANDLER_HOSTNAME" /></translation>
 <translation id="3212468046572043669">Preuzimanje je započelo. Za prikaz preuzimanja povucite od vrha zaslona i dodirnite gumb za povratak</translation>
 <translation id="3212581601480735796">Prati se vaša aktivnost na web-lokaciji <ph name="HOSTNAME" /></translation>
@@ -2463,7 +2461,6 @@ Da biste sakrili opcije plaćanja kasnije, otvorite <ph name="BEGIN_LINK" />post
 <translation id="507130231501693183">Izlazni spremnik s odjeljcima 4</translation>
 <translation id="5077767274537436092">Upotrijebite drugi pristupni ključ</translation>
 <translation id="5078060223219502807">Zaporka koju ste upravo upotrijebili otkrivena je u povredi podataka. Radi zaštite vaših računa Upravitelj zaporki preporučuje da je odmah promijenite, a zatim provjerite svoje spremljene zaporke.</translation>
-<translation id="5082949343606863311">Podaci sustava, uključujući polja obrasca i izvedbu značajki, analiziraju se radi poboljšanja budućih prijedloga</translation>
 <translation id="5087286274860437796">Certifikat poslužitelja trenutačno nije važeći.</translation>
 <translation id="5087580092889165836">Dodajte karticu</translation>
 <translation id="5088142053160410913">Poruka operateru</translation>
@@ -2517,7 +2514,6 @@ Da biste sakrili opcije plaćanja kasnije, otvorite <ph name="BEGIN_LINK" />post
 <translation id="5156995531130738884">Napravi skicu nastavnog plana s pregledom zanimljivog predavanja za moj razred</translation>
 <translation id="5158275234811857234">Naslovnica</translation>
 <translation id="5159010409087891077">Otvorite stranicu u novom anonimnom prozoru (⇧⌘N)</translation>
-<translation id="5160781056848005130">Dijeljenjem podataka s Googleom pomažete unaprijediti poboljšano automatsko popunjavanje</translation>
 <translation id="5161334686036120870">Predmet:</translation>
 <translation id="5161506081086828129">Spremnik za slaganje u snopove 9</translation>
 <translation id="5164537320435517152">Izbriši datoteke za <ph name="MINUTES" /> min</translation>
@@ -4200,7 +4196,6 @@ Dodatne pojedinosti:
 <translation id="7961493403319780137">Saznajte više o značajci Automatsko popunjavanje kontrolnih kodova s Gmaila</translation>
 <translation id="7962467575542381659">Stroj platforme</translation>
 <translation id="7966803981046576691">Vrsta poslovnog računa</translation>
-<translation id="7967973398323409409">Podaci koje automatski popunite nikome nisu vidljivi</translation>
 <translation id="79682505114836835">Vrijednost "<ph name="VALUE" />" nije važeća heksadecimalna boja.</translation>
 <translation id="7968982339740310781">Prikaži pojedinosti</translation>
 <translation id="7972714317346275248">PKCS br. 1 SHA-384 s RSA enkripcijom</translation>
@@ -4665,7 +4660,6 @@ Dodatne pojedinosti:
 <translation id="8775863327608679820">Donja tablica koja prikazuje izdavatelje koji podržavaju metodu kupite sada, platite kasnije i koji su dostupni za obročno plaćanje otvorena je na pola visine.</translation>
 <translation id="8776789089819232268">Sve vaše narudžbe</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Kad uputite zahtjev za poboljšano automatsko popunjavanje, vaši podaci o upotrebi, zahtjevi i pojedinosti o stranici dijele se s Googleom radi poboljšanja doživljaja automatskog popunjavanja</translation>
 <translation id="8781278378794969337">Gumb Prevedi stranicu, aktivirajte ga za prevođenje ove stranice pomoću Google prevoditelja</translation>
 <translation id="8790007591277257123">&amp;Ponovi brisanje</translation>
 <translation id="8790668801880409584">Spremi i popuni podatke o putovanju</translation>

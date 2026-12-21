@@ -550,7 +550,6 @@ Muussa tapauksessa tämä estetään tietosuoja-asetuksilla. Jos sallit tämän,
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Ei mitään}=1{1 sivusto}other{# sivustoa}}</translation>
 <translation id="1924727005275031552">Uusi</translation>
-<translation id="1927930548546198515">Chrome kirjaa ominaisuuden käyttötavan, esimerkiksi pyyntösi ja toimintasi, kun hyväksyt tai ohitat ehdotuksia</translation>
 <translation id="1932098463447129402">Ei aiemmin kuin</translation>
 <translation id="1932629105611536854">Toimituksen postinumero</translation>
 <translation id="1935353813610900265">Lähetä palautetta tekoälyä hyödyntävästä historiahausta</translation>
@@ -1322,7 +1321,6 @@ Jos haluat piilottaa maksa myöhemmin ‑vaihtoehdot, siirry <ph name="BEGIN_LIN
 <translation id="3207830513221832868"><ph name="BLOCKED_URL" /> saattaa sisältää aikuisille suunnattua sisältöä</translation>
 <translation id="3207960819495026254">Kirjanmerkeissä</translation>
 <translation id="3209034400446768650">Sivu voi veloittaa</translation>
-<translation id="3209071504641569648">Pyynnöt, sivujen otsikot ja URL-osoitteet lähetetään Googlelle, ja ne voidaan tarkastaa parannetun automaattisen täytön parantamiseksi</translation>
 <translation id="3211727636285361260">Avaa linkit (<ph name="PROTOCOL" />) täällä: <ph name="HANDLER_HOSTNAME" /></translation>
 <translation id="3212468046572043669">Lataus aloitettu. Näet sen vetämällä yläreunasta ja koskettamalla takaisin-painiketta</translation>
 <translation id="3212581601480735796">Toimintaasi (<ph name="HOSTNAME" />) tarkkaillaan</translation>
@@ -2465,7 +2463,6 @@ Jos haluat piilottaa maksa myöhemmin ‑vaihtoehdot, siirry <ph name="BEGIN_LIN
 <translation id="507130231501693183">Postilaatikko 4</translation>
 <translation id="5077767274537436092">Käytä toista avainkoodia</translation>
 <translation id="5078060223219502807">Juuri käyttämäsi salasana on löytynyt tietosuojaloukkauksesta. Tiliesi suojaamiseksi Salasanat suosittelee, että vaihdat salasanan heti ja tarkistat tallennetut salasanasi.</translation>
-<translation id="5082949343606863311">Järjestelmädataa, kuten lomakekenttiä ja ominaisuuksien toimintaa, analysoidaan tulevien ehdotusten parantamiseksi</translation>
 <translation id="5087286274860437796">Palvelimen varmenne ei ole tällä hetkellä kelvollinen.</translation>
 <translation id="5087580092889165836">Lisää kortti</translation>
 <translation id="5088142053160410913">Viesti operaattorille</translation>
@@ -2519,7 +2516,6 @@ Jos haluat piilottaa maksa myöhemmin ‑vaihtoehdot, siirry <ph name="BEGIN_LIN
 <translation id="5156995531130738884">Luonnostele tuntisuunnitelma, jossa on oppilaita kiinnostava oppitunti</translation>
 <translation id="5158275234811857234">Kansi</translation>
 <translation id="5159010409087891077">Avaa sivu uudessa incognito-ikkunassa (⇧ + ⌘ + N).</translation>
-<translation id="5160781056848005130">Autat parantamaan parannettua automaattista täyttöä jakamalla dataa Googlelle</translation>
 <translation id="5161334686036120870">Aihe:</translation>
 <translation id="5161506081086828129">Pinoaja 9</translation>
 <translation id="5164537320435517152">Tiedostot poistetaan <ph name="MINUTES" /> minuutin kuluttua</translation>
@@ -4202,7 +4198,6 @@ Lisätietoja:
 <translation id="7961493403319780137">Lue lisää tästä ominaisuudesta – Täytä vahvistuskoodit automaattisesti Gmailista</translation>
 <translation id="7962467575542381659">Alustan laite</translation>
 <translation id="7966803981046576691">Työpaikkatilin tyyppi</translation>
-<translation id="7967973398323409409">Kukaan ei näe automaattisesti täyttämiäsi tietoja</translation>
 <translation id="79682505114836835">Arvo "<ph name="VALUE" />" on virheellinen heksadesimaaliväri.</translation>
 <translation id="7968982339740310781">Näytä tiedot</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 ja RSA-salaus</translation>
@@ -4667,7 +4662,6 @@ Lisätietoja:
 <translation id="8775863327608679820">"Osta nyt, maksa myöhemmin" ‑maksutavan tarjoajat puoliksi avattuna.</translation>
 <translation id="8776789089819232268">Kaikki tilaukset</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Kun teet parannettua automaattista täyttöä koskevan pyynnön, käyttödata, pyynnöt ja sivun tiedot jaetaan Googlelle automaattisen täytön käyttökokemuksen parantamiseksi</translation>
 <translation id="8781278378794969337">Käännä sivu ‑painike, aktivoi kääntääksesi tämä sivu Google Kääntäjällä</translation>
 <translation id="8790007591277257123">&amp;Toista poisto</translation>
 <translation id="8790668801880409584">Tallenna ja täytä matkatiedot</translation>

@@ -550,7 +550,6 @@ To inače blokiraju podešavanja privatnosti. To omogućava da sadržaj sa koji
 <translation id="1919526244108283799">400×600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{None}=1{1 sajt}one{# sajt}few{# sajta}other{# sajtova}}</translation>
 <translation id="1924727005275031552">Novo</translation>
-<translation id="1927930548546198515">Chrome evidentira kako koristite tu funkciju, na primer, zahteve i ponašanje kada prihvatate ili ignorišete predloge</translation>
 <translation id="1932098463447129402">Ne pre</translation>
 <translation id="1932629105611536854">Poštanski broj za dostavu</translation>
 <translation id="1935353813610900265">Pošaljite povratne informacije za pretragu istorije koju omogućava AI</translation>
@@ -1321,7 +1320,6 @@ Da biste sakrili opcije za kasnije plaćanje, idite u <ph name="BEGIN_LINK" />p
 <translation id="3207830513221832868"><ph name="BLOCKED_URL" /> može da obuhvata sadržaj za stariju publiku</translation>
 <translation id="3207960819495026254">Obeleženo</translation>
 <translation id="3209034400446768650">Stranica može da naplaćuje</translation>
-<translation id="3209071504641569648">Zahtevi, naslovi stranica i URL-ovi šalju se Google-u i mogu da se pregledaju radi poboljšanja poboljšanog automatskog popunjavanja</translation>
 <translation id="3211727636285361260">Otvarajte <ph name="PROTOCOL" /> linkove preko: <ph name="HANDLER_HOSTNAME" /></translation>
 <translation id="3212468046572043669">Preuzimanje je počelo. Da biste ga videli, prevucite sa vrha i dodirnite dugme Nazad</translation>
 <translation id="3212581601480735796">Vaše aktivnosti na <ph name="HOSTNAME" /> se prate</translation>
@@ -2464,7 +2462,6 @@ Da biste sakrili opcije za kasnije plaćanje, idite u <ph name="BEGIN_LINK" />p
 <translation id="507130231501693183">4. poštansko sanduče</translation>
 <translation id="5077767274537436092">Koristite drugi pristupni ključ</translation>
 <translation id="5078060223219502807">Lozinka koju ste upravo koristili je pronađena pri povredi podataka. Da biste zaštitili naloge, Menadžer lozinki preporučuje da je odmah promenite, pa da proverite sačuvane lozinke.</translation>
-<translation id="5082949343606863311">Sistemski podaci, uključujući polja obrasca i učinak funkcija, analiziraju se radi poboljšanja budućih predloga</translation>
 <translation id="5087286274860437796">Sertifikat servera trenutno nije važeći.</translation>
 <translation id="5087580092889165836">Dodaj karticu</translation>
 <translation id="5088142053160410913">Poruka operateru</translation>
@@ -2518,7 +2515,6 @@ Da biste sakrili opcije za kasnije plaćanje, idite u <ph name="BEGIN_LINK" />p
 <translation id="5156995531130738884">Napravi nacrt plana časa koji opisuje zanimljivu sesiju za moj razred</translation>
 <translation id="5158275234811857234">Korice</translation>
 <translation id="5159010409087891077">Otvorite stranicu u novom prozoru bez arhiviranja (⇧⌘N)</translation>
-<translation id="5160781056848005130">Deljenjem podataka sa Google-om pomažete nam da unapredimo poboljšano automatsko popunjavanje</translation>
 <translation id="5161334686036120870">Tema:</translation>
 <translation id="5161506081086828129">9. pregrada za slaganje</translation>
 <translation id="5164537320435517152">Izbriši fajlove za <ph name="MINUTES" /> min</translation>
@@ -4200,7 +4196,6 @@ Dodatni detalji:
 <translation id="7961493403319780137">Saznajte više o ovoj funkciji – Automatsko popunjavanje verifikacionih kodova iz Gmail-a</translation>
 <translation id="7962467575542381659">Mašina platforme</translation>
 <translation id="7966803981046576691">Tip naloga zadatka</translation>
-<translation id="7967973398323409409">Informacije koje automatski popunjavate niko ne vidi</translation>
 <translation id="79682505114836835">Vrednost <ph name="VALUE" /> je nevažeća heksadecimalna boja.</translation>
 <translation id="7968982339740310781">Prikaži detalje</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 sa RSA šifrovanjem</translation>
@@ -4665,7 +4660,6 @@ Dodatni detalji:
 <translation id="8775863327608679820">Izdavaoci opcije Kupite odmah, platite kasnije dostupni za plaćanje tokom vremena otvoreni su do polovine visine.</translation>
 <translation id="8776789089819232268">Sve porudžbine</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Kada pošaljete zahtev za poboljšano automatsko popunjavanje, podaci o korišćenju, zahtevi i detalji stranice dele se sa Google-om radi poboljšanja doživljaja automatskog popunjavanja</translation>
 <translation id="8781278378794969337">Dugme Prevedi stranicu, aktivirajte ga da biste preveli ovu stranicu pomoću Google prevodioca</translation>
 <translation id="8790007591277257123">&amp;Ponovi brisanje</translation>
 <translation id="8790668801880409584">Sačuvaj i popuni informacije o putovanju</translation>

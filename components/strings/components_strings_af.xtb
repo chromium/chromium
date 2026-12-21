@@ -550,7 +550,6 @@ Dit sal andersins deur jou privaatheidinstellings geblokkeer word. Dit sal die i
 <translation id="1919526244108283799">400x600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Geen}=1{1 werf}other{# werwe}}</translation>
 <translation id="1924727005275031552">Nuut</translation>
-<translation id="1927930548546198515">Chrome teken aan hoe jy die kenmerk gebruik, soos jou versoeke en optrede wanneer jy voorstelle aanvaar of ignoreer</translation>
 <translation id="1932098463447129402">Nie voor</translation>
 <translation id="1932629105611536854">Afleweringposkode</translation>
 <translation id="1935353813610900265">Stuur terugvoer vir geskiedenissoektog aangedryf deur KI</translation>
@@ -1321,7 +1320,6 @@ Gaan na <ph name="BEGIN_LINK" />betalinginstellings<ph name="END_LINK" /> om Bet
 <translation id="3207830513221832868"><ph name="BLOCKED_URL" /> kan volwasse inhoud bevat</translation>
 <translation id="3207960819495026254">Geboekmerk</translation>
 <translation id="3209034400446768650">Bladsy kan geld hef</translation>
-<translation id="3209071504641569648">Jou versoeke, bladsytitels en URL’e word na Google toe gestuur en kan hersien word om Gevorderde Outovul te verbeter</translation>
 <translation id="3211727636285361260">Maak <ph name="PROTOCOL" />-skakels deur <ph name="HANDLER_HOSTNAME" /> oop</translation>
 <translation id="3212468046572043669">Aflaai het begin. Sleep van bo af en raak die terugknoppie om dit te sien</translation>
 <translation id="3212581601480735796">Jou aktiwiteit op <ph name="HOSTNAME" /> word gemonitor</translation>
@@ -2464,7 +2462,6 @@ Gaan na <ph name="BEGIN_LINK" />betalinginstellings<ph name="END_LINK" /> om Bet
 <translation id="507130231501693183">Posbus 4</translation>
 <translation id="5077767274537436092">Gebruik ’n ander toegangsleutel</translation>
 <translation id="5078060223219502807">Die wagwoord wat jy sopas gebruik het, is in ’n dataskending gekry. Wagwoordbestuurder beveel aan dat jy dit nou verander en jou gestoorde wagwoorde dan nagaan om jou rekeninge te beveilig.</translation>
-<translation id="5082949343606863311">Stelseldata, insluitend vormvelde en kenmerkprestasie, word ontleed om toekomstige voorstelle te verbeter</translation>
 <translation id="5087286274860437796">Bediener se sertifikaat is nie op die oomblik geldig nie.</translation>
 <translation id="5087580092889165836">Voeg kaart by</translation>
 <translation id="5088142053160410913">Boodskap aan operateur</translation>
@@ -2518,7 +2515,6 @@ Gaan na <ph name="BEGIN_LINK" />betalinginstellings<ph name="END_LINK" /> om Bet
 <translation id="5156995531130738884">Stel ’n lesplan op wat ’n boeiende sessie vir my klas uiteensit</translation>
 <translation id="5158275234811857234">Omslag</translation>
 <translation id="5159010409087891077">Maak bladsy in 'n nuwe incognitovenster oop (⇧⌘N)</translation>
-<translation id="5160781056848005130">Jy help om uitgebreide outovul te verbeter deur data met Google te deel</translation>
 <translation id="5161334686036120870">Onderwerp:</translation>
 <translation id="5161506081086828129">Stapelaar 9</translation>
 <translation id="5164537320435517152">Vee lêers oor <ph name="MINUTES" /> min. uit</translation>
@@ -4200,7 +4196,6 @@ om uit te vind hoe om die sagteware permanent van jou rekenaar te verwyder&lt;/o
 <translation id="7961493403319780137">Kry meer inligting oor hierdie kenmerk – Outovul verifikasiekodes vanaf Gmail</translation>
 <translation id="7962467575542381659">Platformmasjien</translation>
 <translation id="7966803981046576691">Taakrekeningsoort</translation>
-<translation id="7967973398323409409">Die inligting wat jy outovul, word nooit deur enigiemand gesien nie</translation>
 <translation id="79682505114836835">Waarde "<ph name="VALUE" />" is 'n ongeldige hekskleur.</translation>
 <translation id="7968982339740310781">Bekyk details</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 met RSA-enkripsie</translation>
@@ -4664,7 +4659,6 @@ Bykomende besonderhede:
 <translation id="8775863327608679820">Uitreikers van Koop-Nou-Betaal-Later beskikbaar vir betaling oor ’n tydperk – is op halwe hoogte oopgemaak.</translation>
 <translation id="8776789089819232268">Al jou bestellings</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Wanneer jy ’n versoek vir gevorderde outovul indien, word jou gebruiksdata, versoeke en bladsybesonderhede met Google gedeel om die outovulervaring te verbeter</translation>
 <translation id="8781278378794969337">Knoppie om bladsy te vertaal; aktiveer om hierdie bladsy met Google Vertaal te vertaal</translation>
 <translation id="8790007591277257123">Herdoen uitvee</translation>
 <translation id="8790668801880409584">Stoor en vul reisinligting in</translation>

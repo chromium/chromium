@@ -550,7 +550,6 @@ Kung ayaw mo, iba-block ito ng iyong mga setting ng privacy. Papayagan nito ang 
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Wala}=1{1 site}one{# site}other{# na site}}</translation>
 <translation id="1924727005275031552">Bago</translation>
-<translation id="1927930548546198515">Ila-log ng Chrome kung paano mo ginagamit ang feature, gaya ng iyong mga request at gawi kapag tinanggap o binalewala mo ang mga suhestyon</translation>
 <translation id="1932098463447129402">Hindi Bago</translation>
 <translation id="1932629105611536854">Zip code ng delivery</translation>
 <translation id="1935353813610900265">Magpadala ng feedback para sa paghahanap sa history na pinapagana ng AI</translation>
@@ -1321,7 +1320,6 @@ Para i-hide ang mga opsyon sa pay later, pumunta sa <ph name="BEGIN_LINK" />mga 
 <translation id="3207830513221832868">Posibleng may pang-mature na content ang <ph name="BLOCKED_URL" /></translation>
 <translation id="3207960819495026254">Naka-bookmark</translation>
 <translation id="3209034400446768650">Puwedeng maningil ang page</translation>
-<translation id="3209071504641569648">Ipinapadala sa Google ang iyong mga request, pamagat ng page, at URL at posibleng suriin ang mga ito para mapaganda ang pinahusay na autofill</translation>
 <translation id="3211727636285361260">Buksan ang mga link ng <ph name="PROTOCOL" /> sa pamamagitan ng <ph name="HANDLER_HOSTNAME" /></translation>
 <translation id="3212468046572043669">Nagsimula na ang pag-download. Para makita ito, mag-drag mula sa itaas at pindutin ang button na bumalik</translation>
 <translation id="3212581601480735796">Sinusubaybayan ang iyong aktibidad sa <ph name="HOSTNAME" /></translation>
@@ -2464,7 +2462,6 @@ Para i-hide ang mga opsyon sa pay later, pumunta sa <ph name="BEGIN_LINK" />mga 
 <translation id="507130231501693183">Mailbox 4</translation>
 <translation id="5077767274537436092">Gumamit ng Ibang Passkey</translation>
 <translation id="5078060223219502807">Nakita sa isang data breach ang password na kakagamit mo lang. Para ma-secure ang iyong mga account, inirerekomenda ng Password Manager na palitan na ito ngayon at pagkatapos ay tingnan ang mga naka-save mong password.</translation>
-<translation id="5082949343606863311">Sinusuri ang data ng system, kasama ang mga field ng form at performance ng feature, para mapahusay ang mga suhestyon sa hinaharap</translation>
 <translation id="5087286274860437796">Hindi angkop ang certificate ng server sa oras na ito.</translation>
 <translation id="5087580092889165836">Magdagdag ng card</translation>
 <translation id="5088142053160410913">Mensahe sa operator</translation>
@@ -2518,7 +2515,6 @@ Para i-hide ang mga opsyon sa pay later, pumunta sa <ph name="BEGIN_LINK" />mga 
 <translation id="5156995531130738884">Mag-draft ng lesson plan, na nagbabalangkas ng nakakaengganyong session para sa klase ko</translation>
 <translation id="5158275234811857234">Cover</translation>
 <translation id="5159010409087891077">Buksan ang page sa bagong Incognito window (⇧⌘N)</translation>
-<translation id="5160781056848005130">Tumutulong kang pahusayin pa ang pinahusay na autofill sa pamamagitan ng pag-share ng data sa Google</translation>
 <translation id="5161334686036120870">Paksa:</translation>
 <translation id="5161506081086828129">Stacker 9</translation>
 <translation id="5164537320435517152">I-delete ang mga file sa loob ng <ph name="MINUTES" /> (na) minuto</translation>
@@ -4201,7 +4197,6 @@ Mga karagdagang detalye:
 <translation id="7961493403319780137">Matuto pa tungkol sa feature na ito - I-autofill ang mga code sa pag-verify mula sa Gmail</translation>
 <translation id="7962467575542381659">Machine ng platform</translation>
 <translation id="7966803981046576691">Uri ng account ng trabaho</translation>
-<translation id="7967973398323409409">Hindi kailanman makikita ng sinuman ang impormasyong ino-autofill mo</translation>
 <translation id="79682505114836835">Invalid na hex color ang value na "<ph name="VALUE" />."</translation>
 <translation id="7968982339740310781">Tingnan ang mga detalye</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 na May RSA Encryption</translation>
@@ -4665,7 +4660,6 @@ Mga karagdagang detalye:
 <translation id="8775863327608679820">Binuksan nang kalahati ang bottom sheet ng mga available na Buy-Now-Pay-Later na issuer para magbayad sa paglipas ng panahon.</translation>
 <translation id="8776789089819232268">Lahat ng iyong order</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Kapag gumawa ka ng request para sa pinahusay na autofill, sine-share sa Google ang iyong data ng paggamit, mga request, at mga detalye ng page para mapahusay ang experience sa autofill</translation>
 <translation id="8781278378794969337">Button na Isalin ang page, i-activate para maisalin ang page na ito gamit ang Google Translate</translation>
 <translation id="8790007591277257123">&amp;Gawing muli ang pagtanggal</translation>
 <translation id="8790668801880409584">I-save at ilagay ang impormasyon sa paglalakbay</translation>

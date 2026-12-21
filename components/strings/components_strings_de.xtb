@@ -550,7 +550,6 @@ Du wirst sonst gemäß deinen Datenschutzeinstellungen blockiert. Wenn Cookies u
 <translation id="1919526244108283799">400 × 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Keine}=1{1 Website}other{# Websites}}</translation>
 <translation id="1924727005275031552">Neu</translation>
-<translation id="1927930548546198515">Chrome protokolliert, wie du die Funktion verwendest, z. B. deine Anfragen und dein Verhalten, wenn du Vorschläge annimmst oder ignorierst</translation>
 <translation id="1932098463447129402">Nicht vor</translation>
 <translation id="1932629105611536854">Postleitzahl des Lieferorts</translation>
 <translation id="1935353813610900265">Feedback zur KI‑gestützten Verlaufssuche senden</translation>
@@ -1321,7 +1320,6 @@ Wenn du die Optionen für „Später bezahlen“ ausblenden möchtest, rufe die 
 <translation id="3207830513221832868"><ph name="BLOCKED_URL" /> enthält möglicherweise nicht jugendfreie Inhalte</translation>
 <translation id="3207960819495026254">Mit einem Lesezeichen versehen</translation>
 <translation id="3209034400446768650">Auf der Seite wird möglicherweise Geld verlangt</translation>
-<translation id="3209071504641569648">Deine Anfragen, Seitentitel und URLs werden an Google gesendet und möglicherweise überprüft, um die Funktion „Erweitertes Autofill“ zu verbessern</translation>
 <translation id="3211727636285361260"><ph name="PROTOCOL" />-Links über <ph name="HANDLER_HOSTNAME" /> öffnen</translation>
 <translation id="3212468046572043669">Download gestartet. Zum Ansehen: von oben ziehen und auf den Button „Zurück“ tippen</translation>
 <translation id="3212581601480735796">Deine Aktivität auf <ph name="HOSTNAME" /> wird überwacht</translation>
@@ -2462,7 +2460,6 @@ Wenn du die Optionen für „Später bezahlen“ ausblenden möchtest, rufe die 
 <translation id="507130231501693183">Ablage 4</translation>
 <translation id="5077767274537436092">Anderen Passkey verwenden</translation>
 <translation id="5078060223219502807">Das eingegebene Passwort wurde in einer Datenpanne gefunden. Zum besseren Schutz deiner Konten empfiehlt der Passwortmanager, das Passwort jetzt zu ändern und dann deine gespeicherten Passwörter zu prüfen.</translation>
-<translation id="5082949343606863311">Systemdaten, einschließlich Formularfelder und Funktionsleistung, werden analysiert, um zukünftige Vorschläge zu verbessern</translation>
 <translation id="5087286274860437796">Das Serverzertifikat ist zurzeit ungültig.</translation>
 <translation id="5087580092889165836">Karte hinzufügen</translation>
 <translation id="5088142053160410913">Nachricht an den Bediener</translation>
@@ -2516,7 +2513,6 @@ Wenn du die Optionen für „Später bezahlen“ ausblenden möchtest, rufe die 
 <translation id="5156995531130738884">Entwirf einen Unterrichtsplan für eine interessante Unterrichtseinheit für meinen Kurs</translation>
 <translation id="5158275234811857234">Titelseite</translation>
 <translation id="5159010409087891077">Seite in einem neuen Inkognitofenster öffnen (⇧⌘N)</translation>
-<translation id="5160781056848005130">Du hilfst dabei, das erweiterte Autofill zu optimieren, indem du Daten mit Google teilst</translation>
 <translation id="5161334686036120870">Thema:</translation>
 <translation id="5161506081086828129">Stapelfach 9</translation>
 <translation id="5164537320435517152">Dateien in <ph name="MINUTES" /> Min. löschen</translation>
@@ -4199,7 +4195,6 @@ Weitere Details:
 <translation id="7961493403319780137">Weitere Informationen zu dieser Funktion – Bestätigungscodes aus Gmail automatisch einfügen</translation>
 <translation id="7962467575542381659">Plattformgerät</translation>
 <translation id="7966803981046576691">Kontotyp des Auftrags</translation>
-<translation id="7967973398323409409">Informationen, die automatisch eingefügt werden, sind für niemanden sichtbar</translation>
 <translation id="79682505114836835">Der Wert „<ph name="VALUE" />“ ist kein gültiger Hex-Farbcode.</translation>
 <translation id="7968982339740310781">Details ansehen</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 mit RSA-Verschlüsselung</translation>
@@ -4664,7 +4659,6 @@ Weitere Details:
 <translation id="8775863327608679820">Die Liste der Anbieter von „Jetzt kaufen, später bezahlen“, die für Ratenzahlung verfügbar sind, ist halb geöffnet.</translation>
 <translation id="8776789089819232268">Alle meine Bestellungen</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Wenn du eine Anfrage für das erweiterte Autofill stellst, werden deine Nutzungsdaten, Anfragen und Seitendetails an Google weitergegeben, um das automatische Ausfüllen zu verbessern</translation>
 <translation id="8781278378794969337">Button „Seite übersetzen“ – aktivieren, um diese Seite mit Google Übersetzer übersetzen zu lassen</translation>
 <translation id="8790007591277257123">&amp;Löschen wiederholen</translation>
 <translation id="8790668801880409584">Reiseinformationen für Autofill speichern</translation>

@@ -550,7 +550,6 @@ Ich používanie by bolo inak blokované vašimi nastaveniami ochrany súkromia.
 <translation id="1919526244108283799">400 × 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Žiadne}=1{1 web}few{# weby}many{# webu}other{# webov}}</translation>
 <translation id="1924727005275031552">Nové</translation>
-<translation id="1927930548546198515">Chrome zaznamenáva, ako funkciu používate, napríklad vaše žiadosti a správanie, keď prijímate alebo ignorujete návrhy</translation>
 <translation id="1932098463447129402">Nie pred</translation>
 <translation id="1932629105611536854">Doručovacie poštové smerovacie číslo</translation>
 <translation id="1935353813610900265">Odošlite spätnú väzbu k vyhľadávaniu v histórii používajúcemu umelú inteligenciu</translation>
@@ -1318,7 +1317,6 @@ Ak chcete skryť možnosti zaplatenia neskôr, prejdite do sekcie <ph name="BEGI
 <translation id="3207830513221832868"><ph name="BLOCKED_URL" /> môže mať obsah nevhodný pre deti</translation>
 <translation id="3207960819495026254">Pridané medzi záložky</translation>
 <translation id="3209034400446768650">Stránka môže účtovať peniaze</translation>
-<translation id="3209071504641569648">Vaše žiadosti, názvy stránok a webové adresy sa posielajú Googlu a môžu byť skontrolované s cieľom zlepšiť vylepšené automatické dopĺňanie</translation>
 <translation id="3211727636285361260">Otvárať odkazy <ph name="PROTOCOL" /> v aplikácii <ph name="HANDLER_HOSTNAME" /></translation>
 <translation id="3212468046572043669">Sťahovanie sa začalo. Ak si ho chcete zobraziť, potiahnite zhora a klepnite na tlačidlo Späť.</translation>
 <translation id="3212581601480735796">Vaša aktivita v zariadení <ph name="HOSTNAME" /> je sledovaná</translation>
@@ -2460,7 +2458,6 @@ Ak chcete skryť možnosti zaplatenia neskôr, prejdite do sekcie <ph name="BEGI
 <translation id="507130231501693183">Poštová schránka č. 4</translation>
 <translation id="5077767274537436092">Použiť iný prístupový kľúč</translation>
 <translation id="5078060223219502807">Heslo, ktoré ste práve použili, bolo nájdené v zozname hesiel odhalených pri porušení ochrany údajov. Ak chcete svoje účty zabezpečiť, Správca hesiel ho odporúča okamžite zmeniť a uložené heslá skontrolovať.</translation>
-<translation id="5082949343606863311">Systémové údaje vrátane polí formulára a výkonnosti funkcií sa analyzujú s cieľom zlepšiť budúce návrhy</translation>
 <translation id="5087286274860437796">Certifikát servera je momentálne neplatný</translation>
 <translation id="5087580092889165836">Pridať kartu</translation>
 <translation id="5088142053160410913">Správa operátorovi</translation>
@@ -2514,7 +2511,6 @@ Ak chcete skryť možnosti zaplatenia neskôr, prejdite do sekcie <ph name="BEGI
 <translation id="5156995531130738884">Vytvor učebný plán s osnovou pútavej hodiny pre moju triedu</translation>
 <translation id="5158275234811857234">Titulná strana</translation>
 <translation id="5159010409087891077">Otvorte stránku v novom okne inkognito (⇧⌘N)</translation>
-<translation id="5160781056848005130">Zdieľaním údajov s Googlom pomáhate zlepšovať vylepšené automatické dopĺňanie</translation>
 <translation id="5161334686036120870">Predmet:</translation>
 <translation id="5161506081086828129">Odkladač č. 9</translation>
 <translation id="5164537320435517152">Odstrániť súbory o <ph name="MINUTES" /> min</translation>
@@ -4196,7 +4192,6 @@ Ak chcete skryť možnosti zaplatenia neskôr, prejdite do sekcie <ph name="BEGI
 <translation id="7961493403319780137">Ďalšie informácie o tejto funkcii – automatické dopĺňanie overovacích kódov z Gmailu</translation>
 <translation id="7962467575542381659">Počítač platformy</translation>
 <translation id="7966803981046576691">Typ účtu úlohy</translation>
-<translation id="7967973398323409409">Informácie, ktoré automaticky dopĺňate, sa nikomu nezobrazujú</translation>
 <translation id="79682505114836835">Hodnota <ph name="VALUE" /> nie je platný hex kód farby.</translation>
 <translation id="7968982339740310781">Zobraziť podrobnosti</translation>
 <translation id="7972714317346275248">Štandard PKCS #1 SHA-384 so šifrovaním RSA</translation>
@@ -4661,7 +4656,6 @@ Ak chcete skryť možnosti zaplatenia neskôr, prejdite do sekcie <ph name="BEGI
 <translation id="8775863327608679820">Vydavatelia spôsobov platby Kúpte hneď, plaťte neskôr umožňujúci platiť priebežne sú otvorení na polovičnú výšku.</translation>
 <translation id="8776789089819232268">Všetky vaše objednávky</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Keď požiadate o vylepšené automatické dopĺňanie, vaše údaje o používaní, žiadosti a podrobnosti o stránke sa zdieľajú s Googlom, aby sa zlepšilo prostredie automatického dopĺňania</translation>
 <translation id="8781278378794969337">Tlačidlo Preložiť stránku, ktorého aktivovaním preložíte túto stránku pomocou Prekladača Google</translation>
 <translation id="8790007591277257123">&amp;Znova vymazať</translation>
 <translation id="8790668801880409584">Ukladať a vypĺňať informácie o cestovaní</translation>

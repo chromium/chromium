@@ -550,7 +550,6 @@ Anders wordt dit geblokkeerd door je privacyinstellingen. Hierdoor werkt de cont
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Geen}=1{1 site}other{# sites}}</translation>
 <translation id="1924727005275031552">Nieuw</translation>
-<translation id="1927930548546198515">Chrome registreert hoe je de functie gebruikt, zoals je verzoeken en gedrag als je suggesties accepteert of negeert</translation>
 <translation id="1932098463447129402">Niet vóór</translation>
 <translation id="1932629105611536854">Postcode voor bezorging</translation>
 <translation id="1935353813610900265">Feedback sturen voor zoeken in geschiedenis, mogelijk gemaakt door AI</translation>
@@ -1318,7 +1317,6 @@ Het kan langer dan normaal duren voordat je app wordt gestart.</translation>
 <translation id="3207830513221832868"><ph name="BLOCKED_URL" /> kan niet-gezinsvriendelijke content bevatten</translation>
 <translation id="3207960819495026254">Toegevoegd aan 'Bookmarks'</translation>
 <translation id="3209034400446768650">Pagina kan geld in rekening brengen</translation>
-<translation id="3209071504641569648">Je verzoeken, paginatitels en URL's worden naar Google gestuurd en kunnen worden beoordeeld om verbeterd automatisch invullen te verbeteren</translation>
 <translation id="3211727636285361260">Links van <ph name="PROTOCOL" /> openen via <ph name="HANDLER_HOSTNAME" /></translation>
 <translation id="3212468046572043669">Download gestart. Als je deze wilt bekijken, sleep je vanaf de bovenkant en tik je op de terugknop.</translation>
 <translation id="3212581601480735796">Je activiteit op <ph name="HOSTNAME" /> wordt gecontroleerd</translation>
@@ -2458,7 +2456,6 @@ Je kunt ook contact opnemen met de site-eigenaar en voorstellen dat die upgradet
 <translation id="507130231501693183">Mailbox 4</translation>
 <translation id="5077767274537436092">Een andere toegangssleutel gebruiken</translation>
 <translation id="5078060223219502807">Het wachtwoord dat je net hebt gebruikt, is gevonden bij een gegevenslek. Wachtwoordmanager raadt je aan dit wachtwoord nu te wijzigen en je opgeslagen wachtwoorden te checken om je account te beveiligen.</translation>
-<translation id="5082949343606863311">Systeemgegevens, waaronder formuliervelden en functieprestaties, worden geanalyseerd om toekomstige suggesties te verbeteren</translation>
 <translation id="5087286274860437796">Het servercertificaat is momenteel niet geldig.</translation>
 <translation id="5087580092889165836">Kaart toevoegen</translation>
 <translation id="5088142053160410913">Bericht aan bediener</translation>
@@ -2512,7 +2509,6 @@ Je kunt ook contact opnemen met de site-eigenaar en voorstellen dat die upgradet
 <translation id="5156995531130738884">Stel een lesplan op voor een sessie met engagement voor mijn klas</translation>
 <translation id="5158275234811857234">Omslag</translation>
 <translation id="5159010409087891077">Pagina openen in een nieuw incognitovenster (⇧⌘N)</translation>
-<translation id="5160781056848005130">Je helpt ons verbeterd automatisch invullen te verbeteren door gegevens te delen met Google</translation>
 <translation id="5161334686036120870">Onderwerp:</translation>
 <translation id="5161506081086828129">Stapeleenheid 9</translation>
 <translation id="5164537320435517152">Bestanden over <ph name="MINUTES" /> min verwijderen</translation>
@@ -4194,7 +4190,6 @@ Aanvullende informatie:
 <translation id="7961493403319780137">Meer informatie over deze functie - Verificatiecodes automatisch invullen vanuit Gmail</translation>
 <translation id="7962467575542381659">Platformapparaat</translation>
 <translation id="7966803981046576691">Type taakaccount</translation>
-<translation id="7967973398323409409">De informatie die je automatisch invult, wordt door niemand gezien</translation>
 <translation id="79682505114836835">De waarde <ph name="VALUE" /> is een ongeldige hexadecimale kleur.</translation>
 <translation id="7968982339740310781">Details bekijken</translation>
 <translation id="7972714317346275248">PKCS nr. 1 SHA-384 met RSA-versleuteling</translation>
@@ -4658,7 +4653,6 @@ Aanvullende informatie:
 <translation id="8775863327608679820">Uitgevers van Koop nu, betaal later die beschikbaar zijn voor betalen in termijnen, zijn op halve hoogte geopend.</translation>
 <translation id="8776789089819232268">Al je bestellingen</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Als je een verzoek indient voor verbeterd automatisch invullen, worden je gebruiksgegevens, verzoeken en paginagegevens gedeeld met Google om de functionaliteit voor automatisch invullen te verbeteren</translation>
 <translation id="8781278378794969337">Knop Pagina vertalen. Activeer deze om deze pagina te vertalen met Google Translate.</translation>
 <translation id="8790007591277257123">&amp;Opnieuw verwijderen</translation>
 <translation id="8790668801880409584">Reisinformatie opslaan en invullen</translation>

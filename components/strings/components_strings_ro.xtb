@@ -550,7 +550,6 @@
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Niciunul}=1{1 site}few{# site-uri}other{# de site-uri}}</translation>
 <translation id="1924727005275031552">Nou</translation>
-<translation id="1927930548546198515">Chrome înregistrează modul în care folosești funcția, de exemplu, solicitările și comportamentul tău când accepți sau ignori sugestii</translation>
 <translation id="1932098463447129402">Nu înainte de</translation>
 <translation id="1932629105611536854">Codul poștal pentru livrare</translation>
 <translation id="1935353813610900265">Trimite feedback pentru căutarea în istoric, bazată pe AI</translation>
@@ -1321,7 +1320,6 @@ Pentru a ascunde opțiunile de plată mai târziu, accesează <ph name="BEGIN_LI
 <translation id="3207830513221832868"><ph name="BLOCKED_URL" /> poate să includă conținut destinat adulților</translation>
 <translation id="3207960819495026254">Marcată</translation>
 <translation id="3209034400446768650">Pagina poate percepe o taxă</translation>
-<translation id="3209071504641569648">Solicitările, titlurile paginilor și adresele URL sunt trimise la Google și pot fi examinate pentru a îmbunătăți completarea automată îmbunătățită</translation>
 <translation id="3211727636285361260">Deschide linkurile <ph name="PROTOCOL" /> prin <ph name="HANDLER_HOSTNAME" /></translation>
 <translation id="3212468046572043669">A început descărcarea. Ca să o vezi, trage din partea de sus și atinge butonul Înapoi.</translation>
 <translation id="3212581601480735796">Activitatea ta de pe <ph name="HOSTNAME" /> este monitorizată</translation>
@@ -2464,7 +2462,6 @@ Pentru a ascunde opțiunile de plată mai târziu, accesează <ph name="BEGIN_LI
 <translation id="507130231501693183">Căsuța de e-mail 4</translation>
 <translation id="5077767274537436092">Folosește altă cheie de acces</translation>
 <translation id="5078060223219502807">Parola pe care tocmai ai folosit-o a fost găsită într-o încălcare a securității datelor. Pentru a-ți proteja conturile, Managerul de parole îți recomandă să schimbi parola acum și să verifici parolele salvate.</translation>
-<translation id="5082949343606863311">Datele de sistem, inclusiv câmpurile din formulare și performanța funcțiilor, sunt analizate pentru a îmbunătăți sugestiile viitoare</translation>
 <translation id="5087286274860437796">Momentan, certificatul serverului este nevalid.</translation>
 <translation id="5087580092889165836">Adaugă un card</translation>
 <translation id="5088142053160410913">Mesajul pentru operator</translation>
@@ -2518,7 +2515,6 @@ Pentru a ascunde opțiunile de plată mai târziu, accesează <ph name="BEGIN_LI
 <translation id="5156995531130738884">Creează un plan de lecție, conturând o sesiune captivantă pentru clasa mea</translation>
 <translation id="5158275234811857234">Copertă</translation>
 <translation id="5159010409087891077">Deschide pagina într-o fereastră incognito nouă (⇧⌘N)</translation>
-<translation id="5160781056848005130">Contribui la îmbunătățirea completării automate îmbunătățite trimițând date la Google</translation>
 <translation id="5161334686036120870">Subiect:</translation>
 <translation id="5161506081086828129">Receptorul de hârtie 9</translation>
 <translation id="5164537320435517152">Șterge fișierele în <ph name="MINUTES" /> min.</translation>
@@ -4201,7 +4197,6 @@ Detalii suplimentare:
 <translation id="7961493403319780137">Află mai multe despre această funcție: completează automat codurile de verificare din Gmail</translation>
 <translation id="7962467575542381659">Dispozitiv de pe platformă</translation>
 <translation id="7966803981046576691">Tipul contului sarcinii</translation>
-<translation id="7967973398323409409">Nimeni nu vede niciodată informațiile pe care le completezi automat</translation>
 <translation id="79682505114836835">Valoarea <ph name="VALUE" /> este o culoare hexazecimală nevalidă.</translation>
 <translation id="7968982339740310781">Afișați detaliile</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 cu criptare RSA</translation>
@@ -4666,7 +4661,6 @@ Detalii suplimentare:
 <translation id="8775863327608679820">Emitenții de servicii Cumpără acum, plătește mai târziu disponibili pentru plata în timp, deschiși la jumătate din înălțime.</translation>
 <translation id="8776789089819232268">Toate comenzile tale</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Când faci o solicitare pentru completarea automată îmbunătățită, datele de utilizare, solicitările și detaliile paginilor se trimit la Google pentru a îmbunătăți experiența de completare automată</translation>
 <translation id="8781278378794969337">Butonul Tradu pagina, activează pentru a traduce această pagină cu Google Traducere</translation>
 <translation id="8790007591277257123">&amp;Repetați ștergerea</translation>
 <translation id="8790668801880409584">Salvează și completează informațiile de călătorie</translation>

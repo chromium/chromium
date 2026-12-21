@@ -550,7 +550,6 @@ Bestela, pribatutasun-ezarpenek blokeatu egingo dute baimen hori. Baimen honekin
 <translation id="1919526244108283799">400 × 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Bat ere ez}=1{1 webgune}other{# webgune}}</translation>
 <translation id="1924727005275031552">Berriak</translation>
-<translation id="1927930548546198515">Chrome-k eginbidea nola erabiltzen duzun erregistratzen du; adibidez, egiten dituzun eskaerak eta iradokizunak onartzean edo baztertzean duzun portaera</translation>
 <translation id="1932098463447129402">Data hau ondoren</translation>
 <translation id="1932629105611536854">Entregaren posta-kodea</translation>
 <translation id="1935353813610900265">Bidali AA bidez historian egindako bilaketari buruzko oharrak</translation>
@@ -1318,7 +1317,6 @@ Geroago ordaintzeko aukerak ezkutatzeko, joan <ph name="BEGIN_LINK" />Ordainketa
 <translation id="3207830513221832868">Baliteke <ph name="BLOCKED_URL" /> webguneak helduentzako edukia izatea</translation>
 <translation id="3207960819495026254">Laster-marka gisa gordea</translation>
 <translation id="3209034400446768650">Baliteke orriak dirua kobratzea</translation>
-<translation id="3209071504641569648">Zure eskaerak, orrien izenak eta URLak Google-ra bidaltzen dira, eta baliteke betetze automatiko hobetua hobetzeko berrikustea</translation>
 <translation id="3211727636285361260">Ireki <ph name="PROTOCOL" /> estekak <ph name="HANDLER_HOSTNAME" /> bidez</translation>
 <translation id="3212468046572043669">Deskargatzen hasi da. Ikusteko, arrastatu goitik eta sakatu atzera egiteko botoia.</translation>
 <translation id="3212581601480735796"><ph name="HOSTNAME" /> webgunean egiten ari zarena gainbegiratzen ari dira</translation>
@@ -2460,7 +2458,6 @@ Geroago ordaintzeko aukerak ezkutatzeko, joan <ph name="BEGIN_LINK" />Ordainketa
 <translation id="507130231501693183">4. postontzia</translation>
 <translation id="5077767274537436092">Erabili beste sarbide-gako bat</translation>
 <translation id="5078060223219502807">Erabili berri duzun pasahitza datuen isilpekotasunaren urratze batean aurkitu da. Kontuak babesteko, Pasahitz-kudeatzailea aplikazioak pasahitza orain aldatzea gomendatzen du, eta gero gordeta dauzkazun pasahitzak seguruak direla egiaztatzea.</translation>
-<translation id="5082949343606863311">Sistemaren datuak (inprimaki-eremuak eta eginbideen errendimendua barne) etorkizuneko iradokizunak hobetzeko analizatzen dira</translation>
 <translation id="5087286274860437796">Une honetan ez du balio zerbitzariaren ziurtagiriak.</translation>
 <translation id="5087580092889165836">Gehitu txartel bat</translation>
 <translation id="5088142053160410913">Operadorearentzako mezua</translation>
@@ -2514,7 +2511,6 @@ Geroago ordaintzeko aukerak ezkutatzeko, joan <ph name="BEGIN_LINK" />Ordainketa
 <translation id="5156995531130738884">Egin eskola-plan baten zirriborro bat, nire ikasgelarako saio erakargarri baten eskema bat duena</translation>
 <translation id="5158275234811857234">Azala</translation>
 <translation id="5159010409087891077">Ireki orria ezkutuko moduko leiho berri batean (⇧⌘N)</translation>
-<translation id="5160781056848005130">Betetze automatiko hobetua hobetzen laguntzen ari zara datuak Google-rekin partekatuz</translation>
 <translation id="5161334686036120870">Gaia:</translation>
 <translation id="5161506081086828129">9. pilatzailea</translation>
 <translation id="5164537320435517152">Ezabatu fitxategiak <ph name="MINUTES" /> min barru</translation>
@@ -4195,7 +4191,6 @@ Xehetasun gehiago:
 <translation id="7961493403319780137">Lortu eginbide honi buruzko informazio gehiago: Gmail-eko egiaztapen-kodeen betetze automatikoa.</translation>
 <translation id="7962467575542381659">Plataformako makina</translation>
 <translation id="7966803981046576691">Laneko kontu mota</translation>
-<translation id="7967973398323409409">Inork ez du ikusten betetze automatikoaren bidez ematen duzun informazioa</translation>
 <translation id="79682505114836835">"<ph name="VALUE" />" kolore hamaseitar baliogabea da.</translation>
 <translation id="7968982339740310781">Ikusi xehetasunak</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 RSA enkriptatzearekin</translation>
@@ -4659,7 +4654,6 @@ Xehetasun gehiago:
 <translation id="8775863327608679820">"Epekako ordainketen jaulkitzaile erabilgarriak, denboran zehar ordaintzeko" leihoa altuera erdian irekita dago.</translation>
 <translation id="8776789089819232268">Zure eskaera guztiak</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Betetze automatiko hobetua erabiltzeko eskaera bat egiten duzunean, erabilera-datuak, eskaerak eta orriaren xehetasunak Google-rekin partekatzen dira, betetze automatikoaren erabilera hobetzeko</translation>
 <translation id="8781278378794969337">Orria itzultzeko botoia: aktiba ezazu orria Google Translate-rekin itzultzeko</translation>
 <translation id="8790007591277257123">&amp;Berregin ezabatzea</translation>
 <translation id="8790668801880409584">Gorde eta bete bidaiari buruzko informazioa</translation>

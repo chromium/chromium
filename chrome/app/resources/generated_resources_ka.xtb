@@ -343,6 +343,7 @@
 <translation id="1343920184519992513">გააგრძელეთ იქიდან, სადაც შეჩერდით, და გახსენით გვერდების კონკრეტული წყობა</translation>
 <translation id="1344216785734288669">Apple-ის პაროლები</translation>
 <translation id="1346748346194534595">მარჯვნივ</translation>
+<translation id="1348450173527248695">Gemini Chrome-ში რომ კვლავ გამოიყენოთ, დააწკაპუნეთ აქ</translation>
 <translation id="1352834119074414157">ეს ნაკრები, შესაძლოა, გაფუჭებული ან გატეხილი იყოს. დახურეთ ფანჯარა და სცადეთ მისი ხელახლა ჩამოტვირთვა</translation>
 <translation id="1354045473509304750"><ph name="HOST" />-ისთვის თქვენი კამერის გამოყენებისა და გადააგილების კლავინდებურად დაშვება</translation>
 <translation id="1354148503392558902">მიმდინარეობს პაროლის შეცვლა...</translation>
@@ -892,6 +893,7 @@
 <translation id="1949980990364952348">აპის სახელი</translation>
 <translation id="1950875465199125152">ჩანართების გვერდზე დასაბრუნებლად ჩანართების ზოლზე მარჯვენა დაწკაპუნებით აირჩიეთ „ჩანართების ვერტიკალურად ჩვენება“</translation>
 <translation id="1951823516285577843">ალტერნატივის პოვნა</translation>
+<translation id="1953584308438464864">ფანჯრების გახსნა</translation>
 <translation id="1953626242273481999">გსურთ დისტანციური გამართვის დაშვება?</translation>
 <translation id="1953796913175502363">თქვენი სამსახურის პროფილის დაყენება</translation>
 <translation id="1954597385941141174">საიტებს შეუძლია USB მოწყობილობებთან დაკავშირების თხოვნა</translation>
@@ -1541,6 +1543,7 @@
 <translation id="2671451824761031126">თქვენი სანიშნეები და პარამეტრები მზად არის</translation>
 <translation id="267276224968585180">Chrome ტვირთავს დროშებს ბრძანებათა სტრიქონის ფაილიდან. ამან შეიძლება იქონიოს გავლენა სტაბილურობსა და უსაფრთხოებაზე.</translation>
 <translation id="2673135533890720193">დათვალიერების ისტორიის წაკითხვა</translation>
+<translation id="2673647146397140906">Gemini Chrome-ში რომ კვლავ გამოიყენოთ, აირჩიეთ Gemini-ს ღილაკი ფანჯრის ზედა ნაწილში ან დააჭირეთ კლავიშების კომბინაციას <ph name="HOTKEY" /></translation>
 <translation id="2674756932811577764">ეფექტების დაპაუზება</translation>
 <translation id="2675160405921703214">გაიცანით Gemini Chrome-ში</translation>
 <translation id="2676084251379299915">ეს გაფართოება გაითიშა კორპორაციული წესების მიხედვით, რადგან ის აღარ არის ხელმისაწვდომი Chrome Web Store-ში.</translation>
@@ -2217,6 +2220,7 @@
 <translation id="3389326266972418853">ვრცლად პაროლის ავტომატიზებული შეცვლის შესახებ</translation>
 <translation id="3390442085511866400">ვიდეოს &amp;კადრის შენახვა, როგორც...</translation>
 <translation id="3390530051434634135">შენიშვნა: <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">გახსენით Gemini Chrome-ში ნებისმიერ დროს ფანჯრის ზედა ნაწილში მოცემული Gemini-ს ღილაკით</translation>
 <translation id="3393554941209044235">Chrome-ის მიერ დოკუმენტების ანალიზი</translation>
 <translation id="3394072120086516913">პერსონალური კომპიუტერი დაკავშირებულია კაბელით, ხოლო გადაცემის მოწყობილობა — Wi-Fi ქსელით</translation>
 <translation id="3394850431319394743">ნებადართულია, გამოიყენოს იდენტიფიკატორები დაცული კონტენტის დასაკრავად</translation>
@@ -5515,6 +5519,7 @@
 <translation id="6970861306198150268">დარწმუნდით, რომ ამ საიტისთვის თქვენს ამჟამინდელ პაროლს ინახავთ</translation>
 <translation id="6971184043765343932">თქვენ მიერ ატვირთული სურათი</translation>
 <translation id="6971570759801670426"><ph name="CREDENTIAL_TYPE" />-ის რედაქტირება მომხმარებლის სახელისთვის: <ph name="USER_EMAIL" /></translation>
+<translation id="6972562776435626296">შეუძლებელია ჩანართის გადატანა სხვადასხვა პროფილის ან რეჟიმის მქონე ფანჯრებს შორის.</translation>
 <translation id="697312151395002334">ამომხტარი ფანჯრების გამოგზავნა და გადამისამართებების გამოყენება დაშვებულია</translation>
 <translation id="69739764870135975">თუ Google თქვენი ნაგულისხმევი საძიებო სისტემაცაა, უკეთეს, კონტექსტური თვალსაზრისით შესაფერის, შემოთავაზებებს იხილავთ</translation>
 <translation id="6975703659587052829">უსაფრთხოების მნიშვნელოვანი განახლება</translation>
@@ -5531,6 +5536,7 @@
 <translation id="698428203349952091">დაამატეთ საიტი დაუშვებელთა სიაში</translation>
 <translation id="6985235333261347343">Microsoft გასაღების აღდგენის აგენტი</translation>
 <translation id="698524779381350301">წვდომის ავტომატურად დაშვება მითითებულ საიტებზე</translation>
+<translation id="6985734337846842170">ჩანართის გადატანა ვერ ხერხდება.</translation>
 <translation id="6986887242592019603">ცადეთ ჩანართების ზოლის ჩაკეცვა მეტი სივრცის მისაღებად</translation>
 <translation id="6988403677482707277">ჩანართი გადატანილია ჩანართების ზოლის დასაწყისში</translation>
 <translation id="6988572888918530647">თქვენი Google ანგარიშის მართვა</translation>
@@ -5820,6 +5826,7 @@
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" /> — მოთხოვნილია ნებართვა, გამოხმაურებისთვის დააჭირეთ კლავიშს F6</translation>
 <translation id="7290005709287747471">დეაქტივაცია</translation>
 <translation id="7290139233643258082">თემის გამოყენება</translation>
+<translation id="7290439797519280788">ხელახლა გახსენით Gemini Chrome-ში ნებისმიერ დროს</translation>
 <translation id="7292067737327289208">თქვენს <ph name="BEGIN_LINK" />ბრაუზერს მართავს<ph name="END_LINK" /> თქვენი ორგანიზაცია, თქვენს <ph name="BEGIN_LINK" />პროფილს<ph name="END_LINK" /> კი — <ph name="PROFILE_DOMAIN" /></translation>
 <translation id="7293774463163321848">ძიების ისტორიის, Gemini ისტორიისა და პაროლების წაშლა შესაძლებელია მათი მართვის პარამეტრებიდან</translation>
 <translation id="7296503797589217366">აირჩეს საქაღალდე <ph name="FOLDER_TITLE" /></translation>
@@ -6095,6 +6102,7 @@
 <translation id="7586498138629385861">Chrome გააგრძელებს მუშაობას, სანამ Chrome პროგრამები გახსნილი იქნება.</translation>
 <translation id="7587297195142686341">Gemini-ს შეუძლია თქვენი სახელით ავტორიზაცია</translation>
 <translation id="7589448773774086276">გაყოფის ახალი ხედი მიმდინარე ჩანართით</translation>
+<translation id="7590653189062281777">Gemini Chrome-ში რომ კვლავ გამოიყენოთ, დააწკაპუნეთ აქ ან დააჭირეთ კლავიშების კომბინაციას <ph name="HOTKEY" /></translation>
 <translation id="7592220421768782272">ვიჯეტები არ არის</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (შეცდომის კოდი: <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">გახსენით Mac-ის მენიუს ზოლიდან</translation>
@@ -6164,6 +6172,7 @@
 <translation id="7664442418269614729">გამოიყენეთ ეს ბარათი თქვენს iPhone-ში</translation>
 <translation id="7665445336029073980">ჩამოტვირთვის სრული ისტორია</translation>
 <translation id="766635563210446220">პაროლების იმპორტირება ვერ მოხერხდა. შეამოწმეთ <ph name="FILENAME" /> და დარწმუნდით, რომ ის სწორად არის ფორმატირებული. <ph name="BEGIN_LINK" />შეიტყვეთ მეტი<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">Gemini Chrome-ში რომ კვლავ გამოიყენოთ, აირჩიეთ Gemini-ს ღილაკი ფანჯრის ზედა ნაწილში</translation>
 <translation id="7668423670802040666">Google პაროლების მმართველში <ph name="ACCOUNT" />-ისთვის</translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{PIN-კოდი არასწორია. დაგრჩათ ერთი მცდელობა.}other{PIN-კოდი არასწორია. დაგრჩათ # მცდელობა.}}</translation>
 <translation id="7671130400130574146">სისტემის სათაურის ზოლის და საზღვრების გამოყენება</translation>

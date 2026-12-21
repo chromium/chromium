@@ -550,7 +550,6 @@ Par défaut, ce type d'accès est bloqué par vos paramètres de confidentialit�
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Aucun}=1{1 site}one{# site}other{# sites}}</translation>
 <translation id="1924727005275031552">Nouvelle</translation>
-<translation id="1927930548546198515">Chrome enregistre la façon dont vous utilisez la fonctionnalité, par exemple vos requêtes et votre comportement lorsque vous acceptez ou ignorez les suggestions</translation>
 <translation id="1932098463447129402">Pas avant le</translation>
 <translation id="1932629105611536854">Code postal de livraison</translation>
 <translation id="1935353813610900265">Envoyez des commentaires sur la recherche dans l'historique optimisée par l'IA</translation>
@@ -1321,7 +1320,6 @@ Pour masquer les options de paiement différé, accédez aux <ph name="BEGIN_LIN
 <translation id="3207830513221832868"><ph name="BLOCKED_URL" /> peut comporter du contenu réservé à un public averti</translation>
 <translation id="3207960819495026254">Favori</translation>
 <translation id="3209034400446768650">Cette page peut vous facturer de l'argent</translation>
-<translation id="3209071504641569648">Vos requêtes, titres de pages et URL sont envoyés à Google et peuvent être examinés pour perfectionner la saisie automatique améliorée</translation>
 <translation id="3211727636285361260">Ouvrir les liens <ph name="PROTOCOL" /> via <ph name="HANDLER_HOSTNAME" /></translation>
 <translation id="3212468046572043669">Le téléchargement a commencé. Pour le voir, faites glisser depuis le haut, puis appuyez sur le bouton Retour.</translation>
 <translation id="3212581601480735796">Votre activité sur <ph name="HOSTNAME" /> est surveillée</translation>
@@ -2464,7 +2462,6 @@ Pour masquer les options de paiement différé, accédez aux <ph name="BEGIN_LIN
 <translation id="507130231501693183">Boîte aux lettres 4</translation>
 <translation id="5077767274537436092">Utiliser une autre clé d'accès</translation>
 <translation id="5078060223219502807">Le mot de passe que vous venez d'utiliser a été détecté lors d'une violation de données. Pour sécuriser vos comptes, le Gestionnaire de mots de passe vous recommande de le modifier immédiatement, puis de vérifier vos mots de passe enregistrés.</translation>
-<translation id="5082949343606863311">Les données système, y compris les champs de formulaire et les performances des fonctionnalités, sont analysées pour améliorer vos futures suggestions</translation>
 <translation id="5087286274860437796">Le certificat actuel du serveur n'est pas valide.</translation>
 <translation id="5087580092889165836">Ajouter une carte</translation>
 <translation id="5088142053160410913">Message à l'opérateur</translation>
@@ -2518,7 +2515,6 @@ Pour masquer les options de paiement différé, accédez aux <ph name="BEGIN_LIN
 <translation id="5156995531130738884">Rédige un plan de cours, en décrivant une séance intéressante pour ma classe</translation>
 <translation id="5158275234811857234">Couverture</translation>
 <translation id="5159010409087891077">Ouvrir la page dans une nouvelle fenêtre de navigation privée (⇧⌘N)</translation>
-<translation id="5160781056848005130">Vous contribuez à améliorer la saisie automatique améliorée en partageant des données avec Google</translation>
 <translation id="5161334686036120870">Sujet :</translation>
 <translation id="5161506081086828129">Empileur 9</translation>
 <translation id="5164537320435517152">Supprimer les fichiers dans <ph name="MINUTES" /> min</translation>
@@ -4202,7 +4198,6 @@ Informations supplémentaires :
 <translation id="7961493403319780137">En savoir plus sur cette fonctionnalité - Saisir automatiquement les codes de validation depuis Gmail</translation>
 <translation id="7962467575542381659">Machine de la plate-forme</translation>
 <translation id="7966803981046576691">Type de compte de travail</translation>
-<translation id="7967973398323409409">Personne ne peut voir les informations que vous saisissez automatiquement</translation>
 <translation id="79682505114836835">La couleur hexadécimale "<ph name="VALUE" />" n'est pas valide.</translation>
 <translation id="7968982339740310781">Afficher les détails</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 avec chiffrement RSA</translation>
@@ -4666,7 +4661,6 @@ Informations supplémentaires :
 <translation id="8775863327608679820">Liste des émetteurs Acheter maintenant, payer plus tard disponibles pour le paiement échelonné, ouverte à mi-hauteur.</translation>
 <translation id="8776789089819232268">Toutes vos commandes</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Lorsque vous effectuez une requête avec la saisie automatique améliorée, vos données d'utilisation, vos requêtes et les détails de la page sont partagés avec Google afin d'améliorer l'expérience de saisie automatique</translation>
 <translation id="8781278378794969337">Bouton "Traduire la page" à activer pour traduire cette page avec Google Traduction</translation>
 <translation id="8790007591277257123">&amp;Rétablir la suppression</translation>
 <translation id="8790668801880409584">Enregistrer et saisir les informations de voyage</translation>

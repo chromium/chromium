@@ -550,7 +550,6 @@ Pretējā gadījumā šī iespēja būtu liegta saskaņā ar jūsu konfidenciali
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Nav}=1{1 vietne}zero{# vietnes}one{# vietne}other{# vietnes}}</translation>
 <translation id="1924727005275031552">Jaunā</translation>
-<translation id="1927930548546198515">Chrome reģistrē, kā izmantojat šo funkciju, piemēram, jūsu pieprasījumus un rīcību, kad pieņemat vai ignorējat ieteikumus.</translation>
 <translation id="1932098463447129402">Nevis pirms</translation>
 <translation id="1932629105611536854">Piegādes pasta indekss</translation>
 <translation id="1935353813610900265">Sūtiet atsauksmes par MI nodrošināto meklēšanu vēsturē</translation>
@@ -1321,7 +1320,6 @@ Lai paslēptu vēlākas maksāšanas iespējas, pārejiet uz <ph name="BEGIN_LIN
 <translation id="3207830513221832868">Vietnē <ph name="BLOCKED_URL" /> var būt ietverts galvenokārt pieaugušajiem paredzēts saturs.</translation>
 <translation id="3207960819495026254">Atzīmēts kā grāmatzīme</translation>
 <translation id="3209034400446768650">Lapā var tikt iekasēta nauda</translation>
-<translation id="3209071504641569648">Jūsu pieprasījumi, lapu nosaukumi un vietrāži URL tiek nosūtīti uzņēmumam Google un var tikt pārskatīti, lai padarītu precīzāku uzlaboto automātisko aizpildi.</translation>
 <translation id="3211727636285361260">Atvērt <ph name="PROTOCOL" /> saites, izmantojot <ph name="HANDLER_HOSTNAME" /></translation>
 <translation id="3212468046572043669">Lejupielāde ir sākta. Lai to skatītu, velciet no augšdaļas un pieskarieties pogai Atpakaļ.</translation>
 <translation id="3212581601480735796">Jūsu veiktās darbības pakalpojumā <ph name="HOSTNAME" /> tiek uzraudzītas</translation>
@@ -2462,7 +2460,6 @@ Varat arī sazināties ar vietnes īpašnieku un ieteikt jaunināt vietni uz pro
 <translation id="507130231501693183">4. pastkaste</translation>
 <translation id="5077767274537436092">Izmantot citu piekļuves atslēgu</translation>
 <translation id="5078060223219502807">Nupat izmantotā parole ir atklāta datu aizsardzības pārkāpuma dēļ. Lai aizsargātu kontus, Paroļu pārvaldnieks iesaka nekavējoties to nomainīt un pēc tam pārbaudīt saglabātās paroles.</translation>
-<translation id="5082949343606863311">Lai uzlabotu turpmākos ieteikumus, tiek analizēti sistēmas dati, tostarp veidlapu lauki un funkciju veiktspēja.</translation>
 <translation id="5087286274860437796">Servera sertifikāts šobrīd nav derīgs.</translation>
 <translation id="5087580092889165836">Pievienot karti</translation>
 <translation id="5088142053160410913">Ziņojums operatoram</translation>
@@ -2516,7 +2513,6 @@ Varat arī sazināties ar vietnes īpašnieku un ieteikt jaunināt vietni uz pro
 <translation id="5156995531130738884">Izveido stundas plāna melnrakstu ar saistošu nodarbību manai klasei.</translation>
 <translation id="5158275234811857234">Vāks</translation>
 <translation id="5159010409087891077">Atvērt lapu jaunā inkognito režīma logā (⇧⌘N)</translation>
-<translation id="5160781056848005130">Kopīgojot datus ar Google, jūs palīdzat pilnveidot uzlabotās automātiskās aizpildes funkciju</translation>
 <translation id="5161334686036120870">Temats:</translation>
 <translation id="5161506081086828129">9. izvades vieta</translation>
 <translation id="5164537320435517152">Dzēst failus pēc <ph name="MINUTES" /> min</translation>
@@ -4199,7 +4195,6 @@ Papildu informācija:
 <translation id="7961493403319780137">Uzzināt vairāk par šo funkciju — automātiskā verifikācijas kodu aizpilde no Gmail</translation>
 <translation id="7962467575542381659">Platformas ierīce</translation>
 <translation id="7966803981046576691">Darba konta veids</translation>
-<translation id="7967973398323409409">Neviens nekad neredz automātiski aizpildīto informāciju.</translation>
 <translation id="79682505114836835">Vērtība “<ph name="VALUE" />” nav derīga krāsa heksadecimālajā sistēmā.</translation>
 <translation id="7968982339740310781">Skatīt detalizētu informāciju</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 ar RSA šifrējumu</translation>
@@ -4664,7 +4659,6 @@ Papildu informācija:
 <translation id="8775863327608679820">Maksājumu veida “Pērciet tūlīt, maksājiet vēlāk” pakalpojumu sniedzēju (kuri ļauj maksāt pa daļām) saraksts ir atvērts pusekrāna augstumā.</translation>
 <translation id="8776789089819232268">Visi jūsu pasūtījumi</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Kad iesniedzat pieprasījumu par uzlabotu automātisko aizpildi, jūsu lietojuma dati, pieprasījumi un lapas informācija tiek kopīgota ar uzņēmumu Google, lai uzlabotu automātisko aizpildi.</translation>
 <translation id="8781278378794969337">Poga “Tulkot lapu”. Aktivizējiet, lai tulkotu šo lapu, izmantojot Google tulkotāju.</translation>
 <translation id="8790007591277257123">&amp;Atcelt dzēšanas atsaukšanu</translation>
 <translation id="8790668801880409584">Saglabāt un aizpildīt informāciju par ceļošanu</translation>

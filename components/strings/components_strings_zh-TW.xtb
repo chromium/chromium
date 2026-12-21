@@ -549,7 +549,6 @@
 <translation id="1919526244108283799">400 x 600 公釐</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{無}=1{1 個網站}other{# 個網站}}</translation>
 <translation id="1924727005275031552">新地址</translation>
-<translation id="1927930548546198515">Chrome 會記錄功能使用情形，例如你的要求，以及你接受或忽略建議時的互動行為</translation>
 <translation id="1932098463447129402">此日期之後：</translation>
 <translation id="1932629105611536854">送貨地址郵遞區號</translation>
 <translation id="1935353813610900265">針對採用 AI 技術的搜尋記錄功能提供意見</translation>
@@ -1319,7 +1318,6 @@
 <translation id="3207830513221832868">「<ph name="BLOCKED_URL" />」可能含有兒童不宜的內容</translation>
 <translation id="3207960819495026254">已加入書籤</translation>
 <translation id="3209034400446768650">這個頁面可能會產生費用</translation>
-<translation id="3209071504641569648">你的要求、網頁標題和網址傳送給 Google，並可能交由人工審查，以改進強化版自動填入功能</translation>
 <translation id="3211727636285361260">透過 <ph name="HANDLER_HOSTNAME" /> 開啟<ph name="PROTOCOL" />連結</translation>
 <translation id="3212468046572043669">目前已開始下載。如要查看，請從頂端向下拖曳，然後輕觸返回按鈕</translation>
 <translation id="3212581601480735796">你在 <ph name="HOSTNAME" /> 上進行的活動正遭到監控</translation>
@@ -2462,7 +2460,6 @@
 <translation id="507130231501693183">出紙槽 4</translation>
 <translation id="5077767274537436092">使用其他密碼金鑰</translation>
 <translation id="5078060223219502807">系統發現你剛才使用的密碼因為資料侵害事件而遭到外洩。為確保帳戶安全，密碼管理工具建議你立即變更這組密碼，然後檢查已儲存的密碼。</translation>
-<translation id="5082949343606863311">系統會分析表單欄位和功能效能等系統資料，以持續改良日後的建議內容</translation>
 <translation id="5087286274860437796">伺服器憑證目前無效。</translation>
 <translation id="5087580092889165836">新增信用卡</translation>
 <translation id="5088142053160410913">給操作員的訊息</translation>
@@ -2516,7 +2513,6 @@
 <translation id="5156995531130738884">草擬教案，為我的課堂規劃精彩課程</translation>
 <translation id="5158275234811857234">封面</translation>
 <translation id="5159010409087891077">在新的無痕視窗中開啟網頁 (⇧ + ⌘ + N 鍵)</translation>
-<translation id="5160781056848005130">將資料提供給 Google，即可協助改良強化版自動填入功能</translation>
 <translation id="5161334686036120870">標題：</translation>
 <translation id="5161506081086828129">堆疊出紙器 9</translation>
 <translation id="5164537320435517152"><ph name="MINUTES" /> 分鐘後刪除檔案</translation>
@@ -4199,7 +4195,6 @@
 <translation id="7961493403319780137">進一步瞭解這項功能 - 自動填入 Gmail 提供的驗證碼</translation>
 <translation id="7962467575542381659">平台機器</translation>
 <translation id="7966803981046576691">工作帳戶類型</translation>
-<translation id="7967973398323409409">自動填入的資訊不會向任何人顯示</translation>
 <translation id="79682505114836835">「<ph name="VALUE" />」是無效的十六進位顏色值。</translation>
 <translation id="7968982339740310781">查看詳細資料</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 (使用 RSA 加密)</translation>
@@ -4663,7 +4658,6 @@
 <translation id="8775863327608679820">提供分期付款服務的「先買後付」發卡機構已顯示在畫面下半部。</translation>
 <translation id="8776789089819232268">所有訂單</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">當你的要求觸發強化版自動填入時，你的使用資料、要求和網頁詳細資料會提供給 Google，以提升自動填入體驗</translation>
 <translation id="8781278378794969337">「翻譯網頁」按鈕，啟動後即可使用 Google 翻譯來翻譯這個網頁</translation>
 <translation id="8790007591277257123">重做刪除(&amp;R)</translation>
 <translation id="8790668801880409584">儲存及填入旅遊資訊</translation>

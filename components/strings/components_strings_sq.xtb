@@ -550,7 +550,6 @@ Ndryshe kjo do të bllokohet nga cilësimet e tua të privatësisë. Kjo do ta l
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Asnjë}=1{1 sajt}other{# sajte}}</translation>
 <translation id="1924727005275031552">I ri</translation>
-<translation id="1927930548546198515">Chrome regjistron se si e përdor veçorinë, si p.sh. kërkesat dhe sjelljen tënde kur pranon ose shpërfill sugjerimet</translation>
 <translation id="1932098463447129402">Jo më parë</translation>
 <translation id="1932629105611536854">Kodi ZIP i dërgesës</translation>
 <translation id="1935353813610900265">Dërgo komente për kërkimin te historiku, mundësuar nga IA-ja</translation>
@@ -1321,7 +1320,6 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="3207830513221832868"><ph name="BLOCKED_URL" /> mund të ketë përmbajtje për të rritur</translation>
 <translation id="3207960819495026254">Regjistruar në faqeshënues</translation>
 <translation id="3209034400446768650">Faqja mund të tarifojë para</translation>
-<translation id="3209071504641569648">Kërkesat, titujt e faqeve dhe URL-të e tua dërgohen te Google dhe mund të shqyrtohen për të përmirësuar plotësimin automatik të përmirësuar</translation>
 <translation id="3211727636285361260">Hap lidhjet e <ph name="PROTOCOL" /> nëpërmjet <ph name="HANDLER_HOSTNAME" /></translation>
 <translation id="3212468046572043669">Shkarkimi filloi. Për ta shikuar, zvarrite nga kreu dhe prek butonin "prapa"</translation>
 <translation id="3212581601480735796">Aktiviteti yt në <ph name="HOSTNAME" /> po monitorohet</translation>
@@ -2464,7 +2462,6 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="507130231501693183">Kutia postare 4</translation>
 <translation id="5077767274537436092">Përdor një çelës tjetër kalimi</translation>
 <translation id="5078060223219502807">Fjalëkalimi që sapo përdore u gjet në një nxjerrje të paautorizuar të të dhënave. Për të mbrojtur llogaritë e tua, "Menaxheri i fjalëkalimeve" rekomandon që ta ndryshosh atë tani dhe më pas të kontrollosh fjalëkalimet e ruajtura.</translation>
-<translation id="5082949343606863311">Të dhënat e sistemit, duke përfshirë fushat e formularëve dhe performancën e veçorive, analizohen për të përmirësuar sugjerimet e ardhshme</translation>
 <translation id="5087286274860437796">Certifikata e serverit është e pavlefshme në këtë moment.</translation>
 <translation id="5087580092889165836">Shto kartë</translation>
 <translation id="5088142053160410913">Mesazhi për operatorin</translation>
@@ -2518,7 +2515,6 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="5156995531130738884">Harto një plan mësimi, duke përvijuar një seancë angazhuese për orën time të mësimit</translation>
 <translation id="5158275234811857234">Kapak</translation>
 <translation id="5159010409087891077">Hape faqen në një dritare të re "të fshehtë" (⇧⌘N)</translation>
-<translation id="5160781056848005130">Po ndihmon në përmirësimin e plotësimit automatik të përmirësuar duke ndarë të dhënat me Google</translation>
 <translation id="5161334686036120870">Subjekti:</translation>
 <translation id="5161506081086828129">Stivuesi 9</translation>
 <translation id="5164537320435517152">Fshi skedarët pas <ph name="MINUTES" /> min.</translation>
@@ -4199,7 +4195,6 @@ Detaje shtesë:
 <translation id="7961493403319780137">Mëso më shumë rreth kësaj veçorie - "Plotësimi automatik i kodeve të verifikimit" nga Gmail</translation>
 <translation id="7962467575542381659">Makineria e platformës</translation>
 <translation id="7966803981046576691">Lloji i llogarisë së punës</translation>
-<translation id="7967973398323409409">Informacionet që plotëson automatikisht nuk shihen asnjëherë nga askush</translation>
 <translation id="79682505114836835">Vlera "<ph name="VALUE" />" është një ngjyrë hekzadecimale e pavlefshme.</translation>
 <translation id="7968982339740310781">Shiko detajet</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 me enkriptim RSA</translation>
@@ -4663,7 +4658,6 @@ Detaje shtesë:
 <translation id="8775863327608679820">Lëshuesit e "Bli tani, paguaj më vonë" që disponohen për të paguar me kalimin e kohës janë hapur në gjysmë lartësi.</translation>
 <translation id="8776789089819232268">Të gjitha porositë e tua</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Kur bën një kërkesë për plotësimin automatik të përmirësuar, të dhënat e përdorimit, kërkesat dhe detajet e faqes ndahen me Google për të përmirësuar përvojën e plotësimit automatik</translation>
 <translation id="8781278378794969337">Butoni "Përkthe faqen". Aktivizoje për ta përkthyer këtë faqe me "Përkthe me Google"</translation>
 <translation id="8790007591277257123">&amp;Bëje përsëri fshirjen</translation>
 <translation id="8790668801880409584">Ruaj dhe plotëso informacionet për udhëtimin</translation>

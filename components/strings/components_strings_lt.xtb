@@ -550,7 +550,6 @@ Kitu atveju tai bus užblokuota pagal jūsų privatumo nustatymus. Taip turinys,
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Nėra}=1{1 svetainė}one{# svetainė}few{# svetainės}many{# svetainės}other{# svetainių}}</translation>
 <translation id="1924727005275031552">Naujas</translation>
-<translation id="1927930548546198515">„Chrome“ registruoja, kaip naudojate šią funkciją, pvz., užklausas ir elgseną, kai priimate ar ignoruojate pasiūlymus</translation>
 <translation id="1932098463447129402">Nuo</translation>
 <translation id="1932629105611536854">Pristatymo pašto kodas</translation>
 <translation id="1935353813610900265">Siųsti atsiliepimus apie DI teikiamą istorijos paiešką</translation>
@@ -1322,7 +1321,6 @@ Jei norite paslėpti mokėjimo vėliau parinktis, eikite į <ph name="BEGIN_LINK
 <translation id="3207830513221832868"><ph name="BLOCKED_URL" /> gali būti suaugusiesiems skirto turinio</translation>
 <translation id="3207960819495026254">Pažymėta</translation>
 <translation id="3209034400446768650">Puslapyje galite būti apmokestinti</translation>
-<translation id="3209071504641569648">Užklausos, puslapių pavadinimai ir URL siunčiami „Google“ ir gali būti peržiūrimi siekiant patobulinti išmanųjį automatinį pildymą</translation>
 <translation id="3211727636285361260">Atidaryti <ph name="PROTOCOL" /> nuorodas naudojant „<ph name="HANDLER_HOSTNAME" />“</translation>
 <translation id="3212468046572043669">Atsisiuntimas pradėtas. Jei norite jį peržiūrėti, vilkite nuo viršaus ir palieskite mygtuką „Atgal“</translation>
 <translation id="3212581601480735796">Jūsų veikla <ph name="HOSTNAME" /> stebima</translation>
@@ -2465,7 +2463,6 @@ Jei norite paslėpti mokėjimo vėliau parinktis, eikite į <ph name="BEGIN_LINK
 <translation id="507130231501693183">4 pašto dėžutė</translation>
 <translation id="5077767274537436092">Naudoti kitą prieigos raktą</translation>
 <translation id="5078060223219502807">Slaptažodis, kurį ką tik naudojote, buvo rastas duomenų saugos pažeidime. Siekiant užtikrinti paskyrų saugumą, Slaptažodžių tvarkyklė rekomenduoja pakeisti jį dabar ir patikrinti išsaugotus slaptažodžius.</translation>
-<translation id="5082949343606863311">Sistemos duomenys, įskaitant formų laukus ir funkcijų našumą, analizuojami siekiant pagerinti būsimus pasiūlymus</translation>
 <translation id="5087286274860437796">Šiuo metu serverio sertifikatas negalioja.</translation>
 <translation id="5087580092889165836">Pridėti kortelę</translation>
 <translation id="5088142053160410913">Pranešimas operatoriui</translation>
@@ -2519,7 +2516,6 @@ Jei norite paslėpti mokėjimo vėliau parinktis, eikite į <ph name="BEGIN_LINK
 <translation id="5156995531130738884">Sukurk pamokos plano juodraštį, kuriame būtų apibrėžta įtraukianti pamoka mano klasei</translation>
 <translation id="5158275234811857234">Viršelis</translation>
 <translation id="5159010409087891077">Atidarykite puslapį naujame inkognito lange (⇧⌘N)</translation>
-<translation id="5160781056848005130">Padedate tobulinti patobulintą automatinį pildymą bendrindami duomenis su „Google“</translation>
 <translation id="5161334686036120870">Tema:</translation>
 <translation id="5161506081086828129">9 dėtuvė</translation>
 <translation id="5164537320435517152">Ištrinti failus po <ph name="MINUTES" /> min.</translation>
@@ -4202,7 +4198,6 @@ Papildoma išsami informacija:
 <translation id="7961493403319780137">Sužinokite daugiau apie šią funkciją – automatinis patvirtinimo kodų pildymas iš „Gmail“</translation>
 <translation id="7962467575542381659">Platformos įrenginys</translation>
 <translation id="7966803981046576691">Užduoties paskyros tipas</translation>
-<translation id="7967973398323409409">Informacija, kurią automatiškai užpildote, niekam nėra matoma</translation>
 <translation id="79682505114836835">Vertė „<ph name="VALUE" />“ yra netinkamas šešioliktainis spalvos kodas.</translation>
 <translation id="7968982339740310781">Žiūrėti išsamią informaciją</translation>
 <translation id="7972714317346275248">PKCS Nr. 1 SHA-384 su RSA šifruote</translation>
@@ -4667,7 +4662,6 @@ Papildoma išsami informacija:
 <translation id="8775863327608679820">Paslaugos „Pirkite dabar, mokėkite vėliau“ išdavėjai, leidžiantys mokėti per laiką, atidaryti per pusę ekrano aukščio.</translation>
 <translation id="8776789089819232268">Visi jūsų užsakymai</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Kai pateikiate išmaniojo automatinio pildymo užklausą, naudojimo duomenys, užklausos ir puslapio išsamios informacijos duomenys bendrinami su „Google“, kad būtų galima tobulinti automatinio pildymo funkciją</translation>
 <translation id="8781278378794969337">Mygtukas „Versti puslapį“; suaktyvinkite, kad galėtumėte išversti šį puslapį naudodami „Google“ vertėją</translation>
 <translation id="8790007591277257123">&amp;Ištrinti dar kartą</translation>
 <translation id="8790668801880409584">Išsaugoti ir užpildyti kelionių informaciją</translation>

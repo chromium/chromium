@@ -550,7 +550,6 @@ Ezt egyéb esetben letiltják az Ön adatvédelmi beállításai. Az engedélyez
 <translation id="1919526244108283799">400 × 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Nincs}=1{1 webhely}other{# webhely}}</translation>
 <translation id="1924727005275031552">Új</translation>
-<translation id="1927930548546198515">A Chrome naplózza a funkció használatát, például az Ön kéréseit és a viselkedését a javaslatok elfogadásakor vagy figyelmen kívül hagyásakor.</translation>
 <translation id="1932098463447129402">Ez előtt nem:</translation>
 <translation id="1932629105611536854">Kézbesítési hely irányítószáma</translation>
 <translation id="1935353813610900265">Visszajelzés küldése az előzmények közötti, AI-alapú kereséséről</translation>
@@ -1319,7 +1318,6 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="3207830513221832868">A(z) <ph name="BLOCKED_URL" /> felnőtteknek szóló tartalmat tartalmazhat</translation>
 <translation id="3207960819495026254">Könyvjelző rögzítve</translation>
 <translation id="3209034400446768650">Az oldal díjat számíthat fel</translation>
-<translation id="3209071504641569648">A rendszer elküldi a Google-nak a kéréseket, az oldalcímeket és az URL-eket, és előfordulhat, hogy ellenőrzik őket a továbbfejlesztett automatikus kitöltés javítása érdekében.</translation>
 <translation id="3211727636285361260">A(z) <ph name="PROTOCOL" /> linkjeinek megnyitása a következőn keresztül: <ph name="HANDLER_HOSTNAME" /></translation>
 <translation id="3212468046572043669">A letöltés megkezdődött. A megtekintéséhez húzza lefelé ujját a képernyő tetejéről, és érintse meg a Vissza gombot</translation>
 <translation id="3212581601480735796">Figyelik a(z) <ph name="HOSTNAME" /> webhelyen végzett tevékenységeit</translation>
@@ -2461,7 +2459,6 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="507130231501693183">4. postaláda</translation>
 <translation id="5077767274537436092">Másik azonosítókulcs használata</translation>
 <translation id="5078060223219502807">Kiderült, hogy a most használt jelszava adatvédelmi incidensben volt érintett. Fiókjai biztonságának megőrzése érdekében a Jelszókezelő a jelszó haladéktalan módosítását, majd a mentett jelszavak ellenőrzését javasolja.</translation>
-<translation id="5082949343606863311">A rendszeradatok (például az űrlapmezők és a funkciók teljesítménye) elemzésre kerülnek a jövőbeli javaslatok javítása érdekében.</translation>
 <translation id="5087286274860437796">A szerver tanúsítványa jelenleg nem érvényes.</translation>
 <translation id="5087580092889165836">Kártya hozzáadása</translation>
 <translation id="5088142053160410913">Üzenet az operátornak</translation>
@@ -2515,7 +2512,6 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="5156995531130738884">Készíts egy óravázlatot, amely egy érdekes órát vázol fel az osztályom számára</translation>
 <translation id="5158275234811857234">Borító</translation>
 <translation id="5159010409087891077">Oldal megnyitása új inkognitó ablakban (⇧⌘N)</translation>
-<translation id="5160781056848005130">Az adatok Google-lal való megosztásával segít a továbbfejlesztett automatikus kitöltés javításában</translation>
 <translation id="5161334686036120870">Tárgy:</translation>
 <translation id="5161506081086828129">9. kötegelő</translation>
 <translation id="5164537320435517152">Fájlok törlése <ph name="MINUTES" /> perc múlva</translation>
@@ -4198,7 +4194,6 @@ További részletek:
 <translation id="7961493403319780137">További információ erről a funkcióról – Ellenőrző kódok automatikus kitöltése a Gmailből</translation>
 <translation id="7962467575542381659">Platform – gép</translation>
 <translation id="7966803981046576691">Munka fióktípusa</translation>
-<translation id="7967973398323409409">Az automatikusan kitöltött információkat senki sem láthatja</translation>
 <translation id="79682505114836835">A(z) „<ph name="VALUE" />” érvénytelen hexadecimális színkód.</translation>
 <translation id="7968982339740310781">Részletek megjelenítése</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 RSA titkosítással</translation>
@@ -4663,7 +4658,6 @@ További részletek:
 <translation id="8775863327608679820">A következő ablak félmagasságban van megnyitva: A Késleltetett fizetés fizetési módot biztosító azon szolgáltatók, amelyeknél rendelkezésre áll a részletfizetés.</translation>
 <translation id="8776789089819232268">Az összes rendelése</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Amikor továbbfejlesztett automatikus kitöltést kér, a használati adatait, a kéréseit és az oldal részleteit megosztjuk a Google-lal az automatikus kitöltési élmény javítása érdekében.</translation>
 <translation id="8781278378794969337">Oldal lefordítása gomb. A gombot megnyomva lefordíthatja ezt az oldalt a Google Fordító segítségével.</translation>
 <translation id="8790007591277257123">&amp;Törlés újra</translation>
 <translation id="8790668801880409584">Utazási adatok mentése és kitöltése</translation>

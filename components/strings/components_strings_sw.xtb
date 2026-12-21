@@ -550,7 +550,6 @@ Usipoiruhusu, itazuiwa na mipangilio yako ya faragha. Hali hii itaruhusu maudhui
 <translation id="1919526244108283799">Milimita 400 x 600</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Hamna}=1{Tovuti 1}other{Tovuti #}}</translation>
 <translation id="1924727005275031552">Mpya</translation>
-<translation id="1927930548546198515">Chrome hurekodi jinsi unatumia kipengele hicho, kama vile maombi na mwenendo wako unapokubali au kupuuza mapendekezo</translation>
 <translation id="1932098463447129402">Sio Kabla</translation>
 <translation id="1932629105611536854">Msimbo wa eneo la kufikisha</translation>
 <translation id="1935353813610900265">Tuma maoni kuhusu historia ya utafutaji inayowezeshwa na AI</translation>
@@ -1321,7 +1320,6 @@ Ili ufiche chaguo za kulipa baadaye, nenda kwenye <ph name="BEGIN_LINK" />mipang
 <translation id="3207830513221832868">Huenda <ph name="BLOCKED_URL" /> ina maudhui ya watu wazima</translation>
 <translation id="3207960819495026254">Imealamishwa</translation>
 <translation id="3209034400446768650">Huenda ukurasa ukakutoza</translation>
-<translation id="3209071504641569648">Maombi, majina ya kurasa na URL zako hutumwa kwa Google na huenda zikakaguliwa ili kuimarisha kipengele cha kujaza kiotomatiki kulikoboreshwa</translation>
 <translation id="3211727636285361260">Fungua viungo vya <ph name="PROTOCOL" /> kupitia <ph name="HANDLER_HOSTNAME" /></translation>
 <translation id="3212468046572043669">Upakuaji umeanza. Ili uuone, buruta kutoka juu na uguse kitufe cha kurudi nyuma</translation>
 <translation id="3212581601480735796">Shughuli zako kwenye <ph name="HOSTNAME" /> zinafuatiliwa</translation>
@@ -2464,7 +2462,6 @@ Ili ufiche chaguo za kulipa baadaye, nenda kwenye <ph name="BEGIN_LINK" />mipang
 <translation id="507130231501693183">Kikasha cha barua cha nne</translation>
 <translation id="5077767274537436092">Tumia Ufunguo Tofauti wa Siri</translation>
 <translation id="5078060223219502807">Nenosiri ulilotumia hivi punde limepatikana kwenye ufichuzi haramu wa data. Ili uimarishe usalama wa akaunti zako, Kidhibiti cha Manenosiri kinapendekeza ulibadilishe sasa kisha ukague manenosiri yako yaliyohifadhiwa.</translation>
-<translation id="5082949343606863311">Data ya mfumo, ikijumuisha sehemu za kujaza fomu na utendaji wa kipengele, huchanganuliwa ili kuboresha mapendekezo ya siku zijazo</translation>
 <translation id="5087286274860437796">Cheti cha seva si sahihi kwa sasa.</translation>
 <translation id="5087580092889165836">Ongeza kadi</translation>
 <translation id="5088142053160410913">Ujumbe kwa ishara maalum ya utafutaji</translation>
@@ -2518,7 +2515,6 @@ Ili ufiche chaguo za kulipa baadaye, nenda kwenye <ph name="BEGIN_LINK" />mipang
 <translation id="5156995531130738884">Andaa rasimu ya mpangilio wa somo, ukielezea kipindi cha kushirikisha cha darasa langu</translation>
 <translation id="5158275234811857234">Jalada</translation>
 <translation id="5159010409087891077">Fungua ukurasa kwenye dirisha fiche jipya (⇧⌘N)</translation>
-<translation id="5160781056848005130">Kwa kuruhusu Google ifikie data, unasaidia kuimarisha hali iliyoboreshwa ya kujaza kiotomatiki</translation>
 <translation id="5161334686036120870">Mada:</translation>
 <translation id="5161506081086828129">Tupio la kutoa la printa la tisa</translation>
 <translation id="5164537320435517152">Futa faili baada ya dak <ph name="MINUTES" /></translation>
@@ -4199,7 +4195,6 @@ Ili ufiche chaguo za kulipa baadaye, nenda kwenye <ph name="BEGIN_LINK" />mipang
 <translation id="7961493403319780137">Pata maelezo zaidi kuhusu kipengele hiki - Kujaza kiotomatiki namba za kuthibitisha kutoka Gmail</translation>
 <translation id="7962467575542381659">Mashine ya mfumo</translation>
 <translation id="7966803981046576691">Aina ya akaunti ya kazi</translation>
-<translation id="7967973398323409409">Hakuna mtu yeyote anayeweza kuona maelezo unayojaza kiotomatiki</translation>
 <translation id="79682505114836835">Thamani ya "<ph name="VALUE" />" ni rangi ya heksadesimali isiyo sahihi.</translation>
 <translation id="7968982339740310781">Ona maelezo</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 Na Usimbaji wa RSA</translation>
@@ -4662,7 +4657,6 @@ Ili ufiche chaguo za kulipa baadaye, nenda kwenye <ph name="BEGIN_LINK" />mipang
 <translation id="8775863327608679820">Kidirisha cha watoaji wa huduma ya Nunua sasa, lipa baadaye wanaopatikana ili ulipie polepole kimefunguliwa katika skrini nusu.</translation>
 <translation id="8776789089819232268">Oda zako zote</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Unapoomba kipengele cha kujaza kiotomatiki kulikoboreshwa, data yako ya matumizi, maombi na maelezo ya ukurasa hutumwa kwa Google ili kuboresha hali ya kutumia kipengele cha kujaza kiotomatiki</translation>
 <translation id="8781278378794969337">Kitufe cha 'Tafsiri ukurasa', washa ili utafsiri ukurasa huu kwa kutumia Google Tafsiri</translation>
 <translation id="8790007591277257123">Rudia kufuta</translation>
 <translation id="8790668801880409584">Hifadhi na ujaze maelezo ya usafiri</translation>

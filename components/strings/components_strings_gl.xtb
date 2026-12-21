@@ -547,7 +547,6 @@ En caso contrario, a configuración de privacidade impedirao. Se o permites, o c
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Ningún}=1{1 sitio}other{# sitios}}</translation>
 <translation id="1924727005275031552">Novo</translation>
-<translation id="1927930548546198515">Chrome rexistra como usas a función, como as túas solicitudes e o teu comportamento cando aceptas ou ignoras as suxestións</translation>
 <translation id="1932098463447129402">Posterior a</translation>
 <translation id="1932629105611536854">Código postal de entrega</translation>
 <translation id="1935353813610900265">Envía comentarios sobre as buscas no historial con tecnoloxía de IA</translation>
@@ -1317,7 +1316,6 @@ Para ocultar as opcións de pago aprazado, vai á <ph name="BEGIN_LINK" />config
 <translation id="3207830513221832868"><ph name="BLOCKED_URL" /> pode incluír contido non adecuado para menores</translation>
 <translation id="3207960819495026254">Engadida a marcadores</translation>
 <translation id="3209034400446768650">Nesta páxina pódense aplicar cargos</translation>
-<translation id="3209071504641569648">As túas solicitudes, os títulos das páxinas e os URL envíanse a Google e poden someterse a un proceso de revisión para mellorar a función de autocompletar mellorada</translation>
 <translation id="3211727636285361260">Abrir as ligazóns de <ph name="PROTOCOL" /> mediante <ph name="HANDLER_HOSTNAME" /></translation>
 <translation id="3212468046572043669">Iniciouse a descarga. Para vela, arrastra o cursor desde a parte superior e toca o botón para volver</translation>
 <translation id="3212581601480735796">Estase supervisando a túa actividade en <ph name="HOSTNAME" /></translation>
@@ -2457,7 +2455,6 @@ Para ocultar as opcións de pago aprazado, vai á <ph name="BEGIN_LINK" />config
 <translation id="507130231501693183">Caixa de correo 4</translation>
 <translation id="5077767274537436092">Usar outra clave de acceso</translation>
 <translation id="5078060223219502807">O contrasinal que acabas de utilizar viuse implicado nunha violación da seguranza dos datos. Para protexer as túas contas, o xestor de contrasinais recomenda que o cambies de inmediato e que despois comprobes os contrasinais gardados.</translation>
-<translation id="5082949343606863311">Analízanse os datos do sistema (por exemplo, os campos de formulario e o rendemento das funcións) para mellorar as suxestións futuras</translation>
 <translation id="5087286274860437796">O certificado do servidor non é válido neste momento.</translation>
 <translation id="5087580092889165836">Engadir tarxeta</translation>
 <translation id="5088142053160410913">Mensaxe para o operador</translation>
@@ -2511,7 +2508,6 @@ Para ocultar as opcións de pago aprazado, vai á <ph name="BEGIN_LINK" />config
 <translation id="5156995531130738884">Redacta un plan de clase que describa unha sesión interesante para a miña clase</translation>
 <translation id="5158275234811857234">Portada</translation>
 <translation id="5159010409087891077">Abre a páxina nunha nova ventá do modo de incógnito (⇧⌘N)</translation>
-<translation id="5160781056848005130">Estás axudando a mellorar a función de autocompletar mellorada ao compartir datos con Google</translation>
 <translation id="5161334686036120870">Asunto:</translation>
 <translation id="5161506081086828129">Amontoador 9</translation>
 <translation id="5164537320435517152">Eliminar ficheiros dentro de <ph name="MINUTES" /> minutos</translation>
@@ -4191,7 +4187,6 @@ Detalles adicionais:
 <translation id="7961493403319780137">Máis información sobre esta función: Autocompletar os códigos de verificación de Gmail</translation>
 <translation id="7962467575542381659">Máquina da plataforma</translation>
 <translation id="7966803981046576691">Tipo de conta para o traballo</translation>
-<translation id="7967973398323409409">Ninguén pode ver a información que autocompletas</translation>
 <translation id="79682505114836835">O valor "<ph name="VALUE" />" é unha cor hexadecimal non válida.</translation>
 <translation id="7968982339740310781">Ver detalles</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 con cifrado RSA</translation>
@@ -4654,7 +4649,6 @@ Detalles adicionais:
 <translation id="8775863327608679820">A lista de emisores de pago aprazado dispoñibles para pagar a prazos está aberta a altura media.</translation>
 <translation id="8776789089819232268">Todos os teus pedidos</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Cando lle fas unha solicitude á función de autocompletar mellorada, os teus datos de uso, as túas solicitudes e os detalles da páxina compártense con Google para mellorar a experiencia de autocompletar</translation>
 <translation id="8781278378794969337">Botón para traducir páxina. Actívao para traducir esta páxina co Tradutor de Google</translation>
 <translation id="8790007591277257123">&amp;Refacer eliminación</translation>
 <translation id="8790668801880409584">Gardar e completar información de viaxes</translation>

@@ -343,6 +343,7 @@
 <translation id="1343920184519992513">আপনি যেখানে ছেড়ে গিয়েছিলেন সেখান থেকেই আবার শুরু করুন এবং পৃষ্ঠার একটি নির্দিষ্ট সেট খুলুন</translation>
 <translation id="1344216785734288669">Apple Passwords</translation>
 <translation id="1346748346194534595">ডানে</translation>
+<translation id="1348450173527248695">Chrome-এ Gemini আবার ব্যবহার করতে এখানে ক্লিক করুন</translation>
 <translation id="1352834119074414157">এই বান্ডেলে কোনও সমস্যা থাকতে পারে বা এটি চুরি হয়ে থাকতে পারে। এই উইন্ডো বন্ধ করে এটি আবার ডাউনলোড করুন</translation>
 <translation id="1354045473509304750">আপনার ক্যামেরা ব্যবহার করতে এবং সরাতে <ph name="HOST" />-কে অনুমতি দেওয়ার বিষয়টি চালিয়ে যান</translation>
 <translation id="1354148503392558902">পাসওয়ার্ড পরিবর্তন করা হচ্ছে...</translation>
@@ -902,6 +903,7 @@
 <translation id="1949980990364952348">অ্যাপের নাম</translation>
 <translation id="1950875465199125152">আপনি ট্যাব বারে রাইট-ক্লিক করে এবং “ট্যাবগুলি উল্লম্বভাবে দেখান” বিকল্পটি বেছে নিয়ে আপনার ট্যাবগুলিকে আবার পাশে সরিয়ে দিতে পারবেন</translation>
 <translation id="1951823516285577843">বিকল্প খুঁজুন</translation>
+<translation id="1953584308438464864">খোলা উইন্ডো</translation>
 <translation id="1953626242273481999">রিমোট ডিবাগিংয়ের অনুমতি দিতে চান?</translation>
 <translation id="1953796913175502363">আপনার অফিস প্রোফাইল সেট-আপ করুন</translation>
 <translation id="1954597385941141174">USB ডিভাইসের সাথে কানেক্ট করতে, সাইট অনুমতি চাইতে পারে</translation>
@@ -1554,6 +1556,7 @@
 <translation id="2671451824761031126">আপনার বুকমার্কস এবং সেটিংস প্রস্তুত আছে</translation>
 <translation id="267276224968585180">Chrome, কমান্ড-লাইন ফাইল থেকে ফ্ল্যাগ লোড করছে। স্থিতিশীলতা ও নিরাপত্তা প্রভাবিত হতে পারে।</translation>
 <translation id="2673135533890720193">আপনার ব্রাউজিং ইতিহাস পড়ুন</translation>
+<translation id="2673647146397140906">Chrome-এ Gemini আবার ব্যবহার করতে, উইন্ডোর উপরে Gemini বোতামটি বেছে নিন অথবা <ph name="HOTKEY" /> প্রেস করুন</translation>
 <translation id="2674756932811577764">এফেক্ট পজ করুন</translation>
 <translation id="2675160405921703214">Chrome-এ Gemini-র সাথে পরিচিত হন</translation>
 <translation id="2676084251379299915">এই এক্সটেনশন এন্টারপ্রাইজ নীতি অনুযায়ী বন্ধ করা হয়েছে কারণ এটি আর Chrome ওয়েব স্টোরে উপলভ্য নেই।</translation>
@@ -2230,6 +2233,7 @@
 <translation id="3389326266972418853">অটোমেটেড পাসওয়ার্ড পরিবর্তন সম্পর্কে আরও তথ্য</translation>
 <translation id="3390442085511866400">এই হিসেবে ভিডিও ফ্রেম সেভ করুন...</translation>
 <translation id="3390530051434634135">মনে রাখবেন: <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">উইন্ডোর উপরে Gemini বোতামটি ব্যবহার করে যেকোনও সময় Chrome-এ Gemini আবার খুলুন</translation>
 <translation id="3393554941209044235">Chrome ডকুমেন্টের বিশ্লেষণ</translation>
 <translation id="3394072120086516913">PC তার দিয়ে যুক্ত এবং কাস্ট ডিভাইস ওয়াই-ফাই নেটওয়ার্কে আছে</translation>
 <translation id="3394850431319394743">সুরক্ষিত কন্টেন্ট চালানোর জন্য শনাক্তকারী ব্যবহারের অনুমতি দেওয়া হয়েছে</translation>
@@ -5531,6 +5535,7 @@
 <translation id="6970861306198150268">আপনি এই সাইটের জন্য আপনার বর্তমান পাসওয়ার্ড সেভ করছেন কিনা দেখুন</translation>
 <translation id="6971184043765343932">আপনার আপলোড করা ছবি</translation>
 <translation id="6971570759801670426"><ph name="USER_EMAIL" />: ব্যবহারকারীর নামের জন্য <ph name="CREDENTIAL_TYPE" /> এডিট করুন</translation>
+<translation id="6972562776435626296">আলাদা প্রোফাইল বা মোড-সহ উইন্ডোর মধ্যে ট্যাব সরানো যাবে না।</translation>
 <translation id="697312151395002334">পপ-আপ পাঠানো ও রিডাইরেক্ট করার অনুমতি দেওয়া হয়েছে</translation>
 <translation id="69739764870135975">তাছাড়া, Google আপনার ডিফল্ট সার্চ ইঞ্জিন হিসেবে সেট করা থাকলে, আপনি আরও ভাল ও প্রাসঙ্গিক সাজেশন দেখতে পাবেন</translation>
 <translation id="6975703659587052829">গুরুত্বপূর্ণ নিরাপত্তা আপডেট</translation>
@@ -5547,6 +5552,7 @@
 <translation id="698428203349952091">অনুমতি নেই তালিকাতে সাইট যোগ করুন</translation>
 <translation id="6985235333261347343">Microsoft Key Recovery Agent</translation>
 <translation id="698524779381350301">নিম্নলিখিত সাইটে নিজে থেকেই অ্যাক্সেস দিন</translation>
+<translation id="6985734337846842170">ট্যাব সরানো যাবে না।</translation>
 <translation id="6986887242592019603">আরও জায়গা পেতে ট্যাব বার আড়াল করে দেখুন</translation>
 <translation id="6988403677482707277">ট্যাবস্ট্রিপের শুরুতে ট্যাব সরানো হয়েছে</translation>
 <translation id="6988572888918530647">আপনার Google অ্যাকাউন্ট ম্যানেজ করুন</translation>
@@ -5837,6 +5843,7 @@
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" /> - অনুমতি চাওয়া হয়েছে, উত্তর দিতে F6 বোতাম প্রেস করুন</translation>
 <translation id="7290005709287747471">বন্ধ করুন</translation>
 <translation id="7290139233643258082">থিম প্রয়োগ করুন</translation>
+<translation id="7290439797519280788">যেকোনও সময় Chrome-এ Gemini আবার খুলুন</translation>
 <translation id="7292067737327289208">আপনার প্রতিষ্ঠান আপনার <ph name="BEGIN_LINK" />ব্রাউজার ম্যানেজ করে<ph name="END_LINK" /> এবং <ph name="PROFILE_DOMAIN" /> আপনার<ph name="BEGIN_LINK" /> প্রোফাইল ম্যানেজ করে<ph name="END_LINK" /></translation>
 <translation id="7293774463163321848">সার্চ ইতিহাস, Gemini ইতিহাস এবং পাসওয়ার্ড তাদের ম্যানেজমেন্ট সেটিংস থেকে মুছে যেতে পারে</translation>
 <translation id="7296503797589217366"><ph name="FOLDER_TITLE" /> ফোল্ডার বেছে নিন</translation>
@@ -6112,6 +6119,7 @@
 <translation id="7586498138629385861">Chrome অ্যাপগুলি খোলা থাকার সময় Chrome চালু থাকবে।</translation>
 <translation id="7587297195142686341">Gemini আপনার হয়ে সাইন-ইন করতে পারবে</translation>
 <translation id="7589448773774086276">বর্তমান ট্যাবে নতুন 'স্প্লিট ভিউ' তৈরি করুন</translation>
+<translation id="7590653189062281777">Chrome-এ Gemini আবার ব্যবহার করতে, এখানে ক্লিক করুন অথবা <ph name="HOTKEY" /> প্রেস করুন</translation>
 <translation id="7592220421768782272">কোনও উইজেট নেই</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (ভুল কোড <ph name="ERROR_CODE" />)।</translation>
 <translation id="7597816893408026784">Mac মেনু বার থেকে খুলুন</translation>
@@ -6181,6 +6189,7 @@
 <translation id="7664442418269614729">আপনার iPhone-এ এই কার্ড ব্যবহার করুন</translation>
 <translation id="7665445336029073980">ডাউনলোডের সম্পূর্ণ ইতিহাস</translation>
 <translation id="766635563210446220">পাসওয়ার্ড ইমপোর্ট করা যাচ্ছে না। <ph name="FILENAME" /> চেক করুন এবং এটি সঠিক ফর্ম্যাটে রয়েছে কিনা তা কনফার্ম করুন। <ph name="BEGIN_LINK" />আরও জানুন<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">Chrome-এ Gemini আবার ব্যবহার করতে উইন্ডোর উপরে Gemini বোতামটি বেছে নিন</translation>
 <translation id="7668423670802040666"><ph name="ACCOUNT" />-এর Google পাসওয়ার্ড ম্যানেজারে</translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{ভুল পিন। আপনি আর একবার চেষ্টা করতে পারবেন।}one{ভুল পিন। আপনি আর # বার চেষ্টা করতে পারবেন।}other{ভুল পিন। আপনি আর # বার চেষ্টা করতে পারবেন।}}</translation>
 <translation id="7671130400130574146">সিস্টেম শিরোনাম দণ্ড ও সীমানাগুলি ব্যবহার করুন</translation>

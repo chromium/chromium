@@ -550,7 +550,6 @@ Se não permitir, isto será bloqueado pelas suas definições de privacidade. I
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Nenhum}=1{1 site}other{# sites}}</translation>
 <translation id="1924727005275031552">Novo</translation>
-<translation id="1927930548546198515">O Chrome regista a forma como usa a funcionalidade, por exemplo, os seus pedidos e comportamento quando aceita ou ignora sugestões</translation>
 <translation id="1932098463447129402">Não anterior a</translation>
 <translation id="1932629105611536854">Código postal de entrega</translation>
 <translation id="1935353813610900265">Envie feedback para a pesquisa do histórico com tecnologia de IA</translation>
@@ -1321,7 +1320,6 @@ Para ocultar as opções para pagar depois, aceda às <ph name="BEGIN_LINK" />de
 <translation id="3207830513221832868">O URL <ph name="BLOCKED_URL" /> pode ter conteúdo não apropriado para menores</translation>
 <translation id="3207960819495026254">Adicionado aos marcadores</translation>
 <translation id="3209034400446768650">A página pode efetuar cobranças</translation>
-<translation id="3209071504641569648">Os seus pedidos, os títulos das páginas e os URLs são enviados para a Google e podem ser revistos para melhorar o preenchimento automático melhorado</translation>
 <translation id="3211727636285361260">Abrir links de <ph name="PROTOCOL" /> em <ph name="HANDLER_HOSTNAME" /></translation>
 <translation id="3212468046572043669">Transferência iniciada. Para a ver, arraste a partir da parte superior e toque no botão anterior</translation>
 <translation id="3212581601480735796">A sua atividade em <ph name="HOSTNAME" /> está a ser monitorizada</translation>
@@ -2464,7 +2462,6 @@ Para ocultar as opções para pagar depois, aceda às <ph name="BEGIN_LINK" />de
 <translation id="507130231501693183">Caixa de correio 4</translation>
 <translation id="5077767274537436092">Usar uma chave de acesso diferente</translation>
 <translation id="5078060223219502807">A palavra-passe que acabou de usar foi encontrada numa violação de dados. Para proteger as suas contas, o Gestor de Palavras-passe recomenda que a altere agora e, de seguida, verifique as suas palavras-passe guardadas.</translation>
-<translation id="5082949343606863311">Os dados do sistema, incluindo os campos de formulários e o desempenho das funcionalidades, são analisados para melhorar as sugestões futuras</translation>
 <translation id="5087286274860437796">De momento, o certificado do servidor não é válido.</translation>
 <translation id="5087580092889165836">Adicionar cartão</translation>
 <translation id="5088142053160410913">Mensagem para o operador</translation>
@@ -2518,7 +2515,6 @@ Para ocultar as opções para pagar depois, aceda às <ph name="BEGIN_LINK" />de
 <translation id="5156995531130738884">Prepara um plano de aula, estruturando uma sessão apelativa para a minha turma</translation>
 <translation id="5158275234811857234">Capa</translation>
 <translation id="5159010409087891077">Abrir a página numa nova janela de navegação anónima (⇧⌘N)</translation>
-<translation id="5160781056848005130">Está a ajudar a melhorar o preenchimento automático melhorado partilhando dados com a Google</translation>
 <translation id="5161334686036120870">Assunto:</translation>
 <translation id="5161506081086828129">Empilhador 9</translation>
 <translation id="5164537320435517152">Eliminar ficheiros dentro de <ph name="MINUTES" /> min</translation>
@@ -4200,7 +4196,6 @@ Detalhes adicionais:
 <translation id="7961493403319780137">Saber mais sobre esta funcionalidade: preencher automaticamente códigos de validação do Gmail</translation>
 <translation id="7962467575542381659">Computador da plataforma</translation>
 <translation id="7966803981046576691">Tipo de conta da tarefa</translation>
-<translation id="7967973398323409409">As informações que preenche automaticamente nunca são visíveis para ninguém</translation>
 <translation id="79682505114836835">O valor "<ph name="VALUE" />" é uma cor hexadecimal inválida.</translation>
 <translation id="7968982339740310781">Ver detalhes</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 Com encriptação RSA</translation>
@@ -4665,7 +4660,6 @@ Detalhes adicionais:
 <translation id="8775863327608679820">Emissores do método Comprar agora e pagar depois disponíveis para pagamento em prestações abertos a meia altura.</translation>
 <translation id="8776789089819232268">Todas as suas encomendas</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Quando faz um pedido de preenchimento automático melhorado, os seus dados de utilização, pedidos e detalhes da página são partilhados com a Google para melhorar a experiência de preenchimento automático</translation>
 <translation id="8781278378794969337">Botão Traduzir página; ative para traduzir esta página com o Google Tradutor</translation>
 <translation id="8790007591277257123">&amp;Refazer eliminação</translation>
 <translation id="8790668801880409584">Guardar e preencher informações de viagem</translation>

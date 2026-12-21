@@ -550,7 +550,6 @@
 <translation id="1919526244108283799">‏400x600 מ"מ</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{ללא}=1{אתר אחד}one{# אתרים}two{שני אתרים}other{# אתרים}}</translation>
 <translation id="1924727005275031552">חדשה</translation>
-<translation id="1927930548546198515">‏‫Chrome מתעד את השימוש שלך בתכונה, למשל את הבקשות שלך ואת בחירתך לקבל הצעות או להתעלם מהן</translation>
 <translation id="1932098463447129402">לא לפני</translation>
 <translation id="1932629105611536854">מיקוד הכתובת למשלוח</translation>
 <translation id="1935353813610900265">‏שליחת משוב על חיפוש בהיסטוריה באמצעות AI</translation>
@@ -1321,7 +1320,6 @@
 <translation id="3207830513221832868">יכול להיות שהתוכן בכתובת <ph name="BLOCKED_URL" /> הוא למבוגרים בלבד</translation>
 <translation id="3207960819495026254">מסומן בסימנייה</translation>
 <translation id="3209034400446768650">כניסה לדף עשויה להיות כרוכה בתשלום</translation>
-<translation id="3209071504641569648">‏הבקשות שלך, כותרות הדפים וכתובות ה-URL נשלחות אל Google, ויכול להיות שייבדקו כדי לייעל את המילוי האוטומטי המשופר</translation>
 <translation id="3211727636285361260">לפתוח קישורי <ph name="PROTOCOL" /> באמצעות <ph name="HANDLER_HOSTNAME" /></translation>
 <translation id="3212468046572043669">ההורדה התחילה. כדי לראות אותה, צריך לגרור מלמעלה וללחוץ על הכפתור ה"קודם".</translation>
 <translation id="3212581601480735796">הפעילות שלך ב-<ph name="HOSTNAME" /> מנוטרת</translation>
@@ -2468,7 +2466,6 @@ Del</translation>
 <translation id="507130231501693183">תיבת דואר 4</translation>
 <translation id="5077767274537436092">שימוש במפתח גישה אחר</translation>
 <translation id="5078060223219502807">הסיסמה שבה השתמשת עכשיו אותרה בפרצה באבטחת מידע. כדי להגן על החשבונות שלך, לפי מנהל הסיסמאות, מומלץ לשנות אותה עכשיו ואז לבדוק את הסיסמאות השמורות שלך.</translation>
-<translation id="5082949343606863311">נתוני המערכת, כולל שדות בטופס וביצועי התכונות, מנותחים כדי לשפר את ההצעות העתידיות.</translation>
 <translation id="5087286274860437796">האישור של השרת אינו תקף כעת.</translation>
 <translation id="5087580092889165836">הוספת כרטיס</translation>
 <translation id="5088142053160410913">הודעה לאופרטור</translation>
@@ -2522,7 +2519,6 @@ Del</translation>
 <translation id="5156995531130738884">תנסח מערך שיעור עם תיאור של מפגש מעניין לכיתה שלי</translation>
 <translation id="5158275234811857234">שער</translation>
 <translation id="5159010409087891077">‏פתיחת הדף בחלון אנונימי (‎⇧⌘N)</translation>
-<translation id="5160781056848005130">‏שיתוף נתונים עם Google יעזור לנו לשפר את המילוי האוטומטי</translation>
 <translation id="5161334686036120870">נושא:</translation>
 <translation id="5161506081086828129">מערים 9</translation>
 <translation id="5164537320435517152">אפשר למחוק את הקבצים בעוד <ph name="MINUTES" /> דקות</translation>
@@ -4206,7 +4202,6 @@ Del</translation>
 <translation id="7961493403319780137">‏מידע נוסף על התכונה הזו – מילוי אוטומטי של קודי אימות מ-Gmail</translation>
 <translation id="7962467575542381659">מכונה בפלטפורמה</translation>
 <translation id="7966803981046576691">סוג חשבון של העבודה</translation>
-<translation id="7967973398323409409">אף אחד לא יכול לראות את הפרטים שמילאת אוטומטית</translation>
 <translation id="79682505114836835">הערך "<ph name="VALUE" />" הוא צבע הקסדצימלי לא חוקי.</translation>
 <translation id="7968982339740310781">הצגת פרטים</translation>
 <translation id="7972714317346275248">‏PKCS #1 SHA-384 עם הצפנת RSA</translation>
@@ -4670,7 +4665,6 @@ Del</translation>
 <translation id="8775863327608679820">‏רשימת המנפיקים של האפשרות "קונים עכשיו, משלמים אחר כך (BNPL)" שזמינים כדי לשלם בתשלומים נפתחה בחצי מגובה המסך.</translation>
 <translation id="8776789089819232268">כל ההזמנות שלך</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">‏כששולחים בקשה למילוי אוטומטי משופר, נתוני השימוש, הבקשות ופרטי הדף משותפים עם Google כדי לשפר את חוויית השימוש במילוי האוטומטי.</translation>
 <translation id="8781278378794969337">‏הכפתור לתרגום הדף, מפעילים אותו כדי לתרגם את הדף הזה באמצעות Google Translate</translation>
 <translation id="8790007591277257123">&amp;ביצוע מחדש של מחיקה</translation>
 <translation id="8790668801880409584">שמירה ומילוי של פרטי הנסיעה</translation>

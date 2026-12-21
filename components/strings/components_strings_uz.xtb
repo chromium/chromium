@@ -549,7 +549,6 @@ Aks holda bu maxfiylik sozlamalaringiz tomonidan bloklanadi. Bunda siz ochgan sa
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Yo‘q}=1{1 ta sayt}other{# ta sayt}}</translation>
 <translation id="1924727005275031552">Yangi</translation>
-<translation id="1927930548546198515">Chrome ushbu funksiyadan qanday ishlatishingizni, jumladan, yuborgan soʻrovlaringiz va takliflarni qabul qilish yoki rad etishdagi harakatlaringizni qayd qilib boradi</translation>
 <translation id="1932098463447129402">Erta bo‘lmasin</translation>
 <translation id="1932629105611536854">Yetkazish pochta indeksi</translation>
 <translation id="1935353813610900265">AI yordamida brauzer tarixidan qidirish yuzasidan fikr-mulohaza yuborish</translation>
@@ -1318,7 +1317,6 @@ Keyinroq toʻlash usullarini berkitish uchun <ph name="BEGIN_LINK" />toʻlov soz
 <translation id="3207830513221832868"><ph name="BLOCKED_URL" /> tarkibida kattalash uchun kontent boʻlishi mumkin</translation>
 <translation id="3207960819495026254">Xatcho‘plarga qo‘shildi</translation>
 <translation id="3209034400446768650">Sahifa pul yechib olishi mumkin</translation>
-<translation id="3209071504641569648">Soʻrovlaringiz, sahifa sarlavhalari va URL manzillar Googlega yuboriladi hamda yaxshilangan avtomatik kiritish funksiyasini takomillashtirish maqsadida koʻrib chiqilishi mumkin</translation>
 <translation id="3211727636285361260"><ph name="PROTOCOL" /> havolalarini <ph name="HANDLER_HOSTNAME" /> orqali ochish</translation>
 <translation id="3212468046572043669">Yuklab olish boshlandi. Uni koʻrish uchun ekranni yuqori chetidan pastga toring va “Orqaga” tugmasini bosing.</translation>
 <translation id="3212581601480735796"><ph name="HOSTNAME" /> saytidagi harakatlaringiz kuzatuv ostida</translation>
@@ -2459,7 +2457,6 @@ Keyinroq toʻlash usullarini berkitish uchun <ph name="BEGIN_LINK" />toʻlov soz
 <translation id="507130231501693183">Pochta qutisi 4</translation>
 <translation id="5077767274537436092">Boshqa kirish kalitidan foydalaning</translation>
 <translation id="5078060223219502807">Hozirgina siz foydalangan parol oshkor qilingan. Hisoblaringizni himoyalash maqsadida Parollar menejeri uni hoziroq almashtirishni va saqlangan parollaringizni tekshirishni tavsiya etadi.</translation>
-<translation id="5082949343606863311">Kelgusi takliflarni yaxshilash uchun tizim maʼlumotlari, jumladan, shakl maydonlari va funksiya unumdorligi tahlil qilinadi</translation>
 <translation id="5087286274860437796">Server sertifikati ayni paytda yaroqsiz.</translation>
 <translation id="5087580092889165836">Yangi karta qo‘shish</translation>
 <translation id="5088142053160410913">Operatorga xabar yuborish</translation>
@@ -2513,7 +2510,6 @@ Keyinroq toʻlash usullarini berkitish uchun <ph name="BEGIN_LINK" />toʻlov soz
 <translation id="5156995531130738884">Sinfim uchun qiziqarli mashgʻulotli dars rejasini tuzib ber</translation>
 <translation id="5158275234811857234">Muqova</translation>
 <translation id="5159010409087891077">Sahifani inkognito rejimda ochish (⇧⌘N)</translation>
-<translation id="5160781056848005130">Maʼlumotlarni Googlega ulashish orqali yaxshilangan avtomatik kiritish sifatini oshirishda yordam beryapsiz</translation>
 <translation id="5161334686036120870">Mavzu:</translation>
 <translation id="5161506081086828129">Taxlovchi 9</translation>
 <translation id="5164537320435517152">Fayllarni <ph name="MINUTES" /> daqiqada oʻchirish</translation>
@@ -4194,7 +4190,6 @@ Batafsil axborot:
 <translation id="7961493403319780137">Bu funksiya haqida batafsil – Gmail orqali kelgan tasdiq kodlarini avtomatik kiritish</translation>
 <translation id="7962467575542381659">Platforma kompyuteri</translation>
 <translation id="7966803981046576691">Vazifa bajarilayotgan hisob turi</translation>
-<translation id="7967973398323409409">Avtomatik kiritilgan maʼlumotlar hech kimga koʻrinmaydi</translation>
 <translation id="79682505114836835">“<ph name="VALUE" />” qiymati hex formati uchun yaroqsiz.</translation>
 <translation id="7968982339740310781">Tafsilotlarni ko‘rish</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 RSA shifri bilan</translation>
@@ -4658,7 +4653,6 @@ Batafsil axborot:
 <translation id="8775863327608679820">Muddatli toʻlov taklif qiladigan hozir olib, keyin toʻlash emitentlari yarim hajmda ochildi.</translation>
 <translation id="8776789089819232268">Barcha buyurtmalaringiz</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Yaxshilangan avtomatik kiritish uchun soʻrov yuborganingizda, avtomatik kiritish sifatini oshirish maqsadida foydalanish maʼlumotlaringiz, soʻrovlaringiz va sahifa tafsilotlari Googlega yuboriladi</translation>
 <translation id="8781278378794969337">Sahifani tarjima qilish tugmasi, bu sahifani Google Tarjima orqali tarjima qilish uchun faollashtiring</translation>
 <translation id="8790007591277257123">&amp;Qayta o‘chirish</translation>
 <translation id="8790668801880409584">Sayohat axborotini saqlash va kiritish</translation>

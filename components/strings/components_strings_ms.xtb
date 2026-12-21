@@ -550,7 +550,6 @@ Jika tidak, ini akan disekat oleh tetapan privasi anda. Kebenaran ini akan membo
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Tiada}=1{1 tapak}other{# tapak}}</translation>
 <translation id="1924727005275031552">Baharu</translation>
-<translation id="1927930548546198515">Chrome melog cara anda menggunakan ciri tersebut, seperti permintaan dan gelagat anda apabila anda menerima atau mengabaikan cadangan</translation>
 <translation id="1932098463447129402">Bukan Sebelum</translation>
 <translation id="1932629105611536854">Poskod penghantaran</translation>
 <translation id="1935353813610900265">Hantar maklum balas untuk carian sejarah yang dikuasakan oleh AI</translation>
@@ -1321,7 +1320,6 @@ Untuk menyembunyikan pilihan bayar kemudian, akses <ph name="BEGIN_LINK" />tetap
 <translation id="3207830513221832868"><ph name="BLOCKED_URL" /> mungkin mengandungi kandungan matang</translation>
 <translation id="3207960819495026254">Ditandai halaman</translation>
 <translation id="3209034400446768650">Halaman mungkin mengenakan bayaran berbentuk wang</translation>
-<translation id="3209071504641569648">Permintaan, tajuk halaman dan URL anda dihantar kepada Google dan mungkin disemak untuk meningkatkan autolengkap dipertingkatkan</translation>
 <translation id="3211727636285361260">Buka pautan <ph name="PROTOCOL" /> melalui <ph name="HANDLER_HOSTNAME" /></translation>
 <translation id="3212468046572043669">Muat turun dimulakan. Untuk melihat muat turun, seret dari bahagian atas dan sentuh butang kembali</translation>
 <translation id="3212581601480735796">Aktiviti anda pada <ph name="HOSTNAME" /> sedang dipantau</translation>
@@ -2465,7 +2463,6 @@ Untuk menyembunyikan pilihan bayar kemudian, akses <ph name="BEGIN_LINK" />tetap
 <translation id="507130231501693183">Peti mel 4</translation>
 <translation id="5077767274537436092">Gunakan Kunci Laluan Lain</translation>
 <translation id="5078060223219502807">Kata laluan yang baru anda gunakan ditemukan dalam pelanggaran data. Untuk melindungi akaun anda, Password Manager mengesyorkan agar anda menukarnya sekarang, kemudian menyemak kata laluan yang disimpan.</translation>
-<translation id="5082949343606863311">Data sistem, termasuk medan borang dan prestasi ciri, dianalisis untuk meningkatkan cadangan pada masa hadapan</translation>
 <translation id="5087286274860437796">Sijil pelayan tidak sah pada masa ini.</translation>
 <translation id="5087580092889165836">Tambah kad</translation>
 <translation id="5088142053160410913">Mesej kepada pengendali</translation>
@@ -2519,7 +2516,6 @@ Untuk menyembunyikan pilihan bayar kemudian, akses <ph name="BEGIN_LINK" />tetap
 <translation id="5156995531130738884">Buat draf rancangan mengajar, yang menggariskan sesi menarik untuk kelas saya</translation>
 <translation id="5158275234811857234">Muka depan</translation>
 <translation id="5159010409087891077">Buka halaman dalam tetingkap Inkognito baharu (⇧⌘N)</translation>
-<translation id="5160781056848005130">Anda membantu kami meningkatkan autolengkap dipertingkatkan dengan berkongsi data dengan Google</translation>
 <translation id="5161334686036120870">Subjek:</translation>
 <translation id="5161506081086828129">Petak 9</translation>
 <translation id="5164537320435517152">Padamkan fail selepas <ph name="MINUTES" /> min</translation>
@@ -4202,7 +4198,6 @@ Butiran tambahan:
 <translation id="7961493403319780137">Ketahui perihal ciri ini dengan lebih lanjut - Autolengkap kod pengesahan daripada Gmail</translation>
 <translation id="7962467575542381659">Mesin platform</translation>
 <translation id="7966803981046576691">Jenis akaun kerja</translation>
-<translation id="7967973398323409409">Maklumat yang anda autolengkap tidak akan dilihat oleh sesiapa pun</translation>
 <translation id="79682505114836835">Nilai "<ph name="VALUE" />" ialah warna perenambelasan yang tidak sah.</translation>
 <translation id="7968982339740310781">Lihat butiran</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 Dengan Penyulitan RSA</translation>
@@ -4667,7 +4662,6 @@ Butiran tambahan:
 <translation id="8775863327608679820">Pengeluar Beli Sekarang, Bayar Kemudian yang tersedia untuk bayaran ansuran dibuka pada separuh ketinggian.</translation>
 <translation id="8776789089819232268">Semua pesanan anda</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Apabila anda membuat permintaan untuk autolengkap dipertingkatkan, data penggunaan, permintaan dan butiran halaman anda dikongsi dengan Google untuk meningkatkan pengalaman autolengkap</translation>
 <translation id="8781278378794969337">Butang terjemah halaman, aktifkan untuk menterjemah halaman ini dengan Google Translate</translation>
 <translation id="8790007591277257123">&amp;Buat semula pemadaman</translation>
 <translation id="8790668801880409584">Simpan dan isi maklumat perjalanan</translation>

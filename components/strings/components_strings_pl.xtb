@@ -550,7 +550,6 @@ Jeśli się nie zgodzisz, zostaną one zablokowane ze względu na Twoje ustawien
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Brak}=1{1 witryna}few{# witryny}many{# witryn}other{# witryny}}</translation>
 <translation id="1924727005275031552">Nowy</translation>
-<translation id="1927930548546198515">Chrome rejestruje sposób korzystania z tej funkcji, np. Twoje prośby i zachowanie, gdy akceptujesz lub ignorujesz sugestie</translation>
 <translation id="1932098463447129402">Nie wcześniej niż</translation>
 <translation id="1932629105611536854">Kod pocztowy miejsca dostawy</translation>
 <translation id="1935353813610900265">Prześlij opinię o wyszukiwaniu w historii z wykorzystaniem AI</translation>
@@ -1321,7 +1320,6 @@ Uruchamianie aplikacji może potrwać dłużej niż zwykle.</translation>
 <translation id="3207830513221832868">Strona <ph name="BLOCKED_URL" /> może zawierać treści dla dorosłych</translation>
 <translation id="3207960819495026254">Dodano do zakładek</translation>
 <translation id="3209034400446768650">Strona może powodować naliczanie opłat</translation>
-<translation id="3209071504641569648">Twoje prośby, tytuły stron i adresy URL są wysyłane do Google i mogą być sprawdzane w celu doskonalenia funkcji ulepszonego autouzupełniania.</translation>
 <translation id="3211727636285361260">Otwierać linki typu „<ph name="PROTOCOL" />” za pomocą <ph name="HANDLER_HOSTNAME" /></translation>
 <translation id="3212468046572043669">Rozpoczęto pobieranie. Aby go zobaczyć, przeciągnij od góry i kliknij przycisk Wstecz</translation>
 <translation id="3212581601480735796">Twoja aktywność związana z hostem <ph name="HOSTNAME" /> jest monitorowana</translation>
@@ -2464,7 +2462,6 @@ Uruchamianie aplikacji może potrwać dłużej niż zwykle.</translation>
 <translation id="507130231501693183">Zestaw tac odbiorczych 4</translation>
 <translation id="5077767274537436092">Użyj innego klucza dostępu</translation>
 <translation id="5078060223219502807">Użyte właśnie hasło znaleźliśmy jako ujawnione w wyniku naruszenia bezpieczeństwa danych. Menedżer haseł zaleca natychmiastową zmianę tego hasła, a następnie sprawdzenie zapisanych haseł – pozwoli to zabezpieczyć Twoje konta.</translation>
-<translation id="5082949343606863311">Dane systemowe, w tym pola formularzy i wydajność funkcji, są analizowane w celu ulepszenia przyszłych sugestii</translation>
 <translation id="5087286274860437796">Certyfikat serwera nie jest obecnie ważny.</translation>
 <translation id="5087580092889165836">Dodaj kartę</translation>
 <translation id="5088142053160410913">Wiadomość do operatora</translation>
@@ -2518,7 +2515,6 @@ Uruchamianie aplikacji może potrwać dłużej niż zwykle.</translation>
 <translation id="5156995531130738884">Przygotuj konspekt lekcji, w którym przedstawisz interesującą sesję dla mojej klasy</translation>
 <translation id="5158275234811857234">Okładka</translation>
 <translation id="5159010409087891077">Otwórz stronę w nowym oknie incognito (⇧⌘N)</translation>
-<translation id="5160781056848005130">Udostępniając dane Google, pomagasz udoskonalić ulepszone autouzupełnianie</translation>
 <translation id="5161334686036120870">Temat:</translation>
 <translation id="5161506081086828129">Układarka 9</translation>
 <translation id="5164537320435517152">Usuń pliki za <ph name="MINUTES" /> min</translation>
@@ -4201,7 +4197,6 @@ Dodatkowe informacje:
 <translation id="7961493403319780137">Więcej informacji o tej funkcji – autouzupełnianie kodów weryfikacyjnych z Gmaila</translation>
 <translation id="7962467575542381659">Platforma – urządzenie</translation>
 <translation id="7966803981046576691">Rodzaj konta zadania</translation>
-<translation id="7967973398323409409">Twoje informacje autouzupełniania nie są dla nikogo widoczne</translation>
 <translation id="79682505114836835">Wartość „<ph name="VALUE" />” jest nieprawidłowym kodem szesnastkowym koloru.</translation>
 <translation id="7968982339740310781">Wyświetl szczegóły</translation>
 <translation id="7972714317346275248">PKCS #1, SHA-384 z szyfrowaniem RSA</translation>
@@ -4665,7 +4660,6 @@ Dodatkowe informacje:
 <translation id="8775863327608679820">Lista wydawców korzystających z opcji „Kup teraz, zapłać później” dostępnych w przypadku płatności ratalnych jest otwarta do połowy wysokości.</translation>
 <translation id="8776789089819232268">Wszystkie zamówienia</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Gdy wysyłasz prośbę o ulepszone autouzupełnianie, Twoje dane o korzystaniu, prośby i szczegóły strony są udostępniane Google, aby ulepszyć działanie autouzupełniania</translation>
 <translation id="8781278378794969337">Przycisk Przetłumacz stronę; aktywuj, aby przetłumaczyć tę stronę za pomocą Tłumacza Google</translation>
 <translation id="8790007591277257123">&amp;Ponów usunięcie</translation>
 <translation id="8790668801880409584">Zapisz i uzupełnij informacje o podróży</translation>

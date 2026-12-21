@@ -550,7 +550,6 @@ This will otherwise be blocked by your privacy settings. This will allow the con
 <translation id="1919526244108283799">400 mm x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{None}=1{1 site}other{# sites}}</translation>
 <translation id="1924727005275031552">New</translation>
-<translation id="1927930548546198515">Chrome logs how you use the feature, such as your requests and behaviour when you accept or ignore suggestions</translation>
 <translation id="1932098463447129402">Not Before</translation>
 <translation id="1932629105611536854">Delivery postcode</translation>
 <translation id="1935353813610900265">Send feedback for history search powered by AI</translation>
@@ -1321,7 +1320,6 @@ To hide pay later options, go to <ph name="BEGIN_LINK" />payment settings<ph nam
 <translation id="3207830513221832868"><ph name="BLOCKED_URL" /> may have mature content</translation>
 <translation id="3207960819495026254">Bookmarked</translation>
 <translation id="3209034400446768650">Page may charge money</translation>
-<translation id="3209071504641569648">Your requests, page titles and URLs are sent to Google and may be reviewed to improve enhanced autofill</translation>
 <translation id="3211727636285361260">Open <ph name="PROTOCOL" /> links through <ph name="HANDLER_HOSTNAME" /></translation>
 <translation id="3212468046572043669">Download started. To see it, drag from the top and touch the back button</translation>
 <translation id="3212581601480735796">Your activity on <ph name="HOSTNAME" /> is being monitored</translation>
@@ -2464,7 +2462,6 @@ To hide pay later options, go to <ph name="BEGIN_LINK" />payment settings<ph nam
 <translation id="507130231501693183">Mailbox 4</translation>
 <translation id="5077767274537436092">Use a different passkey</translation>
 <translation id="5078060223219502807">The password that you just used was found in a data breach. To secure your accounts, Password Manager recommends changing it now and then checking your saved passwords.</translation>
-<translation id="5082949343606863311">System data, including form fields and feature performance, is analysed to improve future suggestions</translation>
 <translation id="5087286274860437796">Server's certificate is not valid at this time.</translation>
 <translation id="5087580092889165836">Add card</translation>
 <translation id="5088142053160410913">Message to operator</translation>
@@ -2518,7 +2515,6 @@ To hide pay later options, go to <ph name="BEGIN_LINK" />payment settings<ph nam
 <translation id="5156995531130738884">Draft a lesson plan, outlining an engaging session for my class</translation>
 <translation id="5158275234811857234">Cover</translation>
 <translation id="5159010409087891077">Open page in a new incognito window (⇧⌘N)</translation>
-<translation id="5160781056848005130">You're helping improve enhanced autofill by sharing data with Google</translation>
 <translation id="5161334686036120870">Subject:</translation>
 <translation id="5161506081086828129">Stacker 9</translation>
 <translation id="5164537320435517152">Delete files in <ph name="MINUTES" /> min</translation>
@@ -4201,7 +4197,6 @@ Additional details:
 <translation id="7961493403319780137">Learn more about this feature – autofill verification codes from Gmail</translation>
 <translation id="7962467575542381659">Platform machine</translation>
 <translation id="7966803981046576691">Job account type</translation>
-<translation id="7967973398323409409">The info that you autofill is never seen by anyone</translation>
 <translation id="79682505114836835">Value '<ph name="VALUE" />' is an invalid hex colour.</translation>
 <translation id="7968982339740310781">View details</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 With RSA Encryption</translation>
@@ -4665,7 +4660,6 @@ Additional details:
 <translation id="8775863327608679820">Buy-now, pay-later issuers available for pay over time opened at half height.</translation>
 <translation id="8776789089819232268">All your orders</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">When you make a request for enhanced autofill, your usage data, requests and page details are shared with Google to improve the autofill experience</translation>
 <translation id="8781278378794969337">Translate page button, activate to translate this page with Google Translate</translation>
 <translation id="8790007591277257123">&amp;Redo delete</translation>
 <translation id="8790668801880409584">Save and fill travel info</translation>

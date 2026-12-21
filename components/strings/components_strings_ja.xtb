@@ -550,7 +550,6 @@
 <translation id="1919526244108283799">400x600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{なし}=1{1 件のサイト}other{# 件のサイト}}</translation>
 <translation id="1924727005275031552">新</translation>
-<translation id="1927930548546198515">Chrome は、リクエストの内容や、候補を採用または無視したときの動作など、この機能の利用状況を記録します</translation>
 <translation id="1932098463447129402">開始時刻</translation>
 <translation id="1932629105611536854">配送先の郵便番号</translation>
 <translation id="1935353813610900265">AI を活用した履歴検索に関するフィードバックを送信</translation>
@@ -1321,7 +1320,6 @@
 <translation id="3207830513221832868"><ph name="BLOCKED_URL" /> には成人向けコンテンツが含まれている可能性があります</translation>
 <translation id="3207960819495026254">ブックマークしました</translation>
 <translation id="3209034400446768650">このページでは料金が請求される可能性があります</translation>
-<translation id="3209071504641569648">リクエスト、ページのタイトル、URL は Google に送信され、高精度の自動入力の改善に向けて確認される場合があります</translation>
 <translation id="3211727636285361260"><ph name="PROTOCOL" />のリンクを <ph name="HANDLER_HOSTNAME" /> で開く</translation>
 <translation id="3212468046572043669">ダウンロードを開始しました。表示するには、上部からドラッグして [戻る] ボタンをタップします</translation>
 <translation id="3212581601480735796"><ph name="HOSTNAME" /> でのアクティビティは監視されています</translation>
@@ -2464,7 +2462,6 @@
 <translation id="507130231501693183">用紙受け 4</translation>
 <translation id="5077767274537436092">別のパスキーを使用する</translation>
 <translation id="5078060223219502807">たった今使用したパスワードがデータ侵害で検出されました。パスワード マネージャーでは、アカウントを保護するために今すぐパスワードを変更して、保存したパスワードを確認することをおすすめします。</translation>
-<translation id="5082949343606863311">フォームの項目や機能のパフォーマンスなどのシステムデータが分析され、今後の候補表示の改善に役立てられます</translation>
 <translation id="5087286274860437796">サーバーの証明書が現在有効ではありません。</translation>
 <translation id="5087580092889165836">カードを追加</translation>
 <translation id="5088142053160410913">オペレーターへのメッセージ</translation>
@@ -2518,7 +2515,6 @@
 <translation id="5156995531130738884">魅力的な授業をするための大まかな指導案を作成して</translation>
 <translation id="5158275234811857234">表紙</translation>
 <translation id="5159010409087891077">ページを新しいシークレット ウィンドウで開く（⇧⌘N）</translation>
-<translation id="5160781056848005130">高精度の自動入力機能の改善のため、Google とデータを共有しています</translation>
 <translation id="5161334686036120870">主題:</translation>
 <translation id="5161506081086828129">スタッカー 9</translation>
 <translation id="5164537320435517152"><ph name="MINUTES" /> 分後にファイルを削除</translation>
@@ -4201,7 +4197,6 @@
 <translation id="7961493403319780137">この機能の詳細 - Gmail から確認コードを自動入力する</translation>
 <translation id="7962467575542381659">プラットフォーム マシン</translation>
 <translation id="7966803981046576691">ジョブ管理タイプ</translation>
-<translation id="7967973398323409409">自動入力された情報は誰にも閲覧されません</translation>
 <translation id="79682505114836835">値「<ph name="VALUE" />」は無効な 16 進数色コードです。</translation>
 <translation id="7968982339740310781">詳細を表示</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 with RSA 暗号化</translation>
@@ -4666,7 +4661,6 @@
 <translation id="8775863327608679820">分割払いを利用できる後払い決済のカード発行会社が画面の下半分に表示されています。</translation>
 <translation id="8776789089819232268">すべての注文</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">高精度の自動入力をリクエストすると、自動入力機能の改善のため、使用状況データ、リクエスト、ページの詳細が Google に送信されます</translation>
 <translation id="8781278378794969337">[ページを翻訳] ボタンです。実行すると、Google 翻訳を使用してこのページを翻訳できます</translation>
 <translation id="8790007591277257123">削除のやり直し（&amp;R）</translation>
 <translation id="8790668801880409584">旅行情報を保存して自動入力する</translation>

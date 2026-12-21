@@ -550,7 +550,6 @@
 <translation id="1919526244108283799">400 x 600 毫米</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{无}=1{1 个网站}other{# 个网站}}</translation>
 <translation id="1924727005275031552">新地址：</translation>
-<translation id="1927930548546198515">Chrome 会记录您对该功能的使用情况，例如您的请求以及您在面对建议时是选择接受还是忽略</translation>
 <translation id="1932098463447129402">不早于</translation>
 <translation id="1932629105611536854">配送邮政编码</translation>
 <translation id="1935353813610900265">发送有关由 AI 技术提供支持的历史记录搜索的反馈</translation>
@@ -1319,7 +1318,6 @@
 <translation id="3207830513221832868"><ph name="BLOCKED_URL" /> 可能含有少儿不宜的内容</translation>
 <translation id="3207960819495026254">已加书签</translation>
 <translation id="3209034400446768650">此网页可能会收取费用</translation>
-<translation id="3209071504641569648">为改进增强型自动填充功能，我们可能会将您的请求、网页标题和网址发送给 Google，并可能会对其进行审核</translation>
 <translation id="3211727636285361260">通过 <ph name="HANDLER_HOSTNAME" /> 打开<ph name="PROTOCOL" />链接</translation>
 <translation id="3212468046572043669">已开始下载。如需查看，请从顶部拖动，然后轻触返回按钮</translation>
 <translation id="3212581601480735796">您在 <ph name="HOSTNAME" /> 上的活动正被监控</translation>
@@ -2460,7 +2458,6 @@
 <translation id="507130231501693183">信箱 4</translation>
 <translation id="5077767274537436092">换个通行密钥</translation>
 <translation id="5078060223219502807">系统检测到，您刚才使用的密码遭遇了数据泄露。为确保您的账号安全，密码管理工具建议您立即更改此密码并检查已保存的所有密码。</translation>
-<translation id="5082949343606863311">表单字段和功能效果等系统数据会经过分析，并用于改进未来的建议</translation>
 <translation id="5087286274860437796">服务器的证书目前无效。</translation>
 <translation id="5087580092889165836">添加新卡</translation>
 <translation id="5088142053160410913">操作人员须知</translation>
@@ -2514,7 +2511,6 @@
 <translation id="5156995531130738884">起草一份课程计划，为我的学生设计一堂生动有趣的课</translation>
 <translation id="5158275234811857234">封面</translation>
 <translation id="5159010409087891077">在新的无痕式窗口中打开网页 (⇧⌘N)</translation>
-<translation id="5160781056848005130">您正在与 Google 分享数据，这有助于我们改进增强型自动填充功能</translation>
 <translation id="5161334686036120870">主题：</translation>
 <translation id="5161506081086828129">堆叠出纸器 9</translation>
 <translation id="5164537320435517152">在 <ph name="MINUTES" /> 分钟后删除文件</translation>
@@ -4196,7 +4192,6 @@
 <translation id="7961493403319780137">详细了解此功能 - 自动填充 Gmail 中的验证码</translation>
 <translation id="7962467575542381659">平台设备</translation>
 <translation id="7966803981046576691">工作账号类型</translation>
-<translation id="7967973398323409409">您自动填充的信息不会向任何人显示</translation>
 <translation id="79682505114836835">值“<ph name="VALUE" />”是无效的十六进制颜色。</translation>
 <translation id="7968982339740310781">查看详情</translation>
 <translation id="7972714317346275248">PKCS #1，带有 RSA 加密的 SHA-384</translation>
@@ -4661,7 +4656,6 @@
 <translation id="8775863327608679820">提供分期付款服务的“先买后付”发卡机构列表已显示在屏幕下半部分。</translation>
 <translation id="8776789089819232268">您的所有订单</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">当您请求使用增强型自动填充功能时，系统会与 Google 分享您的使用情况数据、请求和页面详细信息，以改进自动填充体验</translation>
 <translation id="8781278378794969337">“翻译网页”按钮，激活它即可使用 Google 翻译来翻译此网页</translation>
 <translation id="8790007591277257123">恢复删除(&amp;R)</translation>
 <translation id="8790668801880409584">保存并自动填充旅行信息</translation>

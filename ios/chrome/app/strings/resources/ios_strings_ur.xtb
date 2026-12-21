@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">پوشیدگی</translation>
 <translation id="1053651653201045802">سائن آؤٹ ہو گئے۔ اپنے اکاؤنٹ میں بُک مارکس، پاس ورڈز اور مزید استعمال کرنے کے لیے دوبارہ سائن ان کریں۔</translation>
 <translation id="1054745118061919935">جاری رکھ کر آپ <ph name="BEGIN_LINK" />سروس کی شرائط<ph name="END_LINK" /> سے اتفاق کرتے ہیں۔</translation>
+<translation id="1058710515475358002">اس آلے سے <ph name="USER_EMAIL" /> ہٹائيں</translation>
 <translation id="10614374240317010">کبھی بھی محفوظ نہیں کیا ہوا</translation>
 <translation id="1062138828266376352">‏آپ کا PIN تبدیل نہیں کیا گیا۔ اپنا انٹرنیٹ کنکشن چیک کریں اور دوبارہ کوشش کریں</translation>
 <translation id="1063070031224282617">منتخب کریں کہ (<ph name="FILE_SIZE" />) "<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />" کو کہاں محفوظ کرنا ہے</translation>
@@ -495,7 +496,6 @@
 <translation id="2470654816840674524">‏میں Chrome میں Gemini کے ساتھ کیا کر سکتا ہوں؟</translation>
 <translation id="2473876017985765807">آپ نے پہلے ہی <ph name="WEBSITE" /> کے لیے ایک پاس ورڈ محفوظ کیا ہے</translation>
 <translation id="247430852844518481">آپ اس صفحہ کو بعد میں دوبارہ ملاحظہ کرنے کے لیے ایک یاد دہانی سیٹ کر سکتے ہیں</translation>
-<translation id="2476554421818031422">آپ بہتر کردہ آٹو فل کو بہتر بنانے میں مدد کر رہے ہیں</translation>
 <translation id="2479148705183875116">ترتیبات پر جائیں</translation>
 <translation id="2482878487686419369">اطلاعات</translation>
 <translation id="2484459871750294497">میں اس خصوصیت کو کیسے فعال کروں؟</translation>
@@ -646,6 +646,7 @@
 <translation id="2957817184363338604">‏آپ کی چیٹس آپ کی Gemini کی سرگزشت میں محفوظ کی جائیں گی۔ سرگزشت میں آپ کی آڈیو، Gemini Live ویڈیوز اور اسکرین کے اشتراکات، وہ چیزیں جو آپ Gemini کے ساتھ اشتراک کرتے ہیں (جیسے پرامپٹس، <ph name="BEGIN_LINK" />منسلکات<ph name="END_LINK" /> اور <ph name="BEGIN_LINK" />اسکرینز<ph name="END_LINK" />)، Gemini کے جوابات، ٹاسکس اور ٹول کالز، تاثرات، Gemini کے ساتھ آپ کی ملاحظہ کردہ ویب سائٹس کی معلومات، پروڈکٹ کے استعمال کا ڈیٹا، آپ کے آلے کا عمومی مقام، IP پتہ اور آپ کے Google اکاؤنٹ میں گھر یا دفتر کے پتے شامل ہیں۔ اس میں ان ایپس کا ڈیٹا بھی شامل ہو سکتا ہے جنہیں آپ Gemini سے منسلک کرتے ہیں۔</translation>
 <translation id="2962516096219646456">تمام آٹو فل ڈیٹا دیکھیں</translation>
 <translation id="2965594942405840553">اس کاروائی کو کالعدم نہیں کیا جا سکتا</translation>
+<translation id="2966390291095181124">{count,plural, =1{‏ٹیب گروپ، {title}، 1 ٹیب۔ ‫Gemini اس گروپ میں کام کر رہا ہے۔}other{‏ٹیب گروپ، {title}، {count} ٹیبز۔ ‫Gemini اس گروپ میں کام کر رہا ہے۔}}</translation>
 <translation id="2969979262385602596">سائن ان کرنے میں ناکام ہوگیا۔ براہ کرم بعد میں دوبارہ کوشش کریں۔</translation>
 <translation id="2975761176769946178">‏ایک URL درکار ہے</translation>
 <translation id="2976021065742004496">خریداری کریں، منصوبہ بنائیں اور اپنے صفحہ پر موجود کسی بھی چیز کے بارے میں پوچھیں</translation>
@@ -777,7 +778,6 @@
 <translation id="3407832712016477396">‏‫Gemini آپ کے لیے سائن ان کرنے کی خاطر Google پاس ورڈ مینیجر کا استعمال کر سکتا ہے</translation>
 <translation id="3409785640040772790">Maps</translation>
 <translation id="3416023309465857378">25 اکتوبر، 2023</translation>
-<translation id="3419787211763835342">بہتر کردہ آٹو فل کو بہتر بنانے میں مدد کریں</translation>
 <translation id="3422958112451181446">اپنے پسندیدہ ٹول کو یہاں پن کرنے کے لیے چھوئیں اور دبائے رکھیں</translation>
 <translation id="3430407169377889553">‏‫Gemini کو احتیاط سے استعمال کریں اور ضرورت پڑنے پر کنٹرول حاصل کریں۔ ٹاسکس کے دوران Gemini کی کارروائیوں کے لیے آپ ذمہ دار ہیں۔</translation>
 <translation id="3432601291244612633">صفحہ بند کریں</translation>
@@ -846,6 +846,7 @@
 <translation id="3616161326314492065">‏تصاویر لیں اور تصاویر تخلیق کرنے اور ریمکس کرنے کیلئے Gemini کے ساتھ اشتراک کریں۔</translation>
 <translation id="3622175633937495219">تلاش کی سرگزشت (<ph name="COUNT" /> ملے)</translation>
 <translation id="3622367523017909177">‏‫Gemini کو اس مرحلے میں آپ کی مدد درکار ہے</translation>
+<translation id="3623571857570510177">شامل کریں</translation>
 <translation id="3625008969091706597">آپ پیچھے جانے کے لیے کنارے کو سوائپ کر سکتے ہیں۔</translation>
 <translation id="362709345066740529">یہاں اپنے کارڈز، فیڈ اور مزید کو حسب ضرورت بنائیں</translation>
 <translation id="3630104167004786843">اپ ڈیٹس حاصل نہ کریں</translation>

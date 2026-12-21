@@ -550,7 +550,6 @@ In caso contrario l'uso sarà bloccato dalle impostazioni sulla privacy. I conte
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Nessun sito}=1{1 sito}other{# siti}}</translation>
 <translation id="1924727005275031552">Nuovo</translation>
-<translation id="1927930548546198515">Chrome registra il modo in cui utilizzi la funzionalità, ad esempio le richieste e il comportamento quando accetti o ignori i suggerimenti</translation>
 <translation id="1932098463447129402">Non prima</translation>
 <translation id="1932629105611536854">Codice postale di consegna</translation>
 <translation id="1935353813610900265">Invia feedback per la ricerca nella cronologia basata sull'AI</translation>
@@ -1318,7 +1317,6 @@ Per nascondere le opzioni di pagamento posticipato, vai alle <ph name="BEGIN_LIN
 <translation id="3207830513221832868"><ph name="BLOCKED_URL" /> potrebbe includere contenuti inappropriati per i minori</translation>
 <translation id="3207960819495026254">Aggiunto ai preferiti</translation>
 <translation id="3209034400446768650">La pagina potrebbe addebitare denaro</translation>
-<translation id="3209071504641569648">Le tue richieste, i Titoli delle pagine e gli URL vengono inviati a Google e potrebbero essere esaminati per migliorare la compilazione automatica avanzata</translation>
 <translation id="3211727636285361260">Apri i link di <ph name="PROTOCOL" /> con <ph name="HANDLER_HOSTNAME" /></translation>
 <translation id="3212468046572043669">Download iniziato. Per visualizzarlo, trascina dall'alto e tocca il pulsante Indietro</translation>
 <translation id="3212581601480735796">La tua attività su <ph name="HOSTNAME" /> è monitorata</translation>
@@ -2461,7 +2459,6 @@ Per nascondere le opzioni di pagamento posticipato, vai alle <ph name="BEGIN_LIN
 <translation id="507130231501693183">Mailbox 4</translation>
 <translation id="5077767274537436092">Usa una passkey diversa</translation>
 <translation id="5078060223219502807">La password appena usata è stata compromessa nell'ambito di una violazione dei dati. Per proteggere i tuoi account, il Gestore delle password consiglia di cambiarla subito e poi di controllare le password salvate.</translation>
-<translation id="5082949343606863311">I dati di sistema, inclusi i campi del modulo e il rendimento delle funzionalità, vengono analizzati per migliorare i suggerimenti futuri</translation>
 <translation id="5087286274860437796">Il certificato del server non è valido in questa fase.</translation>
 <translation id="5087580092889165836">Aggiungi carta</translation>
 <translation id="5088142053160410913">Messaggio all'operatore</translation>
@@ -2515,7 +2512,6 @@ Per nascondere le opzioni di pagamento posticipato, vai alle <ph name="BEGIN_LIN
 <translation id="5156995531130738884">Crea una bozza del programma della lezione, strutturando una sessione con coinvolgimento per il mio corso</translation>
 <translation id="5158275234811857234">Copertina</translation>
 <translation id="5159010409087891077">Apri la pagina in un'altra finestra Incognito (⇧⌘N)</translation>
-<translation id="5160781056848005130">Stai contribuendo a migliorare la compilazione automatica avanzata condividendo i dati con Google</translation>
 <translation id="5161334686036120870">Argomento:</translation>
 <translation id="5161506081086828129">Fascicolatore 9</translation>
 <translation id="5164537320435517152">Elimina i file tra <ph name="MINUTES" /> min</translation>
@@ -4197,7 +4193,6 @@ Ulteriori dettagli:
 <translation id="7961493403319780137">Scopri di più su questa funzionalità: Compilazione automatica dei codici di verifica da Gmail</translation>
 <translation id="7962467575542381659">Macchina della piattaforma</translation>
 <translation id="7966803981046576691">Tipo di account lavoro</translation>
-<translation id="7967973398323409409">Nessuno può vedere le informazioni che compili automaticamente</translation>
 <translation id="79682505114836835">Il valore "<ph name="VALUE" />" è un colore esadecimale non valido.</translation>
 <translation id="7968982339740310781">Mostra dettagli</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 con crittografia RSA</translation>
@@ -4661,7 +4656,6 @@ Ulteriori dettagli:
 <translation id="8775863327608679820">Emittenti di Buy now, pay later disponibili per il pagamento dilazionato nel tempo aperti nella parte inferiore dello schermo.</translation>
 <translation id="8776789089819232268">Tutti i tuoi ordini</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Quando fai una richiesta di compilazione automatica avanzata, i tuoi dati di utilizzo, le tue richieste e i dettagli della pagina vengono condivisi con Google per migliorare l'esperienza di compilazione automatica</translation>
 <translation id="8781278378794969337">Pulsante Traduci pagina, attiva per tradurre questa pagina con Google Traduttore</translation>
 <translation id="8790007591277257123">&amp;Ripeti eliminazione</translation>
 <translation id="8790668801880409584">Salva e compila le informazioni di viaggio</translation>

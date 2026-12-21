@@ -550,7 +550,6 @@
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Yoxdur}=1{1 sayt}other{# sayt}}</translation>
 <translation id="1924727005275031552">Yeni</translation>
-<translation id="1927930548546198515">Chrome funksiyadan necə istifadə etdiyinizi (məsələn, sorğularınızı və təklifləri qəbul etdiyiniz və ya görməzdən gəldiyiniz zaman davranışınızı) qeyd edir</translation>
 <translation id="1932098463447129402">Öncə yox</translation>
 <translation id="1932629105611536854">Çatdırılma poçt indeksi</translation>
 <translation id="1935353813610900265">AI tərəfindən dəstəklənən tarixçədə axtarış ilə bağlı rəy göndərin</translation>
@@ -1319,7 +1318,6 @@ Sonra ödəmə seçimlərini gizlətmək üçün <ph name="BEGIN_LINK" />ödəni
 <translation id="3207830513221832868"><ph name="BLOCKED_URL" /> saytında böyüklər üçün kontent ola bilər</translation>
 <translation id="3207960819495026254">Əlfəcinlənib</translation>
 <translation id="3209034400446768650">Səhifədə pul çıxıla bilər</translation>
-<translation id="3209071504641569648">Sorğular, səhifə başlıqları və URL-lər Google-a göndərilir və qabaqcıl avtodoldurmanı təkmilləşdirmək üçün nəzərdən keçirilə bilər</translation>
 <translation id="3211727636285361260"><ph name="PROTOCOL" /> keçidlərini <ph name="HANDLER_HOSTNAME" /> vasitəsilə açın</translation>
 <translation id="3212468046572043669">Endirmə başladı. Bunu görmək üçün yuxarıdan dartın və geri düyməsinə toxunun</translation>
 <translation id="3212581601480735796"><ph name="HOSTNAME" /> hostundakı fəaliyyətinizə nəzarət edilir</translation>
@@ -2460,7 +2458,6 @@ Sonra ödəmə seçimlərini gizlətmək üçün <ph name="BEGIN_LINK" />ödəni
 <translation id="507130231501693183">Poçt qutusu 4</translation>
 <translation id="5077767274537436092">Başqa giriş açarı istifadə edin</translation>
 <translation id="5078060223219502807">İndicə istifadə etdiyiniz parol bir data pozuntusunda tapılıb. Hesablarınızı qorumaq üçün Parol Meneceri onu indi dəyişməyi və sonra yadda saxladığınız parolları yoxlamağı tövsiyə edir.</translation>
-<translation id="5082949343606863311">Gələcək təklifləri təkmilləşdirmək üçün forma sahələri və funksiya performansı da daxil olmaqla sistem datası təhlil edilir</translation>
 <translation id="5087286274860437796">Server sertifikatı hazırda etibarlı deyil.</translation>
 <translation id="5087580092889165836">Kart əlavə edin</translation>
 <translation id="5088142053160410913">Operatora mesaj</translation>
@@ -2514,7 +2511,6 @@ Sonra ödəmə seçimlərini gizlətmək üçün <ph name="BEGIN_LINK" />ödəni
 <translation id="5156995531130738884">Sinif üçün maraqlı sessiya planlaşdıran dərs planı qaralaması tərtib et</translation>
 <translation id="5158275234811857234">Üzlük</translation>
 <translation id="5159010409087891077">Yeni Gizli pəncərədə səhifə açın (⇧⌘N)</translation>
-<translation id="5160781056848005130">Datanı Google ilə paylaşmaqla təkmil avtodoldurmanı təkmilləşdirməyə kömək edirsiniz</translation>
 <translation id="5161334686036120870">Mövzu:</translation>
 <translation id="5161506081086828129">Yığıcı 9</translation>
 <translation id="5164537320435517152"><ph name="MINUTES" /> dəqiqə sonra faylları silin</translation>
@@ -4196,7 +4192,6 @@ Sonra ödəmə seçimlərini gizlətmək üçün <ph name="BEGIN_LINK" />ödəni
 <translation id="7961493403319780137">Bu funksiya haqqında ətraflı məlumat - Gmail-dən əldə edilən doğrulama kodlarını avtomatik doldurun</translation>
 <translation id="7962467575542381659">Platforma cihazı</translation>
 <translation id="7966803981046576691">İş hesabı növü</translation>
-<translation id="7967973398323409409">Avtomatik doldurduğunuz məlumatları heç kəs görmür</translation>
 <translation id="79682505114836835">"<ph name="VALUE" />" dəyəri yanlış altılıq rəngdir.</translation>
 <translation id="7968982339740310781">Detallara baxın</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 RSA Şifrələmə ilə</translation>
@@ -4660,7 +4655,6 @@ Sonra ödəmə seçimlərini gizlətmək üçün <ph name="BEGIN_LINK" />ödəni
 <translation id="8775863327608679820">Hissə-hissə ödəmə üçün əlçatan olan "İndi al, sonra ödə" emitentləri yarım hündürlükdə açıldı.</translation>
 <translation id="8776789089819232268">Bütün sifarişləriniz</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Qabaqcıl avtodoldurma üçün sorğu göndərdiyiniz zaman avtodoldurma təcrübəsini təkmilləşdirmək üçün istifadə datanız, sorğularınız və səhifə təfərrüatlarınız Google ilə paylaşılır</translation>
 <translation id="8781278378794969337">"Səhifəni tərcümə edin" düyməsi, aktivləşdirərək Google Tərcümə ilə bu səhifəni tərcümə edin</translation>
 <translation id="8790007591277257123">Silinməni yenidən edin</translation>
 <translation id="8790668801880409584">Səyahət məlumatlarını yadda saxlayın və doldurun</translation>

@@ -550,7 +550,6 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Brez}=1{1 spletno mesto}one{# spletno mesto}two{# spletni mesti}few{# spletna mesta}other{# spletnih mest}}</translation>
 <translation id="1924727005275031552">Novo</translation>
-<translation id="1927930548546198515">Chrome beleži, kako uporabljate to funkcijo, na primer vaše zahteve in vedenje, ko sprejmete ali prezrete predloge</translation>
 <translation id="1932098463447129402">Ne pred</translation>
 <translation id="1932629105611536854">Poštna številka za dostavo</translation>
 <translation id="1935353813610900265">Pošljite povratne informacije o iskanju po zgodovini, ki uporablja umetno inteligenco</translation>
@@ -1321,7 +1320,6 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="3207830513221832868"><ph name="BLOCKED_URL" /> morda vsebuje vsebino za odrasle</translation>
 <translation id="3207960819495026254">Dodano med zaznamke</translation>
 <translation id="3209034400446768650">Stran morda zaračunava</translation>
-<translation id="3209071504641569648">Vaše zahteve, naslovi strani in URL-ji se pošiljajo Googlu in bodo morda pregledani za izboljšanje funkcije izboljšanega samodejnega izpolnjevanja</translation>
 <translation id="3211727636285361260">Odpirati <ph name="PROTOCOL" /> prek <ph name="HANDLER_HOSTNAME" /></translation>
 <translation id="3212468046572043669">Prenos se je začel. Če si ga želite ogledati, povlecite z vrha in se dotaknite gumba za nazaj</translation>
 <translation id="3212581601480735796">Vaša dejavnost v gostitelju <ph name="HOSTNAME" /> je nadzorovana</translation>
@@ -2464,7 +2462,6 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="507130231501693183">Nabiralnik 4</translation>
 <translation id="5077767274537436092">Uporabite drug ključ za dostop</translation>
 <translation id="5078060223219502807">Geslo, ki ste ga pravkar uporabili, je bilo najdeno v podatkovni kršitvi. Zaradi zavarovanja računov Upravitelj gesel priporoča, da ga spremenite zdaj in nato preverite shranjena gesla.</translation>
-<translation id="5082949343606863311">Sistemski podatki, vključno s polji obrazca in delovanjem funkcij, se analizirajo za izboljšanje prihodnjih predlogov</translation>
 <translation id="5087286274860437796">Potrdilo strežnika trenutno ni veljavno.</translation>
 <translation id="5087580092889165836">Dodaj kartico</translation>
 <translation id="5088142053160410913">Sporočilo operaterju</translation>
@@ -2518,7 +2515,6 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="5156995531130738884">Pripravi učni načrt, ki bo vključeval zanimivo učno uro za moj razred</translation>
 <translation id="5158275234811857234">Naslovnica</translation>
 <translation id="5159010409087891077">Odpiranje strani v novem anonimnem oknu (⇧⌘N)</translation>
-<translation id="5160781056848005130">Z deljenjem podatkov z Googlom pomagate izboljšati izboljšano samodejno izpolnjevanje</translation>
 <translation id="5161334686036120870">Zadeva:</translation>
 <translation id="5161506081086828129">Zlagalnik 9</translation>
 <translation id="5164537320435517152">Brisanje datotek čez <ph name="MINUTES" /> min</translation>
@@ -4201,7 +4197,6 @@ Dodatne podrobnosti:
 <translation id="7961493403319780137">Preberite več o tej funkciji – samodejno izpolnjevanje kod za preverjanje iz Gmaila</translation>
 <translation id="7962467575542381659">Računalnik v okolju</translation>
 <translation id="7966803981046576691">Vrsta računa za opravilo</translation>
-<translation id="7967973398323409409">Podatkov, ki jih samodejno izpolnite, ne vidi nihče</translation>
 <translation id="79682505114836835">Vrednost »<ph name="VALUE" />« je neveljavna šestnajstiška barva.</translation>
 <translation id="7968982339740310781">Prikaži podrobnosti</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 s šifriranjem RSA</translation>
@@ -4665,7 +4660,6 @@ Dodatne podrobnosti:
 <translation id="8775863327608679820">Izdajatelji za »Kupi zdaj, plačaj pozneje«, ki so na voljo za plačilo v določenem časovnem obdobju, odprti pri polovični višini.</translation>
 <translation id="8776789089819232268">Vsa vaša naročila</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Ko pošljete zahtevo za izboljšano samodejno izpolnjevanje, se vaši podatki o uporabi, zahteve in podrobnosti strani delijo z Googlom zaradi izboljšanja samodejnega izpolnjevanja</translation>
 <translation id="8781278378794969337">Gumb za prevajanje strani, aktivirajte, če želite to stran prevesti z Google Prevajalnikom</translation>
 <translation id="8790007591277257123">&amp;Uveljavi izbris</translation>
 <translation id="8790668801880409584">Shranjevanje in izpolnjevanje podatkov o potovanju</translation>

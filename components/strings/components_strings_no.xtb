@@ -550,7 +550,6 @@ I motsatt fall blir dette blokkert av personverninnstillingene. Dette gjør at i
 <translation id="1919526244108283799">400 x 600 mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{Ingen}=1{1 nettsted}other{# nettsteder}}</translation>
 <translation id="1924727005275031552">Ny</translation>
-<translation id="1927930548546198515">Chrome logger hvordan du bruker funksjonen, for eksempel forespørslene dine og atferden din når du godtar eller ignorerer forslag</translation>
 <translation id="1932098463447129402">Ikke før</translation>
 <translation id="1932629105611536854">Postnummer for levering</translation>
 <translation id="1935353813610900265">Send tilbakemelding om AI-basert loggsøk</translation>
@@ -1321,7 +1320,6 @@ Gå til <ph name="BEGIN_LINK" />betalingsinnstillingene<ph name="END_LINK" /> fo
 <translation id="3207830513221832868"><ph name="BLOCKED_URL" /> kan ha innhold for voksne</translation>
 <translation id="3207960819495026254">Bokmerket</translation>
 <translation id="3209034400446768650">Siden kan belaste deg for penger</translation>
-<translation id="3209071504641569648">Forespørslene, sidetitlene og nettadressene dine sendes til Google og kan bli gjennomgått for å bidra til å gjøre forbedret autofyll bedre</translation>
 <translation id="3211727636285361260">Åpne <ph name="PROTOCOL" />-linker via <ph name="HANDLER_HOSTNAME" /></translation>
 <translation id="3212468046572043669">Nedlastingen er startet. For å se den, dra fra toppen og trykk på tilbakeknappen</translation>
 <translation id="3212581601480735796">Aktiviteten din på <ph name="HOSTNAME" /> overvåkes</translation>
@@ -2464,7 +2462,6 @@ Gå til <ph name="BEGIN_LINK" />betalingsinnstillingene<ph name="END_LINK" /> fo
 <translation id="507130231501693183">Postkasse 4</translation>
 <translation id="5077767274537436092">Bruk en annen passnøkkel</translation>
 <translation id="5078060223219502807">Passordet du nettopp brukte, er funnet i et databrudd. For å sikre kontoene dine anbefaler Passordlagring at du endrer det nå og deretter sjekker de lagrede passordene dine.</translation>
-<translation id="5082949343606863311">Systemdata, inkludert skjemafelter og funksjonsytelse, analyseres for å forbedre fremtidige forslag</translation>
 <translation id="5087286274860437796">Sertifikatet til tjeneren er ikke gyldig for øyeblikket.</translation>
 <translation id="5087580092889165836">Legg til et kort</translation>
 <translation id="5088142053160410913">Melding til operatøren</translation>
@@ -2518,7 +2515,6 @@ Gå til <ph name="BEGIN_LINK" />betalingsinnstillingene<ph name="END_LINK" /> fo
 <translation id="5156995531130738884">Lag et utkast til en undervisningsplan med en engasjerende økt for klassen min</translation>
 <translation id="5158275234811857234">Omslag</translation>
 <translation id="5159010409087891077">Åpne siden i et nytt inkognitovindu (⇧ + ⌘ + N)</translation>
-<translation id="5160781056848005130">Du bidrar til å gjøre forbedret autofyll enda bedre ved å dele data med Google</translation>
 <translation id="5161334686036120870">Emne:</translation>
 <translation id="5161506081086828129">Hylle 9</translation>
 <translation id="5164537320435517152">Slett filer om <ph name="MINUTES" /> min</translation>
@@ -4200,7 +4196,6 @@ Gå til <ph name="BEGIN_LINK" />betalingsinnstillingene<ph name="END_LINK" /> fo
 <translation id="7961493403319780137">Finn ut mer om denne funksjonen – autofyll bekreftelseskoder fra Gmail</translation>
 <translation id="7962467575542381659">Plattformmaskin</translation>
 <translation id="7966803981046576691">Jobbkontotype</translation>
-<translation id="7967973398323409409">Informasjonen du autofyller blir aldri sett av noen</translation>
 <translation id="79682505114836835">Verdien «<ph name="VALUE" />» er en ugyldig heksadesimal fargekode.</translation>
 <translation id="7968982339740310781">Se detaljer</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 med RSA-kryptering</translation>
@@ -4664,7 +4659,6 @@ Mer informasjon:
 <translation id="8775863327608679820">Utstedere av «Kjøp nå, betal senere» som er tilgjengelige for betaling over tid, er åpnet i halv høyde.</translation>
 <translation id="8776789089819232268">Alle bestillingene dine</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">Når du ber om forbedret autofyll, deles bruksdataene dine, forespørsler og sideinformasjon med Google for å forbedre autofyllopplevelsen</translation>
 <translation id="8781278378794969337">Knappen «Oversett siden» – aktiver for å oversette denne siden med Google Oversetter</translation>
 <translation id="8790007591277257123">&amp;Slett likevel</translation>
 <translation id="8790668801880409584">Lagre og fyll ut reiseinformasjon</translation>

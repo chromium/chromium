@@ -550,7 +550,6 @@
 <translation id="1919526244108283799">400x600mm</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{없음}=1{사이트 1개}other{사이트 #개}}</translation>
 <translation id="1924727005275031552">새로운 주소</translation>
-<translation id="1927930548546198515">Chrome에서 사용자가 기능을 사용하는 방식(예: 사용자의 요청 및 추천을 수락하거나 무시할 때의 동작)을 기록합니다.</translation>
 <translation id="1932098463447129402">시작:</translation>
 <translation id="1932629105611536854">배송지 우편번호</translation>
 <translation id="1935353813610900265">AI 기반 방문 기록 검색에 관한 의견 보내기</translation>
@@ -1321,7 +1320,6 @@
 <translation id="3207830513221832868"><ph name="BLOCKED_URL" />에 미성년자 부적합 콘텐츠가 포함되어 있을 수 있습니다</translation>
 <translation id="3207960819495026254">북마크에 추가됨</translation>
 <translation id="3209034400446768650">페이지에서 요금을 청구할 수 있음</translation>
-<translation id="3209071504641569648">요청, 페이지 제목, URL이 Google로 전송되며 향상된 자동 완성을 개선하기 위해 검토될 수 있습니다.</translation>
 <translation id="3211727636285361260"><ph name="HANDLER_HOSTNAME" />을(를) 통해 <ph name="PROTOCOL" /> 링크 열기</translation>
 <translation id="3212468046572043669">다운로드가 시작되었습니다. 확인하려면 상단에서 드래그한 후 뒤로 버튼을 터치하세요.</translation>
 <translation id="3212581601480735796"><ph name="HOSTNAME" />에서의 활동이 모니터링되고 있음</translation>
@@ -2464,7 +2462,6 @@
 <translation id="507130231501693183">메일박스 4</translation>
 <translation id="5077767274537436092">다른 패스키 사용</translation>
 <translation id="5078060223219502807">방금 사용한 비밀번호가 정보 유출로 인해 노출된 것으로 확인됩니다. 계정 보호를 위해 비밀번호 관리자에서 지금 바로 비밀번호를 변경하고 저장된 비밀번호를 확인하시기 바랍니다.</translation>
-<translation id="5082949343606863311">양식 필드 및 기능 성능을 포함한 시스템 데이터를 분석하여 향후 추천을 개선합니다.</translation>
 <translation id="5087286274860437796">서버의 인증서가 현재 유효하지 않습니다.</translation>
 <translation id="5087580092889165836">카드 추가</translation>
 <translation id="5088142053160410913">운영자에게 보내는 메시지</translation>
@@ -2518,7 +2515,6 @@
 <translation id="5156995531130738884">수업에 사용할 흥미로운 세션을 개략적으로 설명하는 수업 계획 초안을 작성해 줘.</translation>
 <translation id="5158275234811857234">표지</translation>
 <translation id="5159010409087891077">새 시크릿 창에서 페이지 열기(⇧⌘N)</translation>
-<translation id="5160781056848005130">Google과 데이터를 공유하여 향상된 자동 완성 기능을 개선하는 데 참여하고 있습니다.</translation>
 <translation id="5161334686036120870">제목:</translation>
 <translation id="5161506081086828129">스태커 9</translation>
 <translation id="5164537320435517152"><ph name="MINUTES" />분 후 파일 삭제</translation>
@@ -4200,7 +4196,6 @@
 <translation id="7961493403319780137">이 기능 자세히 알아보기 - Gmail의 인증 코드 자동 완성</translation>
 <translation id="7962467575542381659">플랫폼 머신</translation>
 <translation id="7966803981046576691">작업 계정 유형</translation>
-<translation id="7967973398323409409">자동 완성된 정보는 누구에게도 공개되지 않습니다</translation>
 <translation id="79682505114836835">"<ph name="VALUE" />" 값은 유효하지 않은 16진수 색상입니다.</translation>
 <translation id="7968982339740310781">세부정보 보기</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384(RSA 암호화 사용)</translation>
@@ -4664,7 +4659,6 @@
 <translation id="8775863327608679820">할부 결제를 지원하는 선구매 후지불 발급기관 목록이 절반 높이로 열렸습니다.</translation>
 <translation id="8776789089819232268">모든 주문</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">향상된 자동 완성을 요청하면 자동 완성 경험을 개선하기 위해 사용 데이터, 요청, 페이지 세부정보를 Google과 공유하게 됩니다.</translation>
 <translation id="8781278378794969337">페이지 번역 버튼, Google 번역으로 이 페이지를 번역하려면 활성화하세요.</translation>
 <translation id="8790007591277257123">삭제 다시 실행(&amp;R)</translation>
 <translation id="8790668801880409584">여행 정보 저장 및 자동 완성</translation>

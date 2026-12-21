@@ -550,7 +550,6 @@
 <translation id="1919526244108283799">400 x 600 ሚሜ</translation>
 <translation id="192020519938775529">{COUNT,plural, =0{ምንም}=1{1 ጣቢያ}one{# ጣቢያዎች}other{# ጣቢያዎች}}</translation>
 <translation id="1924727005275031552">አዲስ</translation>
-<translation id="1927930548546198515">Chrome ባህሪውን እንዴት እንደሚጠቀሙ ይመዘግባል ለምሳሌ፣ እንደ የእርስዎን ጥያቄዎች እና ጥቆማዎችን ሲቀበሉ ወይም ችላ ሲሉ ያለ ባህሪ</translation>
 <translation id="1932098463447129402">በፊት ያልሆነ</translation>
 <translation id="1932629105611536854">የማድረሻ ዚፕ ኮድ</translation>
 <translation id="1935353813610900265">በAI የተጎላበተ የታሪክ ፍለጋ ግብረመልስ ይላኩ</translation>
@@ -1320,7 +1319,6 @@
 <translation id="3207830513221832868"><ph name="BLOCKED_URL" /> የአዋቂ ይዘት ሊኖረው ይችላል</translation>
 <translation id="3207960819495026254">ዕልባት ተደርጎበታል</translation>
 <translation id="3209034400446768650">ገፅ ገንዘብ ሊያስከፍል ይችል ይሆናል</translation>
-<translation id="3209071504641569648">የእርስዎ ጥያቄዎች፣ የገጽ ርዕሶች እና ዩአርኤሎች ወደ Google ይላካሉ እና የተሻሻለ ራስ-ሙላን ለማሻሻል ሊገመገሙ ይችላሉ</translation>
 <translation id="3211727636285361260"><ph name="PROTOCOL" /> አገናኞችን በ<ph name="HANDLER_HOSTNAME" /> በኩል ይክፈቱ</translation>
 <translation id="3212468046572043669">ማውረድ ተጀምሯል። ለመመልከት ከላይ ይጎትቱ እና የተመለስ አዝራርን ይንኩ</translation>
 <translation id="3212581601480735796">በ<ph name="HOSTNAME" /> ላይ የእርስዎ እንቅስቃሴ ቁጥጥር እየተደረገበት ነው</translation>
@@ -2463,7 +2461,6 @@
 <translation id="507130231501693183">የመልዕክት ሳጥን 4</translation>
 <translation id="5077767274537436092">የተለየ የይለፍ ቁልፍ ይጠቀሙ</translation>
 <translation id="5078060223219502807">አሁን የተጠቀሙበት የይለፍ ቃል በውሂብ ጥሰት ውስጥ ተገኝቷል። የእርስዎን መለያዎች ደህንነት ለመጠበቅ፣ የይለፍ ቃል አስተዳዳሪ አሁኑኑ እንዲቀይሩት እና ከዚያ የተቀመጡ የይለፍ ቃላትዎን እንዲፈትሹ ይመክራል።</translation>
-<translation id="5082949343606863311">የቅጽ መስኮችን እና የባህሪ አፈጻጸምን ጨምሮ የሥርዓት ውሂብ የወደፊት ጥቆማዎችን ለማሻሻል ይተነተናል</translation>
 <translation id="5087286274860437796">የአገልጋይ የዕውቅና ማረጋገጫ በዚህ ጊዜ ላይ የሚሰራ አይደለም።</translation>
 <translation id="5087580092889165836">ካርድ አክል</translation>
 <translation id="5088142053160410913">ለከዋኝ መልዕክት ይላኩ</translation>
@@ -2517,7 +2514,6 @@
 <translation id="5156995531130738884">ለክፍሌ አሳታፊ ክፍለ ጊዜን የሚያሳይ የትምህርት ዕቅድ አርቅቅ</translation>
 <translation id="5158275234811857234">ሽፋን</translation>
 <translation id="5159010409087891077">ገጹን ማንነት በማያሳውቅ አዲስ መስኮት ውስጥ ይክፈቱ (⇧⌘N)</translation>
-<translation id="5160781056848005130">ውሂብን ለGoogle በማጋራት የተሻሻለ ራስ-ሙላን ለማሻሻል እያገዙ ነው</translation>
 <translation id="5161334686036120870">ርዕሰ ጉዳይ፦</translation>
 <translation id="5161506081086828129">ቁልል 9</translation>
 <translation id="5164537320435517152">ፋይሎችን በ<ph name="MINUTES" /> ደቂቃ ውስጥ ሰርዝ</translation>
@@ -4200,7 +4196,6 @@
 <translation id="7961493403319780137">ስለዚህ ባህሪ የበለጠ ይወቁ - ከGmail የማረጋገጫ ኮዶችን በራስ-ይሙሉ</translation>
 <translation id="7962467575542381659">የመሠረተ ሥርዓት ማሽን</translation>
 <translation id="7966803981046576691">የስራ መለያ ዓይነት</translation>
-<translation id="7967973398323409409">በራስ-ሙላ የሚሞሉት መረጃ መቼም በማንም አይታይም</translation>
 <translation id="79682505114836835">እሴት «<ph name="VALUE" />» ልክ ያልሆነ የአስራስድስትዮሽ ቀለም ነው።</translation>
 <translation id="7968982339740310781">ዝርዝሮችን ይመልከቱ</translation>
 <translation id="7972714317346275248">PKCS #1 SHA-384 ከRSA ምስጠራ ጋር</translation>
@@ -4665,7 +4660,6 @@
 <translation id="8775863327608679820">አሁን ይግዙ፣ በኋላ ይክፈሉ ሰጪዎች በግማሽ ከፍታ በመከፈት ለክፍያ በትርፍ ሰዓት ይገኛሉ።</translation>
 <translation id="8776789089819232268">ሁሉም ትዕዛዞችዎ</translation>
 <translation id="877985182522063539">A4</translation>
-<translation id="8781233757384402598">የተሻሻለ ራስ-ሙላ ጥያቄ ሲያቀርቡ የራስ-ሙላ ተሞክሮውን ለማሻሻል የእርስዎ የአጠቃቀም ውሂብ፣ ጥያቄዎች እና የገጽ ዝርዝሮች ለGoogle ይጋራሉ</translation>
 <translation id="8781278378794969337">የገፅ መተርጎሚያ አዝራር፣ ይህን ገፅ በGoogle ትርጉም ለመተርጎም ያግብሩ</translation>
 <translation id="8790007591277257123">&amp;ሰርዝን ድገም</translation>
 <translation id="8790668801880409584">የጉዞ መረጃን ያስቀምጡ እና ይሙሉ</translation>
