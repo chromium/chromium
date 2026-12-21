@@ -99,7 +99,7 @@ GlicInvokeOptions CreateInvokeOptions(
   GlicInvokeOptions options{mojom::InvocationSource::kExperimentalTriggering};
 
   if (tab) {
-    options.target.surface = tab->GetHandle();
+    options.target.surface = ExistingTab{tab->GetHandle()};
   } else {
     LastActiveOrNew last_active_or_new;
     last_active_or_new.window = window;

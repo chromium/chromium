@@ -59,7 +59,8 @@ Target::Target(Target&&) = default;
 Target& Target::operator=(Target&&) = default;
 Target::~Target() = default;
 
-Target::Target(tabs::TabInterface& tab) : surface(tab.GetHandle()) {}
+Target::Target(tabs::TabInterface& tab)
+    : surface(ExistingTab{tab.GetHandle()}) {}
 
 Target::Target(BrowserWindowInterface* window) : surface(NewTab{window}) {}
 
@@ -73,7 +74,8 @@ Target::Target(tabs::TabInterface& tab,
                             NewConversation,
                             ConversationId,
                             InstanceId> conversation)
-    : surface(tab.GetHandle()), conversation(std::move(conversation)) {}
+    : surface(ExistingTab{tab.GetHandle()}),
+      conversation(std::move(conversation)) {}
 
 Target::Target(std::variant<DefaultConversation,
                             NewConversation,

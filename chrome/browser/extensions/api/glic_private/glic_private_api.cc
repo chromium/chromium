@@ -916,7 +916,7 @@ void GlicPrivateInvokeFunction::OnPromptRetrieved(
     // `glic::NewTab` so `GlicInvokeHandler` opens the side panel immediately
     // instead of stalling on `WaitForNavigationTask` until the external
     // destination finishes loading.
-    options.target.surface = target_tab->GetHandle();
+    options.target.surface = glic::ExistingTab{target_tab->GetHandle()};
   } else if (in_new_tab) {
     BrowserWindowInterface* browser_window = nullptr;
     if (tab_interface) {
@@ -953,7 +953,7 @@ void GlicPrivateInvokeFunction::OnPromptRetrieved(
           extensions::api::glic_private::ErrorCode::kLocalNoActiveTab));
       return;
     }
-    options.target.surface = tab_interface->GetHandle();
+    options.target.surface = glic::ExistingTab{tab_interface->GetHandle()};
   }
 
   if (invocation_source ==

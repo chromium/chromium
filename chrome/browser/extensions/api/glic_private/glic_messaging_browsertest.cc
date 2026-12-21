@@ -1465,11 +1465,11 @@ IN_PROC_BROWSER_TEST_F(GlicMessagingWebContinuityBrowserTest,
                              testing::VariantWith<glic::DefaultConversation>(
                                  testing::_))))))
       .WillOnce([&](glic::GlicInvokeOptions options) {
-        const auto* handle =
-            std::get_if<tabs::TabHandle>(&options.target.surface);
-        EXPECT_TRUE(handle);
-        if (handle) {
-          invoked_tab_handle = *handle;
+        const auto* existing_tab =
+            std::get_if<glic::ExistingTab>(&options.target.surface);
+        EXPECT_TRUE(existing_tab);
+        if (existing_tab) {
+          invoked_tab_handle = existing_tab->tab;
         }
         return nullptr;
       });
@@ -1538,12 +1538,14 @@ IN_PROC_BROWSER_TEST_F(GlicMessagingWebContinuityBrowserTest,
     std::optional<bool> has_user_gesture_;
   } initiator_observer(tab, target_url);
 
-  EXPECT_CALL(*mock_service,
-              Invoke(testing::Field(
-                  &glic::GlicInvokeOptions::target,
-                  testing::Field(&glic::Target::surface,
-                                 testing::VariantWith<tabs::TabHandle>(
-                                     testing::Eq(expected_handle))))))
+  EXPECT_CALL(
+      *mock_service,
+      Invoke(testing::Field(
+          &glic::GlicInvokeOptions::target,
+          testing::Field(
+              &glic::Target::surface,
+              testing::VariantWith<glic::ExistingTab>(testing::Field(
+                  &glic::ExistingTab::tab, testing::Eq(expected_handle)))))))
       .Times(1);
 
   content::TestNavigationObserver nav_observer(tab);

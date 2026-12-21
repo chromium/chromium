@@ -499,8 +499,10 @@ void LogGlicInvokeOptions(const GlicInvokeOptions& options,
                  ", open_in_foreground: ",
                  new_tab.open_in_foreground ? "true" : "false", " }"}));
           },
-          [&target_pieces](const tabs::TabHandle& tab) {
-            target_pieces.push_back("    surface: TabHandle {}");
+          [&target_pieces](const ExistingTab& existing_tab) {
+            target_pieces.push_back(base::StrCat(
+                {"    surface: ExistingTab { allow_windowless: ",
+                 existing_tab.allow_windowless ? "true" : "false", " }"}));
           },
           [&target_pieces](const Floating& floating) {
             target_pieces.push_back("    surface: Floating {}");
@@ -1001,7 +1003,7 @@ void GlicInternalsPageHandler::TriggerInvokeFromInternalsAction(
     if (tab_list && index >= 0 && index < tab_list->GetTabCount()) {
       tabs::TabInterface* target_tab = tab_list->GetTab(index);
       if (target_tab) {
-        options.target.surface = target_tab->GetHandle();
+        options.target.surface = ExistingTab{target_tab->GetHandle()};
       }
     }
   }

@@ -63,6 +63,14 @@ struct NewTab {
   bool open_in_foreground = true;
 };
 
+// Target a specific existing tab.
+struct ExistingTab {
+  tabs::TabHandle tab;
+  // Allows targeting a tab without a browser window. Tabs in non-normal
+  // browser windows are still rejected.
+  bool allow_windowless = false;
+};
+
 // Use the last active surface for the instance. If there is no last active
 // surface, falls back to creating a new tab in the specified window (or a new
 // window if null).
@@ -111,7 +119,7 @@ enum class LiveModeBehavior {
   // Show the conversation in the targeted tab's side panel, even if it is
   // currently in the floating panel. The side panel doesn't host live mode, so
   // this leaves it. Requires a surface that resolves to a tab
-  // (`DefaultSurface`, `NewTab` or `TabHandle`).
+  // (`DefaultSurface`, `NewTab` or `ExistingTab`).
   kForceSidePanelTextMode,
   // Keep the conversation in the floating panel and request that it be shown
   // in text mode. Unlike `kProceedInLiveMode`, this moves a conversation that
@@ -124,11 +132,8 @@ enum class LiveModeBehavior {
 
 // The target for the invocation.
 struct Target {
-  using Surface = std::variant<DefaultSurface,
-                               NewTab,
-                               tabs::TabHandle,
-                               Floating,
-                               LastActiveOrNew>;
+  using Surface = std::
+      variant<DefaultSurface, NewTab, ExistingTab, Floating, LastActiveOrNew>;
 
   Target();
   explicit Target(tabs::TabInterface& tab);
@@ -153,7 +158,7 @@ struct Target {
   //   window, or creates a new window if no browser is specified.
   // - NewTab: Creates a new tab in the specified window, or a new window if
   //   null.
-  // - TabHandle: Targets a specific tab.
+  // - ExistingTab: Targets a specific existing tab.
   // - Floating: Targets the floating panel.
   // - LastActiveOrNew: Uses the last active embedder for the instance, or falls
   //   back to creating a new tab.
@@ -180,13 +185,6 @@ struct Target {
   //   as kTargetSurface with the surface ID. The handle must not be null.
   std::variant<mojom::ActuationTarget, actor::ActorSurfaceHandle>
       actuation_target = mojom::ActuationTarget::kAgentDecides;
-
-  // Allows a `tabs::TabHandle` target without a browser window. Tabs in
-  // non-normal browser windows are still rejected.
-  // TODO(crbug.com/598312864): Wrap tabs::TabHandle in a Target::Surface struct
-  // with an allow_windowless field so invalid surface combinations are not
-  // representable at compile time.
-  bool allow_windowless_tab = false;
 };
 
 // Configuration to override the default ZSS behavior for the invocation,

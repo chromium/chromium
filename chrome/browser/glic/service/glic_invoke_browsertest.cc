@@ -336,7 +336,7 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest, InvokeWithInvalidTab) {
   GlicHistogramTester histogram_tester;
   base::test::TestFuture<GlicInvokeError> error_future;
   GlicInvokeOptions options(mojom::InvocationSource::kOsButton);
-  options.target.surface = tabs::TabHandle::Null();
+  options.target.surface = ExistingTab{tabs::TabHandle::Null()};
   options.on_error = error_future.GetCallback();
 
   coordinator().Invoke(std::move(options));
@@ -365,7 +365,7 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest,
   GlicHistogramTester histogram_tester;
   base::test::TestFuture<GlicInvokeError> error_future;
   GlicInvokeOptions options(mojom::InvocationSource::kOsButton);
-  options.target.surface = handle;
+  options.target.surface = ExistingTab{handle};
   options.on_error = error_future.GetCallback();
 
   coordinator().Invoke(std::move(options));
@@ -1710,8 +1710,11 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeNeverReadyClientBrowserTest,
   ASSERT_TRUE(detached_tab);
 
   base::test::TestFuture<GlicInvokeError> error_future;
-  Target target(*detached_tab);
-  target.allow_windowless_tab = true;
+  Target target;
+  target.surface = ExistingTab{
+      .tab = detached_tab->GetHandle(),
+      .allow_windowless = true,
+  };
   GlicInvokeOptions options(std::move(target),
                             mojom::InvocationSource::kActorTaskTabAdded);
   options.on_error = error_future.GetCallback();
@@ -2247,7 +2250,8 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest,
   // The tab handle here is only a fallback surface; GetInvokeTarget() targets
   // the floating surface because the floaty is the active embedder.
   options.target = instance->GetInvokeTarget(
-      /*fallback_surface=*/glic::Target::Surface(tab->GetHandle()));
+      /*fallback_surface=*/glic::Target::Surface(
+          ExistingTab{tab->GetHandle()}));
   options.on_error = error_future.GetCallback();
 
   coordinator().Invoke(std::move(options));
@@ -2706,14 +2710,15 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest,
     CloseBrowserSynchronously(fallback_browser);
   }
 
-  // 3. TabHandle targeting app_browser's tab is rejected (resolves to nullptr).
+  // 3. ExistingTab targeting app_browser's tab is rejected (resolves to
+  // nullptr).
   {
     tabs::TabInterface* app_tab =
         TabListInterface::From(app_browser)
             ->OpenTab(GURL("about:blank"), -1, /*foreground=*/true);
     ASSERT_TRUE(app_tab);
     Target target;
-    target.surface = app_tab->GetHandle();
+    target.surface = ExistingTab{app_tab->GetHandle()};
     auto resolved =
         GlicInvokeHandler::ResolveTargetSurface(GetProfile(), target);
     ASSERT_TRUE(
@@ -2729,8 +2734,10 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest,
     EXPECT_EQ(error_future.Get(), GlicInvokeError::kInvalidTab);
 
     Target windowless_target;
-    windowless_target.surface = app_tab->GetHandle();
-    windowless_target.allow_windowless_tab = true;
+    windowless_target.surface = ExistingTab{
+        .tab = app_tab->GetHandle(),
+        .allow_windowless = true,
+    };
     auto windowless_resolved = GlicInvokeHandler::ResolveTargetSurface(
         GetProfile(), windowless_target);
     ASSERT_TRUE(std::holds_alternative<GlicInvokeHandler::TabSurface>(
@@ -2767,11 +2774,11 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest, ResolveTargetSurfaceDetachedTab) {
   ASSERT_TRUE(detached_tab);
   EXPECT_EQ(detached_tab->GetBrowserWindowInterface(), nullptr);
 
-  // 1. Without background actuation target or allow_windowless_tab, detached
-  // tab is rejected, even for kActorTaskTabAdded.
+  // 1. Without background actuation target or allow_windowless, detached tab is
+  // rejected, even for kActorTaskTabAdded.
   {
     Target target;
-    target.surface = detached_tab->GetHandle();
+    target.surface = ExistingTab{detached_tab->GetHandle()};
     target.actuation_target = mojom::ActuationTarget::kAgentDecides;
     auto resolved =
         GlicInvokeHandler::ResolveTargetSurface(GetProfile(), target);
@@ -2792,7 +2799,7 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest, ResolveTargetSurfaceDetachedTab) {
   // allowed.
   {
     Target target;
-    target.surface = detached_tab->GetHandle();
+    target.surface = ExistingTab{detached_tab->GetHandle()};
     target.actuation_target = mojom::ActuationTarget::kTargetSurface;
     auto resolved =
         GlicInvokeHandler::ResolveTargetSurface(GetProfile(), target);
@@ -2802,13 +2809,14 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest, ResolveTargetSurfaceDetachedTab) {
     EXPECT_EQ(tab_surface.tab, detached_tab.get());
   }
 
-  // 3. With allow_windowless_tab set, detached tab is allowed and Invoke
-  // succeeds.
+  // 3. With allow_windowless set, detached tab is allowed and Invoke succeeds.
   {
     Target target;
-    target.surface = detached_tab->GetHandle();
+    target.surface = ExistingTab{
+        .tab = detached_tab->GetHandle(),
+        .allow_windowless = true,
+    };
     target.actuation_target = mojom::ActuationTarget::kAgentDecides;
-    target.allow_windowless_tab = true;
     auto resolved =
         GlicInvokeHandler::ResolveTargetSurface(GetProfile(), target);
     ASSERT_TRUE(

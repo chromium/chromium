@@ -319,17 +319,17 @@ GlicInvokeHandler::ResolvedTarget GlicInvokeHandler::ResolveTargetSurface(
     return {Floating()};
   }
 
-  if (const auto* tab_handle = std::get_if<tabs::TabHandle>(&target.surface)) {
-    tabs::TabInterface* tab = tab_handle->Get();
+  if (const auto* existing_tab = std::get_if<ExistingTab>(&target.surface)) {
+    tabs::TabInterface* tab = existing_tab->tab.Get();
     if (tab) {
       BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
       // Allow detached / background tabs when opted in via
-      // `allow_windowless_tab` or targeting the surface for actuation, and
-      // reject non-normal browser windows.
+      // `ExistingTab::allow_windowless` or targeting the surface for actuation,
+      // and reject non-normal browser windows.
       bool allow_windowless_tab =
           !browser && (GetMojoActuationTarget(target) ==
                            mojom::ActuationTarget::kTargetSurface ||
-                       target.allow_windowless_tab);
+                       existing_tab->allow_windowless);
       bool is_normal_browser =
           browser &&
           browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL;

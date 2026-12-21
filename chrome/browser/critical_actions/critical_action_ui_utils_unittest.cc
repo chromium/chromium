@@ -485,9 +485,9 @@ TEST_F(OpenCriticalActionConversationForTabGlicTest, ForTabInvokesGlicOnTab) {
                                    OpenConversationSource::kEntryMenu),
             OpenConversationResult::kSuccess);
   ASSERT_TRUE(surface.has_value());
-  const auto* tab_handle = std::get_if<tabs::TabHandle>(&*surface);
-  ASSERT_NE(tab_handle, nullptr);
-  EXPECT_EQ(*tab_handle, tab_.GetHandle());
+  const auto* existing_tab = std::get_if<glic::ExistingTab>(&*surface);
+  ASSERT_NE(existing_tab, nullptr);
+  EXPECT_EQ(existing_tab->tab, tab_.GetHandle());
   histogram_tester.ExpectUniqueSample(
       "CriticalActions.OpenConversationResult.EntryMenu",
       OpenConversationResult::kSuccess, 1);

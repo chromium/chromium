@@ -87,13 +87,11 @@ void EnsureTargetTabWithinPinLimit(
 
 std::optional<GlicInvokeError> ValidateInvokeOptions(
     const GlicInvokeOptions& options) {
-  if (const auto* tab_handle =
-          std::get_if<tabs::TabHandle>(&options.target.surface)) {
-    if (tab_handle->raw_value() == tabs::TabHandle::NullValue) {
+  if (const auto* existing_tab =
+          std::get_if<ExistingTab>(&options.target.surface)) {
+    if (existing_tab->tab.raw_value() == tabs::TabHandle::NullValue) {
       return GlicInvokeError::kInvalidTab;
     }
-  } else if (options.target.allow_windowless_tab) {
-    return GlicInvokeError::kInvalidConfiguration;
   }
 
   if (!CanLiveModeBehaviorTakeEffect(options.target)) {

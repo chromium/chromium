@@ -159,9 +159,9 @@ void TriggerDragDropInvoke(content::WebContents* target_web_contents,
 
   if (target_instance) {
     invoke_options.target = target_instance->GetInvokeTarget(
-        glic::Target::Surface(source_tab_handle));
+        glic::Target::Surface(ExistingTab{source_tab_handle}));
   } else {
-    invoke_options.target.surface = source_tab_handle;
+    invoke_options.target.surface = ExistingTab{source_tab_handle};
   }
 
   reporter.RecordEnumeration("DragAndDrop.ValidationResult2",

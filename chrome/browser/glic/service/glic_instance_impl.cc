@@ -556,14 +556,15 @@ Target GlicInstanceImpl::GetInvokeTarget(Target::Surface fallback_surface) {
     return target;
   }
 
-  target.surface = std::visit(
-      absl::Overload{[](const SidePanelEmbedderKey& sp_key) {
-                       return Target::Surface(sp_key.tab->GetHandle());
-                     },
-                     [](const FloatingEmbedderKey&) {
-                       return Target::Surface(Floating());
-                     }},
-      active_embedder_key_.value());
+  target.surface =
+      std::visit(absl::Overload{[](const SidePanelEmbedderKey& sp_key) {
+                                  return Target::Surface(
+                                      ExistingTab{sp_key.tab->GetHandle()});
+                                },
+                                [](const FloatingEmbedderKey&) {
+                                  return Target::Surface(Floating());
+                                }},
+                 active_embedder_key_.value());
 
   return target;
 }
@@ -1503,14 +1504,14 @@ std::vector<raw_ptr<tabs::TabInterface>> GlicInstanceImpl::GetBoundTabs()
 
 std::optional<Target::Surface> GlicInstanceImpl::GetLastActiveSurface() const {
   auto key_to_surface = [](const EmbedderKey& key) {
-    return std::visit(
-        absl::Overload{[](const SidePanelEmbedderKey& sp_key) {
-                         return Target::Surface(sp_key.tab->GetHandle());
-                       },
-                       [](const FloatingEmbedderKey&) {
-                         return Target::Surface(Floating());
-                       }},
-        key);
+    return std::visit(absl::Overload{[](const SidePanelEmbedderKey& sp_key) {
+                                       return Target::Surface(ExistingTab{
+                                           sp_key.tab->GetHandle()});
+                                     },
+                                     [](const FloatingEmbedderKey&) {
+                                       return Target::Surface(Floating());
+                                     }},
+                      key);
   };
   if (active_embedder_key_.has_value()) {
     return key_to_surface(*active_embedder_key_);
@@ -1523,7 +1524,7 @@ std::optional<Target::Surface> GlicInstanceImpl::GetLastActiveSurface() const {
     if (experimental_triggering_manager_) {
       if (tabs::TabInterface* tab =
               experimental_triggering_manager_->GetLastDeferredUnpinTab()) {
-        return Target::Surface(tab->GetHandle());
+        return Target::Surface(ExistingTab{tab->GetHandle()});
       }
     }
     return std::nullopt;

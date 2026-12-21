@@ -201,10 +201,12 @@ void BrowserActuatorActorFlowDelegate::OnTabAddedToTask(
   }
 
   glic::GlicInvokeOptions invoke_options(
-      glic::Target(*active_task_tab->tab,
-                   glic::ConversationId(*gemini_conversation_id)),
+      glic::Target(glic::ConversationId(*gemini_conversation_id)),
       glic::mojom::InvocationSource::kActorTaskTabAdded);
-  invoke_options.target.allow_windowless_tab = true;
+  invoke_options.target.surface = glic::ExistingTab{
+      .tab = active_task_tab->tab->GetHandle(),
+      .allow_windowless = true,
+  };
   invoke_options.prefer_peek = true;
   invoke_options.focus_on_show = false;
   invoke_options.preserve_active_surface = true;

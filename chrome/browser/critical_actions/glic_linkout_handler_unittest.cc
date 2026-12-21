@@ -583,9 +583,9 @@ TEST_F(GlicLinkoutHandlerWithoutTabTest, UsesActiveTabOfTabbedWindow) {
                        glic::mojom::InvocationSource::kHistoryPageChatLinkout),
       OpenConversationResult::kSuccess);
   ASSERT_TRUE(captured.surface.has_value());
-  const auto* tab_handle = std::get_if<tabs::TabHandle>(&*captured.surface);
-  ASSERT_NE(tab_handle, nullptr);
-  EXPECT_EQ(*tab_handle, mock_tab()->GetHandle());
+  const auto* existing_tab = std::get_if<glic::ExistingTab>(&*captured.surface);
+  ASSERT_NE(existing_tab, nullptr);
+  EXPECT_EQ(existing_tab->tab, mock_tab()->GetHandle());
   ASSERT_TRUE(captured.conversation.has_value());
   EXPECT_EQ(captured.conversation->conversation_id, "c_12345");
 }

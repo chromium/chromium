@@ -4961,7 +4961,8 @@ TEST_F(ContextHubPageHandlerGlicTest,
   EXPECT_THAT(captured_options_->target.conversation,
               VariantWith<glic::NewConversation>(_));
   EXPECT_THAT(captured_options_->target.surface,
-              VariantWith<tabs::TabHandle>(mock_tab_.GetHandle()));
+              VariantWith<glic::ExistingTab>(
+                  Field(&glic::ExistingTab::tab, mock_tab_.GetHandle())));
 }
 
 TEST_F(ContextHubPageHandlerGlicTest,
@@ -5065,7 +5066,8 @@ TEST_F(ContextHubPageHandlerGlicTest,
   EXPECT_THAT(captured_options_->target.conversation,
               VariantWith<glic::NewConversation>(_));
   EXPECT_THAT(captured_options_->target.surface,
-              VariantWith<tabs::TabHandle>(mock_tab_.GetHandle()));
+              VariantWith<glic::ExistingTab>(
+                  Field(&glic::ExistingTab::tab, mock_tab_.GetHandle())));
 }
 
 TEST_F(ContextHubPageHandlerGlicTest,

@@ -2085,8 +2085,8 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorBrowserTest,
 
   // 1. Verify case when there is an active embedder.
   Target target = instance->GetInvokeTarget(Target::Surface());
-  EXPECT_TRUE(std::holds_alternative<tabs::TabHandle>(target.surface));
-  EXPECT_EQ(std::get<tabs::TabHandle>(target.surface), tab->GetHandle());
+  ASSERT_TRUE(std::holds_alternative<ExistingTab>(target.surface));
+  EXPECT_EQ(std::get<ExistingTab>(target.surface).tab, tab->GetHandle());
   // No conversation ID is registered yet, so it should fall back to the
   // instance ID.
   EXPECT_TRUE(std::holds_alternative<InstanceId>(target.conversation));
@@ -2113,9 +2113,9 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorBrowserTest,
   // 2. Verify fallback case (no active embedder).
   EXPECT_FALSE(instance->HasActiveEmbedder());
   Target target_fallback =
-      instance->GetInvokeTarget(Target::Surface(tab->GetHandle()));
-  EXPECT_TRUE(std::holds_alternative<tabs::TabHandle>(target_fallback.surface));
-  EXPECT_EQ(std::get<tabs::TabHandle>(target_fallback.surface),
+      instance->GetInvokeTarget(Target::Surface(ExistingTab{tab->GetHandle()}));
+  ASSERT_TRUE(std::holds_alternative<ExistingTab>(target_fallback.surface));
+  EXPECT_EQ(std::get<ExistingTab>(target_fallback.surface).tab,
             tab->GetHandle());
 }
 
@@ -2717,8 +2717,8 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorRemoveBlankInstancesTest,
   ASSERT_EQ(instance->GetEmbedderForTab(tab), nullptr);
   std::optional<Target::Surface> surface = instance->GetLastActiveSurface();
   ASSERT_TRUE(surface.has_value());
-  ASSERT_TRUE(std::holds_alternative<tabs::TabHandle>(*surface));
-  EXPECT_EQ(std::get<tabs::TabHandle>(*surface), tab->GetHandle());
+  ASSERT_TRUE(std::holds_alternative<ExistingTab>(*surface));
+  EXPECT_EQ(std::get<ExistingTab>(*surface).tab, tab->GetHandle());
   EXPECT_TRUE(instance->HasLiveSurface());
 
   // Once another conversation adopts the tab, it is no longer this
