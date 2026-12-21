@@ -105,6 +105,12 @@ using test::CreateTestPasswordFormData;
 using test::CreateTestPersonalInformationFormData;
 using test::GetFormData;
 
+bool ArePrefillRequestsSupported() {
+  const int sdk_int = base::android::android_info::sdk_int();
+  return sdk_int >= base::android::android_info::SDK_VERSION_U &&
+         sdk_int <= base::android::android_info::SDK_VERSION_V;
+}
+
 auto EqualsFieldInfo(size_t index) {
   return Field("index", &AndroidAutofillProviderBridge::FieldInfo::index,
                Eq(index));
@@ -502,8 +508,7 @@ TEST_F(AndroidAutofillProviderCertificateErrorTest,
 // certificate error.
 TEST_F(AndroidAutofillProviderCertificateErrorTest,
        NoPrefillRequestWithCertificateError) {
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_U) {
+  if (!ArePrefillRequestsSupported()) {
     GTEST_SKIP();
   }
   NavigateWithCertStatus(net::CERT_STATUS_AUTHORITY_INVALID);
@@ -1712,8 +1717,7 @@ TEST_F(AndroidAutofillProviderTest, FormSubmissionHappensDirectly) {
 // overwrite all type predictions of the respective `FormDataAndroidField`s.
 TEST_F(AndroidAutofillProviderTest,
        UsePasswordManagerOverridesInPrefillRequest) {
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_U) {
+  if (!ArePrefillRequestsSupported()) {
     GTEST_SKIP();
   }
 
@@ -1740,8 +1744,7 @@ TEST_F(AndroidAutofillProviderTest,
 // signatures (and predictions) match.
 TEST_F(AndroidAutofillProviderTest,
        SessionIdIsReusedForCachedFormsAsLongAsPredictionsAgree) {
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_U) {
+  if (!ArePrefillRequestsSupported()) {
     GTEST_SKIP();
   }
 
@@ -3265,8 +3268,7 @@ using AndroidAutofillProviderPrefillRequestTest = AndroidAutofillProviderTest;
 // Tests that we can send another prefill request after navigation.
 TEST_F(AndroidAutofillProviderPrefillRequestTest,
        MultiplePrefillRequestsOnNavigation) {
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_U) {
+  if (!ArePrefillRequestsSupported()) {
     GTEST_SKIP();
   }
 
@@ -3293,8 +3295,7 @@ TEST_F(AndroidAutofillProviderPrefillRequestTest,
 // was not enough time to send a prefill request.
 TEST_F(AndroidAutofillProviderPrefillRequestTest,
        OnAskForValuesToFillRecordsPrefillRequestStateUmaMetric) {
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_U) {
+  if (!ArePrefillRequestsSupported()) {
     GTEST_SKIP();
   }
 
@@ -3332,11 +3333,32 @@ TEST_F(AndroidAutofillProviderPrefillRequestTest,
       form.global_id());
 }
 
+TEST_F(AndroidAutofillProviderPrefillRequestTest, NoPrefillRequestOnBAndAbove) {
+  if (base::android::android_info::sdk_int() <=
+      base::android::android_info::SDK_VERSION_V) {
+    GTEST_SKIP();
+  }
+
+  base::HistogramTester histogram_tester;
+  FormData form =
+      CreateFormDataForFrame(CreateTestLoginForm(), main_frame_token());
+  android_autofill_manager().OnFormsSeen({form}, /*removed_forms=*/{},
+                                         AutofillManagerTestApi::pass_key());
+  ASSERT_TRUE(android_autofill_manager().FindCachedFormById(form.global_id()));
+
+  EXPECT_CALL(provider_bridge(), SendPrefillRequest).Times(0);
+  android_autofill_manager().SimulatePropagateAutofillPredictions(
+      form.global_id());
+  android_autofill_manager().OnAskForValuesToFillTest(
+      form, form.fields().front().global_id());
+  histogram_tester.ExpectTotalCount(
+      AndroidAutofillProvider::kPrefillRequestStateUma, 0);
+}
+
 // Tests that a prefill request is sent if all requirements for it are
 // satisfied.
 TEST_F(AndroidAutofillProviderPrefillRequestTest, SendPrefillRequest) {
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_U) {
+  if (!ArePrefillRequestsSupported()) {
     GTEST_SKIP();
   }
 
@@ -3356,8 +3378,7 @@ TEST_F(AndroidAutofillProviderPrefillRequestTest, SendPrefillRequest) {
 // session.
 TEST_F(AndroidAutofillProviderPrefillRequestTest,
        NoPrefillRequestIfOngoingSession) {
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_U) {
+  if (!ArePrefillRequestsSupported()) {
     GTEST_SKIP();
   }
 
@@ -3389,8 +3410,7 @@ TEST_F(AndroidAutofillProviderPrefillRequestTest,
 // Tests that no prefill request is sent if there has already been another
 // prefill request.
 TEST_F(AndroidAutofillProviderPrefillRequestTest, NoSecondPrefillRequest) {
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_U) {
+  if (!ArePrefillRequestsSupported()) {
     GTEST_SKIP();
   }
 
@@ -3433,8 +3453,7 @@ TEST_F(AndroidAutofillProviderPrefillRequestTest, NoSecondPrefillRequest) {
 // the Autofill session for that form.
 TEST_F(AndroidAutofillProviderPrefillRequestTest,
        SessionIdIsReusedForCachedForms) {
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_U) {
+  if (!ArePrefillRequestsSupported()) {
     GTEST_SKIP();
   }
 
@@ -3465,8 +3484,7 @@ TEST_F(AndroidAutofillProviderPrefillRequestTest,
 // starting a session on a form with the same id, but changed field content.
 TEST_F(AndroidAutofillProviderPrefillRequestTest,
        SessionIdIsNotReusedForCachedFormsIfContentHasChanged) {
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_U) {
+  if (!ArePrefillRequestsSupported()) {
     GTEST_SKIP();
   }
 
@@ -3511,8 +3529,7 @@ TEST_F(AndroidAutofillProviderPrefillRequestTest,
 // fields, even if the login fields themselves are still present in the form.
 TEST_F(AndroidAutofillProviderPrefillRequestTest,
        SessionIdIsNotReusedWhenFieldsAreInserted) {
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_U) {
+  if (!ArePrefillRequestsSupported()) {
     GTEST_SKIP();
   }
 
@@ -3565,8 +3582,7 @@ TEST_F(AndroidAutofillProviderPrefillRequestTest,
 // before returning to the (formerly) cached form, a new session is started.
 TEST_F(AndroidAutofillProviderPrefillRequestTest,
        SessionIdIsNotReusedMultipleAutofillSessions) {
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_U) {
+  if (!ArePrefillRequestsSupported()) {
     GTEST_SKIP();
   }
 
@@ -3630,8 +3646,7 @@ TEST_F(AndroidAutofillProviderPrefillRequestTest,
 // dangling pointer in `StartNewSession()`.
 TEST_F(AndroidAutofillProviderPrefillRequestTest,
        CancelSessionOnSessionIdWraparoundWithCachedPrefillForm) {
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_U) {
+  if (!ArePrefillRequestsSupported()) {
     GTEST_SKIP();
   }
 
@@ -3672,8 +3687,7 @@ TEST_F(AndroidAutofillProviderPrefillRequestTest,
 // Tests that a context switch cancels and clears a cached prefill request.
 TEST_F(AndroidAutofillProviderPrefillRequestTest,
        OnSessionEndedByContextSwitchCancelsAndClearsCachedPrefillRequest) {
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_U) {
+  if (!ArePrefillRequestsSupported()) {
     GTEST_SKIP();
   }
 
@@ -3702,8 +3716,7 @@ TEST_F(AndroidAutofillProviderPrefillRequestTest,
 // Tests that metrics are emitted when the bottom sheet is shown.
 TEST_F(AndroidAutofillProviderPrefillRequestTest,
        PrefillRequestStateEmittedOnShowingBottomSheet) {
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_U) {
+  if (!ArePrefillRequestsSupported()) {
     GTEST_SKIP();
   }
 
@@ -3732,8 +3745,7 @@ TEST_F(AndroidAutofillProviderPrefillRequestTest,
 // and no view structure was provided to the Android framework.
 TEST_F(AndroidAutofillProviderPrefillRequestTest,
        PrefillRequestStateEmittedOnNotShowingBottomSheetWithoutViewStructure) {
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_U) {
+  if (!ArePrefillRequestsSupported()) {
     GTEST_SKIP();
   }
 
@@ -3759,8 +3771,7 @@ TEST_F(AndroidAutofillProviderPrefillRequestTest,
 // and a view structure was provided to the Android framework.
 TEST_F(AndroidAutofillProviderPrefillRequestTest,
        PrefillRequestStateEmittedOnNotShowingBottomSheetWithViewStructure) {
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_U) {
+  if (!ArePrefillRequestsSupported()) {
     GTEST_SKIP();
   }
 
@@ -3819,9 +3830,7 @@ class AndroidAutofillProviderKeyboardSuppressionTest
   }
 
   bool ShouldSuppressForPrefillByDefault() const {
-    const int sdk_int = base::android::android_info::sdk_int();
-    return sdk_int >= base::android::android_info::SDK_VERSION_U &&
-           sdk_int < base::android::android_info::SDK_VERSION_BAKLAVA;
+    return ArePrefillRequestsSupported();
   }
 
   TouchToFillKeyboardSuppressor& keyboard_suppressor() {
@@ -3913,12 +3922,11 @@ TEST_F(AndroidAutofillProviderKeyboardSuppressionTest,
   EXPECT_TRUE(IsKeyboardHidden());
 }
 
-// Tests that the keyboard is still suppressed for a changed prefill form (and
-// on Android 16+) if the kill switch is off.
+// Tests that the keyboard is still suppressed for a changed prefill form if the
+// kill switch is off.
 TEST_F(AndroidAutofillProviderKeyboardSuppressionTest,
        SuppressesForPrefillIfFeatureIsDisabled) {
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_U) {
+  if (!ArePrefillRequestsSupported()) {
     GTEST_SKIP();
   }
   base::test::ScopedFeatureList feature_list;
@@ -3953,12 +3961,9 @@ TEST_F(AndroidAutofillProviderKeyboardSuppressionTest,
 // keyboard suppression is disabled.
 TEST_F(AndroidAutofillProviderKeyboardSuppressionTest,
        DoesNotSuppressForPrefillWhenPrefillSuppressionIsDisabled) {
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_U) {
+  if (!ArePrefillRequestsSupported()) {
     GTEST_SKIP();
   }
-  // Disable the Baklava+ skip switch too so this test exercises the
-  // prefill-suppression disable flag on both Android 14/15 and Android 16+.
   base::test::ScopedFeatureList feature_list(
       /*enabled_features=*/
       {features::kAndroidAutofillDisablePrefillKeyboardSuppression},
@@ -3990,8 +3995,7 @@ TEST_F(AndroidAutofillProviderKeyboardSuppressionTest,
 // either when prefill keyboard suppression is disabled.
 TEST_F(AndroidAutofillProviderKeyboardSuppressionTest,
        DoesNotSuppressIfBottomSheetIsShownWhenPrefillSuppressionIsDisabled) {
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_U) {
+  if (!ArePrefillRequestsSupported()) {
     GTEST_SKIP();
   }
   base::test::ScopedFeatureList feature_list(

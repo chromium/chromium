@@ -60,6 +60,8 @@ using RequestPasswords = WebAuthnCredManDelegate::RequestPasswords;
 
 constexpr int kMinimumSdkVersionForPrefillRequests =
     base::android::android_info::SDK_VERSION_U;
+constexpr int kMaximumSdkVersionForPrefillRequests =
+    base::android::android_info::SDK_VERSION_V;
 
 constexpr base::TimeDelta kKeyboardSuppressionTimeout = base::Seconds(1);
 
@@ -789,22 +791,15 @@ bool AndroidAutofillProvider::IntendsToShowBottomSheet(
       IntendsToShowCredMan(
           *found_field,
           GetRenderFrameHost(&manager, found_field->host_frame()));
-  // `AutofillManager.showAutofillDialog()` is deprecated in Android 16 and
-  // always returns false, so don't suppress the keyboard for prefill requests
-  // on Android 16+. Also skip suppression if the form's field IDs no longer
-  // match the cached form, since Java will not try to show the bottom sheet.
+  // Skip keyboard suppression if the form's field IDs no longer match the
+  // cached form, since Java will not try to show the bottom sheet.
   const bool skip_unneeded_suppression = base::FeatureList::IsEnabled(
       features::kAndroidAutofillSkipPrefillKeyboardSuppression);
-  const bool should_suppress_for_prefill =
-      ArePrefillRequestsSupported() &&
-      (!skip_unneeded_suppression ||
-       base::android::android_info::sdk_int() <
-           base::android::android_info::SDK_VERSION_BAKLAVA);
   // `kAndroidAutofillDisablePrefillKeyboardSuppression` is queried last, so
   // that only clients whose keyboard would otherwise be suppressed for a
   // prefill request join its experiment.
   return intends_to_show_credman ||
-         (should_suppress_for_prefill && !has_used_cached_form_ &&
+         (ArePrefillRequestsSupported() && !has_used_cached_form_ &&
           cached_data_ && cached_data_->cached_form &&
           form == cached_data_->cached_form->form().global_id() &&
           (!skip_unneeded_suppression ||
@@ -975,8 +970,9 @@ SessionId AndroidAutofillProvider::CreateSessionId() {
 }
 
 bool AndroidAutofillProvider::ArePrefillRequestsSupported() const {
-  return base::android::android_info::sdk_int() >=
-         kMinimumSdkVersionForPrefillRequests;
+  const int sdk_int = base::android::android_info::sdk_int();
+  return sdk_int >= kMinimumSdkVersionForPrefillRequests &&
+         sdk_int <= kMaximumSdkVersionForPrefillRequests;
 }
 
 void AndroidAutofillProvider::MaybeSendPrefillRequest(
