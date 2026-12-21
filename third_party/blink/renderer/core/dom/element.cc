@@ -6416,15 +6416,6 @@ StyleRecalcChange Element::RecalcOwnStyle(
                         "old_style must be non-null";
     CHECK(new_style) << "Modifying style of an existing LayoutObject - "
                         "new_style must be non-null";
-    if (layout_object->IsText() &&
-        IsA<LayoutTextCombine>(layout_object->Parent())) [[unlikely]] {
-      // Adjust style for <br> and <wbr> in combined text.
-      // See http://crbug.com/1228058
-      ComputedStyleBuilder adjust_builder(*new_style);
-      StyleAdjuster::AdjustStyleForCombinedText(adjust_builder);
-      new_style = adjust_builder.TakeStyle();
-      CHECK(new_style);
-    }
     // kEqual means that the computed style didn't change, but there are
     // additional flags in ComputedStyle which may have changed. For instance,
     // the AffectedBy* flags. We don't need to go through the visual
@@ -6447,6 +6438,14 @@ StyleRecalcChange Element::RecalcOwnStyle(
     }
 
     const ComputedStyle* layout_style = new_style;
+    if (layout_object->IsText() &&
+        IsA<LayoutTextCombine>(layout_object->Parent())) [[unlikely]] {
+      // Use adjusted style for <br> and <wbr> in combined text.
+      // See http://crbug.com/1228058
+      layout_style = LayoutTextCombine::CreateStyleForTextCombine(
+          GetDocument(), *layout_style);
+      CHECK(layout_style);
+    }
     if (auto* pseudo_element = DynamicTo<PseudoElement>(this)) {
       if (const ComputedStyle* adjusted_style =
               pseudo_element->AdjustedLayoutStyle(

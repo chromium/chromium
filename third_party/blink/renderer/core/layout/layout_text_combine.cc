@@ -27,16 +27,24 @@ LayoutTextCombine::LayoutTextCombine() : LayoutBlockFlow(nullptr) {}
 LayoutTextCombine::~LayoutTextCombine() = default;
 
 // static
+const ComputedStyle* LayoutTextCombine::CreateStyleForTextCombine(
+    Document& document,
+    const ComputedStyle& style) {
+  ComputedStyleBuilder new_style_builder =
+      document.GetStyleResolver().CreateAnonymousStyleBuilderWithDisplay(
+          style, EDisplay::kInlineBlock);
+  StyleAdjuster::AdjustStyleForTextCombine(new_style_builder);
+  return new_style_builder.TakeStyle();
+}
+
+// static
 LayoutTextCombine* LayoutTextCombine::CreateAnonymous(LayoutText* text_child) {
   DCHECK(ShouldBeParentOf(*text_child)) << text_child;
   auto* const layout_object = MakeGarbageCollected<LayoutTextCombine>();
   auto& document = text_child->GetDocument();
   layout_object->SetDocumentForAnonymous(document);
-  ComputedStyleBuilder new_style_builder =
-      document.GetStyleResolver().CreateAnonymousStyleBuilderWithDisplay(
-          text_child->Style(), EDisplay::kInlineBlock);
-  StyleAdjuster::AdjustStyleForTextCombine(new_style_builder);
-  layout_object->SetStyle(*new_style_builder.TakeStyle());
+  layout_object->SetStyle(
+      *CreateStyleForTextCombine(document, text_child->Style()));
   layout_object->AddChild(text_child);
   LayoutTextCombine::AssertStyleIsValid(text_child->Style());
   return layout_object;
