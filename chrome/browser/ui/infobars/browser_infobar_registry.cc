@@ -169,32 +169,8 @@ void RegisterInfoBars() {
     browser_infobar_manager->Register(std::move(spec));
   }
 
-  if (IsInfoBarMigrated(InfoBarDelegate::GOOGLE_API_KEYS_INFOBAR_DELEGATE)) {
-    auto spec =
-        InfoBarSpec::Builder(InfoBarDelegate::GOOGLE_API_KEYS_INFOBAR_DELEGATE)
-            .SetMessageText(
-                l10n_util::GetStringUTF16(IDS_MISSING_GOOGLE_API_KEYS))
-            .SetLinkText(l10n_util::GetStringUTF16(IDS_LEARN_MORE))
-            .SetLinkNavigationUrl(GURL(google_apis::kAPIKeysDevelopersHowToURL))
-            .SetScope(InfoBarScope::kTab)
-            .Build();
-    browser_infobar_manager->Register(std::move(spec));
-  }
-
   if (IsInfoBarMigrated(InfoBarDelegate::PAGE_INFO_INFOBAR_DELEGATE)) {
       ChromePageInfoDelegate::RegisterPageInfoInfoBar(browser_infobar_manager);
-  }
-
-  if (IsInfoBarMigrated(InfoBarDelegate::OBSOLETE_SYSTEM_INFOBAR_DELEGATE)) {
-    auto spec =
-        InfoBarSpec::Builder(InfoBarDelegate::OBSOLETE_SYSTEM_INFOBAR_DELEGATE)
-            .SetMessageText(ObsoleteSystem::LocalizedObsoleteString())
-            .SetLinkText(l10n_util::GetStringUTF16(IDS_LEARN_MORE))
-            .SetLinkNavigationUrl(GURL(ObsoleteSystem::GetLinkURL()))
-            .SetScope(InfoBarScope::kTab)
-            .SetExpireOnNavigation(false)
-            .Build();
-    browser_infobar_manager->Register(std::move(spec));
   }
 
   if (IsInfoBarMigrated(
@@ -315,20 +291,6 @@ void RegisterInfoBars() {
   }
 #endif
 
-  if (IsInfoBarMigrated(InfoBarDelegate::LOCAL_TEST_POLICIES_APPLIED_INFOBAR)) {
-    auto spec = InfoBarSpec::Builder(
-                    InfoBarDelegate::LOCAL_TEST_POLICIES_APPLIED_INFOBAR)
-                    .SetMessageText(l10n_util::GetStringUTF16(
-                        IDS_LOCAL_TEST_POLICIES_ENABLED))
-                    .SetScope(InfoBarScope::kGlobal)
-                    .SetExpireOnNavigation(false)
-                    .SetShouldAnimate(false)
-                    .SetIsCloseable(false)
-                    .SetPriority(InfoBarDelegate::InfobarPriority::kLow)
-                    .Build();
-    browser_infobar_manager->Register(std::move(spec));
-  }
-
   if (IsInfoBarMigrated(InfoBarDelegate::THEME_INSTALLED_INFOBAR_DELEGATE)) {
     auto spec =
         InfoBarSpec::Builder(InfoBarDelegate::THEME_INSTALLED_INFOBAR_DELEGATE)
@@ -421,74 +383,6 @@ void RegisterInfoBars() {
     browser_infobar_manager->Register(std::move(spec));
   }
 
-  if (IsInfoBarMigrated(InfoBarDelegate::SESSION_RESTORE_INFOBAR_DELEGATE)) {
-    auto spec =
-        InfoBarSpec::Builder(InfoBarDelegate::SESSION_RESTORE_INFOBAR_DELEGATE)
-            .SetMessageTextTemplate(u"$1")
-            .SetSubstitutionsCallback(
-                base::BindRepeating([](content::WebContents*) {
-                  return session_restore_infobar::
-                      SessionRestoreInfoBarManager::GetInstance()
-                          ->GetMessageSubstitutions();
-                }))
-            .SetLinkText(l10n_util::GetStringUTF16(IDS_SESSION_RESTORE_LINK))
-            .SetLinkAccessibleText(
-                l10n_util::GetStringUTF16(IDS_SESSION_RESTORE_LINK_ARIA_LABEL))
-            .SetLinkNavigationUrl(GURL("chrome://settings/onStartup"))
-            .SetShouldShowLinkBeforeButton(true)
-            .SetLinkSpacingWhenPositionedBeforeButton(4)
-            .SetIcon(vector_icons::kProductRefreshIcon)
-            .SetDarkModeIcon(features::IsRoundedIconsEnabled()
-                                 ? omnibox::kChromeProductIcon
-                                 : omnibox::kProductChromeRefreshOldIcon)
-            .SetScope(InfoBarScope::kGlobal)
-            .SetExpireOnNavigation(false)
-            .SetIsPromotional(true)
-            .SetBrowserFilter(
-                base::BindRepeating([](BrowserWindowInterface* browser) {
-                  return session_restore_infobar::
-                      SessionRestoreInfoBarManager::GetInstance()
-                          ->ShouldTrackBrowser(browser);
-                }))
-            .SetResultCallback(base::BindRepeating(
-                [](content::WebContents*, InfoBarResult result) {
-                  session_restore_infobar::
-                      SessionRestoreInfoBarManager::GetInstance()
-                          ->OnInfoBarResult(result);
-                }))
-            .Build();
-    browser_infobar_manager->Register(std::move(spec));
-  }
-#endif
-
-#if BUILDFLAG(IS_WIN)
-  if (IsInfoBarMigrated(InfoBarDelegate::STARTUP_LAUNCH_INFOBAR_DELEGATE)) {
-    auto spec =
-        InfoBarSpec::Builder(InfoBarDelegate::STARTUP_LAUNCH_INFOBAR_DELEGATE)
-            .SetMessageText(l10n_util::GetStringUTF16(
-                IDS_STARTUP_LAUNCH_INFOBAR_OPT_IN_TITLE))
-            .SetIcon(vector_icons::kProductRefreshIcon)
-            .SetDarkModeIcon(features::IsRoundedIconsEnabled()
-                                 ? omnibox::kChromeProductIcon
-                                 : omnibox::kProductChromeRefreshOldIcon)
-            .SetScope(InfoBarScope::kGlobal)
-            .SetExpireOnNavigation(false)
-            .SetShouldHideInFullscreen(true)
-            .SetIsPromotional(true)
-            .SetBrowserFilter(
-                base::BindRepeating([](BrowserWindowInterface* browser) {
-                  const Profile* profile = browser->GetProfile();
-                  return browser->GetType() ==
-                             BrowserWindowInterface::TYPE_NORMAL &&
-                         !profile->IsPrimaryOTRProfileWithRegularParent() &&
-                         !profile->IsGuestSession();
-                }))
-            .AddOkButton(l10n_util::GetStringUTF16(
-                             IDS_STARTUP_LAUNCH_INFOBAR_ALLOW_BUTTON),
-                         base::DoNothing())
-            .Build();
-    browser_infobar_manager->Register(std::move(spec));
-  }
 #endif
 
   if (IsInfoBarMigrated(InfoBarDelegate::DEV_TOOLS_INFOBAR_DELEGATE)) {
@@ -537,34 +431,6 @@ void RegisterInfoBars() {
                         Navigate(&params);
                       }));
                 }))
-            .Build();
-    browser_infobar_manager->Register(std::move(spec));
-  }
-
-  if (IsInfoBarMigrated(
-          InfoBarDelegate::OSCRYPTASYNC_AVAILABILITY_INFOBAR_DELEGATE)) {
-    auto spec =
-        InfoBarSpec::Builder(
-            InfoBarDelegate::OSCRYPTASYNC_AVAILABILITY_INFOBAR_DELEGATE)
-            .SetMessageText(l10n_util::GetStringUTF16(
-                IDS_OSCRYPTASYNC_AVAILABILITY_INFOBAR_MESSAGE))
-            .SetIcon(features::IsRoundedIconsEnabled()
-                         ? vector_icons::kErrorFilledIcon
-                         : vector_icons::kErrorOldIcon)
-            .SetScope(InfoBarScope::kTab)
-            .SetPriority(InfoBarDelegate::InfobarPriority::kCriticalSecurity)
-            .SetExpireOnNavigation(false)
-            // The warning holds until the relaunch actually happens: no
-            // close button, and the relaunch button leaves the infobar up
-            // in case the relaunch gets cancelled.
-            .SetIsCloseable(false)
-            .SetCloseOnAccept(false)
-            .AddOkButton(l10n_util::GetStringUTF16(
-                             IDS_OSCRYPTASYNC_AVAILABILITY_INFOBAR_BUTTON),
-                         base::BindRepeating([](content::WebContents*) {
-                           chrome::AttemptRelaunch(
-                               chrome::RestartReason::kErrorRecovery);
-                         }))
             .Build();
     browser_infobar_manager->Register(std::move(spec));
   }
@@ -654,6 +520,145 @@ void RegisterPreProfileInitInfoBars() {
       BrowserInfoBarManager::From(g_browser_process);
   if (!browser_infobar_manager) {
     return;
+  }
+
+  // These specs must exist before profile creation and synchronous startup
+  // tab insertion, both of which precede PostBrowserStart().
+  if (IsInfoBarMigrated(InfoBarDelegate::GOOGLE_API_KEYS_INFOBAR_DELEGATE)) {
+    auto spec =
+        InfoBarSpec::Builder(InfoBarDelegate::GOOGLE_API_KEYS_INFOBAR_DELEGATE)
+            .SetMessageText(
+                l10n_util::GetStringUTF16(IDS_MISSING_GOOGLE_API_KEYS))
+            .SetLinkText(l10n_util::GetStringUTF16(IDS_LEARN_MORE))
+            .SetLinkNavigationUrl(GURL(google_apis::kAPIKeysDevelopersHowToURL))
+            .SetScope(InfoBarScope::kTab)
+            .Build();
+    browser_infobar_manager->Register(std::move(spec));
+  }
+
+  if (IsInfoBarMigrated(InfoBarDelegate::OBSOLETE_SYSTEM_INFOBAR_DELEGATE)) {
+    auto spec =
+        InfoBarSpec::Builder(InfoBarDelegate::OBSOLETE_SYSTEM_INFOBAR_DELEGATE)
+            .SetMessageText(ObsoleteSystem::LocalizedObsoleteString())
+            .SetLinkText(l10n_util::GetStringUTF16(IDS_LEARN_MORE))
+            .SetLinkNavigationUrl(GURL(ObsoleteSystem::GetLinkURL()))
+            .SetScope(InfoBarScope::kTab)
+            .SetExpireOnNavigation(false)
+            .Build();
+    browser_infobar_manager->Register(std::move(spec));
+  }
+
+  if (IsInfoBarMigrated(InfoBarDelegate::LOCAL_TEST_POLICIES_APPLIED_INFOBAR)) {
+    auto spec = InfoBarSpec::Builder(
+                    InfoBarDelegate::LOCAL_TEST_POLICIES_APPLIED_INFOBAR)
+                    .SetMessageText(l10n_util::GetStringUTF16(
+                        IDS_LOCAL_TEST_POLICIES_ENABLED))
+                    .SetScope(InfoBarScope::kGlobal)
+                    .SetExpireOnNavigation(false)
+                    .SetShouldAnimate(false)
+                    .SetIsCloseable(false)
+                    .SetPriority(InfoBarDelegate::InfobarPriority::kLow)
+                    .Build();
+    browser_infobar_manager->Register(std::move(spec));
+  }
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  if (IsInfoBarMigrated(InfoBarDelegate::SESSION_RESTORE_INFOBAR_DELEGATE)) {
+    auto spec =
+        InfoBarSpec::Builder(InfoBarDelegate::SESSION_RESTORE_INFOBAR_DELEGATE)
+            .SetMessageTextTemplate(u"$1")
+            .SetSubstitutionsCallback(
+                base::BindRepeating([](content::WebContents*) {
+                  return session_restore_infobar::SessionRestoreInfoBarManager::
+                      GetInstance()
+                          ->GetMessageSubstitutions();
+                }))
+            .SetLinkText(l10n_util::GetStringUTF16(IDS_SESSION_RESTORE_LINK))
+            .SetLinkAccessibleText(
+                l10n_util::GetStringUTF16(IDS_SESSION_RESTORE_LINK_ARIA_LABEL))
+            .SetLinkNavigationUrl(GURL("chrome://settings/onStartup"))
+            .SetShouldShowLinkBeforeButton(true)
+            .SetLinkSpacingWhenPositionedBeforeButton(4)
+            .SetIcon(vector_icons::kProductRefreshIcon)
+            .SetDarkModeIcon(features::IsRoundedIconsEnabled()
+                                 ? omnibox::kChromeProductIcon
+                                 : omnibox::kProductChromeRefreshOldIcon)
+            .SetScope(InfoBarScope::kGlobal)
+            .SetExpireOnNavigation(false)
+            .SetIsPromotional(true)
+            .SetBrowserFilter(
+                base::BindRepeating([](BrowserWindowInterface* browser) {
+                  return session_restore_infobar::SessionRestoreInfoBarManager::
+                      GetInstance()
+                          ->ShouldTrackBrowser(browser);
+                }))
+            .SetResultCallback(base::BindRepeating(
+                [](content::WebContents*, InfoBarResult result) {
+                  session_restore_infobar::SessionRestoreInfoBarManager::
+                      GetInstance()
+                          ->OnInfoBarResult(result);
+                }))
+            .Build();
+    browser_infobar_manager->Register(std::move(spec));
+  }
+#endif
+
+#if BUILDFLAG(IS_WIN)
+  if (IsInfoBarMigrated(InfoBarDelegate::STARTUP_LAUNCH_INFOBAR_DELEGATE)) {
+    auto spec =
+        InfoBarSpec::Builder(InfoBarDelegate::STARTUP_LAUNCH_INFOBAR_DELEGATE)
+            .SetMessageText(l10n_util::GetStringUTF16(
+                IDS_STARTUP_LAUNCH_INFOBAR_OPT_IN_TITLE))
+            .SetIcon(vector_icons::kProductRefreshIcon)
+            .SetDarkModeIcon(features::IsRoundedIconsEnabled()
+                                 ? omnibox::kChromeProductIcon
+                                 : omnibox::kProductChromeRefreshOldIcon)
+            .SetScope(InfoBarScope::kGlobal)
+            .SetExpireOnNavigation(false)
+            .SetShouldHideInFullscreen(true)
+            .SetIsPromotional(true)
+            .SetBrowserFilter(
+                base::BindRepeating([](BrowserWindowInterface* browser) {
+                  const Profile* profile = browser->GetProfile();
+                  return browser->GetType() ==
+                             BrowserWindowInterface::TYPE_NORMAL &&
+                         !profile->IsPrimaryOTRProfileWithRegularParent() &&
+                         !profile->IsGuestSession();
+                }))
+            .AddOkButton(l10n_util::GetStringUTF16(
+                             IDS_STARTUP_LAUNCH_INFOBAR_ALLOW_BUTTON),
+                         base::DoNothing())
+            .Build();
+    browser_infobar_manager->Register(std::move(spec));
+  }
+#endif
+
+  if (IsInfoBarMigrated(
+          InfoBarDelegate::OSCRYPTASYNC_AVAILABILITY_INFOBAR_DELEGATE)) {
+    auto spec =
+        InfoBarSpec::Builder(
+            InfoBarDelegate::OSCRYPTASYNC_AVAILABILITY_INFOBAR_DELEGATE)
+            .SetMessageText(l10n_util::GetStringUTF16(
+                IDS_OSCRYPTASYNC_AVAILABILITY_INFOBAR_MESSAGE))
+            .SetIcon(features::IsRoundedIconsEnabled()
+                         ? vector_icons::kErrorFilledIcon
+                         : vector_icons::kErrorOldIcon)
+            .SetScope(InfoBarScope::kTab)
+            .SetPriority(InfoBarDelegate::InfobarPriority::kCriticalSecurity)
+            .SetExpireOnNavigation(false)
+            // The warning holds until the relaunch actually happens: no
+            // close button, and the relaunch button leaves the infobar up
+            // in case the relaunch gets cancelled.
+            .SetIsCloseable(false)
+            .SetCloseOnAccept(false)
+            .AddOkButton(l10n_util::GetStringUTF16(
+                             IDS_OSCRYPTASYNC_AVAILABILITY_INFOBAR_BUTTON),
+                         base::BindRepeating([](content::WebContents*) {
+                           chrome::AttemptRelaunch(
+                               chrome::RestartReason::kErrorRecovery);
+                         }))
+            .Build();
+    browser_infobar_manager->Register(std::move(spec));
   }
 
 #if BUILDFLAG(CHROME_FOR_TESTING)

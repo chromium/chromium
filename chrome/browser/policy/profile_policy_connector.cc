@@ -28,10 +28,6 @@
 #include "chrome/browser/enterprise/util/affiliation.h"
 #include "chrome/browser/infobars/confirm_infobar_creation_allowlist.h"
 #include "chrome/browser/infobars/simple_alert_infobar_creator.h"
-#if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/infobars/browser_infobar_manager.h"
-#endif
-#include "chrome/browser/infobars/infobar_features.h"
 #include "chrome/browser/policy/chrome_browser_policy_connector.h"
 #include "components/infobars/content/content_infobar_manager.h"
 #include "components/infobars/core/infobar.h"
@@ -79,6 +75,8 @@
 #include "chrome/browser/ui/android/tab_model/tab_model.h"
 #include "chrome/browser/ui/android/tab_model/tab_model_list.h"
 #else
+#include "chrome/browser/infobars/browser_infobar_manager.h"
+#include "chrome/browser/infobars/infobar_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"  // nogncheck crbug.com/40147906
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
@@ -169,7 +167,14 @@ class LocalTestInfoBarVisibilityManager :
 #endif  // BUILDFLAG(IS_ANDROID)
 {
  public:
-  LocalTestInfoBarVisibilityManager() = default;
+#if BUILDFLAG(IS_ANDROID)
+  explicit LocalTestInfoBarVisibilityManager(
+      const ConfigurationPolicyProvider* /*local_test_policy_provider*/) {}
+#else
+  explicit LocalTestInfoBarVisibilityManager(
+      const ConfigurationPolicyProvider* local_test_policy_provider)
+      : local_test_policy_provider_(local_test_policy_provider) {}
+#endif
 
   LocalTestInfoBarVisibilityManager(const LocalTestInfoBarVisibilityManager&) =
       delete;
@@ -177,6 +182,14 @@ class LocalTestInfoBarVisibilityManager :
       const LocalTestInfoBarVisibilityManager&) = delete;
 
   ~LocalTestInfoBarVisibilityManager() override {
+#if !BUILDFLAG(IS_ANDROID)
+    if (use_migrated_infobar_) {
+      // A different profile may still be using the browser-global provider.
+      // Only an explicit policy revert may hide its global warning.
+      StopStartupRetry();
+      return;
+    }
+#endif
     if (infobar_active_) {
       DismissInfobarsForActiveLocalTestPoliciesAllTabs();
     }
@@ -203,6 +216,10 @@ class LocalTestInfoBarVisibilityManager :
     CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
     CHECK(browser);
 
+    if (use_migrated_infobar_ &&
+        MaybeShowInfoBar() != ShowInfoBarResult::kRetryLater) {
+      return;
+    }
     // TODO(crbug.com/452120900): TabStripModel auto-unregistered by dtor
     browser->GetTabStripModel()->AddObserver(this);
   }
@@ -211,6 +228,11 @@ class LocalTestInfoBarVisibilityManager :
     CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
     CHECK(browser);
 
+    if (use_migrated_infobar_) {
+      // A pending startup attempt must survive an empty browser collection.
+      // TabStripModelObserver removes destroyed models automatically.
+      return;
+    }
     if (GlobalBrowserCollection::GetInstance()->IsEmpty()) {
       browser_collection_observation_.Reset();
     }
@@ -221,6 +243,10 @@ class LocalTestInfoBarVisibilityManager :
       const TabStripModelChange& change,
       const TabStripSelectionChange& selection) override {
     CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
+    if (use_migrated_infobar_) {
+      MaybeShowInfoBar();
+      return;
+    }
     if (change.type() == TabStripModelChange::kInserted) {
       for (const auto& contents : change.GetInsert()->contents) {
         EnsureInfobarForActiveLocalTestPolicies(contents.contents);
@@ -234,6 +260,27 @@ class LocalTestInfoBarVisibilityManager :
 
   void AddInfobarsForActiveLocalTestPoliciesAllTabs() {
     CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
+#if !BUILDFLAG(IS_ANDROID)
+    if (use_migrated_infobar_) {
+      infobar_active_ = true;
+      if (MaybeShowInfoBar() != ShowInfoBarResult::kRetryLater ||
+          browser_collection_observation_.IsObserving()) {
+        return;
+      }
+      browser_collection_observation_.Observe(
+          GlobalBrowserCollection::GetInstance());
+      ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
+          [this](BrowserWindowInterface* browser) {
+            // TODO(crbug.com/452120900): TabStripModel dtor auto-unregisters.
+            browser->GetTabStripModel()->AddObserver(this);
+            return true;
+          });
+      return;
+    }
+#endif
+    if (infobar_active_) {
+      return;
+    }
 #if BUILDFLAG(IS_ANDROID)
     TabModelList::ForEachAll([this](TabModel* model) {
       for (int index = 0; index < model->GetTabCount(); ++index) {
@@ -288,6 +335,23 @@ class LocalTestInfoBarVisibilityManager :
 
   void DismissInfobarsForActiveLocalTestPoliciesAllTabs() {
     CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
+#if !BUILDFLAG(IS_ANDROID)
+    if (use_migrated_infobar_) {
+      infobar_active_ = false;
+      StopStartupRetry();
+      // This method is called explicitly when test policies are reverted,
+      // never from the migrated helper's destructor.
+      if (auto* manager =
+              infobars::BrowserInfoBarManager::From(g_browser_process)) {
+        manager->Hide(
+            infobars::InfoBarDelegate::LOCAL_TEST_POLICIES_APPLIED_INFOBAR);
+      }
+      return;
+    }
+#endif
+    if (!infobar_active_) {
+      return;
+    }
 #if BUILDFLAG(IS_ANDROID)
     TabModelList::ForEachAll([this](TabModel* model) {
       for (int index = 0; index < model->GetTabCount(); ++index) {
@@ -336,13 +400,50 @@ class LocalTestInfoBarVisibilityManager :
     }
   }
 
-  bool infobar_active() { return infobar_active_; }
-
   base::WeakPtr<LocalTestInfoBarVisibilityManager> GetWeakPtr() {
     return weak_ptr_factory_.GetWeakPtr();
   }
 
  private:
+#if !BUILDFLAG(IS_ANDROID)
+  enum class ShowInfoBarResult { kActive, kRetryLater, kCancelled };
+
+  void StopStartupRetry() {
+    TabStripModelObserver::StopObservingAll(this);
+    browser_collection_observation_.Reset();
+  }
+
+  // Only kRetryLater requires continued startup observation. Cancellation also
+  // clears infobar_active_.
+  ShowInfoBarResult MaybeShowInfoBar() {
+    // Another profile may have reverted the browser-global provider while
+    // this profile was still waiting for its first active tab.
+    if (!infobar_active_ || !local_test_policy_provider_ ||
+        !local_test_policy_provider_->is_active()) {
+      infobar_active_ = false;
+      StopStartupRetry();
+      return ShowInfoBarResult::kCancelled;
+    }
+    if (auto* manager =
+            infobars::BrowserInfoBarManager::From(g_browser_process)) {
+      constexpr auto kInfoBarId =
+          infobars::InfoBarDelegate::LOCAL_TEST_POLICIES_APPLIED_INFOBAR;
+      if (manager->IsActiveGlobally(kInfoBarId) ||
+          manager->ShowGlobally(kInfoBarId)) {
+        // Mirroring now belongs entirely to BrowserInfoBarManager.
+        StopStartupRetry();
+        return ShowInfoBarResult::kActive;
+      }
+    }
+    return ShowInfoBarResult::kRetryLater;
+  }
+
+  // This is the same browser-owned provider used by the profile connector.
+  // It outlives the profile/helper; destruction only cancels observations.
+  const raw_ptr<const ConfigurationPolicyProvider> local_test_policy_provider_;
+  const bool use_migrated_infobar_ = infobars::IsInfoBarMigrated(
+      infobars::InfoBarDelegate::LOCAL_TEST_POLICIES_APPLIED_INFOBAR);
+#endif
   bool infobar_active_ = false;
 #if !BUILDFLAG(IS_ANDROID)
   base::ScopedObservation<GlobalBrowserCollection, BrowserCollectionObserver>
@@ -510,8 +611,6 @@ void ProfilePolicyConnector::Init(
 
   configuration_policy_provider_ = configuration_policy_provider;
   policy_store_ = policy_store;
-  local_test_infobar_visibility_manager_ =
-      std::make_unique<internal::LocalTestInfoBarVisibilityManager>();
 
 #if BUILDFLAG(IS_CHROMEOS)
   user_ = user;
@@ -545,6 +644,9 @@ void ProfilePolicyConnector::Init(
 #endif
 
   local_test_policy_provider_ = connector->local_test_policy_provider();
+  local_test_infobar_visibility_manager_ =
+      std::make_unique<internal::LocalTestInfoBarVisibilityManager>(
+          local_test_policy_provider_);
 
   if (configuration_policy_provider) {
     policy_providers_.push_back(configuration_policy_provider);
@@ -849,41 +951,21 @@ bool ProfilePolicyConnector::IsUsingLocalTestPolicyProvider() const {
 }
 
 void ProfilePolicyConnector::UpdateLocalTestInfoBar(bool show) {
-#if !BUILDFLAG(IS_ANDROID)
-  if (infobars::IsInfoBarMigrated(
-          infobars::InfoBarDelegate::LOCAL_TEST_POLICIES_APPLIED_INFOBAR)) {
-    RunNowOnOrPostToUIThread(base::BindOnce(
-        [](bool show) {
-          if (auto* manager =
-                  infobars::BrowserInfoBarManager::From(g_browser_process)) {
-            if (show) {
-              manager->ShowGlobally(infobars::InfoBarDelegate::
-                                        LOCAL_TEST_POLICIES_APPLIED_INFOBAR);
-            } else {
-              manager->Hide(infobars::InfoBarDelegate::
-                                LOCAL_TEST_POLICIES_APPLIED_INFOBAR);
-            }
-          }
-        },
-        show));
-    return;
-  }
-#endif
-
   if (show) {
-    if (!local_test_infobar_visibility_manager_->infobar_active()) {
-      RunNowOnOrPostToUIThread(
-          base::BindOnce(&internal::LocalTestInfoBarVisibilityManager::
-                             AddInfobarsForActiveLocalTestPoliciesAllTabs,
-                         local_test_infobar_visibility_manager_->GetWeakPtr()));
-    }
+    // Another profile may have reverted and hidden the shared warning since
+    // this profile last activated it. The helper checks the global state.
+    RunNowOnOrPostToUIThread(
+        base::BindOnce(&internal::LocalTestInfoBarVisibilityManager::
+                           AddInfobarsForActiveLocalTestPoliciesAllTabs,
+                       local_test_infobar_visibility_manager_->GetWeakPtr()));
   } else {
-    if (local_test_infobar_visibility_manager_->infobar_active()) {
-      RunNowOnOrPostToUIThread(
-          base::BindOnce(&internal::LocalTestInfoBarVisibilityManager::
-                             DismissInfobarsForActiveLocalTestPoliciesAllTabs,
-                         local_test_infobar_visibility_manager_->GetWeakPtr()));
-    }
+    // Reverting the shared provider must hide the global warning even if this
+    // profile never needed to show one itself. Legacy dismissal is a no-op
+    // when it has no active observers.
+    RunNowOnOrPostToUIThread(
+        base::BindOnce(&internal::LocalTestInfoBarVisibilityManager::
+                           DismissInfobarsForActiveLocalTestPoliciesAllTabs,
+                       local_test_infobar_visibility_manager_->GetWeakPtr()));
   }
 }
 

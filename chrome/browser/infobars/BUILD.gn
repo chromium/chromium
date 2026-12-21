@@ -156,8 +156,12 @@ if (!is_android) {
     deps = [
       ":infobars",
       "//base",
+      "//chrome/browser:chrome_browser_main",
+      "//chrome/browser:main_extra_parts",
       "//chrome/browser/devtools",
       "//chrome/browser/infobars:test_support",
+      "//chrome/browser/policy",
+      "//chrome/browser/ui:browser_tab_strip_tracker",
       "//chrome/browser/ui:browser_tabstrip",
       "//chrome/browser/ui:ui_features",
       "//chrome/browser/ui/browser_window",
@@ -172,8 +176,10 @@ if (!is_android) {
       "//chrome/common:constants",
       "//chrome/test:test_support",
       "//chrome/test/base:chrome_test_path_utils",
+      "//chrome/test/base:profile_lifecycle_test_utils",
       "//components/infobars/content",
       "//components/infobars/core",
+      "//components/policy/core/common",
       "//components/prefs",
       "//content/public/browser",
       "//content/test:test_support",
@@ -183,6 +189,14 @@ if (!is_android) {
       "//ui/gfx/animation",
       "//url",
     ]
+
+    if (!is_chromeos) {
+      deps += [
+        "//chrome/browser:browser_features",
+        "//chrome/browser/profiles:profile_manager",
+        "//chrome/browser/profiles:profile_test_util",
+      ]
+    }
 
     if (is_win || is_mac || is_linux) {
       deps += [

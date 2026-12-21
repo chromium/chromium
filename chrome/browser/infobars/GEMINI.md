@@ -89,9 +89,12 @@ Append a new identifier to `InfoBarDelegate::InfoBarIdentifier` in
 Register the `InfoBarSpec` in
 [browser_infobar_registry.cc](/chrome/browser/ui/infobars/browser_infobar_registry.cc).
 
-Use `RegisterInfoBars()` for normal registration, or
-`RegisterPreProfileInitInfoBars()` when the InfoBar must be available
-before profile initialization.
+`RegisterInfoBars()` runs in `PostBrowserStart()`, after `CreateProfile()`
+and `browser_creator_->Start()` (including `AddInfoBarsIfNecessary()`).
+Register any InfoBar that can be shown synchronously during profile creation
+or initial browser window startup in `RegisterPreProfileInitInfoBars()`.
+This includes callbacks that may run synchronously. Use `RegisterInfoBars()`
+only for display paths that run after `PostBrowserStart()`.
 
 Register each identifier exactly once. Do not register it in both
 functions.

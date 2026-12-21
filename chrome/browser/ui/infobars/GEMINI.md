@@ -36,9 +36,14 @@ them merely because a new InfoBar uses the centralized framework.
 
 ## Choose the Correct Registration Phase
 
-- Use `RegisterInfoBars()` for normal registration.
-- Use `RegisterPreProfileInitInfoBars()` when display can occur before
-  profile initialization.
+- `RegisterInfoBars()` runs in `PostBrowserStart()`, after `CreateProfile()`
+  and `browser_creator_->Start()` (including `AddInfoBarsIfNecessary()`).
+- Use `RegisterPreProfileInitInfoBars()` for any InfoBar that can be shown
+  synchronously during profile creation or initial browser window startup.
+  This includes callbacks that can run synchronously, such as an already
+  initialized `OSCryptAsync::GetInstance()`.
+- Use `RegisterInfoBars()` only when all display paths run after
+  `PostBrowserStart()`.
 - Register each identifier exactly once, not in both functions.
 - Ensure registration occurs before any matching `Show()` or
   `ShowGlobally()` call.

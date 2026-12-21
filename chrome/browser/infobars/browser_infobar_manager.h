@@ -113,6 +113,14 @@ class BrowserInfoBarManager : public BrowserCollectionObserver,
   bool ShowGlobally(infobars::InfoBarDelegate::InfoBarIdentifier identifier,
                     InfoBarShowParams params);
 
+  // Returns true while the process-wide context created by `ShowGlobally()` is
+  // active, even with no open browser windows. Profile-scoped instances created
+  // by `ShowForProfile()` do not count. Returns false for unregistered
+  // identifiers, attempts rolled back for zero eligible active tabs, and
+  // sessions hidden via `Hide()` or dismissed by the user.
+  bool IsActiveGlobally(
+      infobars::InfoBarDelegate::InfoBarIdentifier identifier) const;
+
   // Shows a `InfoBarScope::kGlobal` infobar across all eligible browsers
   // belonging to `profile` (which must be non-null). Multiple profiles can
   // concurrently display the same identifier without colliding, and active

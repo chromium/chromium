@@ -59,8 +59,12 @@ and add the corresponding entry to the `InfoBarIdentifier` enum in
 
 ### 2. Register the `InfoBarSpec`
 In [`//chrome/browser/ui/infobars/browser_infobar_registry.cc`](/chrome/browser/ui/infobars/browser_infobar_registry.cc),
-register your infobar specification inside `RegisterInfoBars()` (or
-`RegisterPreProfileInitInfoBars()` if shown before profile initialization):
+`RegisterInfoBars()` runs in `PostBrowserStart()`, after `CreateProfile()`
+and `browser_creator_->Start()` (including `AddInfoBarsIfNecessary()`).
+Register any InfoBar that can be shown synchronously during profile creation
+or initial browser window startup in `RegisterPreProfileInitInfoBars()`.
+This includes callbacks that may run synchronously. Use `RegisterInfoBars()`
+only for display paths that run after `PostBrowserStart()`.
 
 ```cpp
 auto spec =

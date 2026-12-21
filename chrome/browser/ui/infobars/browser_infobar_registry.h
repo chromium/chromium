@@ -10,11 +10,13 @@
 
 namespace infobars {
 
-// Registers all infobars supported by the centralized infobar framework.
+// Registers remaining infobars in PostBrowserStart(), after CreateProfile()
+// and browser_creator_->Start() (including AddInfoBarsIfNecessary()).
 void RegisterInfoBars();
 
-// Registers infobars that need to be registered early, before profile
-// initialization.
+// Registers infobars in PreProfileInit(). Any infobar that can be shown
+// synchronously during profile creation or initial browser window startup
+// must be registered here, before its first Show() or ShowGlobally() call.
 void RegisterPreProfileInitInfoBars();
 
 }  // namespace infobars

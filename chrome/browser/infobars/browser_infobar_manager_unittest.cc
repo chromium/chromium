@@ -921,6 +921,7 @@ TEST_F(BrowserInfoBarManagerUnitTest, GlobalShowFilterAndTabSwitching) {
   const auto global_id = InfoBarDelegate::TEST_INFOBAR;
   const auto unregistered_id = InfoBarDelegate::ALTERNATE_NAV_INFOBAR_DELEGATE;
 
+  EXPECT_FALSE(manager()->IsActiveGlobally(unregistered_id));
   EXPECT_FALSE(manager()->ShowGlobally(unregistered_id));
 
   FakeBrowserWindow* active_browser_ptr = nullptr;
@@ -944,16 +945,19 @@ TEST_F(BrowserInfoBarManagerUnitTest, GlobalShowFilterAndTabSwitching) {
           .Build());
 
   EXPECT_FALSE(manager()->ShowGlobally(global_id));
+  EXPECT_FALSE(manager()->IsActiveGlobally(global_id));
 
   auto popup_browser =
       CreateBrowserWindow(BrowserWindowInterface::Type::TYPE_POPUP);
   popup_browser->AddTab();
   EXPECT_FALSE(manager()->ShowGlobally(global_id));
+  EXPECT_FALSE(manager()->IsActiveGlobally(global_id));
 
   auto browser = CreateBrowserWindow();
   content::WebContents* tab0 = browser->AddTab();
 
   ASSERT_TRUE(manager()->ShowGlobally(global_id));
+  EXPECT_TRUE(manager()->IsActiveGlobally(global_id));
   EXPECT_FALSE(manager()->ShowGlobally(global_id));
 
   content::WebContents* popup_tab1 = popup_browser->AddTab(/*foreground=*/true);
@@ -981,6 +985,8 @@ TEST_F(BrowserInfoBarManagerUnitTest, GlobalShowFilterAndTabSwitching) {
             ContentInfoBarManager::FromWebContents(tab0)->infobars().size());
   EXPECT_EQ(1u,
             ContentInfoBarManager::FromWebContents(tab1)->infobars().size());
+  manager()->Hide(global_id);
+  EXPECT_FALSE(manager()->IsActiveGlobally(global_id));
 }
 
 TEST_F(BrowserInfoBarManagerUnitTest, GlobalCascadeCloseAndTeardown) {
@@ -1711,10 +1717,12 @@ TEST_F(BrowserInfoBarManagerUnitTest,
 
   // While profile-scoped is active, process-wide ShowGlobally() is rejected.
   ASSERT_TRUE(manager()->ShowForProfile(profile_.get(), global_id));
+  EXPECT_FALSE(manager()->IsActiveGlobally(global_id));
   EXPECT_FALSE(manager()->ShowGlobally(global_id));
 
   // A second profile can still show the same identifier concurrently.
   ASSERT_TRUE(manager()->ShowForProfile(profile_b.get(), global_id));
+  EXPECT_FALSE(manager()->IsActiveGlobally(global_id));
 
   // Accepting `profile_`'s infobar on `tab_a1` hides `tab_a2` via
   // `on_global_close` without dismissing `profile_b`'s instance.
@@ -1734,6 +1742,7 @@ TEST_F(BrowserInfoBarManagerUnitTest,
   // blocks ShowForProfile() for the same identifier.
   manager()->Hide(profile_b.get(), global_id);
   ASSERT_TRUE(manager()->ShowGlobally(global_id));
+  EXPECT_TRUE(manager()->IsActiveGlobally(global_id));
   EXPECT_FALSE(manager()->ShowForProfile(profile_.get(), global_id));
   EXPECT_FALSE(manager()->ShowForProfile(profile_b.get(), global_id));
 }

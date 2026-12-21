@@ -309,6 +309,12 @@ bool BrowserInfoBarManager::ShowGlobally(
   return ShowGlobalInternal(/*profile=*/nullptr, identifier, std::move(params));
 }
 
+bool BrowserInfoBarManager::IsActiveGlobally(
+    infobars::InfoBarDelegate::InfoBarIdentifier identifier) const {
+  return active_global_infobars_.contains(
+      GlobalInfoBarKey{identifier, /*profile=*/nullptr});
+}
+
 bool BrowserInfoBarManager::ShowForProfile(
     Profile* profile,
     infobars::InfoBarDelegate::InfoBarIdentifier identifier) {

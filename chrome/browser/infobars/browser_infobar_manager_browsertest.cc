@@ -4,23 +4,33 @@
 
 #include "chrome/browser/infobars/browser_infobar_manager.h"
 
+#include <algorithm>
+#include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/scoped_observation.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "build/branding_buildflags.h"
+#include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/chrome_browser_main.h"
+#include "chrome/browser/chrome_browser_main_extra_parts.h"
 #include "chrome/browser/infobars/infobar_features.h"
 #include "chrome/browser/infobars/infobar_spec.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_tab_strip_tracker.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/contents_web_view.h"
 #include "chrome/browser/ui/views/infobars/confirm_infobar.h"
@@ -46,6 +56,18 @@
 #include "ui/views/view.h"
 #include "ui/views/view_observer.h"
 #include "url/gurl.h"
+
+#if !BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/browser_features.h"
+#include "chrome/browser/policy/chrome_browser_policy_connector.h"
+#include "chrome/browser/policy/profile_policy_connector.h"
+#include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/profiles/profile_test_util.h"
+#include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+#include "chrome/test/base/profile_destruction_waiter.h"
+#include "components/policy/core/common/configuration_policy_provider.h"
+#include "components/policy/core/common/policy_pref_names.h"
+#endif
 
 namespace infobars {
 
@@ -114,6 +136,119 @@ class ViewBoundsAndVisibilityObserver : public views::ViewObserver {
   base::ScopedObservation<views::View, views::ViewObserver> observation_{this};
 };
 
+// Normal browser test bodies run after PostBrowserStart(), and --test-type
+// skips most startup infobars. Exercise registration and display from the
+// startup hooks themselves so moving specs back to PostBrowserStart() fails.
+class StartupInfoBarTestExtraParts : public ChromeBrowserMainExtraParts,
+                                     public TabStripModelObserver {
+ public:
+  void PreBrowserStart() override {
+    auto* manager = BrowserInfoBarManager::From(g_browser_process);
+    ASSERT_TRUE(manager);
+    for (auto id : {
+             InfoBarDelegate::AUTOMATION_INFOBAR_DELEGATE,
+             InfoBarDelegate::BAD_FLAGS_INFOBAR_DELEGATE,
+             InfoBarDelegate::GOOGLE_API_KEYS_INFOBAR_DELEGATE,
+             InfoBarDelegate::OBSOLETE_SYSTEM_INFOBAR_DELEGATE,
+             InfoBarDelegate::OSCRYPTASYNC_AVAILABILITY_INFOBAR_DELEGATE,
+             InfoBarDelegate::LOCAL_TEST_POLICIES_APPLIED_INFOBAR,
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+             InfoBarDelegate::SESSION_RESTORE_INFOBAR_DELEGATE,
+#endif
+#if BUILDFLAG(IS_WIN)
+             InfoBarDelegate::STARTUP_LAUNCH_INFOBAR_DELEGATE,
+#endif
+#if BUILDFLAG(CHROME_FOR_TESTING)
+             InfoBarDelegate::CHROME_FOR_TESTING_INFOBAR_DELEGATE,
+#endif
+         }) {
+      EXPECT_TRUE(manager->IsRegistered(id)) << id;
+    }
+    tracker_.emplace(this, nullptr);
+    tracker_->Init();
+  }
+
+  void OnTabStripModelChanged(
+      TabStripModel* tab_strip_model,
+      const TabStripModelChange& change,
+      const TabStripSelectionChange& selection) override {
+    auto* tab = tab_strip_model->GetActiveTab();
+    if (display_attempted_ || !tab) {
+      return;
+    }
+    display_attempted_ = true;
+    EXPECT_FALSE(post_browser_start_);
+    auto* manager = BrowserInfoBarManager::From(g_browser_process);
+    ASSERT_TRUE(manager);
+    for (auto id : {
+             InfoBarDelegate::GOOGLE_API_KEYS_INFOBAR_DELEGATE,
+             InfoBarDelegate::OBSOLETE_SYSTEM_INFOBAR_DELEGATE,
+             InfoBarDelegate::OSCRYPTASYNC_AVAILABILITY_INFOBAR_DELEGATE,
+         }) {
+      auto* infobar = manager->Show(tab, id);
+      ASSERT_TRUE(infobar) << id;
+      EXPECT_EQ(id, infobar->delegate()->GetIdentifier());
+      manager->Hide(infobar);
+    }
+    ASSERT_TRUE(manager->ShowGlobally(
+        InfoBarDelegate::LOCAL_TEST_POLICIES_APPLIED_INFOBAR));
+    manager->Hide(InfoBarDelegate::LOCAL_TEST_POLICIES_APPLIED_INFOBAR);
+  }
+
+  void PostBrowserStart() override {
+    post_browser_start_ = true;
+    EXPECT_TRUE(display_attempted_);
+    tracker_.reset();
+  }
+
+ private:
+  bool display_attempted_ = false;
+  bool post_browser_start_ = false;
+  std::optional<BrowserTabStripTracker> tracker_;
+};
+
+#if !BUILDFLAG(IS_CHROMEOS)
+class CancelPendingPolicyInfoBarTestExtraParts
+    : public ChromeBrowserMainExtraParts {
+ public:
+  explicit CancelPendingPolicyInfoBarTestExtraParts(base::OnceClosure on_revert)
+      : on_revert_(std::move(on_revert)) {}
+
+  void PostProfileInit(Profile* profile, bool is_initial_profile) override {
+    if (!is_initial_profile) {
+      return;
+    }
+    if (!g_browser_process->browser_policy_connector()
+             ->local_test_policy_provider()) {
+      return;
+    }
+    ASSERT_TRUE(GlobalBrowserCollection::GetInstance()->IsEmpty());
+    ASSERT_TRUE(profile);
+    auto* connector = profile->GetProfilePolicyConnector();
+    auto* manager = BrowserInfoBarManager::From(g_browser_process);
+    ASSERT_TRUE(manager);
+    constexpr auto id = InfoBarDelegate::LOCAL_TEST_POLICIES_APPLIED_INFOBAR;
+
+    // Request a warning while there are no eligible active tabs.
+    connector->UseLocalTestPolicyProvider();
+    ASSERT_TRUE(connector->IsUsingLocalTestPolicyProvider());
+    EXPECT_FALSE(manager->IsActiveGlobally(id));
+
+    // Model another profile reverting the shared provider without cancelling
+    // this profile's pending helper. Real cross-profile revert/reapply is
+    // covered separately.
+    g_browser_process->browser_policy_connector()
+        ->local_test_policy_provider()
+        ->set_active(false);
+    EXPECT_FALSE(connector->IsUsingLocalTestPolicyProvider());
+    std::move(on_revert_).Run();
+  }
+
+ private:
+  base::OnceClosure on_revert_;
+};
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
 }  // namespace
 
 class BrowserInfoBarManagerBrowserTest : public InProcessBrowserTest {
@@ -143,6 +278,206 @@ class BrowserInfoBarManagerBrowserTest : public InProcessBrowserTest {
   base::test::ScopedFeatureList feature_list_;
   std::unique_ptr<BrowserInfoBarManager> owned_manager_;
 };
+
+class BrowserInfoBarStartupBrowserTest : public InProcessBrowserTest {
+ protected:
+  BrowserInfoBarStartupBrowserTest() {
+    feature_list_.InitAndEnableFeatureWithParameters(
+        kCentralizedInfoBarFramework, {{kEnableAll.name, "true"}});
+  }
+
+  void CreatedBrowserMainParts(content::BrowserMainParts* parts) override {
+    InProcessBrowserTest::CreatedBrowserMainParts(parts);
+    static_cast<ChromeBrowserMainParts*>(parts)->AddParts(
+        std::make_unique<StartupInfoBarTestExtraParts>());
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(BrowserInfoBarStartupBrowserTest,
+                       RegisteredAndShownBeforePostBrowserStart) {
+  // Assertions run before PostBrowserStart(), not in this test body.
+}
+
+#if !BUILDFLAG(IS_CHROMEOS)
+class BrowserInfoBarLocalPolicyStartupBrowserTest
+    : public InProcessBrowserTest {
+ protected:
+  BrowserInfoBarLocalPolicyStartupBrowserTest() {
+    feature_list_.InitWithFeaturesAndParameters(
+        {{kCentralizedInfoBarFramework,
+          {{kMigratedLocalTestPolicies.name, "true"}}},
+         {features::kDestroyProfileOnBrowserClose, {}}},
+        {});
+  }
+
+  bool CanApplyLocalTestPolicies() const {
+    return g_browser_process->browser_policy_connector()
+               ->local_test_policy_provider() != nullptr;
+  }
+
+  bool HasLocalTestPolicyWarning(BrowserWindowInterface* window) const {
+    return std::ranges::contains(
+        ContentInfoBarManager::FromWebContents(
+            window->GetTabStripModel()->GetActiveWebContents())
+            ->infobars(),
+        InfoBarDelegate::LOCAL_TEST_POLICIES_APPLIED_INFOBAR,
+        &InfoBar::GetIdentifier);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(BrowserInfoBarLocalPolicyStartupBrowserTest,
+                       PRE_LocalPolicyInfoBarSurvivesProfileCreation) {
+  if (!CanApplyLocalTestPolicies()) {
+    GTEST_SKIP()
+        << "Local test policies are unavailable on this build channel.";
+  }
+  g_browser_process->local_state()->SetString(
+      policy::policy_prefs::kLocalTestPoliciesForNextStartup,
+      R"([{"level":0,"scope":0,"source":0,
+           "name":"ShowHomeButton","value":true}])");
+}
+
+IN_PROC_BROWSER_TEST_F(BrowserInfoBarLocalPolicyStartupBrowserTest,
+                       LocalPolicyInfoBarSurvivesProfileCreation) {
+  if (!CanApplyLocalTestPolicies()) {
+    GTEST_SKIP()
+        << "Local test policies are unavailable on this build channel.";
+  }
+  constexpr auto id = InfoBarDelegate::LOCAL_TEST_POLICIES_APPLIED_INFOBAR;
+  auto* connector = browser()->GetProfile()->GetProfilePolicyConnector();
+  ASSERT_TRUE(connector->IsUsingLocalTestPolicyProvider());
+  ASSERT_TRUE(HasLocalTestPolicyWarning(browser()));
+  auto* manager = BrowserInfoBarManager::From(g_browser_process);
+  ASSERT_TRUE(manager);
+  EXPECT_TRUE(manager->IsActiveGlobally(id));
+
+  // A second profile sees an already-active global session. Its helper must
+  // neither keep retrying on every tab insertion nor own the global warning.
+  auto* profile_manager = g_browser_process->profile_manager();
+  Profile& other_profile = profiles::testing::CreateProfileSync(
+      profile_manager, profile_manager->GenerateNextProfileDirectoryPath());
+  ASSERT_TRUE(other_profile.GetProfilePolicyConnector()
+                  ->IsUsingLocalTestPolicyProvider());
+  BrowserWindowInterface* other_browser = CreateBrowser(&other_profile);
+  EXPECT_TRUE(HasLocalTestPolicyWarning(other_browser));
+
+  // Programmatic hiding makes redundant retry observers observable: neither
+  // the successful startup helper nor the already-active helper may re-show it.
+  manager->Hide(id);
+  chrome::AddTabAt(browser(), GURL("about:blank"), -1, /*foreground=*/true);
+  chrome::AddTabAt(other_browser, GURL("about:blank"), -1, /*foreground=*/true);
+  EXPECT_FALSE(manager->IsActiveGlobally(id));
+  EXPECT_FALSE(HasLocalTestPolicyWarning(browser()));
+  EXPECT_FALSE(HasLocalTestPolicyWarning(other_browser));
+  EXPECT_TRUE(manager->ShowGlobally(id));
+
+  // Reverting in one profile and reapplying in another must consult shared
+  // state rather than a stale per-profile activation flag.
+  other_profile.GetProfilePolicyConnector()->RevertUseLocalTestPolicyProvider();
+  EXPECT_FALSE(manager->IsActiveGlobally(id));
+  connector->UseLocalTestPolicyProvider();
+  EXPECT_TRUE(manager->IsActiveGlobally(id));
+  other_profile.GetProfilePolicyConnector()->UseLocalTestPolicyProvider();
+
+  // Actually destroy the other profile, not just its browser window.
+  ProfileDestructionWaiter destruction_waiter(&other_profile);
+  CloseBrowserSynchronously(other_browser);
+  destruction_waiter.Wait();
+  EXPECT_TRUE(connector->IsUsingLocalTestPolicyProvider());
+  EXPECT_TRUE(manager->IsActiveGlobally(id));
+  EXPECT_TRUE(HasLocalTestPolicyWarning(browser()));
+
+  connector->RevertUseLocalTestPolicyProvider();
+  EXPECT_FALSE(manager->IsActiveGlobally(id));
+  EXPECT_FALSE(HasLocalTestPolicyWarning(browser()));
+  chrome::AddTabAt(browser(), GURL("about:blank"), -1, /*foreground=*/true);
+  EXPECT_FALSE(HasLocalTestPolicyWarning(browser()));
+}
+
+IN_PROC_BROWSER_TEST_F(BrowserInfoBarLocalPolicyStartupBrowserTest,
+                       RevertFromProfileThatNeverRequestedWarning) {
+  if (!CanApplyLocalTestPolicies()) {
+    GTEST_SKIP()
+        << "Local test policies are unavailable on this build channel.";
+  }
+  constexpr auto id = InfoBarDelegate::LOCAL_TEST_POLICIES_APPLIED_INFOBAR;
+  auto* connector = browser()->GetProfile()->GetProfilePolicyConnector();
+  ASSERT_FALSE(connector->IsUsingLocalTestPolicyProvider());
+  auto* manager = BrowserInfoBarManager::From(g_browser_process);
+  ASSERT_TRUE(manager);
+  ASSERT_FALSE(manager->IsActiveGlobally(id));
+
+  // Create both profiles before activation so the second helper never requests
+  // a warning or sets its per-profile activation flag.
+  auto* profile_manager = g_browser_process->profile_manager();
+  Profile& other_profile = profiles::testing::CreateProfileSync(
+      profile_manager, profile_manager->GenerateNextProfileDirectoryPath());
+  auto* other_connector = other_profile.GetProfilePolicyConnector();
+  ASSERT_FALSE(other_connector->IsUsingLocalTestPolicyProvider());
+  BrowserWindowInterface* other_browser = CreateBrowser(&other_profile);
+  EXPECT_FALSE(HasLocalTestPolicyWarning(browser()));
+  EXPECT_FALSE(HasLocalTestPolicyWarning(other_browser));
+
+  connector->UseLocalTestPolicyProvider();
+  ASSERT_TRUE(connector->IsUsingLocalTestPolicyProvider());
+  ASSERT_TRUE(manager->IsActiveGlobally(id));
+  EXPECT_TRUE(HasLocalTestPolicyWarning(browser()));
+  EXPECT_TRUE(HasLocalTestPolicyWarning(other_browser));
+
+  // Reverting through the helper that never activated must still hide the
+  // browser-global warning in both windows.
+  other_connector->RevertUseLocalTestPolicyProvider();
+  EXPECT_FALSE(connector->IsUsingLocalTestPolicyProvider());
+  EXPECT_FALSE(other_connector->IsUsingLocalTestPolicyProvider());
+  EXPECT_FALSE(manager->IsActiveGlobally(id));
+  EXPECT_FALSE(HasLocalTestPolicyWarning(browser()));
+  EXPECT_FALSE(HasLocalTestPolicyWarning(other_browser));
+}
+
+class BrowserInfoBarLocalPolicyPendingRetryBrowserTest
+    : public BrowserInfoBarLocalPolicyStartupBrowserTest {
+ protected:
+  void CreatedBrowserMainParts(content::BrowserMainParts* parts) override {
+    InProcessBrowserTest::CreatedBrowserMainParts(parts);
+    static_cast<ChromeBrowserMainParts*>(parts)->AddParts(
+        std::make_unique<CancelPendingPolicyInfoBarTestExtraParts>(
+            base::BindOnce(
+                [](BrowserInfoBarLocalPolicyPendingRetryBrowserTest* test) {
+                  test->reverted_before_browser_start_ = true;
+                },
+                base::Unretained(this))));
+  }
+
+  bool reverted_before_browser_start_ = false;
+};
+
+IN_PROC_BROWSER_TEST_F(BrowserInfoBarLocalPolicyPendingRetryBrowserTest,
+                       ProviderDeactivationBeforeFirstTabCancelsRetry) {
+  if (!CanApplyLocalTestPolicies()) {
+    GTEST_SKIP()
+        << "Local test policies are unavailable on this build channel.";
+  }
+  ASSERT_TRUE(reverted_before_browser_start_);
+  auto* manager = BrowserInfoBarManager::From(g_browser_process);
+  ASSERT_TRUE(manager);
+  constexpr auto id = InfoBarDelegate::LOCAL_TEST_POLICIES_APPLIED_INFOBAR;
+  EXPECT_FALSE(browser()
+                   ->GetProfile()
+                   ->GetProfilePolicyConnector()
+                   ->IsUsingLocalTestPolicyProvider());
+  EXPECT_FALSE(manager->IsActiveGlobally(id));
+  EXPECT_FALSE(HasLocalTestPolicyWarning(browser()));
+  chrome::AddTabAt(browser(), GURL("about:blank"), -1, /*foreground=*/true);
+  EXPECT_FALSE(manager->IsActiveGlobally(id));
+  EXPECT_FALSE(HasLocalTestPolicyWarning(browser()));
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 IN_PROC_BROWSER_TEST_F(BrowserInfoBarManagerBrowserTest,
                        RegisterAndShowCurrentTab) {
