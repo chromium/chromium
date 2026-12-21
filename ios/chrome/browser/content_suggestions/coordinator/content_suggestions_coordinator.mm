@@ -110,6 +110,7 @@
 #import "ios/chrome/browser/home_customization/coordinator/home_customization_delegate.h"
 #import "ios/chrome/browser/home_customization/model/home_background_customization_service_factory.h"
 #import "ios/chrome/browser/home_customization/utils/home_customization_constants.h"
+#import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_entry_flow_result.h"
 #import "ios/chrome/browser/lens/ui_bundled/lens_entrypoint.h"
@@ -568,7 +569,9 @@ using segmentation_platform::TipIdentifier;
                       levelUpService:LevelUpServiceFactory::GetForProfile(
                                          profile)
       backgroundCustomizationService:HomeBackgroundCustomizationServiceFactory::
-                                         GetForProfile(profile)];
+                                         GetForProfile(profile)
+                       geminiService:GeminiServiceFactory::GetForProfile(
+                                         profile)];
   self.contentSuggestionsMediator.magicStackRankingModel =
       _magicStackRankingModel;
   _magicStackRankingModel.delegate = self.contentSuggestionsMediator;

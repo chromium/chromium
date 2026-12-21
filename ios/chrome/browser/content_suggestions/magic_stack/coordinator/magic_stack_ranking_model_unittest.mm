@@ -54,6 +54,7 @@
 #import "components/segmentation_platform/public/segmentation_platform_service.h"
 #import "components/segmentation_platform/public/testing/mock_segmentation_platform_service.h"
 #import "components/segmentation_platform/public/types/processed_value.h"
+#import "components/signin/public/base/signin_metrics.h"
 #import "components/signin/public/base/signin_pref_names.h"
 #import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "components/ukm/test_ukm_recorder.h"
@@ -90,6 +91,8 @@
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/first_run/model/first_run.h"
 #import "ios/chrome/browser/history/model/history_service_factory.h"
+#import "ios/chrome/browser/intelligence/bwg/model/fake_gemini_service.h"
+#import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/level_up/model/level_up_service.h"
 #import "ios/chrome/browser/level_up/model/level_up_service_factory.h"
@@ -114,6 +117,8 @@
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
+#import "ios/chrome/browser/signin/model/fake_system_identity.h"
+#import "ios/chrome/browser/signin/model/fake_system_identity_manager.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/start_surface/ui_bundled/start_surface_recent_tab_browser_agent.h"
 #import "ios/chrome/browser/sync/model/mock_sync_service_utils.h"
@@ -222,6 +227,22 @@ std::vector<ContentSuggestionsModuleType> ModuleTypesFromRank(
   }
   return types;
 }
+
+// `FakeGeminiService` subclass that records enterprise eligibility check calls.
+class RecordingFakeGeminiService : public FakeGeminiService {
+ public:
+  void CheckGeminiEnterpriseEligibilityIfNeeded() override {
+    ++enterprise_eligibility_check_count_;
+    FakeGeminiService::CheckGeminiEnterpriseEligibilityIfNeeded();
+  }
+
+  int enterprise_eligibility_check_count() const {
+    return enterprise_eligibility_check_count_;
+  }
+
+ private:
+  int enterprise_eligibility_check_count_ = 0;
+};
 
 // Updates the stored `kLastObservedTime` for `signal` in `pref_service` so
 // recency-window expiration can be verified deterministically.
@@ -558,7 +579,8 @@ class MagicStackRankingModelTest : public PlatformTest {
                          bookmarkModel:bookmark_model_.get()
                         levelUpService:LevelUpServiceFactory::GetForProfile(
                                            GetProfile())
-        backgroundCustomizationService:nullptr];
+        backgroundCustomizationService:nullptr
+                         geminiService:nullptr];
 
     histogram_tester_ = std::make_unique<base::HistogramTester>();
   }
@@ -646,7 +668,8 @@ class MagicStackRankingModelTest : public PlatformTest {
                  appStoreBundleService:app_store_bundle_service_.get()
                          bookmarkModel:bookmark_model_.get()
                         levelUpService:level_up_service
-        backgroundCustomizationService:nullptr]);
+        backgroundCustomizationService:nullptr
+                         geminiService:nullptr]);
   }
 
   // Clears and re-writes the FirstRun sentinel file, in order to allow Set Up
@@ -659,11 +682,12 @@ class MagicStackRankingModelTest : public PlatformTest {
                                                      profile_->GetPrefs()));
   }
 
-  // Creates a `MagicStackRankingModel` wired to `mock_segmentation_service` for
-  // verifying ephemeral card `InputContext` signals.
+  // Creates a `MagicStackRankingModel` wired to `mock_segmentation_service`
+  // and `gemini_service` for verifying ephemeral card `InputContext` signals.
   MagicStackRankingModel* CreateRankingModelWithMockSegmentation(
       segmentation_platform::MockSegmentationPlatformService&
-          mock_segmentation_service) {
+          mock_segmentation_service,
+      GeminiService* gemini_service = nullptr) {
     return [[MagicStackRankingModel alloc]
            initWithSegmentationService:&mock_segmentation_service
                        shoppingService:commerce::ShoppingServiceFactory::
@@ -688,7 +712,8 @@ class MagicStackRankingModelTest : public PlatformTest {
                          bookmarkModel:bookmark_model_.get()
                         levelUpService:LevelUpServiceFactory::GetForProfile(
                                            GetProfile())
-        backgroundCustomizationService:nullptr];
+        backgroundCustomizationService:nullptr
+                         geminiService:gemini_service];
   }
 
   // Resets feature flags, fetches the ephemeral card `InputContext` via a
@@ -697,20 +722,43 @@ class MagicStackRankingModelTest : public PlatformTest {
       const std::vector<base::test::FeatureRef>& enabled_features =
           {segmentation_platform::features::kMagicStackGeminiTipIos,
            kPageActionMenu},
-      const std::vector<base::test::FeatureRef>& disabled_features = {
-          kGeminiKillSwitch}) {
+      const std::vector<base::test::FeatureRef>& disabled_features =
+          {kGeminiKillSwitch},
+      GeminiService* gemini_service = nullptr) {
     scoped_feature_list_.Reset();
     scoped_feature_list_.InitWithFeatures(enabled_features, disabled_features);
 
     testing::NiceMock<segmentation_platform::MockSegmentationPlatformService>
         mock_segmentation_service;
     MagicStackRankingModel* ranking_model =
-        CreateRankingModelWithMockSegmentation(mock_segmentation_service);
+        CreateRankingModelWithMockSegmentation(mock_segmentation_service,
+                                               gemini_service);
     scoped_refptr<segmentation_platform::InputContext> context =
         FetchEphemeralCardInputContext(ranking_model,
                                        mock_segmentation_service);
     [ranking_model disconnect];
     return context;
+  }
+
+  // Convenience overload using the default Gemini tip feature flags with a
+  // custom `gemini_service`.
+  scoped_refptr<segmentation_platform::InputContext> FetchGeminiInputContext(
+      GeminiService* gemini_service) {
+    return FetchGeminiInputContext(
+        {segmentation_platform::features::kMagicStackGeminiTipIos,
+         kPageActionMenu},
+        {kGeminiKillSwitch}, gemini_service);
+  }
+
+  // Adds a fake system identity and signs into the test profile.
+  void SignInWithFakeIdentity() {
+    id<SystemIdentity> identity = [FakeSystemIdentity fakeIdentity1];
+    FakeSystemIdentityManager* system_identity_manager =
+        FakeSystemIdentityManager::FromSystemIdentityManager(
+            GetApplicationContext()->GetSystemIdentityManager());
+    system_identity_manager->AddIdentity(identity);
+    AuthenticationServiceFactory::GetForProfile(GetProfile())
+        ->SignIn(identity, signin_metrics::AccessPoint::kStartPage);
   }
 
   web::WebTaskEnvironment task_environment_;
@@ -999,7 +1047,8 @@ TEST_F(MagicStackRankingModelTest, TestLevelUpModuleRanking) {
                appStoreBundleService:app_store_bundle_service_.get()
                        bookmarkModel:bookmark_model_.get()
                       levelUpService:level_up_service.get()
-      backgroundCustomizationService:nullptr];
+      backgroundCustomizationService:nullptr
+                       geminiService:nullptr];
 
   FakeMagicStackRankingModelDelegate* delegate_ =
       [[FakeMagicStackRankingModelDelegate alloc] init];
@@ -1055,7 +1104,8 @@ TEST_F(MagicStackRankingModelTest, TestLevelUpModuleRankingOptedOut) {
                appStoreBundleService:app_store_bundle_service_.get()
                        bookmarkModel:bookmark_model_.get()
                       levelUpService:level_up_service.get()
-      backgroundCustomizationService:nullptr];
+      backgroundCustomizationService:nullptr
+                       geminiService:nullptr];
 
   FakeMagicStackRankingModelDelegate* delegate_ =
       [[FakeMagicStackRankingModelDelegate alloc] init];
@@ -1111,7 +1161,8 @@ TEST_F(MagicStackRankingModelTest, TestLevelUpModuleRemovalOnOptOut) {
                appStoreBundleService:app_store_bundle_service_.get()
                        bookmarkModel:bookmark_model_.get()
                       levelUpService:level_up_service.get()
-      backgroundCustomizationService:nullptr];
+      backgroundCustomizationService:nullptr
+                       geminiService:nullptr];
 
   FakeMagicStackRankingModelDelegate* fake_delegate =
       [[FakeMagicStackRankingModelDelegate alloc] init];
@@ -1180,7 +1231,8 @@ TEST_F(MagicStackRankingModelTest, TestLevelUpModuleInsertionOnOptIn) {
                appStoreBundleService:app_store_bundle_service_.get()
                        bookmarkModel:bookmark_model_.get()
                       levelUpService:level_up_service.get()
-      backgroundCustomizationService:nullptr];
+      backgroundCustomizationService:nullptr
+                       geminiService:nullptr];
 
   FakeMagicStackRankingModelDelegate* fake_delegate =
       [[FakeMagicStackRankingModelDelegate alloc] init];
@@ -1244,7 +1296,8 @@ TEST_F(MagicStackRankingModelTest,
                        bookmarkModel:bookmark_model_.get()
                       levelUpService:LevelUpServiceFactory::GetForProfile(
                                          GetProfile())
-      backgroundCustomizationService:nullptr];
+      backgroundCustomizationService:nullptr
+                       geminiService:nullptr];
 
   // Unmanaged preferences should produce `1.0f`.
   scoped_refptr<segmentation_platform::InputContext> unmanaged_context =
@@ -2135,14 +2188,19 @@ TEST_F(MagicStackRankingModelTest,
 // Tests that Gemini tip signals are not added to the segmentation
 // `InputContext` when `kMagicStackGeminiTipIos` is disabled.
 TEST_F(MagicStackRankingModelTest, TestGeminiSignalsOmittedWhenFlagDisabled) {
+  RecordingFakeGeminiService fake_gemini_service;
   scoped_refptr<segmentation_platform::InputContext> context =
       FetchGeminiInputContext(
           /*enabled_features=*/{kPageActionMenu},
-          /*disabled_features=*/{
-              segmentation_platform::features::kMagicStackGeminiTipIos});
+          /*disabled_features=*/
+          {segmentation_platform::features::kMagicStackGeminiTipIos},
+          &fake_gemini_service);
   ASSERT_TRUE(context);
   EXPECT_EQ(context->GetMetadataArgument(
                 segmentation_platform::kGeminiLocationEligible),
+            std::nullopt);
+  EXPECT_EQ(context->GetMetadataArgument(
+                segmentation_platform::kGeminiAccountAndPolicyEligible),
             std::nullopt);
   EXPECT_EQ(context->GetMetadataArgument(
                 segmentation_platform::kGeminiNotUsedRecently),
@@ -2287,4 +2345,159 @@ TEST_F(MagicStackRankingModelTest, TestAIModeNotUsedRecentlyViaTipsManager) {
   EXPECT_EQ(expired_context->GetMetadataArgument(
                 segmentation_platform::kAIModeNotUsedRecently),
             segmentation_platform::processing::ProcessedValue::FromFloat(1.0f));
+}
+
+// Tests that `kGeminiAccountAndPolicyEligible` is `0.0f` when
+// `prefs::kGeminiEnabledByPolicy` disallows Gemini, and remains `1.0f` when
+// `prefs::kGeminiEnabledByPolicy` is allowed even if
+// `prefs::kGenAiEnabledByPolicy` is disallowed.
+TEST_F(MagicStackRankingModelTest,
+       TestGeminiAccountAndPolicyEligibleDisallowedByPolicy) {
+  SignInWithFakeIdentity();
+
+  RecordingFakeGeminiService fake_gemini_service;
+  fake_gemini_service.SetIsEligible(true);
+
+  // Baseline with both policies allowed -> `1.0f`.
+  scoped_refptr<segmentation_platform::InputContext> allowed_context =
+      FetchGeminiInputContext(&fake_gemini_service);
+  ASSERT_TRUE(allowed_context);
+  EXPECT_EQ(allowed_context->GetMetadataArgument(
+                segmentation_platform::kGeminiAccountAndPolicyEligible),
+            segmentation_platform::processing::ProcessedValue::FromFloat(1.0f));
+
+  // Disallowed by `prefs::kGeminiEnabledByPolicy` -> `0.0f`.
+  GetProfile()->GetPrefs()->SetInteger(
+      prefs::kGeminiEnabledByPolicy,
+      static_cast<int>(gemini::SettingsPolicy::kNotAllowed));
+  scoped_refptr<segmentation_platform::InputContext> gemini_disallowed_context =
+      FetchGeminiInputContext(&fake_gemini_service);
+  ASSERT_TRUE(gemini_disallowed_context);
+  EXPECT_EQ(gemini_disallowed_context->GetMetadataArgument(
+                segmentation_platform::kGeminiAccountAndPolicyEligible),
+            segmentation_platform::processing::ProcessedValue::FromFloat(0.0f));
+
+  // `GeminiAllowedByPolicy` checks only `prefs::kGeminiEnabledByPolicy`
+  // (`GenAiDefaultSettings` is mapped into it by the policy handler only when
+  // `GeminiSettings` is unset), so `kAllowed` stays `1.0f` even when
+  // `prefs::kGenAiEnabledByPolicy` is `kNotAllowed`.
+  GetProfile()->GetPrefs()->SetInteger(
+      prefs::kGeminiEnabledByPolicy,
+      static_cast<int>(gemini::SettingsPolicy::kAllowed));
+  GetProfile()->GetPrefs()->SetInteger(
+      prefs::kGenAiEnabledByPolicy,
+      static_cast<int>(gemini::GenAiDefaultSettingsPolicy::kNotAllowed));
+  scoped_refptr<segmentation_platform::InputContext> genai_disallowed_context =
+      FetchGeminiInputContext(&fake_gemini_service);
+  ASSERT_TRUE(genai_disallowed_context);
+  EXPECT_EQ(genai_disallowed_context->GetMetadataArgument(
+                segmentation_platform::kGeminiAccountAndPolicyEligible),
+            segmentation_platform::processing::ProcessedValue::FromFloat(1.0f));
+}
+
+// Tests that signed-in eligible non-opted-in users have eligible Gemini signals
+// and trigger an enterprise eligibility check.
+TEST_F(MagicStackRankingModelTest,
+       TestGeminiSignalsSignedInEligibleNonOptedIn) {
+  SignInWithFakeIdentity();
+  GetProfile()->GetPrefs()->SetBoolean(prefs::kIOSBwgConsent, false);
+
+  RecordingFakeGeminiService fake_gemini_service;
+  fake_gemini_service.SetIsEligible(true);
+
+  scoped_refptr<segmentation_platform::InputContext> context =
+      FetchGeminiInputContext(&fake_gemini_service);
+  ASSERT_TRUE(context);
+  EXPECT_EQ(fake_gemini_service.enterprise_eligibility_check_count(), 1);
+  EXPECT_EQ(context->GetMetadataArgument(
+                segmentation_platform::kGeminiLocationEligible),
+            segmentation_platform::processing::ProcessedValue::FromFloat(1.0f));
+  EXPECT_EQ(context->GetMetadataArgument(
+                segmentation_platform::kGeminiAccountAndPolicyEligible),
+            segmentation_platform::processing::ProcessedValue::FromFloat(1.0f));
+  EXPECT_EQ(context->GetMetadataArgument(
+                segmentation_platform::kGeminiNotUsedRecently),
+            segmentation_platform::processing::ProcessedValue::FromFloat(1.0f));
+  EXPECT_EQ(context->GetMetadataArgument(
+                segmentation_platform::kAIModeNotUsedRecently),
+            segmentation_platform::processing::ProcessedValue::FromFloat(1.0f));
+}
+
+// Tests that signed-in eligible opted-in users without recent Gemini usage
+// remain eligible for the Gemini tip.
+TEST_F(MagicStackRankingModelTest,
+       TestGeminiSignalsSignedInEligibleOptedInWithoutRecentUsage) {
+  SignInWithFakeIdentity();
+  GetProfile()->GetPrefs()->SetBoolean(prefs::kIOSBwgConsent, true);
+
+  RecordingFakeGeminiService fake_gemini_service;
+  fake_gemini_service.SetIsEligible(true);
+
+  scoped_refptr<segmentation_platform::InputContext> context =
+      FetchGeminiInputContext(&fake_gemini_service);
+  ASSERT_TRUE(context);
+  EXPECT_EQ(context->GetMetadataArgument(
+                segmentation_platform::kGeminiAccountAndPolicyEligible),
+            segmentation_platform::processing::ProcessedValue::FromFloat(1.0f));
+  EXPECT_EQ(context->GetMetadataArgument(
+                segmentation_platform::kGeminiNotUsedRecently),
+            segmentation_platform::processing::ProcessedValue::FromFloat(1.0f));
+}
+
+// Tests that signed-in users marked ineligible by `GeminiService` (or when
+// `GeminiService` is null) produce `0.0f` for
+// `kGeminiAccountAndPolicyEligible`.
+TEST_F(MagicStackRankingModelTest,
+       TestGeminiAccountAndPolicyEligibleSignedInIneligible) {
+  SignInWithFakeIdentity();
+
+  RecordingFakeGeminiService fake_gemini_service;
+  fake_gemini_service.SetIsEligible(false);
+
+  scoped_refptr<segmentation_platform::InputContext> ineligible_context =
+      FetchGeminiInputContext(&fake_gemini_service);
+  ASSERT_TRUE(ineligible_context);
+  EXPECT_EQ(fake_gemini_service.enterprise_eligibility_check_count(), 1);
+  EXPECT_EQ(ineligible_context->GetMetadataArgument(
+                segmentation_platform::kGeminiAccountAndPolicyEligible),
+            segmentation_platform::processing::ProcessedValue::FromFloat(0.0f));
+
+  // Null `GeminiService` for a signed-in user should also yield `0.0f`.
+  scoped_refptr<segmentation_platform::InputContext> null_service_context =
+      FetchGeminiInputContext(/*gemini_service=*/nullptr);
+  ASSERT_TRUE(null_service_context);
+  EXPECT_EQ(null_service_context->GetMetadataArgument(
+                segmentation_platform::kGeminiAccountAndPolicyEligible),
+            segmentation_platform::processing::ProcessedValue::FromFloat(0.0f));
+}
+
+// Tests that signed-out users derive `kGeminiAccountAndPolicyEligible` from
+// `AuthenticationService::SigninEnabled()`.
+TEST_F(MagicStackRankingModelTest,
+       TestGeminiAccountAndPolicyEligibleSignedOut) {
+  AuthenticationService* auth_service =
+      AuthenticationServiceFactory::GetForProfile(GetProfile());
+  ASSERT_FALSE(auth_service->HasPrimaryIdentity());
+  ASSERT_TRUE(auth_service->SigninEnabled());
+
+  RecordingFakeGeminiService fake_gemini_service;
+
+  // Signed-out with sign-in enabled -> `1.0f`.
+  scoped_refptr<segmentation_platform::InputContext> signin_enabled_context =
+      FetchGeminiInputContext(&fake_gemini_service);
+  ASSERT_TRUE(signin_enabled_context);
+  EXPECT_EQ(fake_gemini_service.enterprise_eligibility_check_count(), 0);
+  EXPECT_EQ(signin_enabled_context->GetMetadataArgument(
+                segmentation_platform::kGeminiAccountAndPolicyEligible),
+            segmentation_platform::processing::ProcessedValue::FromFloat(1.0f));
+
+  // Signed-out with sign-in disabled -> `0.0f`.
+  GetLocalState()->SetBoolean(prefs::kSigninAllowedOnDevice, false);
+  ASSERT_FALSE(auth_service->SigninEnabled());
+  scoped_refptr<segmentation_platform::InputContext> signin_disabled_context =
+      FetchGeminiInputContext(&fake_gemini_service);
+  ASSERT_TRUE(signin_disabled_context);
+  EXPECT_EQ(signin_disabled_context->GetMetadataArgument(
+                segmentation_platform::kGeminiAccountAndPolicyEligible),
+            segmentation_platform::processing::ProcessedValue::FromFloat(0.0f));
 }

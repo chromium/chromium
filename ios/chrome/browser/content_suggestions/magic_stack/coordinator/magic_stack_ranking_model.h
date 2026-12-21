@@ -23,6 +23,7 @@ class AppStoreBundleService;
 class AuthenticationService;
 
 enum class ContentSuggestionsModuleType;
+class GeminiService;
 class LevelUpService;
 @protocol HomeStartDataSource;
 @protocol LevelUpCommands;
@@ -46,7 +47,7 @@ class HomeBackgroundCustomizationService;
 @property(nonatomic, weak) id<LevelUpCommands> levelUpHandler;
 
 // Default initializer with the module mediators passed in through
-// `moduleMediators`.
+// `moduleMediators`. `geminiService` may be null when Gemini is unavailable.
 - (instancetype)
        initWithSegmentationService:
            (segmentation_platform::SegmentationPlatformService*)
@@ -62,6 +63,7 @@ class HomeBackgroundCustomizationService;
                     levelUpService:(LevelUpService*)levelUpService
     backgroundCustomizationService:
         (HomeBackgroundCustomizationService*)backgroundCustomizationService
+                     geminiService:(GeminiService*)geminiService
     NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)init NS_UNAVAILABLE;

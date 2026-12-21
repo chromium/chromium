@@ -101,6 +101,8 @@
 #import "ios/chrome/browser/content_suggestions/tips/ui/tips_module_config.h"
 #import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/home_customization/model/home_background_customization_service.h"
+#import "ios/chrome/browser/intelligence/bwg/model/gemini_service.h"
+#import "ios/chrome/browser/intelligence/bwg/utils/gemini_prefs.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/lens/ui_bundled/lens_availability.h"
 #import "ios/chrome/browser/lens/ui_bundled/lens_entrypoint.h"
@@ -115,6 +117,7 @@
 #import "ios/chrome/browser/shared/model/utils/first_run_util.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
+#import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/tips_manager/model/tips_manager_ios.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/device_form_factor.h"
@@ -261,6 +264,7 @@ MagicStackCardIntent CardIntentForModuleType(
   // Bridge to listen to Pref changes.
   std::unique_ptr<PrefObserverBridge> _prefObserverBridge;
   raw_ptr<HomeBackgroundCustomizationService> _backgroundCustomizationService;
+  raw_ptr<GeminiService> _geminiService;
 }
 
 - (instancetype)
@@ -277,7 +281,8 @@ MagicStackCardIntent CardIntentForModuleType(
                      bookmarkModel:(bookmarks::BookmarkModel*)bookmarkModel
                     levelUpService:(LevelUpService*)levelUpService
     backgroundCustomizationService:
-        (HomeBackgroundCustomizationService*)backgroundCustomizationService {
+        (HomeBackgroundCustomizationService*)backgroundCustomizationService
+                     geminiService:(GeminiService*)geminiService {
   self = [super init];
   if (self) {
     _segmentationService = segmentationService;
@@ -291,6 +296,7 @@ MagicStackCardIntent CardIntentForModuleType(
     _tipsManager = tipsManager;
     _levelUpService = levelUpService;
     _backgroundCustomizationService = backgroundCustomizationService;
+    _geminiService = geminiService;
 
     for (id mediator in moduleMediators) {
       if ([mediator isKindOfClass:[MostVisitedTilesMediator class]]) {
@@ -363,6 +369,7 @@ MagicStackCardIntent CardIntentForModuleType(
   _prefChangeRegistrar.Reset();
   _prefObserverBridge.reset();
   _backgroundCustomizationService = nullptr;
+  _geminiService = nullptr;
   _levelUpHandler = nil;
   _rawSegmentationScores.clear();
 }
@@ -812,6 +819,11 @@ MagicStackCardIntent CardIntentForModuleType(
         segmentation_platform::kGeminiLocationEligible,
         segmentation_platform::processing::ProcessedValue::FromFloat(
             IsPageActionMenuEnabled()));
+
+    inputContext->metadata_args.emplace(
+        segmentation_platform::kGeminiAccountAndPolicyEligible,
+        segmentation_platform::processing::ProcessedValue::FromFloat(
+            [self isGeminiAccountAndPolicyEligible]));
 
     // Check both the persisted interaction timestamp (to bootstrap returning
     // Gemini users who interacted before TipsManager tracking) and
@@ -1342,6 +1354,28 @@ MagicStackCardIntent CardIntentForModuleType(
 
   return lens_availability::CheckAndLogAvailabilityForLensEntryPoint(
       LensEntrypoint::NewTabPage, isGoogleDefaultSearchProvider);
+}
+
+// Returns `YES` if the user's account and enterprise policy allow showing the
+// Gemini Magic Stack tip.
+- (BOOL)isGeminiAccountAndPolicyEligible {
+  if (!gemini::GeminiAllowedByPolicy(_prefService)) {
+    return NO;
+  }
+
+  if (_authService && _authService->HasPrimaryIdentity()) {
+    // `_geminiService` can be null when Gemini is unavailable for the current
+    // profile or test environment.
+    if (!_geminiService) {
+      return NO;
+    }
+    _geminiService->CheckGeminiEnterpriseEligibilityIfNeeded();
+    return _geminiService->IsProfileEligibleForGemini();
+  }
+
+  // Signed-out users are eligible when sign-in is enabled. Do not check
+  // `AccountCapabilities` on device accounts since they are unavailable on iOS.
+  return _authService && _authService->SigninEnabled();
 }
 
 // Returns YES if all tasks in `category` are completed.
