@@ -140,7 +140,11 @@ void InfoBar::RecalculateHeight(bool force_notify) {
   // not large enough to actually change the height by at least a pixel.
   bool height_differs = old_height != height_;
   if (height_differs) {
+    base::WeakPtr<InfoBar> weak_this = AsWeakPtr();
     PlatformSpecificOnHeightRecalculated();
+    if (!weak_this || !container_) {
+      return;
+    }
   }
 
   if (height_differs || force_notify) {

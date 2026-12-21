@@ -506,8 +506,14 @@ void InfoBarView::PlatformSpecificHide(bool animate) {
 
 void InfoBarView::PlatformSpecificOnHeightRecalculated() {
   // Ensure that notifying our container of our size change will result in a
-  // re-layout.
+  // re-layout. Call this before SetVisible() so synchronous visibility
+  // observers see the invalidated layout and cannot delete `this` before
+  // InvalidateLayout() runs.
   InvalidateLayout();
+  // Hide a zero-height infobar (for example, one finishing its close
+  // animation) so that making the container visible for a newly added infobar
+  // cannot re-expose the closing infobar or its controls.
+  SetVisible(computed_height() > 0);
 }
 
 // static

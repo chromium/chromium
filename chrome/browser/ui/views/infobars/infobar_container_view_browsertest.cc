@@ -8,11 +8,13 @@
 #include <string>
 #include <vector>
 
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/infobars/confirm_infobar_creation_allowlist.h"
 #include "chrome/browser/ui/browser_commands.h"
@@ -34,6 +36,8 @@
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/animation/animation.h"
 #include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/animation/slide_animation.h"
+#include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/test/widget_activation_waiter.h"
@@ -887,6 +891,78 @@ IN_PROC_BROWSER_TEST_F(InfoBarContainerViewBrowserTest,
 
   // Once the animation progresses to non-zero height, the container should
   // transition to visible once and stay visible.
+  ASSERT_TRUE(base::test::RunUntil([&]() { return container->GetVisible(); }));
+  EXPECT_EQ(recorder.visibility_changes(), std::vector<bool>{true});
+}
+
+// Regression test: adding an animated infobar while a previously dismissed
+// infobar has reached height 0 but not yet finished its close animation must
+// not transiently make the container visible (via a separator between two 0px
+// infobars) and then hide it again when the closing infobar's AnimationEnded()
+// deletes it.
+IN_PROC_BROWSER_TEST_F(
+    InfoBarContainerViewBrowserTest,
+    AnimatedAddWhilePreviousClosingAtZeroHeightDoesNotFlash) {
+  gfx::ScopedAnimationDurationScaleMode normal_duration(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+  animation_mode_reset_.reset();
+  animation_mode_reset_ = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  ASSERT_TRUE(gfx::Animation::ShouldRenderRichAnimation());
+
+  InfoBarContainerView* container = GetInfoBarContainer();
+  infobars::InfoBarManager* manager = GetInfoBarManager();
+  ASSERT_TRUE(manager);
+
+  // Add the first infobar and fast-forward its slide-in animation to settled
+  // full height.
+  infobars::InfoBar* infobar_1 =
+      AddInfoBar(infobars::InfoBarDelegate::InfobarPriority::kDefault, "First");
+  ASSERT_TRUE(infobar_1);
+  infobar_1->animation_for_testing()->End();
+  ASSERT_GT(infobar_1->computed_height(), 0);
+  ASSERT_TRUE(container->GetVisible());
+
+  // Dismiss the first infobar and step just shy of completion so its height
+  // rounds to 0 (hiding the container) while it is still animating and remains
+  // a child of `container`.
+  base::WeakPtr<infobars::InfoBar> infobar_1_weak = infobar_1->AsWeakPtr();
+  manager->RemoveInfoBar(infobar_1);
+  gfx::SlideAnimation* anim_1 = infobar_1->animation_for_testing();
+  ASSERT_TRUE(anim_1->is_animating());
+  {
+    gfx::AnimationTestApi anim_api_1(anim_1);
+    const base::TimeTicks start = base::TimeTicks::Now();
+    anim_api_1.SetStartTime(start);
+    anim_api_1.Step(start + anim_1->GetSlideDuration() -
+                    base::Microseconds(100));
+  }
+  ASSERT_TRUE(anim_1->is_animating());
+  ASSERT_EQ(0, infobar_1->computed_height());
+  ASSERT_FALSE(container->GetVisible());
+  EXPECT_FALSE(static_cast<InfoBarView*>(infobar_1)->GetVisible());
+
+  VisibilityChangeRecorder recorder(container);
+
+  // Adding a second animated infobar while `infobar_1` is still closing at
+  // height 0 must keep the container hidden until `infobar_2` reaches non-zero
+  // height.
+  infobars::InfoBar* infobar_2 = AddInfoBar(
+      infobars::InfoBarDelegate::InfobarPriority::kDefault, "Second");
+  ASSERT_TRUE(infobar_2);
+  EXPECT_TRUE(container->IsEmpty());
+  EXPECT_FALSE(container->GetVisible());
+  EXPECT_TRUE(recorder.visibility_changes().empty());
+
+  // Finishing `infobar_1`'s hide animation deletes `infobar_1` and must not
+  // cause a visible->hidden flash.
+  anim_1->End();
+  EXPECT_FALSE(infobar_1_weak);
+  EXPECT_FALSE(container->GetVisible());
+  EXPECT_TRUE(recorder.visibility_changes().empty());
+
+  // Once `infobar_2` animates to non-zero height, the container becomes visible
+  // once and stays visible.
   ASSERT_TRUE(base::test::RunUntil([&]() { return container->GetVisible(); }));
   EXPECT_EQ(recorder.visibility_changes(), std::vector<bool>{true});
 }

@@ -12,8 +12,12 @@
 #include <vector>
 
 #include "base/check_deref.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/weak_ptr.h"
+#include "base/test/bind.h"
+#include "base/test/task_environment.h"
 #include "components/infobars/core/infobar.h"
 #include "components/infobars/core/infobar_delegate.h"
 #include "components/infobars/core/infobar_manager.h"
@@ -22,6 +26,8 @@
 #include "ui/gfx/animation/animation.h"
 #include "ui/gfx/animation/animation_delegate.h"
 #include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/animation/slide_animation.h"
+#include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "url/gurl.h"
 
 namespace infobars {
@@ -39,6 +45,20 @@ class TestInfoBar : public InfoBar {
   explicit TestInfoBar(std::unique_ptr<InfoBarDelegate> delegate)
       : InfoBar(std::move(delegate)) {}
   ~TestInfoBar() override = default;
+
+  void set_on_height_recalculated(base::OnceClosure callback) {
+    on_height_recalculated_ = std::move(callback);
+  }
+
+ protected:
+  void PlatformSpecificOnHeightRecalculated() override {
+    if (on_height_recalculated_) {
+      std::move(on_height_recalculated_).Run();
+    }
+  }
+
+ private:
+  base::OnceClosure on_height_recalculated_;
 };
 
 class TestInfoBarContainer : public InfoBarContainer {
@@ -222,6 +242,69 @@ TEST(InfoBarContainerTest, RemovedWhenAnimationEnds) {
   static_cast<gfx::AnimationDelegate*>(infobar)->AnimationEnded(nullptr);
 
   EXPECT_TRUE(manager.infobars().empty());
+}
+
+// Verify InfoBar::RecalculateHeight() does not use `this` if
+// PlatformSpecificOnHeightRecalculated() synchronously deletes a closing
+// infobar (for example, via ChangeInfoBarManager() -> Hide(false)).
+TEST(InfoBarContainerTest, DeletedDuringHeightRecalculation) {
+  base::test::SingleThreadTaskEnvironment task_environment;
+  gfx::ScopedAnimationDurationScaleMode normal_duration(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+  auto render_mode = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  auto reduced_motion =
+      gfx::AnimationTestApi::SetPrefersReducedMotionForTesting(false);
+  TestInfoBarManager manager;
+  TestInfoBarContainer::MockDelegate delegate;
+  TestInfoBarContainer container(&delegate);
+  container.ChangeInfoBarManager(&manager);
+
+  auto* infobar = static_cast<TestInfoBar*>(manager.AddInfoBar(
+      std::make_unique<TestInfoBar>(std::make_unique<TestDelegate>())));
+  ASSERT_TRUE(infobar);
+  infobar->SetTargetHeight(40);
+  ASSERT_EQ(40, infobar->computed_height());
+
+  // Dismiss the infobar with animation so it becomes unowned while remaining
+  // in `container`.
+  base::WeakPtr<InfoBar> weak_infobar = infobar->AsWeakPtr();
+  manager.set_animations_enabled(true);
+  manager.RemoveInfoBar(infobar);
+  ASSERT_TRUE(weak_infobar);
+  ASSERT_EQ(nullptr, infobar->owner());
+  ASSERT_TRUE(infobar->animation_for_testing()->is_animating());
+
+  // Changing the manager inside PlatformSpecificOnHeightRecalculated() calls
+  // Hide(false) -> MaybeDelete(), synchronously deleting the closing infobar.
+  infobar->set_on_height_recalculated(base::BindLambdaForTesting(
+      [&]() { container.ChangeInfoBarManager(nullptr); }));
+
+  infobar->SetTargetHeight(20);
+  EXPECT_FALSE(weak_infobar);
+  EXPECT_EQ(1u, container.remove_calls());
+}
+
+// Verify InfoBar::RecalculateHeight() does not dereference a null `container_`
+// if PlatformSpecificOnHeightRecalculated() detaches an owned infobar from its
+// container without deleting it.
+TEST(InfoBarContainerTest, DetachedDuringHeightRecalculation) {
+  TestInfoBarManager manager;
+  TestInfoBarContainer::MockDelegate delegate;
+  TestInfoBarContainer container(&delegate);
+  container.ChangeInfoBarManager(&manager);
+
+  auto* infobar = static_cast<TestInfoBar*>(manager.AddInfoBar(
+      std::make_unique<TestInfoBar>(std::make_unique<TestDelegate>())));
+  ASSERT_TRUE(infobar);
+  base::WeakPtr<InfoBar> weak_infobar = infobar->AsWeakPtr();
+
+  infobar->set_on_height_recalculated(base::BindLambdaForTesting(
+      [&]() { container.ChangeInfoBarManager(nullptr); }));
+
+  infobar->SetTargetHeight(40);
+  EXPECT_TRUE(weak_infobar);
+  EXPECT_EQ(1u, container.remove_calls());
 }
 
 }  // namespace

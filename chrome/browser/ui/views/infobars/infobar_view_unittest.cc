@@ -6,23 +6,30 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
+#include "base/scoped_multi_source_observation.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "chrome/browser/infobars/confirm_infobar_creation_allowlist.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "chrome/browser/ui/views/infobars/confirm_infobar.h"
 #include "chrome/browser/ui/views/infobars/infobar_container_view.h"
 #include "components/infobars/core/confirm_infobar_delegate.h"
+#include "components/infobars/core/infobar.h"
 #include "components/infobars/core/infobar_delegate.h"
 #include "components/infobars/core/infobar_manager.h"
 #include "components/vector_icons/vector_icons.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/gfx/animation/animation.h"
 #include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/animation/slide_animation.h"
 #include "ui/gfx/animation/tween.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/views/controls/button/md_text_button.h"
@@ -31,7 +38,9 @@
 #include "ui/views/controls/link.h"
 #include "ui/views/layout/flex_layout.h"
 #include "ui/views/test/views_test_base.h"
+#include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
+#include "ui/views/view_observer.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
@@ -594,6 +603,144 @@ TEST_F(InfoBarViewUnitTest, AnimatedCloseKeepsIndicatorVisibleDuringExit) {
       infobar_2->GetViewByElementId(InfoBarView::kQueuedIndicatorElementId);
   ASSERT_NE(nullptr, indicator_2);
   EXPECT_TRUE(indicator_2->GetVisible());
+
+  container->ChangeInfoBarManager(nullptr);
+  widget->CloseNow();
+}
+
+// Verifies that when a closing infobar reaches height 0 while its exit
+// animation is still running, adding a new zero-height animating infobar does
+// not inflate the container's preferred height via a separator, and the dying
+// infobar stays hidden once the new infobar grows.
+TEST_F(InfoBarViewUnitTest, ZeroHeightClosingInfoBarDoesNotInflateContainer) {
+  gfx::ScopedAnimationDurationScaleMode normal_duration(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+  auto render_mode = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  auto reduced_motion =
+      gfx::AnimationTestApi::SetPrefersReducedMotionForTesting(false);
+
+  FakeInfoBarManager manager;
+  manager.set_animations_enabled(false);
+  DummyContainerDelegate container_delegate;
+
+  auto widget = std::make_unique<views::Widget>();
+  views::Widget::InitParams params =
+      CreateParams(views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+                   views::Widget::InitParams::TYPE_WINDOW_FRAMELESS);
+  widget->Init(std::move(params));
+  InfoBarContainerView* container = widget->SetContentsView(
+      std::make_unique<InfoBarContainerView>(&container_delegate));
+  widget->SetBounds(gfx::Rect(0, 0, 800, 100));
+  widget->Show();
+
+  container->ChangeInfoBarManager(&manager);
+
+  ConfirmInfoBar* infobar_1 = manager.AddInfoBar(ConfirmInfoBar::Create(
+      ConfirmInfoBarCreationAllowlist::GetPassKeyForTesting(),
+      std::make_unique<UniqueConfirmInfoBarDelegate>()));
+  ASSERT_GT(infobar_1->computed_height(), 0);
+  EXPECT_FALSE(container->IsEmpty());
+
+  // Dismiss `infobar_1` with animation and advance its hide animation just
+  // shy of completion so its rounded height is 0 while it is still a child of
+  // `container`.
+  base::WeakPtr<infobars::InfoBar> infobar_1_weak = infobar_1->AsWeakPtr();
+  manager.set_animations_enabled(true);
+  manager.RemoveInfoBar(infobar_1);
+  gfx::SlideAnimation* anim_1 = infobar_1->animation_for_testing();
+  ASSERT_TRUE(anim_1->is_animating());
+  widget->LayoutRootViewIfNecessary();
+
+  // Verify that layout is invalidated on the container before `infobar_1`
+  // notifies visibility observers when its height reaches 0.
+  class EventOrderObserver : public views::ViewObserver {
+   public:
+    EventOrderObserver(views::View* container, views::View* infobar)
+        : container_(container), infobar_(infobar) {
+      observations_.AddObservation(container);
+      observations_.AddObservation(infobar);
+    }
+
+    const std::vector<std::string>& events() const { return events_; }
+
+    void OnViewLayoutInvalidated(views::View* observed_view) override {
+      if (observed_view == container_) {
+        events_.push_back("container_layout_invalidated");
+      }
+    }
+
+    void OnViewVisibilityChanged(views::View* observed_view,
+                                 views::View* starting_view,
+                                 bool visible) override {
+      if (observed_view == infobar_ && starting_view == infobar_ && !visible) {
+        events_.push_back("infobar_hidden");
+      }
+    }
+
+    void OnViewIsDeleting(views::View* observed_view) override {
+      observations_.RemoveObservation(observed_view);
+      if (observed_view == container_) {
+        container_ = nullptr;
+      } else if (observed_view == infobar_) {
+        infobar_ = nullptr;
+      }
+    }
+
+   private:
+    raw_ptr<views::View> container_;
+    raw_ptr<views::View> infobar_;
+    base::ScopedMultiSourceObservation<views::View, views::ViewObserver>
+        observations_{this};
+    std::vector<std::string> events_;
+  };
+
+  const base::TimeTicks start = base::TimeTicks::Now();
+  {
+    EventOrderObserver order_observer(container, infobar_1);
+    gfx::AnimationTestApi anim_api_1(anim_1);
+    anim_api_1.SetStartTime(start);
+    anim_api_1.Step(start + anim_1->GetSlideDuration() -
+                    base::Microseconds(100));
+    EXPECT_EQ(order_observer.events(),
+              (std::vector<std::string>{"container_layout_invalidated",
+                                        "infobar_hidden"}));
+  }
+  ASSERT_TRUE(anim_1->is_animating());
+  ASSERT_EQ(0, infobar_1->computed_height());
+  EXPECT_FALSE(infobar_1->GetVisible());
+  EXPECT_TRUE(container->IsEmpty());
+
+  // Adding a second animated infobar (starting at height 0) must keep the
+  // container empty rather than adding a 1px separator between two 0px bars.
+  ConfirmInfoBar* infobar_2 = manager.AddInfoBar(ConfirmInfoBar::Create(
+      ConfirmInfoBarCreationAllowlist::GetPassKeyForTesting(),
+      std::make_unique<UniqueConfirmInfoBarDelegate>()));
+  ASSERT_EQ(0, infobar_2->computed_height());
+  EXPECT_TRUE(container->IsEmpty());
+  EXPECT_EQ(0, container->GetPreferredSize().height());
+
+  // Once `infobar_2` grows to non-zero height while `infobar_1` is still
+  // finishing its hide animation, no separator is added for the 0px bar and
+  // `infobar_1` remains hidden.
+  {
+    gfx::SlideAnimation* anim_2 = infobar_2->animation_for_testing();
+    gfx::AnimationTestApi anim_api_2(anim_2);
+    anim_api_2.SetStartTime(start);
+    anim_api_2.Step(start + anim_2->GetSlideDuration() / 2);
+  }
+  ASSERT_GT(infobar_2->computed_height(), 0);
+  EXPECT_EQ(infobar_2->computed_height(),
+            container->GetPreferredSize().height());
+  EXPECT_FALSE(infobar_1->GetVisible());
+  EXPECT_TRUE(infobar_2->GetVisible());
+
+  // Completing `infobar_1`'s hide animation deletes it without changing the
+  // container's preferred height.
+  anim_1->End();
+  EXPECT_FALSE(infobar_1_weak);
+  EXPECT_EQ(infobar_2->computed_height(),
+            container->GetPreferredSize().height());
 
   container->ChangeInfoBarManager(nullptr);
   widget->CloseNow();
