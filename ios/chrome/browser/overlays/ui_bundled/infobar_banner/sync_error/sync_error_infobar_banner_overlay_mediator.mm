@@ -29,9 +29,12 @@
              : nullptr;
 }
 
-// Returns the delegate attached to the config.
+// Returns the delegate attached to the config, or `nullptr` if there is no
+// config or the infobar has been destroyed.
 - (SyncErrorInfoBarDelegate*)syncErrorDelegate {
-  return static_cast<SyncErrorInfoBarDelegate*>(self.config->delegate());
+  DefaultInfobarOverlayRequestConfig* config = self.config;
+  return config ? static_cast<SyncErrorInfoBarDelegate*>(config->delegate())
+                : nullptr;
 }
 
 #pragma mark - OverlayRequestMediator
@@ -47,11 +50,12 @@
   // This can happen if the user quickly navigates to another website while the
   // banner is still appearing, causing the banner to be triggered before being
   // removed.
-  if (!self.syncErrorDelegate) {
+  SyncErrorInfoBarDelegate* delegate = self.syncErrorDelegate;
+  if (!delegate) {
     return;
   }
 
-  if (self.syncErrorDelegate->Accept()) {
+  if (delegate->Accept()) {
     [self dismissOverlay];
   }
 }
@@ -73,6 +77,9 @@
 - (void)configureConsumer {
   id<InfobarBannerConsumer> consumer = self.consumer;
   SyncErrorInfoBarDelegate* delegate = self.syncErrorDelegate;
+  if (!delegate) {
+    return;
+  }
 
   [consumer setButtonText:base::SysUTF16ToNSString(delegate->GetButtonLabel(
                               SyncErrorInfoBarDelegate::BUTTON_OK))];

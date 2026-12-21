@@ -150,3 +150,39 @@ TEST_F(SyncErrorInfobarBannerOverlayMediatorTest,
                 prefs::kIosSyncInfobarErrorLastDismissedTimestamp),
             startTime);
 }
+
+// Ensures that calling `-dismissInfobarBannerForUserInteraction:` after the
+// `OverlayRequest` has been destroyed does not cause a crash or update the
+// timeout pref.
+TEST_F(SyncErrorInfobarBannerOverlayMediatorTest,
+       BannerDismissAfterRequestDestructionDoesNotCrash) {
+  request_.reset();
+
+  [mediator_ dismissInfobarBannerForUserInteraction:NO];
+  EXPECT_EQ(profile_->GetPrefs()->GetTime(
+                prefs::kIosSyncInfobarErrorLastDismissedTimestamp),
+            base::Time());
+}
+
+// Ensures that calling `-bannerInfobarButtonWasPressed:` after the
+// `OverlayRequest` has been destroyed does not cause a crash.
+TEST_F(SyncErrorInfobarBannerOverlayMediatorTest,
+       BannerInfobarButtonWasPressedAfterRequestDestructionDoesNotCrash) {
+  request_.reset();
+
+  [mediator_ bannerInfobarButtonWasPressed:nil];
+}
+
+// Ensures that setting the consumer after the `OverlayRequest` has been
+// destroyed does not cause a crash.
+TEST_F(SyncErrorInfobarBannerOverlayMediatorTest,
+       ConfigureConsumerAfterRequestDestructionDoesNotCrash) {
+  FakeInfobarBannerConsumer* consumer =
+      [[FakeInfobarBannerConsumer alloc] init];
+  request_.reset();
+
+  mediator_.consumer = consumer;
+  EXPECT_NSEQ(consumer.titleText, nil);
+  EXPECT_NSEQ(consumer.subtitleText, nil);
+  EXPECT_NSEQ(consumer.buttonText, nil);
+}
