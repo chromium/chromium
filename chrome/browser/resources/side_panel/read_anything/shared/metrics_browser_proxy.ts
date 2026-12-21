@@ -28,6 +28,8 @@ export enum UmaName {
   SPEECH_SETTINGS_CHANGE =
       'Accessibility.ReadAnything.ReadAloud.SettingsChange',
   SETTINGS_ACTION = 'Accessibility.ReadAnything.SettingsAction',
+  SMART_SPACING_BREAK_SCORE =
+      'Accessibility.ReadAnything.SmartSpacing.BreakScore',
   SMART_SPACING_LONG_NON_PARAGRAPH_BLOCK_COUNT =
       'Accessibility.ReadAnything.SmartSpacing.LongNonParagraphBlockCount',
   SMART_SPACING_LONG_PARAGRAPH_COUNT =
@@ -93,9 +95,13 @@ export enum ReadAnythingSmartSpacingParagraphOutcome {
   SINGLE_SENTENCE = 0,
   // Has 2 to 4 sentences, which is too few to have a choice of where to break.
   TOO_FEW_SENTENCES = 1,
+  // Got at least one break.
+  SPLIT = 2,
+  // Has enough sentences, but no boundary scored high enough to break.
+  NO_STRONG_BREAK = 3,
 
   // Must be last.
-  COUNT = 2,
+  COUNT = 4,
 }
 // LINT.ThenChange(//tools/metrics/histograms/metadata/accessibility/enums.xml:ReadAnythingSmartSpacingParagraphOutcome)
 

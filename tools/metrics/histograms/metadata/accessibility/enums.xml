@@ -2510,6 +2510,8 @@ Unknown properties are collapsed to zero. -->
 <enum name="ReadAnythingSmartSpacingParagraphOutcome">
   <int value="0" label="Single sentence"/>
   <int value="1" label="Too few sentences (2 to 4)"/>
+  <int value="2" label="Split"/>
+  <int value="3" label="No strong break"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/resources/side_panel/read_anything/shared/metrics_browser_proxy.ts:ReadAnythingSmartSpacingParagraphOutcome) -->

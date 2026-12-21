@@ -482,18 +482,22 @@ suite('Logger', () => {
         assertDeepEquals([], metrics.getArgs('recordPercentage'));
       });
 
-      test('logs the percent of no-signal paragraphs', async () => {
-        // On a 1-paragraph page every boundary scores 1.
+      test('logs break scores and no-signal paragraphs', async () => {
+        // On a 1-paragraph page every boundary scores 1, so it splits evenly.
         const sentence = `Word ${longText}.`;
         container.setHTML(`<p>${Array(6).fill(sentence).join(' ')}</p>`);
         logger.logDistilledPageStructure(container);
         await waitForIdle();
 
         assertDeepEquals(
-            [[
-              'Accessibility.ReadAnything.SmartSpacing.NoSignalParagraphPercent',
-              100,
-            ]],
+            [
+              ['Accessibility.ReadAnything.SmartSpacing.BreakScore', 100],
+              [
+                'Accessibility.ReadAnything.SmartSpacing.' +
+                    'NoSignalParagraphPercent',
+                100,
+              ],
+            ],
             metrics.getArgs('recordPercentage'));
       });
 

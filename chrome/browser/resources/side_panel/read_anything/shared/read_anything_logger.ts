@@ -340,6 +340,10 @@ export class ReadAnythingLogger {
     for (const outcome of stats.longParagraphOutcomes) {
       this.metrics.recordSmartSpacingParagraphOutcome(outcome);
     }
+    for (const score of stats.breakScores) {
+      this.metrics.recordPercentage(
+          UmaName.SMART_SPACING_BREAK_SCORE, Math.round(score * 100));
+    }
     if (stats.scoredParagraphs > 0) {
       this.metrics.recordPercentage(
           UmaName.SMART_SPACING_NO_SIGNAL_PARAGRAPH_PERCENT,

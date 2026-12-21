@@ -21,7 +21,7 @@ function getSentences(count: number): string[] {
   return Array(count).fill(`Word ${getText(15)}.`);
 }
 
-const {SINGLE_SENTENCE, TOO_FEW_SENTENCES} =
+const {NO_STRONG_BREAK, SINGLE_SENTENCE, SPLIT, TOO_FEW_SENTENCES} =
     ReadAnythingSmartSpacingParagraphOutcome;
 
 // Hidden text isn't counted, so the root is added to the page to check whether
@@ -146,7 +146,7 @@ suite('SmartSpacing', () => {
         `<p>${getSentences(1).join(' ')}</p>`);
 
     assertDeepEquals(
-        [SINGLE_SENTENCE, TOO_FEW_SENTENCES, TOO_FEW_SENTENCES],
+        [SINGLE_SENTENCE, TOO_FEW_SENTENCES, TOO_FEW_SENTENCES, SPLIT],
         getSmartSpacingStats(root).longParagraphOutcomes);
   });
 
@@ -158,10 +158,9 @@ suite('SmartSpacing', () => {
         `<p>${sentences} <sup>[Note]</sup></p>` +
         `<p>${sentences} [Note]</p>`);
 
-    // Paragraphs with more than 4 sentences have no outcome yet.
-    const stats = getSmartSpacingStats(root);
-    assertEquals(2, stats.longParagraphs);
-    assertDeepEquals([TOO_FEW_SENTENCES], stats.longParagraphOutcomes);
+    assertDeepEquals(
+        [TOO_FEW_SENTENCES, SPLIT],
+        getSmartSpacingStats(root).longParagraphOutcomes);
   });
 
   suite('scoring', () => {
@@ -170,6 +169,8 @@ suite('SmartSpacing', () => {
         'Dolphins hunt small fish in large pods along the warm coast.';
     const VOLCANOES =
         'Volcanoes erupt hot lava and ash over the steep mountain slopes.';
+    const CALVES =
+        'Dolphins swim with young calves in pods near the warm coast.';
     // Short paragraphs that spread "the" across the page, so it isn't treated
     // as a topic word.
     const FILLER = '<p>The weather was nice.</p>'.repeat(3);
@@ -183,12 +184,14 @@ suite('SmartSpacing', () => {
       return `${first ?? `S${id}`} ${words.join(' ')} ${last ?? `e${id}`}.`;
     }
 
-    test('counts paragraphs where boundary scores differ', () => {
+    test('splits where the topic changes', () => {
       const root = createRoot(
           `<p>${Array(3).fill(DOLPHINS).join(' ')} ` +
           `${Array(3).fill(VOLCANOES).join(' ')}</p>${FILLER}`);
 
       const stats = getSmartSpacingStats(root);
+      assertDeepEquals([SPLIT], stats.longParagraphOutcomes);
+      assertDeepEquals([1], stats.breakScores);
       assertEquals(1, stats.scoredParagraphs);
       assertEquals(0, stats.noSignalParagraphs);
     });
@@ -235,16 +238,38 @@ suite('SmartSpacing', () => {
       assertEquals(1, stats.noSignalParagraphs);
     });
 
-    test('counts paragraphs where every boundary scores the same', () => {
+    test('leaves a paragraph on one topic unsplit', () => {
+      const root = createRoot(
+          `<p>${Array(3).fill(`${DOLPHINS} ${CALVES}`).join(' ')}</p>` +
+          FILLER);
+
+      const stats = getSmartSpacingStats(root);
+      assertDeepEquals([NO_STRONG_BREAK], stats.longParagraphOutcomes);
+      assertDeepEquals([], stats.breakScores);
+      assertEquals(0, stats.noSignalParagraphs);
+    });
+
+    test('splits evenly by size when every boundary scores the same', () => {
       // On a 1-paragraph page every word weighs 0, so every boundary scores 1,
-      // even where the topic changes.
+      // even where the topic changes, and the tie is settled toward the middle.
       const root = createRoot(
           `<p>${Array(3).fill(DOLPHINS).join(' ')} ` +
           `${Array(3).fill(VOLCANOES).join(' ')}</p>`);
 
       const stats = getSmartSpacingStats(root);
+      assertDeepEquals([SPLIT], stats.longParagraphOutcomes);
+      assertDeepEquals([1], stats.breakScores);
       assertEquals(1, stats.scoredParagraphs);
       assertEquals(1, stats.noSignalParagraphs);
+    });
+
+    test('logs a score for each break', () => {
+      // 12 sentences of 16 words need 3 breaks to fit the word limit.
+      const root = createRoot(`<p>${getSentences(12).join(' ')}</p>`);
+
+      const stats = getSmartSpacingStats(root);
+      assertDeepEquals([SPLIT], stats.longParagraphOutcomes);
+      assertDeepEquals([1, 1, 1], stats.breakScores);
     });
   });
 

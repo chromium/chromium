@@ -4156,6 +4156,27 @@ recorded in the same way, even if they fit the naming pattern. -->
   </summary>
 </histogram>
 
+<!-- LINT.IfChange(SmartSpacingBreakScore) -->
+
+<histogram name="Accessibility.ReadAnything.SmartSpacing.BreakScore"
+    units="score * 100" expires_after="2027-06-01">
+  <owner>kristislee@google.com</owner>
+  <owner>komo-eng@google.com</owner>
+  <summary>
+    Records the score of each break smart spacing would add to a long paragraph
+    in the Reading Mode panel. A higher score means the sentences on either side
+    of the break share fewer topic words, so the break is more likely to fall at
+    a change of topic. Smart spacing only breaks where the score is at least 60,
+    so lower values aren't recorded. If no topic words repeat in a paragraph,
+    e.g. on a page with only 1 paragraph, every possible break scores 100 and
+    the paragraph is split evenly by size (see NoSignalParagraphPercent).
+    Recorded once per break when the browser is idle after content is distilled
+    and updated in the panel, if the panel is shown.
+  </summary>
+</histogram>
+
+<!-- LINT.ThenChange() -->
+
 <!-- LINT.IfChange(SmartSpacingLongParagraphOutcome) -->
 
 <histogram name="Accessibility.ReadAnything.SmartSpacing.LongParagraphOutcome"
@@ -4163,15 +4184,14 @@ recorded in the same way, even if they fit the naming pattern. -->
   <owner>kristislee@google.com</owner>
   <owner>komo-eng@google.com</owner>
   <summary>
-    Records whether each long paragraph on a page in the Reading Mode panel has
-    enough sentences for smart spacing to split it. Smart spacing will split
-    long paragraphs into smaller chunks between sentences. The proposed
-    heuristic keeps at least 2 sentences in each chunk, so it can't split a
-    single long sentence and needs more than 4 sentences to have a choice of
-    where to break. A long paragraph has more than 60 words. Recorded once per
-    long paragraph when the browser is idle after content is distilled and
-    updated in the panel, if the panel is shown. Long paragraphs with more than
-    4 sentences aren't recorded yet.
+    Records what smart spacing would do with each long paragraph on a page in
+    the Reading Mode panel. Smart spacing will split long paragraphs into
+    smaller chunks between sentences. The proposed heuristic keeps at least 2
+    sentences in each chunk, so it can't split a single long sentence and needs
+    more than 4 sentences to have a choice of where to break. A long paragraph
+    has more than 60 words. Recorded once per long paragraph when the browser is
+    idle after content is distilled and updated in the panel, if the panel is
+    shown.
   </summary>
 </histogram>
 
