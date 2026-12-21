@@ -534,6 +534,14 @@ function safeScrollLeft(element: Element): number {
   return scrollLeftGetter ? scrollLeftGetter.call(element) : element.scrollLeft;
 }
 
+interface SelectionOffsetTracker {
+  range: Range;
+  startOffset?: number;
+  startNode?: PageContentNode;
+  endOffset?: number;
+  endNode?: PageContentNode;
+}
+
 // Cache that stores computed style for the latest walked element to avoid
 // repeated computations during the extraction.
 interface StyleCache {
@@ -558,6 +566,9 @@ interface StyleCache {
 
   // Cached scrollable document bounds in viewport coordinates for the document.
   docReachableBounds?: Rect;
+
+  // Tracks collapsed-text offsets for the document's active selection, if any.
+  selectionOffsets?: SelectionOffsetTracker;
 }
 
 // Tags that we fundamentally do not support or that contain non-content data.
@@ -2421,13 +2432,29 @@ function getFocusedNodeId(document: Document): number|undefined {
   return undefined;
 }
 
+// Returns the final selection offset after the DOM walk completes.
+function finalizeSelectionOffset(
+    collapsedOffset: number|undefined, node: PageContentNode|undefined,
+    rawOffset: number): number {
+  // Endpoint was an element (not a text node), collapsed to empty, or skipped.
+  if (collapsedOffset === undefined) {
+    return rawOffset;
+  }
+  // `trimTrailingSpace` may have trimmed a trailing space after recording.
+  const len = node?.contentAttributes.textInfo?.textContent.length;
+  return len === undefined ? collapsedOffset : Math.min(collapsedOffset, len);
+}
+
 /**
  * Extracts the frame interaction info (selection).
  *
  * @param document The document to extract data from.
+ * @param selectionOffsets Collapsed offsets recorded during the DOM walk, if
+ *     an active selection endpoint fell inside an emitted text node.
  * @return The populated PageContentFrameInteractionInfo.
  */
-function extractFrameInteractionInfo(document: Document):
+function extractFrameInteractionInfo(
+    document: Document, selectionOffsets?: SelectionOffsetTracker):
     PageContentFrameInteractionInfo {
   const frameInteractionInfo: PageContentFrameInteractionInfo = {};
 
@@ -2446,10 +2473,13 @@ function extractFrameInteractionInfo(document: Document):
     if (endNodeId !== null && startNodeId !== null) {
       frameInteractionInfo.selection = {
         startDomNodeId: startNodeId,
-        // TODO(crbug.com/597037091): Map selection offsets to collapsed text.
-        startOffset: range.startOffset,
+        startOffset: finalizeSelectionOffset(
+            selectionOffsets?.startOffset, selectionOffsets?.startNode,
+            range.startOffset),
         endDomNodeId: endNodeId,
-        endOffset: range.endOffset,
+        endOffset: finalizeSelectionOffset(
+            selectionOffsets?.endOffset, selectionOffsets?.endNode,
+            range.endOffset),
         selectedText: selection.toString(),
       };
     }
@@ -2665,8 +2695,8 @@ function extractContainsPaidContent(
  * @return The populated PageContentFrameData.
  */
 function extractFrameData(
-    document: Document,
-    paidContentContext: PaidContentExtractionContext): PageContentFrameData {
+    document: Document, paidContentContext: PaidContentExtractionContext,
+    selectionOffsets?: SelectionOffsetTracker): PageContentFrameData {
   const frameData: PageContentFrameData = {
     frameInteractionInfo: {},
     metaData: [],
@@ -2676,7 +2706,8 @@ function extractFrameData(
 
   frameData.containsPaidContent = paidContentContext.containsPaidContent;
 
-  frameData.frameInteractionInfo = extractFrameInteractionInfo(document);
+  frameData.frameInteractionInfo =
+      extractFrameInteractionInfo(document, selectionOffsets);
   frameData.mediaData = extractMediaData(document);
   frameData.isFocusedDocument = isDeepestFocusedDocument(document);
 
@@ -2921,6 +2952,9 @@ function commitPendingSpace(
   const node = buildTextNode(
       pending.domNode, contentAttributes, pending.actionableMode,
       pending.normalClip, styleCache);
+  recordSelectionOffsets(
+      styleCache?.selectionOffsets, pending.domNode, pending.style,
+      /*stripLeadingSpace=*/ false, node);
   const children = pending.parentApcNode.childrenNodes;
   if (pending.insertIndex < children.length) {
     children.splice(pending.insertIndex, 0, node);
@@ -2971,9 +3005,54 @@ function collapseInlineText(
 }
 
 /**
+ * Maps a DOM UTF-16 offset in `raw` to its offset in the collapsed text
+ * emitted by `collapseInlineText` (runs only for active selection endpoints).
+ */
+function mapDomOffsetToCollapsed(
+    raw: string, rawOffset: number, whiteSpace: string,
+    stripLeadingSpace: boolean): number {
+  const clamped = Math.max(0, Math.min(rawOffset, raw.length));
+  const collapsed =
+      collapseInlineText(raw.slice(0, clamped), whiteSpace, stripLeadingSpace);
+  let offset = collapsed.length;
+  // In `pre-line`, `collapseInlineText` removes spaces right before a newline;
+  // drop the trailing space counted on the isolated prefix (e.g. "a \nb").
+  if (whiteSpace === ATTR_WHITESPACE_PRE_LINE && collapsed.endsWith(' ') &&
+      /^[ \t\r\f]*\n/.test(raw.slice(clamped))) {
+    --offset;
+  }
+  return offset;
+}
+
+function recordSelectionOffsets(
+    tracker: SelectionOffsetTracker|undefined, domNode: Node,
+    style: CSSStyleDeclaration, stripLeadingSpace: boolean,
+    node: PageContentNode, raw?: string): void {
+  if (!tracker) {
+    return;
+  }
+  const isStart = domNode === tracker.range.startContainer;
+  const isEnd = domNode === tracker.range.endContainer;
+  if (!isStart && !isEnd) {
+    return;
+  }
+  const text = raw ?? (domNode.textContent ?? '');
+  const whiteSpace = style.whiteSpace;
+  if (isStart) {
+    tracker.startOffset = mapDomOffsetToCollapsed(
+        text, tracker.range.startOffset, whiteSpace, stripLeadingSpace);
+    tracker.startNode = node;
+  }
+  if (isEnd) {
+    tracker.endOffset = mapDomOffsetToCollapsed(
+        text, tracker.range.endOffset, whiteSpace, stripLeadingSpace);
+    tracker.endNode = node;
+  }
+}
+
+/**
  * Creates a new `InlineWhitespaceState` and pushes it onto `stack`.
  */
-
 function pushWhitespaceState(
     stack: InlineWhitespaceState[], container: Node): InlineWhitespaceState {
   const child = createWhitespaceState(container);
@@ -3130,6 +3209,12 @@ function createTextContentNode(
       domNode, contentAttributes, actionableMode, parentContext.normalClip,
       styleCache);
   parentApcNode.childrenNodes.push(node);
+
+  // Record selection offsets before updating `whitespaceState`, since they
+  // depend on `stripLeadingSpace` before this node.
+  recordSelectionOffsets(
+      styleCache?.selectionOffsets, domNode, style,
+      whitespaceState.stripLeadingSpace, node, raw);
 
   // New content arrived, so any prior trailing space stays. Only remember this
   // node if a later boundary could trim its trailing space.
@@ -6004,6 +6089,14 @@ function extractAnnotatedPageContentInternal(
 
   // Collect interactive nodes (focused element, selection start/end).
   const interactiveNodeIds = getInteractiveNodeIds(document);
+  // Track the active selection during the walk so we can convert raw DOM
+  // offsets to collapsed text offsets in one pass.
+  const activeSelection =
+      activePreserveRenderedWhitespace ? document.getSelection() : null;
+  if (activeSelection && activeSelection.rangeCount > 0 &&
+      !activeSelection.isCollapsed) {
+    styleCache.selectionOffsets = {range: activeSelection.getRangeAt(0)};
+  }
 
   setPhase(ApcCrashPhase.TREE_WALK);
   walkTreeAndPopulate(
@@ -6021,7 +6114,8 @@ function extractAnnotatedPageContentInternal(
   }
 
   setPhase(ApcCrashPhase.FRAME_DATA);
-  const frameData = extractFrameData(document, paidContentContext);
+  const frameData = extractFrameData(
+      document, paidContentContext, styleCache.selectionOffsets);
 
   return {
     rootNode,

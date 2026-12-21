@@ -5242,6 +5242,119 @@ TEST_F(PageContextWrapperTest,
   ExpectPreservesWhitespace(root.children_nodes(2), false, "pre");
 }
 
+// Tests that active selection offsets map into collapsed text_content offsets
+// when leading/internal whitespace is collapsed.
+TEST_F(PageContextWrapperTest,
+       PopulatePageContext_RichExtraction_SelectionOffsetsCollapsed) {
+  auto page_structure = HtmlPage(
+      "Selection", RawHtml("<p id='p' tabindex='0'>\n  Hello   world  </p>"));
+  std::string main_html = page_helper_->Build(page_structure);
+  web::test::LoadHtml(base::SysUTF8ToNSString(main_html),
+                      test_server_.GetURL(kMainPagePath), web_state());
+
+  CallJavascript("const p = document.getElementById('p');"
+                 "p.focus();"
+                 "const range = document.createRange();"
+                 "range.setStart(p.firstChild, 11);"
+                 "range.setEnd(p.firstChild, 16);"
+                 "const sel = window.getSelection();"
+                 "sel.removeAllRanges();"
+                 "sel.addRange(range);");
+
+  PageContextWrapperConfig config =
+      PageContextWrapperConfigBuilder().SetUseRichExtraction(true).Build();
+  PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
+      web_state(), config, ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetAnnotatedPageContent = YES;
+      });
+
+  ASSERT_TRUE(response.has_value());
+  std::unique_ptr<optimization_guide::proto::PageContext> page_context =
+      std::move(response.value());
+  ASSERT_TRUE(page_context);
+  ASSERT_TRUE(page_context->has_annotated_page_content());
+
+  const auto& apc = page_context->annotated_page_content();
+  ASSERT_EQ(apc.root_node().children_nodes_size(), 1);
+  ASSERT_NO_FATAL_FAILURE(ExpectTextChildren(apc.root_node().children_nodes(0),
+                                             {"Hello world"}, "collapsed"));
+
+  const auto& frame_info = apc.main_frame_data().frame_interaction_info();
+  ASSERT_TRUE(frame_info.has_selection());
+  EXPECT_EQ(frame_info.selection().selected_text(), "world");
+  EXPECT_EQ(frame_info.selection().start_offset(), 6);
+  EXPECT_EQ(frame_info.selection().end_offset(), 11);
+}
+
+// Tests that selection offsets clamp after trailing-space trimming, map into
+// deferred inter-element spaces, and drop spaces before `\n` in
+// `white-space: pre-line`.
+TEST_F(PageContextWrapperTest,
+       PopulatePageContext_RichExtraction_SelectionOffsetsEdgeCases) {
+  auto page_structure = HtmlPage(
+      "SelectionEdges",
+      RawHtml("<p id='trim'>\n  Hello   world  </p>"
+              "<p id='pending'><span>Hello</span>   <span>world</span></p>"
+              "<p id='preline' style='white-space: pre-line'>a  \nb</p>"));
+  std::string main_html = page_helper_->Build(page_structure);
+  web::test::LoadHtml(base::SysUTF8ToNSString(main_html),
+                      test_server_.GetURL(kMainPagePath), web_state());
+
+  struct Case {
+    const char* name;
+    const char* js;
+    int expected_start;
+    int expected_end;
+  };
+  static constexpr Case kCases[] = {
+      {"trailing-space-clamp",
+       "(() => {"
+       "const n = document.getElementById('trim').firstChild;"
+       "const r = document.createRange();"
+       "r.setStart(n, 11); r.setEnd(n, 18);"
+       "const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);"
+       "})();",
+       6, 11},
+      {"commit-pending-space",
+       "(() => {"
+       "const n = document.getElementById('pending').childNodes[1];"
+       "const r = document.createRange();"
+       "r.setStart(n, 0); r.setEnd(n, 3);"
+       "const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);"
+       "})();",
+       0, 1},
+      {"pre-line-lookahead",
+       "(() => {"
+       "const n = document.getElementById('preline').firstChild;"
+       "const r = document.createRange();"
+       "r.setStart(n, 0); r.setEnd(n, 2);"
+       "const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);"
+       "})();",
+       0, 1},
+  };
+
+  PageContextWrapperConfig config =
+      PageContextWrapperConfigBuilder().SetUseRichExtraction(true).Build();
+  for (const Case& test_case : kCases) {
+    SCOPED_TRACE(test_case.name);
+    CallJavascript(test_case.js);
+    PageContextWrapperCallbackResponse response =
+        RunPageContextWrapperWithConfig(
+            web_state(), config, ^(PageContextWrapper* wrapper) {
+              wrapper.shouldGetAnnotatedPageContent = YES;
+            });
+    ASSERT_TRUE(response.has_value());
+    ASSERT_TRUE(response.value());
+    const auto& frame_info = response.value()
+                                 ->annotated_page_content()
+                                 .main_frame_data()
+                                 .frame_interaction_info();
+    ASSERT_TRUE(frame_info.has_selection());
+    EXPECT_EQ(frame_info.selection().start_offset(), test_case.expected_start);
+    EXPECT_EQ(frame_info.selection().end_offset(), test_case.expected_end);
+  }
+}
+
 // Tests that the wrapper correctly extracts Viewport Geometry.
 TEST_F(PageContextWrapperTest, PopulatePageContext_ViewportGeometry) {
   // Set a page that will have a viewport with a surface bigger than 0.
