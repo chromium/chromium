@@ -40,14 +40,14 @@ static void InitFromGURL(JNIEnv* env, const GURL& gurl, JavaRef<JGURL> target) {
 }  // namespace
 
 // static
-GURL GURLAndroid::ToNativeGURL(JNIEnv* env, JavaRef<jobject> j_gurl) {
+GURL GURLAndroid::ToNativeGURL(JNIEnv* env, JavaRef<JGURL> j_gurl) {
   if (!j_gurl) {
     return GURL();
   }
   GURL ret;
   Parsed parsed;
-  j_gurl.As<JGURL>()->toNativeGURL(env, reinterpret_cast<int64_t>(&ret),
-                                   reinterpret_cast<int64_t>(&parsed));
+  j_gurl->toNativeGURL(env, reinterpret_cast<int64_t>(&ret),
+                       reinterpret_cast<int64_t>(&parsed));
   return ret;
 }
 

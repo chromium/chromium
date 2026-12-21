@@ -18,7 +18,7 @@ namespace android {
 // static
 static bool JNI_UrlUtil_IsOriginAllowedToUseWebPaymentApis(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_url) {
+    jni_zero::JavaRef<JGURL> j_url) {
   GURL url = url::GURLAndroid::ToNativeGURL(env, j_url);
   return UrlUtil::IsOriginAllowedToUseWebPaymentApis(url);
 }
@@ -26,15 +26,14 @@ static bool JNI_UrlUtil_IsOriginAllowedToUseWebPaymentApis(
 // static
 static bool JNI_UrlUtil_IsValidUrlBasedPaymentMethodIdentifier(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_url) {
+    jni_zero::JavaRef<JGURL> j_url) {
   GURL url = url::GURLAndroid::ToNativeGURL(env, j_url);
   return UrlUtil::IsValidUrlBasedPaymentMethodIdentifier(url);
 }
 
 // static
-static bool JNI_UrlUtil_IsLocalDevelopmentUrl(
-    JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_url) {
+static bool JNI_UrlUtil_IsLocalDevelopmentUrl(JNIEnv* env,
+                                              jni_zero::JavaRef<JGURL> j_url) {
   GURL url = url::GURLAndroid::ToNativeGURL(env, j_url);
   return UrlUtil::IsLocalDevelopmentUrl(url);
 }

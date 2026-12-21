@@ -74,14 +74,14 @@ class TabGroupSyncServiceAndroid : public base::SupportsUserData::Data,
               JavaRef<JLocalTabGroupId> j_group_id,
               int32_t j_tab_id,
               JavaRef<jstring> j_title,
-              JavaRef<jobject> j_url,
+              JavaRef<JGURL> j_url,
               int32_t j_position);
 
   void UpdateTab(JNIEnv* env,
                  JavaRef<JLocalTabGroupId> j_group_id,
                  int32_t j_tab_id,
                  JavaRef<jstring> j_title,
-                 JavaRef<jobject> j_url);
+                 JavaRef<JGURL> j_url);
 
   void RemoveTab(JNIEnv* env,
                  JavaRef<JLocalTabGroupId> j_group_id,

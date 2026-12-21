@@ -12,6 +12,7 @@
 #include "components/commerce/core/shopping_service.h"
 #include "components/commerce/core/subscriptions/subscriptions_observer.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "url/url_jni_headers/GURL_shared_jni.h"
 
 class GURL;
 
@@ -32,27 +33,27 @@ class ShoppingServiceAndroid : public base::SupportsUserData::Data,
   ShoppingService* GetShoppingService();
 
   void GetProductInfoForUrl(JNIEnv* env,
-                            jni_zero::JavaRef<jobject> j_gurl,
+                            jni_zero::JavaRef<JGURL> j_gurl,
                             jni_zero::JavaRef<jobject> j_callback);
 
   jni_zero::ScopedJavaLocalRef<jobject> GetAvailableProductInfoForUrl(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> j_gurl);
+      jni_zero::JavaRef<JGURL> j_gurl);
 
   void GetMerchantInfoForUrl(JNIEnv* env,
-                             jni_zero::JavaRef<jobject> j_gurl,
+                             jni_zero::JavaRef<JGURL> j_gurl,
                              jni_zero::JavaRef<jobject> j_callback);
 
   void GetPriceInsightsInfoForUrl(JNIEnv* env,
-                                  jni_zero::JavaRef<jobject> j_gurl,
+                                  jni_zero::JavaRef<JGURL> j_gurl,
                                   jni_zero::JavaRef<jobject> j_callback);
 
   void GetDiscountInfoForUrl(JNIEnv* env,
-                             jni_zero::JavaRef<jobject> j_gurl,
+                             jni_zero::JavaRef<JGURL> j_gurl,
                              jni_zero::JavaRef<jobject> j_callback);
 
   void GetAvailableDiscountInfoForUrl(JNIEnv* env,
-                                      jni_zero::JavaRef<jobject> j_gurl,
+                                      jni_zero::JavaRef<JGURL> j_gurl,
                                       jni_zero::JavaRef<jobject> j_callback);
 
   void FetchPriceEmailPref();

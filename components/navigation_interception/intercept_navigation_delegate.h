@@ -17,6 +17,7 @@
 #include "services/network/public/mojom/url_loader_factory.mojom-forward.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/page_transition_types.h"
+#include "url/url_jni_headers/GURL_shared_jni.h"
 
 namespace content {
 class NavigationHandle;
@@ -111,8 +112,7 @@ class InterceptNavigationDelegate : public base::SupportsUserData::Data {
   // xrh, fetch, etc.)
   void OnResourceRequestWithGesture();
 
-  void OnSubframeAsyncActionTaken(JNIEnv* env,
-                                  jni_zero::JavaRef<jobject> j_gurl);
+  void OnSubframeAsyncActionTaken(JNIEnv* env, jni_zero::JavaRef<JGURL> j_gurl);
 
  protected:
   // For testing.

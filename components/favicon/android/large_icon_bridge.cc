@@ -77,7 +77,7 @@ void LargeIconBridge::Destroy(JNIEnv* env) {
 bool LargeIconBridge::GetLargeIconForURL(
     JNIEnv* env,
     JavaRef<JBrowserContextHandle> j_browser_context,
-    JavaRef<jobject> j_page_url,
+    JavaRef<JGURL> j_page_url,
     int32_t min_source_size_px,
     int32_t desired_source_size_px,
     JavaRef<jobject> j_callback) {
@@ -109,7 +109,7 @@ void LargeIconBridge::
     GetLargeIconOrFallbackStyleFromGoogleServerSkippingLocalCache(
         JNIEnv* env,
         JavaRef<JBrowserContextHandle> j_browser_context,
-        JavaRef<jobject> j_page_url,
+        JavaRef<JGURL> j_page_url,
         bool should_trim_page_url_path,
         int32_t j_network_annotation_hash_code,
         JavaRef<jobject> j_callback) {
@@ -140,7 +140,7 @@ void LargeIconBridge::
 void LargeIconBridge::TouchIconFromGoogleServer(
     JNIEnv* env,
     JavaRef<JBrowserContextHandle> j_browser_context,
-    JavaRef<jobject> j_icon_url) {
+    JavaRef<JGURL> j_icon_url) {
   content::BrowserContext* browser_context =
       content::BrowserContextFromJavaHandle(j_browser_context);
   if (!browser_context) {

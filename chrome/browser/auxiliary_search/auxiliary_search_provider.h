@@ -20,6 +20,7 @@
 #include "base/memory/weak_ptr.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "url/url_jni_headers/GURL_shared_jni.h"
 
 namespace visited_url_ranking {
 class VisitedURLRankingService;
@@ -59,7 +60,7 @@ class AuxiliarySearchProvider : public KeyedService {
 
   // Fetches CCTs after the given begin time from the history database.
   void GetCustomTabs(JNIEnv* env,
-                     jni_zero::JavaRef<jobject> j_url,
+                     jni_zero::JavaRef<JGURL> j_url,
                      int64_t j_begin_time,
                      jni_zero::JavaRef<jobject> j_callback_obj) const;
 

@@ -121,7 +121,7 @@ static void JNI_TabGroupSyncConversionsBridge_AddTab(JNIEnv* env,
                                                      int64_t j_group_ptr,
                                                      int32_t j_tab_id,
                                                      JavaRef<jstring> j_title,
-                                                     JavaRef<jobject> j_url) {
+                                                     JavaRef<JGURL> j_url) {
   SavedTabGroup* group = reinterpret_cast<SavedTabGroup*>(j_group_ptr);
 
   // Add a tab to the given SavedTabGroup.

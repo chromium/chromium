@@ -192,7 +192,7 @@ void AuxiliarySearchProvider::GetNonSensitiveHistoryData(
 
 void AuxiliarySearchProvider::GetCustomTabs(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_url,
+    jni_zero::JavaRef<JGURL> j_url,
     int64_t j_begin_time,
     jni_zero::JavaRef<jobject> j_callback_obj) const {
   CHECK(ranking_service_ != nullptr);
@@ -271,7 +271,7 @@ static void JNI_AuxiliarySearchBridge_GetNonSensitiveHistoryData(
 static void JNI_AuxiliarySearchBridge_GetCustomTabs(
     JNIEnv* env,
     Profile* profile,
-    jni_zero::JavaRef<jobject> j_url,
+    jni_zero::JavaRef<JGURL> j_url,
     int64_t j_begin_time,
     jni_zero::JavaRef<jobject> j_callback_obj) {
   CHECK(profile);

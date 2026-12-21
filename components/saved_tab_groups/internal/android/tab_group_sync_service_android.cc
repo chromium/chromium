@@ -224,7 +224,7 @@ void TabGroupSyncServiceAndroid::AddTab(JNIEnv* env,
                                         JavaRef<JLocalTabGroupId> j_group_id,
                                         int32_t j_tab_id,
                                         JavaRef<jstring> j_title,
-                                        JavaRef<jobject> j_url,
+                                        JavaRef<JGURL> j_url,
                                         int32_t j_position) {
   auto group_id =
       TabGroupSyncConversionsBridge::FromJavaTabGroupId(env, j_group_id);
@@ -240,7 +240,7 @@ void TabGroupSyncServiceAndroid::UpdateTab(JNIEnv* env,
                                            JavaRef<JLocalTabGroupId> j_group_id,
                                            int32_t j_tab_id,
                                            JavaRef<jstring> j_title,
-                                           JavaRef<jobject> j_url) {
+                                           JavaRef<JGURL> j_url) {
   auto group_id =
       TabGroupSyncConversionsBridge::FromJavaTabGroupId(env, j_group_id);
   auto tab_id = FromJavaTabId(j_tab_id);

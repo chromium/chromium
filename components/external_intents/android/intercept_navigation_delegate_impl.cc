@@ -40,7 +40,7 @@ static void JNI_InterceptNavigationDelegateImpl_ClearWebContentsAssociation(
 static void JNI_InterceptNavigationDelegateImpl_OnSubframeAsyncActionTaken(
     JNIEnv* env,
     jni_zero::JavaRef<JWebContents> jweb_contents,
-    jni_zero::JavaRef<jobject> j_gurl) {
+    jni_zero::JavaRef<JGURL> j_gurl) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
   navigation_interception::InterceptNavigationDelegate* delegate =

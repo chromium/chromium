@@ -85,7 +85,7 @@ static void JNI_WebsiteParentApproval_OnCompletion(JNIEnv* env,
 // Returns it via the provided callback.
 static void JNI_WebsiteParentApproval_FetchFavicon(
     JNIEnv* env,
-    JavaRef<jobject> j_url,
+    JavaRef<JGURL> j_url,
     int32_t min_source_size_in_pixel,
     int32_t desired_size_in_pixel,
     Profile* profile,

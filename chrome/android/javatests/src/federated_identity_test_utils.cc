@@ -17,7 +17,7 @@ namespace federated_identity {
 
 static void JNI_FederatedIdentityTestUtils_EmbargoFedCmForRelyingParty(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_url) {
+    jni_zero::JavaRef<JGURL> j_url) {
   url::Origin origin =
       url::Origin::Create(url::GURLAndroid::ToNativeGURL(env, j_url));
   Profile* profile = ProfileManager::GetLastUsedProfile();

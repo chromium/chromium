@@ -17,7 +17,7 @@ using jni_zero::JavaRef;
 
 static void JNI_SiteIsolator_StartIsolatingSite(JNIEnv* env,
                                                 Profile* profile,
-                                                JavaRef<jobject> j_gurl) {
+                                                JavaRef<JGURL> j_gurl) {
   GURL gurl = url::GURLAndroid::ToNativeGURL(env, j_gurl);
 
   content::SiteInstance::StartIsolatingSite(

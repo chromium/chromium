@@ -11,6 +11,7 @@
 
 #include "components/payments/content/utility/payment_manifest_parser.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "url/url_jni_headers/GURL_shared_jni.h"
 
 namespace payments {
 
@@ -29,7 +30,7 @@ class PaymentManifestParserAndroid {
 
   jni_zero::ScopedJavaLocalRef<jobject> ParsePaymentMethodManifest(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> jmanifest_url,
+      jni_zero::JavaRef<JGURL> jmanifest_url,
       jni_zero::JavaRef<jstring> jcontent);
 
   jni_zero::ScopedJavaLocalRef<jobjectArray> ParseWebAppManifest(

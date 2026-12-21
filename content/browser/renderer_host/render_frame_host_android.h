@@ -15,6 +15,7 @@
 #include "base/unguessable_token.h"
 #include "content/public/android/content_public_browser_jni/RenderFrameHost_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "url/url_jni_headers/Origin_shared_jni.h"
 
 class GURL;
 
@@ -78,25 +79,25 @@ class RenderFrameHostAndroid : public base::SupportsUserData::Data {
   void PerformGetAssertionWebAuthSecurityChecks(
       JNIEnv* env,
       jni_zero::JavaRef<jstring>,
-      jni_zero::JavaRef<jobject>,
+      jni_zero::JavaRef<JOrigin>,
       bool is_payment_credential_get_assertion,
-      jni_zero::JavaRef<jobject> remote_desktop_client_override_origin,
+      jni_zero::JavaRef<JOrigin> remote_desktop_client_override_origin,
       jni_zero::JavaRef<jstring> app_id,
       jni_zero::JavaRef<jobject> callback) const;
 
   void PerformMakeCredentialWebAuthSecurityChecks(
       JNIEnv* env,
       jni_zero::JavaRef<jstring>,
-      jni_zero::JavaRef<jobject>,
+      jni_zero::JavaRef<JOrigin>,
       bool is_payment_credential_creation,
-      jni_zero::JavaRef<jobject> remote_desktop_client_override_origin,
+      jni_zero::JavaRef<JOrigin> remote_desktop_client_override_origin,
       jni_zero::JavaRef<jstring> app_id,
       jni_zero::JavaRef<jobject> callback) const;
 
   void PerformReportWebAuthSecurityChecks(
       JNIEnv* env,
       jni_zero::JavaRef<jstring>,
-      jni_zero::JavaRef<jobject>,
+      jni_zero::JavaRef<JOrigin>,
       jni_zero::JavaRef<jobject> callback) const;
 
   int32_t GetLifecycleState(JNIEnv* env) const;

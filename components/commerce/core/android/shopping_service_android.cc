@@ -97,7 +97,7 @@ ShoppingService* ShoppingServiceAndroid::GetShoppingService() {
 }
 
 void ShoppingServiceAndroid::GetProductInfoForUrl(JNIEnv* env,
-                                                  JavaRef<jobject> j_gurl,
+                                                  JavaRef<JGURL> j_gurl,
                                                   JavaRef<jobject> j_callback) {
   CHECK(shopping_service_);
 
@@ -111,7 +111,7 @@ void ShoppingServiceAndroid::GetProductInfoForUrl(JNIEnv* env,
 
 ScopedJavaLocalRef<jobject>
 ShoppingServiceAndroid::GetAvailableProductInfoForUrl(JNIEnv* env,
-                                                      JavaRef<jobject> j_gurl) {
+                                                      JavaRef<JGURL> j_gurl) {
   CHECK(shopping_service_);
 
   GURL url = url::GURLAndroid::ToNativeGURL(env, j_gurl);
@@ -162,7 +162,7 @@ void ShoppingServiceAndroid::HandleProductInfoCallback(
 
 void ShoppingServiceAndroid::GetMerchantInfoForUrl(
     JNIEnv* env,
-    JavaRef<jobject> j_gurl,
+    JavaRef<JGURL> j_gurl,
     JavaRef<jobject> j_callback) {
   CHECK(shopping_service_);
 
@@ -195,7 +195,7 @@ void ShoppingServiceAndroid::HandleMerchantInfoCallback(
 
 void ShoppingServiceAndroid::GetPriceInsightsInfoForUrl(
     JNIEnv* env,
-    JavaRef<jobject> j_gurl,
+    JavaRef<JGURL> j_gurl,
     JavaRef<jobject> j_callback) {
   CHECK(shopping_service_);
 
@@ -245,7 +245,7 @@ void ShoppingServiceAndroid::HandlePriceInsightsInfoCallback(
 
 void ShoppingServiceAndroid::GetDiscountInfoForUrl(
     JNIEnv* env,
-    JavaRef<jobject> j_gurl,
+    JavaRef<JGURL> j_gurl,
     JavaRef<jobject> j_callback) {
   CHECK(shopping_service_);
 
@@ -271,7 +271,7 @@ void ShoppingServiceAndroid::HandleDiscountInfoCallback(
 
 void ShoppingServiceAndroid::GetAvailableDiscountInfoForUrl(
     JNIEnv* env,
-    JavaRef<jobject> j_gurl,
+    JavaRef<JGURL> j_gurl,
     JavaRef<jobject> j_callback) {
   CHECK(shopping_service_);
 

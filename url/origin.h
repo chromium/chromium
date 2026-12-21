@@ -348,7 +348,7 @@ class CRUBIT_UNSAFE_BITWISE_RELOCATABLE COMPONENT_EXPORT(URL) Origin {
     !BUILDFLAG(CRONET_BUILD)
   jni_zero::ScopedJavaLocalRef<JOrigin> ToJavaObject(JNIEnv* env) const;
   static Origin FromJavaObject(JNIEnv* env,
-                               jni_zero::JavaRef<jobject> java_origin);
+                               jni_zero::JavaRef<JOrigin> java_origin);
 #endif
 
   void WriteIntoTrace(perfetto::TracedValue context) const;

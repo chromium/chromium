@@ -25,7 +25,7 @@ static bool JNI_IntentHandler_IsCorsSafelistedHeader(
 }
 
 static bool JNI_ExternalIntentUrlChecker_ValidateUrl(JNIEnv* env,
-                                                     JavaRef<jobject> url) {
+                                                     JavaRef<JGURL> url) {
   return startup::ValidateLaunchUrlWebUnsafe(
       url::GURLAndroid::ToNativeGURL(env, url));
 }

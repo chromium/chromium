@@ -29,14 +29,14 @@ ukm::SourceId GetSourceId(jni_zero::JavaRef<JWebContents> j_web_contents) {
 // name.
 static bool JNI_LinkToTextBridge_ShouldOfferLinkToText(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_url) {
+    jni_zero::JavaRef<JGURL> j_url) {
   GURL url = url::GURLAndroid::ToNativeGURL(env, j_url);
   return shared_highlighting::ShouldOfferLinkToText(url);
 }
 
 static bool JNI_LinkToTextBridge_SupportsLinkGenerationInIframe(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_url) {
+    jni_zero::JavaRef<JGURL> j_url) {
   GURL url = url::GURLAndroid::ToNativeGURL(env, j_url);
   return shared_highlighting::SupportsLinkGenerationInIframe(url);
 }

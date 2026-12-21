@@ -25,7 +25,7 @@ static void JNI_OriginJavaTestHelper_TestOriginEquivalence(JNIEnv* env) {
       Origin::Create(GURL("http://a.com:8000")).DeriveNewOpaqueOrigin(),
   };
   for (const Origin& origin : cases) {
-    jni_zero::ScopedJavaLocalRef<jobject> j_origin = origin.ToJavaObject(env);
+    jni_zero::ScopedJavaLocalRef<JOrigin> j_origin = origin.ToJavaObject(env);
     Origin sameOrigin = Origin::FromJavaObject(env, j_origin);
     if (origin != sameOrigin) {
       std::stringstream ss;

@@ -749,7 +749,7 @@ void WebContentsAndroid::SetStylusHandwritingEnabled(JNIEnv* env,
 }
 
 int WebContentsAndroid::DownloadImage(JNIEnv* env,
-                                      JavaRef<jobject> jurl,
+                                      JavaRef<JGURL> jurl,
                                       bool is_fav_icon,
                                       int32_t max_bitmap_size,
                                       bool bypass_cache,

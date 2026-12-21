@@ -15,6 +15,7 @@
 #include "components/search_engines/template_url_service_observer.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
+#include "url/url_jni_headers/GURL_shared_jni.h"
 
 // Android wrapper of the TemplateUrlService which provides access from the Java
 // layer. Note that on Android, there's only a single profile, and therefore
@@ -43,14 +44,14 @@ class TemplateUrlServiceAndroid : public TemplateURLServiceObserver {
   bool IsDefaultSearchEngineGoogle(JNIEnv* env);
   bool IsSearchResultsPageFromDefaultSearchProvider(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> jurl);
+      jni_zero::JavaRef<JGURL> jurl);
   jni_zero::ScopedJavaLocalRef<jstring> GetUrlForSearchQuery(
       JNIEnv* env,
       jni_zero::JavaRef<jstring> jquery,
       jni_zero::JavaRef<JArray<jstring>> jsearch_params);
   jni_zero::ScopedJavaLocalRef<jstring> GetSearchQueryForUrl(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> jurl);
+      jni_zero::JavaRef<JGURL> jurl);
   jni_zero::ScopedJavaLocalRef<jobject> GetUrlForVoiceSearchQuery(
       JNIEnv* env,
       jni_zero::JavaRef<jstring> jquery);

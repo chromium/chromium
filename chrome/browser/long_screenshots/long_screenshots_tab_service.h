@@ -21,6 +21,7 @@
 #include "content/public/browser/frame_tree_node_id.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/re2/src/re2/re2.h"
+#include "url/url_jni_headers/GURL_shared_jni.h"
 
 namespace content {
 class WebContents;
@@ -92,7 +93,7 @@ class LongScreenshotsTabService : public paint_preview::PaintPreviewBaseService,
   // JNI wrapped versions of the above methods
   void CaptureTabAndroid(JNIEnv* env,
                          int32_t j_tab_id,
-                         jni_zero::JavaRef<jobject> j_gurl,
+                         jni_zero::JavaRef<JGURL> j_gurl,
                          jni_zero::JavaRef<JWebContents> j_web_contents,
                          int32_t clip_x,
                          int32_t clip_y,

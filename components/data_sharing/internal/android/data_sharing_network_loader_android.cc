@@ -42,7 +42,7 @@ DataSharingNetworkLoaderAndroid::~DataSharingNetworkLoaderAndroid() {
 
 void DataSharingNetworkLoaderAndroid::LoadUrl(
     JNIEnv* env,
-    JavaRef<jobject> j_url,
+    JavaRef<JGURL> j_url,
     JavaRef<jbyteArray> j_post_data,
     int32_t j_data_sharing_request_type,
     JavaRef<jobject> j_callback) {

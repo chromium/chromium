@@ -70,7 +70,7 @@ class CONTENT_EXPORT NavigationControllerAndroid {
       bool can_load_local_resources,
       bool is_renderer_initiated,
       bool should_replace_current_entry,
-      jni_zero::JavaRef<jobject> j_initiator_origin,
+      jni_zero::JavaRef<JOrigin> j_initiator_origin,
       bool has_user_gesture,
       bool should_clear_history_list,
       jni_zero::JavaRef<jobject> j_additional_navigation_params,

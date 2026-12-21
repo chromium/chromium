@@ -9,6 +9,7 @@
 #include "base/supports_user_data.h"
 #include "components/data_sharing/public/data_sharing_service.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "url/url_jni_headers/GURL_shared_jni.h"
 
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaGlobalRef;
@@ -44,7 +45,7 @@ class DataSharingServiceAndroid : public base::SupportsUserData::Data {
       const std::string& group_id,
       const std::string& access_token);
   ScopedJavaLocalRef<jobject> ParseDataSharingUrl(JNIEnv* env,
-                                                  JavaRef<jobject> j_url);
+                                                  JavaRef<JGURL> j_url);
   void EnsureGroupVisibility(const std::string& group_id,
                              JavaRef<jobject> j_callback);
   void GetSharedEntitiesPreview(const std::string& group_id,

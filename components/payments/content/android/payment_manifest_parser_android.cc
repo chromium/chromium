@@ -34,7 +34,7 @@ PaymentManifestParserAndroid::~PaymentManifestParserAndroid() = default;
 jni_zero::ScopedJavaLocalRef<jobject>
 PaymentManifestParserAndroid::ParsePaymentMethodManifest(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jmanifest_url,
+    jni_zero::JavaRef<JGURL> jmanifest_url,
     jni_zero::JavaRef<jstring> jcontent) {
   GURL manifest_url = url::GURLAndroid::ToNativeGURL(env, jmanifest_url);
   std::string content = base::android::ConvertJavaStringToUTF8(env, jcontent);

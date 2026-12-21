@@ -58,7 +58,7 @@ static void JNI_ReaderModeTabUtils_DistillAndView(
 static std::u16string
 JNI_ReaderModeTabUtils_GetFormattedUrlFromOriginalDistillerUrl(
     JNIEnv* env,
-    JavaRef<jobject> j_url) {
+    JavaRef<JGURL> j_url) {
   GURL url = url::GURLAndroid::ToNativeGURL(env, j_url);
 
   if (url.spec().length() > content::kMaxURLDisplayChars) {

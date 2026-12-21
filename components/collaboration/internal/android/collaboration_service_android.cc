@@ -74,7 +74,7 @@ bool CollaborationServiceAndroid::IsEmptyService(JNIEnv* env) {
 
 void CollaborationServiceAndroid::StartJoinFlow(JNIEnv* env,
                                                 int64_t delegateNativePtr,
-                                                JavaRef<jobject> j_url) {
+                                                JavaRef<JGURL> j_url) {
   collaboration_service_->StartJoinFlow(
       conversion::GetDelegateUniquePtrFromJava(delegateNativePtr),
       url::GURLAndroid::ToNativeGURL(env, j_url));

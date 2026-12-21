@@ -44,7 +44,10 @@ static_library("android") {
     "web_payments_web_data_service_android.h",
   ]
 
-  public_deps = [ ":jni_headers" ]
+  public_deps = [
+    ":jni_headers",
+    "//url",
+  ]
 
   deps = [
     ":feature_list_jni",
@@ -67,7 +70,6 @@ static_library("android") {
     "//components/webdata_services",
     "//content/public/browser",
     "//net",
-    "//url",
   ]
 }
 

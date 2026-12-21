@@ -59,7 +59,7 @@ static void JNI_GURLJavaTestHelper_TestGURLEquivalence(JNIEnv* env) {
   };
   for (const char* uri : cases) {
     GURL gurl(uri);
-    jni_zero::ScopedJavaLocalRef<jobject> j_gurl =
+    jni_zero::ScopedJavaLocalRef<JGURL> j_gurl =
         Java_GURLJavaTestHelper_createGURL(
             env, base::android::ConvertUTF8ToJavaString(env, uri));
     GURL gurl2 = GURLAndroid::ToNativeGURL(env, j_gurl);

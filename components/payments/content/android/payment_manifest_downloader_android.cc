@@ -92,8 +92,8 @@ PaymentManifestDownloaderAndroid::~PaymentManifestDownloaderAndroid() = default;
 
 void PaymentManifestDownloaderAndroid::DownloadPaymentMethodManifest(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jmerchant_origin,
-    jni_zero::JavaRef<jobject> jurl,
+    jni_zero::JavaRef<JOrigin> jmerchant_origin,
+    jni_zero::JavaRef<JGURL> jurl,
     jni_zero::JavaRef<jobject> jcallback) {
   downloader_.DownloadPaymentMethodManifest(
       url::Origin::FromJavaObject(env, jmerchant_origin),
@@ -104,8 +104,8 @@ void PaymentManifestDownloaderAndroid::DownloadPaymentMethodManifest(
 
 void PaymentManifestDownloaderAndroid::DownloadWebAppManifest(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jpayment_method_manifest_origin,
-    jni_zero::JavaRef<jobject> jurl,
+    jni_zero::JavaRef<JOrigin> jpayment_method_manifest_origin,
+    jni_zero::JavaRef<JGURL> jurl,
     jni_zero::JavaRef<jobject> jcallback) {
   downloader_.DownloadWebAppManifest(
       url::Origin::FromJavaObject(env, jpayment_method_manifest_origin),

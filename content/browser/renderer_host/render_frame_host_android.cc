@@ -228,9 +228,9 @@ bool RenderFrameHostAndroid::IsProcessBlocked(JNIEnv* env) const {
 void RenderFrameHostAndroid::PerformGetAssertionWebAuthSecurityChecks(
     JNIEnv* env,
     JavaRef<jstring> relying_party_id,
-    JavaRef<jobject> effective_origin,
+    JavaRef<JOrigin> effective_origin,
     bool is_payment_credential_get_assertion,
-    JavaRef<jobject> remote_desktop_client_override_origin,
+    JavaRef<JOrigin> remote_desktop_client_override_origin,
     JavaRef<jstring> app_id,
     JavaRef<jobject> callback) const {
   url::Origin origin = url::Origin::FromJavaObject(env, effective_origin);
@@ -253,9 +253,9 @@ void RenderFrameHostAndroid::PerformGetAssertionWebAuthSecurityChecks(
 void RenderFrameHostAndroid::PerformMakeCredentialWebAuthSecurityChecks(
     JNIEnv* env,
     JavaRef<jstring> relying_party_id,
-    JavaRef<jobject> effective_origin,
+    JavaRef<JOrigin> effective_origin,
     bool is_payment_credential_creation,
-    JavaRef<jobject> remote_desktop_client_override_origin,
+    JavaRef<JOrigin> remote_desktop_client_override_origin,
     JavaRef<jstring> app_id,
     JavaRef<jobject> callback) const {
   url::Origin origin = url::Origin::FromJavaObject(env, effective_origin);
@@ -278,7 +278,7 @@ void RenderFrameHostAndroid::PerformMakeCredentialWebAuthSecurityChecks(
 void RenderFrameHostAndroid::PerformReportWebAuthSecurityChecks(
     JNIEnv* env,
     JavaRef<jstring> relying_party_id,
-    JavaRef<jobject> effective_origin,
+    JavaRef<JOrigin> effective_origin,
     JavaRef<jobject> callback) const {
   url::Origin origin = url::Origin::FromJavaObject(env, effective_origin);
   render_frame_host_->PerformReportWebAuthSecurityChecks(

@@ -28,6 +28,7 @@
 #include "ui/android/ui_android_jni_headers/ViewAndroidDelegate_shared_jni.h"
 #include "ui/android/ui_android_jni_headers/WindowAndroid_shared_jni.h"
 #include "ui/gfx/gfx_jni_headers/BitmapHelper_shared_jni.h"
+#include "url/url_jni_headers/GURL_shared_jni.h"
 
 class GURL;
 
@@ -179,7 +180,7 @@ class CONTENT_EXPORT WebContentsAndroid {
   void SetStylusHandwritingEnabled(JNIEnv* env, bool enabled);
 
   int DownloadImage(JNIEnv* env,
-                    jni_zero::JavaRef<jobject> url,
+                    jni_zero::JavaRef<JGURL> url,
                     bool is_fav_icon,
                     int32_t max_bitmap_size,
                     bool bypass_cache,

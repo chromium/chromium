@@ -239,7 +239,7 @@ ScopedJavaLocalRef<jobject> DataSharingServiceAndroid::GetDataSharingUrl(
 
 ScopedJavaLocalRef<jobject> DataSharingServiceAndroid::ParseDataSharingUrl(
     JNIEnv* env,
-    JavaRef<jobject> j_url) {
+    JavaRef<JGURL> j_url) {
   ParseUrlResult parse_result = DataSharingUtils::ParseDataSharingUrl(
       url::GURLAndroid::ToNativeGURL(env, j_url));
   return DataSharingConversionBridge::CreateParseUrlResult(env, parse_result);

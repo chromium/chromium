@@ -190,7 +190,7 @@ bool TemplateUrlServiceAndroid::IsDefaultSearchEngineGoogle(JNIEnv* env) {
 
 bool TemplateUrlServiceAndroid::IsSearchResultsPageFromDefaultSearchProvider(
     JNIEnv* env,
-    JavaRef<jobject> jurl) {
+    JavaRef<JGURL> jurl) {
   GURL url = url::GURLAndroid::ToNativeGURL(env, jurl);
   return template_url_service_->IsSearchResultsPageFromDefaultSearchProvider(
       url);
@@ -251,7 +251,7 @@ ScopedJavaLocalRef<jstring> TemplateUrlServiceAndroid::GetUrlForSearchQuery(
 
 ScopedJavaLocalRef<jstring> TemplateUrlServiceAndroid::GetSearchQueryForUrl(
     JNIEnv* env,
-    JavaRef<jobject> jurl) {
+    JavaRef<JGURL> jurl) {
   const TemplateURL* default_provider =
       template_url_service_->GetDefaultSearchProvider();
 

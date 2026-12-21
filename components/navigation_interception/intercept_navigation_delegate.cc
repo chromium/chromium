@@ -345,7 +345,7 @@ void InterceptNavigationDelegate::HandleSubframeExternalProtocol(
       (base::TimeTicks::Now() - web_contents_->GetLastInteractionTimeTicks())
           .InMilliseconds();
 
-  ScopedJavaLocalRef<jobject> j_gurl =
+  ScopedJavaLocalRef<JGURL> j_gurl =
       Java_InterceptNavigationDelegate_handleSubframeExternalProtocol(
           env, jdelegate, url::GURLAndroid::FromNativeGURL(env, escaped_url),
           page_transition, has_user_gesture,
@@ -404,7 +404,7 @@ void InterceptNavigationDelegate::OnResourceRequestWithGesture() {
 
 void InterceptNavigationDelegate::OnSubframeAsyncActionTaken(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_gurl) {
+    jni_zero::JavaRef<JGURL> j_gurl) {
   // subframe_redirect_url_ no longer empty indicates the async action has been
   // taken.
   subframe_redirect_url_ =

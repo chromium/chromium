@@ -10,6 +10,7 @@
 #include "components/visited_url_ranking/public/jni_headers/UserResponseMetadata_shared_jni.h"
 #include "components/visited_url_ranking/public/url_grouping/group_suggestions_service.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "url/url_jni_headers/GURL_shared_jni.h"
 
 namespace visited_url_ranking {
 
@@ -24,7 +25,7 @@ class GroupSuggestionsServiceAndroid : public base::SupportsUserData::Data {
 
   void DidSelectTab(JNIEnv* env,
                     int tab_id,
-                    jni_zero::JavaRef<jobject> url,
+                    jni_zero::JavaRef<JGURL> url,
                     int tab_selection_type,
                     int last_id);
 

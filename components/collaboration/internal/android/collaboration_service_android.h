@@ -27,7 +27,7 @@ class CollaborationServiceAndroid : public base::SupportsUserData::Data,
   bool IsEmptyService(JNIEnv* env);
   void StartJoinFlow(JNIEnv* env,
                      int64_t delegate,
-                     jni_zero::JavaRef<jobject> j_url);
+                     jni_zero::JavaRef<JGURL> j_url);
   void StartShareOrManageFlow(
       JNIEnv* env,
       int64_t delegate,

@@ -21,7 +21,7 @@ using ::jni_zero::JavaRef;
 
 // static
 static bool JNI_OriginSecurityChecker_IsOriginSecure(JNIEnv* env,
-                                                     JavaRef<jobject> j_url) {
+                                                     JavaRef<JGURL> j_url) {
   GURL url = url::GURLAndroid::ToNativeGURL(env, j_url);
   return url.is_valid() && network::IsUrlPotentiallyTrustworthy(url);
 }
@@ -29,7 +29,7 @@ static bool JNI_OriginSecurityChecker_IsOriginSecure(JNIEnv* env,
 // static
 static bool JNI_OriginSecurityChecker_IsSchemeCryptographic(
     JNIEnv* env,
-    JavaRef<jobject> j_url) {
+    JavaRef<JGURL> j_url) {
   GURL url = url::GURLAndroid::ToNativeGURL(env, j_url);
   return url.is_valid() && url.SchemeIsCryptographic();
 }

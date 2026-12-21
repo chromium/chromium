@@ -32,7 +32,7 @@ class DataSharingNetworkLoaderAndroid {
   ~DataSharingNetworkLoaderAndroid();
 
   void LoadUrl(JNIEnv* env,
-               JavaRef<jobject> j_url,
+               JavaRef<JGURL> j_url,
                JavaRef<jbyteArray> j_post_data,
                int32_t j_network_annotation_hash_code,
                JavaRef<jobject> j_callback);

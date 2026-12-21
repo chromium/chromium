@@ -237,7 +237,7 @@ void GroupSuggestionsServiceAndroid::DidAddTab(JNIEnv* env,
 
 void GroupSuggestionsServiceAndroid::DidSelectTab(JNIEnv* env,
                                                   int tab_id,
-                                                  JavaRef<jobject> url,
+                                                  JavaRef<JGURL> url,
                                                   int tab_selection_cause,
                                                   int last_id) {
   group_suggestions_service_->GetTabEventTracker()->DidSelectTab(

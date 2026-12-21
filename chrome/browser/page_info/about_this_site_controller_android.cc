@@ -40,7 +40,7 @@ static jni_zero::ScopedJavaLocalRef<jbyteArray>
 JNI_PageInfoAboutThisSiteController_GetSiteInfo(
     JNIEnv* env,
     jni_zero::JavaRef<JBrowserContextHandle> j_browserContext,
-    jni_zero::JavaRef<jobject> j_url,
+    jni_zero::JavaRef<JGURL> j_url,
     jni_zero::JavaRef<JWebContents> j_webContents) {
   Profile* profile = Profile::FromBrowserContext(
       content::BrowserContextFromJavaHandle(j_browserContext));

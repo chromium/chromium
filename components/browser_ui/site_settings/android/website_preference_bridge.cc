@@ -374,8 +374,8 @@ void SetEphemeralGrantForTesting(  // IN-TEST
     JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
     ContentSettingsType content_settings_type,
-    JavaRef<jobject> jprimary_url,
-    JavaRef<jobject> jsecondary_url,
+    JavaRef<JGURL> jprimary_url,
+    JavaRef<JGURL> jsecondary_url,
     const PermissionSetting& setting) {
   BrowserContext* browser_context = unwrap(jbrowser_context_handle);
   content_settings::ContentSettingConstraints constraints;
@@ -584,8 +584,8 @@ static void JNI_WebsitePreferenceBridge_SetEphemeralGrantForTesting(  // IN-TEST
     JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
     int32_t content_settings_type,
-    JavaRef<jobject> jprimary_url,
-    JavaRef<jobject> jsecondary_url) {
+    JavaRef<JGURL> jprimary_url,
+    JavaRef<JGURL> jsecondary_url) {
   SetEphemeralGrantForTesting(  // IN-TEST
       env, jbrowser_context_handle,
       static_cast<ContentSettingsType>(content_settings_type), jprimary_url,
@@ -596,7 +596,7 @@ static void
 JNI_WebsitePreferenceBridge_SetGeolocationEphemeralGrantForTesting(  // IN-TEST
     JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
-    JavaRef<jobject> jorigin,
+    JavaRef<JGURL> jorigin,
     const GeolocationSetting& geolocation_setting) {
   SetEphemeralGrantForTesting(env, jbrowser_context_handle,  // IN-TEST
                               ContentSettingsType::GEOLOCATION_WITH_OPTIONS,
@@ -1113,8 +1113,8 @@ static void JNI_WebsitePreferenceBridge_SetContentSettingDefaultScope(
     JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
     int content_settings_type,
-    JavaRef<jobject> jprimary_url,
-    JavaRef<jobject> jsecondary_url,
+    JavaRef<JGURL> jprimary_url,
+    JavaRef<JGURL> jsecondary_url,
     int setting) {
   GURL primary_url = url::GURLAndroid::ToNativeGURL(env, jprimary_url);
   if (setting != CONTENT_SETTING_BLOCK) {
@@ -1174,8 +1174,8 @@ static int JNI_WebsitePreferenceBridge_GetContentSetting(
     JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
     int content_settings_type,
-    JavaRef<jobject> jprimary_url,
-    JavaRef<jobject> jsecondary_url) {
+    JavaRef<JGURL> jprimary_url,
+    JavaRef<JGURL> jsecondary_url) {
   return GetHostContentSettingsMap(jbrowser_context_handle)
       ->GetContentSetting(
           url::GURLAndroid::ToNativeGURL(env, jprimary_url),
@@ -1187,8 +1187,8 @@ static bool JNI_WebsitePreferenceBridge_IsContentSettingGlobal(
     JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
     int content_settings_type,
-    JavaRef<jobject> jprimary_url,
-    JavaRef<jobject> jsecondary_url) {
+    JavaRef<JGURL> jprimary_url,
+    JavaRef<JGURL> jsecondary_url) {
   content_settings::SettingInfo setting_info;
   GetHostContentSettingsMap(jbrowser_context_handle)
       ->GetContentSetting(

@@ -26,10 +26,8 @@ static_library("navigation_interception") {
       "intercept_navigation_delegate.cc",
       "intercept_navigation_delegate.h",
     ]
-    deps += [
-      ":jni_headers",
-      "//url",
-    ]
+    public_deps = [ "//url" ]
+    deps += [ ":jni_headers" ]
   }
 }
 
