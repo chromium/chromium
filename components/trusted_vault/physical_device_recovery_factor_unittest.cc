@@ -1179,6 +1179,37 @@ TEST_F(PhysicalDeviceRecoveryFactorTest,
             generated_public_key);
 }
 
+TEST_F(PhysicalDeviceRecoveryFactorTest,
+       ShouldHandleEmptyVaultKeysGracefullyWhenRegistered) {
+  // Simulate persisted state where the device is marked registered with a valid
+  // key pair, but no vault keys are present for the domain.
+  GetOrCreatePhysicalDeviceKeyPair(storage(), account_info().gaia);
+  storage()->SetRecoveryFactorRegistered(
+      account_info().gaia, SecurityDomainId::kPasskeys,
+      LocalRecoveryFactorType::kPhysicalDevice, true);
+  ASSERT_TRUE(recovery_factor()->IsRegistered(SecurityDomainId::kPasskeys));
+
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(*connection(), DownloadNewKeys).Times(0);
+
+  base::RunLoop run_loop;
+  base::MockCallback<LocalRecoveryFactor::AttemptRecoveryCallback> recovery_cb;
+  EXPECT_CALL(recovery_cb,
+              Run(SecurityDomainId::kPasskeys,
+                  LocalRecoveryFactor::RecoveryStatus::kFailure, IsEmpty(), 0));
+
+  recovery_factor()->AttemptRecovery(
+      SecurityDomainId::kPasskeys,
+      recovery_cb.Get().Then(run_loop.QuitClosure()));
+  run_loop.Run();
+
+  EXPECT_FALSE(recovery_factor()->IsRegistered(SecurityDomainId::kPasskeys));
+  histogram_tester.ExpectUniqueSample(
+      "TrustedVault.DownloadKeysStatus.PhysicalDevice.HwProtected",
+      TrustedVaultDownloadKeysStatusForUMA::kCorruptedLocalDeviceRegistration,
+      /*expected_bucket_count=*/1);
+}
+
 }  // namespace
 
 }  // namespace trusted_vault

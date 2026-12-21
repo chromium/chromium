@@ -191,11 +191,20 @@ void PhysicalDeviceRecoveryFactor::AttemptRecovery(
 
   std::vector<std::vector<uint8_t>> vault_keys =
       key_storage_->GetVaultKeys(primary_account_.gaia, security_domain_id);
+  if (vault_keys.empty()) {
+    // Corrupted or partially persisted state (for example, a crash between
+    // marking the device registered and persisting vault keys). Clear
+    // registration so the device can re-register once keys are available.
+    MarkAsNotRegistered(security_domain_id);
+    FulfillRecoveryWithFailure(
+        security_domain_id,
+        TrustedVaultDownloadKeysStatusForUMA::kCorruptedLocalDeviceRegistration,
+        std::move(cb));
+    return;
+  }
+
   int last_vault_key_version = key_storage_->GetLastKeyVersion(
       primary_account_.gaia, security_domain_id);
-
-  // Guaranteed by `device_registered` check above.
-  CHECK(!vault_keys.empty());
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection_->DownloadNewKeys(
           primary_account_, security_domain_id,
