@@ -249,8 +249,7 @@ void SecurePaymentConfirmationAppFactory::Create(
       // PaymentRequest::Init should have already validated the request.
       CHECK_EQ(IsValidSecurePaymentConfirmationRequest(
                    method_data->secure_payment_confirmation,
-                   delegate->GetFrameSecurityOrigin(),
-                   std::string(spec->app_locale().tag_string())),
+                   delegate->GetFrameSecurityOrigin(), spec->app_locale()),
                SecurePaymentConfirmationRequestValidationError::kOk);
 
       mojom::SecurePaymentConfirmationRequestPtr spc_request =

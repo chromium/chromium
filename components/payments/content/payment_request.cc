@@ -90,7 +90,7 @@ ValidateSecurePaymentConfirmationRequest(
     const std::vector<mojom::PaymentMethodDataPtr>& method_data,
     const mojom::PaymentOptionsPtr& options,
     const url::Origin& initiator_origin,
-    const std::string& application_locale) {
+    const base::i18n::LanguageTag& application_locale) {
   CHECK_GT(method_data.size(), 0u);
 
   if (!base::FeatureList::IsEnabled(::features::kSecurePaymentConfirmation)) {
@@ -307,7 +307,7 @@ PaymentRequest::PrepareInit(
     SecurePaymentConfirmationRequestValidationError validation_result =
         ValidateSecurePaymentConfirmationRequest(
             method_data, options, frame_security_origin_,
-            std::string(delegate_->GetApplicationLocale().tag_string()));
+            delegate_->GetApplicationLocale());
     if (validation_result !=
         SecurePaymentConfirmationRequestValidationError::kOk) {
       return base::unexpected(

@@ -5,11 +5,14 @@
 #include <stdint.h>
 
 #include <cstring>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "base/android/jni_string.h"
+#include "base/i18n/language_tag.h"
+#include "base/i18n/tag_converters.h"
 #include "components/payments/content/android/byte_buffer_helper.h"
 #include "components/payments/content/payment_request_converter.h"
 #include "components/payments/content/secure_payment_confirmation_validation.h"
@@ -65,9 +68,11 @@ JNI_PaymentValidator_ValidateSecurePaymentConfirmationRequestAndroid(
     return static_cast<jint>(
         SecurePaymentConfirmationRequestValidationError::kInternalError);
   }
-  RecordSpcLocaleOutcome(request, application_locale);
+  std::optional<base::i18n::LanguageTag> application_locale_tag =
+      base::i18n::GetLanguageTagFromString(application_locale);
+  RecordSpcLocaleOutcome(request, application_locale_tag);
   return static_cast<jint>(IsValidSecurePaymentConfirmationRequest(
-      request, initiator_origin, application_locale));
+      request, initiator_origin, application_locale_tag));
 }
 
 }  // namespace payments

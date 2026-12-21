@@ -5,8 +5,10 @@
 #ifndef COMPONENTS_PAYMENTS_CONTENT_SECURE_PAYMENT_CONFIRMATION_VALIDATION_H_
 #define COMPONENTS_PAYMENTS_CONTENT_SECURE_PAYMENT_CONFIRMATION_VALIDATION_H_
 
+#include <optional>
 #include <string>
 
+#include "base/i18n/language_tag.h"
 #include "third_party/blink/public/mojom/payments/payment_request.mojom.h"
 
 namespace url {
@@ -57,13 +59,13 @@ SecurePaymentConfirmationRequestValidationError
 IsValidSecurePaymentConfirmationRequest(
     const mojom::SecurePaymentConfirmationRequestPtr& request,
     const url::Origin& initiator_origin,
-    const std::string& application_locale);
+    const std::optional<base::i18n::LanguageTag>& application_locale);
 
 // Records the PaymentRequest.SecurePaymentConfirmation.LocaleOutcome histogram
 // based on the request locales and application locale.
 void RecordSpcLocaleOutcome(
     const mojom::SecurePaymentConfirmationRequestPtr& request,
-    const std::string& application_locale);
+    const std::optional<base::i18n::LanguageTag>& application_locale);
 
 }  // namespace payments
 

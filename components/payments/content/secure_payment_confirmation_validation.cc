@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -57,19 +58,17 @@ bool IsValidDomain(const std::string& rp_id) {
 // - At least one of the request tag or app tag does not include a region and
 // base::i18n:LanguageTagMatcher::Match returns true.
 bool MatchLanguageTags(const std::vector<std::string>& request_tags,
-                       const std::string& app_tag) {
+                       const std::optional<base::i18n::LanguageTag>& app_tag) {
   if (request_tags.empty()) {
     return true;
   }
 
-  std::optional<base::i18n::LanguageTag> parsed_app_tag =
-      base::i18n::LanguageTagConverter::GetInstance().FromString(app_tag);
-  if (!parsed_app_tag) {
+  if (!app_tag) {
     return false;
   }
 
   base::i18n::LanguageTagMatcher matcher =
-      base::i18n::LanguageTagMatcher::Create({*parsed_app_tag});
+      base::i18n::LanguageTagMatcher::Create({*app_tag});
 
   for (const std::string& tag_str : request_tags) {
     std::optional<base::i18n::LanguageTag> parsed_request_tag =
@@ -80,7 +79,7 @@ bool MatchLanguageTags(const std::vector<std::string>& request_tags,
 
     // If both the request and app tags have region sub tags they must be an
     // exact match.
-    if (!parsed_app_tag->region_subtag().empty() &&
+    if (!app_tag->region_subtag().empty() &&
         !parsed_request_tag->region_subtag().empty() &&
         !matcher.HasExactMatch(*parsed_request_tag)) {
       continue;
@@ -98,7 +97,7 @@ bool MatchLanguageTags(const std::vector<std::string>& request_tags,
 // application locale.
 SecurePaymentConfirmationLocaleOutcome GetSpcLocaleOutcome(
     const mojom::SecurePaymentConfirmationRequestPtr& request,
-    const std::string& application_locale) {
+    const std::optional<base::i18n::LanguageTag>& application_locale) {
   if (request->locales.empty()) {
     return SecurePaymentConfirmationLocaleOutcome::kLocaleNotProvided;
   }
@@ -180,7 +179,7 @@ SecurePaymentConfirmationRequestValidationError
 IsValidSecurePaymentConfirmationRequest(
     const mojom::SecurePaymentConfirmationRequestPtr& request,
     const url::Origin& initiator_origin,
-    const std::string& application_locale) {
+    const std::optional<base::i18n::LanguageTag>& application_locale) {
   CHECK(request);
 
   if (request->credential_ids.empty()) {
@@ -303,7 +302,7 @@ IsValidSecurePaymentConfirmationRequest(
 
 void RecordSpcLocaleOutcome(
     const mojom::SecurePaymentConfirmationRequestPtr& request,
-    const std::string& application_locale) {
+    const std::optional<base::i18n::LanguageTag>& application_locale) {
   base::UmaHistogramEnumeration(
       "PaymentRequest.SecurePaymentConfirmation.LocaleOutcome",
       GetSpcLocaleOutcome(request, application_locale));

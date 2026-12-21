@@ -4,9 +4,11 @@
 
 #include "components/payments/content/secure_payment_confirmation_validation.h"
 
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "base/i18n/language_tag.h"
 #include "components/payments/core/native_error_strings.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/payments/payment_request.mojom.h"
@@ -16,6 +18,8 @@
 
 namespace payments {
 namespace {
+
+using base::i18n::GetKnownLanguageTag;
 
 // Creates and returns a minimal SecurePaymentConfirmationRequest object with
 // only required fields filled in to pass validation.
@@ -38,10 +42,10 @@ using SecurePaymentConfirmationValidationTest = ::testing::Test;
 
 TEST_F(SecurePaymentConfirmationValidationTest, IsValidRequest) {
   auto request = CreateValidRequest();
-  EXPECT_EQ(
-      payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
-      SecurePaymentConfirmationRequestValidationError::kOk);
+  EXPECT_EQ(payments::IsValidSecurePaymentConfirmationRequest(
+                request, url::Origin::Create(GURL("https://rp.example")),
+                GetKnownLanguageTag("en-US")),
+            SecurePaymentConfirmationRequestValidationError::kOk);
 }
 
 TEST_F(SecurePaymentConfirmationValidationTest, EmptyCredentialIds) {
@@ -49,7 +53,8 @@ TEST_F(SecurePaymentConfirmationValidationTest, EmptyCredentialIds) {
   request->credential_ids.clear();
   EXPECT_EQ(
       payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
+          request, url::Origin::Create(GURL("https://rp.example")),
+          GetKnownLanguageTag("en-US")),
       SecurePaymentConfirmationRequestValidationError::kCredentialIdsRequired);
 }
 
@@ -58,7 +63,8 @@ TEST_F(SecurePaymentConfirmationValidationTest, EmptyCredentialId) {
   request->credential_ids.emplace_back();
   EXPECT_EQ(
       payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
+          request, url::Origin::Create(GURL("https://rp.example")),
+          GetKnownLanguageTag("en-US")),
       SecurePaymentConfirmationRequestValidationError::kCredentialIdsRequired);
 }
 
@@ -67,68 +73,69 @@ TEST_F(SecurePaymentConfirmationValidationTest, EmptyChallenge) {
   request->challenge.clear();
   EXPECT_EQ(
       payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
+          request, url::Origin::Create(GURL("https://rp.example")),
+          GetKnownLanguageTag("en-US")),
       SecurePaymentConfirmationRequestValidationError::kChallengeRequired);
 }
 
 TEST_F(SecurePaymentConfirmationValidationTest, EmptyDisplayName) {
   auto request = CreateValidRequest();
   request->instrument->display_name.clear();
-  EXPECT_EQ(
-      payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
-      SecurePaymentConfirmationRequestValidationError::
-          kInstrumentDisplayNameRequired);
+  EXPECT_EQ(payments::IsValidSecurePaymentConfirmationRequest(
+                request, url::Origin::Create(GURL("https://rp.example")),
+                GetKnownLanguageTag("en-US")),
+            SecurePaymentConfirmationRequestValidationError::
+                kInstrumentDisplayNameRequired);
 }
 
 TEST_F(SecurePaymentConfirmationValidationTest, EmptyInstrumentIcon) {
   auto request = CreateValidRequest();
   request->instrument->icon = GURL();
-  EXPECT_EQ(
-      payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
-      SecurePaymentConfirmationRequestValidationError::
-          kValidInstrumentIconRequired);
+  EXPECT_EQ(payments::IsValidSecurePaymentConfirmationRequest(
+                request, url::Origin::Create(GURL("https://rp.example")),
+                GetKnownLanguageTag("en-US")),
+            SecurePaymentConfirmationRequestValidationError::
+                kValidInstrumentIconRequired);
 }
 
 TEST_F(SecurePaymentConfirmationValidationTest, InvalidInstrumentIcon) {
   auto request = CreateValidRequest();
   request->instrument->icon = GURL("not-a-url");
-  EXPECT_EQ(
-      payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
-      SecurePaymentConfirmationRequestValidationError::
-          kValidInstrumentIconRequired);
+  EXPECT_EQ(payments::IsValidSecurePaymentConfirmationRequest(
+                request, url::Origin::Create(GURL("https://rp.example")),
+                GetKnownLanguageTag("en-US")),
+            SecurePaymentConfirmationRequestValidationError::
+                kValidInstrumentIconRequired);
 }
 
 TEST_F(SecurePaymentConfirmationValidationTest, NonUtf8InstrumentDetails) {
   auto request = CreateValidRequest();
   request->instrument->details = {'\xEF', '\xB7', '\xAF'};
-  EXPECT_EQ(
-      payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
-      SecurePaymentConfirmationRequestValidationError::
-          kNonUtf8InstrumentDetailsString);
+  EXPECT_EQ(payments::IsValidSecurePaymentConfirmationRequest(
+                request, url::Origin::Create(GURL("https://rp.example")),
+                GetKnownLanguageTag("en-US")),
+            SecurePaymentConfirmationRequestValidationError::
+                kNonUtf8InstrumentDetailsString);
 }
 
 TEST_F(SecurePaymentConfirmationValidationTest, EmptyInstrumentDetails) {
   auto request = CreateValidRequest();
   request->instrument->details = "";
-  EXPECT_EQ(
-      payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
-      SecurePaymentConfirmationRequestValidationError::
-          kEmptyInstrumentDetailsString);
+  EXPECT_EQ(payments::IsValidSecurePaymentConfirmationRequest(
+                request, url::Origin::Create(GURL("https://rp.example")),
+                GetKnownLanguageTag("en-US")),
+            SecurePaymentConfirmationRequestValidationError::
+                kEmptyInstrumentDetailsString);
 }
 
 TEST_F(SecurePaymentConfirmationValidationTest, TooLongInstrumentDetails) {
   auto request = CreateValidRequest();
   request->instrument->details = std::string(4097, '.');
-  EXPECT_EQ(
-      payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
-      SecurePaymentConfirmationRequestValidationError::
-          kTooLongInstrumentDetailsString);
+  EXPECT_EQ(payments::IsValidSecurePaymentConfirmationRequest(
+                request, url::Origin::Create(GURL("https://rp.example")),
+                GetKnownLanguageTag("en-US")),
+            SecurePaymentConfirmationRequestValidationError::
+                kTooLongInstrumentDetailsString);
 }
 
 TEST_F(SecurePaymentConfirmationValidationTest, InvalidRpId) {
@@ -144,10 +151,10 @@ TEST_F(SecurePaymentConfirmationValidationTest, InvalidRpId) {
   for (const std::string& rp_id : invalid_cases) {
     auto request = CreateValidRequest();
     request->rp_id = rp_id;
-    EXPECT_EQ(
-        payments::IsValidSecurePaymentConfirmationRequest(
-            request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
-        SecurePaymentConfirmationRequestValidationError::kRpIdRequired)
+    EXPECT_EQ(payments::IsValidSecurePaymentConfirmationRequest(
+                  request, url::Origin::Create(GURL("https://rp.example")),
+                  GetKnownLanguageTag("en-US")),
+              SecurePaymentConfirmationRequestValidationError::kRpIdRequired)
         << "rp_id: " << rp_id;
   }
 }
@@ -157,21 +164,21 @@ TEST_F(SecurePaymentConfirmationValidationTest,
   auto request = CreateValidRequest();
   request->payee_name.reset();
   request->payee_origin.reset();
-  EXPECT_EQ(
-      payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
-      SecurePaymentConfirmationRequestValidationError::
-          kPayeeOriginOrPayeeNameRequired);
+  EXPECT_EQ(payments::IsValidSecurePaymentConfirmationRequest(
+                request, url::Origin::Create(GURL("https://rp.example")),
+                GetKnownLanguageTag("en-US")),
+            SecurePaymentConfirmationRequestValidationError::
+                kPayeeOriginOrPayeeNameRequired);
 }
 
 TEST_F(SecurePaymentConfirmationValidationTest, EmptyPayeeName) {
   auto request = CreateValidRequest();
   request->payee_name = "";
-  EXPECT_EQ(
-      payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
-      SecurePaymentConfirmationRequestValidationError::
-          kPayeeOriginOrPayeeNameRequired);
+  EXPECT_EQ(payments::IsValidSecurePaymentConfirmationRequest(
+                request, url::Origin::Create(GURL("https://rp.example")),
+                GetKnownLanguageTag("en-US")),
+            SecurePaymentConfirmationRequestValidationError::
+                kPayeeOriginOrPayeeNameRequired);
 }
 
 TEST_F(SecurePaymentConfirmationValidationTest, NonHttpsPayeeOrigin) {
@@ -179,18 +186,19 @@ TEST_F(SecurePaymentConfirmationValidationTest, NonHttpsPayeeOrigin) {
   request->payee_origin = url::Origin::Create(GURL("http://site.example"));
   EXPECT_EQ(
       payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
+          request, url::Origin::Create(GURL("https://rp.example")),
+          GetKnownLanguageTag("en-US")),
       SecurePaymentConfirmationRequestValidationError::kPayeeOriginMustBeHttps);
 }
 
 TEST_F(SecurePaymentConfirmationValidationTest, NullPaymentEntityLogo) {
   auto request = CreateValidRequest();
   request->payment_entities_logos.push_back(nullptr);
-  EXPECT_EQ(
-      payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
-      SecurePaymentConfirmationRequestValidationError::
-          kNonNullPaymentEntityLogoRequired);
+  EXPECT_EQ(payments::IsValidSecurePaymentConfirmationRequest(
+                request, url::Origin::Create(GURL("https://rp.example")),
+                GetKnownLanguageTag("en-US")),
+            SecurePaymentConfirmationRequestValidationError::
+                kNonNullPaymentEntityLogoRequired);
 }
 
 TEST_F(SecurePaymentConfirmationValidationTest, EmptyPaymentEntityLogoUrl) {
@@ -199,7 +207,8 @@ TEST_F(SecurePaymentConfirmationValidationTest, EmptyPaymentEntityLogoUrl) {
       mojom::PaymentEntityLogo::New(GURL(), "Label"));
   EXPECT_EQ(
       payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
+          request, url::Origin::Create(GURL("https://rp.example")),
+          GetKnownLanguageTag("en-US")),
       SecurePaymentConfirmationRequestValidationError::kValidLogoUrlRequired);
 }
 
@@ -209,7 +218,8 @@ TEST_F(SecurePaymentConfirmationValidationTest, InvalidPaymentEntityLogoUrl) {
       mojom::PaymentEntityLogo::New(GURL("thisisnotaurl"), "Label"));
   EXPECT_EQ(
       payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
+          request, url::Origin::Create(GURL("https://rp.example")),
+          GetKnownLanguageTag("en-US")),
       SecurePaymentConfirmationRequestValidationError::kValidLogoUrlRequired);
 }
 
@@ -218,11 +228,11 @@ TEST_F(SecurePaymentConfirmationValidationTest,
   auto request = CreateValidRequest();
   request->payment_entities_logos.push_back(mojom::PaymentEntityLogo::New(
       GURL("blob://blob.foo.com/logo.png"), "Label"));
-  EXPECT_EQ(
-      payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
-      SecurePaymentConfirmationRequestValidationError::
-          kValidLogoUrlSchemeRequired);
+  EXPECT_EQ(payments::IsValidSecurePaymentConfirmationRequest(
+                request, url::Origin::Create(GURL("https://rp.example")),
+                GetKnownLanguageTag("en-US")),
+            SecurePaymentConfirmationRequestValidationError::
+                kValidLogoUrlSchemeRequired);
 }
 
 TEST_F(SecurePaymentConfirmationValidationTest, EmptyPaymentEntityLogoLabel) {
@@ -231,7 +241,8 @@ TEST_F(SecurePaymentConfirmationValidationTest, EmptyPaymentEntityLogoLabel) {
       GURL("https://entity.example/icon.png"), ""));
   EXPECT_EQ(
       payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
+          request, url::Origin::Create(GURL("https://rp.example")),
+          GetKnownLanguageTag("en-US")),
       SecurePaymentConfirmationRequestValidationError::kLogoLabelRequired);
 }
 
@@ -241,10 +252,10 @@ TEST_F(SecurePaymentConfirmationValidationTest,
   request->extensions =
       blink::mojom::AuthenticationExtensionsClientInputs::New();
   request->extensions->get_cred_blob = true;
-  EXPECT_EQ(
-      payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
-      SecurePaymentConfirmationRequestValidationError::kOk);
+  EXPECT_EQ(payments::IsValidSecurePaymentConfirmationRequest(
+                request, url::Origin::Create(GURL("https://rp.example")),
+                GetKnownLanguageTag("en-US")),
+            SecurePaymentConfirmationRequestValidationError::kOk);
 }
 
 TEST_F(SecurePaymentConfirmationValidationTest,
@@ -255,14 +266,14 @@ TEST_F(SecurePaymentConfirmationValidationTest,
 
   // An empty WebAuthn extensions dictionary is allowed for both first and third
   // party requests.
-  EXPECT_EQ(
-      payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
-      SecurePaymentConfirmationRequestValidationError::kOk);
+  EXPECT_EQ(payments::IsValidSecurePaymentConfirmationRequest(
+                request, url::Origin::Create(GURL("https://rp.example")),
+                GetKnownLanguageTag("en-US")),
+            SecurePaymentConfirmationRequestValidationError::kOk);
   EXPECT_EQ(
       payments::IsValidSecurePaymentConfirmationRequest(
           request, url::Origin::Create(GURL("https://third-party.example")),
-          "en-US"),
+          GetKnownLanguageTag("en-US")),
       SecurePaymentConfirmationRequestValidationError::kOk);
 }
 
@@ -278,7 +289,7 @@ TEST_F(SecurePaymentConfirmationValidationTest,
   EXPECT_EQ(
       payments::IsValidSecurePaymentConfirmationRequest(
           request, url::Origin::Create(GURL("https://third-party.example")),
-          "en-US"),
+          GetKnownLanguageTag("en-US")),
       SecurePaymentConfirmationRequestValidationError::
           kWebAuthnExtensionsNotSupported);
 }
@@ -286,24 +297,25 @@ TEST_F(SecurePaymentConfirmationValidationTest,
 TEST_F(SecurePaymentConfirmationValidationTest, LocaleMatchExact) {
   auto request = CreateValidRequest();
   request->locales.push_back("en-US");
-  EXPECT_EQ(
-      payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
-      SecurePaymentConfirmationRequestValidationError::kOk);
+  EXPECT_EQ(payments::IsValidSecurePaymentConfirmationRequest(
+                request, url::Origin::Create(GURL("https://rp.example")),
+                GetKnownLanguageTag("en-US")),
+            SecurePaymentConfirmationRequestValidationError::kOk);
 }
 
 TEST_F(SecurePaymentConfirmationValidationTest, LocaleMatchLanguageOnly) {
   auto request = CreateValidRequest();
   request->locales.push_back("en");
-  EXPECT_EQ(
-      payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-CA"),
-      SecurePaymentConfirmationRequestValidationError::kOk);
+  EXPECT_EQ(payments::IsValidSecurePaymentConfirmationRequest(
+                request, url::Origin::Create(GURL("https://rp.example")),
+                GetKnownLanguageTag("en-CA")),
+            SecurePaymentConfirmationRequestValidationError::kOk);
 
   request->locales.clear();
   request->locales.push_back("en-CA");
   EXPECT_EQ(payments::IsValidSecurePaymentConfirmationRequest(
-                request, url::Origin::Create(GURL("https://rp.example")), "en"),
+                request, url::Origin::Create(GURL("https://rp.example")),
+                GetKnownLanguageTag("en")),
             SecurePaymentConfirmationRequestValidationError::kOk);
 }
 
@@ -312,7 +324,8 @@ TEST_F(SecurePaymentConfirmationValidationTest, LocaleMismatchLanguage) {
   request->locales.push_back("fr");
   EXPECT_EQ(
       payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en"),
+          request, url::Origin::Create(GURL("https://rp.example")),
+          GetKnownLanguageTag("en")),
       SecurePaymentConfirmationRequestValidationError::kLocaleDoesNotMatch);
 }
 
@@ -321,7 +334,8 @@ TEST_F(SecurePaymentConfirmationValidationTest, LocaleMismatchRegion) {
   request->locales.push_back("en-CA");
   EXPECT_EQ(
       payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
+          request, url::Origin::Create(GURL("https://rp.example")),
+          GetKnownLanguageTag("en-US")),
       SecurePaymentConfirmationRequestValidationError::kLocaleDoesNotMatch);
 }
 
@@ -330,10 +344,10 @@ TEST_F(SecurePaymentConfirmationValidationTest, LocaleMatchOneOfMultiple) {
   request->locales.push_back("fr");
   request->locales.push_back("es");
   request->locales.push_back("en-US");
-  EXPECT_EQ(
-      payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
-      SecurePaymentConfirmationRequestValidationError::kOk);
+  EXPECT_EQ(payments::IsValidSecurePaymentConfirmationRequest(
+                request, url::Origin::Create(GURL("https://rp.example")),
+                GetKnownLanguageTag("en-US")),
+            SecurePaymentConfirmationRequestValidationError::kOk);
 }
 
 TEST_F(SecurePaymentConfirmationValidationTest, LocaleMalformed) {
@@ -343,36 +357,37 @@ TEST_F(SecurePaymentConfirmationValidationTest, LocaleMalformed) {
   request->locales.push_back("en US");
   EXPECT_EQ(
       payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
+          request, url::Origin::Create(GURL("https://rp.example")),
+          GetKnownLanguageTag("en-US")),
       SecurePaymentConfirmationRequestValidationError::kLocaleDoesNotMatch);
 }
 
 TEST_F(SecurePaymentConfirmationValidationTest, LocaleEmptyList) {
   auto request = CreateValidRequest();
   request->locales.clear();
-  EXPECT_EQ(
-      payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
-      SecurePaymentConfirmationRequestValidationError::kOk);
+  EXPECT_EQ(payments::IsValidSecurePaymentConfirmationRequest(
+                request, url::Origin::Create(GURL("https://rp.example")),
+                GetKnownLanguageTag("en-US")),
+            SecurePaymentConfirmationRequestValidationError::kOk);
 }
 
 TEST_F(SecurePaymentConfirmationValidationTest, LocaleCaseInsensitiveMatch) {
   auto request = CreateValidRequest();
   request->locales.push_back("en-us");
-  EXPECT_EQ(
-      payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
-      SecurePaymentConfirmationRequestValidationError::kOk);
+  EXPECT_EQ(payments::IsValidSecurePaymentConfirmationRequest(
+                request, url::Origin::Create(GURL("https://rp.example")),
+                GetKnownLanguageTag("en-US")),
+            SecurePaymentConfirmationRequestValidationError::kOk);
 }
 
 TEST_F(SecurePaymentConfirmationValidationTest,
        LocaleUnderscoreSeparatorMatch) {
   auto request = CreateValidRequest();
   request->locales.push_back("en_US");
-  EXPECT_EQ(
-      payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
-      SecurePaymentConfirmationRequestValidationError::kOk);
+  EXPECT_EQ(payments::IsValidSecurePaymentConfirmationRequest(
+                request, url::Origin::Create(GURL("https://rp.example")),
+                GetKnownLanguageTag("en-US")),
+            SecurePaymentConfirmationRequestValidationError::kOk);
 }
 
 TEST_F(SecurePaymentConfirmationValidationTest,
@@ -381,7 +396,8 @@ TEST_F(SecurePaymentConfirmationValidationTest,
   request->locales.push_back("en-US");
   EXPECT_EQ(
       payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "---"),
+          request, url::Origin::Create(GURL("https://rp.example")),
+          std::nullopt),
       SecurePaymentConfirmationRequestValidationError::kLocaleDoesNotMatch);
 }
 
@@ -389,10 +405,10 @@ TEST_F(SecurePaymentConfirmationValidationTest, LocalePartiallyMalformedList) {
   auto request = CreateValidRequest();
   request->locales.push_back("invalid_tag");
   request->locales.push_back("en-US");
-  EXPECT_EQ(
-      payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
-      SecurePaymentConfirmationRequestValidationError::kOk);
+  EXPECT_EQ(payments::IsValidSecurePaymentConfirmationRequest(
+                request, url::Origin::Create(GURL("https://rp.example")),
+                GetKnownLanguageTag("en-US")),
+            SecurePaymentConfirmationRequestValidationError::kOk);
 }
 
 }  // namespace
