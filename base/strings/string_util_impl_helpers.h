@@ -68,9 +68,9 @@ std::basic_string<CharT> ToUpperASCIIImpl(T str) {
   return ret;
 }
 
-template <typename T, typename CharT = typename T::value_type>
-TrimPositions TrimStringT(T input,
-                          T trim_chars,
+template <typename CharT>
+TrimPositions TrimStringT(std::basic_string_view<CharT> input,
+                          std::basic_string_view<CharT> trim_chars,
                           TrimPositions positions,
                           std::basic_string<CharT>* output) {
   // Find the edges of leading/trailing whitespace as desired. Need to use
@@ -94,9 +94,8 @@ TrimPositions TrimStringT(T input,
     return input_was_empty ? TRIM_NONE : positions;
   }
 
-  // Trim.
-  output->assign(UNSAFE_TODO(input.data() + first_good_char),
-                 last_good_char - first_good_char + 1);
+  output->assign(
+      input.substr(first_good_char, last_good_char - first_good_char + 1));
 
   // Return where we trimmed from.
   return static_cast<TrimPositions>(
