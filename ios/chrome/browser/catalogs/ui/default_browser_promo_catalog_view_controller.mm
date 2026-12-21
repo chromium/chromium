@@ -25,7 +25,6 @@
 #import "ios/chrome/browser/infobars/ui_bundled/banners/infobar_banner_delegate.h"
 #import "ios/chrome/browser/infobars/ui_bundled/banners/infobar_banner_view_controller.h"
 #import "ios/chrome/browser/settings/ui_bundled/settings_navigation_controller.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_model.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/banner_promo_view.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
@@ -269,9 +268,7 @@ constexpr CGFloat kMagicStackCornerRadius = 24.0;
                                      init]];
       return;
     case kItemTypeGenericVideo:
-      [self presentDefaultBrowserPromoWithRemindMeLater:YES
-                              useDefaultAppsDestination:
-                                  IsDefaultAppsDestinationAvailable()];
+      [self presentDefaultBrowserPromoWithRemindMeLater:YES];
       return;
     case kItemTypeTailoredAllTabs:
       [self presentViewProviderPromo:[[AllTabsDefaultBrowserPromoViewProvider

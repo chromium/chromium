@@ -81,16 +81,13 @@
   [self presentViewController:alert animated:YES completion:nil];
 }
 
-- (void)presentDefaultBrowserPromoWithRemindMeLater:(BOOL)hasRemindMeLater
-                          useDefaultAppsDestination:
-                              (BOOL)useDefaultAppsDestination {
+- (void)presentDefaultBrowserPromoWithRemindMeLater:(BOOL)hasRemindMeLater {
   DefaultBrowserInstructionsViewController* viewController =
       [[DefaultBrowserInstructionsViewController alloc]
-              initWithDismissButton:YES
-                   hasRemindMeLater:hasRemindMeLater
-          useDefaultAppsDestination:useDefaultAppsDestination
-                           hasSteps:NO
-                          titleText:nil];
+          initWithDismissButton:YES
+               hasRemindMeLater:hasRemindMeLater
+                       hasSteps:NO
+                      titleText:nil];
   viewController.actionDelegate = self;
   [self presentViewController:viewController animated:YES completion:nil];
 }

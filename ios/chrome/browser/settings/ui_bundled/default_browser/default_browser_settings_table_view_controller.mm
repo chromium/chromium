@@ -17,7 +17,6 @@
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/public/commands/picture_in_picture_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_utils.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
@@ -130,11 +129,10 @@ const char kDefaultBrowserSettingsPageUsageHistogram[] =
 - (void)addDefaultBrowserVideoInstructionsView {
   _instructionsViewController =
       [[DefaultBrowserInstructionsViewController alloc]
-              initWithDismissButton:NO
-                   hasRemindMeLater:NO
-          useDefaultAppsDestination:IsDefaultAppsDestinationAvailable()
-                           hasSteps:YES
-                          titleText:nil];
+          initWithDismissButton:NO
+               hasRemindMeLater:NO
+                       hasSteps:YES
+                      titleText:nil];
   _instructionsViewController.actionDelegate = self;
   [self addChildViewController:_instructionsViewController];
 

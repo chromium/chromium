@@ -37,7 +37,6 @@
 #import "ios/chrome/browser/safari_data_import/ui/safari_data_import_entry_point_view_controller.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/public/commands/whats_new_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_model.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/signin/model/constants.h"
@@ -342,18 +341,11 @@ constexpr char kPreviewGaiaId[] = "preview_gaia";
       [self presentCredentialProviderPromo];
       return;
     case promos_manager::Promo::DefaultBrowser:
-      [self presentDefaultBrowserPromoWithRemindMeLater:YES
-                              useDefaultAppsDestination:
-                                  IsDefaultAppsDestinationAvailable()];
-      return;
     case promos_manager::Promo::DefaultBrowserOffCycle:
-      [self presentDefaultBrowserPromoWithRemindMeLater:YES
-                              useDefaultAppsDestination:YES];
+      [self presentDefaultBrowserPromoWithRemindMeLater:YES];
       return;
     case promos_manager::Promo::DefaultBrowserRemindMeLater:
-      [self presentDefaultBrowserPromoWithRemindMeLater:NO
-                              useDefaultAppsDestination:
-                                  IsDefaultAppsDestinationAvailable()];
+      [self presentDefaultBrowserPromoWithRemindMeLater:NO];
       return;
     case promos_manager::Promo::EphemeralTheme:
     case promos_manager::Promo::HomeBackgroundCustomization:

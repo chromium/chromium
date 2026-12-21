@@ -324,6 +324,9 @@ TEST_F(DefaultBrowserGenericPromoCoordinatorTest, TestShownFromRemindMeLater) {
 // directly dismissing the FET feature (which the Promos Manager handles).
 TEST_F(DefaultBrowserGenericPromoCoordinatorTest,
        TestShownFromOffCycleTrigger) {
+  if (!IsDefaultAppsDestinationAvailable()) {
+    GTEST_SKIP() << "The off-cycle promo requires iOS 18.3+.";
+  }
   coordinator_.promoWasFromOffCycleTrigger = YES;
 
   DefaultBrowserInstructionsViewController* promo = StartAndGetPromo();

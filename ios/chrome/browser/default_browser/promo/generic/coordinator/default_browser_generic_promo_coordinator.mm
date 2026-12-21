@@ -160,12 +160,10 @@ using base::UserMetricsAction;
           feature_engagement::kIPHiOSPromoDefaultBrowserReminderFeature) &&
       !_promoWasFromRemindMeLater;
   _viewController = [[DefaultBrowserInstructionsViewController alloc]
-          initWithDismissButton:YES
-               hasRemindMeLater:hasRemindMeLater
-      useDefaultAppsDestination:IsDefaultAppsDestinationAvailable() ||
-                                _promoWasFromOffCycleTrigger
-                       hasSteps:NO
-                      titleText:nil];
+      initWithDismissButton:YES
+           hasRemindMeLater:hasRemindMeLater
+                   hasSteps:NO
+                  titleText:nil];
   _viewController.actionDelegate = self;
 
   CHECK(_viewController);

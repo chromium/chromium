@@ -45,10 +45,8 @@
 - (void)presentAlertProviderPromo:(id<StandardPromoAlertProvider>)alertProvider;
 
 // Presents `DefaultBrowserInstructionsViewController` over `self` configured
-// with `hasRemindMeLater` and `useDefaultAppsDestination`.
-- (void)presentDefaultBrowserPromoWithRemindMeLater:(BOOL)hasRemindMeLater
-                          useDefaultAppsDestination:
-                              (BOOL)useDefaultAppsDestination;
+// with `hasRemindMeLater`.
+- (void)presentDefaultBrowserPromoWithRemindMeLater:(BOOL)hasRemindMeLater;
 
 // Dismisses the currently presented promo preview, if any.
 - (void)dismissPresentedPromo;

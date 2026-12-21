@@ -20,7 +20,6 @@ source_set("default_browser") {
     "//ios/chrome/browser/settings/ui_bundled/resources",
     "//ios/chrome/browser/shared/model/application_context",
     "//ios/chrome/browser/shared/public/commands",
-    "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/browser/shared/ui/table_view:utils",
     "//ios/chrome/browser/shared/ui/table_view/cells",
     "//ios/chrome/common/ui/button_stack",

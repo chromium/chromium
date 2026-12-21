@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/default_browser/promo/ui/default_browser_instructions_view_controller.h"
 
 #import "base/i18n/rtl.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/animated_promo/animated_promo_configuration.h"
 #import "ios/chrome/browser/shared/ui/animated_promo/animated_promo_utils.h"
 #import "ios/chrome/browser/shared/ui/brick_configurations/animation_brick_configuration.h"
@@ -45,10 +46,10 @@ NSString* const kChromeSecondaryKeypath = @"IDS_CHROME_SECONDARY";
 NSString* const kSettingsKeypath = @"IDS_IOS_SETTINGS";
 
 // Returns the animation name.
-NSString* AnimationAssetName(BOOL useDefaultAppsDestination) {
+NSString* AnimationAssetName() {
   BOOL isTablet = ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET;
   BOOL isRTL = base::i18n::IsRTL();
-  if (useDefaultAppsDestination) {
+  if (IsDefaultAppsDestinationAvailable()) {
     if (isTablet) {
       return isRTL ? kDefaultBrowserDefaultAppsAnimationRtlIpad
                    : kDefaultBrowserDefaultAppsAnimationIpad;
@@ -67,8 +68,8 @@ NSString* AnimationAssetName(BOOL useDefaultAppsDestination) {
 
 // Returns the animation name in dark mode, or nil if the animation uses dynamic
 // colors instead of a separate dark mode asset.
-NSString* AnimationAssetNameDarkmode(BOOL useDefaultAppsDestination) {
-  if (useDefaultAppsDestination ||
+NSString* AnimationAssetNameDarkmode() {
+  if (IsDefaultAppsDestinationAvailable() ||
       ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET ||
       !base::i18n::IsRTL()) {
     return nil;
@@ -78,10 +79,9 @@ NSString* AnimationAssetNameDarkmode(BOOL useDefaultAppsDestination) {
 }
 
 // Returns the color provider for the animations using dynamic colors.
-NSDictionary<NSString*, UIColor*>* ColorProvider(
-    BOOL useDefaultAppsDestination) {
+NSDictionary<NSString*, UIColor*>* ColorProvider() {
   NSString* chromeSecondaryColor =
-      (useDefaultAppsDestination &&
+      (IsDefaultAppsDestinationAvailable() &&
        ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET)
           ? kTextTertiaryColor
           : kTextSecondaryColor;
@@ -129,7 +129,6 @@ NSString* const kDefaultBrowserInstructionsViewDarkAnimationViewId =
 
 - (instancetype)initWithDismissButton:(BOOL)hasDismissButton
                      hasRemindMeLater:(BOOL)hasRemindMeLater
-            useDefaultAppsDestination:(BOOL)useDefaultAppsDestination
                              hasSteps:(BOOL)hasSteps
                             titleText:(NSString*)titleText {
   ButtonStackConfiguration* buttonStackConfiguration =
@@ -147,20 +146,17 @@ NSString* const kDefaultBrowserInstructionsViewDarkAnimationViewId =
 
   AnimationBrickConfiguration* animationConfiguration =
       [[AnimationBrickConfiguration alloc] init];
-  animationConfiguration.animationName =
-      AnimationAssetName(useDefaultAppsDestination);
+  animationConfiguration.animationName = AnimationAssetName();
   animationConfiguration.accessibilityID =
       kDefaultBrowserInstructionsViewAnimationViewId;
   animationConfiguration.darkAccessibilityID =
       kDefaultBrowserInstructionsViewDarkAnimationViewId;
-  NSString* darkAnimationName =
-      AnimationAssetNameDarkmode(useDefaultAppsDestination);
+  NSString* darkAnimationName = AnimationAssetNameDarkmode();
   if (darkAnimationName) {
     animationConfiguration.darkAnimationName = darkAnimationName;
   } else {
     animationConfiguration.useLegacyDarkMode = NO;
-    NSDictionary<NSString*, UIColor*>* colorProvider =
-        ColorProvider(useDefaultAppsDestination);
+    NSDictionary<NSString*, UIColor*>* colorProvider = ColorProvider();
     animationConfiguration.lightModeColorProvider = colorProvider;
     animationConfiguration.darkModeColorProvider = colorProvider;
   }
@@ -189,7 +185,7 @@ NSString* const kDefaultBrowserInstructionsViewDarkAnimationViewId =
 
   if (hasSteps) {
     NSMutableArray* defaultBrowserSteps = [[NSMutableArray alloc] init];
-    if (useDefaultAppsDestination) {
+    if (IsDefaultAppsDestinationAvailable()) {
       [defaultBrowserSteps
           addObject:
               l10n_util::GetNSString(
@@ -215,7 +211,7 @@ NSString* const kDefaultBrowserInstructionsViewDarkAnimationViewId =
     instructionView.translatesAutoresizingMaskIntoConstraints = NO;
   } else {
     titleConfiguration.subtitle =
-        useDefaultAppsDestination
+        IsDefaultAppsDestinationAvailable()
             ? l10n_util::GetNSString(
                   IDS_IOS_DEFAULT_BROWSER_VIDEO_PROMO_DEFAULT_APPS_SUBTITLE_TEXT)
             : l10n_util::GetNSString(
