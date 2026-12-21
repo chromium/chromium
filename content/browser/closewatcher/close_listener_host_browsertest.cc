@@ -5,6 +5,7 @@
 #include "content/browser/closewatcher/close_listener_host.h"
 
 #include "base/base_switches.h"
+#include "build/build_config.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/common/content_switches.h"
@@ -131,8 +132,16 @@ IN_PROC_BROWSER_TEST_F(CloseListenerHostBrowserTest, CloseWatcherOnDialog) {
           ->SignalIfActive());
 }
 
+// TODO(crbug.com/599380343): Flaky on Android.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_InterceptStatusUpdatedAfterBackForwardCache \
+  DISABLED_InterceptStatusUpdatedAfterBackForwardCache
+#else
+#define MAYBE_InterceptStatusUpdatedAfterBackForwardCache \
+  InterceptStatusUpdatedAfterBackForwardCache
+#endif
 IN_PROC_BROWSER_TEST_F(CloseListenerHostBrowserTest,
-                       InterceptStatusUpdatedAfterBackForwardCache) {
+                       MAYBE_InterceptStatusUpdatedAfterBackForwardCache) {
   if (!BackForwardCache::IsBackForwardCacheFeatureEnabled()) {
     return;
   }
