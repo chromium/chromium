@@ -1001,6 +1001,35 @@ public class TtcSessionMediatorTest {
         verify(mService).endSession();
     }
 
+    // Nor does a window that has no session to host because TTC isn't available in it, as it may
+    // not be in a window of another profile.
+    @Test
+    public void testWindowWithoutServiceDoesNotKeepSessionAlive() {
+        when(mService.isSessionActive()).thenReturn(true);
+        TtcSessionMediator mediator = createMediator();
+        // TTC isn't available to the window that opens next.
+        when(mService.isEnabled()).thenReturn(false);
+        Activity otherActivity = Robolectric.buildActivity(Activity.class).create().get();
+        ApplicationStatus.onStateChangeForTesting(
+                otherActivity, org.chromium.base.ActivityState.RESUMED);
+        WindowAndroid otherWindowAndroid = mock(WindowAndroid.class);
+        when(otherWindowAndroid.getActivity()).thenReturn(new WeakReference<>(otherActivity));
+        SettableMonotonicObservableSupplier<Profile> otherProfileSupplier =
+                ObservableSuppliers.createMonotonic();
+        otherProfileSupplier.set(mProfile);
+        new TtcSessionMediator(
+                new PropertyModel(TtcSessionProperties.ALL_KEYS),
+                otherWindowAndroid,
+                otherProfileSupplier,
+                mOtherLifecycleDispatcher,
+                new TtcEntryPoint(),
+                mCustomTabLauncher,
+                delegate -> mSigninCoordinator);
+
+        mediator.onStopWithNative();
+        verify(mService).endSession();
+    }
+
     @Test
     public void testShowsSessionOnlyInWindowsTheServiceSays() {
         when(mService.isSessionActive()).thenReturn(true);

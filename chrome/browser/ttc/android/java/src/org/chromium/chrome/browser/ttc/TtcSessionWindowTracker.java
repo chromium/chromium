@@ -10,9 +10,11 @@ import android.os.Handler;
 import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ApplicationStatus.ActivityStateListener;
+import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
 import org.chromium.build.annotations.NullMarked;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
@@ -30,18 +32,32 @@ import java.util.WeakHashMap;
  * soon as a newly launched one is resumed, which can be before that. So when the last visible
  * window goes away while a browser window activity is visible that hasn't reported yet (for example
  * one the session itself just opened with create_window), the session is kept until that activity
- * either reports or stops. Every window reports once ready, whether or not it hosts the session UI,
- * so an incognito window isn't waited for once it is up.
+ * either reports or stops. Every window reports once ready, whether or not it hosts the session UI
+ * and whichever profile it belongs to, so neither an incognito window nor a window of another
+ * profile is waited for once it is up.
  *
  * <p>An activity that is recreated, e.g. for a theme or display change, stops before its
  * replacement is created. Android creates the replacement right away, without handling any other
  * message in between, so a window going away for recreation is only checked after the current
  * message. By then the replacement is visible and is waited for like any other starting window.
  *
- * <p>There is one tracker per profile, owned by its {@link TtcKeyedService}.
+ * <p>There is one tracker per profile, owned by its {@link TtcKeyedService}. Which activities are
+ * ready is shared by all trackers, since an activity reports only once and a tracker can't tell
+ * which profile an activity that hasn't reported belongs to.
  */
 @NullMarked
 class TtcSessionWindowTracker {
+    // Activities of windows whose native side is up, hosting a session UI or not, of any profile.
+    // A visible activity of the same type that isn't among them is still starting.
+    private static final Set<Activity> sReadyActivities =
+            Collections.newSetFromMap(new WeakHashMap<>());
+
+    // Activity classes seen in onWindowReady(), kept so GC doesn't lose them.
+    private static final Set<Class<? extends Activity>> sHostActivityClasses = new HashSet<>();
+
+    // Trackers that are keeping their session alive for an activity that is still starting.
+    private static final Set<TtcSessionWindowTracker> sWaitingTrackers = new HashSet<>();
+
     private final Runnable mEndSession;
     private final Runnable mOnVisibleWindowsChanged;
     private final Handler mHandler = ThreadUtils.getUiThreadHandler();
@@ -49,13 +65,6 @@ class TtcSessionWindowTracker {
 
     // Windows hosting a visible session UI.
     private final Set<Object> mVisibleWindows = new HashSet<>();
-
-    // Activities of windows whose native side is up, hosting the session UI or not. A visible
-    // activity of the same type that isn't among them is still starting.
-    private final Set<Activity> mReadyActivities = Collections.newSetFromMap(new WeakHashMap<>());
-
-    // Activity classes seen in onWindowReady(), kept so GC doesn't lose them.
-    private final Set<Class<? extends Activity>> mHostActivityClasses = new HashSet<>();
 
     // Set while the session is being kept alive for an activity that is still starting.
     private boolean mWaitingForWindow;
@@ -85,15 +94,27 @@ class TtcSessionWindowTracker {
     }
 
     /**
-     * Records that the window with {@code activity} has its native side up, so it is no longer
-     * waited for. A window that hosts the session UI must call {@link #addVisibleWindow} first if
-     * it is visible, since this may otherwise end the session it was being kept alive for.
+     * Records that the window with {@code activity} has its native side up, so no profile's session
+     * waits for it any longer. A window that hosts a session UI must call {@link #addVisibleWindow}
+     * on that profile's tracker first if it is visible, since this may otherwise end the session it
+     * was being kept alive for.
      */
-    void onWindowReady(Activity activity) {
+    static void onWindowReady(Activity activity) {
         ThreadUtils.assertOnUiThread();
-        mReadyActivities.add(activity);
-        mHostActivityClasses.add(activity.getClass());
-        if (mWaitingForWindow) endSessionUnlessWindowStarting();
+        sReadyActivities.add(activity);
+        sHostActivityClasses.add(activity.getClass());
+        // A lambda, so that it is optimized away with the call outside of tests.
+        ResettersForTesting.register(
+                () -> {
+                    sReadyActivities.clear();
+                    sHostActivityClasses.clear();
+                    sWaitingTrackers.clear();
+                });
+        // Copied because a tracker that stops waiting removes itself.
+        for (TtcSessionWindowTracker tracker : new ArrayList<>(sWaitingTrackers)) {
+            // Ending one session may have stopped another tracker from waiting.
+            if (tracker.mWaitingForWindow) tracker.endSessionUnlessWindowStarting();
+        }
     }
 
     /** Records that {@code window} is visible and hosting the session UI. Idempotent. */
@@ -170,8 +191,10 @@ class TtcSessionWindowTracker {
         if (waiting == mWaitingForWindow) return;
         mWaitingForWindow = waiting;
         if (waiting) {
+            sWaitingTrackers.add(this);
             ApplicationStatus.registerStateListenerForAllActivities(mActivityStateListener);
         } else {
+            sWaitingTrackers.remove(this);
             ApplicationStatus.unregisterActivityStateListener(mActivityStateListener);
         }
     }
@@ -183,8 +206,8 @@ class TtcSessionWindowTracker {
      * test's first window is a subclass of the ChromeTabbedActivity that create_window opens.
      */
     private boolean isStartingHostActivity(Activity activity) {
-        if (mReadyActivities.contains(activity)) return false;
-        for (Class<? extends Activity> hostClass : mHostActivityClasses) {
+        if (sReadyActivities.contains(activity)) return false;
+        for (Class<? extends Activity> hostClass : sHostActivityClasses) {
             if (hostClass.isInstance(activity) || activity.getClass().isAssignableFrom(hostClass)) {
                 return true;
             }

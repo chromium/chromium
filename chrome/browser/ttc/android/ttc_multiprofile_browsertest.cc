@@ -98,14 +98,11 @@ class TtcMultiProfileBrowserTest : public TtcCoreBrowserTestBase {
       java_feature_;
 };
 
-// TODO(crbug.com/597022324): Enable once a profile's session stops waiting for
-// the windows of other profiles.
-//
 // A profile's session ends when that profile's last window closes, even though
 // a window of another profile is still visible. Microphone capture must not
 // carry on for a profile that has no window left.
 IN_PROC_BROWSER_TEST_F(TtcMultiProfileBrowserTest,
-                       DISABLED_ClosingProfilesLastWindowEndsItsSession) {
+                       ClosingProfilesLastWindowEndsItsSession) {
   BrowserWindowInterface* second_window = OpenWindowInSecondProfile();
   ASSERT_TRUE(second_window);
   Profile* second_profile = second_window->GetProfile();

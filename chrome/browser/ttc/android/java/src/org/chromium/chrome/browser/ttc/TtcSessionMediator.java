@@ -550,14 +550,11 @@ class TtcSessionMediator
                 }
             }
         }
-        // This window's native side is up, so the regular profile's session no longer needs to
-        // wait for it, whether it hosts that session (above) or is incognito and never will.
-        TtcKeyedService regularService =
-                TtcSessionCoordinator.getServiceIfAvailable(profile.getOriginalProfile());
+        // This window's native side is up, so no profile's session needs to wait for it any longer,
+        // whether it hosts this profile's session (above), is incognito and never will, or belongs
+        // to another profile.
         Activity activity = mWindowAndroid.getActivity().get();
-        if (regularService != null && activity != null) {
-            regularService.getWindowTracker().onWindowReady(activity);
-        }
+        if (activity != null) TtcSessionWindowTracker.onWindowReady(activity);
     }
 
     /**
