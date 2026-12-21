@@ -5,20 +5,25 @@
 import("//build/config/android/rules.gni")
 import("//third_party/jni_zero/jni_zero.gni")
 
+# Kept separate from :jni_headers because pref_service.h includes
+# PrefService_shared_jni.h and has thousands of includers.
+generate_jni("pref_service_jni") {
+  sources = [ "java/src/org/chromium/components/prefs/PrefService.java" ]
+}
+
 generate_jni("jni_headers") {
-  sources = [
-    "java/src/org/chromium/components/prefs/PrefChangeRegistrar.java",
-    "java/src/org/chromium/components/prefs/PrefService.java",
-  ]
+  sources =
+      [ "java/src/org/chromium/components/prefs/PrefChangeRegistrar.java" ]
 }
 
 android_library("java") {
-  srcjar_deps = [ ":jni_headers" ]
   sources = [
     "java/src/org/chromium/components/prefs/PrefChangeRegistrar.java",
     "java/src/org/chromium/components/prefs/PrefService.java",
   ]
   deps = [
+    ":jni_headers_java",
+    ":pref_service_jni_java",
     "//base:base_java",
     "//build/android:build_java",
     "//third_party/androidx:androidx_annotation_annotation_java",
@@ -30,6 +35,7 @@ robolectric_library("junit") {
   sources = [ "java/src/org/chromium/components/prefs/PrefServiceTest.java" ]
   deps = [
     ":java",
+    ":pref_service_jni_java",
     "//base:base_junit_test_support",
     "//third_party/jni_zero:jni_zero_java",
     "//third_party/junit",

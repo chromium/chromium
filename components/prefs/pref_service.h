@@ -35,6 +35,7 @@
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "components/prefs/android/pref_service_jni/PrefService_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif
 
@@ -408,7 +409,7 @@ class COMPONENTS_PREFS_EXPORT PrefService {
   void RemovePrefObserverAllPrefs(PrefObserver* obs);
 
 #if BUILDFLAG(IS_ANDROID)
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JPrefService> GetJavaObject();
 #endif
 
   // Returns the WriteablePrefStore::PrefWriteFlags for `pref`.

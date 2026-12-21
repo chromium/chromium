@@ -71,7 +71,8 @@ component("prefs") {
       "android/pref_service_android.cc",
       "android/pref_service_android.h",
     ]
-    public_deps += [ "android:jni_headers" ]
+    deps += [ "android:jni_headers" ]
+    public_deps += [ "android:pref_service_jni" ]
   }
 
   # See //build/rust/crubit/assert_no_deps_on_rust_api_from_cpp.gni.

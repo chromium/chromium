@@ -388,7 +388,7 @@ void PrefService::RemovePrefObserverAllPrefs(PrefObserver* obs) {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-jni_zero::ScopedJavaLocalRef<jobject> PrefService::GetJavaObject() {
+jni_zero::ScopedJavaLocalRef<JPrefService> PrefService::GetJavaObject() {
   if (!pref_service_android_) {
     pref_service_android_ = std::make_unique<PrefServiceAndroid>(this);
   }
