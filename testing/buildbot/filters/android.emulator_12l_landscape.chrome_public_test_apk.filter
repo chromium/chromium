@@ -9,3 +9,6 @@
 -org.chromium.chrome.browser.webapps.WebappNavigationTest.testCloseButtonReturnsToUrlBeforeRedirects
 -org.chromium.chrome.browser.webapps.WebappNavigationTest.testOffScopeNewTabLinkShowsToolbar
 -org.chromium.chrome.browser.webapps.WebappNavigationTest.testOpenInChromeFromContextMenuTabbedChrome
+
+# crbug.com/598254295
+-org.chromium.chrome.browser.webapps.WebApkIntegrationTest.testCrossUidWarmStartShare

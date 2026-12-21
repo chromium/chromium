@@ -1,0 +1,28 @@
+{
+  "scope_url": "https://get-share.webapk.test/",
+  "intent_filters": {
+    "scope_url_scheme": "https",
+    "scope_url_host": "get-share.webapk.test",
+    "scope_url_path_type": "android:pathPrefix",
+    "scope_url_path": "/"
+  },
+  "start_url": "https://get-share.webapk.test/",
+  "icon_urls_and_icon_murmur2_hashes": "https://get-share.webapk.test/icon1.png 0 https://get-share.webapk.test/icon2.png 0",
+  "web_manifest_url": "https://get-share.webapk.test/manifest.json",
+  "web_manifest_id": "https://get-share.webapk.test/",
+  "app_key": "https://get-share.webapk.test/manifest.json",
+  "bound_webapk": {
+    "runtime_host": "org.chromium.chrome.tests",
+    "runtime_host_application_name": "Chromium"
+  },
+  "share_template": [{
+    "index": "0",
+    "title": "Share Text (GET)",
+    "action": "https://get-share.webapk.test/echoall",
+    "method": "GET",
+    "param_title": "title",
+    "param_text": "text",
+    "param_url": "url",
+    "is_file_upload": false
+  }]
+}
