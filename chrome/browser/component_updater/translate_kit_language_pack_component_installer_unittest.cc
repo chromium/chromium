@@ -30,6 +30,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_path_override.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "base/version.h"
 #include "chrome/test/base/testing_browser_process.h"
@@ -44,6 +45,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/prefs/testing_pref_store.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
+#include "components/update_client/cancellation.h"
 #include "components/update_client/update_client.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -54,6 +56,8 @@ namespace component_updater {
 namespace {
 
 using ::on_device_translation::LanguagePackKey;
+using RegistrationResult =
+    TranslateKitLanguagePackComponentManager::RegistrationResult;
 using ::testing::_;
 using ::testing::Return;
 
@@ -95,8 +99,8 @@ void CreateFakeInstallation(const base::FilePath& base_dir,
 }
 
 // Wires a `MockComponentUpdateService` to retain registered `CrxInstaller`s,
-// list their IDs from `GetComponentIDs()`, and invoke `installer->Uninstall()`
-// on `UnregisterComponent()`.
+// list their IDs from `GetComponentIDs()`, invoke `installer->Uninstall()` on
+// `UnregisterComponent()`, and accept `Cancel()` calls.
 struct MockServiceState {
   base::flat_map<std::string, scoped_refptr<update_client::CrxInstaller>>
       installers;
@@ -115,6 +119,7 @@ struct MockServiceState {
           installers[reg.app_id] = reg.installer;
           return true;
         });
+    ON_CALL(service, Cancel(_, _)).WillByDefault(Return(false));
     ON_CALL(service, UnregisterComponent(_))
         .WillByDefault([this](const std::string& id) {
           auto it = installers.find(id);
@@ -186,6 +191,10 @@ class TranslateKitLanguagePackComponentTest : public ::testing::Test {
     return pref_service_.HasPrefPath(RegisteredPref(key));
   }
 
+  base::FilePath PackPath(LanguagePackKey key) const {
+    return pref_service_.GetFilePath(PathPref(key));
+  }
+
   bool HasPathPref(LanguagePackKey key) const {
     return pref_service_.HasPrefPath(PathPref(key));
   }
@@ -215,6 +224,10 @@ class TranslateKitLanguagePackComponentTest : public ::testing::Test {
     return UserPackDir(key).AppendASCII(kFakeTranslateKitVersion);
   }
 
+  void CreateUserPackDir(LanguagePackKey key) {
+    PopulatePackFiles(UserPackVersionDir(key), key);
+  }
+
   void SetInstalledPack(LanguagePackKey key, bool registered = true) {
     SetRegistered(key, registered);
     SetPackPath(key, UserPackVersionDir(key));
@@ -223,6 +236,15 @@ class TranslateKitLanguagePackComponentTest : public ::testing::Test {
   void SetVersion(std::string_view version_str) {
     fake_version_ = base::Version(version_str);
     fake_manifest_.Set("version", version_str);
+  }
+
+  RegistrationResult RegisterSync(
+      LanguagePackKey key,
+      base::RepeatingClosure on_ready = base::DoNothing()) {
+    base::test::TestFuture<RegistrationResult> future;
+    manager_.Register(&service_, pref_service(), key, future.GetCallback(),
+                      std::move(on_ready));
+    return future.Get();
   }
 
   void FlushPendingTasks() {
@@ -246,7 +268,7 @@ class TranslateKitLanguagePackComponentTest : public ::testing::Test {
     EXPECT_CALL(service_, UnregisterComponent(_)).Times(0);
 
     manager_.Register(&service_, pref_service(), LanguagePackKey::kEn_Fr,
-                      base::BindOnce([]() { NOTREACHED(); }),
+                      base::BindOnce([](RegistrationResult) { NOTREACHED(); }),
                       base::BindRepeating([]() { NOTREACHED(); }));
     manager_.RegisterComponentsForUpdate(&service_, pref_service(),
                                          /*resume_unfinished_downloads=*/false);
@@ -279,15 +301,13 @@ class TranslateKitLanguagePackComponentTest : public ::testing::Test {
 };
 
 TEST_F(TranslateKitLanguagePackComponentTest, ComponentRegistration) {
-  base::RunLoop run_loop;
   base::RunLoop on_ready_loop;
   EXPECT_CALL(service_, RegisterComponent(_));
   EXPECT_CALL(service_, GetComponentIDs());
   // This is needed for triggering the on_ready callback.
   CreateFakeInstallation(fake_install_dir_.GetPath(), LanguagePackKey::kEn_Es);
-  manager_.Register(&service_, pref_service(), LanguagePackKey::kEn_Es,
-                    run_loop.QuitClosure(), on_ready_loop.QuitClosure());
-  run_loop.Run();
+  EXPECT_EQ(RegisterSync(LanguagePackKey::kEn_Es, on_ready_loop.QuitClosure()),
+            RegistrationResult::kRegistered);
   on_ready_loop.Run();
 }
 
@@ -356,6 +376,7 @@ TEST_F(TranslateKitLanguagePackComponentTest,
        RegisterComponentsForUpdateClearsStaleMissingPack) {
   const std::string en_es_id = GetPackComponentId(LanguagePackKey::kEn_Es);
   EXPECT_CALL(service_, RegisterComponent(_)).Times(1);
+  EXPECT_CALL(service_, Cancel(en_es_id, _)).Times(1);
   EXPECT_CALL(service_, UnregisterComponent(en_es_id)).Times(1);
 
   SetRegistered(LanguagePackKey::kEn_Es, true);
@@ -375,6 +396,7 @@ TEST_F(TranslateKitLanguagePackComponentTest,
        RegisterComponentsForUpdateClearsPackWithMissingManifest) {
   const std::string en_es_id = GetPackComponentId(LanguagePackKey::kEn_Es);
   EXPECT_CALL(service_, RegisterComponent(_)).Times(1);
+  EXPECT_CALL(service_, Cancel(en_es_id, _)).Times(1);
   EXPECT_CALL(service_, UnregisterComponent(en_es_id)).Times(1);
 
   CreateFakeInstallation(install_dir(), LanguagePackKey::kEn_Es);
@@ -394,6 +416,25 @@ TEST_F(TranslateKitLanguagePackComponentTest,
   EXPECT_FALSE(HasRegisteredPref(LanguagePackKey::kEn_Es));
   EXPECT_FALSE(HasPathPref(LanguagePackKey::kEn_Es));
   EXPECT_TRUE(pref_service_.user_prefs_store()->committed());
+}
+
+TEST_F(TranslateKitLanguagePackComponentTest,
+       RegisterComponentsForUpdateDoesNotUninstallAlreadyRegisteredPack) {
+  SetInstalledPack(LanguagePackKey::kEn_Es);
+
+  EXPECT_CALL(service_, GetComponentIDs())
+      .WillOnce(Return(std::vector<std::string>{
+          GetPackComponentId(LanguagePackKey::kEn_Es)}));
+  EXPECT_CALL(service_, RegisterComponent(_)).Times(0);
+  EXPECT_CALL(service_, UnregisterComponent(_)).Times(0);
+
+  manager_.RegisterComponentsForUpdate(&service_, pref_service(),
+                                       /*resume_unfinished_downloads=*/false);
+  FlushPendingTasks();
+
+  EXPECT_TRUE(IsRegistered(LanguagePackKey::kEn_Es));
+  EXPECT_EQ(PackPath(LanguagePackKey::kEn_Es),
+            UserPackVersionDir(LanguagePackKey::kEn_Es));
 }
 
 TEST_F(TranslateKitLanguagePackComponentTest,
@@ -418,10 +459,16 @@ TEST_F(TranslateKitLanguagePackComponentTest,
        RegisterAndUninstallCommitPendingWrite) {
   const std::string en_es_id = GetPackComponentId(LanguagePackKey::kEn_Es);
   EXPECT_CALL(service_, RegisterComponent(_)).Times(1);
+  EXPECT_CALL(
+      service_,
+      Cancel(en_es_id, update_client::CancelMode::kDeletePartialDownload))
+      .Times(1);
   EXPECT_CALL(service_, UnregisterComponent(en_es_id)).Times(1);
 
-  manager_.Register(&service_, pref_service(), LanguagePackKey::kEn_Es,
-                    base::OnceClosure(), base::RepeatingClosure());
+  manager_.Register(
+      &service_, pref_service(), LanguagePackKey::kEn_Es,
+      TranslateKitLanguagePackComponentManager::RegisteredCallback(),
+      base::RepeatingClosure());
   EXPECT_TRUE(pref_service_.user_prefs_store()->committed());
   env().RunUntilIdle();
 
@@ -437,15 +484,27 @@ TEST_F(TranslateKitLanguagePackComponentTest,
 TEST_F(TranslateKitLanguagePackComponentTest,
        ComponentRegistrationAlreadyRegistered) {
   EXPECT_CALL(service_, GetComponentIDs())
-      .WillOnce(Return(std::vector<std::string>{
+      .WillRepeatedly(Return(std::vector<std::string>{
           GetPackComponentId(LanguagePackKey::kEn_Es)}));
   EXPECT_CALL(service_, RegisterComponent(_)).Times(0);
 
-  manager_.Register(
-      &service_, pref_service(), LanguagePackKey::kEn_Es,
-      /*registered_callback=*/base::BindOnce([]() { NOTREACHED(); }),
-      base::BindRepeating([]() { NOTREACHED(); }));
-  env().RunUntilIdle();
+  base::test::TestFuture<RegistrationResult> future;
+  manager_.Register(&service_, pref_service(), LanguagePackKey::kEn_Es,
+                    future.GetCallback(),
+                    base::BindRepeating([]() { NOTREACHED(); }));
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_EQ(future.Get(), RegistrationResult::kAlreadyRegistered);
+
+  int calls_after_shutdown = 0;
+  TranslateKitLanguagePackComponentManager local_manager;
+  local_manager.Register(&service_, pref_service(), LanguagePackKey::kEn_Es,
+                         base::BindLambdaForTesting([&](RegistrationResult) {
+                           ++calls_after_shutdown;
+                         }),
+                         base::BindRepeating([]() { NOTREACHED(); }));
+  local_manager.Shutdown();
+  FlushPendingTasks();
+  EXPECT_EQ(calls_after_shutdown, 0);
 }
 
 TEST_F(TranslateKitLanguagePackComponentTest, VerifyInstallation) {
@@ -551,13 +610,34 @@ TEST_F(TranslateKitLanguagePackComponentTest,
 }
 
 TEST_F(TranslateKitLanguagePackComponentTest,
-       UninstallClearsPrefsWithoutUnregisterWhenCusNull) {
+       UninstallDeletesUnregisteredPackDirectoryOnDisk) {
+  // When `cus` is null, prefs are cleared and the pack directory is removed.
+  CreateUserPackDir(LanguagePackKey::kEn_Es);
+  SetInstalledPack(LanguagePackKey::kEn_Es);
   EXPECT_CALL(service_, UnregisterComponent(_)).Times(0);
 
-  SetInstalledPack(LanguagePackKey::kEn_Es);
   manager_.Uninstall(/*cus=*/nullptr, pref_service(), LanguagePackKey::kEn_Es);
+  FlushPendingTasks();
   EXPECT_FALSE(HasRegisteredPref(LanguagePackKey::kEn_Es));
   EXPECT_FALSE(HasPathPref(LanguagePackKey::kEn_Es));
+  EXPECT_FALSE(base::PathExists(UserPackDir(LanguagePackKey::kEn_Es)));
+
+  // When `cus` does not have the pack registered, `Cancel()` and
+  // `UnregisterComponent()` run and fallback `Uninstall()` removes disk files.
+  const std::string en_fr_id = GetPackComponentId(LanguagePackKey::kEn_Fr);
+  CreateUserPackDir(LanguagePackKey::kEn_Fr);
+  SetInstalledPack(LanguagePackKey::kEn_Fr);
+  EXPECT_CALL(
+      service_,
+      Cancel(en_fr_id, update_client::CancelMode::kDeletePartialDownload))
+      .Times(1);
+  EXPECT_CALL(service_, UnregisterComponent(en_fr_id)).Times(1);
+
+  manager_.Uninstall(&service_, pref_service(), LanguagePackKey::kEn_Fr);
+  FlushPendingTasks();
+  EXPECT_FALSE(HasRegisteredPref(LanguagePackKey::kEn_Fr));
+  EXPECT_FALSE(HasPathPref(LanguagePackKey::kEn_Fr));
+  EXPECT_FALSE(base::PathExists(UserPackDir(LanguagePackKey::kEn_Fr)));
 }
 
 TEST_F(TranslateKitLanguagePackComponentTest,

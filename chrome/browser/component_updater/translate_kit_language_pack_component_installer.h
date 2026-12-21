@@ -91,6 +91,12 @@ class TranslateKitLanguagePackComponentInstallerPolicy
 // `ComponentUpdateService` are destroyed.
 class TranslateKitLanguagePackComponentManager {
  public:
+  enum class RegistrationResult {
+    kRegistered,
+    kAlreadyRegistered,
+  };
+  using RegisteredCallback = base::OnceCallback<void(RegistrationResult)>;
+
   TranslateKitLanguagePackComponentManager();
   ~TranslateKitLanguagePackComponentManager();
   TranslateKitLanguagePackComponentManager(
@@ -107,11 +113,13 @@ class TranslateKitLanguagePackComponentManager {
   // Registers the component for `key` with `cus`. Both `cus` and `pref_service`
   // must be non-null; `cus` must outlive the in-flight registration, and
   // `pref_service` is retained by the registered installer policy and must
-  // outlive the registered component.
+  // outlive the registered component. Posts `registered_callback` with
+  // `kAlreadyRegistered` if `key` is already registered with `cus`, dropping it
+  // if `Shutdown()` or browser shutdown occurs first.
   void Register(ComponentUpdateService* cus,
                 PrefService* pref_service,
                 on_device_translation::LanguagePackKey key,
-                base::OnceClosure registered_callback,
+                RegisteredCallback registered_callback,
                 base::RepeatingClosure on_ready_callback);
 
   // Registers previously requested language packs with `cus` so installed packs
@@ -131,10 +139,12 @@ class TranslateKitLanguagePackComponentManager {
   void RegisterComponentsForAutoDownload(ComponentUpdateService* cus,
                                          PrefService* pref_service);
 
-  // Clears `key`'s Local State prefs and unregisters it from `cus`. No-op after
-  // `Shutdown()` or during browser shutdown. `pref_service` must be non-null;
-  // if `cus` is null, prefs are cleared without calling
-  // `UnregisterComponent()`. Neither pointer is retained past the call.
+  // Clears `key`'s Local State prefs, cancels any in-flight update, and
+  // uninstalls its component. When `key` is not registered with `cus` (or `cus`
+  // is null), deletes the pack directory directly via a temporary
+  // `ComponentInstaller` at `BEST_EFFORT` priority. No-op after `Shutdown()` or
+  // during browser shutdown. `pref_service` must be non-null; neither pointer
+  // is retained past the call.
   void Uninstall(ComponentUpdateService* cus,
                  PrefService* pref_service,
                  on_device_translation::LanguagePackKey key);
@@ -148,7 +158,8 @@ class TranslateKitLanguagePackComponentManager {
       PrefService* pref_service,
       on_device_translation::LanguagePackKey key,
       base::FilePath expected_path,
-      scoped_refptr<base::RefCountedData<bool>> ready_called);
+      scoped_refptr<base::RefCountedData<bool>> ready_called,
+      RegistrationResult result);
 
   SEQUENCE_CHECKER(sequence_checker_);
   bool is_shut_down_ = false;

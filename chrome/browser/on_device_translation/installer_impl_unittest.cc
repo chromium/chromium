@@ -119,6 +119,7 @@ class OnDeviceTranslationInstallerTest : public ::testing::Test {
             });
     EXPECT_CALL(*mock_cus, GetOnDemandUpdater())
         .WillRepeatedly(ReturnRef(mock_ondemand_updater_));
+    ON_CALL(*mock_cus, Cancel).WillByDefault(Return(false));
     EXPECT_CALL(*mock_cus, UnregisterComponent).WillRepeatedly(Return(true));
     mock_cus_ = mock_cus.get();
     TestingBrowserProcess::GetGlobal()->SetComponentUpdater(

@@ -679,12 +679,14 @@ void OnDeviceTranslationInstallerImpl::DownloadLanguagePack(
       cus, g_browser_process->local_state(), language_pack,
       base::BindOnce(
           [](base::WeakPtr<OnDeviceTranslationInstallerImpl> installer,
-             LanguagePackKey language_pack) {
-            if (installer) {
-              installer->language_pack_updates_in_progress_.Remove(
-                  language_pack);
-              installer->UpdateLanguagePackOnDemand(language_pack);
+             LanguagePackKey language_pack,
+             component_updater::TranslateKitLanguagePackComponentManager::
+                 RegistrationResult) {
+            if (!installer) {
+              return;
             }
+            installer->language_pack_updates_in_progress_.Remove(language_pack);
+            installer->UpdateLanguagePackOnDemand(language_pack);
           },
           weak_ptr_factory_.GetWeakPtr(), language_pack),
       base::BindRepeating(

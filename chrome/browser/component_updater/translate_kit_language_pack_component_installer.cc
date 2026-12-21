@@ -19,6 +19,7 @@
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -26,9 +27,12 @@
 #include "base/sequence_checker.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_split.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/task/task_traits.h"
 #include "base/values.h"
 #include "base/version.h"
 #include "chrome/browser/browser_process.h"
+#include "components/component_updater/component_installer.h"
 #include "components/component_updater/component_updater_service.h"
 #include "components/crx_file/id_util.h"
 #include "components/on_device_translation/features.h"
@@ -36,6 +40,7 @@
 #include "components/on_device_translation/public/paths.h"
 #include "components/on_device_translation/public/supported_languages.h"
 #include "components/prefs/pref_service.h"
+#include "components/update_client/cancellation.h"
 #include "components/update_client/update_client_errors.h"
 
 namespace component_updater {
@@ -235,14 +240,25 @@ void TranslateKitLanguagePackComponentManager::Register(
     ComponentUpdateService* cus,
     PrefService* pref_service,
     LanguagePackKey key,
-    base::OnceClosure registered_callback,
+    RegisteredCallback registered_callback,
     base::RepeatingClosure on_ready_callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (is_shut_down_ || IsBrowserShuttingDown()) {
     return;
   }
-  // If the component is already installed, do nothing.
   if (IsComponentRegistered(cus, key)) {
+    if (registered_callback) {
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE,
+          base::BindOnce(
+              [](base::WeakPtr<Manager> manager, RegisteredCallback callback) {
+                if (!manager || IsBrowserShuttingDown()) {
+                  return;
+                }
+                std::move(callback).Run(RegistrationResult::kAlreadyRegistered);
+              },
+              weak_ptr_factory_.GetWeakPtr(), std::move(registered_callback)));
+    }
     return;
   }
 
@@ -253,10 +269,15 @@ void TranslateKitLanguagePackComponentManager::Register(
     pref_service->SetBoolean(registered_pref, true);
     pref_service->CommitPendingWrite();
   }
+  base::OnceClosure on_registered;
+  if (registered_callback) {
+    on_registered = base::BindOnce(std::move(registered_callback),
+                                   RegistrationResult::kRegistered);
+  }
   base::MakeRefCounted<ComponentInstaller>(
       std::make_unique<TranslateKitLanguagePackComponentInstallerPolicy>(
           pref_service, key, std::move(on_ready_callback)))
-      ->Register(cus, std::move(registered_callback));
+      ->Register(cus, std::move(on_registered));
 }
 
 void TranslateKitLanguagePackComponentManager::RegisterComponentsForUpdate(
@@ -311,7 +332,7 @@ void TranslateKitLanguagePackComponentManager::RegisterComponentsForUpdate(
               },
               ready_called));
     } else {
-      Register(cus, pref_service, language_pack_key, base::OnceClosure(),
+      Register(cus, pref_service, language_pack_key, RegisteredCallback(),
                base::RepeatingClosure());
     }
   }
@@ -370,7 +391,7 @@ void TranslateKitLanguagePackComponentManager::
   }
 
   for (LanguagePackKey key : keys_to_register) {
-    Register(cus, pref_service, key, base::OnceClosure(),
+    Register(cus, pref_service, key, RegisteredCallback(),
              base::RepeatingClosure());
   }
 }
@@ -396,8 +417,16 @@ void TranslateKitLanguagePackComponentManager::Uninstall(
   if (changed) {
     pref_service->CommitPendingWrite();
   }
+  const std::string crx_id = GetPackComponentId(key);
   if (cus) {
-    cus->UnregisterComponent(GetPackComponentId(key));
+    cus->Cancel(crx_id, update_client::CancelMode::kDeletePartialDownload);
+  }
+  if (!cus || !cus->UnregisterComponent(crx_id)) {
+    base::MakeRefCounted<ComponentInstaller>(
+        std::make_unique<TranslateKitLanguagePackComponentInstallerPolicy>(
+            /*pref_service=*/nullptr, key, base::RepeatingClosure()),
+        /*action_handler=*/nullptr, base::TaskPriority::BEST_EFFORT)
+        ->Uninstall();
   }
 }
 
@@ -406,9 +435,10 @@ void TranslateKitLanguagePackComponentManager::OnUpdateRegistrationComplete(
     PrefService* pref_service,
     LanguagePackKey key,
     base::FilePath expected_path,
-    scoped_refptr<base::RefCountedData<bool>> ready_called) {
+    scoped_refptr<base::RefCountedData<bool>> ready_called,
+    RegistrationResult result) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (ready_called->data) {
+  if (result != RegistrationResult::kRegistered || ready_called->data) {
     return;
   }
   if (pref_service->GetFilePath(on_device_translation::GetComponentPathPrefName(
