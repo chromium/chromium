@@ -630,9 +630,26 @@ bool IsAcceleratedReadbackFormat(media::VideoPixelFormat format) {
     case media::PIXEL_FORMAT_P010LE:
     case media::PIXEL_FORMAT_P210LE:
     case media::PIXEL_FORMAT_P410LE:
+    case media::PIXEL_FORMAT_Y210:
+    case media::PIXEL_FORMAT_Y410:
       return true;
     default:
       return false;
+  }
+}
+
+// The packed format that carries the same samples as a 10 bit 4:2:2 or 4:4:4
+// encoder input format, which the encoder takes directly as a GPU frame. The
+// planar formats stay the input of CPU frames, which get packed by the encoder.
+media::VideoPixelFormat GetPackedReadbackFormat(
+    media::VideoPixelFormat input_format) {
+  switch (input_format) {
+    case media::PIXEL_FORMAT_P210LE:
+      return media::PIXEL_FORMAT_Y210;
+    case media::PIXEL_FORMAT_P410LE:
+      return media::PIXEL_FORMAT_Y410;
+    default:
+      return media::PIXEL_FORMAT_UNKNOWN;
   }
 }
 
@@ -1114,6 +1131,16 @@ bool VideoEncoder::StartReadback(scoped_refptr<media::VideoFrame> frame,
         IsAcceleratedReadbackFormat(readback_format) &&
         std::ranges::contains(encoder_info_.gpu_supported_pixel_formats,
                               readback_format);
+    // Prefer rendering straight into the packed format the encoder consumes
+    // over the planar one that would need a conversion.
+    const auto packed_format = GetPackedReadbackFormat(readback_format);
+    if (packed_format != media::PIXEL_FORMAT_UNKNOWN &&
+        std::ranges::contains(encoder_info_.gpu_supported_pixel_formats,
+                              packed_format) &&
+        CanSkiaWriteToReadbackFormat(packed_format)) {
+      readback_format = packed_format;
+      is_accelerated_readback_format = true;
+    }
   }
 
   const bool can_use_gmb =
