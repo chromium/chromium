@@ -18,6 +18,8 @@ source_set("public") {
   sources = [
     "agent_browser_service.cc",
     "agent_browser_service.h",
+    "browser_actuator_log_service.cc",
+    "browser_actuator_log_service.h",
     "browser_actuator_task_client.cc",
     "browser_actuator_task_client.h",
   ]
@@ -26,6 +28,8 @@ source_set("public") {
 
   public_deps = [
     ":feature_list",
+    "//components/browser_actuator/public/proto:browser_actuator_flow_proto",
+    "//components/browser_actuator/public/proto:logging_service_proto",
     "//components/keyed_service/core",
     "//third_party/protobuf:protobuf_lite",
   ]
