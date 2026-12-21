@@ -75,6 +75,7 @@
 #include "chrome/browser/ui/browser_commands.h"  // nogncheck
 #else
 #include "base/android/application_status_listener.h"
+#include "base/android/device_info.h"
 #include "base/callback_list.h"
 #include "base/timer/wall_clock_timer.h"
 #include "chrome/browser/glic/android/glic_helper_android.h"
@@ -2724,6 +2725,11 @@ bool GlicExperimentalTriggeringCoordinator::IsChromeInBackground() const {
 }
 
 bool GlicExperimentalTriggeringCoordinator::HasOrCanOpenBrowserWindow() const {
+#if BUILDFLAG(IS_ANDROID)
+  if (base::android::device_info::is_desktop()) {
+    return GetBrowserWindow() != nullptr && !IsChromeInBackground();
+  }
+#endif
   if (GetBrowserWindow() != nullptr) {
     return true;
   }
@@ -2812,7 +2818,9 @@ void GlicExperimentalTriggeringCoordinator::OnProtoMessage(
   }
 
 #if BUILDFLAG(IS_ANDROID)
-  if (base::FeatureList::IsEnabled(features::kGlicBackgroundTriggering)) {
+  const bool is_background_triggering =
+      base::FeatureList::IsEnabled(features::kGlicBackgroundTriggering);
+  if (is_background_triggering) {
     if (proto.has_request() && proto.request().has_stop_actuation_request()) {
       if (actor_service) {
         actor_service->RemovePendingTask(context_id);
@@ -2829,12 +2837,24 @@ void GlicExperimentalTriggeringCoordinator::OnProtoMessage(
                               std::move(update_callback),
                               std::move(response_callback));
       return;
-    } else if (!HasUpdatesHandler(context_id) && proto.has_request() &&
-               proto.request().has_trigger_actuation_request() &&
-               actor_service && glic_service &&
-               glic_service->enabling().GetExperimentalTriggeringState() ==
-                   syncer::DeviceInfo::GlicExperimentalTriggeringState::
-                       kReady) {
+    }
+  }
+  if (proto.has_request() && proto.request().has_trigger_actuation_request() &&
+      !HasUpdatesHandler(context_id) &&
+      glic_service->enabling().GetExperimentalTriggeringState() ==
+          syncer::DeviceInfo::GlicExperimentalTriggeringState::kReady) {
+    if (base::android::device_info::is_desktop() && IsChromeInBackground()) {
+      // Only new triggers are blocked here; background continuations stay on
+      // the existing tab via offscreen rendering rather than a hidden tab.
+      RejectBeforeHandler(
+          context_id, proto, result_logger,
+          GlicExperimentalTriggeringIncomingMessageResult::kNoBrowserWindow,
+          "Background actuation is unsupported on desktop.",
+          std::move(response_callback),
+          BuildChromeErrorMetadata(kErrorCodeEtNoBrowserWindow));
+      return;
+    }
+    if (is_background_triggering && actor_service) {
       if (!actor_service_observation_.IsObserving()) {
         actor_service_observation_.Observe(actor_service);
       }

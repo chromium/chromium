@@ -78,6 +78,7 @@ class MockGlicExperimentalTriggeringCoordinator
                GlicExperimentalTriggeringUpdateCallback,
                tabs::TabInterface*),
               (override));
+  bool IsChromeInBackground() const override { return false; }
 };
 
 class TestGlicExperimentalTriggeringMessageHandler

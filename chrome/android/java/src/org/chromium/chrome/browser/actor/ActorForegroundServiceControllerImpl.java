@@ -17,6 +17,7 @@ import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
+import org.chromium.base.DeviceInfo;
 import org.chromium.base.Log;
 import org.chromium.base.ThreadUtils;
 import org.chromium.build.BuildConfig;
@@ -175,6 +176,13 @@ public class ActorForegroundServiceControllerImpl implements ActorForegroundServ
                 } else {
                     actorService.notifyBackgroundSetupFailed(glicTriggerMessageId);
                 }
+            }
+            return;
+        }
+        if (DeviceInfo.isDesktop()) {
+            ActorKeyedService actorService = ActorKeyedServiceFactory.getForProfile(profile);
+            if (actorService != null) {
+                actorService.notifyBackgroundSetupFailed(glicTriggerMessageId);
             }
             return;
         }

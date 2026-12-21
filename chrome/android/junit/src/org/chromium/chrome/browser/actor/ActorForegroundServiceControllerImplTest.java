@@ -42,6 +42,7 @@ import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
+import org.chromium.base.DeviceInfo;
 import org.chromium.base.FeatureOverrides;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -75,6 +76,7 @@ public class ActorForegroundServiceControllerImplTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private ActorBackgroundActuationManager mMockBackgroundManager;
+    @Mock private ActorKeyedService mMockActorService;
     @Mock private ActorForegroundServiceImpl mServiceImpl;
     @Mock private ActorForegroundServiceImpl.LocalBinder mBinder;
     @Mock private Notification mNotification;
@@ -97,10 +99,13 @@ public class ActorForegroundServiceControllerImplTest {
         ApplicationStatus.destroyForJUnitTests();
         ApplicationStatus.initialize(RuntimeEnvironment.getApplication());
         TabModelSelectorSupplier.setInstanceForTesting(mTabModelSelector);
+        ActorKeyedServiceFactory.setForTesting(mMockActorService);
     }
 
     @After
     public void tearDown() {
+        DeviceInfo.resetIsDesktopForTesting();
+        ActorKeyedServiceFactory.setForTesting(null);
         TabModelSelectorSupplier.setInstanceForTesting(null);
         ApplicationStatus.destroyForJUnitTests();
     }
@@ -847,6 +852,41 @@ public class ActorForegroundServiceControllerImplTest {
         assertEquals(
                 ActorForegroundServiceController.ActorRoutingSource.INVALID,
                 ActorForegroundServiceController.getActorRoutingSource(outOfRangeIntent));
+    }
+
+    @Test
+    public void testStartBackgroundActuation_Desktop_ActivityNotVisible_NotifiesFailure() {
+        DeviceInfo.setIsDesktopForTesting(true);
+        mController.setBackgroundManagerForTesting(null);
+
+        mController.startBackgroundActuation(mProfile, "test-message-id");
+
+        assertNull(
+                "Should not create manager on desktop when activity is not visible.",
+                mController.getBackgroundActuationManager());
+        verify(mMockActorService).notifyBackgroundSetupFailed("test-message-id");
+    }
+
+    @Test
+    public void testStartBackgroundActuation_Desktop_ActivityVisible_SetsTabReady() {
+        DeviceInfo.setIsDesktopForTesting(true);
+        MultiWindowUtils.setLastAccessedWindowIdForTesting(42);
+        MultiWindowUtils.setActivityByWindowIdForTesting(42, mChromeActivity);
+        ApplicationStatus.onStateChangeForTesting(mChromeActivity, ActivityState.CREATED);
+        ApplicationStatus.onStateChangeForTesting(mChromeActivity, ActivityState.RESUMED);
+
+        mController.setBackgroundManagerForTesting(null);
+        when(mTab.getUrl()).thenReturn(new GURL(UrlConstants.NTP_URL));
+        when(mTab.isIncognito()).thenReturn(false);
+        when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
+
+        mController.startBackgroundActuation(mProfile, "test-message-id");
+
+        assertNull(
+                "Should not create manager when activity is visible.",
+                mController.getBackgroundActuationManager());
+        verify(mMockActorService).setTabReady(mTab, "test-message-id");
+        verify(mMockActorService, never()).notifyBackgroundSetupFailed(any());
     }
 
     public ServiceConnection getServiceConnectionForTesting() {
