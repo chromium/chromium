@@ -4,18 +4,17 @@
 
 #include "content/public/browser/tracing_support.h"
 
+#include <cstdint>
 #include <optional>
 
 #include "base/hash/hash.h"
 #include "base/no_destructor.h"
+#include "base/rand_util.h"
 #include "base/trace_event/trace_event.h"
 #include "third_party/blink/public/common/tracing_support.h"
 
 namespace content {
 namespace {
-// A random value mixed into child process track uuids to avoid collisions with
-// other types of tracks.
-static constexpr uint64_t kProcessTrackMagic = 0x12E91CFDD3E3509Bul;
 
 std::optional<base::trace_event::TrackRegistration<perfetto::NamedTrack>>&
 GetWebContentsListTrackRegistrationStorage() {
@@ -28,8 +27,11 @@ GetWebContentsListTrackRegistrationStorage() {
 }  // namespace
 
 perfetto::Track GetChildProcessTracingTrack(ChildProcessId process_id) {
+  // Use a per-process random seed so different browser/WebView instances don't
+  // generate colliding track UUIDs for the same `ChildProcessId`.
+  static const uint64_t kProcessTrackSeed = base::RandUint64();
   return perfetto::Track::Global(base::HashInts(
-      kProcessTrackMagic, std::hash<ChildProcessId>()(process_id)));
+      kProcessTrackSeed, std::hash<ChildProcessId>()(process_id)));
 }
 
 perfetto::NamedTrack CreateTracingTrackUnderChildProcess(
