@@ -1887,6 +1887,7 @@ source_set("chrome_extensions_browser_client") {
   deps = [
     "//base",
     "//chrome/browser:browser_process",
+    "//chrome/browser/agents:capabilities",
     "//chrome/browser/app_mode",
     "//chrome/browser/content_settings:content_settings_factory",
     "//chrome/browser/download",

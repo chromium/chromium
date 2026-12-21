@@ -7,6 +7,9 @@
 namespace extensions {
 namespace function_constants {
 
+// The error for a call to an extension API that the caller may not use.
+const char kApiAccessDenied[] = "Access to extension API denied.";
+
 // An error thrown when determining the WebContents that sent the request for
 // the API call failed. Note: typically, this would only happen if the
 // WebContents disappeared after the API call (i.e., the caller is no longer

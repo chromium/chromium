@@ -459,7 +459,13 @@ bool ExtensionFunction::HasPermission() const {
           name_, extension_.get(), source_context_type_, source_url(),
           extensions::CheckAliasStatus::ALLOWED, context_id_,
           *GetContextData());
-  return availability.is_available();
+  if (!availability.is_available()) {
+    return false;
+  }
+  // The embedder can take an API away from an extension at run time.
+  return !extension_ ||
+         extensions::ExtensionsBrowserClient::Get()->IsApiAllowedForExtension(
+             browser_context(), *extension_, name_);
 }
 
 void ExtensionFunction::RespondWithError(std::string error) {

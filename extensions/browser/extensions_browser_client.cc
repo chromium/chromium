@@ -203,6 +203,13 @@ bool ExtensionsBrowserClient::IsUsbDeviceAllowedByPolicy(
   return false;
 }
 
+bool ExtensionsBrowserClient::IsApiAllowedForExtension(
+    content::BrowserContext* context,
+    const Extension& extension,
+    std::string_view api_name) const {
+  return true;
+}
+
 void ExtensionsBrowserClient::GetFavicon(
     content::BrowserContext* browser_context,
     const Extension* extension,

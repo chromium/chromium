@@ -9,6 +9,7 @@ namespace extensions {
 namespace function_constants {
 
 // TODO(devlin): Move ExtensionFunction::kUnknownErrorDoNotUse here.
+extern const char kApiAccessDenied[];
 extern const char kCouldNotFindSenderWebContents[];
 
 }  // namespace function_constants

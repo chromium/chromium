@@ -26,6 +26,7 @@
 #include "build/android_buildflags.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
+#include "chrome/browser/agents/agent_capabilities.h"
 #include "chrome/browser/app_mode/app_mode_utils.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
@@ -945,6 +946,13 @@ bool ChromeExtensionsBrowserClient::IsUsbDeviceAllowedByPolicy(
   // Check against WebUsbAllowDevicesForUrls.
   return usb_chooser_context->usb_policy_allowed_devices().IsDeviceAllowed(
       origin, {vendor_id, product_id});
+}
+
+bool ChromeExtensionsBrowserClient::IsApiAllowedForExtension(
+    content::BrowserContext* context,
+    const Extension& extension,
+    std::string_view api_name) const {
+  return agents::IsApiAllowedForExtension(context, extension, api_name);
 }
 
 void ChromeExtensionsBrowserClient::GetFavicon(

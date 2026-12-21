@@ -167,8 +167,10 @@ class ExtensionFunction : public base::RefCountedThreadSafe<
   // Returns true if the function has permission to run.
   //
   // This checks the Extension's permissions against the features declared in
-  // the *_features.json files. Note that some functions may perform additional
-  // checks in Run(), such as for specific host permissions or user gestures.
+  // the *_features.json files, and asks the embedder through
+  // ExtensionsBrowserClient::IsApiAllowedForExtension(). Note that some
+  // functions may perform additional checks in Run(), such as for specific
+  // host permissions or user gestures.
   bool HasPermission() const;
 
   // Sends `error` as an error response.

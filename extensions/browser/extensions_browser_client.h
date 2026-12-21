@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/callback_list.h"
@@ -547,6 +548,23 @@ class ExtensionsBrowserClient {
                                           const ExtensionId& extension_id,
                                           int vendor_id,
                                           int product_id) const;
+
+  // Returns whether `extension` may use the extension API `api_name` in
+  // `context`. `api_name` is the full name of a function or event, such as
+  // "tabs.query" or "tabs.onCreated". This lets the embedder take an API away
+  // from an extension at run time, on top of the availability rules in the
+  // features files. Returns true by default.
+  //
+  // This is asked for extension function calls, for events dispatched through
+  // EventDispatchHelper, and for message channels opened to a tab. Other
+  // message channels and EventRouter::DispatchEventToSender() don't ask.
+  //
+  // TODO(crbug.com/593046030): The renderer doesn't know the answer, so it
+  // still exposes an API that isn't allowed, and calls to it fail. Hide the
+  // API from the bindings as well. This check stays as the enforcement.
+  virtual bool IsApiAllowedForExtension(content::BrowserContext* context,
+                                        const Extension& extension,
+                                        std::string_view api_name) const;
 
   // Populate callback with the asynchronously retrieved cached favicon image.
   virtual void GetFavicon(

@@ -20,6 +20,7 @@
 #include "base/functional/callback.h"
 #include "base/json/json_writer.h"
 #include "base/lazy_instance.h"
+#include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -44,6 +45,7 @@
 #include "extensions/browser/api/messaging/messaging_delegate.h"
 #include "extensions/browser/event_router.h"
 #include "extensions/browser/extension_api_frame_id_map.h"
+#include "extensions/browser/extension_function_constants.h"
 #include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/extension_prefs_factory.h"
 #include "extensions/browser/extension_registry.h"
@@ -141,6 +143,22 @@ BrowserContext* GetContextToUseForExtension(BrowserContext* context,
   return IncognitoInfo::IsSplitMode(extension)
              ? context
              : ExtensionsBrowserClient::Get()->GetOriginalContext(context);
+}
+
+// Returns the full name of the tabs API function that opens a channel of
+// `channel_type` to a tab.
+std::string_view GetTabsApiNameForChannel(mojom::ChannelType channel_type) {
+  switch (channel_type) {
+    case mojom::ChannelType::kSendMessage:
+      return "tabs.sendMessage";
+    case mojom::ChannelType::kSendRequest:
+      return "tabs.sendRequest";
+    case mojom::ChannelType::kConnect:
+      return "tabs.connect";
+    case mojom::ChannelType::kNative:
+      // OpenChannelToTab() rejects native channels.
+      NOTREACHED();
+  }
 }
 
 const Extension* GetExtensionForNativeAppChannel(
@@ -987,6 +1005,26 @@ void MessageService::OpenChannelToTabImpl(
   BrowserContext* source_context = source.browser_context();
   DCHECK(
       ExtensionsBrowserClient::Get()->IsSameContext(source_context, context_));
+
+  const Extension* extension = ExtensionRegistry::Get(source_context)
+                                   ->enabled_extensions()
+                                   .GetByID(extension_id);
+  if (!extension) {
+    // The extension may have been unloaded while the IPC was in flight.
+    return;
+  }
+
+  // tabs.connect(), tabs.sendMessage() and tabs.sendRequest() open a channel
+  // without running an extension function, so ask the embedder here whether
+  // the extension may use them. Do it before looking up the tab, so that the
+  // error doesn't reveal whether the tab exists. This only gates opening a
+  // channel: one that is already open stays open.
+  if (!ExtensionsBrowserClient::Get()->IsApiAllowedForExtension(
+          source_context, *extension, GetTabsApiNameForChannel(channel_type))) {
+    opener_port->DispatchOnDisconnect(function_constants::kApiAccessDenied);
+    return;
+  }
+
   content::WebContents* receiver_contents =
       messaging_delegate_->GetWebContentsByTabId(source_context, tab_id);
   if (!receiver_contents || receiver_contents->GetController().NeedsReload()) {
@@ -1006,16 +1044,6 @@ void MessageService::OpenChannelToTabImpl(
     return;
   }
 
-  const Extension* extension = nullptr;
-  if (!extension_id.empty()) {
-    // Source extension == target extension so the extension must exist, or
-    // where did the IPC come from?
-    extension = ExtensionRegistry::Get(source_context)
-                    ->enabled_extensions()
-                    .GetByID(extension_id);
-    DCHECK(extension);
-  }
-
   // `ValidateSourceContextAndExtractExtensionId` is called before coming here.
   // Therefore, possible origins are either an extension origin or an opaque
   // origin created by an extension. See https://crbug.com/1407087.
@@ -1024,7 +1052,7 @@ void MessageService::OpenChannelToTabImpl(
   if (source.is_for_render_frame()) {
     source_origin = source.GetRenderFrameHost()->GetLastCommittedOrigin();
     source_url = source.GetRenderFrameHost()->GetLastCommittedURL();
-  } else if (source.is_for_service_worker() && extension) {
+  } else if (source.is_for_service_worker()) {
     source_origin = extension->origin();
     source_url = BackgroundInfo::GetBackgroundServiceWorkerScriptURL(extension);
   }

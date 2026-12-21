@@ -38,6 +38,7 @@
 #include "content/public/common/url_constants.h"
 #include "extensions/browser/api_activity_monitor.h"
 #include "extensions/browser/bad_message.h"
+#include "extensions/browser/extension_function_constants.h"
 #include "extensions/browser/extension_function_registry.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_system.h"
@@ -527,8 +528,6 @@ ExtensionFunctionDispatcher::CreateExtensionFunction(
     ExtensionAPI* api,
     ExtensionFunction::ResponseCallback callback,
     content::RenderFrameHost* render_frame_host) {
-  constexpr char kCreationFailed[] = "Access to extension API denied.";
-
   scoped_refptr<ExtensionFunction> function =
       ExtensionFunctionRegistry::GetInstance().NewFunction(
           params_without_args.name);
@@ -536,7 +535,7 @@ ExtensionFunctionDispatcher::CreateExtensionFunction(
     LOG(ERROR) << "Unknown Extension API - " << params_without_args.name;
     ResponseCallbackOnError(std::move(callback),
                             ExtensionFunction::ResponseType::kFailed,
-                            kCreationFailed);
+                            function_constants::kApiAccessDenied);
     return nullptr;
   }
 
@@ -591,7 +590,7 @@ ExtensionFunctionDispatcher::CreateExtensionFunction(
 
   if (!function->HasPermission()) {
     LOG(ERROR) << "Permission denied for " << params_without_args.name;
-    function->RespondWithError(kCreationFailed);
+    function->RespondWithError(function_constants::kApiAccessDenied);
     return nullptr;
   }
 

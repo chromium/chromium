@@ -78,7 +78,8 @@ class EventDispatchHelper {
       std::unique_ptr<Event> event);
 
   // Returns true if the feature for the given `event` is available to the
-  // listener's context.
+  // listener's context, and the embedder allows `extension` to use it (see
+  // `ExtensionsBrowserClient::IsApiAllowedForExtension()`).
   static bool CheckFeatureAvailability(
       const Event& event,
       const Extension* extension,

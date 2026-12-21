@@ -188,7 +188,9 @@ bool EventDispatchHelper::CheckFeatureAvailability(
     return false;
   }
 
-  return true;
+  // The embedder can take an API away from an extension at run time.
+  return !extension || ExtensionsBrowserClient::Get()->IsApiAllowedForExtension(
+                           &listener_context, *extension, event.event_name);
 }
 
 void EventDispatchHelper::DispatchEventImpl(
@@ -381,6 +383,14 @@ bool EventDispatchHelper::TryQueueEventDispatch(
   BrowserContext* browser_context = dispatch_context.browser_context();
 
   if (!CheckPermissions(extension, event, *browser_context, context_type)) {
+    return false;
+  }
+
+  // Check this before queueing, so that an event the extension can't receive
+  // doesn't wake up its background context. `CheckFeatureAvailability()`
+  // checks it too, but only runs once the context has a process.
+  if (!ExtensionsBrowserClient::Get()->IsApiAllowedForExtension(
+          browser_context, *extension, event.event_name)) {
     return false;
   }
 

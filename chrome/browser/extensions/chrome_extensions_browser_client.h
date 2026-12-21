@@ -7,6 +7,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/callback_list.h"
@@ -248,6 +249,9 @@ class ChromeExtensionsBrowserClient : public ExtensionsBrowserClient {
                                   const ExtensionId& extension_id,
                                   int vendor_id,
                                   int product_id) const override;
+  bool IsApiAllowedForExtension(content::BrowserContext* context,
+                                const Extension& extension,
+                                std::string_view api_name) const override;
   void GetFavicon(content::BrowserContext* browser_context,
                   const Extension* extension,
                   const GURL& url,
