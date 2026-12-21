@@ -881,6 +881,9 @@ import java.util.function.Supplier;
      * {@link ChromeTabbedActivity} remains in it. This runs during super.onDestroy(), before
      * onPostDestroy() checks other Recents tasks for incognito tabs, and covers windows whose
      * persisted task ID was cleared or deleted before the task left Recents.
+     *
+     * <p>On Android 17+ the platform removes a finished task from Recents before onDestroy(), so
+     * the task never lingers there and recording it is unnecessary. Remove once minSdk reaches 37.
      */
     private void maybeRecordTabbedTaskClosed(ChromeTabbedActivity closingActivity) {
         int taskId = ApplicationStatus.getTaskId(closingActivity);
