@@ -127,6 +127,7 @@ class MockIntelligentScanDelegate
               (std::optional<safe_browsing::IntelligentScanVerdict> verdict),
               (override));
   MOCK_METHOD(void, OnScamWarningShown, (), (override));
+  MOCK_METHOD(void, RefundIntelligentScanQuota, (), (override));
 };
 
 class FakeSafeBrowsingDatabaseManager : public TestSafeBrowsingDatabaseManager {
@@ -530,6 +531,69 @@ class ClientSideDetectionHostIOSTest : public PlatformTest {
     ExpectClientSideDetectionEvent(
         ClientSideDetectionEvent::kPreClassificationCheckComplete, request_type,
         expected_count);
+  }
+
+  SafeBrowsingUrlAllowList* allow_list() {
+    return SafeBrowsingUrlAllowList::FromWebState(&web_state_);
+  }
+
+  SafeBrowsingUnsafeResourceContainer* unsafe_resource_container() {
+    return SafeBrowsingUnsafeResourceContainer::FromWebState(&web_state_);
+  }
+
+  web::FakeNavigationManager* navigation_manager() {
+    return static_cast<web::FakeNavigationManager*>(
+        web_state_.GetNavigationManager());
+  }
+
+  void EnableCsdEnforcement(base::test::ScopedFeatureList& feature_list) {
+    feature_list.InitAndEnableFeatureWithParameters(
+        safe_browsing::kClientSideDetectionEnabledIos,
+        {{"CsdEnforceIos", "true"}});
+  }
+
+  // Verifies that ShowBlockingPage suppressed the interstitial for `url`
+  // without revoking `expected_allowed_threat` from `SafeBrowsingUrlAllowList`
+  // (`AddPendingUnsafeNavigationDecision()` removes the threat from
+  // `allowed_threats`), adding a pending decision, reloading, or logging
+  // `kWarningShown`.
+  void ExpectBlockingPageSuppressed(
+      const GURL& url,
+      safe_browsing::SBThreatType expected_allowed_threat,
+      safe_browsing::ClientSideDetectionType request_type) {
+    safe_browsing::SBThreatTypeSet allowed_threats;
+    EXPECT_TRUE(
+        allow_list()->AreUnsafeNavigationsAllowed(url, &allowed_threats));
+    EXPECT_TRUE(allowed_threats.Has(expected_allowed_threat));
+    EXPECT_FALSE(allow_list()->IsUnsafeNavigationDecisionPending(url));
+    EXPECT_EQ(unsafe_resource_container()->GetMainFrameUnsafeResource(),
+              nullptr);
+    EXPECT_FALSE(navigation_manager()->ReloadWasCalled());
+    ExpectClientSideDetectionEvent(ClientSideDetectionEvent::kWarningShown,
+                                   request_type, /*expected_count=*/0);
+  }
+
+  // Verifies that ShowBlockingPage recorded a pending decision, stored the
+  // expected UnsafeResource, reloaded the WebState, and logged kWarningShown.
+  void ExpectBlockingPageShown(
+      const GURL& url,
+      safe_browsing::SBThreatType expected_threat_type,
+      safe_browsing::ThreatSubtype expected_subtype,
+      safe_browsing::ClientSideDetectionType request_type) {
+    safe_browsing::SBThreatTypeSet pending_threats;
+    EXPECT_TRUE(
+        allow_list()->IsUnsafeNavigationDecisionPending(url, &pending_threats));
+    EXPECT_TRUE(pending_threats.Has(expected_threat_type));
+
+    const security_interstitials::UnsafeResource* resource =
+        unsafe_resource_container()->GetMainFrameUnsafeResource();
+    ASSERT_TRUE(resource);
+    EXPECT_EQ(resource->url, url);
+    EXPECT_EQ(resource->threat_type, expected_threat_type);
+    EXPECT_EQ(resource->threat_subtype, expected_subtype);
+    EXPECT_TRUE(navigation_manager()->ReloadWasCalled());
+    ExpectClientSideDetectionEvent(ClientSideDetectionEvent::kWarningShown,
+                                   request_type, /*expected_count=*/1);
   }
 
   // Runs standard navigation and pre-classification trigger for sampling tests.
@@ -1946,6 +2010,12 @@ TEST_F(ClientSideDetectionHostIOSTest, ShowBlockingPageEnforcementEnabled) {
   EXPECT_EQ(resource->threat_source,
             safe_browsing::ThreatSource::CLIENT_SIDE_DETECTION);
   EXPECT_EQ(resource->is_from_notification_permission_prompt, false);
+
+  safe_browsing::SBThreatTypeSet pending_threats;
+  EXPECT_TRUE(allow_list()->IsUnsafeNavigationDecisionPending(
+      phishing_url, &pending_threats));
+  EXPECT_TRUE(pending_threats.Has(
+      safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_CLIENT_SIDE_PHISHING));
 
   web::FakeNavigationManager* nav_manager =
       static_cast<web::FakeNavigationManager*>(
@@ -5107,6 +5177,271 @@ TEST_F(
   histogram_tester_.ExpectTotalCount(
       "SBClientPhishing.ClientSideDetectionEvent.NotificationPermissionPrompt",
       0);
+}
+
+// Tests that ShowBlockingPage is suppressed when the user already bypassed a
+// CSD warning on the same origin, preventing an infinite reload loop without
+// revoking the allowlist entry or logging warning-shown metrics, while still
+// refunding SLAMS quota for the dangerous scam verdict.
+TEST_F(ClientSideDetectionHostIOSTest,
+       ShowBlockingPageSuppressedWhenCsdWarningAlreadyBypassed) {
+  base::test::ScopedFeatureList feature_list;
+  EnableCsdEnforcement(feature_list);
+
+  // Record a bypassed CSD warning on a different path of the same origin to
+  // verify SafeBrowsingUrlAllowList's per-origin (empty-path) keying.
+  const GURL bypassed_url("https://phishing.example.com/initial");
+  const GURL phishing_url("https://phishing.example.com/after-bypass");
+  allow_list()->AllowUnsafeNavigations(
+      bypassed_url,
+      safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_CLIENT_SIDE_PHISHING);
+
+  MockIntelligentScanDelegate mock_delegate;
+  std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost(&mock_delegate);
+  // Suppressed scam verdicts refund quota via RefundIntelligentScanQuota() so
+  // browsing a bypassed site does not burn the non-warning daily budget, while
+  // skipping OnScamWarningShown() to avoid logging false warning-shown UMA.
+  EXPECT_CALL(mock_delegate, OnScamWarningShown()).Times(0);
+  EXPECT_CALL(mock_delegate, RefundIntelligentScanQuota()).Times(1);
+
+  host->ShowBlockingPage(
+      phishing_url, safe_browsing::ClientSideDetectionType::TRIGGER_MODELS,
+      /*cached_request_type=*/std::nullopt,
+      safe_browsing::IntelligentScanVerdict::SCAM_EXPERIMENT_VERDICT_1,
+      /*is_phishing=*/true,
+      /*should_show_scam_warning=*/true);
+
+  ExpectBlockingPageSuppressed(
+      phishing_url,
+      safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_CLIENT_SIDE_PHISHING,
+      safe_browsing::ClientSideDetectionType::TRIGGER_MODELS);
+}
+
+// Tests that suppressing a phishing blocking page on a bypassed origin does
+// NOT refund SLAMS quota when an intelligent scan ran and returned a non-scam
+// verdict (`should_show_scam_warning = false`). Non-warning scans are meant to
+// count against the daily SLAMS quota.
+TEST_F(ClientSideDetectionHostIOSTest,
+       ShowBlockingPageSuppressedDoesNotRefundQuotaWhenNotScamWarning) {
+  base::test::ScopedFeatureList feature_list;
+  EnableCsdEnforcement(feature_list);
+
+  const GURL phishing_url(kPhishingUrl);
+  allow_list()->AllowUnsafeNavigations(
+      phishing_url,
+      safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_CLIENT_SIDE_PHISHING);
+
+  MockIntelligentScanDelegate mock_delegate;
+  std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost(&mock_delegate);
+  // Even with a populated `intelligent_scan_verdict`,
+  // `should_show_scam_warning` is false (SAFE verdict), so quota must not be
+  // refunded.
+  EXPECT_CALL(mock_delegate, OnScamWarningShown()).Times(0);
+  EXPECT_CALL(mock_delegate, RefundIntelligentScanQuota()).Times(0);
+
+  host->ShowBlockingPage(
+      phishing_url, safe_browsing::ClientSideDetectionType::TRIGGER_MODELS,
+      /*cached_request_type=*/std::nullopt,
+      safe_browsing::IntelligentScanVerdict::INTELLIGENT_SCAN_VERDICT_SAFE,
+      /*is_phishing=*/true,
+      /*should_show_scam_warning=*/false);
+
+  ExpectBlockingPageSuppressed(
+      phishing_url,
+      safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_CLIENT_SIDE_PHISHING,
+      safe_browsing::ClientSideDetectionType::TRIGGER_MODELS);
+}
+
+// Tests that suppressing a scam blocking page on a bypassed origin handles a
+// null IntelligentScanDelegate cleanly without crashing.
+TEST_F(ClientSideDetectionHostIOSTest,
+       ShowBlockingPageSuppressedWithoutIntelligentScanDelegate) {
+  base::test::ScopedFeatureList feature_list;
+  EnableCsdEnforcement(feature_list);
+
+  const GURL phishing_url(kPhishingUrl);
+  allow_list()->AllowUnsafeNavigations(
+      phishing_url,
+      safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_CLIENT_SIDE_PHISHING);
+
+  std::unique_ptr<ClientSideDetectionHostIOS> host =
+      CreateHost(/*intelligent_scan_delegate=*/nullptr);
+
+  host->ShowBlockingPage(
+      phishing_url, safe_browsing::ClientSideDetectionType::FORCE_REQUEST,
+      /*cached_request_type=*/std::nullopt,
+      safe_browsing::IntelligentScanVerdict::SCAM_EXPERIMENT_VERDICT_1,
+      /*is_phishing=*/true,
+      /*should_show_scam_warning=*/true);
+
+  ExpectBlockingPageSuppressed(
+      phishing_url,
+      safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_CLIENT_SIDE_PHISHING,
+      safe_browsing::ClientSideDetectionType::FORCE_REQUEST);
+}
+
+// Tests that a cached phishy CSD verdict does not re-trigger the blocking page
+// after the user has already bypassed the CSD warning and reloaded the page,
+// and does not erroneously refund SLAMS quota (cached verdicts do not run an
+// intelligent scan).
+TEST_F(ClientSideDetectionHostIOSTest,
+       CachedCsdVerdictSuppressedWhenWarningAlreadyBypassed) {
+  base::test::ScopedFeatureList feature_list;
+  EnableCsdEnforcement(feature_list);
+  safe_browsing::SetSafeBrowsingState(
+      profile_->GetPrefs(),
+      safe_browsing::SafeBrowsingState::ENHANCED_PROTECTION);
+
+  const GURL example_url(kExampleUrl);
+  allow_list()->AllowUnsafeNavigations(
+      example_url,
+      safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_CLIENT_SIDE_PHISHING);
+
+  EXPECT_CALL(mock_service_,
+              GetValidCachedResult(example_url, testing::_, testing::_))
+      .WillOnce([](const GURL& url, bool* is_phishing,
+                   std::optional<safe_browsing::ClientSideDetectionType>*
+                       request_type) {
+        *is_phishing = true;
+        return true;
+      });
+
+  MockIntelligentScanDelegate mock_delegate;
+  std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost(&mock_delegate);
+  // Cached verdicts pass `intelligent_scan_verdict = std::nullopt`, so neither
+  // warning-shown metrics nor a quota refund should be triggered.
+  EXPECT_CALL(mock_delegate, OnScamWarningShown()).Times(0);
+  EXPECT_CALL(mock_delegate, RefundIntelligentScanQuota()).Times(0);
+  web_state_.SetContentsMimeType("text/html");
+
+  web::FakeNavigationContext context;
+  context.SetUrl(example_url);
+  context.SetHasCommitted(true);
+  context.SetIsSameDocument(false);
+  web_state_.SetCurrentURL(example_url);
+  web_state_.OnNavigationFinished(&context);
+
+  host->MaybeStartPreClassification(
+      safe_browsing::ClientSideDetectionType::TRIGGER_MODELS);
+
+  // Pre-classification still hits the verdict cache and invokes
+  // MaybeShowPhishingWarning(), but ShowBlockingPage() suppresses the reload.
+  histogram_tester_.ExpectUniqueSample(
+      "SBClientPhishing.PreClassificationCheckResult",
+      safe_browsing::PreClassificationCheckResult::
+          NO_CLASSIFY_RESULT_FROM_CACHE,
+      1);
+  ExpectBlockingPageSuppressed(
+      example_url,
+      safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_CLIENT_SIDE_PHISHING,
+      safe_browsing::ClientSideDetectionType::TRIGGER_MODELS);
+}
+
+// Tests that bypassing a URL-based Safe Browsing warning (e.g. URL phishing)
+// suppresses a subsequent CSD/SLAMS warning on the same origin, matching
+// Desktop/Android's host-level allowlist behavior, while still refunding SLAMS
+// quota without logging warning-shown metrics.
+TEST_F(ClientSideDetectionHostIOSTest,
+       ShowBlockingPageSuppressedWhenUrlPhishingWarningAlreadyBypassed) {
+  base::test::ScopedFeatureList feature_list;
+  EnableCsdEnforcement(feature_list);
+
+  const GURL phishing_url(kPhishingUrl);
+  // Bypass a URL-based phishing threat, which differs from CSD's
+  // SB_THREAT_TYPE_URL_CLIENT_SIDE_PHISHING threat type.
+  allow_list()->AllowUnsafeNavigations(
+      phishing_url, safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_PHISHING);
+
+  MockIntelligentScanDelegate mock_delegate;
+  std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost(&mock_delegate);
+  EXPECT_CALL(mock_delegate, OnScamWarningShown()).Times(0);
+  EXPECT_CALL(mock_delegate, RefundIntelligentScanQuota()).Times(1);
+
+  host->ShowBlockingPage(
+      phishing_url, safe_browsing::ClientSideDetectionType::FORCE_REQUEST,
+      /*cached_request_type=*/std::nullopt,
+      safe_browsing::IntelligentScanVerdict::SCAM_EXPERIMENT_VERDICT_1,
+      /*is_phishing=*/true,
+      /*should_show_scam_warning=*/true);
+
+  ExpectBlockingPageSuppressed(
+      phishing_url, safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_PHISHING,
+      safe_browsing::ClientSideDetectionType::FORCE_REQUEST);
+}
+
+// Tests that bypassing a Safe Browsing warning on a different origin does NOT
+// suppress ShowBlockingPage for `phishing_url`.
+TEST_F(ClientSideDetectionHostIOSTest,
+       ShowBlockingPageNotSuppressedWhenDifferentOriginBypassed) {
+  base::test::ScopedFeatureList feature_list;
+  EnableCsdEnforcement(feature_list);
+
+  const GURL different_url(kDifferentUrl);
+  const GURL phishing_url(kPhishingUrl);
+  allow_list()->AllowUnsafeNavigations(
+      different_url,
+      safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_CLIENT_SIDE_PHISHING);
+
+  MockIntelligentScanDelegate mock_delegate;
+  std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost(&mock_delegate);
+  // When the warning is shown, ShowBlockingPage() delegates both metric logging
+  // and quota refunding to OnScamWarningShown() rather than calling
+  // RefundIntelligentScanQuota() directly.
+  EXPECT_CALL(mock_delegate, OnScamWarningShown()).Times(1);
+  EXPECT_CALL(mock_delegate, RefundIntelligentScanQuota()).Times(0);
+
+  host->ShowBlockingPage(
+      phishing_url, safe_browsing::ClientSideDetectionType::TRIGGER_MODELS,
+      /*cached_request_type=*/std::nullopt,
+      safe_browsing::IntelligentScanVerdict::SCAM_EXPERIMENT_VERDICT_1,
+      /*is_phishing=*/true,
+      /*should_show_scam_warning=*/true);
+
+  // The unrelated origin remains allowlisted while `phishing_url` gets a
+  // pending CSD decision and triggers a reload.
+  EXPECT_TRUE(allow_list()->AreUnsafeNavigationsAllowed(different_url));
+  ExpectBlockingPageShown(
+      phishing_url,
+      safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_CLIENT_SIDE_PHISHING,
+      safe_browsing::ThreatSubtype::SCAM_EXPERIMENT_VERDICT_1,
+      safe_browsing::ClientSideDetectionType::TRIGGER_MODELS);
+}
+
+// Tests that a pre-existing pending decision (for example, recorded by a stale
+// URL check that did not present an interstitial) does NOT suppress
+// ShowBlockingPage, matching Desktop/Android's allowlist-only check.
+TEST_F(ClientSideDetectionHostIOSTest,
+       ShowBlockingPageNotSuppressedByPendingDecision) {
+  base::test::ScopedFeatureList feature_list;
+  EnableCsdEnforcement(feature_list);
+
+  const GURL phishing_url(kPhishingUrl);
+  allow_list()->AddPendingUnsafeNavigationDecision(
+      phishing_url, safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_PHISHING);
+
+  MockIntelligentScanDelegate mock_delegate;
+  std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost(&mock_delegate);
+  EXPECT_CALL(mock_delegate, OnScamWarningShown()).Times(1);
+  EXPECT_CALL(mock_delegate, RefundIntelligentScanQuota()).Times(0);
+
+  host->ShowBlockingPage(
+      phishing_url, safe_browsing::ClientSideDetectionType::FORCE_REQUEST,
+      /*cached_request_type=*/std::nullopt,
+      safe_browsing::IntelligentScanVerdict::SCAM_EXPERIMENT_VERDICT_1,
+      /*is_phishing=*/true,
+      /*should_show_scam_warning=*/true);
+
+  // Both the pre-existing URL threat and the new CSD threat remain pending.
+  safe_browsing::SBThreatTypeSet pending_threats;
+  EXPECT_TRUE(allow_list()->IsUnsafeNavigationDecisionPending(
+      phishing_url, &pending_threats));
+  EXPECT_TRUE(pending_threats.Has(
+      safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_PHISHING));
+  ExpectBlockingPageShown(
+      phishing_url,
+      safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_CLIENT_SIDE_PHISHING,
+      safe_browsing::ThreatSubtype::SCAM_EXPERIMENT_VERDICT_1,
+      safe_browsing::ClientSideDetectionType::FORCE_REQUEST);
 }
 
 }  // namespace safe_browsing

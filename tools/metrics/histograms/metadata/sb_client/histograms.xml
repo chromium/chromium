@@ -1643,9 +1643,10 @@ useful for Chirp alerts (go/crca-alerts). -->
   <owner>chrome-counter-abuse-alerts@google.com</owner>
   <summary>
     Records whether the pref list for intelligent scan timestamps is empty when
-    we try to remove a timestamp from it. This is logged when a scam warning is
-    shown to the user, which refunds the quota. This should never happen if the
-    pref is intact.
+    we try to remove a timestamp from it. This is logged when a scam verdict
+    refunds the quota, including when the warning for the verdict is skipped
+    (e.g., because a Safe Browsing interstitial for the origin was already
+    bypassed). The pref list should never be empty if the pref is intact.
   </summary>
 </histogram>
 

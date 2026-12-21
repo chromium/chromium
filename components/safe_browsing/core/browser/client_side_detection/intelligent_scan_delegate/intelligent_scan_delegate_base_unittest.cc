@@ -667,6 +667,47 @@ TEST_F(IntelligentScanDelegateBaseTest, OnScamWarningShown_EmptyQuotaPref) {
 }
 
 TEST_F(IntelligentScanDelegateBaseTest,
+       RefundIntelligentScanQuota_RefundsWithoutLoggingWarningShownMetric) {
+  CreateDelegate(/*is_enhanced_protection_enabled=*/true);
+  constexpr int kMaxScansPerDay = 5;
+
+  EXPECT_CALL(
+      remote_model_executor_,
+      ExecuteModel(optimization_guide::ModelBasedCapabilityKey::kScamDetection,
+                   _, _, _))
+      .Times(kMaxScansPerDay + 1);
+
+  for (int i = 0; i < kMaxScansPerDay; ++i) {
+    delegate_->StartIntelligentScan("test", "https://example.com", std::nullopt,
+                                    base::DoNothing());
+  }
+
+  // Refund directly without logging warning-shown metrics.
+  delegate_->RefundIntelligentScanQuota();
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.ServerSideModelQuotaCountOnScamWarningShown", 0);
+  histogram_tester_.ExpectUniqueSample(
+      "SBClientPhishing.ServerSideModelPrefEmptyWhenRemovingQuota", false, 1);
+
+  // Now a scan should succeed because one quota entry was refunded.
+  std::optional<base::UnguessableToken> token = delegate_->StartIntelligentScan(
+      "test rendered text", "https://example.com", std::nullopt,
+      base::DoNothing());
+  EXPECT_TRUE(token.has_value());
+}
+
+TEST_F(IntelligentScanDelegateBaseTest,
+       RefundIntelligentScanQuota_EmptyQuotaPref) {
+  CreateDelegate(/*is_enhanced_protection_enabled=*/true);
+
+  delegate_->RefundIntelligentScanQuota();
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.ServerSideModelQuotaCountOnScamWarningShown", 0);
+  histogram_tester_.ExpectUniqueSample(
+      "SBClientPhishing.ServerSideModelPrefEmptyWhenRemovingQuota", true, 1);
+}
+
+TEST_F(IntelligentScanDelegateBaseTest,
        CancelIntelligentScan_MultipleInquiries) {
   CreateDelegate(/*is_enhanced_protection_enabled=*/true);
 

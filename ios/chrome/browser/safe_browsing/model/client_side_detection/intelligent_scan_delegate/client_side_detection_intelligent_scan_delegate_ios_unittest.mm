@@ -7,6 +7,7 @@
 #import <string_view>
 
 #import "base/functional/callback_helpers.h"
+#import "base/json/values_util.h"
 #import "base/strings/string_number_conversions.h"
 #import "base/test/gmock_callback_support.h"
 #import "base/test/metrics/histogram_tester.h"
@@ -15,6 +16,7 @@
 #import "base/test/task_environment.h"
 #import "base/test/test_future.h"
 #import "base/time/time.h"
+#import "base/values.h"
 #import "components/optimization_guide/core/feature_registry/feature_keys.h"
 #import "components/optimization_guide/core/model_execution/optimization_guide_model_execution_error.h"
 #import "components/optimization_guide/core/model_execution/remote_model_executor.h"
@@ -725,6 +727,107 @@ TEST_F(ClientSideDetectionIntelligentScanDelegateIOSTest,
                                         future.GetCallback());
     EXPECT_TRUE(token.has_value());
   }
+}
+
+// Tests that RefundIntelligentScanQuota refunds scan quota without recording
+// the warning-shown quota histogram.
+TEST_F(ClientSideDetectionIntelligentScanDelegateIOSTest,
+       RefundIntelligentScanQuota_RefundsWithoutLoggingWarningShownMetric) {
+  CreateDelegate(/*is_enhanced_protection_enabled=*/true);
+
+  EXPECT_CALL(
+      remote_model_executor_,
+      ExecuteModel(optimization_guide::ModelBasedCapabilityKey::kScamDetection,
+                   _, _, _))
+      .Times(kMaxScansPerDay + 1);
+
+  for (int i = 0; i < kMaxScansPerDay; ++i) {
+    SCOPED_TRACE(testing::Message() << "i=" << i);
+    delegate_->StartIntelligentScan(std::string(kTestRenderedText),
+                                    std::string(kTestUrl), std::nullopt,
+                                    base::DoNothing());
+  }
+
+  // Reached quota.
+  {
+    base::test::TestFuture<IntelligentScanResult> future;
+    std::optional<base::UnguessableToken> token =
+        delegate_->StartIntelligentScan(std::string(kTestRenderedText),
+                                        std::string(kTestUrl), std::nullopt,
+                                        future.GetCallback());
+    EXPECT_FALSE(token.has_value());
+  }
+
+  // Refund directly without logging warning-shown metrics.
+  delegate_->RefundIntelligentScanQuota();
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.ServerSideModelQuotaCountOnScamWarningShown", 0);
+  histogram_tester_.ExpectUniqueSample(
+      "SBClientPhishing.ServerSideModelPrefEmptyWhenRemovingQuota", false, 1);
+
+  // Now scan succeeds because quota was refunded.
+  {
+    base::test::TestFuture<IntelligentScanResult> future;
+    std::optional<base::UnguessableToken> token =
+        delegate_->StartIntelligentScan(std::string(kTestRenderedText),
+                                        std::string(kTestUrl), std::nullopt,
+                                        future.GetCallback());
+    EXPECT_TRUE(token.has_value());
+  }
+}
+
+// Tests that RefundIntelligentScanQuota is a no-op when the server-side model
+// is disabled, leaving existing quota timestamps intact and emitting no
+// histograms.
+TEST_F(ClientSideDetectionIntelligentScanDelegateIOSTest,
+       RefundIntelligentScanQuota_NoOpWhenServerModelDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      kClientSideDetectionServerModelForScamDetectionIos);
+  CreateDelegate(/*is_enhanced_protection_enabled=*/true);
+
+  // Seed an existing timestamp to verify the pref list is not modified when the
+  // server-side model is disabled.
+  base::ListValue timestamps;
+  timestamps.Append(base::TimeToValue(base::Time::Now()));
+  pref_service_.SetList(prefs::kSafeBrowsingCsdIntelligentScanTimestamps,
+                        std::move(timestamps));
+
+  delegate_->RefundIntelligentScanQuota();
+  EXPECT_EQ(
+      pref_service_.GetList(prefs::kSafeBrowsingCsdIntelligentScanTimestamps)
+          .size(),
+      1u);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.ServerSideModelQuotaCountOnScamWarningShown", 0);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.ServerSideModelPrefEmptyWhenRemovingQuota", 0);
+}
+
+// Tests that OnScamWarningShown is a no-op when the server-side model is
+// disabled, ensuring neither the warning-shown quota histogram nor a pref
+// mutation occurs.
+TEST_F(ClientSideDetectionIntelligentScanDelegateIOSTest,
+       OnScamWarningShown_NoOpWhenServerModelDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      kClientSideDetectionServerModelForScamDetectionIos);
+  CreateDelegate(/*is_enhanced_protection_enabled=*/true);
+
+  base::ListValue timestamps;
+  timestamps.Append(base::TimeToValue(base::Time::Now()));
+  pref_service_.SetList(prefs::kSafeBrowsingCsdIntelligentScanTimestamps,
+                        std::move(timestamps));
+
+  delegate_->OnScamWarningShown();
+  EXPECT_EQ(
+      pref_service_.GetList(prefs::kSafeBrowsingCsdIntelligentScanTimestamps)
+          .size(),
+      1u);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.ServerSideModelQuotaCountOnScamWarningShown", 0);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.ServerSideModelPrefEmptyWhenRemovingQuota", 0);
 }
 
 // Tests that the billing verdict does not show a warning when

@@ -197,7 +197,23 @@ void ClientSideDetectionIntelligentScanDelegateIOS::OnScamWarningShown() {
       "SBClientPhishing.ServerSideModelQuotaCountOnScamWarningShown",
       pref_->GetList(prefs::kSafeBrowsingCsdIntelligentScanTimestamps).size());
 
-  RemoveLastIntelligentScanQuota();
+  RefundIntelligentScanQuota();
+}
+
+void ClientSideDetectionIntelligentScanDelegateIOS::
+    RefundIntelligentScanQuota() {
+  if (!is_server_model_enabled_) {
+    return;
+  }
+
+  ScopedListPrefUpdate update(pref_.get(),
+                              prefs::kSafeBrowsingCsdIntelligentScanTimestamps);
+  base::UmaHistogramBoolean(
+      "SBClientPhishing.ServerSideModelPrefEmptyWhenRemovingQuota",
+      update->empty());
+  if (!update->empty()) {
+    update->erase(update->end() - 1);
+  }
 }
 
 #pragma mark - KeyedService
@@ -260,18 +276,6 @@ void ClientSideDetectionIntelligentScanDelegateIOS::AddIntelligentScanQuota() {
   update->Append(base::TimeToValue(base::Time::Now()));
   base::UmaHistogramCounts100(
       "SBClientPhishing.ServerSideModelQuotaCountOnLookup", update->size());
-}
-
-void ClientSideDetectionIntelligentScanDelegateIOS::
-    RemoveLastIntelligentScanQuota() {
-  ScopedListPrefUpdate update(pref_.get(),
-                              prefs::kSafeBrowsingCsdIntelligentScanTimestamps);
-  base::UmaHistogramBoolean(
-      "SBClientPhishing.ServerSideModelPrefEmptyWhenRemovingQuota",
-      update->empty());
-  if (!update->empty()) {
-    update->erase(update->end() - 1);
-  }
 }
 
 #pragma mark - Inquiry

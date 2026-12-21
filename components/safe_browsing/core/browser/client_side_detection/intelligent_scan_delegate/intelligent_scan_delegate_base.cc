@@ -266,7 +266,18 @@ void IntelligentScanDelegateBase::OnScamWarningShown() {
       pref_->GetList(prefs::kSafeBrowsingCsdIntelligentScanTimestamps).size());
 
   // The scan shows a warning and is effective, so we refund the quota.
-  RemoveLastIntelligentScanQuota();
+  RefundIntelligentScanQuota();
+}
+
+void IntelligentScanDelegateBase::RefundIntelligentScanQuota() {
+  ScopedListPrefUpdate update(pref_.get(),
+                              prefs::kSafeBrowsingCsdIntelligentScanTimestamps);
+  base::UmaHistogramBoolean(
+      "SBClientPhishing.ServerSideModelPrefEmptyWhenRemovingQuota",
+      update->empty());
+  if (!update->empty()) {
+    update->erase(update->end() - 1);
+  }
 }
 
 void IntelligentScanDelegateBase::Shutdown() {
@@ -314,17 +325,6 @@ void IntelligentScanDelegateBase::AddIntelligentScanQuota() {
   update->Append(base::TimeToValue(base::Time::Now()));
   base::UmaHistogramCounts100(
       "SBClientPhishing.ServerSideModelQuotaCountOnLookup", update->size());
-}
-
-void IntelligentScanDelegateBase::RemoveLastIntelligentScanQuota() {
-  ScopedListPrefUpdate update(pref_.get(),
-                              prefs::kSafeBrowsingCsdIntelligentScanTimestamps);
-  base::UmaHistogramBoolean(
-      "SBClientPhishing.ServerSideModelPrefEmptyWhenRemovingQuota",
-      update->empty());
-  if (!update->empty()) {
-    update->erase(update->end() - 1);
-  }
 }
 
 }  // namespace safe_browsing

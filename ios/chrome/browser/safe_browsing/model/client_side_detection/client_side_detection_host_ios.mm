@@ -402,6 +402,26 @@ void ClientSideDetectionHostIOS::ShowBlockingPage(
     return;
   }
 
+  // Suppress re-prompting if the user already bypassed a Safe Browsing warning
+  // on this origin in this tab, matching Desktop/Android's
+  // `BaseUIManager::IsAllowlisted()` suppression behavior (checking the URL
+  // directly rather than the redirect chain). This prevents both
+  // double-prompting after bypassing a URL-based warning and an infinite reload
+  // loop after bypassing a CSD/SLAMS warning.
+  SafeBrowsingUrlAllowList* allow_list =
+      SafeBrowsingUrlAllowList::FromWebState(web_state_);
+  if (allow_list && allow_list->AreUnsafeNavigationsAllowed(phishing_url)) {
+    // Refund consumed SLAMS quota when a dangerous scam verdict is suppressed
+    // so browsing a bypassed origin does not exhaust the user's non-warning
+    // budget, without emitting false warning-shown metrics (`kWarningShown` or
+    // `ServerSideModelQuotaCountOnScamWarningShown`).
+    if (should_show_scam_warning && intelligent_scan_verdict.has_value() &&
+        GetIntelligentScanDelegate()) {
+      GetIntelligentScanDelegate()->RefundIntelligentScanQuota();
+    }
+    return;
+  }
+
   LogClientSideDetectionEvent(ClientSideDetectionEvent::kWarningShown,
                               request_type);
 
@@ -425,8 +445,6 @@ void ClientSideDetectionHostIOS::ShowBlockingPage(
   resource.threat_type =
       GetBlockingPageThreatType(is_phishing, resource.threat_subtype);
 
-  SafeBrowsingUrlAllowList* allow_list =
-      SafeBrowsingUrlAllowList::FromWebState(web_state_);
   if (allow_list) {
     allow_list->AddPendingUnsafeNavigationDecision(resource.url,
                                                    resource.threat_type);

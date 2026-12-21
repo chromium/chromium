@@ -52,6 +52,7 @@ class IntelligentScanDelegateBase : public IntelligentScanDelegate {
   bool ShouldShowScamWarning(
       std::optional<IntelligentScanVerdict> verdict) override;
   void OnScamWarningShown() override;
+  void RefundIntelligentScanQuota() override;
 
   // KeyedService:
   void Shutdown() override;
@@ -82,7 +83,6 @@ class IntelligentScanDelegateBase : public IntelligentScanDelegate {
   // timestamps.
   bool IsAtIntelligentScanQuota();
   void AddIntelligentScanQuota();
-  void RemoveLastIntelligentScanQuota();
 
   const raw_ref<PrefService> pref_;
   // Used for server-side model execution. May be null after shutdown.

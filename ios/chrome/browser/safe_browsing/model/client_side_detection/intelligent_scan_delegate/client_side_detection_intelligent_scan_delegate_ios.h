@@ -71,9 +71,14 @@ class ClientSideDetectionIntelligentScanDelegateIOS
   bool ShouldShowScamWarning(
       std::optional<IntelligentScanVerdict> verdict) override;
 
-  // Called when a scam warning interstitial is shown to the user to refund
-  // the consumed scan quota.
+  // Called when a scam warning interstitial is shown to the user to log
+  // warning-shown quota metrics and refund the consumed scan quota.
   void OnScamWarningShown() override;
+
+  // Refunds the most recent consumed scan quota entry without logging
+  // warning-shown metrics (for example, when a scam verdict is suppressed on
+  // an already-bypassed origin).
+  void RefundIntelligentScanQuota() override;
 
   // KeyedService implementation:
   // Shuts down the delegate, invalidating active inquiries and releasing
@@ -99,9 +104,6 @@ class ClientSideDetectionIntelligentScanDelegateIOS
 
   // Records a scan timestamp in prefs for quota tracking.
   void AddIntelligentScanQuota();
-
-  // Removes the most recent scan timestamp from prefs to refund quota.
-  void RemoveLastIntelligentScanQuota();
 
   // Reference to profile prefs.
   const raw_ref<PrefService> pref_;
