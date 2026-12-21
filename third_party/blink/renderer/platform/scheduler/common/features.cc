@@ -147,5 +147,8 @@ BASE_FEATURE_PARAM(bool,
 BASE_FEATURE(kPrioritizeCompositorDuringEarlyLoading,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kHighPriorityInternalMediaTaskType,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 }  // namespace scheduler
 }  // namespace blink
