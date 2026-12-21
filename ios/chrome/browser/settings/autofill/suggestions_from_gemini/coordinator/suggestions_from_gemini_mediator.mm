@@ -91,10 +91,6 @@
   [self.delegate suggestionsFromGeminiMediatorDidSelectConnectedApps:self];
 }
 
-- (void)didSelectHelpImprove {
-  [self.delegate suggestionsFromGeminiMediatorDidSelectHelpImprove:self];
-}
-
 #pragma mark - BooleanObserver
 
 - (void)booleanDidChange:(PrefBackedBoolean*)boolean {

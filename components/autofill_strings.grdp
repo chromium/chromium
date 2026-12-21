@@ -1969,27 +1969,6 @@ You can remove this suggestion from Chrome. Your original source won't be delete
   <message name="IDS_AUTOFILL_WALLET_DATA_SHARING_PROMO_BUTTON_LABEL" desc="Label of the button that opens the Google Wallet app." formatter_data="android_java">
     Open Google Wallet
   </message>
-  <message name="IDS_SETTINGS_SUGGESTIONS_FROM_GEMINI_QUALITY_LOGGING_TITLE" desc="Title of the collapsible quality logging section in enhanced autofill settings.">
-    You're helping improve enhanced autofill by sharing data with Google
-  </message>
-  <message name="IDS_SETTINGS_SUGGESTIONS_FROM_GEMINI_QUALITY_LOGGING_SUBTITLE" desc="Subtitle of the collapsible quality logging section in enhanced autofill settings.">
-    When you make a request for enhanced autofill, your usage data, requests, and page details are shared with Google to improve the autofill experience
-  </message>
-  <message name="IDS_SETTINGS_SUGGESTIONS_FROM_GEMINI_WHEN_USED_1" desc="Bullet point 1 under When used in the quality logging section.">
-    Chrome logs how you use the feature, such as your requests and behavior when you accept or ignore suggestions
-  </message>
-  <message name="IDS_SETTINGS_SUGGESTIONS_FROM_GEMINI_WHEN_USED_2" desc="Bullet point 2 under When used in the quality logging section.">
-    System data, including form fields and feature performance, is analyzed to improve future suggestions
-  </message>
-  <message name="IDS_SETTINGS_SUGGESTIONS_FROM_GEMINI_CONSIDER_1" desc="Bullet point 1 under Things to consider in the quality logging section.">
-    Your requests, page titles, and URLs are sent to Google and may be reviewed to improve enhanced autofill
-  </message>
-  <message name="IDS_SETTINGS_SUGGESTIONS_FROM_GEMINI_CONSIDER_2" desc="Bullet point 2 under Things to consider in the quality logging section.">
-    The info you autofill is never seen by anyone
-  </message>
-  <message name="IDS_SETTINGS_SUGGESTIONS_FROM_GEMINI_CONSIDER_3" desc="Bullet point 3 under Things to consider in the quality logging section.">
-    Your content will not be used to improve AI. Your organization may change these settings at any time.
-  </message>
 
 <!-- Personal Context Notice in Ambient Autofill Popup on Desktop -->
   <if expr="not is_android and not is_ios">

@@ -21,7 +21,6 @@ enum class AutofillSettingsPage {
   kShopping,
   kTravel,
   kSuggestionsFromGemini,
-  kSuggestionsFromGeminiHelpImprove,
 };
 
 // Returns the `AutofillSettingsPage` corresponding to `entity_type_name`.

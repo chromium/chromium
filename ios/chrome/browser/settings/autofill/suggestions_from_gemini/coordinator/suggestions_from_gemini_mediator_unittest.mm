@@ -128,15 +128,6 @@ TEST_F(SuggestionsFromGeminiMediatorTest,
   EXPECT_OCMOCK_VERIFY(mock_delegate_);
 }
 
-// Tests that tapping help improve triggers delegate.
-TEST_F(SuggestionsFromGeminiMediatorTest,
-       TestSelectHelpImproveTriggersDelegate) {
-  OCMExpect([mock_delegate_
-      suggestionsFromGeminiMediatorDidSelectHelpImprove:mediator_]);
-  [mediator_ didSelectHelpImprove];
-  EXPECT_OCMOCK_VERIFY(mock_delegate_);
-}
-
 // Tests that disconnecting the mediator stops observing preference changes.
 TEST_F(SuggestionsFromGeminiMediatorTest, TestDisconnectStopsObservingPrefs) {
   OCMExpect([mock_consumer_ setSuggestionsFromGeminiSwitchOn:NO]);

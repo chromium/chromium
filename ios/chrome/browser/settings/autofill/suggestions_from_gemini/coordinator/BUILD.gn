@@ -6,10 +6,6 @@ source_set("coordinator") {
   sources = [
     "suggestions_from_gemini_coordinator.h",
     "suggestions_from_gemini_coordinator.mm",
-    "suggestions_from_gemini_help_improve_coordinator.h",
-    "suggestions_from_gemini_help_improve_coordinator.mm",
-    "suggestions_from_gemini_help_improve_mediator.h",
-    "suggestions_from_gemini_help_improve_mediator.mm",
     "suggestions_from_gemini_mediator.h",
     "suggestions_from_gemini_mediator.mm",
   ]
@@ -35,7 +31,6 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "suggestions_from_gemini_coordinator_unittest.mm",
-    "suggestions_from_gemini_help_improve_mediator_unittest.mm",
     "suggestions_from_gemini_mediator_unittest.mm",
   ]
   deps = [

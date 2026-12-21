@@ -4,10 +4,7 @@
 
 #import "ios/chrome/browser/settings/autofill/suggestions_from_gemini/coordinator/suggestions_from_gemini_coordinator.h"
 
-#import "base/metrics/user_metrics.h"
-#import "base/metrics/user_metrics_action.h"
 #import "components/prefs/pref_service.h"
-#import "ios/chrome/browser/settings/autofill/suggestions_from_gemini/coordinator/suggestions_from_gemini_help_improve_coordinator.h"
 #import "ios/chrome/browser/settings/autofill/suggestions_from_gemini/coordinator/suggestions_from_gemini_mediator.h"
 #import "ios/chrome/browser/settings/autofill/suggestions_from_gemini/ui/suggestions_from_gemini_table_view_controller.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
@@ -27,7 +24,6 @@
 @implementation SuggestionsFromGeminiCoordinator {
   SuggestionsFromGeminiTableViewController* _viewController;
   SuggestionsFromGeminiMediator* _mediator;
-  SuggestionsFromGeminiHelpImproveCoordinator* _helpImproveCoordinator;
 }
 
 @synthesize baseNavigationController = _baseNavigationController;
@@ -77,8 +73,6 @@
   _viewController.delegate = nil;
   _viewController.mutator = nil;
   _viewController = nil;
-  [_helpImproveCoordinator stop];
-  _helpImproveCoordinator = nil;
 }
 
 #pragma mark - SuggestionsFromGeminiMediatorDelegate
@@ -90,17 +84,6 @@
   id<SceneCommands> sceneHandler =
       HandlerForProtocol(self.browser->GetCommandDispatcher(), SceneCommands);
   [sceneHandler closePresentedViewsAndOpenURL:command];
-}
-
-- (void)suggestionsFromGeminiMediatorDidSelectHelpImprove:
-    (SuggestionsFromGeminiMediator*)mediator {
-  base::RecordAction(
-      base::UserMetricsAction("Settings.SuggestionsFromGeminiHelpImprove"));
-  [_helpImproveCoordinator stop];
-  _helpImproveCoordinator = [[SuggestionsFromGeminiHelpImproveCoordinator alloc]
-      initWithBaseNavigationController:_baseNavigationController
-                               browser:self.browser];
-  [_helpImproveCoordinator start];
 }
 
 @end

@@ -29,7 +29,6 @@
 #import "ios/chrome/browser/settings/autofill/payments/coordinator/autofill_credit_card_coordinator.h"
 #import "ios/chrome/browser/settings/autofill/payments/coordinator/autofill_credit_card_coordinator_delegate.h"
 #import "ios/chrome/browser/settings/autofill/suggestions_from_gemini/coordinator/suggestions_from_gemini_coordinator.h"
-#import "ios/chrome/browser/settings/autofill/suggestions_from_gemini/ui/suggestions_from_gemini_help_improve_table_view_controller.h"
 #import "ios/chrome/browser/settings/google_services/coordinator/google_services_settings_coordinator.h"
 #import "ios/chrome/browser/settings/google_services/ui/google_services_settings_view_controller.h"
 #import "ios/chrome/browser/settings/manage_accounts/coordinator/manage_accounts_coordinator.h"
@@ -306,20 +305,6 @@ NSString* const kSettingsDoneButtonId = @"kSettingsDoneButtonId";
                              browser:browser
                             delegate:delegate];
   [navigationController showGeminiContextualCueSettings];
-  return navigationController;
-}
-
-+ (instancetype)
-    geminiHelpImproveControllerForBrowser:(Browser*)browser
-                                 delegate:
-                                     (id<SettingsNavigationControllerDelegate>)
-                                         delegate {
-  SettingsNavigationController* navigationController =
-      [[SettingsNavigationController alloc]
-          initWithRootViewController:nil
-                             browser:browser
-                            delegate:delegate];
-  [navigationController showSuggestionsFromGeminiHelpImprove];
   return navigationController;
 }
 
@@ -1536,12 +1521,6 @@ NSString* const kSettingsDoneButtonId = @"kSettingsDoneButtonId";
                                            kContextualCueSheet];
   self.geminiSuggestionsCoordinator.delegate = self;
   [self.geminiSuggestionsCoordinator start];
-}
-
-- (void)showSuggestionsFromGeminiHelpImprove {
-  SuggestionsFromGeminiHelpImproveTableViewController* viewController =
-      [[SuggestionsFromGeminiHelpImproveTableViewController alloc] init];
-  [self pushViewController:viewController animated:NO];
 }
 
 // TODO(crbug.com/41352590) : Do not pass `baseViewController` through

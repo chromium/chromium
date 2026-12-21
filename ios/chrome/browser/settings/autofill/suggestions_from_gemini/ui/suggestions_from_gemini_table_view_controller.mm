@@ -15,7 +15,6 @@
 #import "ios/chrome/browser/settings/ui_bundled/elements/enterprise_info_popover_view_controller.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_detail_text_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_info_button_item.h"
-#import "ios/chrome/browser/shared/ui/table_view/cells/table_view_multi_detail_text_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_switch_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_utils.h"
 #import "ios/chrome/grit/ios_strings.h"
@@ -71,11 +70,6 @@
 
   [model addItem:[self manageConnectedAppsItem]
       toSectionWithIdentifier:SectionIdentifierSuggestionsFromGemini];
-
-  [model addSectionWithIdentifier:SectionIdentifierHelpImprove];
-
-  [model addItem:[self helpImproveItem]
-      toSectionWithIdentifier:SectionIdentifierHelpImprove];
 }
 
 #pragma mark - SuggestionsFromGeminiConsumer
@@ -133,10 +127,6 @@
       return;
     case ItemTypeFindAndFillSwitch:
       [self.tableView deselectRowAtIndexPath:indexPath animated:NO];
-      return;
-    case ItemTypeHelpImprove:
-      [self.tableView deselectRowAtIndexPath:indexPath animated:YES];
-      [self.mutator didSelectHelpImprove];
       return;
   }
   NOTREACHED();
@@ -272,23 +262,6 @@
   item.accessorySymbol = TableViewDetailTextCellAccessorySymbolExternalLink;
   item.accessibilityTraits |= UIAccessibilityTraitLink;
   return item;
-}
-
-// Returns a configured detail text item for the "Help improve enhanced
-// autofill" subpage row.
-- (TableViewMultiDetailTextItem*)helpImproveItem {
-  TableViewMultiDetailTextItem* helpImproveItem =
-      [[TableViewMultiDetailTextItem alloc] initWithType:ItemTypeHelpImprove];
-  helpImproveItem.text = l10n_util::GetNSString(
-      IDS_IOS_PERSONAL_CONTEXT_AUTOFILL_SETTINGS_HELPING_IMPROVE_NOTICE_TITLE);
-  if (_policyState == SuggestionsFromGeminiPolicyState::kFullyDisabled ||
-      _policyState == SuggestionsFromGeminiPolicyState::kLoggingDisabled) {
-    helpImproveItem.trailingDetailText =
-        l10n_util::GetNSString(IDS_IOS_SETTING_OFF);
-  }
-  helpImproveItem.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-  helpImproveItem.accessibilityTraits |= UIAccessibilityTraitButton;
-  return helpImproveItem;
 }
 
 @end

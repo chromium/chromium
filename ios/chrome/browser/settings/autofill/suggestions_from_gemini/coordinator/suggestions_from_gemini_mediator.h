@@ -20,10 +20,6 @@
 - (void)suggestionsFromGeminiMediatorDidSelectConnectedApps:
     (SuggestionsFromGeminiMediator*)mediator;
 
-// Tells the delegate that the user selected the Help Improve option.
-- (void)suggestionsFromGeminiMediatorDidSelectHelpImprove:
-    (SuggestionsFromGeminiMediator*)mediator;
-
 @end
 
 class PrefService;

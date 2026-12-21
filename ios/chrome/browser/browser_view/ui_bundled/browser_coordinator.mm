@@ -2126,9 +2126,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
     case AutofillSettingsPage::kSuggestionsFromGemini:
       [settingsHandler showSuggestionsFromGemini];
       break;
-    case AutofillSettingsPage::kSuggestionsFromGeminiHelpImprove:
-      [settingsHandler showSuggestionsFromGeminiHelpImprove];
-      break;
   }
 }
 

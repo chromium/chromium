@@ -19,14 +19,12 @@ enum class SuggestionsFromGeminiPolicyState {
 // Section identifiers for the Suggestions from Gemini table view.
 typedef NS_ENUM(NSInteger, SuggestionsFromGeminiSectionIdentifier) {
   SectionIdentifierSuggestionsFromGemini = kSectionIdentifierEnumZero,
-  SectionIdentifierHelpImprove,
 };
 
 // Item types for the Suggestions from Gemini table view.
 typedef NS_ENUM(NSInteger, SuggestionsFromGeminiItemType) {
   ItemTypeFindAndFillSwitch = kItemTypeEnumZero,
   ItemTypeManageConnectedApps,
-  ItemTypeHelpImprove,
 };
 
 #endif  // IOS_CHROME_BROWSER_SETTINGS_AUTOFILL_SUGGESTIONS_FROM_GEMINI_UI_SUGGESTIONS_FROM_GEMINI_CONSTANTS_H_

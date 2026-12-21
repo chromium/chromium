@@ -45,9 +45,6 @@ enum class PushNotificationClientId;
 // Shows the Suggestions from Gemini settings UI.
 - (void)showSuggestionsFromGemini;
 
-// Shows the Suggestions from Gemini Help Improve settings UI.
-- (void)showSuggestionsFromGeminiHelpImprove;
-
 // TODO(crbug.com/41352590) : Do not pass baseViewController through dispatcher.
 // Shows the Google services settings UI, presenting from `baseViewController`.
 // If `baseViewController` is nil BVC will be used as presenterViewController.

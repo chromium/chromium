@@ -6,10 +6,8 @@
 
 #import <UIKit/UIKit.h>
 
-#import "base/test/metrics/user_action_tester.h"
 #import "base/test/task_environment.h"
 #import "ios/chrome/browser/settings/autofill/suggestions_from_gemini/coordinator/suggestions_from_gemini_mediator.h"
-#import "ios/chrome/browser/settings/autofill/suggestions_from_gemini/ui/suggestions_from_gemini_help_improve_table_view_controller.h"
 #import "ios/chrome/browser/settings/autofill/suggestions_from_gemini/ui/suggestions_from_gemini_table_view_controller.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -29,10 +27,6 @@
 @end
 
 @interface SuggestionsFromGeminiTableViewController (Testing)
-- (void)didTapLinkURL:(NSURL*)URL;
-@end
-
-@interface SuggestionsFromGeminiHelpImproveTableViewController (Testing)
 - (void)didTapLinkURL:(NSURL*)URL;
 @end
 
@@ -87,22 +81,9 @@ TEST_F(SuggestionsFromGeminiCoordinatorTest, TestManageConnectedAppsOpensUrl) {
   EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler_);
 }
 
-// Tests that opening the help improve page logs the correct user action.
-TEST_F(SuggestionsFromGeminiCoordinatorTest,
-       TestOpenHelpImproveReportsUserAction) {
-  [coordinator_ start];
-
-  base::UserActionTester user_action_tester;
-
-  [coordinator_ suggestionsFromGeminiMediatorDidSelectHelpImprove:nil];
-
-  EXPECT_EQ(1, user_action_tester.GetActionCount(
-                   "Settings.SuggestionsFromGeminiHelpImprove"));
-}
-
-// Tests that both the main SuggestionsFromGemini view controller and the Help
-// Improve subpage view controller have their sceneHandler configured so
-// tapping the "Learn more" link in the enterprise info popover opens the URL.
+// Tests that the SuggestionsFromGemini view controller has its sceneHandler
+// configured so tapping the "Learn more" link in the enterprise info popover
+// opens the URL.
 TEST_F(SuggestionsFromGeminiCoordinatorTest,
        TestEnterprisePopoverLinkOpensUrl) {
   EXPECT_EQ(0u, navigation_controller_.viewControllers.count);
@@ -121,24 +102,6 @@ TEST_F(SuggestionsFromGeminiCoordinatorTest,
         return cmd.URL == GURL(kChromeUIManagementURL) && cmd.fromChrome;
       }]]);
   [view_controller
-      didTapLinkURL:[NSURL URLWithString:@(kChromeUIManagementURL)]];
-  EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler_);
-
-  [coordinator_ suggestionsFromGeminiMediatorDidSelectHelpImprove:nil];
-  ASSERT_EQ(2u, navigation_controller_.viewControllers.count);
-
-  SuggestionsFromGeminiHelpImproveTableViewController* help_improve_controller =
-      static_cast<SuggestionsFromGeminiHelpImproveTableViewController*>(
-          navigation_controller_.viewControllers.lastObject);
-  ASSERT_NE(nil, help_improve_controller);
-  EXPECT_NE(nil, help_improve_controller.sceneHandler);
-
-  OCMExpect([mock_scene_commands_handler_
-      closePresentedViewsAndOpenURL:[OCMArg checkWithBlock:^BOOL(
-                                                OpenNewTabCommand* cmd) {
-        return cmd.URL == GURL(kChromeUIManagementURL) && cmd.fromChrome;
-      }]]);
-  [help_improve_controller
       didTapLinkURL:[NSURL URLWithString:@(kChromeUIManagementURL)]];
   EXPECT_OCMOCK_VERIFY(mock_scene_commands_handler_);
 }
