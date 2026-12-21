@@ -784,14 +784,9 @@ BASE_FEATURE(kRestrictOrientationLockToPhones,
              base::FEATURE_DISABLED_BY_DEFAULT);
 #endif
 
-// Fix for scrolling to focused editable input fields after tapping to show the
-// on-screen keyboard (crbug.com/462636368).
 #if BUILDFLAG(IS_ANDROID)
 BASE_FEATURE(kSandboxedProcessServiceLimitOnAndroid,
              base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE(kScrollAfterOSKViewportShrinkFix,
-             base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Keeps re-scrolling the focused editable node into view when the on-screen
 // keyboard shrinks the viewport again after the initial show (e.g. Gboard

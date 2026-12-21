@@ -76,7 +76,6 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &features::kRestrictInteractionsInSwipeRegionOnFullscreen,
     &features::kContinueGestureOnLosingFocus,
     &features::kSandboxedProcessServiceLimitOnAndroid,
-    &features::kScrollAfterOSKViewportShrinkFix,
     &features::kScrollFocusedNodeOnOSKViewportReshrink,
     &features::kSmartZoom,
     &features::kTouchDragAndContextMenu,

@@ -2136,11 +2136,6 @@ public class ImeAdapterImpl
             // pieces of state are updated asynchronously. If we're waiting to scroll (non-empty
             // mFocusPreOSKViewportRect), don't scroll yet, but don't cancel the request either.
             // TODO(b/462636368): Avoid excessive churn in the Blink viewport height.
-            if (!ContentFeatureMap.isEnabled(
-                    ContentInternalFeatures.SCROLL_AFTER_OSK_VIEWPORT_SHRINK_FIX)) {
-                cancelRequestToScrollFocusedEditableNodeIntoView();
-                return;
-            }
             if (!mFocusPreOSKViewportRect.isEmpty()) {
                 containerView.getWindowVisibleDisplayFrame(mCurrentDisplayFrameRect);
                 if (mCurrentDisplayFrameRect.width() != mFocusPreOSKViewportRect.width()) {

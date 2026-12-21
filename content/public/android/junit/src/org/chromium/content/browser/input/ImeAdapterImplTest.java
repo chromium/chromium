@@ -400,10 +400,7 @@ public class ImeAdapterImplTest {
     }
 
     @Test
-    @EnableFeatures({
-        ContentInternalFeatures.SCROLL_AFTER_OSK_VIEWPORT_SHRINK_FIX,
-        ContentInternalFeatures.SCROLL_FOCUSED_NODE_ON_OSK_VIEWPORT_RESHRINK
-    })
+    @EnableFeatures(ContentInternalFeatures.SCROLL_FOCUSED_NODE_ON_OSK_VIEWPORT_RESHRINK)
     public void testResizeScrollableViewport_keyboardHeightExpandsAfterInitialShow() {
         ImeAdapterImpl adapter = new ImeAdapterImpl(mWebContentsImpl);
         adapter.onConnectedToRenderProcess();
@@ -431,10 +428,7 @@ public class ImeAdapterImplTest {
     }
 
     @Test
-    @EnableFeatures({
-        ContentInternalFeatures.SCROLL_AFTER_OSK_VIEWPORT_SHRINK_FIX,
-        ContentInternalFeatures.SCROLL_FOCUSED_NODE_ON_OSK_VIEWPORT_RESHRINK
-    })
+    @EnableFeatures(ContentInternalFeatures.SCROLL_FOCUSED_NODE_ON_OSK_VIEWPORT_RESHRINK)
     public void testResizeScrollableViewport_dockFromFloatingAfterInitialShow() {
         ImeAdapterImpl adapter = new ImeAdapterImpl(mWebContentsImpl);
         adapter.onConnectedToRenderProcess();
@@ -462,7 +456,6 @@ public class ImeAdapterImplTest {
     }
 
     @Test
-    @EnableFeatures(ContentInternalFeatures.SCROLL_AFTER_OSK_VIEWPORT_SHRINK_FIX)
     public void testResizeScrollableViewport_widthChangeCancelsPendingScroll() {
         ImeAdapterImpl adapter = new ImeAdapterImpl(mWebContentsImpl);
         adapter.onConnectedToRenderProcess();
@@ -626,29 +619,6 @@ public class ImeAdapterImplTest {
     }
 
     @Test
-    @DisableFeatures(ContentInternalFeatures.SCROLL_AFTER_OSK_VIEWPORT_SHRINK_FIX)
-    public void testResizeScrollableViewport_legacyGrowthCancelsPendingScroll() {
-        ImeAdapterImpl adapter = new ImeAdapterImpl(mWebContentsImpl);
-        adapter.onConnectedToRenderProcess();
-
-        // 1. Focus on an editable node and request keyboard.
-        updateTextInputType(adapter, TextInputType.TEXT);
-        mContainerView.mWindowVisibleDisplayFrame = new Rect(0, 0, 1080, 2400);
-        adapter.onShowKeyboardReceiveResult(InputMethodManager.RESULT_SHOWN);
-        Assert.assertFalse(adapter.getFocusPreOSKViewportRectForTesting().isEmpty());
-
-        // 2. Viewport grows. With the legacy behaviour this cancels the pending request.
-        adapter.onResizeScrollableViewport(false);
-        Assert.assertTrue(adapter.getFocusPreOSKViewportRectForTesting().isEmpty());
-
-        // 3. Viewport subsequently shrinks; nothing is pending so no scroll happens.
-        mContainerView.mWindowVisibleDisplayFrame = new Rect(0, 0, 1080, 1800);
-        adapter.onResizeScrollableViewport(true);
-        verify(mWebContentsImpl, never()).scrollFocusedEditableNodeIntoView();
-    }
-
-    @Test
-    @EnableFeatures(ContentInternalFeatures.SCROLL_AFTER_OSK_VIEWPORT_SHRINK_FIX)
     @DisableFeatures(ContentInternalFeatures.SCROLL_FOCUSED_NODE_ON_OSK_VIEWPORT_RESHRINK)
     public void testResizeScrollableViewport_reshrinkDisabledScrollsOnlyOncePerShow() {
         ImeAdapterImpl adapter = new ImeAdapterImpl(mWebContentsImpl);
@@ -707,10 +677,7 @@ public class ImeAdapterImplTest {
     }
 
     @Test
-    @EnableFeatures({
-        ContentInternalFeatures.SCROLL_AFTER_OSK_VIEWPORT_SHRINK_FIX,
-        ContentInternalFeatures.SCROLL_FOCUSED_NODE_ON_OSK_VIEWPORT_RESHRINK
-    })
+    @EnableFeatures(ContentInternalFeatures.SCROLL_FOCUSED_NODE_ON_OSK_VIEWPORT_RESHRINK)
     public void
             testShowKeyboardReceiveResult_unchangedShownRecordsFrameAndSubsequentResizeScrolls() {
         ImeAdapterImpl adapter = new ImeAdapterImpl(mWebContentsImpl);
@@ -734,10 +701,7 @@ public class ImeAdapterImplTest {
     }
 
     @Test
-    @EnableFeatures({
-        ContentInternalFeatures.SCROLL_AFTER_OSK_VIEWPORT_SHRINK_FIX,
-        ContentInternalFeatures.SCROLL_FOCUSED_NODE_ON_OSK_VIEWPORT_RESHRINK
-    })
+    @EnableFeatures(ContentInternalFeatures.SCROLL_FOCUSED_NODE_ON_OSK_VIEWPORT_RESHRINK)
     public void
             testShowKeyboardReceiveResult_unchangedShownDoesNotOverwritePendingPreOSKViewportRect() {
         ImeAdapterImpl adapter = new ImeAdapterImpl(mWebContentsImpl);
