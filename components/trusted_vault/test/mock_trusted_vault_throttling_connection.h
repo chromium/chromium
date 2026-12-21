@@ -51,10 +51,10 @@ class MockTrustedVaultThrottlingConnection
        DownloadNewKeysCallback callback),
       (override));
   MOCK_METHOD(std::unique_ptr<Request>,
-              DownloadIsRecoverabilityDegraded,
+              DownloadSecurityDomainState,
               (const CoreAccountInfo& account_info,
                SecurityDomainId security_domain,
-               IsRecoverabilityDegradedCallback callback),
+               DownloadSecurityDomainStateCallback callback),
               (override));
   MOCK_METHOD(std::unique_ptr<Request>,
               DownloadGaiaPasswordPublicKey,

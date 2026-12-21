@@ -652,11 +652,13 @@ TEST_F(StandaloneTrustedVaultBackendTest,
 
   const CoreAccountInfo kAccountInfo = MakeAccountInfoWithGaiaId("user");
   SetPrimaryAccountWithUnknownAuthError(kAccountInfo);
-  EXPECT_CALL(*connection(), DownloadIsRecoverabilityDegraded)
+  EXPECT_CALL(*connection(), DownloadSecurityDomainState)
       .WillOnce([](const CoreAccountInfo&, SecurityDomainId,
-                   TrustedVaultConnection::IsRecoverabilityDegradedCallback
+                   TrustedVaultConnection::DownloadSecurityDomainStateCallback
                        callback) {
-        std::move(callback).Run(TrustedVaultRecoverabilityStatus::kDegraded);
+        std::move(callback).Run(SecurityDomainState{
+            .recoverability_status =
+                TrustedVaultRecoverabilityStatus::kDegraded});
         return std::make_unique<TrustedVaultConnection::Request>();
       });
   base::MockCallback<base::OnceCallback<void(bool)>> cb;
@@ -695,14 +697,17 @@ TEST_F(
 
   Mock::VerifyAndClearExpectations(&cb);
 
-  ON_CALL(*connection(), DownloadIsRecoverabilityDegraded(
+  ON_CALL(*connection(), DownloadSecurityDomainState(
                              Eq(kAccountInfo), Eq(security_domain_id()), _))
-      .WillByDefault([](const CoreAccountInfo&, SecurityDomainId,
-                        TrustedVaultConnection::IsRecoverabilityDegradedCallback
-                            callback) {
-        std::move(callback).Run(TrustedVaultRecoverabilityStatus::kDegraded);
-        return std::make_unique<TrustedVaultConnection::Request>();
-      });
+      .WillByDefault(
+          [](const CoreAccountInfo&, SecurityDomainId,
+             TrustedVaultConnection::DownloadSecurityDomainStateCallback
+                 callback) {
+            std::move(callback).Run(SecurityDomainState{
+                .recoverability_status =
+                    TrustedVaultRecoverabilityStatus::kDegraded});
+            return std::make_unique<TrustedVaultConnection::Request>();
+          });
 
   // The callback should be invoked on SetPrimaryAccount() since the last
   // GetIsRecoverabilityDegraded() was called with the same account.
@@ -722,7 +727,7 @@ TEST_F(StandaloneTrustedVaultBackendTest,
   base::test::SingleThreadTaskEnvironment environment{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
 
-  EXPECT_CALL(*connection(), DownloadIsRecoverabilityDegraded).Times(0);
+  EXPECT_CALL(*connection(), DownloadSecurityDomainState).Times(0);
   base::MockCallback<base::OnceCallback<void(bool)>> cb;
   // The callback should not be invoked because GetIsRecoverabilityDegraded()
   // and SetPrimaryAccount() are invoked with different accounts.
@@ -1300,12 +1305,14 @@ TEST_F(StandaloneTrustedVaultBackendTest,
       GetOrCreateRecoveryFactor(kAccountInfo);
   ASSERT_TRUE(recovery_factor->HasOngoingRegistration(security_domain_id()));
 
-  EXPECT_CALL(*connection(), DownloadIsRecoverabilityDegraded(
+  EXPECT_CALL(*connection(), DownloadSecurityDomainState(
                                  Eq(kAccountInfo), Eq(security_domain_id()), _))
       .WillOnce(
           [](const CoreAccountInfo&, SecurityDomainId,
-             TrustedVaultConnection::IsRecoverabilityDegradedCallback cb) {
-            std::move(cb).Run(TrustedVaultRecoverabilityStatus::kDegraded);
+             TrustedVaultConnection::DownloadSecurityDomainStateCallback cb) {
+            std::move(cb).Run(SecurityDomainState{
+                .recoverability_status =
+                    TrustedVaultRecoverabilityStatus::kDegraded});
             return std::make_unique<TrustedVaultConnection::Request>();
           });
   backend()->GetIsRecoverabilityDegraded(kAccountInfo, security_domain_id(),
@@ -1363,12 +1370,14 @@ TEST_F(StandaloneTrustedVaultBackendTest,
   ASSERT_TRUE(recovery_factor->IsRegistered(SecurityDomainId::kPasskeys));
 
   EXPECT_CALL(*connection(),
-              DownloadIsRecoverabilityDegraded(
-                  Eq(kPrimaryAccount), Eq(SecurityDomainId::kChromeSync), _))
+              DownloadSecurityDomainState(Eq(kPrimaryAccount),
+                                          Eq(SecurityDomainId::kChromeSync), _))
       .WillOnce(
           [](const CoreAccountInfo&, SecurityDomainId,
-             TrustedVaultConnection::IsRecoverabilityDegradedCallback cb) {
-            std::move(cb).Run(TrustedVaultRecoverabilityStatus::kDegraded);
+             TrustedVaultConnection::DownloadSecurityDomainStateCallback cb) {
+            std::move(cb).Run(SecurityDomainState{
+                .recoverability_status =
+                    TrustedVaultRecoverabilityStatus::kDegraded});
             return std::make_unique<TrustedVaultConnection::Request>();
           });
   backend()->GetIsRecoverabilityDegraded(
@@ -2616,11 +2625,13 @@ TEST_F(StandaloneTrustedVaultBackendTest, ShouldCallEnrollmentHandlerInEnroll) {
   // Start the degraded recoverability scheduler so that
   // HintDegradedRecoverabilityChanged() records its reason histogram.
   EXPECT_CALL(*connection(),
-              DownloadIsRecoverabilityDegraded(Eq(kAccountInfo), _, _))
+              DownloadSecurityDomainState(Eq(kAccountInfo), _, _))
       .WillOnce(
           [](const CoreAccountInfo&, SecurityDomainId,
-             TrustedVaultConnection::IsRecoverabilityDegradedCallback cb) {
-            std::move(cb).Run(TrustedVaultRecoverabilityStatus::kDegraded);
+             TrustedVaultConnection::DownloadSecurityDomainStateCallback cb) {
+            std::move(cb).Run(SecurityDomainState{
+                .recoverability_status =
+                    TrustedVaultRecoverabilityStatus::kDegraded});
             return std::make_unique<TrustedVaultConnection::Request>();
           });
   backend()->GetIsRecoverabilityDegraded(
@@ -2634,11 +2645,13 @@ TEST_F(StandaloneTrustedVaultBackendTest, ShouldCallEnrollmentHandlerInEnroll) {
           kRotatedKey, kNewKeyVersion,
           TrustedVaultEnrollOutcomeForUMA::kSuccess));
   EXPECT_CALL(*connection(),
-              DownloadIsRecoverabilityDegraded(Eq(kAccountInfo), _, _))
+              DownloadSecurityDomainState(Eq(kAccountInfo), _, _))
       .WillOnce(
           [](const CoreAccountInfo&, SecurityDomainId,
-             TrustedVaultConnection::IsRecoverabilityDegradedCallback cb) {
-            std::move(cb).Run(TrustedVaultRecoverabilityStatus::kNotDegraded);
+             TrustedVaultConnection::DownloadSecurityDomainStateCallback cb) {
+            std::move(cb).Run(SecurityDomainState{
+                .recoverability_status =
+                    TrustedVaultRecoverabilityStatus::kNotDegraded});
             return std::make_unique<TrustedVaultConnection::Request>();
           });
   EXPECT_CALL(*delegate(),

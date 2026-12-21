@@ -142,12 +142,14 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
   base::MockCallback<base::OnceCallback<void(bool)>> completion_callback;
 
   EXPECT_CALL(connection,
-              DownloadIsRecoverabilityDegraded(
-                  Eq(account_info), Eq(SecurityDomainId::kChromeSync), _))
+              DownloadSecurityDomainState(Eq(account_info),
+                                          Eq(SecurityDomainId::kChromeSync), _))
       .WillOnce([](const CoreAccountInfo&, SecurityDomainId,
                    MockTrustedVaultThrottlingConnection::
-                       IsRecoverabilityDegradedCallback callback) {
-        std::move(callback).Run(TrustedVaultRecoverabilityStatus::kDegraded);
+                       DownloadSecurityDomainStateCallback callback) {
+        std::move(callback).Run(SecurityDomainState{
+            .recoverability_status =
+                TrustedVaultRecoverabilityStatus::kDegraded});
         return std::make_unique<TrustedVaultConnection::Request>();
       });
   EXPECT_CALL(completion_callback, Run(true));
@@ -178,7 +180,7 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
           SecurityDomainId::kChromeSync);
   base::MockCallback<base::OnceCallback<void(bool)>> completion_callback;
 
-  EXPECT_CALL(connection, DownloadIsRecoverabilityDegraded).Times(0);
+  EXPECT_CALL(connection, DownloadSecurityDomainState).Times(0);
   EXPECT_CALL(completion_callback, Run(false));
   scheduler->GetIsRecoverabilityDegraded(completion_callback.Get());
 }
@@ -189,12 +191,14 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
   testing::NiceMock<MockTrustedVaultThrottlingConnection> connection;
   const CoreAccountInfo account_info = MakeAccountInfoWithGaiaId("user");
   ON_CALL(connection,
-          DownloadIsRecoverabilityDegraded(
-              Eq(account_info), Eq(SecurityDomainId::kChromeSync), _))
+          DownloadSecurityDomainState(Eq(account_info),
+                                      Eq(SecurityDomainId::kChromeSync), _))
       .WillByDefault([](const CoreAccountInfo&, SecurityDomainId,
                         MockTrustedVaultThrottlingConnection::
-                            IsRecoverabilityDegradedCallback callback) {
-        std::move(callback).Run(TrustedVaultRecoverabilityStatus::kNotDegraded);
+                            DownloadSecurityDomainStateCallback callback) {
+        std::move(callback).Run(SecurityDomainState{
+            .recoverability_status =
+                TrustedVaultRecoverabilityStatus::kNotDegraded});
         return std::make_unique<TrustedVaultConnection::Request>();
       });
   testing::NiceMock<MockObserver> observer;
@@ -211,7 +215,7 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
   // refresh had called.
   task_environment().FastForwardBy(base::Milliseconds(1));
 
-  EXPECT_CALL(connection, DownloadIsRecoverabilityDegraded);
+  EXPECT_CALL(connection, DownloadSecurityDomainState);
   scheduler->HintDegradedRecoverabilityChanged(
       TrustedVaultHintDegradedRecoverabilityChangedReasonForUMA::
           kPersistentAuthErrorResolved);
@@ -246,7 +250,7 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
   // Start the scheduler.
   scheduler->GetIsRecoverabilityDegraded(base::DoNothing());
 
-  EXPECT_CALL(connection, DownloadIsRecoverabilityDegraded);
+  EXPECT_CALL(connection, DownloadSecurityDomainState);
   task_environment().FastForwardBy(short_refresh_period() +
                                    base::Milliseconds(1));
 }
@@ -273,12 +277,12 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
   // Start the scheduler.
   scheduler->GetIsRecoverabilityDegraded(base::DoNothing());
 
-  EXPECT_CALL(connection, DownloadIsRecoverabilityDegraded).Times(0);
+  EXPECT_CALL(connection, DownloadSecurityDomainState).Times(0);
   task_environment().FastForwardBy(short_refresh_period() +
                                    base::Milliseconds(1));
   testing::Mock::VerifyAndClearExpectations(&connection);
 
-  EXPECT_CALL(connection, DownloadIsRecoverabilityDegraded);
+  EXPECT_CALL(connection, DownloadSecurityDomainState);
   task_environment().FastForwardBy(long_refresh_period() -
                                    short_refresh_period());
 }
@@ -298,12 +302,14 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
 
   // Make handler aware about degraded recoverability.
   EXPECT_CALL(connection,
-              DownloadIsRecoverabilityDegraded(
-                  Eq(account_info), Eq(SecurityDomainId::kChromeSync), _))
+              DownloadSecurityDomainState(Eq(account_info),
+                                          Eq(SecurityDomainId::kChromeSync), _))
       .WillOnce([](const CoreAccountInfo&, SecurityDomainId,
                    MockTrustedVaultThrottlingConnection::
-                       IsRecoverabilityDegradedCallback callback) {
-        std::move(callback).Run(TrustedVaultRecoverabilityStatus::kDegraded);
+                       DownloadSecurityDomainStateCallback callback) {
+        std::move(callback).Run(SecurityDomainState{
+            .recoverability_status =
+                TrustedVaultRecoverabilityStatus::kDegraded});
         return std::make_unique<TrustedVaultConnection::Request>();
       });
   EXPECT_CALL(observer,
@@ -314,7 +320,7 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
   testing::Mock::VerifyAndClearExpectations(&connection);
 
   // Verify that handler switches to short polling period.
-  EXPECT_CALL(connection, DownloadIsRecoverabilityDegraded);
+  EXPECT_CALL(connection, DownloadSecurityDomainState);
   task_environment().FastForwardBy(short_refresh_period() +
                                    base::Milliseconds(1));
 }
@@ -343,12 +349,14 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
 
   // Make handler aware about degraded recoverability.
   EXPECT_CALL(connection,
-              DownloadIsRecoverabilityDegraded(
-                  Eq(account_info), Eq(SecurityDomainId::kChromeSync), _))
+              DownloadSecurityDomainState(Eq(account_info),
+                                          Eq(SecurityDomainId::kChromeSync), _))
       .WillOnce([](const CoreAccountInfo&, SecurityDomainId,
                    MockTrustedVaultThrottlingConnection::
-                       IsRecoverabilityDegradedCallback callback) {
-        std::move(callback).Run(TrustedVaultRecoverabilityStatus::kNotDegraded);
+                       DownloadSecurityDomainStateCallback callback) {
+        std::move(callback).Run(SecurityDomainState{
+            .recoverability_status =
+                TrustedVaultRecoverabilityStatus::kNotDegraded});
         return std::make_unique<TrustedVaultConnection::Request>();
       });
   EXPECT_CALL(observer,
@@ -359,12 +367,12 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
 
   // Verify that handler switches to long polling period.
 
-  EXPECT_CALL(connection, DownloadIsRecoverabilityDegraded).Times(0);
+  EXPECT_CALL(connection, DownloadSecurityDomainState).Times(0);
   task_environment().FastForwardBy(short_refresh_period() +
                                    base::Milliseconds(1));
   testing::Mock::VerifyAndClearExpectations(&connection);
 
-  EXPECT_CALL(connection, DownloadIsRecoverabilityDegraded);
+  EXPECT_CALL(connection, DownloadSecurityDomainState);
   task_environment().FastForwardBy(long_refresh_period() -
                                    short_refresh_period());
 }
@@ -374,12 +382,14 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
   testing::NiceMock<MockTrustedVaultThrottlingConnection> connection;
   const CoreAccountInfo account_info = MakeAccountInfoWithGaiaId("user");
   ON_CALL(connection,
-          DownloadIsRecoverabilityDegraded(
-              Eq(account_info), Eq(SecurityDomainId::kChromeSync), _))
+          DownloadSecurityDomainState(Eq(account_info),
+                                      Eq(SecurityDomainId::kChromeSync), _))
       .WillByDefault([](const CoreAccountInfo&, SecurityDomainId,
                         MockTrustedVaultThrottlingConnection::
-                            IsRecoverabilityDegradedCallback callback) {
-        std::move(callback).Run(TrustedVaultRecoverabilityStatus::kNotDegraded);
+                            DownloadSecurityDomainStateCallback callback) {
+        std::move(callback).Run(SecurityDomainState{
+            .recoverability_status =
+                TrustedVaultRecoverabilityStatus::kNotDegraded});
         return std::make_unique<TrustedVaultConnection::Request>();
       });
   testing::NiceMock<MockObserver> observer;
@@ -404,12 +414,14 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
       TimeToProtoTime(base::Time::Now()));
 
   EXPECT_CALL(connection,
-              DownloadIsRecoverabilityDegraded(
-                  Eq(account_info), Eq(SecurityDomainId::kChromeSync), _))
+              DownloadSecurityDomainState(Eq(account_info),
+                                          Eq(SecurityDomainId::kChromeSync), _))
       .WillOnce([](const CoreAccountInfo&, SecurityDomainId,
                    MockTrustedVaultThrottlingConnection::
-                       IsRecoverabilityDegradedCallback callback) {
-        std::move(callback).Run(TrustedVaultRecoverabilityStatus::kDegraded);
+                       DownloadSecurityDomainStateCallback callback) {
+        std::move(callback).Run(SecurityDomainState{
+            .recoverability_status =
+                TrustedVaultRecoverabilityStatus::kDegraded});
         return std::make_unique<TrustedVaultConnection::Request>();
       });
   scheduler->HintDegradedRecoverabilityChanged(
@@ -426,12 +438,14 @@ TEST_F(
   testing::NiceMock<MockTrustedVaultThrottlingConnection> connection;
   const CoreAccountInfo account_info = MakeAccountInfoWithGaiaId("user");
   ON_CALL(connection,
-          DownloadIsRecoverabilityDegraded(
-              Eq(account_info), Eq(SecurityDomainId::kChromeSync), _))
+          DownloadSecurityDomainState(Eq(account_info),
+                                      Eq(SecurityDomainId::kChromeSync), _))
       .WillByDefault([](const CoreAccountInfo&, SecurityDomainId,
                         MockTrustedVaultThrottlingConnection::
-                            IsRecoverabilityDegradedCallback callback) {
-        std::move(callback).Run(TrustedVaultRecoverabilityStatus::kDegraded);
+                            DownloadSecurityDomainStateCallback callback) {
+        std::move(callback).Run(SecurityDomainState{
+            .recoverability_status =
+                TrustedVaultRecoverabilityStatus::kDegraded});
         return std::make_unique<TrustedVaultConnection::Request>();
       });
   testing::NiceMock<MockObserver> observer;
@@ -456,12 +470,14 @@ TEST_F(
       TimeToProtoTime(base::Time::Now()));
 
   EXPECT_CALL(connection,
-              DownloadIsRecoverabilityDegraded(
-                  Eq(account_info), Eq(SecurityDomainId::kChromeSync), _))
+              DownloadSecurityDomainState(Eq(account_info),
+                                          Eq(SecurityDomainId::kChromeSync), _))
       .WillOnce([](const CoreAccountInfo&, SecurityDomainId,
                    MockTrustedVaultThrottlingConnection::
-                       IsRecoverabilityDegradedCallback callback) {
-        std::move(callback).Run(TrustedVaultRecoverabilityStatus::kNotDegraded);
+                       DownloadSecurityDomainStateCallback callback) {
+        std::move(callback).Run(SecurityDomainState{
+            .recoverability_status =
+                TrustedVaultRecoverabilityStatus::kNotDegraded});
         return std::make_unique<TrustedVaultConnection::Request>();
       });
   scheduler->HintDegradedRecoverabilityChanged(
@@ -485,7 +501,7 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
                                             SecurityDomainId::kChromeSync,
                                             degraded_recoverability_state);
 
-  EXPECT_CALL(connection, DownloadIsRecoverabilityDegraded);
+  EXPECT_CALL(connection, DownloadSecurityDomainState);
   std::unique_ptr<TrustedVaultDegradedRecoverabilityHandler> scheduler =
       std::make_unique<TrustedVaultDegradedRecoverabilityHandler>(
           &connection, &observer, storage(), account_info,
@@ -511,13 +527,14 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
   {
     base::RunLoop run_loop;
     ON_CALL(connection,
-            DownloadIsRecoverabilityDegraded(
-                Eq(account_info), Eq(SecurityDomainId::kChromeSync), _))
+            DownloadSecurityDomainState(Eq(account_info),
+                                        Eq(SecurityDomainId::kChromeSync), _))
         .WillByDefault([&](const CoreAccountInfo&, SecurityDomainId,
                            MockTrustedVaultThrottlingConnection::
-                               IsRecoverabilityDegradedCallback callback) {
-          std::move(callback).Run(
-              TrustedVaultRecoverabilityStatus::kNotDegraded);
+                               DownloadSecurityDomainStateCallback callback) {
+          std::move(callback).Run(SecurityDomainState{
+              .recoverability_status =
+                  TrustedVaultRecoverabilityStatus::kNotDegraded});
           run_loop.Quit();
           return std::make_unique<TrustedVaultConnection::Request>();
         });
@@ -537,12 +554,14 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
   {
     base::RunLoop run_loop;
     ON_CALL(connection,
-            DownloadIsRecoverabilityDegraded(
-                Eq(account_info), Eq(SecurityDomainId::kChromeSync), _))
+            DownloadSecurityDomainState(Eq(account_info),
+                                        Eq(SecurityDomainId::kChromeSync), _))
         .WillByDefault([&](const CoreAccountInfo&, SecurityDomainId,
                            MockTrustedVaultThrottlingConnection::
-                               IsRecoverabilityDegradedCallback callback) {
-          std::move(callback).Run(TrustedVaultRecoverabilityStatus::kDegraded);
+                               DownloadSecurityDomainStateCallback callback) {
+          std::move(callback).Run(SecurityDomainState{
+              .recoverability_status =
+                  TrustedVaultRecoverabilityStatus::kDegraded});
           run_loop.Quit();
           return std::make_unique<TrustedVaultConnection::Request>();
         });
@@ -562,12 +581,14 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
   {
     base::RunLoop run_loop;
     ON_CALL(connection,
-            DownloadIsRecoverabilityDegraded(
-                Eq(account_info), Eq(SecurityDomainId::kChromeSync), _))
+            DownloadSecurityDomainState(Eq(account_info),
+                                        Eq(SecurityDomainId::kChromeSync), _))
         .WillByDefault([&](const CoreAccountInfo&, SecurityDomainId,
                            MockTrustedVaultThrottlingConnection::
-                               IsRecoverabilityDegradedCallback callback) {
-          std::move(callback).Run(TrustedVaultRecoverabilityStatus::kError);
+                               DownloadSecurityDomainStateCallback callback) {
+          std::move(callback).Run(SecurityDomainState{
+              .recoverability_status =
+                  TrustedVaultRecoverabilityStatus::kError});
           run_loop.Quit();
           return std::make_unique<TrustedVaultConnection::Request>();
         });
@@ -591,12 +612,14 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
   testing::NiceMock<MockTrustedVaultThrottlingConnection> connection;
   testing::NiceMock<MockObserver> observer;
 
-  ON_CALL(connection, DownloadIsRecoverabilityDegraded(
-                          _, Eq(SecurityDomainId::kPasskeys), _))
+  ON_CALL(connection,
+          DownloadSecurityDomainState(_, Eq(SecurityDomainId::kPasskeys), _))
       .WillByDefault([](const CoreAccountInfo&, SecurityDomainId,
                         MockTrustedVaultThrottlingConnection::
-                            IsRecoverabilityDegradedCallback callback) {
-        std::move(callback).Run(TrustedVaultRecoverabilityStatus::kNotDegraded);
+                            DownloadSecurityDomainStateCallback callback) {
+        std::move(callback).Run(SecurityDomainState{
+            .recoverability_status =
+                TrustedVaultRecoverabilityStatus::kNotDegraded});
         return std::make_unique<TrustedVaultConnection::Request>();
       });
 
@@ -651,7 +674,7 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
   // refreshes without triggering a network request on its own.
   EXPECT_CALL(observer,
               OnDegradedRecoverabilityChanged(SecurityDomainId::kChromeSync));
-  EXPECT_CALL(connection, DownloadIsRecoverabilityDegraded).Times(0);
+  EXPECT_CALL(connection, DownloadSecurityDomainState).Times(0);
   handler.Reset();
   task_environment().FastForwardBy(long_refresh_period() +
                                    base::Milliseconds(1));
@@ -660,12 +683,14 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
 
   // A subsequent query fetches fresh state instead of returning cached `true`.
   EXPECT_CALL(connection,
-              DownloadIsRecoverabilityDegraded(
-                  Eq(account_info), Eq(SecurityDomainId::kChromeSync), _))
+              DownloadSecurityDomainState(Eq(account_info),
+                                          Eq(SecurityDomainId::kChromeSync), _))
       .WillOnce([](const CoreAccountInfo&, SecurityDomainId,
                    MockTrustedVaultThrottlingConnection::
-                       IsRecoverabilityDegradedCallback callback) {
-        std::move(callback).Run(TrustedVaultRecoverabilityStatus::kNotDegraded);
+                       DownloadSecurityDomainStateCallback callback) {
+        std::move(callback).Run(SecurityDomainState{
+            .recoverability_status =
+                TrustedVaultRecoverabilityStatus::kNotDegraded});
         return std::make_unique<TrustedVaultConnection::Request>();
       });
   base::MockCallback<base::OnceCallback<void(bool)>> refreshed_cb;
@@ -685,11 +710,11 @@ TEST_F(TrustedVaultDegradedRecoverabilityHandlerTest,
       SecurityDomainId::kChromeSync);
 
   EXPECT_CALL(connection,
-              DownloadIsRecoverabilityDegraded(
-                  Eq(account_info), Eq(SecurityDomainId::kChromeSync), _))
+              DownloadSecurityDomainState(Eq(account_info),
+                                          Eq(SecurityDomainId::kChromeSync), _))
       .WillOnce([](const CoreAccountInfo&, SecurityDomainId,
                    MockTrustedVaultThrottlingConnection::
-                       IsRecoverabilityDegradedCallback) {
+                       DownloadSecurityDomainStateCallback) {
         return std::make_unique<TrustedVaultConnection::Request>();
       });
   base::MockCallback<base::OnceCallback<void(bool)>> pending_cb;

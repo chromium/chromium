@@ -219,12 +219,12 @@ TEST_F(TrustedVaultThrottlingConnectionImplTest, ShouldCallDownloadNewKeys) {
 }
 
 TEST_F(TrustedVaultThrottlingConnectionImplTest,
-       ShouldCallDownloadIsRecoverabilityDegraded) {
-  EXPECT_CALL(*delegate(), DownloadIsRecoverabilityDegraded).WillOnce([]() {
+       ShouldCallDownloadSecurityDomainState) {
+  EXPECT_CALL(*delegate(), DownloadSecurityDomainState).WillOnce([]() {
     return std::make_unique<TrustedVaultConnection::Request>();
   });
   std::unique_ptr<TrustedVaultConnection::Request> request =
-      throttling_connection()->DownloadIsRecoverabilityDegraded(
+      throttling_connection()->DownloadSecurityDomainState(
           account_info(), SecurityDomainId::kChromeSync, base::DoNothing());
   EXPECT_THAT(request, NotNull());
 }

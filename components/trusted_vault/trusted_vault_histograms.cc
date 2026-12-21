@@ -18,6 +18,7 @@ namespace trusted_vault {
 
 namespace {
 
+// LINT.IfChange(TrustedVaultURLFetchReason)
 std::string GetTrustedVaultURLFetchReasonSuffix(
     TrustedVaultURLFetchReasonForUMA reason) {
   switch (reason) {
@@ -36,6 +37,8 @@ std::string GetTrustedVaultURLFetchReasonSuffix(
       return "DownloadKeys";
     case TrustedVaultURLFetchReasonForUMA::kDownloadIsRecoverabilityDegraded:
       return "DownloadIsRecoverabilityDegraded";
+    case TrustedVaultURLFetchReasonForUMA::kDownloadSecurityDomainState:
+      return "DownloadSecurityDomainState";
     case TrustedVaultURLFetchReasonForUMA::
         kDownloadAuthenticationFactorsRegistrationState:
       return "DownloadAuthenticationFactorsRegistrationState";
@@ -54,6 +57,7 @@ std::string GetTrustedVaultURLFetchReasonSuffix(
 
   NOTREACHED();
 }
+// LINT.ThenChange(/tools/metrics/histograms/metadata/trusted_vault/histograms.xml:TrustedVaultURLFetchReason)
 
 std::string GetRecoveryKeyStoreURLFetchReasonSuffix(
     RecoveryKeyStoreURLFetchReasonForUMA reason) {

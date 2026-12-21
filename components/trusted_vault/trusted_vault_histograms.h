@@ -66,7 +66,8 @@ enum class TrustedVaultURLFetchReasonForUMA {
   kRegisterLockScreenKnowledgeFactor,
   kRegisterUnspecifiedAuthenticationFactor,
   kDownloadKeys,
-  kDownloadIsRecoverabilityDegraded,
+  kDownloadIsRecoverabilityDegraded,  // Used only on iOS.
+  kDownloadSecurityDomainState,
   kDownloadAuthenticationFactorsRegistrationState,
   kRegisterGpmPin,
   kRegisterICloudKeychain,

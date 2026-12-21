@@ -161,17 +161,17 @@ void TrustedVaultDegradedRecoverabilityHandler::Refresh() {
   // Since destroying the request object causes actual request cancellation, so
   // it's safe to use base::Unretained() here.
   ongoing_get_recoverability_request_ =
-      connection_->DownloadIsRecoverabilityDegraded(
+      connection_->DownloadSecurityDomainState(
           account_info_, security_domain_,
           base::BindOnce(&TrustedVaultDegradedRecoverabilityHandler::
-                             OnRecoverabilityIsDegradedDownloaded,
+                             OnSecurityDomainStateDownloaded,
                          base::Unretained(this)));
 }
 
-void TrustedVaultDegradedRecoverabilityHandler::
-    OnRecoverabilityIsDegradedDownloaded(
-        TrustedVaultRecoverabilityStatus status) {
+void TrustedVaultDegradedRecoverabilityHandler::OnSecurityDomainStateDownloaded(
+    SecurityDomainState state) {
   ongoing_get_recoverability_request_.reset();
+  const TrustedVaultRecoverabilityStatus status = state.recoverability_status;
   base::UmaHistogramEnumeration(
       base::StrCat({"TrustedVault.RecoverabilityStatusOnRequestCompletion.",
                     GetSecurityDomainNameForUma(security_domain_)}),

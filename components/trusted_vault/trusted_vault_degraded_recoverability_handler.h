@@ -79,8 +79,7 @@ class TrustedVaultDegradedRecoverabilityHandler {
   void UpdateCurrentRefreshPeriod();
   void Start();
   void Refresh();
-  void OnRecoverabilityIsDegradedDownloaded(
-      TrustedVaultRecoverabilityStatus status);
+  void OnSecurityDomainStateDownloaded(SecurityDomainState state);
 
   const raw_ptr<TrustedVaultConnection> connection_;
   const raw_ptr<Observer> observer_;

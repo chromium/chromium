@@ -327,25 +327,26 @@ void ProcessDownloadKeysResponse(
                           processed_response.last_key_version);
 }
 
-void ProcessDownloadIsRecoverabilityDegradedResponse(
-    TrustedVaultConnection::IsRecoverabilityDegradedCallback callback,
+void ProcessDownloadSecurityDomainStateResponse(
+    TrustedVaultConnection::DownloadSecurityDomainStateCallback callback,
     base::expected<trusted_vault_pb::SecurityDomain,
                    TrustedVaultRequest::HttpStatus> security_domain) {
   // TODO(crbug.com/40178774): consider special handling when security domain
   // doesn't exist.
+  SecurityDomainState state;
   if (!security_domain.has_value() ||
       !security_domain->security_domain_details().has_sync_details()) {
-    std::move(callback).Run(TrustedVaultRecoverabilityStatus::kError);
+    std::move(callback).Run(state);
     return;
   }
-  TrustedVaultRecoverabilityStatus status =
-      TrustedVaultRecoverabilityStatus::kNotDegraded;
-  if (security_domain->security_domain_details()
-          .sync_details()
-          .degraded_recoverability()) {
-    status = TrustedVaultRecoverabilityStatus::kDegraded;
-  }
-  std::move(callback).Run(status);
+  // TODO(b/597707930): Populate `state.enrollment_status`.
+  state.recoverability_status =
+      security_domain->security_domain_details()
+              .sync_details()
+              .degraded_recoverability()
+          ? TrustedVaultRecoverabilityStatus::kDegraded
+          : TrustedVaultRecoverabilityStatus::kNotDegraded;
+  std::move(callback).Run(state);
 }
 
 class DownloadAuthenticationFactorsRegistrationStateRequest
@@ -929,16 +930,16 @@ TrustedVaultConnectionImpl::DownloadNewKeys(
 }
 
 std::unique_ptr<TrustedVaultConnection::Request>
-TrustedVaultConnectionImpl::DownloadIsRecoverabilityDegraded(
+TrustedVaultConnectionImpl::DownloadSecurityDomainState(
     const CoreAccountInfo& account_info,
     SecurityDomainId security_domain,
-    IsRecoverabilityDegradedCallback callback) {
+    DownloadSecurityDomainStateCallback callback) {
   return security_domain_service_client_->GetSecurityDomain(
       account_info.account_id, security_domain,
       MakeFetchStatusCallback(
           security_domain,
-          TrustedVaultURLFetchReasonForUMA::kDownloadIsRecoverabilityDegraded),
-      base::BindOnce(&ProcessDownloadIsRecoverabilityDegradedResponse,
+          TrustedVaultURLFetchReasonForUMA::kDownloadSecurityDomainState),
+      base::BindOnce(&ProcessDownloadSecurityDomainStateResponse,
                      std::move(callback)));
 }
 

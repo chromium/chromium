@@ -118,12 +118,12 @@ TrustedVaultThrottlingConnectionImpl::DownloadNewKeys(
 }
 
 std::unique_ptr<TrustedVaultConnection::Request>
-TrustedVaultThrottlingConnectionImpl::DownloadIsRecoverabilityDegraded(
+TrustedVaultThrottlingConnectionImpl::DownloadSecurityDomainState(
     const CoreAccountInfo& account_info,
     SecurityDomainId security_domain,
-    IsRecoverabilityDegradedCallback callback) {
-  return delegate_->DownloadIsRecoverabilityDegraded(
-      account_info, security_domain, std::move(callback));
+    DownloadSecurityDomainStateCallback callback) {
+  return delegate_->DownloadSecurityDomainState(account_info, security_domain,
+                                                std::move(callback));
 }
 
 std::unique_ptr<TrustedVaultConnection::Request>

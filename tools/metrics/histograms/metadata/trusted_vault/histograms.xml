@@ -340,6 +340,8 @@ chromium-metrics-reviews@google.com.
     <variant name=".NoSecurityDomain"
         summary="Generic requests not tied to a specific security domain"/>
   </token>
+<!-- LINT.IfChange(TrustedVaultURLFetchReason) -->
+
   <token key="Reason">
     <variant name="" summary="Any reason"/>
     <variant name=".DownloadAuthenticationFactorsRegistrationState"
@@ -347,10 +349,12 @@ chromium-metrics-reviews@google.com.
     <variant name=".DownloadGaiaPasswordPublicKey"
         summary="Downloading of Gaia password public key"/>
     <variant name=".DownloadIsRecoverabilityDegraded"
-        summary="Downloading of the recoverability-degraded state"/>
+        summary="Downloading of the recoverability-degraded state (iOS only)"/>
     <variant name=".DownloadKeys" summary="Downloading of keys"/>
     <variant name=".DownloadRecoveryFactorsForKeyRotation"
         summary="Downloading of recovery factors for key rotation"/>
+    <variant name=".DownloadSecurityDomainState"
+        summary="Downloading of the security domain state"/>
     <variant name=".RegisterDevice" summary="Local device registration"/>
     <variant name=".RegisterGaiaPassword" summary="Gaia password registration"/>
     <variant name=".RegisterGooglePasswordManagerPIN"
@@ -364,6 +368,8 @@ chromium-metrics-reviews@google.com.
         summary="Registration of an authentication factor of unspecified type"/>
     <variant name=".RotateSharedKey" summary="Rotation of the shared key"/>
   </token>
+<!-- LINT.ThenChange(/components/trusted_vault/trusted_vault_histograms.cc:TrustedVaultURLFetchReason) -->
+
 </histogram>
 
 <histogram name="TrustedVault.SetEncryptionKeysForSecurityDomain{ProfileType}"

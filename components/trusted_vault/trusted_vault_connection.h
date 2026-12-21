@@ -143,6 +143,27 @@ enum class TrustedVaultRecoverabilityStatus {
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/trusted_vault/enums.xml:TrustedVaultRecoverabilityStatus)
 
+// Result of querying whether an account is enrolled in a security domain on the
+// server.
+enum class TrustedVaultEnrollmentStatus {
+  kNotEnrolled,
+  kEnrolled,
+  kError,
+};
+
+// State of a security domain downloaded from the server.
+struct SecurityDomainState {
+  friend bool operator==(const SecurityDomainState&,
+                         const SecurityDomainState&) = default;
+
+  // Whether the account is enrolled in the security domain on the server.
+  TrustedVaultEnrollmentStatus enrollment_status =
+      TrustedVaultEnrollmentStatus::kError;
+  // Whether recoverability of the security domain is degraded on the server.
+  TrustedVaultRecoverabilityStatus recoverability_status =
+      TrustedVaultRecoverabilityStatus::kError;
+};
+
 // Contains metadata about a Google Password Manager PIN that is stored in
 // a trusted vault and can be used for recovery.
 struct UsableRecoveryPinMetadata {
@@ -303,8 +324,8 @@ class TrustedVaultConnection {
       base::OnceCallback<void(TrustedVaultDownloadKeysStatus,
                               const std::vector<std::vector<uint8_t>>& /*keys*/,
                               int /*last_key_version*/)>;
-  using IsRecoverabilityDegradedCallback =
-      base::OnceCallback<void(TrustedVaultRecoverabilityStatus)>;
+  using DownloadSecurityDomainStateCallback =
+      base::OnceCallback<void(SecurityDomainState)>;
   using DownloadAuthenticationFactorsRegistrationStateCallback =
       base::OnceCallback<void(
           DownloadAuthenticationFactorsRegistrationStateResult)>;
@@ -376,14 +397,14 @@ class TrustedVaultConnection {
       std::unique_ptr<SecureBoxKeyPair> device_key_pair,
       DownloadNewKeysCallback callback) = 0;
 
-  // Asynchronously attempts to download degraded recoverability status from the
-  // trusted vault server. Caller should hold returned request object until
-  // |callback| call or until request needs to be cancelled.
-  [[nodiscard]] virtual std::unique_ptr<Request>
-  DownloadIsRecoverabilityDegraded(
+  // Asynchronously attempts to download security domain state (enrollment
+  // and degraded recoverability status) from the trusted vault server. Caller
+  // should hold the returned request object until `callback` is invoked or
+  // until the request needs to be cancelled.
+  [[nodiscard]] virtual std::unique_ptr<Request> DownloadSecurityDomainState(
       const CoreAccountInfo& account_info,
       SecurityDomainId security_domain,
-      IsRecoverabilityDegradedCallback callback) = 0;
+      DownloadSecurityDomainStateCallback callback) = 0;
 
   // Asynchronously attempts to download the Gaia password public key from the
   // trusted vault server. Caller should hold returned request object until

@@ -1107,11 +1107,11 @@ TEST_P(TrustedVaultConnectionImplTest,
 }
 
 TEST_P(TrustedVaultConnectionImplTest,
-       ShouldSendGetSecurityDomainRequestWhenRetrievingRecoverability) {
+       ShouldSendGetSecurityDomainRequestWhenDownloadingState) {
   std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->DownloadIsRecoverabilityDegraded(
+      connection()->DownloadSecurityDomainState(
           /*account_info=*/CoreAccountInfo(), security_domain(),
-          TrustedVaultConnection::IsRecoverabilityDegradedCallback());
+          TrustedVaultConnection::DownloadSecurityDomainStateCallback());
   ASSERT_THAT(request, NotNull());
 
   const network::TestURLLoaderFactory::PendingRequest* pending_http_request =
@@ -1126,17 +1126,21 @@ TEST_P(TrustedVaultConnectionImplTest,
 }
 
 TEST_P(TrustedVaultConnectionImplTest,
-       ShouldHandleValidResponseWhenRetrievingRecoverability) {
-  base::MockCallback<TrustedVaultConnection::IsRecoverabilityDegradedCallback>
+       ShouldHandleValidResponseWhenDownloadingState) {
+  base::MockCallback<
+      TrustedVaultConnection::DownloadSecurityDomainStateCallback>
       callback;
 
   std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->DownloadIsRecoverabilityDegraded(
+      connection()->DownloadSecurityDomainState(
           /*account_info=*/CoreAccountInfo(), security_domain(),
           callback.Get());
   ASSERT_THAT(request, NotNull());
 
-  EXPECT_CALL(callback, Run(TrustedVaultRecoverabilityStatus::kNotDegraded));
+  EXPECT_CALL(callback,
+              Run(SecurityDomainState{
+                  .recoverability_status =
+                      TrustedVaultRecoverabilityStatus::kNotDegraded}));
   EXPECT_TRUE(RespondToGetSecurityDomainRequest(
       net::HTTP_OK,
       /*response_body=*/MakeSecurityDomainWithDegradedRecoverability(
@@ -1145,31 +1149,49 @@ TEST_P(TrustedVaultConnectionImplTest,
           .SerializeAsString()));
   testing::Mock::VerifyAndClearExpectations(&callback);
 
-  request = connection()->DownloadIsRecoverabilityDegraded(
+  request = connection()->DownloadSecurityDomainState(
       /*account_info=*/CoreAccountInfo(), security_domain(), callback.Get());
   ASSERT_THAT(request, NotNull());
 
-  EXPECT_CALL(callback, Run(TrustedVaultRecoverabilityStatus::kDegraded));
+  EXPECT_CALL(callback, Run(SecurityDomainState{
+                            .recoverability_status =
+                                TrustedVaultRecoverabilityStatus::kDegraded}));
   EXPECT_TRUE(RespondToGetSecurityDomainRequest(
       net::HTTP_OK,
       /*response_body=*/MakeSecurityDomainWithDegradedRecoverability(
           security_domain(),
           /*recoverability_degraded=*/true)
           .SerializeAsString()));
+
+  histogram_tester().ExpectUniqueSample(
+      "TrustedVault.SecurityDomainServiceURLFetchResponse."
+      "DownloadSecurityDomainState",
+      /*sample=*/net::HTTP_OK,
+      /*expected_bucket_count=*/2);
+  histogram_tester().ExpectUniqueSample(
+      base::StrCat({"TrustedVault.SecurityDomainServiceURLFetchResponse."
+                    "DownloadSecurityDomainState.",
+                    security_domain_name_uma()}),
+      /*sample=*/net::HTTP_OK,
+      /*expected_bucket_count=*/2);
 }
 
 TEST_P(TrustedVaultConnectionImplTest,
-       ShouldHandleFailedRequestWhenRetrievingRecoverability) {
-  base::MockCallback<TrustedVaultConnection::IsRecoverabilityDegradedCallback>
+       ShouldHandleFailedRequestWhenDownloadingState) {
+  base::MockCallback<
+      TrustedVaultConnection::DownloadSecurityDomainStateCallback>
       callback;
 
   std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->DownloadIsRecoverabilityDegraded(
+      connection()->DownloadSecurityDomainState(
           /*account_info=*/CoreAccountInfo(), security_domain(),
           callback.Get());
   ASSERT_THAT(request, NotNull());
 
-  EXPECT_CALL(callback, Run(TrustedVaultRecoverabilityStatus::kError));
+  EXPECT_CALL(
+      callback,
+      Run(SecurityDomainState{.recoverability_status =
+                                  TrustedVaultRecoverabilityStatus::kError}));
   EXPECT_TRUE(RespondToGetSecurityDomainRequest(
       net::HTTP_INTERNAL_SERVER_ERROR,
       /*response_body=*/MakeSecurityDomainWithDegradedRecoverability(
@@ -1179,27 +1201,34 @@ TEST_P(TrustedVaultConnectionImplTest,
 }
 
 TEST_P(TrustedVaultConnectionImplTest,
-       ShouldHandleCorruptedResponseWhenRetrievingRecoverability) {
-  base::MockCallback<TrustedVaultConnection::IsRecoverabilityDegradedCallback>
+       ShouldHandleCorruptedResponseWhenDownloadingState) {
+  base::MockCallback<
+      TrustedVaultConnection::DownloadSecurityDomainStateCallback>
       callback;
 
   std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->DownloadIsRecoverabilityDegraded(
+      connection()->DownloadSecurityDomainState(
           /*account_info=*/CoreAccountInfo(), security_domain(),
           callback.Get());
   ASSERT_THAT(request, NotNull());
 
-  EXPECT_CALL(callback, Run(TrustedVaultRecoverabilityStatus::kError));
+  EXPECT_CALL(
+      callback,
+      Run(SecurityDomainState{.recoverability_status =
+                                  TrustedVaultRecoverabilityStatus::kError}));
   // Respond with invalid proto.
   EXPECT_TRUE(
       RespondToGetSecurityDomainRequest(net::HTTP_OK,
                                         /*response_body=*/"invalid proto"));
 
-  request = connection()->DownloadIsRecoverabilityDegraded(
+  request = connection()->DownloadSecurityDomainState(
       /*account_info=*/CoreAccountInfo(), security_domain(), callback.Get());
   ASSERT_THAT(request, NotNull());
 
-  EXPECT_CALL(callback, Run(TrustedVaultRecoverabilityStatus::kError));
+  EXPECT_CALL(
+      callback,
+      Run(SecurityDomainState{.recoverability_status =
+                                  TrustedVaultRecoverabilityStatus::kError}));
   // Respond with empty proto.
   EXPECT_TRUE(RespondToGetSecurityDomainRequest(
       net::HTTP_OK,
@@ -1208,12 +1237,13 @@ TEST_P(TrustedVaultConnectionImplTest,
 }
 
 TEST_P(TrustedVaultConnectionImplTest,
-       ShouldCancelRequestWhenRetrievingRecoverability) {
-  base::MockCallback<TrustedVaultConnection::IsRecoverabilityDegradedCallback>
+       ShouldCancelRequestWhenDownloadingState) {
+  base::MockCallback<
+      TrustedVaultConnection::DownloadSecurityDomainStateCallback>
       callback;
 
   std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->DownloadIsRecoverabilityDegraded(
+      connection()->DownloadSecurityDomainState(
           /*account_info=*/CoreAccountInfo(), security_domain(),
           callback.Get());
   ASSERT_THAT(request, NotNull());

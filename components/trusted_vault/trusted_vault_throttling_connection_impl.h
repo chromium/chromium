@@ -62,10 +62,10 @@ class TrustedVaultThrottlingConnectionImpl
       std::unique_ptr<SecureBoxKeyPair> device_key_pair,
       DownloadNewKeysCallback callback) override;
 
-  std::unique_ptr<Request> DownloadIsRecoverabilityDegraded(
+  std::unique_ptr<Request> DownloadSecurityDomainState(
       const CoreAccountInfo& account_info,
       SecurityDomainId security_domain,
-      IsRecoverabilityDegradedCallback callback) override;
+      DownloadSecurityDomainStateCallback callback) override;
 
   std::unique_ptr<Request> DownloadGaiaPasswordPublicKey(
       const CoreAccountInfo& account_info,
