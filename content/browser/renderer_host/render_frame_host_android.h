@@ -13,9 +13,8 @@
 #include "base/memory/raw_ptr.h"
 #include "base/supports_user_data.h"
 #include "base/unguessable_token.h"
-#include "content/public/android/content_public_browser_jni/RenderFrameHost_shared_jni.h"
+#include "content/public/android/content_jni_headers/RenderFrameHostImpl_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
-#include "url/url_jni_headers/Origin_shared_jni.h"
 
 class GURL;
 
@@ -35,14 +34,14 @@ class RenderFrameHostAndroid : public base::SupportsUserData::Data {
 
   ~RenderFrameHostAndroid() override;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JRenderFrameHostImpl> GetJavaObject();
 
   // Methods called from Java
-  jni_zero::ScopedJavaLocalRef<jobject> GetLastCommittedURL(JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<JGURL> GetLastCommittedURL(JNIEnv* env) const;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetLastCommittedOrigin(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JOrigin> GetLastCommittedOrigin(JNIEnv* env);
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetMainFrame(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JRenderFrameHost> GetMainFrame(JNIEnv* env);
 
   bool IsOutermostMainFrame(JNIEnv* env) const;
 
@@ -83,7 +82,9 @@ class RenderFrameHostAndroid : public base::SupportsUserData::Data {
       bool is_payment_credential_get_assertion,
       jni_zero::JavaRef<JOrigin> remote_desktop_client_override_origin,
       jni_zero::JavaRef<jstring> app_id,
-      jni_zero::JavaRef<jobject> callback) const;
+      jni_zero::JavaRef<
+          JCallback<JRenderFrameHost_WebAuthSecurityChecksResults>> callback)
+      const;
 
   void PerformMakeCredentialWebAuthSecurityChecks(
       JNIEnv* env,
@@ -92,22 +93,27 @@ class RenderFrameHostAndroid : public base::SupportsUserData::Data {
       bool is_payment_credential_creation,
       jni_zero::JavaRef<JOrigin> remote_desktop_client_override_origin,
       jni_zero::JavaRef<jstring> app_id,
-      jni_zero::JavaRef<jobject> callback) const;
+      jni_zero::JavaRef<
+          JCallback<JRenderFrameHost_WebAuthSecurityChecksResults>> callback)
+      const;
 
   void PerformReportWebAuthSecurityChecks(
       JNIEnv* env,
       jni_zero::JavaRef<jstring>,
       jni_zero::JavaRef<JOrigin>,
-      jni_zero::JavaRef<jobject> callback) const;
+      jni_zero::JavaRef<
+          JCallback<JRenderFrameHost_WebAuthSecurityChecksResults>> callback)
+      const;
 
   int32_t GetLifecycleState(JNIEnv* env) const;
 
   void InsertVisualStateCallback(base::OnceCallback<void(bool)> callback);
 
-  void ExecuteJavaScriptInIsolatedWorld(JNIEnv* env,
-                                        jni_zero::JavaRef<jstring> jstring,
-                                        int32_t jworldId,
-                                        jni_zero::JavaRef<jobject> jcallback);
+  void ExecuteJavaScriptInIsolatedWorld(
+      JNIEnv* env,
+      jni_zero::JavaRef<jstring> jstring,
+      int32_t jworldId,
+      jni_zero::JavaRef<JJavaScriptCallback> jcallback);
 
   bool HasHitTestDataForTesting(JNIEnv* env);
 

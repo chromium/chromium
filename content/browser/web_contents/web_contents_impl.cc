@@ -12370,7 +12370,9 @@ bool WebContentsImpl::CreateRenderViewForRenderManager(
 jni_zero::ScopedJavaLocalRef<JWebContents>
 WebContentsImpl::GetJavaWebContents() {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  return GetWebContentsAndroid()->GetJavaObject();
+  // JNI mirror types have a flat hierarchy, and `WebContentsImpl` implements
+  // `WebContents`.
+  return GetWebContentsAndroid()->GetJavaObject().As<JWebContents>();
 }
 
 jni_zero::ScopedJavaLocalRef<jthrowable>

@@ -44,7 +44,8 @@ void CaptioningController::PrimaryPageChanged(Page& page) {
 
 void CaptioningController::RenderViewReady() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetFromWebContents(env, web_contents());
+  ScopedJavaLocalRef<JCaptioningController> obj =
+      GetFromWebContents(env, web_contents());
   if (!obj.is_null()) {
     Java_CaptioningController_onRenderProcessChange(env, obj);
   }
@@ -79,9 +80,9 @@ void CaptioningController::SetTextTrackSettings(
   web_contents()->SetWebPreferences(web_prefs);
 }
 
-ScopedJavaLocalRef<jobject> CaptioningController::GetFromWebContents(
-    JNIEnv* env,
-    WebContents* web_contents) {
+ScopedJavaLocalRef<JCaptioningController>
+CaptioningController::GetFromWebContents(JNIEnv* env,
+                                         WebContents* web_contents) {
   return Java_CaptioningController_getFromWebContents(env, web_contents);
 }
 

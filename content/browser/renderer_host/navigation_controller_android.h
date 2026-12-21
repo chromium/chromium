@@ -10,7 +10,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "content/common/content_export.h"
-#include "content/public/android/content_main_dex_jni/ResourceRequestBody_shared_jni.h"
+#include "content/public/android/content_jni_headers/NavigationControllerImpl_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/origin.h"
 
@@ -38,7 +38,8 @@ class CONTENT_EXPORT NavigationControllerAndroid {
 
   // Creates a new Java NavigationControllerImpl bound to this object. Called
   // once by WebContentsAndroid, whose Java WebContentsImpl owns the result.
-  jni_zero::ScopedJavaLocalRef<jobject> CreateJavaObject(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JNavigationControllerImpl> CreateJavaObject(
+      JNIEnv* env);
 
   bool CanGoBack(JNIEnv* env);
   bool CanGoForward(JNIEnv* env);
@@ -55,7 +56,7 @@ class CONTENT_EXPORT NavigationControllerAndroid {
   void SetNeedsReload(JNIEnv* env);
   void CancelPendingReload(JNIEnv* env);
   void GoToNavigationIndex(JNIEnv* env, int32_t index);
-  jni_zero::ScopedJavaLocalRef<jobject> LoadUrl(
+  jni_zero::ScopedJavaLocalRef<JNavigationResult> LoadUrl(
       JNIEnv* env,
       jni_zero::JavaRef<jstring> url,
       int32_t load_url_type,
@@ -74,7 +75,8 @@ class CONTENT_EXPORT NavigationControllerAndroid {
       jni_zero::JavaRef<JOrigin> j_initiator_origin,
       bool has_user_gesture,
       bool should_clear_history_list,
-      jni_zero::JavaRef<jobject> j_additional_navigation_params,
+      jni_zero::JavaRef<JAdditionalNavigationParams>
+          j_additional_navigation_params,
       int64_t input_start,
       int64_t navigation_ui_data_ptr,
       bool is_pdf,
@@ -86,14 +88,16 @@ class CONTENT_EXPORT NavigationControllerAndroid {
                               bool state,
                               bool reload_on_state_change,
                               bool skip_on_initial_navigation);
-  jni_zero::ScopedJavaLocalRef<jobject> GetEntryAtIndex(JNIEnv* env, int index);
-  jni_zero::ScopedJavaLocalRef<jobject> GetVisibleEntry(JNIEnv* env);
-  jni_zero::ScopedJavaLocalRef<jobject> GetPendingEntry(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JNavigationEntry> GetEntryAtIndex(JNIEnv* env,
+                                                                 int index);
+  jni_zero::ScopedJavaLocalRef<JNavigationEntry> GetVisibleEntry(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JNavigationEntry> GetPendingEntry(JNIEnv* env);
   int GetNavigationHistory(JNIEnv* env, jni_zero::JavaRef<jobject> history);
-  void GetDirectedNavigationHistory(JNIEnv* env,
-                                    jni_zero::JavaRef<jobject> history,
-                                    bool is_forward,
-                                    int32_t max_entries);
+  void GetDirectedNavigationHistory(
+      JNIEnv* env,
+      jni_zero::JavaRef<JNavigationHistory> history,
+      bool is_forward,
+      int32_t max_entries);
   void ClearHistory(JNIEnv* env);
   int GetLastCommittedEntryIndex(JNIEnv* env);
   bool CanViewSource(JNIEnv* env);

@@ -9,8 +9,8 @@ namespace content {
 
 void ViewStructureBuilder_populateViewStructureNode(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> obj,
-    jni_zero::JavaRef<jobject> node,
+    jni_zero::JavaRef<JViewStructureBuilder> obj,
+    jni_zero::JavaRef<JViewStructure> node,
     jni_zero::JavaRef<jstring> text,
     bool has_selection,
     JniIntWrapper sel_start,
@@ -31,8 +31,8 @@ void ViewStructureBuilder_populateViewStructureNode(
 
 void ViewStructureBuilder_setViewStructureNodeBounds(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> obj,
-    jni_zero::JavaRef<jobject> node,
+    jni_zero::JavaRef<JViewStructureBuilder> obj,
+    jni_zero::JavaRef<JViewStructure> node,
     bool is_root_node,
     JniIntWrapper parent_relative_left,
     JniIntWrapper parent_relative_top,
@@ -55,8 +55,8 @@ void ViewStructureBuilder_setViewStructureNodeBounds(
 
 void ViewStructureBuilder_setViewStructureNodeHtmlInfo(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> obj,
-    jni_zero::JavaRef<jobject> node,
+    jni_zero::JavaRef<JViewStructureBuilder> obj,
+    jni_zero::JavaRef<JViewStructure> node,
     jni_zero::JavaRef<jstring> html_tag,
     jni_zero::JavaRef<jstring> css_display,
     const std::vector<std::vector<std::u16string>>& html_attributes) {
@@ -66,8 +66,8 @@ void ViewStructureBuilder_setViewStructureNodeHtmlInfo(
 
 void ViewStructureBuilder_setViewStructureNodeHtmlMetadata(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> obj,
-    jni_zero::JavaRef<jobject> node,
+    jni_zero::JavaRef<JViewStructureBuilder> obj,
+    jni_zero::JavaRef<JViewStructure> node,
     jni_zero::JavaRef<jobjectArray> metadata_strings) {
   Java_ViewStructureBuilder_setViewStructureNodeHtmlMetadata(env, obj, node,
                                                              metadata_strings);
@@ -75,16 +75,17 @@ void ViewStructureBuilder_setViewStructureNodeHtmlMetadata(
 
 void ViewStructureBuilder_commitViewStructureNode(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> obj,
-    jni_zero::JavaRef<jobject> node) {
+    jni_zero::JavaRef<JViewStructureBuilder> obj,
+    jni_zero::JavaRef<JViewStructure> node) {
   Java_ViewStructureBuilder_commitViewStructureNode(env, obj, node);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
-ViewStructureBuilder_addViewStructureNodeChild(JNIEnv* env,
-                                               jni_zero::JavaRef<jobject> obj,
-                                               jni_zero::JavaRef<jobject> node,
-                                               JniIntWrapper index) {
+jni_zero::ScopedJavaLocalRef<JViewStructure>
+ViewStructureBuilder_addViewStructureNodeChild(
+    JNIEnv* env,
+    jni_zero::JavaRef<JViewStructureBuilder> obj,
+    jni_zero::JavaRef<JViewStructure> node,
+    JniIntWrapper index) {
   return Java_ViewStructureBuilder_addViewStructureNodeChild(env, obj, node,
                                                              index);
 }

@@ -16353,7 +16353,9 @@ RenderFrameHostImpl::GetJavaRenderFrameHost() {
     SetUserData(kRenderFrameHostAndroidKey,
                 base::WrapUnique(render_frame_host_android));
   }
-  return render_frame_host_android->GetJavaObject();
+  // JNI mirror types have a flat hierarchy, and `RenderFrameHostImpl`
+  // implements `RenderFrameHost`.
+  return render_frame_host_android->GetJavaObject().As<JRenderFrameHost>();
 }
 
 service_manager::InterfaceProvider* RenderFrameHostImpl::GetJavaInterfaces() {

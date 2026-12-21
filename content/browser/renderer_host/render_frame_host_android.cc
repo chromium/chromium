@@ -47,7 +47,7 @@ namespace content {
 namespace {
 
 void JavaScriptResultCallback(
-    const jni_zero::ScopedJavaGlobalRef<jobject>& callback,
+    const jni_zero::ScopedJavaGlobalRef<JJavaScriptCallback>& callback,
     base::Value result) {
   JNIEnv* env = AttachCurrentThread();
   std::string json = base::WriteJson(result).value_or("");
@@ -55,10 +55,11 @@ void JavaScriptResultCallback(
   Java_RenderFrameHostImpl_onEvaluateJavaScriptResult(env, j_json, callback);
 }
 
+using JResultsCallback =
+    JCallback<JRenderFrameHost_WebAuthSecurityChecksResults>;
+
 base::OnceCallback<void(blink::mojom::AuthenticatorStatus, bool)>
-WrapWebAuthSecurityChecksCallback(JavaRef<jobject> callback) {
-  using JResultsCallback =
-      JCallback<JRenderFrameHost_WebAuthSecurityChecksResults>;
+WrapWebAuthSecurityChecksCallback(JavaRef<JResultsCallback> callback) {
   return base::BindOnce(
       [](jni_zero::ScopedJavaGlobalRef<JResultsCallback> callback,
          blink::mojom::AuthenticatorStatus status, bool is_cross_origin) {
@@ -99,14 +100,15 @@ RenderFrameHostAndroid::~RenderFrameHostAndroid() {
   if (obj_.is_uninitialized())
     return;
 
-  ScopedJavaLocalRef<jobject> jobj = GetJavaObject();
+  ScopedJavaLocalRef<JRenderFrameHostImpl> jobj = GetJavaObject();
   if (!jobj.is_null()) {
     Java_RenderFrameHostImpl_clearNativePtr(AttachCurrentThread(), jobj);
     obj_.reset();
   }
 }
 
-ScopedJavaLocalRef<jobject> RenderFrameHostAndroid::GetJavaObject() {
+ScopedJavaLocalRef<JRenderFrameHostImpl>
+RenderFrameHostAndroid::GetJavaObject() {
   JNIEnv* env = AttachCurrentThread();
   if (obj_.is_uninitialized()) {
     const bool is_incognito = render_frame_host_->GetSiteInstance()
@@ -114,29 +116,31 @@ ScopedJavaLocalRef<jobject> RenderFrameHostAndroid::GetJavaObject() {
                                   ->IsOffTheRecord();
     const GlobalRenderFrameHostId rfh_id = render_frame_host_->GetGlobalId();
     // TODO(crbug.com/379869738) Remove GetUnsafeValue.
-    ScopedJavaLocalRef<jobject> local_ref = Java_RenderFrameHostImpl_create(
-        env, reinterpret_cast<intptr_t>(this),
-        render_frame_host_->delegate()->GetJavaRenderFrameHostDelegate(),
-        is_incognito, rfh_id.child_id.GetUnsafeValue(),
-        rfh_id.frame_routing_id);
+    ScopedJavaLocalRef<JRenderFrameHostImpl> local_ref =
+        Java_RenderFrameHostImpl_create(
+            env, reinterpret_cast<intptr_t>(this),
+            render_frame_host_->delegate()->GetJavaRenderFrameHostDelegate(),
+            is_incognito, rfh_id.child_id.GetUnsafeValue(),
+            rfh_id.frame_routing_id);
     obj_ = jni_zero::ScopedJavaGlobalWeakRef(env, local_ref);
     return local_ref;
   }
   return obj_.get(env);
 }
 
-ScopedJavaLocalRef<jobject> RenderFrameHostAndroid::GetLastCommittedURL(
+ScopedJavaLocalRef<JGURL> RenderFrameHostAndroid::GetLastCommittedURL(
     JNIEnv* env) const {
   return url::GURLAndroid::FromNativeGURL(
       env, render_frame_host_->GetLastCommittedURL());
 }
 
-ScopedJavaLocalRef<jobject> RenderFrameHostAndroid::GetLastCommittedOrigin(
+ScopedJavaLocalRef<JOrigin> RenderFrameHostAndroid::GetLastCommittedOrigin(
     JNIEnv* env) {
   return render_frame_host_->GetLastCommittedOrigin().ToJavaObject(env);
 }
 
-ScopedJavaLocalRef<jobject> RenderFrameHostAndroid::GetMainFrame(JNIEnv* env) {
+ScopedJavaLocalRef<JRenderFrameHost> RenderFrameHostAndroid::GetMainFrame(
+    JNIEnv* env) {
   return render_frame_host_->GetMainFrame()->GetJavaRenderFrameHost();
 }
 
@@ -232,7 +236,8 @@ void RenderFrameHostAndroid::PerformGetAssertionWebAuthSecurityChecks(
     bool is_payment_credential_get_assertion,
     JavaRef<JOrigin> remote_desktop_client_override_origin,
     JavaRef<jstring> app_id,
-    JavaRef<jobject> callback) const {
+    JavaRef<JCallback<JRenderFrameHost_WebAuthSecurityChecksResults>> callback)
+    const {
   url::Origin origin = url::Origin::FromJavaObject(env, effective_origin);
   std::optional<url::Origin> remote_desktop_client_override_origin_optional;
   if (!remote_desktop_client_override_origin.is_null()) {
@@ -257,7 +262,8 @@ void RenderFrameHostAndroid::PerformMakeCredentialWebAuthSecurityChecks(
     bool is_payment_credential_creation,
     JavaRef<JOrigin> remote_desktop_client_override_origin,
     JavaRef<jstring> app_id,
-    JavaRef<jobject> callback) const {
+    JavaRef<JCallback<JRenderFrameHost_WebAuthSecurityChecksResults>> callback)
+    const {
   url::Origin origin = url::Origin::FromJavaObject(env, effective_origin);
   std::optional<url::Origin> remote_desktop_client_override_origin_optional;
   if (!remote_desktop_client_override_origin.is_null()) {
@@ -279,7 +285,8 @@ void RenderFrameHostAndroid::PerformReportWebAuthSecurityChecks(
     JNIEnv* env,
     JavaRef<jstring> relying_party_id,
     JavaRef<JOrigin> effective_origin,
-    JavaRef<jobject> callback) const {
+    JavaRef<JCallback<JRenderFrameHost_WebAuthSecurityChecksResults>> callback)
+    const {
   url::Origin origin = url::Origin::FromJavaObject(env, effective_origin);
   render_frame_host_->PerformReportWebAuthSecurityChecks(
       ConvertJavaStringToUTF8(env, relying_party_id), origin,
@@ -294,7 +301,7 @@ void RenderFrameHostAndroid::ExecuteJavaScriptInIsolatedWorld(
     JNIEnv* env,
     JavaRef<jstring> jscript,
     int32_t jworldId,
-    JavaRef<jobject> jcallback) {
+    JavaRef<JJavaScriptCallback> jcallback) {
   if (!jcallback) {
     render_frame_host()->ExecuteJavaScriptInIsolatedWorld(
         ConvertJavaStringToUTF16(env, jscript), base::DoNothing(), jworldId);
@@ -302,7 +309,7 @@ void RenderFrameHostAndroid::ExecuteJavaScriptInIsolatedWorld(
   }
   // Secure the Java callback in a scoped object and give ownership of it to
   // the base::OnceCallback below.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_callback;
+  jni_zero::ScopedJavaGlobalRef<JJavaScriptCallback> java_callback;
   java_callback.Reset(env, jcallback);
 
   render_frame_host()->ExecuteJavaScriptInIsolatedWorld(

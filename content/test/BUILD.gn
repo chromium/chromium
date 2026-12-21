@@ -2289,6 +2289,9 @@ test("content_browsertests") {
       ":android_test_message_pump_support",
       ":content_browsertests_java",
       "//components/origin_matcher",
+
+      # For transitive *_shared_jni.h includes from //content/browser headers.
+      "//content/public/android:content_jni_headers",
       "//content/shell:content_shell_app",
       "//content/shell/android:content_shell_assets",
       "//content/shell/android:content_shell_jni_headers",

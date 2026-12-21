@@ -19,6 +19,7 @@
 #include "content/browser/android/android_surface_control_compositor.h"
 #include "content/browser/renderer_host/unbounded_surface_window.h"
 #include "content/common/content_export.h"
+#include "content/public/android/content_jni_headers/UnboundedSurfacePopupWindow_shared_jni.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "third_party/blink/public/mojom/unbounded_element/unbounded_element.mojom.h"
@@ -110,7 +111,7 @@ class CONTENT_EXPORT UnboundedSurfaceWindowAndroid
   std::unique_ptr<AndroidSurfaceControlCompositor> compositor_;
   scoped_refptr<cc::slim::SurfaceLayer> surface_layer_;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> j_popup_window_;
+  jni_zero::ScopedJavaGlobalRef<JUnboundedSurfacePopupWindow> j_popup_window_;
   gfx::Rect bounds_in_dips_;
   float last_device_scale_factor_ = 0.0f;
 

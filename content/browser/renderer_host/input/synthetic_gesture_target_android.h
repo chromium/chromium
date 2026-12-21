@@ -9,6 +9,7 @@
 #include "content/browser/renderer_host/compositor_impl_android.h"
 #include "content/browser/renderer_host/input/synthetic_gesture_target_base.h"
 #include "content/browser/renderer_host/render_widget_host_view_android.h"
+#include "content/public/android/content_jni_headers/SyntheticGestureTarget_shared_jni.h"
 #include "content/public/browser/android/motion_event_action.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/compositor/host_begin_frame_observer.h"
@@ -75,7 +76,7 @@ class SyntheticGestureTargetAndroid
   RenderWidgetHostViewAndroid* GetView() const;
 
   const raw_ptr<ui::ViewAndroid> view_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JSyntheticGestureTarget> java_ref_;
 
   base::TimeTicks vsync_timebase_;
   base::TimeDelta vsync_interval_{base::Microseconds(16667)};

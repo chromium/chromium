@@ -552,11 +552,12 @@ std::pair<std::vector<int>, std::vector<int>> ToVectorPair(
   return {starts, ends};
 }
 
-template <class CppKeyType,
+template <class JMapKeyType,
+          class CppKeyType,
           class CppConstructableType,
           class JavaType,
           class JniWrapperType>
-ScopedJavaLocalRef<jobject> ToJavaRangesMap(
+ScopedJavaLocalRef<JMap<JMapKeyType, JArray<JArray<int32_t>>>> ToJavaRangesMap(
     JNIEnv* env,
     const std::optional<absl::flat_hash_map<CppKeyType, RangePairs>>&
         text_style_map,
@@ -570,9 +571,9 @@ ScopedJavaLocalRef<jobject> ToJavaRangesMap(
   if (!text_style_map) {
     return nullptr;
   }
-  // Due to type erasure, the map key type is always `jobject`, so we must make
-  // sure to call with the correct actual key type.
-  ScopedJavaLocalRef<jobject> java_map =
+  // The legacy `Java_*` helpers still erase the map to `jobject`, so
+  // `JMapKeyType` must match `SetJavaMapValue`.
+  ScopedJavaLocalRef<JMap<JMapKeyType, JArray<JArray<int32_t>>>> java_map =
       Java_AccessibilityNodeInfoUtils_createTextAttributeRangesMap(env);
   for (const auto& entry : *text_style_map) {
     JavaType java_map_key = to_java_map_key.Run(entry.first);
@@ -589,11 +590,11 @@ ScopedJavaLocalRef<jobject> ToJavaRangesMap(
   return java_map;
 }
 
-ScopedJavaLocalRef<jobject> ToJavaFloatRangesMap(
+ScopedJavaLocalRef<JMap<JFloat, JArray<JArray<int32_t>>>> ToJavaFloatRangesMap(
     JNIEnv* env,
     const std::optional<absl::flat_hash_map<float, RangePairs>>& text_style_map,
     int* ranges_count) {
-  return ToJavaRangesMap(
+  return ToJavaRangesMap<JFloat>(
       env, text_style_map,
       &Java_AccessibilityNodeInfoUtils_setTextAttributeRangesMapFloatValue,
       base::BindRepeating(
@@ -602,23 +603,24 @@ ScopedJavaLocalRef<jobject> ToJavaFloatRangesMap(
 }
 
 template <class T>
-ScopedJavaLocalRef<jobject> ToJavaIntRangesMap(
+ScopedJavaLocalRef<JMap<JInteger, JArray<JArray<int32_t>>>> ToJavaIntRangesMap(
     JNIEnv* env,
     const std::optional<absl::flat_hash_map<T, RangePairs>>& text_style_map,
     int* ranges_count) {
-  return ToJavaRangesMap(
+  return ToJavaRangesMap<JInteger>(
       env, text_style_map,
       &Java_AccessibilityNodeInfoUtils_setTextAttributeRangesMapIntValue,
       base::BindRepeating([](T value) { return static_cast<int32_t>(value); }),
       ranges_count);
 }
 
-ScopedJavaLocalRef<jobject> ToJavaStringRangesMap(
+ScopedJavaLocalRef<JMap<jstring, JArray<JArray<int32_t>>>>
+ToJavaStringRangesMap(
     JNIEnv* env,
     const std::optional<absl::flat_hash_map<std::u16string, RangePairs>>&
         text_style_map,
     int* ranges_count) {
-  return ToJavaRangesMap(
+  return ToJavaRangesMap<jstring>(
       env, text_style_map,
       &Java_AccessibilityNodeInfoUtils_setTextAttributeRangesMapStringValue,
       base::BindRepeating(&base::android::ConvertUTF16ToJavaString,
@@ -841,7 +843,7 @@ WebContentsAccessibilityBase::WebContentsAccessibilityBase(
 
 WebContentsAccessibilityBase::~WebContentsAccessibilityBase() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -870,8 +872,8 @@ void WebContentsAccessibilityBase::InnerWebContentsAttached(
   }
 }
 
-ScopedJavaLocalRef<jobject> WebContentsAccessibilityBase::GetJavaObject(
-    JNIEnv* env) const {
+ScopedJavaLocalRef<JWebContentsAccessibilityImpl>
+WebContentsAccessibilityBase::GetJavaObject(JNIEnv* env) const {
   return Java_WebContentsAccessibilityImpl_get(
       env, reinterpret_cast<intptr_t>(this));
 }
@@ -1087,7 +1089,7 @@ void WebContentsAccessibilityBase::SetAllowImageDescriptions(
 BrowserAccessibilityAndroid*
 WebContentsAccessibilityBase::GetAccessibilityFocus() const {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return nullptr;
   }
@@ -1100,7 +1102,7 @@ void WebContentsAccessibilityBase::HandleContentChanged(
     int32_t unique_id,
     bool set_subtree_changed) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -1133,7 +1135,7 @@ void WebContentsAccessibilityBase::HandleFocusChanged(
     int32_t unique_id,
     bool is_root_or_frame_root) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -1143,7 +1145,7 @@ void WebContentsAccessibilityBase::HandleFocusChanged(
 
 void WebContentsAccessibilityBase::HandleCheckStateChanged(int32_t unique_id) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -1153,7 +1155,7 @@ void WebContentsAccessibilityBase::HandleCheckStateChanged(int32_t unique_id) {
 
 void WebContentsAccessibilityBase::HandleClicked(int32_t unique_id) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -1162,7 +1164,7 @@ void WebContentsAccessibilityBase::HandleClicked(int32_t unique_id) {
 
 void WebContentsAccessibilityBase::HandleMenuOpened(int32_t unique_id) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -1173,7 +1175,7 @@ void WebContentsAccessibilityBase::HandleMenuOpened(int32_t unique_id) {
 void WebContentsAccessibilityBase::HandleWindowContentChange(int32_t unique_id,
                                                              int32_t subType) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -1184,7 +1186,7 @@ void WebContentsAccessibilityBase::HandleWindowContentChange(int32_t unique_id,
 void WebContentsAccessibilityBase::HandleScrollPositionChanged(
     int32_t unique_id) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -1195,7 +1197,7 @@ void WebContentsAccessibilityBase::HandleScrollPositionChanged(
 void WebContentsAccessibilityBase::HandleSortDirectionChanged(
     int32_t unique_id) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -1206,7 +1208,7 @@ void WebContentsAccessibilityBase::HandleSortDirectionChanged(
 
 void WebContentsAccessibilityBase::HandleScrolledToAnchor(int32_t unique_id) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -1233,7 +1235,7 @@ void WebContentsAccessibilityBase::ClearLastOpenedDialog(int32_t unique_id) {
 
 void WebContentsAccessibilityBase::HandlePaneOpened(int32_t unique_id) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -1243,7 +1245,7 @@ void WebContentsAccessibilityBase::HandlePaneOpened(int32_t unique_id) {
 
 void WebContentsAccessibilityBase::HandlePaneClosed(int32_t unique_id) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -1321,7 +1323,7 @@ void WebContentsAccessibilityBase::HandleAtomicLiveRegionChanged(
 void WebContentsAccessibilityBase::HandleLiveRegionNodeChanged(
     int32_t unique_id) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -1333,7 +1335,7 @@ void WebContentsAccessibilityBase::HandleLiveRegionNodeChanged(
 void WebContentsAccessibilityBase::HandleDefaultActionVerbChanged(
     int32_t unique_id) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -1345,7 +1347,7 @@ void WebContentsAccessibilityBase::HandleDefaultActionVerbChanged(
 void WebContentsAccessibilityBase::HandleTextSelectionChanged(
     int32_t unique_id) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -1356,7 +1358,7 @@ void WebContentsAccessibilityBase::HandleTextSelectionChanged(
 void WebContentsAccessibilityBase::HandleEditableTextChanged(int32_t unique_id,
                                                              int32_t subType) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -1375,7 +1377,7 @@ void WebContentsAccessibilityBase::HandleSpinButtonStepIntent(
 void WebContentsAccessibilityBase::HandleActiveDescendantChanged(
     int32_t unique_id) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -1430,7 +1432,7 @@ bool WebContentsAccessibilityBase::AreAllChildTreesLoadedForTesting(
 
 void WebContentsAccessibilityBase::HandleEndOfTestSignal() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -1440,7 +1442,7 @@ void WebContentsAccessibilityBase::HandleEndOfTestSignal() {
 
 void WebContentsAccessibilityBase::HandleSliderChanged(int32_t unique_id) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -1449,7 +1451,7 @@ void WebContentsAccessibilityBase::HandleSliderChanged(int32_t unique_id) {
 
 void WebContentsAccessibilityBase::SendDelayedWindowContentChangedEvent() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -1459,7 +1461,7 @@ void WebContentsAccessibilityBase::SendDelayedWindowContentChangedEvent() {
 
 void WebContentsAccessibilityBase::HandleHover(int32_t unique_id) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -1469,7 +1471,7 @@ void WebContentsAccessibilityBase::HandleHover(int32_t unique_id) {
 bool WebContentsAccessibilityBase::OnHoverEvent(
     const ui::MotionEventAndroid& event) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return false;
   }
@@ -1517,7 +1519,7 @@ void WebContentsAccessibilityBase::HandleNavigate(int32_t root_id) {
   last_opened_dialog_unique_id_ = ui::kAXAndroidInvalidViewId;
   OnTooltipCleared();
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -1526,7 +1528,7 @@ void WebContentsAccessibilityBase::HandleNavigate(int32_t root_id) {
 
 void WebContentsAccessibilityBase::HandleInitialLoadComplete(int32_t root_id) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -1536,7 +1538,7 @@ void WebContentsAccessibilityBase::HandleInitialLoadComplete(int32_t root_id) {
 
 void WebContentsAccessibilityBase::UpdateMaxNodesInCache() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -1547,7 +1549,7 @@ void WebContentsAccessibilityBase::UpdateMaxNodesInCache() {
 void WebContentsAccessibilityBase::ClearNodeInfoCacheForGivenId(
     int32_t unique_id) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -1559,11 +1561,12 @@ void WebContentsAccessibilityBase::ClearNodeInfoCacheForGivenId(
 // TODO(crbug.com/485227837): Remove experiment's methods
 void WebContentsAccessibilityBase::ValidateA11yCacheForExperiment() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> wcai_obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> wcai_obj =
+      GetJavaObject(env);
   if (wcai_obj.is_null()) {
     return;
   }
-  ScopedJavaLocalRef<jobject> obj =
+  ScopedJavaLocalRef<JFakeAndroidCache> obj =
       Java_WebContentsAccessibilityImpl_getFakeAndroidCache(env, wcai_obj);
   if (obj.is_null()) {
     return;
@@ -1576,7 +1579,7 @@ std::u16string
 WebContentsAccessibilityBase::GenerateAccessibilityNodeInfoString(
     int32_t unique_id) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return {};
   }
@@ -1693,8 +1696,8 @@ static size_t ActualUnignoredChildCount(const ui::AXNode* node) {
 
 void WebContentsAccessibilityBase::UpdateAccessibilityNodeInfoBoundsRect(
     JNIEnv* env,
-    JavaRef<jobject> obj,
-    JavaRef<jobject> info,
+    JavaRef<JAccessibilityNodeInfoBuilder> obj,
+    JavaRef<JAccessibilityNodeInfoCompat> info,
     int32_t unique_id,
     BrowserAccessibilityAndroid* node) {
   if (!GetRootBrowserAccessibilityManager()) {
@@ -1719,7 +1722,7 @@ void WebContentsAccessibilityBase::UpdateAccessibilityNodeInfoBoundsRect(
 
 bool WebContentsAccessibilityBase::UpdateCachedAccessibilityNodeInfo(
     JNIEnv* env,
-    JavaRef<jobject> info,
+    JavaRef<JAccessibilityNodeInfoCompat> info,
     int32_t unique_id) {
   BrowserAccessibilityManagerAndroid* root_manager =
       GetRootBrowserAccessibilityManager();
@@ -1732,11 +1735,12 @@ bool WebContentsAccessibilityBase::UpdateCachedAccessibilityNodeInfo(
     return false;
   }
 
-  ScopedJavaLocalRef<jobject> wcai_obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> wcai_obj =
+      GetJavaObject(env);
   if (wcai_obj.is_null()) {
     return false;
   }
-  ScopedJavaLocalRef<jobject> obj =
+  ScopedJavaLocalRef<JAccessibilityNodeInfoBuilder> obj =
       Java_WebContentsAccessibilityImpl_getAccessibilityNodeInfoBuilder(
           env, wcai_obj);
   if (obj.is_null()) {
@@ -1751,8 +1755,8 @@ bool WebContentsAccessibilityBase::UpdateCachedAccessibilityNodeInfo(
 
 void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoChildIds(
     JNIEnv* env,
-    JavaRef<jobject> info,
-    JavaRef<jobject> obj,
+    JavaRef<JAccessibilityNodeInfoCompat> info,
+    JavaRef<JAccessibilityNodeInfoBuilder> obj,
     BrowserAccessibilityAndroid* node) {
   CHECK(!obj.is_null());
 
@@ -1772,8 +1776,8 @@ void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoChildIds(
 void WebContentsAccessibilityBase::
     PopulateAccessibilityNodeInfoBooleanAttributes(
         JNIEnv* env,
-        JavaRef<jobject> info,
-        JavaRef<jobject> obj,
+        JavaRef<JAccessibilityNodeInfoCompat> info,
+        JavaRef<JAccessibilityNodeInfoBuilder> obj,
         BrowserAccessibilityAndroid* node) {
   CHECK(!obj.is_null());
 
@@ -1792,8 +1796,8 @@ void WebContentsAccessibilityBase::
 void WebContentsAccessibilityBase::
     PopulateAccessibilityNodeInfoActionAttributes(
         JNIEnv* env,
-        JavaRef<jobject> info,
-        JavaRef<jobject> obj,
+        JavaRef<JAccessibilityNodeInfoCompat> info,
+        JavaRef<JAccessibilityNodeInfoBuilder> obj,
         BrowserAccessibilityAndroid* node) {
   CHECK(!obj.is_null());
 
@@ -1812,8 +1816,8 @@ void WebContentsAccessibilityBase::
 
 void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoBaseAttributes(
     JNIEnv* env,
-    JavaRef<jobject> info,
-    JavaRef<jobject> obj,
+    JavaRef<JAccessibilityNodeInfoCompat> info,
+    JavaRef<JAccessibilityNodeInfoBuilder> obj,
     BrowserAccessibilityAndroid* node,
     int parent_id) {
   CHECK(!obj.is_null());
@@ -1841,8 +1845,8 @@ void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoBaseAttributes(
 void WebContentsAccessibilityBase::
     PopulateAccessibilityNodeInfoTextWithFormatting(
         JNIEnv* env,
-        JavaRef<jobject> info,
-        JavaRef<jobject> obj,
+        JavaRef<JAccessibilityNodeInfoCompat> info,
+        JavaRef<JAccessibilityNodeInfoBuilder> obj,
         BrowserAccessibilityAndroid* node) {
   CHECK(!obj.is_null());
 
@@ -1863,15 +1867,16 @@ void WebContentsAccessibilityBase::
   recorder.StopTimer(TextFormattingMetric::kGetTextContentDuration);
 
   recorder.StartTimer(TextFormattingMetric::kToJavaDataDuration);
-  ScopedJavaLocalRef<jobject> java_suggestions;
-  ScopedJavaLocalRef<jobject> java_links;
-  ScopedJavaLocalRef<jobject> java_text_sizes;
-  ScopedJavaLocalRef<jobject> java_text_styles;
-  ScopedJavaLocalRef<jobject> java_text_positions;
-  ScopedJavaLocalRef<jobject> java_fg_colors;
-  ScopedJavaLocalRef<jobject> java_bg_colors;
-  ScopedJavaLocalRef<jobject> java_font_families;
-  ScopedJavaLocalRef<jobject> java_locales;
+  ScopedJavaLocalRef<JMap<jstring, JArray<JArray<int32_t>>>> java_suggestions;
+  ScopedJavaLocalRef<JMap<jstring, JArray<JArray<int32_t>>>> java_links;
+  ScopedJavaLocalRef<JMap<JFloat, JArray<JArray<int32_t>>>> java_text_sizes;
+  ScopedJavaLocalRef<JMap<JInteger, JArray<JArray<int32_t>>>> java_text_styles;
+  ScopedJavaLocalRef<JMap<JInteger, JArray<JArray<int32_t>>>>
+      java_text_positions;
+  ScopedJavaLocalRef<JMap<JInteger, JArray<JArray<int32_t>>>> java_fg_colors;
+  ScopedJavaLocalRef<JMap<JInteger, JArray<JArray<int32_t>>>> java_bg_colors;
+  ScopedJavaLocalRef<JMap<jstring, JArray<JArray<int32_t>>>> java_font_families;
+  ScopedJavaLocalRef<JMap<jstring, JArray<JArray<int32_t>>>> java_locales;
 
   int ranges_count = 0;
   if (style_data) {
@@ -1924,8 +1929,8 @@ void WebContentsAccessibilityBase::
 void WebContentsAccessibilityBase::
     PopulateAccessibilityNodeInfoTextWithoutFormatting(
         JNIEnv* env,
-        JavaRef<jobject> info,
-        JavaRef<jobject> obj,
+        JavaRef<JAccessibilityNodeInfoCompat> info,
+        JavaRef<JAccessibilityNodeInfoBuilder> obj,
         BrowserAccessibilityAndroid* node) {
   CHECK(!obj.is_null());
 
@@ -1989,8 +1994,8 @@ void WebContentsAccessibilityBase::
 
 void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoText(
     JNIEnv* env,
-    JavaRef<jobject> info,
-    JavaRef<jobject> obj,
+    JavaRef<JAccessibilityNodeInfoCompat> info,
+    JavaRef<JAccessibilityNodeInfoBuilder> obj,
     BrowserAccessibilityAndroid* node) {
   if (::features::IsAccessibilityTextFormattingEnabled()) {
     PopulateAccessibilityNodeInfoTextWithFormatting(env, info, obj, node);
@@ -2002,8 +2007,8 @@ void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoText(
 void WebContentsAccessibilityBase::
     PopulateAccessibilityNodeInfoViewIdResourceName(
         JNIEnv* env,
-        JavaRef<jobject> info,
-        JavaRef<jobject> obj,
+        JavaRef<JAccessibilityNodeInfoCompat> info,
+        JavaRef<JAccessibilityNodeInfoBuilder> obj,
         BrowserAccessibilityAndroid* node) {
   CHECK(!obj.is_null());
   std::u16string element_id;
@@ -2017,8 +2022,8 @@ void WebContentsAccessibilityBase::
 
 void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoCollectionInfo(
     JNIEnv* env,
-    JavaRef<jobject> info,
-    JavaRef<jobject> obj,
+    JavaRef<JAccessibilityNodeInfoCompat> info,
+    JavaRef<JAccessibilityNodeInfoBuilder> obj,
     BrowserAccessibilityAndroid* node) {
   CHECK(!obj.is_null());
 
@@ -2035,8 +2040,8 @@ void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoCollectionInfo(
 void WebContentsAccessibilityBase::
     PopulateAccessibilityNodeInfoCollectionItemInfo(
         JNIEnv* env,
-        JavaRef<jobject> info,
-        JavaRef<jobject> obj,
+        JavaRef<JAccessibilityNodeInfoCompat> info,
+        JavaRef<JAccessibilityNodeInfoBuilder> obj,
         BrowserAccessibilityAndroid* node) {
   CHECK(!obj.is_null());
 
@@ -2053,8 +2058,8 @@ void WebContentsAccessibilityBase::
 
 void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoRangeInfo(
     JNIEnv* env,
-    JavaRef<jobject> info,
-    JavaRef<jobject> obj,
+    JavaRef<JAccessibilityNodeInfoCompat> info,
+    JavaRef<JAccessibilityNodeInfoBuilder> obj,
     BrowserAccessibilityAndroid* node) {
   CHECK(!obj.is_null());
 
@@ -2074,8 +2079,8 @@ void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoRangeInfo(
 
 void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoPaneTitle(
     JNIEnv* env,
-    JavaRef<jobject> info,
-    JavaRef<jobject> obj,
+    JavaRef<JAccessibilityNodeInfoCompat> info,
+    JavaRef<JAccessibilityNodeInfoBuilder> obj,
     BrowserAccessibilityAndroid* node) {
   CHECK(!obj.is_null());
 
@@ -2089,8 +2094,8 @@ void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoPaneTitle(
 
 void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoSelection(
     JNIEnv* env,
-    JavaRef<jobject> info,
-    JavaRef<jobject> obj,
+    JavaRef<JAccessibilityNodeInfoCompat> info,
+    JavaRef<JAccessibilityNodeInfoBuilder> obj,
     BrowserAccessibilityAndroid* node) {
   CHECK(!obj.is_null());
 
@@ -2133,8 +2138,8 @@ void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoSelection(
 
 void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoMathAttributes(
     JNIEnv* env,
-    JavaRef<jobject> info,
-    JavaRef<jobject> obj,
+    JavaRef<JAccessibilityNodeInfoCompat> info,
+    JavaRef<JAccessibilityNodeInfoBuilder> obj,
     BrowserAccessibilityAndroid* node) {
   CHECK(!obj.is_null());
 
@@ -2257,7 +2262,7 @@ WebContentsAccessibilityBase::GetSelectionAsTextOffsetsForNode(
 
 bool WebContentsAccessibilityBase::PopulateAccessibilityNodeInfo(
     JNIEnv* env,
-    JavaRef<jobject> info,
+    JavaRef<JAccessibilityNodeInfoCompat> info,
     int32_t unique_id) {
   if (!GetRootBrowserAccessibilityManager()) {
     return false;
@@ -2268,11 +2273,12 @@ bool WebContentsAccessibilityBase::PopulateAccessibilityNodeInfo(
     return false;
   }
 
-  ScopedJavaLocalRef<jobject> wcai_obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> wcai_obj =
+      GetJavaObject(env);
   if (wcai_obj.is_null()) {
     return false;
   }
-  ScopedJavaLocalRef<jobject> obj =
+  ScopedJavaLocalRef<JAccessibilityNodeInfoBuilder> obj =
       Java_WebContentsAccessibilityImpl_getAccessibilityNodeInfoBuilder(
           env, wcai_obj);
   if (obj.is_null()) {
@@ -2307,7 +2313,7 @@ bool WebContentsAccessibilityBase::PopulateAccessibilityNodeInfo(
 
 bool WebContentsAccessibilityBase::PopulateAccessibilityEvent(
     JNIEnv* env,
-    JavaRef<jobject> event,
+    JavaRef<JAccessibilityEvent> event,
     int32_t unique_id,
     int32_t event_type) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
@@ -2315,7 +2321,7 @@ bool WebContentsAccessibilityBase::PopulateAccessibilityEvent(
     return false;
   }
 
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return false;
   }
@@ -2934,7 +2940,7 @@ bool WebContentsAccessibilityBase::MoveAtGranularity(JNIEnv* env,
                      granularity, cursor_index, node, &start_index, &end_index);
 
   if (success) {
-    ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+    ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
     if (obj.is_null()) {
       return false;
     }
@@ -3258,7 +3264,7 @@ WebContentsAccessibilityBase::GetCharacterBoundingBoxes(JNIEnv* env,
 
 bool WebContentsAccessibilityBase::GetImageData(
     JNIEnv* env,
-    JavaRef<jobject> info,
+    JavaRef<JAccessibilityNodeInfoCompat> info,
     int32_t unique_id,
     bool has_sent_previous_request) {
   BrowserAccessibilityManagerAndroid* root_manager =
@@ -3292,11 +3298,12 @@ bool WebContentsAccessibilityBase::GetImageData(
     return false;
   }
 
-  ScopedJavaLocalRef<jobject> wcai_obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> wcai_obj =
+      GetJavaObject(env);
   if (wcai_obj.is_null()) {
     return false;
   }
-  ScopedJavaLocalRef<jobject> obj =
+  ScopedJavaLocalRef<JAccessibilityNodeInfoBuilder> obj =
       Java_WebContentsAccessibilityImpl_getAccessibilityNodeInfoBuilder(
           env, wcai_obj);
   if (obj.is_null()) {
@@ -3331,7 +3338,7 @@ int32_t WebContentsAccessibilityBase::GetPaintOrder(JNIEnv* env,
 void WebContentsAccessibilityBase::RequestLayoutBasedActions(
     JNIEnv* env,
     int32_t unique_id,
-    JavaRef<jobject> info) {
+    JavaRef<JAccessibilityNodeInfoCompat> info) {
   ui::BrowserAccessibility* node = GetAXFromUniqueID(unique_id);
   if (!node) {
     return;
@@ -3390,7 +3397,7 @@ void WebContentsAccessibilityBase::UpdateFrameInfo(float page_scale) {
   }
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> obj = GetJavaObject(env);
   if (obj.is_null()) {
     return;
   }
@@ -3403,11 +3410,12 @@ void WebContentsAccessibilityBase::UpdateFrameInfo(float page_scale) {
 bool WebContentsAccessibilityBase::
     IsNodeLikelyKnownByAndroidFrameworkForExperiment(int32_t unique_id) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> wcai_obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JWebContentsAccessibilityImpl> wcai_obj =
+      GetJavaObject(env);
   if (wcai_obj.is_null()) {
     return false;
   }
-  ScopedJavaLocalRef<jobject> obj =
+  ScopedJavaLocalRef<JFakeAndroidCache> obj =
       Java_WebContentsAccessibilityImpl_getFakeAndroidCache(env, wcai_obj);
   if (obj.is_null()) {
     return false;
@@ -3417,13 +3425,13 @@ bool WebContentsAccessibilityBase::
       env, obj, unique_id);
 }
 
-ScopedJavaLocalRef<jobject>
+ScopedJavaLocalRef<JMap<jstring, JArray<JArray<int32_t>>>>
 WebContentsAccessibilityBase::ToJavaCanonicalStringRangesMap(
     JNIEnv* env,
     const std::optional<absl::flat_hash_map<std::string, RangePairs>>&
         text_style_map,
     int* ranges_count) {
-  return ToJavaRangesMap(
+  return ToJavaRangesMap<jstring>(
       env, text_style_map,
       &Java_AccessibilityNodeInfoUtils_setTextAttributeRangesMapStringValue,
       base::BindRepeating(

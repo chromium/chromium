@@ -12,7 +12,6 @@
 #include <memory>
 #include <optional>
 
-#include "base/callback_jni/Callback_shared_jni.h"
 #include "base/callback_list.h"
 #include "base/containers/flat_set.h"
 #include "base/containers/queue.h"
@@ -40,6 +39,7 @@
 #include "content/browser/renderer_host/screen_state.h"
 #include "content/browser/renderer_host/text_input_manager.h"
 #include "content/common/content_export.h"
+#include "content/public/android/content_jni_headers/RenderWidgetHostViewImpl_shared_jni.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/visibility.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
@@ -460,7 +460,7 @@ class CONTENT_EXPORT RenderWidgetHostViewAndroid
   void SetWebContentsAccessibility(
       WebContentsAccessibilityBase* web_contents_accessibility);
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JRenderWidgetHostViewImpl> GetJavaObject();
 
   // InputTransferHandlerAndroidClient implementation.
   gpu::SurfaceHandle GetRootSurfaceHandle() override;
@@ -485,11 +485,12 @@ class CONTENT_EXPORT RenderWidgetHostViewAndroid
   // Notifies that the Visual Viewport's inset bottom has changed.
   void OnViewportInsetBottomChanged(JNIEnv* env);
 
-  void WriteContentBitmapToDiskAsync(JNIEnv* env,
-                                     int32_t width,
-                                     int32_t height,
-                                     jni_zero::JavaRef<jstring> jpath,
-                                     jni_zero::JavaRef<jobject> jcallback);
+  void WriteContentBitmapToDiskAsync(
+      JNIEnv* env,
+      int32_t width,
+      int32_t height,
+      jni_zero::JavaRef<jstring> jpath,
+      jni_zero::JavaRef<JCallback<jstring>> jcallback);
 
   // Notifies that the parent activity has moved into the foreground.
   void OnResume(JNIEnv* env);
@@ -883,7 +884,7 @@ class CONTENT_EXPORT RenderWidgetHostViewAndroid
 
   SurfaceIdChangedCallbackList surface_id_changed_callbacks_;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> obj_;
+  jni_zero::ScopedJavaGlobalRef<JRenderWidgetHostViewImpl> obj_;
 
   void CleanupDraggingCallback();
 

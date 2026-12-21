@@ -51,7 +51,7 @@ namespace {
 const char kMapDataKey[] = "map_data_key";
 
 // static
-static ScopedJavaLocalRef<jobject>
+static ScopedJavaLocalRef<JNavigationEntry>
 JNI_NavigationControllerImpl_CreateJavaNavigationEntry(
     JNIEnv* env,
     content::NavigationEntry* entry,
@@ -59,15 +59,15 @@ JNI_NavigationControllerImpl_CreateJavaNavigationEntry(
   CHECK(entry, base::NotFatalUntil::M158);
 
   // Get the details of the current entry
-  ScopedJavaLocalRef<jobject> j_url(
+  ScopedJavaLocalRef<JGURL> j_url(
       url::GURLAndroid::FromNativeGURL(env, entry->GetURL()));
-  ScopedJavaLocalRef<jobject> j_virtual_url(
+  ScopedJavaLocalRef<JGURL> j_virtual_url(
       url::GURLAndroid::FromNativeGURL(env, entry->GetVirtualURL()));
-  ScopedJavaLocalRef<jobject> j_original_url(
+  ScopedJavaLocalRef<JGURL> j_original_url(
       url::GURLAndroid::FromNativeGURL(env, entry->GetOriginalRequestURL()));
   ScopedJavaLocalRef<jstring> j_title(
       ConvertUTF16ToJavaString(env, entry->GetTitle()));
-  ScopedJavaLocalRef<jobject> j_bitmap;
+  ScopedJavaLocalRef<JBitmap> j_bitmap;
   const content::FaviconStatus& status = entry->GetFavicon();
   if (status.valid && status.image.ToSkBitmap()->computeByteSize() > 0) {
     j_bitmap = gfx::ConvertToJavaBitmap(*status.image.ToSkBitmap(),
@@ -133,8 +133,8 @@ NavigationControllerAndroid::NavigationControllerAndroid(
 
 NavigationControllerAndroid::~NavigationControllerAndroid() = default;
 
-ScopedJavaLocalRef<jobject> NavigationControllerAndroid::CreateJavaObject(
-    JNIEnv* env) {
+ScopedJavaLocalRef<JNavigationControllerImpl>
+NavigationControllerAndroid::CreateJavaObject(JNIEnv* env) {
   return Java_NavigationControllerImpl_create(env,
                                               reinterpret_cast<intptr_t>(this));
 }
@@ -205,7 +205,7 @@ void NavigationControllerAndroid::GoToNavigationIndex(JNIEnv* env,
   navigation_controller_->GoToIndex(index);
 }
 
-ScopedJavaLocalRef<jobject> NavigationControllerAndroid::LoadUrl(
+ScopedJavaLocalRef<JNavigationResult> NavigationControllerAndroid::LoadUrl(
     JNIEnv* env,
     JavaRef<jstring> url,
     int32_t load_url_type,
@@ -224,7 +224,7 @@ ScopedJavaLocalRef<jobject> NavigationControllerAndroid::LoadUrl(
     JavaRef<JOrigin> j_initiator_origin,
     bool has_user_gesture,
     bool should_clear_history_list,
-    JavaRef<jobject> j_additional_navigation_params,
+    JavaRef<JAdditionalNavigationParams> j_additional_navigation_params,
     int64_t input_start,
     int64_t navigation_ui_data_ptr,
     bool is_pdf,
@@ -340,8 +340,7 @@ ScopedJavaLocalRef<jobject> NavigationControllerAndroid::LoadUrl(
       CHECK(ongoing_request);
       CHECK_GT(ongoing_request->GetIgnoredDuplicateNavigationCount(), 0u);
       return Java_NavigationResult_createDuplicateIgnored(
-          env, ScopedJavaLocalRef<jobject>(
-                   ongoing_request->GetJavaNavigationHandle()));
+          env, ongoing_request->GetJavaNavigationHandle());
     }
     return Java_NavigationResult_createFailure(
         env, static_cast<int32_t>(result.error()));
@@ -356,8 +355,8 @@ ScopedJavaLocalRef<jobject> NavigationControllerAndroid::LoadUrl(
                  NavigationNotStartedReason::kCancelledDuringStart));
   }
 
-  return Java_NavigationResult_createSuccess(
-      env, ScopedJavaLocalRef<jobject>(handle->GetJavaNavigationHandle()));
+  return Java_NavigationResult_createSuccess(env,
+                                             handle->GetJavaNavigationHandle());
 }
 
 void NavigationControllerAndroid::ClearHistory(JNIEnv* env) {
@@ -381,7 +380,7 @@ int32_t NavigationControllerAndroid::GetNavigationHistory(
 
 void NavigationControllerAndroid::GetDirectedNavigationHistory(
     JNIEnv* env,
-    JavaRef<jobject> history,
+    JavaRef<JNavigationHistory> history,
     bool is_forward,
     int32_t max_entries) {
   // Iterate through navigation entries to populate the list
@@ -475,34 +474,33 @@ void NavigationControllerAndroid::SetUseDesktopUserAgentInternal(
   }
 }
 
-ScopedJavaLocalRef<jobject> NavigationControllerAndroid::GetEntryAtIndex(
-    JNIEnv* env,
-    int index) {
+ScopedJavaLocalRef<JNavigationEntry>
+NavigationControllerAndroid::GetEntryAtIndex(JNIEnv* env, int index) {
   if (index < 0 || index >= navigation_controller_->GetEntryCount())
-    return ScopedJavaLocalRef<jobject>();
+    return nullptr;
 
   NavigationEntry* entry = navigation_controller_->GetEntryAtIndex(index);
   return JNI_NavigationControllerImpl_CreateJavaNavigationEntry(env, entry,
                                                                 index);
 }
 
-ScopedJavaLocalRef<jobject> NavigationControllerAndroid::GetVisibleEntry(
-    JNIEnv* env) {
+ScopedJavaLocalRef<JNavigationEntry>
+NavigationControllerAndroid::GetVisibleEntry(JNIEnv* env) {
   NavigationEntry* entry = navigation_controller_->GetVisibleEntry();
 
   if (!entry)
-    return ScopedJavaLocalRef<jobject>();
+    return nullptr;
 
   return JNI_NavigationControllerImpl_CreateJavaNavigationEntry(env, entry,
                                                                 /*index=*/-1);
 }
 
-ScopedJavaLocalRef<jobject> NavigationControllerAndroid::GetPendingEntry(
-    JNIEnv* env) {
+ScopedJavaLocalRef<JNavigationEntry>
+NavigationControllerAndroid::GetPendingEntry(JNIEnv* env) {
   NavigationEntry* entry = navigation_controller_->GetPendingEntry();
 
   if (!entry)
-    return ScopedJavaLocalRef<jobject>();
+    return nullptr;
 
   return JNI_NavigationControllerImpl_CreateJavaNavigationEntry(
       env, entry, navigation_controller_->GetPendingEntryIndex());

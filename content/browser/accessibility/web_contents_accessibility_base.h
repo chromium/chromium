@@ -14,7 +14,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "content/browser/accessibility/web_contents_accessibility.h"
 #include "content/common/content_export.h"
-#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
+#include "content/public/android/content_jni_headers/WebContentsAccessibilityImpl_shared_jni.h"
 #include "content/public/browser/scoped_accessibility_mode.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
@@ -170,14 +170,16 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
       int32_t unique_id);
 
   // Populate Java accessibility data structures with info about a node.
-  bool UpdateCachedAccessibilityNodeInfo(JNIEnv* env,
-                                         jni_zero::JavaRef<jobject> info,
-                                         int32_t id);
-  bool PopulateAccessibilityNodeInfo(JNIEnv* env,
-                                     jni_zero::JavaRef<jobject> info,
-                                     int32_t id);
+  bool UpdateCachedAccessibilityNodeInfo(
+      JNIEnv* env,
+      jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
+      int32_t id);
+  bool PopulateAccessibilityNodeInfo(
+      JNIEnv* env,
+      jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
+      int32_t id);
   bool PopulateAccessibilityEvent(JNIEnv* env,
-                                  jni_zero::JavaRef<jobject> event,
+                                  jni_zero::JavaRef<JAccessibilityEvent> event,
                                   int32_t id,
                                   int32_t event_type);
 
@@ -363,7 +365,7 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   // will call through to |BrowserAccessibilityManager| to populate the data
   // asynchronously so the next time the method is called the data is ready.
   bool GetImageData(JNIEnv* env,
-                    jni_zero::JavaRef<jobject> info,
+                    jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
                     int32_t unique_id,
                     bool has_sent_previous_request);
 
@@ -371,9 +373,10 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   int32_t GetPaintOrder(JNIEnv* env, int32_t unique_id);
 
   // Request layout based actions for a given node.
-  void RequestLayoutBasedActions(JNIEnv* env,
-                                 int32_t unique_id,
-                                 jni_zero::JavaRef<jobject> info);
+  void RequestLayoutBasedActions(
+      JNIEnv* env,
+      int32_t unique_id,
+      jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info);
 
   void UpdateFrameInfo(float page_scale);
 
@@ -410,7 +413,8 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   // Note: This cache is only meant for common strings that might be shared
   //       across many nodes (e.g. role or role description), which have a
   //       finite number of possibilities. Do not use it for page content.
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<JWebContentsAccessibilityImpl> GetJavaObject(
+      JNIEnv* env) const;
 
   const jni_zero::ScopedJavaGlobalRef<jstring>& GetCanonicalJNIString(
       JNIEnv* env,
@@ -536,100 +540,104 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
 
   bool IsAccessibilityFocused(BrowserAccessibilityAndroid* node) const;
 
-  void PopulateAccessibilityNodeInfoChildIds(JNIEnv* env,
-                                             jni_zero::JavaRef<jobject> info,
-                                             jni_zero::JavaRef<jobject> obj,
-                                             BrowserAccessibilityAndroid* node);
+  void PopulateAccessibilityNodeInfoChildIds(
+      JNIEnv* env,
+      jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
+      jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
+      BrowserAccessibilityAndroid* node);
 
   void PopulateAccessibilityNodeInfoBooleanAttributes(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> info,
-      jni_zero::JavaRef<jobject> obj,
+      jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
+      jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
       BrowserAccessibilityAndroid* node);
 
   void PopulateAccessibilityNodeInfoActionAttributes(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> info,
-      jni_zero::JavaRef<jobject> obj,
+      jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
+      jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
       BrowserAccessibilityAndroid* node);
 
   void PopulateAccessibilityNodeInfoBaseAttributes(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> info,
-      jni_zero::JavaRef<jobject> obj,
+      jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
+      jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
       BrowserAccessibilityAndroid* node,
       int parent_id);
 
-  void PopulateAccessibilityNodeInfoText(JNIEnv* env,
-                                         jni_zero::JavaRef<jobject> info,
-                                         jni_zero::JavaRef<jobject> obj,
-                                         BrowserAccessibilityAndroid* node);
+  void PopulateAccessibilityNodeInfoText(
+      JNIEnv* env,
+      jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
+      jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
+      BrowserAccessibilityAndroid* node);
 
   void PopulateAccessibilityNodeInfoTextWithFormatting(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> info,
-      jni_zero::JavaRef<jobject> obj,
+      jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
+      jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
       BrowserAccessibilityAndroid* node);
 
   void PopulateAccessibilityNodeInfoTextWithoutFormatting(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> info,
-      jni_zero::JavaRef<jobject> obj,
+      jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
+      jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
       BrowserAccessibilityAndroid* node);
 
   void PopulateAccessibilityNodeInfoViewIdResourceName(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> info,
-      jni_zero::JavaRef<jobject> obj,
+      jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
+      jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
       BrowserAccessibilityAndroid* node);
 
   void PopulateAccessibilityNodeInfoCollectionInfo(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> info,
-      jni_zero::JavaRef<jobject> obj,
+      jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
+      jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
       BrowserAccessibilityAndroid* node);
 
   void PopulateAccessibilityNodeInfoCollectionItemInfo(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> info,
-      jni_zero::JavaRef<jobject> obj,
+      jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
+      jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
       BrowserAccessibilityAndroid* node);
 
   void PopulateAccessibilityNodeInfoRangeInfo(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> info,
-      jni_zero::JavaRef<jobject> obj,
+      jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
+      jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
       BrowserAccessibilityAndroid* node);
 
   void PopulateAccessibilityNodeInfoPaneTitle(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> info,
-      jni_zero::JavaRef<jobject> obj,
+      jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
+      jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
       BrowserAccessibilityAndroid* node);
 
   void PopulateAccessibilityNodeInfoSelection(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> info,
-      jni_zero::JavaRef<jobject> obj,
+      jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
+      jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
       BrowserAccessibilityAndroid* node);
 
   void PopulateAccessibilityNodeInfoMathAttributes(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> info,
-      jni_zero::JavaRef<jobject> obj,
+      jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
+      jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
       BrowserAccessibilityAndroid* node);
 
-  void UpdateAccessibilityNodeInfoBoundsRect(JNIEnv* env,
-                                             jni_zero::JavaRef<jobject> obj,
-                                             jni_zero::JavaRef<jobject> info,
-                                             int32_t id,
-                                             BrowserAccessibilityAndroid* node);
+  void UpdateAccessibilityNodeInfoBoundsRect(
+      JNIEnv* env,
+      jni_zero::JavaRef<JAccessibilityNodeInfoBuilder> obj,
+      jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info,
+      int32_t id,
+      BrowserAccessibilityAndroid* node);
 
   gfx::Rect GetAbsoluteBoundsForNode(
       BrowserAccessibilityAndroid* node,
       ui::AXOffscreenResult* offscreen_result = nullptr);
 
-  jni_zero::ScopedJavaLocalRef<jobject> ToJavaCanonicalStringRangesMap(
+  jni_zero::ScopedJavaLocalRef<JMap<jstring, JArray<JArray<int32_t>>>>
+  ToJavaCanonicalStringRangesMap(
       JNIEnv* env,
       const std::optional<
           absl::flat_hash_map<std::string, ui::AXStyleData::RangePairs>>& attrs,

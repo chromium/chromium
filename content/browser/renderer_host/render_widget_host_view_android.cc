@@ -1081,14 +1081,14 @@ void RenderWidgetHostViewAndroid::OnRenderFrameMetadataChangedBeforeActivation(
   }
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JRenderWidgetHostViewImpl>
 RenderWidgetHostViewAndroid::GetJavaObject() {
   if (!obj_) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
     obj_.Reset(env, Java_RenderWidgetHostViewImpl_create(
                         env, reinterpret_cast<intptr_t>(this)));
   }
-  return jni_zero::ScopedJavaLocalRef<jobject>(obj_);
+  return jni_zero::ScopedJavaLocalRef<JRenderWidgetHostViewImpl>(obj_);
 }
 
 bool RenderWidgetHostViewAndroid::IsReady(JNIEnv* env) {
@@ -1141,7 +1141,7 @@ void RenderWidgetHostViewAndroid::WriteContentBitmapToDiskAsync(
     int32_t width,
     int32_t height,
     jni_zero::JavaRef<jstring> jpath,
-    jni_zero::JavaRef<jobject> jcallback) {
+    jni_zero::JavaRef<JCallback<jstring>> jcallback) {
   base::OnceCallback<void(const content::CopyFromSurfaceResult&)>
       result_callback = base::BindOnce(
           &RenderWidgetHostViewAndroid::OnFinishGetContentBitmap,

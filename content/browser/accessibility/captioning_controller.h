@@ -5,6 +5,7 @@
 #ifndef CONTENT_BROWSER_ACCESSIBILITY_CAPTIONING_CONTROLLER_H_
 #define CONTENT_BROWSER_ACCESSIBILITY_CAPTIONING_CONTROLLER_H_
 
+#include "content/public/android/content_jni_headers/CaptioningController_shared_jni.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -41,7 +42,7 @@ class CaptioningController : public WebContentsObserver,
   void PrimaryPageChanged(Page& page) override;
   void RenderViewReady() override;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetFromWebContents(
+  jni_zero::ScopedJavaLocalRef<JCaptioningController> GetFromWebContents(
       JNIEnv* env,
       WebContents* web_contents);
 };

@@ -277,7 +277,7 @@ bool UnboundedSurfaceWindowAndroid::InitWindow(
       parent_view_->GetNativeView(), bounds_in_dips.origin(), dsf);
   gfx::Size size_pixels = gfx::ScaleToRoundedSize(bounds_in_dips.size(), dsf);
 
-  jni_zero::ScopedJavaLocalRef<jobject> java_window =
+  jni_zero::ScopedJavaLocalRef<JUnboundedSurfacePopupWindow> java_window =
       Java_UnboundedSurfacePopupWindow_create(
           env, parent_window_android->GetJavaObject(),
           parent_view_->GetNativeView()->GetContainerView(), origin_pixels.x(),
@@ -286,7 +286,7 @@ bool UnboundedSurfaceWindowAndroid::InitWindow(
   if (java_window.is_null()) {
     return false;
   }
-  j_popup_window_ = jni_zero::ScopedJavaGlobalRef<jobject>(java_window);
+  j_popup_window_.Reset(env, java_window);
 
   jni_zero::ScopedJavaLocalRef<JWindowAndroid> j_window_android =
       Java_UnboundedSurfacePopupWindow_getWindowAndroid(env, j_popup_window_);

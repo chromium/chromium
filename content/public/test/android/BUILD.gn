@@ -146,6 +146,9 @@ static_library("content_native_test_support") {
     ":content_test_jni",
     "//base",
     "//content/browser:for_content_tests",
+
+    # For transitive *_shared_jni.h includes from //content/browser headers.
+    "//content/public/android:content_jni_headers",
     "//content/public/browser",
     "//content/test:test_support",
     "//device/gamepad",
