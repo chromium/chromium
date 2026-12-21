@@ -4,6 +4,8 @@
 
 #include "net/test/embedded_test_server/expectation_handler.h"
 
+#include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -11,8 +13,11 @@
 
 #include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/memory/ref_counted.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
+#include "base/synchronization/lock.h"
+#include "base/thread_annotations.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
 
@@ -34,14 +39,92 @@ struct ExpectationHandler::UrlResponseConfig {
   base::OnceCallback<void(HttpRequest)> value_setting_callback;
 };
 
+class ExpectationHandler::State
+    : public base::RefCountedThreadSafe<ExpectationHandler::State> {
+ public:
+  State() = default;
+  State(const State&) = delete;
+  State& operator=(const State&) = delete;
+
+  void SetResponse(std::string path,
+                   std::unique_ptr<UrlResponseConfig> config) {
+    base::AutoLock auto_lock(lock_);
+    url_responses_[std::move(path)] = std::move(config);
+  }
+
+  void Clear() {
+    ResponseMap cleared;
+    {
+      base::AutoLock auto_lock(lock_);
+      cleared.swap(url_responses_);
+    }
+  }
+
+  std::unique_ptr<HttpResponse> HandleRequest(const HttpRequest& request) {
+    base::AutoLock auto_lock(lock_);
+    // First, try to find an exact match using lower_bound
+    const auto lower_bound = url_responses_.lower_bound(request.relative_url);
+    if (lower_bound != url_responses_.end() &&
+        lower_bound->first == request.relative_url) {
+      return ApplyConfig(request, *lower_bound->second);
+    }
+    // Iterate backwards from lower_bound to find the longest prefix match
+    auto it = lower_bound;
+    while (it != url_responses_.begin()) {
+      --it;
+      const auto& config = it->second;
+      if (!config->is_prefix) {
+        continue;
+      }
+      if (base::StartsWith(request.relative_url, it->first)) {
+        return ApplyConfig(request, *config);
+      }
+    }
+    return nullptr;
+  }
+
+ private:
+  friend class base::RefCountedThreadSafe<State>;
+  using ResponseMap =
+      std::map<std::string, std::unique_ptr<UrlResponseConfig>, std::less<>>;
+
+  ~State() = default;
+
+  std::unique_ptr<HttpResponse> ApplyConfig(const HttpRequest& request,
+                                            UrlResponseConfig& config)
+      EXCLUSIVE_LOCKS_REQUIRED(lock_) {
+    if (config.value_setting_callback) {
+      std::move(config.value_setting_callback).Run(request);
+    }
+    if (!config.has_response) {
+      CHECK(config.custom_headers.empty());
+      return nullptr;
+    }
+    auto response = std::make_unique<BasicHttpResponse>();
+    response->set_code(config.status_code);
+    response->set_content_type(config.content_type);
+    response->set_content(config.content);
+    for (const auto& [header_name, header_value] : config.custom_headers) {
+      response->AddCustomHeader(header_name, header_value);
+    }
+    return response;
+  }
+
+  base::Lock lock_;
+  ResponseMap url_responses_ GUARDED_BY(lock_);
+};
+
 // ExpectationHandler implementation
 ExpectationHandler::ExpectationHandler(EmbeddedTestServer* embedded_test_server)
-    : embedded_test_server_(*embedded_test_server) {
-  embedded_test_server_->RegisterRequestHandler(base::BindRepeating(
-      &ExpectationHandler::HandleRequest, base::Unretained(this)));
+    : state_(base::MakeRefCounted<State>()) {
+  CHECK(embedded_test_server);
+  embedded_test_server->RegisterRequestHandler(
+      base::BindRepeating(&State::HandleRequest, state_));
 }
 
-ExpectationHandler::~ExpectationHandler() = default;
+ExpectationHandler::~ExpectationHandler() {
+  state_->Clear();
+}
 
 ExpectationHandler::ResponseBuilder ExpectationHandler::OnRequest(
     std::string_view path,
@@ -53,47 +136,7 @@ ExpectationHandler::ResponseBuilder ExpectationHandler::OnRequest(
 
 std::unique_ptr<HttpResponse> ExpectationHandler::HandleRequest(
     const HttpRequest& request) {
-  base::AutoLock auto_lock(lock_);
-  // First, try to find an exact match using lower_bound
-  const auto lower_bound = url_responses_.lower_bound(request.relative_url);
-  if (lower_bound != url_responses_.end() &&
-      lower_bound->first == request.relative_url) {
-    return ApplyConfig(request, lower_bound->second.get());
-  }
-  // Iterate backwards from lower_bound to find the longest prefix match
-  auto it = lower_bound;
-  while (it != url_responses_.begin()) {
-    --it;
-    const auto& config = it->second;
-    if (!config->is_prefix) {
-      continue;
-    }
-    if (base::StartsWith(request.relative_url, it->first)) {
-      return ApplyConfig(request, config.get());
-    }
-  }
-  return nullptr;
-}
-
-// Helper method to apply a configuration and create a response
-std::unique_ptr<HttpResponse> ExpectationHandler::ApplyConfig(
-    const HttpRequest& request,
-    raw_ptr<UrlResponseConfig> config) {
-  if (config->value_setting_callback) {
-    std::move(config->value_setting_callback).Run(request);
-  }
-  if (!config->has_response) {
-    CHECK(config->custom_headers.empty());
-    return nullptr;
-  }
-  auto response = std::make_unique<BasicHttpResponse>();
-  response->set_code(config->status_code);
-  response->set_content_type(config->content_type);
-  response->set_content(config->content);
-  for (const auto& [header_name, header_value] : config->custom_headers) {
-    response->AddCustomHeader(header_name, header_value);
-  }
-  return response;
+  return state_->HandleRequest(request);
 }
 
 // ResponseBuilder implementation
@@ -108,8 +151,7 @@ ExpectationHandler::ResponseBuilder::ResponseBuilder(
 }
 
 ExpectationHandler::ResponseBuilder::~ResponseBuilder() {
-  base::AutoLock auto_lock(handler_->lock_);
-  handler_->url_responses_[std::move(path_)] = std::move(config_);
+  handler_->state_->SetResponse(std::move(path_), std::move(config_));
 }
 
 ExpectationHandler::ResponseBuilder&&

@@ -5,17 +5,13 @@
 #ifndef NET_TEST_EMBEDDED_TEST_SERVER_EXPECTATION_HANDLER_H_
 #define NET_TEST_EMBEDDED_TEST_SERVER_EXPECTATION_HANDLER_H_
 
-#include <functional>
-#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
 
-#include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
-#include "base/synchronization/lock.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/test/test_future.h"
-#include "base/thread_annotations.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
@@ -42,12 +38,18 @@ namespace net::test_server {
 //
 //   WaitForLoadStop(shell()->web_contents());
 //
+// ExpectationHandler may be destroyed while the `EmbeddedTestServer` is still
+// running; destruction clears its registered expectations so subsequent
+// requests fall through to other handlers.
+//
 class ExpectationHandler {
  public:
   // Forward declaration of the ResponseBuilder class
   class ResponseBuilder;
 
   explicit ExpectationHandler(EmbeddedTestServer* embedded_test_server);
+  ExpectationHandler(const ExpectationHandler&) = delete;
+  ExpectationHandler& operator=(const ExpectationHandler&) = delete;
   ~ExpectationHandler();
 
   // Registers a response for a URL Path and returns a ResponseBuilder
@@ -59,17 +61,15 @@ class ExpectationHandler {
   std::unique_ptr<HttpResponse> HandleRequest(const HttpRequest& request);
 
  private:
+  // Shared thread-safe state kept alive by the callback registered on the
+  // `EmbeddedTestServer` so the handler can be destroyed before the server is
+  // shut down. `base::WeakPtr` cannot be used here because `HandleRequest()`
+  // runs synchronously on the server IO thread and returns a non-void value.
+  class State;
   // Stores the configuration for a URL response
   struct UrlResponseConfig;
-  // Helper method to apply a configuration and create a response
-  std::unique_ptr<HttpResponse> ApplyConfig(const HttpRequest& request,
-                                            raw_ptr<UrlResponseConfig> config)
-      EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
-  std::map<std::string, std::unique_ptr<UrlResponseConfig>, std::less<>>
-      url_responses_ GUARDED_BY(lock_);
-  raw_ref<EmbeddedTestServer> embedded_test_server_;
-  base::Lock lock_;
+  scoped_refptr<State> state_;
 };
 
 // ResponseBuilder provides a fluent interface for configuring responses.

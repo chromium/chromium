@@ -274,16 +274,6 @@ class EmbeddedTestServerTest
     return result;
   }
 
-  base::ScopedClosureRunner ShutDownServerOnScopeExit() {
-    return base::ScopedClosureRunner(base::BindOnce(
-        [](EmbeddedTestServer* server) {
-          if (server->Started()) {
-            EXPECT_TRUE(server->ShutdownAndWaitUntilComplete());
-          }
-        },
-        server_.get()));
-  }
-
   std::string request_relative_url_;
   GURL request_absolute_url_;
   std::unique_ptr<URLRequestContext> context_;
@@ -1353,7 +1343,6 @@ TEST_P(EmbeddedTestServerTest, LargePost) {
 
 TEST_P(EmbeddedTestServerTest, ExpectationHandlerCustomHeaders) {
   ExpectationHandler handler(server_.get());
-  base::ScopedClosureRunner shutdown_server = ShutDownServerOnScopeExit();
 
   {
     std::string path = "/headers.js";
@@ -1417,7 +1406,6 @@ TEST_P(EmbeddedTestServerTest, ExpectationHandlerCustomHeaders) {
 
 TEST_P(EmbeddedTestServerTest, ExpectationHandlerCustomHeaderRedirect) {
   ExpectationHandler handler(server_.get());
-  base::ScopedClosureRunner shutdown_server = ShutDownServerOnScopeExit();
   ASSERT_TRUE(StartServerAndSetUpContext());
 
   const GURL target_url = server_->GetURL("/target.js");
@@ -1459,7 +1447,6 @@ TEST_P(EmbeddedTestServerTest, ExpectationHandlerCustomHeaderRedirect) {
 
 TEST_P(EmbeddedTestServerTest, ExpectationHandlerSetValueOnlyFallsThrough) {
   ExpectationHandler handler(server_.get());
-  base::ScopedClosureRunner shutdown_server = ShutDownServerOnScopeExit();
   ASSERT_TRUE(StartServerAndSetUpContext());
 
   base::test::TestFuture<HttpRequest> request_future;
@@ -1472,6 +1459,42 @@ TEST_P(EmbeddedTestServerTest, ExpectationHandlerSetValueOnlyFallsThrough) {
   EXPECT_EQ("Echo", result->delegate.data_received());
   ASSERT_TRUE(result->request->response_headers());
   EXPECT_EQ(HTTP_OK, result->request->response_headers()->response_code());
+}
+
+TEST_P(EmbeddedTestServerTest,
+       ExpectationHandlerDestroyedWhileServerRunningFallsThrough) {
+  std::optional<ExpectationHandler> handler;
+  handler.emplace(server_.get());
+  handler->OnRequest("/echo").RespondWith("text/plain", "overridden");
+  ASSERT_TRUE(StartServerAndSetUpContext());
+
+  handler.reset();
+  std::unique_ptr<CompletedRequest> result = RunRequest("/echo");
+
+  EXPECT_EQ(net::OK, result->delegate.request_status());
+  EXPECT_EQ("Echo", result->delegate.data_received());
+  ASSERT_TRUE(result->request->response_headers());
+  EXPECT_EQ(HTTP_OK, result->request->response_headers()->response_code());
+}
+
+TEST_P(EmbeddedTestServerTest,
+       ExpectationHandlerDestroyedWhileServerRunningDoesNotNotifyFuture) {
+  base::test::TestFuture<HttpRequest> request_future;
+  std::optional<ExpectationHandler> handler;
+  handler.emplace(server_.get());
+  handler->OnRequest("/echo").SetValue(request_future);
+  ASSERT_TRUE(StartServerAndSetUpContext());
+
+  handler.reset();
+  std::unique_ptr<CompletedRequest> result = RunRequest("/echo");
+  // Flush any task `SetValue()` would have posted from the server IO thread
+  // before sending the response; there is no specific event to wait for when
+  // verifying the future stays unset.
+  RunUntilIdle();
+
+  EXPECT_FALSE(request_future.IsReady());
+  EXPECT_EQ(net::OK, result->delegate.request_status());
+  EXPECT_EQ("Echo", result->delegate.data_received());
 }
 
 INSTANTIATE_TEST_SUITE_P(EmbeddedTestServerTestInstantiation,
