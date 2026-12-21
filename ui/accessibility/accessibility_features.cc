@@ -186,8 +186,7 @@ bool IsCollectAccessibilityHeuristicInCanvasUkmEnabled() {
       ::features::kEnableCollectAccessibilityHeuristicInCanvasUkm);
 }
 
-// TODO(crbug.com/580855300): Remove this kill switch after M164.
-BASE_FEATURE(kAccessibilityAsyncActions, base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE(kAccessibilityAsyncActions, base::FEATURE_DISABLED_BY_DEFAULT);
 
 bool IsAccessibilityAsyncActionsEnabled() {
   return base::FeatureList::IsEnabled(::features::kAccessibilityAsyncActions);
