@@ -4,6 +4,7 @@
 
 #include <array>
 
+#include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "cc/base/region.h"
@@ -1212,11 +1213,9 @@ TEST_F(HitTestingTest, DisconnectedNodeCheckInHitTestResult) {
                      HitTestRequest::kListBased),
       location);
 
-  EXPECT_DEATH_IF_SUPPORTED(result.SetInnerNode(disconnected), "");
-  EXPECT_DEATH_IF_SUPPORTED(
-      result.AddNodeToListBasedTestResult(disconnected, location,
-                                          PhysicalRect(0, 0, 20, 20)),
-      "");
+  EXPECT_CHECK_DEATH(result.SetInnerNode(disconnected));
+  EXPECT_CHECK_DEATH(result.AddNodeToListBasedTestResult(
+      disconnected, location, PhysicalRect(0, 0, 20, 20)));
 }
 
 TEST_F(HitTestingTest, DisconnectedNodeCheckInHitTestCache) {
@@ -1237,9 +1236,8 @@ TEST_F(HitTestingTest, DisconnectedNodeCheckInHitTestCache) {
   ASSERT_FALSE(target->isConnected());
 
   HitTestResult lookup_result(request, location);
-  EXPECT_DEATH_IF_SUPPORTED(cache->LookupCachedResult(location, lookup_result,
-                                                      /*dom_tree_version=*/1),
-                            "");
+  EXPECT_CHECK_DEATH(cache->LookupCachedResult(location, lookup_result,
+                                               /*dom_tree_version=*/1));
 }
 
 TEST_F(HitTestingTest, SetToShadowHostIfInUAShadowRootAfterDisconnect) {

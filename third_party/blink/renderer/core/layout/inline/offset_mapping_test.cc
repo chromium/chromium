@@ -4,7 +4,7 @@
 
 #include "third_party/blink/renderer/core/layout/inline/offset_mapping.h"
 
-#include "testing/gtest/include/gtest/gtest-death-test.h"
+#include "base/test/gtest_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/core/dom/first_letter_pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/pseudo_element.h"
@@ -1525,7 +1525,7 @@ TEST_F(OffsetMappingTest, LayoutObjectConverter) {
   EXPECT_EQ(converter1.TextContentOffset(0), 0u);
   EXPECT_EQ(converter1.TextContentOffset(3), 3u);
   EXPECT_EQ(converter1.TextContentOffset(6), 6u);
-  EXPECT_DEATH_IF_SUPPORTED(converter1.TextContentOffset(7), "");
+  EXPECT_CHECK_DEATH(converter1.TextContentOffset(7));
 
   const auto* s2 = GetLayoutObjectByElementId("s2");
   ASSERT_TRUE(s2);
@@ -1533,7 +1533,7 @@ TEST_F(OffsetMappingTest, LayoutObjectConverter) {
                                                   *s2->SlowFirstChild()};
   EXPECT_EQ(converter2.TextContentOffset(0), 8u);
   EXPECT_EQ(converter2.TextContentOffset(3), 11u);
-  EXPECT_DEATH_IF_SUPPORTED(converter2.TextContentOffset(4), "");
+  EXPECT_CHECK_DEATH(converter2.TextContentOffset(4));
 }
 
 // Regression test for crbug.com/591079666.
