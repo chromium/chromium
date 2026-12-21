@@ -129,6 +129,13 @@ interface FrameSinkManager {
   // which clients are contributing which surfaces.
   SetFrameSinkDebugLabel(FrameSinkId frame_sink_id, string debug_label);
 
+  // While |disabled| is true, viz does not throttle BeginFrames sent to
+  // |frame_sink_id| or its descendants in the frame sink hierarchy for having
+  // too many undrawn frames, whatever the clients' frames ask for. Used for
+  // clients that are visible but not drawn, e.g. a page with DevTools focus
+  // emulation in a tab that is not selected.
+  SetUndrawnFrameThrottleDisabled(FrameSinkId frame_sink_id, bool disabled);
+
   // Create a CompositorFrameSink for a privileged client (e.g. WindowServer).
   // This is only used by privileged clients. The client can call methods that
   // talks to the Display (e.g. ResizeDisplay(), SetDisplayVisible(), etc).

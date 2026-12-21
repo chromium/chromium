@@ -94,6 +94,8 @@ class MockFrameSinkManagerImpl : public TestFrameSinkManagerImpl {
   MOCK_METHOD2(SetFrameSinkDebugLabel,
                void(const FrameSinkId& frame_sink_id,
                     const std::string& debug_label));
+  MOCK_METHOD2(SetUndrawnFrameThrottleDisabled,
+               void(const FrameSinkId& frame_sink_id, bool disabled));
   MOCK_METHOD5(CreateCompositorFrameSink,
                void(const FrameSinkId&,
                     const std::optional<FrameSinkBundleId>&,
@@ -371,6 +373,106 @@ TEST_F(HostFrameSinkManagerTest, HierarchyMultipleParents) {
 
   EXPECT_CALL(impl(), UnregisterFrameSinkHierarchy(id_parent1, id_child));
   host().UnregisterFrameSinkHierarchy(id_parent1, id_child);
+  FlushHostAndVerifyExpectations();
+}
+
+// Requests to disable the undrawn frame throttle are counted per frame sink,
+// and only the first and the last reach viz.
+TEST_F(HostFrameSinkManagerTest, DisableUndrawnFrameThrottleIsCounted) {
+  EXPECT_CALL(impl(), RegisterFrameSinkId(kFrameSinkChild1,
+                                          true /* report_activation */, _));
+  RegisterFrameSinkIdWithFakeClient(kFrameSinkChild1,
+                                    ReportFirstSurfaceActivation::kYes);
+
+  EXPECT_CALL(impl(), SetUndrawnFrameThrottleDisabled(kFrameSinkChild1, true));
+  base::ScopedClosureRunner first =
+      host().DisableUndrawnFrameThrottle(kFrameSinkChild1);
+  base::ScopedClosureRunner second =
+      host().DisableUndrawnFrameThrottle(kFrameSinkChild1);
+  FlushHostAndVerifyExpectations();
+
+  // Still disabled while one request is left.
+  first.RunAndReset();
+  FlushHostAndVerifyExpectations();
+
+  EXPECT_CALL(impl(), SetUndrawnFrameThrottleDisabled(kFrameSinkChild1, false));
+  second.RunAndReset();
+  FlushHostAndVerifyExpectations();
+}
+
+// A request can outlive its frame sink, e.g. when a widget is destroyed before
+// the request holder notices. Viz drops the request when the frame sink is
+// invalidated, so releasing it afterwards sends nothing and only cleans up the
+// data of the frame sink.
+TEST_F(HostFrameSinkManagerTest, DisableUndrawnFrameThrottleOutlivesFrameSink) {
+  EXPECT_CALL(impl(), RegisterFrameSinkId(kFrameSinkChild1,
+                                          true /* report_activation */, _));
+  RegisterFrameSinkIdWithFakeClient(kFrameSinkChild1,
+                                    ReportFirstSurfaceActivation::kYes);
+
+  EXPECT_CALL(impl(), SetUndrawnFrameThrottleDisabled(kFrameSinkChild1, true));
+  base::ScopedClosureRunner request =
+      host().DisableUndrawnFrameThrottle(kFrameSinkChild1);
+  FlushHostAndVerifyExpectations();
+
+  EXPECT_CALL(impl(), MockInvalidateFrameSinkId(kFrameSinkChild1));
+  host().InvalidateFrameSinkId(kFrameSinkChild1, &host_client_, {});
+  FlushHostAndVerifyExpectations();
+
+  // The data stays while a request refers to it.
+  EXPECT_TRUE(FrameSinkDataExists(kFrameSinkChild1));
+
+  request.RunAndReset();
+  FlushHostAndVerifyExpectations();
+  EXPECT_FALSE(FrameSinkDataExists(kFrameSinkChild1));
+}
+
+// A request made before the frame sink is registered is only sent with the
+// registration, since viz ignores requests for unknown frame sinks.
+TEST_F(HostFrameSinkManagerTest,
+       DisableUndrawnFrameThrottleSentOnRegistration) {
+  base::ScopedClosureRunner request =
+      host().DisableUndrawnFrameThrottle(kFrameSinkChild1);
+  FlushHostAndVerifyExpectations();
+
+  {
+    testing::InSequence sequence;
+    EXPECT_CALL(impl(), RegisterFrameSinkId(kFrameSinkChild1,
+                                            true /* report_activation */, _));
+    EXPECT_CALL(impl(),
+                SetUndrawnFrameThrottleDisabled(kFrameSinkChild1, true));
+  }
+  RegisterFrameSinkIdWithFakeClient(kFrameSinkChild1,
+                                    ReportFirstSurfaceActivation::kYes);
+  FlushHostAndVerifyExpectations();
+}
+
+TEST_F(HostFrameSinkManagerTest,
+       DisableUndrawnFrameThrottleSurvivesGpuRestart) {
+  EXPECT_CALL(impl(), RegisterFrameSinkId(kFrameSinkChild1,
+                                          true /* report_activation */, _));
+  RegisterFrameSinkIdWithFakeClient(kFrameSinkChild1,
+                                    ReportFirstSurfaceActivation::kYes);
+  EXPECT_CALL(impl(), SetUndrawnFrameThrottleDisabled(kFrameSinkChild1, true));
+  base::ScopedClosureRunner request =
+      host().DisableUndrawnFrameThrottle(kFrameSinkChild1);
+  FlushHostAndVerifyExpectations();
+
+  KillGpu();
+  {
+    base::RunLoop connection_lost_run_loop;
+    host().SetConnectionLostCallback(connection_lost_run_loop.QuitClosure());
+    connection_lost_run_loop.Run();
+  }
+
+  ConnectToGpu();
+  {
+    testing::InSequence sequence;
+    EXPECT_CALL(impl(), RegisterFrameSinkId(kFrameSinkChild1,
+                                            true /* report_activation */, _));
+    EXPECT_CALL(impl(),
+                SetUndrawnFrameThrottleDisabled(kFrameSinkChild1, true));
+  }
   FlushHostAndVerifyExpectations();
 }
 

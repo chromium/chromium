@@ -173,6 +173,13 @@ class VIZ_SERVICE_EXPORT CompositorFrameSinkSupport
   // regardless of any other throttling.
   void SetAllowThrottling(bool allowed);
 
+  // If |allowed| is false, BeginFrames are not throttled for the client having
+  // too many undrawn frames. See
+  // FrameSinkManagerImpl::SetUndrawnFrameThrottleDisabled().
+  void SetAllowUndrawnFrameThrottling(bool allowed) {
+    allow_undrawn_frame_throttling_ = allowed;
+  }
+
   // SurfaceClient implementation.
   void OnSurfaceCommitted(Surface* surface) override;
   void OnSurfaceActivated(Surface* surface) override;
@@ -520,6 +527,9 @@ class VIZ_SERVICE_EXPORT CompositorFrameSinkSupport
   static_assert(kFrameIndexStart >= 1,
                 "|last_drawn_frame_index| relies on kFrameIndexStart >= 1");
   uint32_t last_drawn_frame_index_ = kFrameIndexStart - 1;
+
+  // See SetAllowUndrawnFrameThrottling().
+  bool allow_undrawn_frame_throttling_ = true;
 
   FrameSinkThrottler throttler_;
 

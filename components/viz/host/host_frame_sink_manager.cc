@@ -111,6 +111,10 @@ void HostFrameSinkManager::RegisterFrameSinkId(
   frame_sink_manager_->RegisterFrameSinkId(
       frame_sink_id, report_activation == ReportFirstSurfaceActivation::kYes,
       unbounded_owner_frame_sink_id);
+  // A request made before the frame sink was registered has not reached viz.
+  if (data.undrawn_frame_throttle_disable_count > 0) {
+    frame_sink_manager_->SetUndrawnFrameThrottleDisabled(frame_sink_id, true);
+  }
 }
 
 bool HostFrameSinkManager::IsFrameSinkIdRegistered(
@@ -219,6 +223,42 @@ void HostFrameSinkManager::SetFrameSinkDebugLabel(
 
   data.debug_label = debug_label;
   frame_sink_manager_->SetFrameSinkDebugLabel(frame_sink_id, debug_label);
+}
+
+base::ScopedClosureRunner HostFrameSinkManager::DisableUndrawnFrameThrottle(
+    const FrameSinkId& frame_sink_id) {
+  CHECK(frame_sink_id.is_valid());
+
+  FrameSinkData& data = frame_sink_data_map_[frame_sink_id];
+  // Viz only keeps the request for a registered frame sink. Otherwise only the
+  // count is updated: RegisterFrameSinkId() sends the request with the
+  // registration, and RegisterAfterConnectionLoss() once viz is back.
+  if (++data.undrawn_frame_throttle_disable_count == 1 &&
+      data.IsFrameSinkRegistered() && frame_sink_manager_) {
+    frame_sink_manager_->SetUndrawnFrameThrottleDisabled(frame_sink_id, true);
+  }
+
+  return base::ScopedClosureRunner(
+      base::BindOnce(&HostFrameSinkManager::EnableUndrawnFrameThrottle,
+                     weak_ptr_factory_.GetWeakPtr(), frame_sink_id));
+}
+
+void HostFrameSinkManager::EnableUndrawnFrameThrottle(
+    const FrameSinkId& frame_sink_id) {
+  auto it = frame_sink_data_map_.find(frame_sink_id);
+  CHECK(it != frame_sink_data_map_.end());
+  FrameSinkData& data = it->second;
+  CHECK_GT(data.undrawn_frame_throttle_disable_count, 0u);
+  if (--data.undrawn_frame_throttle_disable_count == 0) {
+    // Viz drops the request itself when the frame sink is invalidated.
+    if (data.IsFrameSinkRegistered() && frame_sink_manager_) {
+      frame_sink_manager_->SetUndrawnFrameThrottleDisabled(frame_sink_id,
+                                                           false);
+    }
+    if (data.IsEmpty()) {
+      frame_sink_data_map_.erase(it);
+    }
+  }
 }
 
 void HostFrameSinkManager::CreateRootCompositorFrameSink(
@@ -580,6 +620,10 @@ void HostFrameSinkManager::RegisterAfterConnectionLoss() {
           frame_sink_id,
           data.report_activation == ReportFirstSurfaceActivation::kYes,
           data.unbounded_owner_frame_sink_id);
+      if (data.undrawn_frame_throttle_disable_count > 0) {
+        frame_sink_manager_->SetUndrawnFrameThrottleDisabled(frame_sink_id,
+                                                             true);
+      }
     }
     if (!data.debug_label.empty()) {
       frame_sink_manager_->SetFrameSinkDebugLabel(frame_sink_id,

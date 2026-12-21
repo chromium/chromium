@@ -1531,6 +1531,7 @@ bool CompositorFrameSinkSupport::ShouldSendBeginFrame(
     uint64_t num_undrawn_frames = active_frame_index - last_drawn_frame_index_;
     should_throttle_undrawn_frames =
         can_throttle_if_unresponsive_or_excessive &&
+        allow_undrawn_frame_throttling_ &&
         num_undrawn_frames > kUndrawnFrameLimit &&
         surface->GetActiveFrameMetadata().may_throttle_if_undrawn_frames;
   }

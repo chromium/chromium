@@ -4,9 +4,15 @@
 
 
 #include "base/run_loop.h"
+#include "base/strings/stringprintf.h"
 #include "build/build_config.h"
+#include "components/viz/common/surfaces/frame_sink_id.h"
+#include "components/viz/test/host_frame_sink_manager_test_api.h"
+#include "content/browser/compositor/surface_utils.h"
 #include "content/browser/devtools/render_frame_devtools_agent_host.h"
 #include "content/browser/renderer_host/frame_tree.h"
+#include "content/browser/renderer_host/render_frame_host_impl.h"
+#include "content/browser/renderer_host/render_widget_host_impl.h"
 #include "content/browser/site_per_process_browsertest.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/public/browser/browser_context.h"
@@ -225,6 +231,61 @@ IN_PROC_BROWSER_TEST_P(SitePerProcessDevToolsBrowserTest,
   scoped_refptr<DevToolsAgentHost> page_agent =
       DevToolsAgentHost::GetOrCreateFor(shell()->web_contents());
   EXPECT_EQ(page_agent.get(), main_frame_agent.get());
+}
+
+// While focus emulation is on, EmulationHandler asks viz not to throttle
+// undrawn frames of the main frame widget. Checks that the request follows the
+// main frame to its new widget, and that it is released when focus emulation
+// is turned off and when the session detaches.
+// See https://crbug.com/593046033.
+IN_PROC_BROWSER_TEST_P(SitePerProcessDevToolsBrowserTest,
+                       FocusEmulationDisablesUndrawnFrameThrottle) {
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("a.com", "/title1.html")));
+
+  viz::HostFrameSinkManagerTestApi frame_sinks(GetHostFrameSinkManager());
+  auto main_frame_sink_id = [&] {
+    return static_cast<RenderFrameHostImpl*>(
+               shell()->web_contents()->GetPrimaryMainFrame())
+        ->GetRenderWidgetHost()
+        ->GetFrameSinkId();
+  };
+
+  scoped_refptr<DevToolsAgentHost> agent =
+      DevToolsAgentHost::GetOrCreateFor(shell()->web_contents());
+  TestClient client;
+  agent->AttachClient(&client);
+
+  auto set_focus_emulation = [&](bool enabled) {
+    std::string message = base::StringPrintf(
+        R"({"id":1,"method":"Emulation.setFocusEmulationEnabled",)"
+        R"("params":{"enabled":%s}})",
+        enabled ? "true" : "false");
+    agent->DispatchProtocolMessage(&client, base::as_byte_span(message));
+    client.WaitForReply();
+  };
+
+  const viz::FrameSinkId first_id = main_frame_sink_id();
+  EXPECT_FALSE(frame_sinks.IsUndrawnFrameThrottleDisabled(first_id));
+  set_focus_emulation(true);
+  EXPECT_TRUE(frame_sinks.IsUndrawnFrameThrottleDisabled(first_id));
+
+  // A cross-site navigation of the main frame swaps its widget.
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("b.com", "/title1.html")));
+  const viz::FrameSinkId second_id = main_frame_sink_id();
+  ASSERT_NE(first_id, second_id);
+  EXPECT_FALSE(frame_sinks.IsUndrawnFrameThrottleDisabled(first_id));
+  EXPECT_TRUE(frame_sinks.IsUndrawnFrameThrottleDisabled(second_id));
+
+  set_focus_emulation(false);
+  EXPECT_FALSE(frame_sinks.IsUndrawnFrameThrottleDisabled(second_id));
+  set_focus_emulation(true);
+  EXPECT_TRUE(frame_sinks.IsUndrawnFrameThrottleDisabled(second_id));
+
+  // Detaching with focus emulation still enabled releases the request.
+  ASSERT_TRUE(agent->DetachClient(&client));
+  EXPECT_FALSE(frame_sinks.IsUndrawnFrameThrottleDisabled(second_id));
 }
 
 class SitePerProcessDownloadDevToolsBrowserTest

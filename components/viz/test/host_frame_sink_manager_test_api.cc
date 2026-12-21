@@ -16,4 +16,11 @@ void HostFrameSinkManagerTestApi::SetDisplayHitTestQuery(
   host_frame_sink_manager_->display_hit_test_query_ = std::move(map);
 }
 
+bool HostFrameSinkManagerTestApi::IsUndrawnFrameThrottleDisabled(
+    const FrameSinkId& frame_sink_id) const {
+  auto it = host_frame_sink_manager_->frame_sink_data_map_.find(frame_sink_id);
+  return it != host_frame_sink_manager_->frame_sink_data_map_.end() &&
+         it->second.undrawn_frame_throttle_disable_count > 0;
+}
+
 }  // namespace viz

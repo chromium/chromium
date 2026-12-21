@@ -19,6 +19,8 @@
 #include "base/types/expected_macros.h"
 #include "build/build_config.h"
 #include "components/download/public/common/download_url_parameters.h"
+#include "components/viz/host/host_frame_sink_manager.h"
+#include "content/browser/compositor/surface_utils.h"
 #include "content/browser/compute_pressure/web_contents_pressure_manager_proxy.h"
 #include "content/browser/device_posture/device_posture_provider_impl.h"
 #include "content/browser/devtools/devtools_agent_host_impl.h"
@@ -167,6 +169,7 @@ void EmulationHandler::SetRenderer(int process_host_id,
     ResetWebContentsEmulation();
   }
   host_ = frame_host;
+  UpdateUndrawnFrameThrottleState();
   if (touch_emulation_enabled_)
     UpdateTouchEventEmulationState();
   if (device_emulation_enabled_)
@@ -1125,7 +1128,24 @@ Response EmulationHandler::SetFocusEmulationEnabled(bool enabled) {
   } else {
     capture_handle_.RunAndReset();
   }
+  UpdateUndrawnFrameThrottleState();
   return Response::FallThrough();
+}
+
+void EmulationHandler::UpdateUndrawnFrameThrottleState() {
+  // Focus emulation keeps the page visible while its tab is not selected, so
+  // viz must not throttle it for not being drawn. Viz applies this to the
+  // descendants of the main frame widget too, e.g. out-of-process iframes.
+  base::ScopedClosureRunner disabler;
+  // There is no HostFrameSinkManager without a compositor, e.g. during
+  // shutdown.
+  viz::HostFrameSinkManager* manager = GetHostFrameSinkManager();
+  if (focus_emulation_enabled_ && host_ && manager) {
+    disabler = manager->DisableUndrawnFrameThrottle(
+        host_->GetMainFrame()->GetRenderWidgetHost()->GetFrameSinkId());
+  }
+  // Releases the previous request only after taking the new one.
+  undrawn_frame_throttle_disabler_ = std::move(disabler);
 }
 
 Response EmulationHandler::SetEmulatedMedia(

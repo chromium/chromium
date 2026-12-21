@@ -164,6 +164,8 @@ class VIZ_SERVICE_EXPORT FrameSinkManagerImpl
       const FrameSinkId& frame_sink_id) override;
   void SetFrameSinkDebugLabel(const FrameSinkId& frame_sink_id,
                               const std::string& debug_label) override;
+  void SetUndrawnFrameThrottleDisabled(const FrameSinkId& frame_sink_id,
+                                       bool disabled) override;
   void CreateRootCompositorFrameSink(
       mojom::RootCompositorFrameSinkParamsPtr params) override;
 
@@ -566,16 +568,19 @@ class VIZ_SERVICE_EXPORT FrameSinkManagerImpl
   // requires throttling on affected frame sinks to be started or stopped.
   void UpdateThrottling();
 
-  // Applies throttling to all descendants of `throttled_roots`, and disables
+  // Applies throttling to all descendants of `throttled_roots`, disables
   // throttling for all descendants of `captured_roots` (e.g. during video
-  // capture).
-  void ApplyThrottlingRules(const base::flat_set<FrameSinkId>& throttled_roots,
-                            const base::flat_set<FrameSinkId>& captured_roots);
+  // capture), and disables the throttling of undrawn frames for all descendants
+  // of `undrawn_frame_throttle_disabled_roots`.
+  void ApplyThrottlingRules(
+      const base::flat_set<FrameSinkId>& throttled_roots,
+      const base::flat_set<FrameSinkId>& captured_roots,
+      const base::flat_set<FrameSinkId>& undrawn_frame_throttle_disabled_roots);
 
   // Returns true if a hierarchy change can affect throttling: a per-frame-sink
-  // throttle has effect, or a frame sink is being captured. Global-only
-  // throttling is already applied to every frame sink independently of
-  // hierarchy.
+  // throttle has effect, a frame sink is being captured, or undrawn frame
+  // throttling is disabled for a frame sink. Global-only throttling is already
+  // applied to every frame sink independently of hierarchy.
   bool HasThrottlingState() const;
 
   // Check to see if |throttle_interval_| has any effect. It has none if there
@@ -686,6 +691,10 @@ class VIZ_SERVICE_EXPORT FrameSinkManagerImpl
   // The ids of the frame sinks that are currently being captured.
   // These frame sinks should not be throttled.
   base::flat_set<FrameSinkId> captured_frame_sink_ids_;
+
+  // See SetUndrawnFrameThrottleDisabled(). The state is pushed to these frame
+  // sinks and their descendants together with the other throttling state.
+  base::flat_set<FrameSinkId> undrawn_frame_throttle_disabled_ids_;
 
   // Ids of the frame sinks that have been requested to throttle.
   base::flat_set<FrameSinkId> frame_sink_ids_to_throttle_;

@@ -33,6 +33,10 @@ class HostFrameSinkManagerTestApi {
   // one HitTestQuery per root FrameSinkId.
   void SetDisplayHitTestQuery(DisplayHitTestQueryMap map);
 
+  // Whether there is an outstanding DisableUndrawnFrameThrottle() request for
+  // `frame_sink_id`.
+  bool IsUndrawnFrameThrottleDisabled(const FrameSinkId& frame_sink_id) const;
+
  private:
   // Not owned.
   raw_ptr<HostFrameSinkManager, DanglingUntriaged> host_frame_sink_manager_;

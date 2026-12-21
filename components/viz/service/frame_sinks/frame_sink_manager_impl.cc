@@ -289,6 +289,9 @@ void FrameSinkManagerImpl::InvalidateFrameSinkId(
   root_sink_map_.erase(frame_sink_id);
 
   frame_sink_data_.erase(frame_sink_id);
+  if (undrawn_frame_throttle_disabled_ids_.erase(frame_sink_id)) {
+    UpdateThrottlingRecursively(frame_sink_id);
+  }
 }
 
 void FrameSinkManagerImpl::RequestNonEmptyFrameNotification(
@@ -351,6 +354,22 @@ void FrameSinkManagerImpl::SetFrameSinkDebugLabel(
     if (frame_counter_) {
       frame_counter_->SetFrameSinkDebugLabel(frame_sink_id, debug_label);
     }
+  }
+}
+
+void FrameSinkManagerImpl::SetUndrawnFrameThrottleDisabled(
+    const FrameSinkId& frame_sink_id,
+    bool disabled) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  // The host sends this again when it registers the frame sink.
+  bool changed;
+  if (disabled && frame_sink_data_.contains(frame_sink_id)) {
+    changed = undrawn_frame_throttle_disabled_ids_.insert(frame_sink_id).second;
+  } else {
+    changed = undrawn_frame_throttle_disabled_ids_.erase(frame_sink_id) > 0;
+  }
+  if (changed) {
+    UpdateThrottlingRecursively(frame_sink_id);
   }
 }
 
@@ -1313,18 +1332,21 @@ void FrameSinkManagerImpl::UpdateThrottlingRecursively(
                     if (auto* support = GetFrameSinkForId(child_id)) {
                       support->SetThrottleInterval(default_throttle);
                       support->SetAllowThrottling(true);
+                      support->SetAllowUndrawnFrameThrottling(true);
                     }
                   });
 
   bool check_throttles = ThrottleIntervalHasEffect();
   bool check_captures = !captured_frame_sink_ids_.empty();
+  bool check_undrawn = !undrawn_frame_throttle_disabled_ids_.empty();
 
-  if (!check_throttles && !check_captures) {
+  if (!check_throttles && !check_captures && !check_undrawn) {
     return;
   }
 
   base::flat_set<FrameSinkId> throttles;
   base::flat_set<FrameSinkId> captures;
+  base::flat_set<FrameSinkId> undrawn_frame_throttle_disabled;
 
   // Identify anything which would affect throttling from ancestors or
   // descendants.
@@ -1342,6 +1364,9 @@ void FrameSinkManagerImpl::UpdateThrottlingRecursively(
     if (check_captures && captured_frame_sink_ids_.contains(id)) {
       captures.insert(root);
     }
+    if (check_undrawn && undrawn_frame_throttle_disabled_ids_.contains(id)) {
+      undrawn_frame_throttle_disabled.insert(root);
+    }
   };
 
   RecurseParents(frame_sink_id, [&](const FrameSinkId& parent) {
@@ -1355,7 +1380,7 @@ void FrameSinkManagerImpl::UpdateThrottlingRecursively(
   });
 
   // Apply the identified rules.
-  ApplyThrottlingRules(throttles, captures);
+  ApplyThrottlingRules(throttles, captures, undrawn_frame_throttle_disabled);
 }
 
 void FrameSinkManagerImpl::Throttle(const std::vector<FrameSinkId>& ids,
@@ -1378,7 +1403,8 @@ void FrameSinkManagerImpl::StopThrottlingAllFrameSinks() {
 
 void FrameSinkManagerImpl::ApplyThrottlingRules(
     const base::flat_set<FrameSinkId>& throttled_roots,
-    const base::flat_set<FrameSinkId>& captured_roots) {
+    const base::flat_set<FrameSinkId>& captured_roots,
+    const base::flat_set<FrameSinkId>& undrawn_frame_throttle_disabled_roots) {
   // Apply throttling
   if (ThrottleIntervalHasEffect()) {
     for (const auto& id : throttled_roots) {
@@ -1398,6 +1424,14 @@ void FrameSinkManagerImpl::ApplyThrottlingRules(
       }
     });
   }
+
+  for (const auto& id : undrawn_frame_throttle_disabled_roots) {
+    RecurseChildren(id, [this](const FrameSinkId& frame_sink_id) {
+      if (auto* support = GetFrameSinkForId(frame_sink_id)) {
+        support->SetAllowUndrawnFrameThrottling(false);
+      }
+    });
+  }
 }
 
 void FrameSinkManagerImpl::UpdateThrottling() {
@@ -1409,13 +1443,16 @@ void FrameSinkManagerImpl::UpdateThrottling() {
   for (auto& [id, support] : support_map_) {
     support->SetThrottleInterval(gloabl_throttle);
     support->SetAllowThrottling(true);
+    support->SetAllowUndrawnFrameThrottling(true);
   }
 
-  ApplyThrottlingRules(frame_sink_ids_to_throttle_, captured_frame_sink_ids_);
+  ApplyThrottlingRules(frame_sink_ids_to_throttle_, captured_frame_sink_ids_,
+                       undrawn_frame_throttle_disabled_ids_);
 }
 
 bool FrameSinkManagerImpl::HasThrottlingState() const {
-  return ThrottleIntervalHasEffect() || !captured_frame_sink_ids_.empty();
+  return ThrottleIntervalHasEffect() || !captured_frame_sink_ids_.empty() ||
+         !undrawn_frame_throttle_disabled_ids_.empty();
 }
 
 bool FrameSinkManagerImpl::ThrottleIntervalHasEffect() const {

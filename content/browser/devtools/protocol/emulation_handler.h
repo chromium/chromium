@@ -153,6 +153,7 @@ class EmulationHandler : public DevToolsDomainHandler,
   WebContentsImpl* GetWebContents();
 
   void ResetWebContentsEmulation();
+  void UpdateUndrawnFrameThrottleState();
   void UpdateTouchEventEmulationState();
   void UpdateDeviceEmulationState(
       const blink::mojom::DeviceEmulationCacheBehavior& cache_behavior =
@@ -235,6 +236,10 @@ class EmulationHandler : public DevToolsDomainHandler,
   std::unique_ptr<Emulation::Frontend> frontend_;
 
   base::ScopedClosureRunner capture_handle_;
+
+  // Keeps viz from throttling the widgets of the page for undrawn frames while
+  // focus emulation is enabled.
+  base::ScopedClosureRunner undrawn_frame_throttle_disabler_;
 };
 
 }  // namespace protocol

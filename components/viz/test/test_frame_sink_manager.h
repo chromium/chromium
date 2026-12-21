@@ -49,6 +49,8 @@ class TestFrameSinkManagerImpl : public mojom::FrameSinkManager {
       const FrameSinkId& frame_sink_id) override {}
   void SetFrameSinkDebugLabel(const FrameSinkId& frame_sink_id,
                               const std::string& debug_label) override {}
+  void SetUndrawnFrameThrottleDisabled(const FrameSinkId& frame_sink_id,
+                                       bool disabled) override {}
   void CreateRootCompositorFrameSink(
       mojom::RootCompositorFrameSinkParamsPtr params) override {}
 #if BUILDFLAG(IS_MAC)

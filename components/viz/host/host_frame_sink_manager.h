@@ -168,6 +168,12 @@ class VIZ_HOST_EXPORT HostFrameSinkManager
   void SetFrameSinkDebugLabel(const FrameSinkId& frame_sink_id,
                               const std::string& debug_label);
 
+  // Asks viz not to throttle BeginFrames of `frame_sink_id` for having too many
+  // undrawn frames until the returned closure runs. Requests are counted per
+  // frame sink, so independent users do not clear each other's request.
+  [[nodiscard]] base::ScopedClosureRunner DisableUndrawnFrameThrottle(
+      const FrameSinkId& frame_sink_id);
+
   // Creates a connection from a display root to viz. Provides the same
   // interfaces as CreateCompositorFramesink() plus the priviledged
   // DisplayPrivate and (if requested) ExternalBeginFrameController interfaces.
@@ -391,7 +397,7 @@ class VIZ_HOST_EXPORT HostFrameSinkManager
     // Returns true if there is nothing in FrameSinkData and it can be deleted.
     bool IsEmpty() const {
       return !IsFrameSinkRegistered() && !has_created_compositor_frame_sink &&
-             children.empty();
+             children.empty() && undrawn_frame_throttle_disable_count == 0;
     }
 
     // The client to be notified of changes to this FrameSink.
@@ -408,6 +414,9 @@ class VIZ_HOST_EXPORT HostFrameSinkManager
     // The FrameSinkId of the CompositorFrameSink whose LayerContext may use
     // this frame sink for its unbounded element, if any.
     std::optional<FrameSinkId> unbounded_owner_frame_sink_id;
+
+    // Number of outstanding DisableUndrawnFrameThrottle() requests.
+    size_t undrawn_frame_throttle_disable_count = 0;
 
     // If the frame sink is a root that corresponds to a Display.
     bool is_root = false;
@@ -438,6 +447,8 @@ class VIZ_HOST_EXPORT HostFrameSinkManager
   // Handles connection loss to |frame_sink_manager_remote_|. This should only
   // happen when the GPU process crashes.
   void OnConnectionLost();
+
+  void EnableUndrawnFrameThrottle(const FrameSinkId& frame_sink_id);
 
   // Registers FrameSinkId and FrameSink hierarchy again after connection loss.
   void RegisterAfterConnectionLoss();

@@ -299,6 +299,17 @@ class DisplayTest : public testing::Test {
     support_->SubmitCompositorFrame(local_surface_id, std::move(frame));
   }
 
+  // Submits a frame with a small damage rect to the display's frame sink.
+  void SubmitSmallDamageFrame() {
+    CompositorRenderPassList pass_list;
+    auto pass = CompositorRenderPass::Create();
+    pass->output_rect = gfx::Rect(0, 0, 100, 100);
+    pass->damage_rect = gfx::Rect(10, 10, 1, 1);
+    pass->id = CompositorRenderPassId{1u};
+    pass_list.push_back(std::move(pass));
+    SubmitCompositorFrame(&pass_list, id_allocator_.GetCurrentLocalSurfaceId());
+  }
+
   void ResetDamageForTest() { scheduler_->ResetDamageForTest(); }
 
   void RunUntilIdle() { VizTestSuite::RunUntilIdle(); }
@@ -1068,6 +1079,55 @@ TEST_F(DisplayTest, BeginFrameThrottling) {
   // the begin-frame.
   frame_time += base::Seconds(1.1);
   EXPECT_TRUE(ShouldSendBeginFrame(support_.get(), frame_time));
+}
+
+// The browser can ask viz not to throttle a frame sink for undrawn frames,
+// whatever the client's frames say. See https://crbug.com/593046033.
+TEST_F(DisplayTest, NoBeginFrameThrottlingWhenBrowserDisablesIt) {
+  id_allocator_.GenerateId();
+  SetUpGpuDisplay(RendererSettings());
+  display_->Initialize(client_.get(), manager_.surface_manager());
+  display_->SetLocalSurfaceId(id_allocator_.GetCurrentLocalSurfaceId(), 1.f);
+  support_->SetNeedsBeginFrame(true);
+
+  // The request is made for an ancestor of the frame sink that submits.
+  const FrameSinkId parent_id(kArbitraryFrameSinkId.client_id() + 1, 1);
+  manager_.RegisterFrameSinkId(parent_id, /*report_activation=*/true);
+  manager_.RegisterFrameSinkHierarchy(parent_id, support_->frame_sink_id());
+  manager_.SetUndrawnFrameThrottleDisabled(parent_id, true);
+
+  // Submit many more frames than kUndrawnFrameLimit without ever drawing.
+  base::TimeTicks frame_time;
+  for (uint32_t i = 0; i < 2 * CompositorFrameSinkSupport::kUndrawnFrameLimit;
+       ++i) {
+    frame_time = base::TimeTicks::Now();
+    EXPECT_TRUE(ShouldSendBeginFrame(support_.get(), frame_time));
+    UpdateBeginFrameTime(support_.get(), frame_time);
+    SubmitSmallDamageFrame();
+    UpdateBeginFrameTime(support_.get(), frame_time);
+  }
+
+  // Once the browser allows throttling again, the same backlog throttles. The
+  // time is synthetic: a throttled client still gets a BeginFrame once a
+  // second, which a slow bot could reach with real time.
+  manager_.SetUndrawnFrameThrottleDisabled(parent_id, false);
+  SubmitSmallDamageFrame();
+  frame_time += base::Milliseconds(10);
+  EXPECT_FALSE(ShouldSendBeginFrame(support_.get(), frame_time));
+
+  // The request only applies while the frame sink is a descendant.
+  manager_.SetUndrawnFrameThrottleDisabled(parent_id, true);
+  EXPECT_TRUE(ShouldSendBeginFrame(support_.get(), frame_time));
+  manager_.UnregisterFrameSinkHierarchy(parent_id, support_->frame_sink_id());
+  EXPECT_FALSE(ShouldSendBeginFrame(support_.get(), frame_time));
+  manager_.RegisterFrameSinkHierarchy(parent_id, support_->frame_sink_id());
+  EXPECT_TRUE(ShouldSendBeginFrame(support_.get(), frame_time));
+
+  // Viz drops the request when the frame sink it was made for is invalidated.
+  manager_.InvalidateFrameSinkId(parent_id, base::DoNothing());
+  EXPECT_FALSE(ShouldSendBeginFrame(support_.get(), frame_time));
+
+  manager_.UnregisterFrameSinkHierarchy(parent_id, support_->frame_sink_id());
 }
 
 TEST_F(DisplayTest, BeginFrameThrottlingMultipleSurfaces) {
