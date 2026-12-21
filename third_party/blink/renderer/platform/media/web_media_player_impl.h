@@ -812,9 +812,9 @@ class PLATFORM_EXPORT WebMediaPlayerImpl
   bool paused_ = true;
   base::TimeDelta paused_time_;
 
-  // Set if paused automatically when hidden. Reset if paused for any other
-  // reason. If set to PauseReason::kPageHidden, playback should be resumed when
-  // the page becomes visible.
+  // Set if paused automatically when hidden. Reset when played or paused for
+  // any other reason. If set to PauseReason::kPageHidden, playback should be
+  // resumed when the page becomes visible.
   std::optional<PauseReason> visibility_pause_reason_;
 
   // Set when starting, seeking, and resuming (all of which require a Pipeline

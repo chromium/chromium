@@ -1028,6 +1028,7 @@ void WebMediaPlayerImpl::Play() {
   // TODO(sandersd): Do we want to reset the idle timer here?
   delegate_->SetIdle(delegate_id_, false);
   paused_ = false;
+  visibility_pause_reason_.reset();
   pipeline_controller_->SetPlaybackRate(playback_rate_);
 
   if (observer_)
@@ -2727,8 +2728,12 @@ void WebMediaPlayerImpl::OnPageShown() {
   UpdateBackgroundVideoOptimizationState();
 
   if (!visibility_pause_reason_ && was_paused_because_page_hidden) {
-    client_->ResumePlayback();  // Calls UpdatePlayState() so return afterwards.
-    return;
+    client_->ResumePlayback();
+    // ResumePlayback() synchronously calls Play() -> UpdatePlayState() when
+    // playback resumes. If it did not, still update play state below.
+    if (!paused_) {
+      return;
+    }
   }
 
   UpdatePlayState();
