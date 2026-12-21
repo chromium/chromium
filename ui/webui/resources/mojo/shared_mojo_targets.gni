@@ -37,9 +37,7 @@ if (is_chromeos) {
     "//chromeos/ash/services/auth_factor_config/public/mojom:mojom",
     "//chromeos/ash/services/bluetooth_config/public/mojom:mojom",
     "//chromeos/ash/services/cellular_setup/public/mojom:mojom",
-    "//chromeos/ash/services/connectivity/public/mojom:mojom",
     "//chromeos/ash/services/device_sync/public/mojom:mojom",
-    "//chromeos/ash/services/hotspot_config/public/mojom:mojom",
     "//chromeos/ash/services/multidevice_setup/public/mojom:mojom",
     "//chromeos/ash/services/nearby/public/mojom:nearby_share_settings",
     "//chromeos/components/in_session_auth/mojom:mojom",
@@ -49,8 +47,6 @@ if (is_chromeos) {
     "//chromeos/services/network_health/public/mojom:types",
     "//services/network/public/mojom:mojom_ip_address",
     "//ui/base/accelerators/mojom:mojom",
-    "//ui/events/mojom:mojom",
-    "//ui/latency/mojom:mojom",
   ]
 }
 
