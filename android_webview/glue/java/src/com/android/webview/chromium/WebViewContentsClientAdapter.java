@@ -38,6 +38,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebViewDelegate;
 
+import androidx.annotation.Nullable;
+
 import org.chromium.android_webview.AwConsoleMessage;
 import org.chromium.android_webview.AwContents;
 import org.chromium.android_webview.AwContentsClient;
@@ -63,6 +65,7 @@ import org.chromium.base.task.TaskTraits;
 import org.chromium.blink.mojom.ViewportFit;
 import org.chromium.components.embedder_support.util.WebResourceResponseInfo;
 import org.chromium.content_public.browser.util.DialogTypeRecorder;
+import org.chromium.device.mojom.ScreenOrientationLockType;
 import org.chromium.support_lib_boundary.WebChromeClientBoundaryInterface;
 import org.chromium.support_lib_boundary.util.Features;
 import org.chromium.support_lib_callback_glue.SupportLibWebChromeClientAdapter;
@@ -494,6 +497,67 @@ class WebViewContentsClientAdapter extends SharedWebViewContentsClientAdapter {
 
             // Otherwise, the API does not exist, so do nothing.
         }
+    }
+
+    @Override
+    public boolean isScreenOrientationLockSupported() {
+        return mSupportLibChromeClient.isScreenOrientationLockSupported();
+    }
+
+    @Override
+    public boolean onRequestScreenOrientationLock(
+            @ScreenOrientationLockType.EnumType int requestedOrientation) {
+        try (TraceEvent event =
+                TraceEvent.scoped(
+                        "WebView.APICallback.WebViewClient.onRequestScreenOrientationLock")) {
+            if (TRACE) Log.i(TAG, "onRequestScreenOrientationLock=" + requestedOrientation);
+            AwHistogramRecorder.recordCallbackInvocation(
+                    AwHistogramRecorder.WebViewCallbackType.ON_REQUEST_SCREEN_ORIENTATION_LOCK);
+            if (!mSupportLibChromeClient.isScreenOrientationLockSupported()) {
+                return false;
+            }
+            Integer boundaryOrientation = toBoundaryScreenOrientationLock(requestedOrientation);
+            if (boundaryOrientation == null) {
+                Log.w(TAG, "Unexpected ScreenOrientationLockType: %d", requestedOrientation);
+                return false;
+            }
+            return mSupportLibChromeClient.onRequestScreenOrientationLock(
+                    getWebView(), boundaryOrientation);
+        }
+    }
+
+    @Override
+    public void onRequestScreenOrientationUnlock() {
+        try (TraceEvent event =
+                TraceEvent.scoped(
+                        "WebView.APICallback.WebViewClient.onRequestScreenOrientationUnlock")) {
+            if (TRACE) Log.i(TAG, "onRequestScreenOrientationUnlock");
+            AwHistogramRecorder.recordCallbackInvocation(
+                    AwHistogramRecorder.WebViewCallbackType.ON_REQUEST_SCREEN_ORIENTATION_UNLOCK);
+            mSupportLibChromeClient.onRequestScreenOrientationUnlock(getWebView());
+        }
+    }
+
+    private static @Nullable @WebChromeClientBoundaryInterface.ScreenOrientationLock Integer
+            toBoundaryScreenOrientationLock(
+                    @ScreenOrientationLockType.EnumType int requestedOrientation) {
+        return switch (requestedOrientation) {
+            case ScreenOrientationLockType.PORTRAIT_PRIMARY ->
+                    WebChromeClientBoundaryInterface.SCREEN_ORIENTATION_LOCK_PORTRAIT_PRIMARY;
+            case ScreenOrientationLockType.PORTRAIT_SECONDARY ->
+                    WebChromeClientBoundaryInterface.SCREEN_ORIENTATION_LOCK_PORTRAIT_SECONDARY;
+            case ScreenOrientationLockType.LANDSCAPE_PRIMARY ->
+                    WebChromeClientBoundaryInterface.SCREEN_ORIENTATION_LOCK_LANDSCAPE_PRIMARY;
+            case ScreenOrientationLockType.LANDSCAPE_SECONDARY ->
+                    WebChromeClientBoundaryInterface.SCREEN_ORIENTATION_LOCK_LANDSCAPE_SECONDARY;
+            case ScreenOrientationLockType.PORTRAIT ->
+                    WebChromeClientBoundaryInterface.SCREEN_ORIENTATION_LOCK_PORTRAIT;
+            case ScreenOrientationLockType.LANDSCAPE ->
+                    WebChromeClientBoundaryInterface.SCREEN_ORIENTATION_LOCK_LANDSCAPE;
+            case ScreenOrientationLockType.ANY ->
+                    WebChromeClientBoundaryInterface.SCREEN_ORIENTATION_LOCK_ANY;
+            default -> null;
+        };
     }
 
     /**

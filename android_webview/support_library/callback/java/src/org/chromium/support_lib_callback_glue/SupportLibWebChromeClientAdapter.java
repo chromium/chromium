@@ -107,4 +107,26 @@ public class SupportLibWebChromeClientAdapter {
 
         mWebChromeClient.onViewportFitChanged(webView, viewportFit);
     }
+
+    public boolean isScreenOrientationLockSupported() {
+        return isFeatureAvailable(Features.SCREEN_ORIENTATION_LOCK);
+    }
+
+    public boolean onRequestScreenOrientationLock(
+            WebView webView,
+            @WebChromeClientBoundaryInterface.ScreenOrientationLock int requestedOrientation) {
+        if (mWebChromeClient == null || !isScreenOrientationLockSupported()) {
+            return false;
+        }
+
+        return mWebChromeClient.onRequestScreenOrientationLock(webView, requestedOrientation);
+    }
+
+    public void onRequestScreenOrientationUnlock(WebView webView) {
+        if (mWebChromeClient == null || !isScreenOrientationLockSupported()) {
+            return;
+        }
+
+        mWebChromeClient.onRequestScreenOrientationUnlock(webView);
+    }
 }

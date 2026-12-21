@@ -62,7 +62,9 @@ public class AwHistogramRecorder {
         WebViewCallbackType.ON_RENDER_PROCESS_GONE,
         WebViewCallbackType.ON_SCALE_CHANGED,
         WebViewCallbackType.ON_RECEIVED_THEME_COLOR,
-        WebViewCallbackType.ON_VIEWPORT_FIT_CHANGED
+        WebViewCallbackType.ON_VIEWPORT_FIT_CHANGED,
+        WebViewCallbackType.ON_REQUEST_SCREEN_ORIENTATION_LOCK,
+        WebViewCallbackType.ON_REQUEST_SCREEN_ORIENTATION_UNLOCK
     })
     public @interface WebViewCallbackType {
         // These values are used for UMA. Don't reuse or reorder values.
@@ -109,7 +111,9 @@ public class AwHistogramRecorder {
         int ON_SCALE_CHANGED = 39;
         int ON_RECEIVED_THEME_COLOR = 40;
         int ON_VIEWPORT_FIT_CHANGED = 41;
-        int NUM_ENTRIES = 42;
+        int ON_REQUEST_SCREEN_ORIENTATION_LOCK = 42;
+        int ON_REQUEST_SCREEN_ORIENTATION_UNLOCK = 43;
+        int NUM_ENTRIES = 44;
     }
 
     public static void recordCallbackInvocation(@WebViewCallbackType int result) {

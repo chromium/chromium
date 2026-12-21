@@ -3581,6 +3581,8 @@ chromium-metrics-reviews@google.com.
   <int value="39" label="WebViewClient.onScaleChanged"/>
   <int value="40" label="WebChromeClient.onReceivedThemeColor"/>
   <int value="41" label="WebChromeClient.onViewportFitChanged"/>
+  <int value="42" label="WebChromeClient.onRequestScreenOrientationLock"/>
+  <int value="43" label="WebChromeClient.onRequestScreenOrientationUnlock"/>
 </enum>
 
 <!-- LINT.IfChange(WebViewChromiumStartupMode) -->
