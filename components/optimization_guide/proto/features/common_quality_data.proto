@@ -834,7 +834,7 @@ message IframeData {
 
 // The data for a frame in the web page. This is the common data structure for
 // both the root frame and embedded iframes.
-// Next ID: 13
+// Next ID: 14
 message FrameData {
   // The security origin of the frame.
   SecurityOrigin security_origin = 1 [features = { field_presence: EXPLICIT }];
@@ -872,6 +872,11 @@ message FrameData {
   // Positive used line height in CSS px. Needed for scaling-proof
   // geometry rules (e.g. menu popup heuristics expecting a minimum size).
   uint32 default_line_height_px = 12 [features = { field_presence: EXPLICIT }];
+
+  // Default text color for the frame in RGBA format (matching
+  // `TextStyle.color`), read from the frame's `<body>` (or root element)
+  // computed style. Text nodes with this color may omit `TextStyle.color`.
+  uint32 default_text_color = 13 [features = { field_presence: EXPLICIT }];
 
   reserved 7, 10;
 }
