@@ -852,6 +852,7 @@ static_idl_files_in_core = [
   "//third_party/blink/renderer/core/script_tools/model_context_tool.idl",
   "//third_party/blink/renderer/core/script_tools/model_context_tool_invocation.idl",
   "//third_party/blink/renderer/core/script_tools/tool.idl",
+  "//third_party/blink/renderer/core/script_tools/tool_execution_error.idl",
   "//third_party/blink/renderer/core/script_tools/tool_manager.idl",
   "//third_party/blink/renderer/core/script_tools/tool_manager_tool.idl",
   "//third_party/blink/renderer/core/script_tools/tool_source.idl",

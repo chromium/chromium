@@ -616,6 +616,7 @@ Called by update_bad_message_reasons.py.-->
   <int value="421" label="RFH_DIGITAL_IDENTITY_REQUEST_PDF_PROCESS_BLOCKED"/>
   <int value="422" label="RFHI_WEBMCP_OBSERVE_WITHOUT_MODEL_CONTEXT"/>
   <int value="423" label="RFHI_WEBMCP_OBSERVED_FRAME_TOKEN_IN_OTHER_GROUP"/>
+  <int value="424" label="RFHI_WEBMCP_INVALID_TOOL_REJECTION"/>
 </enum>
 
 <enum name="BadMessageReasonExtensions">

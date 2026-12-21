@@ -131,6 +131,9 @@ enum class DOMExceptionCode : ExceptionCode {
   // WebSocketStream - https://websocket.spec.whatwg.org/
   kWebSocketError,
 
+  // WebMCP - https://webmachinelearning.github.io/webmcp/
+  kToolExecutionError,
+
   kNumOfCodes,
 };
 

@@ -10161,6 +10161,10 @@ interface ToolCancelEvent : Event
     attribute @@toStringTag
     getter toolName
     method constructor
+interface ToolExecutionError : DOMException
+    attribute @@toStringTag
+    getter cause
+    method constructor
 interface ToolManager : EventTarget
     attribute @@toStringTag
     getter ontoolactivated

@@ -1,0 +1,32 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+// https://webmachinelearning.github.io/webmcp/#tool-execution-error-interface
+//
+// The exception that `Tool#execute()` rejects with when the tool's `execute()`
+// callback rejected (or threw). `message` is derived from the tool's rejection
+// reason, and `cause` is a structured clone of that reason, created in the
+// caller's realm. `cause` is `undefined` when the reason could not be
+// structured-cloned.
+//
+// `cause` is named after the `cause` property of ECMAScript errors (ES2022's
+// `new Error(message, {cause})`), which has the same meaning: the underlying
+// value that an error wraps, of any type, and carried through structured
+// cloning. A `ToolExecutionError` is exactly such a wrapper around the tool's
+// own rejection, so reusing the name lets callers walk `e.cause` the way they
+// already do for native errors. The alternative, `reason`, is used on the
+// platform for a *settlement* value (`AbortSignal.reason`,
+// `PromiseRejectionEvent.reason`), not for the wrapped error of another error.
+//
+// This is only ever created by the user agent; it has no constructor, so a tool
+// cannot forge one that wraps, e.g., a `NotFoundError` to pose as a
+// platform-generated failure.
+[
+    Exposed=Window,
+    SecureContext,
+    Serializable,
+    RuntimeEnabled=WebMCPv2
+] interface ToolExecutionError : DOMException {
+  [CallWith=ScriptState] readonly attribute any cause;
+};

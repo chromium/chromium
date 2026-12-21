@@ -181,6 +181,10 @@ const struct DOMExceptionEntry {
     {DOMExceptionCode::kWebSocketError, "WebSocketError",
      "The WebSocket connection was closed."},
 
+    // WebMCP https://webmachinelearning.github.io/webmcp/
+    {DOMExceptionCode::kToolExecutionError, "ToolExecutionError",
+     "The tool rejected the call."},
+
     // Extra comment to keep the end of the initializer list on its own line.
 };
 

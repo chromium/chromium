@@ -171,7 +171,8 @@ class MockModelContextHost : public mojom::blink::ModelContextHost {
       const ::blink::String& input_arguments,
       ExecuteRemoteScriptToolCallback callback) override {
     std::move(callback).Run(
-        String(), mojom::blink::ExecuteRemoteScriptToolError::kNotFoundError);
+        String(), mojom::blink::ExecuteRemoteScriptToolError::kNotFoundError,
+        nullptr);
   }
   void CancelRemoteScriptTool(
       const ToolInvocationToken& invocation_id) override {}

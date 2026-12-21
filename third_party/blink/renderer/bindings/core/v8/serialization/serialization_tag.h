@@ -148,6 +148,7 @@ enum SerializationTag : uint8_t {
                                  // source:uint32,
                                  // has_stream_error_code:uint32,
                                  // stream_error_code:uint32
+  kToolExecutionErrorTag = 'X',  // message:String,stack:String,cause:value
   kTrailerOffsetTag =
       0xFE,  // offset:uint64_t (fixed width, network order) from buffer start
              // size:uint32_t (fixed width, network order)

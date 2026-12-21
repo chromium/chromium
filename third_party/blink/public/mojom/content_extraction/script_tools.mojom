@@ -108,6 +108,9 @@ enum ExecuteRemoteScriptToolError {
   kDataError,
   kOperationError,
   kAbortError,
+  // The tool's `execute()` callback rejected. Accompanied by a
+  // `ScriptToolRejection` (see `model_context.mojom`).
+  kToolExecutionError,
 };
 
 // The `ModelContextHost` and `ModelContext` interfaces that exchange these

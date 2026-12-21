@@ -17,6 +17,7 @@
 #include "third_party/blink/public/web/web_script_tool_types.h"
 #include "third_party/blink/renderer/bindings/core/v8/capture_source_location.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
+#include "third_party/blink/renderer/bindings/core/v8/serialization/serialized_script_value.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_model_context_get_tool_options.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_model_context_tool.h"
@@ -25,6 +26,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_tool_annotations.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_tool_execute_callback.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_tool_execute_callback_options.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_tool_execution_error.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_tool_manager_tool.h"
 #include "third_party/blink/renderer/core/dom/abort_controller.h"
 #include "third_party/blink/renderer/core/dom/abort_signal.h"
@@ -43,6 +45,7 @@
 #include "third_party/blink/renderer/core/html/html_script_element.h"
 #include "third_party/blink/renderer/core/html/parser/html_parser_idioms.h"
 #include "third_party/blink/renderer/core/inspector/console_message.h"
+#include "third_party/blink/renderer/core/messaging/blink_cloneable_message.h"
 #include "third_party/blink/renderer/core/probe/core_probes.h"
 #include "third_party/blink/renderer/core/script_tools/dom_model_context.h"
 #include "third_party/blink/renderer/core/script_tools/dom_tool_manager.h"
@@ -51,6 +54,7 @@
 #include "third_party/blink/renderer/core/script_tools/model_context_tool_invocation.h"
 #include "third_party/blink/renderer/core/script_tools/script_tool_context.h"
 #include "third_party/blink/renderer/core/script_tools/tool.h"
+#include "third_party/blink/renderer/core/script_tools/tool_execution_error.h"
 #include "third_party/blink/renderer/core/script_tools/tool_source_manager.h"
 #include "third_party/blink/renderer/core/script_tools/utils.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
@@ -69,6 +73,7 @@
 #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
+#include "v8/include/v8-container.h"
 
 namespace blink {
 
@@ -233,6 +238,193 @@ String ContinuationTokenKey(const ContinuationToken& token) {
   return String::FromUtf8(token.value().AsLowercaseString());
 }
 
+// Returns the `message` of the `ToolExecutionError` that `Tool::execute()`
+// rejects with when a tool's `execute()` callback rejects with `reason`:
+// `reason`'s `message` property if `reason` is an object and that property is
+// not `undefined`, otherwise the string conversion of `reason` itself. This
+// runs script (getters, `toString()`) in the tool's own realm, which is also
+// where `reason` was created. Returns the empty string if that script throws.
+String ToolRejectionMessage(ScriptState* script_state,
+                            v8::Local<v8::Value> reason) {
+  v8::Isolate* isolate = script_state->GetIsolate();
+  v8::Local<v8::Context> context = script_state->GetContext();
+  v8::TryCatch try_catch(isolate);
+  v8::Local<v8::Value> value = reason;
+  if (reason->IsObject()) {
+    v8::Local<v8::Value> message;
+    if (!reason.As<v8::Object>()
+             ->Get(context, V8AtomicString(isolate, "message"))
+             .ToLocal(&message)) {
+      return g_empty_string;
+    }
+    if (!message->IsUndefined()) {
+      value = message;
+    }
+  }
+  v8::Local<v8::String> string;
+  if (!value->ToString(context).ToLocal(&string)) {
+    return g_empty_string;
+  }
+  return ToCoreString(isolate, string);
+}
+
+// Sets the `stack` of every Error in `value` to `undefined`, so that
+// serializing `value` omits them. `value` must have just been deserialized, so
+// that it only has data properties (no getters, setters, or Proxies), and
+// visiting it runs no script. Returns false if that fails.
+bool ClearErrorStacks(ScriptState* script_state, v8::Local<v8::Value> value) {
+  v8::Isolate* isolate = script_state->GetIsolate();
+  v8::Local<v8::Context> context = script_state->GetContext();
+  v8::Local<v8::String> stack_key = V8AtomicString(isolate, "stack");
+  v8::Local<v8::String> cause_key = V8AtomicString(isolate, "cause");
+  // Marks the objects visited so far, since an object can be reachable more
+  // than once, even from itself.
+  v8::Local<v8::Private> visited = v8::Private::New(isolate);
+  v8::LocalVector<v8::Value> pending(isolate, {value});
+  while (!pending.empty()) {
+    v8::Local<v8::Value> current = pending.back();
+    pending.pop_back();
+    if (!current->IsObject()) {
+      continue;
+    }
+    v8::Local<v8::Object> object = current.As<v8::Object>();
+    bool was_visited;
+    if (!object->HasPrivate(context, visited).To(&was_visited)) {
+      return false;
+    }
+    if (was_visited) {
+      continue;
+    }
+    if (object->SetPrivate(context, visited, v8::True(isolate)).IsNothing()) {
+      return false;
+    }
+
+    if (object->IsNativeError()) {
+      // This calls the Error's own `stack` setter, which V8 implements.
+      if (object->Set(context, stack_key, v8::Undefined(isolate)).IsNothing()) {
+        return false;
+      }
+      // Besides `message` and `stack`, a deserialized Error can only have a
+      // (non-enumerable) `cause`.
+      bool has_cause;
+      if (!object->HasOwnProperty(context, cause_key).To(&has_cause)) {
+        return false;
+      }
+      if (has_cause) {
+        v8::Local<v8::Value> cause;
+        if (!object->Get(context, cause_key).ToLocal(&cause)) {
+          return false;
+        }
+        pending.push_back(cause);
+      }
+      continue;
+    }
+
+    if (object->IsMap() || object->IsSet()) {
+      // For a Map, this interleaves its keys and values.
+      v8::Local<v8::Array> entries = object->IsMap()
+                                         ? object.As<v8::Map>()->AsArray()
+                                         : object.As<v8::Set>()->AsArray();
+      for (uint32_t i = 0; i < entries->Length(); ++i) {
+        v8::Local<v8::Value> entry;
+        if (!entries->Get(context, i).ToLocal(&entry)) {
+          return false;
+        }
+        pending.push_back(entry);
+      }
+      continue;
+    }
+
+    if (object->IsApiWrapper()) {
+      // Of the platform objects that can be serialized, only a
+      // `ToolExecutionError` holds a JavaScript value.
+      if (ToolExecutionError* tool_execution_error =
+              V8ToolExecutionError::ToWrappable(isolate, object)) {
+        pending.push_back(tool_execution_error->cause(script_state).V8Value());
+      }
+      continue;
+    }
+
+    // These hold no other values, but can have many indexed properties.
+    if (object->IsArrayBuffer() || object->IsArrayBufferView() ||
+        object->IsSharedArrayBuffer() || object->IsStringObject()) {
+      continue;
+    }
+
+    // Arrays and plain objects.
+    v8::Local<v8::Array> keys;
+    if (!object
+             ->GetOwnPropertyNames(
+                 context, static_cast<v8::PropertyFilter>(v8::ONLY_ENUMERABLE |
+                                                          v8::SKIP_SYMBOLS))
+             .ToLocal(&keys)) {
+      return false;
+    }
+    for (uint32_t i = 0; i < keys->Length(); ++i) {
+      v8::Local<v8::Value> key;
+      v8::Local<v8::Value> property;
+      if (!keys->Get(context, i).ToLocal(&key) ||
+          !object->Get(context, key).ToLocal(&property)) {
+        return false;
+      }
+      pending.push_back(property);
+    }
+  }
+  return true;
+}
+
+// Structured-serializes `reason`, a tool's rejection reason, without the
+// `stack` of any Error in it, so that it can be cloned into the
+// `Tool::execute()` caller's realm as `ToolExecutionError.cause`. Returns null
+// if `reason` is not serializable.
+//
+// Like `ToolRejectionMessage()`, serializing `reason` runs script (e.g.,
+// getters on it), but only in the tool's own realm. The caller's realm only
+// deserializes the result, which runs no script.
+//
+// Stacks are omitted because they can reveal the tool owner's script URLs to a
+// cross-origin caller. V8 always serializes them, so this serializes `reason`,
+// deserializes that into a clone that no script sees, clears the stacks of the
+// Errors in the clone, and serializes the clone instead.
+//
+// TODO(crbug.com/509555636): Omitting stacks is pending privacy review of
+// https://github.com/webmachinelearning/webmcp/pull/423. If it sticks, replace
+// this round trip with a V8 serializer option to omit them.
+scoped_refptr<SerializedScriptValue> SerializeToolRejectionReason(
+    ScriptState* script_state,
+    v8::Local<v8::Value> reason) {
+  v8::Isolate* isolate = script_state->GetIsolate();
+  v8::TryCatch try_catch(isolate);
+  scoped_refptr<SerializedScriptValue> serialized =
+      SerializedScriptValue::Serialize(
+          isolate, reason, SerializedScriptValue::SerializeOptions(),
+          PassThroughException(isolate));
+  if (try_catch.HasCaught()) {
+    return nullptr;
+  }
+  // Only objects can hold Errors.
+  if (!reason->IsObject()) {
+    return serialized;
+  }
+  // Script in `reason` can have detached this document, whose reply the
+  // browser then ignores, so don't bother deserializing.
+  if (!script_state->ContextIsValid()) {
+    return nullptr;
+  }
+  // `Deserialize()` returns null if it fails.
+  v8::Local<v8::Value> clone = serialized->Deserialize(isolate);
+  if (clone->IsNull() || !ClearErrorStacks(script_state, clone)) {
+    return nullptr;
+  }
+  serialized = SerializedScriptValue::Serialize(
+      isolate, clone, SerializedScriptValue::SerializeOptions(),
+      PassThroughException(isolate));
+  if (try_catch.HasCaught()) {
+    return nullptr;
+  }
+  return serialized;
+}
+
 }  // namespace
 
 class ModelContext::ToolUnregisterAbortAlgorithm final
@@ -297,8 +489,10 @@ class ModelContext::ToolFunctionFinishedCallback
           if (!v8::JSON::Stringify(context, value.V8Value())
                    .ToLocal(&v8_result)) {
             CHECK(try_catch.HasCaught());
-            HandleFailure(script_state, ScriptValue(script_state->GetIsolate(),
-                                                    try_catch.Exception()));
+            HandleFailure(
+                script_state,
+                ScriptValue(script_state->GetIsolate(), try_catch.Exception()),
+                /*is_tool_rejection=*/false);
             return;
           }
         } else {
@@ -306,8 +500,10 @@ class ModelContext::ToolFunctionFinishedCallback
           // string conversion throws.
           if (!value.V8Value()->ToString(context).ToLocal(&v8_result)) {
             CHECK(try_catch.HasCaught());
-            HandleFailure(script_state, ScriptValue(script_state->GetIsolate(),
-                                                    try_catch.Exception()));
+            HandleFailure(
+                script_state,
+                ScriptValue(script_state->GetIsolate(), try_catch.Exception()),
+                /*is_tool_rejection=*/false);
             return;
           }
         }
@@ -320,7 +516,7 @@ class ModelContext::ToolFunctionFinishedCallback
       }
       model_context_->OnToolExecuted(invocation_id_, result);
     } else {
-      HandleFailure(script_state, value);
+      HandleFailure(script_state, value, /*is_tool_rejection=*/true);
     }
   }
 
@@ -330,7 +526,12 @@ class ModelContext::ToolFunctionFinishedCallback
   }
 
  private:
-  void HandleFailure(ScriptState* script_state, ScriptValue value) {
+  // `is_tool_rejection` is true when `value` is the reason the tool's
+  // `execute()` callback rejected with, as opposed to an exception thrown while
+  // converting its fulfillment value to a result string.
+  void HandleFailure(ScriptState* script_state,
+                     ScriptValue value,
+                     bool is_tool_rejection) {
     v8::Isolate* isolate = script_state->GetIsolate();
     v8::Local<v8::Message> message =
         v8::Exception::CreateMessage(isolate, value.V8Value());
@@ -347,8 +548,29 @@ class ModelContext::ToolFunctionFinishedCallback
             mojom::blink::ConsoleMessageLevel::kError,
             "WebMCP tool execution failed: " + message_text, location));
 
+    // Forward the tool's rejection reason to the caller as a
+    // `ToolExecutionError`. Platform failures, like an unserializable result,
+    // keep rejecting the caller with an `OperationError`.
+    std::optional<ToolRejection> rejection;
+    ExecutionContext* context = model_context_->GetExecutionContext();
+    if (is_tool_rejection && RuntimeEnabledFeatures::WebMCPv2Enabled(context)) {
+      // Both steps run script, so compute them in spec order. That script can
+      // detach this document, which is fine: nothing below needs its frame,
+      // and the browser settles the call with an "AbortError" when the
+      // document goes away, so it ignores the reply below.
+      String rejection_message =
+          ToolRejectionMessage(script_state, value.V8Value());
+      scoped_refptr<SerializedScriptValue> rejection_reason =
+          SerializeToolRejectionReason(script_state, value.V8Value());
+      rejection.emplace(std::move(rejection_message),
+                        std::move(rejection_reason),
+                        context->GetSecurityOrigin()->IsolatedCopy(),
+                        context->GetAgentClusterID());
+    }
+
     model_context_->OnToolExecuted(
-        invocation_id_, base::unexpected(std::make_pair(value, script_state)));
+        invocation_id_, base::unexpected(std::make_pair(value, script_state)),
+        std::move(rejection));
   }
 
   Member<ModelContext> model_context_;
@@ -1203,7 +1425,8 @@ bool ModelContext::RegisterDeclarativeTool(
 
 void ModelContext::OnToolExecuted(
     const ToolInvocationToken& invocation_id,
-    base::expected<String, std::pair<ScriptValue, ScriptState*>> result) {
+    base::expected<String, std::pair<ScriptValue, ScriptState*>> result,
+    std::optional<ToolRejection> rejection) {
   PendingExecution* pending_execution = pending_executions_.Take(invocation_id);
   if (!pending_execution) {
     return;
@@ -1214,12 +1437,14 @@ void ModelContext::OnToolExecuted(
   // report the handoff to DevTools instead of this step's own result, which is
   // not the final result of the tool call.
   if (result.has_value()) {
+    CHECK(!rejection);
     if (pending_execution->is_natural_language_tool) {
       probe::WebMCPToolResponded(document_, result.value(), invocation_id);
     }
     std::move(pending_execution->callback).Run(result.value());
   } else {
     ScriptToolError error(ScriptToolErrorCode::kToolInvocationFailed);
+    error.rejection = std::move(rejection);
     if (pending_execution->is_natural_language_tool) {
       probe::WebMCPToolFailed(document_, error, invocation_id, result.error());
     }
@@ -1298,10 +1523,33 @@ void ModelContext::ExecuteScriptTool(const ToolInvocationToken& invocation_id,
           [](ExecuteScriptToolCallback callback,
              base::expected<String, ScriptToolError> result) {
             if (result.has_value()) {
-              std::move(callback).Run(result.value(), std::nullopt);
-            } else {
-              std::move(callback).Run(String(), result.error().code);
+              std::move(callback).Run(result.value(), std::nullopt, nullptr);
+              return;
             }
+            mojom::blink::ScriptToolRejectionPtr rejection;
+            if (result.error().rejection) {
+              const ToolRejection& tool_rejection = *result.error().rejection;
+              rejection = mojom::blink::ScriptToolRejection::New();
+              rejection->message = tool_rejection.message;
+              if (tool_rejection.reason) {
+                // Mirrors `BroadcastChannel::PostMessageInternal()`.
+                BlinkCloneableMessage reason;
+                reason.message = tool_rejection.reason;
+                reason.sender_origin = tool_rejection.sender_origin;
+                reason.sender_agent_cluster_id =
+                    tool_rejection.sender_agent_cluster_id;
+                // True if `reason` holds values that can't leave this agent
+                // cluster, like a SharedArrayBuffer. The caller's document
+                // then only deserializes it if it's in the same agent
+                // cluster, which a cross-origin caller might not be; see
+                // `OnExecuteScriptToolCompleted()`.
+                reason.locked_to_sender_agent_cluster =
+                    reason.message->IsLockedToAgentCluster();
+                rejection->reason = std::move(reason);
+              }
+            }
+            std::move(callback).Run(String(), result.error().code,
+                                    std::move(rejection));
           },
           std::move(callback)));
 }
@@ -1363,6 +1611,11 @@ void ModelContext::RunResumedScriptTool(
                       if (result.has_value()) {
                         std::move(callback).Run(result.value(), std::nullopt);
                       } else {
+                        // TODO(crbug.com/509555636): Forward
+                        // `result.error().rejection` too, so that a resumed
+                        // tool's rejection reaches the caller as a
+                        // `ToolExecutionError`. Until then, the browser
+                        // reports it as an "OperationError".
                         std::move(callback).Run(String(), result.error().code);
                       }
                     },
@@ -1600,7 +1853,8 @@ void ModelContext::OnExecuteScriptToolCompleted(
     ScriptPromiseResolver<IDLNullable<IDLString>>* resolver,
     std::unique_ptr<ScopedAbortState> abort_state,
     const String& result,
-    std::optional<mojom::blink::ExecuteRemoteScriptToolError> error) {
+    std::optional<mojom::blink::ExecuteRemoteScriptToolError> error,
+    mojom::blink::ScriptToolRejectionPtr rejection) {
   // For the execution result to have been received from the browser process
   // over mojo, the frame/Document that sent the execution must not be detached,
   // and the same goes for the `resolver` that is tied to those objects.
@@ -1633,6 +1887,44 @@ void ModelContext::OnExecuteScriptToolCompleted(
       resolver->RejectWithDOMException(DOMExceptionCode::kAbortError,
                                        kAbortErrorMessage);
       break;
+    case mojom::blink::ExecuteRemoteScriptToolError::kToolExecutionError: {
+      // The browser only reports this error along with a rejection.
+      CHECK(rejection);
+      // The target only sends a rejection when `WebMCPv2` is enabled there.
+      // Renderers normally agree on `WebMCPv2`, but don't rely on that here:
+      // if `ToolExecutionError` isn't exposed to this document, reject with an
+      // "OperationError" as before.
+      if (!RuntimeEnabledFeatures::WebMCPv2Enabled(GetExecutionContext())) {
+        resolver->RejectWithDOMException(DOMExceptionCode::kOperationError,
+                                         kOperationErrorMessage);
+        break;
+      }
+      ScriptState* script_state = resolver->GetScriptState();
+      ScriptState::Scope scope(script_state);
+      v8::Isolate* isolate = script_state->GetIsolate();
+      // Clone the tool's rejection reason into this realm, per
+      // https://webmachinelearning.github.io/webmcp/#dom-modelcontext-executetool.
+      // `cause` stays empty, and thus `undefined`, if the target could not
+      // serialize the reason, or if it can't be deserialized here: it is
+      // locked to the target's agent cluster (e.g., contains a
+      // SharedArrayBuffer) and this is a different one, or it contains a
+      // platform object whose interface isn't exposed here. This mirrors
+      // `BroadcastChannel::OnMessage()`.
+      ScriptValue cause;
+      if (rejection->reason) {
+        const BlinkCloneableMessage& reason = *rejection->reason;
+        ExecutionContext* context = GetExecutionContext();
+        if ((!reason.locked_to_sender_agent_cluster ||
+             context->IsSameAgentCluster(reason.sender_agent_cluster_id)) &&
+            reason.message->CanDeserializeIn(context)) {
+          // Deserializing runs no script, so this document is still active.
+          cause = ScriptValue(isolate, reason.message->Deserialize(isolate));
+        }
+      }
+      resolver->Reject(ToolExecutionError::Create(isolate, rejection->message,
+                                                  std::move(cause)));
+      break;
+    }
   }
 }
 

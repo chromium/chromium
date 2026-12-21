@@ -85,13 +85,14 @@ class CONTENT_EXPORT ScriptToolPageUserData
   // `blink.mojom.ModelContext` (i.e., `blink::ModelContext`), the callback
   // signifying tool completion in the renderer calls this method. This method
   // in turn takes `result` and `error` (if tool execution failed), and
-  // forwards them back to the invoking renderer process by running the
-  // response callback that was added in `AddPendingScriptToolExecution()`
-  // above.
+  // `rejection` (if `error` is `kToolExecutionError`), and forwards them back
+  // to the invoking renderer process by running the response callback that was
+  // added in `AddPendingScriptToolExecution()` above.
   void CompletePendingScriptToolExecution(
       const blink::ToolInvocationToken& invocation_id,
       const std::optional<std::string>& result,
-      std::optional<blink::mojom::ExecuteRemoteScriptToolError> error);
+      std::optional<blink::mojom::ExecuteRemoteScriptToolError> error,
+      blink::mojom::ScriptToolRejectionPtr rejection);
   // The below "cancellation" methods ensure that a failure to execute a tool to
   // completion is propagated back to the calling renderer under certain
   // circumstances.

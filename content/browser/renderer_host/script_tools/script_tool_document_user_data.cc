@@ -19,6 +19,7 @@
 #include "content/browser/renderer_host/script_tools/script_tool_page_user_data.h"
 #include "content/browser/renderer_host/script_tools/tool_observation_manager.h"
 #include "content/browser/renderer_host/script_tools/utils.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "services/network/public/cpp/is_potentially_trustworthy.h"
 #include "third_party/blink/public/common/features.h"
@@ -310,7 +311,8 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
                                     bad_message::RFHI_WEBMCP_NOT_ENABLED);
     std::move(callback).Run(
         std::nullopt,
-        blink::mojom::ExecuteRemoteScriptToolError::kInvalidStateError);
+        blink::mojom::ExecuteRemoteScriptToolError::kInvalidStateError,
+        nullptr);
     return;
   }
 
@@ -325,7 +327,8 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
         bad_message::RFHI_WEBMCP_INVALID_INVOCATION_ID);
     std::move(callback).Run(
         std::nullopt,
-        blink::mojom::ExecuteRemoteScriptToolError::kInvalidStateError);
+        blink::mojom::ExecuteRemoteScriptToolError::kInvalidStateError,
+        nullptr);
     return;
   }
 
@@ -348,7 +351,8 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
         bad_message::RFHI_WEBMCP_INVALID_TOOL_CONTINUATION);
     std::move(callback).Run(
         std::nullopt,
-        blink::mojom::ExecuteRemoteScriptToolError::kInvalidStateError);
+        blink::mojom::ExecuteRemoteScriptToolError::kInvalidStateError,
+        nullptr);
     return;
   }
 
@@ -375,7 +379,8 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
   if (!target_rfh || main_frame != target_rfh->GetMainFrame()) {
     std::move(callback).Run(
         std::nullopt,
-        blink::mojom::ExecuteRemoteScriptToolError::kInvalidStateError);
+        blink::mojom::ExecuteRemoteScriptToolError::kInvalidStateError,
+        nullptr);
     return;
   }
 
@@ -387,7 +392,7 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
           expected_target_origin)) {
     std::move(callback).Run(
         std::nullopt,
-        blink::mojom::ExecuteRemoteScriptToolError::kNotFoundError);
+        blink::mojom::ExecuteRemoteScriptToolError::kNotFoundError, nullptr);
     return;
   }
 
@@ -404,7 +409,7 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
   if (!target_data) {
     std::move(callback).Run(
         std::nullopt,
-        blink::mojom::ExecuteRemoteScriptToolError::kNotFoundError);
+        blink::mojom::ExecuteRemoteScriptToolError::kNotFoundError, nullptr);
     return;
   }
 
@@ -420,7 +425,7 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
   if (it == tools.end()) {
     std::move(callback).Run(
         std::nullopt,
-        blink::mojom::ExecuteRemoteScriptToolError::kNotFoundError);
+        blink::mojom::ExecuteRemoteScriptToolError::kNotFoundError, nullptr);
     return;
   }
 
@@ -429,7 +434,8 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
   if (!it->tool->natural_language_properties) {
     std::move(callback).Run(
         std::nullopt,
-        blink::mojom::ExecuteRemoteScriptToolError::kInvalidStateError);
+        blink::mojom::ExecuteRemoteScriptToolError::kInvalidStateError,
+        nullptr);
     return;
   }
 
@@ -442,7 +448,7 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
           /*accessing_origin=*/render_frame_host().GetLastCommittedOrigin())) {
     std::move(callback).Run(
         std::nullopt,
-        blink::mojom::ExecuteRemoteScriptToolError::kNotFoundError);
+        blink::mojom::ExecuteRemoteScriptToolError::kNotFoundError, nullptr);
     return;
   }
 
@@ -464,19 +470,45 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
       invocation_id, tool_id, input_arguments,
       base::BindOnce(
           [](base::WeakPtr<ScriptToolPageUserData> page_data,
+             WeakDocumentPtr target_document,
              blink::ToolInvocationToken invocation_id,
              const std::optional<std::string>& result,
-             std::optional<blink::mojom::ScriptToolErrorCode> error_code) {
-            if (page_data) {
-              auto error =
-                  error_code ? std::optional(
-                                   ToExecuteRemoteScriptToolError(*error_code))
-                             : std::nullopt;
-              page_data->CompletePendingScriptToolExecution(invocation_id,
-                                                            result, error);
+             std::optional<blink::mojom::ScriptToolErrorCode> error_code,
+             blink::mojom::ScriptToolRejectionPtr rejection) {
+            // The target renderer only sends a rejection when the tool's
+            // `execute()` callback rejected, which it reports as
+            // `kToolInvocationFailed`, so anything else is a bad message.
+            if (rejection &&
+                (result || error_code != blink::mojom::ScriptToolErrorCode::
+                                             kToolInvocationFailed)) {
+              if (RenderFrameHost* target_rfh =
+                      target_document.AsRenderFrameHostIfValid()) {
+                // TODO(crbug.com/573662751): Migrate to
+                // mojo::ReportBadMessage.
+                bad_message::ReceivedBadMessage(
+                    target_rfh->GetProcess(),
+                    bad_message::RFHI_WEBMCP_INVALID_TOOL_REJECTION);
+              }
+              // Terminating the target's renderer destroys its document,
+              // which settles this call with an "AbortError" (see
+              // `CancelPendingScriptToolExecutionsForDocument()`).
+              return;
             }
+            if (!page_data) {
+              return;
+            }
+            std::optional<blink::mojom::ExecuteRemoteScriptToolError> error;
+            if (rejection) {
+              error = blink::mojom::ExecuteRemoteScriptToolError::
+                  kToolExecutionError;
+            } else if (error_code) {
+              error = ToExecuteRemoteScriptToolError(*error_code);
+            }
+            page_data->CompletePendingScriptToolExecution(
+                invocation_id, result, error, std::move(rejection));
           },
-          page_data->GetWeakPtr(), invocation_id));
+          page_data->GetWeakPtr(), target_rfh->GetWeakDocumentPtr(),
+          invocation_id));
 }
 
 void ScriptToolDocumentUserData::CancelRemoteScriptTool(

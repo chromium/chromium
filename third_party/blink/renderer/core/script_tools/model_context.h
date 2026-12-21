@@ -312,7 +312,8 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
       ScriptPromiseResolver<IDLNullable<IDLString>>* resolver,
       std::unique_ptr<ScopedAbortState> abort_state,
       const String& result,
-      std::optional<mojom::blink::ExecuteRemoteScriptToolError> error);
+      std::optional<mojom::blink::ExecuteRemoteScriptToolError> error,
+      mojom::blink::ScriptToolRejectionPtr rejection);
 
   // Executes any registered tool, with or without natural language properties.
   // `is_natural_language_tool` must match the tool if it's still registered.
@@ -344,9 +345,12 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
                     ScriptToolError&& error,
                     bool is_natural_language_tool);
 
+  // `rejection` is set only when `result` is an error because the tool's
+  // `execute()` callback rejected; see `ScriptToolError::rejection`.
   void OnToolExecuted(
       const ToolInvocationToken& invocation_id,
-      base::expected<String, std::pair<ScriptValue, ScriptState*>> result);
+      base::expected<String, std::pair<ScriptValue, ScriptState*>> result,
+      std::optional<ToolRejection> rejection = std::nullopt);
 
   void OnRequestContinuationTokenCompleted(
       ScriptPromiseResolver<IDLString>* resolver,

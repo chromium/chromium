@@ -43,6 +43,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_quota_exceeded_error.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_readable_stream.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_tool_execution_error.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_transform_stream.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_writable_stream.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
@@ -67,6 +68,7 @@
 #include "third_party/blink/renderer/core/messaging/message_port.h"
 #include "third_party/blink/renderer/core/mojo/mojo_handle.h"
 #include "third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.h"
+#include "third_party/blink/renderer/core/script_tools/tool_execution_error.h"
 #include "third_party/blink/renderer/core/streams/readable_stream.h"
 #include "third_party/blink/renderer/core/streams/readable_stream_transferring_optimizer.h"
 #include "third_party/blink/renderer/core/streams/transform_stream.h"
@@ -906,6 +908,30 @@ ScriptWrappable* V8ScriptValueDeserializer::ReadDOMObject(
           message, has_quota ? std::make_optional(quota) : std::nullopt,
           has_requested ? std::make_optional(requested) : std::nullopt);
     }
+    case kToolExecutionErrorTag: {
+      // See the serialization side for |stack_unused|.
+      String message, stack_unused;
+      if (!ReadUTF8String(&message) || !ReadUTF8String(&stack_unused)) {
+        return nullptr;
+      }
+      // The serialization side serialized `cause` as part of the same
+      // serialization (https://html.spec.whatwg.org/C#sub-deserialization).
+      // Unlike the spec's memory map, V8 only lets references resolve to this
+      // object once it's returned, so a `cause` that refers back to this error
+      // (e.g., after `error.cause.self = error`) fails to deserialize.
+      v8::Isolate* isolate = script_state_->GetIsolate();
+      v8::TryCatch try_catch(isolate);
+      v8::Local<v8::Value> cause;
+      if (!deserializer_.ReadValue(script_state_->GetContext())
+               .ToLocal(&cause)) {
+        if (try_catch.HasCaught()) {
+          exception_state.RethrowV8Exception(try_catch);
+        }
+        return nullptr;
+      }
+      return ToolExecutionError::CreateForDeserialization(
+          message, ScriptValue(isolate, cause));
+    }
     case kFencedFrameConfigTag: {
       String url_string, urn_uuid_string;
       uint32_t has_container_size, container_width, container_height,
@@ -1187,6 +1213,8 @@ bool V8ScriptValueDeserializer::ExecutionContextExposesInterface(
       return V8DOMException::IsExposed(execution_context);
     case kQuotaExceededErrorTag:
       return V8QuotaExceededError::IsExposed(execution_context);
+    case kToolExecutionErrorTag:
+      return V8ToolExecutionError::IsExposed(execution_context);
     case kFencedFrameConfigTag:
       return V8FencedFrameConfig::IsExposed(execution_context);
     default:
