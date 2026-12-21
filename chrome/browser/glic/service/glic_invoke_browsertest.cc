@@ -1357,69 +1357,6 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest,
   EXPECT_FALSE(error_future1.IsReady());
 }
 
-// TODO(crbug.com/564285975): Re-enable the test.
-#if BUILDFLAG(IS_CHROMEOS) && !defined(NDEBUG)
-#define MAYBE_InvokeFailsOnTabClosed DISABLED_InvokeFailsOnTabClosed
-#else
-#define MAYBE_InvokeFailsOnTabClosed InvokeFailsOnTabClosed
-#endif
-IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest, MAYBE_InvokeFailsOnTabClosed) {
-  // Add a new tab so we don't close the browser when we close the active tab.
-  CreateAndActivateTab(GURL("about:blank"));
-
-  // Go back to the original tab and open Glic.
-  tabs::TabInterface* tab1 = GetTabListInterface()->GetActiveTab();
-  ActivateTab(tab1);
-
-  ASSERT_OK(OpenGlicForActiveTab());
-
-  base::test::TestFuture<GlicInvokeError> error_future;
-  GlicInvokeOptions options(glic::Target(*tab1),
-                            mojom::InvocationSource::kOsButton);
-  options.on_error = error_future.GetCallback();
-
-  coordinator().Invoke(std::move(options));
-
-  // Destroy the instance while Invoke is in progress by closing the tab it is
-  // bound to.
-  tab1->Close();
-
-  // The error should be kTabClosed.
-  EXPECT_EQ(error_future.Get(), GlicInvokeError::kTabClosed);
-}
-
-// TODO(crbug.com/564531222): Fix flakiness and enable on linux-chromeos-dbg
-// bot.
-#if BUILDFLAG(IS_CHROMEOS) && !defined(NDEBUG)
-#define MAYBE_InvokeFailsOnInstanceDestruction \
-  DISABLED_InvokeFailsOnInstanceDestruction
-#else
-#define MAYBE_InvokeFailsOnInstanceDestruction InvokeFailsOnInstanceDestruction
-#endif
-IN_PROC_BROWSER_TEST_F(GlicInvokeBrowserTest,
-                       MAYBE_InvokeFailsOnInstanceDestruction) {
-  tabs::TabInterface* tab1 = GetTabListInterface()->GetActiveTab();
-
-  ASSERT_OK(OpenGlicForActiveTab());
-
-  base::test::TestFuture<GlicInvokeError> error_future;
-  GlicInvokeOptions options(glic::Target(*tab1),
-                            mojom::InvocationSource::kOsButton);
-  options.on_error = error_future.GetCallback();
-
-  coordinator().Invoke(std::move(options));
-
-  // Destroy the instance while Invoke is in progress.
-  auto* instance = coordinator().GetInstanceForTab(tab1);
-  ASSERT_TRUE(instance);
-  coordinator().RemoveInstance(instance->id(),
-                               InstanceRemovalReason::kArchived);
-
-  // Since Glic was archived without the tab closing, the invocation should
-  // fail with kInstanceDestroyedArchived.
-  EXPECT_EQ(error_future.Get(), GlicInvokeError::kInstanceDestroyedArchived);
-}
-
 class GlicInvokeNonConnectingBrowserTest : public GlicInvokeBrowserTest {
  public:
   GlicInvokeNonConnectingBrowserTest() {
@@ -1527,6 +1464,56 @@ class GlicInvokeNeverReadyClientBrowserTest : public GlicInvokeBrowserTest {
  private:
   base::test::ScopedFeatureList feature_list_;
 };
+
+IN_PROC_BROWSER_TEST_F(GlicInvokeNeverReadyClientBrowserTest,
+                       InvokeFailsOnTabClosed) {
+  // Add a new tab so we don't close the browser when we close the active tab.
+  CreateAndActivateTab(GURL("about:blank"));
+
+  // Go back to the original tab and open Glic.
+  tabs::TabInterface* tab1 = GetTabListInterface()->GetActiveTab();
+  ActivateTab(tab1);
+
+  ASSERT_OK(OpenGlicForActiveTab());
+
+  base::test::TestFuture<GlicInvokeError> error_future;
+  GlicInvokeOptions options(glic::Target(*tab1),
+                            mojom::InvocationSource::kOsButton);
+  options.on_error = error_future.GetCallback();
+
+  coordinator().Invoke(std::move(options));
+
+  // Destroy the instance while `Invoke()` is in progress by closing the tab it
+  // is bound to.
+  tab1->Close();
+
+  // The error should be `kTabClosed`.
+  EXPECT_EQ(error_future.Get(), GlicInvokeError::kTabClosed);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicInvokeNeverReadyClientBrowserTest,
+                       InvokeFailsOnInstanceDestruction) {
+  tabs::TabInterface* tab1 = GetTabListInterface()->GetActiveTab();
+
+  ASSERT_OK(OpenGlicForActiveTab());
+
+  base::test::TestFuture<GlicInvokeError> error_future;
+  GlicInvokeOptions options(glic::Target(*tab1),
+                            mojom::InvocationSource::kOsButton);
+  options.on_error = error_future.GetCallback();
+
+  coordinator().Invoke(std::move(options));
+
+  // Destroy the instance while `Invoke()` is in progress.
+  auto* instance = coordinator().GetInstanceForTab(tab1);
+  ASSERT_TRUE(instance);
+  coordinator().RemoveInstance(instance->id(),
+                               InstanceRemovalReason::kArchived);
+
+  // Since Glic was archived without the tab closing, the invocation should
+  // fail with `kInstanceDestroyedArchived`.
+  EXPECT_EQ(error_future.Get(), GlicInvokeError::kInstanceDestroyedArchived);
+}
 
 IN_PROC_BROWSER_TEST_F(GlicInvokeNeverReadyClientBrowserTest,
                        InvokeTimeoutBehaviors) {
