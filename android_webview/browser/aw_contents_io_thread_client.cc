@@ -350,7 +350,7 @@ class ClientMapEntryUpdater : public content::WebContentsObserver {
  public:
   ClientMapEntryUpdater(JNIEnv* env,
                         WebContents* web_contents,
-                        jni_zero::JavaRef<jobject> jdelegate);
+                        jni_zero::JavaRef<JAwContentsIoThreadClient> jdelegate);
 
   void RenderFrameCreated(RenderFrameHost* render_frame_host) override;
   void RenderFrameDeleted(RenderFrameHost* render_frame_host) override;
@@ -365,7 +365,7 @@ class ClientMapEntryUpdater : public content::WebContentsObserver {
 ClientMapEntryUpdater::ClientMapEntryUpdater(
     JNIEnv* env,
     WebContents* web_contents,
-    jni_zero::JavaRef<jobject> jdelegate)
+    jni_zero::JavaRef<JAwContentsIoThreadClient> jdelegate)
     : content::WebContentsObserver(web_contents), jdelegate_(env, jdelegate) {
   DCHECK(web_contents);
   DCHECK(jdelegate);
@@ -488,7 +488,8 @@ std::unique_ptr<AwContentsIoThreadClient> WrapOptionalWeakRef(
     std::optional<ScopedJavaGlobalWeakRef> opt_delegate_weak_ref) {
   if (opt_delegate_weak_ref) {
     JNIEnv* env = AttachCurrentThread();
-    ScopedJavaLocalRef<jobject> java_delegate = opt_delegate_weak_ref->get(env);
+    ScopedJavaLocalRef<JAwContentsIoThreadClient> java_delegate =
+        opt_delegate_weak_ref->get(env);
     if (java_delegate) {
       return std::make_unique<AwContentsIoThreadClient>(java_delegate);
     }
@@ -540,8 +541,9 @@ void AwContentsIoThreadClient::SubFrameCreated(
 }
 
 // static
-void AwContentsIoThreadClient::Associate(WebContents* web_contents,
-                                         JavaRef<jobject> jclient) {
+void AwContentsIoThreadClient::Associate(
+    WebContents* web_contents,
+    JavaRef<JAwContentsIoThreadClient> jclient) {
   JNIEnv* env = AttachCurrentThread();
   // The ClientMapEntryUpdater lifespan is tied to the WebContents.
   new ClientMapEntryUpdater(env, web_contents, jclient);
@@ -572,7 +574,8 @@ AwContentsIoThreadClient::GetPendingPopupState(WebContents* web_contents) {
   return data->state();
 }
 
-AwContentsIoThreadClient::AwContentsIoThreadClient(JavaRef<jobject> obj)
+AwContentsIoThreadClient::AwContentsIoThreadClient(
+    JavaRef<JAwContentsIoThreadClient> obj)
     : java_object_(obj) {
   DCHECK(java_object_);
 }
@@ -644,7 +647,8 @@ void StartShouldInterceptRequest(
                                                 base::BlockingType::MAY_BLOCK);
 
   JNIEnv* env = AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> obj = ref.get(env);
+  jni_zero::ScopedJavaLocalRef<JShouldInterceptRequestMediator> obj =
+      ref.get(env);
   if (!obj) {
     content::GetIOThreadTaskRunner({})->PostTask(
         FROM_HERE, base::BindOnce(std::move(callback), NoInterceptRequest()));
@@ -761,7 +765,7 @@ void AwContentsIoThreadClient::ShouldInterceptRequestAsync(
     ShouldInterceptRequestResponseCallback callback) {
   DCHECK_CURRENTLY_ON(BrowserThread::IO);
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> mediator =
+  ScopedJavaLocalRef<JShouldInterceptRequestMediator> mediator =
       Java_AwContentsIoThreadClient_getShouldInterceptRequestMediator(
           env, java_object_, request.url);
 

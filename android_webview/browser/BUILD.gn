@@ -37,8 +37,8 @@ source_set("render_process") {
     "aw_render_process_lifecycle.cc",
     "aw_render_process_lifecycle.h",
   ]
+  public_deps = [ "//android_webview:browser_jni_headers" ]
   deps = [
-    "//android_webview:browser_jni_headers",
     "//android_webview/common",
     "//android_webview/common:mojom",
     "//base",

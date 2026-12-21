@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 
+#include "android_webview/browser_jni_headers/AwHttpAuthHandler_shared_jni.h"
 #include "base/memory/weak_ptr.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/login_delegate.h"
@@ -42,7 +43,7 @@ class AwHttpAuthHandler : public content::LoginDelegate {
   void Start();
 
   base::WeakPtr<content::WebContents> web_contents_;
-  jni_zero::ScopedJavaGlobalRef<jobject> http_auth_handler_;
+  jni_zero::ScopedJavaGlobalRef<JAwHttpAuthHandler> http_auth_handler_;
   std::string host_;
   std::string realm_;
   content::LoginDelegate::LoginAuthRequiredCallback callback_;

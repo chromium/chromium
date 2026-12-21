@@ -35,7 +35,7 @@ std::unique_ptr<InputStream> CreateInputStream(JNIEnv* env, const GURL& url) {
   DCHECK(env);
 
   // Open the input stream.
-  ScopedJavaLocalRef<jobject> stream =
+  ScopedJavaLocalRef<JInputStream> stream =
       android_webview::Java_AndroidProtocolHandler_open(env, url);
 
   if (!stream) {

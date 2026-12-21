@@ -25,8 +25,7 @@
 #include "android_webview/browser/safe_browsing/aw_safe_browsing_allowlist_manager.h"
 #include "android_webview/browser/safe_browsing/aw_safe_browsing_ui_manager.h"
 #include "android_webview/browser/signin/aw_google_accounts_delegate.h"
-#include "android_webview/browser_jni_headers/PersistentJavascriptInfo_shared_jni.h"
-#include "android_webview/browser_jni_headers/WebMessageListenerInfo_shared_jni.h"
+#include "android_webview/browser_jni_headers/AwContents_shared_jni.h"
 #include "base/containers/circular_deque.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/scoped_refptr.h"
@@ -34,8 +33,6 @@
 #include "components/content_relationship_verification/digital_asset_links_handler.h"
 #include "components/js_injection/browser/js_communication_host.h"
 #include "components/js_injection/common/enum.mojom-forward.h"
-#include "content/public/android/content_public_browser_jni/MessagePayload_shared_jni.h"
-#include "content/public/android/content_public_browser_jni/MessagePort_shared_jni.h"
 #include "content/public/browser/prerender_handle.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/child_process_id.h"
@@ -122,7 +119,7 @@ class AwContents : public FindHelper::Listener,
 
   // |handler| is an instance of
   // org.chromium.android_webview.AwHttpAuthHandler.
-  bool OnReceivedHttpAuthRequest(jni_zero::JavaRef<jobject> handler,
+  bool OnReceivedHttpAuthRequest(jni_zero::JavaRef<JAwHttpAuthHandler> handler,
                                  const std::string& host,
                                  const std::string& realm);
 
@@ -131,13 +128,15 @@ class AwContents : public FindHelper::Listener,
   void SetAsyncScrollingEnabled(bool enabled);
 
   // Methods called from Java.
-  void SetJavaPeers(JNIEnv* env,
-                    jni_zero::JavaRef<jobject> aw_contents,
-                    jni_zero::JavaRef<jobject> web_contents_delegate,
-                    jni_zero::JavaRef<jobject> contents_client_bridge,
-                    jni_zero::JavaRef<jobject> io_thread_client,
-                    jni_zero::JavaRef<jobject> intercept_navigation_delegate,
-                    jni_zero::JavaRef<jobject> navigation_client);
+  void SetJavaPeers(
+      JNIEnv* env,
+      jni_zero::JavaRef<JAwContents> aw_contents,
+      jni_zero::JavaRef<JAwWebContentsDelegate> web_contents_delegate,
+      jni_zero::JavaRef<JAwContentsClientBridge> contents_client_bridge,
+      jni_zero::JavaRef<JAwContentsIoThreadClient> io_thread_client,
+      jni_zero::JavaRef<JInterceptNavigationDelegate>
+          intercept_navigation_delegate,
+      jni_zero::JavaRef<JAwNavigationClient> navigation_client);
   // Moves the registered header interceptors from this native AwContents to
   // `new_aw_contents` when the Java AwContents is adopting a new native
   // instance (e.g., for popup windows or profile changes).
@@ -147,14 +146,15 @@ class AwContents : public FindHelper::Listener,
                                              AwContents* new_aw_contents);
   void InitializeAndroidAutofill(JNIEnv* env);
   void InitSensitiveContentClient(JNIEnv* env);
-  jni_zero::ScopedJavaLocalRef<jobject> GetWebContents(JNIEnv* env);
-  jni_zero::ScopedJavaLocalRef<jobject> GetBrowserContext(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JWebContents> GetWebContents(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JAwBrowserContext> GetBrowserContext(
+      JNIEnv* env);
   void SetCompositorFrameConsumer(JNIEnv* env,
                                   int64_t compositor_frame_consumer);
-  jni_zero::ScopedJavaLocalRef<jobject> GetRenderProcess(JNIEnv* env);
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JAwRenderProcess> GetRenderProcess(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JAwContents> GetJavaObject();
   bool GetShouldDownloadFaviconsOnNavigation(JNIEnv* env);
-  void DocumentHasImages(JNIEnv* env, jni_zero::JavaRef<jobject> message);
+  void DocumentHasImages(JNIEnv* env, jni_zero::JavaRef<JMessage> message);
   // Delivers a SharedArrayBuffer message from the embedding application to the
   // main frame's document. This exists separately from
   // WebContents::PostMessageToMainFrame() because the shared memory region
@@ -168,8 +168,9 @@ class AwContents : public FindHelper::Listener,
       jni_zero::JavaRef<JArray<JMessagePort>> ports);
   void GenerateMHTML(JNIEnv* env,
                      const std::string& path,
-                     jni_zero::JavaRef<jobject> callback);
-  void CreatePdfExporter(JNIEnv* env, jni_zero::JavaRef<jobject> pdfExporter);
+                     jni_zero::JavaRef<JCallback<jstring>> callback);
+  void CreatePdfExporter(JNIEnv* env,
+                         jni_zero::JavaRef<JAwPdfExporter> pdfExporter);
   void AddVisitedLinks(const std::vector<std::string>& visited_links);
   jni_zero::ScopedJavaLocalRef<jbyteArray> GetCertificate(JNIEnv* env);
   void UpdateLastHitTestData(JNIEnv* env);
@@ -191,7 +192,7 @@ class AwContents : public FindHelper::Listener,
   void ZoomBy(JNIEnv* env, float delta);
   void OnComputeScroll(JNIEnv* env, int64_t animation_time_millis);
   bool OnDraw(JNIEnv* env,
-              jni_zero::JavaRef<jobject> canvas,
+              jni_zero::JavaRef<JCanvas> canvas,
               bool is_hardware_accelerated,
               int32_t scroll_x,
               int32_t scroll_y,
@@ -204,9 +205,10 @@ class AwContents : public FindHelper::Listener,
   bool NeedToDrawBackgroundColor(JNIEnv* env);
   jni_zero::JniUniquePtr<AwPicture> CapturePicture(int width, int height);
   void EnableOnNewPicture(JNIEnv* env, bool enabled);
-  void InsertVisualStateCallback(JNIEnv* env,
-                                 int64_t request_id,
-                                 jni_zero::JavaRef<jobject> callback);
+  void InsertVisualStateCallback(
+      JNIEnv* env,
+      int64_t request_id,
+      jni_zero::JavaRef<JAwContents_VisualStateCallback> callback);
   void ClearView(JNIEnv* env);
   void SetExtraHeadersForUrl(const std::string& url,
                              const std::string& extra_headers);
@@ -227,7 +229,7 @@ class AwContents : public FindHelper::Listener,
   void RemovePersistentJavaScript(JNIEnv* env, int32_t script_id);
 
   std::u16string AddWebMessageListener(
-      jni_zero::JavaRef<jobject> listener,
+      jni_zero::JavaRef<JWebMessageListenerHolder> listener,
       const std::u16string& js_object_name,
       const std::vector<std::string>& allowed_origin_rules,
       int32_t world_id);
@@ -247,11 +249,12 @@ class AwContents : public FindHelper::Listener,
   // Returns a non-negative non-zero integer when prerendering successfully
   // started. The returned integer can be passed to CancelPrerendering().
   // Returns -1 when prerendering failed to start.
-  int64_t StartPrerendering(JNIEnv* env,
-                            const std::string& prerendering_url,
-                            jni_zero::JavaRef<jobject> j_prefetch_params,
-                            base::OnceClosure&& activation_callback,
-                            base::OnceClosure&& error_callback);
+  int64_t StartPrerendering(
+      JNIEnv* env,
+      const std::string& prerendering_url,
+      jni_zero::JavaRef<JAwPrefetchParameters> j_prefetch_params,
+      base::OnceClosure&& activation_callback,
+      base::OnceClosure&& error_callback);
 
   // `prerender_id` should be a returned value of StartPrerendering(). If a
   // corresponding prerendering has already been canceled or activated, this

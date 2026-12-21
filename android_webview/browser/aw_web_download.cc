@@ -116,7 +116,7 @@ AwWebDownload::~AwWebDownload() {
   CHECK(!item_);
 }
 
-void AwWebDownload::SaveTo(jni_zero::JavaRef<jobject> java_download,
+void AwWebDownload::SaveTo(jni_zero::JavaRef<JAwWebDownload> java_download,
                            const std::string& target) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   java_download_.Reset(java_download);
@@ -205,7 +205,7 @@ void AwWebDownload::ReportResult(Result result, int64_t total_bytes) {
   }
   // Releasing the reference lets the Java peer be garbage collected.
   // onFinished() destroys this object, so callers must not touch it afterwards.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_download =
+  jni_zero::ScopedJavaGlobalRef<JAwWebDownload> java_download =
       std::move(java_download_);
   Java_AwWebDownload_onFinished(jni_zero::AttachCurrentThread(), java_download,
                                 result, total_bytes);

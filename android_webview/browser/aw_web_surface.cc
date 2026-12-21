@@ -23,7 +23,7 @@ namespace android_webview {
 static void JNI_AwWebSurface_SetForWebContents(
     JNIEnv* env,
     content::WebContents* web_contents,
-    JavaRef<jobject> jsurface) {
+    JavaRef<JAwWebSurface> jsurface) {
   web_contents->RemoveUserData(AwWebSurface::UserDataKey());
   if (jsurface) {
     AwWebSurface::CreateForWebContents(web_contents, jsurface);
@@ -31,7 +31,7 @@ static void JNI_AwWebSurface_SetForWebContents(
 }
 
 AwWebSurface::AwWebSurface(content::WebContents* web_contents,
-                           JavaRef<jobject> obj)
+                           JavaRef<JAwWebSurface> obj)
     : content::WebContentsUserData<AwWebSurface>(*web_contents),
       java_surface_(obj) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);

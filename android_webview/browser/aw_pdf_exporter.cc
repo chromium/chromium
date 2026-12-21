@@ -51,7 +51,7 @@ static void JNI_AwPdfExporter_GetPageRanges(
 #endif  // BUILDFLAG(ENABLE_PRINTING)
 
 AwPdfExporter::AwPdfExporter(JNIEnv* env,
-                             JavaRef<jobject> obj,
+                             JavaRef<JAwPdfExporter> obj,
                              content::WebContents* web_contents)
     : java_ref_(env, obj), web_contents_(web_contents) {
   DCHECK(obj);
@@ -60,7 +60,7 @@ AwPdfExporter::AwPdfExporter(JNIEnv* env,
 
 AwPdfExporter::~AwPdfExporter() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAwPdfExporter> obj = java_ref_.get(env);
   if (!obj)
     return;
   // Clear the Java peer's weak pointer to |this| object.
@@ -68,10 +68,10 @@ AwPdfExporter::~AwPdfExporter() {
 }
 
 void AwPdfExporter::ExportToPdf(JNIEnv* env,
-                                JavaRef<jobject> obj,
+                                JavaRef<JAwPdfExporter> obj,
                                 int fd,
                                 JavaRef<jintArray> pages,
-                                JavaRef<jobject> cancel_signal) {
+                                JavaRef<JCancellationSignal> cancel_signal) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
   // Wrap the file descriptor in a ScopedFD to take ownership, since
@@ -126,7 +126,7 @@ int MilsToDeviceMicrons(int val, int dpi) {
 
 std::unique_ptr<printing::PrintSettings> AwPdfExporter::CreatePdfSettings(
     JNIEnv* env,
-    JavaRef<jobject> obj,
+    JavaRef<JAwPdfExporter> obj,
     const printing::PageRanges& page_ranges) {
   auto settings = std::make_unique<printing::PrintSettings>();
   int dpi = Java_AwPdfExporter_getDpi(env, obj);
@@ -168,7 +168,7 @@ std::unique_ptr<printing::PrintSettings> AwPdfExporter::CreatePdfSettings(
 
 void AwPdfExporter::DidExportPdf(int page_count) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAwPdfExporter> obj = java_ref_.get(env);
   if (!obj)
     return;
   Java_AwPdfExporter_didExportPdf(env, obj, page_count);

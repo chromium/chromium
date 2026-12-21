@@ -47,8 +47,7 @@ class AwWebContentsDelegateTest : public testing::Test {
  protected:
   void SetUp() override {
     JNIEnv* env = AttachCurrentThread();
-    delegate_ = std::make_unique<AwWebContentsDelegate>(
-        env, jni_zero::ScopedJavaLocalRef<jobject>());
+    delegate_ = std::make_unique<AwWebContentsDelegate>(env, /*obj=*/nullptr);
   }
 
   void TearDown() override {

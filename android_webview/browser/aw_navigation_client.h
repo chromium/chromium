@@ -5,6 +5,7 @@
 #ifndef ANDROID_WEBVIEW_BROWSER_AW_NAVIGATION_CLIENT_H_
 #define ANDROID_WEBVIEW_BROWSER_AW_NAVIGATION_CLIENT_H_
 
+#include "android_webview/browser_jni_headers/AwNavigationClient_shared_jni.h"
 #include "content/public/browser/page.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -17,7 +18,7 @@ namespace android_webview {
 // Lifetime: WebView
 class AwNavigationClient {
  public:
-  AwNavigationClient(JNIEnv* env, jni_zero::JavaRef<jobject> obj);
+  AwNavigationClient(JNIEnv* env, jni_zero::JavaRef<JAwNavigationClient> obj);
   ~AwNavigationClient() = default;
 
   void OnFirstContentfulPaint(content::Page& page,

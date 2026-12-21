@@ -67,7 +67,7 @@ AwHttpCacheManager::~AwHttpCacheManager() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JAwHttpCacheManager>
 AwHttpCacheManager::GetJavaHttpCacheManager() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   if (!java_obj_) {
@@ -75,7 +75,7 @@ AwHttpCacheManager::GetJavaHttpCacheManager() {
     java_obj_ =
         Java_AwHttpCacheManager_create(env, reinterpret_cast<intptr_t>(this));
   }
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_obj_);
+  return jni_zero::ScopedJavaLocalRef<JAwHttpCacheManager>(java_obj_);
 }
 
 // static

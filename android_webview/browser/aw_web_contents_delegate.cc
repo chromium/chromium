@@ -79,8 +79,9 @@ bool IsMediaAccessOriginPotentiallyTrustworthy(
 
 }  // namespace
 
-AwWebContentsDelegate::AwWebContentsDelegate(JNIEnv* env,
-                                             jni_zero::JavaRef<jobject> obj)
+AwWebContentsDelegate::AwWebContentsDelegate(
+    JNIEnv* env,
+    jni_zero::JavaRef<JAwWebContentsDelegate> obj)
     : WebContentsDelegateAndroid(env, obj) {}
 
 AwWebContentsDelegate::~AwWebContentsDelegate() = default;
@@ -127,7 +128,8 @@ void AwWebContentsDelegate::RunFileChooser(
     scoped_refptr<content::FileSelectListener> listener,
     const FileChooserParams& params) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> java_delegate = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JAwWebContentsDelegate> java_delegate =
+      GetJavaDelegate(env);
   if (!java_delegate.obj()) {
     listener->FileSelectionCanceled();
     return;
@@ -171,7 +173,8 @@ WebContents* AwWebContentsDelegate::AddNewContents(
   JNIEnv* env = AttachCurrentThread();
 
   bool is_dialog = disposition == ui::mojom::WindowOpenDisposition::kNewPopup;
-  ScopedJavaLocalRef<jobject> java_delegate = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JAwWebContentsDelegate> java_delegate =
+      GetJavaDelegate(env);
   bool create_popup = false;
   // Guard against pre-existing re-entrancy where the embedder destroys
   // `source` synchronously during the `onCreateWindow()` JNI callback.
@@ -231,7 +234,8 @@ void AwWebContentsDelegate::NavigationStateChanged(
     content::InvalidateTypes changed_flags) {
   JNIEnv* env = AttachCurrentThread();
 
-  ScopedJavaLocalRef<jobject> java_delegate = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JAwWebContentsDelegate> java_delegate =
+      GetJavaDelegate(env);
   if (java_delegate.obj()) {
     Java_AwWebContentsDelegate_navigationStateChanged(env, java_delegate,
                                                       changed_flags);
@@ -255,7 +259,8 @@ void AwWebContentsDelegate::WebContentsCreated(
 void AwWebContentsDelegate::CloseContents(WebContents* source) {
   JNIEnv* env = AttachCurrentThread();
 
-  ScopedJavaLocalRef<jobject> java_delegate = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JAwWebContentsDelegate> java_delegate =
+      GetJavaDelegate(env);
   if (java_delegate.obj()) {
     Java_AwWebContentsDelegate_closeContents(env, java_delegate);
   }
@@ -264,7 +269,8 @@ void AwWebContentsDelegate::CloseContents(WebContents* source) {
 void AwWebContentsDelegate::ActivateContents(WebContents* contents) {
   JNIEnv* env = AttachCurrentThread();
 
-  ScopedJavaLocalRef<jobject> java_delegate = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JAwWebContentsDelegate> java_delegate =
+      GetJavaDelegate(env);
   if (java_delegate.obj()) {
     Java_AwWebContentsDelegate_activateContents(env, java_delegate);
   }
@@ -276,7 +282,8 @@ void AwWebContentsDelegate::LoadingStateChanged(WebContents* source,
   // |source| may be null if loading has started.
   JNIEnv* env = AttachCurrentThread();
 
-  ScopedJavaLocalRef<jobject> java_delegate = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JAwWebContentsDelegate> java_delegate =
+      GetJavaDelegate(env);
   if (java_delegate.obj()) {
     Java_AwWebContentsDelegate_loadingStateChanged(env, java_delegate);
   }
@@ -440,7 +447,8 @@ bool AwWebContentsDelegate::ShouldAllowPartialParamMismatchOfPrerender2(
 bool AwWebContentsDelegate::isModalContextMenu() const {
   JNIEnv* env = AttachCurrentThread();
 
-  ScopedJavaLocalRef<jobject> java_delegate = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JAwWebContentsDelegate> java_delegate =
+      GetJavaDelegate(env);
   if (java_delegate.is_null()) {
     return true;
   }

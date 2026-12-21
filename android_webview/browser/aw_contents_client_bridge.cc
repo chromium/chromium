@@ -100,8 +100,9 @@ AwContentsClientBridge* AwContentsClientBridge::FromWebContents(
   return UserData::GetContents(web_contents);
 }
 
-AwContentsClientBridge::AwContentsClientBridge(JNIEnv* env,
-                                               JavaRef<jobject> obj)
+AwContentsClientBridge::AwContentsClientBridge(
+    JNIEnv* env,
+    JavaRef<JAwContentsClientBridge> obj)
     : java_ref_(env, obj) {
   DCHECK(obj);
   Java_AwContentsClientBridge_setNativeContentsClientBridge(
@@ -111,7 +112,7 @@ AwContentsClientBridge::AwContentsClientBridge(JNIEnv* env,
 AwContentsClientBridge::~AwContentsClientBridge() {
   JNIEnv* env = AttachCurrentThread();
 
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAwContentsClientBridge> obj = java_ref_.get(env);
   if (obj) {
     // Clear the weak reference from the java peer to the native object since
     // it is possible that java object lifetime can exceed the AwContens.
@@ -132,7 +133,7 @@ void AwContentsClientBridge::AllowCertificateError(int cert_error,
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   JNIEnv* env = AttachCurrentThread();
 
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAwContentsClientBridge> obj = java_ref_.get(env);
   if (!obj) {
     return;
   }
@@ -175,7 +176,7 @@ void AwContentsClientBridge::SelectClientCertificate(
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAwContentsClientBridge> obj = java_ref_.get(env);
   if (!obj) {
     return;
   }
@@ -247,7 +248,7 @@ void AwContentsClientBridge::RunJavaScriptDialog(
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   JNIEnv* env = AttachCurrentThread();
 
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAwContentsClientBridge> obj = java_ref_.get(env);
   if (!obj) {
     std::move(callback).Run(false, std::u16string());
     return;
@@ -290,7 +291,7 @@ void AwContentsClientBridge::RunBeforeUnloadDialog(
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   JNIEnv* env = AttachCurrentThread();
 
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAwContentsClientBridge> obj = java_ref_.get(env);
   if (!obj) {
     std::move(callback).Run(false, std::u16string());
     return;
@@ -318,7 +319,7 @@ bool AwContentsClientBridge::ShouldOverrideUrlLoading(
     bool* ignore_navigation) {
   *ignore_navigation = false;
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAwContentsClientBridge> obj = java_ref_.get(env);
   if (!obj) {
     return true;
   }
@@ -347,7 +348,7 @@ bool AwContentsClientBridge::ShouldOverrideUrlLoading(
 
 bool AwContentsClientBridge::SendBrowseIntent(const std::u16string& url) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAwContentsClientBridge> obj = java_ref_.get(env);
   if (!obj) {
     return false;
   }
@@ -361,7 +362,7 @@ void AwContentsClientBridge::NewDownload(const GURL& url,
                                          int64_t content_length) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAwContentsClientBridge> obj = java_ref_.get(env);
   if (!obj) {
     return;
   }
@@ -376,7 +377,7 @@ void AwContentsClientBridge::NewLoginRequest(const std::string& realm,
                                              const std::string& args) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAwContentsClientBridge> obj = java_ref_.get(env);
   if (!obj) {
     return;
   }
@@ -394,7 +395,7 @@ void AwContentsClientBridge::OnReceivedError(
   DCHECK(request.is_renderer_initiated.has_value());
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAwContentsClientBridge> obj = java_ref_.get(env);
   if (!obj) {
     return;
   }
@@ -414,7 +415,7 @@ void AwContentsClientBridge::OnSafeBrowsingHit(
 
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAwContentsClientBridge> obj = java_ref_.get(env);
   if (!obj) {
     return;
   }
@@ -428,7 +429,7 @@ void AwContentsClientBridge::OnReceivedHttpError(
     std::unique_ptr<HttpErrorInfo> http_error_info) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAwContentsClientBridge> obj = java_ref_.get(env);
   if (!obj) {
     return;
   }
@@ -521,7 +522,7 @@ void AwContentsClientBridge::CancelPendingJsDialogs() {
 bool AwContentsClientBridge::IsScreenOrientationLockSupported() const {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAwContentsClientBridge> obj = java_ref_.get(env);
   if (!obj) {
     return false;
   }
@@ -532,7 +533,7 @@ bool AwContentsClientBridge::LockScreenOrientation(
     device::mojom::ScreenOrientationLockType requested_orientation) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAwContentsClientBridge> obj = java_ref_.get(env);
   if (!obj) {
     return false;
   }
@@ -543,7 +544,7 @@ bool AwContentsClientBridge::LockScreenOrientation(
 void AwContentsClientBridge::UnlockScreenOrientation() {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAwContentsClientBridge> obj = java_ref_.get(env);
   if (!obj) {
     return;
   }

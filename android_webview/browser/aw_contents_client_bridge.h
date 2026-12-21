@@ -73,7 +73,8 @@ class AwContentsClientBridge {
   static AwContentsClientBridge* FromWebContents(
       content::WebContents* web_contents);
 
-  AwContentsClientBridge(JNIEnv* env, jni_zero::JavaRef<jobject> obj);
+  AwContentsClientBridge(JNIEnv* env,
+                         jni_zero::JavaRef<JAwContentsClientBridge> obj);
   ~AwContentsClientBridge();
 
   // AwContentsClientBridge implementation

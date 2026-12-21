@@ -5,6 +5,7 @@
 #ifndef ANDROID_WEBVIEW_BROWSER_AW_PDF_EXPORTER_H_
 #define ANDROID_WEBVIEW_BROWSER_AW_PDF_EXPORTER_H_
 
+#include "android_webview/browser_jni_headers/AwPdfExporter_shared_jni.h"
 #include "base/memory/raw_ptr.h"
 #include "printing/buildflags/buildflags.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -35,7 +36,7 @@ namespace android_webview {
 class AwPdfExporter {
  public:
   AwPdfExporter(JNIEnv* env,
-                jni_zero::JavaRef<jobject> obj,
+                jni_zero::JavaRef<JAwPdfExporter> obj,
                 content::WebContents* web_contents);
 
   AwPdfExporter(const AwPdfExporter&) = delete;
@@ -44,16 +45,16 @@ class AwPdfExporter {
   ~AwPdfExporter();
 
   void ExportToPdf(JNIEnv* env,
-                   jni_zero::JavaRef<jobject> obj,
+                   jni_zero::JavaRef<JAwPdfExporter> obj,
                    int fd,
                    jni_zero::JavaRef<jintArray> pages,
-                   jni_zero::JavaRef<jobject> cancel_signal);
+                   jni_zero::JavaRef<JCancellationSignal> cancel_signal);
 
  private:
 #if BUILDFLAG(ENABLE_PRINTING)
   std::unique_ptr<printing::PrintSettings> CreatePdfSettings(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> obj,
+      jni_zero::JavaRef<JAwPdfExporter> obj,
       const printing::PageRanges& page_ranges);
 #endif
   void DidExportPdf(int page_count);

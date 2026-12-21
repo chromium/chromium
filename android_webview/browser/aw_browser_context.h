@@ -126,7 +126,7 @@ class AwBrowserContext : public content::BrowserContext,
   bool IsDefaultBrowserContext() const;
 
   void SetServiceWorkerIoThreadClient(
-      jni_zero::JavaRef<jobject> io_thread_client);
+      jni_zero::JavaRef<JAwContentsIoThreadClient> io_thread_client);
 
   // Returns the ServiceWorkerWebSettings BlockNetworkLoads value of this
   // context, which also applies to shared workers. Called on the UI thread.
@@ -379,7 +379,7 @@ class AwBrowserContext : public content::BrowserContext,
       content_restriction_blocked_navigation_tracker_;
 
   // The IO thread client that should be used by service workers.
-  jni_zero::ScopedJavaGlobalRef<jobject> sw_io_thread_client_;
+  jni_zero::ScopedJavaGlobalRef<JAwContentsIoThreadClient> sw_io_thread_client_;
 
   // The maximum number of concurrent prerendering attempts that can be
   // triggered by AwContents::StartPrerendering().

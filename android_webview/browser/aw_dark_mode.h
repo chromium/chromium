@@ -6,6 +6,7 @@
 #define ANDROID_WEBVIEW_BROWSER_AW_DARK_MODE_H_
 
 #include "android_webview/browser/aw_settings.h"
+#include "android_webview/browser_jni_headers/AwDarkMode_shared_jni.h"
 #include "base/supports_user_data.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -17,7 +18,7 @@ class AwDarkMode : public content::WebContentsObserver,
                    public base::SupportsUserData::Data {
  public:
   AwDarkMode(JNIEnv* env,
-             jni_zero::JavaRef<jobject> obj,
+             jni_zero::JavaRef<JAwDarkMode> obj,
              content::WebContents* web_contents);
   ~AwDarkMode() override;
 

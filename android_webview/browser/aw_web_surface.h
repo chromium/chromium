@@ -5,6 +5,7 @@
 #ifndef ANDROID_WEBVIEW_BROWSER_AW_WEB_SURFACE_H_
 #define ANDROID_WEBVIEW_BROWSER_AW_WEB_SURFACE_H_
 
+#include "android_webview/browser_jni_headers/AwWebSurface_shared_jni.h"
 #include "base/memory/weak_ptr.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -39,9 +40,9 @@ class AwWebSurface : public content::WebContentsUserData<AwWebSurface> {
   friend class content::WebContentsUserData<AwWebSurface>;
 
   AwWebSurface(content::WebContents* web_contents,
-               jni_zero::JavaRef<jobject> obj);
+               jni_zero::JavaRef<JAwWebSurface> obj);
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_surface_;
+  jni_zero::ScopedJavaGlobalRef<JAwWebSurface> java_surface_;
 
   base::WeakPtrFactory<AwWebSurface> weak_ptr_factory_{this};
 

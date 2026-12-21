@@ -263,7 +263,7 @@ static bool JNI_AwBrowserContextStore_CheckNamedContextExists(
   return AwBrowserContextStore::GetInstance()->Exists(jname);
 }
 
-static jni_zero::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<JAwBrowserContext>
 JNI_AwBrowserContextStore_GetNamedContextJava(JNIEnv* const env,
                                               const std::string& jname,
                                               bool create_if_needed) {

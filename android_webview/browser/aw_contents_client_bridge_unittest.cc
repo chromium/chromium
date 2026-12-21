@@ -54,7 +54,7 @@ class AwContentsClientBridgeTest : public Test {
                                const std::vector<std::string>& expected_names);
   // Create the TestBrowserThreads. Just instantiate the member variable.
   content::BrowserTaskEnvironment task_environment_;
-  jni_zero::ScopedJavaGlobalRef<jobject> jbridge_;
+  jni_zero::ScopedJavaGlobalRef<JMockAwContentsClientBridge> jbridge_;
   std::unique_ptr<AwContentsClientBridge> bridge_;
   scoped_refptr<SSLCertRequestInfo> cert_request_info_;
   scoped_refptr<X509Certificate> selected_cert_;
@@ -91,7 +91,10 @@ void AwContentsClientBridgeTest::SetUp() {
   ASSERT_THAT(env_, NotNull());
   jbridge_.Reset(
       env_, Java_MockAwContentsClientBridge_getAwContentsClientBridge(env_));
-  bridge_ = std::make_unique<AwContentsClientBridge>(env_, jbridge_);
+  // MockAwContentsClientBridge extends AwContentsClientBridge in Java, but
+  // generated mirror types inherit directly from _jobject.
+  bridge_ = std::make_unique<AwContentsClientBridge>(
+      env_, jbridge_.As<JAwContentsClientBridge>());
   selected_cert_ = nullptr;
   cert_selected_callbacks_ = 0;
   cert_request_info_ = base::MakeRefCounted<net::SSLCertRequestInfo>();

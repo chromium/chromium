@@ -5,6 +5,7 @@
 #ifndef ANDROID_WEBVIEW_BROWSER_AW_RENDER_PROCESS_H_
 #define ANDROID_WEBVIEW_BROWSER_AW_RENDER_PROCESS_H_
 
+#include "android_webview/browser_jni_headers/AwRenderProcess_shared_jni.h"
 #include "android_webview/common/mojom/renderer.mojom.h"
 #include "base/android/child_process_binding_types.h"
 #include "base/memory/raw_ptr.h"
@@ -25,7 +26,7 @@ class AwRenderProcess : public content::RenderProcessHostObserver,
   static AwRenderProcess* GetInstanceForRenderProcessHost(
       content::RenderProcessHost* host);
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JAwRenderProcess> GetJavaObject();
 
   bool TerminateChildProcess(JNIEnv* env);
 
@@ -67,7 +68,7 @@ class AwRenderProcess : public content::RenderProcessHostObserver,
 
   mojom::Renderer* GetRendererRemote();
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JAwRenderProcess> java_obj_;
 
   raw_ptr<content::RenderProcessHost> render_process_host_;
 

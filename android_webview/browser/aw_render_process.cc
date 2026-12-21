@@ -150,10 +150,11 @@ base::android::ChildBindingState AwRenderProcess::GetEffectiveChildBindingState(
   return render_process_host_->GetEffectiveChildBindingState();
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> AwRenderProcess::GetJavaObject() {
+jni_zero::ScopedJavaLocalRef<JAwRenderProcess>
+AwRenderProcess::GetJavaObject() {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_obj_);
+  return jni_zero::ScopedJavaLocalRef<JAwRenderProcess>(java_obj_);
 }
 
 void AwRenderProcess::RenderProcessReady(RenderProcessHost* host) {

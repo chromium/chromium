@@ -5,6 +5,7 @@
 #ifndef ANDROID_WEBVIEW_BROWSER_AW_WEB_CONTENTS_DELEGATE_H_
 #define ANDROID_WEBVIEW_BROWSER_AW_WEB_CONTENTS_DELEGATE_H_
 
+#include "android_webview/browser_jni_headers/AwWebContentsDelegate_shared_jni.h"
 #include "base/memory/scoped_refptr.h"
 #include "components/embedder_support/android/delegate/web_contents_delegate_android.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -18,7 +19,8 @@ namespace android_webview {
 class AwWebContentsDelegate
     : public web_contents_delegate_android::WebContentsDelegateAndroid {
  public:
-  AwWebContentsDelegate(JNIEnv* env, jni_zero::JavaRef<jobject> obj);
+  AwWebContentsDelegate(JNIEnv* env,
+                        jni_zero::JavaRef<JAwWebContentsDelegate> obj);
   ~AwWebContentsDelegate() override;
 
   void RendererUnresponsive(

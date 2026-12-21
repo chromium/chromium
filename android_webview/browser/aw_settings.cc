@@ -102,7 +102,7 @@ class AwSettingsUserData : public base::SupportsUserData::Data {
 };
 
 AwSettings::AwSettings(JNIEnv* env,
-                       jni_zero::JavaRef<jobject> obj,
+                       jni_zero::JavaRef<JAwSettings> obj,
                        content::WebContents* web_contents)
     : WebContentsObserver(web_contents), aw_settings_(env, obj) {
   web_contents->SetUserData(kAwSettingsUserDataKey,
@@ -115,7 +115,7 @@ AwSettings::~AwSettings() {
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> scoped_obj = aw_settings_.get(env);
+  ScopedJavaLocalRef<JAwSettings> scoped_obj = aw_settings_.get(env);
   if (!scoped_obj)
     return;
   Java_AwSettings_nativeAwSettingsGone(env, scoped_obj);
@@ -145,7 +145,7 @@ bool AwSettings::IsBackForwardCacheEnabled() {
   return bfcache_enabled_in_java_settings_;
 }
 
-void AwSettings::Destroy(JNIEnv* env, JavaRef<jobject> obj) {
+void AwSettings::Destroy(JNIEnv* env, JavaRef<JAwSettings> obj) {
   delete this;
 }
 
@@ -155,7 +155,7 @@ AwSettings* AwSettings::FromWebContents(content::WebContents* web_contents) {
 
 bool AwSettings::GetBlockNetworkLoads() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> scoped_obj = aw_settings_.get(env);
+  ScopedJavaLocalRef<JAwSettings> scoped_obj = aw_settings_.get(env);
   return scoped_obj && Java_AwSettings_getBlockNetworkLoads(env, scoped_obj);
 }
 
@@ -173,7 +173,8 @@ AwRenderViewHostExt* AwSettings::GetAwRenderViewHostExt() {
   return contents->render_view_host_ext();
 }
 
-void AwSettings::ResetScrollAndScaleState(JNIEnv* env, JavaRef<jobject> obj) {
+void AwSettings::ResetScrollAndScaleState(JNIEnv* env,
+                                          JavaRef<JAwSettings> obj) {
   AwRenderViewHostExt* rvhe = GetAwRenderViewHostExt();
   if (!rvhe)
     return;
@@ -183,14 +184,14 @@ void AwSettings::ResetScrollAndScaleState(JNIEnv* env, JavaRef<jobject> obj) {
 void AwSettings::UpdateEverything() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   CHECK(env);
-  ScopedJavaLocalRef<jobject> scoped_obj = aw_settings_.get(env);
+  ScopedJavaLocalRef<JAwSettings> scoped_obj = aw_settings_.get(env);
   if (!scoped_obj)
     return;
   // Grab the lock and call UpdateEverythingLocked.
   Java_AwSettings_updateEverything(env, scoped_obj);
 }
 
-void AwSettings::UpdateEverythingLocked(JNIEnv* env, JavaRef<jobject> obj) {
+void AwSettings::UpdateEverythingLocked(JNIEnv* env, JavaRef<JAwSettings> obj) {
   base::AutoReset<bool> auto_reset(&in_update_everything_locked_, true);
   UpdateInitialPageScaleLocked(env, obj);
   UpdateWebkitPreferencesLocked(env, obj);
@@ -211,7 +212,7 @@ void AwSettings::UpdateEverythingLocked(JNIEnv* env, JavaRef<jobject> obj) {
   UpdateGeolocationEnabledLocked(env, obj);
 }
 
-void AwSettings::UpdateUserAgentLocked(JNIEnv* env, JavaRef<jobject> obj) {
+void AwSettings::UpdateUserAgentLocked(JNIEnv* env, JavaRef<JAwSettings> obj) {
   if (!web_contents())
     return;
 
@@ -244,7 +245,7 @@ void AwSettings::UpdateUserAgentLocked(JNIEnv* env, JavaRef<jobject> obj) {
     // default low-entropy client hints.
     if (ua_metadata_overridden) {
       ScopedJavaLocalRef<JAwUserAgentMetadata> java_ua_metadata =
-          obj.As<JAwSettings>()->getUserAgentMetadataLocked(env);
+          obj->getUserAgentMetadataLocked(env);
       override_ua_with_metadata.ua_metadata_override =
           FromJavaAwUserAgentMetadata(env, java_ua_metadata);
       LogUserAgentMetadataAvailableType(
@@ -272,7 +273,7 @@ void AwSettings::UpdateUserAgentLocked(JNIEnv* env, JavaRef<jobject> obj) {
 }
 
 void AwSettings::UpdateWebkitPreferencesLocked(JNIEnv* env,
-                                               JavaRef<jobject> obj) {
+                                               JavaRef<JAwSettings> obj) {
   if (!web_contents())
     return;
   AwRenderViewHostExt* render_view_host_ext = GetAwRenderViewHostExt();
@@ -283,7 +284,7 @@ void AwSettings::UpdateWebkitPreferencesLocked(JNIEnv* env,
 }
 
 void AwSettings::UpdateInitialPageScaleLocked(JNIEnv* env,
-                                              JavaRef<jobject> obj) {
+                                              JavaRef<JAwSettings> obj) {
   AwRenderViewHostExt* rvhe = GetAwRenderViewHostExt();
   if (!rvhe)
     return;
@@ -300,7 +301,7 @@ void AwSettings::UpdateInitialPageScaleLocked(JNIEnv* env,
 }
 
 void AwSettings::UpdateWillSuppressErrorStateLocked(JNIEnv* env,
-                                                    JavaRef<jobject> obj) {
+                                                    JavaRef<JAwSettings> obj) {
   AwRenderViewHostExt* rvhe = GetAwRenderViewHostExt();
   if (!rvhe)
     return;
@@ -310,7 +311,7 @@ void AwSettings::UpdateWillSuppressErrorStateLocked(JNIEnv* env,
 }
 
 void AwSettings::UpdateRendererPreferencesLocked(JNIEnv* env,
-                                                 JavaRef<jobject> obj) {
+                                                 JavaRef<JAwSettings> obj) {
   if (!web_contents())
     return;
 
@@ -355,7 +356,8 @@ void AwSettings::UpdateRendererPreferencesLocked(JNIEnv* env,
   }
 }
 
-void AwSettings::UpdateCookiePolicyLocked(JNIEnv* env, JavaRef<jobject> obj) {
+void AwSettings::UpdateCookiePolicyLocked(JNIEnv* env,
+                                          JavaRef<JAwSettings> obj) {
   if (!web_contents())
     return;
 
@@ -364,7 +366,7 @@ void AwSettings::UpdateCookiePolicyLocked(JNIEnv* env, JavaRef<jobject> obj) {
 }
 
 void AwSettings::UpdateJavaScriptPolicyLocked(JNIEnv* env,
-                                              JavaRef<jobject> obj) {
+                                              JavaRef<JAwSettings> obj) {
   if (!web_contents())
     return;
 
@@ -372,7 +374,7 @@ void AwSettings::UpdateJavaScriptPolicyLocked(JNIEnv* env,
 }
 
 void AwSettings::UpdateOffscreenPreRasterLocked(JNIEnv* env,
-                                                JavaRef<jobject> obj) {
+                                                JavaRef<JAwSettings> obj) {
   AwContents* contents = AwContents::FromWebContents(web_contents());
   if (contents) {
     contents->SetOffscreenPreRaster(
@@ -381,7 +383,7 @@ void AwSettings::UpdateOffscreenPreRasterLocked(JNIEnv* env,
 }
 
 void AwSettings::UpdateDownloadFaviconsEnabledLocked(JNIEnv* env,
-                                                     JavaRef<jobject> obj) {
+                                                     JavaRef<JAwSettings> obj) {
   if (!web_contents()) {
     return;
   }
@@ -391,7 +393,7 @@ void AwSettings::UpdateDownloadFaviconsEnabledLocked(JNIEnv* env,
 }
 
 void AwSettings::UpdateAllowFileAccessLocked(JNIEnv* env,
-                                             JavaRef<jobject> obj) {
+                                             JavaRef<JAwSettings> obj) {
   if (!web_contents())
     return;
 
@@ -399,7 +401,7 @@ void AwSettings::UpdateAllowFileAccessLocked(JNIEnv* env,
 }
 
 void AwSettings::UpdateMixedContentModeLocked(JNIEnv* env,
-                                              JavaRef<jobject> obj) {
+                                              JavaRef<JAwSettings> obj) {
   if (!web_contents())
     return;
 
@@ -407,8 +409,9 @@ void AwSettings::UpdateMixedContentModeLocked(JNIEnv* env,
       Java_AwSettings_getMixedContentMode(env, obj));
 }
 
-void AwSettings::UpdateSpeculativeLoadingAllowedLocked(JNIEnv* env,
-                                                       JavaRef<jobject> obj) {
+void AwSettings::UpdateSpeculativeLoadingAllowedLocked(
+    JNIEnv* env,
+    JavaRef<JAwSettings> obj) {
   SpeculativeLoadingAllowedFlags previous = speculative_loading_allowed_flags_;
   speculative_loading_allowed_flags_ =
       static_cast<SpeculativeLoadingAllowedFlags>(
@@ -453,7 +456,7 @@ void AwSettings::UpdateSpeculativeLoadingAllowedLocked(JNIEnv* env,
 }
 
 void AwSettings::UpdateBackForwardCacheEnabledLocked(JNIEnv* env,
-                                                     JavaRef<jobject> obj) {
+                                                     JavaRef<JAwSettings> obj) {
   bool bfcache_enabled_by_feature_flag =
       base::FeatureList::IsEnabled(features::kWebViewBackForwardCache);
   bool previous_enabled =
@@ -491,7 +494,7 @@ void AwSettings::UpdateBackForwardCacheEnabledLocked(JNIEnv* env,
 
 void AwSettings::UpdateBackForwardCacheSettingsTimeoutLocked(
     JNIEnv* env,
-    JavaRef<jobject> obj) {
+    JavaRef<JAwSettings> obj) {
   int64_t timeout_in_seconds =
       Java_AwSettings_getBackForwardCacheSettingsTimeout(env, obj);
   if (web_contents()) {
@@ -507,7 +510,7 @@ void AwSettings::UpdateBackForwardCacheSettingsTimeoutLocked(
 
 void AwSettings::UpdateBackForwardCacheSettingsMaxPagesInCacheLocked(
     JNIEnv* env,
-    JavaRef<jobject> obj) {
+    JavaRef<JAwSettings> obj) {
   int max_pages_in_cache =
       Java_AwSettings_getBackForwardCacheSettingsMaxPagesInCache(env, obj);
   if (web_contents()) {
@@ -523,7 +526,7 @@ void AwSettings::UpdateBackForwardCacheSettingsMaxPagesInCacheLocked(
 
 void AwSettings::UpdateBackForwardCacheSettingsKeepForwardEntriesLocked(
     JNIEnv* env,
-    JavaRef<jobject> obj) {
+    JavaRef<JAwSettings> obj) {
   bool keep_forward_entries =
       Java_AwSettings_getBackForwardCacheSettingsKeepForwardEntries(env, obj);
   if (web_contents()) {
@@ -538,7 +541,7 @@ void AwSettings::UpdateBackForwardCacheSettingsKeepForwardEntriesLocked(
 }
 
 void AwSettings::UpdateGeolocationEnabledLocked(JNIEnv* env,
-                                                JavaRef<jobject> obj) {
+                                                JavaRef<JAwSettings> obj) {
   if (!web_contents()) {
     return;
   }
@@ -560,7 +563,7 @@ void AwSettings::WebContentsDestroyed() {
 void AwSettings::PopulateWebPreferences(WebPreferences* web_prefs) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   CHECK(env);
-  ScopedJavaLocalRef<jobject> scoped_obj = aw_settings_.get(env);
+  ScopedJavaLocalRef<JAwSettings> scoped_obj = aw_settings_.get(env);
   if (!scoped_obj)
     return;
   // Grab the lock and call PopulateWebPreferencesLocked.
@@ -577,7 +580,7 @@ bool AwSettings::ShouldDownloadFavicon() {
 }
 
 void AwSettings::PopulateWebPreferencesLocked(JNIEnv* env,
-                                              JavaRef<jobject> obj,
+                                              JavaRef<JAwSettings> obj,
                                               int64_t web_prefs_ptr) {
   AwRenderViewHostExt* render_view_host_ext = GetAwRenderViewHostExt();
   if (!render_view_host_ext)
@@ -793,35 +796,35 @@ void AwSettings::PopulateWebPreferencesLocked(JNIEnv* env,
       base::FeatureList::IsEnabled(::features::kWebPayments);
 }
 
-bool AwSettings::IsForceDarkApplied(JNIEnv* env, JavaRef<jobject> obj) {
+bool AwSettings::IsForceDarkApplied(JNIEnv* env, JavaRef<JAwSettings> obj) {
   if (AwDarkMode* aw_dark_mode = AwDarkMode::FromWebContents(web_contents())) {
     return aw_dark_mode->is_force_dark_applied();
   }
   return false;
 }
 
-bool AwSettings::PrefersDarkFromTheme(JNIEnv* env, JavaRef<jobject> obj) {
+bool AwSettings::PrefersDarkFromTheme(JNIEnv* env, JavaRef<JAwSettings> obj) {
   if (AwDarkMode* aw_dark_mode = AwDarkMode::FromWebContents(web_contents())) {
     return aw_dark_mode->prefers_dark_from_theme();
   }
   return false;
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> AwSettings::GetJavaObject() {
+jni_zero::ScopedJavaLocalRef<JAwSettings> AwSettings::GetJavaObject() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return aw_settings_.get(env);
 }
 
 void AwSettings::SetEnterpriseAuthenticationAppLinkPolicyEnabled(
     JNIEnv* env,
-    JavaRef<jobject> obj,
+    JavaRef<JAwSettings> obj,
     bool enabled) {
   enterprise_authentication_app_link_policy_enabled_ = enabled;
 }
 
 bool AwSettings::GetEnterpriseAuthenticationAppLinkPolicyEnabled(
     JNIEnv* env,
-    JavaRef<jobject> obj) {
+    JavaRef<JAwSettings> obj) {
   return enterprise_authentication_app_link_policy_enabled();
 }
 
@@ -835,7 +838,7 @@ bool AwSettings::GetAllowFileAccessFromFileURLs() {
 
 static jni_zero::JniRawPtr<AwSettings> JNI_AwSettings_Init(
     JNIEnv* env,
-    JavaRef<jobject> obj,
+    JavaRef<JAwSettings> obj,
     JavaRef<JWebContents> web_contents) {
   content::WebContents* contents =
       content::WebContents::FromJavaWebContents(web_contents);
@@ -843,10 +846,10 @@ static jni_zero::JniRawPtr<AwSettings> JNI_AwSettings_Init(
   return jni_zero::MakeRaw(settings);
 }
 
-static ScopedJavaLocalRef<jobject> JNI_AwSettings_FromWebContents(
+static ScopedJavaLocalRef<JAwSettings> JNI_AwSettings_FromWebContents(
     JNIEnv* env,
     jni_zero::JavaRef<JWebContents> jweb_contents) {
-  jni_zero::ScopedJavaLocalRef<jobject> jaw_settings;
+  jni_zero::ScopedJavaLocalRef<JAwSettings> jaw_settings;
 
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);

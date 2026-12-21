@@ -194,14 +194,15 @@ bool AwPreconnector::IsPreconnectEnabled() {
   return true;
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> AwPreconnector::GetJavaAwPreconnector() {
+jni_zero::ScopedJavaLocalRef<JAwPreconnector>
+AwPreconnector::GetJavaAwPreconnector() {
   if (!java_obj_) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
     java_obj_ =
         Java_AwPreconnector_create(env, reinterpret_cast<intptr_t>(this));
   }
 
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_obj_);
+  return jni_zero::ScopedJavaLocalRef<JAwPreconnector>(java_obj_);
 }
 
 content::PreconnectManager& AwPreconnector::GetPreconnectManager() {

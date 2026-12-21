@@ -5,6 +5,7 @@
 #ifndef ANDROID_WEBVIEW_BROWSER_POPUP_TOUCH_HANDLE_DRAWABLE_H_
 #define ANDROID_WEBVIEW_BROWSER_POPUP_TOUCH_HANDLE_DRAWABLE_H_
 
+#include "android_webview/browser_jni_headers/PopupTouchHandleDrawable_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/touch_selection/touch_handle.h"
 
@@ -13,7 +14,8 @@ namespace android_webview {
 // Touch handle drawable backed by an Android PopupWindow.
 class PopupTouchHandleDrawable : public ui::TouchHandleDrawable {
  public:
-  PopupTouchHandleDrawable(JNIEnv* env, jni_zero::JavaRef<jobject> obj);
+  PopupTouchHandleDrawable(JNIEnv* env,
+                           jni_zero::JavaRef<JPopupTouchHandleDrawable> obj);
 
   PopupTouchHandleDrawable(const PopupTouchHandleDrawable&) = delete;
   PopupTouchHandleDrawable& operator=(const PopupTouchHandleDrawable&) = delete;

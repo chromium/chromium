@@ -96,8 +96,11 @@ class AwContentsIoThreadClientTest : public testing::Test {
 TEST_F(AwContentsIoThreadClientTest,
        AssociateRegistersPreExistingLiveSubframeAndHandlesSpeculativeRfh) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> fake_java_client(
-      base::android::ConvertUTF8ToJavaString(env, "fake_client"));
+  // This test only checks map registration and lookup and never invokes Java
+  // methods on the client, so any non-null Java object suffices.
+  jni_zero::ScopedJavaLocalRef<JAwContentsIoThreadClient> fake_java_client =
+      base::android::ConvertUTF8ToJavaString(env, "fake_client")
+          .As<JAwContentsIoThreadClient>();
 
   // Pre-attach live subframe plus committing a pre-attach speculative RFH.
   {
