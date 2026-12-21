@@ -15,6 +15,8 @@
 #include "base/strings/string_number_conversions.h"
 #include "build/build_config.h"
 #include "components/actor/core/task_source_info.h"
+#include "components/actor/public/mojom/actor_types.mojom.h"
+#include "components/actor/transport/proto/actuation_transport.pb.h"
 #include "components/browser_actuator/public/features.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -25,7 +27,11 @@ namespace actor {
 namespace {
 
 using Step = ActuationFlowLogger::Step;
+using ActuationTurnMetadata = ActuationFlowLogger::ActuationTurnMetadata;
+using FailureReason = ActuationFlowLogger::FailureReason;
+using ObservationLevel = proto::ObservationConfig::ObservationLevel;
 using optimization_guide::proto::Action;
+using optimization_guide::proto::TabObservation;
 using LatencyStep =
     optimization_guide::proto::ActionsResult::LatencyInformation::LatencyStep;
 
@@ -67,6 +73,106 @@ std::optional<int32_t> GetActionCase(const Action* action) {
   return static_cast<int32_t>(action->action_case());
 }
 
+bool ExpectsScreenshot(ObservationLevel level) {
+  return level == proto::ObservationConfig::OBSERVATION_LEVEL_UNSPECIFIED ||
+         level == proto::ObservationConfig::OBSERVATION_LEVEL_SCREENSHOT_ONLY ||
+         level == proto::ObservationConfig::OBSERVATION_LEVEL_FULL;
+}
+
+bool ExpectsPageContent(ObservationLevel level) {
+  return level == proto::ObservationConfig::OBSERVATION_LEVEL_UNSPECIFIED ||
+         level == proto::ObservationConfig::OBSERVATION_LEVEL_APC_ONLY ||
+         level == proto::ObservationConfig::OBSERVATION_LEVEL_FULL;
+}
+
+// Returns which content that `level` requires is missing from an observed tab.
+// Under levels that expect both APC and a screenshot (`FULL` and
+// `UNSPECIFIED`), the screenshot is optional when APC is present.
+std::optional<FailureReason> ClassifyMissingContent(const TabObservation& tab,
+                                                    ObservationLevel level) {
+  const bool expects_apc = ExpectsPageContent(level);
+  const bool missing_apc = expects_apc && !tab.has_annotated_page_content();
+  const bool missing_screenshot =
+      ExpectsScreenshot(level) &&
+      (!tab.has_screenshot() || tab.screenshot().empty());
+  if (missing_apc && missing_screenshot) {
+    return ActuationTurnMetadata::
+        PERFORM_ACTIONS_RESULT_MISSING_SCREENSHOT_AND_APC;
+  }
+  if (missing_apc) {
+    return ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_MISSING_APC;
+  }
+  if (missing_screenshot && !expects_apc) {
+    return ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_MISSING_SCREENSHOT;
+  }
+  return std::nullopt;
+}
+
+std::optional<FailureReason> ClassifyFetchError(const TabObservation& tab,
+                                                ObservationLevel level) {
+  const bool expects_screenshot = ExpectsScreenshot(level);
+  const bool expects_apc = ExpectsPageContent(level);
+  if (!expects_screenshot && !expects_apc) {
+    return std::nullopt;
+  }
+  const bool is_screenshot_ok =
+      tab.screenshot_result() == TabObservation::SCREENSHOT_OK;
+  const bool is_apc_ok = tab.annotated_page_content_result() ==
+                         TabObservation::ANNOTATED_PAGE_CONTENT_OK;
+  const bool screenshot_failed = expects_screenshot && !is_screenshot_ok;
+  const bool apc_failed = expects_apc && !is_apc_ok;
+  if (screenshot_failed && apc_failed) {
+    return ActuationTurnMetadata::
+        PERFORM_ACTIONS_RESULT_MISSING_SCREENSHOT_AND_APC;
+  }
+  if (apc_failed) {
+    return ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_MISSING_APC;
+  }
+  if (screenshot_failed && !expects_apc) {
+    return tab.screenshot_result() == TabObservation::SCREENSHOT_TIMEOUT
+               ? ActuationTurnMetadata::
+                     PERFORM_ACTIONS_RESULT_SCREENSHOT_TIMEOUT
+               : ActuationTurnMetadata::
+                     PERFORM_ACTIONS_RESULT_MISSING_SCREENSHOT;
+  }
+  // An unrequested capture or an optional screenshot failed.
+  // PopulateBrowserObservations() still sends the captured content, so check
+  // that the required content is present.
+  if (!is_screenshot_ok || !is_apc_ok) {
+    return ClassifyMissingContent(tab, level);
+  }
+  return ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_FETCH_ERROR;
+}
+
+std::optional<FailureReason> ClassifyTabObservation(const TabObservation& tab,
+                                                    ObservationLevel level) {
+  switch (tab.result()) {
+    case TabObservation::TAB_OBSERVATION_OK:
+      return ClassifyMissingContent(tab, level);
+    case TabObservation::TAB_OBSERVATION_TAB_WENT_AWAY:
+      return ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_TAB_WENT_AWAY;
+    case TabObservation::TAB_OBSERVATION_SCREENSHOT_TIMEOUT:
+      // PopulateBrowserObservations() still sends the captured content. Only
+      // the screenshot-only level fails on the timeout itself.
+      if (ExpectsScreenshot(level) && !ExpectsPageContent(level)) {
+        return ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_SCREENSHOT_TIMEOUT;
+      }
+      return ClassifyMissingContent(tab, level);
+    case TabObservation::TAB_OBSERVATION_PAGE_CRASHED:
+      return ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_PAGE_CRASHED;
+    case TabObservation::TAB_OBSERVATION_WEB_CONTENTS_CHANGED:
+      return ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_WEB_CONTENTS_CHANGED;
+    case TabObservation::TAB_OBSERVATION_PAGE_CONTEXT_NOT_ELIGIBLE:
+      return ActuationTurnMetadata::
+          PERFORM_ACTIONS_RESULT_PAGE_CONTEXT_NOT_ELIGIBLE;
+    case TabObservation::TAB_OBSERVATION_FETCH_ERROR:
+      return ClassifyFetchError(tab, level);
+    default:
+      return ActuationTurnMetadata::
+          PERFORM_ACTIONS_RESULT_TAB_OBSERVATION_UNKNOWN_ERROR;
+  }
+}
+
 // Task-end steps close the current flow and end the task.
 bool IsTaskEndStep(ActuationFlowLogger::StepType type) {
   switch (type) {
@@ -81,7 +187,8 @@ bool IsTaskEndStep(ActuationFlowLogger::StepType type) {
 
 // End steps close the current flow.
 bool IsEndStep(ActuationFlowLogger::StepType type) {
-  return type == Step::ACTUATION_TURN_TASK_PAUSED_BY_USER ||
+  return type == Step::ACTUATION_TURN_ACTION_RESPONSE_RECEIVED ||
+         type == Step::ACTUATION_TURN_TASK_PAUSED_BY_USER ||
          IsTaskEndStep(type);
 }
 
@@ -103,6 +210,7 @@ struct ActuationFlowLogger::StepParams {
   std::optional<FailureReason> failure_reason;
   std::optional<int32_t> action_result_code;
   std::optional<std::string> failure_code;
+  std::optional<int32_t> action_count;
 };
 
 ActuationFlowLogger::StepParams::StepParams(StepType type,
@@ -146,6 +254,46 @@ std::string ActuationFlowLogger::FormatFailureCode(
 }
 
 // static
+std::optional<ActuationFlowLogger::FailureDetails>
+ActuationFlowLogger::ClassifyActionsResultFailure(
+    const optimization_guide::proto::ActionsResult& result,
+    const proto::ObservationConfig* observation_config) {
+  const auto code =
+      static_cast<mojom::ActionResultCode>(result.action_result());
+  // Cancelled and paused actions are normal interruptions, not failures.
+  if (code == mojom::ActionResultCode::kActionsCancelled ||
+      code == mojom::ActionResultCode::kTaskPaused) {
+    return std::nullopt;
+  }
+
+  const ObservationLevel level =
+      observation_config ? observation_config->level()
+                         : proto::ObservationConfig::OBSERVATION_LEVEL_FULL;
+  if (level == proto::ObservationConfig::OBSERVATION_LEVEL_NONE) {
+    return std::nullopt;
+  }
+
+  auto failure = [&result](FailureReason reason) {
+    return FailureDetails{.reason = reason,
+                          .action_result_code = result.action_result()};
+  };
+
+  if (result.tabs().empty()) {
+    return failure(code == mojom::ActionResultCode::kOk
+                       ? ActuationTurnMetadata::
+                             PERFORM_ACTIONS_RESULT_MISSING_TAB_OBSERVATION
+                       : ActuationTurnMetadata::PERFORM_ACTIONS_FAILED);
+  }
+  for (const TabObservation& tab : result.tabs()) {
+    if (std::optional<FailureReason> reason =
+            ClassifyTabObservation(tab, level)) {
+      return failure(*reason);
+    }
+  }
+  return std::nullopt;
+}
+
+// static
 ActuationFlowLogger::Platform ActuationFlowLogger::GetCurrentPlatform() {
 #if BUILDFLAG(IS_ANDROID)
   return base::android::device_info::is_desktop()
@@ -180,10 +328,45 @@ void ActuationFlowLogger::LogCreateTask(std::optional<int32_t> turn_index) {
     return;
   }
   current_turn_index_ = turn_index;
+  current_turn_action_count_.reset();
   RecordStep(StepParams(Step::ACTUATION_TURN_FLOW_START));
 }
 
+void ActuationFlowLogger::LogModelResponseWithBrowserActionsReceived(
+    bool has_previous_turn,
+    std::optional<int32_t> turn_index,
+    std::optional<int32_t> action_count) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (task_ended_) {
+    return;
+  }
+  // The step that closes the previous turn's flow keeps that turn's
+  // `turn_index`, so update `current_turn_index_` only after it.
+  if (has_previous_turn && is_flow_open_) {
+    RecordStep(StepParams(Step::ACTUATION_TURN_ACTION_RESPONSE_RECEIVED));
+  }
+  current_turn_index_ = turn_index;
+
+  current_turn_action_count_ = action_count;
+  number_of_actions_in_current_turn_ = 0;
+  has_started_actions_ = true;
+  // A failure staged for the previous turn's result is stale once the model
+  // responds with new actions.
+  pending_failure_.reset();
+
+  StepParams params(Step::ACTUATION_TURN_FLOW_START);
+  params.action_count = action_count;
+  RecordStep(params);
+}
+
 void ActuationFlowLogger::LogActuationPaused() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (task_ended_) {
+    return;
+  }
+  current_turn_action_count_.reset();
+  // The pause interrupts the turn, so its staged failure no longer applies.
+  pending_failure_.reset();
   RecordStep(StepParams(Step::ACTUATION_TURN_TASK_PAUSED_BY_USER));
 }
 
@@ -193,6 +376,9 @@ void ActuationFlowLogger::LogActuationResumed() {
   if (task_ended_ || is_flow_open_) {
     return;
   }
+  current_turn_action_count_.reset();
+  pending_failure_.reset();
+
   // Pausing closed the previous flow, so the resume starts a new one.
   const base::TimeTicks now = base::TimeTicks::Now();
   RecordStep(StepParams(Step::ACTUATION_TURN_FLOW_START, now));
@@ -322,6 +508,28 @@ void ActuationFlowLogger::LogLatencyInfo(
   number_of_actions_in_current_turn_ += actions.size();
 }
 
+void ActuationFlowLogger::LogApcScreenshotUploadStart(
+    std::optional<int32_t> action_count) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (task_ended_ || !is_flow_open_) {
+    return;
+  }
+  StepParams params(Step::ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_START);
+  params.action_count = ActionCountOrCurrent(action_count);
+  RecordStep(params);
+}
+
+void ActuationFlowLogger::LogApcScreenshotUploadEnd(
+    std::optional<int32_t> action_count) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (task_ended_ || !is_flow_open_) {
+    return;
+  }
+  StepParams params(Step::ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_END);
+  params.action_count = ActionCountOrCurrent(action_count);
+  RecordStep(params);
+}
+
 std::optional<int32_t> ActuationFlowLogger::LogTaskCompleted() {
   return RecordStep(
       StepParams(Step::ACTUATION_TURN_TASK_COMPLETED_RESPONSE_RECEIVED));
@@ -336,13 +544,23 @@ std::optional<int32_t> ActuationFlowLogger::LogTaskStoppedByUser(
 
 std::optional<int32_t> ActuationFlowLogger::LogActuationFailed(
     FailureReason failure_reason,
-    std::optional<std::string_view> failure_code) {
+    std::optional<int32_t> action_result_code,
+    std::optional<std::string_view> failure_code,
+    std::optional<int32_t> action_count) {
   StepParams params(Step::ACTUATION_TURN_FAILED);
   params.failure_reason = failure_reason;
+  params.action_result_code = action_result_code;
   params.failure_code = (failure_code && !failure_code->empty())
                             ? std::string(*failure_code)
                             : FormatFailureCode(failure_reason);
+  params.action_count = ActionCountOrCurrent(action_count);
   return RecordStep(params);
+}
+
+void ActuationFlowLogger::SetPendingFailure(
+    std::optional<FailureDetails> failure) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  pending_failure_ = failure;
 }
 
 void ActuationFlowLogger::Flush() {
@@ -402,6 +620,9 @@ std::optional<int32_t> ActuationFlowLogger::RecordStep(
   if (task_step_index) {
     metadata->set_task_step_index(*task_step_index);
   }
+  if (params.action_count) {
+    metadata->set_action_count(*params.action_count);
+  }
 
   if (IsTaskEndStep(params.type)) {
     task_ended_ = true;
@@ -452,6 +673,12 @@ void ActuationFlowLogger::StartNewFlow(base::TimeTicks step_time) {
   pending_flow_.emplace();
   PopulateTimestamp(wall_start, pending_flow_->mutable_start_walltime());
   pending_flow_->set_platform(GetCurrentPlatform());
+}
+
+std::optional<int32_t> ActuationFlowLogger::ActionCountOrCurrent(
+    std::optional<int32_t> action_count) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return action_count ? action_count : current_turn_action_count_;
 }
 
 }  // namespace actor

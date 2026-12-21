@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 
 #include "base/check.h"
@@ -20,6 +21,7 @@
 #include "components/actor/core/task_id.h"
 #include "components/actor/core/task_source_info.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
+#include "components/actor/transport/proto/actuation_transport.pb.h"
 #include "components/browser_actuator/public/features.h"
 #include "components/browser_actuator/public/proto/browser_actuator_flow.pb.h"
 #include "components/browser_actuator/public/proto/logging_service.pb.h"
@@ -36,9 +38,12 @@ namespace {
 
 using Step = browser_actuator::BrowserActuatorFlow::Step;
 using ActuationTurnMetadata = Step::ActuationTurnMetadata;
+using FailureDetails = ActuationFlowLogger::FailureDetails;
+using FailureReason = ActuationTurnMetadata::FailureReason;
 using optimization_guide::proto::Action;
 using optimization_guide::proto::ActionsResult;
 using LatencyStep = ActionsResult::LatencyInformation::LatencyStep;
+using optimization_guide::proto::TabObservation;
 using testing::AllOf;
 using testing::ElementsAre;
 
@@ -66,6 +71,29 @@ LatencyStep* AddLatencyStep(ActionsResult& result,
   step->set_latency_start_ms(start_ms);
   step->set_latency_stop_ms(stop_ms);
   return step;
+}
+
+// Returns an OK result with one tab observation of `tab_result`.
+ActionsResult MakeTabObservationResult(
+    TabObservation::TabObservationResult tab_result) {
+  ActionsResult result = MakeActionsResult(mojom::ActionResultCode::kOk);
+  result.add_tabs()->set_result(tab_result);
+  return result;
+}
+
+proto::ObservationConfig MakeObservationConfig(
+    proto::ObservationConfig::ObservationLevel level) {
+  proto::ObservationConfig config;
+  config.set_level(level);
+  return config;
+}
+
+std::optional<FailureReason> ClassifyReason(
+    const ActionsResult& result,
+    const proto::ObservationConfig* config = nullptr) {
+  std::optional<FailureDetails> failure =
+      ActuationFlowLogger::ClassifyActionsResultFailure(result, config);
+  return failure ? std::make_optional(failure->reason) : std::nullopt;
 }
 
 class ActuationFlowLoggerTest : public testing::Test {
@@ -543,7 +571,8 @@ TEST_F(ActuationFlowLoggerTest, FailedStepUsesExplicitFailureCode) {
   logger->LogCreateTask(/*turn_index=*/0);
 
   EXPECT_EQ(logger->LogActuationFailed(
-                ActuationTurnMetadata::PERFORM_ACTIONS_FAILED, "CUSTOM_ERR"),
+                ActuationTurnMetadata::PERFORM_ACTIONS_FAILED,
+                /*action_result_code=*/std::nullopt, "CUSTOM_ERR"),
             1);
 
   ASSERT_EQ(recorder_.batches().size(), 1u);
@@ -975,6 +1004,470 @@ TEST_F(ActuationFlowLoggerTest,
                         HasTimeOffsetMs(50), HasTabIds(ElementsAre(10))),
                   AllOf(HasType(Step::ACTUATION_TURN_APC_CAPTURE_END),
                         HasTimeOffsetMs(80), HasTabIds(ElementsAre(10)))));
+}
+
+TEST_F(ActuationFlowLoggerTest, CombinedCreateAndFirstActionsContinueStepOne) {
+  auto logger = CreateLogger("session-abc", TaskId(42));
+
+  logger->LogCreateTask(/*turn_index=*/0);
+  FastForwardMs(50);
+  logger->LogModelResponseWithBrowserActionsReceived(
+      /*has_previous_turn=*/false, /*turn_index=*/0, /*action_count=*/2);
+  FastForwardMs(100);
+  logger->LogApcScreenshotUploadStart();
+  FastForwardMs(25);
+  logger->LogApcScreenshotUploadEnd(/*action_count=*/5);
+  EXPECT_TRUE(recorder_.batches().empty());
+
+  // The second turn closes step 1 and opens step 2.
+  FastForwardMs(200);
+  logger->LogModelResponseWithBrowserActionsReceived(
+      /*has_previous_turn=*/true, /*turn_index=*/1, /*action_count=*/1);
+
+  // Every step of the closed flow, including the closing
+  // ACTION_RESPONSE_RECEIVED step, keeps the previous turn's `turn_index`.
+  ASSERT_EQ(recorder_.batches().size(), 1u);
+  EXPECT_THAT(
+      recorder_.flow(0).steps(),
+      ElementsAre(
+          AllOf(HasType(Step::ACTUATION_TURN_FLOW_START), HasTimeOffsetMs(0),
+                HasTaskStepIndex(1), HasTurnIndex(0), HasNoActionCount()),
+          AllOf(HasType(Step::ACTUATION_TURN_FLOW_START), HasTimeOffsetMs(50),
+                HasTaskStepIndex(1), HasTurnIndex(0), HasActionCount(2)),
+          AllOf(HasType(Step::ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_START),
+                HasTimeOffsetMs(150), HasTurnIndex(0), HasActionCount(2)),
+          AllOf(HasType(Step::ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_END),
+                HasTimeOffsetMs(175), HasTurnIndex(0), HasActionCount(5)),
+          AllOf(HasType(Step::ACTUATION_TURN_ACTION_RESPONSE_RECEIVED),
+                HasTimeOffsetMs(375), HasTaskStepIndex(1), HasTurnIndex(0))));
+
+  // The new turn's FLOW_START gets the new `turn_index`.
+  FastForwardMs(80);
+  EXPECT_EQ(logger->LogTaskCompleted(), 2);
+  ASSERT_EQ(recorder_.batches().size(), 2u);
+  EXPECT_THAT(recorder_.flow(1).steps(),
+              ElementsAre(AllOf(HasType(Step::ACTUATION_TURN_FLOW_START),
+                                HasTaskStepIndex(2), HasTurnIndex(1),
+                                HasActionCount(1)),
+                          AllOf(HasTimeOffsetMs(80), HasTurnIndex(1))));
+}
+
+TEST_F(ActuationFlowLoggerTest,
+       ApcScreenshotUploadStepsIgnoredBeforeCreateTask) {
+  auto logger = CreateLogger();
+
+  logger->LogApcScreenshotUploadStart(/*action_count=*/1);
+  logger->LogApcScreenshotUploadEnd(/*action_count=*/1);
+  logger->Flush();
+  EXPECT_TRUE(recorder_.batches().empty());
+}
+
+TEST_F(ActuationFlowLoggerTest, ApcScreenshotUploadStepsIgnoredAfterPause) {
+  auto logger = CreateLogger();
+  logger->LogCreateTask(/*turn_index=*/0);
+  logger->LogActuationPaused();
+  ASSERT_EQ(recorder_.batches().size(), 1u);
+
+  logger->LogApcScreenshotUploadStart(/*action_count=*/1);
+  logger->LogApcScreenshotUploadEnd(/*action_count=*/1);
+  logger->Flush();
+  EXPECT_EQ(recorder_.batches().size(), 1u);
+}
+
+TEST_F(ActuationFlowLoggerTest, ApcScreenshotUploadStepsLoggedAfterResume) {
+  auto logger = CreateLogger();
+  logger->LogCreateTask(/*turn_index=*/0);
+  logger->LogActuationPaused();
+
+  logger->LogActuationResumed();
+  logger->LogApcScreenshotUploadStart(/*action_count=*/1);
+  logger->LogApcScreenshotUploadEnd(/*action_count=*/1);
+  logger->Flush();
+  ASSERT_EQ(recorder_.batches().size(), 2u);
+  EXPECT_THAT(
+      recorder_.flow(1).steps(),
+      ElementsAre(HasType(Step::ACTUATION_TURN_FLOW_START),
+                  HasType(Step::ACTUATION_TURN_TASK_RESUMED_BY_USER),
+                  HasType(Step::ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_START),
+                  HasType(Step::ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_END)));
+}
+
+TEST_F(ActuationFlowLoggerTest, ApcScreenshotUploadStepsIgnoredAfterTaskEnds) {
+  auto logger = CreateLogger();
+  logger->LogCreateTask(/*turn_index=*/0);
+  logger->LogTaskCompleted();
+  ASSERT_EQ(recorder_.batches().size(), 1u);
+
+  logger->LogApcScreenshotUploadStart(/*action_count=*/1);
+  logger->LogApcScreenshotUploadEnd(/*action_count=*/1);
+  logger->Flush();
+  EXPECT_EQ(recorder_.batches().size(), 1u);
+}
+
+TEST_F(ActuationFlowLoggerTest, HasStartedTurnBeyondCreation) {
+  auto logger = CreateLogger();
+  // Before `LogCreateTask()` runs, no flow has started.
+  EXPECT_FALSE(logger->has_started_turn_beyond_creation());
+
+  // The open creation flow has not moved past creation.
+  logger->LogCreateTask(/*turn_index=*/0);
+  EXPECT_FALSE(logger->has_started_turn_beyond_creation());
+
+  // A pause closes the creation flow.
+  logger->LogActuationPaused();
+  EXPECT_TRUE(logger->has_started_turn_beyond_creation());
+
+  // The resume opens task step 2.
+  logger->LogActuationResumed();
+  EXPECT_TRUE(logger->has_started_turn_beyond_creation());
+}
+
+TEST_F(ActuationFlowLoggerTest, HasStartedTurnBeyondCreationAfterFirstActions) {
+  auto logger = CreateLogger();
+  logger->LogCreateTask(/*turn_index=*/0);
+  EXPECT_FALSE(logger->has_started_turn_beyond_creation());
+
+  // The first actions continue the creation flow but start turn actions.
+  logger->LogModelResponseWithBrowserActionsReceived(
+      /*has_previous_turn=*/false, /*turn_index=*/0, /*action_count=*/1);
+  EXPECT_TRUE(logger->has_started_turn_beyond_creation());
+
+  logger->LogModelResponseWithBrowserActionsReceived(
+      /*has_previous_turn=*/true, /*turn_index=*/1, /*action_count=*/1);
+  EXPECT_TRUE(logger->has_started_turn_beyond_creation());
+}
+
+TEST_F(ActuationFlowLoggerTest,
+       ActionsAfterClosedFlowDoNotEmitOrphanActionResponseReceived) {
+  auto logger = CreateLogger();
+  logger->LogCreateTask(/*turn_index=*/0);
+  logger->LogActuationPaused();
+  ASSERT_EQ(recorder_.batches().size(), 1u);
+
+  // The pause already closed the flow, so the new turn must not emit a stray
+  // one-step ACTION_RESPONSE_RECEIVED flow.
+  logger->LogModelResponseWithBrowserActionsReceived(
+      /*has_previous_turn=*/true, /*turn_index=*/1, /*action_count=*/1);
+  EXPECT_EQ(recorder_.batches().size(), 1u);
+
+  EXPECT_EQ(logger->LogTaskCompleted(), 2);
+  ASSERT_EQ(recorder_.batches().size(), 2u);
+  EXPECT_THAT(
+      recorder_.flow(1).steps(),
+      ElementsAre(
+          AllOf(HasType(Step::ACTUATION_TURN_FLOW_START), HasTaskStepIndex(2)),
+          HasType(Step::ACTUATION_TURN_TASK_COMPLETED_RESPONSE_RECEIVED)));
+}
+
+TEST_F(ActuationFlowLoggerTest,
+       FailedStepInheritsActionCountAndIncludesActionResultCode) {
+  auto logger = CreateLogger("session-fail", std::nullopt);
+
+  logger->LogModelResponseWithBrowserActionsReceived(
+      /*has_previous_turn=*/false, /*turn_index=*/0, /*action_count=*/3);
+  EXPECT_EQ(
+      logger->LogActuationFailed(
+          ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_SCREENSHOT_TIMEOUT,
+          static_cast<int32_t>(mojom::ActionResultCode::kOk)),
+      1);
+
+  ASSERT_EQ(recorder_.batches().size(), 1u);
+  EXPECT_THAT(
+      recorder_.flow(0).steps(1),
+      AllOf(
+          HasType(Step::ACTUATION_TURN_FAILED),
+          HasFailureReason(
+              ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_SCREENSHOT_TIMEOUT),
+          HasFailureCode("ACT_10"),
+          HasActionResultCode(mojom::ActionResultCode::kOk),
+          HasActionCount(3)));
+}
+
+TEST_F(ActuationFlowLoggerTest, PendingFailureClearedOnNewTurnPauseAndResume) {
+  const FailureDetails failure{
+      ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_PAGE_CRASHED,
+      static_cast<int32_t>(mojom::ActionResultCode::kOk)};
+  auto logger = CreateLogger();
+  logger->LogCreateTask(/*turn_index=*/0);
+
+  logger->SetPendingFailure(failure);
+  ASSERT_TRUE(logger->pending_failure());
+  logger->LogModelResponseWithBrowserActionsReceived(
+      /*has_previous_turn=*/false, /*turn_index=*/0, /*action_count=*/1);
+  EXPECT_FALSE(logger->pending_failure());
+
+  logger->SetPendingFailure(failure);
+  logger->LogActuationPaused();
+  EXPECT_FALSE(logger->pending_failure());
+
+  logger->SetPendingFailure(failure);
+  logger->LogActuationResumed();
+  EXPECT_FALSE(logger->pending_failure());
+}
+
+TEST_F(ActuationFlowLoggerTest,
+       ClassifyActionsResultFailureHandlesActionResultCodesAndObservations) {
+  // Cancelled and paused actions are ignored even with broken observations.
+  for (mojom::ActionResultCode interrupt_code :
+       {mojom::ActionResultCode::kActionsCancelled,
+        mojom::ActionResultCode::kTaskPaused}) {
+    ActionsResult interrupted =
+        MakeTabObservationResult(TabObservation::TAB_OBSERVATION_PAGE_CRASHED);
+    interrupted.set_action_result(static_cast<int32_t>(interrupt_code));
+    EXPECT_EQ(ClassifyReason(interrupted), std::nullopt);
+  }
+
+  // A non-kOk action result with valid observations is usable (returned to the
+  // model for recovery) and does not report a failure.
+  ActionsResult recoverable_ok_obs =
+      MakeTabObservationResult(TabObservation::TAB_OBSERVATION_OK);
+  recoverable_ok_obs.set_action_result(
+      static_cast<int32_t>(mojom::ActionResultCode::kElementDisabled));
+  TabObservation& ok_tab = *recoverable_ok_obs.mutable_tabs(0);
+  ok_tab.mutable_annotated_page_content();
+  ok_tab.set_screenshot("png");
+  EXPECT_EQ(ClassifyReason(recoverable_ok_obs), std::nullopt);
+
+  // A non-kOk action result followed by a broken tab observation reports the
+  // observation failure and preserves the action result code.
+  ActionsResult recoverable_with_crash =
+      MakeTabObservationResult(TabObservation::TAB_OBSERVATION_PAGE_CRASHED);
+  recoverable_with_crash.set_action_result(
+      static_cast<int32_t>(mojom::ActionResultCode::kElementDisabled));
+  std::optional<FailureDetails> crashed_failure =
+      ActuationFlowLogger::ClassifyActionsResultFailure(recoverable_with_crash);
+  ASSERT_TRUE(crashed_failure);
+  EXPECT_EQ(crashed_failure->reason,
+            ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_PAGE_CRASHED);
+  EXPECT_EQ(crashed_failure->action_result_code,
+            static_cast<int32_t>(mojom::ActionResultCode::kElementDisabled));
+
+  // Non-kOk action result with no tab observations under non-NONE levels
+  // reports PERFORM_ACTIONS_FAILED and preserves action_result_code.
+  std::optional<FailureDetails> failed_actions_failure =
+      ActuationFlowLogger::ClassifyActionsResultFailure(
+          MakeActionsResult(mojom::ActionResultCode::kWindowWentAway));
+  ASSERT_TRUE(failed_actions_failure);
+  EXPECT_EQ(failed_actions_failure->reason,
+            ActuationTurnMetadata::PERFORM_ACTIONS_FAILED);
+  EXPECT_EQ(failed_actions_failure->action_result_code,
+            static_cast<int32_t>(mojom::ActionResultCode::kWindowWentAway));
+
+  // Missing tab observations with kOk under non-NONE levels report
+  // PERFORM_ACTIONS_RESULT_MISSING_TAB_OBSERVATION and keep action_result_code.
+  std::optional<FailureDetails> missing_tabs_failure =
+      ActuationFlowLogger::ClassifyActionsResultFailure(
+          MakeActionsResult(mojom::ActionResultCode::kOk));
+  ASSERT_TRUE(missing_tabs_failure);
+  EXPECT_EQ(
+      missing_tabs_failure->reason,
+      ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_MISSING_TAB_OBSERVATION);
+  EXPECT_EQ(missing_tabs_failure->action_result_code,
+            static_cast<int32_t>(mojom::ActionResultCode::kOk));
+
+  const proto::ObservationConfig none =
+      MakeObservationConfig(proto::ObservationConfig::OBSERVATION_LEVEL_NONE);
+  EXPECT_EQ(
+      ClassifyReason(
+          MakeActionsResult(mojom::ActionResultCode::kWindowWentAway), &none),
+      std::nullopt);
+  EXPECT_EQ(
+      ClassifyReason(MakeActionsResult(mojom::ActionResultCode::kOk), &none),
+      std::nullopt);
+}
+
+struct TabObservationClassificationCase {
+  std::string_view name;
+  TabObservation::TabObservationResult tab_result;
+  std::optional<TabObservation::ScreenshotResult> screenshot_result;
+  std::optional<TabObservation::AnnotatedPageContentResult> apc_result;
+  bool has_screenshot = false;
+  bool has_apc = false;
+  std::optional<proto::ObservationConfig::ObservationLevel> level;
+  std::optional<FailureReason> expected_reason;
+};
+
+class ClassifyActionsResultTabObservationTest
+    : public ActuationFlowLoggerTest,
+      public testing::WithParamInterface<TabObservationClassificationCase> {};
+
+TEST_P(ClassifyActionsResultTabObservationTest, MapsObservationErrors) {
+  const TabObservationClassificationCase& test_case = GetParam();
+  ActionsResult result = MakeTabObservationResult(test_case.tab_result);
+  TabObservation& tab = *result.mutable_tabs(0);
+  if (test_case.screenshot_result) {
+    tab.set_screenshot_result(*test_case.screenshot_result);
+  }
+  if (test_case.apc_result) {
+    tab.set_annotated_page_content_result(*test_case.apc_result);
+  }
+  if (test_case.has_screenshot) {
+    tab.set_screenshot("png");
+  }
+  if (test_case.has_apc) {
+    tab.mutable_annotated_page_content();
+  }
+
+  std::optional<proto::ObservationConfig> config;
+  if (test_case.level) {
+    config = MakeObservationConfig(*test_case.level);
+  }
+  EXPECT_EQ(ClassifyReason(result, config ? &*config : nullptr),
+            test_case.expected_reason);
+}
+
+constexpr TabObservationClassificationCase kTabObservationCases[] = {
+    {
+        .name = "PageCrashed",
+        .tab_result = TabObservation::TAB_OBSERVATION_PAGE_CRASHED,
+        .expected_reason =
+            ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_PAGE_CRASHED,
+    },
+    {
+        .name = "NoneIgnoresTabErrors",
+        .tab_result = TabObservation::TAB_OBSERVATION_PAGE_CRASHED,
+        .level = proto::ObservationConfig::OBSERVATION_LEVEL_NONE,
+    },
+    {
+        .name = "FetchErrorBothFailed",
+        .tab_result = TabObservation::TAB_OBSERVATION_FETCH_ERROR,
+        .screenshot_result = TabObservation::SCREENSHOT_ERROR,
+        .apc_result = TabObservation::ANNOTATED_PAGE_CONTENT_TIMEOUT,
+        .expected_reason = ActuationTurnMetadata::
+            PERFORM_ACTIONS_RESULT_MISSING_SCREENSHOT_AND_APC,
+    },
+    {
+        .name = "FetchErrorOptionalScreenshotFull",
+        .tab_result = TabObservation::TAB_OBSERVATION_FETCH_ERROR,
+        .screenshot_result = TabObservation::SCREENSHOT_ERROR,
+        .apc_result = TabObservation::ANNOTATED_PAGE_CONTENT_OK,
+        .has_apc = true,
+    },
+    {
+        .name = "FetchErrorMissingApcProtoFull",
+        .tab_result = TabObservation::TAB_OBSERVATION_FETCH_ERROR,
+        .screenshot_result = TabObservation::SCREENSHOT_ERROR,
+        .apc_result = TabObservation::ANNOTATED_PAGE_CONTENT_OK,
+        .has_apc = false,
+        .expected_reason = ActuationTurnMetadata::
+            PERFORM_ACTIONS_RESULT_MISSING_SCREENSHOT_AND_APC,
+    },
+    {
+        .name = "FetchErrorApcFailedFull",
+        .tab_result = TabObservation::TAB_OBSERVATION_FETCH_ERROR,
+        .screenshot_result = TabObservation::SCREENSHOT_OK,
+        .apc_result = TabObservation::ANNOTATED_PAGE_CONTENT_ERROR,
+        .has_screenshot = true,
+        .expected_reason =
+            ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_MISSING_APC,
+    },
+    {
+        .name = "FetchErrorBothSubResultsOk",
+        .tab_result = TabObservation::TAB_OBSERVATION_FETCH_ERROR,
+        .screenshot_result = TabObservation::SCREENSHOT_OK,
+        .apc_result = TabObservation::ANNOTATED_PAGE_CONTENT_OK,
+        .has_screenshot = true,
+        .has_apc = true,
+        .expected_reason =
+            ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_FETCH_ERROR,
+    },
+    {
+        .name = "FetchErrorScreenshotOnlyTimeout",
+        .tab_result = TabObservation::TAB_OBSERVATION_FETCH_ERROR,
+        .screenshot_result = TabObservation::SCREENSHOT_TIMEOUT,
+        .apc_result = TabObservation::ANNOTATED_PAGE_CONTENT_ERROR,
+        .level = proto::ObservationConfig::OBSERVATION_LEVEL_SCREENSHOT_ONLY,
+        .expected_reason =
+            ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_SCREENSHOT_TIMEOUT,
+    },
+    {
+        .name = "FetchErrorScreenshotOnlyError",
+        .tab_result = TabObservation::TAB_OBSERVATION_FETCH_ERROR,
+        .screenshot_result = TabObservation::SCREENSHOT_ERROR,
+        .apc_result = TabObservation::ANNOTATED_PAGE_CONTENT_ERROR,
+        .level = proto::ObservationConfig::OBSERVATION_LEVEL_SCREENSHOT_ONLY,
+        .expected_reason =
+            ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_MISSING_SCREENSHOT,
+    },
+    {
+        .name = "FetchErrorScreenshotOnlyIgnoresApc",
+        .tab_result = TabObservation::TAB_OBSERVATION_FETCH_ERROR,
+        .screenshot_result = TabObservation::SCREENSHOT_OK,
+        .apc_result = TabObservation::ANNOTATED_PAGE_CONTENT_ERROR,
+        .has_screenshot = true,
+        .level = proto::ObservationConfig::OBSERVATION_LEVEL_SCREENSHOT_ONLY,
+    },
+    {
+        .name = "FetchErrorStatusOnly",
+        .tab_result = TabObservation::TAB_OBSERVATION_FETCH_ERROR,
+        .screenshot_result = TabObservation::SCREENSHOT_ERROR,
+        .apc_result = TabObservation::ANNOTATED_PAGE_CONTENT_ERROR,
+        .level = proto::ObservationConfig::OBSERVATION_LEVEL_STATUS_ONLY,
+    },
+    {
+        .name = "ScreenshotTimeoutFullWithApc",
+        .tab_result = TabObservation::TAB_OBSERVATION_SCREENSHOT_TIMEOUT,
+        .has_apc = true,
+    },
+    {
+        .name = "ScreenshotTimeoutFullMissingApc",
+        .tab_result = TabObservation::TAB_OBSERVATION_SCREENSHOT_TIMEOUT,
+        .has_apc = false,
+        .expected_reason = ActuationTurnMetadata::
+            PERFORM_ACTIONS_RESULT_MISSING_SCREENSHOT_AND_APC,
+    },
+    {
+        .name = "ScreenshotTimeoutScreenshotOnly",
+        .tab_result = TabObservation::TAB_OBSERVATION_SCREENSHOT_TIMEOUT,
+        .has_apc = true,
+        .level = proto::ObservationConfig::OBSERVATION_LEVEL_SCREENSHOT_ONLY,
+        .expected_reason =
+            ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_SCREENSHOT_TIMEOUT,
+    },
+};
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    ClassifyActionsResultTabObservationTest,
+    testing::ValuesIn(kTabObservationCases),
+    [](const testing::TestParamInfo<TabObservationClassificationCase>& info) {
+      return std::string(info.param.name);
+    });
+
+TEST_F(ActuationFlowLoggerTest,
+       ClassifyActionsResultFailureChecksContentExpectedByObservationLevel) {
+  // A successful tab observation with APC and no screenshot. Window
+  // observations are not required.
+  ActionsResult result =
+      MakeTabObservationResult(TabObservation::TAB_OBSERVATION_OK);
+  TabObservation& tab = *result.mutable_tabs(0);
+  tab.mutable_annotated_page_content();
+
+  const proto::ObservationConfig apc_only = MakeObservationConfig(
+      proto::ObservationConfig::OBSERVATION_LEVEL_APC_ONLY);
+  const proto::ObservationConfig screenshot_only = MakeObservationConfig(
+      proto::ObservationConfig::OBSERVATION_LEVEL_SCREENSHOT_ONLY);
+  const proto::ObservationConfig unspecified = MakeObservationConfig(
+      proto::ObservationConfig::OBSERVATION_LEVEL_UNSPECIFIED);
+  // The screenshot is optional under full observation when APC is present.
+  EXPECT_EQ(ClassifyReason(result), std::nullopt);
+  EXPECT_EQ(ClassifyReason(result, &unspecified), std::nullopt);
+  EXPECT_EQ(ClassifyReason(result, &apc_only), std::nullopt);
+  EXPECT_EQ(ClassifyReason(result, &screenshot_only),
+            ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_MISSING_SCREENSHOT);
+
+  tab.set_screenshot("png");
+  EXPECT_EQ(ClassifyReason(result), std::nullopt);
+  EXPECT_EQ(ClassifyReason(result, &screenshot_only), std::nullopt);
+
+  // APC is required under full observation.
+  tab.clear_annotated_page_content();
+  EXPECT_EQ(ClassifyReason(result),
+            ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_MISSING_APC);
+  tab.clear_screenshot();
+  EXPECT_EQ(
+      ClassifyReason(result),
+      ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_MISSING_SCREENSHOT_AND_APC);
 }
 
 }  // namespace

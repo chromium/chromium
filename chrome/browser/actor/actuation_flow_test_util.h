@@ -134,6 +134,16 @@ MATCHER_P(HasTabIds, matcher, "") {
       matcher, arg.actuation_turn_metadata().tab_ids(), result_listener);
 }
 
+MATCHER_P(HasActionCount, count, "") {
+  return arg.has_actuation_turn_metadata() &&
+         arg.actuation_turn_metadata().has_action_count() &&
+         arg.actuation_turn_metadata().action_count() == count;
+}
+
+MATCHER(HasNoActionCount, "") {
+  return !arg.actuation_turn_metadata().has_action_count();
+}
+
 MATCHER_P(HasTaskDisposition, disposition, "") {
   return arg.has_actuation_turn_metadata() &&
          arg.actuation_turn_metadata().has_task_disposition() &&
