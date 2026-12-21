@@ -421,6 +421,7 @@ void TabAlertController::OnDiscardContents(TabInterface* tab_interface,
             base::BindRepeating(
                 &TabAlertController::OnRecentlyAudibleStateChanged,
                 base::Unretained(this)));
+    OnRecentlyAudibleStateChanged(audible_helper->WasRecentlyAudible());
   }
 }
 

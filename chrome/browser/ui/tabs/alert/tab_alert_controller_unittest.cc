@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "base/auto_reset.h"
 #include "base/functional/bind.h"
@@ -286,6 +287,27 @@ TEST_F(TabAlertControllerTest, AudioStateUpdatesAlertController) {
   // audio.
   task_environment()->FastForwardBy(base::Seconds(2));
   EXPECT_FALSE(tab_alert_controller()->GetAlertToShow().has_value());
+}
+
+TEST_F(TabAlertControllerTest, DiscardClearsAudioAlert) {
+  SimulateAudioState(true);
+  EXPECT_EQ(tab_alert_controller()->GetAlertToShow(), TabAlert::kAudioPlaying);
+
+  // Discarding replaces the contents and its recently audible helper with
+  // silent ones, so the audio alert should go away.
+  std::unique_ptr<content::WebContents> new_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_.get(),
+                                                        nullptr);
+  ON_CALL(*mock_tab_, GetContents())
+      .WillByDefault(testing::Return(new_contents.get()));
+  recently_audible_helper_.reset();
+  recently_audible_helper_ =
+      std::make_unique<RecentlyAudibleHelper>(*mock_tab_, new_contents.get());
+  tab_alert_controller()->OnDiscardContents(
+      tab_interface(), web_contents_.get(), new_contents.get());
+  EXPECT_FALSE(tab_alert_controller()->GetAlertToShow().has_value());
+
+  std::swap(web_contents_, new_contents);
 }
 
 TEST_F(TabAlertControllerTest, MutedStateReliesOnRecentlyAudible) {
