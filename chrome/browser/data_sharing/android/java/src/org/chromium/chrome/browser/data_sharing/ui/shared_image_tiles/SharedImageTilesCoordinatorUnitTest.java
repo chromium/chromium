@@ -27,6 +27,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.Callback;
@@ -38,14 +39,14 @@ import org.chromium.components.data_sharing.GroupData;
 import org.chromium.components.data_sharing.GroupMember;
 import org.chromium.components.data_sharing.configs.DataSharingAvatarBitmapConfig;
 import org.chromium.ui.base.TestActivity;
-import org.chromium.ui.test.util.MockitoHelper;
 
 import java.util.List;
 
 /** Unit test for {@link SharedImageTilesCoordinator} */
 @RunWith(BaseRobolectricTestRunner.class)
 public class SharedImageTilesCoordinatorUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private static final String COLLABORATION_ID = "collaboration_id";
     private static final String EMAIL = "test@test.com";
@@ -54,6 +55,8 @@ public class SharedImageTilesCoordinatorUnitTest {
     @Mock private CollaborationService mCollaborationService;
     @Mock private DataSharingUIDelegate mDataSharingUiDelegate;
     @Mock private Bitmap mAvatarBitmap;
+    @Mock private Callback<Boolean> mFinishedCallback;
+    @Mock private Callback<Boolean> mFinishedCallback2;
 
     private Activity mActivity;
     private SharedImageTilesCoordinator mSharedImageTilesCoordinator;
@@ -75,7 +78,6 @@ public class SharedImageTilesCoordinatorUnitTest {
         mView = mSharedImageTilesCoordinator.getView();
         mCountTileView = mView.findViewById(R.id.tiles_count);
         mManageIcon = mView.findViewById(R.id.shared_image_tiles_manage);
-        doReturn(mDataSharingUiDelegate).when(mDataSharingService).getUiDelegate();
     }
 
     private void verifyViews(int countVisibility, int iconViewCount, int manageVisibility) {
@@ -160,10 +162,10 @@ public class SharedImageTilesCoordinatorUnitTest {
 
     @Test
     public void testFetchPeopleIcon() {
+        doReturn(mDataSharingUiDelegate).when(mDataSharingService).getUiDelegate();
         simulateReadGroupWith2ValidMembers();
-        Callback<Boolean> mockFinishedCallback = MockitoHelper.mockCallback();
         mSharedImageTilesCoordinator.fetchImagesForCollaborationId(
-                COLLABORATION_ID, mockFinishedCallback);
+                COLLABORATION_ID, mFinishedCallback);
 
         ArgumentCaptor<DataSharingAvatarBitmapConfig> configCaptor =
                 ArgumentCaptor.forClass(DataSharingAvatarBitmapConfig.class);
@@ -177,7 +179,7 @@ public class SharedImageTilesCoordinatorUnitTest {
                 .getDataSharingAvatarCallback()
                 .onAvatarLoaded(mAvatarBitmap);
 
-        verify(mockFinishedCallback, never()).onResult(anyBoolean());
+        verify(mFinishedCallback, never()).onResult(anyBoolean());
 
         // Finished callback should only be called when all bitmaps returns.
         configCaptor
@@ -186,29 +188,29 @@ public class SharedImageTilesCoordinatorUnitTest {
                 .getDataSharingAvatarCallback()
                 .onAvatarLoaded(mAvatarBitmap);
 
-        verify(mockFinishedCallback).onResult(true);
+        verify(mFinishedCallback).onResult(true);
     }
 
     @Test
     public void testFetchPeopleIconFailure() {
+        doReturn(mDataSharingUiDelegate).when(mDataSharingService).getUiDelegate();
         simulateReadGroupWith2ValidMembers();
 
-        Callback<Boolean> mockFinishedCallback = MockitoHelper.mockCallback();
         mSharedImageTilesCoordinator.fetchImagesForCollaborationId(
-                COLLABORATION_ID, mockFinishedCallback);
+                COLLABORATION_ID, mFinishedCallback);
 
-        verify(mockFinishedCallback, never()).onResult(anyBoolean());
+        verify(mFinishedCallback, never()).onResult(anyBoolean());
 
         // A new update would fail the previous ongoing update.
-        Callback<Boolean> mockFinishedCallback2 = MockitoHelper.mockCallback();
         mSharedImageTilesCoordinator.fetchImagesForCollaborationId(
-                COLLABORATION_ID, mockFinishedCallback2);
+                COLLABORATION_ID, mFinishedCallback2);
 
-        verify(mockFinishedCallback).onResult(false);
+        verify(mFinishedCallback).onResult(false);
     }
 
     @Test
     public void testUpdateGroupMembers() {
+        doReturn(mDataSharingUiDelegate).when(mDataSharingService).getUiDelegate();
         GroupMember memberValid1 =
                 new GroupMember(
                         /* gaiaId= */ null,

@@ -31,13 +31,13 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
 import org.chromium.components.browser_ui.widget.RoundedIconGenerator;
-import org.chromium.ui.test.util.MockitoHelper;
 import org.chromium.url.GURL;
 
 import java.util.Arrays;
@@ -46,11 +46,14 @@ import java.util.List;
 
 @RunWith(BaseRobolectricTestRunner.class)
 public class BulkFaviconUtilUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Profile mProfile;
     @Mock private FaviconHelper mFaviconHelper;
     @Mock private RoundedIconGenerator mRoundedIconGenerator;
+    @Mock private Callback<List<Bitmap>> mBitmapCallback;
+    @Mock private Callback<List<Drawable>> mDrawableCallback;
     @Captor private ArgumentCaptor<FaviconHelper.FaviconImageCallback> mCallbackCaptor;
     @Captor private ArgumentCaptor<List<Bitmap>> mResultCaptor;
     @Captor private ArgumentCaptor<List<Drawable>> mDrawableResultCaptor;
@@ -77,9 +80,9 @@ public class BulkFaviconUtilUnitTest {
 
     @Test
     public void testFetchAsBitmap_emptyList() {
-        Callback<List<Bitmap>> callback = MockitoHelper.mockCallback();
-        mBulkFaviconUtil.fetchAsBitmap(mContext, mProfile, Collections.emptyList(), 16, callback);
-        verify(callback).onResult(Collections.emptyList());
+        mBulkFaviconUtil.fetchAsBitmap(
+                mContext, mProfile, Collections.emptyList(), 16, mBitmapCallback);
+        verify(mBitmapCallback).onResult(Collections.emptyList());
         verify(mFaviconHelper, never())
                 .getForeignFaviconImageForURL(any(), any(), anyInt(), anyBoolean(), any());
     }
@@ -100,9 +103,9 @@ public class BulkFaviconUtilUnitTest {
                         anyBoolean(),
                         mCallbackCaptor.capture());
 
-        Callback<List<Bitmap>> callback = MockitoHelper.mockCallback();
-        mBulkFaviconUtil.fetchAsBitmap(mContext, mProfile, Arrays.asList(mGurl1), 16, callback);
-        verify(callback).onResult(Arrays.asList(mockBitmap));
+        mBulkFaviconUtil.fetchAsBitmap(
+                mContext, mProfile, Arrays.asList(mGurl1), 16, mBitmapCallback);
+        verify(mBitmapCallback).onResult(Arrays.asList(mockBitmap));
     }
 
     @Test
@@ -135,9 +138,8 @@ public class BulkFaviconUtilUnitTest {
                         anyBoolean(),
                         mCallbackCaptor.capture());
 
-        Callback<List<Bitmap>> callback = MockitoHelper.mockCallback();
-        mBulkFaviconUtil.fetchAsBitmap(mContext, mProfile, mGurlList, 16, callback);
-        verify(callback).onResult(Arrays.asList(mockBitmap1, mockBitmap2));
+        mBulkFaviconUtil.fetchAsBitmap(mContext, mProfile, mGurlList, 16, mBitmapCallback);
+        verify(mBitmapCallback).onResult(Arrays.asList(mockBitmap1, mockBitmap2));
     }
 
     @Test
@@ -155,19 +157,19 @@ public class BulkFaviconUtilUnitTest {
                         anyBoolean(),
                         mCallbackCaptor.capture());
 
-        Callback<List<Bitmap>> callback = MockitoHelper.mockCallback();
-        mBulkFaviconUtil.fetchAsBitmap(mContext, mProfile, Arrays.asList(mGurl1), 16, callback);
+        mBulkFaviconUtil.fetchAsBitmap(
+                mContext, mProfile, Arrays.asList(mGurl1), 16, mBitmapCallback);
 
         // Verify that the default favicon is used.
-        verify(callback).onResult(mResultCaptor.capture());
+        verify(mBitmapCallback).onResult(mResultCaptor.capture());
         assertEquals(1, mResultCaptor.getValue().size());
     }
 
     @Test
     public void testFetchAsDrawable_emptyList() {
-        Callback<List<Drawable>> callback = MockitoHelper.mockCallback();
-        mBulkFaviconUtil.fetchAsDrawable(mContext, mProfile, Collections.emptyList(), 16, callback);
-        verify(callback).onResult(Collections.emptyList());
+        mBulkFaviconUtil.fetchAsDrawable(
+                mContext, mProfile, Collections.emptyList(), 16, mDrawableCallback);
+        verify(mDrawableCallback).onResult(Collections.emptyList());
         verify(mFaviconHelper, never())
                 .getForeignFaviconImageForURL(any(), any(), anyInt(), anyBoolean(), any());
     }
@@ -188,10 +190,10 @@ public class BulkFaviconUtilUnitTest {
                         anyBoolean(),
                         mCallbackCaptor.capture());
 
-        Callback<List<Drawable>> callback = MockitoHelper.mockCallback();
-        mBulkFaviconUtil.fetchAsDrawable(mContext, mProfile, Arrays.asList(mGurl1), 16, callback);
+        mBulkFaviconUtil.fetchAsDrawable(
+                mContext, mProfile, Arrays.asList(mGurl1), 16, mDrawableCallback);
 
-        verify(callback).onResult(mDrawableResultCaptor.capture());
+        verify(mDrawableCallback).onResult(mDrawableResultCaptor.capture());
         assertEquals(1, mDrawableResultCaptor.getValue().size());
         assertTrue(mDrawableResultCaptor.getValue().get(0) != null);
     }
@@ -226,10 +228,9 @@ public class BulkFaviconUtilUnitTest {
                         anyBoolean(),
                         mCallbackCaptor.capture());
 
-        Callback<List<Drawable>> callback = MockitoHelper.mockCallback();
-        mBulkFaviconUtil.fetchAsDrawable(mContext, mProfile, mGurlList, 16, callback);
+        mBulkFaviconUtil.fetchAsDrawable(mContext, mProfile, mGurlList, 16, mDrawableCallback);
 
-        verify(callback).onResult(mDrawableResultCaptor.capture());
+        verify(mDrawableCallback).onResult(mDrawableResultCaptor.capture());
         assertEquals(2, mDrawableResultCaptor.getValue().size());
         assertTrue(mDrawableResultCaptor.getValue().get(0) != null);
         assertTrue(mDrawableResultCaptor.getValue().get(1) != null);
@@ -258,11 +259,11 @@ public class BulkFaviconUtilUnitTest {
                 .when(mRoundedIconGenerator)
                 .generateIconForUrl(eq(mGurl1));
 
-        Callback<List<Drawable>> callback = MockitoHelper.mockCallback();
-        mBulkFaviconUtil.fetchAsDrawable(mContext, mProfile, Arrays.asList(mGurl1), 16, callback);
+        mBulkFaviconUtil.fetchAsDrawable(
+                mContext, mProfile, Arrays.asList(mGurl1), 16, mDrawableCallback);
 
         // Verify that the default favicon is used.
-        verify(callback).onResult(mDrawableResultCaptor.capture());
+        verify(mDrawableCallback).onResult(mDrawableResultCaptor.capture());
         assertEquals(1, mDrawableResultCaptor.getValue().size());
         assertTrue(mDrawableResultCaptor.getValue().get(0) != null);
     }

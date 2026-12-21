@@ -28,6 +28,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -44,7 +45,8 @@ import org.chromium.ui.modelutil.PropertyModel;
 /** Unit tests for {@link VersioningMessageBanner}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class VersioningMessageBannerUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Context mContext;
     @Mock private MessageDispatcher mMessageDispatcher;
@@ -58,8 +60,6 @@ public class VersioningMessageBannerUnitTest {
     @Before
     public void setUp() {
         TabGroupSyncServiceFactory.setForTesting(mTabGroupSyncService);
-        when(mTabGroupSyncService.getVersioningMessageController())
-                .thenReturn(mVersioningMessageController);
     }
 
     @Test
@@ -75,6 +75,8 @@ public class VersioningMessageBannerUnitTest {
 
     @Test
     public void testMaybeShow_shouldNotShow() {
+        when(mTabGroupSyncService.getVersioningMessageController())
+                .thenReturn(mVersioningMessageController);
         when(mProfile.isOffTheRecord()).thenReturn(false);
         doCallback(1, (Callback<Boolean> callback) -> callback.onResult(false))
                 .when(mVersioningMessageController)
@@ -89,6 +91,8 @@ public class VersioningMessageBannerUnitTest {
 
     @Test
     public void testMaybeShow_shouldShow() {
+        when(mTabGroupSyncService.getVersioningMessageController())
+                .thenReturn(mVersioningMessageController);
         when(mProfile.isOffTheRecord()).thenReturn(false);
         doCallback(1, (Callback<Boolean> callback) -> callback.onResult(true))
                 .when(mVersioningMessageController)

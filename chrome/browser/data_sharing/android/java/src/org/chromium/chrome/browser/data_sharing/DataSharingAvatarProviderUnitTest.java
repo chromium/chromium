@@ -22,6 +22,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -34,7 +35,9 @@ import org.chromium.components.data_sharing.configs.DataSharingAvatarBitmapConfi
 @RunWith(BaseRobolectricTestRunner.class)
 public class DataSharingAvatarProviderUnitTest {
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock private DataSharingUIDelegate mDataSharingUIDelegate;
     @Mock private Callback<Drawable> mAvatarCallback;
     private final Bitmap mBitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);

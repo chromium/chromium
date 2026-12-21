@@ -23,6 +23,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -38,7 +39,9 @@ import java.util.List;
 public class DataSharingFaviconProviderUnitTest {
     private static final GURL TAB_URL = new GURL("https://google.com");
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock private Profile mProfile;
     @Mock private BulkFaviconUtil mBulkFaviconUtil;
     @Mock private Callback<Drawable> mCallback;
