@@ -604,8 +604,7 @@ TEST_F(SendTabToSelfSubMenuControllerTest,
 TEST_F(SendTabToSelfSubMenuControllerTest,
        ItemsUseContextMenuStringAndLegacyIcon) {
   base::test::ScopedFeatureList legacy_icons;
-  legacy_icons.InitWithFeatures(
-      {}, {features::kRoundedIcons, features::kDesktopGlowUp});
+  legacy_icons.InitAndDisableFeature(features::kRoundedIcons);
 
   std::unique_ptr<SendTabToSelfSubMenuController> controller =
       SendTabToSelfSubMenuController::MaybeCreateForTab(

@@ -52,7 +52,6 @@
 #include "ui/base/base_window.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/page_transition_types.h"
-#include "ui/base/ui_base_features.h"
 
 #if BUILDFLAG(ENABLE_PRINT_PREVIEW)
 #include "chrome/browser/printing/print_view_manager.h"
@@ -591,7 +590,7 @@ class GlicContextMenuSimplificationBrowserTest
 };
 
 // Tests that the Glic item precedes the default search provider in the text
-// selection context menu when menu simplification (Desktop Glow Up) is enabled.
+// selection context menu when menu simplification is enabled.
 // This verifies the AppendRevisedTextSelectionSection() code path.
 IN_PROC_BROWSER_TEST_F(GlicContextMenuSimplificationBrowserTest,
                        GlicItemPrecedesSearchProvider) {
@@ -660,7 +659,6 @@ class GlicContextMenuStandardBrowserTest
         /*enabled_features=*/{features::kGlic, features::kGlicContextMenu,
                               features::kGlicShareImage},
         /*disabled_features=*/{features::kMenuSimplification,
-                               features::kDesktopGlowUp,
                                features::kGlicContextMenuBelowSearch});
   }
 
@@ -669,8 +667,8 @@ class GlicContextMenuStandardBrowserTest
 };
 
 // Tests that the Glic item precedes the default search provider in the text
-// selection context menu when menu simplification and Desktop Glow Up are
-// explicitly disabled. This verifies the classic InitMenu() code path.
+// selection context menu when menu simplification is explicitly disabled. This
+// verifies the classic InitMenu() code path.
 IN_PROC_BROWSER_TEST_F(GlicContextMenuStandardBrowserTest,
                        GlicItemPrecedesSearchProvider) {
   TemplateURLService* model =

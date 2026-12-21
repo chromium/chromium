@@ -1390,14 +1390,8 @@ TEST_F(AutocompleteMatchTest, ValidateGetVectorIcons) {
     SCOPED_TRACE(rounded_icons ? "rounded icons enabled"
                                : "rounded icons disabled");
     base::test::ScopedFeatureList scoped_feature_list;
-    if (rounded_icons) {
-      scoped_feature_list.InitAndEnableFeature(features::kRoundedIcons);
-    } else {
-      scoped_feature_list.InitWithFeatures(
-          /*enabled_features=*/{},
-          /*disabled_features=*/{features::kRoundedIcons,
-                                 features::kDesktopGlowUp});
-    }
+    scoped_feature_list.InitWithFeatureState(features::kRoundedIcons,
+                                             rounded_icons);
     EXPECT_EQ(features::IsRoundedIconsEnabled(), rounded_icons);
 
     AutocompleteMatch match;

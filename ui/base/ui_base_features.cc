@@ -512,8 +512,6 @@ BASE_FEATURE_PARAM(int,
                    "acceptable_latency_ms",
                    50);
 
-BASE_FEATURE(kDesktopGlowUp, base::FEATURE_DISABLED_BY_DEFAULT);
-
 BASE_FEATURE(kGlassFrame, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE_PARAM(bool, kGlassExpandOnHoverEnabled, &kGlassFrame, true);
 BASE_FEATURE_PARAM(bool, kGlassFrameEnabledByDefault, &kGlassFrame, true);
@@ -574,8 +572,7 @@ bool IsGlassFrameEnabled() {
 }
 
 bool IsRoundedIconsEnabled() {
-  return base::FeatureList::IsEnabled(kDesktopGlowUp) ||
-         base::FeatureList::IsEnabled(kRoundedIcons);
+  return base::FeatureList::IsEnabled(kRoundedIcons);
 }
 
 bool IsWebUIRoundedIconsEnabled() {

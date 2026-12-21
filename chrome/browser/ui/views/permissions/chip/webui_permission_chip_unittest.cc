@@ -562,8 +562,7 @@ class WebUIPermissionChipIconTest : public WebUIPermissionChipTest,
                                     public testing::WithParamInterface<bool> {
  protected:
   WebUIPermissionChipIconTest() {
-    feature_list_.InitWithFeatureStates({{features::kRoundedIcons, GetParam()},
-                                         {features::kDesktopGlowUp, false}});
+    feature_list_.InitWithFeatureState(features::kRoundedIcons, GetParam());
   }
 
   void SetUp() override {

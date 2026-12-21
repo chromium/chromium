@@ -370,14 +370,7 @@ class FrameViewLinuxRoundedIconsTest
       public testing::WithParamInterface<bool> {
  public:
   void SetUp() override {
-    if (GetParam()) {
-      feature_list_.InitAndEnableFeature(features::kRoundedIcons);
-    } else {
-      feature_list_.InitWithFeatures(
-          /*enabled_features=*/{},
-          /*disabled_features=*/{features::kRoundedIcons,
-                                 features::kDesktopGlowUp});
-    }
+    feature_list_.InitWithFeatureState(features::kRoundedIcons, GetParam());
     FrameViewLinuxTest::SetUp();
   }
 

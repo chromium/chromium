@@ -9642,10 +9642,6 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kGlassFrameDescription, kOsMac,
      FEATURE_VALUE_TYPE(features::kGlassFrame)},
 
-    {"desktop-glow-up", flag_descriptions::kDesktopGlowUpName,
-     flag_descriptions::kDesktopGlowUpDescription, kOsDesktop,
-     FEATURE_VALUE_TYPE(features::kDesktopGlowUp)},
-
     {"rounded-icons", flag_descriptions::kRoundedIconsName,
      flag_descriptions::kRoundedIconsDescription, kOsDesktop,
      FEATURE_VALUE_TYPE(features::kRoundedIcons)},

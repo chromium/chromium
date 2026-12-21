@@ -15,7 +15,6 @@
 #include "components/webui/flags/feature_entry.h"
 #include "content/public/common/content_features.h"
 #include "extensions/buildflags/buildflags.h"
-#include "ui/base/ui_base_features.h"
 
 namespace features {
 
@@ -184,18 +183,15 @@ bool IsTabStripDeclutterInactiveTabCloseHideEnabled() {
 }
 
 bool IsMenuSimplificationEnabled() {
-  return base::FeatureList::IsEnabled(kDesktopGlowUp) ||
-         base::FeatureList::IsEnabled(kMenuSimplification);
+  return base::FeatureList::IsEnabled(kMenuSimplification);
 }
 
 bool IsWebuiRefresh2026Enabled() {
-  return base::FeatureList::IsEnabled(kDesktopGlowUp) ||
-         base::FeatureList::IsEnabled(kWebuiRefresh2026);
+  return base::FeatureList::IsEnabled(kWebuiRefresh2026);
 }
 
 bool IsSettingsRefresh2026Enabled() {
-  return (base::FeatureList::IsEnabled(kDesktopGlowUp) ||
-          base::FeatureList::IsEnabled(kWebuiRefresh2026)) &&
+  return IsWebuiRefresh2026Enabled() &&
          base::FeatureList::IsEnabled(kSettingsRefresh2026);
 }
 
@@ -205,8 +201,7 @@ bool IsSettingsSearch2026Enabled() {
 }
 
 bool IsHistoryPageRefreshEnabled() {
-  return (base::FeatureList::IsEnabled(kDesktopGlowUp) ||
-          base::FeatureList::IsEnabled(kWebuiRefresh2026)) &&
+  return IsWebuiRefresh2026Enabled() &&
          base::FeatureList::IsEnabled(kHistoryPageRefresh);
 }
 

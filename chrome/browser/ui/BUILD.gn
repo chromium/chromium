@@ -1527,7 +1527,6 @@ source_set("ui_features") {
     "//components/search",
     "//components/webui/flags",
     "//content/public/common",
-    "//ui/base:features",
   ]
 }
 

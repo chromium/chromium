@@ -272,9 +272,8 @@ class ToolbarGlicActorTaskIconLegacyIconsTest
     : public ToolbarGlicActorTaskIconTest {
  public:
   ToolbarGlicActorTaskIconLegacyIconsTest()
-      : ToolbarGlicActorTaskIconTest(
-            {features::kGlicActivityHub},
-            {features::kRoundedIcons, features::kDesktopGlowUp}) {}
+      : ToolbarGlicActorTaskIconTest({features::kGlicActivityHub},
+                                     {features::kRoundedIcons}) {}
 };
 
 TEST_F(ToolbarGlicActorTaskIconLegacyIconsTest,

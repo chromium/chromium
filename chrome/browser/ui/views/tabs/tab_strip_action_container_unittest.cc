@@ -566,9 +566,8 @@ class TabStripActionContainerActivityHubLegacyIconsTest
     : public TabStripActionContainerTest {
  public:
   TabStripActionContainerActivityHubLegacyIconsTest()
-      : TabStripActionContainerTest(
-            {{features::kGlicActivityHub, {}}},
-            {features::kRoundedIcons, features::kDesktopGlowUp}) {}
+      : TabStripActionContainerTest({{features::kGlicActivityHub, {}}},
+                                    {features::kRoundedIcons}) {}
 };
 
 TEST_F(TabStripActionContainerActivityHubLegacyIconsTest,

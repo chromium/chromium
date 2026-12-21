@@ -2943,11 +2943,6 @@
     "expiry_milestone": 165
   },
   {
-    "name": "desktop-glow-up",
-    "owners": [ "emshack@chromium.org", "top-chrome-desktop-ui@google.com" ],
-    "expiry_milestone": 165
-  },
-  {
     "name": "device-posture",
     "owners": [ "alexis.menard@intel.com" ],
     "expiry_milestone": 140

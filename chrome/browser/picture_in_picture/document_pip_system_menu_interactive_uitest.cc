@@ -26,7 +26,6 @@
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
-#include "ui/base/ui_base_features.h"
 #include "ui/display/win/screen_win.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/menu/menu_controller.h"
@@ -104,7 +103,6 @@ class DocumentPipSystemMenuInteractiveUiTest
   DocumentPipSystemMenuInteractiveUiTest() {
     scoped_feature_list_.InitWithFeatureStates(
         {{blink::features::kDocumentPictureInPictureAPI, true},
-         {features::kDesktopGlowUp, false},
          {features::kDocumentPipStandaloneWindow, standalone_enabled()},
          {features::kMenuSimplification, menu_simplification_enabled()}});
   }
