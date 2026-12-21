@@ -9,9 +9,13 @@
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "components/keyed_service/core/keyed_service.h"
-#include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
+#include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "components/prefs/pref_change_registrar.h"
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 class ProfileAttributesStorage;
 
@@ -41,8 +45,10 @@ class SigninProfileAttributesUpdater
   // Updates the profile attributes on signin and signout events.
   void UpdateProfileAttributes();
 
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
   // Updates the cached Smart Account Switching tag in `ProfileAttributesEntry`.
   void UpdateAccountSwitchingTag();
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
   // IdentityManager::Observer:
   void OnPrimaryAccountChanged(
@@ -55,7 +61,9 @@ class SigninProfileAttributesUpdater
   base::ScopedObservation<signin::IdentityManager,
                           signin::IdentityManager::Observer>
       identity_manager_observation_{this};
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
   PrefChangeRegistrar pref_change_registrar_;
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 };
 
 #endif  // CHROME_BROWSER_SIGNIN_SIGNIN_PROFILE_ATTRIBUTES_UPDATER_H_

@@ -4,7 +4,6 @@
 
 #include "chrome/browser/signin/signin_profile_attributes_updater.h"
 
-#include <optional>
 #include <utility>
 
 #include "base/files/file_path.h"
@@ -15,7 +14,6 @@
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
-#include "chrome/browser/signin/account_switching_metrics.h"
 #include "chrome/browser/signin/signin_profile_attributes_updater_factory.h"
 #include "chrome/browser/signin/signin_util.h"
 #include "chrome/common/pref_names.h"
@@ -29,8 +27,15 @@
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/sync_preferences/pref_service_syncable.h"
 #include "content/public/test/browser_task_environment.h"
+#include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include <optional>
+
+#include "chrome/browser/signin/account_switching_metrics.h"
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 namespace {
 #if !BUILDFLAG(IS_CHROMEOS)
@@ -216,6 +221,7 @@ TEST_F(SigninProfileAttributesUpdaterWithForceSigninTest, IsSigninRequired) {
   EXPECT_TRUE(entry->IsSigninRequired());
 }
 
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
 TEST_F(SigninProfileAttributesUpdaterTest, AccountSwitchingTagStartupRefresh) {
   ProfileAttributesEntry* entry =
       profile_manager_.profile_attributes_storage()
@@ -317,7 +323,6 @@ TEST_F(SigninProfileAttributesUpdaterTest,
             SigninPrefs::AccountSwitchingTag::kNone);
 }
 
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
 TEST_F(SigninProfileAttributesUpdaterTest,
        AccountSwitchingTagFollowsMetricsWriters) {
   ProfileAttributesEntry* entry =
@@ -360,6 +365,36 @@ TEST_F(SigninProfileAttributesUpdaterTest,
           .GetGaiaId();
   signin::OnAccountSwitchingPrimaryAccountSet(*profile_->GetPrefs(),
                                               other_gaia_id, std::nullopt);
+  EXPECT_EQ(entry->GetAccountSwitchingTag(),
+            SigninPrefs::AccountSwitchingTag::kNone);
+}
+#else
+TEST_F(SigninProfileAttributesUpdaterTest,
+       AccountSwitchingTagIgnoredWithoutDiceSupport) {
+  ProfileAttributesEntry* entry =
+      profile_manager_.profile_attributes_storage()
+          ->GetProfileAttributesWithPath(profile_->GetPath());
+  ASSERT_NE(entry, nullptr);
+
+  // Neither startup refresh nor live `SigninPrefs` writes copy the tag on
+  // platforms without DICE support.
+  signin_profile_attributes_updater_.reset();
+  const GaiaId gaia_id =
+      identity_test_env_
+          .MakePrimaryAccountAvailable(kEmail, signin::ConsentLevel::kSignin)
+          .GetGaiaId();
+  SigninPrefs signin_prefs(*profile_->GetPrefs());
+  signin_prefs.SetAccountSwitchingTag(
+      gaia_id, SigninPrefs::AccountSwitchingTag::kSwitchedTo,
+      base::Time::Now());
+  RecreateSigninProfileAttributesUpdater();
+  EXPECT_EQ(entry->GetGAIAId(), gaia_id);
+  EXPECT_EQ(entry->GetAccountSwitchingTag(),
+            SigninPrefs::AccountSwitchingTag::kNone);
+
+  signin_prefs.SetAccountSwitchingTag(
+      gaia_id, SigninPrefs::AccountSwitchingTag::kSwitchedBack,
+      base::Time::Now());
   EXPECT_EQ(entry->GetAccountSwitchingTag(),
             SigninPrefs::AccountSwitchingTag::kNone);
 }

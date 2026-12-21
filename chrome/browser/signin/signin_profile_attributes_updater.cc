@@ -6,16 +6,20 @@
 
 #include <string>
 
-#include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/signin/signin_util.h"
 #include "chrome/common/pref_names.h"
 #include "components/signin/public/base/consent_level.h"
-#include "components/signin/public/base/signin_prefs.h"
+#include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "google_apis/gaia/gaia_auth_util.h"
 #include "google_apis/gaia/gaia_id.h"
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "base/functional/bind.h"
+#include "components/signin/public/base/signin_prefs.h"
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 SigninProfileAttributesUpdater::SigninProfileAttributesUpdater(
     signin::IdentityManager* identity_manager,
@@ -29,6 +33,7 @@ SigninProfileAttributesUpdater::SigninProfileAttributesUpdater(
   CHECK(identity_manager_, base::NotFatalUntil::M162);
   CHECK(profile_attributes_storage_, base::NotFatalUntil::M162);
   identity_manager_observation_.Observe(identity_manager_.get());
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
   if (prefs_) {
     pref_change_registrar_.Init(prefs_);
     SigninPrefs::ObserveSigninPrefsChanges(
@@ -37,6 +42,7 @@ SigninProfileAttributesUpdater::SigninProfileAttributesUpdater(
             &SigninProfileAttributesUpdater::UpdateAccountSwitchingTag,
             base::Unretained(this)));
   }
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
   UpdateProfileAttributes();
 }
@@ -45,7 +51,9 @@ SigninProfileAttributesUpdater::~SigninProfileAttributesUpdater() = default;
 
 void SigninProfileAttributesUpdater::Shutdown() {
   identity_manager_observation_.Reset();
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
   pref_change_registrar_.Reset();
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 }
 
 void SigninProfileAttributesUpdater::UpdateProfileAttributes() {
@@ -77,9 +85,12 @@ void SigninProfileAttributesUpdater::UpdateProfileAttributes() {
         identity_manager_->HasPrimaryAccount(signin::ConsentLevel::kSync));
   }
 
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
   UpdateAccountSwitchingTag();
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 }
 
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
 void SigninProfileAttributesUpdater::UpdateAccountSwitchingTag() {
   ProfileAttributesEntry* entry =
       profile_attributes_storage_->GetProfileAttributesWithPath(profile_path_);
@@ -95,6 +106,7 @@ void SigninProfileAttributesUpdater::UpdateAccountSwitchingTag() {
           : SigninPrefs(*prefs_).GetAccountSwitchingTag(account_info.gaia);
   entry->SetAccountSwitchingTag(tag);
 }
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 void SigninProfileAttributesUpdater::OnPrimaryAccountChanged(
     const signin::PrimaryAccountChangeEvent& event) {
