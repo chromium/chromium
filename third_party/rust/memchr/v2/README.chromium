@@ -1,7 +1,7 @@
 Name: memchr
 URL: https://crates.io/crates/memchr
-Version: 2.8.3
-Revision: 5fdb40c054e1fff359a2f7bdf7f87a13b34b465d
+Version: 2.8.4
+Revision: 9a179612d1a534ccd33546b9b21b44cc4ab3dfa6
 Update Mechanism: Manual (https://crbug.com/449898466)
 License: MIT
 License File: //third_party/rust/chromium_crates_io/vendor/memchr-v2/LICENSE-MIT
