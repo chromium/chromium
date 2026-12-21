@@ -5303,24 +5303,7 @@ void StyleEngine::DetachDisplayLockedFlatTreeMovedNodesIfNeeded() {
   moved_nodes.swap(flat_tree_moved_nodes_);
   DisplayLockDocumentState& display_lock_state =
       GetDocument().GetDisplayLockDocumentState();
-  if (!GetDocument().TopLayerElements().empty()) {
-    // Flat-tree moves via moveBefore() or slot reassignment keep open
-    // popovers/dialogs in the top layer without calling
-    // ElementAddedToTopLayer() or ElementRemovedFromTopLayer(). Recompute which
-    // display locks have top-layer descendants now that slot assignments are
-    // clean. This must happen even if no locks are currently locked (so
-    // unlocked locks update SubtreeHasTopLayerElement()) and before checking
-    // LockedAncestorPreventingStyle() below (as a moved top-layer descendant
-    // unlocks an off-screen content-visibility:auto ancestor).
-    display_lock_state.UpdateTopLayerElementAncestorLocks();
-  }
-  display_lock_state.UpdateFocusInclusiveAncestorLocks();
-  // Moving a node in the flat tree (moveBefore() or slot reassignment) can
-  // change which display locks have a view-transition participant below them,
-  // without any notification from the view transition itself. Recompute the
-  // ancestor flags now, before style recalc, so that a lock's state does not
-  // change mid-recalc (crbug.com/591883275).
-  display_lock_state.NotifyViewTransitionPseudoTreeChanged();
+  display_lock_state.ProcessFlatTreeMovedNodes();
   if (display_lock_state.LockedDisplayLockCount() == 0) {
     return;
   }

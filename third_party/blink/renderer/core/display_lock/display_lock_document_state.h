@@ -115,6 +115,10 @@ class CORE_EXPORT DisplayLockDocumentState final
   // (for top-layer elements, focus, or active view transitions).
   bool NeedsNodeMoveUpdate() const;
 
+  // Updates display-lock ancestor state (top-layer, focus, and view
+  // transitions) after flat-tree node moves once slot assignments are clean.
+  void ProcessFlatTreeMovedNodes();
+
   // Returns true if flat-tree traversal for display-lock updates must be
   // deferred because slot assignment recalc is already in progress or
   // forbidden while dirty.

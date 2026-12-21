@@ -393,6 +393,27 @@ bool DisplayLockDocumentState::NeedsNodeMoveUpdate() const {
           !view_transition_display_lock_contexts_.empty());
 }
 
+void DisplayLockDocumentState::ProcessFlatTreeMovedNodes() {
+  if (!document_->TopLayerElements().empty()) {
+    // Flat-tree moves via moveBefore() or slot reassignment keep open
+    // popovers/dialogs in the top layer without calling
+    // ElementAddedToTopLayer() or ElementRemovedFromTopLayer(). Recompute which
+    // display locks have top-layer descendants now that slot assignments are
+    // clean. This must happen even if no locks are currently locked (so
+    // unlocked locks update SubtreeHasTopLayerElement()) and before checking
+    // LockedAncestorPreventingStyle() (as a moved top-layer descendant unlocks
+    // an off-screen content-visibility:auto ancestor).
+    UpdateTopLayerElementAncestorLocks();
+  }
+  UpdateFocusInclusiveAncestorLocks();
+  // Moving a node in the flat tree (moveBefore() or slot reassignment) can
+  // change which display locks have a view-transition participant below them,
+  // without any notification from the view transition itself. Recompute the
+  // ancestor flags now, before style recalc, so that a lock's state does not
+  // change mid-recalc (crbug.com/591883275).
+  NotifyViewTransitionPseudoTreeChanged();
+}
+
 void DisplayLockDocumentState::ElementAddedToTopLayer(Element* element) {
   // ::backdrop is added to the top layer alongside or after its originating
   // element, which already owns top-layer display-lock state. Updating locks
