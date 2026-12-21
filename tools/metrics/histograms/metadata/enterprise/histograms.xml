@@ -777,25 +777,31 @@ chromium-metrics-reviews@google.com.
   <token key="Scope" variants="ReportingScope"/>
 </histogram>
 
-<histogram name="Enterprise.BrowserSignin.UserScope.PolicyValue"
+<histogram name="Enterprise.BrowserSignin.CloudUserScope.PolicyValue"
     enum="BrowserSigninMode" expires_after="2027-10-14">
   <owner>ydago@chromium.org</owner>
   <owner>zmin@chromium.org</owner>
   <summary>
-    Recorded when the BrowserSignin policy is configured with user scope and
-    applied to preferences. Records the policy value (0=Disabled, 1=Enabled,
-    2=Forced). Recorded at browser startup and when user policies are fetched.
+    Recorded when the BrowserSignin policy is configured as a cloud user policy
+    (POLICY_SCOPE_USER and POLICY_SOURCE_CLOUD) and applied to preferences.
+    Records the policy value (0=Disabled, 1=Enabled, 2=Forced). Recorded at
+    browser startup and when user policies are fetched across supported
+    platforms (Windows, macOS, Linux, Android, iOS). Caches a single
+    process-wide value in the singleton handler, so it may re-record on iOS or
+    cross-store policy updates.
   </summary>
 </histogram>
 
-<histogram name="Enterprise.BrowserSignin.UserScope.SignoutAction"
+<histogram name="Enterprise.BrowserSignin.CloudUserScope.SignoutAction"
     enum="BrowserSigninUserScopeSignoutAction" expires_after="2027-10-14">
   <owner>ydago@chromium.org</owner>
   <owner>zmin@chromium.org</owner>
   <summary>
     Recorded when sign-in is disallowed on a profile because the BrowserSignin
-    policy is set to 0 (Disabled) at user scope. Records whether the user was
-    signed out directly or prompted to delete the profile.
+    policy is set to 0 (Disabled) as a cloud user policy (POLICY_SCOPE_USER and
+    POLICY_SOURCE_CLOUD). Recorded on desktop (Windows, macOS, Linux) only, for
+    signed-in profiles, typically on next startup. When triggered, this records
+    whether the user was signed out directly or prompted to delete the profile.
   </summary>
 </histogram>
 

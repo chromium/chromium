@@ -15,6 +15,7 @@
 #include "chrome/credential_provider/common/gcp_strings.h"
 #include "components/policy/core/browser/policy_error_map.h"
 #include "components/policy/core/common/policy_map.h"
+#include "components/policy/core/common/policy_types.h"
 #include "components/policy/policy_constants.h"
 #include "components/prefs/pref_value_map.h"
 #include "components/signin/public/base/signin_pref_names.h"
@@ -38,7 +39,8 @@ bool BrowserSigninPolicyHandler::CheckPolicySettings(const PolicyMap& policies,
   }
 
   const PolicyMap::Entry* entry = policies.Get(policy_name());
-  if (entry && entry->scope == POLICY_SCOPE_USER && errors) {
+  if (entry && entry->scope == POLICY_SCOPE_USER &&
+      entry->source == POLICY_SOURCE_CLOUD && errors) {
     errors->AddError(policy_name(),
                      IDS_POLICY_BROWSER_SIGNIN_USER_SCOPE_WARNING,
                      /*error_path=*/{}, PolicyMap::MessageType::kWarning);
@@ -69,12 +71,13 @@ void BrowserSigninPolicyHandler::ApplyPolicySettings(const PolicyMap& policies,
   }
 
   const PolicyMap::Entry* entry = policies.Get(policy_name());
-  if (entry && entry->scope == POLICY_SCOPE_USER) {
+  if (entry && entry->scope == POLICY_SCOPE_USER &&
+      entry->source == POLICY_SOURCE_CLOUD) {
     auto mode = static_cast<BrowserSigninMode>(value->GetInt());
     if (last_recorded_user_scope_value_ != mode) {
       last_recorded_user_scope_value_ = mode;
       base::UmaHistogramEnumeration(
-          "Enterprise.BrowserSignin.UserScope.PolicyValue", mode);
+          "Enterprise.BrowserSignin.CloudUserScope.PolicyValue", mode);
     }
   } else {
     last_recorded_user_scope_value_.reset();

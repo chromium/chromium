@@ -4,9 +4,12 @@
 
 #include "chrome/browser/signin/accounts_policy_manager.h"
 
+#include <utility>
+
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/values.h"
 #include "build/buildflag.h"
 #include "chrome/browser/policy/browser_signin_policy_handler.h"
 #include "chrome/browser/profiles/profile_manager.h"
@@ -21,6 +24,7 @@
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/core/common/policy_service_impl.h"
+#include "components/policy/core/common/policy_types.h"
 #include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/signin_pref_names.h"
@@ -135,6 +139,30 @@ class AccountsPolicyManagerTest : public testing::Test {
   }
 
  protected:
+  void VerifyBrowserSigninDisabledDoesNotLogSignoutMetric(
+      policy::PolicyScope scope,
+      policy::PolicySource source) {
+    base::HistogramTester histogram_tester;
+    CreateTestingProfileWithPolicyProvider();
+
+    policy::PolicyMap policies;
+    policies.Set(
+        policy::key::kBrowserSignin, policy::POLICY_LEVEL_MANDATORY, scope,
+        source,
+        base::Value(std::to_underlying(policy::BrowserSigninMode::kDisabled)),
+        /*external_data_fetcher=*/nullptr);
+    policy_provider_.UpdateChromePolicy(policies);
+
+    GetIdentityTestEnv()->MakePrimaryAccountAvailable(
+        "test@foo.com", signin::ConsentLevel::kSignin);
+    GetProfile()->GetPrefs()->SetBoolean(prefs::kSigninAllowed, false);
+
+    EXPECT_FALSE(GetIdentityTestEnv()->identity_manager()->HasPrimaryAccount(
+        signin::ConsentLevel::kSignin));
+    histogram_tester.ExpectTotalCount(
+        "Enterprise.BrowserSignin.CloudUserScope.SignoutAction", 0);
+  }
+
   testing::NiceMock<policy::MockConfigurationPolicyProvider> policy_provider_;
 
  private:
@@ -289,7 +317,7 @@ TEST_F(AccountsPolicyManagerTest,
   EXPECT_FALSE(GetIdentityTestEnv()->identity_manager()->HasPrimaryAccount(
       signin::ConsentLevel::kSignin));
   histogram_tester.ExpectUniqueSample(
-      "Enterprise.BrowserSignin.UserScope.SignoutAction",
+      "Enterprise.BrowserSignin.CloudUserScope.SignoutAction",
       AccountsPolicyManager::BrowserSigninUserScopeSignoutAction::kSignedOut,
       1);
 }
@@ -325,7 +353,7 @@ TEST_F(AccountsPolicyManagerTest,
 
   EXPECT_EQ(1u, GetProfileManager()->profile_manager()->GetNumberOfProfiles());
   histogram_tester.ExpectUniqueSample(
-      "Enterprise.BrowserSignin.UserScope.SignoutAction",
+      "Enterprise.BrowserSignin.CloudUserScope.SignoutAction",
       AccountsPolicyManager::BrowserSigninUserScopeSignoutAction::
           kDeleteProfilePrompted,
       1);
@@ -333,23 +361,18 @@ TEST_F(AccountsPolicyManagerTest,
 
 TEST_F(AccountsPolicyManagerTest,
        MachineScopeBrowserSigninDisabledDoesNotLogSignoutMetric) {
-  base::HistogramTester histogram_tester;
-  CreateTestingProfileWithPolicyProvider();
+  VerifyBrowserSigninDisabledDoesNotLogSignoutMetric(
+      policy::POLICY_SCOPE_MACHINE, policy::POLICY_SOURCE_PLATFORM);
+}
 
-  policy::PolicyMap policies;
-  policies.Set(
-      policy::key::kBrowserSignin, policy::POLICY_LEVEL_MANDATORY,
-      policy::POLICY_SCOPE_MACHINE, policy::POLICY_SOURCE_PLATFORM,
-      base::Value(static_cast<int>(policy::BrowserSigninMode::kDisabled)),
-      nullptr);
-  policy_provider_.UpdateChromePolicy(policies);
+TEST_F(AccountsPolicyManagerTest,
+       PlatformUserScopeBrowserSigninDisabledDoesNotLogSignoutMetric) {
+  VerifyBrowserSigninDisabledDoesNotLogSignoutMetric(
+      policy::POLICY_SCOPE_USER, policy::POLICY_SOURCE_PLATFORM);
+}
 
-  GetIdentityTestEnv()->MakePrimaryAccountAvailable(
-      "test@foo.com", signin::ConsentLevel::kSignin);
-  GetProfile()->GetPrefs()->SetBoolean(prefs::kSigninAllowed, false);
-
-  EXPECT_FALSE(GetIdentityTestEnv()->identity_manager()->HasPrimaryAccount(
-      signin::ConsentLevel::kSignin));
-  histogram_tester.ExpectTotalCount(
-      "Enterprise.BrowserSignin.UserScope.SignoutAction", 0);
+TEST_F(AccountsPolicyManagerTest,
+       MachineCloudScopeBrowserSigninDisabledDoesNotLogSignoutMetric) {
+  VerifyBrowserSigninDisabledDoesNotLogSignoutMetric(
+      policy::POLICY_SCOPE_MACHINE, policy::POLICY_SOURCE_CLOUD);
 }

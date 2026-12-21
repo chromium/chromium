@@ -41,6 +41,7 @@
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/core/common/policy_namespace.h"
 #include "components/policy/core/common/policy_service.h"
+#include "components/policy/core/common/policy_types.h"
 #include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
 #include "components/profile_metrics/browser_profile_type.h"
@@ -314,11 +315,12 @@ void AccountsPolicyManager::EnsurePrimaryAccountAllowedForProfile(
         policies.Get(policy::key::kBrowserSignin);
     const base::Value* entry_value =
         entry ? entry->value(base::Value::Type::INTEGER) : nullptr;
-    if (entry && entry->scope == policy::POLICY_SCOPE_USER && entry_value &&
+    if (entry && entry->scope == policy::POLICY_SCOPE_USER &&
+        entry->source == policy::POLICY_SOURCE_CLOUD && entry_value &&
         entry_value->GetInt() ==
             static_cast<int>(policy::BrowserSigninMode::kDisabled)) {
       base::UmaHistogramEnumeration(
-          "Enterprise.BrowserSignin.UserScope.SignoutAction",
+          "Enterprise.BrowserSignin.CloudUserScope.SignoutAction",
           is_clear_primary_account_allowed
               ? BrowserSigninUserScopeSignoutAction::kSignedOut
               : BrowserSigninUserScopeSignoutAction::kDeleteProfilePrompted);
