@@ -31,6 +31,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
@@ -152,6 +153,17 @@ public class TabWindowManagerImpl implements TabWindowManager {
     private final Map<TabModelSelector, Integer> mCustomTabsSelectors = new HashMap<>();
 
     private final ActivityStateListener mActivityStateListener = this::onActivityStateChange;
+    private final ProfileManager.Observer mProfileObserver =
+            new ProfileManager.Observer() {
+                @Override
+                public void onProfileAdded(Profile profile) {}
+
+                @Override
+                public void onProfileDestroyed(Profile profile) {
+                    if (profile.isOffTheRecord()) return;
+                    shutdownHeadlessSelectorsOf(profile);
+                }
+            };
     private final TabModelSelectorFactory mSelectorFactory;
     private final AsyncTabParamsManager mAsyncTabParamsManager;
     private final int mMaxSelectors;
@@ -192,8 +204,8 @@ public class TabWindowManagerImpl implements TabWindowManager {
     private final Set<Profile> mPendingRestoreCompleteProfiles = new LinkedHashSet<>();
     private final Set<Profile> mPendingOrphanCleanupProfiles = new LinkedHashSet<>();
     private boolean mHasDeletedOrphanedTabGroupData;
-    // Closed windows left unloaded because their owner was unknown. Holds back cleanup that needs
-    // every window loaded until each of them loads again or loaded state resets.
+    // Closed windows left unloaded because their owner was unknown or destroyed. Holds back cleanup
+    // that needs every window loaded until each of them loads again or loaded state resets.
     private final Set<@WindowId Integer> mSkippedHeadlessReloadWindowIds = new HashSet<>();
     private @AllTabState int mAllTabState = AllTabState.UNINITIALIZED;
     private boolean mTabStateInitialized;
@@ -207,6 +219,7 @@ public class TabWindowManagerImpl implements TabWindowManager {
         mAsyncTabParamsManager = asyncTabParamsManager;
         mMaxSelectors = maxSelectors;
         ApplicationStatus.registerStateListenerForAllActivities(mActivityStateListener);
+        ProfileManager.addObserver(mProfileObserver);
     }
 
     @Override
@@ -882,6 +895,7 @@ public class TabWindowManagerImpl implements TabWindowManager {
         mIsDestroyed = true;
         mCallbackController.destroy();
         ApplicationStatus.unregisterActivityStateListener(mActivityStateListener);
+        ProfileManager.removeObserver(mProfileObserver);
         resetLoadedTabModelsState(/* clearArchivedSelector= */ true);
         mActivityAssignments.clear();
         mWindowIdToSelectors.clear();
@@ -1105,6 +1119,23 @@ public class TabWindowManagerImpl implements TabWindowManager {
         return windowId;
     }
 
+    // Shuts down headless selectors bound to a destroyed profile's services. Their windows stay
+    // persisted, so they are skipped rather than treated as gone.
+    private void shutdownHeadlessSelectorsOf(Profile profile) {
+        for (TabModelSelector selector : new ArrayList<>(mHeadlessAssignments.keySet())) {
+            if (!profile.equals(selector.getProfile(/* offTheRecord= */ false))) continue;
+            @WindowId int windowId = getWindowIdForSelectorChecked(selector);
+            if (shutdownIfHeadlessInternal(windowId)) markWindowSkippedForCleanup(windowId);
+        }
+    }
+
+    private void markWindowSkippedForCleanup(@WindowId int windowId) {
+        mSkippedHeadlessReloadWindowIds.add(windowId);
+        if (mAllTabState == AllTabState.INITIALIZED) {
+            mAllTabState = AllTabState.PENDING_RELOAD;
+        }
+    }
+
     private void pruneShutdownProfiles() {
         mKeepAllTabModelsLoadedProfiles.removeIf(Profile::shutdownStarted);
         mPendingRestoreCompleteProfiles.removeIf(Profile::shutdownStarted);
@@ -1119,14 +1150,20 @@ public class TabWindowManagerImpl implements TabWindowManager {
 
     // Reloads a closed window headlessly under its owner in keep-loaded mode. Never falls back to
     // another profile, since HeadlessTabModelOrchestrator binds tab group sync and tab storage to
-    // the profile it is given; records an unknown owner's window as skipped instead.
+    // the profile it is given; records the window as skipped instead when its owner is unknown or
+    // shutting down, or once every keep-loaded profile has shut down after tab state initialized.
     private void maybeReloadHeadless(@WindowId int windowId, @Nullable Profile ownerProfile) {
         if (mActivityAssignments.isEmpty() && mPendingRecreationTimers.isEmpty()) return;
         pruneShutdownProfiles();
-        if (mKeepAllTabModelsLoadedProfiles.isEmpty()) return;
-        if (ownerProfile == null) {
-            mSkippedHeadlessReloadWindowIds.add(windowId);
-        } else if (!ownerProfile.shutdownStarted()) {
+        if (mKeepAllTabModelsLoadedProfiles.isEmpty()) {
+            if (mTabStateInitialized) {
+                markWindowSkippedForCleanup(windowId);
+            }
+            return;
+        }
+        if (ownerProfile == null || ownerProfile.shutdownStarted()) {
+            markWindowSkippedForCleanup(windowId);
+        } else {
             requestSelectorWithoutActivity(windowId, ownerProfile);
         }
     }

@@ -62,6 +62,7 @@ import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.tab.MockTab;
@@ -2958,6 +2959,95 @@ public class TabWindowManagerImplUnitTest {
         tabWindowManager.destroy();
         destroyActivity(regularController);
         destroyActivity(incognitoController);
+    }
+
+    @Test
+    public void testOnProfileDestroyed_shutsDownOwnedHeadlessSelectorsAndHoldsBackCleanup() {
+        doReturn(true).when(mArchivedTabModelSelector).isTabStateInitialized();
+        Profile regularA = mock(Profile.class);
+        Profile regularB = mock(Profile.class);
+        TabModel modelA = mock(TabModel.class);
+        Destroyable destroyableA = mock(Destroyable.class);
+        Destroyable destroyableB = mock(Destroyable.class);
+        TabModelSelector selectorA =
+                createInitializedSelector(modelA, EmptyTabModel.getInstance(true));
+        TabModelSelector headlessA =
+                createInitializedSelector(mock(TabModel.class), EmptyTabModel.getInstance(true));
+        when(headlessA.getProfile(false)).thenReturn(regularA);
+        TabModelSelector headlessB =
+                createInitializedSelector(mock(TabModel.class), EmptyTabModel.getInstance(true));
+        when(headlessB.getProfile(false)).thenReturn(regularB);
+        when(mTabModelSelectorFactory.buildHeadlessSelector(eq(1), eq(regularA)))
+                .thenReturn(Pair.create(headlessA, destroyableA));
+        when(mTabModelSelectorFactory.buildHeadlessSelector(eq(2), eq(regularB)))
+                .thenReturn(Pair.create(headlessB, destroyableB));
+
+        ActivityController<Activity> controllerA = createActivity();
+        TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
+        tabWindowManager.setArchivedTabModelSelector(mArchivedTabModelSelector);
+        requestTabbedSelector(tabWindowManager, controllerA.get(), regularA, selectorA, 0);
+        tabWindowManager.keepAllTabModelsLoaded(Set.of(1), regularA);
+        tabWindowManager.keepAllTabModelsLoaded(Set.of(2), regularB);
+        assertTrue(tabWindowManager.isAllTabStateInitialized());
+
+        // Native marks shutdown before notifying Java observers.
+        when(regularB.shutdownStarted()).thenReturn(true);
+        ProfileManager.onProfileDestroyed(regularB);
+        verify(destroyableB).destroy();
+        verify(destroyableA, never()).destroy();
+        assertNull(tabWindowManager.getTabModelSelectorById(2));
+
+        // Window 2 stays persisted, so cleanup that needs every window loaded stays held back.
+        assertFalse(tabWindowManager.isAllTabStateInitialized());
+        RobolectricUtil.runAllBackgroundAndUi();
+        verify(modelA, never()).getAllTabGroupIds();
+
+        destroyActivity(controllerA);
+    }
+
+    @Test
+    public void testRecreationExpiry_destroyedOwnerWindowHoldsBackCleanup() {
+        assertRecreationExpiryAfterOwnerDestroyedHoldsBackCleanup(
+                /* ownerIsSoleKeepLoadedProfile= */ false);
+    }
+
+    @Test
+    public void testRecreationExpiry_soleKeepLoadedOwnerDestroyedHoldsBackCleanup() {
+        assertRecreationExpiryAfterOwnerDestroyedHoldsBackCleanup(
+                /* ownerIsSoleKeepLoadedProfile= */ true);
+    }
+
+    // Destroys Profile 1 while its window waits for a replacement Activity, then lets the grace
+    // period expire with Default's window still open.
+    private void assertRecreationExpiryAfterOwnerDestroyedHoldsBackCleanup(
+            boolean ownerIsSoleKeepLoadedProfile) {
+        doReturn(true).when(mArchivedTabModelSelector).isTabStateInitialized();
+        Profile regularA = mock(Profile.class);
+        Profile regularB = mock(Profile.class);
+        TabModelSelector selectorA =
+                createInitializedSelector(mock(TabModel.class), EmptyTabModel.getInstance(true));
+        TabModelSelector selectorB =
+                createInitializedSelector(mock(TabModel.class), EmptyTabModel.getInstance(true));
+
+        ActivityController<Activity> controllerA = createActivity();
+        ActivityController<Activity> controllerB = createActivity();
+        TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
+        tabWindowManager.setArchivedTabModelSelector(mArchivedTabModelSelector);
+        requestTabbedSelector(tabWindowManager, controllerA.get(), regularA, selectorA, 0);
+        requestTabbedSelector(tabWindowManager, controllerB.get(), regularB, selectorB, 1);
+        tabWindowManager.keepAllTabModelsLoaded(
+                Set.of(0, 1), ownerIsSoleKeepLoadedProfile ? regularB : regularA);
+        assertTrue(tabWindowManager.isAllTabStateInitialized());
+
+        tabWindowManager.notifyActivityRecreating(controllerB.get());
+        destroyActivity(controllerB);
+        when(regularB.shutdownStarted()).thenReturn(true);
+        ShadowLooper.idleMainLooper(
+                TabWindowManagerImpl.RECREATION_GRACE_PERIOD_MS, TimeUnit.MILLISECONDS);
+
+        verify(mTabModelSelectorFactory, never()).buildHeadlessSelector(eq(1), any());
+        assertFalse(tabWindowManager.isAllTabStateInitialized());
+        destroyActivity(controllerA);
     }
 
     private SavedTabGroup createSavedGroup(String syncId, TabGroupId groupId) {
