@@ -155,7 +155,6 @@ class Notification {
 
   bool operator<(const Notification& other) const;
   bool operator==(const Notification& other) const;
-  bool operator!=(const Notification& other) const;
 
   int64_t id() const { return id_; }
   const AppMetadata& app_metadata() const { return app_metadata_; }

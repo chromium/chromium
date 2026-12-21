@@ -39,16 +39,7 @@ bool ConnectionAttemptDetails::CorrespondsToConnectionDetails(
 }
 
 bool ConnectionAttemptDetails::operator==(
-    const ConnectionAttemptDetails& other) const {
-  return device_id_pair() == other.device_id_pair() &&
-         connection_medium() == other.connection_medium() &&
-         connection_role() == other.connection_role();
-}
-
-bool ConnectionAttemptDetails::operator!=(
-    const ConnectionAttemptDetails& other) const {
-  return !(*this == other);
-}
+    const ConnectionAttemptDetails& other) const = default;
 
 bool ConnectionAttemptDetails::operator<(
     const ConnectionAttemptDetails& other) const {

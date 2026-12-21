@@ -47,7 +47,6 @@ class BrowserTabsModel {
   ~BrowserTabsModel();
 
   bool operator==(const BrowserTabsModel& other) const;
-  bool operator!=(const BrowserTabsModel& other) const;
 
   bool is_tab_sync_enabled() const { return is_tab_sync_enabled_; }
 

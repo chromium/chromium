@@ -76,7 +76,6 @@ class COMPONENT_EXPORT(CHROMEOS_ONC) OncParsedCertificates {
     ~ClientCertificate();
 
     bool operator==(const ClientCertificate& other) const;
-    bool operator!=(const ClientCertificate& other) const;
 
     const std::string& guid() const { return guid_; }
 

@@ -4,10 +4,6 @@
 
 #include "chromeos/ash/experiences/system_web_apps/types/system_web_app_data.h"
 
-#include <ios>
-#include <ostream>
-#include <tuple>
-
 namespace ash {
 
 base::Value SystemWebAppData::AsDebugValue() const {
@@ -15,9 +11,7 @@ base::Value SystemWebAppData::AsDebugValue() const {
                                            static_cast<int>(system_app_type)));
 }
 
-bool operator==(const SystemWebAppData& chromeos_data1,
-                const SystemWebAppData& chromeos_data2) {
-  return chromeos_data1.system_app_type == chromeos_data2.system_app_type;
-}
+bool operator==(const SystemWebAppData& data1,
+                const SystemWebAppData& data2) = default;
 
 }  // namespace ash

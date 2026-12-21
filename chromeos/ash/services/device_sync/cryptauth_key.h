@@ -89,7 +89,6 @@ class CryptAuthKey {
   base::DictValue AsAsymmetricKeyDictionary() const;
 
   bool operator==(const CryptAuthKey& other) const;
-  bool operator!=(const CryptAuthKey& other) const;
 
  private:
   std::string symmetric_key_;

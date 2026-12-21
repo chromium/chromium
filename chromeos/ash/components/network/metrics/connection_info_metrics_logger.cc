@@ -36,11 +36,7 @@ ConnectionInfoMetricsLogger::ConnectionInfo::ConnectionInfo(
 ConnectionInfoMetricsLogger::ConnectionInfo::~ConnectionInfo() = default;
 
 bool ConnectionInfoMetricsLogger::ConnectionInfo::operator==(
-    const ConnectionInfoMetricsLogger::ConnectionInfo& other) const {
-  return status == other.status && guid == other.guid &&
-         is_user_initiated == other.is_user_initiated &&
-         shill_error == other.shill_error;
-}
+    const ConnectionInfoMetricsLogger::ConnectionInfo& other) const = default;
 
 ConnectionInfoMetricsLogger::ConnectionInfoMetricsLogger() = default;
 

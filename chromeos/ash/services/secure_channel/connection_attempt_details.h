@@ -51,7 +51,6 @@ class ConnectionAttemptDetails {
       const ConnectionDetails& connection_details) const;
 
   bool operator==(const ConnectionAttemptDetails& other) const;
-  bool operator!=(const ConnectionAttemptDetails& other) const;
   bool operator<(const ConnectionAttemptDetails& other) const;
 
  private:

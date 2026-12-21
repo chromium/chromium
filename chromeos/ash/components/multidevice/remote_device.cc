@@ -53,16 +53,7 @@ std::string RemoteDevice::GetDeviceId() const {
   return RemoteDevice::GenerateDeviceId(public_key);
 }
 
-bool RemoteDevice::operator==(const RemoteDevice& other) const {
-  return user_email == other.user_email && instance_id == other.instance_id &&
-         name == other.name && pii_free_name == other.pii_free_name &&
-         public_key == other.public_key &&
-         persistent_symmetric_key == other.persistent_symmetric_key &&
-         last_update_time_millis == other.last_update_time_millis &&
-         software_features == other.software_features &&
-         beacon_seeds == other.beacon_seeds &&
-         bluetooth_public_address == other.bluetooth_public_address;
-}
+bool RemoteDevice::operator==(const RemoteDevice& other) const = default;
 
 bool RemoteDevice::operator<(const RemoteDevice& other) const {
   if (!instance_id.empty() || !other.instance_id.empty())

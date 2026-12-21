@@ -155,20 +155,7 @@ OncParsedCertificates::ClientCertificate::ClientCertificate(
 OncParsedCertificates::ClientCertificate::~ClientCertificate() = default;
 
 bool OncParsedCertificates::ClientCertificate::operator==(
-    const ClientCertificate& other) const {
-  if (guid() != other.guid())
-    return false;
-
-  if (pkcs12_data() != other.pkcs12_data())
-    return false;
-
-  return true;
-}
-
-bool OncParsedCertificates::ClientCertificate::operator!=(
-    const ClientCertificate& other) const {
-  return !(*this == other);
-}
+    const ClientCertificate& other) const = default;
 
 OncParsedCertificates::OncParsedCertificates()
     : OncParsedCertificates(base::ListValue()) {}

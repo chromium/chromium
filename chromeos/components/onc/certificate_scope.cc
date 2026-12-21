@@ -4,8 +4,6 @@
 
 #include "chromeos/components/onc/certificate_scope.h"
 
-#include <tuple>
-
 #include "base/values.h"
 #include "components/onc/onc_constants.h"
 
@@ -53,12 +51,7 @@ CertificateScope& CertificateScope::operator=(const CertificateScope& other) =
 bool CertificateScope::operator<(const CertificateScope& other) const {
   return extension_id_ < other.extension_id_;
 }
-bool CertificateScope::operator==(const CertificateScope& other) const {
-  return extension_id_ == other.extension_id_;
-}
-
-bool CertificateScope::operator!=(const CertificateScope& other) const {
-  return !(*this == other);
-}
+bool CertificateScope::operator==(const CertificateScope& other) const =
+    default;
 
 }  // namespace chromeos::onc

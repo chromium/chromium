@@ -107,16 +107,7 @@ base::DictValue CellularESimProfile::ToDictionaryValue() const {
       .Set(kKeyActivationCode, activation_code_);
 }
 
-bool CellularESimProfile::operator==(const CellularESimProfile& other) const {
-  return state_ == other.state_ && path_ == other.path_ && eid_ == other.eid_ &&
-         iccid_ == other.iccid_ && name_ == other.name_ &&
-         nickname_ == other.nickname_ &&
-         service_provider_ == other.service_provider_ &&
-         activation_code_ == other.activation_code_;
-}
-
-bool CellularESimProfile::operator!=(const CellularESimProfile& other) const {
-  return !(*this == other);
-}
+bool CellularESimProfile::operator==(const CellularESimProfile& other) const =
+    default;
 
 }  // namespace ash

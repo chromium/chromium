@@ -55,10 +55,6 @@ std::string VoiceIsolationUIAppearance::ToString() const {
 }
 
 bool VoiceIsolationUIAppearance::operator==(
-    const VoiceIsolationUIAppearance& other) const {
-  return toggle_type == other.toggle_type &&
-         effect_mode_options == other.effect_mode_options &&
-         show_effect_fallback_message == other.show_effect_fallback_message;
-}
+    const VoiceIsolationUIAppearance& other) const = default;
 
 }  // namespace ash

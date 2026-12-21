@@ -16,13 +16,13 @@ namespace ash {
 // System Web App during reinstall, i.e. before
 // `SystemWebAppManager::OnAppsSynchronized` is called.
 struct SystemWebAppData {
+  friend bool operator==(const SystemWebAppData& data1,
+                         const SystemWebAppData& data2);
+
   base::Value AsDebugValue() const;
 
   SystemWebAppType system_app_type;
 };
-
-bool operator==(const SystemWebAppData& data1, const SystemWebAppData& data2);
-bool operator!=(const SystemWebAppData& data1, const SystemWebAppData& data2);
 
 }  // namespace ash
 

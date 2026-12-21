@@ -179,20 +179,7 @@ bool Notification::operator<(const Notification& other) const {
   return std::tie(timestamp_, id_) < std::tie(other.timestamp_, other.id_);
 }
 
-bool Notification::operator==(const Notification& other) const {
-  return id_ == other.id_ && app_metadata_ == other.app_metadata_ &&
-         timestamp_ == other.timestamp_ && importance_ == other.importance_ &&
-         category_ == other.category_ &&
-         action_id_map_ == other.action_id_map_ &&
-         interaction_behavior_ == other.interaction_behavior_ &&
-         title_ == other.title_ && text_content_ == other.text_content_ &&
-         shared_image_ == other.shared_image_ &&
-         contact_image_ == other.contact_image_;
-}
-
-bool Notification::operator!=(const Notification& other) const {
-  return !(*this == other);
-}
+bool Notification::operator==(const Notification& other) const = default;
 
 std::ostream& operator<<(std::ostream& stream,
                          const Notification::AppMetadata& app_metadata) {

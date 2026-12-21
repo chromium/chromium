@@ -29,7 +29,6 @@ class HostStatusProvider {
     ~HostStatusWithDevice();
 
     bool operator==(const HostStatusWithDevice& other) const;
-    bool operator!=(const HostStatusWithDevice& other) const;
 
     mojom::HostStatus host_status() const { return host_status_; }
 

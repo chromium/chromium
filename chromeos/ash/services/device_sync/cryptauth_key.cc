@@ -142,14 +142,6 @@ base::DictValue CryptAuthKey::AsAsymmetricKeyDictionary() const {
       .Set(kPrivateKeyDictKey, util::EncodeAsValueString(private_key_));
 }
 
-bool CryptAuthKey::operator==(const CryptAuthKey& other) const {
-  return handle_ == other.handle_ && status_ == other.status_ &&
-         type_ == other.type_ && symmetric_key_ == other.symmetric_key_ &&
-         public_key_ == other.public_key_ && private_key_ == other.private_key_;
-}
-
-bool CryptAuthKey::operator!=(const CryptAuthKey& other) const {
-  return !(*this == other);
-}
+bool CryptAuthKey::operator==(const CryptAuthKey& other) const = default;
 
 }  // namespace ash::device_sync

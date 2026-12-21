@@ -69,15 +69,7 @@ HostStatusProvider::HostStatusWithDevice::HostStatusWithDevice(
 HostStatusProvider::HostStatusWithDevice::~HostStatusWithDevice() = default;
 
 bool HostStatusProvider::HostStatusWithDevice::operator==(
-    const HostStatusWithDevice& other) const {
-  return host_status_ == other.host_status_ &&
-         host_device_ == other.host_device_;
-}
-
-bool HostStatusProvider::HostStatusWithDevice::operator!=(
-    const HostStatusWithDevice& other) const {
-  return !(*this == other);
-}
+    const HostStatusWithDevice& other) const = default;
 
 HostStatusProvider::HostStatusProvider() = default;
 

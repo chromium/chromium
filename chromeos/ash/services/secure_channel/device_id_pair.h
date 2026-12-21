@@ -25,7 +25,6 @@ class DeviceIdPair {
   const std::string& local_device_id() const { return local_device_id_; }
 
   bool operator==(const DeviceIdPair& other) const;
-  bool operator!=(const DeviceIdPair& other) const;
   bool operator<(const DeviceIdPair& other) const;
 
  private:

@@ -64,7 +64,6 @@ class COMPONENT_EXPORT(CHROMEOS_NETWORK) CellularESimProfile {
   base::DictValue ToDictionaryValue() const;
 
   bool operator==(const CellularESimProfile& other) const;
-  bool operator!=(const CellularESimProfile& other) const;
 
  private:
   State state_;

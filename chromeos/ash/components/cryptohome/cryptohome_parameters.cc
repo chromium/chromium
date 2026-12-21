@@ -37,9 +37,7 @@ Identification Identification::FromString(const std::string& id) {
   return Identification(id);
 }
 
-bool Identification::operator==(const Identification& other) const {
-  return id_ == other.id_;
-}
+bool Identification::operator==(const Identification& other) const = default;
 
 bool Identification::operator<(const Identification& right) const {
   return id_ < right.id_;
@@ -94,14 +92,7 @@ bool KeyDefinition::ProviderData::operator==(const ProviderData& other) const {
          base::ValuesEquivalent(bytes, other.bytes);
 }
 
-bool KeyDefinition::Policy::operator==(const Policy& other) const {
-  return low_entropy_credential == other.low_entropy_credential &&
-         auth_locked == other.auth_locked;
-}
-
-bool KeyDefinition::Policy::operator!=(const Policy& other) const {
-  return !(*this == other);
-}
+bool KeyDefinition::Policy::operator==(const Policy& other) const = default;
 
 KeyDefinition KeyDefinition::CreateForPassword(
     const std::string& secret,
@@ -156,9 +147,7 @@ Authorization::Authorization(const std::string& key, const KeyLabel& label)
 Authorization::Authorization(const KeyDefinition& key_def)
     : key(key_def.secret), label(key_def.label) {}
 
-bool Authorization::operator==(const Authorization& other) const {
-  return key == other.key && label == other.label;
-}
+bool Authorization::operator==(const Authorization& other) const = default;
 
 Authorization::~Authorization() = default;
 

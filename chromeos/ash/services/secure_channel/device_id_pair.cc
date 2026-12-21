@@ -21,14 +21,7 @@ DeviceIdPair::DeviceIdPair(const DeviceIdPair& other)
 
 DeviceIdPair::~DeviceIdPair() = default;
 
-bool DeviceIdPair::operator==(const DeviceIdPair& other) const {
-  return remote_device_id_ == other.remote_device_id_ &&
-         local_device_id_ == other.local_device_id_;
-}
-
-bool DeviceIdPair::operator!=(const DeviceIdPair& other) const {
-  return !(*this == other);
-}
+bool DeviceIdPair::operator==(const DeviceIdPair& other) const = default;
 
 bool DeviceIdPair::operator<(const DeviceIdPair& other) const {
   if (remote_device_id_ != other.remote_device_id_)

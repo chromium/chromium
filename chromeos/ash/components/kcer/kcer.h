@@ -167,7 +167,6 @@ class COMPONENT_EXPORT(KCER) PublicKey {
   ~PublicKey();
 
   bool operator==(const PublicKey& other) const;
-  bool operator!=(const PublicKey& other) const;
 
   Token GetToken() const { return token_; }
   const Pkcs11Id& GetPkcs11Id() const { return pkcs11_id_; }

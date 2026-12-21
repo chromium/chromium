@@ -37,10 +37,7 @@ struct AssistiveSuggestion {
   std::string text;
   size_t confirmed_length;
 
-  bool operator==(const AssistiveSuggestion& rhs) const {
-    return (mode == rhs.mode && type == rhs.type && text == rhs.text &&
-            confirmed_length == rhs.confirmed_length);
-  }
+  bool operator==(const AssistiveSuggestion& rhs) const = default;
 };
 
 // Holds the surrounding text context used to generate some suggestions.

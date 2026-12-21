@@ -60,9 +60,7 @@ std::string DataWithTimestamp::DataInHex() const {
   return "0x" + base::HexEncode(data);
 }
 
-bool DataWithTimestamp::operator==(const DataWithTimestamp& other) const {
-  return data == other.data && start_timestamp_ms == other.start_timestamp_ms &&
-         end_timestamp_ms == other.end_timestamp_ms;
-}
+bool DataWithTimestamp::operator==(const DataWithTimestamp& other) const =
+    default;
 
 }  // namespace ash::secure_channel

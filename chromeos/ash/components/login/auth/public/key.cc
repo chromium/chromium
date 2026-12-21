@@ -29,10 +29,7 @@ Key::Key(KeyType key_type, const std::string& salt, const std::string& secret)
 
 Key::~Key() = default;
 
-bool Key::operator==(const Key& other) const {
-  return other.key_type_ == key_type_ && other.salt_ == salt_ &&
-         other.secret_ == secret_ && other.label_ == label_;
-}
+bool Key::operator==(const Key& other) const = default;
 
 Key::KeyType Key::GetKeyType() const {
   return key_type_;

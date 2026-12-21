@@ -107,7 +107,6 @@ struct COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_CRYPTOHOME) KeyDefinition {
 
   struct Policy {
     bool operator==(const Policy& other) const;
-    bool operator!=(const Policy& other) const;
 
     bool low_entropy_credential = false;
     bool auth_locked = false;

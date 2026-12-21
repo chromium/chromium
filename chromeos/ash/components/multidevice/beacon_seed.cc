@@ -33,10 +33,7 @@ BeaconSeed& BeaconSeed::operator=(BeaconSeed&& other) noexcept = default;
 
 BeaconSeed::~BeaconSeed() = default;
 
-bool BeaconSeed::operator==(const BeaconSeed& other) const {
-  return data_ == other.data_ && start_time_ == other.start_time_ &&
-         end_time_ == other.end_time_;
-}
+bool BeaconSeed::operator==(const BeaconSeed& other) const = default;
 
 BeaconSeed FromCryptAuthSeed(const cryptauth::BeaconSeed& cryptauth_seed) {
   return BeaconSeed(cryptauth_seed.data(),

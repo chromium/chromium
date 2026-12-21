@@ -35,9 +35,7 @@ CryptAuthEciesEncryptor::PayloadAndKey::PayloadAndKey(
     : payload(payload), key(key) {}
 
 bool CryptAuthEciesEncryptor::PayloadAndKey::operator==(
-    const PayloadAndKey& other) const {
-  return payload == other.payload && key == other.key;
-}
+    const PayloadAndKey& other) const = default;
 
 CryptAuthEciesEncryptor::CryptAuthEciesEncryptor() = default;
 

@@ -41,7 +41,6 @@ class PhoneStatusModel {
 
   struct MobileConnectionMetadata {
     bool operator==(const MobileConnectionMetadata& other) const;
-    bool operator!=(const MobileConnectionMetadata& other) const;
 
     SignalStrength signal_strength;
 
@@ -77,7 +76,6 @@ class PhoneStatusModel {
   ~PhoneStatusModel();
 
   bool operator==(const PhoneStatusModel& other) const;
-  bool operator!=(const PhoneStatusModel& other) const;
 
   MobileStatus mobile_status() const { return mobile_status_; }
 

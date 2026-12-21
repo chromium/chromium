@@ -9,15 +9,7 @@
 namespace ash::phonehub {
 
 bool PhoneStatusModel::MobileConnectionMetadata::operator==(
-    const MobileConnectionMetadata& other) const {
-  return signal_strength == other.signal_strength &&
-         mobile_provider == other.mobile_provider;
-}
-
-bool PhoneStatusModel::MobileConnectionMetadata::operator!=(
-    const MobileConnectionMetadata& other) const {
-  return !(*this == other);
-}
+    const MobileConnectionMetadata& other) const = default;
 
 PhoneStatusModel::PhoneStatusModel(
     MobileStatus mobile_status,
@@ -69,17 +61,8 @@ PhoneStatusModel::PhoneStatusModel(const PhoneStatusModel& other) = default;
 
 PhoneStatusModel::~PhoneStatusModel() = default;
 
-bool PhoneStatusModel::operator==(const PhoneStatusModel& other) const {
-  return mobile_status_ == other.mobile_status_ &&
-         mobile_connection_metadata_ == other.mobile_connection_metadata_ &&
-         charging_state_ == other.charging_state_ &&
-         battery_saver_state_ == other.battery_saver_state_ &&
-         battery_percentage_ == other.battery_percentage_;
-}
-
-bool PhoneStatusModel::operator!=(const PhoneStatusModel& other) const {
-  return !(*this == other);
-}
+bool PhoneStatusModel::operator==(const PhoneStatusModel& other) const =
+    default;
 
 std::ostream& operator<<(std::ostream& stream,
                          PhoneStatusModel::MobileStatus mobile_status) {

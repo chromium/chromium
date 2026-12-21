@@ -4,8 +4,6 @@
 
 #include "chromeos/ash/services/multidevice_setup/device_with_connectivity_status.h"
 
-#include "base/base64.h"
-
 namespace ash {
 
 namespace multidevice {
@@ -21,10 +19,7 @@ DeviceWithConnectivityStatus::DeviceWithConnectivityStatus(
 DeviceWithConnectivityStatus::~DeviceWithConnectivityStatus() = default;
 
 bool DeviceWithConnectivityStatus::operator==(
-    const DeviceWithConnectivityStatus& other) const {
-  return remote_device == other.remote_device &&
-         connectivity_status == other.connectivity_status;
-}
+    const DeviceWithConnectivityStatus& other) const = default;
 
 }  // namespace multidevice
 

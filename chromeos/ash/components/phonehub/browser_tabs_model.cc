@@ -74,14 +74,8 @@ BrowserTabsModel::BrowserTabsModel(const BrowserTabsModel& other) = default;
 
 BrowserTabsModel::~BrowserTabsModel() = default;
 
-bool BrowserTabsModel::operator==(const BrowserTabsModel& other) const {
-  return is_tab_sync_enabled_ == other.is_tab_sync_enabled_ &&
-         most_recent_tabs_ == other.most_recent_tabs_;
-}
-
-bool BrowserTabsModel::operator!=(const BrowserTabsModel& other) const {
-  return !(*this == other);
-}
+bool BrowserTabsModel::operator==(const BrowserTabsModel& other) const =
+    default;
 
 std::ostream& operator<<(
     std::ostream& stream,

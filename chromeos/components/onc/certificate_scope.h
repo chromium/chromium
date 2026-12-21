@@ -42,7 +42,6 @@ class COMPONENT_EXPORT(CHROMEOS_ONC) CertificateScope {
   CertificateScope& operator=(const CertificateScope& other);
   bool operator<(const CertificateScope& other) const;
   bool operator==(const CertificateScope& other) const;
-  bool operator!=(const CertificateScope& other) const;
 
   bool is_extension_scoped() const { return !extension_id_.empty(); }
   const std::string& extension_id() const { return extension_id_; }

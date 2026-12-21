@@ -21,10 +21,7 @@ struct PrinterAuthenticationInfo {
   std::string oauth_server;
   std::string oauth_scope;
 
-  bool operator==(const PrinterAuthenticationInfo& other) const {
-    return oauth_server == other.oauth_server &&
-           oauth_scope == other.oauth_scope;
-  }
+  bool operator==(const PrinterAuthenticationInfo& other) const = default;
 };
 
 // A container for the results of a printer status query. A printer status query

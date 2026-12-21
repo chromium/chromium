@@ -19,14 +19,8 @@ ConnectionDetails::ConnectionDetails(const std::string& device_id,
 
 ConnectionDetails::~ConnectionDetails() = default;
 
-bool ConnectionDetails::operator==(const ConnectionDetails& other) const {
-  return device_id() == other.device_id() &&
-         connection_medium() == other.connection_medium();
-}
-
-bool ConnectionDetails::operator!=(const ConnectionDetails& other) const {
-  return !(*this == other);
-}
+bool ConnectionDetails::operator==(const ConnectionDetails& other) const =
+    default;
 
 bool ConnectionDetails::operator<(const ConnectionDetails& other) const {
   return std::tie(device_id_, connection_medium_) <

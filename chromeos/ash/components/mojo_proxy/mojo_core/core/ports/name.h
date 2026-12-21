@@ -19,16 +19,11 @@ namespace ports {
 
 struct COMPONENT_EXPORT(MOJO_LEGACY_CORE_PORTS) Name {
   constexpr Name(uint64_t v1, uint64_t v2) : v1(v1), v2(v2) {}
+
+  friend bool operator==(const Name&, const Name&) = default;
+
   uint64_t v1, v2;
 };
-
-inline bool operator==(const Name& a, const Name& b) {
-  return a.v1 == b.v1 && a.v2 == b.v2;
-}
-
-inline bool operator!=(const Name& a, const Name& b) {
-  return !(a == b);
-}
 
 inline bool operator<(const Name& a, const Name& b) {
   return std::tie(a.v1, a.v2) < std::tie(b.v1, b.v2);
