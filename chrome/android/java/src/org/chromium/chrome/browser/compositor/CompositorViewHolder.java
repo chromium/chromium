@@ -51,7 +51,6 @@ import org.chromium.base.DeviceInfo;
 import org.chromium.base.InputHintChecker;
 import org.chromium.base.ObserverList;
 import org.chromium.base.TraceEvent;
-import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplier;
@@ -145,7 +144,6 @@ public class CompositorViewHolder extends FrameLayout
                 SideUiObserver,
                 ViewGroup.OnHierarchyChangeListener {
     private static final long SYSTEM_UI_VIEWPORT_UPDATE_DELAY_MS = 500;
-    private static final long BACKGROUND_REMOVAL_TIMEOUT_MS = 2500;
 
     /**
      * Initializer interface used to decouple initialization from the class that owns the
@@ -318,8 +316,9 @@ public class CompositorViewHolder extends FrameLayout
     private final Set<Runnable> mDidSwapFrameCallbacks = new HashSet<>();
     private final Set<Runnable> mDidSwapBuffersCallbacks = new HashSet<>();
 
-    /** Used to remove the temporary tab strip on startup, once the composited one is ready. */
-    private @Nullable Runnable mSetBackgroundRunnable;
+    private final CompositorTempBackgroundRemover mTempBackgroundRemover =
+            new CompositorTempBackgroundRemover(
+                    this, () -> mCompositorView, () -> mControlContainer);
 
     private boolean mHasDrawnOnce;
 
@@ -679,49 +678,7 @@ public class CompositorViewHolder extends FrameLayout
                     R.id.control_container, mControlContainer.getToolbarResourceAdapter());
         }
 
-        scheduleTempBackgroundRemoval();
-    }
-
-    /**
-     * Schedules removal of the temporary compositor background, unless a removal is already
-     * pending.
-     */
-    private void scheduleTempBackgroundRemoval() {
-        if (mSetBackgroundRunnable != null) return;
-
-        mSetBackgroundRunnable = this::removeTempBackground;
-        // Request a render. The temporary background will be removed once we are confident that the
-        // composited frame has been drawn. We'll also post a runnable to remove the background
-        // after a timeout, if the requested render is still not yet effective.
-        requestRender(this::runSetBackgroundRunnable);
-        new Handler()
-                .postDelayed(this::timeoutRunSetBackgroundRunnable, BACKGROUND_REMOVAL_TIMEOUT_MS);
-    }
-
-    private void timeoutRunSetBackgroundRunnable() {
-        if (mSetBackgroundRunnable == null) {
-            // The background was already removed, so mark that we did not time out.
-            RecordHistogram.recordBooleanHistogram(
-                    "Android.TabStrip.TempBackgroundTimedOut", false);
-            return;
-        }
-        // The background has not yet been removed, so mark that we timed out and remove the
-        // background now.
-        RecordHistogram.recordBooleanHistogram("Android.TabStrip.TempBackgroundTimedOut", true);
-        runSetBackgroundRunnable();
-    }
-
-    private void runSetBackgroundRunnable() {
-        // Whichever of the render callback and the timeout fires first consumes the runnable.
-        if (mSetBackgroundRunnable == null) return;
-
-        new Handler().post(mSetBackgroundRunnable);
-        mSetBackgroundRunnable = null;
-    }
-
-    private void removeTempBackground() {
-        mCompositorView.setBackgroundResource(0);
-        if (mControlContainer != null) mControlContainer.setCompositorBackgroundInitialized();
+        mTempBackgroundRemover.schedule();
     }
 
     /**
@@ -954,9 +911,10 @@ public class CompositorViewHolder extends FrameLayout
 
         // Set the background to white while we wait for the first swap of buffers.
         mCompositorView.setBackgroundColor(Color.WHITE);
+
         // The removal scheduled by setControlContainer() may have already timed out if the
         // activity was stopped before its first draw, so make sure one is pending.
-        scheduleTempBackgroundRemoval();
+        mTempBackgroundRemover.schedule();
     }
 
     @Override
@@ -2678,8 +2636,7 @@ public class CompositorViewHolder extends FrameLayout
                 !mHasDrawnOnce
                         || !mOnCompositorLayoutCallbacks.isEmpty()
                         || !mDidSwapFrameCallbacks.isEmpty()
-                        || !mDidSwapBuffersCallbacks.isEmpty()
-                        || mSetBackgroundRunnable != null;
+                        || !mDidSwapBuffersCallbacks.isEmpty();
         mCompositorView.setRenderHostNeedsDidSwapBuffersCallback(needsSwapCallback);
     }
 
