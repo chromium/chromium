@@ -20,7 +20,6 @@
 #include "base/nix/xdg_util.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "components/dbus/utils/read_value.h"
@@ -426,19 +425,6 @@ TEST_F(SessionEndListenerLinuxTest, InhibitPortalLogoutCancelled) {
   task_environment_.RunUntilIdle();
   EXPECT_EQ(query_end_responses_.size(), 1u);
   EXPECT_FALSE(session_ended.IsReady());
-}
-
-TEST_F(SessionEndListenerLinuxTest, InhibitPortalFeatureDisabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(kLinuxInhibitPortalSessionMonitor);
-  SetUpLogindSignal(true);
-  SetUpGnomeSignal(true);
-  SetUpInhibitCallSuccess();
-
-  auto listener = std::make_unique<SessionEndListenerLinux>(
-      mock_system_bus_, mock_session_bus_, base::DoNothing());
-  task_environment_.RunUntilIdle();
-  EXPECT_FALSE(listener->has_inhibit_session_monitor_for_testing());
 }
 
 TEST_F(SessionEndListenerLinuxTest, LogindNotUsedInSnap) {

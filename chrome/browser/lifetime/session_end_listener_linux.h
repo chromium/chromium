@@ -8,7 +8,6 @@
 #include <memory>
 #include <string>
 
-#include "base/feature_list.h"
 #include "base/files/scoped_file.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
@@ -22,12 +21,6 @@
 namespace dbus_xdg {
 class InhibitSessionMonitor;
 }  // namespace dbus_xdg
-
-// Controls whether SessionEndListenerLinux also listens for desktop session end
-// through a session state monitor of the org.freedesktop.portal.Inhibit portal.
-// TODO(crbug.com/580443832): Remove this kill switch once the session monitor
-// has been enabled by default on Stable for a milestone without issues.
-BASE_DECLARE_FEATURE(kLinuxInhibitPortalSessionMonitor);
 
 // Listens for OS shutdown and desktop session end events on Linux via D-Bus.
 //
