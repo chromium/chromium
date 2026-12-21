@@ -439,6 +439,14 @@ TEST(VectorTest, Compare) {
   Compare<String>();
 }
 
+TEST(VectorTest, ReverseFind) {
+  const Vector<int> vector = {4, 7, 4};
+  EXPECT_EQ(2u, vector.ReverseFind(4));
+  EXPECT_EQ(1u, vector.ReverseFind(7));
+  EXPECT_EQ(kNotFound, vector.ReverseFind(9));
+  EXPECT_EQ(kNotFound, Vector<int>().ReverseFind(4));
+}
+
 TEST(VectorTest, AppendFirst) {
   Vector<String> vector;
   vector.push_back("string");

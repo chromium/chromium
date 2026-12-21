@@ -2313,13 +2313,13 @@ template <typename T, wtf_size_t kInlineCapacity, typename Allocator>
 template <typename U>
 wtf_size_t Vector<T, kInlineCapacity, Allocator>::ReverseFind(
     const U& value) const {
-  const T* b = data();
-  const T* iter = DataEnd();
-  UNSAFE_TODO(while (iter > b) {
-    --iter;
-    if (TypeOperations::CompareElement(*iter, value))
-      return static_cast<wtf_size_t>(iter - b);
-  });
+  const auto elements = ElementSpan(*this);
+  for (wtf_size_t i = size(); i != 0;) {
+    --i;
+    if (TypeOperations::CompareElement(elements[i], value)) {
+      return i;
+    }
+  }
   return kNotFound;
 }
 
