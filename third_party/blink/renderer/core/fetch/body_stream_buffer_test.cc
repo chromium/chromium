@@ -5,15 +5,22 @@
 #include "third_party/blink/renderer/core/fetch/body_stream_buffer.h"
 
 #include <memory>
+#include <optional>
 
+#include "base/task/single_thread_task_runner.h"
+#include "base/test/run_until.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/renderer/bindings/core/v8/iterable.h"
+#include "third_party/blink/renderer/bindings/core/v8/native_value_traits_impl.h"
+#include "third_party/blink/renderer/bindings/core/v8/script_promise_tester.h"
 #include "third_party/blink/renderer/bindings/core/v8/to_v8_traits.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_microtasks_scope.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_readable_stream.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_readable_stream_read_result.h"
 #include "third_party/blink/renderer/core/dom/abort_controller.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
@@ -21,8 +28,10 @@
 #include "third_party/blink/renderer/core/fetch/bytes_consumer_test_util.h"
 #include "third_party/blink/renderer/core/fetch/form_data_bytes_consumer.h"
 #include "third_party/blink/renderer/core/html/forms/form_data.h"
+#include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/streams/readable_stream.h"
 #include "third_party/blink/renderer/core/streams/readable_stream_default_controller_with_script_scope.h"
+#include "third_party/blink/renderer/core/streams/readable_stream_default_reader.h"
 #include "third_party/blink/renderer/core/streams/test_underlying_source.h"
 #include "third_party/blink/renderer/core/typed_arrays/dom_typed_array.h"
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
@@ -38,7 +47,9 @@
 #include "third_party/blink/renderer/platform/loader/fetch/text_resource_decoder_options.h"
 #include "third_party/blink/renderer/platform/loader/testing/replaying_bytes_consumer.h"
 #include "third_party/blink/renderer/platform/network/encoded_form_data.h"
+#include "third_party/blink/renderer/platform/scheduler/public/page_scheduler.h"
 #include "third_party/blink/renderer/platform/scheduler/test/fake_task_runner.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 
@@ -94,6 +105,26 @@ class BodyStreamBufferTest : public testing::Test {
     data->AppendText(body, false);
     uint64_t length = data->length();
     return BlobDataHandle::Create(std::move(data), length);
+  }
+  String UnpackReadChunkAsString(ScriptState* script_state,
+                                 ScriptValue read_result) {
+    bool done = false;
+    v8::Local<v8::Value> value;
+    if (!read_result.V8Value()->IsObject() ||
+        !V8UnpackIterationResult(script_state,
+                                 read_result.V8Value().As<v8::Object>(), &value,
+                                 &done)) {
+      ADD_FAILURE() << "unable to unpack read result";
+      return String();
+    }
+    EXPECT_FALSE(done);
+    auto array = NativeValueTraits<NotShared<DOMUint8Array>>::NativeValue(
+        script_state->GetIsolate(), value, IGNORE_EXCEPTION);
+    if (!array) {
+      ADD_FAILURE() << "read result value is not a Uint8Array";
+      return String();
+    }
+    return String(array->ByteSpan());
   }
 
  private:
@@ -1192,6 +1223,296 @@ TEST_F(BodyStreamBufferTest, KeptAliveWhileLoading) {
 
   ThreadState::Current()->CollectAllGarbageForTesting();
   EXPECT_EQ(nullptr, buffer);
+}
+
+TEST_F(BodyStreamBufferTest, ReadDeferredWhileFrozen) {
+  ScopedBackForwardCacheForTest bfcache(true);
+  V8TestingScope scope;
+  ScriptState* script_state = scope.GetScriptState();
+  auto* src = MakeGarbageCollected<ReplayingBytesConsumer>(
+      scope.GetDocument().GetTaskRunner(TaskType::kNetworkingUnfreezable));
+  src->Add(Command(Command::kWait));
+  src->Add(Command(Command::kDataAndDone, "hello"));
+
+  BodyStreamBuffer* buffer =
+      BodyStreamBuffer::Create(script_state, src, /*signal=*/nullptr,
+                               /*cached_metadata_handler=*/nullptr);
+  ReadableStreamDefaultReader* reader =
+      buffer->Stream()->GetDefaultReaderForTesting(script_state,
+                                                   ASSERT_NO_EXCEPTION);
+  auto promise = reader->read(script_state, ASSERT_NO_EXCEPTION);
+  // Run microtasks so the stream starts and pulls from `src`, scheduling its
+  // unfreezable wakeup task before the page freezes.
+  scope.PerformMicrotaskCheckpoint();
+  scope.GetPage().GetPageScheduler()->SetPageVisible(false);
+  scope.GetPage().GetPageScheduler()->SetPageFrozen(true);
+
+  // Flush pending tasks to verify nothing runs while the page is frozen.
+  test::RunPendingTasks();
+  scope.PerformMicrotaskCheckpoint();
+
+  EXPECT_FALSE(src->IsCommandsEmpty());
+  EXPECT_TRUE(buffer->IsStreamReadable());
+  EXPECT_EQ(v8::Promise::kPending, promise.V8Promise()->State());
+}
+
+TEST_F(BodyStreamBufferTest, ReadFulfilledAfterUnfreeze) {
+  ScopedBackForwardCacheForTest bfcache(true);
+  V8TestingScope scope;
+  ScriptState* script_state = scope.GetScriptState();
+  auto* src = MakeGarbageCollected<ReplayingBytesConsumer>(
+      scope.GetDocument().GetTaskRunner(TaskType::kNetworkingUnfreezable));
+  src->Add(Command(Command::kWait));
+  src->Add(Command(Command::kData, "hello"));
+  src->Add(Command(Command::kDone));
+
+  BodyStreamBuffer* buffer =
+      BodyStreamBuffer::Create(script_state, src, /*signal=*/nullptr,
+                               /*cached_metadata_handler=*/nullptr);
+  ReadableStreamDefaultReader* reader =
+      buffer->Stream()->GetDefaultReaderForTesting(script_state,
+                                                   ASSERT_NO_EXCEPTION);
+  auto promise = reader->read(script_state, ASSERT_NO_EXCEPTION);
+  scope.PerformMicrotaskCheckpoint();
+  scope.GetPage().GetPageScheduler()->SetPageVisible(false);
+  scope.GetPage().GetPageScheduler()->SetPageFrozen(true);
+  // Flush pending tasks while frozen so OnStateChange() is deferred without
+  // settling the read.
+  test::RunPendingTasks();
+
+  scope.GetPage().GetPageScheduler()->SetPageFrozen(false);
+  scope.GetPage().GetPageScheduler()->SetPageVisible(true);
+  ScriptPromiseTester tester(script_state, promise);
+  tester.WaitUntilSettled();
+
+  EXPECT_TRUE(tester.IsFulfilled());
+  EXPECT_EQ("hello", UnpackReadChunkAsString(script_state, tester.Value()));
+}
+
+TEST_F(BodyStreamBufferTest, CloseDeferredWhileFrozen) {
+  ScopedBackForwardCacheForTest bfcache(true);
+  V8TestingScope scope;
+  auto* src = MakeGarbageCollected<BytesConsumerTestUtil::MockBytesConsumer>();
+  InSequence s;
+  EXPECT_CALL(*src, SetClient(_));
+  EXPECT_CALL(*src, GetPublicState())
+      .WillOnce(Return(BytesConsumer::PublicState::kReadableOrWaiting));
+  // Teardown cancels the still-active consumer when the test scope exits.
+  EXPECT_CALL(*src, Cancel());
+
+  BodyStreamBuffer* buffer =
+      BodyStreamBuffer::Create(scope.GetScriptState(), src, /*signal=*/nullptr,
+                               /*cached_metadata_handler=*/nullptr);
+  scope.GetPage().GetPageScheduler()->SetPageVisible(false);
+  scope.GetPage().GetPageScheduler()->SetPageFrozen(true);
+
+  buffer->OnStateChange();
+  // Flush pending tasks to verify the deferred close does not run while frozen.
+  test::RunPendingTasks();
+
+  EXPECT_TRUE(buffer->IsStreamReadable());
+  EXPECT_FALSE(buffer->IsStreamClosed());
+}
+
+TEST_F(BodyStreamBufferTest, CloseCoalescedAndProcessedAfterUnfreeze) {
+  ScopedBackForwardCacheForTest bfcache(true);
+  V8TestingScope scope;
+  Checkpoint checkpoint;
+  auto* src = MakeGarbageCollected<BytesConsumerTestUtil::MockBytesConsumer>();
+  InSequence s;
+  EXPECT_CALL(*src, SetClient(_));
+  EXPECT_CALL(*src, GetPublicState())
+      .WillOnce(Return(BytesConsumer::PublicState::kReadableOrWaiting));
+  EXPECT_CALL(checkpoint, Call(1));
+  EXPECT_CALL(*src, GetPublicState())
+      .WillOnce(Return(BytesConsumer::PublicState::kClosed));
+  EXPECT_CALL(*src, Cancel());
+
+  BodyStreamBuffer* buffer =
+      BodyStreamBuffer::Create(scope.GetScriptState(), src, /*signal=*/nullptr,
+                               /*cached_metadata_handler=*/nullptr);
+  scope.GetPage().GetPageScheduler()->SetPageVisible(false);
+  scope.GetPage().GetPageScheduler()->SetPageFrozen(true);
+  buffer->OnStateChange();
+  buffer->OnStateChange();
+  // Flush pending tasks to verify neither notification runs while frozen.
+  test::RunPendingTasks();
+
+  checkpoint.Call(1);
+  scope.GetPage().GetPageScheduler()->SetPageFrozen(false);
+  scope.GetPage().GetPageScheduler()->SetPageVisible(true);
+
+  EXPECT_TRUE(base::test::RunUntil([&] { return buffer->IsStreamClosed(); }));
+}
+
+TEST_F(BodyStreamBufferTest, ErrorProcessedAfterUnfreeze) {
+  ScopedBackForwardCacheForTest bfcache(true);
+  V8TestingScope scope;
+  Checkpoint checkpoint;
+  auto* src = MakeGarbageCollected<BytesConsumerTestUtil::MockBytesConsumer>();
+  InSequence s;
+  EXPECT_CALL(*src, SetClient(_));
+  EXPECT_CALL(*src, GetPublicState())
+      .WillOnce(Return(BytesConsumer::PublicState::kReadableOrWaiting));
+  EXPECT_CALL(checkpoint, Call(1));
+  EXPECT_CALL(*src, GetPublicState())
+      .WillOnce(Return(BytesConsumer::PublicState::kErrored));
+  EXPECT_CALL(*src, Cancel());
+
+  BodyStreamBuffer* buffer =
+      BodyStreamBuffer::Create(scope.GetScriptState(), src, /*signal=*/nullptr,
+                               /*cached_metadata_handler=*/nullptr);
+  scope.GetPage().GetPageScheduler()->SetPageVisible(false);
+  scope.GetPage().GetPageScheduler()->SetPageFrozen(true);
+  buffer->OnStateChange();
+  // Flush pending tasks to verify the error is not processed while frozen.
+  test::RunPendingTasks();
+
+  checkpoint.Call(1);
+  scope.GetPage().GetPageScheduler()->SetPageFrozen(false);
+  scope.GetPage().GetPageScheduler()->SetPageVisible(true);
+
+  EXPECT_TRUE(base::test::RunUntil([&] { return buffer->IsStreamErrored(); }));
+}
+
+TEST_F(BodyStreamBufferTest, ReadDeferredWhilePaused) {
+  V8TestingScope scope;
+  ScriptState* script_state = scope.GetScriptState();
+  // Use the default task runner because TaskType::kNetworkingUnfreezable is
+  // pausable on main-thread frames, whereas it is unpausable on workers.
+  auto* src = MakeGarbageCollected<ReplayingBytesConsumer>(
+      base::SingleThreadTaskRunner::GetCurrentDefault());
+  src->Add(Command(Command::kWait));
+  src->Add(Command(Command::kDataAndDone, "hello"));
+
+  BodyStreamBuffer* buffer =
+      BodyStreamBuffer::Create(script_state, src, /*signal=*/nullptr,
+                               /*cached_metadata_handler=*/nullptr);
+  ReadableStreamDefaultReader* reader =
+      buffer->Stream()->GetDefaultReaderForTesting(script_state,
+                                                   ASSERT_NO_EXCEPTION);
+  auto promise = reader->read(script_state, ASSERT_NO_EXCEPTION);
+  scope.PerformMicrotaskCheckpoint();
+  scope.GetPage().SetPaused(true);
+
+  // Flush pending tasks to verify nothing runs while the page is paused.
+  test::RunPendingTasks();
+  scope.PerformMicrotaskCheckpoint();
+
+  EXPECT_FALSE(src->IsCommandsEmpty());
+  EXPECT_TRUE(buffer->IsStreamReadable());
+  EXPECT_EQ(v8::Promise::kPending, promise.V8Promise()->State());
+}
+
+TEST_F(BodyStreamBufferTest, ReadFulfilledAfterUnpause) {
+  V8TestingScope scope;
+  ScriptState* script_state = scope.GetScriptState();
+  auto* src = MakeGarbageCollected<ReplayingBytesConsumer>(
+      base::SingleThreadTaskRunner::GetCurrentDefault());
+  src->Add(Command(Command::kWait));
+  src->Add(Command(Command::kData, "hello"));
+  src->Add(Command(Command::kDone));
+
+  BodyStreamBuffer* buffer =
+      BodyStreamBuffer::Create(script_state, src, /*signal=*/nullptr,
+                               /*cached_metadata_handler=*/nullptr);
+  ReadableStreamDefaultReader* reader =
+      buffer->Stream()->GetDefaultReaderForTesting(script_state,
+                                                   ASSERT_NO_EXCEPTION);
+  auto promise = reader->read(script_state, ASSERT_NO_EXCEPTION);
+  scope.PerformMicrotaskCheckpoint();
+  scope.GetPage().SetPaused(true);
+  // Flush pending tasks while paused so OnStateChange() is deferred without
+  // settling the read.
+  test::RunPendingTasks();
+
+  scope.GetPage().SetPaused(false);
+  ScriptPromiseTester tester(script_state, promise);
+  tester.WaitUntilSettled();
+
+  EXPECT_TRUE(tester.IsFulfilled());
+  EXPECT_EQ("hello", UnpackReadChunkAsString(script_state, tester.Value()));
+}
+
+TEST_F(BodyStreamBufferTest, DeferredStateChangeSurvivesGCWhileFrozen) {
+  ScopedBackForwardCacheForTest bfcache(true);
+  V8TestingScope scope;
+  ScriptState* script_state = scope.GetScriptState();
+  Persistent<BytesConsumerTestUtil::MockBytesConsumer> src =
+      MakeGarbageCollected<BytesConsumerTestUtil::MockBytesConsumer>();
+  InSequence s;
+  EXPECT_CALL(*src, SetClient(_));
+  EXPECT_CALL(*src, GetPublicState())
+      .WillOnce(Return(BytesConsumer::PublicState::kReadableOrWaiting));
+  EXPECT_CALL(*src, GetPublicState())
+      .WillOnce(Return(BytesConsumer::PublicState::kClosed));
+  EXPECT_CALL(*src, Cancel());
+
+  WeakPersistent<BodyStreamBuffer> weak_buffer;
+  std::optional<ScriptPromiseTester> closed_tester;
+  {
+    v8::HandleScope handle_scope(scope.GetIsolate());
+    BodyStreamBuffer* buffer =
+        BodyStreamBuffer::Create(script_state, src, /*signal=*/nullptr,
+                                 /*cached_metadata_handler=*/nullptr);
+    weak_buffer = buffer;
+    // Observe closed() without calling read() so ReadableStreamDefaultReader
+    // does not report HasPendingActivity() and only the deferred task keeps
+    // `buffer` alive across GC.
+    ReadableStreamDefaultReader* reader =
+        buffer->Stream()->GetDefaultReaderForTesting(script_state,
+                                                     ASSERT_NO_EXCEPTION);
+    closed_tester.emplace(script_state, reader->closed(script_state));
+    scope.PerformMicrotaskCheckpoint();
+    scope.GetPage().GetPageScheduler()->SetPageVisible(false);
+    scope.GetPage().GetPageScheduler()->SetPageFrozen(true);
+    buffer->OnStateChange();
+  }
+  // Flush pending tasks to verify the deferred task stays queued while frozen.
+  test::RunPendingTasks();
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  ASSERT_NE(nullptr, weak_buffer);
+
+  scope.GetPage().GetPageScheduler()->SetPageFrozen(false);
+  scope.GetPage().GetPageScheduler()->SetPageVisible(true);
+  closed_tester->WaitUntilSettled();
+  EXPECT_TRUE(closed_tester->IsFulfilled());
+
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  EXPECT_EQ(nullptr, weak_buffer);
+}
+
+TEST_F(BodyStreamBufferTest,
+       DeferredStateChangeReleasedOnContextDestroyedWhileFrozen) {
+  ScopedBackForwardCacheForTest bfcache(true);
+  V8TestingScope scope;
+  Persistent<BytesConsumerTestUtil::MockBytesConsumer> src =
+      MakeGarbageCollected<BytesConsumerTestUtil::MockBytesConsumer>();
+  InSequence s;
+  EXPECT_CALL(*src, SetClient(_));
+  EXPECT_CALL(*src, GetPublicState())
+      .WillOnce(Return(BytesConsumer::PublicState::kReadableOrWaiting));
+  EXPECT_CALL(*src, Cancel());
+
+  WeakPersistent<BodyStreamBuffer> weak_buffer;
+  {
+    v8::HandleScope handle_scope(scope.GetIsolate());
+    BodyStreamBuffer* buffer =
+        BodyStreamBuffer::Create(scope.GetScriptState(), src,
+                                 /*signal=*/nullptr,
+                                 /*cached_metadata_handler=*/nullptr);
+    weak_buffer = buffer;
+    scope.GetPage().GetPageScheduler()->SetPageVisible(false);
+    scope.GetPage().GetPageScheduler()->SetPageFrozen(true);
+    buffer->OnStateChange();
+  }
+  // Flush pending tasks to verify the deferred task stays queued while frozen.
+  test::RunPendingTasks();
+
+  scope.GetExecutionContext()->NotifyContextDestroyed();
+  ThreadState::Current()->CollectAllGarbageForTesting();
+
+  EXPECT_EQ(nullptr, weak_buffer);
 }
 
 }  // namespace
