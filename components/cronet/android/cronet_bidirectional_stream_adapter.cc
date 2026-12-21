@@ -208,8 +208,8 @@ bool CronetBidirectionalStreamAdapter::WritevData(
     JavaRef<jintArray> jbyte_buffers_limit,
     bool jend_of_stream) {
   size_t buffers_array_size = SafeGetArrayLength(env, jbyte_buffers.obj());
-  size_t pos_array_size = SafeGetArrayLength(env, jbyte_buffers.obj());
-  size_t limit_array_size = SafeGetArrayLength(env, jbyte_buffers.obj());
+  size_t pos_array_size = SafeGetArrayLength(env, jbyte_buffers_pos.obj());
+  size_t limit_array_size = SafeGetArrayLength(env, jbyte_buffers_limit.obj());
   if (buffers_array_size != pos_array_size ||
       buffers_array_size != limit_array_size) {
     DLOG(ERROR) << "Illegal arguments.";
