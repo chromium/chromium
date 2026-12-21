@@ -390,12 +390,20 @@ void ConvertSize(const gfx::Size& mojom_size,
   proto_size->set_height(mojom_size.height());
 }
 
+// Returns true when all four coordinates are 0 (unlike `gfx::Rect::IsEmpty()`,
+// which ignores `x` and `y`).
+bool IsEmptyRect(const gfx::Rect& rect) {
+  return rect == gfx::Rect();
+}
+
 void ConvertRect(const gfx::Rect& mojom_rect,
                  optimization_guide::proto::BoundingRect* proto_rect) {
-  proto_rect->set_x(mojom_rect.x());
-  proto_rect->set_y(mojom_rect.y());
-  proto_rect->set_width(mojom_rect.width());
-  proto_rect->set_height(mojom_rect.height());
+  if (!IsEmptyRect(mojom_rect)) {
+    proto_rect->set_x(mojom_rect.x());
+    proto_rect->set_y(mojom_rect.y());
+    proto_rect->set_width(mojom_rect.width());
+    proto_rect->set_height(mojom_rect.height());
+  }
 }
 
 optimization_guide::proto::CssPosition ConvertCssPosition(
@@ -424,8 +432,10 @@ void ConvertGeometry(const blink::mojom::AIPageContentGeometry& mojom_geometry,
   for (const gfx::Rect& rect : mojom_geometry.fragment_visible_bounding_boxes) {
     ConvertRect(rect, proto_geometry->add_fragment_visible_bounding_boxes());
   }
-  proto_geometry->set_css_position(
-      ConvertCssPosition(mojom_geometry.css_position));
+  if (const auto css_position = ConvertCssPosition(mojom_geometry.css_position);
+      css_position != optimization_guide::proto::CSS_POSITION_STATIC_DEFAULT) {
+    proto_geometry->set_css_position(css_position);
+  }
 }
 
 void ConvertScrollerInfo(
@@ -449,12 +459,15 @@ void ConvertNodeInteractionInfo(
     ConvertScrollerInfo(*mojom_node_interaction_info.scroller_info,
                         proto_interaction_info->mutable_scroller_info());
   }
-  proto_interaction_info->set_is_focusable(
-      mojom_node_interaction_info.is_focusable);
-  proto_interaction_info->set_is_tabbable(
-      mojom_node_interaction_info.is_tabbable);
-  proto_interaction_info->set_has_aria_activedescendant(
-      mojom_node_interaction_info.has_aria_activedescendant);
+  if (mojom_node_interaction_info.is_focusable) {
+    proto_interaction_info->set_is_focusable(true);
+  }
+  if (mojom_node_interaction_info.is_tabbable) {
+    proto_interaction_info->set_is_tabbable(true);
+  }
+  if (mojom_node_interaction_info.has_aria_activedescendant) {
+    proto_interaction_info->set_has_aria_activedescendant(true);
+  }
   for (int32_t dom_node_id :
        mojom_node_interaction_info.aria_action_target_node_ids) {
     proto_interaction_info->add_aria_action_target_node_ids(dom_node_id);
@@ -476,8 +489,9 @@ void ConvertNodeInteractionInfo(
         ConvertInteractionDisabledReason(reason));
   }
 
-  proto_interaction_info->set_is_disabled(
-      mojom_node_interaction_info.is_disabled);
+  if (mojom_node_interaction_info.is_disabled) {
+    proto_interaction_info->set_is_disabled(true);
+  }
 }
 
 void ConvertPoint(const gfx::Point& mojom_point,
@@ -556,9 +570,14 @@ void ConvertTextInfo(const blink::mojom::AIPageContentTextInfo& mojom_text_info,
   proto_text_info->set_text_content(mojom_text_info.text_content);
 
   auto* text_style = proto_text_info->mutable_text_style();
-  text_style->set_text_size(
-      ConvertTextSize(mojom_text_info.text_style->text_size));
-  text_style->set_has_emphasis(mojom_text_info.text_style->has_emphasis);
+  if (const auto text_size =
+          ConvertTextSize(mojom_text_info.text_style->text_size);
+      text_size != optimization_guide::proto::TextSize::TEXT_SIZE_M_DEFAULT) {
+    text_style->set_text_size(text_size);
+  }
+  if (mojom_text_info.text_style->has_emphasis) {
+    text_style->set_has_emphasis(true);
+  }
   text_style->set_color(mojom_text_info.text_style->color);
   if (mojom_text_info.text_style->preserves_whitespace) {
     text_style->set_preserves_whitespace(true);
@@ -925,8 +944,16 @@ base::expected<void, AIPageContentError> ConvertAttributes(
 
   proto_attributes->set_attribute_type(
       ConvertAttributeType(mojom_attributes.attribute_type));
-  proto_attributes->set_redaction_decision(
-      ConvertRedactionDecision(mojom_attributes.redaction_decision));
+  // Keep `redaction_decision` explicit on form controls because downstream
+  // readers check `has_redaction_decision()` before falling back to password
+  // redaction.
+  if (mojom_attributes.redaction_decision !=
+          blink::mojom::AIPageContentRedactionDecision::kNoRedactionNecessary ||
+      mojom_attributes.attribute_type ==
+          blink::mojom::AIPageContentAttributeType::kFormControl) {
+    proto_attributes->set_redaction_decision(
+        ConvertRedactionDecision(mojom_attributes.redaction_decision));
+  }
 
   // When sensitive payment or OTP redaction is enabled, we populate
   // `mojom_attributes.geometry` for form controls that may contain those
@@ -1044,7 +1071,7 @@ base::expected<void, AIPageContentError> ConvertAttributes(
     ConvertMathData(*mojom_attributes.math_data,
                     proto_attributes->mutable_math_data());
   }
-  if (mojom_attributes.label) {
+  if (mojom_attributes.label && !mojom_attributes.label->empty()) {
     proto_attributes->set_label(*mojom_attributes.label);
   }
 
@@ -1061,7 +1088,9 @@ base::expected<void, AIPageContentError> ConvertAttributes(
         *mojom_attributes.label_for_dom_node_id);
   }
 
-  proto_attributes->set_is_ad_related(mojom_attributes.is_ad_related);
+  if (mojom_attributes.is_ad_related) {
+    proto_attributes->set_is_ad_related(true);
+  }
 
   if (mojom_attributes.range_data) {
     ConvertRangeData(*mojom_attributes.range_data, proto_attributes);

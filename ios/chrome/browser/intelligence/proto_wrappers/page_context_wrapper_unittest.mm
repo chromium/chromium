@@ -4987,10 +4987,12 @@ TEST_F(PageContextWrapperTest, PopulatePageContext_RichExtraction_Text_Size) {
     const auto& p_node = root_node.children_nodes(i);
     ASSERT_EQ(p_node.children_nodes_size(), 1);
     const auto& text_node = p_node.children_nodes(0);
-    EXPECT_TRUE(text_node.content_attributes()
-                    .text_data()
-                    .text_style()
-                    .has_text_size());
+    EXPECT_EQ(
+        expected_sizes[i] != optimization_guide::proto::TEXT_SIZE_M_DEFAULT,
+        text_node.content_attributes()
+            .text_data()
+            .text_style()
+            .has_text_size());
     EXPECT_EQ(static_cast<int>(expected_sizes[i]),
               static_cast<int>(text_node.content_attributes()
                                    .text_data()

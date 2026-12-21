@@ -174,6 +174,16 @@ std::optional<T> ReadJsNumber(const base::DictValue& dict,
   return ReadJsNumber<T>(*value);
 }
 
+// Returns true when all four coordinates are 0 (unlike `gfx::Rect::IsEmpty()`,
+// which ignores `x` and `y`).
+bool IsEmptyRect(int x, int y, int width, int height) {
+  return x == 0 && y == 0 && width == 0 && height == 0;
+}
+
+bool IsEmptyRect(const gfx::Rect& rect) {
+  return rect == gfx::Rect();
+}
+
 // Reads a token value from the `iframe_data` dictionary under the specified
 // `key`. Returns an optional string that is only set if the token is found and
 // is not empty.
@@ -203,14 +213,16 @@ void PopulateTextData(
   // Handle Emphasis and Text Size.
   if (const base::DictValue* text_style = text_data.FindDict(kTextStyleKey)) {
     std::optional<bool> has_emphasis = text_style->FindBool(kHasEmphasisKey);
-    if (has_emphasis) {
+    if (has_emphasis && *has_emphasis) {
       destination_node->mutable_content_attributes()
           ->mutable_text_data()
           ->mutable_text_style()
-          ->set_has_emphasis(*has_emphasis);
+          ->set_has_emphasis(true);
     }
     std::optional<int> text_size = ReadJsNumber(*text_style, kTextSizeKey);
-    if (text_size && optimization_guide::proto::TextSize_IsValid(*text_size)) {
+    if (text_size && optimization_guide::proto::TextSize_IsValid(*text_size) &&
+        *text_size !=
+            optimization_guide::proto::TextSize::TEXT_SIZE_M_DEFAULT) {
       destination_node->mutable_content_attributes()
           ->mutable_text_data()
           ->mutable_text_style()
@@ -784,8 +796,9 @@ void PopulateNodeInteractionInfo(
   }
 
   // Focusable.
-  info_proto->set_is_focusable(
-      node_interaction_data.FindBool(kIsFocusableKey).value_or(false));
+  if (node_interaction_data.FindBool(kIsFocusableKey).value_or(false)) {
+    info_proto->set_is_focusable(true);
+  }
 
   // Clickability Reasons.
   if (const base::ListValue* reasons =
@@ -801,9 +814,10 @@ void PopulateNodeInteractionInfo(
   }
 
   // Disabled.
-  info_proto->set_is_disabled(
-      node_interaction_data.FindBool(kIsDisabledInteractionKey)
-          .value_or(false));
+  if (node_interaction_data.FindBool(kIsDisabledInteractionKey)
+          .value_or(false)) {
+    info_proto->set_is_disabled(true);
+  }
 
   // Disabled Reasons.
   if (const base::ListValue* disabled_reasons =
@@ -842,10 +856,12 @@ std::optional<optimization_guide::proto::BoundingRect> ExtractBoundingRect(
   }
 
   optimization_guide::proto::BoundingRect proto;
-  proto.set_x(*x);
-  proto.set_y(*y);
-  proto.set_width(*width);
-  proto.set_height(*height);
+  if (!IsEmptyRect(*x, *y, *width, *height)) {
+    proto.set_x(*x);
+    proto.set_y(*y);
+    proto.set_width(*width);
+    proto.set_height(*height);
+  }
   return proto;
 }
 
@@ -887,7 +903,9 @@ void PopulateGeometry(const base::DictValue& geometry_dict,
 
   if (std::optional<int> css_position =
           ReadJsNumber(geometry_dict, kCssPositionKey)) {
-    if (optimization_guide::proto::CssPosition_IsValid(*css_position)) {
+    if (optimization_guide::proto::CssPosition_IsValid(*css_position) &&
+        *css_position !=
+            optimization_guide::proto::CSS_POSITION_STATIC_DEFAULT) {
       mutable_geometry()->set_css_position(
           static_cast<optimization_guide::proto::CssPosition>(*css_position));
     }
@@ -924,6 +942,13 @@ gfx::Rect ToGfxRect(const optimization_guide::proto::BoundingRect& rect) {
 // Copies `source` into `destination`.
 void SetBoundingRect(const gfx::Rect& source,
                      optimization_guide::proto::BoundingRect* destination) {
+  if (IsEmptyRect(source)) {
+    destination->clear_x();
+    destination->clear_y();
+    destination->clear_width();
+    destination->clear_height();
+    return;
+  }
   destination->set_x(source.x());
   destination->set_y(source.y());
   destination->set_width(source.width());
@@ -1268,7 +1293,9 @@ void PopulateAPCNodeFromContentTree(
   }
 
   // Handle ARIA Label.
-  if (const std::string* label = content_attributes->FindString(kLabelKey)) {
+  if (std::optional<std::string_view> label =
+          content_attributes->FindStr(kLabelKey);
+      label && !label->empty()) {
     destination_node->mutable_content_attributes()->set_label(*label);
   }
 

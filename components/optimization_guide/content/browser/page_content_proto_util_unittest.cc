@@ -1848,6 +1848,150 @@ TEST_F(PageContentProtoUtilTest, ConvertClickabilityReasonsMouseEnterAndOver) {
                   optimization_guide::proto::CLICKABILITY_REASON_MOUSE_OVER));
 }
 
+TEST_F(PageContentProtoUtilTest, ConvertNodeInteractionInfoOmitsFalseBooleans) {
+  auto root_content = CreatePageContent();
+
+  auto false_node =
+      CreateContentNode(blink::mojom::AIPageContentAttributeType::kContainer);
+  false_node->content_attributes->node_interaction_info =
+      blink::mojom::AIPageContentNodeInteractionInfo::New();
+  false_node->content_attributes->node_interaction_info->is_focusable = false;
+  false_node->content_attributes->node_interaction_info->is_tabbable = false;
+  false_node->content_attributes->node_interaction_info
+      ->has_aria_activedescendant = false;
+  false_node->content_attributes->node_interaction_info->is_disabled = false;
+  root_content->root_node->children_nodes.emplace_back(std::move(false_node));
+
+  auto true_node =
+      CreateContentNode(blink::mojom::AIPageContentAttributeType::kContainer);
+  true_node->content_attributes->node_interaction_info =
+      blink::mojom::AIPageContentNodeInteractionInfo::New();
+  true_node->content_attributes->node_interaction_info->is_focusable = true;
+  true_node->content_attributes->node_interaction_info->is_tabbable = true;
+  true_node->content_attributes->node_interaction_info
+      ->has_aria_activedescendant = true;
+  true_node->content_attributes->node_interaction_info->is_disabled = true;
+  root_content->root_node->children_nodes.emplace_back(std::move(true_node));
+
+  AIPageContentResult page_content;
+  ASSERT_TRUE(
+      ConvertAIPageContentToProto(root_content, page_content).has_value());
+
+  ASSERT_EQ(page_content.proto.root_node().children_nodes_size(), 2);
+
+  const auto& false_attrs =
+      page_content.proto.root_node().children_nodes(0).content_attributes();
+  ASSERT_TRUE(false_attrs.has_interaction_info());
+  const auto& false_info = false_attrs.interaction_info();
+  EXPECT_FALSE(false_info.has_is_focusable());
+  EXPECT_FALSE(false_info.is_focusable());
+  EXPECT_FALSE(false_info.has_is_tabbable());
+  EXPECT_FALSE(false_info.is_tabbable());
+  EXPECT_FALSE(false_info.has_has_aria_activedescendant());
+  EXPECT_FALSE(false_info.has_aria_activedescendant());
+  EXPECT_FALSE(false_info.has_is_disabled());
+  EXPECT_FALSE(false_info.is_disabled());
+
+  const auto& true_attrs =
+      page_content.proto.root_node().children_nodes(1).content_attributes();
+  ASSERT_TRUE(true_attrs.has_interaction_info());
+  const auto& true_info = true_attrs.interaction_info();
+  EXPECT_TRUE(true_info.has_is_focusable());
+  EXPECT_TRUE(true_info.is_focusable());
+  EXPECT_TRUE(true_info.has_is_tabbable());
+  EXPECT_TRUE(true_info.is_tabbable());
+  EXPECT_TRUE(true_info.has_has_aria_activedescendant());
+  EXPECT_TRUE(true_info.has_aria_activedescendant());
+  EXPECT_TRUE(true_info.has_is_disabled());
+  EXPECT_TRUE(true_info.is_disabled());
+}
+
+TEST_F(PageContentProtoUtilTest, OmitsDefaultFieldValues) {
+  auto root_content = CreatePageContent();
+
+  // Text node with all default/empty values.
+  auto default_text =
+      CreateTextNode("hi", blink::mojom::AIPageContentTextSize::kM,
+                     /*has_emphasis=*/false, MakeRgbColor(0, 0, 0));
+  default_text->content_attributes->label = "";
+  default_text->content_attributes->is_ad_related = false;
+  default_text->content_attributes->redaction_decision =
+      blink::mojom::AIPageContentRedactionDecision::kNoRedactionNecessary;
+  default_text->content_attributes->geometry =
+      blink::mojom::AIPageContentGeometry::New();
+  default_text->content_attributes->geometry->outer_bounding_box =
+      gfx::Rect(0, 0, 0, 0);
+  default_text->content_attributes->geometry->css_position =
+      blink::mojom::AIPageContentCssPosition::kStatic;
+  root_content->root_node->children_nodes.emplace_back(std::move(default_text));
+
+  // Form control keeps `redaction_decision` explicit.
+  auto default_fc =
+      CreateContentNode(blink::mojom::AIPageContentAttributeType::kFormControl);
+  default_fc->content_attributes->redaction_decision =
+      blink::mojom::AIPageContentRedactionDecision::kNoRedactionNecessary;
+  root_content->root_node->children_nodes.emplace_back(std::move(default_fc));
+
+  // Non-default text node keeps explicit fields.
+  auto non_default_text =
+      CreateTextNode("yo", blink::mojom::AIPageContentTextSize::kL,
+                     /*has_emphasis=*/true, MakeRgbColor(1, 2, 3));
+  non_default_text->content_attributes->label = "greeting";
+  non_default_text->content_attributes->is_ad_related = true;
+  non_default_text->content_attributes->geometry =
+      blink::mojom::AIPageContentGeometry::New();
+  non_default_text->content_attributes->geometry->outer_bounding_box =
+      gfx::Rect(0, 0, 3, 4);
+  non_default_text->content_attributes->geometry->css_position =
+      blink::mojom::AIPageContentCssPosition::kFixed;
+  root_content->root_node->children_nodes.emplace_back(
+      std::move(non_default_text));
+
+  AIPageContentResult page_content;
+  ASSERT_TRUE(ConvertAIPageContentToProto(
+                  root_content, page_content, /*main_frame_url=*/std::nullopt,
+                  /*main_frame_token_override=*/std::nullopt,
+                  blink::mojom::AIPageContentMode::kActionableElements)
+                  .has_value());
+
+  ASSERT_EQ(page_content.proto.root_node().children_nodes_size(), 3);
+
+  const auto& attrs0 =
+      page_content.proto.root_node().children_nodes(0).content_attributes();
+  EXPECT_FALSE(attrs0.has_label());
+  EXPECT_FALSE(attrs0.has_is_ad_related());
+  EXPECT_FALSE(attrs0.has_redaction_decision());
+  EXPECT_FALSE(attrs0.text_data().text_style().has_text_size());
+  EXPECT_EQ(attrs0.text_data().text_style().text_size(),
+            optimization_guide::proto::TEXT_SIZE_M_DEFAULT);
+  EXPECT_FALSE(attrs0.text_data().text_style().has_has_emphasis());
+  EXPECT_FALSE(attrs0.geometry().has_css_position());
+  EXPECT_EQ(attrs0.geometry().css_position(),
+            optimization_guide::proto::CSS_POSITION_STATIC_DEFAULT);
+  ASSERT_TRUE(attrs0.geometry().has_outer_bounding_box());
+  EXPECT_FALSE(attrs0.geometry().outer_bounding_box().has_x());
+  EXPECT_FALSE(attrs0.geometry().outer_bounding_box().has_y());
+  EXPECT_FALSE(attrs0.geometry().outer_bounding_box().has_width());
+  EXPECT_FALSE(attrs0.geometry().outer_bounding_box().has_height());
+
+  const auto& attrs1 =
+      page_content.proto.root_node().children_nodes(1).content_attributes();
+  EXPECT_TRUE(attrs1.has_redaction_decision());
+
+  const auto& attrs2 =
+      page_content.proto.root_node().children_nodes(2).content_attributes();
+  EXPECT_TRUE(attrs2.has_label());
+  EXPECT_EQ(attrs2.label(), "greeting");
+  EXPECT_TRUE(attrs2.has_is_ad_related());
+  EXPECT_TRUE(attrs2.text_data().text_style().has_text_size());
+  EXPECT_TRUE(attrs2.text_data().text_style().has_has_emphasis());
+  EXPECT_TRUE(attrs2.geometry().has_css_position());
+  EXPECT_TRUE(attrs2.geometry().outer_bounding_box().has_x());
+  EXPECT_TRUE(attrs2.geometry().outer_bounding_box().has_y());
+  EXPECT_TRUE(attrs2.geometry().outer_bounding_box().has_width());
+  EXPECT_TRUE(attrs2.geometry().outer_bounding_box().has_height());
+}
+
 TEST_F(PageContentProtoUtilTest, ConvertFormControlDataRedactionDecision) {
   auto root_content = CreatePageContent();
 

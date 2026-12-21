@@ -2518,3 +2518,130 @@ TEST_F(AnnotatedPageContentExtractionUtilsTest, RangeDataValidation) {
     EXPECT_EQ(proto_range.current_value(), 10.0);
   }
 }
+
+// Verifies `PopulateNodeInteractionInfo` omits default-false `is_focusable` and
+// `is_disabled` booleans while keeping `interaction_info` present.
+TEST_F(AnnotatedPageContentExtractionUtilsTest,
+       NodeInteractionInfoOmitsFalseBooleans) {
+  const url::Origin origin = url::Origin::Create(GURL("https://example.com"));
+  base::Value root_json = base::test::ParseJson(R"(
+    {
+      "contentAttributes": {
+        "attributeType": 1
+      },
+      "childrenNodes": [
+        {
+          "contentAttributes": {
+            "attributeType": 4,
+            "nodeInteractionInfo": {
+              "isFocusable": false,
+              "isDisabled": false
+            }
+          }
+        },
+        {
+          "contentAttributes": {
+            "attributeType": 4,
+            "nodeInteractionInfo": {}
+          }
+        },
+        {
+          "contentAttributes": {
+            "attributeType": 4,
+            "nodeInteractionInfo": {
+              "isFocusable": true,
+              "isDisabled": true
+            }
+          }
+        }
+      ]
+    }
+  )");
+  ASSERT_TRUE(root_json.is_dict());
+
+  optimization_guide::proto::ContentNode root;
+  FrameGrafter grafter;
+  PopulateAPCNodeFromContentTree(root_json.GetDict(), origin, grafter,
+                                 /*context=*/nullptr, &root, base::DoNothing());
+
+  ASSERT_EQ(root.children_nodes_size(), 3);
+  for (int i = 0; i < 2; ++i) {
+    const auto& attrs = root.children_nodes(i).content_attributes();
+    ASSERT_TRUE(attrs.has_interaction_info());
+    EXPECT_FALSE(attrs.interaction_info().has_is_focusable());
+    EXPECT_FALSE(attrs.interaction_info().is_focusable());
+    EXPECT_FALSE(attrs.interaction_info().has_is_disabled());
+    EXPECT_FALSE(attrs.interaction_info().is_disabled());
+  }
+
+  const auto& true_attrs = root.children_nodes(2).content_attributes();
+  ASSERT_TRUE(true_attrs.has_interaction_info());
+  EXPECT_TRUE(true_attrs.interaction_info().has_is_focusable());
+  EXPECT_TRUE(true_attrs.interaction_info().is_focusable());
+  EXPECT_TRUE(true_attrs.interaction_info().has_is_disabled());
+  EXPECT_TRUE(true_attrs.interaction_info().is_disabled());
+}
+
+// Verifies default scalar values are omitted while preserving container
+// presence (`outer_bounding_box`).
+TEST_F(AnnotatedPageContentExtractionUtilsTest, OmitsDefaultFieldValues) {
+  const url::Origin origin = url::Origin::Create(GURL("https://example.com"));
+  base::Value root_json = base::test::ParseJson(R"(
+    {
+      "contentAttributes": {},
+      "childrenNodes": [
+        {
+          "contentAttributes": {
+            "label": "",
+            "textInfo": {
+              "textContent": "hi",
+              "textStyle": { "textSize": 0, "hasEmphasis": false }
+            },
+            "geometry": {
+              "cssPosition": 0,
+              "outerBoundingBox": {
+                "x": 0, "y": 0, "width": 0, "height": 0
+              },
+              "visibleBoundingBox": {
+                "x": 0, "y": 0, "width": 10, "height": 20
+              }
+            }
+          }
+        }
+      ]
+    }
+  )");
+  ASSERT_TRUE(root_json.is_dict());
+  root_json.GetDict().SetByDottedPath(
+      "contentAttributes.attributeType",
+      static_cast<int>(optimization_guide::proto::CONTENT_ATTRIBUTE_ROOT));
+  base::ListValue* children = root_json.GetDict().FindList("childrenNodes");
+  ASSERT_TRUE(children);
+  (*children)[0].GetDict().SetByDottedPath(
+      "contentAttributes.attributeType",
+      static_cast<int>(optimization_guide::proto::CONTENT_ATTRIBUTE_TEXT));
+
+  optimization_guide::proto::ContentNode root;
+  FrameGrafter grafter;
+  PopulateAPCNodeFromContentTree(root_json.GetDict(), origin, grafter,
+                                 /*context=*/nullptr, &root, base::DoNothing());
+
+  ASSERT_EQ(root.children_nodes_size(), 1);
+  const auto& text_attrs = root.children_nodes(0).content_attributes();
+  EXPECT_FALSE(text_attrs.has_label());
+  ASSERT_TRUE(text_attrs.has_text_data());
+  EXPECT_FALSE(text_attrs.text_data().text_style().has_text_size());
+  EXPECT_FALSE(text_attrs.text_data().text_style().has_has_emphasis());
+  ASSERT_TRUE(text_attrs.has_geometry());
+  EXPECT_FALSE(text_attrs.geometry().has_css_position());
+  ASSERT_TRUE(text_attrs.geometry().has_outer_bounding_box());
+  EXPECT_FALSE(text_attrs.geometry().outer_bounding_box().has_x());
+  EXPECT_FALSE(text_attrs.geometry().outer_bounding_box().has_y());
+  EXPECT_FALSE(text_attrs.geometry().outer_bounding_box().has_width());
+  EXPECT_FALSE(text_attrs.geometry().outer_bounding_box().has_height());
+  ASSERT_TRUE(text_attrs.geometry().has_visible_bounding_box());
+  EXPECT_TRUE(text_attrs.geometry().visible_bounding_box().has_x());
+  EXPECT_TRUE(text_attrs.geometry().visible_bounding_box().has_y());
+  EXPECT_TRUE(text_attrs.geometry().visible_bounding_box().has_width());
+  EXPECT_TRUE(text_attrs.geometry().visible_bounding_box().has_height());
+}
