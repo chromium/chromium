@@ -625,6 +625,45 @@ public class ExtensionsMenuCoordinatorTest {
     }
 
     @Test
+    public void testDuplicateTabSwitchNotifications_QueriesBridgeOnce() {
+        Tab newTab = mock(Tab.class);
+        WebContents newWebContents = mock(WebContents.class);
+        when(newTab.getWebContents()).thenReturn(newWebContents);
+        clearInvocations(mExtensionsToolbarBridge);
+
+        mExtensionsMenuCoordinator.onActiveWebContentsChanged(newWebContents);
+        mCurrentTabSupplier.set(newTab);
+
+        verify(mExtensionsToolbarBridge, times(1))
+                .getMenuButtonState(eq(newWebContents), anyInt(), anyInt(), anyFloat(), anyInt());
+
+        // Same-tab navigation fires onActiveWebContentsChanged() with the same WebContents and
+        // must still refresh the button state.
+        mExtensionsMenuCoordinator.onActiveWebContentsChanged(newWebContents);
+        verify(mExtensionsToolbarBridge, times(2))
+                .getMenuButtonState(eq(newWebContents), anyInt(), anyInt(), anyFloat(), anyInt());
+
+        // Subsequent control-state changes for the same WebContents still refresh the button.
+        mExtensionsMenuCoordinator.onToolbarControlStateUpdated();
+        verify(mExtensionsToolbarBridge, times(3))
+                .getMenuButtonState(eq(newWebContents), anyInt(), anyInt(), anyFloat(), anyInt());
+
+        // Transitioning through a null tab clears the last-updated WebContents cache.
+        mCurrentTabSupplier.set(null);
+        mCurrentTabSupplier.set(newTab);
+        verify(mExtensionsToolbarBridge, times(4))
+                .getMenuButtonState(eq(newWebContents), anyInt(), anyInt(), anyFloat(), anyInt());
+
+        // Null active WebContents clears the cache as well.
+        Tab anotherTab = mock(Tab.class);
+        when(anotherTab.getWebContents()).thenReturn(newWebContents);
+        mExtensionsMenuCoordinator.onActiveWebContentsChanged(null);
+        mCurrentTabSupplier.set(anotherTab);
+        verify(mExtensionsToolbarBridge, times(5))
+                .getMenuButtonState(eq(newWebContents), anyInt(), anyInt(), anyFloat(), anyInt());
+    }
+
+    @Test
     public void testPinMenuIconButton_VisibilityInBrowserVsWebApp() {
         // In browser mode (isWebApp = false), pin to toolbar row is visible.
         View browserPinRow =

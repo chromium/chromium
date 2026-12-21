@@ -102,14 +102,14 @@ public class ExtensionsMenuCoordinator
                 }
             };
     private final ModalDialogManager mModalDialogManager;
-    private final Callback<@Nullable Tab> mTabSupplierObserver =
-            (tab) -> updateButtonState(tab != null ? tab.getWebContents() : null);
+    private final Callback<@Nullable Tab> mTabSupplierObserver = this::onCurrentTabChanged;
 
     @Nullable @VisibleForTesting ExtensionsMenuMediator mMediator;
     private long mLastDismissalTimeMs;
     private boolean mIsMenuOpen;
     private final boolean mIsWebApp;
     private final Runnable mClearOmniboxFocus;
+    private @Nullable WebContents mLastUpdatedWebContents;
 
     /**
      * Constructor.
@@ -479,7 +479,14 @@ public class ExtensionsMenuCoordinator
         extensionRecyclerView.setItemAnimator(null);
     }
 
+    private void onCurrentTabChanged(@Nullable Tab tab) {
+        WebContents webContents = tab != null ? tab.getWebContents() : null;
+        if (webContents != null && webContents == mLastUpdatedWebContents) return;
+        updateButtonState(webContents);
+    }
+
     private void updateButtonState(@Nullable WebContents webContents) {
+        mLastUpdatedWebContents = webContents;
         if (webContents == null) return;
 
         int color = SemanticColorUtils.getDefaultIconColor(mContext);
@@ -550,6 +557,7 @@ public class ExtensionsMenuCoordinator
     public void destroy() {
         mExtensionsToolbarBridge.removeObserver(this);
         mIsMenuOpen = false;
+        mLastUpdatedWebContents = null;
         mCurrentTabSupplier.removeObserver(mTabSupplierObserver);
         destroyMediator();
         mModalDialogManager.removeObserver(mModalDialogManagerObserver);
