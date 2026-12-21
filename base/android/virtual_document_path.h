@@ -14,6 +14,7 @@
 #include "base/containers/span.h"
 #include "base/files/file.h"
 #include "base/types/expected.h"
+#include "base/virtual_document_path_jni/VirtualDocumentPath_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace base::files_internal {
@@ -128,9 +129,9 @@ class VirtualDocumentPath {
       std::string_view mime_type) const;
 
  private:
-  explicit VirtualDocumentPath(jni_zero::JavaRef<jobject> obj);
+  explicit VirtualDocumentPath(jni_zero::JavaRef<JVirtualDocumentPath> obj);
 
-  jni_zero::ScopedJavaGlobalRef<jobject> obj_;
+  jni_zero::ScopedJavaGlobalRef<JVirtualDocumentPath> obj_;
 };
 
 }  // namespace base::files_internal

@@ -43,7 +43,7 @@ TEST(InputHintCheckerTest, RealViewInitialization) {
   InputHintChecker::InitializeFeatures();
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> view =
+  jni_zero::ScopedJavaLocalRef<JView> view =
       Java_InputHintCheckerTestUtil_createView(env);
   ASSERT_FALSE(view.is_null());
 

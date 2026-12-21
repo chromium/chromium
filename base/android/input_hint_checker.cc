@@ -98,7 +98,7 @@ void InputHintChecker::SetView(JNIEnv* env,
     // separate non-Java thread is required to obtain a reference to
     // j.l.reflect.Method via double-reflection.
     TransitionToState(InitState::kInProgress);
-    view_class_ = jni_zero::ScopedJavaGlobalRef<jobject>(
+    view_class_ = jni_zero::ScopedJavaGlobalRef<jclass>(
         env, jni_zero::AdoptRef(env, env->GetObjectClass(root_view.obj())));
     pthread_t new_thread;
     if (pthread_create(&new_thread, nullptr, OffThreadInitInvoker::Run,

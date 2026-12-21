@@ -63,7 +63,7 @@ bool WaitForMultiprocessTestChildExit(const Process& process,
   JNIEnv* env = jni_zero::AttachCurrentThread();
   DCHECK(env);
 
-  jni_zero::ScopedJavaLocalRef<jobject> result_code =
+  jni_zero::ScopedJavaLocalRef<JMainReturnCodeResult> result_code =
       android::Java_MultiprocessTestClientLauncher_waitForMainToReturn(
           env, process.Pid(), static_cast<int32_t>(timeout.InMilliseconds()));
   if (result_code.is_null() ||

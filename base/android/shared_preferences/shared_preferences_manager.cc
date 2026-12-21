@@ -14,7 +14,7 @@
 namespace base::android {
 
 SharedPreferencesManager::SharedPreferencesManager(
-    jni_zero::JavaRef<jobject> jobj,
+    jni_zero::JavaRef<JSharedPreferencesManager> jobj,
     JNIEnv* env)
     : java_obj_(jobj), env_(env) {}
 

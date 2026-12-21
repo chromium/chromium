@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "base/base_export.h"
+#include "base/content_uri_utils_jni/ContentUriUtils_shared_jni.h"  // For JParcelFileDescriptor.
 #include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/platform_file.h"
@@ -66,11 +67,11 @@ BASE_EXPORT File OpenAndroidDocument(const FilePath& content_uri,
 namespace files_internal {
 
 struct OpenAndroidFileResult {
-  OpenAndroidFileResult(
-      FilePath content_uri,
-      ScopedPlatformFile fd,
-      jni_zero::ScopedJavaGlobalRef<jobject> java_parcel_file_descriptor,
-      bool created);
+  OpenAndroidFileResult(FilePath content_uri,
+                        ScopedPlatformFile fd,
+                        jni_zero::ScopedJavaGlobalRef<JParcelFileDescriptor>
+                            java_parcel_file_descriptor,
+                        bool created);
 
   OpenAndroidFileResult(const OpenAndroidFileResult&) = delete;
   OpenAndroidFileResult& operator=(const OpenAndroidFileResult&) = delete;
@@ -85,7 +86,8 @@ struct OpenAndroidFileResult {
   // `java_parcel_file_descriptor`. Both must be closed when `File` closes.
   ScopedPlatformFile fd;
   // The corresponding Java ParcelFileDescriptor object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_parcel_file_descriptor;
+  jni_zero::ScopedJavaGlobalRef<JParcelFileDescriptor>
+      java_parcel_file_descriptor;
   // Set to true for `File::FLAG_CREATE_ALWAYS`, matching the POSIX convention
   // of reporting creation also when an existing file was truncated.
   bool created;

@@ -54,7 +54,7 @@ std::optional<std::string> TranslateOpenFlagsToJavaMode(uint32_t open_flags) {
   }
 }
 
-base::expected<ScopedJavaLocalRef<jobject>, File::Error>
+base::expected<ScopedJavaLocalRef<JParcelFileDescriptor>, File::Error>
 OpenContentUriWithExplicitMode(const FilePath& content_uri,
                                std::string_view mode) {
   if (mode != "r" && mode != "rw" && mode != "wt" && mode != "rwt" &&
@@ -62,7 +62,7 @@ OpenContentUriWithExplicitMode(const FilePath& content_uri,
     return base::unexpected(File::FILE_ERROR_INVALID_OPERATION);
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> result =
+  ScopedJavaLocalRef<JContentUriUtils_OpenResult> result =
       Java_ContentUriUtils_openContentUriWithStatus(env, content_uri.value(),
                                                     std::string(mode));
   if (result.is_null()) {
@@ -72,7 +72,7 @@ OpenContentUriWithExplicitMode(const FilePath& content_uri,
   if (error != File::FILE_OK) {
     return base::unexpected(error);
   }
-  ScopedJavaLocalRef<jobject> pfd =
+  ScopedJavaLocalRef<JParcelFileDescriptor> pfd =
       Java_OpenResult_getParcelFileDescriptor(env, result);
   if (pfd.is_null()) {
     return base::unexpected(File::FILE_ERROR_FAILED);
@@ -81,7 +81,7 @@ OpenContentUriWithExplicitMode(const FilePath& content_uri,
 }
 
 ScopedPlatformFile ContentUriGetFd(
-    JavaRef<jobject> java_parcel_file_descriptor) {
+    JavaRef<JParcelFileDescriptor> java_parcel_file_descriptor) {
   if (!java_parcel_file_descriptor) {
     return ScopedPlatformFile();
   }
@@ -93,7 +93,8 @@ ScopedPlatformFile ContentUriGetFd(
   return ScopedPlatformFile(HANDLE_EINTR(fcntl(fd, F_DUPFD_CLOEXEC, 0)));
 }
 
-void ContentUriClose(JavaRef<jobject> java_parcel_file_descriptor) {
+void ContentUriClose(
+    JavaRef<JParcelFileDescriptor> java_parcel_file_descriptor) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ContentUriUtils_close(env, java_parcel_file_descriptor);
 }

@@ -19,7 +19,7 @@ namespace android::shared_preferences {
 
 const SharedPreferencesManager GetChromeSharedPreferences() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> jshared_prefs_manager =
+  ScopedJavaLocalRef<JSharedPreferencesManager> jshared_prefs_manager =
       Java_ChromeSharedPreferences_getInstance(env);
   return SharedPreferencesManager(jshared_prefs_manager, env);
 }

@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/base_export.h"
+#include "base/base_shared_preferences_jni/SharedPreferencesManager_shared_jni.h"
 #include "base/memory/raw_ptr.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -19,7 +20,8 @@ namespace base::android {
 // with uniqueness key checking.
 class BASE_EXPORT SharedPreferencesManager {
  public:
-  SharedPreferencesManager(jni_zero::JavaRef<jobject> jobj, JNIEnv* env);
+  SharedPreferencesManager(jni_zero::JavaRef<JSharedPreferencesManager> jobj,
+                           JNIEnv* env);
   SharedPreferencesManager(const SharedPreferencesManager&);
   SharedPreferencesManager& operator=(const SharedPreferencesManager&) = delete;
   ~SharedPreferencesManager();
@@ -43,7 +45,7 @@ class BASE_EXPORT SharedPreferencesManager {
   void WriteLong(const std::string& shared_preference_key, int64_t value);
 
  private:
-  jni_zero::ScopedJavaLocalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaLocalRef<JSharedPreferencesManager> java_obj_;
   raw_ptr<JNIEnv> env_;
 };
 

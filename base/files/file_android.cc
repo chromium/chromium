@@ -24,7 +24,8 @@ namespace {
 
 struct OpenContentUriResult {
   ScopedPlatformFile fd;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_parcel_file_descriptor;
+  jni_zero::ScopedJavaGlobalRef<JParcelFileDescriptor>
+      java_parcel_file_descriptor;
 };
 
 std::string_view AccessModeToJavaMode(AndroidDocumentAccessMode access) {
@@ -48,7 +49,7 @@ expected<OpenContentUriResult, File::Error> OpenContentUriWithModeAndGetFd(
     std::string_view mode) {
   CHECK(path.IsContentUri());
 
-  ASSIGN_OR_RETURN(jni_zero::ScopedJavaLocalRef<jobject> pfd,
+  ASSIGN_OR_RETURN(jni_zero::ScopedJavaLocalRef<JParcelFileDescriptor> pfd,
                    internal::OpenContentUriWithExplicitMode(path, mode));
 
   ScopedPlatformFile fd = internal::ContentUriGetFd(pfd);
@@ -56,8 +57,8 @@ expected<OpenContentUriResult, File::Error> OpenContentUriWithModeAndGetFd(
     internal::ContentUriClose(pfd);
     return unexpected(File::Error::FILE_ERROR_FAILED);
   }
-  return OpenContentUriResult{std::move(fd),
-                              jni_zero::ScopedJavaGlobalRef<jobject>(pfd)};
+  return OpenContentUriResult{
+      std::move(fd), jni_zero::ScopedJavaGlobalRef<JParcelFileDescriptor>(pfd)};
 }
 
 std::optional<files_internal::VirtualDocumentPath> ParseVirtualPath(
@@ -72,7 +73,8 @@ std::optional<files_internal::VirtualDocumentPath> ParseVirtualPath(
 
 File::File(FilePath path,
            ScopedPlatformFile platform_file,
-           jni_zero::ScopedJavaGlobalRef<jobject> java_parcel_file_descriptor)
+           jni_zero::ScopedJavaGlobalRef<JParcelFileDescriptor>
+               java_parcel_file_descriptor)
     : File(std::move(platform_file)) {
   path_ = std::move(path);
   java_parcel_file_descriptor_ = std::move(java_parcel_file_descriptor);
@@ -128,7 +130,8 @@ namespace files_internal {
 OpenAndroidFileResult::OpenAndroidFileResult(
     FilePath content_uri,
     ScopedPlatformFile fd,
-    jni_zero::ScopedJavaGlobalRef<jobject> java_parcel_file_descriptor,
+    jni_zero::ScopedJavaGlobalRef<JParcelFileDescriptor>
+        java_parcel_file_descriptor,
     bool created)
     : content_uri(std::move(content_uri)),
       fd(std::move(fd)),

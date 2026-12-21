@@ -88,7 +88,7 @@ bool SupportsJavaMemoryConsumers() {
 
 MemoryConsumerAndroid::MemoryConsumerAndroid(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> java_consumer,
+    jni_zero::JavaRef<JMemoryConsumer> java_consumer,
     std::string_view consumer_name,
     base::MemoryConsumerTraits traits)
     : is_passive_(traits.consumer_type ==
@@ -124,10 +124,11 @@ bool MemoryConsumerAndroid::IsPassive() const {
 }
 
 static jni_zero::JniUniquePtr<MemoryConsumerAndroid>
-JNI_MemoryConsumerRegistration_Register(JNIEnv* env,
-                                        const std::string& consumer_name,
-                                        int32_t packed_traits,
-                                        jni_zero::JavaRef<jobject> j_consumer) {
+JNI_MemoryConsumerRegistration_Register(
+    JNIEnv* env,
+    const std::string& consumer_name,
+    int32_t packed_traits,
+    jni_zero::JavaRef<JMemoryConsumer> j_consumer) {
   base::MemoryConsumerTraits traits =
       base::android::TraitsFromJava(packed_traits);
   auto native_peer = jni_zero::MakeUnique<base::android::MemoryConsumerAndroid>(

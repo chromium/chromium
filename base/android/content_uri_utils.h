@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/base_export.h"
+#include "base/content_uri_utils_jni/ContentUriUtils_shared_jni.h"
 #include "base/files/file.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
@@ -63,17 +64,18 @@ BASE_EXPORT std::optional<std::string> TranslateOpenFlagsToJavaMode(
 // Opens `content_uri` with a ParcelFileDescriptor mode ("r", "rw", "wt", "rwt"
 // or "wa") and returns the Java ParcelFileDescriptor, which the caller owns.
 // Other modes, including "w", fail with FILE_ERROR_INVALID_OPERATION.
-base::expected<jni_zero::ScopedJavaLocalRef<jobject>, File::Error>
+base::expected<jni_zero::ScopedJavaLocalRef<JParcelFileDescriptor>, File::Error>
 OpenContentUriWithExplicitMode(const FilePath& content_uri,
                                std::string_view mode);
 
 // Duplicates the underlying platform FD with FD_CLOEXEC, or returns an invalid
 // descriptor if `java_parcel_file_descriptor` is invalid.
 ScopedPlatformFile ContentUriGetFd(
-    jni_zero::JavaRef<jobject> java_parcel_file_descriptor);
+    jni_zero::JavaRef<JParcelFileDescriptor> java_parcel_file_descriptor);
 
 // Closes `java_parcel_file_descriptor`.
-void ContentUriClose(jni_zero::JavaRef<jobject> java_parcel_file_descriptor);
+void ContentUriClose(
+    jni_zero::JavaRef<JParcelFileDescriptor> java_parcel_file_descriptor);
 
 // Returns true if file exists and results are populated, else returns false.
 bool ContentUriGetFileInfo(const FilePath& content_uri,

@@ -1389,24 +1389,26 @@ _base = {
 
     deps += [
       ":base_jni",
-      ":base_shared_preferences_jni",
       ":build_info_jni",
       ":bundle_utils_jni",
-      ":content_uri_utils_jni",
       ":features_jni",
       ":file_utils_jni",
-      ":memory_coordinator_jni",
       ":memory_jni",
       ":path_utils_jni",
-      ":process_launcher_jni",
       ":screen_state_receiver_jni",
       ":sys_utils_jni",
       ":tasks_jni",
-      ":virtual_document_path_jni",
       "//base/android/linker:ashmem",
       "//base/version_info/android:version_constants_bridge_jni",
       "//build:android_buildflags",
       "//third_party/cpu_features:ndk_compat",
+    ]
+    public_deps += [
+      ":base_shared_preferences_jni",
+      ":content_uri_utils_jni",
+      ":memory_coordinator_jni",
+      ":process_launcher_jni",
+      ":virtual_document_path_jni",
     ]
 
     if (android_ndk_api_level >= 29) {

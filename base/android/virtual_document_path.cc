@@ -18,7 +18,8 @@
 
 namespace base::files_internal {
 
-VirtualDocumentPath::VirtualDocumentPath(jni_zero::JavaRef<jobject> obj) {
+VirtualDocumentPath::VirtualDocumentPath(
+    jni_zero::JavaRef<JVirtualDocumentPath> obj) {
   obj_.Reset(obj);
 }
 
@@ -32,7 +33,7 @@ VirtualDocumentPath::~VirtualDocumentPath() = default;
 std::optional<VirtualDocumentPath> VirtualDocumentPath::Parse(
     const std::string& path) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> obj =
+  jni_zero::ScopedJavaLocalRef<JVirtualDocumentPath> obj =
       Java_VirtualDocumentPath_parse(env, path);
   if (obj.is_null()) {
     return std::nullopt;
@@ -51,7 +52,7 @@ std::optional<std::string> VirtualDocumentPath::ResolveToContentUri() const {
 base::expected<ResolvedDocument, base::File::Error>
 VirtualDocumentPath::ResolveDocument() const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> result =
+  jni_zero::ScopedJavaLocalRef<JVirtualDocumentPath_ResolveResult> result =
       Java_VirtualDocumentPath_resolveDocument(env, obj_);
   if (result.is_null()) {
     return base::unexpected(base::File::FILE_ERROR_FAILED);
@@ -90,8 +91,8 @@ base::expected<std::string, base::File::Error>
 VirtualDocumentPath::CreateDocument(std::string_view mime_type) const {
   CHECK(!mime_type.empty());
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> result =
-      Java_VirtualDocumentPath_createDocument(env, obj_, mime_type);
+  jni_zero::ScopedJavaLocalRef<JVirtualDocumentPath_CreateDocumentResult>
+      result = Java_VirtualDocumentPath_createDocument(env, obj_, mime_type);
   if (result.is_null()) {
     return base::unexpected(base::File::FILE_ERROR_FAILED);
   }

@@ -124,7 +124,7 @@ class BASE_EXPORT InputHintChecker {
 
   // Represents a reference to android.view.View.class. Used during
   // initialization.
-  jni_zero::ScopedJavaGlobalRef<jobject> view_class_;
+  jni_zero::ScopedJavaGlobalRef<jclass> view_class_;
 
   // The ID corresponding to android.view.View#probablyHasInput().
   jmethodID has_input_method_id_ = nullptr;

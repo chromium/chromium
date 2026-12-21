@@ -10,6 +10,7 @@
 #include "base/base_export.h"
 #include "base/memory_coordinator/memory_consumer.h"
 #include "base/memory_coordinator/traits.h"
+#include "base/memory_coordinator_jni/MemoryConsumerRegistration_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace base::android {
@@ -25,7 +26,7 @@ BASE_EXPORT void OnMemoryConsumerRegistryDestroyed();
 class BASE_EXPORT MemoryConsumerAndroid : public base::MemoryConsumer {
  public:
   MemoryConsumerAndroid(JNIEnv* env,
-                        jni_zero::JavaRef<jobject> java_consumer,
+                        jni_zero::JavaRef<JMemoryConsumer> java_consumer,
                         std::string_view consumer_name,
                         base::MemoryConsumerTraits traits);
   ~MemoryConsumerAndroid() override;
@@ -42,7 +43,7 @@ class BASE_EXPORT MemoryConsumerAndroid : public base::MemoryConsumer {
 
  private:
   const bool is_passive_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_consumer_;
+  jni_zero::ScopedJavaGlobalRef<JMemoryConsumer> java_consumer_;
   base::MemoryConsumerRegistration registration_;
 };
 
