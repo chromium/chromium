@@ -81,6 +81,7 @@ source_set("unit_tests") {
   sources = [
     "app_permission_handler_unittest.cc",
     "metrics_choice_handler_unittest.cc",
+    "peripheral_data_access_handler_unittest.cc",
     "privacy_hub_handler_unittest.cc",
   ]
 
@@ -97,11 +98,13 @@ source_set("unit_tests") {
     "//chrome/browser/apps/app_service",
     "//chrome/browser/apps/app_service:test_support",
     "//chrome/browser/ash/eche_app",
+    "//chrome/browser/ash/login/test:user_session_test_environment_delegate",
     "//chrome/browser/ash/login/users:test_support",
     "//chrome/browser/ash/ownership",
     "//chrome/browser/ash/policy/core:test_support",
     "//chrome/browser/ash/privacy_hub",
     "//chrome/browser/ash/settings",
+    "//chrome/browser/ash/settings:test_support",
     "//chrome/browser/prefs",
     "//chrome/browser/ui/webui/ash/settings/pages/privacy/mojom",
     "//chrome/browser/web_applications",
@@ -112,9 +115,13 @@ source_set("unit_tests") {
     "//chrome/test/base:testing_browser_process",
     "//chrome/test/base:testing_profile",
     "//chromeos/ash/components/audio",
+    "//chromeos/ash/components/browser_context_helper",
     "//chromeos/ash/components/dbus/session_manager",
+    "//chromeos/ash/components/install_attributes:test_support",
+    "//chromeos/ash/components/policy/device_local_account",
     "//chromeos/ash/components/policy/device_policy:test_support",
     "//chromeos/ash/components/settings",
+    "//components/account_id:test_support",
     "//components/metrics",
     "//components/metrics:test_support",
     "//components/ownership",
@@ -126,6 +133,7 @@ source_set("unit_tests") {
     "//components/sync_preferences:test_support",
     "//content/public/browser",
     "//content/test:test_support",
+    "//google_apis",
     "//testing/gmock",
     "//testing/gtest",
   ]

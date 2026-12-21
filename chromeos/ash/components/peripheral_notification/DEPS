@@ -4,14 +4,25 @@ include_rules = [
   "+ash/constants",
   "+base",
   "+chromeos/ash/components/dbus",
+  "+chromeos/ash/components/install_attributes",
+  "+components/session_manager/core",
+  "+components/user_manager",
   "+services/device/public/cpp",
   "+services/device/public/mojom",
   "+third_party/cros_system_api/dbus/typecd",
 ]
 
 specific_include_rules = {
+  "peripheral_data_access_util_unittest\\.cc": [
+    "+chromeos/ash/components/policy/device_local_account",
+    "+components/account_id",
+    "+components/prefs",
+    "+components/session_manager/test",
+    "+google_apis/gaia",
+    "+testing",
+  ],
   "peripheral_notification_manager_unittest\\.cc": [
     "+services/device/public/test",
     "+testing",
-  ]
+  ],
 }

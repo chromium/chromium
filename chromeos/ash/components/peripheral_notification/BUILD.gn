@@ -15,10 +15,15 @@ component("peripheral_notification") {
 
   deps = [
     "//ash/constants/",
+    "//chromeos/ash/components/install_attributes",
+    "//components/session_manager/core",
+    "//components/user_manager",
     "//services/device/public/mojom:usb",
   ]
 
   sources = [
+    "peripheral_data_access_util.cc",
+    "peripheral_data_access_util.h",
     "peripheral_notification_manager.cc",
     "peripheral_notification_manager.h",
   ]
@@ -27,7 +32,10 @@ component("peripheral_notification") {
 source_set("unit_tests") {
   testonly = true
 
-  sources = [ "peripheral_notification_manager_unittest.cc" ]
+  sources = [
+    "peripheral_data_access_util_unittest.cc",
+    "peripheral_notification_manager_unittest.cc",
+  ]
 
   deps = [
     ":peripheral_notification",
@@ -36,6 +44,14 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//chromeos/ash/components/dbus/pciguard",
     "//chromeos/ash/components/dbus/typecd",
+    "//chromeos/ash/components/install_attributes:test_support",
+    "//chromeos/ash/components/policy/device_local_account",
+    "//components/account_id",
+    "//components/account_id:test_support",
+    "//components/prefs:test_support",
+    "//components/session_manager/test:test_support",
+    "//components/user_manager",
+    "//google_apis",
     "//services/device/public/cpp:test_support",
     "//testing/gtest",
   ]

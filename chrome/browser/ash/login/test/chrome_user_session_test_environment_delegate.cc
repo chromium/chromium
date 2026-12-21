@@ -22,6 +22,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/user_manager/user_manager.h"
+#include "components/user_manager/user_names.h"
 
 namespace ash::test {
 
@@ -74,10 +75,17 @@ void ChromeUserSessionTestEnvironmentDelegate::CreateProfile(
   CHECK(testing_profile_manager_);
   ScopedAccountIdAnnotator annotator(
       testing_profile_manager_->profile_manager(), account_id);
-  const std::string& profile_name = account_id.GetUserEmail();
   TestingProfile::TestingFactories testing_factories =
       testing_factories_getter_ ? testing_factories_getter_.Run()
                                 : TestingProfile::TestingFactories();
+  if (account_id == user_manager::GuestAccountId()) {
+    CHECK(initial_profile_prefs.empty());
+    TestingProfile::Builder builder;
+    builder.AddTestingFactories(std::move(testing_factories));
+    testing_profile_manager_->CreateGuestProfile(std::move(builder));
+    return;
+  }
+  const std::string& profile_name = account_id.GetUserEmail();
   if (initial_profile_prefs.empty()) {
     // Let TestingProfile create its PrefService, so that
     // TestingProfile::GetTestingPrefService() is available.

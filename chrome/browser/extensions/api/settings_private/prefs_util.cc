@@ -109,7 +109,7 @@
 #include "chrome/browser/policy/profile_policy_connector.h"
 #include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "chromeos/ash/components/browser_context_helper/browser_context_types.h"
-#include "chromeos/ash/components/install_attributes/install_attributes.h"
+#include "chromeos/ash/components/peripheral_notification/peripheral_data_access_util.h"
 #include "chromeos/ash/components/settings/cros_settings.h"
 #include "chromeos/ash/components/settings/cros_settings_names.h"
 #include "chromeos/ash/components/tether/pref_names.h"
@@ -213,28 +213,6 @@ bool IsSettingReadOnly(const std::string& pref_name) {
 #endif
   return false;
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-// Whether `profile` may write the device-global Local State pref
-// `kLocalStateDevicePeripheralDataAccessEnabled`. The Local State pref is
-// only authoritative on enterprise-enrolled devices (consumer devices use the
-// owner-signed CrosSetting), and only the primary regular user's non-OTR
-// profile may change it — rejecting Guest, Managed Guest, Kiosk, Child,
-// secondary, off-the-record, and non-user profiles (sign-in, lock screen).
-bool CanProfileWriteDevicePeripheralDataAccessPref(Profile* profile) {
-  if (!ash::InstallAttributes::IsInitialized() ||
-      !ash::InstallAttributes::Get()->IsEnterpriseManaged()) {
-    return false;
-  }
-  if (!profile->IsRegularProfile() || !ash::IsUserBrowserContext(profile)) {
-    return false;
-  }
-  const user_manager::User* user =
-      ash::BrowserContextHelper::Get()->GetUserByBrowserContext(profile);
-  return user && user->GetType() == user_manager::UserType::kRegular &&
-         user_manager::UserManager::Get()->IsPrimaryUser(user);
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace
 
@@ -1599,8 +1577,19 @@ bool PrefsUtil::IsPrefOwnerControlled(std::string_view pref_name) {
 bool PrefsUtil::IsPrefPrimaryUserControlled(std::string_view pref_name) {
   // ash::kSystemTimezone is read-only, but for the non-primary users
   // it should have "primary user controlled" attribute.
-  if (pref_name == ash::prefs::kUserTimezone ||
-      pref_name == ash::kSystemTimezone) {
+  // Similarly, on enterprise-enrolled devices,
+  // `kLocalStateDevicePeripheralDataAccessEnabled` may only be modified by the
+  // primary user when not managed by policy.
+  const bool is_primary_user_controlled_pref =
+      pref_name == ash::prefs::kUserTimezone ||
+      pref_name == ash::kSystemTimezone ||
+      (pref_name == ash::prefs::kLocalStateDevicePeripheralDataAccessEnabled &&
+       g_browser_process->platform_part()
+           ->browser_policy_connector_ash()
+           ->IsDeviceEnterpriseManaged() &&
+       !g_browser_process->local_state()->IsManagedPreference(
+           ash::prefs::kLocalStateDevicePeripheralDataAccessEnabled));
+  if (is_primary_user_controlled_pref) {
     const user_manager::User* user =
         ash::ProfileHelper::Get()->GetUserByProfile(profile_);
     if (user &&
@@ -1650,9 +1639,18 @@ bool PrefsUtil::IsPrefUserModifiable(const std::string& pref_name) {
   // consumer devices the authoritative setting is the owner-signed CrosSetting
   // `kDevicePeripheralDataAccessEnabled`, and on enrolled devices only the
   // primary regular user's non-OTR profile may change it.
-  if (pref_name == ash::prefs::kLocalStateDevicePeripheralDataAccessEnabled &&
-      !CanProfileWriteDevicePeripheralDataAccessPref(profile_)) {
-    return false;
+  if (pref_name == ash::prefs::kLocalStateDevicePeripheralDataAccessEnabled) {
+    // `BrowserContextHelper::GetUserByBrowserContext()` unwraps off-the-record
+    // profiles to the original user, so reject Incognito/OTR profiles
+    // explicitly.
+    if (!profile_->IsRegularProfile()) {
+      return false;
+    }
+    const user_manager::User* user =
+        ash::BrowserContextHelper::Get()->GetUserByBrowserContext(profile_);
+    if (!user || !ash::CanUserWriteDevicePeripheralDataAccessPref(*user)) {
+      return false;
+    }
   }
 #endif
 

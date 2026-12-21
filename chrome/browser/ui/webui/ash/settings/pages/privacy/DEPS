@@ -39,4 +39,7 @@ specific_include_rules = {
     "+chrome/browser/prefs",
     "+chrome/test",
   ],
+  "peripheral_data_access_handler_unittest\\.cc": [
+    "+chrome/browser/ash/login/test/chrome_user_session_test_environment_delegate.h",
+  ],
 }

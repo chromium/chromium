@@ -30,6 +30,8 @@
 #include "chrome/browser/ash/login/users/scoped_account_id_annotator.h"
 #include "chrome/browser/ash/settings/scoped_cros_settings_test_helper.h"
 #include "chrome/browser/policy/profile_policy_connector.h"
+#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
+#include "chromeos/ash/components/browser_context_helper/browser_context_types.h"
 #include "chromeos/ash/components/install_attributes/install_attributes.h"
 #include "chromeos/ash/components/install_attributes/stub_install_attributes.h"
 #include "chromeos/ash/components/policy/device_local_account/device_local_account_type.h"
@@ -447,6 +449,27 @@ TEST_F(PrefsUtilDeviceGlobalLocalStateTest,
 }
 
 TEST_F(PrefsUtilDeviceGlobalLocalStateTest,
+       NonUserProfileCannotWriteDeviceGlobalPrefsOnEnrolledDevice) {
+  ASSERT_NO_FATAL_FAILURE(SetEnrolled(/*enrolled=*/true));
+  ash::test::UserSessionTestEnvironment user_session_test_environment(
+      local_state());
+  ash::ProfileUserManagerController profile_user_manager_controller(
+      profile_manager_.profile_manager(), user_manager::UserManager::Get());
+  TestingProfile* signin_profile =
+      profile_manager_.CreateTestingProfile(ash::kSigninBrowserContextBaseName);
+  ASSERT_NE(signin_profile, nullptr);
+  ASSERT_TRUE(signin_profile->IsRegularProfile());
+  ASSERT_FALSE(ash::IsUserBrowserContext(signin_profile));
+  ASSERT_EQ(
+      ash::BrowserContextHelper::Get()->GetUserByBrowserContext(signin_profile),
+      nullptr);
+
+  ExpectCannotWriteDeviceGlobalPrefs(signin_profile);
+
+  profile_manager_.DeleteTestingProfile(ash::kSigninBrowserContextBaseName);
+}
+
+TEST_F(PrefsUtilDeviceGlobalLocalStateTest,
        KioskUserCannotWriteDeviceGlobalPrefsOnEnrolledDevice) {
   ASSERT_NO_FATAL_FAILURE(SetEnrolled(/*enrolled=*/true));
   ash::test::UserSessionTestEnvironment user_session_test_environment(
@@ -549,8 +572,46 @@ TEST_F(PrefsUtilDeviceGlobalLocalStateTest,
 
   ExpectCannotWriteDeviceGlobalPrefs(secondary_profile);
 
-  // Confirm the primary user in the same multi-profile session can still write
-  // the PCIe pref while the policy mirror remains read-only.
+  // Confirm the UI metadata indicates the primary user controls the PCIe pref
+  // for secondary users when unmanaged, while policy still takes precedence
+  // when managed.
+  {
+    PrefsUtil secondary_prefs_util(secondary_profile);
+    std::optional<api::settings_private::PrefObject> secondary_pref =
+        secondary_prefs_util.GetPref(kPciePref);
+    ASSERT_TRUE(secondary_pref.has_value());
+    EXPECT_EQ(secondary_pref->controlled_by,
+              api::settings_private::ControlledBy::kPrimaryUser);
+    EXPECT_EQ(secondary_pref->enforcement,
+              api::settings_private::Enforcement::kEnforced);
+    EXPECT_EQ(secondary_pref->controlled_by_name, primary_id.GetUserEmail());
+
+    TestingPrefServiceSimple* testing_local_state =
+        TestingBrowserProcess::GetGlobal()->GetTestingLocalState();
+    testing_local_state->SetManagedPref(kPciePref, base::Value(false));
+    std::optional<api::settings_private::PrefObject> managed_secondary_pref =
+        secondary_prefs_util.GetPref(kPciePref);
+    ASSERT_TRUE(managed_secondary_pref.has_value());
+    EXPECT_EQ(managed_secondary_pref->controlled_by,
+              api::settings_private::ControlledBy::kUserPolicy);
+    EXPECT_EQ(managed_secondary_pref->enforcement,
+              api::settings_private::Enforcement::kEnforced);
+    testing_local_state->RemoveManagedPref(kPciePref);
+  }
+
+  // Confirm the primary user in the same multi-profile session sees no
+  // primary-user restriction and can still write the PCIe pref while the
+  // policy mirror remains read-only.
+  {
+    PrefsUtil primary_prefs_util(primary_profile);
+    std::optional<api::settings_private::PrefObject> primary_pref =
+        primary_prefs_util.GetPref(kPciePref);
+    ASSERT_TRUE(primary_pref.has_value());
+    EXPECT_EQ(primary_pref->controlled_by,
+              api::settings_private::ControlledBy::kNone);
+    EXPECT_EQ(primary_pref->enforcement,
+              api::settings_private::Enforcement::kNone);
+  }
   EXPECT_EQ(SetBoolPrefAs(primary_profile, kPciePref, true),
             settings_private::SetPrefResult::SUCCESS);
   EXPECT_TRUE(local_state()->GetBoolean(kPciePref));

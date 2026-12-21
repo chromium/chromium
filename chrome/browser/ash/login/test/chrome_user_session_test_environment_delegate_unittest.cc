@@ -21,6 +21,7 @@
 #include "components/session_manager/test/user_session_test_environment.h"
 #include "components/user_manager/user.h"
 #include "components/user_manager/user_manager.h"
+#include "components/user_manager/user_names.h"
 #include "content/public/test/browser_task_environment.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -147,6 +148,26 @@ TEST_F(ChromeUserSessionTestEnvironmentDelegateTest, InitialProfilePrefs) {
   ASSERT_TRUE(profile);
   EXPECT_EQ("ja", profile->GetPrefs()->GetString(
                       language::prefs::kApplicationLocale));
+}
+
+TEST_F(ChromeUserSessionTestEnvironmentDelegateTest,
+       LogInGuestCreatesGuestProfile) {
+  UserSessionTestEnvironment env(
+      TestingBrowserProcess::GetGlobal()->local_state(),
+      std::make_unique<ChromeUserSessionTestEnvironmentDelegate>(
+          TestingBrowserProcess::GetGlobal()));
+
+  user_manager::User* guest_user = env.AddGuestUser();
+  ASSERT_TRUE(guest_user);
+  env.LogIn(user_manager::GuestAccountId());
+
+  Profile* guest_profile = Profile::FromBrowserContext(
+      ash::BrowserContextHelper::Get()->GetBrowserContextByAccountId(
+          user_manager::GuestAccountId()));
+  ASSERT_TRUE(guest_profile);
+  EXPECT_TRUE(guest_profile->IsGuestSession());
+  EXPECT_TRUE(guest_profile->IsOffTheRecord());
+  EXPECT_TRUE(guest_user->is_profile_created());
 }
 
 }  // namespace ash::test

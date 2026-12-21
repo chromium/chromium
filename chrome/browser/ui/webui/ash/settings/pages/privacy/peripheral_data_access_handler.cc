@@ -20,10 +20,12 @@
 #include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "chromeos/ash/components/dbus/pciguard/pciguard_client.h"
 #include "chromeos/ash/components/install_attributes/install_attributes.h"
+#include "chromeos/ash/components/peripheral_notification/peripheral_data_access_util.h"
 #include "chromeos/ash/components/peripheral_notification/peripheral_notification_manager.h"
 #include "chromeos/ash/components/settings/cros_settings.h"
 #include "chromeos/ash/components/settings/cros_settings_names.h"
 #include "components/prefs/pref_service.h"
+#include "components/user_manager/user.h"
 #include "content/public/browser/browser_thread.h"
 
 namespace ash::settings {
@@ -61,11 +63,24 @@ PeripheralDataAccessHandler::PeripheralDataAccessHandler(
     : local_state_(CHECK_DEREF(local_state)) {
   const auto& pref = CHECK_DEREF(local_state_->FindPreference(
       ash::prefs::kLocalStateDevicePeripheralDataAccessEnabled));
-  // If the user has a managed policy or is a guest profile, prevent user
-  // configuration of the setting.
   const auto& user = CHECK_DEREF(
       BrowserContextHelper::Get()->GetUserByBrowserContext(profile));
-  is_user_configurable_ = !pref.IsManaged() && !IsGuestModeActive(user);
+  if (InstallAttributes::Get()->IsEnterpriseManaged()) {
+    // On enrolled devices, mirror `PrefsUtil::IsPrefUserModifiable()`: use
+    // `pref.IsUserModifiable()` (while the consumer branch below stays on
+    // `!pref.IsManaged()`) and require a regular non-OTR profile for a user
+    // satisfying the shared write-eligibility check for
+    // `kLocalStateDevicePeripheralDataAccessEnabled`.
+    is_user_configurable_ = pref.IsUserModifiable() &&
+                            CHECK_DEREF(profile).IsRegularProfile() &&
+                            CanUserWriteDevicePeripheralDataAccessPref(user);
+  } else {
+    // On consumer devices, preserve existing behavior rather than checking
+    // device ownership (non-owner writes to the CrosSetting are still rejected
+    // by `OwnerSettingsServiceAsh`), and prevent configuration if the pref is
+    // managed or the session is a guest profile.
+    is_user_configurable_ = !pref.IsManaged() && !IsGuestModeActive(user);
+  }
 
   peripheral_data_access_subscription_ =
       CrosSettings::Get()->AddSettingsObserver(
