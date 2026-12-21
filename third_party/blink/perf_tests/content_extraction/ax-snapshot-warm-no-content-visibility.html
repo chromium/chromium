@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<!--
+Measures warm repeat in-renderer AX snapshot extraction (matching CDP
+Accessibility.getFullAXTree with retained AXContext) on a 400k cell
+spreadsheet-like page without `content-visibility`. See crbug.com/595130552.
+-->
+<html>
+<head>
+<script src="../resources/runner.js"></script>
+<script src="resources/extraction-benchmark.js"></script>
+<script src="resources/apc-extraction.js"></script>
+<link rel="stylesheet" href="resources/apc-extraction-sheet.css">
+</head>
+<body>
+<div id="top-bar"><div id="doc-title">Lorem Ipsum (400k Cells)</div></div>
+<div id="sheets-viewport"></div>
+<script>
+runAXSnapshotExtractionTest(
+    'Measures warm repeat AX snapshot extraction on a 400k cell table ' +
+    'without content-visibility.',
+    {warm: true});
+</script>
+</body>
+</html>

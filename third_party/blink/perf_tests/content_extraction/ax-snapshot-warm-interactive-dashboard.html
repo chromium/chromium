@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<!--
+Measures warm repeat in-renderer AX snapshot extraction (matching CDP
+Accessibility.getFullAXTree with retained AXContext) on a realistic non-table
+interactive dashboard fixture. See crbug.com/595130552.
+-->
+<html>
+<head>
+<script src="../resources/runner.js"></script>
+<script src="resources/extraction-benchmark.js"></script>
+<script src="resources/interactive-dashboard-fixture.js"></script>
+<link rel="stylesheet" href="resources/interactive-dashboard.css">
+</head>
+<body>
+<div id="app-root"></div>
+<script>
+runInteractiveDashboardAXTest(
+    'Measures warm repeat AX snapshot extraction on the realistic interactive ' +
+    'dashboard.',
+    {warm: true});
+</script>
+</body>
+</html>

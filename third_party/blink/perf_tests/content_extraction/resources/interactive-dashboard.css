@@ -1,0 +1,101 @@
+/* Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* Styles for the realistic non-table interactive dashboard fixture. */
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font-family: Roboto, Helvetica, Arial, sans-serif;
+  font-size: 14px;
+  color: #1f1f1f;
+  background: #f6f8fa;
+}
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 16px;
+  background: #ffffff;
+  border-bottom: 1px solid #d0d7de;
+}
+.app-nav {
+  display: flex;
+  gap: 12px;
+}
+.app-layout {
+  display: flex;
+  min-height: calc(100vh - 56px);
+}
+.app-sidebar {
+  width: 260px;
+  padding: 16px;
+  background: #ffffff;
+  border-right: 1px solid #d0d7de;
+}
+.app-main {
+  flex: 1;
+  padding: 16px;
+}
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.kpi-card {
+  padding: 12px;
+  background: #ffffff;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+}
+.toolbar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.task-card {
+  padding: 12px 14px;
+  background: #ffffff;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+}
+.task-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+  color: #57606a;
+  font-size: 12px;
+}
+.task-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.tag-chip {
+  padding: 2px 6px;
+  border-radius: 10px;
+  background: #eaeef2;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}

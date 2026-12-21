@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<!--
+Measures APC extraction on a realistic non-table interactive dashboard fixture
+(250 interactive issue cards with ARIA relations, form controls, landmarks,
+and disclosures). See crbug.com/595130552.
+-->
+<html>
+<head>
+<script src="../resources/runner.js"></script>
+<script src="resources/extraction-benchmark.js"></script>
+<script src="resources/interactive-dashboard-fixture.js"></script>
+<link rel="stylesheet" href="resources/interactive-dashboard.css">
+</head>
+<body>
+<div id="app-root"></div>
+<script>
+runInteractiveDashboardAPCTest(
+    'Measures APC extraction on the realistic interactive dashboard.');
+</script>
+</body>
+</html>

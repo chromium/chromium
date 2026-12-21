@@ -571,6 +571,28 @@ class BlinkPerfBase64(_BlinkPerfBenchmark):
 
 
 @benchmark.Info(
+  emails=['lucasradaelli@google.com', 'khushalsagar@chromium.org'],
+  component='Blink>Accessibility',
+  documentation_url='https://bit.ly/blink-perf-benchmarks',
+)
+class BlinkPerfContentExtraction(_BlinkPerfBenchmark):
+  """Benchmarks APC vs. in-renderer AX snapshot extraction.
+
+  Requires content_shell with --expose-internals-for-testing (passed
+  automatically for --browser=content-shell-*). AX stories measure
+  ui::kAXModeComplete without kScreenReader (matching CDP
+  Accessibility.getFullAXTree in InspectorAccessibilityAgent).
+  """
+
+  SUBDIR = 'content_extraction'
+  TAGS = _BlinkPerfBenchmark.TAGS + ['all']
+
+  @classmethod
+  def Name(cls):
+    return 'UNSCHEDULED_blink_perf.content_extraction'
+
+
+@benchmark.Info(
   emails=['yyanagisawa@chromium.org'],
   component='Blink>Encoding',
   documentation_url='https://bit.ly/blink-perf-benchmarks',
