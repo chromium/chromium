@@ -111,6 +111,13 @@ BASE_FEATURE(kSafeSerialPortImplWinClose, base::FEATURE_ENABLED_BY_DEFAULT);
 // USB-backed serial ports. When disabled the "bus reported device description"
 // is used instead.
 BASE_FEATURE(kSerialUsbDisplayNameWin, base::FEATURE_ENABLED_BY_DEFAULT);
+
+// When enabled, SerialIoHandlerWin also calls CancelIoEx() on a pending
+// overlapped read when canceling it, in addition to PurgeComm(PURGE_RXABORT).
+// Some drivers (e.g. Silicon Labs CP210x VCP 11.2.0.167) report success for
+// PURGE_RXABORT without completing the pending read. Kill switch for
+// https://crbug.com/583357789.
+BASE_FEATURE(kSerialIoHandlerWinCancelIoEx, base::FEATURE_ENABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(IS_WIN)
 
 // Enables usage of the location provider manager to select between

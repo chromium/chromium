@@ -9,6 +9,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/notimplemented.h"
 #include "base/sequence_checker.h"
@@ -16,6 +17,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "components/device_event_log/device_event_log.h"
+#include "services/device/public/cpp/device_features.h"
 
 namespace device {
 
@@ -223,6 +225,19 @@ void SerialIoHandlerWin::CancelReadImpl() {
 
   if (!PurgeComm(file().GetPlatformFile(), PURGE_RXABORT))
     SERIAL_PLOG(DEBUG) << "RX abort failed";
+
+  // Some drivers (e.g. Silicon Labs CP210x VCP 11.2.0.167) report success for
+  // PURGE_RXABORT without completing the pending overlapped read, which then
+  // stays outstanding until ReadTotalTimeoutConstant (5 minutes) expires.
+  // Cancel the read through the I/O manager as well so that it completes
+  // promptly with ERROR_OPERATION_ABORTED. ERROR_NOT_FOUND means the read has
+  // already completed and its completion packet is queued.
+  if (base::FeatureList::IsEnabled(features::kSerialIoHandlerWinCancelIoEx)) {
+    if (!CancelIoEx(file().GetPlatformFile(), read_context_->GetOverlapped()) &&
+        GetLastError() != ERROR_NOT_FOUND) {
+      SERIAL_PLOG(DEBUG) << "Failed to cancel pending read";
+    }
+  }
 }
 
 void SerialIoHandlerWin::CancelWriteImpl() {
