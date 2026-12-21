@@ -42,7 +42,10 @@ if (media_use_symphonia_demuxer) {
     sources = [ "symphonia_demuxer_bridge.rs" ]
     cxx_bindings = [ "symphonia_demuxer_bridge.rs" ]
     visibility = [ ":*" ]
-    deps = [ "//third_party/rust/symphonia/v0_6:lib" ]
+    deps = [
+      "//base:safe_conversions",
+      "//third_party/rust/symphonia/v0_6:lib",
+    ]
     cxx_public_deps = [ ":symphonia_source_bridge" ]
   }
 }

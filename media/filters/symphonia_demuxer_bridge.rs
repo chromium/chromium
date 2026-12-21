@@ -31,6 +31,11 @@
 //! 4. **Cleanup**: The `SymphoniaDemuxerBridge` handle is owned via `Box` on
 //!    the C++ side and cleans up all format reader state upon destruction.
 
+chromium::import! {
+    "//base:safe_conversions";
+}
+
+use safe_conversions::IntCast;
 use std::collections::HashMap;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::pin::Pin;
@@ -307,10 +312,9 @@ impl Read for SymphoniaSourceAdapter {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         self.handle.with_bridge(|mut bridge| {
             let bytes_read = bridge.as_mut().read(buf);
-            if bytes_read < 0 {
-                return Err(io::Error::other("Failed to read from C++ source bridge"));
-            }
-            Ok(bytes_read as usize)
+            // An error means the C++ read failed.
+            usize::try_from(bytes_read)
+                .map_err(|_| io::Error::other("Failed to read from C++ source bridge"))
         })
     }
 }
@@ -441,14 +445,14 @@ impl Default for ffi::SymphoniaTrackInfo {
 /// Calculates a timestamp in microseconds for a given optional timebase.
 #[inline]
 pub fn calc_timestamp_us(timebase: Option<TimeBase>, ts: Timestamp) -> i64 {
-    timebase.map(|tb| tb.calc_time_saturating(ts).as_micros() as i64).unwrap_or(0)
+    timebase.map(|tb| tb.calc_time_saturating(ts).as_micros().saturating_as::<i64>()).unwrap_or(0)
 }
 
 /// Calculates duration in microseconds for a given frame count and optional
 /// timebase.
 #[inline]
 pub fn calc_duration_us(timebase: Option<TimeBase>, frames: u64) -> i64 {
-    calc_timestamp_us(timebase, Timestamp::new(frames as i64))
+    calc_timestamp_us(timebase, Timestamp::new(frames.saturating_as::<i64>()))
 }
 
 /// Returns a packet's valid (post-trim) duration in `TimeBase` units.
@@ -503,7 +507,7 @@ pub fn convert_track_info(track: &Track) -> ffi::SymphoniaTrackInfo {
             symphonia::core::codecs::CodecParameters::Audio(audio_params) => {
                 track_info.sample_rate = audio_params.sample_rate.unwrap_or(0);
                 if let Some(ref ch) = audio_params.channels {
-                    track_info.channels = ch.count() as u32;
+                    track_info.channels = ch.count().saturating_as::<u32>();
                     track_info.channel_mask = match ch {
                         Channels::Positioned(pos) => u32::try_from(pos.bits()).unwrap_or(0),
                         _ => 0,
@@ -952,7 +956,7 @@ impl SymphoniaDemuxerBridge {
                     .timebases
                     .get(&seeked_to.track_id)
                     .map(|&tb| calc_timestamp_us(Some(tb), seeked_to.actual_ts))
-                    .unwrap_or(time_us as i64);
+                    .unwrap_or(time_us.saturating_as::<i64>());
 
                 ffi::SymphoniaSeekResult::ok(actual_time_us)
             }
