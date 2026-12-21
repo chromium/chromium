@@ -1886,6 +1886,7 @@ if (!limit_android_deps) {
     deps = [
       ":androidx_annotation_annotation_java",
       ":androidx_collection_collection_java",
+      ":androidx_concurrent_concurrent_java",
       ":androidx_core_core_java",
       ":androidx_window_window_core_java",
       "//third_party/android_deps:kotlin_stdlib_java",
@@ -2755,6 +2756,24 @@ if (!limit_android_deps) {
       ":androidx_compose_runtime_runtime_java",
       "//third_party/android_deps:kotlin_stdlib_java",
     ]
+  }
+
+  # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.
+  androidx_java_prebuilt("androidx_concurrent_concurrent_java") {
+    jar_path =
+        "../androidx/cipd/libs/androidx_concurrent_concurrent/concurrent.jar"
+    output_name = "androidx_concurrent_concurrent"
+    supports_android = true
+    requires_android = true
+    enable_bytecode_checks = false
+
+    # To remove visibility constraint, add this dependency to
+    # //third_party/androidx/build.gradle.template
+    visibility = [
+      ":*",
+      "//third_party/android_deps:*",
+    ]
+    deps = [ "//third_party/android_deps:kotlin_stdlib_java" ]
   }
 
   # This is generated, do not edit. Update BuildConfigGenerator.groovy instead.

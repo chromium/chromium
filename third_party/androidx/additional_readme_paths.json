@@ -45,6 +45,7 @@
     "cipd/libs/androidx_compose_ui_ui_text_google_fonts",
     "cipd/libs/androidx_compose_ui_ui_unit_android",
     "cipd/libs/androidx_compose_ui_ui_util_android",
+    "cipd/libs/androidx_concurrent_concurrent",
     "cipd/libs/androidx_concurrent_concurrent_futures",
     "cipd/libs/androidx_concurrent_concurrent_futures_ktx",
     "cipd/libs/androidx_constraintlayout_constraintlayout",

@@ -1,0 +1,20 @@
+Name: concurrent:concurrent
+Short Name: concurrent
+URL: https://androidx.dev/snapshots/latest/artifacts/repository/androidx/concurrent/concurrent/1.4.0-SNAPSHOT/maven-metadata.xml
+Version: 1.4.0-SNAPSHOT
+Update Mechanism: Autoroll
+License: Apache-2.0
+License File: LICENSE
+CPEPrefix: unknown
+Security Critical: yes
+Shipped: yes
+License Android Compatible: yes
+
+Description:
+Provides utility objects for concurrency code.
+
+See also: https://developer.android.com/jetpack/androidx/releases/concurrent#1.4.0-SNAPSHOT
+
+
+Local Modifications:
+No modifications.

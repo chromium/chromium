@@ -340,6 +340,11 @@
         "version": "1.14.0-SNAPSHOT"
     },
     {
+        "name": "concurrent",
+        "group": "androidx.concurrent",
+        "version": "1.4.0-SNAPSHOT"
+    },
+    {
         "name": "concurrent-futures",
         "group": "androidx.concurrent",
         "version": "1.4.0-SNAPSHOT"
