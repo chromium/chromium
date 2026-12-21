@@ -1,0 +1,76 @@
+<!doctype html>
+<title>
+  HTML parser stops cleanly when setAttribute() on a customized built-in
+  &lt;html is&gt; or &lt;script is&gt; runs script that removes the iframe
+</title>
+<link rel="help" href="https://crbug.com/591960023">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+  // The throwing constructors report an exception to this window.
+  setup({ allow_uncaught_exception: true });
+
+  // When the parser applies the token's `tabindex=""` with setAttribute(), the
+  // focused element becomes unfocusable and fires `blur`, and the blur handler
+  // removes the iframe whose document is being parsed.
+  function focusAndRemoveIframeOnBlur(element, iframe, state) {
+    element.tabIndex = 0;
+    // <script> is display: none by default, which makes it unfocusable.
+    element.style.display = "block";
+    document.body.append(element);
+    element.focus();
+    state.focused = document.activeElement === element;
+    element.addEventListener("blur", () => {
+      state.blurred = true;
+      iframe.remove();
+    });
+  }
+
+  function runTest(t, name, base, extendsName, markup, shouldThrow) {
+    const iframe = document.createElement("iframe");
+    document.body.append(iframe);
+    t.add_cleanup(() => iframe.remove());
+    const win = iframe.contentWindow;
+    const doc = win.document;
+    const state = { focused: false, blurred: false };
+    win.customElements.define(
+      name,
+      class extends win[base] {
+        constructor() {
+          super();
+          t.add_cleanup(() => this.remove());
+          focusAndRemoveIframeOnBlur(this, iframe, state);
+          if (shouldThrow) {
+            throw new Error("constructor failure");
+          }
+        }
+      },
+      { extends: extendsName },
+    );
+
+    doc.open();
+    doc.write(markup);
+    doc.close();
+
+    assert_true(state.focused, "element was focused by the constructor");
+    assert_true(state.blurred, "blur fired during setAttribute()");
+    assert_false(iframe.isConnected, "blur handler removed the iframe");
+  }
+
+  test((t) => {
+    runTest(t, "x-html-fail", "HTMLHtmlElement", "html",
+            '<html is="x-html-fail" tabindex="">', true);
+  }, "<html is=...> with a throwing constructor");
+
+  test((t) => {
+    runTest(t, "x-html-ok", "HTMLHtmlElement", "html",
+            '<html is="x-html-ok" tabindex="">', false);
+  }, "<html is=...> with a successful constructor");
+
+  test((t) => {
+    runTest(t, "x-script-fail", "HTMLScriptElement", "script",
+            '<script is="x-script-fail" type="text/plain" tabindex=""><\/script>',
+            true);
+  }, "<script is=...> with a throwing constructor");
+</script>
