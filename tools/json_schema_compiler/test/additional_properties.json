@@ -13,6 +13,22 @@
           }
         },
         "additionalProperties": { "type": "any" }
+      },
+      {
+        "id": "AdditionalPropertiesItem",
+        "type": "object",
+        "properties": {
+          "value": { "type": "string" }
+        }
+      },
+      {
+        "id": "AdditionalPropertiesMoveOnlyType",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {
+          "type": "array",
+          "items": { "$ref": "AdditionalPropertiesItem" }
+        }
       }
     ],
     "functions": [

@@ -68,3 +68,30 @@ TEST(JsonSchemaCompilerAdditionalPropertiesTest,
   EXPECT_EQ(expected,
             ap::ReturnAdditionalProperties::Results::Create(result_object));
 }
+
+TEST(JsonSchemaCompilerAdditionalPropertiesTest,
+     AdditionalPropertiesMoveOnlyTypePopulate) {
+  {
+    base::ListValue items_list;
+    items_list.Append(base::DictValue().Set("value", "first"));
+    items_list.Append(base::DictValue().Set("value", "second"));
+
+    base::DictValue type_dict;
+    type_dict.Set("key", std::move(items_list));
+
+    auto type = ap::AdditionalPropertiesMoveOnlyType::FromValue(type_dict);
+    ASSERT_TRUE(type);
+    ASSERT_EQ(1u, type->additional_properties.size());
+    const auto it = type->additional_properties.find("key");
+    ASSERT_NE(type->additional_properties.end(), it);
+    ASSERT_EQ(2u, it->second.size());
+    EXPECT_EQ("first", it->second[0].value);
+    EXPECT_EQ("second", it->second[1].value);
+  }
+  {
+    base::DictValue type_dict;
+    type_dict.Set("key", "not_a_list");
+    auto type = ap::AdditionalPropertiesMoveOnlyType::FromValue(type_dict);
+    EXPECT_FALSE(type);
+  }
+}

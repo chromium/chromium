@@ -393,7 +393,7 @@ class _Generator(object):
               type_.additional_properties, 'item.second', 'tmp', 'false'
             )
           )
-          .Append('out.additional_properties[item.first] = tmp;')
+          .Append('out.additional_properties[item.first] = std::move(tmp);')
           .Eblock('}')
         )
     c.Append('return true;')

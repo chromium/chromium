@@ -268,6 +268,249 @@
         "decription": "Denotes the extension proposed action which was ignored.",
         "type": "string",
         "enum": ["redirect", "request_headers", "response_headers", "auth_credentials"]
+      },
+      {
+        "id": "OnBeforeRequestDetails",
+        "type": "object",
+        "properties": {
+          "requestId": {"type": "string", "description": "The ID of the request. Request IDs are unique within a browser session. As a result, they could be used to relate different events of the same request."},
+          "url": {"type": "string"},
+          "method": {"type": "string", "description": "Standard HTTP method."},
+          "frameId": {"type": "integer", "description": "The value 0 indicates that the request happens in the main frame; a positive value indicates the ID of a subframe in which the request happens. If the document of a (sub-)frame is loaded (<code>type</code> is <code>main_frame</code> or <code>sub_frame</code>), <code>frameId</code> indicates the ID of this frame, not the ID of the outer frame. Frame IDs are unique within a tab."},
+          "parentFrameId": {"type": "integer", "description": "ID of frame that wraps the frame which sent the request. Set to -1 if no parent frame exists."},
+          "documentId": {"type": "string", "optional": true, "description": "The UUID of the document making the request."},
+          "parentDocumentId": {"type": "string", "optional": true, "description": "The UUID of the parent document owning this frame. This is not set if there is no parent."},
+          "documentLifecycle": {"$ref": "extensionTypes.DocumentLifecycle", "optional": true, "description": "The lifecycle the document is in."},
+          "frameType": {"$ref": "extensionTypes.FrameType", "optional": true, "description": "The type of frame the request occurred in."},
+          "requestBody": {
+            "type": "object",
+            "optional": true,
+            "description": "Contains the HTTP request body data. Only provided if extraInfoSpec contains 'requestBody'.",
+            "properties": {
+              "error": {"type": "string", "optional": true, "description": "Errors when obtaining request body data."},
+              "formData": {
+                "type": "object",
+                "optional": true,
+                "description": "If the request method is POST and the body is a sequence of key-value pairs encoded in UTF8, encoded as either multipart/form-data, or application/x-www-form-urlencoded, this dictionary is present and for each key contains the list of all values for that key. If the data is of another media type, or if it is malformed, the dictionary is not present. An example value of this dictionary is {'key': ['value1', 'value2']}.",
+                "properties": {},
+                "additionalProperties": {
+                  "type": "array",
+                  "items": { "$ref": "FormDataItem" }
+                }
+              },
+              "raw" : {
+                "type": "array",
+                "optional": true,
+                "items": {"$ref": "UploadData"},
+                "description": "If the request method is PUT or POST, and the body is not already parsed in formData, then the unparsed request body elements are contained in this array."
+              }
+            }
+          },
+          "tabId": {"type": "integer", "description": "The ID of the tab in which the request takes place. Set to -1 if the request isn't related to a tab."},
+          "type": {"$ref": "ResourceType", "description": "How the requested resource will be used."},
+          "initiator": {"type": "string", "optional": true, "description": "The origin where the request was initiated. This does not change through redirects. If this is an opaque origin, the string 'null' will be used."},
+          "timeStamp": {"type": "number", "description": "The time when this signal is triggered, in milliseconds since the epoch."}
+        }
+      },
+      {
+        "id": "OnBeforeSendHeadersDetails",
+        "nocompile": true,
+        "type": "object",
+        "properties": {
+          "requestId": {"type": "string", "description": "The ID of the request. Request IDs are unique within a browser session. As a result, they could be used to relate different events of the same request."},
+          "url": {"type": "string"},
+          "method": {"type": "string", "description": "Standard HTTP method."},
+          "frameId": {"type": "integer", "description": "The value 0 indicates that the request happens in the main frame; a positive value indicates the ID of a subframe in which the request happens. If the document of a (sub-)frame is loaded (<code>type</code> is <code>main_frame</code> or <code>sub_frame</code>), <code>frameId</code> indicates the ID of this frame, not the ID of the outer frame. Frame IDs are unique within a tab."},
+          "parentFrameId": {"type": "integer", "description": "ID of frame that wraps the frame which sent the request. Set to -1 if no parent frame exists."},
+          "documentId": {"type": "string", "optional": true, "description": "The UUID of the document making the request."},
+          "parentDocumentId": {"type": "string", "optional": true, "description": "The UUID of the parent document owning this frame. This is not set if there is no parent."},
+          "documentLifecycle": {"$ref": "extensionTypes.DocumentLifecycle", "description": "The lifecycle the document is in."},
+          "frameType": {"$ref": "extensionTypes.FrameType", "description": "The type of frame the request occurred in."},
+          "tabId": {"type": "integer", "description": "The ID of the tab in which the request takes place. Set to -1 if the request isn't related to a tab."},
+          "initiator": {"type": "string", "optional": true, "description": "The origin where the request was initiated. This does not change through redirects. If this is an opaque origin, the string 'null' will be used."},
+          "type": {"$ref": "ResourceType", "description": "How the requested resource will be used."},
+          "timeStamp": {"type": "number", "description": "The time when this signal is triggered, in milliseconds since the epoch."},
+          "requestHeaders": {"$ref": "HttpHeaders", "optional": true, "description": "The HTTP request headers that are going to be sent out with this request."}
+        }
+      },
+      {
+        "id": "OnSendHeadersDetails",
+        "nocompile": true,
+        "type": "object",
+        "properties": {
+          "requestId": {"type": "string", "description": "The ID of the request. Request IDs are unique within a browser session. As a result, they could be used to relate different events of the same request."},
+          "url": {"type": "string"},
+          "method": {"type": "string", "description": "Standard HTTP method."},
+          "frameId": {"type": "integer", "description": "The value 0 indicates that the request happens in the main frame; a positive value indicates the ID of a subframe in which the request happens. If the document of a (sub-)frame is loaded (<code>type</code> is <code>main_frame</code> or <code>sub_frame</code>), <code>frameId</code> indicates the ID of this frame, not the ID of the outer frame. Frame IDs are unique within a tab."},
+          "parentFrameId": {"type": "integer", "description": "ID of frame that wraps the frame which sent the request. Set to -1 if no parent frame exists."},
+          "documentId": {"type": "string", "optional": true, "description": "The UUID of the document making the request."},
+          "parentDocumentId": {"type": "string", "optional": true, "description": "The UUID of the parent document owning this frame. This is not set if there is no parent."},
+          "documentLifecycle": {"$ref": "extensionTypes.DocumentLifecycle", "description": "The lifecycle the document is in."},
+          "frameType": {"$ref": "extensionTypes.FrameType", "description": "The type of frame the request occurred in."},
+          "tabId": {"type": "integer", "description": "The ID of the tab in which the request takes place. Set to -1 if the request isn't related to a tab."},
+          "type": {"$ref": "ResourceType", "description": "How the requested resource will be used."},
+          "initiator": {"type": "string", "optional": true, "description": "The origin where the request was initiated. This does not change through redirects. If this is an opaque origin, the string 'null' will be used."},
+          "timeStamp": {"type": "number", "description": "The time when this signal is triggered, in milliseconds since the epoch."},
+          "requestHeaders": {"$ref": "HttpHeaders", "optional": true, "description": "The HTTP request headers that have been sent out with this request."}
+        }
+      },
+      {
+        "id": "OnHeadersReceivedDetails",
+        "nocompile": true,
+        "type": "object",
+        "properties": {
+          "requestId": {"type": "string", "description": "The ID of the request. Request IDs are unique within a browser session. As a result, they could be used to relate different events of the same request."},
+          "url": {"type": "string"},
+          "method": {"type": "string", "description": "Standard HTTP method."},
+          "frameId": {"type": "integer", "description": "The value 0 indicates that the request happens in the main frame; a positive value indicates the ID of a subframe in which the request happens. If the document of a (sub-)frame is loaded (<code>type</code> is <code>main_frame</code> or <code>sub_frame</code>), <code>frameId</code> indicates the ID of this frame, not the ID of the outer frame. Frame IDs are unique within a tab."},
+          "parentFrameId": {"type": "integer", "description": "ID of frame that wraps the frame which sent the request. Set to -1 if no parent frame exists."},
+          "documentId": {"type": "string", "optional": true, "description": "The UUID of the document making the request."},
+          "parentDocumentId": {"type": "string", "optional": true, "description": "The UUID of the parent document owning this frame. This is not set if there is no parent."},
+          "documentLifecycle": {"$ref": "extensionTypes.DocumentLifecycle", "description": "The lifecycle the document is in."},
+          "frameType": {"$ref": "extensionTypes.FrameType", "description": "The type of frame the request occurred in."},
+          "tabId": {"type": "integer", "description": "The ID of the tab in which the request takes place. Set to -1 if the request isn't related to a tab."},
+          "type": {"$ref": "ResourceType", "description": "How the requested resource will be used."},
+          "initiator": {"type": "string", "optional": true, "description": "The origin where the request was initiated. This does not change through redirects. If this is an opaque origin, the string 'null' will be used."},
+          "timeStamp": {"type": "number", "description": "The time when this signal is triggered, in milliseconds since the epoch."},
+          "statusLine": {"type": "string", "description": "HTTP status line of the response or the 'HTTP/0.9 200 OK' string for HTTP/0.9 responses (i.e., responses that lack a status line)."},
+          "responseHeaders": {"$ref": "HttpHeaders", "optional": true, "description": "The HTTP response headers that have been received with this response."},
+          "statusCode": {"type": "integer", "description": "Standard HTTP status code returned by the server."},
+          "securityInfo": {"$ref": "SecurityInfo", "optional": true, "description": "Information about the TLS/QUIC connection used for the underlying connection. Only provided if <code>securityInfo<code> is specified in the <code>extraInfoSpec</code> parameter."}
+         }
+      },
+      {
+        "id": "OnAuthRequiredDetails",
+        "nocompile": true,
+        "type": "object",
+        "properties": {
+          "requestId": {"type": "string", "description": "The ID of the request. Request IDs are unique within a browser session. As a result, they could be used to relate different events of the same request."},
+          "url": {"type": "string"},
+          "method": {"type": "string", "description": "Standard HTTP method."},
+          "frameId": {"type": "integer", "description": "The value 0 indicates that the request happens in the main frame; a positive value indicates the ID of a subframe in which the request happens. If the document of a (sub-)frame is loaded (<code>type</code> is <code>main_frame</code> or <code>sub_frame</code>), <code>frameId</code> indicates the ID of this frame, not the ID of the outer frame. Frame IDs are unique within a tab."},
+          "parentFrameId": {"type": "integer", "description": "ID of frame that wraps the frame which sent the request. Set to -1 if no parent frame exists."},
+          "documentId": {"type": "string", "optional": true, "description": "The UUID of the document making the request."},
+          "parentDocumentId": {"type": "string", "optional": true, "description": "The UUID of the parent document owning this frame. This is not set if there is no parent."},
+          "documentLifecycle": {"$ref": "extensionTypes.DocumentLifecycle", "description": "The lifecycle the document is in."},
+          "frameType": {"$ref": "extensionTypes.FrameType", "description": "The type of frame the request occurred in."},
+          "tabId": {"type": "integer", "description": "The ID of the tab in which the request takes place. Set to -1 if the request isn't related to a tab."},
+          "type": {"$ref": "ResourceType", "description": "How the requested resource will be used."},
+          "initiator": {"type": "string", "optional": true, "description": "The origin where the request was initiated. This does not change through redirects. If this is an opaque origin, the string 'null' will be used."},
+          "timeStamp": {"type": "number", "description": "The time when this signal is triggered, in milliseconds since the epoch."},
+          "scheme": {"type": "string", "description": "The authentication scheme, e.g. Basic or Digest."},
+          "realm": {"type": "string", "description": "The authentication realm provided by the server, if there is one.", "optional": true},
+          "challenger": {"type": "object", "description": "The server requesting authentication.", "properties": {"host": {"type": "string"}, "port": {"type": "integer"}}},
+          "isProxy": {"type": "boolean", "description": "True for Proxy-Authenticate, false for WWW-Authenticate."},
+          "responseHeaders": {"$ref": "HttpHeaders", "optional": true, "description": "The HTTP response headers that were received along with this response."},
+          "statusLine": {"type": "string", "description": "HTTP status line of the response or the 'HTTP/0.9 200 OK' string for HTTP/0.9 responses (i.e., responses that lack a status line) or an empty string if there are no headers."},
+          "statusCode": {"type": "integer", "description": "Standard HTTP status code returned by the server."}
+        }
+      },
+      {
+        "id": "OnResponseStartedDetails",
+        "nocompile": true,
+        "type": "object",
+        "properties": {
+          "requestId": {"type": "string", "description": "The ID of the request. Request IDs are unique within a browser session. As a result, they could be used to relate different events of the same request."},
+          "url": {"type": "string"},
+          "method": {"type": "string", "description": "Standard HTTP method."},
+          "frameId": {"type": "integer", "description": "The value 0 indicates that the request happens in the main frame; a positive value indicates the ID of a subframe in which the request happens. If the document of a (sub-)frame is loaded (<code>type</code> is <code>main_frame</code> or <code>sub_frame</code>), <code>frameId</code> indicates the ID of this frame, not the ID of the outer frame. Frame IDs are unique within a tab."},
+          "parentFrameId": {"type": "integer", "description": "ID of frame that wraps the frame which sent the request. Set to -1 if no parent frame exists."},
+          "documentId": {"type": "string", "optional": true, "description": "The UUID of the document making the request."},
+          "parentDocumentId": {"type": "string", "optional": true, "description": "The UUID of the parent document owning this frame. This is not set if there is no parent."},
+          "documentLifecycle": {"$ref": "extensionTypes.DocumentLifecycle", "description": "The lifecycle the document is in."},
+          "frameType": {"$ref": "extensionTypes.FrameType", "description": "The type of frame the request occurred in."},
+          "tabId": {"type": "integer", "description": "The ID of the tab in which the request takes place. Set to -1 if the request isn't related to a tab."},
+          "type": {"$ref": "ResourceType", "description": "How the requested resource will be used."},
+          "initiator": {"type": "string", "optional": true, "description": "The origin where the request was initiated. This does not change through redirects. If this is an opaque origin, the string 'null' will be used."},
+          "timeStamp": {"type": "number", "description": "The time when this signal is triggered, in milliseconds since the epoch."},
+          "ip": {"type": "string", "optional": true, "description": "The server IP address that the request was actually sent to. Note that it may be a literal IPv6 address."},
+          "fromCache": {"type": "boolean", "description": "Indicates if this response was fetched from disk cache."},
+          "statusCode": {"type": "integer", "description": "Standard HTTP status code returned by the server."},
+          "responseHeaders": {"$ref": "HttpHeaders", "optional": true, "description": "The HTTP response headers that were received along with this response."},
+          "statusLine": {"type": "string", "description": "HTTP status line of the response or the 'HTTP/0.9 200 OK' string for HTTP/0.9 responses (i.e., responses that lack a status line) or an empty string if there are no headers."}
+        }
+      },
+      {
+        "id": "OnBeforeRedirectDetails",
+        "nocompile": true,
+        "type": "object",
+        "properties": {
+          "requestId": {"type": "string", "description": "The ID of the request. Request IDs are unique within a browser session. As a result, they could be used to relate different events of the same request."},
+          "url": {"type": "string"},
+          "method": {"type": "string", "description": "Standard HTTP method."},
+          "frameId": {"type": "integer", "description": "The value 0 indicates that the request happens in the main frame; a positive value indicates the ID of a subframe in which the request happens. If the document of a (sub-)frame is loaded (<code>type</code> is <code>main_frame</code> or <code>sub_frame</code>), <code>frameId</code> indicates the ID of this frame, not the ID of the outer frame. Frame IDs are unique within a tab."},
+          "parentFrameId": {"type": "integer", "description": "ID of frame that wraps the frame which sent the request. Set to -1 if no parent frame exists."},
+          "documentId": {"type": "string", "optional": true, "description": "The UUID of the document making the request."},
+          "parentDocumentId": {"type": "string", "optional": true, "description": "The UUID of the parent document owning this frame. This is not set if there is no parent."},
+          "documentLifecycle": {"$ref": "extensionTypes.DocumentLifecycle", "description": "The lifecycle the document is in."},
+          "frameType": {"$ref": "extensionTypes.FrameType", "description": "The type of frame the request occurred in."},
+          "tabId": {"type": "integer", "description": "The ID of the tab in which the request takes place. Set to -1 if the request isn't related to a tab."},
+          "type": {"$ref": "ResourceType", "description": "How the requested resource will be used."},
+          "initiator": {"type": "string", "optional": true, "description": "The origin where the request was initiated. This does not change through redirects. If this is an opaque origin, the string 'null' will be used."},
+          "timeStamp": {"type": "number", "description": "The time when this signal is triggered, in milliseconds since the epoch."},
+          "ip": {"type": "string", "optional": true, "description": "The server IP address that the request was actually sent to. Note that it may be a literal IPv6 address."},
+          "fromCache": {"type": "boolean", "description": "Indicates if this response was fetched from disk cache."},
+          "statusCode": {"type": "integer", "description": "Standard HTTP status code returned by the server."},
+          "redirectUrl": {"type": "string", "description": "The new URL."},
+          "responseHeaders": {"$ref": "HttpHeaders", "optional": true, "description": "The HTTP response headers that were received along with this redirect."},
+          "statusLine": {"type": "string", "description": "HTTP status line of the response or the 'HTTP/0.9 200 OK' string for HTTP/0.9 responses (i.e., responses that lack a status line) or an empty string if there are no headers."}
+        }
+      },
+      {
+        "id": "OnCompletedDetails",
+        "nocompile": true,
+        "type": "object",
+        "properties": {
+          "requestId": {"type": "string", "description": "The ID of the request. Request IDs are unique within a browser session. As a result, they could be used to relate different events of the same request."},
+          "url": {"type": "string"},
+          "method": {"type": "string", "description": "Standard HTTP method."},
+          "frameId": {"type": "integer", "description": "The value 0 indicates that the request happens in the main frame; a positive value indicates the ID of a subframe in which the request happens. If the document of a (sub-)frame is loaded (<code>type</code> is <code>main_frame</code> or <code>sub_frame</code>), <code>frameId</code> indicates the ID of this frame, not the ID of the outer frame. Frame IDs are unique within a tab."},
+          "parentFrameId": {"type": "integer", "description": "ID of frame that wraps the frame which sent the request. Set to -1 if no parent frame exists."},
+          "documentId": {"type": "string", "optional": true, "description": "The UUID of the document making the request."},
+          "parentDocumentId": {"type": "string", "optional": true, "description": "The UUID of the parent document owning this frame. This is not set if there is no parent."},
+          "documentLifecycle": {"$ref": "extensionTypes.DocumentLifecycle", "description": "The lifecycle the document is in."},
+          "frameType": {"$ref": "extensionTypes.FrameType", "description": "The type of frame the request occurred in."},
+          "tabId": {"type": "integer", "description": "The ID of the tab in which the request takes place. Set to -1 if the request isn't related to a tab."},
+          "type": {"$ref": "ResourceType", "description": "How the requested resource will be used."},
+          "initiator": {"type": "string", "optional": true, "description": "The origin where the request was initiated. This does not change through redirects. If this is an opaque origin, the string 'null' will be used."},
+          "timeStamp": {"type": "number", "description": "The time when this signal is triggered, in milliseconds since the epoch."},
+          "ip": {"type": "string", "optional": true, "description": "The server IP address that the request was actually sent to. Note that it may be a literal IPv6 address."},
+          "fromCache": {"type": "boolean", "description": "Indicates if this response was fetched from disk cache."},
+          "statusCode": {"type": "integer", "description": "Standard HTTP status code returned by the server."},
+          "responseHeaders": {"$ref": "HttpHeaders", "optional": true, "description": "The HTTP response headers that were received along with this response."},
+          "statusLine": {"type": "string", "description": "HTTP status line of the response or the 'HTTP/0.9 200 OK' string for HTTP/0.9 responses (i.e., responses that lack a status line) or an empty string if there are no headers."},
+          "securityInfo": {"$ref": "SecurityInfo", "optional": true, "nodoc": true, "description": "Information about the TLS/QUIC connection used for the underlying connection. Only provided if <code>securityInfo</code> is specified in the <code>extraInfoSpec</code> parameter."}
+        }
+      },
+      {
+        "id": "OnErrorOccurredDetails",
+        "type": "object",
+        "properties": {
+          "requestId": {"type": "string", "description": "The ID of the request. Request IDs are unique within a browser session. As a result, they could be used to relate different events of the same request."},
+          "url": {"type": "string"},
+          "method": {"type": "string", "description": "Standard HTTP method."},
+          "frameId": {"type": "integer", "description": "The value 0 indicates that the request happens in the main frame; a positive value indicates the ID of a subframe in which the request happens. If the document of a (sub-)frame is loaded (<code>type</code> is <code>main_frame</code> or <code>sub_frame</code>), <code>frameId</code> indicates the ID of this frame, not the ID of the outer frame. Frame IDs are unique within a tab."},
+          "parentFrameId": {"type": "integer", "description": "ID of frame that wraps the frame which sent the request. Set to -1 if no parent frame exists."},
+          "documentId": {"type": "string", "optional": true, "description": "The UUID of the document making the request. This value is not present if the request is a navigation of a frame."},
+          "parentDocumentId": {"type": "string", "optional": true, "description": "The UUID of the parent document owning this frame. This is not set if there is no parent."},
+          "documentLifecycle": {"$ref": "extensionTypes.DocumentLifecycle", "description": "The lifecycle the document is in."},
+          "frameType": {"$ref": "extensionTypes.FrameType", "description": "The type of frame the request occurred in."},
+          "tabId": {"type": "integer", "description": "The ID of the tab in which the request takes place. Set to -1 if the request isn't related to a tab."},
+          "type": {"$ref": "ResourceType", "description": "How the requested resource will be used."},
+          "initiator": {"type": "string", "optional": true, "description": "The origin where the request was initiated. This does not change through redirects. If this is an opaque origin, the string 'null' will be used."},
+          "timeStamp": {"type": "number", "description": "The time when this signal is triggered, in milliseconds since the epoch."},
+          "ip": {"type": "string", "optional": true, "description": "The server IP address that the request was actually sent to. Note that it may be a literal IPv6 address."},
+          "fromCache": {"type": "boolean", "description": "Indicates if this response was fetched from disk cache."},
+          "error": {"type": "string", "description": "The error description. This string is <em>not</em> guaranteed to remain backwards compatible between releases. You must not parse and act based upon its content."}
+        }
+      },
+      {
+        "id": "OnActionIgnoredDetails",
+        "type": "object",
+        "properties": {
+          "requestId": {"type": "string", "description": "The ID of the request. Request IDs are unique within a browser session. As a result, they could be used to relate different events of the same request."},
+          "action": {"$ref": "IgnoredActionType", "description": "The proposed action which was ignored."}
+        }
       }
     ],
     "functions": [
@@ -286,47 +529,8 @@
         "description": "Fired when a request is about to occur.",
         "parameters": [
           {
-            "type": "object",
             "name": "details",
-            "properties": {
-              "requestId": {"type": "string", "description": "The ID of the request. Request IDs are unique within a browser session. As a result, they could be used to relate different events of the same request."},
-              "url": {"type": "string"},
-              "method": {"type": "string", "description": "Standard HTTP method."},
-              "frameId": {"type": "integer", "description": "The value 0 indicates that the request happens in the main frame; a positive value indicates the ID of a subframe in which the request happens. If the document of a (sub-)frame is loaded (<code>type</code> is <code>main_frame</code> or <code>sub_frame</code>), <code>frameId</code> indicates the ID of this frame, not the ID of the outer frame. Frame IDs are unique within a tab."},
-              "parentFrameId": {"type": "integer", "description": "ID of frame that wraps the frame which sent the request. Set to -1 if no parent frame exists."},
-              "documentId": {"type": "string", "optional": true, "description": "The UUID of the document making the request."},
-              "parentDocumentId": {"type": "string", "optional": true, "description": "The UUID of the parent document owning this frame. This is not set if there is no parent."},
-              "documentLifecycle": {"$ref": "extensionTypes.DocumentLifecycle", "optional": true, "description": "The lifecycle the document is in."},
-              "frameType": {"$ref": "extensionTypes.FrameType", "optional": true, "description": "The type of frame the request occurred in."},
-              "requestBody": {
-                "type": "object",
-                "optional": true,
-                "description": "Contains the HTTP request body data. Only provided if extraInfoSpec contains 'requestBody'.",
-                "properties": {
-                  "error": {"type": "string", "optional": true, "description": "Errors when obtaining request body data."},
-                  "formData": {
-                    "type": "object",
-                    "optional": true,
-                    "description": "If the request method is POST and the body is a sequence of key-value pairs encoded in UTF8, encoded as either multipart/form-data, or application/x-www-form-urlencoded, this dictionary is present and for each key contains the list of all values for that key. If the data is of another media type, or if it is malformed, the dictionary is not present. An example value of this dictionary is {'key': ['value1', 'value2']}.",
-                    "properties": {},
-                    "additionalProperties": {
-                      "type": "array",
-                      "items": { "$ref": "FormDataItem" }
-                    }
-                  },
-                  "raw" : {
-                    "type": "array",
-                    "optional": true,
-                    "items": {"$ref": "UploadData"},
-                    "description": "If the request method is PUT or POST, and the body is not already parsed in formData, then the unparsed request body elements are contained in this array."
-                  }
-                }
-              },
-              "tabId": {"type": "integer", "description": "The ID of the tab in which the request takes place. Set to -1 if the request isn't related to a tab."},
-              "type": {"$ref": "ResourceType", "description": "How the requested resource will be used."},
-              "initiator": {"type": "string", "optional": true, "description": "The origin where the request was initiated. This does not change through redirects. If this is an opaque origin, the string 'null' will be used."},
-              "timeStamp": {"type": "number", "description": "The time when this signal is triggered, in milliseconds since the epoch."}
-            }
+            "$ref": "OnBeforeRequestDetails"
           }
         ],
         "extraParameters": [
@@ -358,24 +562,8 @@
         "description": "Fired before sending an HTTP request, once the request headers are available. This may occur after a TCP connection is made to the server, but before any HTTP data is sent. ",
         "parameters": [
           {
-            "type": "object",
             "name": "details",
-            "properties": {
-              "requestId": {"type": "string", "description": "The ID of the request. Request IDs are unique within a browser session. As a result, they could be used to relate different events of the same request."},
-              "url": {"type": "string"},
-              "method": {"type": "string", "description": "Standard HTTP method."},
-              "frameId": {"type": "integer", "description": "The value 0 indicates that the request happens in the main frame; a positive value indicates the ID of a subframe in which the request happens. If the document of a (sub-)frame is loaded (<code>type</code> is <code>main_frame</code> or <code>sub_frame</code>), <code>frameId</code> indicates the ID of this frame, not the ID of the outer frame. Frame IDs are unique within a tab."},
-              "parentFrameId": {"type": "integer", "description": "ID of frame that wraps the frame which sent the request. Set to -1 if no parent frame exists."},
-              "documentId": {"type": "string", "optional": true, "description": "The UUID of the document making the request."},
-              "parentDocumentId": {"type": "string", "optional": true, "description": "The UUID of the parent document owning this frame. This is not set if there is no parent."},
-              "documentLifecycle": {"$ref": "extensionTypes.DocumentLifecycle", "description": "The lifecycle the document is in."},
-              "frameType": {"$ref": "extensionTypes.FrameType", "description": "The type of frame the request occurred in."},
-              "tabId": {"type": "integer", "description": "The ID of the tab in which the request takes place. Set to -1 if the request isn't related to a tab."},
-              "initiator": {"type": "string", "optional": true, "description": "The origin where the request was initiated. This does not change through redirects. If this is an opaque origin, the string 'null' will be used."},
-              "type": {"$ref": "ResourceType", "description": "How the requested resource will be used."},
-              "timeStamp": {"type": "number", "description": "The time when this signal is triggered, in milliseconds since the epoch."},
-              "requestHeaders": {"$ref": "HttpHeaders", "optional": true, "description": "The HTTP request headers that are going to be sent out with this request."}
-            }
+            "$ref": "OnBeforeSendHeadersDetails"
           }
         ],
         "extraParameters": [
@@ -407,24 +595,8 @@
         "description": "Fired just before a request is going to be sent to the server (modifications of previous onBeforeSendHeaders callbacks are visible by the time onSendHeaders is fired).",
         "parameters": [
           {
-            "type": "object",
             "name": "details",
-            "properties": {
-              "requestId": {"type": "string", "description": "The ID of the request. Request IDs are unique within a browser session. As a result, they could be used to relate different events of the same request."},
-              "url": {"type": "string"},
-              "method": {"type": "string", "description": "Standard HTTP method."},
-              "frameId": {"type": "integer", "description": "The value 0 indicates that the request happens in the main frame; a positive value indicates the ID of a subframe in which the request happens. If the document of a (sub-)frame is loaded (<code>type</code> is <code>main_frame</code> or <code>sub_frame</code>), <code>frameId</code> indicates the ID of this frame, not the ID of the outer frame. Frame IDs are unique within a tab."},
-              "parentFrameId": {"type": "integer", "description": "ID of frame that wraps the frame which sent the request. Set to -1 if no parent frame exists."},
-              "documentId": {"type": "string", "optional": true, "description": "The UUID of the document making the request."},
-              "parentDocumentId": {"type": "string", "optional": true, "description": "The UUID of the parent document owning this frame. This is not set if there is no parent."},
-              "documentLifecycle": {"$ref": "extensionTypes.DocumentLifecycle", "description": "The lifecycle the document is in."},
-              "frameType": {"$ref": "extensionTypes.FrameType", "description": "The type of frame the request occurred in."},
-              "tabId": {"type": "integer", "description": "The ID of the tab in which the request takes place. Set to -1 if the request isn't related to a tab."},
-              "type": {"$ref": "ResourceType", "description": "How the requested resource will be used."},
-              "initiator": {"type": "string", "optional": true, "description": "The origin where the request was initiated. This does not change through redirects. If this is an opaque origin, the string 'null' will be used."},
-              "timeStamp": {"type": "number", "description": "The time when this signal is triggered, in milliseconds since the epoch."},
-              "requestHeaders": {"$ref": "HttpHeaders", "optional": true, "description": "The HTTP request headers that have been sent out with this request."}
-            }
+            "$ref": "OnSendHeadersDetails"
           }
         ],
         "extraParameters": [
@@ -451,27 +623,8 @@
         "description": "Fired when HTTP response headers of a request have been received.",
         "parameters": [
           {
-            "type": "object",
             "name": "details",
-            "properties": {
-              "requestId": {"type": "string", "description": "The ID of the request. Request IDs are unique within a browser session. As a result, they could be used to relate different events of the same request."},
-              "url": {"type": "string"},
-              "method": {"type": "string", "description": "Standard HTTP method."},
-              "frameId": {"type": "integer", "description": "The value 0 indicates that the request happens in the main frame; a positive value indicates the ID of a subframe in which the request happens. If the document of a (sub-)frame is loaded (<code>type</code> is <code>main_frame</code> or <code>sub_frame</code>), <code>frameId</code> indicates the ID of this frame, not the ID of the outer frame. Frame IDs are unique within a tab."},
-              "parentFrameId": {"type": "integer", "description": "ID of frame that wraps the frame which sent the request. Set to -1 if no parent frame exists."},
-              "documentId": {"type": "string", "optional": true, "description": "The UUID of the document making the request."},
-              "parentDocumentId": {"type": "string", "optional": true, "description": "The UUID of the parent document owning this frame. This is not set if there is no parent."},
-              "documentLifecycle": {"$ref": "extensionTypes.DocumentLifecycle", "description": "The lifecycle the document is in."},
-              "frameType": {"$ref": "extensionTypes.FrameType", "description": "The type of frame the request occurred in."},
-              "tabId": {"type": "integer", "description": "The ID of the tab in which the request takes place. Set to -1 if the request isn't related to a tab."},
-              "type": {"$ref": "ResourceType", "description": "How the requested resource will be used."},
-              "initiator": {"type": "string", "optional": true, "description": "The origin where the request was initiated. This does not change through redirects. If this is an opaque origin, the string 'null' will be used."},
-              "timeStamp": {"type": "number", "description": "The time when this signal is triggered, in milliseconds since the epoch."},
-              "statusLine": {"type": "string", "description": "HTTP status line of the response or the 'HTTP/0.9 200 OK' string for HTTP/0.9 responses (i.e., responses that lack a status line)."},
-              "responseHeaders": {"$ref": "HttpHeaders", "optional": true, "description": "The HTTP response headers that have been received with this response."},
-              "statusCode": {"type": "integer", "description": "Standard HTTP status code returned by the server."},
-              "securityInfo": {"$ref": "SecurityInfo", "optional": true, "description": "Information about the TLS/QUIC connection used for the underlying connection. Only provided if <code>securityInfo<code> is specified in the <code>extraInfoSpec</code> parameter."}
-             }
+            "$ref": "OnHeadersReceivedDetails"
           }
         ],
         "extraParameters": [
@@ -503,30 +656,8 @@
         "description": "Fired when an authentication failure is received. The listener has three options: it can provide authentication credentials, it can cancel the request and display the error page, or it can take no action on the challenge. If bad user credentials are provided, this may be called multiple times for the same request. Note, only one of <code>'blocking'</code> or <code>'asyncBlocking'</code> modes must be specified in the <code>extraInfoSpec</code> parameter.",
         "parameters": [
           {
-            "type": "object",
             "name": "details",
-            "properties": {
-              "requestId": {"type": "string", "description": "The ID of the request. Request IDs are unique within a browser session. As a result, they could be used to relate different events of the same request."},
-              "url": {"type": "string"},
-              "method": {"type": "string", "description": "Standard HTTP method."},
-              "frameId": {"type": "integer", "description": "The value 0 indicates that the request happens in the main frame; a positive value indicates the ID of a subframe in which the request happens. If the document of a (sub-)frame is loaded (<code>type</code> is <code>main_frame</code> or <code>sub_frame</code>), <code>frameId</code> indicates the ID of this frame, not the ID of the outer frame. Frame IDs are unique within a tab."},
-              "parentFrameId": {"type": "integer", "description": "ID of frame that wraps the frame which sent the request. Set to -1 if no parent frame exists."},
-              "documentId": {"type": "string", "optional": true, "description": "The UUID of the document making the request."},
-              "parentDocumentId": {"type": "string", "optional": true, "description": "The UUID of the parent document owning this frame. This is not set if there is no parent."},
-              "documentLifecycle": {"$ref": "extensionTypes.DocumentLifecycle", "description": "The lifecycle the document is in."},
-              "frameType": {"$ref": "extensionTypes.FrameType", "description": "The type of frame the request occurred in."},
-              "tabId": {"type": "integer", "description": "The ID of the tab in which the request takes place. Set to -1 if the request isn't related to a tab."},
-              "type": {"$ref": "ResourceType", "description": "How the requested resource will be used."},
-              "initiator": {"type": "string", "optional": true, "description": "The origin where the request was initiated. This does not change through redirects. If this is an opaque origin, the string 'null' will be used."},
-              "timeStamp": {"type": "number", "description": "The time when this signal is triggered, in milliseconds since the epoch."},
-              "scheme": {"type": "string", "description": "The authentication scheme, e.g. Basic or Digest."},
-              "realm": {"type": "string", "description": "The authentication realm provided by the server, if there is one.", "optional": true},
-              "challenger": {"type": "object", "description": "The server requesting authentication.", "properties": {"host": {"type": "string"}, "port": {"type": "integer"}}},
-              "isProxy": {"type": "boolean", "description": "True for Proxy-Authenticate, false for WWW-Authenticate."},
-              "responseHeaders": {"$ref": "HttpHeaders", "optional": true, "description": "The HTTP response headers that were received along with this response."},
-              "statusLine": {"type": "string", "description": "HTTP status line of the response or the 'HTTP/0.9 200 OK' string for HTTP/0.9 responses (i.e., responses that lack a status line) or an empty string if there are no headers."},
-              "statusCode": {"type": "integer", "description": "Standard HTTP status code returned by the server."}
-            }
+            "$ref": "OnAuthRequiredDetails"
           },
           {
             "type": "function",
@@ -567,28 +698,8 @@
         "description": "Fired when the first byte of the response body is received. For HTTP requests, this means that the status line and response headers are available.",
         "parameters": [
           {
-            "type": "object",
             "name": "details",
-            "properties": {
-              "requestId": {"type": "string", "description": "The ID of the request. Request IDs are unique within a browser session. As a result, they could be used to relate different events of the same request."},
-              "url": {"type": "string"},
-              "method": {"type": "string", "description": "Standard HTTP method."},
-              "frameId": {"type": "integer", "description": "The value 0 indicates that the request happens in the main frame; a positive value indicates the ID of a subframe in which the request happens. If the document of a (sub-)frame is loaded (<code>type</code> is <code>main_frame</code> or <code>sub_frame</code>), <code>frameId</code> indicates the ID of this frame, not the ID of the outer frame. Frame IDs are unique within a tab."},
-              "parentFrameId": {"type": "integer", "description": "ID of frame that wraps the frame which sent the request. Set to -1 if no parent frame exists."},
-              "documentId": {"type": "string", "optional": true, "description": "The UUID of the document making the request."},
-              "parentDocumentId": {"type": "string", "optional": true, "description": "The UUID of the parent document owning this frame. This is not set if there is no parent."},
-              "documentLifecycle": {"$ref": "extensionTypes.DocumentLifecycle", "description": "The lifecycle the document is in."},
-              "frameType": {"$ref": "extensionTypes.FrameType", "description": "The type of frame the request occurred in."},
-              "tabId": {"type": "integer", "description": "The ID of the tab in which the request takes place. Set to -1 if the request isn't related to a tab."},
-              "type": {"$ref": "ResourceType", "description": "How the requested resource will be used."},
-              "initiator": {"type": "string", "optional": true, "description": "The origin where the request was initiated. This does not change through redirects. If this is an opaque origin, the string 'null' will be used."},
-              "timeStamp": {"type": "number", "description": "The time when this signal is triggered, in milliseconds since the epoch."},
-              "ip": {"type": "string", "optional": true, "description": "The server IP address that the request was actually sent to. Note that it may be a literal IPv6 address."},
-              "fromCache": {"type": "boolean", "description": "Indicates if this response was fetched from disk cache."},
-              "statusCode": {"type": "integer", "description": "Standard HTTP status code returned by the server."},
-              "responseHeaders": {"$ref": "HttpHeaders", "optional": true, "description": "The HTTP response headers that were received along with this response."},
-              "statusLine": {"type": "string", "description": "HTTP status line of the response or the 'HTTP/0.9 200 OK' string for HTTP/0.9 responses (i.e., responses that lack a status line) or an empty string if there are no headers."}
-            }
+            "$ref": "OnResponseStartedDetails"
           }
         ],
         "extraParameters": [
@@ -615,29 +726,8 @@
         "description": "Fired when a server-initiated redirect is about to occur.",
         "parameters": [
           {
-            "type": "object",
             "name": "details",
-            "properties": {
-              "requestId": {"type": "string", "description": "The ID of the request. Request IDs are unique within a browser session. As a result, they could be used to relate different events of the same request."},
-              "url": {"type": "string"},
-              "method": {"type": "string", "description": "Standard HTTP method."},
-              "frameId": {"type": "integer", "description": "The value 0 indicates that the request happens in the main frame; a positive value indicates the ID of a subframe in which the request happens. If the document of a (sub-)frame is loaded (<code>type</code> is <code>main_frame</code> or <code>sub_frame</code>), <code>frameId</code> indicates the ID of this frame, not the ID of the outer frame. Frame IDs are unique within a tab."},
-              "parentFrameId": {"type": "integer", "description": "ID of frame that wraps the frame which sent the request. Set to -1 if no parent frame exists."},
-              "documentId": {"type": "string", "optional": true, "description": "The UUID of the document making the request."},
-              "parentDocumentId": {"type": "string", "optional": true, "description": "The UUID of the parent document owning this frame. This is not set if there is no parent."},
-              "documentLifecycle": {"$ref": "extensionTypes.DocumentLifecycle", "description": "The lifecycle the document is in."},
-              "frameType": {"$ref": "extensionTypes.FrameType", "description": "The type of frame the request occurred in."},
-              "tabId": {"type": "integer", "description": "The ID of the tab in which the request takes place. Set to -1 if the request isn't related to a tab."},
-              "type": {"$ref": "ResourceType", "description": "How the requested resource will be used."},
-              "initiator": {"type": "string", "optional": true, "description": "The origin where the request was initiated. This does not change through redirects. If this is an opaque origin, the string 'null' will be used."},
-              "timeStamp": {"type": "number", "description": "The time when this signal is triggered, in milliseconds since the epoch."},
-              "ip": {"type": "string", "optional": true, "description": "The server IP address that the request was actually sent to. Note that it may be a literal IPv6 address."},
-              "fromCache": {"type": "boolean", "description": "Indicates if this response was fetched from disk cache."},
-              "statusCode": {"type": "integer", "description": "Standard HTTP status code returned by the server."},
-              "redirectUrl": {"type": "string", "description": "The new URL."},
-              "responseHeaders": {"$ref": "HttpHeaders", "optional": true, "description": "The HTTP response headers that were received along with this redirect."},
-              "statusLine": {"type": "string", "description": "HTTP status line of the response or the 'HTTP/0.9 200 OK' string for HTTP/0.9 responses (i.e., responses that lack a status line) or an empty string if there are no headers."}
-            }
+            "$ref": "OnBeforeRedirectDetails"
           }
         ],
         "extraParameters": [
@@ -664,29 +754,8 @@
         "description": "Fired when a request is completed.",
         "parameters": [
           {
-            "type": "object",
             "name": "details",
-            "properties": {
-              "requestId": {"type": "string", "description": "The ID of the request. Request IDs are unique within a browser session. As a result, they could be used to relate different events of the same request."},
-              "url": {"type": "string"},
-              "method": {"type": "string", "description": "Standard HTTP method."},
-              "frameId": {"type": "integer", "description": "The value 0 indicates that the request happens in the main frame; a positive value indicates the ID of a subframe in which the request happens. If the document of a (sub-)frame is loaded (<code>type</code> is <code>main_frame</code> or <code>sub_frame</code>), <code>frameId</code> indicates the ID of this frame, not the ID of the outer frame. Frame IDs are unique within a tab."},
-              "parentFrameId": {"type": "integer", "description": "ID of frame that wraps the frame which sent the request. Set to -1 if no parent frame exists."},
-              "documentId": {"type": "string", "optional": true, "description": "The UUID of the document making the request."},
-              "parentDocumentId": {"type": "string", "optional": true, "description": "The UUID of the parent document owning this frame. This is not set if there is no parent."},
-              "documentLifecycle": {"$ref": "extensionTypes.DocumentLifecycle", "description": "The lifecycle the document is in."},
-              "frameType": {"$ref": "extensionTypes.FrameType", "description": "The type of frame the request occurred in."},
-              "tabId": {"type": "integer", "description": "The ID of the tab in which the request takes place. Set to -1 if the request isn't related to a tab."},
-              "type": {"$ref": "ResourceType", "description": "How the requested resource will be used."},
-              "initiator": {"type": "string", "optional": true, "description": "The origin where the request was initiated. This does not change through redirects. If this is an opaque origin, the string 'null' will be used."},
-              "timeStamp": {"type": "number", "description": "The time when this signal is triggered, in milliseconds since the epoch."},
-              "ip": {"type": "string", "optional": true, "description": "The server IP address that the request was actually sent to. Note that it may be a literal IPv6 address."},
-              "fromCache": {"type": "boolean", "description": "Indicates if this response was fetched from disk cache."},
-              "statusCode": {"type": "integer", "description": "Standard HTTP status code returned by the server."},
-              "responseHeaders": {"$ref": "HttpHeaders", "optional": true, "description": "The HTTP response headers that were received along with this response."},
-              "statusLine": {"type": "string", "description": "HTTP status line of the response or the 'HTTP/0.9 200 OK' string for HTTP/0.9 responses (i.e., responses that lack a status line) or an empty string if there are no headers."},
-              "securityInfo": {"$ref": "SecurityInfo", "optional": true, "nodoc": true, "description": "Information about the TLS/QUIC connection used for the underlying connection. Only provided if <code>securityInfo</code> is specified in the <code>extraInfoSpec</code> parameter."}
-            }
+            "$ref": "OnCompletedDetails"
           }
         ],
         "extraParameters": [
@@ -712,26 +781,8 @@
         "description": "Fired when an error occurs.",
         "parameters": [
           {
-            "type": "object",
             "name": "details",
-            "properties": {
-              "requestId": {"type": "string", "description": "The ID of the request. Request IDs are unique within a browser session. As a result, they could be used to relate different events of the same request."},
-              "url": {"type": "string"},
-              "method": {"type": "string", "description": "Standard HTTP method."},
-              "frameId": {"type": "integer", "description": "The value 0 indicates that the request happens in the main frame; a positive value indicates the ID of a subframe in which the request happens. If the document of a (sub-)frame is loaded (<code>type</code> is <code>main_frame</code> or <code>sub_frame</code>), <code>frameId</code> indicates the ID of this frame, not the ID of the outer frame. Frame IDs are unique within a tab."},
-              "parentFrameId": {"type": "integer", "description": "ID of frame that wraps the frame which sent the request. Set to -1 if no parent frame exists."},
-              "documentId": {"type": "string", "optional": true, "description": "The UUID of the document making the request. This value is not present if the request is a navigation of a frame."},
-              "parentDocumentId": {"type": "string", "optional": true, "description": "The UUID of the parent document owning this frame. This is not set if there is no parent."},
-              "documentLifecycle": {"$ref": "extensionTypes.DocumentLifecycle", "description": "The lifecycle the document is in."},
-              "frameType": {"$ref": "extensionTypes.FrameType", "description": "The type of frame the request occurred in."},
-              "tabId": {"type": "integer", "description": "The ID of the tab in which the request takes place. Set to -1 if the request isn't related to a tab."},
-              "type": {"$ref": "ResourceType", "description": "How the requested resource will be used."},
-              "initiator": {"type": "string", "optional": true, "description": "The origin where the request was initiated. This does not change through redirects. If this is an opaque origin, the string 'null' will be used."},
-              "timeStamp": {"type": "number", "description": "The time when this signal is triggered, in milliseconds since the epoch."},
-              "ip": {"type": "string", "optional": true, "description": "The server IP address that the request was actually sent to. Note that it may be a literal IPv6 address."},
-              "fromCache": {"type": "boolean", "description": "Indicates if this response was fetched from disk cache."},
-              "error": {"type": "string", "description": "The error description. This string is <em>not</em> guaranteed to remain backwards compatible between releases. You must not parse and act based upon its content."}
-            }
+            "$ref": "OnErrorOccurredDetails"
           }
         ],
         "extraParameters": [
@@ -757,12 +808,8 @@
         "description": "Fired when an extension's proposed modification to a network request is ignored. This happens in case of conflicts with other extensions.",
         "parameters": [
           {
-            "type": "object",
             "name": "details",
-            "properties": {
-              "requestId": {"type": "string", "description": "The ID of the request. Request IDs are unique within a browser session. As a result, they could be used to relate different events of the same request."},
-              "action": {"$ref": "IgnoredActionType", "description": "The proposed action which was ignored."}
-            }
+            "$ref": "OnActionIgnoredDetails"
           }
         ]
       }

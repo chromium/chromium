@@ -319,7 +319,7 @@ void NotifyIgnoredActionsOnUI(
   }
 
   EventRouter* event_router = EventRouter::Get(browser_context);
-  web_request::OnActionIgnored::Details details;
+  web_request::OnActionIgnoredDetails details;
   details.request_id = base::NumberToString(request_id);
   details.action = web_request::IgnoredActionType::kNone;
   for (const auto& ignored_action : ignored_actions) {

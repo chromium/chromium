@@ -59,6 +59,8 @@ declare global {
         BLOCKING = 'blocking',
         RESPONSE_HEADERS = 'responseHeaders',
         EXTRA_HEADERS = 'extraHeaders',
+        SECURITY_INFO = 'securityInfo',
+        SECURITY_INFO_RAW_DER = 'securityInfoRawDer',
       }
 
       export enum OnAuthRequiredOptions {
@@ -81,6 +83,8 @@ declare global {
       export enum OnCompletedOptions {
         RESPONSE_HEADERS = 'responseHeaders',
         EXTRA_HEADERS = 'extraHeaders',
+        SECURITY_INFO = 'securityInfo',
+        SECURITY_INFO_RAW_DER = 'securityInfoRawDer',
       }
 
       export enum OnErrorOccurredOptions {
@@ -116,7 +120,217 @@ declare global {
         file?: string;
       }
 
+      export interface SecurityInfo {
+        certificates: Array<{
+          rawDER?: ArrayBuffer, fingerprint: {
+            sha256: string,
+          },
+        }>;
+        cipherSuite?: string;
+        protocolVersion?: string;
+        state: string;
+      }
+
       export type FormDataItem = ArrayBuffer|string;
+
+      export enum IgnoredActionType {
+        REDIRECT = 'redirect',
+        REQUEST_HEADERS = 'request_headers',
+        RESPONSE_HEADERS = 'response_headers',
+        AUTH_CREDENTIALS = 'auth_credentials',
+      }
+
+      export interface OnBeforeRequestDetails {
+        requestId: string;
+        url: string;
+        method: string;
+        frameId: number;
+        parentFrameId: number;
+        documentId?: string;
+        parentDocumentId?: string;
+        documentLifecycle?: extensionTypes.DocumentLifecycle;
+        frameType?: extensionTypes.FrameType;
+        requestBody?: {
+          error?: string,
+          formData?: {
+            [key: string]: FormDataItem[],
+          },
+          raw?: UploadData[],
+        };
+        tabId: number;
+        type: ResourceType;
+        initiator?: string;
+        timeStamp: number;
+      }
+
+      export interface OnBeforeSendHeadersDetails {
+        requestId: string;
+        url: string;
+        method: string;
+        frameId: number;
+        parentFrameId: number;
+        documentId?: string;
+        parentDocumentId?: string;
+        documentLifecycle: extensionTypes.DocumentLifecycle;
+        frameType: extensionTypes.FrameType;
+        tabId: number;
+        initiator?: string;
+        type: ResourceType;
+        timeStamp: number;
+        requestHeaders?: HttpHeaders;
+      }
+
+      export interface OnSendHeadersDetails {
+        requestId: string;
+        url: string;
+        method: string;
+        frameId: number;
+        parentFrameId: number;
+        documentId?: string;
+        parentDocumentId?: string;
+        documentLifecycle: extensionTypes.DocumentLifecycle;
+        frameType: extensionTypes.FrameType;
+        tabId: number;
+        type: ResourceType;
+        initiator?: string;
+        timeStamp: number;
+        requestHeaders?: HttpHeaders;
+      }
+
+      export interface OnHeadersReceivedDetails {
+        requestId: string;
+        url: string;
+        method: string;
+        frameId: number;
+        parentFrameId: number;
+        documentId?: string;
+        parentDocumentId?: string;
+        documentLifecycle: extensionTypes.DocumentLifecycle;
+        frameType: extensionTypes.FrameType;
+        tabId: number;
+        type: ResourceType;
+        initiator?: string;
+        timeStamp: number;
+        statusLine: string;
+        responseHeaders?: HttpHeaders;
+        statusCode: number;
+        securityInfo?: SecurityInfo;
+      }
+
+      export interface OnAuthRequiredDetails {
+        requestId: string;
+        url: string;
+        method: string;
+        frameId: number;
+        parentFrameId: number;
+        documentId?: string;
+        parentDocumentId?: string;
+        documentLifecycle: extensionTypes.DocumentLifecycle;
+        frameType: extensionTypes.FrameType;
+        tabId: number;
+        type: ResourceType;
+        initiator?: string;
+        timeStamp: number;
+        scheme: string;
+        realm?: string;
+        challenger: {
+          host: string,
+          port: number,
+        };
+        isProxy: boolean;
+        responseHeaders?: HttpHeaders;
+        statusLine: string;
+        statusCode: number;
+      }
+
+      export interface OnResponseStartedDetails {
+        requestId: string;
+        url: string;
+        method: string;
+        frameId: number;
+        parentFrameId: number;
+        documentId?: string;
+        parentDocumentId?: string;
+        documentLifecycle: extensionTypes.DocumentLifecycle;
+        frameType: extensionTypes.FrameType;
+        tabId: number;
+        type: ResourceType;
+        initiator?: string;
+        timeStamp: number;
+        ip?: string;
+        fromCache: boolean;
+        statusCode: number;
+        responseHeaders?: HttpHeaders;
+        statusLine: string;
+      }
+
+      export interface OnBeforeRedirectDetails {
+        requestId: string;
+        url: string;
+        method: string;
+        frameId: number;
+        parentFrameId: number;
+        documentId?: string;
+        parentDocumentId?: string;
+        documentLifecycle: extensionTypes.DocumentLifecycle;
+        frameType: extensionTypes.FrameType;
+        tabId: number;
+        type: ResourceType;
+        initiator?: string;
+        timeStamp: number;
+        ip?: string;
+        fromCache: boolean;
+        statusCode: number;
+        redirectUrl: string;
+        responseHeaders?: HttpHeaders;
+        statusLine: string;
+      }
+
+      export interface OnCompletedDetails {
+        requestId: string;
+        url: string;
+        method: string;
+        frameId: number;
+        parentFrameId: number;
+        documentId?: string;
+        parentDocumentId?: string;
+        documentLifecycle: extensionTypes.DocumentLifecycle;
+        frameType: extensionTypes.FrameType;
+        tabId: number;
+        type: ResourceType;
+        initiator?: string;
+        timeStamp: number;
+        ip?: string;
+        fromCache: boolean;
+        statusCode: number;
+        responseHeaders?: HttpHeaders;
+        statusLine: string;
+        securityInfo?: SecurityInfo;
+      }
+
+      export interface OnErrorOccurredDetails {
+        requestId: string;
+        url: string;
+        method: string;
+        frameId: number;
+        parentFrameId: number;
+        documentId?: string;
+        parentDocumentId?: string;
+        documentLifecycle: extensionTypes.DocumentLifecycle;
+        frameType: extensionTypes.FrameType;
+        tabId: number;
+        type: ResourceType;
+        initiator?: string;
+        timeStamp: number;
+        ip?: string;
+        fromCache: boolean;
+        error: string;
+      }
+
+      export interface OnActionIgnoredDetails {
+        requestId: string;
+        action: IgnoredActionType;
+      }
 
       // Manually added to match the web_request.js Closure externs file.
       export interface WebRequestBaseEvent<ListenerType> {
@@ -134,194 +348,39 @@ declare global {
               (obj: any, callback?: (response: BlockingResponse) => void) =>
                   BlockingResponse | null> {}
 
-      export enum IgnoredActionType {
-        REDIRECT = 'redirect',
-        REQUEST_HEADERS = 'request_headers',
-        RESPONSE_HEADERS = 'response_headers',
-        AUTH_CREDENTIALS = 'auth_credentials',
-      }
-
       export function handlerBehaviorChanged(): Promise<void>;
 
       export const onBeforeRequest:
-          ChromeEvent<(details: {
-                        requestId: string,
-                        url: string,
-                        method: string,
-                        frameId: number,
-                        parentFrameId: number,
-                        documentId?: string,
-                        parentDocumentId?: string,
-                        documentLifecycle?: extensionTypes.DocumentLifecycle,
-                        frameType?: extensionTypes.FrameType,
-                        requestBody?: {
-                          error?: string,
-                          formData?: {
-                            [key: string]: FormDataItem[],
-                          },
-                          raw?: UploadData[],
-                        },
-                                   tabId: number,
-                                   type: ResourceType,
-                        initiator?: string, timeStamp: number,
-                      }) => BlockingResponse>;
+          ChromeEvent<(details: OnBeforeRequestDetails) => BlockingResponse>;
 
       export const onBeforeSendHeaders: ChromeEvent<
-          (details: {
-            requestId: string,
-            url: string,
-            method: string,
-            frameId: number,
-            parentFrameId: number,
-            documentId: string,
-            parentDocumentId?: string,
-                            documentLifecycle: extensionTypes.DocumentLifecycle,
-                            frameType: extensionTypes.FrameType,
-                            tabId: number,
-            initiator?: string, type: ResourceType, timeStamp: number,
-            requestHeaders?: HttpHeaders,
-          }) => BlockingResponse>;
+          (details: OnBeforeSendHeadersDetails) => BlockingResponse>;
 
-      export const onSendHeaders: ChromeEvent<
-          (details: {
-            requestId: string,
-            url: string,
-            method: string,
-            frameId: number,
-            parentFrameId: number,
-            documentId: string,
-            parentDocumentId?: string,
-                            documentLifecycle: extensionTypes.DocumentLifecycle,
-                            frameType: extensionTypes.FrameType,
-                            tabId: number,
-                            type: ResourceType,
-            initiator?: string, timeStamp: number,
-            requestHeaders?: HttpHeaders,
-          }) => void>;
+      export const onSendHeaders:
+          ChromeEvent<(details: OnSendHeadersDetails) => void>;
 
-      export const onHeadersReceived: ChromeEvent<
-          (details: {
-            requestId: string,
-            url: string,
-            method: string,
-            frameId: number,
-            parentFrameId: number,
-            documentId: string,
-            parentDocumentId?: string,
-                            documentLifecycle: extensionTypes.DocumentLifecycle,
-                            frameType: extensionTypes.FrameType,
-                            tabId: number,
-                            type: ResourceType,
-            initiator?: string, timeStamp: number, statusLine: string,
-            responseHeaders?: HttpHeaders, statusCode: number,
-          }) => BlockingResponse>;
+      export const onHeadersReceived:
+          ChromeEvent<(details: OnHeadersReceivedDetails) => BlockingResponse>;
 
       export const onAuthRequired: ChromeEvent<
-          (details: {
-            requestId: string,
-            url: string,
-            method: string,
-            frameId: number,
-            parentFrameId: number,
-            documentId: string,
-            parentDocumentId?: string,
-                            documentLifecycle: extensionTypes.DocumentLifecycle,
-                            frameType: extensionTypes.FrameType,
-                            tabId: number,
-                            type: ResourceType,
-            initiator?: string, timeStamp: number, scheme: string,
-            realm?: string,
-                 challenger: {
-                   host: string,
-                   port: number,
-                 },
-                 isProxy: boolean,
-            responseHeaders?: HttpHeaders,
-                           statusLine: string,
-                           statusCode: number,
-          },
+          (details: OnAuthRequiredDetails,
            asyncCallback?: (response: BlockingResponse) => void) =>
               BlockingResponse>;
 
-      export const onResponseStarted: ChromeEvent<
-          (details: {
-            requestId: string,
-            url: string,
-            method: string,
-            frameId: number,
-            parentFrameId: number,
-            documentId: string,
-            parentDocumentId?: string,
-                            documentLifecycle: extensionTypes.DocumentLifecycle,
-                            frameType: extensionTypes.FrameType,
-                            tabId: number,
-                            type: ResourceType,
-            initiator?: string, timeStamp: number,
-            ip?: string, fromCache: boolean, statusCode: number,
-            responseHeaders?: HttpHeaders, statusLine: string,
-          }) => void>;
+      export const onResponseStarted:
+          ChromeEvent<(details: OnResponseStartedDetails) => void>;
 
-      export const onBeforeRedirect: ChromeEvent<
-          (details: {
-            requestId: string,
-            url: string,
-            method: string,
-            frameId: number,
-            parentFrameId: number,
-            documentId: string,
-            parentDocumentId?: string,
-                            documentLifecycle: extensionTypes.DocumentLifecycle,
-                            frameType: extensionTypes.FrameType,
-                            tabId: number,
-                            type: ResourceType,
-            initiator?: string, timeStamp: number,
-            ip?: string,
-              fromCache: boolean,
-              statusCode: number,
-              redirectUrl: string,
-            responseHeaders?: HttpHeaders, statusLine: string,
-          }) => void>;
+      export const onBeforeRedirect:
+          ChromeEvent<(details: OnBeforeRedirectDetails) => void>;
 
-      export const onCompleted: ChromeEvent<
-          (details: {
-            requestId: string,
-            url: string,
-            method: string,
-            frameId: number,
-            parentFrameId: number,
-            documentId: string,
-            parentDocumentId?: string,
-                            documentLifecycle: extensionTypes.DocumentLifecycle,
-                            frameType: extensionTypes.FrameType,
-                            tabId: number,
-                            type: ResourceType,
-            initiator?: string, timeStamp: number,
-            ip?: string, fromCache: boolean, statusCode: number,
-            responseHeaders?: HttpHeaders, statusLine: string,
-          }) => void>;
+      export const onCompleted:
+          ChromeEvent<(details: OnCompletedDetails) => void>;
 
-      export const onErrorOccurred: ChromeEvent<
-          (details: {
-            requestId: string,
-            url: string,
-            method: string,
-            frameId: number,
-            parentFrameId: number,
-            documentId: string,
-            parentDocumentId?: string,
-                            documentLifecycle: extensionTypes.DocumentLifecycle,
-                            frameType: extensionTypes.FrameType,
-                            tabId: number,
-                            type: ResourceType,
-            initiator?: string, timeStamp: number,
-            ip?: string, fromCache: boolean, error: string,
-          }) => void>;
+      export const onErrorOccurred:
+          ChromeEvent<(details: OnErrorOccurredDetails) => void>;
 
-      export const onActionIgnored: ChromeEvent<(details: {
-                                                  requestId: string,
-                                                  action: IgnoredActionType,
-                                                }) => void>;
-
+      export const onActionIgnored:
+          ChromeEvent<(details: OnActionIgnoredDetails) => void>;
     }
   }
 }
