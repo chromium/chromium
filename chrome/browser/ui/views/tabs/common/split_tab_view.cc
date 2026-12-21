@@ -17,7 +17,6 @@
 #include "chrome/browser/ui/views/tabs/common/tab_drag_handler.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_layout_utils.h"
-#include "chrome/browser/ui/views/tabs/common/tab_strip_utils.h"
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
 #include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h"
 #include "chrome/browser/ui/views/tabs/tab/glow_hover_controller.h"
@@ -94,7 +93,7 @@ void SplitTabView::RemovedFromWidget() {
 }
 
 void SplitTabView::OnMouseEntered(const ui::MouseEvent& event) {
-  MaybeUpdateHoverStatus(event);
+  UpdateHovered(true);
 }
 
 void SplitTabView::OnMouseExited(const ui::MouseEvent& event) {
@@ -102,9 +101,9 @@ void SplitTabView::OnMouseExited(const ui::MouseEvent& event) {
 }
 
 void SplitTabView::OnMouseMoved(const ui::MouseEvent& event) {
-  // Handle hover on move as well as enter for flaky Linux enter/leave events
-  // and for recovering after an enter ignored in the bottom deadzone.
-  MaybeUpdateHoverStatus(event);
+  // Linux enter/leave events are sometimes flaky, so we don't want to "miss"
+  // an enter event and fail to hover the tab.
+  UpdateHovered(true);
 }
 
 void SplitTabView::OnPaint(gfx::Canvas* canvas) {
@@ -277,14 +276,6 @@ void SplitTabView::UpdateHovered(bool hovered) {
   } else {
     HideHover(TabStyle::HideHoverStyle::kGradual);
   }
-}
-
-void SplitTabView::MaybeUpdateHoverStatus(const ui::MouseEvent& event) {
-  if (hovered_ || ShouldIgnoreTabHoverEvent(*this, orientation_, event)) {
-    return;
-  }
-
-  UpdateHovered(true);
 }
 
 int SplitTabView::ComputeHorizontalWidth(

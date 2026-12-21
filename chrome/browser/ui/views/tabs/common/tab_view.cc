@@ -5,7 +5,6 @@
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
 
 #include <algorithm>
-#include <memory>
 #include <optional>
 #include <string>
 
@@ -82,8 +81,6 @@
 #include "ui/compositor/clip_recorder.h"
 #include "ui/compositor/compositor.h"
 #include "ui/compositor/layer.h"
-#include "ui/events/event.h"
-#include "ui/events/event_handler.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/events/types/event_type.h"
 #include "ui/gfx/geometry/insets.h"
@@ -301,35 +298,6 @@ class TabStyleViewDelegateImpl : public TabStyleViewDelegate {
   const raw_ref<const TabStripCollectionController> controller_;
 };
 
-// Forwards `kMouseEntered` events on interactive child buttons in
-// `TabView`-local coordinates. `RootView::NotifyEnterExitOfDescendant()`
-// dispatches unconverted `RootView`-space coordinates on enter and does not
-// re-notify `TabView` when moving directly from `TabView`'s bottom deadzone
-// onto a child button. Note: `RootView` invokes `OnMouseMoved()` directly on
-// the target without running pre-target handlers (`close_button_` separately
-// forwards moves via its `mouse_event_callback_`; `alert_indicator_` sits above
-// the 6px bottom deadzone so `kMouseEntered` covers deadzone transitions).
-class TabView::ChildMouseEventHandler : public ui::EventHandler {
- public:
-  // `tab_view` must be non-null and outlive this handler.
-  explicit ChildMouseEventHandler(TabView* tab_view)
-      : tab_view_(CHECK_DEREF(tab_view)) {}
-  ChildMouseEventHandler(const ChildMouseEventHandler&) = delete;
-  ChildMouseEventHandler& operator=(const ChildMouseEventHandler&) = delete;
-  ~ChildMouseEventHandler() override = default;
-
-  // ui::EventHandler:
-  void OnMouseEvent(ui::MouseEvent* event) override {
-    if (event->type() == ui::EventType::kMouseEntered) {
-      tab_view_->OnChildMouseEvent(static_cast<views::View*>(event->target()),
-                                   *event);
-    }
-  }
-
- private:
-  const raw_ref<TabView> tab_view_;
-};
-
 TabView::TabView(TabCollectionNode* collection_node)
     : HoverCardAnchorTarget(this),
       collection_node_(collection_node),
@@ -349,16 +317,13 @@ TabView::TabView(TabCollectionNode* collection_node)
       close_button_(AddChildView(std::make_unique<TabCloseButton>(
           base::BindRepeating(&TabView::CloseButtonPressed,
                               base::Unretained(this)),
-          // TODO(crbug.com/467733947): Also hook up metrics logging callback.
-          base::BindRepeating(&TabView::OnChildMouseEvent,
-                              base::Unretained(this))))),
+          // TODO(crbug.com/467733947): Hook up metrics logging callback.
+          base::DoNothingAs<void(views::View*, const ui::MouseEvent&)>()))),
       hover_controller_(gfx::Animation::ShouldRenderRichAnimation()
                             ? std::make_unique<GlowHoverController>(
                                   this,
                                   kGlowHoverAnimationDuration)
-                            : nullptr),
-      child_mouse_event_handler_(
-          std::make_unique<ChildMouseEventHandler>(this)) {
+                            : nullptr) {
   tabs::TabInterface* tab = GetTabInterface();
   BrowserWindowInterface* browser_window = tab->GetBrowserWindowInterface();
 
@@ -440,14 +405,9 @@ TabView::TabView(TabCollectionNode* collection_node)
             &TabView::OnCollapseStateChanged, base::Unretained(this)));
   }
   close_button_observation_.Observe(close_button_);
-  close_button_->AddPreTargetHandler(child_mouse_event_handler_.get());
-  alert_indicator_->AddPreTargetHandler(child_mouse_event_handler_.get());
 }
 
-TabView::~TabView() {
-  alert_indicator_->RemovePreTargetHandler(child_mouse_event_handler_.get());
-  close_button_->RemovePreTargetHandler(child_mouse_event_handler_.get());
-}
+TabView::~TabView() = default;
 
 void TabView::LayoutManager::OnInstalled(views::View* host) {
   CHECK(IsViewClass<class TabView>(host));
@@ -499,7 +459,6 @@ void TabView::ShowHover(TabStyle::ShowHoverStyle style) {
 }
 
 void TabView::HideHover(TabStyle::HideHoverStyle style) {
-  mouse_hovered_ = false;
   if (split_) {
     if (auto* split_view = views::AsViewClass<SplitTabView>(parent())) {
       split_view->HideHover(style);
@@ -515,9 +474,6 @@ void TabView::HideHover(TabStyle::HideHoverStyle style) {
 }
 
 void TabView::OnHoverStateChanged(base::PassKey<SplitTabView>) {
-  if (!IsHovering()) {
-    mouse_hovered_ = false;
-  }
   OnHoverStateChanged();
 }
 
@@ -716,20 +672,39 @@ void TabView::OnMouseReleased(const ui::MouseEvent& event) {
 }
 
 void TabView::OnMouseMoved(const ui::MouseEvent& event) {
-  // Handle hover on move as well as enter: Linux enter/leave events can be
-  // flaky, Windows ignores enter while mouse events are disabled after touch,
-  // and Linux/ChromeOS horizontal tabs ignore enter inside the bottom deadzone.
-  MaybeUpdateHoverStatus(event);
+  // Hover state is handled by the parent if it is split.
+  if (split_) {
+    return;
+  }
+  // Windows synthesizes mouse move events if the user does a touch drag.
+  // Don't set the hover state for those events.
+  if (event.flags() & ui::EF_FROM_TOUCH) {
+    return;
+  }
+  // Linux enter/leave events are sometimes flaky, so we don't want to "miss"
+  // an enter event and fail to hover the tab.
+  UpdateHovered(true);
 }
 
 void TabView::OnMouseEntered(const ui::MouseEvent& event) {
   CHECK(collection_node_);
-  MaybeUpdateHoverStatus(event);
+  UpdateHoverCard(this, HoverCardUpdateType::kHover);
+
+  // Hover state is handled by the parent if it is split.
+  if (split_) {
+    return;
+  }
+  // Windows synthesizes mouse events if the user does a touch drag.
+  // Don't set the hover state for those events.
+  if (event.flags() & ui::EF_FROM_TOUCH) {
+    return;
+  }
+
+  UpdateHovered(true);
 }
 
 void TabView::OnMouseExited(const ui::MouseEvent& event) {
   CHECK(collection_node_);
-  mouse_hovered_ = false;
 
   // Hover state is handled by the parent if it is split.
   if (split_) {
@@ -882,7 +857,6 @@ void TabView::AddedToWidget() {
 
 void TabView::RemovedFromWidget() {
   paint_as_active_subscription_ = {};
-  mouse_hovered_ = false;
 
   // When a view is removed from a widget, the root view's mouse_move_handler_
   // is cleared so we do not receive an OnMouseExited event, so manually clear
@@ -1389,31 +1363,6 @@ void TabView::RecordMousePressedInTab() {
   auto* tab_strip_view = GetTabStripView(this);
   CHECK(tab_strip_view);
   tab_strip_view->RecordMousePressedInTab();
-}
-
-void TabView::OnChildMouseEvent(views::View* source,
-                                const ui::MouseEvent& event) {
-  if (event.type() != ui::EventType::kMouseEntered &&
-      event.type() != ui::EventType::kMouseMoved) {
-    return;
-  }
-  ui::MouseEvent event_in_tab(event, source, static_cast<views::View*>(this));
-  MaybeUpdateHoverStatus(event_in_tab);
-}
-
-void TabView::MaybeUpdateHoverStatus(const ui::MouseEvent& event) {
-  if (mouse_hovered_ || ShouldIgnoreTabHoverEvent(*this, orientation_, event)) {
-    return;
-  }
-
-  mouse_hovered_ = true;
-  // Update hover before showing the hover card (matching legacy `Tab`) so any
-  // synchronous exit triggered during hover-card creation cannot leave
-  // `hovered_` stuck on. Also propagate for split tabs: Views does not forward
-  // `OnMouseMoved()` to `SplitTabView`, so recovering from an ignored deadzone
-  // enter relies on the child tab calling `UpdateHovered(true)`.
-  UpdateHovered(true);
-  UpdateHoverCard(this, HoverCardUpdateType::kHover);
 }
 
 double TabView::GetHoverAnimationValue() const {

@@ -13,8 +13,7 @@ class TabStripView;
 
 namespace ui {
 class GestureEvent;
-class MouseEvent;
-}  // namespace ui
+}
 
 namespace views {
 class ScrollView;
@@ -69,12 +68,5 @@ void ReleaseViewLayer(views::View* view);
 void SynthesizeMouseMoveWithoutHoverCardUpdate(
     views::Widget* widget,
     TabStripCollectionController* controller);
-
-// Returns true if a mouse enter/move event on `view` should not trigger tab
-// hover state or hover cards (e.g. touch-synthesized mouse events, disabled
-// mouse events, active tab drags, or the Linux/ChromeOS bottom overlap zone).
-bool ShouldIgnoreTabHoverEvent(const views::View& view,
-                               TabStripOrientation orientation,
-                               const ui::MouseEvent& event);
 
 #endif  // CHROME_BROWSER_UI_VIEWS_TABS_COMMON_TAB_STRIP_UTILS_H_

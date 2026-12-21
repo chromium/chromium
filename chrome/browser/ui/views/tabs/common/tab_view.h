@@ -137,8 +137,6 @@ class TabView : public views::View,
   friend class TabViewVerticalLayout;
   friend class TabViewHorizontalLayout;
 
-  class ChildMouseEventHandler;
-
   // views::View
   gfx::Size GetMinimumSize() const override;
   void Layout(PassKey) override;
@@ -199,8 +197,6 @@ class TabView : public views::View,
 
   void CloseButtonPressed(const ui::Event& event);
   void RecordMousePressedInTab();
-  void OnChildMouseEvent(views::View* source, const ui::MouseEvent& event);
-  void MaybeUpdateHoverStatus(const ui::MouseEvent& event);
 
   void UpdateHoverCard(HoverCardAnchorTarget* target,
                        HoverCardUpdateType hover_card_update_type);
@@ -257,14 +253,7 @@ class TabView : public views::View,
   tabs::TabData tab_data_;
   bool active_ = false;
   bool selected_ = false;
-  // Visual hover state for non-split tabs (split tabs delegate to
-  // `SplitTabView`).
   bool hovered_ = false;
-  // Whether this tab has processed an accepted mouse enter/move since the last
-  // exit or hide. Tracked separately from `hovered_` because split siblings
-  // share `SplitTabView::IsHovering()` yet each tab must independently trigger
-  // its hover card once per mouse entry.
-  bool mouse_hovered_ = false;
   bool split_ = false;
   bool collapsed_ = false;
   bool pinned_ = false;
@@ -280,7 +269,6 @@ class TabView : public views::View,
 
   base::ScopedObservation<views::View, views::ViewObserver>
       close_button_observation_{this};
-  const std::unique_ptr<ChildMouseEventHandler> child_mouse_event_handler_;
 
   base::WeakPtrFactory<TabView> weak_ptr_factory_{this};
 };

@@ -75,7 +75,6 @@ class SplitTabView : public TabCollectionZOrderManager,
   void OnDataChanged();
   void UpdateBorder();
   void UpdateHovered(bool hovered);
-  void MaybeUpdateHoverStatus(const ui::MouseEvent& event);
 
   int ComputeHorizontalWidth(
       base::FunctionRef<int(const views::View*)> get_child_width) const;
