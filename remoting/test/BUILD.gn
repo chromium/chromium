@@ -82,6 +82,8 @@ static_library("test_support") {
 
   if (enable_remoting_host) {
     sources += [
+      "local_cdp_websocket.cc",
+      "local_cdp_websocket.h",
       "synthetic_video_capturer.cc",
       "synthetic_video_capturer.h",
       "video_pipeline_client_components.cc",
@@ -94,6 +96,7 @@ static_library("test_support") {
 
     deps += [
       "//base/test:test_support",
+      "//net/traffic_annotation:test_support",
       "//remoting/protocol:test_support",
     ]
   }
@@ -145,6 +148,7 @@ if (enable_remoting_host) {
 
     sources = [
       "benchmark_profiler_unittest.cc",
+      "local_cdp_websocket_unittest.cc",
       "synthetic_video_capturer_unittest.cc",
       "video_benchmark_config_unittest.cc",
       "video_pipeline_benchmark_helpers_unittest.cc",
@@ -160,6 +164,8 @@ if (enable_remoting_host) {
       ":video_pipeline_benchmark_helpers",
       "//base",
       "//base/test:test_support",
+      "//net",
+      "//net:test_support",
       "//remoting/protocol",
       "//remoting/test/frame_generator:unit_tests",
       "//testing/gmock",
