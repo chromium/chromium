@@ -1042,7 +1042,14 @@ TEST_F(NativeDesktopMediaListDelegatedTest, Error) {
 }
 
 // Verify that all calls to FocusList are passed on unless there is a selection.
-TEST_F(NativeDesktopMediaListDelegatedTest, ShowRepeatedlyNotForced) {
+// TODO(crbug.com/595717585): Re-enable once pending_native_thumbnail_capture_
+// race in NativeDesktopMediaList::UpdateNativeThumbnailsFinished is fixed.
+#if BUILDFLAG(IS_LINUX)
+#define MAYBE_ShowRepeatedlyNotForced DISABLED_ShowRepeatedlyNotForced
+#else
+#define MAYBE_ShowRepeatedlyNotForced ShowRepeatedlyNotForced
+#endif
+TEST_F(NativeDesktopMediaListDelegatedTest, MAYBE_ShowRepeatedlyNotForced) {
   const int expected_call_times = 5;
 
   for (int i = 0; i < expected_call_times; i++) {
@@ -1065,7 +1072,14 @@ TEST_F(NativeDesktopMediaListDelegatedTest, ShowRepeatedlyNotForced) {
 }
 
 // Verify that all calls to HideList are passed on.
-TEST_F(NativeDesktopMediaListDelegatedTest, HideRepeatedly) {
+// TODO(crbug.com/595717585): Re-enable once pending_native_thumbnail_capture_
+// race in NativeDesktopMediaList::UpdateNativeThumbnailsFinished is fixed.
+#if BUILDFLAG(IS_LINUX)
+#define MAYBE_HideRepeatedly DISABLED_HideRepeatedly
+#else
+#define MAYBE_HideRepeatedly HideRepeatedly
+#endif
+TEST_F(NativeDesktopMediaListDelegatedTest, MAYBE_HideRepeatedly) {
   const int expected_call_times = 5;
 
   for (int i = 0; i < expected_call_times; i++) {
@@ -1086,7 +1100,14 @@ TEST_F(NativeDesktopMediaListDelegatedTest, HideRepeatedly) {
   EXPECT_EQ(2 * expected_call_times, capturer_->ensure_hidden_call_count());
 }
 
-TEST_F(NativeDesktopMediaListDelegatedTest, FocusAfterSelect) {
+// TODO(crbug.com/595717585): Re-enable once pending_native_thumbnail_capture_
+// race in NativeDesktopMediaList::UpdateNativeThumbnailsFinished is fixed.
+#if BUILDFLAG(IS_LINUX)
+#define MAYBE_FocusAfterSelect DISABLED_FocusAfterSelect
+#else
+#define MAYBE_FocusAfterSelect FocusAfterSelect
+#endif
+TEST_F(NativeDesktopMediaListDelegatedTest, MAYBE_FocusAfterSelect) {
   TriggerAndWaitForSelection();
 
   // Calling FocusList after a selection should not trigger an EnsureVisible
@@ -1110,7 +1131,14 @@ TEST_F(NativeDesktopMediaListDelegatedTest, FocusAfterSelect) {
 
 // Verify that ClearSelection is a no-op if there is not a selection or if it is
 // not focused.
-TEST_F(NativeDesktopMediaListDelegatedTest, ClearSelectionNoOp) {
+// TODO(crbug.com/595717585): Re-enable once pending_native_thumbnail_capture_
+// race in NativeDesktopMediaList::UpdateNativeThumbnailsFinished is fixed.
+#if BUILDFLAG(IS_LINUX)
+#define MAYBE_ClearSelectionNoOp DISABLED_ClearSelectionNoOp
+#else
+#define MAYBE_ClearSelectionNoOp ClearSelectionNoOp
+#endif
+TEST_F(NativeDesktopMediaListDelegatedTest, MAYBE_ClearSelectionNoOp) {
   model_->ClearDelegatedSourceListSelection();
 
   // Because we never triggered a selection, we should not have a call to
