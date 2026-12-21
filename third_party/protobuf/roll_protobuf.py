@@ -121,6 +121,8 @@ BOOTSTRAP_GENERATED_FILES = frozenset({
     'src/google/protobuf/descriptor.pb.cc',
     'src/google/protobuf/json_enumvalue_options.pb.h',
     'src/google/protobuf/json_enumvalue_options.pb.cc',
+    'src/google/protobuf/compiler/csharp/c_sharp_features.pb.h',
+    'src/google/protobuf/compiler/csharp/c_sharp_features.pb.cc',
     'src/google/protobuf/compiler/java/java_features.pb.h',
     'src/google/protobuf/compiler/java/java_features.pb.cc',
     'src/google/protobuf/compiler/plugin.pb.h',
@@ -133,6 +135,7 @@ BOOTSTRAP_GENERATED_FILES = frozenset({
 # Non-compiler files that gen_extra_chromium_files.py reads or bakes into
 # BOOTSTRAP_GENERATED_FILES alongside src/google/protobuf/compiler/.
 BOOTSTRAP_GENERATOR_EXACT_INPUTS = frozenset({
+    'csharp/google/protobuf/c_sharp_features.proto',
     'gen_extra_chromium_files.py',
     'java/core/src/main/resources/google/protobuf/java_features.proto',
     'python/build_targets.bzl',

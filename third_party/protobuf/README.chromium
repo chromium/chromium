@@ -77,7 +77,8 @@ Steps used to create the current version (or roll a newer one):
      `struct`, `timestamp`, `type`, `wrappers`).
    - Regenerate bootstrapped C++ headers/sources (`descriptor.pb.{h,cc}`,
      `cpp_features.pb.{h,cc}`, `cpp_file_options.pb.{h,cc}`,
-     `json_enumvalue_options.pb.{h,cc}`, `compiler/plugin.pb.{h,cc}`, and
+     `json_enumvalue_options.pb.{h,cc}`, `compiler/plugin.pb.{h,cc}`,
+     `compiler/csharp/c_sharp_features.pb.{h,cc}`, and
      `compiler/java/java_features.pb.{h,cc}`) with Chromium's compiler patches
      applied.
    - Generate `python/google/protobuf/descriptor_pb2.py` and
@@ -115,6 +116,7 @@ Steps used to create the current version (or roll a newer one):
      src/google/protobuf/cpp_file_options.pb.{h,cc} \
      src/google/protobuf/json_enumvalue_options.pb.{h,cc} \
      src/google/protobuf/compiler/plugin.pb.{h,cc} \
+     src/google/protobuf/compiler/csharp/c_sharp_features.pb.{h,cc} \
      src/google/protobuf/compiler/java/java_features.pb.{h,cc} \
      python/google/protobuf/internal/python_edition_defaults.py
    $ git add -f python/google/protobuf/descriptor_pb2.py \
@@ -503,12 +505,10 @@ Description of the patches:
   features like Sync, Metrics, and Safe Browsing rather than hot rendering/JS
   paths), whereas `.data.rel.ro` adds binary size, startup relocations, and
   dirty RAM (shared across processes on Android, private where RELRO is not
-  shared). Upstream files omitted from Chromium's GN build are intentionally
-  left unpatched and do not compile under Bazel/CMake with this patch:
-  `generated_message_tctable_lite_test.cc` (passes a custom `FastParserGaveUp`
-  function pointer and `SingularVarintNoZag1`) and
-  `compiler/csharp/c_sharp_features.pb.{h,cc}` (pre-generated C# compiler
-  feature proto). Tracked in https://crbug.com/589761642.
+  shared). `generated_message_tctable_lite_test.cc` (omitted from Chromium's GN
+  build; passes a custom `FastParserGaveUp` function pointer and
+  `SingularVarintNoZag1`) is intentionally left unpatched and does not compile
+  under Bazel/CMake with this patch. Tracked in https://crbug.com/589761642.
 
 - 0077-split-tc-parse-table-rodata.patch
 
@@ -524,9 +524,8 @@ Description of the patches:
   sizeof(FieldEntry)`), shrinking the integer header from 32 B to 24 B while
   keeping `max_field_number` and the upstream field order. See step 4 above
   for the two-stage `protoc` bootstrap procedure required on upstream rolls.
-  Unbuilt upstream files (`dynamic_message_unittest.cc`,
-  `generated_message_tctable_lite_test.cc`, and
-  `compiler/csharp/c_sharp_features.pb.{h,cc}`) remain unpatched. Tracked in
+  Unbuilt upstream test files (`dynamic_message_unittest.cc` and
+  `generated_message_tctable_lite_test.cc`) remain unpatched. Tracked in
   https://crbug.com/589761642.
 
 - 0078-remove-post-loop-handler.patch

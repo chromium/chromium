@@ -46,6 +46,7 @@ class CSharpFeatures::_Internal {
   static constexpr ::int32_t kHasBitsOffset =
       8 * PROTOBUF_FIELD_OFFSET(CSharpFeatures, _impl_._has_bits_);
 
+  static constexpr auto GenerateParseTableData();
   static constexpr CSharpFeatures::ParseTableT_ GenerateParseTable(
       const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL class_data);
   static constexpr auto GenerateClassData();
@@ -56,24 +57,24 @@ class CSharpFeatures::_Internal {
   static constexpr auto NewImpl();
 };
 
-constexpr CSharpFeatures::ParseTableT_ CSharpFeatures::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
-  return ParseTableT_{
+constexpr auto CSharpFeatures::_Internal::GenerateParseTableData() {
+  using ParseTableDataT_ =
+      ::google::protobuf::internal::TcParseTableData<0, 1,
+                              0, 2>;
+  return ParseTableDataT_{
     {
       PROTOBUF_FIELD_OFFSET(CSharpFeatures, _impl_._has_bits_),
       0, // no _extensions_
       1, 0,  // max_field_number, fast_idx_mask
-      offsetof(ParseTableT_, field_lookup_table),
+      offsetof(ParseTableDataT_, field_lookup_table),
       4294967294,  // skipmap
-      offsetof(ParseTableT_, field_entries),
+      offsetof(ParseTableDataT_, field_entries),
       1,  // num_field_entries
-      0,  // num_aux_entries
-      offsetof(ParseTableT_, field_names),  // no aux_entries
-      class_data,
-      nullptr,  // post_loop_handler
-      ::_pbi::TcParser::MpUnknownFields,  // fallback
+      false,  // has_post_loop_handler
+      ::_pbi::TcParseFunction::kMpUnknownFields,  // fallback
     }, {{
       // optional bool nullable_reference_types = 1 [retention = RETENTION_RUNTIME, targets = TARGET_TYPE_FIELD, targets = TARGET_TYPE_MESSAGE, targets = TARGET_TYPE_FILE, edition_defaults = {
-      {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(CSharpFeatures, _impl_.nullable_reference_types_), 0>(),
+      {::_pbi::TcParseFunction::kFastV8S1,
        {8, 0, 0,
         PROTOBUF_FIELD_OFFSET(CSharpFeatures, _impl_.nullable_reference_types_)}},
     }}, {{
@@ -82,9 +83,17 @@ constexpr CSharpFeatures::ParseTableT_ CSharpFeatures::_Internal::GenerateParseT
       // optional bool nullable_reference_types = 1 [retention = RETENTION_RUNTIME, targets = TARGET_TYPE_FIELD, targets = TARGET_TYPE_MESSAGE, targets = TARGET_TYPE_FILE, edition_defaults = {
       {PROTOBUF_FIELD_OFFSET(CSharpFeatures, _impl_.nullable_reference_types_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kBool)},
     }},
-    // no aux_entries
     {{
     }},
+  };
+}
+namespace {
+constexpr auto kCSharpFeatures_globals_table_data_ =
+    ::_pbi::PrivateAccess::GenerateParseTableData<CSharpFeatures>();
+}  // namespace
+constexpr CSharpFeatures::ParseTableT_ CSharpFeatures::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
+  return ParseTableT_{
+    {&kCSharpFeatures_globals_table_data_.header, class_data}
   };
 }
 

@@ -10,7 +10,8 @@ This script builds Chromium's patched `protoc` and uses it to:
    pre-generated Well-Known Type `.pb.{cc,h}` files).
 2. Regenerate bootstrapped C++ proto headers/sources (`descriptor.pb.{h,cc}`,
    `cpp_features.pb.{h,cc}`, `cpp_file_options.pb.{h,cc}`,
-   `json_enumvalue_options.pb.{h,cc}`, `compiler/plugin.pb.{h,cc}`, and
+   `json_enumvalue_options.pb.{h,cc}`, `compiler/plugin.pb.{h,cc}`,
+   `compiler/csharp/c_sharp_features.pb.{h,cc}`, and
    `compiler/java/java_features.pb.{h,cc}`) with Chromium's compiler patches
    applied.
 3. Generate Python proto files (`descriptor_pb2.py` and `plugin_pb2.py`).
@@ -189,25 +190,37 @@ def main():
         os.path.join(src_dir, 'google', 'protobuf', 'compiler', 'plugin.proto'),
     ])
 
-    print('Regenerating //third_party/protobuf/src/google/protobuf/compiler/'
-          'java/java_features.pb.{h,cc}')
+    # These feature protos live outside src/ upstream, so stage each under
+    # google/protobuf/compiler/<lang>/ to match the checked-in source path and
+    # header guards. Downstream CMake/Bazel builds (e.g. Dawn) compile
+    # c_sharp_features.pb.{h,cc} even though Chromium's GN build omits the C#
+    # generator.
+    compiler_feature_protos = (
+        ('csharp',
+         os.path.join(PROTO_DIR, 'csharp', 'google', 'protobuf',
+                      'c_sharp_features.proto')),
+        ('java',
+         os.path.join(PROTO_DIR, 'java', 'core', 'src', 'main', 'resources',
+                      'google', 'protobuf', 'java_features.proto')),
+    )
     with tempfile.TemporaryDirectory() as tmp_dir:
-        java_proto_dir = os.path.join(tmp_dir, 'google', 'protobuf',
-                                      'compiler', 'java')
-        os.makedirs(java_proto_dir)
-        java_proto = os.path.join(java_proto_dir, 'java_features.proto')
-        shutil.copy2(
-            os.path.join(PROTO_DIR, 'java', 'core', 'src', 'main', 'resources',
-                         'google', 'protobuf', 'java_features.proto'),
-            java_proto,
-        )
-        run_cmd([
-            protoc,
-            f'--proto_path={src_dir}',
-            f'--proto_path={tmp_dir}',
-            f'--cpp_out=dllexport_decl=PROTOC_EXPORT:{src_dir}',
-            java_proto,
-        ])
+        for lang, source_proto in compiler_feature_protos:
+            proto_name = os.path.basename(source_proto)
+            stem = proto_name.removesuffix('.proto')
+            print('Regenerating //third_party/protobuf/src/google/protobuf/'
+                  f'compiler/{lang}/{stem}.pb.{{h,cc}}')
+            staged_dir = os.path.join(tmp_dir, 'google', 'protobuf',
+                                      'compiler', lang)
+            os.makedirs(staged_dir)
+            staged_proto = os.path.join(staged_dir, proto_name)
+            shutil.copy2(source_proto, staged_proto)
+            run_cmd([
+                protoc,
+                f'--proto_path={src_dir}',
+                f'--proto_path={tmp_dir}',
+                f'--cpp_out=dllexport_decl=PROTOC_EXPORT:{src_dir}',
+                staged_proto,
+            ])
 
     print('Creating //third_party/protobuf/python/google/protobuf/'
           'descriptor_pb2.py')

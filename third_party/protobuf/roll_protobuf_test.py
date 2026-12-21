@@ -144,6 +144,23 @@ class RollProtobufTest(unittest.TestCase):
         self.assertEqual(check_file_lists._BOOTSTRAP_GENERATED_FILES,
                          roll_protobuf.BOOTSTRAP_GENERATED_FILES)
 
+    def testBootstrapGeneratedFilesCoverAllCheckedInCppProtos(self):
+        # Downstream CMake/Bazel builds (e.g. Dawn) compile checked-in
+        # .pb.{h,cc} files omitted from Chromium's GN build, so every one must
+        # be regenerated against Chromium's patched protobuf runtime.
+        checked_in_cpp_protos = {
+            f'src/{path}'
+            for path in roll_protobuf._ListRegularFilesInDirectory(
+                os.path.join(_PROTOBUF_DIRECTORY, 'src'))
+            if path.endswith(('.pb.h', '.pb.cc'))
+        }
+        bootstrap_cpp_protos = {
+            path
+            for path in roll_protobuf.BOOTSTRAP_GENERATED_FILES
+            if path.endswith(('.pb.h', '.pb.cc'))
+        }
+        self.assertEqual(checked_in_cpp_protos, bootstrap_cpp_protos)
+
     def testChromiumOwnedFilesMatchReadmeRollStepTwo(self):
         readme_path = os.path.join(_PROTOBUF_DIRECTORY, 'README.chromium')
         with open(readme_path, 'r', encoding='utf-8') as readme_file:

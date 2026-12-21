@@ -85,6 +85,8 @@ _BOOTSTRAP_GENERATED_FILES = frozenset({
     'src/google/protobuf/descriptor.pb.cc',
     'src/google/protobuf/json_enumvalue_options.pb.h',
     'src/google/protobuf/json_enumvalue_options.pb.cc',
+    'src/google/protobuf/compiler/csharp/c_sharp_features.pb.h',
+    'src/google/protobuf/compiler/csharp/c_sharp_features.pb.cc',
     'src/google/protobuf/compiler/java/java_features.pb.h',
     'src/google/protobuf/compiler/java/java_features.pb.cc',
     'src/google/protobuf/compiler/plugin.pb.h',
