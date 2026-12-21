@@ -99,12 +99,10 @@ public class WebsitePreferenceBridge {
         return new HashMap<>();
     }
 
-    @SuppressWarnings("unchecked")
     @CalledByNative
     private static void insertLocalStorageInfoIntoMap(
-            HashMap map, String origin, long size, boolean important) {
-        ((HashMap<String, LocalStorageInfo>) map)
-                .put(origin, new LocalStorageInfo(origin, size, important));
+            Map<String, LocalStorageInfo> map, String origin, long size, boolean important) {
+        map.put(origin, new LocalStorageInfo(origin, size, important));
     }
 
     @CalledByNative

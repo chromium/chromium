@@ -3,6 +3,7 @@
 # found in the LICENSE file.
 """Entry point for "link" command."""
 
+import collections
 import hashlib
 import json
 import os
@@ -31,13 +32,12 @@ def _LoadJniObjs(pickle_paths, namespace, target_module_name):
   types, so this does not affect outputs.
   """
   ret = {}
-  for pickle_path in pickle_paths:
+  all_objs = {}
+  # Sort so duplicate source files across pickles resolve deterministically.
+  for pickle_path in sorted(pickle_paths):
     with open(pickle_path, 'rb') as f:
       module_name, use_weak_cbns, parsed_files = pickle.load(f)
-    if module_name != target_module_name:
-      ret[pickle_path] = {}
-      continue
-    ret[pickle_path] = {
+    objs = {
         pf.filename:
         jni_generator.JniObject(pf,
                                 from_javap=False,
@@ -46,7 +46,11 @@ def _LoadJniObjs(pickle_paths, namespace, target_module_name):
                                 use_weak_called_by_natives=use_weak_cbns)
         for pf in parsed_files
     }
-  return ret
+    # Keep all modules because module_name only namespaces GEN_JNI, not the
+    # C++ mirror types emitted in *_shared_jni.h.
+    all_objs.update(objs)
+    ret[pickle_path] = objs if module_name == target_module_name else {}
+  return ret, all_objs
 
 
 def _CollectNatives(jni_objs, jni_mode):
@@ -92,8 +96,8 @@ def _Generate(args,
   """
   all_pickle_paths = (set(native_pickle_paths) | set(java_pickle_paths)
                       | set(priority_pickle_paths))
-  jni_objs_by_pickle = _LoadJniObjs(all_pickle_paths, args.namespace,
-                                    args.module_name)
+  jni_objs_by_pickle, all_objs = _LoadJniObjs(all_pickle_paths, args.namespace,
+                                              args.module_name)
 
   # The same source file can be listed in multiple generate_jni() targets, so
   # results are keyed by source file rather than by .jni.pickle.
@@ -137,6 +141,10 @@ def _Generate(args,
         include_test_only=args.include_test_only)
 
   java_only_jni_objs = _CheckForJavaNativeMismatch(args, native_objs, java_objs)
+
+  # Check before RemoveTestOnlyNatives() because *_shared_jni.h includes mirror
+  # types from ForTesting methods too.
+  _CheckForGenericArityMismatch(all_objs.values())
 
   present_proxy_natives = _CollectNatives(present_jni_objs, jni_mode)
   absent_proxy_natives = _CollectNatives(java_only_jni_objs, jni_mode)
@@ -261,6 +269,47 @@ Unneeded Java files:
     sys.exit(1)
 
   return java_only_jni_objs
+
+
+def _CheckForGenericArityMismatch(jni_objs):
+  """Rejects Java classes referenced with differing generic arities.
+
+  Each *_shared_jni.h emits one #ifndef-guarded C++ mirror type per Java class,
+  so differing arities across files cause compile errors when both headers are
+  included together (the second definition is skipped) or ODR violations across
+  translation units. Only generate_jni() targets are checked;
+  generate_jar_jni() headers (such as system_jni) are skipped because from-jar
+  does not emit .jni.pickle files.
+  """
+  # Key by class_without_prefix to match JavaClass.mirror_namespace.
+  seen = collections.defaultdict(lambda: collections.defaultdict(list))
+  for jni_obj in sorted(jni_objs, key=lambda o: o.filename):
+    for java_type in jni_obj.CollectTypesToBeLazilyDefined():
+      seen[java_type.class_without_prefix][java_type.num_generics].append(
+          (jni_obj.filename, java_type))
+
+  max_examples_per_arity = 5
+  lines = []
+  for java_class, by_arity in sorted(seen.items()):
+    if len(by_arity) == 1:
+      continue
+    lines.append(f'  {java_class.full_name_with_dots}:')
+    for arity, entries in sorted(by_arity.items()):
+      for filename, java_type in entries[:max_examples_per_arity]:
+        rendered = java_type.to_java(with_generics=True, with_prefix=False)
+        lines.append(f'    {arity} type arg(s): {rendered} (in {filename})')
+      remaining = len(entries) - max_examples_per_arity
+      if remaining > 0:
+        lines.append(f'    ... and {remaining} more with {arity} type arg(s)')
+
+  if not lines:
+    return
+  sys.stderr.write(
+      'Failed JNI assertion!\n'
+      'Found Java class(es) referenced with conflicting numbers of generic '
+      'type arguments across JNI files. Add explicit type arguments (or '
+      '<?>) instead of using raw types:\n' + '\n'.join(lines) + '\n')
+  sys.exit(1)
 
 
 def _GenerateHashes(jni_objs, priority_set, *, never_omit_switch_num):

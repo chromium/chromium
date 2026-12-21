@@ -967,6 +967,66 @@ class MyFile {
                               src_files_for_asserts_and_stubs=[java_pickle],
                               use_proxy_hash=True)
 
+  def testGenericArityMismatchAcrossPickles(self):
+    with tempfile.TemporaryDirectory() as tdir:
+      generic_java = pathlib.Path(tdir) / 'Box.java'
+      generic_java.write_text('package foo;\n'
+                              'public class Box<T> {\n'
+                              '  @CalledByNative\n'
+                              '  static Box<String> create() { return null; }\n'
+                              '}\n')
+      # Use a ForTesting method to verify the check runs before test-only
+      # natives are stripped (since *_shared_jni.h still emits their types).
+      raw_java = pathlib.Path(tdir) / 'RawUser.java'
+      raw_java.write_text('package foo;\n'
+                          'public class RawUser {\n'
+                          '  @NativeMethods\n'
+                          '  interface Natives {\n'
+                          '    void takeForTesting(Box box);\n'
+                          '  }\n'
+                          '}\n')
+      wildcard_java = pathlib.Path(tdir) / 'WildcardUser.java'
+      wildcard_java.write_text('package foo;\n'
+                               'public class WildcardUser {\n'
+                               '  @NativeMethods\n'
+                               '  interface Natives {\n'
+                               '    void take(Box<?> box);\n'
+                               '  }\n'
+                               '}\n')
+      generic_pickle = os.path.join(tdir, 'generic.jni.pickle')
+      raw_pickle = os.path.join(tdir, 'raw.jni.pickle')
+      module_raw_pickle = os.path.join(tdir, 'module_raw.jni.pickle')
+      wildcard_pickle = os.path.join(tdir, 'wildcard.jni.pickle')
+      _WriteJniPickle(generic_pickle, [str(generic_java)])
+      _WriteJniPickle(raw_pickle, [str(raw_java)])
+      _WriteJniPickle(module_raw_pickle, [str(raw_java)], module_name='module')
+      _WriteJniPickle(wildcard_pickle, [str(wildcard_java)])
+
+      def run_final(pickles):
+        sources_file = pathlib.Path(tdir) / 'sources.json'
+        _WriteMetadataJson(sources_file, pickles, bazel_format=False)
+        cmd = CliOptions(is_final=True).to_args() + [
+            '--java-sources-file',
+            str(sources_file),
+            '--srcjar-path',
+            os.path.join(tdir, 'out.srcjar'),
+        ]
+        return subprocess.run(cmd, capture_output=True, text=True)
+
+      result = run_final([generic_pickle, raw_pickle])
+      self.assertEqual(result.returncode, 1, result.stderr)
+      self.assertIn('foo.Box', result.stderr)
+      self.assertIn('0 type arg(s)', result.stderr)
+      self.assertIn('1 type arg(s)', result.stderr)
+
+      # module_name only namespaces GEN_JNI, not C++ mirror types.
+      result = run_final([generic_pickle, module_raw_pickle])
+      self.assertEqual(result.returncode, 1, result.stderr)
+      self.assertIn('foo.Box', result.stderr)
+
+      result = run_final([generic_pickle, wildcard_pickle])
+      self.assertEqual(result.returncode, 0, result.stderr)
+
 
 def _IterTests(suite):
   for item in suite:

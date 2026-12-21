@@ -82,7 +82,7 @@ public class CrossDevicePrefTracker {
     @CalledByNative
     private void onRemotePrefChanged(
             @JniType("std::string") String prefName,
-            TimestampedPrefValue timestampedPrefValue,
+            TimestampedPrefValue<?> timestampedPrefValue,
             @OsType int osType,
             @FormFactor int formFactor) {
         for (CrossDevicePrefTrackerObserver observer : mObservers) {
@@ -143,14 +143,14 @@ public class CrossDevicePrefTracker {
         @ServiceStatus
         int getServiceStatus(long nativeCrossDevicePrefTracker);
 
-        TimestampedPrefValue[] getValues(
+        TimestampedPrefValue<?>[] getValues(
                 long nativeCrossDevicePrefTracker,
                 String prefName,
                 @JniType("std::optional<int>") @Nullable @OsType Integer osType,
                 @JniType("std::optional<int>") @Nullable @FormFactor Integer formFactor,
                 @JniType("std::optional<jlong>") @Nullable Long maxSyncRecencyMicroseconds);
 
-        @Nullable TimestampedPrefValue getMostRecentValue(
+        @Nullable TimestampedPrefValue<?> getMostRecentValue(
                 long nativeCrossDevicePrefTracker,
                 String prefName,
                 @JniType("std::optional<int>") @Nullable @OsType Integer osType,
