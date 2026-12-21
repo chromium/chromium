@@ -59,7 +59,7 @@ DictationStreamEndTrigger GetHoldEndTrigger(
 
 ui::Accelerator GetDictationHotkeyFromPrefs(Profile* profile) {
   CHECK(profile);
-  return voice::ParseHotkeyPref(
+  return voice::ParseAcceleratorHotkey(
       profile->GetPrefs()->GetString(prefs::kVoiceTypingHotkey));
 }
 
@@ -68,7 +68,7 @@ ui::Accelerator GetDictationPressAndHoldHotkeyFromPrefs(Profile* profile) {
   if (!base::FeatureList::IsEnabled(kDictationPressAndHold)) {
     return ui::Accelerator();
   }
-  return voice::ParseHotkeyPref(
+  return voice::ParseAcceleratorHotkey(
       profile->GetPrefs()->GetString(prefs::kVoiceTypingPressAndHoldHotkey));
 }
 

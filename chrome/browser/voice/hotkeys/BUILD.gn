@@ -30,8 +30,10 @@ source_set("hotkeys") {
   ]
   deps = [
     "//chrome/browser/profiles:profile",
+    "//chrome/browser/ui:accelerator_utils_headers",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/views/frame:browser_view_header",
+    "//chrome/browser/voice:features",
   ]
 }
 
@@ -61,6 +63,7 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/browser_window/test:test_support",
+    "//chrome/browser/voice:features",
     "//testing/gmock",
     "//testing/gtest",
     "//ui/base",

@@ -88,7 +88,7 @@ bool HoldToSpeakController::CanHandleAccelerators() const {
 }
 
 ui::Accelerator HoldToSpeakController::GetHotkey() const {
-  return voice::ParseHotkeyPref(
+  return voice::ParseAcceleratorHotkey(
       pref_registrar_.prefs()->GetString(prefs::kTtcHoldToSpeakShortcut));
 }
 

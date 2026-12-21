@@ -47,7 +47,7 @@ class TtcHoldToSpeakInteractiveUiTest : public TtcInteractiveBrowserTestBase {
 
  protected:
   ui::Accelerator GetHotkey() {
-    return voice::ParseHotkeyPref(
+    return voice::ParseAcceleratorHotkey(
         profile()->GetPrefs()->GetString(prefs::kTtcHoldToSpeakShortcut));
   }
 

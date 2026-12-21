@@ -8,4 +8,6 @@ namespace voice {
 
 BASE_FEATURE(kVoiceFeaturesSettings, base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kVoiceSingleKeyHotkeys, base::FEATURE_DISABLED_BY_DEFAULT);
+
 }  // namespace voice

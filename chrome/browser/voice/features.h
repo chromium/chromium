@@ -12,6 +12,9 @@ namespace voice {
 // Enables the unified Voice features settings subpage under AI innovations.
 BASE_DECLARE_FEATURE(kVoiceFeaturesSettings);
 
+// Allows voice feature hotkeys to be a single key pressed by itself.
+BASE_DECLARE_FEATURE(kVoiceSingleKeyHotkeys);
+
 }  // namespace voice
 
 #endif  // CHROME_BROWSER_VOICE_FEATURES_H_
