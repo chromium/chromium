@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
@@ -17,12 +18,15 @@
 #include "components/safe_browsing/content/browser/url_checker/async_check_tracker.h"
 #include "components/safe_browsing/core/browser/suspicious_site_warning_allowlist.h"
 #include "components/security_interstitials/core/unsafe_resource.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "url/gurl.h"
 
 namespace content {
 class NavigationHandle;
+class Page;
+class RenderFrameHost;
 class WebContents;
 }  // namespace content
 
@@ -74,9 +78,21 @@ class SuspiciousSiteControllerDesktop
   // Shows the bubble view on the window.
   void ShowBubble();
 
+  // Returns true if the warning should remain active across a navigation to
+  // `page` (e.g., a same-host/precursor `blob:`, `filesystem:`, or
+  // `about:blank` document).
+  bool ShouldPersistWarningForPage(content::Page& page) const;
+
+  base::WeakPtr<SuspiciousSiteControllerDesktop> GetWeakPtr() {
+    return weak_ptr_factory_.GetWeakPtr();
+  }
+
   // Testing helpers:
   static void SetBubbleShownCallbackForTesting(base::OnceClosure callback);
   static void SetBubbleDestroyedCallbackForTesting(base::OnceClosure callback);
+  bool HasPendingResourceForTesting() const {
+    return pending_resource_.has_value();
+  }
 
  private:
   friend class content::WebContentsUserData<SuspiciousSiteControllerDesktop>;
@@ -87,6 +103,32 @@ class SuspiciousSiteControllerDesktop
 
   // Validates all preconditions and triggers ShowBubble if all gates pass.
   void MaybeShowBubble();
+
+  // Returns true if the flagged navigation has already committed.
+  bool HasFlaggedNavigationCommitted() const;
+
+  // Records that the flagged primary main-frame navigation committed, saving a
+  // weak reference to `committed_rfh` when it matches the warning host so
+  // BFCache restores keep the warning active.
+  void MarkFlaggedNavigationCommitted(content::RenderFrameHost& committed_rfh);
+
+  // Captures the original referrer once the flagged navigation commits, before
+  // any persisted non-HTTP(S) navigation can replace the last committed entry.
+  void CaptureOriginalReferrer();
+
+  // Returns the host of the active suspicious site warning, or empty if unset.
+  std::string_view GetWarningSiteHost() const;
+
+  // Returns true if `render_frame_host` is either the cached flagged document
+  // restored from BFCache or a non-error, non-`view-source:`, hostless
+  // non-HTTP(S) document whose origin tuple or opaque precursor tuple matches
+  // the active warning host.
+  bool ShouldPersistWarningForDocument(
+      const content::RenderFrameHost& render_frame_host) const;
+
+  // Records `kManualNavigation` / `kAdhered` if the warning was shown and no
+  // outcome has been decided yet, optionally triggering the HaTS survey.
+  void RecordManualNavigationIfPending(bool trigger_hats);
 
   // Triggers HaTS survey for suspicious site warnings if feature enabled.
   void MaybeTriggerHatsSurvey(UserChoice user_choice);
@@ -109,10 +151,18 @@ class SuspiciousSiteControllerDesktop
   // ShowForWebContents() is called for a specific navigation.
   std::optional<security_interstitials::UnsafeResource> resource_;
 
+  // Incoming uncommitted flagged navigation observed while `resource_` is
+  // already committed, promoted only if it commits without error.
+  std::optional<security_interstitials::UnsafeResource> pending_resource_;
+
   // Navigation ID of the main frame navigation that triggered the suspicious
   // site warning. This is std::nullopt when the controller is first created,
   // before ShowForWebContents() is called for a specific navigation.
   std::optional<int64_t> navigation_id_;
+
+  // Weak reference to the committed flagged HTTP(S) document so restoring it
+  // from BFCache does not dismiss the warning.
+  content::WeakDocumentPtr flagged_document_;
 
   // Tracks whether the target navigation has committed.
   bool navigation_committed_ = false;
@@ -138,8 +188,10 @@ class SuspiciousSiteControllerDesktop
   // The suspicious URL currently added to the allowlist for this warning.
   GURL current_suspicious_url_;
 
-  // The referrer URL for the suspicious navigation when the bubble was shown.
-  GURL current_referrer_url_;
+  // The referrer URL captured once when the flagged navigation committed
+  // (`std::nullopt` before capture; empty `GURL` when the original referrer was
+  // empty or unavailable).
+  std::optional<GURL> current_referrer_url_;
 
   base::WeakPtrFactory<SuspiciousSiteControllerDesktop> weak_ptr_factory_{this};
 };

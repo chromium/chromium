@@ -38,6 +38,7 @@ source_set("suspicious_site_warnings") {
     "//components/safe_browsing/core/common:features",
     "//components/safe_browsing/core/common:safe_browsing_prefs",
     "//components/security_interstitials/content:security_interstitial_page",
+    "//content/public/common",
     "//net",
     "//ui/base",
   ]

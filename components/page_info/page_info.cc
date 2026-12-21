@@ -1069,13 +1069,23 @@ void PageInfo::ComputeUIInputs(const GURL& url) {
 #endif
 
   if (url.SchemeIs(url::kAboutScheme)) {
-    // All about: URLs except about:blank are redirected.
-    DCHECK_EQ(url::kAboutBlankURL, url.spec());
+    // All about: URLs except about:blank (optionally with query/fragment) and
+    // about:srcdoc are redirected.
+    DCHECK(url.IsAboutBlank() || url.IsAboutSrcdoc());
     site_identity_status_ = SITE_IDENTITY_STATUS_NO_CERT;
 #if BUILDFLAG(IS_ANDROID)
     identity_status_description_android_ =
         l10n_util::GetStringUTF16(IDS_PAGE_INFO_SECURITY_TAB_INSECURE_IDENTITY);
 #endif
+    if (visible_security_state.malicious_content_status ==
+        security_state::MALICIOUS_CONTENT_STATUS_WARNABLE_SUSPICIOUS_SITE) {
+      GetSafeBrowsingStatusByMaliciousContentStatus(
+          visible_security_state.malicious_content_status,
+          &safe_browsing_status_, &safe_browsing_details_);
+#if BUILDFLAG(IS_ANDROID)
+      identity_status_description_android_ = safe_browsing_details_;
+#endif
+    }
     site_connection_status_ = SITE_CONNECTION_STATUS_UNENCRYPTED;
     site_connection_details_ = l10n_util::GetStringFUTF16(
         IDS_PAGE_INFO_SECURITY_TAB_NOT_ENCRYPTED_CONNECTION_TEXT,

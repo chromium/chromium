@@ -4,12 +4,14 @@
 
 #include "chrome/browser/safe_browsing/suspicious_site_warnings/suspicious_site_controller_desktop.h"
 
+#include <algorithm>
 #include <utility>
 
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/functional/function_ref.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
 #include "base/strings/stringprintf.h"
@@ -31,14 +33,22 @@
 #include "components/safe_browsing/core/browser/suspicious_site_warning_allowlist.h"
 #include "components/safe_browsing/core/common/features.h"
 #include "components/security_interstitials/content/security_interstitial_tab_helper.h"
+#include "content/public/browser/back_forward_cache.h"
+#include "content/public/browser/frame_tree_node_id.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/page.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/referrer.h"
+#include "content/public/common/url_constants.h"
+#include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "url/origin.h"
+#include "url/scheme_host_port.h"
+#include "url/url_constants.h"
 
 namespace safe_browsing {
 namespace {
@@ -58,12 +68,111 @@ base::OnceClosure* GetDestroyedCallback() {
   return callback.get();
 }
 
+bool ShouldSkipNonHttpHistoryEntry(
+    const GURL& entry_url,
+    base::FunctionRef<bool(const url::Origin&)> matches_warning_origin) {
+  // Only hostless non-HTTP(S) URLs can be persisted without a Safe Browsing
+  // check (matching `ShouldPersistWarningForDocument()`).
+  if (entry_url.SchemeIsHTTPOrHTTPS() || entry_url.has_host()) {
+    return false;
+  }
+  // `blob:` and `filesystem:` encode their creator's origin in the URL when
+  // non-opaque; skip opaque ones (precursor is not stored in NavigationEntry)
+  // or ones matching the flagged site so unrelated sites' blob pages remain
+  // reachable.
+  if (entry_url.SchemeIsBlob() || entry_url.SchemeIsFileSystem()) {
+    const url::Origin entry_origin = url::Origin::Create(entry_url);
+    return entry_origin.opaque() || matches_warning_origin(entry_origin);
+  }
+  // `about:blank`, `about:srcdoc`, and `data:` carry no origin in the URL
+  // itself, so NavigationEntry cannot tell whether the flagged page pushed
+  // them; skip them conservatively without skipping `file:` or other non-web
+  // hostless schemes.
+  return entry_url.IsAboutBlank() || entry_url.IsAboutSrcdoc() ||
+         entry_url.SchemeIs(url::kDataScheme);
+}
+
 }  // namespace
 
 void ShowSuspiciousSiteWarning(
     content::WebContents* web_contents,
     const security_interstitials::UnsafeResource& resource) {
   SuspiciousSiteControllerDesktop::ShowForWebContents(web_contents, resource);
+}
+
+GURL GetEffectiveSuspiciousSiteUrl(content::WebContents* web_contents) {
+  const GURL& committed_url = web_contents->GetLastCommittedURL();
+  // Normal HTTP(S) pages already have a host on `GetLastCommittedURL()`, and
+  // when the persistence kill switch is disabled we preserve that baseline.
+  if (!base::FeatureList::IsEnabled(
+          kSuspiciousSiteWarningPersistOnNonHttpNavigation) ||
+      (committed_url.is_valid() && committed_url.has_host())) {
+    return committed_url;
+  }
+  // When a flagged page navigates to a hostless non-HTTP(S) document (`blob:`,
+  // `filesystem:`, `about:blank`, `about:srcdoc`, `data:`),
+  // `GetLastCommittedURL().host()` is empty, so host-keyed allowlisting and
+  // back-navigation site comparisons cannot use it directly. Recover the
+  // creating HTTP(S) site from the active document's origin (e.g., `blob:`) or
+  // opaque precursor tuple (e.g., `about:blank`, `data:`, sandboxed `blob:`).
+  if (content::RenderFrameHost* main_frame =
+          web_contents->GetPrimaryMainFrame()) {
+    const url::SchemeHostPort& tuple =
+        main_frame->GetLastCommittedOrigin().GetTupleOrPrecursorTupleIfOpaque();
+    if (tuple.IsValid() && (tuple.scheme() == url::kHttpScheme ||
+                            tuple.scheme() == url::kHttpsScheme)) {
+      return tuple.GetURL();
+    }
+  }
+  return committed_url;
+}
+
+void NavigateBackFromSuspiciousSiteFallback(
+    content::WebContents* web_contents) {
+  auto& controller = web_contents->GetController();
+  const GURL current_url = GetEffectiveSuspiciousSiteUrl(web_contents);
+  const bool persist_non_http = base::FeatureList::IsEnabled(
+      kSuspiciousSiteWarningPersistOnNonHttpNavigation);
+
+  // Find the most recent navigation entry that belongs to a different site.
+  if (const std::optional<int> back_index = controller.GetIndexForGoBack();
+      back_index.has_value()) {
+    const int start_index =
+        std::min(*back_index, controller.GetLastCommittedEntryIndex() - 1);
+    for (int i = start_index; i >= 0; --i) {
+      content::NavigationEntry* entry = controller.GetEntryAtIndex(i);
+      if (!entry || entry->GetURL().is_empty()) {
+        continue;
+      }
+      const GURL& entry_url = entry->GetURL();
+      if (persist_non_http &&
+          ShouldSkipNonHttpHistoryEntry(
+              entry_url, [&current_url](const url::Origin& entry_origin) {
+                return current_url.is_valid() && current_url.has_host() &&
+                       net::registry_controlled_domains::SameDomainOrHost(
+                           current_url, entry_origin,
+                           net::registry_controlled_domains::
+                               INCLUDE_PRIVATE_REGISTRIES);
+              })) {
+        continue;
+      }
+      if (!net::registry_controlled_domains::SameDomainOrHost(
+              current_url, entry_url,
+              net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES)) {
+        if (i == *back_index) {
+          controller.GoBack();
+        } else {
+          controller.GoToIndex(i);
+        }
+        return;
+      }
+    }
+  }
+
+  // If there is no previous entry on a different site, navigate to the New Tab
+  // Page.
+  controller.LoadURLWithParams(content::NavigationController::LoadURLParams(
+      GURL(chrome::kChromeUINewTabURL)));
 }
 
 WEB_CONTENTS_USER_DATA_KEY_IMPL(SuspiciousSiteControllerDesktop);
@@ -100,8 +209,12 @@ SuspiciousSiteControllerDesktop::~SuspiciousSiteControllerDesktop() {
 void SuspiciousSiteControllerDesktop::ShowForWebContents(
     content::WebContents* web_contents,
     const security_interstitials::UnsafeResource& resource) {
+  if (web_contents->IsPrerenderedFrame(
+          content::FrameTreeNodeId(resource.rfh_locator.frame_tree_node_id))) {
+    return;
+  }
   auto* tracker = AsyncCheckTracker::FromWebContents(web_contents);
-  if (FromWebContents(web_contents)) {
+  if (auto* existing = FromWebContents(web_contents)) {
     // Do not let a verdict for an already-committed navigation (such as a
     // retained earlier hop or a subsequent already-committed same-origin hop)
     // tear down an existing active, dismissed, or newly staged controller.
@@ -109,6 +222,23 @@ void SuspiciousSiteControllerDesktop::ShowForWebContents(
         !tracker->IsNavigationPending(resource.navigation_id.value())) {
       return;
     }
+    if (existing->navigation_id_.has_value() &&
+        resource.navigation_id == existing->navigation_id_ &&
+        (existing->has_shown_ || existing->navigation_committed_) &&
+        !existing->GetWarningSiteHost().empty() && resource.url.is_valid() &&
+        resource.url.has_host() &&
+        existing->GetWarningSiteHost() == resource.url.host()) {
+      return;
+    }
+    if (base::FeatureList::IsEnabled(
+            kSuspiciousSiteWarningPersistOnNonHttpNavigation) &&
+        (existing->has_shown_ || existing->navigation_committed_) &&
+        resource.navigation_id.has_value() &&
+        resource.navigation_id != existing->navigation_id_) {
+      existing->pending_resource_ = resource;
+      return;
+    }
+    existing->RecordManualNavigationIfPending(/*trigger_hats=*/false);
     web_contents->RemoveUserData(UserDataKey());
   }
   CreateForWebContents(web_contents);
@@ -127,25 +257,67 @@ void SuspiciousSiteControllerDesktop::ShowForWebContents(
 void SuspiciousSiteControllerDesktop::DidFinishNavigation(
     content::NavigationHandle* navigation_handle) {
   if (!navigation_handle->IsInPrimaryMainFrame() ||
-      !navigation_handle->HasCommitted() ||
       navigation_handle->IsSameDocument()) {
+    return;
+  }
+  if (!navigation_handle->HasCommitted()) {
+    if (pending_resource_.has_value() &&
+        pending_resource_->navigation_id.has_value() &&
+        navigation_handle->GetNavigationId() ==
+            pending_resource_->navigation_id.value()) {
+      pending_resource_.reset();
+    }
+    return;
+  }
+  if (!navigation_handle->IsErrorPage() && pending_resource_.has_value() &&
+      pending_resource_->navigation_id.has_value() &&
+      navigation_handle->GetNavigationId() ==
+          pending_resource_->navigation_id.value()) {
+    const GURL& committed_url = navigation_handle->GetURL();
+    const bool matches_pending_host =
+        committed_url.is_valid() && committed_url.has_host() &&
+        pending_resource_->url.is_valid() &&
+        pending_resource_->url.has_host() &&
+        committed_url.host() == pending_resource_->url.host();
+    if (matches_pending_host) {
+      security_interstitials::UnsafeResource next_resource =
+          std::move(*pending_resource_);
+      pending_resource_.reset();
+      RecordManualNavigationIfPending(/*trigger_hats=*/false);
+      content::WebContents* contents = web_contents();
+      contents->RemoveUserData(UserDataKey());
+      ShowForWebContents(contents, next_resource);
+      if (auto* next_controller = FromWebContents(contents);
+          next_controller && !next_controller->navigation_committed_) {
+        next_controller->DidFinishNavigation(navigation_handle);
+      }
+      return;
+    }
+    pending_resource_.reset();
+  }
+
+  if ((has_shown_ || navigation_committed_) &&
+      !navigation_handle->IsErrorPage() && navigation_id_.has_value() &&
+      navigation_handle->GetNavigationId() != navigation_id_.value() &&
+      ShouldPersistWarningForDocument(
+          *navigation_handle->GetRenderFrameHost())) {
+    navigation_committed_ = true;
+    web_contents()->DidChangeVisibleSecurityState();
+    if (!is_dismissed_ && (is_suspended_ || !has_shown_)) {
+      MaybeShowBubble();
+    }
     return;
   }
 
   // If this navigation failed or if a different navigation completed, clean up.
   if (navigation_handle->IsErrorPage() || !navigation_id_.has_value() ||
       navigation_handle->GetNavigationId() != navigation_id_.value()) {
-    if (has_shown_ && !is_dismissed_ && !is_suspended_ &&
-        warning_outcome_ == WarningOutcome::kUnknown) {
-      warning_outcome_ = WarningOutcome::kAdhered;
-      LogUserInteraction(UserInteraction::kManualNavigation);
-      MaybeTriggerHatsSurvey(UserChoice::kManualNavigation);
-    }
+    RecordManualNavigationIfPending(/*trigger_hats=*/true);
     web_contents()->RemoveUserData(UserDataKey());
     return;
   }
 
-  navigation_committed_ = true;
+  MarkFlaggedNavigationCommitted(*navigation_handle->GetRenderFrameHost());
   MaybeShowBubble();
 }
 
@@ -190,6 +362,10 @@ void SuspiciousSiteControllerDesktop::MaybeShowBubble() {
     return;
   }
 
+  if (has_shown_ && !is_suspended_) {
+    return;
+  }
+
   // 2. Defer if background async Safe Browsing checks are still in-flight.
   auto* tracker = AsyncCheckTracker::FromWebContents(web_contents());
   if (tracker && tracker->IsNavigationPending(navigation_id_.value())) {
@@ -199,24 +375,34 @@ void SuspiciousSiteControllerDesktop::MaybeShowBubble() {
 
   // 3. Defer if target navigation has not committed yet.
   if (!navigation_committed_) {
-    if (tracker &&
-        tracker->GetNavigationCommittedTimestamp(navigation_id_.value())
-            .has_value()) {
-      navigation_committed_ = true;
+    if (HasFlaggedNavigationCommitted()) {
+      content::RenderFrameHost* main_frame =
+          web_contents()->GetPrimaryMainFrame();
+      if (main_frame && !main_frame->IsErrorDocument()) {
+        MarkFlaggedNavigationCommitted(*main_frame);
+      } else {
+        web_contents()->RemoveUserData(UserDataKey());
+        return;
+      }
     } else {
       is_suspended_ = true;
       return;
     }
   }
 
-  // 4. Suppress and clean up if the committed host differs from the flagged
-  // URL's host (e.g., a cross-host redirect from a flagged hop to a clean
-  // destination).
+  // 4. Suppress and clean up if the committed document does not belong to the
+  // flagged URL's host (e.g., a cross-host redirect from a flagged hop to a
+  // clean destination), while allowing persisted non-HTTP(S) documents whose
+  // origin or opaque precursor matches the flagged host.
   const GURL& committed_url = web_contents()->GetLastCommittedURL();
-  if (!resource_.has_value() || !resource_->url.is_valid() ||
-      !resource_->url.has_host() || !committed_url.is_valid() ||
-      !committed_url.has_host() ||
-      committed_url.host() != resource_->url.host()) {
+  content::RenderFrameHost* main_frame = web_contents()->GetPrimaryMainFrame();
+  const bool matches_flagged_host =
+      resource_.has_value() && resource_->url.is_valid() &&
+      resource_->url.has_host() &&
+      ((committed_url.is_valid() && committed_url.has_host() &&
+        committed_url.host() == resource_->url.host()) ||
+       (main_frame && ShouldPersistWarningForDocument(*main_frame)));
+  if (!matches_flagged_host) {
     web_contents()->RemoveUserData(UserDataKey());
     return;
   }
@@ -234,6 +420,14 @@ void SuspiciousSiteControllerDesktop::MaybeShowBubble() {
         return;
       }
     }
+  }
+
+  if (!has_shown_ && main_frame && !committed_url.SchemeIsHTTPOrHTTPS() &&
+      !committed_url.has_host() &&
+      !flagged_document_.AsRenderFrameHostIfValid() &&
+      base::FeatureList::IsEnabled(
+          kSuspiciousSiteWarningPersistOnNonHttpNavigation)) {
+    web_contents()->GetController().GetBackForwardCache().Flush();
   }
 
   // 6. Defer if web contents is hidden.
@@ -267,18 +461,9 @@ void SuspiciousSiteControllerDesktop::ShowBubble() {
     }
   }
 
+  CaptureOriginalReferrer();
   CHECK(resource_.has_value() && resource_->url.is_valid());
   current_suspicious_url_ = resource_->url;
-  current_referrer_url_ = GURL();
-  auto* tracker = AsyncCheckTracker::FromWebContents(web_contents());
-  const bool is_superseded =
-      tracker && navigation_id_.has_value() &&
-      tracker->IsNavigationSuperseded(navigation_id_.value());
-  if (!is_superseded) {
-    if (auto* entry = web_contents()->GetController().GetLastCommittedEntry()) {
-      current_referrer_url_ = entry->GetReferrer().url;
-    }
-  }
 
   FetchRepeatVisitCount();
 
@@ -290,13 +475,146 @@ void SuspiciousSiteControllerDesktop::ShowBubble() {
   }
 
   if (!has_shown_) {
+    security_interstitials::UnsafeResource report_resource = resource_.value();
+    if (report_resource.navigation_url.is_empty()) {
+      auto* tracker = AsyncCheckTracker::FromWebContents(web_contents());
+      const bool is_superseded =
+          tracker && navigation_id_.has_value() &&
+          tracker->IsNavigationSuperseded(navigation_id_.value());
+      content::NavigationEntry* entry =
+          is_superseded
+              ? nullptr
+              : web_contents()->GetController().GetLastCommittedEntry();
+      report_resource.navigation_url =
+          (entry && entry->GetURL().SchemeIsHTTPOrHTTPS())
+              ? entry->GetURL()
+              : report_resource.url;
+    }
+    if (report_resource.referrer_url.is_empty() &&
+        current_referrer_url_.has_value()) {
+      report_resource.referrer_url = *current_referrer_url_;
+    }
     sb_service->ui_manager()->CreateAndSendClientSafeBrowsingWarningShownReport(
-        resource_.value());
+        report_resource);
     LogUserInteraction(UserInteraction::kShown);
     has_shown_ = true;
   }
 
   ShowSuspiciousSiteBubble(web_contents());
+}
+
+bool SuspiciousSiteControllerDesktop::HasFlaggedNavigationCommitted() const {
+  if (!navigation_id_.has_value()) {
+    return false;
+  }
+  if (has_shown_ || navigation_committed_) {
+    return true;
+  }
+  if (!web_contents()) {
+    return false;
+  }
+  auto* tracker = AsyncCheckTracker::FromWebContents(web_contents());
+  return tracker &&
+         tracker->GetNavigationCommittedTimestamp(navigation_id_.value())
+             .has_value();
+}
+
+void SuspiciousSiteControllerDesktop::MarkFlaggedNavigationCommitted(
+    content::RenderFrameHost& committed_rfh) {
+  navigation_committed_ = true;
+  if (!committed_rfh.IsErrorDocument()) {
+    const GURL& url = committed_rfh.GetLastCommittedURL();
+    const std::string_view warning_host = GetWarningSiteHost();
+    if (url.is_valid() && url.SchemeIsHTTPOrHTTPS() && url.has_host() &&
+        !warning_host.empty() && url.host() == warning_host) {
+      flagged_document_ = committed_rfh.GetWeakDocumentPtr();
+    }
+  }
+  CaptureOriginalReferrer();
+}
+
+void SuspiciousSiteControllerDesktop::CaptureOriginalReferrer() {
+  if (!web_contents() || current_referrer_url_.has_value()) {
+    return;
+  }
+  auto* tracker = AsyncCheckTracker::FromWebContents(web_contents());
+  const bool is_superseded =
+      tracker && navigation_id_.has_value() &&
+      tracker->IsNavigationSuperseded(navigation_id_.value());
+  content::NavigationEntry* entry =
+      is_superseded ? nullptr
+                    : web_contents()->GetController().GetLastCommittedEntry();
+  if (entry && entry->GetURL().SchemeIsHTTPOrHTTPS()) {
+    current_referrer_url_ = entry->GetReferrer().url;
+  } else {
+    current_referrer_url_ = GURL();
+  }
+}
+
+bool SuspiciousSiteControllerDesktop::ShouldPersistWarningForPage(
+    content::Page& page) const {
+  return (has_shown_ || navigation_committed_) &&
+         ShouldPersistWarningForDocument(page.GetMainDocument());
+}
+
+std::string_view SuspiciousSiteControllerDesktop::GetWarningSiteHost() const {
+  if (resource_.has_value() && resource_->url.is_valid() &&
+      resource_->url.has_host()) {
+    return resource_->url.host();
+  }
+  return std::string_view();
+}
+
+bool SuspiciousSiteControllerDesktop::ShouldPersistWarningForDocument(
+    const content::RenderFrameHost& render_frame_host) const {
+  if (!base::FeatureList::IsEnabled(
+          kSuspiciousSiteWarningPersistOnNonHttpNavigation)) {
+    return false;
+  }
+  if (render_frame_host.IsErrorDocument()) {
+    return false;
+  }
+  if (flagged_document_.AsRenderFrameHostIfValid() == &render_frame_host) {
+    return true;
+  }
+  if (web_contents() &&
+      &render_frame_host == web_contents()->GetPrimaryMainFrame()) {
+    if (content::NavigationEntry* entry =
+            web_contents()->GetController().GetLastCommittedEntry();
+        entry && (entry->IsViewSourceMode() ||
+                  entry->GetURL().SchemeIs(content::kViewSourceScheme))) {
+      return false;
+    }
+  }
+  const GURL& url = render_frame_host.GetLastCommittedURL();
+  if (!url.is_valid() || url.SchemeIsHTTPOrHTTPS() || url.has_host() ||
+      url.SchemeIs(content::kViewSourceScheme)) {
+    return false;
+  }
+  const std::string_view warning_host = GetWarningSiteHost();
+  if (warning_host.empty()) {
+    return false;
+  }
+  const url::SchemeHostPort& origin_tuple =
+      render_frame_host.GetLastCommittedOrigin()
+          .GetTupleOrPrecursorTupleIfOpaque();
+  if (!origin_tuple.IsValid() || (origin_tuple.scheme() != url::kHttpScheme &&
+                                  origin_tuple.scheme() != url::kHttpsScheme)) {
+    return false;
+  }
+  return origin_tuple.host() == warning_host;
+}
+
+void SuspiciousSiteControllerDesktop::RecordManualNavigationIfPending(
+    bool trigger_hats) {
+  if (has_shown_ && !is_dismissed_ && !is_suspended_ &&
+      warning_outcome_ == WarningOutcome::kUnknown) {
+    warning_outcome_ = WarningOutcome::kAdhered;
+    LogUserInteraction(UserInteraction::kManualNavigation);
+    if (trigger_hats) {
+      MaybeTriggerHatsSurvey(UserChoice::kManualNavigation);
+    }
+  }
 }
 
 void SuspiciousSiteControllerDesktop::OnBackToSafetyClicked() {
@@ -309,9 +627,52 @@ void SuspiciousSiteControllerDesktop::OnBackToSafetyClicked() {
   content::WebContents* contents = web_contents();
   CHECK(contents);
   auto& controller = contents->GetController();
-  if (controller.CanGoBack()) {
-    controller.GoBack();
-  } else {
+  if (!base::FeatureList::IsEnabled(
+          kSuspiciousSiteWarningPersistOnNonHttpNavigation)) {
+    if (controller.CanGoBack()) {
+      controller.GoBack();
+    } else {
+      controller.LoadURLWithParams(content::NavigationController::LoadURLParams(
+          GURL(chrome::kChromeUINewTabURL)));
+    }
+    contents->RemoveUserData(UserDataKey());
+    return;
+  }
+  const std::string_view warning_host = GetWarningSiteHost();
+  bool navigated_back = false;
+  if (const std::optional<int> back_index = controller.GetIndexForGoBack();
+      back_index.has_value()) {
+    const int start_index =
+        std::min(*back_index, controller.GetLastCommittedEntryIndex() - 1);
+    for (int i = start_index; i >= 0; --i) {
+      content::NavigationEntry* entry = controller.GetEntryAtIndex(i);
+      if (!entry || entry->GetURL().is_empty()) {
+        continue;
+      }
+      const GURL& entry_url = entry->GetURL();
+      const bool is_flagged_entry =
+          (!warning_host.empty() && entry_url.host() == warning_host) ||
+          (resource_.has_value() &&
+           (entry_url == resource_->original_url ||
+            entry_url == resource_->url ||
+            std::ranges::contains(resource_->redirect_urls, entry_url)));
+      const bool is_persisted_non_http_entry = ShouldSkipNonHttpHistoryEntry(
+          entry_url, [warning_host](const url::Origin& entry_origin) {
+            return !warning_host.empty() && entry_origin.host() == warning_host;
+          });
+      if (is_flagged_entry || is_persisted_non_http_entry) {
+        continue;
+      }
+      if (i == *back_index) {
+        controller.GoBack();
+      } else {
+        controller.GoToIndex(i);
+      }
+      navigated_back = true;
+      break;
+    }
+  }
+  if (!navigated_back) {
     controller.LoadURLWithParams(content::NavigationController::LoadURLParams(
         GURL(chrome::kChromeUINewTabURL)));
   }
@@ -434,8 +795,8 @@ void SuspiciousSiteControllerDesktop::MaybeTriggerHatsSurvey(
   // TODO(crbug.com/516759212): Coarsen site origin and referrer origin to
   // eTLD+1.
   std::string referrer_origin;
-  if (current_referrer_url_.is_valid()) {
-    url::Origin origin = url::Origin::Create(current_referrer_url_);
+  if (current_referrer_url_.has_value() && current_referrer_url_->is_valid()) {
+    url::Origin origin = url::Origin::Create(*current_referrer_url_);
     if (!origin.opaque()) {
       referrer_origin = origin.Serialize();
     }

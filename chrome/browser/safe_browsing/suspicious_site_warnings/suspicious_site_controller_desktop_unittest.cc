@@ -16,8 +16,10 @@
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/safe_browsing/safe_browsing_service.h"
+#include "chrome/browser/safe_browsing/suspicious_site_warnings/suspicious_site_ui.h"
 #include "chrome/browser/safe_browsing/test_safe_browsing_service.h"
 #include "chrome/browser/safe_browsing/url_checker_delegate_impl.h"
+#include "chrome/browser/ssl/chrome_security_state_util.h"
 #include "chrome/browser/ui/hats/hats_service_factory.h"
 #include "chrome/browser/ui/hats/mock_hats_service.h"
 #include "chrome/browser/ui/hats/survey_config.h"
@@ -46,7 +48,9 @@
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/navigation_simulator.h"
+#include "content/public/test/prerender_test_util.h"
 #include "content/public/test/test_renderer_host.h"
+#include "content/public/test/web_contents_tester.h"
 #include "net/base/net_errors.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -1106,8 +1110,8 @@ TEST_F(
   EXPECT_TRUE(IsDismissed(after_dismissed_verdict));
   EXPECT_EQ(shown_count, 1);
 
-  // An uncommitted newer navigation (`nav_3`) must still be allowed to replace
-  // the controller so its warning displays once `nav_3` commits.
+  // An uncommitted newer navigation (`nav_3`) is staged on the existing
+  // controller and promoted so its warning displays once `nav_3` commits.
   const GURL third_url("https://suspicious.example.com/third");
   auto nav_3 = content::NavigationSimulator::CreateRendererInitiated(
       third_url, main_rfh());
@@ -1118,13 +1122,1026 @@ TEST_F(
       base::BindOnce([](int* count) { (*count)++; }, &shown_count));
   SuspiciousSiteControllerDesktop* pending_controller =
       MakeController(nav_id_3, third_url);
-  ASSERT_NE(pending_controller, nullptr);
-  EXPECT_FALSE(HasShown(pending_controller));
+  ASSERT_EQ(pending_controller, controller);
+  EXPECT_TRUE(controller->HasPendingResourceForTesting());
   EXPECT_EQ(shown_count, 1);
 
   nav_3->Commit();
   EXPECT_EQ(shown_count, 2);
-  EXPECT_TRUE(HasShown(pending_controller));
+  SuspiciousSiteControllerDesktop* promoted_controller =
+      SuspiciousSiteControllerDesktop::FromWebContents(web_contents());
+  ASSERT_NE(promoted_controller, nullptr);
+  EXPECT_TRUE(HasShown(promoted_controller));
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       KeepWarningOnSameOriginBlobNavigation) {
+  base::HistogramTester histogram_tester;
+  const GURL suspicious_url("https://suspicious.example.com/path");
+  const GURL blob_url("blob:https://suspicious.example.com/1234-5678");
+
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      suspicious_url, web_contents());
+  navigation->Start();
+
+  SuspiciousSiteControllerDesktop* controller = MakeController(
+      navigation->GetNavigationHandle()->GetNavigationId(), suspicious_url);
+  ASSERT_NE(controller, nullptr);
+  navigation->Commit();
+  EXPECT_TRUE(HasShown(controller));
+
+  content::NavigationSimulator::CreateRendererInitiated(
+      blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+
+  EXPECT_EQ(SuspiciousSiteControllerDesktop::FromWebContents(web_contents()),
+            controller);
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteControllerDesktop::UserInteraction::kManualNavigation, 0);
+  histogram_tester.ExpectTotalCount(
+      "SafeBrowsing.SuspiciousSiteWarning.WarningOutcome", 0);
+
+  EXPECT_EQ(chrome_security_state::GetMaliciousContentStatus(web_contents()),
+            security_state::MALICIOUS_CONTENT_STATUS_WARNABLE_SUSPICIOUS_SITE);
+
+  // Marking the site as safe while on the blob document allowlists the
+  // suspicious origin host and cleans up the pending allowlist entry.
+  controller->OnMarkAsSafeClicked();
+  HostContentSettingsMap* hcsm =
+      HostContentSettingsMapFactory::GetForProfile(profile());
+  EXPECT_TRUE(SuspiciousSiteWarningAllowlist(hcsm).IsSiteAllowedForHost(
+      "suspicious.example.com"));
+  EXPECT_FALSE(
+      SuspiciousSiteControllerDesktop::FromWebContents(web_contents()));
+  EXPECT_EQ(chrome_security_state::GetMaliciousContentStatus(web_contents()),
+            security_state::MALICIOUS_CONTENT_STATUS_NONE);
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       KeepWarningOnRendererInitiatedAboutBlank) {
+  base::HistogramTester histogram_tester;
+  const GURL suspicious_url("https://suspicious.example.com/path");
+
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      suspicious_url, web_contents());
+  navigation->Start();
+
+  SuspiciousSiteControllerDesktop* controller = MakeController(
+      navigation->GetNavigationHandle()->GetNavigationId(), suspicious_url);
+  ASSERT_NE(controller, nullptr);
+  navigation->Commit();
+  EXPECT_TRUE(HasShown(controller));
+
+  content::NavigationSimulator::CreateRendererInitiated(
+      GURL("about:blank"), web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+
+  EXPECT_EQ(SuspiciousSiteControllerDesktop::FromWebContents(web_contents()),
+            controller);
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteControllerDesktop::UserInteraction::kManualNavigation, 0);
+  histogram_tester.ExpectTotalCount(
+      "SafeBrowsing.SuspiciousSiteWarning.WarningOutcome", 0);
+
+  // Tab switch away and back should re-show the warning while on about:blank.
+  web_contents()->WasHidden();
+  EXPECT_TRUE(IsSuspended(controller));
+
+  bool reshown = false;
+  SuspiciousSiteControllerDesktop::SetBubbleShownCallbackForTesting(
+      base::BindOnce([](bool* reshown) { *reshown = true; }, &reshown));
+  web_contents()->WasShown();
+  EXPECT_TRUE(reshown);
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       ClosesWarningOnBrowserInitiatedAboutBlank) {
+  base::HistogramTester histogram_tester;
+  const GURL suspicious_url("https://suspicious.example.com/path");
+
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      suspicious_url, web_contents());
+  navigation->Start();
+
+  SuspiciousSiteControllerDesktop* controller = MakeController(
+      navigation->GetNavigationHandle()->GetNavigationId(), suspicious_url);
+  ASSERT_NE(controller, nullptr);
+  navigation->Commit();
+  EXPECT_TRUE(HasShown(controller));
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("about:blank"));
+
+  EXPECT_FALSE(
+      SuspiciousSiteControllerDesktop::FromWebContents(web_contents()));
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteControllerDesktop::UserInteraction::kManualNavigation, 1);
+  histogram_tester.ExpectUniqueSample(
+      "SafeBrowsing.SuspiciousSiteWarning.WarningOutcome",
+      SuspiciousSiteControllerDesktop::WarningOutcome::kAdhered, 1);
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       BackToSafetySkipsSuspiciousAndBlobEntries) {
+  const GURL safe_url("https://safe.example.com/");
+  const GURL suspicious_url("https://suspicious.example.com/path");
+  const GURL first_blob_url("blob:https://suspicious.example.com/1234-5678");
+  const GURL second_blob_url("blob:https://suspicious.example.com/5678-9012");
+
+  NavigateAndCommit(safe_url);
+
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      suspicious_url, web_contents());
+  navigation->Start();
+
+  SuspiciousSiteControllerDesktop* controller = MakeController(
+      navigation->GetNavigationHandle()->GetNavigationId(), suspicious_url);
+  ASSERT_NE(controller, nullptr);
+  navigation->Commit();
+
+  content::NavigationSimulator::CreateRendererInitiated(
+      first_blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+  content::NavigationSimulator::CreateRendererInitiated(
+      second_blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+  ASSERT_EQ(SuspiciousSiteControllerDesktop::FromWebContents(web_contents()),
+            controller);
+
+  controller->OnBackToSafetyClicked();
+
+  ASSERT_NE(web_contents()->GetController().GetPendingEntry(), nullptr);
+  EXPECT_EQ(web_contents()->GetController().GetPendingEntry()->GetURL(),
+            safe_url);
+  EXPECT_FALSE(
+      SuspiciousSiteControllerDesktop::FromWebContents(web_contents()));
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       DoesNotPersistBeforeFlaggedNavigationCommits) {
+  const GURL existing_url("https://suspicious.example.com/safe");
+  const GURL flagged_url("https://suspicious.example.com/flagged");
+
+  NavigateAndCommit(existing_url);
+
+  auto flagged_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      flagged_url, web_contents());
+  flagged_nav->Start();
+
+  SuspiciousSiteControllerDesktop* controller = MakeController(
+      flagged_nav->GetNavigationHandle()->GetNavigationId(), flagged_url);
+  ASSERT_NE(controller, nullptr);
+  ASSERT_FALSE(HasShown(controller));
+
+  // Existing same-host page commits about:blank before `flagged_nav` commits.
+  content::NavigationSimulator::CreateRendererInitiated(
+      GURL("about:blank"), web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+
+  EXPECT_FALSE(
+      SuspiciousSiteControllerDesktop::FromWebContents(web_contents()));
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       BackToSafetySkipsSameHostPushStateAndDataEntries) {
+  const GURL safe_url("https://safe.example.com/");
+  const GURL suspicious_url("https://suspicious.example.com/path");
+  const GURL push_state_url("https://suspicious.example.com/spoof");
+  const GURL data_url("data:text/html,spoof");
+  const GURL blob_url("blob:https://suspicious.example.com/1234-5678");
+
+  NavigateAndCommit(safe_url);
+
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      suspicious_url, web_contents());
+  navigation->Start();
+
+  SuspiciousSiteControllerDesktop* controller = MakeController(
+      navigation->GetNavigationHandle()->GetNavigationId(), suspicious_url);
+  ASSERT_NE(controller, nullptr);
+  navigation->Commit();
+
+  content::NavigationSimulator::CreateRendererInitiated(
+      push_state_url, web_contents()->GetPrimaryMainFrame())
+      ->CommitSameDocument();
+  content::NavigationSimulator::CreateRendererInitiated(
+      data_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+  content::NavigationSimulator::CreateRendererInitiated(
+      blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+  ASSERT_EQ(SuspiciousSiteControllerDesktop::FromWebContents(web_contents()),
+            controller);
+
+  controller->OnBackToSafetyClicked();
+
+  ASSERT_NE(web_contents()->GetController().GetPendingEntry(), nullptr);
+  EXPECT_EQ(web_contents()->GetController().GetPendingEntry()->GetURL(),
+            safe_url);
+  EXPECT_FALSE(
+      SuspiciousSiteControllerDesktop::FromWebContents(web_contents()));
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       CrossHostRedirectFollowedByBlobSuppressesWarning) {
+  AsyncCheckTracker::CreateForWebContents(web_contents(), test_ui_manager());
+  const GURL initial_url("https://initial.example.com/start");
+  const GURL redirect_url("https://redirect.example.com/landing");
+  const GURL blob_url("blob:https://redirect.example.com/1234-5678");
+
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      initial_url, web_contents());
+  navigation->Start();
+  const int64_t navigation_id =
+      navigation->GetNavigationHandle()->GetNavigationId();
+  navigation->Redirect(redirect_url);
+  navigation->Commit();
+
+  content::NavigationSimulator::CreateRendererInitiated(
+      blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+  ASSERT_TRUE(web_contents()->GetLastCommittedURL().SchemeIsBlob());
+
+  EXPECT_EQ(MakeController(navigation_id, initial_url), nullptr);
+  EXPECT_FALSE(
+      SuspiciousSiteControllerDesktop::FromWebContents(web_contents()));
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       EmptyReferrerNotOverwrittenOnBlobReshow) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kSuspiciousSiteWarningSurvey);
+
+  auto* mock_hats_service = static_cast<MockHatsService*>(
+      HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+          profile(), base::BindRepeating(&BuildMockHatsService)));
+
+  const GURL suspicious_url("https://suspicious.example.com/path");
+  const GURL blob_url("blob:https://suspicious.example.com/1234-5678");
+
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      suspicious_url, web_contents());
+  navigation->Start();
+  SuspiciousSiteControllerDesktop* controller = MakeController(
+      navigation->GetNavigationHandle()->GetNavigationId(), suspicious_url);
+  ASSERT_NE(controller, nullptr);
+  navigation->Commit();
+  ASSERT_TRUE(HasShown(controller));
+
+  auto blob_nav = content::NavigationSimulator::CreateRendererInitiated(
+      blob_url, web_contents()->GetPrimaryMainFrame());
+  blob_nav->SetReferrer(blink::mojom::Referrer::New(
+      suspicious_url, network::mojom::ReferrerPolicy::kDefault));
+  blob_nav->Commit();
+
+  // Hide and show the tab so ShowBubble() runs again on the blob document.
+  web_contents()->WasHidden();
+  web_contents()->WasShown();
+
+  EXPECT_CALL(
+      *mock_hats_service,
+      LaunchSurveyForWebContents(
+          kHatsSurveyTriggerSuspiciousSiteWarning, web_contents(), testing::_,
+          testing::Contains(testing::Pair("Referrer origin", "")), testing::_,
+          testing::_, testing::_, testing::_))
+      .Times(1);
+
+  controller->OnBubbleDismissed();
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       ShouldPersistWarningForPageFalseBeforeFlaggedNavigationCommits) {
+  const GURL existing_url("https://suspicious.example.com/safe");
+  const GURL flagged_url("https://suspicious.example.com/flagged");
+
+  NavigateAndCommit(existing_url);
+  content::NavigationSimulator::CreateRendererInitiated(
+      GURL("about:blank"), web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+
+  auto flagged_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      flagged_url, web_contents());
+  flagged_nav->Start();
+  SuspiciousSiteControllerDesktop* controller = MakeController(
+      flagged_nav->GetNavigationHandle()->GetNavigationId(), flagged_url);
+  ASSERT_NE(controller, nullptr);
+
+  EXPECT_FALSE(controller->ShouldPersistWarningForPage(
+      web_contents()->GetPrimaryPage()));
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       KillSwitchDisablesPersistenceAndHistoryWalk) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      kSuspiciousSiteWarningPersistOnNonHttpNavigation);
+
+  base::HistogramTester histogram_tester;
+  const GURL prev_same_host_url("https://suspicious.example.com/prev");
+  const GURL suspicious_url("https://suspicious.example.com/path");
+  const GURL blob_url("blob:https://suspicious.example.com/1234-5678");
+
+  NavigateAndCommit(prev_same_host_url);
+
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      suspicious_url, web_contents());
+  navigation->Start();
+  SuspiciousSiteControllerDesktop* controller = MakeController(
+      navigation->GetNavigationHandle()->GetNavigationId(), suspicious_url);
+  ASSERT_NE(controller, nullptr);
+  navigation->Commit();
+  ASSERT_TRUE(HasShown(controller));
+
+  content::NavigationSimulator::CreateRendererInitiated(
+      blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+
+  EXPECT_FALSE(
+      SuspiciousSiteControllerDesktop::FromWebContents(web_contents()));
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteControllerDesktop::UserInteraction::kManualNavigation, 1);
+  histogram_tester.ExpectUniqueSample(
+      "SafeBrowsing.SuspiciousSiteWarning.WarningOutcome",
+      SuspiciousSiteControllerDesktop::WarningOutcome::kAdhered, 1);
+
+  // With the kill switch disabled, OnBackToSafetyClicked() reverts to GoBack()
+  // instead of walking past same-host entries.
+  auto second_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      suspicious_url, web_contents());
+  second_nav->Start();
+  controller = MakeController(
+      second_nav->GetNavigationHandle()->GetNavigationId(), suspicious_url);
+  ASSERT_NE(controller, nullptr);
+  second_nav->Commit();
+  ASSERT_TRUE(HasShown(controller));
+
+  controller->OnBackToSafetyClicked();
+  ASSERT_NE(web_contents()->GetController().GetPendingEntry(), nullptr);
+  EXPECT_EQ(web_contents()->GetController().GetPendingEntry()->GetURL(),
+            blob_url);
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       StalledPendingFlaggedNavigationDoesNotDropActiveWarning) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kSuspiciousSiteWarningSurvey);
+  auto* mock_hats_service = static_cast<MockHatsService*>(
+      HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+          profile(), base::BindRepeating(&BuildMockHatsService)));
+
+  base::HistogramTester histogram_tester;
+  const GURL first_url("https://suspicious.example.com/p1");
+  const GURL stalled_url("https://suspicious.example.com/p2");
+  const GURL blob_url("blob:https://suspicious.example.com/1234-5678");
+  const GURL next_url("https://suspicious.example.com/p4");
+  const GURL error_url("https://suspicious.example.com/p5");
+  const GURL redirect_flagged_url("https://suspicious.example.com/redirect");
+  const GURL clean_dest_url("https://clean.example.com/landing");
+
+  auto first_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      first_url, web_contents());
+  first_nav->Start();
+  SuspiciousSiteControllerDesktop* controller = MakeController(
+      first_nav->GetNavigationHandle()->GetNavigationId(), first_url);
+  ASSERT_NE(controller, nullptr);
+  first_nav->Commit();
+  ASSERT_TRUE(HasShown(controller));
+
+  // 1. Start a stalled flagged navigation and deliver its pre-commit verdict;
+  // canceling it via a same-origin blob: keeps the active warning intact.
+  auto stalled_nav = content::NavigationSimulator::CreateRendererInitiated(
+      stalled_url, web_contents()->GetPrimaryMainFrame());
+  stalled_nav->Start();
+  EXPECT_EQ(
+      MakeController(stalled_nav->GetNavigationHandle()->GetNavigationId(),
+                     stalled_url),
+      controller);
+  EXPECT_TRUE(controller->HasPendingResourceForTesting());
+
+  content::NavigationSimulator::CreateRendererInitiated(
+      blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+  EXPECT_EQ(SuspiciousSiteControllerDesktop::FromWebContents(web_contents()),
+            controller);
+  EXPECT_FALSE(controller->HasPendingResourceForTesting());
+  EXPECT_EQ(chrome_security_state::GetMaliciousContentStatus(web_contents()),
+            security_state::MALICIOUS_CONTENT_STATUS_WARNABLE_SUSPICIOUS_SITE);
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteControllerDesktop::UserInteraction::kManualNavigation, 0);
+
+  // 2. When a stashed pending flagged navigation commits on its flagged host,
+  // the controller flushes kManualNavigation/kAdhered without firing HaTS over
+  // the incoming warning bubble and promotes the new controller.
+  EXPECT_CALL(*mock_hats_service,
+              LaunchSurveyForWebContents(testing::_, testing::_, testing::_,
+                                         testing::_, testing::_, testing::_,
+                                         testing::_, testing::_))
+      .Times(0);
+  auto next_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      next_url, web_contents());
+  next_nav->Start();
+  EXPECT_EQ(MakeController(next_nav->GetNavigationHandle()->GetNavigationId(),
+                           next_url),
+            controller);
+  next_nav->Commit();
+  SuspiciousSiteControllerDesktop* next_controller =
+      SuspiciousSiteControllerDesktop::FromWebContents(web_contents());
+  ASSERT_NE(next_controller, nullptr);
+  EXPECT_TRUE(HasShown(next_controller));
+  EXPECT_FALSE(next_controller->HasPendingResourceForTesting());
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteControllerDesktop::UserInteraction::kShown, 2);
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteControllerDesktop::UserInteraction::kManualNavigation, 1);
+  histogram_tester.ExpectUniqueSample(
+      "SafeBrowsing.SuspiciousSiteWarning.WarningOutcome",
+      SuspiciousSiteControllerDesktop::WarningOutcome::kAdhered, 1);
+  testing::Mock::VerifyAndClearExpectations(mock_hats_service);
+
+  // 3. When a stashed pending flagged navigation commits an error page, the
+  // controller tears down, records kManualNavigation / kAdhered, and triggers
+  // HaTS.
+  EXPECT_CALL(
+      *mock_hats_service,
+      LaunchSurveyForWebContents(
+          kHatsSurveyTriggerSuspiciousSiteWarning, web_contents(), testing::_,
+          testing::_, testing::_, testing::_, testing::_, testing::_))
+      .Times(1);
+  auto error_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      error_url, web_contents());
+  error_nav->Start();
+  EXPECT_EQ(MakeController(error_nav->GetNavigationHandle()->GetNavigationId(),
+                           error_url),
+            next_controller);
+  error_nav->Fail(net::ERR_CONNECTION_REFUSED);
+  error_nav->CommitErrorPage();
+  EXPECT_FALSE(
+      SuspiciousSiteControllerDesktop::FromWebContents(web_contents()));
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteControllerDesktop::UserInteraction::kManualNavigation, 2);
+  histogram_tester.ExpectUniqueSample(
+      "SafeBrowsing.SuspiciousSiteWarning.WarningOutcome",
+      SuspiciousSiteControllerDesktop::WarningOutcome::kAdhered, 2);
+  testing::Mock::VerifyAndClearExpectations(mock_hats_service);
+
+  // 4. When a stashed pending flagged hop redirects to a clean host before
+  // committing, do not promote it: tear down, log kManualNavigation / kAdhered,
+  // and fire HaTS on the clean destination.
+  auto third_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      first_url, web_contents());
+  third_nav->Start();
+  SuspiciousSiteControllerDesktop* third_controller = MakeController(
+      third_nav->GetNavigationHandle()->GetNavigationId(), first_url);
+  ASSERT_NE(third_controller, nullptr);
+  third_nav->Commit();
+  ASSERT_TRUE(HasShown(third_controller));
+
+  EXPECT_CALL(
+      *mock_hats_service,
+      LaunchSurveyForWebContents(
+          kHatsSurveyTriggerSuspiciousSiteWarning, web_contents(), testing::_,
+          testing::_, testing::_, testing::_, testing::_, testing::_))
+      .Times(1);
+  auto redirect_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      redirect_flagged_url, web_contents());
+  redirect_nav->Start();
+  EXPECT_EQ(
+      MakeController(redirect_nav->GetNavigationHandle()->GetNavigationId(),
+                     redirect_flagged_url),
+      third_controller);
+  redirect_nav->Redirect(clean_dest_url);
+  redirect_nav->Commit();
+  EXPECT_FALSE(
+      SuspiciousSiteControllerDesktop::FromWebContents(web_contents()));
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteControllerDesktop::UserInteraction::kManualNavigation, 3);
+  histogram_tester.ExpectUniqueSample(
+      "SafeBrowsing.SuspiciousSiteWarning.WarningOutcome",
+      SuspiciousSiteControllerDesktop::WarningOutcome::kAdhered, 3);
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       KillSwitchDisablesPendingResourceStaging) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      kSuspiciousSiteWarningPersistOnNonHttpNavigation);
+
+  const GURL first_url("https://suspicious.example.com/p1");
+  const GURL second_url("https://suspicious.example.com/p2");
+
+  auto first_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      first_url, web_contents());
+  first_nav->Start();
+  SuspiciousSiteControllerDesktop* first_controller = MakeController(
+      first_nav->GetNavigationHandle()->GetNavigationId(), first_url);
+  ASSERT_NE(first_controller, nullptr);
+  first_nav->Commit();
+  ASSERT_TRUE(HasShown(first_controller));
+  base::WeakPtr<SuspiciousSiteControllerDesktop> first_weak =
+      first_controller->GetWeakPtr();
+
+  auto second_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      second_url, web_contents());
+  second_nav->Start();
+  SuspiciousSiteControllerDesktop* second_controller = MakeController(
+      second_nav->GetNavigationHandle()->GetNavigationId(), second_url);
+  ASSERT_NE(second_controller, nullptr);
+  EXPECT_FALSE(first_weak);
+  EXPECT_FALSE(HasShown(second_controller));
+  EXPECT_FALSE(second_controller->HasPendingResourceForTesting());
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest, PrerenderedFrameResourceIsIgnored) {
+  content::test::ScopedPrerenderFeatureList prerender_feature_list;
+  content::test::ScopedPrerenderWebContentsDelegate web_contents_delegate(
+      *web_contents());
+
+  const GURL initial_url("https://example.com/");
+  const GURL prerender_url("https://example.com/prerender");
+
+  NavigateAndCommit(initial_url);
+  content::RenderFrameHost* prerender_rfh =
+      content::WebContentsTester::For(web_contents())
+          ->AddPrerenderAndCommitNavigation(prerender_url);
+  ASSERT_NE(prerender_rfh, nullptr);
+
+  security_interstitials::UnsafeResource resource;
+  resource.url = prerender_url;
+  resource.threat_type = SBThreatType::SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE;
+  resource.threat_source = ThreatSource::URL_REAL_TIME_CHECK;
+  resource.is_async_check = true;
+  resource.navigation_id = 12345;
+  resource.rfh_locator =
+      security_interstitials::UnsafeResourceLocator::CreateForFrameTreeNodeId(
+          prerender_rfh->GetFrameTreeNodeId().value());
+
+  SuspiciousSiteControllerDesktop::ShowForWebContents(web_contents(), resource);
+  EXPECT_FALSE(
+      SuspiciousSiteControllerDesktop::FromWebContents(web_contents()));
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       DismissedWarningStaysAttachedWithoutReshowingOnBlob) {
+  const GURL suspicious_url("https://suspicious.example.com/path");
+  const GURL blob_url("blob:https://suspicious.example.com/1234-5678");
+
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      suspicious_url, web_contents());
+  navigation->Start();
+  SuspiciousSiteControllerDesktop* controller = MakeController(
+      navigation->GetNavigationHandle()->GetNavigationId(), suspicious_url);
+  ASSERT_NE(controller, nullptr);
+  navigation->Commit();
+  ASSERT_TRUE(HasShown(controller));
+
+  controller->OnBubbleDismissed();
+  ASSERT_TRUE(IsDismissed(controller));
+
+  bool reshown = false;
+  SuspiciousSiteControllerDesktop::SetBubbleShownCallbackForTesting(
+      base::BindOnce([](bool* reshown) { *reshown = true; }, &reshown));
+
+  content::NavigationSimulator::CreateRendererInitiated(
+      blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+
+  EXPECT_EQ(SuspiciousSiteControllerDesktop::FromWebContents(web_contents()),
+            controller);
+  EXPECT_FALSE(reshown);
+  EXPECT_EQ(chrome_security_state::GetMaliciousContentStatus(web_contents()),
+            security_state::MALICIOUS_CONTENT_STATUS_WARNABLE_SUSPICIOUS_SITE);
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       SuspendedPreShowBlobCommitTriggersMaybeShowBubble) {
+  const GURL suspicious_url("https://suspicious.example.com/path");
+  const GURL first_blob_url("blob:https://suspicious.example.com/1234-5678");
+  const GURL second_blob_url("blob:https://suspicious.example.com/5678-9012");
+
+  // 1. Hidden tab commits flagged page and then blob: before becoming visible.
+  web_contents()->WasHidden();
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      suspicious_url, web_contents());
+  navigation->Start();
+  SuspiciousSiteControllerDesktop* controller = MakeController(
+      navigation->GetNavigationHandle()->GetNavigationId(), suspicious_url);
+  ASSERT_NE(controller, nullptr);
+  navigation->Commit();
+  EXPECT_FALSE(HasShown(controller));
+  EXPECT_TRUE(IsSuspended(controller));
+
+  content::NavigationSimulator::CreateRendererInitiated(
+      first_blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+  EXPECT_EQ(SuspiciousSiteControllerDesktop::FromWebContents(web_contents()),
+            controller);
+  EXPECT_FALSE(HasShown(controller));
+  EXPECT_TRUE(IsSuspended(controller));
+
+  bool shown_on_visible = false;
+  SuspiciousSiteControllerDesktop::SetBubbleShownCallbackForTesting(
+      base::BindOnce([](bool* shown) { *shown = true; }, &shown_on_visible));
+  web_contents()->WasShown();
+  EXPECT_TRUE(shown_on_visible);
+  EXPECT_TRUE(HasShown(controller));
+  EXPECT_FALSE(IsSuspended(controller));
+
+  // 2. A suspended controller on a visible WebContents directly calls
+  // MaybeShowBubble() when a persisted blob: navigation commits.
+  controller->OnVisibilityChanged(content::Visibility::HIDDEN);
+  ASSERT_TRUE(IsSuspended(controller));
+
+  bool reshown_on_blob = false;
+  SuspiciousSiteControllerDesktop::SetBubbleShownCallbackForTesting(
+      base::BindOnce([](bool* shown) { *shown = true; }, &reshown_on_blob));
+  content::NavigationSimulator::CreateRendererInitiated(
+      second_blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+  EXPECT_TRUE(reshown_on_blob);
+  EXPECT_FALSE(IsSuspended(controller));
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       CrossHostBlobTearsDownActiveController) {
+  base::HistogramTester histogram_tester;
+  const GURL suspicious_url("https://suspicious.example.com/path");
+
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      suspicious_url, web_contents());
+  navigation->Start();
+  SuspiciousSiteControllerDesktop* controller = MakeController(
+      navigation->GetNavigationHandle()->GetNavigationId(), suspicious_url);
+  ASSERT_NE(controller, nullptr);
+  navigation->Commit();
+  ASSERT_TRUE(HasShown(controller));
+
+  content::NavigationSimulator::CreateRendererInitiated(
+      GURL("blob:https://other.example.com/1234-5678"),
+      web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+
+  EXPECT_FALSE(
+      SuspiciousSiteControllerDesktop::FromWebContents(web_contents()));
+  EXPECT_EQ(chrome_security_state::GetMaliciousContentStatus(web_contents()),
+            security_state::MALICIOUS_CONTENT_STATUS_NONE);
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteControllerDesktop::UserInteraction::kManualNavigation, 1);
+  histogram_tester.ExpectUniqueSample(
+      "SafeBrowsing.SuspiciousSiteWarning.WarningOutcome",
+      SuspiciousSiteControllerDesktop::WarningOutcome::kAdhered, 1);
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       NonHttpErrorDocumentTearsDownActiveController) {
+  base::HistogramTester histogram_tester;
+  const GURL suspicious_url("https://suspicious.example.com/path");
+
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      suspicious_url, web_contents());
+  navigation->Start();
+  SuspiciousSiteControllerDesktop* controller = MakeController(
+      navigation->GetNavigationHandle()->GetNavigationId(), suspicious_url);
+  ASSERT_NE(controller, nullptr);
+  navigation->Commit();
+  ASSERT_TRUE(HasShown(controller));
+
+  auto failed_blob = content::NavigationSimulator::CreateRendererInitiated(
+      GURL("blob:https://suspicious.example.com/1234-5678"),
+      web_contents()->GetPrimaryMainFrame());
+  failed_blob->Fail(net::ERR_FILE_NOT_FOUND);
+  failed_blob->CommitErrorPage();
+
+  EXPECT_FALSE(
+      SuspiciousSiteControllerDesktop::FromWebContents(web_contents()));
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteControllerDesktop::UserInteraction::kManualNavigation, 1);
+  histogram_tester.ExpectUniqueSample(
+      "SafeBrowsing.SuspiciousSiteWarning.WarningOutcome",
+      SuspiciousSiteControllerDesktop::WarningOutcome::kAdhered, 1);
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       BrowserInitiatedDataUrlTearsDownActiveController) {
+  base::HistogramTester histogram_tester;
+  const GURL suspicious_url("https://suspicious.example.com/path");
+
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      suspicious_url, web_contents());
+  navigation->Start();
+  SuspiciousSiteControllerDesktop* controller = MakeController(
+      navigation->GetNavigationHandle()->GetNavigationId(), suspicious_url);
+  ASSERT_NE(controller, nullptr);
+  navigation->Commit();
+  ASSERT_TRUE(HasShown(controller));
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("data:text/html,safe"));
+
+  EXPECT_FALSE(
+      SuspiciousSiteControllerDesktop::FromWebContents(web_contents()));
+  histogram_tester.ExpectBucketCount(
+      "SafeBrowsing.SuspiciousSiteWarning.UserInteraction",
+      SuspiciousSiteControllerDesktop::UserInteraction::kManualNavigation, 1);
+  histogram_tester.ExpectUniqueSample(
+      "SafeBrowsing.SuspiciousSiteWarning.WarningOutcome",
+      SuspiciousSiteControllerDesktop::WarningOutcome::kAdhered, 1);
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       NonEmptyReferrerPreservedAcrossBlobReshow) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kSuspiciousSiteWarningSurvey);
+
+  auto* mock_hats_service = static_cast<MockHatsService*>(
+      HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+          profile(), base::BindRepeating(&BuildMockHatsService)));
+
+  const GURL referrer_url("https://referrer.example.com/from");
+  const GURL suspicious_url("https://suspicious.example.com/path");
+  const GURL blob_url("blob:https://suspicious.example.com/1234-5678");
+
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      suspicious_url, web_contents());
+  navigation->SetReferrer(blink::mojom::Referrer::New(
+      referrer_url, network::mojom::ReferrerPolicy::kDefault));
+  navigation->Start();
+  SuspiciousSiteControllerDesktop* controller = MakeController(
+      navigation->GetNavigationHandle()->GetNavigationId(), suspicious_url);
+  ASSERT_NE(controller, nullptr);
+  navigation->Commit();
+  ASSERT_TRUE(HasShown(controller));
+
+  auto blob_nav = content::NavigationSimulator::CreateRendererInitiated(
+      blob_url, web_contents()->GetPrimaryMainFrame());
+  blob_nav->SetReferrer(blink::mojom::Referrer::New(
+      suspicious_url, network::mojom::ReferrerPolicy::kDefault));
+  blob_nav->Commit();
+
+  web_contents()->WasHidden();
+  web_contents()->WasShown();
+
+  EXPECT_CALL(
+      *mock_hats_service,
+      LaunchSurveyForWebContents(
+          kHatsSurveyTriggerSuspiciousSiteWarning, web_contents(), testing::_,
+          testing::Contains(
+              testing::Pair("Referrer origin", "https://referrer.example.com")),
+          testing::_, testing::_, testing::_, testing::_))
+      .Times(1);
+
+  controller->OnBubbleDismissed();
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       FastBlobNavigationDoesNotAdoptUnrelatedPriorReferrer) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kSuspiciousSiteWarningSurvey);
+  AsyncCheckTracker::CreateForWebContents(web_contents(), test_ui_manager());
+
+  auto* mock_hats_service = static_cast<MockHatsService*>(
+      HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+          profile(), base::BindRepeating(&BuildMockHatsService)));
+
+  const GURL unrelated_referrer("https://unrelated.example.com/from");
+  const GURL prior_same_host("https://suspicious.example.com/earlier");
+  const GURL suspicious_url("https://suspicious.example.com/path");
+  const GURL blob_url("blob:https://suspicious.example.com/1234-5678");
+
+  auto prior_nav = content::NavigationSimulator::CreateBrowserInitiated(
+      prior_same_host, web_contents());
+  prior_nav->SetReferrer(blink::mojom::Referrer::New(
+      unrelated_referrer, network::mojom::ReferrerPolicy::kDefault));
+  prior_nav->Commit();
+
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      suspicious_url, web_contents());
+  navigation->Start();
+  const int64_t flagged_nav_id =
+      navigation->GetNavigationHandle()->GetNavigationId();
+  navigation->Commit();
+
+  // Commit a blob: navigation before ShowForWebContents() runs.
+  auto blob_nav = content::NavigationSimulator::CreateRendererInitiated(
+      blob_url, web_contents()->GetPrimaryMainFrame());
+  blob_nav->SetReferrer(blink::mojom::Referrer::New(
+      suspicious_url, network::mojom::ReferrerPolicy::kDefault));
+  blob_nav->Commit();
+
+  SuspiciousSiteControllerDesktop* controller =
+      MakeController(flagged_nav_id, suspicious_url);
+  ASSERT_NE(controller, nullptr);
+  ASSERT_TRUE(HasShown(controller));
+
+  // Neither the blob: entry's referrer nor an unrelated earlier same-host
+  // history entry's referrer should be reported.
+  EXPECT_CALL(
+      *mock_hats_service,
+      LaunchSurveyForWebContents(
+          kHatsSurveyTriggerSuspiciousSiteWarning, web_contents(), testing::_,
+          testing::Contains(testing::Pair("Referrer origin", "")), testing::_,
+          testing::_, testing::_, testing::_))
+      .Times(1);
+
+  controller->OnBubbleDismissed();
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       FirstShowOnPersistedBlobPopulatesCsbrrPageAndReferrerUrls) {
+  SetSafeBrowsingState(profile()->GetPrefs(),
+                       SafeBrowsingState::ENHANCED_PROTECTION);
+  const GURL referrer_url("https://referrer.example.com/from");
+  const GURL suspicious_url("https://suspicious.example.com/path");
+  const GURL blob_url("blob:https://suspicious.example.com/1234-5678");
+
+  web_contents()->WasHidden();
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      suspicious_url, web_contents());
+  navigation->SetReferrer(blink::mojom::Referrer::New(
+      referrer_url, network::mojom::ReferrerPolicy::kDefault));
+  navigation->Start();
+  SuspiciousSiteControllerDesktop* controller = MakeController(
+      navigation->GetNavigationHandle()->GetNavigationId(), suspicious_url);
+  ASSERT_NE(controller, nullptr);
+  navigation->Commit();
+  ASSERT_FALSE(HasShown(controller));
+
+  auto blob_nav = content::NavigationSimulator::CreateRendererInitiated(
+      blob_url, web_contents()->GetPrimaryMainFrame());
+  blob_nav->SetReferrer(blink::mojom::Referrer::New(
+      suspicious_url, network::mojom::ReferrerPolicy::kDefault));
+  blob_nav->Commit();
+  ASSERT_FALSE(HasShown(controller));
+
+  web_contents()->WasShown();
+  ASSERT_TRUE(HasShown(controller));
+
+  std::list<std::string>* details = test_ui_manager()->GetThreatDetails();
+  ASSERT_EQ(details->size(), 1u);
+  ClientSafeBrowsingReportRequest report;
+  ASSERT_TRUE(report.ParseFromString(details->front()));
+  EXPECT_EQ(report.url(), suspicious_url.spec());
+  EXPECT_EQ(report.page_url(), suspicious_url.spec());
+  EXPECT_EQ(report.referrer_url(), "https://referrer.example.com/");
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       ViewSourceFilesystemDoesNotPersistWarning) {
+  const GURL suspicious_url("https://suspicious.example.com/path");
+  const GURL view_source_fs_url(
+      "view-source:filesystem:https://suspicious.example.com/temporary/a.html");
+
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      suspicious_url, web_contents());
+  navigation->Start();
+  SuspiciousSiteControllerDesktop* controller = MakeController(
+      navigation->GetNavigationHandle()->GetNavigationId(), suspicious_url);
+  ASSERT_NE(controller, nullptr);
+  navigation->Commit();
+  ASSERT_TRUE(HasShown(controller));
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), view_source_fs_url);
+  ASSERT_TRUE(web_contents()
+                  ->GetController()
+                  .GetLastCommittedEntry()
+                  ->IsViewSourceMode());
+  EXPECT_FALSE(
+      SuspiciousSiteControllerDesktop::FromWebContents(web_contents()));
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       BackToSafetyHandlesOpaqueAndCrossHostBlobsRedirectsAndNtpFallback) {
+  const GURL other_blob_url("blob:https://other.example.com/keep");
+  const GURL safe_url("https://safe.example.com/");
+  const GURL original_hop_url("https://origin-hop.example.com/start");
+  const GURL redirect_hop_url("https://mid-hop.example.com/mid");
+  const GURL suspicious_url("https://suspicious.example.com/path");
+  const GURL opaque_blob_url("blob:null/opaque-1");
+  const GURL same_host_blob_url("blob:https://suspicious.example.com/second");
+
+  // 1. Preceding cross-host non-opaque blob: entry must not be skipped, while
+  // opaque blob:null and flagged entries are skipped.
+  NavigateAndCommit(other_blob_url);
+  auto nav1 = content::NavigationSimulator::CreateBrowserInitiated(
+      suspicious_url, web_contents());
+  nav1->Start();
+  SuspiciousSiteControllerDesktop* controller = MakeController(
+      nav1->GetNavigationHandle()->GetNavigationId(), suspicious_url);
+  ASSERT_NE(controller, nullptr);
+  nav1->Commit();
+  content::NavigationSimulator::CreateRendererInitiated(
+      opaque_blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+  content::NavigationSimulator::CreateRendererInitiated(
+      same_host_blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+  ASSERT_EQ(SuspiciousSiteControllerDesktop::FromWebContents(web_contents()),
+            controller);
+
+  controller->OnBackToSafetyClicked();
+  ASSERT_NE(web_contents()->GetController().GetPendingEntry(), nullptr);
+  EXPECT_EQ(web_contents()->GetController().GetPendingEntry()->GetURL(),
+            other_blob_url);
+
+  // 2. resource->original_url and resource->redirect_urls are skipped.
+  NavigateAndCommit(safe_url);
+  NavigateAndCommit(original_hop_url);
+  NavigateAndCommit(redirect_hop_url);
+  auto nav2 = content::NavigationSimulator::CreateBrowserInitiated(
+      suspicious_url, web_contents());
+  nav2->Start();
+  security_interstitials::UnsafeResource resource;
+  resource.original_url = original_hop_url;
+  resource.redirect_urls = {redirect_hop_url};
+  resource.url = suspicious_url;
+  resource.threat_type = SBThreatType::SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE;
+  resource.threat_source = ThreatSource::URL_REAL_TIME_CHECK;
+  resource.is_async_check = true;
+  resource.navigation_id = nav2->GetNavigationHandle()->GetNavigationId();
+  resource.rfh_locator =
+      security_interstitials::UnsafeResourceLocator::CreateForFrameTreeNodeId(
+          web_contents()->GetPrimaryMainFrame()->GetFrameTreeNodeId().value());
+  SuspiciousSiteControllerDesktop::ShowForWebContents(web_contents(), resource);
+  controller = SuspiciousSiteControllerDesktop::FromWebContents(web_contents());
+  ASSERT_NE(controller, nullptr);
+  nav2->Commit();
+  content::NavigationSimulator::CreateRendererInitiated(
+      same_host_blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+
+  controller->OnBackToSafetyClicked();
+  ASSERT_NE(web_contents()->GetController().GetPendingEntry(), nullptr);
+  EXPECT_EQ(web_contents()->GetController().GetPendingEntry()->GetURL(),
+            safe_url);
+
+  // 3. Exhausting all entries falls back to the New Tab Page.
+  SetContents(CreateTestWebContents());
+  auto nav3 = content::NavigationSimulator::CreateBrowserInitiated(
+      suspicious_url, web_contents());
+  nav3->Start();
+  controller = MakeController(nav3->GetNavigationHandle()->GetNavigationId(),
+                              suspicious_url);
+  ASSERT_NE(controller, nullptr);
+  nav3->Commit();
+  content::NavigationSimulator::CreateRendererInitiated(
+      same_host_blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+
+  controller->OnBackToSafetyClicked();
+  ASSERT_NE(web_contents()->GetController().GetPendingEntry(), nullptr);
+  EXPECT_EQ(web_contents()->GetVisibleURL(), GURL(chrome::kChromeUINewTabURL));
+}
+
+TEST_F(SuspiciousSiteControllerDesktopTest,
+       UiFallbackHelpersRespectKillSwitchAndHostlessOrigins) {
+  const GURL cross_site_blob_url("blob:https://other-site.test/keep");
+  const GURL same_site_blob_url("blob:https://other.example.com/skip");
+  const GURL suspicious_url("https://suspicious.example.com/path");
+  const GURL blob_url("blob:https://suspicious.example.com/1234-5678");
+  const GURL opaque_blob_url("blob:null/opaque-1");
+  const GURL data_url("data:text/html,spoof");
+
+  NavigateAndCommit(cross_site_blob_url);
+  NavigateAndCommit(same_site_blob_url);
+  NavigateAndCommit(suspicious_url);
+  content::NavigationSimulator::CreateRendererInitiated(
+      opaque_blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+  content::NavigationSimulator::CreateRendererInitiated(
+      data_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+  content::NavigationSimulator::CreateRendererInitiated(
+      GURL("about:blank"), web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+  content::NavigationSimulator::CreateRendererInitiated(
+      blob_url, web_contents()->GetPrimaryMainFrame())
+      ->Commit();
+
+  EXPECT_EQ(GetEffectiveSuspiciousSiteUrl(web_contents()),
+            GURL("https://suspicious.example.com/"));
+
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(
+        kSuspiciousSiteWarningPersistOnNonHttpNavigation);
+    EXPECT_EQ(GetEffectiveSuspiciousSiteUrl(web_contents()), blob_url);
+  }
+
+  NavigateBackFromSuspiciousSiteFallback(web_contents());
+  ASSERT_NE(web_contents()->GetController().GetPendingEntry(), nullptr);
+  EXPECT_EQ(web_contents()->GetController().GetPendingEntry()->GetURL(),
+            cross_site_blob_url);
 }
 
 }  // namespace safe_browsing

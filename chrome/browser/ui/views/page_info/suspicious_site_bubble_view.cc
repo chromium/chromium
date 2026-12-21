@@ -13,6 +13,7 @@
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/safe_browsing/suspicious_site_warnings/suspicious_site_controller_desktop.h"
+#include "chrome/browser/safe_browsing/suspicious_site_warnings/suspicious_site_ui.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/desktop_browser_window_capabilities.h"
@@ -27,10 +28,7 @@
 #include "components/strings/grit/components_strings.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/vector_icons/vector_icons.h"
-#include "content/public/browser/navigation_controller.h"
-#include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/web_contents.h"
-#include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/models/image_model.h"
@@ -97,6 +95,13 @@ SuspiciousSiteBubbleView::SuspiciousSiteBubbleView(
                              parent_window,
                              PageInfoBubbleViewBase::BUBBLE_SUSPICIOUS_SITE,
                              web_contents) {
+  if (web_contents) {
+    if (auto* controller =
+            safe_browsing::SuspiciousSiteControllerDesktop::FromWebContents(
+                web_contents)) {
+      controller_ = controller->GetWeakPtr();
+    }
+  }
   // Keep the bubble open until the user interacts or navigates away.
   set_close_on_deactivate(false);
   SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
@@ -205,9 +210,17 @@ void SuspiciousSiteBubbleView::OnVisibilityChanged(
   }
 }
 
+void SuspiciousSiteBubbleView::PrimaryPageChanged(content::Page& page) {
+  if (controller_ && controller_->ShouldPersistWarningForPage(page)) {
+    return;
+  }
+  UnblockWebContents();
+  PageInfoBubbleViewBase::PrimaryPageChanged(page);
+}
+
 void SuspiciousSiteBubbleView::OnWidgetDestroying(views::Widget* widget) {
   UnblockWebContents();
-  if (!is_closing_for_tab_switch_ && web_contents()) {
+  if (!is_closing_for_tab_switch_ && controller_) {
     switch (widget->closed_reason()) {
       case views::Widget::ClosedReason::kUnspecified:
       case views::Widget::ClosedReason::kLostFocus:
@@ -216,11 +229,7 @@ void SuspiciousSiteBubbleView::OnWidgetDestroying(views::Widget* widget) {
       case views::Widget::ClosedReason::kEscKeyPressed:
       case views::Widget::ClosedReason::kCloseButtonClicked:
       case views::Widget::ClosedReason::kCancelButtonClicked:
-        if (auto* controller =
-                safe_browsing::SuspiciousSiteControllerDesktop::FromWebContents(
-                    web_contents())) {
-          controller->OnBubbleDismissed();
-        }
+        controller_->OnBubbleDismissed();
         break;
     }
   }
@@ -229,47 +238,17 @@ void SuspiciousSiteBubbleView::OnWidgetDestroying(views::Widget* widget) {
 
 SuspiciousSiteBubbleView::~SuspiciousSiteBubbleView() {
   UnblockWebContents();
-  if (!is_closing_for_tab_switch_ && web_contents()) {
-    if (auto* controller =
-            safe_browsing::SuspiciousSiteControllerDesktop::FromWebContents(
-                web_contents())) {
-      controller->OnBubbleDestroyed();
-    }
+  if (!is_closing_for_tab_switch_ && controller_) {
+    controller_->OnBubbleDestroyed();
   }
 }
 
 void SuspiciousSiteBubbleView::OnBackToSafetyClicked() {
   UnblockWebContents();
-  if (web_contents()) {
-    if (auto* controller =
-            safe_browsing::SuspiciousSiteControllerDesktop::FromWebContents(
-                web_contents())) {
-      controller->OnBackToSafetyClicked();
-      if (GetWidget()) {
-        GetWidget()->Close();
-      }
-      return;
-    }
-    auto& controller = web_contents()->GetController();
-    const GURL& current_url = web_contents()->GetLastCommittedURL();
-
-    // Navigate to the most recent entry belonging to a different domain/host.
-    for (int i = controller.GetLastCommittedEntryIndex() - 1; i >= 0; --i) {
-      content::NavigationEntry* entry = controller.GetEntryAtIndex(i);
-      if (entry && !entry->GetURL().is_empty() &&
-          !net::registry_controlled_domains::SameDomainOrHost(
-              current_url, entry->GetURL(),
-              net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES)) {
-        controller.GoToIndex(i);
-        if (GetWidget()) {
-          GetWidget()->Close();
-        }
-        return;
-      }
-    }
-
-    controller.LoadURLWithParams(content::NavigationController::LoadURLParams(
-        GURL(chrome::kChromeUINewTabURL)));
+  if (controller_) {
+    controller_->OnBackToSafetyClicked();
+  } else if (web_contents()) {
+    safe_browsing::NavigateBackFromSuspiciousSiteFallback(web_contents());
   }
   if (GetWidget()) {
     GetWidget()->Close();
@@ -278,17 +257,16 @@ void SuspiciousSiteBubbleView::OnBackToSafetyClicked() {
 
 void SuspiciousSiteBubbleView::OnMarkAsSafeClicked() {
   UnblockWebContents();
-  if (web_contents()) {
-    if (auto* controller =
-            safe_browsing::SuspiciousSiteControllerDesktop::FromWebContents(
-                web_contents())) {
-      controller->OnMarkAsSafeClicked();
-      if (GetWidget()) {
-        GetWidget()->Close();
-      }
-      return;
+  if (controller_) {
+    controller_->OnMarkAsSafeClicked();
+    if (GetWidget()) {
+      GetWidget()->Close();
     }
-    const GURL& current_url = web_contents()->GetLastCommittedURL();
+    return;
+  }
+  if (web_contents()) {
+    const GURL current_url =
+        safe_browsing::GetEffectiveSuspiciousSiteUrl(web_contents());
     if (current_url.is_valid() && !current_url.host().empty()) {
       if (auto* profile = Profile::FromBrowserContext(
               web_contents()->GetBrowserContext())) {
@@ -306,13 +284,11 @@ void SuspiciousSiteBubbleView::OnMarkAsSafeClicked() {
 }
 
 void SuspiciousSiteBubbleView::OpenHelpCenter() {
+  if (controller_) {
+    controller_->OnLearnMoreClicked();
+    return;
+  }
   if (web_contents()) {
-    if (auto* controller =
-            safe_browsing::SuspiciousSiteControllerDesktop::FromWebContents(
-                web_contents())) {
-      controller->OnLearnMoreClicked();
-      return;
-    }
     web_contents()->OpenURL(
         content::OpenURLParams::CreateBrowserInitiated(
             GURL(chrome::kSafeBrowsingHelpCenterURL),

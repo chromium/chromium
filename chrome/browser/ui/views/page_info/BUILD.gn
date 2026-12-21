@@ -174,7 +174,13 @@ source_set("unit_tests") {
 
   if (safe_browsing_mode != 0) {
     sources += [ "suspicious_site_bubble_view_unittest.cc" ]
-    deps += [ "//components/safe_browsing/core/browser:suspicious_site_warning_allowlist" ]
+    deps += [
+      "//chrome/browser/safe_browsing:test_support",
+      "//chrome/browser/safe_browsing/suspicious_site_warnings",
+      "//components/safe_browsing/core/browser:suspicious_site_warning_allowlist",
+      "//components/safe_browsing/core/browser/db:sb_protocol_manager_util",
+      "//components/security_interstitials/core:unsafe_resource",
+    ]
   }
 
   if (is_chromeos) {

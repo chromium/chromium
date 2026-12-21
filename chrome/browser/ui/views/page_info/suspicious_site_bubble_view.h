@@ -9,6 +9,7 @@
 #include <optional>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/views/page_info/page_info_bubble_view_base.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/metadata/metadata_header_macros.h"
@@ -18,6 +19,10 @@ class BrowserWindowInterface;
 namespace gfx {
 class Rect;
 }  // namespace gfx
+
+namespace safe_browsing {
+class SuspiciousSiteControllerDesktop;
+}  // namespace safe_browsing
 
 namespace tabs {
 class ScopedTabModalUI;
@@ -50,6 +55,7 @@ class SuspiciousSiteBubbleView : public PageInfoBubbleViewBase {
 
   // content::WebContentsObserver:
   void OnVisibilityChanged(content::Visibility visibility) override;
+  void PrimaryPageChanged(content::Page& page) override;
 
   views::MdTextButton* back_to_safety_button_for_testing() {
     return back_to_safety_button_;
@@ -78,6 +84,7 @@ class SuspiciousSiteBubbleView : public PageInfoBubbleViewBase {
 
   bool is_web_contents_blocked_ = false;
   bool is_closing_for_tab_switch_ = false;
+  base::WeakPtr<safe_browsing::SuspiciousSiteControllerDesktop> controller_;
   std::unique_ptr<tabs::ScopedTabModalUI> scoped_tab_modal_ui_;
   std::optional<content::WebContents::ScopedIgnoreInputEvents>
       scoped_ignore_input_events_;

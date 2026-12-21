@@ -76,6 +76,7 @@ class PageInfoBubbleViewBase : public views::BubbleDialogDelegateView,
   void OnWidgetDestroying(views::Widget* widget) override;
 
   // WebContentsObserver:
+  void PrimaryPageChanged(content::Page& page) override;
   void WebContentsDestroyed() final;
 
   // Called from WebContentsDestroyed() before the bubble is synchronously
@@ -89,7 +90,6 @@ class PageInfoBubbleViewBase : public views::BubbleDialogDelegateView,
   void PrimaryMainFrameRenderProcessGone(
       base::TerminationStatus status) override;
   void OnVisibilityChanged(content::Visibility visibility) override;
-  void PrimaryPageChanged(content::Page& page) override;
 
   const BubbleType type_ = BUBBLE_NONE;
 };
