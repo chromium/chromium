@@ -61,7 +61,11 @@ per-dimension summaries):
   duplication, layering boundaries, placement in the right file or sibling
   group, narrow public API surface, and focused change scope.
 - **Testing:** Test coverage and meaningful assertions for new behavior, failure
-  modes, and edge cases, without flaky timing or sleeps.
+  modes, and edge cases, without flaky timing or sleeps. Unnecessary or repeated
+  setup, redundant cases, missed fixture or helper reuse, and brittle assertions
+  on internal details. Mismatched test boundaries: heavy integration tests when
+  a unit test suffices, or over-mocked unit tests that bypass real collaborators
+  or cross-layer behavior.
 - **Performance & hygiene:** Unnecessary copies or allocations on hot paths, and
   includes, imports, or build dependencies orphaned by the change.
 - **Docs & comments:** Stale comments or docs describing changed code (including
