@@ -561,8 +561,9 @@ void AddButtonTitleToList(std::u16string title,
   if (title.empty()) {
     return;
   }
-  list->emplace_back(std::move(title).substr(0, kMaxLengthForSingleButtonTitle),
-                     button_type);
+  list->emplace_back(
+      SafeUtf16Substring(std::move(title), kMaxLengthForSingleButtonTitle),
+      button_type);
 }
 
 // Returns true iff |attribute| contains one of |kButtonFeatures|.
@@ -1091,7 +1092,7 @@ void InferLabelForElements(const WebDocument& document,
         field.set_label_source(label->source);
       }
     }
-    field.set_label(std::move(field.label()).substr(0, kMaxStringLength));
+    field.set_label(SafeUtf16Substring(field.label(), kMaxStringLength));
   }
 }
 
@@ -1112,9 +1113,13 @@ void RemoveDuplicatesAndLimitTotalLength(ButtonTitleList* result) {
     if (total_length > kMaxLengthForAllButtonTitles) {
       int new_length =
           title.first.length() - (total_length - kMaxLengthForAllButtonTitles);
-      title.first = std::move(title.first).substr(0, new_length);
+      title.first = SafeUtf16Substring(std::move(title.first), new_length);
     }
-    unique_titles.push_back(std::move(title));
+    // `SafeUtf16Substring()` returns an empty string if the remaining budget is
+    // 1 code unit and `title.first` starts with a surrogate pair.
+    if (!title.first.empty()) {
+      unique_titles.push_back(std::move(title));
+    }
 
     if (total_length >= kMaxLengthForAllButtonTitles) {
       break;
@@ -1218,12 +1223,28 @@ WebOptionElement FindOptionToSelect(const WebSelectElement& select,
   WebString value_to_select(data.value);
   WebString text_to_select = WebString::FromUtf16(data.selected_option_text);
 
+  // `FillData` comes from the browser and contains strings truncated with
+  // `SafeUtf16Substring`. If an original option's (`candidate`) length is less
+  // than or equal to `kMaxStringLength`, it can be safely compared with a
+  // string from `data` (`target_web`) without needing truncation or an
+  // additional allocation.
+  auto equals_truncated = [](const WebString& candidate,
+                             const WebString& target_web,
+                             std::u16string_view target_utf16) {
+    return candidate.length() <= kMaxStringLength
+               ? candidate == target_web
+               : SafeUtf16Substring(candidate.Utf16(), kMaxStringLength) ==
+                     target_utf16;
+  };
+
   WebOptionElement option_to_select;
   for (const WebOptionElement& option : select_options) {
-    if (option.Value().Substring(0, kMaxStringLength) != value_to_select) {
+    if (!equals_truncated(option.Value(), value_to_select, data.value)) {
       continue;
     }
-    if (option.GetText().Substring(0, kMaxStringLength) == text_to_select) {
+    if (data.selected_option_text &&
+        equals_truncated(option.GetText(), text_to_select,
+                         *data.selected_option_text)) {
       option_to_select = option;
       break;
     }
@@ -1338,9 +1359,13 @@ void FillFormField(const FormFieldData::FillData& data,
                                             : WebAutofillState::kNotFilled;
 
   if (IsTextInput(form_control)) {
+    const int max_length = form_control.MaxLength();
     field_data_manager.UpdateFieldDataMap(
         GetFieldRendererId(form_control),
-        data.value.substr(0, form_control.MaxLength()),
+        max_length >= 0
+            ? SafeUtf16Substring(data.value,
+                                 base::checked_cast<size_t>(max_length))
+            : data.value,
         FieldPropertiesFlags::kAutofilledOnUserTrigger);
   }
 
@@ -1831,10 +1856,12 @@ std::vector<SelectOption> GetSelectOptions(
       select_option_elements, [&](const WebOptionElement& option) {
         WebString text = option.GetText();
         return SelectOption{
-            .value = option.Value().Utf16().substr(0, kMaxStringLength),
-            .text = text.IsEmpty() ? GetAriaLabel(option.GetDocument(), option)
-                                         .substr(0, kMaxStringLength)
-                                   : text.Utf16().substr(0, kMaxStringLength)};
+            .value =
+                SafeUtf16Substring(option.Value().Utf16(), kMaxStringLength),
+            .text = SafeUtf16Substring(
+                text.IsEmpty() ? GetAriaLabel(option.GetDocument(), option)
+                               : text.Utf16(),
+                kMaxStringLength)};
       });
 }
 
@@ -1853,7 +1880,7 @@ std::vector<SelectOption> GetSelectOptions(
 // datalist values are user-visible.
 std::vector<SelectOption> GetDataListOptions(const WebInputElement& element) {
   auto to_string = [](WebString s) {
-    return s.Utf16().substr(0, kMaxStringLength);
+    return SafeUtf16Substring(s.Utf16(), kMaxStringLength);
   };
   std::vector<WebOptionElement> option_elements =
       element.FilteredDataListOptions();
@@ -2037,9 +2064,10 @@ void WebFormControlElementToFormField(
   }
 
   field->set_bounds(GetBoundsInWindow(element));
-  field->set_value(element.Value().Utf16().substr(0, kMaxStringLength));
-  field->set_selected_text(
-      element.SelectedText().Utf16().substr(0, kMaxSelectedTextLength));
+  field->set_value(
+      SafeUtf16Substring(element.Value().Utf16(), kMaxStringLength));
+  field->set_selected_text(SafeUtf16Substring(element.SelectedText().Utf16(),
+                                              kMaxSelectedTextLength));
   field->set_allows_writing_suggestions(element.WritingSuggestions());
 
   if (field_data_manager) {
@@ -2713,11 +2741,16 @@ std::optional<FormData> FindFormForContentEditable(
   // inserts whitespace at the right places and it ignores "display:none"
   // subtrees), but is significantly more expensive because it triggers a
   // layout.
-  field.set_value(
-      content_editable.TextContentAbridged(kMaxStringLength).Utf16());
+  // `TextContentAbridged()` slices raw UTF-16 without checking surrogate
+  // boundaries. Abridging to `kMaxStringLength + 1` keeps any surrogate pair
+  // straddling `kMaxStringLength` intact so `SafeUtf16Substring()` can trim
+  // cleanly on a code point boundary.
+  field.set_value(SafeUtf16Substring(
+      content_editable.TextContentAbridged(kMaxStringLength + 1).Utf16(),
+      kMaxStringLength));
   DCHECK_LE(field.value().length(), kMaxStringLength);
-  field.set_selected_text(content_editable.SelectedText().Utf16().substr(
-      0, kMaxSelectedTextLength));
+  field.set_selected_text(SafeUtf16Substring(
+      content_editable.SelectedText().Utf16(), kMaxSelectedTextLength));
   field.set_allows_writing_suggestions(content_editable.WritingSuggestions());
 
   FormData form;
@@ -3169,7 +3202,8 @@ void MaybeUpdateUserInput(FormFieldData& field,
     if (field.form_control_type() == FormControlType::kInputPassword ||
         !IsScriptModifiedValueAcceptable(field.value(), user_input,
                                          field_data_manager)) {
-      field.set_user_input(std::move(user_input).substr(0, kMaxStringLength));
+      field.set_user_input(
+          SafeUtf16Substring(std::move(user_input), kMaxStringLength));
     }
   }
 }

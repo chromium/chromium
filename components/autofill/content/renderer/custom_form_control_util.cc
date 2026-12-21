@@ -13,6 +13,7 @@
 #include "components/autofill/content/renderer/form_autofill_util.h"
 #include "components/autofill/core/common/autocomplete_parsing_util.h"
 #include "components/autofill/core/common/autofill_constants.h"
+#include "components/autofill/core/common/autofill_util.h"
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/html_field_types.h"
 #include "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
@@ -67,13 +68,14 @@ FormFieldData CustomFormControlToFormField(const CustomFormControl& control) {
   field.set_form_control_type(FormControlType::kSyntheticSelectOne);
 
   if (control.current_option) {
-    field.set_value(control.current_option->value.substr(0, kMaxStringLength));
+    field.set_value(
+        SafeUtf16Substring(control.current_option->value, kMaxStringLength));
     field.set_selected_option_text(
-        control.current_option->text.substr(0, kMaxStringLength));
+        SafeUtf16Substring(control.current_option->text, kMaxStringLength));
   }
   // TODO(crbug.com/581337039): Consider running label inference as a fallback.
   if (control.label) {
-    field.set_label(control.label->substr(0, kMaxStringLength));
+    field.set_label(SafeUtf16Substring(*control.label, kMaxStringLength));
     field.set_label_source(
         FormFieldData::LabelSource::kCustomFormControlScript);
   }

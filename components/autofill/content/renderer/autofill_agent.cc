@@ -241,15 +241,12 @@ bool ShowPredictions(const WebDocument& document,
     });
 
     if (features::debug::kAutofillShowTypePredictionsVerboseParam.Get()) {
-      std::u16string truncated_aria_label =
-          field_data.aria_label().substr(0, kMaxLabelSize);
-      base::ReplaceChars(truncated_aria_label, u"\n", u"|",
-                         &truncated_aria_label);
+      std::u16string aria_label;
+      base::ReplaceChars(field_data.aria_label(), u"\n", u"|", &aria_label);
 
-      std::u16string truncated_aria_description =
-          field_data.aria_description().substr(0, kMaxLabelSize);
-      base::ReplaceChars(truncated_aria_description, u"\n", u"|",
-                         &truncated_aria_description);
+      std::u16string aria_description;
+      base::ReplaceChars(field_data.aria_description(), u"\n", u"|",
+                         &aria_description);
 
       std::string option_labels;
       std::string option_values;
@@ -266,9 +263,9 @@ bool ShowPredictions(const WebDocument& document,
       autofill_info = base::StrCat({
           autofill_info,
           "\naria label: ",
-          base::UTF16ToUTF8(truncated_aria_label),
+          base::UTF16ToUTF8(aria_label),
           "\naria description: ",
-          base::UTF16ToUTF8(truncated_aria_description),
+          base::UTF16ToUTF8(aria_description),
           "\nplaceholder: ",
           base::UTF16ToUTF8(field_data.placeholder()),
           "\noption labels: ",

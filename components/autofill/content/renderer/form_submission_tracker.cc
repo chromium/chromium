@@ -19,6 +19,7 @@
 #include "components/autofill/content/renderer/password_autofill_agent.h"
 #include "components/autofill/content/renderer/timing.h"
 #include "components/autofill/core/common/autofill_features.h"
+#include "components/autofill/core/common/autofill_util.h"
 #include "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
 #include "components/autofill/core/common/unique_ids.h"
 #include "content/public/renderer/render_frame.h"
@@ -243,7 +244,8 @@ void FormSubmissionTracker::OnJavaScriptChangedValue(
             std::ranges::find(fields, form_util::GetFieldRendererId(element),
                               &FormFieldData::renderer_id);
         it != fields.end()) {
-      it->set_value(element.Value().Utf16().substr(0, kMaxStringLength));
+      it->set_value(
+          SafeUtf16Substring(element.Value().Utf16(), kMaxStringLength));
       it->set_is_autofilled_according_to_renderer(element.IsAutofilled());
       form_util::MaybeUpdateUserInput(*it,
                                       form_util::GetFieldRendererId(element),

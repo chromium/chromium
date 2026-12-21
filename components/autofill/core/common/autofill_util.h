@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_AUTOFILL_CORE_COMMON_AUTOFILL_UTIL_H_
 #define COMPONENTS_AUTOFILL_CORE_COMMON_AUTOFILL_UTIL_H_
 
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -98,6 +99,16 @@ bool IsFormDataPerfectlyFilled(const FormData& form);
 // "Augmented" refers to the fact that we also allow select options containing
 // not only a country code but also further text like "Germany (+49)".
 bool LikelyAugmentedPhoneCountryCode(const FormFieldData& field);
+
+// Truncates `str` to at most `max_length` UTF-16 code units, using
+// `base::i18n::TruncateUTF16ToCodeUnitSize()` when
+// `features::kBetterValidationForStringsFromRenderer` is enabled, or raw
+// `substr()` otherwise.
+// TODO(crbug.com/591672281): Remove once
+// `features::kBetterValidationForStringsFromRenderer` is launched and call
+// `base::i18n::TruncateUTF16ToCodeUnitSize()` directly.
+std::u16string SafeUtf16Substring(std::u16string_view str, size_t max_length);
+std::u16string SafeUtf16Substring(std::u16string&& str, size_t max_length);
 
 }  // namespace autofill
 

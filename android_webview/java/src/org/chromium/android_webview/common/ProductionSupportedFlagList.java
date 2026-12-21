@@ -507,6 +507,10 @@ public final class ProductionSupportedFlagList {
                 "Register, unregister Battery Status Manager broadcast receiver on a background"
                         + " thread."),
         Flag.baseFeature(
+                AutofillFeatures.BETTER_VALIDATION_FOR_STRINGS_FROM_RENDERER,
+                "When enabled, stricter validation is applied to strings received from the"
+                        + " renderer."),
+        Flag.baseFeature(
                 BlinkFeatures.BF_CACHE_OPEN_BROADCAST_CHANNEL,
                 "Start putting pages with broadcast channel into bfcache."),
         Flag.baseFeature(

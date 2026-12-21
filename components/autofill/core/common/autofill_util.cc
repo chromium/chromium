@@ -5,6 +5,7 @@
 #include "components/autofill/core/common/autofill_util.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -14,6 +15,7 @@
 #include "base/feature_list.h"
 #include "base/i18n/rtl.h"
 #include "base/i18n/string_search.h"
+#include "base/i18n/unicode_string_util.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -31,6 +33,18 @@ namespace autofill {
 using mojom::FocusedFieldType;
 using mojom::SubmissionIndicatorEvent;
 using mojom::SubmissionSource;
+
+namespace {
+
+std::u16string_view TruncateUtf16View(std::u16string_view str,
+                                      size_t max_length) {
+  return base::FeatureList::IsEnabled(
+             features::kBetterValidationForStringsFromRenderer)
+             ? base::i18n::TruncateUTF16ToCodeUnitSize(str, max_length)
+             : str.substr(0, max_length);
+}
+
+}  // namespace
 
 bool IsShowAutofillSignaturesEnabled() {
   return base::CommandLine::ForCurrentProcess()->HasSwitch(
@@ -234,6 +248,15 @@ bool LikelyAugmentedPhoneCountryCode(const FormFieldData& field) {
   // (2) High range.
   // At least `kMinPercentage`% of the field's options should match.
   return matching_options * 100 >= field.options().size() * kMinPercentage;
+}
+
+std::u16string SafeUtf16Substring(std::u16string_view str, size_t max_length) {
+  return std::u16string(TruncateUtf16View(str, max_length));
+}
+
+std::u16string SafeUtf16Substring(std::u16string&& str, size_t max_length) {
+  str.resize(TruncateUtf16View(str, max_length).size());
+  return str;
 }
 
 }  // namespace autofill
