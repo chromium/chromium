@@ -57,13 +57,13 @@ class CORE_EXPORT InspectorAuditsAgent final
  private:
   void InnerEnable();
 
-  const raw_ptr<InspectorIssueStorage, UnprotectedInRelease | DanglingUntriaged>
+  const raw_ptr<InspectorIssueStorage, DanglingUntriaged>
       inspector_issue_storage_;
   InspectorAgentState::Boolean enabled_;
   Member<InspectorNetworkAgent> network_agent_;
   Member<InspectedFrames> inspected_frames_;
-  const raw_ptr<WebAutofillClient, UnprotectedInRelease | DanglingUntriaged>
-      web_autofill_client_ = nullptr;
+  const raw_ptr<WebAutofillClient, DanglingUntriaged> web_autofill_client_ =
+      nullptr;
 };
 
 }  // namespace blink

@@ -129,10 +129,8 @@ class MyersDiffer {
 
   class ResultWriter;
 
-  raw_ptr<InspectorDiff::Input, UnprotectedInRelease | DanglingUntriaged>
-      input_;
-  raw_ptr<InspectorDiff::Output, UnprotectedInRelease | DanglingUntriaged>
-      output_;
+  raw_ptr<InspectorDiff::Input, DanglingUntriaged> input_;
+  raw_ptr<InspectorDiff::Output, DanglingUntriaged> output_;
 
   // Stores the x-value of the furthest reaching path for each k-diagonal.
   // k-diagonals are numbered from '-height' to 'width', centered on (0,0) and
@@ -349,8 +347,7 @@ class MyersDiffer {
     }
 
    private:
-    raw_ptr<InspectorDiff::Output, UnprotectedInRelease | DanglingUntriaged>
-        output_;
+    raw_ptr<InspectorDiff::Output, DanglingUntriaged> output_;
   };
 
   // Takes an edit path and "fills in the blanks". That is we notify the
@@ -419,10 +416,8 @@ class MappingInput : public InspectorDiff::Input {
   }
 
  private:
-  const raw_ref<const Vector<String>, UnprotectedInRelease | DanglingUntriaged>
-      list_a_;
-  const raw_ref<const Vector<String>, UnprotectedInRelease | DanglingUntriaged>
-      list_b_;
+  const raw_ref<const Vector<String>, DanglingUntriaged> list_a_;
+  const raw_ref<const Vector<String>, DanglingUntriaged> list_b_;
   int start_offset_;
   int end_offset_;
 };
@@ -453,8 +448,8 @@ class MappingOutput : public InspectorDiff::Output {
   }
 
  private:
-  raw_ptr<InspectorIndexMap, UnprotectedInRelease | DanglingUntriaged> a_to_b_;
-  raw_ptr<InspectorIndexMap, UnprotectedInRelease | DanglingUntriaged> b_to_a_;
+  raw_ptr<InspectorIndexMap, DanglingUntriaged> a_to_b_;
+  raw_ptr<InspectorIndexMap, DanglingUntriaged> b_to_a_;
   int start_offset_;
 };
 

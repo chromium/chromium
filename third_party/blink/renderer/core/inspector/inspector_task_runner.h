@@ -85,8 +85,7 @@ class CORE_EXPORT InspectorTaskRunner final
 
   base::Lock lock_;
   scoped_refptr<base::SingleThreadTaskRunner> isolate_task_runner_;
-  raw_ptr<v8::Isolate, UnprotectedInRelease | DanglingUntriaged> isolate_
-      GUARDED_BY(lock_) = nullptr;
+  raw_ptr<v8::Isolate, DanglingUntriaged> isolate_ GUARDED_BY(lock_) = nullptr;
   bool quit_requested_ = false;
   base::ConditionVariable task_queue_cv_;
   Deque<Task> interrupting_task_queue_;

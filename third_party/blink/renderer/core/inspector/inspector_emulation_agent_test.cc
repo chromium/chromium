@@ -284,8 +284,7 @@ class MutatingBodyLoader : public WebNavigationBodyLoader {
  private:
   Persistent<InspectorEmulationAgent> agent_;
   Persistent<LocalFrame> frame_;
-  raw_ptr<Persistent<DocumentLoader>, UnprotectedInRelease | DanglingUntriaged>
-      loader2_;
+  raw_ptr<Persistent<DocumentLoader>, DanglingUntriaged> loader2_;
   bool mutated_ = false;
   bool test_ready_ = false;
 };

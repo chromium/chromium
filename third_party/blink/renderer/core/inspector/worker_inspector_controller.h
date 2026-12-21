@@ -101,9 +101,8 @@ class WorkerInspectorController final
   void DebuggerTaskFinished() override;
 
   Member<DevToolsAgent> agent_;
-  raw_ptr<WorkerThreadDebugger, UnprotectedInRelease | DanglingUntriaged>
-      debugger_;
-  raw_ptr<WorkerThread, UnprotectedInRelease | DanglingUntriaged> thread_;
+  raw_ptr<WorkerThreadDebugger, DanglingUntriaged> debugger_;
+  raw_ptr<WorkerThread, DanglingUntriaged> thread_;
   Member<InspectedFrames> inspected_frames_;
   Member<CoreProbeSink> probe_sink_;
   HeapHashMap<Member<DevToolsSession>, Member<InspectorInspectorAgent>>

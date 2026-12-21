@@ -32,7 +32,7 @@ class CORE_EXPORT InspectorIOAgent final
   protocol::Response resolveBlob(const String& object_id,
                                  String* uuid) override;
 
-  raw_ptr<v8::Isolate, UnprotectedInRelease | DanglingUntriaged> isolate_;
+  raw_ptr<v8::Isolate, DanglingUntriaged> isolate_;
 };
 
 }  // namespace blink

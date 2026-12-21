@@ -40,8 +40,8 @@ class CompareArrayInput : public InspectorDiff::Input {
   ~CompareArrayInput() override {}
 
  private:
-  const raw_ref<Vector<int>, UnprotectedInRelease | DanglingUntriaged> list_a_;
-  const raw_ref<Vector<int>, UnprotectedInRelease | DanglingUntriaged> list_b_;
+  const raw_ref<Vector<int>, DanglingUntriaged> list_a_;
+  const raw_ref<Vector<int>, DanglingUntriaged> list_b_;
 };
 
 class CompareArrayOutput : public InspectorDiff::Output {

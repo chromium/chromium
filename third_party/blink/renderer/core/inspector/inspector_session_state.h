@@ -91,8 +91,7 @@ class CORE_EXPORT InspectorAgentState {
     // the session state starting with this prefix. SimpleField instances
     // just use prefix_key_ directly, MapField instances append a suffix.
     const blink::String prefix_key_;
-    raw_ptr<InspectorSessionState, UnprotectedInRelease | DanglingUntriaged>
-        session_state_;
+    raw_ptr<InspectorSessionState, DanglingUntriaged> session_state_;
   };
 
   // A simple field with a default value, providing Get, Set, and Clear

@@ -64,8 +64,7 @@ class CORE_EXPORT AsyncTaskContext {
 
   ScriptAncestryData script_ancestry_;
 
-  raw_ptr<v8::Isolate, UnprotectedInRelease | DanglingUntriaged> isolate_ =
-      nullptr;
+  raw_ptr<v8::Isolate, DanglingUntriaged> isolate_ = nullptr;
 };
 
 }  // namespace probe

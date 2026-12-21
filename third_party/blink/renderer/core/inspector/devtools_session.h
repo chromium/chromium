@@ -236,7 +236,7 @@ class CORE_EXPORT DevToolsSession
   // DevToolsSession is not tied to ExecutionContext
   HeapMojoAssociatedRemote<mojom::blink::DevToolsSessionHost> host_remote_{
       nullptr};
-  raw_ptr<IOSession, UnprotectedInRelease | DanglingUntriaged> io_session_;
+  raw_ptr<IOSession, DanglingUntriaged> io_session_;
   V8SessionHolder v8_session_;
   std::unique_ptr<protocol::UberDispatcher> inspector_backend_dispatcher_;
   InspectorSessionState session_state_;

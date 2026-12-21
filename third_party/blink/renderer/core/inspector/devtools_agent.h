@@ -161,7 +161,7 @@ class CORE_EXPORT DevToolsAgent : public GarbageCollected<DevToolsAgent>,
   scoped_refptr<base::SingleThreadTaskRunner> io_task_runner_;
   HashMap<WorkerThread*, std::unique_ptr<WorkerData>>
       unreported_child_worker_threads_;
-  raw_ptr<IOAgent, UnprotectedInRelease | DanglingUntriaged> io_agent_{nullptr};
+  raw_ptr<IOAgent, DanglingUntriaged> io_agent_{nullptr};
   bool report_child_workers_ = false;
   bool pause_child_workers_on_start_ = false;
 };

@@ -71,7 +71,7 @@ class ThreadDebuggerCommonImpl : public ThreadDebugger {
   static mojom::ConsoleMessageLevel V8MessageLevelToMessageLevel(
       v8::Isolate::MessageErrorLevel);
 
-  raw_ptr<v8::Isolate, UnprotectedInRelease | DanglingUntriaged> isolate_;
+  raw_ptr<v8::Isolate, DanglingUntriaged> isolate_;
 
  private:
   // V8InspectorClient implementation.
