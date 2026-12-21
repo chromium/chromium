@@ -1562,6 +1562,19 @@ features through Chrome Labs. -->
   </summary>
 </histogram>
 
+<histogram name="WebUI.JankMonitor.InterruptResult"
+    enum="WebUIJankMonitorInterruptResult" expires_after="2027-05-01">
+  <owner>elkurin@chromium.org</owner>
+  <owner>chrome-webium-product-eng@google.com</owner>
+  <summary>
+    Records the outcome of each V8 interrupt callback invoked by
+    WebUIJankMonitor on the renderer main thread, including successful stack
+    captures and early-exit or edge cases (such as interrupts drained outside a
+    JS context or after the monitor is destroyed). Recorded once per
+    WebUIJankMonitor::OnInterrupt() invocation.
+  </summary>
+</histogram>
+
 <histogram name="WebUI.Settings.ActiveDuration" units="ms"
     expires_after="2027-08-31">
   <owner>mickeyburks@google.com</owner>

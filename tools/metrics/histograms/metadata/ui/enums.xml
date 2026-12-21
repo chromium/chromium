@@ -691,6 +691,21 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/ui/webui/top_chrome/webui_contents_prerenderer.h:WebUIContentsPrerenderTakeResult2) -->
 
+<!-- LINT.IfChange(WebUIJankMonitorInterruptResult) -->
+
+<enum name="WebUIJankMonitorInterruptResult">
+  <int value="0" label="Stack captured"/>
+  <int value="1" label="No active monitor"/>
+  <int value="2" label="No active task"/>
+  <int value="3" label="Callback task suppressed"/>
+  <int value="4" label="Already captured for task"/>
+  <int value="5" label="Task below threshold"/>
+  <int value="6" label="Not in V8 context"/>
+  <int value="7" label="Empty stack trace"/>
+</enum>
+
+<!-- LINT.ThenChange(//content/renderer/webui_jank_monitor.h:WebUIJankMonitorInterruptResult) -->
+
 <enum name="WebUIPreloadReason">
   <int value="0" label="BrowserWarmup"/>
   <int value="1" label="WebUIDestroyed"/>

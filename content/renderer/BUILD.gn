@@ -154,6 +154,8 @@ target(link_target_type, "renderer") {
     "web_ui_histograms_extension.h",
     "webgraphicscontext3d_provider_impl.cc",
     "webgraphicscontext3d_provider_impl.h",
+    "webui_jank_monitor.cc",
+    "webui_jank_monitor.h",
     "worker/dedicated_worker_host_factory_client.cc",
     "worker/dedicated_worker_host_factory_client.h",
     "worker/embedded_shared_worker_stub.cc",
