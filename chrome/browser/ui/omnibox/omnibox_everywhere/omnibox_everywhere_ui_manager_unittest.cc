@@ -14,9 +14,11 @@
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
+#include "base/process/kill.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_path_override.h"
@@ -51,6 +53,8 @@
 #include "content/public/browser/context_menu_params.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/drop_data.h"
+#include "content/public/test/mock_render_process_host.h"
+#include "content/public/test/test_renderer_host.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
@@ -165,6 +169,15 @@ class TestWebUIContentsWrapper : public WebUIContentsWrapper {
     if (auto* ui_manager =
             static_cast<OmniboxEverywhereUIManager*>(GetHost().get())) {
       ui_manager->OnDragExited();
+    }
+  }
+
+  // content::WebContentsObserver:
+  void PrimaryMainFrameRenderProcessGone(
+      base::TerminationStatus status) override {
+    if (auto* ui_manager =
+            static_cast<OmniboxEverywhereUIManager*>(GetHost().get())) {
+      ui_manager->OnRendererProcessGone(status);
     }
   }
 
@@ -4327,5 +4340,82 @@ TEST_F(OmniboxEverywhereUIManagerVirtualDesktopTest,
   ui_manager->Shutdown();
 }
 #endif  // BUILDFLAG(IS_WIN)
+
+TEST_F(OmniboxEverywhereUIManagerTest,
+       ShowForProfileReconstructsAfterRendererCrash) {
+  content::RenderViewHostTestEnabler rvh_test_enabler;
+  ASSERT_TRUE(g_browser_process);
+  ASSERT_TRUE(g_browser_process->local_state());
+  // Verify persistent mode also tears down the widget on renderer exit instead
+  // of demoting.
+  g_browser_process->local_state()->SetBoolean(
+      omnibox_everywhere::prefs::kOmniboxEverywhereEphemeralModel, false);
+
+  base::HistogramTester histogram_tester;
+  auto ui_manager = CreateUIManager();
+  ui_manager->ShowForProfile(&profile_, GetContext());
+  ASSERT_TRUE(ui_manager->web_contents());
+  base::WeakPtr<content::WebContents> old_web_contents =
+      ui_manager->web_contents()->GetWeakPtr();
+  EXPECT_TRUE(ui_manager->IsVisible());
+
+  static_cast<content::MockRenderProcessHost*>(
+      old_web_contents->GetPrimaryMainFrame()->GetProcess())
+      ->SimulateCrash();
+  EXPECT_FALSE(ui_manager->IsVisible());
+  EXPECT_FALSE(old_web_contents);
+  EXPECT_FALSE(ui_manager->widget());
+  histogram_tester.ExpectUniqueSample(
+      "OmniboxEverywhere.RendererProcessGoneStatus",
+      base::TERMINATION_STATUS_PROCESS_CRASHED, 1);
+
+  // Late modal-close callbacks (such as OnScreensharePickerClosed) must not
+  // re-show a blank window after teardown.
+  ui_manager->OnScreensharePickerOpened();
+  ui_manager->OnScreensharePickerClosed();
+  EXPECT_FALSE(ui_manager->IsVisible());
+
+  ui_manager->ShowForProfile(&profile_, GetContext());
+  content::WebContents* new_web_contents = ui_manager->web_contents();
+  ASSERT_TRUE(new_web_contents);
+  EXPECT_FALSE(new_web_contents->IsCrashed());
+  EXPECT_TRUE(ui_manager->IsVisible());
+
+  ui_manager->Shutdown();
+}
+
+TEST_F(OmniboxEverywhereUIManagerTest,
+       RendererNormalTerminationTearsDownWidgetAndRecordsHistogram) {
+  content::RenderViewHostTestEnabler rvh_test_enabler;
+  ASSERT_TRUE(g_browser_process);
+  ASSERT_TRUE(g_browser_process->local_state());
+  g_browser_process->local_state()->SetBoolean(
+      omnibox_everywhere::prefs::kOmniboxEverywhereEphemeralModel, false);
+
+  base::HistogramTester histogram_tester;
+  auto ui_manager = CreateUIManager();
+  ui_manager->ShowForProfile(&profile_, GetContext());
+  ASSERT_TRUE(ui_manager->web_contents());
+  base::WeakPtr<content::WebContents> old_web_contents =
+      ui_manager->web_contents()->GetWeakPtr();
+  EXPECT_TRUE(ui_manager->IsVisible());
+
+  static_cast<content::MockRenderProcessHost*>(
+      old_web_contents->GetPrimaryMainFrame()->GetProcess())
+      ->SimulateRenderProcessExit(base::TERMINATION_STATUS_NORMAL_TERMINATION,
+                                  0);
+  EXPECT_FALSE(ui_manager->IsVisible());
+  EXPECT_FALSE(old_web_contents);
+  EXPECT_FALSE(ui_manager->widget());
+  histogram_tester.ExpectUniqueSample(
+      "OmniboxEverywhere.RendererProcessGoneStatus",
+      base::TERMINATION_STATUS_NORMAL_TERMINATION, 1);
+
+  ui_manager->ShowForProfile(&profile_, GetContext());
+  ASSERT_TRUE(ui_manager->web_contents());
+  EXPECT_TRUE(ui_manager->IsVisible());
+
+  ui_manager->Shutdown();
+}
 
 }  // namespace omnibox_everywhere

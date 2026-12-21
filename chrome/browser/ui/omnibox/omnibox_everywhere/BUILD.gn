@@ -115,6 +115,7 @@ source_set("impl") {
     "//chrome/browser/background/omnibox_everywhere",
     "//chrome/browser/feature_engagement",
     "//chrome/browser/feedback",
+    "//chrome/browser/lifetime",
     "//chrome/browser/media/webrtc",
     "//chrome/browser/new_tab_page/prefs",
     "//chrome/browser/profiles:profile_manager",

@@ -16,12 +16,15 @@
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/ptr_util.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
+#include "base/process/kill.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/file_select_helper.h"
+#include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "chrome/browser/profiles/profile.h"
@@ -236,6 +239,15 @@ class OmniboxEverywhereContentsWrapper
     auto* ui_manager =
         static_cast<OmniboxEverywhereUIManager*>(GetHost().get());
     return ui_manager && ui_manager->PreHandleMouseEvent(event);
+  }
+
+  // content::WebContentsObserver:
+  void PrimaryMainFrameRenderProcessGone(
+      base::TerminationStatus status) override {
+    if (auto* ui_manager =
+            static_cast<OmniboxEverywhereUIManager*>(GetHost().get())) {
+      ui_manager->OnRendererProcessGone(status);
+    }
   }
 };
 
@@ -1304,6 +1316,19 @@ void OmniboxEverywhereUIManager::CloseUI() {
   } else {
     Demote();
   }
+}
+
+void OmniboxEverywhereUIManager::OnRendererProcessGone(
+    base::TerminationStatus status) {
+  if (!browser_shutdown::HasShutdownStarted()) {
+    base::UmaHistogramEnumeration("OmniboxEverywhere.RendererProcessGoneStatus",
+                                  status, base::TERMINATION_STATUS_MAX_ENUM);
+  }
+  // Unlike permanent WebView hosts, OmniboxEverywhereUIManager already has a
+  // clean null-widget state. Tear down directly instead of keeping a hidden
+  // dead widget alive (which could otherwise be re-shown by callbacks such as
+  // OnScreensharePickerClosed()).
+  DestroyWidgetAndWebContents();
 }
 
 void OmniboxEverywhereUIManager::ShowUI() {

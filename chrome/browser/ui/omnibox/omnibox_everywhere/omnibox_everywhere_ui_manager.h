@@ -16,6 +16,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/process/kill.h"
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
@@ -213,6 +214,11 @@ class OmniboxEverywhereUIManager
   // PermissionPromptObserver::Observer:
   void OnPermissionPromptChanged(bool is_showing,
                                  const gfx::Size& prompt_size) override;
+
+  // Called by OmniboxEverywhereContentsWrapper when the primary main frame's
+  // render process exits. Logs the termination status and tears down the
+  // widget and WebContents so the next ShowForProfile() reconstructs cleanly.
+  void OnRendererProcessGone(base::TerminationStatus status);
 
   void OnFileChooserOpened();
   void OnFileChooserClosed();
