@@ -530,19 +530,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Cast.Sender.VideoEncodeAcceleratorInitializeSuccess"
-    enum="BooleanSuccess" expires_after="2027-02-01">
-  <owner>jophba@chromium.org</owner>
-  <owner>openscreen-eng@google.com</owner>
-  <summary>
-    Indicates whether initialization of a video encode accelerator for Cast
-    sender was successful.
-
-    Warning: this histogram was expired from 2021-10-17 to 2022-12-15; data may
-    be missing.
-  </summary>
-</histogram>
-
 <histogram name="CastStreaming.Sender.Audio.NegotiatedCodec" enum="AudioCodec"
     expires_after="2027-08-01">
   <owner>jophba@chromium.org</owner>
@@ -7737,7 +7724,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Media.Remoting.TrackConfiguration"
-    enum="RemotingTrackConfiguration" expires_after="2027-02-01">
+    enum="RemotingTrackConfiguration" expires_after="2027-12-21">
   <owner>jophba@chromium.org</owner>
   <owner>openscreen-eng@google.com</owner>
   <summary>
