@@ -77,7 +77,6 @@
 #include "chromeos/ash/components/geolocation/system_location_provider.h"
 #include "chromeos/ash/components/install_attributes/stub_install_attributes.h"
 #include "chromeos/ash/components/login/auth/auth_events_recorder.h"
-#include "chromeos/ash/components/memory/swap_configuration.h"
 #include "chromeos/ash/components/settings/device_settings_cache.h"
 #include "chromeos/ash/experiences/arc/arc_features.h"
 #include "chromeos/ash/experiences/arc/arc_prefs.h"
@@ -2763,10 +2762,6 @@ TEST_F(ArcSessionManagerTest, TrimVmMemory) {
 }
 
 TEST_F(ArcSessionManagerTest, RequestArcEnableMemoryMargin) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures({ash::kCrOSMemoryPressureSignalStudyArc,
-                                 ash::kCrOSMemoryPressureSignalStudyNonArc},
-                                {});
   arc_session_manager()->SetProfile(profile());
   arc_session_manager()->Initialize(
       ConsentAuditorFactory::GetForProfile(profile()));
@@ -2778,10 +2773,6 @@ TEST_F(ArcSessionManagerTest, RequestArcEnableMemoryMargin) {
 }
 
 TEST_F(ArcSessionManagerTest, RequestArcDisableMemoryMargin) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures({ash::kCrOSMemoryPressureSignalStudyArc,
-                                 ash::kCrOSMemoryPressureSignalStudyNonArc},
-                                {});
   arc_session_manager()->SetProfile(profile());
   arc_session_manager()->Initialize(
       ConsentAuditorFactory::GetForProfile(profile()));
