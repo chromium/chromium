@@ -190,7 +190,13 @@ Background Sequence (MayBlock)                       v
     after transient failures per user and per `SecurityDomainId`.
 *   **`RecoveryKeyStoreConnection`**
     (`recovery_key_store_connection.h`, `recovery_key_store_certificate.h`):
-    Client for uploading recovery keys to the Recovery Key Store service.
+    Client for interacting with the Recovery Key Store service (delegating Vault
+    RPCs to `VaultServiceClient` and fetching XML certificate chains from
+    `gstatic.com`).
+*   **`VaultServiceClient`** / **`VaultServiceClientImpl`**
+    (`vault_service_client.h`):
+    Low-level HTTP client (`TrustedVaultRequest`) for CryptAuth Vault Service
+    wire-protobuf endpoints (`UpdateVault`, `ListVaults`).
 *   **`SecureBox`** (`securebox.h`) and `trusted_vault_crypto.h`:
     Cryptographic primitives implementing `SecureBox` v2 (NIST P-256 ECDH +
     HKDF-SHA256 + AES-128-GCM), HMAC-SHA256 member proofs, and `SecureBox`

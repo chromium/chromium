@@ -4,12 +4,23 @@
 
 #include "components/trusted_vault/recovery_key_store_connection_impl.h"
 
+#include <cstddef>
 #include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 #include "base/barrier_closure.h"
+#include "base/check.h"
+#include "base/check_op.h"
+#include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/notreached.h"
-#include "base/strings/string_number_conversions.h"
 #include "base/time/clock.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
@@ -22,23 +33,18 @@
 #include "components/trusted_vault/trusted_vault_connection.h"
 #include "components/trusted_vault/trusted_vault_histograms.h"
 #include "components/trusted_vault/trusted_vault_request.h"
-#include "net/base/url_util.h"
+#include "components/trusted_vault/vault_service_client.h"
+#include "components/trusted_vault/vault_service_client_impl.h"
+#include "net/traffic_annotation/network_traffic_annotation.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/simple_url_loader.h"
+#include "services/network/public/mojom/url_loader_factory.mojom.h"
 #include "url/gurl.h"
 
 namespace trusted_vault {
 
 namespace {
-
-// The "/0" suffix is required but ignored.
-constexpr char kUpdateVaultUrl[] =
-    "https://cryptauthvault.googleapis.com/v1/vaults/0";
-
-constexpr char kListVaultsUrl[] =
-    "https://cryptauthvault.googleapis.com/v1/"
-    "vaults?use_case=13&challenge_not_required=1";
 
 constexpr char kRecoveryKeyStoreCertFileUrl[] =
     "https://www.gstatic.com/cryptauthvault/v0/cert.xml";
@@ -109,94 +115,36 @@ RecoveryKeyStoreStatus HttpStatusToRecoveryKeyStoreStatus(
         kPrimaryAccountChangeAccessTokenFetchError:
       return RecoveryKeyStoreStatus::kPrimaryAccountChangeAccessTokenFetchError;
   }
+  NOTREACHED();
 }
 
-void ProcessUpdateVaultResponseResponse(
+void ProcessUpdateVaultResponse(
     RecoveryKeyStoreConnection::UpdateRecoveryKeyStoreCallback callback,
-    TrustedVaultRequest::HttpStatus http_status,
-    const std::string& response_body) {
+    TrustedVaultRequest::HttpStatus http_status) {
   std::move(callback).Run(HttpStatusToRecoveryKeyStoreStatus(http_status));
 }
 
-// Represents a request to the listVaults RPC endpoint.
-class ListRecoveryKeyStoresRequest : public TrustedVaultConnection::Request {
- public:
-  ListRecoveryKeyStoresRequest(
-      const CoreAccountInfo& account_info,
-      scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
-      std::unique_ptr<TrustedVaultAccessTokenFetcher> access_token_fetcher,
-      RecoveryKeyStoreConnection::ListRecoveryKeyStoresCallback callback)
-      : account_id_(account_info.account_id),
-        url_loader_factory_(std::move(url_loader_factory)),
-        access_token_fetcher_(std::move(access_token_fetcher)),
-        callback_(std::move(callback)) {
-    StartOrContinueRequest();
+void ProcessListVaultsResponse(
+    RecoveryKeyStoreConnection::ListRecoveryKeyStoresCallback callback,
+    base::expected<std::vector<trusted_vault_pb::Vault>,
+                   TrustedVaultRequest::HttpStatus> result) {
+  if (!result.has_value()) {
+    CHECK_NE(result.error(), TrustedVaultRequest::HttpStatus::kSuccess);
+    std::move(callback).Run(
+        base::unexpected(HttpStatusToRecoveryKeyStoreStatus(result.error())));
+    return;
   }
-
- private:
-  void StartOrContinueRequest(const std::string* next_page_token = nullptr) {
-    TrustedVaultRequest::RecordFetchStatusCallback record_fetch_status_to_uma =
-        base::BindRepeating(
-            &RecordRecoveryKeyStoreURLFetchResponse,
-            RecoveryKeyStoreURLFetchReasonForUMA::kListRecoveryKeyStores);
-    GURL request_url(kListVaultsUrl);
-    request_ = std::make_unique<TrustedVaultRequest>(
-        account_id_, TrustedVaultRequest::HttpMethod::kGet,
-        next_page_token ? net::AppendQueryParameter(request_url, "page_token",
-                                                    *next_page_token)
-                        : request_url,
-        /*serialized_request_proto=*/std::nullopt,
-        /*max_retry_duration=*/base::Seconds(0), url_loader_factory_,
-        access_token_fetcher_->Clone(), std::move(record_fetch_status_to_uma));
-
-    // Unretained: this object owns `request_`. When `request_` is deleted, so
-    // is the `SimpleURLLoader` and thus any callback is canceled.
-    request_->FetchAccessTokenAndSendRequest(
-        base::BindOnce(&ListRecoveryKeyStoresRequest::ProcessResponse,
-                       base::Unretained(this)));
-  }
-
-  void ProcessResponse(TrustedVaultRequest::HttpStatus http_status,
-                       const std::string& response_body) {
-    if (http_status != TrustedVaultRequest::HttpStatus::kSuccess) {
-      FinishWithResultAndMaybeDestroySelf(
-          base::unexpected(HttpStatusToRecoveryKeyStoreStatus(http_status)));
-      return;
-    }
-    trusted_vault_pb::ListVaultsResponse response;
-    if (!response.ParseFromString(response_body)) {
-      FinishWithResultAndMaybeDestroySelf(
-          base::unexpected(RecoveryKeyStoreStatus::kOtherError));
-      return;
-    }
-    for (const auto& vault : response.vaults()) {
-      RecoveryKeyStoreEntry entry;
-      entry.backend_public_key =
-          ProtoStringToBytes(vault.vault_parameters().backend_public_key());
-      entry.vault_handle =
-          ProtoStringToBytes(vault.vault_parameters().vault_handle());
-      result_.push_back(std::move(entry));
-    }
-    if (!response.next_page_token().empty()) {
-      StartOrContinueRequest(&response.next_page_token());
-      return;
-    }
-    FinishWithResultAndMaybeDestroySelf(std::move(result_));
-  }
-
-  void FinishWithResultAndMaybeDestroySelf(
-      base::expected<std::vector<RecoveryKeyStoreEntry>, RecoveryKeyStoreStatus>
-          result) {
-    std::move(callback_).Run(std::move(result));
-  }
-
-  std::unique_ptr<TrustedVaultRequest> request_;
-  const CoreAccountId account_id_;
-  scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
-  std::unique_ptr<TrustedVaultAccessTokenFetcher> access_token_fetcher_;
-  RecoveryKeyStoreConnection::ListRecoveryKeyStoresCallback callback_;
-  std::vector<RecoveryKeyStoreEntry> result_;
-};
+  std::vector<RecoveryKeyStoreEntry> entries =
+      base::ToVector(*result, [](const trusted_vault_pb::Vault& vault) {
+        RecoveryKeyStoreEntry entry;
+        entry.backend_public_key =
+            ProtoStringToBytes(vault.vault_parameters().backend_public_key());
+        entry.vault_handle =
+            ProtoStringToBytes(vault.vault_parameters().vault_handle());
+        return entry;
+      });
+  std::move(callback).Run(std::move(entries));
+}
 
 // Represents a request to fetch the recovery key store certificates.
 class FetchRecoveryKeyStoreCertificatesRequest
@@ -305,6 +253,20 @@ class FetchRecoveryKeyStoreCertificatesRequest
   std::string sig_xml_;
 };
 
+// Temporarily materializes a `SharedURLLoaderFactory` on the caller's sequence
+// solely to `Clone()` two unbound `PendingSharedURLLoaderFactory` handles (for
+// certificate fetches and `VaultServiceClientImpl`), both of which still bind
+// lazily on the backend sequence when requests are issued.
+// TODO(crbug.com/465649495): Remove once callers pass `VaultServiceClient`
+// directly.
+scoped_refptr<network::SharedURLLoaderFactory> CreateSharedURLLoaderFactory(
+    std::unique_ptr<network::PendingSharedURLLoaderFactory>
+        pending_url_loader_factory) {
+  CHECK(pending_url_loader_factory);
+  return network::SharedURLLoaderFactory::Create(
+      std::move(pending_url_loader_factory));
+}
+
 }  // namespace
 
 RecoveryKeyStoreEntry::RecoveryKeyStoreEntry() = default;
@@ -318,9 +280,28 @@ bool RecoveryKeyStoreEntry::operator==(const RecoveryKeyStoreEntry&) const =
 RecoveryKeyStoreConnectionImpl::RecoveryKeyStoreConnectionImpl(
     std::unique_ptr<network::PendingSharedURLLoaderFactory>
         pending_url_loader_factory,
-    std::unique_ptr<TrustedVaultAccessTokenFetcher> access_token_fetcher)
+    std::unique_ptr<VaultServiceClient> vault_service_client)
     : pending_url_loader_factory_(std::move(pending_url_loader_factory)),
-      access_token_fetcher_(std::move(access_token_fetcher)) {}
+      vault_service_client_(std::move(vault_service_client)) {
+  CHECK(pending_url_loader_factory_);
+  CHECK(vault_service_client_);
+}
+
+RecoveryKeyStoreConnectionImpl::RecoveryKeyStoreConnectionImpl(
+    std::unique_ptr<network::PendingSharedURLLoaderFactory>
+        pending_url_loader_factory,
+    std::unique_ptr<TrustedVaultAccessTokenFetcher> access_token_fetcher)
+    : RecoveryKeyStoreConnectionImpl(
+          CreateSharedURLLoaderFactory(std::move(pending_url_loader_factory)),
+          std::move(access_token_fetcher)) {}
+
+RecoveryKeyStoreConnectionImpl::RecoveryKeyStoreConnectionImpl(
+    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
+    std::unique_ptr<TrustedVaultAccessTokenFetcher> access_token_fetcher)
+    : RecoveryKeyStoreConnectionImpl(url_loader_factory->Clone(),
+                                     std::make_unique<VaultServiceClientImpl>(
+                                         url_loader_factory->Clone(),
+                                         std::move(access_token_fetcher))) {}
 
 RecoveryKeyStoreConnectionImpl::~RecoveryKeyStoreConnectionImpl() = default;
 
@@ -329,27 +310,24 @@ RecoveryKeyStoreConnectionImpl::UpdateRecoveryKeyStore(
     const CoreAccountInfo& account_info,
     const trusted_vault_pb::Vault& vault,
     UpdateRecoveryKeyStoreCallback callback) {
-  TrustedVaultRequest::RecordFetchStatusCallback record_fetch_status_to_uma =
+  return vault_service_client_->UpdateVault(
+      account_info.account_id, vault,
       base::BindRepeating(
           &RecordRecoveryKeyStoreURLFetchResponse,
-          RecoveryKeyStoreURLFetchReasonForUMA::kUpdateRecoveryKeyStore);
-  auto request = std::make_unique<TrustedVaultRequest>(
-      account_info.account_id, TrustedVaultRequest::HttpMethod::kPatch,
-      GURL(kUpdateVaultUrl), vault.SerializeAsString(),
-      /*max_retry_duration=*/base::Seconds(0), URLLoaderFactory(),
-      access_token_fetcher_->Clone(), std::move(record_fetch_status_to_uma));
-  request->FetchAccessTokenAndSendRequest(
-      base::BindOnce(&ProcessUpdateVaultResponseResponse, std::move(callback)));
-  return request;
+          RecoveryKeyStoreURLFetchReasonForUMA::kUpdateRecoveryKeyStore),
+      base::BindOnce(&ProcessUpdateVaultResponse, std::move(callback)));
 }
 
 std::unique_ptr<RecoveryKeyStoreConnectionImpl::Request>
 RecoveryKeyStoreConnectionImpl::ListRecoveryKeyStores(
     const CoreAccountInfo& account_info,
     ListRecoveryKeyStoresCallback callback) {
-  return std::make_unique<ListRecoveryKeyStoresRequest>(
-      account_info, URLLoaderFactory(), access_token_fetcher_->Clone(),
-      std::move(callback));
+  return vault_service_client_->ListVaults(
+      account_info.account_id,
+      base::BindRepeating(
+          &RecordRecoveryKeyStoreURLFetchResponse,
+          RecoveryKeyStoreURLFetchReasonForUMA::kListRecoveryKeyStores),
+      base::BindOnce(&ProcessListVaultsResponse, std::move(callback)));
 }
 
 std::unique_ptr<RecoveryKeyStoreConnectionImpl::Request>

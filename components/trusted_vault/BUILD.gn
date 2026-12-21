@@ -86,6 +86,9 @@ static_library("trusted_vault") {
       "trusted_vault_throttling_connection.h",
       "trusted_vault_throttling_connection_impl.cc",
       "trusted_vault_throttling_connection_impl.h",
+      "vault_service_client.h",
+      "vault_service_client_impl.cc",
+      "vault_service_client_impl.h",
     ]
 
     deps += [
