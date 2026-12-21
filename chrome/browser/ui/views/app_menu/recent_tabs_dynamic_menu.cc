@@ -96,7 +96,8 @@ void RecentTabsDynamicMenu::BuildRecentTabsActions(
   CreateRecentTabsAction(
       parent_item,
       RecentTabsBuilder::BuildRecentTabs(
-          browser_window_interface_->GetProfile(), browser_window_interface_));
+          browser_window_interface_->GetProfile(), browser_window_interface_),
+      /*supports_middle_click=*/false);
 }
 
 void RecentTabsDynamicMenu::BuildOtherDeviceTabsActions(
@@ -127,7 +128,8 @@ void RecentTabsDynamicMenu::BuildOtherDeviceTabsActions(
   // Populate device headers, open tabs, and dividers ordered by recency.
   CreateRecentTabsAction(parent_item,
                          RecentTabsBuilder::BuildOtherDeviceTabs(
-                             browser_window_interface_->GetProfile()));
+                             browser_window_interface_->GetProfile()),
+                         /*supports_middle_click=*/true);
 }
 
 void RecentTabsDynamicMenu::OnDeviceInfoChange() {
@@ -240,9 +242,17 @@ RecentTabsDynamicMenu::GetInvokeCallback(RecentTabItem recent_item) {
   return base::DoNothing();
 }
 
+void RecentTabsDynamicMenu::CreateRecentTabsActionForTesting(
+    actions::BaseAction* parent_item,
+    const std::vector<RecentTabItem>& recent_tabs,
+    bool supports_middle_click) {
+  CreateRecentTabsAction(parent_item, recent_tabs, supports_middle_click);
+}
+
 void RecentTabsDynamicMenu::CreateRecentTabsAction(
     actions::BaseAction* parent_item,
-    const std::vector<RecentTabItem>& recent_tabs) {
+    const std::vector<RecentTabItem>& recent_tabs,
+    bool supports_middle_click) {
   if (!parent_item || recent_tabs.empty()) {
     return;
   }
@@ -298,10 +308,18 @@ void RecentTabsDynamicMenu::CreateRecentTabsAction(
         action_item->SetProperty(kRecentTabUrlKey, recent_tab.url());
         FetchFavicon(action_item.get()->GetActionItem(), recent_tab);
       }
+
+      if (supports_middle_click &&
+          recent_tab.type() == RecentTabItem::Type::kTab &&
+          !recent_tab.is_local()) {
+        action_item->SetProperty(AppMenuActionItem::kSupportsMiddleClickKey,
+                                 true);
+      }
     }
 
     if (!recent_tab.children().empty()) {
-      CreateRecentTabsAction(action_item.get(), recent_tab.children());
+      CreateRecentTabsAction(action_item.get(), recent_tab.children(),
+                             supports_middle_click);
     }
 
     parent_item->AddChild(std::move(action_item));

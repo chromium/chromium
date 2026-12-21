@@ -97,6 +97,7 @@
 #include "components/saved_tab_groups/public/types.h"
 #include "components/saved_tab_groups/test_support/fake_tab_group_sync_service.h"
 #include "components/search/ntp_features.h"
+#include "components/sessions/core/session_id.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/user_education/common/tutorial/tutorial_description.h"
@@ -165,6 +166,7 @@
 #include "ui/views/view_observer.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(IS_MAC)
 #include "ui/views/controls/menu/menu_closure_animation_mac.h"
@@ -7023,6 +7025,77 @@ TEST_F(ActionAppMenuTest, CreateOtherDeviceTabsActionsWithDevices) {
                                      MENU_ACTION_OTHER_DEVICE_TAB, 1);
   histogram_tester.ExpectTotalCount(
       "WrenchMenu.TimeToAction.OpenOtherDeviceTab", 1);
+}
+
+TEST_F(ActionAppMenuTest, OtherDeviceTabsRemoteTabSupportsMiddleClick) {
+  RecentTabsDynamicMenu dynamic_menu(&mock_window_interface_,
+                                     &mock_drag_and_drop_host_);
+  auto make_items = []() {
+    RecentTabItem header_item(RecentTabItem::Type::kHeader, u"Pixel 9");
+
+    RecentTabItem remote_tab(RecentTabItem::Type::kTab, u"Remote Tab");
+    remote_tab.set_session_tag("session_tag_1");
+    remote_tab.set_session_id(SessionID::FromSerializedValue(10));
+    remote_tab.set_url(GURL("https://example.com"));
+    remote_tab.set_is_local(false);
+
+    RecentTabItem overflow_tab(RecentTabItem::Type::kTab, u"Overflow Tab");
+    overflow_tab.set_session_tag("session_tag_1");
+    overflow_tab.set_session_id(SessionID::FromSerializedValue(11));
+    overflow_tab.set_url(GURL("https://example.org"));
+    overflow_tab.set_is_local(false);
+
+    RecentTabItem more_tabs(RecentTabItem::Type::kMoreTabs, u"More tabs");
+    more_tabs.add_child(std::move(overflow_tab));
+
+    RecentTabItem local_tab(RecentTabItem::Type::kTab, u"Local Tab");
+    local_tab.set_session_id(SessionID::FromSerializedValue(12));
+    local_tab.set_url(GURL("https://local.example.com"));
+    local_tab.set_is_local(true);
+
+    std::vector<RecentTabItem> items;
+    items.push_back(std::move(header_item));
+    items.push_back(std::move(remote_tab));
+    items.push_back(std::move(more_tabs));
+    items.push_back(std::move(local_tab));
+    return items;
+  };
+
+  auto other_device_tabs_submenu =
+      actions::ActionItem::Builder()
+          .SetActionId(kActionOtherDeviceTabsSubmenu)
+          .Build();
+  dynamic_menu.CreateRecentTabsActionForTesting(other_device_tabs_submenu.get(),
+                                                make_items(),
+                                                /*supports_middle_click=*/true);
+
+  const auto& children = other_device_tabs_submenu->GetChildren().children();
+  ASSERT_EQ(children.size(), 4u);
+  EXPECT_FALSE(
+      children[0]->GetProperty(AppMenuActionItem::kSupportsMiddleClickKey));
+  EXPECT_TRUE(
+      children[1]->GetProperty(AppMenuActionItem::kSupportsMiddleClickKey));
+  EXPECT_FALSE(
+      children[2]->GetProperty(AppMenuActionItem::kSupportsMiddleClickKey));
+  ASSERT_EQ(children[2]->GetChildren().children().size(), 1u);
+  EXPECT_TRUE(children[2]->GetChildren().children()[0]->GetProperty(
+      AppMenuActionItem::kSupportsMiddleClickKey));
+  EXPECT_FALSE(
+      children[3]->GetProperty(AppMenuActionItem::kSupportsMiddleClickKey));
+
+  // Default (Recent tabs / flag-off) behavior does not set middle-click key.
+  auto recent_tabs_submenu = actions::ActionItem::Builder()
+                                 .SetActionId(kActionRecentTabsSubmenu)
+                                 .Build();
+  dynamic_menu.CreateRecentTabsActionForTesting(recent_tabs_submenu.get(),
+                                                make_items());
+  const auto& recent_children = recent_tabs_submenu->GetChildren().children();
+  ASSERT_EQ(recent_children.size(), 4u);
+  EXPECT_FALSE(recent_children[1]->GetProperty(
+      AppMenuActionItem::kSupportsMiddleClickKey));
+  ASSERT_EQ(recent_children[2]->GetChildren().children().size(), 1u);
+  EXPECT_FALSE(recent_children[2]->GetChildren().children()[0]->GetProperty(
+      AppMenuActionItem::kSupportsMiddleClickKey));
 }
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING) && !BUILDFLAG(IS_CHROMEOS)

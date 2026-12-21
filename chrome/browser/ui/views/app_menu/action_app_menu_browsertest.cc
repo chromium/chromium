@@ -65,6 +65,7 @@
 #include "components/sync/base/pref_names.h"
 #include "components/sync/base/user_selectable_type.h"
 #include "components/sync/engine/data_type_activation_response.h"
+#include "components/sync/engine/data_type_processor.h"
 #include "components/sync/model/data_type_activation_request.h"
 #include "components/sync/model/data_type_controller_delegate.h"
 #include "components/sync/service/sync_service.h"
@@ -95,6 +96,7 @@
 #include "ui/gfx/animation/animation.h"
 #include "ui/gfx/animation/animation_test_api.h"
 #include "ui/gfx/color_palette.h"
+#include "ui/gfx/geometry/point.h"
 #include "ui/views/controls/menu/menu_controller.h"
 #include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/controls/menu/menu_runner.h"
@@ -210,6 +212,42 @@ class ActionAppMenuBrowserTest : public InProcessBrowserTest {
           identity_manager,
           signin::WithGeneratedUserInfo(account_info, "Test"));
     }
+  }
+
+  void SignInWithTabAndHistorySync() {
+    SignIn();
+    syncer::SyncUserSettings* user_settings =
+        SyncServiceFactory::GetForProfile(browser()->GetProfile())
+            ->GetUserSettings();
+    user_settings->SetSelectedType(syncer::UserSelectableType::kTabs, true);
+    user_settings->SetSelectedType(syncer::UserSelectableType::kHistory, true);
+  }
+
+  std::unique_ptr<syncer::DataTypeProcessor> StartSessionSync() {
+    SignInWithTabAndHistorySync();
+    sync_sessions::SessionSyncService* session_sync_service =
+        SessionSyncServiceFactory::GetForProfile(browser()->GetProfile());
+    syncer::DataTypeActivationRequest activation_request;
+    activation_request.cache_guid = "test_cache_guid";
+    activation_request.error_handler = base::DoNothing();
+
+    std::unique_ptr<syncer::DataTypeActivationResponse> activation_response;
+    base::RunLoop loop;
+    session_sync_service->GetControllerDelegate()->OnSyncStarting(
+        activation_request,
+        base::BindLambdaForTesting(
+            [&](std::unique_ptr<syncer::DataTypeActivationResponse> response) {
+              activation_response = std::move(response);
+              loop.Quit();
+            }));
+    loop.Run();
+    CHECK(activation_response);
+    CHECK(activation_response->type_processor);
+    std::unique_ptr<syncer::DataTypeProcessor> sync_processor =
+        std::move(activation_response->type_processor);
+    sync_processor->ConnectSync(
+        std::make_unique<testing::NiceMock<syncer::MockCommitQueue>>());
+    return sync_processor;
   }
 
  private:
@@ -653,42 +691,6 @@ class ActionAppMenuWithOtherDeviceTabsBrowserTest
  public:
   ActionAppMenuWithOtherDeviceTabsBrowserTest() {
     feature_list_.InitAndEnableFeature(syncer::kCrossDeviceTabsInAppMenu);
-  }
-
-  void SignInWithTabAndHistorySync() {
-    SignIn();
-    syncer::SyncUserSettings* user_settings =
-        SyncServiceFactory::GetForProfile(browser()->GetProfile())
-            ->GetUserSettings();
-    user_settings->SetSelectedType(syncer::UserSelectableType::kTabs, true);
-    user_settings->SetSelectedType(syncer::UserSelectableType::kHistory, true);
-  }
-
-  std::unique_ptr<syncer::DataTypeProcessor> StartSessionSync() {
-    SignInWithTabAndHistorySync();
-    sync_sessions::SessionSyncService* session_sync_service =
-        SessionSyncServiceFactory::GetForProfile(browser()->GetProfile());
-    syncer::DataTypeActivationRequest activation_request;
-    activation_request.cache_guid = "test_cache_guid";
-    activation_request.error_handler = base::DoNothing();
-
-    std::unique_ptr<syncer::DataTypeActivationResponse> activation_response;
-    base::RunLoop loop;
-    session_sync_service->GetControllerDelegate()->OnSyncStarting(
-        activation_request,
-        base::BindLambdaForTesting(
-            [&](std::unique_ptr<syncer::DataTypeActivationResponse> response) {
-              activation_response = std::move(response);
-              loop.Quit();
-            }));
-    loop.Run();
-    CHECK(activation_response);
-    CHECK(activation_response->type_processor);
-    std::unique_ptr<syncer::DataTypeProcessor> sync_processor =
-        std::move(activation_response->type_processor);
-    sync_processor->ConnectSync(
-        std::make_unique<testing::NiceMock<syncer::MockCommitQueue>>());
-    return sync_processor;
   }
 
   void SetSessionVisibility(RecentTabsBuilderTestHelper& helper,
@@ -1211,6 +1213,96 @@ IN_PROC_BROWSER_TEST_F(ActionAppMenuWithOtherDeviceTabsBrowserTest,
 }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
+IN_PROC_BROWSER_TEST_F(ActionAppMenuWithOtherDeviceTabsBrowserTest,
+                       OtherDeviceTabsMiddleClickKeepsMenuOpen) {
+  std::unique_ptr<syncer::DataTypeProcessor> sync_processor =
+      StartSessionSync();
+
+  const base::Time now = base::Time::Now();
+  RecentTabsBuilderTestHelper helper;
+  helper.AddSession();
+  helper.AddWindow(0);
+  // Add enough tabs (> kMaxInlineTabsSingleDevice) so that the device has both
+  // inline tabs and a "More tabs" overflow submenu.
+  for (int i = 0; i < 12; ++i) {
+    helper.AddTabWithInfo(0, 0, now - base::Minutes(20 - i),
+                          u"Remote Tab " + base::NumberToString16(i));
+  }
+  helper.ExportToSessionSync(sync_processor.get());
+
+  AppMenuControl* menu_control = GetMenuControl();
+  ASSERT_TRUE(menu_control);
+  menu_control->ShowMenuWithFlags(views::MenuRunner::NO_FLAGS);
+
+  ActionAppMenu* action_menu = menu_control->GetActionAppMenuForTesting();
+  ASSERT_TRUE(action_menu);
+  views::MenuItemView* other_device_tabs_item =
+      action_menu->root_menu_item_for_testing()->GetMenuItemByID(
+          kActionOtherDeviceTabsSubmenu);
+  ASSERT_TRUE(other_device_tabs_item);
+  action_menu->WillShowMenu(other_device_tabs_item);
+
+  views::MenuItemView* inline_tab_item =
+      FindMenuItemByTitle(other_device_tabs_item, u"Remote Tab 11");
+  ASSERT_TRUE(inline_tab_item);
+
+  auto make_mouse_release = [](int flags, int changed_flags) {
+    return ui::MouseEvent(ui::EventType::kMouseReleased, gfx::Point(),
+                          gfx::Point(), base::TimeTicks(), flags,
+                          changed_flags);
+  };
+  const ui::MouseEvent middle_click = make_mouse_release(
+      ui::EF_MIDDLE_MOUSE_BUTTON, ui::EF_MIDDLE_MOUSE_BUTTON);
+  const ui::MouseEvent shift_middle_click =
+      make_mouse_release(ui::EF_MIDDLE_MOUSE_BUTTON | ui::EF_SHIFT_DOWN,
+                         ui::EF_MIDDLE_MOUSE_BUTTON);
+  const ui::MouseEvent left_click =
+      make_mouse_release(ui::EF_LEFT_MOUSE_BUTTON, ui::EF_LEFT_MOUSE_BUTTON);
+
+  EXPECT_TRUE(action_menu->IsTriggerableEvent(inline_tab_item, middle_click));
+  EXPECT_TRUE(action_menu->ShouldExecuteCommandWithoutClosingMenu(
+      inline_tab_item->GetCommand(), middle_click));
+  EXPECT_FALSE(action_menu->ShouldExecuteCommandWithoutClosingMenu(
+      inline_tab_item->GetCommand(), shift_middle_click));
+  EXPECT_FALSE(action_menu->ShouldExecuteCommandWithoutClosingMenu(
+      inline_tab_item->GetCommand(), left_click));
+
+  // Middle-clicking the remote tab opens it in the background (without
+  // switching away from the currently active WebContents).
+  const int initial_tab_count = browser()->GetTabStripModel()->count();
+  content::WebContents* const initial_active_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  action_menu->ExecuteCommand(inline_tab_item->GetCommand(),
+                              ui::EF_MIDDLE_MOUSE_BUTTON);
+  EXPECT_TRUE(menu_control->IsMenuShowing());
+  EXPECT_EQ(initial_tab_count + 1, browser()->GetTabStripModel()->count());
+  EXPECT_EQ(initial_active_contents,
+            browser()->GetTabStripModel()->GetActiveWebContents());
+
+  // Overflow tabs inside the "More tabs" flyout also support middle-click,
+  // while the flyout item itself does not.
+  views::MenuItemView* more_tabs_item = nullptr;
+  for (views::MenuItemView* item :
+       other_device_tabs_item->GetSubmenu()->GetMenuItems()) {
+    if (item->HasSubmenu()) {
+      more_tabs_item = item;
+      break;
+    }
+  }
+  ASSERT_TRUE(more_tabs_item);
+  EXPECT_FALSE(action_menu->ShouldExecuteCommandWithoutClosingMenu(
+      more_tabs_item->GetCommand(), middle_click));
+
+  views::MenuItemView* overflow_tab_item =
+      FindMenuItemByTitle(more_tabs_item, u"Remote Tab 0");
+  ASSERT_TRUE(overflow_tab_item);
+  EXPECT_TRUE(action_menu->IsTriggerableEvent(overflow_tab_item, middle_click));
+  EXPECT_TRUE(action_menu->ShouldExecuteCommandWithoutClosingMenu(
+      overflow_tab_item->GetCommand(), middle_click));
+
+  menu_control->CloseMenu();
+}
+
 IN_PROC_BROWSER_TEST_F(ActionAppMenuWithoutOtherDeviceTabsBrowserTest,
                        OtherDeviceTabsSubmenuFlagOff) {
   SignIn();
@@ -1513,6 +1605,47 @@ IN_PROC_BROWSER_TEST_F(
             FindMenuItemByTitle(other_device_tabs_item,
                                 l10n_util::GetStringUTF16(
                                     IDS_OTHER_DEVICE_TABS_MANAGE_VISIBILITY)));
+
+  menu_control->CloseMenu();
+}
+
+IN_PROC_BROWSER_TEST_F(ActionAppMenuWithoutOtherDeviceTabsBrowserTest,
+                       RecentTabsRemoteTabMiddleClickClosesMenu) {
+  std::unique_ptr<syncer::DataTypeProcessor> sync_processor =
+      StartSessionSync();
+
+  const base::Time now = base::Time::Now();
+  RecentTabsBuilderTestHelper helper;
+  helper.AddSession();
+  helper.AddWindow(0);
+  helper.AddTabWithInfo(0, 0, now - base::Minutes(5), u"Remote Tab");
+  helper.ExportToSessionSync(sync_processor.get());
+
+  AppMenuControl* menu_control = GetMenuControl();
+  ASSERT_TRUE(menu_control);
+  menu_control->ShowMenuWithFlags(views::MenuRunner::NO_FLAGS);
+
+  ActionAppMenu* action_menu = menu_control->GetActionAppMenuForTesting();
+  ASSERT_TRUE(action_menu);
+  views::MenuItemView* recent_tabs_item =
+      action_menu->root_menu_item_for_testing()->GetMenuItemByID(
+          kActionRecentTabsSubmenu);
+  ASSERT_TRUE(recent_tabs_item);
+  action_menu->WillShowMenu(recent_tabs_item);
+
+  views::MenuItemView* device_item =
+      FindMenuItemByTitle(recent_tabs_item, GetSessionName(helper, 0));
+  ASSERT_TRUE(device_item);
+  views::MenuItemView* remote_tab_item =
+      FindMenuItemByTitle(device_item, u"Remote Tab");
+  ASSERT_TRUE(remote_tab_item);
+
+  const ui::MouseEvent middle_click(ui::EventType::kMouseReleased, gfx::Point(),
+                                    gfx::Point(), base::TimeTicks(),
+                                    ui::EF_MIDDLE_MOUSE_BUTTON,
+                                    ui::EF_MIDDLE_MOUSE_BUTTON);
+  EXPECT_FALSE(action_menu->ShouldExecuteCommandWithoutClosingMenu(
+      remote_tab_item->GetCommand(), middle_click));
 
   menu_control->CloseMenu();
 }

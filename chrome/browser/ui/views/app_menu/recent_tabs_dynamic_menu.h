@@ -43,13 +43,13 @@ class RecentTabsDynamicMenu : public syncer::DeviceInfoTracker::Observer {
 
   void CreateRecentTabsActionForTesting(
       actions::BaseAction* parent_item,
-      const std::vector<RecentTabItem>& recent_tabs) {
-    CreateRecentTabsAction(parent_item, recent_tabs);
-  }
+      const std::vector<RecentTabItem>& recent_tabs,
+      bool supports_middle_click = false);
 
  private:
   void CreateRecentTabsAction(actions::BaseAction* parent_item,
-                              const std::vector<RecentTabItem>& recent_tabs);
+                              const std::vector<RecentTabItem>& recent_tabs,
+                              bool supports_middle_click);
 
   void FetchFavicon(actions::ActionItem* action_item,
                     const RecentTabItem& item);
