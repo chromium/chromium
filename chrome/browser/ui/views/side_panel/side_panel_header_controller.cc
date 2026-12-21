@@ -71,7 +71,8 @@ std::unique_ptr<views::ImageButton> CreateImageButton(
       std::move(callback), icon,
       ChromeLayoutProvider::Get()->GetDistanceMetric(
           ChromeDistanceMetric::DISTANCE_SIDE_PANEL_HEADER_VECTOR_ICON_SIZE),
-      kColorSidePanelHeaderButtonIcon, kColorSidePanelHeaderButtonIconDisabled);
+      kColorSidePanelHeaderButtonIcon, kColorSidePanelHeaderButtonIconDisabled,
+      kColorSidePanelHeaderButtonIconHovered);
   ConfigureControlButton(image_button.get());
   return image_button;
 }
@@ -151,16 +152,16 @@ SidePanelHeaderController::CreatePinButton() {
       features::IsRoundedIconsEnabled() ? kKeepIcon : kKeepOldIcon;
   views::SetImageFromVectorIconWithColor(
       button.get(), pin_icon,
-      {kColorSidePanelHeaderButtonIcon,
-       kColorSidePanelHeaderButtonIconDisabled},
+      {kColorSidePanelHeaderButtonIcon, kColorSidePanelHeaderButtonIconDisabled,
+       kColorSidePanelHeaderButtonIconHovered},
       dip_size);
 
   const gfx::VectorIcon& unpin_icon =
       features::IsRoundedIconsEnabled() ? kKeepOffIcon : kKeepOffOldIcon;
   views::SetToggledImageFromVectorIconWithColor(
       button.get(), unpin_icon, dip_size,
-      {kColorSidePanelHeaderButtonIcon,
-       kColorSidePanelHeaderButtonIconDisabled});
+      {kColorSidePanelHeaderButtonIcon, kColorSidePanelHeaderButtonIconDisabled,
+       kColorSidePanelHeaderButtonIconHovered});
 
   button->SetProperty(views::kElementIdentifierKey,
                       kSidePanelPinButtonElementId);

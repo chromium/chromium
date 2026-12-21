@@ -17,9 +17,12 @@
 #include "components/color/color_mixers.h"
 #include "components/search/ntp_features.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkColor.h"
+#include "ui/color/color_mixer.h"
 #include "ui/color/color_mixers.h"
 #include "ui/color/color_provider.h"
 #include "ui/color/color_provider_key.h"
+#include "ui/color/color_recipe.h"
 #include "ui/gfx/color_palette.h"
 
 namespace {
@@ -130,6 +133,26 @@ TEST(ChromeColorMixersTest, AgentTabAlertIndicatorTokensDefined) {
     EXPECT_NE(center, edge);
     EXPECT_NE(needs_attention, done);
   }
+}
+
+TEST(ChromeColorMixersTest,
+     SidePanelHeaderButtonIconHoveredFollowsCustomTheme) {
+  ui::ColorProviderKey default_key;
+  default_key.color_mode = ColorMode::kLight;
+  const auto default_provider = BuildColorProvider(default_key);
+  EXPECT_EQ(default_provider->GetColor(kColorSidePanelHeaderButtonIconHovered),
+            default_provider->GetColor(kColorSidePanelHeaderButtonIcon));
+
+  ui::ColorProviderKey custom_key;
+  custom_key.color_mode = ColorMode::kLight;
+  custom_key.custom_theme =
+      base::MakeRefCounted<CustomThemeSupplier>(ThemeType::kExtension);
+  auto custom_provider = BuildColorProvider(custom_key);
+  ui::ColorMixer& mixer = custom_provider->AddMixer();
+  mixer[kColorToolbarText] = {SK_ColorWHITE};
+
+  EXPECT_EQ(custom_provider->GetColor(kColorSidePanelHeaderButtonIconHovered),
+            SK_ColorWHITE);
 }
 
 }  // namespace
