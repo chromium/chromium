@@ -106,6 +106,38 @@ enum OriginPermissionSource {
   "enterprise_policy"
 };
 
+// ============================================================================
+// PROTOTYPE ONLY -- SECURITY REVIEW REQUIRED BEFORE ANY FEATURE FLAG FLIP
+//
+// The per-agent origin-settings and writeable-tab navigation review APIs
+// (`AgentOriginSettings`, `getOriginSettings`, `setOriginSettings`,
+// `getTaskAllowedOrigins`, `onNavigationReviewRequested`, and
+// `respondToNavigationReview`) exist strictly for prototyping and figuring out
+// the trust boundary across the four origin-control layers (user, enterprise
+// policy, Chrome, and agent), gated behind disabled-by-default feature flags
+// (`features::kAgents`, `features::kAgentsOriginGating`, and
+// `extensions_features::kApiAgent`). They MUST undergo a dedicated security
+// review prior to any feature flag flip or rollout.
+//
+// Trust boundary note: `getOriginSettings()` and `setOriginSettings()` are
+// scoped strictly to the calling agent's own per-agent origin settings and can
+// never read or modify global user settings (`chrome://settings/ai/agents`),
+// enterprise policy, or Chrome-level navigation policy checks.
+// ============================================================================
+
+// Per-agent always-allowed and always-disallowed HTTP(S) origin lists owned by
+// the calling agent.
+dictionary AgentOriginSettings {
+  // Canonical HTTP(S) origins this agent prefers to allow without invoking its
+  // per-navigation self-critic (still subject to enterprise policy, global
+  // user disallow settings, and Chrome's navigation policy checks).
+  sequence<DOMString> alwaysAllowedOrigins;
+
+  // Canonical HTTP(S) origins this agent disallows navigating to. Takes
+  // precedence over <code>alwaysAllowedOrigins</code>.
+  sequence<DOMString> alwaysDisallowedOrigins;
+};
+
 // An origin an agent task is allowed to navigate to, together with who granted
 // permission.
 dictionary AllowedOrigin {
@@ -494,15 +526,34 @@ interface Agent {
   static Promise<undefined> setTaskPermissions(DOMString conversationId,
                                                TaskPermissions permissions);
 
+  // Returns the calling agent's own per-agent origin settings (never global
+  // user settings).
+  // |Returns|: Resolves with the calling agent's canonicalized origin lists.
+  // |PromiseValue|: settings
+  static Promise<AgentOriginSettings> getOriginSettings();
+
+  // Updates the calling agent's own per-agent origin settings. Omitted fields
+  // are left unchanged; provided lists replace the corresponding stored list
+  // for this agent only (never global user settings). Disallowed origins take
+  // precedence over allowed origins. Rejects if any entry is not a valid
+  // HTTP(S) origin or exceeds the list limit.
+  // |settings|: The per-agent origin lists to update.
+  // |Returns|: Resolves with the resulting canonicalized origin settings.
+  // |PromiseValue|: settings
+  static Promise<AgentOriginSettings> setOriginSettings(
+      AgentOriginSettings settings);
+
   // Returns the current list of origins the active task in
   // <code>conversationId</code> is allowed to navigate to (combining
-  // enterprise policy, profile-wide always-allowed settings, and active task
-  // grants, minus any always-disallowed origins), along with who granted each
-  // permission.
+  // enterprise policy, profile-wide user always-allowed settings, active task
+  // grants, and per-agent always-allowed settings, minus any disallowed
+  // origins), along with who granted each permission.
   // TODO(crbug.com/593046030): Decide before launch whether this getter should
   // only return origins this task requested or was granted instead of exposing
-  // the shared profile-wide always-allowed list across agents (and align prompt
-  // skipping in startTask/setTaskPermissions with that decision).
+  // the shared profile-wide always-allowed list across agents or revealing
+  // global user/policy always-disallowed origins by filtering out per-agent
+  // entries (and align prompt skipping in startTask/setTaskPermissions with
+  // that decision).
   // |conversationId|: Identifies the conversation. Must be non-empty, at most
   // 256 characters, and match an existing conversation with an active task.
   // |Returns|: Resolves with the allowed origins and their grant sources.

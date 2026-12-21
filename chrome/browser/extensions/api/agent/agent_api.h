@@ -185,6 +185,44 @@ class AgentSetTaskPermissionsFunction : public ExtensionFunction {
       agents::AgentTaskPermissionResult result);
 };
 
+// PROTOTYPE ONLY -- SECURITY REVIEW REQUIRED BEFORE ANY FEATURE FLAG FLIP:
+// `AgentGetOriginSettingsFunction`, `AgentSetOriginSettingsFunction`,
+// `AgentGetTaskAllowedOriginsFunction`, and
+// `AgentRespondToNavigationReviewFunction` exist strictly for prototyping and
+// exploring the trust boundary across user, enterprise policy, Chrome, and
+// agent origin controls, and require a dedicated security review before any
+// feature flag flip.
+
+// Implements `chrome.agent.getOriginSettings()`.
+class AgentGetOriginSettingsFunction : public ExtensionFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("agent.getOriginSettings", AGENT_GETORIGINSETTINGS)
+  AgentGetOriginSettingsFunction();
+  AgentGetOriginSettingsFunction(const AgentGetOriginSettingsFunction&) =
+      delete;
+  AgentGetOriginSettingsFunction& operator=(
+      const AgentGetOriginSettingsFunction&) = delete;
+
+ private:
+  ~AgentGetOriginSettingsFunction() override;
+  ResponseAction Run() override;
+};
+
+// Implements `chrome.agent.setOriginSettings()`.
+class AgentSetOriginSettingsFunction : public ExtensionFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("agent.setOriginSettings", AGENT_SETORIGINSETTINGS)
+  AgentSetOriginSettingsFunction();
+  AgentSetOriginSettingsFunction(const AgentSetOriginSettingsFunction&) =
+      delete;
+  AgentSetOriginSettingsFunction& operator=(
+      const AgentSetOriginSettingsFunction&) = delete;
+
+ private:
+  ~AgentSetOriginSettingsFunction() override;
+  ResponseAction Run() override;
+};
+
 // Implements `chrome.agent.getTaskAllowedOrigins()`.
 class AgentGetTaskAllowedOriginsFunction : public ExtensionFunction {
  public:

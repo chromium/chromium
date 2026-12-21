@@ -8,6 +8,7 @@
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_features.h"
+#include "extensions/browser/extension_prefs_factory.h"
 #include "extensions/browser/extension_registry_factory.h"
 #include "extensions/browser/image_loader_factory.h"
 
@@ -28,6 +29,7 @@ AgentServiceFactory* AgentServiceFactory::GetInstance() {
 AgentServiceFactory::AgentServiceFactory()
     : ProfileKeyedServiceFactory("AgentService",
                                  ProfileSelections::BuildForRegularProfile()) {
+  DependsOn(extensions::ExtensionPrefsFactory::GetInstance());
   DependsOn(extensions::ExtensionRegistryFactory::GetInstance());
   DependsOn(extensions::ImageLoaderFactory::GetInstance());
 }

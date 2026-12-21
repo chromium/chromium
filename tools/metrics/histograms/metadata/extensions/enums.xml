@@ -3001,6 +3001,8 @@ Called by update_extension_histograms.py.-->
   <int value="2035" label="AGENT_GETTASKALLOWEDORIGINS"/>
   <int value="2036" label="AGENT_RESPONDTONAVIGATIONREVIEW"/>
   <int value="2037" label="AGENT_QUERYTASKPERMISSIONS"/>
+  <int value="2038" label="AGENT_GETORIGINSETTINGS"/>
+  <int value="2039" label="AGENT_SETORIGINSETTINGS"/>
 </enum>
 
 <!-- LINT.ThenChange(//extensions/browser/extension_function_histogram_value.h:HistogramValue) -->

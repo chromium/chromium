@@ -685,6 +685,56 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
+                       PerAgentOriginSettingsRespectHigherLayers) {
+  const GURL start_url =
+      embedded_test_server()->GetURL("start.example", "/empty.html");
+  const GURL agent_allowed_url =
+      embedded_test_server()->GetURL("agent-allowed.example", "/empty.html");
+  const GURL agent_disallowed_url =
+      embedded_test_server()->GetURL("agent-disallowed.example", "/empty.html");
+  const GURL chrome_denied_url =
+      embedded_test_server()->GetURL("chrome-denied.example", "/empty.html");
+  const GURL policy_denied_url =
+      embedded_test_server()->GetURL("policy-denied.example", "/empty.html");
+
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+
+  Agent::Conversation::Permissions permissions;
+  permissions.allowed_write_tabs = {active_tab_handle()};
+  SetActiveTask(std::move(permissions));
+
+  ASSERT_TRUE(service()->SetAgentOriginSettings(
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      std::vector<url::Origin>{url::Origin::Create(agent_allowed_url),
+                               url::Origin::Create(chrome_denied_url),
+                               url::Origin::Create(policy_denied_url)},
+      std::vector<url::Origin>{url::Origin::Create(agent_disallowed_url)}));
+  service()->SetEnterprisePolicyDisallowedOriginsForTesting(
+      {url::Origin::Create(policy_denied_url)});
+  service()->SetChromeNavigationPolicyCallbackForTesting(
+      base::BindLambdaForTesting(
+          [&](const NavigationReviewRequest& req,
+              base::OnceCallback<void(NavigationReviewDecision)> cb) {
+            if (url::Origin::Create(req.destination_url) ==
+                url::Origin::Create(chrome_denied_url)) {
+              std::move(cb).Run(NavigationReviewDecision::kDeny);
+              return;
+            }
+            std::move(cb).Run(NavigationReviewDecision::kAllow);
+          }));
+
+  // Enterprise policy, Chrome policy, and per-agent disallow all block.
+  EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(policy_denied_url));
+  EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(chrome_denied_url));
+  EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(agent_disallowed_url));
+  EXPECT_EQ(start_url, web_contents()->GetLastCommittedURL());
+
+  // Per-agent always-allowed permits navigation once Chrome policy allows.
+  EXPECT_EQ(net::OK, NavigateFromApi(agent_allowed_url));
+  EXPECT_EQ(agent_allowed_url, web_contents()->GetLastCommittedURL());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
                        ChromePolicyStubDenyAndPromptGateNavigations) {
   const GURL start_url =
       embedded_test_server()->GetURL("start.example", "/empty.html");

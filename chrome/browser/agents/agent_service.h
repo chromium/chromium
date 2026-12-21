@@ -60,6 +60,26 @@ class AgentPaneManager;
 class AgentTabGroupCoordinator;
 #endif  // !BUILDFLAG(IS_ANDROID)
 
+// Maximum number of entries permitted in a single per-agent allow or disallow
+// origin list stored in `extensions::ExtensionPrefs`.
+inline constexpr size_t kMaxPerAgentOriginListSize = 500;
+
+// Per-agent always-allowed and always-disallowed HTTP(S) origin lists stored
+// in `extensions::ExtensionPrefs` (automatically cleaned up on uninstall).
+struct AgentOriginSettings {
+  AgentOriginSettings();
+  AgentOriginSettings(const AgentOriginSettings&);
+  AgentOriginSettings& operator=(const AgentOriginSettings&);
+  AgentOriginSettings(AgentOriginSettings&&) noexcept;
+  AgentOriginSettings& operator=(AgentOriginSettings&&) noexcept;
+  ~AgentOriginSettings();
+
+  bool operator==(const AgentOriginSettings&) const = default;
+
+  std::vector<url::Origin> always_allowed_origins;
+  std::vector<url::Origin> always_disallowed_origins;
+};
+
 // Profile-scoped service that tracks enabled extensions declaring the `agent`
 // manifest key, exposing one `Agent` per extension and notifying observers when
 // agents are added, removed, or updated. Disabled, blocked, and uninstalled
@@ -360,7 +380,8 @@ class AgentService : public KeyedService,
   base::WeakPtr<AgentService> GetWeakPtr();
 
   // Reviews a primary-main-frame API or renderer-initiated navigation in
-  // writeable `tab` using the following order:
+  // writeable `tab` across the four origin-control layers (enterprise policy,
+  // user settings, Chrome policy, and per-agent settings / self-critic):
   //   1. Active-task write ownership: if no active task has write access to
   //      `tab`, returns `!is_api_initiated` immediately (never blocking a
   //      plain user tab).
@@ -368,19 +389,28 @@ class AgentService : public KeyedService,
   //      while allowing user renderer browsing).
   //   3. Scheme checks: allows `about:blank` and blocks non-HTTP(S) schemes on
   //      unpaused write tabs.
-  //   4. Fast-path deny: profile `always_disallowed_origins` (overridden by
-  //      auto-approve / YOLO mode for now).
-  //   5. Higher-trust fast-path allow: same-origin, profile
-  //      `always_allowed_origins`, enterprise policy, non-agent task grants,
-  //      or auto-approve (YOLO) mode.
+  //   4. Hard denials (overridden by auto-approve / YOLO mode for now):
+  //      enterprise policy disallow, profile-wide user `always_disallowed`,
+  //      and owning agent's per-agent `always_disallowed`.
+  //   5. Higher-trust fast-path allows: same-origin, enterprise policy allow,
+  //      profile-wide user `always_allowed`, non-agent task grants, or
+  //      auto-approve (YOLO) mode.
   //   6. Chrome navigation policy stub (`kAllow` / `kDeny` / `kPrompt`).
   //   7. Agent layer (only after Chrome returns `kAllow`): existing `kAgent`
-  //      task grants allow immediately; otherwise forwards to the owning agent
-  //      self-critic (`onNavigationReviewRequested` ->
-  //      `RespondToNavigationReview()`), failing closed on dispatch failure.
-  //      When no self-critic listener is registered, temporarily falls back
-  //      for backwards compatibility to allowing renderer navigations and
-  //      active co-browse side-panel/pane tabs.
+  //      task grants and owning agent's per-agent `always_allowed` permit
+  //      immediately; otherwise forwards to the owning agent self-critic
+  //      (`onNavigationReviewRequested` -> `RespondToNavigationReview()`),
+  //      failing closed on dispatch failure. When no self-critic listener is
+  //      registered, temporarily falls back for backwards compatibility to
+  //      allowing renderer navigations and active co-browse side-panel/pane
+  //      tabs.
+  //
+  // PROTOTYPE ONLY -- SECURITY REVIEW REQUIRED BEFORE ANY FEATURE FLAG FLIP:
+  // This multi-layer review pipeline and the per-agent origin settings APIs
+  // below exist strictly for prototyping and figuring out the trust boundary
+  // across the four control layers behind disabled-by-default flags
+  // (`features::kAgents` / `features::kAgentsOriginGating`). They require a
+  // dedicated security review prior to any feature flag flip.
   //
   // Already-pending reviews fail closed (`false`) if the tab is paused, write
   // access is revoked, the task stops, or the agent unloads while waiting.
@@ -396,6 +426,21 @@ class AgentService : public KeyedService,
       bool is_redirect,
       bool is_api_initiated,
       base::OnceCallback<void(bool)> callback);
+
+  // Returns the per-agent origin settings stored for `extension_id`, or
+  // `std::nullopt` if `extension_id` is not a loaded agent. Scoped strictly to
+  // `extension_id` (does not return global user settings).
+  std::optional<AgentOriginSettings> GetAgentOriginSettings(
+      const extensions::ExtensionId& extension_id) const;
+
+  // Updates the per-agent origin settings stored for `extension_id` and
+  // returns the resulting canonical settings, or `std::nullopt` if
+  // `extension_id` is not a loaded agent or validation fails. Scoped strictly
+  // to `extension_id` (cannot modify global user settings).
+  std::optional<AgentOriginSettings> SetAgentOriginSettings(
+      const extensions::ExtensionId& extension_id,
+      const std::optional<std::vector<url::Origin>>& always_allowed,
+      const std::optional<std::vector<url::Origin>>& always_disallowed);
 
   // Delivers the agent self-critic's `decision` for pending review
   // `request_id`. Returns false if `request_id` is unknown, does not belong to
@@ -432,6 +477,11 @@ class AgentService : public KeyedService,
   // Overrides enterprise-policy allowed origins for testing until replaced or
   // `Shutdown()`.
   void SetEnterprisePolicyAllowedOriginsForTesting(
+      base::flat_set<url::Origin> origins);
+
+  // Overrides enterprise-policy disallowed origins for testing until replaced
+  // or `Shutdown()`.
+  void SetEnterprisePolicyDisallowedOriginsForTesting(
       base::flat_set<url::Origin> origins);
 
   void AddObserver(Observer* observer);
@@ -471,6 +521,11 @@ class AgentService : public KeyedService,
   bool HasTaskOriginGrant(const extensions::ExtensionId& extension_id,
                           std::string_view conversation_id,
                           const url::Origin& origin) const;
+  // Returns whether `origin` is blocked for `extension_id` by enterprise
+  // policy, global user `always_disallowed_origins`, or `extension_id`'s
+  // per-agent `always_disallowed_origins` (false when auto-approve is on).
+  bool IsOriginDisallowedForAgent(const extensions::ExtensionId& extension_id,
+                                  const url::Origin& origin) const;
   // Removes any tabs from `paused_actuation_tabs_` that are no longer in any
   // active task's `allowed_write_tabs`.
   void PrunePausedActuationTabs();
@@ -596,9 +651,10 @@ class AgentService : public KeyedService,
   // temporarily taken over. Tab-scoped across all agents and pruned only when
   // no active task holds write access to the tab.
   base::flat_set<tabs::TabHandle> paused_actuation_tabs_;
-  // Enterprise-policy allowed origins.
+  // Enterprise-policy allowed and disallowed origins.
   // TODO(crbug.com/593046030): Populate from enterprise policy once defined.
   base::flat_set<url::Origin> enterprise_policy_allowed_origins_;
+  base::flat_set<url::Origin> enterprise_policy_disallowed_origins_;
   // In-flight writeable-tab navigation reviews keyed by opaque `request_id`.
   base::flat_map<std::string, std::unique_ptr<PendingNavigationReview>>
       pending_navigation_reviews_;

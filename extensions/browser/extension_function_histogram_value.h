@@ -2100,6 +2100,8 @@ enum HistogramValue {
   AGENT_GETTASKALLOWEDORIGINS = 2035,
   AGENT_RESPONDTONAVIGATIONREVIEW = 2036,
   AGENT_QUERYTASKPERMISSIONS = 2037,
+  AGENT_GETORIGINSETTINGS = 2038,
+  AGENT_SETORIGINSETTINGS = 2039,
   // Last entry: Add new entries above, then run:
   // tools/metrics/histograms/update_extension_histograms.py
   ENUM_BOUNDARY

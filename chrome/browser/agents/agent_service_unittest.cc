@@ -50,6 +50,7 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/navigation_simulator.h"
+#include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/unloaded_extension_reason.h"
 #include "extensions/common/extension.h"
@@ -2481,6 +2482,193 @@ TEST(AgentServiceNavigationReviewTimeoutTest, SelfCriticTimeoutFailsClosed) {
   // Late response after timeout is rejected.
   EXPECT_FALSE(service->RespondToNavigationReview(
       extension->id(), req_id, NavigationReviewDecision::kAllow));
+}
+
+TEST_F(AgentServiceOriginGatingTest,
+       PerAgentOriginSettingsAndFourLayerPrecedence) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  PrefService* pref_service = profile_.GetPrefs();
+  ASSERT_NE(nullptr, pref_service);
+
+  const extensions::ExtensionId id1 =
+      LoadAgentWithConversations(service, {"c1"});
+  scoped_refptr<const extensions::Extension> ext2 =
+      extensions::ExtensionBuilder("Agent Two")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  LoadExtension(ext2);
+  Agent::Conversation c2;
+  c2.id = "c2";
+  ASSERT_TRUE(service->SetConversations(ext2->id(), {c2}));
+
+  const tabs::TabHandle kTab1(1);
+  const tabs::TabHandle kTab2(2);
+  Agent::Conversation::Task task1;
+  task1.permissions.allowed_write_tabs = {kTab1};
+  ASSERT_TRUE(service->StartTask(id1, "c1", task1));
+  Agent::Conversation::Task task2;
+  task2.permissions.allowed_write_tabs = {kTab2};
+  ASSERT_TRUE(service->StartTask(ext2->id(), "c2", task2));
+
+  const url::Origin kPolicyDisallowed =
+      url::Origin::Create(GURL("https://policy-block.example"));
+  const url::Origin kUserDisallowed =
+      url::Origin::Create(GURL("https://user-block.example"));
+  const url::Origin kAgentDisallowed =
+      url::Origin::Create(GURL("https://agent-block.example"));
+  const url::Origin kAgentAllowed =
+      url::Origin::Create(GURL("https://agent-allow.example"));
+  const url::Origin kChromeDenied =
+      url::Origin::Create(GURL("https://chrome-deny.example"));
+
+  service->SetEnterprisePolicyDisallowedOriginsForTesting({kPolicyDisallowed});
+  ASSERT_TRUE(prefs::AddAlwaysDisallowedOrigin(pref_service, kUserDisallowed));
+
+  // Agent 1 sets its own per-agent origin settings; unknown agent and invalid
+  // origins (non-HTTP(S), opaque, port 0, or over list limit) fail.
+  EXPECT_EQ(std::nullopt, service->GetAgentOriginSettings("unknown"));
+  EXPECT_EQ(
+      std::nullopt,
+      service->SetAgentOriginSettings(
+          "unknown", std::vector<url::Origin>{kAgentAllowed}, std::nullopt));
+  EXPECT_EQ(std::nullopt, service->SetAgentOriginSettings(
+                              id1,
+                              std::vector<url::Origin>{url::Origin::Create(
+                                  GURL("chrome://settings"))},
+                              std::nullopt));
+  EXPECT_EQ(std::nullopt, service->SetAgentOriginSettings(
+                              id1,
+                              std::vector<url::Origin>{url::Origin::Create(
+                                  GURL("https://example.com:0"))},
+                              std::nullopt));
+  EXPECT_EQ(std::nullopt,
+            service->SetAgentOriginSettings(
+                id1, std::nullopt, std::vector<url::Origin>{url::Origin()}));
+  {
+    std::vector<url::Origin> too_many;
+    too_many.reserve(kMaxPerAgentOriginListSize + 1);
+    for (size_t i = 0; i <= kMaxPerAgentOriginListSize; ++i) {
+      too_many.push_back(url::Origin::Create(
+          GURL("https://site" + base::NumberToString(i) + ".example")));
+    }
+    EXPECT_EQ(std::nullopt,
+              service->SetAgentOriginSettings(id1, too_many, std::nullopt));
+  }
+
+  std::optional<AgentOriginSettings> updated = service->SetAgentOriginSettings(
+      id1,
+      std::vector<url::Origin>{kPolicyDisallowed, kUserDisallowed,
+                               kAgentAllowed, kAgentAllowed, kAgentDisallowed,
+                               kChromeDenied},
+      std::vector<url::Origin>{kAgentDisallowed});
+  ASSERT_TRUE(updated.has_value());
+  // Deduplicated and disallow takes precedence over allow within agent lists.
+  EXPECT_THAT(updated->always_allowed_origins,
+              testing::ElementsAre(kPolicyDisallowed, kUserDisallowed,
+                                   kAgentAllowed, kChromeDenied));
+  EXPECT_THAT(updated->always_disallowed_origins,
+              testing::ElementsAre(kAgentDisallowed));
+  // Global user settings are untouched by per-agent updates.
+  EXPECT_TRUE(prefs::GetAlwaysAllowedOrigins(pref_service).empty());
+  EXPECT_THAT(prefs::GetAlwaysDisallowedOrigins(pref_service),
+              testing::ElementsAre(kUserDisallowed));
+
+  int policy_calls = 0;
+  int critic_calls = 0;
+  service->SetChromeNavigationPolicyCallbackForTesting(
+      base::BindLambdaForTesting(
+          [&](const NavigationReviewRequest& req,
+              base::OnceCallback<void(NavigationReviewDecision)> cb) {
+            ++policy_calls;
+            const url::Origin dest = url::Origin::Create(req.destination_url);
+            if (dest == kChromeDenied) {
+              std::move(cb).Run(NavigationReviewDecision::kDeny);
+              return;
+            }
+            std::move(cb).Run(NavigationReviewDecision::kAllow);
+          }));
+  service->SetNavigationReviewDispatchCallback(
+      base::BindLambdaForTesting([&](const NavigationReviewRequest&) {
+        ++critic_calls;
+        return NavigationReviewDispatchResult::kDispatched;
+      }));
+
+  auto run_review = [&](tabs::TabHandle tab, const GURL& dest) {
+    base::test::TestFuture<bool> future;
+    std::string req_id = service->ReviewWriteableTabNavigation(
+        tab, GURL("https://start.example/"), dest, /*is_redirect=*/false,
+        /*is_api_initiated=*/true, future.GetCallback());
+    EXPECT_TRUE(req_id.empty());
+    EXPECT_FALSE(future.IsReady());
+    return future.Get();
+  };
+
+  // Layer 1 (enterprise policy) & Layer 2 (global user) disallow block even
+  // when listed in Agent 1's per-agent always_allowed.
+  EXPECT_FALSE(run_review(kTab1, GURL("https://policy-block.example/")));
+  EXPECT_FALSE(run_review(kTab1, GURL("https://user-block.example/")));
+  // Layer 4 (per-agent disallow) blocks Agent 1 without blocking Agent 2.
+  EXPECT_FALSE(run_review(kTab1, GURL("https://agent-block.example/")));
+  EXPECT_EQ(0, policy_calls);
+
+  // Layer 3 (Chrome policy) still runs BEFORE Agent 1's per-agent allow list
+  // and can deny an origin Agent 1 put in its own per-agent always_allowed.
+  EXPECT_FALSE(run_review(kTab1, GURL("https://chrome-deny.example/")));
+  EXPECT_EQ(1, policy_calls);
+  EXPECT_EQ(0, critic_calls);
+
+  // When Chrome policy returns kAllow, Agent 1's per-agent always_allowed
+  // allows immediately without invoking the self-critic.
+  EXPECT_TRUE(run_review(kTab1, GURL("https://agent-allow.example/")));
+  EXPECT_EQ(2, policy_calls);
+  EXPECT_EQ(0, critic_calls);
+
+  // Agent 2 does NOT inherit Agent 1's per-agent always_allowed (it reaches
+  // the self-critic instead).
+  {
+    base::test::TestFuture<bool> future;
+    std::string req_id = service->ReviewWriteableTabNavigation(
+        kTab2, GURL("https://start.example/"),
+        GURL("https://agent-allow.example/"), /*is_redirect=*/false,
+        /*is_api_initiated=*/true, future.GetCallback());
+    EXPECT_FALSE(req_id.empty());
+    EXPECT_FALSE(future.IsReady());
+    EXPECT_EQ(1, critic_calls);
+    service->CancelPendingNavigationReview(req_id);
+  }
+
+  // `GetTaskAllowedOrigins()` includes Agent 1's effective per-agent allowed
+  // origins with `kAgent` provenance, excluding policy/user/agent disallowed.
+  std::optional<std::vector<AllowedOriginEntry>> allowed1 =
+      service->GetTaskAllowedOrigins(id1, "c1");
+  ASSERT_TRUE(allowed1.has_value());
+  EXPECT_THAT(
+      *allowed1,
+      testing::ElementsAre(
+          AllowedOriginEntry{kAgentAllowed, OriginPermissionSource::kAgent},
+          AllowedOriginEntry{kChromeDenied, OriginPermissionSource::kAgent}));
+
+  // Stored in `ExtensionPrefs`, so uninstalling an agent automatically deletes
+  // its per-agent origin settings without affecting other agents.
+  extensions::ExtensionPrefs* ext_prefs =
+      extensions::ExtensionPrefs::Get(&profile_);
+  ASSERT_NE(nullptr, ext_prefs);
+  ASSERT_TRUE(service->SetAgentOriginSettings(
+      ext2->id(), std::vector<url::Origin>{kAgentAllowed}, std::nullopt));
+  ASSERT_TRUE(service->SetAgentOriginSettings(
+      id1, std::vector<url::Origin>{kAgentAllowed}, std::nullopt));
+  ext_prefs->DeleteExtensionPrefs(id1);
+  std::optional<AgentOriginSettings> after_delete =
+      service->GetAgentOriginSettings(id1);
+  ASSERT_TRUE(after_delete.has_value());
+  EXPECT_TRUE(after_delete->always_allowed_origins.empty());
+  EXPECT_TRUE(after_delete->always_disallowed_origins.empty());
+  std::optional<AgentOriginSettings> ext2_settings =
+      service->GetAgentOriginSettings(ext2->id());
+  ASSERT_TRUE(ext2_settings.has_value());
+  EXPECT_THAT(ext2_settings->always_allowed_origins,
+              testing::ElementsAre(kAgentAllowed));
 }
 
 TEST_F(AgentServiceTest, GetTaskAllowedOriginsTracksProvenanceAndPrecedence) {

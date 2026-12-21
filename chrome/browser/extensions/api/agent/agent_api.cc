@@ -117,6 +117,7 @@ constexpr char kNoActiveTaskError[] = "Conversation has no active task: *.";
 constexpr char kNavigationReviewNotFoundError[] =
     "Navigation review request not found: *.";
 constexpr char kInvalidOriginError[] = "Invalid origin: *.";
+constexpr char kInvalidOriginSettingsError[] = "Invalid origin settings.";
 constexpr char kSessionAttachFailedError[] =
     "Session not found or already attached: *.";
 constexpr char kTextTooLongError[] = "* is limited to * characters.";
@@ -405,7 +406,7 @@ base::expected<url::Origin, std::string> ParseOrigin(std::string_view input) {
         ErrorUtils::FormatErrorMessage(kInvalidOriginError, input));
   }
   url::Origin origin = url::Origin::Create(gurl);
-  if (origin.opaque()) {
+  if (!agents::prefs::IsValidHttpOrHttpsOrigin(origin)) {
     return base::unexpected(
         ErrorUtils::FormatErrorMessage(kInvalidOriginError, input));
   }
@@ -509,6 +510,40 @@ base::expected<agents::Agent::Conversation::Task, std::string> ParseTask(
   task.description = std::move(description);
   task.permissions = std::move(permissions);
   return task;
+}
+
+api::agent::AgentOriginSettings ToApiAgentOriginSettings(
+    const agents::AgentOriginSettings& settings) {
+  api::agent::AgentOriginSettings api_settings;
+  api_settings.always_allowed_origins.emplace();
+  api_settings.always_allowed_origins->reserve(
+      settings.always_allowed_origins.size());
+  for (const url::Origin& origin : settings.always_allowed_origins) {
+    api_settings.always_allowed_origins->push_back(origin.Serialize());
+  }
+  api_settings.always_disallowed_origins.emplace();
+  api_settings.always_disallowed_origins->reserve(
+      settings.always_disallowed_origins.size());
+  for (const url::Origin& origin : settings.always_disallowed_origins) {
+    api_settings.always_disallowed_origins->push_back(origin.Serialize());
+  }
+  return api_settings;
+}
+
+base::expected<std::vector<url::Origin>, std::string> ParsePerAgentOriginList(
+    const std::vector<std::string>& raw_origins) {
+  if (raw_origins.size() > agents::kMaxPerAgentOriginListSize) {
+    return base::unexpected(ErrorUtils::FormatErrorMessage(
+        kTooManyOriginsError,
+        base::NumberToString(agents::kMaxPerAgentOriginListSize)));
+  }
+  std::vector<url::Origin> origins;
+  origins.reserve(raw_origins.size());
+  for (const std::string& raw : raw_origins) {
+    ASSIGN_OR_RETURN(url::Origin parsed, ParseOrigin(raw));
+    origins.push_back(std::move(parsed));
+  }
+  return origins;
 }
 
 api::agent::OriginPermissionSource ToApiOriginPermissionSource(
@@ -1595,6 +1630,71 @@ void AgentSetTaskPermissionsFunction::OnPermissionDecision(
   RefreshCommittedPersistedPermissions(*context->service, extension_id(),
                                        implicit_permissions);
   Respond(NoArguments());
+}
+
+AgentGetOriginSettingsFunction::AgentGetOriginSettingsFunction() = default;
+AgentGetOriginSettingsFunction::~AgentGetOriginSettingsFunction() = default;
+
+ExtensionFunction::ResponseAction AgentGetOriginSettingsFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
+
+  agents::AgentService* service = agents::AgentServiceFactory::GetForProfile(
+      Profile::FromBrowserContext(browser_context()));
+  if (!service) {
+    return RespondNow(Error(kAgentsNotAvailableError));
+  }
+  std::optional<agents::AgentOriginSettings> settings =
+      service->GetAgentOriginSettings(extension_id());
+  if (!settings.has_value()) {
+    return RespondNow(Error(kAgentsNotAvailableError));
+  }
+  return RespondNow(ArgumentList(api::agent::GetOriginSettings::Results::Create(
+      ToApiAgentOriginSettings(*settings))));
+}
+
+AgentSetOriginSettingsFunction::AgentSetOriginSettingsFunction() = default;
+AgentSetOriginSettingsFunction::~AgentSetOriginSettingsFunction() = default;
+
+ExtensionFunction::ResponseAction AgentSetOriginSettingsFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
+  std::optional<api::agent::SetOriginSettings::Params> params =
+      api::agent::SetOriginSettings::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+
+  agents::AgentService* service = agents::AgentServiceFactory::GetForProfile(
+      Profile::FromBrowserContext(browser_context()));
+  if (!service || !service->GetAgent(extension_id())) {
+    return RespondNow(Error(kAgentsNotAvailableError));
+  }
+
+  std::optional<std::vector<url::Origin>> always_allowed;
+  if (params->settings.always_allowed_origins) {
+    base::expected<std::vector<url::Origin>, std::string> parsed =
+        ParsePerAgentOriginList(*params->settings.always_allowed_origins);
+    if (!parsed.has_value()) {
+      return RespondNow(Error(std::move(parsed.error())));
+    }
+    always_allowed = std::move(*parsed);
+  }
+
+  std::optional<std::vector<url::Origin>> always_disallowed;
+  if (params->settings.always_disallowed_origins) {
+    base::expected<std::vector<url::Origin>, std::string> parsed =
+        ParsePerAgentOriginList(*params->settings.always_disallowed_origins);
+    if (!parsed.has_value()) {
+      return RespondNow(Error(std::move(parsed.error())));
+    }
+    always_disallowed = std::move(*parsed);
+  }
+
+  std::optional<agents::AgentOriginSettings> updated =
+      service->SetAgentOriginSettings(extension_id(), always_allowed,
+                                      always_disallowed);
+  if (!updated.has_value()) {
+    return RespondNow(Error(kInvalidOriginSettingsError));
+  }
+  return RespondNow(ArgumentList(api::agent::SetOriginSettings::Results::Create(
+      ToApiAgentOriginSettings(*updated))));
 }
 
 AgentGetTaskAllowedOriginsFunction::AgentGetTaskAllowedOriginsFunction() =

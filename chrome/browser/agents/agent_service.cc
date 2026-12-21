@@ -28,6 +28,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_navigation_review.h"
@@ -49,6 +50,7 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/image_loader.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
@@ -85,6 +87,168 @@ constexpr int kAgentIconSizeDip = extension_misc::EXTENSION_ICON_BITTY;
 
 // Safety timeout for an agent's self-critic response before failing closed.
 constexpr base::TimeDelta kNavigationReviewTimeout = base::Seconds(30);
+
+// PROTOTYPE ONLY -- SECURITY REVIEW REQUIRED BEFORE ANY FEATURE FLAG FLIP:
+// Per-extension dictionary key stored in `extensions::ExtensionPrefs` holding
+// an agent's own always-allowed and always-disallowed HTTP(S) origin lists
+// (automatically deleted by `ExtensionPrefs` on uninstall).
+constexpr char kPerAgentOriginSettingsPref[] = "agent_origin_settings";
+constexpr char kPerAgentAlwaysAllowedKey[] = "always_allowed_origins";
+constexpr char kPerAgentAlwaysDisallowedKey[] = "always_disallowed_origins";
+
+std::vector<url::Origin> ReadOriginListValue(const base::ListValue& list) {
+  std::vector<url::Origin> origins;
+  base::flat_set<url::Origin> seen;
+  for (const base::Value& value : list) {
+    if (!value.is_string()) {
+      continue;
+    }
+    url::Origin origin = url::Origin::Create(GURL(value.GetString()));
+    if (prefs::IsValidHttpOrHttpsOrigin(origin) && seen.insert(origin).second) {
+      origins.push_back(std::move(origin));
+    }
+  }
+  return origins;
+}
+
+bool ValidateAndDeduplicateOrigins(const std::vector<url::Origin>& input,
+                                   std::vector<url::Origin>& out) {
+  out.clear();
+  base::flat_set<url::Origin> seen;
+  for (const url::Origin& origin : input) {
+    if (!prefs::IsValidHttpOrHttpsOrigin(origin)) {
+      return false;
+    }
+    if (seen.insert(origin).second) {
+      if (out.size() >= kMaxPerAgentOriginListSize) {
+        return false;
+      }
+      out.push_back(origin);
+    }
+  }
+  return true;
+}
+
+base::ListValue SerializeOrigins(const std::vector<url::Origin>& origins) {
+  base::ListValue list;
+  for (const url::Origin& origin : origins) {
+    list.Append(origin.Serialize());
+  }
+  return list;
+}
+
+AgentOriginSettings ReadPerAgentOriginSettings(
+    const extensions::ExtensionPrefs* ext_prefs,
+    const extensions::ExtensionId& extension_id) {
+  AgentOriginSettings settings;
+  if (!ext_prefs || extension_id.empty()) {
+    return settings;
+  }
+  const base::DictValue* entry =
+      ext_prefs->ReadPrefAsDict(extension_id, kPerAgentOriginSettingsPref);
+  if (!entry) {
+    return settings;
+  }
+  if (const base::ListValue* disallowed_list =
+          entry->FindList(kPerAgentAlwaysDisallowedKey)) {
+    settings.always_disallowed_origins = ReadOriginListValue(*disallowed_list);
+  }
+  base::flat_set<url::Origin> disallowed_set(
+      settings.always_disallowed_origins.begin(),
+      settings.always_disallowed_origins.end());
+  if (const base::ListValue* allowed_list =
+          entry->FindList(kPerAgentAlwaysAllowedKey)) {
+    for (url::Origin& origin : ReadOriginListValue(*allowed_list)) {
+      if (!disallowed_set.contains(origin)) {
+        settings.always_allowed_origins.push_back(std::move(origin));
+      }
+    }
+  }
+  return settings;
+}
+
+bool WritePerAgentOriginSettings(
+    extensions::ExtensionPrefs* ext_prefs,
+    const extensions::ExtensionId& extension_id,
+    const std::optional<std::vector<url::Origin>>& always_allowed,
+    const std::optional<std::vector<url::Origin>>& always_disallowed) {
+  if (!ext_prefs || extension_id.empty()) {
+    return false;
+  }
+  AgentOriginSettings existing =
+      ReadPerAgentOriginSettings(ext_prefs, extension_id);
+
+  std::vector<url::Origin> next_disallowed;
+  if (always_disallowed.has_value()) {
+    if (!ValidateAndDeduplicateOrigins(*always_disallowed, next_disallowed)) {
+      return false;
+    }
+  } else {
+    next_disallowed = std::move(existing.always_disallowed_origins);
+  }
+
+  std::vector<url::Origin> candidate_allowed;
+  if (always_allowed.has_value()) {
+    if (!ValidateAndDeduplicateOrigins(*always_allowed, candidate_allowed)) {
+      return false;
+    }
+  } else {
+    candidate_allowed = std::move(existing.always_allowed_origins);
+  }
+
+  // Disallow always takes precedence over allow within the agent's settings.
+  base::flat_set<url::Origin> disallowed_set(next_disallowed.begin(),
+                                             next_disallowed.end());
+  std::vector<url::Origin> next_allowed;
+  next_allowed.reserve(candidate_allowed.size());
+  for (url::Origin& origin : candidate_allowed) {
+    if (!disallowed_set.contains(origin)) {
+      next_allowed.push_back(std::move(origin));
+    }
+  }
+
+  if (next_allowed.empty() && next_disallowed.empty()) {
+    ext_prefs->UpdateExtensionPref(extension_id, kPerAgentOriginSettingsPref,
+                                   std::nullopt);
+    return true;
+  }
+
+  base::DictValue entry;
+  if (!next_allowed.empty()) {
+    entry.Set(kPerAgentAlwaysAllowedKey, SerializeOrigins(next_allowed));
+  }
+  if (!next_disallowed.empty()) {
+    entry.Set(kPerAgentAlwaysDisallowedKey, SerializeOrigins(next_disallowed));
+  }
+  ext_prefs->UpdateExtensionPref(extension_id, kPerAgentOriginSettingsPref,
+                                 base::Value(std::move(entry)));
+  return true;
+}
+
+bool IsOriginAlwaysAllowedForAgent(const extensions::ExtensionPrefs* ext_prefs,
+                                   const extensions::ExtensionId& extension_id,
+                                   const url::Origin& origin) {
+  if (!prefs::IsValidHttpOrHttpsOrigin(origin)) {
+    return false;
+  }
+  return std::ranges::contains(
+      ReadPerAgentOriginSettings(ext_prefs, extension_id)
+          .always_allowed_origins,
+      origin);
+}
+
+bool IsOriginAlwaysDisallowedForAgent(
+    const extensions::ExtensionPrefs* ext_prefs,
+    const extensions::ExtensionId& extension_id,
+    const url::Origin& origin) {
+  if (!prefs::IsValidHttpOrHttpsOrigin(origin)) {
+    return false;
+  }
+  return std::ranges::contains(
+      ReadPerAgentOriginSettings(ext_prefs, extension_id)
+          .always_disallowed_origins,
+      origin);
+}
 
 // Posts a navigation review decision asynchronously on the current sequence so
 // callers (e.g. `AgentNavigationThrottle`) never re-enter navigation or
@@ -375,6 +539,16 @@ bool HasActiveCobrowsePane(const AgentPaneManager* pane_manager,
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace
+
+AgentOriginSettings::AgentOriginSettings() = default;
+AgentOriginSettings::AgentOriginSettings(const AgentOriginSettings&) = default;
+AgentOriginSettings& AgentOriginSettings::operator=(
+    const AgentOriginSettings&) = default;
+AgentOriginSettings::AgentOriginSettings(AgentOriginSettings&&) noexcept =
+    default;
+AgentOriginSettings& AgentOriginSettings::operator=(
+    AgentOriginSettings&&) noexcept = default;
+AgentOriginSettings::~AgentOriginSettings() = default;
 
 AgentService::ConversationUpdate::ConversationUpdate() = default;
 AgentService::ConversationUpdate::ConversationUpdate(
@@ -752,10 +926,7 @@ bool AgentService::GrantTaskOriginPermission(
                           origin.scheme() != url::kHttpsScheme)) {
     return false;
   }
-  const Profile* profile = Profile::FromBrowserContext(context_);
-  const PrefService* prefs = profile ? profile->GetPrefs() : nullptr;
-  if (!GetAutoApprovePermissions() &&
-      prefs::IsOriginAlwaysDisallowed(prefs, origin)) {
+  if (IsOriginDisallowedForAgent(extension_id, origin)) {
     return false;
   }
   Agent::Conversation* conversation =
@@ -951,12 +1122,18 @@ AgentService::GetTaskAllowedOrigins(const extensions::ExtensionId& extension_id,
 
   const Profile* profile = Profile::FromBrowserContext(context_);
   const PrefService* prefs = profile ? profile->GetPrefs() : nullptr;
+  const AgentOriginSettings per_agent_settings = ReadPerAgentOriginSettings(
+      extensions::ExtensionPrefs::Get(context_), extension_id);
 
   base::flat_set<url::Origin> disallowed_set;
   if (!GetAutoApprovePermissions()) {
-    std::vector<url::Origin> disallowed =
+    disallowed_set.insert(enterprise_policy_disallowed_origins_.begin(),
+                          enterprise_policy_disallowed_origins_.end());
+    std::vector<url::Origin> user_disallowed =
         prefs::GetAlwaysDisallowedOrigins(prefs);
-    disallowed_set = base::flat_set<url::Origin>(std::move(disallowed));
+    disallowed_set.insert(user_disallowed.begin(), user_disallowed.end());
+    disallowed_set.insert(per_agent_settings.always_disallowed_origins.begin(),
+                          per_agent_settings.always_disallowed_origins.end());
   }
 
   base::flat_map<url::Origin, OriginPermissionSource> merged;
@@ -968,7 +1145,9 @@ AgentService::GetTaskAllowedOrigins(const extensions::ExtensionId& extension_id,
   }
   // TODO(crbug.com/593046030): Decide before launch whether to scope this list
   // to origins requested by or granted to the task instead of exposing the
-  // shared profile-wide always-allowed list across agents.
+  // shared profile-wide always-allowed list across agents or revealing global
+  // user/policy always-disallowed origins when filtering out per-agent
+  // `always_allowed_origins` below.
   for (const url::Origin& origin : prefs::GetAlwaysAllowedOrigins(prefs)) {
     if (!disallowed_set.contains(origin)) {
       MergeAllowedOrigin(merged, origin, OriginPermissionSource::kUser);
@@ -984,6 +1163,14 @@ AgentService::GetTaskAllowedOrigins(const extensions::ExtensionId& extension_id,
         base::FindOrNull(permissions.allowed_origin_sources, origin);
     MergeAllowedOrigin(merged, origin,
                        tracked ? *tracked : OriginPermissionSource::kUser);
+  }
+  // TODO(crbug.com/593046030): Filtering per-agent `always_allowed_origins`
+  // against global user/policy `disallowed_set` lets an agent probe those
+  // disallow lists without navigating; align with the launch decision above.
+  for (const url::Origin& origin : per_agent_settings.always_allowed_origins) {
+    if (!disallowed_set.contains(origin)) {
+      MergeAllowedOrigin(merged, origin, OriginPermissionSource::kAgent);
+    }
   }
 
   std::vector<AllowedOriginEntry> result;
@@ -1384,6 +1571,7 @@ std::string AgentService::ReviewWriteableTabNavigation(
   std::optional<extensions::ExtensionId> primary_extension_id;
   std::optional<std::string> primary_conversation_id;
   bool has_trusted_task_allow = false;
+  bool has_agent_disallow = false;
   for (const Agent& agent : agents_) {
     for (const Agent::Conversation& conversation : agent.conversations) {
       if (!conversation.active_task) {
@@ -1398,12 +1586,16 @@ std::string AgentService::ReviewWriteableTabNavigation(
         primary_extension_id = agent.extension_id;
         primary_conversation_id = conversation.id;
       }
-      if (is_valid_http_dest &&
-          permissions.allowed_origins.contains(dest_origin)) {
-        const OriginPermissionSource* tracked =
-            base::FindOrNull(permissions.allowed_origin_sources, dest_origin);
-        if (!tracked || *tracked != OriginPermissionSource::kAgent) {
-          has_trusted_task_allow = true;
+      if (is_valid_http_dest) {
+        if (IsOriginDisallowedForAgent(agent.extension_id, dest_origin)) {
+          has_agent_disallow = true;
+        }
+        if (permissions.allowed_origins.contains(dest_origin)) {
+          const OriginPermissionSource* tracked =
+              base::FindOrNull(permissions.allowed_origin_sources, dest_origin);
+          if (!tracked || *tracked != OriginPermissionSource::kAgent) {
+            has_trusted_task_allow = true;
+          }
         }
       }
     }
@@ -1433,13 +1625,12 @@ std::string AgentService::ReviewWriteableTabNavigation(
     return {};
   }
 
-  // Profile-wide always-disallowed origins block immediately (over same-origin,
-  // task grants, and self-critic), though for now they are overridden by
-  // auto-approve (YOLO) mode.
-  const Profile* profile = Profile::FromBrowserContext(context_);
-  const PrefService* prefs = profile ? profile->GetPrefs() : nullptr;
-  if (!GetAutoApprovePermissions() &&
-      prefs::IsOriginAlwaysDisallowed(prefs, dest_origin)) {
+  // Enterprise-policy, profile-wide user, and per-agent always-disallowed
+  // origins block immediately (unless overridden by auto-approve / YOLO mode).
+  // `has_agent_disallow` was evaluated via `IsOriginDisallowedForAgent()` for
+  // at least `primary_extension_id`, so it already covers policy and user
+  // disallow checks.
+  if (has_agent_disallow) {
     PostNavigationReviewDecision(std::move(callback), false);
     return {};
   }
@@ -1452,16 +1643,17 @@ std::string AgentService::ReviewWriteableTabNavigation(
 
   // Fast-path allow: higher-trust origins (enterprise policy, profile-wide user
   // always-allowed, or non-agent task grants). Active co-browse side-panel/pane
-  // tabs and self-critic (`kAgent`) grants are intentionally evaluated AFTER
-  // Chrome's navigation policy stub below so agents and co-browsing cannot
-  // bypass Chrome policy.
+  // tabs, self-critic (`kAgent`) grants, and per-agent always-allowed origins
+  // are intentionally evaluated AFTER Chrome's navigation policy stub below so
+  // agents and co-browsing cannot bypass Chrome-level policy checks or banners.
+  const Profile* profile = Profile::FromBrowserContext(context_);
+  const PrefService* prefs = profile ? profile->GetPrefs() : nullptr;
   if (enterprise_policy_allowed_origins_.contains(dest_origin) ||
       prefs::IsOriginAlwaysAllowed(prefs, dest_origin) ||
       has_trusted_task_allow) {
     PostNavigationReviewDecision(std::move(callback), true);
     return {};
   }
-
   // For now, auto-approve (YOLO) mode bypasses navigation review prompts and
   // overrides always-disallowed origins.
   if (GetAutoApprovePermissions()) {
@@ -1501,6 +1693,31 @@ std::string AgentService::ReviewWriteableTabNavigation(
                                                           : std::string();
 }
 
+std::optional<AgentOriginSettings> AgentService::GetAgentOriginSettings(
+    const extensions::ExtensionId& extension_id) const {
+  if (!GetAgent(extension_id)) {
+    return std::nullopt;
+  }
+  return ReadPerAgentOriginSettings(extensions::ExtensionPrefs::Get(context_),
+                                    extension_id);
+}
+
+std::optional<AgentOriginSettings> AgentService::SetAgentOriginSettings(
+    const extensions::ExtensionId& extension_id,
+    const std::optional<std::vector<url::Origin>>& always_allowed,
+    const std::optional<std::vector<url::Origin>>& always_disallowed) {
+  if (!GetAgent(extension_id)) {
+    return std::nullopt;
+  }
+  extensions::ExtensionPrefs* ext_prefs =
+      extensions::ExtensionPrefs::Get(context_);
+  if (!WritePerAgentOriginSettings(ext_prefs, extension_id, always_allowed,
+                                   always_disallowed)) {
+    return std::nullopt;
+  }
+  return ReadPerAgentOriginSettings(ext_prefs, extension_id);
+}
+
 bool AgentService::RespondToNavigationReview(
     const extensions::ExtensionId& extension_id,
     std::string_view request_id,
@@ -1521,11 +1738,8 @@ bool AgentService::RespondToNavigationReview(
     return true;
   }
 
-  const Profile* profile = Profile::FromBrowserContext(context_);
-  const PrefService* prefs = profile ? profile->GetPrefs() : nullptr;
   const url::Origin dest_origin = url::Origin::Create(request.destination_url);
-  if (!GetAutoApprovePermissions() &&
-      prefs::IsOriginAlwaysDisallowed(prefs, dest_origin)) {
+  if (IsOriginDisallowedForAgent(request.extension_id, dest_origin)) {
     CompleteNavigationReview(request.request_id, false);
     return true;
   }
@@ -1602,18 +1816,19 @@ void AgentService::OnChromeNavigationPolicyDecision(
     case NavigationReviewDecision::kAllow: {
       const url::Origin dest_origin =
           url::Origin::Create(request.destination_url);
-      const Profile* profile = Profile::FromBrowserContext(context_);
-      const PrefService* prefs = profile ? profile->GetPrefs() : nullptr;
-      if (!GetAutoApprovePermissions() &&
-          prefs::IsOriginAlwaysDisallowed(prefs, dest_origin)) {
+      if (IsOriginDisallowedForAgent(request.extension_id, dest_origin)) {
         CompleteNavigationReview(request_id, false);
         return;
       }
-      // If the active task already holds a `kAgent` grant for `dest_origin`,
+      // If the active task already holds a `kAgent` grant or the owning agent
+      // configured `dest_origin` in its per-agent `always_allowed_origins`,
       // allow immediately now that Chrome policy returned `kAllow` without
       // prompting the self-critic again.
       if (HasTaskOriginGrant(request.extension_id, request.conversation_id,
-                             dest_origin)) {
+                             dest_origin) ||
+          IsOriginAlwaysAllowedForAgent(
+              extensions::ExtensionPrefs::Get(context_), request.extension_id,
+              dest_origin)) {
         CompleteNavigationReview(request_id, true);
         return;
       }
@@ -1764,11 +1979,9 @@ void AgentService::OnNavigationPermissionBannerDecision(
     return;
   }
 
-  const Profile* profile = Profile::FromBrowserContext(context_);
-  const PrefService* prefs = profile ? profile->GetPrefs() : nullptr;
   const url::Origin dest_origin = url::Origin::Create(request.destination_url);
-  if (!allowed || (!GetAutoApprovePermissions() &&
-                   prefs::IsOriginAlwaysDisallowed(prefs, dest_origin))) {
+  if (!allowed ||
+      IsOriginDisallowedForAgent(request.extension_id, dest_origin)) {
     CompleteNavigationReview(request_id, false);
     return;
   }
@@ -2007,6 +2220,11 @@ void AgentService::SetEnterprisePolicyAllowedOriginsForTesting(
   enterprise_policy_allowed_origins_ = std::move(origins);
 }
 
+void AgentService::SetEnterprisePolicyDisallowedOriginsForTesting(
+    base::flat_set<url::Origin> origins) {
+  enterprise_policy_disallowed_origins_ = std::move(origins);
+}
+
 void AgentService::AddObserver(Observer* observer) {
   observers_.AddObserver(observer);
 }
@@ -2104,6 +2322,25 @@ bool AgentService::HasTaskOriginGrant(
   return conversation && conversation->active_task &&
          conversation->active_task->permissions.allowed_origins.contains(
              origin);
+}
+
+bool AgentService::IsOriginDisallowedForAgent(
+    const extensions::ExtensionId& extension_id,
+    const url::Origin& origin) const {
+  // For now, auto-approve (YOLO) mode overrides always-disallowed origins.
+  if (GetAutoApprovePermissions()) {
+    return false;
+  }
+  if (enterprise_policy_disallowed_origins_.contains(origin)) {
+    return true;
+  }
+  const Profile* profile = Profile::FromBrowserContext(context_);
+  const PrefService* prefs = profile ? profile->GetPrefs() : nullptr;
+  if (prefs::IsOriginAlwaysDisallowed(prefs, origin)) {
+    return true;
+  }
+  return IsOriginAlwaysDisallowedForAgent(
+      extensions::ExtensionPrefs::Get(context_), extension_id, origin);
 }
 
 // TODO(crbug.com/597068760): Prevent agents from clearing a user pause without
@@ -2352,6 +2589,7 @@ void AgentService::Shutdown() {
   persisted_permissions_.clear();
   paused_actuation_tabs_.clear();
   enterprise_policy_allowed_origins_.clear();
+  enterprise_policy_disallowed_origins_.clear();
   chrome_navigation_policy_callback_.Reset();
   navigation_permission_banner_callback_.Reset();
   navigation_review_dispatch_callback_.Reset();

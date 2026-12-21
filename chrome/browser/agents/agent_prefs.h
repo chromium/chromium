@@ -142,6 +142,9 @@ bool IsSidePanelRightAligned(const PrefService* prefs);
 // `kDefaultHoverDelayMs` when `prefs` is null.
 base::TimeDelta GetHoverDelay(const PrefService* prefs);
 
+// Returns whether `origin` is a non-opaque HTTP(S) origin with a non-zero port.
+bool IsValidHttpOrHttpsOrigin(const url::Origin& origin);
+
 // Parses user-provided origin input (such as "https://example.com",
 // "http://localhost:8080/path", or "example.com") into a canonical HTTP(S)
 // `url::Origin`, intentionally stripping any path, query, or fragment so users

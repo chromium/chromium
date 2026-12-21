@@ -24,13 +24,13 @@
 
 namespace agents::prefs {
 
-namespace {
-
 bool IsValidHttpOrHttpsOrigin(const url::Origin& origin) {
   return !origin.opaque() && origin.port() != 0 &&
          (origin.scheme() == url::kHttpScheme ||
           origin.scheme() == url::kHttpsScheme);
 }
+
+namespace {
 
 bool IsValidPortString(std::string_view port) {
   return !port.empty() && port.size() <= 5 &&

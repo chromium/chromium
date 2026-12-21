@@ -2495,6 +2495,117 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, GetTaskAllowedOriginsReportsSources) {
       result);
 }
 
+// Tests that `chrome.agent.getOriginSettings()` and
+// `chrome.agent.setOriginSettings()` manage strictly per-agent origin settings,
+// never modify global user settings, enforce validation/disallow precedence,
+// and flow into `chrome.agent.getTaskAllowedOrigins()`.
+IN_PROC_BROWSER_TEST_F(AgentApiTest, PerAgentOriginSettingsApiAndIsolation) {
+  const Extension* extension = LoadAgentExtension();
+  ASSERT_TRUE(extension);
+
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+  PrefService* prefs = profile()->GetPrefs();
+  ASSERT_NE(nullptr, prefs);
+
+  ASSERT_TRUE(agents::prefs::AddAlwaysDisallowedOrigin(
+      prefs, url::Origin::Create(GURL("https://user-blocked.example"))));
+
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
+    {id: 'c1', title: 'Task conv', status: 'ongoing', lastActivityTime: 0}
+  ])"));
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "startTask", R"(
+    'c1', {title: 'Browse'}
+  )"));
+
+  const base::Value result = ExecuteScriptInBackgroundPage(extension->id(), R"(
+    (async () => {
+      try {
+        const initial = await chrome.agent.getOriginSettings();
+        if (initial.alwaysAllowedOrigins.length !== 0 ||
+            initial.alwaysDisallowedOrigins.length !== 0) {
+          chrome.test.sendScriptResult(
+              'unexpected-initial:' + JSON.stringify(initial));
+          return;
+        }
+
+        // Invalid non-HTTP(S) and port-0 origins are rejected with an invalid
+        // origin error.
+        for (const badOrigin of ['chrome://settings',
+                                 'https://example.com:0']) {
+          let rejected = false;
+          try {
+            await chrome.agent.setOriginSettings({
+              alwaysAllowedOrigins: [badOrigin],
+            });
+          } catch (e) {
+            rejected = String(e.message || e).includes('Invalid origin');
+          }
+          if (!rejected) {
+            chrome.test.sendScriptResult(
+                'expected-invalid-rejection:' + badOrigin);
+            return;
+          }
+        }
+
+        // Setting per-agent lists canonicalizes and enforces disallow over
+        // allow.
+        const updated = await chrome.agent.setOriginSettings({
+          alwaysAllowedOrigins: [
+            'https://agent-ok.example/',
+            'https://overlap.example',
+            'https://user-blocked.example',
+          ],
+          alwaysDisallowedOrigins: ['https://overlap.example'],
+        });
+        if (JSON.stringify(updated) !== JSON.stringify({
+              alwaysAllowedOrigins: [
+                'https://agent-ok.example',
+                'https://user-blocked.example',
+              ],
+              alwaysDisallowedOrigins: ['https://overlap.example'],
+            })) {
+          chrome.test.sendScriptResult(
+              'unexpected-updated:' + JSON.stringify(updated));
+          return;
+        }
+
+        // Partial update preserves the omitted list.
+        const partial = await chrome.agent.setOriginSettings({
+          alwaysDisallowedOrigins: ['https://agent-no.example'],
+        });
+        if (JSON.stringify(partial) !== JSON.stringify({
+              alwaysAllowedOrigins: [
+                'https://agent-ok.example',
+                'https://user-blocked.example',
+              ],
+              alwaysDisallowedOrigins: ['https://agent-no.example'],
+            })) {
+          chrome.test.sendScriptResult(
+              'unexpected-partial:' + JSON.stringify(partial));
+          return;
+        }
+
+        // Task allowed origins reflects per-agent allow with `agent` source,
+        // while global user disallow still blocks `user-blocked.example`.
+        const taskOrigins = await chrome.agent.getTaskAllowedOrigins('c1');
+        chrome.test.sendScriptResult(
+            taskOrigins.map(entry => `${entry.origin}=${entry.grantedBy}`)
+                .join(','));
+      } catch (error) {
+        chrome.test.sendScriptResult('error:' + (error.message || error));
+      }
+    })();
+  )");
+
+  EXPECT_EQ("https://agent-ok.example=agent", result);
+  // Global user prefs were never mutated by the agent API.
+  EXPECT_TRUE(agents::prefs::GetAlwaysAllowedOrigins(prefs).empty());
+  EXPECT_THAT(agents::prefs::GetAlwaysDisallowedOrigins(prefs),
+              testing::ElementsAre(
+                  url::Origin::Create(GURL("https://user-blocked.example"))));
+}
+
 // Runs `chrome.agent` function tests with `features::kAgents` disabled while
 // `extensions_features::kApiAgent` remains enabled.
 class AgentApiWithoutAgentsFeatureTest : public AgentApiTest {
@@ -2527,6 +2638,10 @@ IN_PROC_BROWSER_TEST_F(AgentApiWithoutAgentsFeatureTest,
   EXPECT_EQ(
       "Agents are not available.",
       CallAgentFunction(extension->id(), "setTaskPermissions", "'c1', {}"));
+  EXPECT_EQ("Agents are not available.",
+            CallAgentFunction(extension->id(), "getOriginSettings", ""));
+  EXPECT_EQ("Agents are not available.",
+            CallAgentFunction(extension->id(), "setOriginSettings", "{}"));
   EXPECT_EQ(
       "Agents are not available.",
       CallAgentFunction(extension->id(), "getTaskAllowedOrigins", "'c1'"));
