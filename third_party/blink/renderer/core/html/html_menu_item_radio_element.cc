@@ -42,7 +42,7 @@ void HTMLMenuItemRadioElement::UpdateForExclusivity() {
   for (HTMLMenuItemRadioElement& radio :
        Traversal<HTMLMenuItemRadioElement>::DescendantsOf(*group)) {
     if (&radio != this && radio.RadioGroupAncestor() == group) {
-      radio.setChecked(false, CheckedBehavior::kNoEvents);
+      radio.UncheckForExclusivity();
     }
   }
 }

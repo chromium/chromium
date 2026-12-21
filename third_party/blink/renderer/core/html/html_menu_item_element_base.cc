@@ -672,8 +672,6 @@ void HTMLMenuItemCheckableElementBase::ParseAttribute(
   if (name == html_names::kDefaultcheckedAttr) {
     // If the default value has not been overridden yet, then allow setting the
     // `defaultchecked` attribute to influence the checkedness.
-    //
-    // Keep this logic in sync with the logic at the bottom of `InsertedInto()`.
     if (!is_default_checkedness_overridden_) {
       setChecked(!params.new_value.IsNull(), CheckedBehavior::kNoEvents);
       // Re-unset this flag, since `SetChecked()` set it to true by default.
@@ -692,16 +690,18 @@ Node::InsertionNotificationRequest
 HTMLMenuItemCheckableElementBase::InsertedInto(ContainerNode& insertion_point) {
   auto return_value = HTMLMenuItemElementBase::InsertedInto(insertion_point);
 
-  // Keep this logic in sync with the checkedness logic in `ParseAttribute()`.
-  if (!is_default_checkedness_overridden_) {
-    const bool default_checked =
-        FastHasAttribute(html_names::kDefaultcheckedAttr);
-    setChecked(default_checked, CheckedBehavior::kNoEvents);
-    is_default_checkedness_overridden_ = false;
-  } else if (is_checked_) {
+  if (is_checked_) {
     UpdateForExclusivity();
   }
   return return_value;
+}
+
+void HTMLMenuItemCheckableElementBase::UncheckForExclusivity() {
+  if (!is_checked_) {
+    return;
+  }
+  is_checked_ = false;
+  PseudoStateChanged(CSSSelector::kPseudoChecked);
 }
 
 void HTMLMenuItemCheckableElementBase::setChecked(

@@ -97,6 +97,7 @@ class CORE_EXPORT HTMLMenuItemCheckableElementBase
 
  protected:
   void ActivateMenuItem(ActivationKeyboardEventType) override;
+  void UncheckForExclusivity();
   virtual void UpdateForExclusivity() {}
   virtual bool ClosesMenuListOnActivation() const = 0;
 
