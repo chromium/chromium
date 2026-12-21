@@ -14,6 +14,7 @@
 
 class PrefService;
 namespace base::i18n {
+class LanguageTag;
 class LanguageTagMatcher;
 }  // namespace base::i18n
 
@@ -32,9 +33,10 @@ class AcceptLanguagesService : public KeyedService {
 
   ~AcceptLanguagesService() override;
 
-  // Returns true if |language| is available as Accept-Languages for the given
-  // |display_locale|. |language| will be converted if it has the synonym of
-  // accept language.
+  // Returns true if |language| is available as Accept-Languages for the current
+  // UI locale. The string overload converts |language| if it has a synonym or
+  // needs canonicalization.
+  static bool CanBeAcceptLanguage(const base::i18n::LanguageTag& language);
   static bool CanBeAcceptLanguage(std::string_view language);
 
   // Returns true if the passed language has been configured by the user as an

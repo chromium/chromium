@@ -4,6 +4,7 @@
 
 #include "components/language/core/browser/accept_languages_service.h"
 
+#include "base/i18n/language_tag.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/translate/core/browser/translate_download_manager.h"
@@ -57,17 +58,26 @@ TEST(AcceptLanguagesServiceTest, TestCanBeAcceptLanguage) {
   TranslateLocaleRestorer locale_restorer("es");
 
   // Valid accept languages.
-  EXPECT_TRUE(AcceptLanguagesService::CanBeAcceptLanguage("en"));
-  EXPECT_TRUE(AcceptLanguagesService::CanBeAcceptLanguage("en-US"));
-  EXPECT_TRUE(AcceptLanguagesService::CanBeAcceptLanguage("es"));
-  EXPECT_TRUE(AcceptLanguagesService::CanBeAcceptLanguage("es-419"));
-  EXPECT_TRUE(AcceptLanguagesService::CanBeAcceptLanguage("zh-CN"));
+  EXPECT_TRUE(AcceptLanguagesService::CanBeAcceptLanguage(
+      base::i18n::GetKnownLanguageTag("en")));
+  EXPECT_TRUE(AcceptLanguagesService::CanBeAcceptLanguage(
+      base::i18n::GetKnownLanguageTag("en-US")));
+  EXPECT_TRUE(AcceptLanguagesService::CanBeAcceptLanguage(
+      base::i18n::GetKnownLanguageTag("es")));
+  EXPECT_TRUE(AcceptLanguagesService::CanBeAcceptLanguage(
+      base::i18n::GetKnownLanguageTag("es-419")));
+  EXPECT_TRUE(AcceptLanguagesService::CanBeAcceptLanguage(
+      base::i18n::GetKnownLanguageTag("zh-CN")));
+  EXPECT_TRUE(AcceptLanguagesService::CanBeAcceptLanguage(
+      base::i18n::GetKnownLanguageTag("zh-Hant")));
+  EXPECT_TRUE(AcceptLanguagesService::CanBeAcceptLanguage(
+      base::i18n::GetKnownLanguageTag("fil")));
   EXPECT_TRUE(AcceptLanguagesService::CanBeAcceptLanguage("en-us"));
-  EXPECT_TRUE(AcceptLanguagesService::CanBeAcceptLanguage("zh-Hant"));
-  EXPECT_TRUE(AcceptLanguagesService::CanBeAcceptLanguage("fil"));
   EXPECT_TRUE(AcceptLanguagesService::CanBeAcceptLanguage("tl"));
 
-  // Not valid language.
+  // Not valid accept language.
+  EXPECT_FALSE(AcceptLanguagesService::CanBeAcceptLanguage(
+      base::i18n::GetKnownLanguageTag("und")));
   EXPECT_FALSE(AcceptLanguagesService::CanBeAcceptLanguage("xx"));
 }
 

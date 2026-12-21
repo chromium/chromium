@@ -382,15 +382,14 @@ bool TranslateLanguageList::SetSupportedLanguages(
   std::vector<LanguageTag> supported_languages_from_service;
   // ... and replace it with the values we just fetched from the server.
   for (auto [lang, language_name] : *target_languages) {
-    if (!language::AcceptLanguagesService::CanBeAcceptLanguage(lang.c_str())) {
-      // Don't include languages that can not be Accept-Languages
+    std::optional<LanguageTag> language_tag = GetLanguageTagFromString(lang);
+    if (!language_tag ||
+        !language::AcceptLanguagesService::CanBeAcceptLanguage(*language_tag)) {
+      // Don't include invalid tags or languages that can not be
+      // Accept-Languages.
       continue;
     }
-    if (std::optional<LanguageTag> language_tag =
-            GetLanguageTagFromString(lang);
-        language_tag) {
-      supported_languages_from_service.emplace_back(*language_tag);
-    }
+    supported_languages_from_service.emplace_back(*language_tag);
   }
 
   SortAndUnique(supported_languages_from_service);

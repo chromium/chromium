@@ -44,6 +44,13 @@ AcceptLanguagesService::AcceptLanguagesService(
 AcceptLanguagesService::~AcceptLanguagesService() = default;
 
 // static
+bool AcceptLanguagesService::CanBeAcceptLanguage(const LanguageTag& language) {
+  const LanguageTag ui_locale = base::i18n::GetDefaultIcuLocale();
+
+  return l10n_util::IsAcceptLanguageDisplayable(ui_locale, language);
+}
+
+// static
 bool AcceptLanguagesService::CanBeAcceptLanguage(std::string_view language) {
   std::optional<LanguageTag> parsed_tag =
       LanguageTagConverter::GetInstance().FromString(language);
@@ -51,9 +58,7 @@ bool AcceptLanguagesService::CanBeAcceptLanguage(std::string_view language) {
     return false;
   }
 
-  const LanguageTag ui_locale = base::i18n::GetDefaultIcuLocale();
-
-  return l10n_util::IsAcceptLanguageDisplayable(ui_locale, *parsed_tag);
+  return CanBeAcceptLanguage(*parsed_tag);
 }
 
 bool AcceptLanguagesService::IsAcceptLanguage(std::string_view language) const {
