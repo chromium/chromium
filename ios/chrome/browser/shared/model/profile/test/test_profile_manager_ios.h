@@ -53,9 +53,12 @@ class TestProfileManagerIOS : public ProfileManagerIOS {
   ProfileAttributesStorageIOS* GetProfileAttributesStorage() override;
   base::FilePath GetProfilePath(std::string_view name) override;
 
-  // Builds and adds the personal `TestProfileIOS` using `builder`. Must be
-  // called at most once, before adding any managed profiles. Returns a pointer
-  // to the new object.
+  // Builds and adds the personal `TestProfileIOS` using `builder`. If no
+  // personal profile name has been reserved yet, reserves a new one; otherwise
+  // builds the already-reserved unloaded personal profile (e.g. after
+  // `AccountProfileMapper::MakePersonalProfileManagedWithGaiaID()`). Must only
+  // be called when the current personal profile has not been added yet. Returns
+  // a pointer to the new object.
   TestProfileIOS* AddProfileWithBuilder(TestProfileIOS::Builder builder);
 
   // Builds and adds a `TestProfileIOS` for the managed profile associated with

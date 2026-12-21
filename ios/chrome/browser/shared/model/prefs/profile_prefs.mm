@@ -53,7 +53,6 @@
 #import "components/send_tab_to_self/pref_names.h"
 #import "components/sharing_message/sharing_sync_preference.h"
 #import "components/signin/public/base/signin_prefs.h"
-#import "components/signin/public/browser/account_switching_promo_prefs.h"
 #import "components/strings/grit/components_locale_settings.h"
 #import "components/subscription_eligibility/subscription_eligibility_prefs.h"
 #import "components/supervised_user/core/browser/supervised_user_metrics_service.h"
@@ -246,6 +245,10 @@ constexpr auto kDeprecatedPreferences = std::to_array<DeprecatedPreference>({
     {
         .kind = PreferenceKind::kBoolean,
         .name = "ios.ai_hub_eligibility_triggered",
+    },
+    {
+        .kind = PreferenceKind::kDict,
+        .name = "signin.account_switching_promo.state",
     },
 });
 
@@ -633,8 +636,6 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(
       prefs::kAmbientAutofillNoticeExplicitlyAcknowledged, false,
       user_prefs::PrefRegistrySyncable::CLEAR_ON_SIGNOUT);
-
-  signin::RegisterAccountSwitchingPromoProfilePrefs(registry);
 
   // Register deprecated prefs.
   RegisterDeprecatedPreferences(registry, kDeprecatedPreferences);

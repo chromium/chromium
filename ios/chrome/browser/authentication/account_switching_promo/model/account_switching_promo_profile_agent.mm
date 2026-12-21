@@ -43,6 +43,7 @@
 #import "ios/chrome/browser/promos_manager/model/promos_manager_factory.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_activation_level.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
+#import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios_util.h"
@@ -67,10 +68,12 @@ BOOL gPromoAlreadyEvaluated = NO;
 @end
 
 @implementation AccountSwitchingPromoProfileAgent {
-  // Observers of the profile, set up by `-startObservingProfileIfNeeded` only
-  // if the profile is the personal profile and supports account switching.
-  // `_identityManagerObserver` is non-null iff the agent observes the profile.
-  PrefChangeRegistrar _prefChangeRegistrar;
+  // Observers of the profile and Local State, set up by
+  // `-startObservingProfileIfNeeded` only if the profile is the personal
+  // profile and supports account switching. `_identityManagerObserver` is
+  // non-null iff the agent observes the profile.
+  PrefChangeRegistrar _profilePrefChangeRegistrar;
+  PrefChangeRegistrar _localStatePrefChangeRegistrar;
   std::unique_ptr<signin::IdentityManagerObserverBridge>
       _identityManagerObserver;
   base::CallbackListSubscription _profileDestroyedSubscription;
@@ -224,7 +227,8 @@ BOOL gPromoAlreadyEvaluated = NO;
 // already observe it. Otherwise, does nothing, so that the agent stays inactive
 // for other profiles.
 - (void)startObservingProfileIfNeeded {
-  ProfileIOS* profile = self.profileState.profile;
+  ProfileState* profileState = self.profileState;
+  ProfileIOS* profile = profileState.profile;
   if (_identityManagerObserver || !profile || !IsPersonalProfile(profile) ||
       !AccountPreviewDataServiceFactory::GetForProfile(profile)) {
     return;
@@ -233,22 +237,24 @@ BOOL gPromoAlreadyEvaluated = NO;
   _identityManagerObserver =
       std::make_unique<signin::IdentityManagerObserverBridge>(
           IdentityManagerFactory::GetForProfile(profile), self);
-  _prefChangeRegistrar.Init(profile->GetPrefs());
+  _profilePrefChangeRegistrar.Init(profile->GetPrefs());
   __weak __typeof(self) weakSelf = self;
-  _prefChangeRegistrar.Add(
+  _profilePrefChangeRegistrar.Add(
+      prefs::kAccountPreviewSwitchingPreference,
+      base::BindRepeating(
+          [](AccountSwitchingPromoProfileAgent* agent) {
+            [agent deregisterPromoIfIneligible];
+          },
+          weakSelf));
+  _localStatePrefChangeRegistrar.Init(GetApplicationContext()->GetLocalState());
+  _localStatePrefChangeRegistrar.Add(
       signin::kAccountSwitchingPromoStatePref,
       base::BindRepeating(
           [](AccountSwitchingPromoProfileAgent* agent) {
             [agent accountSwitchingPromoStatePrefDidChange];
           },
           weakSelf));
-  _prefChangeRegistrar.Add(prefs::kAccountPreviewSwitchingPreference,
-                           base::BindRepeating(
-                               [](AccountSwitchingPromoProfileAgent* agent) {
-                                 [agent deregisterPromoIfIneligible];
-                               },
-                               weakSelf));
-  [self.profileState.appState addObserver:self];
+  [profileState.appState addObserver:self];
   _profileDestroyedSubscription =
       profile->RegisterProfileDestroyedCallback(base::BindOnce(
           [](AccountSwitchingPromoProfileAgent* agent) {
@@ -257,11 +263,12 @@ BOOL gPromoAlreadyEvaluated = NO;
           weakSelf));
 }
 
-// Clears all profile-scoped and app-state observers when the profile is
-// destroyed or when the agent is removed from its profile state.
+// Clears all profile-scoped, Local State, and app-state observers when the
+// profile is destroyed or when the agent is removed from its profile state.
 - (void)profileDestroyed {
   _profileDestroyedSubscription = {};
-  _prefChangeRegistrar.RemoveAll();
+  _profilePrefChangeRegistrar.Reset();
+  _localStatePrefChangeRegistrar.Reset();
   _identityManagerObserver.reset();
   [self.profileState.appState removeObserver:self];
 }
@@ -293,24 +300,16 @@ BOOL gPromoAlreadyEvaluated = NO;
       promos_manager::Promo::AccountSwitching);
 }
 
-// Prunes promo preferences for accounts removed from the device, or clears
-// `kAccountSwitchingPromoStatePref` if the profile is no longer the personal
-// profile.
+// Prunes promo preferences for accounts removed from the device.
 - (void)pruneRemovedAccountsFromPrefs {
   ProfileIOS* profile = self.profileState.profile;
   if (!profile) {
     // Early return: the profile is being destroyed.
     return;
   }
-  PrefService* prefService = profile->GetPrefs();
-  if (prefService->GetDict(signin::kAccountSwitchingPromoStatePref).empty()) {
+  PrefService* localState = GetApplicationContext()->GetLocalState();
+  if (localState->GetDict(signin::kAccountSwitchingPromoStatePref).empty()) {
     // Early return: no promo state is stored yet.
-    return;
-  }
-  if (!IsPersonalProfile(profile)) {
-    // Clear stored state if the personal profile was converted into a managed
-    // profile via `MakePersonalProfileManagedWithGaiaID()`.
-    prefService->ClearPref(signin::kAccountSwitchingPromoStatePref);
     return;
   }
 
@@ -320,7 +319,7 @@ BOOL gPromoAlreadyEvaluated = NO;
     activeGaiaIds.push_back(account.GetGaiaId());
   }
   signin::DeleteAccountSwitchingPromoStateForRemovedAccounts(
-      *prefService, base::flat_set<GaiaId>(std::move(activeGaiaIds)));
+      *localState, base::flat_set<GaiaId>(std::move(activeGaiaIds)));
 }
 
 // Prunes any accounts removed from the device (so removing the primary account
@@ -335,7 +334,7 @@ BOOL gPromoAlreadyEvaluated = NO;
   [self pruneRemovedAccountsFromPrefs];
 
   if (![self isPersonalProfile]) {
-    // Early return: account switching promo state is only stored for the
+    // Early return: account switching promo retention is only evaluated on the
     // personal profile.
     return;
   }
@@ -345,13 +344,14 @@ BOOL gPromoAlreadyEvaluated = NO;
       IdentityManagerFactory::GetForProfile(profile),
       ChromeAccountManagerServiceFactory::GetForProfile(profile));
   signin::MaybeRecordAccountSwitchingRetention(
-      *profile->GetPrefs(),
+      *GetApplicationContext()->GetLocalState(),
       primaryIdentity ? primaryIdentity.gaiaId : GaiaId());
 }
 
 // Returns whether the promo may be offered for the current primary account.
 - (BOOL)isPromoEligible {
-  if (self.profileState.appState.hasSwitchedProfile) {
+  ProfileState* profileState = self.profileState;
+  if (profileState.appState.hasSwitchedProfile) {
     // A profile switch occurred during this Chrome run; do not show the promo
     // right after the switch, even when the 28-day cooldown is skipped.
     return NO;
@@ -364,7 +364,7 @@ BOOL gPromoAlreadyEvaluated = NO;
   }
   // `targetIdentity` is non-nil only if the profile is loaded and has a
   // primary identity.
-  ProfileIOS* profile = self.profileState.profile;
+  ProfileIOS* profile = profileState.profile;
   id<SystemIdentity> primaryIdentity = GetPrimarySystemIdentity(
       IdentityManagerFactory::GetForProfile(profile),
       ChromeAccountManagerServiceFactory::GetForProfile(profile));
@@ -386,7 +386,8 @@ BOOL gPromoAlreadyEvaluated = NO;
 
   // Per-account-pair rules.
   return signin::CanShowAccountSwitchingPromo(
-      *prefService, primaryIdentity.gaiaId, targetIdentity.gaiaId);
+      *GetApplicationContext()->GetLocalState(), primaryIdentity.gaiaId,
+      targetIdentity.gaiaId);
 }
 
 // Deregisters the promo if it is no longer eligible, so that `PromosManager`

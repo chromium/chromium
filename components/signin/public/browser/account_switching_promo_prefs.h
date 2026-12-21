@@ -13,55 +13,49 @@ class PrefService;
 
 namespace signin {
 
-// Dictionary pref storing per-account-pair suppression and 24-hour retention
-// state for the smart account switching startup promo. Global cooldowns and
-// caps are enforced via Feature Engagement Tracker rules.
-// Note for iOS: Although registered as a profile preference (to co-locate with
-// profile prefs such as `prefs::kAccountPreviewSwitchingPreference`), on iOS
-// this feature is only enabled for personal (non-managed) accounts, which all
-// share the single personal profile on iOS. Consequently, this state is in
-// practice app-wide across all eligible accounts on the device. All helper
-// functions in this file must only be called with the personal profile's
-// `PrefService`.
+// Local state dictionary pref storing per-account-pair suppression and 24-hour
+// retention state for the smart account switching startup promo. Global
+// cooldowns and caps are enforced via Feature Engagement Tracker rules.
+// Stored in Local State (rather than profile prefs) so that per-account-pair
+// limits and retention state are preserved if the personal profile is converted
+// into a managed profile (creating a new personal profile).
 inline constexpr char kAccountSwitchingPromoStatePref[] =
     "signin.account_switching_promo.state";
 
-// Registers profile preferences used by the account switching promo.
-void RegisterAccountSwitchingPromoProfilePrefs(PrefRegistrySimple* registry);
+// Registers local state preferences used by the account switching promo.
+void RegisterAccountSwitchingPromoLocalStatePrefs(PrefRegistrySimple* registry);
 
 // Returns whether the account switching promo may be shown for the
 // (`primary_gaia_id`, `target_gaia_id`) pair. Applies the per-account-pair
 // rules (a cap of 2 explicit dismissals). Global cooldowns and caps are
 // enforced by Feature Engagement Tracker.
-// On iOS, `profile_prefs` must be the personal profile's `PrefService`.
-bool CanShowAccountSwitchingPromo(const PrefService& profile_prefs,
+// `local_state` must be the Local State `PrefService`.
+bool CanShowAccountSwitchingPromo(const PrefService& local_state,
                                   const GaiaId& primary_gaia_id,
                                   const GaiaId& target_gaia_id);
 
 // Deletes any stored per-pair or retention state referencing accounts absent
 // from `active_gaia_ids`. `active_gaia_ids` is expected to be the complete set
-// of accounts currently on the device (on iOS, as opposed to the accounts of a
-// single profile, since the pref lives on the personal profile but is
-// effectively app-wide). On iOS, `profile_prefs` must be the personal profile's
+// of accounts currently on the device. `local_state` must be the Local State
 // `PrefService`.
 void DeleteAccountSwitchingPromoStateForRemovedAccounts(
-    PrefService& profile_prefs,
+    PrefService& local_state,
     const base::flat_set<GaiaId>& active_gaia_ids);
 
 // Increments the explicit dismissal ("Not now") count of the
-// (`primary_gaia_id`, `target_gaia_id`) pair in `profile_prefs`.
-// On iOS, `profile_prefs` must be the personal profile's `PrefService`.
+// (`primary_gaia_id`, `target_gaia_id`) pair in `local_state`.
+// `local_state` must be the Local State `PrefService`.
 // `primary_gaia_id` and `target_gaia_id` must be non-empty and distinct.
 void RecordAccountSwitchingPromoExplicitlyDismissed(
-    PrefService& profile_prefs,
+    PrefService& local_state,
     const GaiaId& primary_gaia_id,
     const GaiaId& target_gaia_id);
 
 // Must be called after an account switch initiated from the account switching
 // promo to `switched_target_gaia_id` has succeeded. Records the acceptance
-// timestamp and target account to evaluate 24-hour retention later. On iOS,
-// `profile_prefs` must be the personal profile's `PrefService`.
-void RecordAccountSwitchingPromoAccepted(PrefService& profile_prefs,
+// timestamp and target account to evaluate 24-hour retention later.
+// `local_state` must be the Local State `PrefService`.
+void RecordAccountSwitchingPromoAccepted(PrefService& local_state,
                                          const GaiaId& switched_target_gaia_id);
 
 // Evaluates 24-hour retention for an accepted switch, and records the
@@ -75,11 +69,11 @@ void RecordAccountSwitchingPromoAccepted(PrefService& profile_prefs,
 // the pending state without recording a metric. If the 24-hour window has not
 // elapsed yet and the user is still on the target account, or if no switch is
 // pending, does nothing. If a metric is recorded, clears the accepted switch
-// state. On iOS, `profile_prefs` must be the personal profile's `PrefService`.
+// state. `local_state` must be the Local State `PrefService`.
 // `current_primary_gaia_id` is the currently authenticated primary `GaiaId` (or
 // an empty `GaiaId` if signed out).
 void MaybeRecordAccountSwitchingRetention(
-    PrefService& profile_prefs,
+    PrefService& local_state,
     const GaiaId& current_primary_gaia_id);
 
 }  // namespace signin

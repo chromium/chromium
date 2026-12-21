@@ -328,17 +328,20 @@ TEST_F(FullscreenSigninScreenCoordinatorTest,
       signin::AccountSwitchingPromoEvent::kIgnored, 0);
 
   // One more explicit dismissal reaches the cap of 2, proving the first
-  // dismissal was recorded in profile prefs.
+  // dismissal was recorded in Local State.
+  PrefService* local_state = GetApplicationContext()->GetLocalState();
+  const GaiaId primary_gaia_id = primary_identity.gaiaId;
+  const GaiaId target_gaia_id = target_identity.gaiaId;
   EXPECT_TRUE(signin::CanShowAccountSwitchingPromo(
-      *profile_->GetPrefs(), primary_identity.gaiaId, target_identity.gaiaId));
+      *local_state, primary_gaia_id, target_gaia_id));
   signin::RecordAccountSwitchingPromoExplicitlyDismissed(
-      *profile_->GetPrefs(), primary_identity.gaiaId, target_identity.gaiaId);
+      *local_state, primary_gaia_id, target_gaia_id);
   EXPECT_FALSE(signin::CanShowAccountSwitchingPromo(
-      *profile_->GetPrefs(), primary_identity.gaiaId, target_identity.gaiaId));
+      *local_state, primary_gaia_id, target_gaia_id));
 }
 
 // Tests that accepting the account switching promo switches the primary
-// account, records `kAccepted` and 24-hour retention state in profile prefs,
+// account, records `kAccepted` and 24-hour retention state in Local State,
 // and stops the coordinator without showing a snackbar.
 TEST_F(FullscreenSigninScreenCoordinatorTest,
        AccountSwitchingPromoAcceptedRecordsOutcome) {
@@ -393,11 +396,12 @@ TEST_F(FullscreenSigninScreenCoordinatorTest,
       });
 
   // Before any user action, the user can swipe the promo down.
+  UIPresentationController* presentation_controller =
+      navigation_controller.presentationController;
   id<UIAdaptivePresentationControllerDelegate> presentation_delegate =
-      navigation_controller.presentationController.delegate;
+      presentation_controller.delegate;
   EXPECT_TRUE([presentation_delegate
-      presentationControllerShouldDismiss:navigation_controller
-                                              .presentationController]);
+      presentationControllerShouldDismiss:presentation_controller]);
 
   // Simulate the user tapping the primary button to switch account.
   id<ButtonStackActionDelegate> action_delegate =
@@ -405,8 +409,7 @@ TEST_F(FullscreenSigninScreenCoordinatorTest,
   [action_delegate didTapPrimaryActionButton];
   // While the account switch is in progress, swipe-to-dismiss is disabled.
   EXPECT_FALSE([presentation_delegate
-      presentationControllerShouldDismiss:navigation_controller
-                                              .presentationController]);
+      presentationControllerShouldDismiss:presentation_controller]);
 
   // Wait for the account switch to complete and the coordinator to ask its
   // delegate to be stopped.
@@ -426,12 +429,13 @@ TEST_F(FullscreenSigninScreenCoordinatorTest,
   histogram_tester.ExpectBucketCount(
       signin::kAccountSwitchingPromoEventsHistogram,
       signin::AccountSwitchingPromoEvent::kIgnored, 0);
+  PrefService* local_state = GetApplicationContext()->GetLocalState();
+  const GaiaId primary_gaia_id = primary_identity.gaiaId;
   // Accepting the promo does not suppress the reverse pair by itself.
   EXPECT_TRUE(signin::CanShowAccountSwitchingPromo(
-      *profile_->GetPrefs(), target_identity.gaiaId, primary_identity.gaiaId));
+      *local_state, target_identity.gaiaId, primary_gaia_id));
   // Simulate the user switching back to `primary_identity` within 24 hours.
-  signin::MaybeRecordAccountSwitchingRetention(*profile_->GetPrefs(),
-                                               primary_identity.gaiaId);
+  signin::MaybeRecordAccountSwitchingRetention(*local_state, primary_gaia_id);
   histogram_tester.ExpectUniqueSample(
       "Signin.AccountSwitchingPromo.SwitchedAwayWithin24Hours", true, 1);
 }

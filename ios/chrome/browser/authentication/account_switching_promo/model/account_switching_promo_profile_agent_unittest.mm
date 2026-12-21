@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/authentication/account_switching_promo/model/account_switching_promo_profile_agent.h"
 
 #import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
 
 #import <memory>
 #import <optional>
@@ -12,6 +13,7 @@
 #import <utility>
 #import <vector>
 
+#import "base/apple/foundation_util.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
@@ -50,6 +52,7 @@
 #import "ios/chrome/browser/shared/coordinator/scene/test/fake_scene_state.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/profile/profile_attributes_storage_ios.h"
+#import "ios/chrome/browser/shared/model/profile/profile_ios_util.h"
 #import "ios/chrome/browser/shared/model/profile/profile_manager_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
@@ -68,6 +71,13 @@
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
+
+namespace {
+
+constexpr char kSwitchedAwayHistogram[] =
+    "Signin.AccountSwitchingPromo.SwitchedAwayWithin24Hours";
+
+}  // namespace
 
 // `AppState` subclass that tracks `-addObserver:` and `-removeObserver:` calls
 // so tests can verify observer unregistration directly.
@@ -113,17 +123,49 @@ class AccountSwitchingPromoProfileAgentTest : public PlatformTest {
     SetSupervised(identity, /*supervised=*/false);
   }
 
-  // Sets whether `identity` is subject to parental controls (`supervised`).
-  void SetSupervised(id<SystemIdentity> identity, bool supervised) {
+  // Sets whether `identity` is subject to parental controls (`supervised`) in
+  // `identity_manager`.
+  void SetSupervised(signin::IdentityManager* identity_manager,
+                     id<SystemIdentity> identity,
+                     bool supervised) {
     AccountInfo account =
-        identity_manager_->FindExtendedAccountInfoByGaiaId(identity.gaiaId);
+        identity_manager->FindExtendedAccountInfoByGaiaId(identity.gaiaId);
     AccountCapabilitiesTestMutator mutator(&account);
     mutator.set_is_subject_to_parental_controls(supervised);
     account = AccountInfo::Builder(account)
                   .SetIsChildAccount(supervised ? signin::Tribool::kTrue
                                                 : signin::Tribool::kFalse)
                   .Build();
-    signin::UpdateAccountInfoForAccount(identity_manager_, account);
+    signin::UpdateAccountInfoForAccount(identity_manager, account);
+  }
+
+  // Sets whether `identity` is subject to parental controls (`supervised`).
+  void SetSupervised(id<SystemIdentity> identity, bool supervised) {
+    SetSupervised(identity_manager_, identity, supervised);
+  }
+
+  // Returns a `TestProfileIOS::Builder` configured with the testing factories
+  // required by `AccountSwitchingPromoProfileAgent`.
+  TestProfileIOS::Builder CreateProfileBuilder() {
+    TestProfileIOS::Builder builder;
+    builder.AddTestingFactory(
+        AuthenticationServiceFactory::GetInstance(),
+        AuthenticationServiceFactory::GetDefaultFactory());
+    builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
+                              base::BindOnce(&CreateTestSyncService));
+    builder.AddTestingFactory(
+        AccountPreviewDataServiceFactory::GetInstance(),
+        base::BindOnce(
+            &std::make_unique<signin::TestAccountPreviewDataService>));
+    builder.AddTestingFactory(
+        feature_engagement::TrackerFactory::GetInstance(),
+        base::BindOnce(
+            &std::make_unique<
+                testing::NiceMock<feature_engagement::test::MockTracker>>));
+    builder.AddTestingFactory(
+        PromosManagerFactory::GetInstance(),
+        base::BindOnce(&std::make_unique<MockPromosManager>));
+    return builder;
   }
 
   // Adds `primary` and `target` to the device, signs in with `primary` as a
@@ -146,33 +188,51 @@ class AccountSwitchingPromoProfileAgentTest : public PlatformTest {
     SetNotSupervised(primary);
   }
 
+  struct WiredAgentContext {
+    AppState* app_state = nil;
+    ProfileState* profile_state = nil;
+    FakeSceneState* scene_state = nil;
+    AccountSwitchingPromoProfileAgent* agent = nil;
+  };
+
+  // Creates an `AppState`, `ProfileState` at `ProfileInitStage::kFinal`,
+  // connected `FakeSceneState`, and `AccountSwitchingPromoProfileAgent` for
+  // `profile` (optionally attached to `window_scene`).
+  WiredAgentContext WireAgentForProfile(TestProfileIOS* profile,
+                                        UIWindowScene* window_scene) {
+    WiredAgentContext context;
+    context.app_state = [[AppState alloc] initWithStartupInformation:nil];
+    context.profile_state =
+        [[ProfileState alloc] initWithAppState:context.app_state];
+    SetProfileStateInitStage(context.profile_state, ProfileInitStage::kFinal);
+    context.profile_state.profile = profile;
+    context.scene_state = [[FakeSceneState alloc] initWithProfile:profile];
+    if (window_scene) {
+      context.scene_state.scene = window_scene;
+    }
+    context.scene_state.profileState = context.profile_state;
+    context.scene_state.UIEnabled = YES;
+    [context.profile_state sceneStateConnected:context.scene_state];
+    context.agent = [[AccountSwitchingPromoProfileAgent alloc] init];
+    [context.profile_state addAgent:context.agent];
+    return context;
+  }
+
+  // Tears down the scene and agent in `context`.
+  void TeardownWiredAgent(WiredAgentContext& context) {
+    context.scene_state.UIEnabled = NO;
+    [context.scene_state shutdown];
+    if (context.agent) {
+      [context.profile_state removeAgent:context.agent];
+      context.agent = nil;
+    }
+  }
+
   // PlatformTest:
   void SetUp() override {
     PlatformTest::SetUp();
 
-    TestProfileIOS::Builder builder;
-    builder.AddTestingFactory(
-        AuthenticationServiceFactory::GetInstance(),
-        AuthenticationServiceFactory::GetDefaultFactory());
-    builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
-                              base::BindOnce(&CreateTestSyncService));
-    builder.AddTestingFactory(
-        AccountPreviewDataServiceFactory::GetInstance(),
-        base::BindOnce(
-            &std::make_unique<signin::TestAccountPreviewDataService>));
-    builder.AddTestingFactory(
-        feature_engagement::TrackerFactory::GetInstance(),
-        base::BindOnce(
-            &std::make_unique<
-                testing::NiceMock<feature_engagement::test::MockTracker>>));
-    builder.AddTestingFactory(
-        PromosManagerFactory::GetInstance(),
-        base::BindOnce(&std::make_unique<MockPromosManager>));
-    profile_ = profile_manager_.AddProfileWithBuilder(std::move(builder));
-
-    scene_state_ = [[FakeSceneState alloc] initWithProfile:profile_];
-    scene_state_.scene = static_cast<UIWindowScene*>(
-        [[[UIApplication sharedApplication] connectedScenes] anyObject]);
+    profile_ = profile_manager_.AddProfileWithBuilder(CreateProfileBuilder());
 
     authentication_service_ =
         AuthenticationServiceFactory::GetForProfile(profile_);
@@ -184,16 +244,13 @@ class AccountSwitchingPromoProfileAgentTest : public PlatformTest {
     promos_manager_ = static_cast<MockPromosManager*>(
         PromosManagerFactory::GetForProfile(profile_));
 
-    app_state_ = [[AppState alloc] initWithStartupInformation:nil];
-    profile_state_ = [[ProfileState alloc] initWithAppState:app_state_];
-    SetProfileStateInitStage(profile_state_, ProfileInitStage::kFinal);
-    profile_state_.profile = profile_;
-    scene_state_.profileState = profile_state_;
-    scene_state_.UIEnabled = YES;
-    [profile_state_ sceneStateConnected:scene_state_];
-
-    agent_ = [[AccountSwitchingPromoProfileAgent alloc] init];
-    [profile_state_ addAgent:agent_];
+    UIWindowScene* window_scene = base::apple::ObjCCastStrict<UIWindowScene>(
+        [UIApplication.sharedApplication.connectedScenes anyObject]);
+    WiredAgentContext wired = WireAgentForProfile(profile_, window_scene);
+    app_state_ = wired.app_state;
+    profile_state_ = wired.profile_state;
+    scene_state_ = wired.scene_state;
+    agent_ = wired.agent;
   }
 
   void TearDown() override {
@@ -217,14 +274,19 @@ class AccountSwitchingPromoProfileAgentTest : public PlatformTest {
   }
 
  protected:
+  // Declared in dependency order for reverse-order destruction: test
+  // environment and Local State precede `profile_manager_` (which owns
+  // `TestProfileIOS` instances), which precedes `app_state_`,
+  // `profile_state_`, `scene_state_`, non-owning service pointers, and
+  // `agent_`.
   web::WebTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   TestProfileManagerIOS profile_manager_;
   raw_ptr<TestProfileIOS> profile_;
-  FakeSceneState* scene_state_;
   AppState* app_state_;
   ProfileState* profile_state_;
+  FakeSceneState* scene_state_;
   raw_ptr<AuthenticationService> authentication_service_;
   raw_ptr<signin::IdentityManager> identity_manager_;
   raw_ptr<signin::TestAccountPreviewDataService> test_preview_service_;
@@ -611,10 +673,13 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
 
   EXPECT_CALL(*promos_manager_,
               DeregisterPromo(promos_manager::Promo::AccountSwitching));
+  PrefService* local_state = GetApplicationContext()->GetLocalState();
+  const GaiaId primary_gaia_id = primary.gaiaId;
+  const GaiaId target_gaia_id = target.gaiaId;
   signin::RecordAccountSwitchingPromoExplicitlyDismissed(
-      *profile_->GetPrefs(), primary.gaiaId, target.gaiaId);
+      *local_state, primary_gaia_id, target_gaia_id);
   signin::RecordAccountSwitchingPromoExplicitlyDismissed(
-      *profile_->GetPrefs(), primary.gaiaId, target.gaiaId);
+      *local_state, primary_gaia_id, target_gaia_id);
 }
 
 // Tests that removing an account from the device deletes its pair suppression
@@ -623,6 +688,8 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
        RemovingAccountDeletesPairStateAllowingFreshStartWhenReadded) {
   FakeSystemIdentity* primary = [FakeSystemIdentity fakeIdentity1];
   FakeSystemIdentity* target = [FakeSystemIdentity fakeIdentity2];
+  const GaiaId primary_gaia_id = primary.gaiaId;
+  const GaiaId target_gaia_id = target.gaiaId;
   FakeSystemIdentityManager* system_identity_manager =
       FakeSystemIdentityManager::FromSystemIdentityManager(
           GetApplicationContext()->GetSystemIdentityManager());
@@ -632,10 +699,11 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
   // Dismiss (`primary` -> `target`) twice so the pair is suppressed.
   authentication_service_->SignIn(primary,
                                   signin_metrics::AccessPoint::kStartPage);
+  PrefService* local_state = GetApplicationContext()->GetLocalState();
   signin::RecordAccountSwitchingPromoExplicitlyDismissed(
-      *profile_->GetPrefs(), primary.gaiaId, target.gaiaId);
+      *local_state, primary_gaia_id, target_gaia_id);
   signin::RecordAccountSwitchingPromoExplicitlyDismissed(
-      *profile_->GetPrefs(), primary.gaiaId, target.gaiaId);
+      *local_state, primary_gaia_id, target_gaia_id);
   SetNotSupervised(primary);
   task_environment_.FastForwardBy(base::Days(60));
 
@@ -644,7 +712,7 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
   system_identity_manager->AddIdentity(target);
 
   signin::AccountPreviewDataService::AccountPreviewPreference pref{
-      .gaia_id = target.gaiaId};
+      .gaia_id = target_gaia_id};
   test_preview_service_->SetPreferredAccountForSwitching(pref);
 
   EXPECT_CALL(*promos_manager_, RegisterPromoForSingleDisplay(
@@ -834,13 +902,12 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
   FakeSystemIdentity* primary = [FakeSystemIdentity fakeIdentity1];
   SetUpEligibleAccounts(primary, [FakeSystemIdentity fakeIdentity2]);
   // Simulates that `primary` was selected via the promo.
-  signin::RecordAccountSwitchingPromoAccepted(*profile_->GetPrefs(),
-                                              primary.gaiaId);
+  signin::RecordAccountSwitchingPromoAccepted(
+      *GetApplicationContext()->GetLocalState(), primary.gaiaId);
 
   authentication_service_->SignOut(signin_metrics::ProfileSignout::kTest);
 
-  histogram_tester.ExpectUniqueSample(
-      "Signin.AccountSwitchingPromo.SwitchedAwayWithin24Hours", true, 1);
+  histogram_tester.ExpectUniqueSample(kSwitchedAwayHistogram, true, 1);
 }
 
 // Tests that staying on the accepted account for 24 hours records `false` for
@@ -860,21 +927,19 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
   FakeSystemIdentity* primary = [FakeSystemIdentity fakeIdentity1];
   SetUpEligibleAccounts(primary, [FakeSystemIdentity fakeIdentity2]);
   // Simulates that `primary` was selected via the promo.
-  signin::RecordAccountSwitchingPromoAccepted(*profile_->GetPrefs(),
-                                              primary.gaiaId);
+  signin::RecordAccountSwitchingPromoAccepted(
+      *GetApplicationContext()->GetLocalState(), primary.gaiaId);
 
   // Advance past the 24-hour window and progress startup to
   // `ProfileInitStage::kNormalUI`, before the final stage.
   task_environment_.FastForwardBy(base::Hours(25));
   SetProfileStateInitStage(profile_state, ProfileInitStage::kNormalUI);
-  histogram_tester.ExpectTotalCount(
-      "Signin.AccountSwitchingPromo.SwitchedAwayWithin24Hours", 0);
+  histogram_tester.ExpectTotalCount(kSwitchedAwayHistogram, 0);
 
   // Simulate the profile initialization reaching `ProfileInitStage::kFinal`.
   SetProfileStateInitStage(profile_state, ProfileInitStage::kFinal);
 
-  histogram_tester.ExpectUniqueSample(
-      "Signin.AccountSwitchingPromo.SwitchedAwayWithin24Hours", false, 1);
+  histogram_tester.ExpectUniqueSample(kSwitchedAwayHistogram, false, 1);
 }
 
 // Tests that staying on the accepted account for 24 hours records `false` for
@@ -885,14 +950,13 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
   FakeSystemIdentity* primary = [FakeSystemIdentity fakeIdentity1];
   SetUpEligibleAccounts(primary, [FakeSystemIdentity fakeIdentity2]);
   // Simulates that `primary` was selected via the promo.
-  signin::RecordAccountSwitchingPromoAccepted(*profile_->GetPrefs(),
-                                              primary.gaiaId);
+  signin::RecordAccountSwitchingPromoAccepted(
+      *GetApplicationContext()->GetLocalState(), primary.gaiaId);
 
   task_environment_.FastForwardBy(base::Hours(25));
   scene_state_.activationLevel = SceneActivationLevelForegroundActive;
 
-  histogram_tester.ExpectUniqueSample(
-      "Signin.AccountSwitchingPromo.SwitchedAwayWithin24Hours", false, 1);
+  histogram_tester.ExpectUniqueSample(kSwitchedAwayHistogram, false, 1);
 }
 
 // Tests that removing the accepted primary account from the device within 24
@@ -904,10 +968,11 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
        RemovingAcceptedAccountDoesNotRecordRetentionMetric) {
   base::HistogramTester histogram_tester;
   FakeSystemIdentity* primary = [FakeSystemIdentity fakeIdentity1];
+  const GaiaId primary_gaia_id = primary.gaiaId;
   SetUpEligibleAccounts(primary, [FakeSystemIdentity fakeIdentity2]);
+  PrefService* local_state = GetApplicationContext()->GetLocalState();
   // Simulates that `primary` was selected via the promo.
-  signin::RecordAccountSwitchingPromoAccepted(*profile_->GetPrefs(),
-                                              primary.gaiaId);
+  signin::RecordAccountSwitchingPromoAccepted(*local_state, primary_gaia_id);
 
   base::RunLoop run_loop;
   signin::TestIdentityManagerObserver identity_manager_observer(
@@ -920,45 +985,157 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
       ->ForgetIdentityFromOtherApplication(primary);
   run_loop.Run();
   ASSERT_FALSE(authentication_service_->HasPrimaryIdentity());
-  histogram_tester.ExpectTotalCount(
-      "Signin.AccountSwitchingPromo.SwitchedAwayWithin24Hours", 0);
+  histogram_tester.ExpectTotalCount(kSwitchedAwayHistogram, 0);
 
   // Also simulate `primary` having been removed while Chrome was not running,
   // before `scene_state_` becomes foreground-active.
-  signin::RecordAccountSwitchingPromoAccepted(*profile_->GetPrefs(),
-                                              primary.gaiaId);
+  signin::RecordAccountSwitchingPromoAccepted(*local_state, primary_gaia_id);
   scene_state_.activationLevel = SceneActivationLevelForegroundActive;
 
-  histogram_tester.ExpectTotalCount(
-      "Signin.AccountSwitchingPromo.SwitchedAwayWithin24Hours", 0);
-  EXPECT_TRUE(profile_->GetPrefs()
-                  ->GetDict(signin::kAccountSwitchingPromoStatePref)
-                  .empty());
+  histogram_tester.ExpectTotalCount(kSwitchedAwayHistogram, 0);
+  EXPECT_TRUE(
+      local_state->GetDict(signin::kAccountSwitchingPromoStatePref).empty());
 }
 
-// Tests that `kAccountSwitchingPromoStatePref` is cleared when the profile is
-// no longer the personal profile.
+// Tests that `kAccountSwitchingPromoStatePref` in Local State is preserved
+// when the personal profile is converted into a managed profile, so limits and
+// pending retention state are not lost for the new personal profile.
 TEST_F(AccountSwitchingPromoProfileAgentTest,
-       ClearsPromoStateWhenProfileIsNoLongerPersonal) {
+       PreservesPromoStateInLocalStateWhenProfileBecomesManaged) {
+  base::HistogramTester histogram_tester;
   FakeSystemIdentity* primary = [FakeSystemIdentity fakeIdentity1];
-  SetUpEligibleAccounts(primary, [FakeSystemIdentity fakeIdentity2]);
-  signin::RecordAccountSwitchingPromoAccepted(*profile_->GetPrefs(),
-                                              primary.gaiaId);
-  ASSERT_FALSE(profile_->GetPrefs()
-                   ->GetDict(signin::kAccountSwitchingPromoStatePref)
-                   .empty());
+  FakeSystemIdentity* target = [FakeSystemIdentity fakeIdentity2];
+  const GaiaId primary_gaia_id = primary.gaiaId;
+  const GaiaId target_gaia_id = target.gaiaId;
+  SetUpEligibleAccounts(primary, target);
+  PrefService* local_state = GetApplicationContext()->GetLocalState();
+  signin::RecordAccountSwitchingPromoAccepted(*local_state, primary_gaia_id);
+  signin::RecordAccountSwitchingPromoExplicitlyDismissed(
+      *local_state, primary_gaia_id, target_gaia_id);
+  signin::RecordAccountSwitchingPromoExplicitlyDismissed(
+      *local_state, primary_gaia_id, target_gaia_id);
+  ASSERT_FALSE(signin::CanShowAccountSwitchingPromo(
+      *local_state, primary_gaia_id, target_gaia_id));
+  const base::DictValue expected_state =
+      local_state->GetDict(signin::kAccountSwitchingPromoStatePref).Clone();
 
+  // Simulate the personal profile being converted into a managed profile, then
+  // advance past the 24-hour retention window before foregrounding so that a
+  // missing guard on the converted profile would record retention.
   const std::string other_profile_name =
       profile_manager_.ReserveNewProfileName();
   GetApplicationContext()
       ->GetProfileManager()
       ->GetProfileAttributesStorage()
       ->SetPersonalProfileName(other_profile_name);
+  task_environment_.FastForwardBy(base::Hours(25));
   scene_state_.activationLevel = SceneActivationLevelForegroundActive;
 
-  EXPECT_TRUE(profile_->GetPrefs()
-                  ->GetDict(signin::kAccountSwitchingPromoStatePref)
-                  .empty());
+  // Promo state remains in Local State (and is never written to profile prefs),
+  // and the converted managed profile does not evaluate retention.
+  EXPECT_EQ(expected_state,
+            local_state->GetDict(signin::kAccountSwitchingPromoStatePref));
+  EXPECT_FALSE(signin::CanShowAccountSwitchingPromo(
+      *local_state, primary_gaia_id, target_gaia_id));
+  const PrefService::Preference* profile_pref =
+      profile_->GetPrefs()->FindPreference(
+          signin::kAccountSwitchingPromoStatePref);
+  EXPECT_TRUE(!profile_pref || profile_pref->IsDefaultValue());
+  histogram_tester.ExpectTotalCount(kSwitchedAwayHistogram, 0);
+
+  // Verify the pending retention state itself survived in Local State.
+  signin::MaybeRecordAccountSwitchingRetention(*local_state, primary_gaia_id);
+  histogram_tester.ExpectUniqueSample(kSwitchedAwayHistogram, false, 1);
+}
+
+// Tests that dismissing the promo enough times to suppress it on the personal
+// profile keeps the promo suppressed on the brand-new personal profile created
+// when `AccountProfileMapper::MakePersonalProfileManagedWithGaiaID()` converts
+// the original personal profile into a managed profile.
+TEST_F(AccountSwitchingPromoProfileAgentTest,
+       PreservesSuppressionOnNewPersonalProfileAfterManagedConversion) {
+  FakeSystemIdentity* primary = [FakeSystemIdentity fakeIdentity1];
+  FakeSystemIdentity* target = [FakeSystemIdentity fakeIdentity2];
+  const GaiaId primary_gaia_id = primary.gaiaId;
+  const GaiaId target_gaia_id = target.gaiaId;
+  SetUpEligibleAccounts(primary, target);
+
+  // Record enough explicit dismissals while the original profile is personal to
+  // suppress the (`primary` -> `target`) pair.
+  PrefService* local_state = GetApplicationContext()->GetLocalState();
+  signin::RecordAccountSwitchingPromoExplicitlyDismissed(
+      *local_state, primary_gaia_id, target_gaia_id);
+  signin::RecordAccountSwitchingPromoExplicitlyDismissed(
+      *local_state, primary_gaia_id, target_gaia_id);
+  ASSERT_FALSE(signin::CanShowAccountSwitchingPromo(
+      *local_state, primary_gaia_id, target_gaia_id));
+
+  // Sign out of the original personal profile, add a managed identity, and
+  // convert the original personal profile into a managed profile. This moves
+  // `primary` and `target` to a brand-new reserved personal profile.
+  EXPECT_CALL(*promos_manager_,
+              DeregisterPromo(promos_manager::Promo::AccountSwitching))
+      .Times(testing::AnyNumber());
+  authentication_service_->SignOut(signin_metrics::ProfileSignout::kTest);
+  FakeSystemIdentity* managed = [FakeSystemIdentity fakeManagedIdentity];
+  FakeSystemIdentityManager::FromSystemIdentityManager(
+      GetApplicationContext()->GetSystemIdentityManager())
+      ->AddIdentity(managed);
+  GetApplicationContext()
+      ->GetAccountProfileMapper()
+      ->MakePersonalProfileManagedWithGaiaID(managed.gaiaId);
+  ASSERT_FALSE(IsPersonalProfile(profile_));
+
+  // Build and load the brand-new personal profile (with fresh profile prefs),
+  // sign in with `primary`, and satisfy every non-suppression eligibility
+  // requirement (preferred target account, non-supervised, 28-day cooldown).
+  TestProfileIOS* new_personal_profile =
+      profile_manager_.AddProfileWithBuilder(CreateProfileBuilder());
+  ASSERT_TRUE(new_personal_profile);
+  ASSERT_NE(new_personal_profile->GetProfileName(), profile_->GetProfileName());
+  ASSERT_NE(new_personal_profile->GetPrefs(), profile_->GetPrefs());
+  ASSERT_TRUE(IsPersonalProfile(new_personal_profile));
+
+  AuthenticationService* new_authentication_service =
+      AuthenticationServiceFactory::GetForProfile(new_personal_profile);
+  signin::IdentityManager* new_identity_manager =
+      IdentityManagerFactory::GetForProfile(new_personal_profile);
+  signin::TestAccountPreviewDataService* new_preview_service =
+      static_cast<signin::TestAccountPreviewDataService*>(
+          AccountPreviewDataServiceFactory::GetForProfile(
+              new_personal_profile));
+  MockPromosManager* new_promos_manager = static_cast<MockPromosManager*>(
+      PromosManagerFactory::GetForProfile(new_personal_profile));
+
+  new_authentication_service->SignIn(primary,
+                                     signin_metrics::AccessPoint::kStartPage);
+  SetSupervised(new_identity_manager, primary, /*supervised=*/false);
+  new_preview_service->SetPreferredAccountForSwitching(
+      signin::AccountPreviewDataService::AccountPreviewPreference{
+          .gaia_id = target_gaia_id});
+  task_environment_.FastForwardBy(base::Days(28));
+
+  // Attach a new agent to the new personal profile on a fresh startup and
+  // evaluate eligibility when its scene becomes foreground-active.
+  [AccountSwitchingPromoProfileAgent resetPromoAlreadyEvaluatedForTesting];
+  WiredAgentContext new_context =
+      WireAgentForProfile(new_personal_profile, /*window_scene=*/nil);
+
+  ASSERT_EQ(target_gaia_id, new_context.agent.targetIdentity.gaiaId);
+
+  // Because `kAccountSwitchingPromoStatePref` lives in Local State, the
+  // suppression state recorded on the original personal profile survives
+  // conversion and prevents the promo from being registered on the new personal
+  // profile.
+  EXPECT_CALL(*new_promos_manager, RegisterPromoForSingleDisplay(testing::_))
+      .Times(0);
+  EXPECT_CALL(*new_promos_manager,
+              DeregisterPromo(promos_manager::Promo::AccountSwitching))
+      .Times(1);
+  new_context.scene_state.activationLevel =
+      SceneActivationLevelForegroundActive;
+
+  TeardownWiredAgent(new_context);
 }
 
 // Tests that the promo is not registered after a profile switch occurred during
@@ -1002,28 +1179,16 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
   // Simulate the next Chrome startup immediately (no cooldown delay) with a
   // fresh `AppState`.
   [AccountSwitchingPromoProfileAgent resetPromoAlreadyEvaluatedForTesting];
-  AppState* next_app_state = [[AppState alloc] initWithStartupInformation:nil];
-  ProfileState* next_profile_state =
-      [[ProfileState alloc] initWithAppState:next_app_state];
-  SetProfileStateInitStage(next_profile_state, ProfileInitStage::kFinal);
-  next_profile_state.profile = profile_;
-  FakeSceneState* next_scene_state =
-      [[FakeSceneState alloc] initWithProfile:profile_];
-  next_scene_state.profileState = next_profile_state;
-  next_scene_state.UIEnabled = YES;
-  [next_profile_state sceneStateConnected:next_scene_state];
-  AccountSwitchingPromoProfileAgent* next_agent =
-      [[AccountSwitchingPromoProfileAgent alloc] init];
-  [next_profile_state addAgent:next_agent];
+  WiredAgentContext next_context =
+      WireAgentForProfile(profile_, /*window_scene=*/nil);
 
   EXPECT_CALL(*promos_manager_, RegisterPromoForSingleDisplay(
                                     promos_manager::Promo::AccountSwitching))
       .Times(1);
-  next_scene_state.activationLevel = SceneActivationLevelForegroundActive;
+  next_context.scene_state.activationLevel =
+      SceneActivationLevelForegroundActive;
 
-  next_scene_state.UIEnabled = NO;
-  [next_scene_state shutdown];
-  [next_profile_state removeAgent:next_agent];
+  TeardownWiredAgent(next_context);
 }
 
 // Tests that a registered promo is deregistered when a profile switch occurs in

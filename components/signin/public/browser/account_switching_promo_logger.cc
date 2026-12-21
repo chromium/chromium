@@ -5,6 +5,7 @@
 #include "components/signin/public/browser/account_switching_promo_logger.h"
 
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/check_op.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/not_fatal_until.h"
@@ -19,11 +20,11 @@ namespace signin {
 
 AccountSwitchingPromoLogger::AccountSwitchingPromoLogger(
     feature_engagement::Tracker& tracker,
-    PrefService& pref_service,
+    PrefService* local_state,
     const GaiaId& primary_gaia_id,
     const GaiaId& target_gaia_id)
     : tracker_(tracker),
-      pref_service_(pref_service),
+      local_state_(CHECK_DEREF(local_state)),
       primary_gaia_id_(primary_gaia_id),
       target_gaia_id_(target_gaia_id) {
   CHECK(!primary_gaia_id_.empty(), base::NotFatalUntil::M170);
@@ -61,7 +62,7 @@ void AccountSwitchingPromoLogger::LogAccepted() {
   outcome_recorded_ = true;
   base::UmaHistogramEnumeration(kAccountSwitchingPromoEventsHistogram,
                                 AccountSwitchingPromoEvent::kAccepted);
-  RecordAccountSwitchingPromoAccepted(*pref_service_, target_gaia_id_);
+  RecordAccountSwitchingPromoAccepted(*local_state_, target_gaia_id_);
 }
 
 void AccountSwitchingPromoLogger::LogExplicitlyDismissed() {
@@ -77,7 +78,7 @@ void AccountSwitchingPromoLogger::LogExplicitlyDismissed() {
   tracker_->NotifyEvent(
       feature_engagement::events::kAccountSwitchingPromoExplicitlyDismissed);
   RecordAccountSwitchingPromoExplicitlyDismissed(
-      *pref_service_, primary_gaia_id_, target_gaia_id_);
+      *local_state_, primary_gaia_id_, target_gaia_id_);
 }
 
 }  // namespace signin

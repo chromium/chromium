@@ -25,11 +25,11 @@ namespace signin {
 
 namespace {
 
-// Schema of the profile dictionary preference `kAccountSwitchingPromoStatePref`
-// (on iOS, stored on the personal profile only; see its declaration). Global
-// cooldowns and caps are enforced by Feature Engagement Tracker rules in
-// `feature_configurations.cc`, so this preference stores only per-account-pair
-// state and 24-hour retention state for an accepted switch:
+// Schema of the Local State dictionary preference
+// `kAccountSwitchingPromoStatePref`. Global cooldowns and caps are enforced by
+// Feature Engagement Tracker rules in `feature_configurations.cc`, so this
+// preference stores only per-account-pair state and 24-hour retention state for
+// an accepted switch:
 //
 // {
 //   // Information about the last accepted switch, removed once retention is
@@ -122,24 +122,25 @@ bool WasAcceptedSwitchTargetAccountRemoved(
 
 }  // namespace
 
-void RegisterAccountSwitchingPromoProfilePrefs(PrefRegistrySimple* registry) {
+void RegisterAccountSwitchingPromoLocalStatePrefs(
+    PrefRegistrySimple* registry) {
   registry->RegisterDictionaryPref(kAccountSwitchingPromoStatePref);
 }
 
-bool CanShowAccountSwitchingPromo(const PrefService& profile_prefs,
+bool CanShowAccountSwitchingPromo(const PrefService& local_state,
                                   const GaiaId& primary_gaia_id,
                                   const GaiaId& target_gaia_id) {
   const base::DictValue& state_dict =
-      profile_prefs.GetDict(kAccountSwitchingPromoStatePref);
+      local_state.GetDict(kAccountSwitchingPromoStatePref);
   return !IsSuppressedByPairRules(state_dict.FindDict(kPairsDictKey),
                                   primary_gaia_id, target_gaia_id);
 }
 
 void DeleteAccountSwitchingPromoStateForRemovedAccounts(
-    PrefService& profile_prefs,
+    PrefService& local_state,
     const base::flat_set<GaiaId>& active_gaia_ids) {
   base::DictValue state =
-      profile_prefs.GetDict(kAccountSwitchingPromoStatePref).Clone();
+      local_state.GetDict(kAccountSwitchingPromoStatePref).Clone();
   // Drops the pending retention evaluation if the switched target account was
   // removed.
   if (WasAcceptedSwitchTargetAccountRemoved(
@@ -160,11 +161,11 @@ void DeleteAccountSwitchingPromoStateForRemovedAccounts(
              primary_dict->empty();
     });
   }
-  profile_prefs.SetDict(kAccountSwitchingPromoStatePref, std::move(state));
+  local_state.SetDict(kAccountSwitchingPromoStatePref, std::move(state));
 }
 
 void RecordAccountSwitchingPromoExplicitlyDismissed(
-    PrefService& profile_prefs,
+    PrefService& local_state,
     const GaiaId& primary_gaia_id,
     const GaiaId& target_gaia_id) {
   CHECK(!primary_gaia_id.empty(), base::NotFatalUntil::M170);
@@ -175,7 +176,7 @@ void RecordAccountSwitchingPromoExplicitlyDismissed(
     return;
   }
 
-  ScopedDictPrefUpdate update(&profile_prefs, kAccountSwitchingPromoStatePref);
+  ScopedDictPrefUpdate update(&local_state, kAccountSwitchingPromoStatePref);
   base::DictValue& pair_dict =
       EnsurePairDict(*update, primary_gaia_id, target_gaia_id);
   int pair_dismissals =
@@ -184,7 +185,7 @@ void RecordAccountSwitchingPromoExplicitlyDismissed(
 }
 
 void RecordAccountSwitchingPromoAccepted(
-    PrefService& profile_prefs,
+    PrefService& local_state,
     const GaiaId& switched_target_gaia_id) {
   CHECK(!switched_target_gaia_id.empty(), base::NotFatalUntil::M170);
   if (switched_target_gaia_id.empty()) {
@@ -194,7 +195,7 @@ void RecordAccountSwitchingPromoAccepted(
   // `MaybeRecordAccountSwitchingRetention()` has already evaluated and cleared
   // any prior pending entry. Overwriting any remaining entry (e.g. in unit
   // tests) is intentional.
-  ScopedDictPrefUpdate update(&profile_prefs, kAccountSwitchingPromoStatePref);
+  ScopedDictPrefUpdate update(&local_state, kAccountSwitchingPromoStatePref);
   base::DictValue* accepted_switch_dict =
       update->EnsureDict(kAcceptedSwitchInfoDictKey);
   accepted_switch_dict->Set(kLastAcceptedSwitchTimeKey,
@@ -206,10 +207,10 @@ void RecordAccountSwitchingPromoAccepted(
 }
 
 void MaybeRecordAccountSwitchingRetention(
-    PrefService& profile_prefs,
+    PrefService& local_state,
     const GaiaId& current_primary_gaia_id) {
   const base::DictValue* accepted_switch_dict =
-      profile_prefs.GetDict(kAccountSwitchingPromoStatePref)
+      local_state.GetDict(kAccountSwitchingPromoStatePref)
           .FindDict(kAcceptedSwitchInfoDictKey);
   if (!accepted_switch_dict) {
     // No switch has ever been accepted via the promo.
@@ -229,8 +230,7 @@ void MaybeRecordAccountSwitchingRetention(
   if (elapsed.is_negative()) {
     // The system clock moved backwards after acceptance; drop the pending state
     // without recording an inaccurate metric.
-    ScopedDictPrefUpdate update(&profile_prefs,
-                                kAccountSwitchingPromoStatePref);
+    ScopedDictPrefUpdate update(&local_state, kAccountSwitchingPromoStatePref);
     update->Remove(kAcceptedSwitchInfoDictKey);
     return;
   }
@@ -251,7 +251,7 @@ void MaybeRecordAccountSwitchingRetention(
   }
 
   // The metric was recorded, cleanup the prefs.
-  ScopedDictPrefUpdate update(&profile_prefs, kAccountSwitchingPromoStatePref);
+  ScopedDictPrefUpdate update(&local_state, kAccountSwitchingPromoStatePref);
   update->Remove(kAcceptedSwitchInfoDictKey);
 }
 
