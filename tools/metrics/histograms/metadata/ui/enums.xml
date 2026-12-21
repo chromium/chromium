@@ -672,17 +672,24 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/default_browser/win/settings_row_locator_win.h:UiaElementLocationOutcome) -->
 
-<!-- LINT.IfChange(WebUIContentsPrerenderTakeResult) -->
+<!-- LINT.IfChange(WebUIContentsPrerenderTakeResult2) -->
 
-<enum name="WebUIContentsPrerenderTakeResult">
+<enum name="WebUIContentsPrerenderTakeResult2">
   <int value="0" label="Adopted"/>
-  <int value="1" label="No spare"/>
-  <int value="2" label="Dropped: stale"/>
-  <int value="3" label="Dropped: renderer gone"/>
-  <int value="4" label="Dropped: already painted"/>
+  <int value="1" label="Dropped: stale"/>
+  <int value="2" label="Dropped: renderer gone"/>
+  <int value="3" label="Dropped: already painted"/>
+  <int value="4" label="No spare: not scheduled"/>
+  <int value="5" label="No spare: reset"/>
+  <int value="6" label="No spare: refill waiting for paint"/>
+  <int value="7" label="No spare: refill waiting for delay"/>
+  <int value="8" label="No spare: refill queued"/>
+  <int value="9" label="No spare: skipped due to memory pressure"/>
+  <int value="10" label="No spare: evicted due to memory pressure"/>
+  <int value="11" label="No spare: CreateSpare returned null"/>
 </enum>
 
-<!-- LINT.ThenChange(//chrome/browser/ui/webui/top_chrome/webui_contents_prerenderer.h:WebUIContentsPrerenderTakeResult) -->
+<!-- LINT.ThenChange(//chrome/browser/ui/webui/top_chrome/webui_contents_prerenderer.h:WebUIContentsPrerenderTakeResult2) -->
 
 <enum name="WebUIPreloadReason">
   <int value="0" label="BrowserWarmup"/>

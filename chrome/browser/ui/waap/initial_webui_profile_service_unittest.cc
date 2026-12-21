@@ -51,7 +51,7 @@
 namespace {
 
 constexpr char kTakeResultHistogram[] =
-    "InitialWebUI.Toolbar.ProfilePrewarmTakeResult";
+    "InitialWebUI.Toolbar.ProfilePrewarmTakeResult2";
 using TakeResult = WebUIContentsPrerenderer::TakeResult;
 
 // Not the 3 s default, so that the tests check that the param is read.
@@ -149,8 +149,8 @@ class InitialWebUIProfileServiceRefillTest
   }
 
   // Simulates the profile's first window taking the toolbar (recording
-  // kNoSpare and scheduling the first refill) and fast-forwards past the
-  // deadline and delay to establish the first refilled spare.
+  // kNoSpareNotScheduled and scheduling the first refill) and fast-forwards
+  // past the deadline and delay to establish the first refilled spare.
   void WaitForFirstSpare() {
     ASSERT_FALSE(service_->has_toolbar_contents_for_testing());
     EXPECT_FALSE(service_->TakeToolbarContents(*profile()));
@@ -190,7 +190,7 @@ TEST_F(InitialWebUIProfileServiceRefillTest, RefillsAfterDeadlineAndDelay) {
   // First window builds its own toolbar and schedules the first refill.
   EXPECT_FALSE(service()->TakeToolbarContents(*profile()));
   histogram_tester.ExpectUniqueSample(kTakeResultHistogram,
-                                      TakeResult::kNoSpare, 1);
+                                      TakeResult::kNoSpareNotScheduled, 1);
   EXPECT_TRUE(prerenderer()->is_refill_pending_for_testing());
 
   task_environment()->FastForwardBy(kPaintDeadline + kRefillDelay -
@@ -232,6 +232,11 @@ TEST_F(InitialWebUIProfileServiceRefillTest,
   CloseBrowser();
   EXPECT_FALSE(service()->has_toolbar_contents_for_testing());
   EXPECT_FALSE(prerenderer()->is_refill_pending_for_testing());
+
+  base::HistogramTester histogram_tester;
+  EXPECT_FALSE(service()->TakeToolbarContents(*profile()));
+  histogram_tester.ExpectUniqueSample(kTakeResultHistogram,
+                                      TakeResult::kNoSpareReset, 1);
 }
 
 TEST_F(InitialWebUIProfileServiceRefillTest, DoesNotRefillWhileQuitting) {
@@ -836,7 +841,7 @@ TEST_F(InitialWebUIProfileServiceUnboundTest,
   base::HistogramTester histogram_tester;
   EXPECT_FALSE(service()->TakeToolbarContents(*profile()));
   histogram_tester.ExpectUniqueSample(kTakeResultHistogram,
-                                      TakeResult::kNoSpare, 1);
+                                      TakeResult::kNoSpareNotScheduled, 1);
 
   task_environment()->FastForwardBy(kPaintDeadline + kRefillDelay);
   content::WebContents* spare = service()->toolbar_web_contents_for_testing();

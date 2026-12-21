@@ -63,24 +63,41 @@ class WebUIContentsPrerenderer : public content::WebContentsObserver,
   // The outcome of `Take()`. These values are persisted to logs. Entries should
   // not be renumbered and numeric values should never be reused.
   //
-  // LINT.IfChange(WebUIContentsPrerenderTakeResult)
+  // LINT.IfChange(WebUIContentsPrerenderTakeResult2)
   enum class TakeResult {
     // The consumer took the spare.
     kAdopted = 0,
-    // There was no spare to take.
-    kNoSpare = 1,
     // The spare was dropped because what it read when it navigated has changed
     // since.
-    kDroppedStale = 2,
+    kDroppedStale = 1,
     // The spare was dropped because its renderer is gone.
-    kDroppedCrashed = 3,
+    kDroppedCrashed = 2,
     // The spare was dropped because it already completed its first visually
     // non-empty paint. First-paint notifications are one-shot, so adopting it
     // would leave the consumer's surface-sync deadline uncleared.
-    kDroppedAlreadyPainted = 4,
-    kMaxValue = kDroppedAlreadyPainted,
+    kDroppedAlreadyPainted = 3,
+    // No spare has been built yet, or the previous spare was taken without
+    // scheduling a refill.
+    kNoSpareNotScheduled = 4,
+    // The spare and any pending refill were cleared by `Reset()`.
+    kNoSpareReset = 5,
+    // A refill is waiting for the watched WebContents to paint or for the paint
+    // deadline.
+    kNoSpareRefillWaitingForPaint = 6,
+    // A refill is waiting for the post-paint `delay` to elapse.
+    kNoSpareRefillWaitingForDelay = 7,
+    // The post-paint `delay` has elapsed, but the BEST_EFFORT refill task has
+    // not run on the UI thread yet.
+    kNoSpareRefillQueued = 8,
+    // The last refill was skipped due to memory pressure.
+    kNoSpareSkippedMemoryPressure = 9,
+    // The existing spare was dropped by `OnReleaseMemory()`.
+    kNoSpareEvictedMemoryPressure = 10,
+    // The last refill got null from `Delegate::CreateSpare()`.
+    kNoSpareCreateReturnedNull = 11,
+    kMaxValue = kNoSpareCreateReturnedNull,
   };
-  // LINT.ThenChange(//tools/metrics/histograms/metadata/ui/enums.xml:WebUIContentsPrerenderTakeResult)
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/ui/enums.xml:WebUIContentsPrerenderTakeResult2)
 
   class Delegate {
    public:
@@ -150,6 +167,16 @@ class WebUIContentsPrerenderer : public content::WebContentsObserver,
   bool IsPassive() const override;
 
  private:
+  // Why `spare_` is null when no refill timer is running. Only read by `Take()`
+  // when `!spare_ && !timer_.IsRunning()`.
+  enum class IdleReason {
+    kNotScheduled,
+    kReset,
+    kSkippedMemoryPressure,
+    kEvictedMemoryPressure,
+    kCreateReturnedNull,
+  };
+
   // base::MemoryConsumer:
   void OnReleaseMemory() override;
   void OnUpdateMemoryLimit() override;
@@ -161,11 +188,15 @@ class WebUIContentsPrerenderer : public content::WebContentsObserver,
   const raw_ref<Delegate> delegate_;
   Params params_;
   std::unique_ptr<content::WebContents> spare_;
+  IdleReason idle_reason_ = IdleReason::kNotScheduled;
   base::OneShotTimer timer_;
   // True after `ScheduleRefill(nullptr)` until `ObservePendingRefill()`
   // attaches a WebContents, the paint deadline starts the delay, or the refill
   // is cancelled.
   bool awaiting_refill_contents_ = false;
+  // True while `timer_` runs the post-paint delay rather than the paint
+  // deadline. Only read when `timer_.IsRunning()`.
+  bool waiting_for_delay_ = false;
   std::optional<base::MemoryConsumerRegistration> memory_consumer_registration_;
 };
 

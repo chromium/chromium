@@ -11,6 +11,8 @@
 #include "base/memory_coordinator/traits.h"
 #include "base/process/kill.h"
 #include "base/task/task_traits.h"
+#include "base/time/time.h"
+#include "base/trace_event/trace_event.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/web_contents.h"
 
@@ -52,7 +54,26 @@ WebUIContentsPrerenderer::~WebUIContentsPrerenderer() = default;
 
 WebUIContentsPrerenderer::TakeOutcome WebUIContentsPrerenderer::Take() {
   if (!spare_) {
-    return {nullptr, TakeResult::kNoSpare};
+    if (timer_.IsRunning()) {
+      if (!waiting_for_delay_) {
+        return {nullptr, TakeResult::kNoSpareRefillWaitingForPaint};
+      }
+      return {nullptr, base::TimeTicks::Now() >= timer_.desired_run_time()
+                           ? TakeResult::kNoSpareRefillQueued
+                           : TakeResult::kNoSpareRefillWaitingForDelay};
+    }
+    switch (idle_reason_) {
+      case IdleReason::kNotScheduled:
+        return {nullptr, TakeResult::kNoSpareNotScheduled};
+      case IdleReason::kReset:
+        return {nullptr, TakeResult::kNoSpareReset};
+      case IdleReason::kSkippedMemoryPressure:
+        return {nullptr, TakeResult::kNoSpareSkippedMemoryPressure};
+      case IdleReason::kEvictedMemoryPressure:
+        return {nullptr, TakeResult::kNoSpareEvictedMemoryPressure};
+      case IdleReason::kCreateReturnedNull:
+        return {nullptr, TakeResult::kNoSpareCreateReturnedNull};
+    }
   }
   TakeResult result = TakeResult::kAdopted;
   // A consumer observes its WebContents' renderer only after taking it, so it
@@ -68,6 +89,7 @@ WebUIContentsPrerenderer::TakeOutcome WebUIContentsPrerenderer::Take() {
   } else if (!delegate_->IsSpareCurrent(*spare_)) {
     result = TakeResult::kDroppedStale;
   }
+  idle_reason_ = IdleReason::kNotScheduled;
   if (result == TakeResult::kAdopted) {
     return {std::move(spare_), result};
   }
@@ -118,6 +140,7 @@ void WebUIContentsPrerenderer::BuildSpareNow() {
 void WebUIContentsPrerenderer::Reset() {
   CancelRefill();
   spare_.reset();
+  idle_reason_ = IdleReason::kReset;
 }
 
 void WebUIContentsPrerenderer::DidFirstVisuallyNonEmptyPaint() {
@@ -132,9 +155,10 @@ void WebUIContentsPrerenderer::OnReleaseMemory() {
   // No consumer uses the spare yet, so dropping it only leaves the next take
   // empty. `Refill()` builds no new spare until the limit rises above the
   // evict limit.
-  if (params_.evict_memory_limit &&
+  if (spare_ && params_.evict_memory_limit &&
       memory_limit() <= *params_.evict_memory_limit) {
     spare_.reset();
+    idle_reason_ = IdleReason::kEvictedMemoryPressure;
   }
 }
 
@@ -144,6 +168,7 @@ void WebUIContentsPrerenderer::OnUpdateMemoryLimit() {
 
 void WebUIContentsPrerenderer::StartDelay() {
   awaiting_refill_contents_ = false;
+  waiting_for_delay_ = true;
   Observe(nullptr);
   // Unretained is safe: `this` owns `timer_`.
   timer_.Start(FROM_HERE, params_.delay,
@@ -156,15 +181,23 @@ void WebUIContentsPrerenderer::Refill() {
   if (memory_limit() <= params_.skip_memory_limit ||
       (params_.evict_memory_limit &&
        memory_limit() <= *params_.evict_memory_limit)) {
+    TRACE_EVENT_INSTANT("waap", "WebUIContentsPrerenderer::RefillSkipped",
+                        "reason", "memory_pressure");
+    idle_reason_ = IdleReason::kSkippedMemoryPressure;
     return;
   }
   if (std::unique_ptr<content::WebContents> spare = delegate_->CreateSpare()) {
     spare_ = std::move(spare);
+  } else {
+    TRACE_EVENT_INSTANT("waap", "WebUIContentsPrerenderer::RefillSkipped",
+                        "reason", "create_returned_null");
+    idle_reason_ = IdleReason::kCreateReturnedNull;
   }
 }
 
 void WebUIContentsPrerenderer::CancelRefill() {
   awaiting_refill_contents_ = false;
+  waiting_for_delay_ = false;
   Observe(nullptr);
   timer_.Stop();
 }

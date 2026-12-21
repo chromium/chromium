@@ -129,7 +129,7 @@ class WebUIContentsPrerendererTest : public ChromeRenderViewHostTestHarness {
 TEST_F(WebUIContentsPrerendererTest, TakeWithoutSpare) {
   WebUIContentsPrerenderer::TakeOutcome outcome = prerenderer().Take();
   EXPECT_FALSE(outcome.contents);
-  EXPECT_EQ(TakeResult::kNoSpare, outcome.result);
+  EXPECT_EQ(TakeResult::kNoSpareNotScheduled, outcome.result);
   EXPECT_EQ(0, delegate().check_count);
   // A take does not schedule a refill by itself.
   EXPECT_FALSE(prerenderer().is_refill_pending_for_testing());
@@ -138,10 +138,17 @@ TEST_F(WebUIContentsPrerendererTest, TakeWithoutSpare) {
 TEST_F(WebUIContentsPrerendererTest, RefillsAfterDeadlineAndDelay) {
   prerenderer().ScheduleRefill(nullptr);
   EXPECT_TRUE(prerenderer().is_refill_pending_for_testing());
+  EXPECT_EQ(TakeResult::kNoSpareRefillWaitingForPaint,
+            prerenderer().Take().result);
 
-  task_environment()->FastForwardBy(kDeadline + kDelay - base::Milliseconds(1));
+  task_environment()->FastForwardBy(kDeadline);
+  EXPECT_EQ(TakeResult::kNoSpareRefillWaitingForDelay,
+            prerenderer().Take().result);
+  task_environment()->FastForwardBy(kDelay - base::Milliseconds(1));
   EXPECT_FALSE(prerenderer().has_spare());
-  task_environment()->FastForwardBy(base::Milliseconds(1));
+  task_environment()->AdvanceClock(base::Milliseconds(1));
+  EXPECT_EQ(TakeResult::kNoSpareRefillQueued, prerenderer().Take().result);
+  task_environment()->RunUntilIdle();
   EXPECT_TRUE(prerenderer().has_spare());
   EXPECT_FALSE(prerenderer().is_refill_pending_for_testing());
   EXPECT_EQ(1, delegate().create_count);
@@ -152,6 +159,8 @@ TEST_F(WebUIContentsPrerendererTest, RefillsAfterPaintBeforeStart) {
   ASSERT_TRUE(contents->CompletedFirstVisuallyNonEmptyPaint());
   prerenderer().ScheduleRefill(contents.get());
   EXPECT_TRUE(prerenderer().is_refill_pending_for_testing());
+  EXPECT_EQ(TakeResult::kNoSpareRefillWaitingForDelay,
+            prerenderer().Take().result);
 
   task_environment()->FastForwardBy(kDelay - base::Milliseconds(1));
   EXPECT_FALSE(prerenderer().has_spare());
@@ -165,6 +174,8 @@ TEST_F(WebUIContentsPrerendererTest, RefillsAfterPaintAfterStart) {
   std::unique_ptr<content::WebContents> contents = CreateTestContents();
   prerenderer().ScheduleRefill(contents.get());
   EXPECT_TRUE(prerenderer().is_refill_pending_for_testing());
+  EXPECT_EQ(TakeResult::kNoSpareRefillWaitingForPaint,
+            prerenderer().Take().result);
 
   task_environment()->FastForwardBy(base::Seconds(1));
   EXPECT_FALSE(prerenderer().has_spare());
@@ -172,6 +183,8 @@ TEST_F(WebUIContentsPrerendererTest, RefillsAfterPaintAfterStart) {
   // Contents paints after 1 s.
   content::WebContentsTester::For(contents.get())
       ->TestDidFirstVisuallyNonEmptyPaint();
+  EXPECT_EQ(TakeResult::kNoSpareRefillWaitingForDelay,
+            prerenderer().Take().result);
 
   task_environment()->FastForwardBy(kDelay - base::Milliseconds(1));
   EXPECT_FALSE(prerenderer().has_spare());
@@ -200,6 +213,8 @@ TEST_F(WebUIContentsPrerendererTest, WatchedDestroyedFallsBackToDeadline) {
 }
 
 TEST_F(WebUIContentsPrerendererTest, AdoptsSpare) {
+  // Set a non-default idle reason so the second Take() proves Take() resets it.
+  prerenderer().Reset();
   Refill();
   content::WebContents* spare = prerenderer().spare_for_testing();
 
@@ -207,9 +222,11 @@ TEST_F(WebUIContentsPrerendererTest, AdoptsSpare) {
   EXPECT_EQ(spare, outcome.contents.get());
   EXPECT_EQ(TakeResult::kAdopted, outcome.result);
   EXPECT_FALSE(prerenderer().has_spare());
+  EXPECT_EQ(TakeResult::kNoSpareNotScheduled, prerenderer().Take().result);
 }
 
 TEST_F(WebUIContentsPrerendererTest, DestroysRejectedSpareSynchronously) {
+  prerenderer().Reset();
   Refill();
   content::WebContentsDestroyedWatcher watcher(
       prerenderer().spare_for_testing());
@@ -220,6 +237,7 @@ TEST_F(WebUIContentsPrerendererTest, DestroysRejectedSpareSynchronously) {
   EXPECT_EQ(TakeResult::kDroppedStale, outcome.result);
   EXPECT_FALSE(prerenderer().has_spare());
   EXPECT_TRUE(watcher.IsDestroyed());
+  EXPECT_EQ(TakeResult::kNoSpareNotScheduled, prerenderer().Take().result);
 }
 
 TEST_F(WebUIContentsPrerendererTest, DropsPaintedSpare) {
@@ -244,6 +262,7 @@ TEST_F(WebUIContentsPrerendererTest, ResetClearsSpareAndCancelsRefill) {
   EXPECT_TRUE(watcher.IsDestroyed());
   EXPECT_FALSE(prerenderer().has_spare());
   EXPECT_FALSE(prerenderer().is_refill_pending_for_testing());
+  EXPECT_EQ(TakeResult::kNoSpareReset, prerenderer().Take().result);
   task_environment()->FastForwardBy(kDeadline + kDelay);
   EXPECT_FALSE(prerenderer().has_spare());
   EXPECT_EQ(1, delegate().create_count);
@@ -254,6 +273,8 @@ TEST_F(WebUIContentsPrerendererTest, NewerRefillReplacesPendingOne) {
   task_environment()->FastForwardBy(kDeadline);
   // The first refill now waits for its delay. A newer one restarts the wait.
   prerenderer().ScheduleRefill(nullptr);
+  EXPECT_EQ(TakeResult::kNoSpareRefillWaitingForPaint,
+            prerenderer().Take().result);
   task_environment()->FastForwardBy(kDelay);
   EXPECT_FALSE(prerenderer().has_spare());
 
@@ -270,6 +291,8 @@ TEST_F(WebUIContentsPrerendererTest, ObservePendingRefillAdvancesOnPaint) {
   // does not replace the watched WebContents.
   prerenderer().ObservePendingRefill(nullptr);
   prerenderer().ObservePendingRefill(inline_contents.get());
+  EXPECT_EQ(TakeResult::kNoSpareRefillWaitingForPaint,
+            prerenderer().Take().result);
   prerenderer().ObservePendingRefill(extra_contents.get());
 
   content::WebContentsTester::For(extra_contents.get())
@@ -279,6 +302,8 @@ TEST_F(WebUIContentsPrerendererTest, ObservePendingRefillAdvancesOnPaint) {
 
   content::WebContentsTester::For(inline_contents.get())
       ->TestDidFirstVisuallyNonEmptyPaint();
+  EXPECT_EQ(TakeResult::kNoSpareRefillWaitingForDelay,
+            prerenderer().Take().result);
   task_environment()->FastForwardBy(kDelay - base::Milliseconds(1));
   EXPECT_FALSE(prerenderer().has_spare());
   task_environment()->FastForwardBy(base::Milliseconds(1));
@@ -292,6 +317,8 @@ TEST_F(WebUIContentsPrerendererTest,
   prerenderer().ScheduleRefill(nullptr);
   std::unique_ptr<content::WebContents> painted = CreatePaintedTestContents();
   prerenderer().ObservePendingRefill(painted.get());
+  EXPECT_EQ(TakeResult::kNoSpareRefillWaitingForDelay,
+            prerenderer().Take().result);
 
   task_environment()->FastForwardBy(kDelay);
   EXPECT_TRUE(prerenderer().has_spare());
@@ -366,6 +393,8 @@ TEST_F(WebUIContentsPrerendererTest, SkipsRefillWhenDelegateCreatesNothing) {
   EXPECT_EQ(1, delegate().create_count);
   EXPECT_FALSE(prerenderer().has_spare());
   EXPECT_FALSE(prerenderer().is_refill_pending_for_testing());
+  EXPECT_EQ(TakeResult::kNoSpareCreateReturnedNull,
+            prerenderer().Take().result);
 }
 
 TEST_F(WebUIContentsPrerendererTest, BuildSpareNowKeepsExistingSpare) {
@@ -400,6 +429,8 @@ TEST_F(WebUIContentsPrerendererTest, SkipsRefillUnderMemoryPressure) {
   EXPECT_EQ(0, delegate().create_count);
   EXPECT_FALSE(prerenderer().has_spare());
   EXPECT_FALSE(prerenderer().is_refill_pending_for_testing());
+  EXPECT_EQ(TakeResult::kNoSpareSkippedMemoryPressure,
+            prerenderer().Take().result);
 }
 
 TEST_F(WebUIContentsPrerendererTest, RunsAboveSkipMemoryLimit) {
@@ -434,18 +465,46 @@ TEST_F(WebUIContentsPrerendererTest, DropsSpareAtEvictLimit) {
   ApplyMemoryPressure(base::MemoryLimit::CriticalPressureThreshold());
   EXPECT_FALSE(prerenderer().has_spare());
   EXPECT_TRUE(watcher.IsDestroyed());
+  EXPECT_EQ(TakeResult::kNoSpareEvictedMemoryPressure,
+            prerenderer().Take().result);
 }
 
 TEST_F(WebUIContentsPrerendererTest, SkipsRefillAtEvictLimit) {
   // Moderate pressure is at the evict limit but above the critical skip limit.
   CreatePrerenderer(base::MemoryLimit::ModeratePressureThreshold());
   prerenderer().ScheduleRefill(nullptr);
-  test_memory_consumer_registry_.NotifyUpdateMemoryLimit(
-      base::MemoryLimit::ModeratePressureThreshold());
+  // ReleaseMemory without a spare must not overwrite the pending refill reason.
+  ApplyMemoryPressure(base::MemoryLimit::ModeratePressureThreshold());
+  EXPECT_EQ(TakeResult::kNoSpareRefillWaitingForPaint,
+            prerenderer().Take().result);
   task_environment()->FastForwardBy(kDeadline + kDelay);
   EXPECT_EQ(0, delegate().create_count);
   EXPECT_FALSE(prerenderer().has_spare());
   EXPECT_FALSE(prerenderer().is_refill_pending_for_testing());
+  EXPECT_EQ(TakeResult::kNoSpareSkippedMemoryPressure,
+            prerenderer().Take().result);
+
+  // ReleaseMemory without a spare must not overwrite the skipped reason either.
+  test_memory_consumer_registry_.NotifyReleaseMemory();
+  EXPECT_EQ(TakeResult::kNoSpareSkippedMemoryPressure,
+            prerenderer().Take().result);
+}
+
+TEST_F(WebUIContentsPrerendererTest,
+       BuildSpareNowUnderPressureKeepsPendingRefillReason) {
+  prerenderer().ScheduleRefill(nullptr);
+  test_memory_consumer_registry_.NotifyUpdateMemoryLimit(
+      base::MemoryLimit::CriticalPressureThreshold());
+  prerenderer().BuildSpareNow();
+  EXPECT_TRUE(prerenderer().is_refill_pending_for_testing());
+  EXPECT_EQ(TakeResult::kNoSpareRefillWaitingForPaint,
+            prerenderer().Take().result);
+
+  task_environment()->FastForwardBy(kDeadline);
+  prerenderer().BuildSpareNow();
+  EXPECT_TRUE(prerenderer().is_refill_pending_for_testing());
+  EXPECT_EQ(TakeResult::kNoSpareRefillWaitingForDelay,
+            prerenderer().Take().result);
 }
 
 }  // namespace

@@ -1053,8 +1053,8 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="InitialWebUI.Toolbar.ProfilePrewarmTakeResult"
-    enum="WebUIContentsPrerenderTakeResult" expires_after="2027-04-25">
+<histogram name="InitialWebUI.Toolbar.ProfilePrewarmTakeResult2"
+    enum="WebUIContentsPrerenderTakeResult2" expires_after="2027-04-25">
   <owner>mych@chromium.org</owner>
   <owner>chrome-webium-product-eng@google.com</owner>
   <summary>
@@ -1070,14 +1070,21 @@ chromium-metrics-reviews@google.com.
     TopChromeWebUIPrerendering feature, and the WebUIReloadButtonPrewarmWebUI
     and WebUIReloadButtonProfilePrewarming params of the WebUIReloadButton
     feature are enabled. By default (TopChromeWebUIPrerenderingAtStartup off),
-    no prewarmed toolbar is built before the first window opens, so windows
-    opened before that first build, such as every window of a startup or session
-    restore, record &quot;No spare&quot;. With
+    no prewarmed toolbar is built before the first window opens, so the first
+    window records &quot;No spare: not scheduled&quot;. With
     TopChromeWebUIPrerenderingAtStartup on, one spare is built before the first
-    startup window opens. Windows opened after the last window took the spare
-    and before it is rebuilt (including later startup or session restore windows
-    when TopChromeWebUIPrerenderingAtStartup is on), or while memory pressure
-    stops the rebuild, also record &quot;No spare&quot;.
+    startup window opens. Windows opened after a previous window scheduled a
+    refill (either adopting a spare or building an inline toolbar observed via
+    ObservePendingRefill) and before it completes record &quot;No spare: refill
+    waiting for paint&quot; (while waiting for first paint or the paint
+    deadline), &quot;No spare: refill waiting for delay&quot; (while waiting for
+    the post-paint delay), or &quot;No spare: refill queued&quot; (after the
+    delay elapses while the BEST_EFFORT refill task is still queued on the UI
+    thread); windows opened after the last normal window closed and reset the
+    spare record &quot;No spare: reset&quot;; and windows opened after a refill
+    was skipped or a spare was evicted due to memory pressure, or after
+    CreateSpare returned null, record the corresponding &quot;No spare&quot;
+    reason.
   </summary>
 </histogram>
 

@@ -2262,7 +2262,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUISharedRendererKeepProcessAliveBrowserTest,
 namespace {
 
 constexpr char kTakeResultHistogram[] =
-    "InitialWebUI.Toolbar.ProfilePrewarmTakeResult";
+    "InitialWebUI.Toolbar.ProfilePrewarmTakeResult2";
 using TakeResult = WebUIContentsPrerenderer::TakeResult;
 
 // Returns `additional_features` plus profile prewarming and prerendering, where
@@ -2358,9 +2358,9 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIProfilePrewarmRefillBrowserTest,
   base::HistogramBase* histogram =
       base::StatisticsRecorder::FindHistogram(kTakeResultHistogram);
   ASSERT_TRUE(histogram);
-  EXPECT_EQ(
-      1, histogram->SnapshotSamples()->GetCount(
-             static_cast<base::HistogramBase::Sample32>(TakeResult::kNoSpare)));
+  EXPECT_EQ(1, histogram->SnapshotSamples()->GetCount(
+                   static_cast<base::HistogramBase::Sample32>(
+                       TakeResult::kNoSpareNotScheduled)));
 
   // The startup window built its own toolbar and scheduled the first refill.
   // Wait for the refilled toolbar.
@@ -2409,7 +2409,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIProfilePrewarmRefillBrowserTest,
   base::HistogramTester histogram_tester;
   ASSERT_TRUE(CreateBrowser(browser()->GetProfile()));
   histogram_tester.ExpectUniqueSample(kTakeResultHistogram,
-                                      TakeResult::kNoSpare, 1);
+                                      TakeResult::kNoSpareReset, 1);
   EXPECT_TRUE(WaitForPrewarmedToolbar(service));
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
@@ -2454,8 +2454,8 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIProfilePrewarmRefillBrowserTest,
 
   histogram_tester.ExpectBucketCount(kTakeResultHistogram, TakeResult::kAdopted,
                                      1);
-  histogram_tester.ExpectBucketCount(kTakeResultHistogram, TakeResult::kNoSpare,
-                                     2);
+  histogram_tester.ExpectBucketCount(
+      kTakeResultHistogram, TakeResult::kNoSpareRefillWaitingForPaint, 2);
   EXPECT_FALSE(service->has_toolbar_contents_for_testing());
   EXPECT_TRUE(service->toolbar_prerenderer_for_testing()
                   ->is_refill_pending_for_testing());
@@ -2789,7 +2789,7 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(1, samples->GetCount(static_cast<base::HistogramBase::Sample32>(
                    TakeResult::kAdopted)));
   EXPECT_EQ(0, samples->GetCount(static_cast<base::HistogramBase::Sample32>(
-                   TakeResult::kNoSpare)));
+                   TakeResult::kNoSpareNotScheduled)));
 
   content::WebContents* toolbar = GetToolbarContents(browser());
   ASSERT_TRUE(toolbar);
@@ -2879,7 +2879,7 @@ IN_PROC_BROWSER_TEST_P(InitialWebUISingleProfilePrerenderBrowserTest,
     EXPECT_EQ(1, samples->GetCount(static_cast<base::HistogramBase::Sample32>(
                      TakeResult::kAdopted)));
     EXPECT_EQ(0, samples->GetCount(static_cast<base::HistogramBase::Sample32>(
-                     TakeResult::kNoSpare)));
+                     TakeResult::kNoSpareNotScheduled)));
   }
 
   InitialWebUIProfileService* service = GetService();
@@ -3664,7 +3664,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIUnboundPrerenderBrowserTest,
   std::unique_ptr<base::HistogramSamples> samples =
       histogram->SnapshotSamples();
   EXPECT_EQ(1, samples->GetCount(static_cast<base::HistogramBase::Sample32>(
-                   TakeResult::kNoSpare)));
+                   TakeResult::kNoSpareNotScheduled)));
   EXPECT_EQ(0, samples->GetCount(static_cast<base::HistogramBase::Sample32>(
                    TakeResult::kAdopted)));
   EXPECT_TRUE(WaitForUnboundSpare());
@@ -3690,7 +3690,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIUnboundStartupPrerenderBrowserTest,
   EXPECT_EQ(1, samples->GetCount(static_cast<base::HistogramBase::Sample32>(
                    TakeResult::kAdopted)));
   EXPECT_EQ(0, samples->GetCount(static_cast<base::HistogramBase::Sample32>(
-                   TakeResult::kNoSpare)));
+                   TakeResult::kNoSpareNotScheduled)));
 
   content::WebContents* toolbar = GetToolbarContents(browser());
   ASSERT_TRUE(toolbar);

@@ -195,8 +195,10 @@ InitialWebUIProfileService::TakeToolbarContents(Profile& window_profile) {
   }
 
   WebUIContentsPrerenderer::TakeOutcome outcome = toolbar_prerenderer_->Take();
-  base::UmaHistogramEnumeration("InitialWebUI.Toolbar.ProfilePrewarmTakeResult",
-                                outcome.result);
+  TRACE_EVENT_INSTANT("waap", "InitialWebUIProfileService::TakeResult",
+                      "result", static_cast<int>(outcome.result));
+  base::UmaHistogramEnumeration(
+      "InitialWebUI.Toolbar.ProfilePrewarmTakeResult2", outcome.result);
   toolbar_prerenderer_->ScheduleRefill(outcome.contents.get());
   if (outcome.contents && is_unbound()) {
     const bool colors_changed =
