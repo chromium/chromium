@@ -28,6 +28,7 @@
 #import "ios/web/public/test/fakes/fake_download_task.h"
 #import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
+#import "ios/web/public/test/task_observer_util.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "net/http/http_response_headers.h"
 #import "testing/platform_test.h"
@@ -59,6 +60,24 @@ class DocumentDownloadTabHelperTest : public PlatformTest {
     DriveTabHelper::CreateForWebState(&web_state_);
     web_state_.SetBrowserState(profile_.get());
     web_state_.WasShown();
+  }
+
+  // Starts an active download task, loads a PDF document so the tab helper
+  // waits on that task, and destroys the task to queue
+  // `OnPreviousTaskDeleted()`.
+  void QueuePreviousTaskDeletion() {
+    DownloadManagerTabHelper* download_manager =
+        DownloadManagerTabHelper::FromWebState(&web_state_);
+    auto previous_task = std::make_unique<web::FakeDownloadTask>(
+        GURL("https://foo.bar"), "text/html");
+    download_manager->SetCurrentDownload(std::move(previous_task));
+
+    web_state_.SetContentsMimeType("application/pdf");
+    web_state_.SetCurrentURL(GURL("https://foo.test/first.pdf"));
+    web_state_.SetContentIsHTML(false);
+    web_state_.OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
+
+    download_manager->SetCurrentDownload(nullptr);
   }
 
   // ScopedTestingLocalState needed for the authentication service.
@@ -585,4 +604,41 @@ TEST_F(DocumentDownloadTabHelperTest, StateLogging) {
   histogram_tester.ExpectTotalCount(kIOSDocumentDownloadStateAtNavigation, 2);
   histogram_tester.ExpectUniqueSample(kIOSDocumentDownloadFinalState,
                                       DocumentDownloadState::kCancelled, 1);
+}
+
+// Tests that a queued OnPreviousTaskDeleted callback does not re-observe or
+// overwrite state when a new document loads before the callback executes.
+TEST_F(DocumentDownloadTabHelperTest,
+       StalePreviousTaskDeletionDoesNotReobserveOnNewDocumentLoad) {
+  QueuePreviousTaskDeletion();
+
+  web_state_.SetCurrentURL(GURL("https://foo.test/second.pdf"));
+  web_state_.OnPageLoaded(web::PageLoadCompletionStatus::SUCCESS);
+  ASSERT_NE(nullptr, download_manager_delegate_.currentDownloadTask);
+
+  web::test::WaitForBackgroundTasks();
+
+  ASSERT_NE(nullptr, download_manager_delegate_.currentDownloadTask);
+  EXPECT_EQ(GURL("https://foo.test/second.pdf"),
+            download_manager_delegate_.currentDownloadTask->GetOriginalUrl());
+  EXPECT_TRUE(DocumentDownloadTabHelper::FromWebState(&web_state_)
+                  ->IsDownloadTaskCreatedByCurrentTabHelper());
+}
+
+// Tests that a queued OnPreviousTaskDeleted callback does not trigger a
+// download or double-log conflict resolution after a new navigation starts.
+TEST_F(DocumentDownloadTabHelperTest,
+       StalePreviousTaskDeletionIgnoredAfterNavigationStarted) {
+  base::HistogramTester histogram_tester;
+  QueuePreviousTaskDeletion();
+
+  web::FakeNavigationContext new_navigation_context;
+  web_state_.OnNavigationStarted(&new_navigation_context);
+
+  web::test::WaitForBackgroundTasks();
+
+  EXPECT_EQ(nullptr, download_manager_delegate_.currentDownloadTask);
+  histogram_tester.ExpectUniqueSample(
+      kIOSDocumentDownloadConflictResolution,
+      DocumentDownloadConflictResolution::kPreviousDownloadWasCancelled, 1);
 }

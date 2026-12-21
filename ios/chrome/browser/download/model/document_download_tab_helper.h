@@ -9,6 +9,7 @@
 
 #import <string>
 
+#import "base/scoped_observation.h"
 #import "ios/web/public/download/download_task.h"
 #import "ios/web/public/download/download_task_observer.h"
 #import "ios/web/public/web_state.h"
@@ -73,13 +74,14 @@ class DocumentDownloadTabHelper
   // task.
   bool waiting_for_previous_task_ = false;
 
-  // Whether `observed_task_` was created by this TabHelper.
+  // Whether the currently observed download task was created by this TabHelper.
   bool current_task_is_document_download_ = false;
 
-  // The download task that is currently observed. Kept for cleanup purpose.
-  raw_ptr<web::DownloadTask> observed_task_;
+  // Observation of the currently tracked download task.
+  base::ScopedObservation<web::DownloadTask, web::DownloadTaskObserver>
+      download_task_observation_{this};
 
-  // The current state of the `observed_task_`.
+  // The current state of the observed download task.
   // This is used to track the state before it is set to `kCancelled` for
   // destruction.
   web::DownloadTask::State observed_task_state_ =

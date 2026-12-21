@@ -62,7 +62,7 @@ DocumentDownloadTabHelper::DocumentDownloadTabHelper(web::WebState* web_state)
 }
 
 DocumentDownloadTabHelper::~DocumentDownloadTabHelper() {
-  if (observed_task_) {
+  if (download_task_observation_.IsObserving()) {
     if (current_task_is_document_download_) {
       base::UmaHistogramEnumeration(
           kIOSDocumentDownloadFinalState,
@@ -73,8 +73,7 @@ DocumentDownloadTabHelper::~DocumentDownloadTabHelper() {
             TaskStateToWebStateContentDownloadState(observed_task_state_));
       }
     }
-    observed_task_->RemoveObserver(this);
-    observed_task_ = nullptr;
+    download_task_observation_.Reset();
   }
   if (web_state_) {
     web_state_->RemoveObserver(this);
@@ -89,8 +88,10 @@ bool DocumentDownloadTabHelper::IsDownloadTaskCreatedByCurrentTabHelper() {
 #pragma mark - web::WebStateObserver
 
 void DocumentDownloadTabHelper::WebStateDestroyed(web::WebState* web_state) {
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  waiting_for_previous_task_ = false;
   DetachFullscreen();
-  if (observed_task_) {
+  if (download_task_observation_.IsObserving()) {
     if (current_task_is_document_download_) {
       base::UmaHistogramEnumeration(
           kIOSDocumentDownloadFinalState,
@@ -101,8 +102,7 @@ void DocumentDownloadTabHelper::WebStateDestroyed(web::WebState* web_state) {
             TaskStateToWebStateContentDownloadState(observed_task_state_));
       }
     }
-    observed_task_->RemoveObserver(this);
-    observed_task_ = nullptr;
+    download_task_observation_.Reset();
   }
 
   web_state_->RemoveObserver(this);
@@ -119,6 +119,7 @@ void DocumentDownloadTabHelper::DidStartNavigation(
         DocumentDownloadConflictResolution::kPreviousDownloadDidNotFinish);
   }
   waiting_for_previous_task_ = false;
+  weak_ptr_factory_.InvalidateWeakPtrs();
   if (task_uuid_) {
     // If a task was created on the previous navigation but was never started
     // by the user, cancel it.
@@ -136,10 +137,9 @@ void DocumentDownloadTabHelper::DidStartNavigation(
             kIOSDocumentDownloadFinalState,
             TaskStateToWebStateContentDownloadState(
                 web::DownloadTask::State::kNotStarted));
-        if (observed_task_) {
-          observed_task_->RemoveObserver(this);
+        if (download_task_observation_.IsObserving()) {
+          download_task_observation_.Reset();
           current_task_is_document_download_ = false;
-          observed_task_ = nullptr;
         }
         active_task->Cancel();
         // Only clear task_uuid_ when we actually cancel the task.
@@ -185,6 +185,8 @@ void DocumentDownloadTabHelper::DidFinishNavigation(
 void DocumentDownloadTabHelper::PageLoaded(
     web::WebState* web_state,
     web::PageLoadCompletionStatus load_completion_status) {
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  waiting_for_previous_task_ = false;
   DownloadManagerTabHelper* tab_helper =
       DownloadManagerTabHelper::FromWebState(web_state_);
   // Only trigger on success.
@@ -217,17 +219,14 @@ void DocumentDownloadTabHelper::PageLoaded(
 
     web::DownloadTask* active_task = tab_helper->GetActiveDownloadTask();
     if (active_task) {
-      if (observed_task_) {
-        observed_task_->RemoveObserver(this);
-      }
+      download_task_observation_.Reset();
       // There is already an active download task. We don't want to prompt the
       // user on page load, so just observe this task. If it ever finishes while
       // the document is still displayed, we will trigger the new download.
       waiting_for_previous_task_ = true;
-      active_task->AddObserver(this);
+      download_task_observation_.Observe(active_task);
       current_task_is_document_download_ = false;
-      observed_task_ = active_task;
-      observed_task_state_ = observed_task_->GetState();
+      observed_task_state_ = active_task->GetState();
     } else {
       // There is no download running at the moment.
       // Create a new one to download the document on the current page.
@@ -237,9 +236,8 @@ void DocumentDownloadTabHelper::PageLoaded(
                                        content_disposition_);
       web::DownloadTask* new_task = tab_helper->GetActiveDownloadTask();
       if (new_task) {
-        new_task->AddObserver(this);
-        observed_task_ = new_task;
-        observed_task_state_ = observed_task_->GetState();
+        download_task_observation_.Observe(new_task);
+        observed_task_state_ = new_task->GetState();
         current_task_is_document_download_ = true;
       }
       AttachFullscreen();
@@ -270,8 +268,7 @@ void DocumentDownloadTabHelper::OnDownloadUpdated(web::DownloadTask* task) {
     return;
   }
   if (!task_uuid_) {
-    task->RemoveObserver(this);
-    observed_task_ = nullptr;
+    download_task_observation_.Reset();
     DetachFullscreen();
     return;
   }
@@ -288,8 +285,7 @@ void DocumentDownloadTabHelper::OnDownloadDestroyed(web::DownloadTask* task) {
   observed_task_state_ = NewObservedTaskState(
       observed_task_state_, web::DownloadTask::State::kCancelled);
 
-  task->RemoveObserver(this);
-  observed_task_ = nullptr;
+  download_task_observation_.Reset();
 
   if (current_task_is_document_download_) {
     base::UmaHistogramEnumeration(
@@ -312,9 +308,11 @@ void DocumentDownloadTabHelper::OnDownloadDestroyed(web::DownloadTask* task) {
       observed_task_state_ == web::DownloadTask::State::kCancelled
           ? DocumentDownloadConflictResolution::kPreviousDownloadWasCancelled
           : DocumentDownloadConflictResolution::kPreviousDownloadCompleted);
+  waiting_for_previous_task_ = false;
 
   // Post this task to let the other observer trigger (in particular,
   // DownloadManagerTabHelper will set a new active task).
+  weak_ptr_factory_.InvalidateWeakPtrs();
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
       base::BindOnce(&DocumentDownloadTabHelper::OnPreviousTaskDeleted,
@@ -352,16 +350,14 @@ void DocumentDownloadTabHelper::OnPreviousTaskDeleted() {
   web::DownloadTask* active_task = tab_helper->GetActiveDownloadTask();
   if (active_task) {
     // There is still an active task. Still wait.
-    active_task->AddObserver(this);
+    download_task_observation_.Observe(active_task);
     current_task_is_document_download_ = false;
-    observed_task_ = active_task;
-    observed_task_state_ = observed_task_->GetState();
+    observed_task_state_ = active_task->GetState();
     waiting_for_previous_task_ = true;
     return;
   }
 
   // It is our turn. Trigger the download.
-  waiting_for_previous_task_ = false;
   task_uuid_ = [NSUUID UUID].UUIDString;
   web::DownloadController::FromBrowserState(web_state_->GetBrowserState())
       ->CreateWebStateDownloadTask(web_state_, task_uuid_, file_size_,
@@ -369,9 +365,8 @@ void DocumentDownloadTabHelper::OnPreviousTaskDeleted() {
 
   web::DownloadTask* new_task = tab_helper->GetActiveDownloadTask();
   if (new_task) {
-    new_task->AddObserver(this);
-    observed_task_ = new_task;
-    observed_task_state_ = observed_task_->GetState();
+    download_task_observation_.Observe(new_task);
+    observed_task_state_ = new_task->GetState();
     current_task_is_document_download_ = true;
   }
   AttachFullscreen();
