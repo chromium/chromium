@@ -4,10 +4,7 @@
 
 if (is_android) {
   source_set("settings") {
-    sources = [
-      "android/accessibility_settings_bridge.cc",
-      "android/accessibility_settings_bridge.h",
-    ]
+    sources = [ "android/accessibility_settings_bridge.cc" ]
     deps = [
       "//chrome/android:chrome_jni_headers",
       "//chrome/browser/profiles",

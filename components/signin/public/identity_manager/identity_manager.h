@@ -575,8 +575,6 @@ class IdentityManager : public KeyedService,
   jni_zero::ScopedJavaLocalRef<jobject> GetPrimaryAccountInfo(
       JNIEnv* env) const;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetPrimaryAccountId(JNIEnv* env) const;
-
   jni_zero::ScopedJavaLocalRef<jobject> FindExtendedAccountInfoByAccountId(
       JNIEnv* env,
       jni_zero::JavaRef<jobject> j_account_id) const;

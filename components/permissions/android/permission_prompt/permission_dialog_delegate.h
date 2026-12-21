@@ -124,15 +124,6 @@ class PermissionDialogDelegate : public content::WebContentsObserver {
   void PrimaryPageChanged(content::Page&) override;
   void WebContentsDestroyed() override;
 
-  jni_zero::ScopedJavaLocalRef<jstring> GetPositiveButtonText(
-      JNIEnv* env,
-      bool is_one_time) const;
-  jni_zero::ScopedJavaLocalRef<jstring> GetNegativeButtonText(
-      JNIEnv* env,
-      bool is_one_time) const;
-  jni_zero::ScopedJavaLocalRef<jstring> GetPositiveEphemeralButtonText(
-      JNIEnv* env,
-      bool is_one_time) const;
   // `permission_prompt_` owns and outlives this object, this is safe to use.
   raw_ptr<PermissionPromptAndroid> permission_prompt_;
 

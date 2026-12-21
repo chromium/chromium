@@ -27,13 +27,6 @@ class UsbServiceAndroid final : public UsbService {
   UsbServiceAndroid();
   ~UsbServiceAndroid() override;
 
-  // Methods called by Java.
-  void DeviceAttached(JNIEnv* env, jni_zero::JavaRef<jobject> usb_device);
-  void DeviceDetached(JNIEnv* env, int32_t device_id);
-  void DevicePermissionRequestComplete(JNIEnv* env,
-                                       int32_t device_id,
-                                       bool granted);
-
   // Called by UsbDeviceAndroid.
   jni_zero::ScopedJavaLocalRef<jobject> OpenDevice(
       JNIEnv* env,

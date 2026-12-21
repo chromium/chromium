@@ -2,12 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/accessibility/settings/android/accessibility_settings_bridge.h"
-
-#include "chrome/android/chrome_jni_headers/AccessibilitySettingsBridge_jni.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
+#include "chrome/android/chrome_jni_headers/AccessibilitySettingsBridge_jni.h"
 
 using jni_zero::JavaRef;
 

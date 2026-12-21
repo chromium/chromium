@@ -140,11 +140,6 @@ class AwSettings : public content::WebContentsObserver {
 
   bool ShouldDownloadFavicon();
 
-  jni_zero::ScopedJavaLocalRef<jobjectArray>
-  UpdateXRequestedWithAllowListOriginMatcher(
-      JNIEnv* env,
-      jni_zero::JavaRef<jobjectArray> rules);
-
   bool geolocation_enabled() { return geolocation_enabled_; }
 
  private:

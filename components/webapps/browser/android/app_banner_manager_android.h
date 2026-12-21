@@ -111,15 +111,6 @@ class AppBannerManagerAndroid : public AppBannerManager::Delegate {
   // and never reused, unlike native pointers.
   int64_t GetOrCreateJavaObjectId(JNIEnv* env);
 
-  // Returns the name of the installable web app, if the name has been
-  // determined (and blank if not).
-  jni_zero::ScopedJavaLocalRef<jstring> GetInstallableWebAppName(
-      JNIEnv* env,
-      jni_zero::JavaRef<jobject> java_web_contents);
-  jni_zero::ScopedJavaLocalRef<jstring> GetInstallableWebAppManifestId(
-      JNIEnv* env,
-      jni_zero::JavaRef<jobject> java_web_contents);
-
   // Returns true if the banner pipeline is currently running.
   bool IsRunningForTesting(JNIEnv* env);
   void RecheckInstallability(JNIEnv* env);

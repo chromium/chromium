@@ -105,11 +105,6 @@ class DownloadManagerService
                       jni_zero::JavaRef<jobject> callback,
                       jni_zero::JavaRef<jobject> j_profile_key);
 
-  // Returns whether or not the given download can be opened by the browser.
-  bool IsDownloadOpenableInBrowser(JNIEnv* env,
-                                   jni_zero::JavaRef<jstring> jdownload_guid,
-                                   jni_zero::JavaRef<jobject> j_profile_key);
-
   // Called to request that the DownloadManagerService return data about all
   // downloads in the user's history.
   void GetAllDownloads(JNIEnv* env, jni_zero::JavaRef<jobject> j_profile_key);

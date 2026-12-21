@@ -125,10 +125,6 @@ class AwBrowserContext : public content::BrowserContext,
 
   bool IsDefaultBrowserContext() const;
 
-  jni_zero::ScopedJavaLocalRef<jobjectArray>
-  UpdateServiceWorkerXRequestedWithAllowListOriginMatcher(
-      JNIEnv* env,
-      jni_zero::JavaRef<jobjectArray> rules);
   void SetServiceWorkerIoThreadClient(
       jni_zero::JavaRef<jobject> io_thread_client);
 
