@@ -34,5 +34,5 @@ build_webui("build") {
     "//chrome/browser/resources/gaia_auth_host/password_change_authenticator.d.ts",
     "//tools/typescript/definitions/chrome_send.d.ts",
   ]
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
 }

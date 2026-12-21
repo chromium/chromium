@@ -58,7 +58,7 @@ build_webui("build") {
 
   generate_grdp = true
 
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
 }
 
 # Grdp of JSON files for OS Settings.

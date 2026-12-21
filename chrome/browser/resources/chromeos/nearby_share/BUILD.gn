@@ -43,5 +43,5 @@ build_webui("build") {
     "shared:build_json_grdp",
   ]
 
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
 }
