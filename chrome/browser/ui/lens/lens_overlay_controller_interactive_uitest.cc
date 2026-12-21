@@ -7,11 +7,13 @@
 
 #include "chrome/browser/ui/lens/lens_overlay_controller.h"
 
+#include <memory>
 #include <utility>
 
 #include "base/functional/bind.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
@@ -26,10 +28,12 @@
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
+#include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/lens/lens_overlay_gen204_controller.h"
 #include "chrome/browser/ui/lens/lens_overlay_interactive_test_base.h"
 #include "chrome/browser/ui/lens/lens_preselection_bubble.h"
@@ -40,11 +44,19 @@
 #include "chrome/browser/ui/tabs/public/tab_features.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
+#include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.h"
+#include "chrome/browser/ui/toolbar_controller_util.h"
 #include "chrome/browser/ui/ui_features.h"
-#include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "chrome/browser/ui/views/interaction/browser_elements_views.h"
+#include "chrome/browser/ui/views/toolbar/pinned_action_test_accessor.h"
+#include "chrome/browser/ui/views/toolbar/pinned_toolbar_actions.h"
+#include "chrome/browser/ui/views/toolbar/toolbar_button.h"
+#include "chrome/browser/ui/views/toolbar/toolbar_controller.h"
+#include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
+#include "chrome/browser/ui/views/user_education/impl/browser_feature_promo_preconditions.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/search_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -63,6 +75,7 @@
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "components/user_education/common/feature_promo/feature_promo_result.h"
 #include "components/user_education/views/help_bubble_view.h"
 #include "content/public/browser/render_view_host.h"
 #include "content/public/test/browser_test.h"
@@ -72,10 +85,15 @@
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/clipboard_format_type.h"
 #include "ui/base/clipboard/test/clipboard_test_util.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/webview/webview.h"
+#include "ui/views/test/views_test_utils.h"
+#include "ui/views/view.h"
 
 namespace lens {
 class LensQueryFlowRouterTestApi {
@@ -575,8 +593,13 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerCUJTest, NavigationsUpdateCSB) {
 class LensOverlayControllerPromoTest : public LensOverlayControllerCUJTest {
  public:
   LensOverlayControllerPromoTest()
-      : LensOverlayControllerCUJTest(
+      : LensOverlayControllerPromoTest(
             feature_engagement::kIPHSidePanelContextualTasksPinnableFeature) {}
+
+  template <typename... Args>
+  explicit LensOverlayControllerPromoTest(Args&&... args)
+      : LensOverlayControllerCUJTest(std::forward<Args>(args)...) {}
+
   ~LensOverlayControllerPromoTest() override = default;
 
   void SetUpFeatureList() override {
@@ -590,6 +613,38 @@ class LensOverlayControllerPromoTest : public LensOverlayControllerCUJTest {
          {contextual_tasks::kEnableContextualTasksPinButtonInToolbar, {}},
          {contextual_tasks::kContextualTasksForceEntryPointEligibility, {}}},
         /*disabled_features=*/{features::kNonBlockingOsClipboardReads});
+  }
+
+  MultiStep ShowAndAcceptPinnablePromo() {
+    return Steps(
+        // Show the pinnable Contextual Tasks IPH promo anchored to the
+        // ephemeral toolbar button.
+        MaybeShowPromo(
+            feature_engagement::kIPHSidePanelContextualTasksPinnableFeature),
+
+        // Pin the side panel via the promo's action button. This dismisses the
+        // IPH, pins the toolbar button, and launches the follow-up tutorial
+        // help bubble showing where the item was pinned.
+        PressButton(user_education::HelpBubbleView::kDefaultButtonIdForTesting),
+
+        // Specifying transition-only-on-event here means even if there is a
+        // different help bubble already in-frame, this step will succeed when
+        // any help bubble goes away. Must immediately follow `PressButton` so
+        // the synchronous bubble-close event transitions this step rather than
+        // waiting for the newly opened tutorial bubble to close.
+        WaitForHide(
+            user_education::HelpBubbleView::kHelpBubbleElementIdForTesting)
+            .SetTransitionOnlyOnEvent(true),
+
+        WaitForShow(kPinnedToolbarActionShowSidePanelContextualTasksElementId),
+        WaitForShow(
+            user_education::HelpBubbleView::kHelpBubbleElementIdForTesting),
+        CheckResult(
+            [this]() {
+              return PinnedToolbarActionsModel::Get(browser()->GetProfile())
+                  ->Contains(kActionSidePanelShowContextualTasks);
+            },
+            true));
   }
 };
 
@@ -618,31 +673,118 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerPromoTest, ShowsPromo) {
       // and shown the ephemeral toolbar button.
       WaitForShow(kContextualTasksSidePanelWebViewElementId),
       WaitForShow(kPinnedToolbarActionShowSidePanelContextualTasksElementId),
+      ShowAndAcceptPinnablePromo());
+}
 
-      // Show the pinnable Contextual Tasks IPH promo anchored to the ephemeral
-      // toolbar button.
-      Do([this]() {
-        BrowserUserEducationInterface::From(browser())->MaybeShowFeaturePromo(
-            feature_engagement::kIPHSidePanelContextualTasksPinnableFeature);
-      }),
-      WaitForPromo(
-          feature_engagement::kIPHSidePanelContextualTasksPinnableFeature),
+class LensOverlayControllerPromoOverflowTest
+    : public LensOverlayControllerPromoTest {
+ public:
+  LensOverlayControllerPromoOverflowTest()
+      : LensOverlayControllerPromoTest(
+            feature_engagement::kIPHSidePanelContextualTasksPinnableFeature,
+            feature_engagement::
+                kIPHContextualTasksEphemeralToolbarButtonFeature) {
+    // Must be called before the browser is created so Views' ToolbarController
+    // also allows toolbar buttons to overflow.
+    ToolbarControllerUtil::SetPreventOverflowForTesting(false);
+  }
+  ~LensOverlayControllerPromoOverflowTest() override {
+    ToolbarControllerUtil::SetPreventOverflowForTesting(true);
+  }
 
-      // Pin the side panel via the promo's action button. This dismisses the
-      // IPH, pins the toolbar button, and launches the follow-up tutorial help
-      // bubble showing where the item was pinned.
-      PressButton(user_education::HelpBubbleView::kDefaultButtonIdForTesting),
+  MultiStep OverflowToolbar() {
+    return Steps(
+        // Wait for the popped-out toolbar action's fade-in animation to finish
+        // before adding dummy buttons. While `AnimatingLayoutManager` is still
+        // animating from 0 width, `GetMinimumSize()` reports 0 so `ToolbarView`
+        // hides the entire `PinnedToolbarActionsContainer` when squeezing the
+        // toolbar into overflow.
+        Do([this]() { PinnedActionTestAccessor::WaitForAnimation(browser()); }),
+        CheckView(
+            kBrowserViewElementId,
+            [](BrowserView* browser_view) {
+              ToolbarView* const container_view = browser_view->toolbar();
+              const ToolbarController* const controller =
+                  container_view->toolbar_controller();
+              constexpr gfx::Size kButtonSize{16, 16};
+              int added_buttons = 0;
+              // Stop immediately if opening the side panel already narrowed the
+              // WebUI toolbar into overflow (which occurs below preferred
+              // width, before `container_view` is squeezed past its minimum
+              // width as checked by `IsOverflowedForTesting`).
+              while (!BrowserElements::From(browser_view->browser())
+                          ->GetElement(kToolbarOverflowButtonElementId) &&
+                     !ToolbarNotCollapsedPrecondition::IsOverflowedForTesting(
+                         controller, container_view)) {
+                if (++added_buttons >= 200) {
+                  return false;
+                }
+                auto* const button = container_view->AddChildView(
+                    std::make_unique<ToolbarButton>());
+                button->SetPreferredSize(kButtonSize);
+                button->SetMinSize(kButtonSize);
+                button->GetViewAccessibility().SetName(u"dummy");
+                button->SetVisible(true);
+                views::test::RunScheduledLayout(browser_view);
+              }
+              return true;
+            }),
+        WaitForShow(kToolbarOverflowButtonElementId));
+  }
+};
 
-      // Specifying transition-only-on-event here means even if there is a
-      // different help bubble already in-frame, this step will succeed when any
-      // help bubble goes away.
-      WaitForHide(
-          user_education::HelpBubbleView::kHelpBubbleElementIdForTesting)
-          .SetTransitionOnlyOnEvent(true),
+// Verifies that the Contextual Tasks pinning promo still shows when the toolbar
+// is in overflow mode (since the open side panel keeps its anchor
+// unoverflowed), while non-exempt promos on the same anchor are blocked with
+// `kWindowTooSmall`.
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerPromoOverflowTest,
+                       ShowsPromoWhenToolbarCollapsed) {
+  WaitForTemplateURLServiceToLoad();
+  SidePanelUI::From(browser())->DisableAnimationsForTesting();
+  PinnedActionTestAccessor::ReduceAnimationDuration(browser());
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kOverlayId);
 
+  auto* const browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  auto off_center_point = base::BindLambdaForTesting([browser_view]() {
+    gfx::Point off_center =
+        browser_view->GetContentsView()->GetBoundsInScreen().CenterPoint();
+    off_center.Offset(100, 100);
+    return off_center;
+  });
+
+  RunTestSequence(
+      OpenLensOverlay(),
+      SelectRegionInLensOverlay(kOverlayId, off_center_point),
+      WaitForShow(kContextualTasksSidePanelWebViewElementId),
       WaitForShow(kPinnedToolbarActionShowSidePanelContextualTasksElementId),
-      WaitForShow(
-          user_education::HelpBubbleView::kHelpBubbleElementIdForTesting));
+      OverflowToolbar(),
+      // Verify directly that the toolbar is overflowed while the Contextual
+      // Tasks button itself stays unoverflowed (in WebUI, overflowed pinned
+      // actions are re-tracked at the overflow button's bounds and
+      // `WebUIPinnedToolbarActions::IsOverflowed()` is not implemented).
+      CheckResult(
+          [this]() {
+            if (!features::IsWebUIPinnedToolbarActionsEnabled() &&
+                ToolbarButtonProvider::From(browser())
+                    ->GetPinnedToolbarActions()
+                    ->IsOverflowed(kActionSidePanelShowContextualTasks)) {
+              return false;
+            }
+            auto* const elements = BrowserElements::From(browser());
+            const ui::TrackedElement* const action = elements->GetElement(
+                kPinnedToolbarActionShowSidePanelContextualTasksElementId);
+            const ui::TrackedElement* const overflow =
+                elements->GetElement(kToolbarOverflowButtonElementId);
+            return action && overflow &&
+                   action->GetScreenBounds() != overflow->GetScreenBounds();
+          },
+          true),
+      // Non-exempt promos on the same anchor are still blocked by toolbar
+      // overflow.
+      MaybeShowPromo(
+          feature_engagement::kIPHContextualTasksEphemeralToolbarButtonFeature,
+          user_education::FeaturePromoResult::kWindowTooSmall),
+      ShowAndAcceptPinnablePromo());
 }
 
 class LensPreselectionBubbleInteractiveUiTest

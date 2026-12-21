@@ -63,6 +63,7 @@
 #include "components/tabs/public/tab_interface.h"
 #include "components/user_education/common/feature_promo/feature_promo_registry.h"
 #include "components/user_education/common/feature_promo/feature_promo_result.h"
+#include "components/user_education/common/feature_promo/feature_promo_specification.h"
 #include "components/user_education/common/feature_promo/impl/typed_data_collection.h"
 #include "components/user_education/common/help_bubble/help_bubble_factory_registry.h"
 #include "components/user_education/common/help_bubble/help_bubble_params.h"
@@ -396,6 +397,32 @@ TEST(BrowserUserEducationServiceTest, CheckNewBadgeMetadata) {
     }
   }
   EXPECT_FALSE(failed) << "\"New\" Badges missing metadata:" << oss.str();
+}
+
+TEST(BrowserUserEducationServiceTest,
+     ContextualTasksPinnablePromoExemptFromToolbarNotCollapsed) {
+  user_education::FeaturePromoRegistry registry;
+  MaybeRegisterChromeFeaturePromos(registry);
+
+  const auto* const pinnable_spec = registry.GetParamsForFeature(
+      feature_engagement::kIPHSidePanelContextualTasksPinnableFeature);
+  ASSERT_NE(nullptr, pinnable_spec);
+  EXPECT_TRUE(pinnable_spec->is_exempt_from(kToolbarNotCollapsedPrecondition));
+
+  // Sibling Contextual Tasks promos that trigger when the side panel is closed
+  // (when the toolbar button is unhighlighted and can overflow) must remain
+  // subject to `kToolbarNotCollapsedPrecondition`.
+  const auto* const ephemeral_spec = registry.GetParamsForFeature(
+      feature_engagement::kIPHContextualTasksEphemeralToolbarButtonFeature);
+  ASSERT_NE(nullptr, ephemeral_spec);
+  EXPECT_FALSE(
+      ephemeral_spec->is_exempt_from(kToolbarNotCollapsedPrecondition));
+
+  const auto* const pinned_icon_spec = registry.GetParamsForFeature(
+      feature_engagement::kIPHContextualTasksPinnedIconChangedFeature);
+  ASSERT_NE(nullptr, pinned_icon_spec);
+  EXPECT_FALSE(
+      pinned_icon_spec->is_exempt_from(kToolbarNotCollapsedPrecondition));
 }
 
 TEST(BrowserUserEducationServiceTest,

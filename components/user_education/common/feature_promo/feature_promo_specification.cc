@@ -152,6 +152,11 @@ bool IsAllowedPreconditionExemption(const base::Feature& promo_feature) {
           // Anchored inside the omnibox popup, so it can only show while the
           // omnibox is open (exempt from `kOmniboxNotOpenPrecondition`).
           "IPH_OmniboxAskGLensIcon",
+          // Shown only while the Contextual Tasks side panel is open, which
+          // highlights its toolbar action and forces the IPH anchor visible
+          // even when the narrower toolbar is in overflow mode (exempt from
+          // `kToolbarNotCollapsedPrecondition`).
+          "IPH_SidePanelContextualTasksPinnableFeature",
       });
   return kAllowedPromoNames.contains(promo_feature.name);
 }

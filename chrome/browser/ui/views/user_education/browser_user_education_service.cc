@@ -2511,6 +2511,10 @@ void MaybeRegisterChromeFeaturePromos(
           .SetBubbleArrow(HelpBubbleArrow::kTopRight)
           .SetBubbleIcon(kLightbulbOutlineIcon)
           .SetCustomActionIsDefault(true)
+          // Shown only while the Contextual Tasks side panel is open, which
+          // highlights its toolbar action and forces the IPH anchor visible
+          // even when the narrower toolbar is in overflow mode.
+          .AddPreconditionExemption(kToolbarNotCollapsedPrecondition)
           .SetInAnyContext(true)
           .SetMetadata(
               147, "dianaou@google.com",
