@@ -68,11 +68,6 @@ BASE_FEATURE(kWebAuthnWinApiCacheBindingFailures,
 // when actor mode is on.
 BASE_FEATURE(kWebAuthnActorCheck, base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Not yet enabled by default.
-BASE_FEATURE(kWebAuthnICloudKeychainForInactiveWithoutDrive,
-             "WebAuthenticationICloudKeychainForInactiveWithoutDrive",
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 // Enabled in M156. Remove in or after M159.
 BASE_FEATURE(kWebAuthnICloudKeychainUseDeviceConfiguredForPasskeys,
              base::FEATURE_ENABLED_BY_DEFAULT);

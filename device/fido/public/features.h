@@ -53,14 +53,6 @@ BASE_DECLARE_FEATURE(kWebAuthnWinApiCacheBindingFailures);
 COMPONENT_EXPORT(FIDO_PUBLIC)
 BASE_DECLARE_FEATURE(kWebAuthnActorCheck);
 
-// Controls whether iCloud Keychain is the default mechanism for platform
-// credential creation when the user is not an active user of the profile
-// authenticator (has not used it in the past 31 days) and is not currently
-// signed into iCloud Drive (which isn't iCloud Keychain, what's needed, but the
-// closest approximation that we can detect).
-COMPONENT_EXPORT(FIDO_PUBLIC)
-BASE_DECLARE_FEATURE(kWebAuthnICloudKeychainForInactiveWithoutDrive);
-
 // Controls whether Chrome on macOS checks if iCloud Keychain is configured for
 // passkeys via ASAuthorizationWebBrowserPublicKeyCredentialManager instead of
 // using iCloud Drive as a proxy.

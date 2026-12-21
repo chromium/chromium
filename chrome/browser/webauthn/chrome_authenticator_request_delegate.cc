@@ -27,10 +27,9 @@
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notimplemented.h"
-#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
-#include "base/strings/stringprintf.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
@@ -169,16 +168,6 @@ void FilterGoogleAuthPasskeys(
            !UserIdHasGooglePasskeyAuthPrefix(passkey.user.id);
   });
 }
-
-#if BUILDFLAG(IS_MAC)
-const char kWebAuthnTouchIdLastUsed[] = "webauthn.touchid.last_used";
-
-// kMacOsRecentlyUsedMaxDays specifies how recently the macOS profile
-// authenticator must have been used (for the current profile) to be considered
-// "actively" used. Chrome may default to the profile authenticator in more
-// cases if it is being actively used.
-const int kMacOsRecentlyUsedMaxDays = 31;
-#endif
 
 // CableLinkingEventHandler handles linking information sent by caBLEv2
 // authenticators. This linking information can come after the WebAuthn
@@ -437,7 +426,6 @@ void ChromeAuthenticatorRequestDelegate::RegisterProfilePrefs(
   registry->RegisterStringPref(
       webauthn::pref_names::kWebAuthnTouchIdMetadataSecretPrefName,
       std::string());
-  registry->RegisterStringPref(kWebAuthnTouchIdLastUsed, std::string());
   // This boolean preference is used as a tristate. If unset, whether or not to
   // default to iCloud is determined based on several factors.
   // (See `ShouldCreateInICloudKeychain`.) If set, then this preference is
@@ -449,14 +437,10 @@ void ChromeAuthenticatorRequestDelegate::RegisterProfilePrefs(
   // expressed in a boolean, this is always an approximation.
   registry->RegisterBooleanPref(
       prefs::kCreatePasskeysInICloudKeychain,
-      ShouldCreateInICloudKeychain(
-          RequestSource::kWebAuthentication,
-          // Whether or not the user is actively using the profile authenticator
-          // is stored in preferences, which aren't available at this time while
-          // we're still registering them. Thus we assume that they are not.
-          /*is_active_profile_authenticator_user=*/false,
-          IsICloudKeychainConfiguredForPasskeys(),
-          /*request_is_for_google_com=*/false, /*preference=*/std::nullopt));
+      ShouldCreateInICloudKeychain(RequestSource::kWebAuthentication,
+                                   IsICloudKeychainConfiguredForPasskeys(),
+                                   /*request_is_for_google_com=*/false,
+                                   /*preference=*/std::nullopt));
 #endif
 }
 
@@ -628,12 +612,6 @@ void ChromeAuthenticatorRequestDelegate::OnTransactionSuccessful(
 
 #if BUILDFLAG(IS_MAC)
   if (authenticator_type == device::AuthenticatorType::kTouchID) {
-    base::Time::Exploded exploded;
-    base::Time::Now().UTCExplode(&exploded);
-    profile()->GetPrefs()->SetString(
-        kWebAuthnTouchIdLastUsed,
-        base::StringPrintf("%04d-%02d-%02d", exploded.year, exploded.month,
-                           exploded.day_of_month));
     webauthn::user_actions::RecordChromeProfileSuccess();
   }
   if (authenticator_type == device::AuthenticatorType::kICloudKeychain) {
@@ -1438,35 +1416,6 @@ void ChromeAuthenticatorRequestDelegate::FilterRecognizedCredentials(
 
 #if BUILDFLAG(IS_MAC)
 // static
-std::optional<int> ChromeAuthenticatorRequestDelegate::DaysSinceDate(
-    const std::string& formatted_date,
-    const base::Time now) {
-  std::vector<std::string> parts = base::SplitString(
-      formatted_date, "-", base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
-  if (parts.size() != 3) {
-    return std::nullopt;
-  }
-
-  int year, month, day_of_month;
-  if (!base::StringToInt(parts[0], &year) ||
-      !base::StringToInt(parts[1], &month) ||
-      !base::StringToInt(parts[2], &day_of_month)) {
-    return std::nullopt;
-  }
-
-  const base::Time::Exploded exploded = {
-      .year = year, .month = month, .day_of_month = day_of_month};
-
-  base::Time t;
-  if (!base::Time::FromUTCExploded(exploded, &t) || now < t) {
-    return std::nullopt;
-  }
-
-  const base::TimeDelta difference = now - t;
-  return difference.InDays();
-}
-
-// static
 std::optional<bool> ChromeAuthenticatorRequestDelegate::GetICloudKeychainPref(
     const PrefService* prefs) {
   const PrefService::Preference* pref =
@@ -1478,20 +1427,8 @@ std::optional<bool> ChromeAuthenticatorRequestDelegate::GetICloudKeychainPref(
 }
 
 // static
-bool ChromeAuthenticatorRequestDelegate::IsActiveProfileAuthenticatorUser(
-    const PrefService* prefs) {
-  const std::string& last_used = prefs->GetString(kWebAuthnTouchIdLastUsed);
-  if (last_used.empty()) {
-    return false;
-  }
-  const std::optional<int> days = DaysSinceDate(last_used, base::Time::Now());
-  return days.has_value() && days.value() <= kMacOsRecentlyUsedMaxDays;
-}
-
-// static
 bool ChromeAuthenticatorRequestDelegate::ShouldCreateInICloudKeychain(
     RequestSource request_source,
-    bool is_active_profile_authenticator_user,
     bool is_icloud_keychain_configured,
     bool request_is_for_google_com,
     std::optional<bool> preference) {
@@ -1505,12 +1442,7 @@ bool ChromeAuthenticatorRequestDelegate::ShouldCreateInICloudKeychain(
   }
   // Requests for google.com and users with iCloud Keychain configured have
   // defaulted to iCloud Keychain since M118.
-  if (request_is_for_google_com || is_icloud_keychain_configured) {
-    return true;
-  }
-  return !is_active_profile_authenticator_user &&
-         base::FeatureList::IsEnabled(
-             device::kWebAuthnICloudKeychainForInactiveWithoutDrive);
+  return request_is_for_google_com || is_icloud_keychain_configured;
 }
 
 void ChromeAuthenticatorRequestDelegate::ConfigureNSWindow(
@@ -1545,16 +1477,13 @@ void ChromeAuthenticatorRequestDelegate::ConfigureICloudKeychain(
   const PrefService* prefs = profile()->GetPrefs();
   const bool is_icloud_keychain_configured =
       IsICloudKeychainConfiguredForPasskeys();
-  const bool is_active_profile_authenticator_user =
-      IsActiveProfileAuthenticatorUser(prefs);
   dialog_controller_->set_allow_icloud_keychain(
       request_source == RequestSource::kWebAuthentication);
   dialog_controller_->set_is_icloud_keychain_configured(
       is_icloud_keychain_configured);
   dialog_controller_->set_should_create_in_icloud_keychain(
       ShouldCreateInICloudKeychain(
-          request_source, is_active_profile_authenticator_user,
-          is_icloud_keychain_configured, rp_id == "google.com",
+          request_source, is_icloud_keychain_configured, rp_id == "google.com",
           GetICloudKeychainPref(prefs)));
 }
 

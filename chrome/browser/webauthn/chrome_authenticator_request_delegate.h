@@ -17,7 +17,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
-#include "base/time/time.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
 #include "chrome/browser/webauthn/authenticator_request_dialog_model.h"
@@ -287,8 +286,6 @@ class ChromeAuthenticatorRequestDelegate
       std::optional<std::string_view> user_name);
 
   FRIEND_TEST_ALL_PREFIXES(ChromeAuthenticatorRequestDelegatePrivateTest,
-                           DaysSinceDate);
-  FRIEND_TEST_ALL_PREFIXES(ChromeAuthenticatorRequestDelegatePrivateTest,
                            GetICloudKeychainPref);
   FRIEND_TEST_ALL_PREFIXES(ChromeAuthenticatorRequestDelegatePrivateTest,
                            ShouldCreateInICloudKeychain);
@@ -324,29 +321,15 @@ class ChromeAuthenticatorRequestDelegate
       device::FidoRequestHandlerBase::TransportAvailabilityInfo* tai);
 
 #if BUILDFLAG(IS_MAC)
-  // DaysSinceDate returns the number of days between `formatted_date` (in ISO
-  // 8601 format) and `now`. It returns `nullopt` if `formatted_date` cannot be
-  // parsed or if it's in `now`s future.
-  //
-  // It does not parse `formatted_date` strictly and is intended for trusted
-  // inputs.
-  static std::optional<int> DaysSinceDate(const std::string& formatted_date,
-                                          base::Time now);
-
   // GetICloudKeychainPref returns the value of the iCloud Keychain preference
   // as a tristate. If no value for the preference has been set then it
   // returns `std::nullopt`.
   static std::optional<bool> GetICloudKeychainPref(const PrefService* prefs);
 
-  // IsActiveProfileAuthenticatorUser returns true if the profile authenticator
-  // has been used in the past 31 days.
-  static bool IsActiveProfileAuthenticatorUser(const PrefService* prefs);
-
   // ShouldCreateInICloudKeychain returns true if attachment=platform creation
   // requests should default to iCloud Keychain.
   static bool ShouldCreateInICloudKeychain(
       RequestSource request_source,
-      bool is_active_profile_authenticator_user,
       bool is_icloud_keychain_configured,
       bool request_is_for_google_com,
       std::optional<bool> preference);

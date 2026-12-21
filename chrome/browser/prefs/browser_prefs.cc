@@ -1345,6 +1345,11 @@ constexpr char kFuseboxAimQuerySubmitted[] =
     "omnibox.fusebox_aim_query_submitted";
 #endif  // BUILDFLAG(IS_ANDROID)
 
+#if BUILDFLAG(IS_MAC)
+// Deprecated 12/2026.
+constexpr char kWebAuthnTouchIdLastUsed[] = "webauthn.touchid.last_used";
+#endif  // BUILDFLAG(IS_MAC)
+
 // Register local state used only for migration (clearing or moving to a new
 // key).
 void RegisterLocalStatePrefsForMigration(PrefRegistrySimple* registry) {
@@ -2003,6 +2008,11 @@ void RegisterProfilePrefsForMigration(
   // Deprecated 12/2026.
   registry->RegisterBooleanPref(kFuseboxAimQuerySubmitted, false);
 #endif  // BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_MAC)
+  // Deprecated 12/2026.
+  registry->RegisterStringPref(kWebAuthnTouchIdLastUsed, std::string());
+#endif  // BUILDFLAG(IS_MAC)
 }
 
 }  // namespace
@@ -3643,6 +3653,11 @@ void MigrateObsoleteProfilePrefs(PrefService* profile_prefs,
   // Added 12/2026.
   profile_prefs->ClearPref(kFuseboxAimQuerySubmitted);
 #endif  // BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_MAC)
+  // Added 12/2026.
+  profile_prefs->ClearPref(kWebAuthnTouchIdLastUsed);
+#endif  // BUILDFLAG(IS_MAC)
 
   // Please don't delete the following line. It is used by PRESUBMIT.py.
   // END_MIGRATE_OBSOLETE_PROFILE_PREFS

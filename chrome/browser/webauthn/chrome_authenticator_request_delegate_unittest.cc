@@ -1975,29 +1975,6 @@ class ChromeAuthenticatorRequestDelegatePrivateTest : public testing::Test {
   content::BrowserTaskEnvironment task_environment_;
 };
 
-TEST_F(ChromeAuthenticatorRequestDelegatePrivateTest, DaysSinceDate) {
-  const base::Time now = base::Time::FromTimeT(1691188997);  // 2023-08-04
-  const struct {
-    char input[16];
-    std::optional<int> expected_result;
-  } kTestCases[] = {
-      {"", std::nullopt},          //
-      {"2023-08-", std::nullopt},  //
-      {"2023-08-04", 0},           //
-      {"2023-08-03", 1},           //
-      {"2023-8-3", 1},             //
-      {"2023-07-04", 31},          //
-      {"2001-11-23", 7924},        //
-  };
-
-  for (const auto& test : kTestCases) {
-    SCOPED_TRACE(test.input);
-    const std::optional<int> result =
-        ChromeAuthenticatorRequestDelegate::DaysSinceDate(test.input, now);
-    EXPECT_EQ(result, test.expected_result);
-  }
-}
-
 TEST_F(ChromeAuthenticatorRequestDelegatePrivateTest, GetICloudKeychainPref) {
   TestingProfile profile;
 
@@ -2018,7 +1995,6 @@ TEST_F(ChromeAuthenticatorRequestDelegatePrivateTest,
   EXPECT_FALSE(ChromeAuthenticatorRequestDelegate::ShouldCreateInICloudKeychain(
       ChromeAuthenticatorRequestDelegate::RequestSource::
           kSecurePaymentConfirmation,
-      /*is_active_profile_authenticator_user=*/false,
       /*is_icloud_keychain_configured=*/true,
       /*request_is_for_google_com=*/true,
       /*preference=*/true));
@@ -2029,13 +2005,9 @@ TEST_F(ChromeAuthenticatorRequestDelegatePrivateTest,
               ChromeAuthenticatorRequestDelegate::ShouldCreateInICloudKeychain(
                   ChromeAuthenticatorRequestDelegate::RequestSource::
                       kWebAuthentication,
-                  /*is_active_profile_authenticator_user=*/false,
                   /*is_icloud_keychain_configured=*/true,
                   /*request_is_for_google_com=*/true,
                   /*preference=*/preference));
-
-    // Otherwise the default is controlled by several feature flags. Testing
-    // them would just be a change detector.
   }
 }
 
