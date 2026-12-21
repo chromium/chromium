@@ -193,6 +193,18 @@ D3D12PictureBufferImpl::D3D12PictureBufferImpl(
 
 D3D12PictureBufferImpl::~D3D12PictureBufferImpl() = default;
 
+D3DStatus D3D12PictureBufferImpl::InitD3D12(
+    scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner,
+    GetCommandBufferHelperCB get_helper_cb,
+    std::unique_ptr<MediaLog> media_log,
+    PictureBufferGPUResourceInitDoneCB
+        picture_buffer_gpu_resource_init_done_cb) {
+  media_log_ = std::move(media_log);
+  return texture_wrapper()->Init(
+      std::move(gpu_task_runner), std::move(get_helper_cb), d3d12_resource_,
+      array_slice(), this, std::move(picture_buffer_gpu_resource_init_done_cb));
+}
+
 base::expected<ID3D12Resource*, D3DStatus>
 D3D12PictureBufferImpl::GetOrCreateD3D12Resource(ID3D12Device* device) {
   return d3d12_resource_.Get();

@@ -88,7 +88,8 @@ class D3DVideoDecoderBackend {
   virtual std::unique_ptr<D3DTextureWrapper> CreateOutputTextureWrapper(
       TextureSelector* texture_selector,
       const gfx::ColorSpace& color_space,
-      const gfx::Size& size) = 0;
+      const gfx::Size& size,
+      const gpu::GpuDriverBugWorkarounds& gpu_workarounds) = 0;
 
   virtual base::expected<scoped_refptr<D3DPictureBuffer>, D3DStatus>
   CreateAndInitPictureBuffer(

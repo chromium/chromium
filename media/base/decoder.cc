@@ -61,6 +61,8 @@ const char* GetDecoderName(VideoDecoderType type) {
       return "OOPVideoDecoder";
     case VideoDecoderType::kVideoToolbox:
       return "VideoToolboxVideoDecoder";
+    case VideoDecoderType::kD3D12:
+      return "D3D12VideoDecoder";
   }
 }
 

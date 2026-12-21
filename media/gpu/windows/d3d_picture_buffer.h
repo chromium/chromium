@@ -196,6 +196,13 @@ class MEDIA_GPU_EXPORT D3D12PictureBufferImpl : public D3DPictureBuffer {
       const gfx::Size& size,
       size_t picture_index);
 
+  D3DStatus InitD3D12(
+      scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner,
+      GetCommandBufferHelperCB get_helper_cb,
+      std::unique_ptr<MediaLog> media_log,
+      PictureBufferGPUResourceInitDoneCB
+          picture_buffer_gpu_resource_init_done_cb);
+
   // D3DPictureBuffer:
   base::expected<ID3D12Resource*, D3DStatus> GetOrCreateD3D12Resource(
       ID3D12Device* device) override;

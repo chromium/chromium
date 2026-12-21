@@ -9,11 +9,16 @@
 #include <d3d11.h>
 #include <d3d11_1.h>
 
+#include <algorithm>
 #include <array>
 #include <memory>
 #include <optional>
 #include <utility>
+#include <variant>
+#include <vector>
 
+#include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
@@ -21,6 +26,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ptr_exclusion.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
@@ -35,12 +41,19 @@
 #include "media/base/test_helpers.h"
 #include "media/base/win/d3d11_mocks.h"
 #include "media/base/win/d3d12_mocks.h"
+#include "media/base/win/d3d12_video_mocks.h"
 #include "media/gpu/accelerated_video_decoder.h"
 #include "media/gpu/codec_picture.h"
 #include "media/gpu/test/fake_command_buffer_helper.h"
+#include "media/gpu/windows/av1_guids.h"
+#include "media/gpu/windows/d3d11_texture_selector.h"
 #include "media/gpu/windows/d3d11_video_decoder_backend.h"
+#include "media/gpu/windows/d3d12_video_decoder_backend.h"
+#include "media/gpu/windows/d3d_decoder_configurator.h"
 #include "media/gpu/windows/d3d_picture_buffer.h"
 #include "media/gpu/windows/d3d_texture_wrapper.h"
+#include "media/gpu/windows/supported_profile_helpers.h"
+#include "media/media_buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 using ::testing::_;
@@ -714,6 +727,381 @@ TEST_F(D3DVideoDecoderTest,
                    decode_future.GetCallback());
   EXPECT_TRUE(decode_future.Get().is_ok());
   Mock::VerifyAndClearExpectations(mock_d3d11_device_context_.Get());
+}
+
+TEST(D3D12VideoDecoderBackendTest, ReportsD3D12DecoderType) {
+  D3D12VideoDecoderBackend backend;
+  EXPECT_EQ(backend.GetDecoderType(), VideoDecoderType::kD3D12);
+}
+
+TEST(D3D12VideoDecoderBackendTest, NoDeviceHasNoSupportedConfigs) {
+  D3D12VideoDecoderBackend backend;
+  gpu::GpuDriverBugWorkarounds workarounds;
+  auto get_device_cb =
+      base::BindRepeating([](D3DVersion) -> ComUnknown { return nullptr; });
+
+  EXPECT_TRUE(
+      backend.GetSupportedVideoDecoderConfigs(workarounds, get_device_cb)
+          .empty());
+}
+
+TEST(D3D12VideoDecoderBackendTest, WorkaroundsDisableSupportedConfigs) {
+  D3D12VideoDecoderBackend backend;
+  base::MockCallback<GetD3DDeviceCB> get_device_cb;
+  EXPECT_CALL(get_device_cb, Run(_)).Times(0);
+
+  gpu::GpuDriverBugWorkarounds workarounds;
+  workarounds.disable_dxgi_zero_copy_video = true;
+  EXPECT_TRUE(
+      backend.GetSupportedVideoDecoderConfigs(workarounds, get_device_cb.Get())
+          .empty());
+
+  workarounds.disable_dxgi_zero_copy_video = false;
+  workarounds.disable_d3d11_video_decoder = true;
+  EXPECT_TRUE(
+      backend.GetSupportedVideoDecoderConfigs(workarounds, get_device_cb.Get())
+          .empty());
+}
+
+TEST(D3D12VideoDecoderBackendTest, AcquireDeviceResourcesRejectsMissingDevice) {
+  D3D12VideoDecoderBackend backend;
+  auto get_device_cb =
+      base::BindRepeating([](D3DVersion) -> ComUnknown { return nullptr; });
+
+  EXPECT_EQ(backend.AcquireDeviceResources(get_device_cb).code(),
+            D3DStatus::Codes::kUnsupportedFeatureLevel);
+}
+
+TEST(D3D12VideoDecoderBackendTest, ExcludesProfilesRequiringFormatConversion) {
+#if BUILDFLAG(ENABLE_HEVC_PARSER_AND_HW_DECODER)
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kPlatformHEVCDecoderSupport);
+#endif
+
+  auto device = MakeComPtr<NiceMock<D3D12DeviceMock>>();
+  auto video_device = MakeComPtr<NiceMock<D3D12VideoDevice3Mock>>();
+  ON_CALL(*device.Get(), QueryInterface(IID_ID3D12Device, _))
+      .WillByDefault(SetComPointeeAndReturnOk<1>(device.Get()));
+  ON_CALL(*device.Get(), QueryInterface(__uuidof(ID3D12VideoDevice), _))
+      .WillByDefault(SetComPointeeAndReturnOk<1>(video_device.Get()));
+  ON_CALL(*video_device.Get(), QueryInterface(_, _))
+      .WillByDefault(Return(E_NOINTERFACE));
+
+  std::vector<GUID> reported_profiles = {
+      DXVA_ModeAV1_VLD_Profile0,           DXVA_ModeAV1_VLD_Profile1,
+      DXVA_ModeAV1_VLD_Profile2,
+#if BUILDFLAG(ENABLE_HEVC_PARSER_AND_HW_DECODER)
+      D3D11_DECODER_PROFILE_HEVC_VLD_MAIN, DXVA_ModeHEVC_VLD_Main10_444,
+#endif
+  };
+  ON_CALL(*video_device.Get(), CheckFeatureSupport(_, _, _))
+      .WillByDefault([&](D3D12_FEATURE_VIDEO feature, void* data,
+                         UINT /*data_size*/) -> HRESULT {
+        if (feature == D3D12_FEATURE_VIDEO_DECODE_PROFILE_COUNT) {
+          static_cast<D3D12_FEATURE_DATA_VIDEO_DECODE_PROFILE_COUNT*>(data)
+              ->ProfileCount = static_cast<UINT>(reported_profiles.size());
+          return S_OK;
+        }
+        if (feature == D3D12_FEATURE_VIDEO_DECODE_PROFILES) {
+          auto* profiles =
+              static_cast<D3D12_FEATURE_DATA_VIDEO_DECODE_PROFILES*>(data);
+          UNSAFE_TODO(base::span(profiles->pProfiles, profiles->ProfileCount))
+              .copy_from(reported_profiles);
+          return S_OK;
+        }
+        if (feature == D3D12_FEATURE_VIDEO_DECODE_SUPPORT) {
+          static_cast<D3D12_FEATURE_DATA_VIDEO_DECODE_SUPPORT*>(data)
+              ->SupportFlags = D3D12_VIDEO_DECODE_SUPPORT_FLAG_SUPPORTED;
+          return S_OK;
+        }
+        return E_NOTIMPL;
+      });
+
+  D3D12VideoDecoderBackend backend;
+  gpu::GpuDriverBugWorkarounds workarounds;
+  auto configs = backend.GetSupportedVideoDecoderConfigs(
+      workarounds,
+      base::BindRepeating(
+          [](ComD3D12Device d3d12_device, D3DVersion version) -> ComUnknown {
+            EXPECT_EQ(version, D3DVersion::kD3D12);
+            return d3d12_device;
+          },
+          device));
+
+  auto has_profile = [&](VideoCodecProfile profile) {
+    return std::ranges::any_of(configs, [profile](const auto& config) {
+      return config.profile_min <= profile && profile <= config.profile_max;
+    });
+  };
+  EXPECT_TRUE(has_profile(AV1PROFILE_PROFILE_MAIN));
+  EXPECT_FALSE(has_profile(AV1PROFILE_PROFILE_HIGH));
+  EXPECT_FALSE(has_profile(AV1PROFILE_PROFILE_PRO));
+#if BUILDFLAG(ENABLE_HEVC_PARSER_AND_HW_DECODER)
+  EXPECT_TRUE(has_profile(HEVCPROFILE_MAIN));
+  EXPECT_FALSE(has_profile(HEVCPROFILE_REXT));
+#endif
+}
+
+TEST(D3D12VideoDecoderBackendTest, CreateTextureSelectorAcceptsNv12AndP010) {
+  D3D12VideoDecoderBackend backend;
+  gpu::GpuDriverBugWorkarounds workarounds;
+  NullMediaLog media_log;
+  VideoDecoderConfig config = TestVideoConfig::Normal(VideoCodec::kAV1);
+
+  D3DDecoderConfigurator nv12_configurator(DXGI_FORMAT_NV12, GUID_NULL);
+  auto nv12_selector =
+      backend.CreateTextureSelector(&nv12_configurator, config, workarounds,
+                                    /*use_shared_handle=*/true, &media_log);
+  ASSERT_TRUE(nv12_selector.has_value());
+  EXPECT_EQ(nv12_selector.value()->PixelFormat(), PIXEL_FORMAT_NV12);
+  EXPECT_EQ(nv12_selector.value()->OutputSharedImageFormat(),
+            viz::MultiPlaneFormat::kNV12);
+  EXPECT_FALSE(nv12_selector.value()->WillCopyForTesting());
+
+  D3DDecoderConfigurator p010_configurator(DXGI_FORMAT_P010, GUID_NULL);
+  auto p010_selector =
+      backend.CreateTextureSelector(&p010_configurator, config, workarounds,
+                                    /*use_shared_handle=*/true, &media_log);
+  ASSERT_TRUE(p010_selector.has_value());
+  EXPECT_EQ(p010_selector.value()->PixelFormat(), PIXEL_FORMAT_P010LE);
+  EXPECT_EQ(p010_selector.value()->OutputSharedImageFormat(),
+            viz::MultiPlaneFormat::kP010);
+  EXPECT_FALSE(p010_selector.value()->WillCopyForTesting());
+}
+
+TEST(D3D12VideoDecoderBackendTest,
+     CreateTextureSelectorRejectsFormatsRequiringConversion) {
+  D3D12VideoDecoderBackend backend;
+  gpu::GpuDriverBugWorkarounds workarounds;
+  NullMediaLog media_log;
+  VideoDecoderConfig config = TestVideoConfig::Normal(VideoCodec::kAV1);
+
+  for (DXGI_FORMAT format : {DXGI_FORMAT_AYUV, DXGI_FORMAT_YUY2,
+                             DXGI_FORMAT_Y410, DXGI_FORMAT_P016}) {
+    D3DDecoderConfigurator configurator(format, GUID_NULL);
+    auto selector =
+        backend.CreateTextureSelector(&configurator, config, workarounds,
+                                      /*use_shared_handle=*/true, &media_log);
+    ASSERT_FALSE(selector.has_value());
+    EXPECT_EQ(selector.error().code(),
+              D3DStatus::Codes::kCreateTextureSelectorFailed);
+  }
+}
+
+TEST(D3D12VideoDecoderBackendTest,
+     CreateTextureSelectorRejectsDisabledZeroCopy) {
+  D3D12VideoDecoderBackend backend;
+  gpu::GpuDriverBugWorkarounds workarounds;
+  workarounds.disable_dxgi_zero_copy_video = true;
+  NullMediaLog media_log;
+  VideoDecoderConfig config = TestVideoConfig::Normal(VideoCodec::kAV1);
+
+  D3DDecoderConfigurator configurator(DXGI_FORMAT_NV12, GUID_NULL);
+  auto selector =
+      backend.CreateTextureSelector(&configurator, config, workarounds,
+                                    /*use_shared_handle=*/true, &media_log);
+  ASSERT_FALSE(selector.has_value());
+  EXPECT_EQ(selector.error().code(),
+            D3DStatus::Codes::kCreateTextureSelectorFailed);
+}
+
+class D3D12VideoDecoderDeviceResourcesTest : public ::testing::Test {
+ protected:
+  void SetUp() override {
+    EXPECT_CALL(*device_.Get(), QueryInterface(IID_ID3D12Device, _))
+        .WillRepeatedly(SetComPointeeAndReturnOk<1>(device_.Get()));
+  }
+
+  D3DStatus AcquireDeviceResources() {
+    return backend_.AcquireDeviceResources(base::BindRepeating(
+        [](ComD3D12Device device, D3DVersion) -> ComUnknown { return device; },
+        device_));
+  }
+
+  Microsoft::WRL::ComPtr<D3D12DeviceMock> device_ =
+      MakeComPtr<NiceMock<D3D12DeviceMock>>();
+  ComD3D12VideoDevice video_device_ =
+      MakeComPtr<NiceMock<D3D12VideoDevice3Mock>>();
+  D3D12VideoDecoderBackend backend_;
+};
+
+TEST_F(D3D12VideoDecoderDeviceResourcesTest, RejectsDeviceWithoutVideoSupport) {
+  EXPECT_CALL(*device_.Get(), QueryInterface(__uuidof(ID3D12VideoDevice), _))
+      .WillOnce(Return(E_NOINTERFACE));
+  EXPECT_CALL(*device_.Get(), CreateCommandQueue(_, _, _)).Times(0);
+
+  EXPECT_EQ(AcquireDeviceResources().code(),
+            D3DStatus::Codes::kFailedToGetVideoDevice);
+}
+
+TEST_F(D3D12VideoDecoderDeviceResourcesTest, ReportsCommandQueueFailure) {
+  EXPECT_CALL(*device_.Get(), QueryInterface(__uuidof(ID3D12VideoDevice), _))
+      .WillOnce(SetComPointeeAndReturnOk<1>(video_device_.Get()));
+  EXPECT_CALL(*device_.Get(), CreateCommandQueue(_, _, _))
+      .WillOnce(Return(E_FAIL));
+
+  EXPECT_EQ(AcquireDeviceResources().code(),
+            D3DStatus::Codes::kFailedToGetDeviceContext);
+}
+
+TEST_F(D3D12VideoDecoderDeviceResourcesTest, ReusesResourcesForSameDevice) {
+  auto command_queue = MakeComPtr<NiceMock<D3D12CommandQueueMock>>();
+  EXPECT_CALL(*device_.Get(), QueryInterface(__uuidof(ID3D12VideoDevice), _))
+      .WillOnce(SetComPointeeAndReturnOk<1>(video_device_.Get()));
+  EXPECT_CALL(*device_.Get(), CreateCommandQueue(_, _, _))
+      .WillOnce(SetComPointeeAndReturnOk<2>(command_queue.Get()));
+
+  ASSERT_TRUE(AcquireDeviceResources().is_ok());
+  EXPECT_TRUE(AcquireDeviceResources().is_ok());
+}
+
+class MockD3DTextureWrapper : public D3DTextureWrapper {
+ public:
+  MOCK_METHOD(D3DStatus,
+              Init,
+              (scoped_refptr<base::SingleThreadTaskRunner>,
+               GetCommandBufferHelperCB,
+               D3DTexture,
+               size_t,
+               scoped_refptr<D3DPictureBuffer>,
+               PictureBufferGPUResourceInitDoneCB),
+              (override));
+  MOCK_METHOD(D3DStatus, BeginSharedImageAccess, (), (override));
+  MOCK_METHOD(D3DStatus,
+              ProcessTexture,
+              (scoped_refptr<gpu::ClientSharedImage>&,
+               scoped_refptr<gfx::D3DSharedFence>),
+              (override));
+  MOCK_METHOD(const gfx::Size&, GetSize, (), (const, override));
+};
+
+class D3D12PictureBufferCreationTest : public ::testing::Test {
+ protected:
+  void SetUp() override {
+    ON_CALL(*device_.Get(), QueryInterface(IID_ID3D12Device, _))
+        .WillByDefault(SetComPointeeAndReturnOk<1>(device_.Get()));
+    ON_CALL(*device_.Get(), QueryInterface(__uuidof(ID3D12VideoDevice), _))
+        .WillByDefault(SetComPointeeAndReturnOk<1>(video_device_.Get()));
+    ON_CALL(*device_.Get(), CreateCommandQueue(_, _, _))
+        .WillByDefault(SetComPointeeAndReturnOk<2>(command_queue_.Get()));
+    ASSERT_TRUE(
+        backend_
+            .AcquireDeviceResources(base::BindRepeating(
+                [](ComD3D12Device device, D3DVersion version) -> ComUnknown {
+                  EXPECT_EQ(version, D3DVersion::kD3D12);
+                  return device;
+                },
+                device_))
+            .is_ok());
+    ON_CALL(*device_.Get(), CreateCommittedResource)
+        .WillByDefault(SetComPointeeAndReturnOk<6>(resource_.Get()));
+  }
+
+  base::expected<scoped_refptr<D3DPictureBuffer>, D3DStatus>
+  CreatePictureBuffer(std::unique_ptr<D3DTextureWrapper> wrapper) {
+    D3DDecoderConfigurator configurator(DXGI_FORMAT_NV12, GUID_NULL, size_,
+                                        /*supports_swap_chain=*/false);
+    auto task_runner = task_environment_.GetMainThreadTaskRunner();
+    return backend_.CreateAndInitPictureBuffer(
+        size_, /*array_size=*/1, /*array_slice=*/0, /*picture_index=*/3,
+        /*use_single_video_decoder_texture=*/true, std::move(wrapper),
+        &configurator, /*texture_selector=*/nullptr, task_runner, task_runner,
+        GetCommandBufferHelperCB(), &media_log_,
+        base::BindOnce([](scoped_refptr<D3DPictureBuffer> picture_buffer) {
+          picture_buffer->remove_client_use();
+        }));
+  }
+
+  base::test::TaskEnvironment task_environment_;
+  const gfx::Size size_{100, 200};
+  Microsoft::WRL::ComPtr<D3D12DeviceMock> device_ =
+      MakeComPtr<NiceMock<D3D12DeviceMock>>();
+  ComD3D12VideoDevice video_device_ =
+      MakeComPtr<NiceMock<D3D12VideoDevice3Mock>>();
+  ComD3D12CommandQueue command_queue_ =
+      MakeComPtr<NiceMock<D3D12CommandQueueMock>>();
+  ComD3D12Resource resource_ = MakeComPtr<NiceMock<D3D12ResourceMock>>();
+  D3D12VideoDecoderBackend backend_;
+  NullMediaLog media_log_;
+};
+
+TEST_F(D3D12PictureBufferCreationTest, InitializesNativeResourceBeforeReuse) {
+  EXPECT_CALL(*device_.Get(), CreateCommittedResource(_, _, _, _, _, _, _))
+      .WillOnce([&](const D3D12_HEAP_PROPERTIES* heap, D3D12_HEAP_FLAGS flags,
+                    const D3D12_RESOURCE_DESC* desc,
+                    D3D12_RESOURCE_STATES state, const D3D12_CLEAR_VALUE*,
+                    REFIID iid, void** resource) {
+        EXPECT_EQ(heap->Type, D3D12_HEAP_TYPE_DEFAULT);
+        EXPECT_EQ(flags, D3D12_HEAP_FLAG_SHARED);
+        EXPECT_EQ(desc->Width, static_cast<UINT64>(size_.width()));
+        EXPECT_EQ(desc->Height, static_cast<UINT>(size_.height()));
+        EXPECT_EQ(desc->DepthOrArraySize, 1u);
+        EXPECT_EQ(desc->Format, DXGI_FORMAT_NV12);
+        EXPECT_EQ(desc->Flags, D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS);
+        EXPECT_EQ(state, D3D12_RESOURCE_STATE_COMMON);
+        return resource_.CopyTo(iid, resource);
+      });
+  auto wrapper = std::make_unique<MockD3DTextureWrapper>();
+  base::OnceClosure finish_init;
+  EXPECT_CALL(*wrapper, Init(_, _, _, 0, _, _))
+      .WillOnce(
+          [&](auto, auto, D3DTextureWrapper::D3DTexture texture,
+              size_t /*array_slice*/,
+              scoped_refptr<D3DPictureBuffer> picture_buffer,
+              D3DTextureWrapper::PictureBufferGPUResourceInitDoneCB done) {
+            EXPECT_EQ(std::get<ComD3D12Resource>(texture).Get(),
+                      resource_.Get());
+            EXPECT_TRUE(picture_buffer->in_client_use());
+            finish_init =
+                base::BindOnce(std::move(done), std::move(picture_buffer));
+            return D3DStatus::Codes::kOk;
+          });
+  EXPECT_CALL(*wrapper, BeginSharedImageAccess())
+      .WillOnce(Return(D3DStatus::Codes::kProcessTextureFailed));
+
+  auto result = CreatePictureBuffer(std::move(wrapper));
+  ASSERT_TRUE(result.has_value());
+  EXPECT_TRUE(result.value()->in_client_use());
+  EXPECT_EQ(result.value()->picture_index(), 3u);
+  EXPECT_EQ(result.value()->size(), size_);
+  auto resource = result.value()->GetOrCreateD3D12Resource(device_.Get());
+  ASSERT_TRUE(resource.has_value());
+  EXPECT_EQ(resource.value(), resource_.Get());
+  std::move(finish_init).Run();
+  EXPECT_FALSE(result.value()->in_client_use());
+  EXPECT_EQ(result.value()->BeginSharedImageAccess().code(),
+            D3DStatus::Codes::kProcessTextureFailed);
+}
+
+TEST_F(D3D12PictureBufferCreationTest, ReportsAllocationFailure) {
+  EXPECT_CALL(*device_.Get(), CreateCommittedResource(_, _, _, _, _, _, _))
+      .WillOnce(Return(E_OUTOFMEMORY));
+  auto wrapper = std::make_unique<MockD3DTextureWrapper>();
+  EXPECT_CALL(*wrapper, Init(_, _, _, _, _, _)).Times(0);
+
+  auto result = CreatePictureBuffer(std::move(wrapper));
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error().code(),
+            D3DStatus::Codes::kCreateDecoderOutputTextureFailed);
+}
+
+TEST_F(D3D12PictureBufferCreationTest, ReportsInitializationFailure) {
+  auto wrapper = std::make_unique<MockD3DTextureWrapper>();
+  base::OnceClosure finish_init;
+  EXPECT_CALL(*wrapper, Init(_, _, _, _, _, _))
+      .WillOnce(
+          [&](auto, auto, auto, size_t /*array_slice*/,
+              scoped_refptr<D3DPictureBuffer> picture_buffer,
+              D3DTextureWrapper::PictureBufferGPUResourceInitDoneCB done) {
+            finish_init =
+                base::BindOnce(std::move(done), std::move(picture_buffer));
+            return D3DStatus::Codes::kProcessTextureFailed;
+          });
+
+  auto result = CreatePictureBuffer(std::move(wrapper));
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error().code(), D3DStatus::Codes::kProcessTextureFailed);
+  std::move(finish_init).Run();
 }
 
 }  // namespace media

@@ -786,7 +786,7 @@ void D3DVideoDecoder::CreatePictureBuffers() {
   // Create each picture buffer.
   for (size_t i = 0; i < pic_buffers_required; i++) {
     auto texture_wrapper = backend_->CreateOutputTextureWrapper(
-        texture_selector_.get(), color_space, size);
+        texture_selector_.get(), color_space, size, gpu_workarounds_);
     if (!texture_wrapper) {
       return NotifyError(
           D3DStatus::Codes::kAllocateTextureForCopyingWrapperFailed);

@@ -56,7 +56,8 @@ class MEDIA_GPU_EXPORT D3D11VideoDecoderBackend
   std::unique_ptr<D3DTextureWrapper> CreateOutputTextureWrapper(
       TextureSelector* texture_selector,
       const gfx::ColorSpace& color_space,
-      const gfx::Size& size) override;
+      const gfx::Size& size,
+      const gpu::GpuDriverBugWorkarounds& gpu_workarounds) override;
   base::expected<scoped_refptr<D3DPictureBuffer>, D3DStatus>
   CreateAndInitPictureBuffer(
       const gfx::Size& size,

@@ -63,9 +63,10 @@ enum class VideoDecoderType : int {
   kOutOfProcess = 18,  // OOPVideoDecoder (Linux and ChromeOS)
   kVideoToolbox = 19,  // VideoToolboxVideoDecoder (Mac)
   kDav2d = 20,         // Dav2dVideoDecoder
+  kD3D12 = 21,         // D3D12VideoDecoder
 
   // Keep this at the end and equal to the last entry.
-  kMaxValue = kDav2d
+  kMaxValue = kD3D12
 };
 // LINT.ThenChange(//tools/metrics/histograms/enums.xml:VideoDecoderType)
 

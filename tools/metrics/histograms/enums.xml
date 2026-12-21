@@ -29016,6 +29016,7 @@ Called by update_net_error_codes.py.-->
   <int value="18" label="OOP Video Decoder"/>
   <int value="19" label="VideoToolbox Video Decoder"/>
   <int value="20" label="Dav2d Video Decoder"/>
+  <int value="21" label="D3D12 Video Decoder"/>
 </enum>
 
 <!-- LINT.ThenChange(//media/base/decoder.h:VideoDecoderType) -->

@@ -271,7 +271,8 @@ std::unique_ptr<D3DTextureWrapper>
 D3D11VideoDecoderBackend::CreateOutputTextureWrapper(
     TextureSelector* texture_selector,
     const gfx::ColorSpace& color_space,
-    const gfx::Size& size) {
+    const gfx::Size& size,
+    const gpu::GpuDriverBugWorkarounds&) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(texture_selector);
   return texture_selector->CreateTextureWrapper(device_, color_space, size);

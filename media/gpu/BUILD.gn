@@ -227,6 +227,8 @@ component("gpu") {
       "windows/d3d12_software_rate_controller.h",
       "windows/d3d12_video_decode_task.cc",
       "windows/d3d12_video_decode_task.h",
+      "windows/d3d12_video_decoder_backend.cc",
+      "windows/d3d12_video_decoder_backend.h",
       "windows/d3d12_video_decoder_wrapper.cc",
       "windows/d3d12_video_decoder_wrapper.h",
       "windows/d3d12_video_encode_accelerator.cc",
