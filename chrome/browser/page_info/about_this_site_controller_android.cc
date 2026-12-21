@@ -4,8 +4,6 @@
 
 #include <jni.h>
 
-#include <string>
-
 #include "base/android/jni_array.h"
 #include "chrome/browser/android/android_theme_resources.h"
 #include "chrome/browser/android/resource_mapper.h"
@@ -29,10 +27,7 @@
 
 static bool JNI_PageInfoAboutThisSiteController_IsFeatureEnabled(JNIEnv* env) {
   return page_info::IsAboutThisSiteFeatureEnabled(
-      std::string(g_browser_process->GetFeatures()
-                      ->application_locale_storage()
-                      ->GetTag()
-                      .tag_string()));
+      g_browser_process->GetFeatures()->application_locale_storage()->GetTag());
 }
 
 static int32_t JNI_PageInfoAboutThisSiteController_GetJavaDrawableIconId(

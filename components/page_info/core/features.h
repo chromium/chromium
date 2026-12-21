@@ -7,13 +7,15 @@
 
 #include "base/component_export.h"
 #include "base/feature_list.h"
+#include "base/i18n/language_tag.h"
 #include "base/metrics/field_trial_params.h"
 #include "build/build_config.h"
 
 namespace page_info {
 
 // Enables the "About this site" section in Page Info.
-extern bool IsAboutThisSiteFeatureEnabled(const std::string& locale);
+extern bool IsAboutThisSiteFeatureEnabled(
+    const base::i18n::LanguageTag& locale);
 
 // Controls the feature for English and other languages that are enabled by
 // default. Use IsAboutThisSiteFeatureEnabled() to check a specific language.
@@ -42,8 +44,9 @@ extern const base::FeatureParam<bool> kMerchantTrustWithoutSummary;
 extern bool IsMerchantTrustWithoutSummaryEnabled();
 
 // Whether the merchant trust section for Page Info based on country and locale.
-extern bool IsMerchantTrustFeatureEnabled(const std::string& country_code,
-                                          const std::string& locale);
+extern bool IsMerchantTrustFeatureEnabled(
+    const std::string& country_code,
+    const base::i18n::LanguageTag& locale);
 
 }  // namespace page_info
 

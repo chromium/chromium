@@ -5,7 +5,6 @@
 #include "chrome/browser/page_info/about_this_site_service_factory.h"
 
 #include <memory>
-#include <string>
 
 #include "base/no_destructor.h"
 #include "chrome/browser/browser_process.h"
@@ -49,10 +48,9 @@ std::unique_ptr<KeyedService>
 AboutThisSiteServiceFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* browser_context) const {
   if (!page_info::IsAboutThisSiteFeatureEnabled(
-          std::string(g_browser_process->GetFeatures()
-                          ->application_locale_storage()
-                          ->GetTag()
-                          .tag_string()))) {
+          g_browser_process->GetFeatures()
+              ->application_locale_storage()
+              ->GetTag())) {
     return nullptr;
   }
 

@@ -16,6 +16,7 @@
 #include "chrome/browser/hid/hid_chooser_context_factory.h"
 #include "chrome/browser/infobars/browser_infobar_manager.h"
 #include "chrome/browser/infobars/infobar_features.h"
+#include "chrome/browser/page_info/page_info_features.h"
 #include "chrome/browser/permissions/permission_actions_history_factory.h"
 #include "chrome/browser/permissions/permission_decision_auto_blocker_factory.h"
 #include "chrome/browser/permissions/permission_manager_factory.h"
@@ -40,7 +41,6 @@
 #include "components/content_settings/browser/page_specific_content_settings.h"
 #include "components/content_settings/core/common/pref_names.h"
 #include "components/infobars/content/content_infobar_manager.h"
-#include "components/page_info/core/features.h"
 #include "components/permissions/contexts/bluetooth_chooser_context.h"
 #include "components/permissions/object_permission_context_base.h"
 #include "components/permissions/permission_manager.h"
@@ -159,8 +159,7 @@ ChromePageInfoDelegate::ChromePageInfoDelegate(
       TrustSafetySentimentServiceFactory::GetForProfile(GetProfile());
 #endif
   base::UmaHistogramBoolean("Security.PageInfo.AboutThisSiteLanguageSupported",
-                            page_info::IsAboutThisSiteFeatureEnabled(
-                                g_browser_process->GetApplicationLocale()));
+                            page_info::IsAboutThisSiteFeatureEnabled());
 }
 
 ChromePageInfoDelegate::ChromePageInfoDelegate(

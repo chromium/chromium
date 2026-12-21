@@ -18,10 +18,7 @@ namespace page_info {
 
 bool IsAboutThisSiteFeatureEnabled() {
   return page_info::IsAboutThisSiteFeatureEnabled(
-      std::string(g_browser_process->GetFeatures()
-                      ->application_locale_storage()
-                      ->GetTag()
-                      .tag_string()));
+      g_browser_process->GetFeatures()->application_locale_storage()->GetTag());
 }
 
 bool IsMerchantTrustFeatureEnabled() {
@@ -30,10 +27,8 @@ bool IsMerchantTrustFeatureEnabled() {
       variations_service ? variations_service->GetStoredPermanentCountry() : "";
 
   return page_info::IsMerchantTrustFeatureEnabled(
-      country_code, std::string(g_browser_process->GetFeatures()
-                                    ->application_locale_storage()
-                                    ->GetTag()
-                                    .tag_string()));
+      country_code,
+      g_browser_process->GetFeatures()->application_locale_storage()->GetTag());
 }
 
 }  // namespace page_info

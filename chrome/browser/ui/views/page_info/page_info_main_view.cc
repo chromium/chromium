@@ -10,7 +10,6 @@
 #include "base/i18n/message_formatter.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
-#include "chrome/browser/browser_process.h"
 #include "chrome/browser/lookalikes/safety_tip_ui_helper.h"
 #include "chrome/browser/page_info/page_info_features.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
@@ -236,9 +235,7 @@ PageInfoMainView::PageInfoMainView(
   // Hide until at least one of the children buttons is visible.
   extended_site_info_section_->SetVisible(false);
 
-  if (allow_extended_site_info &&
-      page_info::IsAboutThisSiteFeatureEnabled(
-          g_browser_process->GetApplicationLocale())) {
+  if (allow_extended_site_info && page_info::IsAboutThisSiteFeatureEnabled()) {
     about_this_site_section_ =
         extended_site_info_section_->AddChildView(CreateContainerView());
   }

@@ -40,10 +40,11 @@ static_library("core") {
     "page_info_types.h",
   ]
 
+  public_deps = [ "//base/i18n:language_tag" ]
+
   deps = [
     ":proto",
     "//base",
-    "//base/i18n:language_tag",
     "//components/commerce/core:proto",
     "//components/history/core/browser",
     "//components/keyed_service/core",
@@ -79,6 +80,7 @@ source_set("unit_tests") {
     ":core",
     ":proto",
     "//base",
+    "//base/i18n:language_tag",
     "//base/test:test_support",
     "//components/commerce/core:proto",
     "//components/history/core/browser",

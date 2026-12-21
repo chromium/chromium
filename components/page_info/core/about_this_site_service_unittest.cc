@@ -7,6 +7,7 @@
 #include <memory>
 #include <string_view>
 
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -157,15 +158,35 @@ TEST_F(AboutThisSiteServiceTest, FeatureCheck) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(kPageInfoAboutThisSite);
 
-  const char* enabled[]{"en-US", "en-UK",  "en", "pt", "pt-BR", "pt-PT",
-                        "fr",    "fr-CA",  "it", "nl", "de",    "de-DE",
-                        "es",    "es-419", "da", "id", "zh-TW", "ja"};
-  const char* disabled[]{"gl", "si"};
+  constexpr base::i18n::LanguageTag kEnabled[] = {
+      base::i18n::GetKnownLanguageTag("en-US"),
+      base::i18n::GetKnownLanguageTag("en-GB"),
+      base::i18n::GetKnownLanguageTag("en"),
+      base::i18n::GetKnownLanguageTag("pt"),
+      base::i18n::GetKnownLanguageTag("pt-BR"),
+      base::i18n::GetKnownLanguageTag("pt-PT"),
+      base::i18n::GetKnownLanguageTag("fr"),
+      base::i18n::GetKnownLanguageTag("fr-CA"),
+      base::i18n::GetKnownLanguageTag("it"),
+      base::i18n::GetKnownLanguageTag("nl"),
+      base::i18n::GetKnownLanguageTag("de"),
+      base::i18n::GetKnownLanguageTag("de-DE"),
+      base::i18n::GetKnownLanguageTag("es"),
+      base::i18n::GetKnownLanguageTag("es-419"),
+      base::i18n::GetKnownLanguageTag("da"),
+      base::i18n::GetKnownLanguageTag("id"),
+      base::i18n::GetKnownLanguageTag("zh-TW"),
+      base::i18n::GetKnownLanguageTag("ja"),
+  };
+  constexpr base::i18n::LanguageTag kDisabled[] = {
+      base::i18n::GetKnownLanguageTag("gl"),
+      base::i18n::GetKnownLanguageTag("si"),
+  };
 
-  for (const char* lang : enabled) {
+  for (const base::i18n::LanguageTag& lang : kEnabled) {
     EXPECT_TRUE(page_info::IsAboutThisSiteFeatureEnabled(lang));
   }
-  for (const char* lang : disabled) {
+  for (const base::i18n::LanguageTag& lang : kDisabled) {
     EXPECT_FALSE(page_info::IsAboutThisSiteFeatureEnabled(lang));
   }
 }

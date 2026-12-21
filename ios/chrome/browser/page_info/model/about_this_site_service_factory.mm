@@ -30,10 +30,7 @@ AboutThisSiteServiceFactory::BuildServiceInstanceFor(
     ProfileIOS& profile) const {
   const bool is_about_this_site_language_supported =
       page_info::IsAboutThisSiteFeatureEnabled(
-          std::string(GetApplicationContext()
-                          ->GetApplicationLocaleStorage()
-                          ->GetTag()
-                          .tag_string()));
+          GetApplicationContext()->GetApplicationLocaleStorage()->GetTag());
 
   base::UmaHistogramBoolean("Security.PageInfo.AboutThisSiteLanguageSupported",
                             is_about_this_site_language_supported);

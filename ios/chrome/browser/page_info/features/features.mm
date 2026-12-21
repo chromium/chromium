@@ -10,8 +10,5 @@
 
 bool IsAboutThisSiteFeatureEnabled() {
   return page_info::IsAboutThisSiteFeatureEnabled(
-      std::string(GetApplicationContext()
-                      ->GetApplicationLocaleStorage()
-                      ->GetTag()
-                      .tag_string()));
+      GetApplicationContext()->GetApplicationLocaleStorage()->GetTag());
 }
