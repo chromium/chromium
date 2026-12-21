@@ -1,0 +1,42 @@
+# Skip sanitizer coverage instrumentation of common header-defined / COMDAT
+# utility namespaces.
+#
+# Patterns use anchored Itanium ABI mangled prefixes  with no leading
+# wildcard, so functions that merely take parameters from these namespaces keep
+# their instrumentation.
+
+# std:: (including std::__Cr::)
+fun:_ZSt*
+fun:_Z{,Z}N{,K,R,KR,O,KO,V,VK}St*
+fun:_ZT{h*,v*,c*}_N{,K}St*
+
+# absl::
+fun:_Z{,Z}N{,K,R,KR,O,KO,V,VK}4absl*
+fun:_ZT{h*,v*,c*}_N{,K}4absl*
+
+# base::
+fun:_Z{,Z}N{,K,R,KR,O,KO,V,VK}4base*
+fun:_ZT{h*,v*,c*}_N{,K}4base*
+
+# mojo::
+fun:_Z{,Z}N{,K,R,KR,O,KO,V,VK}4mojo*
+fun:_ZT{h*,v*,c*}_N{,K}4mojo*
+
+# logging::
+fun:_Z{,Z}N{,K,R,KR,O,KO,V,VK}7logging*
+fun:_ZT{h*,v*,c*}_N{,K}7logging*
+
+# url::
+fun:_Z{,Z}N{,K,R,KR,O,KO,V,VK}3url*
+fun:_ZT{h*,v*,c*}_N{,K}3url*
+
+# scoped_refptr (global namespace; non-virtual class, so no thunks)
+fun:_Z{,Z}N{,K,R,KR,O,KO,V,VK}13scoped_refptr*
+
+# perfetto::
+fun:_Z{,Z}N{,K,R,KR,O,KO,V,VK}8perfetto*
+fun:_ZT{h*,v*,c*}_N{,K}8perfetto*
+
+# protozero::
+fun:_Z{,Z}N{,K,R,KR,O,KO,V,VK}9protozero*
+fun:_ZT{h*,v*,c*}_N{,K}9protozero*
