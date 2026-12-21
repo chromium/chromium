@@ -34,6 +34,11 @@ From https://ninja-build.org/manual.html:
 So, if your action depends on target "X", and "X" does not change its outputs
 when rebuilt, then ninja will not bother to rebuild your target.
 
+Siso goes further: for `restat=1` actions (including all GN `action()`s), Siso
+compares output file contents rather than only modification times. Rewriting an
+output with identical bytes will not trigger downstream targets even if its
+mtime changes.
+
 For action inputs that are not computable during "gn gen", actions can write
 depfiles (.d files) to add additional input files as dependencies for
 subsequent builds. They are relevant only for incremental builds since they
@@ -100,6 +105,27 @@ Rationale:
 * Not listing them also helps to minimize the size of the build graph (although
   this would be noticeable only for frequently used templates).
 
+#### Do Not Use Empty Stamp Files for Undeclared Outputs
+Do not use an empty `.stamp` file as the only declared output of an action that
+writes or modifies undeclared files consumed by downstream steps.
+
+Because Siso uses content-based restat for all GN `action()`s, touching an empty
+`.stamp` leaves its content unchanged (0 bytes before and after). Siso treats
+the stamp as unchanged, restores its previous mtime, and skips downstream steps,
+causing stale incremental builds.
+
+What to do instead:
+* Declare all real output files in `outputs` so Siso tracks their contents
+  directly.
+* If output paths cannot be listed statically in GN (for example, copying files
+  into a directory), write a deterministic content manifest (such as output
+  paths and hashes) into the stamp file instead of leaving it empty.
+* Empty `.stamp` files are still fine for pure check or validation actions that
+  do not produce side outputs read by other steps.
+* As a last resort for legacy actions that cannot be fixed right away, opt out
+  in Siso Starlark config (`//build/config/siso/`) with
+  `"restat_content": False`.
+
 #### Where to Place Outputs
 **Option 1:** To make outputs visible in codesearch (e.g. generated sources):
 * use `$target_gen_dir/$target_name.$EXTENSION`.
@@ -139,10 +165,10 @@ Outputs should be atomic and take advantage of `restat=1`.
   * Rationale: An interrupted write can leave a file with an updated timestamp
     and corrupt contents. Ninja looks only at timestamps.
 * Do not overwrite an existing output with identical contents.
-  * Rationale: `restat=1` is a ninja feature enabled for all actions that
-    short-circuits a build when output timestamps do not change. This feature is
-    the reason that the total number of build steps sometimes decreases when
-    building..
+  * Rationale: `restat=1` is enabled for all actions and short-circuits a build
+    when outputs do not change. Siso compares output contents automatically, and
+    avoiding unnecessary rewrites still saves disk I/O and keeps Ninja builds
+    fast.
 * Use [`action_helpers.atomic_output()`] to perform both of these techniques.
 
 [`action_helpers.atomic_output()`]: https://source.chromium.org/chromium/chromium/src/+/main:build/action_helpers.py?q=symbol:%5Cbatomic_output
