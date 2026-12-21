@@ -8,6 +8,11 @@ option optimize_for = LITE_RUNTIME;
 
 package storage;
 
+// WARNING: Messages in this file are persisted on disk in user profiles
+// (LocalStorage LevelDB). Keep schema changes backward-compatible with legacy
+// on-disk records: never reuse field numbers or names, keep newly added fields
+// optional, and ensure readers handle legacy records that omit them.
+
 // This metadata is updated once per-binding of a LocalStorage StorageArea
 // for use by LocalStorageControl.
 message LocalStorageAreaAccessMetaData {

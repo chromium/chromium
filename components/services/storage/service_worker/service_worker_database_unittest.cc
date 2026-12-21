@@ -3728,6 +3728,9 @@ TEST(ServiceWorkerDatabaseTest, ConnectionAllowlistsFeatureDisabled) {
                 ->connection_allowlists);
 }
 
+// Referenced by
+// //components/services/storage/service_worker/service_worker_database.proto.
+// LINT.IfChange(PersistedServiceWorkerDatabaseTests)
 // As part of crbug.com/1199077 ServiceWorkerDataBase was refactored to use
 // blink::StorageKey instead of url::Origin/GURL. The refactor is/should be a
 // no-op but this test exists to confirms that a DB created with the Origin/GURL
@@ -3776,6 +3779,7 @@ TEST(ServiceWorkerDatabaseTest, StorageKeyImplCanReadPreviousOriginImplDB) {
   EXPECT_FALSE(registrations.empty());
   EXPECT_FALSE(resources_list.empty());
 }
+// LINT.ThenChange()
 
 TEST(ServiceWorkerDatabaseTest, NoFetchHandlerType) {
   std::unique_ptr<ServiceWorkerDatabase> database(CreateDatabaseInMemory());

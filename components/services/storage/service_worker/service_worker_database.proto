@@ -8,6 +8,13 @@ option optimize_for = LITE_RUNTIME;
 
 package storage;
 
+// WARNING: Messages in this file are persisted on disk in user profiles
+// (Service Worker LevelDB). Keep schema changes backward-compatible with
+// legacy on-disk records: never reuse field numbers or names, keep newly added
+// fields optional, and ensure readers handle legacy records that omit them.
+// When changing this schema, verify or add frozen-fixture compatibility tests.
+// LINT.IfChange(ServiceWorkerDatabaseProto)
+
 message ServiceWorkerOriginTrialFeature {
   required string name = 1;
   repeated string tokens = 2;
@@ -328,3 +335,4 @@ message ServiceWorkerResourceRecord {
   optional uint64 size_bytes = 3;
   optional string sha256_checksum = 4;
 }
+// LINT.ThenChange(//components/services/storage/service_worker/service_worker_database_unittest.cc:PersistedServiceWorkerDatabaseTests)

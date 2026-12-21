@@ -1791,6 +1791,8 @@ IN_PROC_BROWSER_TEST_P(IndexedDBBrowserTest, BucketDeletionDuringCleanup) {
   SimpleTest(GetTestUrl("indexeddb", "bucket_deletion_during_cleanup.html"));
 }
 
+// Referenced by //content/browser/file_system_access/file_system_access.proto.
+// LINT.IfChange(PersistedFsaHandleTests)
 class IndexedDBPersistedFsaHandleTest : public IndexedDBBrowserTestWithSqlite {
  protected:
   void ReadPersistedHandle(const char* database_archive);
@@ -1858,6 +1860,7 @@ IN_PROC_BROWSER_TEST_F(IndexedDBPersistedFsaHandleTest,
                        ReadPersistedFsaHandleM158) {
   ReadPersistedHandle("fsa_handle_with_origin_v1.zip");
 }
+// LINT.ThenChange()
 
 // Regression test for https://crbug.com/576590782
 // Deleting a bucket while streaming from a Blob that was in an IndexedDB row

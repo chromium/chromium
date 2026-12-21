@@ -3066,6 +3066,8 @@ TEST_F(CacheStorageQuotaClientDiskOnlyTest, QuotaDeleteUnloadedKeyData) {
   EXPECT_EQ(0, QuotaGetBucketUsage(bucket_locator1_));
 }
 
+// Referenced by //content/browser/cache_storage/cache_storage.proto.
+// LINT.IfChange(CacheStorageIndexMigrationTests)
 class CacheStorageIndexMigrationTest : public CacheStorageManagerTest {
  public:
   void SetUpTestEnvironment(const std::string& test_index_path,
@@ -3304,6 +3306,7 @@ TEST_F(CacheStorageIndexMigrationTest, InvalidBucketId) {
                EXPECT_EQ(this->bucket_locator1_, bucket_locator);
              }));
 }
+// LINT.ThenChange()
 
 INSTANTIATE_TEST_SUITE_P(CacheStorageManagerTests,
                          CacheStorageManagerTestP,

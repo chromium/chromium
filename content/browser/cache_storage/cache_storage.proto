@@ -8,6 +8,14 @@ option optimize_for = LITE_RUNTIME;
 
 package content.proto;
 
+// WARNING: Messages in this file are persisted on disk in user profiles (Cache
+// Storage index and entry metadata). Keep schema changes backward-compatible
+// with legacy on-disk records: never reuse field numbers or names, keep newly
+// added fields optional, and ensure readers handle legacy records that omit
+// them. When changing this schema, verify or add frozen-fixture compatibility
+// tests.
+// LINT.IfChange(CacheStorageProto)
+
 message CacheStorageIndex {
   // The Cache message represents stored caches, where cache names are
   // preserved as UTF16 strings to align with WebIDL DOMStrings. This ensures
@@ -94,3 +102,4 @@ message CacheMetadata {
   required CacheResponse response = 2;
   optional int64 entry_time = 3;
 }
+// LINT.ThenChange(//content/browser/cache_storage/cache_storage_manager_unittest.cc:CacheStorageIndexMigrationTests)

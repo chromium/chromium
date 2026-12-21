@@ -8,6 +8,13 @@ option optimize_for = LITE_RUNTIME;
 
 package content;
 
+// WARNING: Messages in this file are persisted on disk in user profiles (e.g.,
+// IndexedDB). Keep schema changes backward-compatible with legacy on-disk
+// records: never reuse field numbers or names, keep newly added fields
+// optional, and ensure deserializers accept legacy records that omit them.
+// When changing this schema, verify or add frozen-fixture compatibility tests.
+// LINT.IfChange(FileSystemAccessHandleData)
+
 // Used to serialize a File System Access handle representing a file or
 // directory.
 //
@@ -77,3 +84,4 @@ message FileSystemAccessHandleData {
     LocalFileData external = 4;
   }
 }
+// LINT.ThenChange(//content/browser/indexed_db/indexed_db_browsertest.cc:PersistedFsaHandleTests)

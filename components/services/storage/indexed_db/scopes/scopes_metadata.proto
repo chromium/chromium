@@ -7,6 +7,11 @@ option optimize_for = LITE_RUNTIME;
 
 package content;
 
+// WARNING: Messages in this file are persisted on disk in user profiles
+// (IndexedDB LevelDB scopes metadata). Keep schema changes backward-compatible
+// with legacy on-disk records: never reuse field numbers or names, and ensure
+// readers handle legacy records that omit newly added fields.
+
 message LevelDBScopesKey {
   bytes key = 1;
   // Deprecated end which stopped being used in m109.
