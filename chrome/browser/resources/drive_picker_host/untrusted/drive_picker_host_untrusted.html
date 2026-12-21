@@ -13,6 +13,21 @@
         overflow: hidden;
       }
 
+      /* `google.picker.Picker` wraps the picker iframe in a Closure
+       * `goog.ui.Dialog` (`[role='dialog']` / `.picker-dialog`) and
+       * programmatically focuses the wrapper and iframe while loading.
+       * Suppress the focus outline on these full-viewport containers so no
+       * clipped top/left focus ring draws during load; interactive controls
+       * inside the picker iframe and the fallback close button keep their own
+       * focus rings. */
+      [role='dialog'],
+      .picker-dialog,
+      .picker-frame,
+      .picker-dialog-frame,
+      iframe {
+        outline: none !important;
+      }
+
       /* Glic-only: `google.picker.Picker` wraps the `docs.google.com/picker`
        * iframe inside a Closure `goog.ui.Dialog` meant for in-page web modals,
        * injecting a host-page scrim/mask (`.picker-dialog-bg`), outer dialog
@@ -35,7 +50,6 @@
         height: 100vh !important;
         left: 0 !important;
         margin: 0 !important;
-        outline: none !important;
         padding: 0 !important;
         position: fixed !important;
         right: 0 !important;
