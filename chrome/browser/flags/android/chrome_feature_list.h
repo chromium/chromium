@@ -207,7 +207,6 @@ BASE_DECLARE_FEATURE(kEdgeToEdgeAutomotive);
 BASE_DECLARE_FEATURE(kEdgeToEdgeEverywhereFullRollout);
 BASE_DECLARE_FEATURE(kEdgeToEdgeExtraLogs);
 BASE_DECLARE_FEATURE(kEdgeToEdgeMonitorConfigurations);
-BASE_DECLARE_FEATURE(kEdgeToEdgeTablet);
 BASE_DECLARE_FEATURE(kEdgeToEdgeTopInset);
 BASE_DECLARE_FEATURE(kEdgeToEdgeTopPageColorSampling);
 BASE_DECLARE_FEATURE(kEdgeToEdgeUseBackupNavbarInsets);

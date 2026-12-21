@@ -578,7 +578,6 @@ public abstract class ChromeFeatureList {
     public static final String EDGE_TO_EDGE_EXTRA_LOGS = "EdgeToEdgeExtraLogs";
     public static final String EDGE_TO_EDGE_MONITOR_CONFIGURATIONS =
             "EdgeToEdgeMonitorConfigurations";
-    public static final String EDGE_TO_EDGE_TABLET = "EdgeToEdgeTablet";
     public static final String EDGE_TO_EDGE_TOP_INSET = "EdgeToEdgeTopInset";
     public static final String EDGE_TO_EDGE_TOP_PAGE_COLOR_SAMPLING =
             "EdgeToEdgeTopPageColorSampling";
@@ -1174,8 +1173,6 @@ public abstract class ChromeFeatureList {
             newCachedFlag(EDGE_TO_EDGE_EVERYWHERE_FULL_ROLLOUT, /* defaultValue= */ true);
     public static final CachedFlag sEdgeToEdgeExtraLogs =
             newCachedFlag(EDGE_TO_EDGE_EXTRA_LOGS, /* defaultValue= */ false);
-    public static final CachedFlag sEdgeToEdgeTablet =
-            newCachedFlag(EDGE_TO_EDGE_TABLET, /* defaultValue= */ true);
     public static final CachedFlag sEdgeToEdgeTopInset =
             newCachedFlag(
                     EDGE_TO_EDGE_TOP_INSET,
@@ -1500,7 +1497,6 @@ public abstract class ChromeFeatureList {
                     sEdgeToEdgeAutomotive,
                     sEdgeToEdgeEverywhereFullRollout,
                     sEdgeToEdgeExtraLogs,
-                    sEdgeToEdgeTablet,
                     sEdgeToEdgeTopInset,
                     sEdgeToEdgeTopPageColorSampling,
                     sEdgeToEdgeUseBackupNavbarInsets,
