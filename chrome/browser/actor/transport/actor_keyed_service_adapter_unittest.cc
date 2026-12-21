@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include <array>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <string>
@@ -39,6 +40,9 @@
 #include "chrome/browser/actor/actor_task_delegate.h"
 #include "chrome/browser/actor/actor_task_metadata.h"
 #include "chrome/browser/actor/actor_test_util.h"
+#include "chrome/browser/actor/actuation_flow_logger.h"
+#include "chrome/browser/actor/actuation_flow_test_util.h"
+#include "chrome/browser/actor/autofill_selection_dialog_event_handler.h"
 #include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/tab_observation_strategy.h"
 #include "chrome/browser/actor/tools/fake_tool_request.h"
@@ -59,6 +63,10 @@
 #include "components/actor/core/task_source_info.h"
 #include "components/actor/transport/proto/actuation_transport.pb.h"
 #include "components/actor/transport/proto/credential_selection_picker.pb.h"
+#include "components/autofill/core/browser/integrators/actor/actor_form_filling_types.h"
+#include "components/browser_actuator/public/features.h"
+#include "components/browser_actuator/public/proto/browser_actuator_flow.pb.h"
+#include "components/browser_actuator/public/proto/logging_service.pb.h"
 #include "components/optimization_guide/proto/features/actions_data.pb.h"
 #include "components/origin_gating/core/origin_gating_checker.h"
 #include "components/origin_gating/core/task_policy_config_slot.h"
@@ -68,11 +76,20 @@
 #include "components/sync_tab_context/mock_tab_context_sync_service.h"
 #include "components/sync_tab_context/upload_outcome.h"
 #include "components/tabs/public/mock_tab_interface.h"
+#include "content/public/browser/global_routing_id.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
+#include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/receiver_set.h"
+#include "mojo/public/cpp/system/message_pipe.h"
+#include "services/service_manager/public/cpp/interface_provider.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -85,7 +102,8 @@ class ActorKeyedServiceAdapterTest : public testing::Test {
   explicit ActorKeyedServiceAdapterTest(
       base::test::TaskEnvironment::TimeSource time_source =
           base::test::TaskEnvironment::TimeSource::DEFAULT,
-      base::test::ScopedFeatureList feature_list = {})
+      base::test::ScopedFeatureList feature_list = {},
+      std::string transport_session_id = kTransportSessionId)
       : feature_list_(std::move(feature_list)),
         task_environment_(time_source),
         profile_(TestingProfile::Builder().Build()),
@@ -93,7 +111,8 @@ class ActorKeyedServiceAdapterTest : public testing::Test {
         enterprise_policy_checker_(profile_.get()),
         adapter_(actor_service_,
                  &enterprise_policy_checker_,
-                 kTransportSessionId) {}
+                 std::move(transport_session_id),
+                 flow_recorder_.GetSink()) {}
   ~ActorKeyedServiceAdapterTest() override = default;
 
   void TearDown() override { actor_service_->Shutdown(); }
@@ -215,6 +234,8 @@ class ActorKeyedServiceAdapterTest : public testing::Test {
   // Lets ActorKeyedService::CreateHeadlessActorSurface() create a WebContents
   // in this unit test.
   content::RenderViewHostTestEnabler rvh_test_enabler_;
+  // Declared before `adapter_`, which receives its sink.
+  FlowRecorder flow_recorder_;
   std::unique_ptr<TestingProfile> profile_;
   raw_ptr<ActorKeyedService> actor_service_;
   ActorEnterprisePolicyChecker enterprise_policy_checker_;
@@ -222,6 +243,9 @@ class ActorKeyedServiceAdapterTest : public testing::Test {
 };
 
 namespace {
+
+using testing::AllOf;
+using testing::ElementsAre;
 
 TEST_F(ActorKeyedServiceAdapterTest, StartTaskCreatesBrowserActuatorTask) {
   proto::StartTaskRequest request;
@@ -1381,7 +1405,8 @@ TEST_F(ActorKeyedServiceAdapterTest,
 TEST_F(ActorKeyedServiceAdapterTest,
        AdapterDestructionWithActiveTaskInvalidatesDelegates) {
   auto ephemeral_adapter = std::make_unique<ActorKeyedServiceAdapter>(
-      actor_service_, &enterprise_policy_checker_, kTransportSessionId);
+      actor_service_, &enterprise_policy_checker_, kTransportSessionId,
+      ActuationFlowLogger::FlowSink());
   proto::StartTaskRequest request;
   request.mutable_conversation_context()->mutable_gemini()->set_conversation_id(
       "conv-ephemeral");
@@ -1783,6 +1808,7 @@ class ActorKeyedServiceAdapterCredentialSelectionTest
         .WillRepeatedly([this]() { return tracked_gaia_id_; });
     yield_adapter_ = std::make_unique<ActorKeyedServiceAdapter>(
         actor_service_, &enterprise_policy_checker_, kTransportSessionId,
+        ActuationFlowLogger::FlowSink(),
         std::make_unique<TabContextItemUploader>(&mock_sync_service_));
   }
 
@@ -2150,6 +2176,7 @@ TEST_F(ActorKeyedServiceAdapterCredentialSelectionTest,
   {
     yield_adapter_ = std::make_unique<ActorKeyedServiceAdapter>(
         actor_service_, &enterprise_policy_checker_, kTransportSessionId,
+        ActuationFlowLogger::FlowSink(),
         std::make_unique<TabContextItemUploader>(&mock_sync_service_));
     TaskId task_id = StartYieldTask();
     base::test::TestFuture<proto::PerformActionsResponse> act_future;
@@ -2181,6 +2208,881 @@ TEST_F(ActorKeyedServiceAdapterCredentialSelectionTest,
     task_environment_.FastForwardBy(base::Hours(25));
     EXPECT_FALSE(dialog_invoked);
   }
+}
+
+class ActorKeyedServiceAdapterFlowLoggingTest
+    : public ActorKeyedServiceAdapterTest {
+ public:
+  ActorKeyedServiceAdapterFlowLoggingTest()
+      : ActorKeyedServiceAdapterTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME,
+            MakeEnabledFeatureList(),
+            kFlowSessionId) {}
+
+ protected:
+  using Step = browser_actuator::BrowserActuatorFlow::Step;
+  using ActuationTurnMetadata = Step::ActuationTurnMetadata;
+
+  static constexpr char kFlowSessionId[] = "flow-session-1";
+
+  static base::test::ScopedFeatureList MakeEnabledFeatureList() {
+    base::test::ScopedFeatureList features;
+    features.InitAndEnableFeature(
+        browser_actuator::kBrowserActuatorFlowLogging);
+    return features;
+  }
+
+  TaskId StartTask() {
+    base::test::TestFuture<TaskId, proto::StartTaskResponse> future;
+    adapter_.StartTask(proto::StartTaskRequest(), future.GetCallback());
+    EXPECT_EQ(std::get<1>(future.Get()).status(),
+              proto::StartTaskResponse::STATUS_OK);
+    return std::get<0>(future.Get());
+  }
+
+  // Performs one wait action per entry of `wait_times_ms` without collecting
+  // observations, and returns the response status.
+  proto::PerformActionsResponse::Status ActWithWaits(
+      TaskId task_id,
+      std::initializer_list<int> wait_times_ms) {
+    proto::PerformActionsRequest request;
+    int total_wait_ms = 0;
+    for (int wait_time_ms : wait_times_ms) {
+      request.add_actions()->mutable_wait()->set_wait_time_ms(wait_time_ms);
+      total_wait_ms += wait_time_ms;
+    }
+    request.mutable_observation_config()->set_level(
+        proto::ObservationConfig::OBSERVATION_LEVEL_NONE);
+    base::test::TestFuture<proto::PerformActionsResponse> future;
+    adapter_.Act(task_id, request, future.GetCallback());
+    task_environment_.FastForwardBy(base::Milliseconds(total_wait_ms));
+    if (!future.Wait()) {
+      ADD_FAILURE() << "Act() did not respond.";
+      return proto::PerformActionsResponse::Status();
+    }
+    return future.Get().status();
+  }
+
+  proto::PauseTaskResponse::Status Pause(
+      TaskId task_id,
+      proto::PauseTaskRequest::Reason reason) {
+    proto::PauseTaskRequest request;
+    request.set_reason(reason);
+    base::test::TestFuture<proto::PauseTaskResponse> future;
+    adapter_.PauseTask(task_id, request, future.GetCallback());
+    return future.Get().status();
+  }
+
+  proto::ResumeTaskResponse::Status ResumeWithoutObservations(TaskId task_id) {
+    proto::ResumeTaskRequest request;
+    request.mutable_observation_config()->set_level(
+        proto::ObservationConfig::OBSERVATION_LEVEL_NONE);
+    base::test::TestFuture<proto::ResumeTaskResponse> future;
+    adapter_.ResumeTask(task_id, request, future.GetCallback());
+    return future.Get().status();
+  }
+
+  bool Stop(TaskId task_id, proto::StopTaskRequest::Reason reason) {
+    proto::StopTaskRequest request;
+    request.set_reason(reason);
+    base::test::TestFuture<bool> future;
+    adapter_.StopTask(task_id, request, future.GetCallback());
+    return future.Get();
+  }
+};
+
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       LogsMultiTurnActionsSkippingZeroMsWaitAndCompletion) {
+  TaskId task_id = StartTask();
+
+  // Turn 0: a 0 ms wait (omitted) and a 100 ms wait.
+  EXPECT_EQ(ActWithWaits(task_id, {0, 100}),
+            proto::PerformActionsResponse::STATUS_OK);
+  EXPECT_TRUE(flow_recorder_.batches().empty());
+
+  // Turn 1 closes the turn 0 flow with ACTION_RESPONSE_RECEIVED, which keeps
+  // turn 0's `turn_index`, and starts task step 2. `ActWithWaits()` requests
+  // no observations, so no upload steps are logged.
+  EXPECT_EQ(ActWithWaits(task_id, {50}),
+            proto::PerformActionsResponse::STATUS_OK);
+  ASSERT_EQ(flow_recorder_.batches().size(), 1u);
+  EXPECT_EQ(flow_recorder_.batches()[0].session_id, kFlowSessionId);
+  EXPECT_EQ(flow_recorder_.batches()[0].task_id, task_id.value());
+  EXPECT_THAT(
+      flow_recorder_.flow(0).steps(),
+      ElementsAre(
+          AllOf(HasType(Step::ACTUATION_TURN_FLOW_START), HasTaskStepIndex(1)),
+          AllOf(HasType(Step::ACTUATION_TURN_FLOW_START), HasTaskStepIndex(1),
+                HasActionCount(2)),
+          AllOf(HasType(Step::ACTUATION_TURN_ACTION_EXECUTION_START),
+                HasActionIndex(1),
+                HasActionCase(optimization_guide::proto::Action::kWait)),
+          HasType(Step::ACTUATION_TURN_ACTION_EXECUTION_END),
+          AllOf(HasType(Step::ACTUATION_TURN_ACTION_RESPONSE_RECEIVED),
+                HasTaskStepIndex(1), HasTurnIndex(0))));
+
+  EXPECT_TRUE(Stop(task_id, proto::StopTaskRequest::TASK_COMPLETED));
+  ASSERT_EQ(flow_recorder_.batches().size(), 2u);
+  EXPECT_THAT(
+      flow_recorder_.flow(1).steps(),
+      ElementsAre(
+          AllOf(HasType(Step::ACTUATION_TURN_FLOW_START), HasTaskStepIndex(2),
+                HasTurnIndex(1), HasActionCount(1)),
+          AllOf(HasType(Step::ACTUATION_TURN_ACTION_EXECUTION_START),
+                HasActionIndex(0)),
+          HasType(Step::ACTUATION_TURN_ACTION_EXECUTION_END),
+          AllOf(HasType(Step::ACTUATION_TURN_TASK_COMPLETED_RESPONSE_RECEIVED),
+                HasTaskStepIndex(2))));
+}
+
+// `Act()` logs the upload steps only when its response carries observations,
+// even if the actions fail.
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       ActLogsUploadStepsOnlyWhenResponseCarriesObservations) {
+  struct TestCase {
+    proto::ObservationConfig::ObservationLevel level;
+    bool use_surface;
+    bool expect_upload;
+  };
+  const auto kTestCases = std::to_array<TestCase>({
+      {proto::ObservationConfig::OBSERVATION_LEVEL_NONE, /*use_surface=*/true,
+       /*expect_upload=*/false},
+      {proto::ObservationConfig::OBSERVATION_LEVEL_FULL, /*use_surface=*/false,
+       /*expect_upload=*/false},
+      {proto::ObservationConfig::OBSERVATION_LEVEL_APC_ONLY,
+       /*use_surface=*/false, /*expect_upload=*/false},
+      {proto::ObservationConfig::OBSERVATION_LEVEL_STATUS_ONLY,
+       /*use_surface=*/true, /*expect_upload=*/true},
+      {proto::ObservationConfig::OBSERVATION_LEVEL_APC_ONLY,
+       /*use_surface=*/true, /*expect_upload=*/true},
+      {proto::ObservationConfig::OBSERVATION_LEVEL_FULL, /*use_surface=*/true,
+       /*expect_upload=*/true},
+  });
+  for (const TestCase& test_case : kTestCases) {
+    SCOPED_TRACE(testing::Message()
+                 << "level=" << test_case.level
+                 << " use_surface=" << test_case.use_surface);
+    std::optional<ScopedHeadlessActorSurface> headless;
+    proto::StartTaskRequest start_request;
+    if (test_case.use_surface) {
+      headless.emplace(actor_service_->CreateHeadlessActorSurface());
+      proto::TargetSurface* target = start_request.add_target_surfaces();
+      target->set_tab_id(headless->actor_surface_handle().raw_value());
+      target->set_execution_mode(proto::TargetSurface::HEADLESS);
+    }
+    base::test::TestFuture<TaskId, proto::StartTaskResponse> start_future;
+    adapter_.StartTask(start_request, start_future.GetCallback());
+    ASSERT_EQ(std::get<1>(start_future.Get()).status(),
+              proto::StartTaskResponse::STATUS_OK);
+    TaskId task_id = std::get<0>(start_future.Get());
+
+    proto::PerformActionsRequest request;
+    request.add_actions()->mutable_wait()->set_wait_time_ms(0);
+    request.mutable_observation_config()->set_level(test_case.level);
+    base::test::TestFuture<proto::PerformActionsResponse> act_future;
+    adapter_.Act(task_id, request, act_future.GetCallback());
+    ASSERT_TRUE(act_future.Wait());
+    EXPECT_EQ(act_future.Get().observations().empty(),
+              !test_case.expect_upload);
+
+    const size_t batch_count = flow_recorder_.batches().size();
+    EXPECT_TRUE(Stop(task_id, proto::StopTaskRequest::TASK_COMPLETED));
+    ASSERT_EQ(flow_recorder_.batches().size(), batch_count + 1);
+    const browser_actuator::BrowserActuatorFlow& flow =
+        flow_recorder_.flow(batch_count);
+    if (test_case.expect_upload) {
+      EXPECT_THAT(StepTypes(flow),
+                  testing::IsSupersetOf(
+                      {Step::ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_START,
+                       Step::ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_END}));
+    } else {
+      EXPECT_THAT(StepTypes(flow),
+                  AllOf(testing::Not(testing::Contains(
+                            Step::ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_START)),
+                        testing::Not(testing::Contains(
+                            Step::ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_END))));
+    }
+  }
+}
+
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       LogsPauseResumeAndUserStopDisposition) {
+  TaskId task_id = StartTask();
+
+  EXPECT_EQ(Pause(task_id, proto::PauseTaskRequest::USER_REQUESTED),
+            proto::PauseTaskResponse::STATUS_OK);
+  ASSERT_EQ(flow_recorder_.batches().size(), 1u);
+  EXPECT_THAT(StepTypes(flow_recorder_.flow(0)),
+              ElementsAre(Step::ACTUATION_TURN_FLOW_START,
+                          Step::ACTUATION_TURN_TASK_PAUSED_BY_USER));
+
+  EXPECT_EQ(ResumeWithoutObservations(task_id),
+            proto::ResumeTaskResponse::STATUS_OK);
+  EXPECT_TRUE(Stop(task_id, proto::StopTaskRequest::USER_CANCELLED));
+
+  ASSERT_EQ(flow_recorder_.batches().size(), 2u);
+  EXPECT_THAT(
+      flow_recorder_.flow(1).steps(),
+      ElementsAre(
+          HasType(Step::ACTUATION_TURN_FLOW_START),
+          HasType(Step::ACTUATION_TURN_TASK_RESUMED_BY_USER),
+          AllOf(HasType(Step::ACTUATION_TURN_TASK_STOPPED_BY_USER),
+                HasTaskDisposition(ActuationTurnMetadata::USER_STOP_BUTTON),
+                HasTaskStepIndex(2))));
+}
+
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       LogsCreateTaskFailedWhenTargetSurfaceNotFound) {
+  proto::StartTaskRequest request;
+  request.add_target_surfaces()->set_tab_id(99999);
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> future;
+  adapter_.StartTask(request, future.GetCallback());
+
+  EXPECT_EQ(std::get<1>(future.Get()).status(),
+            proto::StartTaskResponse::STATUS_TARGET_TAB_NOT_FOUND);
+  ASSERT_EQ(flow_recorder_.batches().size(), 1u);
+  EXPECT_EQ(flow_recorder_.batches()[0].task_id, std::nullopt);
+  EXPECT_THAT(
+      flow_recorder_.flow(0).steps(),
+      ElementsAre(
+          AllOf(HasType(Step::ACTUATION_TURN_FLOW_START), HasTurnIndex(0)),
+          AllOf(HasType(Step::ACTUATION_TURN_FAILED),
+                HasFailureReason(ActuationTurnMetadata::CREATE_TASK_FAILED),
+                HasFailureCode("ACT_12"))));
+}
+
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       LogsActuationFailedOnUnsupportedDelegateRequest) {
+  TaskId task_id = StartTask();
+  base::test::TestFuture<webui::mojom::UserConfirmationDialogResponsePtr>
+      confirm_future;
+  GetTaskDelegate(adapter_)->RequestToShowUserConfirmationDialog(
+      task_id, url::Origin::Create(GURL("https://example.com")),
+      /*for_blocklisted_origin=*/false, confirm_future.GetCallback());
+  ASSERT_TRUE(confirm_future.Wait());
+
+  ASSERT_EQ(flow_recorder_.batches().size(), 1u);
+  EXPECT_THAT(
+      flow_recorder_.flow(0).steps(),
+      ElementsAre(
+          testing::_,
+          AllOf(HasType(Step::ACTUATION_TURN_FAILED),
+                HasFailureReason(ActuationTurnMetadata::PERFORM_ACTIONS_FAILED),
+                HasFailureCode("ACT_18"))));
+}
+
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       MultiplexedTasksPreserveInitialTurnIndex) {
+  TaskId task1 = StartTask();
+  TaskId task2 = StartTask();
+
+  ActWithWaits(task1, {10});
+  // Task 1's first Act() stays on its creation flow (step 1, turn 0), even
+  // though task 2 started turn 1 before that Act() arrived.
+  EXPECT_TRUE(flow_recorder_.batches().empty());
+
+  EXPECT_TRUE(Stop(task1, proto::StopTaskRequest::TASK_COMPLETED));
+  ASSERT_EQ(flow_recorder_.batches().size(), 1u);
+  EXPECT_EQ(flow_recorder_.batches()[0].task_id, task1.value());
+  const browser_actuator::BrowserActuatorFlow& flow1 = flow_recorder_.flow(0);
+  ASSERT_GE(flow1.steps_size(), 2);
+  EXPECT_THAT(flow1.steps(0), AllOf(HasType(Step::ACTUATION_TURN_FLOW_START),
+                                    HasTurnIndex(0), HasTaskStepIndex(1)));
+  EXPECT_THAT(flow1.steps(1), AllOf(HasType(Step::ACTUATION_TURN_FLOW_START),
+                                    HasTurnIndex(0), HasTaskStepIndex(1)));
+
+  EXPECT_TRUE(Stop(task2, proto::StopTaskRequest::TASK_COMPLETED));
+  ASSERT_EQ(flow_recorder_.batches().size(), 2u);
+  EXPECT_EQ(flow_recorder_.batches()[1].task_id, task2.value());
+  EXPECT_THAT(flow_recorder_.flow(1).steps(0), HasTurnIndex(1));
+}
+
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       ActWhilePausedEmitsNoOrphanOrBogusFlow) {
+  TaskId task_id = StartTask();
+  ASSERT_EQ(Pause(task_id, proto::PauseTaskRequest::USER_REQUESTED),
+            proto::PauseTaskResponse::STATUS_OK);
+  ASSERT_EQ(flow_recorder_.batches().size(), 1u);
+
+  // ActorTask rejects Act() while paused, so no orphan flow is emitted and no
+  // bogus turn flow is opened.
+  EXPECT_EQ(ActWithWaits(task_id, {10}),
+            proto::PerformActionsResponse::STATUS_TASK_PAUSED_BY_USER);
+  EXPECT_EQ(flow_recorder_.batches().size(), 1u);
+
+  // Stopping the paused task logs TASK_STOPPED_BY_USER on step 1.
+  EXPECT_TRUE(Stop(task_id, proto::StopTaskRequest::USER_CANCELLED));
+  ASSERT_EQ(flow_recorder_.batches().size(), 2u);
+  EXPECT_THAT(
+      flow_recorder_.flow(1).steps(),
+      ElementsAre(AllOf(HasType(Step::ACTUATION_TURN_TASK_STOPPED_BY_USER),
+                        HasTaskStepIndex(1))));
+}
+
+// An act whose yield is invalidated keeps running without a responder.
+// `CompleteAct()` then drops its response, so no latency, failure, or upload
+// steps are logged for it.
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       DroppedActAfterYieldInvalidationLogsNoLatencyOrUploadSteps) {
+  TaskId task_id = StartTask();
+  proto::ObservationConfig no_observations;
+  no_observations.set_level(proto::ObservationConfig::OBSERVATION_LEVEL_NONE);
+  ASSERT_FALSE(StartActAndBeginYield(task_id, /*wait_time_ms=*/200,
+                                     &no_observations,
+                                     /*accept_resolve=*/false)
+                   .empty());
+
+  yield_coordinator().InvalidatePendingYield(task_id);
+  task_environment_.FastForwardBy(base::Milliseconds(200));
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  ASSERT_TRUE(task->flow_logger());
+  EXPECT_FALSE(task->flow_logger()->pending_failure().has_value());
+
+  EXPECT_TRUE(Stop(task_id, proto::StopTaskRequest::TASK_COMPLETED));
+  ASSERT_FALSE(flow_recorder_.batches().empty());
+  for (size_t i = 0; i < flow_recorder_.batches().size(); ++i) {
+    EXPECT_THAT(
+        StepTypes(flow_recorder_.flow(i)),
+        testing::Not(testing::AnyOf(
+            testing::Contains(Step::ACTUATION_TURN_ACTION_EXECUTION_START),
+            testing::Contains(Step::ACTUATION_TURN_ACTION_EXECUTION_END),
+            testing::Contains(Step::ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_START),
+            testing::Contains(
+                Step::ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_END))));
+  }
+}
+
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       PolicyAbortIgnoresStalePendingFailure) {
+  TaskId task_id = StartTask();
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  ASSERT_TRUE(task->flow_logger());
+  task->flow_logger()->SetPendingFailure(ActuationFlowLogger::FailureDetails{
+      ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_PAGE_CRASHED,
+      static_cast<int32_t>(mojom::ActionResultCode::kOk)});
+
+  EXPECT_TRUE(Stop(task_id, proto::StopTaskRequest::POLICY_ABORT));
+
+  ASSERT_EQ(flow_recorder_.batches().size(), 1u);
+  EXPECT_THAT(
+      flow_recorder_.flow(0).steps(),
+      ElementsAre(
+          testing::_,
+          AllOf(HasType(Step::ACTUATION_TURN_FAILED),
+                HasFailureReason(ActuationTurnMetadata::UNKNOWN_FAILURE_REASON),
+                HasFailureCode("UNKNOWN"), HasNoActionResultCode())));
+}
+
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       ResumeWithObservedSurfaceLogsObservationUpload) {
+  ScopedHeadlessActorSurface headless =
+      actor_service_->CreateHeadlessActorSurface();
+  proto::StartTaskRequest start_request;
+  proto::TargetSurface* target = start_request.add_target_surfaces();
+  target->set_tab_id(headless.actor_surface_handle().raw_value());
+  target->set_execution_mode(proto::TargetSurface::HEADLESS);
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> start_future;
+  adapter_.StartTask(start_request, start_future.GetCallback());
+  ASSERT_EQ(std::get<1>(start_future.Get()).status(),
+            proto::StartTaskResponse::STATUS_OK);
+  TaskId task_id = std::get<0>(start_future.Get());
+
+  ASSERT_EQ(Pause(task_id, proto::PauseTaskRequest::USER_REQUESTED),
+            proto::PauseTaskResponse::STATUS_OK);
+  ASSERT_EQ(flow_recorder_.batches().size(), 1u);
+
+  proto::ResumeTaskRequest resume_request;
+  resume_request.mutable_observation_config()->set_level(
+      proto::ObservationConfig::OBSERVATION_LEVEL_STATUS_ONLY);
+  base::test::TestFuture<proto::ResumeTaskResponse> resume_future;
+  adapter_.ResumeTask(task_id, resume_request, resume_future.GetCallback());
+  ASSERT_EQ(resume_future.Get().status(), proto::ResumeTaskResponse::STATUS_OK);
+  ASSERT_EQ(resume_future.Get().observations_size(), 1);
+
+  EXPECT_TRUE(Stop(task_id, proto::StopTaskRequest::TASK_COMPLETED));
+  ASSERT_EQ(flow_recorder_.batches().size(), 2u);
+  EXPECT_THAT(StepTypes(flow_recorder_.flow(1)),
+              testing::IsSupersetOf({
+                  Step::ACTUATION_TURN_FLOW_START,
+                  Step::ACTUATION_TURN_TASK_RESUMED_BY_USER,
+                  Step::ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_START,
+                  Step::ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_END,
+                  Step::ACTUATION_TURN_TASK_COMPLETED_RESPONSE_RECEIVED,
+              }));
+}
+
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       AdapterDestructionInsideResumeCallbackIsSafe) {
+  FlowRecorder local_recorder;
+  auto ephemeral_adapter = std::make_unique<ActorKeyedServiceAdapter>(
+      actor_service_, &enterprise_policy_checker_, kFlowSessionId,
+      local_recorder.GetSink());
+  ScopedHeadlessActorSurface headless =
+      actor_service_->CreateHeadlessActorSurface();
+  proto::StartTaskRequest start_request;
+  proto::TargetSurface* target = start_request.add_target_surfaces();
+  target->set_tab_id(headless.actor_surface_handle().raw_value());
+  target->set_execution_mode(proto::TargetSurface::HEADLESS);
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> start_future;
+  ephemeral_adapter->StartTask(start_request, start_future.GetCallback());
+  TaskId task_id = std::get<0>(start_future.Get());
+  ASSERT_TRUE(task_id);
+
+  proto::PauseTaskRequest pause_request;
+  pause_request.set_reason(proto::PauseTaskRequest::USER_REQUESTED);
+  base::test::TestFuture<proto::PauseTaskResponse> pause_future;
+  ephemeral_adapter->PauseTask(task_id, pause_request,
+                               pause_future.GetCallback());
+  ASSERT_EQ(pause_future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
+
+  proto::ResumeTaskRequest resume_request;
+  resume_request.mutable_observation_config()->set_level(
+      proto::ObservationConfig::OBSERVATION_LEVEL_STATUS_ONLY);
+  base::RunLoop run_loop;
+  proto::ResumeTaskResponse::Status resume_status =
+      proto::ResumeTaskResponse::STATUS_FAILED;
+  ephemeral_adapter->ResumeTask(
+      task_id, resume_request,
+      base::BindLambdaForTesting([&](proto::ResumeTaskResponse response) {
+        resume_status = response.status();
+        ephemeral_adapter.reset();
+        run_loop.Quit();
+      }));
+  run_loop.Run();
+  EXPECT_EQ(resume_status, proto::ResumeTaskResponse::STATUS_OK);
+  EXPECT_EQ(ephemeral_adapter, nullptr);
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kTaskComplete);
+  ASSERT_EQ(local_recorder.batches().size(), 2u);
+  EXPECT_THAT(
+      StepTypes(local_recorder.flow(1)),
+      AllOf(testing::Contains(Step::ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_START),
+            testing::Not(testing::Contains(
+                Step::ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_END))));
+}
+
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       AdapterDestructionInsideActCallbackIsSafe) {
+  FlowRecorder local_recorder;
+  auto ephemeral_adapter = std::make_unique<ActorKeyedServiceAdapter>(
+      actor_service_, &enterprise_policy_checker_, kFlowSessionId,
+      local_recorder.GetSink());
+  // The response must carry observations for the upload start to be logged.
+  ScopedHeadlessActorSurface headless =
+      actor_service_->CreateHeadlessActorSurface();
+  proto::StartTaskRequest start_request;
+  proto::TargetSurface* target = start_request.add_target_surfaces();
+  target->set_tab_id(headless.actor_surface_handle().raw_value());
+  target->set_execution_mode(proto::TargetSurface::HEADLESS);
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> start_future;
+  ephemeral_adapter->StartTask(start_request, start_future.GetCallback());
+  TaskId task_id = std::get<0>(start_future.Get());
+  ASSERT_TRUE(task_id);
+
+  proto::PerformActionsRequest request;
+  request.add_actions()->mutable_wait()->set_wait_time_ms(0);
+  request.mutable_observation_config()->set_level(
+      proto::ObservationConfig::OBSERVATION_LEVEL_STATUS_ONLY);
+  base::RunLoop run_loop;
+  proto::PerformActionsResponse::Status act_status =
+      proto::PerformActionsResponse::STATUS_ACTION_FAILED;
+  ephemeral_adapter->Act(
+      task_id, request,
+      base::BindLambdaForTesting([&](proto::PerformActionsResponse response) {
+        act_status = response.status();
+        ephemeral_adapter.reset();
+        run_loop.Quit();
+      }));
+  run_loop.Run();
+  EXPECT_EQ(act_status, proto::PerformActionsResponse::STATUS_OK);
+  EXPECT_EQ(ephemeral_adapter, nullptr);
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kTaskComplete);
+  ASSERT_EQ(local_recorder.batches().size(), 1u);
+  EXPECT_THAT(
+      StepTypes(local_recorder.flow(0)),
+      AllOf(testing::Contains(Step::ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_START),
+            testing::Not(testing::Contains(
+                Step::ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_END))));
+}
+
+class FakeResumeAIPageContentAgent : public blink::mojom::AIPageContentAgent {
+ public:
+  explicit FakeResumeAIPageContentAgent(
+      content::RenderFrameHost* render_frame_host)
+      : frame_token_(render_frame_host->GetGlobalFrameToken()) {
+    service_manager::InterfaceProvider::TestApi(
+        render_frame_host->GetRemoteInterfaces())
+        .SetBinderForName(
+            blink::mojom::AIPageContentAgent::Name_,
+            base::BindRepeating(&FakeResumeAIPageContentAgent::Bind,
+                                base::Unretained(this)));
+  }
+
+  ~FakeResumeAIPageContentAgent() override {
+    receivers_.Clear();
+    if (content::RenderFrameHost* rfh =
+            content::RenderFrameHost::FromFrameToken(frame_token_)) {
+      service_manager::InterfaceProvider::TestApi test_api(
+          rfh->GetRemoteInterfaces());
+      if (test_api.HasBinderForName(blink::mojom::AIPageContentAgent::Name_)) {
+        test_api.ClearBinderForName(blink::mojom::AIPageContentAgent::Name_);
+      }
+    }
+  }
+
+  void GetAIPageContent(blink::mojom::AIPageContentOptionsPtr options,
+                        GetAIPageContentCallback callback) override {
+    saved_callbacks_.push_back(std::move(callback));
+    if (on_request_) {
+      std::move(on_request_).Run();
+    }
+  }
+
+  void GetImageBytes(int32_t dom_node_id,
+                     GetImageBytesCallback callback) override {
+    std::move(callback).Run(nullptr);
+  }
+
+  void WaitForRequest() {
+    if (!saved_callbacks_.empty()) {
+      return;
+    }
+    base::RunLoop run_loop;
+    on_request_ = run_loop.QuitClosure();
+    run_loop.Run();
+  }
+
+  void RespondWithValidContent() {
+    for (GetAIPageContentCallback& callback :
+         std::exchange(saved_callbacks_, {})) {
+      auto page_content = blink::mojom::AIPageContent::New();
+      page_content->root_node = blink::mojom::AIPageContentNode::New();
+      page_content->root_node->content_attributes =
+          blink::mojom::AIPageContentAttributes::New();
+      page_content->root_node->content_attributes->attribute_type =
+          blink::mojom::AIPageContentAttributeType::kRoot;
+      page_content->frame_data = blink::mojom::AIPageContentFrameData::New();
+      page_content->frame_data->frame_interaction_info =
+          blink::mojom::AIPageContentFrameInteractionInfo::New();
+      page_content->frame_data->default_line_height_px = 16;
+      std::move(callback).Run(std::move(page_content));
+    }
+  }
+
+ private:
+  void Bind(mojo::ScopedMessagePipeHandle handle) {
+    receivers_.Add(this,
+                   mojo::PendingReceiver<blink::mojom::AIPageContentAgent>(
+                       std::move(handle)));
+  }
+
+  content::GlobalRenderFrameHostToken frame_token_;
+  std::vector<GetAIPageContentCallback> saved_callbacks_;
+  base::OnceClosure on_request_;
+  mojo::ReceiverSet<blink::mojom::AIPageContentAgent> receivers_;
+};
+
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       AdapterDestructionCancelsInFlightResumeObservationSafely) {
+  FlowRecorder local_recorder;
+  auto ephemeral_adapter = std::make_unique<ActorKeyedServiceAdapter>(
+      actor_service_, &enterprise_policy_checker_, kFlowSessionId,
+      local_recorder.GetSink());
+  ScopedHeadlessActorSurface headless =
+      actor_service_->CreateHeadlessActorSurface();
+  ActorSurface* surface = headless.actor_surface_handle().Get();
+  ASSERT_TRUE(surface);
+  content::WebContents* wc = surface->GetWebContents();
+  ASSERT_TRUE(wc);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      wc, GURL("https://example.com/"));
+  FakeResumeAIPageContentAgent page_content_agent(wc->GetPrimaryMainFrame());
+
+  proto::StartTaskRequest start_request;
+  proto::TargetSurface* target = start_request.add_target_surfaces();
+  target->set_tab_id(headless.actor_surface_handle().raw_value());
+  target->set_execution_mode(proto::TargetSurface::HEADLESS);
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> start_future;
+  ephemeral_adapter->StartTask(start_request, start_future.GetCallback());
+  TaskId task_id = std::get<0>(start_future.Get());
+  ASSERT_TRUE(task_id);
+
+  proto::PauseTaskRequest pause_request;
+  pause_request.set_reason(proto::PauseTaskRequest::USER_REQUESTED);
+  base::test::TestFuture<proto::PauseTaskResponse> pause_future;
+  ephemeral_adapter->PauseTask(task_id, pause_request,
+                               pause_future.GetCallback());
+  ASSERT_EQ(pause_future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
+
+  proto::ResumeTaskRequest resume_request;
+  resume_request.mutable_observation_config()->set_level(
+      proto::ObservationConfig::OBSERVATION_LEVEL_FULL);
+  bool resume_callback_invoked = false;
+  ephemeral_adapter->ResumeTask(
+      task_id, resume_request,
+      base::BindLambdaForTesting(
+          [&](proto::ResumeTaskResponse) { resume_callback_invoked = true; }));
+
+  page_content_agent.WaitForRequest();
+  ephemeral_adapter.reset();
+  page_content_agent.RespondWithValidContent();
+  task_environment_.FastForwardBy(base::Seconds(5));
+
+  EXPECT_FALSE(resume_callback_invoked);
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kTaskComplete);
+  ASSERT_EQ(local_recorder.batches().size(), 2u);
+  EXPECT_THAT(StepTypes(local_recorder.flow(1)),
+              AllOf(testing::Not(testing::Contains(
+                        Step::ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_START)),
+                    testing::Not(testing::Contains(
+                        Step::ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_END))));
+}
+
+TEST_F(
+    ActorKeyedServiceAdapterFlowLoggingTest,
+    ResumeWithMissingTabObservationStagesPendingFailureForChromeFailureStop) {
+  TaskId task_id = StartTask();
+  ASSERT_EQ(Pause(task_id, proto::PauseTaskRequest::USER_REQUESTED),
+            proto::PauseTaskResponse::STATUS_OK);
+
+  proto::ResumeTaskRequest resume_request;
+  resume_request.mutable_observation_config()->set_level(
+      proto::ObservationConfig::OBSERVATION_LEVEL_FULL);
+  base::test::TestFuture<proto::ResumeTaskResponse> resume_future;
+  adapter_.ResumeTask(task_id, resume_request, resume_future.GetCallback());
+  ASSERT_EQ(resume_future.Get().status(), proto::ResumeTaskResponse::STATUS_OK);
+  EXPECT_TRUE(resume_future.Get().observations().empty());
+
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kChromeFailure);
+  ASSERT_EQ(flow_recorder_.batches().size(), 2u);
+  EXPECT_THAT(
+      flow_recorder_.flow(1).steps(),
+      ElementsAre(HasType(Step::ACTUATION_TURN_FLOW_START),
+                  HasType(Step::ACTUATION_TURN_TASK_RESUMED_BY_USER),
+                  AllOf(HasType(Step::ACTUATION_TURN_FAILED),
+                        HasFailureReason(
+                            ActuationTurnMetadata::
+                                PERFORM_ACTIONS_RESULT_MISSING_TAB_OBSERVATION),
+                        HasFailureCode("ACT_5"),
+                        HasActionResultCode(mojom::ActionResultCode::kOk))));
+}
+
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       ResumeWithFullObservationAndApcStagesNoFailureForMissingScreenshot) {
+  ScopedHeadlessActorSurface headless =
+      actor_service_->CreateHeadlessActorSurface();
+  ActorSurface* surface = headless.actor_surface_handle().Get();
+  ASSERT_TRUE(surface);
+  content::WebContents* wc = surface->GetWebContents();
+  ASSERT_TRUE(wc);
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      wc, GURL("https://example.com/"));
+  FakeResumeAIPageContentAgent page_content_agent(wc->GetPrimaryMainFrame());
+
+  proto::StartTaskRequest start_request;
+  proto::TargetSurface* target = start_request.add_target_surfaces();
+  target->set_tab_id(headless.actor_surface_handle().raw_value());
+  target->set_execution_mode(proto::TargetSurface::HEADLESS);
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> start_future;
+  adapter_.StartTask(start_request, start_future.GetCallback());
+  ASSERT_EQ(std::get<1>(start_future.Get()).status(),
+            proto::StartTaskResponse::STATUS_OK);
+  TaskId task_id = std::get<0>(start_future.Get());
+
+  ASSERT_EQ(Pause(task_id, proto::PauseTaskRequest::USER_REQUESTED),
+            proto::PauseTaskResponse::STATUS_OK);
+
+  proto::ResumeTaskRequest resume_request;
+  resume_request.mutable_observation_config()->set_level(
+      proto::ObservationConfig::OBSERVATION_LEVEL_FULL);
+  base::test::TestFuture<proto::ResumeTaskResponse> resume_future;
+  adapter_.ResumeTask(task_id, resume_request, resume_future.GetCallback());
+
+  page_content_agent.WaitForRequest();
+  task_environment_.AdvanceClock(base::Milliseconds(25));
+  page_content_agent.RespondWithValidContent();
+
+  // Screenshot capture is unavailable on TestWebContents, so
+  // TabObservationController schedules one retry after 5 seconds before
+  // reporting TAB_OBSERVATION_FETCH_ERROR.
+  task_environment_.FastForwardBy(base::Seconds(5));
+  page_content_agent.WaitForRequest();
+  task_environment_.AdvanceClock(base::Milliseconds(25));
+  page_content_agent.RespondWithValidContent();
+
+  ASSERT_EQ(resume_future.Get().status(), proto::ResumeTaskResponse::STATUS_OK);
+  ASSERT_EQ(resume_future.Get().observations_size(), 1);
+
+  // Under full observation, the screenshot is optional when APC is present,
+  // so the response is usable and no failure is staged.
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  ASSERT_TRUE(task->flow_logger());
+  EXPECT_FALSE(task->flow_logger()->pending_failure().has_value());
+
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kChromeFailure);
+  ASSERT_EQ(flow_recorder_.batches().size(), 2u);
+  EXPECT_THAT(
+      flow_recorder_.flow(1).steps(),
+      ElementsAre(
+          HasType(Step::ACTUATION_TURN_FLOW_START),
+          HasType(Step::ACTUATION_TURN_TASK_RESUMED_BY_USER),
+          AllOf(HasType(Step::ACTUATION_TURN_APC_CAPTURE_START),
+                HasTabIds(
+                    ElementsAre(headless.actor_surface_handle().raw_value()))),
+          AllOf(HasType(Step::ACTUATION_TURN_APC_CAPTURE_END),
+                HasTabIds(
+                    ElementsAre(headless.actor_surface_handle().raw_value()))),
+          HasType(Step::ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_START),
+          HasType(Step::ACTUATION_TURN_APC_SCREENSHOT_UPLOAD_END),
+          AllOf(HasType(Step::ACTUATION_TURN_FAILED),
+                HasFailureReason(ActuationTurnMetadata::UNKNOWN_FAILURE_REASON),
+                HasNoActionResultCode())));
+}
+
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       FailingActStagesPendingFailureForChromeFailureStop) {
+  TaskId task_id = StartTask();
+
+  // An invalid action argument fails Act() without producing tab observations,
+  // staging `PERFORM_ACTIONS_FAILED` along with the action result code.
+  proto::PerformActionsRequest request;
+  request.add_actions()->mutable_click()->set_tab_id(99999);
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  adapter_.Act(task_id, request, act_future.GetCallback());
+  ASSERT_EQ(act_future.Get().status(),
+            proto::PerformActionsResponse::STATUS_ACTION_FAILED);
+  ASSERT_EQ(act_future.Get().action_status_code(),
+            static_cast<int32_t>(mojom::ActionResultCode::kClickMissingTarget));
+
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kChromeFailure);
+  ASSERT_EQ(flow_recorder_.batches().size(), 1u);
+  EXPECT_THAT(
+      flow_recorder_.flow(0).steps().Get(flow_recorder_.flow(0).steps_size() -
+                                         1),
+      AllOf(HasType(Step::ACTUATION_TURN_FAILED),
+            HasFailureReason(ActuationTurnMetadata::PERFORM_ACTIONS_FAILED),
+            HasFailureCode("ACT_18"),
+            HasActionResultCode(mojom::ActionResultCode::kClickMissingTarget)));
+}
+
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       PolicyAbortInterruptingActiveActDoesNotStagePendingFailure) {
+  TaskId task_id = StartTask();
+  proto::PerformActionsRequest request;
+  request.add_actions()->mutable_wait()->set_wait_time_ms(5000);
+  request.mutable_observation_config()->set_level(
+      proto::ObservationConfig::OBSERVATION_LEVEL_NONE);
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  adapter_.Act(task_id, request, act_future.GetCallback());
+
+  EXPECT_TRUE(Stop(task_id, proto::StopTaskRequest::POLICY_ABORT));
+  ASSERT_TRUE(act_future.Wait());
+  EXPECT_EQ(act_future.Get().action_status_code(),
+            static_cast<int32_t>(mojom::ActionResultCode::kTaskWentAway));
+
+  ASSERT_EQ(flow_recorder_.batches().size(), 1u);
+  EXPECT_THAT(
+      flow_recorder_.flow(0).steps(),
+      ElementsAre(
+          AllOf(HasType(Step::ACTUATION_TURN_FLOW_START), HasTaskStepIndex(1)),
+          AllOf(HasType(Step::ACTUATION_TURN_FLOW_START), HasTaskStepIndex(1),
+                HasActionCount(1)),
+          AllOf(HasType(Step::ACTUATION_TURN_FAILED),
+                HasFailureReason(ActuationTurnMetadata::UNKNOWN_FAILURE_REASON),
+                HasFailureCode("UNKNOWN"), HasNoActionResultCode())));
+}
+
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       PauseInterruptingActiveActDoesNotStagePendingFailure) {
+  TaskId task_id = StartTask();
+  proto::PerformActionsRequest request;
+  request.add_actions()->mutable_wait()->set_wait_time_ms(5000);
+  request.mutable_observation_config()->set_level(
+      proto::ObservationConfig::OBSERVATION_LEVEL_NONE);
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  adapter_.Act(task_id, request, act_future.GetCallback());
+
+  ASSERT_EQ(Pause(task_id, proto::PauseTaskRequest::USER_REQUESTED),
+            proto::PauseTaskResponse::STATUS_OK);
+  ASSERT_TRUE(act_future.Wait());
+  EXPECT_EQ(act_future.Get().action_status_code(),
+            static_cast<int32_t>(mojom::ActionResultCode::kTaskPaused));
+
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  ASSERT_TRUE(task->flow_logger());
+  EXPECT_FALSE(task->flow_logger()->pending_failure().has_value());
+
+  ASSERT_EQ(flow_recorder_.batches().size(), 1u);
+  EXPECT_THAT(StepTypes(flow_recorder_.flow(0)),
+              ElementsAre(Step::ACTUATION_TURN_FLOW_START,
+                          Step::ACTUATION_TURN_FLOW_START,
+                          Step::ACTUATION_TURN_TASK_PAUSED_BY_USER));
+
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kChromeFailure);
+  ASSERT_EQ(flow_recorder_.batches().size(), 2u);
+  EXPECT_THAT(
+      flow_recorder_.flow(1).steps(),
+      ElementsAre(
+          AllOf(HasType(Step::ACTUATION_TURN_FAILED),
+                HasFailureReason(ActuationTurnMetadata::UNKNOWN_FAILURE_REASON),
+                HasFailureCode("UNKNOWN"), HasNoActionResultCode())));
+}
+
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       ActRejectedWhileWaitingOnUserSkipsUploadAndPendingFailure) {
+  TaskId task_id = StartTask();
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  task->Interrupt();
+  ASSERT_EQ(task->GetState(), ActorTask::State::kWaitingOnUser);
+
+  EXPECT_NE(ActWithWaits(task_id, {0}),
+            proto::PerformActionsResponse::STATUS_OK);
+  ASSERT_TRUE(task->flow_logger());
+  EXPECT_FALSE(task->flow_logger()->pending_failure().has_value());
+
+  EXPECT_TRUE(Stop(task_id, proto::StopTaskRequest::TASK_COMPLETED));
+  ASSERT_EQ(flow_recorder_.batches().size(), 1u);
+  EXPECT_THAT(
+      StepTypes(flow_recorder_.flow(0)),
+      ElementsAre(Step::ACTUATION_TURN_FLOW_START,
+                  Step::ACTUATION_TURN_TASK_COMPLETED_RESPONSE_RECEIVED));
+}
+
+// Disables flow logging in the fixture constructor, so that the feature state
+// is set before `BrowserTaskEnvironment` starts worker threads.
+class ActorKeyedServiceAdapterFlowLoggingDisabledTest
+    : public ActorKeyedServiceAdapterTest {
+ public:
+  ActorKeyedServiceAdapterFlowLoggingDisabledTest()
+      : ActorKeyedServiceAdapterTest(
+            base::test::TaskEnvironment::TimeSource::DEFAULT,
+            MakeDisabledFeatureList()) {}
+
+ private:
+  static base::test::ScopedFeatureList MakeDisabledFeatureList() {
+    base::test::ScopedFeatureList features;
+    features.InitAndDisableFeature(
+        browser_actuator::kBrowserActuatorFlowLogging);
+    return features;
+  }
+};
+
+TEST_F(ActorKeyedServiceAdapterFlowLoggingDisabledTest,
+       EmitsNoFlowsWhenFlowLoggingDisabled) {
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> start_future;
+  adapter_.StartTask(proto::StartTaskRequest(), start_future.GetCallback());
+  TaskId task_id = std::get<0>(start_future.Get());
+  ASSERT_TRUE(task_id);
+
+  base::test::TestFuture<bool> stop_future;
+  adapter_.StopTask(task_id, proto::StopTaskRequest(),
+                    stop_future.GetCallback());
+  EXPECT_TRUE(stop_future.Get());
+  EXPECT_TRUE(flow_recorder_.batches().empty());
 }
 
 }  // namespace

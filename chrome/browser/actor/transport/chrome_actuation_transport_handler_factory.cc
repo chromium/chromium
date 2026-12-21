@@ -10,13 +10,18 @@
 
 #include "base/check.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "chrome/browser/actor/actor_enterprise_policy_checker.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
+#include "chrome/browser/actor/actuation_flow_logger.h"
 #include "chrome/browser/actor/transport/actor_keyed_service_adapter.h"
 #include "chrome/browser/actor/transport/tab_context_item_uploader.h"
+#include "chrome/browser/browser_actuator/browser_actuator_log_service_factory.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sync/tab_context_sync_service_factory.h"
 #include "components/actor/core/actor_features.h"
 #include "components/actor/transport/actuation_transport_handler.h"
+#include "components/browser_actuator/public/browser_actuator_log_service.h"
 #include "components/stream_transport/public/buildflags.h"
 #include "components/stream_transport/public/common.h"
 #include "components/stream_transport/public/transport_session.h"
@@ -103,6 +108,8 @@ ChromeActuationTransportHandlerFactory::GetSupportedPayloadTypes() const {
 std::unique_ptr<stream_transport::TransportHandler>
 ChromeActuationTransportHandlerFactory::OnNewSession(
     stream_transport::TransportSession* session) {
+  CHECK(session);
+  Profile* profile = actor_keyed_service_->GetProfile();
   std::unique_ptr<TabContextItemUploader> tab_context_item_uploader;
   if (base::FeatureList::IsEnabled(kActorTransportCredentialSelectionYield) &&
       TabContextItemUploader::IsFeatureEnabled()) {
@@ -110,11 +117,28 @@ ChromeActuationTransportHandlerFactory::OnNewSession(
         TabContextSyncServiceFactory::GetForProfile(
             actor_keyed_service_->GetProfile()));
   }
+  // Looks up the log service only when a session arrives, so that the log
+  // service is not created for profiles that never open a session.
+  ActuationFlowLogger::FlowSink flow_log_sink;
+  if (profile) {
+    if (browser_actuator::BrowserActuatorLogService* log_service =
+            browser_actuator::BrowserActuatorLogServiceFactory::GetForProfile(
+                profile)) {
+      // `base::Unretained` is safe: `ActorKeyedServiceFactory` depends on
+      // `BrowserActuatorLogServiceFactory`, and `ActorKeyedService::Shutdown()`
+      // unregisters this factory, which destroys every handler it created,
+      // before the log service shuts down.
+      flow_log_sink = base::BindRepeating(
+          &browser_actuator::BrowserActuatorLogService::RecordFlows,
+          base::Unretained(log_service));
+    }
+  }
   return std::make_unique<ActuationTransportHandler>(
-      session, std::make_unique<ActorKeyedServiceAdapter>(
-                   actor_keyed_service_, enterprise_policy_checker_.get(),
-                   std::string(session->GetSessionId()),
-                   std::move(tab_context_item_uploader)));
+      session,
+      std::make_unique<ActorKeyedServiceAdapter>(
+          actor_keyed_service_, enterprise_policy_checker_.get(),
+          std::string(session->GetSessionId()), std::move(flow_log_sink),
+          std::move(tab_context_item_uploader)));
 }
 
 #if BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)

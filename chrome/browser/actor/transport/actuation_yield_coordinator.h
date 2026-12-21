@@ -13,6 +13,7 @@
 
 #include "base/functional/callback_forward.h"
 #include "base/functional/callback_helpers.h"
+#include "base/functional/function_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
@@ -30,9 +31,8 @@ class ActuationYieldCoordinator {
  public:
   using ActCallback = ActuationDelegate::ActCallback;
   using ResolveYieldCallback = ActuationDelegate::ResolveYieldCallback;
-  using BuildResponseCallback =
-      base::OnceCallback<proto::PerformActionsResponse(
-          const proto::ObservationConfig*)>;
+  using BuildResponseCallback = base::FunctionRef<proto::PerformActionsResponse(
+      const proto::ObservationConfig*)>;
 
   // Handles resolution or cancellation of a single paused user yield.
   //
@@ -167,6 +167,12 @@ class ActuationYieldCoordinator {
   // the active `ObservationConfig` (`nullptr` for default full observations)
   // and delivers the result. Otherwise (paused or draining), erases the entry
   // without invoking `build_response`.
+  //
+  // `build_response` is a `base::FunctionRef`, so it and the responder run
+  // synchronously, before `CompleteAct()` returns. Callers can capture stack
+  // state in `build_response`. The responder can destroy the caller, so
+  // callers must not touch their members after this call unless they hold a
+  // `base::WeakPtr`.
   void CompleteAct(StartedAct started_act,
                    BuildResponseCallback build_response);
 

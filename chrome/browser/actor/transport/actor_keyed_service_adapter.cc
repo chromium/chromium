@@ -16,6 +16,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
+#include "base/time/time.h"
 #include "base/types/expected.h"
 #include "base/types/optional_util.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
@@ -283,10 +284,12 @@ ActorKeyedServiceAdapter::ActorKeyedServiceAdapter(
     ActorKeyedService* actor_service,
     const EnterprisePolicyChecker* enterprise_policy_checker,
     std::string transport_session_id,
+    ActuationFlowLogger::FlowSink flow_log_sink,
     std::unique_ptr<TabContextItemUploader> tab_context_item_uploader)
     : actor_service_(&CHECK_DEREF(actor_service)),
       enterprise_policy_checker_(enterprise_policy_checker),
       transport_session_id_(std::move(transport_session_id)),
+      flow_log_sink_(std::move(flow_log_sink)),
       flow_delegate_(*actor_service_),
       task_delegate_(actor_service_,
                      &yield_coordinator_,
@@ -309,6 +312,9 @@ void ActorKeyedServiceAdapter::StartTask(const proto::StartTaskRequest& request,
     options.webui_task_options->title = request.task_title();
   }
 
+  const int32_t initial_turn_index = StartNextSessionTurn();
+  const TaskSourceInfo source_info = BuildTaskSourceInfo(request);
+
   proto::StartTaskResponse response;
   // TODO(crbug.com/576384635): Support binding multiple initial target surfaces
   // and failing task creation on unbindable tabs in ActorKeyedService.
@@ -325,6 +331,15 @@ void ActorKeyedServiceAdapter::StartTask(const proto::StartTaskRequest& request,
       const proto::StartTaskResponse::Status status = ValidateExistingSurface(
           *actor_service_, ActorSurfaceHandle::FromRawValue(surface.tab_id()));
       if (status != proto::StartTaskResponse::STATUS_OK) {
+        // No task exists yet, so log the failed creation with a temporary
+        // logger.
+        if (auto flow_logger = ActuationFlowLogger::MaybeCreate(
+                source_info, transport_session_id_, /*task_id=*/std::nullopt,
+                flow_log_sink_)) {
+          flow_logger->LogCreateTask(initial_turn_index);
+          flow_logger->LogActuationFailed(
+              ActuationFlowLogger::ActuationTurnMetadata::CREATE_TASK_FAILED);
+        }
         response.set_status(status);
         std::move(callback).Run(TaskId(), std::move(response));
         return;
@@ -338,12 +353,14 @@ void ActorKeyedServiceAdapter::StartTask(const proto::StartTaskRequest& request,
   // Transport tasks currently have no UI to prompt the user to focus a tab.
   options.can_interrupt_for_focus = false;
   options.transport_session_id = transport_session_id_;
+  options.initial_flow_turn_index = initial_turn_index;
+  options.flow_log_sink = flow_log_sink_;
   if (request.has_agent_container_config()) {
     options.agent_container_config = request.agent_container_config();
   }
 
   TaskId task_id = actor_service_->CreateTaskWithOptions(
-      BuildTaskSourceInfo(request), enterprise_policy_checker_,
+      source_info, enterprise_policy_checker_,
       ui::ActorUiStateManager::Get(actor_service_->GetProfile()),
       std::move(options));
 
@@ -356,6 +373,11 @@ void ActorKeyedServiceAdapter::StartTask(const proto::StartTaskRequest& request,
     const ActorSurface* bound_actor_surface =
         actor_service_->GetSurfaceRegistry().Get(bound_handle);
     if (!bound_actor_surface) {
+      if (ActuationFlowLogger* flow_logger = task->flow_logger()) {
+        flow_logger->SetPendingFailure(ActuationFlowLogger::FailureDetails{
+            .reason = ActuationFlowLogger::ActuationTurnMetadata::
+                CREATE_TASK_FAILED});
+      }
       actor_service_->StopTask(task_id,
                                ActorTask::StoppedReason::kChromeFailure);
       response.set_status(
@@ -468,12 +490,8 @@ void ActorKeyedServiceAdapter::ResumeTask(
   actor_keyed_service_proto_wrapper_.CollectObservations(
       task_id, skip_async_observation_collection,
       base::BindOnce(
-          [](std::optional<proto::ObservationConfig> observation_config,
-             ResumeTaskCallback callback,
-             optimization_guide::proto::ActionsResult result) {
-            std::move(callback).Run(BuildResumeTaskResponse(
-                std::move(result), base::OptionalToPtr(observation_config)));
-          },
+          &ActorKeyedServiceAdapter::OnObservationsCollectedForResume,
+          weak_ptr_factory_.GetWeakPtr(), task_id, base::TimeTicks::Now(),
           std::move(observation_config), std::move(callback)));
 }
 
@@ -516,24 +534,18 @@ void ActorKeyedServiceAdapter::Act(TaskId task_id,
       },
       weak_ptr_factory_.GetWeakPtr(), task_id, generation);
 
+  const bool turn_started = LogTurnStart(task_id, request.actions_size());
+
   actor_keyed_service_proto_wrapper_.PerformActions(
       BuildActionsProto(task_id, request),
       /*on_actions_accepted=*/base::OnceClosure(),
       std::move(post_action_observation_mode_callback),
       base::BindOnce(
-          [](base::WeakPtr<ActorKeyedServiceAdapter> self,
-             ActuationYieldCoordinator::StartedAct started_act,
-             optimization_guide::proto::ActionsResult result) {
-            if (!self) {
-              return;
-            }
-            self->yield_coordinator_.CompleteAct(
-                std::move(started_act),
-                base::BindOnce(
-                    &ActorKeyedServiceAdapter::BuildPerformActionsResponse,
-                    std::move(result)));
-          },
-          weak_ptr_factory_.GetWeakPtr(), std::move(*started)));
+          &ActorKeyedServiceAdapter::OnActionsPerformed,
+          weak_ptr_factory_.GetWeakPtr(), task_id, base::TimeTicks::Now(),
+          turn_started,
+          turn_started ? request.actions() : ActuationFlowLogger::Actions(),
+          std::move(*started)));
 }
 
 void ActorKeyedServiceAdapter::ResolveYield(
@@ -595,6 +607,148 @@ proto::ResumeTaskResponse ActorKeyedServiceAdapter::BuildResumeTaskResponse(
   return response;
 }
 
+ActuationFlowLogger* ActorKeyedServiceAdapter::GetFlowLogger(
+    TaskId task_id) const {
+  ActorTask* task = actor_service_->GetTask(task_id);
+  return task ? task->flow_logger() : nullptr;
+}
+
+int32_t ActorKeyedServiceAdapter::StartNextSessionTurn() {
+  if (has_started_any_turn_) {
+    ++session_turn_index_;
+  }
+  has_started_any_turn_ = true;
+  return session_turn_index_;
+}
+
+bool ActorKeyedServiceAdapter::LogTurnStart(TaskId task_id,
+                                            int32_t action_count) {
+  ActorTask* task = actor_service_->GetTask(task_id);
+  // ActorTask rejects actions while it is completed, under user control, or
+  // waiting on the user, so such requests start no turn.
+  if (!task || !task->flow_logger() || task->IsCompleted() ||
+      task->IsUnderUserControl() ||
+      task->GetState() == ActorTask::State::kWaitingOnUser) {
+    return false;
+  }
+  ActuationFlowLogger* flow_logger = task->flow_logger();
+  const bool has_previous_turn =
+      flow_logger->has_started_turn_beyond_creation();
+  // A task's first actions continue the turn that created it.
+  const int32_t turn_index =
+      has_previous_turn
+          ? StartNextSessionTurn()
+          : flow_logger->current_turn_index().value_or(session_turn_index_);
+  flow_logger->LogModelResponseWithBrowserActionsReceived(
+      has_previous_turn, turn_index, action_count);
+  return true;
+}
+
+void ActorKeyedServiceAdapter::OnObservationsCollectedForResume(
+    TaskId task_id,
+    base::TimeTicks start_time,
+    std::optional<proto::ObservationConfig> observation_config,
+    ResumeTaskCallback callback,
+    optimization_guide::proto::ActionsResult result) {
+  const proto::ObservationConfig* config =
+      base::OptionalToPtr(observation_config);
+  bool upload_started = false;
+  ActorTask* task = actor_service_->GetTask(task_id);
+  if (task && !task->IsCompleted() && !task->IsUnderUserControl()) {
+    if (ActuationFlowLogger* flow_logger = task->flow_logger()) {
+      // A resume performs no actions, so `result` holds only capture steps.
+      flow_logger->LogLatencyInfo(result, start_time,
+                                  ActuationFlowLogger::Actions());
+      flow_logger->SetPendingFailure(
+          ActuationFlowLogger::ClassifyActionsResultFailure(result, config));
+      const proto::ObservationConfig::ObservationLevel level =
+          config ? config->level()
+                 : proto::ObservationConfig::OBSERVATION_LEVEL_FULL;
+      upload_started = result.action_result() ==
+                           static_cast<int32_t>(mojom::ActionResultCode::kOk) &&
+                       ShouldIncludeObservations(level) &&
+                       !result.tabs().empty();
+      if (upload_started) {
+        flow_logger->LogApcScreenshotUploadStart();
+      }
+    }
+  }
+
+  base::WeakPtr<ActorKeyedServiceAdapter> weak_self =
+      weak_ptr_factory_.GetWeakPtr();
+  std::move(callback).Run(BuildResumeTaskResponse(std::move(result), config));
+
+  if (upload_started && weak_self) {
+    ActorTask* post_task = weak_self->actor_service_->GetTask(task_id);
+    if (post_task && !post_task->IsCompleted() &&
+        !post_task->IsUnderUserControl()) {
+      if (ActuationFlowLogger* flow_logger = post_task->flow_logger()) {
+        flow_logger->LogApcScreenshotUploadEnd();
+      }
+    }
+  }
+}
+
+void ActorKeyedServiceAdapter::OnActionsPerformed(
+    TaskId task_id,
+    base::TimeTicks start_time,
+    bool turn_started,
+    ActuationFlowLogger::Actions actions,
+    ActuationYieldCoordinator::StartedAct started_act,
+    optimization_guide::proto::ActionsResult result) {
+  // A pause, a deleted task, or a rejected turn has no active turn flow, so
+  // the response is neither staged as a turn failure nor logged as an upload.
+  const auto code =
+      static_cast<mojom::ActionResultCode>(result.action_result());
+  ActorTask* task = actor_service_->GetTask(task_id);
+  const bool log_upload = turn_started && task && !task->IsCompleted() &&
+                          !task->IsUnderUserControl() &&
+                          code != mojom::ActionResultCode::kTaskPaused &&
+                          code != mojom::ActionResultCode::kTaskWentAway;
+
+  // `CompleteAct()` runs the response builder and turn callback synchronously,
+  // and the callback may destroy `this`. The builder only runs when a response
+  // is sent, so latency, failure staging, and upload steps are logged only for
+  // a sent response.
+  bool upload_started = false;
+  base::WeakPtr<ActorKeyedServiceAdapter> weak_self =
+      weak_ptr_factory_.GetWeakPtr();
+  yield_coordinator_.CompleteAct(
+      std::move(started_act),
+      [&](const proto::ObservationConfig* observation_config) {
+        if (log_upload) {
+          if (ActuationFlowLogger* flow_logger = GetFlowLogger(task_id)) {
+            flow_logger->LogLatencyInfo(result, start_time, actions);
+            flow_logger->SetPendingFailure(
+                ActuationFlowLogger::ClassifyActionsResultFailure(
+                    result, observation_config));
+            // Unlike a resume, a failed action still returns observations, so
+            // the upload steps depend only on whether the response carries
+            // observations (see `PopulateBrowserObservations()`).
+            const proto::ObservationConfig::ObservationLevel level =
+                observation_config
+                    ? observation_config->level()
+                    : proto::ObservationConfig::OBSERVATION_LEVEL_FULL;
+            if (ShouldIncludeObservations(level) && !result.tabs().empty()) {
+              flow_logger->LogApcScreenshotUploadStart();
+              upload_started = true;
+            }
+          }
+        }
+        return BuildPerformActionsResponse(std::move(result),
+                                           observation_config);
+      });
+
+  if (upload_started && weak_self) {
+    ActorTask* post_task = weak_self->actor_service_->GetTask(task_id);
+    if (post_task && !post_task->IsCompleted() &&
+        !post_task->IsUnderUserControl()) {
+      if (ActuationFlowLogger* flow_logger = post_task->flow_logger()) {
+        flow_logger->LogApcScreenshotUploadEnd();
+      }
+    }
+  }
+}
 void ActorKeyedServiceAdapter::OnTaskStateChanged(ActorTask& task) {
   if (task.IsCompleted() ||
       task.GetState() == ActorTask::State::kPausedByActor ||

@@ -349,8 +349,7 @@ void ActuationYieldCoordinator::CompleteAct(
   }
 
   std::move(in_flight->responder)
-      .Run(std::move(build_response)
-               .Run(base::OptionalToPtr(in_flight->observation_config)));
+      .Run(build_response(base::OptionalToPtr(in_flight->observation_config)));
 }
 
 void ActuationYieldCoordinator::OnPendingYieldExpired(
