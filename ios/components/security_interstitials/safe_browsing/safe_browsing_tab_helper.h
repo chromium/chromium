@@ -83,6 +83,11 @@ class SafeBrowsingTabHelper
       web::WebState* web_state,
       const security_interstitials::UnsafeResource& resource);
 
+  // Returns a canonicalized version of `url` as used by `SafeBrowsingService`
+  // (stripping fragments, trailing hostname dots, and consecutive slashes).
+  // Returns `url` unchanged if it is invalid.
+  static GURL GetCanonicalizedUrl(const GURL& url);
+
   // Returns the redirect chain for the committed navigation, or an empty
   // vector if there is none.
   std::vector<GURL> GetRedirectChain() const;

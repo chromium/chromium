@@ -76,29 +76,6 @@ web::WebStatePolicyDecider::PolicyDecision CreateSafeBrowsingErrorDecision(
                       userInfo:nil]);
 }
 
-// Returns a canonicalized version of `url` as used by the SafeBrowsingService.
-GURL GetCanonicalizedUrl(const GURL& url) {
-  std::string hostname;
-  std::string path;
-  std::string query;
-  safe_browsing::SBProtocolManagerUtil::CanonicalizeUrl(url, &hostname, &path,
-                                                        &query);
-
-  GURL::Replacements replacements;
-  if (hostname.length()) {
-    replacements.SetHostStr(hostname);
-  }
-  if (path.length()) {
-    replacements.SetPathStr(path);
-  }
-  if (query.length()) {
-    replacements.SetQueryStr(query);
-  }
-  replacements.ClearRef();
-
-  return url.ReplaceComponents(replacements);
-}
-
 // Records a histogram tracking how often Safe Browsing delays navigations.
 void RecordCheckCompletedOnResponseMetric(bool check_completed) {
   base::UmaHistogramBoolean(
@@ -233,6 +210,33 @@ void SafeBrowsingTabHelper::ReportSecurityInterstitialShown(
   }
 }
 
+// static
+GURL SafeBrowsingTabHelper::GetCanonicalizedUrl(const GURL& url) {
+  if (!url.is_valid()) {
+    return url;
+  }
+
+  std::string hostname;
+  std::string path;
+  std::string query;
+  safe_browsing::SBProtocolManagerUtil::CanonicalizeUrl(url, &hostname, &path,
+                                                        &query);
+
+  GURL::Replacements replacements;
+  if (hostname.length()) {
+    replacements.SetHostStr(hostname);
+  }
+  if (path.length()) {
+    replacements.SetPathStr(path);
+  }
+  if (query.length()) {
+    replacements.SetQueryStr(query);
+  }
+  replacements.ClearRef();
+
+  return url.ReplaceComponents(replacements);
+}
+
 std::vector<GURL> SafeBrowsingTabHelper::GetRedirectChain() const {
   return policy_decider_.GetRedirectChain();
 }
@@ -280,7 +284,9 @@ void SafeBrowsingTabHelper::PolicyDecider::SetCommittedRedirectChain(
   const int64_t navigation_id = navigation_context.GetNavigationId();
   const GURL& committed_url = navigation_context.GetUrl();
   const GURL canonical_committed_url =
-      committed_url.is_valid() ? GetCanonicalizedUrl(committed_url) : GURL();
+      committed_url.is_valid()
+          ? SafeBrowsingTabHelper::GetCanonicalizedUrl(committed_url)
+          : GURL();
   // An invalid `committed_url` is treated as checkable to accommodate unit
   // tests whose `NavigationContext` omits `SetUrl()`.
   const bool can_check_committed_url =
@@ -404,7 +410,7 @@ bool SafeBrowsingTabHelper::PolicyDecider::IsUrlInCurrentOrPendingNavigation(
   if (!url.is_valid()) {
     return false;
   }
-  const GURL canonical_url = GetCanonicalizedUrl(url);
+  const GURL canonical_url = SafeBrowsingTabHelper::GetCanonicalizedUrl(url);
   return AnyActiveMainFrameQueryMatches(
       [&canonical_url](const MainFrameUrlQuery& query) {
         return query.url == canonical_url;
@@ -657,7 +663,8 @@ void SafeBrowsingTabHelper::PolicyDecider::ShouldAllowRequest(
   }
 
   // Allow navigations for URLs that cannot be checked by the service.
-  GURL request_url = GetCanonicalizedUrl(net::GURLWithNSURL(request.URL));
+  GURL request_url = SafeBrowsingTabHelper::GetCanonicalizedUrl(
+      net::GURLWithNSURL(request.URL));
 
   SafeBrowsingService* safe_browsing_service =
       client_->GetSafeBrowsingService();
@@ -720,7 +727,8 @@ void SafeBrowsingTabHelper::PolicyDecider::ShouldAllowResponse(
   // Allow navigations for URLs that cannot be checked by the service.
   SafeBrowsingService* safe_browsing_service =
       client_->GetSafeBrowsingService();
-  GURL response_url = GetCanonicalizedUrl(net::GURLWithNSURL(response.URL));
+  GURL response_url = SafeBrowsingTabHelper::GetCanonicalizedUrl(
+      net::GURLWithNSURL(response.URL));
 
   if (!safe_browsing_service->CanCheckUrl(response_url)) {
     pending_main_frame_query_.reset();

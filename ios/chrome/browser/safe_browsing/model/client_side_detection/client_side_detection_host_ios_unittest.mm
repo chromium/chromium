@@ -5444,4 +5444,80 @@ TEST_F(ClientSideDetectionHostIOSTest,
       safe_browsing::ClientSideDetectionType::FORCE_REQUEST);
 }
 
+// Tests that ShowBlockingPage canonicalizes `phishing_url` (e.g., stripping
+// trailing hostname dots and fragments) before storing the UnsafeResource and
+// recording the pending allowlist decision, so SafeBrowsingTabHelper's reload
+// check matches both on reload instead of looping.
+TEST_F(ClientSideDetectionHostIOSTest,
+       ShowBlockingPageCanonicalizesTrailingDotUrl) {
+  base::test::ScopedFeatureList feature_list;
+  EnableCsdEnforcement(feature_list);
+
+  const GURL raw_url("https://phishing.example.com.//login#frag");
+  const GURL canonical_url("https://phishing.example.com/login");
+
+  MockIntelligentScanDelegate mock_delegate;
+  std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost(&mock_delegate);
+  EXPECT_CALL(mock_delegate, OnScamWarningShown()).Times(1);
+  EXPECT_CALL(mock_delegate, RefundIntelligentScanQuota()).Times(0);
+
+  host->ShowBlockingPage(
+      raw_url, safe_browsing::ClientSideDetectionType::TRIGGER_MODELS,
+      /*cached_request_type=*/std::nullopt,
+      safe_browsing::IntelligentScanVerdict::SCAM_EXPERIMENT_VERDICT_1,
+      /*is_phishing=*/true,
+      /*should_show_scam_warning=*/true);
+
+  ExpectBlockingPageShown(
+      canonical_url,
+      safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_CLIENT_SIDE_PHISHING,
+      safe_browsing::ThreatSubtype::SCAM_EXPERIMENT_VERDICT_1,
+      safe_browsing::ClientSideDetectionType::TRIGGER_MODELS);
+  const security_interstitials::UnsafeResource* resource =
+      unsafe_resource_container()->GetMainFrameUnsafeResource();
+  ASSERT_TRUE(resource);
+  EXPECT_EQ(resource->original_url, canonical_url);
+  EXPECT_EQ(resource->navigation_url, canonical_url);
+  // Pending decision must be stored under the canonical origin (without the
+  // trailing dot), matching SafeBrowsingTabHelper::PolicyDecider.
+  EXPECT_FALSE(allow_list()->IsUnsafeNavigationDecisionPending(raw_url));
+}
+
+// Tests that ShowBlockingPage canonicalizes `phishing_url` before checking
+// SafeBrowsingUrlAllowList, so bypassing a URL-based warning on a trailing-dot
+// host (stored under its canonical origin by SafeBrowsingTabHelper) suppresses
+// subsequent CSD/SLAMS warnings while still refunding SLAMS quota.
+TEST_F(ClientSideDetectionHostIOSTest,
+       ShowBlockingPageSuppressedWhenCanonicalizedOriginAlreadyBypassed) {
+  base::test::ScopedFeatureList feature_list;
+  EnableCsdEnforcement(feature_list);
+
+  const GURL canonical_bypassed_url("https://phishing.example.com/initial");
+  const GURL raw_phishing_url("https://phishing.example.com./after-bypass#top");
+  // SafeBrowsingTabHelper + SafeBrowsingBlockingPage store allowlist entries
+  // under the canonicalized URL (without trailing dots).
+  allow_list()->AllowUnsafeNavigations(
+      canonical_bypassed_url,
+      safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_PHISHING);
+
+  MockIntelligentScanDelegate mock_delegate;
+  std::unique_ptr<ClientSideDetectionHostIOS> host = CreateHost(&mock_delegate);
+  EXPECT_CALL(mock_delegate, OnScamWarningShown()).Times(0);
+  EXPECT_CALL(mock_delegate, RefundIntelligentScanQuota()).Times(1);
+
+  host->ShowBlockingPage(
+      raw_phishing_url, safe_browsing::ClientSideDetectionType::FORCE_REQUEST,
+      /*cached_request_type=*/std::nullopt,
+      safe_browsing::IntelligentScanVerdict::SCAM_EXPERIMENT_VERDICT_1,
+      /*is_phishing=*/true,
+      /*should_show_scam_warning=*/true);
+
+  ExpectBlockingPageSuppressed(
+      canonical_bypassed_url,
+      safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_PHISHING,
+      safe_browsing::ClientSideDetectionType::FORCE_REQUEST);
+  EXPECT_FALSE(
+      allow_list()->IsUnsafeNavigationDecisionPending(raw_phishing_url));
+}
+
 }  // namespace safe_browsing

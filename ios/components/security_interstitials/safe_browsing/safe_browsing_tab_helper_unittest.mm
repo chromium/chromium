@@ -4338,3 +4338,19 @@ INSTANTIATE_TEST_SUITE_P(
             SafeBrowsingDecisionTimingWithAsync::kAfterResponseAsyncDisabled,
             SafeBrowsingDecisionTimingWithAsync::kAfterResponseAsyncEnabled),
         testing::Bool()));
+
+using SafeBrowsingTabHelperGetCanonicalizedUrlTest = PlatformTest;
+
+// Tests that `SafeBrowsingTabHelper::GetCanonicalizedUrl` strips trailing
+// hostname dots, collapses consecutive slashes, clears fragments, and returns
+// invalid URLs unchanged without crashing.
+TEST_F(SafeBrowsingTabHelperGetCanonicalizedUrlTest,
+       CanonicalizesValidAndInvalid) {
+  EXPECT_EQ(SafeBrowsingTabHelper::GetCanonicalizedUrl(
+                GURL("https://example.com.//a//b?q=1#frag")),
+            GURL("https://example.com/a/b?q=1"));
+  EXPECT_EQ(
+      SafeBrowsingTabHelper::GetCanonicalizedUrl(GURL("https://example.com./")),
+      GURL("https://example.com/"));
+  EXPECT_FALSE(SafeBrowsingTabHelper::GetCanonicalizedUrl(GURL()).is_valid());
+}

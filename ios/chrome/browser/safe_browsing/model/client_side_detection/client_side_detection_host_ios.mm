@@ -402,6 +402,15 @@ void ClientSideDetectionHostIOS::ShowBlockingPage(
     return;
   }
 
+  // Canonicalize `phishing_url` to match `SafeBrowsingTabHelper` (which runs
+  // `GetCanonicalizedUrl()` before querying `SafeBrowsingUrlAllowList` and
+  // matching stored `UnsafeResource` entries on reload). Without this, hosts
+  // whose canonical form differs (such as trailing-dot hostnames like
+  // `evil.com.`) both miss prior URL-based bypasses and fail to match the
+  // stored resource/pending decision on reload, causing a reload loop.
+  const GURL canonical_url =
+      SafeBrowsingTabHelper::GetCanonicalizedUrl(phishing_url);
+
   // Suppress re-prompting if the user already bypassed a Safe Browsing warning
   // on this origin in this tab, matching Desktop/Android's
   // `BaseUIManager::IsAllowlisted()` suppression behavior (checking the URL
@@ -410,7 +419,7 @@ void ClientSideDetectionHostIOS::ShowBlockingPage(
   // loop after bypassing a CSD/SLAMS warning.
   SafeBrowsingUrlAllowList* allow_list =
       SafeBrowsingUrlAllowList::FromWebState(web_state_);
-  if (allow_list && allow_list->AreUnsafeNavigationsAllowed(phishing_url)) {
+  if (allow_list && allow_list->AreUnsafeNavigationsAllowed(canonical_url)) {
     // Refund consumed SLAMS quota when a dangerous scam verdict is suppressed
     // so browsing a bypassed origin does not exhaust the user's non-warning
     // budget, without emitting false warning-shown metrics (`kWarningShown` or
@@ -426,9 +435,9 @@ void ClientSideDetectionHostIOS::ShowBlockingPage(
                               request_type);
 
   security_interstitials::UnsafeResource resource;
-  resource.url = phishing_url;
-  resource.original_url = phishing_url;
-  resource.navigation_url = phishing_url;
+  resource.url = canonical_url;
+  resource.original_url = canonical_url;
+  resource.navigation_url = canonical_url;
   resource.threat_source = safe_browsing::ThreatSource::CLIENT_SIDE_DETECTION;
   resource.is_from_notification_permission_prompt =
       cached_request_type.value_or(request_type) ==
