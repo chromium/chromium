@@ -42,7 +42,9 @@ impl<'a> SimpleBitReader<'a> {
         let result = self.cache >> (64 - num_bits);
         self.cache <<= num_bits;
         self.bits_in_cache -= num_bits;
-        return Some(result as usize);
+        // `result` has at most 32 significant bits (`num_bits <= 32`), so it
+        // always fits in a `usize` and this never returns `None` in practice.
+        return usize::try_from(result).ok();
     }
 
     /// Skips the specified number of bits.
