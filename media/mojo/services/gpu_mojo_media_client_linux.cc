@@ -24,9 +24,6 @@ namespace media {
 
 namespace {
 
-BASE_FEATURE(kAcceleratedVideoDecodeLinuxZeroCopyGL,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 VideoDecoderType GetPreferredLinuxDecoderImplementation() {
   // VaapiVideoDecoder flag is required for VaapiVideoDecoder.
   if (!base::FeatureList::IsEnabled(kAcceleratedVideoDecodeLinux)) {
@@ -50,8 +47,7 @@ std::vector<Fourcc> GetPreferredRenderableFourccs(
 #if BUILDFLAG(IS_OZONE)
     // Allow zero-copy formats with GL for testing or in controlled
     // environments.
-    if (gpu_preferences.gr_context_type == gpu::GrContextType::kGL &&
-        base::FeatureList::IsEnabled(kAcceleratedVideoDecodeLinuxZeroCopyGL)) {
+    if (gpu_preferences.gr_context_type == gpu::GrContextType::kGL) {
       // Importing NV12 and P010 buffers requires EGL_EXT_image_dma_buf_import.
       // GLX can only import native pixmap of format AR24. Ozone expose this
       // capability through gpu_feature_info so we can selectively allow hw

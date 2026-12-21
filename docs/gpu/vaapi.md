@@ -143,9 +143,6 @@ The following two arguments are optional:
 * `--ignore-gpu-blocklist`
 * `--disable-gpu-driver-bug-workaround`
 
-The following feature can improve performance when using EGL/Wayland:
-* `--enable-features=AcceleratedVideoDecodeLinuxZeroCopyGL`
-
 The NVIDIA VaAPI drivers are known to not support Chromium (see
 [crbug.com/1492880](https://crbug.com/1492880)). This feature switch is
 provided for developers to test VaAPI drivers on NVIDIA GPUs:
