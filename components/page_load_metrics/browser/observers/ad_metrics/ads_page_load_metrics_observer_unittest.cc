@@ -129,11 +129,6 @@ constexpr char kAdClickHistoryQueryCountHistogramId[] =
 constexpr char kAdClickEtldPlusOneHistoryQueryCountHistogramId[] =
     "PageLoad.Clients.Ads.AdClick.EtldPlusOneHistoryQueryCount2";
 
-constexpr base::ByteSize kMaxHeavyAdNetworkBytes =
-    heavy_ad_thresholds::kMaxNetworkBytes +
-    AdsPageLoadMetricsObserver::HeavyAdThresholdNoiseProvider::
-        kMaxNetworkThresholdNoiseBytes;
-
 // Calls PopulateRequiredTimingFields with |first_eligible_to_paint| and
 // |first_contentful_paint| fields temporarily nullified.
 void PopulateRequiredTimingFieldsExceptFEtPAndFCP(
@@ -2500,12 +2495,11 @@ TEST_F(AdsPageLoadMetricsObserverTest, CreativeOriginStatusWithThrottling) {
 }
 
 // Tests that even when the intervention is not enabled, we still record the
-// computed heavy ad types for ad frames
+// computed heavy ad types and report warnings for ad frames without unloading.
 TEST_F(AdsPageLoadMetricsObserverTest, HeavyAdFeatureOff_UMARecorded) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {}, {heavy_ad_intervention::features::kHeavyAdIntervention,
-           heavy_ad_intervention::features::kHeavyAdInterventionWarning});
+  feature_list.InitAndDisableFeature(
+      heavy_ad_intervention::features::kHeavyAdIntervention);
   OverrideWithMockClock();
 
   RenderFrameHost* main_frame = NavigateMainFrame(kNonAdUrl);
@@ -2532,23 +2526,28 @@ TEST_F(AdsPageLoadMetricsObserverTest, HeavyAdFeatureOff_UMARecorded) {
   // Make three of the ad frames hit thresholds for heavy ads.
   ResourceDataUpdate(ad_frame_net, ResourceCached::kNotCached,
                      heavy_ad_thresholds::kMaxNetworkBytes);
+  EXPECT_TRUE(HasInterventionReportsAfterFlush(ad_frame_net));
+
   OnCpuTimingUpdate(
       ad_frame_cpu,
       base::Milliseconds(heavy_ad_thresholds::kMaxPeakWindowedPercent * 30000 /
                          100));
+  EXPECT_TRUE(HasInterventionReportsAfterFlush(ad_frame_cpu));
+
   UseCpuTimeUnderThreshold(
       ad_frame_total_cpu, base::Milliseconds(heavy_ad_thresholds::kMaxCpuTime));
+  EXPECT_TRUE(HasInterventionReportsAfterFlush(ad_frame_total_cpu));
 
-  // Check the intervention issues
+  // Check the intervention issues.
   EXPECT_EQ(rfh_tester_net->GetHeavyAdIssueCount(
                 RenderFrameHostTester::HeavyAdIssueType::kAll),
-            0);
+            1);
   EXPECT_EQ(rfh_tester_cpu->GetHeavyAdIssueCount(
                 RenderFrameHostTester::HeavyAdIssueType::kAll),
-            0);
+            1);
   EXPECT_EQ(rfh_tester_total_cpu->GetHeavyAdIssueCount(
                 RenderFrameHostTester::HeavyAdIssueType::kAll),
-            0);
+            1);
 
   // Navigate again to trigger histograms.
   NavigateFrame(kNonAdUrl, main_frame);
@@ -2570,7 +2569,16 @@ TEST_F(AdsPageLoadMetricsObserverTest, HeavyAdFeatureOff_UMARecorded) {
       HeavyAdStatus::kTotalCpu, 1);
 
   histogram_tester().ExpectTotalCount(
-      SuffixedHistogram("HeavyAds.InterventionType2"), 0);
+      SuffixedHistogram("HeavyAds.InterventionType2"), 3);
+  histogram_tester().ExpectBucketCount(
+      SuffixedHistogram("HeavyAds.InterventionType2"), HeavyAdStatus::kNetwork,
+      1);
+  histogram_tester().ExpectBucketCount(
+      SuffixedHistogram("HeavyAds.InterventionType2"), HeavyAdStatus::kPeakCpu,
+      1);
+  histogram_tester().ExpectBucketCount(
+      SuffixedHistogram("HeavyAds.InterventionType2"), HeavyAdStatus::kTotalCpu,
+      1);
 
   // Histogram is not logged when no frames are unloaded.
   histogram_tester().ExpectTotalCount(
@@ -3163,26 +3171,6 @@ TEST_F(AdsPageLoadMetricsObserverTest,
   EXPECT_EQ(ad_frame->GetController().GetEntryCount(), 2);
 }
 
-TEST_F(AdsPageLoadMetricsObserverTest, HeavyAdFeatureDisabled_NotFired) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {}, {heavy_ad_intervention::features::kHeavyAdIntervention,
-           heavy_ad_intervention::features::kHeavyAdInterventionWarning});
-
-  RenderFrameHost* main_frame = NavigateMainFrame(kNonAdUrl);
-  RenderFrameHost* ad_frame = CreateAndNavigateSubFrame(kAdUrl, main_frame);
-
-  // Add enough data to trigger the intervention.
-  ResourceDataUpdate(ad_frame, ResourceCached::kNotCached,
-                     kMaxHeavyAdNetworkBytes + base::KiB(1));
-
-  // Verify we did not trigger the intervention.
-  EXPECT_FALSE(HasInterventionReportsAfterFlush(ad_frame));
-
-  histogram_tester().ExpectTotalCount(
-      SuffixedHistogram("HeavyAds.DisallowedByBlocklist"), 0);
-}
-
 TEST_F(AdsPageLoadMetricsObserverTest,
        HeavyAdWithUserGesture_NotConsideredHeavy) {
   base::test::ScopedFeatureList feature_list;
@@ -3453,9 +3441,8 @@ TEST_F(AdsPageLoadMetricsObserverTest, HeavyAdBlocklist_InterventionReported) {
 TEST_F(AdsPageLoadMetricsObserverTest,
        HeavyAdReportingOnly_ReportSentNoUnload) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {heavy_ad_intervention::features::kHeavyAdInterventionWarning},
-      {heavy_ad_intervention::features::kHeavyAdIntervention});
+  feature_list.InitAndDisableFeature(
+      heavy_ad_intervention::features::kHeavyAdIntervention);
 
   RenderFrameHost* main_frame = NavigateMainFrame(kNonAdUrl);
   RenderFrameHost* ad_frame = CreateAndNavigateSubFrame(kAdUrl, main_frame);

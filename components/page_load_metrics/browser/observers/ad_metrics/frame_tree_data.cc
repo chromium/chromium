@@ -329,17 +329,10 @@ HeavyAdAction FrameTreeData::MaybeTriggerHeavyAdIntervention() {
   // Only check if the feature is enabled once we have a heavy ad. This is done
   // to ensure that any experiment for this feature will only be comparing
   // groups who have seen a heavy ad.
-  if (!base::FeatureList::IsEnabled(
-          heavy_ad_intervention::features::kHeavyAdIntervention)) {
-    // If the intervention is not enabled, we return whether reporting is
-    // enabled.
-    return base::FeatureList::IsEnabled(
-               heavy_ad_intervention::features::kHeavyAdInterventionWarning)
-               ? HeavyAdAction::kReport
-               : HeavyAdAction::kNone;
-  }
-
-  return HeavyAdAction::kUnload;
+  return base::FeatureList::IsEnabled(
+             heavy_ad_intervention::features::kHeavyAdIntervention)
+             ? HeavyAdAction::kUnload
+             : HeavyAdAction::kReport;
 }
 
 }  // namespace page_load_metrics

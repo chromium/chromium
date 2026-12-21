@@ -2493,14 +2493,13 @@ class AdsPageLoadMetricsObserverResourceBrowserTestWithoutHeavyAdIntervention
   }
 
   std::vector<base::test::FeatureRef> GetDisabledFeatures() const override {
-    // Override and only disable heavy ad intervention features.
-    return {heavy_ad_intervention::features::kHeavyAdIntervention,
-            heavy_ad_intervention::features::kHeavyAdInterventionWarning};
+    // Override and only disable the heavy ad intervention feature.
+    return {heavy_ad_intervention::features::kHeavyAdIntervention};
   }
 };
 
-// Check that when the heavy ad feature is disabled we don't navigate
-// the frame.
+// Check that when the heavy ad feature is disabled we report without
+// navigating the frame to an error page.
 IN_PROC_BROWSER_TEST_F(
     AdsPageLoadMetricsObserverResourceBrowserTestWithoutHeavyAdIntervention,
     ErrorPageNotLoaded) {
@@ -2510,6 +2509,9 @@ IN_PROC_BROWSER_TEST_F(
           embedded_test_server(), "/ads_observer/incomplete_resource.js",
           true /*relative_url_is_prefix*/);
   ASSERT_TRUE(embedded_test_server()->Start());
+
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
 
   auto waiter = CreateAdsPageLoadMetricsTestWaiter();
   GURL url = embedded_test_server()->GetURL(
@@ -2526,14 +2528,28 @@ IN_PROC_BROWSER_TEST_F(
       page_load_metrics::kMaxHeavyAdNetworkSize);
   waiter->Wait();
 
-  // We can't check whether the navigation didn't occur because the error page
-  // load is not synchronous. Instead check that we didn't log intervention UMA
-  // that is always recorded when the intervention occurs.
-  histogram_tester.ExpectTotalCount(kHeavyAdInterventionTypeHistogramId, 0);
+  // Wait for the asynchronous warning-only intervention task to run.
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !histogram_tester.GetAllSamples(kHeavyAdInterventionTypeHistogramId)
+                .empty();
+  }));
 
+  histogram_tester.ExpectUniqueSample(
+      kHeavyAdInterventionTypeHistogramId,
+      page_load_metrics::HeavyAdStatus::kNetwork, 1);
   histogram_tester.ExpectBucketCount(
       "Blink.UseCounter.Features",
-      blink::mojom::WebFeature::kHeavyAdIntervention, 0);
+      blink::mojom::WebFeature::kHeavyAdIntervention, 1);
+  histogram_tester.ExpectTotalCount(
+      "PageLoad.Clients.Ads.HeavyAds.NetworkBytesAtFrameUnload", 0);
+
+  // Verify the ad frame did not navigate to an error page.
+  EXPECT_TRUE(content::WaitForLoadStop(web_contents));
+  content::RenderFrameHost* ad_frame =
+      ChildFrameAt(web_contents->GetPrimaryMainFrame(), 0);
+  ASSERT_TRUE(ad_frame);
+  EXPECT_FALSE(ad_frame->IsErrorDocument());
+  EXPECT_EQ(ad_frame->GetLastCommittedURL(), GURL(url::kAboutSrcdocURL));
 }
 
 // Check that we don't activate a HeavyAdIntervention field trial if we don't

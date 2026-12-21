@@ -20,10 +20,6 @@ BASE_FEATURE(kHeavyAdIntervention, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kHeavyAdInterventionSendReportToEmbedder,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Enables or disables reporting on the intervention that unloads ad iframes
-// with intensive resource usage.
-BASE_FEATURE(kHeavyAdInterventionWarning, base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Enables or disables the privacy mitigations for the heavy ad intervention.
 // This throttles the amount of interventions that can occur on a given host in
 // a time period. It also adds noise to the thresholds used. This is separate

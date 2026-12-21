@@ -93,8 +93,7 @@ enum class HeavyAdUnloadPolicy {
 
 // Represents how a frame should be treated by the heavy ad intervention.
 enum class HeavyAdAction {
-  // Nothing should be done, i.e. the ad is not heavy or the intervention is
-  // not enabled.
+  // Nothing should be done, i.e. the ad is not heavy.
   kNone = 0,
   // The ad should be reported as heavy.
   kReport = 1,
@@ -154,9 +153,10 @@ class FrameTreeData final {
   void UpdateForNavigation(content::RenderFrameHost* render_frame_host);
 
   // Returns how the frame should be treated by the heavy ad intervention.
-  // This intervention is triggered when the frame is considered heavy, has not
-  // received user gesture, and the intervention feature is enabled. This
-  // returns an action the first time the criteria is met, and false afterwards.
+  // This intervention is triggered when the frame is considered heavy and has
+  // not received user gesture. Returns `kUnload` if the intervention feature is
+  // enabled and `kReport` otherwise the first time the criteria is met, and
+  // `kNone` afterwards.
   HeavyAdAction MaybeTriggerHeavyAdIntervention();
 
   // Updates the max frame depth of this frames tree given the newly seen child
