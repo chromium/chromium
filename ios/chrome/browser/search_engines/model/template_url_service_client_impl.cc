@@ -87,6 +87,12 @@ void TemplateURLServiceClientImpl::OnURLVisited(
     return;
   }
 
+  // Filter out `SOURCE_ACTOR` visits to prevent them from informing search
+  // recommendations and impacting user journeys.
+  if (visited_url_info.visit_row.source == history::SOURCE_ACTOR) {
+    return;
+  }
+
   TemplateURLService::URLVisitedDetails details = {
       visited_url_info.url_row.url(),
       ui::PageTransitionCoreTypeIs(visited_url_info.visit_row.transition,

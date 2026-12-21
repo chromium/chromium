@@ -13,3 +13,11 @@ include_rules = [
   "+services/data_decoder/public",
   # keep-sorted end
 ]
+
+specific_include_rules = {
+  "template_url_service_client_impl_unittest\\.cc": [
+    # keep-sorted start
+    "+components/history/core/test/history_service_test_util.h",
+    # keep-sorted end
+  ],
+}
