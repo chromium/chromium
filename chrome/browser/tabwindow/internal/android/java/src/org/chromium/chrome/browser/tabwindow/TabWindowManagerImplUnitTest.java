@@ -16,8 +16,10 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
@@ -41,6 +43,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.stubbing.Answer;
 import org.robolectric.Robolectric;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
@@ -82,6 +85,8 @@ import org.chromium.chrome.browser.tabmodel.TabModelType;
 import org.chromium.chrome.browser.tabmodel.TabReparentingParams;
 import org.chromium.chrome.test.util.browser.tabmodel.MockTabModel;
 import org.chromium.chrome.test.util.browser.tabmodel.MockTabModelSelector;
+import org.chromium.components.tab_group_sync.LocalTabGroupId;
+import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -89,9 +94,11 @@ import org.chromium.ui.modaldialog.ModalDialogManager;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Test for {@link TabWindowManagerImpl}.
@@ -1400,6 +1407,21 @@ public class TabWindowManagerImplUnitTest {
     }
 
     @Test
+    public void testRequestSelectorWithoutActivity_normalizesOffTheRecordProfile() {
+        TestProfile regular = TestProfile.createRegular("Profile 1");
+        TestProfile incognito = TestProfile.createIncognito(regular);
+        MockTabModelSelector headless =
+                new MockTabModelSelector(regular, incognito, 0, 0, null, TabModelType.HEADLESS);
+        when(mTabModelSelectorFactory.buildHeadlessSelector(eq(1), eq(regular)))
+                .thenReturn(Pair.create(headless, mDestroyable));
+
+        TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
+        assertEquals(headless, tabWindowManager.requestSelectorWithoutActivity(1, incognito));
+        verify(mTabModelSelectorFactory).buildHeadlessSelector(1, regular);
+        verify(mTabModelSelectorFactory, never()).buildHeadlessSelector(1, incognito);
+    }
+
+    @Test
     public void testKeepAllTabModelsLoaded() {
         Set<Integer> windowIds = Set.of(0, 1, 2);
 
@@ -1511,6 +1533,7 @@ public class TabWindowManagerImplUnitTest {
                 .thenReturn(new Pair<>(mTabModelSelector, mDestroyable));
         when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
         when(mTabModelSelector.getModel(anyBoolean())).thenReturn(mTabModel);
+        when(mTabModelSelector.getProfile(false)).thenReturn(mProfile);
         when(mTabModel.containsTabGroup(GROUP_ID)).thenReturn(true);
         when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {});
         TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
@@ -1529,6 +1552,7 @@ public class TabWindowManagerImplUnitTest {
                 .thenReturn(mTabModelSelector);
         when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
         when(mTabModelSelector.getModel(anyBoolean())).thenReturn(mTabModel);
+        when(mTabModelSelector.getProfile(false)).thenReturn(mProfile);
         when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {});
         TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
 
@@ -2452,6 +2476,546 @@ public class TabWindowManagerImplUnitTest {
         assertEquals(INVALID_WINDOW_ID, lookup.findWindowIdForTabGroup(GROUP_ID));
         assertNull(lookup.getTabById(tab.getId()));
         assertNull(lookup.getTabById(tab.getId(), 1));
+    }
+
+    @Test
+    public void testKeepAllTabModelsLoaded_orphanSweepChecksEveryLoadedSelector() {
+        TabGroupSyncServiceFactory.setForTesting(mTabGroupSyncService);
+        TabGroupId orphanGroupId = TabGroupId.generateNew();
+        SavedTabGroup backgroundGroup = createSavedGroup("sync-bg", GROUP_ID);
+        SavedTabGroup orphanGroup = createSavedGroup("sync-orphan", orphanGroupId);
+        when(mTabGroupSyncService.getAllGroupIds())
+                .thenReturn(new String[] {"sync-bg", "sync-orphan"});
+        when(mTabGroupSyncService.getGroup("sync-bg")).thenReturn(backgroundGroup);
+        when(mTabGroupSyncService.getGroup("sync-orphan")).thenReturn(orphanGroup);
+
+        TestProfile regularA = TestProfile.createRegular("Default");
+        TestProfile regularB = TestProfile.createRegular("Profile 1");
+        AtomicInteger profileABroadcasts = new AtomicInteger();
+        TabModel modelA = mock(TabModel.class);
+        TabModel modelB = mock(TabModel.class);
+        TabModel backgroundModel = mock(TabModel.class);
+        Answer<Void> countBroadcast =
+                inv -> {
+                    profileABroadcasts.incrementAndGet();
+                    return null;
+                };
+        doAnswer(countBroadcast).when(modelA).broadcastSessionRestoreComplete();
+        doAnswer(countBroadcast).when(backgroundModel).broadcastSessionRestoreComplete();
+        when(backgroundModel.containsTabGroup(GROUP_ID)).thenReturn(true);
+
+        TabModelSelector selectorA =
+                createInitializedSelector(modelA, EmptyTabModel.getInstance(true));
+        TabModelSelector selectorB =
+                createInitializedSelector(modelB, EmptyTabModel.getInstance(true));
+        TabModelSelector backgroundSelector =
+                createInitializedSelector(backgroundModel, EmptyTabModel.getInstance(true));
+        when(backgroundSelector.getProfile(false)).thenReturn(regularA);
+        when(mTabModelSelectorFactory.buildHeadlessSelector(eq(3), eq(regularA)))
+                .thenReturn(Pair.create(backgroundSelector, mDestroyable));
+
+        ActivityController<Activity> controllerA = createActivity();
+        ActivityController<Activity> controllerB = createActivity();
+        TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
+        requestTabbedSelector(tabWindowManager, controllerA.get(), regularA, selectorA, 0);
+        requestTabbedSelector(tabWindowManager, controllerB.get(), regularB, selectorB, 1);
+
+        // Both profiles pass the global set of persisted windows; window 3 is loaded headlessly
+        // under Default, and both profiles' orphan sweeps check every loaded selector so GROUP_ID
+        // stays mapped while the truly orphaned group is unmapped.
+        Set<Integer> allWindowIds = new LinkedHashSet<>(List.of(0, 1, 3));
+        tabWindowManager.keepAllTabModelsLoaded(allWindowIds, regularA);
+        RobolectricUtil.runAllBackgroundAndUi();
+        tabWindowManager.keepAllTabModelsLoaded(allWindowIds, regularB);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        assertEquals(1, profileABroadcasts.get());
+        verify(modelB).broadcastSessionRestoreComplete();
+        verify(modelA, times(1)).getAllTabGroupIds();
+        verify(mTabGroupSyncService, never())
+                .removeLocalTabGroupMapping(eq(backgroundGroup.localId), anyInt());
+        verify(mTabGroupSyncService, times(2))
+                .removeLocalTabGroupMapping(eq(orphanGroup.localId), anyInt());
+
+        tabWindowManager.destroy();
+        destroyActivity(controllerB);
+        destroyActivity(controllerA);
+    }
+
+    @Test
+    public void testKeepAllTabModelsLoaded_pendingRecreationGatingAcrossProfiles() {
+        TabGroupSyncServiceFactory.setForTesting(mTabGroupSyncService);
+        SavedTabGroup orphanGroup = createSavedGroup("sync-orphan", GROUP_ID);
+        when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {"sync-orphan"});
+        when(mTabGroupSyncService.getGroup("sync-orphan")).thenReturn(orphanGroup);
+
+        TestProfile regularA = TestProfile.createRegular("Default");
+        TestProfile regularB = TestProfile.createRegular("Profile 1");
+        TabModel modelA = mock(TabModel.class);
+        TabModel modelB = mock(TabModel.class);
+        TabModelSelector selectorA =
+                createInitializedSelector(modelA, EmptyTabModel.getInstance(true));
+        TabModelSelector selectorB =
+                createInitializedSelector(modelB, EmptyTabModel.getInstance(true));
+
+        ActivityController<Activity> controllerA = createActivity();
+        ActivityController<Activity> controllerB = createActivity();
+        TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
+        requestTabbedSelector(tabWindowManager, controllerA.get(), regularA, selectorA, 0);
+        requestTabbedSelector(tabWindowManager, controllerB.get(), regularB, selectorB, 1);
+
+        // Start recreation on Profile A's window 0.
+        tabWindowManager.notifyActivityRecreating(controllerA.get());
+        destroyActivity(controllerA);
+
+        tabWindowManager.keepAllTabModelsLoaded(Set.of(0), regularA);
+        tabWindowManager.keepAllTabModelsLoaded(Set.of(1), regularB);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        // Profile B broadcasts independently while Profile A is recreating, but global orphan
+        // cleanup waits until no window is mid-recreation.
+        verify(modelB).broadcastSessionRestoreComplete();
+        verify(modelA, never()).broadcastSessionRestoreComplete();
+        verify(mTabGroupSyncService, never()).removeLocalTabGroupMapping(any(), anyInt());
+
+        // Reattaching window 0 completes Profile A's broadcast and triggers the orphan sweep.
+        ActivityController<Activity> replacementA = createActivity();
+        TabModelSelector replacementSelectorA =
+                createInitializedSelector(modelA, EmptyTabModel.getInstance(true));
+        requestTabbedSelector(
+                tabWindowManager, replacementA.get(), regularA, replacementSelectorA, 0);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(modelA).broadcastSessionRestoreComplete();
+        verify(mTabGroupSyncService, times(2))
+                .removeLocalTabGroupMapping(eq(orphanGroup.localId), anyInt());
+
+        tabWindowManager.destroy();
+        destroyActivity(controllerB);
+        destroyActivity(replacementA);
+    }
+
+    @Test
+    public void testKeepAllTabModelsLoaded_unknownOwnerPendingRecreationBlocksAllProfiles() {
+        TestProfile regularA = TestProfile.createRegular("Default");
+        TestProfile regularB = TestProfile.createRegular("Profile 1");
+        TabModel modelB = mock(TabModel.class);
+        TabModelSelector selectorA =
+                createSelectorWithModels(
+                        EmptyTabModel.getInstance(false), EmptyTabModel.getInstance(true));
+        TabModelSelector selectorB =
+                createInitializedSelector(modelB, EmptyTabModel.getInstance(true));
+
+        ActivityController<Activity> controllerA = createActivity();
+        ActivityController<Activity> controllerB = createActivity();
+        TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
+        requestTabbedSelector(
+                tabWindowManager, controllerA.get(), new OneshotSupplierImpl<>(), selectorA, 0);
+        requestTabbedSelector(tabWindowManager, controllerB.get(), regularB, selectorB, 1);
+
+        // Recreating window 0 before its ProfileProvider resolves leaves mProfile == null, which
+        // must conservatively block Profile B's restore-complete broadcast until window 0 settles.
+        tabWindowManager.notifyActivityRecreating(controllerA.get());
+        destroyActivity(controllerA);
+
+        tabWindowManager.keepAllTabModelsLoaded(Set.of(1), regularB);
+        RobolectricUtil.runAllBackgroundAndUi();
+        verify(modelB, never()).broadcastSessionRestoreComplete();
+
+        ActivityController<Activity> replacementA = createActivity();
+        TabModelSelector resolvedA =
+                createSelectorWithModels(mock(TabModel.class), EmptyTabModel.getInstance(true));
+        requestTabbedSelector(tabWindowManager, replacementA.get(), regularA, resolvedA, 0);
+        RobolectricUtil.runAllBackgroundAndUi();
+        verify(modelB).broadcastSessionRestoreComplete();
+
+        tabWindowManager.destroy();
+        destroyActivity(controllerB);
+        destroyActivity(replacementA);
+    }
+
+    @Test
+    public void testDestroyActivity_spawnsHeadlessUnderOwningProfileEvenBeforeProfileKeepAll() {
+        TestProfile regularA = TestProfile.createRegular("Default");
+        TestProfile regularB = TestProfile.createRegular("Profile 1");
+        MockTabModelSelector selectorA =
+                new MockTabModelSelector(
+                        regularA, TestProfile.createIncognito(regularA), 0, 0, null);
+        MockTabModelSelector selectorB =
+                new MockTabModelSelector(
+                        regularB, TestProfile.createIncognito(regularB), 0, 0, null);
+        stubHeadlessSelector(1, regularB);
+
+        ActivityController<Activity> controllerA = createActivity();
+        ActivityController<Activity> controllerB = createActivity();
+        TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
+        requestTabbedSelector(tabWindowManager, controllerA.get(), regularA, selectorA, 0);
+        requestTabbedSelector(tabWindowManager, controllerB.get(), regularB, selectorB, 1);
+        // Only Profile A has called keepAllTabModelsLoaded() so far.
+        tabWindowManager.keepAllTabModelsLoaded(Set.of(0), regularA);
+
+        // Destroying Profile B's window before Profile B's deferred startup runs must still spawn
+        // its headless selector under Profile B (never Profile A).
+        destroyActivity(controllerB);
+        verify(mTabModelSelectorFactory).buildHeadlessSelector(1, regularB);
+        verify(mTabModelSelectorFactory, never()).buildHeadlessSelector(1, regularA);
+
+        destroyActivity(controllerA);
+    }
+
+    @Test
+    public void testAbandonedRecreation_multiProfileSpawnsOwningHeadless() {
+        TestProfile regularA = TestProfile.createRegular("Default");
+        TestProfile regularB = TestProfile.createRegular("Profile 1");
+        MockTabModelSelector selectorA =
+                new MockTabModelSelector(
+                        regularA, TestProfile.createIncognito(regularA), 0, 0, null);
+        MockTabModelSelector selectorB =
+                new MockTabModelSelector(
+                        regularB, TestProfile.createIncognito(regularB), 0, 0, null);
+        stubHeadlessSelector(1, regularB);
+
+        TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
+        ActivityController<Activity> controllerA = createActivity();
+        TaskIdActivity.sNextTaskId = 42;
+        ActivityController<TaskIdActivity> controllerB =
+                Robolectric.buildActivity(TaskIdActivity.class).setup();
+        requestTabbedSelector(tabWindowManager, controllerA.get(), regularA, selectorA, 0);
+        requestTabbedSelector(tabWindowManager, controllerB.get(), regularB, selectorB, 1);
+        tabWindowManager.keepAllTabModelsLoaded(Set.of(0), regularA);
+
+        // Start recreation on Profile B's window, then abandon it via finishing replacement.
+        tabWindowManager.notifyActivityRecreating(controllerB.get());
+        controllerB.pause().stop().destroy();
+        verify(mTabModelSelectorFactory, never()).buildHeadlessSelector(eq(1), any());
+
+        TaskIdActivity.sNextTaskId = 42;
+        ActivityController<TaskIdActivity> abandonedReplacement =
+                Robolectric.buildActivity(TaskIdActivity.class).setup();
+        abandonedReplacement.get().finish();
+        abandonedReplacement.pause().stop().destroy();
+
+        verify(mTabModelSelectorFactory).buildHeadlessSelector(1, regularB);
+        verify(mTabModelSelectorFactory, never()).buildHeadlessSelector(1, regularA);
+
+        destroyActivity(controllerA);
+    }
+
+    @Test
+    public void testUnresolvedProfileProvider_skipsHeadlessBeforeResolutionAndReloadsAfter() {
+        TestProfile regularA = TestProfile.createRegular("Default");
+        TestProfile regularB = TestProfile.createRegular("Profile 1");
+        MockTabModelSelector selectorA =
+                new MockTabModelSelector(
+                        regularA, TestProfile.createIncognito(regularA), 0, 0, null);
+        TabModelSelector selectorB =
+                createSelectorWithModels(
+                        EmptyTabModel.getInstance(false), EmptyTabModel.getInstance(true));
+        TabModelSelector selectorC =
+                createSelectorWithModels(
+                        EmptyTabModel.getInstance(false), EmptyTabModel.getInstance(true));
+        stubHeadlessSelector(2, regularB);
+
+        ActivityController<Activity> controllerA = createActivity();
+        ActivityController<Activity> controllerB = createActivity();
+        ActivityController<Activity> controllerC = createActivity();
+        TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
+        requestTabbedSelector(tabWindowManager, controllerA.get(), regularA, selectorA, 0);
+        tabWindowManager.keepAllTabModelsLoaded(Set.of(0), regularA);
+
+        // Destroy before ProfileProvider resolves: must not spawn headless under Profile A.
+        requestTabbedSelector(
+                tabWindowManager, controllerB.get(), new OneshotSupplierImpl<>(), selectorB, 1);
+        destroyActivity(controllerB);
+        verify(mTabModelSelectorFactory, never()).buildHeadlessSelector(eq(1), any());
+
+        // Resolve asynchronously before destroy: must spawn headless under Profile B.
+        ProfileProvider providerB = mock(ProfileProvider.class);
+        when(providerB.getOriginalProfile()).thenReturn(regularB);
+        OneshotSupplierImpl<ProfileProvider> supplierC = new OneshotSupplierImpl<>();
+        requestTabbedSelector(tabWindowManager, controllerC.get(), supplierC, selectorC, 2);
+        supplierC.set(providerB);
+        RobolectricUtil.runAllBackgroundAndUi();
+        destroyActivity(controllerC);
+        verify(mTabModelSelectorFactory).buildHeadlessSelector(2, regularB);
+
+        destroyActivity(controllerA);
+    }
+
+    @Test
+    public void testKeepAllTabModelsLoaded_unknownOwnerSkipHoldsBackCleanupUntilReload() {
+        setupRecreateSubject();
+        TabWindowManager.Observer observer = mock(TabWindowManager.Observer.class);
+        mSubject.addObserver(observer);
+        ActivityController<Activity> controller0 = createActivity();
+        MockTabModelSelector selector0 = requestMockSelector(controller0.get(), 0);
+        // Window 1 is torn down before its ProfileProvider resolves, so its owner stays unknown.
+        ActivityController<Activity> controller1 = createActivity();
+        requestTabbedSelector(
+                mSubject,
+                controller1.get(),
+                new OneshotSupplierImpl<>(),
+                createSelectorWithModels(mock(TabModel.class), EmptyTabModel.getInstance(true)),
+                1);
+        mSubject.keepAllTabModelsLoaded(Set.of(0, 1), mProfile);
+        selector0.markTabStateInitialized();
+
+        destroyActivity(controller1);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        // Window 0 still gets restore-complete, but window 1 stays unloaded, so cleanup that
+        // needs every window loaded must not run.
+        verify(mTabModelSelectorFactory, never()).buildHeadlessSelector(eq(1), any());
+        verify(mTabModel).broadcastSessionRestoreComplete();
+        verify(observer, never()).onTabStateInitialized();
+        assertFalse(mSubject.isAllTabStateInitialized());
+        verify(mTabGroupSyncService, never()).getAllGroupIds();
+        verify(mTabModel, never()).getAllTabGroupIds();
+
+        // A colliding request for window 0 must take unused slot 2, not skipped slot 1.
+        ActivityController<Activity> collidingController = createActivity();
+        requestMockSelector(collidingController.get(), 0);
+        assertEquals(2, mSubject.getIdForWindow(collidingController.get()));
+        destroyActivity(collidingController);
+        assertTrue(mSubject.shutdownIfHeadless(2));
+
+        // Loading window 1 again clears its skip, so the held back cleanup runs.
+        ((MockTabModelSelector) mSubject.requestSelectorWithoutActivity(1, mProfile))
+                .markTabStateInitialized();
+        RobolectricUtil.runAllBackgroundAndUi();
+        verify(observer).onTabStateInitialized();
+        assertTrue(mSubject.isAllTabStateInitialized());
+        verify(mTabGroupSyncService).getAllGroupIds();
+        verify(mTabModel).getAllTabGroupIds();
+
+        destroyActivity(controller0);
+    }
+
+    @Test
+    public void testKeepAllTabModelsLoaded_syncThenAsyncWindowDoesNotFireInitializedEarly() {
+        TestProfile regularA = TestProfile.createRegular("Default");
+        TabModel model0 = mock(TabModel.class);
+        TabModel model1 = mock(TabModel.class);
+
+        TabModelSelector selector0 =
+                createInitializedSelector(model0, EmptyTabModel.getInstance(true));
+        TabModelSelector selector1 =
+                createSelectorWithModels(model1, EmptyTabModel.getInstance(true));
+        when(selector0.getProfile(false)).thenReturn(regularA);
+        when(selector1.getProfile(false)).thenReturn(regularA);
+
+        when(mTabModelSelectorFactory.buildHeadlessSelector(eq(0), eq(regularA)))
+                .thenReturn(Pair.create(selector0, mDestroyable));
+        when(mTabModelSelectorFactory.buildHeadlessSelector(eq(1), eq(regularA)))
+                .thenReturn(Pair.create(selector1, mDestroyable));
+
+        TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
+        TabWindowManager.Observer observer = mock(TabWindowManager.Observer.class);
+        tabWindowManager.addObserver(observer);
+
+        tabWindowManager.keepAllTabModelsLoaded(new LinkedHashSet<>(List.of(0, 1)), regularA);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(model0, never()).broadcastSessionRestoreComplete();
+        verify(model1, never()).broadcastSessionRestoreComplete();
+        verify(observer, never()).onTabStateInitialized();
+    }
+
+    @Test
+    public void testAsyncProfileProviderResolution_unblocksOtherProfileBroadcast() {
+        TabGroupSyncServiceFactory.setForTesting(mTabGroupSyncService);
+        SavedTabGroup orphanGroup = createSavedGroup("sync-orphan", GROUP_ID);
+        when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {"sync-orphan"});
+        when(mTabGroupSyncService.getGroup("sync-orphan")).thenReturn(orphanGroup);
+
+        TestProfile regularA = TestProfile.createRegular("Default");
+        TestProfile regularB = TestProfile.createRegular("Profile 1");
+        TabModel modelB = mock(TabModel.class);
+        TabModelSelector selectorA =
+                createSelectorWithModels(mock(TabModel.class), EmptyTabModel.getInstance(true));
+        TabModelSelector selectorB =
+                createInitializedSelector(modelB, EmptyTabModel.getInstance(true));
+
+        ActivityController<Activity> controllerA = createActivity();
+        ActivityController<Activity> controllerB = createActivity();
+        TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
+        OneshotSupplierImpl<ProfileProvider> supplierA = new OneshotSupplierImpl<>();
+        requestTabbedSelector(tabWindowManager, controllerA.get(), supplierA, selectorA, 0);
+        requestTabbedSelector(tabWindowManager, controllerB.get(), regularB, selectorB, 1);
+
+        // Unresolved uninitialized selectorA blocks Profile B's broadcast.
+        tabWindowManager.keepAllTabModelsLoaded(Set.of(1), regularB);
+        RobolectricUtil.runAllBackgroundAndUi();
+        verify(modelB, never()).broadcastSessionRestoreComplete();
+        verify(mTabGroupSyncService, never()).removeLocalTabGroupMapping(any(), anyInt());
+
+        // Resolving supplierA to Profile A unblocks Profile B immediately while selectorA stays
+        // uninitialized; global orphan cleanup continues waiting for selectorA.
+        ProfileProvider providerA = mock(ProfileProvider.class);
+        when(providerA.getOriginalProfile()).thenReturn(regularA);
+        supplierA.set(providerA);
+        RobolectricUtil.runAllBackgroundAndUi();
+        verify(modelB).broadcastSessionRestoreComplete();
+        verify(mTabGroupSyncService, never()).removeLocalTabGroupMapping(any(), anyInt());
+
+        tabWindowManager.destroy();
+        destroyActivity(controllerB);
+        destroyActivity(controllerA);
+    }
+
+    @Test
+    public void testShutdownProfile_prunedFromKeepLoadedAndSkipsHeadlessReload() {
+        Profile regularA = mock(Profile.class);
+        TestProfile regularB = TestProfile.createRegular("Profile 1");
+        TabModel modelA = mock(TabModel.class);
+        TabModel modelB = mock(TabModel.class);
+        TabModelSelector selectorA =
+                createInitializedSelector(modelA, EmptyTabModel.getInstance(true));
+        TabModelSelector selectorB =
+                createSelectorWithModels(modelB, EmptyTabModel.getInstance(true));
+
+        ActivityController<Activity> controllerA = createActivity();
+        ActivityController<Activity> controllerB = createActivity();
+        TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
+        TabWindowManager.Observer observer = mock(TabWindowManager.Observer.class);
+        tabWindowManager.addObserver(observer);
+        requestTabbedSelector(tabWindowManager, controllerA.get(), regularA, selectorA, 0);
+        requestTabbedSelector(tabWindowManager, controllerB.get(), regularB, selectorB, 1);
+
+        // Only Default opts into keep-loaded mode while uninitialized selectorB holds global
+        // readiness back; Default then starts shutting down before selectorB resolves.
+        tabWindowManager.keepAllTabModelsLoaded(Set.of(0), regularA);
+        when(regularA.shutdownStarted()).thenReturn(true);
+
+        // Destroying Profile 1's window makes selectorA the sole (already-initialized) window:
+        // Default must be pruned from keep-loaded mode, skipping headless reload,
+        // mTabStateInitialized, broadcastSessionRestoreComplete, and visual-data cleanup.
+        destroyActivity(controllerB);
+        RobolectricUtil.runAllBackgroundAndUi();
+        verify(mTabModelSelectorFactory, never()).buildHeadlessSelector(eq(1), any());
+        verify(observer, never()).onTabStateInitialized();
+        verify(modelA, never()).broadcastSessionRestoreComplete();
+        verify(modelA, never()).getAllTabGroupIds();
+
+        destroyActivity(controllerA);
+    }
+
+    @Test
+    public void
+            testShutdownProfile_ignoredByKeepAllAndSkipsHeadlessReloadWhileOtherProfileActive() {
+        TestProfile regularA = TestProfile.createRegular("Default");
+        Profile regularB = mock(Profile.class);
+        TabModelSelector selectorA =
+                createInitializedSelector(mock(TabModel.class), EmptyTabModel.getInstance(true));
+        TabModelSelector selectorB =
+                createInitializedSelector(mock(TabModel.class), EmptyTabModel.getInstance(true));
+
+        ActivityController<Activity> controllerA = createActivity();
+        ActivityController<Activity> controllerB = createActivity();
+        TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
+        requestTabbedSelector(tabWindowManager, controllerA.get(), regularA, selectorA, 0);
+        requestTabbedSelector(tabWindowManager, controllerB.get(), regularB, selectorB, 1);
+        tabWindowManager.keepAllTabModelsLoaded(Set.of(0), regularA);
+
+        when(regularB.shutdownStarted()).thenReturn(true);
+        tabWindowManager.keepAllTabModelsLoaded(Set.of(2), regularB);
+        verify(mTabModelSelectorFactory, never()).buildHeadlessSelector(eq(2), any());
+
+        destroyActivity(controllerB);
+        verify(mTabModelSelectorFactory, never()).buildHeadlessSelector(eq(1), any());
+
+        destroyActivity(controllerA);
+    }
+
+    @Test
+    public void testKeepAllTabModelsLoaded_incognitoOnlyWindowDefersBroadcastUntilRegularWindow() {
+        TabGroupSyncServiceFactory.setForTesting(mTabGroupSyncService);
+        when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[0]);
+        TestProfile regularA = TestProfile.createRegular("Default");
+        TabModel incognitoStubRegular = new StubTabModel(/* isIncognito= */ false, regularA);
+        TabModel regularModel = mock(TabModel.class);
+        TabModelSelector incognitoOnlySelector =
+                createInitializedSelector(incognitoStubRegular, EmptyTabModel.getInstance(true));
+        TabModelSelector regularSelector =
+                createInitializedSelector(regularModel, EmptyTabModel.getInstance(true));
+
+        ActivityController<Activity> incognitoController = createActivity();
+        ActivityController<Activity> regularController = createActivity();
+        TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
+        requestTabbedSelector(
+                tabWindowManager, incognitoController.get(), regularA, incognitoOnlySelector, 0);
+
+        // An Incognito-only window uses StubTabModel (an EmptyTabModel) for its regular model, so
+        // restore-complete must stay pending until a regular window initializes for that profile.
+        tabWindowManager.keepAllTabModelsLoaded(Set.of(0), regularA);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        requestTabbedSelector(
+                tabWindowManager, regularController.get(), regularA, regularSelector, 1);
+        RobolectricUtil.runAllBackgroundAndUi();
+        verify(regularModel).broadcastSessionRestoreComplete();
+
+        tabWindowManager.destroy();
+        destroyActivity(regularController);
+        destroyActivity(incognitoController);
+    }
+
+    private SavedTabGroup createSavedGroup(String syncId, TabGroupId groupId) {
+        SavedTabGroup group = new SavedTabGroup();
+        group.syncId = syncId;
+        group.localId = new LocalTabGroupId(groupId);
+        return group;
+    }
+
+    private void stubHeadlessSelector(@WindowId int windowId, Profile profile) {
+        TabModelSelector selector =
+                createSelectorWithModels(
+                        EmptyTabModel.getInstance(false), EmptyTabModel.getInstance(true));
+        when(selector.getProfile(false)).thenReturn(profile);
+        when(mTabModelSelectorFactory.buildHeadlessSelector(windowId, profile))
+                .thenReturn(Pair.create(selector, mDestroyable));
+    }
+
+    private void requestTabbedSelector(
+            TabWindowManagerImpl tabWindowManager,
+            Activity activity,
+            Profile owner,
+            TabModelSelector selector,
+            @WindowId int windowId) {
+        ProfileProvider provider = mock(ProfileProvider.class);
+        when(provider.getOriginalProfile()).thenReturn(owner);
+        OneshotSupplierImpl<ProfileProvider> supplier = new OneshotSupplierImpl<>();
+        supplier.set(provider);
+        requestTabbedSelector(tabWindowManager, activity, supplier, selector, windowId);
+    }
+
+    private void requestTabbedSelector(
+            TabWindowManagerImpl tabWindowManager,
+            Activity activity,
+            OneshotSupplierImpl<ProfileProvider> profileProviderSupplier,
+            TabModelSelector selector,
+            @WindowId int windowId) {
+        if (mockingDetails(selector).isMock()) {
+            doAnswer(
+                            inv -> {
+                                ProfileProvider provider = profileProviderSupplier.get();
+                                return provider == null ? null : provider.getOriginalProfile();
+                            })
+                    .when(selector)
+                    .getProfile(false);
+        }
+        when(mTabModelSelectorFactory.buildTabbedSelector(
+                        eq(activity), any(), any(), any(), any(), anyInt()))
+                .thenReturn(selector);
+        tabWindowManager.requestSelector(
+                activity,
+                mModalDialogManager,
+                profileProviderSupplier,
+                mTabCreatorManager,
+                mNextTabPolicySupplier,
+                windowId == 0 ? mMismatchedIndicesHandler0 : mMismatchedIndicesHandler1,
+                windowId,
+                SupportedProfileType.MIXED);
     }
 
     private TabModelSelector createSelectorWithModels(

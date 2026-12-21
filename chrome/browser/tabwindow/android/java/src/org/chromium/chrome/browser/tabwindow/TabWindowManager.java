@@ -290,10 +290,12 @@ public interface TabWindowManager {
     @Nullable Set<@TabId Integer> getArchivedTabIdSnapshot();
 
     /**
-     * Starts to initialize tab models for all windows with data. Some may be headless.
+     * Starts to initialize tab models for all windows with data. Some may be headless. Repeated
+     * calls for the same {@link Profile} are ignored until all windows are destroyed.
      *
-     * @param windowIds Set of persisted, usable window ids.
-     * @param profile Used to scope access.
+     * @param windowIds Set of persisted, usable window ids across all profiles. Windows not yet
+     *     loaded are loaded under {@code profile}.
+     * @param profile The regular {@link Profile} to scope access to.
      */
     void keepAllTabModelsLoaded(Set<Integer> windowIds, Profile profile);
 

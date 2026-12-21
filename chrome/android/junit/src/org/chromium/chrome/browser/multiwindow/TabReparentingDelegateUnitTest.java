@@ -34,6 +34,7 @@ import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.ApplicationStatus;
+import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -111,7 +112,7 @@ public class TabReparentingDelegateUnitTest {
                 .requestSelector(
                         mCurrentActivity,
                         /* modalDialogManager= */ null,
-                        /* profileProviderSupplier= */ null,
+                        /* profileProviderSupplier= */ new OneshotSupplierImpl<>(),
                         /* tabCreatorManager= */ null,
                         /* nextTabPolicySupplier= */ null,
                         mMismatchedIndicesHandler,
