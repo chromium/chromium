@@ -15,6 +15,7 @@ import android.graphics.Color;
 import androidx.annotation.NonNull;
 import androidx.test.filters.MediumTest;
 
+import org.hamcrest.Matchers;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -24,7 +25,8 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.transit.Triggers;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
-import org.chromium.base.test.util.DisabledTest;
+import org.chromium.base.test.util.Criteria;
+import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.app.ChromeActivity;
@@ -44,6 +46,8 @@ import org.chromium.ui.base.DeviceFormFactor;
 @CommandLineFlags.Add({ChromeSwitches.DISABLE_FIRST_RUN_EXPERIENCE})
 @Batch(Batch.PER_CLASS)
 public class CustomTabTaskDescriptionHelperTest {
+    private static final long THEME_COLOR_TIMEOUT_MS = 10000;
+
     @Rule public WebappActivityTestRule mWebappActivityTestRule = new WebappActivityTestRule();
 
     private EmbeddedTestServer mTestServer;
@@ -63,7 +67,7 @@ public class CustomTabTaskDescriptionHelperTest {
                 mTestServer.getURL("/chrome/test/data/android/theme_color_test.html");
         WebappActivity webappActivity =
                 launchWebappAndWaitTillPageLoaded(launchIntent, pageWithThemeColor);
-        ThemeTestUtils.waitForThemeColor(webappActivity, Color.RED);
+        ThemeTestUtils.waitForThemeColor(webappActivity, Color.RED, THEME_COLOR_TIMEOUT_MS);
         return webappActivity;
     }
 
@@ -74,7 +78,6 @@ public class CustomTabTaskDescriptionHelperTest {
     @Test
     @MediumTest
     @Restriction({DeviceFormFactor.PHONE})
-    @DisabledTest(message = "crbug.com/397827744")
     public void testPageHasThemeColorThemeColorInIntent() throws Exception {
         final int intentThemeColor = Color.GREEN;
 
@@ -82,7 +85,7 @@ public class CustomTabTaskDescriptionHelperTest {
         launchIntent.putExtra(WebappConstants.EXTRA_THEME_COLOR, (long) intentThemeColor);
 
         WebappActivity webappActivity = launchWebappOnPageWithRedThemeColor(launchIntent);
-        assertEquals(Color.RED, fetchTaskDescriptionColor(webappActivity));
+        waitForTaskDescriptionColor(webappActivity, Color.RED);
     }
 
     /**
@@ -92,7 +95,6 @@ public class CustomTabTaskDescriptionHelperTest {
     @Test
     @MediumTest
     @Restriction({DeviceFormFactor.PHONE})
-    @DisabledTest(message = "crbug.com/380313945")
     public void testPageNoThemeColorThemeColorInIntent() throws Exception {
         final int intentThemeColor = Color.GREEN;
         final String pageWithoutThemeColorUrl =
@@ -101,11 +103,11 @@ public class CustomTabTaskDescriptionHelperTest {
         Intent launchIntent = mWebappActivityTestRule.createIntent();
         launchIntent.putExtra(WebappConstants.EXTRA_THEME_COLOR, (long) intentThemeColor);
         WebappActivity webappActivity = launchWebappOnPageWithRedThemeColor(launchIntent);
-        assertEquals(Color.RED, fetchTaskDescriptionColor(webappActivity));
+        waitForTaskDescriptionColor(webappActivity, Color.RED);
 
         mWebappActivityTestRule.loadUrl(pageWithoutThemeColorUrl);
-        ThemeTestUtils.waitForThemeColor(webappActivity, intentThemeColor);
-        assertEquals(intentThemeColor, fetchTaskDescriptionColor(webappActivity));
+        ThemeTestUtils.waitForThemeColor(webappActivity, intentThemeColor, THEME_COLOR_TIMEOUT_MS);
+        waitForTaskDescriptionColor(webappActivity, intentThemeColor);
     }
 
     /**
@@ -115,20 +117,19 @@ public class CustomTabTaskDescriptionHelperTest {
     @Test
     @MediumTest
     @Restriction({DeviceFormFactor.PHONE})
-    @DisabledTest(message = "crbug.com/409695389")
     public void testPageNorLaunchIntentProvidesThemeColor() throws Exception {
         final String pageWithoutThemeColorUrl =
                 mTestServer.getURL("/chrome/test/data/android/simple.html");
 
         Intent launchIntent = mWebappActivityTestRule.createIntent();
         WebappActivity webappActivity = launchWebappOnPageWithRedThemeColor(launchIntent);
-        assertEquals(Color.RED, fetchTaskDescriptionColor(webappActivity));
+        waitForTaskDescriptionColor(webappActivity, Color.RED);
 
         mWebappActivityTestRule.loadUrl(pageWithoutThemeColorUrl);
         int defaultThemeColor = computeDefaultThemeColor(webappActivity);
-        ThemeTestUtils.waitForThemeColor(webappActivity, defaultThemeColor);
+        ThemeTestUtils.waitForThemeColor(webappActivity, defaultThemeColor, THEME_COLOR_TIMEOUT_MS);
         int defaultTaskDescriptionColor = webappActivity.getColor(R.color.default_primary_color);
-        assertEquals(defaultTaskDescriptionColor, fetchTaskDescriptionColor(webappActivity));
+        waitForTaskDescriptionColor(webappActivity, defaultTaskDescriptionColor);
     }
 
     /**
@@ -138,7 +139,6 @@ public class CustomTabTaskDescriptionHelperTest {
     @Test
     @MediumTest
     @Restriction({DeviceFormFactor.PHONE})
-    @DisabledTest(message = "https://crbug.com/380179652")
     public void testLaunchIntentThemeColorMadeOpaque() throws Exception {
         final int intentThemeColor = Color.argb(100, 0, 255, 0);
         final int opaqueIntentThemeColor = Color.GREEN;
@@ -148,11 +148,12 @@ public class CustomTabTaskDescriptionHelperTest {
         Intent launchIntent = mWebappActivityTestRule.createIntent();
         launchIntent.putExtra(WebappConstants.EXTRA_THEME_COLOR, (long) intentThemeColor);
         WebappActivity webappActivity = launchWebappOnPageWithRedThemeColor(launchIntent);
-        assertEquals(Color.RED, fetchTaskDescriptionColor(webappActivity));
+        waitForTaskDescriptionColor(webappActivity, Color.RED);
 
         mWebappActivityTestRule.loadUrl(pageWithoutThemeColorUrl);
-        ThemeTestUtils.waitForThemeColor(webappActivity, opaqueIntentThemeColor);
-        assertEquals(opaqueIntentThemeColor, fetchTaskDescriptionColor(webappActivity));
+        ThemeTestUtils.waitForThemeColor(
+                webappActivity, opaqueIntentThemeColor, THEME_COLOR_TIMEOUT_MS);
+        waitForTaskDescriptionColor(webappActivity, opaqueIntentThemeColor);
     }
 
     /**
@@ -209,8 +210,15 @@ public class CustomTabTaskDescriptionHelperTest {
                 () -> ThemeTestUtils.getDefaultThemeColor(activity.getActivityTab()));
     }
 
+    private static void waitForTaskDescriptionColor(Activity activity, int expectedColor) {
+        CriteriaHelper.pollInstrumentationThread(
+                () ->
+                        Criteria.checkThat(
+                                fetchTaskDescriptionColor(activity), Matchers.is(expectedColor)));
+    }
+
     /** Fetches the task description color from the ActivityManager. */
-    private static int fetchTaskDescriptionColor(Activity activity) throws Exception {
+    private static int fetchTaskDescriptionColor(Activity activity) {
         ActivityManager.TaskDescription taskDescription =
                 (ActivityManager.TaskDescription) fetchTaskDescription(activity);
         return (taskDescription == null) ? Color.TRANSPARENT : taskDescription.getPrimaryColor();
@@ -223,7 +231,7 @@ public class CustomTabTaskDescriptionHelperTest {
         return (taskDescription == null) ? null : taskDescription.getLabel();
     }
 
-    private static Object fetchTaskDescription(Activity activity) throws Exception {
+    private static Object fetchTaskDescription(Activity activity) {
         return ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     try {
