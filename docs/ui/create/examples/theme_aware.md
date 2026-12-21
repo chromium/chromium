@@ -64,22 +64,23 @@ is necessary.
 
 
 ``` cpp
-  SetTitle(l10n_util::GetStringUTF16(IDS_COLORED_DIALOG_TITLE));
-
-  SetLayoutManager(std::make_unique<views::FillLayout>());
-  set_margins(views::LayoutProvider::Get()->GetDialogInsetsForContentType(
-      views::DialogContentType::kControl, views::DialogContentType::kControl));
-
-  textfield_ = AddChildView(std::make_unique<views::Textfield>());
-  textfield_->SetPlaceholderText(
-      l10n_util::GetStringUTF16(IDS_COLORED_DIALOG_TEXTFIELD_PLACEHOLDER));
-  textfield_->GetViewAccessibility().SetName(
-      l10n_util::GetStringUTF16(IDS_COLORED_DIALOG_TEXTFIELD_AX_LABEL));
-  textfield_->set_controller(this);
-
-  SetButtonLabel(ui::mojom::DialogButton::kOk,
-                 l10n_util::GetStringUTF16(IDS_COLORED_DIALOG_SUBMIT_BUTTON));
-  SetButtonEnabled(ui::mojom::DialogButton::kOk, false);
+  Builder<DialogDelegateView>(this)
+      .SetTitle(l10n_util::GetStringUTF16(IDS_COLORED_DIALOG_TITLE))
+      .SetShowCloseButton(false)
+      .SetUseDefaultFillLayout(true)
+      .set_margins(LayoutProvider::Get()->GetDialogInsetsForContentType(
+          DialogContentType::kControl, DialogContentType::kControl))
+      .SetButtonLabel(
+          ui::mojom::DialogButton::kOk,
+          l10n_util::GetStringUTF16(IDS_COLORED_DIALOG_SUBMIT_BUTTON))
+      .SetButtonEnabled(ui::mojom::DialogButton::kOk, false)
+      .AddChild(Builder<Textfield>()
+                    .CopyAddressTo(&textfield_)
+                    .SetPlaceholderText(l10n_util::GetStringUTF16(
+                        IDS_COLORED_DIALOG_TEXTFIELD_PLACEHOLDER))
+                    .SetAccessibleName(l10n_util::GetStringUTF16(
+                        IDS_COLORED_DIALOG_TEXTFIELD_AX_LABEL)))
+      .BuildChildren();
 ```
 
 
@@ -133,44 +134,24 @@ the colors are calculated) may not even work correctly to begin with.
 
 The button in the main UI contains an icon. Using a vector icon (as shown in
 the example) makes it easy to re-rasterize to the correct color any time the
-theme changes.
+theme changes. `MdTextButton` does this automatically: whenever the theme
+changes, it recolors a vector icon set for its normal state to match its text
+color.
 
 
 ``` cpp
-AddChildView(std::make_unique<TextVectorImageButton>(
-      base::BindRepeating(&ColoredDialogChooser::ButtonPressed,
-                          base::Unretained(this)),
-      l10n_util::GetStringUTF16(IDS_COLORED_DIALOG_CHOOSER_BUTTON),
-      views::kInfoIcon));
+Builder<MdTextButton>()
+    .SetText(l10n_util::GetStringUTF16(IDS_COLORED_DIALOG_CHOOSER_BUTTON))
+    .SetCallback(base::BindRepeating(&ColoredDialogExample::ButtonPressed,
+                                     base::Unretained(this)))
+    .SetImageModel(Button::STATE_NORMAL,
+                   ui::ImageModel::FromVectorIcon(kInfoIcon))
 ```
 
 While it's possible to create theme-aware or theme-neutral UI with bitmap
 images as well, it's generally more difficult. Since vector icons typically
 also provide better support for different scale factors than bitmaps do,
 vector imagery is preferable in most cases.
-
-The following code snippet shows how to make the icon color adapt to the theme
-change.
-
-``` cpp
-class TextVectorImageButton : public views::MdTextButton {
-public:
- TextVectorImageButton(PressedCallback callback,
-                       const std::u16string& text,
-                       const gfx::VectorIcon& icon)
-     : MdTextButton(std::move(callback), text), icon_(icon) {}
- TextVectorImageButton(const TextVectorImageButton&) = delete;
- TextVectorImageButton& operator=(const TextVectorImageButton&) = delete;
- ~TextVectorImageButton() override = default;
-
- void OnThemeChanged() override {
-   views::MdTextButton::OnThemeChanged();
-
-   // Use the text color for the associated vector image.
-   SetImage(views::Button::ButtonState::STATE_NORMAL,
-            gfx::CreateVectorIcon(icon_, label()->GetEnabledColor()));
- }
-```
 
 
 ## Learn more

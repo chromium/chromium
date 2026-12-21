@@ -7,10 +7,10 @@
 
 #include <string_view>
 
+#include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/timer/timer.h"
 #include "ui/base/metadata/metadata_header_macros.h"
-#include "ui/views/controls/textfield/textfield_controller.h"
 #include "ui/views/examples/example_base.h"
 #include "ui/views/view.h"
 #include "ui/views/window/dialog_delegate.h"
@@ -18,11 +18,11 @@
 namespace views {
 
 class Label;
+class Textfield;
 
 namespace examples {
 
-class ColoredDialog : public views::DialogDelegateView,
-                      public views::TextfieldController {
+class ColoredDialog : public views::DialogDelegateView {
   METADATA_HEADER(ColoredDialog, views::DialogDelegateView)
 
  public:
@@ -33,34 +33,12 @@ class ColoredDialog : public views::DialogDelegateView,
   ColoredDialog& operator=(const ColoredDialog&) = delete;
   ~ColoredDialog() override;
 
- protected:
-  // views::DialogDelegateView
-  bool ShouldShowCloseButton() const override;
-
-  // views::TextfieldController
-  void ContentsChanged(Textfield* sender,
-                       const std::u16string& new_contents) override;
-
  private:
-  raw_ptr<views::Textfield> textfield_;
-};
+  // Enables the OK button only while the textfield isn't empty.
+  void OnTextChanged();
 
-class ColoredDialogChooser : public views::View {
-  METADATA_HEADER(ColoredDialogChooser, views::View)
-
- public:
-  ColoredDialogChooser();
-  ColoredDialogChooser(const ColoredDialogChooser&) = delete;
-  ColoredDialogChooser& operator=(const ColoredDialogChooser&) = delete;
-  ~ColoredDialogChooser() override;
-
-  void ButtonPressed();
-
- private:
-  void OnFeedbackSubmit(std::u16string_view text);
-
-  raw_ptr<views::Label> confirmation_label_;
-  base::OneShotTimer confirmation_timer_;
+  raw_ptr<views::Textfield> textfield_ = nullptr;
+  base::CallbackListSubscription text_changed_subscription_;
 };
 
 // An example that exercises BubbleDialogDelegateView or DialogDelegateView.
@@ -73,6 +51,16 @@ class VIEWS_EXAMPLES_EXPORT ColoredDialogExample : public ExampleBase {
 
   // ExampleBase
   void CreateExampleView(views::View* container) override;
+
+ private:
+  // Shows the colored dialog.
+  void ButtonPressed();
+
+  // Briefly shows the text submitted in the colored dialog.
+  void OnFeedbackSubmit(std::u16string_view text);
+
+  raw_ptr<views::Label> confirmation_label_ = nullptr;
+  base::OneShotTimer confirmation_timer_;
 };
 
 }  // namespace examples
