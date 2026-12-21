@@ -11456,6 +11456,66 @@
             ]
         }
     ],
+    "HTMLParserAttrCache": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop",
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "HTMLParserAttrCache"
+                    ]
+                }
+            ]
+        }
+    ],
+    "HTMLParserBuiltinElementFastPath": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop",
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "HTMLParserBuiltinElementFastPath"
+                    ]
+                }
+            ]
+        }
+    ],
+    "HTMLParserFastElementInsert": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop",
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "HTMLParserFastElementInsert"
+                    ]
+                }
+            ]
+        }
+    ],
     "HTMLPreloadScannerSkipInertMarkup": [
         {
             "platforms": [
