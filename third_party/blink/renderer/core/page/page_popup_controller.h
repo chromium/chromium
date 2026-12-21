@@ -92,7 +92,7 @@ class CORE_EXPORT PagePopupController : public ScriptWrappable,
   void debugLog(const String&);
 
  private:
-  const raw_ref<PagePopup, UnprotectedInRelease | DanglingUntriaged> popup_;
+  const raw_ref<PagePopup, DanglingUntriaged> popup_;
   std::optional<gfx::Point> popup_origin_;
 
   Vector<gfx::Rect> options_bounds_;

@@ -69,8 +69,7 @@ class CORE_EXPORT LinkHighlight final : public GarbageCollected<LinkHighlight> {
 
   Member<Page> page_;
   std::unique_ptr<LinkHighlightImpl> impl_;
-  raw_ptr<cc::AnimationHost, UnprotectedInRelease | DanglingUntriaged>
-      animation_host_ = nullptr;
+  raw_ptr<cc::AnimationHost, DanglingUntriaged> animation_host_ = nullptr;
   scoped_refptr<cc::AnimationTimeline> timeline_;
 };
 

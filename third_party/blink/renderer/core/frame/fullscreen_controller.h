@@ -97,7 +97,7 @@ class CORE_EXPORT FullscreenController {
 
   void EnterFullscreenCallback(bool granted);
 
-  raw_ptr<WebViewImpl, UnprotectedInRelease | DanglingUntriaged> web_view_base_;
+  raw_ptr<WebViewImpl, DanglingUntriaged> web_view_base_;
 
   // State is used to avoid unnecessary enter/exit requests.
   enum class State {

@@ -414,8 +414,7 @@ class DeprecationTest : public testing::Test {
 
   test::TaskEnvironment task_environment_;
   std::unique_ptr<DummyPageHolder> dummy_;
-  const raw_ref<Deprecation, UnprotectedInRelease | DanglingUntriaged>
-      deprecation_;
+  const raw_ref<Deprecation, DanglingUntriaged> deprecation_;
 };
 
 TEST_F(DeprecationTest, InspectorDisablesDeprecation) {

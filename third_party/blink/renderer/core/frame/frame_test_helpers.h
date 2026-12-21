@@ -329,7 +329,7 @@ class TestWebFrameWidget : public WebFrameWidgetImpl {
   bool AllowsScrollResampling() override { return false; }
 
  private:
-  raw_ptr<cc::FakeLayerTreeFrameSink, UnprotectedInRelease | DanglingUntriaged>
+  raw_ptr<cc::FakeLayerTreeFrameSink, DanglingUntriaged>
       last_created_frame_sink_ = nullptr;
   Vector<std::unique_ptr<blink::WebCoalescedInputEvent>>
       injected_scroll_events_;
@@ -526,7 +526,7 @@ class WebViewHelper : public ScopedMockOverlayScrollbars {
 
   bool viewport_enabled_ = false;
 
-  raw_ptr<WebViewImpl, UnprotectedInRelease | DanglingUntriaged> web_view_;
+  raw_ptr<WebViewImpl, DanglingUntriaged> web_view_;
 
   std::unique_ptr<WebViewClient> owned_web_view_client_;
 
@@ -535,7 +535,7 @@ class WebViewHelper : public ScopedMockOverlayScrollbars {
   CreateWebFrameWidgetCallback create_widget_callback_wrapper_;
 
   // The Platform should not change during the lifetime of the test!
-  const raw_ptr<Platform, UnprotectedInRelease | DanglingUntriaged> platform_;
+  const raw_ptr<Platform, DanglingUntriaged> platform_;
 };
 
 // Minimal implementation of WebLocalFrameClient needed for unit tests that load

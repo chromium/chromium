@@ -751,8 +751,7 @@ class CORE_EXPORT WebLocalFrameImpl final
   // Whether the current selection was made by script rather than by the user.
   bool IsSelectionSetByScript();
 
-  raw_ptr<WebLocalFrameClient, UnprotectedInRelease | DanglingUntriaged>
-      client_;
+  raw_ptr<WebLocalFrameClient, DanglingUntriaged> client_;
 
   // TODO(dcheng): Inline this field directly rather than going through Member.
   const Member<LocalFrameClientImpl> local_frame_client_;
@@ -768,13 +767,12 @@ class CORE_EXPORT WebLocalFrameImpl final
 
   Member<WebDevToolsAgentImpl> dev_tools_agent_;
 
-  raw_ptr<WebAutofillClient, UnprotectedInRelease | DanglingUntriaged>
-      autofill_client_ = nullptr;
+  raw_ptr<WebAutofillClient, DanglingUntriaged> autofill_client_ = nullptr;
 
-  raw_ptr<WebContentCaptureClient, UnprotectedInRelease | DanglingUntriaged>
-      content_capture_client_ = nullptr;
+  raw_ptr<WebContentCaptureClient, DanglingUntriaged> content_capture_client_ =
+      nullptr;
 
-  raw_ptr<WebContentSettingsClient, UnprotectedInRelease | DanglingUntriaged>
+  raw_ptr<WebContentSettingsClient, DanglingUntriaged>
       content_settings_client_ = nullptr;
 
   Member<FindInPage> find_in_page_;
@@ -788,16 +786,13 @@ class CORE_EXPORT WebLocalFrameImpl final
   Member<ChromePrintContext> print_context_;
 
   // Borrowed pointers to Mojo objects.
-  raw_ptr<InterfaceRegistry, UnprotectedInRelease | DanglingUntriaged>
-      interface_registry_;
+  raw_ptr<InterfaceRegistry, DanglingUntriaged> interface_registry_;
 
   WebInputMethodControllerImpl input_method_controller_;
 
-  raw_ptr<WebTextCheckClient, UnprotectedInRelease | DanglingUntriaged>
-      text_check_client_;
+  raw_ptr<WebTextCheckClient, DanglingUntriaged> text_check_client_;
 
-  raw_ptr<WebSpellCheckPanelHostClient,
-          UnprotectedInRelease | DanglingUntriaged>
+  raw_ptr<WebSpellCheckPanelHostClient, DanglingUntriaged>
       spell_check_panel_host_client_;
 
   mojom::BackForwardCacheNotRestoredReasonsPtr not_restored_reasons_;

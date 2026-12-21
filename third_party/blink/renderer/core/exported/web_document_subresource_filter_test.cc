@@ -114,8 +114,7 @@ class SubresourceFilteringWebFrameClient
 
  private:
   // Weak, owned by WebDocumentLoader.
-  raw_ptr<TestDocumentSubresourceFilter,
-          UnprotectedInRelease | DanglingUntriaged>
+  raw_ptr<TestDocumentSubresourceFilter, DanglingUntriaged>
       subresource_filter_ = nullptr;
   TestDocumentSubresourceFilter::LoadPolicy load_policy_for_next_load_;
 };

@@ -241,7 +241,7 @@ class TestData {
 
  private:
   gfx::Size size_;
-  raw_ptr<WebViewImpl, UnprotectedInRelease | DanglingUntriaged> web_view_;
+  raw_ptr<WebViewImpl, DanglingUntriaged> web_view_;
 };
 
 class AutoResizeWebViewClient : public WebViewClient {
@@ -6210,8 +6210,7 @@ class ViewReusingWebFrameClient
   void SetWebView(WebView* view) { web_view_ = view; }
 
  private:
-  raw_ptr<WebView, UnprotectedInRelease | DanglingUntriaged> web_view_ =
-      nullptr;
+  raw_ptr<WebView, DanglingUntriaged> web_view_ = nullptr;
 };
 
 TEST_F(WebViewTest,
@@ -7109,9 +7108,8 @@ class MojoTestHelper {
   WebViewImpl* WebView() const { return web_view_; }
 
  private:
-  raw_ptr<WebViewImpl, UnprotectedInRelease | DanglingUntriaged> web_view_;
-  const raw_ref<frame_test_helpers::WebViewHelper,
-                UnprotectedInRelease | DanglingUntriaged>
+  raw_ptr<WebViewImpl, DanglingUntriaged> web_view_;
+  const raw_ref<frame_test_helpers::WebViewHelper, DanglingUntriaged>
       web_view_helper_;
   frame_test_helpers::TestWebFrameClient web_frame_client_;
 };
@@ -7215,7 +7213,7 @@ class ShowUnhandledTapTest : public WebViewTest {
     EXPECT_EQ(expected, mock_notifier_.WasUnhandledTap());
   }
 
-  raw_ptr<WebViewImpl, UnprotectedInRelease | DanglingUntriaged> web_view_;
+  raw_ptr<WebViewImpl, DanglingUntriaged> web_view_;
   MockUnhandledTapNotifierImpl mock_notifier_;
 
  private:
@@ -8106,8 +8104,7 @@ TEST_F(WebViewTest, DetachPluginInLayout) {
     }
 
    private:
-    raw_ptr<WebLocalFrame, UnprotectedInRelease | DanglingUntriaged>
-        frame_;  // Unowned
+    raw_ptr<WebLocalFrame, DanglingUntriaged> frame_;  // Unowned
     raw_ptr<bool> destroyed_;
   };
 
@@ -8357,8 +8354,7 @@ class MockClockAdvancingWebFrameClient
   }
 
  private:
-  const raw_ref<base::test::TaskEnvironment,
-                UnprotectedInRelease | DanglingUntriaged>
+  const raw_ref<base::test::TaskEnvironment, DanglingUntriaged>
       task_environment_;
   base::TimeDelta event_handling_delay_;
 };

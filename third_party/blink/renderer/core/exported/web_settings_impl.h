@@ -293,7 +293,7 @@ class CORE_EXPORT WebSettingsImpl final : public WebSettings {
   void SetXSLTDeprecationBannerSuppressed(bool);
 
  private:
-  raw_ptr<Settings, UnprotectedInRelease | DanglingUntriaged> settings_;
+  raw_ptr<Settings, DanglingUntriaged> settings_;
   Persistent<DevToolsEmulator> dev_tools_emulator_;
   bool render_v_sync_notification_enabled_;
   bool auto_zoom_focused_editable_to_legible_scale_;

@@ -183,9 +183,7 @@ class MockReportingServiceProxy : public mojom::blink::ReportingServiceProxy {
     }
   }
 
-  const raw_ref<const BrowserInterfaceBrokerProxy,
-                UnprotectedInRelease | DanglingUntriaged>
-      broker_;
+  const raw_ref<const BrowserInterfaceBrokerProxy, DanglingUntriaged> broker_;
   mojo::ReceiverSet<ReportingServiceProxy> receivers_;
   base::OnceClosure reached_callback_;
 

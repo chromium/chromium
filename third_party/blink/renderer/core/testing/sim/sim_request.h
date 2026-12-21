@@ -100,14 +100,12 @@ class SimRequestBase {
   bool started_ = false;
   WebURLResponse response_;
   std::optional<WebURLError> error_;
-  raw_ptr<URLLoaderClient, UnprotectedInRelease | DanglingUntriaged> client_ =
-      nullptr;
+  raw_ptr<URLLoaderClient, DanglingUntriaged> client_ = nullptr;
   unsigned total_encoded_data_length_ = 0;
   HashMap<String, String> response_http_headers_;
   Vector<String> dns_aliases_;
   int response_http_status_;
-  raw_ptr<StaticDataNavigationBodyLoader,
-          UnprotectedInRelease | DanglingUntriaged>
+  raw_ptr<StaticDataNavigationBodyLoader, DanglingUntriaged>
       navigation_body_loader_ = nullptr;
 };
 

@@ -162,8 +162,7 @@ class CORE_EXPORT WebSharedWorkerImpl final : public WebSharedWorker {
   mojo::Remote<mojom::blink::SharedWorkerHost> host_;
 
   // |client_| owns |this|.
-  raw_ptr<WebSharedWorkerClient, UnprotectedInRelease | DanglingUntriaged>
-      client_;
+  raw_ptr<WebSharedWorkerClient, DanglingUntriaged> client_;
 
   using PendingChannel =
       std::pair<int /* connection_request_id */, blink::MessagePortChannel>;

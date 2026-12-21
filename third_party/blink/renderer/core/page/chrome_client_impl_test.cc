@@ -147,8 +147,8 @@ class CreateWindowTest : public testing::Test {
   test::TaskEnvironment task_environment_;
   ViewCreatingClient web_frame_client_;
   frame_test_helpers::WebViewHelper helper_;
-  raw_ptr<WebViewImpl, UnprotectedInRelease | DanglingUntriaged> web_view_;
-  raw_ptr<WebLocalFrame, UnprotectedInRelease | DanglingUntriaged> main_frame_;
+  raw_ptr<WebViewImpl, DanglingUntriaged> web_view_;
+  raw_ptr<WebLocalFrame, DanglingUntriaged> main_frame_;
   Persistent<ChromeClientImpl> chrome_client_impl_;
 };
 
@@ -485,7 +485,7 @@ class PagePopupSuppressionTest : public testing::Test {
  protected:
   test::TaskEnvironment task_environment_;
   frame_test_helpers::WebViewHelper helper_;
-  raw_ptr<WebViewImpl, UnprotectedInRelease | DanglingUntriaged> web_view_;
+  raw_ptr<WebViewImpl, DanglingUntriaged> web_view_;
   Persistent<WebLocalFrameImpl> main_frame_;
   Persistent<ChromeClientImpl> chrome_client_impl_;
   Persistent<FakeColorChooserClient> color_chooser_client_;
@@ -524,7 +524,7 @@ class FileChooserQueueTest : public testing::Test {
 
   test::TaskEnvironment task_environment_;
   frame_test_helpers::WebViewHelper helper_;
-  raw_ptr<WebViewImpl, UnprotectedInRelease | DanglingUntriaged> web_view_;
+  raw_ptr<WebViewImpl, DanglingUntriaged> web_view_;
   Persistent<ChromeClientImpl> chrome_client_impl_;
 };
 
@@ -751,8 +751,8 @@ class ChromeClientImplAutofillTest : public testing::Test {
 
   test::TaskEnvironment task_environment_;
   frame_test_helpers::WebViewHelper helper_;
-  raw_ptr<WebViewImpl, UnprotectedInRelease | DanglingUntriaged> web_view_;
-  raw_ptr<WebLocalFrame, UnprotectedInRelease | DanglingUntriaged> main_frame_;
+  raw_ptr<WebViewImpl, DanglingUntriaged> web_view_;
+  raw_ptr<WebLocalFrame, DanglingUntriaged> main_frame_;
   Persistent<ChromeClientImpl> chrome_client_impl_;
 };
 

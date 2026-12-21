@@ -451,8 +451,7 @@ class CORE_EXPORT LocalFrameMetricsAggregator
     intersection_observer_sample_period_ = period;
   }
 
-  raw_ptr<const base::TickClock, UnprotectedInRelease | DanglingUntriaged>
-      clock_;
+  raw_ptr<const base::TickClock, DanglingUntriaged> clock_;
 
   // Event and metric data
   AbsoluteMetricRecord primary_metric_;

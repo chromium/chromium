@@ -21,8 +21,7 @@ enum class ResourceType : uint8_t;
 
 struct CORE_EXPORT CSPOperativeDirective {
   CSPDirectiveName type;
-  raw_ptr<const network::mojom::blink::CSPSourceList,
-          UnprotectedInRelease | DanglingUntriaged>
+  raw_ptr<const network::mojom::blink::CSPSourceList, DanglingUntriaged>
       source_list;
 };
 

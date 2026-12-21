@@ -168,9 +168,7 @@ class TestPlugin : public FakeWebPlugin {
  private:
   ~TestPlugin() override = default;
 
-  const raw_ptr<TestPluginWebFrameClient,
-                UnprotectedInRelease | DanglingUntriaged>
-      test_client_;
+  const raw_ptr<TestPluginWebFrameClient, DanglingUntriaged> test_client_;
 };
 
 // Subclass of FakeWebPlugin used for testing edit commands, so HasSelection()

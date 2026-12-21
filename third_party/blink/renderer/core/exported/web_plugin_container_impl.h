@@ -242,8 +242,8 @@ class CORE_EXPORT WebPluginContainerImpl final
 
   Member<HTMLPlugInElement> element_;
   Member<MouseLockLostListener> mouse_lock_lost_listener_;
-  raw_ptr<WebPlugin, UnprotectedInRelease | DanglingUntriaged> web_plugin_;
-  raw_ptr<cc::Layer, UnprotectedInRelease | DanglingUntriaged> layer_ = nullptr;
+  raw_ptr<WebPlugin, DanglingUntriaged> web_plugin_;
+  raw_ptr<cc::Layer, DanglingUntriaged> layer_ = nullptr;
   TouchEventRequestType touch_event_request_type_ = kTouchEventRequestTypeNone;
   bool wants_wheel_events_ = false;
 

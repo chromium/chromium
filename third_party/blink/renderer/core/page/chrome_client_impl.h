@@ -358,8 +358,7 @@ class CORE_EXPORT ChromeClientImpl final : public ChromeClient {
       LocalFrame& frame,
       int minimum_size = blink::kMinimumWindowSize);
 
-  raw_ptr<WebViewImpl, UnprotectedInRelease | DanglingUntriaged>
-      web_view_;  // Weak pointer.
+  raw_ptr<WebViewImpl, DanglingUntriaged> web_view_;  // Weak pointer.
   HeapHashSet<WeakMember<PopupOpeningObserver>> popup_opening_observers_;
   HeapVector<Member<FileChooser>> file_chooser_queue_;
   ui::Cursor last_set_mouse_cursor_for_testing_;

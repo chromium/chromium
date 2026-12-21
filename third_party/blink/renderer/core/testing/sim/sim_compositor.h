@@ -78,10 +78,8 @@ class SimCompositor final {
   cc::LayerTreeHost* LayerTreeHost() const;
 
  private:
-  raw_ptr<WebViewImpl, UnprotectedInRelease | DanglingUntriaged> web_view_ =
-      nullptr;
-  raw_ptr<cc::LayerTreeHost, UnprotectedInRelease | DanglingUntriaged>
-      layer_tree_host_ = nullptr;
+  raw_ptr<WebViewImpl, DanglingUntriaged> web_view_ = nullptr;
+  raw_ptr<cc::LayerTreeHost, DanglingUntriaged> layer_tree_host_ = nullptr;
 
   base::TimeTicks last_frame_time_;
 

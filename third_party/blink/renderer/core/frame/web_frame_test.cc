@@ -1489,7 +1489,7 @@ class WebFrameCSSCallbackTest : public testing::Test {
 
   test::TaskEnvironment task_environment_;
   frame_test_helpers::WebViewHelper helper_;
-  raw_ptr<WebLocalFrame, UnprotectedInRelease | DanglingUntriaged> frame_;
+  raw_ptr<WebLocalFrame, DanglingUntriaged> frame_;
   CSSCallbackWebFrameObserver observer_;
 };
 
@@ -5237,7 +5237,7 @@ class ContextLifetimeTestWebFrameClient
              world_id == other->world_id;
     }
 
-    raw_ptr<WebLocalFrame, UnprotectedInRelease | DanglingUntriaged> frame;
+    raw_ptr<WebLocalFrame, DanglingUntriaged> frame;
     v8::Persistent<v8::Context> context;
     int32_t world_id;
   };
@@ -5286,11 +5286,9 @@ class ContextLifetimeTestWebFrameClient
   }
 
  private:
-  const raw_ref<Vector<std::unique_ptr<Notification>>,
-                UnprotectedInRelease | DanglingUntriaged>
+  const raw_ref<Vector<std::unique_ptr<Notification>>, DanglingUntriaged>
       create_notifications_;
-  const raw_ref<Vector<std::unique_ptr<Notification>>,
-                UnprotectedInRelease | DanglingUntriaged>
+  const raw_ref<Vector<std::unique_ptr<Notification>>, DanglingUntriaged>
       release_notifications_;
 };
 
@@ -9986,8 +9984,7 @@ class WebFrameSwapTestClient : public frame_test_helpers::TestWebFrameClient {
       client_->DidChangeFrameOwnerProperties(std::move(properties));
     }
 
-    raw_ptr<WebFrameSwapTestClient, UnprotectedInRelease | DanglingUntriaged>
-        client_;
+    raw_ptr<WebFrameSwapTestClient, DanglingUntriaged> client_;
   };
 
   std::unique_ptr<TestLocalFrameHostForFrameOwnerPropertiesChanges>
@@ -12673,7 +12670,7 @@ class WebRemoteFrameVisibilityChangeTest : public WebFrameTest {
  private:
   TestRemoteFrameHostForVisibility remote_frame_host_;
   frame_test_helpers::WebViewHelper web_view_helper_;
-  raw_ptr<WebLocalFrame, UnprotectedInRelease | DanglingUntriaged> frame_;
+  raw_ptr<WebLocalFrame, DanglingUntriaged> frame_;
   Persistent<WebRemoteFrameImpl> web_remote_frame_;
 };
 
@@ -12777,7 +12774,7 @@ class WebLocalFrameVisibilityChangeTest
   TestLocalFrameHostForVisibility child_host_;
   frame_test_helpers::TestWebFrameClient child_client_;
   frame_test_helpers::WebViewHelper web_view_helper_;
-  raw_ptr<WebLocalFrame, UnprotectedInRelease | DanglingUntriaged> frame_;
+  raw_ptr<WebLocalFrame, DanglingUntriaged> frame_;
 };
 
 TEST_F(WebLocalFrameVisibilityChangeTest, FrameVisibilityChange) {
@@ -16330,8 +16327,7 @@ class IframeBeginNavivationCountTestWebFrameClient
   TestNewWindowWebFrameClient* iframe_client() const { return client_; }
 
  private:
-  raw_ptr<TestNewWindowWebFrameClient, UnprotectedInRelease | DanglingUntriaged>
-      client_ = nullptr;
+  raw_ptr<TestNewWindowWebFrameClient, DanglingUntriaged> client_ = nullptr;
 };
 
 TEST_F(WebFrameTest, SandboxedIframePopupCtrlClick) {

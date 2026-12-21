@@ -50,8 +50,7 @@ class SimNetwork final : public URLLoaderTestDelegate {
                         int64_t total_decoded_body_length) override;
   bool FillNavigationParamsResponse(WebNavigationParams*) override;
 
-  raw_ptr<SimRequestBase, UnprotectedInRelease | DanglingUntriaged>
-      current_request_;
+  raw_ptr<SimRequestBase, DanglingUntriaged> current_request_;
   HashMap<String, SimRequestBase*> requests_;
 };
 

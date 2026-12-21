@@ -109,8 +109,7 @@ class WebTestWebFrameWidgetImpl : public WebFrameWidgetImpl,
   std::unique_ptr<content::EventSender> event_sender_;
   std::optional<display::ScreenInfos> screen_infos_for_testing_;
 
-  const raw_ptr<content::TestRunner, UnprotectedInRelease | DanglingUntriaged>
-      test_runner_;
+  const raw_ptr<content::TestRunner, DanglingUntriaged> test_runner_;
 
   // For collapsing multiple simulated ScheduleAnimation() calls.
   bool animation_scheduled_ = false;

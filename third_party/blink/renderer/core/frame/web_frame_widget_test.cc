@@ -3478,7 +3478,7 @@ class EventHandlingWebFrameWidgetSimTest : public SimTest {
     int64_t GetTraceId() const override { return 0; }
 
    private:
-    const raw_ptr<State, UnprotectedInRelease | DanglingUntriaged> state_;
+    const raw_ptr<State, DanglingUntriaged> state_;
   };
 
   // A test `WebFrameWidget` implementation that fakes handling of an event.

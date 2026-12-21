@@ -52,8 +52,7 @@ class PageTestBase : public testing::Test, public ScopedMockOverlayScrollbars {
    private:
     void BindClipboardHost(mojo::ScopedMessagePipeHandle handle);
 
-    raw_ptr<const blink::BrowserInterfaceBrokerProxy,
-            UnprotectedInRelease | DanglingUntriaged>
+    raw_ptr<const blink::BrowserInterfaceBrokerProxy, DanglingUntriaged>
         interface_broker_ = nullptr;
     MockClipboardHost host_;
   };

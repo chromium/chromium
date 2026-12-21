@@ -1220,8 +1220,7 @@ class CORE_EXPORT LocalFrame final
 
   HistoryUserActivationState history_user_activation_state_;
 
-  const raw_ptr<InterfaceRegistry, UnprotectedInRelease | DanglingUntriaged>
-      interface_registry_;
+  const raw_ptr<InterfaceRegistry, DanglingUntriaged> interface_registry_;
 
   mojom::blink::ViewportIntersectionState intersection_state_;
 

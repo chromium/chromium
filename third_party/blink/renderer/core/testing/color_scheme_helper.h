@@ -37,7 +37,7 @@ class ColorSchemeHelper {
   void SetEmulatedForcedColors(Document& document, bool is_dark_theme);
 
  private:
-  const raw_ref<Settings, UnprotectedInRelease | DanglingUntriaged> settings_;
+  const raw_ref<Settings, DanglingUntriaged> settings_;
   mojom::PreferredColorScheme default_preferred_root_scrollbar_color_scheme_ =
       mojom::PreferredColorScheme::kLight;
   mojom::PreferredColorScheme default_preferred_color_scheme_ =

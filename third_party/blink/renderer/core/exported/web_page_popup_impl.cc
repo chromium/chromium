@@ -386,7 +386,7 @@ class PagePopupChromeClient final : public EmptyChromeClient {
         delta, granularity, scrollable_area_element_id, injected_type);
   }
 
-  raw_ptr<WebPagePopupImpl, UnprotectedInRelease | DanglingUntriaged> popup_;
+  raw_ptr<WebPagePopupImpl, DanglingUntriaged> popup_;
   mutable display::ScreenInfos constrained_screen_infos_;
 };
 

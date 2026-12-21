@@ -85,8 +85,7 @@ class FakeWebPlugin : public WebPlugin {
   WebPluginContainer* Container() const override { return container_; }
 
  private:
-  raw_ptr<WebPluginContainer, UnprotectedInRelease | DanglingUntriaged>
-      container_;
+  raw_ptr<WebPluginContainer, DanglingUntriaged> container_;
 };
 
 }  // namespace blink

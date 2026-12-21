@@ -1403,8 +1403,7 @@ class CORE_EXPORT WebFrameWidgetImpl
   DragStartInterceptorCallback drag_start_interceptor_;
 
   // A callback client for non-composited frame widgets.
-  raw_ptr<WebNonCompositedWidgetClient,
-          UnprotectedInRelease | DanglingUntriaged>
+  raw_ptr<WebNonCompositedWidgetClient, DanglingUntriaged>
       non_composited_client_ = nullptr;
 
   // This struct contains data that is only valid for child local root widgets.
