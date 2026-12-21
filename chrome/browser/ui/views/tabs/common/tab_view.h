@@ -23,7 +23,6 @@
 #include "chrome/browser/ui/views/tabs/tab/tab_context_menu_controller.h"
 #include "chrome/common/buildflags.h"
 #include "components/tabs/public/tab_interface.h"
-#include "third_party/skia/include/core/SkScalar.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/gfx/canvas.h"
 #include "ui/views/context_menu_controller.h"
@@ -93,6 +92,7 @@ class TabView : public views::View,
   void ShowHover(TabStyle::ShowHoverStyle style);
   void HideHover(TabStyle::HideHoverStyle style);
   void OnHoverStateChanged(base::PassKey<SplitTabView>);
+  void OnSplitMergedStateChanged(base::PassKey<SplitTabView>);
   bool IsHoverAnimationActive() const;
 
   std::optional<SkColor> GetBackgroundColor();
@@ -216,7 +216,7 @@ class TabView : public views::View,
 
   bool IsInExpandOnHover(int width) const;
 
-  SkScalar GetCornerRadius() const;
+  bool ShouldPaintMergedWithSplit() const;
 
   void UpdateClipPathAndRoundedCorners();
 

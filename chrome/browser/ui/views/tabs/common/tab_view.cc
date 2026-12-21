@@ -16,6 +16,7 @@
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
 #include "base/time/time.h"
+#include "base/types/pass_key.h"
 #include "chrome/browser/dictation/dictation_keyed_service.h"
 #include "chrome/browser/glic/browser_ui/tab_underline_controller.h"
 #include "chrome/browser/glic/browser_ui/tab_underline_view.h"
@@ -72,6 +73,7 @@
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkPathBuilder.h"
 #include "third_party/skia/include/core/SkRRect.h"
+#include "third_party/skia/include/core/SkScalar.h"
 #include "ui/accessibility/ax_enums.mojom-shared.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
@@ -199,6 +201,9 @@ class TabStyleViewDelegateImpl : public TabStyleViewDelegate {
   }
 
   bool IsSplit() const override { return tab_view_->split(); }
+  bool ShouldPaintMergedWithSplit() const override {
+    return tab_view_->ShouldPaintMergedWithSplit();
+  }
   std::optional<split_tabs::SplitTabId> GetSplit() const override {
     const tabs::TabInterface* tab_interface = tab_view_->GetTabInterface();
     return tab_interface ? tab_interface->GetSplit() : std::nullopt;
@@ -475,6 +480,12 @@ void TabView::HideHover(TabStyle::HideHoverStyle style) {
 
 void TabView::OnHoverStateChanged(base::PassKey<SplitTabView>) {
   OnHoverStateChanged();
+}
+
+void TabView::OnSplitMergedStateChanged(base::PassKey<SplitTabView>) {
+  UpdateBorder();
+  UpdateClipPathAndRoundedCorners();
+  SchedulePaint();
 }
 
 bool TabView::IsHovering() const {
@@ -824,8 +835,9 @@ void TabView::OnPaint(gfx::Canvas* canvas) {
   }
 
   // Split pinned vertical tabs have a merged background rendered in
-  // `SplitTabView`, so only paint the inner agent activity rim on this view.
-  if (pinned_ && split_) {
+  // `SplitTabView` once they finish animating into the split, so only paint the
+  // inner agent activity rim on this view.
+  if (ShouldPaintMergedWithSplit()) {
     if (HasAgentActivityEffect()) {
       PaintAgentActivityEffect(canvas);
     }
@@ -954,7 +966,8 @@ void TabView::UpdateClipPathAndRoundedCorners() {
 }
 
 void TabView::UpdateLayerRoundedCorners() {
-  const SkScalar corner_radius = GetCornerRadius();
+  const SkScalar corner_radius =
+      VerticalTabStyleViews::GetCornerRadius(*tab_styling_->delegate());
   layer()->SetRoundedCornerRadius(gfx::RoundedCornersF(corner_radius));
   layer()->SetIsFastRoundedCorner(true);
 }
@@ -1282,7 +1295,7 @@ void TabView::UpdateBorder() {
   }
 
   if (pinned_) {
-    if (split_) {
+    if (ShouldPaintMergedWithSplit()) {
       // Insets for border handled by the `SplitTabView`.
       SetBorder(views::CreateEmptyBorder(gfx::Insets(GetLayoutConstant(
           LayoutConstant::kVerticalTabPinnedBorderThickness))));
@@ -1401,6 +1414,14 @@ TabStyle::TabSelectionState TabView::GetSelectionState() const {
                               : TabStyle::TabSelectionState::kInactive);
 }
 
+bool TabView::ShouldPaintMergedWithSplit() const {
+  if (orientation_ != TabStripOrientation::kVertical || !pinned_ || !split_) {
+    return false;
+  }
+  const auto* split_view = views::AsViewClass<SplitTabView>(parent());
+  return split_view && split_view->ShouldPaintMergedPinnedBackground();
+}
+
 bool TabView::IsDragging() const {
   if (!collection_node_ || !collection_node_->GetController()) {
     return false;
@@ -1478,12 +1499,6 @@ void TabView::OnHoverStateChanged() {
   UpdateColors();
   UpdateZOrder();
   InvalidateLayout();
-}
-
-SkScalar TabView::GetCornerRadius() const {
-  return SkIntToScalar(
-      GetLayoutConstant(LayoutConstant::kVerticalTabCornerRadius) +
-      (split_ ? GetInsets().height() : 0));
 }
 
 bool TabView::HasAgentActivityEffect() const {

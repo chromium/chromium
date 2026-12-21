@@ -57,6 +57,9 @@ class TabStyleViewDelegate {
   virtual bool IsInFocusedGroup() const = 0;
   virtual bool IsGroupCollapsed() const = 0;
   virtual bool IsSplit() const = 0;
+  // Returns true if the tab should be painted as visually merged with its
+  // split container (defaults to `IsSplit()`).
+  virtual bool ShouldPaintMergedWithSplit() const;
   virtual std::optional<split_tabs::SplitTabId> GetSplit() const = 0;
 
   // Returns true if the tab is the leftmost in a set of split tabs. In RTL,

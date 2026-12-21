@@ -63,6 +63,12 @@ class SplitTabView : public TabCollectionZOrderManager,
   // TabCollectionAnimatingLayoutManager::Delegate:
   bool ShouldAnimateOpacityForAddAndRemove(
       const views::View& child_view) const override;
+  void OnAnimationEnded() override;
+
+  // Returns true when this view renders a single merged background and border
+  // for its vertical pinned split tabs (false while the tabs are still
+  // animating together into the split).
+  bool ShouldPaintMergedPinnedBackground() const;
 
   int GetCrossoverWidth() const;
 
@@ -85,6 +91,7 @@ class SplitTabView : public TabCollectionZOrderManager,
   void ResetCollectionNode();
   void OnDataChanged();
   void UpdateBorder();
+  void SetIsAnimatingMerge(bool is_animating_merge);
   void UpdateHovered(bool hovered);
 
   int ComputeHorizontalWidth(
@@ -124,6 +131,7 @@ class SplitTabView : public TabCollectionZOrderManager,
   bool hovered_ = false;
   bool pinned_ = false;
   bool collapsed_ = false;
+  bool is_animating_merge_ = false;
   std::unique_ptr<GlowHoverController> hover_controller_;
   const raw_ref<TabCollectionAnimatingLayoutManager> layout_manager_;
 

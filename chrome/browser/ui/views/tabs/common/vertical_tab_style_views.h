@@ -42,8 +42,10 @@ class VerticalTabStyleViews : public TabStyleViews {
   GlowHoverController* GetHoverControllerForTesting() override;
   TabStyle::SeparatorOpacities GetSeparatorOpacitiesForTesting() const override;
 
+  // Returns the corner radius for a vertical tab described by `delegate`.
+  static SkScalar GetCornerRadius(const TabStyleViewDelegate& delegate);
+
  private:
-  SkScalar GetCornerRadius() const;
   float GetCurrentActiveOpacity() const;
   void PaintTabBackgroundWithImages(
       gfx::Canvas* canvas,

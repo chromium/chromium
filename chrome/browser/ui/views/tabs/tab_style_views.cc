@@ -59,6 +59,12 @@ ui::metadata::TypeConverter<TabStyle::TabColors>::GetValidStrings() {
   return ValidStrings();
 }
 
+// TabStyleViewDelegate --------------------------------------------------------
+
+bool TabStyleViewDelegate::ShouldPaintMergedWithSplit() const {
+  return IsSplit();
+}
+
 // TabStyleViews ---------------------------------------------------------------
 
 // static

@@ -51,7 +51,7 @@ VerticalTabStyleViews::GetSeparatorOpacitiesForTesting() const {  // IN-TEST
 SkPath VerticalTabStyleViews::GetPath(TabStyle::PathType path_type,
                                       float scale,
                                       const TabPathFlags& flags) const {
-  const SkScalar corner_radius = GetCornerRadius();
+  const SkScalar corner_radius = GetCornerRadius(*delegate_);
   gfx::RectF bounds(delegate_->GetView()->GetLocalBounds());
 
   if (flags.render_units == TabStyle::RenderUnits::kPixels) {
@@ -216,10 +216,14 @@ TabStyle::TabSelectionState VerticalTabStyleViews::GetSelectionState() const {
   return TabStyle::TabSelectionState::kInactive;
 }
 
-SkScalar VerticalTabStyleViews::GetCornerRadius() const {
+// static
+SkScalar VerticalTabStyleViews::GetCornerRadius(
+    const TabStyleViewDelegate& delegate) {
   return SkIntToScalar(
       GetLayoutConstant(LayoutConstant::kVerticalTabCornerRadius) +
-      (delegate_->IsSplit() ? delegate_->GetView()->GetInsets().height() : 0));
+      (delegate.ShouldPaintMergedWithSplit()
+           ? delegate.GetView()->GetInsets().height()
+           : 0));
 }
 
 gfx::Insets VerticalTabStyleViews::GetContentsInsets() const {

@@ -9,6 +9,7 @@
 #include "base/test/run_until.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/browser_commands.h"
+#include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_style.h"
@@ -39,7 +40,9 @@
 #include "ui/events/event.h"
 #include "ui/gfx/animation/animation_test_api.h"
 #include "ui/gfx/animation/slide_animation.h"
+#include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect_conversions.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/skia_conversions.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/views/view_utils.h"
@@ -852,6 +855,142 @@ IN_PROC_BROWSER_TEST_F(
   FinishAnimationsAndLayout();
   EXPECT_EQ(split_new->height(), initial_tab_screen.height());
   EXPECT_GT(split_new->y(), split_existing->bounds().bottom());
+}
+
+// Splitting non-adjacent vertical pinned tabs keeps each split tab painting
+// its own background and border until the merge animation completes, avoiding
+// painting a merged background/border across intervening pinned tabs.
+IN_PROC_BROWSER_TEST_F(
+    VerticalSplitTabViewBrowserTest,
+    CreatingNonAdjacentPinnedSplitTabPaintsIndividualTabsWhileAnimating) {
+  ScopedEnableAnimations enable_animations;
+
+  AppendPinnedTab();
+  AppendPinnedTab();
+  AppendPinnedTab();
+  tab_strip_model()->ActivateTabAt(0);
+  FinishAnimationsAndLayout();
+
+  TabCollectionNode* pinned = pinned_collection_node();
+  ASSERT_EQ(pinned->children().size(), 3u);
+  const gfx::Rect initial_tab0_bounds = pinned->children()[0]->view()->bounds();
+  const gfx::Rect initial_tab2_bounds = pinned->children()[2]->view()->bounds();
+  ASSERT_GT(initial_tab2_bounds.x(), initial_tab0_bounds.right());
+
+  tab_strip_model()->AddToNewSplit(
+      {2}, {}, split_tabs::SplitTabCreatedSource::kTabContextMenu);
+
+  auto* split_view =
+      views::AsViewClass<SplitTabView>(pinned->children()[0]->view());
+  ASSERT_NE(split_view, nullptr);
+  ASSERT_TRUE(TabCollectionAnimatingLayoutManager::IsViewAnimating(split_view));
+  ASSERT_EQ(split_view->children().size(), 2u);
+  auto* tab_0 = views::AsViewClass<TabView>(split_view->children()[0]);
+  auto* tab_2 = views::AsViewClass<TabView>(split_view->children()[1]);
+  ASSERT_TRUE(tab_0);
+  ASSERT_TRUE(tab_2);
+  ASSERT_TRUE(tab_0->GetBackgroundColor().has_value());
+  const SkColor active_bg = tab_0->GetBackgroundColor().value();
+
+  RunScheduledLayouts();
+
+  // While animating together, `split_view` uses an empty border of matching
+  // thickness and omits its merged background so intervening pinned tabs aren't
+  // covered and its contents bounds stay steady, while each child tab paints
+  // its own background and unsplit corner radius without clipping its border.
+  EXPECT_FALSE(split_view->ShouldPaintMergedPinnedBackground());
+  ASSERT_NE(split_view->GetBorder(), nullptr);
+  EXPECT_EQ(split_view->GetInsets(),
+            gfx::Insets(GetLayoutConstant(
+                LayoutConstant::kVerticalTabPinnedBorderThickness)));
+  EXPECT_NE(tab_0->GetBorder(), nullptr);
+  EXPECT_NE(tab_2->GetBorder(), nullptr);
+  const gfx::RoundedCornersF unsplit_radii(
+      GetLayoutConstant(LayoutConstant::kVerticalTabCornerRadius));
+  ASSERT_NE(tab_0->layer(), nullptr);
+  ASSERT_NE(tab_2->layer(), nullptr);
+  EXPECT_EQ(tab_0->layer()->rounded_corner_radii(), unsplit_radii);
+  EXPECT_EQ(tab_2->layer()->rounded_corner_radii(), unsplit_radii);
+
+  const SkBitmap animating_tab0_bitmap = PaintView(tab_0);
+  EXPECT_EQ(animating_tab0_bitmap.getColor(2, tab_0->height() / 2), active_bg);
+
+  const SkBitmap animating_split_bitmap = PaintView(split_view);
+  const int gap_midpoint_x =
+      (tab_0->bounds().right() + tab_2->bounds().x()) / 2;
+  EXPECT_EQ(animating_split_bitmap.getColor(gap_midpoint_x, 0),
+            SK_ColorTRANSPARENT);
+  EXPECT_EQ(
+      animating_split_bitmap.getColor(gap_midpoint_x, split_view->height() / 2),
+      SK_ColorTRANSPARENT);
+
+  // Once the merge animation ends, `split_view` paints the single merged
+  // background and border and `tab_0` defers background painting to it.
+  FinishAnimationsAndLayout();
+  EXPECT_TRUE(split_view->ShouldPaintMergedPinnedBackground());
+  EXPECT_NE(split_view->GetBorder(), nullptr);
+
+  const SkBitmap merged_tab0_bitmap = PaintView(tab_0);
+  const SkBitmap merged_split_bitmap = PaintView(split_view);
+  EXPECT_EQ(merged_tab0_bitmap.getColor(2, tab_0->height() / 2),
+            SK_ColorTRANSPARENT);
+  EXPECT_EQ(merged_split_bitmap.getColor(split_view->width() / 2,
+                                         split_view->height() / 2),
+            active_bg);
+}
+
+// Creating a new vertical split from a pinned tab via `chrome::NewSplitTab`
+// keeps the single merged pinned background/border intact while animating the
+// new tab horizontally without overlapping the existing tab.
+IN_PROC_BROWSER_TEST_F(
+    VerticalSplitTabViewBrowserTest,
+    NewSplitTabOnPinnedTabKeepsMergedBackgroundAndAnimatesHorizontally) {
+  ScopedEnableAnimations enable_animations;
+
+  AppendPinnedTab();
+  AppendPinnedTab();
+  tab_strip_model()->ActivateTabAt(0);
+  FinishAnimationsAndLayout();
+
+  TabCollectionNode* pinned = pinned_collection_node();
+  ASSERT_EQ(pinned->children().size(), 2u);
+  const gfx::Rect initial_tab0_screen =
+      pinned->children()[0]->view()->GetBoundsInScreen();
+
+  chrome::NewSplitTab(browser(), split_tabs::SplitTabLayout::kSideBySide,
+                      split_tabs::SplitTabCreatedSource::kTabContextMenu);
+
+  auto* split_view =
+      views::AsViewClass<SplitTabView>(pinned->children()[0]->view());
+  ASSERT_NE(split_view, nullptr);
+  ASSERT_TRUE(TabCollectionAnimatingLayoutManager::IsViewAnimating(split_view));
+  ASSERT_EQ(split_view->children().size(), 2u);
+  views::View* split_existing = split_view->children()[0];
+  views::View* split_new = split_view->children()[1];
+
+  RunScheduledLayouts();
+  EXPECT_TRUE(split_view->ShouldPaintMergedPinnedBackground());
+  EXPECT_NE(split_view->GetBorder(), nullptr);
+  EXPECT_EQ(split_existing->GetBoundsInScreen(), initial_tab0_screen);
+  EXPECT_EQ(split_new->width(), 0);
+  EXPECT_EQ(split_new->height(), initial_tab0_screen.height());
+
+  gfx::SlideAnimation progress(nullptr);
+  progress.Reset(0.5);
+  tab_strip_collection_controller()
+      ->animation_coordinator()
+      .AnimationProgressed(&progress);
+  RunScheduledLayouts();
+  EXPECT_TRUE(split_view->ShouldPaintMergedPinnedBackground());
+  EXPECT_GT(split_new->width(), 0);
+  EXPECT_EQ(split_new->height(), initial_tab0_screen.height());
+  EXPECT_TRUE(gfx::IntersectRects(split_existing->GetBoundsInScreen(),
+                                  split_new->GetBoundsInScreen())
+                  .IsEmpty());
+
+  FinishAnimationsAndLayout();
+  EXPECT_TRUE(split_view->ShouldPaintMergedPinnedBackground());
+  EXPECT_EQ(split_existing->y(), split_new->y());
 }
 
 class HorizontalSplitTabViewBrowserTest : public SplitTabViewTestBase {

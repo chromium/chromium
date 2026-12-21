@@ -120,7 +120,7 @@ void SplitTabView::OnMouseMoved(const ui::MouseEvent& event) {
 }
 
 void SplitTabView::OnPaint(gfx::Canvas* canvas) {
-  if (orientation_ == TabStripOrientation::kVertical && pinned_) {
+  if (ShouldPaintMergedPinnedBackground()) {
     const auto children = collection_node_
                               ? collection_node_->GetDirectChildren()
                               : TabCollectionNode::ChildViews();
@@ -166,6 +166,15 @@ bool SplitTabView::ShouldAnimateOpacityForAddAndRemove(
     return false;
   }
   return views::IsViewClass<TabView>(&child_view);
+}
+
+void SplitTabView::OnAnimationEnded() {
+  SetIsAnimatingMerge(false);
+}
+
+bool SplitTabView::ShouldPaintMergedPinnedBackground() const {
+  return orientation_ == TabStripOrientation::kVertical && pinned_ &&
+         !is_animating_merge_;
 }
 
 int SplitTabView::GetCrossoverWidth() const {
@@ -275,16 +284,38 @@ void SplitTabView::OnDataChanged() {
 
 void SplitTabView::UpdateBorder() {
   if (orientation_ == TabStripOrientation::kVertical && pinned_) {
-    const bool is_frame_active =
-        GetWidget() ? GetWidget()->ShouldPaintAsActive() : true;
-    SetBorder(views::CreateRoundedRectBorder(
-        GetLayoutConstant(LayoutConstant::kVerticalTabPinnedBorderThickness),
-        GetLayoutConstant(LayoutConstant::kVerticalTabCornerRadius),
-        is_frame_active ? kColorTabDividerFrameActive
-                        : kColorTabDividerFrameInactive));
+    const int border_thickness =
+        GetLayoutConstant(LayoutConstant::kVerticalTabPinnedBorderThickness);
+    if (ShouldPaintMergedPinnedBackground()) {
+      const bool is_frame_active =
+          GetWidget() ? GetWidget()->ShouldPaintAsActive() : true;
+      SetBorder(views::CreateRoundedRectBorder(
+          border_thickness,
+          GetLayoutConstant(LayoutConstant::kVerticalTabCornerRadius),
+          is_frame_active ? kColorTabDividerFrameActive
+                          : kColorTabDividerFrameInactive));
+    } else {
+      // Keep the same insets while merging so GetContentsBounds() stays steady
+      // and does not trigger an extra layout pass in OnAnimationEnded().
+      SetBorder(views::CreateEmptyBorder(border_thickness));
+    }
   } else if (GetBorder()) {
     SetBorder(nullptr);
   }
+}
+
+void SplitTabView::SetIsAnimatingMerge(bool is_animating_merge) {
+  if (is_animating_merge_ == is_animating_merge) {
+    return;
+  }
+  is_animating_merge_ = is_animating_merge;
+  UpdateBorder();
+  for (views::View* child : children()) {
+    if (auto* tab_view = views::AsViewClass<TabView>(child)) {
+      tab_view->OnSplitMergedStateChanged(base::PassKey<SplitTabView>());
+    }
+  }
+  SchedulePaint();
 }
 
 void SplitTabView::UpdateHovered(bool hovered) {
@@ -488,6 +519,10 @@ void SplitTabView::AttachChildViewForReparenting(
       this, previous_bounds_in_screen);
   layout_manager_->AnimateAndReparentView(std::move(child_view),
                                           previous_bounds_in_screen);
+  if (orientation_ == TabStripOrientation::kVertical && pinned_ &&
+      !previous_bounds_in_screen.IsEmpty() && layout_manager_->is_animating()) {
+    SetIsAnimatingMerge(true);
+  }
 }
 
 std::unique_ptr<views::View> SplitTabView::RemoveChildViewForReparenting(
