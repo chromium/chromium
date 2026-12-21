@@ -103,8 +103,6 @@ import org.chromium.ui.mojom.VirtualKeyboardPolicy;
 import org.chromium.ui.mojom.VirtualKeyboardVisibilityRequest;
 
 import java.lang.ref.WeakReference;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -145,9 +143,6 @@ public class ImeAdapterImpl
     private static final float SUGGESTION_HIGHLIGHT_BACKGROUND_TRANSPARENCY = 0.4f;
 
     public static final int COMPOSITION_KEY_CODE = ImeAdapter.COMPOSITION_KEY_CODE;
-
-    // Color used by AOSP Android for a SuggestionSpan with FLAG_EASY_CORRECT set
-    private static final int DEFAULT_SUGGESTION_SPAN_COLOR = 0x88C8C8C8;
 
     // A map of native helper objects to their Java counterparts allows unlimited scaling in number
     // of tabs. The UserDataHost owns the ImeAdapterImpl objects. This is used since
@@ -2178,19 +2173,6 @@ public class ImeAdapterImpl
         }
     }
 
-    private int getUnderlineColorForSuggestionSpan(SuggestionSpan suggestionSpan) {
-        try {
-            Method getUnderlineColorMethod = SuggestionSpan.class.getMethod("getUnderlineColor");
-            return (int) getUnderlineColorMethod.invoke(suggestionSpan);
-        } catch (IllegalAccessException e) {
-            return DEFAULT_SUGGESTION_SPAN_COLOR;
-        } catch (InvocationTargetException e) {
-            return DEFAULT_SUGGESTION_SPAN_COLOR;
-        } catch (NoSuchMethodException e) {
-            return DEFAULT_SUGGESTION_SPAN_COLOR;
-        }
-    }
-
     @CalledByNative
     @VisibleForTesting
     void populateImeTextSpansFromJava(CharSequence text, long imeTextSpans) {
@@ -2263,7 +2245,7 @@ public class ImeAdapterImpl
 
                 // Copied from Android's Editor.java so we use the same colors
                 // as the native Android text widget.
-                final int underlineColor = getUnderlineColorForSuggestionSpan(suggestionSpan);
+                final int underlineColor = suggestionSpan.getUnderlineColor();
                 final int newAlpha =
                         (int)
                                 (Color.alpha(underlineColor)
