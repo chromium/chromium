@@ -740,6 +740,16 @@ void ImageLoader::UpdateFromElement(UpdateFromElementBehavior update_behavior,
   // images we don't intend to display.
   if (element_->GetDocument().IsActive())
     EnqueueImageLoadingMicroTask(update_behavior);
+
+  // Cancel any pending load event from a previous load now that
+  // `image_complete_` has been reset (or `image_content_` cleared). For
+  // `kUpdateFromTask`, the queued update runs on the same
+  // `TaskType::kDOMManipulation` queue behind any already-queued events, so
+  // also cancel any pending error event.
+  pending_load_event_.Cancel();
+  if (update_behavior == kUpdateFromTask) {
+    pending_error_event_.Cancel();
+  }
 }
 
 KURL ImageLoader::ImageSourceToKURL(AtomicString image_source_url) const {
