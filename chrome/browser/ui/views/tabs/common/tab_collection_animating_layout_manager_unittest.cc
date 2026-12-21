@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.h"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <tuple>
@@ -142,6 +143,61 @@ class TestLayoutManager : public views::LayoutManagerBase {
   TabCollectionAnimatingLayoutManager::AnimationAxis axis_;
   std::optional<int> fixed_height_;
   mutable int calculate_proposed_layout_count_ = 0;
+};
+
+class PaddedVerticalLayoutManager : public views::LayoutManagerBase {
+ protected:
+  views::ProposedLayout CalculateProposedLayout(
+      const views::SizeBounds& size_bounds) const override {
+    constexpr int kLeadingPadding = 12;
+    views::ProposedLayout layout;
+    const int available_width = size_bounds.width().value_or(0);
+    const int child_width = std::max(0, available_width - kLeadingPadding);
+    int y = 0;
+    int max_width = kLeadingPadding;
+    for (views::View* child : host_view()->children()) {
+      if (!IsChildIncludedInLayout(child, /*include_hidden=*/true)) {
+        continue;
+      }
+      layout.child_layouts.emplace_back(
+          child, child->GetVisible(),
+          gfx::Rect(kLeadingPadding, y, child_width, 30));
+      y += 30;
+      max_width = std::max(max_width, kLeadingPadding + child_width);
+    }
+    layout.host_size = gfx::Size(max_width, y);
+    return layout;
+  }
+};
+
+class EqualWidthGridLayoutManager : public views::LayoutManagerBase {
+ public:
+  EqualWidthGridLayoutManager() = default;
+  ~EqualWidthGridLayoutManager() override = default;
+
+ protected:
+  views::ProposedLayout CalculateProposedLayout(
+      const views::SizeBounds& size_bounds) const override {
+    views::ProposedLayout layout;
+    const int host_width = size_bounds.width().value_or(200);
+    std::vector<views::View*> children;
+    for (views::View* child : host_view()->children()) {
+      if (IsChildIncludedInLayout(child, /*include_hidden=*/true)) {
+        children.push_back(child);
+      }
+    }
+    if (!children.empty()) {
+      const int child_width = host_width / static_cast<int>(children.size());
+      int x = 0;
+      for (views::View* child : children) {
+        layout.child_layouts.emplace_back(child, child->GetVisible(),
+                                          gfx::Rect(x, 0, child_width, 100));
+        x += child_width;
+      }
+    }
+    layout.host_size = gfx::Size(host_width, 100);
+    return layout;
+  }
 };
 
 }  // namespace
@@ -1913,6 +1969,235 @@ TEST_P(TabCollectionAnimatingLayoutManagerTest,
   widget()->LayoutRootViewIfNecessary();
   EXPECT_FALSE(layout_manager()->is_animating());
   EXPECT_EQ(new_child->bounds(), gfx::Rect(0, 30, 200, 30));
+}
+
+// Nested containers with an established cross-axis size animate cross-axis
+// changes when their parent is animating (e.g. reflowing inside a pinned grid),
+// snap when a top-level cross-axis resize snaps their parent, and snap when
+// transitioning from a zero cross-axis size (empty install or detached attach).
+TEST_P(TabCollectionAnimatingLayoutManagerTest,
+       NestedCrossAxisAnimationPolicy) {
+  if (animation_axis() != TabCollectionAnimatingLayoutManager::AnimationAxis::
+                              kHorizontalWrappingVertically) {
+    GTEST_SKIP();
+  }
+  gfx::ScopedAnimationDurationScaleMode normal_duration_mode(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+
+  SetLayoutManager(std::make_unique<TabCollectionAnimatingLayoutManager>(
+      std::make_unique<EqualWidthGridLayoutManager>(),
+      *layout_manager_delegate(), *layout_manager_controller(),
+      animation_coordinator(),
+      TabCollectionAnimatingLayoutManager::AnimationAxis::
+          kHorizontalWrappingVertically));
+  widget()->SetBounds(gfx::Rect(0, 0, 200, 100));
+
+  auto* nested_view =
+      host_view()->AddChildView(std::make_unique<views::View>());
+  auto* nested_lm = nested_view->SetLayoutManager(
+      std::make_unique<TabCollectionAnimatingLayoutManager>(
+          std::make_unique<TestLayoutManager>(
+              TabCollectionAnimatingLayoutManager::AnimationAxis::kVertical),
+          *layout_manager_delegate(), *layout_manager_controller(),
+          animation_coordinator(),
+          TabCollectionAnimatingLayoutManager::AnimationAxis::kVertical));
+  auto* tab0 = nested_view->AddChildView(std::make_unique<views::View>());
+
+  host_view()->InvalidateLayout();
+  widget()->LayoutRootViewIfNecessary();
+  task_environment()->FastForwardBy(base::Seconds(1));
+  widget()->LayoutRootViewIfNecessary();
+  ASSERT_EQ(tab0->width(), 200);
+
+  // Case 1: Adding a sibling reflows `nested_view`'s width (200 -> 100) while
+  // the parent animates with unchanged cross-axis width. `nested_view` animates
+  // smoothly along its cross-axis.
+  host_view()->AddChildView(std::make_unique<views::View>());
+  host_view()->InvalidateLayout();
+  widget()->LayoutRootViewIfNecessary();
+  ASSERT_TRUE(layout_manager()->is_animating());
+  EXPECT_TRUE(nested_lm->is_animating());
+
+  task_environment()->FastForwardBy(base::Milliseconds(50));
+  widget()->LayoutRootViewIfNecessary();
+  EXPECT_GT(tab0->width(), 100);
+  EXPECT_LT(tab0->width(), 200);
+
+  // Case 2: A top-level cross-axis resize (200 -> 300) snaps the parent and
+  // cascades the snap to `nested_view`.
+  widget()->SetBounds(gfx::Rect(0, 0, 300, 100));
+  widget()->LayoutRootViewIfNecessary();
+  EXPECT_FALSE(layout_manager()->is_animating());
+  EXPECT_FALSE(nested_lm->is_animating());
+  EXPECT_EQ(tab0->width(), 150);
+
+  // Case 3: A nested container populated while detached (zero cross-axis size)
+  // snaps on attach even though the parent starts animating.
+  auto detached_nested = std::make_unique<views::View>();
+  auto* detached_lm = detached_nested->SetLayoutManager(
+      std::make_unique<TabCollectionAnimatingLayoutManager>(
+          std::make_unique<TestLayoutManager>(
+              TabCollectionAnimatingLayoutManager::AnimationAxis::kVertical),
+          *layout_manager_delegate(), *layout_manager_controller(),
+          animation_coordinator(),
+          TabCollectionAnimatingLayoutManager::AnimationAxis::kVertical));
+  auto* detached_tab =
+      detached_nested->AddChildView(std::make_unique<views::View>());
+  ASSERT_EQ(detached_lm->target_layout().host_size.width(), 0);
+
+  host_view()->AddChildView(std::move(detached_nested));
+  host_view()->InvalidateLayout();
+  widget()->LayoutRootViewIfNecessary();
+  ASSERT_TRUE(layout_manager()->is_animating());
+  EXPECT_FALSE(detached_lm->is_animating());
+  EXPECT_EQ(detached_tab->width(), 100);
+
+  // Case 4: Installing a layout manager on an empty nested container while its
+  // parent is animating snaps its initial host size rather than starting an
+  // empty animation.
+  auto* empty_nested =
+      host_view()->AddChildView(std::make_unique<views::View>());
+  auto* empty_lm = empty_nested->SetLayoutManager(
+      std::make_unique<TabCollectionAnimatingLayoutManager>(
+          std::make_unique<TestLayoutManager>(
+              TabCollectionAnimatingLayoutManager::AnimationAxis::kVertical),
+          *layout_manager_delegate(), *layout_manager_controller(),
+          animation_coordinator(),
+          TabCollectionAnimatingLayoutManager::AnimationAxis::kVertical));
+  EXPECT_FALSE(empty_lm->is_animating());
+  EXPECT_EQ(empty_lm->target_layout().host_size.width(), 75);
+
+  // Case 5: A newly attached nested container whose unattached layout already
+  // had a non-zero cross-axis padding width (e.g. `TabGroupViewVerticalLayout`
+  // in a collapsed vertical tab strip or with pre-populated tabs) still snaps
+  // on initial attach rather than animating its children's widths from zero.
+  auto padded_nested = std::make_unique<views::View>();
+  auto* padded_tab =
+      padded_nested->AddChildView(std::make_unique<views::View>());
+  auto* padded_lm = padded_nested->SetLayoutManager(
+      std::make_unique<TabCollectionAnimatingLayoutManager>(
+          std::make_unique<PaddedVerticalLayoutManager>(),
+          *layout_manager_delegate(), *layout_manager_controller(),
+          animation_coordinator(),
+          TabCollectionAnimatingLayoutManager::AnimationAxis::kVertical));
+  ASSERT_EQ(padded_lm->target_layout().host_size.width(), 12);
+  ASSERT_EQ(padded_lm->target_layout().GetLayoutFor(padded_tab)->bounds.width(),
+            0);
+
+  host_view()->AddChildView(std::move(padded_nested));
+  host_view()->InvalidateLayout();
+  widget()->LayoutRootViewIfNecessary();
+  ASSERT_TRUE(layout_manager()->is_animating());
+  EXPECT_FALSE(padded_lm->is_animating());
+  // 5 children in 300px grid => 60px each; child width = 60 - 12 = 48.
+  EXPECT_EQ(padded_tab->width(), 48);
+}
+
+// A nested animating container (such as a SplitTabView attached to another
+// window during a drag) immediately snaps its children to target bounds when it
+// or an animating ancestor is marked as dragging, even if its target layout did
+// not change after dragging started.
+TEST_P(TabCollectionAnimatingLayoutManagerTest,
+       DraggedNestedContainerSnapsToTargetLayout) {
+  gfx::ScopedAnimationDurationScaleMode normal_duration_mode(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+
+  widget()->SetBounds(gfx::Rect(0, 0, 200, 200));
+
+  auto* group_view = host_view()->AddChildView(std::make_unique<views::View>());
+  auto* group_layout_manager = group_view->SetLayoutManager(
+      std::make_unique<TabCollectionAnimatingLayoutManager>(
+          std::make_unique<TestLayoutManager>(animation_axis()),
+          *layout_manager_delegate(), *layout_manager_controller(),
+          animation_coordinator(), animation_axis()));
+
+  widget()->LayoutRootViewIfNecessary();
+  task_environment()->FastForwardBy(base::Seconds(1));
+  widget()->LayoutRootViewIfNecessary();
+
+  auto create_animating_split = [&]() {
+    auto* split_view =
+        group_view->AddChildView(std::make_unique<views::View>());
+    auto* split_lm = split_view->SetLayoutManager(
+        std::make_unique<TabCollectionAnimatingLayoutManager>(
+            std::make_unique<TestLayoutManager>(
+                animation_axis(), animation_axis() ==
+                                          TabCollectionAnimatingLayoutManager::
+                                              AnimationAxis::kHorizontal
+                                      ? std::optional<int>(100)
+                                      : std::nullopt),
+            *layout_manager_delegate(), *layout_manager_controller(),
+            animation_coordinator(), animation_axis()));
+    auto* tab0 = split_view->AddChildView(std::make_unique<views::View>());
+    auto* tab1 = split_view->AddChildView(std::make_unique<views::View>());
+    tab0->SetPreferredSize(gfx::Size(40, 40));
+    tab1->SetPreferredSize(gfx::Size(40, 40));
+    host_view()->InvalidateLayout();
+    return std::tuple{split_view, split_lm, tab0, tab1};
+  };
+
+  const views::View* dragged_view = nullptr;
+  ON_CALL(*layout_manager_controller(), IsViewDragging)
+      .WillByDefault([&dragged_view](const views::View& view) {
+        return &view == dragged_view;
+      });
+
+  // Case 1: The nested split container itself is dragged after starting an
+  // animation from an empty starting layout (as in cross-window drag attach).
+  {
+    auto [split_view, split_lm, tab0, tab1] = create_animating_split();
+    ASSERT_TRUE(split_lm->is_animating());
+
+    const gfx::Rect target_tab0 =
+        split_lm->target_layout().GetLayoutFor(tab0)->bounds;
+    const gfx::Rect target_tab1 =
+        split_lm->target_layout().GetLayoutFor(tab1)->bounds;
+    ASSERT_FALSE(target_tab0.IsEmpty());
+    ASSERT_FALSE(target_tab1.IsEmpty());
+
+    dragged_view = split_view;
+    widget()->LayoutRootViewIfNecessary();
+
+    EXPECT_FALSE(split_lm->is_animating());
+    EXPECT_EQ(tab0->bounds(), target_tab0);
+    EXPECT_EQ(tab1->bounds(), target_tab1);
+
+    dragged_view = nullptr;
+    std::unique_ptr<views::View> removed_split =
+        group_view->RemoveChildViewT(split_view);
+    EXPECT_EQ(
+        group_layout_manager->target_layout().GetLayoutFor(removed_split.get()),
+        nullptr);
+    removed_split.reset();
+    host_view()->InvalidateLayout();
+    task_environment()->FastForwardBy(base::Seconds(1));
+    widget()->LayoutRootViewIfNecessary();
+  }
+
+  // Case 2: An animating ancestor (the group) is dragged while the nested
+  // split container is animating.
+  {
+    auto [split_view, split_lm, tab0, tab1] = create_animating_split();
+    ASSERT_TRUE(split_lm->is_animating());
+    ASSERT_TRUE(group_layout_manager->is_animating());
+
+    const gfx::Rect target_tab0 =
+        split_lm->target_layout().GetLayoutFor(tab0)->bounds;
+    const gfx::Rect target_tab1 =
+        split_lm->target_layout().GetLayoutFor(tab1)->bounds;
+
+    dragged_view = group_view;
+    widget()->LayoutRootViewIfNecessary();
+
+    EXPECT_FALSE(group_layout_manager->is_animating());
+    EXPECT_FALSE(split_lm->is_animating());
+    EXPECT_EQ(tab0->bounds(), target_tab0);
+    EXPECT_EQ(tab1->bounds(), target_tab1);
+    dragged_view = nullptr;
+  }
+
+  ON_CALL(*layout_manager_controller(), IsViewDragging)
+      .WillByDefault(testing::Return(false));
 }
 
 INSTANTIATE_TEST_SUITE_P(

@@ -301,6 +301,10 @@ class TabCollectionAnimatingLayoutManager : public views::LayoutManagerBase {
   // to be called after the starting or target layouts change.
   void CalculateClosingViewsTargetX() const;
 
+  // Returns true if `host_view()` or any ancestor using a
+  // `TabCollectionAnimatingLayoutManager` is currently being dragged.
+  bool IsHostOrAnimatingAncestorDragging() const;
+
   // Returns true if the animation axis is vertical or wraps vertically.
   bool IsVerticalOrWrappingVertically() const;
 

@@ -622,8 +622,11 @@ void TabCollectionAnimatingLayoutManager::LayoutImpl() {
     return;
   }
   // Recalculate the target layout if the available size bounds changed (e.g.
-  // when the host or parent container is resized without invalidating layout).
-  if (GetAvailableHostSize() != last_target_size_bounds_) {
+  // when the host or parent container is resized without invalidating layout),
+  // or if the host (or an animating ancestor) started dragging mid-animation
+  // and needs to snap to target immediately.
+  if (GetAvailableHostSize() != last_target_size_bounds_ ||
+      (is_animating_ && IsHostOrAnimatingAncestorDragging())) {
     RecalculateTarget();
   }
 
@@ -815,28 +818,48 @@ bool TabCollectionAnimatingLayoutManager::RecalculateTarget() {
   views::ProposedLayout new_target =
       target_layout_manager_->GetProposedLayout(size_bounds, PassKey());
 
-  // If the layout hasn't changed, we are done.
-  if (new_target == target_layout_) {
+  const bool is_host_dragging = IsHostOrAnimatingAncestorDragging();
+
+  // If the layout hasn't changed, we are done unless this container (or an
+  // animating ancestor) is being dragged while an animation is in progress, in
+  // which case fall through to snap immediately to target.
+  if (new_target == target_layout_ && !(is_animating_ && is_host_dragging)) {
     return false;
   }
 
   controller_->InvalidateHoverState();
 
-  // Animating bounds along the cross-axis is not supported and layout should
-  // immediately snap to target for cross-axis bounds changes.
+  const int current_cross_axis = IsVerticalOrWrappingVertically()
+                                     ? current_layout_.host_size.width()
+                                     : current_layout_.host_size.height();
+  const int target_cross_axis = IsVerticalOrWrappingVertically()
+                                    ? new_target.host_size.width()
+                                    : new_target.host_size.height();
+  const auto* parent_layout_manager =
+      GetParentAnimatingLayoutManager(host_view());
+  const bool is_existing_or_seeded_in_parent =
+      parent_layout_manager &&
+      (parent_layout_manager->start_view_layout_map_.contains(host_view()) ||
+       host_view()->GetProperty(kAnimationStartBounds) != nullptr);
+  // Snap on cross-axis changes (top-level resizes or initial layout of a newly
+  // attached container whose unattached layout may still have non-zero padding
+  // width), except when a nested container already existed in the parent's
+  // starting layout or was seeded with explicit animation start bounds and is
+  // resizing within an animating parent (e.g. a vertical split tab reflowing
+  // inside an animating pinned grid or moving into/out of a group).
   const bool cross_axis_changed =
-      IsVerticalOrWrappingVertically()
-          ? current_layout_.host_size.width() != new_target.host_size.width()
-          : current_layout_.host_size.height() != new_target.host_size.height();
+      current_cross_axis != target_cross_axis &&
+      !(is_existing_or_seeded_in_parent &&
+        parent_layout_manager->is_animating_ && current_cross_axis > 0);
   const bool started_in_current_turn =
       is_animating_ && animation_coordinator_->current_offset() ==
                            animation_coordinator_->starting_offset();
-  // Snap immediately if this host view itself is being dragged. This is only
-  // for dragged tab groups, which collapse on drag start under
-  // `features::kCollapseTabGroupDuringDrag` while `ShouldAnimateLayout()`
-  // remains true for non-dragged sibling views.
+  // Snap immediately if this host view (or an animating ancestor) is being
+  // dragged so dragged containers (e.g. collapsed tab groups or split tabs
+  // attached across windows) immediately lay out at their target bounds while
+  // `ShouldAnimateLayout()` remains true for non-dragged sibling views.
   if ((!controller_->ShouldAnimateLayout() && !started_in_current_turn) ||
-      controller_->IsViewDragging(*host_view()) || cross_axis_changed) {
+      is_host_dragging || cross_axis_changed) {
     current_layout_ = new_target;
     SetStartingLayout(new_target);
     SetTargetLayout(new_target);
@@ -1318,6 +1341,17 @@ void TabCollectionAnimatingLayoutManager::ClearViewAnimationMetadataForView(
   ReleaseLayoutAnimationLayer(view);
   view->ClearProperty(kAnimationStartBounds);
   view->ClearProperty(kSourceLayoutInfo);
+}
+
+bool TabCollectionAnimatingLayoutManager::IsHostOrAnimatingAncestorDragging()
+    const {
+  for (const TabCollectionAnimatingLayoutManager* manager = this; manager;
+       manager = GetParentAnimatingLayoutManager(manager->host_view())) {
+    if (manager->controller_->IsViewDragging(*manager->host_view())) {
+      return true;
+    }
+  }
+  return false;
 }
 
 bool TabCollectionAnimatingLayoutManager::IsVerticalOrWrappingVertically()

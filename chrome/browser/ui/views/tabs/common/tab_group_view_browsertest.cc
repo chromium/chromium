@@ -1202,6 +1202,57 @@ IN_PROC_BROWSER_TEST_F(VerticalTabGroupViewBrowserTest,
   EXPECT_FALSE(group_header->editor_bubble_button()->GetVisible());
 }
 
+// Creating a tab group in a collapsed vertical tab strip must snap the new
+// `TabGroupHeaderView` to its full target width immediately rather than
+// animating its width from zero.
+IN_PROC_BROWSER_TEST_F(
+    VerticalTabGroupViewBrowserTest,
+    CreateTabGroupInCollapsedVerticalTabStripSnapsHeaderWidth) {
+  AppendTab();
+  views::Widget* const widget =
+      BrowserView::GetBrowserViewForBrowser(browser())->GetWidget();
+  ASSERT_NE(widget, nullptr);
+
+  // Collapse the vertical tab strip without waiting for the collapse animation.
+  {
+    auto disable_animations = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+        gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
+    vertical_tab_strip_state_controller()->RequestCollapse(true);
+    RunScheduledLayouts();
+    ASSERT_TRUE(vertical_tab_strip_state_controller()->IsCollapsed());
+  }
+
+  auto enable_animations = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  gfx::ScopedAnimationDurationScaleMode normal_duration_mode(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+
+  const tab_groups::TabGroupId group_id =
+      browser()->GetTabStripModel()->AddToNewGroup({0});
+  widget->LayoutRootViewIfNecessary();
+
+  TabGroupView* const group_view = GetTabGroupView(group_id);
+  ASSERT_NE(group_view, nullptr);
+  TabGroupHeaderView* const group_header = group_view->group_header();
+  ASSERT_NE(group_header, nullptr);
+  auto* const controller = root_node()->GetController();
+  ASSERT_NE(controller, nullptr);
+  ASSERT_TRUE(controller->animation_coordinator().IsAnimating());
+
+  const int initial_header_width = group_header->width();
+  EXPECT_GT(initial_header_width, 0);
+
+  gfx::SlideAnimation progress(nullptr);
+  progress.Reset(0.5);
+  controller->animation_coordinator().AnimationProgressed(&progress);
+  widget->LayoutRootViewIfNecessary();
+  EXPECT_EQ(group_header->width(), initial_header_width);
+
+  controller->animation_coordinator().AnimationEnded(nullptr);
+  widget->LayoutRootViewIfNecessary();
+  EXPECT_EQ(group_header->width(), initial_header_width);
+}
+
 IN_PROC_BROWSER_TEST_F(VerticalTabGroupViewBrowserTest,
                        FocusModeEnterAndExitAnimation) {
   DisableFocusAnimations();
