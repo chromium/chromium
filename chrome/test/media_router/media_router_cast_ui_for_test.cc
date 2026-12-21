@@ -30,6 +30,7 @@ void MediaRouterCastUiForTest::SetUp() {}
 void MediaRouterCastUiForTest::ShowDialog() {
   dialog_controller_->ShowMediaRouterDialog(
       MediaRouterDialogActivationLocation::TOOLBAR);
+  WaitForDialogShown();
   base::RunLoop().RunUntilIdle();
 }
 
