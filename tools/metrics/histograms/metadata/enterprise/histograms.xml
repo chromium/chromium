@@ -5802,9 +5802,9 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Enterprise.SecurityReport.User.Mode"
-    enum="SecuritySignalsMode" expires_after="2027-01-02">
-  <owner>xzonghan@chromium.org</owner>
-  <owner>cbe-device-trust-eng@google.com</owner>
+    enum="SecuritySignalsMode" expires_after="2027-12-20">
+  <owner>hmare@google.com</owner>
+  <owner>cbe-eng@google.com</owner>
   <summary>The method of how security signals is uploaded</summary>
 </histogram>
 
