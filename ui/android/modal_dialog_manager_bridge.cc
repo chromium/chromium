@@ -12,7 +12,7 @@
 namespace ui {
 
 ModalDialogManagerBridge::ModalDialogManagerBridge(
-    jni_zero::JavaRef<jobject> manager)
+    jni_zero::JavaRef<JModalDialogManagerBridge> manager)
     : j_modal_dialog_manager_bridge_(manager) {}
 
 ModalDialogManagerBridge::~ModalDialogManagerBridge() = default;
@@ -32,7 +32,7 @@ void ModalDialogManagerBridge::ResumeModalDialog(ModalDialogType dialog_type,
 }
 
 void ModalDialogManagerBridge::ShowDialog(
-    jni_zero::JavaRef<jobject> j_modal_dialog_wrapper,
+    jni_zero::JavaRef<JModalDialogWrapper> j_modal_dialog_wrapper,
     ModalDialogType dialog_type) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ModalDialogManagerBridge_showDialog(env, j_modal_dialog_manager_bridge_,
@@ -41,7 +41,7 @@ void ModalDialogManagerBridge::ShowDialog(
 }
 
 void ModalDialogManagerBridge::DismissDialog(
-    jni_zero::JavaRef<jobject> j_modal_dialog_wrapper) {
+    jni_zero::JavaRef<JModalDialogWrapper> j_modal_dialog_wrapper) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ModalDialogManagerBridge_dismissDialog(
       env, j_modal_dialog_manager_bridge_, j_modal_dialog_wrapper);
@@ -51,7 +51,7 @@ void ModalDialogManagerBridge::DismissDialog(
 // implementations.
 
 static auto JNI_ModalDialogManagerBridge_Create(
-    jni_zero::JavaRef<jobject> manager) {
+    jni_zero::JavaRef<JModalDialogManagerBridge> manager) {
   return jni_zero::MakeUnique<ModalDialogManagerBridge>(manager);
 }
 

@@ -11,6 +11,7 @@
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/overscroll_refresh.h"
 #include "ui/android/ui_android_export.h"
+#include "ui/android/ui_android_jni_headers/OverscrollRefreshHandlerHolder_shared_jni.h"
 #include "ui/events/back_gesture_event.h"
 
 // Java counterpart will be generated for this enum.
@@ -38,8 +39,8 @@ namespace ui {
 // when backed by a Java handler).
 class UI_ANDROID_EXPORT OverscrollRefreshHandler {
  public:
-  explicit OverscrollRefreshHandler(
-      jni_zero::JavaRef<jobject> j_overscroll_refresh_handler);
+  explicit OverscrollRefreshHandler(jni_zero::JavaRef<JOverscrollRefreshHandler>
+                                        j_overscroll_refresh_handler);
 
   OverscrollRefreshHandler(const OverscrollRefreshHandler&) = delete;
   OverscrollRefreshHandler& operator=(const OverscrollRefreshHandler&) = delete;

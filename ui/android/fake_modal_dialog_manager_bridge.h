@@ -12,6 +12,7 @@
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/android/modal_dialog_manager_bridge.h"
 #include "ui/android/ui_android_export.h"
+#include "ui/android/ui_javatest_jni_headers/FakeModalDialogManager_shared_jni.h"
 
 namespace ui {
 
@@ -54,10 +55,11 @@ class UI_ANDROID_EXPORT FakeModalDialogManagerBridge {
   void DismissAllDialogs(int dismissal_cause);
 
  private:
-  FakeModalDialogManagerBridge(jni_zero::JavaRef<jobject> j_fake_manager,
-                               WindowAndroid* window);
+  FakeModalDialogManagerBridge(
+      jni_zero::JavaRef<JFakeModalDialogManager> j_fake_manager,
+      WindowAndroid* window);
 
-  const jni_zero::ScopedJavaGlobalRef<jobject> j_fake_manager_;
+  const jni_zero::ScopedJavaGlobalRef<JFakeModalDialogManager> j_fake_manager_;
   const raw_ptr<WindowAndroid> window_;
 };
 

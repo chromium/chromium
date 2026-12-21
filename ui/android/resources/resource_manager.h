@@ -32,11 +32,12 @@ enum AndroidResourceType {
 // APIs and consumed by the compositor.
 class UI_ANDROID_EXPORT ResourceManager {
  public:
-  static ResourceManager* FromJavaObject(JNIEnv* env,
-                                         jni_zero::JavaRef<jobject> jobj);
+  static ResourceManager* FromJavaObject(
+      JNIEnv* env,
+      jni_zero::JavaRef<JResourceManager> jobj);
 
   // Obtain a handle to the Java ResourceManager counterpart.
-  virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() = 0;
+  virtual jni_zero::ScopedJavaLocalRef<JResourceManager> GetJavaObject() = 0;
 
   // Return a handle to the resource specified by |res_type| and |res_id|.
   // If the resource has not been loaded, loading will be performed

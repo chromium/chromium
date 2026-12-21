@@ -434,7 +434,7 @@ class DragStartWaiterAndroid {
   ~DragStartWaiterAndroid();
 
   // Called by `DragStartWaiterBridge` with the `ClipData` built for the drag.
-  void OnDragStarted(JNIEnv* env, jni_zero::JavaRef<jobject> clip_data) {
+  void OnDragStarted(JNIEnv* env, jni_zero::JavaRef<JClipData> clip_data) {
     CHECK(suppress_ || !on_drag_started_callback_);
     drag_started_ = true;
     captured_data_ = std::make_unique<CapturedDragData>();

@@ -511,7 +511,7 @@ void WindowAndroid::OnNativeThemeUpdated(ui::NativeTheme* observed_theme) {
   NotifyColorProviderChanged();
 }
 
-ScopedJavaLocalRef<jobject> WindowAndroid::GetContext() const {
+ScopedJavaLocalRef<JContext> WindowAndroid::GetContext() const {
   if (java_window_.is_null()) {
     return nullptr;
   }

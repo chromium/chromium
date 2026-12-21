@@ -37,7 +37,7 @@ void MenuModelBridge::ActivatedAt(JNIEnv* env, size_t i) {
   menu_model_->ActivatedAt(i);
 }
 
-ScopedJavaGlobalRef<jobject> MenuModelBridge::GetJavaObject() {
+ScopedJavaGlobalRef<JMenuModelBridge> MenuModelBridge::GetJavaObject() {
   return java_obj_;
 }
 

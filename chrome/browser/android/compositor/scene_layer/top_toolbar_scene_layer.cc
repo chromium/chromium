@@ -34,7 +34,7 @@ TopToolbarSceneLayer::~TopToolbarSceneLayer() = default;
 
 void TopToolbarSceneLayer::UpdateToolbarLayer(
     JNIEnv* env,
-    JavaRef<jobject> jresource_manager,
+    JavaRef<JResourceManager> jresource_manager,
     int32_t toolbar_resource_id,
     int32_t toolbar_background_color,
     int32_t url_bar_resource_id,

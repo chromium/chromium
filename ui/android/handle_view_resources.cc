@@ -14,7 +14,7 @@ namespace ui {
 
 HandleViewResources::HandleViewResources() = default;
 
-void HandleViewResources::LoadIfNecessary(jni_zero::JavaRef<jobject> context) {
+void HandleViewResources::LoadIfNecessary(jni_zero::JavaRef<JContext> context) {
   if (loaded_)
     return;
 

@@ -34,19 +34,20 @@ EventForwarder::EventForwarder(ViewAndroid* view) : view_(view) {}
 
 EventForwarder::~EventForwarder() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> java_obj = GetJavaObject(env);
+  ScopedJavaLocalRef<JEventForwarder> java_obj = GetJavaObject(env);
   if (!java_obj.is_null()) {
     Java_EventForwarder_destroy(env, java_obj);
   }
 }
 
-ScopedJavaLocalRef<jobject> EventForwarder::GetJavaObject(JNIEnv* env) {
+ScopedJavaLocalRef<JEventForwarder> EventForwarder::GetJavaObject(JNIEnv* env) {
   return Java_EventForwarder_getJavaObject(env,
                                            reinterpret_cast<int64_t>(this));
 }
 
-ScopedJavaLocalRef<jobject> EventForwarder::GetOrCreateJavaObject(JNIEnv* env) {
-  ScopedJavaLocalRef<jobject> java_obj = GetJavaObject(env);
+ScopedJavaLocalRef<JEventForwarder> EventForwarder::GetOrCreateJavaObject(
+    JNIEnv* env) {
+  ScopedJavaLocalRef<JEventForwarder> java_obj = GetJavaObject(env);
   if (java_obj.is_null()) {
     java_obj =
         Java_EventForwarder_create(env, reinterpret_cast<int64_t>(this),
@@ -251,7 +252,7 @@ void EventForwarder::DispatchDragEventForTesting(int32_t action,
                                                  float y,
                                                  float screen_x,
                                                  float screen_y,
-                                                 JavaRef<jobject> clip_data) {
+                                                 JavaRef<JClipData> clip_data) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_EventForwarder_dispatchDragEventForTesting(  // IN-TEST
       env, GetOrCreateJavaObject(env), action, x, y, screen_x, screen_y,

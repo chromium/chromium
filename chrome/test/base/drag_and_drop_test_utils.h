@@ -21,6 +21,7 @@
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
+#include "chrome/test/drag_and_drop_test_support_jni_headers/DragStartWaiterBridge_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif
 
@@ -54,7 +55,7 @@ struct CapturedDragData {
   CapturedDragData& operator=(const CapturedDragData&) = delete;
   ~CapturedDragData();
 
-  jni_zero::ScopedJavaGlobalRef<jobject> clip_data;
+  jni_zero::ScopedJavaGlobalRef<JClipData> clip_data;
 };
 #endif  // BUILDFLAG(IS_ANDROID)
 

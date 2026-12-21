@@ -9,7 +9,7 @@
 #include "base/observer_list.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/ui_android_export.h"
-#include "ui/events/motionevent_jni_headers/MotionEvent_shared_jni.h"
+#include "ui/android/ui_android_jni_headers/EventForwarder_shared_jni.h"
 #include "ui/gfx/geometry/point_f.h"
 
 namespace ui {
@@ -94,7 +94,7 @@ class UI_ANDROID_EXPORT EventForwarder {
                                    float y,
                                    float screen_x,
                                    float screen_y,
-                                   jni_zero::JavaRef<jobject> clip_data);
+                                   jni_zero::JavaRef<JClipData> clip_data);
 
   bool OnGestureEvent(int32_t type, int64_t time_ms, float scale);
 
@@ -159,8 +159,9 @@ class UI_ANDROID_EXPORT EventForwarder {
 
   explicit EventForwarder(ViewAndroid* view);
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(JNIEnv* env);
-  jni_zero::ScopedJavaLocalRef<jobject> GetOrCreateJavaObject(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JEventForwarder> GetJavaObject(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JEventForwarder> GetOrCreateJavaObject(
+      JNIEnv* env);
 
   // last_x_pos_ & last_y_pos_ are only used for trace events (see b/315762684
   // for a relevant investigation). They are useful in debugging but could be

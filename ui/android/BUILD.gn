@@ -97,6 +97,7 @@ component("android") {
     "//ui/display",
     "//ui/display/util",
     "//ui/events",
+    "//ui/events:motionevent_jni_headers",
     "//ui/events/blink",
     "//ui/events/devices",
     "//ui/gfx",
@@ -110,7 +111,6 @@ component("android") {
     ":ui_android_feature_map_jni",
     ":ui_android_jni_headers",
     "//ui/color:color_headers",
-    "//ui/events:motionevent_jni_headers",
   ]
 }
 
@@ -151,8 +151,9 @@ static_library("test_support") {
     "test_view_android_delegate.h",
   ]
 
+  public_deps = [ ":ui_javatest_jni_headers" ]
+
   deps = [
-    ":ui_javatest_jni_headers",
     "//ui/android",
     "//ui/display",
     "//ui/gfx/geometry",

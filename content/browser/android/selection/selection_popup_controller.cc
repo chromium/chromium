@@ -173,7 +173,7 @@ std::unique_ptr<ui::TouchHandleDrawable>
 SelectionPopupController::CreateTouchHandleDrawable(
     gfx::NativeView parent_native_view,
     cc::slim::Layer* parent_layer) {
-  ScopedJavaLocalRef<jobject> activityContext = GetContext();
+  ScopedJavaLocalRef<JContext> activityContext = GetContext();
   // If activityContext is null then Application context is used instead on
   // the java side in CompositedTouchHandleDrawable.
   return std::make_unique<CompositedTouchHandleDrawable>(

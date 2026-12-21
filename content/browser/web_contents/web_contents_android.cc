@@ -728,7 +728,7 @@ void WebContentsAndroid::Discard(base::OnceClosure&& on_discarded) {
 
 void WebContentsAndroid::SetOverscrollRefreshHandler(
     JNIEnv* env,
-    JavaRef<jobject> overscroll_refresh_handler) {
+    JavaRef<JOverscrollRefreshHandler> overscroll_refresh_handler) {
   WebContentsViewAndroid* view =
       static_cast<WebContentsViewAndroid*>(web_contents_->GetView());
   view->SetOverscrollRefreshHandler(
@@ -958,7 +958,7 @@ void WebContentsAndroid::SetSupportsDraggableRegions(
 
 void WebContentsAndroid::UpdateOffsetTagDefinitions(
     JNIEnv* env,
-    JavaRef<jobject> jtag_definitions) {
+    JavaRef<JBrowserControlsOffsetTagDefinitions> jtag_definitions) {
   ui::BrowserControlsOffsetTagDefinitions tag_definitions =
       ui::FromJavaBrowserControlsOffsetTagDefinitions(env, jtag_definitions);
   if (!offset_tag_mediator_) {

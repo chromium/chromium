@@ -20,7 +20,7 @@ namespace ui {
 
 using base::android::ScopedHardwareBufferHandle;
 
-CaptureResult::CaptureResult(jni_zero::JavaRef<jobject> obj)
+CaptureResult::CaptureResult(jni_zero::JavaRef<JCaptureResult> obj)
     : java_capture_result_(obj) {}
 
 CaptureResult::~CaptureResult() = default;

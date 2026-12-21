@@ -15,6 +15,7 @@
 #include "base/memory/raw_ptr.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/ui_android_export.h"
+#include "ui/android/ui_android_jni_headers/ModalDialogWrapper_shared_jni.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/models/dialog_model_field.h"
 #include "ui/base/models/dialog_model_host.h"
@@ -144,7 +145,7 @@ class UI_ANDROID_EXPORT ModalDialogWrapper : public DialogModelHost,
   const raw_ptr<WindowAndroid> window_android_;
   bool is_bubble_ = false;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JModalDialogWrapper> java_obj_;
 };
 
 }  // namespace ui

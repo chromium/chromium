@@ -123,10 +123,8 @@ component("shell_dialogs") {
       "select_file_dialog_android.cc",
       "select_file_dialog_android.h",
     ]
-    deps += [
-      "//ui/android",
-      "//ui/base:select_file_dialog_jni_headers",
-    ]
+    public_deps = [ "//ui/base:select_file_dialog_jni_headers" ]
+    deps += [ "//ui/android" ]
     include_dirs = [ "$root_gen_dir/ui" ]
     libs = [ "jnigraphics" ]
   }

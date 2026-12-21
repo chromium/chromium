@@ -62,9 +62,9 @@ std::u16string GetDisplayNameForLocale(
     const base::i18n::LanguageTag& locale,
     const base::i18n::LanguageTag& display_locale) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> java_locale =
+  jni_zero::ScopedJavaLocalRef<JLocale> java_locale =
       Java_LocalizationUtils_getJavaLocaleForBcp47Tag(env, locale.tag_string());
-  jni_zero::ScopedJavaLocalRef<jobject> java_display_locale =
+  jni_zero::ScopedJavaLocalRef<JLocale> java_display_locale =
       Java_LocalizationUtils_getJavaLocaleForBcp47Tag(
           env, display_locale.tag_string());
 

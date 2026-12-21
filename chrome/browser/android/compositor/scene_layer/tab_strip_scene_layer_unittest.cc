@@ -60,7 +60,7 @@ class FakeResourceManager : public ui::ResourceManager {
   FakeResourceManager& operator=(const FakeResourceManager&) = delete;
   ~FakeResourceManager() override = default;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() override {
+  jni_zero::ScopedJavaLocalRef<JResourceManager> GetJavaObject() override {
     return nullptr;
   }
 

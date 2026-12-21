@@ -40,7 +40,7 @@ class UI_ANDROID_EXPORT ResourceManagerImpl
   void Init(cc::UIResourceManager* ui_resource_manager);
 
   // ResourceManager implementation.
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() override;
+  jni_zero::ScopedJavaLocalRef<JResourceManager> GetJavaObject() override;
   Resource* GetResource(AndroidResourceType res_type, int res_id) override;
   Resource* GetStaticResourceWithTint(
       int res_id, SkColor tint_color) override;
@@ -100,7 +100,7 @@ class UI_ANDROID_EXPORT ResourceManagerImpl
 
   absl::flat_hash_map<int, SkColor> tinted_resources_to_keep_;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JResourceManager> java_obj_;
 
   base::WeakPtrFactory<ResourceManagerImpl> weak_ptr_factory_{this};
 };

@@ -7,6 +7,7 @@
 
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/ui_android_export.h"
+#include "ui/android/ui_android_jni_headers/HandleViewResources_shared_jni.h"
 #include "ui/gfx/android/java_bitmap.h"
 #include "ui/touch_selection/touch_handle.h"
 
@@ -20,7 +21,7 @@ class UI_ANDROID_EXPORT HandleViewResources {
   HandleViewResources(const HandleViewResources&) = delete;
   HandleViewResources& operator=(const HandleViewResources&) = delete;
 
-  void LoadIfNecessary(jni_zero::JavaRef<jobject> context);
+  void LoadIfNecessary(jni_zero::JavaRef<JContext> context);
   const SkBitmap& GetBitmap(ui::TouchHandleOrientation orientation);
   float GetDrawableHorizontalPaddingRatio() const;
 

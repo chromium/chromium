@@ -6,6 +6,7 @@
 #define UI_ANDROID_TEST_VIEW_ANDROID_DELEGATE_H_
 
 #include "third_party/jni_zero/jni_zero.h"
+#include "ui/android/ui_javatest_jni_headers/TestViewAndroidDelegate_shared_jni.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/size.h"
 
@@ -53,7 +54,7 @@ class TestViewAndroidDelegate {
   void ClearContainerView();
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> j_delegate_;
+  jni_zero::ScopedJavaGlobalRef<JTestViewAndroidDelegate> j_delegate_;
 };
 
 }  // namespace ui

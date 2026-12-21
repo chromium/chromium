@@ -69,7 +69,7 @@ class UI_ANDROID_EXPORT WindowAndroid : public ViewAndroid,
   // ui::NativeThemeObserver:
   void OnNativeThemeUpdated(NativeTheme* observed_theme) override;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetContext() const;
+  jni_zero::ScopedJavaLocalRef<JContext> GetContext() const;
   // Intended for unittests only.
   class ScopedWindowAndroidForTesting {
    public:

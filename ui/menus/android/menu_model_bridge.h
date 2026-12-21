@@ -12,6 +12,7 @@
 #include "base/component_export.h"
 #include "base/memory/weak_ptr.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "ui/android/menu_model_bridge_jni_headers/MenuModelBridge_shared_jni.h"
 #include "ui/base/models/menu_model.h"
 
 // Used to translate
@@ -28,11 +29,11 @@ class COMPONENT_EXPORT(UI_MENUS) MenuModelBridge {
   virtual ~MenuModelBridge();
 
   void ActivatedAt(JNIEnv* env, size_t i);
-  jni_zero::ScopedJavaGlobalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaGlobalRef<JMenuModelBridge> GetJavaObject();
 
  private:
   void AddExtensionItems();
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JMenuModelBridge> java_obj_;
   base::WeakPtr<ui::MenuModel> menu_model_;
   std::vector<std::unique_ptr<MenuModelBridge>> submenu_model_bridges_;
 };

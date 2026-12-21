@@ -9,6 +9,7 @@
 
 #include "base/files/file_path.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "ui/base/select_file_dialog_jni_headers/SelectFileDialog_shared_jni.h"
 #include "ui/shell_dialogs/select_file_dialog.h"
 
 namespace ui {
@@ -61,7 +62,7 @@ class SelectFileDialogImpl : public SelectFileDialog {
   bool use_media_capture_ = false;
   bool open_writable_ = false;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JSelectFileDialog> java_object_;
 };
 
 }  // namespace ui

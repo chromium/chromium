@@ -86,7 +86,7 @@ using ReadPngCallback = ClipboardAndroid::ReadPngCallback;
 
 // Fetching image data from Java as PNG bytes.
 std::vector<uint8_t> GetPngData(
-    const ScopedJavaGlobalRef<jobject>& clipboard_manager) {
+    const ScopedJavaGlobalRef<JClipboard>& clipboard_manager) {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jbyteArray> jimage_data =
       Java_Clipboard_getPng(env, clipboard_manager);
@@ -222,7 +222,7 @@ class ClipboardMap {
   ClipboardAndroid::ModifiedCallback modified_cb_;
 
   // Java class and methods for the Android ClipboardManager.
-  ScopedJavaGlobalRef<jobject> clipboard_manager_;
+  ScopedJavaGlobalRef<JClipboard> clipboard_manager_;
 };
 
 ClipboardMap& GetClipboardMap() {

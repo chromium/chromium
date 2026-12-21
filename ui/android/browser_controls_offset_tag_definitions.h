@@ -9,6 +9,7 @@
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/browser_controls_offset_tag_constraints.h"
 #include "ui/android/ui_android_export.h"
+#include "ui/android/ui_android_jni_headers/BrowserControlsOffsetTagDefinitions_shared_jni.h"
 
 namespace ui {
 
@@ -22,7 +23,8 @@ struct UI_ANDROID_EXPORT BrowserControlsOffsetTagDefinitions {
 UI_ANDROID_EXPORT BrowserControlsOffsetTagDefinitions
 FromJavaBrowserControlsOffsetTagDefinitions(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jbrowser_controls_offset_tag_definitions);
+    jni_zero::JavaRef<JBrowserControlsOffsetTagDefinitions>
+        jbrowser_controls_offset_tag_definitions);
 
 }  // namespace ui
 

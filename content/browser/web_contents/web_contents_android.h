@@ -23,6 +23,8 @@
 #include "third_party/blink/public/mojom/input/input_handler.mojom-forward.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/browser_controls_offset_tag_definitions.h"
+#include "ui/android/ui_android_jni_headers/BrowserControlsOffsetTagDefinitions_shared_jni.h"
+#include "ui/android/ui_android_jni_headers/OverscrollRefreshHandlerHolder_shared_jni.h"
 #include "ui/android/ui_android_jni_headers/ViewAndroidDelegate_shared_jni.h"
 #include "ui/android/ui_android_jni_headers/WindowAndroid_shared_jni.h"
 #include "ui/gfx/gfx_jni_headers/BitmapHelper_shared_jni.h"
@@ -170,7 +172,7 @@ class CONTENT_EXPORT WebContentsAndroid {
 
   void SetOverscrollRefreshHandler(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> overscroll_refresh_handler);
+      jni_zero::JavaRef<JOverscrollRefreshHandler> overscroll_refresh_handler);
 
   void SetSpatialNavigationDisabled(JNIEnv* env, bool disabled);
 
@@ -222,7 +224,8 @@ class CONTENT_EXPORT WebContentsAndroid {
 
   void UpdateOffsetTagDefinitions(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> joffset_tag_definitions);
+      jni_zero::JavaRef<JBrowserControlsOffsetTagDefinitions>
+          joffset_tag_definitions);
 
   RenderWidgetHostViewAndroid* GetRenderWidgetHostViewAndroid();
 

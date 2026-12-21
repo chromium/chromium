@@ -28,7 +28,7 @@ class TopToolbarSceneLayer : public SceneLayer {
 
   // Update the compositor version of the toolbar.
   void UpdateToolbarLayer(JNIEnv* env,
-                          jni_zero::JavaRef<jobject> jresource_manager,
+                          jni_zero::JavaRef<JResourceManager> jresource_manager,
                           int32_t toolbar_resource_id,
                           int32_t toolbar_background_color,
                           int32_t url_bar_resource_id,

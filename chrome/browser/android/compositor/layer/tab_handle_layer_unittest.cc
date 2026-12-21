@@ -64,7 +64,7 @@ class StubResourceManager : public ui::ResourceManager {
   explicit StubResourceManager(ui::Resource* resource) : resource_(resource) {}
   ~StubResourceManager() override = default;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() override {
+  jni_zero::ScopedJavaLocalRef<JResourceManager> GetJavaObject() override {
     return nullptr;
   }
   ui::Resource* GetResource(ui::AndroidResourceType res_type,

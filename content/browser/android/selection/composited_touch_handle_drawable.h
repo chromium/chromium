@@ -7,6 +7,7 @@
 
 #include "base/memory/scoped_refptr.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "third_party/jni_zero/system_jni/Context_shared_jni.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/touch_selection/touch_handle.h"
 
@@ -22,7 +23,7 @@ class CompositedTouchHandleDrawable : public ui::TouchHandleDrawable {
  public:
   CompositedTouchHandleDrawable(gfx::NativeView parent_native_view,
                                 cc::slim::Layer* parent_layer,
-                                jni_zero::JavaRef<jobject> context);
+                                jni_zero::JavaRef<JContext> context);
 
   CompositedTouchHandleDrawable(const CompositedTouchHandleDrawable&) = delete;
   CompositedTouchHandleDrawable& operator=(

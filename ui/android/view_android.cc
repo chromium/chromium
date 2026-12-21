@@ -87,9 +87,9 @@ void ViewAndroid::ScopedAnchorView::Reset() {
   }
   has_view_ = false;
   JNIEnv* env = AttachCurrentThread();
-  const ScopedJavaLocalRef<jobject> view =
+  const ScopedJavaLocalRef<JView> view =
       Java_ViewAndroidDelegate_getView(env, reinterpret_cast<intptr_t>(this));
-  const ScopedJavaLocalRef<jobject> delegate =
+  const ScopedJavaLocalRef<JViewAndroidDelegate> delegate =
       Java_ViewAndroidDelegate_getDelegate(env,
                                            reinterpret_cast<intptr_t>(this));
   if (!view.is_null() && !delegate.is_null()) {
@@ -118,10 +118,10 @@ void ViewAndroid::ScopedAnchorView::TransferViewAndDelegateFrom(
 
   JNIEnv* env = AttachCurrentThread();
 
-  ScopedJavaLocalRef<jobject> other_delegate =
+  ScopedJavaLocalRef<JViewAndroidDelegate> other_delegate =
       Java_ViewAndroidDelegate_getDelegate(env,
                                            reinterpret_cast<intptr_t>(&other));
-  ScopedJavaLocalRef<jobject> other_view =
+  ScopedJavaLocalRef<JView> other_view =
       Java_ViewAndroidDelegate_getView(env, reinterpret_cast<intptr_t>(&other));
 
   Java_ViewAndroidDelegate_onNativeSetDelegate(
@@ -177,7 +177,7 @@ float ViewAndroid::GetDipScale() {
   return ui::GetScaleFactorForNativeView(this);
 }
 
-ScopedJavaLocalRef<jobject> ViewAndroid::GetEventForwarder() {
+ScopedJavaLocalRef<JEventForwarder> ViewAndroid::GetEventForwarder() {
   if (!event_forwarder_) {
     DCHECK(!RootPathHasEventForwarder(parent_))
         << "The view tree path already has an event forwarder.";
@@ -298,7 +298,8 @@ ViewAndroid::ScopedAnchorView ViewAndroid::AcquireAnchorView() {
 void ViewAndroid::SetAnchorRect(JavaRef<JView> anchor,
                                 const gfx::RectF& bounds_dip) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> delegate(GetViewAndroidDelegate(env));
+  ScopedJavaLocalRef<JViewAndroidDelegate> delegate(
+      GetViewAndroidDelegate(env));
   if (delegate.is_null()) {
     return;
   }
@@ -327,7 +328,8 @@ gfx::PointF ViewAndroid::ViewportDipToContainerPx(
 
 ScopedJavaLocalRef<JView> ViewAndroid::GetContainerView() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> delegate(GetViewAndroidDelegate(env));
+  ScopedJavaLocalRef<JViewAndroidDelegate> delegate(
+      GetViewAndroidDelegate(env));
   if (delegate.is_null()) {
     return nullptr;
   }
@@ -351,7 +353,8 @@ gfx::Point JavaIntPairToPoint(JNIEnv* env, JavaRef<jintArray> j_location) {
 
 gfx::Point ViewAndroid::GetLocationOfContainerViewInWindow() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> delegate(GetViewAndroidDelegate(env));
+  ScopedJavaLocalRef<JViewAndroidDelegate> delegate(
+      GetViewAndroidDelegate(env));
   if (delegate.is_null()) {
     return gfx::Point();
   }
@@ -363,7 +366,8 @@ gfx::Point ViewAndroid::GetLocationOfContainerViewInWindow() {
 
 gfx::PointF ViewAndroid::GetLocationOnScreen(float x, float y) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> delegate(GetViewAndroidDelegate(env));
+  ScopedJavaLocalRef<JViewAndroidDelegate> delegate(
+      GetViewAndroidDelegate(env));
   if (delegate.is_null()) {
     return gfx::PointF(x, y);
   }
@@ -425,7 +429,8 @@ void ViewAndroid::RemoveObserver(ViewAndroidObserver* observer) {
 
 void ViewAndroid::RequestDisallowInterceptTouchEvent() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> delegate(GetViewAndroidDelegate(env));
+  ScopedJavaLocalRef<JViewAndroidDelegate> delegate(
+      GetViewAndroidDelegate(env));
   if (delegate.is_null()) {
     return;
   }
@@ -434,7 +439,8 @@ void ViewAndroid::RequestDisallowInterceptTouchEvent() {
 
 void ViewAndroid::RequestUnbufferedDispatch(const MotionEventAndroid& event) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> delegate(GetViewAndroidDelegate(env));
+  ScopedJavaLocalRef<JViewAndroidDelegate> delegate(
+      GetViewAndroidDelegate(env));
   if (delegate.is_null()) {
     return;
   }
@@ -444,7 +450,8 @@ void ViewAndroid::RequestUnbufferedDispatch(const MotionEventAndroid& event) {
 
 void ViewAndroid::SetTooltip(const std::u16string& text) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> delegate(GetViewAndroidDelegate(env));
+  ScopedJavaLocalRef<JViewAndroidDelegate> delegate(
+      GetViewAndroidDelegate(env));
   if (delegate.is_null()) {
     return;
   }
@@ -454,7 +461,8 @@ void ViewAndroid::SetTooltip(const std::u16string& text) {
 void ViewAndroid::SetTooltipFromKeyboard(const std::u16string& text,
                                          const gfx::Rect& bounds) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> delegate(GetViewAndroidDelegate(env));
+  ScopedJavaLocalRef<JViewAndroidDelegate> delegate(
+      GetViewAndroidDelegate(env));
   if (delegate.is_null()) {
     return;
   }
@@ -463,7 +471,8 @@ void ViewAndroid::SetTooltipFromKeyboard(const std::u16string& text,
 
 void ViewAndroid::ClearTooltipFromKeyboard() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> delegate(GetViewAndroidDelegate(env));
+  ScopedJavaLocalRef<JViewAndroidDelegate> delegate(
+      GetViewAndroidDelegate(env));
   if (delegate.is_null()) {
     return;
   }
@@ -553,7 +562,8 @@ void ViewAndroid::SetLayer(scoped_refptr<cc::slim::Layer> layer) {
 
 bool ViewAndroid::HasFocus() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> delegate(GetViewAndroidDelegate(env));
+  ScopedJavaLocalRef<JViewAndroidDelegate> delegate(
+      GetViewAndroidDelegate(env));
   if (delegate.is_null()) {
     return false;
   }
@@ -562,7 +572,8 @@ bool ViewAndroid::HasFocus() {
 
 void ViewAndroid::RequestFocus() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> delegate(GetViewAndroidDelegate(env));
+  ScopedJavaLocalRef<JViewAndroidDelegate> delegate(
+      GetViewAndroidDelegate(env));
   if (delegate.is_null()) {
     return;
   }
@@ -576,7 +587,8 @@ bool ViewAndroid::StartDragAndDrop(JavaRef<JBitmap> jshadow_image,
                                    int32_t drag_obj_rect_width,
                                    int32_t drag_obj_rect_height) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> delegate(GetViewAndroidDelegate(env));
+  ScopedJavaLocalRef<JViewAndroidDelegate> delegate(
+      GetViewAndroidDelegate(env));
   if (delegate.is_null()) {
     return false;
   }
@@ -590,7 +602,8 @@ bool ViewAndroid::StartDragAndDrop(JavaRef<JBitmap> jshadow_image,
 
 void ViewAndroid::OnCursorChanged(const Cursor& cursor) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> delegate(GetViewAndroidDelegate(env));
+  ScopedJavaLocalRef<JViewAndroidDelegate> delegate(
+      GetViewAndroidDelegate(env));
   if (delegate.is_null()) {
     return;
   }
@@ -634,7 +647,7 @@ void ViewAndroid::OnCursorChanged(const Cursor& cursor) {
       hotspot.SetToMin(gfx::Point(bitmap.width() - 1, bitmap.height() - 1));
       hotspot.SetToMax(gfx::Point(0, 0));
     }
-    ScopedJavaLocalRef<jobject> java_bitmap = gfx::ConvertToJavaBitmap(bitmap);
+    ScopedJavaLocalRef<JBitmap> java_bitmap = gfx::ConvertToJavaBitmap(bitmap);
     Java_ViewAndroidDelegate_onCursorChangedToCustom(env, delegate, java_bitmap,
                                                      hotspot.x(), hotspot.y());
   } else {
@@ -645,7 +658,8 @@ void ViewAndroid::OnCursorChanged(const Cursor& cursor) {
 
 void ViewAndroid::NotifyHoverActionStylusWritable(bool stylus_writable) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> delegate(GetViewAndroidDelegate(env));
+  ScopedJavaLocalRef<JViewAndroidDelegate> delegate(
+      GetViewAndroidDelegate(env));
   if (delegate.is_null()) {
     return;
   }
@@ -655,7 +669,8 @@ void ViewAndroid::NotifyHoverActionStylusWritable(bool stylus_writable) {
 
 void ViewAndroid::OnBackgroundColorChanged(unsigned int color) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> delegate(GetViewAndroidDelegate(env));
+  ScopedJavaLocalRef<JViewAndroidDelegate> delegate(
+      GetViewAndroidDelegate(env));
   if (delegate.is_null()) {
     return;
   }
@@ -668,7 +683,8 @@ void ViewAndroid::OnControlsChanged(float top_controls_offset,
                                     float bottom_controls_offset,
                                     float bottom_controls_min_height_offset) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> delegate(GetViewAndroidDelegate(env));
+  ScopedJavaLocalRef<JViewAndroidDelegate> delegate(
+      GetViewAndroidDelegate(env));
   if (delegate.is_null()) {
     return;
   }
@@ -682,7 +698,8 @@ void ViewAndroid::OnControlsChanged(float top_controls_offset,
 
 int ViewAndroid::GetViewportInsetBottom() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> delegate(GetViewAndroidDelegate(env));
+  ScopedJavaLocalRef<JViewAndroidDelegate> delegate(
+      GetViewAndroidDelegate(env));
   if (delegate.is_null()) {
     return 0;
   }
@@ -703,7 +720,8 @@ void ViewAndroid::OnBrowserControlsHeightChanged() {
 void ViewAndroid::OnVerticalScrollDirectionChanged(bool direction_up,
                                                    float current_scroll_ratio) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> delegate(GetViewAndroidDelegate(env));
+  ScopedJavaLocalRef<JViewAndroidDelegate> delegate(
+      GetViewAndroidDelegate(env));
   if (delegate.is_null()) {
     return;
   }
@@ -716,7 +734,8 @@ void ViewAndroid::OnBrowserControlsSnapHintChanged(
     float slowness,
     bool is_scroll_end_or_inertial) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> delegate(GetViewAndroidDelegate(env));
+  ScopedJavaLocalRef<JViewAndroidDelegate> delegate(
+      GetViewAndroidDelegate(env));
   if (delegate.is_null()) {
     return;
   }
@@ -1025,7 +1044,8 @@ bool ViewAndroid::IsCheckHitEligible() const {
 void ViewAndroid::ReportScrollJankStats(uint32_t total_frames,
                                         uint32_t janky_frames) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> delegate(GetViewAndroidDelegate(env));
+  ScopedJavaLocalRef<JViewAndroidDelegate> delegate(
+      GetViewAndroidDelegate(env));
   if (delegate.is_null()) {
     return;
   }

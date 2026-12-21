@@ -59,8 +59,9 @@ base::trace_event::MemoryAllocatorDump* CreateMemoryDump(
 namespace ui {
 
 // static
-ResourceManager* ResourceManager::FromJavaObject(JNIEnv* env,
-                                                 JavaRef<jobject> jobj) {
+ResourceManager* ResourceManager::FromJavaObject(
+    JNIEnv* env,
+    JavaRef<JResourceManager> jobj) {
   if (jobj.is_null()) {
     return nullptr;
   }
@@ -90,8 +91,9 @@ void ResourceManagerImpl::Init(cc::UIResourceManager* ui_resource_manager) {
   ui_resource_manager_ = ui_resource_manager;
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> ResourceManagerImpl::GetJavaObject() {
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_obj_);
+jni_zero::ScopedJavaLocalRef<JResourceManager>
+ResourceManagerImpl::GetJavaObject() {
+  return jni_zero::ScopedJavaLocalRef<JResourceManager>(java_obj_);
 }
 
 Resource* ResourceManagerImpl::GetResource(AndroidResourceType res_type,

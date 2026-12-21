@@ -28,7 +28,7 @@ ui::HandleViewResources& GetSelectionResources() {
 CompositedTouchHandleDrawable::CompositedTouchHandleDrawable(
     gfx::NativeView parent_native_view,
     cc::slim::Layer* parent_layer,
-    jni_zero::JavaRef<jobject> context)
+    jni_zero::JavaRef<JContext> context)
     : orientation_(ui::TouchHandleOrientation::UNDEFINED),
       layer_(cc::slim::UIResourceLayer::Create()) {
   CHECK(parent_native_view);

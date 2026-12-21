@@ -172,7 +172,7 @@ class ScopedFakeBubbleManager {
   }
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> j_fake_;
+  jni_zero::ScopedJavaGlobalRef<JFakeBubbleManager> j_fake_;
 };
 
 }  // namespace
@@ -421,7 +421,8 @@ TEST_F(ModalDialogWrapperTest, NoCrashOnJavaDismissAfterNativeDestroy) {
   ModalDialogWrapper::ShowTabModal(std::move(dialog_model), window_->get());
 
   ModalDialogWrapper* wrapper = ModalDialogWrapper::GetDialogForTesting();
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj = wrapper->java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JModalDialogWrapper> java_obj =
+      wrapper->java_obj_;
 
   // Destroy the native wrapper. This should clear the native pointer on the
   // Java side.

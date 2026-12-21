@@ -1472,7 +1472,7 @@ public class WindowAndroid
      *     collected.
      */
     @CalledByNative
-    private @Nullable Object getContextForNative() {
+    private @Nullable Context getContextForNative() {
         return mContextRef.get();
     }
 

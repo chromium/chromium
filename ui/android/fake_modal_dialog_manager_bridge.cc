@@ -22,19 +22,21 @@ std::unique_ptr<FakeModalDialogManagerBridge>
 FakeModalDialogManagerBridge::CreateForTab(WindowAndroid* window,
                                            bool use_empty_java_presenter) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> j_fake_manager =
+  jni_zero::ScopedJavaLocalRef<JFakeModalDialogManager> j_fake_manager =
       Java_FakeModalDialogManager_createForTab(env, use_empty_java_presenter);
   auto fake_manager = base::WrapUnique(
       new FakeModalDialogManagerBridge(j_fake_manager, window));
-  window->SetModalDialogManagerForTesting(std::move(j_fake_manager));
+  // FakeModalDialogManager extends ModalDialogManager, and JNI mirror types
+  // have a flat inheritance hierarchy.
+  window->SetModalDialogManagerForTesting(
+      std::move(j_fake_manager).As<JModalDialogManager>());
   return fake_manager;
 }
 
 FakeModalDialogManagerBridge::~FakeModalDialogManagerBridge() {
   Java_FakeModalDialogManager_destroy(jni_zero::AttachCurrentThread(),
                                       j_fake_manager_);
-  window_->SetModalDialogManagerForTesting(
-      jni_zero::ScopedJavaLocalRef<jobject>());
+  window_->SetModalDialogManagerForTesting(nullptr);
 }
 
 void FakeModalDialogManagerBridge::ClickPositiveButton() {
@@ -142,7 +144,7 @@ void FakeModalDialogManagerBridge::DismissAllDialogs(int dismissal_cause) {
 
 // private.
 FakeModalDialogManagerBridge::FakeModalDialogManagerBridge(
-    jni_zero::JavaRef<jobject> j_fake_manager,
+    jni_zero::JavaRef<JFakeModalDialogManager> j_fake_manager,
     WindowAndroid* window)
     : j_fake_manager_(j_fake_manager), window_(window) {}
 

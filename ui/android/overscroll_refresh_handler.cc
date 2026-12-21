@@ -19,7 +19,7 @@ using jni_zero::JavaRef;
 namespace ui {
 
 OverscrollRefreshHandler::OverscrollRefreshHandler(
-    JavaRef<jobject> j_overscroll_refresh_handler) {
+    JavaRef<JOverscrollRefreshHandler> j_overscroll_refresh_handler) {
   if (j_overscroll_refresh_handler) {
     has_handler_ = true;
     Java_OverscrollRefreshHandlerHolder_setRef(AttachCurrentThread(),

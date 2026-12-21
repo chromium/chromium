@@ -922,7 +922,8 @@ TEST(DropDataAndroidTest, DragIdRoundTripsThroughJava) {
   DropData drop_data;
   drop_data.drag_id = base::UnguessableToken::Create();
 
-  jni_zero::ScopedJavaLocalRef<jobject> j_drop_data = ToJavaDropData(drop_data);
+  jni_zero::ScopedJavaLocalRef<JDropDataAndroid> j_drop_data =
+      ToJavaDropData(drop_data);
   ASSERT_FALSE(j_drop_data.is_null());
   jni_zero::ScopedJavaLocalRef<jstring> j_drag_id =
       ui::GetDropDataAndroidDragId(j_drop_data);
@@ -934,7 +935,7 @@ TEST(DropDataAndroidTest, DragIdRoundTripsThroughJava) {
 }
 
 TEST(DropDataAndroidTest, NoDragIdInJavaWithoutOne) {
-  jni_zero::ScopedJavaLocalRef<jobject> j_drop_data =
+  jni_zero::ScopedJavaLocalRef<JDropDataAndroid> j_drop_data =
       ToJavaDropData(DropData());
   ASSERT_FALSE(j_drop_data.is_null());
   EXPECT_TRUE(ui::GetDropDataAndroidDragId(j_drop_data).is_null());
@@ -944,7 +945,8 @@ TEST(DropDataAndroidTest, CustomDataRoundTripsThroughJava) {
   DropData drop_data;
   drop_data.custom_data[u"application/x-custom"] = u"custom-value";
 
-  jni_zero::ScopedJavaLocalRef<jobject> j_drop_data = ToJavaDropData(drop_data);
+  jni_zero::ScopedJavaLocalRef<JDropDataAndroid> j_drop_data =
+      ToJavaDropData(drop_data);
   ASSERT_FALSE(j_drop_data.is_null());
   EXPECT_TRUE(ui::HasDropDataAndroidCustomData(j_drop_data));
   jni_zero::ScopedJavaLocalRef<jstring> j_custom_data =
@@ -964,7 +966,7 @@ TEST(DropDataAndroidTest, CustomDataRoundTripsThroughJava) {
 // returns false and `DragAndDropDelegateImpl` does not classify empty drags as
 // `WEB_CUSTOM_DATA` or attach `View.DRAG_FLAG_GLOBAL`.
 TEST(DropDataAndroidTest, NoCustomDataInJavaWhenEmpty) {
-  jni_zero::ScopedJavaLocalRef<jobject> j_drop_data =
+  jni_zero::ScopedJavaLocalRef<JDropDataAndroid> j_drop_data =
       ToJavaDropData(DropData());
   ASSERT_FALSE(j_drop_data.is_null());
   EXPECT_TRUE(ui::GetDropDataAndroidCustomData(j_drop_data).is_null());

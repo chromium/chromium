@@ -30,7 +30,7 @@ class UI_ANDROID_EXPORT CaptureResult {
   STACK_ALLOCATED();
 
  public:
-  explicit CaptureResult(jni_zero::JavaRef<jobject> obj);
+  explicit CaptureResult(jni_zero::JavaRef<JCaptureResult> obj);
   CaptureResult(CaptureResult&& other) = delete;
   CaptureResult(const CaptureResult&) = delete;
   CaptureResult& operator=(const CaptureResult&) = delete;
@@ -46,7 +46,7 @@ class UI_ANDROID_EXPORT CaptureResult {
   base::ScopedClosureRunner GetReleaseCallback() const;
 
  private:
-  jni_zero::ScopedJavaLocalRef<jobject> java_capture_result_;
+  jni_zero::ScopedJavaLocalRef<JCaptureResult> java_capture_result_;
 };
 
 }  // namespace ui

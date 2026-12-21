@@ -68,7 +68,7 @@ class AndroidIdleMonitor {
   }
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> j_idle_manager_;
+  jni_zero::ScopedJavaGlobalRef<JIdleDetector> j_idle_manager_;
 };
 
 }  // namespace

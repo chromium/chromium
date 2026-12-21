@@ -20,6 +20,7 @@
 #include "base/time/time.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/ui_android_export.h"
+#include "ui/android/ui_android_jni_headers/EventForwarder_shared_jni.h"
 #include "ui/android/ui_android_jni_headers/ViewAndroidDelegate_shared_jni.h"
 #include "ui/android/view_android_observer.h"
 #include "ui/gfx/geometry/rect_f.h"
@@ -140,7 +141,7 @@ class UI_ANDROID_EXPORT ViewAndroid {
   // Gets (creates one if not present) Java object of the EventForwarder
   // for a view tree in the view hierarchy including this node.
   // Only one instance per the view tree is allowed.
-  jni_zero::ScopedJavaLocalRef<jobject> GetEventForwarder();
+  jni_zero::ScopedJavaLocalRef<JEventForwarder> GetEventForwarder();
 
   // Adds a child to this view.
   void AddChild(ViewAndroid* child);

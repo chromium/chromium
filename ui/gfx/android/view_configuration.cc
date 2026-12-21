@@ -20,8 +20,9 @@ namespace {
 struct ViewConfigurationData {
   ViewConfigurationData() {
     JNIEnv* env = AttachCurrentThread();
-    jni_zero::ScopedJavaLocalRef<jobject> j_view_configuration_helper =
-        Java_ViewConfigurationHelper_createWithListener(env);
+    jni_zero::ScopedJavaLocalRef<JViewConfigurationHelper>
+        j_view_configuration_helper =
+            Java_ViewConfigurationHelper_createWithListener(env);
 
     double_tap_timeout_in_ms_ =
         Java_ViewConfigurationHelper_getDoubleTapTimeout(env);
