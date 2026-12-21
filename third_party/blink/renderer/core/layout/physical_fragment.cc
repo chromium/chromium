@@ -127,18 +127,18 @@ class FragmentTreeDumper {
         return;
       }
       const LayoutObject* layout_object = box->GetLayoutObject();
-      if (flags_ & PhysicalFragment::DumpType) {
+      if (flags_.Has(PhysicalFragment::DumpFlag::kType)) {
         builder_->Append("Box");
         String box_type = StringForBoxType(*fragment);
         has_content = true;
         if (!box_type.empty()) {
           attributes.push_back(box_type);
         }
-        if (flags_ & PhysicalFragment::DumpSelfPainting &&
+        if (flags_.Has(PhysicalFragment::DumpFlag::kSelfPainting) &&
             box->HasSelfPaintingLayer()) {
           attributes.push_back("self paint");
         }
-        if (flags_ & PhysicalFragment::DumpBreakInfo &&
+        if (flags_.Has(PhysicalFragment::DumpFlag::kBreakInfo) &&
             !box->IsFirstForNode()) {
           attributes.push_back("resumed");
         }
@@ -146,14 +146,14 @@ class FragmentTreeDumper {
       AppendAttributes(attributes);
       has_content = AppendOffsetAndSize(fragment, fragment_offset, has_content);
 
-      if (flags_ & PhysicalFragment::DumpNodeName && layout_object) {
+      if (flags_.Has(PhysicalFragment::DumpFlag::kNodeName) && layout_object) {
         if (has_content)
           builder_->Append(" ");
         builder_->Append(layout_object->DebugName());
         has_content = true;
       }
 
-      if (flags_ & PhysicalFragment::DumpBreakInfo) {
+      if (flags_.Has(PhysicalFragment::DumpFlag::kBreakInfo)) {
         if (const BlockBreakToken* token = box->GetBreakToken()) {
           builder_->Append(token->ToString(/*skip_node_info=*/true));
           has_content = true;
@@ -163,14 +163,14 @@ class FragmentTreeDumper {
       builder_->Append("\n");
 
       bool has_fragment_items = false;
-      if (flags_ & PhysicalFragment::DumpItems) {
+      if (flags_.Has(PhysicalFragment::DumpFlag::kItems)) {
         if (const FragmentItems* fragment_items = box->Items()) {
           InlineCursor cursor(*box, *fragment_items);
           Append(&cursor, indent + 2);
           has_fragment_items = true;
         }
       }
-      if (flags_ & PhysicalFragment::DumpSubtree) {
+      if (flags_.Has(PhysicalFragment::DumpFlag::kSubtree)) {
         for (auto& child : box->Children()) {
           if (has_fragment_items && child->IsLineBox())
             continue;
@@ -181,7 +181,7 @@ class FragmentTreeDumper {
     }
 
     if (fragment->IsLineBox()) {
-      if (flags_ & PhysicalFragment::DumpType) {
+      if (flags_.Has(PhysicalFragment::DumpFlag::kType)) {
         builder_->Append("LineBox");
         has_content = true;
       }
@@ -190,7 +190,7 @@ class FragmentTreeDumper {
       return;
     }
 
-    if (flags_ & PhysicalFragment::DumpType) {
+    if (flags_.Has(PhysicalFragment::DumpFlag::kType)) {
       builder_->Append("Unknown fragment type");
       has_content = true;
     }
@@ -233,18 +233,19 @@ class FragmentTreeDumper {
       // make this more similar to |AppendFragmentToString| above.
       builder_->Append(current->ToString());
 
-      if (flags_ & PhysicalFragment::DumpOffset) {
+      if (flags_.Has(PhysicalFragment::DumpFlag::kOffset)) {
         builder_->Append(" offset:");
         builder_->Append(current.OffsetInContainerFragment().ToString());
       }
-      if (flags_ & PhysicalFragment::DumpSize) {
+      if (flags_.Has(PhysicalFragment::DumpFlag::kSize)) {
         builder_->Append(" size:");
         builder_->Append(current.Size().ToString());
       }
 
       builder_->Append("\n");
 
-      if (flags_ & PhysicalFragment::DumpSubtree && current.HasChildren()) {
+      if (flags_.Has(PhysicalFragment::DumpFlag::kSubtree) &&
+          current.HasChildren()) {
         InlineCursor descendants = cursor->CursorForDescendants();
         Append(&descendants, indent + 2);
       }
@@ -254,7 +255,7 @@ class FragmentTreeDumper {
   bool AppendOffsetAndSize(const PhysicalFragment* fragment,
                            std::optional<PhysicalOffset> fragment_offset,
                            bool has_content) {
-    if (flags_ & PhysicalFragment::DumpOffset) {
+    if (flags_.Has(PhysicalFragment::DumpFlag::kOffset)) {
       if (has_content)
         builder_->Append(" ");
       builder_->Append("offset:");
@@ -264,7 +265,7 @@ class FragmentTreeDumper {
         builder_->Append("unplaced");
       has_content = true;
     }
-    if (flags_ & PhysicalFragment::DumpSize) {
+    if (flags_.Has(PhysicalFragment::DumpFlag::kSize)) {
       if (has_content)
         builder_->Append(" ");
       builder_->Append("size:");
@@ -276,7 +277,7 @@ class FragmentTreeDumper {
 
   void AppendIndentation(unsigned indent,
                          const PhysicalFragment* fragment = nullptr) {
-    if (flags_ & PhysicalFragment::DumpIndentation) {
+    if (flags_.Has(PhysicalFragment::DumpFlag::kIndentation)) {
       unsigned start_idx = 0;
       if (fragment && fragment == target_fragment_) {
         builder_->Append("*");
@@ -692,8 +693,9 @@ String PhysicalFragment::DumpFragmentTree(
     std::optional<PhysicalOffset> fragment_offset,
     unsigned indent) const {
   StringBuilder string_builder;
-  if (flags & DumpHeaderText)
+  if (flags.Has(DumpFlag::kHeaderText)) {
     string_builder.Append(".:: LayoutNG Physical Fragment Tree ::.\n");
+  }
   FragmentTreeDumper(&string_builder, flags, target)
       .Append(this, fragment_offset, indent);
   return string_builder.ReleaseString();
@@ -822,14 +824,14 @@ void ShowFragmentTree(const blink::PhysicalFragment* fragment) {
     return;
   }
   blink::PhysicalFragment::DumpFlags dump_flags =
-      blink::PhysicalFragment::DumpAll;
+      blink::PhysicalFragment::DumpFlags::All();
   LOG(INFO) << "\n" << fragment->DumpFragmentTree(dump_flags).Utf8();
 }
 
 void ShowFragmentTree(const blink::LayoutObject& root,
                       const blink::PhysicalFragment* target) {
   blink::PhysicalFragment::DumpFlags dump_flags =
-      blink::PhysicalFragment::DumpAll;
+      blink::PhysicalFragment::DumpFlags::All();
   LOG(INFO) << "\n"
             << blink::PhysicalFragment::DumpFragmentTree(root, dump_flags,
                                                          target)

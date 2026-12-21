@@ -22,7 +22,8 @@ class PhysicalFragmentTest : public RenderingTest {
  public:
   String DumpAll(const PhysicalFragment* target = nullptr) const {
     return PhysicalFragment::DumpFragmentTree(
-        *GetDocument().GetLayoutView(), PhysicalFragment::DumpAll, target);
+        *GetDocument().GetLayoutView(), PhysicalFragment::DumpFlags::All(),
+        target);
   }
 };
 

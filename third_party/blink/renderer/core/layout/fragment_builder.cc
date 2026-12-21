@@ -1420,9 +1420,10 @@ String FragmentBuilder::ToString() const {
   StringBuilder builder;
   FormatTo(builder, "FragmentBuilder {:.2f}x{:.2f}, Children {}\n",
            InlineSize().ToFloat(), BlockSize().ToFloat(), children_.size());
+  PhysicalFragment::DumpFlags flags = PhysicalFragment::DumpFlags::All();
+  flags.Remove(PhysicalFragment::DumpFlag::kHeaderText);
   for (auto& child : children_) {
-    builder.Append(child.fragment->DumpFragmentTree(
-        PhysicalFragment::DumpAll & ~PhysicalFragment::DumpHeaderText));
+    builder.Append(child.fragment->DumpFragmentTree(flags));
   }
   return builder.ReleaseString();
 }

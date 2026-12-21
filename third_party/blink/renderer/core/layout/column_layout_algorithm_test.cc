@@ -24,10 +24,11 @@ class ColumnLayoutAlgorithmTest : public BaseLayoutAlgorithmTest {
   }
 
   String DumpFragmentTree(const PhysicalBoxFragment* fragment) {
-    PhysicalFragment::DumpFlags flags =
-        PhysicalFragment::DumpHeaderText | PhysicalFragment::DumpSubtree |
-        PhysicalFragment::DumpIndentation | PhysicalFragment::DumpOffset |
-        PhysicalFragment::DumpSize;
+    PhysicalFragment::DumpFlags flags = {
+        PhysicalFragment::DumpFlag::kHeaderText,
+        PhysicalFragment::DumpFlag::kSubtree,
+        PhysicalFragment::DumpFlag::kIndentation,
+        PhysicalFragment::DumpFlag::kOffset, PhysicalFragment::DumpFlag::kSize};
 
     return fragment->DumpFragmentTree(flags);
   }

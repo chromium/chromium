@@ -11,6 +11,7 @@
 #include <iterator>
 #include <optional>
 
+#include "base/containers/enum_set.h"
 #include "base/containers/span.h"
 #include "base/dcheck_is_on.h"
 #include "cc/input/scroll_snap_data.h"
@@ -521,22 +522,20 @@ class CORE_EXPORT PhysicalFragment : public GarbageCollected<PhysicalFragment> {
 
   void CheckType() const;
 
-  enum DumpFlag {
-    DumpHeaderText = 0x1,
-    DumpSubtree = 0x2,
-    DumpIndentation = 0x4,
-    DumpType = 0x8,
-    DumpOffset = 0x10,
-    DumpSize = 0x20,
-    DumpTextOffsets = 0x40,
-    DumpSelfPainting = 0x80,
-    DumpNodeName = 0x100,
-    DumpItems = 0x200,
-    DumpLegacyDescendants = 0x400,
-    DumpBreakInfo = 0x800,
-    DumpAll = -1
+  enum class DumpFlag {
+    kHeaderText,
+    kSubtree,
+    kIndentation,
+    kType,
+    kOffset,
+    kSize,
+    kSelfPainting,
+    kNodeName,
+    kItems,
+    kBreakInfo,
   };
-  typedef int DumpFlags;
+  using DumpFlags =
+      base::EnumSet<DumpFlag, DumpFlag::kHeaderText, DumpFlag::kBreakInfo>;
 
   // Dump the fragment tree, optionally mark |target| if it's found. If not
   // found, the subtree established by |target| will be dumped as well.
