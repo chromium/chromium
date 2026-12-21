@@ -97,6 +97,34 @@ chromium-metrics-reviews@google.com.
   <int value="1" label="Granularity Supported (&gt;= Week 44, 2022)"/>
 </enum>
 
+<!-- LINT.IfChange(LinuxPortalLocationErrorCode) -->
+
+<enum name="LinuxPortalLocationErrorCode">
+  <int value="0" label="kPortalUnavailable"/>
+  <int value="1" label="kSignalConnectionFailed"/>
+  <int value="2" label="kCreateSessionNotAllowed"/>
+  <int value="3" label="kCreateSessionFailed"/>
+  <int value="4" label="kStartSignalConnectionFailed"/>
+  <int value="5" label="kStartMethodCallFailed"/>
+  <int value="6" label="kStartInvalidMethodResponse"/>
+  <int value="7" label="kStartInvalidSignalResponse"/>
+  <int value="8" label="kStartCancelledByUser"/>
+  <int value="9" label="kStartCancelledOther"/>
+  <int value="10" label="kStartInvalidResponseCode"/>
+</enum>
+
+<!-- LINT.ThenChange(//services/device/geolocation/location_provider_linux_portal.cc:LinuxPortalLocationErrorCode) -->
+
+<!-- LINT.IfChange(LinuxPortalLocationSessionResult) -->
+
+<enum name="LinuxPortalLocationSessionResult">
+  <int value="0" label="kSuccess"/>
+  <int value="1" label="kPermissionDenied"/>
+  <int value="2" label="kPortalError"/>
+</enum>
+
+<!-- LINT.ThenChange(//services/device/geolocation/location_provider_linux_portal.cc:LinuxPortalLocationSessionResult) -->
+
 <enum name="LocationProviderManagerMode">
   <int value="0" label="kNetworkOnly"/>
   <int value="1" label="kPlatformOnly"/>

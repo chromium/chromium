@@ -16,6 +16,7 @@
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
@@ -31,6 +32,7 @@
 #include "dbus/message.h"
 #include "dbus/object_path.h"
 #include "dbus/object_proxy.h"
+#include "services/device/geolocation/geolocation_provider_impl.h"
 #include "services/device/public/cpp/geolocation/geoposition.h"
 
 namespace device {
@@ -54,6 +56,55 @@ enum class LocationAccuracy : uint32_t {
   kStreet = 4,
   kExact = 5,
 };
+
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(LinuxPortalLocationSessionResult)
+enum class SessionResult {
+  kSuccess = 0,
+  kPermissionDenied = 1,
+  kPortalError = 2,
+  kMaxValue = kPortalError,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/geolocation/enums.xml:LinuxPortalLocationSessionResult)
+
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(LinuxPortalLocationErrorCode)
+enum class ErrorCode {
+  kPortalUnavailable = 0,
+  kSignalConnectionFailed = 1,
+  kCreateSessionNotAllowed = 2,
+  kCreateSessionFailed = 3,
+  kStartSignalConnectionFailed = 4,
+  kStartMethodCallFailed = 5,
+  kStartInvalidMethodResponse = 6,
+  kStartInvalidSignalResponse = 7,
+  kStartCancelledByUser = 8,
+  kStartCancelledOther = 9,
+  kStartInvalidResponseCode = 10,
+  kMaxValue = kStartInvalidResponseCode,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/geolocation/enums.xml:LinuxPortalLocationErrorCode)
+
+ErrorCode StartErrorToErrorCode(dbus_xdg::ResponseError error) {
+  switch (error) {
+    case dbus_xdg::ResponseError::kSignalConnectionFailed:
+      return ErrorCode::kStartSignalConnectionFailed;
+    case dbus_xdg::ResponseError::kMethodCallFailed:
+      return ErrorCode::kStartMethodCallFailed;
+    case dbus_xdg::ResponseError::kInvalidMethodResponse:
+      return ErrorCode::kStartInvalidMethodResponse;
+    case dbus_xdg::ResponseError::kInvalidSignalResponse:
+      return ErrorCode::kStartInvalidSignalResponse;
+    case dbus_xdg::ResponseError::kRequestCancelledByUser:
+      return ErrorCode::kStartCancelledByUser;
+    case dbus_xdg::ResponseError::kRequestCancelledOther:
+      return ErrorCode::kStartCancelledOther;
+    case dbus_xdg::ResponseError::kInvalidResponseCode:
+      return ErrorCode::kStartInvalidResponseCode;
+  }
+}
 
 }  // namespace
 
@@ -84,7 +135,7 @@ class LocationProviderLinuxPortal::PortalClient {
   void OnSignalConnected(const std::string& interface_name,
                          const std::string& signal_name,
                          bool connected);
-  void ReportPositionUnavailable();
+  void ReportError(ErrorCode error);
 
   scoped_refptr<dbus::Bus> bus_;
   PositionCallback position_callback_;
@@ -95,6 +146,8 @@ class LocationProviderLinuxPortal::PortalClient {
   bool is_signal_connected_ = false;
   bool is_started_ = false;
   bool high_accuracy_ = false;
+  std::optional<SessionResult> session_result_;
+  bool position_received_ = false;
 
   base::WeakPtrFactory<PortalClient> weak_ptr_factory_{this};
   base::WeakPtrFactory<PortalClient> session_weak_ptr_factory_{this};
@@ -131,6 +184,16 @@ void LocationProviderLinuxPortal::PortalClient::Stop() {
   is_started_ = false;
   session_weak_ptr_factory_.InvalidateWeakPtrs();
 
+  // Like `Geolocation.CoreLocationProvider.SessionResult`, skip sessions that
+  // stopped before reporting a position or an error.
+  if (session_result_ || position_received_) {
+    base::UmaHistogramEnumeration(
+        "Geolocation.LocationProviderLinuxPortal.SessionResult",
+        session_result_.value_or(SessionResult::kSuccess));
+  }
+  session_result_.reset();
+  position_received_ = false;
+
   start_request_.reset();
   session_.reset();
   portal_proxy_ = nullptr;
@@ -143,7 +206,7 @@ void LocationProviderLinuxPortal::PortalClient::OnPortalRequested(
   }
 
   if (portal_version == 0) {
-    ReportPositionUnavailable();
+    ReportError(ErrorCode::kPortalUnavailable);
     return;
   }
 
@@ -178,8 +241,13 @@ void LocationProviderLinuxPortal::PortalClient::OnCreateSessionResponse(
 
   if (!session) {
     DLOG(WARNING) << "Failed to create location portal session";
+    const ErrorCode error =
+        session_ && session_->error_name() ==
+                        "org.freedesktop.portal.Error.NotAllowed"
+            ? ErrorCode::kCreateSessionNotAllowed
+            : ErrorCode::kCreateSessionFailed;
     session_.reset();
-    ReportPositionUnavailable();
+    ReportError(error);
     return;
   }
 
@@ -199,7 +267,10 @@ void LocationProviderLinuxPortal::PortalClient::OnStartResponse(
 
   if (!results.has_value()) {
     DLOG(WARNING) << "Failed to start location portal session";
-    ReportPositionUnavailable();
+    // `Request` allows being destroyed from its callback.
+    start_request_.reset();
+    session_.reset();
+    ReportError(StartErrorToErrorCode(results.error()));
   }
 }
 
@@ -236,6 +307,7 @@ void LocationProviderLinuxPortal::PortalClient::OnLocationUpdated(
     return;
   }
 
+  position_received_ = true;
   position_callback_.Run(position.Clone());
 }
 
@@ -251,11 +323,31 @@ void LocationProviderLinuxPortal::PortalClient::OnSignalConnected(
   if (!connected) {
     DLOG(ERROR) << "Failed to connect to " << interface_name << " for signal "
                 << signal_name;
-    ReportPositionUnavailable();
+    ReportError(ErrorCode::kSignalConnectionFailed);
   }
 }
 
-void LocationProviderLinuxPortal::PortalClient::ReportPositionUnavailable() {
+void LocationProviderLinuxPortal::PortalClient::ReportError(ErrorCode error) {
+  // Session creation and signal connection run concurrently, so both can fail
+  // in one session. Keep the first error so that a later failure can't turn an
+  // OS-level denial into a network fallback.
+  if (session_result_) {
+    return;
+  }
+  base::UmaHistogramEnumeration(
+      "Geolocation.LocationProviderLinuxPortal.ErrorCode", error);
+  // An OS-level denial is reported as `kPermissionDenied` so that
+  // `LocationProviderManager` doesn't fall back to the network provider.
+  if (error == ErrorCode::kCreateSessionNotAllowed ||
+      error == ErrorCode::kStartCancelledByUser) {
+    session_result_ = SessionResult::kPermissionDenied;
+    error_callback_.Run(mojom::GeopositionError::New(
+        mojom::GeopositionErrorCode::kPermissionDenied,
+        GeolocationProviderImpl::kSystemPermissionDeniedErrorMessage,
+        GeolocationProviderImpl::kSystemPermissionDeniedErrorTechnical));
+    return;
+  }
+  session_result_ = SessionResult::kPortalError;
   error_callback_.Run(mojom::GeopositionError::New(
       mojom::GeopositionErrorCode::kPositionUnavailable, "", ""));
 }

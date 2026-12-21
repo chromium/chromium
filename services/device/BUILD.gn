@@ -246,6 +246,7 @@ source_set("tests") {
       "battery/battery_status_manager_linux_unittest.cc",
       "geolocation/location_provider_linux_portal_unittest.cc",
       "geolocation/wifi_data_provider_linux_unittest.cc",
+      "public/cpp/device_features_linux_unittest.cc",
       "wake_lock/power_save_blocker/power_save_blocker_linux_unittest.cc",
     ]
     deps += [

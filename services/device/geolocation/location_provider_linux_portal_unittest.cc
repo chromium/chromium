@@ -14,6 +14,8 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "components/dbus/utils/variant.h"
@@ -22,11 +24,17 @@
 #include "dbus/mock_bus.h"
 #include "dbus/mock_object_proxy.h"
 #include "dbus/object_path.h"
+#include "services/device/geolocation/geolocation_provider_impl.h"
 #include "services/device/public/mojom/geoposition.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace {
+
+constexpr char kErrorCodeHistogram[] =
+    "Geolocation.LocationProviderLinuxPortal.ErrorCode";
+constexpr char kSessionResultHistogram[] =
+    "Geolocation.LocationProviderLinuxPortal.SessionResult";
 
 using ::testing::_;
 using ::testing::AtLeast;
@@ -68,10 +76,11 @@ class LocationProviderLinuxPortalTest : public testing::Test {
     ON_CALL(*mock_portal_proxy_,
             ConnectToSignal(kRequestInterface, "Response", _, _))
         .WillByDefault(
-            [](const std::string& interface_name,
-               const std::string& signal_name,
-               dbus::ObjectProxy::SignalCallback signal_callback,
-               dbus::ObjectProxy::OnConnectedCallback connected_callback) {
+            [this](const std::string& interface_name,
+                   const std::string& signal_name,
+                   dbus::ObjectProxy::SignalCallback signal_callback,
+                   dbus::ObjectProxy::OnConnectedCallback connected_callback) {
+              response_signal_callback_ = std::move(signal_callback);
               std::move(connected_callback)
                   .Run(interface_name, signal_name, true);
             });
@@ -132,6 +141,16 @@ class LocationProviderLinuxPortalTest : public testing::Test {
     }));
   }
 
+  void SimulateCreateSessionError(const std::string& error_name) {
+    RunOnOriginSequence(base::BindLambdaForTesting([&] {
+      ASSERT_FALSE(create_session_callback_.is_null());
+      dbus::MethodCall call(kLocationInterface, "CreateSession");
+      call.SetSerial(1);
+      auto error = dbus::ErrorResponse::FromMethodCall(&call, error_name, "");
+      std::move(create_session_callback_).Run(nullptr, error.get());
+    }));
+  }
+
   void SimulateStartResponse(const std::string& handle_path) {
     RunOnOriginSequence(base::BindLambdaForTesting([&] {
       if (start_callback_.is_null()) {
@@ -141,6 +160,19 @@ class LocationProviderLinuxPortalTest : public testing::Test {
       dbus::MessageWriter writer(response.get());
       writer.AppendObjectPath(dbus::ObjectPath(handle_path));
       std::move(start_callback_).Run(response.get(), nullptr);
+    }));
+  }
+
+  void SimulateStartSignalResponse(uint32_t response_code) {
+    RunOnOriginSequence(base::BindLambdaForTesting([&] {
+      ASSERT_FALSE(response_signal_callback_.is_null());
+      dbus::Signal signal(kRequestInterface, "Response");
+      dbus::MessageWriter writer(&signal);
+      writer.AppendUint32(response_code);
+      dbus::MessageWriter dict_writer(nullptr);
+      writer.OpenArray("{sv}", &dict_writer);
+      writer.CloseContainer(&dict_writer);
+      response_signal_callback_.Run(&signal);
     }));
   }
 
@@ -195,10 +227,12 @@ class LocationProviderLinuxPortalTest : public testing::Test {
   dbus::ObjectProxy::ResponseOrErrorCallback create_session_callback_;
   dbus::ObjectProxy::ResponseOrErrorCallback start_callback_;
   dbus::ObjectProxy::SignalCallback location_updated_callback_;
+  dbus::ObjectProxy::SignalCallback response_signal_callback_;
   int create_session_count_ = 0;
 };
 
 TEST_F(LocationProviderLinuxPortalTest, CreateSessionAndStart) {
+  base::HistogramTester histogram_tester;
   device::LocationProviderLinuxPortal provider(origin_task_runner_, mock_bus_);
 
   base::test::TestFuture<const device::LocationProvider*,
@@ -221,6 +255,14 @@ TEST_F(LocationProviderLinuxPortalTest, CreateSessionAndStart) {
   EXPECT_DOUBLE_EQ(result->get_position()->latitude, 37.7749);
   EXPECT_DOUBLE_EQ(result->get_position()->longitude, -122.4194);
   EXPECT_NE(provider.GetPosition(), nullptr);
+
+  provider.StopProvider();
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return histogram_tester.GetAllSamples(kSessionResultHistogram).size() == 1;
+  }));
+  histogram_tester.ExpectUniqueSample(kSessionResultHistogram, /*kSuccess*/ 0,
+                                      1);
+  histogram_tester.ExpectTotalCount(kErrorCodeHistogram, 0);
 }
 
 TEST_F(LocationProviderLinuxPortalTest, RecreateSessionOnAccuracyChange) {
@@ -323,6 +365,135 @@ TEST_F(LocationProviderLinuxPortalTest, InitializationFailureCreateSession) {
   ASSERT_TRUE(result->is_error());
   EXPECT_EQ(result->get_error()->error_code,
             device::mojom::GeopositionErrorCode::kPositionUnavailable);
+}
+
+TEST_F(LocationProviderLinuxPortalTest,
+       CreateSessionNotAllowedReportsPermissionDenied) {
+  base::HistogramTester histogram_tester;
+  device::LocationProviderLinuxPortal provider(origin_task_runner_, mock_bus_);
+
+  base::test::TestFuture<const device::LocationProvider*,
+                         device::mojom::GeopositionResultPtr>
+      location_update_future;
+  provider.SetUpdateCallback(location_update_future.GetRepeatingCallback());
+
+  provider.StartProvider(/*high_accuracy=*/true);
+  ASSERT_NO_FATAL_FAILURE(
+      SimulateCreateSessionError("org.freedesktop.portal.Error.NotAllowed"));
+
+  auto [prov, result] = location_update_future.Take();
+  ASSERT_TRUE(result->is_error());
+  EXPECT_EQ(result->get_error()->error_code,
+            device::mojom::GeopositionErrorCode::kPermissionDenied);
+  EXPECT_EQ(
+      result->get_error()->error_message,
+      device::GeolocationProviderImpl::kSystemPermissionDeniedErrorMessage);
+  EXPECT_EQ(
+      result->get_error()->error_technical,
+      device::GeolocationProviderImpl::kSystemPermissionDeniedErrorTechnical);
+  histogram_tester.ExpectUniqueSample(kErrorCodeHistogram,
+                                      /*kCreateSessionNotAllowed*/ 2, 1);
+}
+
+// A signal connection failure after an OS-level denial must not replace the
+// denial with an error that makes the manager fall back to the network.
+TEST_F(LocationProviderLinuxPortalTest, KeepsFirstErrorOfSession) {
+  base::HistogramTester histogram_tester;
+  dbus::ObjectProxy::OnConnectedCallback signal_connected_callback;
+  EXPECT_CALL(*mock_portal_proxy_,
+              ConnectToSignal(kLocationInterface, "LocationUpdated", _, _))
+      .WillOnce([&](const std::string&, const std::string&,
+                    dbus::ObjectProxy::SignalCallback,
+                    dbus::ObjectProxy::OnConnectedCallback callback) {
+        signal_connected_callback = std::move(callback);
+      });
+  device::LocationProviderLinuxPortal provider(origin_task_runner_, mock_bus_);
+  base::test::TestFuture<const device::LocationProvider*,
+                         device::mojom::GeopositionResultPtr>
+      location_update_future;
+  provider.SetUpdateCallback(location_update_future.GetRepeatingCallback());
+
+  provider.StartProvider(/*high_accuracy=*/true);
+  ASSERT_NO_FATAL_FAILURE(
+      SimulateCreateSessionError("org.freedesktop.portal.Error.NotAllowed"));
+  auto [prov, result] = location_update_future.Take();
+  EXPECT_EQ(result->get_error()->error_code,
+            device::mojom::GeopositionErrorCode::kPermissionDenied);
+
+  RunOnOriginSequence(base::BindLambdaForTesting([&] {
+    ASSERT_FALSE(signal_connected_callback.is_null());
+    std::move(signal_connected_callback)
+        .Run(kLocationInterface, "LocationUpdated", false);
+  }));
+  EXPECT_FALSE(location_update_future.IsReady());
+  histogram_tester.ExpectUniqueSample(kErrorCodeHistogram,
+                                      /*kCreateSessionNotAllowed*/ 2, 1);
+}
+
+TEST_F(LocationProviderLinuxPortalTest,
+       StartUserCancelledReportsPermissionDenied) {
+  base::HistogramTester histogram_tester;
+  device::LocationProviderLinuxPortal provider(origin_task_runner_, mock_bus_);
+
+  base::test::TestFuture<const device::LocationProvider*,
+                         device::mojom::GeopositionResultPtr>
+      location_update_future;
+  provider.SetUpdateCallback(location_update_future.GetRepeatingCallback());
+
+  provider.StartProvider(/*high_accuracy=*/true);
+  SimulateCreateSessionResponse("/org/freedesktop/portal/desktop/session/1");
+  SimulateStartResponse("/org/freedesktop/portal/desktop/request/1");
+  ASSERT_NO_FATAL_FAILURE(SimulateStartSignalResponse(1));
+
+  auto [prov, result] = location_update_future.Take();
+  ASSERT_TRUE(result->is_error());
+  EXPECT_EQ(result->get_error()->error_code,
+            device::mojom::GeopositionErrorCode::kPermissionDenied);
+  EXPECT_EQ(
+      result->get_error()->error_message,
+      device::GeolocationProviderImpl::kSystemPermissionDeniedErrorMessage);
+  EXPECT_EQ(
+      result->get_error()->error_technical,
+      device::GeolocationProviderImpl::kSystemPermissionDeniedErrorTechnical);
+  histogram_tester.ExpectUniqueSample(kErrorCodeHistogram,
+                                      /*kStartCancelledByUser*/ 8, 1);
+
+  provider.StopProvider();
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return histogram_tester.GetAllSamples(kSessionResultHistogram).size() == 1;
+  }));
+  histogram_tester.ExpectUniqueSample(kSessionResultHistogram,
+                                      /*kPermissionDenied*/ 1, 1);
+}
+
+TEST_F(LocationProviderLinuxPortalTest,
+       StartCancelledOtherReportsPositionUnavailable) {
+  base::HistogramTester histogram_tester;
+  device::LocationProviderLinuxPortal provider(origin_task_runner_, mock_bus_);
+
+  base::test::TestFuture<const device::LocationProvider*,
+                         device::mojom::GeopositionResultPtr>
+      location_update_future;
+  provider.SetUpdateCallback(location_update_future.GetRepeatingCallback());
+
+  provider.StartProvider(/*high_accuracy=*/true);
+  SimulateCreateSessionResponse("/org/freedesktop/portal/desktop/session/1");
+  SimulateStartResponse("/org/freedesktop/portal/desktop/request/1");
+  ASSERT_NO_FATAL_FAILURE(SimulateStartSignalResponse(2));
+
+  auto [prov, result] = location_update_future.Take();
+  ASSERT_TRUE(result->is_error());
+  EXPECT_EQ(result->get_error()->error_code,
+            device::mojom::GeopositionErrorCode::kPositionUnavailable);
+  histogram_tester.ExpectUniqueSample(kErrorCodeHistogram,
+                                      /*kStartCancelledOther*/ 9, 1);
+
+  provider.StopProvider();
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return histogram_tester.GetAllSamples(kSessionResultHistogram).size() == 1;
+  }));
+  histogram_tester.ExpectUniqueSample(kSessionResultHistogram,
+                                      /*kPortalError*/ 2, 1);
 }
 
 TEST_F(LocationProviderLinuxPortalTest, DiagnosticsReflectState) {

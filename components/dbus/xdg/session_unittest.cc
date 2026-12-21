@@ -6,6 +6,7 @@
 
 #include "base/functional/callback_helpers.h"
 #include "base/nix/xdg_util.h"
+#include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
 #include "components/dbus/xdg/portal_constants.h"
@@ -85,6 +86,38 @@ TEST_F(SessionTest, CreateSessionSuccessDirect) {
   EXPECT_EQ(create_result, session.get());
   ASSERT_TRUE(session);
   EXPECT_EQ(session->path(), dbus::ObjectPath(kTestSessionPath));
+}
+
+TEST_F(SessionTest, CreateSessionDirectErrorRecordsErrorName) {
+  constexpr char kNotAllowedError[] = "org.freedesktop.portal.Error.NotAllowed";
+  auto mock_portal_proxy = base::MakeRefCounted<dbus::MockObjectProxy>(
+      bus_.get(), kPortalServiceName,
+      dbus::ObjectPath("/org/freedesktop/portal/desktop"));
+
+  EXPECT_CALL(*mock_portal_proxy, CallMethodWithErrorResponse(_, _, _))
+      .WillOnce([&](dbus::MethodCall* call, int timeout_ms,
+                    dbus::ObjectProxy::ResponseOrErrorCallback callback) {
+        EXPECT_EQ(call->GetMember(), "CreateSession");
+        call->SetSerial(1);
+        auto error = dbus::ErrorResponse::FromMethodCall(
+            call, kNotAllowedError, "Location services disabled");
+        std::move(callback).Run(nullptr, error.get());
+      });
+
+  base::RunLoop run_loop;
+  Session* create_result = reinterpret_cast<Session*>(0xdeadbeef);
+  auto session = Session::CreateDirect(
+      bus_, mock_portal_proxy.get(), "org.freedesktop.portal.Location",
+      Dictionary(), base::BindLambdaForTesting([&](Session* sess) {
+        create_result = sess;
+        run_loop.Quit();
+      }));
+
+  run_loop.Run();
+
+  EXPECT_EQ(create_result, nullptr);
+  ASSERT_TRUE(session);
+  EXPECT_EQ(session->error_name(), kNotAllowedError);
 }
 
 TEST_F(SessionTest, CreateSessionSuccessRequest) {

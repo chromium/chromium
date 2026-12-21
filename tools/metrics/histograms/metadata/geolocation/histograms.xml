@@ -179,6 +179,30 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Geolocation.LocationProviderLinuxPortal.ErrorCode"
+    enum="LinuxPortalLocationErrorCode" expires_after="2027-12-01">
+  <owner>thomasanderson@chromium.org</owner>
+  <owner>device-dev@chromium.org</owner>
+  <summary>
+    Records the error encountered by LocationProviderLinuxPortal while obtaining
+    the device's location through the XDG Desktop Portal on Linux. Recorded each
+    time the provider reports an error.
+  </summary>
+</histogram>
+
+<histogram name="Geolocation.LocationProviderLinuxPortal.SessionResult"
+    enum="LinuxPortalLocationSessionResult" expires_after="2027-12-01">
+  <owner>thomasanderson@chromium.org</owner>
+  <owner>device-dev@chromium.org</owner>
+  <summary>
+    Records the overall result of a geolocation session using
+    LocationProviderLinuxPortal, recorded when the session stops. Sessions that
+    stop before receiving a position or an error are not recorded. If the result
+    is kPortalError or kPermissionDenied, the specific error is recorded in
+    Geolocation.LocationProviderLinuxPortal.ErrorCode.
+  </summary>
+</histogram>
+
 <histogram name="Geolocation.LocationProviderManager.Mode"
     enum="LocationProviderManagerMode" expires_after="2027-05-15">
   <owner>mattreynolds@chromium.org</owner>

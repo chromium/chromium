@@ -383,7 +383,7 @@ TEST_F(GeolocationLocationProviderManagerTest, SetObserverOptions) {
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-#if BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 // For `kHybridPlatform` mode, the fallback mechanism should only be initiated
 // by `kWifiDisabled` error code. When any other error code reported from
 // platform location provider, the error should be reported directly.
@@ -436,9 +436,8 @@ TEST_F(GeolocationLocationProviderManagerTest, HybridPlatformFallback) {
 }
 
 // For `kHybridPlatform2` mode, the fallback mechanism should be initiated by
-// any error code report from platform location provider. This test simulates a
-// `kPositionUnavailable` error code reported from platform location provider to
-// initiate the fallback mechanism.
+// any error code except `kPermissionDenied` reported from the platform location
+// provider.
 TEST_F(GeolocationLocationProviderManagerTest, HybridPlatformFallback2) {
   ASSERT_TRUE(
       SetExperimentMode(mojom::LocationProviderManagerMode::kHybridPlatform2));
@@ -455,6 +454,19 @@ TEST_F(GeolocationLocationProviderManagerTest, HybridPlatformFallback2) {
   EXPECT_EQ(mojom::GeolocationDiagnostics::ProviderState::kLowAccuracy,
             platform_location_provider()->state());
   EXPECT_FALSE(observer_->last_result());
+
+  // Simulate a `kPermissionDenied` error which will NOT initiate fallback mode.
+  SetErrorPosition(platform_location_provider(),
+                   mojom::GeopositionErrorCode::kPermissionDenied);
+  EXPECT_EQ(mojom::LocationProviderManagerMode::kHybridPlatform2,
+            location_provider_manager_->provider_manager_mode_);
+  ASSERT_TRUE(observer_->last_result());
+  ASSERT_TRUE(observer_->last_result()->is_error());
+  EXPECT_EQ(mojom::GeopositionErrorCode::kPermissionDenied,
+            observer_->last_result()->get_error()->error_code);
+  EXPECT_TRUE(platform_location_provider());
+  EXPECT_FALSE(network_location_provider());
+  observer_->ResetLastResult();
 
   // Simulate a `kPositionUnavailable` error which will initiate fallback mode.
   SetErrorPosition(platform_location_provider(),
@@ -474,6 +486,6 @@ TEST_F(GeolocationLocationProviderManagerTest, HybridPlatformFallback2) {
             location_provider_manager_->provider_manager_mode_);
 }
 
-#endif  // BUILDFLAG(IS_MAC)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 }  // namespace device

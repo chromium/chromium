@@ -82,6 +82,7 @@ class COMPONENT_EXPORT(COMPONENTS_DBUS) Session {
 
   const dbus::ObjectPath& path() const { return session_path_; }
   dbus::ObjectProxy* proxy() const { return session_proxy_; }
+  const std::string& error_name() const { return error_name_; }
 
  private:
   friend class SessionTest;
@@ -133,6 +134,7 @@ class COMPONENT_EXPORT(COMPONENTS_DBUS) Session {
   dbus::ObjectPath session_path_;
   raw_ptr<dbus::ObjectProxy> session_proxy_ = nullptr;
   std::string portal_service_name_;
+  std::string error_name_;
   std::unique_ptr<Request> create_request_;
 
   base::WeakPtrFactory<Session> weak_ptr_factory_{this};

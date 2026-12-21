@@ -11,6 +11,12 @@
 #include "base/win/windows_version.h"
 #endif  // BUILDFLAG(IS_WIN)
 
+#if BUILDFLAG(IS_LINUX)
+#include "base/metrics/field_trial_params.h"
+#include "base/nix/xdg_util.h"
+#include "build/config/linux/dbus/buildflags.h"
+#endif  // BUILDFLAG(IS_LINUX)
+
 namespace features {
 
 // Enables an extra set of concrete sensors classes based on Generic Sensor API,
@@ -200,6 +206,21 @@ bool IsWindowsLocationPlatformSupported() {
 }
 #endif  // BUILDFLAG(IS_WIN)
 
+#if BUILDFLAG(IS_LINUX)
+// Returns true if the location portal should be preferred over the network
+// provider. On host installs the network provider (which scans Wi-Fi through
+// NetworkManager) is more accurate than GeoClue, but Flatpak and Snap sandboxes
+// have no NetworkManager access, so the network provider is limited to IP-based
+// location there.
+bool ShouldPreferLocationPortal() {
+#if BUILDFLAG(USE_DBUS)
+  return base::nix::GetAppSandbox() != base::nix::AppSandbox::kNone;
+#else
+  return false;
+#endif  // BUILDFLAG(USE_DBUS)
+}
+#endif  // BUILDFLAG(IS_LINUX)
+
 }  // namespace
 
 bool IsOsLevelGeolocationPermissionSupportEnabled() {
@@ -228,6 +249,21 @@ device::mojom::LocationProviderManagerMode GetLocationProviderManagerMode() {
     return device::mojom::LocationProviderManagerMode::kNetworkOnly;
   }
 #endif  // BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX)
+  // The default mode depends on whether Chromium runs in a sandbox, which is
+  // only known at runtime, so it can't be the `FeatureParam` default. An
+  // explicitly configured mode (field trial or chrome://flags) still wins.
+  if (base::FeatureList::IsEnabled(kLocationProviderManager) &&
+      base::GetFieldTrialParamValueByFeature(kLocationProviderManager,
+                                             kLocationProviderManagerParam.name)
+          .empty()) {
+    // `kHybridPlatform2` falls back to the network provider on technical portal
+    // error, e.g. when the portal or its GeoClue backend is missing.
+    return ShouldPreferLocationPortal()
+               ? device::mojom::LocationProviderManagerMode::kHybridPlatform2
+               : device::mojom::LocationProviderManagerMode::kNetworkOnly;
+  }
+#endif  // BUILDFLAG(IS_LINUX)
   return kLocationProviderManagerParam.Get();
 }
 

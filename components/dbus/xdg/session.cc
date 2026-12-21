@@ -243,6 +243,8 @@ void Session::OnCreateSessionDirectResponse(
   dbus::ObjectPath session_path;
   if (result.has_value()) {
     session_path = std::get<0>(*result);
+  } else if (session) {
+    session->error_name_ = result.error().error_name;
   }
 
   HandleCreatedSession(std::move(session), std::move(bus), portal_service_name,

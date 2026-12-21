@@ -162,9 +162,10 @@ enum LocationProviderManagerMode {
   // occurred.
   kHybridFallbackNetwork = 4,
 
-  // Start with PlatformLocationProvider. If any error is encountered, fall
-  // back to NetworkLocationProvider. Currently used only on macOS for
-  // MacPlatformLocationProvider studies.
+  // Start with PlatformLocationProvider. If any error other than
+  // `kPermissionDenied` is encountered, fall back to NetworkLocationProvider.
+  // Used on macOS for MacPlatformLocationProvider studies and when the Linux
+  // sandbox prevents access.
   kHybridPlatform2 = 5,
   // NOTE: Do not renumber these as that would confuse interpretation of
   // previously logged data. When making changes, also update the enum list

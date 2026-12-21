@@ -179,15 +179,15 @@ void LocationProviderManager::StopProvider() {
   // Disable any fallback mechanisms by resetting `provider_manager_mode_ ` when
   // stopping the provider. This allows new location requests to attempt using
   // the preferred provider (configured by Finch or Chrome flags). Currently
-  // implemented only for macOS; add other platforms here if they support
-  // fallback.
-#if BUILDFLAG(IS_MAC)
+  // implemented only for macOS and Linux; add other platforms here if they
+  // support fallback.
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   provider_manager_mode_ = features::GetLocationProviderManagerMode();
   GEOLOCATION_LOG(DEBUG) << "LocationProviderManager::StopProvider: Resetting "
                             "provider_manager_mode_ to "
                          << LocationProviderManagerModeAsString(
                                 provider_manager_mode_);
-#endif  // BUILDFLAG(IS_MAC)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 }
 
 void LocationProviderManager::RegisterProvider(LocationProvider& provider) {
@@ -261,10 +261,12 @@ void LocationProviderManager::OnLocationUpdate(
             LocationProviderManagerModeAsString(provider_manager_mode_));
 
         // Initiate fallback to network provider if:
-        // 1. The current mode is `kHybridPlatform2`, OR
+        // 1. The current mode is `kHybridPlatform2` (except permission denial),
         // 2. The current mode is `kHybridPlatform` and the error is
         // `kWifiDisabled`.
-        if (provider_manager_mode_ == kHybridPlatform2 ||
+        if ((provider_manager_mode_ == kHybridPlatform2 &&
+             new_result->get_error()->error_code !=
+                 device::mojom::GeopositionErrorCode::kPermissionDenied) ||
             (provider_manager_mode_ == kHybridPlatform &&
              new_result->get_error()->error_code ==
                  device::mojom::GeopositionErrorCode::kWifiDisabled)) {
