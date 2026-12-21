@@ -202,6 +202,24 @@ TEST_F(VerticalSidebarViewControllerTest, TapsGoThroughActions) {
   EXPECT_OCMOCK_VERIFY(mutator_);
 }
 
+// Tests that the sidebar doesn't keep the actions alive, so that its buttons
+// stop acting once the actions' owner releases them.
+TEST_F(VerticalSidebarViewControllerTest,
+       ButtonsStopActingOnceActionsReleased) {
+  __weak ToolbarButtonActions* weak_actions = actions_;
+  @autoreleasepool {
+    [view_controller_ loadViewIfNeeded];
+    actions_ = nil;
+  }
+  ASSERT_FALSE(weak_actions);
+
+  OCMReject([mutator_ recordUserActionsForButtonTapped:ToolbarButtonTypeBack]);
+  OCMReject([mutator_ goBack]);
+  [Button(kToolbarBackButtonIdentifier)
+      sendActionsForControlEvents:UIControlEventTouchUpInside];
+  EXPECT_OCMOCK_VERIFY(mutator_);
+}
+
 // Tests that the buttons own the named layout guides while the sidebar is
 // active, and release only the ones they own once it isn't.
 TEST_F(VerticalSidebarViewControllerTest, ActiveSidebarOwnsGuides) {

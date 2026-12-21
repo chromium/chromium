@@ -7,6 +7,7 @@
 #import <vector>
 
 #import "base/apple/foundation_util.h"
+#import "ios/chrome/browser/shared/public/commands/popup_menu_commands.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
@@ -20,6 +21,8 @@
 #import "ios/chrome/test/app/uikit_test_util.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
+#import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 #import "ui/base/l10n/l10n_util_mac.h"
 
 namespace {
@@ -205,6 +208,32 @@ TEST_F(ToolbarViewControllerTest, HidesControlButtonsForVerticalSidebar) {
     EXPECT_EQ(shown[i], IsShownIn(button, top_view_controller_.view))
         << identifier.UTF8String;
   }
+}
+
+// Tests that the toolbar doesn't keep the actions alive, so that tapping its
+// tools menu button once the actions' owner released them doesn't reach the
+// popup menu handler, which may be gone by then.
+TEST_F(ToolbarViewControllerTest,
+       ToolsMenuButtonStopsActingOnceActionsReleased) {
+  id mock_popup_menu_handler = OCMProtocolMock(@protocol(PopupMenuCommands));
+  __weak ToolbarButtonActions* weak_actions;
+  ToolbarViewController* view_controller;
+  @autoreleasepool {
+    button_actions_ = [[ToolbarButtonActions alloc] init];
+    button_actions_.popupMenuHandler = mock_popup_menu_handler;
+    weak_actions = button_actions_;
+    view_controller = CreateViewController(/*top_position=*/true);
+    button_actions_ = nil;
+  }
+  ASSERT_FALSE(weak_actions);
+  UIView* tools_menu =
+      Button(view_controller, kToolbarToolsMenuButtonIdentifier);
+  ASSERT_TRUE(tools_menu);
+
+  OCMReject([mock_popup_menu_handler showToolsMenuPopup]);
+  [base::apple::ObjCCastStrict<UIControl>(tools_menu)
+      sendActionsForControlEvents:UIControlEventTouchUpInside];
+  EXPECT_OCMOCK_VERIFY(mock_popup_menu_handler);
 }
 
 // Tests that while control buttons are hidden for the vertical sidebar,

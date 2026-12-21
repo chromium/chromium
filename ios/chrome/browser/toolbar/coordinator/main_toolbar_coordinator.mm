@@ -174,7 +174,8 @@ UIImage* PadImageWithEdgeStretching(UIImage* snapshot,
   /// surfaces showing them.
   ToolbarButtonsMediator* _toolbarButtonsMediator;
   /// Actions of the toolbars' control buttons, shared by the surfaces showing
-  /// them.
+  /// them, which don't retain them. Released on stop, so that the buttons stop
+  /// acting before the command handlers they use go away.
   ToolbarButtonActions* _toolbarButtonActions;
   /// Vertical sidebar showing the toolbars' control buttons in the system
   /// vertical bar column (iPhone Duo folded), or nil elsewhere.

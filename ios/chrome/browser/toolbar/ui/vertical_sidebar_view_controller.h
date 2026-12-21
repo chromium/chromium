@@ -45,7 +45,8 @@
 
 // Initializes with the factory of the buttons, their `actions`, and the
 // `layoutGuideCenter` of their named layout guides. The sidebar also has the
-// assistant button, while it's visible, as the App Bar does.
+// assistant button, while it's visible, as the App Bar does. `actions` isn't
+// retained: the caller keeps it alive for as long as the buttons should act.
 - (instancetype)initWithButtonFactory:(ToolbarButtonFactory*)buttonFactory
                               actions:(ToolbarButtonActions*)actions
                     layoutGuideCenter:(LayoutGuideCenter*)layoutGuideCenter

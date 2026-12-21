@@ -67,7 +67,9 @@ UIUserInterfaceStyle UserInterfaceStyleForBackgroundColor(UIColor* color) {
 
 @implementation VerticalSidebarViewController {
   ToolbarButtonFactory* _buttonFactory;
-  ToolbarButtonActions* _actions;
+  // Weak, so that the buttons stop acting once their owner releases them, even
+  // if the sidebar is still on screen.
+  __weak ToolbarButtonActions* _actions;
   LayoutGuideCenter* _layoutGuideCenter;
   ToolbarButton* _backButton;
   ToolbarButton* _forwardButton;
