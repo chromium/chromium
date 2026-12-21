@@ -5762,17 +5762,17 @@
   {
     "name": "glic-contextual-cue-v2-active-user-backoff",
     "owners": [ "iwells@chromium.org", "//chrome/browser/glic/OWNERS" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 165
   },
   {
     "name": "glic-contextual-cues-handle-edu",
     "owners": [ "iwells@chromium.org", "sophiechang@chromium.org" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 165
   },
   {
     "name": "glic-contextual-cues-handle-shopping",
     "owners": [ "iwells@chromium.org", "sophiechang@chromium.org" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 165
   },
   {
     "name": "glic-contextual-cues-handle-travel",
@@ -7755,7 +7755,7 @@
   {
     "name": "on-device-category-classifier",
     "owners": [ "sophiechang@chromium.org", "wittman@chromium.org" ],
-    "expiry_milestone": 162
+    "expiry_milestone": 165
   },
   {
     "name": "on-device-travel-classifier",
