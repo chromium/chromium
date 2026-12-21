@@ -62,9 +62,7 @@ class ScopedDictionaryPrefUpdate {
   void RecordPath(std::vector<std::string> path);
 
   // Weak pointer.
-  // `service_` uses UnprotectedInRelease | DanglingUntriaged for performance
-  // reasons (based on analysis of sampling profiler data).
-  const raw_ptr<PrefService, UnprotectedInRelease | DanglingUntriaged> service_;
+  const raw_ptr<PrefService, DanglingUntriaged> service_;
   // Path of the preference being updated.
   const std::string path_;
 

@@ -120,10 +120,7 @@ class DictionaryValueUpdate {
       const std::vector<std::string_view>& path);
 
   UpdateCallback report_update_;
-  // `value_` uses UnprotectedInRelease | DanglingUntriaged for performance
-  // reasons (based on analysis of sampling profiler data).
-  const raw_ptr<base::DictValue, UnprotectedInRelease | DanglingUntriaged>
-      value_;
+  const raw_ptr<base::DictValue, DanglingUntriaged> value_;
   const std::vector<std::string> path_;
 };
 
