@@ -1637,6 +1637,37 @@ public class JsSandboxServiceTest {
 
     @Test
     @MediumTest
+    public void testConsoleMessageTrace() throws Throwable {
+        Context context = ContextUtils.getApplicationContext();
+        ListenableFuture<JavaScriptSandbox> jsSandboxFuture =
+                JavaScriptSandbox.createConnectedInstanceForTestingAsync(context);
+        try (JavaScriptSandbox jsSandbox = jsSandboxFuture.get(5, TimeUnit.SECONDS);
+                JavaScriptIsolate jsIsolate = jsSandbox.createIsolate()) {
+            Assume.assumeTrue(
+                    jsSandbox.isFeatureSupported(JavaScriptSandbox.JS_FEATURE_CONSOLE_MESSAGING));
+            String code =
+                    "function outerFn() { innerFn(); }\n"
+                            + "function innerFn() { console.trace('hello'); }\n"
+                            + "outerFn();";
+            AtomicReference<String> traceRef = new AtomicReference<>();
+            CountDownLatch latch = new CountDownLatch(1);
+            jsIsolate.setConsoleCallback(
+                    message -> {
+                        traceRef.set(message.getTrace());
+                        latch.countDown();
+                    });
+            jsIsolate.evaluateJavaScriptAsync(code).get(5, TimeUnit.SECONDS);
+
+            Assert.assertTrue(latch.await(2, TimeUnit.SECONDS));
+            String trace = traceRef.get();
+            Assert.assertNotNull(trace);
+            Assert.assertTrue(trace, trace.contains("innerFn"));
+            Assert.assertTrue(trace, trace.contains("outerFn"));
+        }
+    }
+
+    @Test
+    @MediumTest
     public void testUnicodeErrorTruncation() throws Throwable {
         // Test that truncation of Unicode doesn't result in a crash (but ignore exact result).
         final int maxSize = 100;

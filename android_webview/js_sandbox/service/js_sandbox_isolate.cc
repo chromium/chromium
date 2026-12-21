@@ -297,7 +297,8 @@ class JsSandboxIsolate::InspectorClient final
         StringViewToJavaString(env, url);
     jni_zero::ScopedJavaLocalRef<jstring> java_string_trace;
     if (trace && !trace->isEmpty()) {
-      StringViewToJavaString(env, trace->toString()->string());
+      java_string_trace =
+          StringViewToJavaString(env, trace->toString()->string());
     }
 
     android_webview::Java_JsSandboxIsolate_consoleMessage(
