@@ -26,7 +26,8 @@ export enum ClickToolResultCode {
 // LINT.ThenChange(//ios/chrome/browser/intelligence/actor/tools/model/click_tool_java_script_feature.h:ClickToolResultCode)
 
 /**
- * Dispatches touch and mouse events to simulate a click on an element.
+ * Dispatches pointer, touch, and mouse events to simulate a click on an
+ * element.
  * @param element The target element.
  * @param clientX The client x-coordinate.
  * @param clientY The client y-coordinate.
@@ -78,16 +79,63 @@ function dispatchClickEvents(
   const suppressed: string[] = [];
 
   /**
-   * Dispatches a touch event sequence, and dispatches emulated mouse events if
-   * touches were not canceled.
+   * Dispatches a pointer and touch event sequence, and dispatches emulated
+   * mouse events if not canceled.
    * @param detail The click count detail for mouse events.
-   * @return True if touch events were not canceled and mouse events were
-   *     dispatched.
+   * @param pointerId The pointer ID for this tap sequence.
+   * @return True if touch events were not canceled and `click` was dispatched.
    */
-  const dispatchEvents = (detail: number): boolean => {
-    accepted.push('touch');
+  const dispatchEvents = (detail: number, pointerId: number): boolean => {
+    const pointerInit: PointerEventInit = {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      view: elementWindow,
+      clientX: clientX,
+      clientY: clientY,
+      button: -1,
+      pointerId: pointerId,
+      pointerType: 'touch',
+      isPrimary: true,
+      // Non-zero touch contact dimensions (`width`/`height` in CSS px) so
+      // libraries like React Aria do not treat this as a virtual pointer.
+      width: 1,
+      height: 1,
+    };
+    // Per the W3C Pointer Events spec (and Blink `PointerEventFactory`),
+    // `pointerenter` and `pointerleave` do not bubble, are not cancelable, and
+    // are not composed (matching `mouseenter`/`mouseleave`), so dispatching
+    // them on a child does not trigger enter/leave on ancestors or shadow
+    // hosts.
+    const nonBubblingPointerInit: PointerEventInit = {
+      ...pointerInit,
+      bubbles: false,
+      cancelable: false,
+      composed: false,
+    };
+
+    accepted.push('pointer', 'touch');
+    element.dispatchEvent(new PointerEvent('pointerover', pointerInit));
+    element.dispatchEvent(
+        new PointerEvent('pointerenter', nonBubblingPointerInit));
+    // Active contact `pressure` and `buttons` bitmask for a pressed touch
+    // pointer.
+    const pointerdownAllowed =
+        element.dispatchEvent(new PointerEvent('pointerdown', {
+          ...pointerInit,
+          button: button,
+          buttons: button === 2 ? 2 : 1,
+          pressure: 0.5,
+        }));
     const touchstartAllowed =
         element.dispatchEvent(new TouchEvent('touchstart', touchEventInit));
+    // Dispatch `pointerup` before `pointerout`/`pointerleave` so global
+    // `pointerup` listeners complete while the pointer is still over target.
+    element.dispatchEvent(
+        new PointerEvent('pointerup', {...pointerInit, button: button}));
+    element.dispatchEvent(new PointerEvent('pointerout', pointerInit));
+    element.dispatchEvent(
+        new PointerEvent('pointerleave', nonBubblingPointerInit));
     const touchendAllowed =
         element.dispatchEvent(new TouchEvent('touchend', touchEventInit));
 
@@ -95,7 +143,6 @@ function dispatchClickEvents(
     // events per https://w3c.github.io/touch-events/#mouse-events.
     const mouseEventsAllowed = touchstartAllowed && touchendAllowed;
     if (mouseEventsAllowed) {
-      accepted.push('mouse', 'click');
       const mouseEventInit: MouseEventInit = {
         bubbles: true,
         cancelable: true,
@@ -106,9 +153,17 @@ function dispatchClickEvents(
         clientY: clientY,
         button: button,
       };
-      element.dispatchEvent(new MouseEvent('mousemove', mouseEventInit));
-      element.dispatchEvent(new MouseEvent('mousedown', mouseEventInit));
-      element.dispatchEvent(new MouseEvent('mouseup', mouseEventInit));
+      // Per the W3C Pointer Events spec, canceling `pointerdown` suppresses
+      // compatibility mouse events, but not the high-level `click` event.
+      if (pointerdownAllowed) {
+        accepted.push('mouse');
+        element.dispatchEvent(new MouseEvent('mousemove', mouseEventInit));
+        element.dispatchEvent(new MouseEvent('mousedown', mouseEventInit));
+        element.dispatchEvent(new MouseEvent('mouseup', mouseEventInit));
+      } else {
+        suppressed.push('mouse');
+      }
+      accepted.push('click');
       element.dispatchEvent(new MouseEvent('click', mouseEventInit));
     } else {
       suppressed.push('mouse', 'click');
@@ -116,7 +171,8 @@ function dispatchClickEvents(
     return mouseEventsAllowed;
   };
 
-  const firstMouseEventsAllowed = dispatchEvents(/*detail=*/ 1);
+  const firstMouseEventsAllowed =
+      dispatchEvents(/*detail=*/ 1, /*pointerId=*/ 1);
 
   // For double click, dispatch a second touch event sequence followed by a
   // dblclick event if both touch sequences permitted emulated mouse events.
@@ -125,7 +181,8 @@ function dispatchClickEvents(
     // dispatched, so the consecutive click count detail resets to 1 per
     // https://developer.mozilla.org/en-US/docs/Web/API/UIEvent/detail.
     const secondDetail = firstMouseEventsAllowed ? 2 : 1;
-    const secondMouseEventsAllowed = dispatchEvents(/*detail=*/ secondDetail);
+    const secondMouseEventsAllowed =
+        dispatchEvents(/*detail=*/ secondDetail, /*pointerId=*/ 2);
     // A 'dblclick' mouse event is only dispatched if both touch sequences
     // permitted emulated mouse events.
     if (firstMouseEventsAllowed && secondMouseEventsAllowed) {
