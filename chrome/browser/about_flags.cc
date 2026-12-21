@@ -5870,9 +5870,6 @@ const FeatureEntry kFeatureEntries[] = {
      kOsAll,
      FEATURE_VALUE_TYPE(
          blink::features::kCapabilityDelegationDigitalCredentials)},
-    {"tab-strip-declutter", flag_descriptions::kTabStripDeclutterName,
-     flag_descriptions::kTabStripDeclutterDescription, kOsDesktop,
-     FEATURE_VALUE_TYPE(features::kTabStripDeclutter)},
     {"tab-strip-declutter-follow-up",
      flag_descriptions::kTabStripDeclutterFollowUpName,
      flag_descriptions::kTabStripDeclutterFollowUpDescription, kOsDesktop,

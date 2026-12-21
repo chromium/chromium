@@ -316,9 +316,7 @@ class Tab::TabCloseButtonObserver : public views::ViewObserver {
  private:
   void OnViewFocused(views::View* observed_view) override {
     controller_->UpdateHoverCard(tab_, HoverCardUpdateType::kFocus);
-    if (features::IsTabStripDeclutterEnabled()) {
-      tab_->InvalidateLayout();
-    }
+    tab_->InvalidateLayout();
   }
 
   void OnViewBlurred(views::View* observed_view) override {
@@ -326,9 +324,7 @@ class Tab::TabCloseButtonObserver : public views::ViewObserver {
     if (!controller_->IsFocusInTabStrip()) {
       controller_->UpdateHoverCard(nullptr, HoverCardUpdateType::kFocus);
     }
-    if (features::IsTabStripDeclutterEnabled()) {
-      tab_->InvalidateLayout();
-    }
+    tab_->InvalidateLayout();
   }
 
   base::ScopedObservation<views::View, views::ViewObserver>
@@ -557,10 +553,9 @@ void Tab::Layout(PassKey) {
     // overflow the left side of the contents_rect, in that case it will be
     // placed in the middle of the tab.
     const int visible_left =
-        (center_icon_ && features::IsTabStripDeclutterEnabled())
-            ? Center(width(), close_button_visible_size)
-            : std::max(close_x - close_button_visible_size,
-                       Center(width(), close_button_visible_size));
+        center_icon_ ? Center(width(), close_button_visible_size)
+                     : std::max(close_x - close_button_visible_size,
+                                Center(width(), close_button_visible_size));
 
     // Offset the new bounds rect by the extra padding in the close button.
     const int non_visible_left_padding =
@@ -623,9 +618,7 @@ void Tab::Layout(PassKey) {
       title_right = close_x - after_title_padding;
     }
     const int title_width =
-        (features::IsTabStripDeclutterEnabled() && center_icon_)
-            ? 0
-            : std::max(title_right - title_left, 0);
+        center_icon_ ? 0 : std::max(title_right - title_left, 0);
     // The Label will automatically center the font's cap height within the
     // provided vertical space.
     const gfx::Rect title_bounds(title_left, GetLocalBounds().y(), title_width,
@@ -954,9 +947,7 @@ void Tab::OnFocus() {
   // memory usage that will be shown on hover card.
   UpdateAccessibleName();
   controller_->UpdateHoverCard(this, HoverCardUpdateType::kFocus);
-  if (features::IsTabStripDeclutterEnabled()) {
-    InvalidateLayout();
-  }
+  InvalidateLayout();
 }
 
 void Tab::OnBlur() {
@@ -967,9 +958,7 @@ void Tab::OnBlur() {
   if (!controller_->IsFocusInTabStrip()) {
     controller_->UpdateHoverCard(nullptr, HoverCardUpdateType::kFocus);
   }
-  if (features::IsTabStripDeclutterEnabled()) {
-    InvalidateLayout();
-  }
+  InvalidateLayout();
 }
 
 void Tab::OnThemeChanged() {
@@ -1332,7 +1321,6 @@ void Tab::UpdateIconVisibility() {
                                    : kMinimumContentsWidthForCloseButtons);
 
   const bool declutter_eligible =
-      features::IsTabStripDeclutterEnabled() &&
       !(IsHovering() || HasFocus() ||
         (close_button_ && close_button_->HasFocus()));
 
@@ -1412,7 +1400,7 @@ void Tab::UpdateIconVisibility() {
     }
   }
 
-  if (!closing_ && features::IsTabStripDeclutterEnabled()) {
+  if (!closing_) {
     const int max_width_to_center_icon =
         GetLayoutConstant(LayoutConstant::kTabPreTitlePadding) +
         GetLayoutConstant(LayoutConstant::kTabAfterTitlePadding);

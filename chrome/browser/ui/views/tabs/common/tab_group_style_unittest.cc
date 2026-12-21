@@ -14,13 +14,11 @@
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/tab_style.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.h"
 #include "chrome/browser/ui/views/tabs/tab_style_views.h"
 #include "components/split_tabs/split_tab_id.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "ui/base/ui_base_features.h"
 #include "ui/color/color_mixer.h"
 #include "ui/color/color_provider.h"
 #include "ui/color/color_provider_key.h"
@@ -110,18 +108,7 @@ constexpr int kTabCount = 3;
 
 }  // namespace
 
-class TabGroupStyleSeparatorTest : public testing::Test {
- public:
-  TabGroupStyleSeparatorTest() {
-    // Make sure the declutter state doesn't depend on the default feature
-    // configuration.
-    feature_list_.InitWithFeatures(
-        {}, {features::kTabStripDeclutter, features::kDesktopGlowUp});
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
+using TabGroupStyleSeparatorTest = testing::Test;
 
 TEST_F(TabGroupStyleSeparatorTest, ExpandedGroupHasNoSeparators) {
   const TabStyle::SeparatorOpacities opacities =
@@ -151,8 +138,6 @@ TEST_F(TabGroupStyleSeparatorTest, DraggedGroupHasNoSeparators) {
 }
 
 TEST_F(TabGroupStyleSeparatorTest, SeparatorsHiddenWhenDecluttered) {
-  base::test::ScopedFeatureList feature_list(features::kTabStripDeclutter);
-
   // Below the threshold the separator is shown.
   EXPECT_EQ(TabGroupStyle::GetSeparatorOpacities(
                 /*is_collapsed=*/true, /*is_dragging=*/false,

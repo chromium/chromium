@@ -64,7 +64,6 @@ BASE_DECLARE_FEATURE(kLinuxPerProfileAppId);
 
 // All feature flags associated with Glow Up, apart from those in
 // ui_base_features.h
-BASE_DECLARE_FEATURE(kTabStripDeclutter);
 BASE_DECLARE_FEATURE(kTabStripDeclutterFollowUp);
 BASE_DECLARE_FEATURE_PARAM(bool, kTabStripDeclutterActiveTabCloseHideEnabled);
 BASE_DECLARE_FEATURE_PARAM(bool, kTabStripDeclutterInactiveTabCloseHideEnabled);
@@ -95,7 +94,6 @@ BASE_DECLARE_FEATURE_PARAM(double, kChroMenuSearchSecondaryWeight);
 BASE_DECLARE_FEATURE_PARAM(double, kChroMenuSearchSynonymWeight);
 BASE_DECLARE_FEATURE_PARAM(double, kChroMenuSearchMinScore);
 
-bool IsTabStripDeclutterEnabled();
 bool IsTabStripDeclutterActiveTabCloseHideEnabled();
 bool IsTabStripDeclutterInactiveTabCloseHideEnabled();
 bool IsMenuSimplificationEnabled();

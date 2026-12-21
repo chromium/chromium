@@ -149,10 +149,6 @@ bool IsBrowserForSystemWebApp(
 
 views::WidgetFadeAnimator::SlideDirection ComputeSlideDirection(
     const BrowserWindowInterface* browser) {
-  if (!features::IsTabStripDeclutterEnabled()) {
-    return views::WidgetFadeAnimator::SlideDirection::kNone;
-  }
-
   auto* controller = tabs::VerticalTabStripStateController::From(browser);
 
   if (controller && controller->ShouldDisplayVerticalTabs()) {

@@ -113,7 +113,6 @@ BASE_FEATURE(kKeyboardLockHeldEscExitsTabFullscreen,
 BASE_FEATURE(kLinuxPerProfileAppId, base::FEATURE_DISABLED_BY_DEFAULT);
 #endif
 
-BASE_FEATURE(kTabStripDeclutter, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kTabStripDeclutterFollowUp, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE_PARAM(bool,
                    kTabStripDeclutterActiveTabCloseHideEnabled,
@@ -174,20 +173,13 @@ BASE_FEATURE_PARAM(double,
                    "min_score",
                    0.60);
 
-bool IsTabStripDeclutterEnabled() {
-  return base::FeatureList::IsEnabled(kDesktopGlowUp) ||
-         base::FeatureList::IsEnabled(kTabStripDeclutter);
-}
-
 bool IsTabStripDeclutterActiveTabCloseHideEnabled() {
-  return IsTabStripDeclutterEnabled() &&
-         base::FeatureList::IsEnabled(kTabStripDeclutterFollowUp) &&
+  return base::FeatureList::IsEnabled(kTabStripDeclutterFollowUp) &&
          kTabStripDeclutterActiveTabCloseHideEnabled.Get();
 }
 
 bool IsTabStripDeclutterInactiveTabCloseHideEnabled() {
-  return IsTabStripDeclutterEnabled() &&
-         base::FeatureList::IsEnabled(kTabStripDeclutterFollowUp) &&
+  return base::FeatureList::IsEnabled(kTabStripDeclutterFollowUp) &&
          kTabStripDeclutterInactiveTabCloseHideEnabled.Get();
 }
 

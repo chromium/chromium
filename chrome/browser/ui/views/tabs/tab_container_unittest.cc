@@ -2111,10 +2111,8 @@ TEST_F(TabContainerTest, TabAccessibleNameUpdatesOnGroupTitleChange) {
 class TabContainerDeclutterHoverTest : public TabContainerTest {
  public:
   TabContainerDeclutterHoverTest() {
-    declutter_feature_list_.InitWithFeatures(
-        /*enabled_features=*/{features::kTabStripDeclutter,
-                              features::kTabStripDeclutterFollowUp},
-        /*disabled_features=*/{});
+    declutter_feature_list_.InitAndEnableFeature(
+        features::kTabStripDeclutterFollowUp);
   }
 
  protected:

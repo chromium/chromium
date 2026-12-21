@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <string_view>
 
 #include "base/functional/bind.h"
@@ -1522,7 +1523,6 @@ class TabViewTabMutingEnabledTest : public TabViewTest {
       override {
     auto enabled = TabViewTest::GetEnabledFeatures();
     enabled.push_back({media::kEnableTabMuting, {}});
-    enabled.push_back({features::kTabStripDeclutter, {}});
     return enabled;
   }
 };
@@ -1922,13 +1922,6 @@ IN_PROC_BROWSER_TEST_F(VerticalTabViewTest,
 
 class HorizontalTabViewTest : public TabViewTestBase {
  public:
-  const std::vector<base::test::FeatureRef> GetDisabledFeatures() override {
-    auto disabled =
-        TabStripBrowserTestMixin<InProcessBrowserTest>::GetDisabledFeatures();
-    disabled.push_back(features::kTabStripDeclutter);
-    return disabled;
-  }
-
   void SetUpOnMainThread() override {
     TabViewTestBase::SetUpOnMainThread();
     ResetTabHoverStates();
@@ -1960,7 +1953,8 @@ class HorizontalTabViewTest : public TabViewTestBase {
       EXPECT_EQ(has_alert, showing_alert_indicator);
       EXPECT_FALSE(title->GetVisible());
       EXPECT_FALSE(showing_close_button);
-    } else if (tab.IsActive()) {
+    } else if (tab.IsActive() &&
+               !features::IsTabStripDeclutterActiveTabCloseHideEnabled()) {
       EXPECT_TRUE(showing_close_button);
       switch (visible_icon_count) {
         case 1:
@@ -1976,7 +1970,7 @@ class HorizontalTabViewTest : public TabViewTestBase {
           EXPECT_TRUE(has_alert);
           break;
       }
-    } else {  // Tab not active and not pinned tab.
+    } else {  // Tab not active and not pinned tab, or active declutter.
       switch (visible_icon_count) {
         case 1:
           EXPECT_FALSE(showing_close_button);
@@ -2000,15 +1994,27 @@ class HorizontalTabViewTest : public TabViewTestBase {
     // centered on the contents bounds.
     const gfx::Rect contents_bounds = tab.GetContentsBounds();
     const gfx::Rect alert_bounds = alert_indicator->bounds();
-    const bool center_icon = !tab.pinned() && !tab.IsActive() &&
-                             contents_bounds.width() <
-                                 (showing_alert_indicator ? alert_bounds.width()
-                                                          : gfx::kFaviconSize);
+    const int max_width_to_center_icon =
+        GetLayoutConstant(LayoutConstant::kTabPreTitlePadding) +
+        GetLayoutConstant(LayoutConstant::kTabAfterTitlePadding);
+    const int single_icon_width =
+        showing_alert_indicator
+            ? alert_bounds.width()
+            : (showing_icon
+                   ? gfx::kFaviconSize
+                   : GetLayoutConstant(LayoutConstant::kTabCloseButtonSize) +
+                         GetLayoutConstant(
+                             LayoutConstant::kTabAfterTitlePadding));
+    const bool center_icon =
+        !tab.pinned() && visible_icon_count == 1 &&
+        contents_bounds.width() - single_icon_width < max_width_to_center_icon;
     if (showing_icon) {
       gfx::Rect icon_bounds = icon->bounds();
       icon_bounds.Inset(icon->GetInsets());
       if (center_icon) {
-        EXPECT_LE(icon_bounds.x(), contents_bounds.x());
+        EXPECT_LE(std::abs(icon_bounds.CenterPoint().x() -
+                           tab.GetLocalBounds().CenterPoint().x()),
+                  1);
       } else {
         EXPECT_LE(contents_bounds.x(), icon_bounds.x());
       }
@@ -2034,7 +2040,9 @@ class HorizontalTabViewTest : public TabViewTestBase {
         EXPECT_LE(title->bounds().right(), alert_bounds.x());
       }
       if (center_icon) {
-        EXPECT_LE(contents_bounds.right(), alert_bounds.right());
+        EXPECT_LE(std::abs(alert_bounds.CenterPoint().x() -
+                           tab.GetLocalBounds().CenterPoint().x()),
+                  1);
       } else {
         EXPECT_LE(alert_bounds.right(), contents_bounds.right());
       }
@@ -2146,6 +2154,9 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabViewTest,
   const int width = tab_view->tab_styling()->GetContentsInsets().width() +
                     close_button_width + alert_icon_width + gfx::kFaviconSize -
                     1;
+  // Hover the active tab so its close button stays visible instead of being
+  // hidden by declutter, allowing the alert indicator to evict the favicon.
+  tab_view->UpdateHovered(true);
   tab_view->SetBounds(0, 0, width, height);
   LayoutTab(tab_view);
   ASSERT_TRUE(icon->GetVisible());
@@ -2202,6 +2213,9 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabViewTest,
   const int narrow_width =
       tab_view->tab_styling()->GetContentsInsets().width() +
       close_button_width + gfx::kFaviconSize - 1;
+  // Hover the active tab so its close button stays visible instead of being
+  // hidden by declutter, evicting the favicon at `narrow_width`.
+  tab_view->UpdateHovered(true);
   tab_view->SetBounds(0, 0, narrow_width, height);
   LayoutTab(tab_view);
   ASSERT_FALSE(tab_view->GetTabIconForTesting()->GetVisible());
@@ -2728,10 +2742,16 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabViewTest, SmallTabsHideCloseButton) {
   ASSERT_TRUE(tab_view);
   EXPECT_FALSE(tab_view->IsActive());
 
+  const bool use_declutter_threshold =
+      features::IsTabStripDeclutterInactiveTabCloseHideEnabled();
   constexpr int kMinimumContentsWidthForCloseButtons = 68;
   const int height = GetLayoutConstant(LayoutConstant::kTabHeight);
-  const int width = tab_view->tab_styling()->GetContentsInsets().width() +
-                    kMinimumContentsWidthForCloseButtons;
+  const int width =
+      tab_view->tab_styling()->GetContentsInsets().width() +
+      (use_declutter_threshold
+           ? gfx::kFaviconSize +
+                 features::kTabStripDeclutterMaxTabWidthForCloseHide.Get() + 1
+           : kMinimumContentsWidthForCloseButtons);
   tab_view->SetBounds(0, 0, width, height);
   LayoutTab(tab_view);
   const views::View* close = tab_view->close_button_for_testing();
@@ -2796,23 +2816,49 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabViewTest,
   const int min_width_for_close_and_alert =
       insets_width + close_button_width + alert_icon_width;
 
-  tab_view->SetBounds(
-      0, 0, min_width_for_close_and_alert + gfx::kFaviconSize - 1, height);
-  LayoutTab(tab_view);
-  EXPECT_FALSE(tab_view->GetTabIconForTesting()->GetVisible());
+  if (features::IsTabStripDeclutterActiveTabCloseHideEnabled()) {
+    const int min_width_for_all =
+        min_width_for_close_and_alert + gfx::kFaviconSize;
+    tab_view->SetBounds(0, 0, min_width_for_all, height);
+    LayoutTab(tab_view);
+    EXPECT_TRUE(tab_view->GetTabIconForTesting()->GetVisible());
+    EXPECT_TRUE(close->GetVisible());
+    EXPECT_TRUE(alert->GetVisible());
 
-  tab_view->SetBounds(0, 0, min_width_for_close_and_alert, height);
-  LayoutTab(tab_view);
-  EXPECT_TRUE(close->GetVisible());
-  EXPECT_TRUE(alert->GetVisible());
+    // The alert indicator moves closer because the extra padding is gone.
+    EXPECT_LT(close->x() - alert->bounds().right(), original_spacing);
 
-  // The alert indicator moves closer because the extra padding is gone.
-  EXPECT_LT(close->x() - alert->bounds().right(), original_spacing);
+    tab_view->SetBounds(0, 0, min_width_for_all - 1, height);
+    LayoutTab(tab_view);
+    EXPECT_TRUE(tab_view->GetTabIconForTesting()->GetVisible());
+    EXPECT_FALSE(close->GetVisible());
+    EXPECT_TRUE(alert->GetVisible());
 
-  tab_view->SetBounds(0, 0, min_width_for_close_and_alert - 1, height);
-  LayoutTab(tab_view);
-  EXPECT_TRUE(close->GetVisible());
-  EXPECT_FALSE(alert->GetVisible());
+    tab_view->SetBounds(
+        0, 0, insets_width + alert_icon_width + gfx::kFaviconSize - 1, height);
+    LayoutTab(tab_view);
+    EXPECT_FALSE(tab_view->GetTabIconForTesting()->GetVisible());
+    EXPECT_FALSE(close->GetVisible());
+    EXPECT_TRUE(alert->GetVisible());
+  } else {
+    tab_view->SetBounds(
+        0, 0, min_width_for_close_and_alert + gfx::kFaviconSize - 1, height);
+    LayoutTab(tab_view);
+    EXPECT_FALSE(tab_view->GetTabIconForTesting()->GetVisible());
+
+    tab_view->SetBounds(0, 0, min_width_for_close_and_alert, height);
+    LayoutTab(tab_view);
+    EXPECT_TRUE(close->GetVisible());
+    EXPECT_TRUE(alert->GetVisible());
+
+    // The alert indicator moves closer because the extra padding is gone.
+    EXPECT_LT(close->x() - alert->bounds().right(), original_spacing);
+
+    tab_view->SetBounds(0, 0, min_width_for_close_and_alert - 1, height);
+    LayoutTab(tab_view);
+    EXPECT_TRUE(close->GetVisible());
+    EXPECT_FALSE(alert->GetVisible());
+  }
 }
 
 IN_PROC_BROWSER_TEST_F(HorizontalTabViewTest, DiscardIndicatorResponsiveness) {
@@ -3140,8 +3186,6 @@ class HorizontalTabViewDeclutterTest
       override {
     auto enabled =
         HorizontalTabViewPinnedStylingDisabledTest::GetEnabledFeatures();
-    enabled.emplace_back(features::kTabStripDeclutter,
-                         base::FieldTrialParams{});
     enabled.emplace_back(features::kTabStripDeclutterFollowUp,
                          declutter_params_);
     return enabled;

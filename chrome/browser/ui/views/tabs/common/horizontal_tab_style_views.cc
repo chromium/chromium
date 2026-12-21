@@ -18,7 +18,6 @@
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/tab_style.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_frame_view.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/themed_background.h"
@@ -573,9 +572,8 @@ bool HorizontalTabStyleViews::HasVisibleBackground(
 float HorizontalTabStyleViews::GetSeparatorOpacity(bool for_layout,
                                                    bool leading) const {
   // Do not show separators if the tab strip is in a decluttered state.
-  if (features::IsTabStripDeclutterEnabled() &&
-      delegate_->GetTabCount() >=
-          TabStyle::kTabStripDeclutterMinTabsForSeparatorHide) {
+  if (delegate_->GetTabCount() >=
+      TabStyle::kTabStripDeclutterMinTabsForSeparatorHide) {
     return 0.0f;
   }
 

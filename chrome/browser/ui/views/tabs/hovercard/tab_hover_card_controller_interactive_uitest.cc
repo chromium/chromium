@@ -113,9 +113,8 @@ class TabHoverCardInteractiveUiTest
       public test::TabHoverCardTestUtil {
  public:
   TabHoverCardInteractiveUiTest() {
-    scoped_feature_list_.InitWithFeatures(
-        {features::kTabHoverCardImages, features::kTabStripDeclutter},
-        {tabs::kTabStripUnification});
+    scoped_feature_list_.InitWithFeatures({features::kTabHoverCardImages},
+                                          {tabs::kTabStripUnification});
   }
 
   ~TabHoverCardInteractiveUiTest() override = default;

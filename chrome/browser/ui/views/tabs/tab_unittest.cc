@@ -733,9 +733,8 @@ TEST_F(TabTest, SmallTabsHideCloseButton) {
 }
 
 TEST_F(TabTest, CloseButtonVisibilityInDeclutteredState) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {features::kTabStripDeclutter, features::kTabStripDeclutterFollowUp}, {});
+  base::test::ScopedFeatureList feature_list(
+      features::kTabStripDeclutterFollowUp);
 
   auto controller = std::make_unique<FakeTabSlotController>();
   std::unique_ptr<views::Widget> widget =
@@ -817,9 +816,8 @@ TEST_F(TabTest, CloseButtonVisibilityInDeclutteredState) {
 }
 
 TEST_F(TabTest, ActiveTabFaviconSwapWithCloseOnHover) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {features::kTabStripDeclutter, features::kTabStripDeclutterFollowUp}, {});
+  base::test::ScopedFeatureList feature_list(
+      features::kTabStripDeclutterFollowUp);
 
   auto controller = std::make_unique<FakeTabSlotController>();
   std::unique_ptr<views::Widget> widget =
@@ -872,12 +870,9 @@ TEST_F(TabTest, ActiveTabFaviconSwapWithCloseOnHover) {
 
 TEST_F(TabTest, ActiveTabCloseHideDisabledByParam) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeaturesAndParameters(
-      {{features::kTabStripDeclutter, {}},
-       {features::kTabStripDeclutterFollowUp,
-        {{features::kTabStripDeclutterActiveTabCloseHideEnabled.name,
-          "false"}}}},
-      {});
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kTabStripDeclutterFollowUp,
+      {{features::kTabStripDeclutterActiveTabCloseHideEnabled.name, "false"}});
 
   auto controller = std::make_unique<FakeTabSlotController>();
   std::unique_ptr<views::Widget> widget =
@@ -915,11 +910,9 @@ TEST_F(TabTest, ActiveTabCloseHideDisabledByParam) {
 
 TEST_F(TabTest, CloseButtonVisibilityCustomMaxTabWidthParam) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeaturesAndParameters(
-      {{features::kTabStripDeclutter, {}},
-       {features::kTabStripDeclutterFollowUp,
-        {{features::kTabStripDeclutterMaxTabWidthForCloseHide.name, "120"}}}},
-      {});
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kTabStripDeclutterFollowUp,
+      {{features::kTabStripDeclutterMaxTabWidthForCloseHide.name, "120"}});
 
   auto controller = std::make_unique<FakeTabSlotController>();
   std::unique_ptr<views::Widget> widget =
@@ -950,12 +943,10 @@ TEST_F(TabTest, CloseButtonVisibilityCustomMaxTabWidthParam) {
 
 TEST_F(TabTest, InactiveTabCloseHideDisabledByParam) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeaturesAndParameters(
-      {{features::kTabStripDeclutter, {}},
-       {features::kTabStripDeclutterFollowUp,
-        {{features::kTabStripDeclutterInactiveTabCloseHideEnabled.name,
-          "false"}}}},
-      {});
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kTabStripDeclutterFollowUp,
+      {{features::kTabStripDeclutterInactiveTabCloseHideEnabled.name,
+        "false"}});
 
   auto controller = std::make_unique<FakeTabSlotController>();
   std::unique_ptr<views::Widget> widget =
@@ -980,9 +971,6 @@ TEST_F(TabTest, InactiveTabCloseHideDisabledByParam) {
 }
 
 TEST_F(TabTest, CloseButtonOnlyIconShowingOnHoverAndCentered) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kTabStripDeclutter);
-
   auto controller = std::make_unique<FakeTabSlotController>();
   std::unique_ptr<views::Widget> widget =
       CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
@@ -1413,9 +1401,6 @@ TEST_F(TabTest, TabCloseButtonSizeInTouchMode) {
 }
 
 TEST_F(TabTest, SingleElementCentering) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kTabStripDeclutter);
-
   auto controller = std::make_unique<FakeTabSlotController>();
   std::unique_ptr<views::Widget> widget =
       CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);

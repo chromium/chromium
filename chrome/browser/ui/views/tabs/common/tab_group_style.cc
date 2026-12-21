@@ -14,7 +14,6 @@
 #include "cc/paint/paint_shader.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/tabs/tab_style.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
 #include "chrome/browser/ui/views/tabs/tab_style_views.h"
@@ -91,8 +90,7 @@ float GetTrailingSeparatorOpacity(bool is_collapsed,
   }
 
   // Do not show separators if the tab strip is in a decluttered state.
-  if (features::IsTabStripDeclutterEnabled() &&
-      tab_count >= TabStyle::kTabStripDeclutterMinTabsForSeparatorHide) {
+  if (tab_count >= TabStyle::kTabStripDeclutterMinTabsForSeparatorHide) {
     return 0.0f;
   }
 

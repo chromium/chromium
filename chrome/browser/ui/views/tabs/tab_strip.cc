@@ -42,7 +42,6 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_prefs.h"
 #include "chrome/browser/ui/tabs/tab_types.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/view_ids.h"
 #include "chrome/browser/ui/views/frame/browser_frame_view.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -1345,8 +1344,7 @@ void TabStrip::AddTabsAt(const std::vector<AddTabData>& tabs_data) {
     drag_context_->TabWasAdded();
   }
 
-  if (features::IsTabStripDeclutterEnabled() &&
-      old_tab_count < TabStyle::kTabStripDeclutterMinTabsForSeparatorHide &&
+  if (old_tab_count < TabStyle::kTabStripDeclutterMinTabsForSeparatorHide &&
       GetTabCount() >= TabStyle::kTabStripDeclutterMinTabsForSeparatorHide) {
     tab_container_->SchedulePaint();
   }
@@ -1399,8 +1397,7 @@ void TabStrip::RemoveTabAt(content::WebContents* contents,
 
   selected_tabs_.DecrementFrom(model_index);
 
-  if (features::IsTabStripDeclutterEnabled() &&
-      old_tab_count >= TabStyle::kTabStripDeclutterMinTabsForSeparatorHide &&
+  if (old_tab_count >= TabStyle::kTabStripDeclutterMinTabsForSeparatorHide &&
       GetTabCount() < TabStyle::kTabStripDeclutterMinTabsForSeparatorHide) {
     tab_container_->SchedulePaint();
   }

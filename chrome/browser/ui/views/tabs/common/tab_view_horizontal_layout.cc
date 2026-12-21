@@ -200,10 +200,9 @@ views::ProposedLayout TabViewHorizontalLayout::CalculateProposedLayout(
     // overflow the left side of the contents_rect, in that case it will be
     // placed in the middle of the tab.
     const int visible_left =
-        (center_icon && features::IsTabStripDeclutterEnabled())
-            ? Center(width, close_button_visible_size)
-            : std::max(close_x - close_button_visible_size,
-                       Center(width, close_button_visible_size));
+        center_icon ? Center(width, close_button_visible_size)
+                    : std::max(close_x - close_button_visible_size,
+                               Center(width, close_button_visible_size));
 
     // Offset the new bounds rect by the extra padding in the close button.
     const int non_visible_left_padding =
@@ -395,7 +394,6 @@ TabViewHorizontalLayout::CalculateChildVisibilities(int width,
                                    : kMinimumContentsWidthForCloseButtons);
 
   const bool declutter_eligible =
-      features::IsTabStripDeclutterEnabled() &&
       !(TabView().IsHovering() || TabView().HasFocus() ||
         (TabView().close_button_ && TabView().close_button_->HasFocus()));
 
@@ -519,18 +517,15 @@ TabViewHorizontalLayout::CalculateChildVisibilities(int width,
     }
   }
 
-  if (features::IsTabStripDeclutterEnabled()) {
-    const int max_width_to_center_icon =
-        GetLayoutConstant(LayoutConstant::kTabPreTitlePadding) +
-        GetLayoutConstant(LayoutConstant::kTabAfterTitlePadding);
+  const int max_width_to_center_icon =
+      GetLayoutConstant(LayoutConstant::kTabPreTitlePadding) +
+      GetLayoutConstant(LayoutConstant::kTabAfterTitlePadding);
 
-    const int num_icons_showing = showing_icon + showing_agent_indicator +
-                                  showing_alert_indicator +
-                                  showing_close_button;
+  const int num_icons_showing = showing_icon + showing_agent_indicator +
+                                showing_alert_indicator + showing_close_button;
 
-    if (available_width < max_width_to_center_icon && num_icons_showing == 1) {
-      center_icon = true;
-    }
+  if (available_width < max_width_to_center_icon && num_icons_showing == 1) {
+    center_icon = true;
   }
 
   extra_alert_indicator_padding = showing_alert_indicator &&
@@ -541,7 +536,7 @@ TabViewHorizontalLayout::CalculateChildVisibilities(int width,
     center_icon = center_icon_override_.value();
   }
 
-  show_title = !(features::IsTabStripDeclutterEnabled() && center_icon);
+  show_title = !center_icon;
 
   return icon_visibilities;
 }

@@ -26,7 +26,6 @@
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_style.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/frame_separator.h"
 #include "chrome/browser/ui/views/tabs/common/pinned_tab_container_view.h"
@@ -1351,7 +1350,6 @@ void TabStripView::OnScrollButtonsVisibilityChanged() {
 
 bool TabStripView::ShouldHideSeparators() const {
   return orientation_ == TabStripOrientation::kHorizontal &&
-         features::IsTabStripDeclutterEnabled() &&
          collection_node_->GetController()->GetTabCount() >=
              TabStyle::kTabStripDeclutterMinTabsForSeparatorHide;
 }
