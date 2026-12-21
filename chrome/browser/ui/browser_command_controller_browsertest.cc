@@ -122,6 +122,7 @@
 #include "chrome/browser/ash/login/test/guest_session_mixin.h"
 #include "chrome/browser/glic/experimental_opt_in/glic_experimental_opt_in_controller.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
+#include "chrome/browser/lens/region_search/lens_region_search_controller.h"
 #include "chrome/browser/ttc/app/public/audio_controller.h"
 #include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/test_utils.h"
@@ -130,9 +131,11 @@
 #include "chrome/browser/ui/chromeos/locked_state/locked_state_controller.h"
 #include "chrome/test/base/mixin_based_in_process_browser_test.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/lens/lens_metrics.h"
 #include "content/public/browser/browser_context.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/aura/window.h"
+#include "ui/views/widget/widget.h"
 #endif
 
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
@@ -1100,6 +1103,45 @@ IN_PROC_BROWSER_TEST_P(BrowserCommandControllerBrowserTestLockedFullscreen,
   ExitOnTaskPrepared();
   EXPECT_FALSE(platform_util::IsBrowserLockedFullscreen(browser()));
   EXPECT_TRUE(command_controller->IsCommandEnabled(IDC_EXIT));
+}
+
+IN_PROC_BROWSER_TEST_P(BrowserCommandControllerBrowserTestLockedFullscreen,
+                       ClosesLensRegionSearchAndBlocksRestart) {
+  auto* const controller = lens::LensRegionSearchController::From(browser());
+  ASSERT_TRUE(controller);
+  content::WebContents* const web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(web_contents);
+
+  controller->Start(web_contents, /*use_fullscreen_capture=*/false,
+                    /*is_google_default_search_provider=*/true,
+                    lens::AmbientSearchEntryPoint::
+                        CONTEXT_MENU_SEARCH_REGION_WITH_GOOGLE_LENS);
+  ASSERT_TRUE(controller->IsCaptureModeActiveForTesting());
+
+  // Entering locked fullscreen cancels the active region search capture.
+  EnterLockedFullscreen();
+  EXPECT_FALSE(controller->IsCaptureModeActiveForTesting());
+
+  // Starting region search via either entry point is blocked while locked.
+  controller->Start(web_contents, /*use_fullscreen_capture=*/false,
+                    /*is_google_default_search_provider=*/true,
+                    lens::AmbientSearchEntryPoint::
+                        CONTEXT_MENU_SEARCH_REGION_WITH_GOOGLE_LENS);
+  EXPECT_FALSE(controller->IsCaptureModeActiveForTesting());
+
+  controller->StartForRegionSelection(web_contents, /*is_multi_capture=*/false,
+                                      base::DoNothing(), base::DoNothing());
+  EXPECT_FALSE(controller->IsCaptureModeActiveForTesting());
+
+  // Exiting locked fullscreen allows starting region search again.
+  ExitLockedFullscreen();
+  controller->Start(web_contents, /*use_fullscreen_capture=*/false,
+                    /*is_google_default_search_provider=*/true,
+                    lens::AmbientSearchEntryPoint::
+                        CONTEXT_MENU_SEARCH_REGION_WITH_GOOGLE_LENS);
+  EXPECT_TRUE(controller->IsCaptureModeActiveForTesting());
+  controller->CloseWithReason(views::Widget::ClosedReason::kLostFocus);
 }
 
 INSTANTIATE_TEST_SUITE_P(All,

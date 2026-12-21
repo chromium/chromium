@@ -93,12 +93,14 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
 #include "chrome/browser/glic/selection/selection_overlay_controller.h"
 #include "chrome/browser/glic/selection/selection_toolbar_controller.h"
+#include "chrome/browser/lens/region_search/lens_region_search_controller.h"
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/ui/chromeos/locked_state/locked_state_controller.h"
 #include "chrome/browser/ui/lens/lens_overlay_entry_point_controller.h"
 #include "chrome/browser/ui/lens/lens_search_controller.h"
 #include "components/lens/lens_overlay_dismissal_source.h"
 #include "components/session_manager/core/session_manager.h"
+#include "ui/views/widget/widget.h"
 #endif
 
 #if BUILDFLAG(IS_LINUX)
@@ -1561,6 +1563,11 @@ void BrowserCommandController::UpdateCommandsForLockedFullscreenMode() {
     if (auto* contextual_tasks_controller =
             contextual_tasks::ContextualTasksPanelController::From(browser_)) {
       contextual_tasks_controller->CloseAllForLockedFullscreen();
+    }
+    if (auto* region_search_controller =
+            lens::LensRegionSearchController::From(browser_)) {
+      region_search_controller->CloseWithReason(
+          views::Widget::ClosedReason::kLostFocus);
     }
     if (auto* service =
             glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile())) {

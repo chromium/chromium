@@ -677,6 +677,7 @@ if (!is_android) {
       "//chrome/browser/bookmarks",
       "//chrome/browser/glic",
       "//chrome/browser/glic/selection",
+      "//chrome/browser/lens/region_search",
       "//chrome/browser/prefs",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/sessions",
@@ -738,6 +739,7 @@ if (!is_android) {
         "//chrome/browser/ui/lens",
         "//components/lens",
         "//components/session_manager/core",
+        "//ui/views",
       ]
     }
     if (use_ozone) {
@@ -1770,6 +1772,7 @@ if (!is_android) {
       "//chrome/browser/favicon",
       "//chrome/browser/glic/test_support",
       "//chrome/browser/history",
+      "//chrome/browser/lens/region_search",
       "//chrome/browser/policy:test_support",
       "//chrome/browser/prefs",
       "//chrome/browser/profiles:profile",
@@ -1867,7 +1870,9 @@ if (!is_android) {
         "//chrome/browser/ui/ash/system_web_apps",
         "//chrome/browser/ui/chromeos/locked_state",
         "//components/account_id:test_support",
+        "//components/lens",
         "//ui/chromeos",
+        "//ui/views",
       ]
     }
 

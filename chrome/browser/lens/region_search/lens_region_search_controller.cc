@@ -11,6 +11,7 @@
 #include "chrome/browser/image_editor/screenshot_flow.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+#include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
 #include "chrome/browser/ui/tab_contents/core_tab_helper.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -116,6 +117,15 @@ void LensRegionSearchController::StartForRegionSelection(
     return;
   }
 
+  BrowserWindowInterface* browser =
+      GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(web_contents);
+  if (!browser) {
+    return;
+  }
+  if (BrowserWindowFullscreenController::IsLockedFullscreen(browser)) {
+    return;
+  }
+
   is_closing_ = false;
   Observe(web_contents);
   if (!screenshot_flow_) {
@@ -127,7 +137,7 @@ void LensRegionSearchController::StartForRegionSelection(
 #if BUILDFLAG(ENABLE_LENS_DESKTOP_GOOGLE_BRANDED_FEATURES)
   // Create user education bubble anchored to the toolbar container.
   bubble_widget_ = OpenLensRegionSearchInstructions(
-      GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(web_contents),
+      browser,
       base::BindOnce(&LensRegionSearchController::Close,
                      base::Unretained(this)),
       base::BindOnce(&LensRegionSearchController::Escape,
@@ -148,6 +158,12 @@ void LensRegionSearchController::RecordCaptureResult(
 void LensRegionSearchController::StartCaptureInternal(
     BrowserWindowInterface* browser,
     bool use_fullscreen_capture) {
+  if (!browser) {
+    return;
+  }
+  if (BrowserWindowFullscreenController::IsLockedFullscreen(browser)) {
+    return;
+  }
   content::WebContents* web_contents =
       browser->GetTabStripModel()->GetActiveWebContents();
   // Return early if web contents/browser don't exist and if capture mode is
@@ -335,6 +351,9 @@ void LensRegionSearchController::CloseWithReason(
   if (is_closing_) {
     return;
   }
+  if (!in_capture_mode_ && !bubble_widget_ && !screenshot_flow_) {
+    return;
+  }
   is_closing_ = true;
 
   in_capture_mode_ = false;
@@ -352,6 +371,11 @@ bool LensRegionSearchController::IsOverlayUIVisibleForTesting() {
     return false;
   }
   return bubble_widget_->IsVisible() && screenshot_flow_->IsCaptureModeActive();
+}
+
+bool LensRegionSearchController::IsCaptureModeActiveForTesting() const {
+  return in_capture_mode_ && screenshot_flow_ &&
+         screenshot_flow_->IsCaptureModeActive();
 }
 
 void LensRegionSearchController::SetEntryPointForTesting(
