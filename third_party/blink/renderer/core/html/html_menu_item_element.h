@@ -25,6 +25,7 @@ class CORE_EXPORT HTMLMenuItemElement final : public HTMLMenuItemElementBase {
   Node::InsertionNotificationRequest InsertedInto(ContainerNode&) override;
 
   bool CanBeCommandInvoker() const override;
+  bool IsValidInterestInvoker(Element& target) const override;
 
   HTMLMenuListElement* GetInvokedSubmenu() const;
   bool ShouldHaveExpandIcon() const;
