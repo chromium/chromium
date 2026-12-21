@@ -38,6 +38,7 @@ import androidx.test.filters.LargeTest;
 import androidx.test.filters.MediumTest;
 
 import org.hamcrest.Matcher;
+import org.hamcrest.Matchers;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -55,6 +56,7 @@ import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
+import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
@@ -86,6 +88,7 @@ import org.chromium.chrome.test.util.browser.signin.SigninTestRule;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
 import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
 import org.chromium.components.browser_ui.site_settings.WebsitePreferenceBridge;
+import org.chromium.components.browser_ui.widget.RecyclerViewTestUtils;
 import org.chromium.components.content_settings.ContentSetting;
 import org.chromium.components.content_settings.ContentSettingsType;
 import org.chromium.components.policy.test.annotations.Policies;
@@ -162,7 +165,19 @@ public class PrivacySettingsFragmentTest {
         ThreadUtils.runOnUiThreadBlocking(() -> fragment.getListView().setItemAnimator(null));
     }
 
+    private void waitForRecyclerViewReady() {
+        PrivacySettings fragment = mSettingsActivityTestRule.getFragment();
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    RecyclerView listView = fragment.getListView();
+                    Criteria.checkThat(listView, Matchers.notNullValue());
+                    Criteria.checkThat(listView.getChildCount(), Matchers.greaterThan(0));
+                });
+        RecyclerViewTestUtils.waitForStableRecyclerView(fragment.getListView());
+    }
+
     private void scrollToSetting(Matcher<View> matcher) {
+        waitForRecyclerViewReady();
         onView(allOf(withId(R.id.recycler_view), isDescendantOfA(withId(R.id.preferences_detail))))
                 .perform(RecyclerViewActions.scrollTo(hasDescendant(matcher)));
     }
@@ -372,6 +387,7 @@ public class PrivacySettingsFragmentTest {
         assertFalse(isPrivacyGuideViewed());
 
         // Open the privacy guide
+        scrollToSetting(withText(R.string.privacy_guide_pref_summary));
         onView(withText(R.string.privacy_guide_pref_summary)).perform(click());
         // Tapping on the privacy guide row should mark the privacy guide as viewed
         assertTrue(isPrivacyGuideViewed());
