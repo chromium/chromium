@@ -5,5 +5,5 @@
 declare_args() {
   # Used to cause full rebuilds on libc++ rolls. This should be kept in sync
   # with the libcxx_revision var in //DEPS.
-  libcxx_revision = "25376a99683434f1b07498708f9b6f7044acc5e9"
+  libcxx_revision = "31388c916a1f6c19de8deae2dcd19acf35b772c1"
 }
