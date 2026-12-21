@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/views/frame/top_container_view.h"
 
+#include "build/build_config.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/immersive/immersive_mode_controller.h"
@@ -17,6 +18,19 @@
 #include "ui/gfx/canvas.h"
 #include "ui/views/paint_info.h"
 #include "ui/views/view_class_properties.h"
+
+namespace {
+
+#if !BUILDFLAG(IS_CHROMEOS)
+bool ShouldPaintBrowserFrame(BrowserView& browser_view) {
+  const ImmersiveModeController* const controller =
+      ImmersiveModeController::From(browser_view.browser());
+  return controller && controller->IsRevealed() &&
+         controller->ShouldMoveTopContainerToOverlayView();
+}
+#endif
+
+}  // namespace
 
 TopContainerView::TopContainerView(BrowserView* browser_view)
     : browser_view_(browser_view) {
@@ -73,6 +87,14 @@ bool TopContainerView::IsPositionInWindowCaption(
   return true;
 }
 
+void TopContainerView::SchedulePaintIfPaintingFrame() {
+#if !BUILDFLAG(IS_CHROMEOS)
+  if (ShouldPaintBrowserFrame(*browser_view_)) {
+    SchedulePaint();
+  }
+#endif
+}
+
 void TopContainerView::PaintChildren(const views::PaintInfo& paint_info) {
 // For ChromeOS, we don't need to manually call
 // `BrowserFrameViewChromeOS::Paint` here since it will be triggered by
@@ -83,10 +105,7 @@ void TopContainerView::PaintChildren(const views::PaintInfo& paint_info) {
   // Only needed while the top container is in the overlay view. In the
   // browser view, the frame is already painted underneath it, and painting the
   // frame here would paint the browser view again.
-  const ImmersiveModeController* const controller =
-      ImmersiveModeController::From(browser_view_->browser());
-  if (controller->IsRevealed() &&
-      controller->ShouldMoveTopContainerToOverlayView()) {
+  if (ShouldPaintBrowserFrame(*browser_view_)) {
     // Top-views depend on parts of the frame (themes, window title, window
     // controls) being painted underneath them. Clip rect has already been set
     // to the bounds of this view, so just paint the frame.  Use a clone without

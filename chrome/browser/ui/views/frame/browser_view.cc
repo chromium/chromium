@@ -6212,6 +6212,15 @@ void BrowserView::OnGlobalErrorsChanged() {
 
 ///////////////////////////////////////////////////////////////////////////////
 // BrowserView, ImmersiveModeController::Observer implementation:
+void BrowserView::OnImmersiveRevealStarted() {
+  if (browser_->IsDeleteScheduled()) {
+    return;
+  }
+  if (top_container_) {
+    top_container_->SchedulePaintIfPaintingFrame();
+  }
+}
+
 void BrowserView::OnImmersiveFullscreenEntered() {
   if (auto* controller =
           tabs::VerticalTabStripStateController::From(browser())) {
@@ -6291,6 +6300,9 @@ void BrowserView::PaintAsActiveChanged() {
         browser_widget_->ShouldPaintAsActive());
   }
   FrameColorsChanged();
+  if (top_container_) {
+    top_container_->SchedulePaintIfPaintingFrame();
+  }
 }
 
 void BrowserView::TreeActiveChanged() {

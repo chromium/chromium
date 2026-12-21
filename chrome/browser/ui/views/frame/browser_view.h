@@ -759,6 +759,7 @@ class BrowserView : public BrowserWindow,
   void OnGlobalErrorsChanged() override;
 
   // ImmersiveModeController::Observer:
+  void OnImmersiveRevealStarted() override;
   void OnImmersiveFullscreenEntered() override;
   void OnImmersiveFullscreenExited() override;
   void OnImmersiveModeControllerDestroyed() override;
