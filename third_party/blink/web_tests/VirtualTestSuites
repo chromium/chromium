@@ -738,6 +738,38 @@
     ]
   },
   {
+    "prefix": "devtools-network-events-in-browser",
+    "platforms": [
+      "Linux"
+    ],
+    "bases": [
+      "http/tests/inspector-protocol/network/lifecycle-events-cache-and-prefetch.js",
+      "http/tests/inspector-protocol/network/lifecycle-events-dedicated-worker-fetch-sessions.js",
+      "http/tests/inspector-protocol/network/lifecycle-events-edge-cases.js",
+      "http/tests/inspector-protocol/network/lifecycle-events-fetch-fulfilled-response.js",
+      "http/tests/inspector-protocol/network/lifecycle-events-fetch-url-override.js",
+      "http/tests/inspector-protocol/network/lifecycle-events-late-enable-and-service-worker.js",
+      "http/tests/inspector-protocol/network/lifecycle-events-loading-failed-post-data-and-priority.js",
+      "http/tests/inspector-protocol/network/lifecycle-events-memory-cache-blob-and-data-urls.js",
+      "http/tests/inspector-protocol/network/lifecycle-events-network-load.js",
+      "http/tests/inspector-protocol/network/lifecycle-events-order-and-fields-by-request-type.js",
+      "http/tests/inspector-protocol/network/lifecycle-events-process-switch-and-oopif.js",
+      "http/tests/inspector-protocol/network/lifecycle-events-redirected-worker-main-script-page-network-enabled.js",
+      "http/tests/inspector-protocol/network/lifecycle-events-service-worker-race.js",
+      "http/tests/inspector-protocol/network/lifecycle-events-worker-main-script.js",
+      "http/tests/inspector-protocol/network/lifecycle-events-workers-extended.js",
+      "http/tests/inspector-protocol/network/lifecycle-events-worklet.js"
+    ],
+    "args": [
+      "--enable-features=DevToolsNetworkEventsInBrowser"
+    ],
+    "expires": "Jun 1, 2027",
+    "owners": [
+      "alexrudenko@chromium.org",
+      "dsv@chromium.org"
+    ]
+  },
+  {
     "prefix": "dialog-close-when-open-removed-disabled",
     "owners": [
       "jarhar@chromium.org"
