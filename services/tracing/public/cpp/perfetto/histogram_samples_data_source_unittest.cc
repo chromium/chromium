@@ -4,11 +4,14 @@
 
 #include "services/tracing/public/cpp/perfetto/histogram_samples_data_source.h"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include "base/metrics/histogram_functions.h"
+#include "base/metrics/metrics_hashes.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/task_environment.h"
 #include "base/test/tracing/test_trace_processor.h"
@@ -150,10 +153,24 @@ TEST_F(HistogramSamplesDataSourceTest, FilterHistogramNamesForPrivacy) {
   auto status = test_trace_processor.StopAndParseTrace();
   ASSERT_TRUE(status.ok()) << status.message();
 
-  auto result = test_trace_processor.RunQuery(R"(
-    INCLUDE PERFETTO MODULE chrome.histograms;
-    SELECT name, value FROM chrome_histograms;
-  )");
+  // Filter by name_hash so unrelated histograms emitted by background threads
+  // do not cause flakiness. Perfetto's args table stores uint64 values as
+  // signed int64 in SQLite.
+  const std::string expected_name_hash = base::NumberToString(
+      static_cast<int64_t>(base::HashMetricName("Test.Histogram.Private")));
+  auto result = test_trace_processor.RunQuery(base::StrCat({
+      R"(
+    SELECT
+      extract_arg(arg_set_id, 'chrome_histogram_sample.name') AS name,
+      extract_arg(arg_set_id, 'chrome_histogram_sample.sample') AS value
+    FROM slice
+    WHERE
+      name = 'HistogramSample'
+      AND category = 'disabled-by-default-histogram_samples'
+      AND extract_arg(arg_set_id, 'chrome_histogram_sample.name_hash') = )",
+      expected_name_hash,
+      ";",
+  }));
   ASSERT_TRUE(result.has_value()) << result.error();
 
   EXPECT_THAT(result.value(),
