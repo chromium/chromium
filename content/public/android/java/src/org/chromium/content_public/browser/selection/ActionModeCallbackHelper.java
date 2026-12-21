@@ -105,22 +105,6 @@ public abstract class ActionModeCallbackHelper {
     public abstract void setAllowedMenuItems(int allowedMenuItems);
 
     /**
-     * If the passed in mode and menu matches one of the MENU_ITEM_* items, return it. Otherwise,
-     * return 0. Only call from inside the implementation of
-     * ActionMode.Callback#onActionItemClicked.
-     */
-    public abstract int getAllowedMenuItemIfAny(ActionMode mode, MenuItem item);
-
-    /**
-     * Returns the {@link WebSettings} menu item that maps to the menu item properties passed in.
-     * Otherwise, returns 0.
-     *
-     * @param groupId the group id of the menu item.
-     * @param id the id of the menu item.
-     */
-    public abstract int getAllowedMenuItemIfAny(int groupId, int id);
-
-    /**
      * @see {@link ActionMode.Callback#onCreateActionMode(ActionMode, Menu)}
      */
     public abstract void onCreateActionMode(ActionMode mode, Menu menu);

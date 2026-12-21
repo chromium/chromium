@@ -524,24 +524,6 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
         mAllowedMenuItems = allowedMenuItems;
     }
 
-    @Override
-    public int getAllowedMenuItemIfAny(ActionMode mode, MenuItem item) {
-        if (!isActionModeValid()) return 0;
-        return getAllowedMenuItemIfAny(item.getGroupId(), item.getItemId());
-    }
-
-    @Override
-    public int getAllowedMenuItemIfAny(int groupId, int id) {
-        if (id == R.id.select_action_menu_share) {
-            return MENU_ITEM_SHARE;
-        } else if (id == R.id.select_action_menu_web_search) {
-            return MENU_ITEM_WEB_SEARCH;
-        } else if (groupId == R.id.select_action_menu_text_processing_items) {
-            return MENU_ITEM_PROCESS_TEXT;
-        }
-        return 0;
-    }
-
     /** Returns true if the window is on tablet. Can be disabled for testing. */
     private boolean isWindowOnTablet() {
         if (sEnableTabletUiModeForTesting) {
