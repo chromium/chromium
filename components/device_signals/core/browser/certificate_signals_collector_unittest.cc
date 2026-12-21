@@ -639,6 +639,29 @@ TEST_F(CertificateSignalsCollectorTest, GetSignal_Success_FiltersMixedCerts) {
       "Enterprise.DeviceSignals.Collection.Certificates.Error", 0);
 }
 
+// Tests that an option without any issuer or subject constraint matches all
+// certificates, like an empty AutoSelectCertificateForUrls filter.
+TEST_F(CertificateSignalsCollectorTest,
+       GetSignal_OptionWithoutIssuerOrSubjectMatchesAllCerts) {
+  std::string cert_cn = "Test";
+  SetCertificatesToReturn(3, std::string(CN_KEY) + "=" + cert_cn);
+  SignalsAggregationRequest request;
+  request.signal_names.Put(SignalName::kCertificates);
+  request.certificate_signal_parameters.push_back(CreateCertificateOptions(
+      /*subject=*/base::DictValue(), /*issuer=*/base::DictValue()));
+  SignalsAggregationResponse response;
+  InitializeCollector();
+
+  base::RunLoop run_loop;
+  collector_->GetSignal(SignalName::kCertificates, UserPermission::kGranted,
+                        request, response, run_loop.QuitClosure());
+  run_loop.Run();
+
+  VerifySuccessResponse(response, /*expected_count=*/3u, cert_cn);
+  histogram_tester_.ExpectTotalCount(
+      "Enterprise.DeviceSignals.Collection.Certificates.Error", 0);
+}
+
 TEST_F(CertificateSignalsCollectorTest, GetSignal_ConsumerUser) {
   SignalsAggregationRequest request;
   request.signal_names.Put(SignalName::kCertificates);

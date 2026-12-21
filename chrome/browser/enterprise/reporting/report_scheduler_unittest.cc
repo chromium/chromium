@@ -5,6 +5,7 @@
 #include "components/enterprise/browser/reporting/report_scheduler.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -18,6 +19,7 @@
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/test/values_test_util.h"
 #include "base/time/time.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -1750,6 +1752,179 @@ TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
   ASSERT_TRUE(scheduler_->IsNextReportScheduledForTesting());
 
   // Run pending task to trigger report.
+  task_environment_.FastForwardBy(base::TimeDelta());
+}
+
+// Tests that a selectors policy without any usable selector does not fetch a
+// challenge, since no certificate would be collected. This covers entries that
+// aren't dictionaries and dictionaries without a non-empty ISSUER or SUBJECT
+// value, such as ones with unknown keys, empty values or non-string values.
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       ChallengeNotFetchedWithoutUsableSelector) {
+  TestingProfile* profile = profile_manager_.CreateTestingProfile("profile");
+
+  profile->GetTestingPrefService()->SetManagedPref(
+      kCloudProfileReportingEnabled, std::make_unique<base::Value>(true));
+  SetUserSecuritySignalsPolicy(profile, /*enabled=*/true);
+  SetLastUploadInHour(base::Hours(1), profile);
+  profile->GetTestingPrefService()->SetString(kLastUploadVersion,
+                                              chrome::kChromeVersion);
+
+  base::ListValue policy_value = base::test::ParseJsonList(R"([
+      "IssuerCN",
+      1,
+      null,
+      {"issuer": {"cn": "IssuerCN"}},
+      {"ISSUER": {"CN": ""}},
+      {"ISSUER": {}},
+      {"SUBJECT": {"CN": 123}},
+      {"pattern": "https://www.example.com",
+       "filter": {"ISSUER": {"CN": "IssuerCN"}}}
+  ])");
+  profile->GetTestingPrefService()->SetManagedPref(
+      kSecuritySignalsClientCertificatesSelectors,
+      base::Value(policy_value.Clone()));
+
+  EXPECT_CALL(*client_, GenerateChromeProfileChallenge(_)).Times(0);
+
+  EXPECT_CALL(*profile_request_generator_, OnGenerate(_))
+      .WillOnce(WithArgs<0>(ScheduleProfileRequestGeneratorCallback()));
+
+  ReportTrigger expected_trigger = upload_report_on_profile_open_enabled()
+                                       ? ReportTrigger::kTriggerProfileOpened
+                                       : ReportTrigger::kTriggerSecurity;
+  SecuritySignalsMode expected_mode =
+      upload_report_on_profile_open_enabled()
+          ? SecuritySignalsMode::kSignalsAttached
+          : SecuritySignalsMode::kSignalsOnly;
+
+  EXPECT_CALL(
+      *uploader_,
+      SetRequestAndUpload(
+          ReportGenerationConfig(
+              expected_trigger, ReportType::kProfileReport, expected_mode,
+              /*use_cookies=*/false, std::nullopt, policy_value.Clone()),
+          _, _))
+      .WillOnce(RunOnceCallback<2>(ReportUploader::kSuccess));
+
+  CreateSchedulerForProfileReporting(profile);
+  ASSERT_TRUE(scheduler_->IsNextReportScheduledForTesting());
+
+  // Run pending task to trigger report.
+  task_environment_.FastForwardBy(base::TimeDelta());
+}
+
+// Tests that an empty dictionary selector fetches a challenge, since it
+// matches all certificates like an empty AutoSelectCertificateForUrls filter.
+// The other entries of the list are skipped.
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       ChallengeFetchedForEmptyDictionarySelector) {
+  TestingProfile* profile = profile_manager_.CreateTestingProfile("profile");
+
+  profile->GetTestingPrefService()->SetManagedPref(
+      kCloudProfileReportingEnabled, std::make_unique<base::Value>(true));
+  SetUserSecuritySignalsPolicy(profile, /*enabled=*/true);
+  SetLastUploadInHour(base::Hours(1), profile);
+  profile->GetTestingPrefService()->SetString(kLastUploadVersion,
+                                              chrome::kChromeVersion);
+
+  base::ListValue policy_value =
+      base::test::ParseJsonList(R"(["IssuerCN", {"ISSUER": {"CN": ""}}, {}])");
+  profile->GetTestingPrefService()->SetManagedPref(
+      kSecuritySignalsClientCertificatesSelectors,
+      base::Value(policy_value.Clone()));
+
+  em::GenerateChromeProfileChallengeResponse challenge_response;
+  challenge_response.set_challenge("test_challenge");
+  EXPECT_CALL(*client_, GenerateChromeProfileChallenge(_))
+      .WillOnce(
+          RunOnceCallback<0>(policy::DM_STATUS_SUCCESS, challenge_response));
+
+  EXPECT_CALL(*profile_request_generator_, OnGenerate(_))
+      .WillOnce(WithArgs<0>(ScheduleProfileRequestGeneratorCallback()));
+
+  ReportTrigger expected_trigger = upload_report_on_profile_open_enabled()
+                                       ? ReportTrigger::kTriggerProfileOpened
+                                       : ReportTrigger::kTriggerSecurity;
+  SecuritySignalsMode expected_mode =
+      upload_report_on_profile_open_enabled()
+          ? SecuritySignalsMode::kSignalsAttached
+          : SecuritySignalsMode::kSignalsOnly;
+
+  EXPECT_CALL(
+      *uploader_,
+      SetRequestAndUpload(
+          ReportGenerationConfig(
+              expected_trigger, ReportType::kProfileReport, expected_mode,
+              /*use_cookies=*/false, "test_challenge", policy_value.Clone()),
+          _, _))
+      .WillOnce(RunOnceCallback<2>(ReportUploader::kSuccess));
+
+  CreateSchedulerForProfileReporting(profile);
+  ASSERT_TRUE(scheduler_->IsNextReportScheduledForTesting());
+
+  // Run pending task to trigger report.
+  task_environment_.FastForwardBy(base::TimeDelta());
+}
+
+// Tests that the challenge is dropped if the selectors are cleared while it is
+// being fetched, since no certificate is collected without a selector.
+TEST_F(EnabledProfileSecuritySignalsReportSchedulerTest,
+       SelectorsClearedWhileChallengeIsFetched) {
+  TestingProfile* profile = profile_manager_.CreateTestingProfile("profile");
+
+  profile->GetTestingPrefService()->SetManagedPref(
+      kCloudProfileReportingEnabled, std::make_unique<base::Value>(true));
+  SetUserSecuritySignalsPolicy(profile, /*enabled=*/true);
+  SetLastUploadInHour(base::Hours(1), profile);
+  profile->GetTestingPrefService()->SetString(kLastUploadVersion,
+                                              chrome::kChromeVersion);
+  profile->GetTestingPrefService()->SetManagedPref(
+      kSecuritySignalsClientCertificatesSelectors,
+      base::Value(
+          base::test::ParseJsonList(R"([{"ISSUER": {"CN": "IssuerCN"}}])")));
+
+  // Hold the challenge response until the policy is cleared.
+  policy::CloudPolicyClient::GenerateChromeProfileChallengeCallback
+      challenge_callback;
+  EXPECT_CALL(*client_, GenerateChromeProfileChallenge(_))
+      .WillOnce(MoveArg<0>(&challenge_callback));
+
+  EXPECT_CALL(*profile_request_generator_, OnGenerate(_))
+      .WillOnce(WithArgs<0>(ScheduleProfileRequestGeneratorCallback()));
+
+  ReportTrigger expected_trigger = upload_report_on_profile_open_enabled()
+                                       ? ReportTrigger::kTriggerProfileOpened
+                                       : ReportTrigger::kTriggerSecurity;
+  SecuritySignalsMode expected_mode =
+      upload_report_on_profile_open_enabled()
+          ? SecuritySignalsMode::kSignalsAttached
+          : SecuritySignalsMode::kSignalsOnly;
+
+  EXPECT_CALL(*uploader_,
+              SetRequestAndUpload(
+                  ReportGenerationConfig(
+                      expected_trigger, ReportType::kProfileReport,
+                      expected_mode, /*use_cookies=*/false,
+                      /*challenge=*/std::nullopt,
+                      /*client_certificates_selectors=*/base::ListValue()),
+                  _, _))
+      .WillOnce(RunOnceCallback<2>(ReportUploader::kSuccess));
+
+  CreateSchedulerForProfileReporting(profile);
+  ASSERT_TRUE(scheduler_->IsNextReportScheduledForTesting());
+
+  // Run pending task to trigger report and start the challenge fetch.
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_FALSE(challenge_callback.is_null());
+
+  profile->GetTestingPrefService()->RemoveManagedPref(
+      kSecuritySignalsClientCertificatesSelectors);
+
+  em::GenerateChromeProfileChallengeResponse challenge_response;
+  challenge_response.set_challenge("test_challenge");
+  std::move(challenge_callback)
+      .Run(policy::DM_STATUS_SUCCESS, challenge_response);
   task_environment_.FastForwardBy(base::TimeDelta());
 }
 

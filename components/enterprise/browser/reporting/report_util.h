@@ -74,6 +74,16 @@ base::DictValue GetSecuritySignalsDictInReport(
         chrome_profile_report_request,
     bool include_policy_summary = false);
 
+// Returns whether `selector`, an entry of the
+// SecuritySignalsClientCertificatesSelectors policy, selects client
+// certificates. Only dictionaries are used. An empty dictionary matches every
+// certificate, like an empty AutoSelectCertificateForUrls filter. Any other
+// dictionary needs a non-empty ISSUER or SUBJECT pattern, so a selector with
+// keys but no usable ISSUER or SUBJECT value (such as only unknown keys, or
+// only empty or non-string values) is skipped instead of matching every
+// certificate.
+bool IsUsableCertificateSelector(const base::Value& selector);
+
 void RecordReportGenerationErrorMetric(ReportGenerationError error);
 
 }  // namespace enterprise_reporting

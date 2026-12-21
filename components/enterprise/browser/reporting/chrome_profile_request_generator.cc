@@ -218,31 +218,27 @@ void ChromeProfileRequestGenerator::OnBaseReportsReady(
   if (enterprise_signals::features::IsCertificateCollectionEnabled() &&
       generation_config.challenge.has_value() &&
       !generation_config.challenge.value().empty()) {
-    signals_request.signal_names.Put(device_signals::SignalName::kCertificates);
-
-    if (generation_config.client_certificates_selectors.empty()) {
+    for (const auto& entry : generation_config.client_certificates_selectors) {
+      if (!IsUsableCertificateSelector(entry)) {
+        continue;
+      }
+      const base::DictValue& selector_dict = entry.GetDict();
       device_signals::GetCertificateOptions cert_option;
       cert_option.challenge = generation_config.challenge.value();
+      cert_option.issuer_pattern = certificate_matching::
+          CertificatePrincipalPattern::ParseFromOptionalDict(
+              selector_dict.FindDict("ISSUER"), "CN", "L", "O", "OU");
+      cert_option.subject_pattern = certificate_matching::
+          CertificatePrincipalPattern::ParseFromOptionalDict(
+              selector_dict.FindDict("SUBJECT"), "CN", "L", "O", "OU");
       signals_request.certificate_signal_parameters.push_back(
           std::move(cert_option));
-    } else {
-      for (const auto& entry :
-           generation_config.client_certificates_selectors) {
-        const base::DictValue* selector_dict = entry.GetIfDict();
-        if (!selector_dict) {
-          continue;
-        }
-        device_signals::GetCertificateOptions cert_option;
-        cert_option.challenge = generation_config.challenge.value();
-        cert_option.issuer_pattern = certificate_matching::
-            CertificatePrincipalPattern::ParseFromOptionalDict(
-                selector_dict->FindDict("ISSUER"), "CN", "L", "O", "OU");
-        cert_option.subject_pattern = certificate_matching::
-            CertificatePrincipalPattern::ParseFromOptionalDict(
-                selector_dict->FindDict("SUBJECT"), "CN", "L", "O", "OU");
-        signals_request.certificate_signal_parameters.push_back(
-            std::move(cert_option));
-      }
+    }
+
+    // A list without any usable selector selects no certificate.
+    if (!signals_request.certificate_signal_parameters.empty()) {
+      signals_request.signal_names.Put(
+          device_signals::SignalName::kCertificates);
     }
   }
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)

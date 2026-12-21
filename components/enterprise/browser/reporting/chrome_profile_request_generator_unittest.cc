@@ -14,6 +14,8 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/test/values_test_util.h"
+#include "base/values.h"
 #include "components/certificate_matching/certificate_principal_pattern.h"
 #include "components/device_signals/core/browser/mock_signals_aggregator.h"
 #include "components/device_signals/core/browser/signals_types.h"
@@ -194,6 +196,7 @@ class ChromeProfileRequestGeneratorTest
 
   bool is_agent_collection_enabled() const { return GetParam(); }
 
+  // Every dictionary in `cert_selectors` must be a usable selector.
   device_signals::SignalsAggregationRequest CreateExpectedRequest(
       const std::optional<std::string>& challenge = std::nullopt,
       const base::ListValue& cert_selectors = {}) const {
@@ -219,28 +222,23 @@ class ChromeProfileRequestGeneratorTest
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
     if (enterprise_signals::features::IsCertificateCollectionEnabled() &&
         challenge.has_value() && !challenge.value().empty()) {
-      request.signal_names.Put(device_signals::SignalName::kCertificates);
-      if (cert_selectors.empty()) {
+      for (const auto& entry : cert_selectors) {
+        const base::DictValue* selector_dict = entry.GetIfDict();
+        if (!selector_dict) {
+          continue;
+        }
         device_signals::GetCertificateOptions cert_option;
         cert_option.challenge = challenge.value();
+        cert_option.issuer_pattern = certificate_matching::
+            CertificatePrincipalPattern::ParseFromOptionalDict(
+                selector_dict->FindDict("ISSUER"), "CN", "L", "O", "OU");
+        cert_option.subject_pattern = certificate_matching::
+            CertificatePrincipalPattern::ParseFromOptionalDict(
+                selector_dict->FindDict("SUBJECT"), "CN", "L", "O", "OU");
         request.certificate_signal_parameters.push_back(std::move(cert_option));
-      } else {
-        for (const auto& entry : cert_selectors) {
-          const base::DictValue* selector_dict = entry.GetIfDict();
-          if (!selector_dict) {
-            continue;
-          }
-          device_signals::GetCertificateOptions cert_option;
-          cert_option.challenge = challenge.value();
-          cert_option.issuer_pattern = certificate_matching::
-              CertificatePrincipalPattern::ParseFromOptionalDict(
-                  selector_dict->FindDict("ISSUER"), "CN", "L", "O", "OU");
-          cert_option.subject_pattern = certificate_matching::
-              CertificatePrincipalPattern::ParseFromOptionalDict(
-                  selector_dict->FindDict("SUBJECT"), "CN", "L", "O", "OU");
-          request.certificate_signal_parameters.push_back(
-              std::move(cert_option));
-        }
+      }
+      if (!request.certificate_signal_parameters.empty()) {
+        request.signal_names.Put(device_signals::SignalName::kCertificates);
       }
     }
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
@@ -569,18 +567,19 @@ TEST_P(ChromeProfileRequestGeneratorTest,
 }
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+// Tests that a challenge without any selector collects no certificates, like
+// AutoSelectCertificateForUrls without filters.
 TEST_P(ChromeProfileRequestGeneratorTest,
-       GenerateFullReportWithCertificateSignals) {
+       NoCertificatesCollectedWhenSelectorsAreEmpty) {
+  base::test::ScopedFeatureList feature_list{
+      enterprise_signals::features::kCertificateCollectionEnabled};
   constexpr char kFakeChallenge[] = "fake_challenge";
   bool agent_collection_enabled = is_agent_collection_enabled();
-  EXPECT_CALL(mock_aggregator_,
-              GetSignals(CreateExpectedRequest(kFakeChallenge), _))
+  EXPECT_CALL(mock_aggregator_, GetSignals(CreateExpectedRequest(), _))
       .WillOnce([](const device_signals::SignalsAggregationRequest& request,
                    base::OnceCallback<void(
                        device_signals::SignalsAggregationResponse)> callback) {
-        std::move(callback).Run(
-            CreateFilledResponse(/*nullify_profile_id=*/false,
-                                 /*include_cert_signals=*/true));
+        std::move(callback).Run(CreateFilledResponse());
       });
 
   base::test::TestFuture<
@@ -598,6 +597,155 @@ TEST_P(ChromeProfileRequestGeneratorTest,
       requests.value(),
       em::ChromeProfileReportRequest::PROFILE_REPORT_WITH_SECURITY_SIGNALS,
       /*is_profile_id_null=*/false, agent_collection_enabled,
+      /*expect_cert_signals=*/false);
+}
+
+// Tests that selectors without a usable filter are skipped, so a list of them
+// collects no certificates. These are entries that aren't dictionaries, and
+// dictionaries without a non-empty ISSUER or SUBJECT value, such as ones with
+// unknown keys, empty values or non-string values.
+TEST_P(ChromeProfileRequestGeneratorTest,
+       SelectorsWithoutUsableFilterAreSkipped) {
+  base::test::ScopedFeatureList feature_list{
+      enterprise_signals::features::kCertificateCollectionEnabled};
+  constexpr char kFakeChallenge[] = "fake_challenge";
+  EXPECT_CALL(mock_aggregator_, GetSignals(CreateExpectedRequest(), _))
+      .WillOnce([](const device_signals::SignalsAggregationRequest& request,
+                   base::OnceCallback<void(
+                       device_signals::SignalsAggregationResponse)> callback) {
+        std::move(callback).Run(CreateFilledResponse());
+      });
+
+  base::ListValue selectors = base::test::ParseJsonList(R"([
+      "TestIssuerCN",
+      1,
+      null,
+      [{"ISSUER": {"CN": "TestIssuerCN"}}],
+      {"issuer": {"cn": "TestIssuerCN"}},
+      {"ISSUER": {"cn": "TestIssuerCN"}},
+      {"ISSUER": {"CN": ""}},
+      {"ISSUER": {}},
+      {"ISSUER": "TestIssuerCN"},
+      {"SUBJECT": {"CN": 123}},
+      {"pattern": "https://www.example.com",
+       "filter": {"ISSUER": {"CN": "TestIssuerCN"}}}
+  ])");
+  base::test::TestFuture<
+      base::expected<ReportRequestQueue, ReportGenerationError>>
+      test_future;
+  generator_.Generate(
+      ReportGenerationConfig(
+          ReportTrigger::kTriggerTimer, ReportType::kProfileReport,
+          SecuritySignalsMode::kSignalsAttached, /*use_cookies=*/false,
+          kFakeChallenge, std::move(selectors)),
+      test_future.GetCallback());
+
+  const auto& requests = test_future.Get();
+  VerifyReportContent(
+      requests.value(),
+      em::ChromeProfileReportRequest::PROFILE_REPORT_WITH_SECURITY_SIGNALS,
+      /*is_profile_id_null=*/false, is_agent_collection_enabled(),
+      /*expect_cert_signals=*/false);
+}
+
+// Tests that an empty dictionary selector matches all certificates, like an
+// empty AutoSelectCertificateForUrls filter.
+TEST_P(ChromeProfileRequestGeneratorTest,
+       EmptyDictionarySelectorMatchesAllCertificates) {
+  base::test::ScopedFeatureList feature_list{
+      enterprise_signals::features::kCertificateCollectionEnabled};
+  constexpr char kFakeChallenge[] = "fake_challenge";
+
+  device_signals::GetCertificateOptions match_all_option;
+  match_all_option.challenge = kFakeChallenge;
+  device_signals::SignalsAggregationRequest expected_request =
+      CreateExpectedRequest();
+  expected_request.signal_names.Put(device_signals::SignalName::kCertificates);
+  expected_request.certificate_signal_parameters.push_back(match_all_option);
+
+  EXPECT_CALL(mock_aggregator_, GetSignals(expected_request, _))
+      .WillOnce([](const device_signals::SignalsAggregationRequest& request,
+                   base::OnceCallback<void(
+                       device_signals::SignalsAggregationResponse)> callback) {
+        std::move(callback).Run(
+            CreateFilledResponse(/*nullify_profile_id=*/false,
+                                 /*include_cert_signals=*/true));
+      });
+
+  base::test::TestFuture<
+      base::expected<ReportRequestQueue, ReportGenerationError>>
+      test_future;
+  generator_.Generate(
+      ReportGenerationConfig(
+          ReportTrigger::kTriggerTimer, ReportType::kProfileReport,
+          SecuritySignalsMode::kSignalsAttached, /*use_cookies=*/false,
+          kFakeChallenge, base::test::ParseJsonList("[{}]")),
+      test_future.GetCallback());
+
+  const auto& requests = test_future.Get();
+  VerifyReportContent(
+      requests.value(),
+      em::ChromeProfileReportRequest::PROFILE_REPORT_WITH_SECURITY_SIGNALS,
+      /*is_profile_id_null=*/false, is_agent_collection_enabled(),
+      /*expect_cert_signals=*/true);
+}
+
+// Tests that only the usable selectors of a list are used.
+TEST_P(ChromeProfileRequestGeneratorTest, MixedSelectorsKeepOnlyUsableEntries) {
+  base::test::ScopedFeatureList feature_list{
+      enterprise_signals::features::kCertificateCollectionEnabled};
+  constexpr char kFakeChallenge[] = "fake_challenge";
+  base::ListValue selectors = base::test::ParseJsonList(R"([
+      {"issuer": {"cn": "TestIssuerCN"}},
+      {"ISSUER": {"CN": "TestIssuerCN"}},
+      "TestIssuerCN",
+      {"ISSUER": {"CN": ""}},
+      {},
+      {"SUBJECT": {"O": "TestOrg"}}
+  ])");
+
+  // Only the second, fifth and last entries are used.
+  device_signals::GetCertificateOptions issuer_option;
+  issuer_option.challenge = kFakeChallenge;
+  issuer_option.issuer_pattern =
+      certificate_matching::CertificatePrincipalPattern("TestIssuerCN", "", "",
+                                                        "");
+  device_signals::GetCertificateOptions match_all_option;
+  match_all_option.challenge = kFakeChallenge;
+  device_signals::GetCertificateOptions subject_option;
+  subject_option.challenge = kFakeChallenge;
+  subject_option.subject_pattern =
+      certificate_matching::CertificatePrincipalPattern("", "", "TestOrg", "");
+  device_signals::SignalsAggregationRequest expected_request =
+      CreateExpectedRequest();
+  expected_request.signal_names.Put(device_signals::SignalName::kCertificates);
+  expected_request.certificate_signal_parameters = {
+      issuer_option, match_all_option, subject_option};
+
+  EXPECT_CALL(mock_aggregator_, GetSignals(expected_request, _))
+      .WillOnce([](const device_signals::SignalsAggregationRequest& request,
+                   base::OnceCallback<void(
+                       device_signals::SignalsAggregationResponse)> callback) {
+        std::move(callback).Run(
+            CreateFilledResponse(/*nullify_profile_id=*/false,
+                                 /*include_cert_signals=*/true));
+      });
+
+  base::test::TestFuture<
+      base::expected<ReportRequestQueue, ReportGenerationError>>
+      test_future;
+  generator_.Generate(
+      ReportGenerationConfig(
+          ReportTrigger::kTriggerTimer, ReportType::kProfileReport,
+          SecuritySignalsMode::kSignalsAttached, /*use_cookies=*/false,
+          kFakeChallenge, std::move(selectors)),
+      test_future.GetCallback());
+
+  const auto& requests = test_future.Get();
+  VerifyReportContent(
+      requests.value(),
+      em::ChromeProfileReportRequest::PROFILE_REPORT_WITH_SECURITY_SIGNALS,
+      /*is_profile_id_null=*/false, is_agent_collection_enabled(),
       /*expect_cert_signals=*/true);
 }
 

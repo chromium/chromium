@@ -4,6 +4,8 @@
 
 #include "components/enterprise/browser/reporting/report_scheduler.h"
 
+#include <algorithm>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -17,6 +19,7 @@
 #include "base/syslog_logging.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "components/device_signals/core/common/signals_features.h"
 #include "components/enterprise/browser/controller/browser_dm_token_storage.h"
@@ -523,9 +526,10 @@ bool ReportScheduler::NeedChallenge(ReportTrigger trigger,
     return false;
   }
 
-  return !delegate_->GetPrefService()
-              ->GetList(kSecuritySignalsClientCertificatesSelectors)
-              .empty();
+  // A challenge is only needed if at least one selector is usable.
+  return std::ranges::any_of(delegate_->GetPrefService()->GetList(
+                                 kSecuritySignalsClientCertificatesSelectors),
+                             &IsUsableCertificateSelector);
 }
 
 void ReportScheduler::OnChallengeGenerated(
@@ -564,10 +568,16 @@ void ReportScheduler::ContinueGenerateAndUploadReport(
       cert_selectors = pref->GetValue()->GetList().Clone();
     }
   }
+  // The policy may have changed while the challenge was being fetched. If no
+  // usable selector is left, no certificate is collected, so the challenge is
+  // dropped.
+  bool has_usable_selector =
+      std::ranges::any_of(cert_selectors, &IsUsableCertificateSelector);
   bool is_retrying = active_report_generation_config_.is_retrying;
   active_report_generation_config_ = ReportGenerationConfig(
       trigger, report_type, signals_mode, delegate_->UseCookiesInUploads(),
-      challenge, std::move(cert_selectors), is_retrying);
+      has_usable_selector ? challenge : std::nullopt, std::move(cert_selectors),
+      is_retrying);
 
   VLOG_POLICY(1, REPORTING)
       << "Starting report generation with the following configuration: "

@@ -13,6 +13,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "components/certificate_matching/certificate_principal_pattern.h"
 #include "components/device_signals/core/browser/signals_types.h"
 #include "components/device_signals/core/common/signals_features.h"
 #include "components/enterprise/connectors/core/reporting_constants.h"
@@ -385,6 +386,24 @@ base::DictValue GetSecuritySignalsDictInReport(
   }
 
   return signals_dict;
+}
+
+bool IsUsableCertificateSelector(const base::Value& selector) {
+  const base::DictValue* selector_dict = selector.GetIfDict();
+  if (!selector_dict) {
+    return false;
+  }
+  // An empty dictionary matches every certificate.
+  if (selector_dict->empty()) {
+    return true;
+  }
+  auto issuer_pattern =
+      certificate_matching::CertificatePrincipalPattern::ParseFromOptionalDict(
+          selector_dict->FindDict("ISSUER"), "CN", "L", "O", "OU");
+  auto subject_pattern =
+      certificate_matching::CertificatePrincipalPattern::ParseFromOptionalDict(
+          selector_dict->FindDict("SUBJECT"), "CN", "L", "O", "OU");
+  return !issuer_pattern.Empty() || !subject_pattern.Empty();
 }
 
 int GetCurrentContentBindingsVersion() {
