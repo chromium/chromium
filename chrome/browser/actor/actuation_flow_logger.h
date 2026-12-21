@@ -128,13 +128,23 @@ class ActuationFlowLogger {
   // turn flushes the resume flow and opens a new one.
   void LogActuationResumed();
 
+  // Closes the current flow because the model asked the user to confirm, and
+  // starts a new flow that waits for the user.
+  void LogUserConfirmationRequired();
+  // Records that the user responded to a pending confirmation request and
+  // clears the awaiting-confirmation state. No-op when not awaiting
+  // confirmation or after the task has ended.
+  void LogUserProvidedResponse();
+
   // Records action execution, page stabilization, APC capture, and screenshot
   // capture steps from `actions_result.latency_information()`. `actions` are
   // the actions of this `PerformActions` batch. Action indices count from the
   // start of the turn, so a turn split across batches keeps unique indices.
   // 0 ms wait actions do no work, so they get no action or stabilization steps.
   // Emitted steps are stable-sorted by timestamp so parallel captures keep
-  // monotonic `time_offset` values.
+  // monotonic `time_offset` values. Steps that predate the latest step in the
+  // open flow (such as pre-yield action starts after a mid-`Act()` yield) are
+  // clamped to that step's time.
   void LogLatencyInfo(
       const optimization_guide::proto::ActionsResult& actions_result,
       base::TimeTicks perform_actions_start_time,
@@ -170,13 +180,24 @@ class ActuationFlowLogger {
   }
 
   // Returns true once the task has moved past its creation flow, for example
-  // after its first actions, a pause, or a resume. Returns false before
-  // `LogCreateTask()` runs.
+  // after its first actions, a pause, a resume, or a yield. Returns false
+  // before `LogCreateTask()` runs.
   bool has_started_turn_beyond_creation() const {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     return has_started_actions_ || task_step_index_ > 1 ||
            (task_step_index_ > 0 && !is_flow_open_);
   }
+
+  // Returns true while the logger is waiting for the user to respond to a
+  // pending confirmation or yield.
+  bool is_awaiting_user_confirmation() const {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return awaiting_user_confirmation_;
+  }
+  // Drops a pending confirmation without logging a step, for example when a
+  // yield is cancelled or the actor pauses the task. A later user response
+  // then logs nothing.
+  void CancelUserConfirmation();
 
   // Sends the open flow, if any, to the sink.
   void Flush();
@@ -219,6 +240,8 @@ class ActuationFlowLogger {
   bool task_ended_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
   bool is_flow_open_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
   bool has_started_actions_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
+  bool awaiting_user_confirmation_ GUARDED_BY_CONTEXT(sequence_checker_) =
+      false;
 
   int32_t task_step_index_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
   std::optional<int32_t> open_flow_turn_index_
@@ -234,6 +257,8 @@ class ActuationFlowLogger {
       GUARDED_BY_CONTEXT(sequence_checker_);
 
   base::TimeTicks flow_start_ticks_ GUARDED_BY_CONTEXT(sequence_checker_);
+  // Time of the latest step recorded in the current flow.
+  base::TimeTicks last_step_ticks_ GUARDED_BY_CONTEXT(sequence_checker_);
   std::optional<browser_actuator::BrowserActuatorFlow> pending_flow_
       GUARDED_BY_CONTEXT(sequence_checker_);
   SEQUENCE_CHECKER(sequence_checker_);

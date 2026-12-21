@@ -2558,6 +2558,71 @@ INSTANTIATE_TEST_SUITE_P(
     testing::Values(ActorTask::StoppedReason::kAbortedByPolicy,
                     ActorTask::StoppedReason::kModelError));
 
+TEST_F(ActorTaskFlowLoggingTest,
+       BrowserActuatorTaskLogsInterruptUninterruptAndIgnoresNonConfirmation) {
+  FlowRecorder recorder;
+  ActorTask& task =
+      CreateTaskWithFlowLogging(BrowserActuatorSource(), recorder.GetSink());
+  ASSERT_NE(task.flow_logger(), nullptr);
+
+  // Interrupts for anything but a user confirmation log nothing.
+  task.Interrupt(/*retain_user_control=*/false,
+                 ActorTask::InterruptReason::kWaitingUserInput);
+  EXPECT_TRUE(recorder.batches().empty());
+  task.Uninterrupt(ActorTask::State::kReflecting);
+  EXPECT_TRUE(recorder.batches().empty());
+
+  task.Interrupt(/*retain_user_control=*/false,
+                 ActorTask::InterruptReason::kWaitingUserConfirmation);
+  ASSERT_EQ(recorder.batches().size(), 1u);
+  EXPECT_EQ(recorder.batches()[0].session_id, kFlowSessionId);
+  EXPECT_EQ(recorder.batches()[0].task_id, task.id().value());
+  EXPECT_THAT(
+      StepTypes(recorder.flow(0)),
+      ElementsAre(Step::ACTUATION_TURN_FLOW_START,
+                  Step::ACTUATION_TURN_USER_CONFIRMATION_RESPONSE_RECEIVED));
+
+  task.Uninterrupt(ActorTask::State::kReflecting);
+  ActorKeyedService::Get(profile_.get())
+      ->StopTask(task.id(), ActorTask::StoppedReason::kTabDetached);
+
+  ASSERT_EQ(recorder.batches().size(), 2u);
+  EXPECT_EQ(recorder.batches()[1].session_id, kFlowSessionId);
+  EXPECT_THAT(
+      recorder.flow(1).steps(),
+      ElementsAre(
+          HasType(Step::ACTUATION_TURN_FLOW_START),
+          HasType(Step::ACTUATION_TURN_USER_PROVIDED_RESPONSE),
+          AllOf(HasType(Step::ACTUATION_TURN_TASK_STOPPED_BY_USER),
+                HasTaskDisposition(ActuationTurnMetadata::BROWSER_STOP))));
+}
+
+TEST_F(ActorTaskFlowLoggingTest,
+       BrowserActuatorTaskActorPauseClearsAwaitingConfirmationState) {
+  FlowRecorder recorder;
+  ActorTask& task =
+      CreateTaskWithFlowLogging(BrowserActuatorSource(), recorder.GetSink());
+  ASSERT_NE(task.flow_logger(), nullptr);
+
+  task.Interrupt(/*retain_user_control=*/false,
+                 ActorTask::InterruptReason::kWaitingUserConfirmation);
+  ASSERT_TRUE(task.flow_logger()->is_awaiting_user_confirmation());
+
+  // Entering kPausedByActor clears awaiting_user_confirmation_, so a subsequent
+  // Resume() does not emit a spurious USER_PROVIDED_RESPONSE.
+  task.Pause(/*from_actor=*/true);
+  EXPECT_FALSE(task.flow_logger()->is_awaiting_user_confirmation());
+  task.Resume();
+
+  ActorKeyedService::Get(profile_.get())
+      ->StopTask(task.id(), ActorTask::StoppedReason::kTaskComplete);
+  ASSERT_EQ(recorder.batches().size(), 2u);
+  EXPECT_THAT(
+      StepTypes(recorder.flow(1)),
+      ElementsAre(Step::ACTUATION_TURN_FLOW_START,
+                  Step::ACTUATION_TURN_TASK_COMPLETED_RESPONSE_RECEIVED));
+}
+
 }  // namespace
 
 }  // namespace actor

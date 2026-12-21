@@ -172,11 +172,11 @@ class ActorKeyedServiceAdapterTest : public testing::Test {
         : accept_resolve_(accept_resolve), resolve_count_(resolve_count) {}
     ~TestPendingYieldHandler() override = default;
 
-    bool Resolve(const proto::ResolveYieldRequest&) override {
+    base::OnceClosure Resolve(const proto::ResolveYieldRequest&) override {
       if (resolve_count_) {
         ++(*resolve_count_);
       }
-      return accept_resolve_;
+      return accept_resolve_ ? base::DoNothing() : base::OnceClosure();
     }
 
     void Cancel() override {}
@@ -201,7 +201,8 @@ class ActorKeyedServiceAdapterTest : public testing::Test {
       int wait_time_ms,
       const proto::ObservationConfig* observation_config = nullptr,
       bool accept_resolve = true,
-      int* resolve_count = nullptr) {
+      int* resolve_count = nullptr,
+      base::TimeDelta pre_yield_delay = base::TimeDelta()) {
     proto::PerformActionsRequest request;
     request.add_actions()->mutable_wait()->set_wait_time_ms(wait_time_ms);
     if (observation_config) {
@@ -209,6 +210,9 @@ class ActorKeyedServiceAdapterTest : public testing::Test {
     }
     base::test::TestFuture<proto::PerformActionsResponse> act_future;
     adapter_.Act(task_id, request, act_future.GetCallback());
+    if (!pre_yield_delay.is_zero()) {
+      task_environment_.FastForwardBy(pre_yield_delay);
+    }
 
     std::optional<uint64_t> generation =
         yield_coordinator().GetActiveActGeneration(task_id);
@@ -2282,6 +2286,20 @@ class ActorKeyedServiceAdapterFlowLoggingTest
     return future.Get().status();
   }
 
+  static proto::ObservationConfig MakeNoObservationConfig() {
+    proto::ObservationConfig config;
+    config.set_level(proto::ObservationConfig::OBSERVATION_LEVEL_NONE);
+    return config;
+  }
+
+  static proto::ResolveYieldRequest MakeResolveYieldRequest(
+      const std::string& yield_id) {
+    proto::ResolveYieldRequest request;
+    request.set_yield_id(yield_id);
+    *request.mutable_observation_config() = MakeNoObservationConfig();
+    return request;
+  }
+
   bool Stop(TaskId task_id, proto::StopTaskRequest::Reason reason) {
     proto::StopTaskRequest request;
     request.set_reason(reason);
@@ -2429,6 +2447,254 @@ TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
           AllOf(HasType(Step::ACTUATION_TURN_TASK_STOPPED_BY_USER),
                 HasTaskDisposition(ActuationTurnMetadata::USER_STOP_BUTTON),
                 HasTaskStepIndex(2))));
+}
+
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       LogsUserConfirmationPauseAndResumeResponse) {
+  TaskId task_id = StartTask();
+
+  EXPECT_EQ(Pause(task_id, proto::PauseTaskRequest::AWAITING_USER_CONFIRMATION),
+            proto::PauseTaskResponse::STATUS_OK);
+  ASSERT_EQ(flow_recorder_.batches().size(), 1u);
+  EXPECT_THAT(
+      StepTypes(flow_recorder_.flow(0)),
+      ElementsAre(Step::ACTUATION_TURN_FLOW_START,
+                  Step::ACTUATION_TURN_USER_CONFIRMATION_RESPONSE_RECEIVED));
+
+  EXPECT_EQ(ResumeWithoutObservations(task_id),
+            proto::ResumeTaskResponse::STATUS_OK);
+  EXPECT_TRUE(Stop(task_id, proto::StopTaskRequest::TASK_COMPLETED));
+
+  ASSERT_EQ(flow_recorder_.batches().size(), 2u);
+  EXPECT_THAT(
+      StepTypes(flow_recorder_.flow(1)),
+      ElementsAre(Step::ACTUATION_TURN_FLOW_START,
+                  Step::ACTUATION_TURN_USER_PROVIDED_RESPONSE,
+                  Step::ACTUATION_TURN_TASK_COMPLETED_RESPONSE_RECEIVED));
+}
+
+// Verifies that a confirmation pause during an active act interrupts into
+// `kWaitingOnUser` and leaves `pending_failure` empty.
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       ConfirmationPauseDuringActiveActLeavesPendingFailureEmpty) {
+  TaskId task_id = StartTask();
+  proto::PerformActionsRequest request;
+  request.add_actions()->mutable_wait()->set_wait_time_ms(5000);
+  request.mutable_observation_config()->set_level(
+      proto::ObservationConfig::OBSERVATION_LEVEL_NONE);
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  adapter_.Act(task_id, request, act_future.GetCallback());
+
+  EXPECT_EQ(Pause(task_id, proto::PauseTaskRequest::AWAITING_USER_CONFIRMATION),
+            proto::PauseTaskResponse::STATUS_OK);
+
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  EXPECT_EQ(task->GetState(), ActorTask::State::kWaitingOnUser);
+  ASSERT_TRUE(task->flow_logger());
+  EXPECT_TRUE(task->flow_logger()->is_awaiting_user_confirmation());
+  EXPECT_FALSE(task->flow_logger()->pending_failure().has_value());
+
+  ASSERT_EQ(flow_recorder_.batches().size(), 1u);
+  EXPECT_THAT(
+      StepTypes(flow_recorder_.flow(0)),
+      ElementsAre(Step::ACTUATION_TURN_FLOW_START,
+                  Step::ACTUATION_TURN_FLOW_START,
+                  Step::ACTUATION_TURN_USER_CONFIRMATION_RESPONSE_RECEIVED));
+
+  // A subsequent task failure must not inherit a stale error from the paused
+  // act.
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kChromeFailure);
+  ASSERT_TRUE(act_future.Wait());
+  ASSERT_EQ(flow_recorder_.batches().size(), 2u);
+  EXPECT_THAT(
+      flow_recorder_.flow(1).steps(),
+      ElementsAre(
+          HasType(Step::ACTUATION_TURN_FLOW_START),
+          AllOf(HasType(Step::ACTUATION_TURN_FAILED),
+                HasFailureReason(ActuationTurnMetadata::UNKNOWN_FAILURE_REASON),
+                HasFailureCode("UNKNOWN"), HasNoActionResultCode())));
+}
+
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       YieldToUserPauseAfterPendingYieldClearsConfirmationState) {
+  TaskId task_id = StartTask();
+  const proto::ObservationConfig none_config = MakeNoObservationConfig();
+  const std::string yield_id =
+      StartActAndBeginYield(task_id, /*wait_time_ms=*/200, &none_config);
+  ASSERT_FALSE(yield_id.empty());
+  ASSERT_EQ(flow_recorder_.batches().size(), 1u);
+
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  ASSERT_TRUE(task->flow_logger());
+  ASSERT_TRUE(task->flow_logger()->is_awaiting_user_confirmation());
+
+  // YIELD_TO_USER pauses into kPausedByActor and invalidates the pending yield,
+  // clearing awaiting_user_confirmation_ so resume does not falsely log
+  // USER_PROVIDED_RESPONSE.
+  EXPECT_EQ(Pause(task_id, proto::PauseTaskRequest::YIELD_TO_USER),
+            proto::PauseTaskResponse::STATUS_OK);
+  EXPECT_FALSE(task->flow_logger()->is_awaiting_user_confirmation());
+
+  EXPECT_EQ(ResumeWithoutObservations(task_id),
+            proto::ResumeTaskResponse::STATUS_OK);
+  EXPECT_TRUE(Stop(task_id, proto::StopTaskRequest::TASK_COMPLETED));
+
+  ASSERT_EQ(flow_recorder_.batches().size(), 2u);
+  EXPECT_THAT(
+      StepTypes(flow_recorder_.flow(1)),
+      ElementsAre(Step::ACTUATION_TURN_FLOW_START,
+                  Step::ACTUATION_TURN_TASK_COMPLETED_RESPONSE_RECEIVED));
+}
+
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       OverlappingConfirmationPauseAfterYieldDoesNotDuplicateConfirmationFlow) {
+  TaskId task_id = StartTask();
+  const proto::ObservationConfig none_config = MakeNoObservationConfig();
+  const std::string yield_id =
+      StartActAndBeginYield(task_id, /*wait_time_ms=*/200, &none_config);
+  ASSERT_FALSE(yield_id.empty());
+  ASSERT_EQ(flow_recorder_.batches().size(), 1u);
+
+  // Overlapping confirmation pause must not emit a duplicate confirmation flow.
+  EXPECT_EQ(Pause(task_id, proto::PauseTaskRequest::AWAITING_USER_CONFIRMATION),
+            proto::PauseTaskResponse::STATUS_OK);
+  EXPECT_EQ(flow_recorder_.batches().size(), 1u);
+
+  EXPECT_EQ(ResumeWithoutObservations(task_id),
+            proto::ResumeTaskResponse::STATUS_OK);
+  EXPECT_TRUE(Stop(task_id, proto::StopTaskRequest::TASK_COMPLETED));
+
+  ASSERT_EQ(flow_recorder_.batches().size(), 2u);
+  EXPECT_THAT(
+      StepTypes(flow_recorder_.flow(1)),
+      ElementsAre(Step::ACTUATION_TURN_FLOW_START,
+                  Step::ACTUATION_TURN_USER_PROVIDED_RESPONSE,
+                  Step::ACTUATION_TURN_TASK_COMPLETED_RESPONSE_RECEIVED));
+}
+
+// The confirmation interrupt runs on the task, so it still logs the
+// confirmation when a reentrant observer destroys the adapter.
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       ConfirmationPauseLogsWhenObserverDestroysAdapter) {
+  FlowRecorder local_recorder;
+  auto ephemeral_adapter = std::make_unique<ActorKeyedServiceAdapter>(
+      actor_service_, &enterprise_policy_checker_, kFlowSessionId,
+      local_recorder.GetSink());
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> start_future;
+  ephemeral_adapter->StartTask(proto::StartTaskRequest(),
+                               start_future.GetCallback());
+  TaskId task_id = std::get<0>(start_future.Get());
+  ASSERT_TRUE(task_id);
+
+  base::CallbackListSubscription subscription =
+      actor_service_->AddTaskStateChangedCallback(
+          base::BindLambdaForTesting([&ephemeral_adapter](ActorTask& task) {
+            if (task.GetState() == ActorTask::State::kWaitingOnUser) {
+              ephemeral_adapter.reset();
+            }
+          }));
+
+  proto::PauseTaskRequest pause_request;
+  pause_request.set_reason(proto::PauseTaskRequest::AWAITING_USER_CONFIRMATION);
+  base::test::TestFuture<proto::PauseTaskResponse> pause_future;
+  ephemeral_adapter->PauseTask(task_id, pause_request,
+                               pause_future.GetCallback());
+  EXPECT_EQ(pause_future.Get().status(), proto::PauseTaskResponse::STATUS_OK);
+  EXPECT_EQ(ephemeral_adapter, nullptr);
+  subscription = {};
+
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  EXPECT_EQ(task->GetState(), ActorTask::State::kWaitingOnUser);
+  ASSERT_TRUE(task->flow_logger());
+  EXPECT_TRUE(task->flow_logger()->is_awaiting_user_confirmation());
+  ASSERT_EQ(local_recorder.batches().size(), 1u);
+  EXPECT_THAT(
+      StepTypes(local_recorder.flow(0)),
+      ElementsAre(Step::ACTUATION_TURN_FLOW_START,
+                  Step::ACTUATION_TURN_USER_CONFIRMATION_RESPONSE_RECEIVED));
+  actor_service_->StopTask(task_id, ActorTask::StoppedReason::kTaskComplete);
+}
+
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest, LogsYieldBeginAndResolveSteps) {
+  TaskId task_id = StartTask();
+  const proto::ObservationConfig none_config = MakeNoObservationConfig();
+  int resolve_count = 0;
+  const std::string yield_id =
+      StartActAndBeginYield(task_id, /*wait_time_ms=*/200, &none_config,
+                            /*accept_resolve=*/true, &resolve_count,
+                            /*pre_yield_delay=*/base::Milliseconds(50));
+  ASSERT_FALSE(yield_id.empty());
+
+  // The yield closes flow 1 with USER_CONFIRMATION_RESPONSE_RECEIVED.
+  ASSERT_EQ(flow_recorder_.batches().size(), 1u);
+  EXPECT_EQ(StepTypes(flow_recorder_.flow(0)).back(),
+            Step::ACTUATION_TURN_USER_CONFIRMATION_RESPONSE_RECEIVED);
+
+  // The user takes 30 seconds to respond. `AdvanceClock()` keeps the wait
+  // timer from firing before the yield resolves.
+  task_environment_.AdvanceClock(base::Seconds(30));
+  base::test::TestFuture<proto::ResolveYieldResponse> resolve_future;
+  adapter_.ResolveYield(task_id, MakeResolveYieldRequest(yield_id),
+                        resolve_future.GetCallback());
+  EXPECT_EQ(resolve_count, 1);
+  task_environment_.FastForwardBy(base::Milliseconds(200));
+  ASSERT_TRUE(resolve_future.Wait());
+  EXPECT_EQ(resolve_future.Get().status(),
+            proto::ResolveYieldResponse::STATUS_OK);
+
+  EXPECT_TRUE(Stop(task_id, proto::StopTaskRequest::TASK_COMPLETED));
+  ASSERT_EQ(flow_recorder_.batches().size(), 2u);
+  // The act and the resolution request no observations, so no upload steps are
+  // logged.
+  EXPECT_THAT(
+      StepTypes(flow_recorder_.flow(1)),
+      ElementsAre(Step::ACTUATION_TURN_FLOW_START,
+                  Step::ACTUATION_TURN_USER_PROVIDED_RESPONSE,
+                  Step::ACTUATION_TURN_ACTION_EXECUTION_START,
+                  Step::ACTUATION_TURN_ACTION_EXECUTION_END,
+                  Step::ACTUATION_TURN_TASK_COMPLETED_RESPONSE_RECEIVED));
+
+  // The action started before the yield opened flow 2. Its steps are clamped,
+  // so `time_offset` values stay monotonic after the user response.
+  const auto& steps = flow_recorder_.flow(1).steps();
+  auto offset_ms = [&steps](int index) {
+    const auto& offset = steps[index].time_offset();
+    return offset.seconds() * 1000 + offset.nanos() / 1000000;
+  };
+  for (int i = 1; i < steps.size(); ++i) {
+    EXPECT_GE(offset_ms(i), offset_ms(i - 1)) << "step " << i;
+  }
+  EXPECT_EQ(offset_ms(1), 30000);
+  EXPECT_GE(offset_ms(2), 30000);
+}
+
+TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,
+       FailedYieldResolutionDoesNotEmitUserProvidedResponse) {
+  TaskId task_id = StartTask();
+  const proto::ObservationConfig none_config = MakeNoObservationConfig();
+  int resolve_count = 0;
+  const std::string yield_id =
+      StartActAndBeginYield(task_id, /*wait_time_ms=*/200, &none_config,
+                            /*accept_resolve=*/false, &resolve_count);
+  ASSERT_FALSE(yield_id.empty());
+  ASSERT_EQ(flow_recorder_.batches().size(), 1u);
+
+  base::test::TestFuture<proto::ResolveYieldResponse> resolve_future;
+  adapter_.ResolveYield(task_id, MakeResolveYieldRequest(yield_id),
+                        resolve_future.GetCallback());
+  ASSERT_TRUE(resolve_future.Wait());
+  EXPECT_EQ(resolve_count, 1);
+  EXPECT_EQ(resolve_future.Get().status(),
+            proto::ResolveYieldResponse::STATUS_INVALID_ANSWER);
+
+  EXPECT_TRUE(Stop(task_id, proto::StopTaskRequest::USER_CANCELLED));
+  ASSERT_EQ(flow_recorder_.batches().size(), 2u);
+  EXPECT_THAT(StepTypes(flow_recorder_.flow(1)),
+              ElementsAre(Step::ACTUATION_TURN_FLOW_START,
+                          Step::ACTUATION_TURN_TASK_STOPPED_BY_USER));
 }
 
 TEST_F(ActorKeyedServiceAdapterFlowLoggingTest,

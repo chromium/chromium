@@ -189,6 +189,7 @@ bool IsTaskEndStep(ActuationFlowLogger::StepType type) {
 bool IsEndStep(ActuationFlowLogger::StepType type) {
   return type == Step::ACTUATION_TURN_ACTION_RESPONSE_RECEIVED ||
          type == Step::ACTUATION_TURN_TASK_PAUSED_BY_USER ||
+         type == Step::ACTUATION_TURN_USER_CONFIRMATION_RESPONSE_RECEIVED ||
          IsTaskEndStep(type);
 }
 
@@ -350,6 +351,7 @@ void ActuationFlowLogger::LogModelResponseWithBrowserActionsReceived(
   current_turn_action_count_ = action_count;
   number_of_actions_in_current_turn_ = 0;
   has_started_actions_ = true;
+  awaiting_user_confirmation_ = false;
   // A failure staged for the previous turn's result is stale once the model
   // responds with new actions.
   pending_failure_.reset();
@@ -365,6 +367,7 @@ void ActuationFlowLogger::LogActuationPaused() {
     return;
   }
   current_turn_action_count_.reset();
+  awaiting_user_confirmation_ = false;
   // The pause interrupts the turn, so its staged failure no longer applies.
   pending_failure_.reset();
   RecordStep(StepParams(Step::ACTUATION_TURN_TASK_PAUSED_BY_USER));
@@ -377,6 +380,7 @@ void ActuationFlowLogger::LogActuationResumed() {
     return;
   }
   current_turn_action_count_.reset();
+  awaiting_user_confirmation_ = false;
   pending_failure_.reset();
 
   // Pausing closed the previous flow, so the resume starts a new one.
@@ -386,6 +390,34 @@ void ActuationFlowLogger::LogActuationResumed() {
   // current turn starts a new task step instead of continuing this flow.
   open_flow_turn_index_.reset();
   RecordStep(StepParams(Step::ACTUATION_TURN_TASK_RESUMED_BY_USER, now));
+}
+
+void ActuationFlowLogger::LogUserConfirmationRequired() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (task_ended_ || awaiting_user_confirmation_) {
+    return;
+  }
+  current_turn_action_count_.reset();
+  awaiting_user_confirmation_ = true;
+  pending_failure_.reset();
+
+  RecordStep(
+      StepParams(Step::ACTUATION_TURN_USER_CONFIRMATION_RESPONSE_RECEIVED));
+  RecordStep(StepParams(Step::ACTUATION_TURN_FLOW_START));
+}
+
+void ActuationFlowLogger::LogUserProvidedResponse() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (task_ended_ || !awaiting_user_confirmation_) {
+    return;
+  }
+  awaiting_user_confirmation_ = false;
+  RecordStep(StepParams(Step::ACTUATION_TURN_USER_PROVIDED_RESPONSE));
+}
+
+void ActuationFlowLogger::CancelUserConfirmation() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  awaiting_user_confirmation_ = false;
 }
 
 void ActuationFlowLogger::LogLatencyInfo(
@@ -420,12 +452,18 @@ void ActuationFlowLogger::LogLatencyInfo(
     pending_steps.push_back(std::move(params));
   };
 
+  // A step can predate the latest recorded step, for example an action that
+  // started before a mid-`Act()` yield opened this flow. Clamp it, so that
+  // `time_offset` values stay monotonic.
+  const base::TimeTicks min_step_time = last_step_ticks_;
   for (const LatencyStep& step : latency_steps) {
     const base::TimeTicks start_time =
-        perform_actions_start_time +
-        base::Milliseconds(step.latency_start_ms());
-    const base::TimeTicks end_time =
-        perform_actions_start_time + base::Milliseconds(step.latency_stop_ms());
+        std::max(perform_actions_start_time +
+                     base::Milliseconds(step.latency_start_ms()),
+                 min_step_time);
+    const base::TimeTicks end_time = std::max(
+        perform_actions_start_time + base::Milliseconds(step.latency_stop_ms()),
+        min_step_time);
 
     switch (step.step_case()) {
       case LatencyStep::kAction: {
@@ -587,6 +625,7 @@ std::optional<int32_t> ActuationFlowLogger::RecordStep(
     StartNewFlow(params.step_time);
   }
 
+  last_step_ticks_ = std::max(last_step_ticks_, params.step_time);
   Step* step = pending_flow_->add_steps();
   step->set_type(params.type);
   PopulateDuration(params.step_time - flow_start_ticks_,
@@ -626,6 +665,7 @@ std::optional<int32_t> ActuationFlowLogger::RecordStep(
 
   if (IsTaskEndStep(params.type)) {
     task_ended_ = true;
+    awaiting_user_confirmation_ = false;
   }
   // Flush on every end step so that each finished flow reaches the sink right
   // away instead of waiting for teardown.
@@ -667,6 +707,7 @@ std::optional<int32_t> ActuationFlowLogger::AdvanceFlow(
 void ActuationFlowLogger::StartNewFlow(base::TimeTicks step_time) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   flow_start_ticks_ = step_time;
+  last_step_ticks_ = step_time;
   // Convert `step_time` to wall-clock time, since steps may be backdated.
   const base::Time wall_start =
       base::Time::Now() - (base::TimeTicks::Now() - step_time);

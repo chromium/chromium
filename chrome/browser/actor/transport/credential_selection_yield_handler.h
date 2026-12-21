@@ -8,6 +8,7 @@
 #include <string>
 
 #include "base/containers/flat_map.h"
+#include "base/functional/callback_forward.h"
 #include "chrome/browser/actor/actor_task_delegate.h"
 #include "chrome/browser/actor/transport/actuation_yield_coordinator.h"
 #include "chrome/browser/actor/transport/credential_selection_payload.h"
@@ -42,7 +43,7 @@ class CredentialSelectionYieldHandler final
       TaskId task_id);
 
   // ActuationYieldCoordinator::PendingYieldHandler:
-  bool Resolve(const proto::ResolveYieldRequest& request) override;
+  base::OnceClosure Resolve(const proto::ResolveYieldRequest& request) override;
   void Cancel() override;
 
  private:

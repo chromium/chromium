@@ -1470,5 +1470,197 @@ TEST_F(ActuationFlowLoggerTest,
       ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_MISSING_SCREENSHOT_AND_APC);
 }
 
+TEST_F(ActuationFlowLoggerTest,
+       UserConfirmationLifecycleTracksAwaitingStateAndClearsPendingFailure) {
+  auto logger = CreateLogger();
+  logger->LogCreateTask(/*turn_index=*/0);
+  logger->SetPendingFailure(
+      FailureDetails{ActuationTurnMetadata::PERFORM_ACTIONS_RESULT_PAGE_CRASHED,
+                     static_cast<int32_t>(mojom::ActionResultCode::kOk)});
+
+  logger->LogUserConfirmationRequired();
+  EXPECT_TRUE(logger->is_awaiting_user_confirmation());
+  EXPECT_FALSE(logger->pending_failure());
+  ASSERT_EQ(recorder_.batches().size(), 1u);
+  EXPECT_THAT(
+      recorder_.flow(0).steps(),
+      ElementsAre(
+          HasType(Step::ACTUATION_TURN_FLOW_START),
+          AllOf(
+              HasType(Step::ACTUATION_TURN_USER_CONFIRMATION_RESPONSE_RECEIVED),
+              HasTaskStepIndex(1))));
+
+  logger->LogUserProvidedResponse();
+  EXPECT_FALSE(logger->is_awaiting_user_confirmation());
+  EXPECT_EQ(
+      logger->LogTaskStoppedByUser(ActuationTurnMetadata::USER_STOP_BUTTON), 2);
+
+  ASSERT_EQ(recorder_.batches().size(), 2u);
+  EXPECT_THAT(
+      recorder_.flow(1).steps(),
+      ElementsAre(
+          AllOf(HasType(Step::ACTUATION_TURN_FLOW_START), HasTaskStepIndex(2)),
+          HasType(Step::ACTUATION_TURN_USER_PROVIDED_RESPONSE),
+          AllOf(HasType(Step::ACTUATION_TURN_TASK_STOPPED_BY_USER),
+                HasTaskDisposition(ActuationTurnMetadata::USER_STOP_BUTTON))));
+
+  // The task has ended, so a later confirmation request changes nothing.
+  logger->LogUserConfirmationRequired();
+  EXPECT_FALSE(logger->is_awaiting_user_confirmation());
+  EXPECT_EQ(recorder_.batches().size(), 2u);
+}
+
+TEST_F(ActuationFlowLoggerTest,
+       PauseAndNewTurnClearAwaitingUserConfirmationState) {
+  // Pause clears awaiting_user_confirmation_ and flushes the confirmation flow.
+  {
+    FlowRecorder pause_recorder;
+    auto logger = ActuationFlowLogger::MaybeCreate(BrowserActuatorSource(),
+                                                   "session-pause", TaskId(1),
+                                                   pause_recorder.GetSink());
+    ASSERT_TRUE(logger);
+    logger->LogCreateTask(/*turn_index=*/0);
+    logger->LogUserConfirmationRequired();
+    ASSERT_TRUE(logger->is_awaiting_user_confirmation());
+
+    logger->LogActuationPaused();
+    EXPECT_FALSE(logger->is_awaiting_user_confirmation());
+    ASSERT_EQ(pause_recorder.batches().size(), 2u);
+    EXPECT_THAT(
+        StepTypes(pause_recorder.flow(0)),
+        ElementsAre(Step::ACTUATION_TURN_FLOW_START,
+                    Step::ACTUATION_TURN_USER_CONFIRMATION_RESPONSE_RECEIVED));
+    EXPECT_THAT(StepTypes(pause_recorder.flow(1)),
+                ElementsAre(Step::ACTUATION_TURN_FLOW_START,
+                            Step::ACTUATION_TURN_TASK_PAUSED_BY_USER));
+  }
+
+  // A new model response clears awaiting_user_confirmation_ and starts the next
+  // turn flow cleanly.
+  {
+    auto logger = CreateLogger();
+    logger->LogCreateTask(/*turn_index=*/0);
+    logger->LogUserConfirmationRequired();
+    ASSERT_TRUE(logger->is_awaiting_user_confirmation());
+
+    // Matches ActorKeyedServiceAdapter::LogTurnStart(), which passes
+    // `has_previous_turn=true` once the task has moved past creation.
+    ASSERT_TRUE(logger->has_started_turn_beyond_creation());
+    logger->LogModelResponseWithBrowserActionsReceived(
+        /*has_previous_turn=*/true, /*turn_index=*/1, /*action_count=*/1);
+    EXPECT_FALSE(logger->is_awaiting_user_confirmation());
+    EXPECT_EQ(logger->LogTaskCompleted(), 3);
+
+    ASSERT_EQ(recorder_.batches().size(), 3u);
+    EXPECT_THAT(
+        StepTypes(recorder_.flow(0)),
+        ElementsAre(Step::ACTUATION_TURN_FLOW_START,
+                    Step::ACTUATION_TURN_USER_CONFIRMATION_RESPONSE_RECEIVED));
+    EXPECT_THAT(StepTypes(recorder_.flow(1)),
+                ElementsAre(Step::ACTUATION_TURN_FLOW_START,
+                            Step::ACTUATION_TURN_ACTION_RESPONSE_RECEIVED));
+    EXPECT_THAT(
+        StepTypes(recorder_.flow(2)),
+        ElementsAre(Step::ACTUATION_TURN_FLOW_START,
+                    Step::ACTUATION_TURN_TASK_COMPLETED_RESPONSE_RECEIVED));
+  }
+}
+
+// After a mid-Act() yield, the post-yield flow starts after the actions did.
+// Latency steps that predate the latest recorded step are clamped to it, so
+// `time_offset` values stay monotonic.
+TEST_F(ActuationFlowLoggerTest,
+       LogLatencyInfoClampsPreYieldStepsToPreserveMonotonicOffsets) {
+  auto logger = CreateLogger();
+  logger->LogCreateTask(/*turn_index=*/0);
+  const base::TimeTicks act_start = base::TimeTicks::Now();
+  FastForwardMs(100);
+  logger->LogUserConfirmationRequired();
+  FastForwardMs(30000);
+  logger->LogUserProvidedResponse();
+  FastForwardMs(200);
+
+  ActuationFlowLogger::Actions actions;
+  actions.Add()->mutable_click()->set_tab_id(10);
+  ActionsResult result = MakeActionsResult(mojom::ActionResultCode::kOk);
+  AddLatencyStep(result, 10, 30300)->mutable_action()->set_action_index(0);
+  AddLatencyStep(result, 30250, 30300)
+      ->mutable_annotated_page_content()
+      ->set_id(10);
+  logger->LogLatencyInfo(result, act_start, actions);
+  logger->Flush();
+
+  ASSERT_EQ(recorder_.batches().size(), 2u);
+  EXPECT_THAT(
+      recorder_.flow(1).steps(),
+      ElementsAre(
+          AllOf(HasType(Step::ACTUATION_TURN_FLOW_START), HasTimeOffsetMs(0)),
+          AllOf(HasType(Step::ACTUATION_TURN_USER_PROVIDED_RESPONSE),
+                HasTimeOffsetMs(30000)),
+          AllOf(HasType(Step::ACTUATION_TURN_ACTION_EXECUTION_START),
+                HasTimeOffsetMs(30000)),
+          AllOf(HasType(Step::ACTUATION_TURN_APC_CAPTURE_START),
+                HasTimeOffsetMs(30150)),
+          AllOf(HasType(Step::ACTUATION_TURN_ACTION_EXECUTION_END),
+                HasTimeOffsetMs(30200)),
+          AllOf(HasType(Step::ACTUATION_TURN_APC_CAPTURE_END),
+                HasTimeOffsetMs(30200))));
+}
+
+TEST_F(ActuationFlowLoggerTest,
+       DuplicateConfirmationAndSpuriousUserResponseAreIgnored) {
+  auto logger = CreateLogger();
+  logger->LogCreateTask(/*turn_index=*/0);
+
+  // Calling LogUserProvidedResponse() when not awaiting confirmation is a
+  // no-op.
+  logger->LogUserProvidedResponse();
+  EXPECT_TRUE(recorder_.batches().empty());
+
+  // Calling LogUserConfirmationRequired() while already awaiting confirmation
+  // does not emit a duplicate confirmation flow.
+  logger->LogUserConfirmationRequired();
+  ASSERT_EQ(recorder_.batches().size(), 1u);
+  logger->LogUserConfirmationRequired();
+  EXPECT_EQ(recorder_.batches().size(), 1u);
+
+  // Calling LogUserProvidedResponse() twice emits only one response step.
+  logger->LogUserProvidedResponse();
+  logger->LogUserProvidedResponse();
+  EXPECT_EQ(logger->LogTaskCompleted(), 2);
+
+  ASSERT_EQ(recorder_.batches().size(), 2u);
+  EXPECT_THAT(
+      StepTypes(recorder_.flow(1)),
+      ElementsAre(Step::ACTUATION_TURN_FLOW_START,
+                  Step::ACTUATION_TURN_USER_PROVIDED_RESPONSE,
+                  Step::ACTUATION_TURN_TASK_COMPLETED_RESPONSE_RECEIVED));
+}
+
+TEST_F(ActuationFlowLoggerTest,
+       CancelAndTaskEndResetAwaitingUserConfirmationState) {
+  auto logger = CreateLogger();
+  logger->LogCreateTask(/*turn_index=*/0);
+  logger->LogUserConfirmationRequired();
+  ASSERT_TRUE(logger->is_awaiting_user_confirmation());
+  ASSERT_EQ(recorder_.batches().size(), 1u);
+
+  // Cancelling logs no step, and a later user response logs nothing.
+  logger->CancelUserConfirmation();
+  EXPECT_FALSE(logger->is_awaiting_user_confirmation());
+  logger->LogUserProvidedResponse();
+  EXPECT_EQ(recorder_.batches().size(), 1u);
+
+  logger->LogUserConfirmationRequired();
+  ASSERT_TRUE(logger->is_awaiting_user_confirmation());
+  EXPECT_EQ(logger->LogTaskCompleted(), 3);
+  EXPECT_FALSE(logger->is_awaiting_user_confirmation());
+  ASSERT_EQ(recorder_.batches().size(), 3u);
+  EXPECT_THAT(
+      StepTypes(recorder_.flow(1)),
+      ElementsAre(Step::ACTUATION_TURN_FLOW_START,
+                  Step::ACTUATION_TURN_USER_CONFIRMATION_RESPONSE_RECEIVED));
+}
+
 }  // namespace
 }  // namespace actor

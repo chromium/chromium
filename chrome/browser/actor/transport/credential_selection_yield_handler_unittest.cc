@@ -10,6 +10,7 @@
 
 #include "base/containers/flat_map.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
@@ -61,13 +62,23 @@ proto::ResolveYieldRequest MakeDeniedRequest(
   return request;
 }
 
+bool ResolveAndRun(CredentialSelectionYieldHandler& handler,
+                   const proto::ResolveYieldRequest& request) {
+  base::OnceClosure resume = handler.Resolve(request);
+  if (!resume) {
+    return false;
+  }
+  std::move(resume).Run();
+  return true;
+}
+
 TEST(CredentialSelectionYieldHandlerTest, ResolvesAllowOnceChoice) {
   base::test::TestFuture<webui::mojom::SelectCredentialDialogResponsePtr>
       future;
   CredentialSelectionYieldHandler handler(kTaskId, MakeSampleChoiceMap(),
                                           future.GetCallback());
 
-  EXPECT_TRUE(handler.Resolve(MakeChoiceRequest(kAllowOnceChoiceId)));
+  EXPECT_TRUE(ResolveAndRun(handler, MakeChoiceRequest(kAllowOnceChoiceId)));
   ASSERT_TRUE(future.IsReady());
   const webui::mojom::SelectCredentialDialogResponsePtr& response =
       future.Get();
@@ -85,7 +96,7 @@ TEST(CredentialSelectionYieldHandlerTest, ResolvesAllowAlwaysChoice) {
   CredentialSelectionYieldHandler handler(kTaskId, MakeSampleChoiceMap(),
                                           future.GetCallback());
 
-  EXPECT_TRUE(handler.Resolve(MakeChoiceRequest(kAllowAlwaysChoiceId)));
+  EXPECT_TRUE(ResolveAndRun(handler, MakeChoiceRequest(kAllowAlwaysChoiceId)));
   ASSERT_TRUE(future.IsReady());
   const webui::mojom::SelectCredentialDialogResponsePtr& response =
       future.Get();
@@ -103,7 +114,7 @@ TEST(CredentialSelectionYieldHandlerTest, ResolvesDeniedWithEmptyChoiceId) {
   CredentialSelectionYieldHandler handler(kTaskId, MakeSampleChoiceMap(),
                                           future.GetCallback());
 
-  EXPECT_TRUE(handler.Resolve(MakeDeniedRequest()));
+  EXPECT_TRUE(ResolveAndRun(handler, MakeDeniedRequest()));
   ASSERT_TRUE(future.IsReady());
   const webui::mojom::SelectCredentialDialogResponsePtr& response =
       future.Get();
@@ -121,7 +132,7 @@ TEST(CredentialSelectionYieldHandlerTest,
   CredentialSelectionYieldHandler handler(kTaskId, MakeSampleChoiceMap(),
                                           future.GetCallback());
 
-  EXPECT_TRUE(handler.Resolve(MakeDeniedRequest(kAllowOnceChoiceId)));
+  EXPECT_TRUE(ResolveAndRun(handler, MakeDeniedRequest(kAllowOnceChoiceId)));
   ASSERT_TRUE(future.IsReady());
   const webui::mojom::SelectCredentialDialogResponsePtr& response =
       future.Get();
@@ -140,10 +151,10 @@ TEST(CredentialSelectionYieldHandlerTest,
                                           future.GetCallback());
 
   proto::ResolveYieldRequest empty_request;
-  EXPECT_FALSE(handler.Resolve(empty_request));
+  EXPECT_FALSE(ResolveAndRun(handler, empty_request));
   EXPECT_FALSE(future.IsReady());
 
-  EXPECT_TRUE(handler.Resolve(MakeChoiceRequest(kAllowOnceChoiceId)));
+  EXPECT_TRUE(ResolveAndRun(handler, MakeChoiceRequest(kAllowOnceChoiceId)));
   ASSERT_TRUE(future.IsReady());
   EXPECT_EQ(future.Get()->selected_credential_id, 101);
 }
@@ -162,7 +173,7 @@ TEST(CredentialSelectionYieldHandlerTest,
   CredentialSelectionYieldHandler handler(kTaskId, std::move(choice_map),
                                           future.GetCallback());
 
-  EXPECT_FALSE(handler.Resolve(MakeChoiceRequest("")));
+  EXPECT_FALSE(ResolveAndRun(handler, MakeChoiceRequest("")));
   EXPECT_FALSE(future.IsReady());
 }
 
@@ -173,10 +184,10 @@ TEST(CredentialSelectionYieldHandlerTest,
   CredentialSelectionYieldHandler handler(kTaskId, MakeSampleChoiceMap(),
                                           future.GetCallback());
 
-  EXPECT_FALSE(handler.Resolve(MakeChoiceRequest("unknown-choice")));
+  EXPECT_FALSE(ResolveAndRun(handler, MakeChoiceRequest("unknown-choice")));
   EXPECT_FALSE(future.IsReady());
 
-  EXPECT_TRUE(handler.Resolve(MakeChoiceRequest(kAllowAlwaysChoiceId)));
+  EXPECT_TRUE(ResolveAndRun(handler, MakeChoiceRequest(kAllowAlwaysChoiceId)));
   ASSERT_TRUE(future.IsReady());
   EXPECT_EQ(future.Get()->selected_credential_id, 202);
   EXPECT_EQ(future.Get()->permission_duration,
@@ -206,7 +217,7 @@ TEST(CredentialSelectionYieldHandlerTest, CancelDeclinesOnce) {
 
   // Subsequent Cancel/Resolve calls are ignored once the callback has run.
   handler.Cancel();
-  EXPECT_FALSE(handler.Resolve(MakeChoiceRequest(kAllowOnceChoiceId)));
+  EXPECT_FALSE(ResolveAndRun(handler, MakeChoiceRequest(kAllowOnceChoiceId)));
   EXPECT_EQ(call_count, 1);
 }
 
@@ -222,10 +233,10 @@ TEST(CredentialSelectionYieldHandlerTest,
           },
           &call_count));
 
-  EXPECT_TRUE(handler.Resolve(MakeChoiceRequest(kAllowOnceChoiceId)));
+  EXPECT_TRUE(ResolveAndRun(handler, MakeChoiceRequest(kAllowOnceChoiceId)));
   EXPECT_EQ(call_count, 1);
-  EXPECT_FALSE(handler.Resolve(MakeChoiceRequest(kAllowAlwaysChoiceId)));
-  EXPECT_FALSE(handler.Resolve(MakeDeniedRequest()));
+  EXPECT_FALSE(ResolveAndRun(handler, MakeChoiceRequest(kAllowAlwaysChoiceId)));
+  EXPECT_FALSE(ResolveAndRun(handler, MakeDeniedRequest()));
   handler.Cancel();
   EXPECT_EQ(call_count, 1);
 }
@@ -244,6 +255,26 @@ TEST(CredentialSelectionYieldHandlerTest,
             &invoked));
   }
   EXPECT_FALSE(invoked);
+}
+
+TEST(CredentialSelectionYieldHandlerTest,
+     ResolveDefersCallbackUntilContinuationRunsAfterHandlerDestroyed) {
+  base::test::TestFuture<webui::mojom::SelectCredentialDialogResponsePtr>
+      future;
+  auto handler = std::make_unique<CredentialSelectionYieldHandler>(
+      kTaskId, MakeSampleChoiceMap(), future.GetCallback());
+
+  base::OnceClosure resume =
+      handler->Resolve(MakeChoiceRequest(kAllowOnceChoiceId));
+  ASSERT_TRUE(resume);
+  EXPECT_FALSE(future.IsReady());
+
+  handler.reset();
+  EXPECT_FALSE(future.IsReady());
+
+  std::move(resume).Run();
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_EQ(future.Get()->selected_credential_id, 101);
 }
 
 TEST(CredentialSelectionYieldHandlerTest,
