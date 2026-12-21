@@ -6,7 +6,6 @@
 
 #include "third_party/blink/renderer/core/layout/geometry/physical_rect.h"
 #include "third_party/blink/renderer/core/paint/border_shape_utils.h"
-#include "third_party/blink/renderer/core/paint/box_border_painter.h"
 #include "third_party/blink/renderer/core/paint/paint_auto_dark_mode.h"
 #include "third_party/blink/renderer/core/style/border_edge.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
@@ -405,6 +404,10 @@ void BorderShapePainter::PaintOutline(GraphicsContext& context,
       return;
 
     case EBorderStyle::kSolid:
+    case EBorderStyle::kInset:
+    case EBorderStyle::kOutset:
+    case EBorderStyle::kGroove:
+    case EBorderStyle::kRidge:
       context.SetFillColor(edge.GetColor());
       FillShapeBand(context, style, outer_reference_rect,
                     outline_offset + outline_width, outline_offset,
@@ -426,37 +429,6 @@ void BorderShapePainter::PaintOutline(GraphicsContext& context,
           context, style, outer_reference_rect, center_path, outline_width,
           edge.GetColor(), edge.BorderStyle(), outline_offset + outline_width,
           outline_offset, auto_dark_mode);
-      return;
-    }
-
-    case EBorderStyle::kInset:
-    case EBorderStyle::kOutset: {
-      // For an arbitrary border-shape the only well-defined split of the
-      // outline is between its outer and inner halves, so fill the whole band
-      // with the softened inset/outset shade rather than falling back to the
-      // rectangular painter that ignores border-shape.
-      const bool is_inset = edge.BorderStyle() == EBorderStyle::kInset;
-      context.SetFillColor(BoxBorderPainter::CalculateInsetOutsetColor(
-          is_inset, edge.GetColor()));
-      FillShapeBand(context, style, outer_reference_rect,
-                    outline_offset + outline_width, outline_offset,
-                    auto_dark_mode);
-      return;
-    }
-
-    case EBorderStyle::kGroove:
-    case EBorderStyle::kRidge: {
-      const bool groove = edge.BorderStyle() == EBorderStyle::kGroove;
-      const float half = outline_width / 2.0f;
-      context.SetFillColor(
-          BoxBorderPainter::CalculateInsetOutsetColor(groove, edge.GetColor()));
-      FillShapeBand(context, style, outer_reference_rect,
-                    outline_offset + outline_width,
-                    outline_offset + outline_width - half, auto_dark_mode);
-      context.SetFillColor(BoxBorderPainter::CalculateInsetOutsetColor(
-          !groove, edge.GetColor()));
-      FillShapeBand(context, style, outer_reference_rect, outline_offset + half,
-                    outline_offset, auto_dark_mode);
       return;
     }
   }
