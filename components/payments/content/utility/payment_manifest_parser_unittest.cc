@@ -182,6 +182,33 @@ TEST(PaymentManifestParserTest, OriginWildcardNotSupported) {
   ExpectUnableToParsePaymentMethodManifest("{\"supported_origins\": \"*\"}");
 }
 
+TEST(PaymentManifestParserTest, SlashCommentNotAllowedInPaymentMethodManifest) {
+  ExpectUnableToParsePaymentMethodManifest(R"(
+    {
+      // This is a JavaScript style comment that should result in parsing
+      // failure.
+      "default_applications": ["https://test.example/app.json"]
+    }
+  )");
+}
+
+TEST(PaymentManifestParserTest, TooManyWebAppUrls) {
+  ExpectUnableToParsePaymentMethodManifest(
+      "{\"default_applications\": [" +
+      base::JoinString(std::vector<std::string>(
+                           101, "\"https://bobpay.test/manifest.json\""),
+                       ",") +
+      "]}");
+}
+
+TEST(PaymentManifestParserTest, TooManySupportedOrigins) {
+  ExpectUnableToParsePaymentMethodManifest(
+      "{\"supported_origins\": [" +
+      base::JoinString(
+          std::vector<std::string>(100001, "\"https://bobpay.test\""), ",") +
+      "]}");
+}
+
 TEST(PaymentManifestParserTest,
      InvalidDefaultAppsWillPreventParsingSupportedOrigins) {
   ExpectUnableToParsePaymentMethodManifest(
@@ -599,6 +626,42 @@ TEST(PaymentManifestParserTest, TwoRelatedApplicationsWellFormed) {
             0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8, 0xA9, 0xB0, 0xB1,
             0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0xC0, 0xC1}}),
       sections.back().fingerprints);
+}
+
+TEST(PaymentManifestParserTest, TooManyWebAppManifestSections) {
+  constexpr char kWebAppSection[] =
+      "{"
+      "  \"platform\": \"play\", "
+      "  \"id\": \"com.bobpay.app\", "
+      "  \"min_version\": \"1\", "
+      "  \"fingerprints\": [{"
+      "    \"type\": \"sha256_cert\", "
+      "    \"value\": \"00:01:02:03:04:05:06:07:08:09:A0:A1:A2:A3:A4:A5:A6:A7"
+      ":A8:A9:B0:B1:B2:B3:B4:B5:B6:B7:B8:B9:C0:C1\""
+      "  }]"
+      "}";
+  ExpectUnableToParseWebAppManifest(
+      "{\"related_applications\": [" +
+      base::JoinString(std::vector<std::string>(101, kWebAppSection), ",") +
+      "]}");
+}
+
+TEST(PaymentManifestParserTest, TooManyFingerprints) {
+  constexpr char kFingerprint[] =
+      "{"
+      "  \"type\": \"sha256_cert\", "
+      "  \"value\": \"00:01:02:03:04:05:06:07:08:09:A0:A1:A2:A3:A4:A5:A6:A7"
+      ":A8:A9:B0:B1:B2:B3:B4:B5:B6:B7:B8:B9:C0:C1\""
+      "}";
+  ExpectUnableToParseWebAppManifest(
+      "{\"related_applications\": [{"
+      "  \"platform\": \"play\", "
+      "  \"id\": \"com.bobpay.app\", "
+      "  \"min_version\": \"1\", "
+      "  \"fingerprints\": [" +
+      base::JoinString(std::vector<std::string>(101, kFingerprint), ",") +
+      "]"
+      "}]}");
 }
 
 // Web app installation information parsing:
