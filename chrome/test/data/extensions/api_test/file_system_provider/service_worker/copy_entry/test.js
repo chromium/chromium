@@ -21,9 +21,10 @@ async function main() {
           await fileSystem.getFileEntry(srcPath, {create: false});
       chrome.test.assertFalse(sourceEntry.isDirectory);
 
-      const targetEntry = await new Promise(
-          (resolve, reject) => sourceEntry.copyTo(
-              fileSystem.fileSystem.root, dstPath, resolve, reject));
+      const targetEntry = await new Promise((resolve, reject) => {
+        sourceEntry.copyTo(
+            fileSystem.fileSystem.root, dstPath, resolve, reject);
+      });
 
       chrome.test.assertEq(dstPath, targetEntry.name);
       chrome.test.assertFalse(targetEntry.isDirectory);
@@ -36,9 +37,10 @@ async function main() {
           await fileSystem.getFileEntry(srcPath, {create: false});
       chrome.test.assertFalse(sourceEntry.isDirectory);
 
-      const error = await catchError(new Promise(
-          (resolve, reject) => sourceEntry.copyTo(
-              fileSystem.fileSystem.root, dstPath, resolve, reject)));
+      const error = await catchError(new Promise((resolve, reject) => {
+        sourceEntry.copyTo(
+            fileSystem.fileSystem.root, dstPath, resolve, reject);
+      }));
 
       chrome.test.assertTrue(!!error, 'Succeeded, but should fail.');
       chrome.test.assertEq('InvalidModificationError', error.name);

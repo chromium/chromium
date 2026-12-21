@@ -36,12 +36,12 @@ chrome.test.runTests([
                  {name: 'attachment.txt', data: undefined},
                  {name: 'attachment.txt', data: null},
     ]) {
-      chrome.test.assertThrows(
-          () => chrome.feedbackPrivate.sendFeedback({
-            description: 'attachment',
-            attachedFile,
-          }),
-          /Attached file data must be a Blob\./);
+      chrome.test.assertThrows(() => {
+        chrome.feedbackPrivate.sendFeedback({
+          description: 'attachment',
+          attachedFile,
+        });
+      }, /Attached file data must be a Blob\./);
     }
     chrome.test.succeed();
   },
@@ -50,18 +50,18 @@ chrome.test.runTests([
     // and instead reach hook validation (rejection).
     function Blob() {}
 
-    chrome.test.assertThrows(
-        () => chrome.feedbackPrivate.sendFeedback({
-          description: 'attachment',
-          attachedFile: {name: 'attachment.txt', data: new Blob()},
-        }),
-        /Attached file data must be a Blob\./);
-    chrome.test.assertThrows(
-        () => chrome.feedbackPrivate.sendFeedback({
-          description: 'screenshot',
-          screenshot: new Blob(),
-        }),
-        /Screenshot must be a Blob\./);
+    chrome.test.assertThrows(() => {
+      chrome.feedbackPrivate.sendFeedback({
+        description: 'attachment',
+        attachedFile: {name: 'attachment.txt', data: new Blob()},
+      });
+    }, /Attached file data must be a Blob\./);
+    chrome.test.assertThrows(() => {
+      chrome.feedbackPrivate.sendFeedback({
+        description: 'screenshot',
+        screenshot: new Blob(),
+      });
+    }, /Screenshot must be a Blob\./);
     chrome.test.succeed();
   },
   function sendFeedbackWithAttachmentTest() {

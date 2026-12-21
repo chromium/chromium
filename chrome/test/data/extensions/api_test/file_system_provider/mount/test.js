@@ -132,10 +132,10 @@ chrome.test.runTests([
           chrome.fileManagerPrivate.getVolumeMetadataList(function(volumeList) {
             //  For extension based providers, provider id is the same as
             //  extension id.
-            const volumeInfo = volumeList.find(
-                inVolumeInfo =>
-                    (inVolumeInfo.providerId === chrome.runtime.id &&
-                     inVolumeInfo.fileSystemId === fileSystemId));
+            const volumeInfo = volumeList.find(inVolumeInfo => {
+              return inVolumeInfo.providerId === chrome.runtime.id &&
+                  inVolumeInfo.fileSystemId === fileSystemId;
+            });
             chrome.test.assertTrue(!!volumeInfo);
             chrome.test.assertTrue(volumeInfo.isReadOnly);
           });

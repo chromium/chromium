@@ -7,12 +7,10 @@ function test(subresourceUrl) {
     return Promise.resolve(self.location.href);
   }
 
-  return fetch(subresourceUrl)
-      .then(
-          response => response.ok ?
-              self.location.href :
-              `Error: ${subresourceUrl} returned ${response.status}`,
-          () => `Error: failed to fetch ${subresourceUrl}`);
+  return fetch(subresourceUrl).then(response => {
+    return response.ok ? self.location.href :
+                         `Error: ${subresourceUrl} returned ${response.status}`;
+  }, () => `Error: failed to fetch ${subresourceUrl}`);
 }
 
 if ('DedicatedWorkerGlobalScope' in self &&

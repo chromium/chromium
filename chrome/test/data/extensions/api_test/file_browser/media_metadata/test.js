@@ -26,10 +26,10 @@ function testRejectsFakeBlobs() {
       () =>
           chrome.fileManagerPrivate.getContentMimeType(entry, chrome.test.fail),
       /Argument must be a Blob\./);
-  chrome.test.assertThrows(
-      () => chrome.fileManagerPrivate.getContentMetadata(
-          entry, 'audio/mpeg', true, chrome.test.fail),
-      /Argument must be a Blob\./);
+  chrome.test.assertThrows(() => {
+    chrome.fileManagerPrivate.getContentMetadata(
+        entry, 'audio/mpeg', true, chrome.test.fail);
+  }, /Argument must be a Blob\./);
   chrome.test.succeed();
 }
 

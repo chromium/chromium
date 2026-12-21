@@ -22,9 +22,10 @@
   const importRedirectExtensionWorkerUrl =
       `${baseUrl}import_redirect_extension_worker.js`;
 
-  const registerErrorMessage = (url, message) =>
-      `Error: Failed to register a ServiceWorker for scope ` +
-      `('${baseUrl}') with script ('${url}'): ${message}`;
+  const registerErrorMessage = (url, message) => {
+    return 'Error: Failed to register a ServiceWorker for scope ' +
+        `('${baseUrl}') with script ('${url}'): ${message}`;
+  };
 
   // Maps each URL that is redirected by the `onBeforeRequest` listeners in
   // `runSubTest()` to the URL it is redirected to.

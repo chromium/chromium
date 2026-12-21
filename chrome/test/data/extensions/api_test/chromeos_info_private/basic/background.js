@@ -133,21 +133,23 @@ chrome.test.getConfig(function(config) {
 
       // Add chrome.chromeosInfoPrivate.set() test.
       tests.push(timezoneSetTest);
-      tests.push(() => prefsTest([
-                   'a11yLargeCursorEnabled',
-                   'a11yStickyKeysEnabled',
-                   'a11ySpokenFeedbackEnabled',
-                   'a11yHighContrastEnabled',
-                   'a11yAutoClickEnabled',
-                   'a11yVirtualKeyboardEnabled',
-                   'a11yCaretHighlightEnabled',
-                   'a11yCursorHighlightEnabled',
-                   'a11yFocusHighlightEnabled',
-                   'a11ySelectToSpeakEnabled',
-                   'a11ySwitchAccessEnabled',
-                   'a11yCursorColorEnabled',
-                   'sendFunctionKeys',
-                 ]));
+      tests.push(() => {
+        return prefsTest([
+          'a11yLargeCursorEnabled',
+          'a11yStickyKeysEnabled',
+          'a11ySpokenFeedbackEnabled',
+          'a11yHighContrastEnabled',
+          'a11yAutoClickEnabled',
+          'a11yVirtualKeyboardEnabled',
+          'a11yCaretHighlightEnabled',
+          'a11yCursorHighlightEnabled',
+          'a11yFocusHighlightEnabled',
+          'a11ySelectToSpeakEnabled',
+          'a11ySwitchAccessEnabled',
+          'a11yCursorColorEnabled',
+          'sendFunctionKeys',
+        ]);
+      });
       break;
   }
   chrome.test.runTests(tests);

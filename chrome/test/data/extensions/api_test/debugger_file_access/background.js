@@ -72,9 +72,10 @@ async function openFileUrlAndLoad(url) {
     async function testAttachBlobWorker() {
       const findWorkerTarget = async (retries = 0) => {
         const targets = await chrome.debugger.getTargets();
-        const t = targets.find(
-            t => (t.type === 'worker' && t.url && t.url.startsWith('blob:')) ||
-                (t.type === 'other' && t.url === '' && t.title === ''));
+        const t = targets.find(t => {
+          return (t.type === 'worker' && t.url && t.url.startsWith('blob:')) ||
+              (t.type === 'other' && t.url === '' && t.title === '');
+        });
         if (t) {
           return t;
         }

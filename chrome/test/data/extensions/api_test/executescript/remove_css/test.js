@@ -19,10 +19,9 @@ const file = '/file.css';
 
 function getFrameIds(tabId, callback) {
   chrome.webNavigation.getAllFrames({tabId}, frames => {
-    const sortedFrames = frames.sort(
-        (a, b) => a.frameId < b.frameId ? -1 :
-            a.frameId > b.frameId       ? 1 :
-                                          0);
+    const sortedFrames = frames.sort((a, b) => {
+      return a.frameId < b.frameId ? -1 : a.frameId > b.frameId ? 1 : 0;
+    });
 
     // We make some assumptions about the frames returned.
     chrome.test.assertEq(5, sortedFrames.length);
@@ -206,23 +205,24 @@ chrome.test.getConfig(config => {
                 ,
                 ,
               ])
-              .then(
-                  () => testInsertCSS(
-                      {code: code.replace('green', 'yellow')},
-                      [
-                        injectedColor2,
-                        ,
-                        ,
-                        ,
-                        ,
-                      ]))
-              .then(() => testInsertCSS({code}, [
-                      injectedColor,
-                      ,
-                      ,
-                      ,
-                      ,
-                    ]));
+              .then(() => {
+                return testInsertCSS({code: code.replace('green', 'yellow')}, [
+                  injectedColor2,
+                  ,
+                  ,
+                  ,
+                  ,
+                ]);
+              })
+              .then(() => {
+                return testInsertCSS({code}, [
+                  injectedColor,
+                  ,
+                  ,
+                  ,
+                  ,
+                ]);
+              });
           chrome.test.succeed();
         },
         async function removeCSSWithDuplicateCodeShouldSucceed() {
@@ -236,23 +236,24 @@ chrome.test.getConfig(config => {
                 ,
               ])
               // Only the last CSS that matches is removed.
-              .then(
-                  () => testRemoveCSS(
-                      {code: code.replace('green', 'yellow')},
-                      [
-                        injectedColor,
-                        ,
-                        ,
-                        ,
-                        ,
-                      ]))
-              .then(() => testRemoveCSS({code}, [
-                      originalColor,
-                      ,
-                      ,
-                      ,
-                      ,
-                    ]));
+              .then(() => {
+                return testRemoveCSS({code: code.replace('green', 'yellow')}, [
+                  injectedColor,
+                  ,
+                  ,
+                  ,
+                  ,
+                ]);
+              })
+              .then(() => {
+                return testRemoveCSS({code}, [
+                  originalColor,
+                  ,
+                  ,
+                  ,
+                  ,
+                ]);
+              });
           chrome.test.succeed();
         },
       ]);

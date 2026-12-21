@@ -25,9 +25,9 @@ const kSwDanceTimeoutMs = 5000;
 function withTimeout(p, label) {
   return Promise.race([
     p,
-    new Promise(
-        (_, rej) => setTimeout(
-            () => rej(new Error(label + ' timeout')), kSwDanceTimeoutMs)),
+    new Promise((_, rej) => {
+      setTimeout(() => rej(new Error(label + ' timeout')), kSwDanceTimeoutMs);
+    }),
   ]);
 }
 

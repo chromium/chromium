@@ -7,9 +7,11 @@ chrome.app.runtime.onLaunched.addListener((/** @type{!Object} */ e) => {
   // this Chrome app is launched by it.
   chrome.runtime.sendMessage('pkplfbidichfdicaijlchgnapepdginl', {
     id: e.id,
-    items: (e.items || []).map(item => ({
-                                 type: item.type,
-                                 entryName: item.entry.name,
-                               })),
+    items: (e.items || []).map(item => {
+      return {
+        type: item.type,
+        entryName: item.entry.name,
+      };
+    }),
   });
 });

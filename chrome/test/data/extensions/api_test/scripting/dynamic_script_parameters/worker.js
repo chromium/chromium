@@ -80,9 +80,10 @@ chrome.test.runTests([
     const url = `http://a.com:${config.testServer.port}/simple.html`;
     const tab = await openTab(url);
 
-    const checkParams = () => chrome.scripting ?
-        JSON.stringify(chrome.scripting.globalParams) :
-        'undefined';
+    const checkParams = () => {
+      return chrome.scripting ? JSON.stringify(chrome.scripting.globalParams) :
+                                'undefined';
+    };
 
     let results = await chrome.scripting.executeScript({
       target: {

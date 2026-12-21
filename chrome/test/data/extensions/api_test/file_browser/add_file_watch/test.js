@@ -42,10 +42,10 @@ function getVolumeRoot(volumeId, volumeKey) {
  */
 function getTestVolumeRoots() {
   return getVolumeMetadataList().then(function(volumes) {
-    const testVolumes = volumes.filter(
-        volume =>
-            (volume.volumeId.startsWith('downloads:') ||
-             volume.volumeId.startsWith('testing:')));
+    const testVolumes = volumes.filter(volume => {
+      return volume.volumeId.startsWith('downloads:') ||
+          volume.volumeId.startsWith('testing:');
+    });
     return Promise.all(testVolumes.map(function(volume) {
       return getVolumeRoot(volume.volumeId, volume.volumeId.split(':')[0]);
     }));

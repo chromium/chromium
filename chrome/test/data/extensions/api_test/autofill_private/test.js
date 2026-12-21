@@ -238,10 +238,11 @@ function assertExpectedLabelsAreCorrect(actualList, expectedList) {
       return 0;
     });
   };
-  const expectedInstances = expectedList.map(
-      (entityWithExpectedLabels) => entityInstaceToEntityInstanceWithLabels(
-          entityWithExpectedLabels.entity,
-          entityWithExpectedLabels.expectedLabel));
+  const expectedInstances = expectedList.map((entityWithExpectedLabels) => {
+    return entityInstaceToEntityInstanceWithLabels(
+        entityWithExpectedLabels.entity,
+        entityWithExpectedLabels.expectedLabel);
+  });
   chrome.test.assertEq(sortByGuid(expectedInstances), sortByGuid(actualList));
 }
 
@@ -1221,9 +1222,10 @@ const availableTests = [
           }
         });
     entityInstancesWithExpectedLabels.forEach(
-        async (entityWithExpectedLabel) =>
-            chrome.autofillPrivate.addOrUpdateEntityInstance(
-                entityWithExpectedLabel.entity));
+        async (entityWithExpectedLabel) => {
+          chrome.autofillPrivate.addOrUpdateEntityInstance(
+              entityWithExpectedLabel.entity);
+        });
   },
 
   async function testExpectedObfuscatedLabelsAreGenerated() {
@@ -1312,9 +1314,10 @@ const availableTests = [
           }
         });
     entityInstancesWithExpectedLabels.forEach(
-        async (entityWithExpectedLabel) =>
-            chrome.autofillPrivate.addOrUpdateEntityInstance(
-                entityWithExpectedLabel.entity));
+        async (entityWithExpectedLabel) => {
+          chrome.autofillPrivate.addOrUpdateEntityInstance(
+              entityWithExpectedLabel.entity);
+        });
   },
 
   async function addEntityInstanceWithIncompleteDate() {

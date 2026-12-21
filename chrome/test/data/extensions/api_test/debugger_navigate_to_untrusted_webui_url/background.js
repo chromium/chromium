@@ -11,10 +11,11 @@ chrome.test.runTests([async function testNavigationToUntrustedWebUIUrl() {
   await new Promise(
       resolve => chrome.debugger.attach(debuggee, protocolVersion, resolve));
 
-  await new Promise(
-      resolve => chrome.debugger.sendCommand(
-          debuggee, 'Page.navigate', {url: 'chrome-untrusted://terminal'},
-          resolve));
+  await new Promise(resolve => {
+    chrome.debugger.sendCommand(
+        debuggee, 'Page.navigate', {url: 'chrome-untrusted://terminal'},
+        resolve);
+  });
   chrome.test.assertLastError(JSON.stringify({
     code: -32000,
     message: 'Navigating to a URL with a privileged scheme is not allowed',

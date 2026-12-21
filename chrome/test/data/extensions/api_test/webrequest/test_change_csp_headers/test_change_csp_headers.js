@@ -30,11 +30,12 @@ function navigate(url) {
 }
 
 function resultFromTab(code) {
-  return new Promise(
-      resolve => chrome.tabs.executeScript(tabId, {code: code}, results => {
-        chrome.test.assertEq(1, results.length);
-        resolve(results[0]);
-      }));
+  return new Promise(resolve => {
+    chrome.tabs.executeScript(tabId, {code: code}, results => {
+      chrome.test.assertEq(1, results.length);
+      resolve(results[0]);
+    });
+  });
 }
 
 
@@ -104,7 +105,7 @@ loadScript.then(async function() {
 
       await navigate(url);
       const blocked = await resultFromTab(
-          `document.getElementById('result').innerText === 'blocked';`);
+          'document.getElementById(\'result\').innerText === \'blocked\';');
       chrome.test.assertTrue(blocked, 'CSP was not modified.');
       chrome.webRequest.onHeadersReceived.removeListener(headersListener);
       chrome.test.succeed();

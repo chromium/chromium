@@ -11,11 +11,12 @@ chrome.test.runTests([
   },
 
   function sendStandBy() {
-    chrome.cecPrivate.sendStandBy(chrome.test.callbackPass(
-        () => chrome.test.sendMessage(
-            'standby_call_count',
-            chrome.test.callbackPass(
-                count => chrome.test.assertEq(1, parseInt(count, 10))))));
+    chrome.cecPrivate.sendStandBy(chrome.test.callbackPass(() => {
+      chrome.test.sendMessage(
+          'standby_call_count',
+          chrome.test.callbackPass(
+              count => chrome.test.assertEq(1, parseInt(count, 10))));
+    }));
   },
 
   function getStandByStateState() {
@@ -24,11 +25,12 @@ chrome.test.runTests([
   },
 
   function sendWakeup() {
-    chrome.cecPrivate.sendWakeUp(chrome.test.callbackPass(
-        () => chrome.test.sendMessage(
-            'wakeup_call_count',
-            chrome.test.callbackPass(
-                count => chrome.test.assertEq(1, parseInt(count, 10))))));
+    chrome.cecPrivate.sendWakeUp(chrome.test.callbackPass(() => {
+      chrome.test.sendMessage(
+          'wakeup_call_count',
+          chrome.test.callbackPass(
+              count => chrome.test.assertEq(1, parseInt(count, 10))));
+    }));
   },
 
   function getWokeUpState() {

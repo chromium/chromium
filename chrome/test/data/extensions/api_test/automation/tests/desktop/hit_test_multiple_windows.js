@@ -5,10 +5,10 @@
 const allTests = [
   async function testTwoWindows() {
     const url1 = `data:text/html,${
-        encodeURI(`<div>Don't Click Me</div><button>Click Me</button>`)}`;
+        encodeURI('<div>Don\'t Click Me</div><button>Click Me</button>')}`;
     const url2 = `data:text/html,${
         encodeURI(
-            `<div>Don't Click Me too</div><button>Click Me too</button>`)}`;
+            '<div>Don\'t Click Me too</div><button>Click Me too</button>')}`;
     const desktop =
         await new Promise(resolve => chrome.automation.getDesktop(resolve));
     chrome.windows.create({url: url1, focused: true});
@@ -23,9 +23,10 @@ const allTests = [
           });
     });
 
-    const hitButton1 = await new Promise(
-        resolve => desktop.hitTestWithReply(
-            button1.location.left + 5, button1.location.top + 5, resolve));
+    const hitButton1 = await new Promise(resolve => {
+      desktop.hitTestWithReply(
+          button1.location.left + 5, button1.location.top + 5, resolve);
+    });
     chrome.test.assertTrue(
         button1 === hitButton1 || button1 === hitButton1.parent);
 
@@ -47,9 +48,10 @@ const allTests = [
       // tests, where the machine is under a lot of load, it's rare but possible
       // that we get the 'Click Me' button back as a hit test from the browser
       // where not all windows have been updated yet.
-      hitButton2 = await new Promise(
-          resolve => desktop.hitTestWithReply(
-              button2.location.left + 5, button2.location.top + 5, resolve));
+      hitButton2 = await new Promise(resolve => {
+        desktop.hitTestWithReply(
+            button2.location.left + 5, button2.location.top + 5, resolve);
+      });
     }
 
     // Note that the hit test might return either a static text or the button.
