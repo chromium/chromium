@@ -19,12 +19,14 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_readable_stream_byob_reader_read_options.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_readable_stream_read_result.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
+#include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/streams/readable_stream.h"
 #include "third_party/blink/renderer/core/streams/readable_stream_byob_reader.h"
 #include "third_party/blink/renderer/core/streams/readable_stream_default_reader.h"
 #include "third_party/blink/renderer/core/typed_arrays/dom_typed_array.h"
 #include "third_party/blink/renderer/modules/webtransport/web_transport_error.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/scheduler/public/page_scheduler.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "v8/include/v8.h"
@@ -597,6 +599,76 @@ TEST_F(IncomingStreamTest, CancelWithWebTransportErrorWithCode) {
 
   tester.WaitUntilSettled();
   EXPECT_TRUE(tester.IsFulfilled());
+}
+
+TEST_F(IncomingStreamTest, ReadWatcherDeferredWhileFrozen) {
+  V8TestingScope scope;
+
+  auto* incoming_stream = CreateIncomingStream(scope);
+  auto* script_state = scope.GetScriptState();
+  auto* reader = incoming_stream->Readable()->GetDefaultReaderForTesting(
+      script_state, ASSERT_NO_EXCEPTION);
+  auto read_promise = reader->read(script_state, ASSERT_NO_EXCEPTION);
+  scope.PerformMicrotaskCheckpoint();
+  ASSERT_EQ(v8::Promise::kPending, read_promise.V8Promise()->State());
+
+  scope.GetPage().GetPageScheduler()->SetPageVisible(false);
+  scope.GetPage().GetPageScheduler()->SetPageFrozen(true);
+
+  WriteToPipe({'A'});
+  // We are running the event loop to demonstrate that nothing happens, so
+  // waiting for a specific event is not possible here.
+  test::RunPendingTasks();
+  scope.PerformMicrotaskCheckpoint();
+  EXPECT_EQ(v8::Promise::kPending, read_promise.V8Promise()->State());
+
+  scope.GetPage().GetPageScheduler()->SetPageFrozen(false);
+  scope.GetPage().GetPageScheduler()->SetPageVisible(true);
+
+  ScriptPromiseTester tester(script_state, read_promise);
+  tester.WaitUntilSettled();
+  EXPECT_TRUE(tester.IsFulfilled());
+
+  Iterator result = IteratorFromReadResult(scope, tester.Value().V8Value());
+  EXPECT_FALSE(result.done);
+  EXPECT_THAT(result.value, ElementsAre('A'));
+}
+
+TEST_F(IncomingStreamTest, CloseNotificationDeferredWhileFrozen) {
+  V8TestingScope scope;
+
+  auto* incoming_stream = CreateIncomingStream(scope);
+  auto* script_state = scope.GetScriptState();
+  auto* reader = incoming_stream->Readable()->GetDefaultReaderForTesting(
+      script_state, ASSERT_NO_EXCEPTION);
+  auto closed = reader->closed(script_state);
+
+  testing::MockFunction<void()> unfrozen;
+  {
+    testing::InSequence s;
+    EXPECT_CALL(unfrozen, Call());
+    EXPECT_CALL(mock_on_abort_, Run(testing::Eq(std::nullopt), true));
+  }
+
+  incoming_stream->OnIncomingStreamClosed(false);
+
+  scope.GetPage().GetPageScheduler()->SetPageVisible(false);
+  scope.GetPage().GetPageScheduler()->SetPageFrozen(true);
+
+  ClosePipe();
+  // We are running the event loop to demonstrate that nothing happens, so
+  // waiting for a specific event is not possible here.
+  test::RunPendingTasks();
+  scope.PerformMicrotaskCheckpoint();
+  EXPECT_EQ(v8::Promise::kPending, closed.V8Promise()->State());
+
+  unfrozen.Call();
+  scope.GetPage().GetPageScheduler()->SetPageFrozen(false);
+  scope.GetPage().GetPageScheduler()->SetPageVisible(true);
+
+  ScriptPromiseTester tester(script_state, closed);
+  tester.WaitUntilSettled();
+  EXPECT_TRUE(tester.IsRejected());
 }
 
 }  // namespace

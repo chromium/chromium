@@ -19,6 +19,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_dom_exception.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
+#include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/streams/writable_stream.h"
 #include "third_party/blink/renderer/core/streams/writable_stream_default_writer.h"
 #include "third_party/blink/renderer/core/typed_arrays/dom_typed_array.h"
@@ -26,6 +27,7 @@
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/scheduler/public/page_scheduler.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "v8/include/v8.h"
@@ -466,6 +468,88 @@ TEST(OutgoingStreamTest, CloseAndConnectionError) {
 
   writer->close(script_state, ASSERT_NO_EXCEPTION);
   outgoing_stream->Error(ScriptValue(isolate, v8::Undefined(isolate)));
+}
+
+TEST(OutgoingStreamTest, CloseWatcherDeferredWhileFrozen) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  StreamCreator stream_creator;
+
+  auto* outgoing_stream = stream_creator.Create(scope);
+  auto* script_state = scope.GetScriptState();
+  auto* writer =
+      outgoing_stream->Writable()->getWriter(script_state, ASSERT_NO_EXCEPTION);
+  auto closed = writer->closed(script_state);
+
+  testing::MockFunction<void()> unfrozen;
+  {
+    testing::InSequence s;
+    EXPECT_CALL(unfrozen, Call());
+    EXPECT_CALL(stream_creator.GetMockClient(), ForgetStream());
+  }
+
+  scope.GetPage().GetPageScheduler()->SetPageVisible(false);
+  scope.GetPage().GetPageScheduler()->SetPageFrozen(true);
+
+  stream_creator.Reset();
+  // We are running the event loop to demonstrate that nothing happens, so
+  // waiting for a specific event is not possible here.
+  test::RunPendingTasks();
+  scope.PerformMicrotaskCheckpoint();
+  EXPECT_EQ(v8::Promise::kPending, closed.V8Promise()->State());
+
+  unfrozen.Call();
+  scope.GetPage().GetPageScheduler()->SetPageFrozen(false);
+  scope.GetPage().GetPageScheduler()->SetPageVisible(true);
+
+  ScriptPromiseTester closed_tester(script_state, closed);
+  closed_tester.WaitUntilSettled();
+  EXPECT_TRUE(closed_tester.IsRejected());
+}
+
+TEST(OutgoingStreamTest, WriteWatcherDeferredWhileFrozen) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  StreamCreator stream_creator;
+
+  constexpr uint32_t kPipeCapacity = 512u * 1024u;
+  auto* outgoing_stream = stream_creator.Create(scope, kPipeCapacity);
+  auto* script_state = scope.GetScriptState();
+  auto* writer =
+      outgoing_stream->Writable()->getWriter(script_state, ASSERT_NO_EXCEPTION);
+
+  constexpr size_t kChunkSize = kPipeCapacity * 2;
+  auto* chunk = DOMArrayBuffer::Create(kChunkSize, 1);
+  auto write_promise =
+      writer->write(script_state, ScriptValue::From(script_state, chunk),
+                    ASSERT_NO_EXCEPTION);
+  scope.PerformMicrotaskCheckpoint();
+  ASSERT_EQ(v8::Promise::kPending, write_promise.V8Promise()->State());
+
+  scope.GetPage().GetPageScheduler()->SetPageVisible(false);
+  scope.GetPage().GetPageScheduler()->SetPageFrozen(true);
+
+  auto data1 = stream_creator.ReadAllPendingData();
+  ASSERT_GT(data1.size(), 0u);
+  ASSERT_LT(data1.size(), kChunkSize);
+
+  // We are running the event loop to demonstrate that nothing happens, so
+  // waiting for a specific event is not possible here.
+  test::RunPendingTasks();
+  scope.PerformMicrotaskCheckpoint();
+  EXPECT_THAT(stream_creator.ReadAllPendingData(), ElementsAre());
+  EXPECT_EQ(v8::Promise::kPending, write_promise.V8Promise()->State());
+
+  scope.GetPage().GetPageScheduler()->SetPageFrozen(false);
+  scope.GetPage().GetPageScheduler()->SetPageVisible(true);
+
+  ScriptPromiseTester write_tester(script_state, write_promise);
+  write_tester.WaitUntilSettled();
+  EXPECT_TRUE(write_tester.IsFulfilled());
+  auto data2 = stream_creator.ReadAllPendingData();
+  EXPECT_EQ(data1.size() + data2.size(), kChunkSize);
+
+  EXPECT_CALL(stream_creator.GetMockClient(), ForgetStream());
 }
 
 }  // namespace
