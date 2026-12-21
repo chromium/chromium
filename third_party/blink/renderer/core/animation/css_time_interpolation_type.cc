@@ -171,8 +171,7 @@ class InheritedTimeChecker : public CSSInterpolationType::CSSConversionChecker {
         property_->PropertyID(), *state.ParentStyle());
     return seconds_ == parent_seconds;
   }
-  const raw_ref<const CSSProperty, UnprotectedInRelease | DanglingUntriaged>
-      property_;
+  const raw_ref<const CSSProperty, DanglingUntriaged> property_;
   const std::optional<double> seconds_;
 };
 

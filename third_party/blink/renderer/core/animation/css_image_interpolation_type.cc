@@ -246,8 +246,7 @@ class InheritedImageChecker final
     return *inherited_image_ == *inherited_image;
   }
 
-  const raw_ref<const CSSProperty, UnprotectedInRelease | DanglingUntriaged>
-      property_;
+  const raw_ref<const CSSProperty, DanglingUntriaged> property_;
   Member<StyleImage> inherited_image_;
 };
 

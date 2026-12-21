@@ -48,8 +48,7 @@ class InheritedLengthChecker
     return get_length_success_ == success && parent_length == length_;
   }
 
-  const raw_ref<const CSSProperty, UnprotectedInRelease | DanglingUntriaged>
-      property_;
+  const raw_ref<const CSSProperty, DanglingUntriaged> property_;
   bool get_length_success_;
   const Length length_;
 };

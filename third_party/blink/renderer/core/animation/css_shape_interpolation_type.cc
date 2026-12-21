@@ -475,8 +475,7 @@ class InheritedShapeChecker
     return base::ValuesEquivalent(info.shape, shape_.Get()) && info.box == box_;
   }
 
-  const raw_ref<const CSSProperty, UnprotectedInRelease | DanglingUntriaged>
-      property_;
+  const raw_ref<const CSSProperty, DanglingUntriaged> property_;
   const Member<const BasicShape> shape_;
   const ShapeReferenceBox box_;
 };

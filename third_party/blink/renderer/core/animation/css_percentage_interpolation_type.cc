@@ -31,8 +31,7 @@ class InheritedPercentageChecker
     return percent_ == parent_percent;
   }
 
-  const raw_ref<const CSSProperty, UnprotectedInRelease | DanglingUntriaged>
-      property_;
+  const raw_ref<const CSSProperty, DanglingUntriaged> property_;
   const std::optional<double> percent_;
 };
 

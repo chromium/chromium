@@ -18,8 +18,7 @@ namespace blink {
 struct ImageSlice {
   ImageSlice(const LengthBox& slices, bool fill) : slices(slices), fill(fill) {}
 
-  const raw_ref<const LengthBox, UnprotectedInRelease | DanglingUntriaged>
-      slices;
+  const raw_ref<const LengthBox, DanglingUntriaged> slices;
   bool fill;
 };
 

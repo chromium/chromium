@@ -87,8 +87,7 @@ class CORE_EXPORT PropertyHandle {
   }
 
   HandleType handle_type_;
-  raw_ptr<const CSSProperty, UnprotectedInRelease | DanglingUntriaged>
-      css_property_;
+  raw_ptr<const CSSProperty, DanglingUntriaged> css_property_;
   AtomicString property_name_;
 
   friend struct HashTraits<PropertyHandle>;

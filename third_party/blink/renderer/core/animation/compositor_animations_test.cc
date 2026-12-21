@@ -5439,8 +5439,7 @@ class CompositorTimelineTriggerBehaviorTest
   Persistent<Element> source_;
   Persistent<Element> target_;
   Persistent<Element> scroller_;
-  raw_ptr<cc::AnimationHost, UnprotectedInRelease | DanglingUntriaged>
-      impl_animation_host_;
+  raw_ptr<cc::AnimationHost, DanglingUntriaged> impl_animation_host_;
   Persistent<Animation> blink_animation_;
   Persistent<AnimationTrigger> blink_trigger_;
 };

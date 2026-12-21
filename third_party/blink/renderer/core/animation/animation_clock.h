@@ -95,8 +95,7 @@ class CORE_EXPORT AnimationClock {
 
   // See |SetAllowedToDynamicallyUpdateTime| documentation for these members.
   bool can_dynamically_update_time_;
-  raw_ptr<const base::TickClock, UnprotectedInRelease | DanglingUntriaged>
-      clock_;
+  raw_ptr<const base::TickClock, DanglingUntriaged> clock_;
 
   // See |NotifyTaskStart| documentation for these members.
   unsigned task_for_which_time_was_calculated_;

@@ -288,8 +288,7 @@ class InheritedGapLengthListChecker final
     return inherited_list_ == inherited_list;
   }
 
-  const raw_ref<const CSSProperty, UnprotectedInRelease | DanglingUntriaged>
-      property_;
+  const raw_ref<const CSSProperty, DanglingUntriaged> property_;
   GapDataList<int> inherited_list_;
 };
 
