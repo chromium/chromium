@@ -25,6 +25,15 @@
         text-size-adjust: calc(100% * env(preferred-text-scale));
 </if>
       }
+<if expr="is_android">
+
+      /* Surface container lowest in light and dark mode, like the AL spec
+       * and, in light mode, the native side panel container hosting the page
+       * (side_panel_container_bg_color.xml). */
+      html[customize-chrome-refresh] body {
+        background: var(--color-sys-surface-container-lowest);
+      }
+</if>
     </style>
   </head>
   <body>

@@ -197,3 +197,21 @@ customize-chrome-appearance {
     --cr-icon-image: url(icons/productivity.svg);
   }
 }
+
+<if expr="is_android">
+/* Like the native Android side panel, sections sit directly on the page
+ * background (see customize_chrome.html) instead of in cards. */
+:host-context([customize-chrome-refresh]) {
+  /* Only on the pages shown on Android, since the wallpaper search combobox
+   * uses this color too. The subpages' cards inherit it. */
+  #overviewPage,
+  customize-chrome-categories,
+  customize-chrome-themes {
+    --color-side-panel-card-background: transparent;
+  }
+
+  .sp-cards-separator {
+    display: none;
+  }
+}
+</if>

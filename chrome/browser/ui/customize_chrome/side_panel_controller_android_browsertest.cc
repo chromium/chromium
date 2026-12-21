@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -19,16 +20,21 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/process/kill.h"
+#include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/values_test_util.h"
 #include "base/time/time.h"
+#include "base/values.h"
+#include "chrome/browser/android/chrome_window_color_provider_delegate.h"
 #include "chrome/browser/android/thin_webview/tab_thin_web_view_host.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
+#include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/customize_chrome/side_panel_controller.h"
 #include "chrome/browser/ui/side_panel/android/side_panel_native_view_android.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
@@ -59,11 +65,16 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_utils.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/android/window_android.h"
 #include "ui/base/base_window.h"
+#include "ui/color/color_id.h"
+#include "ui/color/color_provider.h"
+#include "ui/color/color_provider_key.h"
 #include "ui/events/android/key_event_android.h"
 #include "url/gurl.h"
 
@@ -816,3 +827,129 @@ IN_PROC_BROWSER_TEST_F(CustomizeChromeSidePanelAndroidBrowserTest,
   // Showing Customize Chrome again loads a fresh page.
   ShowCustomizeChromeAndWaitForWebUI(tab);
 }
+
+namespace {
+
+// Returns how getComputedStyle() serializes the opaque `color`.
+std::string ToCssColor(SkColor color) {
+  return base::StringPrintf("rgb(%u, %u, %u)", SkColorGetR(color),
+                            SkColorGetG(color), SkColorGetB(color));
+}
+
+// Returns what `script` evaluates to in `contents`, or none on errors.
+base::Value EvalJsValue(content::WebContents* contents,
+                        std::string_view script) {
+  content::EvalJsResult result = content::EvalJs(contents, script);
+  EXPECT_TRUE(result.is_ok()) << result;
+  return result.is_ok() ? std::move(result).TakeValue() : base::Value();
+}
+
+}  // namespace
+
+// Parameterized on whether the refresh is enabled.
+class CustomizeChromeRefreshAndroidBrowserTest
+    : public CustomizeChromeSidePanelAndroidBrowserTest,
+      public testing::WithParamInterface<bool> {
+ protected:
+  CustomizeChromeRefreshAndroidBrowserTest() {
+    refresh_feature_list_.InitWithFeatureState(
+        ntp_features::kCustomizeChromeRefresh, refresh_enabled());
+  }
+
+  bool refresh_enabled() const { return GetParam(); }
+
+ private:
+  base::test::ScopedFeatureList refresh_feature_list_;
+};
+
+// With the refresh, the page has the colors of the AL spec in light and dark
+// mode. In dark mode, they differ from the native side panel container
+// (side_panel_container_bg_color.xml). Without it, the page keeps the side
+// panel's content and card colors and the separators.
+IN_PROC_BROWSER_TEST_P(CustomizeChromeRefreshAndroidBrowserTest,
+                       Colors_FollowRefreshSpec) {
+  tabs::TabInterface* tab = OpenTabWithCustomizeChromeEntry();
+  for (bool dark_mode : {false, true}) {
+    SCOPED_TRACE(dark_mode ? "dark" : "light");
+    // Pins the color mode instead of following the device's night mode, so
+    // that the light and the dark styles are both covered on every device.
+    ChromeWindowColorProviderDelegate::AttachToWindow(
+        GetWindowAndroid(browser_), browser_->GetProfile(),
+        /*is_incognito_window=*/false, /*is_night_mode=*/dark_mode);
+    content::WebContents* contents = ShowCustomizeChromeAndWaitForWebUI(tab);
+    ASSERT_EQ(dark_mode ? ui::ColorProviderKey::ColorMode::kDark
+                        : ui::ColorProviderKey::ColorMode::kLight,
+              contents->GetColorMode());
+    // The page gets its colors from this ColorProvider, through
+    // chrome://theme/colors.css.
+    const ui::ColorProvider& colors = contents->GetColorProvider();
+
+    {
+      // With the refresh, the page has the background of the AL spec, and its
+      // sections sit directly on it instead of in cards, on the overview page
+      // and on subpages alike.
+      SCOPED_TRACE("surfaces");
+      const std::string page =
+          refresh_enabled()
+              ? ToCssColor(colors.GetColor(ui::kColorSysSurfaceContainerLowest))
+              : ToCssColor(colors.GetColor(kColorSidePanelContentBackground));
+      const std::string card =
+          refresh_enabled()
+              ? "rgba(0, 0, 0, 0)"
+              : ToCssColor(colors.GetColor(kColorSidePanelCardBackground));
+      EXPECT_THAT(
+          EvalJsValue(contents, R"(
+                  (async () => {
+                    const app = document.querySelector('customize-chrome-app');
+                    await app.updateComplete;
+                    const root = app.shadowRoot;
+                    const subpages = ['#categoriesPage', '#themesPage'].map(
+                        (selector) => root.querySelector(selector));
+                    await Promise.all(
+                        subpages.map((subpage) => subpage.updateComplete));
+                    const background = (element) =>
+                        getComputedStyle(element).backgroundColor;
+                    const [categoriesCard, themesCard] = subpages.map(
+                        (subpage) => background(
+                            subpage.shadowRoot.querySelector('.sp-card')));
+                    return {
+                      page: background(document.body),
+                      appearanceCard:
+                          background(root.querySelector('#appearance')),
+                      categoriesCard,
+                      themesCard,
+                      separator: getComputedStyle(
+                          root.querySelector('.sp-cards-separator')).display,
+                      prefersDark:
+                          matchMedia('(prefers-color-scheme: dark)').matches,
+                    };
+                  })())"),
+          base::test::DictionaryHasValues(
+              base::DictValue()
+                  .Set("page", page)
+                  .Set("appearanceCard", card)
+                  .Set("categoriesCard", card)
+                  .Set("themesCard", card)
+                  .Set("separator", refresh_enabled() ? "none" : "block")
+                  .Set("prefersDark", dark_mode)));
+    }
+
+    // Closes Customize Chrome, so that it opens again in the next color mode.
+    // An open page would only switch after refetching its colors
+    // asynchronously, while a new one has them once it has loaded.
+    content::WebContentsDestroyedWatcher destroyed(contents);
+    side_panel_ui_->Close(SidePanelEntryHideReason::kSidePanelClosed,
+                          /*suppress_animations=*/true);
+    ASSERT_EQ(nullptr,
+              GetCustomizeChromeController(tab)->GetWebContentsForTesting());
+    destroyed.Wait();
+    ASSERT_NO_FATAL_FAILURE(WaitUntilCustomizeChromeClosed(side_panel_ui_));
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         CustomizeChromeRefreshAndroidBrowserTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "Enabled" : "Disabled";
+                         });

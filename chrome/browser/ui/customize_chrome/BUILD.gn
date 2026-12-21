@@ -59,10 +59,12 @@ if (is_android) {
     deps = [
       ":customize_chrome_base",
       "//base",
+      "//chrome/browser/android:window_color_provider_delegate",
       "//chrome/browser/android/thin_webview",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/tab_list",
       "//chrome/browser/ui/browser_window",
+      "//chrome/browser/ui/color:color_headers",
       "//chrome/browser/ui/side_panel",
       "//chrome/browser/ui/side_panel:side_panel_views_dependent",
       "//chrome/browser/ui/side_panel/android",
@@ -77,11 +79,14 @@ if (is_android) {
       "//components/tabs:public",
       "//content/public/browser",
       "//content/test:test_support",
+      "//skia",
+      "//testing/gmock",
       "//testing/gtest",
       "//third_party/blink/public/common:headers",
       "//third_party/jni_zero",
       "//ui/android",
       "//ui/base",
+      "//ui/color",
       "//ui/events",
     ]
   }
