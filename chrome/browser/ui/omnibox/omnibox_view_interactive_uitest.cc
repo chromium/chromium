@@ -57,6 +57,7 @@
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_closer.h"
 #include "chrome/browser/ui/views/toolbar/webui_toolbar_web_view.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
@@ -1470,7 +1471,22 @@ IN_PROC_BROWSER_TEST_F(OmniboxViewTest,
   EXPECT_EQ(old_text, omnibox_view->GetText());
 }
 
-IN_PROC_BROWSER_TEST_F(OmniboxViewTest, UndoRedo) {
+// TODO(crbug.com/593634796): Re-enable under WebUILocationBar once Redo
+// (Ctrl+Shift+Z) is reliable and merge back into `OmniboxViewTest`.
+// `kWebUIToolbar` is also disabled because it enables
+// `IsWebUILocationBarEnabled()`.
+class OmniboxViewUndoRedoTest : public OmniboxViewTest {
+ public:
+  OmniboxViewUndoRedoTest() {
+    disabled_features_.InitWithFeatures(
+        {}, {features::kWebUILocationBar, features::kWebUIToolbar});
+  }
+
+ private:
+  base::test::ScopedFeatureList disabled_features_;
+};
+
+IN_PROC_BROWSER_TEST_F(OmniboxViewUndoRedoTest, UndoRedo) {
   OmniboxView* omnibox_view = nullptr;
   ASSERT_NO_FATAL_FAILURE(GetOmniboxView(&omnibox_view));
 

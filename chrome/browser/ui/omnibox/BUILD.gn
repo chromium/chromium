@@ -467,6 +467,7 @@ if (!is_android) {
           "//chrome/browser/ui/contextual_search",
           "//chrome/browser/ui/navigator",
           "//chrome/browser/ui/tabs:tabs_public",
+          "//chrome/common:chrome_features",
           "//components/contextual_search:public",
           "//components/contextual_tasks/public:feature_list",
           "//components/contextual_tasks/public:query_contextualizer",
