@@ -11,7 +11,6 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import org.jni_zero.JniRawPtr;
 import org.junit.Before;
@@ -22,6 +21,7 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -37,14 +37,16 @@ import java.util.function.Supplier;
 /** Unit tests for {@link IncognitoTabModelImpl}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class IncognitoTabModelImplUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
-    @Mock private IncognitoTabModelDelegate mIncognitoTabModelDelegate;
     @Mock private Profile mProfile;
     @Mock private Profile mOriginalProfile;
     @Mock private IncognitoTabModelObserver mIncognitoTabModelObserver;
     @Mock private TabGroupObserver mMockTabGroupObserver;
     @Mock private TabCreator mTabCreator;
+
+    private IncognitoTabModelDelegate mIncognitoTabModelDelegate;
 
     private IncognitoTabModelImpl mIncognitoTabModel;
     private MockTabModel mMockTabModel;
@@ -71,7 +73,6 @@ public class IncognitoTabModelImplUnitTest {
                         return mOriginalProfile;
                     }
                 };
-        when(mProfile.isOffTheRecord()).thenReturn(true);
 
         mIncognitoTabModel = new IncognitoTabModelImpl(mIncognitoTabModelDelegate);
         mIncognitoTabModel.addIncognitoObserver(mIncognitoTabModelObserver);

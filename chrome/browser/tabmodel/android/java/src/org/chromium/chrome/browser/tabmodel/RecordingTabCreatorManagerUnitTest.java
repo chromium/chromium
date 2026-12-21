@@ -17,6 +17,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -27,7 +28,8 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 @RunWith(BaseRobolectricTestRunner.class)
 @EnableFeatures(ChromeFeatureList.TAB_STORAGE_SQLITE_PROTOTYPE)
 public class RecordingTabCreatorManagerUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private TabCreatorManager mDelegate;
     @Mock private TabCreator mRegularTabCreator;
@@ -37,13 +39,12 @@ public class RecordingTabCreatorManagerUnitTest {
 
     @Before
     public void setUp() {
-        when(mDelegate.getTabCreator(false)).thenReturn(mRegularTabCreator);
-        when(mDelegate.getTabCreator(true)).thenReturn(mIncognitoTabCreator);
         mManager = new RecordingTabCreatorManager(mDelegate);
     }
 
     @Test
     public void testGetTabCreator_Regular() {
+        when(mDelegate.getTabCreator(false)).thenReturn(mRegularTabCreator);
         TabCreator creator = mManager.getTabCreator(false);
         assertTrue(creator instanceof RecordingTabCreator);
         assertNotNull(mManager.getRecorder(false));
@@ -51,6 +52,7 @@ public class RecordingTabCreatorManagerUnitTest {
 
     @Test
     public void testGetTabCreator_Incognito() {
+        when(mDelegate.getTabCreator(true)).thenReturn(mIncognitoTabCreator);
         TabCreator creator = mManager.getTabCreator(true);
         assertEquals(mIncognitoTabCreator, creator);
     }
@@ -58,6 +60,7 @@ public class RecordingTabCreatorManagerUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.TAB_STORAGE_SQLITE_PROTOTYPE)
     public void testGetTabCreator_Regular_FeatureDisabled() {
+        when(mDelegate.getTabCreator(false)).thenReturn(mRegularTabCreator);
         TabCreator creator = mManager.getTabCreator(false);
         assertEquals(mRegularTabCreator, creator);
         assertNull(mManager.getRecorder(false));

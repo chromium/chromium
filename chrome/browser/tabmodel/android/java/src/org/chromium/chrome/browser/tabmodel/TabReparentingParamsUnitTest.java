@@ -16,6 +16,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.tab.Tab;
@@ -24,7 +25,8 @@ import org.chromium.chrome.browser.tab.TabDestroyStatus;
 /** Unit tests for {@link TabReparentingParams}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabReparentingParamsUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Tab mTab;
     @Mock private TabModelSelector mSourceSelector;

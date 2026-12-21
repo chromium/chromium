@@ -21,6 +21,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.UserDataHost;
@@ -36,7 +37,8 @@ import java.util.Collections;
 /** Unit tests for {@link UndoBarCallbackHost}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class UndoBarCallbackHostUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private TabModel mTabModel;
     @Mock private UndoBarCallback mCallback1;
@@ -48,11 +50,11 @@ public class UndoBarCallbackHostUnitTest {
     @Before
     public void setUp() {
         mUserDataHost = new UserDataHost();
-        when(mTabModel.getUserDataHost()).thenReturn(mUserDataHost);
     }
 
     @Test
     public void testAddRemoveHasAndDispatch_ownershipAndLifecycle() {
+        when(mTabModel.getUserDataHost()).thenReturn(mUserDataHost);
         assertFalse(UndoBarCallbackHost.hasCallbacks(mTabModel));
         assertNull(mUserDataHost.getUserData(UndoBarCallbackHost.class));
 
@@ -101,6 +103,7 @@ public class UndoBarCallbackHostUnitTest {
 
     @Test
     public void testDispatchPendingClosure_notifiesAllCallbacksAndKeepsCleanupWhenAnyAccepts() {
+        when(mTabModel.getUserDataHost()).thenReturn(mUserDataHost);
         UndoBarCallbackHost.addCallback(mTabModel, mCallback1);
         UndoBarCallbackHost.addCallback(mTabModel, mCallback2);
         when(mCallback1.onUndoableClosure(any())).thenReturn(true);
@@ -119,6 +122,7 @@ public class UndoBarCallbackHostUnitTest {
 
     @Test
     public void testDispatchPendingClosure_allDeclineClearsCleanupWithoutRunning() {
+        when(mTabModel.getUserDataHost()).thenReturn(mUserDataHost);
         UndoBarCallbackHost.addCallback(mTabModel, mCallback1);
         UndoBarCallbackHost.addCallback(mTabModel, mCallback2);
 
@@ -151,6 +155,7 @@ public class UndoBarCallbackHostUnitTest {
 
     @Test
     public void testPendingClosure_noAttachedHostAndNoPendingSnapshot() {
+        when(mTabModel.getUserDataHost()).thenReturn(mUserDataHost);
         UndoClosureSnapshot snapshot = createSnapshot(/* entryId= */ 1);
         UndoBarCallbackHost.setPendingClosure(mTabModel, snapshot);
         assertFalse(UndoBarCallbackHost.dispatchPendingClosure(mTabModel, mCleanupRunnable));
@@ -164,6 +169,7 @@ public class UndoBarCallbackHostUnitTest {
 
     @Test
     public void testUserDataHostDestroy_clearsCallbacksAndPendingSnapshot() {
+        when(mTabModel.getUserDataHost()).thenReturn(mUserDataHost);
         UndoBarCallbackHost.addCallback(mTabModel, mCallback1);
         UndoBarCallbackHost host = mUserDataHost.getUserData(UndoBarCallbackHost.class);
         assertNotNull(host);

@@ -13,6 +13,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.tab.Tab;
@@ -25,7 +26,8 @@ import org.chromium.content_public.browser.LoadUrlParams;
 /** Unit tests for {@link AccumulatingTabCreator}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class AccumulatingTabCreatorUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private @Mock LoadUrlParams mLoadUrlParams;
     private @Mock Tab mTab;
