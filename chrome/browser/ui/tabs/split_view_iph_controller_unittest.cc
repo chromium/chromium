@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 
+#include "base/feature_list.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/gtest_util.h"
 #include "chrome/browser/ui/browser_actions.h"
@@ -128,17 +129,17 @@ class SplitViewIphControllerTest : public ChromeRenderViewHostTestHarness {
         BrowserUserEducationInterface::From(browser_window_interface()));
   }
 
-  // Verifies that if any feature promos are shown, they are not for
-  // `kIPHSideBySidePinnableFeature`. During tests we may show other feature
-  // promos such as for top/bottom splits.
-  void ExpectSideBySidePinnableFeaturePromoNotShown() {
+  // Verifies that if any feature promos are shown, they are not for `feature`.
+  // During tests we may show other feature promos such as for top/bottom
+  // splits.
+  void ExpectFeaturePromoNotShown(const base::Feature& feature) {
     EXPECT_CALL(*user_education(), MaybeShowFeaturePromo(testing::_))
         .Times(testing::AnyNumber());
-    EXPECT_CALL(*user_education(),
-                MaybeShowFeaturePromo(testing::Truly([](const auto& params) {
-                  return params.feature ==
-                         feature_engagement::kIPHSideBySidePinnableFeature;
-                })))
+    EXPECT_CALL(
+        *user_education(),
+        MaybeShowFeaturePromo(testing::Truly([&feature](const auto& params) {
+          return &params.feature.get() == &feature;
+        })))
         .Times(0);
   }
 
@@ -266,7 +267,8 @@ TEST_F(SplitViewIphControllerTest, NoPromoWhenSwitchingTabsWhenAlreadyPinned) {
   AddTab(tab_strip_model(), GURL("test_tab_1"));
   AddTab(tab_strip_model(), GURL("test_tab_2"));
 
-  ExpectSideBySidePinnableFeaturePromoNotShown();
+  ExpectFeaturePromoNotShown(
+      feature_engagement::kIPHSideBySideTabSwitchFeature);
 
   tab_strip_model()->SelectTabAt(0);
   tab_strip_model()->SelectTabAt(1);
@@ -286,7 +288,7 @@ TEST_F(SplitViewIphControllerTest, NoPromoWhenSplitCreatedWhenAlreadyPinned) {
   AddTab(tab_strip_model(), GURL("test_url_1"));
   AddTab(tab_strip_model(), GURL("test_url_2"));
 
-  ExpectSideBySidePinnableFeaturePromoNotShown();
+  ExpectFeaturePromoNotShown(feature_engagement::kIPHSideBySidePinnableFeature);
 
   tab_strip_model()->AddToNewSplit(
       {0}, split_tabs::SplitTabVisualData(),
@@ -319,4 +321,49 @@ TEST_F(SplitViewIphControllerTest,
   // Switch to tab_1; inactive recent tab should now be tab_2.
   tab_strip_model()->SelectTabAt(0);
   EXPECT_EQ(&el_2, iph_controller.GetTabSwitchIPHAnchor());
+}
+
+TEST_F(SplitViewIphControllerTest, NoPromoWhenSwitchingBetweenSplitTabs) {
+  SplitViewIphController iph_controller(browser_window_interface());
+
+  AddTab(tab_strip_model(), GURL("http://tab1"));
+  AddTab(tab_strip_model(), GURL("http://tab2"));
+  tab_strip_model()->AddToNewSplit(
+      {0}, split_tabs::SplitTabVisualData(),
+      split_tabs::SplitTabCreatedSource::kTabContextMenu);
+
+  ExpectFeaturePromoNotShown(
+      feature_engagement::kIPHSideBySideTabSwitchFeature);
+
+  tab_strip_model()->SelectTabAt(0);
+  tab_strip_model()->SelectTabAt(1);
+  tab_strip_model()->SelectTabAt(0);
+  tab_strip_model()->SelectTabAt(1);
+
+  EXPECT_GE(iph_controller.get_tab_switch_count(), 3);
+}
+
+TEST_F(SplitViewIphControllerTest,
+       NoPromoWhenSwitchingBetweenSplitAndNonSplitTab) {
+  SplitViewIphController iph_controller(browser_window_interface());
+
+  AddTab(tab_strip_model(), GURL("http://tab1"));
+  AddTab(tab_strip_model(), GURL("http://tab2"));
+  AddTab(tab_strip_model(), GURL("http://tab3"));
+  tab_strip_model()->SelectTabAt(0);
+  tab_strip_model()->AddToNewSplit(
+      {1}, split_tabs::SplitTabVisualData(),
+      split_tabs::SplitTabCreatedSource::kTabContextMenu);
+
+  ExpectFeaturePromoNotShown(
+      feature_engagement::kIPHSideBySideTabSwitchFeature);
+
+  // Switch repeatedly between a split tab (index 0) and a non-split tab (2).
+  tab_strip_model()->SelectTabAt(2);
+  tab_strip_model()->SelectTabAt(0);
+  tab_strip_model()->SelectTabAt(2);
+  tab_strip_model()->SelectTabAt(0);
+  tab_strip_model()->SelectTabAt(2);
+
+  EXPECT_GE(iph_controller.get_tab_switch_count(), 3);
 }

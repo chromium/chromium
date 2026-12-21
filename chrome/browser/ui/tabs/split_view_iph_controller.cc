@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/tabs/split_view_iph_controller.h"
 
+#include <algorithm>
 #include <string>
 
 #include "chrome/browser/profiles/profile.h"
@@ -87,11 +88,13 @@ void SplitViewIphController::OnTabStripModelChanged(
         const bool is_split_view_pinned =
             browser_window_interface_->GetProfile()->GetPrefs()->GetBoolean(
                 prefs::kPinSplitTabButton);
+        const bool has_split_tab = std::ranges::any_of(
+            recent_tabs_,
+            [](const tabs::TabInterface* tab) { return tab->IsSplit(); });
 
-        // Only attempt to show the promo when the split tabs toolbar button is
-        // not pinned, which would indicate the user has already used the split
-        // tabs feature.
-        if (!is_split_view_pinned) {
+        // Only attempt to show the promo when neither tracked tab is already in
+        // a split view and the split tabs toolbar button is not pinned.
+        if (!is_split_view_pinned && !has_split_tab) {
           MaybeShowPromo(feature_engagement::kIPHSideBySideTabSwitchFeature);
         }
       }

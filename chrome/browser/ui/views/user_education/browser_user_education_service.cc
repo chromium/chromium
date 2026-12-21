@@ -1733,6 +1733,12 @@ void MaybeRegisterChromeFeaturePromos(
           feature_engagement::kIPHSideBySideTabSwitchFeature,
           kBrowserDialogAnchorElementId,
           IDS_SPLIT_VIEW_TAB_SWITCH_ENTRY_IPH_BODY, kSplitViewTutorialId)
+          .SetAdditionalConditions(
+              std::move(AdditionalConditions()
+                            .set_initial_delay_days(0)
+                            .AddAdditionalCondition(AdditionalCondition{
+                                feature_engagement::events::kSplitViewCreated,
+                                AdditionalConditions::Constraint::kAtMost, 0})))
           .SetBubbleArrow(HelpBubbleArrow::kNone)
           .SetBubbleIcon(kLightbulbOutlineIcon)
           .SetBubbleTitleText(IDS_SPLIT_VIEW_TAB_SWITCH_ENTRY_IPH_TITLE)
