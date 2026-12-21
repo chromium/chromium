@@ -1026,14 +1026,14 @@ public class ToolbarManager
                         mTabCreatorManager,
                         mLocationBarModel::isOffTheRecord,
                         () -> {
-                            HomepageManager.getInstance()
+                            getHomepageManager()
                                     .openHomepage(
                                             mLocationBarModel.getTab(),
                                             mTabCreatorManager,
                                             mLocationBarModel.isOffTheRecord());
                         },
                         (homePageUrl) -> {
-                            HomepageManager.getInstance().recordHomeNavigationMetrics(homePageUrl);
+                            getHomepageManager().recordHomeNavigationMetrics(homePageUrl);
                         });
 
         if (backPressManager != null) {
@@ -2047,7 +2047,7 @@ public class ToolbarManager
                     mIncognitoStateProvider != null
                             && mIncognitoStateProvider.isIncognitoSelected();
             if (currentTab == null || currentTab.isClosing() || currentTab.isDestroyed()) {
-                HomepageManager.getInstance().openHomepage(null, mTabCreatorManager, isIncognito);
+                getHomepageManager().openHomepage(null, mTabCreatorManager, isIncognito);
                 return;
             }
             if (mHubExitNavigationHelper == null) {
@@ -2257,14 +2257,20 @@ public class ToolbarManager
         mHomepageStateListener =
                 () -> {
                     mHomepageEnabledSupplier.set(
-                            HomepageManager.getInstance()
-                                    .shouldShowHomeButtonOnToolbar(isNewTabPage()));
+                            getHomepageManager().shouldShowHomeButtonOnToolbar(isNewTabPage()));
                 };
 
-        HomepageManager.getInstance().addListener(mHomepageStateListener);
+        getHomepageManager().addListener(mHomepageStateListener);
         mHomepageStateListener.onHomepageStateUpdated();
 
         return toolbar;
+    }
+
+    private HomepageManager getHomepageManager() {
+        Profile profile = mProfileSupplier.get();
+        return profile != null
+                ? HomepageManager.getForProfile(profile)
+                : HomepageManager.getForContext(mActivity);
     }
 
     /**
@@ -2275,7 +2281,7 @@ public class ToolbarManager
      */
     private void onHomeButtonMenuClick(Context context) {
         boolean isNtp = isNewTabPage();
-        HomepageManager.getInstance().onMenuClick(context);
+        getHomepageManager().onMenuClick(context);
         if (isNtp) {
             BrowserUiUtils.recordModuleLongClickHistogram(ModuleTypeOnStartAndNtp.HOME_BUTTON);
         }
@@ -3160,7 +3166,7 @@ public class ToolbarManager
             mLayoutManager = null;
         }
 
-        HomepageManager.getInstance().removeListener(mHomepageStateListener);
+        getHomepageManager().removeListener(mHomepageStateListener);
 
         BottomControlsCoordinator tabGroupUiBottomControlsCoordinator =
                 mTabGroupUiBottomControlsCoordinatorSupplier.get();
@@ -3347,7 +3353,7 @@ public class ToolbarManager
     String homepageUrl() {
         Profile profile = mProfileSupplier.get();
         boolean isIncognito = profile != null && profile.isOffTheRecord();
-        GURL homepageGurl = HomepageManager.getInstance().getHomepageGurl(isIncognito);
+        GURL homepageGurl = getHomepageManager().getHomepageGurl(isIncognito);
         assert !homepageGurl.isEmpty();
         return homepageGurl.getSpec();
     }
@@ -3724,7 +3730,7 @@ public class ToolbarManager
         Tab currentTab = mLocationBarModel.getTab();
         boolean tabCrashed = currentTab != null && SadTab.isShowing(currentTab);
         boolean shouldShowOnToolbar =
-                HomepageManager.getInstance().shouldShowHomeButtonOnToolbar(isNewTabPage());
+                getHomepageManager().shouldShowHomeButtonOnToolbar(isNewTabPage());
         mHomepageEnabledSupplier.set(shouldShowOnToolbar);
 
         mToolbar.updateButtonVisibility();

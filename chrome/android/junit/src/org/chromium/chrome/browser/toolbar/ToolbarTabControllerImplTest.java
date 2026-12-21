@@ -39,6 +39,7 @@ import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowApp
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestrator;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tabmodel.TabCreator;
@@ -218,7 +219,9 @@ public class ToolbarTabControllerImplTest {
     @Test
     public void openHomepage_loadsHomePage() {
         mToolbarTabController.openHomepage();
-        GURL homePageGurl = HomepageManager.getInstance().getHomepageGurl(/* isIncognito= */ false);
+        GURL homePageGurl =
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageGurl(/* isIncognito= */ false);
         if (homePageGurl.isEmpty()) {
             homePageGurl = UrlConstantResolverFactory.getOriginalResolver().getNtpGurl();
         }
@@ -233,7 +236,9 @@ public class ToolbarTabControllerImplTest {
     @Test
     public void openHomepageInForegroundTab() {
         mToolbarTabController.openHomepageInNewTab(/* foregroundNewTab= */ true);
-        GURL homePageGurl = HomepageManager.getInstance().getHomepageGurl(/* isIncognito= */ false);
+        GURL homePageGurl =
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageGurl(/* isIncognito= */ false);
         if (homePageGurl.isEmpty()) {
             homePageGurl = UrlConstantResolverFactory.getOriginalResolver().getNtpGurl();
         }
@@ -249,7 +254,9 @@ public class ToolbarTabControllerImplTest {
     @Test
     public void openHomepageInBackgroundTab() {
         mToolbarTabController.openHomepageInNewTab(/* foregroundNewTab= */ false);
-        GURL homePageGurl = HomepageManager.getInstance().getHomepageGurl(/* isIncognito= */ false);
+        GURL homePageGurl =
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageGurl(/* isIncognito= */ false);
         if (homePageGurl.isEmpty()) {
             homePageGurl = UrlConstantResolverFactory.getOriginalResolver().getNtpGurl();
         }
@@ -407,7 +414,9 @@ public class ToolbarTabControllerImplTest {
 
         mToolbarTabController.openHomepage();
 
-        GURL homePageGurl = HomepageManager.getInstance().getHomepageGurl(/* isIncognito= */ true);
+        GURL homePageGurl =
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageGurl(/* isIncognito= */ true);
         if (homePageGurl.isEmpty()) {
             homePageGurl = UrlConstantResolverFactory.getOriginalResolver().getNtpGurl();
         }
@@ -430,7 +439,9 @@ public class ToolbarTabControllerImplTest {
 
         mToolbarTabController.openHomepageInNewTab(/* foregroundNewTab= */ true);
 
-        GURL homePageGurl = HomepageManager.getInstance().getHomepageGurl(/* isIncognito= */ true);
+        GURL homePageGurl =
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageGurl(/* isIncognito= */ true);
         if (homePageGurl.isEmpty()) {
             homePageGurl = UrlConstantResolverFactory.getOriginalResolver().getNtpGurl();
         }
@@ -458,12 +469,15 @@ public class ToolbarTabControllerImplTest {
                         mTabCreatorManager,
                         mIsOffTheRecordSupplier,
                         () -> {
-                            HomepageManager.getInstance()
+                            HomepageManager.getForProfileToken(
+                                            ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
                                     .openHomepage(
                                             mTabToBeReturned, mTabCreatorManager, mIsOffTheRecord);
                         },
                         (homePageUrl) -> {
-                            HomepageManager.getInstance().recordHomeNavigationMetrics(homePageUrl);
+                            HomepageManager.getForProfileToken(
+                                            ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                                    .recordHomeNavigationMetrics(homePageUrl);
                         });
     }
 

@@ -1042,7 +1042,9 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                             if (getTabModelSelector().getTotalTabCount() == 0) {
                                 if (shouldRemoveWindowWithZeroTabs) {
                                     mMultiInstanceManager.closeChromeWindowIfEmpty(mWindowId);
-                                } else if (HomepageManager.getInstance()
+                                } else if (HomepageManager.getForProfile(
+                                                assertNonNull(getProfileProviderSupplier().get())
+                                                        .getOriginalProfile())
                                         .shouldCloseAppWithZeroTabs()) {
                                     // If the last tab is closed, and homepage is enabled, then exit
                                     // Chrome.
@@ -3009,15 +3011,17 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         mPendingInitialTabCreation = false;
         boolean incognito = mTabModelSelector.isIncognitoSelected();
 
-        String url = null;
-        GURL homepageGurl = HomepageManager.getInstance().getHomepageGurlForZeroTabs(incognito);
-
         ProfileProvider profileProvider = getProfileProviderSupplier().get();
         assumeNonNull(profileProvider);
         Profile profile =
                 incognito
                         ? profileProvider.getOffTheRecordProfile()
                         : profileProvider.getOriginalProfile();
+        HomepageManager homepageManager =
+                HomepageManager.getForProfile(profileProvider.getOriginalProfile());
+        String url = null;
+        GURL homepageGurl = homepageManager.getHomepageGurlForZeroTabs(incognito);
+
         UrlConstantResolver urlConstantResolver = UrlConstantResolverFactory.getForProfile(profile);
         // Migrate legacy NTP URLs (chrome://newtab) to the newer format
         // (chrome-native://newtab).
@@ -3031,7 +3035,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 .onCreateInitialTab(
                         url,
                         getLifecycleDispatcher(),
-                        HomepageManager::getHomepageCharacterizationHelper);
+                        homepageManager::getHomepageCharacterizationHelper);
 
         // If we didn't call setInitialOverviewState() in onStartWithNative() because
         // mPendingInitialTabCreation was true then do so now.
@@ -5170,7 +5174,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             RecordUserAction.record("MobileMenuDefaultBrowserPromo");
         } else if (id == R.id.homepage_menu_id) {
             var tabCreatorManager = assertNonNull(getTabCreatorManagerSupplier().get());
-            HomepageManager.getInstance()
+            HomepageManager.getForProfile(
+                            assertNonNull(getProfileProviderSupplier().get()).getOriginalProfile())
                     .openHomepage(
                             getActivityTab(),
                             tabCreatorManager,

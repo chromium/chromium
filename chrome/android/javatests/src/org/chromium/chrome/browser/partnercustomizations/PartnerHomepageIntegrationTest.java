@@ -30,6 +30,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.homepage.HomepageManager;
 import org.chromium.chrome.browser.homepage.settings.HomepageSettings;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.settings.SettingsTestRule;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabClosingSource;
@@ -140,7 +141,11 @@ public class PartnerHomepageIntegrationTest {
         // Disable homepage.
         toggleHomepageSwitchPreference(false);
 
-        HomepageManager homepageManager = HomepageManager.getInstance();
+        HomepageManager homepageManager =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () ->
+                                HomepageManager.getForProfileToken(
+                                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN));
 
         // Assert no homepage button.
         Assert.assertFalse(homepageManager.isHomepageEnabled());

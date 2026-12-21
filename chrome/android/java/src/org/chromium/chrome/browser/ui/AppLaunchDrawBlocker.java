@@ -294,10 +294,12 @@ public class AppLaunchDrawBlocker {
         boolean hasValidIntentUrl = !mShouldIgnoreIntentSupplier.get() && !TextUtils.isEmpty(url);
         boolean isNtpUrl = UrlUtilities.isCanonicalizedNtpUrl(url);
 
+        View view = mViewSupplier.get();
         boolean shouldBlockWithoutIntent =
                 shouldBlockDrawForNtpOnColdStartWithoutIntent(
                         tabState,
-                        HomepageManager.getInstance().isHomepageNonNtp(),
+                        HomepageManager.getForContext(view != null ? view.getContext() : null)
+                                .isHomepageNonNtp(),
                         singleUrlBarMode);
 
         if (shouldBlockDrawForNtpOnColdStartWithIntent(

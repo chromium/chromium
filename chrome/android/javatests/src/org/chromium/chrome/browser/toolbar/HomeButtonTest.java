@@ -46,6 +46,7 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.homepage.HomepageManager;
 import org.chromium.chrome.browser.homepage.HomepageTestRule;
 import org.chromium.chrome.browser.homepage.settings.HomepageSettings;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.tabmodel.IncognitoStateProvider;
 import org.chromium.chrome.browser.theme.ThemeColorProvider;
@@ -113,7 +114,9 @@ public class HomeButtonTest {
                                     sActivity,
                                     mHomeButton,
                                     (metaState, buttonState) -> {},
-                                    HomepageManager.getInstance()::onMenuClick,
+                                    HomepageManager.getForProfileToken(
+                                                    ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                                            ::onMenuClick,
                                     SupplierUtils.alwaysFalse(),
                                     mThemeColorProvider,
                                     mIncognitoStateProvider,

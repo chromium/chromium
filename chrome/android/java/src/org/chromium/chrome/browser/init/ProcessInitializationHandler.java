@@ -676,8 +676,9 @@ public class ProcessInitializationHandler {
                     PartnerBrowserCustomizations.getInstance()
                             .setOnInitializeAsyncFinished(
                                     () -> {
+                                        if (profile.shutdownStarted()) return;
                                         HomepageManager homepageManager =
-                                                HomepageManager.getInstance();
+                                                HomepageManager.getForProfile(profile);
                                         GURL homepageGurl =
                                                 homepageManager.getHomepageGurl(
                                                         profile.isOffTheRecord());
@@ -711,8 +712,10 @@ public class ProcessInitializationHandler {
 
         tasks.add(
                 () -> {
-                    HomepageManager.getInstance().recordHomepageButtonStatus();
-                    HomepageManager.getInstance().recordHomepageLocationTypeIfEnabled();
+                    if (profile.shutdownStarted()) return;
+                    HomepageManager homepageManager = HomepageManager.getForProfile(profile);
+                    homepageManager.recordHomepageButtonStatus();
+                    homepageManager.recordHomepageLocationTypeIfEnabled();
                 });
 
         // Record the saved restore state in a histogram

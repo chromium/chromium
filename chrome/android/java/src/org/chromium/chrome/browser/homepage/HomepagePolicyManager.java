@@ -234,6 +234,15 @@ public class HomepagePolicyManager implements PrefObserver {
     }
 
     /**
+     * Removes a HomepagePolicyStateListener.
+     *
+     * @param listener Object to remove from policy change updates.
+     */
+    public void removeListener(HomepagePolicyStateListener listener) {
+        mListeners.removeObserver(listener);
+    }
+
+    /**
      * Stop observing pref changes and destroy the singleton instance. Will be called from {@link
      * org.chromium.chrome.browser.ChromeActivitySessionTracker}.
      */

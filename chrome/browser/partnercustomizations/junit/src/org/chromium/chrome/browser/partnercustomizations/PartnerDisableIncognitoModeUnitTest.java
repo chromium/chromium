@@ -53,7 +53,8 @@ public class PartnerDisableIncognitoModeUnitTest {
     public void setUp() {
         CustomizationProviderDelegateUpstreamImpl.ignoreBrowserProviderSystemPackageCheckForTesting(
                 true);
-        mPartnerBrowserCustomizations = PartnerBrowserCustomizations.getInstance();
+        mPartnerBrowserCustomizations =
+                ThreadUtils.runOnUiThreadBlocking(PartnerBrowserCustomizations::getInstance);
     }
 
     @After

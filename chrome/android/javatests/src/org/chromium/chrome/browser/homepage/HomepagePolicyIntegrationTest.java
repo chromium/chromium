@@ -31,6 +31,7 @@ import org.chromium.chrome.browser.homepage.settings.HomepageMetricsEnums.Homepa
 import org.chromium.chrome.browser.homepage.settings.HomepageSettings;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.toolbar.ToolbarManager;
@@ -204,7 +205,8 @@ public class HomepagePolicyIntegrationTest {
     private String getHomepageUrlOnUiThread() {
         return ThreadUtils.runOnUiThreadBlocking(
                 () ->
-                        HomepageManager.getInstance()
+                        HomepageManager.getForProfileToken(
+                                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
                                 .getHomepageGurl(/* isIncognito= */ false)
                                 .getSpec());
     }

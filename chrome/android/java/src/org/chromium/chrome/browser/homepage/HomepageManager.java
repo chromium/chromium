@@ -31,6 +31,11 @@ import org.chromium.chrome.browser.partnercustomizations.HomepageCharacterizatio
 import org.chromium.chrome.browser.partnercustomizations.PartnerBrowserCustomizations;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.profiles.PreNativeProfileKeyedMap;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
@@ -59,30 +64,57 @@ public class HomepageManager
         void onHomepageStateUpdated();
     }
 
-    private static @Nullable HomepageManager sInstance;
+    private static final PreNativeProfileKeyedMap<HomepageManager> sProfileMap =
+            new PreNativeProfileKeyedMap<>(
+                    ProfileKeyedMap.ProfileSelection.REDIRECTED_TO_ORIGINAL,
+                    (profileToken, profile) -> new HomepageManager(profileToken),
+                    /* onProfileInitializedAction= */ null,
+                    HomepageManager::destroy);
+    private static @Nullable HomepageManager sInstanceForTesting;
 
+    private final ProfileToken mProfileToken;
     private final SharedPreferencesManager mSharedPreferencesManager;
     private final ObserverList<HomepageStateListener> mHomepageStateListeners;
 
-    private HomepageManager() {
+    private HomepageManager(ProfileToken profileToken) {
+        mProfileToken = profileToken;
         mSharedPreferencesManager = ChromeSharedPreferences.getInstance();
         mHomepageStateListeners = new ObserverList<>();
         HomepagePolicyManager.getInstance().addListener(this);
-        PartnerBrowserCustomizations.getInstance().setPartnerHomepageListener(this);
+        PartnerBrowserCustomizations.getInstance().addPartnerHomepageListener(this);
     }
 
-    /** Returns the singleton instance of HomepageManager, creating it if needed. */
-    public static HomepageManager getInstance() {
-        if (sInstance == null) {
-            sInstance = new HomepageManager();
-        }
-        return sInstance;
+    private void destroy() {
+        HomepagePolicyManager.getInstance().removeListener(this);
+        PartnerBrowserCustomizations.getInstance().removePartnerHomepageListener(this);
+        mHomepageStateListeners.clear();
     }
 
-    public static void setInstanceForTesting(HomepageManager homepageManager) {
-        HomepageManager prevValue = sInstance;
-        sInstance = homepageManager;
-        ResettersForTesting.register(() -> sInstance = prevValue);
+    /** Returns the {@link HomepageManager} for {@code profile}. */
+    public static HomepageManager getForProfile(Profile profile) {
+        if (sInstanceForTesting != null) return sInstanceForTesting;
+        return sProfileMap.getForProfile(profile);
+    }
+
+    /**
+     * Returns the {@link HomepageManager} for the regular profile named by {@code profileToken},
+     * supporting pre-native lookups before {@link Profile} is available.
+     */
+    public static HomepageManager getForProfileToken(ProfileToken profileToken) {
+        if (sInstanceForTesting != null) return sInstanceForTesting;
+        return sProfileMap.getForProfileToken(profileToken);
+    }
+
+    /**
+     * Returns the {@link HomepageManager} for the profile owning {@code context} (via {@link
+     * ProfileTokenProvider#fromContextOrDefault(Context)}), or the Default profile if {@code
+     * context} is null or not a {@link ProfileTokenProvider}.
+     */
+    public static HomepageManager getForContext(@Nullable Context context) {
+        return getForProfileToken(
+                context != null
+                        ? ProfileTokenProvider.fromContextOrDefault(context)
+                        : ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
     }
 
     /** Adds a HomepageStateListener to receive updates when the homepage state changes. */
@@ -562,7 +594,7 @@ public class HomepageManager
      * @return A {@link HomepageCharacterizationHelper} that provides access to a few helpful
      *     methods.
      */
-    public static HomepageCharacterizationHelper getHomepageCharacterizationHelper() {
+    public HomepageCharacterizationHelper getHomepageCharacterizationHelper() {
         return new HomepageCharacterizationHelper() {
             @Override
             public boolean isUrlNtp(@Nullable String url) {
@@ -572,7 +604,7 @@ public class HomepageManager
 
             @Override
             public boolean isPartner() {
-                switch (getInstance().getHomepageLocationType()) {
+                switch (getHomepageLocationType()) {
                     case HomepageLocationType.PARTNER_PROVIDED_OTHER:
                     case HomepageLocationType.PARTNER_PROVIDED_NTP:
                         return true;
@@ -583,7 +615,7 @@ public class HomepageManager
 
             @Override
             public boolean isNtp() {
-                switch (getInstance().getHomepageLocationType()) {
+                switch (getHomepageLocationType()) {
                     case HomepageLocationType.POLICY_NTP:
                     case HomepageLocationType.PARTNER_PROVIDED_NTP:
                     case HomepageLocationType.USER_CUSTOMIZED_NTP:
@@ -660,5 +692,20 @@ public class HomepageManager
         if (!isChromeInternal) {
             RecordUserAction.record("Navigation.Home.NotChromeInternal");
         }
+    }
+
+    /** Returns the regular {@link ProfileToken} this {@link HomepageManager} belongs to. */
+    ProfileToken getProfileTokenForTesting() {
+        return mProfileToken;
+    }
+
+    public static void setInstanceForTesting(@Nullable HomepageManager homepageManager) {
+        HomepageManager prevValue = sInstanceForTesting;
+        sInstanceForTesting = homepageManager;
+        ResettersForTesting.register(() -> sInstanceForTesting = prevValue);
+    }
+
+    public static void resetForTesting() {
+        sProfileMap.destroy();
     }
 }

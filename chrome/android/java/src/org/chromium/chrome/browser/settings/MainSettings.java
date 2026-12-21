@@ -358,7 +358,7 @@ public class MainSettings extends ChromeBaseSettingsFragment
         // The homepage can be enabled or disabled from the homepage subpage, which stays visible
         // alongside this fragment in multi-column mode, so listen for changes instead of relying
         // on onStart() being called again.
-        HomepageManager.getInstance().addListener(this);
+        HomepageManager.getForProfile(getProfile()).addListener(this);
 
         if (mShouldShowSnackbar) {
             mShouldShowSnackbar = false;
@@ -375,7 +375,7 @@ public class MainSettings extends ChromeBaseSettingsFragment
 
         mShowOnStartupNewLabel = null;
 
-        HomepageManager.getInstance().removeListener(this);
+        HomepageManager.getForProfile(getProfile()).removeListener(this);
 
         SyncService syncService = SyncServiceFactory.getForProfile(getProfile());
         if (syncService != null) {
@@ -1018,7 +1018,8 @@ public class MainSettings extends ChromeBaseSettingsFragment
             removePreferenceIfPresent(PREF_HOMEPAGE);
         } else {
             Preference homepagePref = addPreferenceIfAbsent(PREF_HOMEPAGE);
-            setOnOffSummary(homepagePref, HomepageManager.getInstance().isHomepageEnabled());
+            setOnOffSummary(
+                    homepagePref, HomepageManager.getForProfile(getProfile()).isHomepageEnabled());
         }
     }
 

@@ -406,7 +406,7 @@ public class FirstRunIntegrationTest {
     @DisabledTest(message = "Flaky, see crbug.com/431982831")
     public void startPartnerCustomizationDuringFre() {
         launchFirstRunActivity();
-        CriteriaHelper.pollInstrumentationThread(
+        CriteriaHelper.pollUiThread(
                 () -> PartnerBrowserCustomizations.getInstance().isInitialized());
     }
 
@@ -414,7 +414,7 @@ public class FirstRunIntegrationTest {
     @MediumTest
     public void startPartnerCustomizationFromMainIntent() {
         launchMainIntent();
-        CriteriaHelper.pollInstrumentationThread(
+        CriteriaHelper.pollUiThread(
                 () -> PartnerBrowserCustomizations.getInstance().isInitialized());
     }
 

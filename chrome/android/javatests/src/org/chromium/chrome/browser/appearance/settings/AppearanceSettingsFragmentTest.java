@@ -975,7 +975,10 @@ public class AppearanceSettingsFragmentTest {
     @EnableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testHomepagePreferenceIsPresentWhenEligible() throws ClassNotFoundException {
         ThreadUtils.runOnUiThreadBlocking(
-                () -> HomepageManager.getInstance().setJavaPrefHomepageEnabled(true));
+                () ->
+                        HomepageManager.getForProfileToken(
+                                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                                .setJavaPrefHomepageEnabled(true));
         launchSettings();
 
         final var homepagePref = assertSettingsExists(PREF_HOMEPAGE, HomepageSettings.class);
@@ -983,11 +986,17 @@ public class AppearanceSettingsFragmentTest {
         assertEquals(context.getString(R.string.text_on), homepagePref.getSummary());
 
         ThreadUtils.runOnUiThreadBlocking(
-                () -> HomepageManager.getInstance().setJavaPrefHomepageEnabled(false));
+                () ->
+                        HomepageManager.getForProfileToken(
+                                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                                .setJavaPrefHomepageEnabled(false));
         assertEquals(context.getString(R.string.text_off), homepagePref.getSummary());
 
         ThreadUtils.runOnUiThreadBlocking(
-                () -> HomepageManager.getInstance().setJavaPrefHomepageEnabled(true));
+                () ->
+                        HomepageManager.getForProfileToken(
+                                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                                .setJavaPrefHomepageEnabled(true));
         assertEquals(context.getString(R.string.text_on), homepagePref.getSummary());
     }
 

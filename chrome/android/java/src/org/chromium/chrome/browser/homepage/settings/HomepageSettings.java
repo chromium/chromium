@@ -44,7 +44,7 @@ public class HomepageSettings extends ChromeBaseSettingsFragment {
 
     @Override
     public void onCreatePreferences(@Nullable Bundle savedInstanceState, @Nullable String rootKey) {
-        mHomepageManager = HomepageManager.getInstance();
+        mHomepageManager = HomepageManager.getForProfile(getProfile());
 
         mPageTitle.set(getString(R.string.options_homepage_title));
         SettingsUtils.addPreferencesFromResource(this, R.xml.homepage_preferences);

@@ -120,6 +120,7 @@ import org.chromium.chrome.browser.password_manager.PasswordManagerUtilBridgeJni
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.privacy.settings.PrivacySettings;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.safety_hub.SafetyHubFragment;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.search_engines.settings.SearchEngineSettings;
@@ -1251,7 +1252,10 @@ public class MainSettingsFragmentTest {
 
         // Simulate turning the homepage off from the homepage subpage.
         ThreadUtils.runOnUiThreadBlocking(
-                () -> HomepageManager.getInstance().setJavaPrefHomepageEnabled(false));
+                () ->
+                        HomepageManager.getForProfileToken(
+                                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                                .setJavaPrefHomepageEnabled(false));
 
         // The summary updates without the main settings page being restarted.
         Assert.assertEquals(
@@ -1261,7 +1265,10 @@ public class MainSettingsFragmentTest {
 
         // Simulate turning the homepage back on.
         ThreadUtils.runOnUiThreadBlocking(
-                () -> HomepageManager.getInstance().setJavaPrefHomepageEnabled(true));
+                () ->
+                        HomepageManager.getForProfileToken(
+                                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                                .setJavaPrefHomepageEnabled(true));
 
         // The summary updates again.
         Assert.assertEquals(

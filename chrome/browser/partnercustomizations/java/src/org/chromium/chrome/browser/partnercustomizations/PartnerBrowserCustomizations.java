@@ -15,8 +15,10 @@ import org.chromium.base.CommandLine;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.LocaleUtils;
 import org.chromium.base.Log;
+import org.chromium.base.ObserverList;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ServiceLoaderUtil;
+import org.chromium.base.ThreadUtils;
 import org.chromium.base.task.AsyncTask;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
@@ -74,7 +76,7 @@ public class PartnerBrowserCustomizations {
     private @Nullable PartnerCustomizationsUma mPartnerCustomizationsUma;
 
     private final List<Runnable> mInitializeAsyncCallbacks;
-    private @Nullable PartnerHomepageListener mListener;
+    private @Nullable ObserverList<PartnerHomepageListener> mListeners;
 
     /** Provider of partner customizations. */
     public interface Provider extends CustomizationProviderDelegate {}
@@ -182,13 +184,24 @@ public class PartnerBrowserCustomizations {
     }
 
     /**
-     * Set the listener that will receive updates when partner provided homepage changes.
+     * Adds a listener that will receive updates when partner provided homepage changes.
+     *
      * @param listener {@link PartnerHomepageListener} that will receive update when partner
-     *         provided homepage changes.
+     *     provided homepage changes.
      */
-    public void setPartnerHomepageListener(PartnerHomepageListener listener) {
-        assert mListener == null;
-        mListener = listener;
+    public void addPartnerHomepageListener(PartnerHomepageListener listener) {
+        ThreadUtils.assertOnUiThread();
+        if (mListeners == null) {
+            mListeners = new ObserverList<>();
+        }
+        mListeners.addObserver(listener);
+    }
+
+    /** Removes a previously added {@link PartnerHomepageListener}. */
+    public void removePartnerHomepageListener(PartnerHomepageListener listener) {
+        if (mListeners != null) {
+            mListeners.removeObserver(listener);
+        }
     }
 
     /**
@@ -309,8 +322,10 @@ public class PartnerBrowserCustomizations {
                         }
                         mInitializeAsyncCallbacks.clear();
 
-                        if (mHomepageUriChanged && mListener != null) {
-                            mListener.onHomepageUpdate();
+                        if (mHomepageUriChanged && mListeners != null) {
+                            for (PartnerHomepageListener listener : mListeners) {
+                                listener.onHomepageUpdate();
+                            }
                         }
                         partnerCustomizationsUma.logAsyncInitFinalized(mHomepageUriChanged);
                     }
@@ -447,7 +462,9 @@ public class PartnerBrowserCustomizations {
     private void destroyInternal() {
         mInitializeAsyncCallbacks.clear();
         mPartnerCustomizationsUma = null;
-        mListener = null;
+        if (mListeners != null) {
+            mListeners.clear();
+        }
     }
 
     /**

@@ -3528,7 +3528,7 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
 
         if (id == R.id.open_home_page) {
             String homePageUrl =
-                    HomepageManager.getInstance()
+                    HomepageManager.getForProfile(currentTab.getProfile())
                             .getHomepageGurl(currentTab.isIncognito())
                             .getSpec();
             currentTab.loadUrl(new LoadUrlParams(homePageUrl, PageTransition.HOME_PAGE));

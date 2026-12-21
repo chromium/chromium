@@ -76,6 +76,7 @@ import org.chromium.chrome.browser.layouts.LayoutTestUtils;
 import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tabbed_mode.TabbedRootUiCoordinator;
@@ -726,7 +727,8 @@ public class ToolbarTest {
     public void testHomeButtonVisibility_KeepOnNtp_Toggle() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    HomepageManager.getInstance().setPrefHomepageEnabled(false);
+                    HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                            .setPrefHomepageEnabled(false);
                 });
 
         onView(allOf(withId(R.id.home_button), isDescendantOfA(withId(R.id.toolbar))))
@@ -734,7 +736,8 @@ public class ToolbarTest {
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    HomepageManager.getInstance().setPrefHomepageEnabled(true);
+                    HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                            .setPrefHomepageEnabled(true);
                 });
 
         onView(allOf(withId(R.id.home_button), isDescendantOfA(withId(R.id.toolbar))))

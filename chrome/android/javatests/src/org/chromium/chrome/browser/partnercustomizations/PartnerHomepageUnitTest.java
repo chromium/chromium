@@ -27,6 +27,7 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.homepage.HomepageManager;
 import org.chromium.chrome.browser.homepage.HomepageTestRule;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.url_constants.UrlConstantResolverFactory;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.partnercustomizations.TestPartnerBrowserCustomizationsDelayedProvider;
@@ -57,7 +58,9 @@ public class PartnerHomepageUnitTest {
     public void setUp() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    mHomepageManager = HomepageManager.getInstance();
+                    mHomepageManager =
+                            HomepageManager.getForProfileToken(
+                                    ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
                     mPartnerBrowserCustomizations = PartnerBrowserCustomizations.getInstance();
                 });
 
@@ -72,7 +75,7 @@ public class PartnerHomepageUnitTest {
 
     @After
     public void tearDown() {
-        PartnerBrowserCustomizations.destroy();
+        ThreadUtils.runOnUiThreadBlocking(PartnerBrowserCustomizations::destroy);
     }
 
     @Test

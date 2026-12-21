@@ -53,7 +53,8 @@ public class PartnerDisableBookmarksEditingUnitTest {
     public void setUp() {
         CustomizationProviderDelegateUpstreamImpl.ignoreBrowserProviderSystemPackageCheckForTesting(
                 true);
-        mPartnerBrowserCustomizations = PartnerBrowserCustomizations.getInstance();
+        mPartnerBrowserCustomizations =
+                ThreadUtils.runOnUiThreadBlocking(PartnerBrowserCustomizations::getInstance);
     }
 
     @After

@@ -46,6 +46,7 @@ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
 import org.chromium.components.browser_ui.widget.RadioButtonWithDescription;
 import org.chromium.components.browser_ui.widget.RadioButtonWithEditText;
@@ -204,11 +205,13 @@ public class HomepageSettingsUnitTest {
         Assert.assertEquals(
                 ASSERT_HOMEPAGE_LOCATION_TYPE_MISMATCH,
                 HomepageLocationType.USER_CUSTOMIZED_NTP,
-                HomepageManager.getInstance().getHomepageLocationType());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageLocationType());
         Assert.assertEquals(
                 ASSERT_HOME_SWITCH_STATUS_MISMATCH,
                 HomeButtonStatus.USER_ON,
-                HomepageManager.getInstance().getHomeButtonStatus());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomeButtonStatus());
     }
 
     @Test
@@ -237,11 +240,13 @@ public class HomepageSettingsUnitTest {
         Assert.assertEquals(
                 ASSERT_HOMEPAGE_LOCATION_TYPE_MISMATCH,
                 HomepageLocationType.USER_CUSTOMIZED_NTP,
-                HomepageManager.getInstance().getHomepageLocationType());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageLocationType());
         Assert.assertEquals(
                 ASSERT_HOME_SWITCH_STATUS_MISMATCH,
                 HomeButtonStatus.USER_ON,
-                HomepageManager.getInstance().getHomeButtonStatus());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomeButtonStatus());
     }
 
     @Test
@@ -268,11 +273,13 @@ public class HomepageSettingsUnitTest {
         Assert.assertEquals(
                 ASSERT_HOMEPAGE_LOCATION_TYPE_MISMATCH,
                 HomepageLocationType.USER_CUSTOMIZED_OTHER,
-                HomepageManager.getInstance().getHomepageLocationType());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageLocationType());
         Assert.assertEquals(
                 ASSERT_HOME_SWITCH_STATUS_MISMATCH,
                 HomeButtonStatus.USER_ON,
-                HomepageManager.getInstance().getHomeButtonStatus());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomeButtonStatus());
     }
 
     @Test
@@ -314,11 +321,13 @@ public class HomepageSettingsUnitTest {
         Assert.assertEquals(
                 ASSERT_HOMEPAGE_LOCATION_TYPE_MISMATCH,
                 HomepageLocationType.POLICY_OTHER,
-                HomepageManager.getInstance().getHomepageLocationType());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageLocationType());
         Assert.assertEquals(
                 ASSERT_HOME_SWITCH_STATUS_MISMATCH,
                 HomeButtonStatus.POLICY_ON,
-                HomepageManager.getInstance().getHomeButtonStatus());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomeButtonStatus());
     }
 
     @Test
@@ -354,11 +363,13 @@ public class HomepageSettingsUnitTest {
         Assert.assertEquals(
                 ASSERT_HOMEPAGE_LOCATION_TYPE_MISMATCH,
                 HomepageLocationType.POLICY_NTP,
-                HomepageManager.getInstance().getHomepageLocationType());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageLocationType());
         Assert.assertEquals(
                 ASSERT_HOME_SWITCH_STATUS_MISMATCH,
                 HomeButtonStatus.POLICY_ON,
-                HomepageManager.getInstance().getHomeButtonStatus());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomeButtonStatus());
     }
 
     @Test
@@ -377,7 +388,8 @@ public class HomepageSettingsUnitTest {
         Assert.assertEquals(
                 ASSERT_HOME_SWITCH_STATUS_MISMATCH,
                 HomeButtonStatus.POLICY_ON,
-                HomepageManager.getInstance().getHomeButtonStatus());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomeButtonStatus());
     }
 
     @Test
@@ -396,7 +408,8 @@ public class HomepageSettingsUnitTest {
         Assert.assertEquals(
                 ASSERT_HOME_SWITCH_STATUS_MISMATCH,
                 HomeButtonStatus.POLICY_OFF,
-                HomepageManager.getInstance().getHomeButtonStatus());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomeButtonStatus());
     }
 
     @Test
@@ -457,14 +470,18 @@ public class HomepageSettingsUnitTest {
         Assert.assertEquals(
                 ASSERT_HOMEPAGE_LOCATION_TYPE_MISMATCH,
                 HomepageLocationType.POLICY_NTP,
-                HomepageManager.getInstance().getHomepageLocationType());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageLocationType());
         Assert.assertTrue(
                 ASSERT_HOMEPAGE_LOCATION_TYPE_MISMATCH,
-                HomepageManager.getHomepageCharacterizationHelper().isNtp());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageCharacterizationHelper()
+                        .isNtp());
         Assert.assertEquals(
                 ASSERT_HOME_SWITCH_STATUS_MISMATCH,
                 HomeButtonStatus.POLICY_ON,
-                HomepageManager.getInstance().getHomeButtonStatus());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomeButtonStatus());
     }
 
     @Test
@@ -492,14 +509,18 @@ public class HomepageSettingsUnitTest {
         Assert.assertEquals(
                 ASSERT_HOMEPAGE_LOCATION_TYPE_MISMATCH,
                 HomepageLocationType.POLICY_NTP,
-                HomepageManager.getInstance().getHomepageLocationType());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageLocationType());
         Assert.assertTrue(
                 ASSERT_HOMEPAGE_LOCATION_TYPE_MISMATCH,
-                HomepageManager.getHomepageCharacterizationHelper().isNtp());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageCharacterizationHelper()
+                        .isNtp());
         Assert.assertEquals(
                 ASSERT_HOME_SWITCH_STATUS_MISMATCH,
                 HomeButtonStatus.POLICY_ON,
-                HomepageManager.getInstance().getHomeButtonStatus());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomeButtonStatus());
     }
 
     @Test
@@ -526,11 +547,14 @@ public class HomepageSettingsUnitTest {
                         .getVisibility());
         Assert.assertTrue(
                 ASSERT_HOMEPAGE_LOCATION_TYPE_MISMATCH,
-                HomepageManager.getHomepageCharacterizationHelper().isNtp());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageCharacterizationHelper()
+                        .isNtp());
         Assert.assertEquals(
                 ASSERT_HOME_SWITCH_STATUS_MISMATCH,
                 HomeButtonStatus.POLICY_ON,
-                HomepageManager.getInstance().getHomeButtonStatus());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomeButtonStatus());
     }
 
     @Test
@@ -563,11 +587,13 @@ public class HomepageSettingsUnitTest {
         Assert.assertEquals(
                 ASSERT_HOMEPAGE_LOCATION_TYPE_MISMATCH,
                 HomepageLocationType.USER_CUSTOMIZED_OTHER,
-                HomepageManager.getInstance().getHomepageLocationType());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageLocationType());
         Assert.assertEquals(
                 ASSERT_HOME_SWITCH_STATUS_MISMATCH,
                 HomeButtonStatus.POLICY_ON,
-                HomepageManager.getInstance().getHomeButtonStatus());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomeButtonStatus());
     }
 
     @Test
@@ -608,11 +634,13 @@ public class HomepageSettingsUnitTest {
         Assert.assertEquals(
                 ASSERT_HOMEPAGE_LOCATION_TYPE_MISMATCH,
                 HomepageLocationType.POLICY_OTHER,
-                HomepageManager.getInstance().getHomepageLocationType());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageLocationType());
         Assert.assertEquals(
                 ASSERT_HOME_SWITCH_STATUS_MISMATCH,
                 HomeButtonStatus.POLICY_OFF,
-                HomepageManager.getInstance().getHomeButtonStatus());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomeButtonStatus());
     }
 
     @Test
@@ -653,11 +681,13 @@ public class HomepageSettingsUnitTest {
         Assert.assertEquals(
                 ASSERT_HOMEPAGE_LOCATION_TYPE_MISMATCH,
                 HomepageLocationType.POLICY_OTHER,
-                HomepageManager.getInstance().getHomepageLocationType());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageLocationType());
         Assert.assertEquals(
                 ASSERT_HOME_SWITCH_STATUS_MISMATCH,
                 HomeButtonStatus.POLICY_ON,
-                HomepageManager.getInstance().getHomeButtonStatus());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomeButtonStatus());
     }
 
     @Test
@@ -685,11 +715,14 @@ public class HomepageSettingsUnitTest {
                         .getVisibility());
         Assert.assertTrue(
                 ASSERT_HOMEPAGE_LOCATION_TYPE_MISMATCH,
-                HomepageManager.getHomepageCharacterizationHelper().isNtp());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageCharacterizationHelper()
+                        .isNtp());
         Assert.assertEquals(
                 ASSERT_HOME_SWITCH_STATUS_MISMATCH,
                 HomeButtonStatus.POLICY_OFF,
-                HomepageManager.getInstance().getHomeButtonStatus());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomeButtonStatus());
     }
 
     @Test
@@ -717,11 +750,14 @@ public class HomepageSettingsUnitTest {
                         .getVisibility());
         Assert.assertTrue(
                 ASSERT_HOMEPAGE_LOCATION_TYPE_MISMATCH,
-                HomepageManager.getHomepageCharacterizationHelper().isNtp());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageCharacterizationHelper()
+                        .isNtp());
         Assert.assertEquals(
                 ASSERT_HOME_SWITCH_STATUS_MISMATCH,
                 HomeButtonStatus.POLICY_ON,
-                HomepageManager.getInstance().getHomeButtonStatus());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomeButtonStatus());
     }
 
     @Test
@@ -750,14 +786,18 @@ public class HomepageSettingsUnitTest {
         Assert.assertEquals(
                 ASSERT_HOMEPAGE_LOCATION_TYPE_MISMATCH,
                 HomepageLocationType.POLICY_OTHER,
-                HomepageManager.getInstance().getHomepageLocationType());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageLocationType());
         Assert.assertFalse(
                 ASSERT_HOMEPAGE_LOCATION_TYPE_MISMATCH,
-                HomepageManager.getHomepageCharacterizationHelper().isNtp());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageCharacterizationHelper()
+                        .isNtp());
         Assert.assertEquals(
                 ASSERT_HOME_SWITCH_STATUS_MISMATCH,
                 HomeButtonStatus.POLICY_ON,
-                HomepageManager.getInstance().getHomeButtonStatus());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomeButtonStatus());
     }
 
     @Test
@@ -788,14 +828,18 @@ public class HomepageSettingsUnitTest {
         Assert.assertEquals(
                 ASSERT_HOMEPAGE_LOCATION_TYPE_MISMATCH,
                 HomepageLocationType.POLICY_NTP,
-                HomepageManager.getInstance().getHomepageLocationType());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageLocationType());
         Assert.assertTrue(
                 ASSERT_HOMEPAGE_LOCATION_TYPE_MISMATCH,
-                HomepageManager.getHomepageCharacterizationHelper().isNtp());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageCharacterizationHelper()
+                        .isNtp());
         Assert.assertEquals(
                 ASSERT_HOME_SWITCH_STATUS_MISMATCH,
                 HomeButtonStatus.POLICY_ON,
-                HomepageManager.getInstance().getHomeButtonStatus());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomeButtonStatus());
     }
 
     @Test
@@ -825,11 +869,13 @@ public class HomepageSettingsUnitTest {
         Assert.assertEquals(
                 ASSERT_HOMEPAGE_LOCATION_TYPE_MISMATCH,
                 HomepageLocationType.PARTNER_PROVIDED_OTHER,
-                HomepageManager.getInstance().getHomepageLocationType());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageLocationType());
         Assert.assertEquals(
                 ASSERT_HOME_SWITCH_STATUS_MISMATCH,
                 HomeButtonStatus.USER_ON,
-                HomepageManager.getInstance().getHomeButtonStatus());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomeButtonStatus());
     }
 
     @Test
@@ -852,7 +898,8 @@ public class HomepageSettingsUnitTest {
         Assert.assertEquals(
                 ASSERT_HOMEPAGE_LOCATION_TYPE_MISMATCH,
                 HomepageLocationType.DEFAULT_NTP,
-                HomepageManager.getInstance().getHomepageLocationType());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageLocationType());
 
         // When no default homepage provided, the string should just be empty.
         Assert.assertEquals(
@@ -860,7 +907,8 @@ public class HomepageSettingsUnitTest {
         Assert.assertEquals(
                 ASSERT_HOME_SWITCH_STATUS_MISMATCH,
                 HomeButtonStatus.USER_ON,
-                HomepageManager.getInstance().getHomeButtonStatus());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomeButtonStatus());
     }
 
     @Test
@@ -888,11 +936,14 @@ public class HomepageSettingsUnitTest {
 
         Assert.assertTrue(
                 ASSERT_HOMEPAGE_MANAGER_SETTINGS,
-                HomepageManager.getInstance().getHomepageGurl(/* isIncognito= */ false).isEmpty());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomepageGurl(/* isIncognito= */ false)
+                        .isEmpty());
         Assert.assertEquals(
                 ASSERT_HOME_SWITCH_STATUS_MISMATCH,
                 HomeButtonStatus.USER_OFF,
-                HomepageManager.getInstance().getHomeButtonStatus());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomeButtonStatus());
     }
 
     /** Test toggle switch to enable/disable homepage. */
@@ -904,7 +955,8 @@ public class HomepageSettingsUnitTest {
 
         launchHomepageSettings();
 
-        HomepageManager homepageManager = HomepageManager.getInstance();
+        HomepageManager homepageManager =
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
         Assert.assertTrue(ASSERT_MESSAGE_SWITCH_ENABLE, mSwitch.isEnabled());
         Assert.assertTrue(ASSERT_MESSAGE_TITLE_ENABLED, mTitleTextView.isEnabled());
         Assert.assertTrue(ASSERT_MESSAGE_RADIO_BUTTON_ENABLED, mChromeNtpRadioButton.isEnabled());
@@ -913,7 +965,8 @@ public class HomepageSettingsUnitTest {
         Assert.assertEquals(
                 ASSERT_HOME_SWITCH_STATUS_MISMATCH,
                 HomeButtonStatus.USER_ON,
-                HomepageManager.getInstance().getHomeButtonStatus());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomeButtonStatus());
 
         // Check the widget status
         Assert.assertTrue(ASSERT_MESSAGE_RADIO_BUTTON_NTP_CHECK, mChromeNtpRadioButton.isChecked());
@@ -941,7 +994,8 @@ public class HomepageSettingsUnitTest {
         Assert.assertEquals(
                 ASSERT_HOME_SWITCH_STATUS_MISMATCH,
                 HomeButtonStatus.USER_OFF,
-                HomepageManager.getInstance().getHomeButtonStatus());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomeButtonStatus());
 
         // Check the widget status - everything should remain unchanged.
         Assert.assertTrue(ASSERT_MESSAGE_RADIO_BUTTON_NTP_CHECK, mChromeNtpRadioButton.isChecked());
@@ -960,7 +1014,8 @@ public class HomepageSettingsUnitTest {
         Assert.assertEquals(
                 ASSERT_HOME_SWITCH_STATUS_MISMATCH,
                 HomeButtonStatus.USER_ON,
-                HomepageManager.getInstance().getHomeButtonStatus());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .getHomeButtonStatus());
 
         // Check the widget status - everything should remain unchanged.
         Assert.assertTrue(ASSERT_MESSAGE_RADIO_BUTTON_NTP_CHECK, mChromeNtpRadioButton.isChecked());
@@ -982,7 +1037,8 @@ public class HomepageSettingsUnitTest {
         mHomepageTestRule.useCustomizedHomepageForTest(TEST_URL_FOO);
         launchHomepageSettings();
 
-        HomepageManager homepageManager = HomepageManager.getInstance();
+        HomepageManager homepageManager =
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
 
         // Initial state check
         Assert.assertTrue(ASSERT_MESSAGE_SWITCH_CHECK, mSwitch.isChecked());
@@ -1103,7 +1159,9 @@ public class HomepageSettingsUnitTest {
                 "HomepageManager should be updated to NTP immediately after the radio button"
                         + " is clicked.",
                 UrlUtilities.isNtpUrl(
-                        HomepageManager.getInstance().getHomepageGurl(/* isIncognito= */ false)));
+                        HomepageManager.getForProfileToken(
+                                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                                .getHomepageGurl(/* isIncognito= */ false)));
     }
 
     /**
@@ -1151,7 +1209,8 @@ public class HomepageSettingsUnitTest {
         mHomepageTestRule.useChromeNtpForTest();
         launchHomepageSettings();
 
-        HomepageManager homepageManager = HomepageManager.getInstance();
+        HomepageManager homepageManager =
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
 
         // Initial state check
         Assert.assertTrue(ASSERT_MESSAGE_SWITCH_CHECK, mSwitch.isChecked());

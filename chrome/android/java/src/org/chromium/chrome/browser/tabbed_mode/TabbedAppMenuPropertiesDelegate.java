@@ -413,7 +413,9 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
         }
 
         // Homepage
-        if (currentTab != null && HomepageManager.getInstance().shouldShowHomepageMenuItem()) {
+        if (currentTab != null
+                && HomepageManager.getForProfile(currentTab.getProfile())
+                        .shouldShowHomepageMenuItem()) {
             modelList.add(buildHomepageItem());
         }
 
@@ -637,7 +639,9 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
         }
 
         // Homepage
-        if (currentTab != null && HomepageManager.getInstance().shouldShowHomepageMenuItem()) {
+        if (currentTab != null
+                && HomepageManager.getForProfile(currentTab.getProfile())
+                        .shouldShowHomepageMenuItem()) {
             modelList.add(buildHomepageItem());
         }
 
