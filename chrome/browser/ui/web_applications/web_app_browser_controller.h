@@ -209,6 +209,10 @@ class WebAppBrowserController : public AppBrowserController,
   // given the current state of dark/light mode.
   std::optional<SkColor> GetResolvedManifestBackgroundColor() const;
 
+  // Records high-water-mark non-home tab count metrics when a tab is inserted
+  // into a tabbed app window.
+  void RecordTabInsertedMetrics();
+
   const raw_ref<WebAppProvider> provider_;
 
   // Save the display mode at time of launch. The web app display mode may
@@ -227,6 +231,12 @@ class WebAppBrowserController : public AppBrowserController,
   // Save this at launch time in case it changes with a manifest update while
   // the window is open.
   const bool has_pinned_home_tab_ = false;
+
+  // High-water mark of concurrent non-home tabs reached in this tabbed app
+  // window, used to emit threshold counts once per level. Starts at -1 so
+  // bucket 0 is emitted once for every tabbed window (including home-tab-only
+  // windows).
+  int max_non_home_tabs_reached_ = -1;
 
   // Per-window Window Controls Overlay enabled state.
   // Allows each window of the same app to have independent WCO state.

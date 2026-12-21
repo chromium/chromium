@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <optional>
+#include <utility>
 
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
@@ -13,6 +14,7 @@
 #include "base/strings/string_util.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
@@ -78,6 +80,7 @@
 #include "components/tabs/public/tab_interface.h"
 #include "components/url_formatter/url_formatter.h"
 #include "components/webapps/browser/install_result_code.h"
+#include "components/webapps/common/web_app_id.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
@@ -92,11 +95,15 @@
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_utils.h"
 #include "content/public/test/url_loader_interceptor.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/mojom/manifest/display_mode.mojom-shared.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/views/view_utils.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/wm/window_pin_util.h"
@@ -114,6 +121,11 @@ constexpr SkColor kAppBackgroundColor = SK_ColorBLUE;
 // The page shouldn't have a manifest so no updating will occur to override
 // our settings.
 constexpr char kAppPath[] = "/web_apps/no_manifest.html";
+
+constexpr char kMaxNonHomeTabsHasHomeTabHistogram[] =
+    "WebApp.TabbedWindow.MaxNonHomeTabs.HasHomeTab";
+constexpr char kMaxNonHomeTabsNoHomeTabHistogram[] =
+    "WebApp.TabbedWindow.MaxNonHomeTabs.NoHomeTab";
 
 class TabAddedAndRemovedWaiter : public TabStripModelObserver {
  public:
@@ -2139,6 +2151,210 @@ IN_PROC_BROWSER_TEST_F(WebAppTabStripBrowserTest, HomeTabCantBeClosedViaUI) {
   // Last tab (home tab) can be closed when it is the only remaining tab.
   CloseTabFor(browser_view, 0);
   EXPECT_EQ(tab_strip_model->count(), 0);
+}
+
+IN_PROC_BROWSER_TEST_F(WebAppTabStripBrowserTest,
+                       MetricsTabbedWindowWithoutHomeTab) {
+  base::HistogramTester histogram_tester;
+  App app = InstallAndLaunch();
+  TabStripModel* tab_strip = app.browser->GetTabStripModel();
+
+  ASSERT_EQ(tab_strip->count(), 1);
+  ASSERT_FALSE(HasPinnedHomeTab(tab_strip));
+
+  EXPECT_THAT(histogram_tester.GetAllSamples(kMaxNonHomeTabsNoHomeTabHistogram),
+              testing::ElementsAre(base::Bucket(0, 1), base::Bucket(1, 1)));
+
+  // Opening a 2nd tab reaches threshold 2.
+  chrome::NewTab(app.browser, NewTabTypes::kNoUserAction);
+  ASSERT_EQ(tab_strip->count(), 2);
+  EXPECT_THAT(histogram_tester.GetAllSamples(kMaxNonHomeTabsNoHomeTabHistogram),
+              testing::ElementsAre(base::Bucket(0, 1), base::Bucket(1, 1),
+                                   base::Bucket(2, 1)));
+
+  // Closing back down to 1 and reopening a 2nd tab must not double-count
+  // bucket 2.
+  tab_strip->CloseWebContentsAt(1, TabCloseTypes::CLOSE_NONE);
+  ASSERT_EQ(tab_strip->count(), 1);
+  chrome::NewTab(app.browser, NewTabTypes::kNoUserAction);
+  ASSERT_EQ(tab_strip->count(), 2);
+  EXPECT_THAT(histogram_tester.GetAllSamples(kMaxNonHomeTabsNoHomeTabHistogram),
+              testing::ElementsAre(base::Bucket(0, 1), base::Bucket(1, 1),
+                                   base::Bucket(2, 1)));
+
+  // Opening a 3rd tab reaches threshold 3.
+  chrome::NewTab(app.browser, NewTabTypes::kNoUserAction);
+  ASSERT_EQ(tab_strip->count(), 3);
+  EXPECT_THAT(histogram_tester.GetAllSamples(kMaxNonHomeTabsNoHomeTabHistogram),
+              testing::ElementsAre(base::Bucket(0, 1), base::Bucket(1, 1),
+                                   base::Bucket(2, 1), base::Bucket(3, 1)));
+  histogram_tester.ExpectTotalCount(kMaxNonHomeTabsHasHomeTabHistogram, 0);
+}
+
+IN_PROC_BROWSER_TEST_F(WebAppTabStripBrowserTest,
+                       MetricsTabbedWindowWithPinnedHomeTab) {
+  GURL start_url =
+      embedded_test_server()->GetURL("/web_apps/tab_strip_customizations.html");
+  webapps::AppId app_id = InstallWebAppInNewTabAndClose(browser(), start_url);
+
+  base::HistogramTester histogram_tester;
+  BrowserWindowInterface* app_browser = LaunchWebAppBrowser(app_id);
+  TabStripModel* tab_strip = app_browser->GetTabStripModel();
+
+  ASSERT_TRUE(registrar().IsTabbedWindowModeEnabled(app_id));
+  ASSERT_EQ(tab_strip->count(), 1);
+  ASSERT_TRUE(HasPinnedHomeTab(tab_strip));
+
+  // The pinned home tab emits only bucket 0 (0 non-home tabs).
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples(kMaxNonHomeTabsHasHomeTabHistogram),
+      testing::ElementsAre(base::Bucket(0, 1)));
+
+  // 1st non-home content tab emits bucket 1.
+  chrome::NewTab(app_browser, NewTabTypes::kNoUserAction);
+  ASSERT_EQ(tab_strip->count(), 2);
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples(kMaxNonHomeTabsHasHomeTabHistogram),
+      testing::ElementsAre(base::Bucket(0, 1), base::Bucket(1, 1)));
+
+  // 2nd non-home content tab emits bucket 2.
+  chrome::NewTab(app_browser, NewTabTypes::kNoUserAction);
+  ASSERT_EQ(tab_strip->count(), 3);
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples(kMaxNonHomeTabsHasHomeTabHistogram),
+      testing::ElementsAre(base::Bucket(0, 1), base::Bucket(1, 1),
+                           base::Bucket(2, 1)));
+  histogram_tester.ExpectTotalCount(kMaxNonHomeTabsNoHomeTabHistogram, 0);
+}
+
+IN_PROC_BROWSER_TEST_F(WebAppTabStripBrowserTest,
+                       MetricsNonTabbedStandaloneWindow) {
+  Profile* profile = browser()->GetProfile();
+  auto web_app_info = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
+      embedded_test_server()->GetURL(kAppPath));
+  web_app_info->title = u"Test app";
+  web_app_info->display_mode = DisplayMode::kStandalone;
+  web_app_info->user_display_mode = mojom::UserDisplayMode::kStandalone;
+  webapps::AppId app_id = test::InstallWebApp(profile, std::move(web_app_info));
+
+  base::HistogramTester histogram_tester;
+  BrowserWindowInterface* app_browser =
+      web_app::LaunchWebAppBrowser(profile, app_id);
+  ASSERT_FALSE(
+      web_app::AppBrowserController::From(app_browser)->has_tab_strip());
+
+  histogram_tester.ExpectTotalCount(kMaxNonHomeTabsHasHomeTabHistogram, 0);
+  histogram_tester.ExpectTotalCount(kMaxNonHomeTabsNoHomeTabHistogram, 0);
+}
+
+IN_PROC_BROWSER_TEST_F(WebAppTabStripBrowserTest,
+                       MetricsReparentingHomeTabDoesNotOvercount) {
+  GURL start_url =
+      embedded_test_server()->GetURL("/web_apps/tab_strip_customizations.html");
+  webapps::AppId app_id = InstallWebAppInNewTabAndClose(browser(), start_url);
+
+  base::HistogramTester histogram_tester;
+  BrowserWindowInterface* app_browser = LaunchWebAppBrowser(app_id);
+  TabStripModel* tab_strip = app_browser->GetTabStripModel();
+  ASSERT_EQ(tab_strip->count(), 1);
+  ASSERT_TRUE(HasPinnedHomeTab(tab_strip));
+
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples(kMaxNonHomeTabsHasHomeTabHistogram),
+      testing::ElementsAre(base::Bucket(0, 1)));
+
+  // Reparenting a home-tab URL into a home-tab-only window momentarily inserts
+  // a second pinned tab before removing the old one; verify bucket 1 is not
+  // emitted.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), start_url));
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  EXPECT_EQ(app_browser,
+            web_app::ReparentWebContentsIntoAppBrowser(web_contents, app_id));
+  ASSERT_EQ(tab_strip->count(), 1);
+  ASSERT_TRUE(HasPinnedHomeTab(tab_strip));
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples(kMaxNonHomeTabsHasHomeTabHistogram),
+      testing::ElementsAre(base::Bucket(0, 1)));
+
+  // Open 1 non-home tab, then reparent the home-tab URL again; verify bucket 2
+  // is not emitted.
+  chrome::NewTab(app_browser, NewTabTypes::kNoUserAction);
+  ASSERT_EQ(tab_strip->count(), 2);
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples(kMaxNonHomeTabsHasHomeTabHistogram),
+      testing::ElementsAre(base::Bucket(0, 1), base::Bucket(1, 1)));
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), start_url));
+  web_contents = browser()->GetTabStripModel()->GetActiveWebContents();
+  EXPECT_EQ(app_browser,
+            web_app::ReparentWebContentsIntoAppBrowser(web_contents, app_id));
+  ASSERT_EQ(tab_strip->count(), 2);
+  ASSERT_TRUE(HasPinnedHomeTab(tab_strip));
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples(kMaxNonHomeTabsHasHomeTabHistogram),
+      testing::ElementsAre(base::Bucket(0, 1), base::Bucket(1, 1)));
+  histogram_tester.ExpectTotalCount(kMaxNonHomeTabsNoHomeTabHistogram, 0);
+}
+
+IN_PROC_BROWSER_TEST_F(WebAppTabStripBrowserTest,
+                       MetricsMoveTabsBetweenWindows) {
+  GURL start_url =
+      embedded_test_server()->GetURL("/web_apps/tab_strip_customizations.html");
+  webapps::AppId app_id = InstallWebAppInNewTabAndClose(browser(), start_url);
+
+  base::HistogramTester histogram_tester;
+  BrowserWindowInterface* app_browser1 = LaunchWebAppBrowser(app_id);
+  TabStripModel* tab_strip1 = app_browser1->GetTabStripModel();
+  ASSERT_EQ(tab_strip1->count(), 1);
+  ASSERT_TRUE(HasPinnedHomeTab(tab_strip1));
+
+  // Open 1 non-home tab in window 1 (reaches threshold 1).
+  chrome::NewTab(app_browser1, NewTabTypes::kNoUserAction);
+  ASSERT_EQ(tab_strip1->count(), 2);
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples(kMaxNonHomeTabsHasHomeTabHistogram),
+      testing::ElementsAre(base::Bucket(0, 1), base::Bucket(1, 1)));
+
+  // Move the non-home tab into a second window of the same app. Window 2 gets
+  // a pinned home tab plus the moved tab (emitting buckets 0 and 1); window 1
+  // drops back to home-tab-only while retaining its high-water mark of 1.
+  ui_test_utils::BrowserCreatedObserver browser_created_observer;
+  chrome::MoveTabsToNewWindow(app_browser1, {1});
+  BrowserWindowInterface* app_browser2 = browser_created_observer.Wait();
+  ASSERT_TRUE(app_browser2);
+  ASSERT_NE(app_browser1, app_browser2);
+  TabStripModel* tab_strip2 = app_browser2->GetTabStripModel();
+  ASSERT_EQ(tab_strip1->count(), 1);
+  ASSERT_EQ(tab_strip2->count(), 2);
+  ASSERT_TRUE(HasPinnedHomeTab(tab_strip2));
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples(kMaxNonHomeTabsHasHomeTabHistogram),
+      testing::ElementsAre(base::Bucket(0, 2), base::Bucket(1, 2)));
+
+  // Open 1 non-home tab in window 1 (already reached 1, so no new bucket) and
+  // 2 more non-home tabs in window 2 (reaches thresholds 2 and 3).
+  chrome::NewTab(app_browser1, NewTabTypes::kNoUserAction);
+  ASSERT_EQ(tab_strip1->count(), 2);
+  chrome::NewTab(app_browser2, NewTabTypes::kNoUserAction);
+  chrome::NewTab(app_browser2, NewTabTypes::kNoUserAction);
+  ASSERT_EQ(tab_strip2->count(), 4);
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples(kMaxNonHomeTabsHasHomeTabHistogram),
+      testing::ElementsAre(base::Bucket(0, 2), base::Bucket(1, 2),
+                           base::Bucket(2, 1), base::Bucket(3, 1)));
+
+  // Move 2 non-home tabs from window 2 into window 1 (which already has a
+  // non-home tab). Window 1 advances from 1 to 3 non-home tabs, emitting
+  // buckets 2 and 3; window 2's high-water mark is unchanged.
+  chrome::MoveTabsToExistingWindow(app_browser2, app_browser1, {1, 2});
+  ASSERT_EQ(tab_strip2->count(), 2);
+  ASSERT_EQ(tab_strip1->count(), 4);
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples(kMaxNonHomeTabsHasHomeTabHistogram),
+      testing::ElementsAre(base::Bucket(0, 2), base::Bucket(1, 2),
+                           base::Bucket(2, 2), base::Bucket(3, 2)));
+  histogram_tester.ExpectTotalCount(kMaxNonHomeTabsNoHomeTabHistogram, 0);
 }
 
 }  // namespace web_app

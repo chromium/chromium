@@ -3192,6 +3192,34 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="WebApp.TabbedWindow.MaxNonHomeTabs.{HomeTab}" units="tabs"
+    expires_after="2027-11-01">
+  <owner>atwilson@google.com</owner>
+  <owner>pwa-team@google.com</owner>
+  <summary>
+    Tracks the peak number of concurrent tabs reached in {HomeTab}. Excludes
+    ChromeOS System Web Apps.
+
+    Recorded as tabs are inserted whenever the count reaches a new high for the
+    window, logging each bucket from 0 up to the new peak once (capped at 51).
+    For example, a window that reaches 2 tabs logs 0, 1, and 2 once each, so
+    bucket N is the number of windows that reached at least N tabs. Because each
+    window logs multiple samples, UMA averages and percentiles are not
+    meaningful.
+  </summary>
+  <token key="HomeTab">
+    <variant name="HasHomeTab"
+        summary="a tabbed web app window with a pinned home tab (pinned home
+                 tabs are omitted from the count, so bucket 0 counts all
+                 windows and bucket 1 counts windows that opened at least one
+                 additional tab)"/>
+    <variant name="NoHomeTab"
+        summary="a tabbed web app window without a pinned home tab (buckets 0
+                 and 1 both count all windows, and bucket 2 counts windows
+                 that opened at least one additional tab)"/>
+  </token>
+</histogram>
+
 <histogram name="WebApp.TotalIconsMemory.DownloadedForUpdate" units="MB"
     expires_after="2027-09-29">
   <owner>dibyapal@chromium.org</owner>
