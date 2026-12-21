@@ -179,6 +179,26 @@ class GenericFileSystemTests(object):
         with self.fs.lock_file(lock_path):
             pass
 
+    def test_files_under_skips_full_paths(self):
+        root = self.fs.join(self.generic_test_dir, 'web_tests')
+        keep = self.fs.join(root, 'external', 'other', 'keep.html')
+        keep_same_name = self.fs.join(root, 'other', 'wpt', 'keep.html')
+        skip = self.fs.join(root, 'external', 'wpt', 'skip.html')
+        for path in (keep, keep_same_name, skip):
+            self.fs.maybe_make_directory(self.fs.dirname(path))
+            self.fs.write_text_file(path, '')
+
+        wpt_dir = self.fs.join(root, 'external', 'wpt')
+        self.assertEqual(
+            self.fs.files_under(self.fs.join(root, 'external'), [wpt_dir]),
+            [keep],
+        )
+        self.assertCountEqual(
+            self.fs.files_under(root, [wpt_dir]), [keep, keep_same_name]
+        )
+        self.assertEqual(self.fs.files_under(wpt_dir, [wpt_dir]), [])
+        self.assertEqual(self.fs.files_under(root, ['wpt']), [keep])
+
 
 class RealFileSystemTest(unittest.TestCase, GenericFileSystemTests):
     def setUp(self):

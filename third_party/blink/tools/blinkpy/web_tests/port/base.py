@@ -1442,7 +1442,10 @@ class Port(object):
         )
         # Also ignore all WPT directories. Note that this is only an
         # optimization; is_non_wpt_test_file should skip WPT regardless.
-        skipped_directories |= set(self.WPT_DIRS)
+        skipped_directories |= {
+            self._filesystem.normpath(self.abspath_for_test(wpt_dir))
+            for wpt_dir in self.WPT_DIRS
+        }
         files = find_files.find(
             self._filesystem,
             self.web_tests_dir(),

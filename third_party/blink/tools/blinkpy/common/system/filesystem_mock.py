@@ -167,19 +167,24 @@ class MockFileSystem(object):
                 files.append(path)
             return files
 
-        if self.basename(path) in dirs_to_skip:
+        if path in dirs_to_skip or self.basename(path) in dirs_to_skip:
             return []
 
         if not path.endswith(self.sep):
             path += self.sep
 
         dir_substrings = [self.sep + d + self.sep for d in dirs_to_skip]
+        skipped_dir_prefixes = tuple(
+            d + self.sep for d in dirs_to_skip if d.startswith(path)
+        )
         for filename in self.files:
             if not filename.startswith(path):
                 continue
 
             suffix = filename[len(path) - 1 :]
-            if any(dir_substring in suffix for dir_substring in dir_substrings):
+            if filename.startswith(skipped_dir_prefixes) or any(
+                dir_substring in suffix for dir_substring in dir_substrings
+            ):
                 continue
 
             dirpath, basename = self._split(filename)

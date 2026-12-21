@@ -149,8 +149,9 @@ class FileSystem(object):
         """Walks the filesystem tree under the given path in top-down order.
 
         Args:
-            dirs_to_skip: A list of directories to skip over during the
-                traversal (e.g., .svn, resources, etc.).
+            dirs_to_skip: A list of directory names or normalized absolute
+                directory paths to skip over during the traversal (e.g., .svn,
+                resources, etc.).
             file_filter: If not None, the filter will be invoked with the
                 filesystem object and the dirname and basename of each file
                 found. The file is included in the result if the callback
@@ -171,13 +172,16 @@ class FileSystem(object):
                 files.append(path)
             return files
 
-        if self.basename(path) in dirs_to_skip:
+        if path in dirs_to_skip or self.basename(path) in dirs_to_skip:
             return []
 
         for dirpath, dirnames, filenames in os.walk(path):
-            for d in dirs_to_skip:
-                if d in dirnames:
-                    dirnames.remove(d)
+            dirnames[:] = [
+                d
+                for d in dirnames
+                if d not in dirs_to_skip
+                and self.join(dirpath, d) not in dirs_to_skip
+            ]
 
             for filename in filenames:
                 if file_filter(self, dirpath, filename):
