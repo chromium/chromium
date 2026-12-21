@@ -58,6 +58,8 @@ screenshots_lists = [
   "tips/DockingBling_darkmode.json",
   "tips/LensSearchWhatYouSee.json",
   "tips/LensSearchWhatYouSee_darkmode.json",
+  "tips/use_chrome_by_default.json",
+  "tips/use_chrome_by_default_darkmode.json",
   "m143/BlingEnterpriseProfiles.json",
   "m143/BlingEnterpriseProfiles_darkmode.json",
 ]

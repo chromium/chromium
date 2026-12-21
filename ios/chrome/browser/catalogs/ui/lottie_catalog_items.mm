@@ -443,7 +443,8 @@ NSArray<LottieCatalogItem*>* WhatsNewItems() {
   for (NSString* name in @[
          @"BlingEnterpriseProfiles", @"BlingEnterpriseProfiles_darkmode",
          @"DockingBling", @"DockingBling_darkmode", @"LensSearchWhatYouSee",
-         @"LensSearchWhatYouSee_darkmode"
+         @"LensSearchWhatYouSee_darkmode", @"use_chrome_by_default",
+         @"use_chrome_by_default_darkmode"
        ]) {
     [items addObject:CatalogItemWithBackground(name, kWhatsNewFeature,
                                                backgroundColor)];

@@ -116,7 +116,7 @@
 			<key>Subtitle</key>
 			<string>IDS_IOS_DEFAULT_BROWSER_VIDEO_PROMO_SUBTITLE_TEXT</string>
 			<key>ImageName</key>
-			<string>default_browser_animation</string>
+			<string>use_chrome_by_default</string>
 			<key>ImageTexts</key>
 			<dict>
 				<key>IDS_DEFAULT_BROWSER_APP</key>

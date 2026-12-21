@@ -19,6 +19,7 @@ source_set("ui") {
     "//base:i18n",
     "//build:branding_buildflags",
     "//ios/chrome/app/strings",
+    "//ios/chrome/browser/default_browser/promo/resources:animation_files",
     "//ios/chrome/browser/first_run/model",
     "//ios/chrome/browser/first_run/public:constants",
     "//ios/chrome/browser/first_run/public:features",

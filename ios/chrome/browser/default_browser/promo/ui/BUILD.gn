@@ -16,6 +16,7 @@ source_set("ui") {
     "//base:i18n",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/default_browser/promo/resources",
+    "//ios/chrome/browser/default_browser/promo/resources:animation_files",
     "//ios/chrome/browser/settings/ui_bundled/cells",
     "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/browser/shared/ui:buildflags",
