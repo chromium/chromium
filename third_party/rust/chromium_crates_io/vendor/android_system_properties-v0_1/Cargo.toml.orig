@@ -1,19 +1,18 @@
 [package]
 name = "android_system_properties"
 description = "Minimal Android system properties wrapper"
-version = "0.1.6"
+version = "0.1.7"
 authors = ["Nicolas Silva <nical@fastmail.com>"]
 edition = "2018"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/nical/android_system_properties"
-homepage = "https://github.com/nical/android_system_properties"
 documentation = "https://docs.rs/android_system_properties"
 readme = "README.md"
 keywords = [
     "android",
 ]
 
-[dependencies]
+[target.'cfg(target_os = "android")'.dependencies]
 libc = "0.2.126"
 
 [package.metadata.docs.rs]

@@ -28,8 +28,8 @@
 //!
 //! Licensed under either of
 //!
-//!  * Apache License, Version 2.0 ([LICENSE-APACHE] or <http://www.apache.org/licenses/LICENSE-2.0>)
-//!  * MIT license ([LICENSE-MIT] or <http://opensource.org/licenses/MIT>)
+//!  * Apache License, Version 2.0 ([LICENSE-APACHE] or <https://www.apache.org/licenses/LICENSE-2.0>)
+//!  * MIT license ([LICENSE-MIT] or <https://opensource.org/license/mit>)
 //!
 //! at your option.
 //!
@@ -49,14 +49,27 @@ use std::mem;
 ///
 /// # Safety
 ///
-/// `payload` must point to a live, initialized `Option<String>` and `value` must
-/// be a valid nul-terminated string.
+/// `payload` must point to a live, initialized `Option<String>` and, when non-null,
+/// `value` must point to a valid nul-terminated string.
 ///
-/// Must not unwind: it is called from C. Values that are not valid UTF-8 are
-/// reported as `None` rather than panicking.
-unsafe extern "C" fn property_callback(payload: *mut Option<String>, _name: *const c_char, value: *const c_char, _serial: u32) {
+/// Must not unwind: it is called from C. Empty values and values that are not valid
+/// UTF-8 are reported as `None` rather than panicking.
+unsafe extern "C" fn property_callback(
+    payload: *mut Option<String>,
+    _name: *const c_char,
+    value: *const c_char,
+    _serial: u32,
+) {
+    if value.is_null() {
+        (*payload) = None;
+        return;
+    }
     let cvalue = CStr::from_ptr(value);
-    (*payload) = cvalue.to_str().ok().map(|s| s.to_string());
+    (*payload) = cvalue
+        .to_str()
+        .ok()
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string());
 }
 
 type Callback = unsafe extern "C" fn(*mut Option<String>, *const c_char, *const c_char, u32);
@@ -147,7 +160,7 @@ impl AndroidSystemProperties {
 
     /// Retrieve a system property.
     ///
-    /// Returns None if the operation fails.
+    /// Returns None if the operation fails or the property is empty.
     ///
     /// # Example
     ///
@@ -166,7 +179,7 @@ impl AndroidSystemProperties {
 
     /// Retrieve a system property using a [`CStr`] key.
     ///
-    /// Returns None if the operation fails.
+    /// Returns None if the operation fails or the property is empty.
     ///
     /// # Example
     ///
@@ -190,7 +203,7 @@ impl AndroidSystemProperties {
             }
 
             // `property_callback` writes the value into `result`. It is left as
-            // `None` if the property's value is not valid UTF-8.
+            // `None` if the property's value is empty or not valid UTF-8.
             let mut result = None;
 
             unsafe {
@@ -227,9 +240,130 @@ impl AndroidSystemProperties {
 impl Drop for AndroidSystemProperties {
     fn drop(&mut self) {
         if !self.libc_so.is_null() {
+            #[cfg(target_os = "android")]
             unsafe {
                 libc::dlclose(self.libc_so);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::ptr;
+
+    struct FakeProp {
+        name: &'static [u8],
+        value: Option<&'static [u8]>,
+        serial: u32,
+    }
+
+    static FAKE_PROPS: &[FakeProp] = &[
+        FakeProp {
+            name: b"persist.sys.timezone\0",
+            value: Some(b"Europe/Paris\0"),
+            serial: 1,
+        },
+        FakeProp {
+            name: b"persist.sys.cleared\0",
+            value: Some(b"\0"),
+            serial: 2,
+        },
+        FakeProp {
+            name: b"persist.sys.bad_utf8\0",
+            value: Some(b"\xff\xfe\0"),
+            serial: 3,
+        },
+        FakeProp {
+            name: b"persist.sys.null_val\0",
+            value: None,
+            serial: 4,
+        },
+    ];
+
+    unsafe extern "C" fn mock_find(name: *const c_char) -> *const c_void {
+        let key = CStr::from_ptr(name).to_bytes_with_nul();
+        for prop in FAKE_PROPS {
+            if prop.name == key {
+                return (prop as *const FakeProp).cast();
+            }
+        }
+        ptr::null()
+    }
+
+    unsafe extern "C" fn mock_read_callback(
+        info: *const c_void,
+        callback: Callback,
+        cookie: *mut Option<String>,
+    ) {
+        let prop = &*info.cast::<FakeProp>();
+        let value_ptr = match prop.value {
+            Some(bytes) => bytes.as_ptr().cast::<c_char>(),
+            None => ptr::null(),
+        };
+        callback(cookie, prop.name.as_ptr().cast::<c_char>(), value_ptr, prop.serial);
+    }
+
+    unsafe extern "C" fn mock_get(name: *const c_char, value: *mut c_char) -> c_int {
+        let key = CStr::from_ptr(name).to_bytes_with_nul();
+        let bytes: &[u8] = match key {
+            b"persist.sys.timezone\0" => b"Europe/Paris",
+            b"ro.build.version.sdk\0" => b"34",
+            b"persist.sys.cleared\0" => b"",
+            b"persist.sys.bad_utf8\0" => b"\xff\xfe",
+            b"persist.sys.max_len\0" => &[b'a'; 91],
+            b"persist.sys.error\0" => return -1,
+            _ => {
+                *value = 0;
+                return 0;
+            }
+        };
+        ptr::copy_nonoverlapping(bytes.as_ptr().cast::<c_char>(), value, bytes.len());
+        *value.add(bytes.len()) = 0;
+        bytes.len() as c_int
+    }
+
+    #[test]
+    fn read_callback_handles_empty_invalid_and_missing_properties() {
+        let props = AndroidSystemProperties {
+            libc_so: ptr::null_mut(),
+            get_fn: None,
+            find_fn: Some(mock_find),
+            read_callback_fn: Some(mock_read_callback),
+        };
+
+        assert_eq!(props.get("persist.sys.timezone").as_deref(), Some("Europe/Paris"));
+        assert_eq!(props.get("persist.sys.cleared"), None);
+        assert_eq!(props.get("persist.sys.bad_utf8"), None);
+        assert_eq!(props.get("persist.sys.null_val"), None);
+        assert_eq!(props.get("persist.sys.missing"), None);
+        assert_eq!(props.get("illegal\0name"), None);
+    }
+
+    #[test]
+    fn legacy_get_fallback_matches_callback_semantics() {
+        let props = AndroidSystemProperties {
+            libc_so: ptr::null_mut(),
+            get_fn: Some(mock_get),
+            find_fn: None,
+            read_callback_fn: None,
+        };
+
+        let key = CStr::from_bytes_with_nul(b"persist.sys.timezone\0").unwrap();
+        assert_eq!(props.get_from_cstr(key).as_deref(), Some("Europe/Paris"));
+        assert_eq!(props.get("ro.build.version.sdk").as_deref(), Some("34"));
+        assert_eq!(props.get("persist.sys.cleared"), None);
+        assert_eq!(props.get("persist.sys.bad_utf8"), None);
+        assert_eq!(props.get("persist.sys.error"), None);
+        assert_eq!(props.get("persist.sys.missing"), None);
+        assert_eq!(props.get("persist.sys.max_len").as_deref(), Some(&*"a".repeat(91)));
+    }
+
+    #[cfg(not(target_os = "android"))]
+    #[test]
+    fn non_android_stub_returns_none_and_drops_cleanly() {
+        let props = AndroidSystemProperties::new();
+        assert_eq!(props.get("persist.sys.timezone"), None);
     }
 }

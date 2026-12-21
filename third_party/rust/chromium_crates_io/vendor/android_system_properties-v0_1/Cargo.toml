@@ -12,7 +12,7 @@
 [package]
 edition = "2018"
 name = "android_system_properties"
-version = "0.1.6"
+version = "0.1.7"
 authors = ["Nicolas Silva <nical@fastmail.com>"]
 build = false
 autolib = false
@@ -21,7 +21,6 @@ autoexamples = false
 autotests = false
 autobenches = false
 description = "Minimal Android system properties wrapper"
-homepage = "https://github.com/nical/android_system_properties"
 documentation = "https://docs.rs/android_system_properties"
 readme = "README.md"
 keywords = ["android"]
@@ -46,5 +45,5 @@ path = "src/lib.rs"
 name = "time_zone"
 path = "examples/time_zone.rs"
 
-[dependencies.libc]
+[target.'cfg(target_os = "android")'.dependencies.libc]
 version = "0.2.126"
