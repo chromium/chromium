@@ -12,6 +12,7 @@
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
 #include "chrome/browser/ui/views/bubble/webui_bubble_manager_observer.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "extensions/common/extension_id.h"
 #include "ui/views/bubble/bubble_border.h"
 #include "ui/views/mouse_watcher.h"
@@ -19,6 +20,7 @@
 #include "ui/views/widget/widget_observer.h"
 
 class BrowserWindowInterface;
+class ExtensionPopup;
 class WebUIBubbleManager;
 
 namespace gfx {
@@ -32,10 +34,12 @@ class Widget;
 
 namespace agents {
 
-// Shows the chrome://agents-flyout WebUI for one agent or for all agents in a
-// bubble. There is at most one flyout per window, so showing the flyout for one
-// target replaces the flyout for any other. The anchor is supplied by the
-// caller so this is independent of where the agents' entry points live.
+// Shows the flyout for one agent or for all agents in a bubble: either the
+// chrome://agents-flyout WebUI or, for one agent, the agent extension's action
+// popup, depending on the flyout content preference. There is at most one
+// flyout per window, so showing the flyout for one target replaces the flyout
+// for any other. The anchor is supplied by the caller so this is independent
+// of where the agents' entry points live.
 class AgentFlyoutBubbleController : public views::MouseWatcherListener,
                                     public views::WidgetObserver,
                                     public WebUIBubbleManagerObserver {
@@ -116,6 +120,23 @@ class AgentFlyoutBubbleController : public views::MouseWatcherListener,
 
   void ShowImpl(views::View* anchor, const Target& target, bool for_hover);
 
+  // Shows the flyout content picked by the flyout content preference for
+  // `target_`. Returns false if nothing was shown.
+  bool ShowFlyoutContent(views::View* anchor, bool for_hover);
+
+  // Shows the action popup of `target_`. Returns false if the agent's
+  // action is hidden or has no popup for the active tab.
+  bool ShowExtensionPopup(views::View* anchor, bool for_hover);
+
+  // Closes the extension popup or WebUI bubble, whichever is showing.
+  void CloseFlyoutContent();
+
+  // Synchronously finishes closing the widget returned by GetBubbleWidget() if
+  // it is closing asynchronously.
+  void FinishClosing();
+
+  // Returns the widget of the shown extension popup if there is one, else the
+  // WebUI bubble's widget.
   views::Widget* GetBubbleWidget() const;
 
   // Whether `screen_point` is over the hover anchor or the visible flyout.
@@ -136,6 +157,12 @@ class AgentFlyoutBubbleController : public views::MouseWatcherListener,
       bubble_manager_observation_{this};
   base::ScopedObservation<views::Widget, views::WidgetObserver>
       bubble_widget_observation_{this};
+  // The agent's extension popup while it is shown. Its widget is observed by
+  // `bubble_widget_observation_`, and this is cleared when it is destroyed.
+  raw_ptr<ExtensionPopup> extension_popup_ = nullptr;
+
+  // Closes the flyout when the flyout content preference changes.
+  PrefChangeRegistrar pref_change_registrar_;
 
   // Whether the flyout is being shown for a hover.
   bool showing_for_hover_ = false;

@@ -4,29 +4,41 @@
 
 #include "chrome/browser/ui/views/agents/agent_flyout_bubble_controller.h"
 
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "base/files/file_path.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
+#include "chrome/browser/extensions/chrome_test_extension_loader.h"
+#include "chrome/browser/extensions/extension_view_host.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/views/bubble/webui_bubble_manager.h"
+#include "chrome/browser/ui/views/extensions/extension_popup.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/webui/top_chrome/webui_contents_wrapper.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/url_constants.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "extensions/common/extension.h"
 #include "extensions/common/extension_id.h"
+#include "extensions/test/test_extension_dir.h"
 #include "net/base/url_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/views/bubble/bubble_border.h"
@@ -71,6 +83,35 @@ class AgentFlyoutBubbleControllerBrowserTest : public InProcessBrowserTest {
         ->GetLastCommittedURL();
   }
 
+  void SetFlyoutContent(prefs::FlyoutContent content) {
+    browser()->GetProfile()->GetPrefs()->SetInteger(prefs::kAgentsFlyoutContent,
+                                                    static_cast<int>(content));
+  }
+
+  // Loads an extension whose action has a popup if `with_popup` is true.
+  scoped_refptr<const extensions::Extension> LoadAgentExtension(
+      bool with_popup) {
+    extensions::TestExtensionDir& test_extension_dir =
+        *test_extension_dirs_.emplace_back(
+            std::make_unique<extensions::TestExtensionDir>());
+    test_extension_dir.WriteManifest(with_popup ? R"({
+                       "name": "Test Agent",
+                       "manifest_version": 3,
+                       "version": "0.1",
+                       "action": { "default_popup": "popup.html" }
+                     })"
+                                                : R"({
+                       "name": "Test Agent",
+                       "manifest_version": 3,
+                       "version": "0.1",
+                       "action": {}
+                     })");
+    test_extension_dir.WriteFile(FILE_PATH_LITERAL("popup.html"),
+                                 "<html>Agent popup</html>");
+    return extensions::ChromeTestExtensionLoader(browser()->GetProfile())
+        .LoadExtension(test_extension_dir.UnpackedPath());
+  }
+
   std::string GetLoadedExtensionId(AgentFlyoutBubbleController& controller) {
     std::string extension_id;
     net::GetValueForKeyInQuery(GetLoadedUrl(controller), "extension_id",
@@ -80,6 +121,8 @@ class AgentFlyoutBubbleControllerBrowserTest : public InProcessBrowserTest {
 
  private:
   base::test::ScopedFeatureList feature_list_{features::kAgents};
+  std::vector<std::unique_ptr<extensions::TestExtensionDir>>
+      test_extension_dirs_;
 };
 
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest, ShowAndClose) {
@@ -320,6 +363,92 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
   controller.Show(anchor(), kExtensionIdA);
   ASSERT_TRUE(WaitForVisible(controller));
   EXPECT_TRUE(GetBubbleWidget(controller)->CanActivate());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
+                       AgentContentShowsExtensionPopup) {
+  scoped_refptr<const extensions::Extension> extension =
+      LoadAgentExtension(/*with_popup=*/true);
+  ASSERT_TRUE(extension);
+  SetFlyoutContent(prefs::FlyoutContent::kAgent);
+
+  AgentFlyoutBubbleController controller(browser());
+  controller.Show(anchor(), extension->id());
+
+  ASSERT_TRUE(ExtensionPopup::last_popup_for_testing());
+  EXPECT_EQ(extension->id(),
+            ExtensionPopup::last_popup_for_testing()->host()->extension_id());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
+                       AgentContentWithoutPopupFallsBackToWebUI) {
+  scoped_refptr<const extensions::Extension> extension =
+      LoadAgentExtension(/*with_popup=*/false);
+  ASSERT_TRUE(extension);
+  SetFlyoutContent(prefs::FlyoutContent::kAgent);
+
+  AgentFlyoutBubbleController controller(browser());
+  controller.Show(anchor(), extension->id());
+  ASSERT_TRUE(WaitForVisible(controller));
+
+  EXPECT_EQ(extension->id(), GetLoadedExtensionId(controller));
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
+                       ChromeContentShowsWebUI) {
+  scoped_refptr<const extensions::Extension> extension =
+      LoadAgentExtension(/*with_popup=*/true);
+  ASSERT_TRUE(extension);
+  SetFlyoutContent(prefs::FlyoutContent::kChrome);
+
+  AgentFlyoutBubbleController controller(browser());
+  controller.Show(anchor(), extension->id());
+  ASSERT_TRUE(WaitForVisible(controller));
+
+  EXPECT_EQ(extension->id(), GetLoadedExtensionId(controller));
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
+                       AgentContentShowsWebUIForAllAgents) {
+  ASSERT_TRUE(LoadAgentExtension(/*with_popup=*/true));
+  SetFlyoutContent(prefs::FlyoutContent::kAgent);
+
+  AgentFlyoutBubbleController controller(browser());
+  controller.ShowAll(anchor());
+  ASSERT_TRUE(WaitForVisible(controller));
+
+  EXPECT_EQ(GetAllAgentsFlyoutUrl(), GetLoadedUrl(controller));
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
+                       ChangingFlyoutContentClosesFlyout) {
+  AgentFlyoutBubbleController controller(browser());
+  controller.Show(anchor(), kExtensionIdA);
+  ASSERT_TRUE(WaitForVisible(controller));
+
+  SetFlyoutContent(prefs::FlyoutContent::kAgent);
+
+  EXPECT_FALSE(controller.IsShowing());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
+                       ShowingAnotherAgentDestroysPreviousExtensionPopup) {
+  scoped_refptr<const extensions::Extension> extension_a =
+      LoadAgentExtension(/*with_popup=*/true);
+  ASSERT_TRUE(extension_a);
+  scoped_refptr<const extensions::Extension> extension_b =
+      LoadAgentExtension(/*with_popup=*/true);
+  ASSERT_TRUE(extension_b);
+  SetFlyoutContent(prefs::FlyoutContent::kAgent);
+  AgentFlyoutBubbleController controller(browser());
+  controller.Show(anchor(), extension_a->id());
+  ASSERT_TRUE(ExtensionPopup::last_popup_for_testing());
+  base::WeakPtr<views::Widget> popup_a_widget =
+      ExtensionPopup::last_popup_for_testing()->GetWidget()->GetWeakPtr();
+
+  controller.Show(anchor(), extension_b->id());
+
+  EXPECT_TRUE(base::test::RunUntil([&] { return !popup_a_widget; }));
 }
 
 }  // namespace

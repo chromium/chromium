@@ -73,7 +73,6 @@ source_set("agents") {
     "agent_button_base.h",
     "agent_conversation_summary.cc",
     "agent_conversation_summary.h",
-    "agent_flyout_bubble_controller.cc",
     "agent_flyout_bubble_controller.h",
     "agent_install_dialog.cc",
     "agent_install_dialog.h",
@@ -97,6 +96,7 @@ source_set("agents") {
     "//chrome/browser/ui/views/bubble",
     "//chrome/browser/ui/views/tabs:tab_strip_button",
     "//chrome/browser/ui/views/toolbar:toolbar_button",
+    "//components/prefs",
     "//extensions/browser",
     "//extensions/common",
     "//ui/base",
@@ -132,6 +132,35 @@ source_set("agents") {
     "//skia",
     "//ui/color",
     "//ui/compositor",
+    "//url",
+  ]
+}
+
+source_set("impl") {
+  sources = [ "agent_flyout_bubble_controller.cc" ]
+
+  deps = [
+    ":agents",
+    "//base",
+    "//chrome/app:generated_resources",
+    "//chrome/browser/agents:prefs",
+    "//chrome/browser/extensions",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/extensions:extension_popup_types",
+    "//chrome/browser/ui/views/bubble",
+    "//chrome/browser/ui/views/extensions:extension_popup",
+    "//chrome/browser/ui/webui/agents_flyout",
+    "//chrome/common",
+    "//components/prefs",
+    "//components/sessions",
+    "//components/tabs:public",
+    "//content/public/common",
+    "//extensions/browser",
+    "//extensions/common",
+    "//net",
+    "//ui/gfx",
+    "//ui/views",
     "//url",
   ]
 }
@@ -318,12 +347,14 @@ source_set("browser_tests") {
     "//chrome/browser/ui/side_panel:side_panel_views_dependent",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/views/bubble",
+    "//chrome/browser/ui/views/extensions:extension_popup",
     "//chrome/browser/ui/views/frame:browser_view_header",
     "//chrome/browser/ui/views/frame:toolbar_button_provider",
     "//chrome/browser/ui/webui/top_chrome",
     "//chrome/common:chrome_features",
     "//chrome/test/base:chrome_test_utils",
     "//chrome/test/base:in_process_browser_test",
+    "//components/prefs",
     "//components/sessions",
     "//components/tabs:public",
     "//components/version_info",
@@ -354,9 +385,11 @@ source_set("interactive_ui_tests") {
     "//build:buildflag_header_h",
     "//chrome/browser/agents",
     "//chrome/browser/agents:prefs",
+    "//chrome/browser/extensions:test_support",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/ui:view_ids",
     "//chrome/browser/ui/views/bubble",
+    "//chrome/browser/ui/views/extensions:extension_popup",
     "//chrome/browser/ui/views/frame:browser_view_header",
     "//chrome/browser/ui/views/toolbar",
     "//chrome/common:chrome_features",
@@ -364,9 +397,18 @@ source_set("interactive_ui_tests") {
     "//chrome/test/base:interactive_test_utils",
     "//components/prefs",
     "//content/test:test_support",
+    "//extensions:test_support",
+    "//extensions/common",
     "//testing/gtest",
     "//ui/base:test_support",
     "//ui/gfx",
     "//ui/views",
   ]
+  if (is_mac) {
+    sources += [ "agent_flyout_bubble_controller_interactive_uitest_mac.mm" ]
+    deps += [
+      "//base",
+      "//ui/views:test_support",
+    ]
+  }
 }

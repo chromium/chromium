@@ -6,6 +6,8 @@
 
 #include <vector>
 
+#include "base/files/file_path.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/run_until.h"
@@ -16,12 +18,14 @@
 #include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
+#include "chrome/browser/extensions/chrome_test_extension_loader.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/view_ids.h"
 #include "chrome/browser/ui/views/agents/agent_notification_center_toolbar_button.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
 #include "chrome/browser/ui/views/bubble/webui_bubble_manager.h"
+#include "chrome/browser/ui/views/extensions/extension_popup.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/common/chrome_features.h"
@@ -29,6 +33,8 @@
 #include "chrome/test/base/interactive_test_utils.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/test/browser_test.h"
+#include "extensions/common/extension.h"
+#include "extensions/test/test_extension_dir.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/test/ui_controls.h"
 #include "ui/gfx/geometry/point.h"
@@ -36,6 +42,7 @@
 #include "ui/views/bubble/bubble_border.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/test/views_test_utils.h"
+#include "ui/views/test/widget_activation_waiter.h"
 #include "ui/views/view.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
@@ -161,6 +168,50 @@ class AgentFlyoutBubbleControllerInteractiveTest : public InProcessBrowserTest {
   }
 #endif  // !BUILDFLAG(IS_MAC)
 
+  // Loads an agent extension with an action popup, picks the agent flyout
+  // content, and shows the flyout for a hover. Returns the popup's widget once
+  // it is visible.
+  views::Widget* ShowExtensionPopupForHover(
+      AgentFlyoutBubbleController& controller) {
+    test_extension_dir_.WriteManifest(R"({
+                                        "name": "Test Agent",
+                                        "manifest_version": 3,
+                                        "version": "0.1",
+                                        "action": {
+                                          "default_popup": "popup.html"
+                                        }
+                                      })");
+    test_extension_dir_.WriteFile(FILE_PATH_LITERAL("popup.html"),
+                                  "<html>Agent popup</html>");
+    agent_extension_ =
+        extensions::ChromeTestExtensionLoader(browser()->GetProfile())
+            .LoadExtension(test_extension_dir_.UnpackedPath());
+    if (!agent_extension_) {
+      return nullptr;
+    }
+    browser()->GetProfile()->GetPrefs()->SetInteger(
+        prefs::kAgentsFlyoutContent,
+        static_cast<int>(prefs::FlyoutContent::kAgent));
+    if (!ui_test_utils::SendMouseMoveSync(
+            anchor()->GetBoundsInScreen().CenterPoint())) {
+      return nullptr;
+    }
+    controller.ShowForHover(anchor(), agent_extension_->id());
+    ExtensionPopup* popup = ExtensionPopup::last_popup_for_testing();
+    if (!popup) {
+      return nullptr;
+    }
+    views::Widget* widget = popup->GetWidget();
+    if (!base::test::RunUntil([&] { return widget->IsVisible(); })) {
+      return nullptr;
+    }
+    return widget;
+  }
+
+  const extensions::Extension* agent_extension() const {
+    return agent_extension_.get();
+  }
+
   void Wait(base::TimeDelta delay) {
     base::RunLoop run_loop;
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
@@ -170,6 +221,8 @@ class AgentFlyoutBubbleControllerInteractiveTest : public InProcessBrowserTest {
 
  private:
   base::test::ScopedFeatureList feature_list_{features::kAgents};
+  extensions::TestExtensionDir test_extension_dir_;
+  scoped_refptr<const extensions::Extension> agent_extension_;
 };
 
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
@@ -553,6 +606,27 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
   AgentServiceFactory::GetForProfile(browser()->GetProfile())
       ->SetConversations(kExtensionId, {});
   EXPECT_FALSE(container()->flyout_for_testing().IsShowing());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       HoverShowsExtensionPopupWithoutActivating) {
+  AgentFlyoutBubbleController controller(browser());
+  views::Widget* widget = ShowExtensionPopupForHover(controller);
+  ASSERT_TRUE(widget);
+
+  EXPECT_FALSE(widget->IsActive());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       ClickPromotesHoverExtensionPopup) {
+  AgentFlyoutBubbleController controller(browser());
+  views::Widget* widget = ShowExtensionPopupForHover(controller);
+  ASSERT_TRUE(widget);
+
+  controller.Show(anchor(), agent_extension()->id());
+  views::test::WaitForWidgetActive(widget, true);
+
+  EXPECT_TRUE(widget->IsActive());
 }
 
 }  // namespace
