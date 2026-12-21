@@ -41,13 +41,6 @@ void PostTask(base::OnceClosure closure) {
                                                            std::move(closure));
 }
 
-void ResolveGatingDecision(GatingDecisionCallback callback,
-                           std::unique_ptr<GatingDecisionContext> context,
-                           GatingDecision decision) {
-  PostTask(base::BindOnce(std::move(callback), std::move(context),
-                          std::move(decision)));
-}
-
 Decision EvaluateAllowSameOrigin(const url::Origin& source,
                                  const url::Origin& destination) {
   return source.IsSameOriginWith(destination) ? Decision::kAllowed
@@ -92,18 +85,18 @@ bool ProcessDecision(std::unique_ptr<GatingDecisionContext>& context,
                      GatingDecisionCallback& callback) {
   switch (decision) {
     case Decision::kAllowed:
-      ResolveGatingDecision(std::move(callback), std::move(context),
-                            GatingDecision{
-                                .is_allowed = true,
-                                .attribution = std::move(attribution),
-                            });
+      std::move(callback).Run(std::move(context),
+                              GatingDecision{
+                                  .is_allowed = true,
+                                  .attribution = std::move(attribution),
+                              });
       return true;
     case Decision::kBlocked:
-      ResolveGatingDecision(std::move(callback), std::move(context),
-                            GatingDecision{
-                                .is_allowed = false,
-                                .attribution = std::move(attribution),
-                            });
+      std::move(callback).Run(std::move(context),
+                              GatingDecision{
+                                  .is_allowed = false,
+                                  .attribution = std::move(attribution),
+                              });
       return true;
     case Decision::kNoDecision:
       return false;
@@ -182,14 +175,19 @@ void OriginGatingChecker::ComputeGatingDecision(
       event.source() ? std::make_optional(url::Origin::Create(*event.source()))
                      : std::nullopt;
   url::Origin destination_origin = url::Origin::Create(event.destination());
-  EvaluatePredicates(std::move(context), config_.predicates(),
-                     EvaluationState{
-                         .event = std::move(event),
-                         .source_origin = std::move(source_origin),
-                         .destination_origin = std::move(destination_origin),
-                         .requires_user_confirmation = std::nullopt,
-                     },
-                     std::move(callback));
+  // Bind a span explicitly rather than `config_.predicates()` directly, which
+  // would copy the vector into the callback's bind state and leave a dangling
+  // span once `EvaluatePredicates` returns across async hops.
+  PostTask(base::BindOnce(
+      &OriginGatingChecker::EvaluatePredicates, weak_ptr_factory_.GetWeakPtr(),
+      std::move(context), base::span(config_.predicates()),
+      EvaluationState{
+          .event = std::move(event),
+          .source_origin = std::move(source_origin),
+          .destination_origin = std::move(destination_origin),
+          .requires_user_confirmation = std::nullopt,
+      },
+      std::move(callback)));
 }
 
 void OriginGatingChecker::EvaluatePredicates(
@@ -408,8 +406,8 @@ void OriginGatingChecker::OnNoVerdictAnswer(
     AllowNavigationTo(state.destination_origin, result.did_prompt_user);
   }
 
-  ResolveGatingDecision(
-      std::move(callback), std::move(context),
+  std::move(callback).Run(
+      std::move(context),
       GatingDecision{
           .is_allowed = result.is_allowed,
           .attribution = DecisionAttribution(DecisionSource::kNoVerdict),

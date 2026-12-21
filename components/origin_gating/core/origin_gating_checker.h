@@ -103,9 +103,9 @@ class OriginGatingChecker {
   OriginGatingChecker(const OriginGatingChecker&) = delete;
   OriginGatingChecker& operator=(const OriginGatingChecker&) = delete;
 
-  // Evaluates a navigation/actuation. `event` selects which predicates apply.
-  // The callback is guaranteed to be invoked asynchronously on the same
-  // sequence.
+  // Evaluates a navigation/actuation asynchronously on the current sequence.
+  // `event` selects which predicates apply. Neither predicates, delegate
+  // methods, nor `callback` are invoked synchronously during this call.
   void ComputeGatingDecision(std::unique_ptr<GatingDecisionContext> context,
                              GateableEvent event,
                              GatingDecisionCallback callback);
