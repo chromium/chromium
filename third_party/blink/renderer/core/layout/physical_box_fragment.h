@@ -431,7 +431,12 @@ class CORE_EXPORT PhysicalBoxFragment final : public PhysicalFragment {
 
   // Returns the bounding box of the shaped border edge if `border-shape` is
   // active, or `LocalRect()` otherwise.
-  PhysicalRect PhysicalShapedBorderRect() const;
+  PhysicalRect PhysicalShapedBorderRect() const {
+    if (!Style().HasBorderShape()) [[likely]] {
+      return LocalRect();
+    }
+    return ComputePhysicalShapedBorderRect();
+  }
 
   PhysicalBoxSides SidesToInclude() const {
     return PhysicalBoxSides(IncludeBorderTop(), IncludeBorderRight(),
@@ -757,6 +762,8 @@ class CORE_EXPORT PhysicalBoxFragment final : public PhysicalFragment {
   PositionWithAffinity PositionForPointRespectingEditingBoundaries(
       const PhysicalBoxFragment& child,
       PhysicalOffset point_in_child) const;
+
+  PhysicalRect ComputePhysicalShapedBorderRect() const;
 
 #if DCHECK_IS_ON()
   void CheckIntegrity() const;

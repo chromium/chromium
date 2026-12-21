@@ -259,7 +259,13 @@ class CORE_EXPORT LayoutBox : public LayoutBoxModelObject {
 
   // Returns the bounding box of the shaped border edge if `border-shape` is
   // active, or `PhysicalBorderBoxRect()` otherwise.
-  PhysicalRect PhysicalShapedBorderRect() const;
+  PhysicalRect PhysicalShapedBorderRect() const {
+    NOT_DESTROYED();
+    if (!Style().HasBorderShape()) [[likely]] {
+      return PhysicalBorderBoxRect();
+    }
+    return ComputePhysicalShapedBorderRect();
+  }
 
   enum ContractionEdge {
     kContractToPaddingEdge,
@@ -1225,6 +1231,8 @@ class CORE_EXPORT LayoutBox : public LayoutBoxModelObject {
   PhysicalOffset frame_location_;
 
  private:
+  PhysicalRect ComputePhysicalShapedBorderRect() const;
+
   // Previous stitched border-box size, updated after paint invalidation.
   PhysicalSize previous_size_;
   LayoutResultList previous_layout_results_;

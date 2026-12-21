@@ -804,7 +804,7 @@ bool PhysicalBoxFragment::MayIntersect(
   return hit_test_location.Intersects(overflow_box);
 }
 
-PhysicalRect PhysicalBoxFragment::PhysicalShapedBorderRect() const {
+PhysicalRect PhysicalBoxFragment::ComputePhysicalShapedBorderRect() const {
   return ComputeBorderShapeBoundingRect(Style(), LocalRect(),
                                         GetLayoutObject());
 }

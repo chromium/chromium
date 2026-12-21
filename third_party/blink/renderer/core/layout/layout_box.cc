@@ -4493,7 +4493,7 @@ const GCedHeapVector<Member<Node>>& LayoutBox::ReadingFlowNodes() const {
   return *empty_vector->Get();
 }
 
-PhysicalRect LayoutBox::PhysicalShapedBorderRect() const {
+PhysicalRect LayoutBox::ComputePhysicalShapedBorderRect() const {
   NOT_DESTROYED();
   return ComputeBorderShapeBoundingRect(Style(), PhysicalBorderBoxRect(), this);
 }
