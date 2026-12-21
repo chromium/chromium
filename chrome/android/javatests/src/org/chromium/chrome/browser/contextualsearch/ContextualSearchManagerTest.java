@@ -159,11 +159,11 @@ public class ContextualSearchManagerTest extends ContextualSearchInstrumentation
     @SmallTest
     @Feature({"ContextualSearch"})
     @Restriction(DeviceFormFactor.PHONE)
-    @DisabledTest(message = "crbug.com/40871636")
     public void testSwipeExpand() throws Exception {
         // TODO(donnd): enable for all features.
         assertNoSearchesLoaded();
         triggerResolve("intelligence");
+        waitForSearchTermRequested();
         assertNoSearchesLoaded();
 
         // Fake a search term resolution response.
