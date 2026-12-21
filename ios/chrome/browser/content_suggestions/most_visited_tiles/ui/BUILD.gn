@@ -61,10 +61,16 @@ source_set("ui") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "most_visited_tile_view_unittest.mm" ]
+  sources = [
+    "most_visited_tile_view_unittest.mm",
+    "most_visited_tiles_collection_view_layout_unittest.mm",
+  ]
   deps = [
     ":ui",
     "//base",
+    "//base/test:test_support",
+    "//ios/chrome/browser/content_suggestions/most_visited_tiles/public",
+    "//ios/chrome/browser/ntp/public:feature_flags",
     "//ios/chrome/test:test_support",
     "//testing/gtest",
     "//url",
