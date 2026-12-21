@@ -319,6 +319,18 @@ class GlicProviderSpec {
   // Whether daisy-chained tabs (e.g. tabs opened via CreateTab or link clicks)
   // are automatically pinned as shared context when bound to a Glic instance.
   virtual bool PinOnBindEnabled() const = 0;
+  // Whether the Activity Hub only tracks conversations whose web client
+  // reports its status explicitly
+  // (`WebClientHandler::UpdateConversationStatus`).
+  // If true, registering a conversation and the legacy response callbacks
+  // (`OnResponseStarted` / `OnResponseStopped`) don't create or update
+  // Activity Hub rows; they still drive metrics and the hibernation guard.
+  // Gemini Enterprise uses this so that only web clients that opt in (Gemini
+  // Enterprise agents) get rows, while older Gemini Enterprise clients that
+  // never report a status keep the single Glic button.
+  // TODO(crbug.com/593077086): Remove once explicit conversation status is
+  // required unconditionally for all providers.
+  virtual bool RequiresExplicitConversationStatus() const = 0;
   // Whether `profile` is currently eligible to switch its active assistant
   // provider to `target`. Unlike `CanSwitchBetweenGeminiProviders()`, which is
   // latched at startup for the Settings UI, this checks live policy and profile

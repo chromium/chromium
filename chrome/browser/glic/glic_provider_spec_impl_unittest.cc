@@ -210,6 +210,13 @@ TEST(GlicProviderSpecImplTest, GeminiPinOnBindEnabledAlwaysTrue) {
   }
 }
 
+TEST(GlicProviderSpecImplTest, RequiresExplicitConversationStatus) {
+  EXPECT_FALSE(CreateGlicProviderSpec(GlicProvider::kGemini, {})
+                   ->RequiresExplicitConversationStatus());
+  EXPECT_TRUE(CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise, {})
+                  ->RequiresExplicitConversationStatus());
+}
+
 TEST(GlicProviderSpecImplTest, GeminiEnterprisePinOnBindEnabledByDefault) {
   EXPECT_TRUE(CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise, {})
                   ->PinOnBindEnabled());

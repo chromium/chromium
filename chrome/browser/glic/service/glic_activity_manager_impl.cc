@@ -98,7 +98,9 @@ GlicActivityManager* GlicActivityManager::Get(Profile* profile) {
 GlicActivityManagerImpl::GlicActivityManagerImpl(
     Profile* profile,
     GlicInstanceCoordinatorImpl& instance_coordinator)
-    : profile_(profile) {
+    : profile_(profile),
+      requires_explicit_conversation_status_(
+          GetGlicProviderSpec(profile).RequiresExplicitConversationStatus()) {
   CHECK(IsEnabled(profile_));
   for (GlicInstanceImpl* instance : instance_coordinator.GetInstances()) {
     OnInstanceCreated(instance);
@@ -213,6 +215,12 @@ void GlicActivityManagerImpl::OnInstanceConversationRegistered(
     }
     return;
   }
+  if (!ShouldTrackInstance(instance)) {
+    if (tasks_migrated) {
+      UpdateTaskNudge(/*show_bubble=*/false, /*force_notify=*/true);
+    }
+    return;
+  }
   OnConversationActivityStateChanged(*conv_id,
                                      {.state = GlicActivityState::kIdle,
                                       .title = title,
@@ -267,9 +275,21 @@ void GlicActivityManagerImpl::OnInstanceConversationStatusChanged(
   }
 }
 
+bool GlicActivityManagerImpl::ShouldTrackInstance(
+    const GlicInstance& instance) const {
+  return !requires_explicit_conversation_status_ ||
+         instances_with_explicit_status_.contains(instance.id());
+}
+
+bool GlicActivityManagerImpl::ShouldTrackLegacyResponseCallbacks(
+    const GlicInstance& instance) const {
+  return !requires_explicit_conversation_status_ &&
+         !instances_with_explicit_status_.contains(instance.id());
+}
+
 void GlicActivityManagerImpl::OnInstanceResponseStarted(
     const GlicInstance& instance) {
-  if (instances_with_explicit_status_.contains(instance.id())) {
+  if (!ShouldTrackLegacyResponseCallbacks(instance)) {
     return;
   }
   DetachTerminalActorTaskForConversation(instance);
@@ -280,7 +300,7 @@ void GlicActivityManagerImpl::OnInstanceResponseStarted(
 void GlicActivityManagerImpl::OnInstanceResponseStopped(
     const GlicInstance& instance,
     mojom::ResponseStopCause cause) {
-  if (instances_with_explicit_status_.contains(instance.id())) {
+  if (!ShouldTrackLegacyResponseCallbacks(instance)) {
     return;
   }
   // Sync any active actor task for this conversation before recording the

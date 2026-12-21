@@ -132,6 +132,14 @@ class GlicActivityManagerImpl : public GlicActivityManager,
   };
 
   void ResetInstanceActivityToIdle(const GlicInstance& instance);
+  // Returns whether Activity Hub rows should be tracked for `instance` (either
+  // the provider tracks all instances, or this instance has reported an
+  // explicit `ConversationStatus`).
+  bool ShouldTrackInstance(const GlicInstance& instance) const;
+  // Returns whether legacy response callbacks (`OnInstanceResponseStarted` /
+  // `OnInstanceResponseStopped`) should update Activity Hub rows for
+  // `instance`.
+  bool ShouldTrackLegacyResponseCallbacks(const GlicInstance& instance) const;
   void UpdateTaskNudge(bool show_bubble, bool force_notify);
   std::optional<std::string> GetTaskConversationId(actor::TaskId task_id) const;
   void CleanupActorTaskTracking(actor::TaskId task_id);
@@ -141,6 +149,10 @@ class GlicActivityManagerImpl : public GlicActivityManager,
   void SyncActiveActorTaskForConversation(const GlicInstance& instance);
 
   raw_ptr<Profile> profile_;
+  // Whether rows are only created for instances that report an explicit
+  // `ConversationStatus`. See
+  // `GlicProviderSpec::RequiresExplicitConversationStatus()`.
+  const bool requires_explicit_conversation_status_;
 
   base::CallbackListSubscription instance_created_subscription_;
   base::ScopedMultiSourceObservation<GlicInstanceImpl, GlicInstanceObserver>

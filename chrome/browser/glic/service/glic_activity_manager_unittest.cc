@@ -6,6 +6,8 @@
 #include "chrome/browser/glic/service/glic_activity_manager_impl.h"
 
 // clang-format on
+#include <optional>
+#include <string>
 #include <variant>
 
 #include "base/functional/bind.h"
@@ -22,9 +24,11 @@
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
+#include "chrome/browser/glic/public/glic_provider.h"
 #include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/browser/glic/test_support/mock_glic_instance.h"
 #include "chrome/browser/glic/test_support/mock_glic_keyed_service.h"
+#include "chrome/browser/glic/test_support/scoped_glic_provider_override.h"
 #include "chrome/browser/notifications/notification_display_service_tester.h"
 #include "chrome/browser/notifications/notification_handler.h"
 #include "chrome/common/chrome_features.h"
@@ -1990,4 +1994,136 @@ TEST_F(GlicUnifiedActivityManagerTest,
   manager()->OnInstanceConversationStatusChanged(instance, *error);
   EXPECT_EQ(manager()->activities().at(key).state, GlicActivityState::kFailed);
 }
+
+namespace {
+
+// Sets up `instance` as a hidden instance with a registered conversation.
+void SetUpHiddenConversationInstance(
+    testing::NiceMock<MockGlicInstance>& instance,
+    const InstanceId& instance_id,
+    std::optional<std::string>& conversation_id) {
+  ON_CALL(instance, id()).WillByDefault(testing::ReturnRef(instance_id));
+  ON_CALL(instance, conversation_id()).WillByDefault([&conversation_id]() {
+    return conversation_id;
+  });
+  ON_CALL(instance, conversation_title())
+      .WillByDefault(testing::Return("Chat"));
+  ON_CALL(instance, IsShowing()).WillByDefault(testing::Return(false));
+}
+
+// Consumer Gemini keeps creating rows from conversation registration and the
+// legacy response callbacks.
+TEST_F(GlicActivityManagerTest,
+       RegistrationAndLegacyResponseCallbacksCreateRowsForGemini) {
+  testing::NiceMock<MockGlicInstance> instance;
+  const InstanceId instance_id("inst_gemini");
+  std::optional<std::string> conversation_id = "conv_gemini";
+  SetUpHiddenConversationInstance(instance, instance_id, conversation_id);
+  const GlicActivityKey key{GlicActivityType::kConversationResponse,
+                            "conv_gemini"};
+
+  manager()->OnInstanceConversationRegistered(instance);
+  ASSERT_TRUE(manager()->activities().contains(key));
+  EXPECT_EQ(manager()->activities().at(key).state, GlicActivityState::kIdle);
+
+  manager()->OnInstanceResponseStarted(instance);
+  EXPECT_EQ(manager()->activities().at(key).state,
+            GlicActivityState::kInProgress);
+
+  manager()->OnInstanceResponseStopped(instance,
+                                       mojom::ResponseStopCause::kUnknown);
+  EXPECT_EQ(manager()->activities().at(key).state,
+            GlicActivityState::kCompleted);
+}
+
+class GlicActivityManagerGeicTest : public GlicActivityManagerTest {
+ public:
+  GlicActivityManagerGeicTest()
+      : GlicActivityManagerTest({{features::kGeicActivityHub, {}}}) {}
+
+ private:
+  ScopedGlicProviderOverride provider_override_{
+      GlicProvider::kGeminiEnterprise};
+};
+
+// A Gemini Enterprise web client that never reports an explicit status (e.g.
+// Classic Gemini Enterprise) creates no rows.
+TEST_F(GlicActivityManagerGeicTest,
+       RegistrationAndLegacyResponseCallbacksCreateNoRows) {
+  testing::NiceMock<MockGlicInstance> instance;
+  const InstanceId instance_id("inst_classic");
+  std::optional<std::string> conversation_id = "conv_classic";
+  SetUpHiddenConversationInstance(instance, instance_id, conversation_id);
+
+  manager()->OnInstanceConversationRegistered(instance);
+  EXPECT_TRUE(manager()->activities().empty());
+
+  manager()->OnInstanceResponseStarted(instance);
+  EXPECT_TRUE(manager()->activities().empty());
+
+  manager()->OnInstanceResponseStopped(instance,
+                                       mojom::ResponseStopCause::kUnknown);
+  manager()->OnInstanceResponseStopped(instance,
+                                       mojom::ResponseStopCause::kOther);
+  EXPECT_TRUE(manager()->activities().empty());
+  EXPECT_FALSE(manager()->HasUnseenOrInProgressActivities());
+  EXPECT_EQ(manager()->GetCurrentActivityNudgeState().text,
+            GlicActivityNudgeState::Text::kDefault);
+}
+
+// An explicit status opts the instance into rows, and the legacy callbacks
+// stay ignored afterwards.
+TEST_F(GlicActivityManagerGeicTest, ExplicitStatusCreatesRow) {
+  testing::NiceMock<MockGlicInstance> instance;
+  const InstanceId instance_id("inst_agent");
+  std::optional<std::string> conversation_id = "conv_agent";
+  SetUpHiddenConversationInstance(instance, instance_id, conversation_id);
+  const GlicActivityKey key{GlicActivityType::kConversationResponse,
+                            "conv_agent"};
+
+  manager()->OnInstanceConversationRegistered(instance);
+  ASSERT_TRUE(manager()->activities().empty());
+
+  manager()->OnInstanceConversationStatusChanged(
+      instance, *mojom::ConversationStatus::NewResponding(std::monostate{}));
+  ASSERT_EQ(manager()->activities().size(), 1u);
+  EXPECT_EQ(manager()->activities().at(key).state,
+            GlicActivityState::kInProgress);
+
+  manager()->OnInstanceResponseStopped(instance,
+                                       mojom::ResponseStopCause::kUnknown);
+  EXPECT_EQ(manager()->activities().at(key).state,
+            GlicActivityState::kInProgress);
+
+  manager()->OnInstanceConversationStatusChanged(
+      instance, *mojom::ConversationStatus::NewNeedsAttention(
+                    mojom::ConversationNeedsAttention::New(
+                        mojom::ConversationAttentionReason::kConfirmation)));
+  EXPECT_EQ(manager()->activities().at(key).state,
+            GlicActivityState::kNeedsAttention);
+}
+
+// A status reported before the conversation ID is registered creates the row
+// on registration.
+TEST_F(GlicActivityManagerGeicTest,
+       ExplicitStatusBeforeRegistrationCreatesRowOnRegistration) {
+  testing::NiceMock<MockGlicInstance> instance;
+  const InstanceId instance_id("inst_agent");
+  std::optional<std::string> conversation_id;
+  SetUpHiddenConversationInstance(instance, instance_id, conversation_id);
+  const GlicActivityKey key{GlicActivityType::kConversationResponse,
+                            "conv_agent"};
+
+  manager()->OnInstanceConversationStatusChanged(
+      instance, *mojom::ConversationStatus::NewIdle(std::monostate{}));
+  EXPECT_TRUE(manager()->activities().empty());
+
+  conversation_id = "conv_agent";
+  manager()->OnInstanceConversationRegistered(instance);
+  ASSERT_TRUE(manager()->activities().contains(key));
+  EXPECT_EQ(manager()->activities().at(key).state, GlicActivityState::kIdle);
+}
+
+}  // namespace
+
 }  // namespace glic

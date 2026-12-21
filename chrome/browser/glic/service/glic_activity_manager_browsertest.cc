@@ -5,6 +5,7 @@
 #include "chrome/browser/glic/public/service/glic_activity_manager.h"
 
 #include <string_view>
+#include <variant>
 
 #include "base/callback_list.h"
 #include "base/memory/weak_ptr.h"
@@ -20,6 +21,7 @@
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/ui/actor_ui_state_manager.h"
+#include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
@@ -750,10 +752,10 @@ INSTANTIATE_TEST_SUITE_P(All,
 
 // Consumer Gemini profiles keep following `features::kGlicActivityHub` and
 // ignore `kGeicActivityHub`.
-class GlicActivityHubConsumerIgnoresGeminiEnterpriseFlagBrowserTest
+class GlicActivityHubConsumerIgnoresGeicFlagBrowserTest
     : public GlicBrowserTest {
  public:
-  GlicActivityHubConsumerIgnoresGeminiEnterpriseFlagBrowserTest() {
+  GlicActivityHubConsumerIgnoresGeicFlagBrowserTest() {
     feature_list_.InitWithFeatures({features::kGeicActivityHub},
                                    {features::kGlicActivityHub});
   }
@@ -762,14 +764,58 @@ class GlicActivityHubConsumerIgnoresGeminiEnterpriseFlagBrowserTest
   base::test::ScopedFeatureList feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_F(
-    GlicActivityHubConsumerIgnoresGeminiEnterpriseFlagBrowserTest,
-    UsesLegacyActivityManager) {
+IN_PROC_BROWSER_TEST_F(GlicActivityHubConsumerIgnoresGeicFlagBrowserTest,
+                       UsesLegacyActivityManager) {
   Profile* profile = GetProfile();
   EXPECT_FALSE(GlicActivityManager::IsEnabled(profile));
   EXPECT_EQ(GlicActivityManager::Get(profile), nullptr);
   EXPECT_NE(LegacyGlicActivityManager::Get(profile), nullptr);
 }
 
+// On Gemini Enterprise profiles, only web clients that report an explicit
+// conversation status get Activity Hub rows.
+class GlicActivityManagerGeicBrowserTest : public GlicBrowserTest {
+ public:
+  GlicActivityManagerGeicBrowserTest() {
+    feature_list_.InitAndEnableFeature(features::kGeicActivityHub);
+  }
+
+ private:
+  ScopedGlicProviderOverride provider_override_{
+      GlicProvider::kGeminiEnterprise};
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(GlicActivityManagerGeicBrowserTest,
+                       OnlyExplicitConversationStatusCreatesRows) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  RegisterConversation(instance, "conv_geic");
+
+  // A web client that only uses the legacy callbacks (e.g. Classic Gemini
+  // Enterprise) gets no rows, but still keeps the hibernation guard.
+  instance->OnResponseStarted();
+  instance->OnConversationStatusChanged(
+      mojom::ConversationStatus::NewResponding(std::monostate{}),
+      Host::InstanceDelegate::ConversationStatusSource::kSynthesized);
+  EXPECT_TRUE(*instance->awaiting_response());
+  instance->OnResponseStopped(mojom::ResponseStopCause::kUnknown);
+  instance->OnConversationStatusChanged(
+      mojom::ConversationStatus::NewResponseReady(std::monostate{}),
+      Host::InstanceDelegate::ConversationStatusSource::kSynthesized);
+  EXPECT_TRUE(activity_manager().activities().empty());
+  EXPECT_FALSE(activity_manager().HasUnseenOrInProgressActivities());
+
+  // An explicit status creates the row.
+  instance->OnConversationStatusChanged(
+      mojom::ConversationStatus::NewNeedsAttention(
+          mojom::ConversationNeedsAttention::New(
+              mojom::ConversationAttentionReason::kConfirmation)),
+      Host::InstanceDelegate::ConversationStatusSource::kExplicit);
+  const GlicActivityKey key{GlicActivityType::kConversationResponse,
+                            "conv_geic"};
+  ASSERT_TRUE(activity_manager().activities().contains(key));
+  EXPECT_EQ(activity_manager().activities().at(key).state,
+            GlicActivityState::kNeedsAttention);
+}
 }  // namespace
 }  // namespace glic

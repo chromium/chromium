@@ -422,6 +422,8 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
 
   bool PinOnBindEnabled() const override { return true; }
 
+  bool RequiresExplicitConversationStatus() const override { return false; }
+
   bool CanSwitchToProvider(Profile& profile,
                            GlicProvider target) const override {
     return target == GlicProvider::kGeminiEnterprise &&
@@ -725,6 +727,8 @@ class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
   bool PinOnBindEnabled() const override {
     return base::FeatureList::IsEnabled(features::kGeicPinOnBind);
   }
+
+  bool RequiresExplicitConversationStatus() const override { return true; }
 
   bool CanSwitchToProvider(Profile& profile,
                            GlicProvider target) const override {
