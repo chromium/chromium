@@ -1503,6 +1503,9 @@ public class HistoryUiTest {
 
         timePeriodFilter.getChipViewForTesting().performClick();
         verify(mTimePeriodFilterSheet).openSheet(eq(null));
+        assertEquals(
+                1,
+                mUserActionTester.getActionCount("Android.HistoryPage.OpenTimePeriodFilterSheet"));
 
         // Selecting a time period restricts the query to its begin/end times.
         timePeriodFilter.onItemSelected(items.get(0));
