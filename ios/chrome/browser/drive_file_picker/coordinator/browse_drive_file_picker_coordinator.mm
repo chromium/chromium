@@ -139,9 +139,14 @@
   viewController.delegate = nil;
   viewController.driveFilePickerHandler = nil;
   viewController.mutator = nil;
+  // Skip popping when UIKit is already removing this view controller or
+  // dismissing its navigation controller as a whole.
+  UINavigationController* navigationController =
+      viewController.navigationController;
   if (![viewController isMovingFromParentViewController] &&
-      viewController.navigationController.topViewController == viewController) {
-    [viewController.navigationController popViewControllerAnimated:YES];
+      !navigationController.isBeingDismissed &&
+      navigationController.topViewController == viewController) {
+    [navigationController popViewControllerAnimated:YES];
   }
 }
 

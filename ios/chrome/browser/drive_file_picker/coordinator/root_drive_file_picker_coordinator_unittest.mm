@@ -211,15 +211,14 @@ class RootDriveFilePickerCoordinatorTest : public PlatformTest {
   id mock_signin_coordinator_;
 };
 
-// TODO(crbug.com/597732879): Re-enable once the flakiness is fixed.
-TEST_F(RootDriveFilePickerCoordinatorTest, DISABLED_StartCoordinator) {
+// Tests that starting the coordinator presents the Drive file picker.
+TEST_F(RootDriveFilePickerCoordinatorTest, StartCoordinator) {
   SignIn();
   [coordinator_ start];
 }
 
 // Tests the metrics for identity change.
-// TODO(crbug.com/597732879): Re-enable once the flakiness is fixed.
-TEST_F(RootDriveFilePickerCoordinatorTest, DISABLED_IdentityChange) {
+TEST_F(RootDriveFilePickerCoordinatorTest, IdentityChange) {
   base::HistogramTester histogram_tester;
   SignIn();
   [coordinator_ start];
@@ -312,9 +311,8 @@ TEST_F(RootDriveFilePickerCoordinatorTest,
 
 // Tests that completing sign-in while signed out starts the file picker and
 // records outcome metrics when stopped.
-// TODO(crbug.com/597732879): Re-enable once the flakiness is fixed.
 TEST_F(RootDriveFilePickerCoordinatorTest,
-       DISABLED_SignedOutSignInSuccessRecordsOutcomeOnStop) {
+       SignedOutSignInSuccessRecordsOutcomeOnStop) {
   base::test::ScopedFeatureList feature_list(kIOSChooseFromDriveSignedOut);
   base::HistogramTester histogram_tester;
 
@@ -343,9 +341,8 @@ TEST_F(RootDriveFilePickerCoordinatorTest,
 
 // Tests that `presentationControllerShouldDismiss:` returns YES after popping a
 // subfolder with a selected file back to its parent or root.
-// TODO(crbug.com/597732879): Re-enable once the flakiness is fixed.
 TEST_F(RootDriveFilePickerCoordinatorTest,
-       DISABLED_PresentationShouldDismissAfterPoppingSubfolderWithSelection) {
+       PresentationShouldDismissAfterPoppingSubfolderWithSelection) {
   SignIn();
   [coordinator_ start];
   ASSERT_TRUE(PresentationControllerShouldDismiss());
@@ -391,9 +388,8 @@ TEST_F(RootDriveFilePickerCoordinatorTest,
 
 // Tests that a multi-level UIKit pop tears down nested child coordinators via
 // `-didMoveToParentViewController:nil` so root can browse again.
-// TODO(crbug.com/597732879): Re-enable once the flakiness is fixed.
 TEST_F(RootDriveFilePickerCoordinatorTest,
-       DISABLED_MultiLevelPopViaDidMoveToParentStopsNestedCoordinators) {
+       MultiLevelPopViaDidMoveToParentStopsNestedCoordinators) {
   SignIn();
   [coordinator_ start];
 
