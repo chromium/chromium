@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include "base/callback_list.h"
 #include "base/location.h"
@@ -226,6 +227,14 @@ class ActorKeyedServicePromotionTaskBrowserTest
               std::get<ui::UiEventDispatcher::AddTab>(change).handle);
           std::move(callback).Run(MakeOkResult());
         });
+    ON_CALL(*ui, OnActorTaskSyncChange)
+        .WillByDefault([this](const auto& change) {
+          if (const auto* state_change =
+                  std::get_if<ui::UiEventDispatcher::ChangeTaskState>(
+                      &change)) {
+            ui_sync_state_changes_.push_back(state_change->new_state);
+          }
+        });
     ActorTask* task = actor_keyed_service()->GetTask(
         actor_keyed_service()->CreateTaskForTesting(
             std::move(ui), TestTaskSourceInfo(), NoEnterprisePolicyChecker(),
@@ -242,6 +251,7 @@ class ActorKeyedServicePromotionTaskBrowserTest
   std::optional<ScopedHeadlessActorSurface> headless_;
   ActorSurfaceHandle handle_;
   base::test::RepeatingTestFuture<tabs::TabHandle> ui_added_tabs_;
+  std::vector<ActorTask::State> ui_sync_state_changes_;
 };
 
 // A task acting on a promoted surface gets its tab-only setup: the UI is told
@@ -261,19 +271,29 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServicePromotionTaskBrowserTest,
 }
 
 // A task that is paused when its surface is promoted, for example because the
-// user took over, is still told about the tab, and acts on it once resumed.
+// user took over, syncs its paused state to the promoted tab instead of
+// activating the actor overlay, and acts on it once resumed.
 IN_PROC_BROWSER_TEST_F(ActorKeyedServicePromotionTaskBrowserTest,
                        TellsPausedTaskAboutTab) {
   ActorTask* task = CreateTaskOnHeadlessSurface();
   ASSERT_TRUE(task);
   task->Pause(/*from_actor=*/false);
   ASSERT_TRUE(task->IsUnderUserControl());
+  ui_sync_state_changes_.clear();
 
   tabs::TabInterface* tab = actor_keyed_service()->PromoteHeadlessActorSurface(
       *headless_, *browser());
 
   ASSERT_TRUE(tab);
-  EXPECT_EQ(ui_added_tabs_.Take(), tab->GetHandle());
+  {
+    base::RunLoop flush_loop;
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, flush_loop.QuitClosure());
+    flush_loop.Run();
+  }
+  EXPECT_TRUE(ui_added_tabs_.IsEmpty());
+  EXPECT_THAT(ui_sync_state_changes_,
+              testing::Contains(ActorTask::State::kPausedByUser));
   EXPECT_FALSE(task->IsActingOnActorSurface(handle_));
 
   task->Resume();
@@ -554,6 +574,86 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServicePromotionTaskBrowserTest,
             nullptr);
   EXPECT_TRUE(closed_tab);
   EXPECT_FALSE(handle_.Get());
+}
+
+IN_PROC_BROWSER_TEST_F(ActorKeyedServicePromotionTaskBrowserTest,
+                       PromoteHeadlessActorSurfaceNotifiesDelegate) {
+  testing::NiceMock<MockActorTaskDelegate> task_delegate;
+  base::test::RepeatingTestFuture<TaskId, tabs::TabHandle> delegate_added_tabs;
+  ON_CALL(task_delegate, OnTabAddedToTask)
+      .WillByDefault([&](TaskId task_id, const tabs::TabHandle& tab_handle) {
+        delegate_added_tabs.GetCallback().Run(task_id, tab_handle);
+      });
+
+  ActorTaskOptions options;
+  options.delegate = task_delegate.GetWeakPtr();
+  ActorTask* task = CreateTaskOnHeadlessSurface(std::move(options));
+  ASSERT_TRUE(task);
+  {
+    base::RunLoop flush_loop;
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, flush_loop.QuitClosure());
+    flush_loop.Run();
+  }
+  EXPECT_TRUE(delegate_added_tabs.IsEmpty());
+
+  tabs::TabInterface* tab = actor_keyed_service()->PromoteHeadlessActorSurface(
+      *headless_, *browser());
+  ASSERT_TRUE(tab);
+
+  auto [promoted_task_id, promoted_tab_handle] = delegate_added_tabs.Take();
+  EXPECT_EQ(promoted_task_id, task->id());
+  EXPECT_EQ(promoted_tab_handle, tab->GetHandle());
+}
+
+IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
+                       PromoteHeadlessActorSurfaceForTaskMovesPageIntoTab) {
+  ActorTaskOptions options;
+  options.execution_mode = proto::TargetSurface::HEADLESS;
+  const TaskId task_id = actor_keyed_service()->CreateTaskWithOptionsForTesting(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), std::move(options));
+  ActorTask* task = actor_keyed_service()->GetTask(task_id);
+  ASSERT_TRUE(task);
+  ASSERT_EQ(task->GetActorSurfaces().size(), 1u);
+  const ActorSurfaceHandle handle = *task->GetActorSurfaces().begin();
+  ASSERT_TRUE(handle.Get());
+  ASSERT_FALSE(handle.Get()->IsTab());
+
+  tabs::TabInterface* tab =
+      actor_keyed_service()->PromoteHeadlessActorSurfaceForTask(task_id,
+                                                                *browser());
+  ASSERT_TRUE(tab);
+  EXPECT_EQ(ActorSurfaceHandle::From(tab->GetHandle()), handle);
+  ASSERT_TRUE(handle.Get());
+  EXPECT_TRUE(handle.Get()->IsTab());
+
+  // Ownership moved to the tab strip, so promoting again returns nullptr.
+  EXPECT_EQ(actor_keyed_service()->PromoteHeadlessActorSurfaceForTask(
+                task_id, *browser()),
+            nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ActorKeyedServiceBrowserTest,
+    PromoteHeadlessActorSurfaceForTaskFailurePreservesOwnership) {
+  ActorTaskOptions options;
+  options.execution_mode = proto::TargetSurface::HEADLESS;
+  const TaskId task_id = actor_keyed_service()->CreateTaskWithOptionsForTesting(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), std::move(options));
+
+  BrowserWindowInterface* popup =
+      CreateBrowserForPopup(browser()->GetProfile());
+  ASSERT_TRUE(popup);
+  EXPECT_EQ(actor_keyed_service()->PromoteHeadlessActorSurfaceForTask(task_id,
+                                                                      *popup),
+            nullptr);
+
+  // The task still owns its headless surface, so promotion into a normal window
+  // still succeeds.
+  tabs::TabInterface* tab =
+      actor_keyed_service()->PromoteHeadlessActorSurfaceForTask(task_id,
+                                                                *browser());
+  ASSERT_TRUE(tab);
 }
 
 }  // namespace

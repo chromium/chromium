@@ -231,6 +231,16 @@ class ActorKeyedService : public KeyedService,
       ScopedHeadlessActorSurface& owner,
       BrowserWindowInterface& window);
 
+  // Promotes the task-owned headless surface for `task_id` into a new tab in
+  // `window`, transferring ownership from the task to the tab strip. On
+  // success, returns the new tab (or nullptr if an observer synchronously
+  // closes the tab during promotion, after ownership has already been
+  // transferred). Returns nullptr and leaves ownership unchanged if `task_id`
+  // has no task-owned headless surface or promotion validation fails.
+  tabs::TabInterface* PromoteHeadlessActorSurfaceForTask(
+      TaskId task_id,
+      BrowserWindowInterface& window);
+
   // Moves the page of the tab-backed surface `actor_surface_handle` out of its
   // tab and keeps it as a headless page; the tab is closed (and its window too,
   // if it was the last tab). The surface keeps its handle and ActorTabData. On

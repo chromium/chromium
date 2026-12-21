@@ -525,6 +525,13 @@ TEST_F(ActorTaskTest,
   // change.
   ExpectStateChangeNotification(ActorTask::State::kPausedByActor);
   task_->Pause(/*from_actor=*/true);
+  EXPECT_CALL(*mock_ui_event_dispatcher_,
+              OnActorTaskSyncChange(VariantWith<ChangeTaskState>(
+                  AllOf(Field(&ChangeTaskState::old_state,
+                              Eq(ActorTask::State::kPausedByActor)),
+                        Field(&ChangeTaskState::new_state,
+                              Eq(ActorTask::State::kPausedByActor))))))
+      .Times(1);
   task_->OnActorSurfacePromoted(ActorSurfaceHandle::From(tab2.tab.GetHandle()));
   EXPECT_EQ(update_count, 5);
 

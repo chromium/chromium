@@ -561,6 +561,10 @@ class ActorTask : public base::SupportsUserData {
   // the UI is done.
   void NotifyUiOfAddedTab(tabs::TabHandle tab_handle, AddTabCallback callback);
 
+  // Returns the task state to report to `UiEventDispatcher`, rewriting
+  // user-controlled `WaitingOnUser` states to `kPausedByActor`.
+  State GetUiTaskState() const;
+
   // Notifies the flow delegate that `tab_handle` was added if the task and tab
   // are still live.
   void NotifyFlowDelegateOfAddedTab(tabs::TabHandle tab_handle);

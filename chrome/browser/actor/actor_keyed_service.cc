@@ -409,6 +409,23 @@ tabs::TabInterface* ActorKeyedService::PromoteHeadlessActorSurface(
   return tab_handle.Get();
 }
 
+tabs::TabInterface* ActorKeyedService::PromoteHeadlessActorSurfaceForTask(
+    TaskId task_id,
+    BrowserWindowInterface& window) {
+  auto it = task_headless_surfaces_.find(task_id);
+  if (it == task_headless_surfaces_.end()) {
+    return nullptr;
+  }
+  auto surface_entry = task_headless_surfaces_.extract(it);
+  base::WeakPtr<ActorKeyedService> weak_this = weak_ptr_factory_.GetWeakPtr();
+  tabs::TabInterface* tab =
+      PromoteHeadlessActorSurface(surface_entry.mapped(), window);
+  if (weak_this && !surface_entry.mapped().actor_surface_handle().is_null()) {
+    task_headless_surfaces_.insert(std::move(surface_entry));
+  }
+  return tab;
+}
+
 std::optional<ScopedHeadlessActorSurface>
 ActorKeyedService::DemoteTabToHeadlessActorSurface(
     ActorSurfaceHandle actor_surface_handle) {
