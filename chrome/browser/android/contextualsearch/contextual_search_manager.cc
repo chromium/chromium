@@ -61,7 +61,7 @@ ContextualSearchManager::~ContextualSearchManager() = default;
 void ContextualSearchManager::StartSearchTermResolutionRequest(
     JNIEnv* env,
     NativeContextualSearchContext* contextual_search_context,
-    JavaRef<jobject> j_base_web_contents) {
+    JavaRef<JWebContents> j_base_web_contents) {
   WebContents* base_web_contents =
       WebContents::FromJavaWebContents(j_base_web_contents);
   CHECK(base_web_contents, base::NotFatalUntil::M161);
@@ -79,7 +79,7 @@ void ContextualSearchManager::StartSearchTermResolutionRequest(
 void ContextualSearchManager::GatherSurroundingText(
     JNIEnv* env,
     NativeContextualSearchContext* contextual_search_context,
-    JavaRef<jobject> j_base_web_contents) {
+    JavaRef<JWebContents> j_base_web_contents) {
   WebContents* base_web_contents =
       WebContents::FromJavaWebContents(j_base_web_contents);
   CHECK(base_web_contents, base::NotFatalUntil::M161);

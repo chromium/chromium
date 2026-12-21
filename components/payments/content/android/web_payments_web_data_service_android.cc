@@ -207,7 +207,7 @@ void WebPaymentsWebDataServiceAndroid::OnPaymentMethodManifestRequestDone(
 static int64_t JNI_WebPaymentsWebDataService_Init(
     JNIEnv* env,
     jni_zero::JavaRef<jobject> obj,
-    jni_zero::JavaRef<jobject> jweb_contents) {
+    jni_zero::JavaRef<JWebContents> jweb_contents) {
   auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);
   if (!web_contents) {
     return 0;

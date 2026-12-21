@@ -12,6 +12,10 @@
 #include "components/payments/content/payment_handler_host.h"
 #include "third_party/jni_zero/jni_zero.h"
 
+namespace content {
+class WebContents;
+}  // namespace content
+
 namespace payments {
 namespace android {
 
@@ -53,7 +57,7 @@ class PaymentHandlerHost {
   // The |listener| must implement PaymentRequestUpdateEventListener. The
   // |web_contents| should be from the same browser context as the payment
   // handler and are used for logging in developr tools.
-  PaymentHandlerHost(jni_zero::JavaRef<jobject> web_contents,
+  PaymentHandlerHost(content::WebContents* web_contents,
                      jni_zero::JavaRef<jobject> listener);
 
   PaymentHandlerHost(const PaymentHandlerHost&) = delete;

@@ -58,7 +58,7 @@ enum class RenderProcessGoneResult {
 
 void GetJavaWebContentsForRenderProcess(
     content::RenderProcessHost* rph,
-    std::vector<ScopedJavaGlobalRef<jobject>>* java_web_contents) {
+    std::vector<ScopedJavaGlobalRef<JWebContents>>* java_web_contents) {
   std::unique_ptr<content::RenderWidgetHostIterator> widgets(
       content::RenderWidgetHost::GetRenderWidgetHosts());
   while (content::RenderWidgetHost* widget = widgets->GetNextHost()) {
@@ -66,15 +66,14 @@ void GetJavaWebContentsForRenderProcess(
     if (view && rph == view->GetProcess()) {
       content::WebContents* wc = content::WebContents::FromRenderViewHost(view);
       if (wc) {
-        java_web_contents->push_back(static_cast<ScopedJavaGlobalRef<jobject>>(
-            wc->GetJavaWebContents()));
+        java_web_contents->emplace_back(wc->GetJavaWebContents());
       }
     }
   }
 }
 
 void OnRenderProcessGone(
-    const std::vector<ScopedJavaGlobalRef<jobject>>& java_web_contents,
+    const std::vector<ScopedJavaGlobalRef<JWebContents>>& java_web_contents,
     base::ProcessId child_process_pid,
     bool crashed) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
@@ -175,7 +174,7 @@ void AwBrowserTerminator::OnChildExit(
   LOG(ERROR) << "Renderer process (" << info.pid << ") crash detected (code "
              << info.crash_signo << ").";
 
-  std::vector<ScopedJavaGlobalRef<jobject>> java_web_contents;
+  std::vector<ScopedJavaGlobalRef<JWebContents>> java_web_contents;
   GetJavaWebContentsForRenderProcess(rph, &java_web_contents);
 
   content::GetUIThreadTaskRunner({base::TaskPriority::HIGHEST})

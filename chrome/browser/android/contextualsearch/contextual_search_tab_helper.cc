@@ -55,7 +55,7 @@ void ContextualSearchTabHelper::OnShowUnhandledTapUIIfNeeded(int x_px,
 
 void ContextualSearchTabHelper::InstallUnhandledTapNotifierIfNeeded(
     JNIEnv* env,
-    JavaRef<jobject> j_base_web_contents,
+    JavaRef<JWebContents> j_base_web_contents,
     float device_scale_factor) {
   CHECK(j_base_web_contents, base::NotFatalUntil::M161);
   content::WebContents* base_web_contents =

@@ -20,9 +20,10 @@ namespace android {
 // static
 static jni_zero::JniUniquePtr<PaymentHandlerHost> JNI_PaymentHandlerHost_Init(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> web_contents,
+    jni_zero::JavaRef<JWebContents> web_contents,
     jni_zero::JavaRef<jobject> listener) {
-  return jni_zero::MakeUnique<PaymentHandlerHost>(web_contents, listener);
+  return jni_zero::MakeUnique<PaymentHandlerHost>(
+      content::WebContents::FromJavaWebContents(web_contents), listener);
 }
 
 // static
@@ -34,12 +35,11 @@ PaymentHandlerHost::FromJavaPaymentHandlerHost(
       ->payment_handler_host_.AsWeakPtr();
 }
 
-PaymentHandlerHost::PaymentHandlerHost(jni_zero::JavaRef<jobject> web_contents,
+PaymentHandlerHost::PaymentHandlerHost(content::WebContents* web_contents,
                                        jni_zero::JavaRef<jobject> listener)
     : listener_(listener),
-      payment_handler_host_(
-          content::WebContents::FromJavaWebContents(web_contents),
-          /*delegate=*/listener_.AsWeakPtr()) {}
+      payment_handler_host_(web_contents,
+                            /*delegate=*/listener_.AsWeakPtr()) {}
 
 PaymentHandlerHost::~PaymentHandlerHost() = default;
 

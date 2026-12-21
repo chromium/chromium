@@ -29,7 +29,7 @@ using jni_zero::ScopedJavaLocalRef;
 
 static void JNI_AutofillProvider_Init(JNIEnv* env,
                                       JavaRef<jobject> jcaller,
-                                      JavaRef<jobject> jweb_contents) {
+                                      JavaRef<JWebContents> jweb_contents) {
   auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);
   DCHECK(web_contents);
 

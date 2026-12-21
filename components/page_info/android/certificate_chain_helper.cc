@@ -24,7 +24,7 @@ using jni_zero::JavaRef;
 
 static std::optional<std::vector<std::string>>
 JNI_CertificateChainHelper_GetCertificateChain(
-    JavaRef<jobject> java_web_contents) {
+    JavaRef<JWebContents> java_web_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(java_web_contents);
   if (!web_contents)

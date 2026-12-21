@@ -14,6 +14,7 @@
 #include "components/webapps/browser/android/add_to_homescreen_installer.h"
 #include "components/webapps/browser/android/add_to_homescreen_params.h"
 #include "components/webapps/browser/banners/web_app_banner_data.h"
+#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 
@@ -61,7 +62,8 @@ class PwaBottomSheetController {
   void OnSheetExpanded(JNIEnv* env);
 
   // Called from the Java side when the user opts to install.
-  void OnAddToHomescreen(JNIEnv* env, jni_zero::JavaRef<jobject> jweb_contents);
+  void OnAddToHomescreen(JNIEnv* env,
+                         jni_zero::JavaRef<JWebContents> jweb_contents);
 
  private:
   // Shows the Bottom Sheet installer UI for a given |web_contents|.

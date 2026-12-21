@@ -184,7 +184,7 @@ void ExclusiveAccessContextAndroid::OnExclusiveAccessUserInput(JNIEnv* env) {
 content::WebContents*
 ExclusiveAccessContextAndroid::GetWebContentsForExclusiveAccess() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> j_web_contents =
+  jni_zero::ScopedJavaLocalRef<JWebContents> j_web_contents =
       Java_ExclusiveAccessContext_getWebContentsForExclusiveAccess(
           env, java_context_);
 

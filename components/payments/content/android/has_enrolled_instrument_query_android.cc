@@ -24,7 +24,7 @@ namespace payments {
 // static
 static bool JNI_HasEnrolledInstrumentQuery_CanQuery(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jweb_contents,
+    jni_zero::JavaRef<JWebContents> jweb_contents,
     jni_zero::JavaRef<jstring> jtop_level_origin,
     jni_zero::JavaRef<jstring> jframe_origin,
     jni_zero::JavaRef<jobject> jquery_map) {

@@ -42,7 +42,7 @@ class WebauthnModeWrapper : public base::SupportsUserData::Data {
 // static
 static void JNI_WebauthnModeProvider_SetWebauthnModeForWebContents(
     JNIEnv* env,
-    JavaRef<jobject> jweb_contents,
+    JavaRef<JWebContents> jweb_contents,
     int32_t mode) {
   WebContents* web_contents = WebContents::FromJavaWebContents(jweb_contents);
   if (!web_contents) {
@@ -55,7 +55,7 @@ static void JNI_WebauthnModeProvider_SetWebauthnModeForWebContents(
 // static
 static int32_t JNI_WebauthnModeProvider_GetWebauthnModeForWebContents(
     JNIEnv* env,
-    JavaRef<jobject> jweb_contents) {
+    JavaRef<JWebContents> jweb_contents) {
   WebContents* web_contents = WebContents::FromJavaWebContents(jweb_contents);
   if (!web_contents) {
     return WebauthnMode::NONE;

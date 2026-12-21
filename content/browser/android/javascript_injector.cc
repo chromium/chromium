@@ -94,7 +94,7 @@ WebContentsImpl& JavascriptInjector::GetWebContentsImpl() {
 
 static void JNI_JavascriptInjectorImpl_Init(JNIEnv* env,
                                             JavaRef<jobject> obj,
-                                            JavaRef<jobject> jweb_contents,
+                                            JavaRef<JWebContents> jweb_contents,
                                             JavaRef<jobject> retained_objects) {
   auto* web_contents = WebContents::FromJavaWebContents(jweb_contents);
   CHECK(web_contents) << "Should be created with a valid WebContents.";

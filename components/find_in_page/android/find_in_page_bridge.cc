@@ -19,9 +19,8 @@ using jni_zero::ScopedJavaLocalRef;
 
 namespace find_in_page {
 
-FindInPageBridge::FindInPageBridge(JavaRef<jobject> j_web_contents) {
-  web_contents_ = content::WebContents::FromJavaWebContents(j_web_contents);
-}
+FindInPageBridge::FindInPageBridge(content::WebContents* web_contents)
+    : web_contents_(web_contents) {}
 
 void FindInPageBridge::StartFinding(JNIEnv* env,
                                     JavaRef<jstring> search_string,
@@ -67,8 +66,9 @@ void FindInPageBridge::ActivateFindInPageResultForAccessibility(JNIEnv* env) {
 // static
 static jni_zero::JniUniquePtr<FindInPageBridge> JNI_FindInPageBridge_Init(
     JNIEnv* env,
-    JavaRef<jobject> j_web_contents) {
-  return jni_zero::MakeUnique<FindInPageBridge>(j_web_contents);
+    JavaRef<JWebContents> j_web_contents) {
+  return jni_zero::MakeUnique<FindInPageBridge>(
+      content::WebContents::FromJavaWebContents(j_web_contents));
 }
 
 }  // namespace find_in_page

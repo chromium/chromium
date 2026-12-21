@@ -52,7 +52,7 @@ void ThinWebView::PrimaryPageChanged(content::Page& page) {
 }
 
 void ThinWebView::SetWebContents(JNIEnv* env,
-                                 JavaRef<jobject> jweb_contents,
+                                 JavaRef<JWebContents> jweb_contents,
                                  JavaRef<jobject> jweb_contents_delegate,
                                  bool enable_permission_requests,
                                  bool support_theming,

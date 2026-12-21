@@ -174,7 +174,7 @@ void AddTreeLevelDataToViewStructure(JNIEnv* env,
 
 // static
 WebContents* WebContents::FromJavaWebContents(
-    JavaRef<jobject> jweb_contents_android) {
+    JavaRef<JWebContents> jweb_contents_android) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M165);
   if (jweb_contents_android.is_null())
     return NULL;

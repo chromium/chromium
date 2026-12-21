@@ -56,7 +56,7 @@ class DocumentPictureInPictureActivityObserver
 static bool JNI_DocumentPictureInPictureActivity_RegisterJavaActivity(
     JNIEnv* env,
     jni_zero::JavaRef<jobject> java_activity,
-    jni_zero::JavaRef<jobject> j_web_contents) {
+    jni_zero::JavaRef<JWebContents> j_web_contents) {
   CHECK(!java_activity.is_null());
   auto* window_manager = PictureInPictureWindowManager::GetInstance();
   content::WebContents* active_web_contents =
@@ -80,8 +80,8 @@ static bool JNI_DocumentPictureInPictureActivity_RegisterJavaActivity(
 static void
 JNI_DocumentPictureInPictureActivity_OnActivityStartForTesting(  // IN-TEST
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> parentWebContent,
-    jni_zero::JavaRef<jobject> webContent) {
+    jni_zero::JavaRef<JWebContents> parentWebContent,
+    jni_zero::JavaRef<JWebContents> webContent) {
   WebContents* parent_web_contents =
       WebContents::FromJavaWebContents(parentWebContent);
   WebContents* web_content = WebContents::FromJavaWebContents(webContent);

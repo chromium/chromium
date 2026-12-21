@@ -23,9 +23,10 @@ int ValueToStep(double value) {
 
 namespace browser_ui {
 
-static void JNI_PageZoomMetrics_LogZoomLevelUKM(JNIEnv* env,
-                                                JavaRef<jobject> j_web_contents,
-                                                double new_zoom_level) {
+static void JNI_PageZoomMetrics_LogZoomLevelUKM(
+    JNIEnv* env,
+    JavaRef<JWebContents> j_web_contents,
+    double new_zoom_level) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(j_web_contents);
   DCHECK(web_contents);

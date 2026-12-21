@@ -713,6 +713,7 @@ if (is_android) {
       "//chrome/browser/tab:jni_headers",
       "//chrome/browser/tab_ui/android:jni_headers",
       "//chrome/browser/ui/tabs/alert:tab_alert",
+      "//content/public/android:content_public_browser_jni",
       "//ui/gl:surface_jni_headers",
     ]
 

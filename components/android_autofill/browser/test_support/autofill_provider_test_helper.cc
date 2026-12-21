@@ -43,7 +43,7 @@ AutofillManager* GetAutofillManager(content::WebContents* web_contents,
 }
 
 AutofillManager* ToMainFrameAutofillManager(
-    jni_zero::JavaRef<jobject> jweb_contents) {
+    jni_zero::JavaRef<JWebContents> jweb_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
   CHECK(web_contents);
@@ -88,7 +88,7 @@ const FormStructure* FindFormWithFieldIds(
 // AutofillManager has not parsed a form with all `field_ids` yet. Callers are
 // expected to retry until this returns true.
 bool SimulateServerResponse(
-    jni_zero::JavaRef<jobject> jweb_contents,
+    jni_zero::JavaRef<JWebContents> jweb_contents,
     const std::vector<std::u16string>& field_ids,
     const std::vector<std::vector<FieldType>>& field_predictions) {
   CHECK_EQ(field_ids.size(), field_predictions.size());
@@ -128,7 +128,7 @@ bool SimulateServerResponse(
 static bool
 JNI_AutofillProviderTestHelper_SimulateMainFrameAutofillServerResponseForTesting(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jweb_contents,
+    jni_zero::JavaRef<JWebContents> jweb_contents,
     jni_zero::JavaRef<JArray<jstring>> jfield_ids,
     jni_zero::JavaRef<JArray<int32_t>> jfield_types) {
   std::vector<std::vector<FieldType>> field_predictions =
@@ -143,7 +143,7 @@ JNI_AutofillProviderTestHelper_SimulateMainFrameAutofillServerResponseForTesting
 static bool
 JNI_AutofillProviderTestHelper_SimulateMainFramePredictionsAutofillServerResponseForTesting(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jweb_contents,
+    jni_zero::JavaRef<JWebContents> jweb_contents,
     jni_zero::JavaRef<JArray<jstring>> jfield_ids,
     jni_zero::JavaRef<JArray<JArray<int32_t>>> jfield_types) {
   std::vector<std::vector<FieldType>> field_predictions;

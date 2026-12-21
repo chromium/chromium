@@ -75,7 +75,7 @@ void ExclusiveAccessManagerAndroid::EnterFullscreenModeForTab(
 
 void ExclusiveAccessManagerAndroid::ExitFullscreenModeForTab(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jweb_contents) {
+    jni_zero::JavaRef<JWebContents> jweb_contents) {
   content::WebContents* wc =
       content::WebContents::FromJavaWebContents(jweb_contents);
   // TODO(crbug.com/589554572): CHECK-exclusion: Convert to a CHECK once we are
@@ -120,7 +120,7 @@ bool ExclusiveAccessManagerAndroid::HasExclusiveAccess(JNIEnv* env) {
 
 bool ExclusiveAccessManagerAndroid::IsFullscreenForTabOrPending(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jweb_contents) {
+    jni_zero::JavaRef<JWebContents> jweb_contents) {
   content::WebContents* wc =
       content::WebContents::FromJavaWebContents(jweb_contents);
   CHECK(wc != nullptr, base::NotFatalUntil::M162);
@@ -156,7 +156,7 @@ bool ExclusiveAccessManagerAndroid::PreHandleEscapeKeyEvent(JNIEnv* env,
 
 void ExclusiveAccessManagerAndroid::RequestKeyboardLock(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jweb_contents,
+    jni_zero::JavaRef<JWebContents> jweb_contents,
     bool escKeyLocked) {
   content::WebContents* wc =
       content::WebContents::FromJavaWebContents(jweb_contents);
@@ -166,7 +166,7 @@ void ExclusiveAccessManagerAndroid::RequestKeyboardLock(
 
 void ExclusiveAccessManagerAndroid::CancelKeyboardLockRequest(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jweb_contents) {
+    jni_zero::JavaRef<JWebContents> jweb_contents) {
   content::WebContents* wc =
       content::WebContents::FromJavaWebContents(jweb_contents);
   CHECK_NE(wc, nullptr, base::NotFatalUntil::M162);
@@ -179,7 +179,7 @@ bool ExclusiveAccessManagerAndroid::IsKeyboardLocked(JNIEnv* env) {
 
 void ExclusiveAccessManagerAndroid::RequestPointerLock(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jweb_contents,
+    jni_zero::JavaRef<JWebContents> jweb_contents,
     bool user_gesture,
     bool last_unlocked_by_target) {
   content::WebContents* wc =
@@ -215,21 +215,21 @@ void ExclusiveAccessManagerAndroid::ExitAllExclusiveAccess(JNIEnv* env) {
 
 void ExclusiveAccessManagerAndroid::OnTabDeactivated(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jweb_contents) {
+    jni_zero::JavaRef<JWebContents> jweb_contents) {
   eam_.OnTabDeactivated(
       content::WebContents::FromJavaWebContents(jweb_contents));
 }
 
 void ExclusiveAccessManagerAndroid::OnTabDetachedFromView(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jweb_contents) {
+    jni_zero::JavaRef<JWebContents> jweb_contents) {
   eam_.OnTabDetachedFromView(
       content::WebContents::FromJavaWebContents(jweb_contents));
 }
 
 void ExclusiveAccessManagerAndroid::OnTabClosing(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jweb_contents) {
+    jni_zero::JavaRef<JWebContents> jweb_contents) {
   eam_.OnTabClosing(content::WebContents::FromJavaWebContents(jweb_contents));
 }
 

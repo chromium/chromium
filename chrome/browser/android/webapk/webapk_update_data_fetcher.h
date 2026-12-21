@@ -10,6 +10,7 @@
 #include "base/memory/weak_ptr.h"
 #include "components/webapps/browser/android/shortcut_info.h"
 #include "components/webapps/browser/android/webapk/webapk_icons_hasher.h"
+#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -43,10 +44,10 @@ class WebApkUpdateDataFetcher : public content::WebContentsObserver {
 
   // Replaces the WebContents that is being observed.
   void ReplaceWebContents(JNIEnv* env,
-                          jni_zero::JavaRef<jobject> java_web_contents);
+                          jni_zero::JavaRef<JWebContents> java_web_contents);
 
   // Called by the Java counterpart to start checking web manifest changes.
-  void Start(JNIEnv* env, jni_zero::JavaRef<jobject> java_web_contents);
+  void Start(JNIEnv* env, jni_zero::JavaRef<JWebContents> java_web_contents);
 
  private:
   // content::WebContentsObserver:

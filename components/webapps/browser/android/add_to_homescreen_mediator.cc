@@ -29,16 +29,17 @@ namespace webapps {
 
 // static
 static jni_zero::JniUniquePtr<AddToHomescreenMediator>
-JNI_AddToHomescreenMediator_Initialize(JNIEnv* env,
-                                       JavaRef<jobject> java_ref,
-                                       JavaRef<jobject> java_web_contents) {
+JNI_AddToHomescreenMediator_Initialize(
+    JNIEnv* env,
+    JavaRef<jobject> java_ref,
+    JavaRef<JWebContents> java_web_contents) {
   return jni_zero::MakeUnique<AddToHomescreenMediator>(java_ref,
                                                        java_web_contents);
 }
 
 AddToHomescreenMediator::AddToHomescreenMediator(
     JavaRef<jobject> java_ref,
-    JavaRef<jobject> java_web_contents) {
+    JavaRef<JWebContents> java_web_contents) {
   java_ref_.Reset(java_ref);
 
   web_contents_ = content::WebContents::FromJavaWebContents(java_web_contents)

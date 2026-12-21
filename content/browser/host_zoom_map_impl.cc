@@ -636,7 +636,7 @@ HostZoomMapImpl::GetDefaultZoomLevelPrefCallback() {
 
 static void JNI_HostZoomMapImpl_SetZoomLevel(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_web_contents,
+    jni_zero::JavaRef<JWebContents> j_web_contents,
     double new_zoom_level,
     double adjusted_zoom_level) {
   WebContents* web_contents = WebContents::FromJavaWebContents(j_web_contents);
@@ -683,7 +683,7 @@ static void JNI_HostZoomMapImpl_SetZoomLevelForHost(
 
 static double JNI_HostZoomMapImpl_GetZoomLevel(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_web_contents) {
+    jni_zero::JavaRef<JWebContents> j_web_contents) {
   WebContents* web_contents = WebContents::FromJavaWebContents(j_web_contents);
   CHECK(web_contents, base::NotFatalUntil::M160);
 

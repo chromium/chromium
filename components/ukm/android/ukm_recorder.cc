@@ -54,7 +54,7 @@ void ConvertJavaMetricsArrayToVector(JNIEnv* env,
 // Called by Java org.chromium.chrome.browser.metrics.UkmRecorder.
 static void JNI_UkmRecorder_RecordEventWithMultipleMetrics(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_web_contents,
+    jni_zero::JavaRef<JWebContents> j_web_contents,
     jni_zero::JavaRef<jstring> j_event_name,
     jni_zero::JavaRef<jobjectArray> j_metrics) {
   content::WebContents* web_contents =

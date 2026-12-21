@@ -422,7 +422,7 @@ ScopedJavaLocalRef<jobject> InterceptNavigationDelegate::GetJavaDelegate(
 
 static void JNI_InterceptNavigationDelegate_OnShouldIgnoreNavigationResult(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jweb_contents,
+    jni_zero::JavaRef<JWebContents> jweb_contents,
     bool should_ignore) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);

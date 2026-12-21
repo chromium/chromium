@@ -300,7 +300,7 @@ void LongScreenshotsTabService::CaptureTabAndroid(
     JNIEnv* env,
     int32_t j_tab_id,
     jni_zero::JavaRef<jobject> j_gurl,
-    jni_zero::JavaRef<jobject> j_web_contents,
+    jni_zero::JavaRef<JWebContents> j_web_contents,
     int32_t clip_x,
     int32_t clip_y,
     int32_t clip_width,

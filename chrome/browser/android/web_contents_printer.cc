@@ -72,7 +72,7 @@ content::RenderFrameHost* GetTargetFrame(content::WebContents* web_contents,
 
 static int64_t JNI_WebContentsPrinter_InitiatePrint(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jweb_contents,
+    jni_zero::JavaRef<JWebContents> jweb_contents,
     int32_t render_process_id,
     int32_t render_frame_id,
     bool print_selection_only) {
@@ -107,7 +107,7 @@ static int64_t JNI_WebContentsPrinter_InitiatePrint(
 
 static bool JNI_WebContentsPrinter_Print(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jweb_contents,
+    jni_zero::JavaRef<JWebContents> jweb_contents,
     int32_t render_process_id,
     int32_t render_frame_id,
     bool print_selection_only,
@@ -175,7 +175,7 @@ static bool JNI_WebContentsPrinter_Print(
 
 static void JNI_WebContentsPrinter_FinishPrint(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jweb_contents,
+    jni_zero::JavaRef<JWebContents> jweb_contents,
     int32_t render_process_id,
     int32_t render_frame_id) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);

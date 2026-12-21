@@ -68,7 +68,7 @@ void AiOverlayDialogBridge::Destroy(JNIEnv* env) {
 // other Android builds the feature flag is off and this is a no-op.
 static void JNI_AiOverlayDialogBridge_ToggleOverlay(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_web_contents) {
+    jni_zero::JavaRef<JWebContents> j_web_contents) {
 #if BUILDFLAG(IS_DESKTOP_ANDROID)
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(j_web_contents);

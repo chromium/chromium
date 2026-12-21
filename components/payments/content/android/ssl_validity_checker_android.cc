@@ -17,7 +17,7 @@ namespace payments {
 static jni_zero::ScopedJavaLocalRef<jstring>
 JNI_SslValidityChecker_GetInvalidSslCertificateErrorMessage(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jweb_contents) {
+    jni_zero::JavaRef<JWebContents> jweb_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
   // SslValidityChecker checks for null `web_contents` parameter.
@@ -29,7 +29,7 @@ JNI_SslValidityChecker_GetInvalidSslCertificateErrorMessage(
 // static
 static bool JNI_SslValidityChecker_IsValidPageInPaymentHandlerWindow(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jweb_contents) {
+    jni_zero::JavaRef<JWebContents> jweb_contents) {
   // SslValidityChecker checks for null `web_contents` parameter.
   return SslValidityChecker::IsValidPageInPaymentHandlerWindow(
       content::WebContents::FromJavaWebContents(jweb_contents));

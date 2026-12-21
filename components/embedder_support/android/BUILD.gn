@@ -85,7 +85,10 @@ static_library("view") {
     "view/content_view_render_view.h",
   ]
 
-  public_deps = [ "//ui/gl:surface_jni_headers" ]
+  public_deps = [
+    "//content/public/android:content_public_browser_jni",
+    "//ui/gl:surface_jni_headers",
+  ]
 
   deps = [
     ":view_jni",

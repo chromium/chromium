@@ -89,14 +89,14 @@ WebApkUpdateDataFetcher::~WebApkUpdateDataFetcher() = default;
 
 void WebApkUpdateDataFetcher::ReplaceWebContents(
     JNIEnv* env,
-    JavaRef<jobject> java_web_contents) {
+    JavaRef<JWebContents> java_web_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(java_web_contents);
   content::WebContentsObserver::Observe(web_contents);
 }
 
 void WebApkUpdateDataFetcher::Start(JNIEnv* env,
-                                    JavaRef<jobject> java_web_contents) {
+                                    JavaRef<JWebContents> java_web_contents) {
   ReplaceWebContents(env, java_web_contents);
   if (!web_contents()->IsLoading())
     FetchInstallableData();

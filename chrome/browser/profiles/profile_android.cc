@@ -162,7 +162,7 @@ static void JNI_Profile_Wipe(JNIEnv* env, int64_t ptr) {
 
 static ScopedJavaLocalRef<jobject> JNI_Profile_FromWebContents(
     JNIEnv* env,
-    JavaRef<jobject> jweb_contents) {
+    JavaRef<JWebContents> jweb_contents) {
   auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);
   if (!web_contents) {
     return nullptr;

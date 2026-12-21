@@ -640,7 +640,7 @@ JNI_AwContents_GetSafeBrowsingLocaleForTesting() {
 
 static ScopedJavaLocalRef<jobject> JNI_AwContents_FromWebContents(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jweb_contents) {
+    jni_zero::JavaRef<JWebContents> jweb_contents) {
   jni_zero::ScopedJavaLocalRef<jobject> jaw_contents;
 
   content::WebContents* web_contents =

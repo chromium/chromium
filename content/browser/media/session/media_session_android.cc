@@ -54,7 +54,7 @@ MediaSessionAndroid::~MediaSessionAndroid() {
 static ScopedJavaLocalRef<jobject>
 JNI_MediaSessionImpl_GetMediaSessionFromWebContents(
     JNIEnv* env,
-    JavaRef<jobject> j_contents_android) {
+    JavaRef<JWebContents> j_contents_android) {
   WebContents* contents = WebContents::FromJavaWebContents(j_contents_android);
   if (!contents)
     return ScopedJavaLocalRef<jobject>();

@@ -47,7 +47,7 @@ JNI_ContentViewRenderView_Init(JNIEnv* env,
 
 void ContentViewRenderView::SetCurrentWebContents(
     JNIEnv* env,
-    JavaRef<jobject> jweb_contents) {
+    JavaRef<JWebContents> jweb_contents) {
   InitCompositor();
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
@@ -58,7 +58,7 @@ void ContentViewRenderView::SetCurrentWebContents(
 
 void ContentViewRenderView::OnPhysicalBackingSizeChanged(
     JNIEnv* env,
-    JavaRef<jobject> jweb_contents,
+    JavaRef<JWebContents> jweb_contents,
     int32_t width,
     int32_t height) {
   content::WebContents* web_contents =

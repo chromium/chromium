@@ -17,6 +17,7 @@
 #include "components/paint_preview/browser/paint_preview_base_service.h"
 #include "components/paint_preview/browser/paint_preview_policy.h"
 #include "components/paint_preview/common/mojom/paint_preview_types.mojom.h"
+#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
 #include "content/public/browser/frame_tree_node_id.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/re2/src/re2/re2.h"
@@ -92,7 +93,7 @@ class LongScreenshotsTabService : public paint_preview::PaintPreviewBaseService,
   void CaptureTabAndroid(JNIEnv* env,
                          int32_t j_tab_id,
                          jni_zero::JavaRef<jobject> j_gurl,
-                         jni_zero::JavaRef<jobject> j_web_contents,
+                         jni_zero::JavaRef<JWebContents> j_web_contents,
                          int32_t clip_x,
                          int32_t clip_y,
                          int32_t clip_width,

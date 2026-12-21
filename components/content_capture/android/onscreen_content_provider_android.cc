@@ -96,7 +96,7 @@ ScopedJavaLocalRef<jobjectArray> ToJavaArrayOfContentCaptureFrame(
 static jni_zero::JniUniquePtr<OnscreenContentProviderAndroid>
 JNI_OnscreenContentProvider_Init(JNIEnv* env,
                                  JavaRef<jobject> obj,
-                                 JavaRef<jobject> jweb_contents) {
+                                 JavaRef<JWebContents> jweb_contents) {
   auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);
   DCHECK(web_contents);
   return jni_zero::MakeUnique<content_capture::OnscreenContentProviderAndroid>(
@@ -292,7 +292,7 @@ ScopedJavaLocalRef<jobject> OnscreenContentProviderAndroid::GetJavaObject() {
 
 void OnscreenContentProviderAndroid::OnWebContentsChanged(
     JNIEnv* env,
-    JavaRef<jobject> jweb_contents) {
+    JavaRef<JWebContents> jweb_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
   AttachToWebContents(web_contents);

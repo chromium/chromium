@@ -7,6 +7,7 @@
 
 #include <memory>
 
+#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
 #include "content/public/browser/android/compositor_client.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/native_ui_types.h"
@@ -33,11 +34,12 @@ class ContentViewRenderView : public content::CompositorClient {
 
   // Methods called from Java via JNI -----------------------------------------
   void SetCurrentWebContents(JNIEnv* env,
-                             jni_zero::JavaRef<jobject> jweb_contents);
-  void OnPhysicalBackingSizeChanged(JNIEnv* env,
-                                    jni_zero::JavaRef<jobject> jweb_contents,
-                                    int32_t width,
-                                    int32_t height);
+                             jni_zero::JavaRef<JWebContents> jweb_contents);
+  void OnPhysicalBackingSizeChanged(
+      JNIEnv* env,
+      jni_zero::JavaRef<JWebContents> jweb_contents,
+      int32_t width,
+      int32_t height);
   void SurfaceCreated(JNIEnv* env);
   void SurfaceDestroyed(JNIEnv* env);
   std::optional<int> SurfaceChanged(

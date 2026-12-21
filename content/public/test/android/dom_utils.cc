@@ -18,7 +18,7 @@ namespace content {
 // of shrinking Blink's view size, otherwise 0.
 static int32_t JNI_DOMUtils_GetTopControlsShrinkBlinkHeight(
     JNIEnv* env,
-    JavaRef<jobject> jweb_contents) {
+    JavaRef<JWebContents> jweb_contents) {
   WebContents* web_contents = WebContents::FromJavaWebContents(jweb_contents);
 
   // Android obtains the top control size via WebContentsDelegate.

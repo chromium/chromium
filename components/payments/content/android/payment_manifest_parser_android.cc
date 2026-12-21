@@ -123,7 +123,7 @@ PaymentManifestParserAndroid::ParseWebAppManifest(
 static jni_zero::JniUniquePtr<PaymentManifestParserAndroid>
 JNI_PaymentManifestParser_CreatePaymentManifestParserAndroid(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jweb_contents) {
+    jni_zero::JavaRef<JWebContents> jweb_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
   auto log = web_contents

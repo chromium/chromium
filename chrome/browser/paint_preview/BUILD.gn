@@ -26,6 +26,7 @@ source_set("services") {
   if (is_android) {
     sources += [ "paint_preview_compositor_utils.cc" ]
 
+    public_deps = [ "//content/public/android:content_public_browser_jni" ]
     deps += [ "//chrome/browser/paint_preview/android:jni_headers" ]
   }
 }

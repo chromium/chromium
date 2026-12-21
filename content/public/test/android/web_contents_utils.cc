@@ -44,7 +44,7 @@ void JavaScriptResultCallback(const ScopedJavaGlobalRef<jobject>& callback,
 // impact Browser UI.
 static void JNI_WebContentsUtils_ReportAllFrameSubmissions(
     JNIEnv* env,
-    JavaRef<jobject> jweb_contents,
+    JavaRef<JWebContents> jweb_contents,
     bool enabled) {
   WebContents* web_contents = WebContents::FromJavaWebContents(jweb_contents);
   RenderFrameMetadataProviderImpl* provider =
@@ -55,7 +55,7 @@ static void JNI_WebContentsUtils_ReportAllFrameSubmissions(
 
 static ScopedJavaLocalRef<jobject> JNI_WebContentsUtils_GetFocusedFrame(
     JNIEnv* env,
-    JavaRef<jobject> jweb_contents) {
+    JavaRef<JWebContents> jweb_contents) {
   WebContents* web_contents = WebContents::FromJavaWebContents(jweb_contents);
   return static_cast<RenderFrameHostImpl*>(web_contents->GetFocusedFrame())
       ->GetJavaRenderFrameHost();
@@ -63,7 +63,7 @@ static ScopedJavaLocalRef<jobject> JNI_WebContentsUtils_GetFocusedFrame(
 
 static void JNI_WebContentsUtils_EvaluateJavaScriptWithUserGesture(
     JNIEnv* env,
-    JavaRef<jobject> jweb_contents,
+    JavaRef<JWebContents> jweb_contents,
     JavaRef<jstring> script,
     JavaRef<jobject> callback) {
   WebContentsImpl* web_contents = static_cast<WebContentsImpl*>(
@@ -96,7 +96,7 @@ static void JNI_WebContentsUtils_EvaluateJavaScriptWithUserGesture(
 }
 
 static void JNI_WebContentsUtils_CrashTab(JNIEnv* env,
-                                          JavaRef<jobject> jweb_contents) {
+                                          JavaRef<JWebContents> jweb_contents) {
   WebContentsImpl* web_contents = static_cast<WebContentsImpl*>(
       WebContents::FromJavaWebContents(jweb_contents));
   web_contents->GetPrimaryMainFrame()->GetProcess()->Shutdown(
@@ -105,7 +105,7 @@ static void JNI_WebContentsUtils_CrashTab(JNIEnv* env,
 
 static void JNI_WebContentsUtils_NotifyCopyableViewInWebContents(
     JNIEnv* env,
-    JavaRef<jobject> jweb_contents,
+    JavaRef<JWebContents> jweb_contents,
     JavaRef<JRunnable> done_callback) {
   WebContentsImpl* web_contents = static_cast<WebContentsImpl*>(
       WebContents::FromJavaWebContents(jweb_contents));
@@ -118,7 +118,7 @@ static void JNI_WebContentsUtils_NotifyCopyableViewInWebContents(
 
 static void JNI_WebContentsUtils_SimulateEndOfPaintHolding(
     JNIEnv* env,
-    JavaRef<jobject> jweb_contents) {
+    JavaRef<JWebContents> jweb_contents) {
   WebContents* web_contents = WebContents::FromJavaWebContents(jweb_contents);
   SimulateEndOfPaintHoldingOnPrimaryMainFrame(web_contents);
 }

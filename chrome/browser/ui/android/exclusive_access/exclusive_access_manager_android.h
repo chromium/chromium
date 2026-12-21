@@ -9,6 +9,7 @@
 
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
 #include "content/public/android/content_public_browser_jni/RenderFrameHost_shared_jni.h"
+#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 class ExclusiveAccessContextAndroid;
@@ -46,7 +47,7 @@ class ExclusiveAccessManagerAndroid {
       int64_t displayId);
 
   void ExitFullscreenModeForTab(JNIEnv* env,
-                                jni_zero::JavaRef<jobject> jweb_contents);
+                                jni_zero::JavaRef<JWebContents> jweb_contents);
 
   void ToggleBrowserFullscreenMode(JNIEnv* env, bool user_initiated);
 
@@ -57,8 +58,9 @@ class ExclusiveAccessManagerAndroid {
   // Returns whether browser fullscreen (Android immersive mode) is active.
   bool IsFullscreenForBrowser(JNIEnv* env);
 
-  bool IsFullscreenForTabOrPending(JNIEnv* env,
-                                   jni_zero::JavaRef<jobject> jweb_contents);
+  bool IsFullscreenForTabOrPending(
+      JNIEnv* env,
+      jni_zero::JavaRef<JWebContents> jweb_contents);
 
   bool PreHandleKeyboardEvent(JNIEnv* env, int64_t nativeKeyEvent);
 
@@ -69,16 +71,16 @@ class ExclusiveAccessManagerAndroid {
   bool PreHandleEscapeKeyEvent(JNIEnv* env, bool is_key_down, int meta_state);
 
   void RequestKeyboardLock(JNIEnv* env,
-                           jni_zero::JavaRef<jobject> jweb_contents,
+                           jni_zero::JavaRef<JWebContents> jweb_contents,
                            bool escKeyLocked);
 
   void CancelKeyboardLockRequest(JNIEnv* env,
-                                 jni_zero::JavaRef<jobject> jweb_contents);
+                                 jni_zero::JavaRef<JWebContents> jweb_contents);
 
   bool IsKeyboardLocked(JNIEnv* env);
 
   void RequestPointerLock(JNIEnv* env,
-                          jni_zero::JavaRef<jobject> jweb_contents,
+                          jni_zero::JavaRef<JWebContents> jweb_contents,
                           bool user_gesture,
                           bool last_unlocked_by_target);
 
@@ -94,12 +96,13 @@ class ExclusiveAccessManagerAndroid {
 
   bool HasExclusiveAccess(JNIEnv* env);
 
-  void OnTabDeactivated(JNIEnv* env, jni_zero::JavaRef<jobject> jweb_contents);
+  void OnTabDeactivated(JNIEnv* env,
+                        jni_zero::JavaRef<JWebContents> jweb_contents);
 
   void OnTabDetachedFromView(JNIEnv* env,
-                             jni_zero::JavaRef<jobject> jweb_contents);
+                             jni_zero::JavaRef<JWebContents> jweb_contents);
 
-  void OnTabClosing(JNIEnv* env, jni_zero::JavaRef<jobject> jweb_contents);
+  void OnTabClosing(JNIEnv* env, jni_zero::JavaRef<JWebContents> jweb_contents);
 
   void ForceActiveTab(JNIEnv* env, jni_zero::JavaRef<jobject> j_tab);
 

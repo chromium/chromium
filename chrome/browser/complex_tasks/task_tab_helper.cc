@@ -133,8 +133,9 @@ int64_t TaskTabHelper::GetParentRootTaskId() {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-static int64_t JNI_TaskTabHelper_GetTaskId(JNIEnv* env,
-                                           JavaRef<jobject> jweb_contents) {
+static int64_t JNI_TaskTabHelper_GetTaskId(
+    JNIEnv* env,
+    JavaRef<JWebContents> jweb_contents) {
   sessions::NavigationTaskId* navigation_task_id =
       TaskTabHelper::GetCurrentTaskId(
           content::WebContents::FromJavaWebContents(jweb_contents));
@@ -144,8 +145,9 @@ static int64_t JNI_TaskTabHelper_GetTaskId(JNIEnv* env,
   return -1;
 }
 
-static int64_t JNI_TaskTabHelper_GetRootTaskId(JNIEnv* env,
-                                               JavaRef<jobject> jweb_contents) {
+static int64_t JNI_TaskTabHelper_GetRootTaskId(
+    JNIEnv* env,
+    JavaRef<JWebContents> jweb_contents) {
   sessions::NavigationTaskId* navigation_task_id =
       TaskTabHelper::GetCurrentTaskId(
           content::WebContents::FromJavaWebContents(jweb_contents));

@@ -231,7 +231,7 @@ void PaintPreviewTabService::AuditArtifacts(
 void PaintPreviewTabService::CaptureTabAndroid(
     JNIEnv* env,
     int32_t j_tab_id,
-    jni_zero::JavaRef<jobject> j_web_contents,
+    jni_zero::JavaRef<JWebContents> j_web_contents,
     bool j_accessibility_enabled,
     float j_page_scale_factor,
     int32_t j_x,

@@ -35,19 +35,22 @@ constexpr uint8_t kLightestAlpha = 0;
 }  // namespace
 
 static jni_zero::JniUniquePtr<MagnifierSurfaceControl>
-JNI_MagnifierSurfaceControl_Create(JNIEnv* env,
-                                   jni_zero::JavaRef<jobject> j_web_contents,
-                                   jni_zero::JavaRef<jobject> j_surface_control,
-                                   float device_scale,
-                                   int32_t width,
-                                   int32_t height,
-                                   float corner_radius,
-                                   float zoom,
-                                   int top_shadow_height,
-                                   int bottom_shadow_height,
-                                   int bottom_shadow_width_reduction) {
+JNI_MagnifierSurfaceControl_Create(
+    JNIEnv* env,
+    jni_zero::JavaRef<JWebContentsImpl> j_web_contents,
+    jni_zero::JavaRef<jobject> j_surface_control,
+    float device_scale,
+    int32_t width,
+    int32_t height,
+    float corner_radius,
+    float zoom,
+    int top_shadow_height,
+    int bottom_shadow_height,
+    int bottom_shadow_width_reduction) {
+  // JNI mirror types have a flat hierarchy, and `WebContentsImpl` implements
+  // `WebContents`.
   WebContentsImpl* web_contents = static_cast<WebContentsImpl*>(
-      WebContents::FromJavaWebContents(j_web_contents));
+      WebContents::FromJavaWebContents(j_web_contents.As<JWebContents>()));
 
   return jni_zero::MakeUnique<MagnifierSurfaceControl>(
       web_contents, j_surface_control, device_scale, width, height,

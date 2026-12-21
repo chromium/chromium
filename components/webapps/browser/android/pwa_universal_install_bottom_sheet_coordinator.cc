@@ -70,7 +70,7 @@ namespace webapps {
 static void JNI_PwaUniversalInstallBottomSheetCoordinator_FetchAppData(
     JNIEnv* env,
     JavaRef<jobject> jcaller,
-    JavaRef<jobject> java_web_contents) {
+    JavaRef<JWebContents> java_web_contents) {
   // This class manages its own lifetime:
   new AppDataFetcher(
       content::WebContents::FromJavaWebContents(java_web_contents), env,

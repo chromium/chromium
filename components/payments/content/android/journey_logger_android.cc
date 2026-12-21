@@ -134,7 +134,7 @@ void JourneyLoggerAndroid::SetPaymentAppUkmSourceId(JNIEnv* env,
 
 static int64_t JNI_JourneyLogger_InitJourneyLoggerAndroid(
     JNIEnv* env,
-    JavaRef<jobject> jweb_contents) {
+    JavaRef<JWebContents> jweb_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
   DCHECK(web_contents);  // Verified in Java before invoking this function.

@@ -12,6 +12,7 @@
 #include "components/content_settings/browser/ui/cookie_controls_view.h"
 #include "components/content_settings/core/common/cookie_controls_state.h"
 #include "content/public/android/content_public_browser_jni/BrowserContextHandle_shared_jni.h"
+#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace content_settings {
@@ -25,7 +26,7 @@ class CookieControlsBridge : public CookieControlsObserver {
   CookieControlsBridge(
       JNIEnv* env,
       jni_zero::JavaRef<jobject> obj,
-      jni_zero::JavaRef<jobject> jweb_contents_android,
+      jni_zero::JavaRef<JWebContents> jweb_contents_android,
       jni_zero::JavaRef<JBrowserContextHandle> joriginal_browser_context_handle,
       bool is_incognito_branded);
 
@@ -36,7 +37,7 @@ class CookieControlsBridge : public CookieControlsObserver {
 
   void UpdateWebContents(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> jweb_contents_android,
+      jni_zero::JavaRef<JWebContents> jweb_contents_android,
       jni_zero::JavaRef<JBrowserContextHandle> joriginal_browser_context_handle,
       bool is_incognito_branded);
 

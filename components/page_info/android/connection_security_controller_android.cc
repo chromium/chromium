@@ -32,7 +32,7 @@ static jni_zero::JniUniquePtr<ConnectionSecurityControllerAndroid>
 JNI_PageInfoConnectionSecurityController_Init(
     JNIEnv* env,
     JavaRef<jobject> obj,
-    JavaRef<jobject> java_web_contents) {
+    JavaRef<JWebContents> java_web_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(java_web_contents);
   return jni_zero::MakeUnique<ConnectionSecurityControllerAndroid>(

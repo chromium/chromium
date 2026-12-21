@@ -11,6 +11,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/task/cancelable_task_tracker.h"
 #include "components/touch_to_search/core/browser/contextual_search_delegate.h"
+#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 class NativeContextualSearchContext;
@@ -40,14 +41,14 @@ class ContextualSearchManager {
   void StartSearchTermResolutionRequest(
       JNIEnv* env,
       NativeContextualSearchContext* contextual_search_context,
-      jni_zero::JavaRef<jobject> j_base_web_contents);
+      jni_zero::JavaRef<JWebContents> j_base_web_contents);
 
   // Gathers the surrounding text around the selection and saves it locally.
   // Does not send a search term resolution request to the server.
   void GatherSurroundingText(
       JNIEnv* env,
       NativeContextualSearchContext* contextual_search_context,
-      jni_zero::JavaRef<jobject> j_base_web_contents);
+      jni_zero::JavaRef<JWebContents> j_base_web_contents);
 
   // Removes a search URL from history. |search_start_time_ms| represents the
   // time at which |search_url| was committed.

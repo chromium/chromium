@@ -11,6 +11,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "content/public/android/content_public_browser_jni/BrowserContextHandle_shared_jni.h"
+#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
 #include "net/url_request/url_request_context_getter.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -40,7 +41,7 @@ class OriginVerifier {
                     jni_zero::JavaRef<JArray<jstring>> j_fingerprints,
                     jni_zero::JavaRef<jstring> j_origin,
                     jni_zero::JavaRef<jstring> j_relationship,
-                    jni_zero::JavaRef<jobject> jweb_contents);
+                    jni_zero::JavaRef<JWebContents> jweb_contents);
 
   static jni_zero::JniUniquePtr<OriginVerifier> Init(
       JNIEnv* env,

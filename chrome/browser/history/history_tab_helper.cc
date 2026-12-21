@@ -770,7 +770,7 @@ void HistoryTabHelper::SetClearAppIdAfterFirstCommit() {
 static void JNI_HistoryTabHelper_SetAppIdNative(
     JNIEnv* env,
     const std::optional<std::string>& app_id,
-    jni_zero::JavaRef<jobject> jweb_contents) {
+    jni_zero::JavaRef<JWebContents> jweb_contents) {
   auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);
   auto* history_tab_helper = HistoryTabHelper::FromWebContents(web_contents);
   history_tab_helper->SetAppId(app_id);
@@ -778,14 +778,14 @@ static void JNI_HistoryTabHelper_SetAppIdNative(
 static void JNI_HistoryTabHelper_SetAppIdForViewIntentNative(
     JNIEnv* env,
     const std::optional<std::string>& app_id,
-    jni_zero::JavaRef<jobject> jweb_contents) {
+    jni_zero::JavaRef<JWebContents> jweb_contents) {
   auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);
   auto* history_tab_helper = HistoryTabHelper::FromWebContents(web_contents);
   history_tab_helper->SetClearAppIdAfterFirstCommit();
   history_tab_helper->SetAppId(app_id);
 }
 static std::optional<std::string> JNI_HistoryTabHelper_GetAppIdForTestingNative(
-    jni_zero::JavaRef<jobject> jweb_contents) {
+    jni_zero::JavaRef<JWebContents> jweb_contents) {
   auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);
   auto* history_tab_helper = HistoryTabHelper::FromWebContents(web_contents);
   return history_tab_helper->GetAppId();

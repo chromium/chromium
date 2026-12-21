@@ -65,7 +65,7 @@ PwaBottomSheetController::~PwaBottomSheetController() {
 // static
 static bool JNI_PwaBottomSheetController_RequestOrExpandBottomSheetInstaller(
     JNIEnv* env,
-    JavaRef<jobject> jweb_contents,
+    JavaRef<JWebContents> jweb_contents,
     int install_trigger) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
@@ -139,7 +139,7 @@ void PwaBottomSheetController::OnSheetExpanded(JNIEnv* env) {
 
 void PwaBottomSheetController::OnAddToHomescreen(
     JNIEnv* env,
-    JavaRef<jobject> jweb_contents) {
+    JavaRef<JWebContents> jweb_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
   if (!web_contents)

@@ -29,7 +29,7 @@ namespace reader_mode::android {
 
 static void JNI_ReaderModeTabUtils_DistillCurrentPageAndViewIfSuccessful(
     JNIEnv* env,
-    JavaRef<jobject> j_web_contents,
+    JavaRef<JWebContents> j_web_contents,
     base::OnceCallback<void(bool)> callback) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(j_web_contents);
@@ -38,7 +38,7 @@ static void JNI_ReaderModeTabUtils_DistillCurrentPageAndViewIfSuccessful(
 
 static void JNI_ReaderModeTabUtils_DistillCurrentPage(
     JNIEnv* env,
-    JavaRef<jobject> j_source_web_contents) {
+    JavaRef<JWebContents> j_source_web_contents) {
   content::WebContents* source_web_contents =
       content::WebContents::FromJavaWebContents(j_source_web_contents);
   DistillCurrentPage(source_web_contents);
@@ -46,8 +46,8 @@ static void JNI_ReaderModeTabUtils_DistillCurrentPage(
 
 static void JNI_ReaderModeTabUtils_DistillAndView(
     JNIEnv* env,
-    JavaRef<jobject> j_source_web_contents,
-    JavaRef<jobject> j_destination_web_contents) {
+    JavaRef<JWebContents> j_source_web_contents,
+    JavaRef<JWebContents> j_destination_web_contents) {
   content::WebContents* source_web_contents =
       content::WebContents::FromJavaWebContents(j_source_web_contents);
   content::WebContents* destination_web_contents =
@@ -81,7 +81,7 @@ static int32_t JNI_ReaderModeTabUtils_GetDistillerHeuristics(JNIEnv* env) {
 static void JNI_ReaderModeTabUtils_SetInterceptNavigationDelegate(
     JNIEnv* env,
     JavaRef<jobject> delegate,
-    JavaRef<jobject> j_web_contents) {
+    JavaRef<JWebContents> j_web_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(j_web_contents);
   CHECK(web_contents, base::NotFatalUntil::M161);

@@ -14,7 +14,7 @@ namespace external_intents {
 static void JNI_InterceptNavigationDelegateImpl_AssociateWithWebContents(
     JNIEnv* env,
     jni_zero::JavaRef<jobject> jdelegate,
-    jni_zero::JavaRef<jobject> jweb_contents) {
+    jni_zero::JavaRef<JWebContents> jweb_contents) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
@@ -26,7 +26,7 @@ static void JNI_InterceptNavigationDelegateImpl_AssociateWithWebContents(
 
 static void JNI_InterceptNavigationDelegateImpl_ClearWebContentsAssociation(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jweb_contents) {
+    jni_zero::JavaRef<JWebContents> jweb_contents) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
@@ -39,7 +39,7 @@ static void JNI_InterceptNavigationDelegateImpl_ClearWebContentsAssociation(
 
 static void JNI_InterceptNavigationDelegateImpl_OnSubframeAsyncActionTaken(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jweb_contents,
+    jni_zero::JavaRef<JWebContents> jweb_contents,
     jni_zero::JavaRef<jobject> j_gurl) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);

@@ -9,6 +9,7 @@
 
 #include "base/memory/weak_ptr.h"
 #include "components/prefs/pref_change_registrar.h"
+#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 class Profile;
@@ -29,7 +30,7 @@ class ContextualSearchTabHelper {
   // The |device_scale_factor| is the ratio of pixels to dips.
   void InstallUnhandledTapNotifierIfNeeded(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> j_base_web_contents,
+      jni_zero::JavaRef<JWebContents> j_base_web_contents,
       float device_scale_factor);
 
  private:

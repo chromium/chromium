@@ -34,7 +34,7 @@ bool IsForceDarkEnabled(content::WebContents* web_contents) {
 static jni_zero::JniRawPtr<AwDarkMode> JNI_AwDarkMode_Init(
     JNIEnv* env,
     JavaRef<jobject> obj,
-    JavaRef<jobject> java_web_contents) {
+    JavaRef<JWebContents> java_web_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(java_web_contents);
   DCHECK(web_contents);

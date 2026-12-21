@@ -14,6 +14,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "content/browser/accessibility/web_contents_accessibility.h"
 #include "content/common/content_export.h"
+#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
 #include "content/public/browser/scoped_accessibility_mode.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
@@ -131,8 +132,9 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   // perform the opposite operation as the teardown method above.
   //
   // Note: Calling this method should be followed by calling {SetBrowserAXMode}
-  void ReEnableRendererAccessibility(JNIEnv* env,
-                                     jni_zero::JavaRef<jobject> jweb_contents);
+  void ReEnableRendererAccessibility(
+      JNIEnv* env,
+      jni_zero::JavaRef<JWebContents> jweb_contents);
 
   // This method turns on the renderer-side accessibility engine for this
   // web contents.

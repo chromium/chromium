@@ -23,7 +23,7 @@ using jni_zero::JavaRef;
 CookieControlsBridge::CookieControlsBridge(
     JNIEnv* env,
     JavaRef<jobject> obj,
-    JavaRef<jobject> jweb_contents_android,
+    JavaRef<JWebContents> jweb_contents_android,
     JavaRef<JBrowserContextHandle> joriginal_browser_context_handle,
     bool is_incognito_branded)
     : jobject_(obj) {
@@ -33,7 +33,7 @@ CookieControlsBridge::CookieControlsBridge(
 
 void CookieControlsBridge::UpdateWebContents(
     JNIEnv* env,
-    JavaRef<jobject> jweb_contents_android,
+    JavaRef<JWebContents> jweb_contents_android,
     JavaRef<JBrowserContextHandle> joriginal_browser_context_handle,
     bool is_incognito_branded) {
   content::WebContents* web_contents =
@@ -104,7 +104,7 @@ static jni_zero::JniUniquePtr<CookieControlsBridge>
 JNI_CookieControlsBridge_Init(
     JNIEnv* env,
     JavaRef<jobject> obj,
-    JavaRef<jobject> jweb_contents_android,
+    JavaRef<JWebContents> jweb_contents_android,
     JavaRef<JBrowserContextHandle> joriginal_browser_context_handle,
     bool is_incognito_branded) {
   return jni_zero::MakeUnique<CookieControlsBridge>(

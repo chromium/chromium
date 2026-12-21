@@ -836,7 +836,7 @@ bool AwSettings::GetAllowFileAccessFromFileURLs() {
 static jni_zero::JniRawPtr<AwSettings> JNI_AwSettings_Init(
     JNIEnv* env,
     JavaRef<jobject> obj,
-    JavaRef<jobject> web_contents) {
+    JavaRef<JWebContents> web_contents) {
   content::WebContents* contents =
       content::WebContents::FromJavaWebContents(web_contents);
   AwSettings* settings = new AwSettings(env, obj, contents);
@@ -845,7 +845,7 @@ static jni_zero::JniRawPtr<AwSettings> JNI_AwSettings_Init(
 
 static ScopedJavaLocalRef<jobject> JNI_AwSettings_FromWebContents(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jweb_contents) {
+    jni_zero::JavaRef<JWebContents> jweb_contents) {
   jni_zero::ScopedJavaLocalRef<jobject> jaw_settings;
 
   content::WebContents* web_contents =

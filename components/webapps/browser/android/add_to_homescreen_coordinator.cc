@@ -198,7 +198,7 @@ jni_zero::JniUniquePtr<AddToHomescreenCoordinator>
 JNI_AddToHomescreenCoordinator_StartForAppMenu(
     JNIEnv* env,
     JavaRef<jobject> java_coordinator,
-    JavaRef<jobject> java_web_contents,
+    JavaRef<JWebContents> java_web_contents,
     int app_menu_type) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(java_web_contents);

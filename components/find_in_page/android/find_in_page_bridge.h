@@ -16,7 +16,7 @@ namespace find_in_page {
 
 class FindInPageBridge {
  public:
-  explicit FindInPageBridge(jni_zero::JavaRef<jobject> j_web_contents);
+  explicit FindInPageBridge(content::WebContents* web_contents);
 
   FindInPageBridge(const FindInPageBridge&) = delete;
   FindInPageBridge& operator=(const FindInPageBridge&) = delete;

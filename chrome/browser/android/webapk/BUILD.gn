@@ -27,6 +27,7 @@ source_set("webapk_sources") {
     "//base",
     "//components/keyed_service/core",
     "//components/webapps/browser",
+    "//content/public/android:content_public_browser_jni",
     "//skia",
     "//url",
   ]

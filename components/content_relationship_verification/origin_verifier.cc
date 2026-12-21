@@ -47,7 +47,7 @@ bool OriginVerifier::VerifyOrigin(JNIEnv* env,
                                   JavaRef<JArray<jstring>> j_fingerprints,
                                   JavaRef<jstring> j_origin,
                                   JavaRef<jstring> j_relationship,
-                                  JavaRef<jobject> jweb_contents) {
+                                  JavaRef<JWebContents> jweb_contents) {
   if (!j_package_name || !j_fingerprints || !j_origin || !j_relationship) {
     return false;
   }

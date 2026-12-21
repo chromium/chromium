@@ -23,6 +23,7 @@
 #include "content/public/browser/global_routing_id.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -87,7 +88,7 @@ class PaintPreviewTabService : public PaintPreviewBaseService,
   // JNI wrapped versions of the above methods
   void CaptureTabAndroid(JNIEnv* env,
                          int32_t j_tab_id,
-                         jni_zero::JavaRef<jobject> j_web_contents,
+                         jni_zero::JavaRef<JWebContents> j_web_contents,
                          bool j_accessibility_enabled,
                          float j_page_scale_factor,
                          int32_t j_x,

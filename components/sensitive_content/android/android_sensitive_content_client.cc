@@ -61,7 +61,7 @@ void AndroidSensitiveContentClient::OnDelegateSet() {
 static ScopedJavaLocalRef<jobject>
 JNI_SensitiveContentClient_GetJavaSensitiveContentClientFromWebContents(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> java_web_contents) {
+    jni_zero::JavaRef<JWebContents> java_web_contents) {
   AndroidSensitiveContentClient* android_sensitive_content_client =
       AndroidSensitiveContentClient::FromWebContents(
           content::WebContents::FromJavaWebContents(java_web_contents));

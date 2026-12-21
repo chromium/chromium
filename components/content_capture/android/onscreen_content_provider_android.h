@@ -9,6 +9,7 @@
 
 #include "components/content_capture/browser/content_capture_consumer.h"
 #include "components/content_capture/browser/onscreen_content_provider.h"
+#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace content_capture {
@@ -45,7 +46,7 @@ class OnscreenContentProviderAndroid : public ContentCaptureConsumer {
   jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
   void OnWebContentsChanged(JNIEnv* env,
-                            jni_zero::JavaRef<jobject> jweb_contents);
+                            jni_zero::JavaRef<JWebContents> jweb_contents);
 
  private:
   void AttachToWebContents(content::WebContents* web_contennts);

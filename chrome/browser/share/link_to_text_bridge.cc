@@ -17,7 +17,7 @@ using shared_highlighting::LinkGenerationStatus;
 
 namespace {
 
-ukm::SourceId GetSourceId(jni_zero::JavaRef<jobject> j_web_contents) {
+ukm::SourceId GetSourceId(jni_zero::JavaRef<JWebContents> j_web_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(j_web_contents);
   return web_contents->GetPrimaryMainFrame()->GetPageUkmSourceId();
@@ -43,7 +43,7 @@ static bool JNI_LinkToTextBridge_SupportsLinkGenerationInIframe(
 
 static void JNI_LinkToTextBridge_LogFailureMetrics(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_web_contents,
+    jni_zero::JavaRef<JWebContents> j_web_contents,
     int32_t error) {
   shared_highlighting::LogRequestedFailureMetrics(
       GetSourceId(j_web_contents),
@@ -52,7 +52,7 @@ static void JNI_LinkToTextBridge_LogFailureMetrics(
 
 static void JNI_LinkToTextBridge_LogSuccessMetrics(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_web_contents) {
+    jni_zero::JavaRef<JWebContents> j_web_contents) {
   shared_highlighting::LogRequestedSuccessMetrics(GetSourceId(j_web_contents));
 }
 

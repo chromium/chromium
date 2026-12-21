@@ -71,7 +71,7 @@ static void JNI_CustomTabsConnection_CreateAndStartDetachedResourceRequest(
 
 static void JNI_CustomTabsConnection_SetClientDataHeader(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jweb_contents,
+    jni_zero::JavaRef<JWebContents> jweb_contents,
     const std::string& jheader) {
   auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);
   ClientDataHeaderWebContentsObserver::CreateForWebContents(web_contents);

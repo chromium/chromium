@@ -45,7 +45,7 @@ static void
 JNI_TestChildFrameNavigationObserver_CreateAndAttachToNativeWebContents(
     JNIEnv* env,
     JavaRef<jobject> java_test_observer,
-    JavaRef<jobject> java_web_contents) {
+    JavaRef<JWebContents> java_web_contents) {
   WebContents* web_contents =
       WebContents::FromJavaWebContents(java_web_contents);
   CHECK(web_contents);

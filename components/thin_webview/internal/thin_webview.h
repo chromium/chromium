@@ -9,6 +9,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "components/thin_webview/internal/compositor_view_impl.h"
+#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -32,7 +33,7 @@ class ThinWebView : public content::WebContentsObserver {
   ~ThinWebView() override;
 
   void SetWebContents(JNIEnv* env,
-                      jni_zero::JavaRef<jobject> jweb_contents,
+                      jni_zero::JavaRef<JWebContents> jweb_contents,
                       jni_zero::JavaRef<jobject> jweb_contents_delegate,
                       bool enable_permission_requests,
                       bool support_theming,

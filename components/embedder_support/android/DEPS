@@ -1,4 +1,5 @@
 include_rules = [
+  "+content/public/android/content_public_browser_jni",
   "-content/public/android/java",
   "+content/public/android/java/src/org/chromium/content_public",
   "+content/public/test/android",

@@ -950,7 +950,7 @@ void WebContentsAccessibilityBase::DisableRendererAccessibility(JNIEnv* env) {
 
 void WebContentsAccessibilityBase::ReEnableRendererAccessibility(
     JNIEnv* env,
-    JavaRef<jobject> jweb_contents) {
+    JavaRef<JWebContents> jweb_contents) {
   // This method should only be called when |snapshot_root_manager_| is null,
   // which means this instance was constructed via a web contents and not an
   // AXTreeUpdate (e.g. for snapshots, frozen tabs, paint preview, etc).
@@ -3497,7 +3497,7 @@ static int64_t JNI_WebContentsAccessibilityImpl_InitWithAXTree(
 
 static int64_t JNI_WebContentsAccessibilityImpl_Init(
     JNIEnv* env,
-    JavaRef<jobject> jweb_contents) {
+    JavaRef<JWebContents> jweb_contents) {
   WebContents* web_contents = WebContents::FromJavaWebContents(jweb_contents);
   // TODO(crbug.com/584572674): CHECK-exclusion:  Convert to a CHECK once we are
   // confident it won't be triggered.

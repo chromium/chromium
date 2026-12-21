@@ -13,6 +13,7 @@
 #include "components/webapps/browser/android/add_to_homescreen_installer.h"
 #include "components/webapps/browser/android/add_to_homescreen_params.h"
 #include "components/webapps/browser/installable/installable_logging.h"
+#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "url/gurl.h"
@@ -38,7 +39,7 @@ class AddToHomescreenMediator {
   // After initialization, SetWebAppInfo and SetIcon should be called to update
   // the UI accordingly.
   AddToHomescreenMediator(jni_zero::JavaRef<jobject> java_ref,
-                          jni_zero::JavaRef<jobject> java_web_contents);
+                          jni_zero::JavaRef<JWebContents> java_web_contents);
 
   void StartForAppBanner(std::unique_ptr<AddToHomescreenParams> params,
                          AddToHomescreenEventCallback event_callback);

@@ -25,7 +25,7 @@ namespace content {
 ScopedJavaLocalRef<jobjectArray>
 JNI_NavigationControllerUtil_GetNavigationHistorySimple(
     JNIEnv* env,
-    JavaRef<jobject> j_web_contents) {
+    JavaRef<JWebContents> j_web_contents) {
   WebContents* web_contents = WebContents::FromJavaWebContents(j_web_contents);
   if (!web_contents) {
     return nullptr;
