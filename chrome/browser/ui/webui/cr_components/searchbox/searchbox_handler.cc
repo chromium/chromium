@@ -592,9 +592,6 @@ base::DictValue SearchboxHandler::GetProfileIndependentWebUIDataSourceDict(
            omnibox::IsTabStateUnificationInComposeboxEnabled());
   dict.Set("stsMegaplusShareRelevantOpenTabs",
            GetSmartTabSharingMegaplusString());
-  dict.Set(
-      "composeboxUnselectMatchOnTabExit",
-      base::FeatureList::IsEnabled(omnibox::kComposeboxUnselectMatchOnTabExit));
   dict.Set("composeboxImageMaxSize",
            base::FeatureList::IsEnabled(omnibox::kComposeboxImageFileSizeLimit)
                ? omnibox::kComposeboxImageMaxSizeBytes.Get()

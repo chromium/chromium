@@ -308,11 +308,6 @@ TEST_F(SearchboxHandlerTest, GetWebUIDataSourceDictSetsVirtualFocusFlags) {
   }
 }
 
-TEST_F(SearchboxHandlerTest, GetWebUIDataSourceDictSetsUnselectMatchOnTabExit) {
-  base::DictValue strings = SearchboxHandler::GetWebUIDataSourceDict(profile());
-  EXPECT_TRUE(*strings.FindBool("composeboxUnselectMatchOnTabExit"));
-}
-
 TEST_F(SearchboxHandlerTest, GetWebUIDataSourceDictSetsTabsHeaderEnabled) {
   {
     base::test::ScopedFeatureList scoped_feature_list(

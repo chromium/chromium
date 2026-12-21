@@ -155,7 +155,6 @@ export const ComposeboxEmbedderMixin =
             closeOnEscape: {type: Boolean},
             composeboxNoFlickerSuggestionsFix: {type: Boolean},
             composeboxSkillsEnabled: {type: Boolean},
-            unselectMatchOnTabExit: {type: Boolean},
             queryZpsOnLoad: {type: Boolean},
             showFileCarousel: {
               reflect: true,
@@ -292,8 +291,6 @@ export const ComposeboxEmbedderMixin =
         accessor composeboxNoFlickerSuggestionsFix: boolean = false;
         accessor composeboxSkillsEnabled: boolean =
             getLoadTimeBoolean('composeboxSkillsEnabled', false);
-        accessor unselectMatchOnTabExit: boolean =
-            getLoadTimeBoolean('composeboxUnselectMatchOnTabExit', false);
         accessor contextMenuEnabled: boolean =
             loadTimeData.getBoolean('composeboxShowContextMenu');
         accessor errorMessage: string = '';
@@ -1253,24 +1250,7 @@ export const ComposeboxEmbedderMixin =
             return;
           }
 
-          if (this.unselectMatchOnTabExit) {
-            this.getDropdownElement().unselectOnTabExit(e);
-          } else if (!hasKeyModifiers(e)) {
-            // If focus goes past the last match, unselect the last match.
-            if (this.selectedMatchIndex === this.result!.matches.length - 1) {
-              if (this.selectedMatch!.supportsDeletion) {
-                const focusedMatchElem =
-                    this.getActiveElement()?.shadowRoot?.activeElement;
-                const focusedButtonElem =
-                    focusedMatchElem?.shadowRoot?.activeElement;
-                if (focusedButtonElem?.id === 'remove') {
-                  this.getDropdownElement().unselect();
-                }
-              } else {
-                this.getDropdownElement().unselect();
-              }
-            }
-          }
+          this.getDropdownElement().unselectOnTabExit(e);
         }
 
         protected handleEnter_(e: KeyboardEvent) {
@@ -3562,7 +3542,6 @@ export interface ComposeboxEmbedderMixinInterface extends I18nMixinLitInterface,
   tabStateUnificationEnabled: boolean;
   transcript: string;
   composeboxNoFlickerSuggestionsFix: boolean;
-  unselectMatchOnTabExit: boolean;
   searchboxListenerIds: number[];
   showTypedSuggest: boolean;
   tabFaviconChipsToCoinsEnabled: boolean;

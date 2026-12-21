@@ -100,10 +100,6 @@ BASE_DECLARE_FEATURE(kComposeboxRealboxOutsideClick);
 // param.
 BASE_DECLARE_FEATURE(kSuggestRequestSendsMultifileCgiParam);
 
-// If enabled, unselects the active suggestion match when Tab navigation moves
-// focus out of the composebox dropdown.
-BASE_DECLARE_FEATURE(kComposeboxUnselectMatchOnTabExit);
-
 // If enabled, personalizes the composebox placeholder hint text with the user's
 // given name when browser and AIM identities match.
 BASE_DECLARE_FEATURE(kComposeboxPersonalizedHintText);
