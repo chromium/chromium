@@ -837,17 +837,15 @@ chrome.test.runTests([
     document.body.innerHTML = getTrustedHTML`
       <div id="main">
         <div id="container" style="width: 100px; height: 100px;">
-          <div id="sizer"></div>
           <div id="content"></div>
         </div>
       </div>
     `;
 
     const container = document.body.querySelector<HTMLElement>('#container')!;
-    const sizer = document.body.querySelector<HTMLElement>('#sizer')!;
     const content = document.body.querySelector<HTMLElement>('#content')!;
 
-    const viewport = new Viewport(container, sizer, content, 15, 1);
+    const viewport = new Viewport(container, content, 15, 1);
 
     const mockPlugin = createMockPdfPluginForTest();
     mockPlugin.viewport = viewport;

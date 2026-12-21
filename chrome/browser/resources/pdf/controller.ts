@@ -410,7 +410,6 @@ export class PluginController {
     }
 
     // Called only from init() which always initializes |viewport_|.
-    this.viewport_!.setContent(this.plugin_);
     this.viewport_!.setRemoteContent(this.plugin_);
   }
 
@@ -917,6 +916,7 @@ export class PluginController {
   }
 
   setPluginForTesting(plugin: HTMLEmbedElement) {
+    this.viewport_!.resetRemoteContentForTesting();
     this.setPlugin_(plugin);
   }
 

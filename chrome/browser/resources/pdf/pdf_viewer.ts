@@ -274,7 +274,6 @@ export interface PdfViewerElement {
   $: {
     content: HTMLElement,
     scroller: HTMLElement,
-    sizer: HTMLElement,
     toolbar: ViewerToolbarElement,
     searchifyProgress: CrToastElement,
   };
@@ -536,8 +535,7 @@ export class PdfViewerElement extends PdfViewerBaseElement {
   }
 
   init(browserApi: BrowserApi) {
-    this.initInternal(
-        browserApi, this.$.scroller, this.$.sizer, this.$.content);
+    this.initInternal(browserApi, this.$.scroller, this.$.content);
 
     this.fileName_ = getFilenameFromURL(this.originalUrl);
     this.title_ = this.fileName_;

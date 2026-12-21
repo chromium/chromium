@@ -19,8 +19,3 @@
   position: absolute;
   width: 100%;
 }
-
-#sizer {
-  position: absolute;
-  z-index: 0;
-}

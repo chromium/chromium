@@ -6,7 +6,7 @@ import type {Point, Rect, Viewport} from 'chrome-extension://mhjfbmdgcfjbbpaeojo
 import {FittingType, PAGE_SHADOW, SwipeDirection} from 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/pdf_viewer_wrapper.js';
 
 import type {MockPdfPluginElement} from './test_util.js';
-import {createMockPdfPluginForTest, getZoomableViewport, MockDocumentDimensions, MockElement, MockSizer, MockViewportChangedCallback} from './test_util.js';
+import {createMockPdfPluginForTest, getZoomableViewport, getZoomableViewportWithoutPlugin, MockDocumentDimensions, MockElement, MockViewportChangedCallback} from './test_util.js';
 
 const SCROLLBAR_WIDTH: number = 15;
 
@@ -52,35 +52,24 @@ function whenRequestAnimationFrame(): Promise<void> {
 const tests = [
   function testScrollbarWidth() {
     const viewport = getZoomableViewport(
-        new MockElement(100, 100, null), new MockSizer(),
+        new MockElement(100, 100),
         /*scrollbarWidth=*/ 43, 1);
 
     chrome.test.assertEq(43, viewport.scrollbarWidth);
     chrome.test.succeed();
   },
 
-  function testOverlayScrollbarWidthLocal() {
+  function testOverlayScrollbarWidth() {
     const viewport = getZoomableViewport(
-        new MockElement(100, 100, null), new MockSizer(),
+        new MockElement(100, 100),
         /*scrollbarWidth=*/ 43, 1);
-
-    chrome.test.assertEq(43, viewport.overlayScrollbarWidth);
-    chrome.test.succeed();
-  },
-
-  function testOverlayScrollbarWidthRemote() {
-    const viewport = getZoomableViewport(
-        new MockElement(100, 100, null), new MockSizer(),
-        /*scrollbarWidth=*/ 43, 1);
-    viewport.setRemoteContent(createMockPdfPluginForTest());
 
     chrome.test.assertEq(43, viewport.overlayScrollbarWidth);
     chrome.test.succeed();
   },
 
   function testDocumentNeedsScrollbars() {
-    const viewport = getZoomableViewport(
-        new MockElement(100, 100, null), new MockSizer(), 10, 1);
+    const viewport = getZoomableViewport(new MockElement(100, 100), 10, 1);
 
     viewport.setDocumentDimensions(new MockDocumentDimensions(90, 90));
     let scrollbars = viewport.documentNeedsScrollbars(1);
@@ -130,8 +119,7 @@ const tests = [
   },
 
   function testIsPointOnScrollbar() {
-    const viewport = getZoomableViewport(
-        new MockElement(100, 100, null), new MockSizer(), 10, 1);
+    const viewport = getZoomableViewport(new MockElement(100, 100), 10, 1);
 
     viewport.setDocumentDimensions(new MockDocumentDimensions(90, 90));
     // No scrollbars, so this should return false for any point in the viewport.
@@ -151,22 +139,21 @@ const tests = [
   },
 
   function testSetZoom() {
-    const mockSizer = new MockSizer();
-    const mockWindow = new MockElement(100, 100, mockSizer);
+    const mockWindow = new MockElement(100, 100);
     const mockCallback = new MockViewportChangedCallback();
-    const viewport = getZoomableViewport(mockWindow, mockSizer, 0, 1);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
     viewport.setViewportChangedCallback(mockCallback.callback);
 
-    // Test setting the zoom without the document dimensions set. The sizer
-    // shouldn't change size.
+    // Test setting the zoom without the document dimensions set. The content
+    // size shouldn't change.
     mockCallback.reset();
     viewport.setZoom(0.5);
     chrome.test.assertEq(0.5, viewport.getZoom());
     chrome.test.assertTrue(mockCallback.wasCalled);
-    chrome.test.assertEq('0px', mockSizer.style.width);
-    chrome.test.assertEq('0px', mockSizer.style.height);
-    chrome.test.assertEq(0, mockWindow.scrollLeft);
-    chrome.test.assertEq(0, mockWindow.scrollTop);
+    chrome.test.assertEq(0, viewport.contentSize.width);
+    chrome.test.assertEq(0, viewport.contentSize.height);
+    chrome.test.assertEq(0, viewport.position.x);
+    chrome.test.assertEq(0, viewport.position.y);
 
     viewport.setZoom(1);
     viewport.setDocumentDimensions(new MockDocumentDimensions(200, 200));
@@ -176,53 +163,52 @@ const tests = [
     viewport.setZoom(0.5);
     chrome.test.assertEq(0.5, viewport.getZoom());
     chrome.test.assertTrue(mockCallback.wasCalled);
-    chrome.test.assertEq('100px', mockSizer.style.width);
-    chrome.test.assertEq('100px', mockSizer.style.height);
+    chrome.test.assertEq(100, viewport.contentSize.width);
+    chrome.test.assertEq(100, viewport.contentSize.height);
 
     // Test zooming in.
     mockCallback.reset();
     viewport.setZoom(2);
     chrome.test.assertEq(2, viewport.getZoom());
     chrome.test.assertTrue(mockCallback.wasCalled);
-    chrome.test.assertEq('400px', mockSizer.style.width);
-    chrome.test.assertEq('400px', mockSizer.style.height);
+    chrome.test.assertEq(400, viewport.contentSize.width);
+    chrome.test.assertEq(400, viewport.contentSize.height);
 
     // Test that the scroll position scales correctly. It scales relative to the
     // top-left of the page.
     viewport.setZoom(1);
-    mockWindow.scrollLeft = 50;
-    mockWindow.scrollTop = 50;
+    viewport.syncScrollFromRemote({x: 50, y: 50});
     viewport.setZoom(2);
-    chrome.test.assertEq('400px', mockSizer.style.width);
-    chrome.test.assertEq('400px', mockSizer.style.height);
-    chrome.test.assertEq(100, mockWindow.scrollLeft);
-    chrome.test.assertEq(100, mockWindow.scrollTop);
-    mockWindow.scrollTo(250, 250);
+    chrome.test.assertEq(400, viewport.contentSize.width);
+    chrome.test.assertEq(400, viewport.contentSize.height);
+    chrome.test.assertEq(100, viewport.position.x);
+    chrome.test.assertEq(100, viewport.position.y);
+    viewport.syncScrollFromRemote({x: 250, y: 250});
     viewport.setZoom(1);
-    chrome.test.assertEq('200px', mockSizer.style.width);
-    chrome.test.assertEq('200px', mockSizer.style.height);
-    chrome.test.assertEq(100, mockWindow.scrollLeft);
-    chrome.test.assertEq(100, mockWindow.scrollTop);
+    chrome.test.assertEq(200, viewport.contentSize.width);
+    chrome.test.assertEq(200, viewport.contentSize.height);
+    chrome.test.assertEq(100, viewport.position.x);
+    chrome.test.assertEq(100, viewport.position.y);
 
     const documentDimensions = new MockDocumentDimensions(0, 0);
     documentDimensions.addPage(200, 200);
     viewport.setDocumentDimensions(documentDimensions);
-    mockWindow.scrollTo(0, 0);
+    viewport.syncScrollFromRemote({x: 0, y: 0});
     viewport.fitToPage();
     viewport.setZoom(1);
     chrome.test.assertEq(FittingType.NONE, viewport.fittingType);
-    chrome.test.assertEq('200px', mockSizer.style.width);
-    chrome.test.assertEq('200px', mockSizer.style.height);
-    chrome.test.assertEq(0, mockWindow.scrollLeft);
-    chrome.test.assertEq(0, mockWindow.scrollTop);
+    chrome.test.assertEq(200, viewport.contentSize.width);
+    chrome.test.assertEq(200, viewport.contentSize.height);
+    chrome.test.assertEq(0, viewport.position.x);
+    chrome.test.assertEq(0, viewport.position.y);
 
     viewport.fitToWidth();
     viewport.setZoom(1);
     chrome.test.assertEq(FittingType.NONE, viewport.fittingType);
-    chrome.test.assertEq('200px', mockSizer.style.width);
-    chrome.test.assertEq('200px', mockSizer.style.height);
-    chrome.test.assertEq(0, mockWindow.scrollLeft);
-    chrome.test.assertEq(0, mockWindow.scrollTop);
+    chrome.test.assertEq(200, viewport.contentSize.width);
+    chrome.test.assertEq(200, viewport.contentSize.height);
+    chrome.test.assertEq(0, viewport.position.x);
+    chrome.test.assertEq(0, viewport.position.y);
 
     chrome.test.succeed();
   },
@@ -230,8 +216,8 @@ const tests = [
   // Regression test for https://crbug.com/40763077.
   function testGetMostVisiblePageZeroSize() {
     // This happens when the PDF is in a hidden iframe.
-    const mockWindow = new MockElement(0, 0, null);
-    const viewport = getZoomableViewport(mockWindow, new MockSizer(), 0, 1);
+    const mockWindow = new MockElement(0, 0);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
 
     const documentDimensions = new MockDocumentDimensions(100, 100);
     documentDimensions.addPage(50, 100);
@@ -247,8 +233,8 @@ const tests = [
   },
 
   function testGetMostVisiblePage() {
-    const mockWindow = new MockElement(100, 100, null);
-    const viewport = getZoomableViewport(mockWindow, new MockSizer(), 0, 1);
+    const mockWindow = new MockElement(100, 100);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
 
     const documentDimensions = new MockDocumentDimensions(100, 100);
     documentDimensions.addPage(50, 100);
@@ -258,27 +244,27 @@ const tests = [
     viewport.setZoom(1);
 
     // Scrolled to the start of the first page.
-    mockWindow.scrollTo(0, 0);
+    viewport.syncScrollFromRemote({x: 0, y: 0});
     chrome.test.assertEq(0, viewport.getMostVisiblePage());
 
     // Scrolled to the start of the second page.
-    mockWindow.scrollTo(0, 100);
+    viewport.syncScrollFromRemote({x: 0, y: 100});
     chrome.test.assertEq(1, viewport.getMostVisiblePage());
 
     // Scrolled half way through the first page.
-    mockWindow.scrollTo(0, 50);
+    viewport.syncScrollFromRemote({x: 0, y: 50});
     chrome.test.assertEq(0, viewport.getMostVisiblePage());
 
     // Scrolled just over half way through the first page.
-    mockWindow.scrollTo(0, 51);
+    viewport.syncScrollFromRemote({x: 0, y: 51});
     chrome.test.assertEq(1, viewport.getMostVisiblePage());
 
     // Scrolled most of the way through the second page.
-    mockWindow.scrollTo(0, 180);
+    viewport.syncScrollFromRemote({x: 0, y: 180});
     chrome.test.assertEq(2, viewport.getMostVisiblePage());
 
     // Scrolled just past half way through the second page.
-    mockWindow.scrollTo(0, 160);
+    viewport.syncScrollFromRemote({x: 0, y: 160});
     chrome.test.assertEq(1, viewport.getMostVisiblePage());
 
     // Scrolled just over half way through the first page with 2x zoom.
@@ -286,29 +272,29 @@ const tests = [
     // intersection area for the second page is less than the proportional
     // intersection area for the first page.
     viewport.setZoom(2);
-    mockWindow.scrollTo(0, 151);
+    viewport.syncScrollFromRemote({x: 0, y: 151});
     chrome.test.assertEq(0, viewport.getMostVisiblePage());
 
     // After scrolling further down, we reach a point where proportionally
     // more area of the second page intersects with the viewport than the first.
-    mockWindow.scrollTo(0, 170);
+    viewport.syncScrollFromRemote({x: 0, y: 170});
     chrome.test.assertEq(1, viewport.getMostVisiblePage());
 
     // Zoom out so that more than one page fits and scroll to the bottom.
     viewport.setZoom(0.4);
-    mockWindow.scrollTo(0, 160);
+    viewport.syncScrollFromRemote({x: 0, y: 160});
     chrome.test.assertEq(2, viewport.getMostVisiblePage());
 
     // Zoomed out with the entire document visible.
     viewport.setZoom(0.25);
-    mockWindow.scrollTo(0, 0);
+    viewport.syncScrollFromRemote({x: 0, y: 0});
     chrome.test.assertEq(0, viewport.getMostVisiblePage());
     chrome.test.succeed();
   },
 
   function testGetMostVisiblePageForTwoUpView() {
-    const mockWindow = new MockElement(400, 500, null);
-    const viewport = getZoomableViewport(mockWindow, new MockSizer(), 0, 1);
+    const mockWindow = new MockElement(400, 500);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
 
     const documentDimensions = new MockDocumentDimensions(
         100, 100,
@@ -322,31 +308,30 @@ const tests = [
     viewport.setZoom(1);
 
     // Scrolled to the start of the first page.
-    mockWindow.scrollTo(0, 0);
+    viewport.syncScrollFromRemote({x: 0, y: 0});
     chrome.test.assertEq(0, viewport.getMostVisiblePage());
 
     // Scrolled such that only the first and third pages are visible.
-    mockWindow.scrollTo(0, 200);
+    viewport.syncScrollFromRemote({x: 0, y: 200});
     chrome.test.assertEq(2, viewport.getMostVisiblePage());
 
     // Scrolled such that only the second and fourth pages are visible.
-    mockWindow.scrollTo(400, 200);
+    viewport.syncScrollFromRemote({x: 400, y: 200});
     chrome.test.assertEq(3, viewport.getMostVisiblePage());
 
     // Scroll such that first to fourth pages are visible.
-    mockWindow.scrollTo(200, 200);
+    viewport.syncScrollFromRemote({x: 200, y: 200});
     chrome.test.assertEq(3, viewport.getMostVisiblePage());
 
     // Zoomed out with the entire document visible.
     viewport.setZoom(0.25);
-    mockWindow.scrollTo(0, 0);
+    viewport.syncScrollFromRemote({x: 0, y: 0});
     chrome.test.assertEq(0, viewport.getMostVisiblePage());
     chrome.test.succeed();
   },
 
   function testSetFittingType() {
-    const viewport = getZoomableViewport(
-        new MockElement(400, 500, null), new MockSizer(), 0, 1);
+    const viewport = getZoomableViewport(new MockElement(400, 500), 0, 1);
 
     viewport.setFittingType(FittingType.FIT_TO_PAGE);
     chrome.test.assertEq(FittingType.FIT_TO_PAGE, viewport.fittingType);
@@ -385,10 +370,9 @@ const tests = [
   },
 
   function testFitToWidth() {
-    const mockWindow = new MockElement(100, 100, null);
-    const mockSizer = new MockSizer();
+    const mockWindow = new MockElement(100, 100);
     const mockCallback = new MockViewportChangedCallback();
-    let viewport = getZoomableViewport(mockWindow, mockSizer, 0, 1);
+    let viewport = getZoomableViewport(mockWindow, 0, 1);
     viewport.setViewportChangedCallback(mockCallback.callback);
     const documentDimensions = new MockDocumentDimensions();
 
@@ -397,8 +381,8 @@ const tests = [
         expectedZoom: number) {
       chrome.test.assertEq(FittingType.FIT_TO_WIDTH, viewport.fittingType);
       chrome.test.assertTrue(mockCallback.wasCalled);
-      chrome.test.assertEq(`${expectedMockWidth}px`, mockSizer.style.width);
-      chrome.test.assertEq(`${expectedMockHeight}px`, mockSizer.style.height);
+      chrome.test.assertEq(expectedMockWidth, viewport.contentSize.width);
+      chrome.test.assertEq(expectedMockHeight, viewport.contentSize.height);
       chrome.test.assertEq(expectedZoom, viewport.getZoom());
     }
 
@@ -480,7 +464,7 @@ const tests = [
     documentDimensions.addPage(50, 400);
     viewport.setDocumentDimensions(documentDimensions);
     viewport.setZoom(1);
-    mockWindow.scrollTo(0, 100);
+    viewport.syncScrollFromRemote({x: 0, y: 100});
     mockCallback.reset();
     viewport.fitToWidth();
     chrome.test.assertEq(FittingType.FIT_TO_WIDTH, viewport.fittingType);
@@ -492,7 +476,7 @@ const tests = [
     // Test fitting works with scrollbars. The page will need to be zoomed to
     // fit to width, which will cause the page height to span outside of the
     // viewport, triggering 15px scrollbars to be shown.
-    viewport = getZoomableViewport(mockWindow, mockSizer, SCROLLBAR_WIDTH, 1);
+    viewport = getZoomableViewport(mockWindow, SCROLLBAR_WIDTH, 1);
     viewport.setViewportChangedCallback(mockCallback.callback);
     documentDimensions.reset();
     documentDimensions.addPage(50, 100);
@@ -501,16 +485,15 @@ const tests = [
     viewport.fitToWidth();
     chrome.test.assertEq(FittingType.FIT_TO_WIDTH, viewport.fittingType);
     chrome.test.assertTrue(mockCallback.wasCalled);
-    chrome.test.assertEq('85px', mockSizer.style.width);
+    chrome.test.assertEq(85, viewport.contentSize.width);
     chrome.test.assertEq(1.7, viewport.getZoom());
     chrome.test.succeed();
   },
 
   function testFitToPage() {
-    const mockWindow = new MockElement(100, 100, null);
-    const mockSizer = new MockSizer();
+    const mockWindow = new MockElement(100, 100);
     const mockCallback = new MockViewportChangedCallback();
-    const viewport = getZoomableViewport(mockWindow, mockSizer, 0, 1);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
     viewport.setViewportChangedCallback(mockCallback.callback);
     const documentDimensions = new MockDocumentDimensions();
 
@@ -519,8 +502,8 @@ const tests = [
         expectedZoom: number) {
       chrome.test.assertEq(FittingType.FIT_TO_PAGE, viewport.fittingType);
       chrome.test.assertTrue(mockCallback.wasCalled);
-      chrome.test.assertEq(`${expectedMockWidth}px`, mockSizer.style.width);
-      chrome.test.assertEq(`${expectedMockHeight}px`, mockSizer.style.height);
+      chrome.test.assertEq(expectedMockWidth, viewport.contentSize.width);
+      chrome.test.assertEq(expectedMockHeight, viewport.contentSize.height);
       chrome.test.assertEq(expectedZoom, viewport.getZoom());
     }
 
@@ -586,13 +569,14 @@ const tests = [
     testForPosition(0, 90, 0.1, 2);
 
     // Check that the current scroll position is maintained if `page` is
-    // undefined and `scrollToTop` is false.
+    // undefined and `scrollToTop` is false. The widest page fits into the
+    // window, so there is no horizontal scrolling.
     viewport.goToPageAndXy(0, 10, 20);
-    testForPosition(2.5, 5, 0.25, undefined, false);
+    testForPosition(0, 5, 0.25, undefined, false);
     viewport.goToPageAndXy(1, 10, 20);
-    testForPosition(2, 84, 0.2, undefined, false);
+    testForPosition(0, 84, 0.2, undefined, false);
     viewport.goToPageAndXy(1, 30, 50);
-    testForPosition(6, 90, 0.2, undefined, false);
+    testForPosition(0, 90, 0.2, undefined, false);
 
     // Check that `scrollToTop` value is ignored if `page` is defined.
     testForPosition(0, 80, 0.2, 1, false);
@@ -604,13 +588,13 @@ const tests = [
     documentDimensions.addPage(200, 400);
     viewport.setDocumentDimensions(documentDimensions);
     viewport.setZoom(1);
-    mockWindow.scrollTo(0, 0);
+    viewport.syncScrollFromRemote({x: 0, y: 0});
     mockCallback.reset();
     viewport.fitToPage();
     assertZoomed(100, 250, 0.5);
 
     viewport.setZoom(1);
-    mockWindow.scrollTo(0, 100);
+    viewport.syncScrollFromRemote({x: 0, y: 100});
     mockCallback.reset();
     viewport.fitToPage();
     assertZoomed(50, 125, 0.25);
@@ -621,14 +605,14 @@ const tests = [
     documentDimensions.addPage(100, 400);
     viewport.setDocumentDimensions(documentDimensions);
     viewport.setZoom(1);
-    mockWindow.scrollTo(0, 0);
+    viewport.syncScrollFromRemote({x: 0, y: 0});
     viewport.fitToPage();
     chrome.test.assertEq(FittingType.FIT_TO_PAGE, viewport.fittingType);
     chrome.test.assertEq(0.5, viewport.getZoom());
     chrome.test.assertEq(0, viewport.position.x);
     chrome.test.assertEq(0, viewport.position.y);
     viewport.setZoom(1);
-    mockWindow.scrollTo(0, 175);
+    viewport.syncScrollFromRemote({x: 0, y: 175});
     viewport.fitToPage();
     chrome.test.assertEq(0.25, viewport.getZoom());
     chrome.test.assertEq(0, viewport.position.x);
@@ -637,11 +621,11 @@ const tests = [
     // Test that when the window size changes, fit-to-page occurs but does not
     // scroll to the top of the page (it should stay at the scaled scroll
     // position).
-    mockWindow.scrollTo(0, 0);
+    viewport.syncScrollFromRemote({x: 0, y: 0});
     viewport.fitToPage();
     chrome.test.assertEq(FittingType.FIT_TO_PAGE, viewport.fittingType);
     chrome.test.assertEq(0.5, viewport.getZoom());
-    mockWindow.scrollTo(0, 10);
+    viewport.syncScrollFromRemote({x: 0, y: 10});
     mockWindow.setSize(50, 50);
     chrome.test.assertEq(0.25, viewport.getZoom());
     chrome.test.assertEq(0, viewport.position.x);
@@ -651,10 +635,9 @@ const tests = [
   },
 
   function testFitToHeight() {
-    const mockWindow = new MockElement(100, 100, null);
-    const mockSizer = new MockSizer();
+    const mockWindow = new MockElement(100, 100);
     const mockCallback = new MockViewportChangedCallback();
-    const viewport = getZoomableViewport(mockWindow, mockSizer, 0, 1);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
     viewport.setViewportChangedCallback(mockCallback.callback);
     const documentDimensions = new MockDocumentDimensions();
 
@@ -663,8 +646,8 @@ const tests = [
         expectedZoom: number) {
       chrome.test.assertEq(FittingType.FIT_TO_HEIGHT, viewport.fittingType);
       chrome.test.assertTrue(mockCallback.wasCalled);
-      chrome.test.assertEq(`${expectedMockWidth}px`, mockSizer.style.width);
-      chrome.test.assertEq(`${expectedMockHeight}px`, mockSizer.style.height);
+      chrome.test.assertEq(expectedMockWidth, viewport.contentSize.width);
+      chrome.test.assertEq(expectedMockHeight, viewport.contentSize.height);
       chrome.test.assertEq(expectedZoom, viewport.getZoom());
     }
 
@@ -717,6 +700,8 @@ const tests = [
     documentDimensions.addPage(50, 400);
     documentDimensions.addPage(100, 500);
     documentDimensions.addPage(200, 1000);
+    // Makes the document wide enough for horizontal scrolling.
+    documentDimensions.addPage(1600, 100);
     viewport.setDocumentDimensions(documentDimensions);
 
     testForPosition(0, 0, 0.25, 0);
@@ -756,14 +741,14 @@ const tests = [
     documentDimensions.addPage(200, 400);
     viewport.setDocumentDimensions(documentDimensions);
     viewport.setZoom(1);
-    mockWindow.scrollTo(0, 0);
+    viewport.syncScrollFromRemote({x: 0, y: 0});
     chrome.test.assertEq(0, viewport.getMostVisiblePage());
     mockCallback.reset();
     viewport.fitToHeight({pageIndex: viewport.getMostVisiblePage()});
     assertZoomed(200, 500, 1);
 
     viewport.setZoom(1);
-    mockWindow.scrollTo(0, 100);
+    viewport.syncScrollFromRemote({x: 0, y: 100});
     chrome.test.assertEq(1, viewport.getMostVisiblePage());
     mockCallback.reset();
     viewport.fitToHeight({pageIndex: viewport.getMostVisiblePage()});
@@ -775,7 +760,7 @@ const tests = [
     documentDimensions.addPage(100, 400);
     viewport.setDocumentDimensions(documentDimensions);
     viewport.setZoom(1);
-    mockWindow.scrollTo(0, 0);
+    viewport.syncScrollFromRemote({x: 0, y: 0});
     chrome.test.assertEq(0, viewport.getMostVisiblePage());
     viewport.fitToHeight({pageIndex: viewport.getMostVisiblePage()});
     chrome.test.assertEq(0, viewport.getMostVisiblePage());
@@ -784,7 +769,7 @@ const tests = [
     chrome.test.assertEq(0, viewport.position.x);
     chrome.test.assertEq(0, viewport.position.y);
     viewport.setZoom(1);
-    mockWindow.scrollTo(0, 175);
+    viewport.syncScrollFromRemote({x: 0, y: 175});
     chrome.test.assertEq(1, viewport.getMostVisiblePage());
     viewport.fitToHeight({pageIndex: viewport.getMostVisiblePage()});
     chrome.test.assertEq(1, viewport.getMostVisiblePage());
@@ -795,11 +780,11 @@ const tests = [
     // Test that when the window size changes, fit-to-height occurs but does not
     // scroll to the top of the page (it should stay at the scaled scroll
     // position).
-    mockWindow.scrollTo(0, 0);
+    viewport.syncScrollFromRemote({x: 0, y: 0});
     viewport.fitToHeight({pageIndex: viewport.getMostVisiblePage()});
     chrome.test.assertEq(FittingType.FIT_TO_HEIGHT, viewport.fittingType);
     chrome.test.assertEq(0.5, viewport.getZoom());
-    mockWindow.scrollTo(0, 10);
+    viewport.syncScrollFromRemote({x: 0, y: 10});
     mockWindow.setSize(50, 50);
     chrome.test.assertEq(0.25, viewport.getZoom());
     chrome.test.assertEq(0, viewport.position.x);
@@ -809,10 +794,9 @@ const tests = [
   },
 
   function testFitToBoundingBox() {
-    const mockWindow = new MockElement(100, 100, null);
-    const mockSizer = new MockSizer();
+    const mockWindow = new MockElement(100, 100);
     const mockCallback = new MockViewportChangedCallback();
-    const viewport = getZoomableViewport(mockWindow, mockSizer, 0, 1);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
     viewport.setViewportChangedCallback(mockCallback.callback);
     const documentDimensions = new MockDocumentDimensions();
     documentDimensions.addPage(50, 50);
@@ -874,13 +858,14 @@ const tests = [
   },
 
   function testFitToBoundingBoxDimensionWidth() {
-    const mockWindow = new MockElement(100, 100, null);
-    const mockSizer = new MockSizer();
+    const mockWindow = new MockElement(100, 100);
     const mockCallback = new MockViewportChangedCallback();
-    const viewport = getZoomableViewport(mockWindow, mockSizer, 0, 1);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
     viewport.setViewportChangedCallback(mockCallback.callback);
     const documentDimensions = new MockDocumentDimensions();
     documentDimensions.addPage(200, 200);
+    documentDimensions.addPage(200, 200);
+    // Makes the document high enough for the tested scroll positions.
     documentDimensions.addPage(200, 200);
     viewport.setDocumentDimensions(documentDimensions);
 
@@ -968,14 +953,15 @@ const tests = [
   },
 
   function testFitToBoundingBoxDimensionHeight() {
-    const mockWindow = new MockElement(100, 100, null);
-    const mockSizer = new MockSizer();
+    const mockWindow = new MockElement(100, 100);
     const mockCallback = new MockViewportChangedCallback();
-    const viewport = getZoomableViewport(mockWindow, mockSizer, 0, 1);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
     viewport.setViewportChangedCallback(mockCallback.callback);
     const documentDimensions = new MockDocumentDimensions();
     documentDimensions.addPage(200, 200);
     documentDimensions.addPage(200, 200);
+    // Makes the document wide enough for the tested scroll positions.
+    documentDimensions.addPage(300, 200);
     viewport.setDocumentDimensions(documentDimensions);
 
     function assertPositionAndZoom(
@@ -1064,8 +1050,8 @@ const tests = [
   },
 
   async function testPinchZoomInWithGestureEvent() {
-    const mockWindow = new MockElement(100, 100, null);
-    const viewport = getZoomableViewport(mockWindow, new MockSizer(), 0, 1);
+    const mockWindow = new MockElement(100, 100);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
     const documentDimensions = new MockDocumentDimensions();
     documentDimensions.addPage(200, 300);
     viewport.setDocumentDimensions(documentDimensions);
@@ -1111,8 +1097,8 @@ const tests = [
   },
 
   async function testPageNavigationWithDispatchSwipe() {
-    const mockWindow = new MockElement(100, 100, null);
-    const viewport = getZoomableViewport(mockWindow, new MockSizer(), 0, 1);
+    const mockWindow = new MockElement(100, 100);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
     const documentDimensions = new MockDocumentDimensions();
 
     // Add 2 pages to the document.
@@ -1164,8 +1150,8 @@ const tests = [
   },
 
   async function testPinchZoomInWithDispatchGesture() {
-    const mockWindow = new MockElement(100, 100, null);
-    const viewport = getZoomableViewport(mockWindow, new MockSizer(), 0, 1);
+    const mockWindow = new MockElement(100, 100);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
     const documentDimensions = new MockDocumentDimensions();
     documentDimensions.addPage(200, 300);
     viewport.setDocumentDimensions(documentDimensions);
@@ -1213,8 +1199,8 @@ const tests = [
 
   // Regression test for https://crbug.com/40147191
   async function testPinchZoomingUnsetsPageFitting() {
-    const mockWindow = new MockElement(100, 100, null);
-    const viewport = getZoomableViewport(mockWindow, new MockSizer(), 0, 1);
+    const mockWindow = new MockElement(100, 100);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
     const documentDimensions = new MockDocumentDimensions();
     documentDimensions.addPage(50, 100);
     viewport.setDocumentDimensions(documentDimensions);
@@ -1264,10 +1250,9 @@ const tests = [
   },
 
   function testGoToNextPage() {
-    const mockWindow = new MockElement(100, 100, null);
-    const mockSizer = new MockSizer();
+    const mockWindow = new MockElement(100, 100);
     const mockCallback = new MockViewportChangedCallback();
-    const viewport = getZoomableViewport(mockWindow, mockSizer, 0, 1);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
     viewport.setViewportChangedCallback(mockCallback.callback);
     const documentDimensions = new MockDocumentDimensions();
 
@@ -1306,10 +1291,9 @@ const tests = [
   },
 
   function testGoToNextPageInTwoUpView() {
-    const mockWindow = new MockElement(100, 100, null);
-    const mockSizer = new MockSizer();
+    const mockWindow = new MockElement(100, 100);
     const mockCallback = new MockViewportChangedCallback();
-    const viewport = getZoomableViewport(mockWindow, mockSizer, 0, 1);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
     viewport.setViewportChangedCallback(mockCallback.callback);
 
     const documentDimensions = new MockDocumentDimensions(
@@ -1370,10 +1354,9 @@ const tests = [
   },
 
   function testGoToPreviousPage() {
-    const mockWindow = new MockElement(100, 100, null);
-    const mockSizer = new MockSizer();
+    const mockWindow = new MockElement(100, 100);
     const mockCallback = new MockViewportChangedCallback();
-    const viewport = getZoomableViewport(mockWindow, mockSizer, 0, 1);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
     viewport.setViewportChangedCallback(mockCallback.callback);
     const documentDimensions = new MockDocumentDimensions();
 
@@ -1412,10 +1395,9 @@ const tests = [
   },
 
   function testGoToPreviousPageInTwoUpView() {
-    const mockWindow = new MockElement(100, 100, null);
-    const mockSizer = new MockSizer();
+    const mockWindow = new MockElement(100, 100);
     const mockCallback = new MockViewportChangedCallback();
-    const viewport = getZoomableViewport(mockWindow, mockSizer, 0, 1);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
     viewport.setViewportChangedCallback(mockCallback.callback);
 
     const documentDimensions = new MockDocumentDimensions(
@@ -1477,10 +1459,9 @@ const tests = [
   },
 
   function testGoToPage() {
-    const mockWindow = new MockElement(100, 100, null);
-    const mockSizer = new MockSizer();
+    const mockWindow = new MockElement(100, 100);
     const mockCallback = new MockViewportChangedCallback();
-    const viewport = getZoomableViewport(mockWindow, mockSizer, 0, 1);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
     viewport.setViewportChangedCallback(mockCallback.callback);
     const documentDimensions = new MockDocumentDimensions();
 
@@ -1518,15 +1499,14 @@ const tests = [
   },
 
   function testGoToPageAndXY() {
-    const mockWindow = new MockElement(100, 100, null);
-    const mockSizer = new MockSizer();
+    const mockWindow = new MockElement(100, 100);
     const mockCallback = new MockViewportChangedCallback();
-    const viewport = getZoomableViewport(mockWindow, mockSizer, 0, 1);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
     viewport.setViewportChangedCallback(mockCallback.callback);
     const documentDimensions = new MockDocumentDimensions();
 
     documentDimensions.addPage(100, 100);
-    documentDimensions.addPage(200, 200);
+    documentDimensions.addPage(300, 200);
     documentDimensions.addPage(100, 400);
     viewport.setDocumentDimensions(documentDimensions);
     viewport.setZoom(1);
@@ -1571,10 +1551,9 @@ const tests = [
   },
 
   function testScrollTo() {
-    const mockWindow = new MockElement(100, 100, null);
-    const mockSizer = new MockSizer();
+    const mockWindow = new MockElement(100, 100);
     const mockCallback = new MockViewportChangedCallback();
-    const viewport = getZoomableViewport(mockWindow, mockSizer, 0, 1);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
     viewport.setViewportChangedCallback(mockCallback.callback);
     const documentDimensions = new MockDocumentDimensions();
 
@@ -1637,10 +1616,9 @@ const tests = [
   },
 
   function testScrollBy() {
-    const mockWindow = new MockElement(100, 100, null);
-    const mockSizer = new MockSizer();
+    const mockWindow = new MockElement(100, 100);
     const mockCallback = new MockViewportChangedCallback();
-    const viewport = getZoomableViewport(mockWindow, mockSizer, 0, 1);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
     viewport.setViewportChangedCallback(mockCallback.callback);
     const documentDimensions = new MockDocumentDimensions();
 
@@ -1685,10 +1663,9 @@ const tests = [
   },
 
   function testGetPageScreenRect() {
-    const mockWindow = new MockElement(100, 100, null);
-    const mockSizer = new MockSizer();
+    const mockWindow = new MockElement(100, 100);
     const mockCallback = new MockViewportChangedCallback();
-    const viewport = getZoomableViewport(mockWindow, mockSizer, 0, 1);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
     viewport.setViewportChangedCallback(mockCallback.callback);
     const documentDimensions = new MockDocumentDimensions();
     documentDimensions.addPage(100, 100);
@@ -1697,7 +1674,7 @@ const tests = [
     viewport.setZoom(1);
 
     // Test that the rect of the first page is positioned/sized correctly.
-    mockWindow.scrollTo(0, 0);
+    viewport.syncScrollFromRemote({x: 0, y: 0});
     let rect1 = viewport.getPageScreenRect(0);
     chrome.test.assertEq(PAGE_SHADOW.left + 100 / 2, rect1.x);
     chrome.test.assertEq(PAGE_SHADOW.top, rect1.y);
@@ -1708,7 +1685,7 @@ const tests = [
 
     // Check that when we scroll, the rect of the first page is updated
     // correctly.
-    mockWindow.scrollTo(100, 10);
+    viewport.syncScrollFromRemote({x: 100, y: 10});
     const rect2 = viewport.getPageScreenRect(0);
     chrome.test.assertEq(rect1.x - 100, rect2.x);
     chrome.test.assertEq(rect1.y - 10, rect2.y);
@@ -1716,7 +1693,7 @@ const tests = [
     chrome.test.assertEq(rect1.height, rect2.height);
 
     // Check the rect of the second page is positioned/sized correctly.
-    mockWindow.scrollTo(0, 100);
+    viewport.syncScrollFromRemote({x: 0, y: 100});
     rect1 = viewport.getPageScreenRect(1);
     chrome.test.assertEq(PAGE_SHADOW.left, rect1.x);
     chrome.test.assertEq(PAGE_SHADOW.top, rect1.y);
@@ -1728,8 +1705,8 @@ const tests = [
   },
 
   function testGetPageScreenRectTwoUpView() {
-    const mockWindow = new MockElement(400, 500, null);
-    const viewport = getZoomableViewport(mockWindow, new MockSizer(), 0, 1);
+    const mockWindow = new MockElement(400, 500);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
 
     const documentDimensions = new MockDocumentDimensions(
         100, 100,
@@ -1742,7 +1719,7 @@ const tests = [
     viewport.setDocumentDimensions(documentDimensions);
     viewport.setZoom(1);
 
-    mockWindow.scrollTo(0, 0);
+    viewport.syncScrollFromRemote({x: 0, y: 0});
 
     // First page screen rectangle
     let rect1 = viewport.getPageScreenRect(0);
@@ -1791,7 +1768,7 @@ const tests = [
 
     // Check that when we scroll and zoom the rectangles are updated correctly.
     viewport.setZoom(0.5);
-    mockWindow.scrollTo(100, 10);
+    viewport.syncScrollFromRemote({x: 100, y: 10});
 
     // First page screen rectangle
     rect1 = viewport.getPageScreenRect(0);
@@ -1842,9 +1819,8 @@ const tests = [
   },
 
   function testBeforeZoomAfterZoom() {
-    const mockWindow = new MockElement(100, 100, null);
-    const mockSizer = new MockSizer();
-    const viewport = getZoomableViewport(mockWindow, mockSizer, 0, 1);
+    const mockWindow = new MockElement(100, 100);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
 
     let afterZoomCalled = false;
     let beforeZoomCalled = false;
@@ -1866,24 +1842,21 @@ const tests = [
   },
 
   function testInitialSetDocumentDimensionsZoomConstrained() {
-    const viewport = getZoomableViewport(
-        new MockElement(100, 100, null), new MockSizer(), 0, 1.2);
+    const viewport = getZoomableViewport(new MockElement(100, 100), 0, 1.2);
     viewport.setDocumentDimensions(new MockDocumentDimensions(50, 50));
     chrome.test.assertEq(1.2, viewport.getZoom());
     chrome.test.succeed();
   },
 
   function testInitialSetDocumentDimensionsZoomUnconstrained() {
-    const viewport = getZoomableViewport(
-        new MockElement(100, 100, null), new MockSizer(), 0, 3);
+    const viewport = getZoomableViewport(new MockElement(100, 100), 0, 3);
     viewport.setDocumentDimensions(new MockDocumentDimensions(50, 50));
     chrome.test.assertEq(2, viewport.getZoom());
     chrome.test.succeed();
   },
 
   function testLayoutOptions() {
-    const viewport = getZoomableViewport(
-        new MockElement(100, 100, null), new MockSizer(), 0, 1);
+    const viewport = getZoomableViewport(new MockElement(100, 100), 0, 1);
 
     chrome.test.assertEq(undefined, viewport.getLayoutOptions());
 
@@ -1900,57 +1873,9 @@ const tests = [
     chrome.test.succeed();
   },
 
-  function testSetContentShowLocalSizer() {
-    const mockSizer = new MockSizer();
-    const viewport =
-        getZoomableViewport(new MockElement(100, 100, null), mockSizer, 0, 1);
-    viewport.setRemoteContent(createMockPdfPluginForTest());
-
-    const dummyPlugin = document.body.querySelector('#plugin');
-    viewport.setContent(dummyPlugin);
-
-    chrome.test.assertEq('block', mockSizer.style.display);
-    chrome.test.succeed();
-  },
-
-  function testSetContentSizeToLocal() {
-    const mockSizer = new MockSizer();
-    const viewport =
-        getZoomableViewport(new MockElement(100, 100, null), mockSizer, 0, 1);
-    viewport.setRemoteContent(createMockPdfPluginForTest());
-    viewport.setDocumentDimensions(new MockDocumentDimensions(20, 30));
-    chrome.test.assertEq('0px', mockSizer.style.width);
-    chrome.test.assertEq('0px', mockSizer.style.height);
-
-    const dummyPlugin = document.body.querySelector('#plugin');
-    viewport.setContent(dummyPlugin);
-
-    chrome.test.assertEq('20px', mockSizer.style.width);
-    chrome.test.assertEq('30px', mockSizer.style.height);
-    chrome.test.succeed();
-  },
-
-  function testSetContentScrollToLocal() {
-    const mockWindow = new MockElement(100, 100, null);
-    const viewport = getZoomableViewport(mockWindow, new MockSizer(), 0, 1);
-    viewport.setRemoteContent(createMockPdfPluginForTest());
-    viewport.setDocumentDimensions(new MockDocumentDimensions(200, 200));
-    viewport.setZoom(1);
-    viewport.setPosition({x: 20, y: 30});
-    chrome.test.assertEq(0, mockWindow.scrollLeft);
-    chrome.test.assertEq(0, mockWindow.scrollTop);
-
-    const dummyPlugin = document.body.querySelector('#plugin');
-    viewport.setContent(dummyPlugin);
-
-    chrome.test.assertEq(20, mockWindow.scrollLeft);
-    chrome.test.assertEq(30, mockWindow.scrollTop);
-    chrome.test.succeed();
-  },
-
   function testSetRemoteContentAttachContent() {
-    const viewport = getZoomableViewport(
-        new MockElement(100, 100, null), new MockSizer(), 0, 1);
+    const viewport =
+        getZoomableViewportWithoutPlugin(new MockElement(100, 100), 0, 1);
 
     const mockPlugin = createMockPdfPluginForTest();
     viewport.setRemoteContent(mockPlugin);
@@ -1960,20 +1885,9 @@ const tests = [
     chrome.test.succeed();
   },
 
-  function testSetRemoteContentHideLocalSizer() {
-    const mockSizer = new MockSizer();
-    const viewport =
-        getZoomableViewport(new MockElement(100, 100, null), mockSizer, 0, 1);
-
-    viewport.setRemoteContent(createMockPdfPluginForTest());
-
-    chrome.test.assertEq('none', mockSizer.style.display);
-    chrome.test.succeed();
-  },
-
   function testSetRemoteContentSizeToRemote() {
-    const viewport = getZoomableViewport(
-        new MockElement(100, 100, null), new MockSizer(), 0, 1);
+    const viewport =
+        getZoomableViewportWithoutPlugin(new MockElement(100, 100), 0, 1);
     viewport.setDocumentDimensions(new MockDocumentDimensions(20, 30));
 
     const mockPlugin = createMockPdfPluginForTest();
@@ -1987,8 +1901,8 @@ const tests = [
   },
 
   function testSetRemoteContentScrollToRemote() {
-    const viewport = getZoomableViewport(
-        new MockElement(100, 100, null), new MockSizer(), 0, 1);
+    const viewport =
+        getZoomableViewportWithoutPlugin(new MockElement(100, 100), 0, 1);
     viewport.setDocumentDimensions(new MockDocumentDimensions(200, 200));
     viewport.setZoom(1);
     viewport.setPosition({x: 20, y: 30});
@@ -2004,8 +1918,8 @@ const tests = [
   },
 
   function testSetDocumentDimensionsRemote() {
-    const viewport = getZoomableViewport(
-        new MockElement(100, 100, null), new MockSizer(), 0, 1);
+    const viewport =
+        getZoomableViewportWithoutPlugin(new MockElement(100, 100), 0, 1);
     const mockPlugin = createMockPdfPluginForTest();
     viewport.setRemoteContent(mockPlugin);
     mockPlugin.clearMessages();
@@ -2022,8 +1936,8 @@ const tests = [
   },
 
   function testSetPositionRemote() {
-    const viewport = getZoomableViewport(
-        new MockElement(100, 100, null), new MockSizer(), 0, 1);
+    const viewport =
+        getZoomableViewportWithoutPlugin(new MockElement(100, 100), 0, 1);
     const mockPlugin = createMockPdfPluginForTest();
     viewport.setRemoteContent(mockPlugin);
     viewport.setDocumentDimensions(new MockDocumentDimensions(200, 200));
@@ -2042,8 +1956,8 @@ const tests = [
   },
 
   function testSetPositionRemoteModifiedByAck() {
-    const viewport = getZoomableViewport(
-        new MockElement(100, 100, null), new MockSizer(), 0, 1);
+    const viewport =
+        getZoomableViewportWithoutPlugin(new MockElement(100, 100), 0, 1);
     const mockPlugin = createMockPdfPluginForTest();
     viewport.setRemoteContent(mockPlugin);
     viewport.setDocumentDimensions(new MockDocumentDimensions(200, 200));
@@ -2061,8 +1975,8 @@ const tests = [
   },
 
   function testSetPositionRemoteModifiedByAckIgnoreOverlapping() {
-    const viewport = getZoomableViewport(
-        new MockElement(100, 100, null), new MockSizer(), 0, 1);
+    const viewport =
+        getZoomableViewportWithoutPlugin(new MockElement(100, 100), 0, 1);
     const mockPlugin = createMockPdfPluginForTest();
     viewport.setRemoteContent(mockPlugin);
     viewport.setDocumentDimensions(new MockDocumentDimensions(200, 200));
@@ -2081,8 +1995,8 @@ const tests = [
   },
 
   function testSetPositionRemoteModifiedByAckMultiple() {
-    const viewport = getZoomableViewport(
-        new MockElement(100, 100, null), new MockSizer(), 0, 1);
+    const viewport =
+        getZoomableViewportWithoutPlugin(new MockElement(100, 100), 0, 1);
     const mockPlugin = createMockPdfPluginForTest();
     viewport.setRemoteContent(mockPlugin);
     viewport.setDocumentDimensions(new MockDocumentDimensions(200, 200));
@@ -2102,9 +2016,7 @@ const tests = [
   },
 
   function testSetPositionRemoteNaN() {
-    const viewport = getZoomableViewport(
-        new MockElement(100, 100, null), new MockSizer(), 0, 1);
-    viewport.setRemoteContent(createMockPdfPluginForTest());
+    const viewport = getZoomableViewport(new MockElement(100, 100), 0, 1);
 
     viewport.setPosition({x: NaN, y: NaN});
 
@@ -2114,9 +2026,8 @@ const tests = [
   },
 
   function testSetPositionRemoteUnderflowLeftAndTop() {
-    const viewport = getZoomableViewport(
-        new MockElement(100, 100, null), new MockSizer(), SCROLLBAR_WIDTH, 1);
-    viewport.setRemoteContent(createMockPdfPluginForTest());
+    const viewport =
+        getZoomableViewport(new MockElement(100, 100), SCROLLBAR_WIDTH, 1);
     viewport.setDocumentDimensions(new MockDocumentDimensions(200, 200));
     viewport.setZoom(1);
 
@@ -2128,11 +2039,9 @@ const tests = [
   },
 
   function testSetPositionRemoteUnderflowRightAndTop() {
-    const mockWindow = new MockElement(100, 100, null);
+    const mockWindow = new MockElement(100, 100);
     mockWindow.dir = 'rtl';
-    const viewport =
-        getZoomableViewport(mockWindow, new MockSizer(), SCROLLBAR_WIDTH, 1);
-    viewport.setRemoteContent(createMockPdfPluginForTest());
+    const viewport = getZoomableViewport(mockWindow, SCROLLBAR_WIDTH, 1);
     viewport.setDocumentDimensions(new MockDocumentDimensions(200, 200));
     viewport.setZoom(1);
 
@@ -2144,9 +2053,8 @@ const tests = [
   },
 
   function testSetPositionRemoteOverflowRightAndBottom() {
-    const viewport = getZoomableViewport(
-        new MockElement(100, 100, null), new MockSizer(), SCROLLBAR_WIDTH, 1);
-    viewport.setRemoteContent(createMockPdfPluginForTest());
+    const viewport =
+        getZoomableViewport(new MockElement(100, 100), SCROLLBAR_WIDTH, 1);
     viewport.setDocumentDimensions(new MockDocumentDimensions(200, 300));
     viewport.setZoom(1);
 
@@ -2158,11 +2066,9 @@ const tests = [
   },
 
   function testSetPositionRemoteOverflowLeftAndBottom() {
-    const mockWindow = new MockElement(100, 100, null);
+    const mockWindow = new MockElement(100, 100);
     mockWindow.dir = 'rtl';
-    const viewport =
-        getZoomableViewport(mockWindow, new MockSizer(), SCROLLBAR_WIDTH, 1);
-    viewport.setRemoteContent(createMockPdfPluginForTest());
+    const viewport = getZoomableViewport(mockWindow, SCROLLBAR_WIDTH, 1);
     viewport.setDocumentDimensions(new MockDocumentDimensions(200, 300));
     viewport.setZoom(1);
 
@@ -2174,9 +2080,8 @@ const tests = [
   },
 
   function testSetPositionRemoteOverflowWithoutVerticalScrollbarRight() {
-    const viewport = getZoomableViewport(
-        new MockElement(100, 100, null), new MockSizer(), SCROLLBAR_WIDTH, 1);
-    viewport.setRemoteContent(createMockPdfPluginForTest());
+    const viewport =
+        getZoomableViewport(new MockElement(100, 100), SCROLLBAR_WIDTH, 1);
     viewport.setDocumentDimensions(new MockDocumentDimensions(200, 85));
     viewport.setZoom(1);
 
@@ -2188,11 +2093,9 @@ const tests = [
   },
 
   function testSetPositionRemoteOverflowWithoutVerticalScrollbarLeft() {
-    const mockWindow = new MockElement(100, 100, null);
+    const mockWindow = new MockElement(100, 100);
     mockWindow.dir = 'rtl';
-    const viewport =
-        getZoomableViewport(mockWindow, new MockSizer(), SCROLLBAR_WIDTH, 1);
-    viewport.setRemoteContent(createMockPdfPluginForTest());
+    const viewport = getZoomableViewport(mockWindow, SCROLLBAR_WIDTH, 1);
     viewport.setDocumentDimensions(new MockDocumentDimensions(200, 85));
     viewport.setZoom(1);
 
@@ -2204,9 +2107,8 @@ const tests = [
   },
 
   function testSetPositionRemoteOverflowWithoutHorizontalScrollbarBottom() {
-    const viewport = getZoomableViewport(
-        new MockElement(100, 100, null), new MockSizer(), SCROLLBAR_WIDTH, 1);
-    viewport.setRemoteContent(createMockPdfPluginForTest());
+    const viewport =
+        getZoomableViewport(new MockElement(100, 100), SCROLLBAR_WIDTH, 1);
     viewport.setDocumentDimensions(new MockDocumentDimensions(85, 300));
     viewport.setZoom(1);
 
@@ -2218,11 +2120,7 @@ const tests = [
   },
 
   function testSyncScrollFromRemote() {
-    const viewport = getZoomableViewport(
-        new MockElement(100, 100, null), new MockSizer(), 0, 1);
-    const mockPlugin = createMockPdfPluginForTest();
-    viewport.setRemoteContent(mockPlugin);
-    ackAllScrollToRemoteMessages(viewport, mockPlugin);
+    const viewport = getZoomableViewport(new MockElement(100, 100), 0, 1);
 
     const scrollCounter = new ScrollEventCounter();
     viewport.syncScrollFromRemote({x: 30, y: 20});
@@ -2234,11 +2132,7 @@ const tests = [
   },
 
   function testSyncScrollFromRemoteDuplicateScroll() {
-    const viewport = getZoomableViewport(
-        new MockElement(100, 100, null), new MockSizer(), 0, 1);
-    const mockPlugin = createMockPdfPluginForTest();
-    viewport.setRemoteContent(mockPlugin);
-    ackAllScrollToRemoteMessages(viewport, mockPlugin);
+    const viewport = getZoomableViewport(new MockElement(100, 100), 0, 1);
     viewport.syncScrollFromRemote({x: 30, y: 20});
 
     const scrollCounter = new ScrollEventCounter();
@@ -2251,8 +2145,8 @@ const tests = [
   },
 
   function testSyncScrollFromRemoteScrollToRemoteUnacked() {
-    const viewport = getZoomableViewport(
-        new MockElement(100, 100, null), new MockSizer(), 0, 1);
+    const viewport =
+        getZoomableViewportWithoutPlugin(new MockElement(100, 100), 0, 1);
     const mockPlugin = createMockPdfPluginForTest();
     viewport.setRemoteContent(mockPlugin);
     chrome.test.assertTrue(!!mockPlugin.findMessage('syncScrollToRemote'));
@@ -2267,8 +2161,8 @@ const tests = [
   },
 
   function testGetPageAtPoint() {
-    const mockWindow = new MockElement(100, 100, null);
-    const viewport = getZoomableViewport(mockWindow, new MockSizer(), 0, 1);
+    const mockWindow = new MockElement(100, 100);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
 
     const documentDimensions = new MockDocumentDimensions(100, 100);
     documentDimensions.addPage(50, 100);
@@ -2278,7 +2172,7 @@ const tests = [
     viewport.setZoom(1);
 
     // Scrolled to the start of the first page.
-    mockWindow.scrollTo(0, 0);
+    viewport.syncScrollFromRemote({x: 0, y: 0});
     // In the margins returns -1. The page is centered in the viewport.
     chrome.test.assertEq(-1, viewport.getPageAtPoint({x: 24, y: 0}));
     chrome.test.assertEq(-1, viewport.getPageAtPoint({x: 76, y: 0}));
@@ -2289,13 +2183,13 @@ const tests = [
     chrome.test.assertEq(0, viewport.getPageAtPoint({x: 50, y: 99}));
 
     // Scrolled to almost the start of the second page.
-    mockWindow.scrollTo(0, 100);
+    viewport.syncScrollFromRemote({x: 0, y: 100});
     chrome.test.assertEq(1, viewport.getPageAtPoint({x: 0, y: 0}));
     chrome.test.assertEq(1, viewport.getPageAtPoint({x: 50, y: 50}));
     chrome.test.assertEq(1, viewport.getPageAtPoint({x: 99, y: 99}));
 
     // Scrolled half way through the first page.
-    mockWindow.scrollTo(0, 50);
+    viewport.syncScrollFromRemote({x: 0, y: 50});
     // There are horizontal margins on the first page but not the second,
     // because the second page is full width.
     chrome.test.assertEq(-1, viewport.getPageAtPoint({x: 24, y: 25}));
@@ -2308,7 +2202,7 @@ const tests = [
     // Total height = 400 * .4 = 160, so scroll to 70 for the rest to
     // fit in the viewport while leaving a 10px gap at the bottom to test.
     viewport.setZoom(0.4);
-    mockWindow.scrollTo(0, 70);
+    viewport.syncScrollFromRemote({x: 0, y: 70});
     // Top of the viewport. The second page now has a width of 100 * .4 = 40
     // centered in the 100px window.
     chrome.test.assertEq(-1, viewport.getPageAtPoint({x: 29, y: 0}));
@@ -2337,8 +2231,8 @@ const tests = [
   },
 
   function testGetPageAtPointForTwoUpView() {
-    const mockWindow = new MockElement(400, 500, null);
-    const viewport = getZoomableViewport(mockWindow, new MockSizer(), 0, 1);
+    const mockWindow = new MockElement(400, 500);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
 
     const documentDimensions = new MockDocumentDimensions(
         100, 100,
@@ -2352,7 +2246,7 @@ const tests = [
     viewport.setZoom(1);
 
     // Scrolled to the start of the first page.
-    mockWindow.scrollTo(0, 0);
+    viewport.syncScrollFromRemote({x: 0, y: 0});
     // The first page is 300 wide, so it runs from x = 100 to x = 400 (which is
     // the midpoint.
     chrome.test.assertEq(-1, viewport.getPageAtPoint({x: 99, y: 0}));
@@ -2362,7 +2256,7 @@ const tests = [
     chrome.test.assertEq(0, viewport.getPageAtPoint({x: 399, y: 399}));
 
     // Scrolled such that only the first and third pages are visible.
-    mockWindow.scrollTo(0, 200);
+    viewport.syncScrollFromRemote({x: 0, y: 200});
     // Top of the first page.
     chrome.test.assertEq(-1, viewport.getPageAtPoint({x: 99, y: 0}));
     chrome.test.assertEq(0, viewport.getPageAtPoint({x: 100, y: 0}));
@@ -2385,7 +2279,7 @@ const tests = [
     chrome.test.assertEq(-1, viewport.getPageAtPoint({x: 200, y: 499}));
 
     // Scrolled such that only the second and fourth pages are visible.
-    mockWindow.scrollTo(400, 200);
+    viewport.syncScrollFromRemote({x: 400, y: 200});
     // Top of the second page.
     chrome.test.assertEq(1, viewport.getPageAtPoint({x: 1, y: 0}));
     chrome.test.assertEq(1, viewport.getPageAtPoint({x: 400, y: 0}));
@@ -2407,7 +2301,7 @@ const tests = [
     chrome.test.assertEq(-1, viewport.getPageAtPoint({x: 201, y: 499}));
 
     // Scroll such that first to fourth pages are visible.
-    mockWindow.scrollTo(200, 200);
+    viewport.syncScrollFromRemote({x: 200, y: 200});
     // The first page now runs from the far left of the viewport (since scroll
     // is 200) to the midpoint (200).
     // Four corners of the first page.
@@ -2445,7 +2339,7 @@ const tests = [
 
     // Zoomed out with the entire document visible.
     viewport.setZoom(0.25);
-    mockWindow.scrollTo(0, 0);
+    viewport.syncScrollFromRemote({x: 0, y: 0});
     // The document will be centered on the viewport horizontally. It has a
     // total size of 800 wide by 1000 tall, which is now 200 x 250 at 0.25
     // zoom. This means there is a (400 - 200) / 2 = 100 px offset to the left

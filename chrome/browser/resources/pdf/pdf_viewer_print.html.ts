@@ -9,8 +9,6 @@ import type {PdfViewerPrintElement} from './pdf_viewer_print.js';
 export function getHtml(this: PdfViewerPrintElement) {
   // clang-format off
   return html`
-<div id="sizer"></div>
-
 <viewer-zoom-toolbar id="zoomToolbar" @fit-to-changed="${this.onFitToChanged}"
     @zoom-in="${this.onZoomIn}" @zoom-out="${this.onZoomOut}">
 </viewer-zoom-toolbar>

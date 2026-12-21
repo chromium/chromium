@@ -136,20 +136,19 @@ export class Viewport {
   private fullscreenForTesting_: boolean = false;
 
   /**
-   * @param container The element which contains the scrollable content.
-   * @param sizer The element which represents the size of the scrollable
-   *     content in the viewport
+   * @param container The element which contains the plugin. Its size is the
+   *     size of the viewport.
    * @param content The element which is the parent of the plugin in the viewer.
    * @param scrollbarWidth The width of scrollbars on the page
    * @param defaultZoom The default zoom level.
    */
   constructor(
-      container: HTMLElement, sizer: HTMLElement, content: HTMLElement,
-      scrollbarWidth: number, defaultZoom: number) {
+      container: HTMLElement, content: HTMLElement, scrollbarWidth: number,
+      defaultZoom: number) {
     this.window_ = container;
 
     this.scrollContent_ =
-        new ScrollContent(this.window_, sizer, content, scrollbarWidth);
+        new ScrollContent(this.window_, content, scrollbarWidth);
 
     this.defaultZoom_ = defaultZoom;
 
@@ -220,19 +219,18 @@ export class Viewport {
   }
 
   /**
-   * Sets the contents of the viewport, scrolling within the viewport's window.
-   * @param content The new viewport contents, or null to clear the viewport.
-   */
-  setContent(content: Node|null) {
-    this.scrollContent_.setContent(content);
-  }
-
-  /**
-   * Sets the contents of the viewport, scrolling within the content's window.
-   * @param content The new viewport contents.
+   * Sets the contents of the viewport.
+   * @param content The plugin. Its frame does the scrolling.
    */
   setRemoteContent(content: PdfPluginElement) {
     this.scrollContent_.setRemoteContent(content);
+  }
+
+  /**
+   * Forgets the plugin, so that a test can call setRemoteContent() again.
+   */
+  resetRemoteContentForTesting() {
+    this.scrollContent_.resetRemoteContentForTesting();
   }
 
   /**
@@ -421,7 +419,7 @@ export class Viewport {
 
   /**
    * Helper function called when the zoomed document size changes. Updates the
-   * sizer's width and height.
+   * size of the scrollable content.
    */
   private contentSizeChanged_() {
     const zoomedDimensions = this.getZoomedDocumentDimensions_(this.getZoom());
@@ -1984,12 +1982,12 @@ export const PAGE_SHADOW:
     };
 
 /**
- * A wrapper around the viewport's scrollable content. This abstraction isolates
- * details concerning internal vs. external scrolling behavior.
+ * A wrapper around the viewport's scrollable content. The scrolling happens in
+ * the plugin's frame. This class keeps a copy of the size and scroll position,
+ * and synchronizes it with that frame.
  */
 class ScrollContent {
   private readonly container_: HTMLElement;
-  private readonly sizer_: HTMLElement;
   private target_: EventTarget|null = null;
   private readonly content_: HTMLElement;
   private readonly scrollbarWidth_: number;
@@ -2001,17 +1999,13 @@ class ScrollContent {
   private unackedScrollsToRemote_: number = 0;
 
   /**
-   * @param container The element which contains the scrollable content.
-   * @param sizer The element which represents the size of the scrollable
-   *     content.
+   * @param container The element whose size is the size of the viewport.
    * @param content The element which is the parent of the scrollable content.
    * @param scrollbarWidth The width of any scrollbars.
    */
   constructor(
-      container: HTMLElement, sizer: HTMLElement, content: HTMLElement,
-      scrollbarWidth: number) {
+      container: HTMLElement, content: HTMLElement, scrollbarWidth: number) {
     this.container_ = container;
-    this.sizer_ = sizer;
     this.content_ = content;
     this.scrollbarWidth_ = scrollbarWidth;
   }
@@ -2031,56 +2025,26 @@ class ScrollContent {
   }
 
   /**
-   * Sets the contents, switching to scrolling locally.
-   * @param content The new contents, or null to clear.
+   * Sets the contents, and sends the current size and scroll position to it.
    */
-  setContent(content: Node|null) {
-    if (content === null) {
-      this.sizer_.style.display = 'none';
-      return;
+  setRemoteContent(content: PdfPluginElement) {
+    if (!content.parentNode) {
+      this.content_.appendChild(content);
     }
-    this.attachContent_(content);
+    assert(content.parentNode === this.content_);
+    assert(!this.plugin_);
+    this.plugin_ = content;
 
-    // Switch to local content.
-    this.sizer_.style.display = 'block';
-    if (!this.plugin_) {
-      return;
-    }
-    this.plugin_ = null;
-
-    // Synchronize remote state to local.
     this.updateSize_();
     this.scrollTo(this.scrollLeft_, this.scrollTop_);
   }
 
   /**
-   * Sets the contents, switching to scrolling remotely.
-   * @param content The new contents.
+   * Forgets the contents, so that a test can set other contents. The old
+   * contents stay in the DOM and can still acknowledge scrolls.
    */
-  setRemoteContent(content: PdfPluginElement) {
-    this.attachContent_(content);
-
-    // Switch to remote content.
-    const previousScrollLeft = this.scrollLeft;
-    const previousScrollTop = this.scrollTop;
-    this.sizer_.style.display = 'none';
-    assert(!this.plugin_);
-    this.plugin_ = content;
-
-    // Synchronize local state to remote.
-    this.updateSize_();
-    this.scrollTo(previousScrollLeft, previousScrollTop);
-  }
-
-  /**
-   * Attaches the contents to the DOM.
-   * @param content The new contents.
-   */
-  private attachContent_(content: Node) {
-    if (!content.parentNode) {
-      this.content_.appendChild(content);
-    }
-    assert(content.parentNode === this.content_);
+  resetRemoteContentForTesting() {
+    this.plugin_ = null;
   }
 
   /**
@@ -2143,15 +2107,13 @@ class ScrollContent {
   }
 
   private updateSize_() {
+    // If there is no plugin yet, setRemoteContent() sends the size later.
     if (this.plugin_) {
       this.plugin_.postMessage({
         type: 'updateSize',
         width: this.width_,
         height: this.height_,
       });
-    } else {
-      this.sizer_.style.width = `${this.width_}px`;
-      this.sizer_.style.height = `${this.height_}px`;
     }
   }
 
@@ -2159,14 +2121,14 @@ class ScrollContent {
    * Gets the scroll offset from the left edge.
    */
   get scrollLeft(): number {
-    return this.plugin_ ? this.scrollLeft_ : this.container_.scrollLeft;
+    return this.scrollLeft_;
   }
 
   /**
    * Gets the scroll offset from the top edge.
    */
   get scrollTop(): number {
-    return this.plugin_ ? this.scrollTop_ : this.container_.scrollTop;
+    return this.scrollTop_;
   }
 
   /**
@@ -2174,36 +2136,37 @@ class ScrollContent {
    * @param isSmooth Whether to scroll smoothly.
    */
   scrollTo(x: number, y: number, isSmooth: boolean = false) {
+    // TODO(crbug.com/40809449): Can get NaN if zoom calculations divide by 0.
+    x = Number.isNaN(x) ? 0 : x;
+    y = Number.isNaN(y) ? 0 : y;
+
+    // Clamp coordinates to scroll limits. Note that the order of min() and
+    // max() operations is significant, as each "maximum" can be negative.
+    const maxX = this.maxScroll_(
+        this.width_, this.container_.clientWidth,
+        this.height_ > this.container_.clientHeight);
+    const maxY = this.maxScroll_(
+        this.height_, this.container_.clientHeight,
+        this.width_ > this.container_.clientWidth);
+
+    if (this.container_.dir === 'rtl') {
+      // Right-to-left. If `maxX` > 0, clamp to [-maxX, 0]. Else set to 0.
+      x = Math.min(Math.max(-maxX, x), 0);
+    } else {
+      // Left-to-right. If `maxX` > 0, clamp to [0, maxX]. Else set to 0.
+      x = Math.max(0, Math.min(x, maxX));
+    }
+    // If `maxY` > 0, clamp to [0, maxY]. Else set to 0.
+    y = Math.max(0, Math.min(y, maxY));
+
+    // To match the DOM's scrollTo() behavior, update the scroll position
+    // immediately, but fire the scroll event later (when the remote side
+    // triggers `ackScrollToRemote()`).
+    this.scrollLeft_ = x;
+    this.scrollTop_ = y;
+
+    // If there is no plugin yet, setRemoteContent() sends the position later.
     if (this.plugin_) {
-      // TODO(crbug.com/40809449): Can get NaN if zoom calculations divide by 0.
-      x = Number.isNaN(x) ? 0 : x;
-      y = Number.isNaN(y) ? 0 : y;
-
-      // Clamp coordinates to scroll limits. Note that the order of min() and
-      // max() operations is significant, as each "maximum" can be negative.
-      const maxX = this.maxScroll_(
-          this.width_, this.container_.clientWidth,
-          this.height_ > this.container_.clientHeight);
-      const maxY = this.maxScroll_(
-          this.height_, this.container_.clientHeight,
-          this.width_ > this.container_.clientWidth);
-
-      if (this.container_.dir === 'rtl') {
-        // Right-to-left. If `maxX` > 0, clamp to [-maxX, 0]. Else set to 0.
-        x = Math.min(Math.max(-maxX, x), 0);
-      } else {
-        // Left-to-right. If `maxX` > 0, clamp to [0, maxX]. Else set to 0.
-        x = Math.max(0, Math.min(x, maxX));
-      }
-      // If `maxY` > 0, clamp to [0, maxY]. Else set to 0.
-      y = Math.max(0, Math.min(y, maxY));
-
-      // To match the DOM's scrollTo() behavior, update the scroll position
-      // immediately, but fire the scroll event later (when the remote side
-      // triggers `ackScrollToRemote()`).
-      this.scrollLeft_ = x;
-      this.scrollTop_ = y;
-
       ++this.unackedScrollsToRemote_;
       this.plugin_.postMessage({
         type: 'syncScrollToRemote',
@@ -2211,8 +2174,6 @@ class ScrollContent {
         y: this.scrollTop_,
         isSmooth: isSmooth,
       });
-    } else {
-      this.container_.scrollTo(x, y);
     }
   }
 

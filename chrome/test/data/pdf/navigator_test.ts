@@ -7,7 +7,7 @@ import {OpenPdfParamsParser, PdfNavigatorImpl, WindowOpenDisposition} from 'chro
 import {assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 
-import {getZoomableViewport, MockDocumentDimensions, MockElement, MockSizer, MockViewportChangedCallback} from './test_util.js';
+import {getZoomableViewport, MockDocumentDimensions, MockElement, MockViewportChangedCallback} from './test_util.js';
 
 // URL allowed local file access.
 const ALLOWED_URL: string = 'https://test-allowed-domain.com/document.pdf';
@@ -109,10 +109,9 @@ async function doNavigationUrlTest(
  */
 async function doNavigationUrlTests(
     originalUrl: string, url: string, expectedResultUrl: string|undefined) {
-  const mockWindow = new MockElement(100, 100, null);
-  const mockSizer = new MockSizer();
+  const mockWindow = new MockElement(100, 100);
   const mockViewportChangedCallback = new MockViewportChangedCallback();
-  const viewport = getZoomableViewport(mockWindow, mockSizer, 0, 1);
+  const viewport = getZoomableViewport(mockWindow, 0, 1);
   viewport.setViewportChangedCallback(mockViewportChangedCallback.callback);
 
   const getNamedDestinationCallback = function(_name: string) {
@@ -145,10 +144,9 @@ chrome.test.runTests([
    * opening a url in a new tab.
    */
   async function testNavigate() {
-    const mockWindow = new MockElement(100, 100, null);
-    const mockSizer = new MockSizer();
+    const mockWindow = new MockElement(100, 100);
     const mockCallback = new MockViewportChangedCallback();
-    const viewport = getZoomableViewport(mockWindow, mockSizer, 0, 1);
+    const viewport = getZoomableViewport(mockWindow, 0, 1);
     viewport.setViewportChangedCallback(mockCallback.callback);
 
     const getNamedDestinationCallback = function(destination: string) {

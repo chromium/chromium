@@ -29,7 +29,6 @@ export interface PdfViewerPrintElement {
   $: {
     content: HTMLElement,
     pageIndicator: ViewerPageIndicatorElement,
-    sizer: HTMLElement,
     zoomToolbar: ViewerZoomToolbarElement,
   };
 }
@@ -90,8 +89,7 @@ export class PdfViewerPrintElement extends PdfViewerBaseElement {
   }
 
   init(browserApi: BrowserApi) {
-    this.initInternal(
-        browserApi, document.documentElement, this.$.sizer, this.$.content);
+    this.initInternal(browserApi, document.documentElement, this.$.content);
 
     this.$.pageIndicator.setViewport(this.viewport);
     this.toolbarManager_ = new ToolbarManager(window, this.$.zoomToolbar);

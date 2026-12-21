@@ -147,12 +147,10 @@ export abstract class PdfViewerBaseElement extends HelpBubbleCrLitElementBase {
    * Initializes the PDF viewer.
    * @param browserApi The interface with the browser.
    * @param scroller The viewport's scroller element.
-   * @param sizer The viewport's sizer element.
    * @param content The viewport's content element.
    */
   protected initInternal(
-      browserApi: BrowserApi, scroller: HTMLElement, sizer: HTMLElement,
-      content: HTMLElement) {
+      browserApi: BrowserApi, scroller: HTMLElement, content: HTMLElement) {
     this.browserApi = browserApi;
     this.originalUrl = this.browserApi.getStreamInfo().originalUrl;
 
@@ -165,8 +163,8 @@ export abstract class PdfViewerBaseElement extends HelpBubbleCrLitElementBase {
         1.0;
 
     assert(!this.viewport_);
-    this.viewport_ = new Viewport(
-        scroller, sizer, content, getScrollbarWidth(), defaultZoom);
+    this.viewport_ =
+        new Viewport(scroller, content, getScrollbarWidth(), defaultZoom);
     this.viewport_.setViewportChangedCallback(() => this.viewportChanged_());
     this.viewport_.setBeforeZoomCallback(
         () => this.pluginController.beforeZoom());
@@ -233,7 +231,6 @@ export abstract class PdfViewerBaseElement extends HelpBubbleCrLitElementBase {
     if (progress === -1) {
       // Document load failed.
       this.showErrorDialog = true;
-      this.viewport_!.setContent(null);
       this.setLoadState(LoadState.FAILED);
       this.sendDocumentLoadedMessage();
     } else if (progress === 100) {

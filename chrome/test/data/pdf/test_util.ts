@@ -33,21 +33,12 @@ export class MockElement {
   dir: string = '';
   offsetWidth: number;
   offsetHeight: number;
-  sizer: MockSizer|null;
-  scrollLeft: number = 0;
-  scrollTop: number = 0;
   scrollCallback: (() => void)|null = null;
   resizeCallback: (() => void)|null = null;
 
-  constructor(width: number, height: number, sizer: MockSizer|null) {
+  constructor(width: number, height: number) {
     this.offsetWidth = width;
     this.offsetHeight = height;
-    this.sizer = sizer;
-
-    if (sizer) {
-      sizer.resizeCallbackImpl = () =>
-          this.scrollTo(this.scrollLeft, this.scrollTop);
-    }
   }
 
   get clientWidth(): number {
@@ -70,17 +61,6 @@ export class MockElement {
     this.resizeCallback!();
   }
 
-  scrollTo(x: number, y: number) {
-    if (this.sizer) {
-      x = Math.min(x, parseInt(this.sizer.style.width, 10) - this.offsetWidth);
-      y = Math.min(
-          y, parseInt(this.sizer.style.height, 10) - this.offsetHeight);
-    }
-    this.scrollLeft = Math.max(0, x);
-    this.scrollTop = Math.max(0, y);
-    this.scrollCallback!();
-  }
-
   dispatchEvent(event: Event): boolean {
     if (event.type === 'scroll') {
       if (this.scrollCallback) {
@@ -89,46 +69,6 @@ export class MockElement {
       window.dispatchEvent(new Event('scroll'));
     }
     return true;
-  }
-}
-
-export class MockSizer {
-  private width_: string = '0px';
-  private height_: string = '0px';
-
-  resizeCallbackImpl: (() => void)|null = null;
-  style: {
-    height: string,
-    width: string,
-    display?: string,
-  };
-
-  constructor() {
-    const sizer = this;
-
-    this.style = {
-      get height() {
-        return sizer.height_;
-      },
-
-      set height(height: string) {
-        sizer.height_ = height;
-        if (sizer.resizeCallbackImpl) {
-          sizer.resizeCallbackImpl();
-        }
-      },
-
-      get width() {
-        return sizer.width_;
-      },
-
-      set width(width: string) {
-        sizer.width_ = width;
-        if (sizer.resizeCallbackImpl) {
-          sizer.resizeCallbackImpl();
-        }
-      },
-    };
   }
 }
 
@@ -222,14 +162,15 @@ export class MockPdfPluginElement extends HTMLEmbedElement {
 
   postMessage(message: MockMessage, _transfer: Transferable[]) {
     chrome.test.assertTrue(!!message.type);
-    // <if expr="enable_pdf_ink2">
-    if (message.type === 'save' && this.replyToSave_) {
-      this.replyToSaveMessage_(message as unknown as SaveMessage);
-    } else if (message.type === 'syncScrollToRemote' && this.viewport) {
+    if (message.type === 'syncScrollToRemote' && this.viewport) {
       this.viewport.ackScrollToRemote({
         x: message['x'] as number,
         y: message['y'] as number,
       });
+    }
+    // <if expr="enable_pdf_ink2">
+    if (message.type === 'save' && this.replyToSave_) {
+      this.replyToSaveMessage_(message as unknown as SaveMessage);
     } else if (this.messageReplies_.has(message.type)) {
       const reply = this.messageReplies_.get(message.type);
       chrome.test.assertTrue(!!reply);
@@ -407,28 +348,42 @@ export function checkPdfTitleIsExpectedTitle(expectedTitle: string): boolean {
 }
 
 /**
- * Create a viewport with basic default zoom values.
- * @param sizer The element which represents the size of the document in the
- *     viewport.
+ * Create a viewport with basic default zoom values, but without a plugin.
  * @param scrollbarWidth The width of scrollbars on the page
  * @param defaultZoom The default zoom level.
  * @return The viewport object with zoom values set.
  */
-export function getZoomableViewport(
-    scrollParent: MockElement, sizer: MockSizer, scrollbarWidth: number,
+export function getZoomableViewportWithoutPlugin(
+    scrollParent: MockElement, scrollbarWidth: number,
     defaultZoom: number): Viewport {
   document.body.innerHTML = '';
   const dummyContent = document.createElement('div');
   document.body.appendChild(dummyContent);
 
   const viewport = new Viewport(
-      scrollParent as unknown as HTMLElement, sizer as unknown as HTMLElement,
-      dummyContent, scrollbarWidth, defaultZoom);
+      scrollParent as unknown as HTMLElement, dummyContent, scrollbarWidth,
+      defaultZoom);
   viewport.setZoomFactorRange([0.25, 0.4, 0.5, 1, 2]);
+  return viewport;
+}
 
-  const dummyPlugin = document.createElement('embed');
-  dummyPlugin.id = 'plugin';
-  viewport.setContent(dummyPlugin);
+/**
+ * Create a viewport with basic default zoom values, and with a mock plugin that
+ * immediately acknowledges all scrolls. Use `viewport.syncScrollFromRemote()`
+ * to simulate scrolling by the user.
+ * @param scrollbarWidth The width of scrollbars on the page
+ * @param defaultZoom The default zoom level.
+ * @return The viewport object with zoom values set.
+ */
+export function getZoomableViewport(
+    scrollParent: MockElement, scrollbarWidth: number,
+    defaultZoom: number): Viewport {
+  const viewport = getZoomableViewportWithoutPlugin(
+      scrollParent, scrollbarWidth, defaultZoom);
+  const mockPlugin = createMockPdfPluginForTest();
+  mockPlugin.id = 'plugin';
+  mockPlugin.viewport = viewport;
+  viewport.setRemoteContent(mockPlugin);
   return viewport;
 }
 
@@ -599,25 +554,17 @@ export function setupTestMockPluginForInk(): MockPdfPluginElement {
 
 // Sets up zoomable viewport and a dummy plugin for Ink. This combines the
 // functionality of getZoomableViewport() and setupTestMockPluginForInk(), which
-// are mutually exclusive since they both attempt to call setContent() on the
-// viewport. Returns a reference to the new viewport and mock plugin.
+// are mutually exclusive since they both attempt to call setRemoteContent() on
+// the viewport. Returns a reference to the new viewport and mock plugin.
 export function setUpInkTestContext(scrollbarWidth: number = 5): {
   viewport: Viewport,
   mockPlugin: MockPdfPluginElement,
   mockWindow: MockElement,
 } {
-  // Clear the DOM and create dummy content.
-  document.body.innerHTML = '';
-  const dummyContent = document.createElement('div');
-  document.body.appendChild(dummyContent);
-
-  // Create the viewport.
-  const mockWindow = new MockElement(500, 500, null);
-  const mockSizer = new MockSizer();
-  const viewport = new Viewport(
-      mockWindow as unknown as HTMLElement, mockSizer as unknown as HTMLElement,
-      dummyContent, scrollbarWidth, /*defaultZoom=*/ 1);
-  viewport.setZoomFactorRange([0.25, 0.4, 0.5, 1, 2]);
+  // Create the viewport. This also clears the DOM and creates dummy content.
+  const mockWindow = new MockElement(500, 500);
+  const viewport = getZoomableViewportWithoutPlugin(
+      mockWindow, scrollbarWidth, /*defaultZoom=*/ 1);
   const documentDimensions = new MockDocumentDimensions(0, 0);
   documentDimensions.addPage(400, 500);
   viewport.setDocumentDimensions(documentDimensions);
@@ -637,7 +584,8 @@ export function setUpInkTestContext(scrollbarWidth: number = 5): {
     annotations: [],
   });
 
-  // Initialize controller. This also calls setContent() on the viewport.
+  // Initialize controller. This also calls setRemoteContent() on the
+  // viewport.
   const controller = PluginController.getInstance();
   controller.init(mockPlugin, viewport, () => false);
 

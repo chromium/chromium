@@ -114,12 +114,6 @@ viewer-toolbar {
   z-index: initial;
 }
 
-#sizer {
-  top: 0;
-  width: 100%;
-  z-index: initial;
-}
-
 /* #main and #scroller are intentionally different elements so that a
  * ResizeObserver can be used on #main without triggering
  * "ResizeObserver loop limit exceeded".
