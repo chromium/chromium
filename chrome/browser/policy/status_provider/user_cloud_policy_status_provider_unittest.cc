@@ -8,6 +8,7 @@
 #include <string>
 #include <utility>
 
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/task/sequenced_task_runner.h"
 #include "build/build_config.h"
@@ -24,6 +25,7 @@
 #include "components/policy/proto/device_management_backend.pb.h"
 #include "components/policy/resources/webui/mojom/policy.mojom.h"
 #include "content/public/test/browser_task_environment.h"
+#include "extensions/buildflags/buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -119,5 +121,46 @@ TEST_F(UserCloudPolicyStatusProviderTest,
   EXPECT_FALSE(status->username.has_value());
   EXPECT_EQ(status->policy_description_key, "statusUser");
 }
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+TEST_F(UserCloudPolicyStatusProviderTest,
+       GetStatusMojoKeepsUserStatusWithExtensionInstallPolicies) {
+  auto store = std::make_unique<MockCloudPolicyStore>(
+      dm_protocol::GetChromeUserPolicyType());
+  auto* store_ptr = store.get();
+  MockCloudPolicyManager policy_manager(
+      std::move(store),
+      std::make_unique<MockCloudPolicyStore>(
+          dm_protocol::kChromeExtensionInstallUserCloudPolicyType),
+      task_environment_.GetMainThreadTaskRunner());
+  auto client = std::make_unique<MockCloudPolicyClient>();
+  client->SetDMToken("dm_token");
+  policy_manager.core()->Connect(std::move(client));
+
+  auto extension_install_client = std::make_unique<MockCloudPolicyClient>();
+  extension_install_client->AddPolicyTypeToFetch(
+      dm_protocol::kChromeExtensionInstallUserCloudPolicyType,
+      /*settings_entity_id=*/std::string());
+  policy_manager.InitExtensionInstallPolicies(
+      /*pref_service=*/nullptr, std::move(extension_install_client),
+      base::NullCallback());
+  UserCloudPolicyStatusProvider provider(&policy_manager, profile_);
+
+  auto policy_data = std::make_unique<enterprise_management::PolicyData>();
+  policy_data->set_state(enterprise_management::PolicyData::ACTIVE);
+  policy_data->set_username("user@example.com");
+  policy_data->set_device_id("client_id");
+  policy_data->set_gaia_id("gaia_id");
+  store_ptr->set_policy_data_for_testing(std::move(policy_data));
+
+  auto status = provider.GetStatusMojo();
+  EXPECT_FALSE(status->status.empty());
+  EXPECT_EQ(status->client_id, "client_id");
+  EXPECT_EQ(status->username, "user@example.com");
+  EXPECT_EQ(status->gaia_id, "gaia_id");
+  EXPECT_EQ(status->domain, "example.com");
+  EXPECT_FALSE(status->extension_install_status.empty());
+}
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 }  // namespace policy

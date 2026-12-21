@@ -202,7 +202,6 @@ void PolicyStatusProvider::PopulateStatusFromCore(
       GetTimeSinceLastActionString(last_fetch_attempted_time));
 
   if (is_extension_install_policy) {
-    status = policy::mojom::Status::New();
     status->extension_install_error = !no_error;
     status->extension_install_status = std::move(status_str);
     status->extension_install_time_since_last_refresh =
