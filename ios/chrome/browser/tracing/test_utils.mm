@@ -12,7 +12,6 @@
 #import "base/task/thread_pool/thread_pool_instance.h"
 #import "base/threading/thread.h"
 #import "base/tracing/perfetto_platform.h"
-#import "services/tracing/public/cpp/perfetto/custom_event_recorder.h"
 #import "services/tracing/public/cpp/perfetto/track_name_recorder.h"
 #import "services/tracing/public/cpp/startup_tracing_controller.h"
 #import "third_party/perfetto/include/perfetto/tracing/tracing.h"
@@ -100,5 +99,4 @@ IOSTracingControllerForTesting::~IOSTracingControllerForTesting() {
     base::ThreadPoolInstance::Get()->FlushForTesting();  // IN-TEST
   }
   perfetto::Tracing::ResetForTesting();  // IN-TEST
-  tracing::CustomEventRecorder::GetInstance()->DetachFromSequence();
 }

@@ -14,7 +14,6 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/trace_event/trace_event_impl.h"
 #include "base/tracing/perfetto_platform.h"
-#include "services/tracing/public/cpp/perfetto/custom_event_recorder.h"
 #include "services/tracing/public/cpp/perfetto/perfetto_traced_process.h"
 #include "services/tracing/public/cpp/perfetto/perfetto_tracing_backend.h"
 #include "services/tracing/public/cpp/perfetto/track_name_recorder.h"
@@ -315,7 +314,6 @@ TracedProcessForTesting::TracedProcessForTesting(
   base::trace_event::SetPerfettoInitializedForTesting();
 
   SetupClientLibrary(/*enable_consumer=*/true, ShouldSetupSystemTracing());
-  CustomEventRecorder::GetInstance()->DetachFromSequence();
 
   TrackNameRecorder::GetInstance()->StartRecording();
 }
@@ -323,7 +321,6 @@ TracedProcessForTesting::TracedProcessForTesting(
 TracedProcessForTesting::~TracedProcessForTesting() {
   base::RunLoop().RunUntilIdle();
   TrackNameRecorder::GetInstance()->StopRecording();
-  CustomEventRecorder::GetInstance()->DetachFromSequence();
   base::WaitableEvent on_reset_done;
   auto reset_task = base::BindOnce(
       [](decltype(tracing_backend_) backend,

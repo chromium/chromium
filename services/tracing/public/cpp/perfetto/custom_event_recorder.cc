@@ -12,7 +12,6 @@
 #include "base/no_destructor.h"
 #include "base/pickle.h"
 #include "base/process/current_process.h"
-#include "base/sequence_checker.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_config.h"
 #include "base/trace_event/typed_macros.h"
@@ -36,7 +35,6 @@ namespace pbzero_enums = perfetto::protos::chrome_enums::pbzero;
 namespace tracing {
 
 CustomEventRecorder::CustomEventRecorder() {
-  DETACH_FROM_SEQUENCE(perfetto_sequence_checker_);
   base::TrackEvent::AddSessionObserver(this);
 }
 
@@ -77,17 +75,12 @@ void CustomEventRecorder::EmitRecurringUpdates() {
 }
 
 void CustomEventRecorder::OnStart(const perfetto::DataSourceBase::StartArgs&) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(perfetto_sequence_checker_);
   EmitRecurringUpdates();
 }
 
 void CustomEventRecorder::WillClearIncrementalState(
     const perfetto::DataSourceBase::ClearIncrementalStateArgs&) {
   EmitRecurringUpdates();
-}
-
-void CustomEventRecorder::DetachFromSequence() {
-  DETACH_FROM_SEQUENCE(perfetto_sequence_checker_);
 }
 
 }  // namespace tracing

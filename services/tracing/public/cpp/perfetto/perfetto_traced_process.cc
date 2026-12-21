@@ -20,7 +20,6 @@
 #include "base/tracing/perfetto_task_runner.h"
 #include "build/build_config.h"
 #include "services/tracing/public/cpp/perfetto/common_data_sources.h"
-#include "services/tracing/public/cpp/perfetto/custom_event_recorder.h"
 #include "services/tracing/public/cpp/perfetto/perfetto_tracing_backend.h"
 #include "services/tracing/public/cpp/trace_startup.h"
 #include "services/tracing/public/cpp/trace_startup_config.h"
@@ -168,7 +167,6 @@ void PerfettoTracedProcess::RestartThreadInSandbox() {
   base::tracing::PerfettoPlatform::Get().ResetTaskRunner(
       trace_process_thread_->task_runner());
   tracing_backend_->DetachFromMuxerSequence();
-  CustomEventRecorder::GetInstance()->DetachFromSequence();
   will_trace_thread_restart_ = false;
 #if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_ANDROID)
   if (system_tracing_producer_socket_cb_) {

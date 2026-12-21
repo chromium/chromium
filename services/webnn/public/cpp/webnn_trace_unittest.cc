@@ -20,8 +20,6 @@
 #include "base/trace_event/trace_buffer.h"
 #include "base/trace_event/trace_event.h"
 #include "base/trace_event/trace_log.h"
-#include "build/build_config.h"
-#include "build/buildflag.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
@@ -103,13 +101,7 @@ class ScopedTraceTest : public testing::Test {
   scoped_refptr<base::TestMockTimeTaskRunner> test_task_runner_;
 };
 
-// TODO(crbug.com/598114957): Re-enable once flakiness is resolved.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_SingleScopeWithoutStep DISABLED_SingleScopeWithoutStep
-#else
-#define MAYBE_SingleScopeWithoutStep SingleScopeWithoutStep
-#endif
-TEST_F(ScopedTraceTest, MAYBE_SingleScopeWithoutStep) {
+TEST_F(ScopedTraceTest, SingleScopeWithoutStep) {
   {
     // Check the behavior without move. Both begin/end event should be seen.
     StartTracing("webnn");
@@ -210,13 +202,7 @@ TEST_F(ScopedTraceTest, MultipleAddSteps) {
 }
 
 // Nesting top-level traces should have pairing begin/end.
-// TODO(crbug.com/598114957): Re-enable once flakiness is resolved.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_MultipleNestedTraces DISABLED_MultipleNestedTraces
-#else
-#define MAYBE_MultipleNestedTraces MultipleNestedTraces
-#endif
-TEST_F(ScopedTraceTest, MAYBE_MultipleNestedTraces) {
+TEST_F(ScopedTraceTest, MultipleNestedTraces) {
   StartTracing("webnn");
   {
     ScopedTrace scoped_trace1("Method1");
@@ -235,13 +221,7 @@ TEST_F(ScopedTraceTest, MAYBE_MultipleNestedTraces) {
 }
 
 // Trace handle should be passed correct across function boundaries.
-// TODO(crbug.com/598114957): Re-enable once flakiness is resolved.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_PassScopedTraceToFunc DISABLED_PassScopedTraceToFunc
-#else
-#define MAYBE_PassScopedTraceToFunc PassScopedTraceToFunc
-#endif
-TEST_F(ScopedTraceTest, MAYBE_PassScopedTraceToFunc) {
+TEST_F(ScopedTraceTest, PassScopedTraceToFunc) {
   {
     // Pass to another function that does not add extra step.
     StartTracing("webnn");

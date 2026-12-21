@@ -7,7 +7,6 @@
 
 #include "base/component_export.h"
 #include "base/functional/callback.h"
-#include "base/sequence_checker.h"
 #include "base/trace_event/trace_config.h"
 #include "base/trace_event/typed_macros.h"
 #include "third_party/perfetto/include/perfetto/tracing/internal/track_event_internal.h"
@@ -42,17 +41,11 @@ class COMPONENT_EXPORT(TRACING_CPP) CustomEventRecorder
     active_processes_callback_ = callback;
   }
 
-  // Thread can restart in Linux and ChromeOS when entering sandbox, so rebind
-  // sequence checker.
-  void DetachFromSequence();
-
  private:
   friend class base::NoDestructor<CustomEventRecorder>;
 
   CustomEventRecorder();
   ~CustomEventRecorder() override;
-
-  SEQUENCE_CHECKER(perfetto_sequence_checker_);
 
   ActiveProcessesCallback active_processes_callback_;
 };
