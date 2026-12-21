@@ -99,8 +99,7 @@ TEST_F(RemoteActorConfigTest, FinchOverrides) {
           R"("task_namespace_id":35})"}}},
        {features::kRemoteActorCredentialSharingSearch,
         {{"search_config_json",
-          R"({"allowed_hosts":["https://www.google.com"],)"
-          R"("actor_name":"AI Mode",)"
+          R"({"actor_name":"AI Mode",)"
           R"("learn_more_url":"https://support.google.com/websearch/custom",)"
           R"("icon_url":"https://www.gstatic.com/search_custom.png",)"
           R"("oauth_client_id":")"
@@ -122,7 +121,7 @@ TEST_F(RemoteActorConfigTest, FinchOverrides) {
 
   std::optional<RemoteActorConfig> search_config =
       GetRemoteActorConfigForOrigin(
-          url::Origin::Create(GURL("https://www.google.com")));
+          url::Origin::Create(GURL("https://search.google.com")));
   ASSERT_TRUE(search_config.has_value());
   EXPECT_EQ(search_config->actor_type, RemoteActorType::kSearch);
   EXPECT_EQ(search_config->display_name, u"AI Mode");

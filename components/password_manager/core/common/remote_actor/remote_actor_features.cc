@@ -76,10 +76,7 @@ BASE_FEATURE(kRemoteActorManualAuthenticationRequireUserActivation,
 #endif  // !BUILDFLAG(IS_IOS)
 
 // Optional JSON dictionary overriding Gemini (`RemoteActorType::kGemini`)
-// configuration and origin allowlists. Supported keys:
-// - "allowed_hosts": JSON array of additional HTTPS origin or host strings
-//   mapped to Gemini (additive to compiled-in default origins, taking
-//   precedence if a default origin is remapped)
+// configuration. Supported keys:
 // - "actor_name": UTF-8 display name shown as-is in the credential selection
 //   dialog (will not be translated)
 // - "learn_more_url": HTTPS URL opened from the dialog's learn-more link
@@ -93,8 +90,7 @@ BASE_FEATURE_PARAM(std::string,
                    "");
 
 // Optional JSON dictionary overriding Search Agent (`RemoteActorType::kSearch`)
-// configuration and origin allowlists. Supports the same keys as
-// `kRemoteActorGeminiConfigJson`.
+// configuration. Supports the same keys as `kRemoteActorGeminiConfigJson`.
 BASE_FEATURE_PARAM(std::string,
                    kRemoteActorSearchConfigJson,
                    &kRemoteActorCredentialSharingSearch,

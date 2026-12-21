@@ -20,8 +20,8 @@ namespace password_manager {
 // Per-actor branding and permission parameters resolved for a remote actor.
 //
 // How selection works:
-// 1. The calling origin is matched to a `RemoteActorType` via Finch
-//    `allowed_hosts` (if provided) or compiled-in domain defaults.
+// 1. The calling origin is matched to a `RemoteActorType` via the compiled-in
+//    origin allowlist.
 // 2. Per-actor fields use Finch `gemini_config_json` or `search_config_json`
 //    overrides when present and valid (non-empty strings, HTTPS URLs, positive
 //    `task_namespace_id`), falling back to compiled-in defaults (GRD display

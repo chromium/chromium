@@ -53,23 +53,18 @@ TEST_F(RemoteActorCredentialSharingPolicyTest,
 TEST_F(RemoteActorCredentialSharingPolicyTest,
        GeminiOnlyDisablesSearchOrigins) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeaturesAndParameters(
-      {{features::kRemoteActorCredentialSharing,
-        {{"gemini_config_json", R"({
-            "allowed_hosts": ["https://gemini-canary.corp.google.com"]
-          })"}}}},
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{features::kRemoteActorCredentialSharing},
       /*disabled_features=*/{features::kRemoteActorCredentialSharingSearch});
   EXPECT_TRUE(features::RemoteActorCredentialSharingEnabled());
   EXPECT_TRUE(features::RemoteActorCredentialSharingGeminiEnabled());
   EXPECT_FALSE(features::RemoteActorCredentialSharingSearchEnabled());
 
-  for (const char* url : {"https://gemini.google.com",
-                          "https://gemini-canary.corp.google.com"}) {
-    const url::Origin origin = url::Origin::Create(GURL(url));
-    SCOPED_TRACE(origin);
-    EXPECT_EQ(GetRemoteActorTypeForOrigin(origin), RemoteActorType::kGemini);
-    EXPECT_TRUE(IsRemoteActorCredentialSharingAllowedForOrigin(origin));
-  }
+  const url::Origin gemini_origin =
+      url::Origin::Create(GURL("https://gemini.google.com"));
+  EXPECT_EQ(GetRemoteActorTypeForOrigin(gemini_origin),
+            RemoteActorType::kGemini);
+  EXPECT_TRUE(IsRemoteActorCredentialSharingAllowedForOrigin(gemini_origin));
 
   for (const char* url :
        {"https://search.google.com", "https://www.google.com"}) {
@@ -83,37 +78,32 @@ TEST_F(RemoteActorCredentialSharingPolicyTest,
 TEST_F(RemoteActorCredentialSharingPolicyTest,
        SearchOnlyDisablesGeminiOrigins) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeaturesAndParameters(
-      {{features::kRemoteActorCredentialSharingSearch,
-        {{"search_config_json", R"({
-            "allowed_hosts": ["https://www.google.com"]
-          })"}}}},
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{features::kRemoteActorCredentialSharingSearch},
       /*disabled_features=*/{features::kRemoteActorCredentialSharing});
   EXPECT_TRUE(features::RemoteActorCredentialSharingEnabled());
   EXPECT_FALSE(features::RemoteActorCredentialSharingGeminiEnabled());
   EXPECT_TRUE(features::RemoteActorCredentialSharingSearchEnabled());
 
-  for (const char* url : {"https://gemini.google.com",
-                          "https://gemini-canary.corp.google.com"}) {
+  for (const char* url :
+       {"https://gemini.google.com", "https://www.google.com"}) {
     const url::Origin origin = url::Origin::Create(GURL(url));
     SCOPED_TRACE(origin);
     EXPECT_EQ(GetRemoteActorTypeForOrigin(origin), std::nullopt);
     EXPECT_FALSE(IsRemoteActorCredentialSharingAllowedForOrigin(origin));
   }
 
-  for (const char* url :
-       {"https://search.google.com", "https://www.google.com"}) {
-    const url::Origin origin = url::Origin::Create(GURL(url));
-    SCOPED_TRACE(origin);
-    EXPECT_EQ(GetRemoteActorTypeForOrigin(origin), RemoteActorType::kSearch);
-    EXPECT_TRUE(IsRemoteActorCredentialSharingAllowedForOrigin(origin));
-  }
+  const url::Origin search_origin =
+      url::Origin::Create(GURL("https://search.google.com"));
+  EXPECT_EQ(GetRemoteActorTypeForOrigin(search_origin),
+            RemoteActorType::kSearch);
+  EXPECT_TRUE(IsRemoteActorCredentialSharingAllowedForOrigin(search_origin));
 }
 
 TEST_F(RemoteActorCredentialSharingPolicyTest,
        DefaultOriginsAndRejectsUnlistedOrNonHttps) {
-  EXPECT_EQ(GetRemoteActorConfigJson(RemoteActorType::kGemini), "");
-  EXPECT_EQ(GetRemoteActorConfigJson(RemoteActorType::kSearch), "");
+  EXPECT_EQ(features::kRemoteActorGeminiConfigJson.Get(), "");
+  EXPECT_EQ(features::kRemoteActorSearchConfigJson.Get(), "");
 
   for (const char* url : {
            "https://gemini.google.com",
@@ -151,135 +141,38 @@ TEST_F(RemoteActorCredentialSharingPolicyTest,
   }
 }
 
-TEST_F(RemoteActorCredentialSharingPolicyTest, AdditionalAllowedHostsViaFinch) {
+TEST_F(RemoteActorCredentialSharingPolicyTest,
+       IgnoresFinchAllowedHostsOverrides) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeaturesAndParameters(
       {{features::kRemoteActorCredentialSharing,
-        {{"gemini_config_json", R"({
-            "allowed_hosts": [
-              "gemini-canary.corp.google.com",
-              "https://gemini-dev.corp.google.com"
-            ]
-          })"}}},
+        {{"gemini_config_json",
+          R"({"allowed_hosts": ["https://gemini-canary.corp.google.com"]})"}}},
        {features::kRemoteActorCredentialSharingSearch,
-        {{"search_config_json", R"({
-            "allowed_hosts": [
-              "www.google.com",
-              "/example.com",
-              "\\example.com",
-              "https:///example.com",
-              "https://path.example.com/signin",
-              "https://query.example.com?q=1",
-              "https://frag.example.com#section",
-              "https://user:pass@auth.example.com",
-              "http://insecure.example.com",
-              "",
-              "   ",
-              123,
-              "  https://search-autopush.corp.google.com  "
-            ]
-          })"}}}},
+        {{"search_config_json",
+          R"({"allowed_hosts": ["https://www.google.com", "https://gemini.google.com"]})"}}}},
       {});
 
-  // Compiled-in defaults remain active alongside Finch `allowed_hosts`.
+  EXPECT_EQ(features::kRemoteActorGeminiConfigJson.Get(),
+            R"({"allowed_hosts": ["https://gemini-canary.corp.google.com"]})");
+  EXPECT_EQ(
+      features::kRemoteActorSearchConfigJson.Get(),
+      R"({"allowed_hosts": ["https://www.google.com", "https://gemini.google.com"]})");
+
+  // Hardcoded defaults remain mapped to their compiled-in actor types and
+  // cannot be augmented or remapped via Finch `allowed_hosts`.
   EXPECT_EQ(GetRemoteActorTypeForOrigin(
                 url::Origin::Create(GURL("https://gemini.google.com"))),
             RemoteActorType::kGemini);
   EXPECT_EQ(GetRemoteActorTypeForOrigin(
                 url::Origin::Create(GURL("https://search.google.com"))),
             RemoteActorType::kSearch);
-
   EXPECT_EQ(GetRemoteActorTypeForOrigin(url::Origin::Create(
                 GURL("https://gemini-canary.corp.google.com"))),
-            RemoteActorType::kGemini);
-  EXPECT_EQ(GetRemoteActorTypeForOrigin(url::Origin::Create(
-                GURL("https://gemini-dev.corp.google.com"))),
-            RemoteActorType::kGemini);
+            std::nullopt);
   EXPECT_EQ(GetRemoteActorTypeForOrigin(
                 url::Origin::Create(GURL("https://www.google.com"))),
-            RemoteActorType::kSearch);
-  EXPECT_EQ(GetRemoteActorTypeForOrigin(url::Origin::Create(
-                GURL("https://search-autopush.corp.google.com"))),
-            RemoteActorType::kSearch);
-
-  for (const char* rejected_url : {
-           "https://gemini-canary.corp.google.com:8443",
-           "https://example.com",
-           "https://path.example.com",
-           "https://query.example.com",
-           "https://frag.example.com",
-           "https://auth.example.com",
-           "https://insecure.example.com",
-       }) {
-    const url::Origin origin = url::Origin::Create(GURL(rejected_url));
-    SCOPED_TRACE(origin);
-    EXPECT_EQ(GetRemoteActorTypeForOrigin(origin), std::nullopt);
-  }
-}
-
-TEST_F(RemoteActorCredentialSharingPolicyTest,
-       OriginPrecedenceFinchOverDefaults) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeaturesAndParameters(
-      {{features::kRemoteActorCredentialSharing,
-        {{"gemini_config_json", R"({
-            "allowed_hosts": [
-              "https://shared.example.com"
-            ]
-          })"}}},
-       {features::kRemoteActorCredentialSharingSearch,
-        {{"search_config_json", R"({
-            "allowed_hosts": [
-              "https://gemini.google.com",
-              "https://shared.example.com"
-            ]
-          })"}}}},
-      {});
-
-  // `search_config_json` takes precedence over compiled-in defaults.
-  EXPECT_EQ(GetRemoteActorTypeForOrigin(
-                url::Origin::Create(GURL("https://gemini.google.com"))),
-            RemoteActorType::kSearch);
-  // Duplicate origin across actors in config JSON resolves in
-  // `kAllRemoteActorTypes` order (`kGemini` before `kSearch`).
-  EXPECT_EQ(GetRemoteActorTypeForOrigin(
-                url::Origin::Create(GURL("https://shared.example.com"))),
-            RemoteActorType::kGemini);
-}
-
-TEST_F(RemoteActorCredentialSharingPolicyTest,
-       InvalidFinchAllowedHostsFallBackToDefaults) {
-  const url::Origin example_origin =
-      url::Origin::Create(GURL("https://example.com"));
-
-  for (const char* invalid_json : {
-           "",
-           "{not valid json",
-           "[]",
-           R"({"allowed_hosts": "https://example.com"})",
-           R"({"allowed_hosts": [123]})",
-       }) {
-    SCOPED_TRACE(invalid_json);
-    {
-      base::test::ScopedFeatureList valid_feature_list;
-      valid_feature_list.InitAndEnableFeatureWithParameters(
-          features::kRemoteActorCredentialSharing,
-          {{"gemini_config_json",
-            R"({"allowed_hosts": ["https://example.com"]})"}});
-      EXPECT_EQ(GetRemoteActorTypeForOrigin(example_origin),
-                RemoteActorType::kGemini);
-    }
-
-    base::test::ScopedFeatureList feature_list;
-    feature_list.InitAndEnableFeatureWithParameters(
-        features::kRemoteActorCredentialSharing,
-        {{"gemini_config_json", invalid_json}});
-
-    EXPECT_EQ(GetRemoteActorTypeForOrigin(
-                  url::Origin::Create(GURL("https://gemini.google.com"))),
-              RemoteActorType::kGemini);
-    EXPECT_EQ(GetRemoteActorTypeForOrigin(example_origin), std::nullopt);
-  }
+            std::nullopt);
 }
 
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)

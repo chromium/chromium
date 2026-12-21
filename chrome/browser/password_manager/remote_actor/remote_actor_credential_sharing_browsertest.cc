@@ -3,11 +3,11 @@
 // found in the LICENSE file.
 
 #include <memory>
-#include <string>
-#include <vector>
+#include <optional>
+#include <string_view>
 
-#include "base/check.h"
 #include "base/command_line.h"
+#include "base/functional/bind.h"
 #include "base/strings/strcat.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -29,20 +29,38 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/no_renderer_crashes_assertion.h"
+#include "content/public/test/url_loader_interceptor.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
-#include "net/dns/mock_host_resolver.h"
-#include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "url/gurl.h"
+#include "url/url_constants.h"
 
 namespace {
 
 constexpr char kAllowedHost[] = "gemini.google.com";
 constexpr char kSearchAllowedHost[] = "search.google.com";
 constexpr char kDisallowedHost[] = "google.com";
+constexpr char kCrossSiteHost[] = "example.com";
+
+bool HandleTestRequest(content::URLLoaderInterceptor::RequestParams* params) {
+  const GURL& url = params->url_request.url;
+  if (!url.SchemeIs(url::kHttpsScheme)) {
+    return false;
+  }
+  const std::string_view host = url.host();
+  if (host != kAllowedHost && host != kSearchAllowedHost &&
+      host != kDisallowedHost && host != kCrossSiteHost) {
+    return false;
+  }
+  content::URLLoaderInterceptor::WriteResponse(
+      "HTTP/1.1 200 OK\nContent-Type: text/html\n\n",
+      "<!doctype html><html><body></body></html>", params->client.get(),
+      /*ssl_info=*/std::nullopt, url);
+  return true;
+}
 
 }  // namespace
 
@@ -53,61 +71,22 @@ class RemoteActorCredentialSharingBrowserTest : public InProcessBrowserTest {
       bool enable_search_feature = false,
       bool require_user_activation = true,
       bool enable_already_consented = true) {
-    CHECK(ssl_server_.InitializeAndListen());
-    std::vector<base::test::FeatureRefAndParams> enabled_features;
-    std::vector<base::test::FeatureRef> disabled_features;
-    if (enable_gemini_feature) {
-      enabled_features.emplace_back(
-          password_manager::features::kRemoteActorCredentialSharing,
-          base::FieldTrialParams{
-              {"gemini_config_json",
-               base::StrCat({"{\"allowed_hosts\":[\"",
-                             ssl_server_.GetOrigin(kAllowedHost).Serialize(),
-                             "\"]}"})}});
-    } else {
-      disabled_features.emplace_back(
-          password_manager::features::kRemoteActorCredentialSharing);
-    }
-    if (enable_search_feature) {
-      enabled_features.emplace_back(
-          password_manager::features::kRemoteActorCredentialSharingSearch,
-          base::FieldTrialParams{
-              {"search_config_json",
-               base::StrCat(
-                   {"{\"allowed_hosts\":[\"",
-                    ssl_server_.GetOrigin(kSearchAllowedHost).Serialize(),
-                    "\"]}"})}});
-    } else {
-      disabled_features.emplace_back(
-          password_manager::features::kRemoteActorCredentialSharingSearch);
-    }
-    if (require_user_activation) {
-      enabled_features.emplace_back(
-          password_manager::features::
-              kRemoteActorCredentialSharingRequireUserActivation,
-          base::FieldTrialParams{});
-    } else {
-      disabled_features.emplace_back(
-          password_manager::features::
-              kRemoteActorCredentialSharingRequireUserActivation);
-    }
-    if (enable_already_consented) {
-      enabled_features.emplace_back(
-          password_manager::features::
-              kRemoteActorCredentialSharingAlreadyConsented,
-          base::FieldTrialParams{});
-    } else {
-      disabled_features.emplace_back(
-          password_manager::features::
-              kRemoteActorCredentialSharingAlreadyConsented);
-    }
-    scoped_feature_list_.InitWithFeaturesAndParameters(enabled_features,
-                                                       disabled_features);
+    scoped_feature_list_.InitWithFeatureStates({
+        {password_manager::features::kRemoteActorCredentialSharing,
+         enable_gemini_feature},
+        {password_manager::features::kRemoteActorCredentialSharingSearch,
+         enable_search_feature},
+        {password_manager::features::
+             kRemoteActorCredentialSharingRequireUserActivation,
+         require_user_activation},
+        {password_manager::features::
+             kRemoteActorCredentialSharingAlreadyConsented,
+         enable_already_consented},
+    });
   }
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
     InProcessBrowserTest::SetUpCommandLine(command_line);
-    command_line->AppendSwitch("ignore-certificate-errors");
     // Force strict site isolation for all sites in the test to ensure
     // IsLockedToSite() passes.
     command_line->AppendSwitch(switches::kSitePerProcess);
@@ -126,15 +105,14 @@ class RemoteActorCredentialSharingBrowserTest : public InProcessBrowserTest {
         std::make_unique<policy::ScopedManagementServiceOverrideForTesting>(
             policy::ManagementServiceFactory::GetForProfile(GetProfile()),
             policy::EnterpriseManagementAuthority::NONE);
-    host_resolver()->AddRule("*", "127.0.0.1");
-
-    // Start HTTPS server because remote actor credential sharing API requires a
-    // secure context
-    ssl_server_.AddDefaultHandlers(GetChromeTestDataDir());
-    ssl_server_.StartAcceptingConnections();
+    // Serve HTTPS origins on default port 443 so tests exercise the compiled-in
+    // remote actor origin allowlist directly.
+    url_loader_interceptor_ = std::make_unique<content::URLLoaderInterceptor>(
+        base::BindRepeating(&HandleTestRequest));
   }
 
   void TearDownOnMainThread() override {
+    url_loader_interceptor_.reset();
     profile_management_override_.reset();
     platform_management_override_.reset();
     InProcessBrowserTest::TearDownOnMainThread();
@@ -145,8 +123,8 @@ class RemoteActorCredentialSharingBrowserTest : public InProcessBrowserTest {
     return browser()->tab_strip_model()->GetActiveWebContents();
   }
 
-  GURL GetURLForHost(const std::string& host, const std::string& path) {
-    return ssl_server_.GetURL(host, path);
+  GURL GetURLForHost(std::string_view host, std::string_view path) {
+    return GURL(base::StrCat({"https://", host, path}));
   }
 
  private:
@@ -156,7 +134,7 @@ class RemoteActorCredentialSharingBrowserTest : public InProcessBrowserTest {
       platform_management_override_;
   std::unique_ptr<policy::ScopedManagementServiceOverrideForTesting>
       profile_management_override_;
-  net::EmbeddedTestServer ssl_server_{net::EmbeddedTestServer::TYPE_HTTPS};
+  std::unique_ptr<content::URLLoaderInterceptor> url_loader_interceptor_;
 };
 
 // 1. Verify JS API Injection (only exposed on allowed origin)
@@ -271,7 +249,7 @@ IN_PROC_BROWSER_TEST_F(RemoteActorCredentialSharingBrowserTest,
   // Open a popup from a cross-site opener (`example.com`). The popup activation
   // fallback must not apply across sites.
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GetURLForHost("example.com", "/title1.html")));
+      browser(), GetURLForHost(kCrossSiteHost, "/title1.html")));
   const GURL popup_url = GetURLForHost(kAllowedHost, "/title2.html");
   content::WebContentsAddedObserver popup_observer;
   ASSERT_TRUE(content::ExecJs(

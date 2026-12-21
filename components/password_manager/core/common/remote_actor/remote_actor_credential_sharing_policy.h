@@ -8,7 +8,6 @@
 #include <array>
 #include <cstddef>
 #include <optional>
-#include <string>
 #include <string_view>
 
 #include "url/origin.h"
@@ -17,11 +16,8 @@ namespace password_manager {
 
 // Identifies the remote actor requesting credential sharing.
 //
-// In standard production use (when no Finch overrides are set), the actor type
-// is determined by matching the caller's HTTPS origin against the built-in
-// allowlist for each actor. When Finch per-actor `"allowed_hosts"` lists in
-// `gemini_config_json` or `search_config_json` are provided, those overrides
-// take precedence over (and augment or remap) the compiled-in default origins.
+// The actor type is determined by matching the caller's HTTPS origin against
+// the compiled-in allowlist for each actor.
 enum class RemoteActorType {
   kGemini,
   kSearch,
@@ -32,10 +28,6 @@ inline constexpr auto kAllRemoteActorTypes = std::to_array<RemoteActorType>({
     RemoteActorType::kGemini,
     RemoteActorType::kSearch,
 });
-
-// Returns the raw Finch JSON configuration string (`gemini_config_json` or
-// `search_config_json`) for `actor_type`.
-std::string GetRemoteActorConfigJson(RemoteActorType actor_type);
 
 // Returns the `RemoteActorType` mapped to `origin`, or `std::nullopt` if
 // remote actor credential sharing is disabled or `origin` is not allowlisted
