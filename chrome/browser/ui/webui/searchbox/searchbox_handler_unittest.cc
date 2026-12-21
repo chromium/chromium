@@ -276,6 +276,36 @@ TEST_F(SearchboxHandlerTest, GetWebUIDataSourceDictSetsUnselectMatchOnTabExit) {
   EXPECT_TRUE(*strings.FindBool("composeboxUnselectMatchOnTabExit"));
 }
 
+TEST_F(SearchboxHandlerTest, GetWebUIDataSourceDictSetsTabsHeaderEnabled) {
+  {
+    base::test::ScopedFeatureList scoped_feature_list(
+        omnibox::kContextManagementInComposebox);
+    base::DictValue strings =
+        SearchboxHandler::GetWebUIDataSourceDict(profile());
+    EXPECT_TRUE(*strings.FindBool("composeboxTabsHeaderEnabled"));
+  }
+
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndEnableFeatureWithParameters(
+        omnibox::kContextManagementInComposebox,
+        {{"enable_tabs_header", "false"}});
+    base::DictValue strings =
+        SearchboxHandler::GetWebUIDataSourceDict(profile());
+    EXPECT_FALSE(*strings.FindBool("composeboxTabsHeaderEnabled"));
+    EXPECT_TRUE(*strings.FindBool("ShowContextMenuHeaders"));
+  }
+
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndDisableFeature(
+        omnibox::kContextManagementInComposebox);
+    base::DictValue strings =
+        SearchboxHandler::GetWebUIDataSourceDict(profile());
+    EXPECT_TRUE(*strings.FindBool("composeboxTabsHeaderEnabled"));
+  }
+}
+
 TEST_F(SearchboxHandlerTest,
        GetWebUIDataSourceDictVoiceSearchCoherenceKeepLegacyUi) {
   {

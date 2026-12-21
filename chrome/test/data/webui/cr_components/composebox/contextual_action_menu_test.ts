@@ -83,6 +83,7 @@ suite('ContextualActionMenu', () => {
       composeboxFileMaxCount: 10,
       composeboxShowContextMenuTabPreviews: true,
       ShowContextMenuHeaders: true,
+      composeboxTabsHeaderEnabled: true,
       contextManagementInComposeboxEnabled: false,
       keepMenuOpenOnTabSelectForRealbox: false,
       composeboxContextMenuEnableTabDeselection: false,
@@ -2984,6 +2985,21 @@ suite('ContextualActionMenu', () => {
       assertFalse(!!$$(actionMenu, '#tabHeader'));
       assertTrue(!!$$(actionMenu, '#singleTabItem'));
     });
+
+    test(
+        'Header hidden when composeboxTabsHeaderEnabled is false', async () => {
+          loadTimeData.overrideValues({composeboxTabsHeaderEnabled: false});
+          await createMenu(/*enabled=*/ true, {
+            inputState: new MockInputState({
+              allowedInputTypes: [InputType.kBrowserTab],
+              allowedTools: [ToolMode.kDeepSearch],
+              toolsSectionConfig: {header: 'Tools'},
+            }),
+          });
+          assertFalse(isVisible($$(actionMenu, '#tabHeader')));
+          assertTrue(isVisible($$(actionMenu, '#singleTabItem')));
+          assertTrue(isVisible($$(actionMenu, '#toolHeader')));
+        });
 
     test('Item hidden when the recent tab is not a suggestion', async () => {
       await createMenu(/*enabled=*/ true, {recentTabId: 999});

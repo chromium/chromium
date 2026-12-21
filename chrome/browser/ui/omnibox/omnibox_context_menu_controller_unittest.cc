@@ -58,6 +58,7 @@
 #include "third_party/omnibox_proto/input_type.pb.h"
 #include "third_party/omnibox_proto/model_config.pb.h"
 #include "third_party/omnibox_proto/model_mode.pb.h"
+#include "third_party/omnibox_proto/section_config.pb.h"
 #include "third_party/omnibox_proto/tool_config.pb.h"
 #include "third_party/omnibox_proto/tool_mode.pb.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -1485,6 +1486,41 @@ TEST_F(OmniboxContextMenuControllerSingleTabItemTest,
 
   ASSERT_TRUE(SingleTabIndex().has_value());
   EXPECT_EQ(*SingleTabIndex(), 0u);
+}
+
+TEST_F(OmniboxContextMenuControllerSingleTabItemTest,
+       OmitsTabsHeaderWhenTabsHeaderParamDisabled) {
+  base::test::ScopedFeatureList tabs_header_feature_list;
+  tabs_header_feature_list.InitAndEnableFeatureWithParameters(
+      omnibox::kContextManagementInComposebox,
+      {{omnibox::kContextManagementInComposeboxSingleTabMenuItem.name, "true"},
+       {omnibox::kContextManagementInComposeboxTabsHeader.name, "false"}});
+
+  omnibox::InputState state;
+  state.allowed_input_types.push_back(
+      omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
+  state.allowed_tools.push_back(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+  omnibox::SectionConfig tools_section;
+  tools_section.set_header("Tools");
+  state.tools_section_config = tools_section;
+  controller()->OnInputStateChanged(state);
+
+  controller()->SetMockTabs({MakeTab(1, u"Active", /*is_active_tab=*/true)});
+  controller()->RebuildMenu();
+
+  ASSERT_TRUE(SingleTabIndex().has_value());
+  EXPECT_EQ(*SingleTabIndex(), 0u);
+
+  ui::SimpleMenuModel* menu = controller()->menu_model();
+  std::vector<std::u16string> titles;
+  for (size_t i = 0; i < menu->GetItemCount(); ++i) {
+    if (menu->GetTypeAt(i) == ui::MenuModel::TYPE_TITLE) {
+      titles.push_back(menu->GetLabelAt(i));
+    }
+  }
+  EXPECT_THAT(titles, testing::Not(testing::Contains(l10n_util::GetStringUTF16(
+                          IDS_OMNIBOX_NAVATTACH_TABS))));
+  EXPECT_THAT(titles, testing::Contains(u"Tools"));
 }
 
 TEST_F(OmniboxContextMenuControllerSingleTabItemTest,

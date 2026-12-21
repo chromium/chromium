@@ -117,6 +117,8 @@ export class TabPickerAppElement extends TabPickerAppElementBase {
 
   protected readonly showContextMenuHeaders_: boolean =
       loadTimeData.getBoolean('ShowContextMenuHeaders');
+  protected readonly tabsHeaderEnabled_: boolean =
+      loadTimeData.getBoolean('composeboxTabsHeaderEnabled');
   private singleTabMenuItemEnabled_: boolean =
       this.isSingleTabMenuItemEnabled_();
   private resizeObserver_: ResizeObserver|null = null;

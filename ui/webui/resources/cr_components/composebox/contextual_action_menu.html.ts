@@ -20,7 +20,7 @@ export function getHtml(this: ContextualActionMenuElement) {
           html`
         ${this.contextManagementInComposeboxEnabled ? html`
           ${this.shouldShowSingleTabItem_() ? html`
-            ${this.showContextMenuHeaders_ ? html`
+            ${this.showContextMenuHeaders_ && this.tabsHeaderEnabled_ ? html`
               <h4 id="tabHeader" aria-hidden="true">
                 ${this.i18n('tabsHeader')}
               </h4>

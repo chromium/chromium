@@ -1368,7 +1368,14 @@ const FeatureEntry::FeatureParam
 const FeatureEntry::FeatureParam
     kContextManagementEnableSingleTabMenuItemParams[] = {
         {"enable_single_tab_menu_item", "true"},
-        {"enable_tab_deselection", "true"}};
+        {"enable_tab_deselection", "true"},
+        {"enable_tabs_header", "true"}};
+
+const FeatureEntry::FeatureParam
+    kContextManagementSingleTabMenuItemWithoutTabsHeaderParams[] = {
+        {"enable_single_tab_menu_item", "true"},
+        {"enable_tab_deselection", "true"},
+        {"enable_tabs_header", "false"}};
 
 // Normal 'Enabled' option is just the flag enabled with param 'realbox closes
 // menu on tab select' enabled by default. 'Disabled' option disables the flag,
@@ -1381,7 +1388,9 @@ const FeatureEntry::FeatureVariation
          "deselection)",
          kContextManagementKeepMenuOpenAndTabDeselectionParams, nullptr},
         {"With single tab above tab flyout",
-         kContextManagementEnableSingleTabMenuItemParams, nullptr}};
+         kContextManagementEnableSingleTabMenuItemParams, nullptr},
+        {"With single tab above tab flyout, without Tabs header",
+         kContextManagementSingleTabMenuItemWithoutTabsHeaderParams, nullptr}};
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC) || \
     BUILDFLAG(IS_WIN)

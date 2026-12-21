@@ -182,6 +182,8 @@ export class ContextualActionMenuElement extends
   private metricsSource_: string = loadTimeData.getString('composeboxSource');
   protected readonly showContextMenuHeaders_: boolean =
       loadTimeData.getBoolean('ShowContextMenuHeaders');
+  protected readonly tabsHeaderEnabled_: boolean =
+      loadTimeData.getBoolean('composeboxTabsHeaderEnabled');
   private enableTabDeselection_: boolean =
       getLoadTimeBoolean('composeboxContextMenuEnableTabDeselection', false);
   // Whether the "single tab" arm of context management is enabled.

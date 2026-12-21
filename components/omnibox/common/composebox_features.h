@@ -175,6 +175,12 @@ extern const base::FeatureParam<bool>
 // be true.
 bool IsSingleTabMenuItemInComposeboxEnabled();
 
+// If false, hides the "Tabs" header above the single tab menu item in the
+// composebox context menu on Realbox, Omnibox, and SiC Side Panel. It has no
+// helper that requires kContextManagementInComposebox, so the header is
+// unchanged when the feature is disabled.
+extern const base::FeatureParam<bool> kContextManagementInComposeboxTabsHeader;
+
 // If enabled, tab context state in the composebox is driven by the backend
 // session handle (`OnTabContextUpdated`) rather than tracked separately on the
 // frontend.

@@ -79,6 +79,11 @@ const base::FeatureParam<bool> kContextManagementInComposeboxSingleTabMenuItem(
     "enable_single_tab_menu_item",
     true);
 
+const base::FeatureParam<bool> kContextManagementInComposeboxTabsHeader(
+    &kContextManagementInComposebox,
+    "enable_tabs_header",
+    true);
+
 const base::FeatureParam<bool>
     kContextManagementInComposeboxTabStateUnification(
         &kContextManagementInComposebox,

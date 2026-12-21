@@ -592,7 +592,8 @@ void OmniboxContextMenuController::AddRecentTabItems() {
     // "Add tabs" row, so it can be toggled without opening the flyout.
     if (omnibox::IsSingleTabMenuItemInComposeboxEnabled() &&
         single_tab_index.has_value()) {
-      if (omnibox::kShowContextMenuHeaders.Get()) {
+      if (omnibox::kShowContextMenuHeaders.Get() &&
+          omnibox::kContextManagementInComposeboxTabsHeader.Get()) {
         AddTitleWithStringId(IDS_OMNIBOX_NAVATTACH_TABS);
       }
       AddSingleTabItem(tabs[*single_tab_index],

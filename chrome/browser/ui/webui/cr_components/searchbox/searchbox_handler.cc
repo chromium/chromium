@@ -585,6 +585,8 @@ base::DictValue SearchboxHandler::GetProfileIndependentWebUIDataSourceDict(
       base::FeatureList::IsEnabled(omnibox::kAimUseSearchboxConfigIconIds));
   dict.Set("ShowContextMenuHeaders",
            ntp_composebox::kShowContextMenuHeaders.Get());
+  dict.Set("composeboxTabsHeaderEnabled",
+           omnibox::kContextManagementInComposeboxTabsHeader.Get());
   dict.Set("composeboxSingleTabMenuItemEnabled",
            omnibox::IsSingleTabMenuItemInComposeboxEnabled());
   dict.Set("composeboxTabStateUnificationEnabled",

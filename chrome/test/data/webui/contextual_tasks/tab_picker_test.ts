@@ -212,6 +212,7 @@ suite('TabPickerTest', () => {
       contextualTasksUnboundedMenuEnabled: true,
       contextualTasksSingleTabMenuItemEnabled: false,
       ShowContextMenuHeaders: true,
+      composeboxTabsHeaderEnabled: true,
       tabsHeader: 'Tabs',
     });
 
@@ -2279,6 +2280,18 @@ suite('TabPickerTest', () => {
       assertFalse(
           isVisible(app.shadowRoot.querySelector<HTMLElement>('#tabHeader')));
     });
+
+    test(
+        'Tabs header hidden when composeboxTabsHeaderEnabled is false',
+        async () => {
+          loadTimeData.overrideValues({composeboxTabsHeaderEnabled: false});
+          await createSingleTabApp(/*enabled=*/ true);
+
+          assertTrue(isVisible(
+              app.shadowRoot.querySelector<HTMLElement>('#singleTabItem')));
+          assertFalse(isVisible(
+              app.shadowRoot.querySelector<HTMLElement>('#tabHeader')));
+        });
 
     test('Item hidden when recentTabId is not a suggestion', async () => {
       await createSingleTabApp(/*enabled=*/ true);
