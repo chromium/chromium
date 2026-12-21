@@ -199,6 +199,8 @@ source_set("browser_tests") {
     "secure_payment_confirmation_browsertest_base.h",
     "secure_payment_confirmation_dialog_view_browsertest.cc",
     "secure_payment_confirmation_lifetime_browsertest.cc",
+    "secure_payment_confirmation_picture_in_picture_occlusion_browsertest.cc",
+    "secure_payment_confirmation_window_size_browsertest.cc",
     "shipping_address_editor_view_controller_browsertest.cc",
     "shipping_option_view_controller_browsertest.cc",
   ]
@@ -232,6 +234,7 @@ source_set("browser_tests") {
     "//components/payments/content:utils",
     "//components/payments/content/icon",
     "//components/payments/core",
+    "//components/payments/core:error_strings",
     "//components/payments/core:test_support",
     "//components/permissions:test_support",
     "//components/sync:test_support",
@@ -250,7 +253,7 @@ source_set("browser_tests") {
   ]
 
   if (use_ozone) {
-    # payment_request_window_size_browsertest.cc includes
+    # Window-size and PiP occlusion browsertests include
     # ui/ozone/public/ozone_platform.h behind BUILDFLAG(IS_OZONE).
     deps += [ "//ui/ozone" ]
   }

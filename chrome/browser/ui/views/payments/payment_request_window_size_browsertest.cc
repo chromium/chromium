@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "base/numerics/safe_conversions.h"
+#include "base/strings/strcat.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "build/build_config.h"
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
@@ -11,11 +12,16 @@
 #include "chrome/browser/ui/views/payments/payment_request_browsertest_base.h"
 #include "chrome/browser/ui/views/payments/payment_request_views_util.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/payments/core/error_strings.h"
 #include "components/payments/core/features.h"
 #include "components/payments/core/journey_logger.h"
+#include "components/payments/core/payment_request_metrics.h"
+#include "components/tabs/public/tab_interface.h"
+#include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/views/test/widget_test.h"
 #include "ui/views/test/widget_test_api.h"
 #include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
@@ -66,16 +72,26 @@ IN_PROC_BROWSER_TEST_F(PaymentRequestWindowSizeTest,
   ResetEventWaiterForSequence(
       {DialogEvent::PROCESSING_SPINNER_SHOWN, DialogEvent::INTERNAL_ERROR});
 
-  content::ExecuteScriptAsync(
-      GetActiveWebContents(),
-      content::JsReplace("buyWithMethods([{supportedMethods:$1}]);",
-                         method_name));
-
+  EXPECT_EQ(errors::kBrowserWindowTooSmall,
+            content::EvalJs(
+                GetActiveWebContents(),
+                content::JsReplace("buyWithMethods([{supportedMethods:$1}]);",
+                                   method_name)));
   ASSERT_TRUE(WaitForObservedEvent());
+  WaitForAllPaymentRequestsDestroyed();
 
+  content::WebContents* payment_tab = GetActiveWebContents();
+  EXPECT_FALSE(
+      web_modal::WebContentsModalDialogManager::FromWebContents(payment_tab)
+          ->IsDialogActive());
+  EXPECT_TRUE(
+      tabs::TabInterface::GetFromContents(payment_tab)->CanShowModalUI());
   histograms.ExpectUniqueSample(
       "PaymentRequest.WindowSizeCheckRejectionReason2",
       JourneyLogger::WindowSizeCheckRejectionReason::kRejectedAtShow, 1);
+  histograms.ExpectUniqueSample("PaymentRequest.Outcome",
+                                PaymentRequestOutcome::kAbortedInternalError,
+                                1);
 }
 
 IN_PROC_BROWSER_TEST_F(PaymentRequestWindowSizeTest, AbortOnResizeToTooSmall) {
@@ -84,31 +100,47 @@ IN_PROC_BROWSER_TEST_F(PaymentRequestWindowSizeTest, AbortOnResizeToTooSmall) {
   // Start with a normal size window.
   ui_test_utils::SetAndWaitForBounds(*browser(), gfx::Rect(0, 0, 800, 600));
 
+  // Install two payment apps so the payment sheet stays open for resize.
   std::string method_name;
   InstallPaymentApp("a.com", "/payment_request_success_responder.js",
                     &method_name);
+  std::string method_name2;
+  InstallPaymentApp("b.com", "/payment_request_success_responder.js",
+                    &method_name2);
   NavigateTo("/payment_request_no_shipping_test.html");
 
   ResetEventWaiterForDialogOpened();
   content::ExecuteScriptAsync(
       GetActiveWebContents(),
-      content::JsReplace("buyWithMethods([{supportedMethods:$1}]);",
-                         method_name));
+      content::JsReplace("triggerPaymentRequest([{supportedMethods:$1}, "
+                         "{supportedMethods:$2}]);",
+                         method_name, method_name2));
   ASSERT_TRUE(WaitForObservedEvent());
-  EXPECT_NE(nullptr, dialog_view());
+  ASSERT_NE(nullptr, dialog_view());
 
-  // Resize the window to be too small.
-  ResetEventWaiterForSequence(
-      {DialogEvent::DIALOG_SIZE_CHECK_AFTER_BROWSER_RESIZE,
-       DialogEvent::INTERNAL_ERROR});
+  // Resize the window to be too small and wait for teardown.
+  views::Widget* dialog_widget = dialog_view()->GetWidget();
+  ASSERT_NE(nullptr, dialog_widget);
+  views::test::WidgetDestroyedWaiter destroyed_waiter(dialog_widget);
   ui_test_utils::SetAndWaitForBounds(*browser(), gfx::Rect(0, 0, 100, 100));
 
-  // We need to wait for the throttle timer (100ms).
-  ASSERT_TRUE(WaitForObservedEvent());
+  destroyed_waiter.Wait();
+  WaitForAllPaymentRequestsDestroyed();
 
+  content::WebContents* payment_tab = GetActiveWebContents();
+  EXPECT_FALSE(
+      web_modal::WebContentsModalDialogManager::FromWebContents(payment_tab)
+          ->IsDialogActive());
+  EXPECT_TRUE(
+      tabs::TabInterface::GetFromContents(payment_tab)->CanShowModalUI());
+  EXPECT_EQ(errors::kBrowserWindowTooSmall,
+            content::EvalJs(payment_tab, "getResult()"));
   histograms.ExpectUniqueSample(
       "PaymentRequest.WindowSizeCheckRejectionReason2",
       JourneyLogger::WindowSizeCheckRejectionReason::kRejectedAtResize, 1);
+  histograms.ExpectUniqueSample("PaymentRequest.Outcome",
+                                PaymentRequestOutcome::kAbortedInternalError,
+                                1);
 }
 
 IN_PROC_BROWSER_TEST_F(PaymentRequestWindowSizeTest,
@@ -295,10 +327,10 @@ IN_PROC_BROWSER_TEST_F(PaymentRequestWindowSizeTest,
   ResetEventWaiterForSequence(
       {DialogEvent::PROCESSING_SPINNER_SHOWN,
        DialogEvent::DIALOG_SIZE_CHECK_AFTER_BROWSER_RESIZE,
-       DialogEvent::INTERNAL_ERROR});
+       DialogEvent::INTERNAL_ERROR, DialogEvent::DIALOG_CLOSED});
 
   EXPECT_EQ(
-      "NotSupportedError: Browser window is too small for Payment Request UI.",
+      base::StrCat({"NotSupportedError: ", errors::kBrowserWindowTooSmall}),
       content::EvalJs(
           pip_web_contents,
           content::JsReplace(
@@ -309,10 +341,17 @@ IN_PROC_BROWSER_TEST_F(PaymentRequestWindowSizeTest,
               method_name)));
 
   ASSERT_TRUE(WaitForObservedEvent());
+  WaitForAllPaymentRequestsDestroyed();
 
+  EXPECT_FALSE(web_modal::WebContentsModalDialogManager::FromWebContents(
+                   pip_web_contents)
+                   ->IsDialogActive());
   histograms.ExpectUniqueSample(
       "PaymentRequest.WindowSizeCheckRejectionReason2",
       JourneyLogger::WindowSizeCheckRejectionReason::kRejectedAtResize, 1);
+  histograms.ExpectUniqueSample("PaymentRequest.Outcome",
+                                PaymentRequestOutcome::kAbortedInternalError,
+                                1);
 }
 
 // Enables the feature, but leaves the test-only window size check override off

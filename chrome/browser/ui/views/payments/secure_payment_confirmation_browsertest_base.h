@@ -35,6 +35,10 @@ class SecurePaymentConfirmationBrowserTestBase
   // `/secure_payment_confirmation.html`) with default test SPC method data.
   [[nodiscard]] testing::AssertionResult CreateSpcRequest();
 
+  // Calls show() on `window.spcRequest` without waiting for the dialog to
+  // display.
+  void ShowSpcDialogAsync();
+
   // Calls show() on `window.spcRequest`, waits for the SPC dialog to display,
   // and returns its child-modal Widget (or an error message on failure). Use
   // with `ASSERT_OK_AND_ASSIGN`.

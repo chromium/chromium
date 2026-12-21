@@ -111,11 +111,15 @@ SecurePaymentConfirmationBrowserTestBase::CreateSpcRequest() {
       "value: '0.01'}}});");
 }
 
+void SecurePaymentConfirmationBrowserTestBase::ShowSpcDialogAsync() {
+  content::ExecuteScriptAsync(GetActiveWebContents(),
+                              "window.spcRequest.show().catch(() => {});");
+}
+
 base::expected<views::Widget*, std::string>
 SecurePaymentConfirmationBrowserTestBase::ShowSpcDialog() {
   ResetEventWaiter(DialogEvent::UI_DISPLAYED);
-  content::ExecuteScriptAsync(GetActiveWebContents(),
-                              "window.spcRequest.show().catch(() => {});");
+  ShowSpcDialogAsync();
   if (!WaitForObservedEvent()) {
     return base::unexpected("Timed out waiting for SPC dialog UI_DISPLAYED.");
   }
