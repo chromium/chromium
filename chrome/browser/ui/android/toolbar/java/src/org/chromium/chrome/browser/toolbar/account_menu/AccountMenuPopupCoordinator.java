@@ -93,6 +93,10 @@ public class AccountMenuPopupCoordinator implements AccountMenuCoordinator {
         mContentsCoordinator.destroy();
     }
 
+    @Nullable AnchoredPopupWindow getPopupWindowForTesting() {
+        return mPopupWindow;
+    }
+
     private void dismiss() {
         if (mPopupWindow != null && mPopupWindow.isShowing()) {
             mPopupWindow.dismiss();
