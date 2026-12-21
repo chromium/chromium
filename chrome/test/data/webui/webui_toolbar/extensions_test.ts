@@ -159,6 +159,7 @@ suite('Extensions', function() {
         tooltip: 'Action 1 Tooltip',
         isVisible: true,
         forceVisible: false,
+        reorderable: true,
         icon: {handleId: 1n},
         isPinnedByDefaultIphAnchor: false,
         isContextMenuVisible: false,
@@ -171,6 +172,7 @@ suite('Extensions', function() {
         tooltip: 'Action 2 Tooltip',
         isVisible: true,
         forceVisible: false,
+        reorderable: true,
         icon: {handleId: 2n},
         isPinnedByDefaultIphAnchor: false,
         isContextMenuVisible: false,
@@ -183,6 +185,7 @@ suite('Extensions', function() {
         tooltip: 'Extensions Button Tooltip',
         isVisible: true,
         forceVisible: true,
+        reorderable: false,
         icon: {handleId: 3n},
         isPinnedByDefaultIphAnchor: false,
         isContextMenuVisible: false,
@@ -235,6 +238,7 @@ suite('Extensions', function() {
         tooltip: 'Action 2 Tooltip',
         isVisible: true,
         forceVisible: false,
+        reorderable: true,
         icon: {handleId: 2n},
         isPinnedByDefaultIphAnchor: false,
         isContextMenuVisible: false,
@@ -247,6 +251,7 @@ suite('Extensions', function() {
         tooltip: 'Action 1 Tooltip',
         isVisible: true,
         forceVisible: false,
+        reorderable: true,
         icon: {handleId: 1n},
         isPinnedByDefaultIphAnchor: false,
         isContextMenuVisible: false,
@@ -259,6 +264,7 @@ suite('Extensions', function() {
         tooltip: 'Extensions Button Tooltip',
         isVisible: true,
         forceVisible: true,
+        reorderable: false,
         icon: {handleId: 3n},
         isPinnedByDefaultIphAnchor: false,
         isContextMenuVisible: false,
@@ -733,6 +739,134 @@ suite('Extensions', function() {
     assertTrue(dataSet);
   });
 
+  test('Does not reorder extensions that are not reorderable', async () => {
+    // The browser disallows reordering extensions when they aren't pinned
+    // (e.g. popped out), are force-pinned, or in off-the-record windows (e.g.
+    // Incognito).
+    container.states = container.states.map(s => ({...s, reorderable: false}));
+    await microtasksFinished();
+
+    const actionElements =
+        container.shadowRoot.querySelectorAll('webui-toolbar-extension');
+    assertEquals(3, actionElements.length);
+    for (const action of actionElements) {
+      assertFalse(action.isDraggable());
+      const button = action.shadowRoot.querySelector('toolbar-chip-button')!;
+      assertEquals('false', button.getAttribute('draggable'));
+
+      const dragStartEvent = new DragEvent('dragstart', {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      });
+      button.dispatchEvent(dragStartEvent);
+      assertTrue(dragStartEvent.defaultPrevented);
+    }
+
+    // Keyboard reordering is ignored.
+    let reorderEvents = 0;
+    actionElements[0]!.addEventListener(
+        'toolbar-action-keyboard-reorder', () => {
+          reorderEvents++;
+        });
+    const firstButton =
+        actionElements[0]!.shadowRoot.querySelector('toolbar-chip-button')!;
+    for (const key of ['ArrowLeft', 'ArrowRight']) {
+      firstButton.dispatchEvent(new KeyboardEvent('keydown', {
+        key,
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      }));
+    }
+    assertEquals(0, moveByCalls.length);
+    assertEquals(0, reorderEvents);
+
+    // Dragging an extension over another one doesn't reorder them.
+    const helperChannel = new BroadcastChannel('extension-action-drag');
+    helperChannel.postMessage({type: 'drag-start', itemId: 'action-1'});
+
+    const dragEnterEvent = new DragEvent('dragenter', {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+    Object.defineProperty(dragEnterEvent, 'dataTransfer', {
+      value: {types: ['application/x-webui-extension-action']},
+    });
+    container.dispatchEvent(dragEnterEvent);
+
+    const dragOverEvent = new DragEvent('dragover', {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+    Object.defineProperty(dragOverEvent, 'dataTransfer', {
+      value: {
+        types: ['application/x-webui-extension-action'],
+        dropEffect: 'none',
+      },
+    });
+    actionElements[1]!.dispatchEvent(dragOverEvent);
+
+    const keyedStates = container.keyedStates;
+    assertEquals(3, keyedStates.length);
+    assertEquals('action-1', keyedStates[0]!.key);
+    assertEquals('action-2', keyedStates[1]!.key);
+    assertEquals('', keyedStates[2]!.key);
+  });
+
+  test(
+      'Dragging over a non-reorderable extension does not reorder',
+      async () => {
+        container.states = container.states.map((s, i) => {
+          return {...s, reorderable: i === 0};
+        });
+        await microtasksFinished();
+
+        const actionElements =
+            container.shadowRoot.querySelectorAll('webui-toolbar-extension');
+        assertEquals(3, actionElements.length);
+        assertTrue(actionElements[0]!.isDraggable());
+        assertFalse(actionElements[1]!.isDraggable());
+
+        // Start dragging Action 1, which is reorderable.
+        const helperChannel = new BroadcastChannel('extension-action-drag');
+        helperChannel.postMessage({type: 'drag-start', itemId: 'action-1'});
+
+        const dragEnterEvent = new DragEvent('dragenter', {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+        });
+        Object.defineProperty(dragEnterEvent, 'dataTransfer', {
+          value: {types: ['application/x-webui-extension-action']},
+        });
+        container.dispatchEvent(dragEnterEvent);
+
+        // Hover over Action 2, which is not reorderable (e.g. popped out), and
+        // thus can't be a drop target.
+        const dragOverEvent = new DragEvent('dragover', {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+        });
+        Object.defineProperty(dragOverEvent, 'dataTransfer', {
+          value: {
+            types: ['application/x-webui-extension-action'],
+            dropEffect: 'none',
+          },
+        });
+        actionElements[1]!.dispatchEvent(dragOverEvent);
+
+        const keyedStates = container.keyedStates;
+        assertEquals(3, keyedStates.length);
+        assertEquals('action-1', keyedStates[0]!.key);
+        assertEquals('action-2', keyedStates[1]!.key);
+        assertEquals('', keyedStates[2]!.key);
+      });
+
   test('State updates during pointerdown are applied immediately', async () => {
     const actionElements =
         container.shadowRoot.querySelectorAll('webui-toolbar-extension');
@@ -755,6 +889,7 @@ suite('Extensions', function() {
         tooltip: 'Action 1 Tooltip',
         isVisible: true,
         forceVisible: false,
+        reorderable: true,
         icon: {handleId: 1n},
         isPinnedByDefaultIphAnchor: false,
         isContextMenuVisible: false,
@@ -767,6 +902,7 @@ suite('Extensions', function() {
         tooltip: 'Action 2 Tooltip',
         isVisible: true,
         forceVisible: false,
+        reorderable: true,
         icon: {handleId: 2n},
         isPinnedByDefaultIphAnchor: false,
         isContextMenuVisible: false,
@@ -779,6 +915,7 @@ suite('Extensions', function() {
         tooltip: 'Action 3 Tooltip',
         isVisible: true,
         forceVisible: false,
+        reorderable: true,
         icon: {handleId: 4n},
         isPinnedByDefaultIphAnchor: false,
         isContextMenuVisible: false,
@@ -791,6 +928,7 @@ suite('Extensions', function() {
         tooltip: 'Extensions Button Tooltip',
         isVisible: true,
         forceVisible: true,
+        reorderable: false,
         icon: {handleId: 3n},
         isPinnedByDefaultIphAnchor: false,
         isContextMenuVisible: false,
@@ -840,6 +978,7 @@ suite('Extensions', function() {
             tooltip: 'Action 1 Tooltip',
             isVisible: true,
             forceVisible: false,
+            reorderable: true,
             icon: {handleId: 1n},
             isPinnedByDefaultIphAnchor: false,
             isContextMenuVisible: false,
@@ -852,6 +991,7 @@ suite('Extensions', function() {
             tooltip: 'Action 2 Tooltip',
             isVisible: true,
             forceVisible: false,
+            reorderable: true,
             icon: {handleId: 2n},
             isPinnedByDefaultIphAnchor: false,
             isContextMenuVisible: false,
@@ -864,6 +1004,7 @@ suite('Extensions', function() {
             tooltip: 'Action 3 Tooltip',
             isVisible: true,
             forceVisible: false,
+            reorderable: true,
             icon: {handleId: 4n},
             isPinnedByDefaultIphAnchor: false,
             isContextMenuVisible: false,
@@ -876,6 +1017,7 @@ suite('Extensions', function() {
             tooltip: 'Extensions Button Tooltip',
             isVisible: true,
             forceVisible: true,
+            reorderable: false,
             icon: {handleId: 3n},
             isPinnedByDefaultIphAnchor: false,
             isContextMenuVisible: false,
@@ -934,6 +1076,7 @@ suite('Extensions', function() {
             tooltip: 'Action 1 Tooltip Changed',
             isVisible: true,
             forceVisible: false,
+            reorderable: true,
             icon: {handleId: 1n},
             isPinnedByDefaultIphAnchor: false,
             isContextMenuVisible: false,
@@ -946,6 +1089,7 @@ suite('Extensions', function() {
             tooltip: 'Action 2 Tooltip',
             isVisible: true,
             forceVisible: false,
+            reorderable: true,
             icon: {handleId: 2n},
             isPinnedByDefaultIphAnchor: false,
             isContextMenuVisible: false,
@@ -958,6 +1102,7 @@ suite('Extensions', function() {
             tooltip: 'Extensions Button Tooltip',
             isVisible: true,
             forceVisible: true,
+            reorderable: false,
             icon: {handleId: 3n},
             isPinnedByDefaultIphAnchor: false,
             isContextMenuVisible: false,
@@ -1001,6 +1146,7 @@ suite('Extensions', function() {
         tooltip: 'Action 1 Tooltip Changed',
         isVisible: true,
         forceVisible: false,
+        reorderable: true,
         icon: {handleId: 1n},
         isPinnedByDefaultIphAnchor: false,
         isContextMenuVisible: false,
@@ -1013,6 +1159,7 @@ suite('Extensions', function() {
         tooltip: 'Action 2 Tooltip',
         isVisible: true,
         forceVisible: false,
+        reorderable: true,
         icon: {handleId: 2n},
         isPinnedByDefaultIphAnchor: false,
         isContextMenuVisible: false,
@@ -1025,6 +1172,7 @@ suite('Extensions', function() {
         tooltip: 'Extensions Button Tooltip',
         isVisible: true,
         forceVisible: true,
+        reorderable: false,
         icon: {handleId: 3n},
         isPinnedByDefaultIphAnchor: false,
         isContextMenuVisible: false,
@@ -1087,6 +1235,7 @@ suite('Extensions', function() {
             tooltip: 'Action 2 Tooltip',
             isVisible: true,
             forceVisible: false,
+            reorderable: true,
             icon: {handleId: 2n},
             isPinnedByDefaultIphAnchor: false,
             isContextMenuVisible: false,
@@ -1099,6 +1248,7 @@ suite('Extensions', function() {
             tooltip: 'Action 1 Tooltip',
             isVisible: true,
             forceVisible: false,
+            reorderable: true,
             icon: {handleId: 1n},
             isPinnedByDefaultIphAnchor: false,
             isContextMenuVisible: false,
@@ -1111,6 +1261,7 @@ suite('Extensions', function() {
             tooltip: 'Extensions Button Tooltip',
             isVisible: true,
             forceVisible: true,
+            reorderable: false,
             icon: {handleId: 3n},
             isPinnedByDefaultIphAnchor: false,
             isContextMenuVisible: false,
@@ -1180,6 +1331,7 @@ suite('Extensions', function() {
         tooltip: 'Action 2 Tooltip',
         isVisible: true,
         forceVisible: false,
+        reorderable: true,
         icon: {handleId: 2n},
         isPinnedByDefaultIphAnchor: false,
         isContextMenuVisible: false,
@@ -1192,6 +1344,7 @@ suite('Extensions', function() {
         tooltip: 'Extensions Button Tooltip',
         isVisible: true,
         forceVisible: true,
+        reorderable: false,
         icon: {handleId: 3n},
         isPinnedByDefaultIphAnchor: false,
         isContextMenuVisible: false,
@@ -1217,6 +1370,7 @@ suite('Extensions', function() {
         tooltip: 'Action 1 Tooltip',
         isVisible: true,
         forceVisible: false,
+        reorderable: true,
         icon: {handleId: 1n},
         isPinnedByDefaultIphAnchor: false,
         isContextMenuVisible: false,
@@ -1599,6 +1753,7 @@ suite('Extensions', function() {
         tooltip: 'Request Access Tooltip',
         isVisible: true,
         forceVisible: false,
+        reorderable: false,
         icon: {handleId: 0n},
         isPinnedByDefaultIphAnchor: false,
         isContextMenuVisible: false,
@@ -1686,6 +1841,7 @@ suite('Extensions', function() {
             tooltip: 'Request Access Tooltip',
             isVisible: true,
             forceVisible: true,
+            reorderable: false,
             icon: {handleId: 0n},
             isPinnedByDefaultIphAnchor: false,
             isContextMenuVisible: false,
@@ -1799,6 +1955,7 @@ suite('Extensions', function() {
         tooltip: 'Action 1 Tooltip',
         isVisible: true,
         forceVisible: false,
+        reorderable: true,
         icon: {handleId: 1n},
         isPinnedByDefaultIphAnchor: false,
         isContextMenuVisible: false,
@@ -1811,6 +1968,7 @@ suite('Extensions', function() {
         tooltip: 'Extensions Button Tooltip',
         isVisible: true,
         forceVisible: true,
+        reorderable: false,
         icon: {handleId: 3n},
         isPinnedByDefaultIphAnchor: false,
         isContextMenuVisible: false,

@@ -32,6 +32,7 @@ const initialState: ExtensionActionInfo = {
   tooltip: '',
   isVisible: false,
   forceVisible: false,
+  reorderable: false,
   icon: {handleId: 0n},
   isPinnedByDefaultIphAnchor: false,
   isContextMenuVisible: false,
@@ -326,7 +327,7 @@ export class ExtensionElement extends ExtensionElementBase {
   }
 
   override isDraggable() {
-    return isExtensionAction(this.state.id);
+    return isExtensionAction(this.state.id) && this.state.reorderable;
   }
 
   protected getFlatEdge_(): 'start'|'end'|null {

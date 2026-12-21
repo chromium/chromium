@@ -756,6 +756,7 @@ suite('ToolbarActionContainerMixinTest', function() {
         tooltip: 'Ext 1',
         isVisible: true,
         forceVisible: false,
+        reorderable: true,
         icon: {handleId: 0n},
         isPinnedByDefaultIphAnchor: false,
         isContextMenuVisible: false,

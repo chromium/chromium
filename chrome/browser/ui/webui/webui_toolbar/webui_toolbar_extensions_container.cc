@@ -188,6 +188,9 @@ class WebUIToolbarExtensionsContainer::ActionInfo {
                           : model_->GetTooltip(web_contents);
     result->force_visible = extensions_container_->ShouldForceVisibility(id);
     result->is_visible = extensions_container_->IsActionVisibleOnToolbar(id);
+    result->reorderable =
+        result->is_visible &&
+        extensions_container_->toolbar_view_model_.IsActionDraggable(id);
     result->is_pinned_by_default_iph_anchor =
         extensions_container_->pinned_by_default_iph_extension_id_ == id;
     result->is_context_menu_visible =
@@ -969,12 +972,12 @@ void WebUIToolbarExtensionsContainer::ToggleExtensionsMenuFromWebUI() {
 void WebUIToolbarExtensionsContainer::MoveExtensionAction(
     const std::string& extension_id,
     int32_t target_index) {
-  base::span<const ToolbarActionsModel::ActionId> pinned_action_ids =
-      toolbar_view_model_.GetPinnedActionIds();
-  auto iter = std::ranges::find(pinned_action_ids, extension_id);
-  if (iter == pinned_action_ids.end()) {
+  // The renderer is not trusted to respect `reorderable`, so check again here.
+  if (!toolbar_view_model_.IsActionDraggable(extension_id)) {
     return;
   }
+  base::span<const ToolbarActionsModel::ActionId> pinned_action_ids =
+      toolbar_view_model_.GetPinnedActionIds();
   if (target_index < 0 ||
       target_index >= static_cast<int32_t>(pinned_action_ids.size())) {
     return;
@@ -985,6 +988,10 @@ void WebUIToolbarExtensionsContainer::MoveExtensionAction(
 void WebUIToolbarExtensionsContainer::MoveExtensionActionBy(
     const std::string& extension_id,
     int32_t delta) {
+  // The renderer is not trusted to respect `reorderable`, so check again here.
+  if (!toolbar_view_model_.IsActionDraggable(extension_id)) {
+    return;
+  }
   base::span<const ToolbarActionsModel::ActionId> pinned_action_ids =
       toolbar_view_model_.GetPinnedActionIds();
   auto iter = std::ranges::find(pinned_action_ids, extension_id);

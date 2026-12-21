@@ -91,7 +91,7 @@ export class ExtensionsElement extends ExtensionsElementBase {
   }
 
   override isDraggable(state: ExtensionActionInfo, _index: number): boolean {
-    return this.isExtensionAction(state);
+    return this.isExtensionAction(state) && state.reorderable;
   }
 
   // Returns whether `state` is for an actual extension, as opposed to the

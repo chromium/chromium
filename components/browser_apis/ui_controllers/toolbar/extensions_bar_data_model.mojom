@@ -50,6 +50,12 @@ struct ExtensionActionInfo {
   // also true.
   bool force_visible;
 
+  // Whether this button can be reordered by drag or keyboard. False for
+  // non-pinned actions (e.g. popped-out extensions, the extensions menu
+  // button, the request access button), force-pinned extensions, and in
+  // off-the-record profiles (e.g. Incognito).
+  bool reorderable = false;
+
   toolbar_ui_api.mojom.IconHandle icon;
 
   // True if this button should additionally register as the anchor for the

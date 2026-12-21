@@ -142,6 +142,11 @@
 #include "components/metrics/content/subprocess_metrics_provider.h"
 #include "components/performance_manager/public/user_tuning/prefs.h"
 #include "components/permissions/test/permission_request_observer.h"
+#include "components/policy/core/browser/browser_policy_connector.h"
+#include "components/policy/core/common/mock_configuration_policy_provider.h"
+#include "components/policy/core/common/policy_map.h"
+#include "components/policy/core/common/policy_types.h"
+#include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/strings/grit/components_strings.h"
@@ -5742,6 +5747,253 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewBrowserTest,
   container->MoveExtensionActionBy(second_id, 1);
   std::vector<std::string> expected_order2 = {first_id, second_id};
   EXPECT_EQ(expected_order2, model->pinned_action_ids());
+}
+
+// Pinned extensions are reorderable in regular windows, while popped-out
+// extensions and the extensions menu button aren't.
+IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewBrowserTest,
+                       ExtensionReorderableStateInRegularWindow) {
+  ui::TrackedElement* element = nullptr;
+  WebUIToolbarWebView* webui_toolbar_view = nullptr;
+  views::WebView* web_view = nullptr;
+  ASSERT_NO_FATAL_FAILURE(SetUpWebUI(kWebUIToolbarElementIdentifier, &element,
+                                     &webui_toolbar_view, &web_view,
+                                     browser()));
+  base::ScopedAllowBlockingForTesting allow_blocking;
+
+  base::ScopedTempDir pinned_dir;
+  ASSERT_TRUE(pinned_dir.CreateUniqueTempDir());
+  scoped_refptr<const extensions::Extension> pinned_ext =
+      LoadAndPinExtension(pinned_dir);
+  ASSERT_TRUE(pinned_ext);
+
+  base::ScopedTempDir unpinned_dir;
+  ASSERT_TRUE(unpinned_dir.CreateUniqueTempDir());
+  scoped_refptr<const extensions::Extension> unpinned_ext =
+      LoadExtension(unpinned_dir);
+  ASSERT_TRUE(unpinned_ext);
+  auto* model = ToolbarActionsModel::Get(browser()->GetProfile());
+  if (model->IsActionPinned(unpinned_ext->id())) {
+    model->SetActionVisibility(unpinned_ext->id(), false);
+  }
+  ASSERT_FALSE(model->IsActionPinned(unpinned_ext->id()));
+
+  auto* container = static_cast<WebUIToolbarExtensionsContainer*>(
+      ExtensionsContainer::From(*browser()));
+  ASSERT_TRUE(container);
+  container->PopOutAction(unpinned_ext->id(), base::DoNothing());
+  ASSERT_EQ(container->GetPoppedOutActionId(), unpinned_ext->id());
+
+  bool found_pinned = false;
+  bool found_unpinned = false;
+  bool found_menu_button = false;
+  const WebUIToolbarControlDelegate* delegate = webui_toolbar_view;
+  for (const auto& state : delegate->GetState().extensions_state) {
+    if (state->id->is_extensions_menu_button()) {
+      found_menu_button = true;
+      EXPECT_FALSE(state->reorderable);
+    } else if (state->id->is_extension_id()) {
+      const std::string& id = state->id->get_extension_id();
+      if (id == pinned_ext->id()) {
+        found_pinned = true;
+        EXPECT_TRUE(state->reorderable);
+      } else if (id == unpinned_ext->id()) {
+        found_unpinned = true;
+        EXPECT_FALSE(state->reorderable);
+      }
+    }
+  }
+  EXPECT_TRUE(found_pinned);
+  EXPECT_TRUE(found_unpinned);
+  EXPECT_TRUE(found_menu_button);
+
+  // Reorder requests for popped-out extensions are ignored.
+  const std::vector<std::string> expected_pinned = model->pinned_action_ids();
+  webui_toolbar_view->MoveExtensionAction(unpinned_ext->id(), 0);
+  EXPECT_EQ(expected_pinned, model->pinned_action_ids());
+  webui_toolbar_view->MoveExtensionActionBy(unpinned_ext->id(), -1);
+  EXPECT_EQ(expected_pinned, model->pinned_action_ids());
+
+  container->UndoPopOut();
+}
+
+class WebUIToolbarWebViewPolicyBrowserTest
+    : public WebUIToolbarWebViewBrowserTest {
+ public:
+  void SetUpInProcessBrowserTestFixture() override {
+    WebUIToolbarWebViewBrowserTest::SetUpInProcessBrowserTestFixture();
+    policy_provider_.SetDefaultReturns(
+        /*is_initialization_complete_return=*/true,
+        /*is_first_policy_load_complete_return=*/true);
+    policy::BrowserPolicyConnector::SetPolicyProviderForTesting(
+        &policy_provider_);
+  }
+
+ protected:
+  testing::NiceMock<policy::MockConfigurationPolicyProvider> policy_provider_;
+};
+
+// Force-pinned extensions stay in `pinned_action_ids_`, but are not
+// reorderable.
+IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewPolicyBrowserTest,
+                       ForcePinnedExtensionNotReorderable) {
+  ui::TrackedElement* element = nullptr;
+  WebUIToolbarWebView* webui_toolbar_view = nullptr;
+  views::WebView* web_view = nullptr;
+  ASSERT_NO_FATAL_FAILURE(SetUpWebUI(kWebUIToolbarElementIdentifier, &element,
+                                     &webui_toolbar_view, &web_view,
+                                     browser()));
+  base::ScopedAllowBlockingForTesting allow_blocking;
+
+  base::ScopedTempDir pinned_dir;
+  ASSERT_TRUE(pinned_dir.CreateUniqueTempDir());
+  scoped_refptr<const extensions::Extension> pinned_ext =
+      LoadAndPinExtension(pinned_dir);
+  ASSERT_TRUE(pinned_ext);
+
+  base::ScopedTempDir force_pinned_dir;
+  ASSERT_TRUE(force_pinned_dir.CreateUniqueTempDir());
+  scoped_refptr<const extensions::Extension> force_pinned_ext =
+      LoadExtension(force_pinned_dir);
+  ASSERT_TRUE(force_pinned_ext);
+
+  base::DictValue settings;
+  settings.Set(force_pinned_ext->id(),
+               base::DictValue().Set("toolbar_pin", "force_pinned"));
+  policy::PolicyMap policy_map;
+  policy_map.Set(policy::key::kExtensionSettings,
+                 policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_USER,
+                 policy::POLICY_SOURCE_CLOUD, base::Value(std::move(settings)),
+                 /*external_data_fetcher=*/nullptr);
+  policy_provider_.UpdateChromePolicy(policy_map);
+
+  auto* model = ToolbarActionsModel::Get(browser()->GetProfile());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return model->IsActionForcePinned(force_pinned_ext->id()) &&
+           model->IsActionPinned(force_pinned_ext->id());
+  }));
+
+  bool found_pinned = false;
+  bool found_force_pinned = false;
+  const WebUIToolbarControlDelegate* delegate = webui_toolbar_view;
+  for (const auto& state : delegate->GetState().extensions_state) {
+    if (state->id->is_extension_id()) {
+      const std::string& id = state->id->get_extension_id();
+      if (id == pinned_ext->id()) {
+        found_pinned = true;
+        EXPECT_TRUE(state->reorderable);
+      } else if (id == force_pinned_ext->id()) {
+        found_force_pinned = true;
+        EXPECT_FALSE(state->reorderable);
+      }
+    }
+  }
+  EXPECT_TRUE(found_pinned);
+  EXPECT_TRUE(found_force_pinned);
+
+  // Reorder requests for force-pinned extensions are ignored.
+  const std::vector<std::string> expected_pinned = model->pinned_action_ids();
+  ASSERT_EQ(2u, expected_pinned.size());
+  const int32_t target_index =
+      expected_pinned[0] == force_pinned_ext->id() ? 1 : 0;
+  const int32_t delta = target_index == 1 ? 1 : -1;
+  webui_toolbar_view->MoveExtensionAction(force_pinned_ext->id(), target_index);
+  EXPECT_EQ(expected_pinned, model->pinned_action_ids());
+  webui_toolbar_view->MoveExtensionActionBy(force_pinned_ext->id(), delta);
+  EXPECT_EQ(expected_pinned, model->pinned_action_ids());
+}
+
+// Incognito windows share the original profile's pinned extensions order. Like
+// the Views toolbar, they must not reorder pinned extensions, by drag and drop
+// or with the keyboard.
+IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewBrowserTest,
+                       DoesNotReorderExtensionsFromIncognito) {
+  ui::TrackedElement* element = nullptr;
+  WebUIToolbarWebView* webui_toolbar_view = nullptr;
+  views::WebView* web_view = nullptr;
+  ASSERT_NO_FATAL_FAILURE(SetUpWebUI(kWebUIToolbarElementIdentifier, &element,
+                                     &webui_toolbar_view, &web_view,
+                                     browser()));
+  base::ScopedAllowBlockingForTesting allow_blocking;
+
+  auto load_incognito_pinned_extension = [&](base::ScopedTempDir& temp_dir)
+      -> scoped_refptr<const extensions::Extension> {
+    EXPECT_TRUE(temp_dir.CreateUniqueTempDir());
+    EXPECT_TRUE(base::WriteFile(temp_dir.GetPath().AppendASCII("manifest.json"),
+                                R"({
+      "name": "Test Extension",
+      "version": "1.0",
+      "manifest_version": 3,
+      "action": {}
+    })"));
+    extensions::ChromeTestExtensionLoader loader(browser()->GetProfile());
+    loader.set_allow_incognito_access(true);
+    scoped_refptr<const extensions::Extension> ext =
+        loader.LoadExtension(temp_dir.GetPath());
+    EXPECT_TRUE(ext);
+    if (ext) {
+      auto* model = ToolbarActionsModel::Get(browser()->GetProfile());
+      if (!model->IsActionPinned(ext->id())) {
+        model->SetActionVisibility(ext->id(), true);
+      }
+    }
+    return ext;
+  };
+
+  base::ScopedTempDir temp_dir1;
+  scoped_refptr<const extensions::Extension> ext1 =
+      load_incognito_pinned_extension(temp_dir1);
+  ASSERT_TRUE(ext1);
+
+  base::ScopedTempDir temp_dir2;
+  scoped_refptr<const extensions::Extension> ext2 =
+      load_incognito_pinned_extension(temp_dir2);
+  ASSERT_TRUE(ext2);
+
+  auto* model = ToolbarActionsModel::Get(browser()->GetProfile());
+  ASSERT_TRUE(model->IsActionPinned(ext1->id()));
+  ASSERT_TRUE(model->IsActionPinned(ext2->id()));
+
+  const std::vector<std::string> expected_pinned = model->pinned_action_ids();
+  ASSERT_EQ(2u, expected_pinned.size());
+  const std::string first_id = expected_pinned[0];
+  const std::string second_id = expected_pinned[1];
+
+  BrowserWindowInterface* incognito_browser =
+      CreateIncognitoBrowser(browser()->GetProfile());
+  ASSERT_TRUE(incognito_browser);
+  WebUIToolbarWebView* incognito_toolbar =
+      GetWebUIToolbarWebView(incognito_browser);
+  ASSERT_TRUE(incognito_toolbar);
+
+  // Both extensions and the extensions menu button are displayed, and the
+  // renderer is told that none of them is reorderable.
+  const WebUIToolbarControlDelegate* incognito_delegate = incognito_toolbar;
+  const auto& states = incognito_delegate->GetState().extensions_state;
+  ASSERT_EQ(3u, states.size());
+  EXPECT_TRUE(states[0]->id->is_extension_id());
+  EXPECT_EQ(first_id, states[0]->id->get_extension_id());
+  EXPECT_TRUE(states[1]->id->is_extension_id());
+  EXPECT_EQ(second_id, states[1]->id->get_extension_id());
+  EXPECT_TRUE(states[2]->id->is_extensions_menu_button());
+  for (const auto& state : states) {
+    EXPECT_FALSE(state->reorderable);
+  }
+
+  // Reorder requests from the renderer are ignored.
+  incognito_toolbar->MoveExtensionAction(second_id, 0);
+  EXPECT_EQ(expected_pinned, model->pinned_action_ids());
+
+  incognito_toolbar->MoveExtensionActionBy(first_id, 1);
+  EXPECT_EQ(expected_pinned, model->pinned_action_ids());
+
+  incognito_toolbar->MoveExtensionActionBy(second_id, -1);
+  EXPECT_EQ(expected_pinned, model->pinned_action_ids());
+
+  // The same requests from the regular window still reorder the extensions.
+  webui_toolbar_view->MoveExtensionActionBy(second_id, -1);
+  const std::vector<std::string> expected_reordered = {second_id, first_id};
+  EXPECT_EQ(expected_reordered, model->pinned_action_ids());
 }
 
 IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewBrowserTest,
