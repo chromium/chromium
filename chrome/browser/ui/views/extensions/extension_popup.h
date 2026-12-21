@@ -59,13 +59,19 @@ class ExtensionPopup : public views::BubbleDialogDelegateView,
   // value of |arrow| remains fixed during popup resizes.  If |arrow| is
   // BOTTOM_*, then the popup 'pops up', otherwise the popup 'drops down'.
   // The actual display of the popup is delayed until the page contents
-  // finish loading in order to minimize UI flashing and resizing.
-  static void ShowPopup(BrowserWindowInterface* browser,
-                        std::unique_ptr<extensions::ExtensionViewHost> host,
-                        views::BubbleAnchor anchor,
-                        views::BubbleBorder::Arrow arrow,
-                        PopupShowAction show_action,
-                        ShowPopupCallback callback);
+  // finish loading in order to minimize UI flashing and resizing. If
+  // |activate| is false, the popup shows without activating or focusing its
+  // contents and stays open when the anchor's widget tree activates, until
+  // Activate() is called. |activate| may only be false when features::kAgents
+  // is enabled. Returns the popup.
+  static ExtensionPopup& ShowPopup(
+      BrowserWindowInterface* browser,
+      std::unique_ptr<extensions::ExtensionViewHost> host,
+      views::BubbleAnchor anchor,
+      views::BubbleBorder::Arrow arrow,
+      PopupShowAction show_action,
+      ShowPopupCallback callback,
+      bool activate = true);
 
   ExtensionPopup(const ExtensionPopup&) = delete;
   ExtensionPopup& operator=(const ExtensionPopup&) = delete;
@@ -110,6 +116,11 @@ class ExtensionPopup : public views::BubbleDialogDelegateView,
   // nested loop ends.
   void CloseDeferredIfNecessary(views::Widget::ClosedReason reason =
                                     views::Widget::ClosedReason::kUnspecified);
+
+  // Lets the popup activate and close on anchor tree activation, and activates
+  // its widget if it is already visible. Otherwise the popup activates when it
+  // is shown. May only be called when features::kAgents is enabled.
+  void Activate();
 
   // Returns the most recently constructed popup. For testing only.
   static ExtensionPopup* last_popup_for_testing();

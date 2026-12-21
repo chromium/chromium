@@ -4,22 +4,28 @@
 
 #include "chrome/browser/ui/views/extensions/extension_popup.h"
 
+#include <string_view>
+
 #include "base/functional/bind.h"
 #include "base/strings/strcat.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/extensions/extension_apitest.h"
 #include "chrome/browser/extensions/extension_view_host.h"
+#include "chrome/browser/extensions/extension_view_host_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/extensions/extension_action_test_helper.h"
+#include "chrome/browser/ui/extensions/extension_popup_types.h"
 #include "chrome/browser/ui/extensions/extensions_container.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/extensions/security_dialog_tracker.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/permissions/chip/chip_controller.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/permissions/permission_request_manager_test_api.h"
@@ -29,6 +35,7 @@
 #include "components/permissions/request_type.h"
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "content/public/browser/devtools_agent_host.h"
+#include "content/public/browser/render_widget_host_view.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_devtools_protocol_client.h"
@@ -41,6 +48,9 @@
 #include "net/test/embedded_test_server/controllable_http_response.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/gfx/native_ui_types.h"
+#include "ui/views/bubble/bubble_anchor.h"
+#include "ui/views/bubble/bubble_border.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/test/widget_activation_waiter.h"
 #include "ui/views/test/widget_test.h"
 #include "ui/views/widget/unique_widget_ptr.h"
@@ -144,6 +154,99 @@ class ExtensionPopupInteractiveUiTest : public extensions::ExtensionApiTest {
                                                   gfx::NativeWindow(),
                                                   parent->GetNativeView()));
   }
+
+ protected:
+  // Loads an extension whose popup shows `popup_html`.
+  const extensions::Extension* LoadPopupExtension(std::string_view popup_html) {
+    static constexpr char kManifest[] =
+        R"({
+             "name": "Test Extension",
+             "manifest_version": 3,
+             "action": { "default_popup": "popup.html" },
+             "version": "0.1"
+           })";
+    test_dir_.WriteManifest(kManifest);
+    test_dir_.WriteFile(FILE_PATH_LITERAL("popup.html"), popup_html);
+    return LoadExtension(test_dir_.UnpackedPath());
+  }
+
+  // Shows `extension`'s popup without activating it.
+  ExtensionPopup& ShowPopupWithoutActivation(
+      const extensions::Extension& extension) {
+    BrowserView* browser_view =
+        BrowserView::GetBrowserViewForBrowser(browser());
+    return ExtensionPopup::ShowPopup(
+        browser(),
+        extensions::ExtensionViewHostFactory::CreatePopupHost(
+            extension, extension.GetResourceURL("popup.html"), browser()),
+        views::BubbleAnchor(browser_view->toolbar()),
+        views::BubbleBorder::TOP_RIGHT, PopupShowAction::kShow,
+        ShowPopupCallback(), /*activate=*/false);
+  }
+
+  // Loads an extension with a popup and shows the popup
+  // without activating it, returning the popup once visible.
+  ExtensionPopup* ShowInactivePopup() {
+    const extensions::Extension* extension =
+        LoadPopupExtension("<html>Hello, world!</html>");
+    if (!extension) {
+      return nullptr;
+    }
+    if (!ui_test_utils::BringBrowserWindowToFront(browser())) {
+      return nullptr;
+    }
+
+    extensions::ExtensionHostTestHelper popup_waiter(profile(),
+                                                     extension->id());
+    popup_waiter.RestrictToType(extensions::mojom::ViewType::kExtensionPopup);
+    ExtensionPopup& popup = ShowPopupWithoutActivation(*extension);
+    base::WeakPtr<views::Widget> widget = popup.GetWidget()->GetWeakPtr();
+    popup_waiter.WaitForHostCompletedFirstLoad();
+    if (!base::test::RunUntil([&] { return !widget || widget->IsVisible(); }) ||
+        !widget) {
+      return nullptr;
+    }
+    return &popup;
+  }
+
+  // Shows a popup without activating it, activates it while its contents are
+  // still loading, and returns the popup once visible.
+  ExtensionPopup* ShowPopupActivatedWhileLoading() {
+    static constexpr char kSlowImgURL[] = "/slow-img";
+    net::test_server::ControllableHttpResponse slow_img_response(
+        embedded_test_server(), kSlowImgURL);
+    if (!StartEmbeddedTestServer()) {
+      return nullptr;
+    }
+    const extensions::Extension* extension = LoadPopupExtension(base::StrCat(
+        {"<html><img src='", embedded_test_server()->GetURL(kSlowImgURL).spec(),
+         "'></html>"}));
+    if (!extension) {
+      return nullptr;
+    }
+    if (!ui_test_utils::BringBrowserWindowToFront(browser())) {
+      return nullptr;
+    }
+
+    ExtensionPopup& popup = ShowPopupWithoutActivation(*extension);
+    base::WeakPtr<views::Widget> widget = popup.GetWidget()->GetWeakPtr();
+    slow_img_response.WaitForRequest();
+    if (!widget || widget->IsVisible()) {
+      return nullptr;
+    }
+    popup.Activate();
+    slow_img_response.Send(net::HTTP_OK, "image/png");
+    slow_img_response.Send("image_body");
+    slow_img_response.Done();
+    if (!base::test::RunUntil([&] { return !widget || widget->IsVisible(); }) ||
+        !widget) {
+      return nullptr;
+    }
+    return &popup;
+  }
+
+ private:
+  extensions::TestExtensionDir test_dir_;
 };
 
 // Tests unloading an extension while its popup is actively under inspection.
@@ -1100,4 +1203,125 @@ IN_PROC_BROWSER_TEST_F(ExtensionPopupInteractiveUiTest,
 
   // Wait until the popup widget is destroyed.
   EXPECT_TRUE(base::test::RunUntil([&]() { return !widget; }));
+}
+
+class ExtensionPopupAgentsInteractiveUiTest
+    : public ExtensionPopupInteractiveUiTest {
+ private:
+  base::test::ScopedFeatureList feature_list_{features::kAgents};
+};
+
+IN_PROC_BROWSER_TEST_F(ExtensionPopupAgentsInteractiveUiTest,
+                       ShowInactivePopupDoesNotActivate) {
+  ExtensionPopup* popup = ShowInactivePopup();
+  ASSERT_TRUE(popup);
+  base::WeakPtr<views::Widget> widget = popup->GetWidget()->GetWeakPtr();
+
+  EXPECT_FALSE(widget->IsActive());
+}
+
+IN_PROC_BROWSER_TEST_F(ExtensionPopupAgentsInteractiveUiTest,
+                       ShowInactivePopupKeepsBrowserActive) {
+  ExtensionPopup* popup = ShowInactivePopup();
+  ASSERT_TRUE(popup);
+
+  EXPECT_TRUE(BrowserView::GetBrowserViewForBrowser(browser())
+                  ->GetWidget()
+                  ->IsActive());
+}
+
+IN_PROC_BROWSER_TEST_F(ExtensionPopupAgentsInteractiveUiTest,
+                       ShowInactivePopupStaysOpenWhenAnchorTreeActivates) {
+  ExtensionPopup* popup = ShowInactivePopup();
+  ASSERT_TRUE(popup);
+  base::WeakPtr<views::Widget> widget = popup->GetWidget()->GetWeakPtr();
+  views::UniqueWidgetPtr dialog_widget = CreateTestDialogWidget(
+      BrowserView::GetBrowserViewForBrowser(browser())->GetWidget());
+  dialog_widget->Show();
+  views::test::WaitForWidgetActive(dialog_widget.get(), true);
+
+  ASSERT_TRUE(widget);
+  EXPECT_FALSE(widget->IsClosed());
+}
+
+IN_PROC_BROWSER_TEST_F(ExtensionPopupAgentsInteractiveUiTest,
+                       ShowInactivePopupClosesWhenSecurityDialogShown) {
+  ExtensionPopup* popup = ShowInactivePopup();
+  ASSERT_TRUE(popup);
+  base::WeakPtr<views::Widget> widget = popup->GetWidget()->GetWeakPtr();
+  views::UniqueWidgetPtr security_widget = CreateTestDialogWidget(
+      BrowserView::GetBrowserViewForBrowser(browser())->GetWidget());
+  extensions::SecurityDialogTracker::GetInstance()->AddSecurityDialog(
+      security_widget.get());
+  security_widget->Show();
+  views::test::WidgetVisibleWaiter(security_widget.get()).Wait();
+
+  ExpectWidgetDestroy(widget);
+}
+
+IN_PROC_BROWSER_TEST_F(ExtensionPopupAgentsInteractiveUiTest,
+                       PromotedInactivePopupClosesWhenAnchorTreeActivates) {
+  ExtensionPopup* popup = ShowInactivePopup();
+  ASSERT_TRUE(popup);
+  base::WeakPtr<views::Widget> widget = popup->GetWidget()->GetWeakPtr();
+  popup->Activate();
+  views::test::WaitForWidgetActive(widget.get(), true);
+
+  views::UniqueWidgetPtr dialog_widget = CreateTestDialogWidget(
+      BrowserView::GetBrowserViewForBrowser(browser())->GetWidget());
+  dialog_widget->Show();
+
+  ExpectWidgetDestroy(widget);
+}
+
+IN_PROC_BROWSER_TEST_F(ExtensionPopupAgentsInteractiveUiTest,
+                       PromotedInactivePopupFocusesContents) {
+  ExtensionPopup* popup = ShowInactivePopup();
+  ASSERT_TRUE(popup);
+  base::WeakPtr<views::Widget> widget = popup->GetWidget()->GetWeakPtr();
+  popup->Activate();
+  views::test::WaitForWidgetActive(widget.get(), true);
+
+  EXPECT_EQ(ExtensionPopup::last_popup_for_testing()->GetInitiallyFocusedView(),
+            widget->GetFocusManager()->GetFocusedView());
+}
+
+IN_PROC_BROWSER_TEST_F(ExtensionPopupAgentsInteractiveUiTest,
+                       PopupActivatedWhileLoadingActivatesWhenShown) {
+  ExtensionPopup* popup = ShowPopupActivatedWhileLoading();
+  ASSERT_TRUE(popup);
+  base::WeakPtr<views::Widget> widget = popup->GetWidget()->GetWeakPtr();
+  views::test::WaitForWidgetActive(widget.get(), true);
+
+  EXPECT_TRUE(widget->IsActive());
+}
+
+IN_PROC_BROWSER_TEST_F(ExtensionPopupAgentsInteractiveUiTest,
+                       PopupActivatedWhileLoadingFocusesContents) {
+  ExtensionPopup* popup = ShowPopupActivatedWhileLoading();
+  ASSERT_TRUE(popup);
+  base::WeakPtr<views::Widget> widget = popup->GetWidget()->GetWeakPtr();
+  views::test::WaitForWidgetActive(widget.get(), true);
+
+  EXPECT_TRUE(base::test::RunUntil([&] {
+    return popup->host()
+        ->host_contents()
+        ->GetRenderWidgetHostView()
+        ->HasFocus();
+  }));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ExtensionPopupAgentsInteractiveUiTest,
+    PopupActivatedWhileLoadingClosesWhenAnchorTreeActivates) {
+  ExtensionPopup* popup = ShowPopupActivatedWhileLoading();
+  ASSERT_TRUE(popup);
+  base::WeakPtr<views::Widget> widget = popup->GetWidget()->GetWeakPtr();
+  views::test::WaitForWidgetActive(widget.get(), true);
+
+  views::UniqueWidgetPtr dialog_widget = CreateTestDialogWidget(
+      BrowserView::GetBrowserViewForBrowser(browser())->GetWidget());
+  dialog_widget->Show();
+
+  ExpectWidgetDestroy(widget);
 }

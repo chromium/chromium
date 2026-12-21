@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/task/single_thread_task_runner.h"
@@ -16,6 +17,7 @@
 #include "chrome/browser/ui/views/bubble_anchor_util_views.h"
 #include "chrome/browser/ui/views/extensions/security_dialog_tracker.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/common/chrome_features.h"
 #include "components/javascript_dialogs/app_modal_dialog_queue.h"
 #include "components/web_modal/web_modal_utils.h"
 #include "content/public/browser/browser_context.h"
@@ -29,6 +31,7 @@
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/native/native_view_host.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/layout/fill_layout.h"
 #include "ui/views/style/platform_style.h"
 #include "ui/views/widget/widget.h"
@@ -70,16 +73,25 @@ ExtensionPopup* ExtensionPopup::last_popup_for_testing() {
 }
 
 // static
-void ExtensionPopup::ShowPopup(
+ExtensionPopup& ExtensionPopup::ShowPopup(
     BrowserWindowInterface* browser,
     std::unique_ptr<extensions::ExtensionViewHost> host,
     views::BubbleAnchor anchor,
     views::BubbleBorder::Arrow arrow,
     PopupShowAction show_action,
-    ShowPopupCallback callback) {
+    ShowPopupCallback callback,
+    bool activate) {
+  CHECK(activate || base::FeatureList::IsEnabled(features::kAgents));
   auto* popup = new ExtensionPopup(browser, std::move(host), anchor, arrow,
                                    show_action, std::move(callback));
-  views::BubbleDialogDelegateView::CreateBubble(popup);
+  views::Widget* widget = views::BubbleDialogDelegateView::CreateBubble(popup);
+  CHECK(widget);
+  // A platform window's activatability is fixed when its widget is created, so
+  // create it activatable and only make the delegate refuse activation. This
+  // lets the popup be activated later.
+  if (!activate) {
+    popup->SetCanActivate(false);
+  }
 
   // Check that the preferred adjustment is set to mirror to match
   // the assumption in the logic to calculate max bounds.
@@ -93,6 +105,15 @@ void ExtensionPopup::ShowPopup(
       native_view, wm::WINDOW_VISIBILITY_ANIMATION_TYPE_VERTICAL);
   wm::SetWindowVisibilityAnimationVerticalPosition(native_view, -3.0f);
 #endif
+  return *popup;
+}
+
+void ExtensionPopup::Activate() {
+  CHECK(base::FeatureList::IsEnabled(features::kAgents));
+  SetCanActivate(true);
+  if (GetWidget()->IsVisible()) {
+    GetWidget()->Activate();
+  }
 }
 
 ExtensionPopup::~ExtensionPopup() {
@@ -190,6 +211,12 @@ void ExtensionPopup::OnWidgetTreeActivated(views::Widget* root_widget,
           FROM_HERE,
           base::BindOnce(&ExtensionPopup::CloseIfSecurityDialogPresent,
                          deferred_close_weak_ptr_factory_.GetWeakPtr()));
+      return;
+    }
+
+    // A popup that can't activate, e.g. one shown for a hover, is closed by
+    // whoever showed it.
+    if (!CanActivate()) {
       return;
     }
     CloseUnlessBlockedByInspectionOrJSDialog();
@@ -382,11 +409,19 @@ void ExtensionPopup::ShowBubble() {
     return;
   }
 
-  GetWidget()->Show();
+  if (CanActivate()) {
+    GetWidget()->Show();
+  } else {
+    GetWidget()->ShowInactive();
+    // Focus the contents once the popup is activated.
+    GetWidget()->GetFocusManager()->SetStoredFocusView(extension_view_);
+  }
   withheld_from_view_.reset();
 
   // Focus on the host contents when the bubble is first shown.
-  host_->host_contents()->Focus();
+  if (CanActivate()) {
+    host_->host_contents()->Focus();
+  }
 
   if (show_action_ == PopupShowAction::kShowAndInspect) {
     DevToolsWindow::OpenDevToolsWindow(
