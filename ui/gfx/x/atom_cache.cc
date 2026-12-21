@@ -116,6 +116,7 @@ constexpr auto kAtomsToCache = std::to_array<const char* const>({
     "_GTK_SHOW_WINDOW_MENU",
     "_GTK_THEME_VARIANT",
     "_GTK_UNIQUE_BUS_NAME",
+    "_GTK_WORKAREAS",
     "_ICC_PROFILE",
     "_MOTIF_WM_HINTS",
     "_NETSCAPE_URL",
