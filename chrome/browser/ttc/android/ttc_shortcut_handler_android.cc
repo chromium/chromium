@@ -99,12 +99,12 @@ class WindowAcceleratorRegistry
 TtcShortcutHandlerAndroid::TtcShortcutHandlerAndroid(
     std::unique_ptr<Delegate> delegate,
     std::unique_ptr<AcceleratorRegistry> registry,
-    PrefService* prefs)
+    Profile& profile)
     : delegate_(std::move(delegate)), registry_(std::move(registry)) {
   CHECK(delegate_);
   CHECK(registry_);
-  CHECK(prefs);
-  pref_registrar_.Init(prefs);
+  profile_observation_.Observe(&profile);
+  pref_registrar_.Init(profile.GetPrefs());
   // base::Unretained() is safe: `this` owns `pref_registrar_`.
   auto update = base::BindRepeating(
       &TtcShortcutHandlerAndroid::UpdateRegistrations, base::Unretained(this));
@@ -147,6 +147,17 @@ bool TtcShortcutHandlerAndroid::AcceleratorPressed(
 
 bool TtcShortcutHandlerAndroid::CanHandleAccelerators() const {
   return true;
+}
+
+void TtcShortcutHandlerAndroid::OnProfileWillBeDestroyed(Profile* profile) {
+  // The prefs go away with the profile, so stop reading and observing them.
+  // Nothing is left registered, so the shortcuts are no longer handled.
+  if (holding_) {
+    StopHolding();
+  }
+  UnregisterAll();
+  pref_registrar_.Reset();
+  profile_observation_.Reset();
 }
 
 void TtcShortcutHandlerAndroid::UpdateRegistrations() {
@@ -226,7 +237,7 @@ static int64_t JNI_TtcShortcutHandler_Init(JNIEnv* env,
   return reinterpret_cast<int64_t>(new TtcShortcutHandlerAndroid(
       std::make_unique<JavaDelegate>(java_obj),
       std::make_unique<WindowAcceleratorRegistry>(window),
-      profile->GetOriginalProfile()->GetPrefs()));
+      *profile->GetOriginalProfile()));
 }
 
 }  // namespace ttc

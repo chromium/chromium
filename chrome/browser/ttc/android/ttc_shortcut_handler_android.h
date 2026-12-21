@@ -10,10 +10,12 @@
 #include <memory>
 #include <vector>
 
+#include "base/scoped_observation.h"
+#include "chrome/browser/profiles/profile_observer.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "ui/base/accelerators/accelerator.h"
 
-class PrefService;
+class Profile;
 
 namespace ttc {
 
@@ -24,7 +26,12 @@ namespace ttc {
 // registered with the window's ui::AcceleratorManagerAndroid, like other
 // customizable shortcuts on Android. Presses and releases are reported to the
 // Java TtcShortcutHandler.
-class TtcShortcutHandlerAndroid : public ui::AcceleratorTarget {
+//
+// Java owns this object and destroys it with the window, which may be after the
+// profile whose prefs it reads. So it stops handling the shortcuts when that
+// profile is about to be destroyed.
+class TtcShortcutHandlerAndroid : public ui::AcceleratorTarget,
+                                  public ProfileObserver {
  public:
   // Receives the shortcuts' presses and releases. Outside of tests, this is the
   // Java TtcShortcutHandler.
@@ -56,9 +63,10 @@ class TtcShortcutHandlerAndroid : public ui::AcceleratorTarget {
                             ui::AcceleratorTarget* target) = 0;
   };
 
+  // `profile` is the profile whose prefs hold the shortcuts.
   TtcShortcutHandlerAndroid(std::unique_ptr<Delegate> delegate,
                             std::unique_ptr<AcceleratorRegistry> registry,
-                            PrefService* prefs);
+                            Profile& profile);
   TtcShortcutHandlerAndroid(const TtcShortcutHandlerAndroid&) = delete;
   TtcShortcutHandlerAndroid& operator=(const TtcShortcutHandlerAndroid&) =
       delete;
@@ -70,6 +78,9 @@ class TtcShortcutHandlerAndroid : public ui::AcceleratorTarget {
   // ui::AcceleratorTarget:
   bool AcceleratorPressed(const ui::Accelerator& accelerator) override;
   bool CanHandleAccelerators() const override;
+
+  // ProfileObserver:
+  void OnProfileWillBeDestroyed(Profile* profile) override;
 
  private:
   // Registers the shortcuts the prefs currently hold, replacing any that were
@@ -87,6 +98,7 @@ class TtcShortcutHandlerAndroid : public ui::AcceleratorTarget {
   const std::unique_ptr<Delegate> delegate_;
   const std::unique_ptr<AcceleratorRegistry> registry_;
   PrefChangeRegistrar pref_registrar_;
+  base::ScopedObservation<Profile, ProfileObserver> profile_observation_{this};
 
   ui::Accelerator keyboard_shortcut_;
   ui::Accelerator hold_to_speak_shortcut_;

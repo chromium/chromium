@@ -9,7 +9,9 @@
 
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/ttc/core/prefs.h"
-#include "components/prefs/testing_pref_service.h"
+#include "chrome/test/base/testing_profile.h"
+#include "components/prefs/pref_service.h"
+#include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/accelerators/accelerator.h"
@@ -71,12 +73,11 @@ class FakeAcceleratorRegistry
 class TtcShortcutHandlerAndroidTest : public testing::Test {
  protected:
   TtcShortcutHandlerAndroidTest() {
-    RegisterProfilePrefs(prefs_.registry());
     auto delegate = std::make_unique<StrictMock<MockDelegate>>();
     delegate_ = delegate.get();
     handler_ = std::make_unique<TtcShortcutHandlerAndroid>(
         std::move(delegate),
-        std::make_unique<FakeAcceleratorRegistry>(&manager_), &prefs_);
+        std::make_unique<FakeAcceleratorRegistry>(&manager_), *profile_);
   }
 
   void DestroyHandler() {
@@ -91,13 +92,15 @@ class TtcShortcutHandlerAndroidTest : public testing::Test {
   }
 
   void SetKeyboardShortcut(const char* value) {
-    prefs_.SetString(prefs::kTtcKeyboardShortcut, value);
+    profile_->GetPrefs()->SetString(prefs::kTtcKeyboardShortcut, value);
   }
   void SetHoldToSpeakShortcut(const char* value) {
-    prefs_.SetString(prefs::kTtcHoldToSpeakShortcut, value);
+    profile_->GetPrefs()->SetString(prefs::kTtcHoldToSpeakShortcut, value);
   }
 
-  TestingPrefServiceSimple prefs_;
+  content::BrowserTaskEnvironment task_environment_;
+  // The profile whose prefs hold the shortcuts.
+  std::unique_ptr<TestingProfile> profile_ = std::make_unique<TestingProfile>();
   ui::AcceleratorManager manager_;
   std::unique_ptr<TtcShortcutHandlerAndroid> handler_;
   raw_ptr<StrictMock<MockDelegate>> delegate_ = nullptr;
@@ -238,6 +241,30 @@ TEST_F(TtcShortcutHandlerAndroidTest, DestroyUnregistersShortcuts) {
 
   DestroyHandler();
   EXPECT_TRUE(manager_.IsEmpty());
+}
+
+// Java destroys the handler with its window, which may be after the profile.
+TEST_F(TtcShortcutHandlerAndroidTest, ProfileDestroyedBeforeHandler) {
+  EXPECT_FALSE(manager_.IsEmpty());
+
+  profile_.reset();
+  EXPECT_TRUE(manager_.IsEmpty());
+  EXPECT_FALSE(Send(kAltShiftK));
+
+  DestroyHandler();
+}
+
+// A hold ends with the profile, so that the delegate isn't left holding.
+TEST_F(TtcShortcutHandlerAndroidTest, ProfileDestroyedEndsHold) {
+  EXPECT_CALL(*delegate_, OnHoldToSpeakStarted());
+  Send(kAltShiftSpace);
+
+  EXPECT_CALL(*delegate_, OnHoldToSpeakEnded());
+  profile_.reset();
+  EXPECT_TRUE(manager_.IsEmpty());
+  EXPECT_FALSE(Send(Released(ui::VKEY_SPACE, kAltShift)));
+
+  DestroyHandler();
 }
 
 }  // namespace
