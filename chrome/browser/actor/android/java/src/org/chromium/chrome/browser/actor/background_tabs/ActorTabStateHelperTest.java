@@ -758,6 +758,7 @@ public class ActorTabStateHelperTest {
         when(mTabModelSelector.getTabById(TAB_ID)).thenReturn(mTab);
         when(mTab.isIncognito()).thenReturn(false);
         when(mTabModel.indexOf(mTab)).thenReturn(1);
+        when(mLayoutManager.isLayoutVisible(LayoutType.HUB)).thenReturn(false);
 
         Tab selected =
                 ActorTabStateHelper.selectTabAndShow(mTabModelSelector, mLayoutManager, TAB_ID);
@@ -765,10 +766,11 @@ public class ActorTabStateHelperTest {
         assertEquals(mTab, selected);
         verify(mTabModelSelector).selectModel(false);
         verify(mTabModel).setIndex(1, TabSelectionType.FROM_USER);
+        verify(mLayoutManager, never()).showLayout(anyInt(), anyBoolean());
     }
 
     @Test
-    public void testSelectTabAndShow_hubVisible_switchesToBrowsing() {
+    public void testSelectTabAndShow_hubLayoutVisible_switchesToBrowsingAfterSelection() {
         when(mTabModelSelector.getTabById(TAB_ID)).thenReturn(mTab);
         when(mTab.isIncognito()).thenReturn(false);
         when(mTabModel.indexOf(mTab)).thenReturn(1);
@@ -776,7 +778,10 @@ public class ActorTabStateHelperTest {
 
         ActorTabStateHelper.selectTabAndShow(mTabModelSelector, mLayoutManager, TAB_ID);
 
-        verify(mLayoutManager).showLayout(LayoutType.BROWSING, false);
+        InOrder order = inOrder(mTabModelSelector, mTabModel, mLayoutManager);
+        order.verify(mTabModelSelector).selectModel(false);
+        order.verify(mTabModel).setIndex(1, TabSelectionType.FROM_USER);
+        order.verify(mLayoutManager).showLayout(LayoutType.BROWSING, false);
     }
 
     @Test

@@ -1831,12 +1831,19 @@ public class IntentHandler {
         return intent;
     }
 
+    /**
+     * Returns the tab ID to bring to front from a trusted Chrome intent, or {@link
+     * Tab#INVALID_TAB_ID} if not present or untrusted. For Actor intents, prefers the live task's
+     * target tab ID when available and must be called on the UI thread.
+     */
     public static @TabId int getBringTabToFrontId(Intent intent) {
         if (!wasIntentSenderChrome(intent)) return Tab.INVALID_TAB_ID;
-        final @TabId int tabId =
-                IntentUtils.safeGetIntExtra(intent, BRING_TAB_TO_FRONT_EXTRA, Tab.INVALID_TAB_ID);
-        if (tabId != Tab.INVALID_TAB_ID) return tabId;
-        return ActorForegroundServiceController.resolveActorIntentTabId(intent);
+        if (isActorBringToFrontIntent(intent)) {
+            final @TabId int liveTabId =
+                    ActorForegroundServiceController.resolveActorIntentTabId(intent);
+            if (liveTabId != Tab.INVALID_TAB_ID) return liveTabId;
+        }
+        return IntentUtils.safeGetIntExtra(intent, BRING_TAB_TO_FRONT_EXTRA, Tab.INVALID_TAB_ID);
     }
 
     /** Sets the Bring Tab to Front ID extra for a given intent. */
