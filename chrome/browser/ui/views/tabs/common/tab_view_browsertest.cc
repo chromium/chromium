@@ -2871,6 +2871,58 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabViewTest, HideContentsWhenVeryNarrow) {
   }
 }
 
+IN_PROC_BROWSER_TEST_F(HorizontalTabViewTest,
+                       PreferredSizeClampsWidthWhileLayoutUsesLiveWidth) {
+  TabView* tab_view = GetTabView(0);
+  ASSERT_TRUE(tab_view);
+  const TabStyle* tab_style = tab_view->tab_styling()->tab_style();
+  const int height = tab_style->GetStandardHeight();
+  const int unsplit_width = tab_style->GetStandardWidth(/*is_split=*/false);
+  const int wide_available_width = unsplit_width * 2;
+
+  // Bounded available widths larger than the tab's preferred width remain
+  // clamped in GetPreferredSize() for unpinned, pinned, and split tabs.
+  EXPECT_EQ(tab_view->GetPreferredSize(
+                views::SizeBounds(wide_available_width, height)),
+            gfx::Size(unsplit_width, height));
+
+  tab_strip_model()->SetTabPinned(0, true);
+  tab_view = GetTabView(0);
+  ASSERT_TRUE(tab_view);
+  ASSERT_TRUE(tab_view->pinned());
+  EXPECT_EQ(tab_view->GetPreferredSize(
+                views::SizeBounds(wide_available_width, height)),
+            gfx::Size(tab_style->GetPinnedWidth(/*is_split=*/false), height));
+
+  tab_strip_model()->SetTabPinned(0, false);
+  AppendTab();
+  tab_strip_model()->ActivateTabAt(0);
+  tab_strip_model()->AddToNewSplit(
+      {1}, split_tabs::SplitTabVisualData(),
+      split_tabs::SplitTabCreatedSource::kTabContextMenu);
+  tab_view = GetTabView(0);
+  ASSERT_TRUE(tab_view);
+  ASSERT_TRUE(tab_view->split());
+
+  const int split_width = tab_style->GetStandardWidth(/*is_split=*/true);
+  ASSERT_LT(split_width, unsplit_width);
+  EXPECT_EQ(tab_view->GetPreferredSize(
+                views::SizeBounds(wide_available_width, height)),
+            gfx::Size(split_width, height));
+
+  // Laying out a split tab at a live width wider than its preferred split width
+  // (e.g. while animating down from unsplit width) still uses the live width.
+  tab_view->SetBounds(0, 0, split_width, height);
+  LayoutTab(tab_view);
+  const int close_button_x_at_split_width =
+      tab_view->close_button_for_testing()->x();
+
+  tab_view->SetBounds(0, 0, unsplit_width, height);
+  LayoutTab(tab_view);
+  EXPECT_GT(tab_view->close_button_for_testing()->x(),
+            close_button_x_at_split_width);
+}
+
 namespace {
 
 class TestCustomThemeSupplier : public CustomThemeSupplier {

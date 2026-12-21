@@ -19,6 +19,12 @@ class TabViewHorizontalLayout : public TabView::LayoutManager,
   TabViewHorizontalLayout& operator=(const TabViewHorizontalLayout&) = delete;
   ~TabViewHorizontalLayout() override;
 
+  // views::LayoutManagerBase:
+  gfx::Size GetPreferredSize(const views::View* host) const override;
+  gfx::Size GetPreferredSize(
+      const views::View* host,
+      const views::SizeBounds& available_size) const override;
+
   // TabView::LayoutManager:
   void OnTabClosing() override;
 
