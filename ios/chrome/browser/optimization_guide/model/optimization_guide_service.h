@@ -207,10 +207,13 @@ class OptimizationGuideService
   // tabs. Will be null if the user is off the record.
   std::unique_ptr<optimization_guide::TabUrlProvider> tab_url_provider_;
 
+  // The logger that plumbs the debug logs to the optimization guide
+  // internals page. Must outlive `hints_manager_` and
+  // `model_execution_manager_`.
+  std::unique_ptr<OptimizationGuideLogger> optimization_guide_logger_;
+
   // Manages the storing, loading, and fetching of hints.
   std::unique_ptr<optimization_guide::HintsManager> hints_manager_;
-
-  raw_ptr<OptimizationGuideLogger> optimization_guide_logger_;
 
   // Manages the model execution. Not created for off the record profiles.
   std::unique_ptr<optimization_guide::ModelExecutionManager>

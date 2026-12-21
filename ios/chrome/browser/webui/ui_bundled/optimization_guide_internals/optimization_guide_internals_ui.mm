@@ -4,10 +4,12 @@
 
 #import "ios/chrome/browser/webui/ui_bundled/optimization_guide_internals/optimization_guide_internals_ui.h"
 
+#import "base/functional/bind.h"
 #import "components/grit/optimization_guide_internals_resources.h"
 #import "components/grit/optimization_guide_internals_resources_map.h"
 #import "components/optimization_guide/core/delivery/prediction_manager.h"
 #import "components/optimization_guide/core/model_quality/model_quality_logs_uploader_service.h"
+#import "components/optimization_guide/core/optimization_guide_logger.h"
 #import "components/optimization_guide/optimization_guide_internals/webui/optimization_guide_internals_page_handler_impl.h"
 #import "components/optimization_guide/optimization_guide_internals/webui/url_constants.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service.h"
@@ -74,7 +76,9 @@ void OptimizationGuideInternalsUI::CreatePageHandler(
     mojo::PendingRemote<optimization_guide_internals::mojom::Page> page) {
   optimization_guide_internals_page_handler_ =
       std::make_unique<OptimizationGuideInternalsPageHandlerImpl>(
-          std::move(page), optimization_guide_logger_);
+          std::move(page), optimization_guide_logger_,
+          OptimizationGuideLogger::GetInstance(),
+          base::BindRepeating([]() { return true; }));
 }
 
 void OptimizationGuideInternalsUI::RequestDownloadedModelsInfo(

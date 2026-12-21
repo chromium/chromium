@@ -287,6 +287,7 @@ test("components_unittests") {
     "//components/open_from_clipboard:unit_tests",
     "//components/openscreen_platform:unittests",
     "//components/optimization_guide/core:unit_tests",
+    "//components/optimization_guide/optimization_guide_internals/webui:unit_tests",
     "//components/origin_gating/core:unit_tests",
     "//components/os_crypt/browser:unit_tests",
     "//components/os_crypt/common:unit_tests",

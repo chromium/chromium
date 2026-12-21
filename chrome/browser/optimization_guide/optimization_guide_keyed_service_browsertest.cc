@@ -11,6 +11,7 @@
 #include "base/feature_list.h"
 #include "base/logging.h"
 #include "base/run_loop.h"
+#include "base/scoped_observation.h"
 #include "base/strings/escape.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -48,6 +49,7 @@
 #include "components/optimization_guide/core/model_quality/model_quality_log_entry.h"
 #include "components/optimization_guide/core/model_quality/model_quality_logs_uploader_service.h"
 #include "components/optimization_guide/core/optimization_guide_features.h"
+#include "components/optimization_guide/core/optimization_guide_logger.h"
 #include "components/optimization_guide/core/optimization_guide_permissions_util.h"
 #include "components/optimization_guide/proto/hints.pb.h"
 #include "components/optimization_guide/proto/model_quality_service.pb.h"
@@ -1637,6 +1639,71 @@ IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
   base::RunLoop().RunUntilIdle();
   content::RunAllTasksUntilIdle();
   EXPECT_EQ(1, url_loader_factory.NumPending());
+}
+
+IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
+                       LoggerIsProfileScopedAndIsolatedFromIncognito) {
+  class RecordingLoggerObserver : public OptimizationGuideLogger::Observer {
+   public:
+    void OnLogMessageAdded(
+        base::Time event_time,
+        optimization_guide_common::mojom::LogSource log_source,
+        const std::string& source_file,
+        int source_line,
+        const std::string& message) override {
+      messages_.push_back(message);
+    }
+
+    const std::vector<std::string>& messages() const { return messages_; }
+
+   private:
+    std::vector<std::string> messages_;
+  };
+
+  OptimizationGuideKeyedService* regular_service = service();
+  Profile* otr_profile =
+      browser()->GetProfile()->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  OptimizationGuideKeyedService* otr_service =
+      OptimizationGuideKeyedServiceFactory::GetForProfile(otr_profile);
+  ASSERT_TRUE(regular_service);
+  ASSERT_TRUE(otr_service);
+
+  OptimizationGuideLogger* regular_logger =
+      regular_service->GetOptimizationGuideLogger();
+  OptimizationGuideLogger* otr_logger =
+      otr_service->GetOptimizationGuideLogger();
+  ASSERT_TRUE(regular_logger);
+  ASSERT_TRUE(otr_logger);
+
+  EXPECT_NE(regular_logger, otr_logger);
+  EXPECT_NE(regular_logger, OptimizationGuideLogger::GetInstance());
+  EXPECT_NE(otr_logger, OptimizationGuideLogger::GetInstance());
+
+  RecordingLoggerObserver observer;
+  base::ScopedObservation<OptimizationGuideLogger,
+                          OptimizationGuideLogger::Observer>
+      observation(&observer);
+  observation.Observe(regular_logger);
+
+  EXPECT_TRUE(regular_logger->ShouldEnableDebugLogs());
+  EXPECT_FALSE(otr_logger->ShouldEnableDebugLogs());
+
+  const GURL regular_url("https://regular.example/page");
+  regular_service->CanApplyOptimization(regular_url, proto::NOSCRIPT,
+                                        /*optimization_metadata=*/nullptr);
+
+  const GURL secret_otr_url(
+      "https://incognito.example/oauth/callback?code=SECRET_TOKEN#frag");
+  otr_service->CanApplyOptimization(secret_otr_url, proto::NOSCRIPT,
+                                    /*optimization_metadata=*/nullptr);
+
+  EXPECT_THAT(observer.messages(),
+              ::testing::Contains(::testing::HasSubstr("regular.example")));
+  for (const std::string& message : observer.messages()) {
+    EXPECT_THAT(message,
+                ::testing::Not(::testing::HasSubstr("incognito.example")));
+    EXPECT_THAT(message, ::testing::Not(::testing::HasSubstr("SECRET_TOKEN")));
+  }
 }
 
 }  // namespace optimization_guide

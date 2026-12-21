@@ -39,3 +39,18 @@ mojom("mojo_bindings") {
     "//mojo/public/mojom/base",
   ]
 }
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "optimization_guide_internals_page_handler_impl_unittest.cc" ]
+  deps = [
+    ":webui",
+    "//base",
+    "//base/test:test_support",
+    "//components/optimization_guide/core",
+    "//components/optimization_guide/core:interfaces",
+    "//mojo/public/cpp/bindings",
+    "//testing/gmock",
+    "//testing/gtest",
+  ]
+}

@@ -53,6 +53,11 @@ class OptimizationGuideLogger {
   // Capacity limit for |recent_log_messages_|.
   static constexpr size_t kMaxRecentLogMessages = 700;
 
+  // Returns the process-global logger instance. Only use this for
+  // process-global components without a profile/user context (e.g.,
+  // PredictionManager). Callers must not log profile-specific or user-specific
+  // data (such as navigated URLs) to this instance; use the profile-scoped
+  // OptimizationGuideLogger owned by OptimizationGuideKeyedService instead.
   static OptimizationGuideLogger* GetInstance();
   OptimizationGuideLogger();
   ~OptimizationGuideLogger();

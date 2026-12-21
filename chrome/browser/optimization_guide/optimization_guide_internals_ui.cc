@@ -8,9 +8,11 @@
 #include <memory>
 #include <vector>
 
+#include "base/functional/bind.h"
 #include "base/hash/hash.h"
 #include "base/i18n/time_formatting.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
@@ -22,6 +24,7 @@
 #include "components/optimization_guide/core/model_quality/model_quality_logs_uploader_service.h"
 #include "components/optimization_guide/core/model_quality/model_quality_prefs.h"
 #include "components/optimization_guide/core/model_quality/model_quality_util.h"
+#include "components/optimization_guide/core/optimization_guide_logger.h"
 #include "components/optimization_guide/optimization_guide_internals/webui/optimization_guide_internals.mojom.h"
 #include "components/optimization_guide/optimization_guide_internals/webui/optimization_guide_internals_page_handler_impl.h"
 #include "components/optimization_guide/proto/model_execution.pb.h"
@@ -30,6 +33,26 @@
 #include "content/public/browser/web_ui_data_source.h"
 #include "third_party/icu/source/i18n/unicode/timezone.h"
 #include "ui/webui/webui_util.h"
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "components/user_manager/user_manager.h"
+#endif
+
+namespace {
+
+bool IsGlobalOptimizationGuideLogsAllowed() {
+#if BUILDFLAG(IS_CHROMEOS)
+  // Do not expose process-global debug logs when multiple users are logged in
+  // so that cross-user data cannot be observed across profiles. Fail closed
+  // when `UserManager` is uninitialized.
+  return user_manager::UserManager::IsInitialized() &&
+         user_manager::UserManager::Get()->GetLoggedInUsers().size() <= 1;
+#else
+  return true;
+#endif
+}
+
+}  // namespace
 
 bool OptimizationGuideInternalsUIConfig::IsWebUIEnabled(
     content::BrowserContext* browser_context) {
@@ -69,7 +92,9 @@ void OptimizationGuideInternalsUI::CreatePageHandler(
       service->GetOptimizationGuideLogger();
   optimization_guide_internals_page_handler_ =
       std::make_unique<OptimizationGuideInternalsPageHandlerImpl>(
-          std::move(page), optimization_guide_logger);
+          std::move(page), optimization_guide_logger,
+          OptimizationGuideLogger::GetInstance(),
+          base::BindRepeating(&IsGlobalOptimizationGuideLogsAllowed));
 }
 
 void OptimizationGuideInternalsUI::RequestDownloadedModelsInfo(

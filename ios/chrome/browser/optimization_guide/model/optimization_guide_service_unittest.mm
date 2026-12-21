@@ -20,6 +20,7 @@
 #import "components/optimization_guide/core/hints/optimization_guide_navigation_data.h"
 #import "components/optimization_guide/core/hints/test_hints_config.h"
 #import "components/optimization_guide/core/optimization_guide_features.h"
+#import "components/optimization_guide/core/optimization_guide_logger.h"
 #import "components/optimization_guide/core/optimization_guide_permissions_util.h"
 #import "components/saved_tab_groups/test_support/fake_tab_group_sync_service.h"
 #import "components/sync_preferences/pref_service_syncable.h"
@@ -641,4 +642,25 @@ TEST_F(OptimizationGuideServiceTest, SetModelDownloadSchedulingParams) {
 
   EXPECT_FALSE(prediction_manager->GetRegisteredOptimizationTargets().contains(
       optimization_guide::proto::OPTIMIZATION_TARGET_PASSAGE_EMBEDDER));
+}
+
+// Tests that regular and off-the-record profiles each receive a distinct
+// profile-scoped OptimizationGuideLogger separate from the global instance.
+TEST_F(OptimizationGuideServiceTest, LoggerIsProfileScoped) {
+  CreateOTRProfile();
+  ProfileIOS* otr_profile = profile_->GetOffTheRecordProfile();
+  OptimizationGuideService* otr_ogs =
+      OptimizationGuideServiceFactory::GetForProfile(otr_profile);
+  ASSERT_NE(optimization_guide_service(), nullptr);
+  ASSERT_NE(otr_ogs, nullptr);
+
+  OptimizationGuideLogger* regular_logger =
+      optimization_guide_service()->GetOptimizationGuideLogger();
+  OptimizationGuideLogger* otr_logger = otr_ogs->GetOptimizationGuideLogger();
+  ASSERT_NE(regular_logger, nullptr);
+  ASSERT_NE(otr_logger, nullptr);
+
+  EXPECT_NE(regular_logger, otr_logger);
+  EXPECT_NE(regular_logger, OptimizationGuideLogger::GetInstance());
+  EXPECT_NE(otr_logger, OptimizationGuideLogger::GetInstance());
 }
