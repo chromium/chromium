@@ -106,12 +106,12 @@ CAShapeLayer* CreateColumnsMaskLayer(CGRect bounds, UIEdgeInsets side_insets) {
   contentImageView.alpha = 1;
   [animatedView addSubview:contentImageView];
 
-  // Create and set the content snapshot's frame.
+  // Create and set the content snapshot's frame, over the content area.
   CGFloat originFrameAspectRatio =
       originFrame.size.width / originFrame.size.height;
-  CGRect imageViewOriginFrame = TabGridAnimationSnapshotFrame(
-      contentRect, destinationFrame.size.width, contentSnapshot.size.width,
-      topToolbarHeight, contentWidth / originFrameAspectRatio);
+  CGRect imageViewOriginFrame =
+      CGRectMake(contentX, topToolbarHeight, contentWidth,
+                 contentWidth / originFrameAspectRatio);
   contentImageView.frame = imageViewOriginFrame;
 
   // Create the content snapshot's destination frame.

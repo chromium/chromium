@@ -73,10 +73,9 @@
   contentImageView.alpha = 1;
   [animatedView addSubview:contentImageView];
 
-  // Create and set the content snapshot's frame.
-  contentImageView.frame = TabGridAnimationSnapshotFrame(
-      contentRect, originFrame.size.width, contentSnapshot.size.width,
-      topToolbarHeight, contentSnapshot.size.height);
+  // Create and set the content snapshot's frame, over the content area.
+  contentImageView.frame = CGRectMake(contentX, topToolbarHeight, contentWidth,
+                                      contentSnapshot.size.height);
 
   // Needed so that the contentImageView's innerImageView frame is not
   // CGRectZero when the animation starts.

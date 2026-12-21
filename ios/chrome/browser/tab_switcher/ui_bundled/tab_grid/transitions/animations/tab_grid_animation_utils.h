@@ -44,18 +44,6 @@ bool TabGridAnimationHasColumns(UIEdgeInsets side_insets);
 // transition: only the returned content area is zoomed.
 CGRect TabGridAnimationContentRect(CGRect bounds, UIEdgeInsets side_insets);
 
-// Returns the frame of a content snapshot of `snapshot_width`, at `top` with
-// `height`: over `full_width` when the snapshot spans the vertical sidebar's
-// columns (wider than `content_rect` and matching `full_width`, e.g. the NTP's)
-// so that it keeps its scale while the mask hides the columns, and over
-// `content_rect` otherwise (including snapshots from wider layouts such as
-// unfolded or landscape).
-CGRect TabGridAnimationSnapshotFrame(CGRect content_rect,
-                                     CGFloat full_width,
-                                     CGFloat snapshot_width,
-                                     CGFloat top,
-                                     CGFloat height);
-
 // Returns a path for the content rect of `bounds` (see
 // `TabGridAnimationContentRect`), rounded with `corner_radius`. The corners
 // next to a column are interior corners, so they stay square. With columns, it

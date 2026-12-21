@@ -16,11 +16,6 @@ namespace {
 // (about 0.5523), which puts the curve's midpoint exactly on the circle.
 constexpr CGFloat kQuarterCircleControlPointRatio = 4.0 / 3.0 * (M_SQRT2 - 1.0);
 
-// Tolerance, in points, when checking whether a content snapshot matches the
-// full width (spanning the vertical sidebar's columns) rather than the content
-// area.
-constexpr CGFloat kSnapshotWidthTolerance = 1.0;
-
 // Returns a path for `rect` rounded with `radius` on `corners`, and square on
 // the other corners. Unlike `UIBezierPath`'s rounded rects, its elements don't
 // depend on `corners` or `radius`, so these paths animate smoothly into each
@@ -144,19 +139,6 @@ bool TabGridAnimationHasColumns(UIEdgeInsets side_insets) {
 CGRect TabGridAnimationContentRect(CGRect bounds, UIEdgeInsets side_insets) {
   return UIEdgeInsetsInsetRect(
       bounds, UIEdgeInsetsMake(0, side_insets.left, 0, side_insets.right));
-}
-
-CGRect TabGridAnimationSnapshotFrame(CGRect content_rect,
-                                     CGFloat full_width,
-                                     CGFloat snapshot_width,
-                                     CGFloat top,
-                                     CGFloat height) {
-  if (snapshot_width > CGRectGetWidth(content_rect) + kSnapshotWidthTolerance &&
-      std::abs(snapshot_width - full_width) <= kSnapshotWidthTolerance) {
-    return CGRectMake(0, top, full_width, height);
-  }
-  return CGRectMake(CGRectGetMinX(content_rect), top,
-                    CGRectGetWidth(content_rect), height);
 }
 
 UIBezierPath* TabGridAnimationContentPath(CGRect bounds,

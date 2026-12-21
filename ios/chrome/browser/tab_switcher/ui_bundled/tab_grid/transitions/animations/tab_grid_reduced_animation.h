@@ -10,13 +10,14 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/animations/tab_grid_transition_animation.h"
 
 // The tab grid's reduce animation. Simply fades in and scales the animated view
-// from the center of the screen.
+// from the center of its content area.
 @interface TabGridReducedAnimation : NSObject <TabGridTransitionAnimation>
 
 // `sideInsets` are the left and right insets of the content area in
 // `animatedView`: the vertical sidebar's column on a folded iPhone Duo, zero
 // elsewhere. The column is masked out during the animation, so that the
-// browser's vertical sidebar doesn't scale or fade with the content.
+// browser's vertical sidebar doesn't scale or fade with the content, and the
+// scale is centered on the content area.
 - (instancetype)initWithAnimatedView:(UIView*)animatedView
                       beingPresented:(BOOL)beingPresented
                           sideInsets:(UIEdgeInsets)sideInsets
