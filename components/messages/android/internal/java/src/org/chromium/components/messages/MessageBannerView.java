@@ -185,9 +185,19 @@ public class MessageBannerView extends RelativeLayout {
         if (mCornerRadius >= 0) setIconCornerRadius(mCornerRadius);
     }
 
+    void setDefaultIconTint() {
+        ImageViewCompat.setImageTintList(
+                mIconView,
+                getContext().getColorStateList(R.color.default_icon_color_accent1_tint_list));
+    }
+
     void setIconTint(@ColorInt int color) {
         if (color == MessageBannerProperties.TINT_NONE) {
-            ImageViewCompat.setImageTintList(mIconView, null);
+            // Calling setImageTintList(null) on an untinted ImageView still sets
+            // mHasDrawableTint = true, which clears the drawable's own android:tint.
+            if (ImageViewCompat.getImageTintList(mIconView) != null) {
+                ImageViewCompat.setImageTintList(mIconView, null);
+            }
         } else {
             ImageViewCompat.setImageTintList(mIconView, ColorStateList.valueOf(color));
         }

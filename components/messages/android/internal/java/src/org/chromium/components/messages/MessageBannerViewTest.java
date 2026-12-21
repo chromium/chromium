@@ -16,7 +16,10 @@ import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static com.google.common.truth.Truth.assertThat;
 
 import android.app.Activity;
+import android.content.res.ColorStateList;
 import android.content.res.Resources;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -25,6 +28,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.ListView;
 
 import androidx.test.filters.MediumTest;
@@ -1461,6 +1465,171 @@ public class MessageBannerViewTest {
         Mockito.verify(firstListener).onPopupMenuDismissed();
         Mockito.verify(secondListener).onPopupMenuShown();
         Mockito.verify(secondListener).onPopupMenuDismissed();
+    }
+
+    @Test
+    @MediumTest
+    public void testDefaultIconTintWhenUnsetWithIconResourceId() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    PropertyModel propertyModel =
+                            new PropertyModel.Builder(MessageBannerProperties.ALL_KEYS)
+                                    .with(
+                                            MessageBannerProperties.MESSAGE_IDENTIFIER,
+                                            MessageIdentifier.TEST_MESSAGE)
+                                    .with(
+                                            MessageBannerProperties.ICON_RESOURCE_ID,
+                                            android.R.drawable.ic_menu_add)
+                                    .build();
+                    PropertyModelChangeProcessor.create(
+                            propertyModel, mMessageBannerView, MessageBannerViewBinder::bind);
+
+                    ImageView iconView = mMessageBannerView.findViewById(R.id.message_icon);
+                    ColorStateList tint = iconView.getImageTintList();
+                    Assert.assertNotNull(tint);
+                    Assert.assertEquals(
+                            sActivity
+                                    .getColorStateList(R.color.default_icon_color_accent1_tint_list)
+                                    .getDefaultColor(),
+                            tint.getDefaultColor());
+                });
+    }
+
+    @Test
+    @MediumTest
+    public void testDefaultIconTintWhenUnsetWithIconDrawable() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    PropertyModel propertyModel =
+                            new PropertyModel.Builder(MessageBannerProperties.ALL_KEYS)
+                                    .with(
+                                            MessageBannerProperties.MESSAGE_IDENTIFIER,
+                                            MessageIdentifier.TEST_MESSAGE)
+                                    .with(
+                                            MessageBannerProperties.ICON,
+                                            new ColorDrawable(Color.GREEN))
+                                    .build();
+                    PropertyModelChangeProcessor.create(
+                            propertyModel, mMessageBannerView, MessageBannerViewBinder::bind);
+
+                    ImageView iconView = mMessageBannerView.findViewById(R.id.message_icon);
+                    ColorStateList tint = iconView.getImageTintList();
+                    Assert.assertNotNull(tint);
+                    Assert.assertEquals(
+                            sActivity
+                                    .getColorStateList(R.color.default_icon_color_accent1_tint_list)
+                                    .getDefaultColor(),
+                            tint.getDefaultColor());
+                });
+    }
+
+    @Test
+    @MediumTest
+    public void testTintNonePreservesDrawableTint_IconBeforeTint() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    TintTrackingDrawable drawable = new TintTrackingDrawable();
+                    PropertyModel propertyModel =
+                            new PropertyModel.Builder(MessageBannerProperties.ALL_KEYS)
+                                    .with(
+                                            MessageBannerProperties.MESSAGE_IDENTIFIER,
+                                            MessageIdentifier.TEST_MESSAGE)
+                                    .with(MessageBannerProperties.ICON, drawable)
+                                    .with(
+                                            MessageBannerProperties.ICON_TINT_COLOR,
+                                            MessageBannerProperties.TINT_NONE)
+                                    .build();
+
+                    MessageBannerViewBinder.bind(
+                            propertyModel, mMessageBannerView, MessageBannerProperties.ICON);
+                    MessageBannerViewBinder.bind(
+                            propertyModel,
+                            mMessageBannerView,
+                            MessageBannerProperties.ICON_TINT_COLOR);
+
+                    ImageView iconView = mMessageBannerView.findViewById(R.id.message_icon);
+                    Assert.assertNull(iconView.getImageTintList());
+                    Assert.assertFalse(drawable.mSetTintListCalled);
+                });
+    }
+
+    @Test
+    @MediumTest
+    public void testTintNonePreservesDrawableTint_TintBeforeIcon() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    TintTrackingDrawable drawable = new TintTrackingDrawable();
+                    PropertyModel propertyModel =
+                            new PropertyModel.Builder(MessageBannerProperties.ALL_KEYS)
+                                    .with(
+                                            MessageBannerProperties.MESSAGE_IDENTIFIER,
+                                            MessageIdentifier.TEST_MESSAGE)
+                                    .with(MessageBannerProperties.ICON, drawable)
+                                    .with(
+                                            MessageBannerProperties.ICON_TINT_COLOR,
+                                            MessageBannerProperties.TINT_NONE)
+                                    .build();
+
+                    MessageBannerViewBinder.bind(
+                            propertyModel,
+                            mMessageBannerView,
+                            MessageBannerProperties.ICON_TINT_COLOR);
+                    MessageBannerViewBinder.bind(
+                            propertyModel, mMessageBannerView, MessageBannerProperties.ICON);
+
+                    ImageView iconView = mMessageBannerView.findViewById(R.id.message_icon);
+                    Assert.assertNull(iconView.getImageTintList());
+                    Assert.assertFalse(drawable.mSetTintListCalled);
+                });
+    }
+
+    @Test
+    @MediumTest
+    public void testExplicitIconTintAndDynamicToggleToTintNone() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    PropertyModel propertyModel =
+                            new PropertyModel.Builder(MessageBannerProperties.ALL_KEYS)
+                                    .with(
+                                            MessageBannerProperties.MESSAGE_IDENTIFIER,
+                                            MessageIdentifier.TEST_MESSAGE)
+                                    .with(
+                                            MessageBannerProperties.ICON,
+                                            new ColorDrawable(Color.GREEN))
+                                    .with(MessageBannerProperties.ICON_TINT_COLOR, Color.RED)
+                                    .build();
+                    PropertyModelChangeProcessor.create(
+                            propertyModel, mMessageBannerView, MessageBannerViewBinder::bind);
+
+                    ImageView iconView = mMessageBannerView.findViewById(R.id.message_icon);
+                    ColorStateList redTint = iconView.getImageTintList();
+                    Assert.assertNotNull(redTint);
+                    Assert.assertEquals(Color.RED, redTint.getDefaultColor());
+
+                    propertyModel.set(
+                            MessageBannerProperties.ICON_TINT_COLOR,
+                            MessageBannerProperties.TINT_NONE);
+                    Assert.assertNull(iconView.getImageTintList());
+
+                    propertyModel.set(MessageBannerProperties.ICON_TINT_COLOR, Color.BLUE);
+                    ColorStateList blueTint = iconView.getImageTintList();
+                    Assert.assertNotNull(blueTint);
+                    Assert.assertEquals(Color.BLUE, blueTint.getDefaultColor());
+                });
+    }
+
+    private static class TintTrackingDrawable extends ColorDrawable {
+        boolean mSetTintListCalled;
+
+        TintTrackingDrawable() {
+            super(Color.GREEN);
+        }
+
+        @Override
+        public void setTintList(ColorStateList tint) {
+            mSetTintListCalled = true;
+            super.setTintList(tint);
+        }
     }
 
     private void assertNoClickListenersFiredDuringTapProtection(

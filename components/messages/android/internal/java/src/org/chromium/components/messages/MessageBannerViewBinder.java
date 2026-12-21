@@ -83,9 +83,15 @@ public class MessageBannerViewBinder {
             view.setDescriptionMaxLines(model.get(DESCRIPTION_MAX_LINES));
         } else if (propertyKey == ICON) {
             view.setIcon(model.get(ICON));
+            if (!model.getAllSetProperties().contains(ICON_TINT_COLOR)) {
+                view.setDefaultIconTint();
+            }
         } else if (propertyKey == ICON_RESOURCE_ID) {
             view.setIcon(
                     AppCompatResources.getDrawable(view.getContext(), model.get(ICON_RESOURCE_ID)));
+            if (!model.getAllSetProperties().contains(ICON_TINT_COLOR)) {
+                view.setDefaultIconTint();
+            }
         } else if (propertyKey == ICON_TINT_COLOR) {
             view.setIconTint(model.get(ICON_TINT_COLOR));
         } else if (propertyKey == ICON_ROUNDED_CORNER_RADIUS_PX) {
