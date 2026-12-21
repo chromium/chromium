@@ -7,6 +7,7 @@
 #   https://source.chromium.org/chromium/infra/infra/+/main:go/src/infra/tools/dirmd/proto/dir_metadata.proto
 
 mixins: "//build/fuchsia/COMMON_METADATA"
+mixins: "//agents/knowledge_base/rules/general/cpp_safety_and_correctness/COMMON_METADATA"
 
 agentic_review {
   capability_groups {
