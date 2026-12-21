@@ -51,6 +51,8 @@ enum class EntryPoint {
   ContextualCueEditPrompt = 17,
   // Gemini was opened from the Magic Stack tip.
   MagicStackTip = 18,
+  // Gemini was opened via App Switcher AI Summarization v2 entry point.
+  AppSwitcherAISummarizationV2 = 19,
   // The entry point is unknown.
   Unknown = 100,
   kMaxValue = Unknown,

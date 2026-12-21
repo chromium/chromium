@@ -904,4 +904,49 @@ TEST_F(GeminiEntryFlowCoordinatorTest, StopWithCompletionWaitsForFirstRun) {
   EXPECT_EQ(nil, root_view_controller_.presentedViewController);
 }
 
+// Tests that `AppSwitcherAISummarizationV2` presents sign-in with the
+// dedicated `kAppSwitcherAISummarizationV2` access point when signed out.
+TEST_F(GeminiEntryFlowCoordinatorTest,
+       AppSwitcherV2UsesDedicatedSigninAccessPoint) {
+  constexpr auto expected_access_point =
+      signin_metrics::AccessPoint::kAppSwitcherAISummarizationV2;
+  constexpr auto expected_promo_action =
+      signin_metrics::PromoAction::PROMO_ACTION_NO_SIGNIN_PROMO;
+  id signin_coordinator_class_mock =
+      TrackClassMock(OCMClassMock([SigninCoordinator class]));
+  OCMExpect(
+      [signin_coordinator_class_mock
+          signinAndHistorySyncCoordinatorWithBaseViewController:
+              root_view_controller_
+                                                        browser:browser_.get()
+                                                   contextStyle:
+                                                       SigninContextStyle::
+                                                           kDefault
+                                                    accessPoint:
+                                                        expected_access_point
+                                                    promoAction:
+                                                        expected_promo_action
+                                            optionalHistorySync:YES
+                                                fullscreenPromo:NO
+                                           continuationProvider:
+                                               DoNothingContinuationProvider()])
+      .ignoringNonObjectArgs()
+      .andDo(^(NSInvocation* invocation) {
+        signin_metrics::AccessPoint access_point;
+        [invocation getArgument:&access_point atIndex:5];
+        EXPECT_EQ(expected_access_point, access_point);
+      })
+      .andReturn(signin_coordinator_class_mock);
+  SigninCoordinator* signin_coordinator = signin_coordinator_class_mock;
+  OCMExpect([signin_coordinator setSigninCompletion:[OCMArg any]]);
+  OCMExpect([signin_coordinator start]);
+  OCMExpect([signin_coordinator stop]);
+
+  StartCoordinator([[GeminiStartupState alloc]
+      initWithEntryPoint:gemini::EntryPoint::AppSwitcherAISummarizationV2]);
+  [coordinator_ stop];
+  coordinator_ = nil;
+  EXPECT_OCMOCK_VERIFY(signin_coordinator_class_mock);
+}
+
 }  // namespace

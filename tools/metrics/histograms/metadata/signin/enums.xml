@@ -1578,6 +1578,7 @@ chromium-metrics-reviews@google.com.
   <int value="118" label="Profile menu switch account (Desktop only)"/>
   <int value="119" label="Gemini Magic Stack tip (iOS only)"/>
   <int value="120" label="TTC entry point (Android and Desktop)"/>
+  <int value="121" label="App Switcher AI Summarization v2 (iOS only)"/>
 </enum>
 
 <enum name="SigninAccountReconcilorState">

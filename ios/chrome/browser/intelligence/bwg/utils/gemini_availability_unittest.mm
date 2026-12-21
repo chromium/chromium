@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_availability.h"
 
+#import "base/metrics/field_trial.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/metrics/user_action_tester.h"
@@ -263,6 +264,55 @@ TEST_F(GeminiAvailabilityTest, AppSwitcherIneligibleProfile) {
       EntryPoint::AppSwitcherAISummarization, profile_, nullptr);
   EXPECT_FALSE(result.visible);
   EXPECT_FALSE(result.enabled);
+}
+
+// Tests that `AppSwitcherAISummarizationV2` is visible and enabled when the v2
+// feature flag is enabled for an eligible profile.
+TEST_F(GeminiAvailabilityTest,
+       AppSwitcherAISummarizationV2AvailableWhenEnabled) {
+  feature_list_.Reset();
+  feature_list_.InitWithFeatures(
+      {kPageActionMenu, kAppSwitcherAISummarizationV2}, {});
+  fake_gemini_service_->SetIsEligible(true);
+  GeminiAvailabilityResult result = IsGeminiAvailable(
+      EntryPoint::AppSwitcherAISummarizationV2, profile_, nullptr);
+  EXPECT_TRUE(result.visible);
+  EXPECT_TRUE(result.enabled);
+}
+
+// Tests that `AppSwitcherAISummarizationV2` is neither visible nor enabled when
+// the v2 feature flag is disabled.
+TEST_F(GeminiAvailabilityTest,
+       AppSwitcherAISummarizationV2UnavailableWhenFlagDisabled) {
+  feature_list_.Reset();
+  feature_list_.InitWithFeatures({kPageActionMenu, kAppSwitcherAISummarization},
+                                 {kAppSwitcherAISummarizationV2});
+  fake_gemini_service_->SetIsEligible(true);
+  GeminiAvailabilityResult result = IsGeminiAvailable(
+      EntryPoint::AppSwitcherAISummarizationV2, profile_, nullptr);
+  EXPECT_FALSE(result.visible);
+  EXPECT_FALSE(result.enabled);
+}
+
+// Tests that `AppSwitcherAISummarizationV2` is neither visible nor enabled when
+// the profile is ineligible for Gemini, and that checking availability does not
+// activate the v2 field trial for ineligible profiles.
+TEST_F(GeminiAvailabilityTest,
+       AppSwitcherAISummarizationV2UnavailableWhenProfileIneligible) {
+  feature_list_.Reset();
+  feature_list_.InitWithFeaturesAndParameters(
+      {{kPageActionMenu, {}}, {kAppSwitcherAISummarizationV2, {}}}, {});
+  base::FieldTrial* v2_trial =
+      base::FeatureList::GetFieldTrial(kAppSwitcherAISummarizationV2);
+  ASSERT_NE(v2_trial, nullptr);
+  ASSERT_FALSE(base::FieldTrialList::IsTrialActive(v2_trial->trial_name()));
+
+  fake_gemini_service_->SetIsEligible(false);
+  GeminiAvailabilityResult result = IsGeminiAvailable(
+      EntryPoint::AppSwitcherAISummarizationV2, profile_, nullptr);
+  EXPECT_FALSE(result.visible);
+  EXPECT_FALSE(result.enabled);
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive(v2_trial->trial_name()));
 }
 
 TEST_F(GeminiAvailabilityTest, NullProfile) {

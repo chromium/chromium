@@ -196,11 +196,16 @@ GeminiAvailabilityResult IsGeminiAvailable(EntryPoint entry_point,
       break;
     }
 
-    case EntryPoint::AppSwitcherAISummarization: {
+    case EntryPoint::AppSwitcherAISummarization:
+    case EntryPoint::AppSwitcherAISummarizationV2: {
       // AppSwitcher operates across tabs/apps in the background and does not
       // evaluate a single active web state so we do not check the web state
-      // eligibility.
-      bool eligible = IsAppSwitcherAISummarizationEnabled() && profile_eligible;
+      // eligibility. Check `profile_eligible` before evaluating the feature
+      // flag so ineligible profiles are not enrolled into the experiment.
+      bool eligible = profile_eligible &&
+                      (entry_point == EntryPoint::AppSwitcherAISummarizationV2
+                           ? IsAppSwitcherAISummarizationV2Enabled()
+                           : IsAppSwitcherAISummarizationEnabled());
       result.visible = eligible;
       result.enabled = eligible;
       break;

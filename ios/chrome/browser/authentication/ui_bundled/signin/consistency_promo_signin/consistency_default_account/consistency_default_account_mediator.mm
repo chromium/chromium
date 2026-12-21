@@ -213,6 +213,7 @@ NSString* GetPromoLabelString(
     case signin_metrics::AccessPoint::kAccountSwitchingPromo:
     case signin_metrics::AccessPoint::kProfileMenuSwitchAccount:
     case signin_metrics::AccessPoint::kTtcEntryPoint:
+    case signin_metrics::AccessPoint::kAppSwitcherAISummarizationV2:
       // Nothing prevents instantiating ConsistencyDefaultAccountViewController
       // with an arbitrary entry point, API-wise. In doubt, no label is a good,
       // generic default that fits all entry points.

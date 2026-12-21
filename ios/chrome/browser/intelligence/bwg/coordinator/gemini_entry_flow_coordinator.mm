@@ -68,6 +68,8 @@ signin_metrics::AccessPoint AccessPointFromGeminiEntryPoint(
       return signin_metrics::AccessPoint::kGeminiExternalAppStoreEvent;
     case gemini::EntryPoint::AppSwitcherAISummarization:
       return signin_metrics::AccessPoint::kAppSwitcherAISummarization;
+    case gemini::EntryPoint::AppSwitcherAISummarizationV2:
+      return signin_metrics::AccessPoint::kAppSwitcherAISummarizationV2;
     case gemini::EntryPoint::MagicStackTip:
       return signin_metrics::AccessPoint::kGeminiMagicStackTip;
     default:

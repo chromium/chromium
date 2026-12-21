@@ -400,10 +400,13 @@ enum class AccessPoint : int {
   // Triggered when a signed-out user, or one needing reauth, starts a TTC
   // session. Android and Desktop.
   kTtcEntryPoint = 120,
+  // Triggered when entering the Gemini flow from the iOS App Switcher AI
+  // Summarization v2 entry point. iOS only.
+  kAppSwitcherAISummarizationV2 = 121,
   // Add values above this line with a corresponding label to the
   // "SigninAccessPoint" enum in
   // tools/metrics/histograms/metadata/signin/enums.xml.
-  kMaxValue = kTtcEntryPoint,  // This must be last.
+  kMaxValue = kAppSwitcherAISummarizationV2,  // This must be last.
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/signin/enums.xml)
 

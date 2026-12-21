@@ -37409,6 +37409,15 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="Signin_Signin_FromAppSwitcherAISummarizationV2">
+  <owner>joemerramos@google.com</owner>
+  <owner>bling-mony-pod@google.com</owner>
+  <description>
+    Recorded when the user starts sign-in from the App Switcher AI Summarization
+    v2 entry point. iOS only.
+  </description>
+</action>
+
 <action name="Signin_Signin_FromAutofillDropdown">
   <owner>battre@chromium.org</owner>
   <description>

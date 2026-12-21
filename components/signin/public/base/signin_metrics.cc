@@ -248,6 +248,7 @@ std::optional<AccessPoint> AccessPointFromInt(int value) {
     case AccessPoint::kProfileMenuSwitchAccount:
     case AccessPoint::kGeminiMagicStackTip:
     case AccessPoint::kTtcEntryPoint:
+    case AccessPoint::kAppSwitcherAISummarizationV2:
       return access_point;
   }
 
@@ -865,6 +866,10 @@ void RecordSigninUserActionForAccessPoint(AccessPoint access_point) {
       base::RecordAction(
           base::UserMetricsAction("Signin_Signin_FromTtcEntryPoint"));
       break;
+    case AccessPoint::kAppSwitcherAISummarizationV2:
+      base::RecordAction(base::UserMetricsAction(
+          "Signin_Signin_FromAppSwitcherAISummarizationV2"));
+      break;
   }
 }
 
@@ -1075,6 +1080,7 @@ void RecordSigninImpressionUserActionForAccessPoint(AccessPoint access_point) {
     case AccessPoint::kProfileMenuSwitchAccount:
     case AccessPoint::kGeminiMagicStackTip:
     case AccessPoint::kTtcEntryPoint:
+    case AccessPoint::kAppSwitcherAISummarizationV2:
       NOTREACHED() << "Signin_Impression_From* user actions are not recorded "
                       "for access point "
                    << static_cast<int>(access_point);

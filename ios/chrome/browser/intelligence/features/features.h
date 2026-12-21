@@ -480,6 +480,12 @@ BASE_DECLARE_FEATURE(kAppSwitcherAISummarization);
 // Returns true if App Switcher AI summarization is enabled.
 bool IsAppSwitcherAISummarizationEnabled();
 
+// Feature flag controlling App Switcher AI summarization v2.
+BASE_DECLARE_FEATURE(kAppSwitcherAISummarizationV2);
+
+// Returns true if App Switcher AI summarization v2 is enabled.
+bool IsAppSwitcherAISummarizationV2Enabled();
+
 #pragma mark - Debugging Features
 
 // Holds the variations of the BWG Promo Consent flow for debugging.
