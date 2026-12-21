@@ -1619,30 +1619,27 @@ public class CompositorViewHolder extends FrameLayout
     @Override
     public void onBottomControlsHeightChanged(
             int bottomControlsHeight, int bottomControlsMinHeight) {
-        if (!hasForegroundTab()) return;
         onBrowserControlsHeightChanged();
-        updateWebContentsSize();
-        onViewportChanged();
     }
 
     @Override
     public void onTopControlsHeightChanged(int topControlsHeight, int topControlsMinHeight) {
-        if (!hasForegroundTab()) return;
         onBrowserControlsHeightChanged();
-        updateWebContentsSize();
-        onViewportChanged();
     }
 
-    /**
-     * Notify the {@link WebContents} of every foreground tab of the browser controls height
-     * changes. Unlike #updateWebContentsSize, this will make sure the renderer's properties are
-     * updated even if the size didn't change.
-     */
+    /** Updates every foreground tab and the viewport when browser controls heights change. */
     private void onBrowserControlsHeightChanged() {
+        if (!hasForegroundTab()) return;
+
+        // Explicitly notify each WebContents so it syncs the new browser controls heights even when
+        // updateWebContentsSize() computes the same size and becomes a no-op (e.g. when controls
+        // don't resize the view or only min-height changes).
         for (ForegroundTabHolder holder : mForegroundTabHolders) {
             WebContents webContents = holder.getWebContents();
             if (webContents != null) webContents.notifyBrowserControlsHeightChanged();
         }
+        updateWebContentsSize();
+        onViewportChanged();
     }
 
     /**
@@ -1972,36 +1969,47 @@ public class CompositorViewHolder extends FrameLayout
 
     @Override
     public void getVisibleViewport(RectF outRect) {
-        getWindowViewport(outRect);
-
-        if (mApplicationBottomInsetSupplier != null) {
-            outRect.bottom -= mApplicationBottomInsetSupplier.getInsets().viewVisibleHeightInset;
-        }
-
-        // mApplicationBottomInsetSupplier doesn't include browser controls.
         if (mBrowserControlsManager != null) {
-            // All of these values are in pixels.
-            outRect.top += mBrowserControlsManager.getTopVisibleContentOffset();
-            float bottomControlOffset = mBrowserControlsManager.getBottomControlOffset();
-            outRect.bottom -= (getBottomControlsHeightPixels() - bottomControlOffset);
+            getViewportWithControlsOffset(
+                    outRect,
+                    mBrowserControlsManager.getTopVisibleContentOffset(),
+                    BrowserControlsUtils.getBottomContentOffset(mBrowserControlsManager));
+        } else {
+            getViewportWithControlsOffset(
+                    outRect, /* topControlsOffset= */ 0, /* bottomControlsOffset= */ 0);
         }
-
-        adjustRectForSideUi(outRect);
     }
 
     @Override
     public void getViewportFullControls(RectF outRect) {
-        getWindowViewport(outRect);
+        if (mBrowserControlsManager != null) {
+            getViewportWithControlsOffset(
+                    outRect,
+                    mBrowserControlsManager.getTopControlsHeight(),
+                    mBrowserControlsManager.getBottomControlsHeight());
+        } else {
+            getViewportWithControlsOffset(
+                    outRect, /* topControlsOffset= */ 0, /* bottomControlsOffset= */ 0);
+        }
+    }
 
+    private void getViewportWithControlsOffset(
+            RectF outRect, float topControlsOffset, float bottomControlsOffset) {
+        getWindowViewport(outRect);
         if (mApplicationBottomInsetSupplier != null) {
             outRect.bottom -= mApplicationBottomInsetSupplier.getInsets().viewVisibleHeightInset;
         }
 
         // mApplicationBottomInsetSupplier doesn't include browser controls.
-        outRect.top += getTopControlsHeightPixels();
-        outRect.bottom -= getBottomControlsHeightPixels();
+        outRect.top += topControlsOffset;
+        outRect.bottom -= bottomControlsOffset;
 
-        adjustRectForSideUi(outRect);
+        // Inset the horizontal bounds to exclude any width reserved by Side UI.
+        if (mSideUiStateProvider != null) {
+            SideUiSpecs sideUiSpecs = mSideUiStateProvider.getCurrentSideUiSpecs();
+            outRect.left += sideUiSpecs.getReservedWidth(AnchorSide.LEFT);
+            outRect.right -= sideUiSpecs.getReservedWidth(AnchorSide.RIGHT);
+        }
     }
 
     /**
@@ -2011,14 +2019,6 @@ public class CompositorViewHolder extends FrameLayout
      */
     private void getLayoutViewportPixel(RectF outRect) {
         if (mLayoutManager != null) mLayoutManager.getViewportPixel(outRect);
-    }
-
-    private void adjustRectForSideUi(RectF outRect) {
-        if (mSideUiStateProvider != null) {
-            SideUiSpecs sideUiSpecs = mSideUiStateProvider.getCurrentSideUiSpecs();
-            outRect.left += sideUiSpecs.getReservedWidth(AnchorSide.LEFT);
-            outRect.right -= sideUiSpecs.getReservedWidth(AnchorSide.RIGHT);
-        }
     }
 
     @Override
@@ -2145,16 +2145,6 @@ public class CompositorViewHolder extends FrameLayout
                             mSideUiStateProvider.getCurrentSideUiSpecs(),
                             /* isLiveResize= */ false);
                 });
-    }
-
-    public int getTopControlsHeightPixels() {
-        return mBrowserControlsManager != null ? mBrowserControlsManager.getTopControlsHeight() : 0;
-    }
-
-    public int getBottomControlsHeightPixels() {
-        return mBrowserControlsManager != null
-                ? mBrowserControlsManager.getBottomControlsHeight()
-                : 0;
     }
 
     /**
