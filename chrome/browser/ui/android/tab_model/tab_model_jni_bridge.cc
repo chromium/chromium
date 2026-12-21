@@ -126,7 +126,7 @@ ui::WindowAndroid* GetWindowAndroid(SessionID session_id,
 
 TabModelJniBridge::TabModelJniBridge(
     JNIEnv* env,
-    JavaRef<jobject> jobj,
+    JavaRef<JTabModel> jobj,
     Profile* profile,
     ActivityType activity_type,
     std::optional<CustomTabProfileType> custom_tab_profile_type,
@@ -310,9 +310,7 @@ void TabModelJniBridge::AddTabListInterfaceObserver(
     TabListInterfaceObserver* observer) {
   // If a first observer is being added then instantiate an observer bridge.
   if (!observer_bridge_) {
-    JNIEnv* env = AttachCurrentThread();
-    observer_bridge_ = std::make_unique<TabModelObserverJniBridge>(
-        env, java_object_.get(env), *this);
+    observer_bridge_ = std::make_unique<TabModelObserverJniBridge>(*this);
   }
   observer_bridge_->AddTabListInterfaceObserver(observer);
 }
@@ -384,7 +382,7 @@ tabs::TabInterface* TabModelJniBridge::CreateTab(
 
 tabs::TabInterface* TabModelJniBridge::CreateFrozenTab(
     int index,
-    JavaRef<jobject> web_contents_state_buffer,
+    JavaRef<JByteBuffer> web_contents_state_buffer,
     int web_contents_state_version,
     TabLaunchType type,
     bool should_pin) {
@@ -463,7 +461,7 @@ bool TabModelJniBridge::HasTab(TabAndroid* tab) const {
   return Java_TabModelJniBridge_hasTab(env, java_object_.get(env), tab);
 }
 
-ScopedJavaLocalRef<jobject> TabModelJniBridge::GetJavaObject() const {
+ScopedJavaLocalRef<JTabModel> TabModelJniBridge::GetJavaObject() const {
   JNIEnv* env = AttachCurrentThread();
   return java_object_.get(env);
 }
@@ -511,9 +509,7 @@ bool TabModelJniBridge::IsActiveModel() const {
 void TabModelJniBridge::AddObserver(TabModelObserver* observer) {
   // If a first observer is being added then instantiate an observer bridge.
   if (!observer_bridge_) {
-    JNIEnv* env = AttachCurrentThread();
-    observer_bridge_ = std::make_unique<TabModelObserverJniBridge>(
-        env, java_object_.get(env), *this);
+    observer_bridge_ = std::make_unique<TabModelObserverJniBridge>(*this);
   }
   observer_bridge_->AddObserver(observer);
 }
@@ -1056,7 +1052,7 @@ bool TabModelJniBridge::IsTabLaunchedInForeground(
 }
 
 // static
-TabModel* TabModelJniBridge::FromJavaObject(JavaRef<jobject> obj) {
+TabModel* TabModelJniBridge::FromJavaObject(JavaRef<JTabModel> obj) {
   if (!obj) {
     return nullptr;
   }
@@ -1082,7 +1078,7 @@ TabModelJniBridge::~TabModelJniBridge() {
 
 static jni_zero::JniUniquePtr<TabModelJniBridge> JNI_TabModelJniBridge_Init(
     JNIEnv* env,
-    JavaRef<jobject> obj,
+    JavaRef<JTabModelJniBridge> obj,
     Profile* profile,
     int32_t j_activity_type,
     std::optional<int32_t> j_custom_tab_profile_type,
@@ -1093,9 +1089,11 @@ static jni_zero::JniUniquePtr<TabModelJniBridge> JNI_TabModelJniBridge_Init(
                 static_cast<chrome::android::CustomTabProfileType>(
                     j_custom_tab_profile_type.value()))
           : std::nullopt;
+  // Mirror types have a flat hierarchy, so convert TabModelJniBridge to its
+  // TabModel interface explicitly.
   return jni_zero::MakeUnique<TabModelJniBridge>(
-      env, obj, profile, static_cast<ActivityType>(j_activity_type),
-      custom_tab_profile_type,
+      env, obj.As<JTabModel>(), profile,
+      static_cast<ActivityType>(j_activity_type), custom_tab_profile_type,
       static_cast<TabModel::TabModelType>(j_tab_model_type));
 }
 

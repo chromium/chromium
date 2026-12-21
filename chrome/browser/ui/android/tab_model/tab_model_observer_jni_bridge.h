@@ -33,9 +33,7 @@ class TabInterface;
 // notifications to native TabModelObserver notifications.
 class TabModelObserverJniBridge {
  public:
-  TabModelObserverJniBridge(JNIEnv* env,
-                            jni_zero::JavaRef<jobject> java_tab_model,
-                            TabModel& tab_model);
+  explicit TabModelObserverJniBridge(TabModel& tab_model);
 
   TabModelObserverJniBridge(const TabModelObserverJniBridge&) = delete;
   TabModelObserverJniBridge& operator=(const TabModelObserverJniBridge&) =

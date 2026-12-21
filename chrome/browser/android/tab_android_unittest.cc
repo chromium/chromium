@@ -117,7 +117,7 @@ class TabAndroidTest : public testing::Test {
 
  protected:
   TabAndroid* CreateTab() {
-    jni_zero::ScopedJavaLocalRef<jobject> java_tab =
+    jni_zero::ScopedJavaLocalRef<JTab> java_tab =
         Java_TabAndroidTestHelper_createAndInitializeTabImpl(
             env_, next_tab_id_++, profile_->GetJavaObject(),
             static_cast<int32_t>(TabModel::TabLaunchType::FROM_LINK));

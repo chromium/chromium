@@ -170,7 +170,7 @@ class BrowserNavigatorParamsUtilsTest : public ChromeRenderViewHostTestHarness {
   std::vector<std::unique_ptr<tabs::MockTabInterface>> mock_tabs_;
 
 #if BUILDFLAG(IS_ANDROID)
-  jni_zero::ScopedJavaGlobalRef<jobject> java_tab_;
+  jni_zero::ScopedJavaGlobalRef<JTab> java_tab_;
   raw_ptr<TabAndroid> tab_android_ = nullptr;
 #endif
 };

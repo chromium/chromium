@@ -11,7 +11,7 @@ using jni_zero::JavaRef;
 
 static void JNI_CustomTabAuthUrlHeuristics_SetFirstCctPageLoadForPasswords(
     JNIEnv* env,
-    JavaRef<jobject> jtab) {
+    JavaRef<JTab> jtab) {
   TabAndroid* tab = TabAndroid::GetNativeTab(env, jtab);
 
   if (!tab || !tab->web_contents()) {

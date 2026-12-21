@@ -59,6 +59,7 @@
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/callback_android.h"
 #include "base/functional/callback.h"
+#include "base/memory/scoped_refptr.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/ui/android/tab_model/android_live_tab_context.h"
 #include "chrome/browser/ui/android/tab_model/tab_model.h"
@@ -262,7 +263,7 @@ void UpdateTabState(TabAndroid* saved_tab,
 // Uses JNI to unpack a Java RecentlyClosedWindowMetadata object.
 void UnpackRecentlyClosedWindowMetadata(
     jni_zero::JavaRef<jobject> j_tab_model_and_timestamp,
-    jni_zero::ScopedJavaLocalRef<jobject>* j_tab_model,
+    jni_zero::ScopedJavaLocalRef<JTabModel>* j_tab_model,
     int64_t* timestamp,
     int* instance_id) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
@@ -439,7 +440,7 @@ void SessionsGetRecentlyClosedFunction::OnGetRecentlyClosedWindow(
   }
 
   // Unpack the Java object.
-  jni_zero::ScopedJavaLocalRef<jobject> j_tab_model;
+  jni_zero::ScopedJavaLocalRef<JTabModel> j_tab_model;
   int64_t timestamp = 0;
   int instance_id = kInvalidWindowId;
   UnpackRecentlyClosedWindowMetadata(j_tab_model_and_timestamp, &j_tab_model,
@@ -763,7 +764,7 @@ void SessionsRestoreFunction::OnGetRecentlyClosedWindow(
   }
 
   // Unpack the Java object.
-  jni_zero::ScopedJavaLocalRef<jobject> j_tab_model;
+  jni_zero::ScopedJavaLocalRef<JTabModel> j_tab_model;
   int64_t timestamp = 0;
   int instance_id = kInvalidWindowId;
   UnpackRecentlyClosedWindowMetadata(j_tab_model_and_timestamp, &j_tab_model,
@@ -789,24 +790,32 @@ void SessionsRestoreFunction::OnGetRecentlyClosedWindow(
     return;
   }
 
-  // Save the tab model object, which we'll need after window creation. This is
-  // a Java global reference, so the object will stay alive across the callback.
-  global_ref_tab_model_ = j_tab_model;
-
   // Open a window, which is asynchronous.
   // TODO(crbug.com/405219627): Restore window bounds.
   BrowserWindowCreateParams params(
       BrowserWindowInterface::TYPE_NORMAL,
       *Profile::FromBrowserContext(browser_context()),
       /*from_user_gesture=*/false);
-  // `this` is safe because the object is ref-counted.
-  auto callback =
-      base::BindOnce(&SessionsRestoreFunction::OnBrowserWindowCreated, this);
+  // Bind a Java global reference so the `TabModel` stays alive across window
+  // creation and `OnBrowserWindowCreated()`, without exposing `JTabModel` in
+  // `sessions_api.h`.
+  auto callback = base::BindOnce(
+      [](scoped_refptr<SessionsRestoreFunction> self,
+         const jni_zero::ScopedJavaGlobalRef<JTabModel>& saved_tab_model_ref,
+         BrowserWindowInterface* browser) {
+        self->OnBrowserWindowCreated(
+            browser,
+            browser ? TabModelJniBridge::FromJavaObject(saved_tab_model_ref)
+                    : nullptr);
+      },
+      base::WrapRefCounted(this),
+      jni_zero::ScopedJavaGlobalRef<JTabModel>(j_tab_model));
   CreateBrowserWindow(std::move(params), std::move(callback));
 }
 
 void SessionsRestoreFunction::OnBrowserWindowCreated(
-    BrowserWindowInterface* browser) {
+    BrowserWindowInterface* browser,
+    TabModel* saved_tab_model) {
   if (!browser) {
     Respond(Error(kRestoreSessionError));
     return;
@@ -814,9 +823,6 @@ void SessionsRestoreFunction::OnBrowserWindowCreated(
   TabListInterface* new_tab_list = TabListInterface::From(browser);
   CHECK(new_tab_list);
 
-  // Look up the C++ side TabModel again.
-  TabModel* saved_tab_model =
-      TabModelJniBridge::FromJavaObject(global_ref_tab_model_);
   if (!saved_tab_model) {
     Respond(Error(kNoRecentlyClosedSessionsError));
     return;

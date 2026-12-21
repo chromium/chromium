@@ -12,10 +12,12 @@
 #include "build/android_buildflags.h"
 #include "chrome/browser/flags/android/chrome_session_state.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
+#include "chrome/browser/tabmodel/jni_headers/TabModel_shared_jni.h"
 #include "chrome/browser/ui/android/tab_model/android_live_tab_context.h"
 #include "components/sessions/core/session_id.h"
 #include "components/sync_sessions/synced_window_delegate.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "third_party/jni_zero/system_jni_unchecked_exceptions/ByteBuffer_shared_jni.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
 struct NavigateParams;
@@ -297,7 +299,7 @@ class TabModel : public TabListInterface {
   virtual TabAndroid* GetTabAt(int index) const = 0;
   virtual bool HasTab(TabAndroid* tab) const = 0;
   virtual std::vector<tabs::TabHandle> GetOrderedMultiSelectedTabs() const = 0;
-  virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const = 0;
+  virtual jni_zero::ScopedJavaLocalRef<JTabModel> GetJavaObject() const = 0;
 
   virtual void SetActiveIndex(int index) = 0;
   virtual void ForceCloseAllTabs() = 0;
@@ -323,7 +325,7 @@ class TabModel : public TabListInterface {
   // otherwise, if `web_contents_state_buffer` is null, or if creation fails.
   virtual tabs::TabInterface* CreateFrozenTab(
       int index,
-      jni_zero::JavaRef<jobject> web_contents_state_buffer,
+      jni_zero::JavaRef<JByteBuffer> web_contents_state_buffer,
       int web_contents_state_version,
       TabLaunchType type,
       bool should_pin) = 0;

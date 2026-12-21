@@ -19,6 +19,7 @@
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_interface.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "third_party/jni_zero/system_jni_unchecked_exceptions/ByteBuffer_shared_jni.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 #include "url/gurl.h"
 
@@ -38,7 +39,7 @@ class WebContents;
 class TabModelJniBridge : public TabModel {
  public:
   TabModelJniBridge(JNIEnv* env,
-                    jni_zero::JavaRef<jobject> jobj,
+                    jni_zero::JavaRef<JTabModel> jobj,
                     Profile* profile,
                     chrome::android::ActivityType activity_type,
                     std::optional<chrome::android::CustomTabProfileType>
@@ -85,7 +86,7 @@ class TabModelJniBridge : public TabModel {
   content::WebContents* GetWebContentsAt(int index) const override;
   TabAndroid* GetTabAt(int index) const override;
   bool HasTab(TabAndroid* tab) const override;
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const override;
+  jni_zero::ScopedJavaLocalRef<JTabModel> GetJavaObject() const override;
 
   void SetActiveIndex(int index) override;
   void ForceCloseAllTabs() override;
@@ -101,7 +102,7 @@ class TabModelJniBridge : public TabModel {
       bool should_pin) override;
   tabs::TabInterface* CreateFrozenTab(
       int index,
-      jni_zero::JavaRef<jobject> web_contents_state_buffer,
+      jni_zero::JavaRef<JByteBuffer> web_contents_state_buffer,
       int web_contents_state_version,
       TabLaunchType type,
       bool should_pin) override;
@@ -201,7 +202,7 @@ class TabModelJniBridge : public TabModel {
                                         bool is_new_tab_incognito,
                                         bool is_current_model_incognito);
 
-  static TabModel* FromJavaObject(jni_zero::JavaRef<jobject> obj);
+  static TabModel* FromJavaObject(jni_zero::JavaRef<JTabModel> obj);
 
  private:
   jni_zero::ScopedJavaGlobalWeakRef java_object_;

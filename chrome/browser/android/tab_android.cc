@@ -171,12 +171,12 @@ TabAndroid* TabAndroid::FromTabHandle(tabs::TabHandle handle) {
 }
 
 // static
-TabAndroid* TabAndroid::GetNativeTab(JNIEnv* env, JavaRef<jobject> obj) {
+TabAndroid* TabAndroid::GetNativeTab(JNIEnv* env, JavaRef<JTab> obj) {
   return reinterpret_cast<TabAndroid*>(Java_TabImpl_getNativePtr(env, obj));
 }
 
 TabAndroid::TabAndroid(JNIEnv* env,
-                       JavaRef<jobject> obj,
+                       JavaRef<JTab> obj,
                        Profile* profile,
                        int tab_id)
     : tab_id_(tab_id),
@@ -255,11 +255,11 @@ TabAndroid::GetWebContentsByteBuffer() const {
   return std::make_unique<WebContentsStateByteBuffer>(state, version);
 }
 
-ScopedJavaLocalRef<jobject> TabAndroid::GetJavaObject() {
+ScopedJavaLocalRef<JTab> TabAndroid::GetJavaObject() {
   return GetJavaObject(AttachCurrentThread());
 }
 
-ScopedJavaLocalRef<jobject> TabAndroid::GetJavaObject() const {
+ScopedJavaLocalRef<JTab> TabAndroid::GetJavaObject() const {
   return GetJavaObject(AttachCurrentThread());
 }
 
@@ -1180,7 +1180,7 @@ void TabAndroid::UpdateProperties() {
                                                 tab_group_id, split_tab_id);
 }
 
-ScopedJavaLocalRef<jobject> TabAndroid::GetJavaObject(JNIEnv* env) const {
+ScopedJavaLocalRef<JTab> TabAndroid::GetJavaObject(JNIEnv* env) const {
   return Java_TabImpl_getJavaObject(env, reinterpret_cast<intptr_t>(this));
 }
 
@@ -1195,12 +1195,14 @@ static bool JNI_TabImpl_HandleNonNavigationAboutURL(const GURL& url) {
 }
 
 static void JNI_TabImpl_Init(JNIEnv* env,
-                             JavaRef<jobject> obj,
+                             JavaRef<JTabImpl> obj,
                              Profile* profile,
                              int32_t id) {
   TRACE_EVENT0("native", "TabAndroid::Init");
   // This will automatically bind to the Java object and pass ownership there.
-  new TabAndroid(env, obj, profile, id);
+  // Mirror types have a flat hierarchy, so convert TabImpl to its Tab
+  // interface explicitly.
+  new TabAndroid(env, obj.As<JTab>(), profile, id);
 }
 
 DEFINE_JNI(TabImpl)

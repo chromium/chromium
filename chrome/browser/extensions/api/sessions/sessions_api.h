@@ -28,6 +28,9 @@ static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
 class BrowserWindowInterface;
 class Profile;
+#if BUILDFLAG(IS_ANDROID)
+class TabModel;
+#endif
 
 namespace sync_sessions {
 class SyncedSession;
@@ -132,10 +135,8 @@ class SessionsRestoreFunction : public ExtensionFunction {
   void OnGetRecentlyClosedWindow(jni_zero::JavaRef<jobject> j_tab_model);
 
   // Callback for browser window creation.
-  void OnBrowserWindowCreated(BrowserWindowInterface* browser);
-
-  // A global reference to `TabModel` so it stays alive across callbacks.
-  jni_zero::ScopedJavaGlobalRef<jobject> global_ref_tab_model_;
+  void OnBrowserWindowCreated(BrowserWindowInterface* browser,
+                              TabModel* saved_tab_model);
 #endif  // BUILDFLAG(IS_ANDROID)
 };
 

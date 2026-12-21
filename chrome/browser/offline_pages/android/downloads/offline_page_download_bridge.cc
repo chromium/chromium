@@ -150,7 +150,7 @@ void DownloadUIAdapterDelegate::GetShareInfoForItem(
 
 // TODO(dewittj): Move to Download UI Adapter.
 content::WebContents* GetWebContentsFromJavaTab(
-    const ScopedJavaGlobalRef<jobject>& j_tab_ref) {
+    const ScopedJavaGlobalRef<JTab>& j_tab_ref) {
   JNIEnv* env = AttachCurrentThread();
   TabAndroid* tab = TabAndroid::GetNativeTab(env, j_tab_ref);
   if (!tab)
@@ -161,7 +161,7 @@ content::WebContents* GetWebContentsFromJavaTab(
 
 void SavePageIfNotNavigatedAway(const GURL& url,
                                 const GURL& original_url,
-                                const ScopedJavaGlobalRef<jobject>& j_tab_ref,
+                                const ScopedJavaGlobalRef<JTab>& j_tab_ref,
                                 const std::string& origin) {
   content::WebContents* web_contents = GetWebContentsFromJavaTab(j_tab_ref);
   if (!web_contents)
@@ -221,7 +221,7 @@ void SavePageIfNotNavigatedAway(const GURL& url,
 
 void DuplicateCheckDone(const GURL& url,
                         const GURL& original_url,
-                        const ScopedJavaGlobalRef<jobject>& j_tab_ref,
+                        const ScopedJavaGlobalRef<JTab>& j_tab_ref,
                         const std::string& origin,
                         OfflinePageUtils::DuplicateCheckResult result) {
   if (result == OfflinePageUtils::DuplicateCheckResult::NOT_FOUND) {
@@ -299,7 +299,7 @@ void InitializeBackendOnProfileCreated(Profile* profile) {
 
 static void JNI_OfflinePageDownloadBridge_StartDownload(
     JNIEnv* env,
-    JavaRef<jobject> j_tab,
+    JavaRef<JTab> j_tab,
     const std::string& origin,
     bool from_app_menu) {
   TabAndroid* tab = TabAndroid::GetNativeTab(env, j_tab);
@@ -310,7 +310,7 @@ static void JNI_OfflinePageDownloadBridge_StartDownload(
   if (!web_contents)
     return;
 
-  ScopedJavaGlobalRef<jobject> j_tab_ref(env, j_tab);
+  ScopedJavaGlobalRef<JTab> j_tab_ref(env, j_tab);
 
   GURL url = web_contents->GetLastCommittedURL();
   if (url.is_empty()) {

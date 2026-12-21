@@ -101,10 +101,10 @@ class TabAndroid : public tabs::TabInterface,
 
   // Returns the native TabAndroid stored in the Java Tab represented by
   // |obj|.
-  static TabAndroid* GetNativeTab(JNIEnv* env, jni_zero::JavaRef<jobject> obj);
+  static TabAndroid* GetNativeTab(JNIEnv* env, jni_zero::JavaRef<JTab> obj);
 
   TabAndroid(JNIEnv* env,
-             jni_zero::JavaRef<jobject> obj,
+             jni_zero::JavaRef<JTab> obj,
              Profile* profile,
              int tab_id);
 
@@ -125,8 +125,8 @@ class TabAndroid : public tabs::TabInterface,
   std::unique_ptr<WebContentsStateByteBuffer> GetWebContentsByteBuffer()
       const override;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const;
+  jni_zero::ScopedJavaLocalRef<JTab> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JTab> GetJavaObject() const;
 
   // Return the WebContents, if any, currently owned by this TabAndroid.
   content::WebContents* web_contents() const { return web_contents_.get(); }
@@ -337,7 +337,7 @@ class TabAndroid : public tabs::TabInterface,
   void UpdateProperties();
   void SetIsDragging(bool dragging);
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<JTab> GetJavaObject(JNIEnv* env) const;
 
   tabs::TabDestroyStatus DestroyWebContentsSlowShutdown();
 

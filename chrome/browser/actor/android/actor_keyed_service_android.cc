@@ -22,7 +22,6 @@
 #include "chrome/browser/actor/android/jni_headers/ActorKeyedService_jni.h"
 
 using jni_zero::AttachCurrentThread;
-using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
 
 namespace actor {
@@ -216,23 +215,9 @@ void CreateBackgroundTabForTask(
     return;
   }
   ActorKeyedServiceAndroid* bridge = ActorKeyedServiceAndroid::Get(service);
-  JNIEnv* env = AttachCurrentThread();
-  auto j_callback = base::android::ToJniCallback(
-      env, base::BindOnce(
-               [](ActorKeyedService::CreateActorTabCallback callback,
-                  JavaRef<jobject> j_tab) {
-                 tabs::TabInterface* tab = nullptr;
-                 if (j_tab) {
-                   if (TabAndroid* tab_android = TabAndroid::GetNativeTab(
-                           AttachCurrentThread(), j_tab)) {
-                     tab = tab_android;
-                   }
-                 }
-                 std::move(callback).Run(tab);
-               },
-               std::move(callback)));
   Java_ActorKeyedService_createBackgroundTabForTask(
-      env, bridge->GetJavaObject(), profile, task_id.value(), j_callback);
+      AttachCurrentThread(), bridge->GetJavaObject(), profile, task_id.value(),
+      base::android::ToJniCallback<JTab>(std::move(callback)));
 }
 
 void DiscardBackgroundTabForTask(Profile* profile,

@@ -273,7 +273,7 @@ sessions::LiveTab* AndroidLiveTabContextUndoRestoreWrapper::AddRestoredTab(
   tabs::TabInterface* created_tab = nullptr;
   if (tab_model()->GetTabModelType() == TabModel::TabModelType::kArchived) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    jni_zero::ScopedJavaLocalRef<jobject> state_buffer =
+    jni_zero::ScopedJavaLocalRef<JByteBuffer> state_buffer =
         WebContentsState::CreateContentsStateAsByteBuffer(
             env, tab_model()->IsOffTheRecord(), tab.navigations,
             tab.normalized_navigation_index());

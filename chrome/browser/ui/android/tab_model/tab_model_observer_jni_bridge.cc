@@ -24,17 +24,14 @@
 #include "chrome/android/chrome_jni_headers/TabModelObserverJniBridge_jni.h"
 
 using jni_zero::AttachCurrentThread;
-using jni_zero::JavaRef;
 
-TabModelObserverJniBridge::TabModelObserverJniBridge(
-    JNIEnv* env,
-    JavaRef<jobject> java_tab_model,
-    TabModel& tab_model)
+TabModelObserverJniBridge::TabModelObserverJniBridge(TabModel& tab_model)
     : tab_model_(tab_model) {
   // Create the Java object. This immediately adds it as an observer on the
   // corresponding TabModel.
+  JNIEnv* env = AttachCurrentThread();
   java_object_.Reset(Java_TabModelObserverJniBridge_create(
-      env, jni_zero::MakeRaw(this), java_tab_model));
+      env, jni_zero::MakeRaw(this), tab_model.GetJavaObject()));
 }
 
 TabModelObserverJniBridge::~TabModelObserverJniBridge() {

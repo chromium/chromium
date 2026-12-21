@@ -14,11 +14,13 @@
 #include "base/sequence_checker.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/flags/android/chrome_session_state.h"
+#include "chrome/browser/tabmodel/jni_headers/TabModel_shared_jni.h"
 #include "chrome/browser/ui/android/tab_model/tab_model.h"
 #include "components/split_tabs/split_tab_id.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_test_utils.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "third_party/jni_zero/system_jni_unchecked_exceptions/ByteBuffer_shared_jni.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 #include "url/gurl.h"
 
@@ -51,7 +53,7 @@ class TestTabModel : public TabModel {
   int GetActiveIndex() const override;
   tabs::TabInterface* GetActiveTab() override;
   content::WebContents* GetWebContentsAt(int index) const override;
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const override;
+  jni_zero::ScopedJavaLocalRef<JTabModel> GetJavaObject() const override;
   tabs::TabInterface* CreateTab(
       TabAndroid* parent,
       std::unique_ptr<content::WebContents> web_contents,
@@ -60,7 +62,7 @@ class TestTabModel : public TabModel {
       bool should_pin) override;
   tabs::TabInterface* CreateFrozenTab(
       int index,
-      jni_zero::JavaRef<jobject> web_contents_state_buffer,
+      jni_zero::JavaRef<JByteBuffer> web_contents_state_buffer,
       int web_contents_state_version,
       TabLaunchType type,
       bool should_pin) override;
@@ -218,7 +220,7 @@ class OwningTestTabModel : public TabModel {
       bool should_pin) override;
   tabs::TabInterface* CreateFrozenTab(
       int index,
-      jni_zero::JavaRef<jobject> web_contents_state_buffer,
+      jni_zero::JavaRef<JByteBuffer> web_contents_state_buffer,
       int web_contents_state_version,
       TabLaunchType type,
       bool should_pin) override;
@@ -227,7 +229,7 @@ class OwningTestTabModel : public TabModel {
   void RemoveObserver(TabModelObserver* observer) override;
 
   // Unimplemented methods.
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const override;
+  jni_zero::ScopedJavaLocalRef<JTabModel> GetJavaObject() const override;
   void HandlePopupNavigation(TabAndroid* parent,
                              NavigateParams* params) override;
   content::WebContents* CreateNewTabForDevTools(const GURL& url,
