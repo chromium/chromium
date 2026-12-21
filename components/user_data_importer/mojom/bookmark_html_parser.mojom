@@ -50,7 +50,14 @@ interface BookmarkHtmlParser {
   // much data from `raw_html` as possible, even if the entire html is not valid
   // or in the expected format. If the entire input is not valid, it returns an
   // empty `result`.
-  Parse(string raw_html) => (ParsedBookmarks result);
+  //
+  // Bookmarks exported by Safari hold its Reading List in a dedicated folder
+  // at the top level. If `separate_safari_reading_list` is true, the entries
+  // of that folder are returned in `result.reading_list` rather than in
+  // `result.bookmarks`, and the folder itself is not returned. Otherwise, it
+  // is treated like any other folder.
+  Parse(string raw_html, bool separate_safari_reading_list)
+      => (ParsedBookmarks result);
 
   // Decodes each untrusted image entry in `raw_favicons` (keyed by caller-
   // assigned ID), resizes to 16x16 if needed, and re-encodes as PNG. Entries

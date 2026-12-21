@@ -46,6 +46,7 @@ constexpr std::string_view kFeedURLAttribute = "FEEDURL";
 constexpr std::string_view kHrefAttributeUpper = "HREF";
 constexpr std::string_view kHrefAttributeLower = "href";
 constexpr std::string_view kIconAttribute = "ICON";
+constexpr std::string_view kIdAttribute = "id";
 constexpr std::string_view kLastVisitAttribute = "LAST_VISIT";
 constexpr std::string_view kPersonalToolbarFolderAttribute =
     "PERSONAL_TOOLBAR_FOLDER";
@@ -53,6 +54,9 @@ constexpr std::string_view kPostDataAttribute = "POST_DATA";
 constexpr std::string_view kShortcutURLAttribute = "SHORTCUTURL";
 constexpr std::string_view kSyncedAttribute = "SYNCED";
 constexpr std::string_view kUuidAttribute = "UUID";
+
+// The identifier which Safari gives to the folder that holds its Reading List.
+constexpr std::string_view kSafariReadingListFolderId = "com.apple.ReadingList";
 
 std::string_view StripDt(std::string_view line) {
   // Remove "<DT>" if the line starts with "<DT>".  This may not occur if
@@ -90,6 +94,58 @@ std::optional<std::string> GetAttribute(std::string_view attribute_list,
   }
 
   return std::string(attribute_list.substr(begin, end - begin));
+}
+
+// Fetches the value of the attribute named `name` from the `attribute_list`.
+// Unlike GetAttribute(), which looks for `name="` anywhere in the list, this
+// only matches a whole attribute name, and ignores its case as HTML does.
+// Returns the value if there is such an attribute with a quoted value.
+std::optional<std::string> GetAttributeWithName(std::string_view attribute_list,
+                                                std::string_view name) {
+  const size_t size = attribute_list.size();
+  size_t pos = 0;
+  while (pos < size) {
+    // Skip the whitespace which separates attributes.
+    while (pos < size && base::IsAsciiWhitespace(attribute_list[pos])) {
+      pos++;
+    }
+
+    const size_t name_begin = pos;
+    while (pos < size && attribute_list[pos] != '=' &&
+           !base::IsAsciiWhitespace(attribute_list[pos])) {
+      pos++;
+    }
+    const std::string_view attribute_name =
+        attribute_list.substr(name_begin, pos - name_begin);
+    if (pos == size || attribute_list[pos] != '=') {
+      continue;  // The attribute has no value.
+    }
+    pos++;
+
+    if (pos == size || attribute_list[pos] != '"') {
+      // The value is not quoted, and ends at the next whitespace.
+      while (pos < size && !base::IsAsciiWhitespace(attribute_list[pos])) {
+        pos++;
+      }
+      continue;
+    }
+    pos++;
+
+    const size_t value_begin = pos;
+    while (pos < size &&
+           (attribute_list[pos] != '"' ||
+            (pos != value_begin && attribute_list[pos - 1] == '\\'))) {
+      pos++;
+    }
+    if (pos == size) {
+      return std::nullopt;  // The value is not terminated.
+    }
+    if (base::EqualsCaseInsensitiveASCII(attribute_name, name)) {
+      return std::string(attribute_list.substr(value_begin, pos - value_begin));
+    }
+    pos++;
+  }
+  return std::nullopt;
 }
 
 // Fetches a time attribute from the `attribute_list` and returns it as a
@@ -195,6 +251,7 @@ bool ParseFolderNameFromLine(std::string_view line_dt,
                              std::string_view charset,
                              std::u16string* folder_name,
                              bool* is_toolbar_folder,
+                             bool* is_reading_list_folder,
                              base::Time* add_date,
                              std::optional<base::Uuid>* uuid,
                              std::optional<bool>* synced) {
@@ -236,6 +293,10 @@ bool ParseFolderNameFromLine(std::string_view line_dt,
   } else {
     *is_toolbar_folder = false;
   }
+
+  std::optional<std::string> id =
+      GetAttributeWithName(attribute_list, kIdAttribute);
+  *is_reading_list_folder = id && *id == kSafariReadingListFolderId;
 
   return true;
 }
@@ -388,7 +449,8 @@ bool ParseMinimumBookmarkFromLine(std::string_view lineDt,
 }  // namespace
 
 BookmarkParser::ParsedBookmarks ParseBookmarksUnsafe(
-    const std::string& raw_html) {
+    const std::string& raw_html,
+    bool separate_safari_reading_list) {
   BookmarkParser::ParsedBookmarks parsing_result;
 
   std::vector<std::string> lines = base::SplitString(
@@ -396,6 +458,7 @@ BookmarkParser::ParsedBookmarks ParseBookmarksUnsafe(
 
   std::u16string last_folder;
   bool last_folder_on_toolbar = false;
+  bool last_folder_is_reading_list = false;
   bool last_folder_is_empty = true;
   bool has_subfolder = false;
   bool has_last_folder = false;
@@ -404,7 +467,24 @@ BookmarkParser::ParsedBookmarks ParseBookmarksUnsafe(
   std::optional<bool> last_folder_synced;
   std::vector<std::u16string> path;
   size_t toolbar_folder_index = 0;
+  // Whether the parser is inside of Safari's Reading List folder, whose
+  // entries are Reading List entries rather than bookmarks. A folder is only
+  // treated as the Reading List at the top level, which is where Safari
+  // exports it, like the iOS parser does. Only used if
+  // `separate_safari_reading_list` is true.
+  bool in_reading_list = false;
   std::string charset = "UTF-8";  // If no charset is specified, assume utf-8.
+
+  // Adds the folder which was last parsed to `path`, once it is known that
+  // the entries which follow are inside of it.
+  auto commit_last_folder = [&]() {
+    path.push_back(last_folder);
+    if (last_folder_is_reading_list && path.size() == 1) {
+      in_reading_list = true;
+    }
+    has_last_folder = false;
+    last_folder.clear();
+  };
   for (std::string& line : lines) {
     base::TrimString(line, " ", &line);
 
@@ -425,10 +505,15 @@ BookmarkParser::ParsedBookmarks ParseBookmarksUnsafe(
     }
 
     // Get the folder name.
-    if (ParseFolderNameFromLine(line, charset, &last_folder,
-                                &last_folder_on_toolbar, &last_folder_add_date,
-                                &last_folder_uuid, &last_folder_synced)) {
+    if (ParseFolderNameFromLine(
+            line, charset, &last_folder, &last_folder_on_toolbar,
+            &last_folder_is_reading_list, &last_folder_add_date,
+            &last_folder_uuid, &last_folder_synced)) {
       has_last_folder = true;
+      if (!separate_safari_reading_list) {
+        // Treat Safari's Reading List folder like any other folder.
+        last_folder_is_reading_list = false;
+      }
       continue;
     }
 
@@ -486,11 +571,14 @@ BookmarkParser::ParsedBookmarks ParseBookmarksUnsafe(
       } else {
         // Add this bookmark to the list of |bookmarks|.
         if (!has_subfolder && has_last_folder) {
-          path.push_back(last_folder);
-          has_last_folder = false;
-          last_folder.clear();
+          commit_last_folder();
         }
         entry.path.assign(path.begin(), path.end());
+      }
+
+      if (in_reading_list) {
+        parsing_result.reading_list.push_back(std::move(entry));
+        continue;
       }
       parsing_result.bookmarks.push_back(std::move(entry));
 
@@ -505,9 +593,7 @@ BookmarkParser::ParsedBookmarks ParseBookmarksUnsafe(
     if (base::StartsWith(line, "<DL>", base::CompareCase::INSENSITIVE_ASCII)) {
       has_subfolder = true;
       if (has_last_folder) {
-        path.push_back(last_folder);
-        has_last_folder = false;
-        last_folder.clear();
+        commit_last_folder();
       }
       if (last_folder_on_toolbar && !toolbar_folder_index) {
         toolbar_folder_index = path.size();
@@ -523,6 +609,17 @@ BookmarkParser::ParsedBookmarks ParseBookmarksUnsafe(
 
       std::u16string folder_title = path.back();
       path.pop_back();
+
+      if (in_reading_list) {
+        // The folder being closed is the Reading List folder, or is inside of
+        // it. Neither is a bookmark folder, so it is not added even if it is
+        // empty. The Reading List folder is at the top level, so it has no
+        // parent folder whose emptiness would have to be restored.
+        last_folder_is_empty = false;
+        if (path.empty()) {
+          in_reading_list = false;
+        }
+      }
 
       if (last_folder_is_empty) {
         // Empty folder should be added explicitly.

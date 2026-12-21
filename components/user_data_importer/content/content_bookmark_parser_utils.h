@@ -17,8 +17,15 @@ namespace user_data_importer {
 // from `raw_html` as possible, even if the entire html is not valid or in the
 // expected format. If the entire input is not valid, it returns an empty
 // `ParsedBookmarks`. This function must be run in a sandboxed process.
+//
+// Bookmarks exported by Safari hold its Reading List in a dedicated folder at
+// the top level. If `separate_safari_reading_list` is true, the entries of
+// that folder are returned in `ParsedBookmarks::reading_list` rather than in
+// `ParsedBookmarks::bookmarks`, and the folder itself is not returned.
+// Otherwise, it is treated like any other folder.
 BookmarkParser::ParsedBookmarks ParseBookmarksUnsafe(
-    const std::string& raw_html);
+    const std::string& raw_html,
+    bool separate_safari_reading_list = false);
 
 // Returns true if `url` should be imported as a search engine, i.e. because it
 // has replacement terms. Chrome treats such bookmarks as search engines rather

@@ -18,9 +18,12 @@ ContentBookmarkParserInUtilityProcess::ContentBookmarkParserInUtilityProcess(
 ContentBookmarkParserInUtilityProcess::
     ~ContentBookmarkParserInUtilityProcess() = default;
 
-void ContentBookmarkParserInUtilityProcess::Parse(const std::string& raw_html,
-                                                  ParseCallback callback) {
-  std::move(callback).Run(ParseBookmarksUnsafe(raw_html));
+void ContentBookmarkParserInUtilityProcess::Parse(
+    const std::string& raw_html,
+    bool separate_safari_reading_list,
+    ParseCallback callback) {
+  std::move(callback).Run(
+      ParseBookmarksUnsafe(raw_html, separate_safari_reading_list));
 }
 
 void ContentBookmarkParserInUtilityProcess::ReencodeFavicons(

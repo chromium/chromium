@@ -109,7 +109,7 @@ void BookmarksFileImporter::StartImport(
                      base::WrapRefCounted(this)));
   (*raw_parser)
       ->Parse(
-          raw_html,
+          raw_html, /*separate_safari_reading_list=*/false,
           base::BindOnce(&BookmarksFileImporter::OnBookmarksParsed,
                          base::WrapRefCounted(this), std::move(html_parser)));
 }

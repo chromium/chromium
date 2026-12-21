@@ -172,6 +172,56 @@ TEST_F(BookmarksFileImporterTest, ImportBookmarks) {
   run_loop.Run();
 }
 
+// Tests that the entries of Safari's Reading List folder are imported as
+// bookmarks, like the entries of any other folder. This importer can't import
+// them as Reading List entries, so they must not be parsed as such.
+TEST_F(BookmarksFileImporterTest, ImportSafariReadingListAsBookmarks) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  base::FilePath file_path = temp_dir.GetPath().AppendASCII("bookmarks.html");
+
+  std::string bookmarks_html = R"(<!DOCTYPE NETSCAPE-Bookmark-file-1>
+  <META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">
+  <TITLE>Bookmarks</TITLE>
+  <H1>Bookmarks</H1>
+  <DT><H3 id="com.apple.ReadingList">Reading List</H3>
+  <DL><p>
+      <DT><A HREF="https://www.example.com/article" ADD_DATE="456">Article</A>
+  </DL><p>
+  <DT><A HREF="https://www.google.com/" ADD_DATE="789">Google</A>
+  )";
+  ASSERT_TRUE(base::WriteFile(file_path, bookmarks_html));
+  auto importer = base::MakeRefCounted<BookmarksFileImporter>();
+  auto bridge = base::MakeRefCounted<MockImporterBridge>();
+
+  user_data_importer::SourceProfile source_profile;
+  source_profile.source_path = file_path;
+
+  std::vector<user_data_importer::ImportedBookmarkEntry> expected_bookmarks;
+  user_data_importer::ImportedBookmarkEntry article;
+  article.path = {u"Reading List"};
+  article.title = u"Article";
+  article.url = GURL("https://www.example.com/article");
+  article.creation_time = base::Time::UnixEpoch() + base::Seconds(456);
+  expected_bookmarks.push_back(article);
+  user_data_importer::ImportedBookmarkEntry google;
+  google.title = u"Google";
+  google.url = GURL("https://www.google.com/");
+  google.creation_time = base::Time::UnixEpoch() + base::Seconds(789);
+  expected_bookmarks.push_back(google);
+
+  base::RunLoop run_loop;
+  EXPECT_CALL(*bridge, NotifyStarted());
+  EXPECT_CALL(*bridge, NotifyEnded())
+      .WillOnce(testing::InvokeWithoutArgs(&run_loop, &base::RunLoop::Quit));
+  EXPECT_CALL(*bridge, AddBookmarks(expected_bookmarks, _));
+
+  importer->SetBookmarkHtmlParser(receiver_.BindNewPipeAndPassRemote());
+  importer->StartImport(source_profile, user_data_importer::FAVORITES,
+                        bridge.get());
+  run_loop.Run();
+}
+
 TEST_F(BookmarksFileImporterTest, ImportEmptyFile) {
   base::ScopedTempDir temp_dir;
   ASSERT_TRUE(temp_dir.CreateUniqueTempDir());

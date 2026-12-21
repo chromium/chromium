@@ -39,6 +39,19 @@
 
 namespace user_data_importer {
 
+namespace {
+
+// Bookmarks exported by Safari, with one entry in its Reading List.
+constexpr char kSafariBookmarksWithReadingList[] =
+    R"(<!DOCTYPE NETSCAPE-Bookmark-file-1>
+<DT><H3 id="com.apple.ReadingList">Reading List</H3>
+<DL><p>
+  <DT><A HREF="https://www.example.com/article">Article</A>
+</DL><p>
+)";
+
+}  // namespace
+
 class ContentBookmarkParserTest : public testing::Test {
  public:
   ContentBookmarkParserTest() = default;
@@ -46,8 +59,17 @@ class ContentBookmarkParserTest : public testing::Test {
 
   void SetUp() override {
     ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
-    parser_ = std::make_unique<ContentBookmarkParser>();
     test_parser_ = std::make_unique<FakeBookmarkHtmlParser>();
+    InitParser(ContentBookmarkParser::SafariReadingList::kAsBookmarks);
+  }
+
+  // Creates `parser_`, replacing the one which `SetUp()` created, and connects
+  // it to `test_parser_`.
+  void InitParser(
+      ContentBookmarkParser::SafariReadingList safari_reading_list) {
+    parser_.reset();
+    receiver_.reset();
+    parser_ = std::make_unique<ContentBookmarkParser>(safari_reading_list);
     mojo::PendingRemote<mojom::BookmarkHtmlParser> remote;
     receiver_ = std::make_unique<mojo::Receiver<mojom::BookmarkHtmlParser>>(
         test_parser_.get(), remote.InitWithNewPipeAndPassReceiver());
@@ -77,6 +99,40 @@ TEST_F(ContentBookmarkParserTest, ParseFile) {
   base::test::TestFuture<BookmarkParser::BookmarkParsingResult> future;
   parser_->Parse(file_path, future.GetCallback());
   EXPECT_TRUE(future.Get().has_value());
+}
+
+// Tests that, by default, the entries of Safari's Reading List folder are
+// parsed as bookmarks.
+TEST_F(ContentBookmarkParserTest, SafariReadingListAsBookmarksByDefault) {
+  base::FilePath file_path = temp_dir_.GetPath().AppendASCII("bookmarks.html");
+  ASSERT_TRUE(base::WriteFile(file_path, kSafariBookmarksWithReadingList));
+
+  base::test::TestFuture<BookmarkParser::BookmarkParsingResult> future;
+  parser_->Parse(file_path, future.GetCallback());
+  ASSERT_TRUE(future.Get().has_value());
+
+  const BookmarkParser::ParsedBookmarks& result = future.Get().value();
+  ASSERT_EQ(1u, result.bookmarks.size());
+  EXPECT_EQ(u"Article", result.bookmarks[0].title);
+  EXPECT_TRUE(result.reading_list.empty());
+}
+
+// Tests that the entries of Safari's Reading List folder are parsed as Reading
+// List entries when the parser is created to separate them.
+TEST_F(ContentBookmarkParserTest, SafariReadingListSeparated) {
+  InitParser(ContentBookmarkParser::SafariReadingList::kSeparate);
+
+  base::FilePath file_path = temp_dir_.GetPath().AppendASCII("bookmarks.html");
+  ASSERT_TRUE(base::WriteFile(file_path, kSafariBookmarksWithReadingList));
+
+  base::test::TestFuture<BookmarkParser::BookmarkParsingResult> future;
+  parser_->Parse(file_path, future.GetCallback());
+  ASSERT_TRUE(future.Get().has_value());
+
+  const BookmarkParser::ParsedBookmarks& result = future.Get().value();
+  EXPECT_TRUE(result.bookmarks.empty());
+  ASSERT_EQ(1u, result.reading_list.size());
+  EXPECT_EQ(u"Article", result.reading_list[0].title);
 }
 
 TEST_F(ContentBookmarkParserTest, ParseBaseFile) {
@@ -211,6 +267,34 @@ TEST_F(ContentBookmarkParserTest, ParseTooBigPipe) {
 #endif
 }
 #endif  // BUILDFLAG(IS_POSIX)
+
+// Tests the implementation of `mojom::BookmarkHtmlParser::Parse()` which runs
+// in the utility process, which the tests above replace with a fake.
+TEST_F(ContentBookmarkParserTest, ParseInUtilityProcess) {
+  mojo::Remote<mojom::BookmarkHtmlParser> remote;
+  ContentBookmarkParserInUtilityProcess parser_in_utility(
+      remote.BindNewPipeAndPassReceiver());
+
+  {
+    base::test::TestFuture<BookmarkParser::ParsedBookmarks> future;
+    remote->Parse(kSafariBookmarksWithReadingList,
+                  /*separate_safari_reading_list=*/false, future.GetCallback());
+    const BookmarkParser::ParsedBookmarks& result = future.Get();
+    ASSERT_EQ(1u, result.bookmarks.size());
+    EXPECT_EQ(u"Article", result.bookmarks[0].title);
+    EXPECT_TRUE(result.reading_list.empty());
+  }
+
+  {
+    base::test::TestFuture<BookmarkParser::ParsedBookmarks> future;
+    remote->Parse(kSafariBookmarksWithReadingList,
+                  /*separate_safari_reading_list=*/true, future.GetCallback());
+    const BookmarkParser::ParsedBookmarks& result = future.Get();
+    EXPECT_TRUE(result.bookmarks.empty());
+    ASSERT_EQ(1u, result.reading_list.size());
+    EXPECT_EQ(u"Article", result.reading_list[0].title);
+  }
+}
 
 TEST_F(ContentBookmarkParserTest, ReencodeFaviconsInUtilityProcess) {
   mojo::Remote<mojom::BookmarkHtmlParser> remote;

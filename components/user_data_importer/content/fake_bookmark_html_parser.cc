@@ -16,9 +16,11 @@ FakeBookmarkHtmlParser::FakeBookmarkHtmlParser() = default;
 FakeBookmarkHtmlParser::~FakeBookmarkHtmlParser() = default;
 
 void FakeBookmarkHtmlParser::Parse(const std::string& raw_html,
+                                   bool separate_safari_reading_list,
                                    ParseCallback callback) {
   last_html_ = raw_html;
-  std::move(callback).Run(ParseBookmarksUnsafe(raw_html));
+  std::move(callback).Run(
+      ParseBookmarksUnsafe(raw_html, separate_safari_reading_list));
 }
 
 void FakeBookmarkHtmlParser::ReencodeFavicons(

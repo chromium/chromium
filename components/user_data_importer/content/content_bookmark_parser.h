@@ -31,7 +31,18 @@ class BookmarkHtmlParser;
 // be used and destroyed on the same background sequence.
 class ContentBookmarkParser : public BookmarkParser {
  public:
-  ContentBookmarkParser();
+  // How the folder which holds Safari's Reading List, in bookmarks exported by
+  // Safari, is parsed.
+  enum class SafariReadingList {
+    // Like any other folder: its entries are bookmarks.
+    kAsBookmarks,
+    // Its entries are returned in `ParsedBookmarks::reading_list` rather than
+    // as bookmarks, and the folder itself is not returned.
+    kSeparate,
+  };
+
+  explicit ContentBookmarkParser(
+      SafariReadingList safari_reading_list = SafariReadingList::kAsBookmarks);
   ~ContentBookmarkParser() override;
 
   // BookmarkParser:
@@ -64,6 +75,8 @@ class ContentBookmarkParser : public BookmarkParser {
   void OnParseFinished(
       BookmarkParser::BookmarkParsingCallback callback,
       user_data_importer::BookmarkParser::ParsedBookmarks parsed_bookmarks);
+
+  const SafariReadingList safari_reading_list_;
 
   // The utility process host used to run the parser.
   mojo::Remote<mojom::BookmarkHtmlParser> html_parser_remote_;

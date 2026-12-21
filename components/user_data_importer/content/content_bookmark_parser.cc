@@ -34,13 +34,17 @@ constexpr int64_t kMaxFileSizeBytes = 25 * 1024 * 1024;
 
 }  // namespace
 
-// Declared in bookmark_parser.h.
+// Declared in bookmark_parser.h. Like the parser which this creates on iOS,
+// the parser returns the entries of Safari's Reading List separately.
 std::unique_ptr<BookmarkParser> MakeBookmarkParser() {
-  return std::make_unique<ContentBookmarkParser>();
+  return std::make_unique<ContentBookmarkParser>(
+      ContentBookmarkParser::SafariReadingList::kSeparate);
 }
 
-ContentBookmarkParser::ContentBookmarkParser()
-    : max_file_size_bytes_(kMaxFileSizeBytes) {
+ContentBookmarkParser::ContentBookmarkParser(
+    SafariReadingList safari_reading_list)
+    : safari_reading_list_(safari_reading_list),
+      max_file_size_bytes_(kMaxFileSizeBytes) {
   // This class is created on the UI thread, but is used forever after from the
   // background thread.
   DETACH_FROM_SEQUENCE(sequence_checker_);
@@ -155,6 +159,8 @@ void ContentBookmarkParser::ParseImpl(
 
   html_parser_remote_->Parse(
       std::move(raw_html),
+      /*separate_safari_reading_list=*/safari_reading_list_ ==
+          SafariReadingList::kSeparate,
       base::BindOnce(&ContentBookmarkParser::OnParseFinished,
                      weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
 }

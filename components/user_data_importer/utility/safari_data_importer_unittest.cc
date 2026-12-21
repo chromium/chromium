@@ -203,7 +203,8 @@ class SafariDataImporterTest : public testing::Test {
 #if BUILDFLAG(IS_IOS)
     auto parser = MakeBookmarkParser();
 #else
-    auto parser = std::make_unique<ContentBookmarkParser>();
+    auto parser = std::make_unique<ContentBookmarkParser>(
+        ContentBookmarkParser::SafariReadingList::kSeparate);
     parser->SetServiceForTesting(
         html_parser_receiver_.BindNewPipeAndPassRemote());
 #endif  // BUILDFLAG(IS_IOS)
@@ -835,10 +836,15 @@ TEST_F(SafariDataImporterTest, Bookmarks_Folders) {
 #endif  // BUILDFLAG(IS_IOS)
 }
 
-#if BUILDFLAG(IS_IOS)
 TEST_F(SafariDataImporterTest, Bookmarks_ReadingList) {
   ExpectBookmarksReady(IsOkAndHolds(1u));
+  // Unlike the content parser, the iOS parser also provides the folder which
+  // holds the Reading List.
+#if BUILDFLAG(IS_IOS)
   ExpectReadingListReady(IsOkAndHolds(3u));
+#else
+  ExpectReadingListReady(IsOkAndHolds(2u));
+#endif  // BUILDFLAG(IS_IOS)
 
   PrepareBookmarks(
       R"(<!DOCTYPE NETSCAPE-Bookmark-file-1>
@@ -856,16 +862,22 @@ TEST_F(SafariDataImporterTest, Bookmarks_ReadingList) {
 
   EXPECT_EQ(GetPendingBookmarks().size(), 1u);
 
-  ASSERT_EQ(GetPendingReadingList().size(), 3u);
+  std::vector<ImportedBookmarkEntry> reading_list = GetPendingReadingList();
+#if BUILDFLAG(IS_IOS)
+  ASSERT_EQ(reading_list.size(), 3u);
 
-  ImportedBookmarkEntry entry = GetPendingReadingList()[0];
-  EXPECT_TRUE(entry.is_folder);
-  EXPECT_EQ(entry.title, u"Reading List");
-  EXPECT_EQ(entry.creation_time, base::Time::Now());
-  EXPECT_TRUE(entry.url.is_empty());
-  EXPECT_THAT(entry.path, IsEmpty());
+  ImportedBookmarkEntry folder = reading_list[0];
+  EXPECT_TRUE(folder.is_folder);
+  EXPECT_EQ(folder.title, u"Reading List");
+  EXPECT_EQ(folder.creation_time, base::Time::Now());
+  EXPECT_TRUE(folder.url.is_empty());
+  EXPECT_THAT(folder.path, IsEmpty());
 
-  entry = GetPendingReadingList()[1];
+  reading_list.erase(reading_list.begin());
+#endif  // BUILDFLAG(IS_IOS)
+  ASSERT_EQ(reading_list.size(), 2u);
+
+  ImportedBookmarkEntry entry = reading_list[0];
   EXPECT_FALSE(entry.is_folder);
   EXPECT_EQ(entry.title, u"The Beach Boys");
   // No timestamp maps to current time.
@@ -873,15 +885,19 @@ TEST_F(SafariDataImporterTest, Bookmarks_ReadingList) {
   EXPECT_EQ(entry.url, GURL("https://en.wikipedia.org/wiki/The_Beach_Boys"));
   EXPECT_THAT(entry.path, ElementsAre(u"Reading List"));
 
-  entry = GetPendingReadingList()[2];
+  entry = reading_list[1];
   EXPECT_FALSE(entry.is_folder);
   EXPECT_EQ(entry.title, u"Brian Wilson");
+#if BUILDFLAG(IS_IOS)
   EXPECT_EQ(entry.creation_time,
             base::Time::FromSecondsSinceUnixEpoch(-868878000));
+#else
+  // The content parser maps a timestamp before 1970 to current time.
+  EXPECT_EQ(entry.creation_time, base::Time::Now());
+#endif  // BUILDFLAG(IS_IOS)
   EXPECT_EQ(entry.url, GURL("https://en.wikipedia.org/wiki/Brian_Wilson"));
   EXPECT_THAT(entry.path, ElementsAre(u"Reading List"));
 }
-#endif  // BUILDFLAG(IS_IOS)
 
 TEST_F(SafariDataImporterTest, Bookmarks_MiscJunk) {
   ExpectBookmarksReady(IsOkAndHolds(2u));
@@ -1667,11 +1683,15 @@ TEST_F(SafariDataImporterTest, ImportsEmptyFolder) {
                            ElementsAre(IsFolder(u"Empty Folder", IsEmpty())))));
 }
 
-// Tests that the reading lists are imported into the Reading List model on iOS.
-#if BUILDFLAG(IS_IOS)
+// Tests that the reading lists are imported into the Reading List model.
 TEST_F(SafariDataImporterTest, ImportsMultipleReadingListItems) {
   ExpectBookmarksReady(IsOkAndHolds(0u));
+#if BUILDFLAG(IS_IOS)
+  // The iOS parser also counts the Reading List folder.
   ExpectReadingListReady(IsOkAndHolds(5u));
+#else
+  ExpectReadingListReady(IsOkAndHolds(4u));
+#endif
   PrepareBookmarks(
       R"(<!DOCTYPE NETSCAPE-Bookmark-file-1>
                           <DL>
@@ -1713,8 +1733,12 @@ TEST_F(SafariDataImporterTest, ImportsMultipleReadingListItems) {
       model->GetEntryByURL(GURL("https://www.item3.com/")).get();
   ASSERT_TRUE(entry3);
   EXPECT_EQ(entry3->Title(), "Third Item");
+
+#if !BUILDFLAG(IS_IOS)
+  // The Reading List entries are not imported as bookmarks.
+  EXPECT_THAT(GetOtherBookmarkNode()->children(), IsEmpty());
+#endif  // !BUILDFLAG(IS_IOS)
 }
-#endif  // BUILDFLAG(IS_IOS)
 
 // Tests that the client is informed of the bookmarks and of the Reading List
 // entries separately, when they are ready and when they are imported.
@@ -1979,7 +2003,6 @@ TEST_F(SafariDataImporterTest, ImportBookmarksBlockedByPolicy) {
   EXPECT_THAT(GetOtherBookmarkNode()->children(), IsEmpty());
 }
 
-#if BUILDFLAG(IS_IOS)
 // Tests that reading list import is blocked when disabled by enterprise policy.
 TEST_F(SafariDataImporterTest, ImportReadingListBlockedByPolicy) {
   pref_service_.SetManagedPref(bookmarks::prefs::kEditBookmarksEnabled,
@@ -2005,7 +2028,6 @@ TEST_F(SafariDataImporterTest, ImportReadingListBlockedByPolicy) {
 
   EXPECT_TRUE(GetReadingListModel()->GetKeys().empty());
 }
-#endif  // BUILDFLAG(IS_IOS)
 
 // Tests that payment card import is blocked when disabled by enterprise policy.
 TEST_F(SafariDataImporterTest, ImportPaymentCardsBlockedByPolicy) {

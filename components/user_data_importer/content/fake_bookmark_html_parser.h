@@ -23,7 +23,9 @@ class FakeBookmarkHtmlParser : public mojom::BookmarkHtmlParser {
   FakeBookmarkHtmlParser();
   ~FakeBookmarkHtmlParser() override;
 
-  void Parse(const std::string& raw_html, ParseCallback callback) override;
+  void Parse(const std::string& raw_html,
+             bool separate_safari_reading_list,
+             ParseCallback callback) override;
   void ReencodeFavicons(
       const base::flat_map<uint32_t, std::vector<uint8_t>>& raw_favicons,
       ReencodeFaviconsCallback callback) override;

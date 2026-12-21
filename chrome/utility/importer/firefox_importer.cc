@@ -242,7 +242,7 @@ void FirefoxImporter::ImportBookmarks() {
   raw_parser->set_disconnect_handler(base::BindOnce(
       &FirefoxImporter::FinishBookmarksImport, base::WrapRefCounted(this)));
   (*raw_parser)
-      ->Parse(raw_html,
+      ->Parse(raw_html, /*separate_safari_reading_list=*/false,
               base::BindOnce(&FirefoxImporter::OnDefaultBookmarksParsed,
                              base::WrapRefCounted(this), std::move(db),
                              toolbar_folder_id, menu_folder_id,
