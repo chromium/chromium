@@ -63,6 +63,10 @@ constexpr char kUmaActionPrefix[] =
 
   // Registration for size-class trait changes on `baseViewController`.
   id<UITraitChangeRegistration> _traitChangeRegistration;
+
+  // True if `-stop` was called. Async UIKit callbacks can outlive `-stop` and
+  // the Browser, so they must bail out instead of accessing `self.browser`.
+  BOOL _stopped;
 }
 
 - (instancetype)initWithBaseViewController:(UIViewController*)baseViewController
@@ -155,6 +159,11 @@ constexpr char kUmaActionPrefix[] =
 }
 
 - (void)stop {
+  _stopped = YES;
+  [[NSNotificationCenter defaultCenter]
+      removeObserver:self
+                name:UIApplicationDidEnterBackgroundNotification
+              object:nil];
   if (_traitChangeRegistration) {
     [self.baseViewController
         unregisterForTraitChanges:_traitChangeRegistration];
@@ -171,11 +180,17 @@ constexpr char kUmaActionPrefix[] =
 #pragma mark - ConfirmationAlertActionHandler
 
 - (void)confirmationAlertSecondaryAction {
+  if (_stopped) {
+    return;
+  }
   [self recordAction:"DismissWithButton"];
   [self dismissWithRefocus:YES];
 }
 
 - (void)confirmationAlertPrimaryAction {
+  if (_stopped) {
+    return;
+  }
   [self recordAction:"Accept"];
   [self handleDecision:YES];
   [self closePasswordSuggestion];
@@ -185,6 +200,9 @@ constexpr char kUmaActionPrefix[] =
 
 - (void)presentationControllerDidDismiss:
     (UIPresentationController*)presentationController {
+  if (_stopped) {
+    return;
+  }
   [self recordAction:"DismissWithSwipe"];
   [self dismissWithRefocus:YES];
 }
@@ -192,6 +210,9 @@ constexpr char kUmaActionPrefix[] =
 #pragma mark - Notification callback
 
 - (void)applicationDidEnterBackground:(NSNotification*)notification {
+  if (_stopped) {
+    return;
+  }
   [self recordAction:"DismissWithBackground"];
   [self dismissWithRefocus:NO];
 }
@@ -199,6 +220,9 @@ constexpr char kUmaActionPrefix[] =
 #pragma mark - Private methods
 
 - (void)dismissWithRefocus:(BOOL)refocus {
+  if (_stopped) {
+    return;
+  }
   [self handleDecision:NO];
   [self incrementDismissCount];
 
@@ -224,6 +248,11 @@ constexpr char kUmaActionPrefix[] =
 }
 
 - (void)finishDismissalWithRefocus:(BOOL)refocus {
+  // Bail out if the dismissal animation completed after `-stop`, as the Browser
+  // may already be destroyed.
+  if (_stopped) {
+    return;
+  }
   if (refocus) {
     [self refocusIfNeeded];
   }
@@ -282,7 +311,7 @@ constexpr char kUmaActionPrefix[] =
 }
 
 - (web::WebState*)activeWebState {
-  if (!self.browser) {
+  if (_stopped) {
     return nullptr;
   }
   web::WebState* activeWebState =
@@ -296,7 +325,7 @@ constexpr char kUmaActionPrefix[] =
 // Increments the password generation bottom sheet dismiss count
 // preference.
 - (void)incrementDismissCount {
-  if (!self.profile) {
+  if (_stopped) {
     return;
   }
   PrefService* prefService = self.profile->GetPrefs();
@@ -350,9 +379,12 @@ constexpr char kUmaActionPrefix[] =
 // the content does not fit entirely in the largest height, the content
 // is scrollable.
 - (UISheetPresentationControllerDetent*)preferredHeightDetent {
+  // Capture `self` weakly so UIKit's retained detents don't keep the
+  // coordinator alive after `-stop`.
+  __weak __typeof(self) weakSelf = self;
   auto resolver = ^CGFloat(
       id<UISheetPresentationControllerDetentResolutionContext> context) {
-    CGFloat height = [self.viewController preferredHeightForContent];
+    CGFloat height = [weakSelf.viewController preferredHeightForContent];
     CGFloat largeDetentHeight =
         [[UISheetPresentationControllerDetent largeDetent]
             resolvedValueInContext:context];
@@ -414,6 +446,9 @@ constexpr char kUmaActionPrefix[] =
 
 // Closes the password suggestion.
 - (void)closePasswordSuggestion {
+  if (_stopped) {
+    return;
+  }
   id<PasswordSuggestionCommands> handler = HandlerForProtocol(
       self.browser->GetCommandDispatcher(), PasswordSuggestionCommands);
   [handler closePasswordSuggestion];

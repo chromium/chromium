@@ -32,3 +32,18 @@ source_set("coordinator") {
   ]
   frameworks = [ "UIKit.framework" ]
 }
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "password_suggestion_coordinator_unittest.mm" ]
+  deps = [
+    ":coordinator",
+    "//base",
+    "//ios/chrome/browser/shared/model/browser/test:test_support",
+    "//ios/chrome/browser/shared/model/profile/test",
+    "//ios/web/public/js_messaging",
+    "//ios/web/public/test",
+    "//testing/gtest",
+  ]
+  frameworks = [ "UIKit.framework" ]
+}
