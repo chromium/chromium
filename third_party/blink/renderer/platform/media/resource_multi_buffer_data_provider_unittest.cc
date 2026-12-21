@@ -2925,6 +2925,12 @@ TEST_F(ResourceMultiBufferDataProviderTest,
 // `https://cdn.com/video.mp4`.
 TEST_F(ResourceMultiBufferDataProviderTest,
        ServiceWorkerOpaqueRedirectUsesUnindexedUrlDataWithoutColliding) {
+  // Disable kDisallowOpaqueMediaUrlIndexing so the native opaque CDN load is
+  // indexed and this test still exercises non-collision against it.
+  base::test::ScopedFeatureList disable_opaque_indexing;
+  disable_opaque_indexing.InitAndDisableFeature(
+      kDisallowOpaqueMediaUrlIndexing);
+
   constexpr char kPageOrigin[] = "https://example.com";
   constexpr char kLocalUrl[] = "https://example.com/local.mp4";
   constexpr char kCdnUrl[] = "https://cdn.com/video.mp4";
@@ -3042,6 +3048,284 @@ TEST_F(ResourceMultiBufferDataProviderTest,
   loader_ = nullptr;
   local_reader.reset();
   StopWhenLoad();
+}
+
+// Regression test for crbug.com/598900931: direct opaque responses (including
+// range-supporting 200/206 and 0-byte or 32 KiB-aligned non-range 200s) must
+// not be inserted into UrlIndex, while CORS-validated responses remain indexed.
+TEST_F(ResourceMultiBufferDataProviderTest, DirectOpaqueResponsesNotIndexed) {
+  constexpr char kPageOrigin[] = "https://attacker.example";
+  constexpr char kRangesUrl[] = "https://victim.example/200_ranges";
+  constexpr char kPartialUrl[] = "https://victim.example/206";
+  constexpr char kEmptyUrl[] = "https://victim.example/empty";
+  constexpr char kBlockAlignedUrl[] = "https://victim.example/32k";
+  constexpr char kCorsUrl[] = "https://victim.example/cors";
+  constexpr int kBlockSize = 1 << 15;
+
+  url_index_ = std::make_unique<UrlIndex>(
+      &fetch_context_, task_environment_.GetMainThreadTaskRunner());
+  security_origin_ = SecurityOrigin::Create(KURL(kPageOrigin));
+
+  // 1. Opaque 200 with Accept-Ranges: bytes.
+  {
+    Initialize(kRangesUrl, 0);
+    auto reader = CreateReader(kBlockSize);
+    url_data_->Use();
+    Start();
+    WebURLResponse response(url_);
+    response.SetHttpStatusCode(kHttpOK);
+    response.SetHttpHeaderField(WebString::FromUtf8("Accept-Ranges"),
+                                WebString::FromUtf8("bytes"));
+    response.SetHttpHeaderField(WebString::FromUtf8("Cache-Control"),
+                                WebString::FromUtf8("no-store"));
+    response.SetExpectedContentLength(100);
+    response.SetType(network::mojom::FetchResponseType::kOpaque);
+    loader_->DidReceiveResponse(response);
+    EXPECT_TRUE(url_data_->Valid());
+    EXPECT_NE(url_data_,
+              url_index_->GetByUrl(url_, UrlData::CORS_UNSPECIFIED,
+                                   UrlData::kNormal, security_origin_));
+    loader_ = nullptr;
+    reader.reset();
+    StopWhenLoad();
+  }
+
+  // 2. Opaque 206 partial content.
+  {
+    Initialize(kPartialUrl, 0);
+    auto reader = CreateReader(kBlockSize);
+    url_data_->Use();
+    Start();
+    WebURLResponse response(url_);
+    response.SetHttpStatusCode(kHttpPartialContent);
+    response.SetHttpHeaderField(WebString::FromUtf8("Content-Range"),
+                                WebString::FromUtf8("bytes 0-32767/65536"));
+    response.SetExpectedContentLength(kBlockSize);
+    response.SetType(network::mojom::FetchResponseType::kOpaque);
+    loader_->DidReceiveResponse(response);
+    EXPECT_TRUE(url_data_->Valid());
+    EXPECT_NE(url_data_,
+              url_index_->GetByUrl(url_, UrlData::CORS_UNSPECIFIED,
+                                   UrlData::kNormal, security_origin_));
+    loader_ = nullptr;
+    reader.reset();
+    StopWhenLoad();
+  }
+
+  // 3. Opaque non-range 200 with 0-byte and 32 KiB-aligned bodies after
+  // DidFinishLoading().
+  for (const auto& [url, size] :
+       {std::pair{kEmptyUrl, 0}, std::pair{kBlockAlignedUrl, kBlockSize}}) {
+    Initialize(url, 0);
+    auto reader = CreateReader(kBlockSize);
+    url_data_->Use();
+    Start();
+    WebURLResponse response(url_);
+    response.SetHttpStatusCode(kHttpOK);
+    response.SetExpectedContentLength(size);
+    response.SetType(network::mojom::FetchResponseType::kOpaque);
+    loader_->DidReceiveResponse(response);
+    if (size > 0) {
+      loader_->DidReceiveData(std::string(size, 'x'));
+    }
+    loader_.ExtractAsDangling()->DidFinishLoading();
+    EXPECT_TRUE(url_data_->FullyCached());
+    EXPECT_TRUE(url_data_->Valid());
+    EXPECT_NE(url_data_,
+              url_index_->GetByUrl(url_, UrlData::CORS_UNSPECIFIED,
+                                   UrlData::kNormal, security_origin_));
+    reader.reset();
+    StopWhenLoad();
+  }
+
+  // 4. CORS-validated cross-origin 206 responses remain indexed.
+  {
+    cors_mode_ = UrlData::CORS_ANONYMOUS;
+    Initialize(kCorsUrl, 0);
+    auto reader = CreateReader(kBlockSize);
+    url_data_->Use();
+    Start();
+    WebURLResponse response(url_);
+    response.SetHttpStatusCode(kHttpPartialContent);
+    response.SetHttpHeaderField(WebString::FromUtf8("Content-Range"),
+                                WebString::FromUtf8("bytes 0-32767/65536"));
+    response.SetExpectedContentLength(kBlockSize);
+    response.SetType(network::mojom::FetchResponseType::kCors);
+    loader_->DidReceiveResponse(response);
+    EXPECT_EQ(url_data_,
+              url_index_->GetByUrl(url_, UrlData::CORS_ANONYMOUS,
+                                   UrlData::kNormal, security_origin_));
+    loader_ = nullptr;
+    reader.reset();
+    StopWhenLoad();
+    cors_mode_ = UrlData::CORS_UNSPECIFIED;
+  }
+
+  // 5. Disabling the kill switch restores indexing for direct opaque responses.
+  {
+    base::test::ScopedFeatureList disable_opaque_indexing;
+    disable_opaque_indexing.InitAndDisableFeature(
+        kDisallowOpaqueMediaUrlIndexing);
+    Initialize(kEmptyUrl, 0);
+    auto reader = CreateReader(kBlockSize);
+    url_data_->Use();
+    Start();
+    WebURLResponse response(url_);
+    response.SetHttpStatusCode(kHttpOK);
+    response.SetExpectedContentLength(0);
+    response.SetType(network::mojom::FetchResponseType::kOpaque);
+    loader_->DidReceiveResponse(response);
+    loader_.ExtractAsDangling()->DidFinishLoading();
+    EXPECT_EQ(url_data_,
+              url_index_->GetByUrl(url_, UrlData::CORS_UNSPECIFIED,
+                                   UrlData::kNormal, security_origin_));
+    reader.reset();
+    StopWhenLoad();
+  }
+}
+
+// Regression test for crbug.com/598920557: opaque redirects still retarget
+// their own UrlData directly to the final URL, but never share that UrlData
+// with another redirect (including a repeat load of the same redirector) or
+// collide with an already-indexed non-opaque entry.
+TEST_F(ResourceMultiBufferDataProviderTest,
+       OpaqueRedirectsDoNotShareDestinationUrlData) {
+  constexpr char kPageOrigin[] = "https://attacker.example";
+  constexpr char kVictimRedirect[] = "https://victim.example/r";
+  constexpr char kAttackerRedirect[] = "https://attacker.example/302?to=secret";
+  constexpr char kTargetUrl[] = "https://victim.example/secret.mp4";
+  constexpr char kCachedTargetUrl[] = "https://victim.example/cached.mp4";
+  constexpr int kBlockSize = 1 << 15;
+
+  url_index_ = std::make_unique<UrlIndex>(
+      &fetch_context_, task_environment_.GetMainThreadTaskRunner());
+  security_origin_ = SecurityOrigin::Create(KURL(kPageOrigin));
+
+  auto start_opaque_redirect =
+      [&](const char* start_url, const char* target_url,
+          const char* content_range, const char* etag,
+          std::unique_ptr<MultiBufferReader>* reader_out) {
+        Initialize(start_url, 0);
+        *reader_out = CreateReader(kBlockSize);
+        url_data_->Use();
+        Start();
+
+        WebURL target_web_url{KURL(target_url)};
+        WebURLResponse redirect_response(url_);
+        redirect_response.SetHttpStatusCode(302);
+        EXPECT_TRUE(
+            loader_->WillFollowRedirect(target_web_url, redirect_response));
+
+        EXPECT_CALL(*this, RedirectCallback(testing::NotNull()))
+            .WillOnce([&](const scoped_refptr<UrlData>& new_url_data) {
+              reader_out->reset();
+              SetUrlDataAndObserveRedirects(new_url_data);
+              *reader_out = CreateReader(kBlockSize);
+            });
+        WebURLResponse response(target_web_url);
+        response.SetHttpStatusCode(kHttpPartialContent);
+        response.SetHttpHeaderField(WebString::FromUtf8("Content-Range"),
+                                    WebString::FromUtf8(content_range));
+        response.SetHttpHeaderField(WebString::FromUtf8("ETag"),
+                                    WebString::FromUtf8(etag));
+        response.SetExpectedContentLength(kBlockSize);
+        response.SetType(network::mojom::FetchResponseType::kOpaque);
+        loader_->DidReceiveResponse(response);
+      };
+
+  // 1. Victim redirect retargets to kTargetUrl and buffers block 0 without
+  // entering UrlIndex.
+  scoped_refptr<UrlData> victim_data;
+  std::unique_ptr<MultiBufferReader> victim_reader;
+  start_opaque_redirect(kVictimRedirect, kTargetUrl, "bytes 0-32767/65536",
+                        "\"v1\"", &victim_reader);
+  victim_data = url_data_;
+  ASSERT_TRUE(victim_data);
+  loader_->DidReceiveData(std::string(kBlockSize, 'v'));
+  EXPECT_EQ(victim_data->url(), KURL(kTargetUrl));
+  EXPECT_EQ(victim_data->request_url(), KURL(kTargetUrl));
+  EXPECT_FALSE(victim_data->has_original_request_url());
+  EXPECT_EQ(victim_data->CachedSize(), 1u);
+  EXPECT_NE(victim_data,
+            url_index_->GetByUrl(KURL(kTargetUrl), UrlData::CORS_UNSPECIFIED,
+                                 UrlData::kNormal, security_origin_,
+                                 media::DataSource::EncodingMode::kIdentity,
+                                 UrlData::ServiceWorkerMode::kSkip));
+  EXPECT_NE(victim_data,
+            url_index_->GetByUrl(KURL(kTargetUrl), UrlData::CORS_UNSPECIFIED,
+                                 UrlData::kNormal, security_origin_,
+                                 media::DataSource::EncodingMode::kIdentity,
+                                 UrlData::ServiceWorkerMode::kAllow));
+  StopWhenLoad();
+
+  // 2. Attacker probe redirecting to kTargetUrl with a different length and
+  // ETag gets its own empty UrlData and leaves victim_data untouched.
+  {
+    std::unique_ptr<MultiBufferReader> probe_reader;
+    start_opaque_redirect(kAttackerRedirect, kTargetUrl, "bytes 0-32767/99999",
+                          "\"v2\"", &probe_reader);
+    ASSERT_TRUE(url_data_);
+    EXPECT_NE(url_data_, victim_data);
+    EXPECT_EQ(url_data_->CachedSize(), 0u);
+    EXPECT_EQ(url_data_->length(), 99999);
+    EXPECT_EQ(victim_data->length(), 65536);
+    EXPECT_EQ(victim_data->etag(), "\"v1\"");
+    EXPECT_EQ(victim_data->CachedSize(), 1u);
+    loader_ = nullptr;
+    probe_reader.reset();
+    StopWhenLoad();
+  }
+
+  // 3. Repeating the same victim redirector also gets a fresh UrlData rather
+  // than revealing whether both redirects resolved to the same target URL.
+  {
+    std::unique_ptr<MultiBufferReader> repeat_reader;
+    start_opaque_redirect(kVictimRedirect, kTargetUrl, "bytes 0-32767/65536",
+                          "\"v3\"", &repeat_reader);
+    ASSERT_TRUE(url_data_);
+    EXPECT_NE(url_data_, victim_data);
+    EXPECT_EQ(url_data_->CachedSize(), 0u);
+    EXPECT_EQ(victim_data->etag(), "\"v1\"");
+    loader_ = nullptr;
+    repeat_reader.reset();
+    StopWhenLoad();
+  }
+
+  // 4. An opaque redirect skips UrlIndex lookup so it does not collide with or
+  // taint an already-indexed non-opaque entry for the destination URL.
+  {
+    scoped_refptr<UrlData> cached_dest = url_index_->GetByUrl(
+        KURL(kCachedTargetUrl), UrlData::CORS_UNSPECIFIED, UrlData::kNormal,
+        security_origin_, media::DataSource::EncodingMode::kIdentity,
+        UrlData::ServiceWorkerMode::kSkip);
+    cached_dest->Use();
+    cached_dest->set_range_supported();
+    cached_dest->set_length(1024);
+    cached_dest->SetDataOrigin(
+        {.origin = KURL(kCachedTargetUrl), .is_cors_cross_origin = false});
+    ASSERT_EQ(cached_dest, url_index_->TryInsert(cached_dest));
+
+    std::unique_ptr<MultiBufferReader> redir_reader;
+    start_opaque_redirect(kVictimRedirect, kCachedTargetUrl,
+                          "bytes 0-32767/65536", "\"v4\"", &redir_reader);
+    ASSERT_TRUE(url_data_);
+    EXPECT_NE(url_data_, cached_dest);
+    EXPECT_TRUE(url_data_->is_cors_cross_origin());
+    EXPECT_FALSE(cached_dest->is_cors_cross_origin());
+    EXPECT_EQ(cached_dest->length(), 1024);
+    EXPECT_EQ(
+        cached_dest,
+        url_index_->GetByUrl(KURL(kCachedTargetUrl), UrlData::CORS_UNSPECIFIED,
+                             UrlData::kNormal, security_origin_,
+                             media::DataSource::EncodingMode::kIdentity,
+                             UrlData::ServiceWorkerMode::kSkip));
+    loader_ = nullptr;
+    redir_reader.reset();
+    StopWhenLoad();
+  }
+
+  victim_reader.reset();
+  victim_data.reset();
 }
 
 // Verifies that Service Worker redirect + opaque response sequences do not trip

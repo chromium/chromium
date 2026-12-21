@@ -21,6 +21,28 @@
 
 namespace blink {
 
+// Prevents UrlIndex from sharing opaque cross-origin responses across separate
+// loads so pages cannot probe response properties or redirect targets through
+// cached entries (crbug.com/598900931, crbug.com/598920557).
+// TODO(crbug.com/598900931): Remove this kill switch after the new behavior has
+// shipped to stable without regressions.
+BASE_FEATURE(kDisallowOpaqueMediaUrlIndexing, base::FEATURE_ENABLED_BY_DEFAULT);
+
+namespace {
+
+// Returns true when an opaque UrlData must not be shared across separate loads
+// in UrlIndex. Opaque service worker responses are always excluded because a
+// worker may substitute another URL or alter request parameters such as
+// credentials. Direct opaque responses are also excluded while
+// kDisallowOpaqueMediaUrlIndexing is enabled.
+bool ShouldSkipOpaqueSharing(const UrlData& url_data) {
+  return url_data.HasOpaqueServiceWorkerResponse() ||
+         (url_data.is_cors_cross_origin() &&
+          base::FeatureList::IsEnabled(kDisallowOpaqueMediaUrlIndexing));
+}
+
+}  // namespace
+
 const int kBlockSizeShift = 15;  // 1<<15 == 32kb
 const int kUrlMappingTimeoutSeconds = 300;
 
@@ -149,11 +171,7 @@ bool UrlData::MergeFrom(const scoped_refptr<UrlData>& other) {
   // resource, so when we merge the metadata, we can use the most
   // optimistic values.
   CHECK(security_origin_->IsSameOriginWith(other->security_origin_.get()));
-  // Do not merge opaque responses fetched via a service worker, as the service
-  // worker may have synthesized or re-fetched the response with different
-  // parameters (e.g. credentials) or from a different cross-origin URL.
-  if (HasOpaqueServiceWorkerResponse() ||
-      other->HasOpaqueServiceWorkerResponse()) {
+  if (ShouldSkipOpaqueSharing(*this) || ShouldSkipOpaqueSharing(*other)) {
     return false;
   }
   // HasOpaqueServiceWorkerSubstitution() is a subset of
@@ -590,7 +608,8 @@ scoped_refptr<UrlData> UrlIndex::GetByUrl(
   if (cache_mode == UrlData::kNormal) {
     auto i = indexed_data_.find(UrlData::Key(
         url, security_origin, cors_mode, encoding_mode, service_worker_mode));
-    if (i != indexed_data_.end() && i->value->Valid()) {
+    if (i != indexed_data_.end() && i->value->Valid() &&
+        !ShouldSkipOpaqueSharing(*i->value)) {
       return i->value;
     }
   }
@@ -648,15 +667,8 @@ bool IsNewDataForSameResource(const scoped_refptr<UrlData>& new_entry,
 
 scoped_refptr<UrlData> UrlIndex::TryInsert(
     const scoped_refptr<UrlData>& url_data) {
-  if (url_data->has_original_request_url()) {
-    return url_data;
-  }
-
-  // Do not index or merge opaque responses fetched via a service worker so a
-  // service-worker-supplied opaque response (which may have been fetched from
-  // a different cross-origin URL or with altered request parameters such as
-  // credentials) cannot be shared or spliced with other loads of the same URL.
-  if (url_data->HasOpaqueServiceWorkerResponse()) {
+  if (url_data->has_original_request_url() ||
+      ShouldSkipOpaqueSharing(*url_data)) {
     return url_data;
   }
 

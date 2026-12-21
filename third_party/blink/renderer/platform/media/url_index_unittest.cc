@@ -440,10 +440,11 @@ TEST_F(UrlIndexTest, SecurityOriginIsolation) {
                                                   UrlData::kNormal, origin2);
   EXPECT_NE(a, b);
 
-  // Inserting `b` does not merge into or overwrite `a`.
+  // Inserting `b` (a CORS-validated response for `origin2`) does not merge
+  // into or overwrite `a`.
   b->Use();
   b->set_range_supported();
-  b->SetDataOrigin({.origin = url, .is_cors_cross_origin = true});
+  b->SetDataOrigin({.origin = url, .is_cors_cross_origin = false});
   EXPECT_TRUE(b->Valid());
   EXPECT_EQ(b, url_index_->TryInsert(b));
   EXPECT_EQ(a, url_index_->GetByUrl(url, UrlData::CORS_ANONYMOUS,
@@ -451,7 +452,7 @@ TEST_F(UrlIndexTest, SecurityOriginIsolation) {
   EXPECT_FALSE(a->is_cors_cross_origin());
   EXPECT_EQ(b, url_index_->GetByUrl(url, UrlData::CORS_ANONYMOUS,
                                     UrlData::kNormal, origin2));
-  EXPECT_TRUE(b->is_cors_cross_origin());
+  EXPECT_FALSE(b->is_cors_cross_origin());
 
   // Distinct opaque origins also do not reuse each other's cached entries.
   auto opaque1 = SecurityOrigin::CreateUniqueOpaque();
@@ -498,7 +499,7 @@ TEST_F(UrlIndexTest, ServiceWorkerModeIsolation) {
 
   skip_sw->Use();
   skip_sw->set_range_supported();
-  skip_sw->SetDataOrigin({.origin = url, .is_cors_cross_origin = true});
+  skip_sw->SetDataOrigin({.origin = url, .is_cors_cross_origin = false});
   EXPECT_EQ(skip_sw, url_index_->TryInsert(skip_sw));
 
   // Both entries coexist under their respective `ServiceWorkerMode` keys, and a
@@ -516,7 +517,7 @@ TEST_F(UrlIndexTest, ServiceWorkerModeIsolation) {
 
   skip_sw2->Use();
   skip_sw2->set_range_supported();
-  skip_sw2->SetDataOrigin({.origin = url, .is_cors_cross_origin = true});
+  skip_sw2->SetDataOrigin({.origin = url, .is_cors_cross_origin = false});
   skip_sw2->set_passed_timing_allow_origin_check(false);
   skip_sw->set_passed_timing_allow_origin_check(true);
   EXPECT_EQ(skip_sw, url_index_->TryInsert(skip_sw2));
@@ -685,38 +686,44 @@ TEST_F(UrlIndexTest, OpaqueServiceWorkerOriginNotIndexedOrMerged) {
   EXPECT_EQ(sw_opaque, url_index_->TryInsert(sw_opaque));
   EXPECT_NE(sw_opaque, GetByUrl(req_url, UrlData::CORS_UNSPECIFIED));
 
-  // If a native opaque entry is indexed for `req_url`, attempting to insert an
-  // opaque service worker entry for the same key must neither merge with nor
-  // replace the indexed native entry.
-  scoped_refptr<UrlData> native_opaque =
-      GetByUrl(req_url, UrlData::CORS_UNSPECIFIED);
-  native_opaque->Use();
-  native_opaque->set_range_supported();
-  native_opaque->set_length(1000);
-  native_opaque->SetDataOrigin(
-      {.origin = req_url, .is_cors_cross_origin = true});
-  EXPECT_TRUE(native_opaque->Valid());
-  EXPECT_EQ(native_opaque, url_index_->TryInsert(native_opaque));
-  EXPECT_EQ(native_opaque, GetByUrl(req_url, UrlData::CORS_UNSPECIFIED));
+  // Even when kDisallowOpaqueMediaUrlIndexing is disabled (so direct opaque
+  // entries are indexed), an opaque service worker entry for the same key must
+  // neither merge with nor replace the indexed native entry.
+  {
+    base::test::ScopedFeatureList disable_opaque_indexing;
+    disable_opaque_indexing.InitAndDisableFeature(
+        kDisallowOpaqueMediaUrlIndexing);
+    scoped_refptr<UrlData> native_opaque =
+        GetByUrl(req_url, UrlData::CORS_UNSPECIFIED);
+    native_opaque->Use();
+    native_opaque->set_range_supported();
+    native_opaque->set_length(1000);
+    native_opaque->SetDataOrigin(
+        {.origin = req_url, .is_cors_cross_origin = true});
+    EXPECT_TRUE(native_opaque->Valid());
+    EXPECT_EQ(native_opaque, url_index_->TryInsert(native_opaque));
+    EXPECT_EQ(native_opaque, GetByUrl(req_url, UrlData::CORS_UNSPECIFIED));
 
-  EXPECT_EQ(sw_opaque, url_index_->TryInsert(sw_opaque));
-  EXPECT_EQ(native_opaque, GetByUrl(req_url, UrlData::CORS_UNSPECIFIED));
-  EXPECT_EQ(native_opaque->length(), 1000);
+    EXPECT_EQ(sw_opaque, url_index_->TryInsert(sw_opaque));
+    EXPECT_EQ(native_opaque, GetByUrl(req_url, UrlData::CORS_UNSPECIFIED));
+    EXPECT_EQ(native_opaque->length(), 1000);
 
-  // A native opaque response whose `data_origin()` was upgraded in-place from
-  // HTTP to HTTPS (without a service worker) is still indexed normally.
-  KURL http_media_url("http://cdn.example/media.mp4");
-  KURL https_media_url("https://cdn.example/media.mp4");
-  scoped_refptr<UrlData> upgraded_opaque =
-      GetByUrl(http_media_url, UrlData::CORS_UNSPECIFIED);
-  upgraded_opaque->Use();
-  upgraded_opaque->set_range_supported();
-  upgraded_opaque->SetDataOrigin(
-      {.origin = https_media_url, .is_cors_cross_origin = true});
-  EXPECT_TRUE(upgraded_opaque->Valid());
-  EXPECT_EQ(upgraded_opaque, url_index_->TryInsert(upgraded_opaque));
-  EXPECT_EQ(upgraded_opaque,
-            GetByUrl(http_media_url, UrlData::CORS_UNSPECIFIED));
+    // A native opaque response whose data_origin() was upgraded in-place from
+    // HTTP to HTTPS (without a service worker) is also indexed when the kill
+    // switch is disabled.
+    KURL http_media_url("http://cdn.example/media.mp4");
+    KURL https_media_url("https://cdn.example/media.mp4");
+    scoped_refptr<UrlData> upgraded_opaque =
+        GetByUrl(http_media_url, UrlData::CORS_UNSPECIFIED);
+    upgraded_opaque->Use();
+    upgraded_opaque->set_range_supported();
+    upgraded_opaque->SetDataOrigin(
+        {.origin = https_media_url, .is_cors_cross_origin = true});
+    EXPECT_TRUE(upgraded_opaque->Valid());
+    EXPECT_EQ(upgraded_opaque, url_index_->TryInsert(upgraded_opaque));
+    EXPECT_EQ(upgraded_opaque,
+              GetByUrl(http_media_url, UrlData::CORS_UNSPECIFIED));
+  }
 
   // Non-opaque service worker entries are still indexed and shared.
   KURL same_origin_url("https://example.com/media.mp4");
@@ -732,6 +739,120 @@ TEST_F(UrlIndexTest, OpaqueServiceWorkerOriginNotIndexedOrMerged) {
   EXPECT_EQ(sw_non_opaque, url_index_->TryInsert(sw_non_opaque));
   EXPECT_EQ(sw_non_opaque,
             GetByUrl(same_origin_url, UrlData::CORS_UNSPECIFIED));
+}
+
+// Regression test for crbug.com/598900931 and crbug.com/598920557: direct
+// opaque responses must not be indexed, returned, merged, or allowed to replace
+// existing UrlIndex entries while kDisallowOpaqueMediaUrlIndexing is enabled.
+TEST_F(UrlIndexTest, DirectOpaqueResponsesNotIndexedOrMerged) {
+  const KURL opaque_url("https://victim.example/audio.mp3");
+
+  // Range-supported direct opaque entries are neither indexed nor merged with
+  // concurrent loads of the same URL.
+  scoped_refptr<UrlData> opaque1 =
+      GetByUrl(opaque_url, UrlData::CORS_UNSPECIFIED);
+  scoped_refptr<UrlData> opaque2 =
+      GetByUrl(opaque_url, UrlData::CORS_UNSPECIFIED);
+  ASSERT_NE(opaque1, opaque2);
+  opaque1->Use();
+  opaque1->set_range_supported();
+  opaque1->set_length(1024);
+  opaque1->SetDataOrigin({.origin = opaque_url, .is_cors_cross_origin = true});
+  EXPECT_TRUE(opaque1->Valid());
+  EXPECT_EQ(opaque1, url_index_->TryInsert(opaque1));
+  EXPECT_NE(opaque1, GetByUrl(opaque_url, UrlData::CORS_UNSPECIFIED));
+
+  opaque2->Use();
+  opaque2->set_range_supported();
+  opaque2->set_length(1024);
+  opaque2->SetDataOrigin({.origin = opaque_url, .is_cors_cross_origin = true});
+  EXPECT_EQ(opaque2, url_index_->TryInsert(opaque2));
+  EXPECT_NE(opaque2, GetByUrl(opaque_url, UrlData::CORS_UNSPECIFIED));
+
+  // Fully cached 0-byte non-range opaque entries are also not indexed.
+  const KURL empty_url("https://victim.example/empty");
+  scoped_refptr<UrlData> empty_opaque =
+      GetByUrl(empty_url, UrlData::CORS_UNSPECIFIED);
+  empty_opaque->Use();
+  empty_opaque->set_length(0);
+  empty_opaque->SetDataOrigin(
+      {.origin = empty_url, .is_cors_cross_origin = true});
+  EXPECT_TRUE(empty_opaque->FullyCached());
+  EXPECT_TRUE(empty_opaque->Valid());
+  EXPECT_EQ(empty_opaque, url_index_->TryInsert(empty_opaque));
+  EXPECT_NE(empty_opaque, GetByUrl(empty_url, UrlData::CORS_UNSPECIFIED));
+
+  // An opaque entry with a newer strong ETag must not replace or taint an
+  // already-indexed non-opaque entry for the same key.
+  const KURL shared_url("https://victim.example/shared.mp4");
+  scoped_refptr<UrlData> non_opaque =
+      GetByUrl(shared_url, UrlData::CORS_UNSPECIFIED);
+  scoped_refptr<UrlData> opaque_replacement =
+      GetByUrl(shared_url, UrlData::CORS_UNSPECIFIED);
+  non_opaque->Use();
+  non_opaque->set_range_supported();
+  non_opaque->set_length(1024);
+  non_opaque->set_etag("\"v1\"");
+  non_opaque->SetDataOrigin(
+      {.origin = shared_url, .is_cors_cross_origin = false});
+  ASSERT_EQ(non_opaque, url_index_->TryInsert(non_opaque));
+
+  opaque_replacement->Use();
+  opaque_replacement->set_range_supported();
+  opaque_replacement->set_length(2048);
+  opaque_replacement->set_etag("\"v2\"");
+  opaque_replacement->SetDataOrigin(
+      {.origin = shared_url, .is_cors_cross_origin = true});
+  EXPECT_EQ(opaque_replacement, url_index_->TryInsert(opaque_replacement));
+  EXPECT_EQ(non_opaque, GetByUrl(shared_url, UrlData::CORS_UNSPECIFIED));
+  EXPECT_FALSE(non_opaque->is_cors_cross_origin());
+  EXPECT_EQ(non_opaque->etag(), "\"v1\"");
+
+  // If an already-indexed entry later becomes opaque (possible only if
+  // kDisallowMixedOpaqueMediaResponses is disabled), GetByUrl() must stop
+  // returning it and TryInsert() must not merge a non-opaque entry into it.
+  {
+    base::test::ScopedFeatureList disable_mixed_opaque;
+    disable_mixed_opaque.InitAndDisableFeature(
+        media::kDisallowMixedOpaqueMediaResponses);
+    non_opaque->SetDataOrigin(
+        {.origin = shared_url, .is_cors_cross_origin = true});
+    ASSERT_TRUE(non_opaque->is_cors_cross_origin());
+    scoped_refptr<UrlData> fresh_non_opaque =
+        GetByUrl(shared_url, UrlData::CORS_UNSPECIFIED);
+    EXPECT_NE(non_opaque, fresh_non_opaque);
+    fresh_non_opaque->Use();
+    fresh_non_opaque->set_range_supported();
+    fresh_non_opaque->set_length(1024);
+    fresh_non_opaque->set_etag("\"v1\"");
+    fresh_non_opaque->SetDataOrigin(
+        {.origin = shared_url, .is_cors_cross_origin = false});
+    EXPECT_EQ(fresh_non_opaque, url_index_->TryInsert(fresh_non_opaque));
+  }
+
+  // Non-opaque CORS-validated cross-origin entries remain indexed and merged.
+  scoped_refptr<UrlData> cors1 = GetByUrl(opaque_url, UrlData::CORS_ANONYMOUS);
+  scoped_refptr<UrlData> cors2 = GetByUrl(opaque_url, UrlData::CORS_ANONYMOUS);
+  cors1->Use();
+  cors1->set_range_supported();
+  cors1->SetDataOrigin({.origin = opaque_url, .is_cors_cross_origin = false});
+  EXPECT_EQ(cors1, url_index_->TryInsert(cors1));
+  EXPECT_EQ(cors1, GetByUrl(opaque_url, UrlData::CORS_ANONYMOUS));
+  cors2->Use();
+  cors2->set_range_supported();
+  cors2->SetDataOrigin({.origin = opaque_url, .is_cors_cross_origin = false});
+  EXPECT_EQ(cors1, url_index_->TryInsert(cors2));
+
+  // Disabling the kill switch restores indexing and merging for direct opaque
+  // entries.
+  {
+    base::test::ScopedFeatureList disable_opaque_indexing;
+    disable_opaque_indexing.InitAndDisableFeature(
+        kDisallowOpaqueMediaUrlIndexing);
+    EXPECT_EQ(opaque1, url_index_->TryInsert(opaque1));
+    EXPECT_EQ(opaque1, GetByUrl(opaque_url, UrlData::CORS_UNSPECIFIED));
+    EXPECT_EQ(opaque1, url_index_->TryInsert(opaque2));
+  }
 }
 
 TEST_F(UrlIndexTest, RedirectToPropagatesLength) {
@@ -1029,37 +1150,43 @@ TEST_F(UrlIndexTest, OpaqueResponsesCannotMixCredentialsOrVerificationState) {
        .is_unverified_opaque_service_worker_response = true,
        .request_include_credentials = true}));
 
-  // 3. Indexed direct opaque entries do not merge across mismatched credential
-  // modes. Obtain both `kNormal` entries before inserting the first so
-  // `TryInsert()` exercises `UrlData::MergeFrom()` on the same key.
-  scoped_refptr<UrlData> indexed_cred =
-      GetByUrl(secret_url, UrlData::CORS_UNSPECIFIED);
-  scoped_refptr<UrlData> uncred_same_key =
-      GetByUrl(secret_url, UrlData::CORS_UNSPECIFIED);
-  ASSERT_NE(indexed_cred, uncred_same_key);
+  // 3. When kDisallowOpaqueMediaUrlIndexing is disabled, indexed direct opaque
+  // entries still do not merge across mismatched credential modes. Obtain both
+  // `kNormal` entries before inserting the first so `TryInsert()` exercises
+  // `UrlData::MergeFrom()` on the same key.
+  {
+    base::test::ScopedFeatureList disable_opaque_indexing;
+    disable_opaque_indexing.InitAndDisableFeature(
+        kDisallowOpaqueMediaUrlIndexing);
+    scoped_refptr<UrlData> indexed_cred =
+        GetByUrl(secret_url, UrlData::CORS_UNSPECIFIED);
+    scoped_refptr<UrlData> uncred_same_key =
+        GetByUrl(secret_url, UrlData::CORS_UNSPECIFIED);
+    ASSERT_NE(indexed_cred, uncred_same_key);
 
-  indexed_cred->Use();
-  indexed_cred->set_range_supported();
-  indexed_cred->set_length(1024);
-  indexed_cred->SetDataOrigin({.origin = secret_url,
-                               .is_cors_cross_origin = true,
-                               .request_include_credentials = true});
-  ASSERT_EQ(indexed_cred, url_index_->TryInsert(indexed_cred));
+    indexed_cred->Use();
+    indexed_cred->set_range_supported();
+    indexed_cred->set_length(1024);
+    indexed_cred->SetDataOrigin({.origin = secret_url,
+                                 .is_cors_cross_origin = true,
+                                 .request_include_credentials = true});
+    ASSERT_EQ(indexed_cred, url_index_->TryInsert(indexed_cred));
 
-  uncred_same_key->Use();
-  uncred_same_key->set_range_supported();
-  uncred_same_key->set_length(1024);
-  const UrlData::DataOriginInfo uncred_direct_info{
-      .origin = secret_url,
-      .is_cors_cross_origin = true,
-      .request_include_credentials = false};
-  uncred_same_key->SetDataOrigin(uncred_direct_info);
-  EXPECT_FALSE(indexed_cred->CanAcceptDataFrom(uncred_direct_info));
-  // `MergeFrom()` rejects the mismatch, so `TryInsert()` returns
-  // `uncred_same_key` unmerged and leaves `indexed_cred` untouched.
-  EXPECT_EQ(uncred_same_key, url_index_->TryInsert(uncred_same_key));
-  EXPECT_EQ(indexed_cred, GetByUrl(secret_url, UrlData::CORS_UNSPECIFIED));
-  EXPECT_FALSE(indexed_cred->CanAcceptDataFrom(uncred_direct_info));
+    uncred_same_key->Use();
+    uncred_same_key->set_range_supported();
+    uncred_same_key->set_length(1024);
+    const UrlData::DataOriginInfo uncred_direct_info{
+        .origin = secret_url,
+        .is_cors_cross_origin = true,
+        .request_include_credentials = false};
+    uncred_same_key->SetDataOrigin(uncred_direct_info);
+    EXPECT_FALSE(indexed_cred->CanAcceptDataFrom(uncred_direct_info));
+    // `MergeFrom()` rejects the mismatch, so `TryInsert()` returns
+    // `uncred_same_key` unmerged and leaves `indexed_cred` untouched.
+    EXPECT_EQ(uncred_same_key, url_index_->TryInsert(uncred_same_key));
+    EXPECT_EQ(indexed_cred, GetByUrl(secret_url, UrlData::CORS_UNSPECIFIED));
+    EXPECT_FALSE(indexed_cred->CanAcceptDataFrom(uncred_direct_info));
+  }
 
   // 4. Non-opaque CORS_ANONYMOUS responses may mix credentialed same-origin
   // and uncredentialed cross-origin responses (e.g. same-origin -> cross-origin

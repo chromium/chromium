@@ -2863,6 +2863,12 @@ TEST_F(MultiBufferDataSourceTest, HasOpaqueServiceWorkerSubstitution) {
 
 TEST_F(MultiBufferDataSourceTest,
        SetTaintedCallbackNotifiesImmediatelyWhenAlreadyTainted) {
+  // Disable kDisallowOpaqueMediaUrlIndexing so UrlIndex returns the pre-tainted
+  // entry and this test keeps covering Factory's immediate callback path.
+  base::test::ScopedFeatureList disable_opaque_indexing;
+  disable_opaque_indexing.InitAndDisableFeature(
+      kDisallowOpaqueMediaUrlIndexing);
+
   scoped_refptr<UrlData> cached_url_data = url_index_.GetByUrl(
       KURL(kHttpDifferentOriginUrl), UrlData::CORS_UNSPECIFIED,
       UrlData::kNormal, security_origin_);

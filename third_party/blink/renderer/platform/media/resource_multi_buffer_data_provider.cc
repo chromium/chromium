@@ -512,8 +512,15 @@ void ResourceMultiBufferDataProvider::DidReceiveResponse(
             old_url_data->service_worker_mode(), old_url_data->request_url());
       }
     } else {
+      // Skip the UrlIndex lookup for opaque redirects so they cannot collide
+      // with or mutate an existing cached entry for the destination URL.
+      const bool skip_cache_lookup =
+          (is_opaque_response || old_url_data->is_cors_cross_origin()) &&
+          base::FeatureList::IsEnabled(kDisallowOpaqueMediaUrlIndexing);
       destination_url_data = url_data_->url_index()->GetByUrl(
-          redirects_to, cors_mode_, url_data_->cache_lookup_mode(),
+          redirects_to, cors_mode_,
+          skip_cache_lookup ? UrlData::kCacheDisabled
+                            : url_data_->cache_lookup_mode(),
           url_data_->security_origin(), url_data_->encoding_mode(),
           redirect_state_.service_worker_mode);
     }

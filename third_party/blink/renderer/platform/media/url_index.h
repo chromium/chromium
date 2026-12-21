@@ -11,6 +11,7 @@
 #include <optional>
 #include <string>
 
+#include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -34,6 +35,8 @@ class SingleThreadTaskRunner;
 }
 
 namespace blink {
+
+PLATFORM_EXPORT BASE_DECLARE_FEATURE(kDisallowOpaqueMediaUrlIndexing);
 
 const int64_t kPositionNotSpecified = -1;
 
@@ -542,6 +545,9 @@ class PLATFORM_EXPORT UrlIndex {
   //     used or have an Expires: header that says when they stop being valid.
   //   o last_modified: Expired cache entries can be re-used if last_modified
   //     matches.
+  //   o is_cors_cross_origin: Opaque entries are not indexed or merged while
+  //     kDisallowOpaqueMediaUrlIndexing is enabled. Opaque service worker
+  //     entries are never indexed or merged.
   // Because the returned UrlData has a raw reference to |this|, it must be
   // released before |this| is destroyed.
   // TODO(hubbe): Add etag support.
