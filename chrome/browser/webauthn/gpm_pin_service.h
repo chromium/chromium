@@ -51,9 +51,8 @@ class GpmPinService : public KeyedService {
   using VerifyPinCallback =
       base::OnceCallback<void(VerifyPinResult, int remaining_attempts)>;
   using SetPinCallback = base::OnceCallback<void(bool success)>;
-  // Runs with `std::nullopt` if an error occurred while determining the value.
-  using DoesPinExistCallback =
-      base::OnceCallback<void(std::optional<bool> pin_exists)>;
+  using HasCachedPinCallback =
+      base::OnceCallback<void(std::optional<bool> has_pin)>;
 
   // `identity_manager` may be null; every operation then asynchronously
   // reports failure or an unknown state. When non-null, `identity_manager`
@@ -83,9 +82,11 @@ class GpmPinService : public KeyedService {
                       GpmPin new_pin,
                       SetPinCallback callback);
 
-  // Checks whether a GPM PIN exists for `account`.
-  virtual void DoesPinExist(const CoreAccountInfo& account,
-                            DoesPinExistCallback callback);
+  // Checks whether a GPM PIN is cached locally for `account`. Reports
+  // `std::nullopt` if `account` is not the current primary account or the
+  // cache is unavailable.
+  virtual void HasCachedPin(const CoreAccountInfo& account,
+                            HasCachedPinCallback callback);
 
  private:
   bool IsCurrentPrimaryAccount(const CoreAccountInfo& account) const;

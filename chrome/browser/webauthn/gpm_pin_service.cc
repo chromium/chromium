@@ -60,19 +60,18 @@ void GpmPinService::SetPin(const CoreAccountInfo& account,
       FROM_HERE, base::BindOnce(std::move(callback), /*success=*/true));
 }
 
-void GpmPinService::DoesPinExist(const CoreAccountInfo& account,
-                                 DoesPinExistCallback callback) {
-  // TODO(crbug.com/595921399): Replace placeholder implementation that
-  // simulates the happy case.
-  FIDO_LOG(EVENT) << "GpmPinService::DoesPinExist called";
-  // Reports `std::nullopt` asynchronously after `Shutdown()` or sign-out.
+void GpmPinService::HasCachedPin(const CoreAccountInfo& account,
+                                 HasCachedPinCallback callback) {
+  // TODO(crbug.com/570170982): Read cached PIN state from Trusted Vault.
+  FIDO_LOG(EVENT) << "GpmPinService::HasCachedPin called";
+  CHECK(callback);
   if (!IsCurrentPrimaryAccount(account)) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(std::move(callback), std::nullopt));
     return;
   }
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(std::move(callback), /*pin_exists=*/true));
+      FROM_HERE, base::BindOnce(std::move(callback), /*has_pin=*/false));
 }
 
 bool GpmPinService::IsCurrentPrimaryAccount(

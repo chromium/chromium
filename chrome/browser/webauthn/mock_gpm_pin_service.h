@@ -32,8 +32,8 @@ class MockGpmPinService : public GpmPinService {
               (const CoreAccountInfo&, GpmPin, SetPinCallback),
               (override));
   MOCK_METHOD(void,
-              DoesPinExist,
-              (const CoreAccountInfo&, DoesPinExistCallback),
+              HasCachedPin,
+              (const CoreAccountInfo&, HasCachedPinCallback),
               (override));
 };
 
