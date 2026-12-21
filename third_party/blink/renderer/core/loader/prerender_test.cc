@@ -47,12 +47,14 @@
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/node_traversal.h"
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
+#include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
 #include "third_party/blink/renderer/core/html_element_type_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/url_loader_mock_factory.h"
 #include "third_party/blink/renderer/platform/testing/url_test_helpers.h"
+#include "third_party/blink/renderer/platform/weborigin/kurl.h"
 
 namespace blink {
 
@@ -348,7 +350,7 @@ TEST_F(PrerenderTest, LinkRelNextDoesNotTriggerPrerender) {
 
   ASSERT_FALSE(IsUseCounted(WebFeature::kLinkRelNext));
   ASSERT_FALSE(IsUseCounted(WebFeature::kLinkRelPrerender));
-  ASSERT_TRUE(processors().empty());
+  ASSERT_EQ(processors().size(), 0u);
 
   // <link rel="next"> should still record the UseCounter without triggering
   // NoStatePrefetch.
@@ -360,7 +362,7 @@ TEST_F(PrerenderTest, LinkRelNextDoesNotTriggerPrerender) {
   )");
   EXPECT_TRUE(IsUseCounted(WebFeature::kLinkRelNext));
   EXPECT_FALSE(IsUseCounted(WebFeature::kLinkRelPrerender));
-  EXPECT_TRUE(processors().empty());
+  EXPECT_EQ(processors().size(), 0u);
 }
 
 TEST_F(PrerenderTest, LinkRelPrerenderAndNext) {
@@ -368,7 +370,7 @@ TEST_F(PrerenderTest, LinkRelPrerenderAndNext) {
 
   ASSERT_FALSE(IsUseCounted(WebFeature::kLinkRelNext));
   ASSERT_FALSE(IsUseCounted(WebFeature::kLinkRelPrerender));
-  ASSERT_TRUE(processors().empty());
+  ASSERT_EQ(processors().size(), 0u);
 
   // <link rel="prerender next"> should record both UseCounters and still
   // trigger prerender.
