@@ -183,6 +183,10 @@ typedef NS_ENUM(NSInteger, DragEntrySide) {
   // The alert asking the user to confirm closing a tab, if presented. Kept to
   // dismiss it with the other modals of the grid.
   __weak UIAlertController* _closeTabConfirmationAlert;
+
+  // The insets set through `safeAreaHorizontalInsets`, if any. Until they're
+  // set, the empty state follows the background view's safe area.
+  std::optional<UIEdgeInsets> _safeAreaHorizontalInsets;
 }
 
 - (instancetype)init {
@@ -260,10 +264,14 @@ typedef NS_ENUM(NSInteger, DragEntrySide) {
       forCellWithReuseIdentifier:kGroupCellIdentifier];
 
   collectionView.delegate = self;
-  collectionView.backgroundView = [[UIView alloc] init];
+  UIView* backgroundView = [[UIView alloc] init];
+  backgroundView.accessibilityIdentifier = kGridBackgroundIdentifier;
+  // The empty state is laid out horizontally within the background view's
+  // margins, which match its safe area until `safeAreaHorizontalInsets` is set.
+  backgroundView.layoutMargins = UIEdgeInsetsZero;
+  [self applySafeAreaHorizontalInsetsToBackgroundView:backgroundView];
+  collectionView.backgroundView = backgroundView;
   collectionView.backgroundColor = [UIColor clearColor];
-  collectionView.backgroundView.accessibilityIdentifier =
-      kGridBackgroundIdentifier;
 
   // CollectionView, in contrast to TableView, doesn’t inset the
   // cell content to the safe area guide by default. We will just manage the
@@ -362,16 +370,14 @@ typedef NS_ENUM(NSInteger, DragEntrySide) {
   emptyStateView.scrollViewContentInsets =
       self.collectionView.adjustedContentInset;
   emptyStateView.translatesAutoresizingMaskIntoConstraints = NO;
-  [self.collectionView.backgroundView addSubview:emptyStateView];
-  id<LayoutGuideProvider> safeAreaGuide =
-      self.collectionView.backgroundView.safeAreaLayoutGuide;
+  UIView* backgroundView = self.collectionView.backgroundView;
+  [backgroundView addSubview:emptyStateView];
+  id<LayoutGuideProvider> safeAreaGuide = backgroundView.safeAreaLayoutGuide;
+  AddSameConstraintsToSides(backgroundView.layoutMarginsGuide, emptyStateView,
+                            LayoutSides::kLeading | LayoutSides::kTrailing);
   [NSLayoutConstraint activateConstraints:@[
-    [self.collectionView.backgroundView.centerYAnchor
+    [backgroundView.centerYAnchor
         constraintEqualToAnchor:emptyStateView.centerYAnchor],
-    [safeAreaGuide.leadingAnchor
-        constraintEqualToAnchor:emptyStateView.leadingAnchor],
-    [safeAreaGuide.trailingAnchor
-        constraintEqualToAnchor:emptyStateView.trailingAnchor],
     [emptyStateView.topAnchor
         constraintGreaterThanOrEqualToAnchor:safeAreaGuide.topAnchor],
     [emptyStateView.bottomAnchor
@@ -477,6 +483,23 @@ typedef NS_ENUM(NSInteger, DragEntrySide) {
   self.gridLayout.sectionInsets =
       NSDirectionalEdgeInsetsMake(0, leading, 0, trailing);
   _contentInsets = contentInsets;
+}
+
+- (UIEdgeInsets)safeAreaHorizontalInsets {
+  return _safeAreaHorizontalInsets.value_or(UIEdgeInsetsZero);
+}
+
+- (void)setSafeAreaHorizontalInsets:(UIEdgeInsets)safeAreaHorizontalInsets {
+  UIEdgeInsets horizontalInsets = UIEdgeInsetsMake(
+      0, safeAreaHorizontalInsets.left, 0, safeAreaHorizontalInsets.right);
+  if (_safeAreaHorizontalInsets.has_value() &&
+      UIEdgeInsetsEqualToEdgeInsets(horizontalInsets,
+                                    *_safeAreaHorizontalInsets)) {
+    return;
+  }
+  _safeAreaHorizontalInsets = horizontalInsets;
+  [self applySafeAreaHorizontalInsetsToBackgroundView:self.collectionView
+                                                          .backgroundView];
 }
 
 - (TabGridTransitionLayout*)transitionLayout {
@@ -1767,6 +1790,17 @@ typedef NS_ENUM(NSInteger, DragEntrySide) {
 }
 
 #pragma mark - Private
+
+// Lays the empty state out between the `safeAreaHorizontalInsets`, if set, by
+// making them `backgroundView`'s margins. The background view's own safe area
+// can't be used, for the same reason as `contentInsets`.
+- (void)applySafeAreaHorizontalInsetsToBackgroundView:(UIView*)backgroundView {
+  if (!_safeAreaHorizontalInsets.has_value()) {
+    return;
+  }
+  backgroundView.insetsLayoutMarginsFromSafeArea = NO;
+  backgroundView.layoutMargins = *_safeAreaHorizontalInsets;
+}
 
 - (void)voiceOverStatusDidChange {
   self.collectionView.dragInteractionEnabled =

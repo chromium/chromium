@@ -8,6 +8,9 @@
 #import <UIKit/UIKit.h>
 
 // The view that is used to overlay over non-authorized incognito content.
+// Its content is centered horizontally within its layout margins, which are
+// empty by default and don't follow the safe area. Set `layoutMargins` to keep
+// the content out of part of the view.
 @interface IncognitoReauthView : UIView
 
 // Button that allows biometric authentication.

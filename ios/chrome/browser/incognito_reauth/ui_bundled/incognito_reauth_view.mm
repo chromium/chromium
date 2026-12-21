@@ -73,27 +73,34 @@ const CGFloat kContentOptimalWidth = 327;
     blurBackgroundView.translatesAutoresizingMaskIntoConstraints = NO;
     AddSameConstraints(self, blurBackgroundView);
 
+    // The content is centered within the layout margins, which are empty
+    // unless the owner sets them.
+    self.insetsLayoutMarginsFromSafeArea = NO;
+    self.layoutMargins = UIEdgeInsetsZero;
+    UILayoutGuide* marginsGuide = self.layoutMarginsGuide;
+
     CGFloat imageSize = IsIOSSoftLockEnabled() ? 50 : 28;
     UIImage* incognitoLogo = SymbolWithPointSize(SymbolIncognito, imageSize);
     _logoView = [[UIImageView alloc] initWithImage:incognitoLogo];
     _logoView.tintColor = UIColor.whiteColor;
     _logoView.translatesAutoresizingMaskIntoConstraints = NO;
     [blurBackgroundView.contentView addSubview:_logoView];
-    AddSameCenterXConstraint(_logoView, blurBackgroundView);
+    AddSameCenterXConstraint(_logoView, marginsGuide);
 
     _secondaryButton = [self buildSecondaryButton];
     [blurBackgroundView.contentView addSubview:_secondaryButton];
-    AddSameCenterXConstraint(_secondaryButton, blurBackgroundView);
+    AddSameCenterXConstraint(_secondaryButton, marginsGuide);
 
     if (IsIOSSoftLockEnabled()) {
       _authenticateButton = [self buildAuthenticateButton];
       [blurBackgroundView.contentView addSubview:_authenticateButton];
-      AddSameCenterXConstraint(blurBackgroundView, _authenticateButton);
+      AddSameCenterXConstraint(marginsGuide, _authenticateButton);
     } else {
       UIView* authButtonContainer =
           [self buildAuthenticateButtonWithBlurEffect:blurEffect];
       [blurBackgroundView.contentView addSubview:authButtonContainer];
-      AddSameCenterConstraints(blurBackgroundView, authButtonContainer);
+      AddSameCenterXConstraint(marginsGuide, authButtonContainer);
+      AddSameCenterYConstraint(blurBackgroundView, authButtonContainer);
       _authenticateButtonBackgroundView = authButtonContainer;
     }
 
@@ -101,10 +108,10 @@ const CGFloat kContentOptimalWidth = 327;
     NSMutableArray<NSLayoutConstraint*>* constraints =
         [[NSMutableArray alloc] initWithArray:@[
           [_secondaryButton.widthAnchor
-              constraintLessThanOrEqualToAnchor:self.widthAnchor
+              constraintLessThanOrEqualToAnchor:marginsGuide.widthAnchor
                                        constant:-2 * kButtonPaddingH],
           [_authenticateButton.widthAnchor
-              constraintLessThanOrEqualToAnchor:self.widthAnchor
+              constraintLessThanOrEqualToAnchor:marginsGuide.widthAnchor
                                        constant:-2 * kButtonPaddingH],
         ]];
 

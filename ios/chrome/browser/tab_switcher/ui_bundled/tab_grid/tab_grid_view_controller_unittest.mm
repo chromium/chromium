@@ -441,6 +441,35 @@ TEST_F(TabGridViewControllerTest, InsetsAccountForAppBarInLandscape) {
   EXPECT_GE(insets.left, AppBarHeightLandscape());
 }
 
+// Tests that the grids get the scroll view's left and right safe area insets,
+// without the App Bar that `contentInsets` accounts for.
+TEST_F(TabGridViewControllerTest, SafeAreaHorizontalInsetsExcludeAppBar) {
+  IncognitoGridViewController* incognito_grid =
+      [[IncognitoGridViewController alloc] init];
+  view_controller_.incognitoTabsViewController = incognito_grid;
+  // `layoutState` is weak, so the test keeps it.
+  SceneLayoutState* layout_state = [[SceneLayoutState alloc] init];
+  view_controller_.layoutState = layout_state;
+  [layout_state setAppBarPosition:AppBarPosition::kRight
+                          passKey:layout_state::LayoutStateTestPassKeyFactory::
+                                      CreateSceneKey()];
+  MountViewControllerOnPage(TabGridPageIncognitoTabs);
+
+  const CGFloat column_width = CGRectGetWidth(kRightColumnFrame);
+  view_controller_.additionalSafeAreaInsets =
+      UIEdgeInsetsMake(0, 0, 0, column_width);
+  UIView* view = view_controller_.view;
+  [view setNeedsLayout];
+  [view layoutIfNeeded];
+
+  const UIEdgeInsets safe_area = view.safeAreaInsets;
+  ASSERT_GE(safe_area.right, column_width);
+  EXPECT_EQ(incognito_grid.safeAreaHorizontalInsets.left, safe_area.left);
+  EXPECT_EQ(incognito_grid.safeAreaHorizontalInsets.right, safe_area.right);
+  EXPECT_EQ(incognito_grid.contentInsets.right,
+            safe_area.right + AppBarHeightLandscape());
+}
+
 // Tests that grid view bottom insets account for the App Bar in portrait.
 TEST_F(TabGridViewControllerTest, InsetsAccountForAppBarInPortrait) {
   InitializeViewController(TabGridPageConfiguration::kAllPagesEnabled);

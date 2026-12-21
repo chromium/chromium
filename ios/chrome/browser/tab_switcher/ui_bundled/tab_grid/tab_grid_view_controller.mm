@@ -977,11 +977,18 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
 // Updates the content insets on all grid view controllers without adjusting
 // scroll position or posting accessibility notifications.
 - (void)updateGridViewContentInsets {
+  IncognitoGridViewController* incognitoGrid = self.incognitoTabsViewController;
+  RegularGridViewController* regularGrid = self.regularTabsViewController;
   UIEdgeInsets gridInsets = [self calculateInsetsForGridView];
-  self.incognitoTabsViewController.contentInsets = gridInsets;
-  self.regularTabsViewController.contentInsets =
+  incognitoGrid.contentInsets = gridInsets;
+  regularGrid.contentInsets =
       [self calculateInsetsForRegularGridViewWithBaseInsets:gridInsets];
   self.tabGroupsPanelViewController.contentInsets = gridInsets;
+  // The pages' own safe areas aren't updated as the scroll view pages, so pass
+  // the scroll view's instead.
+  UIEdgeInsets safeAreaInsets = self.scrollView.safeAreaInsets;
+  incognitoGrid.safeAreaHorizontalInsets = safeAreaInsets;
+  regularGrid.safeAreaHorizontalInsets = safeAreaInsets;
 }
 
 // Sets the proper insets for the Grid ViewControllers to accommodate for the

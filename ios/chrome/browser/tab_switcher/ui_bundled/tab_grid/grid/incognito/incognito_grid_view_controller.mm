@@ -34,6 +34,12 @@
 
 #pragma mark - Parent's functions
 
+- (void)setSafeAreaHorizontalInsets:(UIEdgeInsets)safeAreaHorizontalInsets {
+  [super setSafeAreaHorizontalInsets:safeAreaHorizontalInsets];
+  // The blocking view's own safe area can't be used (see `contentInsets`).
+  _blockingView.layoutMargins = self.safeAreaHorizontalInsets;
+}
+
 - (UIContextMenuConfiguration*)collectionView:(UICollectionView*)collectionView
     contextMenuConfigurationForItemsAtIndexPaths:
         (NSArray<NSIndexPath*>*)indexPaths
@@ -118,6 +124,7 @@
   IncognitoReauthView* blockingView = [[IncognitoReauthView alloc] init];
   blockingView.translatesAutoresizingMaskIntoConstraints = NO;
   blockingView.layer.zPosition = FLT_MAX;
+  blockingView.layoutMargins = self.safeAreaHorizontalInsets;
 
   [blockingView.authenticateButton
              addTarget:self.reauthHandler

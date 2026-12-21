@@ -83,12 +83,17 @@ source_set("incognito_ui") {
 source_set("unit_tests") {
   testonly = true
 
-  sources = [ "incognito_grid_mediator_unittest.mm" ]
+  sources = [
+    "incognito_grid_mediator_unittest.mm",
+    "incognito_grid_view_controller_unittest.mm",
+  ]
 
   deps = [
     ":incognito",
+    ":incognito_ui",
     "//components/policy/core/common:common_constants",
     "//components/sync_preferences:test_support",
+    "//ios/chrome/browser/incognito_reauth/ui_bundled:ui",
     "//ios/chrome/browser/policy/model:policy_util",
     "//ios/chrome/browser/shared/coordinator/scene/state:incognito_lock_state",
     "//ios/chrome/browser/shared/model/browser/test:test_support",
@@ -99,7 +104,10 @@ source_set("unit_tests") {
     "//ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars",
     "//ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/test:fakes",
     "//ios/chrome/browser/tab_switcher/ui_bundled/test:fakes",
+    "//ios/chrome/test:test_support",
+    "//ios/chrome/test/app:test_support",
     "//ios/web/public",
+    "//testing/gtest",
   ]
 }
 

@@ -133,12 +133,13 @@ NSString* BodyTextForPageAndMode(TabGridPage page, TabGridMode mode) {
     if (self.subviews.count == 0) {
       [self setupViews];
     }
-    [self.container.widthAnchor
-        constraintLessThanOrEqualToAnchor:self.safeAreaLayoutGuide.widthAnchor]
-        .active = YES;
-    [self.container.centerXAnchor
-        constraintEqualToAnchor:self.safeAreaLayoutGuide.centerXAnchor]
-        .active = YES;
+    // The container takes the full width, so that its multi-line labels are
+    // measured again when the width changes. Otherwise, once measured against a
+    // narrower width (e.g. during a rotation), they'd keep wrapping. Owners
+    // already lay this view out within the safe area, and its own safe area may
+    // be out of date in the tab grid's pages, so it isn't used.
+    AddSameConstraintsToSides(self, self.container,
+                              LayoutSides::kLeading | LayoutSides::kTrailing);
   }
 }
 

@@ -152,6 +152,12 @@ class WebStateID;
 // of a scrollview, they don't all get the correct information when being laid
 // out. To that end, contentInsets are manually added.
 @property(nonatomic, assign) UIEdgeInsets contentInsets;
+// The left and right safe area insets of the area the grid is shown in, for
+// the same reason as `contentInsets`. Unlike `contentInsets`, they don't
+// include the space taken by toolbars. Once set, the empty state is laid out
+// between them instead of within the grid's own safe area. Only `left` and
+// `right` are kept; `top` and `bottom` are ignored and stored as zero.
+@property(nonatomic, assign) UIEdgeInsets safeAreaHorizontalInsets;
 // A Boolean value that controls whether the scroll-to-top gesture is enabled.
 // It is a wrapper around the inner `collectionView.scrollsToTop` property.
 // The default value of this property is YES.

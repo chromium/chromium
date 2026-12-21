@@ -17,14 +17,17 @@
 #import "ios/chrome/browser/tab_switcher/tab_grid/base_grid/ui/base_grid_view_controller+subclassing.h"
 #import "ios/chrome/browser/tab_switcher/tab_grid/base_grid/ui/base_grid_view_controller.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_cell.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_empty_state_view.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_item_identifier.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_layout.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_view_controller_mutator.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/group_grid_cell.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_paging.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/tab_grid_transition_item.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/tab_grid_transition_layout.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_group_item.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_switcher_item.h"
+#import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/chrome/test/root_view_controller_test.h"
 #import "ios/web/public/web_state_id.h"
@@ -390,6 +393,52 @@ TEST_F(BaseGridViewControllerTest, ContentInsetsRespectRTL) {
   const CGFloat expected_trailing = UseRTLLayout() ? insets.left : insets.right;
   EXPECT_EQ(grid_layout.sectionInsets.leading, expected_leading);
   EXPECT_EQ(grid_layout.sectionInsets.trailing, expected_trailing);
+}
+
+// Tests that the empty state is laid out within the grid's safe area until
+// `safeAreaHorizontalInsets` is set, and centers its content between those
+// insets afterwards, even when the grid's own safe area is on the other side.
+TEST_F(BaseGridViewControllerTest, EmptyStateFollowsSafeAreaHorizontalInsets) {
+  // A grid safe area on the right, while the insets set below are on the left,
+  // as when the grid's own safe area is out of date.
+  static constexpr CGFloat kInset = 84;
+  // Tolerance when comparing horizontal centers, to absorb pixel rounding.
+  static constexpr CGFloat kCenterTolerance = 0.5;
+
+  TabGridEmptyStateView* empty_state =
+      [[TabGridEmptyStateView alloc] initWithPage:TabGridPageIncognitoTabs];
+  view_controller_.emptyStateView = empty_state;
+  view_controller_.additionalSafeAreaInsets = UIEdgeInsetsMake(0, 0, 0, kInset);
+  SetRootViewController(view_controller_);
+  [view_controller_.view layoutIfNeeded];
+
+  UIView* background_view = view_controller_.collectionView.backgroundView;
+  const CGFloat width = CGRectGetWidth(background_view.bounds);
+  const UIEdgeInsets safe_area = background_view.safeAreaInsets;
+  ASSERT_GE(safe_area.right, kInset);
+  // The empty state may be scaled down while hidden, so its `frame` isn't
+  // checked.
+  EXPECT_DOUBLE_EQ(CGRectGetWidth(empty_state.bounds),
+                   width - safe_area.left - safe_area.right);
+  EXPECT_DOUBLE_EQ(empty_state.center.x,
+                   (safe_area.left + width - safe_area.right) / 2);
+
+  view_controller_.safeAreaHorizontalInsets = UIEdgeInsetsMake(0, kInset, 0, 0);
+  [view_controller_.view layoutIfNeeded];
+
+  EXPECT_DOUBLE_EQ(CGRectGetWidth(empty_state.bounds), width - kInset);
+  EXPECT_DOUBLE_EQ(empty_state.center.x, (kInset + width) / 2);
+  NSArray<UILabel*>* labels =
+      chrome_test_util::FindViewsByClass<UILabel>(empty_state);
+  ASSERT_GT(labels.count, 0u);
+  for (UILabel* label in labels) {
+    CGPoint center =
+        [label convertPoint:CGPointMake(CGRectGetMidX(label.bounds),
+                                        CGRectGetMidY(label.bounds))
+                     toView:empty_state];
+    EXPECT_NEAR(center.x, CGRectGetMidX(empty_state.bounds), kCenterTolerance)
+        << label.text;
+  }
 }
 
 // Tests that `dragInteractionEnabled` in `TabGridMode::kSelection` updates
