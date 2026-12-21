@@ -81,23 +81,43 @@ std::unique_ptr<actor::TabObservationController>& GetObservationController() {
   return *controller;
 }
 
+// Returns an `ActorTabObservationFailed` error with `description`.
+NSError* TabObservationError(NSString* description) {
+  return [NSError errorWithDomain:kActorAppInterfaceErrorDomain
+                             code:ActorTabObservationFailed
+                         userInfo:@{NSLocalizedDescriptionKey : description}];
+}
+
 // Ends the observation started by `observeCurrentTabScreenshotWithCompletion:`
-// and calls `completion` with the decoded screenshot, or nil on failure.
+// and calls `completion` with the decoded screenshot, or with an error that
+// carries the `PageContextWrapperError` so failures are diagnosable.
 void OnTabObservationComplete(
     TabScreenshotCompletion completion,
     std::unique_ptr<actor::TabObservationResponse> response) {
   NSData* screenshot = nil;
-  if (response && response->page_context_response.has_value() &&
-      response->page_context_response.value()) {
+  NSError* error = nil;
+  if (!response) {
+    error = TabObservationError(@"No tab observation response.");
+  } else if (!response->page_context_response.has_value()) {
+    error = TabObservationError([NSString
+        stringWithFormat:@"Page context extraction failed with "
+                         @"PageContextWrapperError %d.",
+                         static_cast<int>(
+                             response->page_context_response.error())]);
+  } else if (!response->page_context_response.value()) {
+    error = TabObservationError(@"Page context extraction returned no data.");
+  } else {
     std::optional<std::vector<uint8_t>> decoded = base::Base64Decode(
         response->page_context_response.value()->tab_screenshot());
     if (decoded) {
       screenshot = [NSData dataWithBytes:decoded->data()
                                   length:decoded->size()];
+    } else {
+      error = TabObservationError(@"Failed to decode the tab screenshot.");
     }
   }
   GetObservationController().reset();
-  completion(screenshot);
+  completion(screenshot, error);
 }
 
 // Returns storage for the opt-out policy checker used by EG test tasks. Reset
@@ -364,7 +384,7 @@ autofill::AutofillDriverIOS* GetMainFrameAutofillDriver() {
   actor::ActorService* service =
       profile ? actor::ActorServiceFactory::GetForProfile(profile) : nullptr;
   if (!webState || !service) {
-    completion(nil);
+    completion(nil, TabObservationError(@"No WebState or ActorService."));
     return;
   }
 

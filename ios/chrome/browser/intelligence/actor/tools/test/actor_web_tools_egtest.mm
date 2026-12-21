@@ -28,6 +28,9 @@
 
 namespace {
 
+// Maximum number of tab observations attempted before failing.
+constexpr int kMaxTabObservationAttempts = 3;
+
 // Verifies that the software keyboard stays hidden over
 // `kWaitForUIElementTimeout`.
 void AssertKeyboardStaysHidden() {
@@ -1049,17 +1052,21 @@ void AssertKeyboardStaysHidden() {
 
 #pragma mark - Tab Observation Tests
 
-// Tests that a tab observation screenshot is encoded as JPEG, like desktop.
-- (void)testObserveTab_screenshotIsJPEG {
-  [ChromeEarlGrey loadURL:[self URLForHTML:"<p>Observed page</p>"]];
-  [ChromeEarlGrey waitForWebStateContainingText:"Observed page"];
-
+// Observes the current tab once like an actor task does. Returns the decoded
+// screenshot, or nil and sets `error` if the observation failed.
+- (NSData*)observeCurrentTabScreenshotWithError:(NSError**)error {
   __block NSData* screenshot = nil;
+  __block NSError* observationError = nil;
   __block BOOL completed = NO;
-  [ActorAppInterface observeCurrentTabScreenshotWithCompletion:^(NSData* data) {
+  [ActorAppInterface observeCurrentTabScreenshotWithCompletion:^(
+                         NSData* data, NSError* blockError) {
     screenshot = data;
+    observationError = blockError;
     completed = YES;
   }];
+  // `kWaitForActionTimeout` exceeds the app-side observation timeout
+  // (`kActorTabObservationPageContextTimeout`), so the app reports its own
+  // result first and no observation is left in flight.
   GREYAssertTrue(
       [[GREYCondition conditionWithName:@"Wait for tab observation"
                                   block:^BOOL {
@@ -1067,7 +1074,29 @@ void AssertKeyboardStaysHidden() {
                                   }]
           waitWithTimeout:base::test::ios::kWaitForActionTimeout.InSecondsF()],
       @"Tab observation timed out.");
-  GREYAssertNotNil(screenshot, @"Failed to observe the tab screenshot.");
+  if (error) {
+    *error = observationError;
+  }
+  return screenshot;
+}
+
+// Tests that a tab observation screenshot is encoded as JPEG, like desktop.
+- (void)testObserveTab_screenshotIsJPEG {
+  [ChromeEarlGrey loadURL:[self URLForHTML:"<p>Observed page</p>"]];
+  [ChromeEarlGrey waitForWebStateContainingText:"Observed page"];
+
+  // The first observation after a cold app launch can fail on loaded
+  // simulators while WebKit warms up, e.g. when page context extraction
+  // exceeds the production observation timeout. This test checks the
+  // screenshot encoding, not extraction latency, so it retries.
+  NSData* screenshot = nil;
+  NSError* error = nil;
+  for (int attempt = 0; attempt < kMaxTabObservationAttempts && !screenshot;
+       ++attempt) {
+    screenshot = [self observeCurrentTabScreenshotWithError:&error];
+  }
+  GREYAssertNotNil(screenshot, @"Failed to observe the tab screenshot: %@",
+                   error);
   NSData* JPEGMagic = [NSData dataWithBytes:"\xFF\xD8\xFF" length:3];
   GREYAssertTrue(
       screenshot.length > JPEGMagic.length &&

@@ -22,11 +22,12 @@ typedef NS_ENUM(NSInteger, ActorAppInterfaceErrorCode) {
   ActorToolExecutionResultNoActuationResults = 4,
   ActorToolExecutionResultNoWebState = 5,
   ActorToolExecutionResultNoMainFrame = 6,
+  ActorTabObservationFailed = 7,
 };
 
-// Called with the decoded screenshot bytes of a tab observation, or nil on
-// failure.
-typedef void (^TabScreenshotCompletion)(NSData* screenshot);
+// Called with the decoded screenshot bytes of a tab observation, or with nil
+// and an `error` describing the failure.
+typedef void (^TabScreenshotCompletion)(NSData* screenshot, NSError* error);
 
 // App interface to interact with the ActorService from integration tests.
 @interface ActorAppInterface : NSObject
@@ -51,9 +52,9 @@ typedef void (^TabScreenshotCompletion)(NSData* screenshot);
 + (void)fetchLatestAPCWithCompletion:(void (^)(NSData* apcData))completion;
 
 // Observes the current tab like an actor task does and calls `completion` with
-// the decoded screenshot bytes of the observation, or nil on failure. Only one
-// observation may be in flight at a time; `+stopAllTasks` cancels an in-flight
-// observation without invoking `completion`.
+// the decoded screenshot bytes of the observation, or nil and an error. Only
+// one observation may be in flight at a time; `+stopAllTasks` cancels an
+// in-flight observation without invoking `completion`.
 + (void)observeCurrentTabScreenshotWithCompletion:
     (TabScreenshotCompletion)completion;
 
