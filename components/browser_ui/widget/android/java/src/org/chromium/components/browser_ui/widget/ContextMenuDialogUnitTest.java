@@ -33,6 +33,8 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 import org.robolectric.Shadows;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowPhoneWindow;
 
 import org.chromium.base.ContextUtils;
@@ -48,6 +50,7 @@ import java.util.List;
 
 /** Unit test for {@link ContextMenuDialog}. */
 @RunWith(BaseRobolectricTestRunner.class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class ContextMenuDialogUnitTest {
     static class TestDragDispatchingDestinationView extends View
             implements DragEventDispatchDestination {
@@ -75,6 +78,7 @@ public class ContextMenuDialogUnitTest {
 
     ContextMenuDialog mDialog;
 
+    private ActivityController<Activity> mActivityController;
     Activity mActivity;
     FrameLayout mRootView;
     TestDragDispatchingDestinationView mDragDispatchingDestinationView;
@@ -85,7 +89,8 @@ public class ContextMenuDialogUnitTest {
 
     @Before
     public void setup() {
-        mActivity = Robolectric.buildActivity(Activity.class).setup().get();
+        mActivityController = Robolectric.buildActivity(Activity.class).setup();
+        mActivity = mActivityController.get();
         mRootView = new FrameLayout(mActivity);
         TextView textView = new TextView(mActivity);
         textView.setText("Test String");
@@ -367,6 +372,189 @@ public class ContextMenuDialogUnitTest {
         dialog.show();
         requestLayoutForRootView();
         Mockito.verify(mSpyPopupWindow).setContentView(appContentMenu);
+    }
+
+    @Test
+    public void testDismissDialog_hiddenContentView_dismissesWithoutWaitingForAnimation() {
+        FrameLayout dialogLayout = new FrameLayout(mActivity);
+        mDialog = createAttachedNonPopupDialog(dialogLayout);
+        boolean[] dismissed = new boolean[1];
+        mDialog.setOnDismissListener(d -> dismissed[0] = true);
+        mDialog.show();
+        RobolectricUtil.runAllBackgroundAndUi();
+        Assert.assertTrue(mMenuContentView.isShown());
+        Assert.assertEquals(View.VISIBLE, mMenuContentView.getWindowVisibility());
+
+        mMenuContentView.setVisibility(View.INVISIBLE);
+        Assert.assertFalse(mMenuContentView.isShown());
+
+        mDialog.dismiss();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        Assert.assertFalse(mDialog.isShowing());
+        Assert.assertTrue(dismissed[0]);
+    }
+
+    @Test
+    public void testDismissDialog_finishingActivity_dismissesWithoutWaitingForAnimation() {
+        FrameLayout dialogLayout = new FrameLayout(mActivity);
+        mDialog = createAttachedNonPopupDialog(dialogLayout);
+        boolean[] dismissed = new boolean[1];
+        mDialog.setOnDismissListener(d -> dismissed[0] = true);
+        mDialog.show();
+        RobolectricUtil.runAllBackgroundAndUi();
+        Assert.assertTrue(mMenuContentView.isShown());
+        Assert.assertEquals(View.VISIBLE, mMenuContentView.getWindowVisibility());
+
+        mActivity.finish();
+        Assert.assertTrue(mActivity.isFinishing());
+        Assert.assertTrue(mMenuContentView.isShown());
+
+        mDialog.dismiss();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        Assert.assertFalse(mDialog.isShowing());
+        Assert.assertTrue(dismissed[0]);
+    }
+
+    @Test
+    public void testDismissDialog_detachedDuringExitAnimation_dismissesDialog() {
+        FrameLayout dialogLayout = new FrameLayout(mActivity);
+        mDialog = createAttachedNonPopupDialog(dialogLayout);
+        boolean[] dismissed = new boolean[1];
+        mDialog.setOnDismissListener(d -> dismissed[0] = true);
+        mDialog.show();
+        RobolectricUtil.runAllBackgroundAndUi();
+        Assert.assertTrue(mMenuContentView.isShown());
+        Assert.assertEquals(View.VISIBLE, mMenuContentView.getWindowVisibility());
+
+        mDialog.dismiss();
+        Assert.assertNotNull(mMenuContentView.getAnimation());
+        Assert.assertTrue(mDialog.isShowing());
+
+        dialogLayout.removeView(mMenuContentView);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        Assert.assertFalse(mDialog.isShowing());
+        Assert.assertTrue(dismissed[0]);
+    }
+
+    @Test
+    public void testDismissDialog_repeatDismissDuringExitAnimation_invokesOnDismissOnce() {
+        FrameLayout dialogLayout = new FrameLayout(mActivity);
+        mDialog = createAttachedNonPopupDialog(dialogLayout);
+        int[] dismissCount = new int[1];
+        mDialog.setOnDismissListener(d -> dismissCount[0]++);
+        mDialog.show();
+        RobolectricUtil.runAllBackgroundAndUi();
+        Assert.assertTrue(mMenuContentView.isShown());
+        Assert.assertEquals(View.VISIBLE, mMenuContentView.getWindowVisibility());
+
+        mDialog.dismiss();
+        var firstAnimation = mMenuContentView.getAnimation();
+        Assert.assertNotNull(firstAnimation);
+
+        mDialog.dismiss();
+        Assert.assertSame(firstAnimation, mMenuContentView.getAnimation());
+        Assert.assertTrue(mDialog.isShowing());
+
+        mActivity.finish();
+        mDialog.dismiss();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        Assert.assertFalse(mDialog.isShowing());
+        Assert.assertEquals(1, dismissCount[0]);
+    }
+
+    @Test
+    public void testDismissDialog_stoppedActivity_dismissesWithoutWaitingForAnimation() {
+        FrameLayout dialogLayout = new FrameLayout(mActivity);
+        mDialog = createAttachedNonPopupDialog(dialogLayout);
+        boolean[] dismissed = new boolean[1];
+        mDialog.setOnDismissListener(d -> dismissed[0] = true);
+        mDialog.show();
+        RobolectricUtil.runAllBackgroundAndUi();
+        Assert.assertTrue(mMenuContentView.isShown());
+        Assert.assertEquals(View.VISIBLE, mMenuContentView.getWindowVisibility());
+        Assert.assertFalse(mActivity.isFinishing());
+        Assert.assertFalse(mActivity.isDestroyed());
+
+        mActivityController.pause().stop();
+        Assert.assertTrue(mMenuContentView.isShown());
+        Assert.assertEquals(View.VISIBLE, mMenuContentView.getWindowVisibility());
+        Assert.assertFalse(mActivity.isFinishing());
+        Assert.assertFalse(mActivity.isDestroyed());
+
+        mDialog.dismiss();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        Assert.assertFalse(mDialog.isShowing());
+        Assert.assertTrue(dismissed[0]);
+    }
+
+    @Test
+    public void testDismissDialog_activityStoppedDuringExitAnimation_dismissesDialog() {
+        FrameLayout dialogLayout = new FrameLayout(mActivity);
+        mDialog = createAttachedNonPopupDialog(dialogLayout);
+        boolean[] dismissed = new boolean[1];
+        mDialog.setOnDismissListener(d -> dismissed[0] = true);
+        mDialog.show();
+        RobolectricUtil.runAllBackgroundAndUi();
+        Assert.assertTrue(mMenuContentView.isShown());
+        Assert.assertEquals(View.VISIBLE, mMenuContentView.getWindowVisibility());
+
+        mDialog.dismiss();
+        Assert.assertNotNull(mMenuContentView.getAnimation());
+        Assert.assertTrue(mDialog.isShowing());
+
+        mActivityController.pause().stop();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        Assert.assertFalse(mDialog.isShowing());
+        Assert.assertTrue(dismissed[0]);
+    }
+
+    @Test
+    public void testDismissDialog_invisibleWindow_dismissesWithoutWaitingForAnimation() {
+        FrameLayout dialogLayout = new FrameLayout(mActivity);
+        mDialog = createAttachedNonPopupDialog(dialogLayout);
+        boolean[] dismissed = new boolean[1];
+        mDialog.setOnDismissListener(d -> dismissed[0] = true);
+        mDialog.show();
+        // Before the dialog's first window traversal, isShown() is true while window visibility is
+        // still View.GONE.
+        Assert.assertTrue(mMenuContentView.isShown());
+        Assert.assertNotEquals(View.VISIBLE, mMenuContentView.getWindowVisibility());
+
+        mDialog.dismiss();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        Assert.assertFalse(mDialog.isShowing());
+        Assert.assertTrue(dismissed[0]);
+    }
+
+    private ContextMenuDialog createAttachedNonPopupDialog(FrameLayout dialogLayout) {
+        dialogLayout.addView(mMenuContentView);
+        ContextMenuDialog dialog =
+                new ContextMenuDialog(
+                        mActivity,
+                        /* windowAndroid= */ null,
+                        /* theme= */ 0,
+                        ContextMenuDialog.NO_CUSTOM_MARGIN,
+                        ContextMenuDialog.NO_CUSTOM_MARGIN,
+                        dialogLayout,
+                        mMenuContentView,
+                        /* isPopup= */ false,
+                        /* isFlyout= */ false,
+                        /* shouldRemoveScrim= */ false,
+                        /* popupMargin= */ 0,
+                        mDragDispatchingDestinationView,
+                        new Rect(0, 0, 0, 0),
+                        /* shouldPadForWindowInsets= */ true,
+                        /* onDismissCallback= */ null,
+                        /* flyoutExtraPaddingY= */ 0);
+        dialog.setContentView(dialogLayout);
+        return dialog;
     }
 
     private ContextMenuDialog createContextMenuDialog(boolean isPopup, boolean shouldRemoveScrim) {

@@ -16,6 +16,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.View.OnAttachStateChangeListener;
 import android.view.View.OnDragListener;
 import android.view.View.OnLayoutChangeListener;
 import android.view.ViewGroup;
@@ -31,6 +32,7 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
+import org.chromium.base.ActivityState;
 import org.chromium.base.Callback;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.build.annotations.EnsuresNonNullIf;
@@ -85,6 +87,8 @@ public class ContextMenuDialog extends AlwaysDismissedDialog {
     private @Nullable AnchoredPopupWindow mPopupWindow;
     private final View mLayout;
     private @Nullable OnLayoutChangeListener mOnLayoutChangeListener;
+    private @Nullable OnAttachStateChangeListener mDetachListener;
+    private boolean mIsActivityStopped;
     private @Nullable DragEventDispatchHelper mDragEventDispatchHelper;
     private final Rect mRect;
     private final int mFlyoutExtraPaddingY;
@@ -463,6 +467,23 @@ public class ContextMenuDialog extends AlwaysDismissedDialog {
     protected void onStop() {
         super.onStop();
         cleanupBackPressHandler();
+        clearDetachListener();
+    }
+
+    @Override
+    public void onActivityStateChange(Activity activity, @ActivityState int newState) {
+        super.onActivityStateChange(activity, newState);
+        mIsActivityStopped = newState == ActivityState.STOPPED;
+        if (mIsActivityStopped && mDetachListener != null) {
+            dismiss();
+        }
+    }
+
+    private void clearDetachListener() {
+        if (mDetachListener != null) {
+            mContentView.removeOnAttachStateChangeListener(mDetachListener);
+            mDetachListener = null;
+        }
     }
 
     @Override
@@ -495,6 +516,19 @@ public class ContextMenuDialog extends AlwaysDismissedDialog {
             mContentView.removeOnLayoutChangeListener(mOnLayoutChangeListener);
             mOnLayoutChangeListener = null;
         }
+        if (!mContentView.isShown()
+                || mContentView.getWindowVisibility() != View.VISIBLE
+                || mActivity.isFinishing()
+                || mActivity.isDestroyed()
+                || mIsActivityStopped) {
+            clearDetachListener();
+            mContentView.clearAnimation();
+            super.dismiss();
+            return;
+        }
+        if (mDetachListener != null) {
+            return;
+        }
         int[] contextMenuFinalLocationPx = new int[2];
         mContentView.getLocationOnScreen(contextMenuFinalLocationPx);
         // Recalculate mContextMenuDestinationY because the context menu's final location may not be
@@ -503,12 +537,26 @@ public class ContextMenuDialog extends AlwaysDismissedDialog {
                 mContextMenuSourceYPx
                         + (mContextMenuFirstLocationYPx - contextMenuFinalLocationPx[1]);
 
+        mDetachListener =
+                new OnAttachStateChangeListener() {
+                    @Override
+                    public void onViewAttachedToWindow(View v) {}
+
+                    @Override
+                    public void onViewDetachedFromWindow(View v) {
+                        clearDetachListener();
+                        ContextMenuDialog.super.dismiss();
+                    }
+                };
+        mContentView.addOnAttachStateChangeListener(mDetachListener);
+
         Animation exitAnimation =
                 getScaleAnimation(false, mContextMenuSourceXPx, contextMenuDestinationYPx);
         exitAnimation.setAnimationListener(
                 new EmptyAnimationListener() {
                     @Override
                     public void onAnimationEnd(Animation animation) {
+                        clearDetachListener();
                         ContextMenuDialog.super.dismiss();
                     }
                 });
