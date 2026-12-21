@@ -146,7 +146,14 @@ source_set("settings") {
   }
 
   if (is_mac) {
-    sources += [ "mac_system_settings_handler.h" ]
+    sources += [
+      "mac_system_settings_handler.h",
+      "safari_export_importer.h",
+    ]
+    public_deps += [
+      "//components/password_manager/core/browser/import:importer",
+      "//components/user_data_importer/utility:safari_data_importer",
+    ]
   }
 
   if (is_chromeos) {
@@ -410,7 +417,17 @@ source_set("impl") {
   if (is_mac) {
     sources += [
       "mac_system_settings_handler.cc",
+      "safari_export_importer.cc",
       "settings_utils_mac.mm",
+    ]
+    deps += [
+      "//chrome/browser/bookmarks",
+      "//chrome/browser/reading_list",
+      "//components/keyed_service/core",
+      "//components/password_manager/core/browser/import:importer",
+      "//components/password_manager/core/browser/password_store:password_store_interface",
+      "//components/password_manager/core/browser/ui",
+      "//components/user_data_importer/content",
     ]
   }
 
@@ -800,6 +817,18 @@ if (!is_android) {
     if (is_win || is_mac || is_linux) {
       sources += [ "settings_manage_profile_handler_unittest.cc" ]
       deps += [ "//chrome/browser/profiles" ]
+    }
+
+    if (is_mac) {
+      sources += [
+        "safari_export_importer_unittest.cc",
+        "test/fake_safari_export_backend.cc",
+        "test/fake_safari_export_backend.h",
+      ]
+      deps += [
+        "//components/password_manager/core/browser/import:importer",
+        "//components/user_data_importer/utility:safari_data_importer",
+      ]
     }
 
     if (is_chrome_branded) {
