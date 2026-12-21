@@ -1335,6 +1335,8 @@ public final class ProductionSupportedFlagList {
         Flag.baseFeature(
                 "UseIcu4xNormalizer", "Enables using the ICU4X normalizer instead of ICU4C."),
         Flag.baseFeature(
+                "UseIcu4xTransliterator", "Migration ICU4C transliterator to use ICU4X's one"),
+        Flag.baseFeature(
                 MediaFeatures.USE_MEDIA_FORMAT_CODED_SIZE,
                 "Use MediaFormat provided size instead of guessing the correct alignment"),
         Flag.baseFeature(
