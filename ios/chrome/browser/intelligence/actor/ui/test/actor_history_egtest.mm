@@ -10,6 +10,7 @@
 #import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/intelligence/actor/tools/test/actor_app_interface.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
+#import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey_ui.h"
 #import "ios/chrome/test/earl_grey/chrome_matchers.h"
@@ -18,6 +19,7 @@
 #import "net/test/embedded_test_server/embedded_test_server.h"
 #import "net/test/embedded_test_server/http_request.h"
 #import "net/test/embedded_test_server/http_response.h"
+#import "ui/base/l10n/l10n_util.h"
 #import "url/gurl.h"
 
 namespace {
@@ -49,6 +51,15 @@ std::unique_ptr<net::test_server::HttpResponse> HandleHistoryTestRequest(
     return http_response;
   }
   return nullptr;
+}
+
+// Matcher for an actor-initiated history entry, whose accessibility label
+// includes the localized action subtitle between the title and URL.
+id<GREYMatcher> ActorHistoryEntry(const GURL& url, const std::string& title) {
+  std::string title_with_actor_label =
+      title + ", " +
+      l10n_util::GetStringUTF8(IDS_IOS_HISTORY_ACTOR_VISIT_LABEL);
+  return chrome_test_util::HistoryEntry(url, title_with_actor_label);
 }
 
 // Opens the browsing history panel from the tools menu.
@@ -108,7 +119,7 @@ void OpenHistoryPanel() {
 #pragma mark - Tests
 
 // Tests that visits made while a tab is actor-controlled appear in History with
-// the placeholder "(actor) " prefix, while normal browsed visits do not.
+// the "Gemini action" subtitle, while normal browsed visits do not.
 - (void)testActorVisitDisplayedWithActorLabel {
   if ([ChromeEarlGrey isIPadIdiom]) {
     // TODO(crbug.com/590877582): Enable on iPad once tablet form factor is
@@ -128,15 +139,16 @@ void OpenHistoryPanel() {
 
   OpenHistoryPanel();
 
-  // TODO(crbug.com/576310648): Update assertion once the placeholder "(actor) "
-  // prefix is replaced by the final actor visit UI.
   [[EarlGrey selectElementWithMatcher:chrome_test_util::HistoryEntry(
                                           _URL1, kPage1Title)]
       assertWithMatcher:grey_notNil()];
-  [[EarlGrey selectElementWithMatcher:chrome_test_util::HistoryEntry(
-                                          _URL2, std::string("(actor) ") +
-                                                     kPage2Title)]
+  [[EarlGrey selectElementWithMatcher:ActorHistoryEntry(_URL1, kPage1Title)]
+      assertWithMatcher:grey_nil()];
+  [[EarlGrey selectElementWithMatcher:ActorHistoryEntry(_URL2, kPage2Title)]
       assertWithMatcher:grey_notNil()];
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::HistoryEntry(
+                                          _URL2, kPage2Title)]
+      assertWithMatcher:grey_nil()];
 }
 
 // Tests that a user visit and an actor visit to the same page on the same day
@@ -160,14 +172,10 @@ void OpenHistoryPanel() {
 
   OpenHistoryPanel();
 
-  // TODO(crbug.com/576310648): Update assertion once the placeholder "(actor) "
-  // prefix is replaced by the final actor visit UI.
   [[EarlGrey selectElementWithMatcher:chrome_test_util::HistoryEntry(
                                           _URL1, kPage1Title)]
       assertWithMatcher:grey_notNil()];
-  [[EarlGrey selectElementWithMatcher:chrome_test_util::HistoryEntry(
-                                          _URL1, std::string("(actor) ") +
-                                                     kPage1Title)]
+  [[EarlGrey selectElementWithMatcher:ActorHistoryEntry(_URL1, kPage1Title)]
       assertWithMatcher:grey_notNil()];
 }
 

@@ -3973,6 +3973,9 @@ To continue from your computer, switch to <ph name="OTHER_EMAIL">$2<ex>john.doe@
       <message name="IDS_IOS_HELP_ACCESSIBILITY_LABEL" desc="Used as the accessibility label read by screen readers for a Help button. [iOS only]">
         Help
       </message>
+      <message name="IDS_IOS_HISTORY_ACTOR_VISIT_LABEL" desc="Subtitle label displayed on a History entry to indicate that the page was visited by Gemini during an automated action. [iOS only]">
+        Gemini action
+      </message>
       <message name="IDS_IOS_HISTORY_EMPTY_MESSAGE" desc="Message shown on the History screen when there are no History entries, explaining the purpose of the History screen.">
         You can see the pages you've visited or delete them from your history
       </message>
