@@ -11,6 +11,7 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/functional/bind.h"
+#import "base/ios/block_types.h"
 #import "base/memory/raw_ptr.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
@@ -104,6 +105,7 @@
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_sign_in_commands.h"
 #import "ios/chrome/browser/shared/public/commands/send_tab_to_self_commands.h"
+#import "ios/chrome/browser/shared/public/commands/settings_commands.h"
 #import "ios/chrome/browser/shared/public/commands/shared_tab_group_last_tab_closed_alert_command.h"
 #import "ios/chrome/browser/shared/public/commands/shared_tab_group_last_tab_closed_alert_commands.h"
 #import "ios/chrome/browser/shared/public/commands/sync_presenter_commands.h"
@@ -317,6 +319,26 @@ class BrowserModalHostTest : public PlatformTest {
     [promos_handler showFullscreenSigninPromo];
     EXPECT_OCMOCK_VERIFY(mock_scene_sign_in_handler);
     return completion_block;
+  }
+
+  // Starts Quick Delete backed by `class_mock` (a `QuickDeleteCoordinator`
+  // class mock), verifies it was started, and returns the `QuickDeleteCommands`
+  // handler.
+  id<QuickDeleteCommands> StartQuickDeleteWithMockCoordinator(id class_mock) {
+    QuickDeleteCoordinator* mock_coordinator = class_mock;
+    OCMExpect([class_mock alloc]).andReturn(class_mock);
+    OCMExpect([[class_mock ignoringNonObjectArgs]
+                     initWithBaseViewController:[OCMArg any]
+                                        browser:browser_.get()
+                  canPerformRadialWipeAnimation:YES])
+        .andReturn(mock_coordinator);
+    OCMExpect([mock_coordinator start]);
+
+    id<QuickDeleteCommands> handler = HandlerForProtocol(
+        browser_->GetCommandDispatcher(), QuickDeleteCommands);
+    [handler showQuickDeleteAndCanPerformRadialWipeAnimation:YES];
+    EXPECT_OCMOCK_VERIFY(class_mock);
+    return handler;
   }
 
   web::WebTaskEnvironment task_environment_;
@@ -964,23 +986,72 @@ TEST_F(BrowserModalHostTest, DismissesContextualPanelEntrypointIPH) {
 TEST_F(BrowserModalHostTest, StartsAndStopsQuickDeleteCoordinator) {
   id classMock = OCMClassMock([QuickDeleteCoordinator class]);
   QuickDeleteCoordinator* mockCoordinator = classMock;
-  OCMExpect([classMock alloc]).andReturn(classMock);
-  OCMExpect([[classMock ignoringNonObjectArgs]
-                   initWithBaseViewController:[OCMArg any]
-                                      browser:browser_.get()
-                canPerformRadialWipeAnimation:YES])
-      .andReturn(mockCoordinator);
-  OCMExpect([mockCoordinator start]);
-
-  CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
   id<QuickDeleteCommands> handler =
-      HandlerForProtocol(dispatcher, QuickDeleteCommands);
-  [handler showQuickDeleteAndCanPerformRadialWipeAnimation:YES];
-  EXPECT_OCMOCK_VERIFY(classMock);
+      StartQuickDeleteWithMockCoordinator(classMock);
 
   OCMExpect([mockCoordinator stop]);
   [handler stopQuickDelete];
   EXPECT_OCMOCK_VERIFY(classMock);
+}
+
+// Tests that `-stopQuickDeleteAndOpenPasswordSettingsPage` dismisses from the
+// active view controller rather than a detached base view controller, and only
+// stops `QuickDeleteCoordinator` and opens Password Settings after dismissal
+// completes.
+TEST_F(BrowserModalHostTest,
+       StopQuickDeleteAndOpenPasswordSettingsPageUsesActiveViewController) {
+  UIViewController* active_view_controller = [[UIViewController alloc] init];
+  id mock_scene_ui_provider = OCMProtocolMock(@protocol(SceneUIProvider));
+  OCMStub([mock_scene_ui_provider activeViewController])
+      .andReturn(active_view_controller);
+  scene_state_.controller = mock_scene_ui_provider;
+
+  id class_mock = OCMStrictClassMock([QuickDeleteCoordinator class]);
+  QuickDeleteCoordinator* mock_coordinator = class_mock;
+  id mock_base_view_controller = OCMPartialMock(base_view_controller_);
+  id mock_active_view_controller = OCMPartialMock(active_view_controller);
+  // Detaches mocks before fixture teardown, even if an `ASSERT_*` exits early.
+  absl::Cleanup cleanup = [&] {
+    OCMStub([mock_coordinator stop]);
+    [modal_host_ clearPresentedState];
+    [class_mock stopMocking];
+    [mock_base_view_controller stopMocking];
+    [mock_active_view_controller stopMocking];
+    scene_state_.controller = nil;
+  };
+
+  id<QuickDeleteCommands> handler =
+      StartQuickDeleteWithMockCoordinator(class_mock);
+
+  id mock_settings_handler = OCMStrictProtocolMock(@protocol(SettingsCommands));
+  [browser_->GetCommandDispatcher()
+      startDispatchingToTarget:mock_settings_handler
+                   forProtocol:@protocol(SettingsCommands)];
+
+  OCMReject([mock_base_view_controller
+      dismissViewControllerAnimated:YES
+                         completion:[OCMArg any]]);
+  __block ProceduralBlock captured_completion = nil;
+  OCMExpect([mock_active_view_controller
+      dismissViewControllerAnimated:YES
+                         completion:[OCMArg checkWithBlock:^BOOL(
+                                                ProceduralBlock block) {
+                           captured_completion = [block copy];
+                           return block != nil;
+                         }]]);
+
+  [handler stopQuickDeleteAndOpenPasswordSettingsPage];
+  EXPECT_OCMOCK_VERIFY(mock_active_view_controller);
+  EXPECT_OCMOCK_VERIFY(mock_base_view_controller);
+  ASSERT_TRUE(captured_completion);
+
+  OCMExpect([mock_coordinator stop]);
+  OCMExpect([mock_settings_handler
+      showPasswordSettingsFromViewController:active_view_controller]);
+  captured_completion();
+
+  EXPECT_OCMOCK_VERIFY(class_mock);
+  EXPECT_OCMOCK_VERIFY(mock_settings_handler);
 }
 
 // Test that `-stopQuickDeleteForAnimationWithCompletion:` does not crash when

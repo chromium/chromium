@@ -554,7 +554,7 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 }
 
 // Stops quick delete and opens the password settings after all the view
-// controllers on top of BrowserViewController have been dismissed.
+// controllers on top of the active base view controller have been dismissed.
 - (void)stopQuickDeleteAndOpenPasswordSettingsPageAfterVCDismissed {
   [self stopQuickDelete];
   [HandlerForProtocol(self.dispatcher, SettingsCommands)
@@ -2420,8 +2420,12 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
   ProceduralBlock dismissalCompletion = ^{
     [weakSelf stopQuickDeleteAndOpenPasswordSettingsPageAfterVCDismissed];
   };
-  [_baseViewController dismissViewControllerAnimated:YES
-                                          completion:dismissalCompletion];
+  // Dismiss from `activeBaseViewController` rather than `_baseViewController`
+  // because Quick Delete can be opened from the Tab Grid, where
+  // `BrowserViewController` is detached from the view hierarchy.
+  [[self activeBaseViewController]
+      dismissViewControllerAnimated:YES
+                         completion:dismissalCompletion];
 }
 
 - (void)stopQuickDeleteForAnimationWithCompletion:(ProceduralBlock)completion {

@@ -25,10 +25,12 @@
 using chrome_test_util::BrowsingDataButtonMatcher;
 using chrome_test_util::ButtonWithAccessibilityLabel;
 using chrome_test_util::ClearBrowsingDataView;
+using chrome_test_util::ContextMenuItemWithAccessibilityLabelId;
 using chrome_test_util::NavigationBarTitleWithAccessibilityLabelId;
 using chrome_test_util::SettingsDoneButton;
 using chrome_test_util::SettingsMenuBackButton;
 using chrome_test_util::SettingsSearchEngineButton;
+using chrome_test_util::TabGridOverflowMenuButton;
 using password_manager_test_utils::PasswordSettingsTableView;
 using password_manager_test_utils::ReauthenticationController;
 using testing::NavigationBarBackButton;
@@ -74,14 +76,8 @@ id<GREYMatcher> FooterMatcher() {
   return grey_accessibilityID(kQuickDeleteOtherDataFooterIdentifier);
 }
 
-// Opens the Quick Delete Other Data page.
-void OpenQuickDeleteOtherDataPage(bool is_dse_google) {
-  [ChromeEarlGreyUI openToolsMenu];
-
-  [ChromeEarlGreyUI
-      tapToolsMenuAction:ButtonWithAccessibilityLabel(l10n_util::GetNSString(
-                             IDS_IOS_TOOLS_MENU_CLEAR_BROWSING_DATA))];
-
+// Opens the Quick Delete Other Data page from the presented Quick Delete sheet.
+void OpenOtherDataPageFromQuickDeleteSheet(bool is_dse_google) {
   [[EarlGrey selectElementWithMatcher:BrowsingDataButtonMatcher()]
       performAction:grey_tap()];
 
@@ -94,6 +90,78 @@ void OpenQuickDeleteOtherDataPage(bool is_dse_google) {
   [ChromeEarlGrey
       waitForUIElementToAppearWithMatcher:QuickDeleteOtherDataPageTitleMatcher(
                                               is_dse_google)];
+}
+
+// Opens the Quick Delete Other Data page from the tools menu.
+void OpenQuickDeleteOtherDataPage(bool is_dse_google) {
+  [ChromeEarlGreyUI openToolsMenu];
+
+  [ChromeEarlGreyUI
+      tapToolsMenuAction:ButtonWithAccessibilityLabel(l10n_util::GetNSString(
+                             IDS_IOS_TOOLS_MENU_CLEAR_BROWSING_DATA))];
+
+  OpenOtherDataPageFromQuickDeleteSheet(is_dse_google);
+}
+
+// Entry points for opening the Quick Delete Other Data page in tests.
+enum class QuickDeleteEntryPoint {
+  kToolsMenu,
+  kTabGrid,
+};
+
+// Opens the Quick Delete Other Data page from the Tab Grid overflow menu.
+void OpenQuickDeleteOtherDataPageFromTabGrid() {
+  [ChromeEarlGreyUI openTabGrid];
+
+  [[EarlGrey selectElementWithMatcher:TabGridOverflowMenuButton()]
+      performAction:grey_tap()];
+
+  [[EarlGrey
+      selectElementWithMatcher:grey_allOf(
+                                   ContextMenuItemWithAccessibilityLabelId(
+                                       IDS_IOS_TOOLS_MENU_CLEAR_BROWSING_DATA),
+                                   grey_sufficientlyVisible(), nil)]
+      performAction:grey_tap()];
+
+  [ChromeEarlGrey
+      waitForUIElementToAppearWithMatcher:BrowsingDataButtonMatcher()];
+  OpenOtherDataPageFromQuickDeleteSheet(/*is_dse_google=*/true);
+}
+
+// Verifies that tapping the "Passwords and passkeys" cell after opening Quick
+// Delete from `entry_point` redirects to the Password Settings page after
+// re-authentication.
+void VerifyPasswordsAndPasskeysCellRedirection(
+    QuickDeleteEntryPoint entry_point) {
+  [ReauthenticationAppInterface mockReauthenticationModuleExpectedResult:
+                                    ReauthenticationResult::kSuccess];
+  // Disable skipping so that the re-authentication view controller persists
+  // long enough for EarlGrey to detect it.
+  [ReauthenticationAppInterface mockReauthenticationModuleShouldSkipReAuth:NO];
+
+  switch (entry_point) {
+    case QuickDeleteEntryPoint::kToolsMenu:
+      OpenQuickDeleteOtherDataPage(/*is_dse_google=*/true);
+      break;
+    case QuickDeleteEntryPoint::kTabGrid:
+      OpenQuickDeleteOtherDataPageFromTabGrid();
+      break;
+  }
+
+  [[EarlGrey selectElementWithMatcher:PasswordsAndPasskeysCellMatcher()]
+      performAction:grey_tap()];
+
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      ReauthenticationController()];
+  // Wait for the presentation transition to finish so `viewDidAppear:`
+  // requests re-authentication before returning the mocked result, since
+  // `waitForSufficientlyVisibleElementWithMatcher:` does not wait for idle.
+  [ChromeEarlGreyUI waitForAppToIdle];
+
+  [ReauthenticationAppInterface mockReauthenticationModuleReturnMockedResult];
+
+  [ChromeEarlGrey
+      waitForUIElementToAppearWithMatcher:PasswordSettingsTableView()];
 }
 
 // Sets which cells should be expected to be visible.
@@ -128,6 +196,11 @@ void ExpectCellVisibilities(bool passwords_and_passkeys_cell,
   config.additional_args.push_back("--search-engine-choice-country=CA");
 
   return config;
+}
+
+- (void)tearDownHelper {
+  [ReauthenticationAppInterface mockReauthenticationModuleShouldSkipReAuth:YES];
+  [super tearDownHelper];
 }
 
 // Triggers sign-in of the user.
@@ -290,29 +363,13 @@ void ExpectCellVisibilities(bool passwords_and_passkeys_cell,
 // Tests that the "Passwords and passkeys" cell opens the "Password Settings"
 // page.
 - (void)testPasswordsAndPasskeysCellRedirection {
-  [ReauthenticationAppInterface mockReauthenticationModuleExpectedResult:
-                                    ReauthenticationResult::kSuccess];
-  // Disable skipping so that the re-authentication view controller persists
-  // long enough for EarlGrey to detect it.
-  [ReauthenticationAppInterface mockReauthenticationModuleShouldSkipReAuth:NO];
+  VerifyPasswordsAndPasskeysCellRedirection(QuickDeleteEntryPoint::kToolsMenu);
+}
 
-  // Open the Quick Delete Other Data page.
-  OpenQuickDeleteOtherDataPage(/*is_dse_google=*/YES);
-
-  // Tap on the "Passwords and passkeys" cell to trigger redirection.
-  [[EarlGrey selectElementWithMatcher:PasswordsAndPasskeysCellMatcher()]
-      performAction:grey_tap()];
-
-  // Verify that the re-authentication UI appears.
-  [ChromeEarlGrey
-      waitForUIElementToAppearWithMatcher:ReauthenticationController()];
-
-  // Manually trigger the successful re-authentication result.
-  [ReauthenticationAppInterface mockReauthenticationModuleReturnMockedResult];
-
-  // Verify that the redirection to Password Settings is successful.
-  [ChromeEarlGrey
-      waitForUIElementToAppearWithMatcher:PasswordSettingsTableView()];
+// Tests that the "Passwords and passkeys" cell opens the "Password Settings"
+// page when Quick Delete is opened from the Tab Grid.
+- (void)testPasswordsAndPasskeysCellRedirectionFromTabGrid {
+  VerifyPasswordsAndPasskeysCellRedirection(QuickDeleteEntryPoint::kTabGrid);
 }
 
 @end
