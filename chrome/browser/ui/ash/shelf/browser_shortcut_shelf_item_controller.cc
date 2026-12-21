@@ -13,6 +13,7 @@
 #include "ash/public/cpp/shelf_model.h"
 #include "ash/wm/desks/desks_util.h"
 #include "ash/wm/window_animations.h"
+#include "base/functional/function_ref.h"
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
 #include "chrome/browser/ash/app_restore/full_restore_service.h"
@@ -92,10 +93,13 @@ class BrowserShortcutShelfItemController::ShelfItemBrowsers
 
 namespace {
 
-// Gets a list of active browsers.
-std::vector<ash::BrowserDelegate*> GetListOfActiveBrowsers(
-    const ash::ShelfModel* model) {
-  std::vector<ash::BrowserDelegate*> active_browsers;
+// Invokes `callback` for each active browser in ascending creation order,
+// stopping early if `callback` returns `kBreakIteration`. Browsers closed
+// during iteration before they are visited are skipped safely.
+void ForEachActiveBrowser(
+    const ash::ShelfModel* model,
+    base::FunctionRef<ash::BrowserController::IterationDirective(
+        ash::BrowserDelegate&)> callback) {
   ash::BrowserController::GetInstance()->ForEachBrowser(
       ash::BrowserController::BrowserOrder::kAscendingCreationTime,
       [&](ash::BrowserDelegate& browser) {
@@ -114,10 +118,8 @@ std::vector<ash::BrowserDelegate*> GetListOfActiveBrowsers(
           return ash::BrowserController::kContinueIteration;
         }
 
-        active_browsers.push_back(&browser);
-        return ash::BrowserController::kContinueIteration;
+        return callback(browser);
       });
-  return active_browsers;
 }
 
 bool ShouldRecordLaunchTime(const ash::BrowserDelegate& browser,
@@ -278,42 +280,43 @@ BrowserShortcutShelfItemController::GetAppMenuItems(
   bool found_tabbed_browser = false;
   ChromeShelfController* controller = ChromeShelfController::instance();
 
-  for (ash::BrowserDelegate* browser : GetListOfActiveBrowsers(shelf_model_)) {
+  ForEachActiveBrowser(shelf_model_, [&](ash::BrowserDelegate& browser) {
     if (!filter_predicate.is_null() &&
-        !filter_predicate.Run(browser->GetNativeWindow())) {
-      continue;
+        !filter_predicate.Run(browser.GetNativeWindow())) {
+      return ash::BrowserController::kContinueIteration;
     }
 
-    if (browser->GetType() == ash::BrowserType::kNormal) {
+    if (browser.GetType() == ash::BrowserType::kNormal) {
       found_tabbed_browser = true;
     }
 
     if (!(event_flags & ui::EF_SHIFT_DOWN)) {
       base::RecordAction(base::UserMetricsAction(
           "Shelf_BrowserShortcutShelfItem_ShowWindows"));
-      app_menu_items.emplace_back(browser, std::nullopt);
+      app_menu_items.emplace_back(&browser, std::nullopt);
       const gfx::Image& icon =
           ui::ResourceBundle::GetSharedInstance().GetImageNamed(
-              (browser->IsOffTheRecord() &&
-               browser->GetAccountId() != user_manager::GuestAccountId())
+              (browser.IsOffTheRecord() &&
+               browser.GetAccountId() != user_manager::GuestAccountId())
                   ? IDR_ASH_SHELF_LIST_INCOGNITO_BROWSER
                   : IDR_ASH_SHELF_LIST_BROWSER);
 
       items.push_back({static_cast<int>(app_menu_items.size() - 1),
-                       controller->GetAppMenuWindowTitle(*browser),
+                       controller->GetAppMenuWindowTitle(browser),
                        icon.AsImageSkia()});
     } else {
       base::RecordAction(
           base::UserMetricsAction("Shelf_BrowserShortcutShelfItem_ShowTabs"));
-      for (size_t i = 0; i < browser->GetWebContentsCount(); ++i) {
-        auto* tab = browser->GetWebContentsAt(i);
-        app_menu_items.emplace_back(browser, i);
+      for (size_t i = 0; i < browser.GetWebContentsCount(); ++i) {
+        auto* tab = browser.GetWebContentsAt(i);
+        app_menu_items.emplace_back(&browser, i);
         items.push_back({static_cast<int>(app_menu_items.size() - 1),
                          controller->GetAppMenuTitle(tab),
                          controller->GetAppMenuIcon(tab).AsImageSkia()});
       }
     }
-  }
+    return ash::BrowserController::kContinueIteration;
+  });
   // If only windowed applications are open, we return an empty list to
   // enforce the creation of a new browser.
   if (!found_tabbed_browser) {
@@ -394,15 +397,21 @@ void BrowserShortcutShelfItemController::ExecuteCommand(bool from_context_menu,
 }
 
 void BrowserShortcutShelfItemController::Close() {
-  for (ash::BrowserDelegate* browser : GetListOfActiveBrowsers(shelf_model_)) {
-    browser->Close();
-  }
+  ForEachActiveBrowser(shelf_model_, [](ash::BrowserDelegate& browser) {
+    browser.Close();
+    return ash::BrowserController::kContinueIteration;
+  });
 }
 
 // static
 bool BrowserShortcutShelfItemController::IsListOfActiveBrowserEmpty(
     const ash::ShelfModel* model) {
-  return GetListOfActiveBrowsers(model).empty();
+  bool is_empty = true;
+  ForEachActiveBrowser(model, [&](ash::BrowserDelegate&) {
+    is_empty = false;
+    return ash::BrowserController::kBreakIteration;
+  });
+  return is_empty;
 }
 
 ash::ShelfAction
