@@ -191,6 +191,9 @@ class CrosUsbDetector : public device::mojom::UsbDeviceManagerClient,
     std::set<std::string> mount_points;
     // An internal flag to suppress observer events as mount_points empties.
     bool is_unmounting = false;
+    // Monotonically incremented when a new attach starts or an attach is
+    // detached/cancelled, so stale async open/attach callbacks are ignored.
+    uint64_t attach_generation = 0;
     // TODO(nverne): Add current state and errors etc.
   };
 
@@ -266,13 +269,13 @@ class CrosUsbDetector : public device::mojom::UsbDeviceManagerClient,
 
   // Callback for AttachUsbDeviceToVm after opening a file handler.
   void OnAttachUsbDeviceOpened(const AccountId& account_id,
-                               const guest_os::GuestId& guest_id,
+                               uint64_t attach_generation,
                                device::mojom::UsbDeviceInfoPtr device,
-                               base::OnceCallback<void(bool success)> callback,
                                base::File file);
 
   void DoVmAttach(const AccountId& account_id,
                   const guest_os::GuestId& guest_id,
+                  uint64_t attach_generation,
                   device::mojom::UsbDeviceInfoPtr device_info,
                   base::ScopedFD fd,
                   base::OnceCallback<void(bool success)> callback);
@@ -281,6 +284,7 @@ class CrosUsbDetector : public device::mojom::UsbDeviceManagerClient,
   void OnUsbDeviceAttachFinished(
       const AccountId& account_id,
       const guest_os::GuestId& guest_id,
+      uint64_t attach_generation,
       device::mojom::UsbDeviceInfoPtr device_info,
       base::OnceCallback<void(bool success)> callback,
       std::optional<vm_tools::concierge::AttachUsbDeviceResponse> response);
@@ -290,11 +294,13 @@ class CrosUsbDetector : public device::mojom::UsbDeviceManagerClient,
       const guest_os::GuestId& guest_id,
       uint8_t guest_port,
       const std::string& guid,
+      uint64_t attach_generation,
       base::OnceCallback<void(bool success)> callback);
 
   void OnContainerAttachFinished(
       const guest_os::GuestId& guest_id,
       const std::string& guid,
+      uint64_t attach_generation,
       base::OnceCallback<void(bool success)> callback,
       std::optional<vm_tools::cicerone::AttachUsbToContainerResponse> response);
 
@@ -323,6 +329,7 @@ class CrosUsbDetector : public device::mojom::UsbDeviceManagerClient,
   void OnUsbDeviceDetachFinished(
       const std::string& vm_name,
       const std::string& guid,
+      uint64_t detach_generation,
       base::OnceCallback<void(bool success)> callback,
       std::optional<vm_tools::concierge::SuccessFailureResponse> response);
 
@@ -352,6 +359,7 @@ class CrosUsbDetector : public device::mojom::UsbDeviceManagerClient,
     ~DeviceClaim();
     base::ScopedFD device_file;
     base::ScopedFD lifeline_file;
+    base::OnceCallback<void(bool success)> pending_open_callback;
   };
   std::map<std::string, DeviceClaim> devices_claimed_;
 

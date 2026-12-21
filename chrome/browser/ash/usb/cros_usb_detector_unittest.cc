@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/usb/cros_usb_detector.h"
 
 #include <algorithm>
+#include <deque>
 #include <memory>
 #include <string>
 #include <utility>
@@ -13,12 +14,15 @@
 #include "ash/constants/ash_pref_names.h"
 #include "ash/constants/ash_switches.h"
 #include "base/command_line.h"
+#include "base/files/file.h"
+#include "base/files/file_path.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/gmock_move_support.h"
+#include "base/test/test_future.h"
 #include "chrome/browser/ash/arc/arc_util.h"
 #include "chrome/browser/ash/bruschetta/bruschetta_util.h"
 #include "chrome/browser/ash/crostini/crostini_manager.h"
@@ -41,6 +45,9 @@
 #include "chromeos/ash/components/disks/mock_disk_mount_manager.h"
 #include "chromeos/ash/experiences/arc/arc_util.h"
 #include "components/prefs/pref_service.h"
+#include "components/session_manager/core/session.h"
+#include "components/session_manager/core/session_manager.h"
+#include "mojo/public/cpp/platform/platform_handle.h"
 #include "services/device/public/cpp/test/fake_usb_device_info.h"
 #include "services/device/public/cpp/test/fake_usb_device_manager.h"
 #include "services/device/public/mojom/usb_device.mojom.h"
@@ -127,6 +134,52 @@ class TestCrosUsbDeviceObserver : public CrosUsbDeviceObserver {
 
  private:
   int notify_count_ = 0;
+};
+
+class TestUsbDeviceManager : public device::FakeUsbDeviceManager {
+ public:
+  void set_hold_open_fd(bool hold) { hold_open_fd_ = hold; }
+  int open_fd_call_count() const { return open_fd_call_count_; }
+
+  void OpenFileDescriptor(const std::string& guid,
+                          uint32_t drop_privileges_mask,
+                          mojo::PlatformHandle lifeline_fd,
+                          OpenFileDescriptorCallback callback) override {
+    ++open_fd_call_count_;
+    if (!hold_open_fd_) {
+      FakeUsbDeviceManager::OpenFileDescriptor(guid, drop_privileges_mask,
+                                               std::move(lifeline_fd),
+                                               std::move(callback));
+      return;
+    }
+    pending_open_fd_callbacks_.push_back(std::move(callback));
+    if (on_open_fd_) {
+      std::move(on_open_fd_).Run();
+    }
+  }
+
+  OpenFileDescriptorCallback TakeNextOpenFdCallback() {
+    if (pending_open_fd_callbacks_.empty()) {
+      base::RunLoop run_loop;
+      on_open_fd_ = run_loop.QuitClosure();
+      run_loop.Run();
+    }
+    auto callback = std::move(pending_open_fd_callbacks_.front());
+    pending_open_fd_callbacks_.pop_front();
+    return callback;
+  }
+
+  static base::File OpenValidTestFile() {
+    return base::File(
+        base::FilePath(FILE_PATH_LITERAL("/dev/null")),
+        base::File::FLAG_OPEN | base::File::FLAG_READ | base::File::FLAG_WRITE);
+  }
+
+ private:
+  bool hold_open_fd_ = false;
+  int open_fd_call_count_ = 0;
+  std::deque<OpenFileDescriptorCallback> pending_open_fd_callbacks_;
+  base::OnceClosure on_open_fd_;
 };
 
 }  // namespace
@@ -250,6 +303,28 @@ class CrosUsbDetectorTest : public BrowserWithTestWindowTest {
     return cros_usb_detector_->usb_devices_.begin()->second.guest_port;
   }
 
+  bool HasDeviceClaim(const std::string& guid) const {
+    return cros_usb_detector_->devices_claimed_.contains(guid);
+  }
+
+  uint64_t GetSingleAttachGeneration() const {
+    EXPECT_EQ(1U, cros_usb_detector_->usb_devices_.size());
+    return cros_usb_detector_->usb_devices_.begin()->second.attach_generation;
+  }
+
+  void AttachDeviceToContainerWithGeneration(
+      const guest_os::GuestId& guest_id,
+      uint8_t guest_port,
+      const std::string& guid,
+      uint64_t attach_generation,
+      base::OnceCallback<void(bool success)> callback) {
+    cros_usb_detector_->AttachUsbDeviceToContainer(
+        session_manager::SessionManager::Get()
+            ->GetPrimarySession()
+            ->account_id(),
+        guest_id, guest_port, guid, attach_generation, std::move(callback));
+  }
+
   void AddDisk(const std::string& name,
                int bus_number,
                int device_number,
@@ -294,7 +369,7 @@ class CrosUsbDetectorTest : public BrowserWithTestWindowTest {
     return std::nullopt;
   }
 
-  device::FakeUsbDeviceManager device_manager_;
+  TestUsbDeviceManager device_manager_;
   raw_ptr<disks::MockDiskMountManager> mock_disk_mount_manager_;
   disks::DiskMountManager::Disks disks_;
 
@@ -1401,6 +1476,372 @@ TEST_F(CrosUsbDetectorTest, DetachDeviceOnContainerDeleted) {
   EXPECT_FALSE(GetSingleGuestPort().has_value());
   device_info = GetSingleDeviceInfo();
   EXPECT_FALSE(device_info.shared_guest_id.has_value());
+}
+
+TEST_F(CrosUsbDetectorTest,
+       DetachDuringInFlightOpenFileDescriptorDoesNotAttachOrPersist) {
+  ConnectToDeviceManager();
+  base::RunLoop().RunUntilIdle();
+
+  auto device = base::MakeRefCounted<device::FakeUsbDeviceInfo>(
+      1, 2, kManufacturerName, kProductName_1, "002");
+  device_manager_.AddDevice(device);
+  base::RunLoop().RunUntilIdle();
+
+  auto guid = GetSingleDeviceInfo().guid;
+  device_manager_.set_hold_open_fd(true);
+
+  base::test::TestFuture<bool> attach_future;
+  cros_usb_detector_->AttachUsbDeviceToGuest(guest_os::GuestId("VM1", ""), guid,
+                                             attach_future.GetCallback());
+  auto open_fd_callback = device_manager_.TakeNextOpenFdCallback();
+
+  DetachDeviceFromVm("VM1", guid, /*expected_success=*/true);
+  EXPECT_FALSE(attach_future.Get());
+  EXPECT_FALSE(HasDeviceClaim(guid));
+  EXPECT_FALSE(GetSingleDeviceInfo().shared_guest_id.has_value());
+
+  // Stale fd open completes after detach: must not re-claim, attach, or
+  // persist.
+  std::move(open_fd_callback).Run(TestUsbDeviceManager::OpenValidTestFile());
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_EQ(0, fake_concierge_client_->attach_usb_device_call_count());
+  EXPECT_FALSE(HasDeviceClaim(guid));
+  EXPECT_FALSE(GetSingleDeviceInfo().shared_guest_id.has_value());
+  EXPECT_TRUE(
+      profile()
+          ->GetPrefs()
+          ->GetDict(guest_os::prefs::kGuestOsUSBPersistentPassthroughDevices)
+          .empty());
+}
+
+TEST_F(CrosUsbDetectorTest, SwitchGuestDuringInFlightOpenFileDescriptor) {
+  ConnectToDeviceManager();
+  base::RunLoop().RunUntilIdle();
+
+  auto device = base::MakeRefCounted<device::FakeUsbDeviceInfo>(
+      1, 2, kManufacturerName, kProductName_1, "002");
+  device_manager_.AddDevice(device);
+  base::RunLoop().RunUntilIdle();
+
+  auto guid = GetSingleDeviceInfo().guid;
+  device_manager_.set_hold_open_fd(true);
+
+  std::optional<vm_tools::concierge::AttachUsbDeviceResponse> attach_response;
+  attach_response.emplace();
+  attach_response->set_success(true);
+  attach_response->set_guest_port(1);
+  fake_concierge_client_->set_attach_usb_device_response(
+      std::move(attach_response));
+
+  base::test::TestFuture<bool> vm1_future;
+  cros_usb_detector_->AttachUsbDeviceToGuest(guest_os::GuestId("VM1", ""), guid,
+                                             vm1_future.GetCallback());
+  auto open_callback = device_manager_.TakeNextOpenFdCallback();
+
+  // Switching to VM2 reuses the single in-flight OpenFileDescriptor and fails
+  // VM1's callback immediately without issuing a second open.
+  base::test::TestFuture<bool> vm2_future;
+  cros_usb_detector_->AttachUsbDeviceToGuest(guest_os::GuestId("VM2", ""), guid,
+                                             vm2_future.GetCallback());
+  EXPECT_TRUE(vm1_future.IsReady());
+  EXPECT_FALSE(vm1_future.Get());
+  EXPECT_EQ(1, device_manager_.open_fd_call_count());
+  EXPECT_FALSE(vm2_future.IsReady());
+
+  // Completing the single open attaches and persists VM2.
+  std::move(open_callback).Run(TestUsbDeviceManager::OpenValidTestFile());
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(vm2_future.Get());
+  EXPECT_EQ(1, fake_concierge_client_->attach_usb_device_call_count());
+  auto device_info = GetSingleDeviceInfo();
+  ASSERT_TRUE(device_info.shared_guest_id.has_value());
+  EXPECT_EQ("VM2", device_info.shared_guest_id->vm_name);
+  EXPECT_EQ(
+      "UNKNOWN:VM2:",
+      *profile()
+           ->GetPrefs()
+           ->GetDict(guest_os::prefs::kGuestOsUSBPersistentPassthroughDevices)
+           .FindStr("1:2:002"));
+}
+
+TEST_F(CrosUsbDetectorTest,
+       DetachAndReattachSameGuestDuringInFlightOpenFileDescriptor) {
+  ConnectToDeviceManager();
+  base::RunLoop().RunUntilIdle();
+
+  auto device = base::MakeRefCounted<device::FakeUsbDeviceInfo>(
+      1, 2, kManufacturerName, kProductName_1, "002");
+  device_manager_.AddDevice(device);
+  base::RunLoop().RunUntilIdle();
+
+  auto guid = GetSingleDeviceInfo().guid;
+  device_manager_.set_hold_open_fd(true);
+
+  std::optional<vm_tools::concierge::AttachUsbDeviceResponse> attach_response;
+  attach_response.emplace();
+  attach_response->set_success(true);
+  attach_response->set_guest_port(2);
+  fake_concierge_client_->set_attach_usb_device_response(
+      std::move(attach_response));
+
+  base::test::TestFuture<bool> first_future;
+  cros_usb_detector_->AttachUsbDeviceToGuest(guest_os::GuestId("VM1", ""), guid,
+                                             first_future.GetCallback());
+  auto first_open_callback = device_manager_.TakeNextOpenFdCallback();
+
+  DetachDeviceFromVm("VM1", guid, /*expected_success=*/true);
+  EXPECT_FALSE(first_future.Get());
+
+  base::test::TestFuture<bool> second_future;
+  cros_usb_detector_->AttachUsbDeviceToGuest(guest_os::GuestId("VM1", ""), guid,
+                                             second_future.GetCallback());
+  auto second_open_callback = device_manager_.TakeNextOpenFdCallback();
+  EXPECT_EQ(2, device_manager_.open_fd_call_count());
+
+  // Stale first open must not clobber the second claim or trigger DoVmAttach.
+  std::move(first_open_callback).Run(TestUsbDeviceManager::OpenValidTestFile());
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(0, fake_concierge_client_->attach_usb_device_call_count());
+  EXPECT_FALSE(second_future.IsReady());
+
+  // Second open completes and attaches cleanly.
+  std::move(second_open_callback)
+      .Run(TestUsbDeviceManager::OpenValidTestFile());
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(second_future.Get());
+  EXPECT_EQ(1, fake_concierge_client_->attach_usb_device_call_count());
+  EXPECT_EQ(2U, GetSingleGuestPort());
+}
+
+TEST_F(CrosUsbDetectorTest,
+       DetachDuringInFlightVmAttachDoesNotReattachOrPersist) {
+  ConnectToDeviceManager();
+  base::RunLoop().RunUntilIdle();
+
+  auto device = base::MakeRefCounted<device::FakeUsbDeviceInfo>(
+      1, 2, kManufacturerName, kProductName_1, "002");
+  device_manager_.AddDevice(device);
+  base::RunLoop().RunUntilIdle();
+
+  auto guid = GetSingleDeviceInfo().guid;
+
+  // Fail once so the device is claimed with a valid fd (as when the VM has not
+  // started yet), allowing the next AttachUsbDeviceToGuest to reach Concierge
+  // synchronously before the response task runs.
+  AttachDeviceToGuest(guest_os::GuestId("VM1", ""), guid,
+                      /*vm_success=*/false);
+  ASSERT_TRUE(HasDeviceClaim(guid));
+  ASSERT_FALSE(GetSingleGuestPort().has_value());
+
+  std::optional<vm_tools::concierge::AttachUsbDeviceResponse> attach_response;
+  attach_response.emplace();
+  attach_response->set_success(true);
+  attach_response->set_guest_port(3);
+  fake_concierge_client_->set_attach_usb_device_response(
+      std::move(attach_response));
+
+  base::test::TestFuture<bool> attach_future;
+  cros_usb_detector_->AttachUsbDeviceToGuest(guest_os::GuestId("VM1", ""), guid,
+                                             attach_future.GetCallback());
+  ASSERT_EQ(2, fake_concierge_client_->attach_usb_device_call_count());
+
+  // Detach before the Concierge AttachUsbDevice response is delivered.
+  base::test::TestFuture<bool> detach_future;
+  cros_usb_detector_->DetachUsbDeviceFromVm("VM1", guid,
+                                            detach_future.GetCallback());
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_TRUE(detach_future.Get());
+  EXPECT_FALSE(attach_future.Get());
+  // The stale attach response should trigger a cleanup detach of the orphaned
+  // port, leave the device unshared, and not re-add it to persistence prefs.
+  EXPECT_EQ(1, fake_concierge_client_->detach_usb_device_call_count());
+  EXPECT_FALSE(HasDeviceClaim(guid));
+  EXPECT_FALSE(GetSingleDeviceInfo().shared_guest_id.has_value());
+  EXPECT_FALSE(GetSingleGuestPort().has_value());
+  EXPECT_TRUE(
+      profile()
+          ->GetPrefs()
+          ->GetDict(guest_os::prefs::kGuestOsUSBPersistentPassthroughDevices)
+          .empty());
+}
+
+TEST_F(CrosUsbDetectorTest, SwitchGuestDuringInFlightVmAttach) {
+  ConnectToDeviceManager();
+  base::RunLoop().RunUntilIdle();
+
+  auto device = base::MakeRefCounted<device::FakeUsbDeviceInfo>(
+      1, 2, kManufacturerName, kProductName_1, "002");
+  device_manager_.AddDevice(device);
+  base::RunLoop().RunUntilIdle();
+
+  auto guid = GetSingleDeviceInfo().guid;
+
+  // Claim a valid fd first so both attaches hit Concierge synchronously.
+  AttachDeviceToGuest(guest_os::GuestId("VM1", ""), guid,
+                      /*vm_success=*/false);
+  ASSERT_TRUE(HasDeviceClaim(guid));
+
+  std::optional<vm_tools::concierge::AttachUsbDeviceResponse> vm1_response;
+  vm1_response.emplace();
+  vm1_response->set_success(true);
+  vm1_response->set_guest_port(3);
+  fake_concierge_client_->set_attach_usb_device_response(
+      std::move(vm1_response));
+
+  base::test::TestFuture<bool> vm1_future;
+  cros_usb_detector_->AttachUsbDeviceToGuest(guest_os::GuestId("VM1", ""), guid,
+                                             vm1_future.GetCallback());
+
+  std::optional<vm_tools::concierge::AttachUsbDeviceResponse> vm2_response;
+  vm2_response.emplace();
+  vm2_response->set_success(true);
+  vm2_response->set_guest_port(4);
+  fake_concierge_client_->set_attach_usb_device_response(
+      std::move(vm2_response));
+
+  base::test::TestFuture<bool> vm2_future;
+  cros_usb_detector_->AttachUsbDeviceToGuest(guest_os::GuestId("VM2", ""), guid,
+                                             vm2_future.GetCallback());
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_FALSE(vm1_future.Get());
+  EXPECT_TRUE(vm2_future.Get());
+  // Stale VM1 attach must trigger a cleanup detach of its orphaned port.
+  EXPECT_EQ(1, fake_concierge_client_->detach_usb_device_call_count());
+  auto device_info = GetSingleDeviceInfo();
+  ASSERT_TRUE(device_info.shared_guest_id.has_value());
+  EXPECT_EQ("VM2", device_info.shared_guest_id->vm_name);
+  EXPECT_EQ(4U, GetSingleGuestPort());
+  EXPECT_EQ(
+      "UNKNOWN:VM2:",
+      *profile()
+           ->GetPrefs()
+           ->GetDict(guest_os::prefs::kGuestOsUSBPersistentPassthroughDevices)
+           .FindStr("1:2:002"));
+}
+
+TEST_F(CrosUsbDetectorTest, ConcurrentDetachDoesNotClobberNewAttach) {
+  ConnectToDeviceManager();
+  base::RunLoop().RunUntilIdle();
+
+  auto device = base::MakeRefCounted<device::FakeUsbDeviceInfo>(
+      1, 2, kManufacturerName, kProductName_1, "002");
+  device_manager_.AddDevice(device);
+  base::RunLoop().RunUntilIdle();
+
+  auto guid = GetSingleDeviceInfo().guid;
+  AttachDeviceToGuest(guest_os::GuestId("VM1", ""), guid);
+
+  std::optional<vm_tools::concierge::AttachUsbDeviceResponse> vm2_response;
+  vm2_response.emplace();
+  vm2_response->set_success(true);
+  vm2_response->set_guest_port(5);
+  fake_concierge_client_->set_attach_usb_device_response(
+      std::move(vm2_response));
+
+  // Queue switch VM1 -> VM2 (starts DetachUsbDevice #1), and concurrently queue
+  // an explicit DetachUsbDevice #2 for VM1 before #1 completes.
+  base::test::TestFuture<bool> vm2_future;
+  cros_usb_detector_->AttachUsbDeviceToGuest(guest_os::GuestId("VM2", ""), guid,
+                                             vm2_future.GetCallback());
+  base::test::TestFuture<bool> detach2_future;
+  cros_usb_detector_->DetachUsbDeviceFromVm("VM1", guid,
+                                            detach2_future.GetCallback());
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_TRUE(detach2_future.Wait());
+  EXPECT_TRUE(vm2_future.Get());
+  EXPECT_TRUE(HasDeviceClaim(guid));
+  auto device_info = GetSingleDeviceInfo();
+  ASSERT_TRUE(device_info.shared_guest_id.has_value());
+  EXPECT_EQ("VM2", device_info.shared_guest_id->vm_name);
+  EXPECT_EQ(5U, GetSingleGuestPort());
+}
+
+TEST_F(CrosUsbDetectorTest, StaleContainerAttachIgnoredAfterDetachAndReattach) {
+  ConnectToDeviceManager();
+  base::RunLoop().RunUntilIdle();
+
+  auto device = base::MakeRefCounted<device::FakeUsbDeviceInfo>(
+      1, 2, kManufacturerName, kProductName_1, "002");
+  device_manager_.AddDevice(device);
+  base::RunLoop().RunUntilIdle();
+
+  auto guid = GetSingleDeviceInfo().guid;
+  const guest_os::GuestId container_id = crostini::DefaultContainerId();
+  AttachDeviceToGuest(container_id, guid);
+  const uint64_t stale_generation = GetSingleAttachGeneration();
+
+  // ContainerStartedSignal should not overwrite vm_type with UNKNOWN.
+  vm_tools::cicerone::AttachUsbToContainerResponse ok_response;
+  ok_response.set_status(
+      vm_tools::cicerone::AttachUsbToContainerResponse_Status_OK);
+  fake_cicerone_client_->set_attach_usb_to_container_response(ok_response);
+
+  vm_tools::cicerone::ContainerStartedSignal container_started_signal;
+  container_started_signal.set_vm_name(container_id.vm_name);
+  container_started_signal.set_container_name(container_id.container_name);
+  fake_cicerone_client_->NotifyContainerStarted(container_started_signal);
+  base::RunLoop().RunUntilIdle();
+  ASSERT_TRUE(GetSingleDeviceInfo().shared_guest_id.has_value());
+  EXPECT_EQ(guest_os::VmType::TERMINA,
+            GetSingleDeviceInfo().shared_guest_id->vm_type);
+
+  // Detach and re-attach to the exact same container (ABA): generation changes.
+  DetachDeviceFromVm(container_id.vm_name, guid, /*expected_success=*/true);
+  AttachDeviceToGuest(container_id, guid);
+  ASSERT_NE(stale_generation, GetSingleAttachGeneration());
+
+  // Stale container attach response from the earlier generation must fail
+  // without notifying observers.
+  cros_usb_detector_->AddUsbDeviceObserver(&usb_device_observer_);
+  base::test::TestFuture<bool> stale_future;
+  AttachDeviceToContainerWithGeneration(container_id, /*guest_port=*/0, guid,
+                                        stale_generation,
+                                        stale_future.GetCallback());
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_FALSE(stale_future.Get());
+  EXPECT_EQ(0, usb_device_observer_.notify_count());
+}
+
+TEST_F(CrosUsbDetectorTest,
+       OpenFileDescriptorFailureClearsClaimAndAllowsRetry) {
+  ConnectToDeviceManager();
+  base::RunLoop().RunUntilIdle();
+
+  auto device = base::MakeRefCounted<device::FakeUsbDeviceInfo>(
+      1, 2, kManufacturerName, kProductName_1, "002");
+  device_manager_.AddDevice(device);
+  base::RunLoop().RunUntilIdle();
+
+  auto guid = GetSingleDeviceInfo().guid;
+  device_manager_.set_hold_open_fd(true);
+
+  base::test::TestFuture<bool> attach_future;
+  cros_usb_detector_->AttachUsbDeviceToGuest(guest_os::GuestId("VM1", ""), guid,
+                                             attach_future.GetCallback());
+  auto open_fd_callback = device_manager_.TakeNextOpenFdCallback();
+
+  // Simulate permission_broker refusing access with an invalid file.
+  std::move(open_fd_callback).Run(base::File());
+  base::RunLoop().RunUntilIdle();
+
+  EXPECT_FALSE(attach_future.Get());
+  EXPECT_FALSE(HasDeviceClaim(guid));
+  EXPECT_FALSE(GetSingleDeviceInfo().shared_guest_id.has_value());
+
+  // A subsequent attach attempt should succeed rather than getting stuck in
+  // "already claimed and awaiting fd".
+  device_manager_.set_hold_open_fd(false);
+  AttachDeviceToGuest(guest_os::GuestId("VM1", ""), guid);
+  auto device_info = GetSingleDeviceInfo();
+  ASSERT_TRUE(device_info.shared_guest_id.has_value());
+  EXPECT_EQ("VM1", device_info.shared_guest_id->vm_name);
+  EXPECT_EQ(0U, GetSingleGuestPort());
 }
 
 TEST_F(CrosUsbDetectorTest,

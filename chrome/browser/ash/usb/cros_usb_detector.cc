@@ -21,6 +21,7 @@
 #include "base/check_deref.h"
 #include "base/files/file_util.h"
 #include "base/functional/callback_helpers.h"
+#include "base/logging.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
@@ -562,7 +563,7 @@ void CrosUsbDetector::OnContainerStarted(
               << ":" << guest_id.container_name;
       AttachUsbDeviceToContainer(primary_session->account_id(), guest_id,
                                  *device.guest_port, device.info->guid,
-                                 base::DoNothing());
+                                 device.attach_generation, base::DoNothing());
     }
   }
 }
@@ -899,11 +900,18 @@ void CrosUsbDetector::DetachUsbDeviceFromVm(
   if (!device.guest_port) {
     // The VM hasn't been started yet, attaching is in progress, or attaching
     // failed.
-    // TODO(timloh): Check what happens if attaching to a different VM races
-    // with an in progress attach.
+    base::OnceCallback<void(bool success)> pending_open_callback;
+    if (auto claim_it = devices_claimed_.find(guid);
+        claim_it != devices_claimed_.end()) {
+      pending_open_callback = std::move(claim_it->second.pending_open_callback);
+    }
+    ++device.attach_generation;
     RelinquishDeviceClaim(guid);
     device.shared_guest_id = std::nullopt;
     SignalUsbDeviceObservers();
+    if (pending_open_callback) {
+      std::move(pending_open_callback).Run(/*success=*/false);
+    }
     std::move(callback).Run(/*success=*/true);
     return;
   }
@@ -915,11 +923,12 @@ void CrosUsbDetector::DetachUsbDeviceFromVm(
   request.set_owner_id(user.username_hash());
   request.set_guest_port(*device.guest_port);
 
+  const uint64_t detach_generation = device.attach_generation;
   ConciergeClient::Get()->DetachUsbDevice(
       std::move(request),
       base::BindOnce(&CrosUsbDetector::OnUsbDeviceDetachFinished,
                      weak_ptr_factory_.GetWeakPtr(), vm_name, guid,
-                     std::move(callback)));
+                     detach_generation, std::move(callback)));
 }
 
 void CrosUsbDetector::OnListAttachedDevices(
@@ -1009,22 +1018,31 @@ void CrosUsbDetector::AttachAfterDetach(
 
   auto& device = it->second;
 
-  // Mark the USB device shared so that it will be shared when the VM starts
-  // if it isn't started yet. This also ensures the UI will show the device as
-  // shared. The guest_port will be set later.
-  device.shared_guest_id = guest_id;
-
   auto claim_it = devices_claimed_.find(guid);
   if (claim_it != devices_claimed_.end()) {
     if (claim_it->second.device_file.is_valid()) {
       LOG(WARNING) << "Device was already claimed.";
+      device.shared_guest_id = guest_id;
+      uint64_t attach_generation = ++device.attach_generation;
       // We take a dup here which will be closed if DoVmAttach fails.
       base::ScopedFD device_fd(dup(claim_it->second.device_file.get()));
-      DoVmAttach(account_id, guest_id, device.info.Clone(),
+      DoVmAttach(account_id, guest_id, attach_generation, device.info.Clone(),
                  std::move(device_fd), std::move(callback));
-    } else {
+      return;
+    }
+    if (device.shared_guest_id == guest_id) {
       LOG(WARNING) << "Device " << guid << " already claimed and awaiting fd.";
       std::move(callback).Run(false);
+      return;
+    }
+    // Switching to a different guest while OpenFileDescriptor is in flight:
+    // keep the single guest-agnostic claim/lifeline_fd and redirect completion
+    // to the new guest.
+    device.shared_guest_id = guest_id;
+    auto superseded_callback = std::exchange(
+        claim_it->second.pending_open_callback, std::move(callback));
+    if (superseded_callback) {
+      std::move(superseded_callback).Run(/*success=*/false);
     }
     return;
   }
@@ -1038,16 +1056,24 @@ void CrosUsbDetector::AttachAfterDetach(
     return;
   }
 
+  // Mark the USB device shared so that it will be shared when the VM starts
+  // if it isn't started yet. This also ensures the UI will show the device as
+  // shared. The guest_port will be set later.
+  device.shared_guest_id = guest_id;
+  uint64_t attach_generation = ++device.attach_generation;
+
   VLOG(1) << "Saving lifeline_fd " << write_end.get();
-  devices_claimed_[guid].lifeline_file = std::move(write_end);
+  DeviceClaim& claim = devices_claimed_[guid];
+  claim.lifeline_file = std::move(write_end);
+  claim.pending_open_callback = std::move(callback);
 
   // Open a file descriptor to pass to CrostiniManager & Concierge.
   LOG(WARNING) << "Opening fd for device.";
   device_manager_->OpenFileDescriptor(
       guid, kAllInterfacesMask, mojo::PlatformHandle(std::move(read_end)),
       base::BindOnce(&CrosUsbDetector::OnAttachUsbDeviceOpened,
-                     weak_ptr_factory_.GetWeakPtr(), account_id, guest_id,
-                     device.info.Clone(), std::move(callback)));
+                     weak_ptr_factory_.GetWeakPtr(), account_id,
+                     attach_generation, device.info.Clone()));
 
   // Close any associated notifications (the user isn't using them). This
   // destroys the CrosUsbNotificationDelegate and vm_name and guid args may be
@@ -1059,31 +1085,48 @@ void CrosUsbDetector::AttachAfterDetach(
 
 void CrosUsbDetector::OnAttachUsbDeviceOpened(
     const AccountId& account_id,
-    const guest_os::GuestId& guest_id,
+    uint64_t attach_generation,
     device::mojom::UsbDeviceInfoPtr device_info,
-    base::OnceCallback<void(bool success)> callback,
     base::File file) {
+  auto it = usb_devices_.find(device_info->guid);
+  auto claim_it = devices_claimed_.find(device_info->guid);
+  if (it == usb_devices_.end() || claim_it == devices_claimed_.end() ||
+      it->second.attach_generation != attach_generation) {
+    DVLOG(1) << "Ignoring stale USB fd open for " << device_info->guid;
+    return;
+  }
+  CHECK(it->second.shared_guest_id.has_value());
+  auto callback = std::move(claim_it->second.pending_open_callback);
+  CHECK(callback);
   if (!file.IsValid()) {
     LOG(ERROR) << "Permission broker refused access to USB device";
+    RelinquishDeviceClaim(device_info->guid);
+    it->second.shared_guest_id = std::nullopt;
+    SignalUsbDeviceObservers();
     std::move(callback).Run(/*success=*/false);
     return;
   }
-  devices_claimed_[device_info->guid].device_file =
-      base::ScopedFD(file.Duplicate().TakePlatformFile());
   if (!crostini::CrostiniManager::GetForProfile(Profile::FromBrowserContext(
           ash::BrowserContextHelper::Get()->GetBrowserContextByAccountId(
               account_id)))) {
     LOG(ERROR) << "Attaching device without Crostini manager instance";
+    RelinquishDeviceClaim(device_info->guid);
+    it->second.shared_guest_id = std::nullopt;
+    SignalUsbDeviceObservers();
     std::move(callback).Run(/*success=*/false);
     return;
   }
-  DoVmAttach(account_id, guest_id, device_info.Clone(),
+  const guest_os::GuestId guest_id = *it->second.shared_guest_id;
+  claim_it->second.device_file =
+      base::ScopedFD(file.Duplicate().TakePlatformFile());
+  DoVmAttach(account_id, guest_id, attach_generation, device_info.Clone(),
              base::ScopedFD(file.TakePlatformFile()), std::move(callback));
 }
 
 void CrosUsbDetector::DoVmAttach(
     const AccountId& account_id,
     const guest_os::GuestId& guest_id,
+    uint64_t attach_generation,
     device::mojom::UsbDeviceInfoPtr device_info,
     base::ScopedFD fd,
     base::OnceCallback<void(bool success)> callback) {
@@ -1101,12 +1144,14 @@ void CrosUsbDetector::DoVmAttach(
       std::move(fd), std::move(request),
       base::BindOnce(&CrosUsbDetector::OnUsbDeviceAttachFinished,
                      weak_ptr_factory_.GetWeakPtr(), account_id, guest_id,
-                     std::move(device_info), std::move(callback)));
+                     attach_generation, std::move(device_info),
+                     std::move(callback)));
 }
 
 void CrosUsbDetector::OnUsbDeviceAttachFinished(
     const AccountId& account_id,
     const guest_os::GuestId& guest_id,
+    uint64_t attach_generation,
     device::mojom::UsbDeviceInfoPtr device_info,
     base::OnceCallback<void(bool success)> callback,
     std::optional<vm_tools::concierge::AttachUsbDeviceResponse> response) {
@@ -1119,16 +1164,30 @@ void CrosUsbDetector::OnUsbDeviceAttachFinished(
     success = false;
   }
 
-  if (success) {
-    auto it = usb_devices_.find(device_info->guid);
-    if (it == usb_devices_.end()) {
-      LOG(WARNING) << "Dbus response indicates successful attach but device "
-                   << "info was missing for " << device_info->guid;
-      success = false;
-    } else {
-      it->second.shared_guest_id = guest_id;
-      it->second.guest_port = response->guest_port();
+  auto it = usb_devices_.find(device_info->guid);
+  const bool stale = it == usb_devices_.end() ||
+                     it->second.attach_generation != attach_generation;
+  if (stale) {
+    if (success) {
+      DVLOG(1) << "Ignoring stale USB attach response for " << device_info->guid
+               << " to " << guest_id.vm_name << ", detaching port "
+               << response->guest_port();
+      vm_tools::concierge::DetachUsbDeviceRequest detach_request;
+      detach_request.set_vm_name(guest_id.vm_name);
+      const user_manager::User& user =
+          CHECK_DEREF(user_manager::UserManager::Get()->FindUser(account_id));
+      detach_request.set_owner_id(user.username_hash());
+      detach_request.set_guest_port(response->guest_port());
+      ConciergeClient::Get()->DetachUsbDevice(std::move(detach_request),
+                                              base::DoNothing());
     }
+    std::move(callback).Run(/*success=*/false);
+    return;
+  }
+
+  if (success) {
+    it->second.shared_guest_id = guest_id;
+    it->second.guest_port = response->guest_port();
   }
 
   PrefService* prefs =
@@ -1162,7 +1221,8 @@ void CrosUsbDetector::OnUsbDeviceAttachFinished(
 
   if (success && !guest_id.container_name.empty()) {
     AttachUsbDeviceToContainer(account_id, guest_id, response->guest_port(),
-                               device_info->guid, std::move(callback));
+                               device_info->guid, attach_generation,
+                               std::move(callback));
   } else {
     SignalUsbDeviceObservers();
     std::move(callback).Run(success);
@@ -1174,6 +1234,7 @@ void CrosUsbDetector::AttachUsbDeviceToContainer(
     const guest_os::GuestId& guest_id,
     uint8_t guest_port,
     const std::string& guid,
+    uint64_t attach_generation,
     base::OnceCallback<void(bool success)> callback) {
   vm_tools::cicerone::AttachUsbToContainerRequest request;
   request.set_vm_name(guest_id.vm_name);
@@ -1187,12 +1248,13 @@ void CrosUsbDetector::AttachUsbDeviceToContainer(
       std::move(request),
       base::BindOnce(&CrosUsbDetector::OnContainerAttachFinished,
                      weak_ptr_factory_.GetWeakPtr(), guest_id, guid,
-                     std::move(callback)));
+                     attach_generation, std::move(callback)));
 }
 
 void CrosUsbDetector::OnContainerAttachFinished(
     const guest_os::GuestId& guest_id,
     const std::string& guid,
+    uint64_t attach_generation,
     base::OnceCallback<void(bool success)> callback,
     std::optional<vm_tools::cicerone::AttachUsbToContainerResponse> response) {
   bool success = true;
@@ -1205,15 +1267,14 @@ void CrosUsbDetector::OnContainerAttachFinished(
     success = false;
   }
 
-  if (success) {
-    const auto& it = usb_devices_.find(guid);
-    if (it == usb_devices_.end()) {
-      LOG(WARNING) << "Dbus response indicates successful attach but device "
-                   << "info was missing for " << guid;
-      success = false;
-    } else {
-      it->second.shared_guest_id = guest_id;
-    }
+  const auto& it = usb_devices_.find(guid);
+  if (it == usb_devices_.end() ||
+      it->second.attach_generation != attach_generation ||
+      !it->second.guest_port.has_value() ||
+      it->second.shared_guest_id != guest_id) {
+    DVLOG(1) << "Ignoring stale USB container attach response for " << guid;
+    std::move(callback).Run(/*success=*/false);
+    return;
   }
 
   SignalUsbDeviceObservers();
@@ -1306,12 +1367,13 @@ void CrosUsbDetector::ContainerAttachAfterDetach(
   // attached after the container starts.
   device.shared_guest_id->container_name = guest_id.container_name;
   AttachUsbDeviceToContainer(account_id, guest_id, guest_port, guid,
-                             std::move(callback));
+                             device.attach_generation, std::move(callback));
 }
 
 void CrosUsbDetector::OnUsbDeviceDetachFinished(
     const std::string& vm_name,
     const std::string& guid,
+    uint64_t detach_generation,
     base::OnceCallback<void(bool success)> callback,
     std::optional<vm_tools::concierge::SuccessFailureResponse> response) {
   bool success = true;
@@ -1327,12 +1389,17 @@ void CrosUsbDetector::OnUsbDeviceDetachFinished(
   if (it == usb_devices_.end()) {
     LOG(WARNING) << "Dbus response indicates successful detach but device info "
                  << "was missing for " << guid;
-  } else {
+    RelinquishDeviceClaim(guid);
+    SignalUsbDeviceObservers();
+  } else if (it->second.attach_generation == detach_generation) {
+    ++it->second.attach_generation;
     it->second.shared_guest_id = std::nullopt;
     it->second.guest_port = std::nullopt;
+    RelinquishDeviceClaim(guid);
+    SignalUsbDeviceObservers();
+  } else {
+    DVLOG(1) << "Ignoring stale USB detach response for " << guid;
   }
-  RelinquishDeviceClaim(guid);
-  SignalUsbDeviceObservers();
   std::move(callback).Run(success);
 }
 
