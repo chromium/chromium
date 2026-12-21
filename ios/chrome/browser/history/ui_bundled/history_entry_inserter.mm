@@ -51,19 +51,21 @@
         base::apple::ObjCCastStrict<ListItem<HistoryEntryItemInterface>>(obj1);
     ListItem<HistoryEntryItemInterface>* secondObject =
         base::apple::ObjCCastStrict<ListItem<HistoryEntryItemInterface>>(obj2);
-    if ([firstObject isEqual:secondObject]) {
-      return NSOrderedSame;
-    }
 
     // History entries are ordered from most to least recent.
-    if (firstObject.timestamp > secondObject.timestamp) {
-      return NSOrderedAscending;
+    if (firstObject.timestamp != secondObject.timestamp) {
+      return firstObject.timestamp > secondObject.timestamp
+                 ? NSOrderedAscending
+                 : NSOrderedDescending;
     }
-    if (firstObject.timestamp < secondObject.timestamp) {
-      return NSOrderedDescending;
+    if (firstObject.URL != secondObject.URL) {
+      return firstObject.URL < secondObject.URL ? NSOrderedAscending
+                                                : NSOrderedDescending;
     }
-    return firstObject.URL < secondObject.URL ? NSOrderedAscending
-                                              : NSOrderedDescending;
+    if (firstObject.actorVisit != secondObject.actorVisit) {
+      return firstObject.actorVisit ? NSOrderedAscending : NSOrderedDescending;
+    }
+    return NSOrderedSame;
   };
 
   NSArray* items = [_listModel itemsInSectionWithIdentifier:sectionIdentifier];

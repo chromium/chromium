@@ -5,10 +5,11 @@
 #import "ios/chrome/browser/history/ui_bundled/history_entry_item.h"
 
 #import "base/apple/foundation_util.h"
-#import "base/strings/sys_string_conversions.h"
+#import "base/hash/hash.h"
 #import "components/history/core/browser/browsing_history_service.h"
 #import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/history/ui_bundled/history_entry_item_delegate.h"
+#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_url_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/content_configuration/favicon_content_configuration.h"
 #import "ios/chrome/browser/shared/ui/table_view/content_configuration/table_view_cell_content_configuration.h"
@@ -30,6 +31,7 @@ const NSInteger kNumberOfTitleLines = 2;
 @synthesize URL = _URL;
 @synthesize timestamp = _timestamp;
 @synthesize allTimestamps = _allTimestamps;
+@synthesize actorVisit = _actorVisit;
 
 - (instancetype)initWithType:(NSInteger)type
        accessibilityDelegate:(id<HistoryEntryItemDelegate>)delegate {
@@ -47,7 +49,14 @@ const NSInteger kNumberOfTitleLines = 2;
   TableViewCellContentConfiguration* configuration =
       [[TableViewCellContentConfiguration alloc] init];
 
-  configuration.title = self.text;
+  NSString* title = self.text;
+  if (self.actorVisit) {
+    CHECK(IsActorEnabled());
+    // TODO(crbug.com/576310648): Replace this placeholder with the actor visit
+    // UI specified in the UX specs.
+    title = [@"(actor) " stringByAppendingString:title ?: @""];
+  }
+  configuration.title = title;
   configuration.titleNumberOfLines = kNumberOfTitleLines;
   configuration.subtitle = self.detailText;
   configuration.trailingText = self.timeText;
@@ -131,7 +140,8 @@ const NSInteger kNumberOfTitleLines = 2;
 #pragma mark - NSObject
 
 - (BOOL)isEqualToHistoryEntryItem:(HistoryEntryItem*)item {
-  return item && item.URL == _URL && item.timestamp == _timestamp;
+  return item && item.URL == self.URL && item.timestamp == self.timestamp &&
+         item.actorVisit == self.actorVisit;
 }
 
 - (BOOL)isEqual:(id)object {
@@ -147,8 +157,9 @@ const NSInteger kNumberOfTitleLines = 2;
 }
 
 - (NSUInteger)hash {
-  return [base::SysUTF8ToNSString(self.URL.spec()) hash] ^
-         self.timestamp.since_origin().InMicroseconds();
+  return base::HashCombine(base::FastHash(self.URL.spec()),
+                           self.timestamp.since_origin().InMicroseconds(),
+                           static_cast<bool>(self.actorVisit));
 }
 
 @end

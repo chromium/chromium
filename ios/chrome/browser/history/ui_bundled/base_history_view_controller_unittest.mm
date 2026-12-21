@@ -21,6 +21,7 @@
 #import "ios/chrome/browser/history/ui_bundled/history_entry_item.h"
 #import "ios/chrome/browser/history/ui_bundled/history_mutator.h"
 #import "ios/chrome/browser/history/ui_bundled/history_table_view_controller.h"
+#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/net/model/crurl.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -470,4 +471,56 @@ TEST_F(BaseHistoryViewControllerTest, CopyRequestIsRoutedThroughMutator) {
 
   EXPECT_EQ(1U, mutator_.copyCount);
   EXPECT_EQ(expected_url, mutator_.lastCopiedURL);
+}
+
+// Tests that actor-initiated history entries set `isActorVisit` when
+// `kActorTools` is enabled.
+TEST_F(BaseHistoryViewControllerTest, ActorVisitMarkedWhenFeatureEnabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(kActorTools);
+
+  CheckController();
+  [history_controller_ showHistoryMatchingQuery:nil];
+
+  BrowsingHistoryService::HistoryEntry entry;
+  entry.url = GURL("https://example.com/");
+  entry.title = u"Example";
+  entry.time = base::Time::Now();
+  entry.is_actor_visit = true;
+  BrowsingHistoryService::QueryResultsInfo query_results_info;
+  [history_controller_ historyQueryWasCompletedWithResults:{entry}
+                                          queryResultsInfo:query_results_info
+                                       continuationClosure:base::DoNothing()];
+
+  ASSERT_EQ(2, NumberOfSections());
+  ASSERT_EQ(1, NumberOfItemsInSection(1));
+  HistoryEntryItem* item =
+      base::apple::ObjCCastStrict<HistoryEntryItem>(GetTableViewItem(1, 0));
+  EXPECT_TRUE(item.actorVisit);
+}
+
+// Tests that actor-initiated history entries do not set `isActorVisit` when
+// `kActorTools` is disabled.
+TEST_F(BaseHistoryViewControllerTest, ActorVisitNotMarkedWhenFeatureDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kActorTools);
+
+  CheckController();
+  [history_controller_ showHistoryMatchingQuery:nil];
+
+  BrowsingHistoryService::HistoryEntry entry;
+  entry.url = GURL("https://example.com/");
+  entry.title = u"Example";
+  entry.time = base::Time::Now();
+  entry.is_actor_visit = true;
+  BrowsingHistoryService::QueryResultsInfo query_results_info;
+  [history_controller_ historyQueryWasCompletedWithResults:{entry}
+                                          queryResultsInfo:query_results_info
+                                       continuationClosure:base::DoNothing()];
+
+  ASSERT_EQ(2, NumberOfSections());
+  ASSERT_EQ(1, NumberOfItemsInSection(1));
+  HistoryEntryItem* item =
+      base::apple::ObjCCastStrict<HistoryEntryItem>(GetTableViewItem(1, 0));
+  EXPECT_FALSE(item.actorVisit);
 }

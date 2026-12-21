@@ -5,7 +5,10 @@
 source_set("eg2_tests") {
   configs += [ "//build/config/ios:xctest_config" ]
   testonly = true
-  sources = [ "actor_overlay_egtest.mm" ]
+  sources = [
+    "actor_history_egtest.mm",
+    "actor_overlay_egtest.mm",
+  ]
   deps = [
     "//base",
     "//base/test:test_support",
@@ -21,6 +24,7 @@ source_set("eg2_tests") {
     "//ios/testing/earl_grey:eg_test_support+eg2",
     "//net:test_support",
     "//ui/base",
+    "//url",
   ]
   frameworks = [ "UIKit.framework" ]
 }

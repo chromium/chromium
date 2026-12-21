@@ -35,6 +35,7 @@
 #import "ios/chrome/browser/history/ui_bundled/history_ui_constants.h"
 #import "ios/chrome/browser/history/ui_bundled/history_util.h"
 #import "ios/chrome/browser/history/ui_bundled/public/history_presentation_delegate.h"
+#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/keyboard/ui_bundled/UIKeyCommand+Chrome.h"
 #import "ios/chrome/browser/metrics/model/new_tab_page_uma.h"
 #import "ios/chrome/browser/net/model/crurl.h"
@@ -858,6 +859,7 @@ static const base::TimeDelta kDelayUntilReadyToRemoveLoadingIndicatorsMs =
 
   // There should always be at least a header section present.
   DCHECK([[self tableViewModel] numberOfSections]);
+  const BOOL isActorEnabled = IsActorEnabled();
   for (const BrowsingHistoryService::HistoryEntry& entry : _results) {
     HistoryEntryItem* item =
         [[HistoryEntryItem alloc] initWithType:kItemTypeHistoryEntry
@@ -872,6 +874,9 @@ static const base::TimeDelta kDelayUntilReadyToRemoveLoadingIndicatorsMs =
     item.URL = entry.url;
     item.timestamp = entry.time;
     item.allTimestamps = entry.all_timestamps;
+    // Gate on `IsActorEnabled()` so actor visits are neither badged nor kept as
+    // visually identical duplicate rows when the actor feature is disabled.
+    item.actorVisit = entry.is_actor_visit && isActorEnabled;
     [resultsItems addObject:item];
   }
 

@@ -35,6 +35,8 @@ class GURL;
 // URLs are ones with the same title and host.
 @property(nonatomic, assign) absl::flat_hash_map<GURL, std::set<base::Time>>
     allTimestamps;
+// Whether this entry represents an actor-initiated visit.
+@property(nonatomic, assign, getter=isActorVisit) BOOL actorVisit;
 
 @end
 

@@ -228,11 +228,47 @@ TEST_F(HistoryEntryInserterTest, AddDuplicateItems) {
   EXPECT_OCMOCK_VERIFY(mock_delegate);
 }
 
+// Tests that an actor visit and a non-actor visit with the same URL and
+// timestamp are both inserted rather than deduplicated.
+TEST_F(HistoryEntryInserterTest,
+       AddActorAndNonActorItemsWithSameUrlAndTimeStamp) {
+  base::Time today = base::Time::Now();
+  HistoryEntryItem* actor_entry = TestHistoryEntryItem(today, "entry");
+  actor_entry.actorVisit = YES;
+  HistoryEntryItem* user_entry = TestHistoryEntryItem(today, "entry");
+  user_entry.actorVisit = NO;
+
+  OCMockObject* mock_delegate = (OCMockObject*)mock_delegate_;
+  [[mock_delegate expect] historyEntryInserter:inserter_
+                       didInsertSectionAtIndex:1];
+  [[mock_delegate expect]
+          historyEntryInserter:inserter_
+      didInsertItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:1]];
+  [[mock_delegate expect]
+          historyEntryInserter:inserter_
+      didInsertItemAtIndexPath:[NSIndexPath indexPathForItem:1 inSection:1]];
+  [inserter_ insertHistoryEntryItem:actor_entry];
+  [inserter_ insertHistoryEntryItem:user_entry];
+
+  ASSERT_EQ(2, [model_ numberOfSections]);
+  ASSERT_EQ(2, [model_ numberOfItemsInSection:1]);
+
+  NSArray<HistoryEntryItem*>* section_1 =
+      base::apple::ObjCCastStrict<NSArray<HistoryEntryItem*>>(
+          [model_ itemsInSectionWithIdentifier:kSectionIdentifierEnumZero + 1]);
+  ASSERT_EQ(2u, section_1.count);
+  EXPECT_TRUE(section_1[0].actorVisit);
+  EXPECT_FALSE(section_1[1].actorVisit);
+  EXPECT_OCMOCK_VERIFY(mock_delegate);
+}
+
 // Tests that removing a section invokes the appropriate delegate callback.
 TEST_F(HistoryEntryInserterTest, RemoveSection) {
   base::Time today = base::Time::Now().LocalMidnight() + base::Hours(1);
   base::TimeDelta day = base::Days(1);
   HistoryEntryItem* day1 = TestHistoryEntryItem(today, "day1");
+  HistoryEntryItem* day1_actor = TestHistoryEntryItem(today, "day1");
+  day1_actor.actorVisit = YES;
   HistoryEntryItem* day2 = TestHistoryEntryItem(today - day, "day2");
 
   OCMockObject* mock_delegate = (OCMockObject*)mock_delegate_;
@@ -242,8 +278,13 @@ TEST_F(HistoryEntryInserterTest, RemoveSection) {
   [[mock_delegate expect]
           historyEntryInserter:inserter_
       didInsertItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:1]];
+  [[mock_delegate expect]
+          historyEntryInserter:inserter_
+      didInsertItemAtIndexPath:[NSIndexPath indexPathForItem:1 inSection:1]];
   [inserter_ insertHistoryEntryItem:day1];
+  [inserter_ insertHistoryEntryItem:day1_actor];
   NSInteger day1_identifier = kSectionIdentifierEnumZero + 1;
+  EXPECT_EQ(2, [model_ numberOfItemsInSection:1]);
   EXPECT_OCMOCK_VERIFY(mock_delegate);
 
   [[mock_delegate expect] historyEntryInserter:inserter_
@@ -255,7 +296,11 @@ TEST_F(HistoryEntryInserterTest, RemoveSection) {
   EXPECT_EQ(3, [model_ numberOfSections]);
   EXPECT_OCMOCK_VERIFY(mock_delegate);
 
-  // Empty the section for day 1, and remove the section.
+  // Empty the section for day 1 (both actor and non-actor items), and remove
+  // the section.
+  [model_ removeItemWithType:kItemTypeEnumZero
+      fromSectionWithIdentifier:day1_identifier];
+  EXPECT_EQ(1, [model_ numberOfItemsInSection:1]);
   [model_ removeItemWithType:kItemTypeEnumZero
       fromSectionWithIdentifier:day1_identifier];
   [[mock_delegate expect] historyEntryInserter:inserter_
