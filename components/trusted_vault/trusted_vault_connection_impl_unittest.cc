@@ -20,19 +20,25 @@
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_move_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
 #include "components/signin/public/identity_manager/account_info.h"
+#include "components/trusted_vault/features.h"
 #include "components/trusted_vault/proto/vault.pb.h"
 #include "components/trusted_vault/proto_string_bytes_conversion.h"
 #include "components/trusted_vault/securebox.h"
@@ -821,6 +827,150 @@ TEST_P(TrustedVaultConnectionImplTest,
     EXPECT_CALL(callback, Run(Eq(error_case.expected_status), Eq(0)));
     std::move(join_call.callback).Run(base::unexpected(error_case.http_status));
   }
+}
+
+TEST_P(TrustedVaultConnectionImplTest,
+       ShouldRejectRegisterAuthenticationFactorWithUnknownKeyVersion) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      kTrustedVaultClearLocalStateOnReset);
+  std::unique_ptr<SecureBoxKeyPair> key_pair = MakeTestKeyPair();
+  ASSERT_THAT(key_pair, NotNull());
+
+  EXPECT_CALL(mock_security_domain_service_client(), JoinSecurityDomains)
+      .Times(0);
+
+  const std::vector<TrustedVaultKeyAndVersion> single_epoch_zero_key = {
+      TrustedVaultKeyAndVersion(kTrustedVaultKeys[0], /*version=*/0)};
+
+  base::MockCallback<
+      TrustedVaultConnection::RegisterAuthenticationFactorCallback>
+      callback;
+  std::unique_ptr<TrustedVaultConnection::Request> request =
+      connection()->RegisterAuthenticationFactor(
+          /*account_info=*/CoreAccountInfo(), security_domain(),
+          single_epoch_zero_key, key_pair->public_key(), LocalPhysicalDevice(),
+          callback.Get());
+  ASSERT_THAT(request, NotNull());
+
+  // Callback is invoked asynchronously; no RPC is sent. Resetting `request`
+  // from inside the callback must be safe.
+  base::RunLoop callback_run_loop;
+  EXPECT_CALL(
+      callback,
+      Run(Eq(TrustedVaultRegistrationStatus::kSecurityDomainCreationNotAllowed),
+          Eq(0)))
+      .WillOnce([&request, &callback_run_loop]() {
+        request.reset();
+        callback_run_loop.Quit();
+      });
+  callback_run_loop.Run();
+
+  // Destroying the returned request before the posted task runs cancels the
+  // callback.
+  base::MockCallback<
+      TrustedVaultConnection::RegisterAuthenticationFactorCallback>
+      cancelled_callback;
+  EXPECT_CALL(cancelled_callback, Run).Times(0);
+  std::unique_ptr<TrustedVaultConnection::Request> cancelled_request =
+      connection()->RegisterAuthenticationFactor(
+          /*account_info=*/CoreAccountInfo(), security_domain(),
+          single_epoch_zero_key, key_pair->public_key(), LocalPhysicalDevice(),
+          cancelled_callback.Get());
+  ASSERT_THAT(cancelled_request, NotNull());
+  cancelled_request.reset();
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+}
+
+TEST_P(TrustedVaultConnectionImplTest,
+       ShouldRejectRegisterAuthenticationFactorWithNonPositiveKeyVersion) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      kTrustedVaultClearLocalStateOnReset);
+  std::unique_ptr<SecureBoxKeyPair> key_pair = MakeTestKeyPair();
+  ASSERT_THAT(key_pair, NotNull());
+
+  EXPECT_CALL(mock_security_domain_service_client(), JoinSecurityDomains)
+      .Times(0);
+
+  auto expect_rejected = [&](const MemberKeysSource& member_keys_source) {
+    base::test::TestFuture<TrustedVaultRegistrationStatus, int> future;
+    std::unique_ptr<TrustedVaultConnection::Request> request =
+        connection()->RegisterAuthenticationFactor(
+            /*account_info=*/CoreAccountInfo(), security_domain(),
+            member_keys_source, key_pair->public_key(), LocalPhysicalDevice(),
+            future.GetCallback());
+    ASSERT_THAT(request, NotNull());
+    EXPECT_THAT(
+        future.Get<0>(),
+        Eq(TrustedVaultRegistrationStatus::kSecurityDomainCreationNotAllowed));
+    EXPECT_THAT(future.Get<1>(), Eq(0));
+  };
+
+  expect_rejected(std::vector<TrustedVaultKeyAndVersion>{});
+  expect_rejected(GetTrustedVaultKeysWithVersions(kTrustedVaultKeys,
+                                                  /*last_key_version=*/1));
+  expect_rejected(std::vector<TrustedVaultKeyAndVersion>{
+      TrustedVaultKeyAndVersion(kTrustedVaultKeys[0], /*version=*/-1)});
+  expect_rejected(MemberKeys(/*version=*/0, /*wrapped_key=*/{1, 2, 3},
+                             /*proof=*/{4, 5, 6}));
+  expect_rejected(MemberKeys(/*version=*/-1, /*wrapped_key=*/{1, 2, 3},
+                             /*proof=*/{4, 5, 6}));
+}
+
+TEST_P(
+    TrustedVaultConnectionImplTest,
+    ShouldAllowRegisterAuthenticationFactorWithUnknownKeyVersionWhenFlagOff) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      kTrustedVaultClearLocalStateOnReset);
+  std::unique_ptr<SecureBoxKeyPair> key_pair = MakeTestKeyPair();
+  ASSERT_THAT(key_pair, NotNull());
+
+  PendingJoinCall join_call;
+  ExpectJoinSecurityDomains(&join_call);
+
+  std::unique_ptr<TrustedVaultConnection::Request> request =
+      connection()->RegisterAuthenticationFactor(
+          /*account_info=*/CoreAccountInfo(), security_domain(),
+          std::vector<TrustedVaultKeyAndVersion>{
+              TrustedVaultKeyAndVersion(kTrustedVaultKeys[0], /*version=*/0)},
+          key_pair->public_key(), LocalPhysicalDevice(),
+          TrustedVaultConnection::RegisterAuthenticationFactorCallback());
+  ASSERT_THAT(request, NotNull());
+}
+
+TEST_P(
+    TrustedVaultConnectionImplTest,
+    ShouldAllowRegisterAuthenticationFactorWithUnknownKeyVersionWhenAllowed) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      kTrustedVaultClearLocalStateOnReset);
+  std::unique_ptr<SecureBoxKeyPair> key_pair = MakeTestKeyPair();
+  ASSERT_THAT(key_pair, NotNull());
+
+  auto mock_client =
+      std::make_unique<testing::NiceMock<MockSecurityDomainServiceClient>>();
+  EXPECT_CALL(
+      *mock_client,
+      JoinSecurityDomains(
+          Eq(CoreAccountId()), Eq(security_domain()), _,
+          Eq(TrustedVaultConnectionImpl::kMaxJoinSecurityDomainRetryDuration),
+          _, _))
+      .WillOnce(
+          Return(ByMove(std::make_unique<TrustedVaultConnection::Request>())));
+
+  TrustedVaultConnectionImpl connection(
+      std::move(mock_client),
+      /*allow_silent_security_domain_creation=*/true);
+  std::unique_ptr<TrustedVaultConnection::Request> request =
+      connection.RegisterAuthenticationFactor(
+          /*account_info=*/CoreAccountInfo(), security_domain(),
+          std::vector<TrustedVaultKeyAndVersion>{
+              TrustedVaultKeyAndVersion(kTrustedVaultKeys[0], /*version=*/0)},
+          key_pair->public_key(), LocalPhysicalDevice(),
+          TrustedVaultConnection::RegisterAuthenticationFactorCallback());
+  ASSERT_THAT(request, NotNull());
 }
 
 TEST_P(TrustedVaultConnectionImplTest,

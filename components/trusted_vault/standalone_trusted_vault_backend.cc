@@ -142,6 +142,9 @@ GetRecoveryFactorRegistrationOutcomeForUMAFromResponse(
           kPrimaryAccountChangeAccessTokenFetchError;
     case TrustedVaultRegistrationStatus::kNetworkError:
       return TrustedVaultRecoveryFactorRegistrationOutcomeForUMA::kNetworkError;
+    case TrustedVaultRegistrationStatus::kSecurityDomainCreationNotAllowed:
+      return TrustedVaultRecoveryFactorRegistrationOutcomeForUMA::
+          kSecurityDomainCreationNotAllowed;
     case TrustedVaultRegistrationStatus::kOtherError:
       return TrustedVaultRecoveryFactorRegistrationOutcomeForUMA::kOtherError;
   }
@@ -964,6 +967,10 @@ void StandaloneTrustedVaultBackend::OnRecoveryFactorRegistered(
       }
       break;
     case TrustedVaultRegistrationStatus::kLocalDataObsolete:
+    case TrustedVaultRegistrationStatus::kSecurityDomainCreationNotAllowed:
+      // Local recovery factors remember these failures until fresh keys are
+      // stored, so there is no need for throttling.
+      break;
     case TrustedVaultRegistrationStatus::kTransientAccessTokenFetchError:
     case TrustedVaultRegistrationStatus::kPersistentAccessTokenFetchError:
     case TrustedVaultRegistrationStatus::
@@ -1066,6 +1073,7 @@ void StandaloneTrustedVaultBackend::OnTrustedRecoveryMethodAdded(
     case TrustedVaultRegistrationStatus::
         kPrimaryAccountChangeAccessTokenFetchError:
     case TrustedVaultRegistrationStatus::kNetworkError:
+    case TrustedVaultRegistrationStatus::kSecurityDomainCreationNotAllowed:
     case TrustedVaultRegistrationStatus::kOtherError:
       std::move(cb).Run(false);
       break;

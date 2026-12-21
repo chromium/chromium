@@ -319,6 +319,7 @@ void ChromeSyncEnrollmentHandler::OnGaiaPasswordRegisteredForEnroll(
     case TrustedVaultRegistrationStatus::
         kPrimaryAccountChangeAccessTokenFetchError:
     case TrustedVaultRegistrationStatus::kNetworkError:
+    case TrustedVaultRegistrationStatus::kSecurityDomainCreationNotAllowed:
     case TrustedVaultRegistrationStatus::kOtherError:
       FulfillOngoingEnrollWithFailure(
           TrustedVaultEnrollOutcomeForUMA::kGaiaPasswordRegistrationFailed);

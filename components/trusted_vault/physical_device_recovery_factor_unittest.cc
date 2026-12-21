@@ -356,6 +356,52 @@ TEST_F(PhysicalDeviceRecoveryFactorTest,
 }
 
 TEST_F(PhysicalDeviceRecoveryFactorTest,
+       ShouldHandleSecurityDomainCreationNotAllowedAndNotRetry) {
+  StoreKeys(account_info(), {kVaultKey}, kLastKeyVersion);
+
+  TrustedVaultConnection::RegisterAuthenticationFactorCallback
+      device_registration_callback;
+  EXPECT_CALL(*connection(), RegisterAuthenticationFactor)
+      .WillOnce([&](const CoreAccountInfo&, SecurityDomainId,
+                    const MemberKeysSource&, const SecureBoxPublicKey&,
+                    AuthenticationFactorTypeAndRegistrationParams,
+                    TrustedVaultConnection::RegisterAuthenticationFactorCallback
+                        callback) {
+        device_registration_callback = std::move(callback);
+        return std::make_unique<TrustedVaultConnection::Request>();
+      });
+
+  base::MockCallback<LocalRecoveryFactor::RegisterCallback> register_callback;
+  EXPECT_EQ(recovery_factor()->MaybeRegister(SecurityDomainId::kChromeSync,
+                                             register_callback.Get()),
+            TrustedVaultRecoveryFactorRegistrationStateForUMA::
+                kAttemptingRegistrationWithNewKeyPair);
+  ASSERT_FALSE(device_registration_callback.is_null());
+
+  EXPECT_CALL(
+      register_callback,
+      Run(SecurityDomainId::kChromeSync,
+          TrustedVaultRegistrationStatus::kSecurityDomainCreationNotAllowed, _,
+          _));
+  std::move(device_registration_callback)
+      .Run(TrustedVaultRegistrationStatus::kSecurityDomainCreationNotAllowed,
+           /*key_version=*/0);
+
+  EXPECT_TRUE(storage()->GetLastRegistrationReturnedLocalDataObsolete(
+      account_info().gaia, SecurityDomainId::kChromeSync));
+  EXPECT_FALSE(storage()->IsRecoveryFactorRegistered(
+      account_info().gaia, SecurityDomainId::kChromeSync,
+      LocalRecoveryFactorType::kPhysicalDevice));
+
+  // Subsequent registration attempts should not retry until fresh keys arrive.
+  EXPECT_CALL(*connection(), RegisterAuthenticationFactor).Times(0);
+  EXPECT_EQ(
+      recovery_factor()->MaybeRegister(SecurityDomainId::kChromeSync,
+                                       base::DoNothing()),
+      TrustedVaultRecoveryFactorRegistrationStateForUMA::kLocalKeysAreStale);
+}
+
+TEST_F(PhysicalDeviceRecoveryFactorTest,
        ShouldTolerateLocalDataObsoleteChange) {
   StoreKeys(account_info(), {kVaultKey}, kLastKeyVersion);
 

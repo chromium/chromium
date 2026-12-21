@@ -46,14 +46,20 @@ class TrustedVaultConnectionImpl : public TrustedVaultConnection {
       base::Seconds(10);
 
   // `security_domain_service_client` must not be null.
+  // When `allow_silent_security_domain_creation` is false (default) and
+  // `kTrustedVaultClearLocalStateOnReset` is enabled,
+  // `RegisterAuthenticationFactor()` rejects calls without known positive key
+  // versions (> 0) to prevent accidentally creating a new security domain.
   explicit TrustedVaultConnectionImpl(
       std::unique_ptr<SecurityDomainServiceClient>
-          security_domain_service_client);
+          security_domain_service_client,
+      bool allow_silent_security_domain_creation = false);
   TrustedVaultConnectionImpl(
       const GURL& trusted_vault_service_url,
       std::unique_ptr<network::PendingSharedURLLoaderFactory>
           pending_url_loader_factory,
-      std::unique_ptr<TrustedVaultAccessTokenFetcher> access_token_fetcher);
+      std::unique_ptr<TrustedVaultAccessTokenFetcher> access_token_fetcher,
+      bool allow_silent_security_domain_creation = false);
 
   TrustedVaultConnectionImpl(const TrustedVaultConnectionImpl& other) = delete;
   TrustedVaultConnectionImpl& operator=(
@@ -127,6 +133,7 @@ class TrustedVaultConnectionImpl : public TrustedVaultConnection {
 
   const std::unique_ptr<SecurityDomainServiceClient>
       security_domain_service_client_;
+  const bool allow_silent_security_domain_creation_;
 };
 
 }  // namespace trusted_vault

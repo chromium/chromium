@@ -55,7 +55,8 @@ enum class TrustedVaultRecoveryFactorRegistrationOutcomeForUMA {
   kPrimaryAccountChangeAccessTokenFetchError = 5,
   kNetworkError = 6,
   kOtherError = 7,
-  kMaxValue = kOtherError,
+  kSecurityDomainCreationNotAllowed = 8,
+  kMaxValue = kSecurityDomainCreationNotAllowed,
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/trusted_vault/enums.xml:TrustedVaultRecoveryFactorRegistrationOutcome)
 

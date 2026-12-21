@@ -46,13 +46,15 @@ class AccessTokenFetcherWrapper : public TrustedVaultAccessTokenFetcher {
 
 std::unique_ptr<TrustedVaultConnection> NewFrontendTrustedVaultConnection(
     signin::IdentityManager* identity_manager,
-    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory) {
+    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
+    bool allow_silent_security_domain_creation) {
   CHECK(identity_manager);
   CHECK(url_loader_factory);
   return std::make_unique<TrustedVaultConnectionImpl>(
       trusted_vault::ExtractTrustedVaultServiceURLFromCommandLine(),
       url_loader_factory->Clone(),
-      std::make_unique<AccessTokenFetcherWrapper>(identity_manager));
+      std::make_unique<AccessTokenFetcherWrapper>(identity_manager),
+      allow_silent_security_domain_creation);
 }
 
 }  // namespace trusted_vault

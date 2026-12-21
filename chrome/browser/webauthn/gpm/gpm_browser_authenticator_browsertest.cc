@@ -1182,13 +1182,18 @@ class GpmBrowserAuthenticatorAllUsersBrowserTest
 // Enclave-registered users should use GpmBrowserAuthenticator in kAllUsers.
 IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorAllUsersBrowserTest,
                        RegisteredEnclaveUserUsesBrowserController) {
-  base::test::TestFuture<bool> setup_future;
-  enclave_manager().SetupWithPIN("123456", setup_future.GetCallback());
-  ASSERT_TRUE(setup_future.Get());
+  SetTrustedVaultRecoverable();
+  WaitForEnclaveLoaded();
+  SimulateTrustedVaultKeyRetrieval(/*with_store_keys_lock=*/true);
+  base::test::TestFuture<bool> add_future;
+  enclave_manager().AddDeviceAndPINToAccount(
+      "123456", /*previous_pin_public_key=*/std::nullopt,
+      add_future.GetCallback());
+  ASSERT_TRUE(add_future.Get());
   ASSERT_TRUE(enclave_manager().IsRegistered());
+  ASSERT_TRUE(enclave_manager().IsReady());
 
   StorePasskeysVaultKeys();
-  SetTrustedVaultRecoverable();
 
   content::WebContents* web_contents =
       browser()->tab_strip_model()->GetActiveWebContents();

@@ -210,6 +210,7 @@ chromium-metrics-reviews@google.com.
   <int value="5" label="Primary account changed access token fetching error"/>
   <int value="6" label="Network error"/>
   <int value="7" label="Other error"/>
+  <int value="8" label="Security domain creation not allowed"/>
 </enum>
 
 <!-- LINT.ThenChange(/components/trusted_vault/trusted_vault_histograms.h:TrustedVaultRecoveryFactorRegistrationOutcome) -->

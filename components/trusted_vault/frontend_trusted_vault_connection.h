@@ -24,9 +24,13 @@ class TrustedVaultConnection;
 // Create a new `TrustedVaultConnection`. This is for cases where a
 // security domain secret is managed outside of //components/trusted_vault.
 // For most cases, see `TrustedVaultClient`.
+// When `allow_silent_security_domain_creation` is true,
+// `RegisterAuthenticationFactor()` permits unknown/non-positive key versions
+// that may create a new security domain on the server.
 std::unique_ptr<TrustedVaultConnection> NewFrontendTrustedVaultConnection(
     signin::IdentityManager* identity_manager,
-    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory);
+    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
+    bool allow_silent_security_domain_creation = false);
 
 }  // namespace trusted_vault
 

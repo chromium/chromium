@@ -823,9 +823,9 @@ IN_PROC_BROWSER_TEST_F(
     TrustedVaultEncryptionKeysTabHelperBrowserTestWithLocalGpmPasskeysAllUsers,
     SetPasskeysKeyInTrustedVaultClientEvenWhenEnclaveRegistered) {
   EnableUVKeySupport();
-  base::test::TestFuture<bool> setup_future;
-  enclave_manager().SetupWithPIN("123456", setup_future.GetCallback());
-  ASSERT_TRUE(setup_future.Get());
+  base::test::TestFuture<bool> register_future;
+  enclave_manager().RegisterIfNeeded(register_future.GetCallback());
+  ASSERT_TRUE(register_future.Get());
   ASSERT_TRUE(enclave_manager().IsRegistered());
 
   const GURL initial_url =

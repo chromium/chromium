@@ -53,6 +53,10 @@ enum class TrustedVaultRegistrationStatus {
   kPrimaryAccountChangeAccessTokenFetchError,
   // Used for all network errors.
   kNetworkError,
+  // Used when `RegisterAuthenticationFactor()` was called without known
+  // positive key versions (e.g. version 0), which could create a new security
+  // domain on the server.
+  kSecurityDomainCreationNotAllowed,
   // Used for all http and protocol errors not covered by the above.
   kOtherError,
 };
@@ -356,12 +360,16 @@ class TrustedVaultConnection {
       delete;
   virtual ~TrustedVaultConnection() = default;
 
-  // Asynchronously attempts to register the authentication factor on the
-  // trusted vault server to allow further vault server API calls using this
-  // authentication factor. Calls |callback| upon completion, unless the
-  // returned object is destroyed earlier. Caller should hold returned request
-  // object until |callback| call or until request needs to be cancelled.
-  // |trusted_vault_keys| must be ordered by version and must not be empty.
+  // Asynchronously attempts to register the authentication factor on an
+  // existing security domain on the trusted vault server to allow further
+  // vault server API calls using this authentication factor. Calls `callback`
+  // upon completion, unless the returned object is destroyed earlier. Caller
+  // should hold the returned request object until `callback` is invoked or
+  // until the request needs to be cancelled.
+  // When `member_keys_source` holds a vector of keys, it must be ordered by
+  // version and must not be empty. All keys in `member_keys_source` should have
+  // positive versions (version 0 can cause the server to create a new security
+  // domain).
   // TODO(crbug.com/406191378): Rename to ...RecoveryFactor.
   [[nodiscard]] virtual std::unique_ptr<Request> RegisterAuthenticationFactor(
       const CoreAccountInfo& account_info,

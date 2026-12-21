@@ -523,6 +523,7 @@ void ICloudKeychainRecoveryFactor::OnRegistered(
           primary_account_.gaia, security_domain_id, false);
       break;
     case TrustedVaultRegistrationStatus::kLocalDataObsolete:
+    case TrustedVaultRegistrationStatus::kSecurityDomainCreationNotAllowed:
       registration_storage_->SetLastRegistrationReturnedLocalDataObsolete(
           primary_account_.gaia, security_domain_id, true);
       break;

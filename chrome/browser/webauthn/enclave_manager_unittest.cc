@@ -59,6 +59,7 @@
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/sync/protocol/webauthn_credential_specifics.pb.h"
 #include "components/trusted_vault/command_line_switches.h"
+#include "components/trusted_vault/features.h"
 #include "components/trusted_vault/proto/vault.pb.h"
 #include "components/trusted_vault/trusted_vault_connection.h"
 #include "crypto/aead.h"
@@ -77,6 +78,7 @@
 #include "device/fido/enclave/types.h"
 #include "device/fido/fido_authenticator.h"
 #include "device/fido/json_request.h"
+#include "device/fido/public/features.h"
 #include "device/fido/public/fido_constants.h"
 #include "device/fido/public/fido_types.h"
 #include "device/fido/public/public_key_credential_descriptor.h"
@@ -1110,6 +1112,95 @@ TEST_F(EnclaveManagerTest, SetupWithPIN_SecurityDomainFailure) {
   EXPECT_TRUE(setup_future.Wait());
   ASSERT_FALSE(setup_future.Get());
   ASSERT_FALSE(manager_.IsReady());
+}
+
+TEST_F(EnclaveManagerTest, SetupWithPIN_SilentSecurityDomainCreation) {
+  struct TestCase {
+    const char* name;
+    bool local_gpm_passkeys_enabled;
+    const char* mode;
+    bool shared_recovery_factors_enabled;
+    bool expect_success;
+  };
+  constexpr TestCase kTestCases[] = {
+      {
+          .name = "LocalGpmPasskeysDisabled",
+          .local_gpm_passkeys_enabled = false,
+          .mode = nullptr,
+          .shared_recovery_factors_enabled = true,
+          .expect_success = true,
+      },
+      {
+          .name = "LocalGpmPasskeysNewUsersOnly",
+          .local_gpm_passkeys_enabled = true,
+          .mode = "new_users_only",
+          .shared_recovery_factors_enabled = true,
+          .expect_success = true,
+      },
+      {
+          .name = "LocalGpmPasskeysAllUsersWithoutSharedRecoveryFactors",
+          .local_gpm_passkeys_enabled = true,
+          .mode = "all_users",
+          .shared_recovery_factors_enabled = false,
+          .expect_success = true,
+      },
+      {
+          .name = "LocalGpmPasskeysAllUsers",
+          .local_gpm_passkeys_enabled = true,
+          .mode = "all_users",
+          .shared_recovery_factors_enabled = true,
+          .expect_success = false,
+      },
+  };
+
+  for (const TestCase& test_case : kTestCases) {
+    SCOPED_TRACE(test_case.name);
+    security_domain_service_->ResetSecurityDomain();
+
+    std::vector<base::test::FeatureRefAndParams> enabled_features = {
+        {trusted_vault::kTrustedVaultClearLocalStateOnReset, {}},
+    };
+    std::vector<base::test::FeatureRef> disabled_features;
+    if (test_case.local_gpm_passkeys_enabled) {
+      enabled_features.push_back(
+          {device::kWebAuthnLocalGpmPasskeys, {{"mode", test_case.mode}}});
+    } else {
+      disabled_features.push_back(device::kWebAuthnLocalGpmPasskeys);
+    }
+    if (test_case.shared_recovery_factors_enabled) {
+      enabled_features.push_back(
+          {trusted_vault::kTrustedVaultSharedRecoveryFactorsAndEncryption, {}});
+    } else {
+      disabled_features.push_back(
+          trusted_vault::kTrustedVaultSharedRecoveryFactorsAndEncryption);
+    }
+
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitWithFeaturesAndParameters(enabled_features,
+                                                      disabled_features);
+
+    TempDir case_temp_dir;
+    EnclaveManager manager(
+        case_temp_dir.GetPath(), identity_test_env_.identity_manager(),
+        base::BindLambdaForTesting([&]() -> network::mojom::NetworkContext* {
+          return network_context_.get();
+        }),
+        url_loader_factory_.GetSafeWeakWrapper());
+
+    BoolFuture setup_future;
+    manager.SetupWithPIN("123456", setup_future.GetCallback());
+    ASSERT_TRUE(setup_future.Wait());
+    EXPECT_EQ(setup_future.Get(), test_case.expect_success);
+    EXPECT_EQ(manager.IsReady(), test_case.expect_success);
+    if (!test_case.expect_success) {
+      EXPECT_EQ(security_domain_service_->num_physical_members(), 0u);
+      EXPECT_EQ(security_domain_service_->num_pin_members(), 0u);
+    }
+
+    if (manager.RunWhenStoppedForTesting(task_env_.QuitClosure())) {
+      task_env_.RunUntilQuit();
+    }
+  }
 }
 
 TEST_F(EnclaveManagerTest, SetupWithPIN_CertXMLFailure) {

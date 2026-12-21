@@ -17,20 +17,25 @@
 #include <vector>
 
 #include "base/base64url.h"
+#include "base/cancelable_callback.h"
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/check_op.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/trusted_vault/download_keys_response_handler.h"
+#include "components/trusted_vault/features.h"
 #include "components/trusted_vault/proto/vault.pb.h"
 #include "components/trusted_vault/proto_string_bytes_conversion.h"
 #include "components/trusted_vault/securebox.h"
@@ -855,12 +860,48 @@ class RotateSharedKeyRequest : public TrustedVaultConnection::Request {
   base::WeakPtrFactory<RotateSharedKeyRequest> weak_ptr_factory_{this};
 };
 
+// Returns whether `member_keys_source` is non-empty and all keys have a known
+// positive version (> 0). Joining with version 0 can instruct the server to
+// create a new security domain.
+bool HasKnownVersion(const MemberKeysSource& member_keys_source) {
+  return std::visit(
+      absl::Overload{
+          [](const std::vector<TrustedVaultKeyAndVersion>& key_and_versions) {
+            return !key_and_versions.empty() &&
+                   std::ranges::all_of(
+                       key_and_versions,
+                       [](const TrustedVaultKeyAndVersion& key_and_version) {
+                         return key_and_version.version > 0;
+                       });
+          },
+          [](const MemberKeys& precomputed) {
+            return precomputed.version > 0;
+          }},
+      member_keys_source);
+}
+
+// A request that posts `closure` asynchronously and cancels it on destruction.
+class CancelableRequest : public TrustedVaultConnection::Request {
+ public:
+  explicit CancelableRequest(base::OnceClosure closure)
+      : closure_(std::move(closure)) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, closure_.callback());
+  }
+
+ private:
+  base::CancelableOnceClosure closure_;
+};
+
 }  // namespace
 
 TrustedVaultConnectionImpl::TrustedVaultConnectionImpl(
-    std::unique_ptr<SecurityDomainServiceClient> security_domain_service_client)
+    std::unique_ptr<SecurityDomainServiceClient> security_domain_service_client,
+    bool allow_silent_security_domain_creation)
     : security_domain_service_client_(
-          std::move(security_domain_service_client)) {
+          std::move(security_domain_service_client)),
+      allow_silent_security_domain_creation_(
+          allow_silent_security_domain_creation) {
   CHECK(security_domain_service_client_);
 }
 
@@ -868,12 +909,14 @@ TrustedVaultConnectionImpl::TrustedVaultConnectionImpl(
     const GURL& trusted_vault_service_url,
     std::unique_ptr<network::PendingSharedURLLoaderFactory>
         pending_url_loader_factory,
-    std::unique_ptr<TrustedVaultAccessTokenFetcher> access_token_fetcher)
+    std::unique_ptr<TrustedVaultAccessTokenFetcher> access_token_fetcher,
+    bool allow_silent_security_domain_creation)
     : TrustedVaultConnectionImpl(
           std::make_unique<SecurityDomainServiceClientImpl>(
               trusted_vault_service_url,
               std::move(pending_url_loader_factory),
-              std::move(access_token_fetcher))) {}
+              std::move(access_token_fetcher)),
+          allow_silent_security_domain_creation) {}
 
 TrustedVaultConnectionImpl::~TrustedVaultConnectionImpl() = default;
 
@@ -886,6 +929,14 @@ TrustedVaultConnectionImpl::RegisterAuthenticationFactor(
     AuthenticationFactorTypeAndRegistrationParams
         authentication_factor_type_and_registration_params,
     RegisterAuthenticationFactorCallback callback) {
+  if (!allow_silent_security_domain_creation_ &&
+      !HasKnownVersion(member_keys_source) &&
+      base::FeatureList::IsEnabled(kTrustedVaultClearLocalStateOnReset)) {
+    return std::make_unique<CancelableRequest>(base::BindOnce(
+        &RunRegisterAuthenticationFactorCallback, std::move(callback),
+        TrustedVaultRegistrationStatus::kSecurityDomainCreationNotAllowed,
+        /*key_version=*/0));
+  }
   return SendJoinSecurityDomainsRequest(
       account_info, security_domain, member_keys_source,
       authentication_factor_public_key,

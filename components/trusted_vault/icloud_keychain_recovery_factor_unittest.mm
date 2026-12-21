@@ -860,6 +860,29 @@ TEST_F(ICloudKeychainRecoveryFactorTest,
       account_info().gaia, SecurityDomainId::kChromeSync));
 }
 
+TEST_F(ICloudKeychainRecoveryFactorTest,
+       RegistrationShouldHandleSecurityDomainCreationNotAllowed) {
+  StoreKeys(account_info(), kVaultKeys, kLastKeyVersion);
+
+  base::MockCallback<LocalRecoveryFactor::RegisterCallback>
+      registration_callback;
+
+  EXPECT_CALL(
+      registration_callback,
+      Run(SecurityDomainId::kChromeSync,
+          TrustedVaultRegistrationStatus::kSecurityDomainCreationNotAllowed, _,
+          _));
+  MaybeRegisterAndExpectRegisterAuthenticationFactor(
+      std::vector<VaultMember>(),
+      TrustedVaultRegistrationStatus::kSecurityDomainCreationNotAllowed,
+      /*registration_key_version=*/0, registration_callback.Get());
+
+  EXPECT_TRUE(storage()->GetLastRegistrationReturnedLocalDataObsolete(
+      account_info().gaia, SecurityDomainId::kChromeSync));
+  MaybeRegisterAndExpectNotAttempted(
+      TrustedVaultRecoveryFactorRegistrationStateForUMA::kLocalKeysAreStale);
+}
+
 TEST_F(ICloudKeychainRecoveryFactorTest, RegistrationShouldSucceed) {
   StoreKeys(account_info(), kVaultKeys, kLastKeyVersion);
 

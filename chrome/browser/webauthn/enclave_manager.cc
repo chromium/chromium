@@ -57,6 +57,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/webauthn/enclave_manager_interface.h"
+#include "chrome/browser/webauthn/gpm/local_gpm_passkeys_util.h"
 #include "chrome/browser/webauthn/gpm_pin_crypto.h"
 #include "chrome/browser/webauthn/proto/enclave_local_state.pb.h"
 #include "chrome/browser/webauthn/unexportable_key_utils.h"
@@ -722,9 +723,23 @@ const char* TrustedVaultRegistrationStatusToString(
       return "PrimaryAccountChangeAccessTokenFetchError";
     case trusted_vault::TrustedVaultRegistrationStatus::kNetworkError:
       return "NetworkError";
+    case trusted_vault::TrustedVaultRegistrationStatus::
+        kSecurityDomainCreationNotAllowed:
+      return "SecurityDomainCreationNotAllowed";
     case trusted_vault::TrustedVaultRegistrationStatus::kOtherError:
       return "OtherError";
   }
+}
+
+// Returns whether `EnclaveManager`'s `TrustedVaultConnection` should allow
+// silent security domain creation (joining with key version 0). The legacy
+// cloud enclave authenticator (`SetupWithPIN()`) creates the passkeys security
+// domain this way until replaced for all users by the local passkey
+// authenticator.
+bool AllowSilentSecurityDomainCreation() {
+  return !(webauthn::IsLocalGpmPasskeysEnabled() &&
+           device::kWebAuthnLocalGpmPasskeysMode.Get() ==
+               device::LocalGpmPasskeysMode::kAllUsers);
 }
 
 // Parse the contents of the decrypted state file. In the event of an error, an
@@ -3189,7 +3204,8 @@ EnclaveManager::EnclaveManager(
       url_loader_factory_(url_loader_factory),
       trusted_vault_conn_(trusted_vault::NewFrontendTrustedVaultConnection(
           identity_manager,
-          url_loader_factory_)),
+          url_loader_factory_,
+          AllowSilentSecurityDomainCreation())),
       trusted_vault_access_token_fetcher_frontend_(
           std::make_unique<
               trusted_vault::TrustedVaultAccessTokenFetcherFrontend>(
