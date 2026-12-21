@@ -37,6 +37,13 @@ struct ChoiceCompletionMetadata {
   base::Time timestamp;
   base::Version version;
   int serialized_program;
+  // Timestamps when the one-time post-choice reminder and the latest recurring
+  // reminder were shown, or `std::nullopt` if not yet shown. Must be non-null
+  // when set. Persisted only in the per-program dictionary pref when
+  // `kRememberChoiceCompletionsInOtherRegions` is enabled (`SetMetadata()`
+  // replaces the whole entry, so re-recording a choice resets both).
+  std::optional<base::Time> one_time_reminder_timestamp;
+  std::optional<base::Time> last_recurring_reminder_timestamp;
 };
 
 // Orders `ChoiceCompletionMetadata` by `serialized_program` numeric value (for
@@ -130,12 +137,12 @@ class ChoiceCompletionMetadataStore {
   ChoiceCompletionMetadataOrError GetLatestMetadata() const;
 
   // Persists `metadata` to prefs. When
-  // `kRememberChoiceCompletionsInOtherRegions` is enabled, creates or updates
+  // `kRememberChoiceCompletionsInOtherRegions` is enabled, creates or replaces
   // that program's entry in the dictionary pref (lazily migrating any valid
   // legacy flat-pref record when the dictionary is empty) while keeping legacy
   // flat prefs updated with `metadata`; otherwise clears the dictionary pref
-  // and writes only legacy flat prefs. `metadata.serialized_program` must be a
-  // valid program.
+  // and writes only legacy flat prefs (dropping optional reminder timestamps).
+  // `metadata.serialized_program` must be a valid program.
   void SetMetadata(const ChoiceCompletionMetadata& metadata);
 
   // Replaces all persisted completion records with `metadata_records`, or
@@ -143,8 +150,8 @@ class ChoiceCompletionMetadataStore {
   // `kRememberChoiceCompletionsInOtherRegions` is enabled, replaces the
   // dictionary pref with `metadata_records` and writes the latest record to
   // legacy flat prefs; otherwise clears the dictionary pref and persists only
-  // the latest record to legacy flat prefs. Every record's `serialized_program`
-  // must be a valid program.
+  // the latest record to legacy flat prefs (dropping optional reminder
+  // timestamps). Every record's `serialized_program` must be a valid program.
   void SetAllMetadata(const ChoiceCompletionMetadataSet& metadata_records);
 
   // Clears all persisted completion records.

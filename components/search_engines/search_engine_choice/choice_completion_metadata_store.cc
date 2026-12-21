@@ -5,7 +5,6 @@
 #include "components/search_engines/search_engine_choice/choice_completion_metadata_store.h"
 
 #include <algorithm>
-#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -36,8 +35,10 @@ namespace {
 
 // Per-program choice screen completion metadata stored as a dictionary mapping
 // stringified `regional_capabilities::Program` values to dictionaries with
-// `"timestamp"` (Windows-epoch seconds, as a string-encoded int64; see
-// `base::Int64ToValue()`) and `"version"` (Chrome version string) entries.
+// `"version"` (Chrome version), `"timestamp"`, and optional
+// `"one_time_reminder_timestamp"` and `"last_recurring_reminder_timestamp"`.
+// All dictionary timestamps use `base::TimeToValue()` (Windows-epoch
+// microseconds), unlike the legacy flat pref which stores seconds.
 constexpr char kDefaultSearchProviderChoiceScreenCompletionMetadata[] =
     "default_search_provider.choice_screen_completion_metadata";
 
@@ -45,6 +46,9 @@ constexpr char kDefaultSearchProviderChoiceScreenCompletionMetadata[] =
 // entries.
 constexpr char kCompletionTimestampKey[] = "timestamp";
 constexpr char kCompletionVersionKey[] = "version";
+constexpr char kOneTimeReminderTimestampKey[] = "one_time_reminder_timestamp";
+constexpr char kLastRecurringReminderTimestampKey[] =
+    "last_recurring_reminder_timestamp";
 
 // Returns a serialised program from the given `preference`, or `std::nullopt`
 // if the preference is not a valid program.
@@ -66,10 +70,17 @@ std::optional<int> SerializedProgramFromPreference(
   return std::nullopt;
 }
 
+// Validates parsed completion fields and constructs a
+// `ChoiceCompletionMetadata`. Missing, malformed, or null optional reminder
+// timestamps degrade to `std::nullopt` so they never fail validation or trip
+// the write-side non-null `CHECK`s.
 ChoiceCompletionMetadataOrError ValidateChoiceCompletionFields(
     std::optional<std::string_view> version_str,
-    std::optional<int64_t> raw_timestamp,
-    std::optional<int> serialized_program) {
+    std::optional<base::Time> timestamp,
+    std::optional<int> serialized_program,
+    std::optional<base::Time> one_time_reminder_timestamp = std::nullopt,
+    std::optional<base::Time> last_recurring_reminder_timestamp =
+        std::nullopt) {
   if (!version_str.has_value()) {
     return base::unexpected(
         ChoiceCompletionMetadata::ParseError::kMissingVersion);
@@ -83,14 +94,12 @@ ChoiceCompletionMetadataOrError ValidateChoiceCompletionFields(
         ChoiceCompletionMetadata::ParseError::kInvalidVersion);
   }
 
-  if (!raw_timestamp.has_value()) {
+  if (!timestamp.has_value()) {
     return base::unexpected(
         ChoiceCompletionMetadata::ParseError::kMissingTimestamp);
   }
 
-  base::Time timestamp =
-      base::Time::FromDeltaSinceWindowsEpoch(base::Seconds(*raw_timestamp));
-  if (timestamp.is_null()) {
+  if (timestamp->is_null()) {
     return base::unexpected(
         ChoiceCompletionMetadata::ParseError::kNullTimestamp);
   }
@@ -100,10 +109,21 @@ ChoiceCompletionMetadataOrError ValidateChoiceCompletionFields(
         ChoiceCompletionMetadata::ParseError::kInvalidProgram);
   }
 
+  if (one_time_reminder_timestamp.has_value() &&
+      one_time_reminder_timestamp->is_null()) {
+    one_time_reminder_timestamp.reset();
+  }
+  if (last_recurring_reminder_timestamp.has_value() &&
+      last_recurring_reminder_timestamp->is_null()) {
+    last_recurring_reminder_timestamp.reset();
+  }
+
   return ChoiceCompletionMetadata{
-      .timestamp = timestamp,
+      .timestamp = *timestamp,
       .version = std::move(version),
       .serialized_program = *serialized_program,
+      .one_time_reminder_timestamp = one_time_reminder_timestamp,
+      .last_recurring_reminder_timestamp = last_recurring_reminder_timestamp,
   };
 }
 
@@ -116,29 +136,40 @@ ChoiceCompletionMetadataOrError GetLegacyMetadataFromPrefs(
         prefs::kDefaultSearchProviderChoiceScreenCompletionVersion);
   }
 
-  std::optional<int64_t> raw_timestamp;
+  std::optional<base::Time> timestamp;
   if (prefs.HasPrefPath(
           prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp)) {
-    raw_timestamp = prefs.GetInt64(
-        prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp);
+    timestamp =
+        base::Time::FromDeltaSinceWindowsEpoch(base::Seconds(prefs.GetInt64(
+            prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp)));
   }
 
-  if (!version_str.has_value() && !raw_timestamp.has_value()) {
+  if (!version_str.has_value() && !timestamp.has_value()) {
     return base::unexpected(ChoiceCompletionMetadata::ParseError::kAbsent);
   }
 
   return ValidateChoiceCompletionFields(
-      version_str, raw_timestamp,
+      version_str, timestamp,
       SerializedProgramFromPreference(CHECK_DEREF(prefs.FindPreference(
           prefs::kDefaultSearchProviderChoiceScreenCompletionProgram))));
 }
 
 base::DictValue ToMetadataDict(const ChoiceCompletionMetadata& metadata) {
-  return base::DictValue()
-      .Set(kCompletionTimestampKey,
-           base::Int64ToValue(
-               metadata.timestamp.ToDeltaSinceWindowsEpoch().InSeconds()))
-      .Set(kCompletionVersionKey, metadata.version.GetString());
+  base::DictValue dict =
+      base::DictValue()
+          .Set(kCompletionTimestampKey, base::TimeToValue(metadata.timestamp))
+          .Set(kCompletionVersionKey, metadata.version.GetString());
+  if (metadata.one_time_reminder_timestamp.has_value()) {
+    CHECK(!metadata.one_time_reminder_timestamp->is_null());
+    dict.Set(kOneTimeReminderTimestampKey,
+             base::TimeToValue(*metadata.one_time_reminder_timestamp));
+  }
+  if (metadata.last_recurring_reminder_timestamp.has_value()) {
+    CHECK(!metadata.last_recurring_reminder_timestamp->is_null());
+    dict.Set(kLastRecurringReminderTimestampKey,
+             base::TimeToValue(*metadata.last_recurring_reminder_timestamp));
+  }
+  return dict;
 }
 
 ChoiceCompletionMetadataOrError ParseChoiceCompletionEntry(
@@ -163,10 +194,15 @@ ChoiceCompletionMetadataOrError ParseChoiceCompletionEntry(
         ChoiceCompletionMetadata::ParseError::kInvalidProgram);
   }
 
+  // Malformed, null, or missing optional reminder timestamps degrade silently
+  // to `std::nullopt` inside `ValidateChoiceCompletionFields()` so they never
+  // fail store validation or wipe completion.
   return ValidateChoiceCompletionFields(
       entry_dict->FindStr(kCompletionVersionKey),
-      base::ValueToInt64(entry_dict->Find(kCompletionTimestampKey)),
-      serialized_program);
+      base::ValueToTime(entry_dict->Find(kCompletionTimestampKey)),
+      serialized_program,
+      base::ValueToTime(entry_dict->Find(kOneTimeReminderTimestampKey)),
+      base::ValueToTime(entry_dict->Find(kLastRecurringReminderTimestampKey)));
 }
 
 void SetLegacyMetadataInPrefs(PrefService& prefs,
@@ -305,9 +341,8 @@ void ChoiceCompletionMetadataStore::SetMetadata(
     prefs_->ClearPref(kDefaultSearchProviderChoiceScreenCompletionMetadata);
   }
 
-  // Always keep legacy flat prefs updated with the latest completion so
-  // rolling back the feature does not re-prompt users in that completion's
-  // program.
+  // Always keep legacy flat prefs updated with `metadata` so rolling back
+  // the feature does not re-prompt users in that completion's program.
   SetLegacyMetadataInPrefs(*prefs_, metadata);
 }
 

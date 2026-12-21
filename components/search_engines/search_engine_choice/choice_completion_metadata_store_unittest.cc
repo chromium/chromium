@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "base/json/values_util.h"
 #include "base/strings/string_number_conversions.h"
@@ -55,8 +56,12 @@ testing::Matcher<const ChoiceCompletionMetadata&> MatchesMetadata(
       testing::Field(&ChoiceCompletionMetadata::serialized_program,
                      expected.serialized_program),
       testing::Field(&ChoiceCompletionMetadata::version, expected.version),
-      testing::Field(&ChoiceCompletionMetadata::timestamp,
-                     TruncateToSeconds(expected.timestamp)));
+      testing::Field(&ChoiceCompletionMetadata::timestamp, expected.timestamp),
+      testing::Field(&ChoiceCompletionMetadata::one_time_reminder_timestamp,
+                     expected.one_time_reminder_timestamp),
+      testing::Field(
+          &ChoiceCompletionMetadata::last_recurring_reminder_timestamp,
+          expected.last_recurring_reminder_timestamp));
 }
 
 }  // namespace
@@ -653,8 +658,7 @@ TEST_F(ChoiceCompletionMetadataStoreTest,
   base::test::ScopedFeatureList scoped_feature_list{
       switches::kRememberChoiceCompletionsInOtherRegions};
   const std::string valid_version = version_info::GetVersion().GetString();
-  const base::Value valid_timestamp = base::Int64ToValue(
-      base::Time::Now().ToDeltaSinceWindowsEpoch().InSeconds());
+  const base::Value valid_timestamp = base::TimeToValue(base::Time::Now());
   const int waffle_program = regional_capabilities::SerializeProgram(
       regional_capabilities::Program::kWaffle);
   const std::string waffle_key = base::NumberToString(waffle_program);
@@ -693,6 +697,11 @@ TEST_F(ChoiceCompletionMetadataStoreTest,
        base::DictValue().Set(waffle_key,
                              base::DictValue().Set("version", valid_version)),
        ChoiceCompletionMetadata::ParseError::kMissingTimestamp},
+      {"null_timestamp",
+       base::DictValue().Set(
+           waffle_key, make_valid_entry().Set("timestamp",
+                                              base::TimeToValue(base::Time()))),
+       ChoiceCompletionMetadata::ParseError::kNullTimestamp},
       {"non_int64_timestamp",
        base::DictValue().Set(waffle_key,
                              base::DictValue()
@@ -716,6 +725,91 @@ TEST_F(ChoiceCompletionMetadataStoreTest,
     EXPECT_THAT(store().GetMetadataForProgram(waffle_program),
                 base::test::ErrorIs(test_case.expected_error));
   }
+}
+
+TEST_F(ChoiceCompletionMetadataStoreTest,
+       ReminderTimestampsRoundTripMigrationAndMalformedValues) {
+  base::test::ScopedFeatureList scoped_feature_list{
+      switches::kRememberChoiceCompletionsInOtherRegions};
+
+  // Lazy migration from legacy flat prefs preserves the prior record when
+  // writing a record with a reminder timestamp, while unset reminder fields are
+  // omitted from the serialized dictionary.
+  const ChoiceCompletionMetadata legacy_waffle = MakeMetadata(
+      regional_capabilities::Program::kWaffle, "1.0.0.0", base::Days(30));
+  SetLegacyCompletionPrefs(legacy_waffle);
+
+  ChoiceCompletionMetadata scone = MakeMetadata(
+      regional_capabilities::Program::kScone, "1.0.0.0", base::Days(400));
+  // The dictionary preserves subsecond precision, unlike the legacy pref.
+  scone.timestamp += base::Microseconds(123);
+  scone.one_time_reminder_timestamp = scone.timestamp + base::Days(14);
+  store().SetMetadata(scone);
+
+  const std::string scone_key =
+      base::NumberToString(regional_capabilities::SerializeProgram(
+          regional_capabilities::Program::kScone));
+  const base::DictValue* scone_dict_after_set =
+      pref_service()
+          ->GetDict(kDefaultSearchProviderChoiceScreenCompletionMetadata)
+          .FindDict(scone_key);
+  ASSERT_TRUE(scone_dict_after_set);
+  EXPECT_EQ(base::ValueToTime(scone_dict_after_set->Find("timestamp")),
+            scone.timestamp);
+  EXPECT_EQ(base::ValueToTime(
+                scone_dict_after_set->Find("one_time_reminder_timestamp")),
+            scone.one_time_reminder_timestamp);
+  EXPECT_FALSE(
+      scone_dict_after_set->contains("last_recurring_reminder_timestamp"));
+
+  EXPECT_THAT(store().GetAllMetadata(),
+              base::test::ValueIs(testing::UnorderedElementsAre(
+                  MatchesMetadata(legacy_waffle), MatchesMetadata(scone))));
+
+  // Round-trip both reminder slots via `SetAllMetadata()` (used by
+  // cross-profile `ChoiceData` propagation).
+  scone.last_recurring_reminder_timestamp = scone.timestamp + base::Days(365);
+  store().SetAllMetadata({legacy_waffle, scone});
+  EXPECT_THAT(
+      store().GetMetadataForProgram(regional_capabilities::SerializeProgram(
+          regional_capabilities::Program::kScone)),
+      base::test::ValueIs(MatchesMetadata(scone)));
+
+  // Nonnumeric or null ("0") optional reminder keys degrade cleanly
+  // to `std::nullopt` without failing completion parsing.
+  base::DictValue dict =
+      pref_service()
+          ->GetDict(kDefaultSearchProviderChoiceScreenCompletionMetadata)
+          .Clone();
+  base::DictValue* scone_dict = dict.FindDict(scone_key);
+  ASSERT_TRUE(scone_dict);
+  scone_dict->Set("one_time_reminder_timestamp", "not_a_timestamp");
+  scone_dict->Set("last_recurring_reminder_timestamp",
+                  base::TimeToValue(base::Time()));
+  pref_service()->SetDict(kDefaultSearchProviderChoiceScreenCompletionMetadata,
+                          std::move(dict));
+
+  ChoiceCompletionMetadata expected_degraded = scone;
+  expected_degraded.one_time_reminder_timestamp = std::nullopt;
+  expected_degraded.last_recurring_reminder_timestamp = std::nullopt;
+  EXPECT_THAT(
+      store().GetMetadataForProgram(regional_capabilities::SerializeProgram(
+          regional_capabilities::Program::kScone)),
+      base::test::ValueIs(MatchesMetadata(expected_degraded)));
+
+  // When `kRememberChoiceCompletionsInOtherRegions` is disabled, `SetMetadata`
+  // clears the dict pref and drops optional reminder timestamps.
+  scoped_feature_list.Reset();
+  scoped_feature_list.InitAndDisableFeature(
+      switches::kRememberChoiceCompletionsInOtherRegions);
+  store().SetMetadata(scone);
+  scoped_feature_list.Reset();
+  scoped_feature_list.InitAndEnableFeature(
+      switches::kRememberChoiceCompletionsInOtherRegions);
+  expected_degraded.timestamp = TruncateToSeconds(scone.timestamp);
+  EXPECT_THAT(store().GetAllMetadata(),
+              base::test::ValueIs(testing::UnorderedElementsAre(
+                  MatchesMetadata(expected_degraded))));
 }
 
 }  // namespace search_engines
