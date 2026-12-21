@@ -2766,7 +2766,7 @@ IN_PROC_BROWSER_TEST_P(DetachToBrowserTabDragControllerInteractiveTest,
 
   AddTabsAndResetBrowser(browser(), 1);
   TabStrip* tab_strip = GetTabStripForBrowser(browser());
-  WaapUIMetricsService::SkipStartupForTesting();
+  InitialWebUIMetricsService::SkipStartupForTesting();
   base::HistogramTester histogram_tester;
   base::StatisticsRecorder::HistogramWaiter trigger_waiter(kFromTrigger);
 
@@ -2779,7 +2779,7 @@ IN_PROC_BROWSER_TEST_P(DetachToBrowserTabDragControllerInteractiveTest,
   ASSERT_TRUE(new_browser);
   auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
   ASSERT_TRUE(manager);
-  EXPECT_EQ(waap::NewWindowCreationSource::kDragToNewWindow,
+  EXPECT_EQ(initial_webui::NewWindowCreationSource::kDragToNewWindow,
             manager->GetCreationSourceForTesting());
   const base::TimeTicks trigger_time = manager->GetTriggerTimeForTesting();
   ASSERT_FALSE(trigger_time.is_null());

@@ -1488,10 +1488,10 @@ void AppShimManager::OpenAppURLInBrowserWindow(
     return;
   }
   BrowserWindowInterface* browser =
-      waap::CreateBrowserWindowAndRecordCreationSource(
+      initial_webui::CreateBrowserWindowAndRecordCreationSource(
           BrowserWindowCreateParams(BrowserWindowInterface::TYPE_NORMAL,
                                     profile, true),
-          waap::NewWindowCreationSource::kLaunch);
+          initial_webui::NewWindowCreationSource::kLaunch);
   browser->GetWindow()->Show();
   NavigateParams params(browser, url, ui::PAGE_TRANSITION_AUTO_BOOKMARK);
   params.tabstrip_add_types = AddTabTypes::ADD_ACTIVE;

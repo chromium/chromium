@@ -46,6 +46,10 @@ class Extension;
 }  // namespace extensions
 #endif
 
+namespace initial_webui {
+class PrewarmHelper;
+}  // namespace initial_webui
+
 namespace theme_service_internal {
 class ThemeServiceTestBase;
 }  // namespace theme_service_internal
@@ -58,10 +62,6 @@ struct ColorProviderKey;
 namespace user_prefs {
 class PrefRegistrySyncable;
 }  // namespace user_prefs
-
-namespace waap {
-class PrewarmHelper;
-}  // namespace waap
 
 BASE_DECLARE_FEATURE(kCacheThemePrefs);
 
@@ -378,7 +378,7 @@ class ThemeService : public KeyedService,
   friend class ThemeServiceBrowserTest;
   friend class BrowserWidgetColorProviderTest;
   friend class TabViewTest;
-  friend class waap::PrewarmHelper;
+  friend class initial_webui::PrewarmHelper;
 #if BUILDFLAG(IS_ANDROID)
   friend class ChromeWindowColorProviderDelegate;
 #endif

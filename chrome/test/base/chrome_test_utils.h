@@ -62,14 +62,14 @@ Profile* GetProfile(const PlatformBrowserTest* browser_test);
 
 // Creates a new browser window for testing using `create_params` without
 // showing it or adding tabs. On non-Android platforms, records
-// `waap::NewWindowCreationSource::kTest` so metrics checks treat this as a
-// test-created window.
+// `initial_webui::NewWindowCreationSource::kTest` so metrics checks treat this
+// as a test-created window.
 BrowserWindowInterface* CreateBrowserWindowForTesting(
     BrowserWindowCreateParams create_params);
 
 // Asynchronous overload of `CreateBrowserWindowForTesting()`. Invokes
 // `callback` with the fully initialized `BrowserWindowInterface` (or null on
-// failure) after recording `waap::NewWindowCreationSource::kTest` on
+// failure) after recording `initial_webui::NewWindowCreationSource::kTest` on
 // non-Android platforms.
 void CreateBrowserWindowForTesting(
     BrowserWindowCreateParams create_params,

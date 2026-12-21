@@ -184,7 +184,7 @@ bool IsNewWindowDisposition(ui::mojom::WindowOpenDisposition disposition) {
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 // Creates a new normal Browser window for |profile| if allowed, and records
-// its creation source as `waap::NewWindowCreationSource::kNavigation`.
+// its creation source as `initial_webui::NewWindowCreationSource::kNavigation`.
 BrowserWindowInterface* CreateNormalBrowserForNavigation(
     Profile* profile,
     bool user_gesture,
@@ -200,8 +200,8 @@ BrowserWindowInterface* CreateNormalBrowserForNavigation(
   }
   BrowserWindowCreateParams params(profile, user_gesture);
   params.should_trigger_session_restore = should_trigger_session_restore;
-  return waap::CreateBrowserWindowAndRecordCreationSource(
-      std::move(params), waap::NewWindowCreationSource::kNavigation,
+  return initial_webui::CreateBrowserWindowAndRecordCreationSource(
+      std::move(params), initial_webui::NewWindowCreationSource::kNavigation,
       ui::ScopedTime::GetCurrent(ui::kInputEventTime));
 }
 

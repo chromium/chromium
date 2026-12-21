@@ -14,9 +14,9 @@ namespace chrome {
 namespace {
 
 BrowserWindowInterface* CreateEmptyBrowserWindow(Profile* profile) {
-  return waap::CreateBrowserWindowAndRecordCreationSource(
+  return initial_webui::CreateBrowserWindowAndRecordCreationSource(
       BrowserWindowCreateParams(profile, true),
-      waap::NewWindowCreationSource::kNewEmptyWindow);
+      initial_webui::NewWindowCreationSource::kNewEmptyWindow);
 }
 
 }  // namespace

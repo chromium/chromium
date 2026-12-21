@@ -66,9 +66,9 @@ void DoOpenBookmark(Profile* profile,
         BrowserWindowInterface::CreationStatus::kOk) {
       return;
     }
-    browser = waap::CreateBrowserWindowAndRecordCreationSource(
+    browser = initial_webui::CreateBrowserWindowAndRecordCreationSource(
         BrowserWindowCreateParams(profile, true),
-        waap::NewWindowCreationSource::kNavigation);
+        initial_webui::NewWindowCreationSource::kNavigation);
   }
   OpenURLParams params = OpenURLParams::CreateBrowserInitiated(
       node->url(), disposition, ui::PAGE_TRANSITION_AUTO_BOOKMARK);

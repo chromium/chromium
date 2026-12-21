@@ -592,9 +592,9 @@ sessions::LiveTabContext* BrowserLiveTabContext::Create(
   }
 
   BrowserWindowInterface* browser =
-      waap::CreateBrowserWindowAndRecordCreationSource(
+      initial_webui::CreateBrowserWindowAndRecordCreationSource(
           std::move(*create_params),
-          waap::NewWindowCreationSource::kSessionRestore);
+          initial_webui::NewWindowCreationSource::kSessionRestore);
 
   return GetLiveTabContext(browser);
 }

@@ -934,9 +934,9 @@ void ExecuteMoveToNewWindowAction(BrowserWindowInterface* current_browser,
     return;
   }
   BrowserWindowInterface* new_browser =
-      waap::CreateBrowserWindowAndRecordCreationSource(
+      initial_webui::CreateBrowserWindowAndRecordCreationSource(
           BrowserWindowCreateParams(*profile, true),
-          waap::NewWindowCreationSource::kMoveTabsToNewWindow);
+          initial_webui::NewWindowCreationSource::kMoveTabsToNewWindow);
   if (!new_browser) {
     return;
   }

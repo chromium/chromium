@@ -3242,7 +3242,7 @@ IN_PROC_BROWSER_TEST_F(ContextMenuBrowserTest,
 
   base::HistogramTester histogram_tester;
   base::StatisticsRecorder::HistogramWaiter waiter(kFromTrigger);
-  WaapUIMetricsService::SkipStartupForTesting();
+  InitialWebUIMetricsService::SkipStartupForTesting();
 
   content::ContextMenuParams params;
   params.page_url = page;
@@ -3261,7 +3261,7 @@ IN_PROC_BROWSER_TEST_F(ContextMenuBrowserTest,
   ASSERT_TRUE(new_browser);
   auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
   ASSERT_TRUE(manager);
-  EXPECT_EQ(waap::NewWindowCreationSource::kNavigation,
+  EXPECT_EQ(initial_webui::NewWindowCreationSource::kNavigation,
             manager->GetCreationSourceForTesting());
   EXPECT_EQ(trigger_time, manager->GetTriggerTimeForTesting());
 

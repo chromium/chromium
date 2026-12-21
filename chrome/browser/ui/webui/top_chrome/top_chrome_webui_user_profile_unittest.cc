@@ -36,7 +36,7 @@ class TopChromeWebUIUserProfileTest : public testing::Test {
   // Creates the WebUI toolbar's WebContents in TopChromeWebUIProfile, the only
   // one that may compute WebPreferences before its user profile is set.
   std::unique_ptr<content::WebContents> CreateToolbarWebContents() {
-    return waap::PrewarmHelper::CreateWebUIContents(
+    return initial_webui::PrewarmHelper::CreateWebUIContents(
         *GetTopChromeWebUIProfile(), GURL(chrome::kChromeUIWebUIToolbarURL));
   }
 #endif  // !BUILDFLAG(IS_ANDROID)

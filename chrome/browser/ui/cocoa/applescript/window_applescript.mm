@@ -134,9 +134,9 @@ Profile* GetLoadedProfileForProfileAppleScript(ProfileAppleScript* profile) {
   }
 
   BrowserWindowInterface* browser =
-      waap::CreateBrowserWindowAndRecordCreationSource(
+      initial_webui::CreateBrowserWindowAndRecordCreationSource(
           BrowserWindowCreateParams(aProfile, /*from_user_gesture=*/false),
-          waap::NewWindowCreationSource::kNewEmptyWindow);
+          initial_webui::NewWindowCreationSource::kNewEmptyWindow);
   // TODO(crbug.com/452431839): Make a new NewTabTypes enum value for new tabs
   // made with AppleScript requests.
   chrome::NewTab(browser, NewTabTypes::kNewTabCommand);

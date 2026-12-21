@@ -16,13 +16,13 @@ namespace ui {
 class Event;
 }
 
-class WaapUIMetricsService;
+class InitialWebUIMetricsService;
 
-// `WaapUIMetricsRecorder` is responsible for tracking state and timings
-// related to user interactions within the WaaP UIs, which for now is limited to
+// `InitialWebUIMetricsRecorder` is responsible for tracking state and timings
+// related to user interactions within InitialWebUI, which for now is limited to
 // the TopChrome ReloadButton UI.
 // Each ReloadButton instance should own an instance of this recorder.
-class WaapUIMetricsRecorder {
+class InitialWebUIMetricsRecorder {
  public:
   // Input type to activate the ReloadButton for use in this recorder.
   // These values are persisted to logs. Entries should not be renumbered and
@@ -41,12 +41,13 @@ class WaapUIMetricsRecorder {
   // Mode of the ReloadButton for use in this recorder.
   enum class ReloadButtonMode { kReload = 0, kStop = 1, kMaxValue = kStop };
 
-  explicit WaapUIMetricsRecorder(Profile* profile);
+  explicit InitialWebUIMetricsRecorder(Profile* profile);
 
-  WaapUIMetricsRecorder(const WaapUIMetricsRecorder&) = delete;
-  WaapUIMetricsRecorder& operator=(const WaapUIMetricsRecorder&) = delete;
+  InitialWebUIMetricsRecorder(const InitialWebUIMetricsRecorder&) = delete;
+  InitialWebUIMetricsRecorder& operator=(const InitialWebUIMetricsRecorder&) =
+      delete;
 
-  ~WaapUIMetricsRecorder();
+  ~InitialWebUIMetricsRecorder();
 
   // Called at the start of ReloadButton::ButtonPressed.
   void OnButtonPressedStart(const ui::Event& event);
@@ -62,10 +63,9 @@ class WaapUIMetricsRecorder {
   };
 
   // This may be null if profile is null, e.g. in tests. Its lifetime is managed
-  // by the `WaapUIMetricsServiceFactory` and is guaranteed to outlive this
-  // object as long as none null.
-  // Not owned.
-  const raw_ptr<WaapUIMetricsService> waap_service_;
+  // by the `InitialWebUIMetricsServiceFactory` and is guaranteed to outlive
+  // this object as long as none null. Not owned.
+  const raw_ptr<InitialWebUIMetricsService> metrics_service_;
 
   // State related to the last ButtonPressed input event.
   std::optional<LastInputInfo> last_input_info_;

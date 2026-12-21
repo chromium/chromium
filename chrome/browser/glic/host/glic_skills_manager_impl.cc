@@ -177,7 +177,7 @@ void GlicSkillsManagerImpl::OnBrowserWindowCreatedForSkills(
 #if !BUILDFLAG(IS_ANDROID)
   if (auto* manager = InitialWebUIWindowMetricsManager::From(browser_window)) {
     manager->SetWindowCreationInfo(
-        waap::NewWindowCreationSource::kNewEmptyWindow, creation_time);
+        initial_webui::NewWindowCreationSource::kNewEmptyWindow, creation_time);
   }
 #endif
   browser_window->GetWindow()->Show();
@@ -286,7 +286,7 @@ void GlicSkillsManagerImpl::ShowSkillsUiAtRelativePath(
                 if (auto* manager = InitialWebUIWindowMetricsManager::From(
                         browser_window)) {
                   manager->SetWindowCreationInfo(
-                      waap::NewWindowCreationSource::kNewEmptyWindow,
+                      initial_webui::NewWindowCreationSource::kNewEmptyWindow,
                       creation_time);
                 }
 #endif

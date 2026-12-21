@@ -137,9 +137,9 @@ void WindowManagementTool::Invoke(DeprecatedToolCallback callback) {
                          weak_ptr_factory_.GetWeakPtr()));
 #else
       BrowserWindowInterface* browser =
-          waap::CreateBrowserWindowAndRecordCreationSource(
+          initial_webui::CreateBrowserWindowAndRecordCreationSource(
               std::move(params),
-              waap::NewWindowCreationSource::kNewEmptyWindow);
+              initial_webui::NewWindowCreationSource::kNewEmptyWindow);
       if (!browser) {
         OnInvokeFinished(
             MakeResult(mojom::ActionResultCode::kNewTabCreationFailed,

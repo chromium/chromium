@@ -60,8 +60,9 @@ BrowserWindowInterface* CreateAndShowBrowser(Profile* profile,
                                    *profile, user_gesture);
 
   BrowserWindowInterface* browser =
-      waap::CreateBrowserWindowAndRecordCreationSource(
-          std::move(params), waap::NewWindowCreationSource::kExtension);
+      initial_webui::CreateBrowserWindowAndRecordCreationSource(
+          std::move(params),
+          initial_webui::NewWindowCreationSource::kExtension);
   if (!browser) {
     return nullptr;
   }

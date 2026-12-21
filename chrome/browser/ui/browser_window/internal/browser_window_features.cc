@@ -604,7 +604,7 @@ void BrowserWindowFeatures::Init(BrowserWindowInterface* browser) {
     }
 
     if (!webui_browser::IsWebUIBrowserEnabled()) {
-      initial_web_ui_manager_ = std::make_unique<InitialWebUIManager>(browser);
+      initial_webui_manager_ = std::make_unique<InitialWebUIManager>(browser);
     }
 
     if (search::IsInstantExtendedAPIEnabled()) {
@@ -1314,7 +1314,7 @@ void BrowserWindowFeatures::TearDownPreBrowserWindowDestruction() {
   glic_split_button_controller_.reset();
   glic_selection_toolbar_controller_.reset();
   glic_iph_controller_.reset();
-  initial_web_ui_manager_.reset();
+  initial_webui_manager_.reset();
   ai_overlay_dialog_controller_.reset();
 
   // Owned-by-all members.

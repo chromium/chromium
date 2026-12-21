@@ -488,10 +488,10 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
 
     BrowserWindowInterface* browser =
         use_new_window
-            ? waap::CreateBrowserWindowAndRecordCreationSource(
+            ? initial_webui::CreateBrowserWindowAndRecordCreationSource(
                   BrowserWindowCreateParams(profile_,
                                             /* from_user_gesture = */ true),
-                  waap::NewWindowCreationSource::kSessionRestore)
+                  initial_webui::NewWindowCreationSource::kSessionRestore)
             : browser_.get();
     if (!browser) {
       return nullptr;
@@ -582,8 +582,8 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
  private:
   BrowserWindowInterface* CreateWindowForRestore(
       BrowserWindowCreateParams params,
-      waap::NewWindowCreationSource source) {
-    auto* browser = waap::CreateBrowserWindowAndRecordCreationSource(
+      initial_webui::NewWindowCreationSource source) {
+    auto* browser = initial_webui::CreateBrowserWindowAndRecordCreationSource(
         std::move(params), source);
     if (!browser) {
       restore_canceled_ = true;
@@ -607,7 +607,7 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
         always_create_tabbed_browser_) {
       browser = CreateWindowForRestore(
           BrowserWindowCreateParams(profile_, false),
-          waap::NewWindowCreationSource::kSessionRestoreFallback);
+          initial_webui::NewWindowCreationSource::kSessionRestoreFallback);
     }
     if (browser) {
       if (startup_tabs_.empty() ||
@@ -1472,7 +1472,8 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
     }
 
     BrowserWindowInterface* browser_window = CreateWindowForRestore(
-        std::move(params), waap::NewWindowCreationSource::kSessionRestore);
+        std::move(params),
+        initial_webui::NewWindowCreationSource::kSessionRestore);
     if (browser_window) {
       g_is_any_session_restored = true;
     }
@@ -1545,7 +1546,7 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
           BrowserWindowCreateParams::CreationSource::kLastAndUrlsStartupPref;
       if (auto* new_browser = CreateWindowForRestore(
               std::move(params),
-              waap::NewWindowCreationSource::kSessionRestore)) {
+              initial_webui::NewWindowCreationSource::kSessionRestore)) {
         AppendURLsToBrowser(new_browser, startup_tabs_from_last_and_urls_pref);
         new_browser->GetWindow()->Show();
         browser_to_activate = new_browser;

@@ -476,9 +476,9 @@ void ExtensionAppsBase::OpenNativeSettings(const std::string& app_id) {
     BrowserWindowInterface* browser =
         ProfileBrowserCollection::GetForProfile(profile_)->FindTabbedBrowser();
     if (!browser) {
-      browser = waap::CreateBrowserWindowAndRecordCreationSource(
+      browser = initial_webui::CreateBrowserWindowAndRecordCreationSource(
           BrowserWindowCreateParams(profile_, true),
-          waap::NewWindowCreationSource::kNewEmptyWindow);
+          initial_webui::NewWindowCreationSource::kNewEmptyWindow);
     }
 
     chrome::ShowExtensions(browser, extension->id());

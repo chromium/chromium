@@ -702,8 +702,9 @@ ExtensionFunction::ResponseAction WindowsCreateFunction::Run() {
 
 #if !BUILDFLAG(IS_ANDROID)
   BrowserWindowInterface* new_window =
-      waap::CreateBrowserWindowAndRecordCreationSource(
-          std::move(create_params), waap::NewWindowCreationSource::kExtension);
+      initial_webui::CreateBrowserWindowAndRecordCreationSource(
+          std::move(create_params),
+          initial_webui::NewWindowCreationSource::kExtension);
   ExtensionFunction::ResponseValue response =
       OnBrowserWindowCreated(new_window);
   return RespondNow(std::move(response));

@@ -854,7 +854,7 @@ class AppMenuTriggerTimeInteractiveTest
     ASSERT_TRUE(new_browser);
     auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
     ASSERT_TRUE(manager);
-    EXPECT_EQ(waap::NewWindowCreationSource::kNewEmptyWindow,
+    EXPECT_EQ(initial_webui::NewWindowCreationSource::kNewEmptyWindow,
               manager->GetCreationSourceForTesting());
     const base::TimeTicks trigger_time = manager->GetTriggerTimeForTesting();
     EXPECT_FALSE(trigger_time.is_null());

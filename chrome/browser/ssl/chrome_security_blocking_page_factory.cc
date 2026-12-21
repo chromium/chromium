@@ -475,8 +475,9 @@ void ChromeSecurityBlockingPageFactory::
     if (!browser && GetBrowserWindowCreationStatusForProfile(*profile) ==
                         BrowserWindowInterface::CreationStatus::kOk) {
       BrowserWindowCreateParams params(profile, /*from_user_gesture=*/true);
-      browser = waap::CreateBrowserWindowAndRecordCreationSource(
-          std::move(params), waap::NewWindowCreationSource::kNewEmptyWindow);
+      browser = initial_webui::CreateBrowserWindowAndRecordCreationSource(
+          std::move(params),
+          initial_webui::NewWindowCreationSource::kNewEmptyWindow);
     }
 
     if (browser && browser->GetWindow()) {

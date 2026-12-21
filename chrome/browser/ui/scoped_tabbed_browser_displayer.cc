@@ -17,9 +17,9 @@ ScopedTabbedBrowserDisplayer::ScopedTabbedBrowserDisplayer(Profile* profile) {
       ProfileBrowserCollection::GetForProfile(profile)->FindTabbedBrowser();
   if (!browser_ && GetBrowserWindowCreationStatusForProfile(*profile) ==
                        BrowserWindowInterface::CreationStatus::kOk) {
-    browser_ = waap::CreateBrowserWindowAndRecordCreationSource(
+    browser_ = initial_webui::CreateBrowserWindowAndRecordCreationSource(
         BrowserWindowCreateParams(profile, /*from_user_gesture=*/true),
-        waap::NewWindowCreationSource::kNewEmptyWindow);
+        initial_webui::NewWindowCreationSource::kNewEmptyWindow);
   }
 }
 

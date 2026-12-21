@@ -252,19 +252,20 @@ void BrowserControlsService::MaybeRecordInteractionToReloadMetric(
     mojom::ReloadInputType input_type) const {
   auto* profile = webui::GetUserProfile(
       content::WebContents::FromRenderFrameHost(toolbar_rfh_));
-  auto* metrics_service = WaapUIMetricsService::Get(profile);
+  auto* metrics_service = InitialWebUIMetricsService::Get(profile);
   CHECK(metrics_service);
-  std::optional<WaapUIMetricsRecorder::ReloadButtonInputType> target_input_type;
+  std::optional<InitialWebUIMetricsRecorder::ReloadButtonInputType>
+      target_input_type;
   switch (input_type) {
     case mojom::ReloadInputType::kUnspecified:
       break;
     case mojom::ReloadInputType::kMouseRelease:
       target_input_type =
-          WaapUIMetricsRecorder::ReloadButtonInputType::kMouseRelease;
+          InitialWebUIMetricsRecorder::ReloadButtonInputType::kMouseRelease;
       break;
     case mojom::ReloadInputType::kKeyPress:
       target_input_type =
-          WaapUIMetricsRecorder::ReloadButtonInputType::kKeyPress;
+          InitialWebUIMetricsRecorder::ReloadButtonInputType::kKeyPress;
       break;
   }
 

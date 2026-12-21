@@ -474,7 +474,7 @@ IN_PROC_BROWSER_TEST_F(TabGroupEditorBubbleViewDialogBrowserTest,
     ASSERT_TRUE(new_browser);
     auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
     ASSERT_TRUE(manager);
-    EXPECT_EQ(waap::NewWindowCreationSource::kMoveTabsToNewWindow,
+    EXPECT_EQ(initial_webui::NewWindowCreationSource::kMoveTabsToNewWindow,
               manager->GetCreationSourceForTesting());
     EXPECT_EQ(expected_trigger_time, manager->GetTriggerTimeForTesting());
     bubble_destroyed_waiter.Wait();

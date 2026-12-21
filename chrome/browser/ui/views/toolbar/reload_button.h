@@ -22,8 +22,8 @@
 class BrowserWindowInterface;
 class CommandUpdater;
 class InitialWebUIMetricsDispatcher;
+class InitialWebUIMetricsRecorder;
 class Profile;
-class WaapUIMetricsRecorder;
 
 ////////////////////////////////////////////////////////////////////////////////
 //
@@ -45,7 +45,7 @@ class ReloadButton : public ToolbarButton, public ReloadControl {
   explicit ReloadButton(BrowserWindowInterface* browser);
 
   // `profile` is null when the button is hosted outside a browser window, for
-  // example in the ChromeOS login screen captive portal dialog. No WaaP UI
+  // example in the ChromeOS login screen captive portal dialog. No InitialWebUI
   // metrics are recorded in that case.
   ReloadButton(Profile* profile,
                CommandUpdater* command_updater,
@@ -118,7 +118,7 @@ class ReloadButton : public ToolbarButton, public ReloadControl {
   base::OneShotTimer mode_switch_timer_;
 
   // Null when the button has no profile, i.e. it is not in a browser window.
-  const std::unique_ptr<WaapUIMetricsRecorder> metrics_recorder_;
+  const std::unique_ptr<InitialWebUIMetricsRecorder> metrics_recorder_;
 
   // This may be NULL when testing.
   raw_ptr<CommandUpdater> command_updater_;

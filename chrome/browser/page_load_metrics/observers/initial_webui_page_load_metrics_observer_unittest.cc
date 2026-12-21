@@ -394,8 +394,9 @@ TEST_F(InitialWebUIPageLoadMetricsObserverTest,
   InitialWebUIWindowMetricsManager manager(&mock_browser);
   manager.SkipStartupForTesting();
   webui::SetBrowserWindowInterface(web_contents(), &mock_browser);
-  manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kNewEmptyWindow,
-                                base::TimeTicks::Now());
+  manager.SetWindowCreationInfo(
+      initial_webui::NewWindowCreationSource::kNewEmptyWindow,
+      base::TimeTicks::Now());
 
   NavigateAndCommit(GURL(kTestWebUIUrl));
 
@@ -441,8 +442,9 @@ TEST_F(InitialWebUIPageLoadMetricsObserverTest,
   // Simulate window creation consuming the prewarmed WebContents prior to show
   // and first paint.
   webui::SetBrowserWindowInterface(web_contents(), &mock_browser);
-  manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kNewEmptyWindow,
-                                base::TimeTicks::Now());
+  manager.SetWindowCreationInfo(
+      initial_webui::NewWindowCreationSource::kNewEmptyWindow,
+      base::TimeTicks::Now());
 
   page_load_metrics::mojom::PageLoadTiming timing;
   page_load_metrics::InitPageLoadTimingForTest(&timing);

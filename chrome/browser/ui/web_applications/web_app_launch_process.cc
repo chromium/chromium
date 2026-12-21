@@ -507,10 +507,10 @@ BrowserWindowInterface* WebAppLaunchProcess::MaybeFindBrowserForLaunch() const {
 
 BrowserWindowInterface* WebAppLaunchProcess::CreateBrowserForLaunch() {
   if (params_->container == apps::LaunchContainer::kLaunchContainerTab) {
-    return waap::CreateBrowserWindowAndRecordCreationSource(
+    return initial_webui::CreateBrowserWindowAndRecordCreationSource(
         BrowserWindowCreateParams(BrowserWindowInterface::TYPE_NORMAL,
                                   &profile_.get(), params_->from_user_gesture),
-        waap::NewWindowCreationSource::kLaunch);
+        initial_webui::NewWindowCreationSource::kLaunch);
   }
 
   BrowserWindowCreateParams browser_params = web_app::CreateParamsForApp(

@@ -22,7 +22,7 @@ namespace ui {
 struct ColorProviderKey;
 }
 
-namespace waap {
+namespace initial_webui {
 
 // Represents the source of a new browser window creation. Used to slice the
 // InitialWebUI.NewWindow.* histograms. The first window that paints in the
@@ -184,6 +184,6 @@ class PrewarmHelper {
                                            bool create_prefs_tab_helper);
 };
 
-}  // namespace waap
+}  // namespace initial_webui
 
 #endif  // CHROME_BROWSER_UI_INITIAL_WEBUI_INITIAL_WEBUI_UTILS_H_

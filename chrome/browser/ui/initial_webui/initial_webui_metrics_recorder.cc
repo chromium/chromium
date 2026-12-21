@@ -16,13 +16,13 @@ namespace {
 // Converts a ui::EventType to a ReloadButtonInputType.
 // If the event type is not relevant to the ReloadButton, this will fail
 // immediately.
-WaapUIMetricsRecorder::ReloadButtonInputType ToReloadButtonInputType(
+InitialWebUIMetricsRecorder::ReloadButtonInputType ToReloadButtonInputType(
     const ui::EventType& type) {
   switch (type) {
     case ui::EventType::kMouseReleased:
-      return WaapUIMetricsRecorder::ReloadButtonInputType::kMouseRelease;
+      return InitialWebUIMetricsRecorder::ReloadButtonInputType::kMouseRelease;
     case ui::EventType::kKeyPressed:
-      return WaapUIMetricsRecorder::ReloadButtonInputType::kKeyPress;
+      return InitialWebUIMetricsRecorder::ReloadButtonInputType::kKeyPress;
     default:
       NOTREACHED();
   }
@@ -41,13 +41,13 @@ bool IsReloadButtonInputType(const ui::EventType& type) {
 
 }  // namespace
 
-WaapUIMetricsRecorder::WaapUIMetricsRecorder(Profile* profile)
-    : waap_service_(WaapUIMetricsService::Get(profile)) {}
+InitialWebUIMetricsRecorder::InitialWebUIMetricsRecorder(Profile* profile)
+    : metrics_service_(InitialWebUIMetricsService::Get(profile)) {}
 
-WaapUIMetricsRecorder::~WaapUIMetricsRecorder() = default;
+InitialWebUIMetricsRecorder::~InitialWebUIMetricsRecorder() = default;
 
-void WaapUIMetricsRecorder::OnButtonPressedStart(const ui::Event& event) {
-  CHECK(waap_service_);
+void InitialWebUIMetricsRecorder::OnButtonPressedStart(const ui::Event& event) {
+  CHECK(metrics_service_);
   if (!IsReloadButtonInputType(event.type())) {
     return;
   }
@@ -59,16 +59,17 @@ void WaapUIMetricsRecorder::OnButtonPressedStart(const ui::Event& event) {
       .type = input_type,
   });
 
-  waap_service_->OnReloadButtonInput(input_type);
+  metrics_service_->OnReloadButtonInput(input_type);
 }
 
-void WaapUIMetricsRecorder::DidExecuteReloadCommand(base::TimeTicks time) {
-  CHECK(waap_service_);
+void InitialWebUIMetricsRecorder::DidExecuteReloadCommand(
+    base::TimeTicks time) {
+  CHECK(metrics_service_);
   if (!last_input_info_.has_value()) {
     return;
   }
 
-  waap_service_->RecordReloadButtonInteractionToReload(
+  metrics_service_->RecordReloadButtonInteractionToReload(
       last_input_info_->time, time, last_input_info_->type);
   last_input_info_.reset();
 }

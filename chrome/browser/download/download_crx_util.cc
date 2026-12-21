@@ -77,10 +77,10 @@ std::unique_ptr<ExtensionInstallPrompt> CreateExtensionInstallPrompt(
       // handles having an empty ExtensionInstallPrompt.
       return nullptr;
 #else
-      browser = waap::CreateBrowserWindowAndRecordCreationSource(
+      browser = initial_webui::CreateBrowserWindowAndRecordCreationSource(
           BrowserWindowCreateParams(BrowserWindowInterface::TYPE_NORMAL,
                                     profile, true),
-          waap::NewWindowCreationSource::kNewEmptyWindow);
+          initial_webui::NewWindowCreationSource::kNewEmptyWindow);
       if (!browser) {
         return nullptr;
       }

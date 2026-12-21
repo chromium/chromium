@@ -478,6 +478,9 @@ IN_PROC_BROWSER_TEST_F(ProfileKeyedServiceGuestBrowserTest,
 #endif
     "HidDeviceManager",
     "HostContentSettingsMap",
+#if !BUILDFLAG(IS_ANDROID)
+    "InitialWebUIMetricsService",
+#endif  // !BUILDFLAG(IS_ANDROID)
     "LiveCaptionController",
 #if !BUILDFLAG(IS_CHROMEOS)
     // TODO(crbug.com/374351946): Investigate if this is necessary on CrOS.
@@ -534,7 +537,6 @@ IN_PROC_BROWSER_TEST_F(ProfileKeyedServiceGuestBrowserTest,
     "UsbDeviceResourceManager",
 #if !BUILDFLAG(IS_ANDROID)
     "UserEducationService",
-    "WaapUIMetricsService",
 #endif  // !BUILDFLAG(IS_ANDROID)
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
     "sct_reporting::Factory",

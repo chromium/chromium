@@ -298,7 +298,7 @@ class ReloadButtonMetricsTest : public ChromeViewsTestBase,
   void SetUp() override {
     ChromeViewsTestBase::SetUp();
     profile_ = std::make_unique<TestingProfile>();
-    WaapUIMetricsServiceFactory::GetForProfile(profile_.get());
+    InitialWebUIMetricsServiceFactory::GetForProfile(profile_.get());
 
     command_updater_ = std::make_unique<CommandUpdaterImpl>(nullptr);
 
@@ -414,7 +414,7 @@ TEST_F(ReloadButtonMetricsTest, LogInteractionToReloadMetric) {
   views::test::ButtonTestApi(reload_button()).NotifyClick(click_event);
 
   // It should log immediately (synchronously) because we call
-  // WaapUIMetricsService.
+  // InitialWebUIMetricsService.
   histogram_tester().ExpectTotalCount(
       "InitialWebUI.ReloadButton.InteractionToReload.MouseRelease", 1);
   histogram_tester().ExpectTotalCount(
@@ -430,10 +430,10 @@ TEST_F(ReloadButtonMetricsTest, LogInputCountMetric) {
   views::test::ButtonTestApi(reload_button()).NotifyClick(click_event);
   histogram_tester().ExpectBucketCount(
       "InitialWebUI.ReloadButton.InputCount",
-      WaapUIMetricsRecorder::ReloadButtonInputType::kMouseRelease, 1);
+      InitialWebUIMetricsRecorder::ReloadButtonInputType::kMouseRelease, 1);
   histogram_tester().ExpectBucketCount(
       "InitialWebUI.ReloadButton.InputCount",
-      WaapUIMetricsRecorder::ReloadButtonInputType::kKeyPress, 0);
+      InitialWebUIMetricsRecorder::ReloadButtonInputType::kKeyPress, 0);
 
   // TODO(crbug.com/448794588): Test or remove key input event.
 }
@@ -469,7 +469,7 @@ TEST_F(ReloadButtonTest, AnimateTransitionsOnButtonPress) {
 
 // A button hosted outside a browser window, such as the one in the ChromeOS
 // login screen captive portal dialog, has no profile. Clicking it must not
-// crash and must not record WaaP UI metrics.
+// crash and must not record InitialWebUI metrics.
 using ReloadButtonWithoutProfileTest = ChromeViewsTestBase;
 
 TEST_F(ReloadButtonWithoutProfileTest, ClickRecordsNoMetrics) {
@@ -497,7 +497,7 @@ class ReloadButtonWindowMetricsTest : public ChromeViewsTestBase {
     ChromeViewsTestBase::SetUp();
     InitialWebUIWindowMetricsManager::ResetForTesting();
     profile_ = std::make_unique<TestingProfile>();
-    WaapUIMetricsServiceFactory::GetForProfile(profile_.get());
+    InitialWebUIMetricsServiceFactory::GetForProfile(profile_.get());
 
     EXPECT_CALL(browser_window_, GetProfile())
         .WillRepeatedly(testing::Return(profile_.get()));
@@ -543,7 +543,7 @@ TEST_F(ReloadButtonWindowMetricsTest, RecordsNewWindowPaintsThroughDispatcher) {
   manager_->SkipStartupForTesting();
   const base::TimeTicks start_time = base::TimeTicks::Now();
   manager_->SetWindowCreationInfo(
-      waap::NewWindowCreationSource::kNewEmptyWindow, start_time);
+      initial_webui::NewWindowCreationSource::kNewEmptyWindow, start_time);
   ReloadButton button(profile_.get(), /*command_updater=*/nullptr,
                       &manager_->GetMetricsDispatcher());
 

@@ -559,8 +559,8 @@ WebUIToolbarWebView::WebUIToolbarWebView(
   } else {
     // The WebContents is created here rather than by `web_view`, so that it is
     // created for the initial WebUI.
-    toolbar_contents =
-        waap::PrewarmHelper::CreateWebUIContents(contents_profile, url);
+    toolbar_contents = initial_webui::PrewarmHelper::CreateWebUIContents(
+        contents_profile, url);
     InitialWebUIManager::ConfigureToolbarWebContents(toolbar_contents.get(),
                                                      browser);
     if (manager) {

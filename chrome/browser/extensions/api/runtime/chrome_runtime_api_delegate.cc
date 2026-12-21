@@ -454,8 +454,8 @@ void ChromeRuntimeAPIDelegate::OpenOptionsPage(
 #else
     // Other platforms create windows synchronously. Fallthrough and open
     // the options page afterwards.
-    browser = waap::CreateBrowserWindowAndRecordCreationSource(
-        std::move(params), waap::NewWindowCreationSource::kExtension);
+    browser = initial_webui::CreateBrowserWindowAndRecordCreationSource(
+        std::move(params), initial_webui::NewWindowCreationSource::kExtension);
     CHECK(browser);
 #endif
   }

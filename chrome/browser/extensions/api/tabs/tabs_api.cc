@@ -1178,8 +1178,8 @@ void TabsCreateFunction::OnBrowserWindowCreated(
 
 #if !BUILDFLAG(IS_ANDROID)
   if (auto* manager = InitialWebUIWindowMetricsManager::From(browser)) {
-    manager->SetWindowCreationInfo(waap::NewWindowCreationSource::kExtension,
-                                   creation_time);
+    manager->SetWindowCreationInfo(
+        initial_webui::NewWindowCreationSource::kExtension, creation_time);
   }
 #endif
 

@@ -139,7 +139,7 @@ IN_PROC_BROWSER_TEST_F(InProcessBrowserTest,
   EXPECT_EQ(BrowserWindowInterface::TYPE_NORMAL, new_browser->GetType());
   auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
   ASSERT_TRUE(manager);
-  EXPECT_EQ(waap::NewWindowCreationSource::kTest,
+  EXPECT_EQ(initial_webui::NewWindowCreationSource::kTest,
             manager->GetCreationSourceForTesting());
 }
 
@@ -159,7 +159,7 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(BrowserWindowInterface::TYPE_NORMAL, new_browser->GetType());
   auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
   ASSERT_TRUE(manager);
-  EXPECT_EQ(waap::NewWindowCreationSource::kTest,
+  EXPECT_EQ(initial_webui::NewWindowCreationSource::kTest,
             manager->GetCreationSourceForTesting());
 }
 

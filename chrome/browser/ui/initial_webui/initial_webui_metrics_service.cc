@@ -33,25 +33,26 @@ bool g_is_startup_process_recorded = false;
 
 // Returns the `CreationSource` histogram variant for `source`.
 // LINT.IfChange(CreationSourceToString)
-std::string_view CreationSourceToString(waap::NewWindowCreationSource source) {
+std::string_view CreationSourceToString(
+    initial_webui::NewWindowCreationSource source) {
   switch (source) {
-    case waap::NewWindowCreationSource::kSessionRestore:
+    case initial_webui::NewWindowCreationSource::kSessionRestore:
       return ".SessionRestore";
-    case waap::NewWindowCreationSource::kSessionRestoreFallback:
+    case initial_webui::NewWindowCreationSource::kSessionRestoreFallback:
       return ".SessionRestoreFallback";
-    case waap::NewWindowCreationSource::kDragToNewWindow:
+    case initial_webui::NewWindowCreationSource::kDragToNewWindow:
       return ".DragToNewWindow";
-    case waap::NewWindowCreationSource::kNewEmptyWindow:
+    case initial_webui::NewWindowCreationSource::kNewEmptyWindow:
       return ".NewEmptyWindow";
-    case waap::NewWindowCreationSource::kMoveTabsToNewWindow:
+    case initial_webui::NewWindowCreationSource::kMoveTabsToNewWindow:
       return ".MoveTabsToNewWindow";
-    case waap::NewWindowCreationSource::kLaunch:
+    case initial_webui::NewWindowCreationSource::kLaunch:
       return ".Launch";
-    case waap::NewWindowCreationSource::kNavigation:
+    case initial_webui::NewWindowCreationSource::kNavigation:
       return ".Navigation";
-    case waap::NewWindowCreationSource::kExtension:
+    case initial_webui::NewWindowCreationSource::kExtension:
       return ".Extension";
-    case waap::NewWindowCreationSource::kTest:
+    case initial_webui::NewWindowCreationSource::kTest:
       NOTREACHED();
   }
   NOTREACHED();
@@ -59,11 +60,11 @@ std::string_view CreationSourceToString(waap::NewWindowCreationSource source) {
 // LINT.ThenChange(//tools/metrics/histograms/metadata/ui/histograms.xml:CreationSource)
 
 std::string_view ReloadButtonInputTypeToString(
-    WaapUIMetricsRecorder::ReloadButtonInputType type) {
+    InitialWebUIMetricsRecorder::ReloadButtonInputType type) {
   switch (type) {
-    case WaapUIMetricsRecorder::ReloadButtonInputType::kMouseRelease:
+    case InitialWebUIMetricsRecorder::ReloadButtonInputType::kMouseRelease:
       return ".MouseRelease";
-    case WaapUIMetricsRecorder::ReloadButtonInputType::kKeyPress:
+    case InitialWebUIMetricsRecorder::ReloadButtonInputType::kKeyPress:
       return ".KeyPress";
   }
   NOTREACHED();
@@ -167,13 +168,13 @@ void RecordStartupPaintMetric(std::string_view paint_metric_base,
 // is for a profile with or without existing browser window for the given
 // `paint_metric_base`.
 void RecordNewWindowPaintMetric(std::string_view paint_metric_base,
-                                waap::NewWindowCreationSource source,
+                                initial_webui::NewWindowCreationSource source,
                                 bool with_existing_window,
                                 base::TimeTicks start_time,
                                 base::TimeTicks paint_time) {
   CHECK(!start_time.is_null());
   CHECK(!paint_time.is_null());
-  if (source == waap::NewWindowCreationSource::kTest) {
+  if (source == initial_webui::NewWindowCreationSource::kTest) {
     return;
   }
 
@@ -198,29 +199,30 @@ void RecordNewWindowPaintMetric(std::string_view paint_metric_base,
 
 }  // namespace
 
-WaapUIMetricsService::WaapUIMetricsService(
-    base::PassKey<WaapUIMetricsServiceFactory>) {}
+InitialWebUIMetricsService::InitialWebUIMetricsService(
+    base::PassKey<InitialWebUIMetricsServiceFactory>) {}
 
-WaapUIMetricsService::~WaapUIMetricsService() = default;
+InitialWebUIMetricsService::~InitialWebUIMetricsService() = default;
 
 // static
-WaapUIMetricsService* WaapUIMetricsService::Get(Profile* profile) {
-  return WaapUIMetricsServiceFactory::GetForProfile(profile);
+InitialWebUIMetricsService* InitialWebUIMetricsService::Get(Profile* profile) {
+  return InitialWebUIMetricsServiceFactory::GetForProfile(profile);
 }
 
-void WaapUIMetricsService::OnBrowserWindowCreated() {
+void InitialWebUIMetricsService::OnBrowserWindowCreated() {
   base::UmaHistogramEnumeration("InitialWebUI.View.Creation",
                                 InitialWebUIView::kBrowserWindow);
 }
 
-void WaapUIMetricsService::OnReloadButtonCreated() {
+void InitialWebUIMetricsService::OnReloadButtonCreated() {
   base::UmaHistogramEnumeration("InitialWebUI.View.Creation",
                                 InitialWebUIView::kReloadButton);
 }
 
-void WaapUIMetricsService::OnReloadButtonRendererProcessCreatedAndLaunched(
-    base::TimeTicks created_timestamp,
-    base::TimeTicks launched_timestamp) {
+void InitialWebUIMetricsService::
+    OnReloadButtonRendererProcessCreatedAndLaunched(
+        base::TimeTicks created_timestamp,
+        base::TimeTicks launched_timestamp) {
   if (g_is_startup_process_recorded) {
     return;
   }
@@ -244,7 +246,7 @@ void WaapUIMetricsService::OnReloadButtonRendererProcessCreatedAndLaunched(
 }
 
 // static
-void WaapUIMetricsService::ResetForTesting() {
+void InitialWebUIMetricsService::ResetForTesting() {
   g_is_browser_window_first_paint_recorded = false;
   g_is_first_paint_recorded = false;
   g_is_first_contentful_paint_recorded = false;
@@ -253,7 +255,7 @@ void WaapUIMetricsService::ResetForTesting() {
 }
 
 // static
-void WaapUIMetricsService::SkipStartupForTesting() {
+void InitialWebUIMetricsService::SkipStartupForTesting() {
   g_is_browser_window_first_paint_recorded = true;
   g_is_first_paint_recorded = true;
   g_is_first_contentful_paint_recorded = true;
@@ -261,21 +263,21 @@ void WaapUIMetricsService::SkipStartupForTesting() {
 }
 
 // static
-bool WaapUIMetricsService::IsStartupBrowserWindowFirstPaintRecorded() {
+bool InitialWebUIMetricsService::IsStartupBrowserWindowFirstPaintRecorded() {
   return g_is_browser_window_first_paint_recorded;
 }
 
 // static
-bool WaapUIMetricsService::IsStartupFirstPaintRecorded() {
+bool InitialWebUIMetricsService::IsStartupFirstPaintRecorded() {
   return g_is_first_paint_recorded;
 }
 
 // static
-bool WaapUIMetricsService::IsStartupFirstContentfulPaintRecorded() {
+bool InitialWebUIMetricsService::IsStartupFirstContentfulPaintRecorded() {
   return g_is_first_contentful_paint_recorded;
 }
 
-void WaapUIMetricsService::OnBrowserWindowFirstPresentation(
+void InitialWebUIMetricsService::OnBrowserWindowFirstPresentation(
     base::TimeTicks time) {
   // It is possible for the presentation feedback to have a null timestamp even
   // if the presentation was considered successful (e.g. if the OS/driver
@@ -295,7 +297,7 @@ void WaapUIMetricsService::OnBrowserWindowFirstPresentation(
   RecordStartupPaintMetric("BrowserWindow.FirstPaint", time_origin, time);
 }
 
-void WaapUIMetricsService::OnFirstPaint(base::TimeTicks time) {
+void InitialWebUIMetricsService::OnFirstPaint(base::TimeTicks time) {
   // See https://crbug.com/464980749#comment10 for why we skip for null.
   if (time.is_null()) {
     return;
@@ -312,7 +314,7 @@ void WaapUIMetricsService::OnFirstPaint(base::TimeTicks time) {
   RecordStartupPaintMetric("ReloadButton.FirstPaint", time_origin, time);
 }
 
-void WaapUIMetricsService::OnFirstContentfulPaint(base::TimeTicks time) {
+void InitialWebUIMetricsService::OnFirstContentfulPaint(base::TimeTicks time) {
   // See https://crbug.com/464980749#comment10 for why we skip for null.
   if (time.is_null()) {
     return;
@@ -330,8 +332,8 @@ void WaapUIMetricsService::OnFirstContentfulPaint(base::TimeTicks time) {
                            time);
 }
 
-void WaapUIMetricsService::OnNewWindowBrowserWindowFirstPresentation(
-    waap::NewWindowCreationSource source,
+void InitialWebUIMetricsService::OnNewWindowBrowserWindowFirstPresentation(
+    initial_webui::NewWindowCreationSource source,
     bool with_existing_window,
     base::TimeTicks start_time,
     base::TimeTicks paint_time,
@@ -342,15 +344,16 @@ void WaapUIMetricsService::OnNewWindowBrowserWindowFirstPresentation(
 
   // Session restores have no single per-window trigger.
   if (!trigger_time.is_null() && trigger_time <= start_time &&
-      source != waap::NewWindowCreationSource::kSessionRestore &&
-      source != waap::NewWindowCreationSource::kSessionRestoreFallback) {
+      source != initial_webui::NewWindowCreationSource::kSessionRestore &&
+      source !=
+          initial_webui::NewWindowCreationSource::kSessionRestoreFallback) {
     RecordNewWindowPaintMetric("BrowserWindow.FirstPaint.FromTrigger3", source,
                                with_existing_window, trigger_time, paint_time);
   }
 }
 
-void WaapUIMetricsService::OnNewWindowReloadButtonFirstPaint(
-    waap::NewWindowCreationSource source,
+void InitialWebUIMetricsService::OnNewWindowReloadButtonFirstPaint(
+    initial_webui::NewWindowCreationSource source,
     bool with_existing_window,
     base::TimeTicks start_time,
     base::TimeTicks paint_time) {
@@ -358,8 +361,8 @@ void WaapUIMetricsService::OnNewWindowReloadButtonFirstPaint(
                              with_existing_window, start_time, paint_time);
 }
 
-void WaapUIMetricsService::OnNewWindowReloadButtonFirstContentfulPaint(
-    waap::NewWindowCreationSource source,
+void InitialWebUIMetricsService::OnNewWindowReloadButtonFirstContentfulPaint(
+    initial_webui::NewWindowCreationSource source,
     bool with_existing_window,
     base::TimeTicks start_time,
     base::TimeTicks paint_time) {
@@ -368,61 +371,65 @@ void WaapUIMetricsService::OnNewWindowReloadButtonFirstContentfulPaint(
       with_existing_window, start_time, paint_time);
 }
 
-void WaapUIMetricsService::OnStartupBrowserWindowToReloadButtonFirstPaintGap(
-    base::TimeTicks browser_window_paint_time,
-    base::TimeTicks reload_button_paint_time) {
+void InitialWebUIMetricsService::
+    OnStartupBrowserWindowToReloadButtonFirstPaintGap(
+        base::TimeTicks browser_window_paint_time,
+        base::TimeTicks reload_button_paint_time) {
   RecordStartupPaintMetric("BrowserWindowToReloadButton.FirstPaintGap",
                            browser_window_paint_time, reload_button_paint_time);
 }
 
-void WaapUIMetricsService::OnNewWindowBrowserWindowToReloadButtonFirstPaintGap(
-    waap::NewWindowCreationSource source,
-    bool with_existing_window,
-    base::TimeTicks browser_window_paint_time,
-    base::TimeTicks reload_button_paint_time) {
+void InitialWebUIMetricsService::
+    OnNewWindowBrowserWindowToReloadButtonFirstPaintGap(
+        initial_webui::NewWindowCreationSource source,
+        bool with_existing_window,
+        base::TimeTicks browser_window_paint_time,
+        base::TimeTicks reload_button_paint_time) {
   RecordNewWindowPaintMetric("BrowserWindowToReloadButton.FirstPaintGap3",
                              source, with_existing_window,
                              browser_window_paint_time,
                              reload_button_paint_time);
 }
 
-void WaapUIMetricsService::OnInitialWebUISurfaceSyncResult(
-    waap::InitialWebUISurfaceSyncResult result) {
+void InitialWebUIMetricsService::OnInitialWebUISurfaceSyncResult(
+    initial_webui::InitialWebUISurfaceSyncResult result) {
   base::UmaHistogramEnumeration(
       BuildReloadButtonHistogramName("SurfaceSync.Result"), result);
 }
 
-void WaapUIMetricsService::OnSurfaceSyncTimeToPaintAfterBrowserPresentation(
-    base::TimeDelta delta) {
+void InitialWebUIMetricsService::
+    OnSurfaceSyncTimeToPaintAfterBrowserPresentation(base::TimeDelta delta) {
   RecordReloadButtonPaintDuration(
       "SurfaceSync.TimeToPaintAfterBrowserPresentation", delta);
 }
 
-void WaapUIMetricsService::OnStartupBrowserWindowShowRequestedToFirstPaint(
-    base::TimeTicks request_time,
-    base::TimeTicks paint_time) {
+void InitialWebUIMetricsService::
+    OnStartupBrowserWindowShowRequestedToFirstPaint(
+        base::TimeTicks request_time,
+        base::TimeTicks paint_time) {
   RecordStartupPaintMetric("BrowserWindow.ShowRequestedToFirstPaint",
                            request_time, paint_time);
 }
 
-void WaapUIMetricsService::OnNewWindowBrowserWindowShowRequestedToFirstPaint(
-    waap::NewWindowCreationSource source,
-    bool with_existing_window,
-    base::TimeTicks request_time,
-    base::TimeTicks paint_time) {
+void InitialWebUIMetricsService::
+    OnNewWindowBrowserWindowShowRequestedToFirstPaint(
+        initial_webui::NewWindowCreationSource source,
+        bool with_existing_window,
+        base::TimeTicks request_time,
+        base::TimeTicks paint_time) {
   RecordNewWindowPaintMetric("BrowserWindow.ShowRequestedToFirstPaint3", source,
                              with_existing_window, request_time, paint_time);
 }
 
-void WaapUIMetricsService::OnStartupBrowserWindowClosedBeforeFirstPaint(
+void InitialWebUIMetricsService::OnStartupBrowserWindowClosedBeforeFirstPaint(
     base::TimeTicks request_time,
     base::TimeTicks close_time) {
   RecordStartupPaintMetric("BrowserWindow.ClosedBeforeFirstPaint", request_time,
                            close_time);
 }
 
-void WaapUIMetricsService::OnNewWindowBrowserWindowClosedBeforeFirstPaint(
-    waap::NewWindowCreationSource source,
+void InitialWebUIMetricsService::OnNewWindowBrowserWindowClosedBeforeFirstPaint(
+    initial_webui::NewWindowCreationSource source,
     bool with_existing_window,
     base::TimeTicks start_time,
     base::TimeTicks close_time) {
@@ -430,17 +437,16 @@ void WaapUIMetricsService::OnNewWindowBrowserWindowClosedBeforeFirstPaint(
                              with_existing_window, start_time, close_time);
 }
 
-
-void WaapUIMetricsService::OnReloadButtonInput(
-    WaapUIMetricsRecorder::ReloadButtonInputType input_type) {
+void InitialWebUIMetricsService::OnReloadButtonInput(
+    InitialWebUIMetricsRecorder::ReloadButtonInputType input_type) {
   auto name = BuildReloadButtonHistogramName("InputCount");
   base::UmaHistogramEnumeration(name, input_type);
 }
 
-void WaapUIMetricsService::RecordReloadButtonInteractionToReload(
+void InitialWebUIMetricsService::RecordReloadButtonInteractionToReload(
     base::TimeTicks interaction_ticks,
     base::TimeTicks execution_ticks,
-    WaapUIMetricsRecorder::ReloadButtonInputType input_type) {
+    InitialWebUIMetricsRecorder::ReloadButtonInputType input_type) {
   const base::TimeDelta duration =
       std::max(base::TimeDelta(), execution_ticks - interaction_ticks);
   const std::string name = BuildReloadButtonHistogramName(

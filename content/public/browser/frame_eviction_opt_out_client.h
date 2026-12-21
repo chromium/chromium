@@ -10,9 +10,9 @@
 
 class WebUIToolbarWebView;
 
-namespace waap {
+namespace initial_webui {
 class PrewarmHelper;
-}  // namespace waap
+}  // namespace initial_webui
 
 namespace content {
 
@@ -40,7 +40,7 @@ class CONTENT_EXPORT FrameEvictionOptOutClient {
 
  private:
   friend class ::WebUIToolbarWebView;
-  friend class waap::PrewarmHelper;
+  friend class initial_webui::PrewarmHelper;
 
   static PassKey GetPassKey();
 };

@@ -149,9 +149,9 @@ bool OpenDeprecatedApplicationPrompt(Profile* profile,
 
   BrowserWindowCreateParams create_params(profile, /*from_user_gesture=*/false);
   BrowserWindowInterface* browser =
-      waap::CreateBrowserWindowAndRecordCreationSource(
+      initial_webui::CreateBrowserWindowAndRecordCreationSource(
           std::move(create_params),
-          waap::NewWindowCreationSource::kNewEmptyWindow);
+          initial_webui::NewWindowCreationSource::kNewEmptyWindow);
 
   GURL url;
   if (extensions::util::IsExtensionForceInstalled(app_id, profile)) {

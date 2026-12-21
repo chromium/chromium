@@ -12,7 +12,7 @@
 
 class BrowserWindowInterface;
 
-namespace waap {
+namespace initial_webui {
 
 // Creates a new browser window via `CreateBrowserWindow()` and records
 // `creation_source`, the pre-creation timestamp, and `trigger_time` on the
@@ -32,6 +32,6 @@ void CreateBrowserWindowAndRecordCreationSource(
     NewWindowCreationSource creation_source,
     base::OnceCallback<void(BrowserWindowInterface*)> callback);
 
-}  // namespace waap
+}  // namespace initial_webui
 
 #endif  // CHROME_BROWSER_UI_INITIAL_WEBUI_WINDOW_CREATION_H_

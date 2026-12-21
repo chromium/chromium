@@ -1124,6 +1124,8 @@ void ChromeBrowserMainExtraPartsProfiles::
   if (base::FeatureList::IsEnabled(features::kIndigo)) {
     indigo::IndigoServiceFactory::GetInstance();
   }
+  InitialWebUIMetricsServiceFactory::GetInstance();
+  InitialWebUIProfileServiceFactory::GetInstance();
 #endif  // !BUILDFLAG(IS_ANDROID)
   InMemoryURLIndexFactory::GetInstance();
   visited_url_ranking::VisitedURLRankingServiceFactory::GetInstance();
@@ -1595,10 +1597,6 @@ void ChromeBrowserMainExtraPartsProfiles::
   UserEventServiceFactory::GetInstance();
 #if BUILDFLAG(IS_ANDROID)
   visited_url_ranking::GroupSuggestionsServiceFactory::GetInstance();
-#endif
-#if !BUILDFLAG(IS_ANDROID)
-  InitialWebUIProfileServiceFactory::GetInstance();
-  WaapUIMetricsServiceFactory::GetInstance();
 #endif
 #if BUILDFLAG(ENABLE_EXTENSIONS)
   web_app::IsolatedWebAppReaderRegistryFactory::GetInstance();

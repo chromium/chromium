@@ -135,7 +135,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
 #endif
 
-namespace waap {
+namespace initial_webui {
 namespace {
 
 constexpr char kTestMetricName[] =
@@ -673,8 +673,9 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
   BrowserWindowCreateParams params(browser()->GetProfile(),
                                    /*from_user_gesture=*/true);
   BrowserWindowInterface* new_browser =
-      waap::CreateBrowserWindowAndRecordCreationSource(
-          std::move(params), waap::NewWindowCreationSource::kNewEmptyWindow);
+      initial_webui::CreateBrowserWindowAndRecordCreationSource(
+          std::move(params),
+          initial_webui::NewWindowCreationSource::kNewEmptyWindow);
 
   if (auto* manager = InitialWebUIWindowMetricsManager::From(new_browser)) {
     manager->SkipStartupForTesting();
@@ -706,8 +707,9 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
   BrowserWindowCreateParams params(browser()->GetProfile(),
                                    /*from_user_gesture=*/true);
   BrowserWindowInterface* new_browser =
-      waap::CreateBrowserWindowAndRecordCreationSource(
-          std::move(params), waap::NewWindowCreationSource::kNavigation);
+      initial_webui::CreateBrowserWindowAndRecordCreationSource(
+          std::move(params),
+          initial_webui::NewWindowCreationSource::kNavigation);
 
   auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
   ASSERT_TRUE(manager);
@@ -742,8 +744,9 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
   BrowserWindowCreateParams params(browser()->GetProfile(),
                                    /*from_user_gesture=*/true);
   BrowserWindowInterface* new_browser =
-      waap::CreateBrowserWindowAndRecordCreationSource(
-          std::move(params), waap::NewWindowCreationSource::kNavigation);
+      initial_webui::CreateBrowserWindowAndRecordCreationSource(
+          std::move(params),
+          initial_webui::NewWindowCreationSource::kNavigation);
 
   auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
   ASSERT_TRUE(manager);
@@ -777,8 +780,9 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
   BrowserWindowCreateParams params(browser()->GetProfile(),
                                    /*from_user_gesture=*/true);
   BrowserWindowInterface* new_browser =
-      waap::CreateBrowserWindowAndRecordCreationSource(
-          std::move(params), waap::NewWindowCreationSource::kNavigation);
+      initial_webui::CreateBrowserWindowAndRecordCreationSource(
+          std::move(params),
+          initial_webui::NewWindowCreationSource::kNavigation);
 
   auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
   ASSERT_TRUE(manager);
@@ -812,8 +816,9 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
     BrowserWindowCreateParams params(browser()->GetProfile(),
                                      /*from_user_gesture=*/true);
     BrowserWindowInterface* new_browser =
-        waap::CreateBrowserWindowAndRecordCreationSource(
-            std::move(params), waap::NewWindowCreationSource::kNavigation);
+        initial_webui::CreateBrowserWindowAndRecordCreationSource(
+            std::move(params),
+            initial_webui::NewWindowCreationSource::kNavigation);
 
     auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
     ASSERT_TRUE(manager);
@@ -925,8 +930,8 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINonReloadToolbarBrowserTest,
 class InitialWebUIWindowCreationSourceBrowserTest
     : public InitialWebUIBrowserTestBase {
  protected:
-  static std::optional<waap::NewWindowCreationSource> GetCreationSource(
-      BrowserWindowInterface* browser) {
+  static std::optional<initial_webui::NewWindowCreationSource>
+  GetCreationSource(BrowserWindowInterface* browser) {
     auto* manager = InitialWebUIWindowMetricsManager::From(browser);
     CHECK(manager);
     return manager->GetCreationSourceForTesting();
@@ -942,7 +947,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest,
       ui_test_utils::GetBrowserNotInSet({browser()});
   ASSERT_TRUE(new_browser);
   EXPECT_EQ(GetCreationSource(new_browser),
-            waap::NewWindowCreationSource::kNewEmptyWindow);
+            initial_webui::NewWindowCreationSource::kNewEmptyWindow);
 }
 
 IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest,
@@ -959,7 +964,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest,
       ui_test_utils::GetBrowserNotInSet({browser()});
   ASSERT_TRUE(new_browser);
   EXPECT_EQ(GetCreationSource(new_browser),
-            waap::NewWindowCreationSource::kMoveTabsToNewWindow);
+            initial_webui::NewWindowCreationSource::kMoveTabsToNewWindow);
 }
 
 // Non-process-startup browser launches don't happen on ChromeOS.
@@ -977,7 +982,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest, Launch) {
       ui_test_utils::GetBrowserNotInSet({browser()});
   ASSERT_TRUE(new_browser);
   EXPECT_EQ(GetCreationSource(new_browser),
-            waap::NewWindowCreationSource::kLaunch);
+            initial_webui::NewWindowCreationSource::kLaunch);
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
@@ -993,7 +998,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest,
   ASSERT_TRUE(new_browser);
   ASSERT_NE(new_browser, browser());
   EXPECT_EQ(GetCreationSource(new_browser),
-            waap::NewWindowCreationSource::kSessionRestoreFallback);
+            initial_webui::NewWindowCreationSource::kSessionRestoreFallback);
 }
 
 IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest,
@@ -1008,7 +1013,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest,
       ui_test_utils::GetBrowserNotInSet({browser()});
   ASSERT_TRUE(new_browser);
   EXPECT_EQ(GetCreationSource(new_browser),
-            waap::NewWindowCreationSource::kNavigation);
+            initial_webui::NewWindowCreationSource::kNavigation);
 }
 
 IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest, Extension) {
@@ -1023,7 +1028,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest, Extension) {
       ui_test_utils::GetBrowserNotInSet({browser()});
   ASSERT_TRUE(new_browser);
   EXPECT_EQ(GetCreationSource(new_browser),
-            waap::NewWindowCreationSource::kExtension);
+            initial_webui::NewWindowCreationSource::kExtension);
 }
 
 IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest,
@@ -1043,7 +1048,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest,
       ui_test_utils::GetBrowserNotInSet({browser()});
   ASSERT_TRUE(restored_browser);
   EXPECT_EQ(GetCreationSource(restored_browser),
-            waap::NewWindowCreationSource::kSessionRestore);
+            initial_webui::NewWindowCreationSource::kSessionRestore);
 }
 
 IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest,
@@ -1052,7 +1057,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest,
       CreateBrowser(browser()->GetProfile());
   ASSERT_TRUE(new_browser);
   EXPECT_EQ(GetCreationSource(new_browser),
-            waap::NewWindowCreationSource::kTest);
+            initial_webui::NewWindowCreationSource::kTest);
 }
 
 // TODO(crbug.com/490810407): Verify that `NavigationTimeline` UKM is recorded.
@@ -1329,8 +1334,9 @@ IN_PROC_BROWSER_TEST_F(InitialWebUISurfaceSyncBrowserTest,
   BrowserWindowCreateParams params(browser()->GetProfile(),
                                    /*from_user_gesture=*/true);
   BrowserWindowInterface* new_browser =
-      waap::CreateBrowserWindowAndRecordCreationSource(
-          std::move(params), waap::NewWindowCreationSource::kNewEmptyWindow);
+      initial_webui::CreateBrowserWindowAndRecordCreationSource(
+          std::move(params),
+          initial_webui::NewWindowCreationSource::kNewEmptyWindow);
 
   if (auto* manager = InitialWebUIWindowMetricsManager::From(new_browser)) {
     manager->SkipStartupForTesting();
@@ -1361,8 +1367,9 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
                                    /*from_user_gesture=*/true);
   params.initial_show_state = ui::mojom::WindowShowState::kMinimized;
   BrowserWindowInterface* new_browser =
-      waap::CreateBrowserWindowAndRecordCreationSource(
-          std::move(params), waap::NewWindowCreationSource::kNewEmptyWindow);
+      initial_webui::CreateBrowserWindowAndRecordCreationSource(
+          std::move(params),
+          initial_webui::NewWindowCreationSource::kNewEmptyWindow);
 
   if (auto* manager = InitialWebUIWindowMetricsManager::From(new_browser)) {
     manager->SkipStartupForTesting();
@@ -3705,4 +3712,4 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIUnboundStartupPrerenderBrowserTest,
                                    ".inert"));
   EXPECT_TRUE(WaitForUnboundSpare());
 }
-}  // namespace waap
+}  // namespace initial_webui

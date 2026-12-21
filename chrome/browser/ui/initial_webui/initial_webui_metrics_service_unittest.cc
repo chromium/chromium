@@ -20,17 +20,17 @@ const base::TimeDelta kTestLatency = base::Milliseconds(100);
 
 }  // namespace
 
-class WaapUIMetricsServiceTest : public testing::Test {
+class InitialWebUIMetricsServiceTest : public testing::Test {
  public:
-  WaapUIMetricsServiceTest() = default;
-  ~WaapUIMetricsServiceTest() override = default;
+  InitialWebUIMetricsServiceTest() = default;
+  ~InitialWebUIMetricsServiceTest() override = default;
 
   void SetUp() override {
     startup_metric_utils::GetBrowser().ResetSessionForTesting();
-    WaapUIMetricsService::ResetForTesting();
+    InitialWebUIMetricsService::ResetForTesting();
   }
 
-  void TearDown() override { WaapUIMetricsService::ResetForTesting(); }
+  void TearDown() override { InitialWebUIMetricsService::ResetForTesting(); }
 
  protected:
   base::HistogramTester* histogram_tester() { return &histogram_tester_; }
@@ -45,9 +45,9 @@ class WaapUIMetricsServiceTest : public testing::Test {
 #if !BUILDFLAG(IS_CHROMEOS)
 // Tests that the OnFirstPaint method records a histogram on the first call,
 // and does not record it again on subsequent calls.
-TEST_F(WaapUIMetricsServiceTest, OnFirstPaint) {
-  WaapUIMetricsService* service =
-      WaapUIMetricsServiceFactory::GetForProfile(profile());
+TEST_F(InitialWebUIMetricsServiceTest, OnFirstPaint) {
+  InitialWebUIMetricsService* service =
+      InitialWebUIMetricsServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(service);
 
   const base::TimeTicks paint_time = base::TimeTicks::Now();
@@ -65,25 +65,26 @@ TEST_F(WaapUIMetricsServiceTest, OnFirstPaint) {
 
 // Tests that the OnBrowserWindowFirstPresentation method records a histogram
 // and marks the startup browser window first paint as recorded.
-TEST_F(WaapUIMetricsServiceTest, OnBrowserWindowFirstPresentation) {
-  WaapUIMetricsService* service =
-      WaapUIMetricsServiceFactory::GetForProfile(profile());
+TEST_F(InitialWebUIMetricsServiceTest, OnBrowserWindowFirstPresentation) {
+  InitialWebUIMetricsService* service =
+      InitialWebUIMetricsServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(service);
   EXPECT_FALSE(
-      WaapUIMetricsService::IsStartupBrowserWindowFirstPaintRecorded());
+      InitialWebUIMetricsService::IsStartupBrowserWindowFirstPaintRecorded());
 
   service->OnBrowserWindowFirstPresentation(base::TimeTicks::Now());
 
   histogram_tester()->ExpectTotalCount(
       "InitialWebUI.Startup.BrowserWindow.FirstPaint", 1);
-  EXPECT_TRUE(WaapUIMetricsService::IsStartupBrowserWindowFirstPaintRecorded());
+  EXPECT_TRUE(
+      InitialWebUIMetricsService::IsStartupBrowserWindowFirstPaintRecorded());
 }
 
 // Tests that the OnFirstContentfulPaint method records a histogram on the
 // first call, and does not record it again on subsequent calls.
-TEST_F(WaapUIMetricsServiceTest, OnFirstContentfulPaint) {
-  WaapUIMetricsService* service =
-      WaapUIMetricsServiceFactory::GetForProfile(profile());
+TEST_F(InitialWebUIMetricsServiceTest, OnFirstContentfulPaint) {
+  InitialWebUIMetricsService* service =
+      InitialWebUIMetricsServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(service);
 
   const base::TimeTicks paint_time = base::TimeTicks::Now();
@@ -101,30 +102,30 @@ TEST_F(WaapUIMetricsServiceTest, OnFirstContentfulPaint) {
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
 // Tests that the OnReloadButtonInput method records a histogram.
-TEST_F(WaapUIMetricsServiceTest, OnReloadButtonInput) {
-  WaapUIMetricsService* service =
-      WaapUIMetricsServiceFactory::GetForProfile(profile());
+TEST_F(InitialWebUIMetricsServiceTest, OnReloadButtonInput) {
+  InitialWebUIMetricsService* service =
+      InitialWebUIMetricsServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(service);
 
   base::HistogramTester histogram_tester;
   service->OnReloadButtonInput(
-      WaapUIMetricsRecorder::ReloadButtonInputType::kMouseRelease);
+      InitialWebUIMetricsRecorder::ReloadButtonInputType::kMouseRelease);
   histogram_tester.ExpectBucketCount(
       "InitialWebUI.ReloadButton.InputCount",
-      WaapUIMetricsRecorder::ReloadButtonInputType::kMouseRelease, 1);
+      InitialWebUIMetricsRecorder::ReloadButtonInputType::kMouseRelease, 1);
 
   service->OnReloadButtonInput(
-      WaapUIMetricsRecorder::ReloadButtonInputType::kKeyPress);
+      InitialWebUIMetricsRecorder::ReloadButtonInputType::kKeyPress);
   histogram_tester.ExpectBucketCount(
       "InitialWebUI.ReloadButton.InputCount",
-      WaapUIMetricsRecorder::ReloadButtonInputType::kKeyPress, 1);
+      InitialWebUIMetricsRecorder::ReloadButtonInputType::kKeyPress, 1);
 
   histogram_tester.ExpectTotalCount("InitialWebUI.ReloadButton.InputCount", 2);
 }
 
-TEST_F(WaapUIMetricsServiceTest, RecordReloadButtonInteractionToReload) {
-  WaapUIMetricsService* service =
-      WaapUIMetricsServiceFactory::GetForProfile(profile());
+TEST_F(InitialWebUIMetricsServiceTest, RecordReloadButtonInteractionToReload) {
+  InitialWebUIMetricsService* service =
+      InitialWebUIMetricsServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(service);
 
   base::HistogramTester histogram_tester;
@@ -135,7 +136,7 @@ TEST_F(WaapUIMetricsServiceTest, RecordReloadButtonInteractionToReload) {
   // Test WebUI mouse release
   service->RecordReloadButtonInteractionToReload(
       start_ticks, start_ticks + latency,
-      WaapUIMetricsRecorder::ReloadButtonInputType::kMouseRelease);
+      InitialWebUIMetricsRecorder::ReloadButtonInputType::kMouseRelease);
 
   histogram_tester.ExpectUniqueTimeSample(
       "InitialWebUI.ReloadButton.InteractionToReload.MouseRelease", latency, 1);
@@ -145,7 +146,7 @@ TEST_F(WaapUIMetricsServiceTest, RecordReloadButtonInteractionToReload) {
   // Test Views key press
   service->RecordReloadButtonInteractionToReload(
       start_ticks, start_ticks + latency,
-      WaapUIMetricsRecorder::ReloadButtonInputType::kKeyPress);
+      InitialWebUIMetricsRecorder::ReloadButtonInputType::kKeyPress);
 
   histogram_tester.ExpectUniqueTimeSample(
       "InitialWebUI.ReloadButton.InteractionToReload.KeyPress", latency, 1);
@@ -153,9 +154,9 @@ TEST_F(WaapUIMetricsServiceTest, RecordReloadButtonInteractionToReload) {
       "InitialWebUI.ReloadButton.InteractionToReload", latency, 2);
 }
 
-TEST_F(WaapUIMetricsServiceTest, OnNewWindowBrowserWindowFirstPaint) {
-  WaapUIMetricsService* service =
-      WaapUIMetricsServiceFactory::GetForProfile(profile());
+TEST_F(InitialWebUIMetricsServiceTest, OnNewWindowBrowserWindowFirstPaint) {
+  InitialWebUIMetricsService* service =
+      InitialWebUIMetricsServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(service);
 
   base::HistogramTester histogram_tester;
@@ -163,7 +164,7 @@ TEST_F(WaapUIMetricsServiceTest, OnNewWindowBrowserWindowFirstPaint) {
 
   // Test SessionRestore. Its trigger time is ignored.
   service->OnNewWindowBrowserWindowFirstPresentation(
-      waap::NewWindowCreationSource::kSessionRestore,
+      initial_webui::NewWindowCreationSource::kSessionRestore,
       /*with_existing_window=*/false, start_ticks, start_ticks + kTestLatency,
       start_ticks - base::Milliseconds(40));
 
@@ -178,7 +179,7 @@ TEST_F(WaapUIMetricsServiceTest, OnNewWindowBrowserWindowFirstPaint) {
 
   // SessionRestoreFallback also ignores its trigger time.
   service->OnNewWindowBrowserWindowFirstPresentation(
-      waap::NewWindowCreationSource::kSessionRestoreFallback,
+      initial_webui::NewWindowCreationSource::kSessionRestoreFallback,
       /*with_existing_window=*/false, start_ticks, start_ticks + kTestLatency,
       start_ticks - base::Milliseconds(40));
   for (std::string_view source :
@@ -191,10 +192,10 @@ TEST_F(WaapUIMetricsServiceTest, OnNewWindowBrowserWindowFirstPaint) {
   }
 }
 
-TEST_F(WaapUIMetricsServiceTest,
+TEST_F(InitialWebUIMetricsServiceTest,
        OnNewWindowBrowserWindowFirstPaintWithTrigger) {
-  WaapUIMetricsService* service =
-      WaapUIMetricsServiceFactory::GetForProfile(profile());
+  InitialWebUIMetricsService* service =
+      InitialWebUIMetricsServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(service);
 
   base::HistogramTester histogram_tester;
@@ -202,7 +203,7 @@ TEST_F(WaapUIMetricsServiceTest,
   const base::TimeTicks start_ticks =
       base::TimeTicks::Now() + base::Milliseconds(200);
   service->OnNewWindowBrowserWindowFirstPresentation(
-      waap::NewWindowCreationSource::kNewEmptyWindow,
+      initial_webui::NewWindowCreationSource::kNewEmptyWindow,
       /*with_existing_window=*/true, start_ticks, start_ticks + kTestLatency,
       start_ticks - kTriggerLead);
 
@@ -217,16 +218,16 @@ TEST_F(WaapUIMetricsServiceTest,
   }
 }
 
-TEST_F(WaapUIMetricsServiceTest,
+TEST_F(InitialWebUIMetricsServiceTest,
        OnNewWindowBrowserWindowFirstPaintSkipsTriggerAfterCreation) {
-  WaapUIMetricsService* service =
-      WaapUIMetricsServiceFactory::GetForProfile(profile());
+  InitialWebUIMetricsService* service =
+      InitialWebUIMetricsServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(service);
 
   base::HistogramTester histogram_tester;
   const base::TimeTicks start_ticks = base::TimeTicks::Now();
   service->OnNewWindowBrowserWindowFirstPresentation(
-      waap::NewWindowCreationSource::kNewEmptyWindow,
+      initial_webui::NewWindowCreationSource::kNewEmptyWindow,
       /*with_existing_window=*/false, start_ticks, start_ticks + kTestLatency,
       start_ticks + base::Milliseconds(10));
 
@@ -243,9 +244,9 @@ TEST_F(WaapUIMetricsServiceTest,
   }
 }
 
-TEST_F(WaapUIMetricsServiceTest, OnNewWindowReloadButtonFirstPaint) {
-  WaapUIMetricsService* service =
-      WaapUIMetricsServiceFactory::GetForProfile(profile());
+TEST_F(InitialWebUIMetricsServiceTest, OnNewWindowReloadButtonFirstPaint) {
+  InitialWebUIMetricsService* service =
+      InitialWebUIMetricsServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(service);
 
   const auto start_ticks = base::TimeTicks::Now();
@@ -253,19 +254,22 @@ TEST_F(WaapUIMetricsServiceTest, OnNewWindowReloadButtonFirstPaint) {
   // Every source should record both the aggregated metric and the metric
   // sliced by its `CreationSource` variant.
   const struct {
-    waap::NewWindowCreationSource source;
+    initial_webui::NewWindowCreationSource source;
     const char* variant;
   } kTestCases[] = {
-      {waap::NewWindowCreationSource::kNewEmptyWindow, "NewEmptyWindow"},
-      {waap::NewWindowCreationSource::kMoveTabsToNewWindow,
+      {initial_webui::NewWindowCreationSource::kNewEmptyWindow,
+       "NewEmptyWindow"},
+      {initial_webui::NewWindowCreationSource::kMoveTabsToNewWindow,
        "MoveTabsToNewWindow"},
-      {waap::NewWindowCreationSource::kLaunch, "Launch"},
-      {waap::NewWindowCreationSource::kDragToNewWindow, "DragToNewWindow"},
-      {waap::NewWindowCreationSource::kSessionRestore, "SessionRestore"},
-      {waap::NewWindowCreationSource::kSessionRestoreFallback,
+      {initial_webui::NewWindowCreationSource::kLaunch, "Launch"},
+      {initial_webui::NewWindowCreationSource::kDragToNewWindow,
+       "DragToNewWindow"},
+      {initial_webui::NewWindowCreationSource::kSessionRestore,
+       "SessionRestore"},
+      {initial_webui::NewWindowCreationSource::kSessionRestoreFallback,
        "SessionRestoreFallback"},
-      {waap::NewWindowCreationSource::kNavigation, "Navigation"},
-      {waap::NewWindowCreationSource::kExtension, "Extension"},
+      {initial_webui::NewWindowCreationSource::kNavigation, "Navigation"},
+      {initial_webui::NewWindowCreationSource::kExtension, "Extension"},
   };
   for (const auto& test_case : kTestCases) {
     SCOPED_TRACE(test_case.variant);
@@ -287,9 +291,10 @@ TEST_F(WaapUIMetricsServiceTest, OnNewWindowReloadButtonFirstPaint) {
   }
 }
 
-TEST_F(WaapUIMetricsServiceTest, OnNewWindowReloadButtonFirstContentfulPaint) {
-  WaapUIMetricsService* service =
-      WaapUIMetricsServiceFactory::GetForProfile(profile());
+TEST_F(InitialWebUIMetricsServiceTest,
+       OnNewWindowReloadButtonFirstContentfulPaint) {
+  InitialWebUIMetricsService* service =
+      InitialWebUIMetricsServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(service);
 
   base::HistogramTester histogram_tester;
@@ -297,7 +302,7 @@ TEST_F(WaapUIMetricsServiceTest, OnNewWindowReloadButtonFirstContentfulPaint) {
 
   // Test NewEmptyWindow
   service->OnNewWindowReloadButtonFirstContentfulPaint(
-      waap::NewWindowCreationSource::kNewEmptyWindow,
+      initial_webui::NewWindowCreationSource::kNewEmptyWindow,
       /*with_existing_window=*/false, start_ticks, start_ticks + kTestLatency);
 
   histogram_tester.ExpectUniqueTimeSample(
@@ -310,9 +315,9 @@ TEST_F(WaapUIMetricsServiceTest, OnNewWindowReloadButtonFirstContentfulPaint) {
       kTestLatency, 1);
 }
 
-TEST_F(WaapUIMetricsServiceTest, OnCreatedCounts) {
-  WaapUIMetricsService* service =
-      WaapUIMetricsServiceFactory::GetForProfile(profile());
+TEST_F(InitialWebUIMetricsServiceTest, OnCreatedCounts) {
+  InitialWebUIMetricsService* service =
+      InitialWebUIMetricsServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(service);
 
   base::HistogramTester histogram_tester;
@@ -324,31 +329,32 @@ TEST_F(WaapUIMetricsServiceTest, OnCreatedCounts) {
   histogram_tester.ExpectBucketCount("InitialWebUI.View.Creation", 1, 1);
 }
 
-TEST_F(WaapUIMetricsServiceTest, TestCreationSourceSkipsNewWindowMetrics) {
-  WaapUIMetricsService* service =
-      WaapUIMetricsServiceFactory::GetForProfile(profile());
+TEST_F(InitialWebUIMetricsServiceTest,
+       TestCreationSourceSkipsNewWindowMetrics) {
+  InitialWebUIMetricsService* service =
+      InitialWebUIMetricsServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(service);
 
   base::HistogramTester histogram_tester;
   const auto start_ticks = base::TimeTicks::Now();
 
   service->OnNewWindowBrowserWindowFirstPresentation(
-      waap::NewWindowCreationSource::kTest,
+      initial_webui::NewWindowCreationSource::kTest,
       /*with_existing_window=*/false, start_ticks, start_ticks + kTestLatency);
   service->OnNewWindowReloadButtonFirstPaint(
-      waap::NewWindowCreationSource::kTest,
+      initial_webui::NewWindowCreationSource::kTest,
       /*with_existing_window=*/false, start_ticks, start_ticks + kTestLatency);
   service->OnNewWindowReloadButtonFirstContentfulPaint(
-      waap::NewWindowCreationSource::kTest,
+      initial_webui::NewWindowCreationSource::kTest,
       /*with_existing_window=*/false, start_ticks, start_ticks + kTestLatency);
   service->OnNewWindowBrowserWindowToReloadButtonFirstPaintGap(
-      waap::NewWindowCreationSource::kTest,
+      initial_webui::NewWindowCreationSource::kTest,
       /*with_existing_window=*/false, start_ticks, start_ticks + kTestLatency);
   service->OnNewWindowBrowserWindowShowRequestedToFirstPaint(
-      waap::NewWindowCreationSource::kTest,
+      initial_webui::NewWindowCreationSource::kTest,
       /*with_existing_window=*/false, start_ticks, start_ticks + kTestLatency);
   service->OnNewWindowBrowserWindowClosedBeforeFirstPaint(
-      waap::NewWindowCreationSource::kTest,
+      initial_webui::NewWindowCreationSource::kTest,
       /*with_existing_window=*/false, start_ticks, start_ticks + kTestLatency);
 
   EXPECT_TRUE(

@@ -97,8 +97,9 @@ std::vector<base::FilePath> GetLaunchFilesFromCommandLine(
 BrowserWindowInterface* CreateBrowserWithNewTabPage(Profile* profile) {
   BrowserWindowCreateParams create_params(profile, /*from_user_gesture=*/false);
   BrowserWindowInterface* browser =
-      waap::CreateBrowserWindowAndRecordCreationSource(
-          std::move(create_params), waap::NewWindowCreationSource::kLaunch);
+      initial_webui::CreateBrowserWindowAndRecordCreationSource(
+          std::move(create_params),
+          initial_webui::NewWindowCreationSource::kLaunch);
 
   NavigateParams params(browser, chrome::ChromeUINewTabURLAsGURL(),
                         ui::PAGE_TRANSITION_AUTO_TOPLEVEL);

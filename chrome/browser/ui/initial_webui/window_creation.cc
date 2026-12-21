@@ -12,7 +12,7 @@
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/initial_webui/initial_webui_window_metrics_manager.h"
 
-namespace waap {
+namespace initial_webui {
 
 BrowserWindowInterface* CreateBrowserWindowAndRecordCreationSource(
     BrowserWindowCreateParams create_params,
@@ -47,4 +47,4 @@ void CreateBrowserWindowAndRecordCreationSource(
           creation_source, now, std::move(callback)));
 }
 
-}  // namespace waap
+}  // namespace initial_webui

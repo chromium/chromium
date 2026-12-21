@@ -274,10 +274,10 @@ WebContents* OpenApplicationTab(Profile* profile,
 
     // TODO(erg): AppLaunchParams should pass user_gesture from the extension
     // system to here.
-    browser = waap::CreateBrowserWindowAndRecordCreationSource(
+    browser = initial_webui::CreateBrowserWindowAndRecordCreationSource(
         BrowserWindowCreateParams(BrowserWindowInterface::TYPE_NORMAL, profile,
                                   true),
-        waap::NewWindowCreationSource::kLaunch);
+        initial_webui::NewWindowCreationSource::kLaunch);
     browser->GetWindow()->Show();
     // There's no current tab in this browser window, so add a new one.
     disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;

@@ -108,7 +108,7 @@ void NavigateWebUiContents(content::WebContents& web_contents,
 
 }  // namespace
 
-namespace waap {
+namespace initial_webui {
 
 void PrewarmHelper::ConfigureWebUIContents(content::WebContents* web_contents,
                                            Profile* profile,
@@ -263,4 +263,4 @@ bool PrewarmHelper::BindUserProfile(content::WebContents& web_contents,
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-}  // namespace waap
+}  // namespace initial_webui

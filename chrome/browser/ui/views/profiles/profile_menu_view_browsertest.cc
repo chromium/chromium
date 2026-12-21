@@ -3076,7 +3076,7 @@ class ProfileMenuViewTriggerTimeBrowserTest : public InProcessBrowserTest,
                                base::TimeTicks expected_time) {
     auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
     ASSERT_TRUE(manager);
-    EXPECT_EQ(waap::NewWindowCreationSource::kLaunch,
+    EXPECT_EQ(initial_webui::NewWindowCreationSource::kLaunch,
               manager->GetCreationSourceForTesting());
     EXPECT_EQ(expected_time, manager->GetTriggerTimeForTesting());
   }

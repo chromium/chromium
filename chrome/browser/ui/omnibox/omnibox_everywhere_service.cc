@@ -453,8 +453,9 @@ void OmniboxEverywhereService::OpenUrlInNewWindow(
     browser_params.initial_bounds = GetInPlaceWindowBounds();
     browser_params.initial_origin_specified =
         BrowserWindowCreateParams::ValueSpecified::kSpecified;
-    bwi = waap::CreateBrowserWindowAndRecordCreationSource(
-        std::move(browser_params), waap::NewWindowCreationSource::kNavigation);
+    bwi = initial_webui::CreateBrowserWindowAndRecordCreationSource(
+        std::move(browser_params),
+        initial_webui::NewWindowCreationSource::kNavigation);
   }
 
   NavigateInBrowserWindow(bwi, url,

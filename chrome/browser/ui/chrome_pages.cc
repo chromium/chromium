@@ -321,9 +321,9 @@ BrowserWindowInterface* GetOrCreateBrowserForProfile(Profile* profile) {
   if (browser) {
     return browser;
   }
-  return waap::CreateBrowserWindowAndRecordCreationSource(
+  return initial_webui::CreateBrowserWindowAndRecordCreationSource(
       BrowserWindowCreateParams(profile, true),
-      waap::NewWindowCreationSource::kNewEmptyWindow);
+      initial_webui::NewWindowCreationSource::kNewEmptyWindow);
 }
 
 }  // namespace

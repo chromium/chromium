@@ -84,7 +84,7 @@ TabStripNtbWebUiHost::TabStripNtbWebUiHost(
   // With `pre_navigate=false`, this starts the renderer process but not the
   // load: StartLoad() runs once the WebContents is attached to its
   // WindowAndroid, so that the first load uses the window's ColorProvider.
-  web_contents_ = waap::PrewarmHelper::PrewarmWebUiContents(
+  web_contents_ = initial_webui::PrewarmHelper::PrewarmWebUiContents(
       profile, GURL(chrome::kChromeUITabStripNtbURL), IDS_ACCNAME_NEWTAB,
       /*pre_navigate=*/false);
   web_contents_->SetOwnerLocationForDebug(FROM_HERE);

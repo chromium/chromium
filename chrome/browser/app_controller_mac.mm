@@ -1532,9 +1532,9 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
         ProfileBrowserCollection::GetForProfile(profile.get())
             ->GetLastActiveBrowser();
     if (!browser) {
-      browser = waap::CreateBrowserWindowAndRecordCreationSource(
+      browser = initial_webui::CreateBrowserWindowAndRecordCreationSource(
           BrowserWindowCreateParams(profile.get(), /*user_gesture=*/true),
-          waap::NewWindowCreationSource::kNewEmptyWindow);
+          initial_webui::NewWindowCreationSource::kNewEmptyWindow);
       if (!browser) {
         continue;
       }
@@ -2731,9 +2731,9 @@ void OpenStartupTabsInBrowserWithProfile(const StartupTabs& tabs,
     startupContent = browser->GetTabStripModel()->GetActiveWebContents();
   } else if (!browser) {
     // if no browser window exists then create one with no tabs to be filled in.
-    browser = waap::CreateBrowserWindowAndRecordCreationSource(
+    browser = initial_webui::CreateBrowserWindowAndRecordCreationSource(
         BrowserWindowCreateParams(profile, true),
-        waap::NewWindowCreationSource::kLaunch);
+        initial_webui::NewWindowCreationSource::kLaunch);
     if (!browser) {
       return;
     }

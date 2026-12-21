@@ -11,27 +11,29 @@
 #include "chrome/browser/ui/initial_webui/initial_webui_utils.h"
 #include "components/keyed_service/core/keyed_service.h"
 
+class InitialWebUIMetricsServiceFactory;
 class Profile;
-class WaapUIMetricsServiceFactory;
 
-// `WaapUIMetricsService` is responsible for receiving UI metrics from WaaP UI
-// elements, either renderers or browsers.
+// `InitialWebUIMetricsService` is responsible for receiving UI metrics from
+// InitialWebUI elements, either renderers or browsers.
 //
 // It is scoped to the lifetime of a Profile, and is expected to be created in
 // all kinds of profiles.
-class WaapUIMetricsService : public KeyedService {
+class InitialWebUIMetricsService : public KeyedService {
  public:
-  explicit WaapUIMetricsService(base::PassKey<WaapUIMetricsServiceFactory>);
+  explicit InitialWebUIMetricsService(
+      base::PassKey<InitialWebUIMetricsServiceFactory>);
 
   // Disallow copy and assign.
-  WaapUIMetricsService(const WaapUIMetricsService&) = delete;
-  WaapUIMetricsService& operator=(const WaapUIMetricsService&) = delete;
+  InitialWebUIMetricsService(const InitialWebUIMetricsService&) = delete;
+  InitialWebUIMetricsService& operator=(const InitialWebUIMetricsService&) =
+      delete;
 
-  ~WaapUIMetricsService() override;
+  ~InitialWebUIMetricsService() override;
 
   // Returns the instance of the service for the profile.
   // May return nullptr if profile is null.
-  static WaapUIMetricsService* Get(Profile* profile);
+  static InitialWebUIMetricsService* Get(Profile* profile);
 
   // Resets static markers tracking whether startup metrics have been emitted.
   static void ResetForTesting();
@@ -60,32 +62,33 @@ class WaapUIMetricsService : public KeyedService {
   // time.
   void OnBrowserWindowFirstPresentation(base::TimeTicks time);
 
-  // Called whenever the WaaP UI has its first paint finished.
+  // Called whenever the InitialWebUI has its first paint finished.
   void OnFirstPaint(base::TimeTicks time);
 
-  // Called whenever the WaaP UI has its first contentful paint finished.
+  // Called whenever the InitialWebUI has its first contentful paint finished.
   void OnFirstContentfulPaint(base::TimeTicks time);
 
   // Called when a new browser window (not the initial one) is first painted.
   // `trigger_time` is the originating input or trigger timestamp, or null if
   // unknown.
   void OnNewWindowBrowserWindowFirstPresentation(
-      waap::NewWindowCreationSource source,
+      initial_webui::NewWindowCreationSource source,
       bool with_existing_window,
       base::TimeTicks start_time,
       base::TimeTicks paint_time,
       base::TimeTicks trigger_time = base::TimeTicks());
 
   // Called when the ReloadButton in a new browser window is first painted.
-  void OnNewWindowReloadButtonFirstPaint(waap::NewWindowCreationSource source,
-                                         bool with_existing_window,
-                                         base::TimeTicks start_time,
-                                         base::TimeTicks paint_time);
+  void OnNewWindowReloadButtonFirstPaint(
+      initial_webui::NewWindowCreationSource source,
+      bool with_existing_window,
+      base::TimeTicks start_time,
+      base::TimeTicks paint_time);
 
   // Called when the ReloadButton in a new browser window is first contentful
   // painted.
   void OnNewWindowReloadButtonFirstContentfulPaint(
-      waap::NewWindowCreationSource source,
+      initial_webui::NewWindowCreationSource source,
       bool with_existing_window,
       base::TimeTicks start_time,
       base::TimeTicks paint_time);
@@ -99,7 +102,7 @@ class WaapUIMetricsService : public KeyedService {
   // Called when both the browser window and the ReloadButton have painted for
   // the first time in a new window.
   void OnNewWindowBrowserWindowToReloadButtonFirstPaintGap(
-      waap::NewWindowCreationSource source,
+      initial_webui::NewWindowCreationSource source,
       bool with_existing_window,
       base::TimeTicks browser_window_paint_time,
       base::TimeTicks reload_button_paint_time);
@@ -107,7 +110,7 @@ class WaapUIMetricsService : public KeyedService {
   // Records the result of initial surface synchronization for the WebUI
   // toolbar.
   void OnInitialWebUISurfaceSyncResult(
-      waap::InitialWebUISurfaceSyncResult result);
+      initial_webui::InitialWebUISurfaceSyncResult result);
 
   // Records the time from the browser window's first presentation to a later
   // reload button first paint.
@@ -115,12 +118,12 @@ class WaapUIMetricsService : public KeyedService {
 
   // Records the input type used to activate the ReloadButton.
   void OnReloadButtonInput(
-      WaapUIMetricsRecorder::ReloadButtonInputType input_type);
+      InitialWebUIMetricsRecorder::ReloadButtonInputType input_type);
 
   void RecordReloadButtonInteractionToReload(
       base::TimeTicks interaction_ticks,
       base::TimeTicks execution_ticks,
-      WaapUIMetricsRecorder::ReloadButtonInputType input_type);
+      InitialWebUIMetricsRecorder::ReloadButtonInputType input_type);
 
   // Called when the first browser window is painted after it's requested to be
   // shown during startup.
@@ -131,7 +134,7 @@ class WaapUIMetricsService : public KeyedService {
   // Called when a new browser window (not the initial one) is first painted
   // after it's requested to be shown.
   void OnNewWindowBrowserWindowShowRequestedToFirstPaint(
-      waap::NewWindowCreationSource source,
+      initial_webui::NewWindowCreationSource source,
       bool with_existing_window,
       base::TimeTicks request_time,
       base::TimeTicks paint_time);
@@ -144,7 +147,7 @@ class WaapUIMetricsService : public KeyedService {
   // Called when a new browser window (not the initial one) is closed before the
   // first paint.
   void OnNewWindowBrowserWindowClosedBeforeFirstPaint(
-      waap::NewWindowCreationSource source,
+      initial_webui::NewWindowCreationSource source,
       bool with_existing_window,
       base::TimeTicks start_time,
       base::TimeTicks close_time);

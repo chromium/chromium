@@ -50,7 +50,7 @@
 #include "ui/views/test/test_layout_provider.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
-namespace waap {
+namespace initial_webui {
 namespace {
 
 #if BUILDFLAG(IS_ANDROID)
@@ -298,4 +298,4 @@ TEST_F(PrewarmHelperTest,
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace
-}  // namespace waap
+}  // namespace initial_webui

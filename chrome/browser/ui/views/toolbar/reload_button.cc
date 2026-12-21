@@ -84,7 +84,8 @@ ReloadButton::ReloadButton(Profile* profile,
                     CreateMenuModel(),
                     nullptr),
       metrics_recorder_(
-          profile ? std::make_unique<WaapUIMetricsRecorder>(profile) : nullptr),
+          profile ? std::make_unique<InitialWebUIMetricsRecorder>(profile)
+                  : nullptr),
       command_updater_(command_updater),
       reload_icon_(features::IsRoundedIconsEnabled()
                        ? vector_icons::kRefreshIcon

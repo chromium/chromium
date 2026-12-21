@@ -581,9 +581,9 @@ void MoveTabsToWindowImpl(
 
 BrowserWindowInterface* CreateNewBrowser(BrowserWindowInterface* browser,
                                          bool user_gesture) {
-  return waap::CreateBrowserWindowAndRecordCreationSource(
+  return initial_webui::CreateBrowserWindowAndRecordCreationSource(
       BrowserWindowCreateParams(browser->GetProfile(), user_gesture),
-      waap::NewWindowCreationSource::kMoveTabsToNewWindow,
+      initial_webui::NewWindowCreationSource::kMoveTabsToNewWindow,
       ui::ScopedTime::GetCurrent(ui::kInputEventTime));
 }
 
@@ -1030,8 +1030,9 @@ BrowserWindowInterface* OpenEmptyWindow(Profile* profile,
   params.should_trigger_session_restore = should_trigger_session_restore;
 
   BrowserWindowInterface* browser =
-      waap::CreateBrowserWindowAndRecordCreationSource(
-          std::move(params), waap::NewWindowCreationSource::kNewEmptyWindow,
+      initial_webui::CreateBrowserWindowAndRecordCreationSource(
+          std::move(params),
+          initial_webui::NewWindowCreationSource::kNewEmptyWindow,
           trigger_time);
 
   // Startup tabs could be created during browser creation. Add an empty tab

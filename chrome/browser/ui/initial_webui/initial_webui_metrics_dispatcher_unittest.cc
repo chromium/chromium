@@ -52,8 +52,9 @@ TEST_F(InitialWebUIMetricsDispatcherTest, StartupFirstPaintLoggedDirectly) {
   base::HistogramTester histograms;
   InitialWebUIWindowMetricsManager manager(&browser_window_);
   webui::SetBrowserWindowInterface(web_contents(), &browser_window_);
-  manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kNewEmptyWindow,
-                                base::TimeTicks::Now());
+  manager.SetWindowCreationInfo(
+      initial_webui::NewWindowCreationSource::kNewEmptyWindow,
+      base::TimeTicks::Now());
 
   auto* dispatcher =
       InitialWebUIMetricsDispatcher::GetOrCreateForWebContents(web_contents());
@@ -62,7 +63,7 @@ TEST_F(InitialWebUIMetricsDispatcherTest, StartupFirstPaintLoggedDirectly) {
   base::TimeTicks paint_time = base::TimeTicks::Now();
   dispatcher->OnFirstPaint(paint_time);
 
-  // Directly records startup metric to WaapUIMetricsService.
+  // Directly records startup metric to InitialWebUIMetricsService.
   histograms.ExpectTotalCount("InitialWebUI.Startup.ReloadButton.FirstPaint",
                               1);
   // Does NOT record new window metric.
@@ -77,8 +78,9 @@ TEST_F(InitialWebUIMetricsDispatcherTest,
   base::HistogramTester histograms;
   InitialWebUIWindowMetricsManager manager(&browser_window_);
   webui::SetBrowserWindowInterface(web_contents(), &browser_window_);
-  manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kNewEmptyWindow,
-                                base::TimeTicks::Now());
+  manager.SetWindowCreationInfo(
+      initial_webui::NewWindowCreationSource::kNewEmptyWindow,
+      base::TimeTicks::Now());
 
   auto* dispatcher =
       InitialWebUIMetricsDispatcher::GetOrCreateForWebContents(web_contents());
@@ -87,7 +89,7 @@ TEST_F(InitialWebUIMetricsDispatcherTest,
   base::TimeTicks fcp_time = base::TimeTicks::Now();
   dispatcher->OnFirstContentfulPaint(fcp_time);
 
-  // Directly records startup metric to WaapUIMetricsService.
+  // Directly records startup metric to InitialWebUIMetricsService.
   histograms.ExpectTotalCount(
       "InitialWebUI.Startup.ReloadButton.FirstContentfulPaint", 1);
   // Does NOT record new window metric.
@@ -124,7 +126,7 @@ TEST_F(InitialWebUIMetricsDispatcherTest, StartupOnCommitDeferredUntilBound) {
 }
 
 // A WebContents in the shared TopChromeWebUIProfile, which has no
-// `WaapUIMetricsService`, records startup metrics with the service of the
+// `InitialWebUIMetricsService`, records startup metrics with the service of the
 // profile of its window.
 // TODO(crbug.com/548363252): Add a browser test with
 // `features::kTopChromeWebUISharedRenderer` that checks these metrics end to
@@ -133,7 +135,7 @@ TEST_F(InitialWebUIMetricsDispatcherTest,
        StartupMetricsUseWindowProfileForTopChromeWebUIProfile) {
   webui::ScopedTopChromeWebUIProfileForTesting scoped_top_chrome_webui_profile;
   Profile* top_chrome_webui_profile = webui::GetTopChromeWebUIProfile();
-  ASSERT_FALSE(WaapUIMetricsService::Get(top_chrome_webui_profile));
+  ASSERT_FALSE(InitialWebUIMetricsService::Get(top_chrome_webui_profile));
   std::unique_ptr<content::WebContents> contents =
       content::WebContentsTester::CreateTestWebContents(
           top_chrome_webui_profile, /*instance=*/nullptr);
@@ -189,8 +191,8 @@ TEST_F(InitialWebUIMetricsDispatcherTest, SkipsLatencyMetricsWhenMinimized) {
   InitialWebUIWindowMetricsManager manager(&browser_window_);
   webui::SetBrowserWindowInterface(web_contents(), &browser_window_);
   base::TimeTicks start_time = base::TimeTicks::Now();
-  manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kNewEmptyWindow,
-                                start_time);
+  manager.SetWindowCreationInfo(
+      initial_webui::NewWindowCreationSource::kNewEmptyWindow, start_time);
   manager.OnBrowserWindowShowRequested(start_time);
   ASSERT_TRUE(manager.should_skip_latency_metrics());
 
@@ -228,8 +230,8 @@ TEST_F(InitialWebUIMetricsDispatcherTest, SkipStartupForTestingIsPerWindow) {
   manager.SkipStartupForTesting();
   webui::SetBrowserWindowInterface(web_contents(), &browser_window_);
   base::TimeTicks start_time = base::TimeTicks::Now();
-  manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kNewEmptyWindow,
-                                start_time);
+  manager.SetWindowCreationInfo(
+      initial_webui::NewWindowCreationSource::kNewEmptyWindow, start_time);
 
   auto* dispatcher =
       InitialWebUIMetricsDispatcher::GetOrCreateForWebContents(web_contents());
@@ -254,19 +256,20 @@ TEST_F(InitialWebUIMetricsDispatcherTest, SkipStartupForTestingIsPerWindow) {
       "InitialWebUI.NewWindow.AllSources.WithoutExistingWindow."
       "ReloadButton.FirstContentfulPaint.FromConstructor3",
       kTestLatency, 1);
-  EXPECT_FALSE(WaapUIMetricsService::IsStartupFirstPaintRecorded());
-  EXPECT_FALSE(WaapUIMetricsService::IsStartupFirstContentfulPaintRecorded());
+  EXPECT_FALSE(InitialWebUIMetricsService::IsStartupFirstPaintRecorded());
+  EXPECT_FALSE(
+      InitialWebUIMetricsService::IsStartupFirstContentfulPaintRecorded());
 }
 
 TEST_F(InitialWebUIMetricsDispatcherTest, NewWindowFirstPaintBoundAtStart) {
   base::HistogramTester histograms;
-  WaapUIMetricsService::SkipStartupForTesting();
+  InitialWebUIMetricsService::SkipStartupForTesting();
 
   InitialWebUIWindowMetricsManager manager(&browser_window_);
   webui::SetBrowserWindowInterface(web_contents(), &browser_window_);
   base::TimeTicks start_time = base::TimeTicks::Now();
-  manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kNewEmptyWindow,
-                                start_time);
+  manager.SetWindowCreationInfo(
+      initial_webui::NewWindowCreationSource::kNewEmptyWindow, start_time);
 
   auto* dispatcher =
       InitialWebUIMetricsDispatcher::GetOrCreateForWebContents(web_contents());
@@ -313,8 +316,9 @@ TEST_F(InitialWebUIMetricsDispatcherTest, PaintsIgnoredWithoutManager) {
       "InitialWebUI.NewWindow.AllSources.WithoutExistingWindow."
       "ReloadButton.FirstContentfulPaint.FromConstructor3",
       0);
-  EXPECT_FALSE(WaapUIMetricsService::IsStartupFirstPaintRecorded());
-  EXPECT_FALSE(WaapUIMetricsService::IsStartupFirstContentfulPaintRecorded());
+  EXPECT_FALSE(InitialWebUIMetricsService::IsStartupFirstPaintRecorded());
+  EXPECT_FALSE(
+      InitialWebUIMetricsService::IsStartupFirstContentfulPaintRecorded());
 }
 
 #if !BUILDFLAG(IS_CHROMEOS)
@@ -324,8 +328,8 @@ TEST_F(InitialWebUIMetricsDispatcherTest,
   InitialWebUIWindowMetricsManager manager(&browser_window_);
   webui::SetBrowserWindowInterface(web_contents(), &browser_window_);
   base::TimeTicks start_time = base::TimeTicks::Now();
-  manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kNewEmptyWindow,
-                                start_time);
+  manager.SetWindowCreationInfo(
+      initial_webui::NewWindowCreationSource::kNewEmptyWindow, start_time);
 
   auto* dispatcher =
       InitialWebUIMetricsDispatcher::GetOrCreateForWebContents(web_contents());
@@ -381,8 +385,8 @@ TEST_F(InitialWebUIMetricsDispatcherTest,
   // The native dispatcher is always bound, so the per-window skip applies.
   manager.SkipStartupForTesting();
   base::TimeTicks start_time = base::TimeTicks::Now();
-  manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kNewEmptyWindow,
-                                start_time);
+  manager.SetWindowCreationInfo(
+      initial_webui::NewWindowCreationSource::kNewEmptyWindow, start_time);
 
   auto& dispatcher = manager.GetMetricsDispatcher();
   base::TimeTicks paint_time = start_time + kTestLatency;

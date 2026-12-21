@@ -13,7 +13,7 @@
 #include "chrome/browser/ui/initial_webui/initial_webui_utils.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
-class WaapUIMetricsService;
+class InitialWebUIMetricsService;
 class BrowserWindowInterface;
 
 // Manages the recording of InitialWebUI latency metrics related to the
@@ -51,13 +51,13 @@ class InitialWebUIWindowMetricsManager {
   InitialWebUIMetricsDispatcher& GetMetricsDispatcher();
 
   // Sets the window creation info. Prefer
-  // `waap::CreateBrowserWindowAndRecordCreationSource()` when creating a window
-  // synchronously via `CreateBrowserWindow()`. If calling this directly, call
-  // it immediately after the `Browser` object is created, with `creation_time`
-  // sampled prior to calling `CreateBrowserWindow()` so synchronous window
-  // construction is included. `trigger_time` is the timestamp of the
-  // originating input event or trigger, or null when unknown.
-  void SetWindowCreationInfo(waap::NewWindowCreationSource source,
+  // `initial_webui::CreateBrowserWindowAndRecordCreationSource()` when creating
+  // a window synchronously via `CreateBrowserWindow()`. If calling this
+  // directly, call it immediately after the `Browser` object is created, with
+  // `creation_time` sampled prior to calling `CreateBrowserWindow()` so
+  // synchronous window construction is included. `trigger_time` is the
+  // timestamp of the originating input event or trigger, or null when unknown.
+  void SetWindowCreationInfo(initial_webui::NewWindowCreationSource source,
                              base::TimeTicks creation_time,
                              base::TimeTicks trigger_time = base::TimeTicks());
 
@@ -108,8 +108,8 @@ class InitialWebUIWindowMetricsManager {
 
   // Returns the creation source recorded via `SetWindowCreationInfo()`, or
   // `std::nullopt` if not yet set.
-  std::optional<waap::NewWindowCreationSource> GetCreationSourceForTesting()
-      const {
+  std::optional<initial_webui::NewWindowCreationSource>
+  GetCreationSourceForTesting() const {
     return window_creation_info_
                ? std::make_optional(window_creation_info_->source)
                : std::nullopt;
@@ -129,7 +129,7 @@ class InitialWebUIWindowMetricsManager {
   // Creation metadata recorded via `SetWindowCreationInfo()`.
   struct WindowCreationInfo {
     // The source that initiated this window's creation.
-    waap::NewWindowCreationSource source;
+    initial_webui::NewWindowCreationSource source;
 
     // The non-null timestamp when this window creation was initiated.
     base::TimeTicks creation_time;
@@ -143,7 +143,8 @@ class InitialWebUIWindowMetricsManager {
   void RecordUnpaintedTermination(UnpaintedTerminationReason reason);
 
   // Helper to record surface sync outcome when feature is enabled.
-  void RecordSurfaceSyncResult(waap::InitialWebUISurfaceSyncResult result);
+  void RecordSurfaceSyncResult(
+      initial_webui::InitialWebUISurfaceSyncResult result);
 
   // Helper to record the time from the browser window's first presentation to
   // a later reload button first paint when the feature is enabled.
@@ -154,7 +155,7 @@ class InitialWebUIWindowMetricsManager {
   void RecordPaintDeltaIfAvailable();
 
   // The service used to record metrics. Never null.
-  const raw_ptr<WaapUIMetricsService> waap_service_;
+  const raw_ptr<InitialWebUIMetricsService> metrics_service_;
 
   const raw_ptr<BrowserWindowInterface> browser_;
 

@@ -30,7 +30,7 @@ void InitialWebUIMetricsDispatcher::OnCreated() {
   if (!GetWindowMetricsManager()) {
     return;
   }
-  WaapUIMetricsService* service = GetService();
+  InitialWebUIMetricsService* service = GetService();
   CHECK(service);
   service->OnReloadButtonCreated();
 }
@@ -67,9 +67,9 @@ void InitialWebUIMetricsDispatcher::OnFirstPaint(base::TimeTicks paint_time) {
 
   bool is_startup = false;
   if (!manager->should_skip_startup_metrics()) {
-    WaapUIMetricsService* service = GetService();
+    InitialWebUIMetricsService* service = GetService();
     CHECK(service);
-    if (!WaapUIMetricsService::IsStartupFirstPaintRecorded()) {
+    if (!InitialWebUIMetricsService::IsStartupFirstPaintRecorded()) {
       is_startup = true;
       service->OnFirstPaint(paint_time);
     }
@@ -92,9 +92,9 @@ void InitialWebUIMetricsDispatcher::OnFirstContentfulPaint(
 
   bool is_startup = false;
   if (!manager->should_skip_startup_metrics()) {
-    WaapUIMetricsService* service = GetService();
+    InitialWebUIMetricsService* service = GetService();
     CHECK(service);
-    if (!WaapUIMetricsService::IsStartupFirstContentfulPaintRecorded()) {
+    if (!InitialWebUIMetricsService::IsStartupFirstContentfulPaintRecorded()) {
       is_startup = true;
       service->OnFirstContentfulPaint(fcp_time);
     }
@@ -113,7 +113,7 @@ void InitialWebUIMetricsDispatcher::FlushMetricsToManager() {
   if (renderer_process_times_.has_value()) {
     if (!manager->should_skip_latency_metrics() &&
         !manager->should_skip_startup_metrics()) {
-      WaapUIMetricsService* service = GetService();
+      InitialWebUIMetricsService* service = GetService();
       CHECK(service);
       service->OnReloadButtonRendererProcessCreatedAndLaunched(
           renderer_process_times_->init_time,
@@ -134,13 +134,15 @@ InitialWebUIWebContentsMetricsDispatcher::
 InitialWebUIWebContentsMetricsDispatcher::
     ~InitialWebUIWebContentsMetricsDispatcher() = default;
 
-WaapUIMetricsService* InitialWebUIWebContentsMetricsDispatcher::GetService() {
+InitialWebUIMetricsService*
+InitialWebUIWebContentsMetricsDispatcher::GetService() {
   // Use the profile of the window rather than the one of the WebContents,
   // which can be the shared TopChromeWebUIProfile that has no
-  // `WaapUIMetricsService`.
+  // `InitialWebUIMetricsService`.
   BrowserWindowInterface* browser =
       webui::GetBrowserWindowInterface(&GetWebContents());
-  return browser ? WaapUIMetricsService::Get(browser->GetProfile()) : nullptr;
+  return browser ? InitialWebUIMetricsService::Get(browser->GetProfile())
+                 : nullptr;
 }
 
 InitialWebUIWindowMetricsManager*
@@ -161,7 +163,7 @@ void InitialWebUIWebContentsMetricsDispatcher::OnManagerUnavailable() {
 
 // InitialWebUINativeMetricsDispatcher:
 InitialWebUINativeMetricsDispatcher::InitialWebUINativeMetricsDispatcher(
-    WaapUIMetricsService* metrics_service,
+    InitialWebUIMetricsService* metrics_service,
     InitialWebUIWindowMetricsManager* window_metrics_manager)
     : metrics_service_(metrics_service),
       window_metrics_manager_(window_metrics_manager) {
@@ -171,7 +173,7 @@ InitialWebUINativeMetricsDispatcher::InitialWebUINativeMetricsDispatcher(
 InitialWebUINativeMetricsDispatcher::~InitialWebUINativeMetricsDispatcher() =
     default;
 
-WaapUIMetricsService* InitialWebUINativeMetricsDispatcher::GetService() {
+InitialWebUIMetricsService* InitialWebUINativeMetricsDispatcher::GetService() {
   return metrics_service_;
 }
 

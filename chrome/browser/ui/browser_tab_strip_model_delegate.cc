@@ -130,9 +130,9 @@ BrowserWindowInterface* BrowserTabStripModelDelegate::CreateNewStripWithTabs(
   params.initial_show_state = maximize ? ui::mojom::WindowShowState::kMaximized
                                        : ui::mojom::WindowShowState::kNormal;
   BrowserWindowInterface* browser =
-      waap::CreateBrowserWindowAndRecordCreationSource(
+      initial_webui::CreateBrowserWindowAndRecordCreationSource(
           std::move(params),
-          waap::NewWindowCreationSource::kMoveTabsToNewWindow);
+          initial_webui::NewWindowCreationSource::kMoveTabsToNewWindow);
   TabStripModel* new_model = browser->GetTabStripModel();
 
   for (size_t i = 0; i < tabs.size(); ++i) {

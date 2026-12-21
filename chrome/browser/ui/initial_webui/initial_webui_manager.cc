@@ -21,7 +21,7 @@
 DEFINE_USER_DATA(InitialWebUIManager);
 
 InitialWebUIManager::InitialWebUIManager(BrowserWindowInterface* browser)
-    : is_initial_web_ui_pending_(features::IsWebUIToolbarEnabled()),
+    : is_initial_webui_pending_(features::IsWebUIToolbarEnabled()),
       browser_(browser),
       scoped_data_holder_(browser->GetUnownedUserDataHost(), *this) {
   if (features::IsWebUIToolbarEnabled() &&
@@ -55,7 +55,7 @@ InitialWebUIManager::InitialWebUIManager(BrowserWindowInterface* browser)
 
     const bool pre_navigate =
         features::kWebUIReloadButtonPrewarmWebUIPreNavigate.Get();
-    toolbar_web_contents_ = waap::PrewarmHelper::PrewarmWebUiContents(
+    toolbar_web_contents_ = initial_webui::PrewarmHelper::PrewarmWebUiContents(
         profile, GURL(chrome::kChromeUIWebUIToolbarURL),
         IDS_TASK_MANAGER_WEBUI_TOOLBAR, pre_navigate);
     webui::SetBrowserWindowInterface(toolbar_web_contents_.get(), browser);
@@ -92,7 +92,7 @@ InitialWebUIManager* InitialWebUIManager::From(
 void InitialWebUIManager::ConfigureToolbarWebContents(
     content::WebContents* web_contents,
     BrowserWindowInterface* browser) {
-  waap::PrewarmHelper::ConfigureWebUIContents(
+  initial_webui::PrewarmHelper::ConfigureWebUIContents(
       web_contents, browser->GetProfile(), IDS_TASK_MANAGER_WEBUI_TOOLBAR);
   // Ensure the browser window interface is associated with the WebContents
   // before the WebUI acts on it.
@@ -101,7 +101,7 @@ void InitialWebUIManager::ConfigureToolbarWebContents(
 
 bool InitialWebUIManager::RegisterWebUIReadyCallback(
     base::OnceClosure unsafe_callback) {
-  if (is_initial_web_ui_pending_) {
+  if (is_initial_webui_pending_) {
     if (unsafe_callback) {
       web_ui_ready_callbacks_.AddUnsafe(std::move(unsafe_callback));
     }
@@ -111,10 +111,10 @@ bool InitialWebUIManager::RegisterWebUIReadyCallback(
 }
 
 bool InitialWebUIManager::IsInitialWebUIPending() const {
-  return is_initial_web_ui_pending_;
+  return is_initial_webui_pending_;
 }
 
 void InitialWebUIManager::OnWebUIToolbarLoaded() {
-  is_initial_web_ui_pending_ = false;
+  is_initial_webui_pending_ = false;
   web_ui_ready_callbacks_.Notify();
 }

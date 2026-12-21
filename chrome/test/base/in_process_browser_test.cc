@@ -797,8 +797,9 @@ BrowserWindowInterface* InProcessBrowserTest::CreateBrowserWindowForTesting(
     BrowserWindowCreateParams create_params) {
   const bool from_user_gesture = create_params.from_user_gesture;
   BrowserWindowInterface* browser =
-      waap::CreateBrowserWindowAndRecordCreationSource(
-          std::move(create_params), waap::NewWindowCreationSource::kTest);
+      initial_webui::CreateBrowserWindowAndRecordCreationSource(
+          std::move(create_params),
+          initial_webui::NewWindowCreationSource::kTest);
   MaybeShowTestBrowserForCurrentUser(browser, from_user_gesture);
   return browser;
 }
@@ -816,8 +817,8 @@ void InProcessBrowserTest::CreateBrowserWindowForTesting(
         std::move(inner_callback).Run(browser);
       },
       from_user_gesture, std::move(callback));
-  waap::CreateBrowserWindowAndRecordCreationSource(
-      std::move(create_params), waap::NewWindowCreationSource::kTest,
+  initial_webui::CreateBrowserWindowAndRecordCreationSource(
+      std::move(create_params), initial_webui::NewWindowCreationSource::kTest,
       std::move(callback));
 }
 

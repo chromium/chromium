@@ -201,8 +201,8 @@ InitialWebUIProfileService::TakeToolbarContents(Profile& window_profile) {
       "InitialWebUI.Toolbar.ProfilePrewarmTakeResult2", outcome.result);
   toolbar_prerenderer_->ScheduleRefill(outcome.contents.get());
   if (outcome.contents && is_unbound()) {
-    const bool colors_changed =
-        waap::PrewarmHelper::BindUserProfile(*outcome.contents, window_profile);
+    const bool colors_changed = initial_webui::PrewarmHelper::BindUserProfile(
+        *outcome.contents, window_profile);
     WebUIToolbarUI::OnUserProfileBound(*outcome.contents, window_profile,
                                        colors_changed);
     // An unbound toolbar keeps its content unpainted until it is bound.
@@ -236,7 +236,7 @@ void InitialWebUIProfileService::PrewarmWebUI() {
       features::kWebUIReloadButtonPrewarmWebUI.Get()) {
     const bool pre_navigate =
         features::kWebUIReloadButtonPrewarmWebUIPreNavigate.Get();
-    toolbar_web_contents_ = waap::PrewarmHelper::PrewarmWebUiContents(
+    toolbar_web_contents_ = initial_webui::PrewarmHelper::PrewarmWebUiContents(
         profile_, GURL(chrome::kChromeUIWebUIToolbarURL),
         IDS_TASK_MANAGER_WEBUI_TOOLBAR, pre_navigate);
   }
@@ -278,7 +278,7 @@ InitialWebUIProfileService::CreateSpare() {
     Profile& template_profile = startup_template_profile_
                                     ? *startup_template_profile_
                                     : GetTemplateProfile();
-    return waap::PrewarmHelper::PrewarmUnboundWebUIContents(
+    return initial_webui::PrewarmHelper::PrewarmUnboundWebUIContents(
         template_profile,
         [&](content::WebContents& contents) {
           WebUIToolbarUnboundSeedUserData::CreateForWebContents(
@@ -286,7 +286,7 @@ InitialWebUIProfileService::CreateSpare() {
         },
         initially_hidden);
   }
-  return waap::PrewarmHelper::PrewarmWebUiContents(
+  return initial_webui::PrewarmHelper::PrewarmWebUiContents(
       profile_, GURL(chrome::kChromeUIWebUIToolbarURL),
       IDS_TASK_MANAGER_WEBUI_TOOLBAR,
       features::kWebUIReloadButtonPrewarmWebUIPreNavigate.Get(),
@@ -316,7 +316,8 @@ InitialWebUIProfileService::GetToolbarInputs() const {
     };
   }
   return {
-      .color_provider_key = waap::PrewarmHelper::GetColorProviderKey(profile_),
+      .color_provider_key =
+          initial_webui::PrewarmHelper::GetColorProviderKey(profile_),
       .button_eligibility =
           WebUIToolbarUI::GetProfileButtonEligibility(profile_),
       .show_home_button =

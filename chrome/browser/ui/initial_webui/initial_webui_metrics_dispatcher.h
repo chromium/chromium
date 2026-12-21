@@ -12,8 +12,8 @@
 #include "base/time/time.h"
 #include "content/public/browser/web_contents_user_data.h"
 
+class InitialWebUIMetricsService;
 class InitialWebUIWindowMetricsManager;
-class WaapUIMetricsService;
 
 namespace content {
 class WebContents;
@@ -26,7 +26,7 @@ class InitialWebUIWebContentsMetricsDispatcher;
 //
 // Receives milestones (creation, commit, first paint, first contentful paint)
 // and handles the common metrics logic:
-// - Directs startup metrics to `WaapUIMetricsService` and window-scoped
+// - Directs startup metrics to `InitialWebUIMetricsService` and window-scoped
 //   metrics to `InitialWebUIWindowMetricsManager`.
 // - Buffers prewarmed `OnCommit()` process times until the
 //   `InitialWebUIWindowMetricsManager` is available.
@@ -61,7 +61,7 @@ class InitialWebUIMetricsDispatcher {
   // Returns the service of the profile of the window that metrics are
   // reported to. Only called while `GetWindowMetricsManager()` returns a
   // manager, and never returns null then.
-  virtual WaapUIMetricsService* GetService() = 0;
+  virtual InitialWebUIMetricsService* GetService() = 0;
   virtual InitialWebUIWindowMetricsManager* GetWindowMetricsManager() = 0;
 
   virtual void OnManagerUnavailable() {}
@@ -96,7 +96,7 @@ class InitialWebUIWebContentsMetricsDispatcher
 
  protected:
   // InitialWebUIMetricsDispatcher:
-  WaapUIMetricsService* GetService() override;
+  InitialWebUIMetricsService* GetService() override;
   InitialWebUIWindowMetricsManager* GetWindowMetricsManager() override;
   void OnManagerUnavailable() override;
 
@@ -111,24 +111,24 @@ class InitialWebUIWebContentsMetricsDispatcher
 };
 
 // Dispatcher for native Views (e.g. Views ReloadButton).
-// Directly associated with a WaapUIMetricsService and
+// Directly associated with an InitialWebUIMetricsService and
 // InitialWebUIWindowMetricsManager.
 class InitialWebUINativeMetricsDispatcher
     : public InitialWebUIMetricsDispatcher {
  public:
   InitialWebUINativeMetricsDispatcher(
-      WaapUIMetricsService* metrics_service,
+      InitialWebUIMetricsService* metrics_service,
       InitialWebUIWindowMetricsManager* window_metrics_manager);
   ~InitialWebUINativeMetricsDispatcher() override;
 
  protected:
   // InitialWebUIMetricsDispatcher:
-  WaapUIMetricsService* GetService() override;
+  InitialWebUIMetricsService* GetService() override;
   InitialWebUIWindowMetricsManager* GetWindowMetricsManager() override;
 
  private:
   // Never null.
-  const raw_ptr<WaapUIMetricsService> metrics_service_;
+  const raw_ptr<InitialWebUIMetricsService> metrics_service_;
   const raw_ptr<InitialWebUIWindowMetricsManager> window_metrics_manager_;
 };
 

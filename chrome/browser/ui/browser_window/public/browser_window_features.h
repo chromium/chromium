@@ -410,7 +410,7 @@ class BrowserWindowFeatures {
       history_clusters_side_panel_coordinator_;
   std::unique_ptr<IncognitoClearBrowsingDataDialogCoordinator>
       incognito_clear_browsing_data_dialog_coordinator_;
-  std::unique_ptr<InitialWebUIManager> initial_web_ui_manager_;
+  std::unique_ptr<InitialWebUIManager> initial_webui_manager_;
   std::unique_ptr<InitialWebUIWindowMetricsManager>
       initial_webui_window_metrics_manager_;
   std::unique_ptr<InstantController> instant_controller_;

@@ -45,9 +45,9 @@ void OpenGlicSettingsPageWithPromo(Profile* profile,
     // At this point we don't have a browser window open for profile.
     // User Education resources are initialized when browser view is created,
     // so create a browser window prior to using the service
-    browser = waap::CreateBrowserWindowAndRecordCreationSource(
+    browser = initial_webui::CreateBrowserWindowAndRecordCreationSource(
         BrowserWindowCreateParams(profile, /*from_user_gesture=*/true),
-        waap::NewWindowCreationSource::kNewEmptyWindow);
+        initial_webui::NewWindowCreationSource::kNewEmptyWindow);
     if (!browser) {
       return;
     }

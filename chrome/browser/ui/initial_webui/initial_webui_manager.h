@@ -72,7 +72,7 @@ class InitialWebUIManager {
 
   // True while the initial WebUI toolbar is still loading; becomes false once
   // `OnWebUIToolbarLoaded()` is called.
-  bool is_initial_web_ui_pending_;
+  bool is_initial_webui_pending_;
 
   const raw_ptr<BrowserWindowInterface> browser_;
 

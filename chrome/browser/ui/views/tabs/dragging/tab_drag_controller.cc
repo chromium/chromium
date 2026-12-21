@@ -3009,9 +3009,9 @@ BrowserWindowInterface* TabDragController::CreateBrowserForDrag(
   create_params.user_title = std::string();
 
   BrowserWindowInterface* browser =
-      waap::CreateBrowserWindowAndRecordCreationSource(
+      initial_webui::CreateBrowserWindowAndRecordCreationSource(
           std::move(create_params),
-          waap::NewWindowCreationSource::kDragToNewWindow, event_time);
+          initial_webui::NewWindowCreationSource::kDragToNewWindow, event_time);
   is_dragging_new_browser_ = true;
   BrowserView::GetBrowserViewForBrowser(browser)
       ->GetWidget()

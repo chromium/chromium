@@ -52,7 +52,7 @@
 #include "ui/base/accelerators/accelerator.h"
 #endif  // !BUILDFLAG(IS_MAC)
 
-namespace waap {
+namespace initial_webui {
 
 namespace {
 
@@ -104,9 +104,9 @@ void ExpectNavigationTriggerTime(
 
 }  // namespace
 
-using WaapWindowCreationBrowserTest = InProcessBrowserTest;
+using InitialWebUIWindowCreationBrowserTest = InProcessBrowserTest;
 
-IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
+IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationBrowserTest,
                        CreateBrowserWindowAndRecordCreationSource) {
   const base::TimeTicks trigger_time =
       base::TimeTicks::Now() - base::Milliseconds(25);
@@ -129,7 +129,7 @@ IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
 
 #if !BUILDFLAG(IS_MAC)
 IN_PROC_BROWSER_TEST_F(
-    WaapWindowCreationBrowserTest,
+    InitialWebUIWindowCreationBrowserTest,
     AcceleratorPressedWithTimestampRecordsFromTriggerMetric) {
   constexpr char kFromTrigger[] =
       "InitialWebUI.NewWindow.NewEmptyWindow.WithExistingWindow."
@@ -139,7 +139,7 @@ IN_PROC_BROWSER_TEST_F(
   base::HistogramTester histogram_tester;
   base::StatisticsRecorder::HistogramWaiter waiter(kFromTrigger);
   // Records new-window metrics even if `browser()` has not painted.
-  WaapUIMetricsService::SkipStartupForTesting();
+  InitialWebUIMetricsService::SkipStartupForTesting();
   ui_test_utils::BrowserCreatedObserver browser_created_observer;
 
   const base::TimeTicks trigger_time =
@@ -157,7 +157,7 @@ IN_PROC_BROWSER_TEST_F(
   histogram_tester.ExpectTotalCount(kFromTrigger, 1);
 }
 
-IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
+IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationBrowserTest,
                        NewIncognitoWindowAcceleratorSetsTriggerTime) {
   BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
   ASSERT_TRUE(browser_view);
@@ -180,7 +180,7 @@ IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
 
 // Commands run without an input event, such as from the app menu, carry no
 // event time.
-IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
+IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationBrowserTest,
                        CommandWithoutInputEventHasNoTriggerTime) {
   ui_test_utils::BrowserCreatedObserver browser_created_observer;
   EXPECT_TRUE(chrome::ExecuteCommand(browser(), IDC_NEW_WINDOW));
@@ -192,7 +192,7 @@ IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
   EXPECT_TRUE(manager->GetTriggerTimeForTesting().is_null());
 }
 
-IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
+IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationBrowserTest,
                        CreateBrowserWindowAsyncAndRecordCreationSource) {
   base::test::TestFuture<BrowserWindowInterface*> future;
   CreateBrowserWindowAndRecordCreationSource(
@@ -211,7 +211,7 @@ IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
             manager->GetCreationSourceForTesting());
 }
 
-IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
+IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationBrowserTest,
                        MoveActiveTabToNewWindowCommandRecordsTriggerTime) {
   chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
   ASSERT_EQ(2, browser()->GetTabStripModel()->count());
@@ -228,7 +228,7 @@ IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
   ExpectMoveTabsToNewWindowTriggerTime(browser_created_observer, trigger_time);
 }
 
-IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
+IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationBrowserTest,
                        MoveTabToNewWindowContextMenuRecordsTriggerTime) {
   chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
   ASSERT_EQ(2, browser()->GetTabStripModel()->count());
@@ -252,7 +252,7 @@ IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
   ExpectMoveTabsToNewWindowTriggerTime(browser_created_observer, trigger_time);
 }
 
-IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
+IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationBrowserTest,
                        MoveTabToNewWindowSubmenuRecordsTriggerTime) {
   ASSERT_TRUE(CreateBrowser(browser()->GetProfile()));
   chrome::NewTab(browser(), NewTabTypes::kNoUserAction);
@@ -283,10 +283,10 @@ IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
 }
 
 // Views OmniboxViewViews is only created when WebUILocationBar is disabled.
-class WaapWindowCreationBrowserTestWithViewsOmnibox
+class InitialWebUIWindowCreationBrowserTestWithViewsOmnibox
     : public InProcessBrowserTest {
  public:
-  WaapWindowCreationBrowserTestWithViewsOmnibox() {
+  InitialWebUIWindowCreationBrowserTestWithViewsOmnibox() {
     scoped_feature_list_.InitWithFeatures(
         {}, {features::kWebUILocationBar, features::kWebUIToolbar});
   }
@@ -295,7 +295,7 @@ class WaapWindowCreationBrowserTestWithViewsOmnibox
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTestWithViewsOmnibox,
+IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationBrowserTestWithViewsOmnibox,
                        OmniboxShiftEnterRecordsFromTriggerMetric) {
   constexpr char kFromTrigger[] =
       "InitialWebUI.NewWindow.Navigation.WithExistingWindow."
@@ -309,7 +309,7 @@ IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTestWithViewsOmnibox,
 
   base::HistogramTester histogram_tester;
   base::StatisticsRecorder::HistogramWaiter waiter(kFromTrigger);
-  WaapUIMetricsService::SkipStartupForTesting();
+  InitialWebUIMetricsService::SkipStartupForTesting();
 
   omnibox_view->SetFocus(/*is_user_initiated=*/true);
   omnibox_view->SetUserText(base::ASCIIToUTF16(
@@ -335,7 +335,7 @@ IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTestWithViewsOmnibox,
   histogram_tester.ExpectTotalCount(kFromTrigger, 1);
 }
 
-IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
+IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationBrowserTest,
                        RendererShiftClickLinkRecordsFromTriggerMetric) {
   constexpr char kFromTrigger[] =
       "InitialWebUI.NewWindow.Navigation.WithExistingWindow."
@@ -344,7 +344,7 @@ IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
 
   base::HistogramTester histogram_tester;
   base::StatisticsRecorder::HistogramWaiter waiter(kFromTrigger);
-  WaapUIMetricsService::SkipStartupForTesting();
+  InitialWebUIMetricsService::SkipStartupForTesting();
 
   ui_test_utils::BrowserCreatedObserver browser_created_observer;
   const base::TimeTicks trigger_time =
@@ -371,7 +371,7 @@ IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
   histogram_tester.ExpectTotalCount(kFromTrigger, 1);
 }
 
-IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
+IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationBrowserTest,
                        RendererSyntheticShiftClickDoesNotRecordTriggerTime) {
   ASSERT_NO_FATAL_FAILURE(NavigateToTestLinkPage(browser()));
 
@@ -384,4 +384,4 @@ IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
 
   ExpectNavigationTriggerTime(browser_created_observer, base::TimeTicks());
 }
-}  // namespace waap
+}  // namespace initial_webui

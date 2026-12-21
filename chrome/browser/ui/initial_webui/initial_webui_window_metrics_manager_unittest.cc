@@ -52,7 +52,7 @@ class InitialWebUIWindowMetricsManagerTest : public testing::Test {
   // optional `expected_time_to_paint` (or zero samples if nullopt).
   void VerifySurfaceSyncMetrics(
       const base::HistogramTester& tester,
-      waap::InitialWebUISurfaceSyncResult expected_result,
+      initial_webui::InitialWebUISurfaceSyncResult expected_result,
       std::optional<base::TimeDelta> expected_time_to_paint = std::nullopt) {
     tester.ExpectUniqueSample(kSurfaceSyncResultHistogram, expected_result, 1);
     if (expected_time_to_paint.has_value()) {
@@ -83,8 +83,8 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
        OnBrowserWindowFirstPresentationForNewWindow) {
   const base::TimeTicks start_time = base::TimeTicks::Now();
   InitialWebUIWindowMetricsManager manager(&browser_window_);
-  manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kNewEmptyWindow,
-                                start_time);
+  manager.SetWindowCreationInfo(
+      initial_webui::NewWindowCreationSource::kNewEmptyWindow, start_time);
   base::HistogramTester tester;
   tester.ExpectUniqueTimeSample(
       "InitialWebUI.NewWindow.AllSources.WithoutExistingWindow.BrowserWindow."
@@ -119,8 +119,9 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
   constexpr base::TimeDelta kTriggerLead = base::Milliseconds(25);
   const base::TimeTicks start_time = base::TimeTicks::Now() + kTriggerLead;
   InitialWebUIWindowMetricsManager manager(&browser_window_);
-  manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kNewEmptyWindow,
-                                start_time, start_time - kTriggerLead);
+  manager.SetWindowCreationInfo(
+      initial_webui::NewWindowCreationSource::kNewEmptyWindow, start_time,
+      start_time - kTriggerLead);
   manager.SkipStartupForTesting();
 
   base::HistogramTester tester;
@@ -143,8 +144,8 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
 TEST_F(InitialWebUIWindowMetricsManagerTest, RecordsFirstPaintGapDelta) {
   const base::TimeTicks start_time = base::TimeTicks::Now();
   InitialWebUIWindowMetricsManager manager(&browser_window_);
-  manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kNewEmptyWindow,
-                                start_time);
+  manager.SetWindowCreationInfo(
+      initial_webui::NewWindowCreationSource::kNewEmptyWindow, start_time);
   manager.SkipStartupForTesting();
 
   base::HistogramTester tester;
@@ -178,8 +179,8 @@ TEST_F(InitialWebUIWindowMetricsManagerTest, RecordsFirstPaintGapDelta) {
 TEST_F(InitialWebUIWindowMetricsManagerTest, RecordsShowRequestedToFirstPaint) {
   const base::TimeTicks start_time = base::TimeTicks::Now();
   InitialWebUIWindowMetricsManager manager(&browser_window_);
-  manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kNewEmptyWindow,
-                                start_time);
+  manager.SetWindowCreationInfo(
+      initial_webui::NewWindowCreationSource::kNewEmptyWindow, start_time);
   manager.SkipStartupForTesting();
 
   base::HistogramTester tester;
@@ -219,8 +220,8 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
        ShowRequestedToFirstPaintIsIdempotent) {
   const base::TimeTicks start_time = base::TimeTicks::Now();
   InitialWebUIWindowMetricsManager manager(&browser_window_);
-  manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kNewEmptyWindow,
-                                start_time);
+  manager.SetWindowCreationInfo(
+      initial_webui::NewWindowCreationSource::kNewEmptyWindow, start_time);
   manager.SkipStartupForTesting();
 
   base::HistogramTester tester;
@@ -286,7 +287,7 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
     const base::TimeTicks start_time2 = base::TimeTicks::Now();
     InitialWebUIWindowMetricsManager new_window_manager(&browser_window_);
     new_window_manager.SetWindowCreationInfo(
-        waap::NewWindowCreationSource::kNewEmptyWindow, start_time2);
+        initial_webui::NewWindowCreationSource::kNewEmptyWindow, start_time2);
 
     // Simulate presentation of native window.
     base::TimeTicks browser_window_time2 = start_time2 + kTestLatency;
@@ -329,7 +330,7 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
     const base::TimeTicks start_time = base::TimeTicks::Now();
     InitialWebUIWindowMetricsManager new_window_manager(&browser_window_);
     new_window_manager.SetWindowCreationInfo(
-        waap::NewWindowCreationSource::kNewEmptyWindow, start_time);
+        initial_webui::NewWindowCreationSource::kNewEmptyWindow, start_time);
 
     base::TimeTicks browser_window_time = start_time + kTestLatency;
     new_window_manager.OnBrowserWindowFirstPresentation(browser_window_time);
@@ -354,7 +355,7 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
   {
     InitialWebUIWindowMetricsManager manager(&browser_window_);
     manager.SetWindowCreationInfo(
-        waap::NewWindowCreationSource::kNewEmptyWindow, start_time);
+        initial_webui::NewWindowCreationSource::kNewEmptyWindow, start_time);
     manager.SkipStartupForTesting();
 
     // Simulate show request.
@@ -386,8 +387,8 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
 
   {
     InitialWebUIWindowMetricsManager manager(&browser_window_);
-    manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kLaunch,
-                                  start_time);
+    manager.SetWindowCreationInfo(
+        initial_webui::NewWindowCreationSource::kLaunch, start_time);
 
     // Simulate show request.
     base::TimeDelta show_request_delay = base::Milliseconds(30);
@@ -432,9 +433,9 @@ TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
                                    /*is_startup=*/true);
   manager.OnBrowserWindowFirstPresentation(start_time + base::Milliseconds(20));
 
-  VerifySurfaceSyncMetrics(
-      tester,
-      waap::InitialWebUISurfaceSyncResult::kPaintedByBrowserPresentation);
+  VerifySurfaceSyncMetrics(tester,
+                           initial_webui::InitialWebUISurfaceSyncResult::
+                               kPaintedByBrowserPresentation);
 }
 
 TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
@@ -451,10 +452,10 @@ TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
   manager.OnReloadButtonFirstPaint(start_time + base::Milliseconds(70),
                                    /*is_startup=*/true);
 
-  VerifySurfaceSyncMetrics(
-      tester,
-      waap::InitialWebUISurfaceSyncResult::kPaintedAfterBrowserPresentation,
-      base::Milliseconds(50));
+  VerifySurfaceSyncMetrics(tester,
+                           initial_webui::InitialWebUISurfaceSyncResult::
+                               kPaintedAfterBrowserPresentation,
+                           base::Milliseconds(50));
 }
 
 TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
@@ -470,9 +471,9 @@ TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
     // Window closes before reload button paints.
   }
 
-  VerifySurfaceSyncMetrics(
-      tester,
-      waap::InitialWebUISurfaceSyncResult::kClosedAfterBrowserPresentation);
+  VerifySurfaceSyncMetrics(tester,
+                           initial_webui::InitialWebUISurfaceSyncResult::
+                               kClosedAfterBrowserPresentation);
 }
 
 // Verifies that when the reload button renderer process terminates after
@@ -491,7 +492,7 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
   manager.OnReloadButtonRenderProcessGone();
 
   tester.ExpectUniqueSample(kSurfaceSyncResultHistogram,
-                            waap::InitialWebUISurfaceSyncResult::
+                            initial_webui::InitialWebUISurfaceSyncResult::
                                 kRenderProcessGoneAfterBrowserPresentation,
                             1);
 }
@@ -510,9 +511,10 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
     // Closes before presentation.
   }
 
-  tester.ExpectUniqueSample(
-      kSurfaceSyncResultHistogram,
-      waap::InitialWebUISurfaceSyncResult::kClosedBeforeBrowserPresentation, 1);
+  tester.ExpectUniqueSample(kSurfaceSyncResultHistogram,
+                            initial_webui::InitialWebUISurfaceSyncResult::
+                                kClosedBeforeBrowserPresentation,
+                            1);
 }
 
 // Verifies that a renderer crash before browser window presentation records
@@ -530,7 +532,7 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
   manager.OnBrowserWindowFirstPresentation(base::TimeTicks::Now());
 
   tester.ExpectUniqueSample(kSurfaceSyncResultHistogram,
-                            waap::InitialWebUISurfaceSyncResult::
+                            initial_webui::InitialWebUISurfaceSyncResult::
                                 kRenderProcessGoneBeforeBrowserPresentation,
                             1);
 }
@@ -541,8 +543,8 @@ TEST_F(InitialWebUIWindowMetricsManagerTest, IgnoresNullPresentationTimestamp) {
   base::HistogramTester tester;
 
   InitialWebUIWindowMetricsManager manager(&browser_window_);
-  manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kNewEmptyWindow,
-                                start_time);
+  manager.SetWindowCreationInfo(
+      initial_webui::NewWindowCreationSource::kNewEmptyWindow, start_time);
   manager.SkipStartupForTesting();
 
   // Null timestamp presentation is ignored.
@@ -600,8 +602,9 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
 
   {
     InitialWebUIWindowMetricsManager manager(&browser_window_);
-    manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kLaunch,
-                                  base::TimeTicks::Now());
+    manager.SetWindowCreationInfo(
+        initial_webui::NewWindowCreationSource::kLaunch,
+        base::TimeTicks::Now());
     manager.OnBrowserWindowShowRequested(base::TimeTicks::Now());
     manager.OnBrowserWindowFirstPresentation(base::TimeTicks::Now());
     manager.OnReloadButtonFirstPaint(base::TimeTicks::Now(),
@@ -625,8 +628,8 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
   const base::TimeTicks start_time = base::TimeTicks::Now();
   InitialWebUIWindowMetricsManager manager(&browser_window_);
   EXPECT_TRUE(manager.should_skip_latency_metrics());
-  manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kSessionRestore,
-                                start_time);
+  manager.SetWindowCreationInfo(
+      initial_webui::NewWindowCreationSource::kSessionRestore, start_time);
   manager.SkipStartupForTesting();
 
   base::HistogramTester tester;
@@ -656,8 +659,8 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
   const base::TimeTicks start_time = base::TimeTicks::Now();
   InitialWebUIWindowMetricsManager manager(&browser_window_);
   EXPECT_FALSE(manager.should_skip_latency_metrics());
-  manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kSessionRestore,
-                                start_time);
+  manager.SetWindowCreationInfo(
+      initial_webui::NewWindowCreationSource::kSessionRestore, start_time);
   manager.SkipStartupForTesting();
 
   base::HistogramTester tester;
@@ -691,7 +694,7 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
   {
     InitialWebUIWindowMetricsManager manager(&browser_window_);
     manager.SetWindowCreationInfo(
-        waap::NewWindowCreationSource::kSessionRestore, start_time);
+        initial_webui::NewWindowCreationSource::kSessionRestore, start_time);
     manager.SkipStartupForTesting();
     task_environment_.FastForwardBy(base::Milliseconds(50));
   }
@@ -721,11 +724,12 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
   // A later crash should not overwrite or emit crash failure metrics.
   manager.OnReloadButtonRenderProcessGone();
 
-  tester.ExpectUniqueSample(
-      kSurfaceSyncResultHistogram,
-      waap::InitialWebUISurfaceSyncResult::kPaintedByBrowserPresentation, 1);
+  tester.ExpectUniqueSample(kSurfaceSyncResultHistogram,
+                            initial_webui::InitialWebUISurfaceSyncResult::
+                                kPaintedByBrowserPresentation,
+                            1);
   tester.ExpectBucketCount(kSurfaceSyncResultHistogram,
-                           waap::InitialWebUISurfaceSyncResult::
+                           initial_webui::InitialWebUISurfaceSyncResult::
                                kRenderProcessGoneAfterBrowserPresentation,
                            0);
 }
@@ -737,8 +741,8 @@ TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
   InitialWebUIWindowMetricsManager::ResetForTesting();
   const base::TimeTicks start_time = base::TimeTicks::Now();
   InitialWebUIWindowMetricsManager manager(&browser_window_);
-  manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kNewEmptyWindow,
-                                start_time);
+  manager.SetWindowCreationInfo(
+      initial_webui::NewWindowCreationSource::kNewEmptyWindow, start_time);
   manager.SkipStartupForTesting();
   base::HistogramTester tester;
 
@@ -748,10 +752,10 @@ TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
   manager.OnReloadButtonFirstPaint(start_time + base::Milliseconds(70),
                                    /*is_startup=*/false);
 
-  VerifySurfaceSyncMetrics(
-      tester,
-      waap::InitialWebUISurfaceSyncResult::kPaintedAfterBrowserPresentation,
-      base::Milliseconds(50));
+  VerifySurfaceSyncMetrics(tester,
+                           initial_webui::InitialWebUISurfaceSyncResult::
+                               kPaintedAfterBrowserPresentation,
+                           base::Milliseconds(50));
 }
 
 TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
@@ -773,7 +777,7 @@ TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
       browser_window_time + base::Milliseconds(200), /*is_startup=*/true);
 
   VerifySurfaceSyncMetrics(tester,
-                           waap::InitialWebUISurfaceSyncResult::
+                           initial_webui::InitialWebUISurfaceSyncResult::
                                kRenderProcessGoneAfterBrowserPresentation);
 }
 
@@ -792,9 +796,9 @@ TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
   manager.OnReloadButtonFirstPaint(start_time + base::Milliseconds(40),
                                    /*is_startup=*/true);
 
-  VerifySurfaceSyncMetrics(
-      tester,
-      waap::InitialWebUISurfaceSyncResult::kPaintedByBrowserPresentation);
+  VerifySurfaceSyncMetrics(tester,
+                           initial_webui::InitialWebUISurfaceSyncResult::
+                               kPaintedByBrowserPresentation);
 }
 
 // Verifies that when `blink::features::kInitialWebUISurfaceSync` is disabled,
@@ -826,7 +830,7 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
 
   {
     InitialWebUIWindowMetricsManager manager(&browser_window_);
-    manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kTest,
+    manager.SetWindowCreationInfo(initial_webui::NewWindowCreationSource::kTest,
                                   start_time);
     manager.SkipStartupForTesting();
 
@@ -842,7 +846,7 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
   // Also verify `ClosedBeforeFirstPaint` is skipped when closed unpainted.
   {
     InitialWebUIWindowMetricsManager manager(&browser_window_);
-    manager.SetWindowCreationInfo(waap::NewWindowCreationSource::kTest,
+    manager.SetWindowCreationInfo(initial_webui::NewWindowCreationSource::kTest,
                                   start_time);
     manager.SkipStartupForTesting();
     manager.OnBrowserWindowShowRequested(start_time + base::Milliseconds(10));

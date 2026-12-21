@@ -135,8 +135,8 @@ void ChromeExtensionHostDelegate::CreateTab(
   return;
 #else
   // Other platforms create windows synchronously.
-  browser = waap::CreateBrowserWindowAndRecordCreationSource(
-      std::move(params), waap::NewWindowCreationSource::kExtension);
+  browser = initial_webui::CreateBrowserWindowAndRecordCreationSource(
+      std::move(params), initial_webui::NewWindowCreationSource::kExtension);
   NavigateBrowser(/*browser_created=*/true, std::move(web_contents), target_url,
                   extension_id, disposition, window_features, user_gesture,
                   browser);

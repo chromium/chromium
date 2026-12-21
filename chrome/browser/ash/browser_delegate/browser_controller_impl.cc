@@ -392,8 +392,10 @@ BrowserDelegate* BrowserControllerImpl::NewTabWithPostData(
     BrowserWindowCreateParams create_params(profile,
                                             navigate_params.user_gesture);
     create_params.should_trigger_session_restore = false;
-    navigate_params.browser = waap::CreateBrowserWindowAndRecordCreationSource(
-        std::move(create_params), waap::NewWindowCreationSource::kNavigation);
+    navigate_params.browser =
+        initial_webui::CreateBrowserWindowAndRecordCreationSource(
+            std::move(create_params),
+            initial_webui::NewWindowCreationSource::kNavigation);
   }
 
   Navigate(&navigate_params);

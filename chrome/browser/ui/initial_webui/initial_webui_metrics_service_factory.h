@@ -8,33 +8,33 @@
 #include "base/no_destructor.h"
 #include "chrome/browser/profiles/profile_keyed_service_factory.h"
 
+class InitialWebUIMetricsService;
 class Profile;
-class WaapUIMetricsService;
 
-// The factory is a singleton that owns all WaapUIMetricsService and associates
-// them with Profiles.
-// It cleans up the associated WaapUIMetricsService when the corresponding
-// Profile is destroyed.
-class WaapUIMetricsServiceFactory : public ProfileKeyedServiceFactory {
+// The factory is a singleton that owns all InitialWebUIMetricsService and
+// associates them with Profiles. It cleans up the associated
+// InitialWebUIMetricsService when the corresponding Profile is destroyed.
+class InitialWebUIMetricsServiceFactory : public ProfileKeyedServiceFactory {
  public:
-  // Returns the instance of WaapUIMetricsService associated with this
+  // Returns the instance of InitialWebUIMetricsService associated with this
   // profile (creating one if none exists).
   // This should return non-nullptr for all kinds of profile as this service is
   // needed for reporting metrics in any conditions.
-  static WaapUIMetricsService* GetForProfile(Profile* profile);
+  static InitialWebUIMetricsService* GetForProfile(Profile* profile);
 
-  // Returns the instance of WaapUIMetricsServiceFactory.
-  static WaapUIMetricsServiceFactory* GetInstance();
+  // Returns the instance of InitialWebUIMetricsServiceFactory.
+  static InitialWebUIMetricsServiceFactory* GetInstance();
 
-  WaapUIMetricsServiceFactory(const WaapUIMetricsServiceFactory&) = delete;
-  WaapUIMetricsServiceFactory& operator=(const WaapUIMetricsServiceFactory&) =
+  InitialWebUIMetricsServiceFactory(const InitialWebUIMetricsServiceFactory&) =
       delete;
+  InitialWebUIMetricsServiceFactory& operator=(
+      const InitialWebUIMetricsServiceFactory&) = delete;
 
  private:
-  friend base::NoDestructor<WaapUIMetricsServiceFactory>;
+  friend base::NoDestructor<InitialWebUIMetricsServiceFactory>;
 
-  WaapUIMetricsServiceFactory();
-  ~WaapUIMetricsServiceFactory() override;
+  InitialWebUIMetricsServiceFactory();
+  ~InitialWebUIMetricsServiceFactory() override;
 
   // BrowserContextKeyedServiceFactory:
   std::unique_ptr<KeyedService> BuildServiceInstanceForBrowserContext(

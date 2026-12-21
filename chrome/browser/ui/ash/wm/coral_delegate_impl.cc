@@ -167,9 +167,9 @@ ash::BrowserDelegate* CreateBrowser(const AccountId& account_id) {
                                    /*user_gesture=*/false);
   params.should_trigger_session_restore = false;
   return ash::BrowserController::GetInstance()->GetDelegate(
-      waap::CreateBrowserWindowAndRecordCreationSource(
+      initial_webui::CreateBrowserWindowAndRecordCreationSource(
           std::move(params),
-          waap::NewWindowCreationSource::kMoveTabsToNewWindow));
+          initial_webui::NewWindowCreationSource::kMoveTabsToNewWindow));
 }
 
 // Finds the first tab with `url` in a normal browser for `account_id` on the

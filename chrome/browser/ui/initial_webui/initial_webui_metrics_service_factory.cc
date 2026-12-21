@@ -9,25 +9,26 @@
 #include "chrome/browser/ui/initial_webui/initial_webui_metrics_service.h"
 
 // static
-WaapUIMetricsService* WaapUIMetricsServiceFactory::GetForProfile(
+InitialWebUIMetricsService* InitialWebUIMetricsServiceFactory::GetForProfile(
     Profile* profile) {
   if (!profile || !GetInstance()) {
     return nullptr;
   }
-  return static_cast<WaapUIMetricsService*>(
+  return static_cast<InitialWebUIMetricsService*>(
       GetInstance()->GetServiceForBrowserContext(profile, true));
 }
 
 // static
-WaapUIMetricsServiceFactory* WaapUIMetricsServiceFactory::GetInstance() {
-  static base::NoDestructor<WaapUIMetricsServiceFactory> instance;
+InitialWebUIMetricsServiceFactory*
+InitialWebUIMetricsServiceFactory::GetInstance() {
+  static base::NoDestructor<InitialWebUIMetricsServiceFactory> instance;
 
   return instance.get();
 }
 
-WaapUIMetricsServiceFactory::WaapUIMetricsServiceFactory()
+InitialWebUIMetricsServiceFactory::InitialWebUIMetricsServiceFactory()
     : ProfileKeyedServiceFactory(
-          "WaapUIMetricsService",
+          "InitialWebUIMetricsService",
           ProfileSelections::Builder()
               // Regular & Incognito profiles.
               .WithRegular(ProfileSelection::kOwnInstance)
@@ -35,11 +36,12 @@ WaapUIMetricsServiceFactory::WaapUIMetricsServiceFactory()
               .WithGuest(ProfileSelection::kOwnInstance)
               .Build()) {}
 
-WaapUIMetricsServiceFactory::~WaapUIMetricsServiceFactory() = default;
+InitialWebUIMetricsServiceFactory::~InitialWebUIMetricsServiceFactory() =
+    default;
 
 std::unique_ptr<KeyedService>
-WaapUIMetricsServiceFactory::BuildServiceInstanceForBrowserContext(
+InitialWebUIMetricsServiceFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
-  return std::make_unique<WaapUIMetricsService>(
-      base::PassKey<WaapUIMetricsServiceFactory>());
+  return std::make_unique<InitialWebUIMetricsService>(
+      base::PassKey<InitialWebUIMetricsServiceFactory>());
 }

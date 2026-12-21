@@ -18,7 +18,7 @@ Chrome preloading (as in Organizer Panel and Tab Search):
 | Cached reuse only (`IsPreloadable() = false`) | First open can pay cold start; fast re-opens matter | `WebUIBubbleManager` (e.g., `AgentsFlyoutUI`) | Zero startup cost; cold first open |
 | Centralized Top Chrome preload (+ optional caching) | Most bubbles, side panels, and panels | `WebUIContentsPreloadManager`, `DefaultTopChromeWebUIConfig` (e.g., `OrganizerPanelUI`, `TabSearchUI`) | 1 global slot; no embedder at preload |
 | Deferred prewarming & pooling | High-frequency UIs needing per-window readiness | `OmniboxPopupPresenterBase`, `OmniboxPopupWebUIPoolClient` | Custom scheduling & transfer code |
-| Dedicated spare prerendering | Critical browser-startup surfaces | `WebUIContentsPrerenderer`, `waap::PrewarmHelper` | Highest complexity and memory use |
+| Dedicated spare prerendering | Critical browser-startup surfaces | `WebUIContentsPrerenderer`, `initial_webui::PrewarmHelper` | Highest complexity and memory use |
 
 *   **Cached reuse after first open:** Hosts keep the `WebContents` alive
     (hidden) when closed so re-opens skip navigation—useful both alone when

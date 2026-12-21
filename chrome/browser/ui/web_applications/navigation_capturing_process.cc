@@ -137,9 +137,9 @@ content::RenderFrameHost* GetOpener(const NavigateParams& nav_params) {
 
 BrowserWindowInterface* CreateNormalBrowserWindow(Profile* profile,
                                                   bool user_gesture) {
-  return waap::CreateBrowserWindowAndRecordCreationSource(
+  return initial_webui::CreateBrowserWindowAndRecordCreationSource(
       BrowserWindowCreateParams(profile, user_gesture),
-      waap::NewWindowCreationSource::kNavigation);
+      initial_webui::NewWindowCreationSource::kNavigation);
 }
 
 BrowserWindowInterface* CreateWebAppWindowFromNavigationParams(

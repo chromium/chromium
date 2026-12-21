@@ -275,9 +275,9 @@ void DesksTemplatesAppLaunchHandler::LaunchBrowsers() {
 
       ash::BrowserDelegate* browser =
           ash::BrowserController::GetInstance()->GetDelegate(
-              waap::CreateBrowserWindowAndRecordCreationSource(
+              initial_webui::CreateBrowserWindowAndRecordCreationSource(
                   std::move(create_params),
-                  waap::NewWindowCreationSource::kLaunch));
+                  initial_webui::NewWindowCreationSource::kLaunch));
       if (!browser) {
         continue;
       }

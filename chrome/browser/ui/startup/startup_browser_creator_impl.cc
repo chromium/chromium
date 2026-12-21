@@ -371,8 +371,8 @@ BrowserWindowInterface* StartupBrowserCreatorImpl::OpenTabsInBrowser(
           command_line_->GetSwitchValueUTF8(switches::kWindowName);
     }
 
-    browser = waap::CreateBrowserWindowAndRecordCreationSource(
-        std::move(params), waap::NewWindowCreationSource::kLaunch,
+    browser = initial_webui::CreateBrowserWindowAndRecordCreationSource(
+        std::move(params), initial_webui::NewWindowCreationSource::kLaunch,
         trigger_time_);
     if (!browser) {
       return nullptr;

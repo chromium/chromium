@@ -159,9 +159,9 @@ void BrowserRestoreObserver::OnSessionRestoreDone(Profile* profile,
   auto create_params =
       BrowserWindowCreateParams(profile, /*user_gesture=*/false);
   BrowserDelegate* browser = BrowserController::GetInstance()->GetDelegate(
-      waap::CreateBrowserWindowAndRecordCreationSource(
+      initial_webui::CreateBrowserWindowAndRecordCreationSource(
           std::move(create_params),
-          waap::NewWindowCreationSource::kSessionRestore));
+          initial_webui::NewWindowCreationSource::kSessionRestore));
   if (!browser) {
     return;
   }
