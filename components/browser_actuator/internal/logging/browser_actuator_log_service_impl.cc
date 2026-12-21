@@ -19,10 +19,14 @@ namespace browser_actuator {
 BrowserActuatorLogServiceImpl::BrowserActuatorLogServiceImpl(
     std::unique_ptr<RecordLogsClient> client,
     std::string chrome_version,
-    signin::IdentityManager* identity_manager)
-    : client_(std::move(client)), chrome_version_(std::move(chrome_version)) {
+    signin::IdentityManager* identity_manager,
+    MetricsReportingEnabledCallback is_metrics_reporting_enabled)
+    : client_(std::move(client)),
+      chrome_version_(std::move(chrome_version)),
+      is_metrics_reporting_enabled_(std::move(is_metrics_reporting_enabled)) {
   CHECK(client_);
   CHECK(identity_manager);
+  CHECK(is_metrics_reporting_enabled_);
   identity_manager_observation_.Observe(identity_manager);
 }
 
@@ -42,7 +46,8 @@ void BrowserActuatorLogServiceImpl::RecordFlows(
     BrowserActuatorClient client,
     std::vector<BrowserActuatorFlow> flows) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!client_ || session_id.empty() || flows.empty()) {
+  if (!client_ || session_id.empty() || flows.empty() ||
+      !is_metrics_reporting_enabled_.Run()) {
     return;
   }
 

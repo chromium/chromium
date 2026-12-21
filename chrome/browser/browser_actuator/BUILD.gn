@@ -31,6 +31,7 @@ source_set("log_service_factory") {
 
   deps = [
     "//base",
+    "//chrome/browser/metrics",
     "//chrome/browser/signin",
     "//components/browser_actuator/internal/logging",
     "//components/browser_actuator/public",
@@ -83,6 +84,7 @@ source_set("unit_tests") {
     ":buildflags",
     "//base",
     "//base/test:test_support",
+    "//chrome/browser/metrics",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/signin",
     "//chrome/browser/signin:identity_test_support",

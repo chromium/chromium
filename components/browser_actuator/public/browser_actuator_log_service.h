@@ -32,8 +32,9 @@ class BrowserActuatorLogService : public KeyedService {
   BrowserActuatorLogService& operator=(const BrowserActuatorLogService&) =
       delete;
 
-  // Uploads `flows` for the transport session `session_id`. The service sets
-  // `request_id` and `chrome_version`. Ignores calls with an empty
+  // Uploads `flows` for the transport session `session_id` when metrics
+  // reporting is enabled. The service sets `request_id` and `chrome_version`.
+  // Ignores calls when metrics reporting is disabled, or with an empty
   // `session_id` or empty `flows`.
   virtual void RecordFlows(std::string_view session_id,
                            std::optional<int32_t> task_id,

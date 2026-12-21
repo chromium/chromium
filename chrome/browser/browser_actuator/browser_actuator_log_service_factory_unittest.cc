@@ -13,6 +13,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
+#include "chrome/browser/metrics/chrome_metrics_service_accessor.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
@@ -36,6 +37,28 @@ namespace browser_actuator {
 namespace {
 
 constexpr char kProfileName[] = "profile";
+
+class ScopedMetricsReportingOverride {
+ public:
+  explicit ScopedMetricsReportingOverride(bool enabled) : enabled_(enabled) {
+    ChromeMetricsServiceAccessor::SetMetricsAndCrashReportingForTesting(
+        &enabled_);
+  }
+  ~ScopedMetricsReportingOverride() {
+    ChromeMetricsServiceAccessor::SetMetricsAndCrashReportingForTesting(
+        nullptr);
+  }
+
+  ScopedMetricsReportingOverride(const ScopedMetricsReportingOverride&) =
+      delete;
+  ScopedMetricsReportingOverride& operator=(
+      const ScopedMetricsReportingOverride&) = delete;
+
+  void SetEnabled(bool enabled) { enabled_ = enabled; }
+
+ private:
+  bool enabled_;
+};
 
 BrowserActuatorLogService* GetService(Profile* profile) {
   return BrowserActuatorLogServiceFactory::GetForProfile(profile);
@@ -80,6 +103,25 @@ class BrowserActuatorLogServiceFactoryTest : public testing::Test {
 
   TestingProfile* CreateProfile() {
     return profile_manager_.CreateTestingProfile(kProfileName);
+  }
+
+  TestingProfile* CreateSignedInProfile(
+      std::optional<IdentityTestEnvironmentProfileAdaptor>* identity_adaptor) {
+    TestingProfile* profile = profile_manager_.CreateTestingProfile(
+        kProfileName,
+        IdentityTestEnvironmentProfileAdaptor::
+            GetIdentityTestEnvironmentFactories(),
+        base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
+            &test_url_loader_factory_));
+    identity_adaptor->emplace(profile);
+    (*identity_adaptor)
+        ->identity_test_env()
+        ->MakePrimaryAccountAvailable("test@example.com",
+                                      signin::ConsentLevel::kSignin);
+    (*identity_adaptor)
+        ->identity_test_env()
+        ->SetAutomaticIssueOfAccessTokens(true);
+    return profile;
   }
 
   base::test::ScopedFeatureList feature_list_;
@@ -129,17 +171,9 @@ TEST_F(BrowserActuatorLogServiceFactoryTest, ReturnsNullForSystemProfile) {
 // the service with the profile cleanly.
 TEST_F(BrowserActuatorLogServiceFactoryTest,
        ProfileTeardownAfterRecordFlowsDoesNotCrash) {
-  TestingProfile* profile = profile_manager_.CreateTestingProfile(
-      kProfileName,
-      IdentityTestEnvironmentProfileAdaptor::
-          GetIdentityTestEnvironmentFactories(),
-      base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
-          &test_url_loader_factory_));
-  std::optional<IdentityTestEnvironmentProfileAdaptor> identity_adaptor(
-      std::in_place, profile);
-  identity_adaptor->identity_test_env()->MakePrimaryAccountAvailable(
-      "test@example.com", signin::ConsentLevel::kSignin);
-  identity_adaptor->identity_test_env()->SetAutomaticIssueOfAccessTokens(true);
+  ScopedMetricsReportingOverride metrics_override(/*enabled=*/true);
+  std::optional<IdentityTestEnvironmentProfileAdaptor> identity_adaptor;
+  TestingProfile* profile = CreateSignedInProfile(&identity_adaptor);
 
   BrowserActuatorLogService* service = GetService(profile);
   ASSERT_NE(nullptr, service);
@@ -157,6 +191,56 @@ TEST_F(BrowserActuatorLogServiceFactoryTest,
   identity_adaptor.reset();
   profile_manager_.DeleteTestingProfile(kProfileName);
   EXPECT_EQ(test_url_loader_factory_.NumPending(), 0);
+}
+
+TEST_F(BrowserActuatorLogServiceFactoryTest,
+       DropsFlowsWhenMetricsReportingDisabled) {
+  ScopedMetricsReportingOverride metrics_override(/*enabled=*/false);
+  std::optional<IdentityTestEnvironmentProfileAdaptor> identity_adaptor;
+  TestingProfile* profile = CreateSignedInProfile(&identity_adaptor);
+
+  BrowserActuatorLogService* service = GetService(profile);
+  ASSERT_NE(nullptr, service);
+
+  service->RecordFlows("session-1", /*task_id=*/7,
+                       BROWSER_ACTUATOR_CLIENT_UNSPECIFIED,
+                       std::vector<BrowserActuatorFlow>(1));
+
+  EXPECT_FALSE(
+      identity_adaptor->identity_test_env()->IsAccessTokenRequestPending());
+  EXPECT_EQ(test_url_loader_factory_.NumPending(), 0);
+
+  identity_adaptor.reset();
+  profile_manager_.DeleteTestingProfile(kProfileName);
+}
+
+TEST_F(BrowserActuatorLogServiceFactoryTest,
+       UploadsFlowsAfterMetricsReportingEnabledAtRuntime) {
+  ScopedMetricsReportingOverride metrics_override(/*enabled=*/false);
+  std::optional<IdentityTestEnvironmentProfileAdaptor> identity_adaptor;
+  TestingProfile* profile = CreateSignedInProfile(&identity_adaptor);
+
+  BrowserActuatorLogService* service = GetService(profile);
+  ASSERT_NE(nullptr, service);
+
+  service->RecordFlows("session-1", /*task_id=*/7,
+                       BROWSER_ACTUATOR_CLIENT_UNSPECIFIED,
+                       std::vector<BrowserActuatorFlow>(1));
+  EXPECT_FALSE(
+      identity_adaptor->identity_test_env()->IsAccessTokenRequestPending());
+  EXPECT_EQ(test_url_loader_factory_.NumPending(), 0);
+
+  metrics_override.SetEnabled(true);
+  service->RecordFlows("session-1", /*task_id=*/7,
+                       BROWSER_ACTUATOR_CLIENT_UNSPECIFIED,
+                       std::vector<BrowserActuatorFlow>(1));
+  ASSERT_TRUE(base::test::RunUntil([this]() {
+    return test_url_loader_factory_.pending_requests()->size() == 1u;
+  }));
+  EXPECT_EQ(test_url_loader_factory_.NumPending(), 1);
+
+  identity_adaptor.reset();
+  profile_manager_.DeleteTestingProfile(kProfileName);
 }
 
 // The log service depends on `IdentityManager` so it must shut down before

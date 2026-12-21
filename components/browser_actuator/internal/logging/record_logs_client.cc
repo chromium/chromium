@@ -94,12 +94,17 @@ net::NetworkTrafficAnnotationTag GetFlowLoggingTrafficAnnotation() {
     policy {
       cookies_allowed: NO
       setting:
-        "Feature not launched and disabled by default. Gated strictly by the "
-        "browser actuation feature and enterprise policies (GenAiDefaultSettings "
-        "/ GeminiSettings) rather than MetricsReportingEnabled. "
-        "TODO(crbug.com/552478160) to create an explicit setting to toggle the "
-        "browser actuator service."
+        "Users can disable these requests by turning off \"Help improve "
+        "Chrome's features and performance\" in Chrome settings. Also gated "
+        "by the browser actuation feature and enterprise policies "
+        "(GenAiDefaultSettings / GeminiSettings). TODO(crbug.com/552478160) "
+        "to create an explicit setting to toggle the browser actuator "
+        "service."
       chrome_policy {
+        MetricsReportingEnabled {
+          policy_options {mode: MANDATORY}
+          MetricsReportingEnabled: false
+        }
         # TODO(crbug.com/552478160): Add a feature-specific enterprise policy
         # once implemented.
         GenAiDefaultSettings {

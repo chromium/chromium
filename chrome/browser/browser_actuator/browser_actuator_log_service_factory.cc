@@ -9,7 +9,9 @@
 
 #include "base/check.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/no_destructor.h"
+#include "chrome/browser/metrics/chrome_metrics_service_accessor.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "components/browser_actuator/internal/logging/browser_actuator_log_service_impl.h"
@@ -36,6 +38,11 @@ BrowserActuatorLogServiceFactory*
 BrowserActuatorLogServiceFactory::GetInstance() {
   static base::NoDestructor<BrowserActuatorLogServiceFactory> instance;
   return instance.get();
+}
+
+// static
+bool BrowserActuatorLogServiceFactory::IsMetricsReportingEnabled() {
+  return ChromeMetricsServiceAccessor::IsMetricsAndCrashReportingEnabled();
 }
 
 BrowserActuatorLogServiceFactory::BrowserActuatorLogServiceFactory()
@@ -67,7 +74,9 @@ BrowserActuatorLogServiceFactory::BuildServiceInstanceForBrowserContext(
       std::make_unique<RecordLogsClient>(
           context->GetURLLoaderFactory(), identity_manager,
           GetRecordLogsEndpoint(), GetFlowLoggingTrafficAnnotation()),
-      std::string(version_info::GetVersionNumber()), identity_manager);
+      std::string(version_info::GetVersionNumber()), identity_manager,
+      base::BindRepeating(
+          &BrowserActuatorLogServiceFactory::IsMetricsReportingEnabled));
 }
 
 }  // namespace browser_actuator

@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/test/protobuf_matchers.h"
@@ -112,8 +113,13 @@ class BrowserActuatorLogServiceImplTest : public testing::Test {
         std::make_unique<SpyRecordLogsClient>(test_shared_loader_factory_,
                                               identity_env_->identity_manager(),
                                               &record_),
-        std::move(chrome_version), identity_env_->identity_manager());
+        std::move(chrome_version), identity_env_->identity_manager(),
+        base::BindRepeating(
+            &BrowserActuatorLogServiceImplTest::IsMetricsReportingEnabled,
+            base::Unretained(this)));
   }
+
+  bool IsMetricsReportingEnabled() const { return metrics_reporting_enabled_; }
 
   void Record(std::string_view session_id,
               std::optional<int32_t> task_id,
@@ -153,6 +159,7 @@ class BrowserActuatorLogServiceImplTest : public testing::Test {
   std::unique_ptr<signin::IdentityTestEnvironment> identity_env_ =
       std::make_unique<signin::IdentityTestEnvironment>(
           &test_url_loader_factory_);
+  bool metrics_reporting_enabled_ = true;
   ClientRecord record_;
   std::unique_ptr<BrowserActuatorLogServiceImpl> service_;
 };
@@ -234,6 +241,38 @@ TEST_F(BrowserActuatorLogServiceImplTest, IgnoresEmptyFlows) {
   Record(kSessionId, kTaskId, /*flows=*/{});
 
   EXPECT_THAT(record_.uploads, IsEmpty());
+}
+
+TEST_F(BrowserActuatorLogServiceImplTest,
+       DropsFlowsWhenMetricsReportingDisabled) {
+  metrics_reporting_enabled_ = false;
+  SignIn();
+
+  RecordOneFlow();
+
+  EXPECT_THAT(record_.uploads, IsEmpty());
+  EXPECT_EQ(0, test_url_loader_factory_.NumPending());
+}
+
+TEST_F(BrowserActuatorLogServiceImplTest,
+       UploadsFlowsAfterMetricsReportingEnabledAtRuntime) {
+  metrics_reporting_enabled_ = false;
+  RecordOneFlow();
+  EXPECT_THAT(record_.uploads, IsEmpty());
+
+  metrics_reporting_enabled_ = true;
+  RecordOneFlow();
+  EXPECT_THAT(record_.uploads, SizeIs(1));
+}
+
+TEST_F(BrowserActuatorLogServiceImplTest,
+       DropsFlowsAfterMetricsReportingDisabledAtRuntime) {
+  RecordOneFlow();
+  ASSERT_THAT(record_.uploads, SizeIs(1));
+
+  metrics_reporting_enabled_ = false;
+  RecordOneFlow();
+  EXPECT_THAT(record_.uploads, SizeIs(1));
 }
 
 TEST_F(BrowserActuatorLogServiceImplTest,

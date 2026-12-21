@@ -12,6 +12,7 @@
 #include <string_view>
 #include <vector>
 
+#include "base/functional/callback.h"
 #include "base/scoped_observation.h"
 #include "base/sequence_checker.h"
 #include "base/thread_annotations.h"
@@ -27,20 +28,26 @@ namespace browser_actuator {
 class RecordLogsClient;
 
 // Builds a `RecordLogsRequest` for each `RecordFlows()` call and passes it to
-// the `RecordLogsClient`. Cancels pending uploads on shutdown, when the
-// `IdentityManager` shuts down, and when the primary account is cleared
-// (including before an account switch), so that logs are never sent with the
-// credentials of another account.
+// the `RecordLogsClient` when metrics reporting is enabled. Drops uploads when
+// `is_metrics_reporting_enabled` returns false. Cancels pending uploads on
+// shutdown, when the `IdentityManager` shuts down, and when the primary account
+// is cleared (including before an account switch), so that logs are never sent
+// with the credentials of another account.
 class BrowserActuatorLogServiceImpl final
     : public BrowserActuatorLogService,
       public signin::IdentityManager::Observer {
  public:
-  // `client` and `identity_manager` must not be null, and `identity_manager`
-  // must outlive this service (matching the lifetime requirement of
-  // `RecordLogsClient`). `chrome_version` is omitted from requests when empty.
-  BrowserActuatorLogServiceImpl(std::unique_ptr<RecordLogsClient> client,
-                                std::string chrome_version,
-                                signin::IdentityManager* identity_manager);
+  using MetricsReportingEnabledCallback = base::RepeatingCallback<bool()>;
+
+  // `client`, `identity_manager`, and `is_metrics_reporting_enabled` must not
+  // be null, and `identity_manager` must outlive this service (matching the
+  // lifetime requirement of `RecordLogsClient`). `chrome_version` is omitted
+  // from requests when empty.
+  BrowserActuatorLogServiceImpl(
+      std::unique_ptr<RecordLogsClient> client,
+      std::string chrome_version,
+      signin::IdentityManager* identity_manager,
+      MetricsReportingEnabledCallback is_metrics_reporting_enabled);
   ~BrowserActuatorLogServiceImpl() override;
 
   BrowserActuatorLogServiceImpl(const BrowserActuatorLogServiceImpl&) = delete;
@@ -74,6 +81,7 @@ class BrowserActuatorLogServiceImpl final
       GUARDED_BY_CONTEXT(sequence_checker_);
 
   const std::string chrome_version_;
+  const MetricsReportingEnabledCallback is_metrics_reporting_enabled_;
 
   base::ScopedObservation<signin::IdentityManager,
                           signin::IdentityManager::Observer>
