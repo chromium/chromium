@@ -21,7 +21,7 @@ build_webui("build") {
     "//ui/webui/resources/mojo:build_ts",
   ]
 
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
 
   mojo_files_deps =
       [ "//components/webui/chrome_urls/mojom:mojo_bindings_ts__generator" ]

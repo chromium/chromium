@@ -10,7 +10,7 @@ build_webui("build") {
   static_files = [ "app.html" ]
   ts_files = [ "app.ts" ]
   ts_deps = [ "//ui/webui/resources/js:build_ts" ]
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
 
   grit_output_dir = "$root_gen_dir/components"
 }
