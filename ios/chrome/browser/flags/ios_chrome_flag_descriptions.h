@@ -697,7 +697,9 @@ inline constexpr char kDuoVerticalSidebarPageColorDescription[] =
 inline constexpr char kDynamicAimFulfillmentName[] = "Dynamic AIM Fulfillment";
 inline constexpr char kDynamicAimFulfillmentDescription[] =
     "Routes Composebox queries to the Search results page unless active "
-    "tools, models, or inputs require AI Mode.";
+    "tools, models, or inputs require AI Mode. By default, the server decides "
+    "which inputs may go to the Search results page; the \"Ignores server "
+    "rules\" options use the local inputs instead.";
 
 inline constexpr char kEditPasswordsInSettingsName[] =
     "Edit passwords in settings";
