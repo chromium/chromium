@@ -3996,8 +3996,28 @@ constexpr char kTabsFromOtherDevicesEnhancementFeatures[] =
     "CrossDeviceTabsInAppMenu,"
     "DeviceTabVisibilitySettings";
 
-constexpr char kAgentsFeatures[] =
+#if !BUILDFLAG(IS_ANDROID)
+constexpr char kAgentsFeaturesWithoutPermissionElement[] =
     "Agents,ApiAgent,ChromeDriverExtensionApi,FeaturedAgentExtensionSearch";
+#endif  // !BUILDFLAG(IS_ANDROID)
+constexpr char kAgentsFeatures[] =
+    "Agents,AgentsPermissionElement,ApiAgent,ChromeDriverExtensionApi,"
+    "FeaturedAgentExtensionSearch";
+
+// Keep Default (0), Enabled (1), and Disabled (2) at their original indices
+// from ENABLE_DISABLE_VALUE so existing `agents@1` / `agents@2` selections
+// migrate cleanly.
+const FeatureEntry::Choice kAgentsChoices[] = {
+    {flags_ui::kGenericExperimentChoiceDefault, "", ""},
+    {flags_ui::kGenericExperimentChoiceEnabled, switches::kEnableFeatures,
+     kAgentsFeatures},
+    {flags_ui::kGenericExperimentChoiceDisabled, switches::kDisableFeatures,
+     kAgentsFeatures},
+#if !BUILDFLAG(IS_ANDROID)
+    {"Enabled (without inline permission element)", switches::kEnableFeatures,
+     kAgentsFeaturesWithoutPermissionElement},
+#endif  // !BUILDFLAG(IS_ANDROID)
+};
 
 const FeatureEntry::FeatureParam kMobileNTPPromoOnDesktopGeneral[] = {
     {kMobileNTPPromoOnDesktopVariationParam, "0"}};
@@ -13819,10 +13839,7 @@ const FeatureEntry kFeatureEntries[] = {
 
     {"agents", flag_descriptions::kAgentsName,
      flag_descriptions::kAgentsDescription, kOsDesktop | kOsAndroid,
-     ENABLE_DISABLE_VALUE_TYPE_AND_VALUE(switches::kEnableFeatures,
-                                         kAgentsFeatures,
-                                         switches::kDisableFeatures,
-                                         kAgentsFeatures)},
+     MULTI_VALUE_TYPE(kAgentsChoices)},
 
 #if BUILDFLAG(IS_ANDROID)
     {"android-account-profile-mapper",

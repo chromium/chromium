@@ -19,10 +19,12 @@ Browser-side scaffolding for agents in Chrome, gated behind
 ## Trying it out
 
 Agents come from extensions. Enable `chrome://flags/#agents` (which enables
-`Agents`, `ApiAgent`, `ChromeDriverExtensionApi`, and
-`FeaturedAgentExtensionSearch`, allowing agent extensions to use `chrome.agent`,
-`chrome.driver`, and `@`-discovery in the omnibox on any channel without
-command-line flags), restart Chrome, and install a Manifest V3 extension from
+`Agents`, `AgentsPermissionElement`, `ApiAgent`, `ChromeDriverExtensionApi`,
+and `FeaturedAgentExtensionSearch`, allowing agent extensions to use
+`chrome.agent`, `<chrome-agent-permission>` on desktop, `chrome.driver`, and
+`@`-discovery in the omnibox on any channel without command-line flags; on
+desktop, select "Enabled (without inline permission element)" to omit
+`AgentsPermissionElement`), restart Chrome, and install a Manifest V3 extension from
 the Chrome Web Store or load one unpacked whose manifest declares `"agent": {}`
 (or `"agent": {"homepage_url": "..."}`). The optional `"homepage_url"` field
 accepts either an `http(s)` URL or an extension-relative page path, and takes
