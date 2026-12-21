@@ -854,6 +854,7 @@ if (toolkit_views) {
     sources = [
       "overflow_menu_unittest.cc",
       "reload_button_unittest.cc",
+      "toolbar_action_hover_card_controller_unittest.cc",
       "toolbar_action_view_unittest.cc",
       "toolbar_button_unittest.cc",
       "toolbar_controller_unittest.cc",
