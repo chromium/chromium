@@ -1508,6 +1508,65 @@ TEST_P(WaylandWindowTest, StaleActivatedConfigureDoesNotUnminimize) {
   SyncDisplay();
 }
 
+// Some compositors (e.g. Weston) send configure events from an idle callback,
+// after the batch of requests with set_minimized and its wl_display.sync has
+// been processed. An activated configure scheduled before set_minimized, e.g.
+// when the compositor activated the toplevel as it was mapped, then arrives
+// after the sync completes, and must not restore the window.
+TEST_P(WaylandWindowTest, DeferredActivatedConfigureDoesNotUnminimize) {
+  EXPECT_CALL(delegate_, OnBoundsChanged(_)).Times(testing::AnyNumber());
+  EXPECT_CALL(delegate_, OnWindowStateChanged(_, _))
+      .Times(testing::AnyNumber());
+
+  auto active = InitializeWlArrayWithActivatedState();
+  SendConfigureEvent(surface_id_, {0, 0}, active);
+  AdvanceFrameToCurrent(window_.get(), delegate_);
+  ASSERT_EQ(PlatformWindowState::kNormal, window_->GetPlatformWindowState());
+
+  // Schedule an activated configure from an idle callback when the server
+  // receives set_minimized.
+  PostToServerAndWait([id = surface_id_](wl::TestWaylandServerThread* server) {
+    auto* xdg_surface = server->GetObject<wl::MockSurface>(id)->xdg_surface();
+    EXPECT_CALL(*xdg_surface->xdg_toplevel(), SetMinimized())
+        .WillOnce([server, xdg_surface]() {
+          auto* send_configure = new base::OnceClosure(
+              base::BindLambdaForTesting([server, xdg_surface]() {
+                wl::ScopedWlArray states({XDG_TOPLEVEL_STATE_ACTIVATED});
+                xdg_toplevel_send_configure(
+                    xdg_surface->xdg_toplevel()->resource(), 0, 0,
+                    states.get());
+                xdg_surface_send_configure(xdg_surface->resource(),
+                                           server->GetNextSerial());
+              }));
+          wl_event_loop_add_idle(
+              wl_display_get_event_loop(server->display()),
+              [](void* data) {
+                std::unique_ptr<base::OnceClosure> closure(
+                    static_cast<base::OnceClosure*>(data));
+                std::move(*closure).Run();
+              },
+              send_configure);
+        });
+  });
+  window_->Minimize();
+  EXPECT_EQ(PlatformWindowState::kMinimized, window_->GetPlatformWindowState());
+
+  // As on Weston, the idle callback runs in the same dispatch as set_minimized
+  // and the first sync, so the configure arrives right after the first sync's
+  // done event, while the second sync is pending.
+  SyncDisplay();
+  SyncDisplay();
+  AdvanceFrameToCurrent(window_.get(), delegate_);
+  EXPECT_EQ(PlatformWindowState::kMinimized, window_->GetPlatformWindowState());
+  VerifyAndClearExpectations();
+
+  // An activated configure sent once the compositor has minimized the window
+  // restores it.
+  SendConfigureEvent(surface_id_, {0, 0}, active);
+  AdvanceFrameToCurrent(window_.get(), delegate_);
+  EXPECT_EQ(PlatformWindowState::kNormal, window_->GetPlatformWindowState());
+}
+
 // Regression test for crbug.com/571648519. With kAsyncFullscreenWindowState
 // disabled, SetFullscreen(true) applies kFullScreen immediately. A configure
 // sent by the compositor before it processed set_fullscreen must not drop the

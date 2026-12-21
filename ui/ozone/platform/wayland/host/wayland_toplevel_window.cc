@@ -1445,13 +1445,30 @@ void WaylandToplevelWindow::SendSetMinimized() {
   xdg_toplevel_->SetMinimized();
 
   // Requests are processed in order, so the sync completes only after the
-  // compositor has processed set_minimized.
-  minimize_sync_callback_.reset(connection()->GetSyncCallback());
-  static constexpr wl_callback_listener kMinimizeSyncListener = {
-      .done = &OnMinimizeSyncDone,
+  // compositor has processed set_minimized. Some compositors (e.g. Weston)
+  // send configure events from an idle callback, after the whole batch of
+  // requests, including the sync, has been processed. A configure scheduled
+  // before set_minimized, e.g. when the toplevel was activated as it was
+  // mapped, may then arrive after the sync completes, so a second sync is
+  // sent once the first completes.
+  static constexpr wl_callback_listener kFirstSyncListener = {
+      .done =
+          [](void* data, wl_callback* callback, uint32_t) {
+            auto* self = static_cast<WaylandToplevelWindow*>(data);
+            CHECK_EQ(self->minimize_sync_callback_.get(), callback);
+            static constexpr wl_callback_listener kSecondSyncListener = {
+                .done = &OnMinimizeSyncDone,
+            };
+            self->minimize_sync_callback_.reset(
+                self->connection()->GetSyncCallback());
+            wl_callback_add_listener(self->minimize_sync_callback_.get(),
+                                     &kSecondSyncListener, self);
+            self->connection()->Flush();
+          },
   };
-  wl_callback_add_listener(minimize_sync_callback_.get(),
-                           &kMinimizeSyncListener, this);
+  minimize_sync_callback_.reset(connection()->GetSyncCallback());
+  wl_callback_add_listener(minimize_sync_callback_.get(), &kFirstSyncListener,
+                           this);
   connection()->Flush();
 }
 
