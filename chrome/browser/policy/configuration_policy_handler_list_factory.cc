@@ -324,6 +324,8 @@ namespace {
 using ::ash::MagnifierType;
 #endif
 
+using ValueType = PolicyToPreferenceMapEntry::ValueType;
+
 // List of policy types to preference names. This is used for simple policies
 // that directly map to a single preference.
 // clang-format off
@@ -346,13 +348,13 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN },
   { key::kAudioCaptureAllowedUrls,
     prefs::kAudioCaptureAllowedUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kAutoplayAllowed,
     prefs::kAutoplayAllowed,
     base::Value::Type::BOOLEAN },
   { key::kAutoplayAllowlist,
     prefs::kAutoplayAllowlist,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kBasicAuthOverHttpEnabled,
     prefs::kBasicAuthOverHttpEnabled,
     base::Value::Type::BOOLEAN },
@@ -361,10 +363,10 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN },
   { key::kClipboardAllowedForUrls,
     prefs::kManagedClipboardAllowedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kClipboardBlockedForUrls,
     prefs::kManagedClipboardBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kComponentUpdatesEnabled,
     prefs::kComponentUpdatesEnabled,
     base::Value::Type::BOOLEAN },
@@ -415,28 +417,28 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN },
   { key::kFileSystemReadAskForUrls,
     prefs::kManagedFileSystemReadAskForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kFileSystemReadBlockedForUrls,
     prefs::kManagedFileSystemReadBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kFileSystemWriteAskForUrls,
     prefs::kManagedFileSystemWriteAskForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kFileSystemWriteBlockedForUrls,
     prefs::kManagedFileSystemWriteBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kInsecureContentAllowedForUrls,
     prefs::kManagedInsecureContentAllowedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kInsecureContentBlockedForUrls,
     prefs::kManagedInsecureContentBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kNotificationsAllowedForUrls,
     prefs::kManagedNotificationsAllowedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kNotificationsBlockedForUrls,
     prefs::kManagedNotificationsBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kOriginAgentClusterDefaultEnabled,
     prefs::kOriginAgentClusterDefaultEnabled,
     base::Value::Type::BOOLEAN },
@@ -448,7 +450,7 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::STRING },
   { key::kPasswordProtectionLoginURLs,
     prefs::kPasswordProtectionLoginURLs,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kPasswordProtectionWarningTrigger,
     prefs::kPasswordProtectionWarningTrigger,
     base::Value::Type::INTEGER },
@@ -457,10 +459,10 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN},
   { key::kPopupsAllowedForUrls,
     prefs::kManagedPopupsAllowedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kPopupsBlockedForUrls,
     prefs::kManagedPopupsBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kNetworkPredictionOptions, prefetch::prefs::kNetworkPredictionOptions,
     base::Value::Type::INTEGER },
 #if BUILDFLAG(ENABLE_PRINTING)
@@ -478,7 +480,7 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN },
   { key::kSafeBrowsingAllowlistDomains,
     prefs::kSafeBrowsingAllowlistDomains,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kSafeBrowsingEnabled,
     prefs::kSafeBrowsingEnabled,
     base::Value::Type::BOOLEAN },
@@ -493,13 +495,13 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN },
   { key::kSameOriginTabCaptureAllowedByOrigins,
     prefs::kSameOriginTabCaptureAllowedByOrigins,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kScreenCaptureAllowed,
     prefs::kScreenCaptureAllowed,
     base::Value::Type::BOOLEAN },
   { key::kScreenCaptureAllowedByOrigins,
     prefs::kScreenCaptureAllowedByOrigins,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kSearchSuggestEnabled,
     prefs::kSearchSuggestEnabled,
     base::Value::Type::BOOLEAN },
@@ -508,7 +510,7 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN },
   { key::kTabCaptureAllowedByOrigins,
     prefs::kTabCaptureAllowedByOrigins,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kTranslateEnabled,
     translate::prefs::kOfferTranslateEnabled,
     base::Value::Type::BOOLEAN },
@@ -522,25 +524,26 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN },
   { key::kVideoCaptureAllowedUrls,
     prefs::kVideoCaptureAllowedUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kWPADQuickCheckEnabled,
     prefs::kQuickCheckEnabled,
     base::Value::Type::BOOLEAN },
   { key::kWebRtcIPHandling,
     prefs::kWebRTCIPHandlingPolicy,
     base::Value::Type::STRING },
+  // TODO(crbug.com/483678673): Migrate to kSchemaValidatingPolicyMap.
   { key::kWebRtcIPHandlingUrl,
     prefs::kWebRTCIPHandlingUrl,
     base::Value::Type::LIST },
   { key::kWebRtcLocalIpsAllowedUrls,
     prefs::kWebRtcLocalIpsAllowedUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kWebRtcPostQuantumKeyAgreement,
     prefs::kWebRTCPostQuantumKeyAgreement,
     base::Value::Type::BOOLEAN },
   { key::kWindowCaptureAllowedByOrigins,
     prefs::kWindowCaptureAllowedByOrigins,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kHistoryClustersVisible,
     history_clusters::prefs::kVisible,
     base::Value::Type::BOOLEAN },
@@ -549,7 +552,7 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN },
   { key::kHttpAllowlist,
     prefs::kHttpAllowlist,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kHttpsUpgradesEnabled,
     prefs::kHttpsUpgradesEnabled,
     base::Value::Type::BOOLEAN },
@@ -564,7 +567,7 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::INTEGER },
   { key::kLegacyCookieScopeEnabledForDomainList,
     prefs::kManagedLegacyCookieScopeForDomains,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kGloballyScopeHTTPAuthCacheEnabled,
     prefs::kGloballyScopeHTTPAuthCacheEnabled,
     base::Value::Type::BOOLEAN},
@@ -582,7 +585,7 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::INTEGER },
   { key::kAutoOpenAllowedForURLs,
     prefs::kDownloadAllowedURLsForOpenByPolicy,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kServiceWorkerToControlSrcdocIframeEnabled,
     prefs::kServiceWorkerToControlSrcdocIframeEnabled,
     base::Value::Type::BOOLEAN},
@@ -653,13 +656,13 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::INTEGER },
   { key::kWebHidAllowAllDevicesForUrls,
     prefs::kManagedWebHidAllowAllDevicesForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kWebHidAskForUrls,
     prefs::kManagedWebHidAskForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kWebHidBlockedForUrls,
     prefs::kManagedWebHidBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kRemoteDebuggingAllowed,
     prefs::kDevToolsRemoteDebuggingAllowed,
     base::Value::Type::BOOLEAN },
@@ -713,10 +716,10 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::INTEGER },
   { key::kScreenCaptureWithoutGestureAllowedForOrigins,
     prefs::kScreenCaptureWithoutGestureAllowedForOrigins,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kFileOrDirectoryPickerWithoutGestureAllowedForOrigins,
     prefs::kFileOrDirectoryPickerWithoutGestureAllowedForOrigins,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kBrowserAddPersonEnabled,
     prefs::kBrowserAddPersonEnabled,
     base::Value::Type::BOOLEAN },
@@ -772,25 +775,25 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
 #endif
   { key::kDirectSocketsAllowedForUrls,
     prefs::kManagedDirectSocketsAllowedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kDirectSocketsBlockedForUrls,
     prefs::kManagedDirectSocketsBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kSubAppsWithoutPromptsAllowedForOrigins,
     prefs::kManagedSubAppsWithoutPromptsAllowedForOrigins,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kSubAppsWithoutPromptsBlockedForOrigins,
     prefs::kManagedSubAppsWithoutPromptsBlockedForOrigins,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kDefaultControlledFrameSetting,
     prefs::kManagedDefaultControlledFrameSetting,
     base::Value::Type::INTEGER },
   { key::kControlledFrameAllowedForUrls,
     prefs::kManagedControlledFrameAllowedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kControlledFrameBlockedForUrls,
     prefs::kManagedControlledFrameBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
 #if !BUILDFLAG(IS_CHROMEOS)
   { key::kEnableUnsafeSwiftShader,
     prefs::kEnableUnsafeSwiftShader,
@@ -811,10 +814,10 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN },
   { key::kImagesAllowedForUrls,
     prefs::kManagedImagesAllowedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kImagesBlockedForUrls,
     prefs::kManagedImagesBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kShowHomeButton,
     prefs::kShowHomeButton,
     base::Value::Type::BOOLEAN },
@@ -827,10 +830,10 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
 #if !BUILDFLAG(IS_ANDROID)
   { key::kLocalFontsAllowedForUrls,
     prefs::kManagedLocalFontsAllowedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kLocalFontsBlockedForUrls,
     prefs::kManagedLocalFontsBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kMediaRouterCastAllowAllIPs,
     media_router::prefs::kMediaRouterCastAllowAllIPs,
     base::Value::Type::BOOLEAN },
@@ -849,7 +852,7 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
 #if BUILDFLAG(ENABLE_PDF)
   { key::kPdfLocalFileAccessAllowedForDomains,
     prefs::kPdfLocalFileAccessAllowedForDomains,
-    base::Value::Type::LIST},
+    ValueType::StringList()},
   { key::kPdfUseSkiaRendererEnabled,
     prefs::kPdfUseSkiaRendererEnabled,
     base::Value::Type::BOOLEAN },
@@ -877,7 +880,7 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
 #endif  // BUILDFLAGS(ENABLE_PRINT_PREVIEW)
   { key::kPrinterTypeDenyList,
     prefs::kPrinterTypeDenyList,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kPromptOnMultipleMatchingCertificates,
     prefs::kPromptOnMultipleMatchingCertificates,
     base::Value::Type::BOOLEAN },
@@ -895,13 +898,13 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::INTEGER },
   { key::kRestoreOnStartupURLs,
     prefs::kURLsToRestoreOnStartup,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kSandboxExternalProtocolBlocked,
     prefs::kSandboxExternalProtocolBlocked,
     base::Value::Type::BOOLEAN },
   { key::kSecurityKeyPermitAttestation,
     prefs::kSecurityKeyPermitAttestation,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kSharedArrayBufferUnrestrictedAccessAllowed,
     prefs::kSharedArrayBufferUnrestrictedAccessAllowed,
     base::Value::Type::BOOLEAN },
@@ -920,10 +923,10 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
 #if BUILDFLAG(ENABLE_SMART_CARD)
   { key::kSmartCardConnectAllowedForUrls,
     prefs::kManagedSmartCardConnectAllowedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kSmartCardConnectBlockedForUrls,
     prefs::kManagedSmartCardConnectBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
 #endif
 #if BUILDFLAG(ENABLE_SPELLCHECK)
   { key::kSpellCheckServiceEnabled,
@@ -950,7 +953,7 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN },
   { key::kWebRtcDiagnosticLogCollectionAllowedForOrigins,
     prefs::kWebRTCDiagnosticLogCollectionAllowedForOrigins,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kPasswordManagerPasskeysEnabled,
     password_manager::prefs::kCredentialsEnablePasskeys,
     base::Value::Type::BOOLEAN },
@@ -961,7 +964,7 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
 #if BUILDFLAG(IS_CHROMEOS)
   { key::kWebAuthenticationRemoteDesktopAllowedOrigins,
     webauthn::pref_names::kRemoteDesktopAllowedOrigins,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
 #endif  // BUILDFLAG(IS_CHROMEOS)
   { key::kAlternateErrorPagesEnabled,
     embedder_support::kAlternateErrorPagesEnabled,
@@ -994,10 +997,10 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::INTEGER },
   { key::kAutomaticDownloadsAllowedForUrls,
     prefs::kManagedAutomaticDownloadsAllowedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kAutomaticDownloadsBlockedForUrls,
     prefs::kManagedAutomaticDownloadsBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kDefaultJavaScriptJitSetting,
     prefs::kManagedDefaultJavaScriptJitSetting,
     base::Value::Type::INTEGER },
@@ -1006,48 +1009,48 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::INTEGER },
   { key::kCookiesAllowedForUrls,
     prefs::kManagedCookiesAllowedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kCookiesBlockedForUrls,
     prefs::kManagedCookiesBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kCookiesSessionOnlyForUrls,
     prefs::kManagedCookiesSessionOnlyForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kJavaScriptAllowedForUrls,
     prefs::kManagedJavaScriptAllowedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kJavaScriptBlockedForUrls,
     prefs::kManagedJavaScriptBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kJavaScriptJitAllowedForSites,
     prefs::kManagedJavaScriptJitAllowedForSites,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kJavaScriptJitBlockedForSites,
     prefs::kManagedJavaScriptJitBlockedForSites,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kJavaScriptOptimizerAllowedForSites,
     prefs::kManagedJavaScriptOptimizerAllowedForSites,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kJavaScriptOptimizerBlockedForSites,
     prefs::kManagedJavaScriptOptimizerBlockedForSites,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kDefaultGeolocationSetting,
     prefs::kManagedDefaultGeolocationSetting,
     base::Value::Type::INTEGER },
   { key::kPreciseGeolocationAllowedForUrls,
     prefs::kManagedPreciseGeolocationAllowedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kGeolocationBlockedForUrls,
     prefs::kManagedGeolocationBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   { key::kMandatoryExtensionsForIncognitoNavigation,
     prefs::kMandatoryExtensionsForIncognitoNavigation,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
 #endif // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   { key::kPasswordManagerBlocklist,
     password_manager::prefs::kPasswordManagerBlocklist,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
 #if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || \
     BUILDFLAG(IS_ANDROID)
   { key::kFullscreenAllowed,
@@ -1057,10 +1060,10 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
         // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
   { key::kAutomaticFullscreenAllowedForUrls,
     prefs::kManagedAutomaticFullscreenAllowedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kAutomaticFullscreenBlockedForUrls,
     prefs::kManagedAutomaticFullscreenBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kAuthSchemes,
     prefs::kAuthSchemes,
     base::Value::Type::STRING },
@@ -1079,10 +1082,10 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
 
   { key::kSensorsAllowedForUrls,
     prefs::kManagedSensorsAllowedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kSensorsBlockedForUrls,
     prefs::kManagedSensorsBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
 
   { key::kDefaultWebBluetoothGuardSetting,
     prefs::kManagedDefaultWebBluetoothGuardSetting,
@@ -1104,7 +1107,7 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN },
   { key::kSSLErrorOverrideAllowedForOrigins,
     prefs::kSSLErrorOverrideAllowedForOrigins,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kAllowedDomainsForApps,
     prefs::kAllowedDomainsForApps,
     base::Value::Type::STRING },
@@ -1122,25 +1125,25 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::INTEGER },
   { key::kSerialAllowAllPortsForUrls,
     prefs::kManagedSerialAllowAllPortsForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kSerialAskForUrls,
     prefs::kManagedSerialAskForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kSerialBlockedForUrls,
     prefs::kManagedSerialBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kDefaultWebUsbGuardSetting,
     prefs::kManagedDefaultWebUsbGuardSetting,
     base::Value::Type::INTEGER },
   { key::kWebUsbAskForUrls,
     prefs::kManagedWebUsbAskForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kWebUsbBlockedForUrls,
     prefs::kManagedWebUsbBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kCoalesceH2ConnectionsWithClientCertificatesForHosts,
     prefs::kH2ClientCertCoalescingHosts,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kEnterpriseHardwarePlatformAPIEnabled,
     prefs::kEnterpriseHardwarePlatformAPIEnabled,
     base::Value::Type::BOOLEAN },
@@ -1155,10 +1158,10 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::INTEGER },
   { key::kIdleDetectionAllowedForUrls,
     prefs::kManagedIdleDetectionAllowedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kIdleDetectionBlockedForUrls,
     prefs::kManagedIdleDetectionBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
 
 #if !BUILDFLAG(IS_CHROMEOS)
   { key::kAllowFileSelectionDialogs,
@@ -1187,13 +1190,13 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN },
   { key::kReportWebsiteActivityAllowlist,
     ::reporting::kReportWebsiteActivityAllowlist,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kReportWebsiteTelemetryAllowlist,
     ::reporting::kReportWebsiteTelemetryAllowlist,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kReportWebsiteTelemetry,
     ::reporting::kReportWebsiteTelemetry,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kReportWebsiteTelemetryCollectionRateMs,
     ::reporting::kReportWebsiteTelemetryCollectionRateMs,
     base::Value::Type::INTEGER },
@@ -1208,7 +1211,7 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::STRING},
   { key::kMicrosoftOneDriveAccountRestrictions,
     ash::prefs::kMicrosoftOneDriveAccountRestrictions,
-    base::Value::Type::LIST},
+    ValueType::StringList()},
   { key::kExtensionOAuthRedirectUrls,
     extensions::pref_names::kOAuthRedirectUrls,
     base::Value::Type::DICT },
@@ -1217,16 +1220,16 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN },
   { key::kAlwaysOnVpnPreConnectUrlAllowlist,
     policy_prefs::kAlwaysOnVpnPreConnectUrlAllowlist,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kDefaultWebPrintingSetting,
     prefs::kManagedDefaultWebPrintingSetting,
     base::Value::Type::INTEGER },
   { key::kWebPrintingAllowedForUrls,
     prefs::kManagedWebPrintingAllowedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kWebPrintingBlockedForUrls,
     prefs::kManagedWebPrintingBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kFloatingWorkspaceEnabled,
     policy_prefs::kFloatingWorkspaceEnabled,
     base::Value::Type::BOOLEAN },
@@ -1235,10 +1238,10 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN },
   { key::kFloatingSsoDomainBlocklist,
     chromeos::prefs::kFloatingSsoDomainBlocklist,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kFloatingSsoDomainBlocklistExceptions,
     chromeos::prefs::kFloatingSsoDomainBlocklistExceptions,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kFloatingSsoSessionCookiesIncluded,
     chromeos::prefs::kFloatingSsoSessionCookiesIncluded,
     base::Value::Type::BOOLEAN },
@@ -1476,7 +1479,7 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN },
   { key::kDeviceLoginScreenSecurityKeyPermitAttestation,
     nullptr,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   // Note that this pref exists in both user PrefStore and local_state
   // PrefStore, and it is intended that the device policy is mapped to
   // both. See the comment at the definition of
@@ -1546,16 +1549,16 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::STRING },
   { key::kExternalPrintServersAllowlist,
     ash::prefs::kExternalPrintServersAllowlist,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kDeviceExternalPrintServersAllowlist,
     ash::prefs::kDeviceExternalPrintServersAllowlist,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kAllowedLanguages,
     ash::prefs::kAllowedLanguages,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kAllowedInputMethods,
     ash::prefs::kLanguageAllowedInputMethods,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kAllowedInputMethodsForceEnabled,
     ash::prefs::kLanguageAllowedInputMethodsForceEnabled,
     base::Value::Type::BOOLEAN },
@@ -1712,9 +1715,11 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
   { key::kDeletePrintJobHistoryAllowed,
     ash::prefs::kDeletePrintJobHistoryAllowed,
     base::Value::Type::BOOLEAN },
+  // TODO(crbug.com/483678673): Migrate to kSchemaValidatingPolicyMap.
   { key::kRequiredClientCertificateForUser,
     ash::prefs::kRequiredClientCertificateForUser,
     base::Value::Type::LIST },
+  // TODO(crbug.com/483678673): Migrate to kSchemaValidatingPolicyMap.
   { key::kRequiredClientCertificateForDevice,
     ash::prefs::kRequiredClientCertificateForDevice,
     base::Value::Type::LIST },
@@ -1813,7 +1818,7 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::INTEGER },
   { key::kScreensaverLockScreenImages,
     ash::ambient::prefs::kAmbientModeManagedScreensaverImages,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kUserAvatarCustomizationSelectorsEnabled,
     ash::user_image::prefs::kUserAvatarCustomizationSelectorsEnabled,
     base::Value::Type::BOOLEAN },
@@ -1822,10 +1827,10 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN },
   { key::kReportAppInventory,
     ash::reporting::kReportAppInventory,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kReportAppUsage,
     ash::reporting::kReportAppUsage,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kReportAppUsageCollectionRateMs,
     ash::reporting::kReportAppUsageCollectionRateMs,
     base::Value::Type::INTEGER },
@@ -1855,7 +1860,7 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN },
   { key::kUserFeedbackWithLowLevelDebugDataAllowed,
     ash::prefs::kUserFeedbackWithLowLevelDebugDataAllowed,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kHeartbeatEnabled,
     ash::kHeartbeatEnabled,
     base::Value::Type::BOOLEAN },
@@ -1897,10 +1902,10 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::STRING },
   { key::kDnsOverHttpsExcludedDomains,
     ash::prefs::kDnsOverHttpsExcludedDomains,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kDnsOverHttpsIncludedDomains,
     ash::prefs::kDnsOverHttpsIncludedDomains,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kHelpMeReadSettings,
     ash::prefs::kHmrManagedSettings,
     base::Value::Type::INTEGER},
@@ -2020,7 +2025,7 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   { key::kProfileSeparationDomainExceptionList,
     prefs::kProfileSeparationDomainExceptionList,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
 #endif // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) \
     || BUILDFLAG(IS_ANDROID)
@@ -2139,10 +2144,10 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::INTEGER },
   { key::kBrowserSwitcherUrlList,
     browser_switcher::prefs::kUrlList,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kBrowserSwitcherUrlGreylist,
     browser_switcher::prefs::kUrlGreylist,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kBrowserSwitcherExternalSitelistUrl,
     browser_switcher::prefs::kExternalSitelistUrl,
     base::Value::Type::STRING },
@@ -2169,16 +2174,16 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN },
   { key::kDeskAPIThirdPartyAllowlist,
     ash::prefs::kDeskAPIThirdPartyAllowlist,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kDeskAPIDeskSaveAndShareEnabled,
     prefs::kDeskAPIDeskSaveAndShareEnabled,
     base::Value::Type::BOOLEAN },
   { key::kDeviceAttributesAllowedForOrigins,
     prefs::kManagedDeviceAttributesAllowedForOrigins,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kDeviceAttributesBlockedForOrigins,
     prefs::kManagedDeviceAttributesBlockedForOrigins,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kDefaultDeviceAttributesSetting,
     prefs::kManagedDefaultDeviceAttributesSetting,
     base::Value::Type::INTEGER },
@@ -2187,7 +2192,7 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN},
   { key::kKioskBrowserPermissionsAllowedForOrigins,
     ash::prefs::kKioskBrowserPermissionsAllowedForOrigins,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kKioskWebAppOfflineEnabled,
     ash::prefs::kKioskWebAppOfflineEnabled,
     base::Value::Type::BOOLEAN},
@@ -2217,10 +2222,10 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN },
   { key::kKeepFullscreenWithoutNotificationUrlAllowList,
     chromeos::prefs::kKeepFullscreenWithoutNotificationUrlAllowList,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kRestrictedManagedGuestSessionExtensionCleanupExemptList,
     ash::prefs::kRestrictedManagedGuestSessionExtensionCleanupExemptList,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kNewWindowsInKioskAllowed,
     ash::prefs::kNewWindowsInKioskAllowed,
     base::Value::Type::BOOLEAN },
@@ -2274,7 +2279,7 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
 #if BUILDFLAG(ENABLE_EXTENSIONS)
   { key::kExtensionExtendedBackgroundLifetimeForPortConnectionsToUrls,
     extensions::pref_names::kExtendedBackgroundLifetimeForPortConnectionsToUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
 #endif // BUILDFLAG(ENABLE_EXTENSIONS)
 
   { key::kScrollToTextFragmentEnabled,
@@ -2288,7 +2293,7 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     base::Value::Type::BOOLEAN },
   { key::kLookalikeWarningAllowlistDomains,
     prefs::kLookalikeWarningAllowlistDomains,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kSuppressDifferentOriginSubframeDialogs,
     prefs::kSuppressDifferentOriginSubframeJSDialogs,
     base::Value::Type::BOOLEAN },
@@ -2329,7 +2334,7 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
 #endif  // BUILDFLAG(IS_CHROMEOS)
   { key::kTabDiscardingExceptions,
     performance_manager::user_tuning::prefs::kManagedTabDiscardingExceptions,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
   { key::kNTPFooterExtensionAttributionEnabled,
     prefs::kNTPFooterExtensionAttributionEnabled,
@@ -2412,7 +2417,7 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   { key::kExtensionInstallTypeBlocklist,
     extensions::pref_names::kExtensionInstallTypeBlocklist,
-    base::Value::Type::LIST},
+    ValueType::StringList()},
 #endif // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #endif // BUILDFLAG(ENABLE_EXTENSIONS)
 #if !BUILDFLAG(IS_ANDROID)
@@ -2439,16 +2444,17 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
 
   { key::kCACertificates,
     prefs::kCACertificates,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
+  // TODO(crbug.com/483678673): Migrate to kSchemaValidatingPolicyMap.
   { key::kCACertificatesWithConstraints,
     prefs::kCACertificatesWithConstraints,
     base::Value::Type::LIST },
   { key::kCADistrustedCertificates,
     prefs::kCADistrustedCertificates,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kCAHintCertificates,
     prefs::kCAHintCertificates,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
 #if !BUILDFLAG(IS_ANDROID)
   { key::kCACertificateManagementAllowed,
     prefs::kCACertificateManagementAllowed,
@@ -2460,22 +2466,22 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
 
   { key::kLocalNetworkAccessAllowedForUrls,
     prefs::kManagedLocalNetworkAccessAllowedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kLocalNetworkAccessBlockedForUrls,
     prefs::kManagedLocalNetworkAccessBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kLocalNetworkAllowedForUrls,
     prefs::kManagedLocalNetworkAllowedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kLocalNetworkBlockedForUrls,
     prefs::kManagedLocalNetworkBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kLoopbackNetworkAllowedForUrls,
     prefs::kManagedLoopbackNetworkAllowedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
   { key::kLoopbackNetworkBlockedForUrls,
     prefs::kManagedLoopbackNetworkBlockedForUrls,
-    base::Value::Type::LIST },
+    ValueType::StringList() },
 #if !BUILDFLAG(IS_CHROMEOS)
   { key::kCAPlatformIntegrationEnabled,
     prefs::kCAPlatformIntegrationEnabled,
@@ -2871,15 +2877,15 @@ std::unique_ptr<ConfigurationPolicyHandlerList> BuildHandlerList(
                                             prefs::kPromotionsEnabled,
                                             base::Value::Type::BOOLEAN);
   auto window_management_allowed_for_urls_policy_handler =
-      std::make_unique<SimplePolicyHandler>(
+      std::make_unique<SimpleListPolicyHandler>(
           key::kWindowManagementAllowedForUrls,
           prefs::kManagedWindowManagementAllowedForUrls,
-          base::Value::Type::LIST);
+          base::Value::Type::STRING);
   auto window_management_blocked_for_urls_policy_handler =
-      std::make_unique<SimplePolicyHandler>(
+      std::make_unique<SimpleListPolicyHandler>(
           key::kWindowManagementBlockedForUrls,
           prefs::kManagedWindowManagementBlockedForUrls,
-          base::Value::Type::LIST);
+          base::Value::Type::STRING);
   auto default_window_management_policy_handler =
       std::make_unique<SimpleSchemaValidatingPolicyHandler>(
           key::kDefaultWindowManagementSetting,
@@ -2995,16 +3001,16 @@ std::unique_ptr<ConfigurationPolicyHandlerList> BuildHandlerList(
           SimpleSchemaValidatingPolicyHandler::MANDATORY_ALLOWED),
       std::move(default_window_management_policy_handler)));
   handlers->AddHandler(std::make_unique<SimpleDeprecatingPolicyHandler>(
-      std::make_unique<SimplePolicyHandler>(
+      std::make_unique<SimpleListPolicyHandler>(
           key::kWindowPlacementAllowedForUrls,
           prefs::kManagedWindowManagementAllowedForUrls,
-          base::Value::Type::LIST),
+          base::Value::Type::STRING),
       std::move(window_management_allowed_for_urls_policy_handler)));
   handlers->AddHandler(std::make_unique<SimpleDeprecatingPolicyHandler>(
-      std::make_unique<SimplePolicyHandler>(
+      std::make_unique<SimpleListPolicyHandler>(
           key::kWindowPlacementBlockedForUrls,
           prefs::kManagedWindowManagementBlockedForUrls,
-          base::Value::Type::LIST),
+          base::Value::Type::STRING),
       std::move(window_management_blocked_for_urls_policy_handler)));
   handlers->AddHandler(std::make_unique<SimpleSchemaValidatingPolicyHandler>(
       key::kIsolatedWebAppInstallForceList,
@@ -3083,10 +3089,10 @@ std::unique_ptr<ConfigurationPolicyHandlerList> BuildHandlerList(
   // Only cloud user policy requires affiliation.
   handlers->AddHandler(
       std::make_unique<CloudUserRequiresAffiliationPolicyChecker>(
-          std::make_unique<SimplePolicyHandler>(
+          std::make_unique<SimpleListPolicyHandler>(
               key::kWebAuthenticationRemoteDesktopAllowedOrigins,
               webauthn::pref_names::kRemoteDesktopAllowedOrigins,
-              base::Value::Type::LIST)));
+              base::Value::Type::STRING)));
   handlers->AddHandler(
       std::make_unique<
           enterprise_connectors::EnterpriseConnectorsPolicyHandler>(
@@ -3224,6 +3230,7 @@ std::unique_ptr<ConfigurationPolicyHandlerList> BuildHandlerList(
 #endif
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  // TODO(crbug.com/483678673): Migrate to SimpleSchemaValidatingPolicyHandler.
   handlers->AddHandler(std::make_unique<CloudUserOnlyPolicyChecker>(
       std::make_unique<SimplePolicyHandler>(
           key::kSecuritySignalsClientCertificatesSelectors,
@@ -3323,20 +3330,20 @@ std::unique_ptr<ConfigurationPolicyHandlerList> BuildHandlerList(
       std::move(screen_lock_legacy_policies),
       std::make_unique<ScreenLockDelayPolicyHandler>(chrome_schema)));
 
-  handlers->AddHandler(std::make_unique<SimplePolicyHandler>(
+  handlers->AddHandler(std::make_unique<SimpleListPolicyHandler>(
       key::kQuickUnlockModeAllowlist, ash::prefs::kQuickUnlockModeAllowlist,
-      base::Value::Type::LIST));
+      base::Value::Type::STRING));
 
   // TODO(b/214871750): Here we're not deprecating QuickUnlockModeAllowlist, but
   // just want to set WebAuthnFactors policy value as QuickUnlockModeAllowlist
   // if it's not set. Move this logic to server side afterwards.
   handlers->AddHandler(std::make_unique<SimpleDeprecatingPolicyHandler>(
-      std::make_unique<SimplePolicyHandler>(key::kQuickUnlockModeAllowlist,
-                                            ash::prefs::kWebAuthnFactors,
-                                            base::Value::Type::LIST),
-      std::make_unique<SimplePolicyHandler>(key::kWebAuthnFactors,
-                                            ash::prefs::kWebAuthnFactors,
-                                            base::Value::Type::LIST)));
+      std::make_unique<SimpleListPolicyHandler>(key::kQuickUnlockModeAllowlist,
+                                                ash::prefs::kWebAuthnFactors,
+                                                base::Value::Type::STRING),
+      std::make_unique<SimpleListPolicyHandler>(key::kWebAuthnFactors,
+                                                ash::prefs::kWebAuthnFactors,
+                                                base::Value::Type::STRING)));
 
   handlers->AddHandler(base::WrapUnique(
       NetworkConfigurationPolicyHandler::CreateForDevicePolicy()));
@@ -3407,12 +3414,12 @@ std::unique_ptr<ConfigurationPolicyHandlerList> BuildHandlerList(
   handlers->AddHandler(std::make_unique<SimplePolicyHandler>(
       key::kPrintersBulkAccessMode, ash::prefs::kRecommendedPrintersAccessMode,
       base::Value::Type::INTEGER));
-  handlers->AddHandler(std::make_unique<SimplePolicyHandler>(
+  handlers->AddHandler(std::make_unique<SimpleListPolicyHandler>(
       key::kPrintersBulkBlocklist, ash::prefs::kRecommendedPrintersBlocklist,
-      base::Value::Type::LIST));
-  handlers->AddHandler(std::make_unique<SimplePolicyHandler>(
+      base::Value::Type::STRING));
+  handlers->AddHandler(std::make_unique<SimpleListPolicyHandler>(
       key::kPrintersBulkAllowlist, ash::prefs::kRecommendedPrintersAllowlist,
-      base::Value::Type::LIST));
+      base::Value::Type::STRING));
   handlers->AddHandler(
       std::make_unique<ExternalDataPolicyHandler>(key::kExternalPrintServers));
   handlers->AddHandler(std::make_unique<ExternalDataPolicyHandler>(
