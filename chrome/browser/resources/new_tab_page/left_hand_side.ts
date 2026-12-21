@@ -26,6 +26,12 @@ import {WindowProxy} from './window_proxy.js';
 
 const DEFAULT_EXPANDED_LHS_WIDTH_PX = 261;
 
+// Check `sourceCapabilities` rather than `detail === 0` since Blink sets
+// `detail = 1` on accessibility actions (`kFromAccessibility`).
+function isNonPointerClick(e: MouseEvent): boolean {
+  return e.sourceCapabilities === null;
+}
+
 // LINT.IfChange(NTPThreadsRailLoadError)
 /**
  * Why the expanded LHS error view was shown. This enum must match the
@@ -96,6 +102,10 @@ export interface NtpLhsReadyMessage {
 
 export interface NtpLhsCloseMessage {
   type: NtpLhsMessageType.NTP_LHS_CLOSE;
+  // Whether the close action was triggered via keyboard or accessibility (true)
+  // rather than a pointer click (false). When omitted (older Search builds),
+  // Chrome falls back to the expand input modality.
+  focusVisible?: boolean;
 }
 
 export interface NtpLhsNewThreadMessage {
@@ -256,7 +266,10 @@ export class LeftHandSideElement extends CrLitElement {
   private ghostLoaderShownTime_: number|null = null;
   private lastHiddenTime_: number|null = null;
   private hadFocusBeforeUpdate_: boolean = false;
-  private focusCloseOnExpand_: boolean = false;
+  // Whether the most recent expand or close action used keyboard/a11y input
+  // (so initial expanded focus and restored folded focus should show a visible
+  // focus indicator).
+  private focusVisible_: boolean = false;
 
   override connectedCallback() {
     super.connectedCallback();
@@ -380,13 +393,18 @@ export class LeftHandSideElement extends CrLitElement {
   private focusView_() {
     switch (this.view_) {
       case LhsView.FOLDED:
-        if (!this.getBrandmark_()?.focusHoverItem(this.focusCloseOnExpand_)) {
-          this.$.folded.focusItemWithAction(LhsClientAction.EXPAND_RAIL);
+        if (!this.getBrandmark_()?.focusHoverItem(this.focusVisible_)) {
+          this.$.folded.focusItemWithAction(
+              LhsClientAction.EXPAND_RAIL, this.focusVisible_);
         }
         break;
       case LhsView.GHOST_LOADER: {
+        // On keyboard/a11y open, focus <ntp-lhs-ghost-loader> (which forwards
+        // focus to its close button so Enter closes the loading sidebar). On
+        // pointer open, focus the outer #ghostLoader region instead so the
+        // close button is only reached on the next Tab.
         const selector =
-            this.focusCloseOnExpand_ ? 'ntp-lhs-ghost-loader' : '#ghostLoader';
+            this.focusVisible_ ? 'ntp-lhs-ghost-loader' : '#ghostLoader';
         this.shadowRoot.querySelector<HTMLElement>(selector)?.focus();
         break;
       }
@@ -396,7 +414,7 @@ export class LeftHandSideElement extends CrLitElement {
       case LhsView.EXPANDED: {
         const expanded = this.getExpandedIframe_();
         expanded?.focus();
-        if (this.focusCloseOnExpand_) {
+        if (this.focusVisible_) {
           const message: ChromeToSearchLhsMessage = {
             type: NtpLhsMessageType.NTP_LHS_FOCUS,
           };
@@ -497,19 +515,20 @@ export class LeftHandSideElement extends CrLitElement {
         WindowProxy.getInstance().now() - this.hoverStartTime_);
   }
 
+  // Clicks on the non-focusable rail background are always pointer clicks
+  // (keyboard users activate the expand button via `onExpandRail_`).
   protected onFoldedClick_() {
     this.expand_(false);
   }
 
   protected onExpandRail_(e: CustomEvent<MouseEvent>) {
-    // Check `sourceCapabilities` rather than `detail === 0` since Blink sets
-    // `detail = 1` on accessibility actions (`kFromAccessibility`).
-    this.expand_(e.detail.sourceCapabilities === null);
+    this.expand_(isNonPointerClick(e.detail));
   }
 
-  // Lets the user close the rail from the ghost loader, e.g. when the expanded
-  // LHS iframe does not load.
-  protected onCloseRail_() {
+  // Lets the user close the rail from the ghost loader or error view, e.g. when
+  // the expanded LHS iframe does not load.
+  protected onCloseRail_(e: CustomEvent<MouseEvent>) {
+    this.focusVisible_ = isNonPointerClick(e.detail);
     this.isExpanded_ = false;
   }
 
@@ -603,7 +622,7 @@ export class LeftHandSideElement extends CrLitElement {
     }
   }
 
-  private expand_(focusCloseButton: boolean) {
+  private expand_(focusVisible: boolean) {
     if (!this.hasExpanded_) {
       this.hasExpanded_ = true;
       // Record whether the expanded iframe was already preloaded and ready at
@@ -622,7 +641,7 @@ export class LeftHandSideElement extends CrLitElement {
     }
     this.cancelPreloadTimer_();
     this.updateLoadError_();
-    this.focusCloseOnExpand_ = focusCloseButton;
+    this.focusVisible_ = focusVisible;
     this.isExpanded_ = true;
   }
 
@@ -668,6 +687,9 @@ export class LeftHandSideElement extends CrLitElement {
         if (this.isExpanded_) {
           recordThreadsRailExpandedAction(
               ThreadsRailExpandedAction.CLOSE_CLICKED);
+        }
+        if (typeof data.focusVisible === 'boolean') {
+          this.focusVisible_ = data.focusVisible;
         }
         this.isExpanded_ = false;
         break;

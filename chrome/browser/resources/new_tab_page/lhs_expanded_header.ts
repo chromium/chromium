@@ -50,8 +50,8 @@ export class LhsExpandedHeaderElement extends CrLitElement {
     this.$.closeButton.focus(options);
   }
 
-  protected onCloseClick_() {
-    this.fire('close-rail');
+  protected onCloseClick_(e: MouseEvent) {
+    this.fire('close-rail', e);
   }
 }
 

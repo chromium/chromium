@@ -91,6 +91,8 @@ suite('NewTabPageLhsExpandedHeaderTest', () => {
     assertTrue(headerEvent.bubbles);
     assertTrue(headerEvent.composed);
     assertEquals(headerEvent, wrapperEvent);
+    assertTrue(headerEvent instanceof CustomEvent);
+    assertTrue(headerEvent.detail instanceof MouseEvent);
   });
 
   test('focuses close button when focus() is called', async () => {

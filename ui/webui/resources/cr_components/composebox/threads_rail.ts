@@ -186,12 +186,13 @@ export class ThreadsRailElement extends ThreadsRailElementBase {
     recordBoolean('NewTabPage.ThreadsRail.Shown', true);
   }
 
-  focusItemWithAction(clientAction: LhsClientAction): void {
+  focusItemWithAction(clientAction: LhsClientAction, focusVisible?: boolean):
+      void {
     const index =
         this.getItems_().findIndex(item => item.clientAction === clientAction);
     this.shadowRoot
         .querySelector<HTMLElement>(`#iconsContainer [data-index="${index}"]`)
-        ?.focus();
+        ?.focus({preventScroll: true, focusVisible});
   }
 
   // When `hideLogo` is set, the persistent brandmark overlay owns the first

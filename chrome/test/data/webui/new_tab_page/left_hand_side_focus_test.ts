@@ -286,6 +286,49 @@ suite('NewTabPageLeftHandSideFocusTest', () => {
       });
 
   test(
+      'restores rail expand focus visibility from NTP_LHS_CLOSE modality',
+      async () => {
+        loadTimeData.overrideValues({lhsRailConfig: EXPAND_RAIL_CONFIG});
+        leftHandSide = await createLeftHandSideElement();
+
+        const folded = leftHandSide.$.folded;
+        const expandButton =
+            folded.shadowRoot.querySelector<HTMLElement>('[data-index="0"]')!;
+
+        // Mouse open -> keyboard close (`focusVisible: true`) shows focus ring.
+        expandButton.dispatchEvent(new PointerEvent('click', {
+          bubbles: true,
+          composed: true,
+          detail: 1,
+          sourceCapabilities:
+              new InputDeviceCapabilities({firesTouchEvents: false}),
+        }));
+        await microtasksFinished();
+        postLhsMessage(
+            leftHandSide, {type: NtpLhsMessageType.NTP_LHS_READY, width: 261});
+        await microtasksFinished();
+        postLhsMessage(
+            leftHandSide,
+            {type: NtpLhsMessageType.NTP_LHS_CLOSE, focusVisible: true});
+        await microtasksFinished();
+        assertEquals(folded, leftHandSide.shadowRoot.activeElement);
+        assertEquals(expandButton, folded.shadowRoot.activeElement);
+        assertTrue(expandButton.matches(':focus-visible'));
+
+        // Keyboard open -> mouse close (`focusVisible: false`) suppresses focus
+        // ring.
+        expandButton.click();
+        await microtasksFinished();
+        postLhsMessage(
+            leftHandSide,
+            {type: NtpLhsMessageType.NTP_LHS_CLOSE, focusVisible: false});
+        await microtasksFinished();
+        assertEquals(folded, leftHandSide.shadowRoot.activeElement);
+        assertEquals(expandButton, folded.shadowRoot.activeElement);
+        assertFalse(expandButton.matches(':focus-visible'));
+      });
+
+  test(
       'restores brandmark hover focus on close based on input modality',
       async () => {
         loadTimeData.overrideValues({
@@ -309,16 +352,51 @@ suite('NewTabPageLeftHandSideFocusTest', () => {
                 '#hoverButton')!;
         assertTrue(!!hoverButton);
 
-        // Closing after a mouse open restores focus to #hoverButton with
-        // focusVisible=false so Super G stays visible and #hoverButton stays
-        // hidden.
-        hoverButton.dispatchEvent(new PointerEvent('click', {
-          bubbles: true,
-          composed: true,
-          detail: 1,
-          sourceCapabilities:
-              new InputDeviceCapabilities({firesTouchEvents: false}),
-        }));
+        const mouseClick = () => {
+          return new PointerEvent('click', {
+            bubbles: true,
+            composed: true,
+            detail: 1,
+            sourceCapabilities:
+                new InputDeviceCapabilities({firesTouchEvents: false}),
+          });
+        };
+        const assertHoverFocusRestored = (expectedVisible: boolean) => {
+          assertFalse(brandmark.expanded);
+          assertFalse(hoverButton.inert);
+          assertEquals(brandmark, leftHandSide.shadowRoot.activeElement);
+          assertEquals(hoverButton, brandmark.shadowRoot.activeElement);
+          assertEquals(expectedVisible, hoverButton.matches(':focus-visible'));
+          assertEquals(
+              expectedVisible ? '1' : '0',
+              getComputedStyle(hoverButton).opacity);
+          assertEquals(
+              expectedVisible ? '0' : '1',
+              getComputedStyle(brandmark.$.logoButton).opacity);
+        };
+
+        // Native ghost loader close uses the close event's modality: mouse open
+        // -> keyboard Enter close reveals #hoverButton; keyboard open -> mouse
+        // click close keeps Super G visible.
+        hoverButton.dispatchEvent(mouseClick());
+        await microtasksFinished();
+        const ghostCloseButton =
+            getGhostLoaderHeader(leftHandSide).$.closeButton;
+        ghostCloseButton.focus();
+        keydown(ghostCloseButton, 'Enter');
+        await microtasksFinished();
+        assertHoverFocusRestored(/*expectedVisible=*/ true);
+
+        hoverButton.click();
+        await microtasksFinished();
+        getGhostLoaderHeader(leftHandSide)
+            .$.closeButton.dispatchEvent(mouseClick());
+        await microtasksFinished();
+        assertHoverFocusRestored(/*expectedVisible=*/ false);
+
+        // Omitted `focusVisible` on NTP_LHS_CLOSE falls back to expand
+        // modality.
+        hoverButton.dispatchEvent(mouseClick());
         await microtasksFinished();
         assertTrue(brandmark.expanded);
         postLhsMessage(
@@ -326,28 +404,31 @@ suite('NewTabPageLeftHandSideFocusTest', () => {
         await microtasksFinished();
         postLhsMessage(leftHandSide, {type: NtpLhsMessageType.NTP_LHS_CLOSE});
         await microtasksFinished();
-        assertFalse(brandmark.expanded);
-        assertFalse(hoverButton.inert);
-        assertEquals(brandmark, leftHandSide.shadowRoot.activeElement);
-        assertEquals(hoverButton, brandmark.shadowRoot.activeElement);
-        assertFalse(hoverButton.matches(':focus-visible'));
-        assertEquals('0', getComputedStyle(hoverButton).opacity);
-        assertEquals('1', getComputedStyle(brandmark.$.logoButton).opacity);
+        assertHoverFocusRestored(/*expectedVisible=*/ false);
 
-        // Closing after a keyboard open (sourceCapabilities === null) restores
-        // focus to #hoverButton with focusVisible=true so the keyboard focus
-        // indicator remains visible.
         hoverButton.click();
         await microtasksFinished();
         assertTrue(brandmark.expanded);
         postLhsMessage(leftHandSide, {type: NtpLhsMessageType.NTP_LHS_CLOSE});
         await microtasksFinished();
-        assertFalse(brandmark.expanded);
-        assertEquals(brandmark, leftHandSide.shadowRoot.activeElement);
-        assertEquals(hoverButton, brandmark.shadowRoot.activeElement);
-        assertTrue(hoverButton.matches(':focus-visible'));
-        assertEquals('1', getComputedStyle(hoverButton).opacity);
-        assertEquals('0', getComputedStyle(brandmark.$.logoButton).opacity);
+        assertHoverFocusRestored(/*expectedVisible=*/ true);
+
+        // Explicit `focusVisible` on NTP_LHS_CLOSE handles mixed modality.
+        hoverButton.dispatchEvent(mouseClick());
+        await microtasksFinished();
+        postLhsMessage(
+            leftHandSide,
+            {type: NtpLhsMessageType.NTP_LHS_CLOSE, focusVisible: true});
+        await microtasksFinished();
+        assertHoverFocusRestored(/*expectedVisible=*/ true);
+
+        hoverButton.click();
+        await microtasksFinished();
+        postLhsMessage(
+            leftHandSide,
+            {type: NtpLhsMessageType.NTP_LHS_CLOSE, focusVisible: false});
+        await microtasksFinished();
+        assertHoverFocusRestored(/*expectedVisible=*/ false);
       });
 
   test(
