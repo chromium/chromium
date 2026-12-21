@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/bookmarks/ui_bundled/bookmark_mediator.h"
 
+#import "base/check.h"
 #import "base/i18n/message_formatter.h"
 #import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
@@ -21,6 +22,7 @@
 #import "ios/chrome/browser/bookmarks/model/bookmarks_utils.h"
 #import "ios/chrome/browser/bookmarks/ui_bundled/bookmark_utils_ios.h"
 #import "ios/chrome/browser/ntp/shared/metrics/home_metrics.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/public/snackbar/snackbar_message.h"
@@ -46,6 +48,9 @@ using bookmarks::BookmarkNode;
 
   // Sync service for this mediator.
   raw_ptr<syncer::SyncService> _syncService;
+
+  // Service used to copy bookmark URLs to the pasteboard.
+  raw_ptr<PasteboardService> _pasteboardService;
 }
 
 + (void)registerProfilePrefs:(user_prefs::PrefRegistrySyncable*)registry {
@@ -61,13 +66,16 @@ using bookmarks::BookmarkNode;
                                 prefs:(PrefService*)prefs
                 authenticationService:
                     (AuthenticationService*)authenticationService
-                          syncService:(syncer::SyncService*)syncService {
+                          syncService:(syncer::SyncService*)syncService
+                    pasteboardService:(PasteboardService*)pasteboardService {
+  CHECK(pasteboardService);
   self = [super init];
   if (self) {
     _bookmarkModel = bookmarkModel->AsWeakPtr();
     _prefs = prefs;
     _authenticationService = authenticationService->GetWeakPtr();
     _syncService = syncService;
+    _pasteboardService = pasteboardService;
   }
   return self;
 }
@@ -77,6 +85,7 @@ using bookmarks::BookmarkNode;
   _prefs = nullptr;
   _authenticationService = nullptr;
   _syncService = nullptr;
+  _pasteboardService = nullptr;
 }
 
 - (SnackbarMessage*)addBookmarkWithTitle:(NSString*)title
@@ -177,6 +186,16 @@ using bookmarks::BookmarkNode;
   TriggerHapticFeedbackForNotification(UINotificationFeedbackTypeSuccess);
   SnackbarMessage* message = [[SnackbarMessage alloc] initWithTitle:text];
   return message;
+}
+
+#pragma mark - BookmarkMutator
+
+- (void)copyURLString:(NSString*)URLString {
+  // Ignore copy requests after `-disconnect` clears `_pasteboardService`.
+  if (!_pasteboardService) {
+    return;
+  }
+  _pasteboardService->StoreText(URLString);
 }
 
 @end

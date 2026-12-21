@@ -101,7 +101,6 @@ source_set("test_support") {
     "//components/sync:test_support",
     "//ios/chrome/browser/bookmarks/model",
     "//ios/chrome/browser/shared/model/browser/test:test_support",
-    "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/browser/signin/model:authentication_service_factory",
     "//ios/chrome/browser/signin/model:test_support",
     "//ios/chrome/browser/sync/model",
@@ -109,6 +108,7 @@ source_set("test_support") {
     "//ios/chrome/test:test_support",
     "//ios/web/public/test",
   ]
+  public_deps = [ "//ios/chrome/browser/shared/model/profile/test" ]
 }
 
 source_set("unit_tests") {

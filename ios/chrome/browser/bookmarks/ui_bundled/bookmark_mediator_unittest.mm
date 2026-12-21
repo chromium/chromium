@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/bookmarks/ui_bundled/bookmark_mediator.h"
 
+#import <optional>
+
 #import "base/i18n/message_formatter.h"
 #import "base/memory/raw_ptr.h"
 #import "base/strings/sys_string_conversions.h"
@@ -20,6 +22,8 @@
 #import "ios/chrome/browser/bookmarks/model/bookmark_storage_type.h"
 #import "ios/chrome/browser/bookmarks/ui_bundled/bookmark_utils_ios.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
+#import "ios/chrome/browser/shared/model/pasteboard/fake_pasteboard.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/public/snackbar/snackbar_message.h"
@@ -39,6 +43,7 @@ namespace {
 
 NSString* const kFolderName = @"folder name";
 NSString* const kEmail = @"foo1@gmail.com";
+NSString* const kTestCopyURLString = @"https://example.com/";
 
 // List of cases to tests.
 enum class SignInStatus {
@@ -61,17 +66,21 @@ class BookmarkMediatorUnitTest
     BookmarkIOSUnitTestSupport::SetUp();
     authentication_service_ =
         AuthenticationServiceFactory::GetForProfile(profile_);
+    pasteboard_service_.emplace(/*is_off_the_record=*/false,
+                                fake_pasteboard_.Callback());
 
     mediator_ =
         [[BookmarkMediator alloc] initWithBookmarkModel:bookmark_model_.get()
                                                   prefs:profile_->GetPrefs()
                                   authenticationService:authentication_service_
-                                            syncService:&sync_service_];
+                                            syncService:&sync_service_
+                                      pasteboardService:&*pasteboard_service_];
   }
 
   void TearDown() override {
     [mediator_ disconnect];
     mediator_ = nil;
+    pasteboard_service_.reset();
     authentication_service_ = nullptr;
     account_manager_service_ = nullptr;
     BookmarkIOSUnitTestSupport::TearDown();
@@ -168,6 +177,9 @@ class BookmarkMediatorUnitTest
     return base::SysUTF16ToNSString(message);
   }
 
+  // Declared before `mediator_` so they outlive it.
+  FakePasteboard fake_pasteboard_;
+  std::optional<PasteboardService> pasteboard_service_;
   BookmarkMediator* __strong mediator_ = nil;
   raw_ptr<ChromeAccountManagerService> account_manager_service_ = nullptr;
   raw_ptr<AuthenticationService> authentication_service_ = nullptr;
@@ -405,6 +417,22 @@ TEST_F(BookmarkMediatorUnitTest,
   ASSERT_EQ(0U, bookmarks.size());
   ASSERT_NSEQ(snackbarMessage.title, @"0 bookmarks saved");
   histogram_tester_.ExpectBucketCount("IOS.Bookmarks.BulkAddURLsCount", 0, 1);
+}
+
+// Tests that `copyURLString:` writes to the injected `PasteboardService`.
+TEST_F(BookmarkMediatorUnitTest, CopyURLStringWritesToPasteboard) {
+  [mediator_ copyURLString:kTestCopyURLString];
+
+  EXPECT_NSEQ(kTestCopyURLString, fake_pasteboard_.StoredText());
+}
+
+// Tests that `copyURLString:` is ignored after `-disconnect`.
+TEST_F(BookmarkMediatorUnitTest, CopyURLStringIgnoredAfterDisconnect) {
+  [mediator_ disconnect];
+  pasteboard_service_.reset();
+  [mediator_ copyURLString:kTestCopyURLString];
+
+  EXPECT_EQ(0u, fake_pasteboard_.write_count());
 }
 
 }  // namespace

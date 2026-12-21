@@ -13,7 +13,6 @@
 #import "base/metrics/user_metrics_action.h"
 #import "base/not_fatal_until.h"
 #import "base/notreached.h"
-#import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/time/time.h"
 #import "components/bookmarks/browser/bookmark_model.h"
@@ -40,6 +39,7 @@
 #import "ios/chrome/browser/metrics/model/new_tab_page_uma.h"
 #import "ios/chrome/browser/reminder_notifications/coordinator/reminder_notifications_coordinator.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service_factory.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
@@ -163,7 +163,11 @@ enum class PresentedState {
         authenticationService:AuthenticationServiceFactory::GetForProfile(
                                   _regularProfile.get())
                   syncService:SyncServiceFactory::GetForProfile(
-                                  _regularProfile.get())];
+                                  _regularProfile.get())
+            // Pass `_currentProfile` so Incognito pasteboard restrictions apply
+            // even though bookmark storage uses `_regularProfile`.
+            pasteboardService:PasteboardServiceFactory::GetForProfile(
+                                  _currentProfile.get())];
     _currentPresentedState = PresentedState::NONE;
     CHECK(_bookmarkModel) << [self description];
   }
@@ -757,6 +761,7 @@ enum class PresentedState {
   self.bookmarkBrowser =
       [[BookmarksHomeViewController alloc] initWithBrowser:self.browser];
   self.bookmarkBrowser.homeDelegate = self;
+  self.bookmarkBrowser.mutator = self.mediator;
   self.bookmarkBrowser.sceneHandler = self.sceneHandler;
   self.bookmarkBrowser.snackbarCommandsHandler = self.snackbarCommandsHandler;
 

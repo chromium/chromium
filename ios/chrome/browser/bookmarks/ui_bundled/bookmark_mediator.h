@@ -7,8 +7,11 @@
 
 #import <UIKit/UIKit.h>
 
+#import "ios/chrome/browser/bookmarks/ui_bundled/bookmark_mutator.h"
+
 class AuthenticationService;
 class GURL;
+class PasteboardService;
 class PrefService;
 @class SnackbarMessage;
 @class URLWithTitle;
@@ -27,18 +30,20 @@ class PrefRegistrySyncable;
 }  // namespace user_prefs
 
 // Mediator for the bookmarks.
-@interface BookmarkMediator : NSObject
+@interface BookmarkMediator : NSObject <BookmarkMutator>
 
-- (instancetype)init NS_UNAVAILABLE;
+// Registers the feature preferences.
++ (void)registerProfilePrefs:(user_prefs::PrefRegistrySyncable*)registry;
+
+// Initializes the mediator. `pasteboardService` must be non-null.
 - (instancetype)initWithBookmarkModel:(bookmarks::BookmarkModel*)bookmarkModel
                                 prefs:(PrefService*)prefs
                 authenticationService:
                     (AuthenticationService*)authenticationService
                           syncService:(syncer::SyncService*)syncService
+                    pasteboardService:(PasteboardService*)pasteboardService
     NS_DESIGNATED_INITIALIZER;
-
-// Registers the feature preferences.
-+ (void)registerProfilePrefs:(user_prefs::PrefRegistrySyncable*)registry;
+- (instancetype)init NS_UNAVAILABLE;
 
 // Disconnects the mediator
 - (void)disconnect;

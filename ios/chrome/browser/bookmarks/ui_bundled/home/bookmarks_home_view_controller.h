@@ -13,6 +13,7 @@
 #import "ios/chrome/browser/keyboard/ui_bundled/key_command_actions.h"
 #import "ios/chrome/browser/shared/ui/table_view/legacy_chrome_table_view_controller.h"
 
+@protocol BookmarkMutator;
 @class BookmarksHomeViewController;
 class Browser;
 class GURL;
@@ -52,6 +53,9 @@ class BookmarkNode;
 // in case of handset, and not tablet. In the future it will be used by both
 // cases.
 @property(nonatomic, weak) id<BookmarksHomeViewControllerDelegate> homeDelegate;
+
+// Mutator for pasteboard copy actions.
+@property(nonatomic, weak) id<BookmarkMutator> mutator;
 
 // Handler for Scene Commands.
 @property(nonatomic, weak) id<SceneCommands> sceneHandler;

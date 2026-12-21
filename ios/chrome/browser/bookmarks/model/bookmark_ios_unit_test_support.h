@@ -10,6 +10,7 @@
 
 #import "base/memory/raw_ptr.h"
 #import "base/test/scoped_feature_list.h"
+#import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/web_task_environment.h"
@@ -18,7 +19,6 @@
 class Browser;
 class GURL;
 class PrefService;
-class TestProfileIOS;
 
 namespace bookmarks {
 class BookmarkNode;
@@ -35,6 +35,10 @@ class BookmarkIOSUnitTestSupport : public PlatformTest {
  protected:
   void SetUp() override;
   void TearDown() override;
+
+  // Allows subclasses to register additional testing factories on `builder`
+  // before `profile_` is created.
+  virtual void ConfigureProfileBuilder(TestProfileIOS::Builder& builder);
 
   // Allows subclasses to add custom logic immediately following the creation
   // of the BrowserState, before keyed services are created.

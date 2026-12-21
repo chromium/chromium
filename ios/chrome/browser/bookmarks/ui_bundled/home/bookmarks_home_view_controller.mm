@@ -47,6 +47,7 @@
 #import "ios/chrome/browser/bookmarks/model/bookmarks_utils.h"
 #import "ios/chrome/browser/bookmarks/model/managed_bookmark_service_factory.h"
 #import "ios/chrome/browser/bookmarks/public/bookmarks_ui_constants.h"
+#import "ios/chrome/browser/bookmarks/ui_bundled/bookmark_mutator.h"
 #import "ios/chrome/browser/bookmarks/ui_bundled/bookmark_navigation_controller.h"
 #import "ios/chrome/browser/bookmarks/ui_bundled/bookmark_path_cache.h"
 #import "ios/chrome/browser/bookmarks/ui_bundled/bookmark_utils_ios.h"
@@ -88,7 +89,6 @@
 #import "ios/chrome/browser/shared/ui/table_view/table_view_model.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_navigation_controller_constants.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_utils.h"
-#import "ios/chrome/browser/shared/ui/util/pasteboard_util.h"
 #import "ios/chrome/browser/shared/ui/util/rtl_geometry.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator.h"
@@ -309,6 +309,7 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
   _displayedFolderNode = nullptr;
   self.mediator.consumer = nil;
   self.mediator = nil;
+  self.mutator = nil;
   if (_browser) {
     [_browser->GetSceneState() removeObserver:self];
   }
@@ -2036,6 +2037,7 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
       [[BookmarksHomeViewController alloc] initWithBrowser:_browser.get()];
   controller.displayedFolderNode = displayedFolderNode;
   controller.homeDelegate = self.homeDelegate;
+  controller.mutator = self.mutator;
   controller.sceneHandler = self.sceneHandler;
   controller.snackbarCommandsHandler = self.snackbarCommandsHandler;
 
@@ -2781,7 +2783,7 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
 - (void)actionSheetCopyActionWithURLString:(const std::string)urlString {
   [self dismissActionSheetCoordinator];
   [self setTableViewEditing:NO];
-  StoreTextInPasteboard(base::SysUTF8ToNSString(urlString));
+  [self.mutator copyURLString:base::SysUTF8ToNSString(urlString)];
 }
 
 - (void)actionSheetEditFolderActionWithNodeID:(const int64_t)nodeID {

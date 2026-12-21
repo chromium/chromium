@@ -8,7 +8,9 @@
 
 #import <memory>
 #import <optional>
+#import <utility>
 
+#import "base/apple/foundation_util.h"
 #import "base/memory/raw_ptr.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/user_action_tester.h"
@@ -17,9 +19,13 @@
 #import "components/bookmarks/browser/bookmark_node.h"
 #import "components/send_tab_to_self/features.h"
 #import "ios/chrome/browser/bookmarks/model/bookmark_ios_unit_test_support.h"
+#import "ios/chrome/browser/bookmarks/ui_bundled/bookmark_mutator.h"
 #import "ios/chrome/browser/bookmarks/ui_bundled/home/bookmarks_home_view_controller.h"
 #import "ios/chrome/browser/reminder_notifications/coordinator/reminder_notifications_coordinator.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
+#import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
+#import "ios/chrome/browser/shared/model/pasteboard/fake_pasteboard.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service_factory.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
@@ -45,6 +51,8 @@
 
 namespace {
 
+NSString* const kTestCopyURLString = @"https://example.com/";
+
 // FakeWebState subclass that records user JavaScript execution.
 class RecordingFakeWebState : public web::FakeWebState {
  public:
@@ -68,11 +76,13 @@ class BookmarksCoordinatorTest : public BookmarkIOSUnitTestSupport {
     feature_list_.InitAndEnableFeature(send_tab_to_self::kIOSTabReminders);
   }
 
+  void ConfigureProfileBuilder(TestProfileIOS::Builder& builder) override {
+    builder.AddTestingFactory(PasteboardServiceFactory::GetInstance(),
+                              fake_pasteboard_.GetTestingFactory());
+  }
+
   void SetUp() override {
     BookmarkIOSUnitTestSupport::SetUp();
-
-    UrlLoadingNotifierBrowserAgent::CreateForBrowser(browser_.get());
-    UrlLoadingBrowserAgent::CreateForBrowser(browser_.get());
 
     bookmark_ = AddBookmark(bookmark_model_->mobile_node(), u"foo");
 
@@ -84,13 +94,6 @@ class BookmarksCoordinatorTest : public BookmarkIOSUnitTestSupport {
     mock_snackbar_handler_ = OCMProtocolMock(@protocol(SnackbarCommands));
     mock_scene_handler_ = OCMProtocolMock(@protocol(SceneCommands));
     mock_settings_handler_ = OCMProtocolMock(@protocol(SettingsCommands));
-    CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
-    [dispatcher startDispatchingToTarget:mock_snackbar_handler_
-                             forProtocol:@protocol(SnackbarCommands)];
-    [dispatcher startDispatchingToTarget:mock_scene_handler_
-                             forProtocol:@protocol(SceneCommands)];
-    [dispatcher startDispatchingToTarget:mock_settings_handler_
-                             forProtocol:@protocol(SettingsCommands)];
 
     // Make BookmarksCoordinator create `mock_reminder_coordinator_` instead of
     // a real ReminderNotificationsCoordinator, to observe when it is started
@@ -105,13 +108,14 @@ class BookmarksCoordinatorTest : public BookmarkIOSUnitTestSupport {
                                    browser:browser_.get()])
         .andReturn(mock_reminder_coordinator_class_);
 
-    coordinator_ =
-        [[BookmarksCoordinator alloc] initWithBrowser:browser_.get()];
-    coordinator_.baseViewController = base_view_controller_;
+    coordinator_ = CreateCoordinatorForBrowser(browser_.get());
   }
 
   void TearDown() override {
-    // BookmarksCoordinator must be stopped before `browser_` is destroyed.
+    // Coordinators must be stopped before their browsers are destroyed.
+    [otr_coordinator_ stop];
+    otr_coordinator_ = nil;
+    otr_browser_.reset();
     [coordinator_ stop];
     coordinator_ = nil;
     [mock_reminder_coordinator_class_ stopMocking];
@@ -194,8 +198,51 @@ class BookmarksCoordinatorTest : public BookmarkIOSUnitTestSupport {
         }));
   }
 
+  // Attaches required agents and command handlers to `browser` and returns a
+  // configured `BookmarksCoordinator`.
+  BookmarksCoordinator* CreateCoordinatorForBrowser(Browser* browser) {
+    UrlLoadingNotifierBrowserAgent::CreateForBrowser(browser);
+    UrlLoadingBrowserAgent::CreateForBrowser(browser);
+    CommandDispatcher* dispatcher = browser->GetCommandDispatcher();
+    [dispatcher startDispatchingToTarget:mock_snackbar_handler_
+                             forProtocol:@protocol(SnackbarCommands)];
+    [dispatcher startDispatchingToTarget:mock_scene_handler_
+                             forProtocol:@protocol(SceneCommands)];
+    [dispatcher startDispatchingToTarget:mock_settings_handler_
+                             forProtocol:@protocol(SettingsCommands)];
+
+    BookmarksCoordinator* coordinator =
+        [[BookmarksCoordinator alloc] initWithBrowser:browser];
+    coordinator.baseViewController = base_view_controller_;
+    return coordinator;
+  }
+
+  // Creates an off-the-record `BookmarksCoordinator` with required agents and
+  // command handlers registered, and presents it.
+  void PresentIncognitoBookmarksCoordinator() {
+    TestProfileIOS* otr_profile =
+        profile_->CreateOffTheRecordProfileWithTestingFactories(
+            {TestProfileIOS::TestingFactory{
+                PasteboardServiceFactory::GetInstance(),
+                fake_pasteboard_.GetTestingFactory()}});
+    otr_browser_.emplace(otr_profile);
+    otr_coordinator_ = CreateCoordinatorForBrowser(&*otr_browser_);
+    [otr_coordinator_ presentBookmarks];
+  }
+
+  // Returns the top `BookmarksHomeViewController` from the presented
+  // navigation controller.
+  BookmarksHomeViewController* PresentedBookmarksHomeViewController() {
+    UINavigationController* navigation_controller =
+        base::apple::ObjCCast<UINavigationController>(
+            base_view_controller_.presentedViewController);
+    return base::apple::ObjCCast<BookmarksHomeViewController>(
+        navigation_controller.topViewController);
+  }
+
   base::test::ScopedFeatureList feature_list_;
   ScopedKeyWindow scoped_key_window_;
+  FakePasteboard fake_pasteboard_;
   UIViewController* base_view_controller_;
   id mock_snackbar_handler_;
   id mock_scene_handler_;
@@ -207,6 +254,8 @@ class BookmarksCoordinatorTest : public BookmarkIOSUnitTestSupport {
   // Bookmark the "Set a reminder" UI is shown for.
   raw_ptr<const bookmarks::BookmarkNode> bookmark_ = nullptr;
   BookmarksCoordinator* coordinator_;
+  std::optional<TestBrowser> otr_browser_;
+  BookmarksCoordinator* otr_coordinator_ = nil;
 };
 
 // Tests that the "Set a reminder" UI is stopped when the bookmark browser is
@@ -337,4 +386,57 @@ TEST_F(BookmarksCoordinatorTest, BlocksBookmarkletWhenNoMainFrameOnPresent) {
   DismissWithURLAndWait(GURL("javascript:void(0)"));
 
   EXPECT_NSEQ(nil, web_state->executed_javascript());
+}
+
+// Tests that the presented `BookmarksHomeViewController.mutator` writes to the
+// regular `PasteboardService` when initialized with a regular browser.
+TEST_F(BookmarksCoordinatorTest, CopyURLStringUsesRegularPasteboardService) {
+  [coordinator_ presentBookmarks];
+  BookmarksHomeViewController* home_view_controller =
+      PresentedBookmarksHomeViewController();
+  ASSERT_TRUE(home_view_controller);
+  id<BookmarkMutator> mutator = home_view_controller.mutator;
+  ASSERT_TRUE(mutator);
+
+  [mutator copyURLString:kTestCopyURLString];
+
+  ASSERT_TRUE(fake_pasteboard_.last_is_off_the_record().has_value());
+  EXPECT_FALSE(*fake_pasteboard_.last_is_off_the_record());
+  EXPECT_NSEQ(kTestCopyURLString, fake_pasteboard_.StoredText());
+}
+
+// Tests that the presented `BookmarksHomeViewController.mutator` writes to the
+// off-the-record `PasteboardService` when initialized with an incognito
+// browser.
+TEST_F(BookmarksCoordinatorTest, CopyURLStringUsesIncognitoPasteboardService) {
+  PresentIncognitoBookmarksCoordinator();
+  BookmarksHomeViewController* home_view_controller =
+      PresentedBookmarksHomeViewController();
+  ASSERT_TRUE(home_view_controller);
+  id<BookmarkMutator> mutator = home_view_controller.mutator;
+  ASSERT_TRUE(mutator);
+
+  [mutator copyURLString:kTestCopyURLString];
+
+  ASSERT_TRUE(fake_pasteboard_.last_is_off_the_record().has_value());
+  EXPECT_TRUE(*fake_pasteboard_.last_is_off_the_record());
+  EXPECT_NSEQ(kTestCopyURLString, fake_pasteboard_.StoredText());
+}
+
+// Tests that stopping the coordinator clears `mutator` and ignores copies.
+TEST_F(BookmarksCoordinatorTest, CopyURLStringIgnoredAfterStop) {
+  PresentIncognitoBookmarksCoordinator();
+  BookmarksHomeViewController* home_view_controller =
+      PresentedBookmarksHomeViewController();
+  ASSERT_TRUE(home_view_controller);
+  id<BookmarkMutator> mutator = home_view_controller.mutator;
+  ASSERT_TRUE(mutator);
+
+  [otr_coordinator_ stop];
+  otr_coordinator_ = nil;
+  EXPECT_EQ(nil, home_view_controller.mutator);
+  [mutator copyURLString:kTestCopyURLString];
+
+  EXPECT_FALSE(fake_pasteboard_.last_is_off_the_record().has_value());
+  EXPECT_EQ(0u, fake_pasteboard_.write_count());
 }

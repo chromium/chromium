@@ -4,11 +4,13 @@
 
 #import "ios/chrome/browser/bookmarks/ui_bundled/home/bookmarks_home_view_controller.h"
 
+#import "base/strings/sys_string_conversions.h"
 #import "base/test/metrics/user_action_tester.h"
 #import "components/bookmarks/browser/bookmark_model.h"
 #import "components/bookmarks/common/bookmark_features.h"
 #import "ios/chrome/browser/bookmarks/folder_chooser/coordinator/bookmarks_folder_chooser_coordinator.h"
 #import "ios/chrome/browser/bookmarks/model/bookmark_ios_unit_test_support.h"
+#import "ios/chrome/browser/bookmarks/ui_bundled/bookmark_mutator.h"
 #import "ios/chrome/browser/bookmarks/ui_bundled/home/bookmarks_home_mediator.h"
 #import "ios/chrome/browser/keyboard/ui_bundled/UIKeyCommand+Chrome.h"
 #import "ios/chrome/browser/shared/coordinator/alert/action_sheet_coordinator.h"
@@ -22,8 +24,11 @@
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_model.h"
+#import "ios/chrome/grit/ios_strings.h"
+#import "testing/gtest_mac.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "ui/base/l10n/l10n_util_mac.h"
 
 @interface BookmarksHomeViewController ()
 @property(nonatomic, strong) BookmarksHomeMediator* mediator;
@@ -37,6 +42,59 @@
                                      (const bookmarks::BookmarkNode*)folder;
 - (void)configureCoordinator:(AlertCoordinator*)coordinator
         forSingleBookmarkURL:(const bookmarks::BookmarkNode*)node;
+@end
+
+// Fake mutator recording bookmark URL copy requests.
+@interface FakeBookmarkMutator : NSObject <BookmarkMutator>
+@property(nonatomic, copy) NSString* lastCopiedURLString;
+@end
+
+@implementation FakeBookmarkMutator
+- (void)copyURLString:(NSString*)URLString {
+  self.lastCopiedURLString = URLString;
+}
+@end
+
+// ActionSheetCoordinator subclass recording added item action blocks by title.
+@interface RecordingActionSheetCoordinator : ActionSheetCoordinator
+@property(nonatomic, strong, readonly)
+    NSMutableDictionary<NSString*, ProceduralBlock>* actionsByTitle;
+@end
+
+@implementation RecordingActionSheetCoordinator
+
+- (instancetype)initWithBaseViewController:(UIViewController*)viewController
+                                   browser:(Browser*)browser
+                                     title:(NSString*)title
+                                   message:(NSString*)message
+                                      rect:(CGRect)rect
+                                      view:(UIView*)view {
+  if ((self = [super initWithBaseViewController:viewController
+                                        browser:browser
+                                          title:title
+                                        message:message
+                                           rect:rect
+                                           view:view])) {
+    _actionsByTitle = [[NSMutableDictionary alloc] init];
+  }
+  return self;
+}
+
+- (void)addItemWithTitle:(NSString*)title
+                  action:(ProceduralBlock)actionBlock
+                   style:(UIAlertActionStyle)style
+               preferred:(BOOL)preferred
+                 enabled:(BOOL)enabled {
+  if (title && actionBlock) {
+    self.actionsByTitle[title] = [actionBlock copy];
+  }
+  [super addItemWithTitle:title
+                   action:actionBlock
+                    style:style
+                preferred:preferred
+                  enabled:enabled];
+}
+
 @end
 
 namespace {
@@ -231,6 +289,8 @@ TEST_F(BookmarksHomeViewControllerTest, CachedViewControllerStack) {
 
     BookmarksHomeViewController* controller =
         [[BookmarksHomeViewController alloc] initWithBrowser:browser_.get()];
+    FakeBookmarkMutator* mutator = [[FakeBookmarkMutator alloc] init];
+    controller.mutator = mutator;
     controller.sceneHandler = mockSceneHandler;
     controller.snackbarCommandsHandler = mockSnackbarCommandHandler;
     controller.displayedFolderNode = folder;
@@ -246,6 +306,9 @@ TEST_F(BookmarksHomeViewControllerTest, CachedViewControllerStack) {
     EXPECT_EQ(folder, stack[2].displayedFolderNode);
     EXPECT_EQ(mobileNode, stack[1].displayedFolderNode);
     EXPECT_EQ(bookmark_model_->root_node(), stack[0].displayedFolderNode);
+    EXPECT_EQ(mutator, stack[0].mutator);
+    EXPECT_EQ(mutator, stack[1].mutator);
+    EXPECT_EQ(mutator, stack[2].mutator);
 
     [stack[0] shutdown];
     [stack[1] shutdown];
@@ -361,6 +424,40 @@ TEST_F(BookmarksHomeViewControllerTest,
   controller.actionSheetCoordinator = action_sheet_multi_window;
   scene_state.multipleScenesAvailable = NO;
   EXPECT_EQ(nil, controller.actionSheetCoordinator);
+
+  [controller shutdown];
+}
+
+// Tests that the single-bookmark action sheet Copy item forwards the URL string
+// to `mutator`.
+TEST_F(BookmarksHomeViewControllerTest,
+       SingleBookmarkActionSheetCopyForwardsURLToMutator) {
+  BookmarksHomeViewController* controller =
+      [[BookmarksHomeViewController alloc] initWithBrowser:browser_.get()];
+  FakeBookmarkMutator* mutator = [[FakeBookmarkMutator alloc] init];
+  controller.mutator = mutator;
+  [controller loadViewIfNeeded];
+
+  const bookmarks::BookmarkNode* bookmark =
+      AddBookmark(bookmark_model_->mobile_node(), u"foo");
+  RecordingActionSheetCoordinator* action_sheet =
+      [[RecordingActionSheetCoordinator alloc]
+          initWithBaseViewController:controller
+                             browser:browser_.get()
+                               title:nil
+                             message:nil
+                                rect:CGRectZero
+                                view:controller.view];
+  [controller configureCoordinator:action_sheet forSingleBookmarkURL:bookmark];
+
+  ProceduralBlock copy_action =
+      action_sheet
+          .actionsByTitle[l10n_util::GetNSString(IDS_IOS_CONTENT_CONTEXT_COPY)];
+  ASSERT_TRUE(copy_action);
+  copy_action();
+
+  EXPECT_NSEQ(base::SysUTF8ToNSString(bookmark->url().spec()),
+              mutator.lastCopiedURLString);
 
   [controller shutdown];
 }

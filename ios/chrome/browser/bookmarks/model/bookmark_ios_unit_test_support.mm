@@ -45,6 +45,8 @@ void BookmarkIOSUnitTestSupport::SetUp() {
       ManagedBookmarkServiceFactory::GetInstance(),
       ManagedBookmarkServiceFactory::GetDefaultFactory());
 
+  ConfigureProfileBuilder(test_profile_builder);
+
   profile_ =
       profile_manager_.AddProfileWithBuilder(std::move(test_profile_builder));
 
@@ -75,6 +77,9 @@ void BookmarkIOSUnitTestSupport::TearDown() {
   pref_service_ = nullptr;
   PlatformTest::TearDown();
 }
+
+void BookmarkIOSUnitTestSupport::ConfigureProfileBuilder(
+    TestProfileIOS::Builder& builder) {}
 
 void BookmarkIOSUnitTestSupport::SetUpBrowserStateBeforeCreatingServices() {}
 
