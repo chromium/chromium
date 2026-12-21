@@ -5,7 +5,6 @@ include_rules = [
   "+components/capture_mode/camera_video_frame_handler.h",
   "+components/viz/client/client_resource_provider.h",
   "+google_apis",
-  "+gpu/command_buffer/common/context_result.h",
   "+gpu/command_buffer/common/shared_image_capabilities.h",
   "+gpu/ipc/common/surface_handle.h",
   "+services/video_capture/public",

@@ -8,7 +8,6 @@ include_rules = [
   "+ui/chromeos/strings",
   "+ui/events/ozone",
   "+ui/gfx",
-  "+ui/resources",
   "+ui/shell_dialogs",
   "+ui/web_dialogs",
   "+ui/webui",

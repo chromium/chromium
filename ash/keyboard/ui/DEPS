@@ -1,6 +1,5 @@
 include_rules = [
   "+components/ukm",
-  "+mojo/public",
   "+services/metrics/public/cpp",
   "+ui/aura",
   "+ui/base",
@@ -8,6 +7,5 @@ include_rules = [
   "+ui/display",
   "+ui/events",
   "+ui/gfx",
-  "+ui/ozone/public",
   "+ui/wm",
 ]
