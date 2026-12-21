@@ -2969,8 +2969,9 @@
     {
       // Dispatch beforeinput for IME operations with an EditContext.
       // See https://crbug.com/41489598
+      // Temporarily disabled due to https://crbug.com/597485835.
       name: "EditContextBeforeInputForIme",
-      status: "stable",
+      status: "test",
     },
     {
       // Schedule a main frame when EditContext.updateControlBounds() or
