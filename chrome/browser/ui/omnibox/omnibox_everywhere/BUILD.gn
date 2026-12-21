@@ -225,6 +225,7 @@ if (is_mac || is_win) {
       "//chrome/test:test_support",
       "//chrome/test/base:testing_browser_process",
       "//chrome/test/views",
+      "//components/contextual_search:prefs",
       "//components/keep_alive_registry",
       "//components/keyed_service/content",
       "//components/ntp_tiles:test_support",

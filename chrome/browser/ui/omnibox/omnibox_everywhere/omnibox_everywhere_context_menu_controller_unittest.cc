@@ -31,6 +31,7 @@
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
+#include "components/contextual_search/pref_names.h"
 #include "components/ntp_tiles/enterprise/enterprise_shortcuts_pref_names.h"
 #include "components/omnibox/browser/omnibox_pref_names.h"
 #include "components/prefs/pref_service.h"
@@ -1106,6 +1107,99 @@ TEST_F(OmniboxEverywhereContextMenuControllerTest,
   local_state->SetString(omnibox_everywhere::prefs::kOmniboxEverywhereHotkey,
                          "");
   check_menus(std::nullopt);
+}
+
+TEST_F(OmniboxEverywhereContextMenuControllerTest,
+       ContextMenuShowSmartChipsGating) {
+  SetUpAimEligibilityService(/*is_fusebox_eligible=*/true);
+
+  auto is_smart_chips_in_menu = [&]() {
+    controller_->ShowOverflowMenu(gfx::Rect(0, 0, 20, 20),
+                                  ui::mojom::MenuSourceType::kMouse,
+                                  base::DoNothing());
+    const ui::SimpleMenuModel* model = controller_->model_for_testing();
+    return HasCommand(model, CommandId::kShowSmartChips);
+  };
+
+  // Hidden and disabled when `kOmniboxEverywhereSmartChips` is disabled.
+  EXPECT_FALSE(is_smart_chips_in_menu());
+  EXPECT_FALSE(controller_->IsCommandIdEnabled(CommandId::kShowSmartChips));
+  controller_->ExecuteCommand(CommandId::kShowSmartChips, /*event_flags=*/0);
+  EXPECT_EQ(profile_.GetPrefs()->GetInteger(
+                omnibox_everywhere::prefs::kOmniboxEverywhereShowShortcuts),
+            std::to_underlying(
+                omnibox_everywhere::prefs::ShowShortcutsPrefValue::kNone));
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(omnibox::kOmniboxEverywhereSmartChips);
+  EXPECT_TRUE(is_smart_chips_in_menu());
+  EXPECT_TRUE(controller_->IsCommandIdEnabled(CommandId::kShowSmartChips));
+
+  // Hidden when AI Mode pref is disabled.
+  profile_.GetPrefs()->SetBoolean(
+      omnibox_everywhere::prefs::kOmniboxEverywhereShowAiMode, false);
+  EXPECT_FALSE(is_smart_chips_in_menu());
+  EXPECT_FALSE(controller_->IsCommandIdEnabled(CommandId::kShowSmartChips));
+  profile_.GetPrefs()->SetBoolean(
+      omnibox_everywhere::prefs::kOmniboxEverywhereShowAiMode, true);
+
+  // Hidden when content sharing is disabled.
+  profile_.GetPrefs()->SetInteger(
+      contextual_search::kSearchContentSharingSettings,
+      static_cast<int>(
+          contextual_search::SearchContentSharingSettingsValue::kDisabled));
+  EXPECT_FALSE(is_smart_chips_in_menu());
+  EXPECT_FALSE(controller_->IsCommandIdEnabled(CommandId::kShowSmartChips));
+  profile_.GetPrefs()->SetInteger(
+      contextual_search::kSearchContentSharingSettings,
+      static_cast<int>(
+          contextual_search::SearchContentSharingSettingsValue::kEnabled));
+
+  // Hidden when Fusebox is ineligible.
+  SetUpAimEligibilityService(/*is_fusebox_eligible=*/false);
+  EXPECT_FALSE(is_smart_chips_in_menu());
+  EXPECT_FALSE(controller_->IsCommandIdEnabled(CommandId::kShowSmartChips));
+}
+
+TEST_F(OmniboxEverywhereContextMenuControllerTest,
+       ContextMenuShowSmartChipsAndShortcutsMutualExclusion) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(omnibox::kOmniboxEverywhereSmartChips);
+  SetUpAimEligibilityService(/*is_fusebox_eligible=*/true);
+
+  // Both smart chips and shortcuts start unchecked by default.
+  EXPECT_FALSE(controller_->IsCommandIdChecked(CommandId::kShowSmartChips));
+  EXPECT_FALSE(controller_->IsCommandIdChecked(CommandId::kShowShortcuts));
+
+  // Toggling shortcuts on checks shortcuts and leaves smart chips unchecked;
+  // toggling smart chips on then unchecks shortcuts.
+  controller_->ExecuteCommand(CommandId::kShowShortcuts, /*event_flags=*/0);
+  EXPECT_FALSE(controller_->IsCommandIdChecked(CommandId::kShowSmartChips));
+  EXPECT_TRUE(controller_->IsCommandIdChecked(CommandId::kShowShortcuts));
+
+  controller_->ExecuteCommand(CommandId::kShowSmartChips, /*event_flags=*/0);
+  EXPECT_TRUE(controller_->IsCommandIdChecked(CommandId::kShowSmartChips));
+  EXPECT_FALSE(controller_->IsCommandIdChecked(CommandId::kShowShortcuts));
+
+  // Toggling shortcuts on unchecks smart chips; toggling shortcuts back off
+  // leaves neither item checked.
+  controller_->ExecuteCommand(CommandId::kShowShortcuts, /*event_flags=*/0);
+  EXPECT_FALSE(controller_->IsCommandIdChecked(CommandId::kShowSmartChips));
+  EXPECT_TRUE(controller_->IsCommandIdChecked(CommandId::kShowShortcuts));
+
+  controller_->ExecuteCommand(CommandId::kShowShortcuts, /*event_flags=*/0);
+  EXPECT_FALSE(controller_->IsCommandIdChecked(CommandId::kShowSmartChips));
+  EXPECT_FALSE(controller_->IsCommandIdChecked(CommandId::kShowShortcuts));
+
+  // Toggling smart chips on checks smart chips and keeps shortcuts unchecked;
+  // unchecking smart chips leaves neither item checked.
+  controller_->ExecuteCommand(CommandId::kShowSmartChips, /*event_flags=*/0);
+  EXPECT_TRUE(controller_->IsCommandIdChecked(CommandId::kShowSmartChips));
+  EXPECT_FALSE(controller_->IsCommandIdChecked(CommandId::kShowShortcuts));
+
+  controller_->ExecuteCommand(CommandId::kShowSmartChips, /*event_flags=*/0);
+  EXPECT_FALSE(controller_->IsCommandIdChecked(CommandId::kShowSmartChips));
+  EXPECT_FALSE(controller_->IsCommandIdChecked(CommandId::kShowShortcuts));
 }
 
 }  // namespace omnibox_everywhere

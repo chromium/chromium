@@ -68,6 +68,7 @@ class OmniboxEverywhereContextMenuController
     kWritingDirectionRtl = 19,
 #endif  // BUILDFLAG(IS_MAC)
     kSendFeedback = 20,
+    kShowSmartChips = 21,
   };
 
   class Delegate {

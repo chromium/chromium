@@ -23,6 +23,7 @@
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_prefs.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere_service.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere_service_factory.h"
+#include "chrome/browser/ui/webui/omnibox_everywhere/omnibox_everywhere_ui.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
@@ -369,6 +370,10 @@ void OmniboxEverywhereContextMenuController::AppendSettingsContextMenu() {
     context_menu_model_->AddCheckItemWithStringId(
         kShowShortcuts, IDS_OMNIBOX_EVERYWHERE_CONTEXT_MENU_SHOW_SHORTCUTS);
   }
+  if (OmniboxEverywhereUI::AreSmartChipsEligible(profile())) {
+    context_menu_model_->AddCheckItemWithStringId(
+        kShowSmartChips, IDS_OMNIBOX_EVERYWHERE_CONTEXT_MENU_SHOW_SMART_CHIPS);
+  }
   context_menu_model_->AddItemWithStringId(
       kCustomizeKeyboardShortcut,
       IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_MENU_CUSTOMIZE_KEYBOARD_SHORTCUT);
@@ -603,6 +608,19 @@ void OmniboxEverywhereContextMenuController::ExecuteCommand(int command_id,
                          ? prefs::ShowShortcutsPrefValue::kNone
                          : prefs::ShowShortcutsPrefValue::kShortcuts);
       break;
+    case kShowSmartChips: {
+      const bool smart_chips_eligible =
+          OmniboxEverywhereUI::AreSmartChipsEligible(profile());
+      if (!smart_chips_eligible) {
+        break;
+      }
+      prefs::SetShowShortcutsPrefValue(
+          profile(), prefs::IsOmniboxEverywhereSmartChipsVisible(
+                         profile(), smart_chips_eligible)
+                         ? prefs::ShowShortcutsPrefValue::kNone
+                         : prefs::ShowShortcutsPrefValue::kSmartChips);
+      break;
+    }
     // TODO(b/543460015): Differentiate settings and shortcut
     // customize URLs once dedicated deep-link routing / subpage anchors land.
     case kCustomizeKeyboardShortcut:
@@ -707,6 +725,8 @@ bool OmniboxEverywhereContextMenuController::IsCommandIdEnabled(
       return IsFuseboxEligible(current_profile);
     case kShowShortcuts:
       return prefs::AreShortcutsAvailableForProfile(current_profile);
+    case kShowSmartChips:
+      return OmniboxEverywhereUI::AreSmartChipsEligible(current_profile);
     case kCustomizeKeyboardShortcut:
       return true;
     case kSettings:
@@ -758,6 +778,11 @@ bool OmniboxEverywhereContextMenuController::IsCommandIdChecked(
   }
   if (command_id == kShowShortcuts) {
     return prefs::IsOmniboxEverywhereShortcutsVisible(current_profile);
+  }
+  if (command_id == kShowSmartChips) {
+    return prefs::IsOmniboxEverywhereSmartChipsVisible(
+        current_profile,
+        OmniboxEverywhereUI::AreSmartChipsEligible(current_profile));
   }
   return false;
 }
