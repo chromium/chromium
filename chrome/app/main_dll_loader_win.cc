@@ -173,7 +173,7 @@ PrereadExperimentGroup GetPreReadExperimentGroup() {
   }
 
   const uint32_t hash = base::PersistentHash(base::as_byte_span(machine_guid));
-  // 1% per arm on stable.
+  // 1% per arm on stable (separate-renderer arms are pre-stable only).
   const version_info::Channel channel = install_static::GetChromeChannel();
   if (channel == version_info::Channel::STABLE) {
     switch (hash % 100) {
@@ -181,12 +181,6 @@ PrereadExperimentGroup GetPreReadExperimentGroup() {
         return PrereadExperimentGroup::kParallel;
       case 1:
         return PrereadExperimentGroup::kSynchronous;
-#if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY)
-      case 2:
-        return PrereadExperimentGroup::kSeparateParallel;
-      case 3:
-        return PrereadExperimentGroup::kSeparateSyncBrowser;
-#endif
       default:
         return PrereadExperimentGroup::kUnknown;
     }
