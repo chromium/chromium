@@ -4,13 +4,19 @@
 
 #include "chrome/browser/page_load_metrics/observers/captcha_metrics_observer.h"
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
 #include <limits>
-#include <string>
+#include <string_view>
 
 #include "base/metrics/histogram_functions.h"
+#include "base/strings/strcat.h"
 #include "chrome/browser/actor/actor_util.h"
 #include "chrome/browser/page_load_metrics/observers/captcha_provider_manager.h"
+#include "chrome/browser/profiles/profile.h"
 #include "components/page_load_metrics/browser/page_load_metrics_observer.h"
+#include "components/page_load_metrics/browser/page_load_metrics_util.h"
 #include "components/page_load_metrics/common/page_load_metrics.mojom.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/host_zoom_map.h"
@@ -49,15 +55,12 @@ gfx::Size GetUnscaledFrameSize(content::WebContents* web_contents,
   return gfx::ScaleToRoundedSize(raw_frame_size, scale_factor);
 }
 
-bool IsDevToolsAgentAttached(content::WebContents* web_contents) {
-  auto devtools_host = content::DevToolsAgentHost::GetForTab(web_contents);
-  return devtools_host && devtools_host->IsAttached();
-}
-
 CaptchaFrameAgentContext GetCaptchaFrameAgentContext(
     content::WebContents* web_contents) {
   bool glic_agent_active = actor::HaveActiveTaskForContents(web_contents);
-  bool devtools_agent_active = IsDevToolsAgentAttached(web_contents);
+  // True for a client attached to either the page target or the tab target.
+  bool devtools_agent_active =
+      content::DevToolsAgentHost::IsDebuggerAttached(web_contents);
   if (glic_agent_active && devtools_agent_active) {
     return CaptchaFrameAgentContext::kMultipleAgentsActiveOnTab;
   }
@@ -70,10 +73,19 @@ CaptchaFrameAgentContext GetCaptchaFrameAgentContext(
   return CaptchaFrameAgentContext::kNoAgentActiveOnTab;
 }
 
-// Keep the histogram names in sync with the "CaptchaProvider" variant defined
-// in tools/metrics/histograms/metadata/page/histograms.xml.
+// Keep the histogram names and active provider list in sync with the
+// "CaptchaProvider" variant defined in
+// tools/metrics/histograms/metadata/page/histograms.xml.
 // LINT.IfChange(CaptchaProviderHistogramName)
-std::string GetCaptchaProviderHistogramName(
+constexpr std::array<page_load_metrics::CaptchaProvider, 4>
+    kActiveCaptchaProviders = {
+        page_load_metrics::CaptchaProvider::kUnknown,
+        page_load_metrics::CaptchaProvider::kReCaptcha,
+        page_load_metrics::CaptchaProvider::kHCaptcha,
+        page_load_metrics::CaptchaProvider::kCloudflareTurnstile,
+};
+
+std::string_view GetCaptchaProviderHistogramName(
     page_load_metrics::CaptchaProvider captcha_provider) {
   switch (captcha_provider) {
     case page_load_metrics::CaptchaProvider::kUnknown:
@@ -88,9 +100,30 @@ std::string GetCaptchaProviderHistogramName(
 }
 // LINT.ThenChange(//tools/metrics/histograms/metadata/page/enums.xml:CaptchaProvider)
 
+// Keep the histogram suffixes in sync with the "CaptchaAgentContext" token
+// defined in tools/metrics/histograms/metadata/page/histograms.xml.
+// LINT.IfChange(CaptchaAgentContext)
+std::string_view GetAgentContextHistogramSuffix(
+    CaptchaFrameAgentContext agent_context) {
+  switch (agent_context) {
+    case CaptchaFrameAgentContext::kMultipleAgentsActiveOnTab:
+      return ".MultipleAgents";
+    case CaptchaFrameAgentContext::kGlicAgentActiveOnTab:
+      return ".GlicAgent";
+    case CaptchaFrameAgentContext::kDevToolsAgentActiveOnTab:
+      return ".DevToolsAgent";
+    case CaptchaFrameAgentContext::kNoAgentActiveOnTab:
+    case CaptchaFrameAgentContext::kUnknown:
+      return ".NoAgent";
+  }
+}
+// LINT.ThenChange(//tools/metrics/histograms/metadata/page/histograms.xml:CaptchaAgentContext)
+
 }  // namespace
 
-CaptchaMetricsObserver::CaptchaMetricsObserver() = default;
+CaptchaMetricsObserver::CaptchaMetricsObserver() {
+  provider_captcha_frame_states_.fill(CaptchaFrameState::kNoCaptcha);
+}
 CaptchaMetricsObserver::~CaptchaMetricsObserver() = default;
 
 const char* CaptchaMetricsObserver::GetObserverName() const {
@@ -106,9 +139,34 @@ CaptchaMetricsObserver::OnPrerenderStart(
 }
 
 page_load_metrics::PageLoadMetricsObserver::ObservePolicy
+CaptchaMetricsObserver::OnCommit(content::NavigationHandle* navigation_handle) {
+  if (!IsInPrerendering()) {
+    RecordCommitState();
+  }
+  return CONTINUE_OBSERVING;
+}
+
+void CaptchaMetricsObserver::DidActivatePrerenderedPage(
+    content::NavigationHandle* navigation_handle) {
+  RecordCommitState();
+}
+
+page_load_metrics::PageLoadMetricsObserver::ObservePolicy
 CaptchaMetricsObserver::OnEnterBackForwardCache(
     const page_load_metrics::mojom::PageLoadTiming& timing) {
   return CONTINUE_OBSERVING;
+}
+
+page_load_metrics::PageLoadMetricsObserver::ObservePolicy
+CaptchaMetricsObserver::FlushMetricsOnAppEnterBackground(
+    const page_load_metrics::mojom::PageLoadTiming& timing) {
+  MaybeRecordPageLoadSummary();
+  return CONTINUE_OBSERVING;
+}
+
+void CaptchaMetricsObserver::OnComplete(
+    const page_load_metrics::mojom::PageLoadTiming& timing) {
+  MaybeRecordPageLoadSummary();
 }
 
 void CaptchaMetricsObserver::OnDidFinishSubFrameNavigation(
@@ -131,15 +189,19 @@ void CaptchaMetricsObserver::OnDidFinishSubFrameNavigation(
   }
 
   if (captcha_provider.has_value()) {
+    content::WebContents* web_contents = GetDelegate().GetWebContents();
+    UpdateCaptchaFrameState(captcha_provider.value(),
+                            CaptchaFrameState::kLoadedNotVisible);
+
     const CaptchaFrameAgentContext agent_context =
-        GetCaptchaFrameAgentContext(GetDelegate().GetWebContents());
-    std::string base_histogram_name = "PageLoad.Clients.CaptchaFrameLoad";
-    base::UmaHistogramEnumeration(base_histogram_name, agent_context);
-    std::string provider_specific_histogram_name =
-        base_histogram_name +
-        GetCaptchaProviderHistogramName(captcha_provider.value());
-    base::UmaHistogramEnumeration(provider_specific_histogram_name,
-                                  agent_context);
+        GetCaptchaFrameAgentContext(web_contents);
+    static constexpr std::string_view kBaseHistogramName =
+        "PageLoad.Clients.CaptchaFrameLoad";
+    base::UmaHistogramEnumeration(kBaseHistogramName, agent_context);
+    base::UmaHistogramEnumeration(
+        base::StrCat({kBaseHistogramName, GetCaptchaProviderHistogramName(
+                                              captcha_provider.value())}),
+        agent_context);
 
     ukm::builders::PageLoad_CaptchaFrameLoad(GetDelegate().GetPageUkmSourceId())
         .SetAgentContext(static_cast<int64_t>(agent_context))
@@ -152,7 +214,8 @@ void CaptchaMetricsObserver::OnDidFinishSubFrameNavigation(
 
 void CaptchaMetricsObserver::FrameReceivedUserActivation(
     content::RenderFrameHost* render_frame_host) {
-  if (IsInPrerendering()) {
+  if (IsInPrerendering() || !render_frame_host ||
+      !render_frame_host->GetParentOrOuterDocument()) {
     return;
   }
 
@@ -160,15 +223,19 @@ void CaptchaMetricsObserver::FrameReceivedUserActivation(
       CaptchaProviderManager::GetInstance()->GetCaptchaProviderForUrl(
           render_frame_host->GetLastCommittedURL());
   if (captcha_provider.has_value()) {
+    content::WebContents* web_contents = GetDelegate().GetWebContents();
+    UpdateCaptchaFrameState(captcha_provider.value(),
+                            CaptchaFrameState::kActivated);
+
     const CaptchaFrameAgentContext agent_context =
-        GetCaptchaFrameAgentContext(GetDelegate().GetWebContents());
-    std::string base_histogram_name = "PageLoad.Clients.CaptchaFrameActivation";
-    base::UmaHistogramEnumeration(base_histogram_name, agent_context);
-    std::string provider_specific_histogram_name =
-        base_histogram_name +
-        GetCaptchaProviderHistogramName(captcha_provider.value());
-    base::UmaHistogramEnumeration(provider_specific_histogram_name,
-                                  agent_context);
+        GetCaptchaFrameAgentContext(web_contents);
+    static constexpr std::string_view kBaseHistogramName =
+        "PageLoad.Clients.CaptchaFrameActivation";
+    base::UmaHistogramEnumeration(kBaseHistogramName, agent_context);
+    base::UmaHistogramEnumeration(
+        base::StrCat({kBaseHistogramName, GetCaptchaProviderHistogramName(
+                                              captcha_provider.value())}),
+        agent_context);
 
     ukm::builders::PageLoad_CaptchaFrameActivation(
         GetDelegate().GetPageUkmSourceId())
@@ -245,15 +312,73 @@ void CaptchaMetricsObserver::MaybeRecordCaptchaFrameLoadVisible(
   }
 
   subframe_data.recorded_visible = true;
+  UpdateCaptchaFrameState(subframe_data.captcha_provider.value(),
+                          CaptchaFrameState::kVisibleNotActivated);
   const CaptchaFrameAgentContext agent_context =
       GetCaptchaFrameAgentContext(web_contents);
-  std::string base_histogram_name = "PageLoad.Clients.CaptchaFrameLoadVisible";
-  base::UmaHistogramEnumeration(base_histogram_name, agent_context);
-  std::string provider_specific_histogram_name =
-      base_histogram_name +
-      GetCaptchaProviderHistogramName(subframe_data.captcha_provider.value());
-  base::UmaHistogramEnumeration(provider_specific_histogram_name,
-                                agent_context);
+  static constexpr std::string_view kBaseHistogramName =
+      "PageLoad.Clients.CaptchaFrameLoadVisible";
+  base::UmaHistogramEnumeration(kBaseHistogramName, agent_context);
+  base::UmaHistogramEnumeration(
+      base::StrCat(
+          {kBaseHistogramName, GetCaptchaProviderHistogramName(
+                                   subframe_data.captcha_provider.value())}),
+      agent_context);
+}
+
+void CaptchaMetricsObserver::UpdateCaptchaFrameState(
+    page_load_metrics::CaptchaProvider provider,
+    CaptchaFrameState captcha_frame_state) {
+  captcha_frame_state_ = std::max(captcha_frame_state_, captcha_frame_state);
+  auto& provider_state =
+      provider_captcha_frame_states_[static_cast<size_t>(provider)];
+  provider_state = std::max(provider_state, captcha_frame_state);
+}
+
+void CaptchaMetricsObserver::RecordCommitState() {
+  agent_context_at_commit_ =
+      GetCaptchaFrameAgentContext(GetDelegate().GetWebContents());
+  CaptchaProviderManager* manager = CaptchaProviderManager::GetInstance();
+  has_captcha_providers_at_commit_ = manager->loaded() && !manager->empty();
+}
+
+void CaptchaMetricsObserver::MaybeRecordPageLoadSummary() {
+  if (recorded_page_load_summary_ || !has_captcha_providers_at_commit_ ||
+      !GetDelegate().DidCommit() || IsInPrerendering() ||
+      (!page_load_metrics::WasInForeground(GetDelegate()) &&
+       !GetDelegate().WasPrerenderedThenActivatedInForeground())) {
+    return;
+  }
+
+  recorded_page_load_summary_ = true;
+  content::WebContents* web_contents = GetDelegate().GetWebContents();
+
+  static constexpr char kBaseHistogram[] =
+      "PageLoad.Clients.CaptchaPageLoadSummary";
+  base::UmaHistogramEnumeration(kBaseHistogram, captcha_frame_state_);
+
+  if (Profile* profile =
+          Profile::FromBrowserContext(web_contents->GetBrowserContext())) {
+    if (profile->IsIncognitoBranded()) {
+      base::UmaHistogramEnumeration(
+          base::StrCat({kBaseHistogram, ".Incognito"}), captcha_frame_state_);
+    } else if (profile->IsRegularProfile()) {
+      base::UmaHistogramEnumeration(base::StrCat({kBaseHistogram, ".Regular"}),
+                                    captcha_frame_state_);
+    }
+  }
+
+  base::UmaHistogramEnumeration(
+      base::StrCat({kBaseHistogram,
+                    GetAgentContextHistogramSuffix(agent_context_at_commit_)}),
+      captcha_frame_state_);
+
+  for (page_load_metrics::CaptchaProvider provider : kActiveCaptchaProviders) {
+    base::UmaHistogramEnumeration(
+        base::StrCat(
+            {kBaseHistogram, GetCaptchaProviderHistogramName(provider)}),
+        provider_captcha_frame_states_[static_cast<size_t>(provider)]);
+  }
 }
 
 bool CaptchaMetricsObserver::IsInPrerendering() const {

@@ -1966,6 +1966,76 @@ chromium-metrics-reviews@google.com.
   <token key="CaptchaProvider" variants="CaptchaProvider"/>
 </histogram>
 
+<histogram name="PageLoad.Clients.CaptchaPageLoadSummary.{CaptchaAgentContext}"
+    enum="CaptchaFrameState" expires_after="2027-10-20">
+  <owner>ryankalla@google.com</owner>
+  <owner>potassium-anti-fraud-team@google.com</owner>
+  <summary>
+    Records the highest CAPTCHA challenge stage reached during a committed
+    foreground page load where {CaptchaAgentContext} was active on the tab at
+    navigation commit (or prerender activation).
+
+    Recorded at most once per committed foreground page load. CAPTCHA frames are
+    determined by matching the frame's src url against a list of known CAPTCHA
+    frame url patterns. Recorded at page completion (or when the app enters the
+    background on Android), provided the CAPTCHA provider URL pattern list was
+    loaded at the time of commit.
+  </summary>
+<!-- LINT.IfChange(CaptchaAgentContext) -->
+
+  <token key="CaptchaAgentContext">
+    <variant name="DevToolsAgent"
+        summary="a DevTools agent (and no other agent type)"/>
+    <variant name="GlicAgent" summary="a Glic agent (and no other agent type)"/>
+    <variant name="MultipleAgents" summary="more than one agent type"/>
+    <variant name="NoAgent" summary="no known agent"/>
+  </token>
+<!-- LINT.ThenChange(//chrome/browser/page_load_metrics/observers/captcha_metrics_observer.cc:GetAgentContextHistogramSuffix) -->
+
+</histogram>
+
+<histogram name="PageLoad.Clients.CaptchaPageLoadSummary.{CaptchaProvider}"
+    enum="CaptchaFrameState" expires_after="2027-10-20">
+  <owner>ryankalla@google.com</owner>
+  <owner>potassium-anti-fraud-team@google.com</owner>
+  <summary>
+    Records the highest CAPTCHA challenge stage from {CaptchaProvider} reached
+    during a committed foreground page load (or kNoCaptcha if no CAPTCHA frame
+    was loaded by the provider on the page).
+
+    Recorded at most once per committed foreground page load. CAPTCHA frames are
+    determined by matching the sub-frame's src url against a list of known
+    CAPTCHA frame url patterns for the provider. Recorded at page completion (or
+    when the app enters the background on Android), provided the CAPTCHA
+    provider URL pattern list was loaded at the time of commit.
+  </summary>
+  <token key="CaptchaProvider" variants="CaptchaProvider"/>
+</histogram>
+
+<histogram name="PageLoad.Clients.CaptchaPageLoadSummary{CaptchaProfileType}"
+    enum="CaptchaFrameState" expires_after="2027-10-20">
+  <owner>ryankalla@google.com</owner>
+  <owner>potassium-anti-fraud-team@google.com</owner>
+  <summary>
+    Records the highest CAPTCHA challenge stage reached during a committed
+    foreground page load, for {CaptchaProfileType}.
+
+    Recorded at most once per committed foreground page load. CAPTCHA frames are
+    determined by matching the sub-frame's src url against a list of known
+    CAPTCHA frame url patterns. Recorded at page completion (or when the app
+    enters the background on Android), provided the CAPTCHA provider URL pattern
+    list was loaded at the time of commit.
+  </summary>
+  <token key="CaptchaProfileType">
+    <variant name=""
+        summary="any profile type (including regular, incognito, and guest)"/>
+    <variant name=".Incognito" summary="incognito profiles"/>
+    <variant name=".Regular"
+        summary="regular profiles (excluding incognito, guest, and other
+                 non-regular profiles)"/>
+  </token>
+</histogram>
+
 <histogram
     name="PageLoad.Clients.DocWrite.Block.{PageLoadClientsDocWriteTimingMetric}"
     units="ms" expires_after="2027-04-25">

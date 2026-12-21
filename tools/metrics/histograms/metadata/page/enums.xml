@@ -53,6 +53,17 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/page_load_metrics/observers/captcha_metrics_observer.h:CaptchaFrameAgentContext) -->
 
+<!-- LINT.IfChange(CaptchaFrameState) -->
+
+<enum name="CaptchaFrameState">
+  <int value="0" label="No CAPTCHA frame loaded"/>
+  <int value="1" label="CAPTCHA frame loaded, but never became visible"/>
+  <int value="2" label="CAPTCHA frame became visible, but was never activated"/>
+  <int value="3" label="CAPTCHA frame was activated"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/page_load_metrics/observers/captcha_metrics_observer.h:CaptchaFrameState) -->
+
 <!-- LINT.IfChange(CaptchaProvider) -->
 
 <enum name="CaptchaProvider">

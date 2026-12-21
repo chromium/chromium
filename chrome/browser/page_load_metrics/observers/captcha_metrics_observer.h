@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_PAGE_LOAD_METRICS_OBSERVERS_CAPTCHA_METRICS_OBSERVER_H_
 #define CHROME_BROWSER_PAGE_LOAD_METRICS_OBSERVERS_CAPTCHA_METRICS_OBSERVER_H_
 
+#include <array>
+#include <cstddef>
 #include <map>
 #include <optional>
 
@@ -32,6 +34,19 @@ class CaptchaMetricsObserver
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/page/enums.xml:CaptchaFrameAgentContext)
 
+  // The highest CAPTCHA stage reached during a foreground page load.
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  // LINT.IfChange(CaptchaFrameState)
+  enum class CaptchaFrameState {
+    kNoCaptcha = 0,
+    kLoadedNotVisible = 1,
+    kVisibleNotActivated = 2,
+    kActivated = 3,
+    kMaxValue = kActivated,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/page/enums.xml:CaptchaFrameState)
+
   CaptchaMetricsObserver();
 
   CaptchaMetricsObserver(const CaptchaMetricsObserver&) = delete;
@@ -43,7 +58,14 @@ class CaptchaMetricsObserver
   const char* GetObserverName() const override;
   ObservePolicy OnPrerenderStart(content::NavigationHandle* navigation_handle,
                                  const GURL& currently_committed_url) override;
+  ObservePolicy OnCommit(content::NavigationHandle* navigation_handle) override;
+  void DidActivatePrerenderedPage(
+      content::NavigationHandle* navigation_handle) override;
   ObservePolicy OnEnterBackForwardCache(
+      const page_load_metrics::mojom::PageLoadTiming& timing) override;
+  ObservePolicy FlushMetricsOnAppEnterBackground(
+      const page_load_metrics::mojom::PageLoadTiming& timing) override;
+  void OnComplete(
       const page_load_metrics::mojom::PageLoadTiming& timing) override;
   void OnDidFinishSubFrameNavigation(
       content::NavigationHandle* navigation_handle) override;
@@ -73,9 +95,25 @@ class CaptchaMetricsObserver
   };
 
   void MaybeRecordCaptchaFrameLoadVisible(SubFrameData& subframe_data);
+  void UpdateCaptchaFrameState(page_load_metrics::CaptchaProvider provider,
+                               CaptchaFrameState captcha_frame_state);
+  void RecordCommitState();
+  void MaybeRecordPageLoadSummary();
   bool IsInPrerendering() const;
 
   std::map<content::FrameTreeNodeId, SubFrameData> subframe_data_;
+  // The highest CAPTCHA stage reached on the page (across all providers).
+  CaptchaFrameState captcha_frame_state_ = CaptchaFrameState::kNoCaptcha;
+  // The highest CAPTCHA stage reached for each provider, indexed by
+  // static_cast<size_t>(CaptchaProvider).
+  std::array<
+      CaptchaFrameState,
+      static_cast<size_t>(page_load_metrics::CaptchaProvider::kMaxValue) + 1>
+      provider_captcha_frame_states_;
+  CaptchaFrameAgentContext agent_context_at_commit_ =
+      CaptchaFrameAgentContext::kNoAgentActiveOnTab;
+  bool has_captcha_providers_at_commit_ = false;
+  bool recorded_page_load_summary_ = false;
 };
 
 #endif  // CHROME_BROWSER_PAGE_LOAD_METRICS_OBSERVERS_CAPTCHA_METRICS_OBSERVER_H_

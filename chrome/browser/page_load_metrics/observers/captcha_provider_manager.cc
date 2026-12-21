@@ -72,6 +72,7 @@ bool CaptchaProviderManager::empty() const {
 void CaptchaProviderManager::SetCaptchaProviders(
     const std::vector<std::string>& captcha_providers) {
   DETACH_FROM_SEQUENCE(sequence_checker_);
+  captcha_provider_patterns_.clear();
 
   for (std::string_view captcha_provider : captcha_providers) {
     UrlPattern pattern;
