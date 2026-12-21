@@ -2270,6 +2270,8 @@ public class AwContents implements SmartClipProvider {
             mAwDarkMode = null;
         }
 
+        mStylusWritingController.destroy();
+
         // Remove pending messages
         mContentsClient.getCallbackHelper().removeCallbacksAndMessages();
 

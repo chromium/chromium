@@ -90,6 +90,7 @@ public class StylusWritingCoordinator implements WindowFocusChangedObserver {
             StylusWritingSettingsState.getInstance().unregisterObserver(mStylusWritingController);
             mObserverRegistered = false;
         }
+        mStylusWritingController.destroy();
         mLifecycleDispatcher.unregister(this);
         mCurrentTabObserver.destroy();
     }

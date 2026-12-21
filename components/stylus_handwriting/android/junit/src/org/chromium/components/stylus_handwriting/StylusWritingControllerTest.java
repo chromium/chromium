@@ -10,6 +10,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -86,5 +87,40 @@ public class StylusWritingControllerTest {
         mStylusWritingController.onWindowFocusChanged(true);
         RobolectricUtil.runAllBackgroundAndUi();
         verify(mViewAndroidDelegate, times(2)).setShouldShowStylusHoverIconCallback(any());
+    }
+
+    @Test
+    @Feature({"Stylus Handwriting"})
+    public void testWebContentsDestroyedBeforeCallbackRuns_doesNotSetCallback() {
+        WebContents webContents = org.mockito.Mockito.mock(WebContents.class);
+        ViewAndroidDelegate delegate = spy(ViewAndroidDelegate.createBasicDelegate(null));
+        doReturn(delegate).when(webContents).getViewAndroidDelegate();
+
+        mStylusWritingController.onWebContentsChanged(webContents);
+        doReturn(true).when(webContents).isDestroyed();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(delegate, never()).setShouldShowStylusHoverIconCallback(any());
+    }
+
+    @Test
+    @Feature({"Stylus Handwriting"})
+    public void testViewAndroidDelegateBecomesNullBeforeCallbackRuns_doesNotThrow() {
+        doReturn(null).when(mWebContents).getViewAndroidDelegate();
+
+        mStylusWritingController.onWindowFocusChanged(true);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mViewAndroidDelegate, times(1)).setShouldShowStylusHoverIconCallback(any());
+    }
+
+    @Test
+    @Feature({"Stylus Handwriting"})
+    public void testDestroy_skipsPendingCallback() {
+        mStylusWritingController.onWindowFocusChanged(true);
+        mStylusWritingController.destroy();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mViewAndroidDelegate, times(1)).setShouldShowStylusHoverIconCallback(any());
     }
 }

@@ -19,6 +19,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.content_public.browser.StylusWritingHandler;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.ui.base.ViewAndroidDelegate;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -38,6 +39,7 @@ public class StylusWritingController {
     private boolean mIconFetched;
     private boolean mShouldOverrideStylusHoverIcon;
     private boolean mIsWindowFocused;
+    private boolean mIsDestroyed;
 
     @IntDef({
         HandlerType.UNSET,
@@ -177,6 +179,13 @@ public class StylusWritingController {
         return mStylusHandler;
     }
 
+    /** Prevents pending background-probe callbacks from accessing destroyed WebContents. */
+    @MainThread
+    public void destroy() {
+        mIsDestroyed = true;
+        mCurrentWebContents = null;
+    }
+
     /**
      * Determining the handler type for the first time can be an expensive blocking operation taking
      * multiple milliseconds. This wrapper can be used to pre-cache the handler type on a background
@@ -198,12 +207,35 @@ public class StylusWritingController {
                     PostTask.postTask(
                             TaskTraits.UI_USER_VISIBLE,
                             () -> {
+                                if (mIsDestroyed) return;
                                 if (refresh) {
                                     mStylusHandler = null;
                                 }
                                 task.run();
                             });
                 });
+    }
+
+    /**
+     * Applies the active stylus handler and binds the stylus hover icon callback on {@link
+     * #mCurrentWebContents} if it and its {@link ViewAndroidDelegate} are still alive.
+     */
+    @MainThread
+    private void applyHandlerToWebContents() {
+        if (mIsDestroyed || mCurrentWebContents == null || mCurrentWebContents.isDestroyed()) {
+            return;
+        }
+        // Cache a strong local reference so concurrent GC clearing WeakReference<AwContents>
+        // inside WebContentsInternalsHolder cannot turn the delegate null mid-method.
+        ViewAndroidDelegate viewAndroidDelegate = mCurrentWebContents.getViewAndroidDelegate();
+        if (viewAndroidDelegate == null) return;
+
+        getHandler().onWebContentsChanged(mContext, mCurrentWebContents);
+        if (mIsDestroyed || mCurrentWebContents == null || mCurrentWebContents.isDestroyed()) {
+            return;
+        }
+        viewAndroidDelegate.setShouldShowStylusHoverIconCallback(
+                this::setShouldOverrideStylusHoverIcon);
     }
 
     /**
@@ -214,24 +246,12 @@ public class StylusWritingController {
      */
     @MainThread
     public void onWebContentsChanged(WebContents webContents) {
+        if (mIsDestroyed || webContents.isDestroyed()) return;
         if (webContents.getViewAndroidDelegate() == null) return;
 
         mCurrentWebContents = webContents;
 
-        probeSupportThenPost(
-                /* refresh= */ false,
-                () -> {
-                    if (mCurrentWebContents == null) return;
-                    if (mCurrentWebContents.getViewAndroidDelegate() == null) return;
-
-                    StylusApiOption handler = getHandler();
-                    handler.onWebContentsChanged(mContext, mCurrentWebContents);
-
-                    mCurrentWebContents
-                            .getViewAndroidDelegate()
-                            .setShouldShowStylusHoverIconCallback(
-                                    this::setShouldOverrideStylusHoverIcon);
-                });
+        probeSupportThenPost(/* refresh= */ false, this::applyHandlerToWebContents);
     }
 
     /**
@@ -241,21 +261,19 @@ public class StylusWritingController {
      */
     @MainThread
     public void onWindowFocusChanged(boolean hasFocus) {
+        if (mIsDestroyed) return;
         // This notification is used to determine if the Stylus writing feature is enabled or not
         // from System settings as it can be changed while Chrome is in background. If caching of
         // stylus settings is enabled, we need to store the current focus state and send it when
         // settings change is observed.
         mIsWindowFocused = hasFocus;
-        probeSupportThenPost(
-                /* refresh= */ false,
-                () -> {
-                    updateStylusState();
-                });
+        probeSupportThenPost(/* refresh= */ false, this::updateStylusState);
     }
 
     /** Notify stylus related settings changed. */
     @MainThread
     public void onSettingsChange() {
+        if (mIsDestroyed) return;
         probeSupportThenPost(/* refresh= */ true, this::updateStylusState);
     }
 
@@ -274,14 +292,8 @@ public class StylusWritingController {
 
     @MainThread
     private void updateStylusState() {
-        StylusApiOption handler = getHandler();
-        handler.updateHandlerState(mContext, mIsWindowFocused);
-
-        if (mCurrentWebContents == null) return;
-        handler.onWebContentsChanged(mContext, mCurrentWebContents);
-        if (mCurrentWebContents.getViewAndroidDelegate() == null) return;
-        mCurrentWebContents
-                .getViewAndroidDelegate()
-                .setShouldShowStylusHoverIconCallback(this::setShouldOverrideStylusHoverIcon);
+        if (mIsDestroyed) return;
+        getHandler().updateHandlerState(mContext, mIsWindowFocused);
+        applyHandlerToWebContents();
     }
 }
