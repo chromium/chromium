@@ -1,0 +1,249 @@
+/* Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #import=//resources/cr_elements/cr_shared_vars.css.js
+ * #scheme=relative
+ * #css_wrapper_metadata_end */
+
+:host {
+  display: block;
+}
+
+#detailView {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+#detailHeader {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+#backButton {
+  --cr-icon-button-fill-color: var(--cr-secondary-text-color);
+  --cr-icon-button-margin-end: 0;
+  --cr-icon-button-margin-start: -8px;
+  --cr-icon-button-size: 36px;
+}
+
+#detailTitle {
+  color: var(--detail-title-color);
+  flex: 1 1 auto;
+  font-size: 1.375rem;
+  font-weight: 500;
+  line-height: 1.3;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.detail-section-title {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  margin: 0;
+}
+
+.detail-card {
+  background: var(--cr-card-background-color);
+  border: 1px solid transparent;
+  border-radius: 16px;
+  box-shadow: var(--card-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-wrap: anywhere;
+  padding: 20px 24px;
+}
+
+#overviewList {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.overview-row {
+  align-items: center;
+  display: grid;
+  font-size: 0.875rem;
+  gap: 16px;
+  grid-template-columns: 140px minmax(0, 1fr);
+}
+
+.overview-label {
+  color: var(--text-secondary);
+}
+
+.overview-value {
+  min-width: 0;
+}
+
+.status-pill {
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  gap: 6px;
+  padding: 4px 12px;
+}
+
+.status-pill[data-tone='active'],
+.status-pill[data-tone='success'] {
+  background: var(--status-active-pill-bg);
+  color: var(--status-active-pill-color);
+}
+
+.status-pill[data-tone='attention'] {
+  background: var(--status-attention-pill-bg);
+  color: var(--cr-fallback-color-primary);
+}
+
+.status-pill[data-tone='paused'],
+.status-pill[data-tone='neutral'] {
+  background: var(--status-paused-pill-bg);
+  color: var(--cr-secondary-text-color);
+}
+
+.status-pill[data-tone='error'] {
+  background: var(--status-error-pill-bg);
+  color: var(--cr-fallback-color-error);
+}
+
+.status-dot {
+  background: currentColor;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+  height: 7px;
+  width: 7px;
+}
+
+.user-request {
+  background: var(--user-request-bg);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--cr-fallback-color-on-tonal-container);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  padding: 10px 14px;
+}
+
+.meta-label {
+  font-weight: 500;
+}
+
+#emptyActivity {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  margin: 0;
+}
+
+#activityStatus {
+  align-items: center;
+  display: flex;
+  font-size: 0.875rem;
+  font-weight: 500;
+  gap: 10px;
+}
+
+#activityStatus[data-tone='active'] .activity-dot-wrap,
+#activityStatus[data-tone='success'] .activity-icon {
+  color: var(--status-active-color);
+}
+
+#activityStatus[data-tone='attention'] .activity-icon {
+  color: var(--cr-fallback-color-primary);
+}
+
+#activityStatus[data-tone='paused'] .activity-dot-wrap,
+#activityStatus[data-tone='neutral'] .activity-dot-wrap {
+  color: var(--text-secondary);
+}
+
+#activityStatus[data-tone='error'] .activity-icon {
+  color: var(--status-error-color);
+}
+
+.activity-icon,
+.activity-dot-wrap {
+  align-items: center;
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 20px;
+  justify-content: center;
+  width: 20px;
+}
+
+#worklogList {
+  border-inline-start: 1.5px solid var(--cr-fallback-color-surface-variant);
+  display: flex;
+  flex-direction: column;
+  font-size: 0.875rem;
+  gap: 14px;
+  list-style: none;
+  margin-block: 0;
+  margin-inline: 9px 0;
+  padding-inline: 20px 0;
+}
+
+.worklog-entry {
+  align-items: baseline;
+  display: flex;
+  gap: 10px;
+  line-height: 1.45;
+}
+
+.step-icon {
+  color: var(--text-secondary);
+  flex-shrink: 0;
+  height: 15px;
+  position: relative;
+  top: 2px;
+  width: 15px;
+}
+
+.worklog-text {
+  min-width: 0;
+}
+
+.worklog-time {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  .detail-card,
+  .status-pill,
+  .user-request {
+    border-color: ButtonBorder;
+  }
+
+  .status-dot {
+    border: 1px solid currentColor;
+  }
+}
+
+@media (max-width: 800px) {
+  .overview-row {
+    gap: 4px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .worklog-entry {
+    flex-wrap: wrap;
+  }
+}

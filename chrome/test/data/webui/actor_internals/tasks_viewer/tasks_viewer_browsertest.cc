@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "base/command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/common/chrome_features.h"
@@ -11,6 +12,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/webui/chrome_urls/pref_names.h"
 #include "content/public/test/browser_test.h"
+#include "ui/accessibility/accessibility_switches.h"
 
 class ActorInternalsTasksViewerBrowserTest : public WebUIMochaBrowserTest {
  protected:
@@ -20,6 +22,13 @@ class ActorInternalsTasksViewerBrowserTest : public WebUIMochaBrowserTest {
         /*enabled_features=*/{actor::kActorTaskViewerDebugUI,
                               features::kGlicActor},
         /*disabled_features=*/{});
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    WebUIMochaBrowserTest::SetUpCommandLine(command_line);
+    // Enable renderer accessibility so Blink's chrome:// accessibility DCHECKs
+    // (such as prohibited accessible names) run in CQ.
+    command_line->AppendSwitch(switches::kForceRendererAccessibility);
   }
 
   void SetUpOnMainThread() override {
@@ -34,5 +43,5 @@ class ActorInternalsTasksViewerBrowserTest : public WebUIMochaBrowserTest {
 
 IN_PROC_BROWSER_TEST_F(ActorInternalsTasksViewerBrowserTest, App) {
   RunTest("actor_internals/tasks_viewer/tasks_viewer_app_test.js",
-          "mocha.run()");
+          "runMochaSuite('ActorTaskViewerAppTest')");
 }

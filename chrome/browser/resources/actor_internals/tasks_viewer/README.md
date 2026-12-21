@@ -11,5 +11,5 @@ Internal debug WebUI at `chrome://actor-internals/tasks-viewer`.
    running a live task.
 2. Open `chrome://chrome-urls` and click **Enable internal debugging pages**.
 3. Open `chrome://actor-internals/tasks-viewer` (no external hardware needed)
-   and confirm the "Actor Task Viewer (debug)" heading and task list (or empty
-   state) render with no console errors.
+   and confirm the Now and History views, search bar, and task detail view
+   render and respond with no console errors.
