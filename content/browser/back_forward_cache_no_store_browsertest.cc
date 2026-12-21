@@ -35,6 +35,7 @@
 #include "net/dns/mock_host_resolver.h"
 #include "net/net_buildflags.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
+#include "net/test/embedded_test_server/expectation_handler.h"
 #include "net/test/embedded_test_server/http_response.h"
 #include "net/test/embedded_test_server/install_default_websocket_handlers.h"
 #include "net/test/test_data_directory.h"
@@ -79,8 +80,10 @@ class BackForwardCacheBrowserTestDisableCCNS
 
 IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTestDisableCCNS,
                        MainFrameWithNoStoreNotCached) {
-  net::test_server::ControllableHttpResponse response(embedded_test_server(),
-                                                      "/main_document");
+  net::test_server::ExpectationHandler handler(embedded_test_server());
+  handler.OnRequest("/main_document")
+      .RespondWith("text/html; charset=utf-8", "The server speaks HTTP!")
+      .AddCustomHeader("Cache-Control", "no-store");
   ASSERT_TRUE(embedded_test_server()->Start());
 
   GURL url_a(embedded_test_server()->GetURL("a.com", "/main_document"));
@@ -89,9 +92,6 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTestDisableCCNS,
   // 1. Load the document and specify no-store for the main resource.
   TestNavigationObserver observer(web_contents());
   shell()->LoadURL(url_a);
-  response.WaitForRequest();
-  response.Send(kResponseWithNoCache);
-  response.Done();
   observer.Wait();
 
   // 2. Navigate away and expect frame to be deleted.
@@ -103,8 +103,10 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTestDisableCCNS,
 IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTestDisableCCNS,
                        SubframeWithNoStoreCached) {
   // iframe will try to load title1.html.
-  net::test_server::ControllableHttpResponse response(embedded_test_server(),
-                                                      "/title1.html");
+  net::test_server::ExpectationHandler handler(embedded_test_server());
+  handler.OnRequest("/title1.html")
+      .RespondWith("text/html; charset=utf-8", "The server speaks HTTP!")
+      .AddCustomHeader("Cache-Control", "no-store");
   ASSERT_TRUE(embedded_test_server()->Start());
 
   GURL url_a(embedded_test_server()->GetURL("a.com", "/page_with_iframe.html"));
@@ -113,9 +115,6 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTestDisableCCNS,
   // 1) Load the document and specify no-store for the main resource.
   TestNavigationObserver observer(web_contents());
   shell()->LoadURL(url_a);
-  response.WaitForRequest();
-  response.Send(kResponseWithNoCache);
-  response.Done();
   observer.Wait();
   RenderFrameHostImpl* rfh_a = current_frame_host();
   RenderFrameDeletedObserver delete_observer_rfh_a(current_frame_host());
@@ -1794,8 +1793,10 @@ class BackForwardCacheBrowserTestRestoreCacheControlNoStoreUnlessCookieChange
 IN_PROC_BROWSER_TEST_F(
     BackForwardCacheBrowserTestRestoreCacheControlNoStoreUnlessCookieChange,
     PagesWithCacheControlNoStoreRestoreFromBackForwardCache) {
-  net::test_server::ControllableHttpResponse response(embedded_test_server(),
-                                                      "/main_document");
+  net::test_server::ExpectationHandler handler(embedded_test_server());
+  handler.OnRequest("/main_document")
+      .RespondWith("text/html; charset=utf-8", "The server speaks HTTP!")
+      .AddCustomHeader("Cache-Control", "no-store");
   ASSERT_TRUE(embedded_test_server()->Start());
 
   GURL url_a(embedded_test_server()->GetURL("a.com", "/main_document"));
@@ -1805,9 +1806,6 @@ IN_PROC_BROWSER_TEST_F(
   TestNavigationObserver observer(web_contents());
   shell()->LoadURL(url_a);
   RenderFrameHostImplWrapper rfh_a(current_frame_host());
-  response.WaitForRequest();
-  response.Send(kResponseWithNoCache);
-  response.Done();
   observer.Wait();
 
   // 2) Navigate away. |rfh_a| should enter the bfcache.
@@ -2320,10 +2318,10 @@ IN_PROC_BROWSER_TEST_F(
 IN_PROC_BROWSER_TEST_F(
     BackForwardCacheBrowserTestRestoreCacheControlNoStoreUnlessCookieChange,
     PagesWithCacheControlNoStoreIsNotCacheIfCookieIsDisabled) {
-  net::test_server::ControllableHttpResponse response(embedded_test_server(),
-                                                      "/title1.html");
-  net::test_server::ControllableHttpResponse response2(embedded_test_server(),
-                                                       "/title1.html");
+  net::test_server::ExpectationHandler handler(embedded_test_server());
+  handler.OnRequest("/title1.html")
+      .RespondWith("text/html; charset=utf-8", "The server speaks HTTP!")
+      .AddCustomHeader("Cache-Control", "no-store");
   ASSERT_TRUE(embedded_test_server()->Start());
 
   GURL url_a(embedded_test_server()->GetURL("a.com", "/title1.html"));
@@ -2333,9 +2331,6 @@ IN_PROC_BROWSER_TEST_F(
   TestNavigationObserver observer(shell()->web_contents());
   shell()->LoadURL(url_a);
   RenderFrameHostImplWrapper rfh_a(current_frame_host());
-  response.WaitForRequest();
-  response.Send(kResponseWithNoCache);
-  response.Done();
   observer.Wait();
   rfh_a->GetBackForwardCacheMetrics()->SetObserverForTesting(this);
 
@@ -2354,9 +2349,6 @@ IN_PROC_BROWSER_TEST_F(
   // `BlocklistedFeature::kMainResourceHasCacheControlNoStore`.
   TestNavigationObserver observer2(shell()->web_contents());
   shell()->web_contents()->GetController().GoBack();
-  response2.WaitForRequest();
-  response2.Send(kResponseWithNoCache);
-  response2.Done();
   observer2.Wait();
   ExpectNotRestored({NotRestoredReason::kCacheControlNoStore,
                      NotRestoredReason::kCookieDisabled},

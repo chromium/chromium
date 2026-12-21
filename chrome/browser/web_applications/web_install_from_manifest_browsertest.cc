@@ -75,6 +75,7 @@
 #include "content/public/test/test_utils.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/expectation_handler.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
@@ -635,14 +636,6 @@ IN_PROC_BROWSER_TEST_F(WebInstallFromManifestBrowserTest,
 
 class WebInstallFromCrossOriginManifestBrowserTest
     : public WebInstallFromManifestBrowserTest {
- public:
-  void SetUpOnMainThread() override {
-    manifest_response_ =
-        std::make_unique<net::test_server::ControllableHttpResponse>(
-            &secondary_server_, kCrossOriginManifestPath);
-    WebInstallFromManifestBrowserTest::SetUpOnMainThread();
-  }
-
  protected:
   static constexpr char kCrossOriginManifest[] = R"json({
     "name": "Cross-origin manifest app",
@@ -657,13 +650,12 @@ class WebInstallFromCrossOriginManifestBrowserTest
     }]
   })json";
 
-  net::test_server::ControllableHttpResponse& manifest_response() {
-    return *manifest_response_;
+  net::test_server::ExpectationHandler& manifest_handler() {
+    return manifest_handler_;
   }
 
  private:
-  std::unique_ptr<net::test_server::ControllableHttpResponse>
-      manifest_response_;
+  net::test_server::ExpectationHandler manifest_handler_{&secondary_server_};
 };
 
 IN_PROC_BROWSER_TEST_F(WebInstallFromCrossOriginManifestBrowserTest,
@@ -692,15 +684,23 @@ IN_PROC_BROWSER_TEST_F(WebInstallFromCrossOriginManifestBrowserTest,
       web_app::SetPwaInstallationAutoRespondForTesting(
           web_app::InstallDialogTestResponse::kAcceptAndLaunch);
 
+  // Send no Access-Control-Allow-Origin header. Arbitrary manifest servers do
+  // not need to opt in to this browser-owned fetch.
+  base::test::TestFuture<net::test_server::HttpRequest> request_future;
+  manifest_handler()
+      .OnRequest(kCrossOriginManifestPath)
+      .RespondWith(net::HTTP_OK, "application/manifest+json",
+                   kCrossOriginManifest)
+      .SetValue(request_future);
+
   // Start an install using only the manifest URL.
   permissions::PermissionRequestObserver observer(web_contents());
   ASSERT_TRUE(FireInstallFromManifestNoResolve(manifest_url));
 
   // Verify the browser-owned GET reached b.test without Origin, Referer, or
   // Cookie headers.
-  manifest_response().WaitForRequest();
-  const net::test_server::HttpRequest& request =
-      *manifest_response().http_request();
+  ASSERT_TRUE(request_future.Wait());
+  const net::test_server::HttpRequest& request = request_future.Get();
   EXPECT_EQ(request.method, net::test_server::METHOD_GET);
   const auto host = request.headers.find("Host");
   ASSERT_NE(host, request.headers.end());
@@ -709,12 +709,6 @@ IN_PROC_BROWSER_TEST_F(WebInstallFromCrossOriginManifestBrowserTest,
   EXPECT_FALSE(request.headers.contains("Origin"));
   EXPECT_FALSE(request.headers.contains("Referer"));
   EXPECT_FALSE(request.headers.contains("Cookie"));
-
-  // Send no Access-Control-Allow-Origin header. Arbitrary manifest servers do
-  // not need to opt in to this browser-owned fetch.
-  manifest_response().Send(net::HTTP_OK, "application/manifest+json",
-                           kCrossOriginManifest);
-  manifest_response().Done();
   observer.Wait();
 
   // Wait for installation to complete and verify the API call succeeded.
@@ -771,15 +765,23 @@ IN_PROC_BROWSER_TEST_F(WebInstallFromCrossOriginManifestBrowserTest,
       web_app::SetPwaInstallationAutoRespondForTesting(
           web_app::InstallDialogTestResponse::kAcceptAndLaunch);
 
+  // Send no Access-Control-Allow-Origin header. Arbitrary manifest servers do
+  // not need to opt in to this browser-owned fetch.
+  base::test::TestFuture<net::test_server::HttpRequest> request_future;
+  manifest_handler()
+      .OnRequest(kCrossOriginManifestPath)
+      .RespondWith(net::HTTP_OK, "application/manifest+json",
+                   kCrossOriginManifest)
+      .SetValue(request_future);
+
   // Start an install using both the manifest URL and manifest ID.
   permissions::PermissionRequestObserver observer(web_contents());
   ASSERT_TRUE(FireInstallFromManifestNoResolve(manifest_url, manifest_id));
 
   // Verify the browser-owned GET reached b.test without Origin, Referer, or
   // Cookie headers.
-  manifest_response().WaitForRequest();
-  const net::test_server::HttpRequest& request =
-      *manifest_response().http_request();
+  ASSERT_TRUE(request_future.Wait());
+  const net::test_server::HttpRequest& request = request_future.Get();
   EXPECT_EQ(request.method, net::test_server::METHOD_GET);
   const auto host = request.headers.find("Host");
   ASSERT_NE(host, request.headers.end());
@@ -788,12 +790,6 @@ IN_PROC_BROWSER_TEST_F(WebInstallFromCrossOriginManifestBrowserTest,
   EXPECT_FALSE(request.headers.contains("Origin"));
   EXPECT_FALSE(request.headers.contains("Referer"));
   EXPECT_FALSE(request.headers.contains("Cookie"));
-
-  // Send no Access-Control-Allow-Origin header. Arbitrary manifest servers do
-  // not need to opt in to this browser-owned fetch.
-  manifest_response().Send(net::HTTP_OK, "application/manifest+json",
-                           kCrossOriginManifest);
-  manifest_response().Done();
   observer.Wait();
 
   // Wait for installation to complete and verify the API call succeeded.
@@ -859,13 +855,20 @@ IN_PROC_BROWSER_TEST_F(WebInstallFromManifestLocalNetworkAccessBrowserTest,
   SetPermissionResponse(/*permission_granted=*/true);
   permissions::PermissionRequestObserver observer(web_contents());
 
+  base::test::TestFuture<net::test_server::HttpRequest> request_future;
+  manifest_handler()
+      .OnRequest(kCrossOriginManifestPath)
+      .RespondWith(net::HTTP_OK, "application/manifest+json",
+                   kCrossOriginManifest)
+      .SetValue(request_future);
+
   // The network service's LocalNetworkAccessUrlLoaderInterceptor blocks the
   // public -> loopback connection at the socket layer before any HTTP request
   // is transmitted.
   ASSERT_TRUE(TryInstallFromManifest(loopback_manifest_url));
 
   EXPECT_FALSE(observer.request_shown());
-  EXPECT_EQ(manifest_response().http_request(), nullptr);
+  EXPECT_FALSE(request_future.IsReady());
   EXPECT_FALSE(ResultExists());
   ASSERT_TRUE(ErrorExists());
   EXPECT_EQ(GetErrorName(), kDataError);

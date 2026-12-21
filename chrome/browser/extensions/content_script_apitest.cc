@@ -21,6 +21,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/threading/platform_thread.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
@@ -76,8 +77,8 @@
 #include "extensions/test/test_extension_dir.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/http/http_status_code.h"
-#include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/expectation_handler.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
 #include "pdf/buildflags.h"
@@ -3034,7 +3035,7 @@ class ContentScriptPageServiceWorkerTest : public ContentScriptApiTest {
 
 class ContentScriptSkipServiceWorkerTest
     : public ContentScriptPageServiceWorkerTest {
- protected:
+ private:
   base::test::ScopedFeatureList feature_list_{
       blink::features::kIsolatedWorldEventSourceAndBeaconsSkipServiceWorker};
 };
@@ -3092,8 +3093,14 @@ IN_PROC_BROWSER_TEST_F(ContentScriptSkipServiceWorkerTest,
     });
   )";
 
-  net::test_server::ControllableHttpResponse beacon(embedded_test_server(),
-                                                    "/sw-probe/beacon");
+  net::test_server::ExpectationHandler handler(embedded_test_server());
+  base::test::TestFuture<net::test_server::HttpRequest> beacon_future;
+  // Respond with HTTP 200 so the beacon's keepalive loader finishes. Otherwise,
+  // with features::kKeepAliveBrowserProcessAlive, the pending loader keeps the
+  // browser process alive at shutdown until the loader times out.
+  handler.OnRequest("/sw-probe/beacon")
+      .RespondWith(net::HTTP_OK)
+      .SetValue(beacon_future);
   ASSERT_TRUE(StartEmbeddedTestServer());
 
   ASSERT_TRUE(LoadContentScriptExtension(kContentScript));
@@ -3105,17 +3112,7 @@ IN_PROC_BROWSER_TEST_F(ContentScriptSkipServiceWorkerTest,
 
   // A beacon's response is not observable by its sender, so check on the server
   // side that the payload arrived unaltered.
-  {
-    SCOPED_TRACE("waiting for beacon request to reach the server");
-    beacon.WaitForRequest();
-  }
-  EXPECT_EQ("BEACON_PAYLOAD", beacon.http_request()->content);
-
-  // Answer the beacon so its keepalive loader finishes. Otherwise, with
-  // features::kKeepAliveBrowserProcessAlive, the pending loader keeps the
-  // browser process alive at shutdown until the loader times out.
-  beacon.Send(net::HTTP_OK);
-  beacon.Done();
+  EXPECT_EQ("BEACON_PAYLOAD", beacon_future.Get().content);
 }
 
 // Runs the test below with all reuse checks in `blink::Resource::CanReuse()`

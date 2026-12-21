@@ -4,9 +4,12 @@
 
 #include <memory>
 
+#include "base/test/test_future.h"
 #include "chrome/test/payments/payment_request_platform_browsertest_base.h"
 #include "content/public/test/browser_test.h"
-#include "net/test/embedded_test_server/controllable_http_response.h"
+#include "net/http/http_status_code.h"
+#include "net/test/embedded_test_server/expectation_handler.h"
+#include "net/test/embedded_test_server/http_request.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace payments {
@@ -19,8 +22,9 @@ class SecFetchSiteTest : public PaymentRequestPlatformBrowserTestBase {
   SecFetchSiteTest() = default;
 
   void SetUpOnMainThread() override {
-    response_ = std::make_unique<net::test_server::ControllableHttpResponse>(
-        https_server(), kPaymentMethod);
+    expectation_handler_.OnRequest(kPaymentMethod)
+        .RespondWith(net::HTTP_OK)
+        .SetValue(request_future_);
     PaymentRequestPlatformBrowserTestBase::SetUpOnMainThread();
   }
 
@@ -29,12 +33,12 @@ class SecFetchSiteTest : public PaymentRequestPlatformBrowserTestBase {
   }
 
   std::string GetSecFetchSiteHeader() {
-    response_->WaitForRequest();
-    return response_->http_request()->headers.at("Sec-Fetch-Site");
+    return request_future_.Get().headers.at("Sec-Fetch-Site");
   }
 
  private:
-  std::unique_ptr<net::test_server::ControllableHttpResponse> response_;
+  net::test_server::ExpectationHandler expectation_handler_{https_server()};
+  base::test::TestFuture<net::test_server::HttpRequest> request_future_;
 };
 
 // When merchant https://a.com uses the payment method from https://b.com, the

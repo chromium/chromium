@@ -59,8 +59,8 @@
 #include "net/base/url_util.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/http/http_response_headers.h"
-#include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/expectation_handler.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
@@ -288,12 +288,6 @@ class InlineLoginHelperBrowserTest : public InProcessBrowserTest {
 
     host_resolver()->AddRule("*", "127.0.0.1");
 
-    oauth2_token_exchange_success_ =
-        std::make_unique<net::test_server::ControllableHttpResponse>(
-            embedded_test_server(),
-            GaiaUrls::GetInstance()->oauth2_token_url().GetPath(),
-            /*relative_url_is_prefix=*/true);
-
     embedded_test_server()->StartAcceptingConnections();
 
     // Grab references to the fake signin manager and token service.
@@ -307,14 +301,6 @@ class InlineLoginHelperBrowserTest : public InProcessBrowserTest {
   void TearDownOnMainThread() override {
     identity_test_env_profile_adaptor_.reset();
     InProcessBrowserTest::TearDownOnMainThread();
-  }
-
-  void SimulateStartAuthCodeForOAuth2TokenExchangeSuccess(
-      const std::string& json_response) {
-    oauth2_token_exchange_success_->WaitForRequest();
-    oauth2_token_exchange_success_->Send(
-        net::HTTP_OK, "application/json; charset=utf-8", json_response);
-    oauth2_token_exchange_success_->Done();
   }
 
   void SimulateOnClientOAuthSuccess(GaiaAuthConsumer* consumer,
@@ -337,8 +323,8 @@ class InlineLoginHelperBrowserTest : public InProcessBrowserTest {
         ->identity_manager();
   }
 
-  std::unique_ptr<net::test_server::ControllableHttpResponse>
-      oauth2_token_exchange_success_;
+  net::test_server::ExpectationHandler expectation_handler_{
+      embedded_test_server()};
 
  private:
   std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
@@ -350,6 +336,16 @@ class InlineLoginHelperBrowserTest : public InProcessBrowserTest {
 // Test signin helper calls correct fetcher methods when called with an
 // auth code.
 IN_PROC_BROWSER_TEST_F(InlineLoginHelperBrowserTest, WithAuthCode) {
+  expectation_handler_
+      .OnRequest(GaiaUrls::GetInstance()->oauth2_token_url().GetPath(),
+                 /*is_prefix=*/true)
+      .RespondWith(net::HTTP_OK, "application/json; charset=utf-8",
+                   R"({
+                        "access_token": "access_token",
+                        "expires_in": 1234567890,
+                        "refresh_token": "refresh_token"
+                      })");
+
   InlineLoginHandlerImpl handler;
   MockInlineSigninHelper helper(
       handler.GetWeakPtr(), test_shared_loader_factory(), profile(), GURL(),
@@ -360,12 +356,6 @@ IN_PROC_BROWSER_TEST_F(InlineLoginHelperBrowserTest, WithAuthCode) {
     run_loop.Quit();
   });
 
-  SimulateStartAuthCodeForOAuth2TokenExchangeSuccess(
-      R"({
-           "access_token": "access_token",
-           "expires_in": 1234567890,
-           "refresh_token": "refresh_token"
-         })");
   run_loop.Run();
 }
 

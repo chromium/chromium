@@ -75,7 +75,6 @@
 #include "extensions/test/permissions_manager_waiter.h"
 #include "extensions/test/test_extension_dir.h"
 #include "net/dns/mock_host_resolver.h"
-#include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/expectation_handler.h"
 #include "net/test/embedded_test_server/http_request.h"
@@ -2364,8 +2363,9 @@ IN_PROC_BROWSER_TEST_F(OriginHeaderExtensionBrowserTest,
 IN_PROC_BROWSER_TEST_F(OriginHeaderExtensionBrowserTest,
                        OriginHeaderInCrossOriginPostRequest) {
   const char kResourcePath[] = "/simulated-resource";
-  net::test_server::ControllableHttpResponse http_request(
-      embedded_test_server(), kResourcePath);
+  net::test_server::ExpectationHandler handler(embedded_test_server());
+  base::test::TestFuture<net::test_server::HttpRequest> request_future;
+  handler.OnRequest(kResourcePath).RespondWith().SetValue(request_future);
   ASSERT_TRUE(embedded_test_server()->Start());
   ASSERT_TRUE(InstallExtension());
 
@@ -2394,9 +2394,9 @@ IN_PROC_BROWSER_TEST_F(OriginHeaderExtensionBrowserTest,
       content::JsReplace(kScriptTemplate, cross_site_resource));
 
   // Extract the Origin header.
-  http_request.WaitForRequest();
+  const net::test_server::HttpRequest& captured_request = request_future.Get();
   std::string actual_origin_header = "<none>";
-  const auto& headers_map = http_request.http_request()->headers;
+  const auto& headers_map = captured_request.headers;
   auto it = headers_map.find("Origin");
   if (it != headers_map.end()) {
     actual_origin_header = it->second;
@@ -2461,8 +2461,9 @@ IN_PROC_BROWSER_TEST_F(OrbAndCorsExtensionBrowserTest,
   net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
   https_server.AddDefaultHandlers(GetChromeTestDataDir());
   https_server.SetSSLConfig(net::EmbeddedTestServer::CERT_OK);
-  net::test_server::ControllableHttpResponse subresource_request(
-      &https_server, "/subresource");
+  base::test::TestFuture<net::test_server::HttpRequest> request_future;
+  net::test_server::ExpectationHandler handler(&https_server);
+  handler.OnRequest("/subresource").RespondWith().SetValue(request_future);
   ASSERT_TRUE(https_server.Start());
 
   // Load the test extension.
@@ -2489,9 +2490,9 @@ IN_PROC_BROWSER_TEST_F(OrbAndCorsExtensionBrowserTest,
       content::JsReplace(kScriptTemplate, same_origin_resource));
 
   // Verify the Referrer and Sec-Fetch-* header values.
-  subresource_request.WaitForRequest();
+  const net::test_server::HttpRequest& captured_request = request_future.Get();
   EXPECT_THAT(
-      subresource_request.http_request()->headers,
+      captured_request.headers,
       testing::IsSupersetOf({testing::Pair("Referer", page_url.spec().c_str()),
                              testing::Pair("Sec-Fetch-Mode", "no-cors"),
                              testing::Pair("Sec-Fetch-Site", "same-origin")}));
@@ -2504,8 +2505,9 @@ IN_PROC_BROWSER_TEST_F(OrbAndCorsExtensionBrowserTest,
   net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
   https_server.AddDefaultHandlers(GetChromeTestDataDir());
   https_server.SetSSLConfig(net::EmbeddedTestServer::CERT_OK);
-  net::test_server::ControllableHttpResponse subresource_request(
-      &https_server, "/subresource");
+  base::test::TestFuture<net::test_server::HttpRequest> request_future;
+  net::test_server::ExpectationHandler handler(&https_server);
+  handler.OnRequest("/subresource").RespondWith().SetValue(request_future);
   ASSERT_TRUE(https_server.Start());
 
   // Load the test extension.
@@ -2534,9 +2536,9 @@ IN_PROC_BROWSER_TEST_F(OrbAndCorsExtensionBrowserTest,
       content::JsReplace(kScriptTemplate, same_origin_resource));
 
   // Verify the Referrer and Sec-Fetch-* header values.
-  subresource_request.WaitForRequest();
+  const net::test_server::HttpRequest& captured_request = request_future.Get();
   EXPECT_THAT(
-      subresource_request.http_request()->headers,
+      captured_request.headers,
       testing::IsSupersetOf({testing::Pair("Referer", page_url.spec().c_str()),
                              testing::Pair("Sec-Fetch-Mode", "cors"),
                              testing::Pair("Sec-Fetch-Site", "same-origin")}));
@@ -2544,8 +2546,8 @@ IN_PROC_BROWSER_TEST_F(OrbAndCorsExtensionBrowserTest,
 
 IN_PROC_BROWSER_TEST_F(OrbAndCorsExtensionBrowserTest, CorsFromContentScript) {
   std::string cors_resource_path = "/cors-subresource-to-intercept";
-  net::test_server::ControllableHttpResponse cors_request(
-      embedded_test_server(), cors_resource_path);
+  base::test::TestFuture<net::test_server::HttpRequest> request_future;
+  net::test_server::ExpectationHandler handler(embedded_test_server());
   ASSERT_TRUE(embedded_test_server()->Start());
   ASSERT_TRUE(InstallExtension());
 
@@ -2561,6 +2563,14 @@ IN_PROC_BROWSER_TEST_F(OrbAndCorsExtensionBrowserTest, CorsFromContentScript) {
       page_origin,
       active_web_contents()->GetPrimaryMainFrame()->GetLastCommittedOrigin());
 
+  // Respond with Access-Control-Allow-Origin that matches the origin of the web
+  // page.
+  handler.OnRequest(cors_resource_path)
+      .RespondWith(net::HTTP_OK, "text/xml; charset=utf-8", "cors-allowed-body")
+      .AddCustomHeader("X-Content-Type-Options", "nosniff")
+      .AddCustomHeader("Access-Control-Allow-Origin", page_origin_string)
+      .SetValue(request_future);
+
   // Inject a content script that performs a cross-origin GET fetch.
   content::DOMMessageQueue message_queue(active_web_contents());
   GURL cors_resource_url(
@@ -2574,21 +2584,9 @@ IN_PROC_BROWSER_TEST_F(OrbAndCorsExtensionBrowserTest, CorsFromContentScript) {
   // was issued from the webpage that the content script got injected into.
   // Therefore we should expect the Origin header to be present and have the
   // right value.
-  cors_request.WaitForRequest();
   EXPECT_THAT(
-      cors_request.http_request()->headers,
+      request_future.Get().headers,
       testing::Contains(testing::Pair("Origin", page_origin_string.c_str())));
-
-  // Respond with Access-Control-Allow-Origin that matches the origin of the web
-  // page.
-  cors_request.Send("HTTP/1.1 200 OK\r\n");
-  cors_request.Send("Content-Type: text/xml; charset=utf-8\r\n");
-  cors_request.Send("X-Content-Type-Options: nosniff\r\n");
-  cors_request.Send("Access-Control-Allow-Origin: " + page_origin_string +
-                    "\r\n");
-  cors_request.Send("\r\n");
-  cors_request.Send("cors-allowed-body");
-  cors_request.Done();
 
   // Verify that no ORB blocking occurred.
   //

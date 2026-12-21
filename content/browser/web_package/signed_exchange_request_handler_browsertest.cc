@@ -68,11 +68,12 @@
 #include "net/cert/test_root_certs.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/http/http_request_headers.h"
+#include "net/http/http_status_code.h"
 #include "net/http/transport_security_state.h"
 #include "net/http/transport_security_state_test_util.h"
 #include "net/test/cert_test_util.h"
-#include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/expectation_handler.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
 #include "net/test/test_data_directory.h"
@@ -1527,12 +1528,8 @@ class SignedExchangeReportingBrowserTest
         original_cert, "test.example.org", dummy_result, net::OK);
     InstallMockCertChainInterceptor();
 
-    learn_report_to_response_ =
-        std::make_unique<net::test_server::ControllableHttpResponse>(
-            &ssl_server_, kLearnReportToPath);
-    report_response_ =
-        std::make_unique<net::test_server::ControllableHttpResponse>(
-            &ssl_server_, kReportPath);
+    expectation_handler_ =
+        std::make_unique<net::test_server::ExpectationHandler>(&ssl_server_);
 
     // Set up server used to serve the signed exchange.
     ssl_server_.ServeFilesFromSourceDirectory("content/test/data");
@@ -1559,14 +1556,22 @@ class SignedExchangeReportingBrowserTest
   net::test_server::EmbeddedTestServer ssl_server_{
       net::test_server::EmbeddedTestServer::TYPE_HTTPS};
 
-  std::unique_ptr<net::test_server::ControllableHttpResponse>
-      learn_report_to_response_;
-  std::unique_ptr<net::test_server::ControllableHttpResponse> report_response_;
+  std::unique_ptr<net::test_server::ExpectationHandler> expectation_handler_;
 };
 
 IN_PROC_BROWSER_TEST_P(SignedExchangeReportingBrowserTest,
                        CertErrorSendsReport) {
   GURL report_url = ssl_server_.GetURL(kReportPath);
+  base::test::TestFuture<net::test_server::HttpRequest> report_future;
+  expectation_handler_->OnRequest(kLearnReportToPath)
+      .RespondWith(net::HTTP_OK, "text/html", "")
+      .AddCustomHeader("Report-To", "{\"endpoints\":[{\"url\":\"" +
+                                        report_url.spec() +
+                                        "\"}],\"max_age\":86400}")
+      .AddCustomHeader("NEL", "{\"report_to\":\"default\",\"max_age\":86400}");
+  expectation_handler_->OnRequest(kReportPath)
+      .RespondWith(net::HTTP_OK, "text/html", "")
+      .SetValue(report_future);
 
   // Get Report-To and NEL information for the server that serves the signed
   // exchange. The same site is also used for the NetworkAnonymizationKey. This
@@ -1580,15 +1585,6 @@ IN_PROC_BROWSER_TEST_P(SignedExchangeReportingBrowserTest,
     params.transition_type = ui::PageTransitionFromInt(
         ui::PAGE_TRANSITION_TYPED | ui::PAGE_TRANSITION_FROM_ADDRESS_BAR);
     shell()->web_contents()->GetController().LoadURLWithParams(params);
-    learn_report_to_response_->WaitForRequest();
-    learn_report_to_response_->Send("HTTP/1.1 200 OK\r\n");
-    learn_report_to_response_->Send("Report-To: {\"endpoints\":[{\"url\":\"" +
-                                    report_url.spec() +
-                                    "\"}],\"max_age\":86400}\r\n");
-    learn_report_to_response_->Send(
-        "NEL: {\"report_to\":\"default\",\"max_age\":86400}\r\n");
-    learn_report_to_response_->Send("\r\n");
-    learn_report_to_response_->Done();
     same_tab_observer.Wait();
   }
 
@@ -1614,10 +1610,9 @@ IN_PROC_BROWSER_TEST_P(SignedExchangeReportingBrowserTest,
   }
 
   // Check that a report was received.
-  report_response_->WaitForRequest();
-  EXPECT_EQ(report_url, report_response_->http_request()->GetURL());
-  EXPECT_EQ(net::test_server::METHOD_POST,
-            report_response_->http_request()->method);
+  const net::test_server::HttpRequest& report_request = report_future.Get();
+  EXPECT_EQ(report_url, report_request.GetURL());
+  EXPECT_EQ(net::test_server::METHOD_POST, report_request.method);
 }
 
 INSTANTIATE_TEST_SUITE_P(All,

@@ -148,8 +148,8 @@
 #include "net/base/network_change_notifier.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/http/http_status_code.h"
-#include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/expectation_handler.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
 #include "net/test/embedded_test_server/install_default_websocket_handlers.h"
@@ -3846,8 +3846,11 @@ net::test_server::HttpRequest::HeaderMap OpenInNewTabAndGetRequestHeaders(
   // inspected. 127.0.0.1 is potentially trustworthy, so `Sec-Fetch-*` headers
   // are attached to requests to it.
   net::EmbeddedTestServer target_server;
-  net::test_server::ControllableHttpResponse response(&target_server,
-                                                      "/target");
+  net::test_server::ExpectationHandler handler(&target_server);
+  base::test::TestFuture<net::test_server::HttpRequest> request_future;
+  handler.OnRequest("/target")
+      .RespondWith(net::HTTP_OK)
+      .SetValue(request_future);
   EXPECT_TRUE(target_server.Start());
   const GURL target_url = target_server.GetURL("/target");
 
@@ -3859,13 +3862,8 @@ net::test_server::HttpRequest::HeaderMap OpenInNewTabAndGetRequestHeaders(
   open_in_new_tab(target_url);
   content::WebContents* new_wc = observer.GetWebContents();
 
-  response.WaitForRequest();
-  net::test_server::HttpRequest::HeaderMap headers =
-      response.http_request()->headers;
-  response.Send(net::HTTP_OK);
-  response.Done();
   EXPECT_TRUE(content::WaitForLoadStop(new_wc));
-  return headers;
+  return request_future.Get().headers;
 }
 
 // Same, via `window`'s OpenInNewTab attributed to `initiator_id`.

@@ -20,6 +20,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_mock_clock_override.h"
+#include "base/test/test_future.h"
 #include "base/test/test_timeouts.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/time/time_override.h"
@@ -52,7 +53,8 @@
 #include "net/dns/mock_host_resolver.h"
 #include "net/http/http_cache.h"
 #include "net/http/http_response_headers.h"
-#include "net/test/embedded_test_server/controllable_http_response.h"
+#include "net/http/http_status_code.h"
+#include "net/test/embedded_test_server/expectation_handler.h"
 #include "services/network/public/cpp/features.h"
 #include "storage/browser/blob/blob_storage_context.h"
 #include "third_party/blink/public/common/features.h"
@@ -1602,6 +1604,7 @@ IN_PROC_BROWSER_TEST_F(SignedExchangeSubresourcePrefetchBrowserTest,
                        IntegrityMismatchSendsReport) {
   net::test_server::EmbeddedTestServer ssl_server(
       net::test_server::EmbeddedTestServer::TYPE_HTTPS);
+  net::test_server::ExpectationHandler expectation_handler(&ssl_server);
 
   const char* prefetch_path = "/prefetch.html";
   const char* target_sxg_path = "/target.sxg";
@@ -1611,15 +1614,20 @@ IN_PROC_BROWSER_TEST_F(SignedExchangeSubresourcePrefetchBrowserTest,
   const char* learn_report_to_path = "/report-to";
   const char* report_path = "/report";
 
-  net::test_server::ControllableHttpResponse learn_report_to_response(
-      &ssl_server, learn_report_to_path);
-  net::test_server::ControllableHttpResponse report_response(&ssl_server,
-                                                             report_path);
-
   RegisterRequestHandler(&ssl_server);
   ASSERT_TRUE(ssl_server.Start());
 
   const GURL report_url = ssl_server.GetURL(report_path);
+  base::test::TestFuture<net::test_server::HttpRequest> report_future;
+  expectation_handler.OnRequest(learn_report_to_path)
+      .RespondWith(net::HTTP_OK, "text/html", "")
+      .AddCustomHeader("Report-To", "{\"endpoints\":[{\"url\":\"" +
+                                        report_url.spec() +
+                                        "\"}],\"max_age\":86400}")
+      .AddCustomHeader("NEL", "{\"report_to\":\"default\",\"max_age\":86400}");
+  expectation_handler.OnRequest(report_path)
+      .RespondWith(net::HTTP_OK, "text/html", "")
+      .SetValue(report_future);
 
   // Get Report-To and NEL information for the server that serves the signed
   // exchange. The same site is also used for the NetworkAnonymizationKey. This
@@ -1633,15 +1641,6 @@ IN_PROC_BROWSER_TEST_F(SignedExchangeSubresourcePrefetchBrowserTest,
     params.transition_type = ui::PageTransitionFromInt(
         ui::PAGE_TRANSITION_TYPED | ui::PAGE_TRANSITION_FROM_ADDRESS_BAR);
     shell()->web_contents()->GetController().LoadURLWithParams(params);
-    learn_report_to_response.WaitForRequest();
-    learn_report_to_response.Send("HTTP/1.1 200 OK\r\n");
-    learn_report_to_response.Send("Report-To: {\"endpoints\":[{\"url\":\"" +
-                                  report_url.spec() +
-                                  "\"}],\"max_age\":86400}\r\n");
-    learn_report_to_response.Send(
-        "NEL: {\"report_to\":\"default\",\"max_age\":86400}\r\n");
-    learn_report_to_response.Send("\r\n");
-    learn_report_to_response.Done();
     same_tab_observer.Wait();
   }
 
@@ -1697,10 +1696,9 @@ IN_PROC_BROWSER_TEST_F(SignedExchangeSubresourcePrefetchBrowserTest,
   NavigateToURLAndWaitTitle(target_sxg_url, "from server");
 
   // Check that a report was received.
-  report_response.WaitForRequest();
-  EXPECT_EQ(report_url, report_response.http_request()->GetURL());
-  EXPECT_EQ(net::test_server::METHOD_POST,
-            report_response.http_request()->method);
+  const net::test_server::HttpRequest& report_request = report_future.Get();
+  EXPECT_EQ(report_url, report_request.GetURL());
+  EXPECT_EQ(net::test_server::METHOD_POST, report_request.method);
 }
 
 IN_PROC_BROWSER_TEST_F(SignedExchangeSubresourcePrefetchBrowserTest,

@@ -34,6 +34,7 @@
 #include "net/ssl/client_cert_identity.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/expectation_handler.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
 #include "services/network/public/cpp/simple_url_loader.h"
 #include "services/network/public/mojom/network_context.mojom.h"
@@ -338,8 +339,10 @@ IN_PROC_BROWSER_TEST_F(StoragePartitionImplBrowsertest,
                        IsGuestAndDevToolsGetStoragePartition) {
   net::test_server::ControllableHttpResponse slow_sw_response(
       embedded_test_server(), "/slow_sw.js");
-  net::test_server::ControllableHttpResponse shared_worker_response(
-      embedded_test_server(), "/shared_worker.js");
+  net::test_server::ExpectationHandler handler(embedded_test_server());
+  handler.OnRequest("/shared_worker.js")
+      .RespondWith(net::HTTP_OK, "text/javascript",
+                   "onconnect = (e) => e.ports[0].postMessage('ready');\n");
   ASSERT_TRUE(embedded_test_server()->Start());
 
   BrowserContext* browser_context =
@@ -410,11 +413,6 @@ IN_PROC_BROWSER_TEST_F(StoragePartitionImplBrowsertest,
                      "  w.port.onmessage = () => resolve('ok');"
                      "});",
                      EXECUTE_SCRIPT_NO_RESOLVE_PROMISES));
-  shared_worker_response.WaitForRequest();
-  shared_worker_response.Send(
-      "HTTP/1.1 200 OK\r\nContent-Type: text/javascript\r\n\r\n"
-      "onconnect = (e) => e.ports[0].postMessage('ready');\n");
-  shared_worker_response.Done();
   EXPECT_EQ("ok", EvalJs(shell()->web_contents(), "window.sharedDone"));
 
   scoped_refptr<DevToolsAgentHost> shared_worker_host;

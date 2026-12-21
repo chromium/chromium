@@ -12,7 +12,7 @@
 namespace net {
 namespace test_server {
 class EmbeddedTestServer;
-class ControllableHttpResponse;
+class ExpectationHandler;
 }  // namespace test_server
 }  // namespace net
 
@@ -43,7 +43,7 @@ class FakeDistilledPage {
             content::WebContents* web_contents);
 
   // Disallow copy and assign because it's not obvious how these operations
-  // should handle |response_|.
+  // should handle `expectation_handler_`.
   FakeDistilledPage(const FakeDistilledPage&) = delete;
   FakeDistilledPage& operator=(const FakeDistilledPage&) = delete;
 
@@ -52,7 +52,7 @@ class FakeDistilledPage {
   // added via AppendScriptFile().
   std::string GetPageHtmlWithScripts();
 
-  std::unique_ptr<net::test_server::ControllableHttpResponse> response_;
+  std::unique_ptr<net::test_server::ExpectationHandler> expectation_handler_;
   std::vector<std::string> scripts_;
 };
 

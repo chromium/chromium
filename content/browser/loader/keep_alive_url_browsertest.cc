@@ -758,9 +758,12 @@ IN_PROC_BROWSER_TEST_P(KeepAliveURLBrowserTest,
   const std::string method = GetParam();
   auto request_handler =
       std::move(RegisterRequestHandlers({kKeepAliveEndpoint})[0]);
-  auto redirected_request_handler =
-      std::make_unique<net::test_server::ControllableHttpResponse>(
-          embedded_test_server(), "/beacon-redirected");
+  net::test_server::ExpectationHandler redirected_request_handler(
+      embedded_test_server());
+  redirected_request_handler.OnRequest("/beacon-redirected")
+      .RespondWith(net::HTTP_OK, "text/html; charset=utf-8", "Acked!")
+      // Necessary as this is a response to cross-origin request.
+      .AddCustomHeader("Access-Control-Allow-Origin", "*");
   ASSERT_TRUE(server()->Start());
   ASSERT_TRUE(embedded_test_server()->Start());
   // Sets up a mixed content target URL that only has different scheme.
@@ -775,16 +778,6 @@ IN_PROC_BROWSER_TEST_P(KeepAliveURLBrowserTest,
       LoadPageWithKeepAliveRequestAndSendResponseAfterUnload(
           GetKeepAlivePageURL(method), request_handler.get(),
           base::StringPrintf(k301Response, mixed_content_target.c_str())));
-
-  redirected_request_handler->WaitForRequest();
-  redirected_request_handler->Send(
-      "HTTP/1.1 200 OK\r\n"
-      "Content-Type: text/html; charset=utf-8\r\n"
-      // Necessary as this is a response to cross-origin request.
-      "Access-Control-Allow-Origin: *\r\n"
-      "\r\n"
-      "Acked!");
-  redirected_request_handler->Done();
 
   // The in-browser logic should process the redirect & response, as there is no
   // mixed content checking after unload.

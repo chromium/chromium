@@ -42,8 +42,8 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
-#include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/expectation_handler.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -541,22 +541,14 @@ IN_PROC_BROWSER_TEST_F(InstallElementBrowserTest,
 
 class InstallElementCrossOriginManifestBrowserTest
     : public InstallElementBrowserTestBase {
- public:
-  void SetUpOnMainThread() override {
-    manifest_response_ =
-        std::make_unique<net::test_server::ControllableHttpResponse>(
-            &embedded_https_test_server(), kCrossOriginManifestPath);
-    InstallElementBrowserTestBase::SetUpOnMainThread();
-  }
-
  protected:
-  net::test_server::ControllableHttpResponse& manifest_response() {
-    return *manifest_response_;
+  net::test_server::ExpectationHandler& manifest_handler() {
+    return manifest_handler_;
   }
 
  private:
-  std::unique_ptr<net::test_server::ControllableHttpResponse>
-      manifest_response_;
+  net::test_server::ExpectationHandler manifest_handler_{
+      &embedded_https_test_server()};
 };
 
 IN_PROC_BROWSER_TEST_F(InstallElementCrossOriginManifestBrowserTest,
@@ -586,30 +578,13 @@ IN_PROC_BROWSER_TEST_F(InstallElementCrossOriginManifestBrowserTest,
       web_app::SetPwaInstallationAutoRespondForTesting(
           web_app::InstallDialogTestResponse::kAcceptNoLaunch);
 
-  // Click the element to start the install.
-  content::WebContentsConsoleObserver success_observer(web_contents());
-  success_observer.SetPattern(std::string(kInstallElementId) +
-                              "-installresult-success");
-  ASSERT_TRUE(ClickElementWithId(kInstallElementId));
-
-  // Verify the browser-owned GET reached b.test without Origin, Referer, or
-  // Cookie headers.
-  manifest_response().WaitForRequest();
-  const net::test_server::HttpRequest& request =
-      *manifest_response().http_request();
-  EXPECT_EQ(request.method, net::test_server::METHOD_GET);
-  const auto host = request.headers.find("Host");
-  ASSERT_NE(host, request.headers.end());
-  EXPECT_EQ(host->second, "b.test:" + base::NumberToString(
-                                          embedded_https_test_server().port()));
-  EXPECT_FALSE(request.headers.contains("Origin"));
-  EXPECT_FALSE(request.headers.contains("Referer"));
-  EXPECT_FALSE(request.headers.contains("Cookie"));
-
   // Send no Access-Control-Allow-Origin header. Arbitrary manifest servers do
   // not need to opt in to this browser-owned fetch.
-  manifest_response().Send(net::HTTP_OK, "application/manifest+json",
-                           R"json({
+  base::test::TestFuture<net::test_server::HttpRequest> request_future;
+  manifest_handler()
+      .OnRequest(kCrossOriginManifestPath)
+      .RespondWith(net::HTTP_OK, "application/manifest+json",
+                   R"json({
         "name": "Cross-origin install element app",
         "id": "/cross-origin-install-element-app",
         "start_url": "/web_apps/install_element/index.html",
@@ -620,8 +595,27 @@ IN_PROC_BROWSER_TEST_F(InstallElementCrossOriginManifestBrowserTest,
           "sizes": "144x144",
           "type": "image/png"
         }]
-      })json");
-  manifest_response().Done();
+      })json")
+      .SetValue(request_future);
+
+  // Click the element to start the install.
+  content::WebContentsConsoleObserver success_observer(web_contents());
+  success_observer.SetPattern(std::string(kInstallElementId) +
+                              "-installresult-success");
+  ASSERT_TRUE(ClickElementWithId(kInstallElementId));
+
+  // Verify the browser-owned GET reached b.test without Origin, Referer, or
+  // Cookie headers.
+  ASSERT_TRUE(request_future.Wait());
+  const net::test_server::HttpRequest& request = request_future.Get();
+  EXPECT_EQ(request.method, net::test_server::METHOD_GET);
+  const auto host = request.headers.find("Host");
+  ASSERT_NE(host, request.headers.end());
+  EXPECT_EQ(host->second, "b.test:" + base::NumberToString(
+                                          embedded_https_test_server().port()));
+  EXPECT_FALSE(request.headers.contains("Origin"));
+  EXPECT_FALSE(request.headers.contains("Referer"));
+  EXPECT_FALSE(request.headers.contains("Cookie"));
 
   // Wait for the element to report that installation succeeded.
   ASSERT_TRUE(success_observer.Wait());

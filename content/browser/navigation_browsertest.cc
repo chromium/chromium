@@ -27,6 +27,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "base/test/test_timeouts.h"
 #include "base/test/values_test_util.h"
 #include "base/threading/thread_restrictions.h"
@@ -2687,8 +2688,16 @@ IN_PROC_BROWSER_TEST_F(NavigationBaseBrowserTest, CanceledNavigationBug999932) {
 // Check Javascript is never allowed.
 IN_PROC_BROWSER_TEST_F(NavigationBaseBrowserTest,
                        SrcDocCSPInheritedAfterSameSiteHistoryNavigation) {
-  using Response = net::test_server::ControllableHttpResponse;
-  Response main_document_response(embedded_test_server(), "/main_document");
+  net::test_server::ExpectationHandler handler(embedded_test_server());
+  handler.OnRequest("/main_document")
+      .RespondWith("text/html; charset=UTF-8",
+                   "<iframe name='theiframe' srcdoc='"
+                   "  <script>"
+                   "    console.error(\"CSP failure\");"
+                   "  </script>"
+                   "'>"
+                   "</iframe>")
+      .AddCustomHeader("Content-Security-Policy", "script-src 'none'");
 
   ASSERT_TRUE(embedded_test_server()->Start());
 
@@ -2702,19 +2711,6 @@ IN_PROC_BROWSER_TEST_F(NavigationBaseBrowserTest,
     // 1) Load main document with CSP: script-src 'none'
     // 2) Open an about:srcdoc iframe. It inherits the CSP from its parent.
     shell()->LoadURL(url_a);
-    main_document_response.WaitForRequest();
-    main_document_response.Send(
-        "HTTP/1.1 200 OK\n"
-        "content-type: text/html; charset=UTF-8\n"
-        "Content-Security-Policy: script-src 'none'\n"
-        "\n"
-        "<iframe name='theiframe' srcdoc='"
-        "  <script>"
-        "    console.error(\"CSP failure\");"
-        "  </script>"
-        "'>"
-        "</iframe>");
-    main_document_response.Done();
     EXPECT_TRUE(WaitForLoadStop(web_contents()));
 
     // Check Javascript was blocked the first time.
@@ -2741,8 +2737,16 @@ IN_PROC_BROWSER_TEST_F(NavigationBaseBrowserTest,
 
 IN_PROC_BROWSER_TEST_F(NavigationBaseBrowserTest,
                        SrcDocCSPInheritedAfterCrossSiteHistoryNavigation) {
-  using Response = net::test_server::ControllableHttpResponse;
-  Response main_document_response(embedded_test_server(), "/main_document");
+  net::test_server::ExpectationHandler handler(embedded_test_server());
+  handler.OnRequest("/main_document")
+      .RespondWith("text/html; charset=UTF-8",
+                   "<iframe name='theiframe' srcdoc='"
+                   "  <script>"
+                   "    console.error(\"CSP failure\");"
+                   "  </script>"
+                   "'>"
+                   "</iframe>")
+      .AddCustomHeader("Content-Security-Policy", "script-src 'none'");
 
   ASSERT_TRUE(embedded_test_server()->Start());
 
@@ -2756,19 +2760,6 @@ IN_PROC_BROWSER_TEST_F(NavigationBaseBrowserTest,
     // 1) Load main document with CSP: script-src 'none'
     // 2) Open an about:srcdoc iframe. It inherits the CSP from its parent.
     shell()->LoadURL(url_a);
-    main_document_response.WaitForRequest();
-    main_document_response.Send(
-        "HTTP/1.1 200 OK\n"
-        "content-type: text/html; charset=UTF-8\n"
-        "Content-Security-Policy: script-src 'none'\n"
-        "\n"
-        "<iframe name='theiframe' srcdoc='"
-        "  <script>"
-        "    console.error(\"CSP failure\");"
-        "  </script>"
-        "'>"
-        "</iframe>");
-    main_document_response.Done();
     EXPECT_TRUE(WaitForLoadStop(web_contents()));
 
     // Check Javascript was blocked the first time.
@@ -2917,10 +2908,19 @@ class NavigationCookiesBrowserTest : public NavigationBaseBrowserTest {
 // Test is flaky on all platforms: https://crbug.com/339033006
 IN_PROC_BROWSER_TEST_F(NavigationCookiesBrowserTest,
                        DISABLED_CookiesInheritedSrcDoc) {
-  using Response = net::test_server::ControllableHttpResponse;
-  Response response_1(https_server(), "/response_1");
-  Response response_2(https_server(), "/response_2");
-  Response response_3(https_server(), "/response_3");
+  net::test_server::ExpectationHandler handler(https_server());
+  base::test::TestFuture<net::test_server::HttpRequest> response_1;
+  base::test::TestFuture<net::test_server::HttpRequest> response_2;
+  base::test::TestFuture<net::test_server::HttpRequest> response_3;
+  handler.OnRequest("/response_1")
+      .RespondWith("text/plain", "")
+      .SetValue(response_1);
+  handler.OnRequest("/response_2")
+      .RespondWith("text/plain", "")
+      .SetValue(response_2);
+  handler.OnRequest("/response_3")
+      .RespondWith("text/plain", "")
+      .SetValue(response_3);
 
   ASSERT_TRUE(https_server()->Start());
 
@@ -2962,8 +2962,8 @@ IN_PROC_BROWSER_TEST_F(NavigationCookiesBrowserTest,
 
   // 3. Checks cookies are sent while requesting resources.
   ExecuteScriptAsync(sub_document_1, "fetch('/response_1');");
-  response_1.WaitForRequest();
-  EXPECT_EQ("a=0; b=0", response_1.http_request()->headers.at("Cookie"));
+  ASSERT_TRUE(response_1.Wait());
+  EXPECT_EQ("a=0; b=0", response_1.Get().headers.at("Cookie"));
 
   // 4. Navigate the iframe elsewhere.
   EXPECT_TRUE(ExecJs(sub_document_1, JsReplace("location.href = $1", url_b)));
@@ -2989,8 +2989,8 @@ IN_PROC_BROWSER_TEST_F(NavigationCookiesBrowserTest,
 
   // 7. Checks cookies are sent while requesting resources.
   ExecuteScriptAsync(sub_document_2, "fetch('/response_2');");
-  response_2.WaitForRequest();
-  EXPECT_EQ("d=0", response_2.http_request()->headers.at("Cookie"));
+  ASSERT_TRUE(response_2.Wait());
+  EXPECT_EQ("d=0", response_2.Get().headers.at("Cookie"));
 
   // 8. Navigate the iframe back to about:srcdoc.
   web_contents()->GetController().GoBack();
@@ -3023,9 +3023,8 @@ IN_PROC_BROWSER_TEST_F(NavigationCookiesBrowserTest,
 
   // 12. Checks cookies are sent while requesting resources.
   ExecuteScriptAsync(sub_document_3, "fetch('/response_3');");
-  response_3.WaitForRequest();
-  EXPECT_EQ("a=0; b=0; c=0; e=0; f=0",
-            response_3.http_request()->headers.at("Cookie"));
+  ASSERT_TRUE(response_3.Wait());
+  EXPECT_EQ("a=0; b=0; c=0; e=0; f=0", response_3.Get().headers.at("Cookie"));
 }
 
 // Test how cookies are inherited in about:blank iframes.
@@ -3036,10 +3035,19 @@ IN_PROC_BROWSER_TEST_F(NavigationCookiesBrowserTest,
     return;
   }
 
-  using Response = net::test_server::ControllableHttpResponse;
-  Response response_1(https_server(), "/response_1");
-  Response response_2(https_server(), "/response_2");
-  Response response_3(https_server(), "/response_3");
+  net::test_server::ExpectationHandler handler(https_server());
+  base::test::TestFuture<net::test_server::HttpRequest> response_1;
+  base::test::TestFuture<net::test_server::HttpRequest> response_2;
+  base::test::TestFuture<net::test_server::HttpRequest> response_3;
+  handler.OnRequest("/response_1")
+      .RespondWith("text/plain", "")
+      .SetValue(response_1);
+  handler.OnRequest("/response_2")
+      .RespondWith("text/plain", "")
+      .SetValue(response_2);
+  handler.OnRequest("/response_3")
+      .RespondWith("text/plain", "")
+      .SetValue(response_3);
 
   ASSERT_TRUE(https_server()->Start());
 
@@ -3087,8 +3095,8 @@ IN_PROC_BROWSER_TEST_F(NavigationCookiesBrowserTest,
   // 3. Checks cookies are sent while requesting resources.
   GURL url_response_1 = https_server()->GetURL("a.com", "/response_1");
   ExecuteScriptAsync(sub_document_1, JsReplace("fetch($1)", url_response_1));
-  response_1.WaitForRequest();
-  EXPECT_EQ("a=0; b=0", response_1.http_request()->headers.at("Cookie"));
+  ASSERT_TRUE(response_1.Wait());
+  EXPECT_EQ("a=0; b=0", response_1.Get().headers.at("Cookie"));
 
   // 4. Navigate the iframe elsewhere.
   EXPECT_TRUE(ExecJs(sub_document_1, JsReplace("location.href = $1", url_b)));
@@ -3114,8 +3122,8 @@ IN_PROC_BROWSER_TEST_F(NavigationCookiesBrowserTest,
 
   // 7. Checks cookies are sent while requesting resources.
   ExecuteScriptAsync(sub_document_2, "fetch('/response_2');");
-  response_2.WaitForRequest();
-  EXPECT_EQ("d=0", response_2.http_request()->headers.at("Cookie"));
+  ASSERT_TRUE(response_2.Wait());
+  EXPECT_EQ("d=0", response_2.Get().headers.at("Cookie"));
 
   // 8. Navigate the iframe back to about:blank.
   web_contents()->GetController().GoBack();
@@ -3147,9 +3155,8 @@ IN_PROC_BROWSER_TEST_F(NavigationCookiesBrowserTest,
 
   // 11. Even if document.cookie is empty, cookies are sent.
   ExecuteScriptAsync(sub_document_3, "fetch('/response_3');");
-  response_3.WaitForRequest();
-  EXPECT_EQ("a=0; b=0; c=0; e=0; f=0",
-            response_3.http_request()->headers.at("Cookie"));
+  ASSERT_TRUE(response_3.Wait());
+  EXPECT_EQ("a=0; b=0; c=0; e=0; f=0", response_3.Get().headers.at("Cookie"));
 }
 
 // Test how cookies are inherited in about:blank iframes.
@@ -3165,10 +3172,19 @@ IN_PROC_BROWSER_TEST_F(NavigationCookiesBrowserTest,
     return;
   }
 
-  using Response = net::test_server::ControllableHttpResponse;
-  Response response_1(https_server(), "/response_1");
-  Response response_2(https_server(), "/response_2");
-  Response response_3(https_server(), "/response_3");
+  net::test_server::ExpectationHandler handler(https_server());
+  base::test::TestFuture<net::test_server::HttpRequest> response_1;
+  base::test::TestFuture<net::test_server::HttpRequest> response_2;
+  base::test::TestFuture<net::test_server::HttpRequest> response_3;
+  handler.OnRequest("/response_1")
+      .RespondWith("text/plain", "")
+      .SetValue(response_1);
+  handler.OnRequest("/response_2")
+      .RespondWith("text/plain", "")
+      .SetValue(response_2);
+  handler.OnRequest("/response_3")
+      .RespondWith("text/plain", "")
+      .SetValue(response_3);
 
   ASSERT_TRUE(https_server()->Start());
 
@@ -3217,8 +3233,8 @@ IN_PROC_BROWSER_TEST_F(NavigationCookiesBrowserTest,
 
   // 3. Checks cookies are sent while requesting resources.
   ExecuteScriptAsync(sub_document_1, "fetch('/response_1');");
-  response_1.WaitForRequest();
-  EXPECT_EQ("a=0; b=0", response_1.http_request()->headers.at("Cookie"));
+  ASSERT_TRUE(response_1.Wait());
+  EXPECT_EQ("a=0; b=0", response_1.Get().headers.at("Cookie"));
 
   // 4. Navigate the iframe elsewhere.
   EXPECT_TRUE(ExecJs(sub_document_1, JsReplace("location.href = $1", url_b)));
@@ -3247,8 +3263,8 @@ IN_PROC_BROWSER_TEST_F(NavigationCookiesBrowserTest,
 
   // 7. Checks cookies are sent while requesting resources.
   ExecuteScriptAsync(sub_document_2, "fetch('/response_2');");
-  response_2.WaitForRequest();
-  EXPECT_EQ("d=0", response_2.http_request()->headers.at("Cookie"));
+  ASSERT_TRUE(response_2.Wait());
+  EXPECT_EQ("d=0", response_2.Get().headers.at("Cookie"));
 
   // 8. Ask the top-level, a.com frame to navigate the subframe to about:blank.
   EXPECT_TRUE(ExecJs(shell(), R"(
@@ -3285,17 +3301,21 @@ IN_PROC_BROWSER_TEST_F(NavigationCookiesBrowserTest,
 
   // 11. Checks cookies are sent while requesting resources.
   ExecuteScriptAsync(sub_document_3, "fetch('/response_3');");
-  response_3.WaitForRequest();
-  EXPECT_EQ("a=0; b=0; c=0; e=0; f=0",
-            response_3.http_request()->headers.at("Cookie"));
+  ASSERT_TRUE(response_3.Wait());
+  EXPECT_EQ("a=0; b=0; c=0; e=0; f=0", response_3.Get().headers.at("Cookie"));
 }
 
 // Test how cookies are inherited in data-URL iframes.
 IN_PROC_BROWSER_TEST_F(NavigationCookiesBrowserTest, CookiesInheritedDataUrl) {
-  using Response = net::test_server::ControllableHttpResponse;
-  Response response_1(https_server(), "/response_1");
-  Response response_2(https_server(), "/response_2");
-  Response response_3(https_server(), "/response_3");
+  net::test_server::ExpectationHandler handler(https_server());
+  base::test::TestFuture<net::test_server::HttpRequest> response_1;
+  base::test::TestFuture<net::test_server::HttpRequest> response_2;
+  handler.OnRequest("/response_1")
+      .RespondWith("text/plain", "")
+      .SetValue(response_1);
+  handler.OnRequest("/response_2")
+      .RespondWith("text/plain", "")
+      .SetValue(response_2);
 
   ASSERT_TRUE(https_server()->Start());
 
@@ -3351,8 +3371,8 @@ IN_PROC_BROWSER_TEST_F(NavigationCookiesBrowserTest, CookiesInheritedDataUrl) {
   EXPECT_TRUE(ExecJs(main_document, "document.cookie = 'b=0;SameSite=Strict'"));
   GURL url_response_1 = https_server()->GetURL("a.com", "/response_1");
   ExecuteScriptAsync(sub_document_1, JsReplace("fetch($1)", url_response_1));
-  response_1.WaitForRequest();
-  EXPECT_EQ(0u, response_1.http_request()->headers.count("Cookie"));
+  ASSERT_TRUE(response_1.Wait());
+  EXPECT_EQ(0u, response_1.Get().headers.count("Cookie"));
 
   // 4. Navigate the iframe elsewhere and back using history navigation.
   EXPECT_TRUE(ExecJs(sub_document_1, JsReplace("location.href = $1", url_b)));
@@ -3397,8 +3417,8 @@ IN_PROC_BROWSER_TEST_F(NavigationCookiesBrowserTest, CookiesInheritedDataUrl) {
   // 7. No cookies are sent when requested from the data-URL.
   GURL url_response_2 = https_server()->GetURL("a.com", "/response_2");
   ExecuteScriptAsync(sub_document_2, JsReplace("fetch($1)", url_response_2));
-  response_2.WaitForRequest();
-  EXPECT_EQ(0u, response_2.http_request()->headers.count("Cookie"));
+  ASSERT_TRUE(response_2.Wait());
+  EXPECT_EQ(0u, response_2.Get().headers.count("Cookie"));
 }
 
 // Tests for validating URL rewriting behavior like chrome://newtab to
@@ -4651,8 +4671,11 @@ using DocumentPolicyBrowserTest = NavigationBaseBrowserTest;
 // Document-Policy: force-load-at-top
 IN_PROC_BROWSER_TEST_F(DocumentPolicyBrowserTest,
                        ScrollRestorationDisabledByDocumentPolicy) {
-  net::test_server::ControllableHttpResponse response(embedded_test_server(),
-                                                      "/target.html");
+  net::test_server::ExpectationHandler handler(embedded_test_server());
+  handler.OnRequest("/target.html")
+      .RespondWith("text/html; charset=utf-8",
+                   "<p style='position: absolute; top: 10000px;'>Some text</p>")
+      .AddCustomHeader("Document-Policy", "force-load-at-top");
   ASSERT_TRUE(embedded_test_server()->Start());
   GURL url(embedded_test_server()->GetURL("/target.html"));
   TestNavigationManager navigation_manager(web_contents(), url);
@@ -4666,14 +4689,6 @@ IN_PROC_BROWSER_TEST_F(DocumentPolicyBrowserTest,
   shell()->LoadURL(url);
   EXPECT_TRUE(navigation_manager.WaitForRequestStart());
   navigation_manager.ResumeNavigation();
-  response.WaitForRequest();
-  response.Send(
-      "HTTP/1.1 200 OK\r\n"
-      "Content-Type: text/html; charset=utf-8\r\n"
-      "Document-Policy: force-load-at-top\r\n"
-      "\r\n"
-      "<p style='position: absolute; top: 10000px;'>Some text</p>");
-  response.Done();
 
   EXPECT_TRUE(navigation_manager.WaitForResponse());
   navigation_manager.ResumeNavigation();
@@ -4714,8 +4729,11 @@ IN_PROC_BROWSER_TEST_F(DocumentPolicyBrowserTest,
 // Document-Policy: force-load-at-top=?0
 IN_PROC_BROWSER_TEST_F(DocumentPolicyBrowserTest,
                        ScrollRestorationEnabledByDocumentPolicy) {
-  net::test_server::ControllableHttpResponse response(embedded_test_server(),
-                                                      "/target.html");
+  net::test_server::ExpectationHandler handler(embedded_test_server());
+  handler.OnRequest("/target.html")
+      .RespondWith("text/html; charset=utf-8",
+                   "<p style='position: absolute; top: 10000px;'>Some text</p>")
+      .AddCustomHeader("Document-Policy", "force-load-at-top=?0");
   ASSERT_TRUE(embedded_test_server()->Start());
   GURL url(embedded_test_server()->GetURL("/target.html"));
   TestNavigationManager navigation_manager(web_contents(), url);
@@ -4724,14 +4742,6 @@ IN_PROC_BROWSER_TEST_F(DocumentPolicyBrowserTest,
   shell()->LoadURL(url);
   EXPECT_TRUE(navigation_manager.WaitForRequestStart());
   navigation_manager.ResumeNavigation();
-  response.WaitForRequest();
-  response.Send(
-      "HTTP/1.1 200 OK\r\n"
-      "Content-Type: text/html; charset=utf-8\r\n"
-      "Document-Policy: force-load-at-top=?0\r\n"
-      "\r\n"
-      "<p style='position: absolute; top: 10000px;'>Some text</p>");
-  response.Done();
 
   EXPECT_TRUE(navigation_manager.WaitForResponse());
   navigation_manager.ResumeNavigation();
@@ -4768,8 +4778,12 @@ IN_PROC_BROWSER_TEST_F(DocumentPolicyBrowserTest,
 // Document-Policy: force-load-at-top
 IN_PROC_BROWSER_TEST_F(DocumentPolicyBrowserTest,
                        FragmentAnchorDisabledByDocumentPolicy) {
-  net::test_server::ControllableHttpResponse response(embedded_test_server(),
-                                                      "/target.html");
+  net::test_server::ExpectationHandler handler(embedded_test_server());
+  handler.OnRequest("/target.html")
+      .RespondWith("text/html; charset=utf-8",
+                   "<p id='text' style='position: absolute; top: "
+                   "10000px;'>Some text</p>")
+      .AddCustomHeader("Document-Policy", "force-load-at-top");
 
   ASSERT_TRUE(embedded_test_server()->Start());
   GURL url(embedded_test_server()->GetURL("/target.html#text"));
@@ -4781,16 +4795,6 @@ IN_PROC_BROWSER_TEST_F(DocumentPolicyBrowserTest,
   // Start navigation
   EXPECT_TRUE(navigation_manager.WaitForRequestStart());
   navigation_manager.ResumeNavigation();
-
-  // Send Document-Policy header
-  response.WaitForRequest();
-  response.Send(
-      "HTTP/1.1 200 OK\r\n"
-      "Content-Type: text/html; charset=utf-8\r\n"
-      "Document-Policy: force-load-at-top\r\n"
-      "\r\n"
-      "<p id='text' style='position: absolute; top: 10000px;'>Some text</p>");
-  response.Done();
 
   EXPECT_TRUE(navigation_manager.WaitForResponse());
   navigation_manager.ResumeNavigation();
@@ -4814,8 +4818,12 @@ IN_PROC_BROWSER_TEST_F(DocumentPolicyBrowserTest,
 // Document-Policy: force-load-at-top=?0
 IN_PROC_BROWSER_TEST_F(DocumentPolicyBrowserTest,
                        FragmentAnchorEnabledByDocumentPolicy) {
-  net::test_server::ControllableHttpResponse response(embedded_test_server(),
-                                                      "/target.html");
+  net::test_server::ExpectationHandler handler(embedded_test_server());
+  handler.OnRequest("/target.html")
+      .RespondWith("text/html; charset=utf-8",
+                   "<p id='text' style='position: absolute; top: "
+                   "10000px;'>Some text</p>")
+      .AddCustomHeader("Document-Policy", "force-load-at-top=?0");
 
   ASSERT_TRUE(embedded_test_server()->Start());
   GURL url(embedded_test_server()->GetURL("/target.html#text"));
@@ -4828,16 +4836,6 @@ IN_PROC_BROWSER_TEST_F(DocumentPolicyBrowserTest,
   // Start navigation
   EXPECT_TRUE(navigation_manager.WaitForRequestStart());
   navigation_manager.ResumeNavigation();
-
-  // Send Document-Policy header
-  response.WaitForRequest();
-  response.Send(
-      "HTTP/1.1 200 OK\r\n"
-      "Content-Type: text/html; charset=utf-8\r\n"
-      "Document-Policy: force-load-at-top=?0\r\n"
-      "\r\n"
-      "<p id='text' style='position: absolute; top: 10000px;'>Some text</p>");
-  response.Done();
 
   EXPECT_TRUE(navigation_manager.WaitForResponse());
   navigation_manager.ResumeNavigation();

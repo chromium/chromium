@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <memory>
 #include <string>
 
 #include "base/android/child_process_binding_types.h"
@@ -10,6 +9,7 @@
 #include "base/strings/strcat.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "base/test/values_test_util.h"
 #include "base/time/time.h"
 #include "base/values.h"
@@ -26,8 +26,8 @@
 #include "net/base/features.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/reporting/reporting_policy.h"
-#include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/expectation_handler.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "services/network/public/cpp/features.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -96,9 +96,8 @@ class AndroidCrashReportingBrowserTest
 
     host_resolver()->AddRule("*", "127.0.0.1");
 
-    upload_response_ =
-        std::make_unique<net::test_server::ControllableHttpResponse>(server(),
-                                                                     "/upload");
+    expectation_handler_.OnRequest("/upload").RespondWith().SetValue(
+        upload_request_future_);
 
     mock_cert_verifier()->set_default_result(net::OK);
     server()->AddDefaultHandlers(GetChromeTestDataDir());
@@ -111,8 +110,8 @@ class AndroidCrashReportingBrowserTest
 
   net::EmbeddedTestServer* server() { return &https_server_; }
 
-  net::test_server::ControllableHttpResponse* upload_response() {
-    return upload_response_.get();
+  base::ListValue WaitForReportUpload() {
+    return ParseReportUpload(upload_request_future_.Get().content);
   }
 
   GURL GetCollectorURL() const {
@@ -157,7 +156,8 @@ class AndroidCrashReportingBrowserTest
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
   net::EmbeddedTestServer https_server_;
-  std::unique_ptr<net::test_server::ControllableHttpResponse> upload_response_;
+  net::test_server::ExpectationHandler expectation_handler_{&https_server_};
+  base::test::TestFuture<net::test_server::HttpRequest> upload_request_future_;
 };
 
 // On Android, foreground renderer terminations report
@@ -180,12 +180,7 @@ IN_PROC_BROWSER_TEST_P(AndroidCrashReportingBrowserTest,
                                     ui::PAGE_TRANSITION_TYPED, std::string());
   crash_observer.Wait();
 
-  upload_response()->WaitForRequest();
-  base::ListValue response =
-      ParseReportUpload(upload_response()->http_request()->content);
-  upload_response()->Send("HTTP/1.1 200 OK\r\n");
-  upload_response()->Send("\r\n");
-  upload_response()->Done();
+  base::ListValue response = WaitForReportUpload();
 
   ASSERT_FALSE(response.empty());
   const base::DictValue& report = response.begin()->GetDict();
@@ -217,12 +212,7 @@ IN_PROC_BROWSER_TEST_P(AndroidCrashReportingBrowserTest,
 
   content::SimulateUnresponsivePrimaryMainFrameAndWaitForExit(contents);
 
-  upload_response()->WaitForRequest();
-  base::ListValue response =
-      ParseReportUpload(upload_response()->http_request()->content);
-  upload_response()->Send("HTTP/1.1 200 OK\r\n");
-  upload_response()->Send("\r\n");
-  upload_response()->Done();
+  base::ListValue response = WaitForReportUpload();
 
   ASSERT_FALSE(response.empty());
   const base::DictValue& report = response.begin()->GetDict();
@@ -268,12 +258,7 @@ IN_PROC_BROWSER_TEST_P(
   content::SimulateUnresponsivePrimaryMainFrameAndWaitForExit(
       contents, /*wait_for_js_call_stack=*/true);
 
-  upload_response()->WaitForRequest();
-  base::ListValue response =
-      ParseReportUpload(upload_response()->http_request()->content);
-  upload_response()->Send("HTTP/1.1 200 OK\r\n");
-  upload_response()->Send("\r\n");
-  upload_response()->Done();
+  base::ListValue response = WaitForReportUpload();
 
   ASSERT_FALSE(response.empty());
   const base::DictValue& report = response.begin()->GetDict();
@@ -310,12 +295,7 @@ IN_PROC_BROWSER_TEST_P(AndroidCrashReportingBrowserTest,
 
   content::SimulateOOMPrimaryMainFrameAndWaitForExit(contents);
 
-  upload_response()->WaitForRequest();
-  base::ListValue response =
-      ParseReportUpload(upload_response()->http_request()->content);
-  upload_response()->Send("HTTP/1.1 200 OK\r\n");
-  upload_response()->Send("\r\n");
-  upload_response()->Done();
+  base::ListValue response = WaitForReportUpload();
 
   ASSERT_FALSE(response.empty());
   const base::DictValue& report = response.begin()->GetDict();
@@ -353,12 +333,7 @@ IN_PROC_BROWSER_TEST_P(AndroidCrashReportingBrowserTest,
       content::RESULT_CODE_KILLED_BAD_MESSAGE);
   watcher.Wait();
 
-  upload_response()->WaitForRequest();
-  base::ListValue response =
-      ParseReportUpload(upload_response()->http_request()->content);
-  upload_response()->Send("HTTP/1.1 200 OK\r\n");
-  upload_response()->Send("\r\n");
-  upload_response()->Done();
+  base::ListValue response = WaitForReportUpload();
 
   ASSERT_FALSE(response.empty());
   const base::DictValue& report = response.begin()->GetDict();
@@ -425,12 +400,7 @@ IN_PROC_BROWSER_TEST_P(AndroidCrashReportingBrowserTest,
 
   content::SimulateOOMPrimaryMainFrameAndWaitForExit(contents);
 
-  upload_response()->WaitForRequest();
-  base::ListValue response =
-      ParseReportUpload(upload_response()->http_request()->content);
-  upload_response()->Send("HTTP/1.1 200 OK\r\n");
-  upload_response()->Send("\r\n");
-  upload_response()->Done();
+  base::ListValue response = WaitForReportUpload();
 
   ASSERT_EQ(response.size(), 1u);
   const base::DictValue& report = response.begin()->GetDict();
@@ -476,12 +446,7 @@ IN_PROC_BROWSER_TEST_P(AndroidCrashReportingBrowserTest,
 
   content::SimulateOOMPrimaryMainFrameAndWaitForExit(contents);
 
-  upload_response()->WaitForRequest();
-  base::ListValue response =
-      ParseReportUpload(upload_response()->http_request()->content);
-  upload_response()->Send("HTTP/1.1 200 OK\r\n");
-  upload_response()->Send("\r\n");
-  upload_response()->Done();
+  base::ListValue response = WaitForReportUpload();
 
   ASSERT_EQ(response.size(), 1u);
   const base::DictValue& report = response.begin()->GetDict();

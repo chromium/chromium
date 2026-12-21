@@ -19,9 +19,7 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "net/http/http_status_code.h"
-#include "net/test/embedded_test_server/controllable_http_response.h"
-#include "net/test/embedded_test_server/http_request.h"
-#include "net/test/embedded_test_server/http_response.h"
+#include "net/test/embedded_test_server/expectation_handler.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
@@ -146,35 +144,27 @@ IN_PROC_BROWSER_TEST_F(NetworkPortalSigninWindowAshGuestBrowserTest,
 // current URL of the captive portal sign-in window.
 IN_PROC_BROWSER_TEST_F(NetworkPortalSigninWindowAshBrowserTest,
                        NavigateNewTabFromSandboxedSubframe) {
-  net::test_server::ControllableHttpResponse embedder_response(
-      embedded_test_server(), "/embedder.html");
-  net::test_server::ControllableHttpResponse iframe_response(
-      embedded_test_server(), "/iframe.html");
-  net::test_server::ControllableHttpResponse target_response(
-      embedded_test_server(), "/target.html");
+  net::test_server::ExpectationHandler handler(embedded_test_server());
+  handler.OnRequest("/embedder.html")
+      .RespondWith("text/html",
+                   "<html><body>"
+                   "<iframe id='iframe' sandbox='allow-scripts allow-popups' "
+                   "src='/iframe.html'></iframe>"
+                   "</body></html>");
+  handler.OnRequest("/iframe.html")
+      .RespondWith(
+          "text/html",
+          "<html><body>"
+          "<a id='link' href='/target.html' target='_blank'>Click me</a>"
+          "</body></html>");
+  handler.OnRequest("/target.html")
+      .RespondWith("text/html", "<html><body>Target</body></html>");
   ASSERT_TRUE(embedded_test_server()->Start());
 
   auto* portal_signin_window = NetworkPortalSigninWindow::Get();
   GURL start_url = embedded_test_server()->GetURL("/embedder.html");
 
   portal_signin_window->Show(start_url);
-
-  embedder_response.WaitForRequest();
-  embedder_response.Send(
-      net::HTTP_OK, "text/html",
-      "<html><body>"
-      "<iframe id='iframe' sandbox='allow-scripts allow-popups' "
-      "src='/iframe.html'></iframe>"
-      "</body></html>");
-  embedder_response.Done();
-
-  iframe_response.WaitForRequest();
-  iframe_response.Send(
-      net::HTTP_OK, "text/html",
-      "<html><body>"
-      "<a id='link' href='/target.html' target='_blank'>Click me</a>"
-      "</body></html>");
-  iframe_response.Done();
 
   content::WebContents* web_contents =
       portal_signin_window->GetWebContentsForTesting();
@@ -192,11 +182,6 @@ IN_PROC_BROWSER_TEST_F(NetworkPortalSigninWindowAshBrowserTest,
 
   EXPECT_TRUE(
       content::ExecJs(iframe_rfh, "document.getElementById('link').click();"));
-
-  target_response.WaitForRequest();
-  target_response.Send(net::HTTP_OK, "text/html",
-                       "<html><body>Target</body></html>");
-  target_response.Done();
 
   content::WebContents* new_contents =
       web_contents_added_observer.GetWebContents();
@@ -217,35 +202,27 @@ IN_PROC_BROWSER_TEST_F(NetworkPortalSigninWindowAshBrowserTest,
 // sign-in window's top-level document.
 IN_PROC_BROWSER_TEST_F(NetworkPortalSigninWindowAshBrowserTest,
                        NavigateBlockedPopupFromDestroyedSandboxedSubframe) {
-  net::test_server::ControllableHttpResponse embedder_response(
-      embedded_test_server(), "/embedder.html");
-  net::test_server::ControllableHttpResponse iframe_response(
-      embedded_test_server(), "/iframe.html");
-  net::test_server::ControllableHttpResponse target_response(
-      embedded_test_server(), "/target.html");
+  net::test_server::ExpectationHandler handler(embedded_test_server());
+  handler.OnRequest("/embedder.html")
+      .RespondWith("text/html",
+                   "<html><body>"
+                   "<iframe id='iframe' sandbox='allow-scripts allow-popups' "
+                   "src='/iframe.html'></iframe>"
+                   "</body></html>");
+  handler.OnRequest("/iframe.html")
+      .RespondWith(
+          "text/html",
+          "<html><body>"
+          "<a id='link' href='/target.html' target='_blank'>Click me</a>"
+          "</body></html>");
+  handler.OnRequest("/target.html")
+      .RespondWith("text/html", "<html><body>Target</body></html>");
   ASSERT_TRUE(embedded_test_server()->Start());
 
   auto* const portal_signin_window = NetworkPortalSigninWindow::Get();
   const GURL start_url = embedded_test_server()->GetURL("/embedder.html");
 
   portal_signin_window->Show(start_url);
-
-  embedder_response.WaitForRequest();
-  embedder_response.Send(
-      net::HTTP_OK, "text/html",
-      "<html><body>"
-      "<iframe id='iframe' sandbox='allow-scripts allow-popups' "
-      "src='/iframe.html'></iframe>"
-      "</body></html>");
-  embedder_response.Done();
-
-  iframe_response.WaitForRequest();
-  iframe_response.Send(
-      net::HTTP_OK, "text/html",
-      "<html><body>"
-      "<a id='link' href='/target.html' target='_blank'>Click me</a>"
-      "</body></html>");
-  iframe_response.Done();
 
   content::WebContents* const web_contents =
       portal_signin_window->GetWebContentsForTesting();
@@ -279,11 +256,6 @@ IN_PROC_BROWSER_TEST_F(NetworkPortalSigninWindowAshBrowserTest,
   content::WebContentsAddedObserver web_contents_added_observer;
   popup_blocker->ShowAllBlockedPopups();
 
-  target_response.WaitForRequest();
-  target_response.Send(net::HTTP_OK, "text/html",
-                       "<html><body>Target</body></html>");
-  target_response.Done();
-
   content::WebContents* const new_contents =
       web_contents_added_observer.GetWebContents();
   ASSERT_TRUE(new_contents);
@@ -305,31 +277,23 @@ IN_PROC_BROWSER_TEST_F(NetworkPortalSigninWindowAshBrowserTest,
 // top-level document.
 IN_PROC_BROWSER_TEST_F(NetworkPortalSigninWindowAshBrowserTest,
                        NavigateBlockedWindowOpenFromSandboxedSubframe) {
-  net::test_server::ControllableHttpResponse embedder_response(
-      embedded_test_server(), "/embedder.html");
-  net::test_server::ControllableHttpResponse iframe_response(
-      embedded_test_server(), "/iframe.html");
-  net::test_server::ControllableHttpResponse target_response(
-      embedded_test_server(), "/target.html");
+  net::test_server::ExpectationHandler handler(embedded_test_server());
+  handler.OnRequest("/embedder.html")
+      .RespondWith("text/html",
+                   "<html><body>"
+                   "<iframe id='iframe' sandbox='allow-scripts allow-popups' "
+                   "src='/iframe.html'></iframe>"
+                   "</body></html>");
+  handler.OnRequest("/iframe.html")
+      .RespondWith("text/html", "<html><body></body></html>");
+  handler.OnRequest("/target.html")
+      .RespondWith("text/html", "<html><body>Target</body></html>");
   ASSERT_TRUE(embedded_test_server()->Start());
 
   auto* const portal_signin_window = NetworkPortalSigninWindow::Get();
   const GURL start_url = embedded_test_server()->GetURL("/embedder.html");
 
   portal_signin_window->Show(start_url);
-
-  embedder_response.WaitForRequest();
-  embedder_response.Send(
-      net::HTTP_OK, "text/html",
-      "<html><body>"
-      "<iframe id='iframe' sandbox='allow-scripts allow-popups' "
-      "src='/iframe.html'></iframe>"
-      "</body></html>");
-  embedder_response.Done();
-
-  iframe_response.WaitForRequest();
-  iframe_response.Send(net::HTTP_OK, "text/html", "<html><body></body></html>");
-  iframe_response.Done();
 
   content::WebContents* const web_contents =
       portal_signin_window->GetWebContentsForTesting();
@@ -351,11 +315,6 @@ IN_PROC_BROWSER_TEST_F(NetworkPortalSigninWindowAshBrowserTest,
   content::WebContentsAddedObserver web_contents_added_observer;
   popup_blocker->ShowAllBlockedPopups();
 
-  target_response.WaitForRequest();
-  target_response.Send(net::HTTP_OK, "text/html",
-                       "<html><body>Target</body></html>");
-  target_response.Done();
-
   content::WebContents* const new_contents =
       web_contents_added_observer.GetWebContents();
   ASSERT_TRUE(new_contents);
@@ -373,31 +332,23 @@ IN_PROC_BROWSER_TEST_F(NetworkPortalSigninWindowAshBrowserTest,
 // portal sign-in window.
 IN_PROC_BROWSER_TEST_F(NetworkPortalSigninWindowAshBrowserTest,
                        WindowOpenNewTabFromSandboxedSubframe) {
-  net::test_server::ControllableHttpResponse embedder_response(
-      embedded_test_server(), "/embedder.html");
-  net::test_server::ControllableHttpResponse iframe_response(
-      embedded_test_server(), "/iframe.html");
-  net::test_server::ControllableHttpResponse target_response(
-      embedded_test_server(), "/target.html");
+  net::test_server::ExpectationHandler handler(embedded_test_server());
+  handler.OnRequest("/embedder.html")
+      .RespondWith("text/html",
+                   "<html><body>"
+                   "<iframe id='iframe' sandbox='allow-scripts allow-popups' "
+                   "src='/iframe.html'></iframe>"
+                   "</body></html>");
+  handler.OnRequest("/iframe.html")
+      .RespondWith("text/html", "<html><body></body></html>");
+  handler.OnRequest("/target.html")
+      .RespondWith("text/html", "<html><body>Target</body></html>");
   ASSERT_TRUE(embedded_test_server()->Start());
 
   auto* const portal_signin_window = NetworkPortalSigninWindow::Get();
   const GURL start_url = embedded_test_server()->GetURL("/embedder.html");
 
   portal_signin_window->Show(start_url);
-
-  embedder_response.WaitForRequest();
-  embedder_response.Send(
-      net::HTTP_OK, "text/html",
-      "<html><body>"
-      "<iframe id='iframe' sandbox='allow-scripts allow-popups' "
-      "src='/iframe.html'></iframe>"
-      "</body></html>");
-  embedder_response.Done();
-
-  iframe_response.WaitForRequest();
-  iframe_response.Send(net::HTTP_OK, "text/html", "<html><body></body></html>");
-  iframe_response.Done();
 
   content::WebContents* const web_contents =
       portal_signin_window->GetWebContentsForTesting();
@@ -411,11 +362,6 @@ IN_PROC_BROWSER_TEST_F(NetworkPortalSigninWindowAshBrowserTest,
   content::WebContentsAddedObserver web_contents_added_observer;
   EXPECT_TRUE(
       content::ExecJs(iframe_rfh, "window.open('/target.html', '_blank');"));
-
-  target_response.WaitForRequest();
-  target_response.Send(net::HTTP_OK, "text/html",
-                       "<html><body>Target</body></html>");
-  target_response.Done();
 
   content::WebContents* const new_contents =
       web_contents_added_observer.GetWebContents();
@@ -439,21 +385,17 @@ IN_PROC_BROWSER_TEST_F(NetworkPortalSigninWindowAshBrowserTest,
 // portal sign-in window's current tab in-place.
 IN_PROC_BROWSER_TEST_F(NetworkPortalSigninWindowAshBrowserTest,
                        NavigateBlockedPopupFromUnsandboxedFrame) {
-  net::test_server::ControllableHttpResponse embedder_response(
-      embedded_test_server(), "/embedder.html");
-  net::test_server::ControllableHttpResponse target_response(
-      embedded_test_server(), "/target.html");
+  net::test_server::ExpectationHandler handler(embedded_test_server());
+  handler.OnRequest("/embedder.html")
+      .RespondWith("text/html", "<html><body></body></html>");
+  handler.OnRequest("/target.html")
+      .RespondWith("text/html", "<html><body>Target</body></html>");
   ASSERT_TRUE(embedded_test_server()->Start());
 
   auto* const portal_signin_window = NetworkPortalSigninWindow::Get();
   const GURL start_url = embedded_test_server()->GetURL("/embedder.html");
 
   portal_signin_window->Show(start_url);
-
-  embedder_response.WaitForRequest();
-  embedder_response.Send(net::HTTP_OK, "text/html",
-                         "<html><body></body></html>");
-  embedder_response.Done();
 
   content::WebContents* const web_contents =
       portal_signin_window->GetWebContentsForTesting();
@@ -470,11 +412,6 @@ IN_PROC_BROWSER_TEST_F(NetworkPortalSigninWindowAshBrowserTest,
 
   content::TestNavigationObserver nav_observer(web_contents);
   popup_blocker->ShowAllBlockedPopups();
-
-  target_response.WaitForRequest();
-  target_response.Send(net::HTTP_OK, "text/html",
-                       "<html><body>Target</body></html>");
-  target_response.Done();
 
   nav_observer.Wait();
   EXPECT_EQ(web_contents->GetLastCommittedURL(),

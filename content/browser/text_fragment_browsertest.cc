@@ -25,6 +25,7 @@
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/expectation_handler.h"
 #include "third_party/blink/public/common/switches.h"
 #include "url/gurl.h"
 
@@ -719,8 +720,17 @@ IN_PROC_BROWSER_TEST_F(
 // Test that when ForceLoadAtTop document policy is explicitly turned off,
 // scrolling to a text fragment is allowed.
 IN_PROC_BROWSER_TEST_F(TextFragmentAnchorBrowserTest, EnabledByDocumentPolicy) {
-  net::test_server::ControllableHttpResponse response(embedded_test_server(),
-                                                      "/target.html");
+  net::test_server::ExpectationHandler handler(embedded_test_server());
+  handler.OnRequest("/target.html")
+      .RespondWith("text/html; charset=utf-8",
+                   "<script>"
+                   "  let did_scroll = false;"
+                   "  window.addEventListener('scroll', () => {"
+                   "    did_scroll = true;"
+                   "  });"
+                   "</script>"
+                   "<p style='position: absolute; top: 10000px;'>Some text</p>")
+      .AddCustomHeader("Document-Policy", "force-load-at-top=?0");
 
   ASSERT_TRUE(embedded_test_server()->Start());
   GURL url(embedded_test_server()->GetURL("/target.html#:~:text=text"));
@@ -734,22 +744,6 @@ IN_PROC_BROWSER_TEST_F(TextFragmentAnchorBrowserTest, EnabledByDocumentPolicy) {
   // Start navigation
   EXPECT_TRUE(navigation_manager.WaitForRequestStart());
   navigation_manager.ResumeNavigation();
-
-  // Send Document-Policy header
-  response.WaitForRequest();
-  response.Send(
-      "HTTP/1.1 200 OK\r\n"
-      "Content-Type: text/html; charset=utf-8\r\n"
-      "Document-Policy: force-load-at-top=?0\r\n"
-      "\r\n"
-      "<script>"
-      "  let did_scroll = false;"
-      "  window.addEventListener('scroll', () => {"
-      "    did_scroll = true;"
-      "  });"
-      "</script>"
-      "<p style='position: absolute; top: 10000px;'>Some text</p>");
-  response.Done();
 
   EXPECT_TRUE(navigation_manager.WaitForResponse());
   navigation_manager.ResumeNavigation();
@@ -765,8 +759,17 @@ IN_PROC_BROWSER_TEST_F(TextFragmentAnchorBrowserTest, EnabledByDocumentPolicy) {
 // fragment.
 IN_PROC_BROWSER_TEST_F(TextFragmentAnchorBrowserTest,
                        DisabledByDocumentPolicy) {
-  net::test_server::ControllableHttpResponse response(embedded_test_server(),
-                                                      "/target.html");
+  net::test_server::ExpectationHandler handler(embedded_test_server());
+  handler.OnRequest("/target.html")
+      .RespondWith("text/html; charset=utf-8",
+                   "<script>"
+                   "  let did_scroll = false;"
+                   "  window.addEventListener('scroll', () => {"
+                   "    did_scroll = true;"
+                   "  });"
+                   "</script>"
+                   "<p style='position: absolute; top: 10000px;'>Some text</p>")
+      .AddCustomHeader("Document-Policy", "force-load-at-top");
 
   ASSERT_TRUE(embedded_test_server()->Start());
   GURL url(embedded_test_server()->GetURL("/target.html#:~:text=text"));
@@ -779,22 +782,6 @@ IN_PROC_BROWSER_TEST_F(TextFragmentAnchorBrowserTest,
   // Start navigation
   EXPECT_TRUE(navigation_manager.WaitForRequestStart());
   navigation_manager.ResumeNavigation();
-
-  // Send Document-Policy header
-  response.WaitForRequest();
-  response.Send(
-      "HTTP/1.1 200 OK\r\n"
-      "Content-Type: text/html; charset=utf-8\r\n"
-      "Document-Policy: force-load-at-top\r\n"
-      "\r\n"
-      "<script>"
-      "  let did_scroll = false;"
-      "  window.addEventListener('scroll', () => {"
-      "    did_scroll = true;"
-      "  });"
-      "</script>"
-      "<p style='position: absolute; top: 10000px;'>Some text</p>");
-  response.Done();
 
   EXPECT_TRUE(navigation_manager.WaitForResponse());
   navigation_manager.ResumeNavigation();

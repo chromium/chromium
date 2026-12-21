@@ -9,6 +9,7 @@
 #include "base/functional/bind.h"
 #include "base/json/json_reader.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "base/values.h"
 #include "content/common/features.h"
 #include "content/public/test/browser_test.h"
@@ -18,8 +19,9 @@
 #include "content/public/test/content_mock_cert_verifier.h"
 #include "net/base/net_errors.h"
 #include "net/dns/mock_host_resolver.h"
-#include "net/test/embedded_test_server/controllable_http_response.h"
+#include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/expectation_handler.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
 #include "net/test/embedded_test_server/request_handler_util.h"
@@ -68,9 +70,7 @@ class DocumentIsolationPolicyReportingBrowserTest
     return embedded_https_test_server().GetURL(kCrossOriginHost, "/echo");
   }
 
-  net::test_server::ControllableHttpResponse& collector() {
-    return *collector_;
-  }
+  net::test_server::ExpectationHandler& collector() { return *collector_; }
 
  private:
   void SetUpOnMainThread() override {
@@ -78,8 +78,8 @@ class DocumentIsolationPolicyReportingBrowserTest
     mock_cert_verifier()->set_default_result(net::OK);
     host_resolver()->AddRule("*", "127.0.0.1");
 
-    collector_ = std::make_unique<net::test_server::ControllableHttpResponse>(
-        &embedded_https_test_server(), "/upload");
+    collector_ = std::make_unique<net::test_server::ExpectationHandler>(
+        &embedded_https_test_server());
     embedded_https_test_server().RegisterRequestHandler(base::BindRepeating(
         &net::test_server::HandlePrefixedRequest, "/dip-reporting",
         base::BindRepeating(
@@ -109,7 +109,7 @@ class DocumentIsolationPolicyReportingBrowserTest
   }
 
   base::test::ScopedFeatureList feature_list_;
-  std::unique_ptr<net::test_server::ControllableHttpResponse> collector_;
+  std::unique_ptr<net::test_server::ExpectationHandler> collector_;
 };
 
 // A DIP document that configures a `Reporting-Endpoints` collector must receive
@@ -123,6 +123,12 @@ class DocumentIsolationPolicyReportingBrowserTest
 // document-scoped endpoint lookup misses, and nothing is ever delivered.
 IN_PROC_BROWSER_TEST_F(DocumentIsolationPolicyReportingBrowserTest,
                        CorpViolationReportDeliveredToDocumentEndpoint) {
+  base::test::TestFuture<net::test_server::HttpRequest> upload_future;
+  collector()
+      .OnRequest("/upload")
+      .RespondWith(net::HTTP_NO_CONTENT)
+      .SetValue(upload_future);
+
   ASSERT_TRUE(NavigateToURL(shell(), DipDocumentUrl()));
 
   // The cross-origin resource carries no `Cross-Origin-Resource-Policy`, so
@@ -133,11 +139,9 @@ IN_PROC_BROWSER_TEST_F(DocumentIsolationPolicyReportingBrowserTest,
   )",
                                                NoCorpResourceUrl())));
 
-  collector().WaitForRequest();
-  ASSERT_EQ(net::test_server::METHOD_POST, collector().http_request()->method);
-  const std::string& upload = collector().http_request()->content;
-  collector().Send(net::HTTP_NO_CONTENT);
-  collector().Done();
+  const net::test_server::HttpRequest& request = upload_future.Get();
+  ASSERT_EQ(net::test_server::METHOD_POST, request.method);
+  const std::string& upload = request.content;
 
   std::optional<base::ListValue> parsed =
       base::JSONReader::ReadList(upload, base::JSON_PARSE_RFC);

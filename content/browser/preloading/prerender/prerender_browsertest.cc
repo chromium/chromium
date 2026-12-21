@@ -132,9 +132,11 @@
 #include "net/base/url_util.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/http/http_request_headers.h"
+#include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/default_handlers.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/expectation_handler.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
 #include "net/test/embedded_test_server/request_handler_util.h"
@@ -2742,10 +2744,13 @@ IN_PROC_BROWSER_TEST_F(
 // navigation's transition type to the committed NavigationEntry.
 IN_PROC_BROWSER_TEST_F(PrerenderBrowserTest,
                        InexactUrlMatchPreservesServerRedirectToEquivalentUrl) {
-  net::test_server::ControllableHttpResponse redirect_response(
-      embedded_test_server(), "/nvs_redirect_test?prerender");
-  net::test_server::ControllableHttpResponse final_response(
-      embedded_test_server(), "/nvs_redirect_test?prerender&a=1");
+  net::test_server::ExpectationHandler handler(embedded_test_server());
+  handler.OnRequest("/nvs_redirect_test?prerender")
+      .RespondWith(net::HTTP_FOUND)
+      .AddCustomHeader("Location", "/nvs_redirect_test?prerender&a=1");
+  handler.OnRequest("/nvs_redirect_test?prerender&a=1")
+      .RespondWith(net::HTTP_OK, "text/html", "<html></html>")
+      .AddCustomHeader("No-Vary-Search", "params=(\"a\")");
   ASSERT_TRUE(embedded_test_server()->Start());
 
   const GURL kInitialUrl = embedded_test_server()->GetURL("/empty.html");
@@ -2762,20 +2767,6 @@ IN_PROC_BROWSER_TEST_F(PrerenderBrowserTest,
           kPrerenderingUrl, PreloadingTriggerType::kEmbedder,
           "EmbedderSuffixForTest", ui::PAGE_TRANSITION_LINK);
   ASSERT_TRUE(prerender_handle);
-
-  redirect_response.WaitForRequest();
-  redirect_response.Send(
-      "HTTP/1.1 302 Found\r\n"
-      "Location: /nvs_redirect_test?prerender&a=1\r\n\r\n");
-  redirect_response.Done();
-
-  final_response.WaitForRequest();
-  final_response.Send(
-      "HTTP/1.1 200 OK\r\n"
-      "Content-Type: text/html\r\n"
-      "No-Vary-Search: params=(\"a\")\r\n\r\n"
-      "<html></html>");
-  final_response.Done();
 
   WaitForPrerenderLoadCompletion(kPrerenderingUrl);
 
@@ -18864,8 +18855,12 @@ IN_PROC_BROWSER_TEST_P(
     PrerenderProcessReuseWithoutStrictSiteIsolationBrowserTest,
     AvoidPrewarmContentionWithAboutBlankAndCrossOriginSubframes) {
   base::HistogramTester histogram_tester;
-  net::test_server::ControllableHttpResponse main_response(
-      embedded_test_server(), "/prerender_with_subframes.html");
+  net::test_server::ExpectationHandler handler(embedded_test_server());
+  handler.OnRequest("/prerender_with_subframes.html")
+      .RespondWith(
+          net::HTTP_OK, "text/html",
+          "<html><body><iframe></iframe><iframe src=\"about:blank\"></iframe>"
+          "</body></html>");
   ASSERT_TRUE(embedded_test_server()->Start());
 
   // 1. Navigate to an initial empty page in an unlocked process.
@@ -18880,12 +18875,6 @@ IN_PROC_BROWSER_TEST_P(
       "a.test", "/prerender_with_subframes.html");
   std::unique_ptr<PrerenderHandle> prerender_handle =
       AddEmbedderTriggeredPrerenderAsync(prerender_url);
-  main_response.WaitForRequest();
-  main_response.Send(
-      net::HTTP_OK, "text/html",
-      "<html><body><iframe></iframe><iframe src=\"about:blank\"></iframe>"
-      "</body></html>");
-  main_response.Done();
   prerender_helper()->WaitForPrerenderLoadCompletion(prerender_url);
 
   PrerenderHostId prerender_host_id =

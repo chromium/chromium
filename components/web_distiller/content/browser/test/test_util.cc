@@ -15,8 +15,8 @@
 #include "components/web_distiller/core/web_distiller_features.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test_utils.h"
-#include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/expectation_handler.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/base/resource/resource_scale_factor.h"
 
@@ -30,8 +30,8 @@ using content::JsReplace;
 using content::Referrer;
 using content::WaitForLoadStop;
 using content::WebContents;
-using net::test_server::ControllableHttpResponse;
 using net::test_server::EmbeddedTestServer;
+using net::test_server::ExpectationHandler;
 using viewer::GetArticleTemplateHtml;
 
 // The path of the distilled page URL relative to the EmbeddedTestServer's base
@@ -55,11 +55,9 @@ void SetUpTestServerWithoutStarting(EmbeddedTestServer* server) {
 
 }  // namespace
 
-FakeDistilledPage::FakeDistilledPage(EmbeddedTestServer* server)
-    : response_(
-          std::make_unique<ControllableHttpResponse>(server,
-                                                     kDistilledPagePath)) {
+FakeDistilledPage::FakeDistilledPage(EmbeddedTestServer* server) {
   CHECK(!server->Started());
+  expectation_handler_ = std::make_unique<ExpectationHandler>(server);
 
   // The distilled page HTML does not contain a script element loading this
   // file. On a real distilled page, this file is executed by
@@ -80,12 +78,11 @@ void FakeDistilledPage::AppendScriptFile(const std::string& script_file) {
 
 void FakeDistilledPage::Load(EmbeddedTestServer* server,
                              WebContents* web_contents) {
+  expectation_handler_->OnRequest(kDistilledPagePath)
+      .RespondWith("text/html", GetPageHtmlWithScripts());
   web_contents->GetController().LoadURL(server->GetURL(kDistilledPagePath),
                                         Referrer(), ui::PAGE_TRANSITION_TYPED,
                                         std::string());
-  response_->WaitForRequest();
-  response_->Send(net::HTTP_OK, "text/html", GetPageHtmlWithScripts());
-  response_->Done();
   ASSERT_TRUE(WaitForLoadStop(web_contents));
 }
 

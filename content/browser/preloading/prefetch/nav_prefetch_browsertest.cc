@@ -62,6 +62,7 @@
 #include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/expectation_handler.h"
 #include "services/network/public/cpp/features.h"
 #include "services/network/public/cpp/ip_address_space_overrides_test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -242,6 +243,11 @@ class NavPrefetchBrowserTest : public ContentBrowserTest,
   std::unique_ptr<ControllableHttpResponse> RegisterControllableHttpResponse(
       const std::string& path) {
     return std::make_unique<ControllableHttpResponse>(&ssl_server_, path);
+  }
+
+  std::unique_ptr<net::test_server::ExpectationHandler>
+  RegisterExpectationHandler() {
+    return std::make_unique<net::test_server::ExpectationHandler>(&ssl_server_);
   }
 
  private:
@@ -2116,8 +2122,7 @@ class PrefetchActivationBeaconInterceptionBrowserTest
   }
 
   void SetUpOnMainThread() override {
-    prefetch_response_ = RegisterControllableHttpResponse("/prefetch");
-    beacon_response_ = RegisterControllableHttpResponse("/beacon");
+    expectation_handler_ = RegisterExpectationHandler();
 
     NavPrefetchBrowserTest::SetUpOnMainThread();
     browser_client_ =
@@ -2132,9 +2137,7 @@ class PrefetchActivationBeaconInterceptionBrowserTest
  protected:
   std::unique_ptr<PreloadActivationReportInterceptionBrowserClient>
       browser_client_;
-  std::unique_ptr<net::test_server::ControllableHttpResponse>
-      prefetch_response_;
-  std::unique_ptr<net::test_server::ControllableHttpResponse> beacon_response_;
+  std::unique_ptr<net::test_server::ExpectationHandler> expectation_handler_;
   base::test::ScopedFeatureList feature_list_;
 };
 
@@ -2147,20 +2150,18 @@ IN_PROC_BROWSER_TEST_P(PrefetchActivationBeaconInterceptionBrowserTest,
   GURL prefetch_url = GetUrl("a.test", "/prefetch");
   GURL beacon_url = GetUrl("a.test", "/beacon");
 
+  base::test::TestFuture<net::test_server::HttpRequest> beacon_request_future;
+  expectation_handler_->OnRequest("/prefetch")
+      .RespondWith(net::HTTP_OK, "text/html", "content")
+      .AddCustomHeader("on-prefetch-activation", beacon_url.spec());
+  expectation_handler_->OnRequest("/beacon")
+      .RespondWith(net::HTTP_OK, "text/html", "")
+      .SetValue(beacon_request_future);
+
   GURL referrer_url = GetUrl("a.test", "/empty.html");
   ASSERT_TRUE(NavigateToURL(shell(), referrer_url));
 
   StartPrefetch(prefetch_url);
-
-  prefetch_response_->WaitForRequest();
-  std::string headers =
-      "HTTP/1.1 200 OK\r\n"
-      "Content-Type: text/html\r\n"
-      "on-prefetch-activation: " +
-      beacon_url.spec() + "\r\n\r\n";
-  prefetch_response_->Send(headers);
-  prefetch_response_->Send("content");
-  prefetch_response_->Done();
 
   RenderFrameHostImpl& rfhi = render_frame_host_impl();
   test::TestPrefetchWatcher watcher;
@@ -2172,11 +2173,7 @@ IN_PROC_BROWSER_TEST_P(PrefetchActivationBeaconInterceptionBrowserTest,
   TestFrameNavigationObserver nav_observer(&rfhi);
   ASSERT_TRUE(BeginNavigateToURLFromRenderer(&rfhi, prefetch_url));
 
-  beacon_response_->WaitForRequest();
-  EXPECT_EQ(beacon_response_->http_request()->method,
-            net::test_server::METHOD_GET);
-  beacon_response_->Send("HTTP/1.1 200 OK\r\n\r\n");
-  beacon_response_->Done();
+  EXPECT_EQ(beacon_request_future.Get().method, net::test_server::METHOD_GET);
 
   nav_observer.Wait();
 
@@ -2234,7 +2231,12 @@ IN_PROC_BROWSER_TEST_F(NavPrefetchBrowserTest, PrefetchOutOfScopeInheritance) {
   const std::string url_a_path = "/service_worker/empty.html?test=a";
   const std::string url_b_path = "/service_worker/empty.html?test=b";
 
-  ControllableHttpResponse response_a(embedded_test_server(), url_a_path);
+  net::test_server::ExpectationHandler handler(embedded_test_server());
+  // No-Vary-Search makes this prefetch a candidate for url_b as well.
+  handler.OnRequest(url_a_path)
+      .RespondWith(net::HTTP_OK, "text/html",
+                   "<html><body>Prefetched</body></html>")
+      .AddCustomHeader("No-Vary-Search", "params=(\"test\")");
   ASSERT_TRUE(embedded_test_server()->Start());
 
   const GURL url_a = embedded_test_server()->GetURL(url_a_path);
@@ -2254,16 +2256,6 @@ IN_PROC_BROWSER_TEST_F(NavPrefetchBrowserTest, PrefetchOutOfScopeInheritance) {
 
   test::TestPrefetchWatcher test_prefetch_watcher;
   StartPrefetch(url_a);
-  response_a.WaitForRequest();
-
-  // No-Vary-Search makes this prefetch a candidate for url_b as well.
-  response_a.Send(
-      "HTTP/1.1 200 OK\r\n"
-      "Content-Type: text/html\r\n"
-      "No-Vary-Search: params=(\"test\")\r\n"
-      "\r\n"
-      "<html><body>Prefetched</body></html>");
-  response_a.Done();
   test_prefetch_watcher.WaitUntilPrefetchResponseCompleted(
       render_frame_host_impl().GetDocumentToken(), url_a);
 
@@ -2285,7 +2277,11 @@ IN_PROC_BROWSER_TEST_F(NavPrefetchBrowserTest, PrefetchInScopeInheritance) {
   const std::string url_a_path = "/service_worker/empty.html?test=a";
   const std::string url_b_path = "/service_worker/empty.html?test=b";
 
-  ControllableHttpResponse response_a(embedded_test_server(), url_a_path);
+  net::test_server::ExpectationHandler handler(embedded_test_server());
+  handler.OnRequest(url_a_path)
+      .RespondWith(net::HTTP_OK, "text/html",
+                   "<html><body>Prefetched</body></html>")
+      .AddCustomHeader("No-Vary-Search", "params=(\"test\")");
   ASSERT_TRUE(embedded_test_server()->Start());
 
   const GURL url_a = embedded_test_server()->GetURL(url_a_path);
@@ -2301,15 +2297,6 @@ IN_PROC_BROWSER_TEST_F(NavPrefetchBrowserTest, PrefetchInScopeInheritance) {
 
   test::TestPrefetchWatcher test_prefetch_watcher;
   StartPrefetch(url_a);
-  response_a.WaitForRequest();
-
-  response_a.Send(
-      "HTTP/1.1 200 OK\r\n"
-      "Content-Type: text/html\r\n"
-      "No-Vary-Search: params=(\"test\")\r\n"
-      "\r\n"
-      "<html><body>Prefetched</body></html>");
-  response_a.Done();
   test_prefetch_watcher.WaitUntilPrefetchResponseCompleted(
       render_frame_host_impl().GetDocumentToken(), url_a);
 
