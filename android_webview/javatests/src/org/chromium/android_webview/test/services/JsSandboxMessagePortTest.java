@@ -31,13 +31,13 @@ import org.chromium.android_webview.test.AwJUnit4ClassRunner;
 import org.chromium.android_webview.test.OnlyRunIn;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.util.Batch;
-import org.chromium.base.test.util.DisabledTest;
 
 import java.util.Arrays;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Tests the behavior of MessagePorts with a focus on sandbox side details.
@@ -52,7 +52,7 @@ import java.util.concurrent.TimeUnit;
 public class JsSandboxMessagePortTest {
     private static final int TIMEOUT_SECONDS = 5;
     private static final String PORT_NAME = "TestPort";
-    private static final int MAX_HEAP_SIZE = 64 * 1048576; // 64MiB
+    private static final int MAX_HEAP_SIZE = 10 * 1048576; // 10MiB
     private static final int MAX_EVALUATION_RETURN_SIZE = 1048576; // 1MiB
     private static final MessagePortClient EXPECT_NO_INCOMING_MESSAGES =
             message -> Assert.fail("Message received when none were expected.");
@@ -69,6 +69,8 @@ public class JsSandboxMessagePortTest {
         mJsSandbox = jsSandboxFuture.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
         Assume.assumeTrue(
                 mJsSandbox.isFeatureSupported(JavaScriptSandbox.JS_FEATURE_MESSAGE_PORTS));
+        Assume.assumeTrue(
+                mJsSandbox.isFeatureSupported(JavaScriptSandbox.JS_FEATURE_ISOLATE_MAX_HEAP_SIZE));
         IsolateStartupParameters isolateStartupParameters = new IsolateStartupParameters();
         isolateStartupParameters.setMaxHeapSizeBytes(MAX_HEAP_SIZE);
         isolateStartupParameters.setMaxEvaluationReturnSizeBytes(MAX_EVALUATION_RETURN_SIZE);
@@ -546,44 +548,53 @@ public class JsSandboxMessagePortTest {
 
     private void assertPostingMessagesToIsolateExceedsMemoryLimit(
             Message message, int count, boolean busyIsolate) throws Throwable {
+        final BlockingQueue<Message> incomingMessages = new LinkedBlockingQueue<>();
         MessagePort messagePort =
                 mJsIsolate.createMessageChannel(
-                        PORT_NAME, MoreExecutors.directExecutor(), EXPECT_NO_INCOMING_MESSAGES);
+                        PORT_NAME, MoreExecutors.directExecutor(), incomingMessages::add);
         String code =
                 String.format(
                         """
+                        let port;
                         (async () => {
-                            const port = await android.getNamedPort('%s');
+                            port = await android.getNamedPort('%s');
                             port.onmessage = (event)=>{};
                         })()
                         """,
                         PORT_NAME);
         mJsIsolate.evaluateJavaScriptAsync(code).get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-        if (busyIsolate) {
-            // Ensure the isolate thread cannot process any messages.
-            mJsIsolate.evaluateJavaScriptAsync("while(true);");
-        }
-
-        for (int i = 0; i < count; i++) {
-            messagePort.postMessage(message);
-        }
-
         final CountDownLatch sandboxCrashedLatch = new CountDownLatch(1);
+        final AtomicReference<TerminationInfo> terminationInfo = new AtomicReference<>();
         mJsIsolate.addOnTerminatedCallback(
                 MoreExecutors.directExecutor(),
                 info -> {
-                    if (info.getStatus() != TerminationInfo.STATUS_MEMORY_LIMIT_EXCEEDED) {
-                        Assert.fail(
-                                "Expected: STATUS_MEMORY_LIMIT_EXCEEDED but was: "
-                                        + info.getStatusString());
-                    }
+                    terminationInfo.compareAndSet(null, info);
                     sandboxCrashedLatch.countDown();
                 });
+        if (busyIsolate) {
+            // Ensure the isolate thread has entered the busy loop before posting messages, since
+            // postMessage() bypasses the control thread used by evaluateJavaScriptAsync().
+            mJsIsolate.evaluateJavaScriptAsync("port.postMessage('busy'); while(true);");
+            Message ready = incomingMessages.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            Assert.assertNotNull(ready);
+            Assert.assertEquals("busy", ready.getString());
+        }
+
+        for (int i = 0; i < count && sandboxCrashedLatch.getCount() > 0; i++) {
+            messagePort.postMessage(message);
+        }
+
         Assert.assertTrue(sandboxCrashedLatch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS));
+        Assert.assertTrue(incomingMessages.isEmpty());
+        TerminationInfo info = terminationInfo.get();
+        Assert.assertNotNull(info);
+        Assert.assertEquals(
+                "Expected: STATUS_MEMORY_LIMIT_EXCEEDED but was: " + info.getStatusString(),
+                TerminationInfo.STATUS_MEMORY_LIMIT_EXCEEDED,
+                info.getStatus());
     }
 
     @Test
-    @DisabledTest(message = "Requires too much CPU and memory to run on CI")
     public void testExceedMemoryLimit_emptyStrings_sandboxDead() throws Throwable {
         // Memory accounting should ensure very small messages (e.g. 0 bytes) count as at least a
         // whole page in size. Note that a page size of 4096 isn't an API guarantee. It could be
@@ -594,7 +605,6 @@ public class JsSandboxMessagePortTest {
     }
 
     @Test
-    @DisabledTest(message = "Requires too much CPU and memory to run on CI")
     public void testExceedMemoryLimit_emptyArrayBuffers_sandboxDead() throws Throwable {
         // Memory accounting should ensure very small messages (e.g. 0 bytes) count as at least a
         // whole page in size. Note that a page size of 4096 isn't an API guarantee. It could be
@@ -605,7 +615,6 @@ public class JsSandboxMessagePortTest {
     }
 
     @Test
-    @DisabledTest(message = "Requires too much CPU and memory to run on CI")
     public void testExceedMemoryLimit_smallStrings_sandboxDead() throws Throwable {
         // Size in UTF-16 bytes
         final int messageSize = 8192;
@@ -615,7 +624,6 @@ public class JsSandboxMessagePortTest {
     }
 
     @Test
-    @DisabledTest(message = "Requires too much CPU and memory to run on CI")
     public void testExceedMemoryLimit_smallArrayBuffers_sandboxDead() throws Throwable {
         final int messageSize = 8192;
         final int messageCount = MAX_HEAP_SIZE / messageSize + 1;
@@ -624,26 +632,24 @@ public class JsSandboxMessagePortTest {
     }
 
     @Test
-    @DisabledTest(message = "Requires too much CPU and memory to run on CI")
     public void testExceedMemoryLimit_largeStrings_sandboxDead() throws Throwable {
-        // Size in UTF-16 bytes
-        final int messageSize = 1048576;
+        // Size in UTF-16 bytes (>= 64 KiB to exercise the AssetFileDescriptor pipe path).
+        final int messageSize = 262144;
         final int messageCount = MAX_HEAP_SIZE / messageSize + 1;
         assertPostingMessagesToIsolateExceedsMemoryLimit(
                 Message.createStringMessage("a".repeat(messageSize / 2)), messageCount, true);
     }
 
     @Test
-    @DisabledTest(message = "Requires too much CPU and memory to run on CI")
     public void testExceedMemoryLimit_largeArrayBuffers_sandboxDead() throws Throwable {
-        final int messageSize = 1048576;
+        // Size in bytes (>= 64 KiB to exercise the AssetFileDescriptor pipe path).
+        final int messageSize = 262144;
         final int messageCount = MAX_HEAP_SIZE / messageSize + 1;
         assertPostingMessagesToIsolateExceedsMemoryLimit(
                 Message.createArrayBufferMessage(new byte[messageSize]), messageCount, true);
     }
 
     @Test
-    @DisabledTest(message = "Requires too much CPU and memory to run on CI")
     public void testExceedMemoryLimit_singleOversizedString_sandboxDead() throws Throwable {
         // For single oversized messages there is no need to busy-loop the isolate.
         // So, ensure handling still works without active evaluations, in contrast to other tests.
@@ -652,7 +658,6 @@ public class JsSandboxMessagePortTest {
     }
 
     @Test
-    @DisabledTest(message = "Requires too much CPU and memory to run on CI")
     public void testExceedMemoryLimit_singleOversizedArrayBuffer_sandboxDead() throws Throwable {
         // For single oversized messages there is no need to busy-loop the isolate.
         // So, ensure handling still works without active evaluations, in contrast to other tests.
@@ -670,16 +675,14 @@ public class JsSandboxMessagePortTest {
                         """
                         let remainingMessages = 0;
                         let waiting = null;
-                        function setRemainingMessages(count) {
+                        function waitForMessages(count) {
                             if (remainingMessages !== 0) {
                                 throw 'remainingMessages is not zero';
                             }
-                            remainingMessages = count;
-                        }
-                        function waitForMessages() {
                             if (waiting !== null) {
                                 throw 'already waiting';
                             }
+                            remainingMessages = count;
                             return new Promise((resolve, reject) => {waiting = resolve;});
                         }
                         function countMessage(ignored_event) {
@@ -700,15 +703,17 @@ public class JsSandboxMessagePortTest {
                         PORT_NAME);
         mJsIsolate.evaluateJavaScriptAsync(code).get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
 
-        // Batch multiple messages at a time. Checkpoint using waitForMessages to ensure the GC gets
-        // a chance to run. This may post a few extra messages than messageCount says to, but that's
-        // fine for these tests.
+        // Batch multiple messages at a time. This may post a few extra messages than messageCount
+        // says to, but that's fine for these tests.
         for (int messageNum = 0; messageNum < messageCount; messageNum += batchSize) {
-            mJsIsolate
-                    .evaluateJavaScriptAsync("setRemainingMessages(" + batchSize + ")")
-                    .get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
             ListenableFuture<String> resultFuture =
-                    mJsIsolate.evaluateJavaScriptAsync("waitForMessages()");
+                    mJsIsolate.evaluateJavaScriptAsync("waitForMessages(" + batchSize + ")");
+            // Synchronize on the isolate thread before posting messages because postMessage posts
+            // directly to the isolate thread, whereas evaluateJavaScriptAsync hops through the
+            // control thread.
+            mJsIsolate
+                    .evaluateJavaScriptAsync("'Eval used for synchronization'")
+                    .get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
             for (int i = 0; i < batchSize; i++) {
                 messagePort.postMessage(message);
             }
@@ -718,60 +723,58 @@ public class JsSandboxMessagePortTest {
     }
 
     @Test
-    @DisabledTest(message = "Requires too much CPU and memory to run on CI")
     public void testProcessedMessages_emptyStrings_memoryRecycled() throws Throwable {
-        final int messageCount = 2 * MAX_HEAP_SIZE / 4096 + 1;
-        final int batchSize = 1048576 / 4096;
+        final int minimumBudgetAllocation = 4096;
+        final int messageCount = 2 * MAX_HEAP_SIZE / minimumBudgetAllocation + 1;
+        final int batchSize = 262144 / minimumBudgetAllocation;
         assertMessageMemoryRecycled(Message.createStringMessage(""), messageCount, batchSize);
     }
 
     @Test
-    @DisabledTest(message = "Requires too much CPU and memory to run on CI")
     public void testProcessedMessages_emptyArrayBuffers_memoryRecycled() throws Throwable {
-        final int messageCount = 2 * MAX_HEAP_SIZE / 4096 + 1;
-        final int batchSize = 1048576 / 4096;
+        final int minimumBudgetAllocation = 4096;
+        final int messageCount = 2 * MAX_HEAP_SIZE / minimumBudgetAllocation + 1;
+        final int batchSize = 262144 / minimumBudgetAllocation;
         assertMessageMemoryRecycled(
                 Message.createArrayBufferMessage(new byte[0]), messageCount, batchSize);
     }
 
     @Test
-    @DisabledTest(message = "Requires too much CPU and memory to run on CI")
     public void testProcessedMessages_smallStrings_memoryRecycled() throws Throwable {
-        // Size in UTF-16 bytes
-        final int messageSize = 8192;
+        // Size in UTF-16 bytes (< 64 KiB for direct Binder path, >= 16 KiB for page alignment).
+        final int messageSize = 16384;
         final int messageCount = 2 * MAX_HEAP_SIZE / messageSize;
-        final int batchSize = 1048576 / messageSize;
+        final int batchSize = 262144 / messageSize;
         assertMessageMemoryRecycled(
                 Message.createStringMessage("a".repeat(messageSize / 2)), messageCount, batchSize);
     }
 
     @Test
-    @DisabledTest(message = "Requires too much CPU and memory to run on CI")
     public void testProcessedMessages_smallArrayBuffers_memoryRecycled() throws Throwable {
-        final int messageSize = 8192;
+        // Size in bytes (< 64 KiB for direct Binder path, >= 16 KiB for page alignment).
+        final int messageSize = 16384;
         final int messageCount = 2 * MAX_HEAP_SIZE / messageSize;
-        final int batchSize = 1048576 / messageSize;
+        final int batchSize = 262144 / messageSize;
         assertMessageMemoryRecycled(
                 Message.createArrayBufferMessage(new byte[messageSize]), messageCount, batchSize);
     }
 
     @Test
-    @DisabledTest(message = "Requires too much CPU and memory to run on CI")
     public void testProcessedMessages_largeStrings_memoryRecycled() throws Throwable {
-        // Size in UTF-16 bytes
-        final int messageSize = 1048576;
+        // Size in UTF-16 bytes (>= 64 KiB to exercise the AssetFileDescriptor pipe path).
+        final int messageSize = 262144;
         final int messageCount = 2 * MAX_HEAP_SIZE / messageSize;
-        final int batchSize = 1048576 / messageSize;
+        final int batchSize = 262144 / messageSize;
         assertMessageMemoryRecycled(
                 Message.createStringMessage("a".repeat(messageSize / 2)), messageCount, batchSize);
     }
 
     @Test
-    @DisabledTest(message = "Requires too much CPU and memory to run on CI")
     public void testProcessedMessages_largeArrayBuffers_memoryRecycled() throws Throwable {
-        final int messageSize = 1048576;
+        // Size in bytes (>= 64 KiB to exercise the AssetFileDescriptor pipe path).
+        final int messageSize = 262144;
         final int messageCount = 2 * MAX_HEAP_SIZE / messageSize;
-        final int batchSize = 1048576 / messageSize;
+        final int batchSize = 262144 / messageSize;
         assertMessageMemoryRecycled(
                 Message.createArrayBufferMessage(new byte[messageSize]), messageCount, batchSize);
     }
