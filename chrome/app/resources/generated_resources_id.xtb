@@ -9,7 +9,7 @@
 <translation id="1005230401424685968">TTTT</translation>
 <translation id="1005274289863221750">Menggunakan mikrofon dan kamera Anda</translation>
 <translation id="1005671386794704751">Rose</translation>
-<translation id="1005692418949452963">Batalkan fokus</translation>
+<translation id="1005692418949452963">Hentikan fokus</translation>
 <translation id="1005919400326853998">Lihat detail sertifikat untuk <ph name="CERT_NAME" /> di dialog baru</translation>
 <translation id="1006873397406093306">Ekstensi ini dapat membaca dan mengubah data Anda di situs. Anda dapat mengontrol situs mana yang dapat diakses ekstensi ini.</translation>
 <translation id="1008186147501209563">Ekspor bookmark</translation>
@@ -108,7 +108,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="1108938384783527433">Sinkronisasi histori</translation>
 <translation id="1109482864356262001">Fitur yang memerlukan sensor gerakan atau cahaya tidak akan berfungsi</translation>
 <translation id="1110155001042129815">Tunggu</translation>
-<translation id="111168944932507021">Fokuskan ke grup tab</translation>
+<translation id="111168944932507021">Fokus ke grup tab ini</translation>
 <translation id="1112227834592480032">Pilih tombol Google Lens, lalu klik dan tarik ke atas soal</translation>
 <translation id="1112420131909513020">Tab background menggunakan bluetooth</translation>
 <translation id="1112998165730922436">Transmisi dijeda</translation>
@@ -200,7 +200,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="1195210374336998651">Buka setelan aplikasi</translation>
 <translation id="1195447618553298278">Kesalahan tak dikenal.</translation>
 <translation id="1195558154361252544">Notifikasi otomatis diblokir untuk semua situs kecuali situs yang Anda izinkan</translation>
-<translation id="1196850329140740621">Klik tombol Batalkan fokus untuk mengembalikan tab lainnya</translation>
+<translation id="1196850329140740621">Klik tombol Hentikan fokus untuk mengembalikan tab lainnya</translation>
 <translation id="1197088940767939838">Oranye</translation>
 <translation id="1198796216247697947">Tingkat 0: TIDAK DIKETAHUI</translation>
 <translation id="119944043368869598">Hapus semua</translation>
@@ -1558,7 +1558,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="2699911226086014512">Operasi PIN gagal dengan kode <ph name="RETRIES" />.</translation>
 <translation id="2701960282717219666">Alamat MAC Jaringan</translation>
 <translation id="2702801445560668637">Daftar Bacaan</translation>
-<translation id="2703151507515080771">{NUM_TABS,plural, =1{Batalkan fokus tab}other{Batalkan fokus tab}}</translation>
+<translation id="2703151507515080771">{NUM_TABS,plural, =1{Hentikan fokus tab}other{Hentikan fokus tab}}</translation>
 <translation id="2704184184447774363">Microsoft Document Signing</translation>
 <translation id="270903766506716172">Ekspor kebijakan LBS</translation>
 <translation id="271033894570825754">Koleksi baru</translation>
@@ -2204,7 +2204,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="337920581046691015"><ph name="PRODUCT_NAME" /> akan dipasang.</translation>
 <translation id="3379268272734690">Desert</translation>
 <translation id="3382737653173267704">Lihat keluarga</translation>
-<translation id="3384827779079384219">{NUM_TABS,plural, =1{Fokuskan ke tab}other{Fokuskan ke tab}}</translation>
+<translation id="3384827779079384219">{NUM_TABS,plural, =1{Fokus ke tab ini}other{Fokus ke tab ini}}</translation>
 <translation id="3385053436247851142">Login dengan Microsoft</translation>
 <translation id="338583716107319301">Pemisah</translation>
 <translation id="3385916046075724800">Grup tab Anda kini disimpan secara otomatis.</translation>
@@ -3173,7 +3173,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="4406308048672435032">Anda dapat menonaktifkan tab ini atau memuat ulang untuk melihat kembali daftar lengkapnya</translation>
 <translation id="4406883609789734330">Teks Otomatis</translation>
 <translation id="4406963243402726564">Data belum disimpan</translation>
-<translation id="4408595563209996725">{NUM_TABS,plural, =1{Batalkan Fokus Tab}other{Batalkan Fokus Tab}}</translation>
+<translation id="4408595563209996725">{NUM_TABS,plural, =1{Hentikan Fokus Tab}other{Hentikan Fokus Tab}}</translation>
 <translation id="4408599188496843485">Bantuan</translation>
 <translation id="4409697491990005945">Margin</translation>
 <translation id="4409779593816003679">Sandi dan &amp;isi otomatis</translation>
@@ -4677,7 +4677,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="6124698108608891449">Situs ini memerlukan izin lainnya.</translation>
 <translation id="6125202119952209826">Bergabung ke grup tab dengan <ph name="OWNER_FIRST_NAME" /></translation>
 <translation id="6125639926370653692">Bulan</translation>
-<translation id="6125649408655762488">Fokuskan pada Grup</translation>
+<translation id="6125649408655762488">Fokus ke Grup Ini</translation>
 <translation id="6126601353087978360">Berikan masukan Anda di sini:</translation>
 <translation id="6127598727646973981">Koneksi aman</translation>
 <translation id="6129686474468159207">Melihat situs yang Anda gunakan untuk melakukan panggilan dan kapan kamera atau mikrofon digunakan</translation>
@@ -4924,7 +4924,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="6398765197997659313">Keluar dari tampilan layar penuh</translation>
 <translation id="639880411171387127">Pilihan Google Lens Anda. Tekan enter atau backspace untuk menghapus pilihan Google Lens</translation>
 <translation id="6400360390396538896">Selalu di <ph name="ORIGIN" /></translation>
-<translation id="6400714103322134861">Batalkan fokus grup tab</translation>
+<translation id="6400714103322134861">Hentikan fokus grup tab</translation>
 <translation id="6401522392962817913">Dengan melanjutkan, Anda menyetujui Persyaratan Layanan Google Payments. Pemberitahuan Privasi menjelaskan cara penanganan data Anda. Kartu Anda disimpan ke Akun Google Anda, <ph name="ACCOUNT" />.</translation>
 <translation id="6402042774506839496">Untuk mengetahui alasannya, hubungi developer aplikasi</translation>
 <translation id="6402921224457714577">Situs dapat meminta untuk mengontrol dan memprogram ulang perangkat MIDI Anda</translation>
@@ -5161,7 +5161,7 @@ Anda memiliki # sandi lainnya yang telah dibobol. Pengelola Sandi Google merekom
 <translation id="6651366126843599466">dapat menggunakan informasi Anda ketika Anda menjelajah</translation>
 <translation id="6651762277693024112">Berjalan secara otomatis setiap kali Anda mengunjungi situs ini</translation>
 <translation id="6655190889273724601">Mode developer</translation>
-<translation id="6656413384508017053">{NUM_TABS,plural, =1{Fokuskan ke Tab}other{Fokuskan ke Tab}}</translation>
+<translation id="6656413384508017053">{NUM_TABS,plural, =1{Fokus ke Tab Ini}other{Fokus ke Tab Ini}}</translation>
 <translation id="6657180931610302174">Tambahkan nama pengguna?</translation>
 <translation id="6657585470893396449">Sandi</translation>
 <translation id="6659213950629089752">Halaman ini diperbesar/diperkecil oleh ekstensi "<ph name="NAME" />"</translation>
@@ -5631,7 +5631,7 @@ Anda memiliki # sandi lainnya yang telah dibobol. Pengelola Sandi Google merekom
 <translation id="7148426638542880639">Situs mungkin tidak berfungsi seperti yang Anda harapkan. Pilih opsi ini jika Anda tidak ingin meninggalkan informasi di perangkat tentang situs yang dibuka.</translation>
 <translation id="7149893636342594995">24 jam terakhir</translation>
 <translation id="7152478047064750137">Ekstensi ini tidak memerlukan izin khusus</translation>
-<translation id="7152923486458597248">Fokuskan pada grup</translation>
+<translation id="7152923486458597248">Fokus ke grup ini</translation>
 <translation id="7154130902455071009">Ubah halaman awal Anda menjadi: <ph name="START_PAGE" /></translation>
 <translation id="7159383838726952486">Buat kuis sederhana berisi 5 pertanyaan tentang halaman ini</translation>
 <translation id="7159695867335480590">Memutar/menjeda</translation>
