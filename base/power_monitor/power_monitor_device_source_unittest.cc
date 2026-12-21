@@ -28,6 +28,10 @@ class PowerMonitorDeviceSourceTest : public testing::Test {
     return power_monitor_device_source_.GetCurrentThermalState();
   }
 
+  bool IsPowerSaverModeEnabled() {
+    return power_monitor_device_source_.IsPowerSaverModeEnabled();
+  }
+
   // ThermalStateObserverMac posts to the ThreadPool.
   test::TaskEnvironment task_environment_;
 
@@ -48,6 +52,10 @@ TEST_F(PowerMonitorDeviceSourceTest, GetCurrentThermalState) {
 #else
   EXPECT_EQ(current_state, DeviceThermalState::kUnknown);
 #endif
+}
+
+TEST_F(PowerMonitorDeviceSourceTest, IsPowerSaverModeEnabled) {
+  EXPECT_FALSE(IsPowerSaverModeEnabled());
 }
 
 }  // namespace base

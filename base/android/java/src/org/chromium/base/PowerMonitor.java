@@ -29,6 +29,7 @@ import org.chromium.base.power_monitor.BatteryPowerStatus;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.SequencedTaskRunner;
 import org.chromium.base.task.TaskTraits;
+import org.chromium.build.BuildConfig;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
@@ -45,6 +46,12 @@ import java.util.concurrent.TimeUnit;
 @JNINamespace("base::android")
 public class PowerMonitor {
     private static boolean sIsInitRequested;
+    // True once an ACTION_POWER_SAVE_MODE_CHANGED broadcast has been received on the UI thread.
+    // Used to prevent a stale initial PowerManager snapshot from overwriting a newer broadcast.
+    private static boolean sHasPowerSaverModeBroadcast;
+    // Cached OS Battery Saver state (PowerManager.isPowerSaveMode()). Written on the UI thread in
+    // onPowerSaverModeChanged() and resetState(); read from any thread in isPowerSaveMode().
+    private static volatile boolean sIsPowerSaverMode;
 
     @PowerStatus private static int sBatteryPowerStatus = PowerStatus.UNKNOWN;
 
@@ -80,6 +87,9 @@ public class PowerMonitor {
         // tests, we just need native -> java, that is, we don't need to notify java -> native on
         // creation.
         sIsInitRequested = true;
+        if (BuildConfig.IS_ROBOLECTRIC) {
+            ResettersForTesting.register(PowerMonitor::resetState);
+        }
     }
 
     /** Create a PowerMonitor instance if none exists. */
@@ -87,26 +97,56 @@ public class PowerMonitor {
         ThreadUtils.assertOnUiThread();
         if (sIsInitRequested) return;
         sIsInitRequested = true;
+        if (BuildConfig.IS_ROBOLECTRIC) {
+            ResettersForTesting.register(PowerMonitor::resetState);
+        }
         PostTask.postTask(TaskTraits.BEST_EFFORT_MAY_BLOCK, PowerMonitor::createInternal);
+    }
+
+    // Robolectric creates a new Application for each test, so the receiver and listener registered
+    // in createInternal() do not outlive the test and only static state needs resetting.
+    private static void resetState() {
+        sIsInitRequested = false;
+        sHasPowerSaverModeBroadcast = false;
+        sIsPowerSaverMode = false;
+        sBatteryPowerStatus = PowerStatus.UNKNOWN;
+        synchronized (sPowerMonitors) {
+            sPowerMonitors.clear();
+        }
+        sSystemHealthManager = null;
+        sTaskRunner = null;
     }
 
     private static void createInternal() {
         Context context = ContextUtils.getApplicationContext();
+        PowerManager powerManager = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
         IntentFilter powerConnectedFilter = new IntentFilter();
         powerConnectedFilter.addAction(Intent.ACTION_POWER_CONNECTED);
         powerConnectedFilter.addAction(Intent.ACTION_POWER_DISCONNECTED);
+        if (powerManager != null) {
+            powerConnectedFilter.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
+        }
         ContextUtils.registerProtectedBroadcastReceiver(
                 context,
                 new BroadcastReceiver() {
                     @Override
                     public void onReceive(Context context, Intent intent) {
-                        PowerMonitor.onBatteryChargingChanged(
-                                Intent.ACTION_POWER_DISCONNECTED.equals(intent.getAction()));
+                        @Nullable String action = intent.getAction();
+                        if (PowerManager.ACTION_POWER_SAVE_MODE_CHANGED.equals(action)) {
+                            sHasPowerSaverModeBroadcast = true;
+                            PowerMonitor.onPowerSaverModeChanged(
+                                    assumeNonNull(powerManager).isPowerSaveMode());
+                        } else if (Intent.ACTION_POWER_CONNECTED.equals(action)
+                                || Intent.ACTION_POWER_DISCONNECTED.equals(action)) {
+                            PowerMonitor.onBatteryChargingChanged(
+                                    Intent.ACTION_POWER_DISCONNECTED.equals(action));
+                        } else {
+                            assert false : "Unexpected action: " + action;
+                        }
                     }
                 },
                 powerConnectedFilter);
 
-        PowerManager powerManager = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
         if (powerManager != null) {
             powerManager.addThermalStatusListener(
                     new PowerManager.OnThermalStatusChangedListener() {
@@ -115,6 +155,15 @@ public class PowerMonitor {
                             PowerMonitorJni.get().onThermalStatusChanged(status);
                         }
                     });
+            if (powerManager.isPowerSaveMode()) {
+                PostTask.postTask(
+                        TaskTraits.UI_DEFAULT,
+                        () -> {
+                            if (!sHasPowerSaverModeBroadcast) {
+                                onPowerSaverModeChanged(true);
+                            }
+                        });
+            }
         }
 
         IntentFilter ifilter = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
@@ -190,8 +239,8 @@ public class PowerMonitor {
         }
 
         return switch (sBatteryPowerStatus) {
-                // UNKNOWN is for the default state, when we don't have value yet. That happens if
-                // we call isBatteryPower() before the creation is done.
+            // UNKNOWN is for the default state, when we don't have value yet. That happens if
+            // we call isBatteryPower() before the creation is done.
             case PowerStatus.UNKNOWN -> BatteryPowerStatus.UNKNOWN;
             case PowerStatus.EXTERNAL_POWER -> BatteryPowerStatus.EXTERNAL_POWER;
             case PowerStatus.BATTERY_POWER -> BatteryPowerStatus.BATTERY_POWER;
@@ -307,10 +356,26 @@ public class PowerMonitor {
         return powerManager.getCurrentThermalStatus();
     }
 
+    private static void onPowerSaverModeChanged(boolean isPowerSaverMode) {
+        ThreadUtils.assertOnUiThread();
+        assert sIsInitRequested
+                : "PowerMonitor must be initialized before onPowerSaverModeChanged.";
+        sIsPowerSaverMode = isPowerSaverMode;
+        PowerMonitorJni.get().onPowerSaverModeChanged(isPowerSaverMode);
+    }
+
+    @CalledByNative
+    @VisibleForTesting
+    static boolean isPowerSaveMode() {
+        return sIsPowerSaverMode;
+    }
+
     @NativeMethods
     interface Natives {
         void onBatteryChargingChanged();
 
         void onThermalStatusChanged(int thermalStatus);
+
+        void onPowerSaverModeChanged(boolean isPowerSaverMode);
     }
 }

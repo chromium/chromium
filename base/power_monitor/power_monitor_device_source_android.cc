@@ -43,6 +43,11 @@ void ProcessThermalEventHelper(
   PowerMonitorSource::ProcessThermalEvent(new_thermal_state);
 }
 
+// A helper function which is a friend of PowerMonitorSource.
+void ProcessPowerSaverModeEventHelper(bool enabled) {
+  PowerMonitorSource::ProcessPowerSaverModeEvent(enabled);
+}
+
 namespace android {
 
 namespace {
@@ -97,6 +102,11 @@ static void JNI_PowerMonitor_OnThermalStatusChanged(JNIEnv* env,
   ProcessThermalEventHelper(MapToDeviceThermalState(thermal_status));
 }
 
+static void JNI_PowerMonitor_OnPowerSaverModeChanged(JNIEnv* env,
+                                                     bool is_power_saver_mode) {
+  ProcessPowerSaverModeEventHelper(is_power_saver_mode);
+}
+
 int GetRemainingBatteryCapacity() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return base::android::Java_PowerMonitor_getRemainingBatteryCapacity(env);
@@ -126,6 +136,11 @@ PowerMonitorDeviceSource::GetCurrentThermalState() const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return android::MapToDeviceThermalState(
       android::Java_PowerMonitor_getCurrentThermalStatus(env));
+}
+
+bool PowerMonitorDeviceSource::IsPowerSaverModeEnabled() const {
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  return PowerMonitorJni::isPowerSaveMode(env);
 }
 
 }  // namespace base

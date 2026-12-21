@@ -65,6 +65,7 @@ class BASE_EXPORT PowerMonitorSource {
   friend void ProcessPowerEventHelper(PowerEvent);
   friend void ProcessThermalEventHelper(
       PowerThermalObserver::DeviceThermalState);
+  friend void ProcessPowerSaverModeEventHelper(bool);
 
   // Process*Event should only be called from a single thread, most likely
   // the UI thread or, in child processes, the IO thread.
