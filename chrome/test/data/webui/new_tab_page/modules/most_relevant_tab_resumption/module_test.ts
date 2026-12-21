@@ -241,6 +241,28 @@ suite('NewTabPageModulesMostRelevantTabResumptionModuleTest', () => {
           assertFalse(elementDismissed);
           assertEquals(null, $$(moduleElement, '#zeroState'));
         });
+
+    test('Does not render widget layout when flag is off', async () => {
+      loadTimeData.overrideValues({
+        modulesMostRelevantTabResumptionSeeMore: 'See more',
+      });
+      const moduleElement = await initializeModule(createSampleURLVisits(3));
+
+      assertTrue(!!moduleElement);
+      assertFalse(moduleElement.hasAttribute('widget-platform-enabled'));
+      assertEquals(null, $$(moduleElement, '#heroVisit'));
+      assertEquals(null, $$(moduleElement, '#bandLabel'));
+      assertEquals(null, $$(moduleElement, '#footerCount'));
+      assertEquals(
+          0, moduleElement.shadowRoot.querySelectorAll('.widget-row').length);
+      assertEquals(
+          3, moduleElement.shadowRoot.querySelectorAll('a.url-visit').length);
+      const seeMoreLink =
+          $$(moduleElement, '#seeMoreButtonContainer')!.querySelector('a');
+      assertTrue(!!seeMoreLink);
+      assertEquals('See more', seeMoreLink.textContent.trim());
+      assertTrue(!!seeMoreLink.querySelector('#hoverContainer'));
+    });
   });
 
   suite('WidgetPlatform', () => {
@@ -251,6 +273,9 @@ suite('NewTabPageModulesMostRelevantTabResumptionModuleTest', () => {
         modulesTabResumptionZeroStateTitle: 'No recent tabs yet',
         modulesTabResumptionZeroStateText:
             'Tabs you recently visited across your devices show up here',
+        modulesTabResumptionSeeAllTabs: 'See all tabs',
+        modulesTabResumptionEarlierToday: 'Earlier today',
+        modulesTabResumptionWidgetMoreCount: '$1 more',
       });
     });
 
@@ -349,6 +374,234 @@ suite('NewTabPageModulesMostRelevantTabResumptionModuleTest', () => {
           'Tabs on your other devices show up here.', prompt!.description);
       assertEquals(null, $$(moduleElement, '#zeroState'));
       assertEquals(null, $$(moduleElement, '#seeMoreButtonContainer'));
+    });
+
+    function getWidgetRows(
+        moduleElement: MostRelevantTabResumptionModuleElement): HTMLElement[] {
+      return Array.from(moduleElement.shadowRoot.querySelectorAll<HTMLElement>(
+          'a.widget-row'));
+    }
+
+    function getTitle(element: HTMLElement): string {
+      return element.querySelector('.url-visit-title')!.textContent.trim();
+    }
+
+    async function waitForResize() {
+      for (let i = 0; i < 3; i++) {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+      }
+      await microtasksFinished();
+    }
+
+    test('Renders hero card, compact rows, and footer', async () => {
+      const moduleElement = await initializeModule([
+        createSampleURLVisit({
+          title: 'Hero Tab',
+          sessionName: 'Pixel 8',
+          url: 'https://www.hero.com',
+          decoration: {
+            type: DecorationType.kVisitedXAgo,
+            displayString: '2 min ago',
+          },
+        }),
+        createSampleURLVisit({
+          title: 'Second Tab',
+          sessionName: 'MacBook',
+          url: 'https://www.cnn.com',
+        }),
+        createSampleURLVisit({
+          title: 'Third Tab',
+          sessionName: null,
+          url: 'https://nytimes.com/article',
+          decoration: {
+            type: DecorationType.kVisitedXAgo,
+            displayString: 'You visited 1 hour ago',
+          },
+        }),
+      ]);
+      assertTrue(!!moduleElement);
+      assertTrue(moduleElement.hasAttribute('widget-platform-enabled'));
+
+      const hero = $$<HTMLElement>(moduleElement, '#heroVisit');
+      assertTrue(!!hero);
+      assertEquals('0', hero.dataset['index']);
+      assertEquals('Hero Tab', getTitle(hero));
+      assertEquals(
+          'Pixel 8 \u00b7 2 min ago',
+          hero.querySelector('.hero-subtitle')!.textContent.trim());
+
+      const rows = getWidgetRows(moduleElement);
+      assertEquals(2, rows.length);
+      assertEquals('1', rows[0]!.dataset['index']);
+      assertEquals('Second Tab', getTitle(rows[0]!));
+      assertEquals(
+          'cnn.com',
+          rows[0]!.querySelector('.widget-row-domain')!.textContent.trim());
+      assertEquals(
+          'MacBook',
+          rows[0]!.querySelector('.widget-row-meta')!.textContent.trim());
+      assertEquals('2', rows[1]!.dataset['index']);
+      assertEquals('Third Tab', getTitle(rows[1]!));
+      assertEquals(
+          'nytimes.com',
+          rows[1]!.querySelector('.widget-row-domain')!.textContent.trim());
+      assertEquals(
+          'You visited 1 hour ago',
+          rows[1]!.querySelector('.widget-row-meta')!.textContent.trim());
+
+      const seeMoreLink =
+          $$(moduleElement, '#seeMoreButtonContainer')!.querySelector('a');
+      assertTrue(!!seeMoreLink);
+      assertEquals('See all tabs', seeMoreLink.textContent.trim());
+      assertEquals(null, seeMoreLink.getAttribute('aria-label'));
+      assertEquals('chrome://history/syncedTabs', seeMoreLink.href);
+      assertEquals(null, seeMoreLink.querySelector('#hoverContainer'));
+      assertTrue($$<HTMLElement>(moduleElement, '#footerCount')!.hidden);
+    });
+
+    test('Dismissing the hero promotes the next visit', async () => {
+      const moduleElement = await initializeModule([
+        createSampleURLVisit({title: 'First'}),
+        createSampleURLVisit({title: 'Second'}),
+        createSampleURLVisit({title: 'Third'}),
+      ]);
+      assertTrue(!!moduleElement);
+      const waitForDismissEvent =
+          eventToPromise('dismiss-module-element', moduleElement);
+
+      const dismissButton =
+          $$<HTMLElement>(moduleElement, '#heroVisit cr-icon-button');
+      assertTrue(!!dismissButton);
+      dismissButton.click();
+      const dismissEvent: DismissModuleElementEvent = await waitForDismissEvent;
+      await microtasksFinished();
+
+      assertEquals(
+          1, metrics.count('NewTabPage.TabResumption.VisitDismissIndex', 0));
+      assertEquals(1, handler.getCallCount('dismissURLVisit'));
+      assertEquals('First', handler.getArgs('dismissURLVisit')[0].title);
+      assertEquals(
+          'Second', getTitle($$<HTMLElement>(moduleElement, '#heroVisit')!));
+      let rows = getWidgetRows(moduleElement);
+      assertEquals(1, rows.length);
+      assertEquals('1', rows[0]!.dataset['index']);
+      assertEquals('Third', getTitle(rows[0]!));
+
+      dismissEvent.detail.restoreCallback!();
+      await microtasksFinished();
+
+      assertEquals(
+          1, metrics.count('NewTabPage.TabResumption.VisitRestoreIndex', 0));
+      assertEquals(1, handler.getCallCount('restoreURLVisit'));
+      assertEquals(
+          'First', getTitle($$<HTMLElement>(moduleElement, '#heroVisit')!));
+      rows = getWidgetRows(moduleElement);
+      assertEquals(2, rows.length);
+      assertEquals('Second', getTitle(rows[0]!));
+      assertEquals('Third', getTitle(rows[1]!));
+    });
+
+    test('Dismissing a compact row dismisses its visit', async () => {
+      const moduleElement = await initializeModule([
+        createSampleURLVisit({title: 'First'}),
+        createSampleURLVisit({title: 'Second'}),
+        createSampleURLVisit({title: 'Third'}),
+      ]);
+      assertTrue(!!moduleElement);
+      const waitForDismissEvent =
+          eventToPromise('dismiss-module-element', moduleElement);
+
+      getWidgetRows(moduleElement)[1]!
+          .querySelector<HTMLElement>('cr-icon-button')!.click();
+      await waitForDismissEvent;
+      await microtasksFinished();
+
+      assertEquals(
+          1, metrics.count('NewTabPage.TabResumption.VisitDismissIndex', 2));
+      assertEquals('Third', handler.getArgs('dismissURLVisit')[0].title);
+      assertEquals(
+          'First', getTitle($$<HTMLElement>(moduleElement, '#heroVisit')!));
+      const rows = getWidgetRows(moduleElement);
+      assertEquals(1, rows.length);
+      assertEquals('Second', getTitle(rows[0]!));
+    });
+
+    test('Clicking hero and compact rows records click index', async () => {
+      const moduleElement = await initializeModule(createSampleURLVisits(3));
+      assertTrue(!!moduleElement);
+
+      const hero = $$<HTMLElement>(moduleElement, '#heroVisit');
+      assertTrue(!!hero);
+      hero.removeAttribute('href');
+      hero.click();
+      const row = getWidgetRows(moduleElement)[0];
+      assertTrue(!!row);
+      row.removeAttribute('href');
+      row.click();
+      await microtasksFinished();
+
+      assertEquals(1, metrics.count('NewTabPage.TabResumption.ClickIndex', 0));
+      assertEquals(1, metrics.count('NewTabPage.TabResumption.ClickIndex', 1));
+      const recordActionArgs = handler.getArgs('recordAction');
+      assertEquals(5, recordActionArgs.length);
+      assertEquals(ScoredURLUserAction.kActivated, recordActionArgs[3][0]);
+      assertEquals(ScoredURLUserAction.kActivated, recordActionArgs[4][0]);
+    });
+
+    test('Fits whole rows to the widget height', async () => {
+      const container = document.createElement('div');
+      container.style.height = '220px';
+      container.style.width = '400px';
+      document.body.append(container);
+      handler.setPromiseResolveFor(
+          'getURLVisits', {urlVisits: createSampleURLVisits(8)});
+      const moduleElement =
+          await mostRelevantTabResumptionDescriptor.initialize(0) as
+          MostRelevantTabResumptionModuleElement;
+      assertTrue(!!moduleElement);
+      container.append(moduleElement);
+      await microtasksFinished();
+      await waitForResize();
+
+      function assertRowsFit() {
+        const rows = getWidgetRows(moduleElement);
+        assertEquals(7, rows.length);
+        const hiddenCount = rows.filter(row => row.hidden).length;
+        assertTrue(hiddenCount > 0);
+        // Only trailing rows are hidden, and visible rows are never clipped.
+        assertTrue(rows.slice(rows.length - hiddenCount).every(r => r.hidden));
+        const listBottom =
+            $$(moduleElement, '#urlVisitsList')!.getBoundingClientRect().bottom;
+        for (const row of rows.filter(r => !r.hidden)) {
+          assertTrue(row.getBoundingClientRect().bottom <= listBottom + 0.5);
+        }
+        const footerCount = $$<HTMLElement>(moduleElement, '#footerCount');
+        assertTrue(!!footerCount);
+        assertFalse(footerCount.hidden);
+        assertEquals(`${hiddenCount} more`, footerCount.textContent.trim());
+        assertTrue($$<HTMLElement>(moduleElement, '#bandLabel')!.hidden);
+      }
+
+      // Short widget: overflowing rows are hidden and counted in the footer.
+      assertRowsFit();
+
+      // Tall widget: all rows fit and the band label is shown.
+      container.style.height = '600px';
+      await waitForResize();
+      const bandLabel = $$<HTMLElement>(moduleElement, '#bandLabel');
+      assertTrue(!!bandLabel);
+      assertFalse(bandLabel.hidden);
+      assertEquals('Earlier today', bandLabel.textContent.trim());
+      assertTrue(getWidgetRows(moduleElement).every(row => !row.hidden));
+      assertTrue($$<HTMLElement>(moduleElement, '#footerCount')!.hidden);
+
+      // Moving the element in the DOM reconnects the resize observer.
+      moduleElement.remove();
+      container.style.height = '220px';
+      container.append(moduleElement);
+      await microtasksFinished();
+      await waitForResize();
+      assertRowsFit();
     });
   });
 });

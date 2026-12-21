@@ -1,3 +1,6 @@
+<!-- #html_wrapper_imports_start
+import {nothing} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+#html_wrapper_imports_end -->
 <ntp-module-header
     id="moduleHeader"
     header-text="${this.i18n('modulesMostRelevantTabResumptionTitle')}"
@@ -16,6 +19,93 @@
           heading="${this.i18n('modulesTabResumptionSignInHeading')}"
           description="${this.i18n('modulesTabResumptionSignInDescription')}">
       </ntp-widget-sign-in-prompt>
+    ` : html`${this.widgetPlatformEnabled_ ? html`
+      ${this.urlVisits.length === 0 ? html`
+        <div id="zeroState">
+          <div class="hero-icon-container">
+            <cr-icon id="zeroStateIcon" icon="cr:history" aria-hidden="true">
+            </cr-icon>
+          </div>
+          <div class="hero-info">
+            <div class="url-visit-title">
+              ${this.i18n('modulesTabResumptionZeroStateTitle')}
+            </div>
+            <div class="url-visit-description">
+              ${this.i18n('modulesTabResumptionZeroStateText')}
+            </div>
+          </div>
+        </div>
+      ` : html`
+        <a id="heroVisit" class="url-visit hero-visit"
+            href="${this.urlVisits[0]!.url}" data-index="0"
+            title="${this.urlVisits[0]!.title}"
+            @click="${this.onUrlVisitClick_}">
+          <div class="hover-layer" aria-hidden="true"></div>
+          <div class="hero-icon-container">
+            <page-favicon class="hero-favicon"
+                .fallbackToHost="${this.fallbackToHost_}"
+                .url="${this.urlVisits[0]!.url}" .size="${24}"
+                .isKnownToSync="${this.urlVisits[0]!.isKnownToSync ||
+                this.allowFaviconServerFallback_}">
+            </page-favicon>
+          </div>
+          <div class="hero-info">
+            <div class="url-visit-title">${this.urlVisits[0]!.title}</div>
+            <div class="hero-subtitle">
+              ${this.computeHeroSubtitle_(this.urlVisits[0]!)}
+            </div>
+          </div>
+          <div class="widget-actions">
+            <cr-icon-button class="widget-dismiss-button"
+                iron-icon="${this.getCheckSmallIcon_()}"
+                @click="${this.onDismissButtonClick_}"
+                title="${this.i18n('modulesHistoryDoneButton')}">
+            </cr-icon-button>
+          </div>
+        </a>
+        ${this.urlVisits.length > 1 ? html`
+          <div id="secondarySection">
+            <!-- TODO(crbug.com/591904849): Revisit placeholder "Earlier today"
+                 copy with UX (e.g., time-agnostic label or time-based
+                 bucketing) since VisitedURLRankingService can return synced
+                 tabs up to 7 days old. -->
+            <div id="bandLabel" hidden>
+              ${this.i18n('modulesTabResumptionEarlierToday')}
+            </div>
+            <div id="widgetRows">
+              ${this.urlVisits.slice(1).map((item, index) => html`
+                <a class="url-visit widget-row" href="${item.url}"
+                    data-index="${index + 1}" title="${item.title}"
+                    @click="${this.onUrlVisitClick_}">
+                  <div class="hover-layer" aria-hidden="true"></div>
+                  <div class="widget-row-icon">
+                    <page-favicon class="row-favicon"
+                        .fallbackToHost="${this.fallbackToHost_}"
+                        .url="${item.url}" .size="${16}"
+                        .isKnownToSync="${item.isKnownToSync ||
+                        this.allowFaviconServerFallback_}">
+                    </page-favicon>
+                  </div>
+                  <div class="url-visit-title">${item.title}</div>
+                  <div class="widget-row-domain">
+                    ${this.computeDomain_(item)}
+                  </div>
+                  <div class="widget-row-meta">
+                    ${this.computeWidgetRowMeta_(item)}
+                  </div>
+                  <div class="widget-actions">
+                    <cr-icon-button class="widget-dismiss-button"
+                        iron-icon="${this.getCheckSmallIcon_()}"
+                        @click="${this.onDismissButtonClick_}"
+                        title="${this.i18n('modulesHistoryDoneButton')}">
+                    </cr-icon-button>
+                  </div>
+                </a>
+              `)}
+            </div>
+          </div>
+        ` : ''}
+      `}
     ` : html`
       ${this.getVisibleUrlVisits_().map((item, index) => html`
         <a class="url-visit" href="${item.url}"
@@ -53,33 +143,25 @@
           </cr-icon-button>
         </a>
       `)}
-      ${this.widgetPlatformEnabled_ && this.urlVisits.length === 0 ? html`
-        <div id="zeroState" class="url-visit">
-          <div class="icon">
-            <cr-icon id="zeroStateIcon" icon="cr:history" aria-hidden="true">
-            </cr-icon>
-          </div>
-          <div class="url-visit-info">
-            <div class="url-visit-title">
-              ${this.i18n('modulesTabResumptionZeroStateTitle')}
-            </div>
-            <div class="url-visit-description">
-              ${this.i18n('modulesTabResumptionZeroStateText')}
-            </div>
-          </div>
-        </div>
-      ` : ''}
-    `}
+    `}`}
   </div>
   ${!this.shouldShowSignInPrompt_() ? html`
     <div id="seeMoreButtonContainer">
       <a href="chrome://history/syncedTabs"
           @click="${this.onSeeMoreButtonClick_}"
-          aria-label="${this.i18n(
-              'modulesMostRelevantTabResumptionSeeMoreAcc')}">
-        ${this.i18n('modulesMostRelevantTabResumptionSeeMore')}
-        <div id="hoverContainer"></div>
+          aria-label="${this.widgetPlatformEnabled_ ?
+              nothing :
+              this.i18n('modulesMostRelevantTabResumptionSeeMoreAcc')}">
+        ${this.widgetPlatformEnabled_ ?
+            this.i18n('modulesTabResumptionSeeAllTabs') :
+            this.i18n('modulesMostRelevantTabResumptionSeeMore')}
+        ${!this.widgetPlatformEnabled_ ? html`
+          <div id="hoverContainer"></div>
+        ` : ''}
       </a>
+      ${this.widgetPlatformEnabled_ ? html`
+        <span id="footerCount" hidden></span>
+      ` : ''}
     </div>
   ` : ''}
 </div>

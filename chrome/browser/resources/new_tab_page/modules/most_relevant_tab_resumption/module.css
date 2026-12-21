@@ -11,9 +11,12 @@
 @media (forced-colors: active) {
   /* Set outline since background isn't visible in hcm */
   a {
-    border-radius: var(--ntp-module-item-border-radius);
     outline: var(--cr-border-hcm);
-   }
+  }
+
+  :host(:not([widget-platform-enabled])) a {
+    border-radius: var(--ntp-module-item-border-radius);
+  }
 
   .url-visit {
     overflow: visible;
@@ -35,10 +38,6 @@ a:focus-visible {
   min-height: 0;
   overflow: hidden;
   margin: 8px;
-}
-
-:host-context([widget-platform-enabled]) #urlVisits {
-  margin: 0;
 }
 
 #urlVisitsList {
@@ -91,8 +90,7 @@ a:focus-visible {
 
 .url-visit-title,
 .url-visit-domain,
-.url-visit-device,
-#zeroState .url-visit-description {
+.url-visit-device {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -138,23 +136,6 @@ cr-icon-button {
     display: block;
 }
 
-#zeroState .icon {
-  align-items: center;
-  display: flex;
-  flex-shrink: 0;
-  justify-content: center;
-}
-
-#zeroStateIcon {
-  --iron-icon-height: 20px;
-  --iron-icon-width: 20px;
-  color: var(--color-new-tab-page-secondary-foreground);
-}
-
-#zeroState .url-visit-description {
-  display: block;
-}
-
 #seeMoreButtonContainer {
   flex-shrink: 0;
   padding: 4px 0 8px 0;
@@ -183,13 +164,6 @@ cr-icon-button {
   display: none;
 }
 
-/* In a height-constrained widget, only the visits list is clipped so that the
- * rounded frame and the see more link stay visible. */
-:host-context([widget-platform-enabled]) #urlVisits,
-:host-context([widget-platform-enabled]) #urlVisitsList {
-  overflow: clip;
-}
-
 #urlVisits[signed-out] {
   background-color: transparent;
   border-radius: 0;
@@ -199,4 +173,380 @@ cr-icon-button {
 #urlVisits[signed-out] #urlVisitsList {
   display: flex;
   flex-direction: column;
+}
+
+/* Widget platform layout: hero card, compact rows, and footer. */
+:host([widget-platform-enabled]) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  width: 100%;
+}
+
+:host([widget-platform-enabled]) #urlVisits {
+  background-color: transparent;
+  border-radius: 0;
+  container-type: inline-size;
+  flex: 1 1 auto;
+  margin: 0;
+  min-height: 0;
+  overflow: clip;
+  width: 100%;
+}
+
+:host([widget-platform-enabled]) #urlVisitsList {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow: hidden;
+  width: 100%;
+}
+
+.hover-layer {
+  display: none;
+}
+
+.url-visit:hover .hover-layer,
+.url-visit:focus-within .hover-layer {
+  background: var(--color-new-tab-page-module-item-background-hovered);
+  display: block;
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+:host([widget-platform-enabled]) .hero-visit {
+  background-color: var(--color-new-tab-page-module-item-background);
+  border-radius: var(--ntp-module-item-border-radius, 16px);
+  box-sizing: border-box;
+  flex: none;
+  gap: 10px;
+  height: 58px;
+  padding: 10px 12px;
+}
+
+.hero-icon-container {
+  align-items: center;
+  background-color: var(--color-new-tab-page-module-icon-background);
+  border-radius: 10px;
+  display: flex;
+  flex: none;
+  height: 38px;
+  justify-content: center;
+  position: relative;
+  width: 38px;
+}
+
+.hero-favicon {
+  border-radius: 4px;
+  height: 24px;
+  margin-inline: 0;
+  width: 24px;
+}
+
+.hero-info {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  position: relative;
+}
+
+:host([widget-platform-enabled]) .hero-visit .url-visit-title {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.hero-subtitle {
+  color: var(--color-new-tab-page-secondary-foreground);
+  font-size: 11px;
+  line-height: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Falls back to a compact row when the list is shorter than the hero card. */
+:host([compact-hero]) .hero-visit {
+  border-radius: 14px;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px;
+}
+
+:host([compact-hero]) .hero-icon-container {
+  background-color: transparent;
+  border-radius: 0;
+  height: 18px;
+  width: 18px;
+}
+
+:host([compact-hero]) .hero-favicon {
+  background-size: 16px;
+  border-radius: 3px;
+  height: 16px;
+  width: 16px;
+}
+
+:host([compact-hero]) .hero-visit .url-visit-title {
+  font-size: 12px;
+}
+
+:host([compact-hero]) .hero-subtitle {
+  display: none;
+}
+
+#secondarySection {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#bandLabel {
+  color: var(--color-new-tab-page-secondary-foreground);
+  flex: none;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  overflow: hidden;
+  padding: 0 2px 2px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#widgetRows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+:host([widget-platform-enabled]) .widget-row {
+  background-color: var(--color-new-tab-page-module-item-background);
+  border-radius: 6px;
+  box-sizing: border-box;
+  flex: none;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px;
+}
+
+:host([widget-platform-enabled]) #widgetRows > .widget-row:first-child {
+  border-start-end-radius: 14px;
+  border-start-start-radius: 14px;
+}
+
+:host([widget-platform-enabled])
+    #widgetRows > .widget-row:nth-last-child(1 of :not([hidden])) {
+  border-end-end-radius: 14px;
+  border-end-start-radius: 14px;
+}
+
+.widget-row-icon {
+  align-items: center;
+  display: flex;
+  flex: none;
+  height: 18px;
+  justify-content: center;
+  position: relative;
+  width: 18px;
+}
+
+.row-favicon {
+  border-radius: 3px;
+  height: 16px;
+  margin-inline: 0;
+  width: 16px;
+}
+
+:host([widget-platform-enabled]) .widget-row .url-visit-title {
+  flex: 1 1 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  min-width: 0;
+  position: relative;
+}
+
+.widget-row-domain,
+.widget-row-meta {
+  color: var(--color-new-tab-page-secondary-foreground);
+  flex: none;
+  font-size: 11px;
+  line-height: 16px;
+  overflow: hidden;
+  position: relative;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.widget-row-domain {
+  display: none;
+  max-width: 110px;
+}
+
+.widget-row-meta {
+  max-width: 110px;
+}
+
+@container (min-width: 480px) {
+  .widget-row-domain {
+    display: block;
+  }
+}
+
+/* Dismiss action overlaid on the trailing edge so revealing it never reflows
+ * the row text. */
+.widget-actions {
+  align-items: center;
+  background:
+      linear-gradient(
+          to right,
+          transparent,
+          var(--color-new-tab-page-module-item-background-hovered) 24px),
+      linear-gradient(
+          to right,
+          transparent,
+          var(--color-new-tab-page-module-item-background) 24px);
+  display: flex;
+  inset-block: 2px;
+  inset-inline-end: 4px;
+  opacity: 0;
+  padding-inline-start: 24px;
+  pointer-events: none;
+  position: absolute;
+}
+
+:host-context([dir='rtl']) .widget-actions {
+  background:
+      linear-gradient(
+          to left,
+          transparent,
+          var(--color-new-tab-page-module-item-background-hovered) 24px),
+      linear-gradient(
+          to left,
+          transparent,
+          var(--color-new-tab-page-module-item-background) 24px);
+}
+
+/* Hidden visually (not via display) so the dismiss button stays in the
+ * accessibility tree and tab order. */
+.url-visit:hover .widget-actions,
+.url-visit:focus-within .widget-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: none) {
+  .widget-actions,
+  :host-context([dir='rtl']) .widget-actions {
+    background: none;
+    flex: none;
+    inset: auto;
+    opacity: 1;
+    padding-inline-start: 0;
+    pointer-events: auto;
+    position: relative;
+  }
+}
+
+:host([widget-platform-enabled]) .url-visit .widget-dismiss-button {
+  --cr-icon-button-icon-size: 20px;
+  --cr-icon-button-size: 28px;
+  display: inline-flex;
+  margin: 0;
+}
+
+:host([widget-platform-enabled]) #zeroState {
+  align-items: center;
+  background-color: var(--color-new-tab-page-module-item-background);
+  border-radius: var(--ntp-module-item-border-radius, 16px);
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  gap: 10px;
+  height: 60px;
+  overflow: hidden;
+  padding: 12px;
+  width: 100%;
+}
+
+#zeroStateIcon {
+  --iron-icon-height: 20px;
+  --iron-icon-width: 20px;
+  color: var(--color-new-tab-page-secondary-foreground);
+}
+
+#zeroState .url-visit-title {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+#zeroState .url-visit-description {
+  color: var(--color-new-tab-page-secondary-foreground);
+  display: block;
+  font-size: 11px;
+  line-height: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:host([widget-platform-enabled]) #seeMoreButtonContainer {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  height: 32px;
+  justify-content: space-between;
+  padding: 8px 0 0 0;
+  width: 100%;
+}
+
+:host([widget-platform-enabled]) #seeMoreButtonContainer a {
+  align-items: center;
+  border-radius: 4px;
+  display: inline-flex;
+  flex: none;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  padding: 0;
+  white-space: nowrap;
+}
+
+:host([widget-platform-enabled]) #seeMoreButtonContainer a:hover {
+  text-decoration: underline;
+}
+
+#footerCount {
+  color: var(--color-new-tab-page-secondary-foreground);
+  font-size: 11px;
+  line-height: 16px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  :host([widget-platform-enabled]) #zeroState,
+  :host([widget-platform-enabled]) .hero-visit,
+  :host([widget-platform-enabled]) .widget-row {
+    outline: var(--cr-border-hcm);
+    outline-offset: -1px;
+  }
+
+  .widget-actions,
+  :host-context([dir='rtl']) .widget-actions {
+    background: Canvas;
+  }
 }

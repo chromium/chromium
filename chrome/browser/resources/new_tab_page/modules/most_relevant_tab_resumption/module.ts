@@ -12,6 +12,7 @@ import '../module_header.js';
 import '../widget_platform/widget_sign_in_prompt.js';
 
 import {assert} from 'chrome://resources/js/assert.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {I18nMixinLit, loadTimeData} from '../../i18n_setup.js';
@@ -27,6 +28,11 @@ import {getHtml} from './module.html.js';
 import {MostRelevantTabResumptionProxyImpl} from './most_relevant_tab_resumption_proxy.js';
 
 export const MAX_URL_VISITS = 5;
+
+// Minimum height of the visits list, in pixels, at which the widget platform
+// shows the band label above the secondary visits (a 2-row tall widget; a
+// default 1-row 360px widget has ~270px of list height).
+const BAND_LABEL_MIN_LIST_HEIGHT = 400;
 
 export interface MostRelevantTabResumptionModuleElement {
   $: {
@@ -88,6 +94,159 @@ export class MostRelevantTabResumptionModuleElement extends I18nMixinLit
   protected readonly widgetPlatformEnabled_: boolean =
       loadTimeData.getBoolean('widgetPlatformEnabled');
   private readonly isSignedIn_: boolean = loadTimeData.getBoolean('isSignedIn');
+  private resizeObserver_: ResizeObserver|null = null;
+  private measureRafId_: number|null = null;
+
+  override connectedCallback() {
+    super.connectedCallback();
+    this.toggleAttribute(
+        'widget-platform-enabled', this.widgetPlatformEnabled_);
+    // Re-observe after the element is moved in the DOM (e.g. widget drag and
+    // drop), since disconnecting tears the observer down.
+    this.observeContainer_();
+  }
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    if (this.measureRafId_ !== null) {
+      cancelAnimationFrame(this.measureRafId_);
+      this.measureRafId_ = null;
+    }
+    if (this.resizeObserver_) {
+      this.resizeObserver_.disconnect();
+      this.resizeObserver_ = null;
+    }
+  }
+
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
+    this.observeContainer_();
+  }
+
+  override updated(changedProperties: PropertyValues<this>) {
+    super.updated(changedProperties);
+    if (this.widgetPlatformEnabled_ && !this.shouldShowSignInPrompt_() &&
+        changedProperties.has('urlVisits')) {
+      this.updateVisibleItems_();
+    }
+  }
+
+  private observeContainer_() {
+    if (!this.isConnected || !this.widgetPlatformEnabled_ ||
+        this.shouldShowSignInPrompt_() || this.resizeObserver_) {
+      return;
+    }
+    const container =
+        this.shadowRoot.querySelector<HTMLElement>('#urlVisitsList');
+    if (!container) {
+      return;
+    }
+    this.resizeObserver_ = new ResizeObserver(() => {
+      this.scheduleUpdateVisibleItems_();
+    });
+    this.resizeObserver_.observe(container);
+  }
+
+  private scheduleUpdateVisibleItems_() {
+    if (this.measureRafId_ !== null) {
+      return;
+    }
+    this.measureRafId_ = requestAnimationFrame(() => {
+      this.measureRafId_ = null;
+      this.updateVisibleItems_();
+    });
+  }
+
+  /**
+   * Fits the widget platform layout to the visits list height: falls back to a
+   * compact hero when the hero card does not fit, shows the band label on tall
+   * widgets, and hides whole secondary rows that would be clipped. Visibility
+   * is toggled directly on the DOM so the layout settles in a single pass.
+   */
+  private updateVisibleItems_() {
+    const container =
+        this.shadowRoot.querySelector<HTMLElement>('#urlVisitsList');
+    if (!container) {
+      return;
+    }
+    this.removeAttribute('compact-hero');
+    const hero = container.querySelector<HTMLElement>('#heroVisit');
+    const section = container.querySelector<HTMLElement>('#secondarySection');
+    const bandLabel = container.querySelector<HTMLElement>('#bandLabel');
+    const rows =
+        Array.from(container.querySelectorAll<HTMLElement>('.widget-row'));
+
+    // Reset to the default state before measuring so growing the widget
+    // reveals previously hidden items.
+    if (section) {
+      section.hidden = false;
+    }
+    if (bandLabel) {
+      bandLabel.hidden = true;
+    }
+    for (const row of rows) {
+      row.hidden = false;
+    }
+
+    const containerRect = container.getBoundingClientRect();
+    if (!hero || containerRect.height <= 0) {
+      this.setHiddenRowCount_(0);
+      return;
+    }
+
+    if (hero.getBoundingClientRect().height > containerRect.height + 0.5) {
+      this.setAttribute('compact-hero', '');
+    }
+
+    let hiddenRows = 0;
+    if (section && bandLabel && rows.length > 0) {
+      if (containerRect.height >= BAND_LABEL_MIN_LIST_HEIGHT) {
+        bandLabel.hidden = false;
+        hiddenRows = this.hideOverflowingRows_(container, rows);
+        // Never orphan the band label: drop it if no secondary row fits.
+        if (hiddenRows === rows.length) {
+          bandLabel.hidden = true;
+        }
+      }
+      if (bandLabel.hidden) {
+        hiddenRows = this.hideOverflowingRows_(container, rows);
+      }
+      section.hidden = hiddenRows === rows.length;
+    }
+    this.setHiddenRowCount_(hiddenRows);
+  }
+
+  /**
+   * Hides every secondary row extending past the bottom of `container` and
+   * returns the number of hidden rows.
+   */
+  private hideOverflowingRows_(
+      container: HTMLElement, rows: HTMLElement[]): number {
+    for (const row of rows) {
+      row.hidden = false;
+    }
+    const maxBottom = container.getBoundingClientRect().bottom + 0.5;
+    let hiddenRows = 0;
+    for (const row of rows) {
+      if (hiddenRows > 0 || row.getBoundingClientRect().bottom > maxBottom) {
+        row.hidden = true;
+        hiddenRows++;
+      }
+    }
+    return hiddenRows;
+  }
+
+  private setHiddenRowCount_(count: number) {
+    const footerCount =
+        this.shadowRoot.querySelector<HTMLElement>('#footerCount');
+    if (!footerCount) {
+      return;
+    }
+    footerCount.hidden = count === 0;
+    footerCount.textContent = count > 0 ?
+        this.i18n('modulesTabResumptionWidgetMoreCount', count) :
+        '';
+  }
 
   protected shouldShowSignInPrompt_(): boolean {
     return this.widgetPlatformEnabled_ && !this.isSignedIn_;
@@ -129,7 +288,8 @@ export class MostRelevantTabResumptionModuleElement extends I18nMixinLit
   protected onDismissButtonClick_(e: Event) {
     e.preventDefault();   // Stop navigation
     e.stopPropagation();  // Stop firing of click handler
-    const urlVisitElem = (e.target! as HTMLElement).parentElement!;
+    const urlVisitElem =
+        (e.currentTarget as HTMLElement).closest<HTMLElement>('[data-index]')!;
     const index = Number(urlVisitElem.dataset['index']);
     const urlVisit = this.urlVisits[index];
     assert(urlVisit);
@@ -188,9 +348,12 @@ export class MostRelevantTabResumptionModuleElement extends I18nMixinLit
   }
 
   protected computeDomain_(urlVisit: URLVisit): string {
-    let domain = (new URL(urlVisit.url)).hostname;
-    domain = domain.replace('www.', '');
-    return domain;
+    try {
+      const domain = (new URL(urlVisit.url)).hostname;
+      return domain.replace(/^www\./, '');
+    } catch {
+      return '';
+    }
   }
 
   protected computeDeviceName_(urlVisit: URLVisit): string|null {
@@ -201,10 +364,22 @@ export class MostRelevantTabResumptionModuleElement extends I18nMixinLit
     return !!this.computeDeviceName_(urlVisit);
   }
 
+  protected computeHeroSubtitle_(urlVisit: URLVisit): string {
+    const parts = [
+      this.computeDeviceName_(urlVisit),
+      urlVisit.decoration.displayString,
+    ].filter(part => !!part);
+    return parts.length > 0 ? parts.join(' \u00b7 ') :
+                              this.computeDomain_(urlVisit);
+  }
+
+  protected computeWidgetRowMeta_(urlVisit: URLVisit): string {
+    return this.computeDeviceName_(urlVisit) ||
+        urlVisit.decoration.displayString;
+  }
+
   protected getVisibleUrlVisits_(): URLVisit[] {
-    return this.widgetPlatformEnabled_ ?
-        this.urlVisits :
-        this.urlVisits.slice(0, MAX_URL_VISITS);
+    return this.urlVisits.slice(0, MAX_URL_VISITS);
   }
 
   protected onInfoButtonClick_() {
