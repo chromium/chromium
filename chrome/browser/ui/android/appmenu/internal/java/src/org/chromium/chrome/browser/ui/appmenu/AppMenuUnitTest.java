@@ -53,9 +53,11 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.chrome.browser.ui.appmenu.AppMenu.AppMenuPopup;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuHandler.AppMenuItemType;
+import org.chromium.ui.UiUtils;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.hierarchicalmenu.FlyoutController;
 import org.chromium.ui.hierarchicalmenu.HierarchicalMenuController;
+import org.chromium.ui.listmenu.ListMenuUtils;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.modelutil.ModelListAdapter;
@@ -63,6 +65,7 @@ import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.widget.AnchoredPopupWindow;
 
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 /** Unit tests for {@link AppMenu} and {@link AppMenuPopup}. */
@@ -437,5 +440,38 @@ public class AppMenuUnitTest {
 
         assertNull(withShortcut.get(AppMenuItemProperties.SHORTCUT_TEXT));
         assertEquals("", withEmptyShortcut.get(AppMenuItemProperties.SHORTCUT_TEXT));
+    }
+
+    @Test
+    public void testShowAndFlyout_twoColumnWidth() {
+        mMenuList.clear();
+        mMenuList.add(new ListItem(AppMenuItemType.STANDARD, createMenuItemModel("A".repeat(165))));
+        PropertyModel shortcutModel = createMenuItemModel("B");
+        shortcutModel.set(AppMenuItemProperties.SHORTCUT_TEXT, "Ctrl+Shift+Backspace");
+        mMenuList.add(new ListItem(AppMenuItemType.STANDARD, shortcutModel));
+
+        showMenu(new Rect(0, 0, 1000, 1000), /* isFromPointer= */ false);
+        ArgumentCaptor<AppMenuPopup> popupCaptor = ArgumentCaptor.forClass(AppMenuPopup.class);
+        verify(mHierarchicalMenuController)
+                .setupFlyoutController(any(), popupCaptor.capture(), any(), any());
+        PopupWindow popup = popupCaptor.getValue().getMainPopup();
+        Rect bgPadding = new Rect();
+        popup.getContentView().getBackground().getPadding(bgPadding);
+
+        int singleRowWidth =
+                UiUtils.computeListAdapterContentDimensions(mAdapter, mAppMenu.getListView())[0];
+        int expectedWidth =
+                ListMenuUtils.computeMenuContentDimensions(
+                        mAdapter, mAppMenu.getListView(), Set.of())[0];
+        assertTrue(expectedWidth > singleRowWidth);
+        assertEquals(expectedWidth, popup.getWidth() - bgPadding.left - bgPadding.right);
+
+        AppMenuPopup flyout =
+                mAppMenu.createAndShowFlyoutPopup(
+                        mAdapter, getAnchorView(), () -> {}, (v, x, y, oldX, oldY) -> {});
+        View flyoutContent = flyout.getContentView();
+        int flyoutPadding = flyoutContent.getPaddingLeft() + flyoutContent.getPaddingRight();
+        assertEquals(expectedWidth, flyoutContent.getMeasuredWidth() - flyoutPadding);
+        flyout.dismiss();
     }
 }

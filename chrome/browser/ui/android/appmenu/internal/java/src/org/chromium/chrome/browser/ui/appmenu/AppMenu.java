@@ -59,6 +59,7 @@ import org.chromium.ui.hierarchicalmenu.FlyoutController;
 import org.chromium.ui.hierarchicalmenu.FlyoutController.FlyoutHandler;
 import org.chromium.ui.hierarchicalmenu.HierarchicalMenuController;
 import org.chromium.ui.interpolators.Interpolators;
+import org.chromium.ui.listmenu.ListMenuUtils;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.widget.AnchoredPopupWindow;
@@ -68,6 +69,7 @@ import org.chromium.ui.widget.UiWidgetFactory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Shows a popup of menu items anchored to a host view.
@@ -452,7 +454,8 @@ class AppMenu implements OnKeyListener {
         int contentWidth =
                 mAdapter == null
                         ? 0
-                        : UiUtils.computeListAdapterContentDimensions(mAdapter, mListView)[0];
+                        : ListMenuUtils.computeMenuContentDimensions(mAdapter, mListView, Set.of())[
+                                0];
         int minWidth = context.getResources().getDimensionPixelSize(R.dimen.menu_width_min);
         int menuMaxWidth = context.getResources().getDimensionPixelSize(R.dimen.menu_width_max);
         int margin = context.getResources().getDimensionPixelSize(R.dimen.menu_horizontal_margin);
@@ -467,7 +470,9 @@ class AppMenu implements OnKeyListener {
             // keyboard shortcuts hidden to save cycles.
             boolean didHideShortcuts = clearShortcutHints(mAdapter);
             if (didHideShortcuts) {
-                contentWidth = UiUtils.computeListAdapterContentDimensions(mAdapter, mListView)[0];
+                contentWidth =
+                        ListMenuUtils.computeMenuContentDimensions(mAdapter, mListView, Set.of())[
+                                0];
                 menuWidth =
                         UiUtils.computeMenuWidth(
                                 contentWidth,
@@ -667,7 +672,8 @@ class AppMenu implements OnKeyListener {
                 mContext.getResources().getDimensionPixelSize(R.dimen.flyout_menu_max_width)
                         + lateralPadding;
         int menuWidth =
-                UiUtils.computeListAdapterContentDimensions(adapter, listView)[0] + lateralPadding;
+                ListMenuUtils.computeMenuContentDimensions(adapter, listView, Set.of())[0]
+                        + lateralPadding;
 
         assert mMenuSpec != null;
         AnchoredPopupWindow popup =
