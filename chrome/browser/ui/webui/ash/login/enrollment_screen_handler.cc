@@ -184,6 +184,7 @@ void EnrollmentScreenHandler::Show() {
 
 void EnrollmentScreenHandler::Hide() {
   show_on_init_ = false;
+  gaia_cookie_retriever_.reset();
 }
 
 void EnrollmentScreenHandler::ShowSigninScreen() {
@@ -298,6 +299,7 @@ void EnrollmentScreenHandler::ShowOtherError(
 
 void EnrollmentScreenHandler::Shutdown() {
   shutdown_ = true;
+  gaia_cookie_retriever_.reset();
 }
 
 base::WeakPtr<EnrollmentScreenView> EnrollmentScreenHandler::AsWeakPtr() {
@@ -685,13 +687,11 @@ void EnrollmentScreenHandler::HandleCompleteLogin(const std::string& user,
   signin_artifacts.password = password;
   signin_artifacts.using_saml = using_saml;
 
-  if (!gaia_cookie_retriever_) {
-    gaia_cookie_retriever_ = std::make_unique<GaiaCookieRetriever>(
-        signin_partition_name_, signin_partition_manager,
-        base::BindOnce(&EnrollmentScreenHandler::OnCookieWaitTimeout,
-                       weak_ptr_factory_.GetWeakPtr()),
-        use_fake_login_for_testing_);
-  }
+  gaia_cookie_retriever_ = std::make_unique<GaiaCookieRetriever>(
+      signin_partition_name_, signin_partition_manager,
+      base::BindOnce(&EnrollmentScreenHandler::OnCookieWaitTimeout,
+                     weak_ptr_factory_.GetWeakPtr()),
+      use_fake_login_for_testing_);
 
   gaia_cookie_retriever_->RetrieveCookies(
       base::BindOnce(&EnrollmentScreenHandler::CompleteAuthWithCookies,
@@ -792,6 +792,7 @@ void EnrollmentScreenHandler::ShowErrorMessage(std::string_view message,
 }
 
 void EnrollmentScreenHandler::DoShow() {
+  gaia_cookie_retriever_.reset();
   if (config_.is_automatic_enrollment()) {
     // Don't need sign-in partition for automatic enrollment.
     DoShowWithData(ScreenDataForAutomaticEnrollment());

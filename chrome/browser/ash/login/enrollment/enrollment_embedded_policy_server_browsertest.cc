@@ -14,6 +14,7 @@
 #include "base/check_deref.h"
 #include "base/command_line.h"
 #include "base/test/gtest_util.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/values.h"
@@ -72,6 +73,7 @@
 #include "components/strings/grit/components_strings.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/test_utils.h"
+#include "google_apis/gaia/fake_gaia.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "net/http/http_status_code.h"
 
@@ -181,6 +183,10 @@ class EnrollmentEmbeddedPolicyServerBase : public OobeBaseTest {
     ASSERT_FALSE(InstallAttributes::Get()->IsEnterpriseManaged());
     WaitForGaiaPageBackButtonUpdate();
 
+    SignInOnEnrollmentScreen(enroll_kiosk);
+  }
+
+  void SignInOnEnrollmentScreen(bool enroll_kiosk = false) {
     SigninFrameJS().TypeIntoPath(FakeGaiaMixin::kFakeUserEmail,
                                  FakeGaiaMixin::kEmailPath);
     test::OobeJS().ClickOnPath(kPrimaryButton);
@@ -454,6 +460,45 @@ IN_PROC_BROWSER_TEST_F(EnrollmentEmbeddedPolicyServerBase,
   EXPECT_FALSE(StartupUtils::IsDeviceRegistered(
       CHECK_DEREF(g_browser_process->local_state())));
   EXPECT_FALSE(InstallAttributes::Get()->IsEnterpriseManaged());
+}
+
+// Regression test for crbug.com/580319661: retrying enrollment after an error
+// creates a new sign-in storage partition, and completing GAIA sign-in again
+// must retrieve cookies from the new partition and succeed.
+IN_PROC_BROWSER_TEST_F(EnrollmentEmbeddedPolicyServerBase,
+                       EnrollmentErrorThenRetrySucceeds) {
+  base::ScopedAllowBlockingForTesting allow_io;
+  policy_server_.SetAvailableLicenses(/*has_enterpise_license=*/false,
+                                      /*has_kiosk_license=*/false);
+
+  TriggerEnrollmentAndSignInSuccessfully();
+
+  enrollment_ui_.WaitForStep(test::ui::kEnrollmentStepError);
+  enrollment_ui_.ExpectErrorMessage(
+      IDS_ENTERPRISE_ENROLLMENT_MISSING_LICENSES_ERROR, /*can_retry=*/true);
+
+  policy_server_.SetAvailableLicenses(/*has_enterpise_license=*/true,
+                                      /*has_kiosk_license=*/false);
+  auto gaia_page_waiter = CreateGaiaPageEventWaiter("backButton");
+  enrollment_ui_.RetryAndWaitForSigninStep();
+  gaia_page_waiter->Wait();
+
+  // Retrying enrollment asynchronously revokes the previous OAuth refresh token
+  // on FakeGaia. Wait for the revoke to complete before re-issuing FakeGaia's
+  // default token so the revoke cannot erase the re-issued entry.
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !fake_gaia_.fake_gaia()->HasAccessTokenForAuthToken(
+        FakeGaiaMixin::kFakeRefreshToken);
+  }));
+  fake_gaia_.SetupFakeGaiaForLoginWithDefaults();
+
+  SignInOnEnrollmentScreen();
+
+  enrollment_ui_.WaitForStep(test::ui::kEnrollmentStepSuccess);
+  test::OobeJS().ExpectTrue("Oobe.isEnrollmentSuccessfulForTest()");
+  EXPECT_TRUE(StartupUtils::IsDeviceRegistered(
+      CHECK_DEREF(g_browser_process->local_state())));
+  EXPECT_TRUE(InstallAttributes::Get()->IsCloudManaged());
 }
 
 IN_PROC_BROWSER_TEST_F(EnrollmentEmbeddedPolicyServerBase,
