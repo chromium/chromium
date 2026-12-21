@@ -339,7 +339,9 @@ void PopulateChromeWebUIFrameBindersPartsDesktop(
       map);
 #endif  // !defined(OFFICIAL_BUILD)
 
-  if (base::FeatureList::IsEnabled(ntp_features::kNtpTabGroupsModule)) {
+  if (base::FeatureList::IsEnabled(ntp_features::kNtpTabGroupsModule) ||
+      (base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform) &&
+       ntp_features::kNtpWidgetPlatformTabGroupsParam.Get())) {
     RegisterWebUIControllerInterfaceBinder<ntp::tab_groups::mojom::PageHandler,
                                            NewTabPageUI>(map);
   }

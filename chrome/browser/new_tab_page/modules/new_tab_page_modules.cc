@@ -63,6 +63,11 @@ std::vector<ModuleIdDetail> MakeWidgetIdDetails(bool is_managed_profile,
     details.emplace_back(ntp_modules::kChromeShortcutsModuleId,
                          IDS_NTP_MODULES_CHROME_SHORTCUTS_TITLE);
   }
+
+  if (ntp_features::kNtpWidgetPlatformTabGroupsParam.Get()) {
+    details.emplace_back(ntp_modules::kTabGroupsModuleId,
+                         IDS_NTP_MODULES_TAB_GROUPS_TITLE);
+  }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
   if (ntp_features::kNtpWidgetPlatformOpenWindowsParam.Get()) {

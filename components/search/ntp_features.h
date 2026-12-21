@@ -365,6 +365,10 @@ extern const base::FeatureParam<base::TimeDelta> kNtpRecentlyClosedMaxTimeParam;
 // `kNtpWidgetPlatform` is enabled.
 extern const base::FeatureParam<bool> kNtpWidgetPlatformOpenWindowsParam;
 
+// Parameter determining whether the Tab Groups widget is enabled when
+// `kNtpWidgetPlatform` is enabled.
+extern const base::FeatureParam<bool> kNtpWidgetPlatformTabGroupsParam;
+
 // Returns the timeout after which the load of a module should be aborted.
 base::TimeDelta GetModulesLoadTimeout();
 

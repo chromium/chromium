@@ -645,6 +645,9 @@ const base::FeatureParam<base::TimeDelta> kNtpRecentlyClosedMaxTimeParam(
 const base::FeatureParam<bool> kNtpWidgetPlatformOpenWindowsParam{
     &ntp_features::kNtpWidgetPlatform, "open_windows", true};
 
+const base::FeatureParam<bool> kNtpWidgetPlatformTabGroupsParam{
+    &ntp_features::kNtpWidgetPlatform, "tab_groups", true};
+
 base::TimeDelta GetModulesLoadTimeout() {
   std::string param_value = base::GetFieldTrialParamValueByFeature(
       kNtpModulesLoadTimeoutMilliseconds,

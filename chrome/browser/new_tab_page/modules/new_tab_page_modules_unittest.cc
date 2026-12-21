@@ -103,6 +103,14 @@ constexpr bool IsChromeShortcutsSupportedOnOs() {
 #endif
 }
 
+constexpr bool IsTabGroupsSupportedOnOs() {
+#if BUILDFLAG(IS_ANDROID)
+  return false;
+#else
+  return true;
+#endif
+}
+
 }  // namespace
 
 class NewTabPageModulesTest : public testing::Test {
@@ -168,11 +176,10 @@ TEST_F(NewTabPageModulesTest,
        MakeModuleIdDetails_WidgetPlatformPopulatesStructCorrectly) {
   base::test::ScopedFeatureList features;
   features.InitWithFeatures(
-      /*enabled_features=*/{ntp_features::kNtpTabGroupsModule,
-                            ntp_features::kNtpWidgetPlatform,
+      /*enabled_features=*/{ntp_features::kNtpWidgetPlatform,
                             launchpad::features::kLaunchpad},
-      /*disabled_features=*/{
-          ntp_features::kNtpMostRelevantTabResumptionModule});
+      /*disabled_features=*/{ntp_features::kNtpMostRelevantTabResumptionModule,
+                             ntp_features::kNtpTabGroupsModule});
   identity_test_env().SetCookieAccounts(
       {{kSampleUserEmail, signin::GetTestGaiaIdForEmail(kSampleUserEmail)}});
 
@@ -180,7 +187,8 @@ TEST_F(NewTabPageModulesTest,
       ntp::MakeModuleIdDetails(/*is_managed_profile=*/false,
                                /*profile=*/&profile());
   const size_t expected_size = 5u + (IsDriveSupportedOnOs() ? 1u : 0u) +
-                               (IsChromeShortcutsSupportedOnOs() ? 1u : 0u);
+                               (IsChromeShortcutsSupportedOnOs() ? 1u : 0u) +
+                               (IsTabGroupsSupportedOnOs() ? 1u : 0u);
   ASSERT_EQ(expected_size, module_id_details.size());
   size_t index = 0;
   const auto& calendar_details = module_id_details[index++];
@@ -217,6 +225,13 @@ TEST_F(NewTabPageModulesTest,
     EXPECT_EQ(IDS_NTP_MODULES_CHROME_SHORTCUTS_TITLE,
               chrome_shortcuts_details.name_message_id_);
     EXPECT_EQ(std::nullopt, chrome_shortcuts_details.description_message_id_);
+  }
+  if (IsTabGroupsSupportedOnOs()) {
+    const auto& tab_groups_details = module_id_details[index++];
+    EXPECT_EQ(ntp_modules::kTabGroupsModuleId, tab_groups_details.id_);
+    EXPECT_EQ(IDS_NTP_MODULES_TAB_GROUPS_TITLE,
+              tab_groups_details.name_message_id_);
+    EXPECT_EQ(std::nullopt, tab_groups_details.description_message_id_);
   }
   const auto& open_windows_details = module_id_details[index++];
   EXPECT_EQ(ntp_modules::kOpenWindowsModuleId, open_windows_details.id_);
@@ -732,16 +747,37 @@ TEST_F(NewTabPageModulesTest, MakeModuleIdDetails_OpenWindowsWidgetDisabled) {
   }
 }
 
+TEST_F(NewTabPageModulesTest, MakeModuleIdDetails_TabGroupsParamDisabled) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeaturesAndParameters(
+      /*enabled_features=*/
+      {{ntp_features::kNtpWidgetPlatform,
+        {{ntp_features::kNtpWidgetPlatformTabGroupsParam.name, "false"}}},
+       {launchpad::features::kLaunchpad, {}}},
+      /*disabled_features=*/ntp::ComputeDisabledFeaturesList(
+          ntp::kAllModuleFeatures, {ntp_features::kNtpWidgetPlatform}));
+  identity_test_env().SetCookieAccounts(
+      {{kSampleUserEmail, signin::GetTestGaiaIdForEmail(kSampleUserEmail)}});
+
+  const std::vector<ntp::ModuleIdDetail> module_id_details =
+      ntp::MakeModuleIdDetails(/*is_managed_profile=*/false,
+                               /*profile=*/&profile());
+  EXPECT_FALSE(HasModuleId(module_id_details, ntp_modules::kTabGroupsModuleId));
+  EXPECT_TRUE(HasModuleId(module_id_details, ntp_modules::kLaunchpadModuleId));
+}
+
 TEST_F(
     NewTabPageModulesTest,
     MakeModuleIdDetails_WidgetPlatformFallsBackToLegacyWhenModulesVisibleManaged) {
   base::test::ScopedFeatureList features;
-  const std::vector<base::test::FeatureRef> enabled_features = {
-      ntp_features::kNtpWidgetPlatform, ntp_features::kNtpTabGroupsModule};
-  features.InitWithFeatures(
-      /*enabled_features=*/enabled_features,
+  features.InitWithFeaturesAndParameters(
+      /*enabled_features=*/
+      {{ntp_features::kNtpWidgetPlatform,
+        {{ntp_features::kNtpWidgetPlatformTabGroupsParam.name, "false"}}},
+       {ntp_features::kNtpTabGroupsModule, {}}},
       /*disabled_features=*/ntp::ComputeDisabledFeaturesList(
-          ntp::kAllModuleFeatures, enabled_features));
+          ntp::kAllModuleFeatures, {ntp_features::kNtpWidgetPlatform,
+                                    ntp_features::kNtpTabGroupsModule}));
 
   // With `prefs::kNtpModulesVisible` unmanaged, widget platform widgets are
   // returned instead of legacy modules.
