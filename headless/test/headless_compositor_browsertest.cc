@@ -80,6 +80,8 @@ HEADLESS_COMPOSITOR_TEST(MAYBE_CompositorCssAnimation,
 HEADLESS_COMPOSITOR_TEST(VirtualTimeCancelClientRedirect,
                          "virtual-time/virtual-time-cancel-client-redirect.js")
 HEADLESS_COMPOSITOR_TEST(DoubleBeginFrame, "virtual-time/double-begin-frame.js")
+HEADLESS_COMPOSITOR_TEST(BeginFrameOutOfRange,
+                         "virtual-time/begin-frame-out-of-range.js")
 HEADLESS_COMPOSITOR_TEST(RendererHelloWorld,
                          "virtual-time/renderer-hello-world.js")
 HEADLESS_COMPOSITOR_TEST(RendererOverrideTitleJsEnabled,

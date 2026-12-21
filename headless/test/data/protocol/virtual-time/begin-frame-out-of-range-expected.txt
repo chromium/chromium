@@ -1,0 +1,7 @@
+Tests that beginFrame rejects frameTimeTicks and interval values that do not fit into a base::TimeTicks or base::TimeDelta.
+beginFrame({"frameTimeTicks":-1e+308,"interval":1e+308}): error: frameTimeTicks is out of range
+beginFrame({"frameTimeTicks":1e+308,"interval":1}): error: frameTimeTicks is out of range
+beginFrame({"frameTimeTicks":-1e+308}): error: frameTimeTicks is out of range
+beginFrame({"frameTimeTicks":1,"interval":1e+308}): error: interval is out of range
+beginFrame({"frameTimeTicks":9000000000000000,"interval":9000000000000000}): error: frameTimeTicks + interval is out of range
+beginFrame({"interval":1e-308}): error: interval is out of range

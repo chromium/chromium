@@ -177,6 +177,11 @@ void HeadlessHandler::BeginFrame(std::optional<double> in_frame_time_ticks,
   if (in_frame_time_ticks.has_value()) {
     frame_time_ticks =
         base::TimeTicks() + base::Milliseconds(in_frame_time_ticks.value());
+    if (frame_time_ticks.is_inf()) {
+      callback->sendFailure(
+          Response::InvalidParams("frameTimeTicks is out of range"));
+      return;
+    }
   } else {
     frame_time_ticks = base::TimeTicks::Now();
   }
@@ -189,11 +194,21 @@ void HeadlessHandler::BeginFrame(std::optional<double> in_frame_time_ticks,
       return;
     }
     interval = base::Milliseconds(interval_double);
+    if (!interval.is_positive() || interval.is_inf()) {
+      callback->sendFailure(
+          Response::InvalidParams("interval is out of range"));
+      return;
+    }
   } else {
     interval = viz::BeginFrameArgs::DefaultInterval();
   }
 
   base::TimeTicks deadline = frame_time_ticks + interval;
+  if (deadline.is_inf()) {
+    callback->sendFailure(
+        Response::InvalidParams("frameTimeTicks + interval is out of range"));
+    return;
+  }
 
   BitmapEncoder encoder;
   if (screenshot) {
