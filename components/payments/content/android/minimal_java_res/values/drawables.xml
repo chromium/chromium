@@ -12,4 +12,5 @@ found in the LICENSE file.
     <drawable name="googlepay_pill_with_gradient">@drawable/google_pay</drawable>
     <drawable name="googlepay_with_gradient">@drawable/google_pay</drawable>
     <drawable name="googlewallet">@drawable/google_pay</drawable>
+    <drawable name="googlewallet_with_gradient">@drawable/google_pay</drawable>
 </resources>

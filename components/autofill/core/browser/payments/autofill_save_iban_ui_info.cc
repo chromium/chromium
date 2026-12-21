@@ -64,15 +64,18 @@ AutofillSaveIbanUiInfo AutofillSaveIbanUiInfo::CreateForUploadSave(
     const LegalMessageLines& legal_message_lines) {
   bool is_wallet_branding_v2_enabled =
       base::FeatureList::IsEnabled(features::kAutofillEnableWalletBrandingV2);
+  bool is_gradient_google_logos_enabled = base::FeatureList::IsEnabled(
+      features::kAutofillEnableGradientGoogleLogos);
 
   int logo_icon_id;
   if (is_wallet_branding_v2_enabled) {
-    logo_icon_id = base::FeatureList::IsEnabled(
-                       features::kAutofillEnableGradientGoogleLogos)
+    logo_icon_id = is_gradient_google_logos_enabled
                        ? IDR_AUTOFILL_GOOGLE_WALLET_ICON_WITH_GRADIENT
                        : IDR_AUTOFILL_GOOGLE_WALLET_ICON;
   } else {
-    logo_icon_id = IDR_AUTOFILL_GOOGLE_WALLET;
+    logo_icon_id = is_gradient_google_logos_enabled
+                       ? IDR_AUTOFILL_GOOGLE_WALLET_WITH_GRADIENT
+                       : IDR_AUTOFILL_GOOGLE_WALLET;
   }
 
   return CreateAutofillSaveIbanUiInfo(

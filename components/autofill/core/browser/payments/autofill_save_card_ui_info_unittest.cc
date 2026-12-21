@@ -560,16 +560,18 @@ TEST_P(AutofillSaveCardUiInfoTestForUploadSave,
 TEST_P(AutofillSaveCardUiInfoTestForUploadSave,
        VerifyAttributesForCardSaveOnlyBottomSheet) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(
-      features::kAutofillEnableWalletBrandingV2);
+  scoped_feature_list.InitWithFeatures(
+      /*enabled_features=*/{features::kAutofillEnableWalletBrandingV2,
+                            features::kAutofillEnableGradientGoogleLogos},
+      /*disabled_features=*/{});
 
   auto ui_info = AutofillSaveCardUiInfoForUploadSaveForTest(
       /*options=*/{.card_save_type = CardSaveType::kCardSaveOnly},
       is_chrome_branded());
 
-  EXPECT_EQ(ui_info.logo_icon_id, is_chrome_branded()
-                                      ? IDR_AUTOFILL_GOOGLE_WALLET_ICON
-                                      : IDR_INFOBAR_AUTOFILL_CC);
+  EXPECT_EQ(ui_info.logo_icon_id,
+            is_chrome_branded() ? IDR_AUTOFILL_GOOGLE_WALLET_ICON_WITH_GRADIENT
+                                : IDR_INFOBAR_AUTOFILL_CC);
   EXPECT_EQ(ui_info.title_text,
             l10n_util::GetStringUTF16(
                 is_chrome_branded()
@@ -585,20 +587,39 @@ TEST_P(AutofillSaveCardUiInfoTestForUploadSave,
             l10n_util::GetStringUTF16(IDS_AUTOFILL_SAVE_CARD_INFOBAR_ACCEPT));
 }
 
-// Verify that AutofillSaveCardUiInfo attributes are correctly set for the
-// upload-card-only-save bottom sheet when Wallet branding V2 is disabled.
+// Verify that AutofillSaveCardUiInfo uses the non-gradient Wallet icon for the
+// upload-card-only-save bottom sheet when gradient Google logos are disabled.
 TEST_P(AutofillSaveCardUiInfoTestForUploadSave,
-       VerifyAttributesForCardSaveOnlyBottomSheet_WalletBrandingV2Disabled) {
+       VerifyAttributesForCardSaveOnlyBottomSheet_GradientGoogleLogosDisabled) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndDisableFeature(
-      features::kAutofillEnableWalletBrandingV2);
+  scoped_feature_list.InitWithFeatures(
+      /*enabled_features=*/{features::kAutofillEnableWalletBrandingV2},
+      /*disabled_features=*/{features::kAutofillEnableGradientGoogleLogos});
 
   auto ui_info = AutofillSaveCardUiInfoForUploadSaveForTest(
       /*options=*/{.card_save_type = CardSaveType::kCardSaveOnly},
       is_chrome_branded());
 
   EXPECT_EQ(ui_info.logo_icon_id, is_chrome_branded()
-                                      ? IDR_AUTOFILL_GOOGLE_WALLET
+                                      ? IDR_AUTOFILL_GOOGLE_WALLET_ICON
+                                      : IDR_INFOBAR_AUTOFILL_CC);
+}
+
+// Verify that AutofillSaveCardUiInfo attributes are correctly set for the
+// upload-card-only-save bottom sheet when Wallet branding V2 is disabled.
+TEST_P(AutofillSaveCardUiInfoTestForUploadSave,
+       VerifyAttributesForCardSaveOnlyBottomSheet_WalletBrandingV2Disabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      /*enabled_features=*/{features::kAutofillEnableGradientGoogleLogos},
+      /*disabled_features=*/{features::kAutofillEnableWalletBrandingV2});
+
+  auto ui_info = AutofillSaveCardUiInfoForUploadSaveForTest(
+      /*options=*/{.card_save_type = CardSaveType::kCardSaveOnly},
+      is_chrome_branded());
+
+  EXPECT_EQ(ui_info.logo_icon_id, is_chrome_branded()
+                                      ? IDR_AUTOFILL_GOOGLE_WALLET_WITH_GRADIENT
                                       : IDR_INFOBAR_AUTOFILL_CC);
   EXPECT_EQ(
       ui_info.title_text,
@@ -615,21 +636,44 @@ TEST_P(AutofillSaveCardUiInfoTestForUploadSave,
             l10n_util::GetStringUTF16(IDS_AUTOFILL_SAVE_CARD_INFOBAR_ACCEPT));
 }
 
+// Verify that AutofillSaveCardUiInfo uses the non-gradient wide Wallet logo for
+// the upload-card-only-save bottom sheet when Wallet branding V2 and gradient
+// Google logos are disabled.
+TEST_P(
+    AutofillSaveCardUiInfoTestForUploadSave,
+    VerifyAttributesForCardSaveOnlyBottomSheet_WalletBrandingV2Disabled_GradientGoogleLogosDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      /*enabled_features=*/{},
+      /*disabled_features=*/{features::kAutofillEnableWalletBrandingV2,
+                             features::kAutofillEnableGradientGoogleLogos});
+
+  auto ui_info = AutofillSaveCardUiInfoForUploadSaveForTest(
+      /*options=*/{.card_save_type = CardSaveType::kCardSaveOnly},
+      is_chrome_branded());
+
+  EXPECT_EQ(ui_info.logo_icon_id, is_chrome_branded()
+                                      ? IDR_AUTOFILL_GOOGLE_WALLET
+                                      : IDR_INFOBAR_AUTOFILL_CC);
+}
+
 // Verify that AutofillSaveCardUiInfo attributes are correctly set for the
 // upload-card-save-with-CVC bottom sheet.
 TEST_P(AutofillSaveCardUiInfoTestForUploadSave,
        VerifyAttributesForCardSaveWithCvcBottomSheet) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(
-      features::kAutofillEnableWalletBrandingV2);
+  scoped_feature_list.InitWithFeatures(
+      /*enabled_features=*/{features::kAutofillEnableWalletBrandingV2,
+                            features::kAutofillEnableGradientGoogleLogos},
+      /*disabled_features=*/{});
 
   auto ui_info = AutofillSaveCardUiInfoForUploadSaveForTest(
       /*options=*/{.card_save_type = CardSaveType::kCardSaveWithCvc},
       is_chrome_branded());
 
-  EXPECT_EQ(ui_info.logo_icon_id, is_chrome_branded()
-                                      ? IDR_AUTOFILL_GOOGLE_WALLET_ICON
-                                      : IDR_INFOBAR_AUTOFILL_CC);
+  EXPECT_EQ(ui_info.logo_icon_id,
+            is_chrome_branded() ? IDR_AUTOFILL_GOOGLE_WALLET_ICON_WITH_GRADIENT
+                                : IDR_INFOBAR_AUTOFILL_CC);
   EXPECT_EQ(ui_info.title_text,
             l10n_util::GetStringUTF16(
                 is_chrome_branded()
@@ -645,20 +689,41 @@ TEST_P(AutofillSaveCardUiInfoTestForUploadSave,
             l10n_util::GetStringUTF16(IDS_AUTOFILL_SAVE_CARD_INFOBAR_ACCEPT));
 }
 
-// Verify that AutofillSaveCardUiInfo attributes are correctly set for the
-// upload-card-save-with-CVC bottom sheet when Wallet branding V2 is disabled.
-TEST_P(AutofillSaveCardUiInfoTestForUploadSave,
-       VerifyAttributesForCardSaveWithCvcBottomSheet_WalletBrandingV2Disabled) {
+// Verify that AutofillSaveCardUiInfo uses the non-gradient Wallet icon for the
+// upload-card-save-with-CVC bottom sheet when gradient Google logos are
+// disabled.
+TEST_P(
+    AutofillSaveCardUiInfoTestForUploadSave,
+    VerifyAttributesForCardSaveWithCvcBottomSheet_GradientGoogleLogosDisabled) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndDisableFeature(
-      features::kAutofillEnableWalletBrandingV2);
+  scoped_feature_list.InitWithFeatures(
+      /*enabled_features=*/{features::kAutofillEnableWalletBrandingV2},
+      /*disabled_features=*/{features::kAutofillEnableGradientGoogleLogos});
 
   auto ui_info = AutofillSaveCardUiInfoForUploadSaveForTest(
       /*options=*/{.card_save_type = CardSaveType::kCardSaveWithCvc},
       is_chrome_branded());
 
   EXPECT_EQ(ui_info.logo_icon_id, is_chrome_branded()
-                                      ? IDR_AUTOFILL_GOOGLE_WALLET
+                                      ? IDR_AUTOFILL_GOOGLE_WALLET_ICON
+                                      : IDR_INFOBAR_AUTOFILL_CC);
+}
+
+// Verify that AutofillSaveCardUiInfo attributes are correctly set for the
+// upload-card-save-with-CVC bottom sheet when Wallet branding V2 is disabled.
+TEST_P(AutofillSaveCardUiInfoTestForUploadSave,
+       VerifyAttributesForCardSaveWithCvcBottomSheet_WalletBrandingV2Disabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      /*enabled_features=*/{features::kAutofillEnableGradientGoogleLogos},
+      /*disabled_features=*/{features::kAutofillEnableWalletBrandingV2});
+
+  auto ui_info = AutofillSaveCardUiInfoForUploadSaveForTest(
+      /*options=*/{.card_save_type = CardSaveType::kCardSaveWithCvc},
+      is_chrome_branded());
+
+  EXPECT_EQ(ui_info.logo_icon_id, is_chrome_branded()
+                                      ? IDR_AUTOFILL_GOOGLE_WALLET_WITH_GRADIENT
                                       : IDR_INFOBAR_AUTOFILL_CC);
   EXPECT_EQ(ui_info.title_text,
             l10n_util::GetStringUTF16(
@@ -673,6 +738,27 @@ TEST_P(AutofillSaveCardUiInfoTestForUploadSave,
           : u"");
   EXPECT_EQ(ui_info.confirm_text,
             l10n_util::GetStringUTF16(IDS_AUTOFILL_SAVE_CARD_INFOBAR_ACCEPT));
+}
+
+// Verify that AutofillSaveCardUiInfo uses the non-gradient wide Wallet logo for
+// the upload-card-save-with-CVC bottom sheet when Wallet branding V2 and
+// gradient Google logos are disabled.
+TEST_P(
+    AutofillSaveCardUiInfoTestForUploadSave,
+    VerifyAttributesForCardSaveWithCvcBottomSheet_WalletBrandingV2Disabled_GradientGoogleLogosDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      /*enabled_features=*/{},
+      /*disabled_features=*/{features::kAutofillEnableWalletBrandingV2,
+                             features::kAutofillEnableGradientGoogleLogos});
+
+  auto ui_info = AutofillSaveCardUiInfoForUploadSaveForTest(
+      /*options=*/{.card_save_type = CardSaveType::kCardSaveWithCvc},
+      is_chrome_branded());
+
+  EXPECT_EQ(ui_info.logo_icon_id, is_chrome_branded()
+                                      ? IDR_AUTOFILL_GOOGLE_WALLET
+                                      : IDR_INFOBAR_AUTOFILL_CC);
 }
 
 // Verify that AutofillSaveCardUiInfo attributes are correctly set for the
