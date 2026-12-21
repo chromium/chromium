@@ -1029,6 +1029,63 @@ public class SelectionPopupControllerTest {
     }
 
     @Test
+    public void testCacheHitDoesNotBypassClassificationAfterEmptyResult() {
+        verifyClassificationRetriedAfterEmptyResult(resultForNoChange());
+    }
+
+    @Test
+    public void testCacheHitDoesNotBypassClassificationAfterEmptyResult_textOnlyRetry() {
+        SelectionClient.Result textOnlyResult = new SelectionClient.Result();
+        textOnlyResult.text = AMPHITHEATRE_FULL;
+        verifyClassificationRetriedAfterEmptyResult(textOnlyResult);
+    }
+
+    private void verifyClassificationRetriedAfterEmptyResult(SelectionClient.Result retryResult) {
+        Assert.assertNull(mController.getSelectionMenuCachedResultForTesting());
+
+        mView.mActionModeForStart = mActionMode;
+
+        // An empty result is what the SelectionClient delivers when classification fails or times
+        // out.
+        mTestSelectionClient.setResult(new SelectionClient.Result());
+        mController.setSelectionClient(mTestSelectionClient);
+
+        // First show: the menu built from the empty result is cached.
+        showSelectionMenu(
+                mController,
+                AMPHITHEATRE_FULL,
+                /* selectionStartOffset= */ 0,
+                MenuSourceType.MOUSE);
+        mController.getPendingSelectionMenu(MenuType.FLOATING);
+
+        Mockito.verify(mTestSelectionClient, times(1)).requestSelectionPopupUpdates(anyBoolean());
+        Assert.assertNotNull(mController.getSelectionMenuCachedResultForTesting());
+
+        // Second show (same selection): the cached entry holds no real classification, so the
+        // request has to be made again instead of reusing the failure.
+        mTestSelectionClient.setResult(retryResult);
+        showSelectionMenu(
+                mController,
+                AMPHITHEATRE_FULL,
+                /* selectionStartOffset= */ 0,
+                MenuSourceType.MOUSE);
+        mController.getPendingSelectionMenu(MenuType.FLOATING);
+
+        Mockito.verify(mTestSelectionClient, times(2)).requestSelectionPopupUpdates(anyBoolean());
+        Assert.assertSame(retryResult, mController.getClassificationResult());
+
+        // Third show (same selection): Cache hit, the retry result replaced the empty one.
+        showSelectionMenu(
+                mController,
+                AMPHITHEATRE_FULL,
+                /* selectionStartOffset= */ 0,
+                MenuSourceType.MOUSE);
+
+        Mockito.verify(mTestSelectionClient, times(2)).requestSelectionPopupUpdates(anyBoolean());
+        Assert.assertSame(retryResult, mController.getClassificationResult());
+    }
+
+    @Test
     public void testMenuCacheClearedOnWindowAndroidChanged() {
         showSelectionMenu(
                 mController,

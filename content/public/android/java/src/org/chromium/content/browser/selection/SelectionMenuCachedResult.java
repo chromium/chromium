@@ -64,6 +64,21 @@ public class SelectionMenuCachedResult {
     }
 
     /**
+     * @return whether the cached classification result can stand in for a new classification
+     *     request. This is not the case when there is no result, or when the result is empty, which
+     *     is what gets delivered when classification failed or timed out.
+     */
+    boolean canSkipClassification() {
+        return mClassificationResult != null && !isEmptyResult(mClassificationResult);
+    }
+
+    private static boolean isEmptyResult(SelectionClient.Result result) {
+        return result.text == null
+                && result.textClassification == null
+                && result.textSelection == null;
+    }
+
+    /**
      * Handles caching logic by comparing the last selection state (params) with the current one so
      * we can utilise the cached result (menu items), if there is one.
      *
@@ -102,6 +117,11 @@ public class SelectionMenuCachedResult {
         }
         if (mClassificationResult == null) {
             return true;
+        }
+        // An empty cached result comes from a failed or timed out classification. Do not let it
+        // stand in for a result that has content, otherwise it would stay in the cache.
+        if (isEmptyResult(mClassificationResult) && !isEmptyResult(classificationResult)) {
+            return false;
         }
         if ((mClassificationResult.textClassification == null)
                 != (classificationResult.textClassification == null)) {

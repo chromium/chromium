@@ -655,6 +655,8 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
             // Check if the user has re-selected the exact same text at the same offset.
             // If they did, and the delegate allows caching, we can restore the cached
             // classification result, show the menu immediately, and bypass the classifier.
+            // A cached entry without a usable classification result (none, failed or timed out)
+            // is not reused here, so that the classifier gets another chance.
             if (!noCaching && mSelectionMenuCachedResult != null) {
                 if (mSelectionMenuCachedResult.isSameSelection(
                                 getSelectedText(),
@@ -662,6 +664,7 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
                                 isSelectionPassword(),
                                 !isFocusedNodeEditable(),
                                 menuType)
+                        && mSelectionMenuCachedResult.canSkipClassification()
                         && mSelectionActionMenuDelegate.canReuseCachedSelectionMenu(menuType)) {
                     mClassificationResult = mSelectionMenuCachedResult.getClassificationResult();
                     showSelectionMenuInternal();
