@@ -787,7 +787,7 @@ if (use_blink) {
         "//ui/events/ozone/layout",
       ]
     }
-    if (use_ozone || is_mac || (is_ios && use_blink)) {
+    if (use_ozone || is_mac || is_android || (is_ios && use_blink)) {
       deps += [ "//ui/events/devices:unittests" ]
     }
 

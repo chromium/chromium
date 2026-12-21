@@ -10,6 +10,7 @@
 #include <string>
 
 #include "third_party/jni_zero/jni_zero.h"
+#include "ui/events/devices/events_devices_export.h"
 #include "ui/events/devices/input_device.h"
 #include "ui/events/devices/keyboard_device.h"
 #include "ui/events/devices/touchpad_device.h"
@@ -18,22 +19,23 @@
 
 namespace ui {
 
-KeyboardDevice KeyboardDeviceFromJavaForTesting(
+EVENTS_DEVICES_EXPORT KeyboardDevice KeyboardDeviceFromJavaForTesting(
     JNIEnv* env,
     jni_zero::JavaRef<JInputDeviceObserver_InputDeviceData> j_device);
 
-InputDevice MouseDeviceFromJavaForTesting(
+EVENTS_DEVICES_EXPORT InputDevice MouseDeviceFromJavaForTesting(
     JNIEnv* env,
     jni_zero::JavaRef<JInputDeviceObserver_InputDeviceData> j_device);
 
-TouchpadDevice TouchpadDeviceFromJavaForTesting(
+EVENTS_DEVICES_EXPORT TouchpadDevice TouchpadDeviceFromJavaForTesting(
     JNIEnv* env,
     jni_zero::JavaRef<JInputDeviceObserver_InputDeviceData> j_device);
 
-TouchscreenDevice TouchscreenDeviceFromJavaForTesting(
+EVENTS_DEVICES_EXPORT TouchscreenDevice TouchscreenDeviceFromJavaForTesting(
     JNIEnv* env,
     jni_zero::JavaRef<JInputDeviceObserver_InputDeviceData> j_device);
 
+EVENTS_DEVICES_EXPORT
 jni_zero::ScopedJavaLocalRef<JInputDeviceObserver_InputDeviceData>
 CreateInputDeviceDataForTesting(JNIEnv* env,
                                 int id,
