@@ -219,11 +219,26 @@ customize-chrome-appearance {
     display: none;
   }
 
+  /* Separate section headings from the list below them, aligning the title
+   * with list item text (removing sp-heading's 4px gap next to the hidden back
+   * button) and letting the heading grow with Android text scaling instead of
+   * clipping at sp-heading's fixed 36px height. */
+  .section > sp-heading {
+    gap: 0;
+    height: auto;
+    margin-block-end: 8px;
+    min-height: 36px;
+  }
+
   /* Section headings use the text color of native Android section headers
    * above contained lists (preference_category_text_color_contained). Their
-   * size and weight already match TextAppearance.TextMediumThick. */
+   * size and weight already match TextAppearance.TextMediumThick. Long or
+   * scaled titles wrap instead of being truncated in narrow side panels. */
   .section > sp-heading > [slot=heading] {
     color: var(--color-sys-on-surface-variant);
+    min-width: 0;
+    overflow-wrap: break-word;
+    white-space: normal;
   }
 }
 </if>

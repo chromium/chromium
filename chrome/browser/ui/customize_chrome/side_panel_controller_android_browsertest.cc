@@ -7,6 +7,7 @@
 #include <android/input.h>
 #include <android/keycodes.h>
 
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <string>
@@ -20,11 +21,13 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/process/kill.h"
+#include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_timeouts.h"
 #include "base/test/values_test_util.h"
 #include "base/time/time.h"
 #include "base/values.h"
@@ -47,6 +50,7 @@
 #include "chrome/browser/ui/side_panel/test/android/side_panel_android_browser_test_base.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
+#include "components/browser_ui/accessibility/android/font_size_prefs_android.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "components/prefs/pref_service.h"
 #include "components/search/ntp_features.h"
@@ -858,6 +862,61 @@ void AssertShowsNewTabPageSections(content::WebContents* contents) {
          "Customize Chrome for a New Tab Page instead.";
 }
 
+// Waits until the side panel has laid out `contents`. The side panel reports
+// that it shows Customize Chrome before that, which is when the page gets its
+// size.
+void WaitUntilCustomizeChromeLaidOut(content::WebContents* contents) {
+  ASSERT_TRUE(content::ExecJs(contents, R"(
+      (async () => {
+        while (!window.innerWidth) {
+          await new Promise(
+              resolve => addEventListener('resize', resolve, {once: true}));
+        }
+      })())"));
+}
+
+// Returns a JS expression for the element that `path` selects: each selector
+// selects an element in the shadow root of the element before it, starting
+// with the app.
+std::string QueryJs(std::initializer_list<std::string_view> path) {
+  std::string js = "document.querySelector('customize-chrome-app')";
+  for (std::string_view selector : path) {
+    base::StrAppend(&js, {".shadowRoot.querySelector(",
+                          content::JsReplace("$1", selector), ")"});
+  }
+  return js;
+}
+
+// Swaps a title too long for one line, without break opportunities, into the
+// title that `path` selects (see QueryJs()), and returns whether it wraps onto
+// more lines and still fits inside its row, the closest ancestor that `row`
+// selects.
+base::Value GetLongTitleLayout(content::WebContents* contents,
+                               std::initializer_list<std::string_view> path,
+                               std::string_view row) {
+  static constexpr char kGetLongTitleLayoutJs[] = R"(
+      (title, rowSelector) => {
+        const row = title.closest(rowSelector);
+        const text = title.textContent;
+        const oneLineHeight = title.getBoundingClientRect().height;
+        title.textContent = 'W'.repeat(100);
+        const titleRect = title.getBoundingClientRect();
+        const rowRect = row.getBoundingClientRect();
+        const layout = {
+          wraps: titleRect.height > 1.5 * oneLineHeight,
+          fits: title.scrollWidth <= title.clientWidth &&
+              row.scrollWidth <= row.clientWidth &&
+              titleRect.top >= rowRect.top - 0.5 &&
+              titleRect.bottom <= rowRect.bottom + 0.5,
+        };
+        title.textContent = text;
+        return layout;
+      })";
+  return EvalJsValue(
+      contents, base::StrCat({"(", kGetLongTitleLayoutJs, ")(", QueryJs(path),
+                              ", ", content::JsReplace("$1", row), ")"}));
+}
+
 }  // namespace
 
 // Parameterized on whether the refresh is enabled.
@@ -1000,3 +1059,130 @@ INSTANTIATE_TEST_SUITE_P(All,
                          [](const testing::TestParamInfo<bool>& info) {
                            return info.param ? "Enabled" : "Disabled";
                          });
+
+// Starts with unscaled text. Runs with the refresh only, like the base fixture:
+// its CSS applies under the same attribute as the colors, whose test covers the
+// page without the refresh.
+class CustomizeChromeRefreshFontScaleAndroidBrowserTest
+    : public CustomizeChromeSidePanelAndroidBrowserTest {
+ protected:
+  void SetUpOnMainThread() override {
+    CustomizeChromeSidePanelAndroidBrowserTest::SetUpOnMainThread();
+    // Pins the font scale instead of following the device's, so that the
+    // checks at 1x and 2x hold on every device.
+    browser_->GetProfile()->GetPrefs()->SetDouble(
+        browser_ui::prefs::kWebKitFontScaleFactor, 1.0);
+  }
+
+  // Scales the text of `contents` through the pref behind Android's font size
+  // setting, and waits until the Shortcuts section heading has scaled.
+  void SetFontScaleAndWait(content::WebContents* contents, double scale) {
+    browser_->GetProfile()->GetPrefs()->SetDouble(
+        browser_ui::prefs::kWebKitFontScaleFactor, scale);
+    contents->NotifyPreferencesChanged();
+    // The heading has a line height of 20px at 1x.
+    const std::string line_height = base::StringPrintf("%gpx", 20 * scale);
+    ASSERT_EQ(line_height,
+              content::EvalJs(
+                  contents,
+                  content::JsReplace(
+                      R"(
+        (async () => {
+          const title = document.querySelector('customize-chrome-app')
+              .shadowRoot.querySelector('#shortcuts > sp-heading > h2');
+          const deadline = performance.now() + $2;
+          while (getComputedStyle(title).lineHeight !== $1 &&
+                 performance.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+          }
+          return getComputedStyle(title).lineHeight;
+        })())",
+                      line_height,
+                      static_cast<double>(
+                          TestTimeouts::action_timeout().InMilliseconds()))))
+        << "The text did not scale.";
+  }
+};
+
+// With the refresh, the page lays out like native Android settings, also with
+// scaled text.
+IN_PROC_BROWSER_TEST_F(CustomizeChromeRefreshFontScaleAndroidBrowserTest,
+                       Layout_MatchesNativeSettings) {
+  content::WebContents* contents =
+      ShowCustomizeChromeAndWaitForWebUI(OpenTabWithCustomizeChromeEntry());
+  ASSERT_NO_FATAL_FAILURE(WaitUntilCustomizeChromeLaidOut(contents));
+  ASSERT_NO_FATAL_FAILURE(AssertShowsNewTabPageSections(contents));
+  // A title too long for one line wraps, also with scaled text.
+  const base::DictValue wraps =
+      base::DictValue().Set("wraps", true).Set("fits", true);
+
+  // Returns, for each overview section heading, how far its title is inset
+  // from its padding, the space below it, its height, and whether its title
+  // fits inside it.
+  static constexpr char kGetSectionHeadingsJs[] = R"(
+      [...document.querySelector('customize-chrome-app').shadowRoot
+           .querySelectorAll('.section:not(#appearance) > sp-heading')]
+          .map((heading) => {
+            const rect = heading.getBoundingClientRect();
+            const title =
+                heading.querySelector('[slot=heading]').getBoundingClientRect();
+            return {
+              titleInset: Math.round(title.left - rect.left -
+                                     parseFloat(getComputedStyle(heading)
+                                                    .paddingLeft)),
+              spaceBelow: Math.round(
+                  heading.nextElementSibling.getBoundingClientRect().top -
+                  rect.bottom),
+              height: Math.round(rect.height),
+              titleFits: title.top >= rect.top && title.bottom <= rect.bottom,
+            };
+          }))";
+
+  {
+    // Section headings are separated from the list below them, their titles
+    // line up with the list's text, and long titles wrap instead of being cut
+    // off.
+    SCOPED_TRACE("section_headings_1x");
+    const base::Value headings = EvalJsValue(contents, kGetSectionHeadingsJs);
+    ASSERT_TRUE(headings.is_list() && !headings.GetList().empty()) << headings;
+    EXPECT_THAT(headings.GetList(),
+                testing::Each(base::test::DictionaryHasValues(
+                    base::DictValue()
+                        .Set("titleInset", 0)
+                        .Set("spaceBelow", 8)
+                        .Set("height", 36)
+                        .Set("titleFits", true))));
+    EXPECT_EQ(true, content::EvalJs(contents, R"(
+        (() => {
+          const root =
+              document.querySelector('customize-chrome-app').shadowRoot;
+          const left = (element) =>
+              Math.round(element.getBoundingClientRect().left);
+          return left(root.querySelector('#shortcuts > sp-heading > h2')) ===
+              left(root.querySelector('customize-chrome-shortcuts')
+                       .shadowRoot.querySelector('#showTitle'));
+        })())"))
+        << "The Shortcuts title does not line up with the list's text.";
+    EXPECT_THAT(GetLongTitleLayout(contents, {"#shortcuts > sp-heading > h2"},
+                                   "sp-heading"),
+                base::test::DictionaryHasValues(wraps.Clone()));
+  }
+
+  ASSERT_NO_FATAL_FAILURE(SetFontScaleAndWait(contents, 2.0));
+
+  {
+    // Section headings grow with scaled text instead of cutting it off.
+    SCOPED_TRACE("section_headings_2x");
+    const base::Value headings = EvalJsValue(contents, kGetSectionHeadingsJs);
+    ASSERT_TRUE(headings.is_list() && !headings.GetList().empty()) << headings;
+    EXPECT_THAT(headings.GetList(),
+                testing::Each(base::test::DictionaryHasValues(
+                    base::DictValue()
+                        .Set("spaceBelow", 8)
+                        .Set("height", 40)
+                        .Set("titleFits", true))));
+    EXPECT_THAT(GetLongTitleLayout(contents, {"#shortcuts > sp-heading > h2"},
+                                   "sp-heading"),
+                base::test::DictionaryHasValues(wraps.Clone()));
+  }
+}

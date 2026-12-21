@@ -72,6 +72,7 @@ if (is_android) {
       "//chrome/browser/ui/side_panel/test/android:browser_test_support_jni",
       "//chrome/common",
       "//chrome/common:constants",
+      "//components/browser_ui/accessibility/android",
       "//components/input",
       "//components/prefs",
       "//components/search",
