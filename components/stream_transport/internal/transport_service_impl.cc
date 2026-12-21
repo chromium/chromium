@@ -15,6 +15,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
+#include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
@@ -28,6 +29,7 @@
 #include "components/stream_transport/internal/client_session_starter.h"
 #include "components/stream_transport/internal/features.h"
 #include "components/stream_transport/internal/proto/transport_messages.pb.h"
+#include "components/stream_transport/internal/session_id_util.h"
 #include "components/stream_transport/internal/session_stream_recorder.h"
 #include "components/stream_transport/internal/transport_channel_impl.h"
 #include "components/stream_transport/internal/transport_session_impl.h"
@@ -298,6 +300,10 @@ std::optional<std::string> TransportServiceImpl::ValidateSessionAndEvictIdle(
     std::string_view session_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!IsValidSessionId(session_id)) {
+    DLOG(WARNING) << "Rejecting session operation with invalid session_id "
+                     "(length="
+                  << session_id.size() << ", expected UTF-8 of length [1, "
+                  << kMaxSessionIdLength << "])";
     return std::nullopt;
   }
   // Copy `session_id` before `EvictIdleSessions()` so callers aliasing an

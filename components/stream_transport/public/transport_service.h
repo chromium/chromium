@@ -85,22 +85,23 @@ class TransportService : public KeyedService {
   // Attaches a server-initiated session synchronously (joining `WatchSessions`
   // immediately and emitting `StartSessionAck`).
   //
-  // Validates `session_id` (1..128 printable non-whitespace ASCII bytes),
-  // verifies channel availability and a signed-in primary account, and evicts
-  // expired idle sessions before looking up `session_id`. If an active session
-  // already exists, returns it without emitting another `StartSessionAck` or
-  // refreshing its idle timeout. Otherwise checks active session capacity,
-  // creates a new session attributed to `ingress_source`, and dispatches
-  // `ControlCommand::StartSession` (which emits `StartSessionAck`).
+  // Checks that `session_id` is a non-empty valid UTF-8 string of at most 128
+  // bytes, verifies channel availability and a signed-in primary account, and
+  // evicts expired idle sessions before looking up `session_id`. If an active
+  // session already exists, returns it without emitting another
+  // `StartSessionAck` or refreshing its idle timeout. Otherwise checks active
+  // session capacity, creates a new session attributed to `ingress_source`, and
+  // dispatches `ControlCommand::StartSession` (which emits `StartSessionAck`).
   //
   // `ingress_source` must not be `InitIngressSource::kLocalChromeIngest`,
   // which is reserved for client-initiated sessions via
   // `StartClientSession()`.
   //
   // Returns the active or newly created `TransportSession*` (owned by
-  // `TransportService`), or `nullptr` if `session_id` is invalid, no signed-in
-  // primary account or channel is available, the active session limit is
-  // reached, or a re-entrant callback destroys the session or channel.
+  // `TransportService`), or `nullptr` if `session_id` is empty, not valid
+  // UTF-8, or exceeds 128 bytes, no signed-in primary account or channel is
+  // available, the active session limit is reached, or a re-entrant callback
+  // destroys the session or channel.
   virtual TransportSession* WakeSession(std::string_view session_id,
                                         InitIngressSource ingress_source) = 0;
 

@@ -17,6 +17,7 @@
 #include "base/time/time.h"
 #include "components/stream_transport/internal/features.h"
 #include "components/stream_transport/internal/metrics_utils.h"
+#include "components/stream_transport/internal/session_id_util.h"
 #include "components/stream_transport/internal/transport_session_impl.h"
 #include "components/stream_transport/public/common.h"
 
@@ -150,7 +151,8 @@ TransportSessionImpl* TransportSessionRegistryImpl::CreateSession(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!IsValidSessionId(session_id)) {
     DLOG(WARNING) << "Rejecting CreateSession with invalid session_id (length="
-                  << session_id.size() << ")";
+                  << session_id.size() << ", expected UTF-8 of length [1, "
+                  << kMaxSessionIdLength << "])";
     return nullptr;
   }
   EvictIdleSessions();

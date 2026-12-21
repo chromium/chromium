@@ -29,11 +29,6 @@ class TransportChannel;
 // TransportChannel.
 class TransportSessionRegistryImpl : public TransportSessionRegistry {
  public:
-  // Maximum length in bytes of a valid `session_id` accepted by
-  // `CreateSession()`.
-  static constexpr size_t kMaxSessionIdLength =
-      stream_transport::kMaxSessionIdLength;
-
   // `on_downstream_message` and `resend_upstream_callback` are handed to every
   // session this registry creates.
   explicit TransportSessionRegistryImpl(

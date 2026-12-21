@@ -29,6 +29,7 @@
 #include "components/stream_transport/internal/features.h"
 #include "components/stream_transport/internal/probe_transport_handler.h"
 #include "components/stream_transport/internal/proto/transport_messages.pb.h"
+#include "components/stream_transport/internal/session_id_util.h"
 #include "components/stream_transport/internal/transport_handler_factory_registry_impl.h"
 #include "components/stream_transport/internal/transport_message_observer.h"
 #include "components/stream_transport/internal/transport_session_impl.h"
@@ -336,9 +337,7 @@ TransportChannelImpl::SendInitialUpstreamMessage(
     const google::protobuf::MessageLite& message,
     SendCompleteCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(!session_id.empty());
-  CHECK_LE(session_id.size(),
-           TransportSessionRegistryImpl::kMaxSessionIdLength);
+  CHECK(IsValidSessionId(session_id));
   CHECK(!session_registry_->GetSessionImpl(session_id));
   // Initial message for a client-initiated session always has client sequence 1
   // and no `responding_to_sequence_number`.

@@ -14,6 +14,7 @@
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "components/stream_transport/internal/features.h"
+#include "components/stream_transport/internal/session_id_util.h"
 #include "components/stream_transport/internal/transport_handler_factory_registry_impl.h"
 #include "components/stream_transport/internal/transport_session_impl.h"
 #include "components/stream_transport/public/common.h"
@@ -553,22 +554,24 @@ TEST(TransportSessionRegistryImplTest,
   registry.RemoveObserver(&observer);
 }
 
-TEST(TransportSessionRegistryImplTest, RejectsEmptyOrOversizedSessionId) {
+TEST(TransportSessionRegistryImplTest,
+     RejectsEmptyOversizedOrNonUtf8SessionId) {
   MockTransportChannel channel;
   TransportSessionRegistryImpl registry(channel.GetWeakPtr());
 
-  EXPECT_EQ(registry.CreateSession("", InitIngressSource::kUnspecified),
+  const std::string too_long_id(kMaxSessionIdLength + 1, 'a');
+  for (std::string_view bad_id :
+       {std::string_view(""), std::string_view(too_long_id),
+        std::string_view("has\x80utf8"), std::string_view("\xff")}) {
+    SCOPED_TRACE(bad_id);
+    EXPECT_FALSE(IsValidSessionId(bad_id));
+    EXPECT_EQ(registry.CreateSession(bad_id, InitIngressSource::kUnspecified),
+              nullptr);
+  }
+  const std::string max_id(kMaxSessionIdLength, 'a');
+  EXPECT_TRUE(IsValidSessionId(max_id));
+  EXPECT_NE(registry.CreateSession(max_id, InitIngressSource::kUnspecified),
             nullptr);
-  EXPECT_EQ(registry.CreateSession(
-                std::string(
-                    TransportSessionRegistryImpl::kMaxSessionIdLength + 1, 'a'),
-                InitIngressSource::kUnspecified),
-            nullptr);
-  EXPECT_NE(
-      registry.CreateSession(
-          std::string(TransportSessionRegistryImpl::kMaxSessionIdLength, 'a'),
-          InitIngressSource::kUnspecified),
-      nullptr);
 }
 
 TEST(TransportSessionRegistryImplTest, CanCreateSessionValidatesIdAndLimit) {
@@ -577,8 +580,9 @@ TEST(TransportSessionRegistryImplTest, CanCreateSessionValidatesIdAndLimit) {
                                         /*max_concurrent_sessions=*/1);
 
   EXPECT_FALSE(registry.CanCreateSession(""));
-  EXPECT_FALSE(registry.CanCreateSession(
-      std::string(TransportSessionRegistryImpl::kMaxSessionIdLength + 1, 'a')));
+  EXPECT_FALSE(
+      registry.CanCreateSession(std::string(kMaxSessionIdLength + 1, 'a')));
+  EXPECT_FALSE(registry.CanCreateSession("has\x80utf8"));
   EXPECT_TRUE(registry.CanCreateSession("session_1"));
 
   TransportSessionImpl* session1 =
@@ -591,27 +595,23 @@ TEST(TransportSessionRegistryImplTest, CanCreateSessionValidatesIdAndLimit) {
   EXPECT_FALSE(registry.CanCreateSession("session_2"));
 }
 
-TEST(TransportSessionRegistryImplTest,
-     RejectsWhitespaceAndNonPrintableAsciiSessionId) {
+TEST(TransportSessionRegistryImplTest, AcceptsOpaqueUtf8SessionId) {
   MockTransportChannel channel;
   TransportSessionRegistryImpl registry(channel.GetWeakPtr());
 
-  for (std::string_view bad_id :
+  for (std::string_view opaque_id :
        {std::string_view("has space"), std::string_view("has\ttab"),
         std::string_view("has\nnewline"),
         std::string_view("has\x7f"
                          "del"),
-        std::string_view("has\x80utf8")}) {
-    EXPECT_FALSE(IsValidSessionId(bad_id));
-    EXPECT_FALSE(registry.CanCreateSession(bad_id));
-    EXPECT_EQ(registry.CreateSession(bad_id, InitIngressSource::kUnspecified),
-              nullptr);
+        std::string_view("has_utf8_\xc3\xa9"), std::string_view("!~")}) {
+    SCOPED_TRACE(opaque_id);
+    EXPECT_TRUE(IsValidSessionId(opaque_id));
+    EXPECT_TRUE(registry.CanCreateSession(opaque_id));
+    EXPECT_NE(
+        registry.CreateSession(opaque_id, InitIngressSource::kUnspecified),
+        nullptr);
   }
-
-  EXPECT_TRUE(IsValidSessionId("!~"));
-  EXPECT_TRUE(registry.CanCreateSession("!~"));
-  EXPECT_NE(registry.CreateSession("!~", InitIngressSource::kUnspecified),
-            nullptr);
 }
 
 TEST(TransportSessionRegistryImplTest,

@@ -35,6 +35,7 @@
 #include "components/stream_transport/internal/features.h"
 #include "components/stream_transport/internal/metrics_utils.h"
 #include "components/stream_transport/internal/proto/transport_messages.pb.h"
+#include "components/stream_transport/internal/session_id_util.h"
 #include "components/stream_transport/internal/session_stream_recorder.h"
 #include "components/stream_transport/internal/transport_channel_impl.h"
 #include "components/stream_transport/internal/transport_message_observer.h"
@@ -1210,8 +1211,7 @@ TEST_F(TransportServiceImplMockTimeTest,
   EXPECT_EQ(service->GetSession("wake_aliased_idle"), session);
 }
 
-TEST_F(TransportServiceImplTest,
-       WakeSessionAcceptsMaxLengthAndPrintableAsciiBoundaries) {
+TEST_F(TransportServiceImplTest, WakeSessionAcceptsMaxLengthAndOpaqueUtf8) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(kBrowserActuatorChannelEnabled);
 
@@ -1219,15 +1219,18 @@ TEST_F(TransportServiceImplTest,
       CreateService(/*record_sessions=*/false);
 
   const std::string max_id(kMaxSessionIdLength, 'a');
-  TransportSession* max_session =
-      service->WakeSession(max_id, InitIngressSource::kUnspecified);
-  ASSERT_NE(max_session, nullptr);
-  EXPECT_EQ(service->GetSession(max_id), max_session);
-
-  TransportSession* boundary_session =
-      service->WakeSession("!~", InitIngressSource::kUnspecified);
-  ASSERT_NE(boundary_session, nullptr);
-  EXPECT_EQ(service->GetSession("!~"), boundary_session);
+  for (std::string_view opaque_id :
+       {std::string_view(max_id), std::string_view("has space"),
+        std::string_view("has\ttab"), std::string_view("has\nnewline"),
+        std::string_view("has\x7f"
+                         "del"),
+        std::string_view("has_utf8_\xc3\xa9"), std::string_view("!~")}) {
+    SCOPED_TRACE(opaque_id);
+    TransportSession* session =
+        service->WakeSession(opaque_id, InitIngressSource::kUnspecified);
+    ASSERT_NE(session, nullptr);
+    EXPECT_EQ(service->GetSession(opaque_id), session);
+  }
 }
 
 TEST_F(TransportServiceImplTest, WakeSessionRejectsInvalidSessionId) {
@@ -1240,11 +1243,7 @@ TEST_F(TransportServiceImplTest, WakeSessionRejectsInvalidSessionId) {
   const std::string too_long_id(kMaxSessionIdLength + 1, 'a');
   for (std::string_view bad_id :
        {std::string_view(""), std::string_view(too_long_id),
-        std::string_view("has space"), std::string_view("has\ttab"),
-        std::string_view("has\nnewline"),
-        std::string_view("has\x7f"
-                         "del"),
-        std::string_view("has\x80utf8")}) {
+        std::string_view("has\x80utf8"), std::string_view("\xff")}) {
     SCOPED_TRACE(bad_id);
     EXPECT_EQ(service->WakeSession(bad_id, InitIngressSource::kUnspecified),
               nullptr);
@@ -1943,8 +1942,8 @@ TEST_F(TransportServiceImplTest, ReconnectSessionNoopsForInvalidSessionId) {
 
   const std::string too_long_id(kMaxSessionIdLength + 1, 'a');
   for (std::string_view bad_id :
-       {std::string_view(""), std::string_view("has space"),
-        std::string_view(too_long_id)}) {
+       {std::string_view(""), std::string_view(too_long_id),
+        std::string_view("has\x80utf8"), std::string_view("\xff")}) {
     SCOPED_TRACE(bad_id);
     service->ReconnectSession(bad_id);
   }

@@ -101,11 +101,10 @@ class TransportChannelImpl : public TransportChannel,
   // that session is registered locally or watched on the downstream stream, and
   // returns the assembled envelope so the caller can seed the session's replay
   // buffer once the session graduates. `session_id` must be a non-empty,
-  // client-generated session ID (at most
-  // `TransportSessionRegistryImpl::kMaxSessionIdLength` bytes) for an
-  // unregistered client-initiated session. Callers should verify eligibility
-  // via `TransportSessionRegistryImpl::CanCreateSession()` beforehand and
-  // graduate the session via `CreateSession()` with
+  // valid UTF-8 client-generated session ID (at most `kMaxSessionIdLength`
+  // bytes) for an unregistered client-initiated session. Callers should verify
+  // eligibility via `TransportSessionRegistryImpl::CanCreateSession()`
+  // beforehand and graduate the session via `CreateSession()` with
   // `InitIngressSource::kLocalChromeIngest` once the initial message succeeds.
   browser_actuator::ActuatorUpstreamMessage SendInitialUpstreamMessage(
       std::string_view session_id, PayloadType payload_type,

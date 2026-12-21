@@ -19,6 +19,14 @@ source_set("metrics_utils") {
   visibility = [ "//components/stream_transport/internal/*" ]
 }
 
+source_set("session_id_util") {
+  sources = [ "session_id_util.h" ]
+
+  public_deps = [ "//base" ]
+
+  visibility = [ "//components/stream_transport/internal/*" ]
+}
+
 # Features and params of the multiplexed session channel and service.
 source_set("features") {
   sources = [
@@ -154,6 +162,7 @@ source_set("channel") {
     ":features",
     ":metrics_utils",
     ":probe_payload",
+    ":session_id_util",
     "//base",
     "//components/stream_transport/internal/proto",
     "//components/stream_transport/internal/upstream_message_client",
@@ -189,6 +198,7 @@ source_set("service") {
     ":channel",
     ":client_session_start_recorder",
     ":features",
+    ":session_id_util",
     ":session_stream_recorder",
     "//components/signin/public/base",
     "//components/stream_transport/internal/upstream_message_client",
@@ -229,6 +239,7 @@ source_set("unit_tests") {
     ":metrics_utils",
     ":probe_payload",
     ":service",
+    ":session_id_util",
     ":session_stream_recorder",
     ":upstream_replay_buffer",
     "test_support",
@@ -272,6 +283,7 @@ group("isolation_check") {
     ":metrics_utils",
     ":probe_payload",
     ":service",
+    ":session_id_util",
     ":session_stream_recorder",
     ":upstream_replay_buffer",
     "proto",
