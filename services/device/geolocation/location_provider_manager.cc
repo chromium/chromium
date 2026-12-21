@@ -78,7 +78,8 @@ LocationProviderManager::LocationProviderManager(
     std::unique_ptr<PositionCache> position_cache,
     base::RepeatingClosure internals_updated_closure,
     NetworkLocationProvider::NetworkRequestCallback network_request_callback,
-    NetworkLocationProvider::NetworkResponseCallback network_response_callback)
+    NetworkLocationProvider::NetworkResponseCallback network_response_callback,
+    scoped_refptr<base::SingleThreadTaskRunner> main_task_runner)
     : custom_location_provider_getter_(
           std::move(custom_location_provider_getter)),
       geolocation_system_permission_manager_(
@@ -88,7 +89,8 @@ LocationProviderManager::LocationProviderManager(
       position_cache_(std::move(position_cache)),
       internals_updated_closure_(std::move(internals_updated_closure)),
       network_request_callback_(std::move(network_request_callback)),
-      network_response_callback_(std::move(network_response_callback)) {
+      network_response_callback_(std::move(network_response_callback)),
+      main_task_runner_(std::move(main_task_runner)) {
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
   // On Android and iOS, default to using the platform location provider.
   provider_manager_mode_ = kPlatformOnly;
@@ -391,8 +393,9 @@ LocationProviderManager::NewSystemLocationProvider() {
   CHECK(geolocation_system_permission_manager_);
   return device::NewSystemLocationProvider(
       geolocation_system_permission_manager_->GetSystemGeolocationSource());
-#elif BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID) || \
-    (BUILDFLAG(IS_LINUX) && BUILDFLAG(USE_DBUS))
+#elif BUILDFLAG(IS_LINUX) && BUILDFLAG(USE_DBUS)
+  return device::NewSystemLocationProvider(main_task_runner_);
+#elif BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
   return device::NewSystemLocationProvider();
 #else
   return nullptr;

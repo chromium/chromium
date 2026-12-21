@@ -15,6 +15,7 @@
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -97,7 +98,8 @@ class TestingLocationProviderManager : public LocationProviderManager {
             std::make_unique<FakePositionCache>(),
             /*internals_updated_closure=*/base::DoNothing(),
             /*network_request_callback=*/base::DoNothing(),
-            /*network_response_callback=*/base::DoNothing()) {
+            /*network_response_callback=*/base::DoNothing(),
+            base::SingleThreadTaskRunner::GetCurrentDefault()) {
     SetUpdateCallback(callback);
   }
 

@@ -7,7 +7,12 @@
 #include <memory>
 #include <utility>
 
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/task/thread_pool.h"
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
@@ -24,6 +29,7 @@
 namespace {
 
 using ::testing::_;
+using ::testing::AtLeast;
 using ::testing::Return;
 using ::testing::SaveArg;
 
@@ -44,6 +50,14 @@ class LocationProviderLinuxPortalTest : public testing::Test {
     dbus_xdg::SetPortalStateForTesting(
         dbus_xdg::PortalRegistrarState::kSuccess);
 
+    ON_CALL(*mock_bus_, GetOriginTaskRunner()).WillByDefault([this] {
+      return origin_task_runner_.get();
+    });
+
+    // The bus may only be used on its origin sequence.
+    ON_CALL(*mock_bus_, AssertOnOriginThread()).WillByDefault([this] {
+      EXPECT_TRUE(origin_task_runner_->RunsTasksInCurrentSequence());
+    });
     ON_CALL(*mock_bus_, GetObjectProxy(kPortalServiceName, _))
         .WillByDefault(Return(mock_portal_proxy_.get()));
 
@@ -67,40 +81,84 @@ class LocationProviderLinuxPortalTest : public testing::Test {
             [this](dbus::MethodCall* call, int timeout_ms,
                    dbus::ObjectProxy::ResponseOrErrorCallback callback) {
               if (call->GetMember() == "CreateSession") {
+                ++create_session_count_;
                 create_session_callback_ = std::move(callback);
               } else if (call->GetMember() == "Start") {
                 start_callback_ = std::move(callback);
+              } else if (call->GetMember() == "Register") {
+                auto response = dbus::Response::CreateEmpty();
+                std::move(callback).Run(response.get(), nullptr);
               }
             });
   }
 
   ~LocationProviderLinuxPortalTest() override = default;
 
+  // A destroyed provider deletes its D-Bus client asynchronously on the bus
+  // origin sequence; run that while the mocks are still alive.
+  void TearDown() override {
+    RunOnOriginSequence(base::DoNothing());
+    // The registrar is global and may still hold `mock_bus_`.
+    dbus_xdg::SetPortalStateForTesting(dbus_xdg::PortalRegistrarState::kIdle);
+  }
+
  protected:
+  // Runs `task` on the bus origin sequence once everything already posted there
+  // has run, and waits for it and for the results it posts back. The Simulate*
+  // helpers below use it, so tests need no explicit waits.
+  void RunOnOriginSequence(base::OnceClosure task) {
+    base::RunLoop run_loop;
+    origin_task_runner_->PostTaskAndReply(FROM_HERE, std::move(task),
+                                          run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
   void SimulateCreateSessionResponse(const std::string& session_path) {
-    if (create_session_callback_.is_null()) {
-      return;
-    }
-    auto response = dbus::Response::CreateEmpty();
-    dbus::MessageWriter writer(response.get());
-    writer.AppendObjectPath(dbus::ObjectPath(session_path));
-    std::move(create_session_callback_).Run(response.get(), nullptr);
+    RunOnOriginSequence(base::BindLambdaForTesting([&] {
+      if (create_session_callback_.is_null()) {
+        return;
+      }
+      auto response = dbus::Response::CreateEmpty();
+      dbus::MessageWriter writer(response.get());
+      writer.AppendObjectPath(dbus::ObjectPath(session_path));
+      std::move(create_session_callback_).Run(response.get(), nullptr);
+    }));
+  }
+
+  void SimulateCreateSessionFailure() {
+    RunOnOriginSequence(base::BindLambdaForTesting([&] {
+      ASSERT_FALSE(create_session_callback_.is_null());
+      std::move(create_session_callback_).Run(nullptr, nullptr);
+    }));
   }
 
   void SimulateStartResponse(const std::string& handle_path) {
-    if (start_callback_.is_null()) {
-      return;
-    }
-    auto response = dbus::Response::CreateEmpty();
-    dbus::MessageWriter writer(response.get());
-    writer.AppendObjectPath(dbus::ObjectPath(handle_path));
-    std::move(start_callback_).Run(response.get(), nullptr);
+    RunOnOriginSequence(base::BindLambdaForTesting([&] {
+      if (start_callback_.is_null()) {
+        return;
+      }
+      auto response = dbus::Response::CreateEmpty();
+      dbus::MessageWriter writer(response.get());
+      writer.AppendObjectPath(dbus::ObjectPath(handle_path));
+      std::move(start_callback_).Run(response.get(), nullptr);
+    }));
   }
 
   void SimulateLocationUpdated(const std::string& session_path,
                                double latitude,
                                double longitude,
                                double accuracy) {
+    RunOnOriginSequence(base::BindLambdaForTesting([&] {
+      EmitLocationUpdated(session_path, latitude, longitude, accuracy);
+    }));
+  }
+
+  // Delivers a LocationUpdated signal on the current sequence without waiting
+  // for the result the client posts back. Must run on the origin sequence.
+  void EmitLocationUpdated(const std::string& session_path,
+                           double latitude,
+                           double longitude,
+                           double accuracy) {
     if (location_updated_callback_.is_null()) {
       return;
     }
@@ -129,16 +187,19 @@ class LocationProviderLinuxPortalTest : public testing::Test {
   }
 
   base::test::TaskEnvironment task_environment_;
+  scoped_refptr<base::SequencedTaskRunner> origin_task_runner_ =
+      base::SequencedTaskRunner::GetCurrentDefault();
   scoped_refptr<dbus::MockBus> mock_bus_;
   scoped_refptr<dbus::MockObjectProxy> mock_portal_proxy_;
 
   dbus::ObjectProxy::ResponseOrErrorCallback create_session_callback_;
   dbus::ObjectProxy::ResponseOrErrorCallback start_callback_;
   dbus::ObjectProxy::SignalCallback location_updated_callback_;
+  int create_session_count_ = 0;
 };
 
 TEST_F(LocationProviderLinuxPortalTest, CreateSessionAndStart) {
-  device::LocationProviderLinuxPortal provider(mock_bus_);
+  device::LocationProviderLinuxPortal provider(origin_task_runner_, mock_bus_);
 
   base::test::TestFuture<const device::LocationProvider*,
                          device::mojom::GeopositionResultPtr>
@@ -163,7 +224,7 @@ TEST_F(LocationProviderLinuxPortalTest, CreateSessionAndStart) {
 }
 
 TEST_F(LocationProviderLinuxPortalTest, RecreateSessionOnAccuracyChange) {
-  device::LocationProviderLinuxPortal provider(mock_bus_);
+  device::LocationProviderLinuxPortal provider(origin_task_runner_, mock_bus_);
 
   provider.StartProvider(/*high_accuracy=*/true);
   SimulateCreateSessionResponse("/org/freedesktop/portal/desktop/session/1");
@@ -192,9 +253,41 @@ TEST_F(LocationProviderLinuxPortalTest, RecreateSessionOnAccuracyChange) {
   EXPECT_DOUBLE_EQ(result->get_position()->latitude, 37.7749);
 }
 
+// Checks that a result from a session the provider already replaced is dropped
+// instead of reported. Session 1 fails, and its error is posted back but not
+// yet run when the provider restarts with a new accuracy. Only session 2's
+// position must reach the update callback.
+TEST_F(LocationProviderLinuxPortalTest, IgnoresResultsFromPreviousSession) {
+  device::LocationProviderLinuxPortal provider(origin_task_runner_, mock_bus_);
+  base::test::TestFuture<const device::LocationProvider*,
+                         device::mojom::GeopositionResultPtr>
+      location_update_future;
+  provider.SetUpdateCallback(location_update_future.GetRepeatingCallback());
+  provider.OnPermissionGranted();
+
+  provider.StartProvider(/*high_accuracy=*/true);
+  RunOnOriginSequence(base::DoNothing());
+
+  // The first session fails, but the provider restarts before the error is
+  // delivered. SimulateCreateSessionFailure() would deliver it, so this runs
+  // the callback directly; the origin is this sequence in this test.
+  ASSERT_FALSE(create_session_callback_.is_null());
+  std::move(create_session_callback_).Run(nullptr, nullptr);
+  provider.StartProvider(/*high_accuracy=*/false);
+
+  SimulateCreateSessionResponse("/org/freedesktop/portal/desktop/session/2");
+  SimulateStartResponse("/org/freedesktop/portal/desktop/request/2");
+  SimulateLocationUpdated("/org/freedesktop/portal/desktop/session/2", 37.7749,
+                          -122.4194, 10.0);
+
+  auto [prov, result] = location_update_future.Take();
+  ASSERT_TRUE(result->is_position());
+  EXPECT_DOUBLE_EQ(result->get_position()->latitude, 37.7749);
+}
+
 TEST_F(LocationProviderLinuxPortalTest,
        InitializationFailurePortalNotAvailable) {
-  device::LocationProviderLinuxPortal provider(mock_bus_);
+  device::LocationProviderLinuxPortal provider(origin_task_runner_, mock_bus_);
 
   // Set up the portal state to Failed so that OnPortalRequested is called with
   // version 0.
@@ -214,7 +307,7 @@ TEST_F(LocationProviderLinuxPortalTest,
 }
 
 TEST_F(LocationProviderLinuxPortalTest, InitializationFailureCreateSession) {
-  device::LocationProviderLinuxPortal provider(mock_bus_);
+  device::LocationProviderLinuxPortal provider(origin_task_runner_, mock_bus_);
 
   base::test::TestFuture<const device::LocationProvider*,
                          device::mojom::GeopositionResultPtr>
@@ -224,8 +317,7 @@ TEST_F(LocationProviderLinuxPortalTest, InitializationFailureCreateSession) {
   provider.StartProvider(/*high_accuracy=*/true);
 
   // Simulate CreateSession error (passing null response).
-  ASSERT_FALSE(create_session_callback_.is_null());
-  std::move(create_session_callback_).Run(nullptr, nullptr);
+  ASSERT_NO_FATAL_FAILURE(SimulateCreateSessionFailure());
 
   auto [prov, result] = location_update_future.Take();
   ASSERT_TRUE(result->is_error());
@@ -234,7 +326,7 @@ TEST_F(LocationProviderLinuxPortalTest, InitializationFailureCreateSession) {
 }
 
 TEST_F(LocationProviderLinuxPortalTest, DiagnosticsReflectState) {
-  device::LocationProviderLinuxPortal provider(mock_bus_);
+  device::LocationProviderLinuxPortal provider(origin_task_runner_, mock_bus_);
   device::mojom::GeolocationDiagnostics diag;
 
   provider.FillDiagnostics(diag);
@@ -254,7 +346,7 @@ TEST_F(LocationProviderLinuxPortalTest, DiagnosticsReflectState) {
 }
 
 TEST_F(LocationProviderLinuxPortalTest, StopProviderResetsState) {
-  device::LocationProviderLinuxPortal provider(mock_bus_);
+  device::LocationProviderLinuxPortal provider(origin_task_runner_, mock_bus_);
   provider.StartProvider(/*high_accuracy=*/true);
   provider.StopProvider();
 
@@ -262,6 +354,130 @@ TEST_F(LocationProviderLinuxPortalTest, StopProviderResetsState) {
   provider.FillDiagnostics(diag);
   EXPECT_EQ(diag.provider_state,
             device::mojom::GeolocationDiagnostics::ProviderState::kStopped);
+}
+
+// Checks that StopProvider() drops a position that the client already posted
+// back but that has not run yet.
+TEST_F(LocationProviderLinuxPortalTest, StopProviderDropsInFlightPosition) {
+  device::LocationProviderLinuxPortal provider(origin_task_runner_, mock_bus_);
+  provider.SetUpdateCallback(base::BindLambdaForTesting(
+      [](const device::LocationProvider*, device::mojom::GeopositionResultPtr) {
+        ADD_FAILURE();
+      }));
+  provider.OnPermissionGranted();
+  provider.StartProvider(/*high_accuracy=*/true);
+  SimulateCreateSessionResponse("/org/freedesktop/portal/desktop/session/1");
+  SimulateStartResponse("/org/freedesktop/portal/desktop/request/1");
+
+  // The origin is this sequence in this test, so the position is posted back
+  // but not yet delivered when the provider stops.
+  EmitLocationUpdated("/org/freedesktop/portal/desktop/session/1", 37.7749,
+                      -122.4194, 10.0);
+  provider.StopProvider();
+  RunOnOriginSequence(base::DoNothing());
+
+  EXPECT_EQ(provider.GetPosition(), nullptr);
+}
+
+// Checks that StopProvider() drops an error that the client already posted back
+// but that has not run yet.
+TEST_F(LocationProviderLinuxPortalTest, StopProviderDropsInFlightError) {
+  device::LocationProviderLinuxPortal provider(origin_task_runner_, mock_bus_);
+  provider.SetUpdateCallback(base::BindLambdaForTesting(
+      [](const device::LocationProvider*, device::mojom::GeopositionResultPtr) {
+        ADD_FAILURE();
+      }));
+  provider.StartProvider(/*high_accuracy=*/true);
+  RunOnOriginSequence(base::DoNothing());
+
+  // SimulateCreateSessionFailure() would deliver the error, so this runs the
+  // callback directly; the origin is this sequence in this test.
+  ASSERT_FALSE(create_session_callback_.is_null());
+  std::move(create_session_callback_).Run(nullptr, nullptr);
+  provider.StopProvider();
+  RunOnOriginSequence(base::DoNothing());
+
+  EXPECT_EQ(provider.GetPosition(), nullptr);
+}
+
+// Checks that restarting the provider with a new accuracy while the portal
+// request of the previous start is still pending drops that request, so only
+// one session is created.
+TEST_F(LocationProviderLinuxPortalTest, RestartCancelsPendingPortalRequest) {
+  // With the registrar uninitialized, RequestXdgDesktopPortal() answers only
+  // once the portal version query below is answered.
+  dbus_xdg::SetPortalStateForTesting(dbus_xdg::PortalRegistrarState::kIdle);
+
+  // Systemd is absent and the portal service is running.
+  auto mock_dbus_proxy = base::MakeRefCounted<dbus::MockObjectProxy>(
+      mock_bus_.get(), DBUS_SERVICE_DBUS, dbus::ObjectPath(DBUS_PATH_DBUS));
+  ON_CALL(*mock_bus_,
+          GetObjectProxy(DBUS_SERVICE_DBUS, dbus::ObjectPath(DBUS_PATH_DBUS)))
+      .WillByDefault(Return(mock_dbus_proxy.get()));
+  ON_CALL(*mock_dbus_proxy, CallMethod(_, _, _))
+      .WillByDefault([](dbus::MethodCall* call, int timeout_ms,
+                        dbus::ObjectProxy::ResponseCallback callback) {
+        EXPECT_EQ(call->GetMember(), "NameHasOwner");
+        dbus::MessageReader reader(call);
+        std::string name;
+        reader.PopString(&name);
+        auto response = dbus::Response::CreateEmpty();
+        dbus::MessageWriter writer(response.get());
+        writer.AppendBool(name == kPortalServiceName);
+        std::move(callback).Run(response.get());
+      });
+
+  dbus::ObjectProxy::ResponseCallback version_callback;
+  ON_CALL(*mock_portal_proxy_, CallMethod(_, _, _))
+      .WillByDefault([&](dbus::MethodCall* call, int timeout_ms,
+                         dbus::ObjectProxy::ResponseCallback callback) {
+        EXPECT_EQ(call->GetMember(), "Get");
+        version_callback = std::move(callback);
+      });
+
+  device::LocationProviderLinuxPortal provider(origin_task_runner_, mock_bus_);
+  provider.StartProvider(/*high_accuracy=*/false);
+  provider.StartProvider(/*high_accuracy=*/true);
+  RunOnOriginSequence(base::DoNothing());
+  ASSERT_FALSE(version_callback.is_null());
+  EXPECT_EQ(create_session_count_, 0);
+
+  // This answers the requests of both starts.
+  RunOnOriginSequence(base::BindLambdaForTesting([&] {
+    auto response = dbus::Response::CreateEmpty();
+    dbus::MessageWriter writer(response.get());
+    writer.AppendVariantOfUint32(1);
+    std::move(version_callback).Run(response.get());
+  }));
+
+  EXPECT_EQ(create_session_count_, 1);
+}
+
+// Regression test for crbug.com/583913693: in the browser the shared session
+// bus belongs to the UI thread, and StartProvider() runs on the Geolocation
+// thread. Calling the bus from StartProvider() crashed on the
+// `dbus::Bus::AssertOnOriginThread()` CHECK in RequestXdgDesktopPortal().
+TEST_F(LocationProviderLinuxPortalTest, UsesBusOnItsOriginSequence) {
+  // The fixture's bus mocks fail the test if they run on any other sequence.
+  origin_task_runner_ = base::ThreadPool::CreateSequencedTaskRunner({});
+  EXPECT_CALL(*mock_bus_, AssertOnOriginThread()).Times(AtLeast(1));
+
+  device::LocationProviderLinuxPortal provider(origin_task_runner_, mock_bus_);
+  base::test::TestFuture<const device::LocationProvider*,
+                         device::mojom::GeopositionResultPtr>
+      location_update_future;
+  provider.SetUpdateCallback(location_update_future.GetRepeatingCallback());
+  provider.OnPermissionGranted();
+  provider.StartProvider(/*high_accuracy=*/true);
+
+  SimulateCreateSessionResponse("/org/freedesktop/portal/desktop/session/1");
+  SimulateStartResponse("/org/freedesktop/portal/desktop/request/1");
+  SimulateLocationUpdated("/org/freedesktop/portal/desktop/session/1", 37.7749,
+                          -122.4194, 10.0);
+
+  auto [prov, result] = location_update_future.Take();
+  ASSERT_TRUE(result->is_position());
+  EXPECT_DOUBLE_EQ(result->get_position()->latitude, 37.7749);
 }
 
 }  // namespace

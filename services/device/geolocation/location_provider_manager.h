@@ -16,7 +16,10 @@
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
+#include "build/config/linux/dbus/buildflags.h"
 #include "services/device/geolocation/geolocation_provider_impl.h"
 #include "services/device/geolocation/network_location_provider.h"
 #include "services/device/geolocation/position_cache.h"
@@ -48,7 +51,8 @@ class LocationProviderManager : public LocationProvider {
       base::RepeatingClosure internals_updated_closure,
       NetworkLocationProvider::NetworkRequestCallback network_request_callback,
       NetworkLocationProvider::NetworkResponseCallback
-          network_response_callback);
+          network_response_callback,
+      scoped_refptr<base::SingleThreadTaskRunner> main_task_runner);
   LocationProviderManager(const LocationProviderManager&) = delete;
   LocationProviderManager& operator=(const LocationProviderManager&) = delete;
   ~LocationProviderManager() override;
@@ -125,6 +129,10 @@ class LocationProviderManager : public LocationProvider {
   NetworkLocationProvider::NetworkRequestCallback network_request_callback_;
   NetworkLocationProvider::NetworkResponseCallback network_response_callback_;
 
+  // The thread that created the GeolocationProviderImpl (the UI thread in the
+  // browser).
+  const scoped_refptr<base::SingleThreadTaskRunner> main_task_runner_;
+
   // Indicates the operating mode for LocationProviderManager and which
   // provider is currently active (custom, network, or platform). Also
   // determines if the fallback mechanism is used (kHybridPlatform or
@@ -137,6 +145,9 @@ class LocationProviderManager : public LocationProvider {
 #if BUILDFLAG(IS_APPLE)
 std::unique_ptr<LocationProvider> NewSystemLocationProvider(
     SystemGeolocationSource& system_geolocation_source);
+#elif BUILDFLAG(IS_LINUX) && BUILDFLAG(USE_DBUS)
+std::unique_ptr<LocationProvider> NewSystemLocationProvider(
+    scoped_refptr<base::SequencedTaskRunner> main_task_runner);
 #else
 std::unique_ptr<LocationProvider> NewSystemLocationProvider();
 #endif

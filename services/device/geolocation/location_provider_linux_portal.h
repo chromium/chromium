@@ -5,40 +5,34 @@
 #ifndef SERVICES_DEVICE_GEOLOCATION_LOCATION_PROVIDER_LINUX_PORTAL_H_
 #define SERVICES_DEVICE_GEOLOCATION_LOCATION_PROVIDER_LINUX_PORTAL_H_
 
-#include <map>
 #include <memory>
-#include <string>
 
-#include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
-#include "base/types/expected.h"
-#include "components/dbus/utils/call_method.h"
-#include "components/dbus/utils/connect_to_signal.h"
-#include "components/dbus/utils/variant.h"
-#include "dbus/object_path.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/threading/sequence_bound.h"
 #include "services/device/public/cpp/geolocation/location_provider.h"
+#include "services/device/public/mojom/geoposition.mojom.h"
 
 namespace dbus {
 class Bus;
-class ObjectProxy;
 }  // namespace dbus
-
-namespace dbus_xdg {
-class Request;
-class Session;
-enum class ResponseError;
-using Dictionary = std::map<std::string, dbus_utils::Variant>;
-using Results = base::expected<Dictionary, ResponseError>;
-}  // namespace dbus_xdg
 
 namespace device {
 
 // LocationProvider implementation for Linux desktops using XDG Desktop Portal
 // (org.freedesktop.portal.Location).
+//
+// The provider runs on the geolocation sequence, while the D-Bus bus may only
+// be used on its origin sequence. All D-Bus work is therefore delegated to a
+// `PortalClient` that lives on `bus_task_runner`, which must be the origin
+// sequence of `bus`, or the thread that owns the shared session bus when `bus`
+// is null.
 class LocationProviderLinuxPortal : public LocationProvider {
  public:
-  explicit LocationProviderLinuxPortal(scoped_refptr<dbus::Bus> bus = nullptr);
+  explicit LocationProviderLinuxPortal(
+      scoped_refptr<base::SequencedTaskRunner> bus_task_runner,
+      scoped_refptr<dbus::Bus> bus = nullptr);
   LocationProviderLinuxPortal(const LocationProviderLinuxPortal&) = delete;
   LocationProviderLinuxPortal& operator=(const LocationProviderLinuxPortal&) =
       delete;
@@ -54,19 +48,12 @@ class LocationProviderLinuxPortal : public LocationProvider {
   void OnPermissionGranted() override;
 
  private:
-  void OnPortalRequested(uint32_t portal_version);
-  void OnCreateSessionResponse(dbus_xdg::Session* session);
-  void OnStartResponse(dbus_xdg::Results results);
-  void OnLocationUpdated(dbus_utils::ConnectToSignalResultSig<"oa{sv}"> result);
-  void OnSignalConnected(const std::string& interface_name,
-                         const std::string& signal_name,
-                         bool connected);
+  class PortalClient;
 
-  scoped_refptr<dbus::Bus> bus_;
-  raw_ptr<dbus::ObjectProxy> portal_proxy_ = nullptr;
-  std::unique_ptr<dbus_xdg::Session> session_;
-  std::unique_ptr<dbus_xdg::Request> start_request_;
-  bool is_signal_connected_ = false;
+  void OnPortalPosition(mojom::GeopositionPtr position);
+  void OnPortalError(mojom::GeopositionErrorPtr error);
+
+  base::SequenceBound<PortalClient> client_;
   bool is_started_ = false;
   bool high_accuracy_ = false;
   bool permission_granted_ = false;
@@ -76,7 +63,8 @@ class LocationProviderLinuxPortal : public LocationProvider {
   base::WeakPtrFactory<LocationProviderLinuxPortal> weak_ptr_factory_{this};
 };
 
-std::unique_ptr<LocationProvider> NewSystemLocationProvider();
+std::unique_ptr<LocationProvider> NewSystemLocationProvider(
+    scoped_refptr<base::SequencedTaskRunner> main_task_runner);
 
 }  // namespace device
 

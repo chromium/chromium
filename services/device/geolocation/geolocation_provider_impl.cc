@@ -599,7 +599,8 @@ void GeolocationProviderImpl::Init() {
       base::BindRepeating(&GeolocationProviderImpl::OnNetworkLocationRequested,
                           base::Unretained(this)),
       base::BindRepeating(&GeolocationProviderImpl::OnNetworkLocationReceived,
-                          base::Unretained(this)));
+                          base::Unretained(this)),
+      main_task_runner_);
   location_provider_manager_->SetUpdateCallback(callback);
 }
 

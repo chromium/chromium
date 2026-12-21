@@ -12,12 +12,18 @@
 
 #include "base/check.h"
 #include "base/functional/bind.h"
-#include "base/functional/callback_helpers.h"
+#include "base/functional/callback.h"
 #include "base/logging.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/task/bind_post_task.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
+#include "base/types/expected.h"
 #include "components/dbus/thread_linux/dbus_thread_linux.h"
 #include "components/dbus/utils/call_method.h"
+#include "components/dbus/utils/connect_to_signal.h"
+#include "components/dbus/utils/variant.h"
 #include "components/dbus/xdg/portal.h"
 #include "components/dbus/xdg/request.h"
 #include "components/dbus/xdg/session.h"
@@ -26,7 +32,6 @@
 #include "dbus/object_path.h"
 #include "dbus/object_proxy.h"
 #include "services/device/public/cpp/geolocation/geoposition.h"
-#include "services/device/public/mojom/geoposition.mojom.h"
 
 namespace device {
 
@@ -52,39 +57,61 @@ enum class LocationAccuracy : uint32_t {
 
 }  // namespace
 
-LocationProviderLinuxPortal::LocationProviderLinuxPortal(
-    scoped_refptr<dbus::Bus> bus)
-    : bus_(bus ? std::move(bus) : dbus_thread_linux::GetSharedSessionBus()) {}
+// Owns the portal session. Lives on the bus origin sequence and reports
+// positions through `position_callback_` and errors through `error_callback_`.
+class LocationProviderLinuxPortal::PortalClient {
+ public:
+  using PositionCallback = base::RepeatingCallback<void(mojom::GeopositionPtr)>;
+  using ErrorCallback =
+      base::RepeatingCallback<void(mojom::GeopositionErrorPtr)>;
 
-LocationProviderLinuxPortal::~LocationProviderLinuxPortal() {
-  StopProvider();
-}
+  explicit PortalClient(scoped_refptr<dbus::Bus> bus)
+      : bus_(bus ? std::move(bus) : dbus_thread_linux::GetSharedSessionBus()) {}
+  PortalClient(const PortalClient&) = delete;
+  PortalClient& operator=(const PortalClient&) = delete;
+  ~PortalClient() { Stop(); }
 
-void LocationProviderLinuxPortal::FillDiagnostics(
-    mojom::GeolocationDiagnostics& diagnostics) {
-  if (!is_started_) {
-    diagnostics.provider_state =
-        mojom::GeolocationDiagnostics::ProviderState::kStopped;
-  } else if (high_accuracy_) {
-    diagnostics.provider_state =
-        mojom::GeolocationDiagnostics::ProviderState::kHighAccuracy;
-  } else {
-    diagnostics.provider_state =
-        mojom::GeolocationDiagnostics::ProviderState::kLowAccuracy;
-  }
-}
+  void Start(bool high_accuracy,
+             PositionCallback position_callback,
+             ErrorCallback error_callback);
+  void Stop();
 
-void LocationProviderLinuxPortal::SetUpdateCallback(
-    const LocationProviderUpdateCallback& callback) {
-  callback_ = callback;
-}
+ private:
+  void OnPortalRequested(uint32_t portal_version);
+  void OnCreateSessionResponse(dbus_xdg::Session* session);
+  void OnStartResponse(dbus_xdg::Results results);
+  void OnLocationUpdated(dbus_utils::ConnectToSignalResultSig<"oa{sv}"> result);
+  void OnSignalConnected(const std::string& interface_name,
+                         const std::string& signal_name,
+                         bool connected);
+  void ReportPositionUnavailable();
 
-void LocationProviderLinuxPortal::StartProvider(bool high_accuracy) {
+  scoped_refptr<dbus::Bus> bus_;
+  PositionCallback position_callback_;
+  ErrorCallback error_callback_;
+  raw_ptr<dbus::ObjectProxy> portal_proxy_ = nullptr;
+  std::unique_ptr<dbus_xdg::Session> session_;
+  std::unique_ptr<dbus_xdg::Request> start_request_;
+  bool is_signal_connected_ = false;
+  bool is_started_ = false;
+  bool high_accuracy_ = false;
+
+  base::WeakPtrFactory<PortalClient> weak_ptr_factory_{this};
+  base::WeakPtrFactory<PortalClient> session_weak_ptr_factory_{this};
+};
+
+void LocationProviderLinuxPortal::PortalClient::Start(
+    bool high_accuracy,
+    PositionCallback position_callback,
+    ErrorCallback error_callback) {
+  position_callback_ = std::move(position_callback);
+  error_callback_ = std::move(error_callback);
+
   if (is_started_) {
     if (high_accuracy_ == high_accuracy) {
       return;
     }
-    StopProvider();
+    Stop();
   }
 
   is_started_ = true;
@@ -92,45 +119,31 @@ void LocationProviderLinuxPortal::StartProvider(bool high_accuracy) {
 
   dbus_xdg::RequestXdgDesktopPortal(
       bus_.get(), kLocationInterface,
-      base::BindOnce(&LocationProviderLinuxPortal::OnPortalRequested,
-                     weak_ptr_factory_.GetWeakPtr()));
+      base::BindOnce(&PortalClient::OnPortalRequested,
+                     session_weak_ptr_factory_.GetWeakPtr()));
 }
 
-void LocationProviderLinuxPortal::StopProvider() {
+void LocationProviderLinuxPortal::PortalClient::Stop() {
   if (!is_started_) {
     return;
   }
 
   is_started_ = false;
+  session_weak_ptr_factory_.InvalidateWeakPtrs();
 
   start_request_.reset();
   session_.reset();
   portal_proxy_ = nullptr;
 }
 
-const mojom::GeopositionResult* LocationProviderLinuxPortal::GetPosition() {
-  return last_result_.get();
-}
-
-void LocationProviderLinuxPortal::OnPermissionGranted() {
-  permission_granted_ = true;
-  if (last_result_ && callback_) {
-    callback_.Run(this, last_result_.Clone());
-  }
-}
-
-void LocationProviderLinuxPortal::OnPortalRequested(uint32_t portal_version) {
+void LocationProviderLinuxPortal::PortalClient::OnPortalRequested(
+    uint32_t portal_version) {
   if (!is_started_) {
     return;
   }
 
   if (portal_version == 0) {
-    last_result_ =
-        mojom::GeopositionResult::NewError(mojom::GeopositionError::New(
-            mojom::GeopositionErrorCode::kPositionUnavailable, "", ""));
-    if (callback_) {
-      callback_.Run(this, last_result_.Clone());
-    }
+    ReportPositionUnavailable();
     return;
   }
 
@@ -141,9 +154,9 @@ void LocationProviderLinuxPortal::OnPortalRequested(uint32_t portal_version) {
     is_signal_connected_ = true;
     dbus_utils::ConnectToSignal<"oa{sv}">(
         portal_proxy_, kLocationInterface, kLocationUpdatedSignal,
-        base::BindRepeating(&LocationProviderLinuxPortal::OnLocationUpdated,
+        base::BindRepeating(&PortalClient::OnLocationUpdated,
                             weak_ptr_factory_.GetWeakPtr()),
-        base::BindOnce(&LocationProviderLinuxPortal::OnSignalConnected,
+        base::BindOnce(&PortalClient::OnSignalConnected,
                        weak_ptr_factory_.GetWeakPtr()));
   }
 
@@ -153,11 +166,11 @@ void LocationProviderLinuxPortal::OnPortalRequested(uint32_t portal_version) {
 
   session_ = dbus_xdg::Session::CreateDirect(
       bus_, portal_proxy_, kLocationInterface, std::move(options),
-      base::BindOnce(&LocationProviderLinuxPortal::OnCreateSessionResponse,
-                     weak_ptr_factory_.GetWeakPtr()));
+      base::BindOnce(&PortalClient::OnCreateSessionResponse,
+                     session_weak_ptr_factory_.GetWeakPtr()));
 }
 
-void LocationProviderLinuxPortal::OnCreateSessionResponse(
+void LocationProviderLinuxPortal::PortalClient::OnCreateSessionResponse(
     dbus_xdg::Session* session) {
   if (!is_started_) {
     return;
@@ -166,40 +179,31 @@ void LocationProviderLinuxPortal::OnCreateSessionResponse(
   if (!session) {
     DLOG(WARNING) << "Failed to create location portal session";
     session_.reset();
-    last_result_ =
-        mojom::GeopositionResult::NewError(mojom::GeopositionError::New(
-            mojom::GeopositionErrorCode::kPositionUnavailable, "", ""));
-    if (callback_) {
-      callback_.Run(this, last_result_.Clone());
-    }
+    ReportPositionUnavailable();
     return;
   }
 
   start_request_ = std::make_unique<dbus_xdg::Request>(
       bus_, portal_proxy_, kLocationInterface, kStartMethod,
       dbus_xdg::Dictionary(),
-      base::BindOnce(&LocationProviderLinuxPortal::OnStartResponse,
-                     weak_ptr_factory_.GetWeakPtr()),
+      base::BindOnce(&PortalClient::OnStartResponse,
+                     session_weak_ptr_factory_.GetWeakPtr()),
       session->path(), std::string(""));
 }
 
-void LocationProviderLinuxPortal::OnStartResponse(dbus_xdg::Results results) {
+void LocationProviderLinuxPortal::PortalClient::OnStartResponse(
+    dbus_xdg::Results results) {
   if (!is_started_) {
     return;
   }
 
   if (!results.has_value()) {
     DLOG(WARNING) << "Failed to start location portal session";
-    last_result_ =
-        mojom::GeopositionResult::NewError(mojom::GeopositionError::New(
-            mojom::GeopositionErrorCode::kPositionUnavailable, "", ""));
-    if (callback_) {
-      callback_.Run(this, last_result_.Clone());
-    }
+    ReportPositionUnavailable();
   }
 }
 
-void LocationProviderLinuxPortal::OnLocationUpdated(
+void LocationProviderLinuxPortal::PortalClient::OnLocationUpdated(
     dbus_utils::ConnectToSignalResultSig<"oa{sv}"> result) {
   if (!is_started_ || !result.has_value()) {
     return;
@@ -232,13 +236,10 @@ void LocationProviderLinuxPortal::OnLocationUpdated(
     return;
   }
 
-  last_result_ = mojom::GeopositionResult::NewPosition(position.Clone());
-  if (permission_granted_ && callback_) {
-    callback_.Run(this, last_result_.Clone());
-  }
+  position_callback_.Run(position.Clone());
 }
 
-void LocationProviderLinuxPortal::OnSignalConnected(
+void LocationProviderLinuxPortal::PortalClient::OnSignalConnected(
     const std::string& interface_name,
     const std::string& signal_name,
     bool connected) {
@@ -250,17 +251,102 @@ void LocationProviderLinuxPortal::OnSignalConnected(
   if (!connected) {
     DLOG(ERROR) << "Failed to connect to " << interface_name << " for signal "
                 << signal_name;
-    last_result_ =
-        mojom::GeopositionResult::NewError(mojom::GeopositionError::New(
-            mojom::GeopositionErrorCode::kPositionUnavailable, "", ""));
-    if (callback_) {
-      callback_.Run(this, last_result_.Clone());
-    }
+    ReportPositionUnavailable();
   }
 }
 
-std::unique_ptr<LocationProvider> NewSystemLocationProvider() {
-  return std::make_unique<LocationProviderLinuxPortal>();
+void LocationProviderLinuxPortal::PortalClient::ReportPositionUnavailable() {
+  error_callback_.Run(mojom::GeopositionError::New(
+      mojom::GeopositionErrorCode::kPositionUnavailable, "", ""));
+}
+
+LocationProviderLinuxPortal::LocationProviderLinuxPortal(
+    scoped_refptr<base::SequencedTaskRunner> bus_task_runner,
+    scoped_refptr<dbus::Bus> bus) {
+  client_.emplace(std::move(bus_task_runner), std::move(bus));
+}
+
+LocationProviderLinuxPortal::~LocationProviderLinuxPortal() = default;
+
+void LocationProviderLinuxPortal::FillDiagnostics(
+    mojom::GeolocationDiagnostics& diagnostics) {
+  if (!is_started_) {
+    diagnostics.provider_state =
+        mojom::GeolocationDiagnostics::ProviderState::kStopped;
+  } else if (high_accuracy_) {
+    diagnostics.provider_state =
+        mojom::GeolocationDiagnostics::ProviderState::kHighAccuracy;
+  } else {
+    diagnostics.provider_state =
+        mojom::GeolocationDiagnostics::ProviderState::kLowAccuracy;
+  }
+}
+
+void LocationProviderLinuxPortal::SetUpdateCallback(
+    const LocationProviderUpdateCallback& callback) {
+  callback_ = callback;
+}
+
+void LocationProviderLinuxPortal::StartProvider(bool high_accuracy) {
+  if (is_started_ && high_accuracy_ == high_accuracy) {
+    return;
+  }
+
+  is_started_ = true;
+  high_accuracy_ = high_accuracy;
+  // Drops results that the previous session already posted back.
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  client_.AsyncCall(&PortalClient::Start)
+      .WithArgs(high_accuracy,
+                base::BindPostTaskToCurrentDefault(base::BindRepeating(
+                    &LocationProviderLinuxPortal::OnPortalPosition,
+                    weak_ptr_factory_.GetWeakPtr())),
+                base::BindPostTaskToCurrentDefault(base::BindRepeating(
+                    &LocationProviderLinuxPortal::OnPortalError,
+                    weak_ptr_factory_.GetWeakPtr())));
+}
+
+void LocationProviderLinuxPortal::StopProvider() {
+  if (!is_started_) {
+    return;
+  }
+
+  is_started_ = false;
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  client_.AsyncCall(&PortalClient::Stop);
+}
+
+const mojom::GeopositionResult* LocationProviderLinuxPortal::GetPosition() {
+  return last_result_.get();
+}
+
+void LocationProviderLinuxPortal::OnPermissionGranted() {
+  permission_granted_ = true;
+  if (last_result_ && callback_) {
+    callback_.Run(this, last_result_.Clone());
+  }
+}
+
+void LocationProviderLinuxPortal::OnPortalPosition(
+    mojom::GeopositionPtr position) {
+  last_result_ = mojom::GeopositionResult::NewPosition(std::move(position));
+  if (permission_granted_ && callback_) {
+    callback_.Run(this, last_result_.Clone());
+  }
+}
+
+void LocationProviderLinuxPortal::OnPortalError(
+    mojom::GeopositionErrorPtr error) {
+  last_result_ = mojom::GeopositionResult::NewError(std::move(error));
+  if (callback_) {
+    callback_.Run(this, last_result_.Clone());
+  }
+}
+
+std::unique_ptr<LocationProvider> NewSystemLocationProvider(
+    scoped_refptr<base::SequencedTaskRunner> main_task_runner) {
+  return std::make_unique<LocationProviderLinuxPortal>(
+      std::move(main_task_runner));
 }
 
 }  // namespace device
