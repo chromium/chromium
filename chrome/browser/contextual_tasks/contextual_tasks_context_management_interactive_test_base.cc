@@ -10,9 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include "base/run_loop.h"
 #include "base/test/bind.h"
-#include "base/timer/timer.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_service_factory.h"
 // TabUnderlineView currently resides in glic/browser_ui.
@@ -136,24 +134,6 @@ void ContextualTasksContextManagementInteractiveTestBase::
     TearDownOnMainThread() {
   url_loader_interceptor_.reset();
   ContextualTasksInteractiveTestBase::TearDownOnMainThread();
-}
-
-bool ContextualTasksContextManagementInteractiveTestBase::RunUntilNestable(
-    base::FunctionRef<bool()> condition) {
-  if (condition()) {
-    return true;
-  }
-  base::RunLoop run_loop(base::RunLoop::Type::kNestableTasksAllowed);
-  base::RepeatingTimer timer;
-  timer.Start(FROM_HERE, base::Milliseconds(10),
-              base::BindLambdaForTesting([&condition, &timer, &run_loop]() {
-                if (condition()) {
-                  timer.Stop();
-                  run_loop.Quit();
-                }
-              }));
-  run_loop.Run();
-  return condition();
 }
 
 base::Uuid ContextualTasksContextManagementInteractiveTestBase::TaskIdForTab(

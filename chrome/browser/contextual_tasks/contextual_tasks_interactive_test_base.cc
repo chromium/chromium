@@ -9,9 +9,14 @@
 #include "base/check_deref.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "base/functional/function_ref.h"
+#include "base/location.h"
+#include "base/run_loop.h"
 #include "base/strings/escape.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
+#include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_cookie_synchronizer.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_service_factory.h"
@@ -186,6 +191,25 @@ ContextualTasksInteractiveTestBase::GetDefaultDisabledFeatures() {
       lens::features::kLensSendRawFileMediaTypes,
       features::kNonBlockingOsClipboardReads,
   };
+}
+
+// static
+bool ContextualTasksInteractiveTestBase::RunUntilNestable(
+    base::FunctionRef<bool()> condition) {
+  if (condition()) {
+    return true;
+  }
+  base::RunLoop run_loop(base::RunLoop::Type::kNestableTasksAllowed);
+  base::RepeatingTimer timer;
+  timer.Start(FROM_HERE, base::Milliseconds(10),
+              base::BindLambdaForTesting([&condition, &timer, &run_loop]() {
+                if (condition()) {
+                  timer.Stop();
+                  run_loop.Quit();
+                }
+              }));
+  run_loop.Run();
+  return condition();
 }
 
 void ContextualTasksInteractiveTestBase::SetUpFeatureList() {

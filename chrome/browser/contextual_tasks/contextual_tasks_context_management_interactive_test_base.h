@@ -11,7 +11,6 @@
 #include <string_view>
 #include <vector>
 
-#include "base/functional/function_ref.h"
 #include "base/json/string_escape.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
@@ -115,12 +114,6 @@ class ContextualTasksContextManagementInteractiveTestBase
     uploads_done.event = kUploadsCompleteEvent;
     return WaitForStateChange(contents_id, uploads_done);
   }
-
-  // Runs the message loop with `kNestableTasksAllowed` until `condition`
-  // evaluates to true. `base::test::RunUntil` uses `RunLoop::Type::kDefault`,
-  // which blocks application tasks when called inside an `InteractionSequence`
-  // step.
-  bool RunUntilNestable(base::FunctionRef<bool()> condition);
 
   // Asynchronously verifies whether the native tab strip reflects the expected
   // set of underlined tabs.

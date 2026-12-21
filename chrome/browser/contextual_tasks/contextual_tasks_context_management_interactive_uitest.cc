@@ -640,7 +640,7 @@ IN_PROC_BROWSER_TEST_P(
       // enabled so it can be deselected.
       ToggleFlyoutTab(kSidePanelWebContentsId, "title1"),
       CheckResult(
-          [this, &stalled_controller]() {
+          [&stalled_controller]() {
             return RunUntilNestable([&stalled_controller]() {
               return stalled_controller->HasPendingPageContextRequest();
             });

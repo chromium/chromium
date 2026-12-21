@@ -4955,7 +4955,7 @@ class ContextualTasksExtensionLensButtonInteractiveUiTest
         host_contents, "lens-button-iframe", lens_button_url));
 
     content::RenderFrameHost* button_rfh = nullptr;
-    EXPECT_TRUE(base::test::RunUntil([&]() -> bool {
+    EXPECT_TRUE(RunUntilNestable([&]() -> bool {
       button_rfh = content::FrameMatchingPredicateOrNullptr(
           host_contents->GetPrimaryPage(),
           base::BindRepeating([](content::RenderFrameHost* rfh) {
@@ -4968,17 +4968,20 @@ class ContextualTasksExtensionLensButtonInteractiveUiTest
       return nullptr;
     }
 
-    EXPECT_TRUE(base::test::RunUntil([&]() -> bool {
-      auto result = content::EvalJs(button_rfh, R"(
-        (() => {
+    EXPECT_EQ(true, content::EvalJs(button_rfh, R"(
+      new Promise((resolve) => {
+        const check = () => {
           const app = document.querySelector('lens-button-app');
-          if (!app || !app.shadowRoot) return false;
-          const btn = app.shadowRoot.querySelector('#lensButton');
-          return Boolean(btn && !btn.disabled);
-        })();
-      )");
-      return result.is_ok() && result.ExtractBool();
-    }));
+          const btn = app?.shadowRoot?.querySelector('#lensButton');
+          if (btn && !btn.disabled) {
+            resolve(true);
+            return;
+          }
+          setTimeout(check, 10);
+        };
+        check();
+      })
+    )"));
     return button_rfh;
   }
 };
@@ -5298,7 +5301,7 @@ class ContextualTasksExtensionTabPickerInteractiveUiTest
                                              tab_picker_url));
 
     content::RenderFrameHost* picker_rfh = nullptr;
-    EXPECT_TRUE(base::test::RunUntil([&]() -> bool {
+    EXPECT_TRUE(RunUntilNestable([&]() -> bool {
       picker_rfh = content::FrameMatchingPredicateOrNullptr(
           host_contents->GetPrimaryPage(),
           base::BindRepeating([](content::RenderFrameHost* rfh) {
@@ -5334,7 +5337,7 @@ class ContextualTasksExtensionTabPickerInteractiveUiTest
         ContextualTasksWebContentsUserData::FromWebContents(host_contents);
     EXPECT_NE(user_data, nullptr);
     if (user_data) {
-      EXPECT_TRUE(base::test::RunUntil(
+      EXPECT_TRUE(RunUntilNestable(
           [&]() { return user_data->IsHandshakeCompleteForTesting(); }));
     }
     return picker_rfh;
