@@ -20,6 +20,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.modules.readaloud.PlaybackListener;
@@ -31,7 +32,8 @@ public class NativeVoicePreviewPlaybackUnitTest {
     private static final String LANGUAGE_CODE = "en";
     private static final String PREVIEW_TEXT = "Preview sample text";
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private ReadAloudNativeBridge mBridgeMock;
     @Mock private PlaybackListener mListener;

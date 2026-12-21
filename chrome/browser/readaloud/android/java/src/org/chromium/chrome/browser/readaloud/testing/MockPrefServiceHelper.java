@@ -9,6 +9,7 @@ import static org.mockito.Mockito.anyBoolean;
 import static org.mockito.Mockito.anyDouble;
 import static org.mockito.Mockito.anyInt;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 
 import org.mockito.invocation.InvocationOnMock;
@@ -44,15 +45,27 @@ public class MockPrefServiceHelper {
 
     public MockPrefServiceHelper() {
         mPrefService = mock(PrefService.class);
-        doAnswer(this::contains).when(mPrefService).hasPrefPath(any());
-        doAnswer(invocation -> (String) get(invocation)).when(mPrefService).getString(any());
-        doAnswer(invocation -> (Boolean) get(invocation)).when(mPrefService).getBoolean(any());
-        doAnswer(invocation -> (Double) get(invocation)).when(mPrefService).getDouble(any());
-        doAnswer(invocation -> (Integer) get(invocation)).when(mPrefService).getInteger(any());
-        doAnswer(this::set).when(mPrefService).setString(any(), any());
-        doAnswer(this::set).when(mPrefService).setBoolean(any(), anyBoolean());
-        doAnswer(this::set).when(mPrefService).setDouble(any(), anyDouble());
-        doAnswer(this::set).when(mPrefService).setInteger(any(), anyInt());
+        lenient().doAnswer(this::contains).when(mPrefService).hasPrefPath(any());
+        lenient()
+                .doAnswer(invocation -> (String) get(invocation))
+                .when(mPrefService)
+                .getString(any());
+        lenient()
+                .doAnswer(invocation -> (Boolean) get(invocation))
+                .when(mPrefService)
+                .getBoolean(any());
+        lenient()
+                .doAnswer(invocation -> (Double) get(invocation))
+                .when(mPrefService)
+                .getDouble(any());
+        lenient()
+                .doAnswer(invocation -> (Integer) get(invocation))
+                .when(mPrefService)
+                .getInteger(any());
+        lenient().doAnswer(this::set).when(mPrefService).setString(any(), any());
+        lenient().doAnswer(this::set).when(mPrefService).setBoolean(any(), anyBoolean());
+        lenient().doAnswer(this::set).when(mPrefService).setDouble(any(), anyDouble());
+        lenient().doAnswer(this::set).when(mPrefService).setInteger(any(), anyInt());
         mStorage = new HashMap<>();
     }
 

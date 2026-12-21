@@ -18,6 +18,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
@@ -29,7 +30,9 @@ import org.chromium.chrome.modules.readaloud.Playback.PlaybackTextType;
 @RunWith(BaseRobolectricTestRunner.class)
 public class TapToSeekHandlerUnitTest {
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock private Playback mPlayback;
     @Mock private Playback.Metadata mMetadata;
     @Mock private ReadAloudFeatures.Natives mReadAloudFeaturesNatives;
@@ -92,12 +95,8 @@ public class TapToSeekHandlerUnitTest {
         var histogram =
                 HistogramWatcher.newSingleRecordWatcher(
                         ReadAloudMetrics.HAS_TAP_TO_SEEK_FOUND_MATCH, false);
-        tapToSeek(
-                "grey\nmouse danced",
-                5,
-                10,
-                "The\nquick brown fox  jumps\nover the lazy dog.",
-                true);
+        when(mMetadata.fullText()).thenReturn("The\nquick brown fox  jumps\nover the lazy dog.");
+        TapToSeekHandler.tapToSeek("grey\nmouse danced", 5, 10, mPlayback, true);
         histogram.assertExpected();
 
         verify(mPlayback, never()).seekToWord(anyInt(), anyInt());
@@ -109,7 +108,7 @@ public class TapToSeekHandlerUnitTest {
                 HistogramWatcher.newBuilder()
                         .expectNoRecords(ReadAloudMetrics.HAS_TAP_TO_SEEK_FOUND_MATCH)
                         .build();
-        tapToSeek("", 6, 9, "The\nquick brown fox  jumps\nover the lazy dog.", true);
+        TapToSeekHandler.tapToSeek("", 6, 9, mPlayback, true);
 
         histogram.assertExpected();
         verify(mPlayback, never()).seekToWord(anyInt(), anyInt());
@@ -122,7 +121,7 @@ public class TapToSeekHandlerUnitTest {
                         .expectNoRecords(ReadAloudMetrics.HAS_TAP_TO_SEEK_FOUND_MATCH)
                         .build();
         // Offsets exceed content length (e.g. tapping embedded video controls / shadow DOM).
-        tapToSeek("0:00 / 1:23", 604, 634, "The\nquick brown fox  jumps\nover the lazy dog.", true);
+        TapToSeekHandler.tapToSeek("0:00 / 1:23", 604, 634, mPlayback, true);
 
         histogram.assertExpected();
         verify(mPlayback, never()).seekToWord(anyInt(), anyInt());
@@ -134,7 +133,7 @@ public class TapToSeekHandlerUnitTest {
                 HistogramWatcher.newBuilder()
                         .expectNoRecords(ReadAloudMetrics.HAS_TAP_TO_SEEK_FOUND_MATCH)
                         .build();
-        tapToSeek("some text", -5, 3, "The\nquick brown fox  jumps\nover the lazy dog.", true);
+        TapToSeekHandler.tapToSeek("some text", -5, 3, mPlayback, true);
 
         histogram.assertExpected();
         verify(mPlayback, never()).seekToWord(anyInt(), anyInt());
@@ -161,7 +160,7 @@ public class TapToSeekHandlerUnitTest {
                 HistogramWatcher.newBuilder()
                         .expectNoRecords(ReadAloudMetrics.HAS_TAP_TO_SEEK_FOUND_MATCH)
                         .build();
-        tapToSeek("some text", 5, 2, "The\nquick brown fox  jumps\nover the lazy dog.", true);
+        TapToSeekHandler.tapToSeek("some text", 5, 2, mPlayback, true);
 
         histogram.assertExpected();
         verify(mPlayback, never()).seekToWord(anyInt(), anyInt());

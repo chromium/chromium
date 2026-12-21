@@ -27,6 +27,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
@@ -39,7 +40,9 @@ public class ReadAloudMiniPlayerSceneLayerUnitTest {
     private static final RectF VIEWPORT = new RectF(0f, 0f, 500f, 1000f);
     private static final long PTR = 123456789L;
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock private BrowserControlsStateProvider mBrowserControlsStateProvider;
     @Mock private SceneLayer.Natives mBaseSceneLayerJni;
     @Mock private ReadAloudMiniPlayerSceneLayerJni mSceneLayerJni;
