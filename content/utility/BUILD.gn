@@ -156,10 +156,6 @@ source_set("utility") {
     ]
   }
 
-  if (is_mac) {
-    deps += [ "//content/services/tts_mac" ]
-  }
-
   if (is_win) {
     deps += [ ":delegate_data" ]
   }

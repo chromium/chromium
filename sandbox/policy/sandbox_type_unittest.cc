@@ -118,12 +118,6 @@ TEST(SandboxTypeTest, Utility) {
             SandboxTypeFromCommandLine(command_line13_1));
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
-  base::CommandLine command_line_tts(command_line);
-  SetCommandLineFlagsForSandboxType(&command_line_tts, Sandbox::kTts);
-  EXPECT_EQ(Sandbox::kTts, SandboxTypeFromCommandLine(command_line_tts));
-#endif
-
   base::CommandLine command_line14(command_line);
   command_line14.AppendSwitchASCII(
       switches::kServiceSandboxType,

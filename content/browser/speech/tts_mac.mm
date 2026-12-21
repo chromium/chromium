@@ -12,7 +12,6 @@
 #include <string>
 
 #include "base/apple/foundation_util.h"
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
@@ -20,32 +19,12 @@
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/values.h"
-#include "content/browser/browser_main_loop.h"
-#include "content/browser/speech/tts_synthesizer_host_mac.h"
-#include "content/public/browser/browser_thread.h"
-#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/tts_controller.h"
-
-namespace content {
-BASE_FEATURE(kMacOutOfProcessTts, base::FEATURE_DISABLED_BY_DEFAULT);
-}  // namespace content
 
 namespace {
 
 constexpr int kNoLength = -1;
 constexpr char kNoError[] = "";
-
-// Whether speech is synthesized in the sandboxed utility process rather than
-// by an AVSpeechSynthesizer in this process. Besides the feature, that takes a
-// running browser to launch the utility process, which unit tests don't have,
-// and utility processes that are not just threads of this process.
-bool ShouldUseOutOfProcessSynthesizer() {
-  return base::FeatureList::IsEnabled(content::kMacOutOfProcessTts) &&
-         // BrowserMainLoop::GetInstance() may only be called on the UI thread.
-         content::BrowserThread::CurrentlyOn(content::BrowserThread::UI) &&
-         content::BrowserMainLoop::GetInstance() != nullptr &&
-         !content::RenderProcessHost::run_renderer_in_process();
-}
 
 AVSpeechUtterance* MakeUtterance(int utterance_id,
                                  const std::string& utterance_string) {
@@ -258,18 +237,6 @@ void TtsPlatformImplMac::Speak(
     base::OnceCallback<void(bool)> on_speak_finished) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   received_voices_request_ = true;
-  if (is_shut_down_) {
-    std::move(on_speak_finished).Run(false);
-    return;
-  }
-  if (ShouldUseOutOfProcessSynthesizer()) {
-    if (!oop_host_) {
-      oop_host_ = std::make_unique<content::TtsSynthesizerHostMac>();
-    }
-    oop_host_->Speak(utterance_id, utterance, voice.native_voice_identifier,
-                     params, std::move(on_speak_finished));
-    return;
-  }
   // Parse SSML and process speech. TODO(crbug.com/40273591):
   // AVSpeechUtterance has an initializer -initWithSSMLRepresentation:. Should
   // that be used instead?
@@ -287,10 +254,6 @@ void TtsPlatformImplMac::ProcessSpeech(
     base::OnceCallback<void(bool)> on_speak_finished,
     const std::string& parsed_utterance) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (is_shut_down_) {
-    std::move(on_speak_finished).Run(false);
-    return;
-  }
   utterance_ = parsed_utterance;
   paused_ = false;
   utterance_id_ = utterance_id;
@@ -367,16 +330,12 @@ void TtsPlatformImplMac::ProcessSpeech(
     speech_utterance.volume = params.volume;
   }
 
-  EnsureInProcessSynthesizer();
   [speech_synthesizer_ speakUtterance:speech_utterance];
   std::move(on_speak_finished).Run(true);
 }
 
 bool TtsPlatformImplMac::StopSpeaking() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (ShouldUseOutOfProcessSynthesizer()) {
-    return !oop_host_ || oop_host_->StopSpeaking();
-  }
   [speech_synthesizer_ stopSpeakingAtBoundary:AVSpeechBoundaryImmediate];
   paused_ = false;
   return true;
@@ -384,12 +343,6 @@ bool TtsPlatformImplMac::StopSpeaking() {
 
 void TtsPlatformImplMac::Pause() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (ShouldUseOutOfProcessSynthesizer()) {
-    if (oop_host_) {
-      oop_host_->Pause();
-    }
-    return;
-  }
   if (!paused_) {
     [speech_synthesizer_ pauseSpeakingAtBoundary:AVSpeechBoundaryImmediate];
     paused_ = true;
@@ -401,12 +354,6 @@ void TtsPlatformImplMac::Pause() {
 
 void TtsPlatformImplMac::Resume() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (ShouldUseOutOfProcessSynthesizer()) {
-    if (oop_host_) {
-      oop_host_->Resume();
-    }
-    return;
-  }
   if (paused_) {
     [speech_synthesizer_ continueSpeaking];
     paused_ = false;
@@ -418,9 +365,6 @@ void TtsPlatformImplMac::Resume() {
 
 bool TtsPlatformImplMac::IsSpeaking() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (ShouldUseOutOfProcessSynthesizer()) {
-    return oop_host_ && oop_host_->IsSpeaking();
-  }
   return speech_synthesizer_.speaking;
 }
 
@@ -434,13 +378,6 @@ void TtsPlatformImplMac::RefreshVoices() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   received_voices_request_ = true;
   LoadVoices();
-}
-
-void TtsPlatformImplMac::Shutdown() {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  is_shut_down_ = true;
-  // Closes the connection to the utility process, if there is one.
-  oop_host_.reset();
 }
 
 void TtsPlatformImplMac::LoadVoices() {
@@ -527,27 +464,10 @@ void TtsPlatformImplMac::OnSpeechEvent(int utterance_id,
   last_char_index_ = char_index;
 }
 
-bool TtsPlatformImplMac::IsOutOfProcessServiceBoundForTesting() const {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  return oop_host_ && oop_host_->IsServiceBoundForTesting();  // IN-TEST
-}
-
-void TtsPlatformImplMac::EnsureInProcessSynthesizer() {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (speech_synthesizer_) {
-    return;
-  }
-  speech_synthesizer_ = [[AVSpeechSynthesizer alloc] init];
-  delegate_ = [[ChromeTtsDelegate alloc] initWithPlatformImplMac:this];
+TtsPlatformImplMac::TtsPlatformImplMac()
+    : speech_synthesizer_([[AVSpeechSynthesizer alloc] init]),
+      delegate_([[ChromeTtsDelegate alloc] initWithPlatformImplMac:this]) {
   speech_synthesizer_.delegate = delegate_;
-}
-
-TtsPlatformImplMac::TtsPlatformImplMac() {
-  // With the feature enabled, the synthesizer is only created if speech ends up
-  // being synthesized in this process after all.
-  if (!base::FeatureList::IsEnabled(content::kMacOutOfProcessTts)) {
-    EnsureInProcessSynthesizer();
-  }
   application_active_observer_ = [NSNotificationCenter.defaultCenter
       addObserverForName:NSApplicationWillBecomeActiveNotification
                   object:nil

@@ -48,8 +48,6 @@
 
 #if BUILDFLAG(IS_MAC)
 #include "base/apple/mach_logging.h"
-#include "content/services/tts_mac/public/mojom/tts_mac.mojom.h"
-#include "content/services/tts_mac/tts_service_mac.h"
 #include "sandbox/mac/system_services.h"
 #include "sandbox/policy/sandbox.h"
 #endif
@@ -323,16 +321,6 @@ auto RunResourceBroker(
       std::move(receiver));
 }
 
-#if BUILDFLAG(IS_MAC)
-auto RunTtsServiceMac(
-    mojo::PendingReceiver<tts_mac::mojom::TtsService> receiver) {
-  if (sandbox::policy::Sandbox::IsProcessSandboxed()) {
-    sandbox::DisableLaunchServices();
-  }
-  return std::make_unique<TtsServiceMac>(std::move(receiver));
-}
-#endif  // BUILDFLAG(IS_MAC)
-
 auto RunStorageService(
     mojo::PendingReceiver<storage::mojom::StorageService> receiver) {
   return std::make_unique<storage::StorageServiceImpl>(
@@ -467,10 +455,6 @@ void RegisterMainThreadServices(mojo::ServiceFactory& services) {
 #endif
 
   services.Add(RunOnDeviceModel);
-
-#if BUILDFLAG(IS_MAC)
-  services.Add(RunTtsServiceMac);
-#endif
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_APPLE)
   services.Add(RunWebNNCompilerService);

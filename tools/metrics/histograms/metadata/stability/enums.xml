@@ -1309,7 +1309,6 @@ Called by update_debug_scenarios.py.-->
   <int value="737685379" label="file_util"/>
   <int value="862971321" label="data_decoder"/>
   <int value="882338710" label="metrics"/>
-  <int value="924882042" label="tts_mac.mojom.TtsService"/>
   <int value="1051118555" label="resource_coordinator"/>
   <int value="1340314881" label="media.mojom.CdmService"/>
   <int value="1395049324" label="patch_service"/>

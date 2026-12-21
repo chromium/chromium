@@ -129,8 +129,8 @@ enum Sandbox {
   // Hosts Input Method Editors.
   [EnableIf=is_chromeos] kIme,
 
-  // Hosts text-to-speech synthesis services.
-  [EnableIf=is_chromeos|is_mac] kTts,
+  // Text-to-speech.
+  [EnableIf=is_chromeos] kTts,
 
   // Like kUtility but allows access to IOSurface on macOS.
   [EnableIf=is_mac] kMirroring,
