@@ -23,6 +23,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.text.SpannableString;
 import android.text.Spanned;
+import android.text.TextUtils;
 import android.text.style.BackgroundColorSpan;
 
 import androidx.test.annotation.UiThreadTest;
@@ -121,46 +122,76 @@ public class ClipboardAndroidTest {
      */
     @Test
     @SmallTest
-    @DisabledTest(message = "https://crbug.com/1413839")
     public void internalClipboardInvalidation() throws TimeoutException {
-        // Write to the clipboard in native and ensure that is propagated to the platform clipboard.
-        final String originalText = "foo";
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    Assert.assertTrue(
-                            "Original text was not written to the native clipboard.",
-                            ClipboardAndroidTestSupport.writeHtml(originalText));
-                });
+        CriteriaHelper.pollUiThread(
+                () -> sActivity.hasWindowFocus(),
+                "Activity must have window focus for clipboard access.");
 
+        // Initialize Clipboard before registering our listener on the application
+        // ClipboardManager so ClipboardImpl observes changes first, then write HTML in native
+        // and ensure it is propagated to the platform clipboard.
+        final String originalText = "foo";
+        ClipboardManager clipboardManager =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            Clipboard.getInstance();
+                            Assert.assertTrue(
+                                    "Original text was not written to the native clipboard.",
+                                    ClipboardAndroidTestSupport.writeHtml(originalText));
+                            return (ClipboardManager)
+                                    ContextUtils.getApplicationContext()
+                                            .getSystemService(Context.CLIPBOARD_SERVICE);
+                        });
+
+        // Wait for the wall clock to advance past the native write timestamp so the simulated
+        // external write receives a strictly newer timestamp and is not swallowed as an echo.
+        long lastModifiedTimeMs =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> Clipboard.getInstance().getLastModifiedTimeMs());
+        Assert.assertTrue(
+                "Expected a positive native clipboard write timestamp.", lastModifiedTimeMs > 0);
+        CriteriaHelper.pollUiThread(
+                () -> System.currentTimeMillis() > lastModifiedTimeMs,
+                "Timed out waiting for clock to advance past native clipboard write timestamp.");
+
+        final String invalidatingText = "Hello, World!";
         CallbackHelper helper = new CallbackHelper();
         ClipboardManager.OnPrimaryClipChangedListener clipboardChangedListener =
-                new ClipboardManager.OnPrimaryClipChangedListener() {
-                    @Override
-                    public void onPrimaryClipChanged() {
+                () -> {
+                    ClipData primaryClip = clipboardManager.getPrimaryClip();
+                    if (primaryClip != null
+                            && primaryClip.getItemCount() > 0
+                            && TextUtils.equals(
+                                    invalidatingText, primaryClip.getItemAt(0).getText())) {
                         helper.notifyCalled();
                     }
                 };
 
-        // Assert that the ClipboardManager contains the original text. Then simulate another
-        // application writing to the clipboard.
-        final String invalidatingText = "Hello, World!";
+        // Assert that the ClipboardManager contains the original text.
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    ClipboardManager clipboardManager =
-                            (ClipboardManager)
-                                    sActivity.getSystemService(Context.CLIPBOARD_SERVICE);
-                    clipboardManager.addPrimaryClipChangedListener(clipboardChangedListener);
-
                     Assert.assertEquals(
                             "Original text not found in ClipboardManager.",
                             originalText,
                             Clipboard.getInstance()
                                     .clipDataToHtmlText(clipboardManager.getPrimaryClip()));
-
-                    clipboardManager.setPrimaryClip(ClipData.newPlainText(null, invalidatingText));
                 });
 
-        helper.waitForCallback("ClipboardManager did not notify of PrimaryClip change.", 0);
+        // Simulate another application writing to the clipboard.
+        try {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        clipboardManager.addPrimaryClipChangedListener(clipboardChangedListener);
+                        clipboardManager.setPrimaryClip(
+                                ClipData.newPlainText(null, invalidatingText));
+                    });
+            helper.waitForCallback("ClipboardManager did not notify of PrimaryClip change.", 0);
+        } finally {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () ->
+                            clipboardManager.removePrimaryClipChangedListener(
+                                    clipboardChangedListener));
+        }
 
         // Assert that the overwrite from another application is registered by the native clipboard.
         ThreadUtils.runOnUiThreadBlocking(
@@ -168,11 +199,6 @@ public class ClipboardAndroidTest {
                     Assert.assertTrue(
                             "Invalidating text not found in the native clipboard.",
                             ClipboardAndroidTestSupport.clipboardContains(invalidatingText));
-
-                    ClipboardManager clipboardManager =
-                            (ClipboardManager)
-                                    sActivity.getSystemService(Context.CLIPBOARD_SERVICE);
-                    clipboardManager.removePrimaryClipChangedListener(clipboardChangedListener);
                 });
     }
 
@@ -354,8 +380,6 @@ public class ClipboardAndroidTest {
         Context appContext = sActivity.getApplicationContext();
         ClipboardManager realClipboardManager =
                 (ClipboardManager) appContext.getSystemService(Context.CLIPBOARD_SERVICE);
-        when(mMockContext.getSystemService(Context.CLIPBOARD_SERVICE))
-                .thenReturn(realClipboardManager);
         when(mMockContext.getPackageName()).thenReturn(appContext.getPackageName());
 
         ProviderInfo info = new ProviderInfo();
@@ -366,20 +390,24 @@ public class ClipboardAndroidTest {
 
         ContextUtils.initApplicationContextForTests(mMockContext);
 
-        Clipboard.resetForTesting();
-        ClipboardImpl clipboard = (ClipboardImpl) Clipboard.getInstance();
-        clipboard.setImageFileProvider(null); // Simulates external copy.
+        ClipboardImpl clipboard = new ClipboardImpl(realClipboardManager);
+        try {
+            clipboard.setImageFileProvider(null); // Simulates external copy.
 
-        ClipData clipData =
-                new ClipData(
-                        "image",
-                        new String[] {"image/png"},
-                        new ClipData.Item(Uri.parse("content://any/path")));
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    clipboard.setPrimaryClipNoException(clipData);
-                });
-        Assert.assertNull(
-                "Paste of own-app URI from malicious app should be rejected", clipboard.getPng());
+            ClipData clipData =
+                    new ClipData(
+                            "image",
+                            new String[] {"image/png"},
+                            new ClipData.Item(Uri.parse("content://any/path")));
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        clipboard.setPrimaryClipNoException(clipData);
+                    });
+            Assert.assertNull(
+                    "Paste of own-app URI from malicious app should be rejected",
+                    clipboard.getPng());
+        } finally {
+            realClipboardManager.removePrimaryClipChangedListener(clipboard);
+        }
     }
 }
