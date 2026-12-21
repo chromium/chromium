@@ -205,8 +205,11 @@ CookieManager::CookieManager(AwBrowserContext* const parent_context)
   cookie_store_path_ = GetContextPath().Append(FILE_PATH_LITERAL("Cookies"));
 }
 
-CookieManager::~CookieManager() = default;
-
+CookieManager::~CookieManager() {
+  if (java_obj_) {
+    java_obj_->onNativeDestroyed(jni_zero::AttachCurrentThread());
+  }
+}
 
 // Executes the |task| on |cookie_store_task_runner_| and waits for it to
 // complete before returning.
@@ -517,17 +520,16 @@ void CookieManager::OnProvisionalStoreOperationComplete() {
   }
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> CookieManager::GetJavaCookieManager() {
+jni_zero::ScopedJavaLocalRef<JAwCookieManager>
+CookieManager::GetJavaCookieManager() {
   if (!java_obj_) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    java_obj_ =
-        Java_AwCookieManager_create(env, reinterpret_cast<intptr_t>(this));
+    java_obj_ = AwCookieManagerJni::create(env, jni_zero::MakeRaw(this));
   }
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_obj_);
+  return jni_zero::ScopedJavaLocalRef<JAwCookieManager>(java_obj_);
 }
 
-void CookieManager::SetWorkaroundHttpSecureCookiesForTesting(JNIEnv* env,
-                                                             bool allow) {
+void CookieManager::SetWorkaroundHttpSecureCookiesForTesting(bool allow) {
   ExecCookieTaskSync(
       base::BindOnce(&CookieManager::SetWorkaroundHttpSecureCookiesAsyncHelper,
                      base::Unretained(this), allow));
@@ -541,11 +543,11 @@ void CookieManager::SetWorkaroundHttpSecureCookiesAsyncHelper(
   std::move(complete).Run();
 }
 
-void CookieManager::SetShouldAcceptCookies(JNIEnv* env, bool accept) {
+void CookieManager::SetShouldAcceptCookies(bool accept) {
   cookie_access_policy_.SetShouldAcceptCookies(accept);
 }
 
-bool CookieManager::GetShouldAcceptCookies(JNIEnv* env) {
+bool CookieManager::GetShouldAcceptCookies() {
   return cookie_access_policy_.GetShouldAcceptCookies();
 }
 
@@ -690,13 +692,12 @@ void CookieManager::GetCookieListCompleted(
 }
 
 void CookieManager::RemoveSessionCookies(
-    JNIEnv* env,
     base::OnceCallback<void(bool)> callback) {
   ExecCookieTask(base::BindOnce(&CookieManager::RemoveSessionCookiesHelper,
                                 base::Unretained(this), std::move(callback)));
 }
 
-void CookieManager::RemoveSessionCookiesSync(JNIEnv* env) {
+void CookieManager::RemoveSessionCookiesSync() {
   ExecCookieTaskSync(base::BindOnce(&CookieManager::RemoveSessionCookiesHelper,
                                     base::Unretained(this)));
 }
@@ -729,13 +730,12 @@ void CookieManager::RemoveCookiesCompleted(
   std::move(callback).Run(num_deleted > 0u);
 }
 
-void CookieManager::RemoveAllCookies(JNIEnv* env,
-                                     base::OnceCallback<void(bool)> callback) {
+void CookieManager::RemoveAllCookies(base::OnceCallback<void(bool)> callback) {
   ExecCookieTask(base::BindOnce(&CookieManager::RemoveAllCookiesHelper,
                                 base::Unretained(this), std::move(callback)));
 }
 
-void CookieManager::RemoveAllCookiesSync(JNIEnv* env) {
+void CookieManager::RemoveAllCookiesSync() {
   ExecCookieTaskSync(base::BindOnce(&CookieManager::RemoveAllCookiesHelper,
                                     base::Unretained(this)));
 }
@@ -769,12 +769,12 @@ void CookieManager::RemoveAllCookiesHelper(
   }
 }
 
-void CookieManager::RemoveExpiredCookies(JNIEnv* env) {
+void CookieManager::RemoveExpiredCookies() {
   // HasCookies will call GetAllCookiesAsync, which in turn will force a GC.
-  HasCookies(env);
+  HasCookies();
 }
 
-void CookieManager::FlushCookieStore(JNIEnv* env) {
+void CookieManager::FlushCookieStore() {
   ExecCookieTaskSync(base::BindOnce(&CookieManager::FlushCookieStoreAsyncHelper,
                                     base::Unretained(this)));
 }
@@ -792,7 +792,7 @@ void CookieManager::FlushCookieStoreAsyncHelper(base::OnceClosure complete) {
   }
 }
 
-bool CookieManager::HasCookies(JNIEnv* env) {
+bool CookieManager::HasCookies() {
   bool has_cookies;
   ExecCookieTaskSync(base::BindOnce(&CookieManager::HasCookiesAsyncHelper,
                                     base::Unretained(this), &has_cookies));
@@ -831,11 +831,7 @@ bool CookieManager::GetAllowFileSchemeCookies() {
   return allow_file_scheme_cookies_;
 }
 
-bool CookieManager::GetAllowFileSchemeCookies(JNIEnv* env) {
-  return GetAllowFileSchemeCookies();
-}
-
-void CookieManager::SetAllowFileSchemeCookies(JNIEnv* env, bool allow) {
+void CookieManager::SetAllowFileSchemeCookies(bool allow) {
   ExecCookieTaskSync(
       base::BindOnce(&CookieManager::SetAllowFileSchemeCookiesAsyncHelper,
                      base::Unretained(this), allow));
@@ -885,8 +881,9 @@ void CookieManager::ClearClientHintsCachedPerOriginMapIfNeeded() {
   }
 }
 
-static int64_t JNI_AwCookieManager_GetDefaultCookieManager(JNIEnv* env) {
-  return reinterpret_cast<intptr_t>(CookieManager::GetDefaultInstance());
+static jni_zero::JniRawPtr<CookieManager>
+JNI_AwCookieManager_GetDefaultCookieManager() {
+  return jni_zero::MakeRaw(CookieManager::GetDefaultInstance());
 }
 
 AwBrowserContext* CookieManager::GetContext() const {
@@ -908,7 +905,7 @@ base::FilePath CookieManager::GetContextPath() const {
   }
 }
 
-static void JNI_AwCookieManager_DisablePartitionedCookies(JNIEnv* env) {
+static void JNI_AwCookieManager_DisablePartitionedCookies() {
   net::CookiePartitionKey::DisablePartitioningInWebView();
 }
 

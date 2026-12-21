@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "android_webview/browser/aw_cookie_access_policy.h"
-#include "base/android/jni_array.h"
+#include "android_webview/browser_jni_headers/AwCookieManager_shared_jni.h"
 #include "base/containers/circular_deque.h"
 #include "base/files/file_path.h"
 #include "base/gtest_prod_util.h"
@@ -119,15 +119,15 @@ class CookieManager {
       mojo::PendingRemote<network::mojom::CookieStoreReadyCallback>
           ready_callback);
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaCookieManager();
+  jni_zero::ScopedJavaLocalRef<JAwCookieManager> GetJavaCookieManager();
 
   // Configure whether or not this CookieManager should workaround cookies
   // specified for insecure URLs with the 'Secure' directive. See
   // |workaround_http_secure_cookies_| for the default behavior. This should not
   // be needed in production, as the default is the desirable behavior.
-  void SetWorkaroundHttpSecureCookiesForTesting(JNIEnv* env, bool allow);
-  void SetShouldAcceptCookies(JNIEnv* env, bool accept);
-  bool GetShouldAcceptCookies(JNIEnv* env);
+  void SetWorkaroundHttpSecureCookiesForTesting(bool allow);
+  void SetShouldAcceptCookies(bool accept);
+  bool GetShouldAcceptCookies();
   void SetCookie(const std::string& url,
                  const std::string& value,
                  base::OnceCallback<void(bool)> callback);
@@ -137,16 +137,14 @@ class CookieManager {
 
   std::vector<std::string> GetCookieInfo(const std::string& url);
 
-  void RemoveAllCookies(JNIEnv* env, base::OnceCallback<void(bool)> callback);
-  void RemoveSessionCookies(JNIEnv* env,
-                            base::OnceCallback<void(bool)> callback);
-  void RemoveAllCookiesSync(JNIEnv* env);
-  void RemoveSessionCookiesSync(JNIEnv* env);
-  void RemoveExpiredCookies(JNIEnv* env);
-  void FlushCookieStore(JNIEnv* env);
-  bool HasCookies(JNIEnv* env);
+  void RemoveAllCookies(base::OnceCallback<void(bool)> callback);
+  void RemoveSessionCookies(base::OnceCallback<void(bool)> callback);
+  void RemoveAllCookiesSync();
+  void RemoveSessionCookiesSync();
+  void RemoveExpiredCookies();
+  void FlushCookieStore();
+  bool HasCookies();
   bool GetAllowFileSchemeCookies();
-  bool GetAllowFileSchemeCookies(JNIEnv* env);
 
   // Configures whether CookieManager and WebView instances will honor requests
   // to set cookies for file:// scheme URLs. This method must be called (and
@@ -157,7 +155,7 @@ class CookieManager {
   // guarantee (otherwise other mojo::Remote<network::mojom::CookieManager>
   // instances might be able to modify the underlying net::CookieStore before
   // this call finishes.
-  void SetAllowFileSchemeCookies(JNIEnv* env, bool allow);
+  void SetAllowFileSchemeCookies(bool allow);
 
   base::FilePath GetCookieStorePath();
 
@@ -271,7 +269,7 @@ class CookieManager {
   base::FilePath GetContextPath() const;
 
   // Java object reference.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JAwCookieManager> java_obj_;
 
   // If this is the CookieManager for the default profile this will be null,
   // otherwise it will point to the non-default AwBrowserContext which owns the

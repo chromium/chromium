@@ -13,13 +13,17 @@ import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniPtr;
+import org.jni_zero.JniRawPtr;
 import org.jni_zero.JniType;
+import org.jni_zero.JniTypeToken;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.android_webview.common.AwFeatures;
 import org.chromium.android_webview.common.WebViewCachedFlags;
 import org.chromium.base.Callback;
 import org.chromium.base.library_loader.LibraryLoader;
+import org.chromium.base.lifetime.LifetimeAssert;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.url.GURL;
 
@@ -39,7 +43,10 @@ import java.util.regex.Pattern;
  */
 @JNINamespace("android_webview")
 public final class AwCookieManager {
-    private final long mNativeCookieManager;
+    @JniType("::android_webview::CookieManager")
+    interface NativeCookieManager extends JniTypeToken {}
+
+    private final JniRawPtr<NativeCookieManager> mNativeCookieManager;
 
     /**
      * The class loader will take care of synchronization as each class is only loaded once at the
@@ -48,7 +55,16 @@ public final class AwCookieManager {
      * cookie manager will be initialized within the holder class.
      */
     private static final class DefaultCookieManagerHolder {
-        private static final AwCookieManager sDefaultCookieManager = new AwCookieManager();
+        private static final AwCookieManager sDefaultCookieManager = createDefaultCookieManager();
+
+        private static AwCookieManager createDefaultCookieManager() {
+            try (var ignored =
+                    LifetimeAssert.scopedDisable(
+                            "The default AwCookieManager is a process-lifetime singleton that is"
+                                    + " not destroyed between tests.")) {
+                return new AwCookieManager(AwCookieManagerJni.get().getDefaultCookieManager());
+            }
+        }
     }
 
     public static AwCookieManager getDefaultCookieManager() {
@@ -67,17 +83,25 @@ public final class AwCookieManager {
 
     @VisibleForTesting
     public AwCookieManager() {
-        this(AwCookieManagerJni.get().getDefaultCookieManager());
+        // Reuse the singleton's JniRawPtr rather than creating a new one per test instance: tests
+        // construct short-lived AwCookieManager objects without releasing them, which would
+        // otherwise trip LifetimeAssert on GC.
+        this(DefaultCookieManagerHolder.sDefaultCookieManager.mNativeCookieManager);
     }
 
-    public AwCookieManager(long nativeCookieManager) {
+    private AwCookieManager(JniRawPtr<NativeCookieManager> nativeCookieManager) {
         LibraryLoader.getInstance().ensureInitialized();
         mNativeCookieManager = nativeCookieManager;
     }
 
     @CalledByNative
-    private static AwCookieManager create(long nativeCookieManager) {
+    private static AwCookieManager create(JniRawPtr<NativeCookieManager> nativeCookieManager) {
         return new AwCookieManager(nativeCookieManager);
+    }
+
+    @CalledByNative
+    private void onNativeDestroyed() {
+        mNativeCookieManager.release();
     }
 
     /**
@@ -123,13 +147,14 @@ public final class AwCookieManager {
      * @param callback A callback called with the success status after the cookie is set.
      */
     public void setCookie(final String url, final String value, final Callback<Boolean> callback) {
+        CookieCallback cookieCallback;
         try {
-            AwCookieManagerJni.get()
-                    .setCookie(mNativeCookieManager, url, value, new CookieCallback(callback));
+            cookieCallback = new CookieCallback(callback);
         } catch (IllegalStateException e) {
             throw new IllegalStateException(
                     "SetCookie must be called on a thread with a running Looper.");
         }
+        AwCookieManagerJni.get().setCookie(mNativeCookieManager, url, value, cookieCallback);
     }
 
     /**
@@ -182,14 +207,14 @@ public final class AwCookieManager {
      * @param callback A callback called after the cookies (if any) are removed.
      */
     public void removeSessionCookies(Callback<Boolean> callback) {
+        CookieCallback cookieCallback;
         try {
-            AwCookieManagerJni.get()
-                    .removeSessionCookies(mNativeCookieManager, new CookieCallback(callback));
-
+            cookieCallback = new CookieCallback(callback);
         } catch (IllegalStateException e) {
             throw new IllegalStateException(
                     "removeSessionCookies must be called on a thread with a running Looper.");
         }
+        AwCookieManagerJni.get().removeSessionCookies(mNativeCookieManager, cookieCallback);
     }
 
     /**
@@ -198,14 +223,14 @@ public final class AwCookieManager {
      * @param callback A callback called after the cookies (if any) are removed.
      */
     public void removeAllCookies(Callback<Boolean> callback) {
+        CookieCallback cookieCallback;
         try {
-            AwCookieManagerJni.get()
-                    .removeAllCookies(mNativeCookieManager, new CookieCallback(callback));
-
+            cookieCallback = new CookieCallback(callback);
         } catch (IllegalStateException e) {
             throw new IllegalStateException(
                     "removeAllCookies must be called on a thread with a running Looper.");
         }
+        AwCookieManagerJni.get().removeAllCookies(mNativeCookieManager, cookieCallback);
     }
 
     /** Return true if there are stored cookies. */
@@ -252,11 +277,12 @@ public final class AwCookieManager {
     /**
      * CookieCallback is a bridge that knows how to call a Callback on its original thread.
      *
-     * <p>We need to arrange for the users Callback#onResult to be called on the original thread
+     * <p>We need to arrange for the user's Callback#onResult to be called on the original thread
      * after the work is done. When the API is called we construct a CookieCallback which remembers
-     * the handler of the current thread. Later the native code uses the native method {@code
-     * RunBooleanCallbackAndroid} to call CookieCallback#onResult which posts a Runnable on the
-     * handler of the original thread which in turn calls Callback#onResult.
+     * the handler of the current thread. JNI Zero converts this into a {@code
+     * base::OnceCallback<void(bool)>} on the native side; running it invokes
+     * CookieCallback#onResult, which posts a Runnable on the handler of the original thread that in
+     * turn calls Callback#onResult.
      */
     static class CookieCallback implements Callback<Boolean> {
         @Nullable Callback<Boolean> mCallback;
@@ -552,52 +578,54 @@ public final class AwCookieManager {
 
     @NativeMethods
     interface Natives {
-        long getDefaultCookieManager();
+        JniRawPtr<NativeCookieManager> getDefaultCookieManager();
 
-        void setShouldAcceptCookies(long nativeCookieManager, boolean accept);
+        void setShouldAcceptCookies(JniPtr<NativeCookieManager> self, boolean accept);
 
-        boolean getShouldAcceptCookies(long nativeCookieManager);
+        boolean getShouldAcceptCookies(JniPtr<NativeCookieManager> self);
 
         void setCookie(
-                long nativeCookieManager,
+                JniPtr<NativeCookieManager> self,
                 @JniType("std::string") String url,
                 @JniType("std::string") String value,
                 @JniType("base::OnceCallback<void(bool)>") Callback<Boolean> callback);
 
         void setCookieSync(
-                long nativeCookieManager,
+                JniPtr<NativeCookieManager> self,
                 @JniType("std::string") String url,
                 @JniType("std::string") String value);
 
         @JniType("std::string")
-        String getCookie(long nativeCookieManager, @JniType("std::string") String url);
+        String getCookie(JniPtr<NativeCookieManager> self, @JniType("std::string") String url);
 
         @JniType("std::vector<std::string>")
-        String[] getCookieInfo(long nativeCookieManager, @JniType("std::string") String url);
+        String[] getCookieInfo(
+                JniPtr<NativeCookieManager> self, @JniType("std::string") String url);
 
         void removeSessionCookies(
-                long nativeCookieManager,
+                JniPtr<NativeCookieManager> self,
                 @JniType("base::OnceCallback<void(bool)>") Callback<Boolean> callback);
 
-        void removeSessionCookiesSync(long nativeCookieManager);
+        void removeSessionCookiesSync(JniPtr<NativeCookieManager> self);
 
         void removeAllCookies(
-                long nativeCookieManager,
+                JniPtr<NativeCookieManager> self,
                 @JniType("base::OnceCallback<void(bool)>") Callback<Boolean> callback);
 
-        void removeAllCookiesSync(long nativeCookieManager);
+        void removeAllCookiesSync(JniPtr<NativeCookieManager> self);
 
-        void removeExpiredCookies(long nativeCookieManager);
+        void removeExpiredCookies(JniPtr<NativeCookieManager> self);
 
-        void flushCookieStore(long nativeCookieManager);
+        void flushCookieStore(JniPtr<NativeCookieManager> self);
 
-        boolean hasCookies(long nativeCookieManager);
+        boolean hasCookies(JniPtr<NativeCookieManager> self);
 
-        boolean getAllowFileSchemeCookies(long nativeCookieManager);
+        boolean getAllowFileSchemeCookies(JniPtr<NativeCookieManager> self);
 
-        void setAllowFileSchemeCookies(long nativeCookieManager, boolean allow);
+        void setAllowFileSchemeCookies(JniPtr<NativeCookieManager> self, boolean allow);
 
-        void setWorkaroundHttpSecureCookiesForTesting(long nativeCookieManager, boolean allow);
+        void setWorkaroundHttpSecureCookiesForTesting(
+                JniPtr<NativeCookieManager> self, boolean allow);
 
         void disablePartitionedCookies();
     }
