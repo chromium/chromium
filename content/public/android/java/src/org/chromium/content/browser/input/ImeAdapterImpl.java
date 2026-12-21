@@ -49,7 +49,6 @@ import android.view.inputmethod.SelectGesture;
 import android.view.inputmethod.SelectRangeGesture;
 
 import androidx.annotation.VisibleForTesting;
-import androidx.core.view.inputmethod.EditorInfoCompat;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
@@ -560,7 +559,7 @@ public class ImeAdapterImpl
         }
 
         if (!allowKeyboardLearning) {
-            outAttrs.imeOptions |= EditorInfoCompat.IME_FLAG_NO_PERSONALIZED_LEARNING;
+            outAttrs.imeOptions |= EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
         }
 
         // Without this line, some third-party IMEs will try to compose text even when
