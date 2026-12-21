@@ -220,9 +220,14 @@ class ASH_EXPORT MultiUserWindowManager : public SessionObserver,
   // performed by the others.
   // The |animation_time| is the time the animation should take, an empty value
   // switches instantly.
+  // When `activate_next` is true and hiding deactivates `window` (or a
+  // transient descendant), activates the next activatable window after hiding;
+  // pass false during a user switch, where `UserSwitchAnimator` activates the
+  // target user's MRU window on finalize.
   void SetWindowVisibility(aura::Window* window,
                            bool visible,
-                           base::TimeDelta animation_time = base::TimeDelta());
+                           base::TimeDelta animation_time = base::TimeDelta(),
+                           bool activate_next = true);
 
   const WindowToEntryMap& window_to_entry() { return window_to_entry_; }
 

@@ -32,9 +32,12 @@
 #include "ash/wm/window_state.h"
 #include "ash/wm/wm_event.h"
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/compiler_specific.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
+#include "base/scoped_observation.h"
 #include "base/strings/string_util.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_run_loop_timeout.h"
@@ -76,6 +79,7 @@
 #include "ui/views/widget/desktop_aura/desktop_native_widget_aura.h"
 #include "ui/wm/core/window_modality_controller.h"
 #include "ui/wm/core/window_util.h"
+#include "ui/wm/public/activation_change_observer.h"
 #include "ui/wm/public/activation_client.h"
 
 namespace {
@@ -93,6 +97,51 @@ const char kBAccountIdString[] =
     R"({"account_type":"google","email":"b","gaia_id":"gaia_b"})";
 const char kArrowBAccountIdString[] =
     R"(->{"account_type":"google","email":"b","gaia_id":"gaia_b"})";
+
+// Hides `target_window_` synchronously when `observed_window_` loses
+// activation, mirroring popups that dismiss on parent blur.
+class HideWindowOnDeactivationObserver : public wm::ActivationChangeObserver {
+ public:
+  HideWindowOnDeactivationObserver(aura::Window* observed_window,
+                                   aura::Window* target_window)
+      : observed_window_(CHECK_DEREF(observed_window)),
+        target_window_(CHECK_DEREF(target_window)) {
+    observation_.Observe(
+        wm::GetActivationClient(observed_window_->GetRootWindow()));
+  }
+
+  HideWindowOnDeactivationObserver(const HideWindowOnDeactivationObserver&) =
+      delete;
+  HideWindowOnDeactivationObserver& operator=(
+      const HideWindowOnDeactivationObserver&) = delete;
+  ~HideWindowOnDeactivationObserver() override = default;
+
+  // wm::ActivationChangeObserver:
+  void OnWindowActivated(ActivationReason reason,
+                         aura::Window* gained_active,
+                         aura::Window* lost_active) override {
+    if (gained_active == &observed_window_.get()) {
+      was_activated_ = true;
+    }
+    if (lost_active == &observed_window_.get()) {
+      was_deactivated_ = true;
+      if (target_window_->IsVisible()) {
+        target_window_->Hide();
+      }
+    }
+  }
+
+  bool was_activated() const { return was_activated_; }
+  bool was_deactivated() const { return was_deactivated_; }
+
+ private:
+  const raw_ref<aura::Window> observed_window_;
+  const raw_ref<aura::Window> target_window_;
+  bool was_activated_ = false;
+  bool was_deactivated_ = false;
+  base::ScopedObservation<wm::ActivationClient, wm::ActivationChangeObserver>
+      observation_{this};
+};
 
 }  // namespace
 
@@ -2083,6 +2132,122 @@ TEST_F(MultiUserWindowManagerBrowserAdaptorTest,
   window(1)->SetProperty(aura::client::kCreatedByUserGesture, false);
   multi_user_window_manager()->SetWindowOwner(window(1), kAccountIdB);
   EXPECT_EQ("S[b,a], H[b]", GetStatus());
+}
+
+TEST_F(MultiUserWindowManagerBrowserAdaptorTest,
+       TransientChildHiddenOnParentDeactivationStaysHidden) {
+  AddLoggedInUsers({kAccountIdA, kAccountIdB});
+  SetUpForThisManyWindows(4);
+
+  SwitchActiveUser(kAccountIdA);
+  multi_user_window_manager()->SetWindowOwner(window(0), kAccountIdA);
+  ::wm::AddTransientChild(window(0), window(1));
+  ::wm::AddTransientChild(window(0), window(2));
+  ::wm::AddTransientChild(window(1), window(3));
+  ::wm::ActivateWindow(window(0));
+  ASSERT_TRUE(window(0)->IsVisible());
+  ASSERT_TRUE(window(1)->IsVisible());
+  ASSERT_TRUE(window(2)->IsVisible());
+  ASSERT_TRUE(window(3)->IsVisible());
+
+  HideWindowOnDeactivationObserver hide_popup_on_blur(window(0), window(1));
+  HideWindowOnDeactivationObserver hide_persistent_on_own_blur(window(2),
+                                                               window(2));
+
+  // Switching to B hides `window(0)`, which deactivates it so `window(1)` (and
+  // its nested transient child `window(3)`) hide while `window(2)` is never
+  // activated and is hidden by `TransientWindowManager`.
+  SwitchActiveUser(kAccountIdB);
+  EXPECT_FALSE(window(0)->IsVisible());
+  EXPECT_FALSE(window(1)->IsVisible());
+  EXPECT_FALSE(window(2)->IsVisible());
+  EXPECT_FALSE(window(3)->IsVisible());
+  EXPECT_FALSE(hide_persistent_on_own_blur.was_activated());
+  EXPECT_FALSE(hide_persistent_on_own_blur.was_deactivated());
+
+  // Switching back to A restores `window(0)` and its persistent transient child
+  // `window(2)`, while `window(1)` and `window(3)` stay hidden.
+  SwitchActiveUser(kAccountIdA);
+  EXPECT_TRUE(window(0)->IsVisible());
+  EXPECT_FALSE(window(1)->IsVisible());
+  EXPECT_TRUE(window(2)->IsVisible());
+  EXPECT_FALSE(window(3)->IsVisible());
+  EXPECT_FALSE(hide_persistent_on_own_blur.was_activated());
+  EXPECT_FALSE(hide_persistent_on_own_blur.was_deactivated());
+
+  ::wm::RemoveTransientChild(window(1), window(3));
+  ::wm::RemoveTransientChild(window(0), window(1));
+  ::wm::RemoveTransientChild(window(0), window(2));
+}
+
+TEST_F(MultiUserWindowManagerBrowserAdaptorTest,
+       ActiveTransientChildHiddenOnDeactivationStaysHidden) {
+  AddLoggedInUsers({kAccountIdA, kAccountIdB});
+  SetUpForThisManyWindows(3);
+
+  SwitchActiveUser(kAccountIdA);
+  multi_user_window_manager()->SetWindowOwner(window(0), kAccountIdA);
+  ::wm::AddTransientChild(window(0), window(1));
+  ::wm::AddTransientChild(window(0), window(2));
+  ::wm::ActivateWindow(window(1));
+  ASSERT_TRUE(window(0)->IsVisible());
+  ASSERT_TRUE(window(1)->IsVisible());
+  ASSERT_TRUE(window(2)->IsVisible());
+
+  HideWindowOnDeactivationObserver hide_active_popup(window(1), window(1));
+
+  SwitchActiveUser(kAccountIdB);
+  EXPECT_FALSE(window(0)->IsVisible());
+  EXPECT_FALSE(window(1)->IsVisible());
+  EXPECT_FALSE(window(2)->IsVisible());
+
+  SwitchActiveUser(kAccountIdA);
+  EXPECT_TRUE(window(0)->IsVisible());
+  EXPECT_FALSE(window(1)->IsVisible());
+  EXPECT_TRUE(window(2)->IsVisible());
+
+  ::wm::RemoveTransientChild(window(0), window(1));
+  ::wm::RemoveTransientChild(window(0), window(2));
+}
+
+TEST_F(MultiUserWindowManagerBrowserAdaptorTest,
+       MovingActiveWindowToOtherUserActivatesNextWindow) {
+  AddLoggedInUsers({kAccountIdA, kAccountIdB});
+  SetUpForThisManyWindows(4);
+
+  SwitchActiveUser(kAccountIdA);
+  multi_user_window_manager()->SetWindowOwner(window(0), kAccountIdA);
+  multi_user_window_manager()->SetWindowOwner(window(1), kAccountIdA);
+  ::wm::AddTransientChild(window(1), window(2));
+  ::wm::AddTransientChild(window(1), window(3));
+  ::wm::ActivateWindow(window(0));
+  ::wm::ActivateWindow(window(1));
+  ASSERT_TRUE(::wm::IsActiveWindow(window(1)));
+
+  HideWindowOnDeactivationObserver hide_popup_on_blur(window(1), window(2));
+  HideWindowOnDeactivationObserver hide_persistent_on_own_blur(window(3),
+                                                               window(3));
+
+  // Moving `window(1)` to B without switching users hides `window(1)` and its
+  // transient children, dismisses `window(2)`, and activates `window(0)` on A's
+  // desktop instead of leaving no window active.
+  ShowWindowForUserNoUserTransition(window(1), kAccountIdB);
+  EXPECT_FALSE(window(1)->IsVisible());
+  EXPECT_FALSE(window(2)->IsVisible());
+  EXPECT_FALSE(window(3)->IsVisible());
+  EXPECT_TRUE(::wm::IsActiveWindow(window(0)));
+  EXPECT_FALSE(hide_persistent_on_own_blur.was_activated());
+  EXPECT_FALSE(hide_persistent_on_own_blur.was_deactivated());
+
+  // Switching to B restores `window(1)` and its persistent transient child
+  // `window(3)`, while `window(2)` stays hidden.
+  SwitchActiveUser(kAccountIdB);
+  EXPECT_TRUE(window(1)->IsVisible());
+  EXPECT_FALSE(window(2)->IsVisible());
+  EXPECT_TRUE(window(3)->IsVisible());
+
+  ::wm::RemoveTransientChild(window(1), window(2));
+  ::wm::RemoveTransientChild(window(1), window(3));
 }
 
 }  // namespace ash

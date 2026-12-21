@@ -7,6 +7,7 @@
 #include <set>
 #include <vector>
 
+#include "ash/focus/ash_focus_rules.h"
 #include "ash/media/media_controller_impl.h"
 #include "ash/multi_user/multi_user_window_manager_observer.h"
 #include "ash/multi_user/user_switch_animator.h"
@@ -21,6 +22,7 @@
 #include "base/memory/raw_ptr.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/window.h"
+#include "ui/aura/window_tracker.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
 #include "ui/base/ui_base_types.h"
 #include "ui/display/tablet_state.h"
@@ -28,6 +30,7 @@
 #include "ui/wm/core/transient_window_manager.h"
 #include "ui/wm/core/window_animations.h"
 #include "ui/wm/core/window_util.h"
+#include "ui/wm/public/activation_client.h"
 
 namespace ash {
 namespace {
@@ -63,6 +66,52 @@ bool HasSystemModalTransientChildWindow(aura::Window* window) {
     }
   }
   return false;
+}
+
+// Clears activation to null when `window` or a transient descendant is active,
+// so transient popups that dismiss on deactivation hide themselves while still
+// visible and update `transient_window_to_visibility_`. Clearing to null avoids
+// activating another transient child of `window` before it is hidden. Returns
+// true if activation was cleared.
+bool ClearActivationForHiddenWindow(aura::Window* window) {
+  aura::Window* root_window = window->GetRootWindow();
+  if (!root_window) {
+    return false;
+  }
+  ::wm::ActivationClient* activation_client =
+      ::wm::GetActivationClient(root_window);
+  if (!activation_client) {
+    return false;
+  }
+  aura::Window* active_window = activation_client->GetActiveWindow();
+  if (!active_window || (active_window != window &&
+                         !::wm::HasTransientAncestor(active_window, window))) {
+    return false;
+  }
+  activation_client->ActivateWindow(nullptr);
+  return true;
+}
+
+// Activates the next activatable window after `hidden_window` has been hidden,
+// if nothing else claimed activation in the meantime.
+void ActivateNextWindowAfterHide(aura::Window* hidden_window) {
+  aura::Window* root_window = hidden_window->GetRootWindow();
+  if (!root_window) {
+    return;
+  }
+  ::wm::ActivationClient* activation_client =
+      ::wm::GetActivationClient(root_window);
+  if (!activation_client || activation_client->GetActiveWindow()) {
+    return;
+  }
+  AshFocusRules* focus_rules = Shell::Get()->focus_rules();
+  if (!focus_rules) {
+    return;
+  }
+  if (aura::Window* next_window =
+          focus_rules->GetNextActivatableWindow(hidden_window)) {
+    ::wm::ActivateWindow(next_window);
+  }
 }
 
 }  // namespace
@@ -516,21 +565,39 @@ bool MultiUserWindowManager::MaybeSwitchActiveUserForSystemModalWindow(
   return true;
 }
 
-void MultiUserWindowManager::SetWindowVisibility(
-    aura::Window* window,
-    bool visible,
-    base::TimeDelta animation_time) {
+void MultiUserWindowManager::SetWindowVisibility(aura::Window* window,
+                                                 bool visible,
+                                                 base::TimeDelta animation_time,
+                                                 bool activate_next) {
   if (desks_util::BelongsToActiveDesk(window) && window->IsVisible() == visible)
     return;
 
-  // To avoid that these commands are recorded as any other commands, we are
-  // suppressing any window entry changes while this is going on.
-  base::AutoReset<bool> suppressor(&suppress_visibility_changes_, true);
+  bool deactivated = false;
+  aura::WindowTracker tracker;
+  if (!visible) {
+    tracker.Add(window);
+    deactivated = ClearActivationForHiddenWindow(window);
+    if (!tracker.Contains(window)) {
+      return;
+    }
+  }
 
-  if (visible)
-    ShowWithTransientChildrenRecursive(window, animation_time);
-  else
-    SetWindowVisible(window, false, animation_time);
+  if (!deactivated || !desks_util::BelongsToActiveDesk(window) ||
+      window->IsVisible() != visible) {
+    // To avoid that these commands are recorded as any other commands, we are
+    // suppressing any window entry changes while this is going on.
+    base::AutoReset<bool> suppressor(&suppress_visibility_changes_, true);
+
+    if (visible) {
+      ShowWithTransientChildrenRecursive(window, animation_time);
+    } else {
+      SetWindowVisible(window, false, animation_time);
+    }
+  }
+
+  if (deactivated && activate_next && tracker.Contains(window)) {
+    ActivateNextWindowAfterHide(window);
+  }
 }
 
 void MultiUserWindowManager::ShowWithTransientChildrenRecursive(

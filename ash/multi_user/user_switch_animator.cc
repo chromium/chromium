@@ -269,9 +269,11 @@ void UserSwitchAnimator::TransitionWindows(AnimationStep animation_step) {
             // Call SetWindowVisibility() within the scope of |settings| so that
             // MaximizedWindowAnimationWatcher is notified when the animation
             // completes.
-            owner_->SetWindowVisibility(window, false, duration);
+            owner_->SetWindowVisibility(window, false, duration,
+                                        /*activate_next=*/false);
           } else {
-            owner_->SetWindowVisibility(window, false, duration);
+            owner_->SetWindowVisibility(window, false, duration,
+                                        /*activate_next=*/false);
           }
         }
       }
