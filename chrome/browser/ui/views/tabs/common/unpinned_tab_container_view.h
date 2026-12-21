@@ -74,7 +74,6 @@ class UnpinnedTabContainerView
   void OnPaint(gfx::Canvas* canvas) override;
 
   // TabCollectionAnimatingLayoutManager::Delegate:
-  bool ShouldSnapToTarget(const views::View& child_view) const override;
   bool ShouldAnimateOpacityForAddAndRemove(
       const views::View& child_view) const override;
 

@@ -5,8 +5,10 @@
 #include "chrome/browser/ui/views/tabs/common/split_tab_view.h"
 
 #include <algorithm>
+#include <optional>
 #include <vector>
 
+#include "base/i18n/rtl.h"
 #include "base/types/pass_key.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/layout_constants.h"
@@ -43,13 +45,24 @@ SplitTabView::SplitTabView(TabCollectionNode* collection_node)
                             ? std::make_unique<GlowHoverController>(
                                   this,
                                   TabView::kGlowHoverAnimationDuration)
-                            : nullptr) {
-  SetLayoutManager(std::make_unique<views::DelegatingLayoutManager>(this));
+                            : nullptr),
+      layout_manager_(*SetLayoutManager(std::make_unique<
+                                        TabCollectionAnimatingLayoutManager>(
+          std::make_unique<views::DelegatingLayoutManager>(this),
+          *this,
+          *collection_node_->GetController(),
+          collection_node_->GetController()->animation_coordinator(),
+          orientation_ == TabStripOrientation::kHorizontal
+              ? TabCollectionAnimatingLayoutManager::AnimationAxis::kHorizontal
+              : TabCollectionAnimatingLayoutManager::AnimationAxis::kVertical,
+          /*animate_host_size=*/false))) {
   if (orientation_ == TabStripOrientation::kHorizontal) {
     SetEventTargeter(std::make_unique<views::ViewTargeter>(
         std::make_unique<ChildViewTargeterDelegate>()));
   }
 
+  collection_node->set_attach_child_to_node(base::BindRepeating(
+      &SplitTabView::AttachChildViewForReparenting, base::Unretained(this)));
   collection_node->set_detach_child_from_node(base::BindRepeating(
       &SplitTabView::RemoveChildViewForReparenting, base::Unretained(this)));
 
@@ -57,7 +70,6 @@ SplitTabView::SplitTabView(TabCollectionNode* collection_node)
       collection_node_->RegisterWillDestroyCallback(base::BindOnce(
           &SplitTabView::ResetCollectionNode, base::Unretained(this)));
 
-  CHECK(collection_node_->GetController());
   if (orientation_ == TabStripOrientation::kVertical) {
     auto* state_controller =
         collection_node_->GetController()->GetStateController();
@@ -146,6 +158,14 @@ gfx::Size SplitTabView::GetMinimumSize() const {
     return gfx::Size(min_width, TabStyle::Get()->GetStandardHeight());
   }
   return views::View::GetMinimumSize();
+}
+
+bool SplitTabView::ShouldAnimateOpacityForAddAndRemove(
+    const views::View& child_view) const {
+  if (orientation_ == TabStripOrientation::kHorizontal) {
+    return false;
+  }
+  return views::IsViewClass<TabView>(&child_view);
 }
 
 int SplitTabView::GetCrossoverWidth() const {
@@ -299,14 +319,14 @@ int SplitTabView::ComputeHorizontalWidth(
 views::ProposedLayout SplitTabView::CalculateHorizontalLayout(
     const views::SizeBounds& size_bounds) const {
   views::ProposedLayout layouts;
+  const int height = TabStyle::Get()->GetStandardHeight();
   const auto children = collection_node_ ? collection_node_->GetDirectChildren()
                                          : TabCollectionNode::ChildViews();
   if (children.empty()) {
-    layouts.host_size = gfx::Size(0, 0);
+    layouts.host_size = gfx::Size(0, height);
     return layouts;
   }
 
-  const int height = TabStyle::Get()->GetStandardHeight();
   const int tab_overlap = TabStyle::Get()->GetTabOverlap();
 
   // Layout children horizontally side-by-side in order.
@@ -350,7 +370,7 @@ views::ProposedLayout SplitTabView::CalculateVerticalLayout(
   const auto children = collection_node_ ? collection_node_->GetDirectChildren()
                                          : TabCollectionNode::ChildViews();
   if (children.size() != 2) {
-    layouts.host_size = gfx::Size(0, 0);
+    layouts.host_size = gfx::Size(size_bounds.width().value_or(0), 0);
     return layouts;
   }
 
@@ -363,11 +383,7 @@ views::ProposedLayout SplitTabView::CalculateVerticalLayout(
   // fill available width. If unbounded or uncollapsed and both children fit on
   // one row they will share it, otherwise they will be stacked vertically.
   if (!size_bounds.width().is_bounded() ||
-      (!collapsed_ &&
-       size_bounds.width().value() >=
-           static_cast<int>(
-               GetLayoutConstant(LayoutConstant::kVerticalTabMinWidth) *
-               children.size()))) {
+      !IsVerticalSplitStacked(size_bounds.width().value())) {
     int x = 0;
     for (auto* child : children) {
       bool is_first_child = x == 0;
@@ -409,6 +425,13 @@ views::ProposedLayout SplitTabView::CalculateVerticalLayout(
   return layouts;
 }
 
+bool SplitTabView::IsVerticalSplitStacked(int available_width) const {
+  return orientation_ == TabStripOrientation::kVertical &&
+         (collapsed_ ||
+          available_width <
+              2 * GetLayoutConstant(LayoutConstant::kVerticalTabMinWidth));
+}
+
 void SplitTabView::OnCollapseStateChanged(
     tabs::VerticalTabStripCollapseState state) {
   const bool collapsed =
@@ -417,6 +440,54 @@ void SplitTabView::OnCollapseStateChanged(
     collapsed_ = collapsed;
     InvalidateLayout();
   }
+}
+
+std::optional<gfx::Rect> SplitTabView::GetNewVerticalSplitTabStartBounds(
+    const views::View* child_view) const {
+  if (IsVerticalSplitStacked(
+          layout_manager_->target_layout().host_size.width())) {
+    return std::nullopt;
+  }
+  bool seen_child = false;
+  for (views::View* sibling : collection_node_->GetDirectChildren()) {
+    if (sibling == child_view) {
+      seen_child = true;
+      continue;
+    }
+    if (sibling->parent() != this) {
+      continue;
+    }
+    const gfx::Rect sibling_bounds = sibling->GetBoundsInScreen();
+    if (sibling_bounds.IsEmpty()) {
+      continue;
+    }
+    const bool is_trailing = !seen_child;
+    const bool attach_on_physical_right = is_trailing != base::i18n::IsRTL();
+    const int initial_x =
+        attach_on_physical_right ? sibling_bounds.right() : sibling_bounds.x();
+    return gfx::Rect(initial_x, sibling_bounds.y(), 0, sibling_bounds.height());
+  }
+  return std::nullopt;
+}
+
+void SplitTabView::AttachChildViewForReparenting(
+    std::unique_ptr<views::View> child_view,
+    const gfx::Rect& previous_bounds_in_screen) {
+  detached_first_child_.SetView(nullptr);
+  detached_split_was_stacked_vertically_ = false;
+  if (orientation_ == TabStripOrientation::kVertical &&
+      previous_bounds_in_screen.IsEmpty()) {
+    if (std::optional<gfx::Rect> start_bounds =
+            GetNewVerticalSplitTabStartBounds(child_view.get())) {
+      layout_manager_->AnimateAndAddViewFromBounds(std::move(child_view),
+                                                   *start_bounds);
+      return;
+    }
+  }
+  TabCollectionAnimatingLayoutManager::MergeAnimationStartBounds(
+      this, previous_bounds_in_screen);
+  layout_manager_->AnimateAndReparentView(std::move(child_view),
+                                          previous_bounds_in_screen);
 }
 
 std::unique_ptr<views::View> SplitTabView::RemoveChildViewForReparenting(
@@ -434,9 +505,12 @@ std::unique_ptr<views::View> SplitTabView::RemoveChildViewForReparenting(
       is_first_detached ? children[0] : detached_first_child_.view();
   detached_first_child_.SetView(is_first_detached ? child_view : nullptr);
 
+  const int available_width =
+      layout_manager_->target_layout().host_size.width() > 0
+          ? layout_manager_->target_layout().host_size.width()
+          : width();
   const bool is_stacked_vertically =
-      is_first_detached ? (orientation_ == TabStripOrientation::kVertical &&
-                           children[0]->y() != child_view->y())
+      is_first_detached ? IsVerticalSplitStacked(available_width)
                         : detached_split_was_stacked_vertically_;
   detached_split_was_stacked_vertically_ =
       is_first_detached && is_stacked_vertically;

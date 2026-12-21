@@ -106,11 +106,6 @@ bool PinnedTabContainerView::ShouldAnimateOpacityForAddAndRemove(
   return views::IsViewClass<TabView>(&child_view);
 }
 
-bool PinnedTabContainerView::ShouldSnapToTarget(
-    const views::View& child_view) const {
-  return views::IsViewClass<SplitTabView>(&child_view);
-}
-
 std::optional<BrowserRootView::DropIndex>
 PinnedTabContainerView::GetLinkDropIndex(const gfx::Point& loc_in_container) {
   if (!collection_node_ || collection_node_->children().size() == 0) {

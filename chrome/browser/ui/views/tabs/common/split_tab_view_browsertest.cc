@@ -5,8 +5,10 @@
 #include "chrome/browser/ui/views/tabs/common/split_tab_view.h"
 
 #include "base/check.h"
+#include "base/i18n/test/scoped_rtl_for_testing.h"
 #include "base/test/run_until.h"
 #include "build/build_config.h"
+#include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_style.h"
@@ -15,9 +17,11 @@
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_line_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_view.h"
+#include "chrome/browser/ui/views/tabs/common/tab_strip_utils.h"
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
 #include "chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
+#include "chrome/browser/ui/views/tabs/tab/tab_close_button.h"
 #include "chrome/browser/ui/views/tabs/tab_style_views.h"
 #include "chrome/browser/ui/views/test/tab_strip_browser_test_mixin.h"
 #include "chrome/test/base/in_process_browser_test.h"
@@ -30,6 +34,7 @@
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "ui/compositor/canvas_painter.h"
+#include "ui/compositor/layer.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/events/event.h"
 #include "ui/gfx/animation/animation_test_api.h"
@@ -54,19 +59,13 @@ struct ScopedEnableAnimations {
 class SplitTabViewTestBase
     : public TabStripBrowserTestMixin<InProcessBrowserTest> {
  protected:
-  void FinishAnimationsAndLayout() {
-    tab_strip_collection_controller()
-        ->animation_coordinator()
-        .StopAllAnimationsForTesting();
-    RunScheduledLayouts();
-  }
   SplitTabView* CreateActivePinnedSplitTab() {
     AppendPinnedTab();
     AppendPinnedTab();
     tab_strip_model()->ActivateTabAt(0);
     tab_strip_model()->AddToNewSplit(
         {1}, {}, split_tabs::SplitTabCreatedSource::kTabContextMenu);
-    RunScheduledLayouts();
+    FinishAnimationsAndLayout();
     TabCollectionNode* split_node =
         pinned_collection_node()->GetChildNodeOfType(
             TabCollectionNode::Type::SPLIT);
@@ -644,6 +643,217 @@ IN_PROC_BROWSER_TEST_F(VerticalSplitTabViewBrowserTest,
   }
 }
 
+IN_PROC_BROWSER_TEST_F(VerticalSplitTabViewBrowserTest,
+                       CreatingSplitTabAnimatesFromInitialTabBounds) {
+  ScopedEnableAnimations enable_animations;
+
+  AppendTab();
+  AppendTab();
+  tab_strip_model()->ActivateTabAt(0);
+  FinishAnimationsAndLayout();
+
+  TabCollectionNode* unpinned = unpinned_collection_node();
+  ASSERT_EQ(unpinned->children().size(), 3u);
+  const gfx::Rect initial_tab0_screen =
+      unpinned->children()[0]->view()->GetBoundsInScreen();
+  const gfx::Rect initial_tab2_screen =
+      unpinned->children()[2]->view()->GetBoundsInScreen();
+  ASSERT_GT(initial_tab2_screen.y(), initial_tab0_screen.bottom());
+
+  tab_strip_model()->AddToNewSplit(
+      {2}, {}, split_tabs::SplitTabCreatedSource::kTabContextMenu);
+
+  EXPECT_TRUE(
+      TabCollectionAnimatingLayoutManager::IsViewAnimating(unpinned->view()));
+  auto* split_view =
+      views::AsViewClass<SplitTabView>(unpinned->children()[0]->view());
+  ASSERT_NE(split_view, nullptr);
+  EXPECT_TRUE(TabCollectionAnimatingLayoutManager::IsViewAnimating(split_view));
+  ASSERT_EQ(split_view->children().size(), 2u);
+
+  const gfx::Rect target_split_bounds = GetTabStripViewTargetBounds(split_view);
+  const gfx::Rect target_tab0_bounds =
+      GetTabStripViewTargetBounds(split_view->children()[0]);
+  const gfx::Rect target_tab1_bounds =
+      GetTabStripViewTargetBounds(split_view->children()[1]);
+
+  RunScheduledLayouts();
+  EXPECT_EQ(split_view->children()[0]->GetBoundsInScreen(),
+            initial_tab0_screen);
+  EXPECT_EQ(split_view->children()[1]->GetBoundsInScreen(),
+            initial_tab2_screen);
+
+  FinishAnimationsAndLayout();
+  EXPECT_EQ(split_view->bounds(), target_split_bounds);
+  EXPECT_EQ(split_view->children()[0]->bounds(), target_tab0_bounds);
+  EXPECT_EQ(split_view->children()[1]->bounds(), target_tab1_bounds);
+}
+
+IN_PROC_BROWSER_TEST_F(VerticalSplitTabViewBrowserTest,
+                       CreatingPinnedSplitTabAnimatesFromInitialTabBounds) {
+  ScopedEnableAnimations enable_animations;
+
+  AppendPinnedTab();
+  AppendPinnedTab();
+  tab_strip_model()->ActivateTabAt(0);
+  FinishAnimationsAndLayout();
+
+  TabCollectionNode* pinned = pinned_collection_node();
+  ASSERT_EQ(pinned->children().size(), 2u);
+  const gfx::Rect initial_tab0_screen =
+      pinned->children()[0]->view()->GetBoundsInScreen();
+  const gfx::Rect initial_tab1_screen =
+      pinned->children()[1]->view()->GetBoundsInScreen();
+
+  tab_strip_model()->AddToNewSplit(
+      {1}, {}, split_tabs::SplitTabCreatedSource::kTabContextMenu);
+
+  EXPECT_TRUE(
+      TabCollectionAnimatingLayoutManager::IsViewAnimating(pinned->view()));
+  auto* split_view =
+      views::AsViewClass<SplitTabView>(pinned->children()[0]->view());
+  ASSERT_NE(split_view, nullptr);
+  EXPECT_TRUE(TabCollectionAnimatingLayoutManager::IsViewAnimating(split_view));
+  ASSERT_EQ(split_view->children().size(), 2u);
+
+  const gfx::Rect target_split_bounds = GetTabStripViewTargetBounds(split_view);
+  const gfx::Rect target_tab0_bounds =
+      GetTabStripViewTargetBounds(split_view->children()[0]);
+  const gfx::Rect target_tab1_bounds =
+      GetTabStripViewTargetBounds(split_view->children()[1]);
+
+  RunScheduledLayouts();
+  EXPECT_EQ(split_view->children()[0]->GetBoundsInScreen(),
+            initial_tab0_screen);
+  EXPECT_EQ(split_view->children()[1]->GetBoundsInScreen(),
+            initial_tab1_screen);
+
+  FinishAnimationsAndLayout();
+  EXPECT_EQ(split_view->bounds(), target_split_bounds);
+  EXPECT_EQ(split_view->children()[0]->bounds(), target_tab0_bounds);
+  EXPECT_EQ(split_view->children()[1]->bounds(), target_tab1_bounds);
+}
+
+// Creating a new vertical split tab via `chrome::NewSplitTab` in an expanded
+// vertical tab strip animates the new tab horizontally from a zero-width edge
+// flush with the existing tab rather than growing vertically on top of it, in
+// both LTR and RTL.
+IN_PROC_BROWSER_TEST_F(VerticalSplitTabViewBrowserTest,
+                       NewSplitTabAnimatesHorizontallyWithoutOverlap) {
+  ScopedEnableAnimations enable_animations;
+
+  auto verify_new_split_tab = [&](bool is_rtl) {
+    base::i18n::ScopedRTLForTesting rtl_scope(is_rtl);
+    AppendTab();
+    tab_strip_model()->ActivateTabAt(tab_strip_model()->count() - 1);
+    FinishAnimationsAndLayout();
+
+    TabCollectionNode* unpinned = unpinned_collection_node();
+    views::View* existing_tab = unpinned->children().back()->view();
+    const gfx::Rect initial_existing_screen = existing_tab->GetBoundsInScreen();
+
+    chrome::NewSplitTab(browser(), split_tabs::SplitTabLayout::kSideBySide,
+                        split_tabs::SplitTabCreatedSource::kTabContextMenu);
+
+    auto* split_view =
+        views::AsViewClass<SplitTabView>(unpinned->children().back()->view());
+    ASSERT_NE(split_view, nullptr);
+    ASSERT_TRUE(
+        TabCollectionAnimatingLayoutManager::IsViewAnimating(split_view));
+    ASSERT_EQ(split_view->children().size(), 2u);
+    views::View* split_existing = split_view->children()[0];
+    views::View* split_new = split_view->children()[1];
+
+    RunScheduledLayouts();
+    EXPECT_EQ(split_existing->GetBoundsInScreen(), initial_existing_screen);
+    EXPECT_EQ(split_new->width(), 0);
+    EXPECT_EQ(split_new->height(), initial_existing_screen.height());
+    ASSERT_NE(split_new->layer(), nullptr);
+    EXPECT_FLOAT_EQ(split_new->layer()->opacity(), 1.0f);
+
+    gfx::SlideAnimation progress(nullptr);
+    for (double value : {0.25, 0.5, 0.75}) {
+      progress.Reset(value);
+      tab_strip_collection_controller()
+          ->animation_coordinator()
+          .AnimationProgressed(&progress);
+      RunScheduledLayouts();
+
+      const gfx::Rect existing_screen = split_existing->GetBoundsInScreen();
+      const gfx::Rect new_screen = split_new->GetBoundsInScreen();
+      EXPECT_EQ(existing_screen.height(), initial_existing_screen.height())
+          << "rtl=" << is_rtl << " progress=" << value;
+      EXPECT_EQ(new_screen.height(), initial_existing_screen.height())
+          << "rtl=" << is_rtl << " progress=" << value;
+      EXPECT_GT(new_screen.width(), 0)
+          << "rtl=" << is_rtl << " progress=" << value;
+      EXPECT_TRUE(gfx::IntersectRects(existing_screen, new_screen).IsEmpty())
+          << "rtl=" << is_rtl << " progress=" << value
+          << " existing=" << existing_screen.ToString()
+          << " new=" << new_screen.ToString();
+    }
+
+    FinishAnimationsAndLayout();
+    EXPECT_EQ(split_existing->y(), split_new->y());
+    EXPECT_GT(split_new->width(), 0);
+  };
+
+  verify_new_split_tab(/*is_rtl=*/false);
+  verify_new_split_tab(/*is_rtl=*/true);
+}
+
+// Creating a new vertical split tab via `chrome::NewSplitTab` in a collapsed
+// (stacked) vertical tab strip keeps the vertical expand animation below the
+// existing tab.
+IN_PROC_BROWSER_TEST_F(
+    VerticalSplitTabViewBrowserTest,
+    NewSplitTabInCollapsedVerticalTabStripAnimatesVertically) {
+  {
+    auto disable_animations = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+        gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
+    vertical_tab_strip_state_controller()->RequestCollapse(true);
+    RunScheduledLayouts();
+    ASSERT_TRUE(vertical_tab_strip_state_controller()->IsCollapsed());
+  }
+
+  ScopedEnableAnimations enable_animations;
+
+  TabCollectionNode* unpinned = unpinned_collection_node();
+  const gfx::Rect initial_tab_screen =
+      unpinned->children()[0]->view()->GetBoundsInScreen();
+
+  chrome::NewSplitTab(browser(), split_tabs::SplitTabLayout::kSideBySide,
+                      split_tabs::SplitTabCreatedSource::kTabContextMenu);
+
+  auto* split_view =
+      views::AsViewClass<SplitTabView>(unpinned->children()[0]->view());
+  ASSERT_NE(split_view, nullptr);
+  ASSERT_TRUE(TabCollectionAnimatingLayoutManager::IsViewAnimating(split_view));
+  ASSERT_EQ(split_view->children().size(), 2u);
+  views::View* split_existing = split_view->children()[0];
+  views::View* split_new = split_view->children()[1];
+
+  RunScheduledLayouts();
+  EXPECT_EQ(split_existing->GetBoundsInScreen(), initial_tab_screen);
+  EXPECT_EQ(split_new->width(), initial_tab_screen.width());
+  EXPECT_EQ(split_new->height(), 0);
+  EXPECT_GT(split_new->y(), split_existing->y());
+
+  gfx::SlideAnimation progress(nullptr);
+  progress.Reset(0.5);
+  tab_strip_collection_controller()
+      ->animation_coordinator()
+      .AnimationProgressed(&progress);
+  RunScheduledLayouts();
+  EXPECT_EQ(split_new->width(), initial_tab_screen.width());
+  EXPECT_GT(split_new->height(), 0);
+  EXPECT_LT(split_new->height(), initial_tab_screen.height());
+
+  FinishAnimationsAndLayout();
+  EXPECT_EQ(split_new->height(), initial_tab_screen.height());
+  EXPECT_GT(split_new->y(), split_existing->bounds().bottom());
+}
+
 class HorizontalSplitTabViewBrowserTest : public SplitTabViewTestBase {
  protected:
   void VerifyClosingRightSplitTabTracksSurvivingTab(views::View* container,
@@ -753,7 +963,7 @@ IN_PROC_BROWSER_TEST_F(HorizontalSplitTabViewBrowserTest, PinnedSplitTabWidth) {
   tab_strip_model()->SetTabPinned(2, true);
   tab_strip_model()->AddToNewSplit(
       {1, 2}, {}, split_tabs::SplitTabCreatedSource::kTabContextMenu);
-  RunScheduledLayouts();
+  FinishAnimationsAndLayout();
 
   auto* split = pinned_collection_node()
                     ->GetChildNodeOfType(TabCollectionNode::Type::SPLIT)
@@ -791,6 +1001,266 @@ IN_PROC_BROWSER_TEST_F(HorizontalSplitTabViewBrowserTest,
   EXPECT_EQ(split_tab_view->GetCrossoverWidth(),
             2 * TabStyle::Get()->GetMinimumActiveWidth(/*is_split=*/true) -
                 tab_overlap);
+}
+
+// Creating a split tab from two tabs that are far apart animates SplitTabView
+// from the combined pre-split bounds of the two tabs toward its target split
+// bounds, while each child TabView inside SplitTabView animates from its own
+// starting bounds to its final split bounds without clamping its internal
+// layout or painting the empty space between the two tabs.
+IN_PROC_BROWSER_TEST_F(HorizontalSplitTabViewBrowserTest,
+                       CreatingSplitTabAnimatesFromInitialTabBounds) {
+  ScopedEnableAnimations enable_animations;
+
+  for (int i = 0; i < 3; ++i) {
+    AppendTab();
+  }
+  tab_strip_model()->ActivateTabAt(0);
+  FinishAnimationsAndLayout();
+
+  TabCollectionNode* unpinned = unpinned_collection_node();
+  ASSERT_EQ(unpinned->children().size(), 4u);
+
+  const gfx::Rect initial_tab0_bounds =
+      unpinned->children()[0]->view()->bounds();
+  const gfx::Rect initial_tab3_bounds =
+      unpinned->children()[3]->view()->bounds();
+  const int initial_tab3_close_x =
+      views::AsViewClass<TabView>(unpinned->children()[3]->view())
+          ->close_button_for_testing()
+          ->x();
+  const gfx::Rect initial_combined_bounds =
+      gfx::UnionRects(initial_tab0_bounds, initial_tab3_bounds);
+  ASSERT_GT(initial_tab3_bounds.x(), initial_tab0_bounds.right());
+
+  tab_strip_model()->AddToNewSplit(
+      {3}, {}, split_tabs::SplitTabCreatedSource::kTabContextMenu);
+
+  EXPECT_TRUE(
+      TabCollectionAnimatingLayoutManager::IsViewAnimating(unpinned->view()));
+  auto* split_view =
+      views::AsViewClass<SplitTabView>(unpinned->children()[0]->view());
+  ASSERT_NE(split_view, nullptr);
+  EXPECT_TRUE(TabCollectionAnimatingLayoutManager::IsViewAnimating(split_view));
+  ASSERT_EQ(split_view->children().size(), 2u);
+  auto* split_tab_0 = views::AsViewClass<TabView>(split_view->children()[0]);
+  auto* split_tab_1 = views::AsViewClass<TabView>(split_view->children()[1]);
+  ASSERT_NE(split_tab_0, nullptr);
+  ASSERT_NE(split_tab_1, nullptr);
+
+  const gfx::Rect target_split_bounds = GetTabStripViewTargetBounds(split_view);
+  EXPECT_LT(target_split_bounds.width(), initial_combined_bounds.width());
+  const gfx::Rect target_split_tab_0_bounds =
+      GetTabStripViewTargetBounds(split_tab_0);
+  const gfx::Rect target_split_tab_1_bounds =
+      GetTabStripViewTargetBounds(split_tab_1);
+
+  RunScheduledLayouts();
+
+  EXPECT_EQ(split_view->bounds(), initial_combined_bounds);
+  EXPECT_EQ(split_tab_0->bounds(),
+            initial_tab0_bounds - initial_combined_bounds.OffsetFromOrigin());
+  EXPECT_EQ(split_tab_1->bounds(),
+            initial_tab3_bounds - initial_combined_bounds.OffsetFromOrigin());
+  EXPECT_LT(split_tab_0->bounds().right(), split_tab_1->bounds().x());
+
+  // Each child tab's internal layout uses its live animating width rather than
+  // clamping immediately to the narrower split width.
+  EXPECT_GT(split_tab_0->close_button_for_testing()->bounds().right(),
+            target_split_tab_0_bounds.width());
+  EXPECT_EQ(split_tab_1->close_button_for_testing()->x(), initial_tab3_close_x);
+
+  // The empty space between the two separated child tabs is not painted.
+  const SkBitmap split_bitmap = PaintView(split_view);
+  const int gap_midpoint_x =
+      (split_tab_0->bounds().right() + split_tab_1->bounds().x()) / 2;
+  EXPECT_EQ(split_bitmap.getColor(gap_midpoint_x, split_view->height() / 2),
+            SK_ColorTRANSPARENT);
+
+  gfx::SlideAnimation progress(nullptr);
+  progress.Reset(0.5);
+  tab_strip_collection_controller()
+      ->animation_coordinator()
+      .AnimationProgressed(&progress);
+  RunScheduledLayouts();
+  EXPECT_GT(split_view->width(), target_split_bounds.width());
+  EXPECT_LT(split_view->width(), initial_combined_bounds.width());
+  EXPECT_GT(split_tab_0->width(), target_split_tab_0_bounds.width());
+  EXPECT_LT(split_tab_0->width(), initial_tab0_bounds.width());
+  EXPECT_GT(split_tab_1->x(), target_split_tab_1_bounds.x());
+  EXPECT_LT(split_tab_1->x(),
+            initial_tab3_bounds.x() - initial_combined_bounds.x());
+
+  FinishAnimationsAndLayout();
+  EXPECT_EQ(split_view->bounds(), target_split_bounds);
+  EXPECT_EQ(split_tab_0->bounds(), target_split_tab_0_bounds);
+  EXPECT_EQ(split_tab_1->bounds(), target_split_tab_1_bounds);
+}
+
+// Creating a split from an active grouped tab and a trailing ungrouped tab
+// starts both tabs at their exact pre-split screen bounds without teleporting.
+IN_PROC_BROWSER_TEST_F(
+    HorizontalSplitTabViewBrowserTest,
+    CreatingSplitWithGroupedAndTrailingUngroupedTabAnimatesFromInitialBounds) {
+  ScopedEnableAnimations enable_animations;
+
+  for (int i = 0; i < 4; ++i) {
+    AppendTab();
+  }
+  TabStripModel* model = tab_strip_model();
+  model->AddToNewGroup({1});
+  model->ActivateTabAt(1);
+  FinishAnimationsAndLayout();
+
+  TabCollectionNode* unpinned = unpinned_collection_node();
+  ASSERT_EQ(unpinned->children().size(), 5u);
+  const gfx::Rect initial_grouped_screen =
+      unpinned->children()[1]->children()[0]->view()->GetBoundsInScreen();
+  const gfx::Rect initial_trailing_screen =
+      unpinned->children()[4]->view()->GetBoundsInScreen();
+
+  model->AddToNewSplit({4}, {},
+                       split_tabs::SplitTabCreatedSource::kTabContextMenu);
+
+  auto* split_view = views::AsViewClass<SplitTabView>(
+      unpinned->children()[1]->children()[0]->view());
+  ASSERT_NE(split_view, nullptr);
+  ASSERT_EQ(split_view->children().size(), 2u);
+
+  RunScheduledLayouts();
+  EXPECT_EQ(split_view->children()[0]->GetBoundsInScreen(),
+            initial_grouped_screen);
+  EXPECT_EQ(split_view->children()[1]->GetBoundsInScreen(),
+            initial_trailing_screen);
+  FinishAnimationsAndLayout();
+}
+
+// Creating a split from an active grouped tab and a leading ungrouped tab
+// starts both tabs at their exact pre-split screen bounds while the group
+// shifts left and the split animates inside it.
+IN_PROC_BROWSER_TEST_F(
+    HorizontalSplitTabViewBrowserTest,
+    CreatingSplitWithGroupedAndLeadingUngroupedTabAnimatesFromInitialBounds) {
+  ScopedEnableAnimations enable_animations;
+
+  for (int i = 0; i < 3; ++i) {
+    AppendTab();
+  }
+  TabStripModel* model = tab_strip_model();
+  model->AddToNewGroup({3});
+  model->ActivateTabAt(3);
+  FinishAnimationsAndLayout();
+
+  TabCollectionNode* unpinned = unpinned_collection_node();
+  ASSERT_EQ(unpinned->children().size(), 4u);
+  const gfx::Rect initial_leading_screen =
+      unpinned->children()[0]->view()->GetBoundsInScreen();
+  const gfx::Rect initial_grouped_screen =
+      unpinned->children()[3]->children()[0]->view()->GetBoundsInScreen();
+
+  model->AddToNewSplit({0}, {},
+                       split_tabs::SplitTabCreatedSource::kTabContextMenu);
+
+  auto* split_view = views::AsViewClass<SplitTabView>(
+      unpinned->children()[2]->children()[0]->view());
+  ASSERT_NE(split_view, nullptr);
+  ASSERT_EQ(split_view->children().size(), 2u);
+
+  RunScheduledLayouts();
+  EXPECT_EQ(split_view->children()[0]->GetBoundsInScreen(),
+            initial_leading_screen);
+  EXPECT_EQ(split_view->children()[1]->GetBoundsInScreen(),
+            initial_grouped_screen);
+  FinishAnimationsAndLayout();
+}
+
+// Creating a split from an active ungrouped tab and a grouped tab (moving the
+// grouped tab out of its group into the split in the same turn) starts both
+// tabs at their exact pre-split screen bounds without teleporting.
+IN_PROC_BROWSER_TEST_F(
+    HorizontalSplitTabViewBrowserTest,
+    CreatingSplitWithUngroupedAndGroupedTabAnimatesFromInitialBounds) {
+  ScopedEnableAnimations enable_animations;
+
+  AppendTab();
+  AppendTab();
+  TabStripModel* model = tab_strip_model();
+  model->AddToNewGroup({2});
+  model->ActivateTabAt(1);
+  FinishAnimationsAndLayout();
+
+  TabCollectionNode* unpinned = unpinned_collection_node();
+  ASSERT_EQ(unpinned->children().size(), 3u);
+  const gfx::Rect initial_ungrouped_screen =
+      unpinned->children()[1]->view()->GetBoundsInScreen();
+  const gfx::Rect initial_grouped_screen =
+      unpinned->children()[2]->children()[0]->view()->GetBoundsInScreen();
+
+  model->AddToNewSplit({2}, {},
+                       split_tabs::SplitTabCreatedSource::kTabContextMenu);
+
+  auto* split_view =
+      views::AsViewClass<SplitTabView>(unpinned->children().back()->view());
+  ASSERT_NE(split_view, nullptr);
+  ASSERT_EQ(split_view->children().size(), 2u);
+
+  RunScheduledLayouts();
+  EXPECT_EQ(split_view->children()[0]->GetBoundsInScreen(),
+            initial_ungrouped_screen);
+  EXPECT_EQ(split_view->children()[1]->GetBoundsInScreen(),
+            initial_grouped_screen);
+  FinishAnimationsAndLayout();
+}
+
+// Creating a split tab in RTL preserves each tab's initial screen position and
+// animates them without reversing visual order (tab 0 stays right of tab 2).
+IN_PROC_BROWSER_TEST_F(HorizontalSplitTabViewBrowserTest,
+                       CreatingSplitTabAnimatesInRTLOrder) {
+  base::i18n::ScopedRTLForTesting scoped_rtl(true);
+  ScopedEnableAnimations enable_animations;
+
+  AppendTab();
+  AppendTab();
+  tab_strip_model()->ActivateTabAt(0);
+  FinishAnimationsAndLayout();
+
+  TabCollectionNode* unpinned = unpinned_collection_node();
+  ASSERT_EQ(unpinned->children().size(), 3u);
+  const gfx::Rect initial_tab0_screen =
+      unpinned->children()[0]->view()->GetBoundsInScreen();
+  const gfx::Rect initial_tab2_screen =
+      unpinned->children()[2]->view()->GetBoundsInScreen();
+  ASSERT_GT(initial_tab0_screen.x(), initial_tab2_screen.right());
+
+  tab_strip_model()->AddToNewSplit(
+      {2}, {}, split_tabs::SplitTabCreatedSource::kTabContextMenu);
+
+  auto* split_view =
+      views::AsViewClass<SplitTabView>(unpinned->children()[0]->view());
+  ASSERT_NE(split_view, nullptr);
+  ASSERT_EQ(split_view->children().size(), 2u);
+  views::View* split_tab_0 = split_view->children()[0];
+  views::View* split_tab_1 = split_view->children()[1];
+
+  RunScheduledLayouts();
+  EXPECT_EQ(split_tab_0->GetBoundsInScreen(), initial_tab0_screen);
+  EXPECT_EQ(split_tab_1->GetBoundsInScreen(), initial_tab2_screen);
+
+  gfx::SlideAnimation progress(nullptr);
+  for (double value : {0.25, 0.5, 0.75}) {
+    progress.Reset(value);
+    tab_strip_collection_controller()
+        ->animation_coordinator()
+        .AnimationProgressed(&progress);
+    RunScheduledLayouts();
+    EXPECT_GT(split_tab_0->GetBoundsInScreen().x(),
+              split_tab_1->GetBoundsInScreen().x())
+        << "at progress " << value;
+  }
+
+  FinishAnimationsAndLayout();
+  EXPECT_GT(split_tab_0->GetBoundsInScreen().x(),
+            split_tab_1->GetBoundsInScreen().x());
 }
 
 class HorizontalSplitTabViewPinnedStylingTest

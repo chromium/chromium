@@ -343,10 +343,6 @@ bool TabGroupView::ShouldAnimateOpacityForAddAndRemove(
   return views::IsViewClass<TabView>(&child_view);
 }
 
-bool TabGroupView::ShouldSnapToTarget(const views::View& child_view) const {
-  return views::IsViewClass<SplitTabView>(&child_view);
-}
-
 int TabGroupView::GetCrossoverWidth() const {
   return static_cast<const TabGroupView::LayoutManager*>(
              layout_manager_->target_layout_manager())

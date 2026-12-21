@@ -5,14 +5,19 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_TABS_COMMON_SPLIT_TAB_VIEW_H_
 #define CHROME_BROWSER_UI_VIEWS_TABS_COMMON_SPLIT_TAB_VIEW_H_
 
+#include <optional>
+
 #include "base/callback_list.h"
 #include "base/functional/function_ref.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/views/frame/browser_root_view.h"
+#include "chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_z_order_manager.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
 #include "ui/base/metadata/metadata_header_macros.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/views/layout/delegating_layout_manager.h"
 #include "ui/views/view.h"
 #include "ui/views/view_tracker.h"
@@ -28,7 +33,8 @@ enum class VerticalTabStripCollapseState;
 // of the tabs within the split. It also ensures hover states are synchronized
 // with tab views within the split.
 class SplitTabView : public TabCollectionZOrderManager,
-                     public views::LayoutDelegate {
+                     public views::LayoutDelegate,
+                     public TabCollectionAnimatingLayoutManager::Delegate {
   METADATA_HEADER(SplitTabView, TabCollectionZOrderManager)
 
  public:
@@ -53,6 +59,10 @@ class SplitTabView : public TabCollectionZOrderManager,
   views::ProposedLayout CalculateProposedLayout(
       const views::SizeBounds& size_bounds) const override;
   gfx::Size GetMinimumSize() const override;
+
+  // TabCollectionAnimatingLayoutManager::Delegate:
+  bool ShouldAnimateOpacityForAddAndRemove(
+      const views::View& child_view) const override;
 
   int GetCrossoverWidth() const;
 
@@ -83,8 +93,25 @@ class SplitTabView : public TabCollectionZOrderManager,
       const views::SizeBounds& size_bounds) const;
   views::ProposedLayout CalculateVerticalLayout(
       const views::SizeBounds& size_bounds) const;
+  bool IsVerticalSplitStacked(int available_width) const;
 
   void OnCollapseStateChanged(tabs::VerticalTabStripCollapseState state);
+
+  // Computes a zero-width starting screen rect flush with its already-attached
+  // sibling for a brand-new vertical side-by-side split tab (e.g. from
+  // `chrome::NewSplitTab`) so it expands horizontally rather than vertically on
+  // top of its sibling. Returns `std::nullopt` when the split stacks vertically
+  // or no laid-out sibling is attached.
+  std::optional<gfx::Rect> GetNewVerticalSplitTabStartBounds(
+      const views::View* child_view) const;
+
+  // Handles attaching a `child_view` reparented into this split from another
+  // TabCollectionNode view. Merges `previous_bounds_in_screen` into this
+  // split's animation start bounds so the parent container animates
+  // `SplitTabView` from the combined bounds of the tabs it replaces.
+  void AttachChildViewForReparenting(
+      std::unique_ptr<views::View> child_view,
+      const gfx::Rect& previous_bounds_in_screen);
 
   // Handles removing a `child_view` from `this` for reparenting to other
   // TabCollectionNode views. Records relevant metadata used for animating move
@@ -98,6 +125,7 @@ class SplitTabView : public TabCollectionZOrderManager,
   bool pinned_ = false;
   bool collapsed_ = false;
   std::unique_ptr<GlowHoverController> hover_controller_;
+  const raw_ref<TabCollectionAnimatingLayoutManager> layout_manager_;
 
   base::CallbackListSubscription node_destroyed_subscription_;
   base::CallbackListSubscription paint_as_active_subscription_;

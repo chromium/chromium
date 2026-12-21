@@ -105,7 +105,6 @@ class TabGroupView : public TabCollectionZOrderManager,
   // TabCollectionAnimatingLayoutManager::Delegate:
   bool ShouldAnimateOpacityForAddAndRemove(
       const views::View& child_view) const override;
-  bool ShouldSnapToTarget(const views::View& child_view) const override;
   void OnAnimationEnded() override;
 
   bool IsCollapsed() const;

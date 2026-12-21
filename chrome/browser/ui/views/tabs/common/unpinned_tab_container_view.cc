@@ -457,11 +457,6 @@ bool UnpinnedTabContainerView::ShouldAnimateOpacityForAddAndRemove(
   return views::IsViewClass<TabView>(&child_view);
 }
 
-bool UnpinnedTabContainerView::ShouldSnapToTarget(
-    const views::View& child_view) const {
-  return views::IsViewClass<SplitTabView>(&child_view);
-}
-
 gfx::Size UnpinnedTabContainerView::GetTargetPreferredSize() const {
   return layout_manager_->GetTargetPreferredSize();
 }

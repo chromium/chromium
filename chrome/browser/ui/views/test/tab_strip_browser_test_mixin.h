@@ -18,6 +18,7 @@
 #include "chrome/browser/ui/views/frame/base_tab_strip_region_view.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/tabs/common/root_tab_collection_node.h"
+#include "chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
@@ -103,6 +104,13 @@ class TabStripBrowserTestMixin : public T {
 
   void ExitVerticalTabsMode() {
     vertical_tab_strip_state_controller()->SetVerticalTabsEnabled(false);
+    T::RunScheduledLayouts();
+  }
+
+  void FinishAnimationsAndLayout() {
+    tab_strip_collection_controller()
+        ->animation_coordinator()
+        .StopAllAnimationsForTesting();
     T::RunScheduledLayouts();
   }
 

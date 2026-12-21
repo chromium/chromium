@@ -747,11 +747,11 @@ IN_PROC_BROWSER_TEST_P(TabViewTest, LogsTabCloseMetrics_SplitView) {
   base::UserActionTester user_action_tester;
 
   AppendSplitTab();
+  FinishAnimationsAndLayout();
   TabCollectionNode* tab_node = root_node()->GetNodeForHandle(
       tab_strip_model()->GetActiveTab()->GetHandle());
   TabCloseButton* close_button =
       views::AsViewClass<TabView>(tab_node->view())->close_button_for_testing();
-  WaitForLayout(tab_node->view());
   ASSERT_TRUE(close_button->GetVisible());
 
   close_button->button_controller()->NotifyClick();
@@ -762,13 +762,13 @@ IN_PROC_BROWSER_TEST_P(TabViewTest, LogsTabCloseMetrics_SplitView) {
   user_action_tester.ResetCounts();
 
   AppendSplitTab();
+  FinishAnimationsAndLayout();
   tab_node = root_node()->GetNodeForHandle(
       tab_strip_model()
           ->GetTabAtIndex(tab_strip_model()->active_index() + 1)
           ->GetHandle());
   close_button =
       views::AsViewClass<TabView>(tab_node->view())->close_button_for_testing();
-  WaitForLayout(tab_node->view());
   ASSERT_TRUE(close_button->GetVisible());
 
   close_button->button_controller()->NotifyClick();

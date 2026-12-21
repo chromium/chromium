@@ -137,7 +137,6 @@ class TabCollectionAnimatingLayoutManager : public views::LayoutManagerBase {
 
   class Delegate {
    public:
-    virtual bool ShouldSnapToTarget(const views::View& child_view) const;
     virtual bool ShouldAnimateOpacityForAddAndRemove(
         const views::View& child_view) const;
     virtual void OnAnimationEnded();

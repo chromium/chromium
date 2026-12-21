@@ -144,11 +144,6 @@ TabCollectionAnimatingLayoutManager::SourceLayoutInfo::SourceLayoutInfo() =
 TabCollectionAnimatingLayoutManager::SourceLayoutInfo::~SourceLayoutInfo() =
     default;
 
-bool TabCollectionAnimatingLayoutManager::Delegate::ShouldSnapToTarget(
-    const views::View& child_view) const {
-  return false;
-}
-
 bool TabCollectionAnimatingLayoutManager::Delegate::
     ShouldAnimateOpacityForAddAndRemove(const views::View& child_view) const {
   return false;
@@ -983,9 +978,6 @@ gfx::Rect TabCollectionAnimatingLayoutManager::GetChildStartBounds(
       start_it != start_view_layout_map_.end()) {
     return start_it->second.bounds;
   }
-  if (delegate_->ShouldSnapToTarget(*child_view)) {
-    return target_bounds;
-  }
   if (const gfx::Rect* animation_start_bounds =
           child_view->GetProperty(kAnimationStartBounds)) {
     return *animation_start_bounds - host_offsets.start;
@@ -1083,9 +1075,7 @@ views::ProposedLayout TabCollectionAnimatingLayoutManager::InterpolateLayout(
 
       const bool is_dragging = controller_->IsViewDragging(*child_view);
       const bool is_moved = start_view_layout_map_.contains(child_view);
-      const bool should_snap_new_child =
-          !is_moved && delegate_->ShouldSnapToTarget(*child_view);
-      if (!is_dragging && !should_snap_new_child) {
+      if (!is_dragging) {
         // Interpolate moved children from their starting layout and added
         // children from explicit starting bounds or empty bounds.
         interpolated_child.bounds = host_offsets.InterpolateChildBounds(
@@ -1096,8 +1086,7 @@ views::ProposedLayout TabCollectionAnimatingLayoutManager::InterpolateLayout(
       }
       if (ui::Layer* const layer = GetLayoutAnimationLayer(child_view)) {
         if (!is_dragging && !is_moved) {
-          if (!should_snap_new_child &&
-              !child_view->GetProperty(kAnimationStartBounds)) {
+          if (!child_view->GetProperty(kAnimationStartBounds)) {
             layer->SetOpacity(static_cast<float>(value));
           }
         } else if (layer->opacity() != 1.0f) {
