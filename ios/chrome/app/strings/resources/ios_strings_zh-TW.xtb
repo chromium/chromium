@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">無痕模式</translation>
 <translation id="1053651653201045802">已登出。重新登入即可使用帳戶的書籤、密碼等資訊。</translation>
 <translation id="1054745118061919935">選擇繼續即表示您同意《<ph name="BEGIN_LINK" />服務條款<ph name="END_LINK" />》。</translation>
+<translation id="1058710515475358002">從這部裝置移除 <ph name="USER_EMAIL" /></translation>
 <translation id="10614374240317010">一律不儲存</translation>
 <translation id="1062138828266376352">你的 PIN 碼並未變更。請檢查網路連線，然後再試一次</translation>
 <translation id="1063070031224282617">請選擇「<ph name="FILENAME" />」(<ph name="FILE_SIZE" />) 的儲存位置<ph name="BEGIN_BOLD" /><ph name="END_BOLD" /></translation>
@@ -646,6 +647,7 @@
 <translation id="2957817184363338604">你的對話內容會儲存在 Gemini 記錄。當中包括音訊、Gemini Live 即時影像和螢幕分享畫面、您與 Gemini 分享的內容 (例如提示詞、<ph name="BEGIN_LINK" />附件<ph name="END_LINK" />和<ph name="BEGIN_LINK" />螢幕畫面<ph name="END_LINK" />)、Gemini 的回覆、任務和工具呼叫、意見回饋、您使用 Gemini 瀏覽的網站資訊、產品使用資料、裝置的大概位置、IP 位址，以及 Google 帳戶中的住家/公司地址。也可能包含連結至 Gemini 的應用程式資料。</translation>
 <translation id="2962516096219646456">查看所有自動填入資料</translation>
 <translation id="2965594942405840553">這項操作無法復原</translation>
+<translation id="2966390291095181124">{count,plural, =1{分頁群組，{title}，1 個分頁。Gemini 正在這個群組中運作。}other{分頁群組，{title}，{count} 個分頁。Gemini 正在這個群組中運作。}}</translation>
 <translation id="2969979262385602596">無法登入，請稍後再試。</translation>
 <translation id="2975761176769946178">必須輸入網址</translation>
 <translation id="2976021065742004496">購物、規劃，以及詢問網頁上的任何內容</translation>
@@ -846,6 +848,7 @@
 <translation id="3616161326314492065">拍攝相片並與 Gemini 分享，即可創作及改造圖片。</translation>
 <translation id="3622175633937495219">搜尋歷史記錄 (找到 <ph name="COUNT" /> 項結果)</translation>
 <translation id="3622367523017909177">Gemini 需要你的協助，才能繼續執行這個步驟</translation>
+<translation id="3623571857570510177">新增</translation>
 <translation id="3625008969091706597">只要在邊緣滑動即可返回上一個畫面。</translation>
 <translation id="362709345066740529">在這裡自訂資訊卡、動態消息等</translation>
 <translation id="3630104167004786843">不要接收更新</translation>

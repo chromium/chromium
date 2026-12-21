@@ -343,6 +343,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="1343920184519992513">Qaldığınız yerdən davam edin və xüsusi səhifələr dəstini açın</translation>
 <translation id="1344216785734288669">Apple parolları</translation>
 <translation id="1346748346194534595">Sağ</translation>
+<translation id="1348450173527248695">Chrome-da Gemini-dan yenidən istifadə etmək üçün bura klikləyin</translation>
 <translation id="1352834119074414157">Bu paket zədələnmiş və ya oğurlanmış ola bilər. Bu pəncərəni bağlayın və onu yenidən endirin.</translation>
 <translation id="1354045473509304750"><ph name="HOST" /> hostuna kameranızı istifadə etmək və hərəkət etdirmək icazəsi verməyə davam edin</translation>
 <translation id="1354148503392558902">Parol dəyişdirilir...</translation>
@@ -892,6 +893,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="1949980990364952348">Tətbiq adı</translation>
 <translation id="1950875465199125152">Tab zolağına sağ düymə ilə toxunub "Tabları şaquli göstərin" seçimini etməklə tabları yenidən kənara köçürə bilərsiniz</translation>
 <translation id="1951823516285577843">Alternativ tapın</translation>
+<translation id="1953584308438464864">Açıq pəncərələr</translation>
 <translation id="1953626242273481999">Xətaların uzaqdan aradan qaldırılmasına icazə verilsin?</translation>
 <translation id="1953796913175502363">İş profilinizi ayarlayın</translation>
 <translation id="1954597385941141174">Saytlar USB cihazlara qoşulmaq icazəsi istəyə bilər</translation>
@@ -1544,6 +1546,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="2671451824761031126">Əlfəcin və ayarlar hazırdır</translation>
 <translation id="267276224968585180">Chrome parametrləri əmr sətri faylından yükləyir. Bu, stabillik və təhlükəsizliyə təsir edə bilər.</translation>
 <translation id="2673135533890720193">Brauzer tarixçənizi oxuyun</translation>
+<translation id="2673647146397140906">Chrome-da Gemini-dan yenidən istifadə etmək üçün pəncərənin yuxarısındakı Gemini düyməsini seçin və ya <ph name="HOTKEY" /> düyməsinə basın</translation>
 <translation id="2674756932811577764">Effektləri durdurun</translation>
 <translation id="2675160405921703214">Chrome-da Gemini ilə tanış olun</translation>
 <translation id="2676084251379299915">Bu artırma Chrome Veb Dükanında əlçatan olmadığı üçün müəssisə siyasətinə əsasən deaktiv edilib.</translation>
@@ -2220,6 +2223,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="3389326266972418853">Avtomatik parol dəyişikliyi haqqında daha çox məlumat</translation>
 <translation id="3390442085511866400">Videoçərçivəni bu cür yadda saxlayın...</translation>
 <translation id="3390530051434634135">Qeyd: <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">Pəncərənin yuxarısındakı Gemini düyməsindən istifadə edərək istənilən vaxt Chrome-da Gemini-ı yenidən açın</translation>
 <translation id="3393554941209044235">Chrome Sənəd Təhlili</translation>
 <translation id="3394072120086516913">Kompüter simlidir və yayım cihazı Wi-Fi şəbəkəsindədir</translation>
 <translation id="3394850431319394743">Qorunan məzmunu oxutmaq üçün identifikatorlardan istifadə etməyə icazə verilib</translation>
@@ -5516,6 +5520,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="6970861306198150268">Bu sayt üçün cari parolunuzu saxladığınıza əmin olun</translation>
 <translation id="6971184043765343932">Yüklənmiş şəkil</translation>
 <translation id="6971570759801670426">İstifadəçi adı (<ph name="USER_EMAIL" />) üçün redaktə edin: <ph name="CREDENTIAL_TYPE" /></translation>
+<translation id="6972562776435626296">Fərqli profil və ya rejimləri olan pəncərələr arasında tabı köçürmək mümkün deyil.</translation>
 <translation id="697312151395002334">Ani bildirişlər göndərmək və yönləndirmələrdən istifadə etmək icazəsi verilib</translation>
 <translation id="69739764870135975">Google həm də defolt axtarış sisteminizdirsə daha yaxşı, kontekstə uyğun təkliflər görəcəksiniz</translation>
 <translation id="6975703659587052829">vacib təhlükəsizlik güncəllənməsi</translation>
@@ -5532,6 +5537,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="698428203349952091">Saytı icazə verilməyənlər siyahısına əlavə edin</translation>
 <translation id="6985235333261347343">Microsoft Açar Bərpası Agenti</translation>
 <translation id="698524779381350301">Aşağıdakı saytlara avtomatik giriş icazəsi verin</translation>
+<translation id="6985734337846842170">Tabı köçürmək olmur.</translation>
 <translation id="6986887242592019603">Daha çox yer əldə etmək üçün tab zolağını yığcamlaşdırmağa cəhd edin</translation>
 <translation id="6988403677482707277">Tab siyahısın əvvəlinə köçürüldü</translation>
 <translation id="6988572888918530647">Google Hesabını İdarə Edin</translation>
@@ -5821,6 +5827,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" /> - İcazə tələb edilib, cavablandırmaq üçün F6 düyməsini basın</translation>
 <translation id="7290005709287747471">Deaktiv edin</translation>
 <translation id="7290139233643258082">Tema tətbiq edin</translation>
+<translation id="7290439797519280788">İstənilən vaxt Chrome-da Gemini-ı yenidən açın</translation>
 <translation id="7292067737327289208"><ph name="BEGIN_LINK" />Brauzeri<ph name="END_LINK" /> təşkilat, <ph name="BEGIN_LINK" />profili<ph name="END_LINK" /> isə <ph name="PROFILE_DOMAIN" /> idarə edir</translation>
 <translation id="7293774463163321848">Axtarış tarixçəsi, Gemini tarixçəsi və parollar onların idarəetmə ayarlarında silinə bilər</translation>
 <translation id="7296503797589217366">Qovluq seçin: <ph name="FOLDER_TITLE" /></translation>
@@ -6096,6 +6103,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="7586498138629385861">Chrome Tətbiqlər açıq olan zaman Chrome işləməyə davam edəcək.</translation>
 <translation id="7587297195142686341">Gemini sizin üçün daxil ola bilər</translation>
 <translation id="7589448773774086276">Cari tab ilə yeni bölünmüş görünüş</translation>
+<translation id="7590653189062281777">Chrome-da Gemini-dan yenidən istifadə etmək üçün bura klikləyin və ya <ph name="HOTKEY" /> düyməsinə basın</translation>
 <translation id="7592220421768782272">Vidcet yoxdur</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (xəta kodu <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Mac menyu panelindən açın</translation>
@@ -6165,6 +6173,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="7664442418269614729">iPhone-da bu kartı istifadə edin</translation>
 <translation id="7665445336029073980">Tam endirmə tarixçəsi</translation>
 <translation id="766635563210446220">Parolları import etmək mümkün deyil. <ph name="FILENAME" /> faylını yoxlayın və doğru formatda olduğuna əmin olun. <ph name="BEGIN_LINK" />Ətraflı məlumat<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">Chrome-da Gemini-dan yenidən istifadə etmək üçün pəncərənin yuxarısındakı Gemini düyməsini seçin</translation>
 <translation id="7668423670802040666"><ph name="ACCOUNT" /> üçün Google Parol Menecerində</translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{Yanlış PIN. Bir cəhdiniz qalır.}other{Yanlış PIN. # cəhdiniz qalır.}}</translation>
 <translation id="7671130400130574146">Sistem başlıq paneli və hədlər istifadə edin</translation>

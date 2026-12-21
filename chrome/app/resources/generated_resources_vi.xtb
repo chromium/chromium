@@ -108,6 +108,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="1101267749138963680">Đang kiểm tra an toàn...</translation>
 <translation id="1103523840287552314">Luôn dịch <ph name="LANGUAGE" /></translation>
 <translation id="1106270460549661906">Ngừng chia sẻ bằng Gemini</translation>
+<translation id="1108473767289845230">Chuyển đổi bố cục bằng các chế độ đặt sẵn</translation>
 <translation id="1108600514891325577">&amp;Dừng</translation>
 <translation id="1108938384783527433">Đồng bộ hoá nhật ký</translation>
 <translation id="1109482864356262001">Các tính năng cần dùng cảm biến chuyển động hoặc cảm biến ánh sáng sẽ không hoạt động</translation>
@@ -1039,6 +1040,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="2120639962942052471">Đã chặn <ph name="PERMISSION" /></translation>
 <translation id="2121825465123208577">Đổi kích thước</translation>
 <translation id="2122446694240899610">Các kỹ năng sẽ được lưu vào Tài khoản Google của bạn,</translation>
+<translation id="2122889057324699874">Tuỳ chỉnh tiện ích</translation>
 <translation id="2123766928840368256">Chọn một tệp khác</translation>
 <translation id="2124153808069020510">Để xoá dữ liệu, hãy đóng mọi cửa sổ Tách biệt</translation>
 <translation id="2124930039827422115">{1,plural, =1{Một người dùng đã xếp hạng <ph name="AVERAGE_RATING" />.}other{# người dùng đã xếp hạng <ph name="AVERAGE_RATING" />.}}</translation>
@@ -2853,6 +2855,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="4018953474106733212">Chỉ nhà phát triển web mới nên bật tính năng này và bạn chỉ nên sử dụng tính năng này với các ứng dụng đáng tin cậy.</translation>
 <translation id="4019983356493507433">Chỉnh sửa danh sách dấu trang</translation>
 <translation id="4021279097213088397">–</translation>
+<translation id="4021691507183559445">Đăng nhập để xem tệp của bạn</translation>
 <translation id="4021941025609472374">Đóng các thẻ ở bên trái</translation>
 <translation id="4022426551683927403">&amp;Thêm vào Từ điển</translation>
 <translation id="4024768890073681126">Trình duyệt này do cha mẹ của bạn quản lý</translation>
@@ -3141,6 +3144,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="4352913519324947509">Mật khẩu của bạn chưa thay đổi, nhưng bạn vẫn có thể truy cập vào trang web này bằng mật khẩu hiện tại</translation>
 <translation id="4354073718307267720">Hỏi khi một trang web muốn tạo bản đồ 3D khu vực xung quanh bạn hoặc theo dõi thông tin vị trí của camera</translation>
 <translation id="4354344420232759511">Các trang web bạn truy cập sẽ xuất hiện ở đây</translation>
+<translation id="4356575964410490946">Đăng nhập để xem cuộc họp của bạn</translation>
 <translation id="4357583358198801992">Hiện nhóm thẻ</translation>
 <translation id="4358538810087588054">ẩn danh, chế độ khách, hồ sơ khách, tài khoản khách, cho mượn máy, mở chế độ khách, duyệt web tạm thời</translation>
 <translation id="4358995225307748864">Chọn một ứng dụng để mở</translation>
@@ -3744,6 +3748,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="4992066212339426712">Bật âm thanh</translation>
 <translation id="4994754230098574403">Đang thiết lập</translation>
 <translation id="4995676741161760215">Bật, tiện ích đã bật</translation>
+<translation id="4995737673457583031">Ðã mở vào <ph name="DATE" /></translation>
 <translation id="4996127101220660414">Điện thoại của bạn đang sử dụng một tài khoản khác có lưu nhiều thông tin hơn. Bạn cũng có thể sử dụng tài khoản đó trên máy tính này. Các thẻ hiện tại của bạn sẽ vẫn mở.</translation>
 <translation id="4996607983523315798">Chuyển lại</translation>
 <translation id="4997086284911172121">Không có kết nối Internet.</translation>
@@ -4497,6 +4502,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="5865733239029070421">Tự động gửi số liệu thống kê sử dụng và báo cáo sự cố cho Google</translation>
 <translation id="58659335642601499">Chọn một cửa sổ có âm thanh</translation>
 <translation id="5866363217037791319">Kết thúc tác vụ</translation>
+<translation id="5868034673899417153">Những tệp bạn mở hoặc được chia sẻ với bạn sẽ xuất hiện tại đây.</translation>
 <translation id="5868479397518301468">Đã hết thời gian đăng nhập</translation>
 <translation id="5868822853313956582">Áp dụng theo màu sắc của thiết bị</translation>
 <translation id="5869029295770560994">OK</translation>
@@ -4842,6 +4848,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="6242605626259978229">Trình duyệt và hồ sơ của bạn đều được quản lý</translation>
 <translation id="6243774244933267674">Máy chủ không khả dụng</translation>
 <translation id="6244558433635108262">{COUNT,plural, =1{Cửa sổ biệt lập của bạn sẽ không mở lại.}other{# cửa sổ biệt lập của bạn sẽ không mở lại.}}</translation>
+<translation id="6244910240279763912">Giao diện và thẻ mới cho trang này theo chủ đề của bạn.</translation>
 <translation id="6247557882553405851">Trình quản lý mật khẩu</translation>
 <translation id="6248988683584659830">Tìm chế độ cài đặt</translation>
 <translation id="6250186368828697007">Khi bạn chia sẻ màn hình, thông tin chi tiết sẽ bị ẩn</translation>
@@ -5264,6 +5271,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="6710394144992407503">Kiểm tra lỗi chính tả khi bạn nhập văn bản trên các trang web</translation>
 <translation id="6711236403841768371">Trước <ph name="END_DATE" /></translation>
 <translation id="6712943853047024245">Bạn đã lưu mật khẩu cho tên người dùng này trên <ph name="WEBSITE" /></translation>
+<translation id="6713435847489206635">Các thẻ trên những thiết bị khác của bạn sẽ xuất hiện tại đây.</translation>
 <translation id="6713668088933662563">Không bao giờ đề xuất dịch những ngôn ngữ này</translation>
 <translation id="6714871567554212732">Xem thêm thông tin về <ph name="GROUP_NAME" /></translation>
 <translation id="671868032356459320">Phạm vi của trình cập nhật: <ph name="OUTCOMES" /></translation>
@@ -5411,6 +5419,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="68601584151169673">&amp;Lưu và Chia sẻ</translation>
 <translation id="6860427144121307915">Mở trong một thẻ</translation>
 <translation id="6861179941841598556">Thêm thao tác khác cho <ph name="PROFILE_NAME" /></translation>
+<translation id="6861819234201957960">Đăng nhập để xem thẻ</translation>
 <translation id="6863496016067551393">Chấp nhận mọi tiện ích</translation>
 <translation id="686366188661646310">Xóa mật khẩu?</translation>
 <translation id="6863925886424789941">Đấu trường La Mã</translation>
@@ -5441,6 +5450,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="6885771755599377173">Xem trước thông tin hệ thống</translation>
 <translation id="6886871292305414135">Mở đường liên kết trong &amp;tab mới</translation>
 <translation id="689007770043972343">Thử kéo các thẻ đang mở khác vào nhóm</translation>
+<translation id="6891979073597283003">Các cuộc họp hôm nay và những việc tiếp theo sẽ xuất hiện tại đây.</translation>
 <translation id="6892812721183419409">Mở đường liên kết bằng tài khoản <ph name="USER" /></translation>
 <translation id="6896758677409633944">Sao chép</translation>
 <translation id="6897341342232909480">Di chuyển sang trái</translation>
@@ -5473,6 +5483,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="6916818963747321523">Mở rộng tất cả</translation>
 <translation id="6917873303492266709">Để chia sẻ, tham gia và cộng tác trong nhóm thẻ, vui lòng mở phần cài đặt rồi bật chế độ Cho phép đăng nhập vào Chrome</translation>
 <translation id="6918598482167821721">Thẻ trên các thiết bị khác</translation>
+<translation id="6919024778564101854">Thời gian chỉnh sửa: <ph name="DATE" /></translation>
 <translation id="6919354101107095996">Hãy thử đăng nhập vào trang web. Sau đó hãy tải xuống lại</translation>
 <translation id="6919461818524183254">Chọn phím tắt</translation>
 <translation id="6919952941889172531">Ngoài ra, bạn có muốn bật tính năng Duyệt web an toàn có tăng cường bảo vệ cho hồ sơ này trên Chrome?</translation>
@@ -5598,6 +5609,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="7044207729381622209">Bạn sẽ bị đăng xuất khỏi những trang web này, kể cả ở các thẻ đang mở</translation>
 <translation id="7044211973375150246">Một ứng dụng cũng được đặt để mở các đường liên kết giống như <ph name="APP_NAME" />. Thao tác này sẽ ngăn <ph name="APP_NAME_2" /> mở các đường liên kết được hỗ trợ.</translation>
 <translation id="7044606776288350625">Dữ liệu đồng bộ hoá</translation>
+<translation id="7047373475067132803">Thẻ tín dụng và thẻ ghi nợ</translation>
 <translation id="7051222203795962489">{COUNT,plural, =1{Đã lưu mật khẩu vào Tài khoản Google <ph name="USER_EMAIL" /> của bạn}other{Đã lưu mật khẩu vào Tài khoản Google <ph name="USER_EMAIL" /> của bạn}}</translation>
 <translation id="7051728324516005763">AI trong Chrome</translation>
 <translation id="7052762602787632571">&amp;Xoá dữ liệu duyệt web...</translation>
@@ -5648,6 +5660,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="710224247908684995">Một tiện ích đã tắt tính năng Duyệt web an toàn</translation>
 <translation id="7102832101143475489">Yêu cầu đã hết giờ</translation>
 <translation id="7103944802169726298">Máy tính và thiết bị truyền sử dụng cùng một mạng Wi-Fi</translation>
+<translation id="7105161681701581385">Công cụ Chrome</translation>
 <translation id="7105387152460258846"><ph name="PROFILE_NAME" />. Gói thành viên Google</translation>
 <translation id="7108338896283013870">Ẩn</translation>
 <translation id="7108419148561505648">Điền ít nhất một trường trước khi lưu</translation>
@@ -5763,6 +5776,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="7223027547122518521">Chọn một tệp mà trang web này có thể đọc</translation>
 <translation id="7225082563376899794">Sử dụng Windows Hello khi điền mật khẩu</translation>
 <translation id="7226163413959353072">Trợ lý AI cung cấp thông tin quan trọng, làm rõ các khái niệm, tìm câu trả lời và giúp bạn làm nhiều việc khác</translation>
+<translation id="7227391850294393931">Xoá khỏi trang</translation>
 <translation id="7227458944009118910">Những ứng dụng được liệt kê bên dưới cũng có thể xử lý các đường liên kết giao thức. Các ứng dụng khác sẽ yêu cầu bạn cấp quyền.</translation>
 <translation id="7232962679391151113">{BOOKMARK_COUNT,plural, =1{Có 1 dấu trang và các mục khác chỉ được lưu trên thiết bị này. Để sử dụng những dữ liệu này trên các thiết bị khác, hãy lưu dữ liệu vào Tài khoản Google của bạn.}other{Có {BOOKMARK_COUNT} dấu trang và các mục khác chỉ được lưu trên thiết bị này. Để sử dụng những dữ liệu này trên các thiết bị khác, hãy lưu dữ liệu vào Tài khoản Google của bạn.}}</translation>
 <translation id="723343421145275488">Tìm hình ảnh bằng <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
@@ -5912,6 +5926,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="7382085868019811559">Tiện ích Hỗ trợ Trình duyệt cũ (LBS) cho phép mở một số mẫu URL cụ thể trong một trình duyệt thay thế có hỗ trợ các tính năng cũ cần thiết để chạy được các trang web đó.</translation>
 <translation id="7382980704744807223">Ðáng nghi</translation>
 <translation id="738322632977123193">Không tải lên được. Sử dụng hình ảnh ở một trong các định dạng sau: .jpg, .gif, .png, .bmp, .tif hoặc .webp</translation>
+<translation id="7384190315573607569">Chuyển đổi bố cục bằng các chế độ đặt sẵn. Để chọn một chế độ đặt sẵn, chẳng hạn như Năng suất hoặc Cổ điển, hãy sử dụng nút Chế độ đặt sẵn ở đầu trang Thẻ mới.</translation>
 <translation id="7385713560829077068">Để sử dụng dấu trang và nhiều dữ liệu khác trên mọi thiết bị của bạn, hãy đăng nhập bằng tài khoản <ph name="EMAIL" /></translation>
 <translation id="7385854874724088939">Có trục trặc xảy ra khi in. Hãy kiểm tra máy in của bạn và thử lại.</translation>
 <translation id="7385870590821097913">Làm theo các bước trên thiết bị kia của bạn</translation>
@@ -6944,6 +6959,7 @@ Giữ tệp khóa của bạn ở nơi an toàn. Bạn sẽ cần tệp khóa đ
 <translation id="8512476990829870887">Kết thúc quá trình</translation>
 <translation id="851263357009351303">Luôn cho phép <ph name="HOST" /> hiển thị hình ảnh</translation>
 <translation id="8513357934662532537">Để nhập mật khẩu vào <ph name="BRAND" /> cho <ph name="USER_EMAIL" />, hãy chọn một tệp CSV.</translation>
+<translation id="8513941948899979440">Chỉnh sửa công cụ</translation>
 <translation id="8514746246728959655">Thử một khóa bảo mật khác</translation>
 <translation id="8514828975162859845">Bánh kẹo mút</translation>
 <translation id="8514955299594277296">Không cho phép các trang web lưu dữ liệu trên thiết bị của bạn (không khuyến nghị)</translation>
@@ -7192,6 +7208,7 @@ Giữ tệp khóa của bạn ở nơi an toàn. Bạn sẽ cần tệp khóa đ
 <translation id="8767731819450513349">Tắt tiếng trang web bên phải</translation>
 <translation id="8768559850883798245">Bật tính năng tự động mở rộng thẻ</translation>
 <translation id="8770406935328356739">Thư mục gốc của tiện ích</translation>
+<translation id="8770890272694950929">Thẻ tín dụng, thẻ ghi nợ và thẻ khách hàng thân thiết</translation>
 <translation id="8772460977477465365">Phiên bản tiếp theo: <ph name="VERSION" /></translation>
 <translation id="8773535891252326047">Đã sao chép đường liên kết đến văn bản được làm nổi bật</translation>
 <translation id="8774934320277480003">Lề trên</translation>

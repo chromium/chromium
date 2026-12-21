@@ -343,6 +343,7 @@
 <translation id="1343920184519992513">ଆପଣ ଯେଉଁଠି ଛାଡ଼ିଥିଲେ ସେଠାରୁ ଜାରି ରଖନ୍ତୁ ଏବଂ ପୃଷ୍ଠାଗୁଡ଼ିକର ଏକ ନିର୍ଦ୍ଦିଷ୍ଟ ସେଟ ଖୋଲନ୍ତୁ</translation>
 <translation id="1344216785734288669">Apple ପାସୱାର୍ଡ</translation>
 <translation id="1346748346194534595">ଡାହାଣ</translation>
+<translation id="1348450173527248695">Chromeରେ Geminiକୁ ପୁଣି ବ୍ୟବହାର କରିବା ପାଇଁ ଏଠାରେ କ୍ଲିକ କରନ୍ତୁ</translation>
 <translation id="1352834119074414157">ଏହି ବଣ୍ଡଲ ଭାଙ୍ଗି ଯାଇଥାଇପାରେ କିମ୍ବା ଚୋରି ହୋଇଯାଇଥାଇପାରେ। ଦୟାକରି ଏହି ୱିଣ୍ଡୋକୁ ବନ୍ଦ କରି ଏହାକୁ ପୁଣି ଡାଉନଲୋଡ କରନ୍ତୁ</translation>
 <translation id="1354045473509304750">ଆପଣଙ୍କ କ୍ୟାମେରା ବ୍ୟବହାର ଏବଂ ମୁଭ୍ କରିବା ପାଇଁ <ph name="HOST" />କୁ ଅନୁମତି ଦେବା ଜାରି ରଖନ୍ତୁ</translation>
 <translation id="1354148503392558902">ପାସୱାର୍ଡ ପରିବର୍ତ୍ତନ କରାଯାଉଛି...</translation>
@@ -891,6 +892,7 @@
 <translation id="1949980990364952348">ଆପର ନାମ</translation>
 <translation id="1950875465199125152">ଆପଣ ଟାବ ଷ୍ଟ୍ରିପରେ ଡାହାଣ-କ୍ଲିକ କରି ଏବଂ “ଟାବଗୁଡ଼ିକୁ ଭର୍ଟିକାଲ ଭାବେ ଦେଖାନ୍ତୁ”କୁ ଚୟନ କରି ଆପଣଙ୍କ ଟାବଗୁଡ଼ିକୁ ପାର୍ଶ୍ୱକୁ ପୁଣି ମୁଭ କରିପାରିବେ</translation>
 <translation id="1951823516285577843">ବିକଳ୍ପ ଖୋଜନ୍ତୁ</translation>
+<translation id="1953584308438464864">ୱିଣ୍ଡୋ ଖୋଲନ୍ତୁ</translation>
 <translation id="1953626242273481999">ରିମୋଟ ଡିବଗିଂ ପାଇଁ ଅନୁମତି ଦେବେ?</translation>
 <translation id="1953796913175502363">ଆପଣଙ୍କ ୱାର୍କ ପ୍ରୋଫାଇଲ ସେଟ ଅପ କରନ୍ତୁ</translation>
 <translation id="1954597385941141174">USB ଡିଭାଇସଗୁଡ଼ିକ ସହିତ ସଂଯୋଗ କରିବାକୁ ସାଇଟଗୁଡ଼ିକ ପଚାରିପାରିବ</translation>
@@ -1540,6 +1542,7 @@
 <translation id="2671451824761031126">ଆପଣଙ୍କର ବୁକ୍‌ମାର୍କସ୍ ଏବଂ ସେଟିଂସ୍ ପ୍ରସ୍ତୁତ ଅଛି</translation>
 <translation id="267276224968585180">Chrome ଏକ କମାଣ୍ଡ-ଲାଇନ ଫାଇଲରୁ ଫ୍ଲାଗ ଲୋଡ କରୁଛି। ସ୍ଥିରତା ଏବଂ ସିକ୍ୟୁରିଟି ପ୍ରଭାବିତ ହୋଇପାcରେ।</translation>
 <translation id="2673135533890720193">ଆପଣଙ୍କର ବ୍ରାଉଜିଂ ଇତିବୃତ୍ତି ପଢ଼ନ୍ତୁ</translation>
+<translation id="2673647146397140906">Chromeରେ Geminiକୁ ପୁଣି ବ୍ୟବହାର କରିବା ପାଇଁ ୱିଣ୍ଡୋର ଶୀର୍ଷରେ ଥିବା Gemini ବଟନକୁ ଚୟନ କରନ୍ତୁ କିମ୍ବା <ph name="HOTKEY" /> ଦବାନ୍ତୁ</translation>
 <translation id="2674756932811577764">ଇଫେକ୍ଟଗୁଡ଼ିକୁ ବିରତ କରନ୍ତୁ</translation>
 <translation id="2675160405921703214">Chromeରେ Gemini ବିଷୟରେ ଜାଣନ୍ତୁ</translation>
 <translation id="2676084251379299915">ଏହି ଏକ୍ସଟେନସନଟି Chrome ୱେବ ଷ୍ଟୋରରେ ଆଉ ଉପଲବ୍ଧ ନଥିବା ଯୋଗୁଁ ଏହାକୁ ଏଣ୍ଟରପ୍ରାଇଜ ନୀତି ଦ୍ୱାରା ଅକ୍ଷମ କରାଯାଇଛି।</translation>
@@ -2213,6 +2216,7 @@
 <translation id="3389326266972418853">ଅଟୋମେଟେଡ ପାସୱାର୍ଡ ପରିବର୍ତ୍ତନ ବିଷୟରେ ଅଧିକ</translation>
 <translation id="3390442085511866400">ଭିଡିଓ &amp;ଫ୍ରେମକୁ ଏପରି ଭାବେ ସେଭ କରନ୍ତୁ...</translation>
 <translation id="3390530051434634135">ନୋଟ: <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">ୱିଣ୍ଡୋର ଶୀର୍ଷରେ ଥିବା Gemini ବଟନକୁ ବ୍ୟବହାର କରି ଯେ କୌଣସି ସମୟରେ Chromeରେ Geminiକୁ ପୁଣି ଖୋଲନ୍ତୁ</translation>
 <translation id="3393554941209044235">Chrome ଡକ୍ୟୁମେଣ୍ଟ ବିଶ୍ଳେଷଣ</translation>
 <translation id="3394072120086516913">PC ତାର ଦ୍ୱାରା ସଂଯୋଗ ହୋଇଛି ଏବଂ କାଷ୍ଟିଂ ଡିଭାଇସ ୱାଇ-ଫାଇ ନେଟୱାର୍କରେ ଅଛି</translation>
 <translation id="3394850431319394743">ସୁରକ୍ଷିତ ବିଷୟବସ୍ତୁକୁ ଚଲାଇବା ପାଇଁ ଚିହ୍ନଟକାରୀଗୁଡ଼ିକୁ ବ୍ୟବହାର କରିବାକୁ ଅନୁମତି ଦିଆଯାଇଛି</translation>
@@ -5501,6 +5505,7 @@
 <translation id="6970861306198150268">ଆପଣ ଏହି ସାଇଟ ପାଇଁ ଆପଣଙ୍କ ବର୍ତ୍ତମାନର ପାସୱାର୍ଡକୁ ସେଭ କରୁଛନ୍ତି ବୋଲି ସୁନିଶ୍ଚିତ କରନ୍ତୁ</translation>
 <translation id="6971184043765343932">ଆପଣ ଅପଲୋଡ କରିଥିବା ଇମେଜ</translation>
 <translation id="6971570759801670426">ୟୁଜରନେମ ପାଇଁ <ph name="CREDENTIAL_TYPE" />କୁ ଏଡିଟ କରନ୍ତୁ: <ph name="USER_EMAIL" /></translation>
+<translation id="6972562776435626296">ବିଭିନ୍ନ ପ୍ରୋଫାଇଲ କିମ୍ବା ମୋଡ ଥିବା ୱିଣ୍ଡୋଗୁଡ଼ିକ ମଧ୍ୟରେ ଏକ ଟାବକୁ ମୁଭ କରାଯାଇପାରିବ ନାହିଁ।</translation>
 <translation id="697312151395002334">ପପ୍-ଅପଗୁଡ଼ିକ ପଠାଇ ରିଡାଇରେକ୍ଟଗୁଡ଼ିକୁ ବ୍ୟବହାର କରିବାକୁ ଅନୁମତି ଦିଆଯାଇଛି</translation>
 <translation id="69739764870135975">ଯଦି Google ଆପଣଙ୍କ ଡିଫଲ୍ଟ ସର୍ଚ୍ଚ ଇଞ୍ଜିନ ମଧ୍ୟ ହୋଇଥାଏ, ତେବେ ଆପଣ ଆହୁରି ଭଲ, ପ୍ରାସଙ୍ଗିକ ପରାମର୍ଶ ଦେଖିବେ</translation>
 <translation id="6975703659587052829">ଗୁରୁତ୍ୱପୂର୍ଣ୍ଣ ସିକ୍ୟୁରିଟି ଅପଡେଟ</translation>
@@ -5517,6 +5522,7 @@
 <translation id="698428203349952091">ଅନୁମତି-ଦିଆଯାଇନାହିଁ ତାଲିକାରେ ସାଇଟ ଯୋଗ କରନ୍ତୁ</translation>
 <translation id="6985235333261347343">Microsoft କୀ' ପୁନରୁଦ୍ଧାର ଏଜେଣ୍ଟ</translation>
 <translation id="698524779381350301">ନିମ୍ନୋକ୍ତ ସାଇଟ୍‌ଗୁଡ଼ିକରେ ସ୍ୱଚାଳିତ ଭାବେ ଆକ୍‌ସେସ୍ ଅନୁମତି ଦିଏ</translation>
+<translation id="6985734337846842170">ଟାବକୁ ମୁଭ କରାଯାଇପାରିବ ନାହିଁ।</translation>
 <translation id="6986887242592019603">ଅଧିକ ସ୍ପେସ ପାଇବା ପାଇଁ ଟାବ ଷ୍ଟ୍ରିପକୁ ସଙ୍କୁଚିତ କରିବାକୁ ଚେଷ୍ଟା କରନ୍ତୁ</translation>
 <translation id="6988403677482707277">ଟାବଷ୍ଟ୍ରିପର ଆରମ୍ଭକୁ ଟାବ୍ ମୁଭ୍ କରାଯାଇଛି</translation>
 <translation id="6988572888918530647">ଆପଣଙ୍କ Google ଆକାଉଣ୍ଟ ପରିଚାଳନା କରନ୍ତୁ</translation>
@@ -5806,6 +5812,7 @@
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" /> - ଅନୁମତି ପାଇଁ ଅନୁରୋଧ କରାଯାଇଛି, ଉତ୍ତର ଦେବାକୁ F6 ଦବାନ୍ତୁ</translation>
 <translation id="7290005709287747471">ନିଷ୍କ୍ରିୟ କରନ୍ତୁ</translation>
 <translation id="7290139233643258082">ଥିମ ଲାଗୁ କରନ୍ତୁ</translation>
+<translation id="7290439797519280788">ଯେ କୌଣସି ସମୟରେ Chromeରେ Geminiକୁ ପୁଣି ଖୋଲନ୍ତୁ</translation>
 <translation id="7292067737327289208">ଆପଣଙ୍କ ସଂସ୍ଥା ଦ୍ୱାରା ଆପଣଙ୍କର <ph name="BEGIN_LINK" />ବ୍ରାଉଜର ପରିଚାଳିତ ହୋଇଥାଏ<ph name="END_LINK" /> ଏବଂ <ph name="PROFILE_DOMAIN" /> ଦ୍ୱାରା ଆପଣଙ୍କ <ph name="BEGIN_LINK" />ପ୍ରୋଫାଇଲ ପରିଚାଳିତ ହୋଇଥାଏ<ph name="END_LINK" /></translation>
 <translation id="7293774463163321848">ସର୍ଚ୍ଚ ଇତିହାସ, Gemini ଇତିହାସ ଏବଂ ପାସୱାର୍ଡଗୁଡ଼ିକୁ ସେଗୁଡ଼ିକର ପରିଚାଳନା ସେଟିଂସରେ ଡିଲିଟ କରାଯାଇପାରିବ</translation>
 <translation id="7296503797589217366"><ph name="FOLDER_TITLE" /> ଫୋଲ୍ଡର ଚୟନ କରନ୍ତୁ</translation>
@@ -6080,6 +6087,7 @@
 <translation id="7586498138629385861">Chrome ଆପ୍ସ ଖୋଲାଥିବା ସମୟରେ Chrome ଚାଲୁ ସ୍ଥିତିରେ ରହିବ।</translation>
 <translation id="7587297195142686341">Gemini ଆପଣଙ୍କ ପାଇଁ ସାଇନ ଇନ କରିପାରିବ</translation>
 <translation id="7589448773774086276">ବର୍ତ୍ତମାନ ଟାବ ସହ ନୂଆ ସ୍ପ୍ଲିଟ ଭ୍ୟୁ</translation>
+<translation id="7590653189062281777">Chromeରେ Geminiକୁ ପୁଣି ବ୍ୟବହାର କରିବା ପାଇଁ ଏଠାରେ କ୍ଲିକ କରନ୍ତୁ କିମ୍ବା <ph name="HOTKEY" /> ଦବାନ୍ତୁ</translation>
 <translation id="7592220421768782272">କୌଣସି ୱିଜେଟ ନାହିଁ</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (ତ୍ରୁଟି କୋଡ୍ <ph name="ERROR_CODE" />)।</translation>
 <translation id="7597816893408026784">Mac ମେନୁ ବାରରୁ ଖୋଲନ୍ତୁ</translation>
@@ -6149,6 +6157,7 @@
 <translation id="7664442418269614729">ଆପଣଙ୍କ iPhoneରେ ଏହି କାର୍ଡ ବ୍ୟବହାର କରନ୍ତୁ</translation>
 <translation id="7665445336029073980">ସମ୍ପୂର୍ଣ୍ଣ ଡାଉନଲୋଡ ଇତିହାସ</translation>
 <translation id="766635563210446220">ପାସୱାର୍ଡଗୁଡ଼ିକୁ ଇମ୍ପୋର୍ଟ କରାଯାଇପାରିବ ନାହିଁ। <ph name="FILENAME" />କୁ ଯାଞ୍ଚ କରି ଏହା ସଠିକ୍ ଭାବେ ଫର୍ମାଟ ହୋଇଛି ନା ନାହିଁ ତାହା ସୁନିଶ୍ଚିତ କରନ୍ତୁ। <ph name="BEGIN_LINK" />ଅଧିକ ଜାଣନ୍ତୁ<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">Chromeରେ Geminiକୁ ପୁଣି ବ୍ୟବହାର କରିବା ପାଇଁ ୱିଣ୍ଡୋର ଶୀର୍ଷରେ ଥିବା Gemini ବଟନକୁ ଚୟନ କରନ୍ତୁ</translation>
 <translation id="7668423670802040666"><ph name="ACCOUNT" />ର Google ପାସୱାର୍ଡ ମ୍ୟାନେଜରରେ</translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{ଭୁଲ ପିନ୍। ଆପଣଙ୍କର ଗୋଟିଏ ପ୍ରଚେଷ୍ଟା ବାକି ଅଛି।}other{ଭୁଲ ପିନ୍। ଆପଣଙ୍କର #ଟି ପ୍ରଚେଷ୍ଟା ବାକି ଅଛି।}}</translation>
 <translation id="7671130400130574146">ସିଷ୍ଟମ୍ ଶୀର୍ଷାଙ୍କ ଦଣ୍ଡିକା ଏବଂ ପ୍ରାନ୍ତ ବ୍ୟବହାର କରନ୍ତୁ</translation>

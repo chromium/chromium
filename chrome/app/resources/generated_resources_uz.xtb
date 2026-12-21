@@ -343,6 +343,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="1343920184519992513">Qolgan joyingizdan davom eting va maxsus sahifalar jamlanmasini oching</translation>
 <translation id="1344216785734288669">Apple Passwords</translation>
 <translation id="1346748346194534595">O‘ngga</translation>
+<translation id="1348450173527248695">Chrome ichida Gemini yordamidan qayta foydalanish uchun bu yerga bosing</translation>
 <translation id="1352834119074414157">Bu paket buzilgan yoki ishdan chiqqan boʻlishi mumkin. Bu oynani yoping va uni yana yuklab oling</translation>
 <translation id="1354045473509304750"><ph name="HOST" /> saytiga kamerangizdan foydalanish va siljitishga ruxsat bering</translation>
 <translation id="1354148503392558902">Parol oʻzgartirilmoqda...</translation>
@@ -894,6 +895,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="1949980990364952348">Ilova nomi</translation>
 <translation id="1950875465199125152">Varaqlar tasmasiga oʻng klikni bosib, “Varaqlarni vertikal chiqarish” bandini tanlash orqali varaqlarni yon panelga qaytarish mumkin</translation>
 <translation id="1951823516285577843">Muqobilini topish</translation>
+<translation id="1953584308438464864">Ochiq oynalar</translation>
 <translation id="1953626242273481999">Masofadan nosozliklarni tuzatish uchun ruxsat berilsinmi?</translation>
 <translation id="1953796913175502363">Ish profilini sozlang</translation>
 <translation id="1954597385941141174">Saytlar USB qurilmalarga ulanishga ruxsat soʻray oladi</translation>
@@ -1546,6 +1548,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="2671451824761031126">Xatcho‘plar va sozlamalaringiz tayyor</translation>
 <translation id="267276224968585180">Chrome buyruqlar qatori faylidan tajriba funksiyalarini yuklamoqda. Barqarorlik va xavfsizlikka taʼsir qilishi mumkin.</translation>
 <translation id="2673135533890720193">Kezish tarixini ko‘rish</translation>
+<translation id="2673647146397140906">Chrome ichida Gemini yordamidan qayta foydalanish uchun oyna yuqorisidagi Gemini tugmasini yoki <ph name="HOTKEY" /> tugmalarini bosing</translation>
 <translation id="2674756932811577764">Effektlarni pauza qilish</translation>
 <translation id="2675160405921703214">Chrome ichidagi Gemini bilan tanishing</translation>
 <translation id="2676084251379299915">Bu kengaytma endi Chrome Web Storeda mavjud emasligi sababli korporativ siyosat tomonidan faolsizlantiridi.</translation>
@@ -2220,6 +2223,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="3389326266972418853">Parollarni avtomatik yangilash haqida batafsil</translation>
 <translation id="3390442085511866400">Video kadrini quyidagi formatda saqlash...</translation>
 <translation id="3390530051434634135">Qayd: <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">Oyna yuqorisidagi Gemini tugmasi orqali Chrome ichida Gemini panelini istalgan vaqtda qayta oching</translation>
 <translation id="3393554941209044235">Chrome hujjatlar tahlili</translation>
 <translation id="3394072120086516913">Kompyuter simli tarmoqqa ulangan, translatsiya qurilmasi esa — Wi-Fi tarmoqqa.</translation>
 <translation id="3394850431319394743">Himoyalangan kontentni ijro etish uchun identifikatorlardan foydalanishga ruxsat berilgan saytlar</translation>
@@ -5517,6 +5521,7 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="6970861306198150268">Bu sayt uchun parolni saqlab qoʻying</translation>
 <translation id="6971184043765343932">Yuklangan rasmingiz</translation>
 <translation id="6971570759801670426">Bu foydalanuvchi nomi uchun <ph name="CREDENTIAL_TYPE" />ni tahrirlash: <ph name="USER_EMAIL" /></translation>
+<translation id="6972562776435626296">Varaqni turli profil yoki rejim oynalari orasida boshqa joyga olish imkonsiz.</translation>
 <translation id="697312151395002334">Oynalarni qalqib chiqishi va sahifalarni yoʻnaltirishga ruxsat berilgan</translation>
 <translation id="69739764870135975">Agar Google birlamchi qidiruv tizmingiz boʻlsa, qidiruvda yanada yaxshi va yanada mos takliflar olasiz</translation>
 <translation id="6975703659587052829">Xavfsizlikka oid muhim yangilanish</translation>
@@ -5533,6 +5538,7 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="698428203349952091">Saytni ruxsat berilmagan roʻyxatga kiritish</translation>
 <translation id="6985235333261347343">Microsoft Key Recovery Agent</translation>
 <translation id="698524779381350301">Quyidagi saytlarda avtomatik ruxsat berilsin</translation>
+<translation id="6985734337846842170">Varaqni boshqa joyga olish imkonsiz.</translation>
 <translation id="6986887242592019603">Koʻproq joy olish uchun varaqlar tasmasini yigʻing</translation>
 <translation id="6988403677482707277">Varaq panelning boshiga olindi</translation>
 <translation id="6988572888918530647">Google hisobingizni boshqaring</translation>
@@ -5822,6 +5828,7 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" /> – Ruxsat talabi keldi, javob berish uchun F6 tugmasini bosing</translation>
 <translation id="7290005709287747471">Faolsizlantirish</translation>
 <translation id="7290139233643258082">Mavzuni tatbiq qilish</translation>
+<translation id="7290439797519280788">Chrome ichida Gemini panelini istalgan vaqtda qayta oching</translation>
 <translation id="7292067737327289208">Brauzeringiz tashkilotingiz <ph name="BEGIN_LINK" />boshqaruvida<ph name="END_LINK" /> va profilingiz <ph name="PROFILE_DOMAIN" /> domenida <ph name="BEGIN_LINK" />boshqariladi<ph name="END_LINK" /></translation>
 <translation id="7293774463163321848">Qidiruv tarixi, Gemini tarixi va parollarni ularning boshqaruv sozlamalari orqali oʻchirish mumkin.</translation>
 <translation id="7296503797589217366">Jildni tanlang: <ph name="FOLDER_TITLE" /></translation>
@@ -6097,6 +6104,7 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="7586498138629385861">Chrome ilovalari yopilmaguncha brauzer ishlashda davom etadi.</translation>
 <translation id="7587297195142686341">Gemini saytlarga nomingizdan kirishi mumkin</translation>
 <translation id="7589448773774086276">Joriy varaqni yangi ajratilgan rejimga olish</translation>
+<translation id="7590653189062281777">Chrome ichida Gemini yordamidan qayta foydalanish uchun bu yerga yoki <ph name="HOTKEY" /> tugmalarini bosing</translation>
 <translation id="7592220421768782272">Vidjetlar yoʻq</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (xatolik kodi: <ph name="ERROR_CODE" /> ).</translation>
 <translation id="7597816893408026784">Mac menyu paneli orqali ochish</translation>
@@ -6166,6 +6174,7 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="7664442418269614729">Bu kartadan iPhoneda foydalaning</translation>
 <translation id="7665445336029073980">Toʻliq yuklab olish tarixi</translation>
 <translation id="766635563210446220">Parollar import qilinmadi. <ph name="FILENAME" /> faylini va uning bexato formatda ekanini tekshiring. <ph name="BEGIN_LINK" />Batafsil<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">Chrome ichida Gemini yordamidan qayta foydalanish uchun oyna yuqorisidagi Gemini tugmasini bosing</translation>
 <translation id="7668423670802040666"><ph name="ACCOUNT" /> uchun Google Parollar menejerida</translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{PIN kod xato. Yana bir marta urinishingiz mumkin.}other{PIN kod xato. Yana # marta urinishingiz mumkin.}}</translation>
 <translation id="7671130400130574146">Tizim sarlavhalar paneli va ramkalaridan foydalanish</translation>

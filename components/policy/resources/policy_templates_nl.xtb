@@ -643,6 +643,7 @@ Online opnieuw verifiëren kan om verschillende redenen vereist zijn, zoals wach
       Als dit beleid op Uit staat of niet is ingesteld, laat <ph name="PRODUCT_NAME" /> de optie 'Afdrukken als afbeelding' niet aan gebruikers zien in het afdrukvoorbeeld. Pdf's worden dan zoals gewoonlijk afgedrukt zonder te worden gerasterd als afbeelding voordat ze naar de afdrukbestemming worden gestuurd.</translation>
 <translation id="1435659902881071157">Netwerkconfiguratie op apparaatniveau</translation>
 <translation id="143649776386947790">Standaardgedrag gebruiken</translation>
+<translation id="1437256674701049771">Instellingen voor lokale generatieve AI-modellen op het apparaat</translation>
 <translation id="1438739959477268107">Standaardinstelling voor het genereren van sleutels</translation>
 <translation id="1440408958042020947">Hierdoor kunnen gebruikers die Telefoonhub toestaan, toegang krijgen tot recente foto's en video's die ze hebben gemaakt op hun telefoon</translation>
 <translation id="1443532790824582949">Het virtuele aanraaktoetsenbord aanzetten</translation>
@@ -1405,6 +1406,15 @@ Dit heeft invloed op de instellingen van <ph name="MAX_CONNECTIONS_PER_PROXY_POL
 In plaats van dat zij de bovengrens bepalen, is de bovengrens 2 keer hun waarden (maar de verwachte waarde in de praktijk is eerder 1,2 keer hun waarden).
 
 Dit staat standaard aan voor alle groepen, maar met dit beleid kun je de functie specifiek uitzetten voor proxygroepen.</translation>
+<translation id="1863836235682774006">Hiermee bepaal je de duur (in seconden) die is toegestaan voor keepalive-verzoeken (https://fetch.spec.whatwg.org/#request-keepalive-flag) als de browser wordt afgesloten.
+
+Als dit beleid is ingesteld op 0, wordt het afsluiten van de browser niet vertraagd voor keepalive-verzoeken van dit profiel.
+
+Als je dit beleid instelt op een waarde van 1 tot 5, kan de browserafsluiting tot dat aantal seconden worden vertraagd nadat het laatste venster van het profiel is gesloten om in behandeling zijnde keepalive-verzoeken af te ronden.
+
+Als je dit beleid niet instelt, is het standaardgedrag voor afsluiten van de browser van toepassing (waardoor het browserproces tot 30 seconden actief kan blijven nadat het laatste venster is gesloten om actieve keepalive-verzoeken af te ronden). Beheerders die willen dat het browserproces onmiddellijk wordt afgesloten, moeten dit beleid expliciet instellen op 0.
+
+Omdat dit een beleid per profiel is, geldt de waarde van elk profiel voor de eigen verzoeken als er meerdere profielen zijn geopend. Het browserproces blijft actief totdat alle actieve blokkeringen van alle profielen zijn afgerond of verlopen.</translation>
 <translation id="1865417998205858223">Rechten voor sleutels</translation>
 <translation id="1865867000796030567">Als je het beleid toepast, wordt de waarde van de manifestsleutel <ph name="REQUIRED_PLATFORM_VERSION" /> voor de automatisch gelanceerde kiosk-app zonder vertraging gebruikt als voorvoegsel voor de doelversie van de automatische update.
 
@@ -1496,6 +1506,7 @@ Als je dit beleid niet instelt, staat de functie 'Klik om te bellen' standaard a
 <translation id="1924085079572112898">F11-instellingen staan uit</translation>
 <translation id="1924393228810864764">Niet toestaan dat geïsoleerde web-app-oorsprongen het Controlled Frame gebruiken</translation>
 <translation id="1925529914257504750">Automatisch updaten van P2P aangezet</translation>
+<translation id="1925735028517059334">Modellen niet downloaden</translation>
 <translation id="1928355425032308464">Video-invoer aanzetten</translation>
 <translation id="1930094135927166199">USB PowerShare uitzetten</translation>
 <translation id="1930127294345368978">Maximum aantal vellen dat mag worden gebruikt voor één afdruktaak</translation>
@@ -5744,6 +5755,7 @@ Ga naar https://chromeenterprise.google/policies/url-patterns voor gedetailleerd
 <translation id="4554429681167460828">Er worden geen oorsprongen geïsoleerd van andere oorsprongen op dezelfde site, tenzij de oorsprong expliciet heeft gevraagd om deze te isoleren.</translation>
 <translation id="4554651132977135445">Loopback-verwerkingsmodus voor gebruikersbeleid</translation>
 <translation id="4554991346503872538">Nooit een vertaling aanbieden</translation>
+<translation id="4555017620628652543">Toestaan dat modellen alleen worden gedownload als dit wordt aangevraagd door een in aanmerking komende <ph name="PRODUCT_NAME" />-functie, website of extensie</translation>
 <translation id="4555850956567117258">Externe bevestiging van gebruiker aanzetten</translation>
 <translation id="455594321531952386">Instellingen voor Uitproberen op jezelf.</translation>
 <translation id="4557134566541205630">URL van standaard zoekprovider voor nieuwe tabbladpagina</translation>
@@ -10488,6 +10500,15 @@ Dit beleid heeft geen effect als de Gemini-app is uitgezet. De Gemini-app kan bi
 Ga voor meer informatie over Gemini in Chrome naar https://support.google.com/chrome/a/answer/16291696.
 
 Activering van Gemini is niet in alle landen of talen beschikbaar. Als je dit beleid instelt, garandeert dit niet dat de functie wordt aangezet. De functie blijft afhankelijk van de beschikbaarheid. Check de release-opmerkingen voor Chrome Enterprise voor meer informatie over de uitrol: https://support.google.com/chrome/a/answer/7679408?hl=nl</translation>
+<translation id="7506491596101970074">Stel in hoe <ph name="PRODUCT_NAME" /> lokale generatieve AI-modellen op het apparaat downloadt en deze gebruikt voor lokale inferentie.
+
+Dit beleid is alleen van toepassing op lokale generatieve AI-modellen op het apparaat, waaronder algemene en taakspecifieke modellen zoals <ph name="GEMINI_NANO_MODEL_NAME" />, <ph name="GEMMA_MODEL_NAME" /> en generatieve spraakmodellen. Het is niet van toepassing op niet-generatieve modellen op het apparaat, zoals modellen die worden gebruikt voor vertaling (bijvoorbeeld <ph name="TRANSLATOR_API_ALLOWED_POLICY_NAME" />) en niet-generatieve spraakherkenning.
+
+Als je het beleid toepast (0) of niet instelt, kan <ph name="PRODUCT_NAME" /> lokale generatieve AI-modellen op het apparaat downloaden en gebruiken voor lokale inferentie. Modellen worden alleen gedownload als ze worden aangevraagd door een in aanmerking komende <ph name="PRODUCT_NAME" />-functie, website of extensie. <ph name="PRODUCT_NAME" /> downloadt modellen niet proactief bij het opstarten of onmiddellijk wanneer het beleid wordt gewijzigd van Uitgezet (1) naar Toegestaan (0).
+
+Als je het beleid instelt op Uitgezet (1), downloadt of gebruikt <ph name="PRODUCT_NAME" /> geen lokale generatieve AI-modellen op het apparaat. Deze instelling wordt van kracht zodra het beleid wordt vernieuwd, zonder dat de browser opnieuw hoeft te worden opgestart. Actieve downloads worden onmiddellijk geannuleerd en gedownloade modellen worden van de schijf verwijderd.
+
+Op desktopplatforms kan het downloaden van modellen ook worden uitgezet door <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> in te stellen op onwaar. We raden je echter aan <ph name="GEN_AI_LOCAL_FOUNDATIONAL_MODEL_SETTINGS_POLICY_NAME" /> te gebruiken als je generatieve AI-modellen target. <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> zet updates uit voor alle niet-kritieke browsercomponenten en vereist dat de browser opnieuw wordt opgestart om van kracht te worden. Actieve downloads worden dus niet onmiddellijk gestopt.</translation>
 <translation id="7506745375479451616">Met dit beleid wordt bepaald welke opdracht wordt gebruikt om URL's te openen in <ph name="PRODUCT_NAME" /> bij overschakeling vanuit <ph name="IE_PRODUCT_NAME" />. Dit beleid kan worden ingesteld op een pad naar een uitvoerbaar bestand of op <ph name="PRODUCT_NAME_PLACEHOLDER" /> om de locatie van <ph name="PRODUCT_NAME" /> automatisch te detecteren.
 
       Als je het beleid niet instelt, detecteert <ph name="IE_PRODUCT_NAME" /> het eigen pad van <ph name="PRODUCT_NAME" /> naar een uitvoerbaar bestand als <ph name="PRODUCT_NAME" /> wordt gestart vanuit Internet Explorer.
@@ -12347,6 +12368,9 @@ Dit beleid biedt een overzicht van configuratie-ID's die zijn toegewezen aan VM-
 <translation id="8685024486845674965">Waarschuwing voor wachtwoordbeveiliging wordt geactiveerd bij hergebruik van een wachtwoord</translation>
 <translation id="8685748277907759932">Niet toestaan dat gebruikers 'Tikken om te zoeken' gebruiken</translation>
 <translation id="8686700500128191717">Rapportage voor gebruikers van apparaat aanzetten</translation>
+<translation id="8687331927343013974">Met dit beleid bepaal je welke opdracht moet worden gebruikt om URL's te openen in een alternatieve browser. Dit beleid kan worden ingesteld op <ph name="INTERNET_EXPLORER_VALUE_PLACEHOLDER" />, <ph name="FIREFOX_VALUE_PLACEHOLDER" />, <ph name="SAFARI_VALUE_PLACEHOLDER" />, <ph name="OPERA_VALUE_PLACEHOLDER" />, <ph name="EDGE_VALUE_PLACEHOLDER" /> of op een pad naar een bestand. Als je dit beleid instelt op een bestandspad, wordt dat bestand als uitvoerbaar bestand gebruikt. <ph name="INTERNET_EXPLORER_VALUE_PLACEHOLDER" /> is alleen beschikbaar op <ph name="MS_WIN_NAME" />. <ph name="SAFARI_VALUE_PLACEHOLDER" /> en <ph name="EDGE_VALUE_PLACEHOLDER" /> zijn alleen beschikbaar op <ph name="MS_WIN_NAME" /> en <ph name="MAC_OS_NAME" />. Op <ph name="MS_WIN_NAME" /> worden batchscripts (.bat, .cmd, .btm) niet ondersteund.
+
+      Als je het beleid niet instelt, wordt een platformspecifieke standaardwaarde gebruikt: <ph name="IE_PRODUCT_NAME" /> voor <ph name="MS_WIN_NAME" /> of <ph name="SAFARI_PRODUCT_NAME" /> voor <ph name="MAC_OS_NAME" />. Op <ph name="LINUX_OS_NAME" /> mislukt het starten van een alternatieve browser.</translation>
 <translation id="8687958770985542440">Web Components v0 API opnieuw aanzetten tot M84.</translation>
 <translation id="8693243869659262736">Ingebouwde DNS-client gebruiken</translation>
 <translation id="8695006038397632296">Installatieverzoeken voor extensies maken en uploaden naar de Beheerdersconsole</translation>

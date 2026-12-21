@@ -629,6 +629,7 @@ Chrome 政策的優先順序高於這項政策，例如擴充功能是否列在 
       如果將這項政策設為 Disabled 或不設定，<ph name="PRODUCT_NAME" /> 不會在列印預覽中為使用者提供「以圖片形式列印」選項，PDF 將和往常一樣列印，不會在傳送至目的地前光柵化為圖片。</translation>
 <translation id="1435659902881071157">裝置層級網路設定</translation>
 <translation id="143649776386947790">使用預設行為</translation>
+<translation id="1437256674701049771">本機裝置端生成式 AI 模型設定</translation>
 <translation id="1438739959477268107">預設金鑰產生設定</translation>
 <translation id="1440408958042020947">允許 Phone Hub 的使用者存取手機上最近拍攝的相片和影片</translation>
 <translation id="1443532790824582949">啟用觸控虛擬鍵盤</translation>
@@ -1369,6 +1370,15 @@ ChromeOS M184 將是最後一個支援 Chrome 應用程式的 ChromeOS 版本。
 上限值並非採用這些政策定義的數值，而是這些設定值的 2 倍 (不過實際預期值約為 1.2 倍)。
 
 所有集區預設都會啟用這項功能，但此政策允許單獨停用 Proxy 集區的隨機化機制。</translation>
+<translation id="1863836235682774006">控制瀏覽器關閉前可在多長時間內 (以秒為單位) 處理保持運作要求 (https://fetch.spec.whatwg.org/#request-keepalive-flag)。
+
+      如果設為 0，瀏覽器不會因為設定檔的保持運作要求而延遲關閉。
+
+如果設為 1 到 5 之間的值，當設定檔最後一個視窗關閉後，瀏覽器最多可延遲該秒數再關閉，先完成處理中的保持運作要求。
+
+如果未設定這項政策，系統會套用瀏覽器的預設關閉行為 (在最後一個視窗關閉後，瀏覽器程序可能會繼續執行最多 30 秒，完成處理中的保持運作要求)。如果管理員需要讓瀏覽器程序立即結束，請明確將這項政策設為 0。
+
+這項政策只會個別套用在各設定檔。因此如果開啟多個設定檔，系統會將設定檔的值套用至各自要求，且瀏覽器程序會保持運作，直到所有設定檔處理中的保留項目完成或過期為止。</translation>
 <translation id="1865417998205858223">金鑰權限</translation>
 <translation id="1865867000796030567">如果將這項政策設為啟用，系統會使用零延遲、自動啟動的資訊站應用程式 <ph name="REQUIRED_PLATFORM_VERSION" /> 資訊清單鍵值，做為自動更新的目標版本前置字元。
 
@@ -1460,6 +1470,7 @@ ChromeOS M184 將是最後一個支援 Chrome 應用程式的 ChromeOS 版本。
 <translation id="1924085079572112898">F11 設定已停用</translation>
 <translation id="1924393228810864764">禁止隔離網頁應用程式來源使用受控頁框</translation>
 <translation id="1925529914257504750">已啟用自動更新 P2P</translation>
+<translation id="1925735028517059334">不下載模型</translation>
 <translation id="1928355425032308464">啟用影片輸入</translation>
 <translation id="1930094135927166199">停用 USB 電力共享功能</translation>
 <translation id="1930127294345368978">單一列印工作可使用的紙張數量上限</translation>
@@ -2889,6 +2900,17 @@ PAC 樣式的字串：
 
       除非外部儲存裝置遭到封鎖，否則將 ExternalStorageReadOnly 設為 False 或不設定時，只要外部儲存裝置實際可供寫入內容，使用者即可在其中建立及修改檔案 (將 ExternalStorageDisable 設為 True 即可封鎖外部儲存裝置)。</translation>
 <translation id="2789742777235177478">限制透過 GAIA 驗證 (未使用 SAML) 的使用者可以在螢幕鎖定畫面離線登入的時間</translation>
+<translation id="279048546458017868">請在這個清單列出下載後應自動開啟的檔案類型。輸入檔案類型時，請勿加入開頭的分隔符，因此請輸入「txt」，而非「.txt」。
+
+安全瀏覽功能啟用後，即使是指定為自動開啟的檔案類型，系統仍會檢查。如果未通過檢查，就不會開啟。
+
+如果未設定這項政策，系統只會在下載完畢後自動開啟使用者指定的檔案類型。
+
+在 Android 裝置上，安全瀏覽下載內容掃描功能只會掃描 .apk 檔案，不包含其他非危險類型的檔案。如果下載的檔案符合條件，MIME 類型與副檔名一致，下載完成後就會在預設應用程式或 <ph name="PRODUCT_NAME" /> 內部開啟 (例如 PDF 或支援的媒體類型)，但須遵守 Android 作業系統的背景活動啟動限制。精簡模式和系統 DownloadManager 或 OMA 下載不受影響。
+
+在 <ph name="MS_WIN_NAME" />，執行個體必須加入 <ph name="MS_AD_NAME" /> 網域或 <ph name="MS_AAD_NAME" /> 或者註冊 <ph name="CHROME_ENTERPRISE_CORE_NAME" />，才適用這項政策。
+
+在 <ph name="MAC_OS_NAME" />，執行個體必須由行動裝置管理 (MDM) 軟體控管、透過 MCX 加入網域，或者註冊 <ph name="CHROME_ENTERPRISE_CORE_NAME" />，才適用這項政策。</translation>
 <translation id="2794180170614133361">根據預設系統經驗法則，在登入畫面上啟用觸控虛擬鍵盤</translation>
 <translation id="2795923835422513629">如果將這項政策設為 1，網站即可顯示彈出式視窗。如果將這項政策設為 2，網站將無法顯示彈出式視窗。
 
@@ -5609,6 +5631,7 @@ https://chromeenterprise.google/policies/url-patterns。系統支援萬用字元
 <translation id="4554429681167460828">除非來源明確要求隔離，否則同一網站中的來源不會與其他來源隔離。</translation>
 <translation id="4554651132977135445">使用者政策回送處理模式</translation>
 <translation id="4554991346503872538">一律不提供翻譯</translation>
+<translation id="4555017620628652543">僅允許在符合資格的 <ph name="PRODUCT_NAME" /> 功能、網站或擴充功能提出要求時下載模型</translation>
 <translation id="4555850956567117258">為使用者啟用遠端認證機制</translation>
 <translation id="455594321531952386">「試穿」功能的設定。</translation>
 <translation id="4557134566541205630">預設搜尋引擎新分頁網址</translation>
@@ -5819,6 +5842,11 @@ https://chromeenterprise.google/policies/url-patterns。系統支援萬用字元
 <translation id="4674542060943819878">啟用關閉密碼遭到外洩的防護警示</translation>
 <translation id="4674871290487541952">針對擴充功能更新與安裝作業進行完整性檢查時，允許使用不安全的演算法</translation>
 <translation id="4680961954980851756">啟用自動填入</translation>
+<translation id="4683649855646206165">管理員可透過這項政策調整 <ph name="PRODUCT_NAME" /> 設定的偏好語言順序。
+
+      在電腦平台上，清單語言順序相同於 chrome://settings/languages 的「根據你的偏好設定排列語言順序」設定；在 Android 裝置，這項政策會套用至 Chrome 的語言設定。使用者無法移除或調整這項政策所設定的語言與順序，但可在底下新增其他語言。使用者也能全面控管瀏覽器的 UI 語言和翻譯/拼字檢查設定，但前提是其他政策未強制執行相關設定。
+
+      如果不設定這項政策，使用者就能完全控制偏好語言清單。</translation>
 <translation id="46845898956959634">允許使用「幫我寫」功能並改善 AI 模型。</translation>
 <translation id="4685721728282448265">已啟用傳輸層安全標準 (TLS) 的 CECPQ2 後量子金鑰協議</translation>
 <translation id="468822697351680932">使用 Internet Explorer SiteList 政策做為規則來源</translation>
@@ -10252,6 +10280,15 @@ Origin-Agent-Cluster HTTP 標頭會控制文件要在 origin-keyed 代理程式�
 如要進一步瞭解 Chrome 內建的 Gemini，請參閱 https://support.google.com/chrome/a/answer/16291696。
 
 Gemini 啟動功能僅支援部分國家/地區和語言。設定這項政策無法保證一定會啟用這項功能，仍須視可用情形而定。如要進一步瞭解推出情況，請參閱 Chrome Enterprise 版本資訊：https://support.google.com/chrome/a/answer/7679408?hl=zh-Hant</translation>
+<translation id="7506491596101970074">設定 <ph name="PRODUCT_NAME" /> 如何下載本機裝置端生成式 AI 模型，並且用於本機推論。
+
+這項政策僅適用於本機裝置端生成式 AI 模型，包括通用和任務專用模型 (例如 <ph name="GEMINI_NANO_MODEL_NAME" />、<ph name="GEMMA_MODEL_NAME" />) 以及生成式語音模型。這項政策不適用於非生成式裝置端模型，像是用於翻譯 (例如 <ph name="TRANSLATOR_API_ALLOWED_POLICY_NAME" />) 和非生成式語音辨識的模型。
+
+如果將這項政策設為允許 (0) 或未設定，<ph name="PRODUCT_NAME" /> 可下載本機裝置端生成式 AI 模型，並用於本機推論。當符合資格的 <ph name="PRODUCT_NAME" /> 功能、網站或擴充功能提出要求時，才會下載模型。<ph name="PRODUCT_NAME" /> 不會在啟動時主動下載模型，也不會在政策從「停用」(1) 變更為「允許」(0) 時立即下載。
+
+如果將這項政策設為「停用」(1)，<ph name="PRODUCT_NAME" /> 不會下載或使用本機裝置端生成式 AI 模型。這項設定會在政策重新整理後生效，不需重新啟動瀏覽器，且會立即取消進行中的下載作業，並從磁碟刪除已下載的模型。
+
+在電腦平台上，如果將 <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> 設為 false，也能停用模型下載功能。不過，如果指定生成式 AI 模型，便建議使用 <ph name="GEN_AI_LOCAL_FOUNDATIONAL_MODEL_SETTINGS_POLICY_NAME" />。<ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> 會停用所有非關鍵瀏覽器元件的更新，且必須重新啟動瀏覽器才會生效，因此不會立即停止進行中的下載作業。</translation>
 <translation id="7506745375479451616">這項政策可控管從 <ph name="IE_PRODUCT_NAME" /> 切換到 Chrome 時，在 <ph name="PRODUCT_NAME" /> 中開啟網址時使用的指令。你可以將這項政策設為執行檔路徑，或是設為 <ph name="PRODUCT_NAME_PLACEHOLDER" />，讓系統自動偵測 <ph name="PRODUCT_NAME" /> 的位置。
 
       如果未設定這項政策，從 Internet Explorer 啟動 <ph name="PRODUCT_NAME" /> 時，<ph name="IE_PRODUCT_NAME" /> 會自動偵測 <ph name="PRODUCT_NAME" /> 自己的可執行路徑。
@@ -12079,6 +12116,9 @@ Proxy 可讓瀏覽器將網址的部分雜湊傳送給 Google，而不必連結�
 <translation id="8685024486845674965">密碼遭到重複使用時，會觸發密碼保護警告</translation>
 <translation id="8685748277907759932">禁止使用「輕觸搜尋」功能</translation>
 <translation id="8686700500128191717">啟用裝置使用者回報功能</translation>
+<translation id="8687331927343013974">這項政策設定可控制要使用哪個指令在替代瀏覽器開啟網址。可設為 <ph name="INTERNET_EXPLORER_VALUE_PLACEHOLDER" />、<ph name="FIREFOX_VALUE_PLACEHOLDER" />、<ph name="SAFARI_VALUE_PLACEHOLDER" />、<ph name="OPERA_VALUE_PLACEHOLDER" />、<ph name="EDGE_VALUE_PLACEHOLDER" /> 或檔案路徑。如果設為檔案路徑，系統會將該檔案做為可執行的檔案使用。<ph name="INTERNET_EXPLORER_VALUE_PLACEHOLDER" /> 僅適用於 <ph name="MS_WIN_NAME" />。<ph name="SAFARI_VALUE_PLACEHOLDER" /> 和 <ph name="EDGE_VALUE_PLACEHOLDER" /> 僅適用於 <ph name="MS_WIN_NAME" /> 和 <ph name="MAC_OS_NAME" />。在 <ph name="MS_WIN_NAME" />，不支援批次指令碼 (.bat、.cmd、.btm)。
+
+      如果未設定這項政策，系統會使用平台專用的預設值：<ph name="MS_WIN_NAME" /> 使用 <ph name="IE_PRODUCT_NAME" />、<ph name="MAC_OS_NAME" /> 使用 <ph name="SAFARI_PRODUCT_NAME" />。<ph name="LINUX_OS_NAME" /> 無法啟動替代瀏覽器。</translation>
 <translation id="8687958770985542440">重新啟用 Web Components v0 API，直到 M84 版為止。</translation>
 <translation id="8693243869659262736">使用內建的 DNS 用戶端</translation>
 <translation id="8695006038397632296">建立擴充功能安裝要求並上傳到管理控制台</translation>

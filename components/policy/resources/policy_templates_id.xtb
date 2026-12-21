@@ -3117,6 +3117,17 @@ command line.</translation>
 
       Jika ExternalStorageReadOnly ditetapkan ke Salah (False) atau tidak ditetapkan, pengguna dapat membuat dan memodifikasi file perangkat penyimpanan eksternal yang dapat ditulis secara fisik, kecuali penyimpanan eksternal diblokir. (Anda dapat memblokir penyimpanan eksternal dengan menetapkan ExternalStorageDisable ke Benar (True).)</translation>
 <translation id="2789742777235177478">Membatasi waktu bagi pengguna yang diautentikasi melalui GAIA tanpa SAML untuk dapat login secara offline di layar kunci</translation>
+<translation id="279048546458017868">Daftar jenis file yang seharusnya terbuka otomatis saat didownload. Karakter pemisah yang ada di depan tidak boleh disertakan saat Anda mencantumkan jenis file, jadi cantumkan "txt", bukan ".txt".
+
+File dengan jenis yang seharusnya terbuka otomatis akan tetap melalui pemeriksaan Safe Browsing yang diaktifkan dan tidak akan dibuka jika tidak lolos pemeriksaan tersebut.
+
+Jika kebijakan ini tidak disetel, hanya jenis file yang telah ditentukan pengguna untuk dibuka otomatis yang akan terbuka setelah didownload.
+
+Di Android, pemindaian konten download Safe Browsing hanya mencakup file .apk (bukan jenis file lain yang tidak berbahaya). File hasil download yang jenis MIME-nya sesuai dengan ekstensi filenya akan terbuka di aplikasi default atau secara internal di <ph name="PRODUCT_NAME" /> (seperti PDF atau jenis media yang didukung) setelah selesai, bergantung pada batasan peluncuran aktivitas latar belakang Android OS. Mode terbatas serta DownloadManager sistem atau download OMA tidak akan terpengaruh.
+
+Di <ph name="MS_WIN_NAME" />, kebijakan ini hanya tersedia pada instance yang dihubungkan ke domain <ph name="MS_AD_NAME" />, dihubungkan ke <ph name="MS_AAD_NAME" />, atau didaftarkan di <ph name="CHROME_ENTERPRISE_CORE_NAME" />.
+
+Di <ph name="MAC_OS_NAME" />, kebijakan ini hanya tersedia pada instance yang dikelola melalui MDM, dihubungkan ke domain melalui MCX, atau didaftarkan di <ph name="CHROME_ENTERPRISE_CORE_NAME" />.</translation>
 <translation id="2794180170614133361">Aktifkan keyboard virtual sentuh berdasarkan heuristik sistem default di layar login</translation>
 <translation id="2795923835422513629">Jika kebijakan disetel ke 1, situs akan dapat menampilkan pop-up. Jika kebijakan disetel ke 2, situs tidak akan dapat menampilkan pop-up.
 
@@ -6199,6 +6210,11 @@ Kebijakan ini memerlukan lisensi <ph name="CHROME_ENTERPRISE_PREMIUM_NAME" /> ag
 <translation id="4674542060943819878">Aktifkan penutupan notifikasi sandi yang telah dibobol</translation>
 <translation id="4674871290487541952">Mengizinkan algoritme tidak aman dalam pemeriksaan integritas selama penginstalan dan update ekstensi</translation>
 <translation id="4680961954980851756">Aktifkan Isi Otomatis</translation>
+<translation id="4683649855646206165">Kebijakan ini memungkinkan admin mengonfigurasi urutan bahasa pilihan di setelan <ph name="PRODUCT_NAME" />.
+
+      Di platform desktop, urutan daftar akan muncul dalam urutan yang sama di bagian "Urutkan bahasa berdasarkan preferensi Anda" di chrome://settings/languages. Di Android, urutan ini berlaku di setelan Bahasa Chrome. Pengguna tidak akan dapat menghapus atau mengubah urutan bahasa yang disetel oleh kebijakan, tetapi akan dapat menambahkan bahasa lain di bawah daftar yang disetel oleh kebijakan. Pengguna juga akan memiliki kontrol penuh atas bahasa UI browser serta setelan terjemahan/periksa ejaan, kecuali jika diterapkan oleh kebijakan lainnya.
+
+      Jika kebijakan ini tidak disetel, pengguna dapat mengubah seluruh daftar bahasa pilihan.</translation>
 <translation id="46845898956959634">Izinkan Bantu Tulis dan tingkatkan kualitas model AI.</translation>
 <translation id="4685721728282448265">Perjanjian kunci pasca-kuantum CECPQ2 diaktifkan untuk TLS</translation>
 <translation id="468822697351680932">Gunakan kebijakan SiteList Internet Explorer sebagai sumber aturan</translation>

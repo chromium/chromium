@@ -246,6 +246,11 @@ Nếu bạn đặt chính sách này thành Bật, thì người dùng có thể
 <translation id="1149841949061115313">Kênh LTC (đề xuất hỗ trợ dài hạn)</translation>
 <translation id="1150742937785306405">Cho phép người dùng bật hoặc tắt chế độ cài đặt Quảng cáo do trang web đề xuất của <ph name="PRIVACY_SANDBOX_NAME" /> trên thiết bị.</translation>
 <translation id="1151353063931113432">Cho phép hình ảnh trên các trang web này</translation>
+<translation id="1151555469379944357">Cho phép bạn đặt một danh sách mẫu url chỉ định các trang web được phép hiển thị nội dung hỗn hợp (nghĩa là nội dung HTTP trên những trang web HTTPS) có thể chặn (nghĩa là chủ động) và chỉ định các bản nâng cấp nội dung hỗn hợp có thể tuỳ ý chặn sẽ bị tắt.
+
+          Nếu bạn không đặt chính sách này, nội dung hỗn hợp có thể chặn sẽ bị chặn và nội dung hỗn hợp có thể tuỳ ý chặn sẽ được nâng cấp. Đồng thời, người dùng trên các nền tảng máy tính sẽ được phép đặt trường hợp ngoại lệ để hiển thị nội dung trên các trang web cụ thể.
+
+          Để biết thông tin chi tiết về các mẫu URL hợp lệ, vui lòng truy cập vào https://chromeenterprise.google/policies/url-patterns. Cho phép sử dụng ký tự đại diện <ph name="WILDCARD_VALUE" />.</translation>
 <translation id="1151987132434751822">Các cơ chế xác thực mà bạn có thể áp dụng thông tin xác thực của chính sách. Cơ chế xác thực có thể là một trong những tùy chọn sau:
             * basic
             * digest
@@ -709,6 +714,15 @@ Xin lưu ý rằng các chế độ cài đặt khác về việc cập nhật t
 
       Nếu chính sách không được đặt, giá trị mặc định 'MultiProfileUserBehaviorMustBePrimary' sẽ áp dụng cho người dùng được doanh nghiệp quản lý và 'MultiProfileUserBehaviorUnrestricted' sẽ được sử dụng cho người dùng không bị quản lý.</translation>
 <translation id="1465619815762735808">Nhấp để phát</translation>
+<translation id="1466701484007313081">Cho phép sử dụng nhà cung cấp dịch vụ tìm kiếm mặc định trên trình đơn theo bối cảnh.
+
+          Nếu bạn tắt chính sách này, thì mục trình đơn theo bối cảnh tìm kiếm sẽ không hiện đối với nhà cung cấp dịch vụ tìm kiếm mặc định.
+
+          Nếu bạn không đặt chính sách này hoặc đặt thành bật, thì mục trình đơn theo bối cảnh sẽ không hiện đối với nhà cung cấp dịch vụ tìm kiếm mặc định.
+
+          Chính sách này chỉ được áp dụng khi chính sách <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> bật và không áp dụng trong những trường hợp khác.
+
+          Trên <ph name="ANDROID_NAME" />, chính sách này kiểm soát mục tìm kiếm trên web trong trình đơn lựa chọn văn bản và áp dụng cho dù <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> có được bật hay không.</translation>
 <translation id="1467633031685836974">Tính năng này cho phép bạn chỉ định văn bản đích cụ thể để chuyển hướng siêu liên kết và URL trên thanh địa chỉ đến đó. Khi trang web tải xong, trang sẽ cuộn đến văn bản đó.
 
 Nếu bạn bật hoặc không định cấu hình chính sách này, thì việc cuộn trang web đến các phần văn bản cụ thể qua URL sẽ được bật.
@@ -11549,6 +11563,19 @@ Nếu bạn đặt chính sách này, người dùng sẽ không thể thay đ�
 
       Nếu bạn bật chính sách này, thì người dùng có thể sử dụng trình duyệt <ph name="LACROS_NAME" />.</translation>
 <translation id="8016036090567963459">Không cho phép Chrome tự động phát nội dung nghe nhìn</translation>
+<translation id="8016154596000279074">Chính sách này không được dùng nữa vì tính năng So sánh các thẻ đã bị loại bỏ trong M147 và chính sách này không còn hiệu lực nữa.
+
+So sánh các thẻ là một công cụ sử dụng AI để so sánh thông tin giữa các thẻ của người dùng. Ví dụ: Bạn có thể cung cấp tính năng này cho người dùng khi họ mở nhiều thẻ có các sản phẩm thuộc cùng một danh mục.
+
+0 = Cho phép sử dụng tính năng này và cho phép Google sử dụng dữ liệu liên quan để cải tiến các mô hình AI. Tuỳ thuộc vào tính năng, dữ liệu liên quan có thể bao gồm câu lệnh, thông tin đầu vào, thông tin đầu ra, tài liệu nguồn và phản hồi bằng văn bản. Dữ liệu này cũng có thể được nhân viên xem xét để cải tiến các mô hình AI. 0 là giá trị mặc định, trừ phi có ghi chú bên dưới.
+
+1 = Cho phép sử dụng tính năng nhưng không cho phép Google sử dụng nội dung của người dùng (bao gồm câu lệnh, thông tin đầu vào, thông tin đầu ra, tài liệu nguồn và phản hồi bằng văn bản) để cải tiến các mô hình. 1 là giá trị mặc định cho Người dùng doanh nghiệp do <ph name="GOOGLE_ADMIN_CONSOLE_PRODUCT_NAME" /> quản lý và Tài khoản thuộc tổ chức giáo dục do <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" /> quản lý.
+
+2 = Không cho phép sử dụng tính năng này.
+
+Nếu bạn không đặt chính sách này thì hành vi của chính sách sẽ do chính sách <ph name="GEN_AI_DEFAULT_SETTINGS_POLICY_NAME" /> xác định.
+
+Để biết thêm thông tin về cách xử lý dữ liệu cho các tính năng AI tạo sinh, vui lòng truy cập https://support.google.com/chrome/a?p=generative_ai_settings.</translation>
 <translation id="802147957407376460">Xoay màn hình 0 độ</translation>
 <translation id="8021777486638359878">Coi người dùng là không hoạt động khi âm thanh đang phát</translation>
 <translation id="8022597231371051452">Danh sách cho phép kiểm soát việc báo cáo dữ liệu đo từ xa của trang web</translation>
@@ -11828,6 +11855,11 @@ Nếu bạn không đặt chính sách này thì hành vi của chính sách s�
 <translation id="8202566089100454374">Google Maps (được hỗ trợ kể từ phiên bản 135)</translation>
 <translation id="8202834945144737726">Bật quy trình chứng thực <ph name="CHROME_ENTERPRISE_DEVICE_TRUST_CONNECTOR" /> cho một danh sách URL trên màn hình đăng nhập</translation>
 <translation id="8204634641358373241">Ẩn các lựa chọn nhập trong thanh ứng dụng</translation>
+<translation id="8213451086496657736">Cho phép bạn đặt một danh sách mẫu url chỉ định các trang web không được phép hiển thị nội dung hỗn hợp (nghĩa là nội dung HTTP trên các trang web HTTPS) có thể chặn (nghĩa là chủ động) và các trang web có nội dung hỗn hợp có thể tuỳ ý chặn (nghĩa là bị động) sẽ được nâng cấp.
+
+          Nếu bạn không đặt chính sách này, nội dung hỗn hợp có thể chặn sẽ bị chặn và nội dung hỗn hợp có thể tuỳ ý chặn sẽ được nâng cấp. Tuy nhiên, người dùng trên nền tảng máy tính sẽ được phép đặt các trường hợp ngoại lệ để cho phép nâng cấp các trang web cụ thể.
+
+          Để biết thông tin chi tiết về các mẫu URL hợp lệ, vui lòng truy cập vào https://chromeenterprise.google/policies/url-patterns. Cho phép sử dụng ký tự đại diện <ph name="WILDCARD_VALUE" />.</translation>
 <translation id="8213770777756919897">Lưu ý rằng chúng tôi không dùng chính sách này nữa và sẽ xóa khỏi <ph name="PRODUCT_OS_NAME" /> phiên bản 85. Thay vào đó, vui lòng sử dụng <ph name="POWER_MANAGEMENT_IDLE_SETTINGS_POLICY_NAME" />.
 
           Khi bạn đặt, chính sách này sẽ chỉ định hành động mà <ph name="PRODUCT_OS_NAME" /> thực hiện khi người dùng tạm vắng trong khoảng thời gian cho trước theo thời gian chờ khi tạm vắng. Bạn có thể định cấu hình riêng biệt khoảng thời gian này.
@@ -13294,6 +13326,13 @@ Việc thiết lập một danh sách URL trong chính sách này có tác dụn
 Chính sách này không còn được dùng trong M69 và đã bị thay bằng OverrideSecurityRestrictionsOnInsecureOrigin. Nếu cả hai chính sách đều hiện diện, thì OverrideSecurityRestrictionsOnInsecureOrigin sẽ ghi đè chính sách này.
 
 Để biết thêm thông tin về bối cảnh an toàn, hãy truy cập vào https://www.w3.org/TR/secure-contexts/</translation>
+<translation id="9140568385854791765">Chính sách này không được dùng nữa và không có hiệu lực kể từ M162 vì người dùng hồ sơ được quản lý hiện sẽ thấy tuyên bố từ chối trách nhiệm về tín hiệu thiết bị trong quá trình tạo hoặc mở hồ sơ, thay thế cho hộp thoại đồng ý điều hướng riêng biệt.
+
+Nếu bạn đặt chính sách này thành Bật (Đúng), <ph name="PRODUCT_NAME" /> sẽ đề nghị người dùng được quản lý cho phép trước khi chia sẻ tín hiệu của thiết bị trên các thiết bị không được quản lý để có quyền truy cập.
+
+Nếu bạn đặt chính sách này thành Tắt (Sai) hoặc không đặt, thì <ph name="PRODUCT_NAME" /> sẽ không được phép thu thập tín hiệu của thiết bị.
+
+Các ví dụ về tín hiệu của thiết bị bao gồm nhưng không giới hạn ở thông tin hệ điều hành, thông tin đăng ký, sự hiện diện của tệp.</translation>
 <translation id="9142561920976791097">Thao tác gửi sự kiện mới trên các đối tượng kiểm soát biểu mẫu đã tắt sẽ được sử dụng.</translation>
 <translation id="91459503271584213">Trực tiếp khởi chạy Máy chủ nhắn tin gốc có thể thực thi trên Windows</translation>
 <translation id="9146808643918146928">Kiểm soát việc người dùng có thể bật Chế độ nhà phát triển trên chrome://extensions hay không.

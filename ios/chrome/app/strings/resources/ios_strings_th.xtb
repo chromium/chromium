@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">โหมดไม่ระบุตัวตน</translation>
 <translation id="1053651653201045802">ตอนนี้ได้ออกจากระบบแล้ว โปรดลงชื่อเข้าใช้อีกครั้งหากต้องการใช้บุ๊กมาร์ก รหัสผ่าน และข้อมูลอื่นๆ ในบัญชี</translation>
 <translation id="1054745118061919935">การดำเนินการต่อหมายความว่าคุณยอมรับ<ph name="BEGIN_LINK" />ข้อกำหนดในการให้บริการ<ph name="END_LINK" /></translation>
+<translation id="1058710515475358002">นำ <ph name="USER_EMAIL" /> ออกจากอุปกรณ์นี้</translation>
 <translation id="10614374240317010">ไม่เคยบันทึก</translation>
 <translation id="1062138828266376352">ไม่ได้เปลี่ยน PIN โปรดตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองอีกครั้ง</translation>
 <translation id="1063070031224282617">เลือกตำแหน่งที่จะบันทึก "<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />" (<ph name="FILE_SIZE" />)</translation>
@@ -646,6 +647,7 @@
 <translation id="2957817184363338604">ระบบจะบันทึกแชทของคุณไว้ในประวัติการใช้งาน Gemini ประวัติรวมถึงเสียง, วิดีโอและหน้าจอที่แชร์ใน Gemini Live, สิ่งที่คุณแชร์กับ Gemini (เช่น พรอมต์ <ph name="BEGIN_LINK" />ไฟล์แนบ<ph name="END_LINK" /> และ<ph name="BEGIN_LINK" />หน้าจอ<ph name="END_LINK" />), คำตอบของ Gemini, งานและการเรียกใช้เครื่องมือ, ความคิดเห็น, ข้อมูลจากเว็บไซต์ที่คุณเข้าชมด้วย Gemini, ข้อมูลการใช้งานผลิตภัณฑ์, ตำแหน่งทั่วไปของอุปกรณ์, ที่อยู่ IP และที่อยู่บ้านหรือที่ทำงานในบัญชี Google นอกจากนี้ประวัติยังอาจมีข้อมูลจากแอปที่คุณเชื่อมต่อกับ Gemini ด้วย</translation>
 <translation id="2962516096219646456">ดูข้อมูลการป้อนข้อความอัตโนมัติทั้งหมด</translation>
 <translation id="2965594942405840553">การดำเนินการนี้จะยกเลิกไม่ได้</translation>
+<translation id="2966390291095181124">{count,plural, =1{กลุ่มแท็บ, {title}, 1 แท็บ Gemini กำลังทำงานในกลุ่มนี้}other{กลุ่มแท็บ, {title}, {count} แท็บ Gemini กำลังทำงานในกลุ่มนี้}}</translation>
 <translation id="2969979262385602596">ไม่สามารถลงชื่อเข้าใช้ได้ โปรดลองอีกครั้งในภายหลัง</translation>
 <translation id="2975761176769946178">ต้องระบุ URL</translation>
 <translation id="2976021065742004496">เลือกซื้อ วางแผน และถามเกี่ยวกับสิ่งต่างๆ ในหน้าเว็บ</translation>
@@ -846,6 +848,7 @@
 <translation id="3616161326314492065">ถ่ายรูปและแชร์กับ Gemini เพื่อสร้างและรีมิกซ์รูปภาพ</translation>
 <translation id="3622175633937495219">ประวัติการค้นหา (พบ <ph name="COUNT" /> รายการ)</translation>
 <translation id="3622367523017909177">Gemini ต้องการความช่วยเหลือจากคุณในขั้นตอนนี้</translation>
+<translation id="3623571857570510177">เพิ่ม</translation>
 <translation id="3625008969091706597">คุณสามารถปัดขอบเพื่อย้อนกลับได้</translation>
 <translation id="362709345066740529">ปรับแต่งการ์ด ฟีด และอื่นๆ ที่นี่</translation>
 <translation id="3630104167004786843">ไม่รับอัปเดต</translation>
