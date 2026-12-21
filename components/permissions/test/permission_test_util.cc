@@ -164,6 +164,10 @@ PermissionManager::PermissionContextMap CreatePermissionContexts(
           ContentSettingsType::PUBLIC_KEY_CREDENTIALS_REMOTE_CLIENT_DATA_JSON,
           network::mojom::PermissionsPolicyFeature::
               kPublicKeyCredentialsRemoteClientDataJson);
+  permission_contexts[ContentSettingsType::GPU] =
+      std::make_unique<FakePermissionContext>(
+          browser_context, ContentSettingsType::GPU,
+          network::mojom::PermissionsPolicyFeature::kNotFound);
 #endif  // !BUILDFLAG(IS_ANDROID)
   return permission_contexts;
 }

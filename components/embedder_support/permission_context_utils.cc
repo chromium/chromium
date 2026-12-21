@@ -32,6 +32,10 @@
 #include "components/permissions/contexts/nfc_permission_context_android.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
+#if !BUILDFLAG(IS_ANDROID)
+#include "components/permissions/contexts/gpu_permission_context.h"
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 #if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
 #include "components/permissions/contexts/geolocation_permission_context_system.h"
 #include "services/device/public/cpp/device_features.h"
@@ -111,6 +115,12 @@ CreateDefaultPermissionContexts(content::BrowserContext* browser_context,
           browser_context,
           std::move(delegates.geolocation_permission_context_delegate));
 #endif  // BUILDFLAG(IS_ANDROID)
+  // TODO(crbug.com/596947734): Register on Android once the GPU content
+  // setting is registered there.
+#if !BUILDFLAG(IS_ANDROID)
+  permission_contexts[ContentSettingsType::GPU] =
+      std::make_unique<permissions::GpuPermissionContext>(browser_context);
+#endif  // !BUILDFLAG(IS_ANDROID)
 #if BUILDFLAG(ENABLE_VR)
   if (device::features::IsHandTrackingEnabled()) {
     permission_contexts[ContentSettingsType::HAND_TRACKING] =

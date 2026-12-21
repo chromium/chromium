@@ -46,6 +46,8 @@ source_set("permissions") {
     "contexts/clipboard_sanitized_write_permission_context.h",
     "contexts/geolocation_permission_context.cc",
     "contexts/geolocation_permission_context.h",
+    "contexts/gpu_permission_context.cc",
+    "contexts/gpu_permission_context.h",
     "contexts/keyboard_lock_permission_context.cc",
     "contexts/keyboard_lock_permission_context.h",
     "contexts/local_fonts_permission_context.cc",
@@ -390,6 +392,9 @@ source_set("unit_tests") {
     sources += [
       "bluetooth_chooser_controller_unittest.cc",
       "bluetooth_scanning_prompt_controller_unittest.cc",
+
+      # The GPU content setting is only registered on desktop.
+      "contexts/gpu_permission_context_unittest.cc",
     ]
   }
   if (is_android) {
