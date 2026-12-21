@@ -150,6 +150,52 @@ suite('DrivePickerHostUntrustedAppTest', function() {
       return;
     }
     assertEquals(testUrl, iframe.src);
+    assertTrue(iframe.classList.contains('consent-loading'));
+    assertEquals('hidden', getComputedStyle(iframe).visibility);
+  });
+
+  test('RevealsConsentKitIframeAfterReadyMessage', async function() {
+    const testUrl = 'https://consent.google.com/primitive?hl=en';
+    callbackRouterRemote.loadConsentKitUrl(testUrl);
+    await callbackRouterRemote.$.flushForTesting();
+    await microtasksFinished();
+
+    const container = app.shadowRoot.querySelector('#picker-container');
+    assertTrue(!!container);
+    const iframe = container.querySelector('iframe');
+    assertTrue(!!iframe);
+    assertTrue(iframe.classList.contains('consent-loading'));
+
+    // Messages from other origins must not reveal the iframe.
+    window.dispatchEvent(new MessageEvent('message', {
+      origin: 'https://example.com',
+      data: 'cpw',
+    }));
+    assertTrue(iframe.classList.contains('consent-loading'));
+
+    // The ConsentKit handshake reveals the iframe.
+    window.dispatchEvent(new MessageEvent('message', {
+      origin: 'https://consent.google.com',
+      data: 'cpw',
+    }));
+    assertFalse(iframe.classList.contains('consent-loading'));
+    assertEquals('visible', getComputedStyle(iframe).visibility);
+
+    // Reloading starts hidden again and reveals on postMessage proto delivery.
+    callbackRouterRemote.loadConsentKitUrl(testUrl);
+    await callbackRouterRemote.$.flushForTesting();
+    await microtasksFinished();
+
+    const reloadedIframe = container.querySelector('iframe');
+    assertTrue(!!reloadedIframe);
+    assertTrue(reloadedIframe.classList.contains('consent-loading'));
+
+    window.dispatchEvent(new MessageEvent('message', {
+      origin: 'https://consent.google.com',
+      data: 'CgA',
+    }));
+    assertFalse(reloadedIframe.classList.contains('consent-loading'));
+    assertEquals(1, handler.getCallCount('onConsentKitIframeMessage'));
   });
 
   test('TryAgainNotifiesBrowserAndReloadsConsentKit', async function() {
@@ -169,6 +215,13 @@ suite('DrivePickerHostUntrustedAppTest', function() {
     assertTrue(container.hidden);
     const oldIframe = container.querySelector('iframe');
     assertTrue(!!oldIframe);
+    // A late handshake arriving while the error screen is shown must not
+    // reveal the stale iframe.
+    window.dispatchEvent(new MessageEvent('message', {
+      origin: 'https://consent.google.com',
+      data: 'cpw',
+    }));
+    assertTrue(oldIframe.classList.contains('consent-loading'));
     const tryAgainButton = app.shadowRoot.querySelector<HTMLElement>(
         '#error-screen .action-button');
     assertTrue(!!tryAgainButton);
@@ -184,6 +237,7 @@ suite('DrivePickerHostUntrustedAppTest', function() {
     assertTrue(!!newIframe);
     assertNotEquals(oldIframe, newIframe);
     assertEquals(testUrl, newIframe.src);
+    assertTrue(newIframe.classList.contains('consent-loading'));
   });
 
   test('ShowDrivePickerTogglesGlicClassAndForwardsSelection', async function() {
