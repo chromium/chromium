@@ -6,7 +6,6 @@
 
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
-#include "base/feature_list.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -184,10 +183,6 @@ ime::mojom::InputMethodMetadataPtr EmptyInputMethodMetadata() {
   return ime::mojom::InputMethodMetadataPtr(nullptr);
 }
 
-std::vector<base::test::FeatureRef> DisabledFeatures() {
-  return {ash::features::kImeRuleConfig};
-}
-
 class FakeConnectionFactory : public ime::mojom::ConnectionFactory {
  public:
   explicit FakeConnectionFactory(MockInputMethod* mock_input_method)
@@ -281,8 +276,6 @@ class TestInputMethodManager : public MockInputMethodManager {
 class NativeInputMethodEngineTest : public ::testing::Test {
  public:
   void SetUp() override {
-    EnableDefaultFeatureList();
-
     // Needed by NativeInputMethodEngine for the virtual keyboard.
     keyboard_controller_client_test_helper_ =
         ChromeKeyboardControllerClientTestHelper::InitializeWithFake();
@@ -294,21 +287,9 @@ class NativeInputMethodEngineTest : public ::testing::Test {
     browser_controller_ = std::make_unique<ash::BrowserControllerImpl>();
   }
 
-  // TODO(b/264817001): Refactor EnableDefaultFeature*() functions to be
-  // a single function. This was not done in a parent to keep the change
-  // simple to review.
-  void EnableDefaultFeatureList() {
-    feature_list_.Reset();
-    feature_list_.InitWithFeatures(
-        /*enabled_features=*/{},
-        /*disabled_features=*/DisabledFeatures());
-  }
-
   void SetVirtualKeyboardEnabled(bool enabled) {
     keyboard_controller_client_test_helper_->SetKeyboardEnabled(enabled);
   }
-
-  base::test::ScopedFeatureList feature_list_;
 
  private:
   content::BrowserTaskEnvironment task_environment_;
@@ -359,7 +340,6 @@ TEST_F(NativeInputMethodEngineTest,
        PredictiveWritingDoesNotLaunchImeServiceWithNonEnUsEngineId) {
   TestingProfile testing_profile;
   SetEmptyPrefs(testing_profile);
-  EnableDefaultFeatureList();
   SetInputMethodOptions(testing_profile, /*autocorrect_enabled=*/false,
                         /*predictive_writing_enabled=*/true);
 
@@ -379,7 +359,6 @@ TEST_F(NativeInputMethodEngineTest,
        PredictiveWritingLaunchesImeServiceWithEnglishEngineId) {
   TestingProfile testing_profile;
   SetEmptyPrefs(testing_profile);
-  EnableDefaultFeatureList();
   SetInputMethodOptions(testing_profile, /*autocorrect_enabled=*/false,
                         /*predictive_writing_enabled=*/true);
 
@@ -612,7 +591,6 @@ TEST_F(NativeInputMethodEngineTest,
   SetEmptyPrefs(testing_profile);
   SetInputMethodOptions(testing_profile, /*autocorrect_enabled=*/true,
                         /*predictive_writing_enabled=*/true);
-  EnableDefaultFeatureList();
 
   testing::StrictMock<MockInputMethod> mock_input_method;
   ScopedInputMethodManagerForTesting<TestInputMethodManager>
@@ -658,7 +636,6 @@ TEST_F(
   SetEmptyPrefs(testing_profile);
   SetInputMethodOptions(testing_profile, /*autocorrect_enabled=*/true,
                         /*predictive_writing_enabled=*/true);
-  EnableDefaultFeatureList();
   testing::StrictMock<MockInputMethod> mock_input_method;
   ScopedInputMethodManagerForTesting<TestInputMethodManager>
       input_method_manager(&mock_input_method);
@@ -739,8 +716,6 @@ INSTANTIATE_TEST_SUITE_P(
 TEST_P(AutocorrectByDefaultDisabledByInputMethodMetadata,
        DisablesAutocorrectInInputFieldSettingsWhenInvalidModelActivated) {
   const InputMethodMetadataCase& test_case = GetParam();
-  feature_list_.Reset();
-  feature_list_.InitWithFeatures({}, {features::kImeRuleConfig});
   TestingProfile testing_profile;
   SetPhysicalKeyboardAutocorrectAsEnabledByDefault(testing_profile.GetPrefs(),
                                                    kEngineIdUs);

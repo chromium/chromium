@@ -4,12 +4,10 @@
 
 #include "chrome/browser/ash/input_method/autocorrect_manager.h"
 
-#include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
 #include "ash/strings/grit/ash_strings.h"
 #include "base/functional/callback_helpers.h"
 #include "base/test/metrics/histogram_tester.h"
-#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/ash/input_method/autocorrect_enums.h"
 #include "chrome/browser/ash/input_method/autocorrect_prefs.h"
 #include "chrome/browser/ash/input_method/suggestion_enums.h"
@@ -503,18 +501,11 @@ class MockSuggestionHandler : public SuggestionHandlerInterface {
   MOCK_METHOD(void, Announce, (const std::u16string& text), (override));
 };
 
-std::vector<base::test::FeatureRef> DisabledFeatures() {
-  return {ash::features::kImeRuleConfig};
-}
-
 class AutocorrectManagerTest : public testing::Test {
  protected:
   AutocorrectManagerTest()
       : profile_(std::make_unique<TestingProfile>()),
         manager_(&mock_suggestion_handler_, profile_.get()) {
-    // Disable ImeRulesConfigs by default.
-    feature_list_.InitWithFeatures({}, DisabledFeatures());
-
     IMEBridge::Get()->SetInputContextHandler(&mock_ime_input_context_handler_);
     keyboard_client_ = ChromeKeyboardControllerClient::CreateForTest();
     keyboard_client_->set_keyboard_enabled_for_test(false);
@@ -522,7 +513,6 @@ class AutocorrectManagerTest : public testing::Test {
 
   content::BrowserTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
-  ::base::test::ScopedFeatureList feature_list_;
   MockIMEInputContextHandler mock_ime_input_context_handler_;
   ::testing::StrictMock<MockSuggestionHandler> mock_suggestion_handler_;
   std::unique_ptr<Profile> profile_;

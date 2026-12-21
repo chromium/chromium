@@ -5,7 +5,9 @@
 #include "chrome/browser/ash/input_method/text_field_contextual_info_fetcher.h"
 
 #include "ash/public/cpp/window_properties.h"
+#include "ash/shell.h"
 #include "ash/wm/window_util.h"
+#include "base/check_is_test.h"
 #include "chromeos/ash/components/browser_delegate/browser_controller.h"
 #include "chromeos/ash/components/browser_delegate/browser_delegate.h"
 #include "chromeos/ui/base/app_types.h"
@@ -21,6 +23,12 @@ TextFieldContextualInfo::TextFieldContextualInfo() = default;
 TextFieldContextualInfo::~TextFieldContextualInfo() = default;
 
 void GetTextFieldAppTypeAndKey(TextFieldContextualInfo& info) {
+  if (!Shell::HasInstance()) {
+    CHECK_IS_TEST();
+    info.app_type = chromeos::AppType::NON_APP;
+    return;
+  }
+
   aura::Window* window = ash::window_util::GetActiveWindow();
   if (!window) {
     info.app_type = chromeos::AppType::NON_APP;

@@ -912,10 +912,6 @@ BASE_FEATURE(kSnoopingProtection, base::FEATURE_ENABLED_BY_DEFAULT);
 // Enables or disables the split keyboard refactor cleanup.
 BASE_FEATURE(kSplitKeyboardRefactor, base::FEATURE_DISABLED_BY_DEFAULT);
 
-// If enabled, used to configure the heuristic rules for some advanced IME
-// features (e.g. auto-correct).
-BASE_FEATURE(kImeRuleConfig, base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Enables IME downloader experiment logic.
 BASE_FEATURE(kImeDownloaderExperiment, base::FEATURE_DISABLED_BY_DEFAULT);
 

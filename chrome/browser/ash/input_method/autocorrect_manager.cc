@@ -4,9 +4,7 @@
 
 #include "chrome/browser/ash/input_method/autocorrect_manager.h"
 
-#include "ash/constants/ash_features.h"
 #include "ash/strings/grit/ash_strings.h"
-#include "base/feature_list.h"
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/case_conversion.h"
 #include "base/metrics/histogram_functions.h"
@@ -869,9 +867,7 @@ void AutocorrectManager::OnFocus(int context_id) {
         PendingPhysicalKeyboardUserPrefMetric{.engine_id = *active_engine_id_};
   }
 
-  if (base::FeatureList::IsEnabled(ash::features::kImeRuleConfig)) {
-    OnTextFieldContextualInfoChanged(GetTextFieldContextualInfo());
-  }
+  OnTextFieldContextualInfoChanged(GetTextFieldContextualInfo());
 
   num_handled_autocorrect_in_text_field_ = 0;
 
