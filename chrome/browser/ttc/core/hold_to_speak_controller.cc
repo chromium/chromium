@@ -113,7 +113,7 @@ void HoldToSpeakController::OnHoldEnded(
   // A short press does nothing. Otherwise the hotkey was released, or the hold
   // was interrupted (e.g. the window lost focus) so its release can't be seen:
   // either way, turn the microphone off so it doesn't stay on after the hold.
-  if (result != voice::HotkeyHoldWatcher::Result::kTapped) {
+  if (result != voice::HotkeyHoldWatcher::Result::kShortPress) {
     delegate_->SetMicMuted(true);
   }
 }

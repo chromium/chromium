@@ -28,7 +28,7 @@ namespace voice {
 
 // Temporary, observe-only watcher created when a voice feature is triggered by
 // a press-and-hold capable hotkey. Releasing the primary key or any modifier
-// key within `hold_threshold` of the press reports `Result::kTapped`. Once
+// key within `hold_threshold` of the press reports `Result::kShortPress`. Once
 // held for at least `hold_threshold`, releasing it reports `Result::kReleased`,
 // and losing track of the hold (blur, secondary key press) reports
 // `Result::kAborted`.
@@ -38,7 +38,7 @@ class HotkeyHoldWatcher : public ui::EventObserver,
   enum class Result {
     // The hotkey was released, or the watch was aborted, before
     // `hold_threshold`.
-    kTapped,
+    kShortPress,
     // The hotkey was held for at least `hold_threshold`, then released.
     kReleased,
     // The hotkey was held for at least `hold_threshold`, then the watch was

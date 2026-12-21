@@ -44,7 +44,7 @@ ui::GlobalAcceleratorListener* GetGlobalListener() {
 std::optional<DictationStreamEndTrigger> GetHoldEndTrigger(
     voice::HotkeyHoldWatcher::Result result) {
   switch (result) {
-    case voice::HotkeyHoldWatcher::Result::kTapped:
+    case voice::HotkeyHoldWatcher::Result::kShortPress:
       return std::nullopt;
     case voice::HotkeyHoldWatcher::Result::kReleased:
       return DictationStreamEndTrigger::kHotkeyHoldReleased;
@@ -137,11 +137,10 @@ void HotkeyManager::StartHoldWatcher() {
     return;
   }
 
-  const bool is_shared_hotkey =
-      hold_accelerator == GetDictationHotkeyFromPrefs(profile_);
   const base::TimeDelta hold_threshold =
-      is_shared_hotkey ? kDictationSharedHotkeyPressAndHoldThreshold.Get()
-                       : kDictationPressAndHoldThreshold.Get();
+      IsPressAndHoldHotkeyAlsoToggleHotkey()
+          ? kDictationSharedHotkeyPressAndHoldThreshold.Get()
+          : kDictationPressAndHoldThreshold.Get();
 
   // `base::Unretained(this)` is safe because `this` owns `hold_watcher_` and
   // the tab subscriptions.
@@ -168,10 +167,13 @@ void HotkeyManager::OnHoldThresholdReached() {
 void HotkeyManager::OnHotkeyHoldEnded(voice::HotkeyHoldWatcher::Result result) {
   ResetHoldWatcher();
 
-  if (result == voice::HotkeyHoldWatcher::Result::kTapped) {
-    // TODO(b/540484578): Revisit taps behaviour when press-and-hold and toggle
-    // hotkeys are the same.
-    service().PressAndHoldHotkeyHandler();
+  if (result == voice::HotkeyHoldWatcher::Result::kShortPress) {
+    // A press that ended before the hold threshold (released, or interrupted
+    // e.g. by another key) only toggles Dictation if the press-and-hold hotkey
+    // is also the toggle hotkey. Otherwise it does nothing.
+    if (IsPressAndHoldHotkeyAlsoToggleHotkey()) {
+      service().PressAndHoldHotkeyHandler();
+    }
     return;
   }
 
@@ -222,6 +224,13 @@ DictationKeyedService& HotkeyManager::service() {
   return *service;
 }
 
+bool HotkeyManager::IsPressAndHoldHotkeyAlsoToggleHotkey() const {
+  const ui::Accelerator hold_accelerator =
+      GetDictationPressAndHoldHotkeyFromPrefs(profile_);
+  return !hold_accelerator.IsEmpty() &&
+         hold_accelerator == GetDictationHotkeyFromPrefs(profile_);
+}
+
 bool HotkeyManager::AcceleratorPressed(const ui::Accelerator& accelerator) {
   if (accelerator.IsRepeat() || is_hold_watcher_active()) {
     return true;
@@ -238,9 +247,10 @@ bool HotkeyManager::AcceleratorPressed(const ui::Accelerator& accelerator) {
       }
       return true;
     }
-    // Wait for `OnHoldThresholdReached()` (or `kTapped` on release) before
-    // starting Dictation. Construct `hold_watcher_` first so
-    // `UpdateGlobalRegistration()` defers the OS-wide hotkey while watching.
+    // Wait for `OnHoldThresholdReached()` (or, for a hotkey that is also the
+    // toggle hotkey, `kShortPress` on release) before starting Dictation.
+    // Construct `hold_watcher_` first so `UpdateGlobalRegistration()` defers
+    // the OS-wide hotkey while watching.
     StartHoldWatcher();
     if (!hold_watcher_) {
       service().PressAndHoldHotkeyHandler();

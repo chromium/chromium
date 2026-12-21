@@ -138,10 +138,10 @@ TEST_F(HotkeyHoldWatcherTest, ThresholdCallbackMayDestroyWatcher) {
   EXPECT_FALSE(result_);
 }
 
-TEST_F(HotkeyHoldWatcherTest, ReleaseBeforeThresholdIsTapped) {
+TEST_F(HotkeyHoldWatcherTest, ReleaseBeforeThresholdIsShortPress) {
   StartWatching();
   SendKeyEvent(ui::EventType::kKeyReleased, ui::VKEY_D);
-  EXPECT_EQ(result_, Result::kTapped);
+  EXPECT_EQ(result_, Result::kShortPress);
   EXPECT_FALSE(watcher_);
 }
 
@@ -185,10 +185,10 @@ TEST_F(HotkeyHoldWatcherTest, ProcessKeyIsIgnored) {
   EXPECT_TRUE(watcher_);
 }
 
-TEST_F(HotkeyHoldWatcherTest, SecondaryKeyBeforeThresholdIsTapped) {
+TEST_F(HotkeyHoldWatcherTest, SecondaryKeyBeforeThresholdIsShortPress) {
   StartWatching();
   SendKeyEvent(ui::EventType::kKeyPressed, ui::VKEY_A);
-  EXPECT_EQ(result_, Result::kTapped);
+  EXPECT_EQ(result_, Result::kShortPress);
 }
 
 TEST_F(HotkeyHoldWatcherTest, SecondaryKeyAfterThresholdIsAborted) {

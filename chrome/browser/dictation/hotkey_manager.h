@@ -47,7 +47,8 @@ bool IsListeningState(SessionState state);
 // - Toggle hotkey: pressing once starts listening, and pressing again stops
 //   listening.
 // - Press-and-hold hotkey: holding the shortcut starts listening and releasing
-//   it stops listening (push-to-talk).
+//   it stops listening (push-to-talk). A shorter press does nothing, unless the
+//   shortcut is also the toggle hotkey, in which case it toggles.
 // It listens to preference changes and registers both hotkeys with standard
 // priority using a delegate. While Dictation is listening, it also registers
 // the toggle hotkey OS-wide so that Dictation can be stopped from any window.
@@ -113,6 +114,9 @@ class HotkeyManager : public ui::AcceleratorTarget {
                               tabs::TabInterface::DetachReason reason);
   void AbortHoldWatcher();
   void ResetHoldWatcher();
+  // Whether the press-and-hold hotkey is the same shortcut as the toggle
+  // hotkey, in which case a tap of it toggles Dictation.
+  bool IsPressAndHoldHotkeyAlsoToggleHotkey() const;
 
   // Returns the service for `profile_`. Looked up on use rather than in the
   // constructor, since the service may create this during its own

@@ -269,6 +269,42 @@ IN_PROC_BROWSER_TEST_F(DictationHotkeysInteractiveUiTest,
 }
 
 IN_PROC_BROWSER_TEST_F(DictationHotkeysInteractiveUiTest,
+                       PressAndHoldHotkeyTapDoesNotStartDictation) {
+  HotkeySimulator hotkeys(
+      *this,
+      /*toggle=*/ui::Accelerator(ui::VKEY_D, ui::EF_ALT_DOWN),
+      /*hold=*/
+      ui::Accelerator(ui::VKEY_D, ui::EF_ALT_DOWN | ui::EF_SHIFT_DOWN));
+  NavigateAndConfigureHotkeys(
+      embedded_test_server()->GetURL("/textinput/simple_textarea.html"),
+      hotkeys.toggle_string(), hotkeys.hold_string());
+
+  // clang-format off
+  RunTestSequence(
+    ActivateSurface(kBrowserViewElementId),
+    Do([this] {
+      FocusTextarea();
+    }),
+
+    // Releasing a dedicated press-and-hold hotkey before
+    // `kDictationPressAndHoldThreshold` doesn't start Dictation, since it isn't
+    // also the toggle hotkey.
+    hotkeys.StartHold(),
+    hotkeys.EndHold(),
+    Do([this] {
+      auto* service = DictationKeyedService::Get(profile());
+      EXPECT_EQ(hold_watcher(), nullptr);
+      EXPECT_EQ(
+          service->session_controller()
+              ? service->session_controller()->attached_stream_provider()
+              : nullptr,
+          nullptr);
+    })
+  );
+  // clang-format on
+}
+
+IN_PROC_BROWSER_TEST_F(DictationHotkeysInteractiveUiTest,
                        SharedHotkeyQuickTapStaysInToggleMode) {
   // Configure both toggle and press-and-hold to the SAME shortcut.
   HotkeySimulator hotkeys(

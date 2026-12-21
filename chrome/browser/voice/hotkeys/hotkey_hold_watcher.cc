@@ -103,7 +103,7 @@ void HotkeyHoldWatcher::OnEvent(const ui::Event& event) {
         return;
       }
       // Released before the hold threshold elapsed.
-      FinishAndDestroyThis(Result::kTapped);
+      FinishAndDestroyThis(Result::kShortPress);
       return;
     }
     return;
@@ -134,7 +134,7 @@ void HotkeyHoldWatcher::OnBrowserDidBecomeInactive(
 
 void HotkeyHoldWatcher::AbortAndDestroyThis() {
   FinishAndDestroyThis(is_press_and_hold_mode_ ? Result::kAborted
-                                               : Result::kTapped);
+                                               : Result::kShortPress);
 }
 
 void HotkeyHoldWatcher::FinishAndDestroyThis(Result result) {
