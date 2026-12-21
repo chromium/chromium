@@ -115,9 +115,6 @@ void DeskAnimationBase::OnStartingDeskScreenshotTaken(int ending_desk_index) {
     return;
   }
 
-  // Now each display is covered by starting desk screenshot.
-  pauser_for_screenshot_.reset();
-
   // Extend the compositors' timeouts in order to prevents any repaints until
   // the desks are switched and overview mode exits.
   const auto roots = Shell::GetAllRootWindows();
@@ -130,6 +127,10 @@ void DeskAnimationBase::OnStartingDeskScreenshotTaken(int ending_desk_index) {
   for (aura::Window* root : roots) {
     root->GetHost()->compositor()->SetAllowLocksToExtendTimeout(false);
   }
+
+  // Resume occlusion tracking after the ending desk activates and restores
+  // container opacity to 1, before taking the ending desk screenshot.
+  pauser_for_screenshot_.reset();
 
   // Continue the second phase of the animation by taking the ending desk
   // screenshot and actually animating the layers.
