@@ -8642,21 +8642,19 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_MODULES_MOST_RELEVANT_TAB_RESUMPTION_SEE_MORE_ACCNAME" is_accessibility_with_no_ui="true" desc="Screen reader announcement when the see more link is focused.">
         See more tabs
       </message>
-      <!-- TODO(crbug.com/591904849): Mark widget strings translateable before launch. -->
-      <message name="IDS_NTP_MODULES_TAB_RESUMPTION_ZERO_STATE_TITLE" translateable="false" desc="Primary text shown in the zero state of the tab resumption module on the New Tab Page when there are no recent tabs to display.">
+      <message name="IDS_NTP_MODULES_TAB_RESUMPTION_ZERO_STATE_TITLE" desc="Primary text shown in the zero state of the tab resumption module on the New Tab Page when there are no recent tabs to display.">
         No recent tabs yet
       </message>
-      <message name="IDS_NTP_MODULES_TAB_RESUMPTION_ZERO_STATE_TEXT" translateable="false" desc="Secondary text shown in the zero state of the tab resumption module on the New Tab Page when there are no recent tabs to display.">
+      <message name="IDS_NTP_MODULES_TAB_RESUMPTION_ZERO_STATE_TEXT" desc="Secondary text shown in the zero state of the tab resumption module on the New Tab Page when there are no recent tabs to display.">
         Tabs you recently visited across your devices show up here
       </message>
-      <!-- TODO(crbug.com/591904849): Mark these widget strings translateable in a follow-up CL. -->
-      <message name="IDS_NTP_MODULES_TAB_RESUMPTION_SEE_ALL_TABS" translateable="false" desc="Text of the footer link in the tab resumption widget on the New Tab Page that opens the list of tabs from other devices.">
+      <message name="IDS_NTP_MODULES_TAB_RESUMPTION_SEE_ALL_TABS" desc="Text of the footer link in the tab resumption widget on the New Tab Page that opens the list of tabs from other devices.">
         See all tabs
       </message>
-      <message name="IDS_NTP_MODULES_TAB_RESUMPTION_EARLIER_TODAY" translateable="false" desc="Label shown above the secondary list of recent tabs in a tall tab resumption widget on the New Tab Page.">
+      <message name="IDS_NTP_MODULES_TAB_RESUMPTION_EARLIER_TODAY" desc="Label shown above the secondary list of recent tabs in a tall tab resumption widget on the New Tab Page.">
         Earlier today
       </message>
-      <message name="IDS_NTP_MODULES_TAB_RESUMPTION_WIDGET_MORE_COUNT" translateable="false" desc="Text shown in the footer of the tab resumption widget on the New Tab Page indicating how many recent tabs did not fit in the widget.">
+      <message name="IDS_NTP_MODULES_TAB_RESUMPTION_WIDGET_MORE_COUNT" desc="Text shown in the footer of the tab resumption widget on the New Tab Page indicating how many recent tabs did not fit in the widget.">
         <ph name="COUNT">$1<ex>4</ex></ph> more
       </message>
       <message name="IDS_NTP_MODULES_MICROSOFT_AUTHENTICATION_NAME" desc="Name of the Microsoft Authentication module as shown in various UIs.">
