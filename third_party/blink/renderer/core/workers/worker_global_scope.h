@@ -384,7 +384,7 @@ class CORE_EXPORT WorkerGlobalScope
   mutable Member<SystemClipboard> system_clipboard_;
   mutable Member<TrustedTypePolicyFactory> trusted_types_;
 
-  raw_ptr<WorkerThread, UnprotectedInRelease | DanglingUntriaged> thread_;
+  raw_ptr<WorkerThread, DanglingUntriaged> thread_;
 
   // The compositor task runner associated with the |AgentGroupScheduler| this
   // worker belongs to.

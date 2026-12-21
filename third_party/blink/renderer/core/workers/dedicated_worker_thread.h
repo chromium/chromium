@@ -73,8 +73,7 @@ class CORE_EXPORT DedicatedWorkerThread : public WorkerThread {
   }
 
   std::unique_ptr<WorkerBackingThread> worker_backing_thread_;
-  const raw_ref<DedicatedWorkerObjectProxy,
-                UnprotectedInRelease | DanglingUntriaged>
+  const raw_ref<DedicatedWorkerObjectProxy, DanglingUntriaged>
       worker_object_proxy_;
   ukm::SourceId ukm_source_id_;
 

@@ -37,7 +37,7 @@ struct HTMLStackItem {
   // The container element's tag name.
   // Note that we only track element's local name, which means no support for
   // the XML namespaces.
-  raw_ptr<const StringImpl, UnprotectedInRelease | DanglingUntriaged> tag_name;
+  raw_ptr<const StringImpl, DanglingUntriaged> tag_name;
 
   // The container element's id attribute value.
   AtomicString id_attr;

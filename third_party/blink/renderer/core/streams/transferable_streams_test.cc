@@ -195,7 +195,7 @@ TEST(TransferableStreamsTest, SmokeTest) {
       EXPECT_TRUE(result->value().IsNull());
     }
 
-    raw_ptr<bool, UnprotectedInRelease | DanglingUntriaged> got_response_;
+    raw_ptr<bool, DanglingUntriaged> got_response_;
   };
 
   // TODO(ricea): This is copy-and-pasted from transform_stream_test.cc. Put it

@@ -453,8 +453,7 @@ struct SameSizeAsDocumentLoader
   Member<PrefetchedSignedExchangeManager> prefetched_signed_exchange_manager;
   ukm::SourceId ukm_source_id;
   UseCounterImpl use_counter;
-  raw_ptr<const base::TickClock, UnprotectedInRelease | DanglingUntriaged>
-      clock;
+  raw_ptr<const base::TickClock, DanglingUntriaged> clock;
   const Vector<mojom::blink::OriginTrialFeature>
       initiator_origin_trial_features;
   const Vector<String> force_enabled_origin_trials;

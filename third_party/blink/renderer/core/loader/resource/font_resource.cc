@@ -142,9 +142,7 @@ class FontResource::BackgroundFontProcessor final
   network::mojom::URLResponseHeadPtr head_;
   std::optional<mojo_base::BigBuffer> cached_metadata_buffer_;
   scoped_refptr<base::SequencedTaskRunner> background_task_runner_;
-  raw_ptr<BackgroundResponseProcessor::Client,
-          UnprotectedInRelease | DanglingUntriaged>
-      client_;
+  raw_ptr<BackgroundResponseProcessor::Client, DanglingUntriaged> client_;
 
   std::unique_ptr<mojo::DataPipeDrainer> pipe_drainer_;
   SegmentedBuffer buffer_;

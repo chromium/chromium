@@ -50,8 +50,7 @@ class SharedWorkerReportingProxy final
 
  private:
   // Not owned because this outlives the reporting proxy.
-  raw_ptr<WebSharedWorkerImpl, UnprotectedInRelease | DanglingUntriaged>
-      worker_;
+  raw_ptr<WebSharedWorkerImpl, DanglingUntriaged> worker_;
 
   scoped_refptr<base::SingleThreadTaskRunner> main_thread_task_runner_;
   bool script_evaluated_ = false;

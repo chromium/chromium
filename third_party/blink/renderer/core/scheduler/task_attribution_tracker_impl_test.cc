@@ -83,8 +83,7 @@ class TaskAttributionTrackerImplTest : public PageTestBase {
   }
 
  protected:
-  raw_ptr<TaskAttributionTracker, UnprotectedInRelease | DanglingUntriaged>
-      tracker_ = nullptr;
+  raw_ptr<TaskAttributionTracker, DanglingUntriaged> tracker_ = nullptr;
 };
 
 TEST_F(TaskAttributionTrackerImplTest, TaskStateClearedOnNestedRunLoop) {

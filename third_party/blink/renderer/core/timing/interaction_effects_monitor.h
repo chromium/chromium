@@ -53,9 +53,8 @@ class CORE_EXPORT InteractionEffectsMonitor
   void Trace(Visitor*) const;
 
  private:
-  raw_ptr<WebInteractionEffectsMonitorObserver,
-          UnprotectedInRelease | DanglingUntriaged>
-      observer_ = nullptr;
+  raw_ptr<WebInteractionEffectsMonitorObserver, DanglingUntriaged> observer_ =
+      nullptr;
   Member<SoftNavigationHeuristics> soft_navigation_heuristics_;
   uint64_t total_painted_area_ = 0;
   uint64_t min_context_id_ = 0;

@@ -56,8 +56,7 @@ class CORE_EXPORT WorkerBackingThread final {
 
  private:
   std::unique_ptr<blink::NonMainThread> backing_thread_;
-  raw_ptr<v8::Isolate, UnprotectedInRelease | DanglingUntriaged> isolate_ =
-      nullptr;
+  raw_ptr<v8::Isolate, DanglingUntriaged> isolate_ = nullptr;
 };
 
 }  // namespace blink

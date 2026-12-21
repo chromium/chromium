@@ -162,9 +162,7 @@ class MockFileSystemManager : public mojom::blink::FileSystemManager {
                              std::move(handle)));
   }
 
-  const raw_ref<const BrowserInterfaceBrokerProxy,
-                UnprotectedInRelease | DanglingUntriaged>
-      broker_;
+  const raw_ref<const BrowserInterfaceBrokerProxy, DanglingUntriaged> broker_;
   mojo::ReceiverSet<mojom::blink::FileSystemManager> receivers_;
   MockRegisterBlobCallback mock_register_blob_callback_;
 };

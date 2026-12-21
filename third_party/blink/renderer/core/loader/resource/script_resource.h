@@ -326,8 +326,7 @@ class CORE_EXPORT ScriptResource final : public TextResource {
   // This isolate will be null if this ScriptResource is not created on the main
   // thread. The isolate is not stored because non-main thread Isolates are
   // transient. The main thread isolate will be always outlive this object.
-  raw_ptr<v8::Isolate, UnprotectedInRelease | DanglingUntriaged>
-      isolate_if_main_thread_;
+  raw_ptr<v8::Isolate, DanglingUntriaged> isolate_if_main_thread_;
   Member<ResourceScriptStreamer> streamer_;
   ScriptStreamer::NotStreamingReason no_streamer_reason_ =
       ScriptStreamer::NotStreamingReason::kInvalid;

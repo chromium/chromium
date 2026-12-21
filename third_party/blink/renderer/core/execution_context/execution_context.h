@@ -537,7 +537,7 @@ class CORE_EXPORT ExecutionContext : public Supplementable<ExecutionContext>,
   void AddConsoleMessageImpl(ConsoleMessage*,
                              bool discard_duplicates) override = 0;
 
-  const raw_ptr<v8::Isolate, UnprotectedInRelease | DanglingUntriaged> isolate_;
+  const raw_ptr<v8::Isolate, DanglingUntriaged> isolate_;
 
   SecurityContext security_context_;
 

@@ -18,8 +18,7 @@ class AutoSpeculationRulesConfigOverride {
 
  private:
   std::unique_ptr<AutoSpeculationRulesConfig> current_override_;
-  raw_ptr<AutoSpeculationRulesConfig, UnprotectedInRelease | DanglingUntriaged>
-      previous_override_;
+  raw_ptr<AutoSpeculationRulesConfig, DanglingUntriaged> previous_override_;
 };
 
 }  // namespace blink::test

@@ -54,9 +54,7 @@ class CORE_EXPORT WebAssociatedURLLoaderImpl final
     return client;
   }
 
-  raw_ptr<WebAssociatedURLLoaderClient,
-          UnprotectedInRelease | DanglingUntriaged>
-      client_;
+  raw_ptr<WebAssociatedURLLoaderClient, DanglingUntriaged> client_;
   WebAssociatedURLLoaderOptions options_;
 
   // Converts ThreadableLoaderClient method calls into URLLoaderClient method

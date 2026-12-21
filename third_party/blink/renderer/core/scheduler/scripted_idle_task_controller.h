@@ -152,7 +152,7 @@ class CORE_EXPORT ScriptedIdleTaskController
   }
 
   // Not owned.
-  raw_ptr<ThreadScheduler, UnprotectedInRelease | DanglingUntriaged> scheduler_;
+  raw_ptr<ThreadScheduler, DanglingUntriaged> scheduler_;
 
   // Pending `IdleTask`s.
   IdleTaskMap idle_tasks_;

@@ -58,7 +58,7 @@ class DocumentLoaderAutoSpeculationRulesTest : public ::testing::Test {
   test::TaskEnvironment task_environment_;
   base::test::ScopedFeatureList scoped_feature_list_;
   frame_test_helpers::WebViewHelper web_view_helper_;
-  raw_ptr<WebViewImpl, UnprotectedInRelease | DanglingUntriaged> web_view_impl_;
+  raw_ptr<WebViewImpl, DanglingUntriaged> web_view_impl_;
 };
 
 enum class OptOutRuleSetType { kInline, kExternal };

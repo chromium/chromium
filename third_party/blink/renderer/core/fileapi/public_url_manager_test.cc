@@ -68,8 +68,7 @@ class TestMediaSourceAttachment final : public MediaSourceAttachment {
  private:
   ~TestMediaSourceAttachment() override = default;
 
-  const raw_ref<MediaSourceRegistry, UnprotectedInRelease | DanglingUntriaged>
-      registry_;
+  const raw_ref<MediaSourceRegistry, DanglingUntriaged> registry_;
 };
 
 class FakeMediaSourceRegistry final : public MediaSourceRegistry {

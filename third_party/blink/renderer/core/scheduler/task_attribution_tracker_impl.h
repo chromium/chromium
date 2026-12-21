@@ -106,7 +106,7 @@ class CORE_EXPORT TaskAttributionTrackerImpl
   Vector<Persistent<TaskAttributionTaskState>> nested_event_loop_task_state_;
 
   // The lifetime of this class is tied to the `isolate_`.
-  raw_ptr<v8::Isolate, UnprotectedInRelease | DanglingUntriaged> isolate_;
+  raw_ptr<v8::Isolate, DanglingUntriaged> isolate_;
 
   bool should_override_top_level_check_ = false;
 };

@@ -209,7 +209,7 @@ class FixedPolicySubresourceFilter : public WebDocumentSubresourceFilter {
 
  private:
   const LoadPolicy policy_;
-  raw_ptr<int, UnprotectedInRelease | DanglingUntriaged> filtered_load_counter_;
+  raw_ptr<int, DanglingUntriaged> filtered_load_counter_;
 };
 
 class TestResourceRequestContext : public ResourceRequestContext {

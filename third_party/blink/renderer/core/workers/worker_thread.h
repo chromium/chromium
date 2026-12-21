@@ -481,7 +481,7 @@ class CORE_EXPORT WorkerThread : public Thread::TaskObserver {
   InspectorIssueStorage inspector_issue_storage_;
   int debugger_task_counter_ GUARDED_BY(lock_) = 0;
 
-  const raw_ref<WorkerReportingProxy, UnprotectedInRelease | DanglingUntriaged>
+  const raw_ref<WorkerReportingProxy, DanglingUntriaged>
       worker_reporting_proxy_;
 
   // Task runner bound with the parent thread's default task queue. Be careful

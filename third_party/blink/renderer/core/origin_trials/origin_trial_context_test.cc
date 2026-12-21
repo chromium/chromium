@@ -205,8 +205,7 @@ class OriginTrialContextTest : public testing::Test {
 
  protected:
   test::TaskEnvironment task_environment_;
-  raw_ptr<MockTokenValidator, UnprotectedInRelease | DanglingUntriaged>
-      token_validator_;
+  raw_ptr<MockTokenValidator, DanglingUntriaged> token_validator_;
   Persistent<NullExecutionContext> execution_context_;
 };
 

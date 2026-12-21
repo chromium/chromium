@@ -104,7 +104,7 @@ class CORE_EXPORT Agent : public GarbageCollected<Agent>,
   // scheduler::EventLoopDelegate overrides:
   void NotifyRejectedPromises() override;
 
-  raw_ptr<v8::Isolate, UnprotectedInRelease | DanglingUntriaged> isolate_;
+  raw_ptr<v8::Isolate, DanglingUntriaged> isolate_;
   scoped_refptr<RejectedPromises> rejected_promises_;
   const std::unique_ptr<scheduler::EventLoop> event_loop_;
   const base::UnguessableToken cluster_id_;

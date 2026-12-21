@@ -104,9 +104,8 @@ class CORE_EXPORT ProfilerGroup : public V8PerIsolateData::UserData {
   // Generates an unused string identifier to use for a new profiling session.
   String NextProfilerId();
 
-  const raw_ptr<v8::Isolate, UnprotectedInRelease | DanglingUntriaged> isolate_;
-  raw_ptr<v8::CpuProfiler, UnprotectedInRelease | DanglingUntriaged>
-      cpu_profiler_;
+  const raw_ptr<v8::Isolate, DanglingUntriaged> isolate_;
+  raw_ptr<v8::CpuProfiler, DanglingUntriaged> cpu_profiler_;
   int next_profiler_id_;
   int num_active_profilers_;
   HeapHashSet<WeakMember<Profiler>> profilers_;

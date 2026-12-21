@@ -318,8 +318,7 @@ class CORE_EXPORT WorkerOrWorkletGlobalScope
   HeapMojoRemote<mojom::blink::OutsideContextCSPViolationReporter>
       outside_settings_reporter_;
 
-  const raw_ref<WorkerReportingProxy, UnprotectedInRelease | DanglingUntriaged>
-      reporting_proxy_;
+  const raw_ref<WorkerReportingProxy, DanglingUntriaged> reporting_proxy_;
 
   // This is the set of features that this worker has used.
   std::bitset<static_cast<size_t>(WebFeature::kMaxValue) + 1> used_features_;

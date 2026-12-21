@@ -483,8 +483,7 @@ class CORE_EXPORT EmptyLocalFrameClient : public LocalFrameClient {
 
  protected:
   // Not owned
-  raw_ptr<WebTextCheckClient, UnprotectedInRelease | DanglingUntriaged>
-      text_check_client_;
+  raw_ptr<WebTextCheckClient, DanglingUntriaged> text_check_client_;
 
   std::unique_ptr<AssociatedInterfaceProvider> associated_interface_provider_;
 };

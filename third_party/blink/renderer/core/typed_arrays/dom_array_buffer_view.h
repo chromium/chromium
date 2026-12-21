@@ -144,7 +144,7 @@ class CORE_EXPORT DOMArrayBufferView : public ScriptWrappable {
  private:
   // The raw_* fields may be stale after Detach. Use getters instead.
   // This is the address of the ArrayBuffer's storage, plus the byte offset.
-  raw_ptr<void, UnprotectedInRelease | DanglingUntriaged> raw_base_address_;
+  raw_ptr<void, DanglingUntriaged> raw_base_address_;
   size_t raw_byte_offset_;
 
   mutable Member<DOMArrayBufferBase> dom_array_buffer_;

@@ -204,8 +204,7 @@ class CORE_EXPORT SoftNavigationHeuristics
   // `task_attribution_tracker_` is cleared during `Shutdown()` (frame detach),
   // which should happen before the tracker is destroyed, since its lifetime is
   // tied to the lifetime of the isolate/main thread.
-  raw_ptr<scheduler::TaskAttributionTracker,
-          UnprotectedInRelease | DanglingUntriaged>
+  raw_ptr<scheduler::TaskAttributionTracker, DanglingUntriaged>
       task_attribution_tracker_;
 };
 

@@ -155,11 +155,8 @@ class WebAssociatedURLLoaderImpl::ClientAdapter final
  private:
   void NotifyError(TimerBase*);
 
-  raw_ptr<WebAssociatedURLLoaderImpl, UnprotectedInRelease | DanglingUntriaged>
-      loader_;
-  raw_ptr<WebAssociatedURLLoaderClient,
-          UnprotectedInRelease | DanglingUntriaged>
-      client_;
+  raw_ptr<WebAssociatedURLLoaderImpl, DanglingUntriaged> loader_;
+  raw_ptr<WebAssociatedURLLoaderClient, DanglingUntriaged> client_;
   WebAssociatedURLLoaderOptions options_;
   network::mojom::RequestMode request_mode_;
   network::mojom::CredentialsMode credentials_mode_;
@@ -356,8 +353,7 @@ class WebAssociatedURLLoaderImpl::Observer final
     ExecutionContextLifecycleObserver::Trace(visitor);
   }
 
-  raw_ptr<WebAssociatedURLLoaderImpl, UnprotectedInRelease | DanglingUntriaged>
-      parent_;
+  raw_ptr<WebAssociatedURLLoaderImpl, DanglingUntriaged> parent_;
 };
 
 WebAssociatedURLLoaderImpl::WebAssociatedURLLoaderImpl(

@@ -108,8 +108,7 @@ class MockScriptToolHost : public mojom::blink::ScriptToolHost {
  private:
   mojo::Receiver<mojom::blink::ScriptToolHost> receiver_{this};
   bool pause_called_ = false;
-  raw_ptr<base::RunLoop, UnprotectedInRelease | DanglingUntriaged> run_loop_ =
-      nullptr;
+  raw_ptr<base::RunLoop, DanglingUntriaged> run_loop_ = nullptr;
 };
 
 class MockModelContextHost : public mojom::blink::ModelContextHost {

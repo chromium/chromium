@@ -268,8 +268,7 @@ struct CORE_EXPORT GlobalScopeCreationParams final {
   // scenarios.
   const bool direct_sockets_force_enabled_in_parent;
 
-  const raw_ptr<InterfaceRegistry, UnprotectedInRelease | DanglingUntriaged>
-      interface_registry;
+  const raw_ptr<InterfaceRegistry, DanglingUntriaged> interface_registry;
 
   // The compositor task runner associated with the |AgentGroupScheduler| this
   // worker belongs to.

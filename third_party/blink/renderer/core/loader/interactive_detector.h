@@ -133,8 +133,7 @@ class CORE_EXPORT InteractiveDetector
  private:
   friend class InteractiveDetectorTest;
 
-  raw_ptr<const base::TickClock, UnprotectedInRelease | DanglingUntriaged>
-      clock_;
+  raw_ptr<const base::TickClock, DanglingUntriaged> clock_;
 
   base::TimeTicks interactive_time_;
   base::TimeTicks interactive_detection_time_;

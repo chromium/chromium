@@ -64,9 +64,8 @@ class ProgressTrackerTest : public testing::Test, public FakeLocalFrameHost {
 
   double WaitForNextProgressChange() const {
     base::RunLoop run_loop;
-    base::AutoReset<
-        raw_ptr<base::RunLoop, UnprotectedInRelease | DanglingUntriaged>>
-        current_loop(&current_run_loop_, &run_loop);
+    base::AutoReset<raw_ptr<base::RunLoop, DanglingUntriaged>> current_loop(
+        &current_run_loop_, &run_loop);
     run_loop.Run();
     return last_progress_;
   }
@@ -79,8 +78,7 @@ class ProgressTrackerTest : public testing::Test, public FakeLocalFrameHost {
 
  private:
   test::TaskEnvironment task_environment_;
-  mutable raw_ptr<base::RunLoop, UnprotectedInRelease | DanglingUntriaged>
-      current_run_loop_ = nullptr;
+  mutable raw_ptr<base::RunLoop, DanglingUntriaged> current_run_loop_ = nullptr;
   frame_test_helpers::TestWebFrameClient web_frame_client_;
   frame_test_helpers::WebViewHelper web_view_helper_;
   ResourceResponse response_;

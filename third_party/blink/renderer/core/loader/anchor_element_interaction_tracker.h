@@ -101,8 +101,7 @@ class BLINK_EXPORT AnchorElementInteractionTracker
     Deque<MousePositionAndTimeStamp> mouse_position_and_timestamps_;
     HeapTaskRunnerTimer<AnchorElementInteractionTracker::MouseMotionEstimator>
         update_timer_;
-    raw_ptr<const base::TickClock, UnprotectedInRelease | DanglingUntriaged>
-        clock_;
+    raw_ptr<const base::TickClock, DanglingUntriaged> clock_;
   };
 
   explicit AnchorElementInteractionTracker(Document& document);
@@ -162,8 +161,7 @@ class BLINK_EXPORT AnchorElementInteractionTracker
       hover_event_candidates_;
 
   HeapTaskRunnerTimer<AnchorElementInteractionTracker> hover_timer_;
-  raw_ptr<const base::TickClock, UnprotectedInRelease | DanglingUntriaged>
-      clock_;
+  raw_ptr<const base::TickClock, DanglingUntriaged> clock_;
   Member<Document> document_;
   // Stores the largest anchor in the viewport determined by the viewport
   // heuristic.

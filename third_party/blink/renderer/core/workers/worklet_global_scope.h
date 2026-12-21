@@ -207,8 +207,7 @@ class CORE_EXPORT WorkletGlobalScope : public WorkerOrWorkletGlobalScope {
   // |frame_| is available only when |thread_type_| is kMainThread.
   Member<LocalFrame> frame_;
   // |worker_thread_| is available only when |thread_type_| is kOffMainThread.
-  raw_ptr<WorkerThread, UnprotectedInRelease | DanglingUntriaged>
-      worker_thread_;
+  raw_ptr<WorkerThread, DanglingUntriaged> worker_thread_;
 
   // Held while Freeze() is in effect; keeps this scope's WorkerScheduler
   // paused. Only used for threaded worklets.
