@@ -11,10 +11,12 @@
 #include <vector>
 
 #include "base/byte_size.h"
+#include "base/callback_list.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/run_loop.h"
 #include "base/task/execution_fence.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -965,6 +967,40 @@ TEST_F(ManifestBrokerStateTest, GetModelsBeforeManifestLoaded) {
   EXPECT_EQ(models[0].base_model, OnDeviceBaseModel::kGemma4);
   EXPECT_EQ(models[0].status, OnDeviceModelControl::ModelStatus::kReady);
   EXPECT_GT(models[0].size_bytes, 0u);
+}
+
+TEST_F(ManifestBrokerStateTest,
+       ModelsChangedCallbackNotifiesOnceAfterPreInitSubscriptionAdded) {
+  ScenarioBuilder(fake_.component_state())
+      .AddBaseModel("gemma4_component")
+      .AddUnsafeSolution("test", "gemma4_component")
+      .Finish();
+  ASSERT_TRUE(fake_.WarmupPrefsAndAssets());
+  fake_.SimulateShutdown();
+
+  fake_.component_state().SetDeferRegistrationCallbacks(true);
+  fake_.Startup();
+
+  OnDeviceModelControl* model_control = fake_.state().GetModelControl();
+  ASSERT_NE(model_control, nullptr);
+  int count = 0;
+  base::CallbackListSubscription subscription =
+      model_control->AddModelsChangedCallback(
+          base::BindLambdaForTesting([&]() { ++count; }));
+
+  // Trigger initialization and pause while registration is still pending.
+  fake_.client().GetSubscriber("test");
+  ASSERT_TRUE(fake_.component_state().WaitForRegistration(
+      {"gemma4_component_key", base::Version("1.0.0.0")}));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(count, 0);
+
+  // Completing registration finishes manifest initialization and flushes once.
+  fake_.component_state().SetDeferRegistrationCallbacks(false);
+  fake_.component_state().RunPendingRegistrations();
+  ASSERT_TRUE(base::test::RunUntil([&]() { return count == 1; }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(count, 1);
 }
 
 TEST_F(ManifestBrokerStateTest, GetModelsInstallAndUninstall) {

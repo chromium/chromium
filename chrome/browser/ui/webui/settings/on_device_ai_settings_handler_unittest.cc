@@ -10,7 +10,9 @@
 #include <vector>
 
 #include "base/byte_size.h"
+#include "base/callback_list.h"
 #include "base/files/file_path.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
@@ -105,6 +107,10 @@ class FakeOnDeviceModelControl : public OnDeviceModelControl {
 
   void AddObserver(Observer* observer) override {}
   void RemoveObserver(Observer* observer) override {}
+  base::CallbackListSubscription AddModelsChangedCallback(
+      base::RepeatingClosure callback) override {
+    return {};
+  }
 
  private:
   std::vector<ModelInfo> models_;

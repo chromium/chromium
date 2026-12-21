@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list_types.h"
@@ -466,6 +467,13 @@ class OnDeviceModelControl {
 
   virtual void AddObserver(Observer* observer) = 0;
   virtual void RemoveObserver(Observer* observer) = 0;
+
+  // Registers `callback` to be invoked when the list of user-visible models or
+  // any model's status, metadata, or installed version returned by
+  // `GetModels()` changes. Does not replay history; callers should call
+  // `GetModels()` for the initial state.
+  virtual base::CallbackListSubscription AddModelsChangedCallback(
+      base::RepeatingClosure callback) = 0;
 };
 
 // Provides capability information about the on-device models to be served by

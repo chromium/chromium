@@ -242,17 +242,20 @@ ManifestAssetManager::ManifestAssetManager(
     ManifestAssetManagerDelegate& delegate,
     component_updater::ComponentUpdateService* component_update_service,
     base::ObserverList<OnDeviceModelControl::Observer>& model_observers,
-    std::unique_ptr<PerManifestState> manifest_state)
+    std::unique_ptr<PerManifestState> manifest_state,
+    base::RepeatingClosure on_capabilities_changed)
     : local_state_(local_state),
       usage_tracker_(usage_tracker),
       delegate_(delegate),
       component_update_service_(component_update_service),
       model_observers_(model_observers),
+      on_capabilities_changed_(std::move(on_capabilities_changed)),
       ledger_(ledger),
       disk_space_status_(disk_space_status),
       last_observed_free_disk_space_(disk_space_status.IsFresh()
                                          ? disk_space_status.free_space()
                                          : std::nullopt) {
+  CHECK(on_capabilities_changed_);
   delegate_->SetAssetManager(weak_ptr_factory_.GetWeakPtr());
 
   // Initialize with the initial manifest state. This will call
@@ -503,6 +506,7 @@ void ManifestAssetManager::RecomputeAssetPriorities() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   manifest_state_->UpdatePriorities();
   UpdateRegistrations();
+  on_capabilities_changed_.Run();
 }
 
 void ManifestAssetManager::UninstallAllAssets() {
@@ -1069,6 +1073,7 @@ void ManifestAssetManager::UpdateRegistrations() {
     ledger_->SaveContexts(keys_to_save);
   }
   UpdateRetryTimer();
+  on_capabilities_changed_.Run();
 }
 
 void ManifestAssetManager::UninstallComponent(const std::string& public_key) {
@@ -1103,6 +1108,7 @@ void ManifestAssetManager::OnAssetUninstalled(const std::string& public_key) {
     model_observers_->Notify(
         &OnDeviceModelControl::Observer::OnModelUninstalled, model_enum);
   }
+  on_capabilities_changed_.Run();
 }
 
 void ManifestAssetManager::InstallerRegistered(const std::string& public_key,
@@ -1135,6 +1141,7 @@ void ManifestAssetManager::InstallerRegistered(const std::string& public_key,
     NotifyFactory(public_key, *context);
   }
   UpdateRegistrations();
+  on_capabilities_changed_.Run();
 }
 
 void ManifestAssetManager::OnAssetReady(const std::string& public_key,
@@ -1180,6 +1187,7 @@ void ManifestAssetManager::OnAssetReady(const std::string& public_key,
                              model_enum);
   }
   UpdateRetryTimer();
+  on_capabilities_changed_.Run();
 }
 
 void ManifestAssetManager::OnUpdateRequestComplete(
@@ -1211,6 +1219,7 @@ void ManifestAssetManager::OnUpdateRequestComplete(
   } else {
     UpdateRetryTimer();
   }
+  on_capabilities_changed_.Run();
 }
 
 void ManifestAssetManager::OnMeteredConnectionChanged() {
@@ -1370,6 +1379,24 @@ ManifestAssetManager::GetCapabilities() const {
     result.push_back(std::move(entry));
   }
   return result;
+}
+
+bool ManifestAssetManager::HasPendingCapabilityRegistrations() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  for (const auto& [asset_id, component] :
+       manifest().GetAssets().on_demand_components()) {
+    if (GetBaseModelForComponent(asset_id, component) ==
+            OnDeviceBaseModel::kUnknown ||
+        !GetManifestUiMetadata(component).has_value()) {
+      continue;
+    }
+    const ComponentContext* context =
+        ledger_->GetContext(component.public_key());
+    if (context && context->state() == ComponentState::kRegistering) {
+      return true;
+    }
+  }
+  return false;
 }
 
 }  // namespace optimization_guide

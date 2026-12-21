@@ -9,8 +9,10 @@
 #include <utility>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/functional/callback_helpers.h"
 #include "base/functional/function_ref.h"
 #include "base/json/values_util.h"
 #include "base/memory/weak_ptr.h"
@@ -19,6 +21,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -247,6 +250,12 @@ class ManifestAssetManagerTest : public testing::Test {
     base::test::TestFuture<mojom::BrokerStateInfoPtr> future;
     manifest_broker_state_->GetStateInfo(future.GetCallback());
     return std::move(future.Take()->assets);
+  }
+
+  std::vector<OnDeviceModelControl::ModelInfo> GetModels() {
+    base::test::TestFuture<std::vector<OnDeviceModelControl::ModelInfo>> future;
+    manifest_broker_state_->GetModels(future.GetCallback());
+    return future.Take();
   }
 
  protected:
@@ -2776,6 +2785,815 @@ TEST_F(ManifestAssetManagerTest, ModelInstallStateAndObserverEvents) {
     return manifest_broker_state_->GetModelInstallState(
                OnDeviceBaseModel::kGemma4) == ModelInstallState::kUninstalled;
   }));
+}
+
+TEST_F(ManifestAssetManagerTest,
+       ModelsChangedCallbackEmitsOnInstallAndVersionUpdate) {
+  DummyAsset gemma4_v1 = DummyAsset::For("compose")
+                             .WithAssetId("gemma4_component")
+                             .WithVersion("1.0.0.0");
+  UpdateManifest(DummyManifest().Add(gemma4_v1));
+  Startup();
+
+  {
+    auto models = GetModels();
+    ASSERT_EQ(models.size(), 1u);
+    EXPECT_EQ(models[0].base_model, OnDeviceBaseModel::kGemma4);
+    EXPECT_EQ(models[0].status,
+              OnDeviceModelControl::ModelStatus::kDownloadable);
+  }
+
+  TestModelControlObserver observer;
+  base::ScopedObservation<OnDeviceModelControl, OnDeviceModelControl::Observer>
+      observation(&observer);
+  observation.Observe(manifest_broker_state_.get());
+
+  int models_changed_count = 0;
+  base::CallbackListSubscription subscription =
+      manifest_broker_state_->AddModelsChangedCallback(
+          base::BindLambdaForTesting([&]() { ++models_changed_count; }));
+
+  // Subscribing after initialization does not replay a notification.
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(models_changed_count, 0);
+
+  // Starting registration before the component updater reports download state
+  // keeps `kDownloadable` and does not notify, even if `GetModels()` is called
+  // while registration is in flight.
+  component_state_.SetDeferRegistrationCallbacks(true);
+  manifest_broker_state_->InstallCapability(OnDeviceBaseModel::kGemma4);
+  ASSERT_TRUE(
+      component_state_.WaitForRegistration(gemma4_v1.ToInstallTarget()));
+  {
+    auto models = GetModels();
+    ASSERT_EQ(models.size(), 1u);
+    EXPECT_EQ(models[0].base_model, OnDeviceBaseModel::kGemma4);
+    EXPECT_EQ(models[0].status,
+              OnDeviceModelControl::ModelStatus::kDownloadable);
+  }
+  component_state_.SetDeferRegistrationCallbacks(false);
+  component_state_.RunPendingRegistrations();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return component_state_.WasOnDemandUpdateRequested(gemma4_v1.public_key);
+  }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(models_changed_count, 0);
+
+  // Initial install completion (`kDownloadable -> kReady`) notifies once.
+  MakeAssetInstallable(gemma4_v1);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return models_changed_count == 1; }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(models_changed_count, 1);
+  EXPECT_THAT(observer.installed_events_,
+              testing::ElementsAre(OnDeviceBaseModel::kGemma4));
+  {
+    auto models = GetModels();
+    ASSERT_EQ(models.size(), 1u);
+    EXPECT_EQ(models[0].base_model, OnDeviceBaseModel::kGemma4);
+    EXPECT_EQ(models[0].status, OnDeviceModelControl::ModelStatus::kReady);
+  }
+
+  // Bump manifest to v2 (not yet installable) and wait for `(kReady, v1_dir)`
+  // to settle; without a mid-registration `GetModels()` pull, no notification
+  // is emitted because the visible snapshot is unchanged.
+  DummyAsset gemma4_v2 = gemma4_v1.WithVersion("2.0.0.0");
+  UpdateManifest(DummyManifest().Add(gemma4_v2));
+  ASSERT_TRUE(
+      component_state_.WaitForRegistration(gemma4_v2.ToInstallTarget()));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  {
+    auto assets = GetBrokerAssets();
+    ASSERT_EQ(assets.size(), 1u);
+    ASSERT_EQ(assets[0]->version, "2.0.0.0");
+    ASSERT_NE(assets[0]->state, mojom::BrokerAssetState::kRegistering);
+  }
+  EXPECT_EQ(models_changed_count, 1);
+
+  // Version update completion (new `install_dir`) notifies even though status
+  // stays `kReady` and `OnModelInstalled()` does not fire.
+  models_changed_count = 0;
+  observer.installed_events_.clear();
+  MakeAssetInstallable(gemma4_v2);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return models_changed_count == 1; }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(models_changed_count, 1);
+  EXPECT_THAT(observer.installed_events_, testing::IsEmpty());
+  {
+    auto models = GetModels();
+    ASSERT_EQ(models.size(), 1u);
+    EXPECT_EQ(models[0].base_model, OnDeviceBaseModel::kGemma4);
+    EXPECT_EQ(models[0].status, OnDeviceModelControl::ModelStatus::kReady);
+  }
+
+  // Dropping the last subscription resets the cached baseline: uninstalling
+  // while unobserved is not replayed on re-subscribe, and re-installing
+  // afterward notifies because the baseline was re-seeded to `kDownloadable`.
+  subscription = {};
+  models_changed_count = 0;
+  manifest_broker_state_->UninstallCapability(OnDeviceBaseModel::kGemma4);
+  ASSERT_TRUE(component_state_.WaitForUninstall(gemma4_v2.public_key));
+  task_environment_.FastForwardBy(base::Seconds(2));
+
+  subscription = manifest_broker_state_->AddModelsChangedCallback(
+      base::BindLambdaForTesting([&]() { ++models_changed_count; }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(models_changed_count, 0);
+
+  manifest_broker_state_->InstallCapability(OnDeviceBaseModel::kGemma4);
+  ASSERT_TRUE(
+      component_state_.WaitForRegistration(gemma4_v2.ToInstallTarget()));
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return models_changed_count == 1; }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(models_changed_count, 1);
+}
+
+TEST_F(ManifestAssetManagerTest, ModelsChangedCallbackWithMultipleSubscribers) {
+  DummyAsset gemma4 =
+      DummyAsset::For("compose").WithAssetId("gemma4_component");
+  UpdateManifest(DummyManifest().Add(gemma4));
+  Startup();
+  ASSERT_EQ(GetModels().size(), 1u);
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  int first_count = 0;
+  base::CallbackListSubscription first_subscription =
+      manifest_broker_state_->AddModelsChangedCallback(
+          base::BindLambdaForTesting([&]() { ++first_count; }));
+
+  manifest_broker_state_->InstallCapability(OnDeviceBaseModel::kGemma4);
+  ASSERT_TRUE(component_state_.WaitForRegistration(gemma4.ToInstallTarget()));
+  MakeAssetInstallable(gemma4);
+  ASSERT_TRUE(base::test::RunUntil([&]() { return first_count == 1; }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  // A second subscriber joins while the first is still active: no spurious
+  // replay, and both receive subsequent transitions.
+  int second_count = 0;
+  base::CallbackListSubscription second_subscription =
+      manifest_broker_state_->AddModelsChangedCallback(
+          base::BindLambdaForTesting([&]() { ++second_count; }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(first_count, 1);
+  EXPECT_EQ(second_count, 0);
+
+  manifest_broker_state_->UninstallCapability(OnDeviceBaseModel::kGemma4);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return first_count == 2 && second_count == 1; }));
+  ASSERT_TRUE(component_state_.WaitForUninstall(gemma4.public_key));
+  task_environment_.FastForwardBy(base::Seconds(2));
+  EXPECT_EQ(first_count, 2);
+  EXPECT_EQ(second_count, 1);
+
+  // Removing the second subscriber leaves the first subscriber active;
+  // re-subscribing later sees only subsequent transitions.
+  second_subscription = {};
+  manifest_broker_state_->InstallCapability(OnDeviceBaseModel::kGemma4);
+  ASSERT_TRUE(component_state_.WaitForRegistration(gemma4.ToInstallTarget()));
+  ASSERT_TRUE(base::test::RunUntil([&]() { return first_count == 3; }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  second_count = 0;
+  second_subscription = manifest_broker_state_->AddModelsChangedCallback(
+      base::BindLambdaForTesting([&]() { ++second_count; }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(second_count, 0);
+
+  manifest_broker_state_->UninstallCapability(OnDeviceBaseModel::kGemma4);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return first_count == 4 && second_count == 1; }));
+  ASSERT_TRUE(component_state_.WaitForUninstall(gemma4.public_key));
+  task_environment_.FastForwardBy(base::Seconds(2));
+  EXPECT_EQ(first_count, 4);
+  EXPECT_EQ(second_count, 1);
+
+  // Removing the last remaining subscriber resets the baseline so an
+  // unobserved install is not replayed on re-subscribe, and the next
+  // transition notifies normally.
+  first_subscription = {};
+  second_subscription = {};
+  manifest_broker_state_->InstallCapability(OnDeviceBaseModel::kGemma4);
+  ASSERT_TRUE(component_state_.WaitForRegistration(gemma4.ToInstallTarget()));
+  ASSERT_TRUE(WaitForClient(mojom::OnDeviceFeature::kCompose));
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  int third_count = 0;
+  base::CallbackListSubscription third_subscription =
+      manifest_broker_state_->AddModelsChangedCallback(
+          base::BindLambdaForTesting([&]() { ++third_count; }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(third_count, 0);
+
+  manifest_broker_state_->UninstallCapability(OnDeviceBaseModel::kGemma4);
+  ASSERT_TRUE(base::test::RunUntil([&]() { return third_count == 1; }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(third_count, 1);
+}
+
+TEST_F(
+    ManifestAssetManagerTest,
+    ModelsChangedCallbackManifestVersionBumpSuppressesTransientAndHealsAfterInit) {
+  DummyAsset gemma4_v1 = DummyAsset::For("compose")
+                             .WithAssetId("gemma4_component")
+                             .WithVersion("1.0.0.0");
+  usage_tracker_.RaisePriority(gemma4_v1.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  MakeAssetsInstallable(DummyManifest().Add(gemma4_v1));
+  Startup();
+  ASSERT_TRUE(WaitForClient(mojom::OnDeviceFeature::kCompose));
+
+  {
+    auto models = GetModels();
+    ASSERT_EQ(models.size(), 1u);
+    EXPECT_EQ(models[0].base_model, OnDeviceBaseModel::kGemma4);
+    EXPECT_EQ(models[0].status, OnDeviceModelControl::ModelStatus::kReady);
+  }
+
+  int models_changed_count = 0;
+  base::CallbackListSubscription subscription =
+      manifest_broker_state_->AddModelsChangedCallback(
+          base::BindLambdaForTesting([&]() { ++models_changed_count; }));
+
+  // 1. A no-op manifest update (same models and versions) does not notify.
+  UpdateManifest(DummyManifest().Add(gemma4_v1));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(models_changed_count, 0);
+
+  // 2. A `v1 -> v2` manifest bump without any mid-registration `GetModels()`
+  // pull suppresses notifications during `SetRegistering()` and stays silent
+  // once `(kReady, v1_dir)` settles unchanged.
+  component_state_.SetDeferRegistrationCallbacks(true);
+  DummyAsset gemma4_v2 = gemma4_v1.WithVersion("2.0.0.0");
+  UpdateManifest(DummyManifest().Add(gemma4_v2));
+  ASSERT_TRUE(
+      component_state_.WaitForRegistration(gemma4_v2.ToInstallTarget()));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(models_changed_count, 0);
+
+  component_state_.SetDeferRegistrationCallbacks(false);
+  component_state_.RunPendingRegistrations();
+  task_environment_.FastForwardBy(base::TimeDelta());
+  {
+    auto assets = GetBrokerAssets();
+    ASSERT_EQ(assets.size(), 1u);
+    ASSERT_EQ(assets[0]->version, "2.0.0.0");
+    ASSERT_NE(assets[0]->state, mojom::BrokerAssetState::kRegistering);
+  }
+  EXPECT_EQ(models_changed_count, 0);
+
+  // 3. Pause registration callbacks to observe the `SetRegistering()` window of
+  // a `v2 -> v3` manifest bump (with v3 not yet installable) when a caller
+  // pulls `GetModels()` mid-registration.
+  component_state_.SetDeferRegistrationCallbacks(true);
+  DummyAsset gemma4_v3 = gemma4_v1.WithVersion("3.0.0.0");
+  UpdateManifest(DummyManifest().Add(gemma4_v3));
+  ASSERT_TRUE(
+      component_state_.WaitForRegistration(gemma4_v3.ToInstallTarget()));
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  // Notifications are suppressed while `SetRegistering()` is in flight, even
+  // though a concurrent `GetModels()` pull observes transient `kDownloadable`.
+  EXPECT_EQ(models_changed_count, 0);
+  {
+    auto models = GetModels();
+    ASSERT_EQ(models.size(), 1u);
+    EXPECT_EQ(models[0].base_model, OnDeviceBaseModel::kGemma4);
+    EXPECT_EQ(models[0].status,
+              OnDeviceModelControl::ModelStatus::kDownloadable);
+  }
+  EXPECT_EQ(models_changed_count, 0);
+
+  // Because `GetModels()` observed transient state during `SetRegistering()`,
+  // once `(kReady, v1_dir)` settles the callback fires to heal the caller even
+  // though `(kReady, v1_dir)` matches the pre-bump state.
+  component_state_.SetDeferRegistrationCallbacks(false);
+  component_state_.RunPendingRegistrations();
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return models_changed_count == 1; }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(models_changed_count, 1);
+  {
+    auto models = GetModels();
+    ASSERT_EQ(models.size(), 1u);
+    EXPECT_EQ(models[0].base_model, OnDeviceBaseModel::kGemma4);
+    EXPECT_EQ(models[0].status, OnDeviceModelControl::ModelStatus::kReady);
+    EXPECT_GT(models[0].size_bytes, 0u);
+  }
+}
+
+TEST_F(ManifestAssetManagerTest,
+       ModelsChangedCallbackManifestUpdateDuringInFlightRegistration) {
+  DummyAsset gemma4_v1 = DummyAsset::For("compose")
+                             .WithAssetId("gemma4_component")
+                             .WithVersion("1.0.0.0");
+  usage_tracker_.RaisePriority(gemma4_v1.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  MakeAssetsInstallable(DummyManifest().Add(gemma4_v1));
+  Startup();
+  ASSERT_TRUE(WaitForClient(mojom::OnDeviceFeature::kCompose));
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  int models_changed_count = 0;
+  base::CallbackListSubscription subscription =
+      manifest_broker_state_->AddModelsChangedCallback(
+          base::BindLambdaForTesting([&]() { ++models_changed_count; }));
+
+  // Start registering `v2` (not yet installable) and pause registration
+  // callbacks.
+  component_state_.SetDeferRegistrationCallbacks(true);
+  DummyAsset gemma4_v2 = gemma4_v1.WithVersion("2.0.0.0");
+  UpdateManifest(DummyManifest().Add(gemma4_v2));
+  ASSERT_TRUE(
+      component_state_.WaitForRegistration(gemma4_v2.ToInstallTarget()));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(models_changed_count, 0);
+
+  // While `v2` is still registering, deliver a newer manifest targeting `v3`.
+  DummyAsset gemma4_v3 = gemma4_v1.WithVersion("3.0.0.0");
+  UpdateManifest(DummyManifest().Add(gemma4_v3));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  {
+    auto assets = GetBrokerAssets();
+    ASSERT_EQ(assets.size(), 1u);
+    ASSERT_EQ(assets[0]->version, "3.0.0.0");
+  }
+  EXPECT_EQ(models_changed_count, 0);
+
+  // Completing `v2`'s registration finishes `v3`'s solution factory init and
+  // immediately starts registering `v3` (`SetRegistering("3.0.0.0")`).
+  // Notifications must stay suppressed while `v3` is still registering instead
+  // of emitting transient `kDownloadable`.
+  component_state_.RunPendingRegistrations();
+  ASSERT_TRUE(
+      component_state_.WaitForRegistration(gemma4_v3.ToInstallTarget()));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(models_changed_count, 0);
+
+  // Once `v3` registration completes and `(kReady, v1_dir)` settles (with no
+  // mid-registration `GetModels()` pull), no notification fires because the
+  // visible snapshot is unchanged.
+  component_state_.SetDeferRegistrationCallbacks(false);
+  component_state_.RunPendingRegistrations();
+  task_environment_.FastForwardBy(base::TimeDelta());
+  {
+    auto assets = GetBrokerAssets();
+    ASSERT_EQ(assets.size(), 1u);
+    ASSERT_EQ(assets[0]->version, "3.0.0.0");
+    ASSERT_NE(assets[0]->state, mojom::BrokerAssetState::kRegistering);
+  }
+  EXPECT_EQ(models_changed_count, 0);
+  {
+    auto models = GetModels();
+    ASSERT_EQ(models.size(), 1u);
+    EXPECT_EQ(models[0].base_model, OnDeviceBaseModel::kGemma4);
+    EXPECT_EQ(models[0].status, OnDeviceModelControl::ModelStatus::kReady);
+    EXPECT_GT(models[0].size_bytes, 0u);
+  }
+
+  // Subsequent actual changes (installing `v3`) still notify normally.
+  MakeAssetInstallable(gemma4_v3);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return models_changed_count == 1; }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(models_changed_count, 1);
+}
+
+TEST_F(ManifestAssetManagerTest,
+       ModelsChangedCallbackEmitsOnEvictionPrefChangeViaUpdateRegistrations) {
+  base::test::ScopedFeatureList eviction_feature;
+  eviction_feature.InitAndEnableFeature(kOnDeviceModelEviction);
+  local_state_.local_state().SetBoolean(
+      model_execution::prefs::localstate::
+          kOnDeviceAiAutoRemoveUnusedModelsEnabled,
+      false);
+
+  DummyAsset gemma4 =
+      DummyAsset::For("compose").WithAssetId("gemma4_component");
+  usage_tracker_.RaisePriority(gemma4.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  MakeAssetsInstallable(DummyManifest().Add(gemma4));
+  Startup();
+  ASSERT_TRUE(WaitForClient(mojom::OnDeviceFeature::kCompose));
+
+  // Advance past the retention period and restart so `gemma4` starts at
+  // `kEvictable` priority while auto-removal is disabled (retained as
+  // `kReady`).
+  task_environment_.FastForwardBy(base::Days(46));
+  SimulateShutdown();
+  Startup();
+  ASSERT_TRUE(WaitForClient(mojom::OnDeviceFeature::kCompose));
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  int models_changed_count = 0;
+  base::CallbackListSubscription subscription =
+      manifest_broker_state_->AddModelsChangedCallback(
+          base::BindLambdaForTesting([&]() { ++models_changed_count; }));
+
+  // Enabling auto-removal invokes `UpdateRegistrations()` directly via
+  // `PrefChangeRegistrar` (without `RecomputeAssetPriorities()`), marking
+  // `gemma4` as `kUninstalling` and notifying before the delayed
+  // `UninstallComponent()` / `OnAssetUninstalled()` runs.
+  local_state_.local_state().SetBoolean(
+      model_execution::prefs::localstate::
+          kOnDeviceAiAutoRemoveUnusedModelsEnabled,
+      true);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_FALSE(component_state_.WasUninstallRequested(gemma4.public_key));
+  EXPECT_EQ(models_changed_count, 1);
+  {
+    auto models = GetModels();
+    ASSERT_EQ(models.size(), 1u);
+    EXPECT_EQ(models[0].base_model, OnDeviceBaseModel::kGemma4);
+    EXPECT_EQ(models[0].status,
+              OnDeviceModelControl::ModelStatus::kDownloadable);
+  }
+
+  // Completing the delayed uninstall does not emit a duplicate notification.
+  ASSERT_TRUE(component_state_.WaitForUninstall(gemma4.public_key));
+  task_environment_.FastForwardBy(base::Seconds(2));
+  EXPECT_EQ(models_changed_count, 1);
+}
+
+TEST_F(ManifestAssetManagerTest,
+       ModelsChangedCallbackEmitsOnUninstallTransitions) {
+  DummyAsset gemma4 =
+      DummyAsset::For("compose").WithAssetId("gemma4_component");
+  DummyAsset nano =
+      DummyAsset::For("test").WithAssetId("nano_v3_gpu_component");
+  usage_tracker_.RaisePriority(gemma4.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  usage_tracker_.RaisePriority(nano.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  MakeAssetsInstallable(DummyManifest().Add(gemma4).Add(nano));
+  Startup();
+  ASSERT_TRUE(WaitForClient(mojom::OnDeviceFeature::kCompose));
+  ASSERT_TRUE(WaitForClient(mojom::OnDeviceFeature::kTest));
+
+  TestModelControlObserver observer;
+  base::ScopedObservation<OnDeviceModelControl, OnDeviceModelControl::Observer>
+      observation(&observer);
+  observation.Observe(manifest_broker_state_.get());
+
+  int models_changed_count = 0;
+  base::CallbackListSubscription subscription =
+      manifest_broker_state_->AddModelsChangedCallback(
+          base::BindLambdaForTesting([&]() { ++models_changed_count; }));
+
+  // 1. `UninstallCapability()` with stale disk space (> 10s) and deferred disk
+  // evaluation immediately notifies via `RecomputeAssetPriorities()`, and does
+  // not duplicate on delayed uninstall.
+  task_environment_.FastForwardBy(kDiskSpaceFreshnessThreshold +
+                                  base::Seconds(1));
+  component_state_.SetDeferDiskSpaceCallbacks(true);
+  manifest_broker_state_->UninstallCapability(OnDeviceBaseModel::kGemma4);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return models_changed_count == 1; }));
+  {
+    auto models = GetModels();
+    ASSERT_EQ(models.size(), 2u);
+    EXPECT_EQ(models[0].base_model, OnDeviceBaseModel::kV3NanoGpu);
+    EXPECT_EQ(models[0].status, OnDeviceModelControl::ModelStatus::kReady);
+    EXPECT_EQ(models[1].base_model, OnDeviceBaseModel::kGemma4);
+    EXPECT_EQ(models[1].status,
+              OnDeviceModelControl::ModelStatus::kDownloadable);
+  }
+
+  component_state_.SetDeferDiskSpaceCallbacks(false);
+  component_state_.RunPendingDiskSpaceCallbacks();
+  ASSERT_TRUE(component_state_.WaitForUninstall(gemma4.public_key));
+  task_environment_.FastForwardBy(base::Seconds(2));
+  EXPECT_EQ(models_changed_count, 1);
+  EXPECT_THAT(observer.uninstalled_events_,
+              testing::ElementsAre(OnDeviceBaseModel::kGemma4));
+
+  // 2. `UninstallModels()` coalesces multi-model removal into a single
+  // notification and does not duplicate on completion.
+  manifest_broker_state_->InstallCapability(OnDeviceBaseModel::kGemma4);
+  ASSERT_TRUE(component_state_.WaitForRegistration(gemma4.ToInstallTarget()));
+  ASSERT_TRUE(WaitForClient(mojom::OnDeviceFeature::kCompose));
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  models_changed_count = 0;
+  manifest_broker_state_->UninstallModels();
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return models_changed_count == 1; }));
+  {
+    auto models = GetModels();
+    ASSERT_EQ(models.size(), 2u);
+    EXPECT_EQ(models[0].status,
+              OnDeviceModelControl::ModelStatus::kDownloadable);
+    EXPECT_EQ(models[1].status,
+              OnDeviceModelControl::ModelStatus::kDownloadable);
+  }
+  ASSERT_TRUE(component_state_.WaitForUninstall(gemma4.public_key));
+  ASSERT_TRUE(component_state_.WaitForUninstall(nano.public_key));
+  task_environment_.FastForwardBy(base::Seconds(2));
+  EXPECT_EQ(models_changed_count, 1);
+
+  // 3. `SimulateExternalUninstall()` notifies even with stale disk space
+  // (where `UpdateRegistrations()` early-returns).
+  manifest_broker_state_->InstallCapability(OnDeviceBaseModel::kGemma4);
+  ASSERT_TRUE(component_state_.WaitForRegistration(gemma4.ToInstallTarget()));
+  ASSERT_TRUE(WaitForClient(mojom::OnDeviceFeature::kCompose));
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  models_changed_count = 0;
+  component_state_.SetDownloadScenario(
+      TestManifestAssetManagerComponentState::DownloadScenario::kOffline);
+  task_environment_.FastForwardBy(kDiskSpaceFreshnessThreshold +
+                                  base::Seconds(1));
+  component_state_.SetDeferDiskSpaceCallbacks(true);
+  component_state_.SimulateExternalUninstall(gemma4.public_key);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return models_changed_count == 1; }));
+  {
+    auto models = GetModels();
+    ASSERT_EQ(models.size(), 2u);
+    EXPECT_EQ(models[1].base_model, OnDeviceBaseModel::kGemma4);
+    EXPECT_EQ(models[1].status,
+              OnDeviceModelControl::ModelStatus::kDownloadable);
+  }
+  component_state_.SetDeferDiskSpaceCallbacks(false);
+  component_state_.RunPendingDiskSpaceCallbacks();
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(models_changed_count, 1);
+}
+
+TEST_F(ManifestAssetManagerTest,
+       ModelsChangedCallbackEmitsOnUninstallManifestTransition) {
+  DummyAsset gemma4 =
+      DummyAsset::For("compose").WithAssetId("gemma4_component");
+  usage_tracker_.RaisePriority(gemma4.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  MakeAssetsInstallable(DummyManifest().Add(gemma4));
+  Startup();
+  ASSERT_TRUE(WaitForClient(mojom::OnDeviceFeature::kCompose));
+
+  int models_changed_count = 0;
+  base::CallbackListSubscription subscription =
+      manifest_broker_state_->AddModelsChangedCallback(
+          base::BindLambdaForTesting([&]() { ++models_changed_count; }));
+
+  // Turning off `kOnDeviceAiUserSettingsEnabled` switches to an uninstall
+  // manifest and notifies once.
+  local_state_.local_state().SetBoolean(
+      model_execution::prefs::localstate::kOnDeviceAiUserSettingsEnabled,
+      false);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return models_changed_count == 1; }));
+  EXPECT_TRUE(GetModels().empty());
+
+  ASSERT_TRUE(component_state_.WaitForUninstall(gemma4.public_key));
+  task_environment_.FastForwardBy(base::Seconds(2));
+  EXPECT_EQ(models_changed_count, 1);
+
+  // Re-enabling the user setting reloads the manifest and notifies again.
+  component_state_.SetDownloadScenario(
+      TestManifestAssetManagerComponentState::DownloadScenario::kOffline);
+  local_state_.local_state().SetBoolean(
+      model_execution::prefs::localstate::kOnDeviceAiUserSettingsEnabled, true);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return models_changed_count == 2; }));
+  auto models = GetModels();
+  ASSERT_EQ(models.size(), 1u);
+  EXPECT_EQ(models[0].base_model, OnDeviceBaseModel::kGemma4);
+  EXPECT_EQ(models[0].status, OnDeviceModelControl::ModelStatus::kDownloadable);
+}
+
+TEST_F(ManifestAssetManagerTest,
+       ModelsChangedCallbackFiltersHiddenAdaptationsAndDisabledModels) {
+  DummyAsset visible_asset =
+      DummyAsset::For("compose").WithAssetId("nano_v3_gpu_component");
+  DummyAsset hidden_asset =
+      DummyAsset::For("test").WithAssetId("custom_hidden_gemma_asset");
+  DummyAsset adapt_asset = DummyAsset::For("prompt_api").WithVersion("12345");
+  DummyAsset disabled_asset =
+      DummyAsset::For("proofreader").WithAssetId("custom_proofreader_asset");
+
+  MakeAssetInstallable(visible_asset);
+
+  ManifestBuilder builder;
+  builder.Add(
+      visible_asset.asset_id,
+      OnDemandComponent(visible_asset.public_key, visible_asset.version,
+                        proto::MODEL_ID_V3_NANO_GPU,
+                        ModelUiMetadata(proto::MODEL_CATEGORY_GENERAL_PURPOSE,
+                                        "Gemini Nano")));
+  // Explicit model_id without ui_metadata means hidden.
+  builder.Add(hidden_asset.asset_id,
+              OnDemandComponent(hidden_asset.public_key, hidden_asset.version,
+                                proto::MODEL_ID_GEMMA_4));
+  builder.Add(adapt_asset.asset_id,
+              OnDemandComponent(adapt_asset.public_key, adapt_asset.version));
+  // Valid ui_metadata, but disabled by `is_model_enabled_`.
+  builder.Add(
+      disabled_asset.asset_id,
+      OnDemandComponent(
+          disabled_asset.public_key, disabled_asset.version,
+          proto::MODEL_ID_PROOFREADER_SMALL_EXPERT,
+          ModelUiMetadata(proto::MODEL_CATEGORY_PROOFREADING, "Gemma 197M")));
+
+  builder.Add("visible_recipe",
+              BaseModelRecipe(
+                  FileReference(visible_asset.asset_id, "weights.bin"),
+                  BaseModelRecipeArgs(
+                      proto::BaseModelRecipe::BACKEND_TYPE_GPU,
+                      proto::BaseModelRecipe::PERFORMANCE_HINT_HIGHEST_QUALITY,
+                      {}, 100)));
+  builder.Add("hidden_recipe",
+              BaseModelRecipe(
+                  FileReference(hidden_asset.asset_id, "weights.bin"),
+                  BaseModelRecipeArgs(
+                      proto::BaseModelRecipe::BACKEND_TYPE_GPU,
+                      proto::BaseModelRecipe::PERFORMANCE_HINT_HIGHEST_QUALITY,
+                      {}, 100)));
+  builder.Add("adapt_recipe",
+              AdaptationRecipe("visible_recipe",
+                               FileReference(adapt_asset.asset_id,
+                                             "adaptation_weights.bin")));
+  builder.Add(
+      "disabled_recipe",
+      BaseModelRecipe(
+          FileReference(disabled_asset.asset_id, "weights.bin"),
+          BaseModelRecipeArgs(
+              proto::BaseModelRecipe::BACKEND_TYPE_GPU,
+              proto::BaseModelRecipe::PERFORMANCE_HINT_FASTEST_INFERENCE, {},
+              100)));
+
+  builder.Add(
+      "visible_solution",
+      SolutionRecipe("visible_recipe", FileReference("manifest", "config.pb")));
+  builder.Add(
+      "hidden_solution",
+      SolutionRecipe("hidden_recipe", FileReference("manifest", "config.pb")));
+  builder.Add(
+      "adapt_solution",
+      SolutionRecipe("adapt_recipe", FileReference("manifest", "config.pb")));
+  builder.Add("disabled_solution",
+              SolutionRecipe("disabled_recipe",
+                             FileReference("manifest", "config.pb")));
+
+  builder.Add(DeviceUseCase{DeviceCategory::kGpuHighTier, "compose"},
+              "visible_solution");
+  builder.Add(DeviceUseCase{DeviceCategory::kGpuHighTier, "test"},
+              "hidden_solution");
+  builder.Add(DeviceUseCase{DeviceCategory::kGpuHighTier, "prompt_api"},
+              "adapt_solution");
+  builder.Add(DeviceUseCase{DeviceCategory::kGpuHighTier, "proofreader"},
+              "disabled_solution");
+
+  auto manifest_component =
+      std::make_unique<ManifestComponentDirectory>(builder.Build());
+  manifest_component->Add("config.pb", proto::SolutionConfig());
+  component_state_.UpdateManifest(std::move(manifest_component));
+
+  usage_tracker_.RaisePriority("compose",
+                               UsageTracker::Priority::kUserBlocking);
+
+  Startup(base::BindRepeating(
+      [](OnDeviceBaseModel, OnDeviceModelCategory category) {
+        return category != OnDeviceModelCategory::kProofreading;
+      }));
+  ASSERT_TRUE(WaitForClient(mojom::OnDeviceFeature::kCompose));
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  int models_changed_count = 0;
+  base::CallbackListSubscription subscription =
+      manifest_broker_state_->AddModelsChangedCallback(
+          base::BindLambdaForTesting([&]() { ++models_changed_count; }));
+
+  // Installing and uninstalling a hidden model does not notify.
+  manifest_broker_state_->SetUseCaseRequested("test", true);
+  MakeAssetInstallable(hidden_asset);
+  ASSERT_TRUE(WaitForClient(mojom::OnDeviceFeature::kTest));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(models_changed_count, 0);
+
+  manifest_broker_state_->SetUseCaseRequested("test", false);
+  ASSERT_TRUE(component_state_.WaitForUninstall(hidden_asset.public_key));
+  task_environment_.FastForwardBy(base::Seconds(2));
+  EXPECT_EQ(models_changed_count, 0);
+
+  // Installing and uninstalling an adaptation does not notify.
+  manifest_broker_state_->SetUseCaseRequested("prompt_api", true);
+  component_state_.UpdateModelAdaptation(
+      adapt_asset.public_key,
+      std::make_unique<FakeAdaptationAsset>(FakeAdaptationAsset::Content{
+          .weight = 42,
+      }));
+  ASSERT_TRUE(WaitForClient(mojom::OnDeviceFeature::kPromptApi));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(models_changed_count, 0);
+
+  manifest_broker_state_->SetUseCaseRequested("prompt_api", false);
+  ASSERT_TRUE(component_state_.WaitForUninstall(adapt_asset.public_key));
+  task_environment_.FastForwardBy(base::Seconds(2));
+  EXPECT_EQ(models_changed_count, 0);
+
+  // `is_model_enabled_` only hides `kDownloadable` models: registering a
+  // disabled model while it stays `kDownloadable` does not notify, whereas
+  // installing it (`kReady`) exposes it and uninstalling it hides it again.
+  manifest_broker_state_->SetUseCaseRequested("proofreader", true);
+  ASSERT_TRUE(
+      component_state_.WaitForRegistration(disabled_asset.ToInstallTarget()));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return component_state_.WasOnDemandUpdateRequested(
+        disabled_asset.public_key);
+  }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(models_changed_count, 0);
+
+  MakeAssetInstallable(disabled_asset);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return models_changed_count == 1; }));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(models_changed_count, 1);
+
+  manifest_broker_state_->SetUseCaseRequested("proofreader", false);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return models_changed_count == 2; }));
+  ASSERT_TRUE(component_state_.WaitForUninstall(disabled_asset.public_key));
+  task_environment_.FastForwardBy(base::Seconds(2));
+  EXPECT_EQ(models_changed_count, 2);
+
+  // Uninstalling the visible, enabled model also notifies.
+  manifest_broker_state_->UninstallCapability(OnDeviceBaseModel::kV3NanoGpu);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return models_changed_count == 3; }));
+}
+
+TEST_F(ManifestAssetManagerTest,
+       ModelsChangedCallbackSkipsModelEnabledChecksWithoutSubscribers) {
+  DummyAsset gemma4_v1 = DummyAsset::For("compose")
+                             .WithAssetId("gemma4_component")
+                             .WithVersion("1.0.0.0");
+  UpdateManifest(DummyManifest().Add(gemma4_v1));
+
+  int is_model_enabled_calls = 0;
+  Startup(
+      base::BindLambdaForTesting([&](OnDeviceBaseModel, OnDeviceModelCategory) {
+        ++is_model_enabled_calls;
+        return true;
+      }));
+
+  // An `OnDeviceModelControl::Observer` (e.g. `AIPageActionController`) stays
+  // attached throughout startup, install, manifest update, and uninstall, but
+  // without any `AddModelsChangedCallback()` subscriber `is_model_enabled_`
+  // must never be evaluated.
+  TestModelControlObserver observer;
+  base::ScopedObservation<OnDeviceModelControl, OnDeviceModelControl::Observer>
+      observation(&observer);
+  observation.Observe(manifest_broker_state_.get());
+
+  // Install via use case request.
+  manifest_broker_state_->SetUseCaseRequested(gemma4_v1.use_case, true);
+  ASSERT_TRUE(
+      component_state_.WaitForRegistration(gemma4_v1.ToInstallTarget()));
+  MakeAssetInstallable(gemma4_v1);
+  ASSERT_TRUE(WaitForClient(mojom::OnDeviceFeature::kCompose));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_THAT(observer.installed_events_,
+              testing::ElementsAre(OnDeviceBaseModel::kGemma4));
+  EXPECT_EQ(is_model_enabled_calls, 0);
+
+  // Manifest update and version upgrade.
+  DummyAsset gemma4_v2 = gemma4_v1.WithVersion("2.0.0.0");
+  MakeAssetsInstallable(DummyManifest().Add(gemma4_v2));
+  ASSERT_TRUE(
+      component_state_.WaitForRegistration(gemma4_v2.ToInstallTarget()));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  {
+    auto assets = GetBrokerAssets();
+    ASSERT_EQ(assets.size(), 1u);
+    ASSERT_EQ(assets[0]->version, "2.0.0.0");
+    ASSERT_EQ(assets[0]->state, mojom::BrokerAssetState::kReady);
+  }
+  EXPECT_EQ(is_model_enabled_calls, 0);
+
+  // Uninstall via use case release.
+  manifest_broker_state_->SetUseCaseRequested(gemma4_v2.use_case, false);
+  ASSERT_TRUE(component_state_.WaitForUninstall(gemma4_v2.public_key));
+  task_environment_.FastForwardBy(base::Seconds(2));
+  EXPECT_THAT(observer.uninstalled_events_,
+              testing::ElementsAre(OnDeviceBaseModel::kGemma4));
+  EXPECT_EQ(is_model_enabled_calls, 0);
+
+  // Adding a models-changed subscriber evaluates `is_model_enabled_` to seed
+  // the baseline; once unsubscribed, subsequent transitions stop evaluating it.
+  base::CallbackListSubscription subscription =
+      manifest_broker_state_->AddModelsChangedCallback(base::DoNothing());
+  EXPECT_GT(is_model_enabled_calls, 0);
+
+  subscription = {};
+  is_model_enabled_calls = 0;
+  manifest_broker_state_->SetUseCaseRequested(gemma4_v2.use_case, true);
+  ASSERT_TRUE(
+      component_state_.WaitForRegistration(gemma4_v2.ToInstallTarget()));
+  ASSERT_TRUE(WaitForClient(mojom::OnDeviceFeature::kCompose));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(is_model_enabled_calls, 0);
 }
 
 TEST_F(ManifestAssetManagerTest, ModelInstallStateFromExistingPrefs) {

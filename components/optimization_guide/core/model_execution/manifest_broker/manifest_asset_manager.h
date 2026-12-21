@@ -16,6 +16,7 @@
 #include "base/byte_size.h"
 #include "base/containers/flat_set.h"
 #include "base/files/file_path.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
@@ -131,7 +132,8 @@ class ManifestAssetManager : public UsageTracker::Observer,
   // Constructs a ManifestAssetManager, and begins providing assets for the
   // given `manifest_state`. `ledger`, `disk_space_status`, `model_observers`,
   // and other referenced objects are retained and must outlive
-  // `ManifestAssetManager`.
+  // `ManifestAssetManager`. `on_capabilities_changed` is invoked after state
+  // updates that can affect `GetCapabilities()`.
   ManifestAssetManager(
       PrefService& local_state,
       UsageTracker& usage_tracker,
@@ -140,7 +142,8 @@ class ManifestAssetManager : public UsageTracker::Observer,
       ManifestAssetManagerDelegate& delegate,
       component_updater::ComponentUpdateService* component_update_service,
       base::ObserverList<OnDeviceModelControl::Observer>& model_observers,
-      std::unique_ptr<PerManifestState> manifest_state);
+      std::unique_ptr<PerManifestState> manifest_state,
+      base::RepeatingClosure on_capabilities_changed);
   ~ManifestAssetManager() override;
 
   ManifestAssetManager(const ManifestAssetManager&) = delete;
@@ -184,6 +187,11 @@ class ManifestAssetManager : public UsageTracker::Observer,
   // Deduplicated by model ID; does not apply feature-flag filtering.
   std::vector<std::pair<OnDeviceModelControl::ModelInfo, base::FilePath>>
   GetCapabilities() const;
+
+  // Returns whether any manifest capability with a known model ID and valid UI
+  // metadata has an in-flight registration whose on-disk state has not yet
+  // settled (`ComponentState::kRegistering`).
+  bool HasPendingCapabilityRegistrations() const;
 
   // ManifestAssetManagerDelegate::AssetManager:
   void OnAssetReady(const std::string& public_key,
@@ -351,6 +359,8 @@ class ManifestAssetManager : public UsageTracker::Observer,
   raw_ptr<component_updater::ComponentUpdateService> component_update_service_;
   const raw_ref<base::ObserverList<OnDeviceModelControl::Observer>>
       model_observers_ GUARDED_BY_CONTEXT(sequence_checker_);
+  base::RepeatingClosure on_capabilities_changed_
+      GUARDED_BY_CONTEXT(sequence_checker_);
 
   // Tracks the state of all components known to the broker, owned by
   // `ManifestBrokerState`. Keyed by the component public key hex and computed

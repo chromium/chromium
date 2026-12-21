@@ -16,10 +16,12 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/to_string.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/trace_event/trace_event.h"
 #include "base/types/expected.h"
@@ -308,7 +310,9 @@ void ManifestBrokerState::OnManifestUpdated(
     disk_space_status_.EnsureEvaluated();
     asset_manager_ = std::make_unique<ManifestAssetManager>(
         *local_state_, usage_tracker_, ledger_, disk_space_status_, *delegate_,
-        component_update_service_, model_observers_, std::move(manifest_state));
+        component_update_service_, model_observers_, std::move(manifest_state),
+        base::BindRepeating(&ManifestBrokerState::ScheduleModelsChangedCheck,
+                            weak_ptr_factory_.GetWeakPtr()));
   } else {
     asset_manager_->UpdateManifestState(std::move(manifest_state));
   }
@@ -320,6 +324,9 @@ void ManifestBrokerState::FinishManifestInitialization() {
   delegate_->SetDiskSpaceCheckPriority(
       ManifestMonitorDelegate::DiskSpaceCheckReason::kInitialization,
       /*user_visible=*/false);
+  // Schedule the post-init flush before completing `broker_init_` so it runs
+  // ahead of any queued `GetModels()` ThreadPool replies on this sequence.
+  ScheduleModelsChangedCheck();
   broker_init_.Complete(GetPossibleOnDeviceCapabilities());
 }
 
@@ -453,7 +460,7 @@ void ManifestBrokerState::UninstallModels() {
       weak_ptr_factory_.GetWeakPtr()));
 }
 
-std::vector<std::pair<OnDeviceModelControl::ModelInfo, base::FilePath>>
+ManifestBrokerState::CapabilityList
 ManifestBrokerState::GetVisibleCapabilities() const {
   if (!asset_manager_) {
     return {};
@@ -498,6 +505,8 @@ void ManifestBrokerState::GetModels(ModelsCallback callback) {
         std::vector<std::pair<ModelInfo, base::FilePath>> models_with_paths;
         if (self) {
           models_with_paths = self->GetVisibleCapabilities();
+          self->models_changed_notifier_.ResetBaselineIfChangedWhilePaused(
+              models_with_paths);
         }
         base::ThreadPool::PostTaskAndReplyWithResult(
             FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
@@ -547,6 +556,81 @@ void ManifestBrokerState::AddObserver(
 void ManifestBrokerState::RemoveObserver(
     OnDeviceModelControl::Observer* observer) {
   model_observers_.RemoveObserver(observer);
+}
+
+ManifestBrokerState::ModelsChangedNotifier::ModelsChangedNotifier(
+    const ManifestBrokerState& state)
+    : state_(state) {
+  callbacks_.set_removal_callback(base::BindRepeating(
+      &ModelsChangedNotifier::OnCallbackRemoved, base::Unretained(this)));
+}
+
+ManifestBrokerState::ModelsChangedNotifier::~ModelsChangedNotifier() = default;
+
+base::CallbackListSubscription
+ManifestBrokerState::ModelsChangedNotifier::AddCallback(
+    base::RepeatingClosure callback) {
+  const bool was_empty = callbacks_.empty();
+  auto subscription = callbacks_.Add(std::move(callback));
+  if (was_empty && state_->CanNotifyModelsChanged()) {
+    last_notified_capabilities_ = state_->GetVisibleCapabilities();
+  }
+  return subscription;
+}
+
+void ManifestBrokerState::ModelsChangedNotifier::ScheduleCheck() {
+  if (callbacks_.empty() || !state_->CanNotifyModelsChanged() ||
+      check_pending_) {
+    return;
+  }
+  check_pending_ = true;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(&ModelsChangedNotifier::Flush,
+                                weak_ptr_factory_.GetWeakPtr()));
+}
+
+void ManifestBrokerState::ModelsChangedNotifier::
+    ResetBaselineIfChangedWhilePaused(const CapabilityList& observed) {
+  if (!callbacks_.empty() && !state_->CanNotifyModelsChanged() &&
+      last_notified_capabilities_.has_value() &&
+      observed != *last_notified_capabilities_) {
+    last_notified_capabilities_.reset();
+  }
+}
+
+void ManifestBrokerState::ModelsChangedNotifier::Flush() {
+  check_pending_ = false;
+  if (callbacks_.empty() || !state_->CanNotifyModelsChanged()) {
+    return;
+  }
+  CapabilityList current = state_->GetVisibleCapabilities();
+  if (last_notified_capabilities_.has_value() &&
+      current == *last_notified_capabilities_) {
+    return;
+  }
+  last_notified_capabilities_ = std::move(current);
+  callbacks_.Notify();
+}
+
+void ManifestBrokerState::ModelsChangedNotifier::OnCallbackRemoved() {
+  if (callbacks_.empty()) {
+    last_notified_capabilities_.reset();
+  }
+}
+
+base::CallbackListSubscription ManifestBrokerState::AddModelsChangedCallback(
+    base::RepeatingClosure callback) {
+  return models_changed_notifier_.AddCallback(std::move(callback));
+}
+
+bool ManifestBrokerState::CanNotifyModelsChanged() const {
+  return manifest_initialization_complete_ &&
+         (!asset_manager_ ||
+          !asset_manager_->HasPendingCapabilityRegistrations());
+}
+
+void ManifestBrokerState::ScheduleModelsChangedCheck() {
+  models_changed_notifier_.ScheduleCheck();
 }
 
 void ManifestBrokerState::ResetModelCrashCount() {

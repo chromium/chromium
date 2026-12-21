@@ -15,6 +15,7 @@
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_forward.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/timer/elapsed_timer.h"
@@ -46,10 +47,11 @@ class ManifestBrokerState final : public OnDeviceCapability,
  public:
   // Callback returning whether a `kDownloadable` model from the manifest is
   // enabled for user-facing `OnDeviceModelControl` surfaces (e.g. client-side
-  // feature flags). Only gates `kDownloadable` visibility in `GetModels()` /
-  // `GetModelStatus()` and `InstallCapability()`; does not hide or block
-  // uninstall of installed/in-progress models, and does not gate background
-  // downloads or execution.
+  // feature flags). Only gates `kDownloadable` visibility in `GetModels()`,
+  // `GetModelStatus()`, and `AddModelsChangedCallback()`, as well as
+  // `InstallCapability()`; does not hide or block uninstall of
+  // installed/in-progress models, and does not gate background downloads or
+  // execution.
   using IsModelEnabledCallback =
       base::RepeatingCallback<bool(OnDeviceBaseModel, OnDeviceModelCategory)>;
 
@@ -96,6 +98,8 @@ class ManifestBrokerState final : public OnDeviceCapability,
       OnDeviceBaseModel base_model) const override;
   void AddObserver(OnDeviceModelControl::Observer* observer) override;
   void RemoveObserver(OnDeviceModelControl::Observer* observer) override;
+  base::CallbackListSubscription AddModelsChangedCallback(
+      base::RepeatingClosure callback) override;
 
   // mojom::ModelBrokerDebug, OnDeviceModelControl
   void UninstallModels() override;
@@ -152,10 +156,42 @@ class ManifestBrokerState final : public OnDeviceCapability,
       const std::string& use_case,
       mojo::PendingRemote<on_device_model::mojom::DownloadObserver> observer);
 
+  using CapabilityList =
+      std::vector<std::pair<OnDeviceModelControl::ModelInfo, base::FilePath>>;
+
+  // Coalesces and deduplicates `AddModelsChangedCallback()` notifications,
+  // keeping a cached snapshot only while at least one subscriber is active.
+  class ModelsChangedNotifier {
+   public:
+    explicit ModelsChangedNotifier(const ManifestBrokerState& state);
+    ~ModelsChangedNotifier();
+    ModelsChangedNotifier(const ModelsChangedNotifier&) = delete;
+    ModelsChangedNotifier& operator=(const ModelsChangedNotifier&) = delete;
+
+    base::CallbackListSubscription AddCallback(base::RepeatingClosure callback);
+    void ScheduleCheck();
+    // Clears the cached baseline if subscribers exist, notifications are
+    // paused, and `observed` differs from the cached snapshot, so callbacks
+    // fire once settled to heal the caller.
+    void ResetBaselineIfChangedWhilePaused(const CapabilityList& observed);
+
+   private:
+    void Flush();
+    void OnCallbackRemoved();
+
+    const raw_ref<const ManifestBrokerState> state_;
+    base::RepeatingClosureList callbacks_;
+    std::optional<CapabilityList> last_notified_capabilities_;
+    bool check_pending_ = false;
+    base::WeakPtrFactory<ModelsChangedNotifier> weak_ptr_factory_{this};
+  };
+
   // Returns `asset_manager_` capabilities, filtering out `kDownloadable`
   // models that are disabled by `is_model_enabled_`.
-  std::vector<std::pair<OnDeviceModelControl::ModelInfo, base::FilePath>>
-  GetVisibleCapabilities() const;
+  CapabilityList GetVisibleCapabilities() const;
+
+  bool CanNotifyModelsChanged() const;
+  void ScheduleModelsChangedCheck();
 
   // Notify `debug_observers_` of changes to the broker's internal state.
   void NotifyObserversOfBrokerStateChange();
@@ -184,6 +220,7 @@ class ManifestBrokerState final : public OnDeviceCapability,
   ManifestMonitor manifest_monitor_;
   ManifestValidator manifest_validator_;
   base::ObserverList<OnDeviceModelControl::Observer> model_observers_;
+  ModelsChangedNotifier models_changed_notifier_{*this};
   AssetLedger ledger_{*local_state_};
   std::unique_ptr<ManifestAssetManager> asset_manager_;
   mojo::ReceiverSet<ModelBrokerDebug> receivers_;
