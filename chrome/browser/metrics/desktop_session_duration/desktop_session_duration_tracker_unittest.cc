@@ -7,7 +7,6 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/task_environment.h"
-#include "base/threading/platform_thread.h"
 #include "chrome/common/chrome_switches.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/input/web_keyboard_event.h"
@@ -31,8 +30,8 @@ class MockDesktopSessionDurationTracker : public DesktopSessionDurationTracker {
 
   bool is_timeout() const { return time_out_; }
 
-  using DesktopSessionDurationTracker::OnAudioStart;
   using DesktopSessionDurationTracker::OnAudioEnd;
+  using DesktopSessionDurationTracker::OnAudioStart;
 
  protected:
   void OnTimerFired() override {
@@ -98,12 +97,12 @@ class DesktopSessionDurationTrackerTest : public testing::Test {
     EXPECT_LE(bucket.min, max_expected_value);
   }
 
+ protected:
+  base::test::SingleThreadTaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   base::HistogramTester histogram_tester_;
   MockDesktopSessionDurationTracker instance_;
   MockDesktopSessionObserver observer_;
-
- private:
-  base::test::SingleThreadTaskEnvironment task_environment_;
 };
 
 }  // namespace
@@ -166,9 +165,8 @@ TEST_F(DesktopSessionDurationTrackerTest, TestUserEvent) {
   histogram_tester_.ExpectTotalCount("Session.TotalDuration", 0);
 
   // Wait until the session expires.
-  while (!instance_.is_timeout()) {
-    base::RunLoop().RunUntilIdle();
-  }
+  task_environment_.FastForwardBy(kInactivityTimeoutForTesting);
+  EXPECT_TRUE(instance_.is_timeout());
 
   EXPECT_FALSE(instance_.in_session());
   EXPECT_TRUE(instance_.is_visible());
@@ -197,9 +195,8 @@ TEST_F(DesktopSessionDurationTrackerTest, TestAudioEvent) {
   histogram_tester_.ExpectTotalCount("Session.TotalDuration", 0);
 
   // Wait until the session expires.
-  while (!instance_.is_timeout()) {
-    base::RunLoop().RunUntilIdle();
-  }
+  task_environment_.FastForwardBy(kInactivityTimeoutForTesting);
+  EXPECT_TRUE(instance_.is_timeout());
 
   EXPECT_FALSE(instance_.in_session());
   EXPECT_FALSE(instance_.is_visible());
@@ -214,9 +211,8 @@ TEST_F(DesktopSessionDurationTrackerTest, TestInputTimeoutDiscount) {
   histogram_tester_.ExpectTotalCount("Session.TotalDuration", 0);
 
   // Wait until the session expires.
-  while (!instance_.is_timeout()) {
-    base::RunLoop().RunUntilIdle();
-  }
+  task_environment_.FastForwardBy(kInactivityTimeoutForTesting);
+  EXPECT_TRUE(instance_.is_timeout());
   base::TimeTicks after_session_end = base::TimeTicks::Now();
 
   ExpectTotalDuration(after_session_end - before_session_start -
@@ -229,14 +225,10 @@ TEST_F(DesktopSessionDurationTrackerTest, TestVisibilityTimeoutDiscount) {
   instance_.OnUserEvent(std::nullopt);  // This should start the session
   histogram_tester_.ExpectTotalCount("Session.TotalDuration", 0);
 
-  // Sleep a little while.
-  base::TimeDelta kDelay = base::Seconds(2);
-  while (true) {
-    base::TimeDelta elapsed = base::TimeTicks::Now() - before_session_start;
-    if (elapsed >= kDelay)
-      break;
-    base::PlatformThread::Sleep(kDelay);
-  }
+  // Advance the clock past `kDelay` without firing the inactivity timer so the
+  // session ends via visibility change rather than timeout.
+  constexpr base::TimeDelta kDelay = base::Seconds(2);
+  task_environment_.AdvanceClock(kDelay);
 
   // End the session via visibility change.
   instance_.OnVisibilityChanged(false, kDelay);
@@ -263,9 +255,8 @@ TEST_F(DesktopSessionDurationTrackerTest, TestObserver) {
   histogram_tester_.ExpectTotalCount("Session.TotalDuration", 0);
 
   // Wait until the session expires.
-  while (!instance_.is_timeout()) {
-    base::RunLoop().RunUntilIdle();
-  }
+  task_environment_.FastForwardBy(kInactivityTimeoutForTesting);
+  EXPECT_TRUE(instance_.is_timeout());
 
   EXPECT_FALSE(instance_.in_session());
   EXPECT_TRUE(instance_.is_visible());
@@ -301,7 +292,7 @@ TEST_F(DesktopSessionDurationTrackerTest, TestNoDoubleEndSession) {
 
   // When the timeout expires, observers shouldn't be notified again and the
   // histogram shouldn't be recorded again.
-  base::PlatformThread::Sleep(kInactivityTimeoutForTesting * 2);
+  task_environment_.FastForwardBy(kInactivityTimeoutForTesting * 2);
   EXPECT_EQ(observer_.session_ended_count(), 1);
   EXPECT_EQ(observer_.session_started_count(), 1);
   histogram_tester_.ExpectTotalCount("Session.TotalDuration", 1);
