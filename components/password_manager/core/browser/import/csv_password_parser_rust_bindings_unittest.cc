@@ -23,6 +23,11 @@ std::string_view ToStringView(rs::SliceRef<const uint8_t> slice) {
   return base::as_string_view(slice.to_span());
 }
 
+std::string_view ToStringView(const rs::Vec<uint8_t>& vec) {
+  return vec.empty() ? std::string_view()
+                     : base::as_string_view(base::span(vec));
+}
+
 // Tests that `consume_csv_line` splits off the first line at the first `\r\n`
 // outside quotes, keeping the quoted line break as part of the line and
 // returning the remaining data in `rest`.
@@ -101,6 +106,47 @@ TEST(CSVPasswordParserRustBindingsTest, ParseCsvHeaderErrors) {
                   base::as_byte_span(std::string_view("url,user")))
                   .status ==
               csv_rust::header_parser::ParseStatus::SemanticError::Make());
+}
+
+// Tests that `parse_csv_row` returns the unescaped credential fields of a row,
+// using the column indices returned by `parse_csv_header`.
+TEST(CSVPasswordParserRustBindingsTest, ParseCsvRow) {
+  constexpr std::string_view kCsv =
+      "url,username,password,note\n\"http://a.com\",\"u\"\"ser\",pwd,note";
+  csv_rust::header_parser::HeaderParseResult header =
+      csv_rust::header_parser::parse_csv_header(base::as_byte_span(kCsv));
+  ASSERT_TRUE(header.status ==
+              csv_rust::header_parser::ParseStatus::Ok::Make());
+
+  csv_rust::row_parser::ParsedCsvPassword password =
+      csv_rust::row_parser::parse_csv_row(header.data_rows, header.columns);
+
+  EXPECT_TRUE(password.status ==
+              csv_rust::header_parser::ParseStatus::Ok::Make());
+  EXPECT_EQ(ToStringView(password.url_raw), "http://a.com");
+  EXPECT_EQ(ToStringView(password.url_unescaped), "http://a.com");
+  EXPECT_EQ(ToStringView(password.username), "u\"ser");
+  EXPECT_EQ(ToStringView(password.password), "pwd");
+  EXPECT_EQ(ToStringView(password.note), "note");
+}
+
+// Tests that `parse_csv_row` reports syntax errors and keeps the fields located
+// before the malformed one.
+TEST(CSVPasswordParserRustBindingsTest, ParseCsvRowSyntaxError) {
+  constexpr std::string_view kCsv =
+      "url,username,password\nhttp://a.com,\"user";
+  csv_rust::header_parser::HeaderParseResult header =
+      csv_rust::header_parser::parse_csv_header(base::as_byte_span(kCsv));
+  ASSERT_TRUE(header.status ==
+              csv_rust::header_parser::ParseStatus::Ok::Make());
+
+  csv_rust::row_parser::ParsedCsvPassword password =
+      csv_rust::row_parser::parse_csv_row(header.data_rows, header.columns);
+
+  EXPECT_TRUE(password.status ==
+              csv_rust::header_parser::ParseStatus::SyntaxError::Make());
+  EXPECT_EQ(ToStringView(password.url_raw), "http://a.com");
+  EXPECT_TRUE(password.username.empty());
 }
 
 }  // namespace

@@ -20,6 +20,7 @@ extern crate alloc;
 
 pub mod field_parser;
 pub mod header_parser;
+pub mod row_parser;
 
 /// The result of splitting one line off the front of some CSV data.
 ///

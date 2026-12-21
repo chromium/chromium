@@ -82,6 +82,7 @@ rust_static_library("csv_password_parser_rust") {
   sources = [
     "rust/field_parser.rs",
     "rust/header_parser.rs",
+    "rust/row_parser.rs",
     crate_root,
   ]
 
@@ -100,6 +101,7 @@ rust_static_library("csv_password_parser_rust_unittests") {
   sources = [
     "rust/field_parser_unittest.rs",
     "rust/header_parser_unittest.rs",
+    "rust/row_parser_unittest.rs",
     crate_root,
   ]
   deps = [

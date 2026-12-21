@@ -218,6 +218,7 @@ std::optional<CSVPassword> CSVPasswordSequence::NextPassword() {
     }
     // LINT.ThenChange(//components/password_manager/core/browser/import/rust/lib.rs:SkipEmptyRows)
 
+    // LINT.IfChange(RowParsing)
     base::expected<GURL, std::string> url = base::unexpected("");
     std::string username;
     std::string password;
@@ -245,6 +246,7 @@ std::optional<CSVPassword> CSVPasswordSequence::NextPassword() {
         note = UnescapeCSVField(**field);
       }
     }
+    // LINT.ThenChange(//components/password_manager/core/browser/import/rust/row_parser.rs:RowParsing)
 
     return CSVPassword(std::move(url), std::move(username), std::move(password),
                        std::move(note), status);
