@@ -626,11 +626,14 @@
 
 # Composer's class initializer doesn't do anything but create an EMPTY object. Marking the
 # initializers as having no side effects can help encourage shrinkers to merge/devirtualize Composer
-# with GapComposer.
+# with GapComposer and LinkComposer.
 -assumenosideeffects public class androidx.compose.runtime.Composer {
     void <clinit>();
 }
 -assumenosideeffects public class androidx.compose.runtime.GapComposer {
+    void <clinit>();
+}
+-assumenosideeffects public class androidx.compose.runtime.LinkComposer {
     void <clinit>();
 }
 
@@ -650,6 +653,13 @@
 
     static void compose*RuntimeError(...);
     static java.lang.Void compose*RuntimeError(...);
+}
+
+# Functions annotated with @NoInline are split out of hot callers on purpose. Keep R8 from
+# inlining them back. Scoped to the classes that use @NoInline: validateKeepRules reports an
+# androidx.compose.runtime.** rule as an unused package-wide rule.
+-keepclassmembers,allowshrinking,allowobfuscation class androidx.compose.runtime.LinkComposer {
+    @androidx.compose.runtime.internal.NoInline <methods>;
 }
 
 # Runtime uses this field to enable group key based stack trace collection.
