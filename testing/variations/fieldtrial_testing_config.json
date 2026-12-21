@@ -14265,7 +14265,7 @@
             ]
         }
     ],
-    "MemoryCacheStrongReference": [
+    "MemoryCacheStrongReferenceAndroid": [
         {
             "platforms": [
                 "android",
