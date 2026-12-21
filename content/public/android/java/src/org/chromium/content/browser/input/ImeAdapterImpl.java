@@ -1677,7 +1677,7 @@ public class ImeAdapterImpl
      * @param start The character index where the replacement should start. Value is 0 or greater
      * @param end the character index where the replacement should end. Value is 0 or greater
      * @param text the text to replace.
-     * @param nextCursorPosition the new cursor position around the text.
+     * @param newCursorPosition the new cursor position around the text.
      * @return Whether the native counterpart of ImeAdapter received the call.
      */
     boolean replaceText(int start, int end, CharSequence text, int newCursorPosition) {
