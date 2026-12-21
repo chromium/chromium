@@ -114,7 +114,7 @@ export class LhsGhostLoaderElement extends CrLitElement {
   protected readonly shimmerDelaysMs_: GhostShimmerDelays =
       GHOST_SHIMMER_DELAYS;
 
-  override focus(options?: FocusOptions) {
+  focusCloseButton(options?: FocusOptions) {
     this.$.header.focus(options);
   }
 }

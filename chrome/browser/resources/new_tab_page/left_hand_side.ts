@@ -399,13 +399,15 @@ export class LeftHandSideElement extends CrLitElement {
         }
         break;
       case LhsView.GHOST_LOADER: {
-        // On keyboard/a11y open, focus <ntp-lhs-ghost-loader> (which forwards
-        // focus to its close button so Enter closes the loading sidebar). On
-        // pointer open, focus the outer #ghostLoader region instead so the
-        // close button is only reached on the next Tab.
-        const selector =
-            this.focusVisible_ ? 'ntp-lhs-ghost-loader' : '#ghostLoader';
-        this.shadowRoot.querySelector<HTMLElement>(selector)?.focus();
+        // On keyboard/a11y open, focus the close button so Enter closes the
+        // loading sidebar immediately; on pointer open, focus the outer
+        // #ghostLoader region so the close button is reached on the next Tab.
+        if (this.focusVisible_) {
+          this.shadowRoot.querySelector('ntp-lhs-ghost-loader')
+              ?.focusCloseButton();
+        } else {
+          this.shadowRoot.querySelector<HTMLElement>('#ghostLoader')?.focus();
+        }
         break;
       }
       case LhsView.ERROR:
