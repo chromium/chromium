@@ -20,6 +20,7 @@
 #include "third_party/blink/renderer/core/streams/writable_stream_default_writer.h"
 #include "third_party/blink/renderer/core/streams/writable_stream_transferring_optimizer.h"
 #include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
+#include "third_party/blink/renderer/platform/bindings/exception_code.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
@@ -263,7 +264,8 @@ void WritableStream::Serialize(ScriptState* script_state,
   // 1. If ! IsWritableStreamLocked(value) is true, throw a "DataCloneError"
   //    DOMException.
   if (IsLocked(this)) {
-    exception_state.ThrowTypeError("Cannot transfer a locked stream");
+    exception_state.ThrowDOMException(DOMExceptionCode::kDataCloneError,
+                                      "Cannot transfer a locked stream");
     return;
   }
 

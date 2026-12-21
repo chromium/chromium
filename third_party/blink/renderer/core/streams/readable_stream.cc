@@ -961,7 +961,8 @@ void ReadableStream::Serialize(ScriptState* script_state,
   // 1. If ! IsReadableStreamLocked(value) is true, throw a "DataCloneError"
   //    DOMException.
   if (IsLocked(this)) {
-    exception_state.ThrowTypeError("Cannot transfer a locked stream");
+    exception_state.ThrowDOMException(DOMExceptionCode::kDataCloneError,
+                                      "Cannot transfer a locked stream");
     return;
   }
 
