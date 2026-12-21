@@ -380,6 +380,7 @@ public class BottomSheetStateConditionUnitTest {
     public void testBottomSheetFacility_constructorInvariantsAndUnboundAsserts() {
         BottomSheetFacility<?> sheet = new BottomSheetFacility<>();
         assertNotNull(sheet.bottomSheetElement);
+        assertNotNull(sheet.bottomSheetViewElement);
         assertNotNull(sheet.bottomSheetControllerElement);
         assertEquals("BSC/BottomSheetController", sheet.bottomSheetControllerElement.getId());
 
@@ -404,9 +405,16 @@ public class BottomSheetStateConditionUnitTest {
         FrameLayout sheetContainer = new FrameLayout(backingActivity);
         sheetContainer.setId(R.id.sheet_container);
         sheetContainer.setVisibility(View.GONE);
+        // BottomSheetCoordinator detaches R.id.bottom_sheet when no content is attached, and some
+        // sheet contents reuse R.id.bottom_sheet on a nested view.
+        FrameLayout bottomSheetView = new FrameLayout(backingActivity);
+        bottomSheetView.setId(R.id.bottom_sheet);
+        FrameLayout nestedContent = new FrameLayout(backingActivity);
+        nestedContent.setId(R.id.bottom_sheet);
         TextView titleView = new TextView(backingActivity);
         titleView.setText("Sheet title");
-        sheetContainer.addView(titleView);
+        nestedContent.addView(titleView);
+        bottomSheetView.addView(nestedContent);
         backingActivity.setContentView(sheetContainer);
         ShadowLooper.idleMainLooper();
 
@@ -431,11 +439,14 @@ public class BottomSheetStateConditionUnitTest {
                         station.runOnUiThreadTo(
                                         () -> {
                                             sheetContainer.setVisibility(View.VISIBLE);
+                                            sheetContainer.addView(bottomSheetView);
                                             sheetState.set(SheetState.PEEK);
                                             targetState.set(SheetState.NONE);
                                         })
                                 .enterFacility(peekSheet));
         assertEquals(Phase.ACTIVE, peekSheet.getPhase());
+        assertSame(sheetContainer, peekSheet.bottomSheetElement.value());
+        assertSame(bottomSheetView, peekSheet.bottomSheetViewElement.value());
         assertSame(mController, peekSheet.bottomSheetControllerElement.value());
 
         // Replace PEEK with FULL without passing through HIDDEN, using public
@@ -451,10 +462,22 @@ public class BottomSheetStateConditionUnitTest {
                                 .replaceFacility(fullSheet));
         assertEquals(Phase.FINISHED, peekSheet.getPhase());
         assertEquals(Phase.ACTIVE, fullSheet.getPhase());
+        assertSame(sheetContainer, fullSheet.bottomSheetElement.value());
+        assertSame(bottomSheetView, fullSheet.bottomSheetViewElement.value());
         assertSame(mController, fullSheet.bottomSheetControllerElement.value());
         assertSame(titleView, titleElement.value());
 
-        // Exit condition stays unfulfilled while visible, then fulfills on settled HIDDEN + GONE.
+        // While active with R.id.sheet_container VISIBLE, detaching R.id.bottom_sheet leaves
+        // bottomSheetElement fulfilled while bottomSheetViewElement remains unfulfilled.
+        sheetContainer.removeView(bottomSheetView);
+        ShadowLooper.idleMainLooper();
+        assertTrue(fullSheet.bottomSheetElement.createEnterCondition().check().isFulfilled());
+        assertFalse(fullSheet.bottomSheetViewElement.createEnterCondition().check().isFulfilled());
+        sheetContainer.addView(bottomSheetView);
+        ShadowLooper.idleMainLooper();
+
+        // Exit condition stays unfulfilled while visible, then fulfills on settled HIDDEN + GONE
+        // with R.id.bottom_sheet detached.
         assertFalse(
                 fullSheet.bottomSheetControllerElement.createExitCondition().check().isFulfilled());
         runTransition(
@@ -462,6 +485,7 @@ public class BottomSheetStateConditionUnitTest {
                         fullSheet
                                 .runOnUiThreadTo(
                                         () -> {
+                                            sheetContainer.removeView(bottomSheetView);
                                             sheetContainer.setVisibility(View.GONE);
                                             sheetState.set(SheetState.HIDDEN);
                                             targetState.set(SheetState.NONE);

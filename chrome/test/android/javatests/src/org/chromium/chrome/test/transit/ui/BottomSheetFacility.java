@@ -5,7 +5,9 @@
 package org.chromium.chrome.test.transit.ui;
 
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withParent;
 
+import static org.chromium.base.test.transit.ViewSpec.viewSpec;
 import static org.chromium.build.NullUtil.assertNonNull;
 
 import android.view.View;
@@ -30,9 +32,10 @@ import java.util.Arrays;
 /**
  * Facility for a Bottom Sheet hosted in a {@link ChromeActivity}.
  *
- * <p>Waits for {@code R.id.sheet_container} to be displayed and for {@link BottomSheetController}
- * to settle in one of the expected {@link SheetState}s on entry, and to settle in {@link
- * SheetState#HIDDEN} on exit unless replaced by another {@link BottomSheetFacility}.
+ * <p>Waits for {@code R.id.sheet_container} and {@code R.id.bottom_sheet} to be displayed and for
+ * {@link BottomSheetController} to settle in one of the expected {@link SheetState}s on entry, and
+ * to settle in {@link SheetState#HIDDEN} on exit unless replaced by another {@link
+ * BottomSheetFacility}.
  *
  * <p>When replacing one {@link BottomSheetFacility} with another via {@code replaceFacility()}, the
  * destination should differ in expected {@link SheetState} or declare content-specific views or
@@ -45,7 +48,12 @@ public class BottomSheetFacility<HostStationT extends Station<? extends ChromeAc
         extends Facility<HostStationT> {
     private static final String BOTTOM_SHEET_CONTROLLER_ELEMENT_ID = "BSC/BottomSheetController";
 
+    /** Container view ({@code R.id.sheet_container}) hosting the bottom sheet. */
     public final ViewElement<View> bottomSheetElement;
+
+    /** The bottom sheet view itself ({@code R.id.bottom_sheet}), requiring at least 1% visible. */
+    public final ViewElement<View> bottomSheetViewElement;
+
     public final Element<BottomSheetController> bottomSheetControllerElement;
 
     private final @SheetState int[] mExpectedStates;
@@ -74,6 +82,12 @@ public class BottomSheetFacility<HostStationT extends Station<? extends ChromeAc
                 BottomSheetStateCondition.validateVisibleStates(
                         firstExpectedState, otherExpectedStates);
         bottomSheetElement = declareView(withId(R.id.sheet_container));
+        bottomSheetViewElement =
+                declareView(
+                        viewSpec(
+                                withId(R.id.bottom_sheet),
+                                withParent(withId(R.id.sheet_container))),
+                        ViewElement.displayingAtLeastOption(1));
         bottomSheetControllerElement = declareElement(new BottomSheetControllerElement());
     }
 
