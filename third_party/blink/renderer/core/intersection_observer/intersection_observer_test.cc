@@ -1801,6 +1801,98 @@ TEST_F(IntersectionObserverV2Test, TableRowOcclusion) {
   EXPECT_FALSE(observer_delegate->LastEntry()->isVisible());
 }
 
+// Regression test for crbug.com/595987169.
+TEST_F(IntersectionObserverV2Test, DisplayLockOcclusion) {
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(800, 600));
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <style>
+      html, body {
+        margin: 0;
+        border: 1px solid rgba(0, 0, 0, 0.01);
+      }
+      #target {
+        position: fixed;
+        top: 50px;
+        left: 50px;
+        width: 100px;
+        height: 100px;
+        background: green;
+      }
+      #wrapper {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 100;
+        border: 1px solid rgba(0, 0, 0, 0.01);
+        pointer-events: none;
+      }
+      #lock {
+        contain: strict;
+        overflow: clip;
+        overflow-clip-margin: 1000px;
+        width: 10px;
+        height: 10px;
+        background: white;
+        pointer-events: none;
+      }
+      #decoy {
+        position: relative;
+        width: 220px;
+        height: 220px;
+        background: blue;
+        pointer-events: none;
+      }
+    </style>
+    <div id="target"></div>
+    <div id="wrapper">
+      <div id="lock">
+        <div id="decoy"></div>
+      </div>
+    </div>
+  )HTML");
+  Compositor().BeginFrame();
+
+  IntersectionObserverInit* observer_init = IntersectionObserverInit::Create();
+  observer_init->setTrackVisibility(true);
+  observer_init->setDelay(100);
+  DummyExceptionStateForTesting exception_state;
+  TestIntersectionObserverDelegate* observer_delegate =
+      MakeGarbageCollected<TestIntersectionObserverDelegate>(GetDocument());
+  IntersectionObserver* observer = IntersectionObserver::Create(
+      observer_init, *observer_delegate,
+      LocalFrameMetricsAggregator::kJavascriptIntersectionObserver,
+      exception_state);
+  ASSERT_FALSE(exception_state.HadException());
+
+  Element* target = GetElementById("target");
+  Element* lock = GetElementById("lock");
+  ASSERT_TRUE(target && lock);
+  observer->observe(target);
+
+  Compositor().BeginFrame();
+  test::RunPendingTasks();
+  ASSERT_EQ(observer_delegate->EntryCount(), 1);
+  EXPECT_TRUE(observer_delegate->LastEntry()->isIntersecting());
+  EXPECT_FALSE(observer_delegate->LastEntry()->isVisible());
+
+  // Locking #lock hides #decoy without changing geometry or paint properties.
+  lock->SetInlineStyleProperty(CSSPropertyID::kContentVisibility, "hidden");
+  Compositor().BeginFrame();
+  test::RunPendingTasks();
+  EXPECT_EQ(observer_delegate->EntryCount(), 2);
+  EXPECT_TRUE(observer_delegate->LastEntry()->isVisible());
+
+  // Unlocking #lock re-exposes #decoy without changing geometry or paint
+  // properties.
+  lock->SetInlineStyleProperty(CSSPropertyID::kContentVisibility, "visible");
+  Compositor().BeginFrame();
+  test::RunPendingTasks();
+  EXPECT_EQ(observer_delegate->EntryCount(), 3);
+  EXPECT_FALSE(observer_delegate->LastEntry()->isVisible());
+}
+
 TEST_F(IntersectionObserverV2Test, Preserve3DOcclusion) {
   WebView().MainFrameViewWidget()->Resize(gfx::Size(800, 600));
   SimRequest main_resource("https://example.com/", "text/html");

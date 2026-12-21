@@ -907,7 +907,12 @@ bool DisplayLockContext::MarkNeedsRepaintAndPaintArtifactCompositorUpdate() {
   DCHECK(ConnectedToView());
   if (auto* layout_object = element_->GetLayoutObject()) {
     layout_object->PaintingLayer()->SetNeedsRepaint();
-    document_->View()->SetPaintArtifactCompositorNeedsUpdate();
+    LocalFrameView* frame_view = document_->View();
+    frame_view->SetPaintArtifactCompositorNeedsUpdate();
+    // Locking or unlocking changes whether descendants paint without always
+    // triggering paint invalidation, so recompute intersection observations
+    // (including visibility/occlusion tracking).
+    frame_view->SetIntersectionObservationState(LocalFrameView::kDesired);
     return true;
   }
   return false;
