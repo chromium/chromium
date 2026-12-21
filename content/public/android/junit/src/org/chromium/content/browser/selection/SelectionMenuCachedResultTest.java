@@ -156,6 +156,21 @@ public class SelectionMenuCachedResultTest {
     }
 
     @Test
+    public void testCanBeReusedForNullAndNonNullTextClassification() {
+        SelectionMenuCachedResult menuParams =
+                new SelectionMenuCachedResult(mClassificationResult1, 0, mMenuItems);
+
+        assertFalse(
+                menuParams.canReuseResult(
+                        mClassificationResult2,
+                        false,
+                        true,
+                        "test",
+                        MenuType.FLOATING,
+                        mSelectionActionMenuDelegate));
+    }
+
+    @Test
     public void testCanBeReusedForDifferentClassificationResultText() {
         Mockito.when(mTextClassification2.getText()).thenReturn("map");
         mClassificationResult2.setTextClassificationForTesting(mTextClassification2);
