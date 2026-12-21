@@ -10,7 +10,9 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/json/json_reader.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/test/gmock_expected_support.h"
+#include "base/test/gtest_util.h"
 #include "base/values.h"
 #include "components/policy/core/browser/configuration_policy_handler_parameters.h"
 #include "components/policy/core/browser/policy_error_map.h"
@@ -228,6 +230,166 @@ TEST(StringListPolicyHandlerTest, ApplyPolicySettings) {
   EXPECT_EQ(expected, *value);
   list.clear();
   expected.clear();
+}
+
+class SimpleListPolicyHandlerTest : public testing::Test {
+ protected:
+  void SetPolicy(base::Value value) {
+    policy_map_.Set(kTestPolicy, POLICY_LEVEL_MANDATORY, POLICY_SCOPE_USER,
+                    POLICY_SOURCE_CLOUD, std::move(value), nullptr);
+  }
+
+  PolicyMap policy_map_;
+  PolicyErrorMap errors_;
+  PrefValueMap prefs_;
+};
+
+TEST_F(SimpleListPolicyHandlerTest, FiltersInvalidStringEntries) {
+  // Given a string-list policy with some invalid non-string entries.
+  SimpleListPolicyHandler handler(kTestPolicy, kTestPref,
+                                  base::Value::Type::STRING);
+  SetPolicy(base::Value(
+      base::ListValue().Append("valid_1").Append(42).Append("valid_2").Append(
+          true)));
+
+  // When checking and applying the policy.
+  const bool is_valid = handler.CheckPolicySettings(policy_map_, &errors_);
+  handler.ApplyPolicySettings(policy_map_, &prefs_);
+
+  // Then errors are reported for indices 1 and 3 and only valid strings are
+  // written to the pref.
+  EXPECT_TRUE(is_valid);
+  const std::vector<PolicyErrorMap::Data> policy_errors =
+      errors_.GetErrors(kTestPolicy);
+  ASSERT_EQ(2u, policy_errors.size());
+  EXPECT_THAT(base::UTF16ToUTF8(policy_errors[0].message),
+              testing::HasSubstr("[1]"));
+  EXPECT_THAT(base::UTF16ToUTF8(policy_errors[1].message),
+              testing::HasSubstr("[3]"));
+
+  const base::Value* value = nullptr;
+  ASSERT_TRUE(prefs_.GetValue(kTestPref, &value));
+  EXPECT_EQ(base::Value(base::ListValue().Append("valid_1").Append("valid_2")),
+            *value);
+}
+
+TEST_F(SimpleListPolicyHandlerTest, NullPrefPath) {
+  // Given a handler constructed with a null pref path and a valid list policy.
+  SimpleListPolicyHandler handler(kTestPolicy, nullptr,
+                                  base::Value::Type::STRING);
+  SetPolicy(base::Value(base::ListValue().Append("item")));
+
+  // When checking and applying the policy.
+  const bool is_valid = handler.CheckPolicySettings(policy_map_, &errors_);
+  handler.ApplyPolicySettings(policy_map_, &prefs_);
+
+  // Then validation succeeds and apply is a safe no-op.
+  EXPECT_TRUE(is_valid);
+  EXPECT_TRUE(errors_.empty());
+  EXPECT_TRUE(prefs_.empty());
+}
+
+TEST(SimpleListPolicyHandlerDeathTest, RejectsUnsupportedEntryTypes) {
+  EXPECT_CHECK_DEATH(SimpleListPolicyHandler(kTestPolicy, kTestPref,
+                                             base::Value::Type::NONE));
+  EXPECT_CHECK_DEATH(SimpleListPolicyHandler(kTestPolicy, kTestPref,
+                                             base::Value::Type::DOUBLE));
+  EXPECT_CHECK_DEATH(SimpleListPolicyHandler(kTestPolicy, kTestPref,
+                                             base::Value::Type::BINARY));
+  EXPECT_CHECK_DEATH(SimpleListPolicyHandler(kTestPolicy, kTestPref,
+                                             base::Value::Type::DICT));
+  EXPECT_CHECK_DEATH(SimpleListPolicyHandler(kTestPolicy, kTestPref,
+                                             base::Value::Type::LIST));
+}
+
+TEST(PolicyToPreferenceMapEntryValueTypeTest, SingleAndListTypes) {
+  using ValueType = PolicyToPreferenceMapEntry::ValueType;
+
+  // Single-value type constructed implicitly from base::Value::Type.
+  constexpr ValueType kStringType = base::Value::Type::STRING;
+  static_assert(!kStringType.is_list());
+  static_assert(kStringType.single_type() == base::Value::Type::STRING);
+
+  // Typed list values constructed via named factories.
+  constexpr ValueType kBoolListType = ValueType::BooleanList();
+  static_assert(kBoolListType.is_list());
+  static_assert(kBoolListType.list_entry_type() == base::Value::Type::BOOLEAN);
+
+  constexpr ValueType kIntListType = ValueType::IntegerList();
+  static_assert(kIntListType.is_list());
+  static_assert(kIntListType.list_entry_type() == base::Value::Type::INTEGER);
+
+  constexpr ValueType kStringListType = ValueType::StringList();
+  static_assert(kStringListType.is_list());
+  static_assert(kStringListType.list_entry_type() == base::Value::Type::STRING);
+}
+
+TEST_F(SimpleListPolicyHandlerTest,
+       PolicyToPreferenceMapEntryCreatesSimpleHandler) {
+  // Given a map entry for a single-value string policy.
+  const PolicyToPreferenceMapEntry entry = {kTestPolicy, kTestPref,
+                                            base::Value::Type::STRING};
+  SetPolicy(base::Value("hello"));
+
+  // When creating the handler from the map entry and checking/applying.
+  std::unique_ptr<ConfigurationPolicyHandler> handler = entry.CreateHandler();
+  const bool is_valid = handler->CheckPolicySettings(policy_map_, &errors_);
+  handler->ApplyPolicySettingsWithParameters(
+      policy_map_, PolicyHandlerParameters(), &prefs_);
+
+  // Then validation succeeds and the string value is written to the pref.
+  EXPECT_TRUE(is_valid);
+  EXPECT_TRUE(errors_.empty());
+  const base::Value* value = nullptr;
+  ASSERT_TRUE(prefs_.GetValue(kTestPref, &value));
+  EXPECT_EQ(base::Value("hello"), *value);
+}
+
+TEST_F(SimpleListPolicyHandlerTest,
+       PolicyToPreferenceMapEntryCreatesListHandler) {
+  struct TestCase {
+    PolicyToPreferenceMapEntry::ValueType value_type;
+    base::Value valid_entry;
+    base::Value invalid_entry;
+  };
+  const TestCase test_cases[] = {
+      {PolicyToPreferenceMapEntry::ValueType::BooleanList(), base::Value(true),
+       base::Value("invalid")},
+      {PolicyToPreferenceMapEntry::ValueType::IntegerList(), base::Value(42),
+       base::Value("invalid")},
+      {PolicyToPreferenceMapEntry::ValueType::StringList(),
+       base::Value("valid"), base::Value(42)},
+  };
+
+  for (const auto& test_case : test_cases) {
+    SCOPED_TRACE(
+        base::Value::GetTypeName(test_case.value_type.list_entry_type()));
+
+    // Given a map entry for a typed scalar list and a list with one valid and
+    // one invalid entry.
+    errors_.Clear();
+    prefs_.Clear();
+    const PolicyToPreferenceMapEntry entry = {kTestPolicy, kTestPref,
+                                              test_case.value_type};
+    SetPolicy(base::Value(base::ListValue()
+                              .Append(test_case.valid_entry.Clone())
+                              .Append(test_case.invalid_entry.Clone())));
+
+    // When creating the handler from the map entry and checking/applying.
+    std::unique_ptr<ConfigurationPolicyHandler> handler = entry.CreateHandler();
+    const bool is_valid = handler->CheckPolicySettings(policy_map_, &errors_);
+    handler->ApplyPolicySettingsWithParameters(
+        policy_map_, PolicyHandlerParameters(), &prefs_);
+
+    // Then the invalid entry is reported and only the valid entry is written.
+    EXPECT_TRUE(is_valid);
+    EXPECT_EQ(1u, errors_.GetErrors(kTestPolicy).size());
+    const base::Value* value = nullptr;
+    ASSERT_TRUE(prefs_.GetValue(kTestPref, &value));
+    EXPECT_EQ(
+        base::Value(base::ListValue().Append(test_case.valid_entry.Clone())),
+        *value);
+  }
 }
 
 TEST(StringToIntEnumListPolicyHandlerTest, CheckPolicySettings) {

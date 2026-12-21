@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include "base/check.h"
 #include "base/compiler_specific.h"
 #include "base/functional/callback.h"
 #include "base/values.h"
@@ -22,6 +23,7 @@ class PrefValueMap;
 
 namespace policy {
 
+class ConfigurationPolicyHandler;
 class PolicyErrorMap;
 struct PolicyHandlerParameters;
 class PolicyMap;
@@ -30,9 +32,66 @@ extern POLICY_EXPORT const size_t kMaxUrlFiltersPerPolicy;
 
 // Maps a policy type to a preference path, and to the expected value type.
 struct POLICY_EXPORT PolicyToPreferenceMapEntry {
+  // Wrapper around `base::Value::Type` that restricts simple policy map entries
+  // to valid value types or typed scalar lists.
+  class ValueType {
+   public:
+    // Implicit so call sites can pass `base::Value::Type` literals directly.
+    // TODO(crbug.com/483678673): Reject `base::Value::Type::LIST` and
+    // `base::Value::Type::DICT` once all existing container entries are
+    // migrated to typed list factories or schema-validating handlers.
+    // NOLINTNEXTLINE(google-explicit-constructor)
+    consteval ValueType(base::Value::Type type) : type_(type) {
+      if (type != base::Value::Type::BOOLEAN &&
+          type != base::Value::Type::INTEGER &&
+          type != base::Value::Type::STRING &&
+          type != base::Value::Type::DICT &&
+          type != base::Value::Type::LIST) {
+        UnsupportedPolicyValueType();
+      }
+    }
+
+    static constexpr ValueType BooleanList() {
+      return ValueType(base::Value::Type::BOOLEAN, /*is_list=*/true);
+    }
+    static constexpr ValueType IntegerList() {
+      return ValueType(base::Value::Type::INTEGER, /*is_list=*/true);
+    }
+    static constexpr ValueType StringList() {
+      return ValueType(base::Value::Type::STRING, /*is_list=*/true);
+    }
+
+    constexpr bool is_list() const { return is_list_; }
+
+    constexpr base::Value::Type single_type() const {
+      CHECK(!is_list_);
+      return type_;
+    }
+
+    constexpr base::Value::Type list_entry_type() const {
+      CHECK(is_list_);
+      return type_;
+    }
+
+   private:
+    // Intentionally undefined non-constexpr function to trigger a compile-time
+    // error when an unsupported `base::Value::Type` is passed to `ValueType`.
+    static void UnsupportedPolicyValueType();
+
+    constexpr ValueType(base::Value::Type type, bool is_list)
+        : type_(type), is_list_(is_list) {}
+
+    base::Value::Type type_;
+    bool is_list_ = false;
+  };
+
+  // Creates a `SimpleListPolicyHandler` for list `ValueType` entries, or a
+  // `SimplePolicyHandler` otherwise.
+  std::unique_ptr<ConfigurationPolicyHandler> CreateHandler() const;
+
   const char* const policy_name;
   const char* const preference_path;
-  const base::Value::Type value_type;
+  const ValueType value_type;
 };
 
 // An abstract super class that subclasses should implement to map policies to
@@ -182,6 +241,29 @@ class POLICY_EXPORT ListPolicyHandler : public TypeCheckingPolicyHandler {
 
   // Expected value type for list entries. All other types are filtered out.
   base::Value::Type list_entry_type_;
+};
+
+// ConfigurationPolicyHandler for list-type policies that map directly to a
+// preference. Ensures the root value is a list and filters out entries that do
+// not match `list_entry_type` (`BOOLEAN`, `INTEGER`, or `STRING`). Use
+// `SimpleSchemaValidatingPolicyHandler` or a custom `ListPolicyHandler` for
+// `DICT` or nested `LIST` entries.
+class POLICY_EXPORT SimpleListPolicyHandler : public ListPolicyHandler {
+ public:
+  SimpleListPolicyHandler(const char* policy_name,
+                          const char* pref_path,
+                          base::Value::Type list_entry_type);
+  SimpleListPolicyHandler(const SimpleListPolicyHandler&) = delete;
+  SimpleListPolicyHandler& operator=(const SimpleListPolicyHandler&) = delete;
+  ~SimpleListPolicyHandler() override;
+
+ protected:
+  // ListPolicyHandler methods:
+  void ApplyList(base::ListValue filtered_list, PrefValueMap* prefs) override;
+
+ private:
+  // The path of the preference the policy maps to.
+  const char* pref_path_;
 };
 
 // Abstract class derived from TypeCheckingPolicyHandler that ensures an int

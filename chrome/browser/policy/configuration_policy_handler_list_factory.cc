@@ -2655,8 +2655,7 @@ std::unique_ptr<ConfigurationPolicyHandlerList> BuildHandlerList(
           base::BindRepeating(&GetChromePolicyDetails),
           AreFuturePoliciesEnabledByDefault(), AreCloudOnlyPoliciesAllowed()));
   for (const PolicyToPreferenceMapEntry& entry : kSimplePolicyMap) {
-    handlers->AddHandler(std::make_unique<SimplePolicyHandler>(
-        entry.policy_name, entry.preference_path, entry.value_type));
+    handlers->AddHandler(entry.CreateHandler());
   }
 
   for (const auto& entry :

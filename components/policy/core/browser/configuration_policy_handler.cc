@@ -7,6 +7,7 @@
 #include <stddef.h>
 
 #include <algorithm>
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -34,6 +35,18 @@
 namespace policy {
 
 const size_t kMaxUrlFiltersPerPolicy = 1500;
+
+// PolicyToPreferenceMapEntry implementation -----------------------------------
+
+std::unique_ptr<ConfigurationPolicyHandler>
+PolicyToPreferenceMapEntry::CreateHandler() const {
+  if (value_type.is_list()) {
+    return std::make_unique<SimpleListPolicyHandler>(
+        policy_name, preference_path, value_type.list_entry_type());
+  }
+  return std::make_unique<SimplePolicyHandler>(policy_name, preference_path,
+                                               value_type.single_type());
+}
 
 // ConfigurationPolicyHandler implementation
 // -----------------------------------
@@ -189,6 +202,28 @@ bool ListPolicyHandler::CheckAndGetList(
 
 bool ListPolicyHandler::CheckListEntry(const base::Value& value) {
   return true;
+}
+
+// SimpleListPolicyHandler implementation --------------------------------------
+
+SimpleListPolicyHandler::SimpleListPolicyHandler(
+    const char* policy_name,
+    const char* pref_path,
+    base::Value::Type list_entry_type)
+    : ListPolicyHandler(policy_name, list_entry_type), pref_path_(pref_path) {
+  CHECK(list_entry_type == base::Value::Type::BOOLEAN ||
+        list_entry_type == base::Value::Type::INTEGER ||
+        list_entry_type == base::Value::Type::STRING);
+}
+
+SimpleListPolicyHandler::~SimpleListPolicyHandler() = default;
+
+void SimpleListPolicyHandler::ApplyList(base::ListValue filtered_list,
+                                        PrefValueMap* prefs) {
+  if (!pref_path_) {
+    return;
+  }
+  prefs->SetValue(pref_path_, base::Value(std::move(filtered_list)));
 }
 
 // IntRangePolicyHandlerBase implementation ------------------------------------
@@ -380,7 +415,11 @@ SimplePolicyHandler::SimplePolicyHandler(const char* policy_name,
                                          const char* pref_path,
                                          base::Value::Type value_type)
     : TypeCheckingPolicyHandler(policy_name, value_type),
-      pref_path_(pref_path) {}
+      pref_path_(pref_path) {
+  // TODO(crbug.com/483678673): Reject `base::Value::Type::LIST` and
+  // `base::Value::Type::DICT` once all existing container policies are
+  // migrated to `SimpleListPolicyHandler` or schema-validating handlers.
+}
 
 SimplePolicyHandler::~SimplePolicyHandler() = default;
 

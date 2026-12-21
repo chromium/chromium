@@ -258,8 +258,7 @@ std::unique_ptr<policy::ConfigurationPolicyHandlerList> BuildPolicyHandlerList(
           policy::ChromeBrowserCloudManagementController::IsEnabled());
 
   for (const PolicyToPreferenceMapEntry& entry : kSimplePolicyMap) {
-    handlers->AddHandler(std::make_unique<SimplePolicyHandler>(
-        entry.policy_name, entry.preference_path, entry.value_type));
+    handlers->AddHandler(entry.CreateHandler());
   }
 
   handlers->AddHandler(std::make_unique<policy::BooleanDisablingPolicyHandler>(

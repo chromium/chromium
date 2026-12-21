@@ -55,38 +55,31 @@ void SetBooleanInPref(const PolicyMap& policies,
   dict.SetByDottedPath(key, policy_value && policy_value->GetBool());
 }
 
-}  // namespace
+struct DefaultSearchPolicyEntry {
+  const char* const policy_name;
+  const base::Value::Type value_type;
+};
 
-// List of policy types to preference names, for policies affecting the default
-// search provider. Please update ApplyPolicySettings() when add or remove
-// items.
-const PolicyToPreferenceMapEntry kDefaultSearchPolicyDataMap[] = {
-    {key::kDefaultSearchProviderEnabled, prefs::kDefaultSearchProviderEnabled,
-     base::Value::Type::BOOLEAN},
-    {key::kDefaultSearchProviderName, DefaultSearchManager::kShortName,
-     base::Value::Type::STRING},
-    {key::kDefaultSearchProviderSearchURL, DefaultSearchManager::kURL,
-     base::Value::Type::STRING},
-    {key::kDefaultSearchProviderSuggestURL,
-     DefaultSearchManager::kSuggestionsURL, base::Value::Type::STRING},
-    {key::kDefaultSearchProviderEncodings,
-     DefaultSearchManager::kInputEncodings, base::Value::Type::LIST},
-    {key::kDefaultSearchProviderAlternateURLs,
-     DefaultSearchManager::kAlternateURLs, base::Value::Type::LIST},
-    {key::kDefaultSearchProviderImageURL, DefaultSearchManager::kImageURL,
-     base::Value::Type::STRING},
-    {key::kDefaultSearchProviderImageURLPostParams,
-     DefaultSearchManager::kImageURLPostParams, base::Value::Type::STRING},
+// List of policies affecting the default search provider and their expected
+// types. Please update ApplyPolicySettings() when adding or removing items.
+const DefaultSearchPolicyEntry kDefaultSearchPolicyDataMap[] = {
+    {key::kDefaultSearchProviderEnabled, base::Value::Type::BOOLEAN},
+    {key::kDefaultSearchProviderName, base::Value::Type::STRING},
+    {key::kDefaultSearchProviderSearchURL, base::Value::Type::STRING},
+    {key::kDefaultSearchProviderSuggestURL, base::Value::Type::STRING},
+    {key::kDefaultSearchProviderEncodings, base::Value::Type::LIST},
+    {key::kDefaultSearchProviderAlternateURLs, base::Value::Type::LIST},
+    {key::kDefaultSearchProviderImageURL, base::Value::Type::STRING},
+    {key::kDefaultSearchProviderImageURLPostParams, base::Value::Type::STRING},
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
     {key::kDefaultSearchProviderContextMenuAccessAllowed,
-     prefs::kDefaultSearchProviderContextMenuAccessAllowed,
      base::Value::Type::BOOLEAN},
-    {key::kDefaultSearchProviderKeyword, DefaultSearchManager::kKeyword,
-     base::Value::Type::STRING},
-    {key::kDefaultSearchProviderNewTabURL, DefaultSearchManager::kNewTabURL,
-     base::Value::Type::STRING},
+    {key::kDefaultSearchProviderKeyword, base::Value::Type::STRING},
+    {key::kDefaultSearchProviderNewTabURL, base::Value::Type::STRING},
 #endif
 };
+
+}  // namespace
 
 // DefaultSearchPolicyHandler implementation -----------------------------------
 
