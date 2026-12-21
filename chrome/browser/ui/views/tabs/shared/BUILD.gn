@@ -109,6 +109,7 @@ source_set("unit_tests") {
     "//chrome/browser/ui/actions",
     "//chrome/browser/ui/actions:actions_headers",
     "//chrome/browser/ui/browser_window/test:test_support",
+    "//chrome/browser/ui/color:color_headers",
     "//chrome/browser/ui/tabs:tab_menu",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/tabs:test_support",

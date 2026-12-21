@@ -16,6 +16,7 @@
 #include "chrome/browser/ui/actions/chrome_action_properties.h"
 #include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/tabs/new_tab_button_menu_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/test_tab_strip_model_delegate.h"
@@ -31,8 +32,13 @@
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
+#include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/accessible_pane_view.h"
 #include "ui/views/animation/ink_drop.h"
 #include "ui/views/animation/ink_drop_state.h"
+#include "ui/views/controls/focus_ring.h"
+#include "ui/views/focus/focus_manager.h"
+#include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
 
 namespace shared {
@@ -269,6 +275,57 @@ TEST_F(NewTabButtonTest, ExtendHitTestToTopWhenCondensed) {
   button->set_frame_condensed(true);
   EXPECT_TRUE(button->HitTestPoint(gfx::Point(kButtonSize / 2, 0)));
   EXPECT_FALSE(button->HitTestPoint(gfx::Point(kButtonSize / 2, 38)));
+}
+
+TEST_F(NewTabButtonTest, AccessibleOnlyFocusAndFocusRingColor) {
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  views::View* root_container =
+      widget->SetContentsView(std::make_unique<views::View>());
+  views::View* focusable_sibling =
+      root_container->AddChildView(std::make_unique<views::View>());
+  focusable_sibling->SetFocusBehavior(views::View::FocusBehavior::ALWAYS);
+  focusable_sibling->SetBounds(0, 0, 20, 20);
+  auto* pane = root_container->AddChildView(
+      std::make_unique<views::AccessiblePaneView>());
+  pane->SetBounds(20, 0, 40, 40);
+  auto* button = pane->AddChildView(std::make_unique<NewTabButton>(
+      mock_browser_window_interface_.get(), /*button_size=*/28,
+      /*icon_size=*/16));
+  button->SetBounds(0, 0, 28, 28);
+  widget->Show();
+
+  views::FocusManager* const focus_manager = widget->GetFocusManager();
+  ASSERT_NE(focus_manager, nullptr);
+  views::FocusRing* const focus_ring = views::FocusRing::Get(button);
+  ASSERT_NE(focus_ring, nullptr);
+
+  EXPECT_EQ(button->GetFocusBehavior(),
+            views::View::FocusBehavior::ACCESSIBLE_ONLY);
+  EXPECT_EQ(focus_ring->GetColorId(), kColorNewTabButtonFocusRing);
+  EXPECT_FALSE(focus_ring->ShouldPaintForTesting());
+  EXPECT_FALSE(button->IsFocusable());
+  EXPECT_TRUE(button->GetViewAccessibility().IsAccessibilityFocusable());
+
+#if BUILDFLAG(IS_MAC)
+  // ViewsTestHelperMac enables Full Keyboard Access by default, which allows
+  // FocusManager traversal to visit ACCESSIBLE_ONLY views.
+  focus_manager->SetKeyboardAccessible(false);
+#endif
+  focus_manager->AdvanceFocus(/*reverse=*/false);
+  EXPECT_EQ(focus_manager->GetFocusedView(), focusable_sibling);
+  focus_manager->AdvanceFocus(/*reverse=*/false);
+  EXPECT_EQ(focus_manager->GetFocusedView(), focusable_sibling);
+  button->RequestFocus();
+  EXPECT_FALSE(button->HasFocus());
+  EXPECT_FALSE(focus_ring->ShouldPaintForTesting());
+
+#if BUILDFLAG(IS_MAC)
+  focus_manager->SetKeyboardAccessible(true);
+#endif
+  EXPECT_TRUE(pane->SetPaneFocus(/*initial_focus=*/nullptr));
+  EXPECT_TRUE(button->HasFocus());
+  EXPECT_TRUE(focus_ring->ShouldPaintForTesting());
 }
 
 }  // namespace

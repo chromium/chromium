@@ -12,6 +12,7 @@
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/tabs/new_tab_button_menu_model.h"
 #include "chrome/browser/ui/views/frame/browser_frame_view.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -23,6 +24,7 @@
 #include "ui/views/actions/action_view_controller.h"
 #include "ui/views/animation/ink_drop.h"
 #include "ui/views/animation/ink_drop_state.h"
+#include "ui/views/controls/focus_ring.h"
 #include "ui/views/controls/menu/menu_runner.h"
 #include "ui/views/view_class_properties.h"
 
@@ -37,6 +39,9 @@ NewTabButton::NewTabButton(BrowserWindowInterface* browser,
   SetProperty(views::kElementIdentifierKey, kNewTabButtonElementId);
 
   SetHorizontalAlignment(gfx::HorizontalAlignment::ALIGN_CENTER);
+
+  views::FocusRing::Get(this)->SetColorId(kColorNewTabButtonFocusRing);
+  SetFocusBehavior(FocusBehavior::ACCESSIBLE_ONLY);
 
   SetButtonSize(button_size);
 
