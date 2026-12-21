@@ -243,6 +243,46 @@ TEST_F(StyleResolverTest, AnimationBaseComputedStyle) {
   EXPECT_EQ(20, resolver.ResolveStyle(div, recalc_context)->FontSize());
 }
 
+TEST_F(StyleResolverTest,
+       FirstLineStyleDoesNotUpdateCompositorAnimationsInPaint) {
+  GetDocument().documentElement()->SetInnerHTMLWithoutTrustedTypes(R"HTML(
+    <style>
+      p::first-line { color: orange; }
+      span {
+        background-color: black;
+        transition: background-color 1000s steps(2, start);
+      }
+      span.lime { background-color: lime; }
+    </style>
+    <p><span id="s">First<br>Second</span></p>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  Element* span = GetElementById("s");
+  span->setAttribute(html_names::kClassAttr, AtomicString("lime"));
+  GetDocument().UpdateStyleAndLayout(DocumentUpdateReason::kTest);
+
+  // Paint-only changes replace span's ComputedStyle without re-running layout,
+  // leaving kPseudoIdFirstLineInherited uncached until paint.
+  EXPECT_FALSE(span->GetComputedStyle()->GetCachedPseudoElementStyle(
+      kPseudoIdFirstLineInherited));
+
+  // Lazy kPseudoIdFirstLineInherited resolution during paint must not update
+  // compositor animation state, which DCHECKs in
+  // RecalcCompositedStatusForKeyframeChange.
+  UpdateAllLifecyclePhasesForTest();
+
+  const ComputedStyle* first_line_style =
+      span->GetComputedStyle()->GetCachedPseudoElementStyle(
+          kPseudoIdFirstLineInherited);
+  ASSERT_TRUE(first_line_style);
+  EXPECT_NE(first_line_style, span->GetComputedStyle());
+  EXPECT_EQ("rgb(255, 165, 0)", ComputedValue("color", *first_line_style));
+  EXPECT_EQ("rgb(0, 128, 0)",
+            ComputedValue("background-color", *first_line_style));
+  EXPECT_TRUE(first_line_style->HasCurrentBackgroundColorAnimation());
+}
+
 TEST_F(StyleResolverTest, HighlightPseudoSelfResolutionAndLifecycle) {
   ScopedCSSCustomHighlightExtensionsForTest feature(true);
   GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(R"HTML(

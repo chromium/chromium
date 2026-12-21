@@ -1558,8 +1558,11 @@ const ComputedStyle* StyleResolver::ResolveStyle(
     }
   }
 
-  if (Element* animating_element = state.GetAnimatingElement()) {
-    SetAnimationUpdateIfNeeded(style_recalc_context, state, *animating_element);
+  if (state.CanTriggerAnimations()) {
+    if (Element* animating_element = state.GetAnimatingElement()) {
+      SetAnimationUpdateIfNeeded(style_recalc_context, state,
+                                 *animating_element);
+    }
   }
 
   state.LoadPendingResources();
@@ -2890,7 +2893,7 @@ bool StyleResolver::ApplyAnimatedStyle(
   StyleEngine::InApplyAnimatedStyleScope in_apply_animated_style_scope(
       GetDocument().GetStyleEngine());
 
-  if (HasTimelines(state)) {
+  if (state.CanTriggerAnimations() && HasTimelines(state)) {
     CSSAnimations::CalculateTimelineUpdate(
         state.AnimationUpdate(), *animating_element, state.StyleBuilder());
   }
@@ -2995,23 +2998,29 @@ bool StyleResolver::ApplyAnimatedStyle(
     DCHECK(!state.GetFontBuilder().FontDirty());
   }
 
-  if (ElementAnimations* animations =
-          animating_element->GetElementAnimations()) {
-    if (StyleBaseData* base_data = state.StyleBuilder().BaseData()) {
-      if (const CSSBitset* important_set = base_data->GetBaseImportantSet()) {
-        animations->CancelCompositedAnimationsAffectingProperties(
-            *important_set);
+  // Only mutate compositor animation state and keyframe snapshots when
+  // CanTriggerAnimations() is true. Otherwise we only apply active animations
+  // and update flags on the resolved ComputedStyle (and this may run outside
+  // style recalc, e.g. during paint).
+  if (state.CanTriggerAnimations()) {
+    if (ElementAnimations* animations =
+            animating_element->GetElementAnimations()) {
+      if (StyleBaseData* base_data = state.StyleBuilder().BaseData()) {
+        if (const CSSBitset* important_set = base_data->GetBaseImportantSet()) {
+          animations->CancelCompositedAnimationsAffectingProperties(
+              *important_set);
+        }
       }
     }
+    CSSAnimations::CalculateCompositorAnimationUpdate(
+        state.AnimationUpdate(), *animating_element, element,
+        *state.StyleBuilder().GetBaseComputedStyle(), state.OldStyle(),
+        state.ParentStyle(), WasViewportResized(),
+        state.AffectsCompositorSnapshots());
+    CSSAnimations::SnapshotCompositorKeyframes(
+        *animating_element, state.AnimationUpdate(),
+        *state.StyleBuilder().GetBaseComputedStyle(), state.ParentStyle());
   }
-  CSSAnimations::CalculateCompositorAnimationUpdate(
-      state.AnimationUpdate(), *animating_element, element,
-      *state.StyleBuilder().GetBaseComputedStyle(), state.OldStyle(),
-      state.ParentStyle(), WasViewportResized(),
-      state.AffectsCompositorSnapshots());
-  CSSAnimations::SnapshotCompositorKeyframes(
-      *animating_element, state.AnimationUpdate(),
-      *state.StyleBuilder().GetBaseComputedStyle(), state.ParentStyle());
   CSSAnimations::UpdateAnimationFlags(
       *animating_element, state.AnimationUpdate(), state.StyleBuilder());
 
