@@ -6208,8 +6208,9 @@ function extractAnnotatedPageContentInternal(
   const interactiveNodeIds = getInteractiveNodeIds(document);
   // Track the active selection during the walk so we can convert raw DOM
   // offsets to collapsed text offsets in one pass.
-  const activeSelection =
-      activePreserveRenderedWhitespace ? document.getSelection() : null;
+  const activeSelection = activePreserveRenderedWhitespace ?
+      documentGetSelectionMethod.call(document) :
+      null;
   if (activeSelection && activeSelection.rangeCount > 0 &&
       !activeSelection.isCollapsed) {
     styleCache.selectionOffsets = {range: activeSelection.getRangeAt(0)};
