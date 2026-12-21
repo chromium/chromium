@@ -563,4 +563,44 @@ suite('NewTabPageLhsBrandmarkTest', () => {
                 'NewTabPage.ThreadsRail.Action',
                 ThreadsRailAction.EXPAND_RAIL_ITEM_CLICKED));
       });
+
+  test(
+      'renders cached PNG data URL Super G directly without chrome://image',
+      async () => {
+        const logoButton = brandmark.$.logoButton;
+        const lightPngDataUrl = 'data:image/png;base64,iVBORw0KGgo=';
+        const darkPngDataUrl = 'data:image/png;base64,QUJDRA==';
+
+        brandmark.doodle = {
+          image: null,
+          description: 'Celebrating Earth Day',
+          superGUrl: lightPngDataUrl,
+          darkSuperGUrl: darkPngDataUrl,
+          smallDoodle: null,
+          darkSmallDoodle: null,
+        };
+        await microtasksFinished();
+        assertTrue(logoButton.hasAttribute('data-is-doodle'));
+        assertTrue(getComputedStyle(logoButton)
+                       .backgroundImage.includes(lightPngDataUrl));
+        assertFalse(getComputedStyle(logoButton)
+                        .backgroundImage.includes('chrome://image'));
+
+        brandmark.isDark = true;
+        await microtasksFinished();
+        assertTrue(logoButton.hasAttribute('data-is-doodle'));
+        assertTrue(getComputedStyle(logoButton)
+                       .backgroundImage.includes(darkPngDataUrl));
+        assertFalse(getComputedStyle(logoButton)
+                        .backgroundImage.includes('chrome://image'));
+
+        // Non-PNG data URLs are rejected and fall back to standard Super G.
+        brandmark.isDark = false;
+        brandmark.doodle = {
+          ...brandmark.doodle,
+          superGUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+        };
+        await microtasksFinished();
+        assertFalse(logoButton.hasAttribute('data-is-doodle'));
+      });
 });

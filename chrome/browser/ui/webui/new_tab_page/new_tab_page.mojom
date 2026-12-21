@@ -125,11 +125,13 @@ struct Doodle {
   AllModeImageDoodle? image;
   // Localized description of the doodle.
   string description;
-  // HTTPS URL to the light-mode SuperG doodle image, fetched via
-  // chrome://image (SanitizedImageSource). Can point to untrusted content.
+  // Light-mode SuperG doodle image: sanitized PNG data URL when cached locally
+  // by LogoServiceImpl, or HTTPS URL fetched via chrome://image
+  // (SanitizedImageSource) as fallback.
   url.mojom.Url? super_g_url;
-  // HTTPS URL to the dark-mode SuperG doodle image, fetched via
-  // chrome://image (SanitizedImageSource). Can point to untrusted content.
+  // Dark-mode SuperG doodle image: sanitized PNG data URL when cached locally
+  // by LogoServiceImpl, or HTTPS URL fetched via chrome://image
+  // (SanitizedImageSource) as fallback.
   url.mojom.Url? dark_super_g_url;
   // Light-mode small wordmark doodle image.
   SmallImageDoodle? small_doodle;

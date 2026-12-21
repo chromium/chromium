@@ -90,6 +90,7 @@
 #include "ui/gfx/color_palette.h"
 #include "ui/native_theme/os_settings_provider.h"
 #include "url/gurl.h"
+#include "url/url_constants.h"
 
 // TODO(b/502297163): Remove this guard once these desktop-only features are
 // enabled on Android.
@@ -923,6 +924,46 @@ TEST_F(NewTabPageHandlerTest, GetAnimatedDoodle) {
             doodle->dark_small_doodle->image_url);
   EXPECT_EQ(240u, doodle->dark_small_doodle->width);
   EXPECT_EQ(88u, doodle->dark_small_doodle->height);
+}
+
+TEST_F(NewTabPageHandlerTest, GetDoodleEncodesCachedSuperGAsDataUrl) {
+  search_provider_logos::EncodedLogo logo;
+  logo.encoded_image =
+      base::MakeRefCounted<base::RefCountedString>("light image");
+  logo.super_g_encoded_image =
+      base::MakeRefCounted<base::RefCountedString>("light super g");
+  logo.dark_super_g_encoded_image =
+      base::MakeRefCounted<base::RefCountedString>("dark super g");
+  logo.metadata.type = search_provider_logos::LogoType::SIMPLE;
+  logo.metadata.mime_type = "image/png";
+  logo.metadata.super_g_url = GURL("https://doodle.com/light_super_g.png");
+  logo.metadata.dark_super_g_url = GURL("https://doodle.com/dark_super_g.png");
+
+  auto doodle = GetDoodle(logo);
+
+  ASSERT_TRUE(doodle);
+  EXPECT_EQ("data:image/png;base64,bGlnaHQgc3VwZXIgZw==", doodle->super_g_url);
+  EXPECT_EQ("data:image/png;base64,ZGFyayBzdXBlciBn", doodle->dark_super_g_url);
+
+  // Absent cached PNG falls back to the HTTPS URL.
+  logo.super_g_encoded_image = nullptr;
+  logo.dark_super_g_encoded_image = nullptr;
+
+  doodle = GetDoodle(logo);
+
+  ASSERT_TRUE(doodle);
+  EXPECT_EQ("https://doodle.com/light_super_g.png", doodle->super_g_url);
+  EXPECT_EQ("https://doodle.com/dark_super_g.png", doodle->dark_super_g_url);
+
+  // Oversized PNG whose base64 data URL would exceed url::kMaxURLChars falls
+  // back to the HTTPS URL instead of serializing as empty over Mojo.
+  logo.super_g_encoded_image = base::MakeRefCounted<base::RefCountedString>(
+      std::string(url::kMaxURLChars, 'a'));
+
+  doodle = GetDoodle(logo);
+
+  ASSERT_TRUE(doodle);
+  EXPECT_EQ("https://doodle.com/light_super_g.png", doodle->super_g_url);
 }
 
 TEST_F(NewTabPageHandlerTest, GetDoodleIgnoresInvalidRailDoodleFields) {

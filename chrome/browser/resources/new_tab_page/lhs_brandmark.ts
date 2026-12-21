@@ -338,8 +338,13 @@ export class LhsBrandmarkElement extends LhsBrandmarkElementBase {
     };
   }
 
-  // SanitizedImageSource rejects non-HTTPS URLs (including http://).
+  // Browser-cached PNG data URLs are already sanitized via ImageDecoder and
+  // pass through directly; HTTPS URLs route through chrome://image
+  // (SanitizedImageSource rejects non-HTTPS URLs).
   private getSanitizedImageUrl_(rawUrl: string|null): string {
+    if (rawUrl?.startsWith('data:image/png;base64,')) {
+      return rawUrl;
+    }
     const url = this.parseHttpUrl_(rawUrl);
     return url?.protocol === 'https:' ?
         `chrome://image?url=${encodeURIComponent(url.href)}` :

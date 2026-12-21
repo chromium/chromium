@@ -1261,12 +1261,28 @@ void NewTabPageHandler::OnLogoAvailable(
       small_doodle->height = base::checked_cast<uint32_t>(height_px);
       return small_doodle;
     };
-    if (IsHttpsUrl(logo->metadata.super_g_url)) {
-      doodle->super_g_url = logo->metadata.super_g_url;
-    }
-    if (IsHttpsUrl(logo->metadata.dark_super_g_url)) {
-      doodle->dark_super_g_url = logo->metadata.dark_super_g_url;
-    }
+    auto make_super_g_url =
+        [](const base::RefCountedString* encoded_image,
+           const GURL& fallback_url) -> std::optional<GURL> {
+      if (encoded_image) {
+        GURL data_url(
+            base::StrCat({"data:image/png;base64,",
+                          base::Base64Encode(encoded_image->as_string())}));
+        if (data_url.is_valid() &&
+            data_url.spec().size() <= url::kMaxURLChars) {
+          return data_url;
+        }
+      }
+      if (IsHttpsUrl(fallback_url)) {
+        return fallback_url;
+      }
+      return std::nullopt;
+    };
+    doodle->super_g_url = make_super_g_url(logo->super_g_encoded_image.get(),
+                                           logo->metadata.super_g_url);
+    doodle->dark_super_g_url =
+        make_super_g_url(logo->dark_super_g_encoded_image.get(),
+                         logo->metadata.dark_super_g_url);
     doodle->small_doodle = make_small_doodle(logo->metadata.small_url,
                                              logo->metadata.small_width_px,
                                              logo->metadata.small_height_px);
