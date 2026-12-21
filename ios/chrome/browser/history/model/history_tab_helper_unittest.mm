@@ -14,6 +14,8 @@
 #import "components/history/core/browser/history_service.h"
 #import "components/history/core/browser/history_types.h"
 #import "ios/chrome/browser/history/model/history_service_factory.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
 #import "ios/web/public/navigation/navigation_item.h"
@@ -432,4 +434,54 @@ TEST_F(HistoryTabHelperTest, DidFinishNavigationRecords404) {
   // Make sure the visit was recorded.
   QueryURLAndVisits(url);
   EXPECT_EQ(url, latest_row_result_.url());
+}
+
+// Tests that `CreateHistoryAddPageArgs()` sets `SOURCE_ACTOR` and excludes the
+// visit from NTP Most Visited if and only if the `WebState` is
+// `kActorControlled`.
+TEST_F(HistoryTabHelperTest, CreateAddPageArgsForActorControlledWebState) {
+  HistoryTabHelper* helper = HistoryTabHelper::FromWebState(&web_state_);
+  GURL test_url("https://www.google.com/");
+
+  std::unique_ptr<web::NavigationItem> item = web::NavigationItem::Create();
+  item->SetURL(test_url);
+  item->SetVirtualURL(test_url);
+
+  web::FakeNavigationContext context;
+  context.SetUrl(test_url);
+  context.SetHasCommitted(true);
+  context.SetResponseHeaders(
+      net::HttpResponseHeaders::TryToCreate("HTTP/1.1 200 OK\r\n\r\n"));
+
+  // Without `ActorTabHelper`, the visit is recorded as browsed.
+  history::HistoryAddPageArgs args_no_helper =
+      helper->CreateHistoryAddPageArgs(item.get(), &context);
+  EXPECT_EQ(args_no_helper.visit_source, history::SOURCE_BROWSED);
+  EXPECT_TRUE(args_no_helper.consider_for_ntp_most_visited);
+
+  ActorTabHelper::CreateForWebState(&web_state_);
+  ActorTabHelper* actor_tab_helper = ActorTabHelper::FromWebState(&web_state_);
+
+  // While `kInactive`, the visit is recorded as browsed.
+  actor_tab_helper->SetControlState(actor::ActorControlState::kInactive);
+  history::HistoryAddPageArgs args_inactive =
+      helper->CreateHistoryAddPageArgs(item.get(), &context);
+  EXPECT_EQ(args_inactive.visit_source, history::SOURCE_BROWSED);
+  EXPECT_TRUE(args_inactive.consider_for_ntp_most_visited);
+
+  // While `kActorControlled`, the visit is tagged as `SOURCE_ACTOR` and
+  // excluded from NTP Most Visited.
+  actor_tab_helper->SetControlState(actor::ActorControlState::kActorControlled);
+  history::HistoryAddPageArgs args_actor =
+      helper->CreateHistoryAddPageArgs(item.get(), &context);
+  EXPECT_EQ(args_actor.visit_source, history::SOURCE_ACTOR);
+  EXPECT_FALSE(args_actor.consider_for_ntp_most_visited);
+
+  // While `kUserControlled` (paused/takeover), the visit is recorded as
+  // browsed again.
+  actor_tab_helper->SetControlState(actor::ActorControlState::kUserControlled);
+  history::HistoryAddPageArgs args_user =
+      helper->CreateHistoryAddPageArgs(item.get(), &context);
+  EXPECT_EQ(args_user.visit_source, history::SOURCE_BROWSED);
+  EXPECT_TRUE(args_user.consider_for_ntp_most_visited);
 }

@@ -2,6 +2,7 @@ include_rules = [
   # keep-sorted start
   "+ios/chrome/browser/bookmarks/model",
   "+ios/chrome/browser/complex_tasks/model",
+  "+ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h",
   "+ios/chrome/browser/lens_overlay/model",
   "+ios/chrome/browser/search_engines/model/template_url_service_factory.h",
   "+ios/chrome/browser/signin/model",

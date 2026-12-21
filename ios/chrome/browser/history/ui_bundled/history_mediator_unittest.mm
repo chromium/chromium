@@ -177,7 +177,7 @@ TEST_F(HistoryMediatorTest, QueryWithoutSearchTextUsesFullHistoryOptions) {
   EXPECT_TRUE(options.end_time.is_null());
   EXPECT_TRUE(options.client_ids.empty());
   EXPECT_TRUE(options.include_user_visits);
-  EXPECT_FALSE(options.include_actor_visits);
+  EXPECT_TRUE(options.include_actor_visits);
 
   [mediator_ queryHistoryWithSearchText:@""];
   ASSERT_EQ(2, history_service_.query_count());
@@ -204,7 +204,7 @@ TEST_F(HistoryMediatorTest, QueryWithSearchTextUsesSearchOptions) {
   EXPECT_EQ(query_parser::MatchingAlgorithm::ALWAYS_PREFIX_SEARCH,
             options.matching_algorithm);
   EXPECT_TRUE(options.include_user_visits);
-  EXPECT_FALSE(options.include_actor_visits);
+  EXPECT_TRUE(options.include_actor_visits);
 }
 
 // Tests that queries no longer reach `BrowsingHistoryService` after

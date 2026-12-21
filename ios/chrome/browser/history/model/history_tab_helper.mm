@@ -16,6 +16,7 @@
 #import "ios/chrome/browser/complex_tasks/model/ios_content_record_task_id.h"
 #import "ios/chrome/browser/complex_tasks/model/ios_task_tab_helper.h"
 #import "ios/chrome/browser/history/model/history_service_factory.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/lens_overlay/model/lens_overlay_url_utils.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
@@ -117,11 +118,15 @@ history::HistoryAddPageArgs HistoryTabHelper::CreateHistoryAddPageArgs(
           ? navigation_context->GetResponseHeaders()->response_code()
           : 0;
 
+  const bool is_actor_controlled =
+      ActorTabHelper::IsActorControlled(web_state_);
+
   // Visits to reachable URLs that result in a 404 response are saved to
-  // history. We don't want to count error navigations as visits when
-  // calculating the Most Visited, so we filter them out here.
+  // history. We don't want to count error navigations or actor visits as visits
+  // when calculating the Most Visited, so we filter them out here.
   const bool consider_for_ntp_most_visited =
-      http_response_code != 404 && !content_suggestions_navigation &&
+      !is_actor_controlled && http_response_code != 404 &&
+      !content_suggestions_navigation &&
       referrer_url != kReadingListReferrerURL;
 
   // Hide navigations that result in an error in order to prevent the omnibox
@@ -165,7 +170,8 @@ history::HistoryAddPageArgs HistoryTabHelper::CreateHistoryAddPageArgs(
   return history::HistoryAddPageArgs(
       url, last_committed_item->GetTimestamp(), GetContextID(),
       last_committed_item->GetUniqueID(), navigation_context->GetNavigationId(),
-      referrer_url, redirects, transition, hidden, history::SOURCE_BROWSED,
+      referrer_url, redirects, transition, hidden,
+      is_actor_controlled ? history::SOURCE_ACTOR : history::SOURCE_BROWSED,
       response_code_category,
       /*did_replace_entry=*/false, consider_for_ntp_most_visited,
       history::VisitContextEphemerality::kNotEphemeral,

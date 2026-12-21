@@ -118,6 +118,7 @@ constexpr int kMaxFetchCount = 100;
       fetchAllHistory ? history::QueryOptions::REMOVE_DUPLICATES_PER_DAY
                       : history::QueryOptions::REMOVE_ALL_DUPLICATES;
   options.max_count = kMaxFetchCount;
+  options.include_actor_visits = true;
   options.matching_algorithm =
       query_parser::MatchingAlgorithm::ALWAYS_PREFIX_SEARCH;
   _browsingHistoryService->QueryHistory(queryString, options);
