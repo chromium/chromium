@@ -2541,8 +2541,8 @@ crbug.com/579037499 [ Mac14 ] external/wpt/html/document-isolation-policy/naviga
 crbug.com/579037499 [ Mac15 ] external/wpt/html/document-isolation-policy/navigate-across-policies.tentative.https.html [ Pass Timeout ]
 
 # ====== New tests from wpt-importer added here ======
-external/wpt/svg/styling/css-linked-parameters/link-parameters-filter-function-dynamic.html [ Failure ]
-external/wpt/svg/styling/css-linked-parameters/link-parameters-filter-function.html [ Failure ]
+crbug.com/599147460 external/wpt/svg/styling/css-linked-parameters/link-parameters-filter-function-dynamic.html [ Failure ]
+crbug.com/599147460 external/wpt/svg/styling/css-linked-parameters/link-parameters-filter-function.html [ Failure ]
 crbug.com/598868795 external/wpt/html/rendering/replaced-elements/the-select-element/select-centering-002.html [ Failure ]
 crbug.com/598856739 external/wpt/svg/styling/css-linked-parameters/link-parameters-content-after-dynamic.html [ Failure ]
 crbug.com/598856739 external/wpt/svg/styling/css-linked-parameters/link-parameters-content-after.html [ Failure ]
