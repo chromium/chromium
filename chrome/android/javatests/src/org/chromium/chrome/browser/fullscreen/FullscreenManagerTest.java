@@ -31,6 +31,7 @@ import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.Restriction;
 import org.chromium.base.test.util.UrlUtils;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
@@ -490,7 +491,7 @@ public class FullscreenManagerTest {
     @Test
     @LargeTest
     @Feature({"Fullscreen"})
-    @DisabledTest(message = "crbug.com/40670999")
+    @Restriction(DeviceFormFactor.PHONE)
     @EnableFeatures(ChromeFeatureList.FULLSCREEN_INSETS_API_MIGRATION)
     // TODO(crbug.com/489060623): Update the test for snap animation.
     @DisableFeatures(ChromeFeatureList.BROWSER_CONTROLS_SCROLL_SNAP_ANIMATION)
@@ -506,18 +507,18 @@ public class FullscreenManagerTest {
         View view = tab.getView();
         final TabWebContentsDelegateAndroid delegate = TabTestUtils.getTabWebContentsDelegate(tab);
 
+        FullscreenTestUtils.waitForFullscreen(tab, false);
+        FullscreenManagerTestUtils.waitForBrowserControlsPosition(activity, 0);
         TouchCommon.singleClickView(view);
         FullscreenTestUtils.waitForPersistentFullscreen(delegate, true);
-
         FullscreenManagerTestUtils.waitForBrowserControlsPosition(activity, -browserControlsHeight);
+        FullscreenTestUtils.waitForFullscreen(tab, true);
 
         TestTouchUtils.sleepForDoubleTapTimeout(InstrumentationRegistry.getInstrumentation());
         TouchCommon.singleClickView(view);
         FullscreenTestUtils.waitForPersistentFullscreen(delegate, false);
-        FullscreenManagerTestUtils.waitForBrowserControlsPosition(activity, 0);
-
-        FullscreenManagerTestUtils.scrollBrowserControls(activity, false);
-        FullscreenManagerTestUtils.scrollBrowserControls(activity, true);
+        FullscreenTestUtils.waitForFullscreen(tab, false);
+        FullscreenManagerTestUtils.waitForBrowserControlsToBeMoveable(activity);
     }
 
     @Test
