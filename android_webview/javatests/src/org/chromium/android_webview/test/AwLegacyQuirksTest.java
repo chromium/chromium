@@ -43,11 +43,9 @@ public class AwLegacyQuirksTest extends AwParameterizedTest {
         this.mActivityTestRule = new AwActivityTestRule(param.getMutation());
     }
 
-    // WebView layout width tests are flaky: http://crbug.com/746264
     @Test
     @MediumTest
     @Feature({"AndroidWebView"})
-    @DisabledTest(message = "crbug.com/746264")
     public void testTargetDensityDpi() throws Throwable {
         final TestAwContentsClient contentClient = new TestAwContentsClient();
         final AwTestContainerView testContainerView =
@@ -58,38 +56,41 @@ public class AwLegacyQuirksTest extends AwParameterizedTest {
 
         final String pageTemplate =
                 "<html><head><meta name='viewport' content='width=device-width,"
-                        + " target-densityDpi=%s' /></head><body"
-                        + " onload='document.title=document.body.clientWidth'></body></html>";
-        final String pageDeviceDpi = String.format((Locale) null, pageTemplate, "device-dpi");
-        final String pageHighDpi = String.format((Locale) null, pageTemplate, "high-dpi");
-        final String pageDpi100 = String.format((Locale) null, pageTemplate, "100");
+                        + " target-densityDpi=%s' /></head><body></body></html>";
 
         settings.setJavaScriptEnabled(true);
+        // Wait for the container view to complete its initial Android layout pass so
+        // SynchronizeVisualProperties delivers a non-zero ICB size to Blink.
+        mActivityTestRule.pollUiThread(
+                () -> testContainerView.getWidth() > 0 && testContainerView.getHeight() > 0);
 
         DisplayAndroid displayAndroid =
                 ThreadUtils.runOnUiThreadBlocking(
-                        () -> {
-                            return DisplayAndroid.getNonMultiDisplay(
-                                    InstrumentationRegistry.getInstrumentation()
-                                            .getTargetContext());
-                        });
-        mActivityTestRule.loadDataSync(
-                awContents, onPageFinishedHelper, pageDeviceDpi, "text/html", false);
-        int actualWidth = Integer.parseInt(mActivityTestRule.getTitleOnUiThread(awContents));
-        Assert.assertEquals(displayAndroid.getDisplayWidth(), actualWidth, 10f);
-
+                        () ->
+                                DisplayAndroid.getNonMultiDisplay(
+                                        InstrumentationRegistry.getInstrumentation()
+                                                .getTargetContext()));
         float displayWidth = displayAndroid.getDisplayWidth();
-        float deviceDpi = 160f * displayAndroid.getDipScale();
+        float dipScale = displayAndroid.getDipScale();
+        float deviceDpi = 160f * dipScale;
 
-        mActivityTestRule.loadDataSync(
-                awContents, onPageFinishedHelper, pageHighDpi, "text/html", false);
-        actualWidth = Integer.parseInt(mActivityTestRule.getTitleOnUiThread(awContents));
-        Assert.assertEquals(displayWidth * (240f / deviceDpi), actualWidth, 10f);
-
-        mActivityTestRule.loadDataSync(
-                awContents, onPageFinishedHelper, pageDpi100, "text/html", false);
-        actualWidth = Integer.parseInt(mActivityTestRule.getTitleOnUiThread(awContents));
-        Assert.assertEquals(displayWidth * (100f / deviceDpi), actualWidth, 10f);
+        String[] targetDpis = {"device-dpi", "high-dpi", "100"};
+        float[] expectedWidths = {
+            displayWidth / dipScale,
+            displayWidth * (240f / deviceDpi),
+            displayWidth * (100f / deviceDpi),
+        };
+        for (int i = 0; i < targetDpis.length; i++) {
+            String page = String.format((Locale) null, pageTemplate, targetDpis[i]);
+            mActivityTestRule.loadDataSync(
+                    awContents, onPageFinishedHelper, page, "text/html", false);
+            mActivityTestRule.waitForVisualStateCallback(awContents);
+            int actualWidth =
+                    Integer.parseInt(
+                            mActivityTestRule.executeJavaScriptAndWaitForResult(
+                                    awContents, contentClient, "document.body.clientWidth"));
+            Assert.assertEquals(expectedWidths[i], actualWidth, 10f);
+        }
     }
 
     // WebView layout width tests are flaky: http://crbug.com/746264
