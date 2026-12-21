@@ -283,10 +283,13 @@ source_set("interactive_ui_tests") {
     "//chrome/browser/ui/views/side_panel",
     "//chrome/test:test_support",
     "//chrome/test/user_education:impl",
+    "//components/constrained_window",
     "//components/user_education/views",
     "//content/test:test_support",
     "//testing/gtest",
     "//ui/views",
+    "//ui/views:test_support",
+    "//ui/views/controls/webview",
   ]
 }
 

@@ -7,6 +7,7 @@
 
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/read_anything/read_anything_contents_wrapper.h"
 #include "chrome/browser/ui/read_anything/read_anything_controller.h"
 #include "chrome/browser/ui/read_anything/read_anything_enums.h"
@@ -83,6 +84,14 @@ class ReadAnythingImmersiveOverlayView
   // Forward the focus event to the focus_callback_list_ observers.
   void OnImmersiveWebViewFocused(views::WebView* web_view);
 
+  // Schedules `RefocusImmersiveWebView()` when the covered tab contents
+  // receives focus while the overlay is shown.
+  void OnCoveredWebContentsFocused(views::WebView*);
+
+  // Moves focus back to IRM (or its active modal dialog) if the browser window
+  // and tab are active and the covered tab still holds native focus.
+  void RefocusImmersiveWebView();
+
   // Helper method to retrieve the TabInterface from the contents_web_view_.
   tabs::TabInterface* GetTabInterface(views::WebView* web_view = nullptr);
 
@@ -100,6 +109,7 @@ class ReadAnythingImmersiveOverlayView
 
   base::RepeatingCallbackList<void(views::WebView*)> focus_callback_list_;
   base::CallbackListSubscription immersive_view_focus_subscription_;
+  base::CallbackListSubscription contents_view_focus_subscription_;
 
   // Used to disconnect the main WebContents accessibility tree while IRM is
   // open.
@@ -116,6 +126,8 @@ class ReadAnythingImmersiveOverlayView
   std::unique_ptr<printing::ScopedTabPrintTargetOverride>
       scoped_print_target_override_;
 #endif
+
+  base::WeakPtrFactory<ReadAnythingImmersiveOverlayView> weak_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_READ_ANYTHING_READ_ANYTHING_IMMERSIVE_OVERLAY_VIEW_H_

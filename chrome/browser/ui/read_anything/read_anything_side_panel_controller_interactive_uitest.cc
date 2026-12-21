@@ -4,6 +4,7 @@
 
 #include <optional>
 
+#include "base/functional/callback_helpers.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/app/chrome_command_ids.h"
@@ -25,14 +26,25 @@
 #include "chrome/browser/ui/views/frame/contents_container_view.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/interactive_test_utils.h"
+#include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
+#include "components/constrained_window/constrained_window_views.h"
 #include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/interaction/element_identifier.h"
+#include "ui/base/models/dialog_model.h"
+#include "ui/views/controls/webview/webview.h"
+#include "ui/views/focus/focus_manager.h"
+#include "ui/views/test/widget_test.h"
+#include "ui/views/view.h"
+#include "ui/views/view_utils.h"
+#include "ui/views/widget/widget.h"
 
 using read_anything::mojom::ReadAnythingOpenTrigger;
 
@@ -314,4 +326,77 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingSidePanelControllerInteractiveTest,
   // Close all tabs in the first (now inactive) browser window while Immersive
   // Reading Mode is still showing.
   browser()->GetTabStripModel()->CloseAllTabs();
+}
+
+// Regression test for https://crbug.com/481315131.
+// Closing a tab-modal dialog attached to the covered tab while Immersive
+// Reading Mode is open should return focus to Immersive Reading Mode rather
+// than leaving it on the covered, accessibility-disconnected page.
+IN_PROC_BROWSER_TEST_F(ReadAnythingSidePanelControllerInteractiveTest,
+                       TabModalDialogCloseRestoresFocusToImmersiveOverlay) {
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/long_text_page.html")));
+
+  // Open Immersive Reading Mode and wait for focus to land on IRM rather than
+  // the covered page.
+  read_anything::ReadAnythingEntryPointController::ShowUI(
+      browser(), ReadAnythingOpenTrigger::kOmniboxChip);
+
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  content::WebContents* tab_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  views::View* overlay_view =
+      browser_view->GetContentsContainerViewFor(tab_contents)
+          ->GetViewByID(VIEW_ID_READ_ANYTHING_OVERLAY);
+  ASSERT_TRUE(overlay_view);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return overlay_view->GetVisible(); }));
+
+  ASSERT_FALSE(overlay_view->children().empty());
+  auto* immersive_web_view =
+      views::AsViewClass<views::WebView>(overlay_view->children()[0]);
+  ASSERT_TRUE(immersive_web_view);
+  content::WebContents* irm_contents = immersive_web_view->web_contents();
+  ASSERT_TRUE(irm_contents);
+
+  views::FocusManager* focus_manager = browser_view->GetFocusManager();
+  ASSERT_TRUE(focus_manager);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return irm_contents->GetPrimaryMainFrame()->IsFocused() &&
+           focus_manager->GetFocusedView() == immersive_web_view;
+  }));
+  ASSERT_FALSE(tab_contents->GetPrimaryMainFrame()->IsFocused());
+
+  // Show a tab-modal dialog attached to the covered tab and wait for it to take
+  // focus.
+  views::Widget* dialog_widget =
+      constrained_window::ShowWebModal(ui::DialogModel::Builder()
+                                           .SetTitle(u"Test dialog")
+                                           .AddOkButton(base::DoNothing())
+                                           .Build(),
+                                       tab_contents);
+  ASSERT_TRUE(dialog_widget);
+  dialog_widget->SetVisibilityChangedAnimationsEnabled(false);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    views::FocusManager* dialog_focus_manager =
+        dialog_widget->GetFocusManager();
+    views::View* focused =
+        dialog_focus_manager ? dialog_focus_manager->GetFocusedView() : nullptr;
+    return focused && dialog_widget->GetRootView()->Contains(focused);
+  }));
+
+  // Close the dialog and verify focus returns to IRM rather than the covered
+  // page.
+  {
+    views::test::WidgetDestroyedWaiter destroyed_waiter(dialog_widget);
+    dialog_widget->Close();
+    destroyed_waiter.Wait();
+  }
+
+  EXPECT_TRUE(overlay_view->GetVisible());
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return irm_contents->GetPrimaryMainFrame()->IsFocused(); }));
+  EXPECT_EQ(focus_manager->GetFocusedView(), immersive_web_view);
+  EXPECT_FALSE(tab_contents->GetPrimaryMainFrame()->IsFocused());
 }
