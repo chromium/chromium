@@ -382,10 +382,7 @@ class BASE_EXPORT SequencedTaskRunner : public TaskRunner {
                          MayAlreadyExist);
 
     scoped_refptr<SequencedTaskRunner> task_runner_;
-    // Uses UnprotectedInRelease: Performance reasons (based on analysis of
-    // speedometer3).
-    raw_ptr<CurrentDefaultHandle, UnprotectedInRelease> previous_handle_ =
-        nullptr;
+    raw_ptr<CurrentDefaultHandle> previous_handle_ = nullptr;
   };
 
  protected:

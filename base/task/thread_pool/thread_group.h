@@ -244,9 +244,7 @@ class BASE_EXPORT ThreadGroup {
    protected:
     explicit BaseScopedCommandsExecutor(ThreadGroup* outer);
 
-    // Uses UnprotectedInRelease: Performance: visible in sampling profiler and
-    // stack scoped, also a back-pointer to the owning object.
-    raw_ptr<ThreadGroup, UnprotectedInRelease> outer_ = nullptr;
+    raw_ptr<ThreadGroup> outer_ = nullptr;
 
    protected:
     // Performs BaseScopedCommandsExecutor-related tasks, must be called in this

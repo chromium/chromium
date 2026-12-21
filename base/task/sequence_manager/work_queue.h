@@ -176,7 +176,7 @@ class BASE_EXPORT WorkQueue {
       nullptr;  // NOT OWNED.
   // RAW_PTR_EXCLUSION: TaskQueueImpl is in the raw_ptr-unsupported types list
   // in raw_ptr.h (perf-sensitive; see crbug.com/335556942). It is excluded
-  // globally, so we cannot use raw_ptr/raw_ref even with UnprotectedInRelease.
+  // globally, so we cannot use raw_ptr/raw_ref.
   RAW_PTR_EXCLUSION TaskQueueImpl* const task_queue_ = nullptr;  // NOT OWNED.
   size_t work_queue_set_index_ = 0;
 
