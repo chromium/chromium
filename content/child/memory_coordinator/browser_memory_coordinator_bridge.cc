@@ -102,9 +102,16 @@ void BrowserMemoryCoordinatorBridge::ReclaimMemory(
 
 #if BUILDFLAG(ENABLE_MEMORY_COORDINATOR_INTERNALS)
 void BrowserMemoryCoordinatorBridge::EnableDiagnosticsReporting(
-    mojo::PendingRemote<mojom::MemoryCoordinatorDiagnosticsHost> host) {
+    mojo::PendingAssociatedRemote<mojom::MemoryCoordinatorDiagnosticsHost>
+        host) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(!diagnostics_host_.is_bound());
+  // If diagnostics were disabled and re-enabled while messages were queued on
+  // the shared pipe (e.g., during an interruptible sync IPC), the previous
+  // host's disconnect callback may be queued behind this call. Clean up the
+  // stale binding before binding the new one.
+  if (diagnostics_host_.is_bound()) {
+    OnReportingHostDisconnected();
+  }
 
   diagnostics_host_.Bind(std::move(host));
   // The use of Unretained is safe here because `this` owns the remote and will
@@ -121,9 +128,15 @@ void BrowserMemoryCoordinatorBridge::OnMemoryLimitChanged(
     ChildProcessId child_process_id,
     base::MemoryLimit memory_limit) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (diagnostics_host_) {
-    diagnostics_host_->OnMemoryLimitChanged(consumer_id, memory_limit);
+  if (!diagnostics_host_) {
+    return;
   }
+  // The browser rejects reports about consumers it doesn't know. Send the
+  // buffered registration first; both messages share the same pipe.
+  if (pending_registrations_.contains(consumer_id)) {
+    FlushPendingRegistrations();
+  }
+  diagnostics_host_->OnMemoryLimitChanged(consumer_id, memory_limit);
 }
 #endif  // BUILDFLAG(ENABLE_MEMORY_COORDINATOR_INTERNALS)
 
@@ -135,7 +148,7 @@ BrowserMemoryCoordinatorBridge::BindAndPassReceiver() {
   auto pending_receiver = registry_host_.BindNewPipeAndPassReceiver();
 
   // Bind the process-level coordinator and send it to the host.
-  registry_host_->BindCoordinator(receiver_.BindNewPipeAndPassRemote());
+  registry_host_->BindCoordinator(receiver_.BindNewEndpointAndPassRemote());
 
   // Flush, as a single batched IPC, the consumers that registered before the
   // host connected (they are already buffered in `pending_registrations_`).

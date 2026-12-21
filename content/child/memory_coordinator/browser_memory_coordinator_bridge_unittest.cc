@@ -14,6 +14,7 @@
 #include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/hash/hash.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory_coordinator/mock_memory_consumer.h"
 #include "base/memory_coordinator/traits.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -22,13 +23,15 @@
 #include "base/test/test_future.h"
 #include "content/child/memory_coordinator/child_memory_coordinator.h"
 #include "content/common/memory_coordinator/memory_consumer_registry.h"
+#include "content/public/common/buildflags.h"
 #include "content/public/common/child_process_id.h"
 #include "content/public/common/memory_coordinator/predicate_memory_coordinator_policy.h"
 #include "content/public/common/process_type.h"
+#include "mojo/public/cpp/bindings/associated_receiver.h"
+#include "mojo/public/cpp/bindings/associated_remote.h"
+#include "mojo/public/cpp/bindings/pending_associated_remote.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
-#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
-#include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
@@ -49,7 +52,8 @@ class DummyChildMemoryConsumerRegistryHost
 
   // mojom::ChildMemoryConsumerRegistryHost:
   void BindCoordinator(
-      mojo::PendingRemote<mojom::ChildMemoryCoordinator> coordinator) override {
+      mojo::PendingAssociatedRemote<mojom::ChildMemoryCoordinator> coordinator)
+      override {
     coordinator_.Bind(std::move(coordinator));
   }
 
@@ -81,10 +85,46 @@ class DummyChildMemoryConsumerRegistryHost
  private:
   mojo::Receiver<mojom::ChildMemoryConsumerRegistryHost> receiver_;
 
-  mojo::Remote<mojom::ChildMemoryCoordinator> coordinator_;
+  mojo::AssociatedRemote<mojom::ChildMemoryCoordinator> coordinator_;
   absl::flat_hash_set<uint32_t> registered_ids_;
   int register_count_ = 0;
 };
+
+#if BUILDFLAG(ENABLE_MEMORY_COORDINATOR_INTERNALS)
+// Expects every diagnostics report to be about a consumer that `registry_host`
+// already knows, like the real browser-side host does.
+class FakeMemoryCoordinatorDiagnosticsHost
+    : public mojom::MemoryCoordinatorDiagnosticsHost {
+ public:
+  explicit FakeMemoryCoordinatorDiagnosticsHost(
+      const DummyChildMemoryConsumerRegistryHost& registry_host)
+      : registry_host_(registry_host) {}
+
+  // Binds a new endpoint and passes its remote. Must be sent over the registry
+  // host's pipe to be associated with it.
+  mojo::PendingAssociatedRemote<mojom::MemoryCoordinatorDiagnosticsHost>
+  BindNewEndpointAndPassRemote() {
+    return receiver_.BindNewEndpointAndPassRemote();
+  }
+
+  // mojom::MemoryCoordinatorDiagnosticsHost:
+  void OnMemoryLimitChanged(uint32_t consumer_id,
+                            base::MemoryLimit memory_limit) override {
+    EXPECT_TRUE(registry_host_->IsRegistered(consumer_id));
+    reported_limits_.push_back(memory_limit);
+  }
+
+  const std::vector<base::MemoryLimit>& reported_limits() const {
+    return reported_limits_;
+  }
+
+ private:
+  const raw_ref<const DummyChildMemoryConsumerRegistryHost> registry_host_;
+  mojo::AssociatedReceiver<mojom::MemoryCoordinatorDiagnosticsHost> receiver_{
+      this};
+  std::vector<base::MemoryLimit> reported_limits_;
+};
+#endif  // BUILDFLAG(ENABLE_MEMORY_COORDINATOR_INTERNALS)
 
 constexpr base::MemoryConsumerTraits kTestTraits1(
     base::MemoryConsumerTraits::EstimatedMemoryUsage::kSmall,
@@ -342,5 +382,52 @@ TEST_F(BrowserMemoryCoordinatorBridgeTest,
   // Cleanup.
   registry().RemoveMemoryConsumer(kConsumerName, &consumer);
 }
+
+#if BUILDFLAG(ENABLE_MEMORY_COORDINATOR_INTERNALS)
+// Tests that a diagnostics report about a consumer whose registration is still
+// buffered doesn't reach the browser before that registration.
+TEST_F(BrowserMemoryCoordinatorBridgeTest,
+       DiagnosticsReportFollowsRegistration) {
+  auto registry_host = CreateRegistryHost();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return registry_host->IsCoordinatorBound(); }));
+
+  FakeMemoryCoordinatorDiagnosticsHost diagnostics_host(*registry_host);
+  registry_host->coordinator()->EnableDiagnosticsReporting(
+      diagnostics_host.BindNewEndpointAndPassRemote());
+
+  // A child-local policy, added after the bridge, that limits every new
+  // consumer group as soon as it is notified of it.
+  PredicateMemoryCoordinatorPolicy local_policy(
+      coordinator().policy_manager(),
+      base::BindRepeating([](uint32_t, std::string_view,
+                             base::MemoryConsumerTraits, ProcessType,
+                             ChildProcessId) { return true; }));
+  MemoryCoordinatorPolicyRegistration local_policy_reg(
+      coordinator().policy_manager(), local_policy);
+  local_policy.SetLimit(base::MemoryLimit::FromPercent(50),
+                        /*release_memory=*/false);
+
+  // Wait for the bridge to receive EnableDiagnosticsReporting().
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return coordinator().policy_manager().HasDiagnosticObservers();
+  }));
+
+  base::MockMemoryConsumer consumer;
+  const std::string kConsumerName = "consumer";
+  const uint32_t kConsumerId = base::PersistentHash(kConsumerName);
+  registry().AddMemoryConsumer(kConsumerName, kTestTraits1, &consumer);
+
+  // The report must arrive after the registration.
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !diagnostics_host.reported_limits().empty(); }));
+  EXPECT_TRUE(registry_host->IsRegistered(kConsumerId));
+  EXPECT_THAT(diagnostics_host.reported_limits(),
+              ::testing::ElementsAre(base::MemoryLimit::FromPercent(50)));
+
+  // Cleanup.
+  registry().RemoveMemoryConsumer(kConsumerName, &consumer);
+}
+#endif  // BUILDFLAG(ENABLE_MEMORY_COORDINATOR_INTERNALS)
 
 }  // namespace content

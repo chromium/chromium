@@ -16,7 +16,9 @@
 #include "content/common/memory_coordinator/mojom/memory_coordinator.mojom.h"
 #include "content/public/common/buildflags.h"
 #include "content/public/common/memory_coordinator/memory_coordinator_policy.h"
-#include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/bindings/associated_receiver.h"
+#include "mojo/public/cpp/bindings/associated_remote.h"
+#include "mojo/public/cpp/bindings/pending_associated_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
@@ -61,8 +63,8 @@ class BrowserMemoryCoordinatorBridge
                      base::MemoryLimit memory_limit) override;
 #if BUILDFLAG(ENABLE_MEMORY_COORDINATOR_INTERNALS)
   void EnableDiagnosticsReporting(
-      mojo::PendingRemote<mojom::MemoryCoordinatorDiagnosticsHost> host)
-      override;
+      mojo::PendingAssociatedRemote<mojom::MemoryCoordinatorDiagnosticsHost>
+          host) override;
 
   // MemoryCoordinatorPolicyManager::DiagnosticObserver:
   void OnMemoryLimitChanged(uint32_t consumer_id,
@@ -92,13 +94,16 @@ class BrowserMemoryCoordinatorBridge
   // Used to register consumers in the child process with the browser process.
   mojo::Remote<mojom::ChildMemoryConsumerRegistryHost> registry_host_;
 
-  // A mojom::ChildMemoryCoordinator connection with the browser process.
-  mojo::Receiver<mojom::ChildMemoryCoordinator> receiver_{this};
+  // A mojom::ChildMemoryCoordinator connection with the browser process,
+  // associated with `registry_host_`.
+  mojo::AssociatedReceiver<mojom::ChildMemoryCoordinator> receiver_{this};
 
 #if BUILDFLAG(ENABLE_MEMORY_COORDINATOR_INTERNALS)
   // The remote used to push updates back to the browser when diagnostics
-  // reporting is enabled.
-  mojo::Remote<mojom::MemoryCoordinatorDiagnosticsHost> diagnostics_host_;
+  // reporting is enabled. Associated with `registry_host_`, so that reports are
+  // ordered with Register() and Unregister().
+  mojo::AssociatedRemote<mojom::MemoryCoordinatorDiagnosticsHost>
+      diagnostics_host_;
 #endif
 
   struct ConsumerDetails {

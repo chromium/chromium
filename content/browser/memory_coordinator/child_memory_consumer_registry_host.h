@@ -20,10 +20,11 @@
 #include "content/public/common/buildflags.h"
 #include "content/public/common/child_process_id.h"
 #include "content/public/common/process_type.h"
+#include "mojo/public/cpp/bindings/associated_receiver.h"
+#include "mojo/public/cpp/bindings/associated_remote.h"
+#include "mojo/public/cpp/bindings/pending_associated_remote.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
-#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
-#include "mojo/public/cpp/bindings/remote.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 
 #if BUILDFLAG(ENABLE_MEMORY_COORDINATOR_INTERNALS)
@@ -63,8 +64,9 @@ class CONTENT_EXPORT ChildMemoryConsumerRegistryHost
   ~ChildMemoryConsumerRegistryHost() override;
 
   // mojom::ChildMemoryConsumerRegistryHost:
-  void BindCoordinator(mojo::PendingRemote<mojom::ChildMemoryCoordinator>
-                           coordinator_remote) override;
+  void BindCoordinator(
+      mojo::PendingAssociatedRemote<mojom::ChildMemoryCoordinator>
+          coordinator_remote) override;
 
   void Register(
       std::vector<mojom::MemoryConsumerRegistrationPtr> registrations) override;
@@ -111,11 +113,14 @@ class CONTENT_EXPORT ChildMemoryConsumerRegistryHost
   const ChildProcessId child_process_id_;
 
   mojo::Receiver<mojom::ChildMemoryConsumerRegistryHost> receiver_;
-  mojo::Remote<mojom::ChildMemoryCoordinator> coordinator_remote_;
+  // Associated with `receiver_`.
+  mojo::AssociatedRemote<mojom::ChildMemoryCoordinator> coordinator_remote_;
 
 #if BUILDFLAG(ENABLE_MEMORY_COORDINATOR_INTERNALS)
   bool diagnostics_enabled_ = false;
-  mojo::Receiver<mojom::MemoryCoordinatorDiagnosticsHost>
+  // Associated with `receiver_`, so that reports are ordered with Register()
+  // and Unregister().
+  mojo::AssociatedReceiver<mojom::MemoryCoordinatorDiagnosticsHost>
       diagnostics_host_receiver_{this};
 #endif
 

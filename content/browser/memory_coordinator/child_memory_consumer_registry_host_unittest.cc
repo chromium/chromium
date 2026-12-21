@@ -26,7 +26,8 @@
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/test_browser_context.h"
-#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/associated_receiver.h"
+#include "mojo/public/cpp/bindings/pending_associated_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/test_support/fake_message_dispatch_context.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
@@ -61,11 +62,11 @@ class MockChildMemoryCoordinator : public mojom::ChildMemoryCoordinator {
                base::MemoryLimit memory_limit),
               (override));
 #if BUILDFLAG(ENABLE_MEMORY_COORDINATOR_INTERNALS)
-  MOCK_METHOD(
-      void,
-      EnableDiagnosticsReporting,
-      (mojo::PendingRemote<mojom::MemoryCoordinatorDiagnosticsHost> host),
-      (override));
+  MOCK_METHOD(void,
+              EnableDiagnosticsReporting,
+              (mojo::PendingAssociatedRemote<
+                  mojom::MemoryCoordinatorDiagnosticsHost> host),
+              (override));
 #endif
 };
 
@@ -153,9 +154,10 @@ TEST_F(ChildMemoryConsumerRegistryHostTest, RegisterAndUnregister) {
   const uint32_t kConsumerId = base::PersistentHash(kConsumerName);
 
   MockChildMemoryCoordinator mock_coordinator;
-  mojo::Receiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
+  mojo::AssociatedReceiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
       &mock_coordinator);
-  remote_host->BindCoordinator(coordinator_receiver.BindNewPipeAndPassRemote());
+  remote_host->BindCoordinator(
+      coordinator_receiver.BindNewEndpointAndPassRemote());
 
   EXPECT_CALL(controller_,
               OnConsumerGroupAdded(kConsumerId, kConsumerName, _, kChildId));
@@ -188,9 +190,10 @@ TEST_F(ChildMemoryConsumerRegistryHostTest, UpdateConsumers) {
            remote_host.BindNewPipeAndPassReceiver());
 
   MockChildMemoryCoordinator mock_coordinator;
-  mojo::Receiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
+  mojo::AssociatedReceiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
       &mock_coordinator);
-  remote_host->BindCoordinator(coordinator_receiver.BindNewPipeAndPassRemote());
+  remote_host->BindCoordinator(
+      coordinator_receiver.BindNewEndpointAndPassRemote());
 
   EXPECT_CALL(controller_, OnConsumerGroupAdded(_, _, _, _));
 
@@ -231,9 +234,10 @@ TEST_F(ChildMemoryConsumerRegistryHostTest, ReclaimMemory) {
            remote_host.BindNewPipeAndPassReceiver());
 
   MockChildMemoryCoordinator mock_coordinator;
-  mojo::Receiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
+  mojo::AssociatedReceiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
       &mock_coordinator);
-  remote_host->BindCoordinator(coordinator_receiver.BindNewPipeAndPassRemote());
+  remote_host->BindCoordinator(
+      coordinator_receiver.BindNewEndpointAndPassRemote());
   remote_host.FlushForTesting();
 
   ASSERT_TRUE(host);
@@ -261,9 +265,10 @@ TEST_F(ChildMemoryConsumerRegistryHostTest, DisconnectCoordinator) {
            remote_host.BindNewPipeAndPassReceiver());
 
   MockChildMemoryCoordinator mock_coordinator;
-  mojo::Receiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
+  mojo::AssociatedReceiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
       &mock_coordinator);
-  remote_host->BindCoordinator(coordinator_receiver.BindNewPipeAndPassRemote());
+  remote_host->BindCoordinator(
+      coordinator_receiver.BindNewEndpointAndPassRemote());
 
   EXPECT_CALL(controller_, OnConsumerGroupAdded(_, _, _, _));
 
@@ -301,9 +306,10 @@ TEST_F(ChildMemoryConsumerRegistryHostTest, RenderProcessExited) {
 
   // Bind the coordinator to trigger registration with the controller.
   MockChildMemoryCoordinator mock_coordinator;
-  mojo::Receiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
+  mojo::AssociatedReceiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
       &mock_coordinator);
-  remote_host->BindCoordinator(coordinator_receiver.BindNewPipeAndPassRemote());
+  remote_host->BindCoordinator(
+      coordinator_receiver.BindNewEndpointAndPassRemote());
   remote_host.FlushForTesting();
 
   EXPECT_CALL(controller_, RemoveMemoryConsumerGroupHost(kChildId))
@@ -325,9 +331,10 @@ TEST_F(ChildMemoryConsumerRegistryHostTest, Register_TooManyConsumers) {
            remote_host.BindNewPipeAndPassReceiver());
 
   MockChildMemoryCoordinator mock_coordinator;
-  mojo::Receiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
+  mojo::AssociatedReceiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
       &mock_coordinator);
-  remote_host->BindCoordinator(coordinator_receiver.BindNewPipeAndPassRemote());
+  remote_host->BindCoordinator(
+      coordinator_receiver.BindNewEndpointAndPassRemote());
 
   EXPECT_CALL(controller_, OnConsumerGroupAdded(_, _, _, _))
       .Times(kMaxMemoryConsumersPerProcess);
@@ -367,9 +374,10 @@ TEST_F(ChildMemoryConsumerRegistryHostTest, Register_NameTooLong) {
            remote_host.BindNewPipeAndPassReceiver());
 
   MockChildMemoryCoordinator mock_coordinator;
-  mojo::Receiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
+  mojo::AssociatedReceiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
       &mock_coordinator);
-  remote_host->BindCoordinator(coordinator_receiver.BindNewPipeAndPassRemote());
+  remote_host->BindCoordinator(
+      coordinator_receiver.BindNewEndpointAndPassRemote());
 
   mojo::test::BadMessageObserver bad_message_observer;
   std::string long_name(kMaxMemoryConsumerNameLength + 1, 'a');
@@ -394,9 +402,10 @@ TEST_F(ChildMemoryConsumerRegistryHostTest, Register_InvalidConsumerId) {
            remote_host.BindNewPipeAndPassReceiver());
 
   MockChildMemoryCoordinator mock_coordinator;
-  mojo::Receiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
+  mojo::AssociatedReceiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
       &mock_coordinator);
-  remote_host->BindCoordinator(coordinator_receiver.BindNewPipeAndPassRemote());
+  remote_host->BindCoordinator(
+      coordinator_receiver.BindNewEndpointAndPassRemote());
 
   mojo::test::BadMessageObserver bad_message_observer;
   static constexpr char kConsumerName[] = "consumer";
@@ -422,9 +431,10 @@ TEST_F(ChildMemoryConsumerRegistryHostTest, Register_Batch) {
            remote_host.BindNewPipeAndPassReceiver());
 
   MockChildMemoryCoordinator mock_coordinator;
-  mojo::Receiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
+  mojo::AssociatedReceiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
       &mock_coordinator);
-  remote_host->BindCoordinator(coordinator_receiver.BindNewPipeAndPassRemote());
+  remote_host->BindCoordinator(
+      coordinator_receiver.BindNewEndpointAndPassRemote());
 
   static constexpr char kNameA[] = "consumer_a";
   static constexpr char kNameB[] = "consumer_b";
@@ -460,9 +470,10 @@ TEST_F(ChildMemoryConsumerRegistryHostTest, Register_StopsOnInvalidEntry) {
            remote_host.BindNewPipeAndPassReceiver());
 
   MockChildMemoryCoordinator mock_coordinator;
-  mojo::Receiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
+  mojo::AssociatedReceiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
       &mock_coordinator);
-  remote_host->BindCoordinator(coordinator_receiver.BindNewPipeAndPassRemote());
+  remote_host->BindCoordinator(
+      coordinator_receiver.BindNewEndpointAndPassRemote());
 
   static constexpr char kGoodName[] = "good";
   static constexpr char kBadName[] = "bad";
@@ -511,13 +522,14 @@ TEST_F(ChildMemoryConsumerRegistryHostTest, EnableReporting_BeforeBind) {
 
   // 2. Bind the coordinator pipe.
   MockChildMemoryCoordinator mock_coordinator;
-  mojo::Receiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
+  mojo::AssociatedReceiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
       &mock_coordinator);
 
   // The host should immediately try to enable diagnostics because it was
   // already requested.
   EXPECT_CALL(mock_coordinator, EnableDiagnosticsReporting(_));
-  remote_host->BindCoordinator(coordinator_receiver.BindNewPipeAndPassRemote());
+  remote_host->BindCoordinator(
+      coordinator_receiver.BindNewEndpointAndPassRemote());
   remote_host.FlushForTesting();
 }
 
@@ -532,7 +544,7 @@ TEST_F(ChildMemoryConsumerRegistryHostTest, EnableReporting_AfterBind) {
 
   // 1. Bind the coordinator pipe.
   MockChildMemoryCoordinator mock_coordinator;
-  mojo::Receiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
+  mojo::AssociatedReceiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
       &mock_coordinator);
 
   // 2. Enable reporting now. The host should immediately try to enable
@@ -540,7 +552,8 @@ TEST_F(ChildMemoryConsumerRegistryHostTest, EnableReporting_AfterBind) {
   EXPECT_CALL(mock_coordinator, EnableDiagnosticsReporting(_));
   host_impl->EnableDiagnosticsReporting();
 
-  remote_host->BindCoordinator(coordinator_receiver.BindNewPipeAndPassRemote());
+  remote_host->BindCoordinator(
+      coordinator_receiver.BindNewEndpointAndPassRemote());
   remote_host.FlushForTesting();
 }
 
@@ -558,9 +571,10 @@ TEST_F(ChildMemoryConsumerRegistryHostTest, OnMemoryLimitChanged_Valid) {
 
   // Register the consumer first.
   MockChildMemoryCoordinator mock_coordinator;
-  mojo::Receiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
+  mojo::AssociatedReceiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
       &mock_coordinator);
-  remote_host->BindCoordinator(coordinator_receiver.BindNewPipeAndPassRemote());
+  remote_host->BindCoordinator(
+      coordinator_receiver.BindNewEndpointAndPassRemote());
   EXPECT_CALL(controller_, OnConsumerGroupAdded(kConsumerId, _, _, _));
   std::vector<mojom::MemoryConsumerRegistrationPtr> registrations;
   registrations.push_back(mojom::MemoryConsumerRegistration::New(

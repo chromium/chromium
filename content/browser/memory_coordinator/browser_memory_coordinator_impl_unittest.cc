@@ -15,8 +15,8 @@
 #include "content/public/common/child_process_id.h"
 #include "content/public/common/memory_consumer_update.h"
 #include "content/public/common/process_type.h"
-#include "mojo/public/cpp/bindings/pending_remote.h"
-#include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/bindings/associated_receiver.h"
+#include "mojo/public/cpp/bindings/pending_associated_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -50,11 +50,11 @@ class MockChildCoordinator : public mojom::ChildMemoryCoordinator {
                base::MemoryLimit memory_limit),
               (override));
 #if BUILDFLAG(ENABLE_MEMORY_COORDINATOR_INTERNALS)
-  MOCK_METHOD(
-      void,
-      EnableDiagnosticsReporting,
-      (mojo::PendingRemote<mojom::MemoryCoordinatorDiagnosticsHost> host),
-      (override));
+  MOCK_METHOD(void,
+              EnableDiagnosticsReporting,
+              (mojo::PendingAssociatedRemote<
+                  mojom::MemoryCoordinatorDiagnosticsHost> host),
+              (override));
 #endif
 };
 
@@ -108,9 +108,10 @@ TEST_F(BrowserMemoryCoordinatorImplTest, BindAfterDisconnect) {
                                 remote_host.BindNewPipeAndPassReceiver()));
 
   MockChildCoordinator mock_child_coordinator;
-  mojo::Receiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
+  mojo::AssociatedReceiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
       &mock_child_coordinator);
-  remote_host->BindCoordinator(coordinator_receiver.BindNewPipeAndPassRemote());
+  remote_host->BindCoordinator(
+      coordinator_receiver.BindNewEndpointAndPassRemote());
   remote_host.FlushForTesting();
 
   // Host destruction closes the coordinator pipe after disconnect cleanup.
@@ -138,9 +139,10 @@ TEST_F(BrowserMemoryCoordinatorImplTest, DiagnosticReporting) {
 
   // 2. Setup the child-side coordinator mock.
   MockChildCoordinator mock_child_coordinator;
-  mojo::Receiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
+  mojo::AssociatedReceiver<mojom::ChildMemoryCoordinator> coordinator_receiver(
       &mock_child_coordinator);
-  remote_host->BindCoordinator(coordinator_receiver.BindNewPipeAndPassRemote());
+  remote_host->BindCoordinator(
+      coordinator_receiver.BindNewEndpointAndPassRemote());
   remote_host.FlushForTesting();
 
   // 3. Add a diagnostic observer. This should trigger

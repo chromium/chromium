@@ -74,6 +74,7 @@ class CONTENT_EXPORT MemoryCoordinatorPolicyManager
   // diagnostic observer registered, additional diagnostic reporting is enabled.
   void AddDiagnosticObserver(DiagnosticObserver* observer);
   void RemoveDiagnosticObserver(DiagnosticObserver* observer);
+  bool HasDiagnosticObservers() const { return !diagnostic_observers_.empty(); }
 #endif
 
   // Registers a policy with the manager. `policy` must remain valid until it is

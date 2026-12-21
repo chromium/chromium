@@ -21,8 +21,8 @@ struct MemoryConsumerUpdate {
 enum MemoryType {
   kNativeHeap,
   kV8Heap,
-  [EnableIf=is_android]
-  kJavaHeap,
+
+  [EnableIf=is_android] kJavaHeap,
 };
 
 // The interface for communicating with the MemoryCoordinator in a child
@@ -32,24 +32,25 @@ interface ChildMemoryCoordinator {
   UpdateConsumers(array<MemoryConsumerUpdate> updates);
 
   // Sets an override that bypasses local policies in the child process.
-  SetOverrideLimit(uint32 consumer_id,
-                   mojo_base.mojom.MemoryLimit memory_limit);
+  SetOverrideLimit(
+      uint32 consumer_id, mojo_base.mojom.MemoryLimit memory_limit);
 
   // Clears an override in the child process.
-  ClearOverrideLimit(uint32 consumer_id,
-                     mojo_base.mojom.MemoryLimit policy_limit);
+  ClearOverrideLimit(
+      uint32 consumer_id, mojo_base.mojom.MemoryLimit policy_limit);
 
   // Reclaims the memory of `memory_type` released by consumers in the child
   // process. `memory_limit` indicates how aggressively memory should be
   // reclaimed.
-  ReclaimMemory(MemoryType memory_type,
-                mojo_base.mojom.MemoryLimit memory_limit);
+  ReclaimMemory(
+      MemoryType memory_type, mojo_base.mojom.MemoryLimit memory_limit);
 
   // Enables diagnostics for this process. The child process should use the host
-  // to report state changes.
+  // to report state changes. Associated, so that reports are ordered with
+  // ChildMemoryConsumerRegistryHost.Register() and Unregister().
   [EnableIf=ENABLE_MEMORY_COORDINATOR_INTERNALS]
   EnableDiagnosticsReporting(
-      pending_remote<MemoryCoordinatorDiagnosticsHost> host);
+      pending_associated_remote<MemoryCoordinatorDiagnosticsHost> host);
 };
 
 // This struct directly corresponds to base::MemoryConsumerTraits, from which it
@@ -84,8 +85,9 @@ struct MemoryConsumerRegistration {
 // the browser process. This handles Child -> Browser communication.
 interface ChildMemoryConsumerRegistryHost {
   // Binds the ChildMemoryCoordinator interface for the process associated with
-  // this host.
-  BindCoordinator(pending_remote<ChildMemoryCoordinator> coordinator);
+  // this host. Associated, so that the interfaces it carries share this pipe.
+  BindCoordinator(
+      pending_associated_remote<ChildMemoryCoordinator> coordinator);
 
   // Registers multiple MemoryConsumers with the browser-side registry in a
   // single IPC. The child uses this to register consumers in a batched manner

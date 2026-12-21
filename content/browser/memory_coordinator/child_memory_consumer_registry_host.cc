@@ -107,7 +107,8 @@ ChildMemoryConsumerRegistryHost::~ChildMemoryConsumerRegistryHost() {
 }
 
 void ChildMemoryConsumerRegistryHost::BindCoordinator(
-    mojo::PendingRemote<mojom::ChildMemoryCoordinator> coordinator_remote) {
+    mojo::PendingAssociatedRemote<mojom::ChildMemoryCoordinator>
+        coordinator_remote) {
   if (coordinator_remote_.is_bound()) {
     mojo::ReportBadMessage("BindCoordinator called more than once");
     return;
@@ -268,7 +269,7 @@ void ChildMemoryConsumerRegistryHost::EnableReportingImpl() {
   CHECK(coordinator_remote_.is_bound());
   CHECK(!diagnostics_host_receiver_.is_bound());
   coordinator_remote_->EnableDiagnosticsReporting(
-      diagnostics_host_receiver_.BindNewPipeAndPassRemote());
+      diagnostics_host_receiver_.BindNewEndpointAndPassRemote());
   // The use of Unretained is safe here because `this` owns the remote and
   // will always outlive it.
   diagnostics_host_receiver_.set_disconnect_handler(
