@@ -995,13 +995,6 @@ void MessageService::OpenChannelToTabImpl(
   if (!source.IsValid())
     return;
 
-  std::unique_ptr<ExtensionMessagePort> opener_port =
-      ExtensionMessagePort::CreateForEndpoint(
-          weak_factory_.GetWeakPtr(), source_port_id, extension_id, source,
-          std::move(port), std::move(port_host));
-  if (!opener_port->IsValidPort())
-    return;
-
   BrowserContext* source_context = source.browser_context();
   DCHECK(
       ExtensionsBrowserClient::Get()->IsSameContext(source_context, context_));
@@ -1011,6 +1004,14 @@ void MessageService::OpenChannelToTabImpl(
                                    .GetByID(extension_id);
   if (!extension) {
     // The extension may have been unloaded while the IPC was in flight.
+    return;
+  }
+
+  std::unique_ptr<ExtensionMessagePort> opener_port =
+      ExtensionMessagePort::CreateForEndpoint(
+          weak_factory_.GetWeakPtr(), source_port_id, extension_id, source,
+          std::move(port), std::move(port_host));
+  if (!opener_port->IsValidPort()) {
     return;
   }
 

@@ -38,9 +38,8 @@ bool HasCapability(content::BrowserContext* context,
                    Capability capability);
 
 // Persists whether `extension_id` has `capability` in `context` using
-// `ExtensionPrefs`. Does not check whether `extension_id` is an agent; the
-// stored value only takes effect for agents via `IsApiAllowedForExtension()`.
-// CHECKs that `extension_id` refers to an installed extension in `context`.
+// `ExtensionPrefs`. CHECKs that `extension_id` refers to an installed agent in
+// `context`.
 void SetCapability(content::BrowserContext* context,
                    const extensions::ExtensionId& extension_id,
                    Capability capability,

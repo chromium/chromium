@@ -117,9 +117,13 @@ TEST_F(AgentCapabilitiesTest, RevokingTabsDeniesItsApis) {
   EXPECT_TRUE(IsApiAllowedForExtension(profile(), agent(), "tabs.query"));
 }
 
-// Capabilities only restrict agents.
+// Capabilities only restrict agents. `SetCapability()` CHECKs for an agent, so
+// write the pref directly to check that a stored value doesn't restrict other
+// extensions.
 TEST_F(AgentCapabilitiesTest, OtherExtensionsAreUnaffected) {
-  SetCapability(profile(), extension().id(), Capability::kTabs, false);
+  extensions::ExtensionPrefs::Get(profile())->UpdateExtensionPref(
+      extension().id(), "agent_allow_tab_access", base::Value(false));
+  ASSERT_FALSE(HasCapability(profile(), extension().id(), Capability::kTabs));
 
   for (std::string_view api : kTabsCapabilityApis) {
     EXPECT_TRUE(IsApiAllowedForExtension(profile(), extension(), api)) << api;

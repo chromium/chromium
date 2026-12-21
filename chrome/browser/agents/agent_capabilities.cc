@@ -97,6 +97,7 @@ void SetCapability(content::BrowserContext* context,
       extensions::ExtensionRegistry::Get(context)->GetInstalledExtension(
           extension_id);
   CHECK(extension);
+  CHECK(extensions::AgentInfo::IsAgent(*extension));
   extensions::ExtensionPrefs* prefs = extensions::ExtensionPrefs::Get(context);
   const extensions::PrefMap& pref = GetPrefForCapability(capability);
   if (ReadCapabilityPref(*prefs, extension->id(), pref) == allowed) {
