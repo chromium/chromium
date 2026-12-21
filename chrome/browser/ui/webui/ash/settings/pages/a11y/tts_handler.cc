@@ -182,7 +182,10 @@ int TtsHandler::GetVoiceLangMatchScore(
   if (*voice_tag == app_locale) {
     return 2;
   }
-  return voice_tag->language_subtag() == app_locale.language_subtag() ? 1 : 0;
+  return voice_tag->WithLanguageSubtagOnly() ==
+                 app_locale.WithLanguageSubtagOnly()
+             ? 1
+             : 0;
 }
 
 void TtsHandler::WakeTtsEngine(const base::ListValue& args) {
