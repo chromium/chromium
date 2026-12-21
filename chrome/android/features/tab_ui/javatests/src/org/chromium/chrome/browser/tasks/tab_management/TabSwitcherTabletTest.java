@@ -60,6 +60,7 @@ import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.transit.hub.IncognitoTabSwitcherStation;
+import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
 import org.chromium.chrome.test.transit.hub.TabSwitcherStation;
 import org.chromium.chrome.test.transit.ntp.IncognitoNewTabPageStation;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
@@ -92,23 +93,19 @@ public class TabSwitcherTabletTest {
     @Test
     @MediumTest
     @RequiresRestart
-    @DisabledTest(message = "Flaky, see crbug.com/327457591")
     public void testEnterAndExitTabSwitcher() {
         ChromeTabbedActivity cta = mActivityTestRule.getActivity();
         checkHubLayout(cta, false);
         checkTabSwitcherViewHolderStub(cta, true);
         checkTabSwitcherViewHolder(cta, false);
 
-        TabUiTestHelper.prepareTabsWithThumbnail(
-                mActivityTestRule.getActivityTestRule(), 1, 0, null);
-        TabUiTestHelper.enterTabSwitcher(cta);
-        ensureHubLayout();
+        RegularTabSwitcherStation tabSwitcher = mPage.openRegularTabSwitcher();
 
         checkHubLayout(cta, true);
         checkTabSwitcherViewHolderStub(cta, false);
         checkTabSwitcherViewHolder(cta, true);
 
-        exitSwitcherWithTabClick(0);
+        mPage = tabSwitcher.selectTabAtIndex(0, WebPageStation.newBuilder());
         assertFalse(cta.getLayoutManager().isLayoutVisible(LayoutType.HUB));
     }
 
