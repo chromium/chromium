@@ -43,6 +43,7 @@
 #include "chrome/test/base/testing_profile_manager.h"
 #include "chromeos/ash/components/dbus/concierge/concierge_client.h"
 #include "chromeos/ash/components/install_attributes/stub_install_attributes.h"
+#include "chromeos/ash/components/user_removal_service/user_removal_service.h"
 #include "components/enterprise/browser/reporting/common_pref_names.h"
 #include "components/enterprise/browser/reporting/report_scheduler.h"
 #include "components/policy/core/common/cloud/cloud_external_data_manager.h"
@@ -1028,6 +1029,47 @@ TEST_F(UserCloudPolicyManagerAshTest, TestReportSchedulerDelayedCreation) {
   // Make sure the |report_scheduler| submit the request to DM Server.
   EXPECT_TRUE(manager_->GetReportSchedulerForTesting()
                   ->IsNextReportScheduledForTesting());
+}
+
+TEST_F(UserCloudPolicyManagerAshTest, WildcardLoginBlocked) {
+  // The user has a session.
+  const AccountId account_id =
+      AccountId::FromUserEmailGaiaId(kEmail, kTestGaiaId);
+  session_manager::SessionManager session_manager{
+      std::make_unique<session_manager::FakeSessionManagerDelegate>()};
+  session_manager.OnUserManagerCreated(user_manager_.Get());
+  session_manager.CreateSession(account_id, "fake-hash", /*new_user=*/false,
+                                /*has_active_session=*/false);
+  // Enterprise devices have no owner.
+  user_manager_->SetOwnerId(EmptyAccountId());
+  PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
+  ash::UserRemovalService user_removal_service(local_state, user_manager_.Get(),
+                                               &session_manager);
+
+  MakeManagerWithPreloadedStore(base::TimeDelta());
+  manager_->EnableWildcardLoginCheck(kEmail);
+  InitAndConnectManager();
+
+  // The user info does not have the hosted domain, so the user is blocked.
+  fatal_error_expected_ = true;
+  manager_->OnAccessTokenAvailable(kOAuthToken);
+  EXPECT_TRUE(test_url_loader_factory()->SimulateResponseForPendingRequest(
+      GaiaUrls::GetInstance()->oauth_user_info_url().spec(), "{}"));
+
+  // The user is kept during the session, and the removal is deferred to the
+  // next start up.
+  EXPECT_TRUE(user_manager_->FindUser(account_id));
+  EXPECT_TRUE(
+      local_state->GetDict(ash::UserRemovalService::kPendingRemovalsPref)
+          .contains(account_id.GetUserEmail()));
+
+  // `manager_` observes `session_manager`, so destroy it (and
+  // `token_forwarder_` referring to it) before `session_manager`.
+  token_forwarder_->Shutdown();
+  token_forwarder_.reset();
+  manager_->RemoveObserver(&observer_);
+  manager_->Shutdown();
+  manager_.reset();
 }
 
 TEST_F(UserCloudPolicyManagerAshTest, TestSkipReportSchedulerCreation) {

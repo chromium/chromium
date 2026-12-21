@@ -39,6 +39,7 @@
 #include "chrome/browser/invalidation/profile_invalidation_provider_factory.h"
 #include "chrome/browser/policy/cloud/user_fm_registration_token_uploader_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chromeos/ash/components/user_removal_service/user_removal_service.h"
 #include "components/enterprise/browser/reporting/real_time_report_controller.h"
 #include "components/enterprise/browser/reporting/report_generator.h"
 #include "components/enterprise/browser/reporting/report_scheduler.h"
@@ -308,18 +309,16 @@ void UserCloudPolicyManagerAsh::OnWildcardCheckCompleted(
   if (result == WildcardLoginChecker::RESULT_BLOCKED) {
     LOG(ERROR) << "Online wildcard login check failed, terminating session.";
 
-    // TODO(mnissler): This only removes the user pod from the login screen, but
-    // the cryptohome remains. This is because deleting the cryptohome for a
-    // logged-in session is not possible. Fix this either by delaying the
-    // cryptohome deletion operation or by getting rid of the in-session
-    // wildcard check.
+    // The user has a session, so the removal is deferred to the next start up.
+    // TODO(crbug.com/583613638): The deferred removal only removes the user
+    // pod from the login screen, and the cryptohome remains. Remove it in
+    // UserRemovalService.
     // Also note that, following |fatal_error_callback_| is practically
     // OnUserPolicyFatalError above, so is attempting to shutting down Chrome.
-    // Thus, some asynchronous operations such as reporting in
-    // UserAddedRemovedReporter are not guaranteed to be completed unless
-    // task runners' priority/shutdown-behavior are configured.
-    user_manager::UserManager::Get()->RemoveUserFromList(
-        AccountId::FromUserEmail(username));
+    CHECK_DEREF(ash::UserRemovalService::Get())
+        .RequestUserRemoval(
+            AccountId::FromUserEmail(username),
+            user_manager::UserRemovalReason::ONLINE_WILDCARD_LOGIN_BLOCKED);
     if (fatal_error_callback_) {
       std::move(fatal_error_callback_).Run();
     }

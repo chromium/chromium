@@ -15,6 +15,7 @@
 
 #include "ash/constants/ash_pref_names.h"
 #include "ash/constants/ash_switches.h"
+#include "base/check.h"
 #include "base/check_deref.h"
 #include "base/check_is_test.h"
 #include "base/command_line.h"
@@ -580,6 +581,12 @@ void UserManagerImpl::RemoveUserInternalWithOwnerAccountId(
     const AccountId& owner_account_id) {
   if (account_id == owner_account_id) {
     // Owner is not allowed to be removed from the device.
+    return;
+  }
+  if (const User* user = FindUser(account_id); user && user->is_logged_in()) {
+    // The user has logged in while waiting for the owner to be determined.
+    // A logged in user must not be removed.
+    LOG(ERROR) << "The user to be removed has logged in. Ignored.";
     return;
   }
   delegate_->RemoveProfileByAccountId(account_id);
@@ -1848,6 +1855,10 @@ void UserManagerImpl::DoUpdateAccountLocale(
 }
 
 void UserManagerImpl::DeleteUser(User* user) {
+  // A logged in user must not be deleted, because the instance is in use
+  // by the session. See also UserRemovalService.
+  // Note: `user` may be nullptr if the user is not found.
+  CHECK(!user || !user->is_logged_in(), base::NotFatalUntil::M165);
   if (active_user_ == user) {
     active_user_ = nullptr;
   }

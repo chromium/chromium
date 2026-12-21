@@ -37,6 +37,7 @@ class ProfileUserManagerController;
 class SchedulerConfigurationManagerBase;
 class SecureDnsManager;
 class UserImageManagerRegistry;
+class UserRemovalService;
 
 namespace system {
 class AutomaticRebootManager;
@@ -197,6 +198,9 @@ class BrowserProcessPlatformPart : public BrowserProcessPlatformPartBase {
       automatic_reboot_manager_;
 
   std::unique_ptr<user_manager::UserManager> user_manager_;
+
+  // Must be destroyed before `user_manager_` and `session_manager_`.
+  std::unique_ptr<ash::UserRemovalService> user_removal_service_;
 
   std::unique_ptr<ash::AccountIdAnnotator> account_id_annotator_;
 

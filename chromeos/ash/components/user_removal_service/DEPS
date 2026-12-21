@@ -1,0 +1,15 @@
+# These deps should be only the required deps for
+# //chromeos/ash/components/user_removal_service.
+include_rules = [
+  "+components/account_id",
+  "+components/prefs",
+  "+components/session_manager/core",
+  "+components/user_manager",
+]
+
+specific_include_rules = {
+  ".*_unittest\\.cc": [
+    "+components/session_manager/test",
+    "+google_apis/gaia/gaia_id.h",
+  ],
+}

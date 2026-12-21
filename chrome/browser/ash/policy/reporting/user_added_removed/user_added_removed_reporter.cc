@@ -100,7 +100,13 @@ void UserAddedRemovedReporter::ReportRemovedUser(
 
   auto record = std::make_unique<UserAddedRemovedRecord>();
   record->set_event_timestamp_sec(base::Time::Now().ToTimeT());
-  record->mutable_user_removed_event()->set_reason(UserRemovalReason(reason));
+  // user_manager::UserRemovalReason has values that the proto does not know.
+  // Report them as UNKNOWN.
+  const int reason_value = static_cast<int>(reason);
+  record->mutable_user_removed_event()->set_reason(
+      UserRemovalReason_IsValid(reason_value)
+          ? static_cast<UserRemovalReason>(reason_value)
+          : UserRemovalReason::UNKNOWN);
   if (!user_email.empty()) {
     record->mutable_affiliated_user()->set_user_email(user_email);
   }

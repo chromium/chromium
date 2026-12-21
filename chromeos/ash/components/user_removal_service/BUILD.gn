@@ -1,0 +1,39 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+assert(is_chromeos, "Non ChromeOS builds must not depend on //chromeos/ash")
+
+component("user_removal_service") {
+  defines = [ "IS_USER_REMOVAL_SERVICE_IMPL" ]
+  sources = [
+    "user_removal_service.cc",
+    "user_removal_service.h",
+  ]
+  deps = [
+    "//base",
+    "//components/account_id",
+    "//components/prefs",
+    "//components/session_manager/core",
+    "//components/user_manager",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "user_removal_service_unittest.cc" ]
+  deps = [
+    ":user_removal_service",
+    "//ash/constants",
+    "//base",
+    "//base/test:test_support",
+    "//components/account_id",
+    "//components/account_id:test_support",
+    "//components/prefs:test_support",
+    "//components/session_manager/core",
+    "//components/session_manager/test:test_support",
+    "//components/user_manager",
+    "//google_apis",
+    "//testing/gtest",
+  ]
+}

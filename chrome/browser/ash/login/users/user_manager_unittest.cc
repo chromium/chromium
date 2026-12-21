@@ -37,6 +37,7 @@
 #include "chromeos/ash/components/dbus/userdataauth/userdataauth_client.h"
 #include "chromeos/ash/components/policy/device_local_account/device_local_account_type.h"
 #include "chromeos/ash/components/settings/cros_settings_names.h"
+#include "chromeos/ash/components/settings/cros_settings_provider.h"
 #include "chromeos/ash/components/system/fake_statistics_provider.h"
 #include "components/account_id/account_id.h"
 #include "components/account_id/account_id_literal.h"
@@ -591,6 +592,42 @@ TEST_F(UserManagerTest, RemoveUser) {
   EXPECT_EQ(0, observer_test.OnUserToBeRemovedCallCount());
   EXPECT_EQ(0, observer_test.OnUserRemovedCallCount());
   EXPECT_EQ(1U, user_manager_->GetPersistedUsers().size());
+}
+
+// The user who logs in while the removal waits for the owner to be determined
+// must not be removed.
+TEST_F(UserManagerTest, RemoveUserLoggedInWhileWaitingForOwner) {
+  ASSERT_TRUE(user_manager::TestHelper(user_manager_.get())
+                  .AddRegularUser(kOwnerAccountId));
+  ASSERT_TRUE(user_manager::TestHelper(user_manager_.get())
+                  .AddRegularUser(kAccountId0));
+
+  // Recreate the user manager without the owner determined.
+  settings_helper_.SetTrustedStatus(
+      CrosSettingsProvider::TEMPORARILY_UNTRUSTED);
+  ResetUserManager();
+  ASSERT_EQ(2U, user_manager_->GetPersistedUsers().size());
+
+  UserManagerObserverTest observer_test;
+  base::ScopedObservation<user_manager::UserManager,
+                          user_manager::UserManager::Observer>
+      observation{&observer_test};
+  observation.Observe(user_manager_.get());
+
+  // The removal waits for the owner to be determined.
+  user_manager_->RemoveUser(kAccountId0,
+                            user_manager::UserRemovalReason::UNKNOWN);
+  EXPECT_EQ(0, observer_test.OnUserRemovedCallCount());
+
+  user_manager_->UserLoggedIn(
+      kAccountId0, user_manager::TestHelper::GetFakeUsernameHash(kAccountId0));
+  SetUserManagerOwnerId(kOwnerAccountId);
+
+  EXPECT_EQ(0, observer_test.OnUserRemovedCallCount());
+  const user_manager::User* user = user_manager_->FindUser(kAccountId0);
+  ASSERT_TRUE(user);
+  EXPECT_TRUE(user->is_logged_in());
+  EXPECT_EQ(2U, user_manager_->GetPersistedUsers().size());
 }
 
 TEST_F(UserManagerTest, RemoveRegularUsersExceptOwnerFromList) {

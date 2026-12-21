@@ -65,6 +65,7 @@
 #include "chromeos/ash/components/settings/cros_settings.h"
 #include "chromeos/ash/components/system/scheduler_configuration_manager_base.h"
 #include "chromeos/ash/components/timezone/timezone_resolver.h"
+#include "chromeos/ash/components/user_removal_service/user_removal_service.h"
 #include "components/custom_handlers/protocol_handler_registry.h"
 #include "components/keep_alive_registry/keep_alive_types.h"
 #include "components/keep_alive_registry/scoped_keep_alive.h"
@@ -175,12 +176,20 @@ void BrowserProcessPlatformPart::InitializeUserManager() {
   }
   browser_policy_connector_ash()->OnUserManagerCreated(user_manager_.get());
   user_manager_->Initialize();
+  // This needs to run after UserManager is initialized, and before the users
+  // are presented on the login screen.
+  user_removal_service_ = std::make_unique<ash::UserRemovalService>(
+      local_state, user_manager_.get(), session_manager_.get());
+  user_removal_service_->Initialize();
 }
 
 void BrowserProcessPlatformPart::ShutdownUserManager() {
   if (!user_manager_) {
     return;
   }
+  // Destroy here, as `session_manager_` is destroyed in
+  // `ShutdownSessionManager()`, which runs before `DestroyUserManager()`.
+  user_removal_service_.reset();
   user_image_manager_registry_->Shutdown();
   browser_policy_connector_ash()->OnUserManagerShutdown();
   policy_user_manager_controller_.reset();

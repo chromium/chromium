@@ -498,6 +498,45 @@ TEST_F(UserAddedRemovedReporterTest, TestRemoteRemoval) {
               ::testing::Eq(UserRemovalReason::REMOTE_ADMIN_INITIATED));
 }
 
+// The reasons unknown to the proto are reported as UNKNOWN.
+TEST_F(UserAddedRemovedReporterTest, TestRemovalWithUnknownReason) {
+  static constexpr char user_email[] = "user@managed.org";
+
+  auto dummy_queue =
+      std::unique_ptr<::reporting::ReportQueue, base::OnTaskRunnerDeleter>(
+          nullptr, base::OnTaskRunnerDeleter(
+                       base::SequencedTaskRunner::GetCurrentDefault()));
+
+  ::reporting::UserAddedRemovedRecord record;
+  EXPECT_CALL(*mock_queue_.get(), AddRecord)
+      .WillOnce([&record](std::string_view record_string,
+                          ::reporting::Priority event_priority,
+                          ::reporting::ReportQueue::EnqueueCallback) {
+        record.ParseFromString(std::string(record_string));
+      });
+
+  auto test_helper =
+      std::make_unique<TestHelper>(std::move(dummy_queue), mock_queue_.get(),
+                                   /*report_event=*/true,
+                                   /*report_user=*/false, /*user_new=*/true);
+  auto managed_session_service =
+      std::make_unique<policy::ManagedSessionService>();
+
+  auto reporter = UserAddedRemovedReporter::CreateForTesting(
+      std::move(test_helper), /*users_to_be_removed=*/{},
+      managed_session_service.get());
+  reporter->ProcessRemovedUser(
+      user_email,
+      user_manager::UserRemovalReason::ONLINE_WILDCARD_LOGIN_BLOCKED);
+
+  EXPECT_TRUE(record.has_user_removed_event());
+  // Without the explicit fallback, the invalid value would be dropped on
+  // parsing, and reason() would return the default UNKNOWN anyway.
+  EXPECT_TRUE(record.user_removed_event().has_reason());
+  EXPECT_THAT(record.user_removed_event().reason(),
+              ::testing::Eq(UserRemovalReason::UNKNOWN));
+}
+
 // The removal may be processed when the User is not available in UserManager,
 // e.g., on start up.
 TEST_F(UserAddedRemovedReporterTest, TestRemovalOfUnknownUser) {

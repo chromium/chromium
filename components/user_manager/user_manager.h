@@ -37,6 +37,7 @@ enum class UserRemovalReason : int32_t {
   DEVICE_LOCAL_ACCOUNT_UPDATED = 7,
   DEMO_ACCOUNT_CLEAN_UP = 8,
   DEVICE_MAX_USERS_EXCEEDED = 9,
+  ONLINE_WILDCARD_LOGIN_BLOCKED = 10,
 };
 
 // Interface for UserManagerImpl - that provides base implementation for

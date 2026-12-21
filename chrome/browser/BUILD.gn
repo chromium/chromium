@@ -953,6 +953,7 @@ if (is_chromeos) {
       "//chromeos/ash/components/scheduler_config",
       "//chromeos/ash/components/settings",
       "//chromeos/ash/components/timezone",
+      "//chromeos/ash/components/user_removal_service",
       "//components/custom_handlers",
       "//components/keep_alive_registry",
       "//components/keyed_service/content",
