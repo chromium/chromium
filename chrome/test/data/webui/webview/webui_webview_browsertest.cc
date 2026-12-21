@@ -452,25 +452,13 @@ IN_PROC_BROWSER_TEST_F(WebUIWebViewBrowserTest,
       })())"));
 }
 
-// TODO(crbug.com/460836171): Enable on ChromeOS.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_MediaRequestAllowOnGlic DISABLED_MediaRequestAllowOnGlic
-#else
-#define MAYBE_MediaRequestAllowOnGlic MediaRequestAllowOnGlic
-#endif
-IN_PROC_BROWSER_TEST_F(WebUIWebViewBrowserTest, MAYBE_MediaRequestAllowOnGlic) {
+IN_PROC_BROWSER_TEST_F(WebUIWebViewBrowserTest, MediaRequestAllowOnGlic) {
   set_test_loader_host("glic");
   RunBasicTestCase("MediaRequestAllowOnGlic",
                    GetTestUrl("webview/mediarequest.html").spec());
 }
 
-// TODO(crbug.com/460836171): Enable on ChromeOS.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_MediaRequestDenyOnGlic DISABLED_MediaRequestDenyOnGlic
-#else
-#define MAYBE_MediaRequestDenyOnGlic MediaRequestDenyOnGlic
-#endif
-IN_PROC_BROWSER_TEST_F(WebUIWebViewBrowserTest, MAYBE_MediaRequestDenyOnGlic) {
+IN_PROC_BROWSER_TEST_F(WebUIWebViewBrowserTest, MediaRequestDenyOnGlic) {
   set_test_loader_host("glic");
   RunBasicTestCase("MediaRequestDenyOnGlic",
                    GetTestUrl("webview/mediarequest.html").spec());
@@ -501,9 +489,8 @@ IN_PROC_BROWSER_TEST_F(WebUIWebViewBrowserPEPCTest,
       /*skip_test_loader=*/true));
 }
 
-// TODO(crbug.com/444024595): Flaky on Linux and Windows
-// TODO(crbug.com/460836171): Enable on ChromeOS.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+// TODO(crbug.com/444024595): Flaky on Linux and Windows.
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
 #define MAYBE_MediaRequestAllowOnSignIn DISABLED_MediaRequestAllowOnSignIn
 #else
 #define MAYBE_MediaRequestAllowOnSignIn MediaRequestAllowOnSignIn
