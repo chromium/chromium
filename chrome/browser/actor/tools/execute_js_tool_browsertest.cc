@@ -222,6 +222,30 @@ class ActorToolsExecuteJsTest : public ActorToolsTest {
     return RunWithLatencyInfo(MakeRequest(script_code, timeout_ms));
   }
 
+  // Verifies `dict["center_0_999"]` against the viewport dimensions captured
+  // in `window.__capturedViewport` inside `ISOLATED_WORLD_ID_ACTOR` during
+  // `RunExecuteJsTool`, avoiding cross-IPC viewport resize races.
+  void ExpectCenterMatchesCapturedViewport(const base::DictValue& dict) {
+    const base::DictValue* center = dict.FindDict("center_0_999");
+    ASSERT_TRUE(center);
+    int expected_x =
+        content::EvalJs(web_contents(),
+                        "Math.round((window.__capturedViewport.cx / "
+                        "window.__capturedViewport.w) * 999)",
+                        content::EXECUTE_SCRIPT_DEFAULT_OPTIONS,
+                        ISOLATED_WORLD_ID_ACTOR)
+            .ExtractInt();
+    int expected_y =
+        content::EvalJs(web_contents(),
+                        "Math.round((window.__capturedViewport.cy / "
+                        "window.__capturedViewport.h) * 999)",
+                        content::EXECUTE_SCRIPT_DEFAULT_OPTIONS,
+                        ISOLATED_WORLD_ID_ACTOR)
+            .ExtractInt();
+    EXPECT_EQ(center->FindInt("x"), expected_x);
+    EXPECT_EQ(center->FindInt("y"), expected_y);
+  }
+
  private:
   base::test::ScopedFeatureList features_;
   std::unique_ptr<ScopedUnmanagedForTesting> unmanaged_override_;
@@ -1094,7 +1118,18 @@ IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsTest, SerializeElement) {
 
   // Link element with metadata and 0-999 center coordinates.
   {
-    auto result = RunExecuteJsTool("document.getElementById('nav-link')");
+    auto result = RunExecuteJsTool(
+        "(() => {"
+        "  const el = document.getElementById('nav-link');"
+        "  const r = el.getBoundingClientRect();"
+        "  window.__capturedViewport = {"
+        "    cx: r.left + r.width / 2,"
+        "    cy: r.top + r.height / 2,"
+        "    w: window.innerWidth,"
+        "    h: window.innerHeight,"
+        "  };"
+        "  return el;"
+        "})()");
     ASSERT_TRUE(result);
     ASSERT_EQ(result->code, mojom::ActionResultCode::kOk);
     std::optional<base::Value> parsed = ParseJsonResponse(*result);
@@ -1109,30 +1144,7 @@ IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsTest, SerializeElement) {
                 Pointee(Eq(GetTestPageUrl("/docs").spec())));
     EXPECT_EQ(dict.Find("value"), nullptr);
 
-    const base::DictValue* center = dict.FindDict("center_0_999");
-    ASSERT_TRUE(center);
-    int expected_x =
-        content::EvalJs(
-            web_contents(),
-            "(() => {"
-            "  const r = "
-            "document.getElementById('nav-link').getBoundingClientRect();"
-            "  return Math.round(((r.left + r.width / 2) / window.innerWidth) "
-            "* 999);"
-            "})()")
-            .ExtractInt();
-    int expected_y =
-        content::EvalJs(
-            web_contents(),
-            "(() => {"
-            "  const r = "
-            "document.getElementById('nav-link').getBoundingClientRect();"
-            "  return Math.round(((r.top + r.height / 2) / window.innerHeight) "
-            "* 999);"
-            "})()")
-            .ExtractInt();
-    EXPECT_EQ(center->FindInt("x"), expected_x);
-    EXPECT_EQ(center->FindInt("y"), expected_y);
+    ExpectCenterMatchesCapturedViewport(dict);
   }
 
   // Input element includes its value; password and bare checkbox inputs omit
@@ -1570,9 +1582,19 @@ IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsTest,
       "btn.textContent = 'Inner';"
       "iframe.contentDocument.body.appendChild(btn);"));
 
+  // 100 (iframe left) + 5 (border) + 10 (padding) + 20 (btn left) + 20 (w/2)
+  // = 155; 80 + 5 + 10 + 10 + 10 = 115.
   auto result = RunExecuteJsTool(
-      "document.querySelector('iframe').contentDocument"
-      "    .getElementById('inner-btn')");
+      "(() => {"
+      "  window.__capturedViewport = {"
+      "    cx: 155,"
+      "    cy: 115,"
+      "    w: window.innerWidth,"
+      "    h: window.innerHeight,"
+      "  };"
+      "  return document.querySelector('iframe').contentDocument"
+      "      .getElementById('inner-btn');"
+      "})()");
   ASSERT_TRUE(result);
   ASSERT_EQ(result->code, mojom::ActionResultCode::kOk);
   std::optional<base::Value> parsed = ParseJsonResponse(*result);
@@ -1582,20 +1604,7 @@ IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsTest,
   EXPECT_THAT(dict.FindString("id"), Pointee(Eq("inner-btn")));
   EXPECT_THAT(dict.FindString("text"), Pointee(Eq("Inner")));
 
-  const base::DictValue* center = dict.FindDict("center_0_999");
-  ASSERT_TRUE(center);
-  // 100 (iframe left) + 5 (border) + 10 (padding) + 20 (btn left) + 20 (w/2)
-  // = 155; 80 + 5 + 10 + 10 + 10 = 115.
-  int expected_x =
-      content::EvalJs(web_contents(),
-                      "Math.round((155 / window.innerWidth) * 999)")
-          .ExtractInt();
-  int expected_y =
-      content::EvalJs(web_contents(),
-                      "Math.round((115 / window.innerHeight) * 999)")
-          .ExtractInt();
-  EXPECT_EQ(center->FindInt("x"), expected_x);
-  EXPECT_EQ(center->FindInt("y"), expected_y);
+  ExpectCenterMatchesCapturedViewport(dict);
 }
 
 IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsTest, ConsoleLogsCaptured) {
