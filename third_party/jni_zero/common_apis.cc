@@ -197,9 +197,10 @@ bool ProcessIsIsolated(JNIEnv* env) {
 // java.nio.ByteBuffer
 //
 
-ScopedJavaLocalRef<jobject> ByteBufferAllocateDirect(JNIEnv* env, int size) {
-  ScopedJavaLocalRef<jobject> ret =
-      JNI_ByteBuffer::Java_ByteBuffer_allocateDirect(env, size);
+ScopedJavaLocalRef<JByteBuffer> ByteBufferAllocateDirect(JNIEnv* env,
+                                                         int size) {
+  ScopedJavaLocalRef<JByteBuffer> ret =
+      ByteBufferJni::allocateDirect(env, size);
   ClearException(env);
   return ret;
 }

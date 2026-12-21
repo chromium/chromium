@@ -24,6 +24,7 @@
 #include "third_party/jni_zero/system_jni/Map_shared_jni.h"
 #include "third_party/jni_zero/system_jni/Runnable_shared_jni.h"
 #include "third_party/jni_zero/system_jni/Set_shared_jni.h"
+#include "third_party/jni_zero/system_jni_unchecked_exceptions/ByteBuffer_shared_jni.h"
 #include "third_party/jni_zero/type_conversions.h"
 
 namespace jni_zero {
@@ -263,7 +264,7 @@ bool ProcessIsIsolated(JNIEnv* env);
 //
 
 // This returns nullptr in the case of an exception.
-ScopedJavaLocalRef<jobject> ByteBufferAllocateDirect(JNIEnv* env, int size);
+ScopedJavaLocalRef<JByteBuffer> ByteBufferAllocateDirect(JNIEnv* env, int size);
 
 }  // namespace jni_zero
 

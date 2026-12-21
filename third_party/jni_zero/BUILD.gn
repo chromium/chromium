@@ -73,6 +73,8 @@ generate_jni("generate_jni") {
 # use what you are removing.
 generate_jar_jni("system_jni") {
   classes = [
+    "android/content/Context.class",
+    "android/graphics/Bitmap.class",
     "android/os/Process.class",
     "java/lang/Boolean.class",
     "java/lang/Double.class",
@@ -84,6 +86,7 @@ generate_jar_jni("system_jni") {
     "java/lang/Runtime.class",
     "java/lang/Throwable.class",
     "java/lang/Void.class",
+    "java/security/PrivateKey.class",
     "java/util/Arrays.class",
     "java/util/Collection.class",
     "java/util/List.class",
