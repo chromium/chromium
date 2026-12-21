@@ -59,9 +59,6 @@ import java.util.concurrent.TimeoutException;
 
 /** Tests {@link NavigationHandler} navigating back/forward using overscroll history navigation. */
 @RunWith(ChromeJUnit4ClassRunner.class)
-@DisableIf.Build(
-        sdk_is_greater_than = Build.VERSION_CODES.Q,
-        message = "crbug.com/40808869 crbug.com/345352689 crbug.com/40899221")
 @Batch(Batch.PER_CLASS)
 public class NavigationHandlerTest {
     private static final String RENDERED_PAGE = "/chrome/test/data/android/navigate/simple.html";
@@ -137,6 +134,9 @@ public class NavigationHandlerTest {
 
     @Test
     @SmallTest
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.Q,
+            message = "crbug.com/40808869 crbug.com/40899221")
     public void testShortSwipeDoesNotTriggerNavigation() {
         mActivityTestRule.loadUrl(getOriginalNativeNtpUrl());
         mNavUtils.shortSwipeFromEdge(LEFT_EDGE);
@@ -154,7 +154,7 @@ public class NavigationHandlerTest {
 
     @Test
     @SmallTest
-    @DisabledTest(message = "https://crbug.com/338972492")
+    @Restriction(DeviceFormFactor.PHONE_OR_TABLET)
     public void testCloseChromeAtHistoryStackHead() {
         loadNewTabPage();
         AsyncInitializationActivity.interceptMoveTaskToBackForTesting();
@@ -165,6 +165,9 @@ public class NavigationHandlerTest {
 
     @Test
     @SmallTest
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.Q,
+            message = "crbug.com/40808869 crbug.com/40899221")
     public void testLayoutGetsDetachedAfterUse() {
         mActivityTestRule.loadUrl(getOriginalNativeNtpUrl());
         mActivityTestRule.loadUrl(UrlConstants.RECENT_TABS_URL);
@@ -177,6 +180,9 @@ public class NavigationHandlerTest {
 
     @Test
     @SmallTest
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.Q,
+            message = "crbug.com/40808869 crbug.com/40899221")
     public void testReleaseGlowWithoutPrecedingPullIgnored() {
         mActivityTestRule.loadUrl(mTestServer.getURL(RENDERED_PAGE));
         ThreadUtils.runOnUiThreadBlocking(
@@ -200,6 +206,9 @@ public class NavigationHandlerTest {
 
     @Test
     @SmallTest
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.Q,
+            message = "crbug.com/40808869 crbug.com/40899221")
     @DisabledTest(message = "https://crbug.com/338972492")
     public void testSwipeNavigateOnNativePage() {
         HistogramWatcher histogramWatcher =
@@ -247,6 +256,9 @@ public class NavigationHandlerTest {
 
     @Test
     @SmallTest
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.Q,
+            message = "crbug.com/40808869 crbug.com/40899221")
     public void testSwipeNavigateOnRenderedPage() {
         mPage = mPage.loadWebPageProgrammatically(mTestServer.getURL(RENDERED_PAGE));
         mPage = mPage.loadWebPageProgrammatically(ContentUrlConstants.ABOUT_BLANK_DISPLAY_URL);
@@ -257,6 +269,9 @@ public class NavigationHandlerTest {
 
     @Test
     @SmallTest
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.Q,
+            message = "crbug.com/40808869 crbug.com/40899221")
     @DisabledTest(message = "crbug.com/40899221")
     public void testLeftEdgeSwipeClosesTabLaunchedFromLink() {
         Tab oldTab = currentTab();
@@ -288,6 +303,9 @@ public class NavigationHandlerTest {
 
     @Test
     @SmallTest
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.Q,
+            message = "crbug.com/40808869 crbug.com/40899221")
     public void testSwipeAfterDestroy() {
         mActivityTestRule.loadUrl(mTestServer.getURL(RENDERED_PAGE));
         ThreadUtils.runOnUiThreadBlocking(mNavigationHandler::destroy);
@@ -310,6 +328,9 @@ public class NavigationHandlerTest {
 
     @Test
     @SmallTest
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.Q,
+            message = "crbug.com/40808869 crbug.com/40899221")
     @DisabledTest(message = "https://crbug.com/338972492")
     public void testSwipeAfterTabDestroy() {
         mActivityTestRule.loadUrl(mTestServer.getURL(RENDERED_PAGE));
@@ -327,6 +348,9 @@ public class NavigationHandlerTest {
 
     @Test
     @SmallTest
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.Q,
+            message = "crbug.com/40808869 crbug.com/40899221")
     public void testSwipeAfterDestroyActivity_NativePage() {
         mActivityTestRule.loadUrl(getOriginalNativeNtpUrl());
         ThreadUtils.runOnUiThreadBlocking(mActivityTestRule.getActivity()::finish);
@@ -353,6 +377,9 @@ public class NavigationHandlerTest {
 
     @Test
     @SmallTest
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.Q,
+            message = "crbug.com/40808869 crbug.com/40899221")
     @Restriction(DeviceFormFactor.PHONE)
     public void testEdgeSwipeIsNoopInTabSwitcher() throws TimeoutException {
         mActivityTestRule.loadUrl(getOriginalNativeNtpUrl());
@@ -371,6 +398,9 @@ public class NavigationHandlerTest {
 
     @Test
     @SmallTest
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.Q,
+            message = "crbug.com/40808869 crbug.com/40899221")
     @Restriction(DeviceFormFactor.PHONE)
     public void testSwipeAndHoldOnNtp_EnterTabSwitcher() throws TimeoutException {
         // Clicking tab switcher button while swiping and holding the gesture navigation
@@ -385,6 +415,9 @@ public class NavigationHandlerTest {
 
     @Test
     @SmallTest
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.Q,
+            message = "crbug.com/40808869 crbug.com/40899221")
     public void testRtlUiMirrorsDirectionsWithFlagEnabled() {
         mPage = mPage.loadWebPageProgrammatically(mTestServer.getURL(RENDERED_PAGE));
         mPage = mPage.loadWebPageProgrammatically(ContentUrlConstants.ABOUT_BLANK_DISPLAY_URL);
