@@ -20,3 +20,5 @@ agentic_review {
     rules: "google_apis/knowledge_base/specify-nested-subfields-in-google-api-fields-masks.md"
   }
 }
+
+mixins: "//agents/knowledge_base/rules/general/cpp_safety_and_correctness/COMMON_METADATA"
