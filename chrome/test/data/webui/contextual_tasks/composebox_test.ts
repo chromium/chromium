@@ -6,6 +6,7 @@ import 'chrome://contextual-tasks/app.js';
 
 import type {ContextualTasksAppElement} from 'chrome://contextual-tasks/app.js';
 import type {PageRemote} from 'chrome://contextual-tasks/contextual_tasks.mojom-webui.js';
+import type {ContextualTasksInnerComposeboxElement} from 'chrome://contextual-tasks/contextual_tasks_inner_composebox.js';
 import {ToolbarBrowserProxyImpl} from 'chrome://contextual-tasks/contextual_tasks_toolbar_browser_proxy.js';
 import {ComposeboxFile, GlifAnimationState, SubmitButtonIconType} from 'chrome://resources/cr_components/composebox/common.js';
 import {PageHandlerRemote as ComposeboxPageHandlerRemote} from 'chrome://resources/cr_components/composebox/composebox.mojom-webui.js';
@@ -63,7 +64,7 @@ function pressEnter(element: HTMLElement) {
 }
 
 let contextualTasksApp: ContextualTasksAppElement;
-let composebox: any;
+let composebox: ContextualTasksInnerComposeboxElement;
 let testHandler: TestContextualTasksPageHandler;
 let callbackRouterRemote: PageRemote;
 let mockSearchboxPageHandler: TestMock<SearchboxPageHandlerRemote>&

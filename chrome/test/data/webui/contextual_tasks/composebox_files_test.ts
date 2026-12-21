@@ -5,6 +5,7 @@
 import 'chrome://contextual-tasks/app.js';
 
 import type {ContextualTasksAppElement} from 'chrome://contextual-tasks/app.js';
+import type {ContextualTasksInnerComposeboxElement} from 'chrome://contextual-tasks/contextual_tasks_inner_composebox.js';
 import {ComposeboxFile} from 'chrome://resources/cr_components/composebox/common.js';
 import {LensOverlayDismissalSource, PageHandlerRemote as ComposeboxPageHandlerRemote} from 'chrome://resources/cr_components/composebox/composebox.mojom-webui.js';
 import {ComposeboxProxyImpl} from 'chrome://resources/cr_components/composebox/composebox_proxy.js';
@@ -27,7 +28,7 @@ import {ADD_FILE_CONTEXT_FN, uploadFileAndVerify} from './test_searchbox_utils.j
 
 suite('ContextualTasksComposeboxFilesTest', () => {
   let contextualTasksApp: ContextualTasksAppElement;
-  let composebox: any;
+  let composebox: ContextualTasksInnerComposeboxElement;
   let mockComposeboxPageHandler: TestMock<ComposeboxPageHandlerRemote>&
       ComposeboxPageHandlerRemote;
   let mockSearchboxPageHandler: TestMock<SearchboxPageHandlerRemote>&
@@ -235,7 +236,8 @@ suite('ContextualTasksComposeboxFilesTest', () => {
     await searchboxCallbackRouterRemote.$.flushForTesting();
     await composebox.updateComplete;
 
-    composebox.clearAllInputs(false);
+    composebox.clearAllInputs(
+        /*querySubmitted=*/ false, /*shouldBlockAutoSuggestedTabs=*/ false);
 
     await Promise.all([
       composebox.updateComplete,
@@ -244,7 +246,7 @@ suite('ContextualTasksComposeboxFilesTest', () => {
 
     assertEquals(0, composebox.attachedContext.size);
 
-    const submitButton: HTMLButtonElement|null = getSubmitButton(composebox);
+    const submitButton = getSubmitButton(composebox);
     assertTrue(submitButton !== null, 'Submit button should exist');
     assertTrue(submitButton.disabled, 'Button should be disabled');
 
@@ -294,14 +296,14 @@ suite('ContextualTasksComposeboxFilesTest', () => {
         await composebox.updateComplete;
 
         // Clear all inputs (only deletes file 2).
-        composebox.clearAllInputs(false);
+        composebox.clearAllInputs(
+            /*querySubmitted=*/ false, /*shouldBlockAutoSuggestedTabs=*/ false);
         await composebox.updateComplete;
         await microtasksFinished();
 
         assertEquals(1, composebox.attachedContext.size);
 
-        const submitButton: HTMLButtonElement|null =
-            getSubmitButton(composebox);
+        const submitButton = getSubmitButton(composebox);
         const submitContainer: HTMLElement|null =
             getSubmitContainer(composebox);
         assertTrue(submitButton !== null, 'Submit button should exist');
@@ -340,7 +342,8 @@ suite('ContextualTasksComposeboxFilesTest', () => {
         await composebox.updateComplete;
 
         // Clear all inputs (deletes no files).
-        composebox.clearAllInputs(false);
+        composebox.clearAllInputs(
+            /*querySubmitted=*/ false, /*shouldBlockAutoSuggestedTabs=*/ false);
         await composebox.updateComplete;
         await microtasksFinished();
         assertEquals(2, composebox.attachedContext.size);

@@ -7,6 +7,7 @@ import 'chrome://contextual-tasks/app.js';
 
 import type {ContextualTasksAppElement} from 'chrome://contextual-tasks/app.js';
 import type {PageRemote} from 'chrome://contextual-tasks/contextual_tasks.mojom-webui.js';
+import type {ContextualTasksInnerComposeboxElement} from 'chrome://contextual-tasks/contextual_tasks_inner_composebox.js';
 import {ToolbarBrowserProxyImpl} from 'chrome://contextual-tasks/contextual_tasks_toolbar_browser_proxy.js';
 import type {ComposeboxFile} from 'chrome://resources/cr_components/composebox/common.js';
 import {PageHandlerRemote as ComposeboxPageHandlerRemote} from 'chrome://resources/cr_components/composebox/composebox.mojom-webui.js';
@@ -45,7 +46,7 @@ function checkIfCanFindSuggestionsContainer(
 }
 
 let contextualTasksApp: ContextualTasksAppElement;
-let composebox: any;
+let composebox: ContextualTasksInnerComposeboxElement;
 let testHandler: TestContextualTasksPageHandler;
 let callbackRouterRemote: PageRemote;
 let mockComposeboxPageHandler: TestMock<ComposeboxPageHandlerRemote>&
@@ -571,8 +572,7 @@ suite('ContextualTasksComposeboxZeroStateTest DropdownTooltipAndFocus', () => {
         'Suggestions should be visible when dropdown is shown');
 
     // Simulate typing.
-    const inputElement =
-        composebox.getInputElement().shadowRoot.querySelector('#input')!;
+    const inputElement = composebox.getInputElement().inputElement;
     simulateUserInput(inputElement, 'test');
 
     // Provide typed matches.
@@ -801,8 +801,10 @@ suite('ContextualTasksComposeboxZeroStateTest AimLayoutAndUploads', () => {
       async () => {
         const fileInfo = {
           fileName: 'test-image.png',
+          mimeType: 'image/png',
           imageDataUrl: 'data:image/png;base64,xxxx',
           isDeletable: true,
+          selectionTime: new Date(),
         };
         mockSearchboxPageHandler.setResultFor(
             ADD_FILE_CONTEXT_FN, Promise.resolve({token: FAKE_TOKEN_STRING}));
@@ -829,8 +831,7 @@ suite('ContextualTasksComposeboxZeroStateTest AimLayoutAndUploads', () => {
             composebox.fileUploadsComplete,
             'fileUploadsComplete should be false');
 
-        const submitButton: HTMLButtonElement|null =
-            getSubmitButton(composebox);
+        const submitButton = getSubmitButton(composebox);
 
         assertTrue(!!submitButton, 'Submit button should exist');
         assertTrue(submitButton?.disabled, 'Submit button should be disabled');

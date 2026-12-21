@@ -17,8 +17,8 @@ import {TestContextualTasksPageHandler, TestToolbarBrowserProxy} from './test_co
 // <if expr="not is_android or enable_webui_contextual_tasks_composebox">
 import type {ContextualTasksComposeboxElement} from 'chrome://contextual-tasks/composebox.js';
 import type {ContextualTasksInnerComposeboxElement} from 'chrome://contextual-tasks/contextual_tasks_inner_composebox.js';
-import type {PageHandlerRemote as SearchboxPageHandlerRemote} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
-import {assertDeepEquals, assertFalse} from 'chrome://webui-test/chai_assert.js';
+import type {ComposeboxFileCarouselElement} from 'chrome://resources/cr_components/composebox/file_carousel.js';
+import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 // </if>
 // clang-format on
 
@@ -112,32 +112,6 @@ export function simulateLoadCommit(
   webview.dispatchEvent(loadCommitEvent);
 }
 
-
-
-export async function deleteLastFile(composebox: any) {
-  const files = composebox.$.carousel.files;
-  const deletedId = files[files.length - 1]!.uuid;
-  composebox.$.carousel.dispatchEvent(new CustomEvent('delete-file', {
-    detail: {
-      uuid: deletedId,
-    },
-    bubbles: true,
-    composed: true,
-  }));
-  await microtasksFinished();
-}
-
-export function getSubmitContainer(composebox: any): HTMLElement|null {
-  const submitElement =
-      composebox.shadowRoot.querySelector('cr-composebox-submit');
-  return submitElement?.$.submitContainer || null;
-}
-
-export function getSubmitButton(composebox: any): HTMLButtonElement|null {
-  const submitElement =
-      composebox.shadowRoot.querySelector('cr-composebox-submit');
-  return submitElement?.$.submitIcon || null;
-}
 export function setupTestHandler(url: string = fixtureUrl) {
   const handler = new TestContextualTasksPageHandler(url);
   const {instance, remote} = browserProxyFactory.createForTest(handler);
@@ -188,6 +162,35 @@ export async function createContextualTasksAppElement(
 }
 
 // <if expr="not is_android or enable_webui_contextual_tasks_composebox">
+export async function deleteLastFile(
+    composebox: ContextualTasksInnerComposeboxElement) {
+  const carousel =
+      composebox.shadowRoot.querySelector<ComposeboxFileCarouselElement>(
+          '#carousel');
+  assertTrue(!!carousel);
+  const files = carousel.files;
+  const deletedId = files[files.length - 1]!.uuid;
+  carousel.fire('delete-file', {
+    uuid: deletedId,
+  });
+  await microtasksFinished();
+}
+
+export function getSubmitContainer(
+    composebox: ContextualTasksInnerComposeboxElement): HTMLElement|null {
+  const submitElement =
+      composebox.shadowRoot.querySelector('cr-composebox-submit');
+  return submitElement?.$.submitContainer || null;
+}
+
+export function getSubmitButton(
+    composebox: ContextualTasksInnerComposeboxElement): CrIconButtonElement|
+    null {
+  const submitElement =
+      composebox.shadowRoot.querySelector('cr-composebox-submit');
+  return submitElement?.$.submitIcon || null;
+}
+
 export interface CtComposeboxAppParts {
   app: ContextualTasksAppElement;
   wrapper: ContextualTasksComposeboxElement;
@@ -213,78 +216,5 @@ export async function createCtComposeboxApp(): Promise<CtComposeboxAppParts> {
   await microtasksFinished();
   const wrapper = app.$.composebox;
   return {app, wrapper, innerComposebox: wrapper.$.composebox};
-}
-
-export const ADD_FILE_CONTEXT_FN = 'addFileContext';
-export const ADD_TAB_CONTEXT_FN = 'addTabContext';
-
-export async function uploadFileAndVerify(
-    token: Object, file: File, composebox: any,
-    mockSearchboxPageHandler: TestMock<SearchboxPageHandlerRemote>,
-    expectedInitialFilesCount: number = 0) {
-  // Assert initial file count if 0 -> carousel should not render.
-  if (expectedInitialFilesCount === 0) {
-    assertFalse(
-        !!composebox.shadowRoot.querySelector('#carousel'),
-        'Files should be empty and carousel should not render.');
-  }
-
-  mockSearchboxPageHandler.resetResolver(ADD_FILE_CONTEXT_FN);
-  mockSearchboxPageHandler.setResultFor(
-      ADD_FILE_CONTEXT_FN, Promise.resolve(token));
-  const dataTransfer = new DataTransfer();
-  dataTransfer.items.add(file);
-
-  composebox.$.fileInputs.dispatchEvent(new CustomEvent('file-change', {
-    detail: {files: dataTransfer.files},
-    bubbles: true,
-    composed: true,
-  }));
-
-  // Must call to upload. Await -> wait for it to be called once.
-  await mockSearchboxPageHandler.whenCalled(ADD_FILE_CONTEXT_FN);
-
-  // Must await for file carousel to re-render since are adding files.
-  await composebox.updateComplete;
-  await microtasksFinished();
-  await verifyFileCarouselMatchesUploaded(
-      file, composebox, mockSearchboxPageHandler, expectedInitialFilesCount);
-}
-
-
-export async function verifyFileCarouselMatchesUploaded(
-    file: File, composebox: any,
-    mockSearchboxPageHandler: TestMock<SearchboxPageHandlerRemote>,
-    expectedInitialFilesCount: number) {
-  // Assert one file.
-
-  // Avoid using $.carousel since may be cached.
-  const carousel = composebox.shadowRoot.querySelector('#carousel');
-
-  assertTrue(!!carousel, 'Carousel should be in the DOM');
-  const files = carousel.files;
-
-  assertEquals(
-      expectedInitialFilesCount + 1,
-      files.length,
-      `Number of carousel files should be ${expectedInitialFilesCount + 1}`,
-  );
-  const currentFile = files[files.length - 1];
-
-  assertEquals(currentFile!.type, file.type);
-  assertEquals(currentFile!.name, file.name);
-
-  // Assert file is uploaded.
-  assertEquals(
-      1, mockSearchboxPageHandler.getCallCount(ADD_FILE_CONTEXT_FN),
-      'Add file context should be called for this file once.');
-  const fileBuffer = await file.arrayBuffer();
-  const fileArray = Array.from(new Uint8Array(fileBuffer));
-
-  // Verify identity of latest file with that of uploaded version.
-  const allCalls = mockSearchboxPageHandler.getArgs(ADD_FILE_CONTEXT_FN);
-  const [fileInfo, fileData] = allCalls[allCalls.length - 1];
-  assertEquals(fileInfo.fileName, file.name);
-  assertDeepEquals(fileData.bytes, fileArray);
 }
 // </if>

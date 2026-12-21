@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import type {ContextualTasksInnerComposeboxElement} from 'chrome://contextual-tasks/contextual_tasks_inner_composebox.js';
+import type {ComposeboxFileCarouselElement} from 'chrome://resources/cr_components/composebox/file_carousel.js';
 import {createAutocompleteMatch} from 'chrome://resources/cr_components/search/autocomplete_match_utils.js';
 import type {PageHandlerRemote as SearchboxPageHandlerRemote, PageRemote as SearchboxPageRemote} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
@@ -39,7 +41,8 @@ export async function setupAutocompleteResults(
 }
 
 export async function uploadFileAndVerify(
-    token: Object, file: File, composebox: any,
+    token: Object, file: File,
+    composebox: ContextualTasksInnerComposeboxElement,
     mockSearchboxPageHandler: TestMock<SearchboxPageHandlerRemote>,
     expectedInitialFilesCount: number = 0) {
   // Assert initial file count if 0 -> carousel should not render.
@@ -55,11 +58,9 @@ export async function uploadFileAndVerify(
   const dataTransfer = new DataTransfer();
   dataTransfer.items.add(file);
 
-  composebox.$.fileInputs.dispatchEvent(new CustomEvent('file-change', {
-    detail: {files: dataTransfer.files},
-    bubbles: true,
-    composed: true,
-  }));
+  composebox.$.fileInputs.fire('file-change', {
+    files: dataTransfer.files,
+  });
 
   // Must call to upload. Await -> wait for it to be called once.
   await mockSearchboxPageHandler.whenCalled(ADD_FILE_CONTEXT_FN);
@@ -72,13 +73,15 @@ export async function uploadFileAndVerify(
 }
 
 export async function verifyFileCarouselMatchesUploaded(
-    file: File, composebox: any,
+    file: File, composebox: ContextualTasksInnerComposeboxElement,
     mockSearchboxPageHandler: TestMock<SearchboxPageHandlerRemote>,
     expectedInitialFilesCount: number) {
   // Assert one file.
 
   // Avoid using $.carousel since may be cached.
-  const carousel = composebox.shadowRoot.querySelector('#carousel');
+  const carousel =
+      composebox.shadowRoot.querySelector<ComposeboxFileCarouselElement>(
+          '#carousel');
 
   assertTrue(!!carousel, 'Carousel should be in the DOM');
   const files = carousel.files;

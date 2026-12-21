@@ -8,7 +8,7 @@ import 'chrome://contextual-tasks/app.js';
 import type {ContextualTasksAppElement} from 'chrome://contextual-tasks/app.js';
 import {IconType} from 'chrome://contextual-tasks/contextual_tasks.mojom-webui.js';
 import type {PageRemote} from 'chrome://contextual-tasks/contextual_tasks.mojom-webui.js';
-import type {ComposeboxFile} from 'chrome://resources/cr_components/composebox/common.js';
+import type {ContextualTasksInnerComposeboxElement} from 'chrome://contextual-tasks/contextual_tasks_inner_composebox.js';
 import {PageHandlerRemote as ComposeboxPageHandlerRemote} from 'chrome://resources/cr_components/composebox/composebox.mojom-webui.js';
 import {ComposeboxProxyImpl} from 'chrome://resources/cr_components/composebox/composebox_proxy.js';
 import {ContextUploadStatus, ToolMode} from 'chrome://resources/cr_components/composebox/composebox_query.mojom-webui.js';
@@ -39,7 +39,7 @@ function pressEnter(element: HTMLElement) {
 }
 
 let contextualTasksApp: ContextualTasksAppElement;
-let composebox: any;
+let composebox: ContextualTasksInnerComposeboxElement;
 let testHandler: TestContextualTasksPageHandler;
 let callbackRouterRemote: PageRemote;
 let mockComposeboxPageHandler: TestMock<ComposeboxPageHandlerRemote>&
@@ -314,7 +314,7 @@ suite('ContextualTasksComposeboxSubmitTest BasicModeAndUploads', () => {
     await microtasksFinished();
     await composebox.updateComplete;
 
-    const submitButton: HTMLButtonElement|null = getSubmitButton(composebox);
+    const submitButton = getSubmitButton(composebox);
     assertTrue(!!submitButton, 'Submit button should exist');
     assertFalse(submitButton?.disabled, 'Submit button should not be disabled');
 
@@ -365,7 +365,7 @@ suite('ContextualTasksComposeboxSubmitTest BasicModeAndUploads', () => {
         composebox.fileUploadsComplete,
         'Files should not be finished uploading');
 
-    const submitButton: HTMLButtonElement|null = getSubmitButton(composebox);
+    const submitButton = getSubmitButton(composebox);
 
     assertTrue(!!submitButton, 'Submit button should exist');
     assertTrue(submitButton?.disabled, 'Submit button should be disabled');
@@ -489,7 +489,7 @@ suite('ContextualTasksComposeboxSubmitTest KeyboardAndAnimations', () => {
         composebox.fileUploadsComplete,
         'Files should not be finished uploading');
 
-    const submitButton: HTMLButtonElement|null = getSubmitButton(composebox);
+    const submitButton = getSubmitButton(composebox);
 
     assertTrue(!!submitButton, 'Submit button should exist');
     assertTrue(submitButton?.disabled, 'Submit button should be disabled');
@@ -547,24 +547,16 @@ suite('ContextualTasksComposeboxSubmitTest KeyboardAndAnimations', () => {
   });
 
   test('Composebox submit button disabled when uploading tabs', async () => {
-    const callback = (file: ComposeboxFile) => {
-      composebox.attachedContext.set(file.uuid, file);
-      composebox.contextFilesSize_ += 1;
-      composebox.submitEnabled_ = composebox.computeSubmitEnabled_();
-      composebox.requestUpdate();
-    };
     mockSearchboxPageHandler.setResultFor(
         ADD_TAB_CONTEXT_FN, Promise.resolve(FAKE_TOKEN_STRING));
 
-    const contextEntrypoint =
-        composebox.shadowRoot.querySelector('#contextEntrypoint');
+    const contextEntrypoint = composebox.getContextEntrypointElement();
     assertTrue(!!contextEntrypoint);
     contextEntrypoint.fire('add-tab-context', {
       id: 0,
       title: 'test',
       url: new URL(fixtureUrl),
       delayUpload: false,
-      onContextAdded: callback,
     });
     await microtasksFinished();
 
@@ -584,7 +576,7 @@ suite('ContextualTasksComposeboxSubmitTest KeyboardAndAnimations', () => {
         composebox.fileUploadsComplete,
         'Tabs should not be finished uploading');
 
-    const submitButton: HTMLButtonElement|null = getSubmitButton(composebox);
+    const submitButton = getSubmitButton(composebox);
 
     assertTrue(!!submitButton, 'Submit button should exist');
     assertTrue(submitButton?.disabled, 'Submit button should be disabled');
@@ -682,7 +674,7 @@ suite('ContextualTasksComposeboxSubmitTest KeyboardAndAnimations', () => {
     await microtasksFinished();
     await composebox.updateComplete;
 
-    const submitButton: HTMLButtonElement|null = getSubmitButton(composebox);
+    const submitButton = getSubmitButton(composebox);
     assertTrue(!!submitButton, 'Submit button should exist');
     assertFalse(submitButton?.disabled, 'Submit button should not be disabled');
 
@@ -779,24 +771,15 @@ suite('ContextualTasksComposeboxSubmitTest DelayedTabsAndStatuses', () => {
   installComposeboxSubmitTestHooks();
 
   test('delayed tabs do not delay submission', async () => {
-    const callback = (file: any) => {
-      composebox.attachedContext.set(file.uuid, file);
-      composebox.contextFilesSize_ = 1;
-      composebox.submitEnabled_ = composebox.computeSubmitEnabled_();
-      composebox.requestUpdate();
-    };
-
     mockSearchboxPageHandler.setResultFor(
         ADD_TAB_CONTEXT_FN, Promise.resolve(FAKE_TOKEN_STRING));
-    const contextEntrypoint =
-        composebox.shadowRoot.querySelector('#contextEntrypoint');
+    const contextEntrypoint = composebox.getContextEntrypointElement();
     assertTrue(!!contextEntrypoint);
     contextEntrypoint.fire('add-tab-context', {
       id: 0,
       title: 'test',
       url: new URL(fixtureUrl),
       delayUpload: true,
-      onContextAdded: callback,
     });
     await microtasksFinished();
     await composebox.updateComplete;
@@ -810,7 +793,7 @@ suite('ContextualTasksComposeboxSubmitTest DelayedTabsAndStatuses', () => {
     assertTrue(
         composebox.fileUploadsComplete,
         'Delayed context should have not started uploading');
-    const submitButton: HTMLButtonElement|null = getSubmitButton(composebox);
+    const submitButton = getSubmitButton(composebox);
 
     assertTrue(!!submitButton, 'Submit button should exist');
     const submitContainer: HTMLElement|null = getSubmitContainer(composebox);
@@ -847,7 +830,7 @@ suite('ContextualTasksComposeboxSubmitTest DelayedTabsAndStatuses', () => {
         composebox.fileUploadsComplete,
         'Files should not be finished uploading');
 
-    const submitButton: HTMLButtonElement|null = getSubmitButton(composebox);
+    const submitButton = getSubmitButton(composebox);
     assertTrue(!!submitButton, 'Submit button should exist');
     assertTrue(submitButton?.disabled, 'Button should be disabled');
 
@@ -900,7 +883,7 @@ suite('ContextualTasksComposeboxSubmitTest DelayedTabsAndStatuses', () => {
         composebox.fileUploadsComplete,
         'Files should not be finished uploading');
 
-    const submitButton: HTMLButtonElement|null = getSubmitButton(composebox);
+    const submitButton = getSubmitButton(composebox);
     assertTrue(!!submitButton, 'Submit button should exist');
     assertTrue(submitButton?.disabled, 'Button should be disabled');
 
@@ -953,7 +936,7 @@ suite('ContextualTasksComposeboxSubmitTest DelayedTabsAndStatuses', () => {
         composebox.fileUploadsComplete,
         'Files should not be finished uploading');
 
-    const submitButton: HTMLButtonElement|null = getSubmitButton(composebox);
+    const submitButton = getSubmitButton(composebox);
     assertTrue(!!submitButton, 'Submit button should exist');
     assertTrue(submitButton?.disabled, 'Button should be disabled');
 
@@ -1001,7 +984,7 @@ suite('ContextualTasksComposeboxSubmitTest DelayedTabsAndStatuses', () => {
     await composebox.updateComplete;
     await microtasksFinished();
 
-    const submitButton: HTMLButtonElement|null = getSubmitButton(composebox);
+    const submitButton = getSubmitButton(composebox);
     assertTrue(!!submitButton, 'Submit button should exist');
     assertTrue(submitButton?.disabled, 'Button should be disabled');
 

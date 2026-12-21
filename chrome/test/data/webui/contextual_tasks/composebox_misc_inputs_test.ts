@@ -6,6 +6,7 @@
 import 'chrome://contextual-tasks/app.js';
 
 import type {ContextualTasksAppElement} from 'chrome://contextual-tasks/app.js';
+import type {ContextualTasksInnerComposeboxElement} from 'chrome://contextual-tasks/contextual_tasks_inner_composebox.js';
 import {ToolbarBrowserProxyImpl} from 'chrome://contextual-tasks/contextual_tasks_toolbar_browser_proxy.js';
 import type {ComposeboxFile} from 'chrome://resources/cr_components/composebox/common.js';
 import {PageHandlerRemote as ComposeboxPageHandlerRemote} from 'chrome://resources/cr_components/composebox/composebox.mojom-webui.js';
@@ -23,7 +24,7 @@ import {MockTimer} from 'chrome://webui-test/mock_timer.js';
 import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
-import {disableAnimationsRecursively, FAKE_TOKEN_STRING, fixtureUrl, getSubmitContainer, setupTestHandler} from './contextual_tasks_test_utils.js';
+import {disableAnimationsRecursively, FAKE_TOKEN_STRING, fixtureUrl, getSubmitContainer, setupTestHandler, simulateUserInput} from './contextual_tasks_test_utils.js';
 import {TestToolbarBrowserProxy} from './test_contextual_tasks_browser_proxy.js';
 import {ADD_FILE_CONTEXT_FN, ADD_TAB_CONTEXT_FN} from './test_searchbox_utils.js';
 
@@ -76,7 +77,7 @@ function createDragEvent(type: string, files: File[]): DragEvent {
 }
 
 let contextualTasksApp: ContextualTasksAppElement;
-let composebox: any;
+let composebox: ContextualTasksInnerComposeboxElement;
 let mockSearchboxPageHandler: TestMock<SearchboxPageHandlerRemote>&
     SearchboxPageHandlerRemote;
 let searchboxCallbackRouterRemote: SearchboxPageRemote;
@@ -161,10 +162,18 @@ function installComposeboxMiscInputsTestHooks() {
   });
 }
 
+function getCarousel(): ComposeboxFileCarouselElement {
+  const carousel =
+      composebox.shadowRoot.querySelector<ComposeboxFileCarouselElement>(
+          '#carousel');
+  assertTrue(!!carousel);
+  return carousel;
+}
+
 function getThumbnailForTab(token: string, expectExists: boolean = true):
     ComposeboxFileThumbnailElement|null {
-  const allThumbnails: ComposeboxFileThumbnailElement[] = Array.from(
-      composebox.$.carousel.shadowRoot.querySelectorAll('.file-thumbnail'));
+  const allThumbnails: ComposeboxFileThumbnailElement[] =
+      Array.from(getCarousel().shadowRoot.querySelectorAll('.file-thumbnail'));
 
   const tabThumbnail = allThumbnails.find((el) => {
     const uuid = el.file?.uuid as unknown as ({token?: string} | string);
@@ -328,6 +337,7 @@ suite('ContextualTasksComposeboxMiscInputsTest ToolModeToggleAndSubmit', () => {
             composed: true,
           }));
           await setActiveTool(toolModeInfo.toolMode);
+          assertTrue(!!composebox.inputState);
           assertEquals(
               toolModeInfo.toolMode, composebox.inputState.activeTool,
               'Active tool should be' + toolModeInfo.text +
@@ -340,6 +350,7 @@ suite('ContextualTasksComposeboxMiscInputsTest ToolModeToggleAndSubmit', () => {
 
           await setActiveTool(ToolMode.kUnspecified);
 
+          assertTrue(!!composebox.inputState);
           assertEquals(
               ToolMode.kUnspecified, composebox.inputState.activeTool,
               'Active tool should be unspecified after clicking tool twice');
@@ -355,15 +366,7 @@ suite('ContextualTasksComposeboxMiscInputsTest ToolModeToggleAndSubmit', () => {
               composebox.shadowRoot.querySelector('cr-composebox-tool-chip');
 
           assertTrue(!!toolChip, toolModeInfo.text + ' chip should be present');
-          composebox.getInputElement().$.input.value = 'test';
-          composebox.getInputElement().$.input.dispatchEvent(
-              new Event('input'));
-          // Since we cannot create a fake AutocompleteResult easily (35+
-          // fields), we populate the result in a different way. There is an
-          // assert statement in cr-component composebox.ts that checks if
-          // AutocompleteResult is present, as it indicates if `input` is
-          // present, as well as things like `contextFileSize` being nonzero).
-          composebox.contextFilesSize_ = 2;
+          simulateUserInput(composebox.getInputElement().inputElement, 'test');
           await composebox.updateComplete;
           await microtasksFinished();
 
@@ -429,8 +432,8 @@ suite('ContextualTasksComposeboxMiscInputsTest TabUploadSpinner', () => {
     // Upload tab.
     mockSearchboxPageHandler.setResultFor(
         ADD_TAB_CONTEXT_FN, Promise.resolve(FAKE_TOKEN_STRING));
-    const contextEntrypoint =
-        composebox.shadowRoot.querySelector('#contextEntrypoint');
+    const contextEntrypoint = composebox.getContextEntrypointElement();
+    assertTrue(!!contextEntrypoint);
     contextEntrypoint.fire('add-tab-context', {
       id: 0,
       title: 'test',
@@ -450,7 +453,7 @@ suite('ContextualTasksComposeboxMiscInputsTest TabUploadSpinner', () => {
 
     await searchboxCallbackRouterRemote.$.flushForTesting();
     await composebox.updateComplete;
-    await composebox.$.carousel.updateComplete;
+    await getCarousel().updateComplete;
     await microtasksFinished();
 
     // Check that tab spinner does not exist while tab upload is pending.
@@ -473,7 +476,7 @@ suite('ContextualTasksComposeboxMiscInputsTest TabUploadSpinner', () => {
     await searchboxCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
     await composebox.updateComplete;
-    await composebox.$.carousel.updateComplete;
+    await getCarousel().updateComplete;
 
     assertEquals(
         1, composebox.pendingUploads.size,
@@ -498,7 +501,7 @@ suite('ContextualTasksComposeboxMiscInputsTest TabUploadSpinner', () => {
 
     await searchboxCallbackRouterRemote.$.flushForTesting();
     await composebox.updateComplete;
-    await composebox.$.carousel.updateComplete;
+    await getCarousel().updateComplete;
     await microtasksFinished();
 
     tabThumbnail = getThumbnailForTab(FAKE_TOKEN_STRING);
@@ -526,7 +529,7 @@ suite('ContextualTasksComposeboxMiscInputsTest TabUploadSpinner', () => {
 
     await searchboxCallbackRouterRemote.$.flushForTesting();
     await composebox.updateComplete;
-    await composebox.$.carousel.updateComplete;
+    await getCarousel().updateComplete;
     await microtasksFinished();
 
     tabThumbnail = getThumbnailForTab(FAKE_TOKEN_STRING);
@@ -553,7 +556,7 @@ suite('ContextualTasksComposeboxMiscInputsTest TabUploadSpinner', () => {
 
     await searchboxCallbackRouterRemote.$.flushForTesting();
     await composebox.updateComplete;
-    await composebox.$.carousel.updateComplete;
+    await getCarousel().updateComplete;
     await microtasksFinished();
 
     tabThumbnail = getThumbnailForTab(FAKE_TOKEN_STRING);
@@ -576,8 +579,8 @@ suite('ContextualTasksComposeboxMiscInputsTest TabUploadSpinner', () => {
     mockSearchboxPageHandler.setResultFor(
         ADD_TAB_CONTEXT_FN, Promise.resolve(FAKE_TOKEN_STRING));
 
-    const contextEntrypoint =
-        composebox.shadowRoot.querySelector('#contextEntrypoint');
+    const contextEntrypoint = composebox.getContextEntrypointElement();
+    assertTrue(!!contextEntrypoint);
     contextEntrypoint.fire('add-tab-context', {
       id: 0,
       title: 'test',
@@ -598,7 +601,7 @@ suite('ContextualTasksComposeboxMiscInputsTest TabUploadSpinner', () => {
 
     await searchboxCallbackRouterRemote.$.flushForTesting();
     await composebox.updateComplete;
-    await composebox.$.carousel.updateComplete;
+    await getCarousel().updateComplete;
     await microtasksFinished();
 
     let tabThumbnail = getThumbnailForTab(FAKE_TOKEN_STRING);
@@ -620,7 +623,7 @@ suite('ContextualTasksComposeboxMiscInputsTest TabUploadSpinner', () => {
 
     await searchboxCallbackRouterRemote.$.flushForTesting();
     await composebox.updateComplete;
-    await composebox.$.carousel.updateComplete;
+    await getCarousel().updateComplete;
     await microtasksFinished();
 
     tabThumbnail = getThumbnailForTab(FAKE_TOKEN_STRING);
@@ -646,8 +649,9 @@ suite('ContextualTasksComposeboxMiscInputsTest TabUploadSpinner', () => {
 
     await searchboxCallbackRouterRemote.$.flushForTesting();
     await composebox.updateComplete;
-    await composebox.$.carousel.updateComplete;
     await microtasksFinished();
+
+    assertFalse(!!composebox.shadowRoot.querySelector('#carousel'));
 
     assertEquals(
         0, composebox.pendingUploads.size,
@@ -661,8 +665,8 @@ suite('ContextualTasksComposeboxMiscInputsTest TabUploadSpinner', () => {
     // Upload tab with `delayUpload` = true.
     mockSearchboxPageHandler.setResultFor(
         ADD_TAB_CONTEXT_FN, Promise.resolve(FAKE_TOKEN_STRING));
-    const contextEntrypoint =
-        composebox.shadowRoot.querySelector('#contextEntrypoint');
+    const contextEntrypoint = composebox.getContextEntrypointElement();
+    assertTrue(!!contextEntrypoint);
     contextEntrypoint.fire('add-tab-context', {
       id: 0,
       title: 'test',
@@ -684,7 +688,7 @@ suite('ContextualTasksComposeboxMiscInputsTest TabUploadSpinner', () => {
 
     await searchboxCallbackRouterRemote.$.flushForTesting();
     await composebox.updateComplete;
-    await composebox.$.carousel.updateComplete;
+    await getCarousel().updateComplete;
     await microtasksFinished();
     let tabThumbnail = getThumbnailForTab(FAKE_TOKEN_STRING);
     assertEquals(
@@ -708,7 +712,7 @@ suite('ContextualTasksComposeboxMiscInputsTest TabUploadSpinner', () => {
 
     await searchboxCallbackRouterRemote.$.flushForTesting();
     await composebox.updateComplete;
-    await composebox.$.carousel.updateComplete;
+    await getCarousel().updateComplete;
     await microtasksFinished();
 
     tabThumbnail = getThumbnailForTab(FAKE_TOKEN_STRING);
@@ -734,8 +738,9 @@ suite('ContextualTasksComposeboxMiscInputsTest TabUploadSpinner', () => {
 
     await searchboxCallbackRouterRemote.$.flushForTesting();
     await composebox.updateComplete;
-    await composebox.$.carousel.updateComplete;
     await microtasksFinished();
+
+    assertFalse(!!composebox.shadowRoot.querySelector('#carousel'));
 
     assertEquals(
         0, composebox.pendingUploads.size,
