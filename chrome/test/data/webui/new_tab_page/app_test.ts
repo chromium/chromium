@@ -4779,11 +4779,16 @@ suite('NewTabPageAppTest', () => {
           height: 88,
         },
       };
-      handler.setPromiseResolveFor('getDoodle', {doodle});
+      const doodleResolver = new PromiseResolver<{doodle: Doodle | null}>();
+      handler.setResultFor('getDoodle', doodleResolver.promise);
       await setThreadsRailEnabled(true);
 
       const leftHandSide = $$(app, 'cr-left-hand-side');
       assertTrue(!!leftHandSide);
+      assertEquals(undefined, leftHandSide.doodle);
+
+      doodleResolver.resolve({doodle});
+      await microtasksFinished();
       assertDeepEquals(doodle, leftHandSide.doodle);
     });
 

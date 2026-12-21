@@ -357,7 +357,8 @@ export class AppElement extends AppElementBase {
 
   protected accessor oneGoogleBarIframePath_: string|undefined;
   protected accessor oneGoogleBarLoaded_: boolean = false;
-  protected accessor doodle_: Doodle|null = null;
+  // `undefined` until <ntp-logo>'s `getDoodle()` resolves to a Doodle or null.
+  protected accessor doodle_: Doodle|null|undefined = undefined;
   protected accessor theme_: Theme|null = null;
   protected accessor showCustomize_: boolean = false;
   protected accessor showCustomizeChromeText_: boolean = false;

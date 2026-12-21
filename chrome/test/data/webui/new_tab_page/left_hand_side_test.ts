@@ -2321,6 +2321,7 @@ suite('NewTabPageLeftHandSideTest', () => {
 
         postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 261});
         leftHandSide.isDark = true;
+        leftHandSide.doodle = null;
         await microtasksFinished();
         assertFalse(isGhostLoaderVisible());
         assertTrue(brandmark.expanded);
@@ -2361,24 +2362,46 @@ suite('NewTabPageLeftHandSideTest', () => {
           enableThreadsRailBrandmarkOverlay: true,
         });
         await createLeftHandSide();
-        leftHandSide.doodle = doodle;
-        await microtasksFinished();
-
         const folded = leftHandSide.$.folded;
         const brandmark = getBrandmark();
         const logoButton = brandmark.$.logoButton;
         const wordmark = brandmark.$.wordmark;
+        const iconsContainer =
+            folded.shadowRoot.querySelector<HTMLElement>('#iconsContainer')!;
 
-        // Defers forwarding doodle until `isDark` resolves from SetTheme() so a
-        // dark-mode NTP does not briefly request light-mode Doodle assets.
+        // Holds brandmark and folded rail visually hidden (and inert) while
+        // both `doodle` and `isDark` are pending, while keeping #logoButton
+        // mounted so google_g_gradient.svg pre-fetches and folded width stays
+        // stable.
         assertEquals(null, brandmark.doodle);
         assertFalse(logoButton.hasAttribute('data-is-doodle'));
+        assertTrue(getComputedStyle(logoButton)
+                       .backgroundImage.includes('google_g_gradient.svg'));
+        assertEquals('hidden', getComputedStyle(logoButton).visibility);
+        assertTrue(brandmark.inert);
+        assertEquals('hidden', getComputedStyle(iconsContainer).visibility);
+        assertTrue(folded.inert);
+        assertEquals(64, folded.offsetWidth);
+
+        // Keeps brandmark and folded icons hidden while `doodle` is loaded but
+        // `isDark` has not resolved from SetTheme() yet (prevents flashing
+        // regular Super G or requesting light-mode Doodle assets in dark mode).
+        leftHandSide.doodle = doodle;
+        await microtasksFinished();
+        assertEquals(null, brandmark.doodle);
+        assertFalse(logoButton.hasAttribute('data-is-doodle'));
+        assertEquals('hidden', getComputedStyle(logoButton).visibility);
+        assertEquals('hidden', getComputedStyle(iconsContainer).visibility);
 
         leftHandSide.isDark = false;
         await microtasksFinished();
 
         assertDeepEquals(doodle, brandmark.doodle);
         assertTrue(logoButton.hasAttribute('data-is-doodle'));
+        assertEquals('visible', getComputedStyle(logoButton).visibility);
+        assertFalse(brandmark.inert);
+        assertEquals('visible', getComputedStyle(iconsContainer).visibility);
+        assertFalse(folded.inert);
         assertEquals(52, logoButton.offsetWidth);
         assertEquals(64, folded.offsetWidth);
         const lhsRect = leftHandSide.getBoundingClientRect();
@@ -2391,6 +2414,22 @@ suite('NewTabPageLeftHandSideTest', () => {
         await microtasksFinished();
         assertTrue(brandmark.expanded);
         assertTrue(wordmark.hasAttribute('data-is-doodle'));
+
+        // On non-Doodle days, resolving `doodle` to null once `isDark` is known
+        // reveals the pre-fetched fallback Super G and folded icons together.
+        postLhsMessage({type: NtpLhsMessageType.NTP_LHS_CLOSE});
+        leftHandSide.doodle = undefined;
+        await microtasksFinished();
+        assertEquals('hidden', getComputedStyle(logoButton).visibility);
+        assertEquals('hidden', getComputedStyle(iconsContainer).visibility);
+
+        leftHandSide.doodle = null;
+        await microtasksFinished();
+        assertFalse(logoButton.hasAttribute('data-is-doodle'));
+        assertEquals('visible', getComputedStyle(logoButton).visibility);
+        assertEquals('visible', getComputedStyle(iconsContainer).visibility);
+        assertTrue(getComputedStyle(logoButton)
+                       .backgroundImage.includes('google_g_gradient.svg'));
       });
 
   test(
@@ -2402,6 +2441,9 @@ suite('NewTabPageLeftHandSideTest', () => {
           googleBaseUrl,
         });
         await createLeftHandSide();
+        leftHandSide.isDark = false;
+        leftHandSide.doodle = null;
+        await microtasksFinished();
 
         const brandmark = getBrandmark();
         brandmark.$.logoButton.click();
@@ -2482,6 +2524,9 @@ suite('NewTabPageLeftHandSideTest', () => {
       enableThreadsRailBrandmarkOverlay: true,
     });
     await createLeftHandSide();
+    leftHandSide.isDark = false;
+    leftHandSide.doodle = null;
+    await microtasksFinished();
 
     const brandmark = getBrandmark();
     const logoButton = brandmark.$.logoButton;

@@ -73,7 +73,6 @@
   margin: 0;
   margin-block-start: 30px;
   pointer-events: var(--lhs-folded-pointer-events, auto);
-  visibility: visible;
 }
 
 /* Search: lhs_panel.scss &OpenSidebarButton (centered in the folded-rail track

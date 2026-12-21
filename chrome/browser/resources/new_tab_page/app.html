@@ -48,7 +48,9 @@ import {SubmitButtonIconType} from 'chrome://resources/cr_components/composebox/
       <!-- TODO(crbug.com/40743294): Instead of ?hidden="\${!this.logoEnabled_}" it would
           be nicer to use Lit's conditional rendering. However, that breaks
           StartupBrowserCreatorPickerNoParamsTest.ShowPickerWhenAlreadyLaunched on
-          the msan builder. See crbug.com/40743659. -->
+          the msan builder. See crbug.com/40743659.
+          Note: <cr-left-hand-side> also relies on <ntp-logo> always firing
+          doodle-loaded so doodle_ resolves from undefined even when hidden. -->
       <ntp-logo id="logo" ?single-colored="${this.singleColoredLogo_}"
           .theme="${this.theme_}" ?hidden="${!this.logoEnabled_}"
           @doodle-loaded="${this.onDoodleLoaded_}">

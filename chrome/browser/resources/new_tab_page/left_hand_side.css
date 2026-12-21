@@ -83,6 +83,14 @@
   pointer-events: var(--lhs-folded-pointer-events, auto);
 }
 
+/* Hold #brandmark and #folded visually hidden until both isDark and doodle
+ * resolve so Doodle days do not flash regular Super G, while keeping
+ * #logoButton mounted so google_g_gradient.svg pre-fetches in parallel. */
+:host([brandmark-pending_][view_=folded]) #brandmark,
+:host([brandmark-pending_][view_=folded]) #folded {
+  visibility: hidden;
+}
+
 :host([view_=expanded]) #expanded {
   pointer-events: auto;
 }

@@ -184,6 +184,10 @@ export class LeftHandSideElement extends CrLitElement {
 
   static override get properties() {
     return {
+      brandmarkPending_: {
+        type: Boolean,
+        reflect: true,
+      },
       doodle: {type: Object},
       expandedWidth_: {type: Number},
       isDark: {
@@ -211,8 +215,9 @@ export class LeftHandSideElement extends CrLitElement {
     };
   }
 
-  accessor doodle: Doodle|null = null;
+  accessor doodle: Doodle|null|undefined = undefined;
   accessor isDark: boolean|undefined = undefined;
+  protected accessor brandmarkPending_: boolean = false;
   protected accessor expandedWidth_: number = DEFAULT_EXPANDED_LHS_WIDTH_PX;
   protected accessor isExpanded_: boolean = false;
   protected accessor isExpandedReady_: boolean = false;
@@ -314,6 +319,8 @@ export class LeftHandSideElement extends CrLitElement {
             window, 'pointerdown', this.unsuppressFoldedPointerHover_);
       }
     }
+    this.brandmarkPending_ = this.enableThreadsRailBrandmarkOverlay_ &&
+        (this.isDark === undefined || this.doodle === undefined);
     this.view_ = this.getVisibleView_();
     if (changedPrivateProperties.get('view_') === LhsView.ERROR &&
         this.view_ !== LhsView.ERROR) {

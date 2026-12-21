@@ -345,6 +345,9 @@ suite('NewTabPageLeftHandSideFocusTest', () => {
           },
         });
         leftHandSide = await createLeftHandSideElement();
+        leftHandSide.isDark = false;
+        leftHandSide.doodle = null;
+        await microtasksFinished();
 
         const brandmark = getBrandmark(leftHandSide);
         const hoverButton =

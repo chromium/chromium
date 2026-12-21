@@ -11,11 +11,14 @@ export function getHtml(this: LeftHandSideElement) {
   // clang-format off
   return html`<!--_html_template_start_-->
 ${this.enableThreadsRailBrandmarkOverlay_ ? html`
-  <!-- Defer forwarding doodle until isDark resolves from SetTheme() so a
-       dark-mode NTP does not briefly request light-mode Doodle assets. -->
+  <!-- Defer forwarding doodle (and hide #brandmark + #folded via CSS) until
+       both isDark and getDoodle() resolve so NTP does not flash regular Super G
+       on Doodle days or request light-mode Doodle assets in dark mode, while
+       keeping #logoButton mounted so google_g_gradient.svg pre-fetches. -->
   <ntp-lhs-brandmark id="brandmark"
-      .doodle="${this.isDark !== undefined ? this.doodle : null}"
+      .doodle="${this.brandmarkPending_ ? null : (this.doodle ?? null)}"
       ?expanded="${this.isExpanded_}" ?is-dark="${!!this.isDark}"
+      ?inert="${this.brandmarkPending_ && this.view_ === LhsView.FOLDED}"
       @expand-rail="${this.onExpandRail_}"
       @pointerenter="${this.onFoldedPointerenter_}"
       @pointerleave="${this.onFoldedPointerleave_}"
@@ -24,7 +27,8 @@ ${this.enableThreadsRailBrandmarkOverlay_ ? html`
 ` : ''}
 <cr-threads-rail id="folded"
     ?hide-logo="${this.enableThreadsRailBrandmarkOverlay_}"
-    ?is-dark="${!!this.isDark}" ?inert="${this.view_ !== LhsView.FOLDED}"
+    ?is-dark="${!!this.isDark}"
+    ?inert="${this.view_ !== LhsView.FOLDED || this.brandmarkPending_}"
     @expand-rail="${this.onExpandRail_}" @click="${this.onFoldedClick_}"
     @pointerenter="${this.onFoldedPointerenter_}"
     @pointerleave="${this.onFoldedPointerleave_}"
