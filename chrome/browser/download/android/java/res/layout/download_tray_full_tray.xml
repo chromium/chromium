@@ -29,6 +29,7 @@ found in the LICENSE file.
             android:layout_weight="1"
             android:accessibilityHeading="true"
             android:text="@string/download_tray_header"
+            android:textAlignment="viewStart"
             android:textAppearance="@style/TextAppearance.TextLargeThick.Primary" />
 
         <org.chromium.ui.widget.ChromeImageButton
@@ -69,6 +70,7 @@ found in the LICENSE file.
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="@string/download_tray_full_history"
+            android:textAlignment="viewStart"
             android:textAppearance="@style/TextAppearance.TextMediumThick.Primary" />
 
         <!-- Opens in a new tab or window, as desktop's footer icon shows. -->

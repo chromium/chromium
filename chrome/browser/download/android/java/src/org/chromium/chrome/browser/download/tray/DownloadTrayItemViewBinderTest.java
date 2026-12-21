@@ -15,9 +15,12 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
 import android.content.res.ColorStateList;
+import android.text.Layout;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.View.MeasureSpec;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
@@ -33,6 +36,7 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
+import org.robolectric.annotation.GraphicsMode;
 
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -64,6 +68,7 @@ public class DownloadTrayItemViewBinderTest {
     public void setUp() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         activity.setTheme(R.style.Theme_BrowserUI_DayNight);
+        activity.getApplicationInfo().flags |= ApplicationInfo.FLAG_SUPPORTS_RTL;
         mView = LayoutInflater.from(activity).inflate(R.layout.download_tray_item_row, null);
     }
 
@@ -324,5 +329,48 @@ public class DownloadTrayItemViewBinderTest {
         model.addObserver((_, key) -> changedKeys.add(key));
         model.set(DownloadTrayItemProperties.PRIMARY_ACTION, equalPauseAction);
         assertTrue(changedKeys.isEmpty());
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void testBind_alignsTextToViewStartAcrossLayoutDirections() {
+        PropertyModel model =
+                new PropertyModel.Builder(DownloadTrayItemProperties.ALL_KEYS)
+                        .with(DownloadTrayItemProperties.TITLE, "report.pdf")
+                        .with(DownloadTrayItemProperties.DESCRIPTION, "2.15 MB / 4.30 MB")
+                        .build();
+        PropertyModelChangeProcessor.create(model, mView, DownloadTrayItemViewBinder::bind);
+
+        TextView title = mView.findViewById(R.id.download_tray_item_title);
+        TextView description = mView.findViewById(R.id.download_tray_item_description);
+
+        // In RTL, Latin filenames and size strings align to the right (start) edge next to the
+        // leading icon while keeping natural LTR paragraph order.
+        mView.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        layoutRow(1000);
+        assertEquals(View.TEXT_ALIGNMENT_VIEW_START, title.getTextAlignment());
+        assertEquals(View.TEXT_ALIGNMENT_VIEW_START, description.getTextAlignment());
+        Layout titleLayout = title.getLayout();
+        Layout descriptionLayout = description.getLayout();
+        assertEquals(Layout.DIR_LEFT_TO_RIGHT, titleLayout.getParagraphDirection(0));
+        assertTrue(titleLayout.getLineLeft(0) > 0f);
+        assertEquals(title.getWidth(), titleLayout.getLineRight(0), 1f);
+        assertTrue(descriptionLayout.getLineLeft(0) > 0f);
+        assertEquals(description.getWidth(), descriptionLayout.getLineRight(0), 1f);
+
+        // In LTR, an RTL filename aligns to the left (start) edge while keeping RTL order.
+        model.set(DownloadTrayItemProperties.TITLE, "\u05D3\u05D5\u05D7.pdf");
+        mView.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        layoutRow(1000);
+        Layout rtlTitleLayout = title.getLayout();
+        assertEquals(Layout.DIR_RIGHT_TO_LEFT, rtlTitleLayout.getParagraphDirection(0));
+        assertEquals(0f, rtlTitleLayout.getLineLeft(0), 1f);
+    }
+
+    private void layoutRow(int widthPx) {
+        mView.measure(
+                MeasureSpec.makeMeasureSpec(widthPx, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        mView.layout(0, 0, mView.getMeasuredWidth(), mView.getMeasuredHeight());
     }
 }
