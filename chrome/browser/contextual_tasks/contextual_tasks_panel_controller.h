@@ -100,6 +100,10 @@ class ContextualTasksPanelController {
   // Close the panel.
   virtual void Close() = 0;
 
+  // Synchronously closes the panel and clears cached task sessions when
+  // entering ChromeOS locked fullscreen mode.
+  virtual void CloseAllForLockedFullscreen();
+
   // Open the panel in zero state, or reset to zero state if already open.
   virtual void OpenInZeroState() = 0;
 

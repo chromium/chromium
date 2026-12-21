@@ -260,6 +260,7 @@ source_set("impl") {
     deps += [
       "//chrome/app:branded_strings",
       "//chrome/browser/ui:browser_actions",
+      "//chrome/browser/ui/fullscreen",
       "//chrome/browser/ui/interaction",
       "//chrome/browser/ui/lens",
       "//chrome/browser/ui/lens:backend_logic_impl",
@@ -850,8 +851,12 @@ if (!is_android) {
 
     if (is_chromeos) {
       deps += [
+        "//ash",
         "//ash/webui/os_feedback_ui:url_constants",
         "//chrome/browser/ash/system_web_apps",
+        "//chrome/browser/ui:browser_command_controller",
+        "//chrome/browser/ui/chromeos/locked_state",
+        "//chrome/common:chrome_features",
       ]
     }
   }

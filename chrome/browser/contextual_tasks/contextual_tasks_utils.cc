@@ -109,6 +109,7 @@
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_actions.h"
+#include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
 #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.h"
 #include "components/omnibox/common/omnibox_features.h"
 #endif
@@ -1178,6 +1179,14 @@ bool ShouldUseDarkModeForProfile(Profile* profile) {
   // In all other cases, respect the theme service dark mode preferences.
   ThemeService* theme_service = ThemeServiceFactory::GetForProfile(profile);
   return theme_service && theme_service->BrowserUsesDarkColors();
+#else
+  return false;
+#endif
+}
+
+bool IsInLockedChromeOsFullscreen(const BrowserWindowInterface* browser) {
+#if !BUILDFLAG(IS_ANDROID)
+  return BrowserWindowFullscreenController::IsLockedFullscreen(browser);
 #else
   return false;
 #endif

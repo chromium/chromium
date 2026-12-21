@@ -13,6 +13,7 @@
 #include "chrome/browser/contextual_tasks/active_task_context_provider.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_host.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_scrim_view.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_web_view.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -160,6 +161,11 @@ void ContextualTasksPanelHostDesktop::RemoveObserver(
 
 void ContextualTasksPanelHostDesktop::Show(
     ContextualTasksPanelHost::AnimationStyle animation) {
+  // Block opening the side panel while the window is locked.
+  if (IsInLockedChromeOsFullscreen(browser_window_)) {
+    return;
+  }
+
   // Only show the side panel if it's closed.
   auto* side_panel_ui = SidePanelUI::From(browser_window_);
   if (!side_panel_ui || IsPanelOpenForContextualTask()) {
@@ -219,6 +225,11 @@ bool ContextualTasksPanelHostDesktop::IsPanelOpenForContextualTask() const {
 }
 
 bool ContextualTasksPanelHostDesktop::IsPanelSuppressed() const {
+  // Report the panel as suppressed while locked so callers keep it closed.
+  if (IsInLockedChromeOsFullscreen(browser_window_)) {
+    return true;
+  }
+
   auto* side_panel_ui = SidePanelUI::From(browser_window_);
   if (!side_panel_ui || suppressed_for_testing_) {
     return true;

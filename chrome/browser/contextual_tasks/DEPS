@@ -25,4 +25,7 @@ specific_include_rules = {
      "+chrome/browser/ui/tabs/tab_strip_model.h",
      "+chrome/browser/ui/lens/test_lens_search_controller.h",
   ],
+  "contextual_tasks_ui_service_browsertest\\.cc": [
+    "+ash/wm/window_pin_util.h",
+  ],
 }

@@ -12,6 +12,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "base/auto_reset.h"
@@ -33,6 +34,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "base/types/optional_util.h"
+#include "build/build_config.h"
 #include "chrome/browser/content_settings/page_specific_content_settings_delegate.h"
 #include "chrome/browser/contextual_search/contextual_search_service_factory.h"
 #include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
@@ -646,6 +648,11 @@ void ContextualTasksSidePanelCoordinator::Show(
     bool use_no_animation,
     std::optional<base::TimeTicks> open_time_ticks,
     std::optional<EntrySource> entry_source_override) {
+  // Block showing the side panel while the window is locked.
+  if (IsInLockedChromeOsFullscreen(browser_window_)) {
+    return;
+  }
+
   closing_metrics_.reset();
 
   // Increment the impression count and attempt to show the HaTS survey.
@@ -1021,7 +1028,61 @@ void ContextualTasksSidePanelCoordinator::Close() {
   }
 }
 
+void ContextualTasksSidePanelCoordinator::CloseAllForLockedFullscreen() {
+  // Locked fullscreen only exists on ChromeOS.
+#if BUILDFLAG(IS_CHROMEOS)
+  for (auto& [task_id, cache_item] : task_id_to_web_contents_cache_) {
+    if (!cache_item || !cache_item->web_contents) {
+      continue;
+    }
+    if (!IsContextualTasksSidePanelRearchitectureEnabled()) {
+      if (auto* permission_request_manager =
+              permissions::PermissionRequestManager::FromWebContents(
+                  cache_item->web_contents.get());
+          permission_request_manager &&
+          permission_request_manager->IsRequestInProgress()) {
+        permission_request_manager->Ignore(/*prompt_options=*/std::monostate());
+      }
+    }
+    MaybeRemoveImplicitTabContext(cache_item->web_contents.get());
+    cache_item->is_open = false;
+  }
+
+  if (permission_controller_) {
+    permission_controller_->InvalidateChipTokens();
+    permission_controller_->SetActiveWebContents(nullptr);
+  }
+  SetErrorPageVisible(false);
+  onboarding_controller_->CloseBubble();
+
+  if (content::WebContents* active_web_contents = GetActiveWebContents()) {
+    MaybeDetachWebContents(active_web_contents);
+  }
+  if (IsPanelOpenForContextualTask()) {
+    contextual_tasks_panel_host_->Close(
+        ContextualTasksPanelHost::AnimationStyle::kNoAnimation);
+  }
+  Observe(nullptr);
+
+  if (active_task_context_provider_) {
+    active_task_context_provider_->ClearAllLocalTabUnderlines();
+  }
+
+  RecordSessionEndMetrics();
+  task_id_to_web_contents_cache_.clear();
+  tasks_pending_panel_rebuild_.clear();
+  tabs_with_closed_panel_.clear();
+
+  NotifyActiveTaskContextProvider();
+#endif  // BUILDFLAG(IS_CHROMEOS)
+}
+
 void ContextualTasksSidePanelCoordinator::OpenInZeroState() {
+  // Block starting a new zero-state session while the window is locked.
+  if (IsInLockedChromeOsFullscreen(browser_window_)) {
+    return;
+  }
+
   // Disassociate only the active tab from its current task so that Show()
   // creates a fresh zero-state task for this tab, without affecting any
   // background tabs that may still be associated with the previous task.
@@ -2581,6 +2642,11 @@ void ContextualTasksSidePanelCoordinator::Hide() {
 }
 
 void ContextualTasksSidePanelCoordinator::Unhide() {
+  // Keep a hidden side panel from reopening while the window is locked.
+  if (IsInLockedChromeOsFullscreen(browser_window_)) {
+    return;
+  }
+
   closing_metrics_.reset();
   if (auto* cache_item = GetWebContentsCacheItemForWebContents(
           GetPanelWebContentsForActiveTab())) {
@@ -2847,6 +2913,11 @@ void ContextualTasksSidePanelCoordinator::MaybeRestorePanelForTab(
 
 void ContextualTasksSidePanelCoordinator::MaybeRebuildPanelForActiveTab(
     tabs::TabInterface* active_tab) {
+  // Keep cached tab panels from rebuilding on tab switches while locked.
+  if (IsInLockedChromeOsFullscreen(browser_window_)) {
+    return;
+  }
+
   // If the panel was closed on this tab, `Show()` rebuilds the WebContents when
   // the panel is reopened.
   if (tasks_pending_panel_rebuild_.empty() || !active_tab ||

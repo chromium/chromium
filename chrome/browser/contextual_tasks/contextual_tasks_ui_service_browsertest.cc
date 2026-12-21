@@ -67,15 +67,22 @@
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
+#include "url/origin.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/webui/os_feedback_ui/url_constants.h"
+#include "ash/wm/window_pin_util.h"
 #include "base/strings/escape.h"
 #include "base/strings/strcat.h"
 #include "chrome/browser/ash/system_web_apps/system_web_app_manager.h"
+#include "chrome/browser/ui/browser_command_controller.h"
+#include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+#include "chrome/browser/ui/chromeos/locked_state/locked_state_controller.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/grit/branded_strings.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/gfx/native_ui_types.h"
 #endif
 
 namespace contextual_tasks {
@@ -1425,5 +1432,118 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksUiServiceBrowserTest, OpenFeedbackUi) {
   histogram_tester.ExpectUniqueSample(
       "Feedback.RequestSource", feedback::kFeedbackSourceContextualTasks, 1);
 }
+
+#if BUILDFLAG(IS_CHROMEOS)
+class ContextualTasksLockedFullscreenBrowserTest
+    : public ContextualTasksUiServiceZeroStateTestBase,
+      public testing::WithParamInterface<bool> {
+ public:
+  ContextualTasksLockedFullscreenBrowserTest() {
+    if (GetParam()) {
+      feature_list_.InitWithFeatures(
+          {contextual_tasks::kContextualTasks,
+           contextual_tasks::kContextualTasksRearchitecture,
+           contextual_tasks::kContextualTasksSidePanelRearchitecture},
+          {contextual_tasks::kContextualTasksClobberActiveTab});
+    } else {
+      feature_list_.InitWithFeatures(
+          {contextual_tasks::kContextualTasks},
+          {contextual_tasks::kContextualTasksRearchitecture,
+           contextual_tasks::kContextualTasksSidePanelRearchitecture,
+           contextual_tasks::kContextualTasksClobberActiveTab});
+    }
+  }
+
+ protected:
+  void SetLockedFullscreen(bool locked) {
+    if (features::IsUseUnifiedLockedStateControllerEnabled()) {
+      auto* controller = chromeos::LockedStateController::From(browser());
+      ASSERT_TRUE(controller);
+      if (locked) {
+        controller->Lock(chromeos::LockedState::kExtensionLocked);
+      } else {
+        controller->Unlock(controller->GetState());
+      }
+      return;
+    }
+    gfx::NativeWindow window = browser()->GetWindow()->GetNativeWindow();
+    if (locked) {
+      ash::PinWindow(window, /*trusted=*/true);
+    } else {
+      ash::UnpinWindow(window);
+    }
+    chrome::BrowserCommandController::From(browser())
+        ->LockedFullscreenStateChanged();
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_P(ContextualTasksLockedFullscreenBrowserTest,
+                       ClosesSidePanelOnLockAndBlocksReopen) {
+  ContextualTasksUiService* ui_service =
+      ContextualTasksUiServiceFactory::GetForBrowserContext(
+          browser()->GetProfile());
+  auto* controller = ContextualTasksPanelController::From(browser());
+  ASSERT_TRUE(ui_service);
+  ASSERT_TRUE(controller);
+
+  // Open the Contextual Tasks side panel on Tab 0.
+  GURL page_url("data:text/html,<html><body>exam</body></html>");
+  ASSERT_TRUE(AddTabAtIndex(0, page_url, ui::PAGE_TRANSITION_TYPED));
+  tabs::TabInterface* tab0 = browser()->GetTabStripModel()->GetActiveTab();
+  GURL task_url("https://www.google.com/search?q=test1");
+  ui_service->StartTaskUiInSidePanel(browser(), tab0, task_url, nullptr);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return controller->IsPanelOpenForContextualTask(); }));
+
+  // Open a second tab and open a second Contextual Tasks panel so Tab 0's
+  // task remains cached in the background.
+  ASSERT_TRUE(AddTabAtIndex(1, page_url, ui::PAGE_TRANSITION_TYPED));
+  tabs::TabInterface* tab1 = browser()->GetTabStripModel()->GetActiveTab();
+  GURL task_url2("https://www.google.com/search?q=test2");
+  ui_service->StartTaskUiInSidePanel(browser(), tab1, task_url2, nullptr);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return controller->IsPanelOpenForContextualTask(); }));
+  EXPECT_GE(controller->GetNumberOfActiveTasks(), 1u);
+
+  // Entering locked fullscreen closes the panel synchronously and clears
+  // cached tasks across tabs.
+  SetLockedFullscreen(true);
+  EXPECT_FALSE(controller->IsPanelOpenForContextualTask());
+  EXPECT_EQ(controller->GetNumberOfActiveTasks(), 0u);
+
+  // Switching back to Tab 0 while locked does not resurrect its cached panel.
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  EXPECT_FALSE(controller->IsPanelOpenForContextualTask());
+
+  // Reopen attempts via coordinator and UI service are blocked while locked.
+  controller->Show();
+  EXPECT_FALSE(controller->IsPanelOpenForContextualTask());
+
+  ui_service->StartTaskUiInSidePanel(browser(), tab0, task_url, nullptr);
+  EXPECT_FALSE(controller->IsPanelOpenForContextualTask());
+
+  const int tab_count_before_link_click =
+      browser()->GetTabStripModel()->count();
+  ui_service->OnThreadLinkClicked(
+      GURL("https://example.com/answer"), base::Uuid::GenerateRandomV4(),
+      tab0->GetWeakPtr(), browser()->GetWeakPtr(), url::Origin());
+  EXPECT_EQ(browser()->GetTabStripModel()->count(),
+            tab_count_before_link_click);
+  EXPECT_FALSE(controller->IsPanelOpenForContextualTask());
+
+  // Exiting locked fullscreen allows opening the side panel again.
+  SetLockedFullscreen(false);
+  ui_service->StartTaskUiInSidePanel(browser(), tab0, task_url, nullptr);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return controller->IsPanelOpenForContextualTask(); }));
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         ContextualTasksLockedFullscreenBrowserTest,
+                         testing::Bool());
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace contextual_tasks

@@ -380,6 +380,11 @@ enum class ContextualTasksLinkOpenDisposition {
 void RecordSidePanelLinkClickedMetrics(
     ui::mojom::WindowOpenDisposition disposition);
 
+// Returns true if `browser` is in ChromeOS locked fullscreen mode. `browser`
+// may be null, in which case this returns false. Always returns false on
+// non-ChromeOS platforms.
+bool IsInLockedChromeOsFullscreen(const BrowserWindowInterface* browser);
+
 // Returns the URL to associate with a feedback report: prefers the active tab's
 // committed URL in `browser` when non-empty, falling back to
 // `fallback_web_contents`'s committed URL.

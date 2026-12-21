@@ -201,6 +201,7 @@ class ContextualTasksSidePanelCoordinator
             std::optional<EntrySource> entry_source_override =
                 std::nullopt) override;
   void Close() override;
+  void CloseAllForLockedFullscreen() override;
   void OpenInZeroState() override;
   void OpenUrlInNewTab(const GURL& url) override;
   bool MoveActiveTabToNewThreadIfShared() override;

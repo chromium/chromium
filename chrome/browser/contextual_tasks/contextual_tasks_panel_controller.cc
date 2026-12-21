@@ -9,6 +9,8 @@
 
 namespace contextual_tasks {
 
+void ContextualTasksPanelController::CloseAllForLockedFullscreen() {}
+
 bool ContextualTasksPanelController::IsOnboardingTooltipVisible() const {
   return false;
 }

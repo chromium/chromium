@@ -733,6 +733,7 @@ if (!is_android) {
     if (is_chromeos) {
       deps += [
         "//chrome/browser/ash/boca/on_task",
+        "//chrome/browser/contextual_tasks",
         "//chrome/browser/ui/chromeos/locked_state",
         "//chrome/browser/ui/lens",
         "//components/lens",

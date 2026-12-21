@@ -1060,6 +1060,11 @@ void ContextualTasksUiService::OnThreadLinkClicked(
     return;
   }
 
+  // Block opening thread links or the side panel while the window is locked.
+  if (IsInLockedChromeOsFullscreen(browser.get())) {
+    return;
+  }
+
   TabListInterface* tab_list = TabListInterface::From(browser.get());
 
   std::string ai_response_link_clicked_metric_name =
@@ -3999,6 +4004,11 @@ void ContextualTasksUiService::StartTaskUiInSidePanelImpl(
     return;
   }
 
+  // Block launching task UI in the side panel while the window is locked.
+  if (IsInLockedChromeOsFullscreen(browser_window_interface)) {
+    return;
+  }
+
   // Get the controller for the current window.
   auto* controller =
       ContextualTasksPanelController::From(browser_window_interface);
@@ -4204,6 +4214,11 @@ void ContextualTasksUiService::InitSidePanelWithGhostLoader(
     omnibox::ChromeAimEntryPoint entry_point) {
   CHECK(contextual_tasks_service_);
 
+  // Block initializing the side panel ghost loader while locked.
+  if (IsInLockedChromeOsFullscreen(browser_window_interface)) {
+    return;
+  }
+
   // Get the controller for the current window.
   auto* controller =
       ContextualTasksPanelController::From(browser_window_interface);
@@ -4277,6 +4292,11 @@ void ContextualTasksUiService::StartTaskUiInSidePanelWithErrorPage(
   // Abort if the tab is no longer active to prevent opening the panel on the
   // wrong tab.
   if (!tab_interface || !tab_interface->IsActivated()) {
+    return;
+  }
+
+  // Block creating a task or showing the error-page panel while locked.
+  if (IsInLockedChromeOsFullscreen(browser_window_interface)) {
     return;
   }
 

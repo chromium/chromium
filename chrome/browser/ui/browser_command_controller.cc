@@ -90,6 +90,7 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ash/boca/on_task/on_task_locked_controller.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
 #include "chrome/browser/glic/selection/selection_overlay_controller.h"
 #include "chrome/browser/glic/selection/selection_toolbar_controller.h"
 #include "chrome/browser/platform_util.h"
@@ -1556,6 +1557,10 @@ void BrowserCommandController::UpdateCommandsForLockedFullscreenMode() {
         lens_search_controller->CloseLensSync(
             lens::LensOverlayDismissalSource::kFullscreened);
       }
+    }
+    if (auto* contextual_tasks_controller =
+            contextual_tasks::ContextualTasksPanelController::From(browser_)) {
+      contextual_tasks_controller->CloseAllForLockedFullscreen();
     }
     if (auto* service =
             glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile())) {
