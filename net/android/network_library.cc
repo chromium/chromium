@@ -101,7 +101,7 @@ void VerifyX509CertChain(const std::vector<std::string>& cert_chain,
     }
   }
 
-  ScopedJavaLocalRef<jobject> result =
+  ScopedJavaLocalRef<JAndroidCertVerifyResult> result =
       Java_AndroidNetworkLibrary_verifyServerCertificates(
           env, cert_chain, auth_string, host_string, ocsp_response_byte,
           sct_list_byte);
@@ -221,7 +221,7 @@ std::optional<int32_t> GetWifiSignalLevel() {
 namespace {
 
 bool GetDnsServersInternal(JNIEnv* env,
-                           jni_zero::JavaRef<jobject> dns_status,
+                           jni_zero::JavaRef<JDnsStatus> dns_status,
                            std::vector<IPEndPoint>* dns_servers,
                            bool* dns_over_tls_active,
                            std::string* dns_over_tls_hostname,
@@ -259,7 +259,7 @@ bool GetCurrentDnsServers(std::vector<IPEndPoint>* dns_servers,
   }
   JNIEnv* env = AttachCurrentThread();
   // Get the DNS status for the current default network.
-  ScopedJavaLocalRef<jobject> result =
+  ScopedJavaLocalRef<JDnsStatus> result =
       Java_AndroidNetworkLibrary_getCurrentDnsStatus(env);
   if (result.is_null())
     return false;
@@ -279,7 +279,7 @@ bool GetDnsServersForNetwork(std::vector<IPEndPoint>* dns_servers,
     return false;
   }
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> result =
+  ScopedJavaLocalRef<JDnsStatus> result =
       Java_AndroidNetworkLibrary_getDnsStatusForNetwork(env, network);
   if (result.is_null())
     return false;

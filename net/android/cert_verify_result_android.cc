@@ -14,7 +14,7 @@ using jni_zero::JavaRef;
 
 namespace net::android {
 
-void ExtractCertVerifyResult(JavaRef<jobject> result,
+void ExtractCertVerifyResult(JavaRef<JAndroidCertVerifyResult> result,
                              CertVerifyStatusAndroid* status,
                              bool* is_issued_by_known_root,
                              std::vector<std::string>* verified_chain) {

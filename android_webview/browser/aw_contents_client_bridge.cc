@@ -199,7 +199,7 @@ void AwContentsClientBridge::ProvideClientCertificateResponse(
     JNIEnv* env,
     int request_id,
     const std::optional<std::vector<std::string>>& encoded_chain_strings,
-    JavaRef<jobject> private_key_ref) {
+    JavaRef<JPrivateKey> private_key_ref) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
   std::unique_ptr<content::ClientCertificateDelegate> delegate =

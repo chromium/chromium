@@ -5,11 +5,10 @@
 #ifndef NET_ANDROID_CERT_VERIFY_RESULT_ANDROID_H_
 #define NET_ANDROID_CERT_VERIFY_RESULT_ANDROID_H_
 
-#include <jni.h>
-
 #include <string>
 #include <vector>
 
+#include "net/net_jni_headers/AndroidCertVerifyResult_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace net::android {
@@ -39,7 +38,7 @@ enum CertVerifyStatusAndroid {
 };
 
 // Extract parameters out of an AndroidCertVerifyResult object.
-void ExtractCertVerifyResult(jni_zero::JavaRef<jobject> result,
+void ExtractCertVerifyResult(jni_zero::JavaRef<JAndroidCertVerifyResult> result,
                              CertVerifyStatusAndroid* status,
                              bool* is_issued_by_known_root,
                              std::vector<std::string>* verified_chain);

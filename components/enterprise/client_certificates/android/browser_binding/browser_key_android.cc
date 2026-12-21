@@ -67,8 +67,9 @@ scoped_refptr<net::SSLPrivateKey> BrowserKeyAndroid::GetSSLPrivateKey() const {
     return nullptr;
   }
 
-  return net::WrapJavaPrivateKey(std::move(public_key),
-                                 Java_BrowserKey_getPrivateKey(env, impl_));
+  jni_zero::ScopedJavaLocalRef<JPrivateKey> private_key =
+      Java_BrowserKey_getPrivateKey(env, impl_);
+  return net::WrapJavaPrivateKey(std::move(public_key), private_key);
 }
 
 std::optional<std::vector<uint8_t>> BrowserKeyAndroid::Sign(

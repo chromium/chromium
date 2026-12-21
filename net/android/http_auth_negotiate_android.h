@@ -17,6 +17,7 @@
 #include "net/base/net_export.h"
 #include "net/http/http_auth.h"
 #include "net/http/http_auth_mechanism.h"
+#include "net/net_jni_headers/HttpNegotiateAuthenticator_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace base {
@@ -112,7 +113,8 @@ class NET_EXPORT_PRIVATE HttpAuthNegotiateAndroid : public HttpAuthMechanism {
   bool first_challenge_ = true;
   std::string server_auth_token_;
   raw_ptr<std::string> auth_token_ = nullptr;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_authenticator_;
+  jni_zero::ScopedJavaGlobalRef<JHttpNegotiateAuthenticator>
+      java_authenticator_;
   net::CompletionOnceCallback completion_callback_;
 
   base::WeakPtrFactory<HttpAuthNegotiateAndroid> weak_factory_{this};

@@ -39,7 +39,7 @@ bool ReadTestFile(const char* filename, std::string* pkcs8) {
 }
 
 // Retrieve a JNI local ref from encoded PKCS#8 data.
-ScopedJavaLocalRef<jobject> GetPKCS8PrivateKeyJava(
+ScopedJavaLocalRef<JPrivateKey> GetPKCS8PrivateKeyJava(
     const char* algorithm,
     const std::string& pkcs8_key) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
@@ -48,7 +48,7 @@ ScopedJavaLocalRef<jobject> GetPKCS8PrivateKeyJava(
   ScopedJavaLocalRef<jstring> algorithm_java =
       base::android::ConvertUTF8ToJavaString(env, algorithm);
 
-  ScopedJavaLocalRef<jobject> key(
+  ScopedJavaLocalRef<JPrivateKey> key(
       android::Java_AndroidKeyStoreTestUtil_createPrivateKeyFromPKCS8(
           env, algorithm_java, bytes));
 
@@ -105,7 +105,7 @@ TEST_P(SSLPlatformKeyAndroidTest, Matches) {
 
   std::string key_bytes;
   ASSERT_TRUE(ReadTestFile(test_key.key_file, &key_bytes));
-  ScopedJavaLocalRef<jobject> java_key =
+  ScopedJavaLocalRef<JPrivateKey> java_key =
       GetPKCS8PrivateKeyJava(test_key.android_key_type, key_bytes);
   ASSERT_FALSE(java_key.is_null());
 
@@ -144,7 +144,7 @@ TEST_P(SSLPlatformKeyAndroidTest, MatchesPublicKey) {
 
   std::string key_bytes;
   ASSERT_TRUE(ReadTestFile(test_key.key_file, &key_bytes));
-  ScopedJavaLocalRef<jobject> java_key =
+  ScopedJavaLocalRef<JPrivateKey> java_key =
       GetPKCS8PrivateKeyJava(test_key.android_key_type, key_bytes);
   ASSERT_FALSE(java_key.is_null());
 
@@ -167,7 +167,7 @@ TEST(SSLPlatformKeyAndroidInvalidTest, UnsupportedKeyType) {
       ImportCertFromFile(GetTestCertsDirectory(), "client_x25519.pem");
   ASSERT_TRUE(cert);
 
-  ScopedJavaLocalRef<jobject> java_key;
+  ScopedJavaLocalRef<JPrivateKey> java_key;
   std::string key_bytes;
   if (base::android::android_info::sdk_int() >=
       base::android::android_info::SDK_VERSION_S) {

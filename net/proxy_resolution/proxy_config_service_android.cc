@@ -479,7 +479,7 @@ class ProxyConfigServiceAndroid::Delegate
     return main_task_runner_->RunsTasksInCurrentSequence();
   }
 
-  ScopedJavaGlobalRef<jobject> java_proxy_change_listener_;
+  ScopedJavaGlobalRef<JProxyChangeListener> java_proxy_change_listener_;
 
   JNIDelegateImpl jni_delegate_;
   base::ObserverList<Observer>::Unchecked observers_;

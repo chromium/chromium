@@ -2247,10 +2247,6 @@ source_set("net_deps") {
     public_configs += [ "//build/linux:gio_config" ]
   }
 
-  if (is_android) {
-    public_deps += [ ":net_jni_headers" ]
-  }
-
   if (is_fuchsia) {
     public_deps += [
       "//third_party/fuchsia-sdk/sdk/fidl/fuchsia.hardware.network:fuchsia.hardware.network_hlcpp",
@@ -2259,11 +2255,7 @@ source_set("net_deps") {
     ]
   }
 
-  if (use_platform_icu_alternatives) {
-    if (is_android) {
-      public_deps += [ ":net_jni_headers" ]
-    }
-  } else {
+  if (!use_platform_icu_alternatives) {
     public_deps += [
       "//base:i18n",
       "//third_party/icu",
@@ -2326,6 +2318,10 @@ source_set("net_public_deps") {
 
   if (chrome_root_store_supported) {
     public_deps += [ "//net/cert:root_store_proto_lite" ]
+  }
+
+  if (is_android) {
+    public_deps += [ ":net_jni_headers" ]
   }
 
   # See //build/rust/crubit/assert_no_deps_on_rust_api_from_cpp.gni.

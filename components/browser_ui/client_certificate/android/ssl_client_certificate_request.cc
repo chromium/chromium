@@ -372,7 +372,7 @@ void ClientCertRequest::OnCancel() {
 
 scoped_refptr<net::SSLPrivateKey> WrapPrivateKeyInBackground(
     scoped_refptr<net::X509Certificate> cert,
-    jni_zero::ScopedJavaGlobalRef<jobject> key) {
+    jni_zero::ScopedJavaGlobalRef<JPrivateKey> key) {
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::MAY_BLOCK);
   return net::WrapJavaPrivateKey(cert.get(), key);
@@ -407,7 +407,7 @@ static void JNI_SSLClientCertificateRequest_OnSystemRequestCompletion(
     JNIEnv* env,
     JniClientCertRequest* jni_request,
     const std::optional<std::vector<std::string>>& encoded_chain_strings,
-    JavaRef<jobject> private_key_ref) {
+    JavaRef<JPrivateKey> private_key_ref) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
   // Take back ownership of the request object.
@@ -432,7 +432,7 @@ static void JNI_SSLClientCertificateRequest_OnSystemRequestCompletion(
     return;
   }
 
-  jni_zero::ScopedJavaGlobalRef<jobject> key_ref(env, private_key_ref);
+  jni_zero::ScopedJavaGlobalRef<JPrivateKey> key_ref(env, private_key_ref);
 
   // Wrapping the Java PrivateKey calls Android KeyStore signature and cipher
   // support checks which may involve blocking Binder IPC. Perform wrapping on

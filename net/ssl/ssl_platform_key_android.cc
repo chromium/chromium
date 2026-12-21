@@ -74,7 +74,8 @@ const char kRSANoPadding[] = "RSA/ECB/NoPadding";
 
 class SSLPlatformKeyAndroid : public ThreadedSSLPrivateKey::Delegate {
  public:
-  SSLPlatformKeyAndroid(bssl::UniquePtr<EVP_PKEY> pubkey, JavaRef<jobject> key)
+  SSLPlatformKeyAndroid(bssl::UniquePtr<EVP_PKEY> pubkey,
+                        JavaRef<JPrivateKey> key)
       : pubkey_(std::move(pubkey)),
         provider_name_(android::GetPrivateKeyClassName(key)) {
     key_.Reset(key);
@@ -156,7 +157,7 @@ class SSLPlatformKeyAndroid : public ThreadedSSLPrivateKey::Delegate {
   }
 
   bssl::UniquePtr<EVP_PKEY> pubkey_;
-  ScopedJavaGlobalRef<jobject> key_;
+  ScopedJavaGlobalRef<JPrivateKey> key_;
   std::string provider_name_;
   std::vector<uint16_t> preferences_;
   base::flat_set<uint16_t> use_pss_fallback_;
@@ -166,7 +167,7 @@ class SSLPlatformKeyAndroid : public ThreadedSSLPrivateKey::Delegate {
 
 scoped_refptr<SSLPrivateKey> WrapJavaPrivateKey(
     const X509Certificate* certificate,
-    JavaRef<jobject> key) {
+    JavaRef<JPrivateKey> key) {
   bssl::UniquePtr<EVP_PKEY> pubkey = GetClientCertPublicKey(certificate);
   if (!pubkey) {
     return nullptr;
@@ -176,7 +177,7 @@ scoped_refptr<SSLPrivateKey> WrapJavaPrivateKey(
 
 scoped_refptr<SSLPrivateKey> WrapJavaPrivateKey(
     bssl::UniquePtr<EVP_PKEY> pubkey,
-    JavaRef<jobject> key) {
+    JavaRef<JPrivateKey> key) {
   int key_type = EVP_PKEY_id(pubkey.get());
   if (key_type != EVP_PKEY_RSA && key_type != EVP_PKEY_EC &&
       key_type != EVP_PKEY_ML_DSA_44 && key_type != EVP_PKEY_ML_DSA_65 &&

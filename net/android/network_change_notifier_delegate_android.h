@@ -15,6 +15,8 @@
 #include "net/base/net_export.h"
 #include "net/base/network_change_notifier.h"
 #include "net/base/network_handle.h"
+#include "net/net_jni_headers/NetworkActiveNotifier_shared_jni.h"
+#include "net/net_jni_headers/NetworkChangeNotifier_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace net {
@@ -203,11 +205,13 @@ class NET_EXPORT_PRIVATE NetworkChangeNotifierDelegateAndroid {
   base::Lock observer_lock_;
   raw_ptr<Observer> observer_ GUARDED_BY(observer_lock_) = nullptr;
 
-  const jni_zero::ScopedJavaGlobalRef<jobject> java_network_change_notifier_;
+  const jni_zero::ScopedJavaGlobalRef<JNetworkChangeNotifier>
+      java_network_change_notifier_;
   // True if NetworkCallback failed to register, indicating that
   // network-specific callbacks will not be issued.
   const bool register_network_callback_failed_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_network_active_notifier_;
+  jni_zero::ScopedJavaGlobalRef<JNetworkActiveNotifier>
+      java_network_active_notifier_;
 
   mutable base::Lock connection_lock_;  // Protects the state below.
   ConnectionType connection_type_;
