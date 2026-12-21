@@ -974,11 +974,15 @@ void X11Window::Activate() {
                       connection_->GetAtom("_NET_ACTIVE_WINDOW"), data);
   } else {
     connection_->RaiseWindow(xwindow_);
-    // Directly ask the X server to give focus to the window. Note that the call
-    // would have raised an X error if the window is not mapped.
+    // Directly ask the X server to give focus to the window. The request fails
+    // if the window is not viewable and is ignored if `timestamp` is stale, so
+    // only treat the window as focused if the X server actually focused it.
     connection_->SetInputFocus({x11::InputFocus::Parent, xwindow_, timestamp})
         .IgnoreError();
-    connection_->Flush();
+    auto focus = connection_->GetInputFocus().Sync();
+    if (!focus || focus->focus != xwindow_) {
+      return;
+    }
 
     // Clear focus on any other in-process X11Window before marking `this`
     // active so two windows never report active simultaneously and the
@@ -991,9 +995,9 @@ void X11Window::Activate() {
 
     BeforeActivationStateChanged();
     ignore_keyboard_input_ = false;
-    // At this point, we know we will receive focus, and some webdriver tests
-    // depend on a window being IsActive() immediately after an Activate(), so
-    // just set this state now.
+    // At this point, the window has focus, and some webdriver tests depend on
+    // a window being IsActive() immediately after an Activate(), so just set
+    // this state now.
     has_pointer_focus_ = false;
     has_window_focus_ = true;
     window_mapped_in_server_ = true;

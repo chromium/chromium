@@ -1274,6 +1274,9 @@ TEST_F(X11WindowTest, PointerFocusDeferredWhileCaptured) {
 // deactivated right away too, instead of when its FocusOut event is processed
 // later, which may be after the override-redirect window was closed.
 // https://crbug.com/372283580
+// Not on ChromeOS: there, windows are only override-redirect when
+// UseTestConfigForPlatformWindows() is set, so the bubble would be managed.
+#if !BUILDFLAG(IS_CHROMEOS)
 TEST_F(X11WindowTest, ActivatingOverrideRedirectWindowDeactivatesOthers) {
   ActivationTrackingWindowDelegate delegate;
   auto window =
@@ -1319,6 +1322,27 @@ TEST_F(X11WindowTest, ActivatingOverrideRedirectWindowDeactivatesOthers) {
   bubble.reset();
   dispatch_focus_event(x11_window, true);
   EXPECT_TRUE(delegate.active());
+
+  delegate.set_window(nullptr);
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
+// Activating a window that the X server cannot focus (e.g. because the window
+// manager unmapped it) must not mark it active.
+TEST_F(X11WindowTest, ActivateUnviewableWindowDoesNotActivate) {
+  ActivationTrackingWindowDelegate delegate;
+  PlatformWindowInitProperties init_params(gfx::Rect(10, 10, 100, 100));
+  init_params.type = PlatformWindowType::kBubble;
+  auto window = std::make_unique<X11Window>(&delegate);
+  window->Initialize(std::move(init_params));
+  delegate.set_window(window.get());
+  const auto x11_window = static_cast<x11::Window>(delegate.widget());
+
+  window->Show(false);
+  x11::Connection::Get()->UnmapWindow({x11_window}).Sync();
+  window->Activate();
+  EXPECT_FALSE(delegate.active());
+  EXPECT_FALSE(window->IsActive());
 
   delegate.set_window(nullptr);
 }
