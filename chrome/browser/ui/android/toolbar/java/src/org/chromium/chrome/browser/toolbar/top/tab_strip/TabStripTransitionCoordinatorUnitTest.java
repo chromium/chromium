@@ -378,7 +378,6 @@ public class TabStripTransitionCoordinatorUnitTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.TAB_STRIP_LAYOUT_TRANSITION_DEBOUNCE_FIX)
     public void testDebounceLayoutPass_PreserveForceUpdate() {
         // Initialize and enter desktop windowing mode.
         setUpTabStripTransitionCoordinator(

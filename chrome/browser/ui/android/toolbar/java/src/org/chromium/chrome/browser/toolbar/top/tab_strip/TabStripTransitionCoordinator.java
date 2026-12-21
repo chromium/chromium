@@ -510,9 +510,8 @@ public class TabStripTransitionCoordinator implements ComponentCallbacks, AppHea
                                 mIsHeightTransitionPending = false;
                             });
             mHandler.postDelayed(mLayoutTransitionTask, TRANSITION_DELAY_MS);
-            if (ChromeFeatureList.sTabStripLayoutTransitionDebounceFix.isEnabled()) {
-                mIsHeightTransitionPending = mForceUpdateHeight;
-            }
+            // TODO(crbug.com/529872460): Re-evaluate if this fix is still needed.
+            mIsHeightTransitionPending = mForceUpdateHeight;
         }
     }
 

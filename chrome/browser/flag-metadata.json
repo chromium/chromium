@@ -9325,11 +9325,6 @@
     "expiry_milestone": 170
   },
   {
-    "name": "tab-strip-layout-transition-debounce-fix",
-    "owners": [ "yhanada@chromium.org", "clank-large-form-factors@google.com" ],
-    "expiry_milestone": 160
-  },
-  {
     "name": "tab-strip-link-drag-drop",
     "owners": [ "nemco@google.com" ],
     "expiry_milestone": 163

@@ -9964,12 +9964,6 @@ const FeatureEntry kFeatureEntries[] = {
                                     kTipsSelfServiceVariations,
                                     "TipsSelfService")},
 
-    {"tab-strip-layout-transition-debounce-fix",
-     flag_descriptions::kTabStripLayoutTransitionDebounceFixName,
-     flag_descriptions::kTabStripLayoutTransitionDebounceFixDescription,
-     kOsAndroid,
-     FEATURE_VALUE_TYPE(chrome::android::kTabStripLayoutTransitionDebounceFix)},
-
     {"tab-strip-link-drag-drop", flag_descriptions::kTabStripLinkDragDropName,
      flag_descriptions::kTabStripLinkDragDropDescription, kOsAndroid,
      FEATURE_VALUE_TYPE(chrome::android::kTabStripLinkDragDrop)},
