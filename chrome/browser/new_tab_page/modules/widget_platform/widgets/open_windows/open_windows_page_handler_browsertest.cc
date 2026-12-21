@@ -68,7 +68,8 @@ IN_PROC_BROWSER_TEST_F(OpenWindowPageHandlerBrowserTest, OpenNewWindow) {
   mojo::Remote<ntp::open_windows::mojom::PageHandler> remote;
   OpenWindowPageHandler handler(
       remote.BindNewPipeAndPassReceiver(), /*browser_collection=*/nullptr,
-      OpenWindowPageHandler::BrowserWindowGetter(), GetProfile());
+      OpenWindowPageHandler::BrowserWindowGetter(), GetProfile(),
+      /*web_contents=*/nullptr);
 
   remote->OpenNewWindow();
   BrowserWindowInterface* new_browser = waiter.Wait();

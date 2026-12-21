@@ -505,7 +505,7 @@ void NewTabPageMojoHandlers::CreatePageHandler(
       ProfileBrowserCollection::GetForProfile(profile_),
       base::BindRepeating(&webui::GetBrowserWindowInterface,
                           base::Unretained(web_contents_)),
-      profile_);
+      profile_, web_contents_);
 }
 
 void NewTabPageMojoHandlers::CreatePageHandler(

@@ -4,28 +4,35 @@
 
 #include "chrome/browser/new_tab_page/modules/widget_platform/widgets/open_windows/open_windows_page_handler.h"
 
-#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "base/check.h"
+#include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "ui/base/l10n/l10n_util.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/functional/callback_helpers.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/android/tab_model/tab_model.h"
+#include "chrome/browser/ui/android/tab_model/tab_model_list.h"
+#include "chrome/browser/ui/android/tab_model/tab_model_observer.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"  // nogncheck
 #else
+#include "base/containers/flat_set.h"
 #include "chrome/browser/ui/browser_commands.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "chrome/browser/ui/window_metadata/window_metadata_controller.h"
 #endif
 
@@ -61,19 +68,180 @@ std::string GetWindowTitle(BrowserWindowInterface* browser,
   return std::string();
 }
 
+int NumTabGroups(TabListInterface* tab_list,
+                 std::optional<tab_groups::TabGroupId> closing_group_id) {
+  int count = 0;
+  for (const tab_groups::TabGroupId& group_id : tab_list->ListTabGroups()) {
+    if (group_id != closing_group_id) {
+      ++count;
+    }
+  }
+  return count;
+}
+
 }  // namespace
+
+// Observes title changes on a single window's active `WebContents`.
+class OpenWindowPageHandler::ActiveTabTitleObserver
+    : public content::WebContentsObserver {
+ public:
+  ActiveTabTitleObserver(content::WebContents* web_contents,
+                         base::RepeatingClosure on_title_changed)
+      : content::WebContentsObserver(web_contents),
+        on_title_changed_(std::move(on_title_changed)) {}
+
+  void SetWebContents(content::WebContents* web_contents) {
+    if (this->web_contents() != web_contents) {
+      Observe(web_contents);
+    }
+  }
+
+  // content::WebContentsObserver:
+  void TitleWasSet(content::NavigationEntry* entry) override {
+    on_title_changed_.Run();
+  }
+
+ private:
+  base::RepeatingClosure on_title_changed_;
+};
+
+#if BUILDFLAG(IS_ANDROID)
+class OpenWindowPageHandler::TabGroupObserver : public TabModelObserver {
+ public:
+  using GroupChangedCallback =
+      base::RepeatingCallback<void(std::optional<tab_groups::TabGroupId>)>;
+
+  explicit TabGroupObserver(GroupChangedCallback on_group_changed)
+      : on_group_changed_(std::move(on_group_changed)) {}
+  ~TabGroupObserver() override = default;
+
+  void Observe(BrowserWindowInterface* browser) {
+    if (!browser->GetSessionID().is_valid()) {
+      return;
+    }
+    if (TabModel* tab_model = TabModelList::FindTabModelWithWindowSessionId(
+            browser->GetSessionID());
+        tab_model && !tab_model_observations_.IsObservingSource(tab_model)) {
+      tab_model_observations_.AddObservation(tab_model);
+      tab_models_[browser] = tab_model;
+    }
+  }
+
+  bool Unobserve(BrowserWindowInterface* browser) {
+    if (auto it = tab_models_.find(browser); it != tab_models_.end()) {
+      if (tab_model_observations_.IsObservingSource(it->second)) {
+        tab_model_observations_.RemoveObservation(it->second);
+      }
+      tab_models_.erase(it);
+      return true;
+    }
+    return false;
+  }
+
+ private:
+  // TabModelObserver:
+  void OnTabGroupCreated(tab_groups::TabGroupId group_id) override {
+    on_group_changed_.Run(std::nullopt);
+  }
+
+  void OnTabGroupRemoving(tab_groups::TabGroupId group_id) override {
+    // `TabModel` notifies `OnTabGroupRemoving` before removing the group, so
+    // pass `group_id` to exclude it from the count.
+    on_group_changed_.Run(group_id);
+  }
+
+  void OnTabModelDestroyed(TabModel& tab_model) override {
+    if (tab_model_observations_.IsObservingSource(&tab_model)) {
+      tab_model_observations_.RemoveObservation(&tab_model);
+    }
+    base::EraseIf(tab_models_, [&tab_model](const auto& entry) {
+      return entry.second == &tab_model;
+    });
+  }
+
+  GroupChangedCallback on_group_changed_;
+  base::ScopedMultiSourceObservation<TabModel, TabModelObserver>
+      tab_model_observations_{this};
+  base::flat_map<raw_ptr<BrowserWindowInterface>, raw_ptr<TabModel>>
+      tab_models_;
+};
+#else
+class OpenWindowPageHandler::TabGroupObserver : public TabStripModelObserver {
+ public:
+  using GroupChangedCallback =
+      base::RepeatingCallback<void(std::optional<tab_groups::TabGroupId>)>;
+
+  explicit TabGroupObserver(GroupChangedCallback on_group_changed)
+      : on_group_changed_(std::move(on_group_changed)) {}
+  ~TabGroupObserver() override = default;
+
+  void Observe(BrowserWindowInterface* browser) {
+    if (TabStripModel* tab_strip_model = browser->GetTabStripModel();
+        tab_strip_model && observed_models_.insert(tab_strip_model).second) {
+      tab_strip_model->AddObserver(this);
+    }
+  }
+
+  bool Unobserve(BrowserWindowInterface* browser) {
+    if (TabStripModel* tab_strip_model = browser->GetTabStripModel();
+        tab_strip_model && observed_models_.erase(tab_strip_model) > 0) {
+      tab_strip_model->RemoveObserver(this);
+      return true;
+    }
+    return false;
+  }
+
+ private:
+  // TabStripModelObserver:
+  void OnTabGroupChanged(const TabGroupChange& change) override {
+    if (change.type == TabGroupChange::kCreated) {
+      on_group_changed_.Run(std::nullopt);
+    } else if (change.type == TabGroupChange::kClosed) {
+      // `TabStripModel` notifies `kClosed` immediately before removing the
+      // group from `TabGroupModel`, so pass `change.group` to exclude it from
+      // the count.
+      on_group_changed_.Run(change.group);
+    }
+  }
+
+  void OnTabStripModelDestroyed(TabStripModel* tab_strip_model) override {
+    observed_models_.erase(tab_strip_model);
+  }
+
+  GroupChangedCallback on_group_changed_;
+  base::flat_set<raw_ptr<TabStripModel>> observed_models_;
+};
+#endif  // BUILDFLAG(IS_ANDROID)
 
 OpenWindowPageHandler::OpenWindowPageHandler(
     mojo::PendingReceiver<ntp::open_windows::mojom::PageHandler>
         pending_page_handler,
     BrowserCollection* browser_collection,
     BrowserWindowGetter current_browser_getter,
-    Profile* profile)
-    : browser_collection_(browser_collection),
+    Profile* profile,
+    content::WebContents* web_contents,
+    WindowsChangedCallback on_windows_changed)
+    : content::WebContentsObserver(web_contents),
+      browser_collection_(browser_collection),
       current_browser_getter_(std::move(current_browser_getter)),
       profile_(profile),
-      page_handler_(this, std::move(pending_page_handler)) {
+      on_windows_changed_(std::move(on_windows_changed)),
+      page_handler_(this, std::move(pending_page_handler)),
+      tab_group_observer_(std::make_unique<TabGroupObserver>(
+          base::BindRepeating(&OpenWindowPageHandler::NotifyWindowsChanged,
+                              base::Unretained(this)))) {
   CHECK(profile_);
+  if (browser_collection_) {
+    browser_collection_observation_.Observe(browser_collection_);
+    browser_collection_->ForEach(
+        [this](BrowserWindowInterface* browser) {
+          if (IsEligibleWindow(browser)) {
+            ObserveBrowser(browser);
+          }
+          return true;
+        },
+        BrowserCollection::Order::kCreation);
+  }
 }
 
 OpenWindowPageHandler::~OpenWindowPageHandler() = default;
@@ -90,6 +258,12 @@ void OpenWindowPageHandler::OpenNewWindow() {
 
 std::vector<OpenWindowPageHandler::OpenWindow>
 OpenWindowPageHandler::GetOpenWindows() const {
+  return BuildWindows();
+}
+
+std::vector<OpenWindowPageHandler::OpenWindow>
+OpenWindowPageHandler::BuildWindows(
+    std::optional<tab_groups::TabGroupId> closing_group_id) const {
   std::vector<OpenWindow> results;
   if (!browser_collection_) {
     return results;
@@ -115,7 +289,7 @@ OpenWindowPageHandler::GetOpenWindows() const {
         OpenWindow item;
         item.title = GetWindowTitle(browser, tab_list, is_current);
         item.tab_count = tab_list->GetTabCount();
-        item.group_count = static_cast<int>(tab_list->ListTabGroups().size());
+        item.group_count = NumTabGroups(tab_list, closing_group_id);
         item.is_current = is_current;
 
         if (is_current) {
@@ -135,4 +309,138 @@ OpenWindowPageHandler::GetOpenWindows() const {
     results.push_back(std::move(window));
   }
   return results;
+}
+
+void OpenWindowPageHandler::NotifyWindowsChanged(
+    std::optional<tab_groups::TabGroupId> closing_group_id) {
+  if (!on_windows_changed_) {
+    return;
+  }
+  if (web_contents() &&
+      web_contents()->GetVisibility() != content::Visibility::VISIBLE) {
+    has_pending_update_ = true;
+    return;
+  }
+  has_pending_update_ = false;
+  on_windows_changed_.Run(BuildWindows(closing_group_id));
+}
+
+void OpenWindowPageHandler::ObserveBrowser(BrowserWindowInterface* browser) {
+  TabListInterface* tab_list = TabListInterface::From(browser);
+  if (tab_list) {
+    if (!tab_list_observations_.IsObservingSource(tab_list)) {
+      tab_list_observations_.AddObservation(tab_list);
+    }
+    UpdateActiveTabObserver(tab_list);
+  }
+  tab_group_observer_->Observe(browser);
+}
+
+bool OpenWindowPageHandler::UnobserveBrowser(BrowserWindowInterface* browser) {
+  bool was_observing = false;
+  TabListInterface* tab_list = TabListInterface::From(browser);
+  if (tab_list) {
+    if (tab_list_observations_.IsObservingSource(tab_list)) {
+      tab_list_observations_.RemoveObservation(tab_list);
+      was_observing = true;
+    }
+    was_observing |= active_tab_observers_.erase(tab_list) > 0;
+  }
+  was_observing |= tab_group_observer_->Unobserve(browser);
+  return was_observing;
+}
+
+void OpenWindowPageHandler::UpdateActiveTabObserver(
+    TabListInterface* tab_list) {
+  tabs::TabInterface* active_tab = tab_list->GetActiveTab();
+  content::WebContents* active_contents =
+      active_tab ? active_tab->GetContents() : nullptr;
+  auto& observer = active_tab_observers_[tab_list];
+  if (!observer) {
+    observer = std::make_unique<ActiveTabTitleObserver>(
+        active_contents,
+        base::BindRepeating(&OpenWindowPageHandler::OnActiveTabTitleChanged,
+                            base::Unretained(this)));
+  } else {
+    observer->SetWebContents(active_contents);
+  }
+}
+
+void OpenWindowPageHandler::OnActiveTabTitleChanged() {
+  NotifyWindowsChanged();
+}
+
+void OpenWindowPageHandler::OnBrowserCreated(BrowserWindowInterface* browser) {
+  if (!IsEligibleWindow(browser)) {
+    return;
+  }
+  ObserveBrowser(browser);
+  NotifyWindowsChanged();
+}
+
+void OpenWindowPageHandler::OnBrowserClosed(BrowserWindowInterface* browser) {
+  if (UnobserveBrowser(browser)) {
+    NotifyWindowsChanged();
+  }
+}
+
+void OpenWindowPageHandler::OnBrowserActivated(
+    BrowserWindowInterface* browser) {
+  if (!IsEligibleWindow(browser)) {
+    return;
+  }
+  NotifyWindowsChanged();
+}
+
+void OpenWindowPageHandler::OnTabAdded(TabListInterface& tab_list,
+                                       tabs::TabInterface* tab,
+                                       int index) {
+  UpdateActiveTabObserver(&tab_list);
+  NotifyWindowsChanged();
+}
+
+void OpenWindowPageHandler::OnActiveTabChanged(TabListInterface& tab_list,
+                                               tabs::TabInterface* tab) {
+  if (tab_list.IsClosingAllTabs()) {
+    return;
+  }
+  UpdateActiveTabObserver(&tab_list);
+  NotifyWindowsChanged();
+}
+
+void OpenWindowPageHandler::OnTabRemoved(TabListInterface& tab_list,
+                                         tabs::TabInterface* tab,
+                                         TabRemovedReason removed_reason) {
+  if (tab_list.IsClosingAllTabs()) {
+    return;
+  }
+  UpdateActiveTabObserver(&tab_list);
+  NotifyWindowsChanged();
+}
+
+void OpenWindowPageHandler::OnWebContentsReplaced(
+    TabListInterface& tab_list,
+    tabs::TabInterface* tab,
+    content::WebContents* old_contents,
+    content::WebContents* new_contents) {
+  if (tab != tab_list.GetActiveTab()) {
+    return;
+  }
+  UpdateActiveTabObserver(&tab_list);
+  NotifyWindowsChanged();
+}
+
+void OpenWindowPageHandler::OnTabListDestroyed(TabListInterface& tab_list) {
+  if (tab_list_observations_.IsObservingSource(&tab_list)) {
+    tab_list_observations_.RemoveObservation(&tab_list);
+  }
+  active_tab_observers_.erase(&tab_list);
+  NotifyWindowsChanged();
+}
+
+void OpenWindowPageHandler::OnVisibilityChanged(
+    content::Visibility visibility) {
+  if (visibility == content::Visibility::VISIBLE && has_pending_update_) {
+    NotifyWindowsChanged();
+  }
 }

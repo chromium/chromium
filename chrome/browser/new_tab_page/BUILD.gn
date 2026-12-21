@@ -47,6 +47,7 @@ source_set("new_tab_page") {
     "//chrome/browser/new_tab_page/modules/widget_platform/widgets/recently_closed:mojo_bindings",
     "//chrome/browser/new_tab_page/prefs",
     "//chrome/browser/profiles:profile",
+    "//chrome/browser/tab_list",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/webui/ntp_microsoft_auth:untrusted",
     "//chrome/common:constants",
@@ -55,6 +56,7 @@ source_set("new_tab_page") {
     "//components/search",
     "//components/segmentation_platform/public",
     "//components/sessions",
+    "//components/tab_groups",
     "//components/visited_url_ranking/public",
     "//content/public/browser",
     "//google_apis/calendar",
@@ -163,7 +165,10 @@ source_set("impl") {
   ]
 
   if (is_android) {
-    deps += [ "//chrome/browser/ui/browser_window:create_browser_window" ]
+    deps += [
+      "//chrome/browser/ui/android/tab_model",
+      "//chrome/browser/ui/browser_window:create_browser_window",
+    ]
   } else {
     sources += [
       "chrome_colors/chrome_colors_factory.cc",
@@ -195,7 +200,6 @@ source_set("impl") {
       "//components/data_sharing/public:group_data",
       "//components/download/public/common:public",
       "//components/reading_list/core",
-      "//components/tab_groups",
     ]
   }
 }

@@ -1,16 +1,21 @@
 include_rules = [
   "+chrome/browser/tab_list/tab_list_interface.h",
+  "+chrome/browser/tab_list/tab_list_interface_observer.h",
+  "+chrome/browser/ui/android/tab_model/tab_model.h",
+  "+chrome/browser/ui/android/tab_model/tab_model_list.h",
+  "+chrome/browser/ui/android/tab_model/tab_model_observer.h",
   "+chrome/browser/ui/browser_window/public/browser_collection.h",
+  "+chrome/browser/ui/browser_window/public/browser_collection_observer.h",
   "+chrome/browser/ui/browser_window/public/create_browser_window.h",
+  "+chrome/browser/ui/tabs/tab_strip_model_observer.h",
   "+chrome/browser/ui/window_metadata/window_metadata_controller.h",
 ]
 
 specific_include_rules = {
   ".*_unittest\\.cc": [
     "+chrome/browser/tab_list/mock_tab_list_interface.h",
+    "+chrome/browser/tab_list/tab_removed_reason.h",
+    "+chrome/browser/ui/tabs/tab_enums.h",
     "+chrome/browser/ui/tabs/tab_list_bridge.h",
-  ],
-  ".*_browsertest\\.cc": [
-    "+chrome/browser/ui/browser_window/public/browser_collection_observer.h",
   ],
 }
