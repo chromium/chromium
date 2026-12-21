@@ -149,5 +149,5 @@ build_webui("build_overlay") {
         rebase_path("$root_gen_dir/chrome/browser/resources/lens/shared/tsc/*",
                     target_gen_dir) ]
 
-  webui_context_type = "untrusted"
+  import_urls_type = "untrusted"
 }

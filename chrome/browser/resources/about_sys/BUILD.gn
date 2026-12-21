@@ -24,5 +24,5 @@ build_webui("build") {
   ts_path_mappings = [ "/shared/key_value_pair_viewer/*|" + rebase_path(
                            "$root_gen_dir/chrome/browser/resources/key_value_pair_viewer_shared/tsc/*",
                            target_gen_dir) ]
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
 }

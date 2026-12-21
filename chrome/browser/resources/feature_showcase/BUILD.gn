@@ -81,5 +81,5 @@ build_webui("build") {
     "$root_gen_dir/chrome/browser/ui/webui/feature_showcase/themes_and_customization.mojom-webui.ts",
   ]
 
-  webui_context_type = "trusted"
+  import_urls_type = "trusted"
 }

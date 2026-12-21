@@ -44,5 +44,5 @@ build_webui("build") {
     "$root_gen_dir/chrome/browser/lens/core/mojom/lens_ghost_loader.mojom-webui.ts",
     "$root_gen_dir/chrome/browser/lens/core/mojom/page_content_type.mojom-webui.ts",
   ]
-  webui_context_type = "relative"
+  import_urls_type = "relative"
 }

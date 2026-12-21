@@ -66,7 +66,7 @@ build_webui("build") {
     ]
   }
 
-  webui_context_type = "untrusted"
+  import_urls_type = "untrusted"
 }
 
 if (is_chrome_branded) {

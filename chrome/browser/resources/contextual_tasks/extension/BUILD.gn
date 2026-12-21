@@ -294,7 +294,7 @@ build_webui("build") {
             target_gen_dir),
   ]
 
-  webui_context_type = "trusted_only"
+  import_urls_type = "trusted_only"
 
   # Force optimization (bundling) even in debug builds to avoid having to
   # package all parent UI files individually in the extension.

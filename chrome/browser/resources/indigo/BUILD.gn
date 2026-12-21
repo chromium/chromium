@@ -9,7 +9,7 @@ assert(!is_android)
 build_webui("build") {
   grd_prefix = "indigo"
   grd_resource_path_prefix = "indigo"
-  webui_context_type = "trusted_only"
+  import_urls_type = "trusted_only"
 
   static_files = [
     "index.html",
