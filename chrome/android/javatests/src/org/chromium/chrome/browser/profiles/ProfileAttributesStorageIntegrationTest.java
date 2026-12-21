@@ -139,8 +139,7 @@ public class ProfileAttributesStorageIntegrationTest {
                     Profile profile = mActivityTestRule.getProfile(/* incognito= */ false);
                     assertEquals(profile.getBaseName(), summaries.get(0).getBaseName());
                     assertEquals(
-                            ProfileTokenUtils.encodeTokenBytes(
-                                    new ProfileResolver().tokenizeToBytes(profile)),
+                            ProfileTokenUtils.encodeToken(profile),
                             summaries.get(0).getProfileToken());
                 });
     }

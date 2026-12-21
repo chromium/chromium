@@ -42,8 +42,6 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileResolver;
-import org.chromium.chrome.browser.profiles.ProfileResolverJni;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab.TabState;
@@ -67,7 +65,6 @@ public class BackgroundTabRestorationHelperTest {
 
     public final @Rule MockitoRule mMockitoRule = MockitoJUnit.rule();
 
-    private @Mock ProfileResolver.Natives mProfileResolverNatives;
     private @Mock TabModelSelector mTabModelSelector;
     private @Mock TabModel mNormalTabModel;
     private @Mock Profile mProfile;
@@ -78,13 +75,12 @@ public class BackgroundTabRestorationHelperTest {
 
     @Before
     public void setUp() {
-        ProfileResolverJni.setInstanceForTesting(mProfileResolverNatives);
         NotificationProxyUtils.setNotificationEnabledForTest(true);
         when(mTabModelSelector.getModel(false)).thenReturn(mNormalTabModel);
         when(mNormalTabModel.getProfile()).thenReturn(mProfile);
         when(mProfile.isOffTheRecord()).thenReturn(false);
         when(mProfile.isNativeInitialized()).thenReturn(true);
-        when(mProfileResolverNatives.tokenizeProfile(mProfile)).thenReturn("mock_token");
+        when(mProfile.getBaseName()).thenReturn("Default");
         BackgroundTabPoolManager.resetForTesting();
         TabCacheManager.resetForTesting();
     }

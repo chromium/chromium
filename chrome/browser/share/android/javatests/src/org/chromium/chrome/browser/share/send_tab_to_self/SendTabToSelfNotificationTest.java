@@ -57,8 +57,6 @@ import org.chromium.components.browser_ui.notifications.BaseNotificationManagerP
 import org.chromium.components.browser_ui.notifications.MockNotificationManagerProxy;
 import org.chromium.content_public.browser.test.NativeLibraryTestUtils;
 
-import java.nio.charset.StandardCharsets;
-
 /** Tests for SendTabToSelf related notifications. */
 @RunWith(ChromeJUnit4ClassRunner.class)
 @CommandLineFlags.Add({ChromeSwitches.DISABLE_FIRST_RUN_EXPERIENCE})
@@ -76,7 +74,8 @@ public class SendTabToSelfNotificationTest {
     private static final String GUID = "guid";
     private static final String URL = "https://www.google.com/";
     private static final String TEXT_FRAGMENT = "selector";
-    private static final byte[] PROFILE_TOKEN = "profile_token".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] PROFILE_TOKEN =
+            new byte[] {0x0a, 0x07, 'D', 'e', 'f', 'a', 'u', 'l', 't'};
 
     @Before
     public void setUp() {
@@ -86,7 +85,7 @@ public class SendTabToSelfNotificationTest {
         BaseNotificationManagerProxyFactory.setInstanceForTesting(mMockNotificationManager);
         SendTabToSelfAndroidBridgeJni.setInstanceForTesting(mNativeMock);
         ProfileResolverJni.setInstanceForTesting(mProfileResolverNatives);
-        doReturn(PROFILE_TOKEN).when(mProfileResolverNatives).tokenizeProfileToBytes(mProfile);
+        doReturn("Default").when(mProfile).getBaseName();
         doAnswer(
                         invocation -> {
                             Callback<Profile> callback = invocation.getArgument(1);

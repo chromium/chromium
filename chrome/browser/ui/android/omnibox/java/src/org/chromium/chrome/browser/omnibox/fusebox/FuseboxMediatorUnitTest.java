@@ -96,8 +96,6 @@ import org.chromium.chrome.browser.omnibox.fusebox.FuseboxProperties.BackgroundS
 import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
 import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteController;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileResolver;
-import org.chromium.chrome.browser.profiles.ProfileResolverJni;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.utilities.TabLoadingService;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -295,7 +293,6 @@ public class FuseboxMediatorUnitTest {
     @Mock private WebContents mWebContents;
     @Mock private RenderWidgetHostView mRenderWidgetHostView;
     @Mock private Function<Tab, @Nullable Bitmap> mTabFaviconFactory;
-    @Mock private ProfileResolver.Natives mProfileResolverNatives;
     @Mock private SnackbarManager mSnackbarManager;
     @Mock private Tracker mTracker;
     @Mock private ScrimManager mScrimManager;
@@ -351,12 +348,8 @@ public class FuseboxMediatorUnitTest {
         mTabModelSelectorSupplier = ObservableSuppliers.createMonotonic();
         mTabModelSelectorSupplier.set(mTabModelSelector);
 
-        ProfileResolverJni.setInstanceForTesting(mProfileResolverNatives);
-
         // Only used by the tab picker tests.
-        lenient()
-                .when(mProfileResolverNatives.tokenizeProfileToBytes(any()))
-                .thenReturn(new byte[] {1, 2, 3});
+        lenient().doReturn("Default").when(mProfile).getBaseName();
         TrackerFactory.setTrackerForTests(mTracker);
 
         mContext =

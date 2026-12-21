@@ -43,8 +43,6 @@ import org.chromium.chrome.browser.customtabs.apptabs.AppTabsPlaceholder;
 import org.chromium.chrome.browser.customtabs.content.CustomTabActivityNavigationController;
 import org.chromium.chrome.browser.customtabs.content.CustomTabActivityNavigationController.FinishReason;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileResolver;
-import org.chromium.chrome.browser.profiles.ProfileResolverJni;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -70,7 +68,6 @@ public class CustomTabAppTabsLauncherUnitTest {
     @Mock private TabModelSelectorImpl mTabModelSelector;
     @Mock private TabModel mRegularTabModel;
     @Mock private Profile mProfile;
-    @Mock private ProfileResolver.Natives mProfileResolverNatives;
     @Mock private TabContentManager mTabContentManager;
     @Mock private CustomTabActivityNavigationController mNavigationController;
     @Mock private Tab mRealTab;
@@ -160,9 +157,7 @@ public class CustomTabAppTabsLauncherUnitTest {
 
     @Before
     public void setUp() {
-        ProfileResolverJni.setInstanceForTesting(mProfileResolverNatives);
-        when(mProfileResolverNatives.tokenizeProfileToBytes(mProfile))
-                .thenReturn(new byte[] {1, 2, 3});
+        when(mProfile.getBaseName()).thenReturn("Default");
 
         when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
         when(mTabModelSelector.getCurrentTabModelSupplier())

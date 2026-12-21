@@ -77,7 +77,6 @@ import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.test.util.MockitoHelper;
 
-import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -90,9 +89,8 @@ public class PriceDropNotificationManagerUnitTest {
     private static final String TEST_URL = "www.test.com";
     private static final String OFFER_ID = "offer_id";
     private static final String PRODUCT_CLUSTER_ID = "cluster_id";
-    private static final byte[] PROFILE_TOKEN = "profile_token".getBytes(StandardCharsets.UTF_8);
-    private static final byte[] OTHER_PROFILE_TOKEN =
-            "other_profile_token".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] PROFILE_TOKEN =
+            new byte[] {0x0a, 0x07, 'D', 'e', 'f', 'a', 'u', 'l', 't'};
     private static final int NOTIFICATION_ID = 123;
 
     private NotificationManagerProxy mMockNotificationManager;
@@ -125,7 +123,7 @@ public class PriceDropNotificationManagerUnitTest {
                 .getForProfile(mMockProfile);
 
         ProfileResolverJni.setInstanceForTesting(mProfileResolverJniMock);
-        doReturn(PROFILE_TOKEN).when(mProfileResolverJniMock).tokenizeProfileToBytes(mMockProfile);
+        lenient().doReturn("Default").when(mMockProfile).getBaseName();
 
         ChromeBrowserInitializer.setForTesting(mChromeBrowserInitializer);
         doAnswer(
@@ -305,9 +303,7 @@ public class PriceDropNotificationManagerUnitTest {
     @Test
     public void testNotificationTagIsPerProfile() {
         Profile otherProfile = mock(Profile.class);
-        doReturn(OTHER_PROFILE_TOKEN)
-                .when(mProfileResolverJniMock)
-                .tokenizeProfileToBytes(otherProfile);
+        doReturn("Profile 1").when(otherProfile).getBaseName();
         assertNotEquals(
                 PriceDropNotifier.getNotificationTag(mMockProfile),
                 PriceDropNotifier.getNotificationTag(otherProfile));

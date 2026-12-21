@@ -81,8 +81,6 @@ import org.chromium.chrome.browser.multiwindow.TabbedStartupWindowPolicyDelegate
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
-import org.chromium.chrome.browser.profiles.ProfileResolver;
-import org.chromium.chrome.browser.profiles.ProfileResolverJni;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.profiles.TestProfileProvider;
@@ -103,9 +101,7 @@ import org.chromium.ui.test.util.MockitoHelper;
 import org.chromium.url.JUnitTestGURLs;
 
 import java.lang.ref.WeakReference;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 
 /** Unit tests for {@link MultiInstanceOrchestratorImpl}. */
@@ -286,10 +282,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
     public void testCreateNewWindow_withProfile_attachesProfileToken() {
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
         Profile profile = mock(Profile.class);
-        ProfileResolver.Natives resolverNatives = mock(ProfileResolver.Natives.class);
-        ProfileResolverJni.setInstanceForTesting(resolverNatives);
-        byte[] tokenBytes = "profile-token".getBytes(StandardCharsets.UTF_8);
-        when(resolverNatives.tokenizeProfileToBytes(profile)).thenReturn(tokenBytes);
+        when(profile.getBaseName()).thenReturn("Profile 1");
 
         assertTrue(
                 mMultiInstanceOrchestrator.createNewWindow(
@@ -304,10 +297,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
                 intent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, true));
         assertTrue(ProfileTokenUtils.hasProfileToken(intent));
         assertEquals(
-                "profile-token",
-                new String(
-                        Base64.getUrlDecoder().decode(intent.getIdentifier()),
-                        StandardCharsets.UTF_8));
+                "Profile 1", ProfileTokenUtils.getOriginalProfileBaseName(intent.getIdentifier()));
     }
 
     @Test
@@ -315,14 +305,11 @@ public class MultiInstanceOrchestratorImplUnitTest {
     public void testCreateNewWindow_withOtrProfile_setsIncognito() {
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
         Profile originalProfile = mock(Profile.class);
+        when(originalProfile.getBaseName()).thenReturn("Profile 1");
         Profile otrProfile = mock(Profile.class);
         when(otrProfile.isOffTheRecord()).thenReturn(true);
         when(otrProfile.isPrimaryOtrProfile()).thenReturn(true);
         when(otrProfile.getOriginalProfile()).thenReturn(originalProfile);
-        ProfileResolver.Natives resolverNatives = mock(ProfileResolver.Natives.class);
-        ProfileResolverJni.setInstanceForTesting(resolverNatives);
-        byte[] tokenBytes = "profile-token".getBytes(StandardCharsets.UTF_8);
-        when(resolverNatives.tokenizeProfileToBytes(originalProfile)).thenReturn(tokenBytes);
 
         assertTrue(
                 mMultiInstanceOrchestrator.createNewWindow(
@@ -337,10 +324,7 @@ public class MultiInstanceOrchestratorImplUnitTest {
                 intent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_WINDOW, false));
         assertTrue(ProfileTokenUtils.hasProfileToken(intent));
         assertEquals(
-                "profile-token",
-                new String(
-                        Base64.getUrlDecoder().decode(intent.getIdentifier()),
-                        StandardCharsets.UTF_8));
+                "Profile 1", ProfileTokenUtils.getOriginalProfileBaseName(intent.getIdentifier()));
     }
 
     @Test
@@ -448,7 +432,6 @@ public class MultiInstanceOrchestratorImplUnitTest {
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
         TestProfile defaultProfile = TestProfile.createRegular("Default");
         TestProfile profile1 = TestProfile.createRegular("Profile 1");
-        stubProfileToken(profile1, "profile-1-token");
         TestChromeTabbedActivity sourceWindow =
                 createProfileWindow(0, 10, SupportedProfileType.REGULAR, defaultProfile);
         // Incognito window for profile1 should not be focused when targeting a regular window.
@@ -519,7 +502,6 @@ public class MultiInstanceOrchestratorImplUnitTest {
         TestProfile defaultProfile = TestProfile.createRegular("Default");
         TestProfile profile1 = TestProfile.createRegular("Profile 1");
         when(mIncognitoUtilsJniMock.getIncognitoModeForced(profile1)).thenReturn(true);
-        stubProfileToken(profile1, "profile-1-token");
 
         TestChromeTabbedActivity sourceWindow =
                 createProfileWindow(0, 10, SupportedProfileType.REGULAR, defaultProfile);
@@ -2174,13 +2156,6 @@ public class MultiInstanceOrchestratorImplUnitTest {
         shadowContext.setSystemService(Context.ACTIVITY_SERVICE, mActivityManager);
         ApplicationStatus.onStateChangeForTesting(activity, ActivityState.CREATED);
         return activity;
-    }
-
-    private static void stubProfileToken(Profile regularProfile, String token) {
-        ProfileResolver.Natives resolverNatives = mock(ProfileResolver.Natives.class);
-        ProfileResolverJni.setInstanceForTesting(resolverNatives);
-        when(resolverNatives.tokenizeProfileToBytes(regularProfile))
-                .thenReturn(token.getBytes(StandardCharsets.UTF_8));
     }
 
     private static void createActiveInstances(

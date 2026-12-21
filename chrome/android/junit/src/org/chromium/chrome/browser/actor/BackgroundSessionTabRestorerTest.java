@@ -43,8 +43,6 @@ import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.multiwindow.MultiWindowTestUtils;
 import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingManager;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileResolver;
-import org.chromium.chrome.browser.profiles.ProfileResolverJni;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabDelegateFactory;
 import org.chromium.chrome.browser.tabmodel.TabCreator;
@@ -77,7 +75,6 @@ public class BackgroundSessionTabRestorerTest {
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
-    @Mock private ProfileResolver.Natives mProfileResolverNatives;
     @Mock private Profile mProfile;
     @Mock private OffscreenRenderingManager mOffscreenRenderingManager;
     @Mock private ActivityWindowAndroid mWindowAndroid;
@@ -97,22 +94,19 @@ public class BackgroundSessionTabRestorerTest {
     public void setUp() {
         MultiWindowTestUtils.ensureInitialized();
 
-        ProfileResolverJni.setInstanceForTesting(mProfileResolverNatives);
-        when(mProfileResolverNatives.tokenizeProfile(any())).thenReturn("mock_token");
-
         OffscreenRenderingManager.setInstanceForTesting(mOffscreenRenderingManager);
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
 
         when(mTab.getId()).thenReturn(TAB_ID);
         when(mTabModelSelector.getModel(false)).thenReturn(mTabModel);
         when(mTabModel.getProfile()).thenReturn(mProfile);
+        when(mProfile.getBaseName()).thenReturn("Default");
         when(mProfile.isOffTheRecord()).thenReturn(false);
     }
 
     @After
     public void tearDown() {
         ActorMetrics.resetForTesting();
-        ProfileResolverJni.setInstanceForTesting(null);
         BackgroundTabPoolManager.resetForTesting();
         TabCacheManager.resetForTesting();
         ApplicationStatus.destroyForJUnitTests();

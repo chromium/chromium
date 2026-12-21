@@ -14,6 +14,8 @@ import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
+import java.nio.charset.StandardCharsets;
+
 /**
  * Serializes and resolves {@link Profile} references across native and Java. This class requires
  * native to be initialized in order to work properly.
@@ -24,7 +26,8 @@ public class ProfileResolver {
     // TODO(crbug.com/40254448): Remove once BackgroundTabPoolManager uses the encoded token from
     // ProfileTokenUtils.
     public String tokenize(@Nullable Profile profile) {
-        return ProfileResolverJni.get().tokenizeProfile(profile);
+        if (profile == null) return "";
+        return new String(ProfileTokenUtils.tokenizeToBytes(profile), StandardCharsets.UTF_8);
     }
 
     /**
@@ -42,14 +45,9 @@ public class ProfileResolver {
     }
 
     /**
-     * Like {@link #tokenize(Profile)}, but returns the token's bytes unchanged rather than
-     * converting them to a String.
+     * Like {@link #resolveProfile}, for a token serialized as {@link
+     * org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken} wire bytes.
      */
-    /* package */ byte[] tokenizeToBytes(Profile profile) {
-        return ProfileResolverJni.get().tokenizeProfileToBytes(profile);
-    }
-
-    /** Like {@link #resolveProfile}, for a token returned by {@link #tokenizeToBytes}. */
     /* package */ void resolveProfileFromBytes(byte[] token, Callback<@Nullable Profile> callback) {
         ProfileResolverJni.get().resolveProfileFromBytes(token, callback);
     }
@@ -59,16 +57,10 @@ public class ProfileResolver {
     public interface Natives {
         // TODO(crbug.com/40254448): Remove once BackgroundTabPoolManager uses the encoded token
         // from ProfileTokenUtils and legacy intents have expired (crbug.com/585922618).
-        @JniType("std::string")
-        String tokenizeProfile(@JniType("Profile*") @Nullable Profile profile);
-
         void resolveProfile(
                 @JniType("std::optional<std::string>") @Nullable String token,
                 @JniType("base::OnceCallback<void(Profile*)>")
                         Callback<@Nullable Profile> callback);
-
-        @JniType("std::vector<uint8_t>")
-        byte[] tokenizeProfileToBytes(@JniType("Profile*") Profile profile);
 
         void resolveProfileFromBytes(
                 @JniType("std::vector<uint8_t>") byte[] token,

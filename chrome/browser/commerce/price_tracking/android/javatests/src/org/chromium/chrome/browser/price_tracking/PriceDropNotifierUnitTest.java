@@ -54,7 +54,6 @@ import org.chromium.components.image_fetcher.ImageFetcher;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -67,9 +66,10 @@ public class PriceDropNotifierUnitTest {
     private static final String DESTINATION_URL = "http://www.example.com/destination";
     private static final String OFFER_ID = "offer_id";
     private static final String OTHER_OFFER_ID = "other_offer_id";
-    private static final byte[] PROFILE_TOKEN = "profile_token".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] PROFILE_TOKEN =
+            new byte[] {0x0a, 0x07, 'D', 'e', 'f', 'a', 'u', 'l', 't'};
     private static final byte[] OTHER_PROFILE_TOKEN =
-            "other_profile_token".getBytes(StandardCharsets.UTF_8);
+            new byte[] {0x0a, 0x09, 'P', 'r', 'o', 'f', 'i', 'l', 'e', ' ', '1'};
     private static final String PRODUCT_CLUSTER_ID = "cluster_id";
     private static final String ACTION_TEXT_0 = "action_text_0";
     private static final String ACTION_TEXT_1 = "action_text_1";
@@ -299,9 +299,8 @@ public class PriceDropNotifierUnitTest {
             Profile secondProfile,
             String secondOfferId) {
         ProfileResolverJni.setInstanceForTesting(mProfileResolverNatives);
-        when(mProfileResolverNatives.tokenizeProfileToBytes(mProfile)).thenReturn(PROFILE_TOKEN);
-        when(mProfileResolverNatives.tokenizeProfileToBytes(mOtherProfile))
-                .thenReturn(OTHER_PROFILE_TOKEN);
+        when(mProfile.getBaseName()).thenReturn("Default");
+        when(mOtherProfile.getBaseName()).thenReturn("Profile 1");
 
         List<ActionData> actions = new ArrayList<>();
         actions.add(

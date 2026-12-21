@@ -112,8 +112,6 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileManagerJni;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
-import org.chromium.chrome.browser.profiles.ProfileResolver;
-import org.chromium.chrome.browser.profiles.ProfileResolverJni;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
@@ -1410,11 +1408,8 @@ public class ChromeTabbedActivityUnitTest {
         Profile profile = mock(Profile.class);
         when(tabModelSelector.getCurrentModel()).thenReturn(tabModel);
         when(tabModel.getProfile()).thenReturn(profile);
+        when(profile.getBaseName()).thenReturn("Default");
         activity.setTabModelSelectorForTesting(tabModelSelector);
-        // The hub search intent carries a token for the profile.
-        ProfileResolver.Natives profileResolverNatives = mock(ProfileResolver.Natives.class);
-        when(profileResolverNatives.tokenizeProfileToBytes(profile)).thenReturn(new byte[] {1});
-        ProfileResolverJni.setInstanceForTesting(profileResolverNatives);
         // An unstubbed coordinator reports that there is no overlay in this window.
         TabbedRootUiCoordinator rootUiCoordinator = mock(TabbedRootUiCoordinator.class);
         activity.setRootUiCoordinatorForTesting(rootUiCoordinator);
@@ -2501,10 +2496,7 @@ public class ChromeTabbedActivityUnitTest {
         }
 
         String attachProfileToken(Intent intent) {
-            ProfileResolver.Natives resolverNatives = mock(ProfileResolver.Natives.class);
-            when(resolverNatives.tokenizeProfileToBytes(regularProfile))
-                    .thenReturn(new byte[] {7, 8});
-            ProfileResolverJni.setInstanceForTesting(resolverNatives);
+            when(regularProfile.getBaseName()).thenReturn("Default");
             intent.setPackage(activity.getPackageName());
             ProfileTokenUtils.addProfileToIntent(regularProfile, intent);
             return ProfileTokenUtils.getProfileToken(intent);

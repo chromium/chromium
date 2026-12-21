@@ -313,9 +313,22 @@ public final class ProfileTokenUtils {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(token);
     }
 
-    private static String encodeToken(Profile profile) {
-        byte[] token = new ProfileResolver().tokenizeToBytes(profile);
-        return encodeTokenBytes(token);
+    // LINT.IfChange(SerializeProfileToken)
+    /* package */ static byte[] tokenizeToBytes(Profile profile) {
+        String baseName = profile.getBaseName();
+        if (baseName.isEmpty()) return new byte[0];
+        ProfileToken.Builder builder = ProfileToken.newBuilder().setRelativePath(baseName);
+        String serializedOtrProfileId = OtrProfileId.serialize(profile.getOtrProfileId());
+        if (serializedOtrProfileId != null) {
+            builder.setOtrProfileId(serializedOtrProfileId);
+        }
+        return builder.build().toByteArray();
+    }
+
+    // LINT.ThenChange(//chrome/browser/profiles/android/profile_resolver.cc:SerializeProfileToken)
+
+    /* package */ static String encodeToken(Profile profile) {
+        return encodeTokenBytes(tokenizeToBytes(profile));
     }
 
     private static byte @Nullable [] decodeToken(String encodedToken) {

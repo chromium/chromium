@@ -66,7 +66,8 @@ import org.chromium.ui.base.TestActivity;
 /** Unit tests for {@link BookmarkManagerOpener}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class BookmarkManagerOpenerTest {
-    private static final byte[] PROFILE_TOKEN = new byte[] {1, 2, 3};
+    private static final byte[] PROFILE_TOKEN =
+            new byte[] {0x0a, 0x07, 'D', 'e', 'f', 'a', 'u', 'l', 't'};
 
     @Rule
     public ActivityScenarioRule<TestActivity> mActivityScenarioRule =
@@ -90,7 +91,7 @@ public class BookmarkManagerOpenerTest {
     public void setUp() {
         UserPrefs.setPrefServiceForTesting(mOriginalProfile, PrefService.createForTesting());
         ProfileResolverJni.setInstanceForTesting(mProfileResolverNatives);
-        when(mProfileResolverNatives.tokenizeProfileToBytes(mProfile)).thenReturn(PROFILE_TOKEN);
+        when(mProfile.getBaseName()).thenReturn("Default");
         doReturn(mOriginalProfile).when(mProfile).getOriginalProfile();
         when(mAsyncTabLauncherFactory.create(anyBoolean(), any())).thenReturn(mAsyncTabLauncher);
         ServiceLoaderUtil.setInstanceForTesting(

@@ -78,8 +78,6 @@ import org.chromium.chrome.browser.notifications.NotificationConstants;
 import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteController;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
-import org.chromium.chrome.browser.profiles.ProfileResolver;
-import org.chromium.chrome.browser.profiles.ProfileResolverJni;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactoryJni;
@@ -641,11 +639,7 @@ public class IntentHandlerRobolectricTest {
     @Test
     public void testRewriteFromHistoryIntent_KeepsProfileToken() {
         Profile profile = mock(Profile.class);
-        ProfileResolver.Natives profileResolverNatives = mock(ProfileResolver.Natives.class);
-        // The token content doesn't matter here; the resolver is mocked.
-        when(profileResolverNatives.tokenizeProfileToBytes(profile))
-                .thenReturn(new byte[] {1, 2, 3});
-        ProfileResolverJni.setInstanceForTesting(profileResolverNatives);
+        when(profile.getBaseName()).thenReturn("Default");
 
         Intent intent = new Intent(Intent.ACTION_VIEW);
         intent.setData(Uri.parse("about:blank"));
@@ -1521,9 +1515,7 @@ public class IntentHandlerRobolectricTest {
         mShadowPowerManager.turnScreenOn(true);
         Context context = ApplicationProvider.getApplicationContext();
         Profile profile = mock(Profile.class);
-        ProfileResolver.Natives resolverNatives = mock(ProfileResolver.Natives.class);
-        when(resolverNatives.tokenizeProfileToBytes(profile)).thenReturn(new byte[] {1, 2, 3});
-        ProfileResolverJni.setInstanceForTesting(resolverNatives);
+        when(profile.getBaseName()).thenReturn("Default");
 
         Intent trusted = new Intent(Intent.ACTION_VIEW, Uri.parse("chrome://settings"));
         trusted.setPackage(context.getPackageName());

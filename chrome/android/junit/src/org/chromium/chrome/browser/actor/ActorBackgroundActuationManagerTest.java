@@ -50,8 +50,6 @@ import org.chromium.chrome.browser.init.AsyncInitializationActivity;
 import org.chromium.chrome.browser.multiwindow.MultiWindowTestUtils;
 import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingManager;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileResolver;
-import org.chromium.chrome.browser.profiles.ProfileResolverJni;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabBuilder;
 import org.chromium.chrome.browser.tab.TabDelegateFactory;
@@ -90,7 +88,6 @@ public class ActorBackgroundActuationManagerTest {
 
     private static final int TAB_ID = 100;
 
-    @Mock private ProfileResolver.Natives mProfileResolverNatives;
     @Mock private Profile mProfile;
     @Mock private ActorKeyedService mActorKeyedService;
     @Mock private OffscreenRenderingManager mOffscreenRenderingManager;
@@ -114,8 +111,6 @@ public class ActorBackgroundActuationManagerTest {
     public void setUp() {
         MultiWindowTestUtils.ensureInitialized();
         mActivity = Robolectric.buildActivity(TestChromeTabbedActivity.class).get();
-        ProfileResolverJni.setInstanceForTesting(mProfileResolverNatives);
-        when(mProfileResolverNatives.tokenizeProfile(any())).thenReturn("mock_token");
 
         ActorKeyedServiceFactory.setForTesting(mActorKeyedService);
         OffscreenRenderingManager.setInstanceForTesting(mOffscreenRenderingManager);
@@ -128,6 +123,7 @@ public class ActorBackgroundActuationManagerTest {
         when(mTabModelSelector.getModel(false)).thenReturn(mTabModel);
         when(mTabModel.getProfile()).thenReturn(mProfile);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mProfile.getBaseName()).thenReturn("Default");
         when(mProfile.isOffTheRecord()).thenReturn(false);
         when(mTabModel.getTabRemover()).thenReturn(mTabRemover);
 
@@ -139,7 +135,6 @@ public class ActorBackgroundActuationManagerTest {
     public void tearDown() {
         ActorMetrics.resetForTesting();
         ActorForegroundServiceController.setInstanceForTesting(null);
-        ProfileResolverJni.setInstanceForTesting(null);
         BackgroundTabPoolManager.resetForTesting();
         ActorKeyedServiceFactory.setForTesting(null);
         OffscreenRenderingManager.setInstanceForTesting(null);

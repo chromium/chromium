@@ -11,7 +11,6 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.when;
 
 import android.content.Intent;
 
@@ -34,7 +33,6 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
-import org.chromium.chrome.browser.profiles.OtrProfileId;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileResolver;
@@ -103,19 +101,6 @@ public class SynchronousInitializationActivityUnitTest {
 
     private Intent createIntentWithProfile(Profile profile) {
         ProfileResolverJni.setInstanceForTesting(mProfileResolverNatives);
-        when(mProfileResolverNatives.tokenizeProfileToBytes(any()))
-                .thenAnswer(
-                        invocation -> {
-                            Profile p = invocation.getArgument(0);
-                            ProfileToken.Builder builder =
-                                    ProfileToken.newBuilder()
-                                            .setRelativePath(p.getOriginalProfile().getBaseName());
-                            if (p.isOffTheRecord() && p.getOtrProfileId() != null) {
-                                builder.setOtrProfileId(
-                                        OtrProfileId.serialize(p.getOtrProfileId()));
-                            }
-                            return builder.build().toByteArray();
-                        });
         doAnswer(
                         invocation -> {
                             mPendingResolveCallback = invocation.getArgument(1);

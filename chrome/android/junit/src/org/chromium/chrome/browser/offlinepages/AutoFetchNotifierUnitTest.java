@@ -48,16 +48,16 @@ import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.components.offline_items_collection.LaunchLocation;
 import org.chromium.content_public.browser.LoadUrlParams;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
 /** Unit tests for {@link AutoFetchNotifier}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class AutoFetchNotifierUnitTest {
-    private static final byte[] PROFILE_TOKEN = "profile_token".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] PROFILE_TOKEN =
+            new byte[] {0x0a, 0x07, 'D', 'e', 'f', 'a', 'u', 'l', 't'};
     private static final byte[] OTHER_PROFILE_TOKEN =
-            "other_profile_token".getBytes(StandardCharsets.UTF_8);
+            new byte[] {0x0a, 0x09, 'P', 'r', 'o', 'f', 'i', 'l', 'e', ' ', '1'};
     private static final String IN_PROGRESS_TAG = "OfflinePageAutoFetchInProgressNotification";
     private static final String CANCEL_PREF_KEY =
             ChromePreferenceKeys.OFFLINE_AUTO_FETCH_USER_CANCEL_ACTION_IN_PROGRESS;
@@ -85,10 +85,8 @@ public class AutoFetchNotifierUnitTest {
         mContext = ContextUtils.getApplicationContext();
 
         ProfileResolverJni.setInstanceForTesting(mProfileResolverNatives);
-        doReturn(PROFILE_TOKEN).when(mProfileResolverNatives).tokenizeProfileToBytes(mProfile);
-        doReturn(OTHER_PROFILE_TOKEN)
-                .when(mProfileResolverNatives)
-                .tokenizeProfileToBytes(mOtherProfile);
+        doReturn("Default").when(mProfile).getBaseName();
+        doReturn("Profile 1").when(mOtherProfile).getBaseName();
         mProfileTag = ProfileTokenUtils.getNotificationTag(IN_PROGRESS_TAG, mProfile);
         mOtherProfileTag = ProfileTokenUtils.getNotificationTag(IN_PROGRESS_TAG, mOtherProfile);
         assertNotEquals(mProfileTag, mOtherProfileTag);

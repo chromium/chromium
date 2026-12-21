@@ -166,7 +166,7 @@ public class ActorPictureInPictureControllerTest {
         mController.setOverlayCoordinatorForTesting(mMockCoordinator);
 
         ProfileResolverJni.setInstanceForTesting(mProfileResolverJni);
-        when(mProfileResolverJni.tokenizeProfileToBytes(any())).thenReturn(new byte[] {1, 2, 3});
+        when(mProfile.getBaseName()).thenReturn("Default");
 
         ActorKeyedServiceFactory.setForTesting(mActorService);
 
@@ -656,11 +656,10 @@ public class ActorPictureInPictureControllerTest {
     @Test
     public void testUpdatePausePlayActions_DistinctPendingIntentsPerProfile() {
         Profile otherProfile = mock(Profile.class);
-        byte[] profileToken = new byte[] {1, 2, 3};
-        byte[] otherProfileToken = new byte[] {4, 5, 6};
-        when(mProfileResolverJni.tokenizeProfileToBytes(mProfile)).thenReturn(profileToken);
-        when(mProfileResolverJni.tokenizeProfileToBytes(otherProfile))
-                .thenReturn(otherProfileToken);
+        when(otherProfile.getBaseName()).thenReturn("Profile 1");
+        byte[] profileToken = new byte[] {0x0a, 0x07, 'D', 'e', 'f', 'a', 'u', 'l', 't'};
+        byte[] otherProfileToken =
+                new byte[] {0x0a, 0x09, 'P', 'r', 'o', 'f', 'i', 'l', 'e', ' ', '1'};
 
         ActivityController<TestActivity> otherActivityController =
                 Robolectric.buildActivity(TestActivity.class).create();

@@ -49,8 +49,6 @@ import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileResolver;
-import org.chromium.chrome.browser.profiles.ProfileResolverJni;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -75,7 +73,6 @@ public class HistoryManagerUtilsUnitTest {
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private Profile mProfile;
-    @Mock private ProfileResolver.Natives mProfileResolverNatives;
     @Mock private WindowAndroid mWindowAndroid;
     @Mock private TabModelSelector mTabModelSelector;
     @Mock private TabModel mIncognitoTabModel;
@@ -93,9 +90,7 @@ public class HistoryManagerUtilsUnitTest {
     public void setUp() {
         AsyncTabParamsManagerSingleton.getInstance().getAsyncTabParams().clear();
         DeviceInfo.setIsDesktopForTesting(true);
-        ProfileResolverJni.setInstanceForTesting(mProfileResolverNatives);
-        when(mProfileResolverNatives.tokenizeProfileToBytes(any()))
-                .thenReturn(new byte[] {1, 2, 3});
+        when(mProfile.getBaseName()).thenReturn("Default");
         when(mWindowAndroid.getUnownedUserDataHost()).thenReturn(mUserDataHost);
         when(mIncognitoTabModel.isIncognitoBranded()).thenReturn(true);
         when(mTabModelSelector.isIncognitoBrandedModelSelected()).thenReturn(true);
@@ -162,7 +157,10 @@ public class HistoryManagerUtilsUnitTest {
         assertNotNull(intent);
         assertEquals(HistoryActivity.class.getName(), intent.getComponent().getClassName());
         assertTrue(ProfileTokenUtils.hasProfileToken(intent));
-        verify(mProfileResolverNatives).tokenizeProfileToBytes(mProfile);
+        assertEquals(
+                "Default",
+                ProfileTokenUtils.getOriginalProfileBaseName(
+                        ProfileTokenUtils.getProfileToken(intent)));
     }
 
     @Test
@@ -182,7 +180,10 @@ public class HistoryManagerUtilsUnitTest {
                 IntentUtils.safeGetParcelableExtra(
                         intent, BrowserIntentUtils.EXTRA_PARENT_COMPONENT));
         assertTrue(ProfileTokenUtils.hasProfileToken(intent));
-        verify(mProfileResolverNatives).tokenizeProfileToBytes(mProfile);
+        assertEquals(
+                "Default",
+                ProfileTokenUtils.getOriginalProfileBaseName(
+                        ProfileTokenUtils.getProfileToken(intent)));
     }
 
     @Test
@@ -203,7 +204,10 @@ public class HistoryManagerUtilsUnitTest {
                         IntentHandler.EXTRA_APP_SPECIFIC_HISTORY, /* defaultValue= */ false));
         assertEquals(clientPackageName, intent.getStringExtra(Intent.EXTRA_PACKAGE_NAME));
         assertTrue(ProfileTokenUtils.hasProfileToken(intent));
-        verify(mProfileResolverNatives).tokenizeProfileToBytes(mProfile);
+        assertEquals(
+                "Default",
+                ProfileTokenUtils.getOriginalProfileBaseName(
+                        ProfileTokenUtils.getProfileToken(intent)));
     }
 
     @Test

@@ -37,8 +37,6 @@ import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.omnibox.suggestions.OmniboxLoadUrlParams;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileResolver;
-import org.chromium.chrome.browser.profiles.ProfileResolverJni;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras;
@@ -66,7 +64,6 @@ public class SearchActivityClientImplUnitTest {
     public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private @Mock ResourceRequestBody.Natives mResourceRequestBodyJni;
-    private @Mock ProfileResolver.Natives mProfileResolverJni;
     private @Mock Profile mProfile;
 
     private final Activity mActivity = Robolectric.buildActivity(TestActivity.class).setup().get();
@@ -510,10 +507,7 @@ public class SearchActivityClientImplUnitTest {
 
     @Test
     public void intentBuilder_withProfile() {
-        ProfileResolverJni.setInstanceForTesting(mProfileResolverJni);
-        doAnswer(i -> new byte[] {1, 2, 3})
-                .when(mProfileResolverJni)
-                .tokenizeProfileToBytes(mProfile);
+        doAnswer(i -> "Default").when(mProfile).getBaseName();
 
         var builder = mClient.newIntentBuilder();
         assertFalse(ProfileTokenUtils.hasProfileToken(builder.build()));

@@ -81,14 +81,15 @@ public class ActivityProfileProviderTest {
         // mOtrProfile is an off-the-record profile of mRegularProfile.
         lenient().when(mOriginalProfile.getBaseName()).thenReturn("Default");
         lenient().when(mRegularProfile.getBaseName()).thenReturn("Profile 1");
+        lenient().when(mOtrProfile.getBaseName()).thenReturn("Profile 1");
+        lenient()
+                .when(mOtrProfile.getOtrProfileId())
+                .thenReturn(OtrProfileId.getPrimaryOtrProfileId());
         when(mRegularProfile.getOriginalProfile()).thenReturn(mRegularProfile);
         when(mOtrProfile.getOriginalProfile()).thenReturn(mRegularProfile);
-        when(mProfileResolverNatives.tokenizeProfileToBytes(mRegularProfile))
-                .thenReturn(PROFILE_TOKEN_BYTES);
-        when(mProfileResolverNatives.tokenizeProfileToBytes(mOtrProfile))
-                .thenReturn(OTR_PROFILE_TOKEN_BYTES);
         mProfileToken = getProfileToken(mRegularProfile);
         mOtrProfileToken = getProfileToken(mOtrProfile);
+        clearInvocations(mRegularProfile, mOtrProfile);
     }
 
     @After
@@ -330,7 +331,6 @@ public class ActivityProfileProviderTest {
         Assert.assertEquals("Default", provider.get().getOriginalProfile().getBaseName());
         Assert.assertEquals("Default", provider.getProfileToken().getRelativePath());
         verify(mProfileResolverNatives, never()).resolveProfileFromBytes(any(), any());
-        verify(mProfileResolverNatives, never()).tokenizeProfileToBytes(any());
     }
 
     @Test
@@ -352,7 +352,6 @@ public class ActivityProfileProviderTest {
         Assert.assertNotNull(provider.get());
         Assert.assertEquals(mRegularProfile, provider.get().getOriginalProfile());
         Assert.assertEquals("Profile 2", provider.getProfileToken().getRelativePath());
-        verify(mProfileResolverNatives, never()).tokenizeProfileToBytes(any());
     }
 
     @Test
@@ -378,7 +377,6 @@ public class ActivityProfileProviderTest {
         verify(mOtrProfile).getOriginalProfile();
         verify(mRegularProfile).getBaseName();
         verify(mOtrProfile, never()).getBaseName();
-        verify(mProfileResolverNatives, never()).tokenizeProfileToBytes(any());
     }
 
     @Test

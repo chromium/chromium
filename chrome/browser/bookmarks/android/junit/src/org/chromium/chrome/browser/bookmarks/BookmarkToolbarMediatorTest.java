@@ -53,8 +53,6 @@ import org.chromium.chrome.browser.bookmarks.BookmarkUiPrefs.BookmarkRowSortOrde
 import org.chromium.chrome.browser.bookmarks.BookmarkUiState.BookmarkUiMode;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileResolver;
-import org.chromium.chrome.browser.profiles.ProfileResolverJni;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.bookmarks.BookmarkId;
@@ -94,7 +92,6 @@ public class BookmarkToolbarMediatorTest {
     @Mock private PropertyObserver<PropertyKey> mPropertyObserver;
     @Mock private Runnable mEndSearchRunnable;
     @Mock private Profile mProfile;
-    @Mock private ProfileResolver.Natives mProfileResolverNatives;
     @Mock private SnackbarManager mSnackbarManager;
     @Mock private Clipboard mClipboard;
 
@@ -127,10 +124,7 @@ public class BookmarkToolbarMediatorTest {
 
         mIncognitoEnabledSupplier = () -> mIncognitoEnabled;
 
-        ProfileResolverJni.setInstanceForTesting(mProfileResolverNatives);
-
-        when(mProfileResolverNatives.tokenizeProfileToBytes(any()))
-                .thenReturn(new byte[] {1, 2, 3});
+        when(mProfile.getBaseName()).thenReturn("Default");
 
         initModelAndMediator();
     }

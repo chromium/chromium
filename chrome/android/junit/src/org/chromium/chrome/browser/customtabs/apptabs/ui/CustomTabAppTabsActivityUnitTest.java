@@ -114,8 +114,6 @@ public class CustomTabAppTabsActivityUnitTest {
         when(mProfile.getBaseName()).thenReturn(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         // The intent carries a profile token; resolve it to the test profile.
         ProfileResolverJni.setInstanceForTesting(mProfileResolverNatives);
-        when(mProfileResolverNatives.tokenizeProfileToBytes(mProfile))
-                .thenReturn(new byte[] {1, 2, 3});
         doAnswer(
                         invocation -> {
                             invocation.<Callback<Profile>>getArgument(1).onResult(mProfile);

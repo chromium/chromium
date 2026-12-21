@@ -74,6 +74,7 @@ void LookupProfileByToken(ProfileToken token_proto, ProfileCallback callback) {
 // Serializes a `ProfileToken` for the profile at `profile_path`, with
 // `otr_profile_id` set if non-empty. Returns an empty string if `profile_path`
 // is empty.
+// LINT.IfChange(SerializeProfileToken)
 std::string SerializeProfileToken(const base::FilePath& profile_path,
                                   const std::string& otr_profile_id) {
   if (profile_path.empty()) {
@@ -90,6 +91,7 @@ std::string SerializeProfileToken(const base::FilePath& profile_path,
   token_proto.SerializeToString(&token_string);
   return token_string;
 }
+// LINT.ThenChange(//chrome/browser/profiles/android/java/src/org/chromium/chrome/browser/profiles/ProfileTokenUtils.java:SerializeProfileToken)
 
 }  // namespace
 
@@ -101,6 +103,7 @@ void ResolveProfile(std::string token, ProfileCallback callback) {
 
 // The returned token is persisted (e.g. in PendingIntents); see the comment on
 // ProfileToken before changing what is serialized here.
+// TODO(crbug.com/565218038): Remove once unused.
 std::string TokenizeProfile(Profile* profile) {
   if (!profile) {
     return std::string();
@@ -128,18 +131,6 @@ static void JNI_ProfileResolver_ResolveProfile(
   }
 
   ResolveProfile(std::move(*token), std::move(callback));
-}
-
-static std::string JNI_ProfileResolver_TokenizeProfile(Profile* profile) {
-  return TokenizeProfile(profile);
-}
-
-// Like JNI_ProfileResolver_TokenizeProfile(), but passes the token's bytes to
-// Java unchanged rather than converting them to a Java String.
-static std::vector<uint8_t> JNI_ProfileResolver_TokenizeProfileToBytes(
-    Profile* profile) {
-  std::string token = TokenizeProfile(profile);
-  return std::vector<uint8_t>(token.begin(), token.end());
 }
 
 static void JNI_ProfileResolver_ResolveProfileFromBytes(

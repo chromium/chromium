@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.profiles;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
@@ -43,6 +44,7 @@ import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToke
 import org.chromium.ui.base.TestActivity;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -68,9 +70,10 @@ public class ProfileTokenUtilsTest {
     @Before
     public void setUp() {
         ProfileResolverJni.setInstanceForTesting(mProfileResolverNatives);
-        when(mProfileResolverNatives.tokenizeProfileToBytes(mProfile)).thenReturn(TOKEN_BYTES);
-        when(mProfileResolverNatives.tokenizeProfileToBytes(mOtherProfile))
-                .thenReturn(OTHER_TOKEN_BYTES);
+        when(mProfile.getBaseName()).thenReturn("Default");
+        when(mOtherProfile.getBaseName()).thenReturn("Profile 1");
+        when(mOtrProfile.getBaseName()).thenReturn("Default");
+        when(mOtrProfile.getOtrProfileId()).thenReturn(OtrProfileId.getPrimaryOtrProfileId());
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         when(mOtherProfile.getOriginalProfile()).thenReturn(mOtherProfile);
         when(mOtrProfile.getOriginalProfile()).thenReturn(mProfile);
@@ -232,8 +235,15 @@ public class ProfileTokenUtilsTest {
     @Test
     public void testRetrieveProfileFromIntent_NonUtf8Bytes() {
         // Protobuf wire bytes are not generally valid UTF-8 (for example, varint lengths >= 128).
-        byte[] nonUtf8Token = new byte[] {0x0a, (byte) 0x80, 0x01, 0x00, (byte) 0xff};
-        when(mProfileResolverNatives.tokenizeProfileToBytes(mProfile)).thenReturn(nonUtf8Token);
+        String longBaseName = "a".repeat(128);
+        when(mProfile.getBaseName()).thenReturn(longBaseName);
+        byte[] nonUtf8Token =
+                ProfileToken.newBuilder().setRelativePath(longBaseName).build().toByteArray();
+        assertFalse(
+                Arrays.equals(
+                        nonUtf8Token,
+                        new String(nonUtf8Token, StandardCharsets.UTF_8)
+                                .getBytes(StandardCharsets.UTF_8)));
 
         Intent intent = createIntent();
         ProfileTokenUtils.addProfileToIntent(mProfile, intent);
@@ -408,14 +418,9 @@ public class ProfileTokenUtilsTest {
 
         // Relative path >= 128 UTF-8 bytes produces a multi-byte protobuf varint (non-UTF-8).
         String longRelativePath = "é".repeat(70);
-        String nonAsciiOtrId = OtrProfileId.serialize(new OtrProfileId("Test:\u00e9"));
-        byte[] wireBytes =
-                ProfileToken.newBuilder()
-                        .setRelativePath(longRelativePath)
-                        .setOtrProfileId(nonAsciiOtrId)
-                        .build()
-                        .toByteArray();
-        when(mProfileResolverNatives.tokenizeProfileToBytes(mProfile)).thenReturn(wireBytes);
+        OtrProfileId nonAsciiOtrId = new OtrProfileId("Test:\u00e9");
+        when(mProfile.getBaseName()).thenReturn(longRelativePath);
+        when(mProfile.getOtrProfileId()).thenReturn(nonAsciiOtrId);
 
         Intent intent = createIntent();
         ProfileTokenUtils.addProfileToIntent(mProfile, intent);
@@ -425,7 +430,7 @@ public class ProfileTokenUtilsTest {
         ProfileToken parsed = ProfileTokenUtils.parseProfileToken(encodedToken);
         assertNotNull(parsed);
         assertEquals(longRelativePath, parsed.getRelativePath());
-        assertEquals(nonAsciiOtrId, parsed.getOtrProfileId());
+        assertEquals(OtrProfileId.serialize(nonAsciiOtrId), parsed.getOtrProfileId());
     }
 
     @Test
@@ -510,7 +515,6 @@ public class ProfileTokenUtilsTest {
         ProfileTokenUtils.maybeAddOriginalProfileToIntent(mOtrProfile, intent);
         assertTrue(ProfileTokenUtils.hasProfileToken(intent));
         assertEquals(ENCODED_TOKEN, ProfileTokenUtils.getProfileToken(intent));
-        verify(mProfileResolverNatives, never()).tokenizeProfileToBytes(mOtrProfile);
     }
 
     @Test
@@ -543,7 +547,6 @@ public class ProfileTokenUtilsTest {
                 AssertionError.class,
                 () -> ProfileTokenUtils.maybeAddOriginalProfileToIntent(mOtrProfile, intent));
         assertFalse(ProfileTokenUtils.hasProfileToken(intent));
-        verify(mProfileResolverNatives, never()).tokenizeProfileToBytes(any());
     }
 
     @Test
@@ -574,7 +577,6 @@ public class ProfileTokenUtilsTest {
         ProfileTokenUtils.maybeAddOriginalProfileToIntentIfAbsent(mProfile, intent);
         assertTrue(ProfileTokenUtils.hasProfileToken(intent));
         assertEquals(OTHER_ENCODED_TOKEN, ProfileTokenUtils.getProfileToken(intent));
-        verify(mProfileResolverNatives, never()).tokenizeProfileToBytes(mProfile);
     }
 
     @Test
@@ -594,7 +596,6 @@ public class ProfileTokenUtilsTest {
                 IntentUtils.safeGetStringExtra(
                         intent, ProfileTokenUtils.Constants.LEGACY_PROFILE_TOKEN_EXTRA));
         assertFalse(intent.hasExtra(ProfileTokenUtils.Constants.PROFILE_TOKEN_EXTRA));
-        verify(mProfileResolverNatives, never()).tokenizeProfileToBytes(any());
     }
 
     @Test
@@ -658,6 +659,28 @@ public class ProfileTokenUtilsTest {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> ProfileTokenUtils.checkRegularProfileToken(absoluteToken));
+    }
+
+    @Test
+    public void testTokenizeToBytes_RegularProfile() {
+        assertArrayEquals(TOKEN_BYTES, ProfileTokenUtils.tokenizeToBytes(mProfile));
+    }
+
+    @Test
+    public void testTokenizeToBytes_OtrProfile() {
+        byte[] expected =
+                new byte[] {
+                    0x0a, 0x07, 'D', 'e', 'f', 'a', 'u', 'l', 't', 0x12, 0x22, 'O', 't', 'r', 'P',
+                    'r', 'o', 'f', 'i', 'l', 'e', 'I', 'd', '{', 'p', 'r', 'o', 'f', 'i', 'l', 'e',
+                    ':', ':', 'p', 'r', 'i', 'm', 'a', 'r', 'y', '_', 'o', 't', 'r', '}'
+                };
+        assertArrayEquals(expected, ProfileTokenUtils.tokenizeToBytes(mOtrProfile));
+    }
+
+    @Test
+    public void testTokenizeToBytes_EmptyBaseName() {
+        when(mProfile.getBaseName()).thenReturn("");
+        assertArrayEquals(new byte[0], ProfileTokenUtils.tokenizeToBytes(mProfile));
     }
 
     private static ProfileToken token(String relativePath, String otrProfileId) {

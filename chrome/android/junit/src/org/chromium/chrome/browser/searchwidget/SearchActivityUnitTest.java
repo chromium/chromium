@@ -85,8 +85,6 @@ import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteCoordinator;
 import org.chromium.chrome.browser.omnibox.suggestions.OmniboxLoadUrlParams;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
-import org.chromium.chrome.browser.profiles.ProfileResolver;
-import org.chromium.chrome.browser.profiles.ProfileResolverJni;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactoryJni;
@@ -167,7 +165,6 @@ public class SearchActivityUnitTest {
     @Mock private Profile mProfile;
     @Mock private Profile mSecondaryProfile;
     @Mock private Profile mSecondaryOtrProfile;
-    @Mock private ProfileResolver.Natives mProfileResolverJni;
     @Mock private TemplateUrlServiceFactoryJni mTemplateUrlFactoryJni;
     @Mock private WebContents mWebContents;
     @Mock private Tab mTab;
@@ -1290,11 +1287,8 @@ public class SearchActivityUnitTest {
 
     @Test
     public void onNewIntent_recreatesWhenProfileOrIncognitoChanges() {
-        ProfileResolverJni.setInstanceForTesting(mProfileResolverJni);
-        doReturn(new byte[] {1}).when(mProfileResolverJni).tokenizeProfileToBytes(mProfile);
-        doReturn(new byte[] {2})
-                .when(mProfileResolverJni)
-                .tokenizeProfileToBytes(mSecondaryProfile);
+        doReturn("Default").when(mProfile).getBaseName();
+        doReturn("Profile 1").when(mSecondaryProfile).getBaseName();
         setProfile(mProfile);
 
         // Same profile token and incognito state: reuse activity without recreating.

@@ -40,8 +40,6 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.notifications.NotificationConstants;
 import org.chromium.chrome.browser.notifications.NotificationIntentInterceptor;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileResolver;
-import org.chromium.chrome.browser.profiles.ProfileResolverJni;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.components.browser_ui.notifications.NotificationFeatureMap;
 import org.chromium.components.browser_ui.notifications.NotificationManagerProxy;
@@ -68,7 +66,6 @@ public class SyncErrorNotifierTest {
     @Mock private TrustedVaultClient mTrustedVaultClient;
     @Mock private TrustedVaultClient.ProxyIntentFactory mTrustedVaultProxyIntent;
     @Mock private Profile mProfile;
-    @Mock private ProfileResolver.Natives mProfileResolverNatives;
 
     @Captor private ArgumentCaptor<NotificationWrapper> mNotificationWrapperCaptor;
 
@@ -76,9 +73,7 @@ public class SyncErrorNotifierTest {
 
     @Before
     public void setup() {
-        ProfileResolverJni.setInstanceForTesting(mProfileResolverNatives);
-        when(mProfileResolverNatives.tokenizeProfileToBytes(mProfile))
-                .thenReturn(new byte[] {1, 2, 3});
+        when(mProfile.getBaseName()).thenReturn("Default");
         mNotificationTag = ProfileTokenUtils.getNotificationTag("SyncUI", mProfile);
         when(mTrustedVaultClient.getProxyIntentFactory()).thenReturn(mTrustedVaultProxyIntent);
         when(mTrustedVaultProxyIntent.createKeyRetrievalProxyIntent(any(), anyInt(), anyInt()))
@@ -299,8 +294,7 @@ public class SyncErrorNotifierTest {
     public void testNotificationsArePerProfile() {
         Profile otherProfile = Mockito.mock(Profile.class);
         SyncService otherSyncService = Mockito.mock(SyncService.class);
-        when(mProfileResolverNatives.tokenizeProfileToBytes(otherProfile))
-                .thenReturn(new byte[] {4, 5, 6});
+        when(otherProfile.getBaseName()).thenReturn("Profile 1");
         String otherNotificationTag = ProfileTokenUtils.getNotificationTag("SyncUI", otherProfile);
         assertNotEquals(mNotificationTag, otherNotificationTag);
         for (SyncService syncService : List.of(mSyncService, otherSyncService)) {

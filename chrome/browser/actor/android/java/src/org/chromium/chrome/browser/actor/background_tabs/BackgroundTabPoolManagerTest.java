@@ -34,7 +34,6 @@ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileResolver;
-import org.chromium.chrome.browser.profiles.ProfileResolverJni;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab.TabState;
@@ -52,15 +51,15 @@ public class BackgroundTabPoolManagerTest {
 
     public final @Rule MockitoRule mMockitoRule = MockitoJUnit.rule();
 
-    private @Mock ProfileResolver.Natives mProfileResolverNatives;
     private @Mock Profile mProfile;
+    private String mProfileToken;
 
     @Before
     public void setUp() {
-        ProfileResolverJni.setInstanceForTesting(mProfileResolverNatives);
         when(mProfile.isOffTheRecord()).thenReturn(false);
         when(mProfile.isNativeInitialized()).thenReturn(true);
-        when(mProfileResolverNatives.tokenizeProfile(mProfile)).thenReturn("mock_token");
+        when(mProfile.getBaseName()).thenReturn("Default");
+        mProfileToken = new ProfileResolver().tokenize(mProfile);
         BackgroundTabPoolManager.resetForTesting();
         TabCacheManager.resetForTesting();
     }
@@ -79,7 +78,7 @@ public class BackgroundTabPoolManagerTest {
         assertEquals(1, BackgroundTabPoolManager.getLeaseCountForTesting(mProfile));
         assertSame(pool1, BackgroundTabPoolManager.getPoolForTesting(mProfile));
         assertEquals(
-                "mock_token",
+                mProfileToken,
                 ChromeSharedPreferences.getInstance()
                         .readString(
                                 ChromePreferenceKeys.BACKGROUND_TAB_POOL_LAST_PROFILE_TOKEN, null));
@@ -163,7 +162,7 @@ public class BackgroundTabPoolManagerTest {
 
     @Test
     public void testReleaseDoesNotDestroyOrClearTokenWhenColdTabsExist() {
-        BackgroundTabPool pool1 = new BackgroundTabPool("mock_token", () -> {});
+        BackgroundTabPool pool1 = new BackgroundTabPool(mProfileToken, () -> {});
         Tab tab = createMockTab(TAB_ID_1);
         TabState tabState = createMockTabState();
         TabStateExtractor.setTabStateForTesting(TAB_ID_1, tabState);
@@ -187,7 +186,7 @@ public class BackgroundTabPoolManagerTest {
         assertEquals(0, BackgroundTabPoolManager.getLeaseCountForTesting(mProfile));
         assertNotNull(BackgroundTabPoolManager.getPoolForTesting(mProfile));
         assertEquals(
-                "mock_token",
+                mProfileToken,
                 ChromeSharedPreferences.getInstance()
                         .readString(
                                 ChromePreferenceKeys.BACKGROUND_TAB_POOL_LAST_PROFILE_TOKEN, null));
