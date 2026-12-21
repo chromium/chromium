@@ -48,7 +48,11 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/android_info.h"
+#include "base/android/device_info.h"
+#include "chrome/browser/actor/tools/tools_test_util.h"
+#include "components/sessions/core/session_id.h"
 #else
+#include "base/memory/raw_ptr.h"
 #include "base/test/run_until.h"
 #include "chrome/browser/glic/test_support/fake_glic_side_panel_coordinator.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
@@ -57,9 +61,13 @@
 #include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/public/tab_features.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_model.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/side_panel/actor_task/actor_task_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/side_panel/side_panel.h"
+#include "content/public/test/browser_test_utils.h"
 #include "ui/base/base_window.h"
 #include "ui/base/unowned_user_data/user_data_factory.h"
 #include "ui/views/controls/webview/webview.h"
@@ -490,6 +498,110 @@ IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateBrowserTest,
   CloseBrowserSynchronously(popup_browser);
 }
 
+class BrowserActuatorActorFlowDelegateWindowlessTabBrowserTest
+    : public BrowserActuatorActorFlowDelegateBrowserTest {
+ public:
+  explicit BrowserActuatorActorFlowDelegateWindowlessTabBrowserTest(
+      bool enable_actor_task_ui = false)
+      : BrowserActuatorActorFlowDelegateBrowserTest(enable_actor_task_ui) {}
+
+  void SetUpOnMainThread() override {
+    BrowserActuatorActorFlowDelegateBrowserTest::SetUpOnMainThread();
+    tabs::TabInterface* tab = GetTabListInterface()->OpenTab(
+        GURL("about:blank"), -1, /*foreground=*/false);
+    ASSERT_TRUE(tab);
+    ASSERT_TRUE(content::WaitForLoadStop(tab->GetContents()));
+    browser_ = tab->GetBrowserWindowInterface();
+    ASSERT_TRUE(browser_);
+    tab_index_ = browser_->GetTabStripModel()->GetIndexOfTab(tab);
+    ASSERT_GE(tab_index_, 0);
+    windowless_tab_ =
+        browser_->GetTabStripModel()->DetachTabAtForInsertion(tab_index_);
+    ASSERT_TRUE(windowless_tab_);
+  }
+
+  void TearDownOnMainThread() override {
+    if (windowless_tab_) {
+      browser_->GetTabStripModel()->InsertDetachedTabAt(
+          tab_index_, std::move(windowless_tab_), AddTabTypes::ADD_NONE);
+    }
+    browser_ = nullptr;
+    BrowserActuatorActorFlowDelegateBrowserTest::TearDownOnMainThread();
+  }
+
+ protected:
+  tabs::TabInterface* windowless_tab() { return windowless_tab_.get(); }
+
+ private:
+  raw_ptr<BrowserWindowInterface> browser_ = nullptr;
+  int tab_index_ = -1;
+  std::unique_ptr<tabs::TabModel> windowless_tab_;
+};
+
+IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateWindowlessTabBrowserTest,
+                       OnTabAddedBindsWindowlessTabToGeminiConversation) {
+  TaskId task_id = CreateTaskWithGeminiConversation("gemini-conv-windowless");
+  const int previous_invoke_count = invoke_finished_count();
+  flow_delegate().OnTabAddedToTask(task_id, windowless_tab()->GetHandle());
+  ASSERT_TRUE(glic::RunUntil(
+      [&]() { return invoke_finished_count() >= previous_invoke_count + 1; },
+      "Timed out waiting for Glic invoke to finish."));
+
+  glic::GlicInstanceImpl* instance = GetInstanceForTab(windowless_tab());
+  ASSERT_TRUE(instance);
+  EXPECT_EQ(instance->conversation_id(), "gemini-conv-windowless");
+}
+
+IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateWindowlessTabBrowserTest,
+                       OnTabAddedSkipsWindowlessTabAlreadyBound) {
+  TaskId task_id =
+      CreateTaskWithGeminiConversation("gemini-conv-windowless-bound");
+  const int previous_invoke_count = invoke_finished_count();
+  flow_delegate().OnTabAddedToTask(task_id, windowless_tab()->GetHandle());
+  ASSERT_TRUE(glic::RunUntil(
+      [&]() { return invoke_finished_count() >= previous_invoke_count + 1; },
+      "Timed out waiting for Glic invoke to finish."));
+
+  glic::GlicHistogramTester histogram_tester;
+  flow_delegate().OnTabAddedToTask(task_id, windowless_tab()->GetHandle());
+
+  histogram_tester.ExpectBucketCount(
+      "Glic.Invoke.InvocationSource",
+      glic::mojom::InvocationSource::kActorTaskTabAdded, 0);
+}
+
+IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateWindowlessTabBrowserTest,
+                       OnTaskTakenOverSkipsWindowlessTab) {
+  TaskId task_id =
+      CreateTaskWithGeminiConversation("gemini-conv-windowless-takeover");
+  flow_delegate().OnTaskTakenOver(task_id, windowless_tab()->GetHandle());
+
+  EXPECT_EQ(GetInstanceForTab(windowless_tab()), nullptr);
+}
+
+class BrowserActuatorActorFlowDelegateWindowlessTabActorTaskUiBrowserTest
+    : public BrowserActuatorActorFlowDelegateWindowlessTabBrowserTest {
+ public:
+  BrowserActuatorActorFlowDelegateWindowlessTabActorTaskUiBrowserTest()
+      : BrowserActuatorActorFlowDelegateWindowlessTabBrowserTest(
+            /*enable_actor_task_ui=*/true) {}
+};
+
+IN_PROC_BROWSER_TEST_F(
+    BrowserActuatorActorFlowDelegateWindowlessTabActorTaskUiBrowserTest,
+    OnTabAddedSkipsWindowlessTabWithoutInvokingGlic) {
+  glic::GlicHistogramTester histogram_tester;
+  TaskId task_id =
+      CreateTaskWithGeminiConversation("gemini-conv-windowless-task-ui");
+  flow_delegate().OnTabAddedToTask(task_id, windowless_tab()->GetHandle());
+  flow_delegate().OnTaskTakenOver(task_id, windowless_tab()->GetHandle());
+
+  EXPECT_EQ(GetInstanceForTab(windowless_tab()), nullptr);
+  histogram_tester.ExpectBucketCount(
+      "Glic.Invoke.InvocationSource",
+      glic::mojom::InvocationSource::kActorTaskTabAdded, 0);
+}
+
 bool IsActorTaskSidePanelShowing(BrowserWindowInterface* browser) {
   SidePanelUI* side_panel_ui = SidePanelUI::From(browser);
   return side_panel_ui && side_panel_ui->IsSidePanelEntryShowing(
@@ -807,6 +919,62 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(GetInstanceForTab(tab), nullptr);
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateBrowserTest,
+                       OnTabAddedBindsAndroidOffscreenTabToGeminiConversation) {
+  if (base::android::device_info::is_desktop()) {
+    GTEST_SKIP() << "Offscreen background tab provisioning is not used on "
+                    "Desktop Android.";
+  }
+
+  ScopedAndroidBackgroundStateForTesting background_state;
+  TaskId task_id =
+      CreateTaskWithGeminiConversation("gemini-conv-android-offscreen");
+  base::test::TestFuture<tabs::TabInterface*> tab_future;
+  actor_keyed_service()->CreateActorTab(
+      task_id, /*open_in_background=*/true, tabs::TabHandle(),
+      SessionID::InvalidValue(), tab_future.GetCallback());
+  tabs::TabInterface* offscreen_tab = tab_future.Get();
+  ASSERT_TRUE(offscreen_tab);
+  ASSERT_TRUE(IsAndroidOffscreenTab(offscreen_tab));
+  ASSERT_EQ(offscreen_tab->GetBrowserWindowInterface(), nullptr);
+
+  const int previous_invoke_count = invoke_finished_count();
+  flow_delegate().OnTabAddedToTask(task_id, offscreen_tab->GetHandle());
+  ASSERT_TRUE(glic::RunUntil(
+      [&]() { return invoke_finished_count() >= previous_invoke_count + 1; },
+      "Timed out waiting for Glic invoke to finish."));
+
+  glic::GlicInstanceImpl* instance = GetInstanceForTab(offscreen_tab);
+  ASSERT_TRUE(instance);
+  EXPECT_EQ(instance->conversation_id(), "gemini-conv-android-offscreen");
+}
+
+IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateBrowserTest,
+                       OnTaskTakenOverSkipsAndroidOffscreenTab) {
+  if (base::android::device_info::is_desktop()) {
+    GTEST_SKIP() << "Offscreen background tab provisioning is not used on "
+                    "Desktop Android.";
+  }
+
+  ScopedAndroidBackgroundStateForTesting background_state;
+  TaskId task_id = CreateTaskWithGeminiConversation(
+      "gemini-conv-android-offscreen-takeover");
+  base::test::TestFuture<tabs::TabInterface*> tab_future;
+  actor_keyed_service()->CreateActorTab(
+      task_id, /*open_in_background=*/true, tabs::TabHandle(),
+      SessionID::InvalidValue(), tab_future.GetCallback());
+  tabs::TabInterface* offscreen_tab = tab_future.Get();
+  ASSERT_TRUE(offscreen_tab);
+  ASSERT_TRUE(IsAndroidOffscreenTab(offscreen_tab));
+  ASSERT_EQ(offscreen_tab->GetBrowserWindowInterface(), nullptr);
+
+  flow_delegate().OnTaskTakenOver(task_id, offscreen_tab->GetHandle());
+
+  EXPECT_EQ(GetInstanceForTab(offscreen_tab), nullptr);
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_F(BrowserActuatorActorFlowDelegateBrowserTest,
                        StartTaskWithTabOpensSidePanelForGeminiConversation) {

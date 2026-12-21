@@ -151,6 +151,7 @@ class GlicInvokeHandler {
 
   void OnTabWillDetach(tabs::TabInterface* tab,
                        tabs::TabInterface::DetachReason reason);
+  void OnTabDestroyed(tabs::TabInterface* tab);
   void OnConversationInfoChanged(const mojom::ConversationInfo& info);
   void OnActuatingChanged(bool actuating);
   void OnShowInstanceCompleted(ShowInstanceResult result);
@@ -174,6 +175,7 @@ class GlicInvokeHandler {
   bool turn_id_delivered_via_panel_open_ = false;
   std::optional<ClientLoadState> client_load_state_at_start_;
   base::CallbackListSubscription tab_destruction_subscription_;
+  base::CallbackListSubscription helper_destruction_subscription_;
   base::CallbackListSubscription conversation_subscription_;
   base::CallbackListSubscription actuating_subscription_;
   base::OneShotTimer timeout_timer_;

@@ -70,6 +70,24 @@ TEST_F(GlicInvokePreparationTest, ValidateInvokeOptions_NullTabHandleInvalid) {
               testing::Optional(Eq(GlicInvokeError::kInvalidTab)));
 }
 
+TEST_F(GlicInvokePreparationTest,
+       ValidateInvokeOptions_AllowWindowlessTabRequiresTabHandle) {
+  GlicInvokeOptions options(mojom::InvocationSource::kOsButton);
+  options.target.surface = DefaultSurface();
+  options.target.allow_windowless_tab = true;
+  EXPECT_THAT(ValidateInvokeOptions(options),
+              testing::Optional(Eq(GlicInvokeError::kInvalidConfiguration)));
+}
+
+TEST_F(GlicInvokePreparationTest,
+       ValidateInvokeOptions_AllowWindowlessTabWithTabHandleValid) {
+  tabs::MockTabInterface tab;
+  GlicInvokeOptions options(mojom::InvocationSource::kOsButton);
+  options.target.surface = tab.GetHandle();
+  options.target.allow_windowless_tab = true;
+  EXPECT_EQ(ValidateInvokeOptions(options), std::nullopt);
+}
+
 TEST_F(GlicInvokePreparationTest, ValidateInvokeOptions_LiveModeBehaviorRules) {
   {
     GlicInvokeOptions options(mojom::InvocationSource::kOsButton);

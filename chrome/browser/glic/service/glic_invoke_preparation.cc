@@ -92,6 +92,8 @@ std::optional<GlicInvokeError> ValidateInvokeOptions(
     if (tab_handle->raw_value() == tabs::TabHandle::NullValue) {
       return GlicInvokeError::kInvalidTab;
     }
+  } else if (options.target.allow_windowless_tab) {
+    return GlicInvokeError::kInvalidConfiguration;
   }
 
   if (!CanLiveModeBehaviorTakeEffect(options.target)) {

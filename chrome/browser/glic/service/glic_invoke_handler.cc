@@ -323,16 +323,18 @@ GlicInvokeHandler::ResolvedTarget GlicInvokeHandler::ResolveTargetSurface(
     tabs::TabInterface* tab = tab_handle->Get();
     if (tab) {
       BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
-      // Allow detached / background tabs for actuation, reject non-normal
-      // browser windows.
-      bool is_background_actuation =
-          !browser && GetMojoActuationTarget(target) ==
-                          mojom::ActuationTarget::kTargetSurface;
+      // Allow detached / background tabs when opted in via
+      // `allow_windowless_tab` or targeting the surface for actuation, and
+      // reject non-normal browser windows.
+      bool allow_windowless_tab =
+          !browser && (GetMojoActuationTarget(target) ==
+                           mojom::ActuationTarget::kTargetSurface ||
+                       target.allow_windowless_tab);
       bool is_normal_browser =
           browser &&
           browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL;
 
-      if (is_background_actuation || is_normal_browser) {
+      if (allow_windowless_tab || is_normal_browser) {
         return {TabSurface{tab, /*is_new=*/false}};
       }
       return {TabSurface{/*tab=*/nullptr, /*is_new=*/false}};
@@ -400,6 +402,11 @@ GlicInvokeHandler::GlicInvokeHandler(
     // resolved_target_), it must listen to its destruction.
     tab_destruction_subscription_ = tab_surface->tab->RegisterWillDetach(
         base::BindRepeating(&GlicInvokeHandler::OnTabWillDetach,
+                            weak_ptr_factory_.GetWeakPtr()));
+    GlicInstanceHelper* helper = GlicInstanceHelper::From(tab_surface->tab);
+    CHECK(helper);
+    helper_destruction_subscription_ = helper->SubscribeToDestruction(
+        base::BindRepeating(&GlicInvokeHandler::OnTabDestroyed,
                             weak_ptr_factory_.GetWeakPtr()));
   }
 }
@@ -701,6 +708,7 @@ void GlicInvokeHandler::OnActuatingChanged(bool actuating) {
   if (actuating) {
     actuating_subscription_ = {};
     tab_destruction_subscription_ = {};
+    helper_destruction_subscription_ = {};
     if (auto* tab_surface = std::get_if<TabSurface>(&resolved_target_)) {
       tab_surface->tab = nullptr;
     }
@@ -722,6 +730,10 @@ void GlicInvokeHandler::OnTabWillDetach(
   if (reason == tabs::TabInterface::DetachReason::kDelete) {
     OnError(GlicInvokeError::kTabClosed);
   }
+}
+
+void GlicInvokeHandler::OnTabDestroyed(tabs::TabInterface* tab) {
+  OnError(GlicInvokeError::kTabClosed);
 }
 
 void GlicInvokeHandler::OnConversationInfoChanged(

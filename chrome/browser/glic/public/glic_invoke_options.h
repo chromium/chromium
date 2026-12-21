@@ -180,6 +180,13 @@ struct Target {
   //   as kTargetSurface with the surface ID. The handle must not be null.
   std::variant<mojom::ActuationTarget, actor::ActorSurfaceHandle>
       actuation_target = mojom::ActuationTarget::kAgentDecides;
+
+  // Allows a `tabs::TabHandle` target without a browser window. Tabs in
+  // non-normal browser windows are still rejected.
+  // TODO(crbug.com/598312864): Wrap tabs::TabHandle in a Target::Surface struct
+  // with an allow_windowless field so invalid surface combinations are not
+  // representable at compile time.
+  bool allow_windowless_tab = false;
 };
 
 // Configuration to override the default ZSS behavior for the invocation,

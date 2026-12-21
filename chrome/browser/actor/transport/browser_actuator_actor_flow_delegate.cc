@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
@@ -61,16 +62,17 @@ std::optional<std::string> GetGeminiConversationId(const ActorTask& task) {
 struct ActiveTaskTab {
   const raw_ref<ActorTask> task;
   const raw_ref<tabs::TabInterface> tab;
-  const raw_ref<BrowserWindowInterface> browser;
+  // Null when the tab is not in a browser window.
+  const raw_ptr<BrowserWindowInterface> browser;
 };
 
-// Returns the active task, tab, and normal browser window for `task_id` and
+// Returns the active task, tab, and browser window for `task_id` and
 // `tab_handle`, or `std::nullopt` if the task is missing or completed, or the
-// tab is not in a normal browser window.
-std::optional<ActiveTaskTab> GetNormalWindowTabForActiveTask(
-    ActorKeyedService& actor_service,
-    TaskId task_id,
-    tabs::TabHandle tab_handle) {
+// tab is in a non-normal browser window. A windowless tab is returned with a
+// null `browser`.
+std::optional<ActiveTaskTab> GetActiveTaskTab(ActorKeyedService& actor_service,
+                                              TaskId task_id,
+                                              tabs::TabHandle tab_handle) {
   ActorTask* task = actor_service.GetTask(task_id);
   if (!task || task->IsCompleted()) {
     return std::nullopt;
@@ -82,13 +84,12 @@ std::optional<ActiveTaskTab> GetNormalWindowTabForActiveTask(
   }
 
   BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
-  if (!browser ||
+  if (browser &&
       browser->GetType() != BrowserWindowInterface::Type::TYPE_NORMAL) {
     return std::nullopt;
   }
-  return ActiveTaskTab{.task = raw_ref(*task),
-                       .tab = raw_ref(*tab),
-                       .browser = raw_ref(*browser)};
+  return ActiveTaskTab{
+      .task = raw_ref(*task), .tab = raw_ref(*tab), .browser = browser};
 }
 
 // Returns the profile's GlicKeyedService if `actor_service`'s profile has Glic
@@ -113,12 +114,13 @@ enum class SidePanelOpenMode {
 };
 
 // Opens the dedicated actor task side panel if it is registered on
-// `active_task_tab.browser`.
+// `active_task_tab.browser`. `active_task_tab.browser` must be non-null.
 void ShowActorTaskSidePanel(const ActiveTaskTab& active_task_tab,
                             SidePanelOpenMode open_mode) {
+  CHECK(active_task_tab.browser);
   SidePanelRegistry* registry =
-      SidePanelRegistry::From(&*active_task_tab.browser);
-  SidePanelUI* side_panel_ui = SidePanelUI::From(&*active_task_tab.browser);
+      SidePanelRegistry::From(active_task_tab.browser);
+  SidePanelUI* side_panel_ui = SidePanelUI::From(active_task_tab.browser);
   if (!registry ||
       !registry->GetEntryForKey(
           SidePanelEntryKey(SidePanelEntryId::kActorTask)) ||
@@ -148,13 +150,16 @@ void BrowserActuatorActorFlowDelegate::OnTabAddedToTask(
     TaskId task_id,
     tabs::TabHandle tab_handle) {
   std::optional<ActiveTaskTab> active_task_tab =
-      GetNormalWindowTabForActiveTask(*actor_service_, task_id, tab_handle);
+      GetActiveTaskTab(*actor_service_, task_id, tab_handle);
   if (!active_task_tab.has_value()) {
     return;
   }
 
 #if !BUILDFLAG(IS_ANDROID)
   if (base::FeatureList::IsEnabled(features::kActorTaskUi)) {
+    if (!active_task_tab->browser) {
+      return;
+    }
     // `SidePanelEntryId::kActorTask` is window-scoped, so passive opens skip
     // background tabs and avoid replacing an already-open side panel while
     // still returning without invoking Glic.
@@ -181,13 +186,14 @@ void BrowserActuatorActorFlowDelegate::OnTabAddedToTask(
   }
 
   // Skip invoking Glic if this tab is already bound to the task's conversation
-  // with either an active side panel or a detached floating panel, avoiding
-  // redundant invocations and duplicate metrics.
+  // and is windowless or has either an active side panel or a detached
+  // floating panel, avoiding redundant invocations and duplicate metrics.
   glic::GlicInstance* tab_instance =
       glic_service->GetInstanceForTab(&*active_task_tab->tab);
   if (tab_instance &&
       tab_instance->conversation_id() == *gemini_conversation_id &&
-      (glic::GlicSidePanelCoordinator::IsGlicSidePanelActive(
+      (!active_task_tab->browser ||
+       glic::GlicSidePanelCoordinator::IsGlicSidePanelActive(
            &*active_task_tab->tab) ||
        tab_instance->GetPanelState()->kind ==
            glic::mojom::PanelStateKind::kDetached)) {
@@ -198,6 +204,7 @@ void BrowserActuatorActorFlowDelegate::OnTabAddedToTask(
       glic::Target(*active_task_tab->tab,
                    glic::ConversationId(*gemini_conversation_id)),
       glic::mojom::InvocationSource::kActorTaskTabAdded);
+  invoke_options.target.allow_windowless_tab = true;
   invoke_options.prefer_peek = true;
   invoke_options.focus_on_show = false;
   invoke_options.preserve_active_surface = true;
@@ -208,8 +215,8 @@ void BrowserActuatorActorFlowDelegate::OnTaskTakenOver(
     TaskId task_id,
     tabs::TabHandle tab_handle) {
   std::optional<ActiveTaskTab> active_task_tab =
-      GetNormalWindowTabForActiveTask(*actor_service_, task_id, tab_handle);
-  if (!active_task_tab.has_value()) {
+      GetActiveTaskTab(*actor_service_, task_id, tab_handle);
+  if (!active_task_tab.has_value() || !active_task_tab->browser) {
     return;
   }
 
@@ -231,7 +238,7 @@ void BrowserActuatorActorFlowDelegate::OnTaskTakenOver(
 
   if (glic::GlicKeyedService* glic_service =
           GetConsentedGlicService(*actor_service_)) {
-    glic_service->ShowUI(&*active_task_tab->browser,
+    glic_service->ShowUI(active_task_tab->browser,
                          glic::mojom::InvocationSource::kHandoffButton);
   }
 }
