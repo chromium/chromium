@@ -144,10 +144,8 @@ GURL DownloadCommands::GetLearnMoreURLForInterruptedDownload() const {
 
   GURL learn_more_url(chrome::kDownloadInterruptedLearnMoreURL);
   learn_more_url = google_util::AppendGoogleLocaleParam(
-      learn_more_url, std::string(g_browser_process->GetFeatures()
-                                      ->application_locale_storage()
-                                      ->GetTag()
-                                      .tag_string()));
+      learn_more_url,
+      g_browser_process->GetFeatures()->application_locale_storage()->GetTag());
   return net::AppendQueryParameter(
       learn_more_url, "ctx",
       base::NumberToString(model_->GetDownloadItem()->GetLastReason()));
