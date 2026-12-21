@@ -26,7 +26,6 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
-#include "components/feedback/content/content_tracing_manager.h"
 #include "components/feedback/feedback_common.h"
 #include "components/feedback/feedback_constants.h"
 #include "components/feedback/feedback_report.h"
@@ -123,8 +122,7 @@ void SendFeedback(content::BrowserContext* browser_context,
   base::WeakPtr<feedback::FeedbackUploader> uploader =
       delegate->GetFeedbackUploaderForContext(browser_context)->AsWeakPtr();
   scoped_refptr<FeedbackData> feedback_data =
-      base::MakeRefCounted<FeedbackData>(std::move(uploader),
-                                         ContentTracingManager::Get());
+      base::MakeRefCounted<FeedbackData>(std::move(uploader));
 
   // Populate feedback data.
   feedback_data->set_description(feedback_info.description);
@@ -140,9 +138,6 @@ void SendFeedback(content::BrowserContext* browser_context,
   }
   if (feedback_info.email) {
     feedback_data->set_user_email(*feedback_info.email);
-  }
-  if (feedback_info.trace_id) {
-    feedback_data->set_trace_id(*feedback_info.trace_id);
   }
   if (feedback_params.send_autofill_metadata &&
       feedback_info.autofill_metadata) {
@@ -250,10 +245,6 @@ std::unique_ptr<FeedbackInfo> FeedbackPrivateAPI::CreateFeedbackInfo(
     info->system_information->emplace_back(std::move(extra_info));
   }
 
-  // The manager is only available if tracing is enabled.
-  if (ContentTracingManager* manager = ContentTracingManager::Get()) {
-    info->trace_id = manager->RequestTrace();
-  }
   info->flow = flow;
 #if BUILDFLAG(IS_MAC)
   const bool use_system_window_frame = true;

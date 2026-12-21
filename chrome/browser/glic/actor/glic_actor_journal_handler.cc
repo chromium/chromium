@@ -21,7 +21,6 @@
 #include "components/actor/core/aggregated_journal_file_serializer.h"
 #include "components/actor/core/aggregated_journal_in_memory_serializer.h"
 #include "components/actor/core/journal_details_builder.h"
-#include "components/feedback/content/content_tracing_manager.h"
 #include "components/feedback/feedback_data.h"
 #include "components/feedback/system_logs/system_logs_fetcher.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -154,8 +153,7 @@ void GlicActorJournalHandler::SendResponseFeedback(const std::string& reason) {
           actor_keyed_service_->GetProfile())
           ->AsWeakPtr();
   scoped_refptr<::feedback::FeedbackData> feedback_data =
-      base::MakeRefCounted<feedback::FeedbackData>(
-          std::move(uploader), ContentTracingManager::Get());
+      base::MakeRefCounted<feedback::FeedbackData>(std::move(uploader));
   auto journal = GetSnapshot(false);
 
   // TODO(b/430054430): Fetch and include system data to the feedback.

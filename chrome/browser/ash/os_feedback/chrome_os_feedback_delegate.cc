@@ -42,7 +42,6 @@
 #include "chromeos/ash/components/system_web_apps/system_web_app_type.h"
 #include "chromeos/ash/services/multidevice_setup/public/cpp/multidevice_setup_client.h"
 #include "components/account_id/account_id.h"
-#include "components/feedback/content/content_tracing_manager.h"
 #include "components/feedback/feedback_common.h"
 #include "components/feedback/feedback_data.h"
 #include "components/feedback/feedback_report.h"
@@ -230,14 +229,6 @@ bool ChromeOsFeedbackDelegate::IsWifiDebugLogsAllowed() const {
   return IsWifiDebugLogsAllowed(profile_->GetPrefs());
 }
 
-int ChromeOsFeedbackDelegate::GetPerformanceTraceId() {
-  if (ContentTracingManager* manager = ContentTracingManager::Get()) {
-    return manager->RequestTrace();
-  } else {
-    return 0;
-  }
-}
-
 void ChromeOsFeedbackDelegate::GetScreenshotPng(
     GetScreenshotPngCallback callback) {
   scoped_refptr<base::RefCountedMemory> png_data = GetScreenshotData();
@@ -270,8 +261,7 @@ void ChromeOsFeedbackDelegate::SendReport(
   base::WeakPtr<feedback::FeedbackUploader> uploader =
       GetFeedbackUploaderForContext(profile_)->AsWeakPtr();
   scoped_refptr<::feedback::FeedbackData> feedback_data =
-      base::MakeRefCounted<feedback::FeedbackData>(
-          std::move(uploader), ContentTracingManager::Get());
+      base::MakeRefCounted<feedback::FeedbackData>(std::move(uploader));
 
   feedback_data->set_description(base::UTF16ToUTF8(report->description));
 
@@ -287,7 +277,6 @@ void ChromeOsFeedbackDelegate::SendReport(
     feedback_data->AddLog(kExtraDiagnosticsKey,
                           feedback_context->extra_diagnostics.value());
   }
-  feedback_data->set_trace_id(report->feedback_context->trace_id);
 
   if (feedback_context->category_tag.has_value()) {
     feedback_data->set_category_tag(feedback_context->category_tag.value());

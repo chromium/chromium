@@ -1404,19 +1404,6 @@ if (use_blink) {
       ]
     }
 
-    if (is_chromeos) {
-      sources += [ "feedback/content/content_tracing_manager_browsertest.cc" ]
-      deps += [
-        "//base",
-        "//base/test:test_support",
-        "//components/feedback",
-        "//components/feedback/content",
-        "//services/network:test_support",
-        "//testing/gmock",
-        "//testing/gtest",
-      ]
-    }
-
     if (enable_bidi_mapper) {
       deps += [ "//components/bidi_mapper/host:browser_tests" ]
     }

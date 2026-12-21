@@ -115,11 +115,6 @@ export class ShareDataPageElement extends ShareDataPageElementBase {
     return !this.feedbackContext.settingsSearchDoNotRecordMetrics;
   }
 
-  shouldShowPerformanceTraceCheckbox(): boolean {
-    return (
-        this.feedbackContext !== null && this.feedbackContext.traceId !== 0);
-  }
-
   /** Focus on the screenshot checkbox when entering the page. */
   focusScreenshotCheckbox() {
     strictQuery('#screenshotCheckbox', this.shadowRoot, CrCheckboxElement)
@@ -271,7 +266,6 @@ export class ShareDataPageElement extends ShareDataPageElementBase {
         settingsSearchDoNotRecordMetrics: false,
         isInternalAccount: false,
         wifiDebugLogsAllowed: false,
-        traceId: 0,
         pageUrl: null,
         fromAutofill: false,
         autofillMetadata: '{}',
@@ -360,14 +354,6 @@ export class ShareDataPageElement extends ShareDataPageElementBase {
             '#wifiDebugLogsCheckbox', this.shadowRoot, CrCheckboxElement)
             .checked;
 
-    if (strictQuery(
-            '#performanceTraceCheckbox', this.shadowRoot, CrCheckboxElement)
-            .checked) {
-      report.feedbackContext.traceId = this.feedbackContext.traceId;
-    } else {
-      report.feedbackContext.traceId = 0;
-    }
-
     return report;
   }
 
@@ -407,11 +393,6 @@ export class ShareDataPageElement extends ShareDataPageElementBase {
   protected getSysInfoCheckboxLabel(): TrustedHTML {
     return this.i18nAdvanced(
         'includeSystemInfoAndMetricsCheckboxLabel', {attrs: ['id']});
-  }
-
-  protected getPerformanceTraceCheckboxLabel(): TrustedHTML {
-    return this.i18nAdvanced(
-        'includePerformanceTraceCheckboxLabel', {attrs: ['id']});
   }
 
   protected getAutofillCheckboxLabel(): TrustedHTML {
@@ -499,13 +480,6 @@ export class ShareDataPageElement extends ShareDataPageElementBase {
   }
 
   private onFeedbackContextChanged(): void {
-    // We can only set up the hyperlink for the performance trace checkbox once
-    // we receive the trace id.
-    if (this.feedbackContext !== null && this.feedbackContext.traceId !== 0) {
-      this.openLinkInNewWindow(
-          '#performanceTraceLink',
-          `chrome://slow_trace/tracing.zip#${this.feedbackContext.traceId}`);
-    }
     // Update the privacy note when the feedback context changed.
     this.setLinksInPrivacyNote();
   }

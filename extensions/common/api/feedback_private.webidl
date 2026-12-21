@@ -63,10 +63,6 @@ dictionary FeedbackInfo {
   // Set by the hooks to point at the blob in RequestParams::blobs.
   long screenshotBlobIndex;
 
-  // Optional id for performance trace data that can be included in this
-  // report.
-  long traceId;
-
   // An array of key/value pairs providing system information for this
   // feedback report.
   sequence<LogsMapEntry> systemInformation;

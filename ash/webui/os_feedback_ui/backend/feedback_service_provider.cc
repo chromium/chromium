@@ -74,7 +74,6 @@ void FeedbackServiceProvider::GetFeedbackContext(
   feedback_context->email = feedback_delegate_->GetSignedInUserEmail();
   feedback_context->wifi_debug_logs_allowed =
       feedback_delegate_->IsWifiDebugLogsAllowed();
-  feedback_context->trace_id = feedback_delegate_->GetPerformanceTraceId();
   feedback_context->is_internal_account =
       IsInternalAccount(feedback_context->email);
   std::move(callback).Run(std::move(feedback_context));

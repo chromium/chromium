@@ -78,7 +78,6 @@ export const fakeFeedbackContext: FeedbackContext = {
   settingsSearchDoNotRecordMetrics: true,
   isInternalAccount: false,
   pageUrl: 'chrome://tab/',
-  traceId: 1,
   wifiDebugLogsAllowed: false,
 };
 
@@ -91,7 +90,6 @@ export const fakeEmptyFeedbackContext: FeedbackContext = {
   settingsSearchDoNotRecordMetrics: true,
   isInternalAccount: false,
   pageUrl: '',
-  traceId: 0,
   wifiDebugLogsAllowed: false,
 };
 
@@ -105,7 +103,6 @@ export const fakeLoginFlowFeedbackContext: FeedbackContext = {
   settingsSearchDoNotRecordMetrics: true,
   isInternalAccount: false,
   pageUrl: '',
-  traceId: 0,
   wifiDebugLogsAllowed: false,
 };
 
@@ -118,7 +115,6 @@ export const fakeInternalUserFeedbackContext: FeedbackContext = {
   settingsSearchDoNotRecordMetrics: false,
   isInternalAccount: true,
   pageUrl: 'chrome://tab/',
-  traceId: 1,
   wifiDebugLogsAllowed: false,
 };
 
@@ -131,7 +127,6 @@ export const fakeFeedbackContextWithExtraDiagnostics: FeedbackContext = {
   settingsSearchDoNotRecordMetrics: false,
   isInternalAccount: true,
   pageUrl: 'chrome://tab/',
-  traceId: 1,
   wifiDebugLogsAllowed: false,
 };
 export const fakePngData: number[] = [

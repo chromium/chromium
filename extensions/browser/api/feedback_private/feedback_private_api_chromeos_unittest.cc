@@ -467,7 +467,6 @@ TEST_F(FeedbackPrivateApiUnittest, SendFeedbackWithSysInfo) {
     "systemInformation": [
       {"key": "mem_usage_with_title", "value": "some sensitive info"}
     ],
-    "traceId": 9966,
     "useSystemWindowFrame": false
   }
 ])";
@@ -481,7 +480,6 @@ TEST_F(FeedbackPrivateApiUnittest, SendFeedbackWithSysInfo) {
                                        /*send_autofill_metadata=*/false};
   auto feedback_data = RunSendFeedbackFunction(args, expected_params);
 
-  EXPECT_EQ(9966, feedback_data->trace_id());
   EXPECT_EQ(1122, feedback_data->product_id());
   EXPECT_EQ("chrome_40px.svg", feedback_data->attached_filename());
   EXPECT_EQ("test-desc", feedback_data->description());
@@ -524,7 +522,6 @@ TEST_F(FeedbackPrivateApiUnittest, SendFeedbackWithoutSysInfo) {
                                        /*send_autofill_metadata=*/false};
   auto feedback_data = RunSendFeedbackFunction(args, expected_params);
 
-  EXPECT_EQ(0, feedback_data->trace_id());
   EXPECT_EQ(-1, feedback_data->product_id());
   EXPECT_EQ("", feedback_data->attached_filename());
   EXPECT_EQ("test-desc", feedback_data->description());
@@ -562,7 +559,6 @@ TEST_F(FeedbackPrivateApiUnittest, SendFeedbackV2WithOptionsTrue) {
     "sendHistograms": true,
     "sendTabTitles": true,
     "systemInformation": [],
-    "traceId": 9966,
     "useSystemWindowFrame": false
   },
   true,
@@ -578,7 +574,6 @@ TEST_F(FeedbackPrivateApiUnittest, SendFeedbackV2WithOptionsTrue) {
                                        /*send_autofill_metadata=*/false};
   auto feedback_data = RunSendFeedbackFunction(args, expected_params);
 
-  EXPECT_EQ(9966, feedback_data->trace_id());
   EXPECT_EQ(1122, feedback_data->product_id());
   EXPECT_EQ("chrome_40px.svg", feedback_data->attached_filename());
   EXPECT_EQ("test-desc", feedback_data->description());
@@ -625,7 +620,6 @@ TEST_F(FeedbackPrivateApiUnittest, SendFeedbackV2WithOptionsFalse) {
                                        /*send_autofill_metadata=*/false};
   auto feedback_data = RunSendFeedbackFunction(args, expected_params);
 
-  EXPECT_EQ(0, feedback_data->trace_id());
   EXPECT_EQ(-1, feedback_data->product_id());
   EXPECT_EQ("", feedback_data->attached_filename());
   EXPECT_EQ("test-desc", feedback_data->description());
@@ -663,7 +657,6 @@ TEST_F(FeedbackPrivateApiUnittest, SendFeedbackWithAutofillInfo) {
     "sendHistograms": true,
     "sendTabTitles": true,
     "systemInformation": [],
-    "traceId": 9966,
     "useSystemWindowFrame": false
   }
 ])";
@@ -677,7 +670,6 @@ TEST_F(FeedbackPrivateApiUnittest, SendFeedbackWithAutofillInfo) {
                                        /*send_autofill_metadata=*/true};
   auto feedback_data = RunSendFeedbackFunction(args, expected_params);
 
-  EXPECT_EQ(9966, feedback_data->trace_id());
   EXPECT_EQ(1122, feedback_data->product_id());
   EXPECT_EQ("chrome_40px.svg", feedback_data->attached_filename());
   EXPECT_EQ("test-desc", feedback_data->description());

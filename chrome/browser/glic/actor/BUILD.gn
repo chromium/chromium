@@ -38,7 +38,7 @@ source_set("actor") {
     "//components/critical_actions/core/browser",
     "//components/enterprise/buildflags",
     "//components/enterprise/connectors/core",
-    "//components/feedback/content",
+    "//components/feedback",
     "//components/tabs:public",
     "//mojo/public/mojom/base:protobuf_support",
   ]

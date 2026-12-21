@@ -815,7 +815,6 @@ source_set("impl") {
     "//components/favicon/content",
     "//components/feature_engagement/public:feature_constants",
     "//components/feedback",
-    "//components/feedback/content",
     "//components/gcm_driver/crypto",
     "//components/google/core/common",
     "//components/input",

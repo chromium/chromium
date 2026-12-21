@@ -14,18 +14,11 @@
 #include "components/feedback/feedback_common.h"
 #include "components/feedback/feedback_uploader.h"
 
-namespace base {
-class RefCountedString;
-}
-
-class TracingManager;
-
 namespace feedback {
 
 class FeedbackData : public FeedbackCommon {
  public:
-  FeedbackData(base::WeakPtr<feedback::FeedbackUploader> uploader,
-               TracingManager* tracing_manager);
+  explicit FeedbackData(base::WeakPtr<feedback::FeedbackUploader> uploader);
 
   FeedbackData(const FeedbackData&) = delete;
   FeedbackData& operator=(const FeedbackData&) = delete;
@@ -59,19 +52,11 @@ class FeedbackData : public FeedbackCommon {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     return attached_filename_;
   }
-  int trace_id() const {
-    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    return trace_id_;
-  }
 
   // Setters
   void set_attached_filename(const std::string& attached_filename) {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     attached_filename_ = attached_filename;
-  }
-  void set_trace_id(int trace_id) {
-    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    trace_id_ = trace_id;
   }
 
  private:
@@ -80,9 +65,6 @@ class FeedbackData : public FeedbackCommon {
   // Called once a compression operation is complete.
   void OnCompressComplete();
 
-  void OnGetTraceData(int trace_id,
-                      scoped_refptr<base::RefCountedString> trace_data);
-
   SEQUENCE_CHECKER(sequence_checker_);
 
   // The uploader_ is tied to a profile. When the profile is deleted, the
@@ -90,9 +72,6 @@ class FeedbackData : public FeedbackCommon {
   base::WeakPtr<feedback::FeedbackUploader> uploader_;
 
   std::string attached_filename_ GUARDED_BY_CONTEXT(sequence_checker_);
-
-  base::WeakPtr<TracingManager> tracing_manager_;
-  int trace_id_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
 
   int pending_op_count_ GUARDED_BY_CONTEXT(sequence_checker_) = 1;
   bool report_sent_ GUARDED_BY_CONTEXT(sequence_checker_) = false;

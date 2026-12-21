@@ -34,7 +34,6 @@ declare namespace chrome {
       pageUrl?: string;
       productId?: number;
       screenshot?: Blob;
-      traceId?: number;
       systemInformation?: LogsMapEntry[];
       sendHistograms?: boolean;
       flow?: FeedbackFlow;

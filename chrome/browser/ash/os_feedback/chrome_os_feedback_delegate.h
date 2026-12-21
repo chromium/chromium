@@ -50,7 +50,6 @@ class ChromeOsFeedbackDelegate : public OsFeedbackDelegate {
   std::optional<GURL> GetLastActivePageUrl() override;
   std::optional<std::string> GetSignedInUserEmail() const override;
   bool IsWifiDebugLogsAllowed() const override;
-  int GetPerformanceTraceId() override;
   void GetScreenshotPng(GetScreenshotPngCallback callback) override;
   void SendReport(os_feedback_ui::mojom::ReportPtr report,
                   SendReportCallback callback) override;

@@ -448,8 +448,8 @@ bool ReadAloudService::SendAiPlaybackFeedback(
     ai_metadata.Set("reasons", base::JoinString(reason_names, ","));
   }
 
-  auto feedback_data = base::MakeRefCounted<feedback::FeedbackData>(
-      uploader->AsWeakPtr(), /*tracing_manager=*/nullptr);
+  auto feedback_data =
+      base::MakeRefCounted<feedback::FeedbackData>(uploader->AsWeakPtr());
   feedback_data->set_product_id(feedback::kChromeBrowserProductId);
   feedback_data->set_category_tag(std::string(surface_info.bucket));
   if (surface_info.sends_page_url) {

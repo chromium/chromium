@@ -341,7 +341,6 @@ export class FeedbackFlowElement extends PolymerElement {
           feedbackInfo.settingsSearchDoNotRecordMetrics ?? false,
       isInternalAccount: feedbackInfo.isInternalAccount ?? false,
       wifiDebugLogsAllowed: false,
-      traceId: feedbackInfo.traceId ?? 0,
       pageUrl: feedbackInfo.pageUrl ?? '',
       fromAutofill: feedbackInfo.fromAutofill ?? false,
       autofillMetadata: feedbackInfo.autofillMetadata ?

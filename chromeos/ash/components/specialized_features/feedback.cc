@@ -67,8 +67,8 @@ void SendFeedback(feedback::FeedbackUploader& uploader,
                   std::string description,
                   std::optional<std::string> image,
                   std::optional<std::string> image_mime_type) {
-  auto feedback_data = base::MakeRefCounted<feedback::FeedbackData>(
-      uploader.AsWeakPtr(), /*tracing_manager=*/nullptr);
+  auto feedback_data =
+      base::MakeRefCounted<feedback::FeedbackData>(uploader.AsWeakPtr());
 
   feedback_data->set_product_id(product_id);
   feedback_data->set_include_chrome_platform(false);

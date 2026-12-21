@@ -25,8 +25,6 @@ static_library("feedback") {
     "system_logs/system_logs_fetcher.h",
     "system_logs/system_logs_source.cc",
     "system_logs/system_logs_source.h",
-    "tracing_manager.cc",
-    "tracing_manager.h",
   ]
 
   public_deps = [ "//base" ]

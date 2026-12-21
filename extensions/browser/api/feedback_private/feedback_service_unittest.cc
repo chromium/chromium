@@ -207,8 +207,8 @@ class FeedbackServiceTest : public ApiUnitTest {
     mock_uploader_ = std::make_unique<StrictMock<MockFeedbackUploader>>(
         /*is_off_the_record=*/false, scoped_temp_dir_.GetPath(),
         test_shared_loader_factory_);
-    feedback_data_ = base::MakeRefCounted<FeedbackData>(
-        mock_uploader_->AsWeakPtr(), nullptr);
+    feedback_data_ =
+        base::MakeRefCounted<FeedbackData>(mock_uploader_->AsWeakPtr());
   }
 
   void TearDown() override {

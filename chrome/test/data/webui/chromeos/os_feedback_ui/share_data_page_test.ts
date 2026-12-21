@@ -164,12 +164,6 @@ suite('shareDataPageTestSuite', () => {
     // System info label is a localized string in HTML format.
     assertTrue(getElementContent('#sysInfoCheckboxLabel').length > 0);
 
-    // Performance trace label is a localized string in HTML format.
-    assertTrue(getElementContent('#performanceTraceCheckboxLabel').length > 0);
-
-    // Performance trace label is a localized string in HTML format.
-    assertTrue(getElementContent('#performanceTraceCheckboxLabel').length > 0);
-
     // Privacy note is a long localized string in HTML format.
     assertTrue(page.i18nExists('privacyNote'));
     assertEquals(
@@ -300,41 +294,6 @@ suite('shareDataPageTestSuite', () => {
 
     // Change it back otherwise it will effect other tests.
     fakeFeedbackContext.pageUrl = 'chrome://tab/';
-  });
-
-  // Test that the performanceTraceContainer section is hidden when the trace id
-  // is zero.
-  test('performanceTraceContainerHidden', async () => {
-    await initializePage();
-    // Trace id will be zero in this context.
-    page.feedbackContext = fakeEmptyFeedbackContext;
-
-    // The performanceTraceContainer section should be hidden
-    const performanceTraceContainer =
-        strictQuery('#performanceTraceContainer', page.shadowRoot, HTMLElement);
-    assertTrue(!!performanceTraceContainer);
-    assertFalse(isVisible(performanceTraceContainer));
-
-    // Now use the context with a non-zero trace id.
-    page.feedbackContext = fakeFeedbackContext;
-    // The performanceTraceContainer section should be visible
-    assertTrue(isVisible(performanceTraceContainer));
-  });
-
-  // Test clicking performanceTraceLink link.
-  test('performanceTraceLink', async () => {
-    await initializePage();
-
-    // Set up performance trace id.
-    page.feedbackContext = fakeFeedbackContext;
-
-    const link =
-        strictQuery('#performanceTraceLink', page.shadowRoot, HTMLElement);
-
-    assertEquals('_blank', link.getAttribute('target'));
-    // Performance trace id is the last number in the URL, which is 1.
-    assertEquals(
-        'chrome://slow_trace/tracing.zip#1', link.getAttribute('href'));
   });
 
   /**
@@ -480,38 +439,6 @@ suite('shareDataPageTestSuite', () => {
 
     assertFalse(!!request!.feedbackContext.email);
     assertFalse(request!.includeScreenshot);
-  });
-
-  /**
-   * Test that when the send button is clicked, an on-continue is fired.
-   * Case 5: Send performance trace id.
-   */
-  test('SendPerformanceTraceId', async () => {
-    await initializePage();
-    page.feedbackContext = fakeFeedbackContext;
-
-    strictQuery('#performanceTraceCheckbox', page.shadowRoot, CrCheckboxElement)
-        .checked = true;
-
-    const report = (await clickSendAndWait(page)).detail.report;
-
-    assertEquals(fakeFeedbackContext.traceId, report!.feedbackContext.traceId);
-  });
-
-  /**
-   * Test that when the send button is clicked, an on-continue is fired.
-   * Case 6: Don't send performance trace id.
-   */
-  test('DontSendPerformanceTraceId', async () => {
-    await initializePage();
-    page.feedbackContext = fakeFeedbackContext;
-
-    strictQuery('#performanceTraceCheckbox', page.shadowRoot, CrCheckboxElement)
-        .checked = false;
-
-    const report = (await clickSendAndWait(page)).detail.report;
-
-    assertEquals(0, report!.feedbackContext.traceId);
   });
 
   /**

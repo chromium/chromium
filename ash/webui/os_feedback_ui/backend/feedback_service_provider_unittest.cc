@@ -34,7 +34,6 @@ constexpr char kFeedbackAppPostSubmitAction[] =
 // set false to use kSignedInUserEmail as signed in email.
 bool kUseInternalUserEmail = false;
 constexpr bool kIsInternalEmail = true;
-constexpr int kPerformanceTraceId = 1;
 constexpr uint8_t kFakePngData[] = {42, 22, 26, 13, 7, 16, 8, 2};
 
 using FeedbackAppPostSubmitAction =
@@ -63,8 +62,6 @@ class TestOsFeedbackDelegate : public OsFeedbackDelegate {
   }
 
   bool IsWifiDebugLogsAllowed() const override { return false; }
-
-  int GetPerformanceTraceId() override { return kPerformanceTraceId; }
 
   void GetScreenshotPng(GetScreenshotPngCallback callback) override {
     std::move(callback).Run(
@@ -140,7 +137,6 @@ TEST_F(FeedbackServiceProviderTest, GetFeedbackContext) {
             internal_feedback_context->email.value());
   EXPECT_EQ(kPageUrl, internal_feedback_context->page_url.value().spec());
   EXPECT_EQ(kIsInternalEmail, internal_feedback_context->is_internal_account);
-  EXPECT_EQ(kPerformanceTraceId, internal_feedback_context->trace_id);
 
   kUseInternalUserEmail = false;
   auto feedback_context = GetFeedbackContextAndWait();
@@ -148,7 +144,6 @@ TEST_F(FeedbackServiceProviderTest, GetFeedbackContext) {
   EXPECT_EQ(kSignedInUserEmail, feedback_context->email.value());
   EXPECT_EQ(kPageUrl, feedback_context->page_url.value().spec());
   EXPECT_FALSE(feedback_context->is_internal_account);
-  EXPECT_EQ(kPerformanceTraceId, feedback_context->trace_id);
   EXPECT_FALSE(feedback_context->wifi_debug_logs_allowed);
 }
 // Test that GetScreenshotPng returns a response with correct status.
