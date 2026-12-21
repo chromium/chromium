@@ -58,12 +58,11 @@ OverlayWindowAndroid::~OverlayWindowAndroid() {
   GetWindowMap().erase(token_);
 }
 
-void OverlayWindowAndroid::Initialize(
-    JNIEnv* env,
-    jni_zero::JavaRef<jobject> self,
-    jni_zero::JavaRef<jobject> jwindow_android) {
+void OverlayWindowAndroid::Initialize(JNIEnv* env,
+                                      jni_zero::JavaRef<jobject> self,
+                                      ui::WindowAndroid* window_android) {
   java_ref_ = jni_zero::ScopedJavaGlobalWeakRef(env, self);
-  window_android_ = ui::WindowAndroid::FromJavaWindowAndroid(jwindow_android);
+  window_android_ = window_android;
   window_android_->AddObserver(this);
 
   SetPlaybackStateJava(playback_state_);
@@ -247,14 +246,14 @@ JNI_VideoOverlayActivity_OnActivityStart(
     JNIEnv* env,
     jni_zero::JavaRef<JUnguessableToken> j_token,
     jni_zero::JavaRef<jobject> self,
-    jni_zero::JavaRef<jobject> window) {
+    jni_zero::JavaRef<JWindowAndroid> window) {
   auto token = base::android::UnguessableTokenAndroid::FromJavaUnguessableToken(
       env, j_token);
   OverlayWindowAndroid* thiz = OverlayWindowAndroid::FromToken(token);
   if (!thiz) {
     return nullptr;
   }
-  thiz->Initialize(env, self, window);
+  thiz->Initialize(env, self, ui::WindowAndroid::FromJavaWindowAndroid(window));
   return jni_zero::MakeRaw(thiz);
 }
 

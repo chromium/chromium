@@ -329,7 +329,7 @@ void MessageWrapper::SetMessageEnqueued(
 
 const SkBitmap MessageWrapper::GetIconBitmap() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> bitmap =
+  jni_zero::ScopedJavaLocalRef<JBitmap> bitmap =
       Java_MessageWrapper_getIconBitmap(env, java_message_wrapper_);
   gfx::JavaBitmap java_bitmap_lock(bitmap);
   return gfx::CreateSkBitmapFromJavaBitmap(java_bitmap_lock);

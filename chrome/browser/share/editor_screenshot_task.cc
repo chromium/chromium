@@ -43,7 +43,7 @@ static void JNI_EditorScreenshotTask_SnapshotCallback(
 static void JNI_EditorScreenshotTask_GrabWindowSnapshotAsync(
     JNIEnv* env,
     JavaRef<jobject> jcallback,
-    JavaRef<jobject> jwindow_android,
+    JavaRef<JWindowAndroid> jwindow_android,
     int32_t window_width,
     int32_t window_height) {
   ui::WindowAndroid* window_android =

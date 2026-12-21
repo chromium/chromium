@@ -552,7 +552,7 @@ AccountInfo ConvertFromJavaAccountInfo(
       !hosted_domain.empty()) {
     builder.SetHostedDomain(hosted_domain);
   }
-  if (jni_zero::ScopedJavaLocalRef<jobject> account_image =
+  if (jni_zero::ScopedJavaLocalRef<JBitmap> account_image =
           signin::Java_AccountInfo_getAccountImage(env, j_account_info);
       !account_image.is_null()) {
     const gfx::JavaBitmap account_image_bitmap(account_image);

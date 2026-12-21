@@ -99,7 +99,7 @@ ASSERT_ENUM_EQ(BITMAP_FORMAT_RGB_565, ANDROID_BITMAP_FORMAT_RGB_565);
 
 #undef ASSERT_ENUM_EQ
 
-JavaBitmap::JavaBitmap(JavaRef<jobject> bitmap) {
+JavaBitmap::JavaBitmap(JavaRef<JBitmap> bitmap) {
   JNIEnv* env = AttachCurrentThread();
   bitmap_.Reset(env, bitmap);
   CHECK_EQ(AndroidBitmap_lockPixels(env, bitmap_.obj(),
@@ -121,7 +121,7 @@ JavaBitmap::~JavaBitmap() {
            ANDROID_BITMAP_RESULT_SUCCESS);
 }
 
-ScopedJavaLocalRef<jobject> ConvertToJavaBitmap(const SkBitmap& skbitmap,
+ScopedJavaLocalRef<JBitmap> ConvertToJavaBitmap(const SkBitmap& skbitmap,
                                                 OomBehavior reaction) {
   DCHECK(!skbitmap.isNull());
   DCHECK_GT(skbitmap.width(), 0);
@@ -130,7 +130,7 @@ ScopedJavaLocalRef<jobject> ConvertToJavaBitmap(const SkBitmap& skbitmap,
   BitmapFormat java_bitmap_format =
       SkColorTypeToBitmapFormat(skbitmap.colorType());
 
-  ScopedJavaLocalRef<jobject> jbitmap = Java_BitmapHelper_createBitmap(
+  ScopedJavaLocalRef<JBitmap> jbitmap = Java_BitmapHelper_createBitmap(
       AttachCurrentThread(), skbitmap.width(), skbitmap.height(),
       java_bitmap_format, reaction == OomBehavior::kReturnNullOnOom);
   if (!jbitmap) {

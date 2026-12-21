@@ -18,8 +18,10 @@ TestViewAndroidDelegate::~TestViewAndroidDelegate() {}
 
 void TestViewAndroidDelegate::SetupTestDelegate(ui::ViewAndroid* view_android) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  auto test_delegate = Java_TestViewAndroidDelegate_create(env);
-  view_android->SetDelegate(test_delegate);
+  auto test_delegate = TestViewAndroidDelegateJni::create(env);
+  // TestViewAndroidDelegate extends ViewAndroidDelegate, and JNI mirror types
+  // have a flat inheritance hierarchy.
+  view_android->SetDelegate(test_delegate.As<JViewAndroidDelegate>());
   j_delegate_.Reset(env, test_delegate);
 }
 

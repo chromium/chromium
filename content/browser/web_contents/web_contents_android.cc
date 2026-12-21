@@ -288,7 +288,7 @@ ScopedJavaLocalRef<jobject> WebContentsAndroid::GetTopLevelNativeWindow(
 
 void WebContentsAndroid::SetTopLevelNativeWindow(
     JNIEnv* env,
-    JavaRef<jobject> jwindow_android) {
+    JavaRef<JWindowAndroid> jwindow_android) {
   ui::WindowAndroid* window =
       ui::WindowAndroid::FromJavaWindowAndroid(jwindow_android);
   auto* old_window = web_contents_->GetTopLevelNativeWindow();
@@ -304,7 +304,7 @@ void WebContentsAndroid::SetTopLevelNativeWindow(
 
 void WebContentsAndroid::SetViewAndroidDelegate(
     JNIEnv* env,
-    JavaRef<jobject> jview_delegate) {
+    JavaRef<JViewAndroidDelegate> jview_delegate) {
   ui::ViewAndroid* view_android = web_contents_->GetView()->GetNativeView();
   view_android->SetDelegate(jview_delegate);
 }

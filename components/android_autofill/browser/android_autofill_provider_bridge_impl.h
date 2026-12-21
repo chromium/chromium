@@ -13,6 +13,7 @@
 #include "base/containers/span.h"
 #include "base/memory/raw_ref.h"
 #include "components/android_autofill/browser/android_autofill_provider_bridge.h"
+#include "components/android_autofill/browser/jni_headers/AutofillProvider_shared_jni.h"
 #include "components/autofill/core/common/mojom/autofill_types.mojom.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -71,7 +72,7 @@ class AndroidAutofillProviderBridgeImpl : public AndroidAutofillProviderBridge {
   // anchor rect for `anchor_view` to the specified bounds. Invoked when opening
   // a datalist popup.
   void SetAnchorViewRect(JNIEnv* env,
-                         jni_zero::JavaRef<jobject> anchor_view,
+                         jni_zero::JavaRef<JView> anchor_view,
                          float x,
                          float y,
                          float width,

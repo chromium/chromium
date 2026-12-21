@@ -248,13 +248,12 @@ void AndroidAutofillProviderBridgeImpl::OnAcceptDataListSuggestion(
 
 void AndroidAutofillProviderBridgeImpl::SetAnchorViewRect(
     JNIEnv* env,
-    JavaRef<jobject> anchor_view,
+    JavaRef<JView> anchor_view,
     float x,
     float y,
     float width,
     float height) {
-  delegate_->SetAnchorViewRect(ScopedJavaLocalRef<jobject>(env, anchor_view),
-                               gfx::RectF(x, y, width, height));
+  delegate_->SetAnchorViewRect(anchor_view, gfx::RectF(x, y, width, height));
 }
 
 void AndroidAutofillProviderBridgeImpl::OnShowBottomSheetResult(

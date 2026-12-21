@@ -58,7 +58,7 @@ SkBitmap TabFavicon::GetBitmapForTab(TabAndroid* tab_android,
     return SkBitmap();
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> bitmap =
+  ScopedJavaLocalRef<JBitmap> bitmap =
       Java_TabFavicon_getBitmapWithFallback(env, tab_android, allow_fallback);
   if (bitmap.is_null()) {
     return SkBitmap();
@@ -94,7 +94,10 @@ void TabFavicon::OnGetFaviconOrFallbackFinished(
     jni_zero::JavaRef<jobject> j_bitmap) {
   SkBitmap bitmap;
   if (!j_bitmap.is_null()) {
-    bitmap = gfx::CreateSkBitmapFromJavaBitmap(gfx::JavaBitmap(j_bitmap));
+    // The untyped `ToJniCallback(env, ...)` overload requires
+    // `JavaRef<jobject>`.
+    bitmap = gfx::CreateSkBitmapFromJavaBitmap(
+        gfx::JavaBitmap(j_bitmap.As<JBitmap>()));
   }
 
   std::move(callback).Run(bitmap);

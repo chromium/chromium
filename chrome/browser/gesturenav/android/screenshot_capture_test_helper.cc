@@ -20,7 +20,7 @@ void OnNavScreenshotAvailableForTesting(int nav_entry_index,
                                         const SkBitmap& bitmap,
                                         bool requested,
                                         SkBitmap& out_override_bitmap) {
-  jni_zero::ScopedJavaLocalRef<jobject> override_bitmap =
+  jni_zero::ScopedJavaLocalRef<JBitmap> override_bitmap =
       Java_ScreenshotCaptureTestHelper_onNavScreenshotAvailable(
           jni_zero::AttachCurrentThread(), java_handler_for_testing_,
           nav_entry_index,

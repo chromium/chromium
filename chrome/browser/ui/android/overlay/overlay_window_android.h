@@ -97,7 +97,7 @@ class OverlayWindowAndroid : public content::VideoOverlayWindow,
 
   virtual void Initialize(JNIEnv* env,
                           jni_zero::JavaRef<jobject> self,
-                          jni_zero::JavaRef<jobject> jwindow_android);
+                          ui::WindowAndroid* window_android);
 
   void OnWindowDestroyedJava();
   void UpdateVideoSizeJava(int width, int height);

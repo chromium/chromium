@@ -469,9 +469,8 @@ void AndroidAutofillProvider::OnAcceptDatalistSuggestion(
   }
 }
 
-void AndroidAutofillProvider::SetAnchorViewRect(
-    jni_zero::JavaRef<jobject> anchor,
-    const gfx::RectF& bounds) {
+void AndroidAutofillProvider::SetAnchorViewRect(jni_zero::JavaRef<JView> anchor,
+                                                const gfx::RectF& bounds) {
   if (ui::ViewAndroid* view_android = web_contents()->GetNativeView()) {
     view_android->SetAnchorRect(anchor, bounds);
   }

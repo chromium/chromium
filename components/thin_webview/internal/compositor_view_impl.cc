@@ -29,7 +29,7 @@ const int kPixelFormatUnknown = 0;
 static jni_zero::JniUniquePtr<CompositorViewImpl> JNI_CompositorViewImpl_Init(
     JNIEnv* env,
     JavaRef<jobject> obj,
-    JavaRef<jobject> jwindow_android,
+    JavaRef<JWindowAndroid> jwindow_android,
     int32_t java_background_color) {
   ui::WindowAndroid* window_android =
       ui::WindowAndroid::FromJavaWindowAndroid(jwindow_android);

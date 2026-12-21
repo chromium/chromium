@@ -31,8 +31,7 @@ namespace {
 SkBitmap ExtractImage(JNIEnv* env,
                       JavaRef<jobjectArray> j_resources,
                       int index) {
-  auto j_image = jni_zero::AdoptRef(
-      env, env->GetObjectArrayElement(j_resources.obj(), index));
+  auto j_image = j_resources.GetAs<JBitmap>(env, index);
   return j_image.is_null()
              ? SkBitmap()
              : CreateSkBitmapFromJavaBitmap(gfx::JavaBitmap(j_image));

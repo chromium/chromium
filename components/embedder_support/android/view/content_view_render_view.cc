@@ -39,7 +39,7 @@ ContentViewRenderView::~ContentViewRenderView() = default;
 static jni_zero::JniUniquePtr<ContentViewRenderView>
 JNI_ContentViewRenderView_Init(JNIEnv* env,
                                JavaRef<jobject> obj,
-                               JavaRef<jobject> jroot_window_android) {
+                               JavaRef<JWindowAndroid> jroot_window_android) {
   gfx::NativeWindow root_window =
       ui::WindowAndroid::FromJavaWindowAndroid(jroot_window_android);
   return jni_zero::MakeUnique<ContentViewRenderView>(env, obj, root_window);

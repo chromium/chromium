@@ -21,6 +21,8 @@
 #include "third_party/blink/public/mojom/input/input_handler.mojom-forward.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/browser_controls_offset_tag_definitions.h"
+#include "ui/android/ui_android_jni_headers/ViewAndroidDelegate_shared_jni.h"
+#include "ui/android/ui_android_jni_headers/WindowAndroid_shared_jni.h"
 #include "ui/gfx/gfx_jni_headers/BitmapHelper_shared_jni.h"
 
 class GURL;
@@ -60,10 +62,12 @@ class CONTENT_EXPORT WebContentsAndroid {
   // Methods called from Java
   void ClearNativeReference(JNIEnv* env);
   jni_zero::ScopedJavaLocalRef<jobject> GetTopLevelNativeWindow(JNIEnv* env);
-  void SetTopLevelNativeWindow(JNIEnv* env,
-                               jni_zero::JavaRef<jobject> jwindow_android);
-  void SetViewAndroidDelegate(JNIEnv* env,
-                              jni_zero::JavaRef<jobject> jview_delegate);
+  void SetTopLevelNativeWindow(
+      JNIEnv* env,
+      jni_zero::JavaRef<JWindowAndroid> jwindow_android);
+  void SetViewAndroidDelegate(
+      JNIEnv* env,
+      jni_zero::JavaRef<JViewAndroidDelegate> jview_delegate);
   jni_zero::ScopedJavaLocalRef<jobject> GetMainFrame(JNIEnv* env) const;
   jni_zero::ScopedJavaLocalRef<jobject> GetFocusedFrame(JNIEnv* env) const;
   bool IsFocusedElementEditable(JNIEnv* env);

@@ -117,7 +117,7 @@ void SelectPopup::ShowMenu(
       base::android::ToJavaArrayOfStrings(env, labels));
   ui::ViewAndroid* view = web_contents_->GetNativeView();
   popup_view_ = view->AcquireAnchorView();
-  const ScopedJavaLocalRef<jobject> popup_view = popup_view_.view();
+  const ScopedJavaLocalRef<JView> popup_view = popup_view_.view();
   if (popup_view.is_null())
     return;
 

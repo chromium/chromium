@@ -123,7 +123,7 @@ class AndroidAutofillProvider : public AutofillProvider,
   // AndroidAutofillProviderBridge::Delegate:
   void OnAutofillAvailable() override;
   void OnAcceptDatalistSuggestion(const std::u16string& value) override;
-  void SetAnchorViewRect(jni_zero::JavaRef<jobject> anchor,
+  void SetAnchorViewRect(jni_zero::JavaRef<JView> anchor,
                          const gfx::RectF& bounds) override;
   void OnShowBottomSheetResult(bool is_shown,
                                bool provided_autofill_structure) override;

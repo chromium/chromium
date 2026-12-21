@@ -79,7 +79,7 @@ class UI_ANDROID_EXPORT WindowAndroid : public ViewAndroid,
     WindowAndroid* get() { return window_; }
 
     void SetModalDialogManager(
-        jni_zero::ScopedJavaLocalRef<jobject> modal_dialog_manager);
+        jni_zero::ScopedJavaLocalRef<JModalDialogManager> modal_dialog_manager);
 
     void SetSoftKeyboardVisible(bool visible);
 
@@ -105,7 +105,7 @@ class UI_ANDROID_EXPORT WindowAndroid : public ViewAndroid,
   };
 
   static WindowAndroid* FromJavaWindowAndroid(
-      jni_zero::JavaRef<jobject> jwindow_android);
+      jni_zero::JavaRef<JWindowAndroid> jwindow_android);
 
   WindowAndroid(JNIEnv* env,
                 jni_zero::JavaRef<JWindowAndroid> obj,
@@ -149,7 +149,7 @@ class UI_ANDROID_EXPORT WindowAndroid : public ViewAndroid,
   void OnUpdateDisplayId(JNIEnv* env, int display_id);
   void OnSupportedRefreshRatesUpdated(
       JNIEnv* env,
-      jni_zero::JavaRef<jfloatArray> supported_refresh_rates);
+      jni_zero::JavaRef<JArray<float>> supported_refresh_rates);
   void OnAdaptiveRefreshRateInfoChanged(
       JNIEnv* env,
       bool supports_adaptive_refresh_rate,
@@ -179,7 +179,8 @@ class UI_ANDROID_EXPORT WindowAndroid : public ViewAndroid,
 
   // Intended for native browser tests.
   void SetModalDialogManagerForTesting(
-      jni_zero::ScopedJavaLocalRef<jobject> java_modal_dialog_manager);
+      jni_zero::ScopedJavaLocalRef<JModalDialogManager>
+          java_modal_dialog_manager);
 
   // Dispatches KeyEvent to the corresponding Java Activity.
   // `key_event_types` is the bit flags of ui_controls::AcceleratorState.

@@ -105,8 +105,7 @@ std::vector<SkBitmap> FakeModalDialogManagerBridge::GetMenuItemIcons() {
     int32_t len = java_icons.GetLength(env);
     icons.reserve(static_cast<size_t>(len));
     for (int32_t i = 0; i < len; ++i) {
-      jni_zero::ScopedJavaLocalRef<jobject> java_bitmap = jni_zero::AdoptRef(
-          env, env->GetObjectArrayElement(java_icons.obj(), i));
+      auto java_bitmap = java_icons.GetAs<JBitmap>(env, i);
       if (java_bitmap) {
         icons.push_back(
             gfx::CreateSkBitmapFromJavaBitmap(gfx::JavaBitmap(java_bitmap)));
@@ -120,7 +119,7 @@ std::vector<SkBitmap> FakeModalDialogManagerBridge::GetMenuItemIcons() {
 
 SkBitmap FakeModalDialogManagerBridge::GetTitleIcon() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> java_bitmap =
+  jni_zero::ScopedJavaLocalRef<JBitmap> java_bitmap =
       Java_FakeModalDialogManager_getTitleIcon(env, j_fake_manager_);
   if (java_bitmap.is_null()) {
     return SkBitmap();

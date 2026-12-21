@@ -730,7 +730,7 @@ SkBitmap WebContentsDelegateAndroid::MaybeCopyContentAreaAsBitmapSync() {
   if (obj.is_null()) {
     return SkBitmap();
   }
-  ScopedJavaLocalRef<jobject> bitmap =
+  ScopedJavaLocalRef<JBitmap> bitmap =
       Java_WebContentsDelegateAndroid_maybeCopyContentAreaAsBitmapSync(env,
                                                                        obj);
   if (bitmap.is_null()) {
@@ -753,7 +753,7 @@ SkBitmap WebContentsDelegateAndroid::
     return SkBitmap();
   }
   // Call Java's #getBackForwardTransitionFallbackUXInternalPageIcon via JNI.
-  ScopedJavaLocalRef<jobject> bitmap =
+  ScopedJavaLocalRef<JBitmap> bitmap =
       Java_WebContentsDelegateAndroid_getBackForwardTransitionFallbackUXInternalPageIcon(
           env, obj);
   if (bitmap.is_null()) {

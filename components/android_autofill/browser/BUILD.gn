@@ -117,10 +117,12 @@ static_library("android") {
     "form_field_data_android_bridge_impl.h",
     "select_option_android.h",
   ]
-  public_deps = [ ":browser" ]
+  public_deps = [
+    ":browser",
+    ":jni_headers",
+  ]
   deps = [
     ":features",
-    ":jni_headers",
     "//components/autofill/android:keyboard_suppressor",
     "//components/autofill/content/browser",
     "//components/credential_management:browser",

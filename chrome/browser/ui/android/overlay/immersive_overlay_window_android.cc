@@ -39,8 +39,8 @@ class ImmersiveOverlayWindowAndroid : public OverlayWindowAndroid {
 
   void Initialize(JNIEnv* env,
                   jni_zero::JavaRef<jobject> self,
-                  jni_zero::JavaRef<jobject> jwindow_android) override {
-    OverlayWindowAndroid::Initialize(env, self, jwindow_android);
+                  ui::WindowAndroid* window_android) override {
+    OverlayWindowAndroid::Initialize(env, self, window_android);
 
     if (immersive_options_) {
       SetImmersiveVideoOptionsJava(immersive_options_.value());

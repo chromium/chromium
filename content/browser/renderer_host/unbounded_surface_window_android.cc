@@ -288,7 +288,7 @@ bool UnboundedSurfaceWindowAndroid::InitWindow(
   }
   j_popup_window_ = jni_zero::ScopedJavaGlobalRef<jobject>(java_window);
 
-  jni_zero::ScopedJavaLocalRef<jobject> j_window_android =
+  jni_zero::ScopedJavaLocalRef<JWindowAndroid> j_window_android =
       Java_UnboundedSurfacePopupWindow_getWindowAndroid(env, j_popup_window_);
   window_android_ = ui::WindowAndroid::FromJavaWindowAndroid(j_window_android);
   if (!window_android_) {

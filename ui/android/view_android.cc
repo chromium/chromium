@@ -44,9 +44,10 @@ using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
 
-ViewAndroid::ScopedAnchorView::ScopedAnchorView(JNIEnv* env,
-                                                JavaRef<jobject> jview,
-                                                JavaRef<jobject> jdelegate) {
+ViewAndroid::ScopedAnchorView::ScopedAnchorView(
+    JNIEnv* env,
+    JavaRef<JView> jview,
+    JavaRef<JViewAndroidDelegate> jdelegate) {
   // If there's a view, then we need a delegate to remove it.
   CHECK(!jdelegate.is_null() || jview.is_null(), base::NotFatalUntil::M163);
   if (jview.is_null()) {
@@ -97,7 +98,7 @@ void ViewAndroid::ScopedAnchorView::Reset() {
   Java_ViewAndroidDelegate_onNativeReset(env, reinterpret_cast<intptr_t>(this));
 }
 
-const ScopedJavaLocalRef<jobject> ViewAndroid::ScopedAnchorView::view() const {
+ScopedJavaLocalRef<JView> ViewAndroid::ScopedAnchorView::view() const {
   if (!has_view_) {
     return nullptr;
   }
@@ -151,7 +152,7 @@ ViewAndroid::~ViewAndroid() {
   }
 }
 
-void ViewAndroid::SetDelegate(JavaRef<jobject> delegate) {
+void ViewAndroid::SetDelegate(JavaRef<JViewAndroidDelegate> delegate) {
   // A ViewAndroid may have its own delegate or otherwise will use the next
   // available parent's delegate.
   if (delegate.is_null()) {
@@ -284,16 +285,17 @@ void ViewAndroid::RemoveFromParent() {
 
 ViewAndroid::ScopedAnchorView ViewAndroid::AcquireAnchorView() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> delegate(GetViewAndroidDelegate(env));
+  ScopedJavaLocalRef<JViewAndroidDelegate> delegate(
+      GetViewAndroidDelegate(env));
   if (delegate.is_null()) {
     return ViewAndroid::ScopedAnchorView();
   }
 
-  return ViewAndroid::ScopedAnchorView(
-      env, Java_ViewAndroidDelegate_acquireView(env, delegate), delegate);
+  return ViewAndroid::ScopedAnchorView(env, delegate->acquireView(env),
+                                       delegate);
 }
 
-void ViewAndroid::SetAnchorRect(JavaRef<jobject> anchor,
+void ViewAndroid::SetAnchorRect(JavaRef<JView> anchor,
                                 const gfx::RectF& bounds_dip) {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> delegate(GetViewAndroidDelegate(env));
@@ -323,7 +325,7 @@ gfx::PointF ViewAndroid::ViewportDipToContainerPx(
   return gfx::PointF(x_px, y_px);
 }
 
-ScopedJavaLocalRef<jobject> ViewAndroid::GetContainerView() {
+ScopedJavaLocalRef<JView> ViewAndroid::GetContainerView() {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jobject> delegate(GetViewAndroidDelegate(env));
   if (delegate.is_null()) {
@@ -527,10 +529,10 @@ WindowAndroid* ViewAndroid::GetWindowAndroid() const {
   return parent_ ? parent_->GetWindowAndroid() : nullptr;
 }
 
-const ScopedJavaLocalRef<jobject> ViewAndroid::GetViewAndroidDelegate(
+ScopedJavaLocalRef<JViewAndroidDelegate> ViewAndroid::GetViewAndroidDelegate(
     JNIEnv* env) const {
   if (has_delegate_) {
-    const ScopedJavaLocalRef<jobject> delegate =
+    ScopedJavaLocalRef<JViewAndroidDelegate> delegate =
         Java_ViewAndroidDelegate_getDelegate(env,
                                              reinterpret_cast<intptr_t>(this));
     if (!delegate.is_null()) {
@@ -567,8 +569,8 @@ void ViewAndroid::RequestFocus() {
   Java_ViewAndroidDelegate_requestFocus(env, delegate);
 }
 
-bool ViewAndroid::StartDragAndDrop(JavaRef<jobject> jshadow_image,
-                                   JavaRef<jobject> jdrop_data,
+bool ViewAndroid::StartDragAndDrop(JavaRef<JBitmap> jshadow_image,
+                                   JavaRef<JDropDataAndroid> jdrop_data,
                                    int32_t cursor_offset_x,
                                    int32_t cursor_offset_y,
                                    int32_t drag_obj_rect_width,

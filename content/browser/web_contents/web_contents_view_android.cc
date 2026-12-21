@@ -595,7 +595,7 @@ void WebContentsViewAndroid::StartDragging(
   // TODO(crbug.com/40886472): Consolidate cursor_offset and drag_obj_rect with
   // drop_data.
 
-  ScopedJavaLocalRef<jobject> jdrop_data = ToJavaDropData(drop_data);
+  ScopedJavaLocalRef<JDropDataAndroid> jdrop_data = ToJavaDropData(drop_data);
   if (!native_view->StartDragAndDrop(
           gfx::ConvertToJavaBitmap(*bitmap), jdrop_data, cursor_offset.x(),
           cursor_offset.y(), drag_obj_rect.width(), drag_obj_rect.height())) {

@@ -64,7 +64,7 @@ bool AndroidBaseWindow::IsFullscreen() const {
 
 gfx::NativeWindow AndroidBaseWindow::GetNativeWindow() const {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> j_window_android =
+  ScopedJavaLocalRef<JWindowAndroid> j_window_android =
       Java_AndroidBaseWindow_getWindowAndroid(env, java_android_base_window_);
   return ui::WindowAndroid::FromJavaWindowAndroid(j_window_android);
 }
