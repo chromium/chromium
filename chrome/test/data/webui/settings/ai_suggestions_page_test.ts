@@ -141,6 +141,9 @@ suite('SuggestionsPage', function() {
         subpage.shadowRoot.querySelector<HTMLAnchorElement>('#learnMoreLink');
     assertTrue(!!learnMoreLink);
     assertEquals('https://support.google.com/chrome?p=', learnMoreLink.href);
+    // Prevent the link from opening a new tab, which backgrounds the test tab
+    // and slows down remaining test code.
+    learnMoreLink.addEventListener('click', e => e.preventDefault());
     learnMoreLink.click();
 
     await assertFeatureInteractionMetrics(
@@ -156,6 +159,9 @@ suite('SuggestionsPage', function() {
             '#syncSettingsLink');
     assertTrue(!!syncSettingsLink);
     assertEquals('chrome://settings/syncSetup', syncSettingsLink.href);
+    // Prevent the link from opening a new tab, which backgrounds the test tab
+    // and slows down remaining test code.
+    syncSettingsLink.addEventListener('click', e => e.preventDefault());
     syncSettingsLink.click();
 
     await assertFeatureInteractionMetrics(
