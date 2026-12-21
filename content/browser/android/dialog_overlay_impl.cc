@@ -324,8 +324,9 @@ static void JNI_DialogOverlayImpl_NotifyDestroyedSynchronously(
   // `remote` goes out of scope.
 }
 
-static int32_t JNI_DialogOverlayImpl_RegisterSurface(JNIEnv* env,
-                                                     JavaRef<jobject> surface) {
+static int32_t JNI_DialogOverlayImpl_RegisterSurface(
+    JNIEnv* env,
+    JavaRef<JSurface> surface) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
   return gpu::GpuSurfaceTracker::Get()->AddSurfaceForNativeWidget(
       gpu::SurfaceRecord(gl::ScopedJavaSurface(surface, /*auto_release=*/false),

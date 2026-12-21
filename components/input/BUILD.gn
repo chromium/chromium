@@ -137,6 +137,7 @@ component("input") {
       "web_input_event_builders_android.cc",
       "web_input_event_builders_android.h",
     ]
+    public_deps += [ "//ui/gl:surface_jni_headers" ]
     deps += [
       "//components/input/android:jni_headers",
       "//gpu/config",

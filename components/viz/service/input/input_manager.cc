@@ -54,10 +54,11 @@ void ForwardVizInputTransferToken(
     const input::ScopedInputTransferToken& viz_input_token,
     const gpu::SurfaceHandle& surface_handle) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  auto viz_input_token_java = jni_zero::AdoptRef(
-      env, base::AndroidInputReceiverCompat::GetInstance()
-               .AInputTransferToken_toJavaFn(
-                   env, viz_input_token.a_input_transfer_token()));
+  jni_zero::ScopedJavaLocalRef<JInputTransferToken> viz_input_token_java =
+      jni_zero::AdoptRef(
+          env, base::AndroidInputReceiverCompat::GetInstance()
+                   .AInputTransferToken_toJavaFn(
+                       env, viz_input_token.a_input_transfer_token()));
 
   input::InputTokenForwarder::GetInstance()->ForwardVizInputTransferToken(
       surface_handle, viz_input_token_java);

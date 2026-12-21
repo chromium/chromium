@@ -424,6 +424,7 @@ component("gl") {
 
     libs = [ "android" ]
 
+    public_deps += [ ":surface_jni_headers" ]
     deps += [
       ":gl_jni_headers",
       "//third_party/angle:angle_gpu_info_util",

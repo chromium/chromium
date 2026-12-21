@@ -247,7 +247,7 @@ gl::ScopedJavaSurface ImageReaderGLOwner::CreateJavaSurface() const {
 
   // Get the java surface object from the Android native window.
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  auto j_surface =
+  jni_zero::ScopedJavaLocalRef<JSurface> j_surface =
       jni_zero::AdoptRef(env, ANativeWindow_toSurface(env, window));
   DCHECK(j_surface);
 
@@ -267,7 +267,7 @@ gl::ScopedJavaSurface ImageReaderGLOwner::CreateJaveSurfaceForTesting() {
   CHECK(window);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  auto j_surface =
+  jni_zero::ScopedJavaLocalRef<JSurface> j_surface =
       jni_zero::AdoptRef(env, ANativeWindow_toSurface(env, window));
   CHECK(j_surface);
 

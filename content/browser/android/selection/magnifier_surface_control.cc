@@ -38,7 +38,7 @@ static jni_zero::JniUniquePtr<MagnifierSurfaceControl>
 JNI_MagnifierSurfaceControl_Create(
     JNIEnv* env,
     jni_zero::JavaRef<JWebContentsImpl> j_web_contents,
-    jni_zero::JavaRef<jobject> j_surface_control,
+    jni_zero::JavaRef<JSurfaceControl> j_surface_control,
     float device_scale,
     int32_t width,
     int32_t height,
@@ -60,7 +60,7 @@ JNI_MagnifierSurfaceControl_Create(
 
 MagnifierSurfaceControl::MagnifierSurfaceControl(
     WebContentsImpl* web_contents,
-    jni_zero::JavaRef<jobject> j_surface_control,
+    jni_zero::JavaRef<JSurfaceControl> j_surface_control,
     float device_scale,
     int width,
     int height,

@@ -8,9 +8,9 @@
 #include <jni.h>
 
 #include "base/functional/callback.h"
+#include "components/webxr/android/xr_jni_headers/XrSessionCoordinator_shared_jni.h"
 #include "device/vr/android/xr_java_coordinator.h"
 #include "third_party/jni_zero/jni_zero.h"
-#include "ui/android/ui_android_jni_headers/WindowAndroid_shared_jni.h"
 
 namespace webxr {
 
@@ -64,7 +64,7 @@ class XrSessionCoordinator : public device::XrJavaCoordinator {
 
   // Methods called from the Java side.
   void OnDrawingSurfaceReady(JNIEnv* env,
-                             jni_zero::JavaRef<jobject> surface,
+                             jni_zero::JavaRef<JSurface> surface,
                              jni_zero::JavaRef<JWindowAndroid> root_window,
                              int rotation,
                              int width,

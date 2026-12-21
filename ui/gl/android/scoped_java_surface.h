@@ -11,6 +11,7 @@
 
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/gl/gl_export.h"
+#include "ui/gl/surface_jni_headers/Surface_shared_jni.h"
 
 namespace gl {
 
@@ -23,7 +24,7 @@ class GL_EXPORT ScopedJavaSurface {
   ScopedJavaSurface(std::nullptr_t);
 
   // Wraps an existing Java Surface object in a ScopedJavaSurface.
-  ScopedJavaSurface(jni_zero::JavaRef<jobject> surface, bool auto_release);
+  ScopedJavaSurface(jni_zero::JavaRef<JSurface> surface, bool auto_release);
 
   // Move constructor. Take the surface from another ScopedJavaSurface object,
   // the latter no longer owns the surface afterwards.
@@ -45,7 +46,9 @@ class GL_EXPORT ScopedJavaSurface {
   // Checks whether this object references a valid surface.
   bool IsValid() const;
 
-  const jni_zero::JavaRef<jobject>& j_surface() const { return j_surface_; }
+  // Returned by const ref because callers forward it as a `const JavaRef&` and
+  // pass it to gmock `ReturnRef()`.
+  const jni_zero::JavaRef<JSurface>& j_surface() const { return j_surface_; }
 
  private:
   // Performs destructive move from |other| to this.
@@ -54,7 +57,7 @@ class GL_EXPORT ScopedJavaSurface {
 
   bool auto_release_ = true;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> j_surface_;
+  jni_zero::ScopedJavaGlobalRef<JSurface> j_surface_;
 };
 
 }  // namespace gl

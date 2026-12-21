@@ -16,7 +16,7 @@ namespace gl {
 ScopedJavaSurfaceControl::ScopedJavaSurfaceControl() = default;
 
 ScopedJavaSurfaceControl::ScopedJavaSurfaceControl(
-    jni_zero::JavaRef<jobject> j_surface_control,
+    jni_zero::JavaRef<JSurfaceControl> j_surface_control,
     bool release_on_destroy)
     : j_surface_control_(j_surface_control),
       release_on_destroy_(release_on_destroy) {}
@@ -47,7 +47,7 @@ ScopedJavaSurfaceControl ScopedJavaSurfaceControl::CopyRetainOwnership() const {
   return ScopedJavaSurfaceControl(j_surface_control_, false);
 }
 
-jni_zero::ScopedJavaGlobalRef<jobject>
+jni_zero::ScopedJavaGlobalRef<JSurfaceControl>
 ScopedJavaSurfaceControl::TakeJavaSurfaceControl(bool& release_on_destroy) {
   release_on_destroy = release_on_destroy_;
   release_on_destroy_ = false;

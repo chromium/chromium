@@ -50,21 +50,21 @@ bool JNI_SurfaceWrapper_getWrapsSurface(JNIEnv* env,
   return Java_SurfaceWrapper_getWrapsSurface(env, obj);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> JNI_SurfaceWrapper_takeSurface(
+jni_zero::ScopedJavaLocalRef<JSurface> JNI_SurfaceWrapper_takeSurface(
     JNIEnv* env,
     jni_zero::JavaRef<jobject> obj) {
   return Java_SurfaceWrapper_takeSurface(env, obj);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> JNI_SurfaceWrapper_takeSurfaceControl(
-    JNIEnv* env,
-    jni_zero::JavaRef<jobject> obj) {
+jni_zero::ScopedJavaLocalRef<JSurfaceControl>
+JNI_SurfaceWrapper_takeSurfaceControl(JNIEnv* env,
+                                      jni_zero::JavaRef<jobject> obj) {
   return Java_SurfaceWrapper_takeSurfaceControl(env, obj);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> JNI_SurfaceWrapper_getBrowserInputToken(
-    JNIEnv* env,
-    jni_zero::JavaRef<jobject> obj) {
+jni_zero::ScopedJavaLocalRef<JInputTransferToken>
+JNI_SurfaceWrapper_getBrowserInputToken(JNIEnv* env,
+                                        jni_zero::JavaRef<jobject> obj) {
   return Java_SurfaceWrapper_getBrowserInputToken(env, obj);
 }
 

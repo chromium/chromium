@@ -139,7 +139,7 @@ void XrSessionCoordinator::EndSession(
 
 void XrSessionCoordinator::OnDrawingSurfaceReady(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> surface,
+    jni_zero::JavaRef<JSurface> surface,
     jni_zero::JavaRef<JWindowAndroid> java_root_window,
     int rotation,
     int width,

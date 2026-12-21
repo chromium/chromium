@@ -574,7 +574,7 @@ ContextManager::ContextManager() = default;
 ContextManager::~ContextManager() = default;
 
 void ContextManager::SetSurface(JNIEnv* env,
-                                jni_zero::JavaRef<jobject> surface,
+                                jni_zero::JavaRef<JSurface> surface,
                                 int width,
                                 int height) {
   if (!java_surface_.IsEmpty()) {
@@ -586,7 +586,7 @@ void ContextManager::SetSurface(JNIEnv* env,
 }
 
 void ContextManager::SetOverlaysSurface(JNIEnv* env,
-                                        jni_zero::JavaRef<jobject> surface) {
+                                        jni_zero::JavaRef<JSurface> surface) {
   overlays_manager_.SetSurface(current_functor_, env, surface);
 }
 
@@ -609,7 +609,7 @@ void ContextManager::Sync(JNIEnv* env, int functor, bool apply_force_dark) {
 }
 
 void ContextManager::CreateContext(JNIEnv* env,
-                                   jni_zero::JavaRef<jobject> surface,
+                                   jni_zero::JavaRef<JSurface> surface,
                                    int width,
                                    int height) {
   java_surface_ = gl::ScopedJavaSurface(surface, /*auto_release=*/false);

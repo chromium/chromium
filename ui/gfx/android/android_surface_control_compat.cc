@@ -912,8 +912,9 @@ SurfaceControl::Surface::Surface(ANativeWindow* parent, const char* name) {
   surface_ = owned_surface_;
 }
 
-SurfaceControl::Surface::Surface(JNIEnv* env,
-                                 jni_zero::JavaRef<jobject> j_surface_control) {
+SurfaceControl::Surface::Surface(
+    JNIEnv* env,
+    jni_zero::JavaRef<JSurfaceControl> j_surface_control) {
   CHECK(SurfaceControlMethods::Get().ASurfaceControl_fromJavaFn);
   owned_surface_ = SurfaceControlMethods::Get().ASurfaceControl_fromJavaFn(
       env, j_surface_control.obj());

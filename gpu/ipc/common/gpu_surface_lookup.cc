@@ -17,9 +17,10 @@ namespace {
 GpuSurfaceLookup* g_instance = nullptr;
 }  // anonymous namespace
 
-SurfaceRecord::SurfaceRecord(gl::ScopedJavaSurface surface,
-                             bool can_be_used_with_surface_control,
-                             jni_zero::JavaRef<jobject> host_input_token)
+SurfaceRecord::SurfaceRecord(
+    gl::ScopedJavaSurface surface,
+    bool can_be_used_with_surface_control,
+    jni_zero::JavaRef<JInputTransferToken> host_input_token)
     : surface_variant(std::move(surface)),
       can_be_used_with_surface_control(can_be_used_with_surface_control),
       host_input_token(host_input_token) {

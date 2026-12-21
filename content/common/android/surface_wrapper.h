@@ -5,6 +5,7 @@
 #ifndef CONTENT_COMMON_ANDROID_SURFACE_WRAPPER_H_
 #define CONTENT_COMMON_ANDROID_SURFACE_WRAPPER_H_
 
+#include "content/public/android/content_main_dex_jni/SurfaceWrapper_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/gl/android/scoped_java_surface_control.h"
 
@@ -33,17 +34,17 @@ bool JNI_SurfaceWrapper_canBeUsedWithSurfaceControl(
 bool JNI_SurfaceWrapper_getWrapsSurface(JNIEnv* env,
                                         jni_zero::JavaRef<jobject> obj);
 
-jni_zero::ScopedJavaLocalRef<jobject> JNI_SurfaceWrapper_takeSurface(
+jni_zero::ScopedJavaLocalRef<JSurface> JNI_SurfaceWrapper_takeSurface(
     JNIEnv* env,
     jni_zero::JavaRef<jobject> obj);
 
-jni_zero::ScopedJavaLocalRef<jobject> JNI_SurfaceWrapper_takeSurfaceControl(
-    JNIEnv* env,
-    jni_zero::JavaRef<jobject> obj);
+jni_zero::ScopedJavaLocalRef<JSurfaceControl>
+JNI_SurfaceWrapper_takeSurfaceControl(JNIEnv* env,
+                                      jni_zero::JavaRef<jobject> obj);
 
-jni_zero::ScopedJavaLocalRef<jobject> JNI_SurfaceWrapper_getBrowserInputToken(
-    JNIEnv* env,
-    jni_zero::JavaRef<jobject> obj);
+jni_zero::ScopedJavaLocalRef<JInputTransferToken>
+JNI_SurfaceWrapper_getBrowserInputToken(JNIEnv* env,
+                                        jni_zero::JavaRef<jobject> obj);
 
 }  // namespace content
 

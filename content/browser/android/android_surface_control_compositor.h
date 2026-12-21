@@ -24,6 +24,7 @@
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/display_color_spaces.h"
 #include "ui/gfx/geometry/size.h"
+#include "ui/gl/surface_jni_headers/Surface_shared_jni.h"
 
 namespace gpu {
 class GpuChannelHost;
@@ -50,7 +51,7 @@ class AndroidSurfaceControlCompositor : public viz::HostDisplayClient,
   ~AndroidSurfaceControlCompositor() override;
 
   bool Initialize(ui::WindowAndroid& window_android,
-                  jni_zero::JavaRef<jobject> j_surface_control,
+                  jni_zero::JavaRef<JSurfaceControl> j_surface_control,
                   cc::slim::LayerTreeClient* client,
                   scoped_refptr<cc::slim::Layer> root_layer,
                   const gfx::Size& size_pixels,

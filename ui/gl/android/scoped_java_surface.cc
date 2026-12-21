@@ -16,7 +16,7 @@ namespace gl {
 ScopedJavaSurface::ScopedJavaSurface() = default;
 ScopedJavaSurface::ScopedJavaSurface(std::nullptr_t) {}
 
-ScopedJavaSurface::ScopedJavaSurface(jni_zero::JavaRef<jobject> surface,
+ScopedJavaSurface::ScopedJavaSurface(jni_zero::JavaRef<JSurface> surface,
                                      bool auto_release)
     : auto_release_(auto_release), j_surface_(surface) {
   JNIEnv* env = jni_zero::AttachCurrentThread();

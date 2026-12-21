@@ -74,12 +74,11 @@ source_set("android") {
       ]
     }
 
-    public_deps = [ "//ui/android:ui_android_jni_headers" ]
+    public_deps = [ ":xr_jni_headers" ]
 
     deps = [
       ":android_utils",
       ":features",
-      ":xr_jni_headers",
       "//base",
       "//components/messages/android",
       "//components/resources:android_resources",

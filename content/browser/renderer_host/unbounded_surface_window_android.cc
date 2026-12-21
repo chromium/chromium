@@ -295,7 +295,7 @@ bool UnboundedSurfaceWindowAndroid::InitWindow(
     return false;
   }
 
-  jni_zero::ScopedJavaLocalRef<jobject> j_surface_control =
+  jni_zero::ScopedJavaLocalRef<JSurfaceControl> j_surface_control =
       Java_UnboundedSurfacePopupWindow_getSurfaceControl(env, j_popup_window_);
   if (j_surface_control.is_null()) {
     return false;

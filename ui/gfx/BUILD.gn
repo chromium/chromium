@@ -238,6 +238,7 @@ component("gfx") {
     public_deps += [
       ":gfx_jni_headers",
       "//ui/android:ui_jar_jni",
+      "//ui/gl:surface_jni_headers",
     ]
     libs = [
       "android",

@@ -23,6 +23,7 @@
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/hdr_metadata.h"
 #include "ui/gfx/overlay_transform.h"
+#include "ui/gl/surface_jni_headers/Surface_shared_jni.h"
 
 extern "C" {
 typedef struct ASurfaceControl ASurfaceControl;
@@ -97,7 +98,7 @@ class COMPONENT_EXPORT(GFX) SurfaceControl {
     Surface();
     Surface(const Surface& parent, const char* name);
     Surface(ANativeWindow* parent, const char* name);
-    Surface(JNIEnv* env, jni_zero::JavaRef<jobject> j_surface_control);
+    Surface(JNIEnv* env, jni_zero::JavaRef<JSurfaceControl> j_surface_control);
 
     Surface(const Surface&) = delete;
     Surface& operator=(const Surface&) = delete;

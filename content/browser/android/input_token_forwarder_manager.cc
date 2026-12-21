@@ -20,7 +20,7 @@ InputTokenForwarderManager* InputTokenForwarderManager::GetInstance() {
 
 void InputTokenForwarderManager::ForwardVizInputTransferToken(
     int surface_id,
-    jni_zero::JavaRef<> viz_input_token) {
+    jni_zero::JavaRef<JInputTransferToken> viz_input_token) {
   Java_InputTokenForwarderManager_onTokenReceived(
       jni_zero::AttachCurrentThread(), surface_id, viz_input_token);
 }

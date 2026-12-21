@@ -7,6 +7,7 @@
 
 #include "base/memory/singleton.h"
 #include "components/input/android/input_token_forwarder.h"
+#include "ui/gl/surface_jni_headers/InputTransferToken_shared_jni.h"
 
 namespace content {
 
@@ -21,7 +22,7 @@ class InputTokenForwarderManager : public input::InputTokenForwarder {
   // InputTokenForwarder overrides.
   void ForwardVizInputTransferToken(
       int surface_id,
-      jni_zero::JavaRef<> viz_input_token) override;
+      jni_zero::JavaRef<JInputTransferToken> viz_input_token) override;
 
  private:
   friend struct base::DefaultSingletonTraits<InputTokenForwarderManager>;

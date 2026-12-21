@@ -11,6 +11,7 @@ include_rules = [
   "+ui/base",
   "+ui/events",
   "+ui/gfx",
+  "+ui/gl/surface_jni_headers",
   "+ui/latency",
 ]
 

@@ -120,7 +120,7 @@ void OverlaysManager::RemoveOverlays(FunctorData& functor) {
 
 void OverlaysManager::SetSurface(int current_functor,
                                  JNIEnv* env,
-                                 jni_zero::JavaRef<jobject> surface) {
+                                 jni_zero::JavaRef<JSurface> surface) {
   if (java_surface_.j_surface().obj() == surface.obj()) {
     return;
   }

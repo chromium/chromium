@@ -52,7 +52,7 @@ AndroidSurfaceControlCompositor::~AndroidSurfaceControlCompositor() {
 
 bool AndroidSurfaceControlCompositor::Initialize(
     ui::WindowAndroid& window_android,
-    jni_zero::JavaRef<jobject> j_surface_control,
+    jni_zero::JavaRef<JSurfaceControl> j_surface_control,
     cc::slim::LayerTreeClient* client,
     scoped_refptr<cc::slim::Layer> root_layer,
     const gfx::Size& size_pixels,

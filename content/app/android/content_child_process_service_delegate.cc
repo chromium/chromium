@@ -85,8 +85,9 @@ class ChildProcessSurfaceManager : public gpu::GpuSurfaceLookup,
   }
 
   // input::InputTokenForwarder overrides.
-  void ForwardVizInputTransferToken(int surface_id,
-                                    JavaRef<> viz_input_token) override {
+  void ForwardVizInputTransferToken(
+      int surface_id,
+      JavaRef<JInputTransferToken> viz_input_token) override {
     JNIEnv* env = AttachCurrentThread();
     content::Java_ContentChildProcessServiceDelegate_forwardInputTransferToken(
         env, service_impl_, surface_id, viz_input_token);
