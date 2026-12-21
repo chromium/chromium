@@ -355,6 +355,14 @@ BASE_DECLARE_FEATURE(kGlicAskGeminiWayfinding);
 // Whether the Ask Gemini Wayfinding cue is shown. When false, cues are still
 // decided and counted against the caps, but nothing is shown.
 BASE_DECLARE_FEATURE_PARAM(bool, kGlicAskGeminiWayfindingShowUi);
+// Which entry points are eligible for Ask Gemini Wayfinding.
+enum class GlicWayfindingEntryPoints {
+  kRightClick,
+  kPromotionPage,
+  kRightClickAndPromotionPage,
+};
+BASE_DECLARE_FEATURE_PARAM(GlicWayfindingEntryPoints,
+                           kGlicAskGeminiWayfindingEntryPoints);
 
 // Keeps a GlicInstance alive across side-panel embedder unbinds and blank
 // instance cleanup while an experimental triggering actuation session is

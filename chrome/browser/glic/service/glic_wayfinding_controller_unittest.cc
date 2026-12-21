@@ -70,10 +70,11 @@ class GlicWayfindingControllerTest : public testing::Test {
 
   void ExpectCueResult(WayfindingCueResult result) {
     base::HistogramTester histograms;
-    RecordCueResult(controller_,
-                    /*promotions_disabled=*/false,
-                    /*button_shown=*/true,
-                    /*promo_showing=*/false);
+    EXPECT_EQ(RecordCueResult(controller_,
+                              /*promotions_disabled=*/false,
+                              /*button_shown=*/true,
+                              /*promo_showing=*/false),
+              result == WayfindingCueResult::kWouldCue);
     histograms.ExpectUniqueSample(kCueResult, result, 1);
   }
 
@@ -336,6 +337,84 @@ TEST_F(GlicWayfindingControllerTest, CuesCountedWithUiAreNotReset) {
   GlicWayfindingController controller(&pref_service_,
                                       /*was_opened_before=*/false);
   EXPECT_EQ(cue_count(), 2);
+}
+
+TEST_F(GlicWayfindingControllerTest, DefaultEntryPointsExcludePromotionPage) {
+  Invoke(InvocationSource::kPromotionPage);
+  ExpectCueResult(WayfindingCueResult::kNotEligible);
+}
+
+TEST_F(GlicWayfindingControllerTest,
+       PromotionPageEntryPointParamEnablesPromotionPage) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kGlicAskGeminiWayfinding, {{"entry_points", "promotion_page"}});
+
+  Invoke(InvocationSource::kPromotionPage);
+  ExpectCueResult(WayfindingCueResult::kWouldCue);
+}
+
+TEST_F(GlicWayfindingControllerTest,
+       PromotionPageEntryPointParamExcludesRightClick) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kGlicAskGeminiWayfinding, {{"entry_points", "promotion_page"}});
+
+  Invoke(InvocationSource::kWebContentsContextMenuPage);
+  ExpectCueResult(WayfindingCueResult::kNotEligible);
+}
+
+TEST_F(GlicWayfindingControllerTest,
+       RightClickAndPromotionPageParamEnablesPromotionPage) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kGlicAskGeminiWayfinding,
+      {{"entry_points", "right_click_and_promotion_page"}});
+
+  Invoke(InvocationSource::kPromotionPage);
+  ExpectCueResult(WayfindingCueResult::kWouldCue);
+}
+
+TEST_F(GlicWayfindingControllerTest,
+       RightClickAndPromotionPageParamEnablesRightClick) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kGlicAskGeminiWayfinding,
+      {{"entry_points", "right_click_and_promotion_page"}});
+
+  Invoke(InvocationSource::kWebContentsContextMenuPage);
+  ExpectCueResult(WayfindingCueResult::kWouldCue);
+}
+
+TEST_F(GlicWayfindingControllerTest,
+       RightClickAndPromotionPageParamExcludesOtherEntryPoints) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kGlicAskGeminiWayfinding,
+      {{"entry_points", "right_click_and_promotion_page"}});
+
+  Invoke(InvocationSource::kThreeDotsMenu);
+  ExpectCueResult(WayfindingCueResult::kNotEligible);
+}
+
+TEST_F(GlicWayfindingControllerTest,
+       InvalidEntryPointsParamExcludesPromotionPage) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kGlicAskGeminiWayfinding, {{"entry_points", "unknown"}});
+
+  Invoke(InvocationSource::kPromotionPage);
+  ExpectCueResult(WayfindingCueResult::kNotEligible);
+}
+
+TEST_F(GlicWayfindingControllerTest,
+       InvalidEntryPointsParamFallsBackToRightClick) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kGlicAskGeminiWayfinding, {{"entry_points", "unknown"}});
+
+  Invoke(InvocationSource::kWebContentsContextMenuPage);
+  ExpectCueResult(WayfindingCueResult::kWouldCue);
 }
 
 }  // namespace

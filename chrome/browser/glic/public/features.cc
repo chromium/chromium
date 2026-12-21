@@ -458,6 +458,21 @@ BASE_FEATURE_PARAM(bool,
                    &kGlicAskGeminiWayfinding,
                    "show_ui",
                    true);
+namespace {
+constexpr base::FeatureParam<GlicWayfindingEntryPoints>::Option
+    kGlicWayfindingEntryPointsOptions[] = {
+        {GlicWayfindingEntryPoints::kRightClick, "right_click"},
+        {GlicWayfindingEntryPoints::kPromotionPage, "promotion_page"},
+        {GlicWayfindingEntryPoints::kRightClickAndPromotionPage,
+         "right_click_and_promotion_page"},
+};
+}  // namespace
+BASE_FEATURE_ENUM_PARAM(GlicWayfindingEntryPoints,
+                        kGlicAskGeminiWayfindingEntryPoints,
+                        &kGlicAskGeminiWayfinding,
+                        "entry_points",
+                        GlicWayfindingEntryPoints::kRightClick,
+                        &kGlicWayfindingEntryPointsOptions);
 
 BASE_FEATURE(kGlicExperimentalTriggeringKeepInstanceOnUnbind,
              // Enabled on all platforms including BUILDFLAG(IS_ANDROID);

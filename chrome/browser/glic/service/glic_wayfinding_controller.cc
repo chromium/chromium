@@ -9,6 +9,7 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_provider_metrics.h"
 #include "components/prefs/pref_service.h"
 
@@ -16,7 +17,6 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/glic/browser_ui/glic_button_controller.h"
 #include "chrome/browser/glic/glic_pref_names_internal.h"
-#include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
@@ -45,6 +45,20 @@ bool IsRightClickOpen(mojom::InvocationSource source) {
       return true;
     default:
       return false;
+  }
+}
+
+// Whether `source` matches the entry points configured in
+// `kGlicAskGeminiWayfindingEntryPoints`.
+bool IsEligibleEntryPoint(mojom::InvocationSource source) {
+  switch (features::kGlicAskGeminiWayfindingEntryPoints.Get()) {
+    case features::GlicWayfindingEntryPoints::kRightClick:
+      return IsRightClickOpen(source);
+    case features::GlicWayfindingEntryPoints::kPromotionPage:
+      return source == mojom::InvocationSource::kPromotionPage;
+    case features::GlicWayfindingEntryPoints::kRightClickAndPromotionPage:
+      return IsRightClickOpen(source) ||
+             source == mojom::InvocationSource::kPromotionPage;
   }
 }
 
@@ -162,7 +176,7 @@ bool GlicWayfindingController::IsEligible() const {
   if (pref_service_->GetBoolean(prefs::kGlicWayfindingUsedSelfStartedOpen)) {
     return false;
   }
-  return IsRightClickOpen(static_cast<mojom::InvocationSource>(
+  return IsEligibleEntryPoint(static_cast<mojom::InvocationSource>(
       pref_service_->GetInteger(prefs::kGlicWayfindingFirstInvocationSource)));
 }
 
