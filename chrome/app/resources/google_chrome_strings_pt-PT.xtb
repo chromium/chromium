@@ -378,6 +378,7 @@ Se esta página não estiver a funcionar conforme esperado, experimente permitir
 <translation id="4720851490453439956">Serviço interno do Google Updater</translation>
 <translation id="4724676981607797757">A instalação falhou devido a um erro de protocolo não suportado.</translation>
 <translation id="4728575227883772061">Houve uma falha na instalação devido a um erro não especificado. Se o Google Chrome estiver atualmente em execução, feche-o e tente de novo.</translation>
+<translation id="473367911429858317">Abrir pesquisa com Chrome (Beta)</translation>
 <translation id="4737281654364167024">Para continuar, inicie sessão no Chrome como <ph name="EMAIL" />. Isto garante que tem as políticas da sua organização.</translation>
 <translation id="4741235124132242877">Fixado! Use novamente o Google Lens a partir da barra de ferramentas</translation>
 <translation id="475321580758063259">Atualize o Chrome para continuar a usar os dados do Chrome na sua Conta Google, <ph name="ACCOUNT_EMAIL" /></translation>
@@ -551,6 +552,7 @@ Se esta página não estiver a funcionar conforme esperado, experimente permitir
 <translation id="6357670763064300993">Gemini Enterprise no Chrome</translation>
 <translation id="6360449101159168105">Enquanto este separador estava inativo, foi libertada memória para manter o Chrome rápido. Pode optar por evitar sempre que este site fique inativo.</translation>
 <translation id="6362984640667950211"><ph name="EXISTING_USER" /> já tem sessão iniciada. Para manter a sua navegação separada, inicie sessão no Chrome no seu perfil como <ph name="USER_EMAIL_ADDRESS" />. Também tem acesso à sua Lista de leitura e muito mais em todos os seus dispositivos.</translation>
+<translation id="6366302786628407111">Abrir pesquisa com Chrome (Canary)</translation>
 <translation id="6401458660421980302">Para enviar este separador para outro dispositivo, inicie sessão no Chrome nesse dispositivo</translation>
 <translation id="6412673304250309937">Verifica os URLs com listas de sites inseguros armazenados no Chrome. Se um site tentar roubar a sua palavra-passe, ou quando transferir um ficheiro prejudicial, o Chrome também pode enviar URLs, incluindo bits de conteúdo das páginas, para a Navegação segura.</translation>
 <translation id="6417690341895039567">{COUNT,plural, =1{A sua organização fecha automaticamente o Chrome quando não é usado durante 1 minuto. Os dados de navegação são eliminados. Estas informações podem incluir o histórico, o preenchimento automático e as transferências.}other{A sua organização fecha automaticamente o Chrome quando não é usado durante # minutos. Os dados de navegação são eliminados. Estas informações podem incluir o histórico, o preenchimento automático e as transferências.}}</translation>
@@ -631,6 +633,7 @@ Se esta página não estiver a funcionar conforme esperado, experimente permitir
 <translation id="7033785662379319359">Uma nova versão mais compacta da IA no dispositivo está pronta para ser usada em tarefas como resumos, revisão e muito mais</translation>
 <translation id="7047386856539490735">Estes resultados são úteis?</translation>
 <translation id="7051685429025310665">Não visitou o site recentemente. O Chrome removeu <ph name="PERMISSION_1" />, <ph name="PERMISSION_2" /> e <ph name="PERMISSION_3" />.</translation>
+<translation id="7059905507071208031">Abrir pesquisa com Chrome (Dev)</translation>
 <translation id="7059914902409643750">Personalize o Chrome</translation>
 <translation id="7060643578009939353">Pesquise este vídeo com o Google Lens</translation>
 <translation id="7071827361006050863">O Chrome vai eliminar os dados de navegação em breve</translation>
@@ -683,6 +686,7 @@ Se esta página não estiver a funcionar conforme esperado, experimente permitir
 <translation id="7596160425942761210">Pode usar o Chrome sempre que clicar em links de mensagens, documentos e outras apps</translation>
 <translation id="7627609214560473136">Para proteger os seus dados, permita que o Chrome remova as autorizações de sites que não visitou recentemente.</translation>
 <translation id="7641148173327520642">O administrador do sistema configurou o Google Chrome para abrir o <ph name="ALTERNATIVE_BROWSER_NAME" /> e aceder a <ph name="TARGET_URL_HOSTNAME" />.</translation>
+<translation id="7641653663372172285">Abrir pesquisa com Chrome (Dev)</translation>
 <translation id="7649070708921625228">Ajuda</translation>
 <translation id="7651907282515937834">Logótipo do Chrome Enterprise</translation>
 <translation id="76531479118467370">O Chrome bloqueou esta transferência porque desativou a Navegação Segura e não é possível validar o ficheiro</translation>
@@ -750,6 +754,7 @@ Se esta página não estiver a funcionar conforme esperado, experimente permitir
 <translation id="8177472873527554730">Não é possível encontrar conteúdo na página</translation>
 <translation id="818985547157682832">O botão "Modo IA da Pesquisa Google" na barra de ferramentas tem um novo ícone. Clique no ícone para fazer perguntas enquanto navega com o Modo IA da Pesquisa Google.</translation>
 <translation id="8196526165798579689">Pesquise com o Chrome Dev</translation>
+<translation id="8209232955360150691">Abrir pesquisa com Chrome (Canary)</translation>
 <translation id="8221491193165283816">Normalmente, bloqueia as notificações. Para permitir que este site lhe apresente notificações, clique aqui.</translation>
 <translation id="8227493674161801700">Pesquise com o Chrome Beta</translation>
 <translation id="8233224921566021881">O Chrome precisa de aceder à sua rede local para descobrir e usar dispositivos próximos</translation>
@@ -811,6 +816,7 @@ Não é possível guardar novos marcadores na sua conta até eliminar alguns. Se
 <translation id="8656634243791296665">Abra o Gemini no Chrome Dev</translation>
 <translation id="8669527147644353129">Ajudante do Google Chrome</translation>
 <translation id="8679801911857917785">Também controla a página apresentada quando inicia o Chrome.</translation>
+<translation id="8687492176758920082">Abrir pesquisa com Chrome (Beta)</translation>
 <translation id="8689408573494410517">O botão "Pesquisa Google no painel lateral" na barra de ferramentas tem um novo ícone. Clique no ícone para fazer perguntas enquanto navega com a Pesquisa Google no painel lateral.</translation>
 <translation id="8699232386626916686">Atualize o Chrome para manter a segurança</translation>
 <translation id="8712637175834984815">OK</translation>

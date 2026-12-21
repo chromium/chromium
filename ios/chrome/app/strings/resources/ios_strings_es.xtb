@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">Incógnito</translation>
 <translation id="1053651653201045802">Se ha cerrado la sesión. Vuelve a iniciarla para usar los marcadores, las contraseñas y más en tu cuenta.</translation>
 <translation id="1054745118061919935">Si continúas, confirmas que aceptas los <ph name="BEGIN_LINK" />Términos del Servicio<ph name="END_LINK" />.</translation>
+<translation id="1058710515475358002">Quitar <ph name="USER_EMAIL" /> de este dispositivo</translation>
 <translation id="10614374240317010">Contraseñas que nunca se guardan</translation>
 <translation id="1062138828266376352">Tu PIN no se ha cambiado. Comprueba tu conexión a Internet y vuelve a intentarlo.</translation>
 <translation id="1063070031224282617">Elige dónde guardar "<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />" (<ph name="FILE_SIZE" />)</translation>
@@ -645,6 +646,7 @@
 <translation id="2957817184363338604">Tus conversaciones se guardarán en tu historial de Gemini. El historial incluye tus grabaciones de audio, vídeos de Gemini Live y pantallas compartidas, lo que compartes con Gemini (como peticiones, <ph name="BEGIN_LINK" />archivos adjuntos<ph name="END_LINK" /> y <ph name="BEGIN_LINK" />pantallas<ph name="END_LINK" />), las respuestas de Gemini, las tareas y las llamadas a herramientas, tus comentarios, información de los sitios web que visitas con Gemini, datos de uso de productos, la ubicación general de tu dispositivo, la dirección IP y las direcciones de casa o del trabajo de tu cuenta de Google. También puede incluir datos de las aplicaciones que conectes a Gemini.</translation>
 <translation id="2962516096219646456">Ver todos los datos de Autocompletar</translation>
 <translation id="2965594942405840553">Esta acción no se puede deshacer</translation>
+<translation id="2966390291095181124">{count,plural, =1{Grupo de pestañas, {title}, 1 pestaña. Gemini está trabajando en este grupo.}other{Grupo de pestañas, {title}, {count} pestañas. Gemini está trabajando en este grupo.}}</translation>
 <translation id="2969979262385602596">Error al iniciar sesión. Inténtalo más tarde.</translation>
 <translation id="2975761176769946178">Debes introducir una URL</translation>
 <translation id="2976021065742004496">Compra, planifica y pregunta sobre cualquier cosa que aparezca en la página que estás viendo</translation>
@@ -844,6 +846,7 @@
 <translation id="3616161326314492065">Haz fotos y compártelas con Gemini para crear y mezclar imágenes.</translation>
 <translation id="3622175633937495219">Historial de búsqueda (resultados: <ph name="COUNT" />)</translation>
 <translation id="3622367523017909177">Gemini necesita tu ayuda con este paso</translation>
+<translation id="3623571857570510177">Añadir</translation>
 <translation id="3625008969091706597">Puedes deslizar el borde para desplazarte hacia atrás.</translation>
 <translation id="362709345066740529">Personaliza tus tarjetas, tu feed y más aquí</translation>
 <translation id="3630104167004786843">No recibir notificaciones</translation>

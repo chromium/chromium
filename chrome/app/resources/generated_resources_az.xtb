@@ -108,6 +108,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="1101267749138963680">Təhlükəsizlik yoxlanılır...</translation>
 <translation id="1103523840287552314">Həmişə <ph name="LANGUAGE" /> dilinə tərcümə edin</translation>
 <translation id="1106270460549661906">Gemini ilə paylaşımı ləğv edin</translation>
+<translation id="1108473767289845230">Düzəni hazır ayarlarla dəyişin</translation>
 <translation id="1108600514891325577">Dayandırın</translation>
 <translation id="1108938384783527433">Tarixçə sinxronizasiyası</translation>
 <translation id="1109482864356262001">Hərəkət və ya işıq sensoru tələb edən funksiyalar işləməyəcək</translation>
@@ -1033,6 +1034,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="2120639962942052471"><ph name="PERMISSION" /> bloklanıb</translation>
 <translation id="2121825465123208577">Ölçüsünü dəyişin</translation>
 <translation id="2122446694240899610">Bacarıqlarınız Google Hesabınızda yadda saxlanılır,</translation>
+<translation id="2122889057324699874">Vidcetləri fərdiləşdirin</translation>
 <translation id="2123766928840368256">Başqa fayl seçin</translation>
 <translation id="2124153808069020510">Datanı silmək üçün bütün İzolyasiya edilmiş pəncərələri bağlayın</translation>
 <translation id="2124930039827422115">{1,plural, =1{Bir istifadəçi tərəfindən <ph name="AVERAGE_RATING" /> ilə qiymətləndirildi}other{# istifadəçi tərəfindən <ph name="AVERAGE_RATING" /> ilə qiymətləndirildi}}</translation>
@@ -2853,6 +2855,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="4018953474106733212">Yalnız veb-tərtibatçılar bu funksiyanı aktiv etməli və etibarlı tətbiqlərlə istifadə etməlidirlər.</translation>
 <translation id="4019983356493507433">Əlfəcin Siyahısını redaktə edin</translation>
 <translation id="4021279097213088397">-</translation>
+<translation id="4021691507183559445">Fayllarınıza baxmaq üçün daxil olun</translation>
 <translation id="4021941025609472374">Sol panelləri bağlayın</translation>
 <translation id="4022426551683927403">&amp;Lüğətə əlavə edin</translation>
 <translation id="4024768890073681126">Brauzeri valideyn idarə edir</translation>
@@ -3141,6 +3144,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="4352913519324947509">Parolunuz dəyişdirilmədi, lakin yenə də cari parolunuzla sayta daxil ola bilərsiniz</translation>
 <translation id="4354073718307267720">Sayt ətrafınızdakı sahələrin 3D xəritəsini yaratmaq və ya kamera mövqeyini izləmək istədikdə icazə tələb edin</translation>
 <translation id="4354344420232759511">Daxil olduğunuz saytlar burda görünəcək</translation>
+<translation id="4356575964410490946">Görüşlərinizə baxmaq üçün daxil olun</translation>
 <translation id="4357583358198801992">Tab qruplarını göstərin</translation>
 <translation id="4358538810087588054">anonim, adsız, müvəqqəti, paylaşmaq, kompüter, dost</translation>
 <translation id="4358995225307748864">Açmaq üçün tətbiq seçin</translation>
@@ -3746,6 +3750,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="4992066212339426712">Səssiz rejimdən çıxın</translation>
 <translation id="4994754230098574403">Ayarlanır</translation>
 <translation id="4995676741161760215">Aktiv, artırma aktivləşdirildi</translation>
+<translation id="4995737673457583031"><ph name="DATE" /> açılıb</translation>
 <translation id="4996127101220660414">Telefonunuz daha çox yadda saxlanılmış məlumatı olan fərqli hesabdan istifadə edir. Həmin hesabı bu kompüterdə də istifadə edə bilərsiniz. Cari tablar açıq qalır.</translation>
 <translation id="4996607983523315798">Geri dəyişin</translation>
 <translation id="4997086284911172121">İnternet bağlantısı yoxdur.</translation>
@@ -4500,6 +4505,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="5865733239029070421">İstifadə statistikası və qəza raportlarını avtomatik Google'a göndərir</translation>
 <translation id="58659335642601499">Audio olan pəncərə seçin</translation>
 <translation id="5866363217037791319">Tapşırığı sonlandırın</translation>
+<translation id="5868034673899417153">Açdığınız və ya sizinlə paylaşılan fayllar burada görünür.</translation>
 <translation id="5868479397518301468">Giriş vaxtı bitdi</translation>
 <translation id="5868822853313956582">Cihaz rənglərindən istifadə edin</translation>
 <translation id="5869029295770560994">Ok, Anladım</translation>
@@ -4845,6 +4851,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="6242605626259978229">Brauzer və profil idarə edilir</translation>
 <translation id="6243774244933267674">Server əlçatan deyil</translation>
 <translation id="6244558433635108262">{COUNT,plural, =1{İzolə edilmiş pəncərəniz yenidən açılmayacaq.}other{# İzolə edilmiş pəncərəniz yenidən açılmayacaq.}}</translation>
+<translation id="6244910240279763912">Bu səhifə üçün temanızda yeni görünüşlər və kartlar.</translation>
 <translation id="6247557882553405851">Google Parol Meneceri</translation>
 <translation id="6248988683584659830">Axtarış ayarları</translation>
 <translation id="6250186368828697007">Ekranınızı paylaşdığınız zaman detallar gizlədilir</translation>
@@ -5267,6 +5274,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="6710394144992407503">Veb səhifələrdə mətn yazarkən orfoqrafik səhvləri yoxlayın</translation>
 <translation id="6711236403841768371"><ph name="END_DATE" /> tarixindən əvvəl</translation>
 <translation id="6712943853047024245"><ph name="WEBSITE" /> üçün bu istifadəçi adı ilə parolu artıq yadda saxlamısınız</translation>
+<translation id="6713435847489206635">Digər cihazlarınızdakı tablar burada görünür.</translation>
 <translation id="6713668088933662563">Heç vaxt bu dilləri tərcümə etməyi təklif etməyin</translation>
 <translation id="6714871567554212732"><ph name="GROUP_NAME" /> haqqında ətraflı məlumata baxın</translation>
 <translation id="671868032356459320">Güncəlləyici funksiyasının əhatə dairəsi: <ph name="OUTCOMES" /></translation>
@@ -5414,6 +5422,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="68601584151169673">&amp;Saxlayın və paylaşın</translation>
 <translation id="6860427144121307915">Vərəqədə açın</translation>
 <translation id="6861179941841598556"><ph name="PROFILE_NAME" /> üçün digər əməliyyatlar</translation>
+<translation id="6861819234201957960">Tablara baxmaq üçün daxil olun</translation>
 <translation id="6863496016067551393">Bütün artırmalara icazə verilir</translation>
 <translation id="686366188661646310">Parol silinsin?</translation>
 <translation id="6863925886424789941">Kolizey</translation>
@@ -5444,6 +5453,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="6885771755599377173">Sistem Məlumatı Önizləməsi</translation>
 <translation id="6886871292305414135">Linki yeni paneldə açın</translation>
 <translation id="689007770043972343">Qrupunuza digər açıq tabları sürüşdürüb əlavə edin</translation>
+<translation id="6891979073597283003">Bugünkü və növbəti görüşlər burada göstərilir.</translation>
 <translation id="6892812721183419409">Linki <ph name="USER" /> kimi açın</translation>
 <translation id="6896758677409633944">Kopyalayın</translation>
 <translation id="6897341342232909480">Sola köçürün</translation>
@@ -5476,6 +5486,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="6916818963747321523">Hamısını genişləndirin</translation>
 <translation id="6917873303492266709">Tab qruplarında paylaşmaq, onlara qoşulmaq və əməkdaşlıq etmək üçün ayarları açın və Chrome girişinə icazə verin funksiyasını aktiv edin</translation>
 <translation id="6918598482167821721">Digər cihaz tabları</translation>
+<translation id="6919024778564101854"><ph name="DATE" /> redaktə edilib</translation>
 <translation id="6919354101107095996">Sayta daxil olmağa çalışın. Sonra yenidən endirin</translation>
 <translation id="6919461818524183254">Qısayol seçin</translation>
 <translation id="6919952941889172531">Həmçinin bu Chrome profili üçün Qabaqcıl Güvənli Baxış aktiv edilsin?</translation>
@@ -5602,6 +5613,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="7044207729381622209">Açıq tablar da daxil olmaqla, bu saytlardan çıxmış olacaqsınız</translation>
 <translation id="7044211973375150246">Tətbiq <ph name="APP_NAME" /> ilə eyni keçidləri açmaq üçün ayarlanıb. Bununla <ph name="APP_NAME_2" /> tətbiqinin dəstəklənən keçidləri açması deaktiv ediləcək.</translation>
 <translation id="7044606776288350625">Datanı sinxronlaşdırın</translation>
+<translation id="7047373475067132803">Kredit və debet kartları</translation>
 <translation id="7051222203795962489">{COUNT,plural, =1{Parol Google Hesabında (<ph name="USER_EMAIL" />) yadda saxlandı}other{Parollar Google Hesabında (<ph name="USER_EMAIL" />) yadda saxlandı}}</translation>
 <translation id="7051728324516005763">Chrome-da Sİ</translation>
 <translation id="7052762602787632571">&amp;Baxış datasını silin...</translation>
@@ -5652,6 +5664,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="710224247908684995">Artırma Güvənli Baxışı deaktiv edib</translation>
 <translation id="7102832101143475489">Sorğunun vaxtı bitib</translation>
 <translation id="7103944802169726298">Kompüter və yayım cihazı eyni Wi-Fi şəbəkəsində</translation>
+<translation id="7105161681701581385">Chrome alətləri</translation>
 <translation id="7105387152460258846"><ph name="PROFILE_NAME" />. Google üzvlüyü</translation>
 <translation id="7108338896283013870">Gizlədin</translation>
 <translation id="7108419148561505648">Yadda saxlamazdan əvvəl ən azı bir sahəni doldurun</translation>
@@ -5767,6 +5780,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="7223027547122518521">Bu saytın oxuya biləcəyi faylı seçin</translation>
 <translation id="7225082563376899794">Parolları daxil edərkən Windows Hello istifadə edin</translation>
 <translation id="7226163413959353072">Vacib təkliflər verən, anlayışları aydınlaşdıran, cavablar tapan və daha çoxunu edən Sİ assistenti</translation>
+<translation id="7227391850294393931">Səhifədən silin</translation>
 <translation id="7227458944009118910">Aşağıda sadalanan tətbiqlər protokol keçidlərini də idarə edə bilər. Digər tətbiqlər icazə istəyəcək.</translation>
 <translation id="7232962679391151113">{BOOKMARK_COUNT,plural, =1{1 əlfəcin və digər elementlər yalnız bu cihazda yadda saxlanılır. Onları digər cihazlarda istifadə etmək üçün Google Hesabınızda yadda saxlayın.}other{{BOOKMARK_COUNT} əlfəcin və digər elementlər yalnız bu cihazda yadda saxlanılır. Onları digər cihazlarda istifadə etmək üçün Google Hesabınızda yadda saxlayın.}}</translation>
 <translation id="723343421145275488">Şəkilləri <ph name="VISUAL_SEARCH_PROVIDER" /> ilə Axtarın</translation>
@@ -5917,6 +5931,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="7382085868019811559">Köhnə Brauzer Dəstəyi (LBS) xüsusi saytların düzgün işləməsi üçün tələb olunan köhnə funksiyaları dəstəkləyən alternativ brauzerdə xüsusi URL nümunələrinin açılmasına imkan verir.</translation>
 <translation id="7382980704744807223">Şübhəli</translation>
 <translation id="738322632977123193">Yükləmək olmur. Şəkli bu formatlardan birində istifadə edin: .jpg, .gif, .png, .bmp, .tif və ya .webp</translation>
+<translation id="7384190315573607569">Düzəni hazır ayarlarla dəyişin. Məhsuldarlıq və ya Klassik kimi hazır ayar seçmək üçün Yeni Tab səhifəsinin yuxarısındakı Hazır ayarlar düyməsindən istifadə edin.</translation>
 <translation id="7385713560829077068">Əlfəcinləri və digər məlumatları bütün cihazlarınızda əldə etmək üçün <ph name="EMAIL" /> kimi daxil olun</translation>
 <translation id="7385854874724088939">Çap etməyə çalışarkən xəta oldu. Printeri yoxlayın və yenidən cəhd edin.</translation>
 <translation id="7385870590821097913">Digər cihazda addımları tamamlayın</translation>
@@ -6954,6 +6969,7 @@ Açar faylınızı güvənli yerdə saxlayın.</translation>
 <translation id="8512476990829870887">Prosesi Bitirin</translation>
 <translation id="851263357009351303"><ph name="HOST" /> şəkilləri göstərməyə hər zaman icazə verin</translation>
 <translation id="8513357934662532537"><ph name="USER_EMAIL" /> üçün parolları <ph name="BRAND" /> bölməsinə import etmək məqsədilə CSV faylı seçin.</translation>
+<translation id="8513941948899979440">Alətləri redaktə edin</translation>
 <translation id="8514746246728959655">Başqa təhlükəsizlik açarından istifadə edin</translation>
 <translation id="8514828975162859845">Keks dilimləri</translation>
 <translation id="8514955299594277296">Saytlara cihazınızda məlumat saxlamağa icazə verməyin (tövsiyə edilmir)</translation>
@@ -7201,6 +7217,7 @@ Açar faylınızı güvənli yerdə saxlayın.</translation>
 <translation id="8767731819450513349">Sağ tərəfdəki saytı susdurun</translation>
 <translation id="8768559850883798245">Avtomatik genişləndirilən tabları aktiv edin</translation>
 <translation id="8770406935328356739">Artırma kökü kataqolu</translation>
+<translation id="8770890272694950929">Kredit, debet və loyallıq kartları</translation>
 <translation id="8772460977477465365">Növbəti versiya: <ph name="VERSION" /></translation>
 <translation id="8773535891252326047">Vurğulamaq üçün link kopiyalandı</translation>
 <translation id="8774934320277480003">Yuxarı sahə</translation>

@@ -343,6 +343,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="1343920184519992513">Continue from where you left off and open a specific set of pages</translation>
 <translation id="1344216785734288669">Apple Passwords</translation>
 <translation id="1346748346194534595">Right</translation>
+<translation id="1348450173527248695">To use Gemini in Chrome again, click here</translation>
 <translation id="1352834119074414157">This bundle might be broken or compromised. Please close this window and download it again</translation>
 <translation id="1354045473509304750">Continue allowing <ph name="HOST" /> to use and move your camera</translation>
 <translation id="1354148503392558902">Changing password…</translation>
@@ -900,6 +901,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="1949980990364952348">App name</translation>
 <translation id="1950875465199125152">You can move your tabs back to the side by right-clicking the tab strip and selecting 'Show tabs vertically'</translation>
 <translation id="1951823516285577843">Find alternative</translation>
+<translation id="1953584308438464864">Open windows</translation>
 <translation id="1953626242273481999">Allow remote debugging?</translation>
 <translation id="1953796913175502363">Set up your work profile</translation>
 <translation id="1954597385941141174">Sites can ask to connect to USB devices</translation>
@@ -1551,6 +1553,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="2671451824761031126">Your bookmarks and settings are ready</translation>
 <translation id="267276224968585180">Chrome is loading flags from a command-line file. Stability and security may be affected.</translation>
 <translation id="2673135533890720193">Read your browsing history</translation>
+<translation id="2673647146397140906">To use Gemini in Chrome again, select the Gemini button at the top of the window or press <ph name="HOTKEY" /></translation>
 <translation id="2674756932811577764">Pause effects</translation>
 <translation id="2675160405921703214">Meet Gemini on Chrome</translation>
 <translation id="2676084251379299915">This extension has been disabled by enterprise policy because it is no longer available on the Chrome Web Store.</translation>
@@ -2224,6 +2227,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="3389326266972418853">More about automated password change</translation>
 <translation id="3390442085511866400">Save Video Frame As…</translation>
 <translation id="3390530051434634135">Note: <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">Reopen Gemini in Chrome at any time using the Gemini button at the top of the window</translation>
 <translation id="3393554941209044235">Chrome document analysis</translation>
 <translation id="3394072120086516913">PC is wired and casting device is on Wi-Fi</translation>
 <translation id="3394850431319394743">Allowed to use identifiers to play protected content</translation>
@@ -5517,6 +5521,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="6970861306198150268">Make sure that you're saving your current password for this site</translation>
 <translation id="6971184043765343932">Your uploaded image</translation>
 <translation id="6971570759801670426">Edit <ph name="CREDENTIAL_TYPE" /> for username: <ph name="USER_EMAIL" /></translation>
+<translation id="6972562776435626296">Cannot move a tab between windows with different profiles or modes.</translation>
 <translation id="697312151395002334">Allowed to send pop-ups and use redirects</translation>
 <translation id="69739764870135975">If Google is also your default search engine, you'll see better, contextually relevant suggestions</translation>
 <translation id="6975703659587052829">important security update</translation>
@@ -5533,6 +5538,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="698428203349952091">Add site to not-allowed list</translation>
 <translation id="6985235333261347343">Microsoft Key Recovery Agent</translation>
 <translation id="698524779381350301">Automatically allow access on the following sites</translation>
+<translation id="6985734337846842170">Tab cannot be moved.</translation>
 <translation id="6986887242592019603">Try collapsing the tab strip to get more space</translation>
 <translation id="6988403677482707277">Tab moved to start of tabstrip</translation>
 <translation id="6988572888918530647">Manage your Google Account</translation>
@@ -5823,6 +5829,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" /> – Permission requested, press F6 to respond</translation>
 <translation id="7290005709287747471">Deactivate</translation>
 <translation id="7290139233643258082">Apply theme</translation>
+<translation id="7290439797519280788">Reopen Gemini in Chrome at any time</translation>
 <translation id="7292067737327289208">Your <ph name="BEGIN_LINK" />browser is managed<ph name="END_LINK" /> by your organisation and your <ph name="BEGIN_LINK" />profile is managed<ph name="END_LINK" /> by <ph name="PROFILE_DOMAIN" /></translation>
 <translation id="7293774463163321848">Search history, Gemini history and passwords can be deleted in their management settings</translation>
 <translation id="7296503797589217366">Select folder <ph name="FOLDER_TITLE" /></translation>
@@ -6097,6 +6104,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="7586498138629385861">Chrome will keep running while Chrome Apps are open.</translation>
 <translation id="7587297195142686341">Gemini can sign in for you</translation>
 <translation id="7589448773774086276">New Split View with Current Tab</translation>
+<translation id="7590653189062281777">To use Gemini in Chrome again, click here or press <ph name="HOTKEY" /></translation>
 <translation id="7592220421768782272">No widgets</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (error code <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Open from the Mac menu bar</translation>
@@ -6166,6 +6174,7 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="7664442418269614729">Use this card on your iPhone</translation>
 <translation id="7665445336029073980">Full download history</translation>
 <translation id="766635563210446220">Can't import passwords. Check <ph name="FILENAME" /> and make sure that it's formatted correctly. <ph name="BEGIN_LINK" />Learn more<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">To use Gemini in Chrome again, select the Gemini button at the top of the window</translation>
 <translation id="7668423670802040666">In Google Password Manager for <ph name="ACCOUNT" /></translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{Incorrect PIN. You have one attempt remaining.}other{Incorrect PIN. You have # attempts remaining.}}</translation>
 <translation id="7671130400130574146">Use system title bar and borders</translation>

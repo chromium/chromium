@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">Navigation privée</translation>
 <translation id="1053651653201045802">Déconnecté. Reconnectez-vous pour utiliser les favoris, les mots de passe et plus dans votre compte.</translation>
 <translation id="1054745118061919935">En continuant, vous acceptez les <ph name="BEGIN_LINK" />conditions d'utilisation<ph name="END_LINK" />.</translation>
+<translation id="1058710515475358002">Retirer <ph name="USER_EMAIL" /> de cet appareil</translation>
 <translation id="10614374240317010">Jamais enregistrés</translation>
 <translation id="1062138828266376352">Votre NIP n'a pas été modifié. Vérifiez votre connexion Internet et réessayez</translation>
 <translation id="1063070031224282617">Choisissez l'endroit où enregistrer « <ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" /> » (<ph name="FILE_SIZE" />)</translation>
@@ -645,6 +646,7 @@
 <translation id="2957817184363338604">Vos discussions seront enregistrées dans votre historique Gemini. L'historique comprend vos enregistrements audio, vos vidéos et vos partages d'écran Gemini Live, ce que vous partagez avec Gemini (comme les requêtes, les <ph name="BEGIN_LINK" />pièces jointes<ph name="END_LINK" /> et les <ph name="BEGIN_LINK" />écrans<ph name="END_LINK" />), les réponses de Gemini, les tâches et les appels d'outils, les commentaires, les informations provenant des sites Web que vous visitez avec Gemini, les données d'utilisation des produits, la position générale de votre appareil, l'adresse IP et les adresses personnelle ou professionnelle de votre compte Google. Il peut également inclure des données provenant d'applis que vous connectez à Gemini.</translation>
 <translation id="2962516096219646456">Voir toutes les données de remplissage automatique</translation>
 <translation id="2965594942405840553">Cette action est irréversible</translation>
+<translation id="2966390291095181124">{count,plural, =1{Groupe d'onglets, {title}, 1 onglet. Gemini travaille dans ce groupe.}one{Groupe d'onglets, {title}, {count} onglet. Gemini travaille dans ce groupe.}other{Groupe d'onglets, {title}, {count} onglets. Gemini travaille dans ce groupe.}}</translation>
 <translation id="2969979262385602596">Échec de connexion. Veuillez réessayer plus tard.</translation>
 <translation id="2975761176769946178">Veuillez entrer une URL</translation>
 <translation id="2976021065742004496">Magasinez, planifiez et posez des questions sur n'importe quel élément de votre page</translation>
@@ -844,6 +846,7 @@
 <translation id="3616161326314492065">Prenez des photos et partagez-les avec Gemini pour créer et remixer des images.</translation>
 <translation id="3622175633937495219">Historique de recherche (<ph name="COUNT" /> éléments trouvés)</translation>
 <translation id="3622367523017909177">Gemini a besoin de votre aide pour cette étape</translation>
+<translation id="3623571857570510177">Ajouter</translation>
 <translation id="3625008969091706597">Vous pouvez balayer l'écran à partir du bord pour reculer.</translation>
 <translation id="362709345066740529">Personnalisez vos cartes, votre flux et bien plus ici</translation>
 <translation id="3630104167004786843">Ne recevoir aucune mise à jour</translation>

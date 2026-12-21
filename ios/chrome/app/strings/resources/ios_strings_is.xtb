@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">Fara huldu höfði</translation>
 <translation id="1053651653201045802">Útskráð(ur). Skráðu þig aftur inn til að nota bókamerki, aðgangsorð og fleira á reikningnum þínum.</translation>
 <translation id="1054745118061919935">Með því að halda áfram samþykkirðu <ph name="BEGIN_LINK" />þjónustuskilmálana<ph name="END_LINK" /></translation>
+<translation id="1058710515475358002">Fjarlægja <ph name="USER_EMAIL" /> úr þessu tæki</translation>
 <translation id="10614374240317010">Aldrei vistað</translation>
 <translation id="1062138828266376352">PIN-númerinu þínu var ekki breytt. Athugaðu nettenginguna og reyndu aftur</translation>
 <translation id="1063070031224282617">Veldu hvar á að vista „<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />“ (<ph name="FILE_SIZE" />)</translation>
@@ -645,6 +646,7 @@
 <translation id="2957817184363338604">Spjallið þitt verður vistað í Gemini-ferlinum þínum. Ferillinn þinn inniheldur hljóð, vídeó og skjádeilingar í raunspjalli við Gemini, það sem þú deilir með Gemini (t.d. skipanir, <ph name="BEGIN_LINK" />viðhengi<ph name="END_LINK" /> og <ph name="BEGIN_LINK" />skjái<ph name="END_LINK" />), svör Gemini, verkefni og áköll á verkfæri, ábendingar, upplýsingar af vefsvæðum sem þú skoðar með Gemini, notkunargögn um vörur, nándaða staðsetningu tækisins þíns, IP-tölu og heimilisfang vinnu eða heimilis sem er skráð á Google-reikningnum þínum. Hann getur einnig innihaldið gögn úr forritum sem þú tengir við Gemini.</translation>
 <translation id="2962516096219646456">Sjá öll gögn sjálfvirkrar útfyllingar</translation>
 <translation id="2965594942405840553">Ekki er hægt að afturkalla þessa aðgerð</translation>
+<translation id="2966390291095181124">{count,plural, =1{Flipahópur: {title}, einn flipi. Gemini er að vinna í þessum hópi.}one{Flipahópur: {title}, {count} flipi. Gemini er að vinna í þessum hópi.}other{Flipahópur: {title}, {count} flipar. Gemini er að vinna í þessum hópi.}}</translation>
 <translation id="2969979262385602596">Innskráning mistókst. Reyndu aftur síðar.</translation>
 <translation id="2975761176769946178">Vefslóð er áskilin</translation>
 <translation id="2976021065742004496">Verslaðu, skipuleggðu og spyrðu um hvað sem er á síðunni þinni</translation>
@@ -844,6 +846,7 @@
 <translation id="3616161326314492065">Taktu myndir og deildu þeim með Gemini til að búa til og endurblanda myndir.</translation>
 <translation id="3622175633937495219">Leitarferill (<ph name="COUNT" /> fannst/fundust)</translation>
 <translation id="3622367523017909177">Gemini þarf á aðstoð þinni að halda við þetta skref</translation>
+<translation id="3623571857570510177">Bæta við</translation>
 <translation id="3625008969091706597">Þú getur strokið brúnina til að fara til baka.</translation>
 <translation id="362709345066740529">Hér geturðu sérsniðið spjöldin þín, strauminn og fleira</translation>
 <translation id="3630104167004786843">Ekki sækja uppfærslur</translation>

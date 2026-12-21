@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">Inkognito</translation>
 <translation id="1053651653201045802">Účet je odhlásený. Ak chcete používať záložky, heslá a ďalšie položky v ňom, znova sa prihláste.</translation>
 <translation id="1054745118061919935">Pokračovaním vyjadrujete súhlas so <ph name="BEGIN_LINK" />zmluvnými podmienkami<ph name="END_LINK" />.</translation>
+<translation id="1058710515475358002">Odstrániť účet <ph name="USER_EMAIL" /> z tohto zariadenia</translation>
 <translation id="10614374240317010">Nikdy neukladať</translation>
 <translation id="1062138828266376352">Váš kód PIN nebol zmenený. Skontrolujte internetové pripojenie a skúste to znova.</translation>
 <translation id="1063070031224282617">Vyberte, kam sa má uložiť súbor <ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" /> (<ph name="FILE_SIZE" />)</translation>
@@ -645,6 +646,7 @@
 <translation id="2957817184363338604">Vaše čety sa budú ukladať do vašej histórie v službe Gemini. História zahŕňa váš zvuk, videá a zdieľania obrazovky z funkcie Gemini Live, obsah, ktorý zdieľate so službou Gemini (napríklad pokyny, <ph name="BEGIN_LINK" />prílohy<ph name="END_LINK" /> a <ph name="BEGIN_LINK" />obrazovky<ph name="END_LINK" />), odpovede od služby Gemini, jej úlohy a volania nástrojov, spätnú väzbu k nej, informácie z webov, ktoré navštívite so službou Gemini, údaje o využívaní služieb, približnú polohu vášho zariadenia, adresu IP a adresy domova či práce vo vašom účte Google. Môže zahŕňať aj údaje z aplikácií, ktoré si pripojíte k službe Gemini.</translation>
 <translation id="2962516096219646456">Zobraziť všetky údaje automatického dopĺňania</translation>
 <translation id="2965594942405840553">Táto akcia sa nedá vrátiť späť</translation>
+<translation id="2966390291095181124">{count,plural, =1{Skupina kariet, {title}, 1 karta. Gemini pracuje v tejto skupine.}few{Skupina kariet, {title}, {count} karty. Gemini pracuje v tejto skupine.}many{Tab group, {title}, {count} tabs. Gemini is working in this group.}other{Skupina kariet, {title}, {count} kariet. Gemini pracuje v tejto skupine.}}</translation>
 <translation id="2969979262385602596">Prihlásenie zlyhalo. Skúste to neskôr.</translation>
 <translation id="2975761176769946178">Vyžaduje sa webová adresa</translation>
 <translation id="2976021065742004496">Nakupujte, plánujte a pýtajte sa na čokoľvek na stránke</translation>
@@ -844,6 +846,7 @@
 <translation id="3616161326314492065">Foťte a zdieľajte fotky s Gemini, ktorý z nich vytvorí nové obrázky alebo ich remixuje.</translation>
 <translation id="3622175633937495219">Hľadať v histórii (nájdené: <ph name="COUNT" />)</translation>
 <translation id="3622367523017909177">Gemini potrebuje vašu pomoc s týmto krokom</translation>
+<translation id="3623571857570510177">Pridať</translation>
 <translation id="3625008969091706597">Potiahnutím po okraji sa vrátite späť.</translation>
 <translation id="362709345066740529">Tu si môžete prispôsobiť karty, feed a ďalšie položky</translation>
 <translation id="3630104167004786843">Nedostávať aktuality</translation>

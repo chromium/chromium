@@ -343,6 +343,7 @@ Kagua manenosiri yako wakati wowote katika <ph name="GOOGLE_PASSWORD_MANAGER" />
 <translation id="1343920184519992513">Endelea pale ulipoishia na ufungue kurasa kadhaa mahususi.</translation>
 <translation id="1344216785734288669">Manenosiri ya Apple</translation>
 <translation id="1346748346194534595">Kulia</translation>
+<translation id="1348450173527248695">Ili utumie Gemini kwenye Chrome tena, bofya hapa</translation>
 <translation id="1352834119074414157">Huenda kifurushi hiki kina hitilafu au kimeathiriwa. Tafadhali funga dirisha hili kisha upakue tena</translation>
 <translation id="1354045473509304750">Endelea kuruhusu <ph name="HOST" /> itumie na kusogeza kamera yako</translation>
 <translation id="1354148503392558902">Inabadilisha nenosiri...</translation>
@@ -901,6 +902,7 @@ Kagua manenosiri yako wakati wowote katika <ph name="GOOGLE_PASSWORD_MANAGER" />
 <translation id="1949980990364952348">Jina la programu</translation>
 <translation id="1950875465199125152">Unaweza kurudisha vichupo vyako pembeni kwa kubofya kulia ukanda wa vichupo kisha uchague “Onyesha vichupo kwa mkao wima”</translation>
 <translation id="1951823516285577843">Tafuta mbadala</translation>
+<translation id="1953584308438464864">Fungua madirisha</translation>
 <translation id="1953626242273481999">Ungependa kuruhusu utatuzi wa mbali?</translation>
 <translation id="1953796913175502363">Weka mipangilio ya wasifu wako wa kazini</translation>
 <translation id="1954597385941141174">Tovuti zinaweza kuomba ruhusa ya kuunganisha kwenye vifaa vya USB</translation>
@@ -1553,6 +1555,7 @@ Kagua manenosiri yako wakati wowote katika <ph name="GOOGLE_PASSWORD_MANAGER" />
 <translation id="2671451824761031126">Alamisho na mipangilio yako viko tayari</translation>
 <translation id="267276224968585180">Chrome inapakia vitia alama kutoka kwenye faili ya kuweka amri. Huenda uthabiti na hali ya usalama vikaathirika.</translation>
 <translation id="2673135533890720193">Kusoma historia yako ya kuvinjari</translation>
+<translation id="2673647146397140906">Ili utumie Gemini kwenye Chrome tena, chagua kitufe cha Gemini katika sehemu ya juu ya dirisha au ubonyeze <ph name="HOTKEY" /></translation>
 <translation id="2674756932811577764">Sitisha madoido</translation>
 <translation id="2675160405921703214">Tumia Gemini kwenye Chrome</translation>
 <translation id="2676084251379299915">Kiendelezi hiki kimezimwa na sera ya biashara kwa sababu hakipatikani tena kwenye Duka la Chrome kwenye Wavuti.</translation>
@@ -2229,6 +2232,7 @@ Kagua manenosiri yako wakati wowote katika <ph name="GOOGLE_PASSWORD_MANAGER" />
 <translation id="3389326266972418853">Maelezo zaidi kuhusu kubadilisha nenosiri kiotomatiki</translation>
 <translation id="3390442085511866400">Hifadhi Fremu ya Video Kama...</translation>
 <translation id="3390530051434634135">Kumbuka: <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">Fungua Gemini kwenye Chrome tena wakati wowote ukitumia kitufe cha Gemini katika sehemu ya juu ya dirisha</translation>
 <translation id="3393554941209044235">Uchambuzi wa Hati kwenye Chrome</translation>
 <translation id="3394072120086516913">Kompyuta binafsi imeunganishwa kwa waya na kifaa kinachotuma maudhui kimeunganishwa kwenye Wi-Fi</translation>
 <translation id="3394850431319394743">Zinazoruhusiwa kutumia vitambulishi kucheza maudhui yanayolindwa</translation>
@@ -5525,6 +5529,7 @@ Una manenosiri # zaidi yaliyoathiriwa. Kidhibiti cha Manenosiri cha Google kinap
 <translation id="6970861306198150268">Hakikisha kwamba unahifadhi nenosiri la sasa unalotumia kwenye tovuti hii</translation>
 <translation id="6971184043765343932">Picha uliyopakia</translation>
 <translation id="6971570759801670426">Badilisha <ph name="CREDENTIAL_TYPE" /> la jina la mtumiaji: <ph name="USER_EMAIL" /></translation>
+<translation id="6972562776435626296">Haiwezi kuhamisha kichupo kati ya madirisha yenye wasifu au hali tofauti.</translation>
 <translation id="697312151395002334">Zinazoruhusiwa kutuma madirisha ibukizi na kukuelekeza kwingine</translation>
 <translation id="69739764870135975">Ikiwa Google pia ni mtambo wako chaguomsingi wa kutafuta, utaona mapendekezo bora, yanayofaa kulingana na muktadha</translation>
 <translation id="6975703659587052829">sasisho muhimu la usalama</translation>
@@ -5541,6 +5546,7 @@ Una manenosiri # zaidi yaliyoathiriwa. Kidhibiti cha Manenosiri cha Google kinap
 <translation id="698428203349952091">Weka tovuti kwenye orodha ya zisizoruhusiwa</translation>
 <translation id="6985235333261347343">Kifaa cha Kuopoa Funguo cha Microsoft</translation>
 <translation id="698524779381350301">Ruhusu ufikiaji wa tovuti zifuatazo kiotomatiki</translation>
+<translation id="6985734337846842170">Haiwezi kuhamisha kichupo.</translation>
 <translation id="6986887242592019603">Jaribu kukunja ukanda wa vichupo ili upate nafasi zaidi</translation>
 <translation id="6988403677482707277">Kichupo kimewekwa mwanzoni mwa ukanda wa vichupo</translation>
 <translation id="6988572888918530647">Dhibiti Akaunti Yako ya Google</translation>
@@ -5831,6 +5837,7 @@ Una manenosiri # zaidi yaliyoathiriwa. Kidhibiti cha Manenosiri cha Google kinap
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" /> - Umeombwa ruhusa, bonyeza kitufe cha F6 ili ujibu</translation>
 <translation id="7290005709287747471">Zima</translation>
 <translation id="7290139233643258082">Tumia mandhari</translation>
+<translation id="7290439797519280788">Fungua Gemini kwenye Chrome tena wakati wowote</translation>
 <translation id="7292067737327289208"><ph name="BEGIN_LINK" />Kivinjari chako kinadhibitiwa<ph name="END_LINK" /> na shirika lako na <ph name="BEGIN_LINK" />wasifu wako unadhibitiwa<ph name="END_LINK" /> na <ph name="PROFILE_DOMAIN" /></translation>
 <translation id="7293774463163321848">Historia ya mambo uliyotafuta, historia ya Gemini na manenosiri yanaweza kufutwa katika mipangilio ya udhibiti</translation>
 <translation id="7296503797589217366">Chagua folda ya <ph name="FOLDER_TITLE" /></translation>
@@ -6106,6 +6113,7 @@ Una manenosiri # zaidi yaliyoathiriwa. Kidhibiti cha Manenosiri cha Google kinap
 <translation id="7586498138629385861">Chrome itaendelea kufanya kazi Programu za Chrome zikiwa wazi.</translation>
 <translation id="7587297195142686341">Gemini inaweza kukuingiza katika akaunti</translation>
 <translation id="7589448773774086276">Mwonekano Mpya wa Madirisha Yaliyogawanywa kwenye Kichupo cha Sasa</translation>
+<translation id="7590653189062281777">Ili utumie Gemini kwenye Chrome tena, bofya hapa au ubonyeze <ph name="HOTKEY" /></translation>
 <translation id="7592220421768782272">Hakuna wijeti</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (hitilafu ya namba ya kuthibitisha <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Fungua kwenye upau wa menyu ya Mac</translation>
@@ -6175,6 +6183,7 @@ Una manenosiri # zaidi yaliyoathiriwa. Kidhibiti cha Manenosiri cha Google kinap
 <translation id="7664442418269614729">Tumia kadi hii kwenye iPhone yako</translation>
 <translation id="7665445336029073980">Historia kamili ya upakuaji</translation>
 <translation id="766635563210446220">Imeshindwa kupakia manenosiri. Angalia <ph name="FILENAME" /> na uhakikishe ina muundo sahihi. <ph name="BEGIN_LINK" />Pata maelezo zaidi<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">Ili utumie Gemini kwenye Chrome tena, chagua kitufe cha Gemini katika sehemu ya juu ya dirisha</translation>
 <translation id="7668423670802040666">Kwenye Kidhibiti cha Manenosiri cha Google cha <ph name="ACCOUNT" /></translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{PIN si Sahihi. Umebakisha mara moja ya kujaribu.}other{PIN si Sahihi. Umebakisha mara # za kujaribu.}}</translation>
 <translation id="7671130400130574146">Tumia upau jina na mipaka ya mfumo</translation>

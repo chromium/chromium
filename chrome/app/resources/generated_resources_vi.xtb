@@ -114,7 +114,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="1109482864356262001">Các tính năng cần dùng cảm biến chuyển động hoặc cảm biến ánh sáng sẽ không hoạt động</translation>
 <translation id="1110155001042129815">Chờ</translation>
 <translation id="1110313526420181175">Chuyển sang tài khoản trên một thiết bị khác</translation>
-<translation id="111168944932507021">Đặt tiêu điểm vào nhóm thẻ</translation>
+<translation id="111168944932507021">Tập trung vào nhóm thẻ</translation>
 <translation id="1112227834592480032">Chọn nút Google Ống kính, rồi nhấp và kéo qua một bài tập</translation>
 <translation id="1112420131909513020">Thẻ nền đang sử dụng Bluetooth</translation>
 <translation id="1112998165730922436">Đã tạm dừng truyền</translation>
@@ -2213,7 +2213,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="337920581046691015"><ph name="PRODUCT_NAME" /> sẽ được cài đặt.</translation>
 <translation id="3379268272734690">Sa mạc</translation>
 <translation id="3382737653173267704">Xem gia đình</translation>
-<translation id="3384827779079384219">{NUM_TABS,plural, =1{Đặt tiêu điểm vào thẻ}other{Đặt tiêu điểm vào các thẻ}}</translation>
+<translation id="3384827779079384219">{NUM_TABS,plural, =1{Tập trung vào thẻ}other{Tập trung vào các thẻ}}</translation>
 <translation id="3385053436247851142">Đăng nhập bằng Microsoft</translation>
 <translation id="338583716107319301">Dấu phân tách</translation>
 <translation id="3385916046075724800">Các nhóm thẻ của bạn giờ đây sẽ tự động lưu.</translation>
@@ -5215,7 +5215,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="6651366126843599466">có thể sử dụng thông tin của bạn khi bạn duyệt web</translation>
 <translation id="6651762277693024112">Tự động chạy mỗi khi bạn truy cập trang web này</translation>
 <translation id="6655190889273724601">Chế độ dành cho nhà phát triển</translation>
-<translation id="6656413384508017053">{NUM_TABS,plural, =1{Đặt tiêu điểm vào thẻ}other{Đặt tiêu điểm vào các thẻ}}</translation>
+<translation id="6656413384508017053">{NUM_TABS,plural, =1{Tập trung vào thẻ}other{Tập trung vào các thẻ}}</translation>
 <translation id="6657180931610302174">Thêm tên người dùng?</translation>
 <translation id="6657585470893396449">Mật khẩu</translation>
 <translation id="6659213950629089752">Trang này được thu phóng bằng tiện ích "<ph name="NAME" />"</translation>

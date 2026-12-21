@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">Modo anônimo</translation>
 <translation id="1053651653201045802">Conta desconectada. Faça login novamente para acessar os favoritos, as senhas e outros recursos da sua conta.</translation>
 <translation id="1054745118061919935">Ao continuar, você concorda com os <ph name="BEGIN_LINK" />Termos de Serviço<ph name="END_LINK" />.</translation>
+<translation id="1058710515475358002">Remover <ph name="USER_EMAIL" /> deste dispositivo</translation>
 <translation id="10614374240317010">Nunca salvas</translation>
 <translation id="1062138828266376352">O PIN não foi alterado. Confira sua conexão de Internet e tente de novo.</translation>
 <translation id="1063070031224282617">Escolha onde salvar "<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />" (<ph name="FILE_SIZE" />)</translation>
@@ -645,6 +646,7 @@
 <translation id="2957817184363338604">Suas conversas serão salvas no Histórico do Gemini. Ele inclui vídeos e compartilhamentos de tela do Gemini Live, seus áudios e conteúdo compartilhado com o Gemini (como comandos, <ph name="BEGIN_LINK" />anexos<ph name="END_LINK" /> e <ph name="BEGIN_LINK" />telas<ph name="END_LINK" />), assim como as respostas, tarefas e chamadas de ferramentas do Gemini, feedback, informações de sites acessados com o Gemini, dados de uso do produto, a região do seu dispositivo, o endereço IP e os endereços de casa ou do trabalho na sua Conta do Google. Ele também pode incluir dados de apps que você conecta ao Gemini.</translation>
 <translation id="2962516096219646456">Mostrar todos os dados de preenchimento automático</translation>
 <translation id="2965594942405840553">Não é possível desfazer essa ação</translation>
+<translation id="2966390291095181124">{count,plural, =1{Grupo de guias, {title}, 1 guia. O Gemini está trabalhando neste grupo.}one{Grupo de guias, {title}, {count} guia. O Gemini está trabalhando neste grupo.}other{Grupo de guias, {title}, {count} guias. O Gemini está trabalhando neste grupo.}}</translation>
 <translation id="2969979262385602596">Falha durante o login. Tente novamente mais tarde.</translation>
 <translation id="2975761176769946178">É obrigatório informar um URL</translation>
 <translation id="2976021065742004496">Compre, planeje e pergunte sobre qualquer coisa na sua página</translation>
@@ -844,6 +846,7 @@
 <translation id="3616161326314492065">Tire fotos e compartilhe com o Gemini para criar e fazer montagens de imagens.</translation>
 <translation id="3622175633937495219">Pesquisar no histórico (<ph name="COUNT" /> encontrados)</translation>
 <translation id="3622367523017909177">O Gemini precisa da sua ajuda com esta etapa</translation>
+<translation id="3623571857570510177">Adicionar</translation>
 <translation id="3625008969091706597">Deslize a borda da tela para voltar.</translation>
 <translation id="362709345066740529">Personalize os cards, o feed e muito mais</translation>
 <translation id="3630104167004786843">Não receber atualizações</translation>

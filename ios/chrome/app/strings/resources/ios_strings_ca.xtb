@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">Incògnit</translation>
 <translation id="1053651653201045802">Has tancat la sessió. Torna-la a iniciar per utilitzar les adreces d'interès, les contrasenyes i més al teu compte.</translation>
 <translation id="1054745118061919935">En continuar, acceptes les <ph name="BEGIN_LINK" />condicions del servei<ph name="END_LINK" />.</translation>
+<translation id="1058710515475358002">Suprimeix <ph name="USER_EMAIL" /> d'aquest dispositiu</translation>
 <translation id="10614374240317010">Contrasenyes que no es desen mai</translation>
 <translation id="1062138828266376352">No s'ha canviat el PIN. Comprova la connexió a Internet i torna-ho a provar.</translation>
 <translation id="1063070031224282617">Tria on vols desar <ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" /> (<ph name="FILE_SIZE" />)</translation>
@@ -645,6 +646,7 @@
 <translation id="2957817184363338604">Els teus xats es desaran a l'historial de Gemini. L'historial inclou l'àudio, els vídeos i les comparticions de pantalla de Gemini Live, el contingut que comparteixes amb Gemini (com ara indicacions, <ph name="BEGIN_LINK" />fitxers adjunts<ph name="END_LINK" /> i <ph name="BEGIN_LINK" />pantalles<ph name="END_LINK" />), les respostes de Gemini, les tasques i les crides a eines, els comentaris, la informació dels llocs web que visites amb Gemini, les dades d'ús del producte, la ubicació general del dispositiu, l'adreça IP i les adreces de casa o de la feina que tinguis al teu Compte de Google. També pot incloure dades de les aplicacions que connectis a Gemini.</translation>
 <translation id="2962516096219646456">Mostra totes les dades d'Emplenament automàtic</translation>
 <translation id="2965594942405840553">Aquesta acció no es pot desfer</translation>
+<translation id="2966390291095181124">{count,plural, =1{Grup de pestanyes, {title}, 1 pestanya. Gemini està treballant en aquest grup.}other{Grup de pestanyes, {title}, {count} pestanyes. Gemini està treballant en aquest grup.}}</translation>
 <translation id="2969979262385602596">No s'ha pogut iniciar la sessió. Torneu-ho a provar més tard.</translation>
 <translation id="2975761176769946178">Has d'introduir un URL</translation>
 <translation id="2976021065742004496">Compra, planifica i fes preguntes sobre qualsevol cosa de la pàgina</translation>
@@ -844,6 +846,7 @@
 <translation id="3616161326314492065">Fes fotos i comparteix-les amb Gemini per crear imatges i fer-ne un remix.</translation>
 <translation id="3622175633937495219">Historial de cerques (n'hem trobat <ph name="COUNT" />)</translation>
 <translation id="3622367523017909177">Gemini necessita la teva ajuda amb aquest pas</translation>
+<translation id="3623571857570510177">Afegeix</translation>
 <translation id="3625008969091706597">Pots fer lliscar la vora per anar enrere.</translation>
 <translation id="362709345066740529">Personalitza les targetes, el feed i més aquí</translation>
 <translation id="3630104167004786843">No vull rebre notificacions</translation>

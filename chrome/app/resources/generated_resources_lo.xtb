@@ -343,6 +343,7 @@
 <translation id="1343920184519992513">ສືບຕໍ່ໜ້າເວັບທີ່ທ່ານເບິ່ງຄ້າງໄວ້ ແລະ ເປີດຊຸດໜ້າເວັບສະເພາະໃດໜຶ່ງ</translation>
 <translation id="1344216785734288669">ລະຫັດຜ່ານ Apple</translation>
 <translation id="1346748346194534595">ເບື້ອງຂວາ</translation>
+<translation id="1348450173527248695">ເພື່ອໃຊ້ Gemini ໃນ Chrome ອີກຄັ້ງ, ໃຫ້ຄລິກທີ່ນີ້</translation>
 <translation id="1352834119074414157">ຊຸດນີ້ອາດເສຍຫາຍ ຫຼື ຖືກລະເມີດ. ກະລຸນາປິດໜ້າຈໍນີ້ ແລະ ດາວໂຫຼດຄືນໃໝ່</translation>
 <translation id="1354045473509304750">ສືບຕໍ່ອະນຸຍາດໃຫ້ <ph name="HOST" /> ໃຊ້ ແລະ ຍ້າຍກ້ອງຂອງທ່ານ</translation>
 <translation id="1354148503392558902">ກຳລັງປ່ຽນລະຫັດຜ່ານ...</translation>
@@ -901,6 +902,7 @@
 <translation id="1949980990364952348">ຊື່ແອັບ</translation>
 <translation id="1950875465199125152">ທ່ານສາມາດຍ້າຍແຖບຂອງທ່ານກັບຄືນໄປໄວ້ທາງຂ້າງໄດ້ໂດຍຄລິກຂວາໃສ່ລາຍແຖບແລ້ວເລືອກ “ສະແດງແຖບໃນແນວຕັ້ງ”</translation>
 <translation id="1951823516285577843">ຊອກຫາທາງເລືອກອື່ນ</translation>
+<translation id="1953584308438464864">ໜ້າຕ່າງທີ່ເປີດຢູ່</translation>
 <translation id="1953626242273481999">ອະນຸຍາດໃຫ້ໃຊ້ການດີບັກຈາກໄລຍະໄກບໍ?</translation>
 <translation id="1953796913175502363">ຕັ້ງຄ່າໂປຣໄຟລ໌ບ່ອນເຮັດວຽກຂອງທ່ານ</translation>
 <translation id="1954597385941141174">ເວັບໄຊສາມາດຂໍເຊື່ອມຕໍ່ກັບອຸປະກອນ USB ໄດ້</translation>
@@ -1553,6 +1555,7 @@
 <translation id="2671451824761031126">ບຸກມາກ ແລະ ການຕັ້ງຄ່າຂອງທ່ານພ້ອມແລ້ວ</translation>
 <translation id="267276224968585180">Chrome ກຳລັງໂຫຼດການປັກທຸງຈາກໄຟລ໌ແຖວຄຳສັ່ງ. ຄວາມສະຖຽນ ແລະ ຄວາມປອດໄພອາດໄດ້ຮັບຜົນກະທົບ.</translation>
 <translation id="2673135533890720193">ອ່ານປະຫວັດການທ່ອງເວັບຂອງທ່ານ</translation>
+<translation id="2673647146397140906">ເພື່ອໃຊ້ Gemini ໃນ Chrome ອີກຄັ້ງ, ໃຫ້ເລືອກປຸ່ມ Gemini ຢູ່ເທິງສຸດຂອງໜ້າຕ່າງ ຫຼື ກົດ <ph name="HOTKEY" /></translation>
 <translation id="2674756932811577764">ຢຸດເອັບເຟັກຊົ່ວຄາວ</translation>
 <translation id="2675160405921703214">ພົບກັບ Gemini ຢູ່ Chrome</translation>
 <translation id="2676084251379299915">ສ່ວນຂະຫຍາຍນີ້ຖືກປິດການນຳໃຊ້ໂດຍນະໂຍບາຍວິສາຫະກິດ ເພາະວ່າມັນບໍ່ມີໃຫ້ອີກຕໍ່ໄປຢູ່ Chrome Web Store.</translation>
@@ -2229,6 +2232,7 @@
 <translation id="3389326266972418853">ຂໍ້ມູນເພີ່ມເຕີມກ່ຽວກັບການປ່ຽນລະຫັດຜ່ານອັດຕະໂນມັດ</translation>
 <translation id="3390442085511866400">ບັນທຶກເຟຣມວິດີໂອເປັນ...</translation>
 <translation id="3390530051434634135">ໝາຍເຫດ: <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">ເປີດ Gemini ໃນ Chrome ຄືນໃໝ່ໄດ້ທຸກເວລາ ໂດຍໃຊ້ປຸ່ມ Gemini ຢູ່ເທິງສຸດຂອງໜ້າຕ່າງ</translation>
 <translation id="3393554941209044235">ການວິເຄາະເອກະສານ Chrome</translation>
 <translation id="3394072120086516913">PC ໃຊ້ສາຍ ແລະ ອຸປະກອນ Chromecast ໃຊ້ Wi-Fi</translation>
 <translation id="3394850431319394743">ອະນຸຍາດໃຫ້ຕົວລະບຸຫຼິ້ນເນື້ອຫາທີ່ມີການປົກປ້ອງແລ້ວ</translation>
@@ -5527,6 +5531,7 @@
 <translation id="6970861306198150268">ກະລຸນາກວດສອບວ່າທ່ານກຳລັງບັນທຶກລະຫັດຜ່ານປັດຈຸບັນຂອງທ່ານສຳລັບເວັບໄຊນີ້</translation>
 <translation id="6971184043765343932">ຮູບທີ່ອັບໂຫຼດຂອງທ່ານ</translation>
 <translation id="6971570759801670426">ແກ້ໄຂ <ph name="CREDENTIAL_TYPE" /> ສຳລັບຊື່ຜູ້ໃຊ້: <ph name="USER_EMAIL" /></translation>
+<translation id="6972562776435626296">ບໍ່ສາມາດຍ້າຍແຖບລະຫວ່າງໜ້າຕ່າງທີ່ມີໂປຣໄຟລ໌ ຫຼື ໂໝດທີ່ແຕກຕ່າງກັນໄດ້.</translation>
 <translation id="697312151395002334">ໄດ້ຮັບອະນຸຍາດໃຫ້ສົ່ງປັອບອັບ ແລະ ໃຊ້ການປ່ຽນເສັ້ນທາງ</translation>
 <translation id="69739764870135975">ຫາກ Google ເປັນໂປຣແກຣມຊອກຫາເລີ່ມຕົ້ນຂອງທ່ານນຳ, ທ່ານຈະເຫັນການແນະນຳທີ່ກ່ຽວຂ້ອງຕາມບໍລິບົດທີ່ດີຂຶ້ນ</translation>
 <translation id="6975703659587052829">ອັບເດດຄວາມປອດໄພທີ່ສຳຄັນ</translation>
@@ -5543,6 +5548,7 @@
 <translation id="698428203349952091">ເພີ່ມເວັບໄຊໃສ່ໃນລາຍການທີ່ບໍ່ໄດ້ຮັບອະນຸຍາດ</translation>
 <translation id="6985235333261347343">ຕົວແທນການກູ້ຄືນລະຫັດ Microsoft</translation>
 <translation id="698524779381350301">ອະນຸຍາດສິດເຂົ້າເຖິງໂດຍອັດຕະໂນມັດໃນເວັບໄຊຕໍ່ໄປນີ້</translation>
+<translation id="6985734337846842170">ບໍ່ສາມາດຍ້າຍແຖບໄດ້.</translation>
 <translation id="6986887242592019603">ລອງຫຍໍ້ລາຍແຖບລົງເພື່ອເພີ່ມພື້ນທີ່</translation>
 <translation id="6988403677482707277">ຍ້າຍແຖບໄປຍັງຈຸດເລີ່ມຕົ້ນຂອງ tabstrip ແລ້ວ</translation>
 <translation id="6988572888918530647">ຈັດການບັນຊີ Google ຂອງທ່ານ</translation>
@@ -5832,6 +5838,7 @@
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" /> - ຂໍການອະນຸຍາດແລ້ວ, ກະລຸນາກົດ F6 ເພື່ອຕອບກັບ</translation>
 <translation id="7290005709287747471">ປິດນຳໃຊ້</translation>
 <translation id="7290139233643258082">ນຳເອົາຮູບແບບສີສັນໄປໃຊ້</translation>
+<translation id="7290439797519280788">ເປີດ Gemini ໃນ Chrome ຄືນໃໝ່ໄດ້ທຸກເວລາ</translation>
 <translation id="7292067737327289208"><ph name="BEGIN_LINK" />ໂປຣແກຣມທ່ອງເວັບຂອງທ່ານຖືກຈັດການ<ph name="END_LINK" /> ໂດຍອົງການຂອງທ່ານ ແລະ <ph name="BEGIN_LINK" />ໂປຣໄຟລ໌ຂອງທ່ານຖືກຈັດການ<ph name="END_LINK" /> ໂດຍ <ph name="PROFILE_DOMAIN" /></translation>
 <translation id="7293774463163321848">ທ່ານສາມາດລຶບປະຫວັດການຊອກຫາ, ປະຫວັດ Gemini ແລະ ລະຫັດຜ່ານໄດ້ໃນການຕັ້ງຄ່າການຈັດການ</translation>
 <translation id="7296503797589217366">ເລືອກໂຟນເດີ <ph name="FOLDER_TITLE" /></translation>
@@ -6107,6 +6114,7 @@
 <translation id="7586498138629385861">Chrome ຈະສືບຕໍ່ແລ່ນຢູ່ໃນຂະນະທີ່ແອັບ Chrome ເປີດ.</translation>
 <translation id="7587297195142686341">Gemini ສາມາດເຂົ້າສູ່ລະບົບໃຫ້ທ່ານໄດ້</translation>
 <translation id="7589448773774086276">ມຸມມອງແບບແຍກໃໝ່ພ້ອມແຖບປັດຈຸບັນ</translation>
+<translation id="7590653189062281777">ເພື່ອໃຊ້ Gemini ໃນ Chrome ອີກຄັ້ງ, ໃຫ້ຄລິກທີ່ນີ້ ຫຼື ກົດ <ph name="HOTKEY" /></translation>
 <translation id="7592220421768782272">ບໍ່ມີວິດເຈັດ</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (ລະ​ຫັດ​ຄວາມ​ຜິດ​ພ​າດ <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">ເປີດຈາກແຖບເມນູຂອງ Mac</translation>
@@ -6176,6 +6184,7 @@
 <translation id="7664442418269614729">ໃຊ້ບັດນີ້ໃນ iPhone ຂອງທ່ານ</translation>
 <translation id="7665445336029073980">ປະຫວັດການດາວໂຫຼດແບບເຕັມ</translation>
 <translation id="766635563210446220">ບໍ່ສາມາດນຳເຂົ້າລະຫັດຜ່ານໄດ້. ກະລຸນາກວດສອບ <ph name="FILENAME" /> ແລະ ກວດໃຫ້ແນ່ໃຈວ່າຮູບແບບຂອງມັນຖືກຕ້ອງແລ້ວ. <ph name="BEGIN_LINK" />ສຶກສາເພີ່ມເຕີມ<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">ເພື່ອໃຊ້ Gemini ໃນ Chrome ອີກຄັ້ງ, ໃຫ້ເລືອກປຸ່ມ Gemini ຢູ່ເທິງສຸດຂອງໜ້າຕ່າງ</translation>
 <translation id="7668423670802040666">ໃນຕົວຈັດການລະຫັດຜ່ານ Google ສຳລັບ <ph name="ACCOUNT" /></translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{PIN ບໍ່ຖືກຕ້ອງ. ທ່ານຍັງເຫຼືອຄວາມພະຍາຍາມອີກໜຶ່ງຄັ້ງ.}other{PIN ບໍ່ຖືກຕ້ອງ. ທ່ານຍັງເຫຼືອຄວາມພະຍາຍາມອີກ # ຄັ້ງ.}}</translation>
 <translation id="7671130400130574146">ໃຊ້ແຖບຫົວຂໍ້ລະບົບ ແລະ​ເຂດ​ແດນ</translation>

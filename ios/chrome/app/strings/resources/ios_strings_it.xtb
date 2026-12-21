@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">Incognito</translation>
 <translation id="1053651653201045802">Account disconnesso. Accedi di nuovo per avere preferiti, password e altro nel tuo account.</translation>
 <translation id="1054745118061919935">Se continui, accetti i <ph name="BEGIN_LINK" />Termini di servizio<ph name="END_LINK" />.</translation>
+<translation id="1058710515475358002">Rimuovi l'account <ph name="USER_EMAIL" /> da questo dispositivo</translation>
 <translation id="10614374240317010">Mai salvate</translation>
 <translation id="1062138828266376352">Il PIN non è stato modificato. Controlla la connessione a internet e riprova</translation>
 <translation id="1063070031224282617">Scegli dove salvare "<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />" (<ph name="FILE_SIZE" />)</translation>
@@ -645,6 +646,7 @@
 <translation id="2957817184363338604">Le tue chat verranno salvate nella cronologia di Gemini. La cronologia include i tuoi audio, i video e le condivisioni schermo di Gemini Live, i contenuti che condividi con Gemini (come prompt, <ph name="BEGIN_LINK" />allegati<ph name="END_LINK" /> e <ph name="BEGIN_LINK" />schermate<ph name="END_LINK" />), le risposte, le attività e le chiamate agli strumenti di Gemini, i feedback, le informazioni dei siti web che visiti con Gemini, i dati sull'utilizzo del prodotto, la posizione generica del tuo dispositivo, l'indirizzo IP e gli indirizzi di casa o di lavoro nel tuo Account Google. Può anche includere dati delle app che connetti a Gemini.</translation>
 <translation id="2962516096219646456">Visualizza tutti i dati di compilazione automatica</translation>
 <translation id="2965594942405840553">Questa operazione non può essere annullata</translation>
+<translation id="2966390291095181124">{count,plural, =1{Gruppo di schede, {title}, 1 scheda. Gemini sta lavorando in questo gruppo.}other{Gruppo di schede, {title}, {count} schede. Gemini è attivo in questo gruppo.}}</translation>
 <translation id="2969979262385602596">Impossibile accedere. Riprova più tardi.</translation>
 <translation id="2975761176769946178">È necessario specificare un URL</translation>
 <translation id="2976021065742004496">Acquista, pianifica e chiedi informazioni su tutti i contenuti della pagina</translation>
@@ -844,6 +846,7 @@
 <translation id="3616161326314492065">Scatta foto e condividile con Gemini per creare e remixare immagini.</translation>
 <translation id="3622175633937495219">Cerca nella cronologia (<ph name="COUNT" /> risultati)</translation>
 <translation id="3622367523017909177">Gemini ha bisogno del tuo aiuto per questo passaggio</translation>
+<translation id="3623571857570510177">Aggiungi</translation>
 <translation id="3625008969091706597">Puoi far scorrere il bordo per tornare indietro.</translation>
 <translation id="362709345066740529">Personalizza le tue schede, il tuo feed e altro ancora qui</translation>
 <translation id="3630104167004786843">Non ricevere aggiornamenti</translation>

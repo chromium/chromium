@@ -673,6 +673,7 @@ mümkündür.</translation>
       Bu politika Devre Dışı değerine ayarlanırsa veya ayarlanmazsa <ph name="PRODUCT_NAME" />, Resim olarak yazdır seçeneği Yazdırma Önizlemesi bölümünde kullanılabilir hale gelmez ve PDF'ler, hedefe gönderilmeden önce resim olarak pikselleştirilmeden normal şekilde yazdırılır.</translation>
 <translation id="1435659902881071157">Cihaz düzeyinde ağ yapılandırması</translation>
 <translation id="143649776386947790">Varsayılan Davranışı Kullan</translation>
+<translation id="1437256674701049771">Cihaz üzerindeki yerel üretken yapay zeka modelleriyle ilgili ayarlar</translation>
 <translation id="1438739959477268107">Varsayılan anahtar oluşturma ayarı</translation>
 <translation id="1440408958042020947">Telefon Merkezi'ne kaydolan kullanıcıların, telefonlarında çekilen son fotoğraflara ve videolara erişmesine izin verir</translation>
 <translation id="1443532790824582949">Dokunmatik sanal klavyeyi etkinleştir</translation>
@@ -1458,6 +1459,15 @@ Bu durum, <ph name="MAX_CONNECTIONS_PER_PROXY_POLICY_NAME" /> ve <ph name="MAX_C
 Üst sınırı kendileri belirlemek yerine, üst sınır onların değerinin 2 katı olur (ancak pratikte beklenen değer yine onların 1,2 katı civarındadır).
 
 Bu, tüm havuzlar için varsayılan olarak etkindir ancak bu politika, özelliğin özellikle proxy havuzları için devre dışı bırakılmasına olanak tanır.</translation>
+<translation id="1863836235682774006">Tarayıcı kapatılırken keepalive isteklerine (https://fetch.spec.whatwg.org/#request-keepalive-flag) tanınacak süreyi (saniye cinsinden) kontrol eder.
+
+Bu politika 0 olarak ayarlanırsa bu profilin keepalive istekleri için tarayıcının kapatılması geciktirilmez.
+
+Bu politika 1 ile 5 arasında bir değere ayarlanırsa profilin son penceresi kapandıktan sonra, devam eden keepalive isteklerinin tamamlanması için tarayıcının kapatılması belirtilen saniye kadar geciktirilebilir.
+
+Bu politika ayarlanmadan bırakılırsa tarayıcının varsayılan kapatma davranışı uygulanır (bu durumda, devam eden keepalive isteklerini tamamlamak için son pencere kapandıktan sonra tarayıcı işlemi 30 saniyeye kadar etkin tutulabilir). Tarayıcı işleminin anında sonlandırılmasını isteyen yöneticilerin bu politikayı özellikle 0 olarak ayarlaması gerekir.
+
+Bu, profil bazında bir politika olduğundan, birden fazla profil açıkken her profilin değeri kendi istekleri için geçerli olur. Tarayıcı işlemi ise tüm profillerin etkin tutma süreleri tamamlanana veya dolana kadar etkin kalır.</translation>
 <translation id="1865417998205858223">Temel İzinler</translation>
 <translation id="1865867000796030567">Politika, Etkin değerine ayarlanırsa sıfır gecikmeyle otomatik başlatılan kiosk uygulamasının <ph name="REQUIRED_PLATFORM_VERSION" /> manifest anahtarının değeri, otomatik güncelleme hedef sürümü öneki olarak kullanılır.
 
@@ -1549,6 +1559,7 @@ Bu politika ayarlanmadan bırakılırsa Tıkla ve Ara özelliği varsayılan ola
 <translation id="1924085079572112898">F11 ayarları devre dışı</translation>
 <translation id="1924393228810864764">Yalıtılmış web uygulaması kaynaklarının, Controlled Frame'i kullanmasına izin verme</translation>
 <translation id="1925529914257504750">P2P otomatik güncellemesi etkin</translation>
+<translation id="1925735028517059334">Modelleri indirme</translation>
 <translation id="1928355425032308464">Video girişini etkinleştir</translation>
 <translation id="1930094135927166199">USB güç paylaşımını devre dışı bırak</translation>
 <translation id="1930127294345368978">Tek bir yazdırma işi için kullanılmasına izin verilen maksimum sayfa sayısı</translation>
@@ -3047,6 +3058,17 @@ engeller.</translation>
 
       Harici depolama engellenmedikçe ExternalStorageReadOnly politikasını Yanlış (False) değerine ayarlarsanız veya ayarlamadan bırakırsanız, kullanıcılar fiziksel olarak yazılabilir harici depolama cihazlarının dosyalarını oluşturup değiştirebilirler. (ExternalStorageDisable politikasını Doğru (True) değerine ayarlayarak harici depolamayı engelleyebilirsiniz.)</translation>
 <translation id="2789742777235177478">SAML olmadan GAIA ile kimlik doğrulaması yapmış kullanıcının, kilit ekranında çevrimdışı olarak giriş yapabileceği süreyi sınırla</translation>
+<translation id="279048546458017868">İndirildiğinde otomatik olarak açılması gereken dosya türleri listesidir. Dosya türü listelenirken baştaki ayırıcının eklenmemesi gerektiğinden, ".txt" yerine "txt" yazın.
+
+Otomatik olarak açılması gereken türdeki dosyalar, yine de etkinleştirilmiş güvenli tarama kontrollerine tabidir ve bu kontrollerden geçmezse açılmaz.
+
+Bu politika ayarlanmazsa yalnızca kullanıcının otomatik olarak açılmasını zaten belirttiği dosya türleri indirildiğinde otomatik olarak açılır.
+
+Android'de Güvenli Tarama'nın indirilen içerik taraması yalnızca .apk dosyalarını kapsar, tehlikeli olmayan diğer türleri kapsamaz. Politikayla eşleşen indirmelerin MIME türü dosya uzantısıyla tutarlıysa indirme tamamlanınca varsayılan uygulamada veya <ph name="PRODUCT_NAME" /> içinde açılır. PDF ve desteklenen medya türleri, uygulama içinde açılanlara örnektir. Bu işlem, Android OS'in arka planda etkinlik başlatma kısıtlamalarına tabidir. Azaltılmış mod ve sistem DownloadManager ya da OMA indirmeleri etkilenmez.
+
+<ph name="MS_WIN_NAME" /> işletim sisteminde bu politika yalnızca bir <ph name="MS_AD_NAME" /> veya <ph name="MS_AAD_NAME" /> alan adına katılmış ya da <ph name="CHROME_ENTERPRISE_CORE_NAME" /> öğesine kaydolmuş örneklerde kullanılabilir.
+
+<ph name="MAC_OS_NAME" /> işletim sisteminde bu politika yalnızca MDM ile çalışan, MCX aracılığıyla bir alan adına katılmış veya <ph name="CHROME_ENTERPRISE_CORE_NAME" /> öğesine kaydolmuş örneklerde kullanılabilir.</translation>
 <translation id="2794180170614133361">Giriş ekranında varsayılan buluşsal sistem yöntemlerine göre dokunmatik sanal klavyeyi etkinleştir</translation>
 <translation id="2795923835422513629">Politikayı 1 değerine ayarlamak web sitelerinde pop-up'lara izin verir. Politikayı 2 değerine ayarlamak pop-up'ları engeller.
 
@@ -5878,6 +5900,7 @@ Geçerli URL kalıpları hakkında ayrıntılı bilgi için https://chromeenterp
 <translation id="4554429681167460828">Kaynak, yalıtılmayı açıkça talep etmediği sürece aynı sitedeki hiçbir kaynak diğer kaynaklardan yalıtılmaz.</translation>
 <translation id="4554651132977135445">Kullanıcı politikası geri döngü işleme modu</translation>
 <translation id="4554991346503872538">Asla çeviri önerme</translation>
+<translation id="4555017620628652543">Modellerin indirilmesine yalnızca uygun bir <ph name="PRODUCT_NAME" /> özelliği, web sitesi veya uzantı talep ettiğinde izin ver</translation>
 <translation id="4555850956567117258">Kullanıcı için uzaktan doğrulamayı etkinleştir</translation>
 <translation id="455594321531952386">Try on You ayarları.</translation>
 <translation id="4557134566541205630">Varsayılan arama sağlayıcısı yeni sekme sayfası URL'si</translation>
@@ -6090,6 +6113,11 @@ Bu politikanın geçerli olması için <ph name="CHROME_ENTERPRISE_PREMIUM_NAME"
 <translation id="4674542060943819878">Sızdırılmış şifre uyarılarını kapatmayı etkinleştir</translation>
 <translation id="4674871290487541952">Uzantı güncelleme ve yükleme işlemleriyle ilgili bütünlük kontrollerinde güvenli olmayan algoritmalara izin verme</translation>
 <translation id="4680961954980851756">Otomatik Doldurmayı etkinleştir</translation>
+<translation id="4683649855646206165">Bu politika, yöneticilerin <ph name="PRODUCT_NAME" /> ürününün ayarlarında tercih edilen dillerin sıralamasını yapılandırmalarına olanak tanır.
+
+      Masaüstü platformlarda liste, chrome://settings/languages sayfasındaki "Dilleri tercihinize göre sıralayın" bölümünde aynı sırayla gösterilir. Android'de ise Chrome'un Dil ayarlarına uygulanır. Kullanıcılar, politika tarafından ayarlanan dilleri kaldıramaz veya sırasını değiştiremezler ancak politika tarafından ayarlanan dillerin altında yeni diller ekleyebilirler. Diğer politikalar tarafından uygulanmadığı sürece kullanıcılar ayrıca, tarayıcının hem kullanıcı arayüzü hem de çeviri/yazım denetimi ayarları üzerinde tam kontrol sahibi olurlar.
+
+      Politikanın ayarlanmadan bırakılması, kullanıcıların tercih edilen diller listesinin tamamını manipüle etmelerine olanak tanır.</translation>
 <translation id="46845898956959634">"Yazmama yardım et" özelliğine izin ver ve yapay zeka modellerini daha iyi hale getir.</translation>
 <translation id="4685721728282448265">CECPQ2 kuantum sonrası anahtar anlaşması, TLS için etkinleştirildi</translation>
 <translation id="468822697351680932">Internet Explorer SiteList politikasını kural kaynağı olarak kullan</translation>
@@ -10719,6 +10747,15 @@ Gemini uygulaması devre dışı bırakıldığında bu politikanın etkisi olma
 Chrome'da Gemini hakkında daha fazla bilgi için lütfen https://support.google.com/chrome/a/answer/16291696 adresini ziyaret edin.
 
 Gemini'ın etkinleştirilmesi tüm ülkelerde veya dillerde kullanılamaz. Bu politikanın ayarlanması, özelliğin etkinleştirileceğini garanti etmez. Özellik, kullanılabilirliğe bağlı olarak etkinleştirilir. Özelliğin kullanılabilirliğiyle ilgili daha fazla bilgi için Enterprise sürüm notlarını inceleyin: https://support.google.com/chrome/a/answer/7679408?hl=tr</translation>
+<translation id="7506491596101970074"><ph name="PRODUCT_NAME" /> uygulamasının, cihaz üzerindeki yerel üretken yapay zeka modellerini nasıl indireceğini ve bunları yerel çıkarım için nasıl kullanacağını yapılandırın.
+
+Bu politika, yalnızca cihaz üzerindeki yerel üretken yapay zeka modelleri için geçerlidir. <ph name="GEMINI_NANO_MODEL_NAME" />, <ph name="GEMMA_MODEL_NAME" /> ve üretken konuşma modelleri gibi genel ve göreve özel modeller buna dahildir. Çeviri (örneğin <ph name="TRANSLATOR_API_ALLOWED_POLICY_NAME" />) ve üretken olmayan konuşma tanıma gibi amaçlarla kullanılan, cihaz üzerindeki üretken olmayan modelleri kapsamaz.
+
+Politika, İzin Verildi (0) değerine ayarlanır veya ayarlanmadan bırakılırsa <ph name="PRODUCT_NAME" />, cihaz üzerindeki yerel üretken yapay zeka modellerini indirebilir ve bunları yerel çıkarım için kullanabilir. Modeller yalnızca uygun bir <ph name="PRODUCT_NAME" /> özelliği, web sitesi veya uzantı talep ettiğinde indirilir. <ph name="PRODUCT_NAME" />, başlatma sırasında veya politika Devre Dışı (1) durumundan İzin Verildi (0) durumuna geçtiği anda modelleri kendiliğinden indirmez.
+
+Politika, Devre Dışı (1) değerine ayarlandığında <ph name="PRODUCT_NAME" />, cihaz üzerindeki yerel üretken yapay zeka modellerini indirmez veya kullanmaz. Bu ayar, tarayıcının yeniden başlatılmasına gerek kalmadan politika yenilendiğinde geçerli olur. Etkin indirme işlemleri hemen iptal edilir ve indirilen modeller diskten silinir.
+
+Masaüstü platformlarda model indirme işlemi, <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> değerini yanlış olarak ayarlayarak da devre dışı bırakılabilir. Ancak üretken yapay zeka modelleri hedeflenirken <ph name="GEN_AI_LOCAL_FOUNDATIONAL_MODEL_SETTINGS_POLICY_NAME" /> kullanılması önerilir. <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" />, kritik olmayan tüm tarayıcı bileşenleri için güncellemeleri devre dışı bırakır ve geçerli olması için tarayıcının yeniden başlatılması gerekir. Bu nedenle, etkin indirmeleri hemen durdurmaz.</translation>
 <translation id="7506745375479451616">Bu politika, <ph name="IE_PRODUCT_NAME" /> tarayıcısından geçiş yaparken <ph name="PRODUCT_NAME" /> içindeki açık URL'lerin kullanılmasına yönelik komutu kontrol eder. Bu politika, yürütülebilir dosya yolu olarak veya <ph name="PRODUCT_NAME" /> tarayıcısının konumunu otomatik olarak algılamak için <ph name="PRODUCT_NAME_PLACEHOLDER" /> değerine ayarlanabilir.
 
       Bu politika ayarlanmadan bırakılırsa <ph name="IE_PRODUCT_NAME" />, Internet Explorer'dan <ph name="PRODUCT_NAME" /> tarayıcısını açarken <ph name="PRODUCT_NAME" /> tarayıcısının kendi yürütülebilir yolunu otomatik olarak algılar.
@@ -12626,6 +12663,9 @@ geçerli olur. Aynı cihaza, aynı yapılandırmaki birden fazla sanal makine y�
 <translation id="8685024486845674965">Şifre koruma uyarısı, şifre yeniden kullanımıyla tetiklendi</translation>
 <translation id="8685748277907759932">Kullanıcıların Dokun ve Ara özelliğini kullanmalarını engelle</translation>
 <translation id="8686700500128191717">Cihaz kullanıcılarının raporlamasını etkinleştir</translation>
+<translation id="8687331927343013974">Bu politika, URL'leri alternatif tarayıcıda açmak için hangi komutun kullanılacağını kontrol eder. Politika; <ph name="INTERNET_EXPLORER_VALUE_PLACEHOLDER" />, <ph name="FIREFOX_VALUE_PLACEHOLDER" />, <ph name="SAFARI_VALUE_PLACEHOLDER" />, <ph name="OPERA_VALUE_PLACEHOLDER" />, <ph name="EDGE_VALUE_PLACEHOLDER" /> veya bir dosya yoluna ayarlanabilir. Bu politika bir dosya yoluna ayarlanırsa buradaki dosya yürütülebilir dosya olarak kullanılır. <ph name="INTERNET_EXPLORER_VALUE_PLACEHOLDER" />, sadece <ph name="MS_WIN_NAME" /> üzerinde kullanılabilir. <ph name="SAFARI_VALUE_PLACEHOLDER" /> ve <ph name="EDGE_VALUE_PLACEHOLDER" />, sadece <ph name="MS_WIN_NAME" /> ve <ph name="MAC_OS_NAME" /> üzerinde kullanılabilir. <ph name="MS_WIN_NAME" /> üzerinde toplu komut dosyaları (.bat, .cmd, .btm) desteklenmez.
+
+      Politika ayarlanmadan bırakılırsa platforma özgü varsayılan değer kullanılır: <ph name="MS_WIN_NAME" /> için <ph name="IE_PRODUCT_NAME" /> veya <ph name="MAC_OS_NAME" /> için <ph name="SAFARI_PRODUCT_NAME" />. <ph name="LINUX_OS_NAME" /> üzerinde alternatif tarayıcı başlatılamaz.</translation>
 <translation id="8687958770985542440">Web Bileşenleri v0 API'sini M84'e kadar yeniden etkinleştirin.</translation>
 <translation id="8693243869659262736">Dahili DNS istemcisini kullan</translation>
 <translation id="8695006038397632296">Uzantı yükleme isteklerini Yönetici Konsolu'nda oluştur ve oraya yükle</translation>

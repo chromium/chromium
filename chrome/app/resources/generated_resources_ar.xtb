@@ -343,6 +343,7 @@
 <translation id="1343920184519992513">المتابعة من حيث توقفت وفتح مجموعة مُحدَّدة من الصفحات</translation>
 <translation id="1344216785734288669">‏"كلمات السر" في Apple</translation>
 <translation id="1346748346194534595">يمين</translation>
+<translation id="1348450173527248695">‏لاستخدام "Gemini في Chrome" مرة أخرى، يُرجى النقر هنا</translation>
 <translation id="1352834119074414157">قد تكون هذه الحزمة تالفة أو مخترَقة. يُرجى إغلاق هذه النافذة وتنزيلها مرة أخرى.</translation>
 <translation id="1354045473509304750">مواصلة السماح للمضيف <ph name="HOST" /> باستخدام الكاميرا وتحريكها</translation>
 <translation id="1354148503392558902">جارٍ تغيير كلمة المرور...</translation>
@@ -890,6 +891,7 @@
 <translation id="1949980990364952348">اسم التطبيق</translation>
 <translation id="1950875465199125152">لإعادة علامات التبويب إلى الجانب، يمكنك النقر بزر الماوس الأيمن على شريط علامات التبويب واختيار "عرض علامات التبويب عموديًا"</translation>
 <translation id="1951823516285577843">بحث عن بديل</translation>
+<translation id="1953584308438464864">النوافذ المفتوحة</translation>
 <translation id="1953626242273481999">السماح بتصحيح الأخطاء عن بُعد؟</translation>
 <translation id="1953796913175502363">إعداد ملف العمل</translation>
 <translation id="1954597385941141174">‏السماح للمواقع الإلكترونية بطلب الاتصال بأجهزة USB</translation>
@@ -1538,6 +1540,7 @@
 <translation id="2671451824761031126">الإشارات المرجعية والإعدادات جاهزة</translation>
 <translation id="267276224968585180">‏يحمّل Chrome العلامات من ملف سطر أوامر، لذا قد يتأثر الثبات والأمان.</translation>
 <translation id="2673135533890720193">قراءة سجل التصفح التابع لك</translation>
+<translation id="2673647146397140906">‏لاستخدام "Gemini في Chrome" مرة أخرى، يمكنك النقر على زر Gemini في أعلى النافذة أو الضغط على <ph name="HOTKEY" /></translation>
 <translation id="2674756932811577764">إيقاف التأثيرات مؤقتًا</translation>
 <translation id="2675160405921703214">‏‫Gemini في Chrome</translation>
 <translation id="2676084251379299915">‏تم إيقاف هذه الإضافة بموجب سياسة المؤسسة لأنّها لم تعُد متوفّرة على "سوق Chrome الإلكتروني".</translation>
@@ -2211,6 +2214,7 @@
 <translation id="3389326266972418853">مزيد من المعلومات حول تغيير كلمة المرور المبرمَج</translation>
 <translation id="3390442085511866400">حفظ إط&amp;ار الفيديو باسم...</translation>
 <translation id="3390530051434634135">ملاحظة: <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">‏يمكن إعادة فتح "Gemini في Chrome" في أي وقت باستخدام زر Gemini في أعلى النافذة</translation>
 <translation id="3393554941209044235">Chrome Document Analysis</translation>
 <translation id="3394072120086516913">‏جهاز الكمبيوتر الشخصي متصل بشبكة سلكية وجهاز البثّ متصل بشبكة Wi-Fi</translation>
 <translation id="3394850431319394743">المواقع الإلكترونية التي يُسمح لها باستخدام معرّفات لتشغيل المحتوى المحمي</translation>
@@ -5510,6 +5514,7 @@
 <translation id="6970861306198150268">احرص على حفظ كلمة المرور الحالية لهذا الموقع الإلكتروني.</translation>
 <translation id="6971184043765343932">الصورة التي حمّلتها</translation>
 <translation id="6971570759801670426">تعديل <ph name="CREDENTIAL_TYPE" /> لاسم المستخدم <ph name="USER_EMAIL" /></translation>
+<translation id="6972562776435626296">لا يمكن نقل علامة تبويب بين نوافذ بملفات شخصية أو أوضاع مختلفة.</translation>
 <translation id="697312151395002334">المواقع الإلكترونية التي يُسمح لها بإرسال النوافذ المنبثقة واستخدام عمليات إعادة التوجيه</translation>
 <translation id="69739764870135975">‏إذا كان محرك البحث التلقائي هو Google، ستظهر لك اقتراحات أفضل وأكثر صلة بسياق عمليات البحث التي تجريها</translation>
 <translation id="6975703659587052829">تحديث أمان مهم</translation>
@@ -5526,6 +5531,7 @@
 <translation id="698428203349952091">إضافة الموقع الإلكتروني إلى قائمة المواقع الإلكترونية غير المسموح بها</translation>
 <translation id="6985235333261347343">‏عامل استرداد مفتاح Microsoft</translation>
 <translation id="698524779381350301">السماح بالوصول إلى المواقع التالية تلقائيًا</translation>
+<translation id="6985734337846842170">لا يمكن نقل علامة التبويب.</translation>
 <translation id="6986887242592019603">يمكنك تصغير شريط علامات التبويب للحصول على مساحة أكبر</translation>
 <translation id="6988403677482707277">تم نقل علامة التبويب إلى بداية شريط علامات التبويب.</translation>
 <translation id="6988572888918530647">‏إدارة حسابك على Google</translation>
@@ -5817,6 +5823,7 @@
 <translation id="7289386924227731009">‏<ph name="WINDOW_TITLE" /> - تم طلب الإذن، اضغط على مفتاح F6 للاستجابة للطلب</translation>
 <translation id="7290005709287747471">إيقاف</translation>
 <translation id="7290139233643258082">تطبيق المظهر</translation>
+<translation id="7290439797519280788">‏يمكنك إعادة فتح "Gemini في Chrome" في أي وقت</translation>
 <translation id="7292067737327289208">تتولّى مؤسستك <ph name="BEGIN_LINK" />إدارة متصفِّحك<ph name="END_LINK" />، ويتولّى <ph name="PROFILE_DOMAIN" /> <ph name="BEGIN_LINK" />إدارة ملفك الشخصي<ph name="END_LINK" />.</translation>
 <translation id="7293774463163321848">‏يمكنك حذف سجلّ البحث وسجلّ Gemini وكلمات المرور في إعدادات الإدارة الخاصة بكل منها</translation>
 <translation id="7296503797589217366">اختيار المجلد "<ph name="FOLDER_TITLE" />"</translation>
@@ -6091,6 +6098,7 @@
 <translation id="7586498138629385861">‏سيستمر Chrome في العمل أثناء فتح تطبيقات Chrome.</translation>
 <translation id="7587297195142686341">‏يمكن لـ Gemini تسجيل الدخول نيابةً عنك</translation>
 <translation id="7589448773774086276">إضافة علامة التبويب الحالية إلى وضع تقسيم العرض الجديد</translation>
+<translation id="7590653189062281777">‏لاستخدام "Gemini في Chrome" مرة أخرى، يمكنك النقر هنا أو الضغط على <ph name="HOTKEY" /></translation>
 <translation id="7592220421768782272">ما مِن تطبيقات مصغّرة</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (رمز الخطأ <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">‏يمكنك فتح البحث من شريط قوائم Mac</translation>
@@ -6160,6 +6168,7 @@
 <translation id="7664442418269614729">‏استخدام هذه البطاقة على هاتف iPhone</translation>
 <translation id="7665445336029073980">سجلّ التنزيل بالكامل</translation>
 <translation id="766635563210446220">يتعذّر استيراد كلمات المرور. يُرجى مراجعة ملف "<ph name="FILENAME" />" والتأكّد من تنسيقه بشكلٍ صحيح. <ph name="BEGIN_LINK" />مزيد من المعلومات<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">‏لاستخدام "Gemini في Chrome" مرة أخرى، يُرجى النقر على زر Gemini في أعلى النافذة</translation>
 <translation id="7668423670802040666">‏سيتم تعديل كلمة المرور الخاصة بحساب <ph name="ACCOUNT" />  في "مدير كلمات المرور في Google"</translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{رقم التعريف الشخصي غير صحيح. يتبقى لديك محاولة واحدة.}zero{رقم التعريف الشخصي غير صحيح. لم يتبقَّ لديك أي محاولة.}two{رقم التعريف الشخصي غير صحيح. يتبقى لديك محاولتان (#).}few{رقم التعريف الشخصي غير صحيح. يتبقى لديك # محاولات.}many{رقم التعريف الشخصي غير صحيح. يتبقى لديك # محاولةً.}other{رقم التعريف الشخصي غير صحيح. يتبقى لديك # محاولة.}}</translation>
 <translation id="7671130400130574146">استخدام شريط عناوين النظام والحدود</translation>

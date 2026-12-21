@@ -677,6 +677,7 @@ el cambio de contraseña, pero también puede aplicarse de manera forzosa con ci
       Si no habilitas o no estableces la política, <ph name="PRODUCT_NAME" /> hará que la opción Imprimir como imagen no esté disponible para los usuarios en el menú Vista previa de impresión y los archivos PDF se imprimirán del modo habitual, sin rasterizarse en imágenes antes de su envío a destino.</translation>
 <translation id="1435659902881071157">Configuración de red de dispositivo</translation>
 <translation id="143649776386947790">Usar el comportamiento predeterminado</translation>
+<translation id="1437256674701049771">Configuración de los modelos de IA generativa locales integrados en el dispositivo</translation>
 <translation id="1438739959477268107">Configuración predeterminada de generación de claves</translation>
 <translation id="1440408958042020947">Permitir el acceso de los usuarios que habilitaron Phone Hub a las fotos y los videos tomados recientemente del teléfono</translation>
 <translation id="1443532790824582949">Habilitar el teclado virtual táctil</translation>
@@ -1481,6 +1482,15 @@ Esto afecta la configuración de <ph name="MAX_CONNECTIONS_PER_PROXY_POLICY_NAME
 En lugar de que estas políticas definan el límite superior, el límite superior es 2 veces sus valores (aunque, de nuevo, el valor esperado en la práctica es más bien 1.2 veces sus valores).
 
 Esta opción está habilitada de forma predeterminada para todos los grupos, pero esta política permite inhabilitar la función específicamente para los grupos de proxy.</translation>
+<translation id="1863836235682774006">Controla la duración (en segundos) permitida para las solicitudes de keepalive (https://fetch.spec.whatwg.org/#request-keepalive-flag) cuando se cierra el navegador.
+
+Si estableces esta política en 0, el cierre del navegador no se retrasará por las solicitudes de keepalive de este perfil.
+
+Si estableces esta política en un valor de 1 a 5, el cierre del navegador se puede retrasar hasta esa cantidad de segundos después de que se cierre la última ventana del perfil para finalizar las solicitudes de keepalive en curso.
+
+Si no estableces esta política, se aplicará el comportamiento de cierre predeterminado del navegador (que puede mantener activo el proceso del navegador durante un máximo de 30 segundos después de que se cierre la última ventana para finalizar las solicitudes de keepalive en curso). Los administradores que necesiten que el proceso del navegador se cierre de inmediato deben establecer esta política explícitamente en 0.
+
+Debido a que esta política se aplica por perfil, cuando hay múltiples perfiles abiertos, el valor de cada uno se aplica a sus propias solicitudes, y el proceso del navegador sigue activo hasta que se completen o venzan todas las retenciones activas de los perfiles.</translation>
 <translation id="1865417998205858223">Permisos de clave</translation>
 <translation id="1865867000796030567">Si habilitas esta política, el valor de la clave del manifiesto de <ph name="REQUIRED_PLATFORM_VERSION" /> de la aplicación de kiosco sin tiempos de espera con inicio automático se usará como prefijo de la versión de destino de actualización automática.
 
@@ -1571,6 +1581,7 @@ Si no la estableces, se habilitará la función Llamar con un clic de forma pred
 <translation id="1924085079572112898">Inhabilitar la configuración de F11</translation>
 <translation id="1924393228810864764">No permitir que los orígenes de apps web aisladas usen Controlled Frame</translation>
 <translation id="1925529914257504750">Se habilitó la actualización automática de la conexión P2P</translation>
+<translation id="1925735028517059334">No descargar modelos</translation>
 <translation id="1928355425032308464">Habilitar la entrada de video</translation>
 <translation id="1930094135927166199">Inhabilitar el uso compartido de energía por USB</translation>
 <translation id="1930127294345368978">Cantidad máxima de hojas permitidas para un solo trabajo de impresión</translation>
@@ -5957,6 +5968,7 @@ Para obtener información detallada sobre los patrones de URL válidos, consulta
 <translation id="4554429681167460828">No se aislará ningún origen de otros orígenes en el mismo sitio, a menos que el origen solicite explícitamente que se lo aísle.</translation>
 <translation id="4554651132977135445">Modo de procesamiento de bucle invertido de la política del usuario</translation>
 <translation id="4554991346503872538">Nunca ofrecer la traducción</translation>
+<translation id="4555017620628652543">Permitir la descarga de modelos solo cuando lo solicite un sitio web, una extensión o una función de <ph name="PRODUCT_NAME" /> que reúnan los requisitos</translation>
 <translation id="4555850956567117258">Habilita la atestación remota para el usuario.</translation>
 <translation id="455594321531952386">Configuración de Try on You.</translation>
 <translation id="4557134566541205630">URL de la página Nueva pestaña del proveedor de búsqueda predeterminado</translation>
@@ -10980,6 +10992,15 @@ Esta política no tiene efecto cuando se inhabilita la app de Gemini. Por ejempl
 Para obtener más información sobre Gemini en Chrome, consulta https://support.google.com/chrome/a/answer/16291696.
 
 La activación de Gemini no está disponible en todos los países ni idiomas. Si estableces esta política, no se garantiza que se habilitará la función, ya que sigue sujeta a la disponibilidad. Para obtener más información sobre el lanzamiento, consulta las notas de la versión de Enterprise: https://support.google.com/chrome/a/answer/7679408?hl=es-419</translation>
+<translation id="7506491596101970074">Configura cómo <ph name="PRODUCT_NAME" /> descarga modelos de IA generativa locales integrados en el dispositivo y los usa para la inferencia local.
+
+Esta política se aplica solo a los modelos de IA generativa locales integrados en el dispositivo, incluidos los modelos generalistas y específicos para tareas, como <ph name="GEMINI_NANO_MODEL_NAME" /> y <ph name="GEMMA_MODEL_NAME" />, y los modelos generativos de voz. No se aplica a los modelos no generativos integrados en el dispositivo, como los que se usan para la traducción (por ejemplo, <ph name="TRANSLATOR_API_ALLOWED_POLICY_NAME" />) y para el reconocimiento de voz no generativo.
+
+Si estableces la política como permitida (0) o no la estableces, <ph name="PRODUCT_NAME" /> podrá descargar modelos de IA generativa locales integrados en el dispositivo y usarlos para la inferencia local. Los modelos se descargarán solo cuando lo solicite un sitio web, una extensión o una función de <ph name="PRODUCT_NAME" /> que reúnan los requisitos. <ph name="PRODUCT_NAME" /> no descarga modelos de forma proactiva al iniciarse ni de inmediato cuando la política cambia de inhabilitada (1) a permitida (0).
+
+Si la política se establece como inhabilitada (1), <ph name="PRODUCT_NAME" /> no descargará ni usará modelos de IA generativa locales integrados en el dispositivo. Este parámetro de configuración se aplica cuando se actualiza la política, sin necesidad de reiniciar el navegador, lo que cancela de inmediato las descargas activas y borra del disco los modelos descargados.
+
+En plataformas de escritorio, también se puede inhabilitar la descarga de modelos si se establece <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> como falsa. Sin embargo, se recomienda <ph name="GEN_AI_LOCAL_FOUNDATIONAL_MODEL_SETTINGS_POLICY_NAME" /> cuando el objetivo son los modelos de IA generativa. <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> inhabilita las actualizaciones de todos los componentes no críticos del navegador y requiere que se reinicie el navegador para aplicarse, por lo que no detiene las descargas activas de inmediato.</translation>
 <translation id="7506745375479451616">Esta política controla el comando que se usará en las URL abiertas en <ph name="PRODUCT_NAME" /> cuando te cambias de <ph name="IE_PRODUCT_NAME" />. Puedes establecer esta política como una ruta de archivos ejecutable o <ph name="PRODUCT_NAME_PLACEHOLDER" /> para que detecte la ubicación de <ph name="PRODUCT_NAME" /> de forma automática.
 
       Si no estableces la política, <ph name="IE_PRODUCT_NAME" /> detectará la propia ruta ejecutable de <ph name="PRODUCT_NAME" /> de forma automática cuando se ejecuta <ph name="PRODUCT_NAME" /> desde Internet Explorer.
@@ -12936,6 +12957,9 @@ VM. Se pueden instalar varias VMs desde la misma configuración en el mismo disp
 <translation id="8685024486845674965">La advertencia de la protección de la contraseña se activa cuando se vuelve a usar la contraseña</translation>
 <translation id="8685748277907759932">Impide que los usuarios usen Tocar para buscar</translation>
 <translation id="8686700500128191717">Habilitar los informes de usuarios del dispositivo</translation>
+<translation id="8687331927343013974">Si estableces la política, se controlará qué comando se usará para abrir las URLs en un navegador alternativo. La política puede establecerse como una ruta de archivo o uno de estos valores: <ph name="INTERNET_EXPLORER_VALUE_PLACEHOLDER" />, <ph name="FIREFOX_VALUE_PLACEHOLDER" />, <ph name="SAFARI_VALUE_PLACEHOLDER" />, <ph name="OPERA_VALUE_PLACEHOLDER" /> o <ph name="EDGE_VALUE_PLACEHOLDER" />. Si la estableces como una ruta de archivo, ese archivo se usará como ejecutable. <ph name="INTERNET_EXPLORER_VALUE_PLACEHOLDER" /> solo está disponible en <ph name="MS_WIN_NAME" />. <ph name="SAFARI_VALUE_PLACEHOLDER" /> y <ph name="EDGE_VALUE_PLACEHOLDER" /> solo están disponibles en <ph name="MS_WIN_NAME" /> y <ph name="MAC_OS_NAME" />. En <ph name="MS_WIN_NAME" />, no se admiten las scripts por lotes (.bat, .cmd, .btm).
+
+      Si no estableces la política, se usará un valor predeterminado específico de la plataforma: <ph name="IE_PRODUCT_NAME" /> para <ph name="MS_WIN_NAME" /> o <ph name="SAFARI_PRODUCT_NAME" /> para <ph name="MAC_OS_NAME" />. En <ph name="LINUX_OS_NAME" />, no se podrá iniciar un navegador alternativo.</translation>
 <translation id="8687958770985542440">Vuelve a habilitar la API Web Components v0 hasta la versión M84</translation>
 <translation id="8693243869659262736">Utilizar cliente DNS integrado</translation>
 <translation id="8695006038397632296">Crear y subir solicitudes de instalación de extensiones a la Consola del administrador</translation>

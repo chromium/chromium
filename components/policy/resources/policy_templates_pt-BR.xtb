@@ -671,6 +671,7 @@ mudança de senha, mas também pode ser aplicada por determinadas políticas, co
       Quando ela é desativada ou deixada sem definição, a opção "Imprimir como imagem" não é exibida para usuários na visualização de impressão do <ph name="PRODUCT_NAME" />, e os PDFs são impressos normalmente, sem que sejam rasterizados antes do envio.</translation>
 <translation id="1435659902881071157">Configuração de rede em nível de dispositivo</translation>
 <translation id="143649776386947790">Usar o comportamento padrão</translation>
+<translation id="1437256674701049771">Configurações dos modelos de IA generativa locais no dispositivo</translation>
 <translation id="1438739959477268107">Configuração padrão de geração de chaves</translation>
 <translation id="1440408958042020947">Permite que os usuários que ativaram o recurso Seu smartphone acessem fotos e vídeos recentes capturados no smartphone deles</translation>
 <translation id="1443532790824582949">Ativar o teclado virtual de toque</translation>
@@ -1479,6 +1480,15 @@ Isso afeta as configurações de <ph name="MAX_CONNECTIONS_PER_PROXY_POLICY_NAME
 Em vez de essas políticas definirem o limite máximo, o limite será de 2 vezes os seus valores (embora, na prática, o valor esperado seja cerca de 1,2x).
 
 A opção está ativada por padrão para todos os pools, mas essa política permite que o recurso seja desativado especificamente para pools de proxy.</translation>
+<translation id="1863836235682774006">Controla a duração (em segundos) permitida para solicitações keepalive (https://fetch.spec.whatwg.org/#request-keepalive-flag) no encerramento do navegador.
+
+Se essa política for definida como 0, o encerramento do navegador não será adiado para as solicitações de sinal de atividade desse perfil.
+
+Se esta política for definida com um valor de 1 a 5, o encerramento do navegador poderá ser adiado por esse número de segundos após o fechamento da última janela do perfil para concluir as solicitações de sinal de atividade em andamento.
+
+Se essa política não for definida, o comportamento de encerramento padrão do navegador será aplicado (o que pode manter o processo do navegador ativo por até 30 segundos após o fechamento da última janela para concluir as solicitações de sinal de atividade em andamento). Os administradores que precisam que o processo do navegador seja encerrado imediatamente devem definir explicitamente essa política como 0.
+
+Como essa é uma política por perfil, quando vários perfis estão abertos, o valor de cada um se aplica às suas próprias solicitações, e o processo do navegador permanece ativo até que as retenções ativas de todos os perfis sejam concluídas ou expirem.</translation>
 <translation id="1865417998205858223">Principais permissões</translation>
 <translation id="1865867000796030567">Ativar a política faz com que o valor da chave de manifesto <ph name="REQUIRED_PLATFORM_VERSION" /> do aplicativo de quiosque iniciado automaticamente sem atraso seja usado como o prefixo da versão de destino atualizada automaticamente.
 
@@ -1570,6 +1580,7 @@ Se esta política não for definida, o recurso "Clique para ligar" vai ficar ati
 <translation id="1924085079572112898">As configurações F11 estão desativadas</translation>
 <translation id="1924393228810864764">Não permitir que as origens de Apps Isolados da Web usem a API Controlled Frame</translation>
 <translation id="1925529914257504750">P2P de atualização automática ativado</translation>
+<translation id="1925735028517059334">Não baixar modelos</translation>
 <translation id="1928355425032308464">Permitir entrada de vídeo</translation>
 <translation id="1930094135927166199">Desativar compartilhamento de energia via USB</translation>
 <translation id="1930127294345368978">Número máximo de páginas permitidas para um único trabalho de impressão</translation>
@@ -5944,6 +5955,7 @@ Para saber mais sobre padrões de URL válidos, consulte https://chromeenterpris
 <translation id="4554429681167460828">Nenhuma origem será isolada de outra no mesmo site, a menos que tenha solicitado explicitamente o isolamento.</translation>
 <translation id="4554651132977135445">Modo de processamento loopback da política do usuário</translation>
 <translation id="4554991346503872538">Nunca oferecer tradução</translation>
+<translation id="4555017620628652543">Permitir o download de modelos somente quando solicitado por um recurso, site ou extensão qualificado do <ph name="PRODUCT_NAME" /></translation>
 <translation id="4555850956567117258">Ativar declaração remota para o usuário</translation>
 <translation id="455594321531952386">Configurações do Provador Virtual.</translation>
 <translation id="4557134566541205630">URL da página "Nova guia" do provedor de pesquisa padrão</translation>
@@ -10952,6 +10964,15 @@ Esta política não tem efeito quando o app do Gemini está desativado. Por exem
 Para mais informações sobre o Gemini no Chrome, acesse https://support.google.com/chrome/a/answer/16291696.
 
 O acionamento do Gemini só está disponível em alguns países e idiomas. Definir esta política não garante que o recurso será ativado. Ele ainda vai ficar sujeito à disponibilidade. Para mais informações sobre o lançamento, consulte as notas da versão do Enterprise: https://support.google.com/chrome/a/answer/7679408?hl=pt-br</translation>
+<translation id="7506491596101970074">Configure como o <ph name="PRODUCT_NAME" /> baixa modelos locais de IA generativa no dispositivo e os utiliza para inferência local.
+
+Esta política se aplica apenas a modelos de IA generativa locais no dispositivo, incluindo modelos generalistas e para tarefas específicas, como <ph name="GEMINI_NANO_MODEL_NAME" />, <ph name="GEMMA_MODEL_NAME" /> e modelos de fala generativa. Ela não se aplica a modelos no dispositivo que não sejam generativos, como os usados para tradução (por exemplo, <ph name="TRANSLATOR_API_ALLOWED_POLICY_NAME" />) e reconhecimento de fala não generativo.
+
+Quando a política é definida como permitida (0) ou não é configurada, o <ph name="PRODUCT_NAME" /> pode baixar modelos de IA generativa locais no dispositivo e usá-los para inferência local. Os modelos são baixados apenas quando solicitados por um recurso, site ou extensão do <ph name="PRODUCT_NAME" /> qualificado. O <ph name="PRODUCT_NAME" /> não baixa modelos de forma proativa na inicialização ou imediatamente após a política mudar de desativada (1) para permitida (0).
+
+Quando a política é definida como desativada (1), o <ph name="PRODUCT_NAME" /> não baixa nem usa modelos de IA generativa locais no dispositivo. Essa configuração entra em vigor após a atualização da política, sem exigir a reinicialização do navegador, cancelando imediatamente os downloads ativos e excluindo do disco os modelos baixados.
+
+Em plataformas para computador, também é possível desativar o download desse modelo definindo <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> como falso. No entanto, <ph name="GEN_AI_LOCAL_FOUNDATIONAL_MODEL_SETTINGS_POLICY_NAME" /> é recomendado ao segmentar modelos de IA generativa. <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> desativa as atualizações de todos os componentes não essenciais do navegador e exige a reinicialização dele para entrar em vigor. Por isso, os downloads ativos não são interrompidos imediatamente.</translation>
 <translation id="7506745375479451616">Esta política controla o comando usado para abrir URLs no <ph name="PRODUCT_NAME" /> ao alternar do <ph name="IE_PRODUCT_NAME" />. Ela pode ser definida como um caminho de arquivo executável ou <ph name="PRODUCT_NAME_PLACEHOLDER" /> para detectar automaticamente o local do <ph name="PRODUCT_NAME" />.
 
       Se ela não for definida, o <ph name="IE_PRODUCT_NAME" /> detectará automaticamente o caminho executável do <ph name="PRODUCT_NAME" /> ao abrir o <ph name="PRODUCT_NAME" /> com o Internet Explorer.
@@ -12885,6 +12906,9 @@ para essa VM. É possível instalar várias VMs de uma configuração no mesmo d
 <translation id="8685024486845674965">O aviso de proteção de senha é acionado pela reutilização da senha</translation>
 <translation id="8685748277907759932">Impedir que os usuários usem o recurso Pesquisa por toque</translation>
 <translation id="8686700500128191717">Ativar relatórios sobre os usuários do dispositivo</translation>
+<translation id="8687331927343013974">Se a política for definida, ela vai controlar o comando usado para abrir URLs em um navegador alternativo. Ela pode ser definida como <ph name="INTERNET_EXPLORER_VALUE_PLACEHOLDER" />, <ph name="FIREFOX_VALUE_PLACEHOLDER" />, <ph name="SAFARI_VALUE_PLACEHOLDER" />, <ph name="OPERA_VALUE_PLACEHOLDER" /> ou <ph name="EDGE_VALUE_PLACEHOLDER" /> ou um caminho de arquivo. Quando a política é definida como um caminho de arquivo, o arquivo em questão é usado como um executável. O <ph name="INTERNET_EXPLORER_VALUE_PLACEHOLDER" /> está disponível apenas no <ph name="MS_WIN_NAME" />. O <ph name="SAFARI_VALUE_PLACEHOLDER" /> e o <ph name="EDGE_VALUE_PLACEHOLDER" /> estão disponíveis apenas no <ph name="MS_WIN_NAME" /> e no <ph name="MAC_OS_NAME" />. No <ph name="MS_WIN_NAME" />, scripts em lote (.bat, .cmd, .btm) não são compatíveis.
+
+      Se a política não for definida, um padrão específico da plataforma será usado: <ph name="IE_PRODUCT_NAME" /> para <ph name="MS_WIN_NAME" /> ou <ph name="SAFARI_PRODUCT_NAME" /> para <ph name="MAC_OS_NAME" />. No <ph name="LINUX_OS_NAME" />, não será possível iniciar um navegador alternativo.</translation>
 <translation id="8687958770985542440">Reativar API Web Components v0 até o M84.</translation>
 <translation id="8693243869659262736">Usar cliente DNS integrado</translation>
 <translation id="8695006038397632296">Criar e fazer upload de solicitações para instalar extensões no Admin Console</translation>

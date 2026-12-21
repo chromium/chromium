@@ -673,6 +673,7 @@ la modifica della password, ma può essere applicata in modo forzato anche da de
       Se questa policy viene impostata su Disattivata o se non viene configurata, l'opzione Stampa come immagine di <ph name="PRODUCT_NAME" /> non sarà disponibile per gli utenti nella finestra Anteprima di stampa e i PDF verranno stampati normalmente senza essere rasterizzati in un'immagine prima di essere inviati alla destinazione.</translation>
 <translation id="1435659902881071157">Configurazione di rete a livello di dispositivo</translation>
 <translation id="143649776386947790">Usa il comportamento predefinito</translation>
+<translation id="1437256674701049771">Impostazioni per i modelli di AI generativa on-device locali</translation>
 <translation id="1438739959477268107">Impostazione generazione di chiavi predefinite</translation>
 <translation id="1440408958042020947">Consente agli utenti che hanno attivato Phone Hub di accedere a foto e video recenti acquisiti sul loro telefono</translation>
 <translation id="1443532790824582949">Attiva la tastiera virtuale touch</translation>
@@ -1462,6 +1463,15 @@ Questo influisce sulle impostazioni di <ph name="MAX_CONNECTIONS_PER_PROXY_POLIC
 Invece di definire il limite massimo, il limite massimo è pari al doppio dei loro valori (anche se, in pratica, il valore previsto è piuttosto 1,2 volte superiore).
 
 Questa opzione è abilitata per impostazione predefinita per tutti i pool, ma questa policy consente di disabilitare la funzionalità specificamente per i pool di proxy.</translation>
+<translation id="1863836235682774006">Controlla la durata (in secondi) consentita per le richieste keepalive (https://fetch.spec.whatwg.org/#request-keepalive-flag) alla chiusura del browser.
+
+Se questa policy viene impostata su 0, l'arresto del browser non viene ritardato per le richieste keepalive di questo profilo.
+
+Se questa policy è impostata su un valore compreso tra 1 e 5, l'arresto del browser può essere ritardato fino a quel numero di secondi dopo la chiusura dell'ultima finestra del profilo per completare le richieste keepalive in corso.
+
+Se questa policy non viene configurata, viene applicato il comportamento di arresto predefinito del browser (che potrebbe mantenere attivo il processo del browser per un massimo di 30 secondi dopo la chiusura dell'ultima finestra per completare le richieste keepalive in corso). Gli amministratori che hanno bisogno che il processo del browser venga chiuso immediatamente devono impostare esplicitamente questa policy su 0.
+
+Poiché si tratta di una policy per profilo, quando sono aperti più profili, il valore di ciascun profilo si applica alle proprie richieste e il processo del browser rimane attivo finché tutti i blocchi attivi dei profili non vengono completati o non scadono.</translation>
 <translation id="1865417998205858223">Autorizzazioni chiave</translation>
 <translation id="1865867000796030567">Se la policy viene impostata su Attivata, il valore della chiave manifest <ph name="REQUIRED_PLATFORM_VERSION" /> dell'app kiosk con avvio automatico senza ritardo viene utilizzato come prefisso di versione di destinazione con aggiornamento automatico.
 
@@ -1551,6 +1561,7 @@ Se questa policy non viene impostata, la funzionalità Click-to-call sarà attiv
 <translation id="1924085079572112898">Le impostazioni di F11 sono disattivate</translation>
 <translation id="1924393228810864764">Non consentire alle origini delle app web isolate di utilizzare Controlled Frame</translation>
 <translation id="1925529914257504750">Aggiornamento automatico P2P attivo</translation>
+<translation id="1925735028517059334">Non scaricare i modelli</translation>
 <translation id="1928355425032308464">Attiva l'input video</translation>
 <translation id="1930094135927166199">Disattiva USB PowerShare</translation>
 <translation id="1930127294345368978">Numero massimo consentito di fogli da utilizzare per un singolo processo di stampa</translation>
@@ -3023,6 +3034,17 @@ L'impostazione del valore "command_line" impedirà il caricamento delle estensio
 
       A meno che lo spazio di archiviazione esterno non sia bloccato, se imposti ExternalStorageReadOnly su False o non la imposti, gli utenti possono creare e modificare i file dei dispositivi di archiviazione esterni fisicamente scrivibili. Puoi bloccare lo spazio di archiviazione esterno impostando ExternalStorageDisable su True.</translation>
 <translation id="2789742777235177478">Limita il tempo per cui un utente autenticato tramite GAIA senza SAML può accedere offline nella schermata di blocco</translation>
+<translation id="279048546458017868">Elenco dei tipi di file che dovrebbero essere aperti automaticamente al termine del download. Il separatore iniziale non deve essere incluso nell'elenco dei tipi di file, quindi usa "txt" anziché ".txt".
+
+I tipi di file che dovrebbero essere aperti automaticamente saranno comunque soggetti ai controlli attivi di Navigazione sicura e non verranno aperti se non superano questi controlli.
+
+Se questa policy non viene configurata, al termine del download verranno aperti automaticamente soltanto i tipi di file per cui l'utente ha già specificato questo tipo di apertura.
+
+Su Android, l'analisi di Navigazione sicura dei contenuti scaricati copre solo i file .apk (non altri tipi non pericolosi). I download corrispondenti il cui tipo MIME è coerente con l'estensione del file vengono aperti nell'app predefinita o internamente in <ph name="PRODUCT_NAME" /> (ad esempio PDF o tipi di media supportati) una volta terminati, in base alle limitazioni di avvio dell'attività in background del sistema operativo Android; i download in modalità ridotta e tramite DownloadManager di sistema o OMA non sono interessati.
+
+Su <ph name="MS_WIN_NAME" />, questa policy è disponibile soltanto per le istanze che sono aggiunte a un dominio <ph name="MS_AD_NAME" />, aggiunte a <ph name="MS_AAD_NAME" /> o registrate in <ph name="CHROME_ENTERPRISE_CORE_NAME" />.
+
+Su <ph name="MAC_OS_NAME" />, questa policy è disponibile soltanto per le istanze che sono gestite tramite MDM, aggiunte a un dominio tramite MCX o registrate in <ph name="CHROME_ENTERPRISE_CORE_NAME" />.</translation>
 <translation id="2794180170614133361">Attiva la tastiera virtuale touch in base all'euristica di sistema predefinita nella schermata di accesso</translation>
 <translation id="2795923835422513629">Se la policy viene impostata su 1, i siti web possono mostrare i popup. Se la policy viene impostata su 2, i popup vengono negati.
 
@@ -5839,6 +5861,7 @@ Per informazioni dettagliate sui pattern URL validi, visita la pagina https://ch
 <translation id="4554429681167460828">Nessuna origine verrà isolata da altre origini nello stesso sito, a meno che l'origine non abbia richiesto esplicitamente di essere isolata.</translation>
 <translation id="4554651132977135445">Modalità di elaborazione loopback delle policy relative agli utenti</translation>
 <translation id="4554991346503872538">Non offrire mai la traduzione</translation>
+<translation id="4555017620628652543">Consenti il download dei modelli solo se richiesto da una funzionalità, un sito web o un'estensione <ph name="PRODUCT_NAME" /> idonei</translation>
 <translation id="4555850956567117258">Attivazione dell'attestazione da remoto per l'utente</translation>
 <translation id="455594321531952386">Impostazioni per Try it on.</translation>
 <translation id="4557134566541205630">URL pagina Nuova scheda provider di ricerca predefinito</translation>
@@ -6057,6 +6080,11 @@ Per essere applicata, questa policy richiede una licenza <ph name="CHROME_ENTERP
 <translation id="4674542060943819878">Attiva la possibilità di ignorare gli avvisi relativi alle password compromesse</translation>
 <translation id="4674871290487541952">Consente algoritmi non protetti nei controlli dell'integrità durante gli aggiornamenti e le installazioni delle estensioni</translation>
 <translation id="4680961954980851756">Abilita Compilazione automatica</translation>
+<translation id="4683649855646206165">Questa policy consente agli amministratori di configurare l'ordine delle lingue preferite nelle impostazioni di <ph name="PRODUCT_NAME" />.
+
+      Sulle piattaforme desktop, l'ordine dell'elenco sarà lo stesso della sezione "Ordina le lingue in base alle tue preferenze" in chrome://settings/languages; su Android, si applica alle impostazioni Lingue di Chrome. Gli utenti non potranno rimuovere o cambiare l'ordine delle lingue impostate dalla policy, ma potranno aggiungere lingue sotto quelle impostate dalla policy. Gli utenti avranno inoltre il pieno controllo della lingua dell'UI e delle impostazioni di traduzione/controllo ortografico del browser, a meno che non vengano imposte da altre policy.
+
+      Se la policy non viene configurata, gli utenti possono modificare l'intero elenco di lingue preferite.</translation>
 <translation id="46845898956959634">Consenti Aiutami a scrivere e migliora i modelli di AI.</translation>
 <translation id="4685721728282448265">Algoritmo di scambio di chiavi post-quantistico CECPQ2 attivo per TLS</translation>
 <translation id="468822697351680932">Utilizza la policy SiteList di Internet Explorer come fonte di regole</translation>
@@ -10688,6 +10716,15 @@ Questa policy non ha alcun effetto quando l'app Gemini è disattivata. Ad esempi
 Per maggiori informazioni su Gemini in Chrome, visita la pagina https://support.google.com/chrome/a/answer/16291696.
 
 L'attivazione di Gemini non è disponibile in tutti i paesi o in tutte le lingue. L'impostazione di questa policy non garantisce l'attivazione della funzionalità, che rimane soggetta a disponibilità. Per maggiori informazioni sull'implementazione, consulta le note di rilascio di Chrome Enterprise: https://support.google.com/chrome/a/answer/7679408?hl=it</translation>
+<translation id="7506491596101970074">Configura il modo in cui <ph name="PRODUCT_NAME" /> scarica i modelli di AI generativa on-device locali e li utilizza per l'inferenza locale.
+
+Questa policy si applica solo ai modelli di AI generativa on-device locali, inclusi i modelli generici e specifici per attività come <ph name="GEMINI_NANO_MODEL_NAME" />, <ph name="GEMMA_MODEL_NAME" /> e i modelli di sintesi vocale generativa. Non si applica ai modelli on-device non generativi, come quelli utilizzati per la traduzione (ad esempio, <ph name="TRANSLATOR_API_ALLOWED_POLICY_NAME" />) e il riconoscimento vocale non generativo.
+
+Se la policy viene impostata su Consentita (0) o se non viene configurata, <ph name="PRODUCT_NAME" /> può scaricare modelli di AI generativa on-device locali e utilizzarli per l'inferenza locale. I modelli vengono scaricati solo se richiesti da una funzionalità, un sito web o un'estensione <ph name="PRODUCT_NAME" /> idonei. <ph name="PRODUCT_NAME" /> non scarica i modelli in modo proattivo all'avvio o immediatamente quando la policy cambia da Disattivata (1) a Consentita (0).
+
+Se la policy viene impostata su Disattivata (1), <ph name="PRODUCT_NAME" /> non scarica né utilizza i modelli di AI generativa on-device locali. Questa impostazione diventa effettiva al momento dell'aggiornamento della policy senza richiedere il riavvio del browser, annullando immediatamente i download attivi ed eliminando i modelli scaricati dal disco.
+
+Sulle piattaforme desktop, il download dei modelli può essere disattivato anche impostando <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> su falso. Tuttavia, <ph name="GEN_AI_LOCAL_FOUNDATIONAL_MODEL_SETTINGS_POLICY_NAME" /> è consigliata quando si scelgono come target i modelli di AI generativa. <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> disattiva gli aggiornamenti per tutti i componenti non critici del browser e richiede il riavvio del browser per avere effetto, quindi non interrompe immediatamente i download attivi.</translation>
 <translation id="7506745375479451616">Questa policy consente di stabilire il comando da usare per aprire gli URL in <ph name="PRODUCT_NAME" /> anziché in <ph name="IE_PRODUCT_NAME" />. Per questa policy è possibile impostare un percorso file eseguibile o un valore <ph name="PRODUCT_NAME_PLACEHOLDER" /> per rilevare automaticamente la posizione di <ph name="PRODUCT_NAME" />.
 
       Se la policy non viene impostata, <ph name="IE_PRODUCT_NAME" /> rileva automaticamente il percorso eseguibile di <ph name="PRODUCT_NAME" /> all'avvio di <ph name="PRODUCT_NAME" /> da Internet Explorer.
@@ -12577,6 +12614,9 @@ Questa policy è una mappatura degli ID di configurazione alle configurazioni de
 <translation id="8685024486845674965">L'avviso di protezione tramite password viene attivato se vengono riutilizzate password</translation>
 <translation id="8685748277907759932">Impedisci agli utenti di usare la funzionalità Tocca per cercare</translation>
 <translation id="8686700500128191717">Attiva i report sugli utenti del dispositivo</translation>
+<translation id="8687331927343013974">La configurazione della policy consente di stabilire il comando da usare per aprire gli URL in un browser alternativo. Per la policy è possibile impostare i valori <ph name="INTERNET_EXPLORER_VALUE_PLACEHOLDER" />, <ph name="FIREFOX_VALUE_PLACEHOLDER" />, <ph name="SAFARI_VALUE_PLACEHOLDER" />, <ph name="OPERA_VALUE_PLACEHOLDER" />, <ph name="EDGE_VALUE_PLACEHOLDER" /> oppure un percorso file. Se per questa policy viene impostato un percorso file, tale file viene usato come eseguibile. Il valore <ph name="INTERNET_EXPLORER_VALUE_PLACEHOLDER" /> è disponibile soltanto su <ph name="MS_WIN_NAME" />. I valori <ph name="SAFARI_VALUE_PLACEHOLDER" /> e <ph name="EDGE_VALUE_PLACEHOLDER" /> sono disponibili soltanto su <ph name="MS_WIN_NAME" /> e <ph name="MAC_OS_NAME" />. Su <ph name="MS_WIN_NAME" />, gli script batch (.bat, .cmd, .btm) non sono supportati.
+
+      Se la policy non viene configurata, viene utilizzato un valore predefinito specifico della piattaforma: <ph name="IE_PRODUCT_NAME" /> per <ph name="MS_WIN_NAME" /> o <ph name="SAFARI_PRODUCT_NAME" /> per <ph name="MAC_OS_NAME" />. Su <ph name="LINUX_OS_NAME" /> non sarà possibile l'avvio di un browser alternativo.</translation>
 <translation id="8687958770985542440">Riattiva l'API Web Components v0 fino alla versione M84</translation>
 <translation id="8693243869659262736">Utilizza client DNS integrato</translation>
 <translation id="8695006038397632296">Crea o carica richieste di installazione di estensioni nella Console di amministrazione</translation>
