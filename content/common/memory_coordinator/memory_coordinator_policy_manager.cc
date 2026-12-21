@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <ranges>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -168,8 +169,8 @@ void MemoryCoordinatorPolicyManager::RemoveDiagnosticObserver(
 void MemoryCoordinatorPolicyManager::AddPolicy(
     MemoryCoordinatorPolicy* policy) {
   CHECK(!is_notifying_);
-  auto [_, inserted] = policies_.insert(policy);
-  CHECK(inserted);
+  CHECK(!std::ranges::contains(policies_, policy));
+  policies_.push_back(policy);
 
   base::AutoReset<bool> reset(&is_notifying_, true);
   // Catch up the new policy with existing groups.
@@ -185,7 +186,7 @@ void MemoryCoordinatorPolicyManager::AddPolicy(
 void MemoryCoordinatorPolicyManager::RemovePolicy(
     MemoryCoordinatorPolicy* policy) {
   CHECK(!is_notifying_);
-  size_t removed = policies_.erase(policy);
+  size_t removed = std::erase(policies_, policy);
   CHECK_EQ(removed, 1u);
 
   const bool was_suppressing_memory_releases =
@@ -308,7 +309,8 @@ void MemoryCoordinatorPolicyManager::OnConsumerGroupRemoved(
     uint32_t consumer_id,
     ChildProcessId child_process_id) {
   base::AutoReset<bool> reset(&is_notifying_, true);
-  for (MemoryCoordinatorPolicy* policy : policies_) {
+  // In reverse order, see AddPolicy().
+  for (MemoryCoordinatorPolicy* policy : std::views::reverse(policies_)) {
     policy->OnConsumerGroupRemoved(consumer_id, child_process_id);
   }
 
@@ -379,7 +381,7 @@ void MemoryCoordinatorPolicyManager::ReclaimMemory(
     base::MemoryConsumerTraits::MemoryType memory_type,
     base::MemoryLimit memory_limit) {
   CHECK(!is_shutting_down_);
-  CHECK(policies_.contains(policy));
+  CHECK(std::ranges::contains(policies_, policy));
   CHECK_NE(memory_type, base::MemoryConsumerTraits::MemoryType::kUnmanaged);
   for (auto const& [child_id, host_state] : hosts_) {
     host_state->host->ReclaimMemory(memory_type, memory_limit);
@@ -392,7 +394,7 @@ void MemoryCoordinatorPolicyManager::ReclaimMemory(
     base::MemoryConsumerTraits::MemoryType memory_type,
     base::MemoryLimit memory_limit) {
   CHECK(!is_shutting_down_);
-  CHECK(policies_.contains(policy));
+  CHECK(std::ranges::contains(policies_, policy));
   CHECK_NE(memory_type, base::MemoryConsumerTraits::MemoryType::kUnmanaged);
   GetHostState(child_process_id).host->ReclaimMemory(memory_type, memory_limit);
 }
@@ -460,7 +462,7 @@ void MemoryCoordinatorPolicyManager::SetMemoryReleaseSuppression(
     MemoryCoordinatorPolicy* policy,
     ConsumerFilter filter) {
   CHECK(!is_notifying_);
-  CHECK(policies_.contains(policy));
+  CHECK(std::ranges::contains(policies_, policy));
   auto [it, _] = memory_release_suppression_filters_.insert_or_assign(
       policy, std::move(filter));
   ApplyMemoryReleaseSuppression(policy, &it->second);

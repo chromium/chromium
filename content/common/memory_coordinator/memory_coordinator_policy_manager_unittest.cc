@@ -4,6 +4,7 @@
 
 #include "content/common/memory_coordinator/memory_coordinator_policy_manager.h"
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <memory>
@@ -812,6 +813,51 @@ TEST_F(MemoryCoordinatorPolicyObserverTest, AddPolicyNotifiesExistingGroups) {
   // Clean up.
   EXPECT_CALL(policy, OnConsumerGroupRemoved(kConsumerId, kChildId));
   policy_manager().OnConsumerGroupRemoved(kConsumerId, kChildId);
+  policy_manager().RemoveMemoryConsumerGroupHost(kChildId);
+}
+
+// Tests that policies are notified of a new group in the order they were added,
+// and of a removed group in the reverse order.
+TEST_F(MemoryCoordinatorPolicyObserverTest, NotificationOrder) {
+  MockMemoryConsumerGroupHost host;
+  const ChildProcessId kChildId(1);
+  policy_manager().AddMemoryConsumerGroupHost(PROCESS_TYPE_RENDERER, kChildId,
+                                              &host);
+
+  std::array<MockObserverPolicy, 3> policies = {
+      MockObserverPolicy(policy_manager()),
+      MockObserverPolicy(policy_manager()),
+      MockObserverPolicy(policy_manager()),
+  };
+  // Register policies in an order that differs from their address order so the
+  // test verifies registration order rather than pointer sorting.
+  MockObserverPolicy& first_policy = policies[1];
+  MockObserverPolicy& second_policy = policies[2];
+  MockObserverPolicy& third_policy = policies[0];
+  MemoryCoordinatorPolicyRegistration first_registration(policy_manager(),
+                                                         first_policy);
+  MemoryCoordinatorPolicyRegistration second_registration(policy_manager(),
+                                                          second_policy);
+  MemoryCoordinatorPolicyRegistration third_registration(policy_manager(),
+                                                         third_policy);
+
+  static constexpr char kConsumerName[] = "consumer";
+  const uint32_t kConsumerId = base::PersistentHash(kConsumerName);
+
+  {
+    ::testing::InSequence sequence;
+    EXPECT_CALL(first_policy, OnConsumerGroupAdded(kConsumerId, _, _, _, _));
+    EXPECT_CALL(second_policy, OnConsumerGroupAdded(kConsumerId, _, _, _, _));
+    EXPECT_CALL(third_policy, OnConsumerGroupAdded(kConsumerId, _, _, _, _));
+    EXPECT_CALL(third_policy, OnConsumerGroupRemoved(kConsumerId, kChildId));
+    EXPECT_CALL(second_policy, OnConsumerGroupRemoved(kConsumerId, kChildId));
+    EXPECT_CALL(first_policy, OnConsumerGroupRemoved(kConsumerId, kChildId));
+  }
+  policy_manager().OnConsumerGroupAdded(kConsumerId, kConsumerName,
+                                        kTestTraits1, kChildId);
+  policy_manager().OnConsumerGroupRemoved(kConsumerId, kChildId);
+
+  // Clean up.
   policy_manager().RemoveMemoryConsumerGroupHost(kChildId);
 }
 

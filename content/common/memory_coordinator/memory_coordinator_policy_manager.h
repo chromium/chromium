@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/auto_reset.h"
 #include "base/containers/flat_map.h"
@@ -77,6 +78,11 @@ class CONTENT_EXPORT MemoryCoordinatorPolicyManager
 
   // Registers a policy with the manager. `policy` must remain valid until it is
   // removed with a call to RemovePolicy().
+  //
+  // Policies are notified of a new consumer group in the order they were added,
+  // and of a removed group in the reverse order. So a policy added before
+  // others hears of a group before, and of its removal after, any limit change
+  // those others make in response to these notifications.
   void AddPolicy(MemoryCoordinatorPolicy* policy);
 
   // Unregisters a policy with the manager and clears all its associated data.
@@ -328,7 +334,8 @@ class CONTENT_EXPORT MemoryCoordinatorPolicyManager
 
   // Set by PrepareForShutdown().
   bool is_shutting_down_ = false;
-  base::flat_set<raw_ptr<MemoryCoordinatorPolicy>> policies_;
+  // In the order they were added. See AddPolicy().
+  std::vector<raw_ptr<MemoryCoordinatorPolicy>> policies_;
 
   absl::flat_hash_map<ChildProcessId, std::unique_ptr<HostState>> hosts_;
 

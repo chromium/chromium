@@ -44,6 +44,10 @@ void ChildMemoryCoordinator::InitializePolicies() {
 
   registry_.Get().OnFeatureListInitialized();
 
+  // The bridge must be added first. It is then notified of a new consumer group
+  // before, and of a removed group after, any policy that may change the limit
+  // of that group in response. This ensures the bridge knows about a group
+  // whenever another policy changes its limit.
   browser_memory_coordinator_bridge_registration_.emplace(
       policy_manager_, browser_memory_coordinator_bridge_);
   memory_pressure_policy_.emplace(policy_manager_);
