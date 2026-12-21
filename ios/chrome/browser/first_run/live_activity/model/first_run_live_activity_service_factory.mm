@@ -14,17 +14,17 @@ namespace {
 
 // Creates a `FirstRunLiveActivityService` instance for `profile`, or returns
 // `nullptr` when `kFreLiveActivity` / `kIOSLiveActivityManager` is disabled or
-// `IOSChromeLiveActivityManager` is unavailable.
+// `LiveActivityService` is unavailable.
 std::unique_ptr<KeyedService> BuildServiceInstance(ProfileIOS& profile) {
   if (!IsFreLiveActivityEnabled()) {
     return nullptr;
   }
-  IOSChromeLiveActivityManager* manager =
+  LiveActivityService* service =
       IOSChromeLiveActivityManagerFactory::GetForProfile(profile);
-  if (!manager) {
+  if (!service) {
     return nullptr;
   }
-  return std::make_unique<FirstRunLiveActivityService>(manager);
+  return std::make_unique<FirstRunLiveActivityService>(service);
 }
 
 }  // namespace

@@ -8,22 +8,22 @@
 #import "ios/chrome/browser/first_run/live_activity/public/features.h"
 
 FirstRunLiveActivityService::FirstRunLiveActivityService(
-    IOSChromeLiveActivityManager* live_activity_manager)
-    : live_activity_manager_(live_activity_manager) {
+    LiveActivityService* live_activity_service)
+    : live_activity_service_(live_activity_service) {
   CHECK(IsFreLiveActivityEnabled());
-  CHECK(live_activity_manager_);
-  // TODO(crbug.com/466213758): Observe live_activity_manager_ and coordinate
+  CHECK(live_activity_service_);
+  // TODO(crbug.com/466213758): Observe live_activity_service_ and coordinate
   // Live Activity lifecycle.
 }
 
 FirstRunLiveActivityService::~FirstRunLiveActivityService() = default;
 
 void FirstRunLiveActivityService::Shutdown() {
-  live_activity_manager_ = nullptr;
+  live_activity_service_ = nullptr;
 }
 
 FirstRunLiveActivityStep FirstRunLiveActivityService::GetRehydratedStep() {
-  // TODO(crbug.com/466213758): Query `IOSChromeLiveActivityManager` for any
+  // TODO(crbug.com/466213758): Query `LiveActivityService` for any
   // active or un-stale step.
   return FirstRunLiveActivityStep::kNone;
 }

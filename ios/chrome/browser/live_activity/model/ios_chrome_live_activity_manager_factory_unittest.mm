@@ -10,7 +10,7 @@
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/live_activity/model/fake_live_activity_handler.h"
-#import "ios/chrome/browser/live_activity/model/ios_chrome_live_activity_manager.h"
+#import "ios/chrome/browser/live_activity/model/live_activity_service.h"
 #import "ios/chrome/browser/live_activity/model/live_activity_swift.h"
 #import "ios/chrome/browser/live_activity/public/features.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -76,10 +76,10 @@ TEST_F(IOSChromeLiveActivityManagerFactoryTest,
   EXPECT_NE(
       IOSChromeLiveActivityManagerFactory::GetForProfileIfExists(*profile),
       nullptr);
-  IOSChromeLiveActivityManager* manager =
+  LiveActivityService* service =
       IOSChromeLiveActivityManagerFactory::GetForProfile(*profile);
-  ASSERT_NE(manager, nullptr);
-  EXPECT_NSEQ(manager->GetLiveActivityHandler().profileName,
+  ASSERT_NE(service, nullptr);
+  EXPECT_NSEQ(service->GetLiveActivityHandler().profileName,
               base::SysUTF8ToNSString(profile->GetProfileName()));
 
   TestProfileIOS* otr_profile =
@@ -119,10 +119,10 @@ TEST_F(IOSChromeLiveActivityManagerFactoryTest,
   std::unique_ptr<TestProfileIOS> profile = BuildProfileWithTestingFactory(
       CreateFakeLiveActivityManagerFactory(fake_handler));
 
-  IOSChromeLiveActivityManager* manager =
+  LiveActivityService* service =
       IOSChromeLiveActivityManagerFactory::GetForProfile(*profile);
-  ASSERT_NE(manager, nullptr);
-  EXPECT_EQ(manager->GetLiveActivityHandler(), fake_handler);
+  ASSERT_NE(service, nullptr);
+  EXPECT_EQ(service->GetLiveActivityHandler(), fake_handler);
 }
 
 }  // namespace

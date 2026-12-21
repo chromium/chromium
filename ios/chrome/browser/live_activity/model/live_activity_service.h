@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef IOS_CHROME_BROWSER_LIVE_ACTIVITY_MODEL_IOS_CHROME_LIVE_ACTIVITY_MANAGER_H_
-#define IOS_CHROME_BROWSER_LIVE_ACTIVITY_MODEL_IOS_CHROME_LIVE_ACTIVITY_MANAGER_H_
+#ifndef IOS_CHROME_BROWSER_LIVE_ACTIVITY_MODEL_LIVE_ACTIVITY_SERVICE_H_
+#define IOS_CHROME_BROWSER_LIVE_ACTIVITY_MODEL_LIVE_ACTIVITY_SERVICE_H_
 
 #import <Foundation/Foundation.h>
 
@@ -21,7 +21,7 @@
 // Feature-agnostic `KeyedService` that owns a `@MainActor`
 // `LiveActivityHandling` handler and dispatches lifecycle notifications to
 // registered C++ `Observer`s.
-class IOSChromeLiveActivityManager : public KeyedService {
+class LiveActivityService : public KeyedService {
  public:
   // Interface for observing `ActivityKit` Live Activity lifecycle events. Each
   // `activity_id` (the `ActivityKit` `Activity.id` UUID) maps 1:1 to a single
@@ -57,11 +57,10 @@ class IOSChromeLiveActivityManager : public KeyedService {
         LiveActivityOutcome outcome) {}
   };
 
-  explicit IOSChromeLiveActivityManager(id<LiveActivityHandling> handler);
-  IOSChromeLiveActivityManager(const IOSChromeLiveActivityManager&) = delete;
-  IOSChromeLiveActivityManager& operator=(const IOSChromeLiveActivityManager&) =
-      delete;
-  ~IOSChromeLiveActivityManager() override;
+  explicit LiveActivityService(id<LiveActivityHandling> handler);
+  LiveActivityService(const LiveActivityService&) = delete;
+  LiveActivityService& operator=(const LiveActivityService&) = delete;
+  ~LiveActivityService() override;
 
   // `KeyedService` implementation.
   void Shutdown() override;
@@ -102,7 +101,7 @@ class IOSChromeLiveActivityManager : public KeyedService {
   // destruction (e.g., via `base::ScopedObservation` reset in `Shutdown()`).
   base::ObserverList<Observer, /*check_empty=*/true> observers_;
 
-  // `@MainActor` Live Activity handler owned by this manager, shut down and
+  // `@MainActor` Live Activity handler owned by this service, shut down and
   // cleared in `Shutdown()`.
   id<LiveActivityHandling> handler_ = nil;
 
@@ -111,4 +110,4 @@ class IOSChromeLiveActivityManager : public KeyedService {
   LiveActivityObserverBridge* observer_bridge_ = nil;
 };
 
-#endif  // IOS_CHROME_BROWSER_LIVE_ACTIVITY_MODEL_IOS_CHROME_LIVE_ACTIVITY_MANAGER_H_
+#endif  // IOS_CHROME_BROWSER_LIVE_ACTIVITY_MODEL_LIVE_ACTIVITY_SERVICE_H_

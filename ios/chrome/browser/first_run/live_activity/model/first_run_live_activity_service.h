@@ -9,14 +9,14 @@
 #import "components/keyed_service/core/keyed_service.h"
 #import "ios/chrome/browser/first_run/live_activity/public/first_run_live_activity_constants.h"
 
-class IOSChromeLiveActivityManager;
+class LiveActivityService;
 
-// Profile-scoped `KeyedService` coordinating the First Run Experience (FRE)
-// Onboarding Live Activity on top of `IOSChromeLiveActivityManager`.
+// `KeyedService` coordinating the First Run Experience (FRE) Onboarding Live
+// Activity on top of `LiveActivityService`.
 class FirstRunLiveActivityService : public KeyedService {
  public:
   explicit FirstRunLiveActivityService(
-      IOSChromeLiveActivityManager* live_activity_manager);
+      LiveActivityService* live_activity_service);
   FirstRunLiveActivityService(const FirstRunLiveActivityService&) = delete;
   FirstRunLiveActivityService& operator=(const FirstRunLiveActivityService&) =
       delete;
@@ -31,10 +31,10 @@ class FirstRunLiveActivityService : public KeyedService {
   virtual FirstRunLiveActivityStep GetRehydratedStep();
 
  private:
-  // Non-owning pointer to the profile-scoped `IOSChromeLiveActivityManager`,
-  // owned by `IOSChromeLiveActivityManagerFactory`. Guaranteed non-null until
-  // cleared in `Shutdown()`.
-  raw_ptr<IOSChromeLiveActivityManager> live_activity_manager_ = nullptr;
+  // Non-owning pointer to `LiveActivityService`, owned by
+  // `IOSChromeLiveActivityManagerFactory`. Guaranteed non-null until cleared in
+  // `Shutdown()`.
+  raw_ptr<LiveActivityService> live_activity_service_ = nullptr;
 };
 
 #endif  // IOS_CHROME_BROWSER_FIRST_RUN_LIVE_ACTIVITY_MODEL_FIRST_RUN_LIVE_ACTIVITY_SERVICE_H_

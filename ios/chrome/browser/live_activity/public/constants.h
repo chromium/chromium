@@ -18,7 +18,7 @@ enum class LiveActivityFeature {
 // LINT.ThenChange(//ios/chrome/browser/live_activity/model/live_activity_observer.swift:IOSLiveActivityFeature)
 
 // Mutually exclusive lifecycle states of an `ActivityKit` Live Activity
-// reported to C++ `IOSChromeLiveActivityManager::Observer` listeners. Mirrors
+// reported to C++ `LiveActivityService::Observer` listeners. Mirrors
 // `LiveActivityState` in
 // `ios/chrome/browser/live_activity/model/live_activity_observer.swift`.
 // LINT.IfChange(IOSLiveActivityState)

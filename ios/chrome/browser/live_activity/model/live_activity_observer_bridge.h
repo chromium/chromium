@@ -9,20 +9,19 @@
 
 #import "ios/chrome/browser/live_activity/model/live_activity_swift.h"
 
-class IOSChromeLiveActivityManager;
+class LiveActivityService;
 
 // Objective-C bridge conforming to `<LiveActivityObserver>` that forwards
-// Swift `LiveActivityHandler` lifecycle callbacks to
-// `IOSChromeLiveActivityManager`.
+// Swift `LiveActivityHandler` lifecycle callbacks to `LiveActivityService`.
 @interface LiveActivityObserverBridge : NSObject <LiveActivityObserver>
 
-// Initializes the bridge with a non-owning `manager` pointer that must remain
+// Initializes the bridge with a non-owning `service` pointer that must remain
 // valid until `-disconnect` is called.
-- (instancetype)initWithManager:(IOSChromeLiveActivityManager*)manager
+- (instancetype)initWithService:(LiveActivityService*)service
     NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 
-// Clears the underlying `IOSChromeLiveActivityManager` pointer before teardown.
+// Clears the underlying `LiveActivityService` pointer before teardown.
 - (void)disconnect;
 
 @end

@@ -7,7 +7,7 @@
 
 #import "base/feature_list.h"
 
-// Enables the `IOSChromeLiveActivityManager` infrastructure.
+// Enables the `LiveActivityService` infrastructure.
 BASE_DECLARE_FEATURE(kIOSLiveActivityManager);
 
 // Returns true if `kIOSLiveActivityManager` is enabled.

@@ -7,21 +7,20 @@
 
 #import <memory>
 
-#import "ios/chrome/browser/live_activity/model/ios_chrome_live_activity_manager.h"
+#import "ios/chrome/browser/live_activity/model/live_activity_service.h"
 #import "ios/chrome/browser/shared/model/profile/typed_profile_keyed_service_factory_ios.h"
 
-// Singleton that owns all `IOSChromeLiveActivityManager` instances and
-// associates them with regular `ProfileIOS` instances.
+// Singleton that owns all `LiveActivityService` instances and associates them
+// with regular `ProfileIOS` instances.
 class IOSChromeLiveActivityManagerFactory final
     : public TypedProfileKeyedServiceFactoryIOS<
           IOSChromeLiveActivityManagerFactory,
-          IOSChromeLiveActivityManager> {
+          LiveActivityService> {
  public:
   explicit IOSChromeLiveActivityManagerFactory(PassKey key);
 
-  // Returns the default factory used to build `IOSChromeLiveActivityManager`.
-  // Can be registered with `AddTestingFactory()` to use real instances in unit
-  // tests.
+  // Returns the default factory used to build `LiveActivityService`. Can be
+  // registered with `AddTestingFactory()` to use real instances in unit tests.
   static TestingFactory GetDefaultFactory();
 
  private:

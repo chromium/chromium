@@ -34,7 +34,7 @@
 @end
 
 // Returns a `TestingFactory` for `IOSChromeLiveActivityManagerFactory` that
-// builds an `IOSChromeLiveActivityManager` backed by `handler`, or returns
+// builds a `LiveActivityService` backed by `handler`, or returns
 // `nullptr` when `kIOSLiveActivityManager` is disabled.
 IOSChromeLiveActivityManagerFactory::TestingFactory
 CreateFakeLiveActivityManagerFactory(id<LiveActivityHandling> handler);

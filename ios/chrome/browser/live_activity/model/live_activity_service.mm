@@ -2,29 +2,28 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/live_activity/model/ios_chrome_live_activity_manager.h"
+#import "ios/chrome/browser/live_activity/model/live_activity_service.h"
 
 #import "base/check.h"
 #import "ios/chrome/browser/live_activity/model/live_activity_observer_bridge.h"
 #import "ios/chrome/browser/live_activity/model/live_activity_swift.h"
 #import "ios/chrome/browser/live_activity/public/features.h"
 
-IOSChromeLiveActivityManager::IOSChromeLiveActivityManager(
-    id<LiveActivityHandling> handler)
+LiveActivityService::LiveActivityService(id<LiveActivityHandling> handler)
     : handler_(handler),
       observer_bridge_(
-          [[LiveActivityObserverBridge alloc] initWithManager:this]) {
+          [[LiveActivityObserverBridge alloc] initWithService:this]) {
   CHECK(IsIOSLiveActivityManagerEnabled());
   CHECK(handler_);
   handler_.observer = observer_bridge_;
 }
 
-IOSChromeLiveActivityManager::~IOSChromeLiveActivityManager() {
+LiveActivityService::~LiveActivityService() {
   CHECK(!handler_);
   CHECK(!observer_bridge_);
 }
 
-void IOSChromeLiveActivityManager::Shutdown() {
+void LiveActivityService::Shutdown() {
   handler_.observer = nil;
   [observer_bridge_ disconnect];
   observer_bridge_ = nil;
@@ -32,28 +31,26 @@ void IOSChromeLiveActivityManager::Shutdown() {
   handler_ = nil;
 }
 
-void IOSChromeLiveActivityManager::AddObserver(Observer* observer) {
+void LiveActivityService::AddObserver(Observer* observer) {
   observers_.AddObserver(observer);
 }
 
-void IOSChromeLiveActivityManager::RemoveObserver(Observer* observer) {
+void LiveActivityService::RemoveObserver(Observer* observer) {
   observers_.RemoveObserver(observer);
 }
 
-id<LiveActivityHandling> IOSChromeLiveActivityManager::GetLiveActivityHandler()
-    const {
+id<LiveActivityHandling> LiveActivityService::GetLiveActivityHandler() const {
   return handler_;
 }
 
-void IOSChromeLiveActivityManager::OnActivityDidStart(
-    LiveActivityFeature feature,
-    std::string_view activity_id) {
+void LiveActivityService::OnActivityDidStart(LiveActivityFeature feature,
+                                             std::string_view activity_id) {
   for (Observer& observer : observers_) {
     observer.OnLiveActivityDidStart(feature, activity_id);
   }
 }
 
-void IOSChromeLiveActivityManager::OnActivityDidFailToStart(
+void LiveActivityService::OnActivityDidFailToStart(
     LiveActivityFeature feature,
     std::string_view error_description) {
   for (Observer& observer : observers_) {
@@ -61,16 +58,15 @@ void IOSChromeLiveActivityManager::OnActivityDidFailToStart(
   }
 }
 
-void IOSChromeLiveActivityManager::OnActivityDidChangeState(
-    LiveActivityFeature feature,
-    std::string_view activity_id,
-    LiveActivityState state) {
+void LiveActivityService::OnActivityDidChangeState(LiveActivityFeature feature,
+                                                   std::string_view activity_id,
+                                                   LiveActivityState state) {
   for (Observer& observer : observers_) {
     observer.OnLiveActivityDidChangeState(feature, activity_id, state);
   }
 }
 
-void IOSChromeLiveActivityManager::OnActivityBackgroundDidFinish(
+void LiveActivityService::OnActivityBackgroundDidFinish(
     LiveActivityFeature feature,
     std::string_view activity_id,
     LiveActivityOutcome outcome) {

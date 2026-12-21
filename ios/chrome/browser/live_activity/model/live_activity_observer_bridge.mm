@@ -7,7 +7,7 @@
 #import "base/check.h"
 #import "base/memory/raw_ptr.h"
 #import "base/strings/sys_string_conversions.h"
-#import "ios/chrome/browser/live_activity/model/ios_chrome_live_activity_manager.h"
+#import "ios/chrome/browser/live_activity/model/live_activity_service.h"
 #import "ios/chrome/browser/live_activity/public/constants.h"
 
 static_assert(static_cast<NSInteger>(LiveActivityFeature::kUnknown) ==
@@ -33,38 +33,38 @@ static_assert(static_cast<NSInteger>(LiveActivityOutcome::kExpired) ==
               LiveActivityOutcomeObjCExpired);
 
 @implementation LiveActivityObserverBridge {
-  // Non-owning pointer to the owning `IOSChromeLiveActivityManager`, cleared
-  // in `-disconnect` before manager destruction.
-  raw_ptr<IOSChromeLiveActivityManager> _manager;
+  // Non-owning pointer to the owning `LiveActivityService`, cleared in
+  // `-disconnect` before service destruction.
+  raw_ptr<LiveActivityService> _service;
 }
 
-- (instancetype)initWithManager:(IOSChromeLiveActivityManager*)manager {
-  CHECK(manager);
+- (instancetype)initWithService:(LiveActivityService*)service {
+  CHECK(service);
   self = [super init];
   if (self) {
-    _manager = manager;
+    _service = service;
   }
   return self;
 }
 
 - (void)disconnect {
-  _manager = nullptr;
+  _service = nullptr;
 }
 
 #pragma mark - LiveActivityObserver
 
 - (void)activityDidStartWithFeature:(LiveActivityFeatureObjC)feature
                          activityID:(NSString*)activityID {
-  if (_manager) {
-    _manager->OnActivityDidStart(static_cast<LiveActivityFeature>(feature),
+  if (_service) {
+    _service->OnActivityDidStart(static_cast<LiveActivityFeature>(feature),
                                  base::SysNSStringToUTF8(activityID));
   }
 }
 
 - (void)activityDidFailToStartWithFeature:(LiveActivityFeatureObjC)feature
                          errorDescription:(NSString*)errorDescription {
-  if (_manager) {
-    _manager->OnActivityDidFailToStart(
+  if (_service) {
+    _service->OnActivityDidFailToStart(
         static_cast<LiveActivityFeature>(feature),
         base::SysNSStringToUTF8(errorDescription));
   }
@@ -73,8 +73,8 @@ static_assert(static_cast<NSInteger>(LiveActivityOutcome::kExpired) ==
 - (void)activityDidChangeStateWithFeature:(LiveActivityFeatureObjC)feature
                                activityID:(NSString*)activityID
                                     state:(LiveActivityStateObjC)state {
-  if (_manager) {
-    _manager->OnActivityDidChangeState(
+  if (_service) {
+    _service->OnActivityDidChangeState(
         static_cast<LiveActivityFeature>(feature),
         base::SysNSStringToUTF8(activityID),
         static_cast<LiveActivityState>(state));
@@ -85,8 +85,8 @@ static_assert(static_cast<NSInteger>(LiveActivityOutcome::kExpired) ==
                                     activityID:(NSString*)activityID
                                        outcome:
                                            (LiveActivityOutcomeObjC)outcome {
-  if (_manager) {
-    _manager->OnActivityBackgroundDidFinish(
+  if (_service) {
+    _service->OnActivityBackgroundDidFinish(
         static_cast<LiveActivityFeature>(feature),
         base::SysNSStringToUTF8(activityID),
         static_cast<LiveActivityOutcome>(outcome));

@@ -44,7 +44,7 @@ class FirstRunLiveActivityServiceFactoryTest : public PlatformTest {
 
 // Tests that `FirstRunLiveActivityServiceFactory` creates no service by default
 // in unit tests unless `GetDefaultFactory()` is explicitly registered, even
-// when `IOSChromeLiveActivityManager` is available.
+// when `LiveActivityService` is available.
 TEST_F(FirstRunLiveActivityServiceFactoryTest,
        ReturnsNullByDefaultInTestsWithoutTestingFactory) {
   base::test::ScopedFeatureList scoped_feature_list;
@@ -87,9 +87,9 @@ TEST_F(FirstRunLiveActivityServiceFactoryTest,
 }
 
 // Tests that `FirstRunLiveActivityServiceFactory` returns `nullptr` when
-// `IOSChromeLiveActivityManager` is unavailable for the profile.
+// `LiveActivityService` is unavailable for the profile.
 TEST_F(FirstRunLiveActivityServiceFactoryTest,
-       ReturnsNullWhenLiveActivityManagerUnavailable) {
+       ReturnsNullWhenLiveActivityServiceUnavailable) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
       {kIOSLiveActivityManager, kFreLiveActivity}, {});

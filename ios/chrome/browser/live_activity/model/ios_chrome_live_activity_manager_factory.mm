@@ -8,22 +8,22 @@
 
 #import "base/functional/bind.h"
 #import "base/strings/sys_string_conversions.h"
-#import "ios/chrome/browser/live_activity/model/ios_chrome_live_activity_manager.h"
+#import "ios/chrome/browser/live_activity/model/live_activity_service.h"
 #import "ios/chrome/browser/live_activity/model/live_activity_swift.h"
 #import "ios/chrome/browser/live_activity/public/features.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 
 namespace {
 
-// Creates an `IOSChromeLiveActivityManager` instance for `profile`, or returns
-// `nullptr` when `kIOSLiveActivityManager` is disabled.
+// Creates a `LiveActivityService` instance for `profile`, or returns `nullptr`
+// when `kIOSLiveActivityManager` is disabled.
 std::unique_ptr<KeyedService> BuildServiceInstance(ProfileIOS& profile) {
   if (!IsIOSLiveActivityManagerEnabled()) {
     return nullptr;
   }
   LiveActivityHandler* handler = [[LiveActivityHandler alloc]
       initWithProfileName:base::SysUTF8ToNSString(profile.GetProfileName())];
-  return std::make_unique<IOSChromeLiveActivityManager>(handler);
+  return std::make_unique<LiveActivityService>(handler);
 }
 
 }  // namespace
@@ -31,7 +31,7 @@ std::unique_ptr<KeyedService> BuildServiceInstance(ProfileIOS& profile) {
 IOSChromeLiveActivityManagerFactory::IOSChromeLiveActivityManagerFactory(
     PassKey key)
     : TypedProfileKeyedServiceFactoryIOS(std::move(key),
-                                         "IOSChromeLiveActivityManager",
+                                         "LiveActivityService",
                                          ServiceCreation::kCreateWithProfile,
                                          TestingCreation::kNoServiceForTests) {}
 

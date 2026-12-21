@@ -8,7 +8,7 @@
 
 #import "base/functional/bind.h"
 #import "components/keyed_service/core/keyed_service.h"
-#import "ios/chrome/browser/live_activity/model/ios_chrome_live_activity_manager.h"
+#import "ios/chrome/browser/live_activity/model/live_activity_service.h"
 #import "ios/chrome/browser/live_activity/public/features.h"
 
 class ProfileIOS;
@@ -91,7 +91,7 @@ CreateFakeLiveActivityManagerFactory(id<LiveActivityHandling> handler) {
         if (!IsIOSLiveActivityManagerEnabled()) {
           return nullptr;
         }
-        return std::make_unique<IOSChromeLiveActivityManager>(handler);
+        return std::make_unique<LiveActivityService>(handler);
       },
       handler);
 }

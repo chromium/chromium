@@ -16,12 +16,12 @@ swift_source_set("live_activity_swift") {
 
 source_set("model") {
   sources = [
-    "ios_chrome_live_activity_manager.h",
-    "ios_chrome_live_activity_manager.mm",
     "ios_chrome_live_activity_manager_factory.h",
     "ios_chrome_live_activity_manager_factory.mm",
     "live_activity_observer_bridge.h",
     "live_activity_observer_bridge.mm",
+    "live_activity_service.h",
+    "live_activity_service.mm",
   ]
   public_deps = [
     ":live_activity_swift",
@@ -55,8 +55,8 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "ios_chrome_live_activity_manager_factory_unittest.mm",
-    "ios_chrome_live_activity_manager_unittest.mm",
     "live_activity_handler_unittest.mm",
+    "live_activity_service_unittest.mm",
   ]
   deps = [
     ":live_activity_swift",

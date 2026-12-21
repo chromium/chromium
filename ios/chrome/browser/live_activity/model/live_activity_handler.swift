@@ -24,7 +24,7 @@ public protocol LiveActivityHandling: LiveActivityObserver {
   func shutdown()
 }
 
-// Swift hub owned by `IOSChromeLiveActivityManager` that vends feature-specific
+// Swift hub owned by `LiveActivityService` that vends feature-specific
 // Live Activity managers and forwards lifecycle events to its `observer`.
 @objc(LiveActivityHandler)
 @objcMembers
