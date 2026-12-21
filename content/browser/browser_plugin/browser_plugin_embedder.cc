@@ -4,9 +4,7 @@
 
 #include "content/browser/browser_plugin/browser_plugin_embedder.h"
 
-#include "base/functional/bind.h"
 #include "components/input/native_web_keyboard_event.h"
-#include "content/browser/browser_plugin/browser_plugin_guest.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_plugin_guest_manager.h"
@@ -60,14 +58,6 @@ bool BrowserPluginEmbedder::HandleKeyboardEvent(
       });
 
   return false;
-}
-
-BrowserPluginGuest* BrowserPluginEmbedder::GetFullPageGuest() {
-  WebContentsImpl* guest_contents = static_cast<WebContentsImpl*>(
-      GetBrowserPluginGuestManager()->GetFullPageGuest(web_contents_));
-  if (!guest_contents)
-    return nullptr;
-  return guest_contents->GetBrowserPluginGuest();
 }
 
 bool BrowserPluginEmbedder::AreAnyGuestsCurrentlyAudible() {

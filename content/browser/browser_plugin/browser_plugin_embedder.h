@@ -22,9 +22,7 @@ struct NativeWebKeyboardEvent;
 
 namespace content {
 
-class BrowserPluginGuest;
 class BrowserPluginGuestManager;
-class WebContents;
 class WebContentsImpl;
 
 // TODO(wjmaclean): Get rid of "BrowserPlugin" in the name of this class.
@@ -43,11 +41,6 @@ class BrowserPluginEmbedder {
 
   // Used to handle special keyboard events.
   bool HandleKeyboardEvent(const input::NativeWebKeyboardEvent& event);
-
-  // Returns the "full page" guest if there is one. That is, if there is a
-  // single BrowserPlugin in the embedder which takes up the full page, then it
-  // is returned.
-  BrowserPluginGuest* GetFullPageGuest();
 
   // Polls all guests for this web contents and returns true if any of them
   // are currently audible.

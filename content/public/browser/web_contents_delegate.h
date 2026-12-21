@@ -722,10 +722,6 @@ class CONTENT_EXPORT WebContentsDelegate {
   // used.
   virtual gfx::Size GetSizeForNewRenderView(WebContents* web_contents);
 
-  // Askss |guest_web_contents| to perform the same. If this returns true, the
-  // default behavior is suppressed.
-  virtual bool GuestSaveFrame(WebContents* guest_web_contents);
-
   // Called in response to a request to save a frame. If this returns true, the
   // default behavior is suppressed.
   virtual bool SaveFrame(const GURL& url,

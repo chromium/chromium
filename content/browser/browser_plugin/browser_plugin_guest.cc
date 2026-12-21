@@ -49,8 +49,9 @@ std::unique_ptr<WebContentsImpl> BrowserPluginGuest::CreateNewGuestWindow(
 }
 
 void BrowserPluginGuest::InitInternal(WebContentsImpl* owner_web_contents) {
+  auto* guest_web_contents = static_cast<WebContentsImpl*>(web_contents());
   RenderWidgetHostImpl* rwhi =
-      GetWebContents()->GetPrimaryMainFrame()->GetRenderWidgetHost();
+      guest_web_contents->GetPrimaryMainFrame()->GetRenderWidgetHost();
   CHECK(rwhi, base::NotFatalUntil::M159);
   // The initial state will not be focused but the plugin may be active so
   // set that appropriately.
@@ -59,7 +60,7 @@ void BrowserPluginGuest::InitInternal(WebContentsImpl* owner_web_contents) {
                         : blink::mojom::FocusState::kNotFocusedAndNotActive);
 
   blink::RendererPreferences* renderer_prefs =
-      GetWebContents()->GetMutableRendererPrefs();
+      guest_web_contents->GetMutableRendererPrefs();
   blink::UserAgentOverride guest_user_agent_override =
       renderer_prefs->user_agent_override;
   // Copy renderer preferences (and nothing else) from the embedder's
@@ -87,10 +88,6 @@ void BrowserPluginGuest::CreateInWebContents(
     BrowserPluginGuestDelegate* delegate) {
   auto guest = base::WrapUnique(new BrowserPluginGuest(web_contents, delegate));
   web_contents->SetBrowserPluginGuest(std::move(guest));
-}
-
-WebContentsImpl* BrowserPluginGuest::GetWebContents() const {
-  return static_cast<WebContentsImpl*>(web_contents());
 }
 
 RenderFrameHostImpl* BrowserPluginGuest::GetProspectiveOuterDocument() {
