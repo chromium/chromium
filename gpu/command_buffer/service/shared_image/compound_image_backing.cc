@@ -1260,6 +1260,24 @@ bool CompoundImageBacking::NotifyBeginAccess(SharedImageBacking* backing,
   // Skip copying if the source backing has never been cleared, as there is no
   // initialized pixel data to synchronize.
   if (!src_cleared_rect.IsEmpty()) {
+    // Copies transfer full planes without clamping to `src_cleared_rect`.
+    // Skip copying a partially cleared source into a `kExternal` element
+    // (which can be a native GMB/mappable backing or SharedMemoryImageBacking):
+    // a client can read uninitialized pixels outside `src_cleared_rect`
+    // directly from CPU-mapped memory, whereas client access to GPU-only
+    // backings is gated by `ClearedRect()` in the representation.
+    // TODO(crbug.com/434215964): Move this check into `SharedImageCopyManager`
+    // once backings reliably expose external/CPU-mappability (or copies support
+    // sub-rect/zero-padded transfers).
+    if (access_element &&
+        access_element->access_streams.Has(
+            SharedImageAccessStream::kExternal) &&
+        src_cleared_rect != gfx::Rect(src_backing->size())) {
+      DLOG(ERROR) << "Attempt to copy partially cleared "
+                  << src_backing->GetName() << " to " << backing->GetName();
+      return false;
+    }
+
     // Copy data from the latest permanent backing into the current backing
     // (which could be another permanent backing or a transient one).
     copy_succeeded = copy_manager_->CopyImage(
@@ -1390,9 +1408,26 @@ void CompoundImageBacking::NotifyEndAccess(SharedImageBacking* backing,
       }
 
       for (auto& element : elements_) {
+        // TODO(crbug.com/448962784): Avoid lazily creating a non-thread-safe
+        // GPU backing here on a different thread for thread-safe compounds
+        // (e.g. when `AddGpuElement()` defers creation despite
+        // `is_thread_safe()` being true).
         auto* dst_backing = element.GetBacking();
         if (!dst_backing || dst_backing == backing ||
             HasLatestContent(element)) {
+          continue;
+        }
+        // Proactive copies transfer full planes without clamping to
+        // `ClearedRect()`. Skip copying a partially cleared transient write
+        // into a `kExternal` element (which can be a native GMB/mappable
+        // backing or SharedMemoryImageBacking): a client can read
+        // uninitialized pixels outside `ClearedRect()` directly from
+        // CPU-mapped memory, whereas client access to GPU-only backings is
+        // gated by `ClearedRect()` in the representation.
+        if (element.access_streams.Has(SharedImageAccessStream::kExternal) &&
+            !backing->IsCleared()) {
+          DLOG(ERROR) << "DCSI: Skipping proactive copy of partially cleared "
+                      << backing->GetName() << " to " << dst_backing->GetName();
           continue;
         }
         if (copy_manager_->CopyImage(backing, dst_backing)) {
