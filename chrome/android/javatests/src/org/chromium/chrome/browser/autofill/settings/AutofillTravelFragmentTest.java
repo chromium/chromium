@@ -532,18 +532,6 @@ public class AutofillTravelFragmentTest {
                     public void onEditorReadyToEdit() {
                         editorReadyHelper.notifyCalled();
                     }
-
-                    @Override
-                    public void onEditorValidationError() {}
-
-                    @Override
-                    public void onEditorTextUpdate() {}
-
-                    @Override
-                    public void onEditorDismiss() {}
-
-                    @Override
-                    public void onEditorConfirmationDialogShown() {}
                 });
         return editorReadyHelper;
     }

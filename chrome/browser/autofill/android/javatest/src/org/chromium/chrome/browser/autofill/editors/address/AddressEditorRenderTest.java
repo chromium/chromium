@@ -29,6 +29,7 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.test.params.ParameterAnnotations;
 import org.chromium.base.test.params.ParameterSet;
 import org.chromium.base.test.params.ParameterizedRunner;
+import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Feature;
@@ -42,6 +43,8 @@ import org.chromium.chrome.browser.autofill.PhoneNumberUtil;
 import org.chromium.chrome.browser.autofill.PhoneNumberUtilJni;
 import org.chromium.chrome.browser.autofill.SaveUpdateAddressProfilePromptMode;
 import org.chromium.chrome.browser.autofill.editors.address.AddressEditorCoordinator.Delegate;
+import org.chromium.chrome.browser.autofill.editors.common.EditorObserverForTest;
+import org.chromium.chrome.browser.autofill.editors.common.EditorViewBase;
 import org.chromium.chrome.browser.night_mode.ChromeNightModeTestUtils;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
@@ -65,6 +68,8 @@ import org.chromium.ui.test.util.RenderTestRule.Component;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.concurrent.TimeoutException;
+import java.util.function.Supplier;
 
 /**
  * These tests render screenshots of the autofill address editor and compare them to a gold
@@ -136,8 +141,8 @@ public class AddressEditorRenderTest {
     @Rule
     public final RenderTestRule mRenderTestRule =
             RenderTestRule.Builder.withPublicCorpus()
-                    .setRevision(4)
-                    .setDescription("Ligatures and contextual alternates disabled in UI text")
+                    .setRevision(5)
+                    .setDescription("Wait for editor open animation and initial focus")
                     .setBugComponent(Component.UI_BROWSER_AUTOFILL)
                     .build();
 
@@ -214,22 +219,46 @@ public class AddressEditorRenderTest {
                 .thenReturn(new AutofillAddressEditorUiInfo("EN", addressUiComponents));
     }
 
+    private View showEditorDialog(Supplier<AddressEditorCoordinator> editorFactory)
+            throws TimeoutException {
+        CallbackHelper editorReadyHelper = new CallbackHelper();
+        View editor =
+                runOnUiThreadBlocking(
+                        () -> {
+                            EditorViewBase.setEditorObserverForTest(
+                                    new EditorObserverForTest() {
+                                        @Override
+                                        public void onEditorReadyToEdit() {
+                                            editorReadyHelper.notifyCalled();
+                                        }
+                                    });
+                            mAddressEditor = editorFactory.get();
+                            mAddressEditor.showEditorDialog();
+                            View contentView =
+                                    mAddressEditor.getEditorDialogForTesting().getContentView();
+                            // Sanitize before `onShow()` / `initFocus()` runs so
+                            // `TextInputLayout` collapses its hint synchronously without a
+                            // floating-hint animation and `EditText` never draws a blinking
+                            // cursor.
+                            RenderTestRule.sanitize(contentView);
+                            return contentView;
+                        });
+        editorReadyHelper.waitForOnly();
+        return editor;
+    }
+
     @Test
     @MediumTest
     @Feature({"RenderTest"})
     public void editNewAddressProfile() throws Exception {
         View editor =
-                runOnUiThreadBlocking(
-                        () -> {
-                            mAddressEditor =
-                                    new AddressEditorCoordinator(
-                                            mActivityTestRule.getActivity(),
-                                            mDelegate,
-                                            mProfile,
-                                            /* saveToDisk= */ false);
-                            mAddressEditor.showEditorDialog();
-                            return mAddressEditor.getEditorDialogForTesting().getContentView();
-                        });
+                showEditorDialog(
+                        () ->
+                                new AddressEditorCoordinator(
+                                        mActivityTestRule.getActivity(),
+                                        mDelegate,
+                                        mProfile,
+                                        /* saveToDisk= */ false));
         mRenderTestRule.render(editor, "edit_new_address_profile");
     }
 
@@ -238,18 +267,15 @@ public class AddressEditorRenderTest {
     @Feature({"RenderTest"})
     public void editNewAccountAddressProfile() throws Exception {
         View editor =
-                runOnUiThreadBlocking(
+                showEditorDialog(
                         () -> {
                             when(mPersonalDataManager.isEligibleForAddressAccountStorage())
                                     .thenReturn(true);
-                            mAddressEditor =
-                                    new AddressEditorCoordinator(
-                                            mActivityTestRule.getActivity(),
-                                            mDelegate,
-                                            mProfile,
-                                            /* saveToDisk= */ false);
-                            mAddressEditor.showEditorDialog();
-                            return mAddressEditor.getEditorDialogForTesting().getContentView();
+                            return new AddressEditorCoordinator(
+                                    mActivityTestRule.getActivity(),
+                                    mDelegate,
+                                    mProfile,
+                                    /* saveToDisk= */ false);
                         });
         mRenderTestRule.render(editor, "edit_new_account_address_profile");
     }
@@ -260,23 +286,20 @@ public class AddressEditorRenderTest {
     @DisabledTest(message = "crbug.com/507512108")
     public void editLocalOrSyncableAddressProfile() throws Exception {
         View editor =
-                runOnUiThreadBlocking(
+                showEditorDialog(
                         () -> {
                             when(mPersonalDataManager.isEligibleForAddressAccountStorage())
                                     .thenReturn(true);
-                            mAddressEditor =
-                                    new AddressEditorCoordinator(
+                            return new AddressEditorCoordinator(
+                                    mActivityTestRule.getActivity(),
+                                    mDelegate,
+                                    mProfile,
+                                    new AutofillAddress(
                                             mActivityTestRule.getActivity(),
-                                            mDelegate,
-                                            mProfile,
-                                            new AutofillAddress(
-                                                    mActivityTestRule.getActivity(),
-                                                    sLocalProfile,
-                                                    mPersonalDataManager),
-                                            SaveUpdateAddressProfilePromptMode.UPDATE_PROFILE,
-                                            /* saveToDisk= */ false);
-                            mAddressEditor.showEditorDialog();
-                            return mAddressEditor.getEditorDialogForTesting().getContentView();
+                                            sLocalProfile,
+                                            mPersonalDataManager),
+                                    SaveUpdateAddressProfilePromptMode.UPDATE_PROFILE,
+                                    /* saveToDisk= */ false);
                         });
         mRenderTestRule.render(editor, "edit_local_or_syncable_address_profile");
     }
@@ -286,23 +309,20 @@ public class AddressEditorRenderTest {
     @Feature({"RenderTest"})
     public void editAccountAddressProfile() throws Exception {
         View editor =
-                runOnUiThreadBlocking(
+                showEditorDialog(
                         () -> {
                             when(mPersonalDataManager.isEligibleForAddressAccountStorage())
                                     .thenReturn(true);
-                            mAddressEditor =
-                                    new AddressEditorCoordinator(
+                            return new AddressEditorCoordinator(
+                                    mActivityTestRule.getActivity(),
+                                    mDelegate,
+                                    mProfile,
+                                    new AutofillAddress(
                                             mActivityTestRule.getActivity(),
-                                            mDelegate,
-                                            mProfile,
-                                            new AutofillAddress(
-                                                    mActivityTestRule.getActivity(),
-                                                    sAccountProfile,
-                                                    mPersonalDataManager),
-                                            SaveUpdateAddressProfilePromptMode.SAVE_NEW_PROFILE,
-                                            /* saveToDisk= */ false);
-                            mAddressEditor.showEditorDialog();
-                            return mAddressEditor.getEditorDialogForTesting().getContentView();
+                                            sAccountProfile,
+                                            mPersonalDataManager),
+                                    SaveUpdateAddressProfilePromptMode.SAVE_NEW_PROFILE,
+                                    /* saveToDisk= */ false);
                         });
         mRenderTestRule.render(editor, "edit_account_address_profile");
     }
@@ -312,23 +332,20 @@ public class AddressEditorRenderTest {
     @Feature({"RenderTest"})
     public void editHomeAddressProfile() throws Exception {
         View editor =
-                runOnUiThreadBlocking(
+                showEditorDialog(
                         () -> {
                             when(mPersonalDataManager.isEligibleForAddressAccountStorage())
                                     .thenReturn(true);
-                            mAddressEditor =
-                                    new AddressEditorCoordinator(
+                            return new AddressEditorCoordinator(
+                                    mActivityTestRule.getActivity(),
+                                    mDelegate,
+                                    mProfile,
+                                    new AutofillAddress(
                                             mActivityTestRule.getActivity(),
-                                            mDelegate,
-                                            mProfile,
-                                            new AutofillAddress(
-                                                    mActivityTestRule.getActivity(),
-                                                    sHomeProfile,
-                                                    mPersonalDataManager),
-                                            SaveUpdateAddressProfilePromptMode.UPDATE_PROFILE,
-                                            /* saveToDisk= */ false);
-                            mAddressEditor.showEditorDialog();
-                            return mAddressEditor.getEditorDialogForTesting().getContentView();
+                                            sHomeProfile,
+                                            mPersonalDataManager),
+                                    SaveUpdateAddressProfilePromptMode.UPDATE_PROFILE,
+                                    /* saveToDisk= */ false);
                         });
         mRenderTestRule.render(editor, "edit_home_address_profile");
     }
@@ -338,23 +355,20 @@ public class AddressEditorRenderTest {
     @Feature({"RenderTest"})
     public void migrateLocalOrSyncableAddressProfile() throws Exception {
         View editor =
-                runOnUiThreadBlocking(
+                showEditorDialog(
                         () -> {
                             when(mPersonalDataManager.isEligibleForAddressAccountStorage())
                                     .thenReturn(true);
-                            mAddressEditor =
-                                    new AddressEditorCoordinator(
+                            return new AddressEditorCoordinator(
+                                    mActivityTestRule.getActivity(),
+                                    mDelegate,
+                                    mProfile,
+                                    new AutofillAddress(
                                             mActivityTestRule.getActivity(),
-                                            mDelegate,
-                                            mProfile,
-                                            new AutofillAddress(
-                                                    mActivityTestRule.getActivity(),
-                                                    sLocalProfile,
-                                                    mPersonalDataManager),
-                                            SaveUpdateAddressProfilePromptMode.MIGRATE_PROFILE,
-                                            /* saveToDisk= */ false);
-                            mAddressEditor.showEditorDialog();
-                            return mAddressEditor.getEditorDialogForTesting().getContentView();
+                                            sLocalProfile,
+                                            mPersonalDataManager),
+                                    SaveUpdateAddressProfilePromptMode.MIGRATE_PROFILE,
+                                    /* saveToDisk= */ false);
                         });
         mRenderTestRule.render(editor, "migrate_local_or_syncable_address_profile");
     }

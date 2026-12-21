@@ -10,20 +10,20 @@ import org.chromium.build.annotations.NullMarked;
 @NullMarked
 public interface EditorObserverForTest {
     /** Called when edit dialog is showing. */
-    void onEditorReadyToEdit();
+    default void onEditorReadyToEdit() {}
 
     /**
      * Called when editor validation completes with error. This can happen, for example, when user
      * doesn't fill in required fields.
      */
-    void onEditorValidationError();
+    default void onEditorValidationError() {}
 
     /** Called when an editor field text has changed. */
-    void onEditorTextUpdate();
+    default void onEditorTextUpdate() {}
 
     /** Called when the editor is dismissed. */
-    void onEditorDismiss();
+    default void onEditorDismiss() {}
 
     /** Called when the delete confirmation dialog shown. */
-    void onEditorConfirmationDialogShown();
+    default void onEditorConfirmationDialogShown() {}
 }
