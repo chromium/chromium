@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_CONTEXTUAL_TASKS_PUBLIC_FEATURES_H_
 #define COMPONENTS_CONTEXTUAL_TASKS_PUBLIC_FEATURES_H_
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -261,6 +262,8 @@ extern const base::FeatureParam<size_t> kABASearchJourneysMinWordsWithoutHint;
 bool IsABASearchJourneysEnabled();
 
 base::TimeDelta GetABASearchJourneysTtl();
+// Capped at `50` (negative values fall back to the default `10`) to bound
+// UI-thread partial-match hashing work.
 size_t GetABASearchJourneysMaxRingBufferSize();
 size_t GetABASearchJourneysMinQueryMatchLength();
 
@@ -273,6 +276,33 @@ bool ShouldAllowABASearchJourneysIntermediateTabs();
 // results page didn't register any `AimPromoQueryHint`s. `0` (the default)
 // allows queries of any length.
 size_t GetABASearchJourneysMinWordsWithoutHint();
+
+// When true (alongside `kABASearchJourneys`), labels a search query as a
+// partial copy match when a recent copy appears verbatim inside a longer query
+// (without splitting ASCII alphanumeric words) and meets the minimum
+// character-ratio threshold.
+extern const base::FeatureParam<bool> kABASearchJourneysPartialCopyMatch;
+
+// Minimum `copy_length / query_length` percentage required for a verbatim
+// substring match to count as a partial copy match. Read via
+// `GetABASearchJourneysPartialCopyMatchMinRatioPercent()`.
+extern const base::FeatureParam<int>
+    kABASearchJourneysPartialCopyMatchMinRatioPercent;
+
+// Maximum normalized query length (in UTF-16 code units) checked by the
+// sliding-window partial match. Read via
+// `GetABASearchJourneysPartialCopyMatchMaxQueryLength()`.
+extern const base::FeatureParam<size_t>
+    kABASearchJourneysPartialCopyMatchMaxQueryLength;
+
+bool IsABASearchJourneysPartialCopyMatchEnabled();
+// Capped at `100` (values `<= 0` fall back to the default `60`), or `0` when
+// partial copy matching is disabled.
+int GetABASearchJourneysPartialCopyMatchMinRatioPercent();
+// Capped at `500` (`0` disables partial matching, and negative values fall back
+// to the default `200`) to bound UI-thread partial-match hashing work. Returns
+// `0` when partial copy matching is disabled.
+size_t GetABASearchJourneysPartialCopyMatchMaxQueryLength();
 
 BASE_DECLARE_FEATURE(kContextualTasksEnableSpatialModelToolbarLayout);
 

@@ -4,12 +4,15 @@
 
 #include "chrome/browser/contextual_tasks/search_journey_tracker.h"
 
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 
+#include "base/metrics/field_trial_params.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
@@ -58,6 +61,13 @@ AimPromoParams CreatePromoParams(std::string mstk = "token") {
   params.csuir = "1";
   params.sxsrf = "xsrf";
   return params;
+}
+
+void EnablePartialCopyMatch(base::test::ScopedFeatureList& feature_list,
+                            base::FieldTrialParams extra_params = {}) {
+  extra_params["aba_search_journeys_partial_copy_match"] = "true";
+  feature_list.InitAndEnableFeatureWithParameters(kABASearchJourneys,
+                                                  extra_params);
 }
 
 }  // namespace
@@ -1561,6 +1571,23 @@ TEST_F(SearchJourneyTrackerTest, RingBufferBoundedCapacity) {
   ASSERT_TRUE(GetJourney(kSourceTab1));
   EXPECT_EQ(GetJourney(kSourceTab1)->copy_match_type,
             SearchJourneyCopyMatchType::kExact);
+
+  // Large values are capped to bound UI-thread partial-match hashing, and
+  // negative values fall back to the default (10).
+  {
+    base::test::ScopedFeatureList huge_cap;
+    huge_cap.InitAndEnableFeatureWithParameters(
+        kABASearchJourneys,
+        {{"aba_search_journeys_max_ring_buffer_size", "500"}});
+    EXPECT_EQ(GetABASearchJourneysMaxRingBufferSize(), 50u);
+  }
+  {
+    base::test::ScopedFeatureList negative_cap;
+    negative_cap.InitAndEnableFeatureWithParameters(
+        kABASearchJourneys,
+        {{"aba_search_journeys_max_ring_buffer_size", "-1"}});
+    EXPECT_EQ(GetABASearchJourneysMaxRingBufferSize(), 10u);
+  }
 }
 
 TEST_F(SearchJourneyTrackerTest, RingBufferTtlExpiry) {
@@ -1580,6 +1607,489 @@ TEST_F(SearchJourneyTrackerTest, RingBufferTtlExpiry) {
   EXPECT_EQ(tracker_.GetRingBufferSizeForTesting(), 0u);
 }
 
+TEST_F(SearchJourneyTrackerTest, PartialCopyMatchDisabledByDefault) {
+  base::HistogramTester histogram_tester;
+  EXPECT_FALSE(IsABASearchJourneysPartialCopyMatchEnabled());
+  EXPECT_EQ(GetABASearchJourneysPartialCopyMatchMinRatioPercent(), 0);
+  EXPECT_EQ(GetABASearchJourneysPartialCopyMatchMaxQueryLength(), 0u);
+
+  const std::u16string kCopied = u"quantum computing";
+  const std::u16string kLongerQuery = u"what is quantum computing";
+  tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId, kCopied);
+
+  // `ictfc=2` is not appended while the partial-match flag is off.
+  const GURL search_url(
+      "https://www.google.com/search?q=what+is+quantum+computing");
+  EXPECT_EQ(tracker_.MaybeAppendCopyMatchParam(search_url), search_url);
+
+  // Journey is not labeled as a partial copy match and emits no partial
+  // histograms.
+  StartJourney(kSourceTab1, kSearchTab1, kLongerQuery);
+  ASSERT_TRUE(GetJourney(kSourceTab1));
+  EXPECT_EQ(GetJourney(kSourceTab1)->copy_match_type,
+            SearchJourneyCopyMatchType::kNone);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SearchJourney.PartialCopyMatchRatio", 0);
+}
+
+TEST_F(SearchJourneyTrackerTest, PartialCopyMatchParamPrefixSuffixAndMiddle) {
+  base::test::ScopedFeatureList feature_list;
+  EnablePartialCopyMatch(feature_list);
+  EXPECT_TRUE(IsABASearchJourneysPartialCopyMatchEnabled());
+  EXPECT_EQ(GetABASearchJourneysPartialCopyMatchMinRatioPercent(), 60);
+  EXPECT_EQ(GetABASearchJourneysPartialCopyMatchMaxQueryLength(), 200u);
+
+  // 17 chars copied.
+  tracker_.OnCopyRecorded(kOtherTab, kNavEntryId, u"  Quantum   Computing ");
+
+  // Prefix added ("what is quantum computing" = 25 chars; 17/25 = 68% >= 60%).
+  EXPECT_EQ(tracker_.MaybeAppendCopyMatchParam(GURL(
+                "https://www.google.com/search?q=what+is+quantum+computing")),
+            GURL("https://www.google.com/search?q=what+is+quantum+computing"
+                 "&ictfc=2"));
+
+  // Suffix added ("quantum computing basics" = 24 chars; 17/24 = 70% >= 60%).
+  EXPECT_EQ(tracker_.MaybeAppendCopyMatchParam(GURL(
+                "https://www.google.com/search?q=quantum+computing+basics")),
+            GURL("https://www.google.com/search?q=quantum+computing+basics"
+                 "&ictfc=2"));
+
+  // Surrounding words ("is quantum computing real" = 25 chars; 17/25 = 68%).
+  EXPECT_EQ(tracker_.MaybeAppendCopyMatchParam(GURL(
+                "https://www.google.com/search?q=is+quantum+computing+real")),
+            GURL("https://www.google.com/search?q=is+quantum+computing+real"
+                 "&ictfc=2"));
+}
+
+TEST_F(SearchJourneyTrackerTest,
+       PartialCopyMatchExactWinsOverMoreRecentPartial) {
+  base::test::ScopedFeatureList feature_list;
+  EnablePartialCopyMatch(feature_list);
+  base::HistogramTester histogram_tester;
+
+  tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId,
+                          u"what is quantum computing");
+  tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId, u"quantum computing");
+
+  EXPECT_EQ(tracker_.MaybeAppendCopyMatchParam(GURL(
+                "https://www.google.com/search?q=what+is+quantum+computing")),
+            GURL("https://www.google.com/search?q=what+is+quantum+computing"
+                 "&ictfc=1"));
+
+  StartEligibleJourney(u"what is quantum computing");
+  const JourneyState* journey = GetJourney(kSourceTab1);
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kExact);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SearchJourney.PartialCopyMatchRatio", 0);
+  histogram_tester.ExpectUniqueSample(
+      "ContextualTasks.SearchJourney.Cue.Eligible.CopyMatchType",
+      SearchJourneyCopyMatchType::kExact, 1);
+}
+
+TEST_F(SearchJourneyTrackerTest,
+       PartialCopyMatchLongestWinsOverMoreRecentShorter) {
+  base::test::ScopedFeatureList feature_list;
+  EnablePartialCopyMatch(feature_list);
+  base::HistogramTester histogram_tester;
+
+  // Older 24-char copy (24 / 28 = 85%) followed by newer 17-char copy
+  // (17 / 28 = 60%, still meeting the default 60% threshold).
+  tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId,
+                          u"quantum computing basics");
+  tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId, u"quantum computing");
+
+  EXPECT_EQ(
+      tracker_.MaybeAppendCopyMatchParam(
+          GURL("https://www.google.com/search?q=quantum+computing+basics+101")),
+      GURL("https://www.google.com/search?q=quantum+computing+basics+101"
+           "&ictfc=2"));
+
+  StartJourney(kSourceTab1, kSearchTab1, u"quantum computing basics 101");
+  const JourneyState* journey = GetJourney(kSourceTab1);
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kPartial);
+  histogram_tester.ExpectUniqueSample(
+      "ContextualTasks.SearchJourney.PartialCopyMatchRatio", 85, 1);
+}
+
+TEST_F(SearchJourneyTrackerTest,
+       PartialCopyMatchHandlesMultipleSameLengthCopies) {
+  base::test::ScopedFeatureList feature_list;
+  EnablePartialCopyMatch(feature_list);
+  base::HistogramTester histogram_tester;
+
+  // Include a longer non-matching copy (24 chars), duplicate non-matching
+  // 17-char copies, and a matching 17-char copy so length-grouped lookup must
+  // skip the longer group and find the matching hash within the 17-char group.
+  tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId,
+                          u"classical physics basics");
+  tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId, u"machine learn 101");
+  tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId, u"machine learn 101");
+  tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId, u"quantum computing");
+  tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId, u"quantum computing");
+  tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId, u"general physics!!");
+
+  StartJourney(kSourceTab1, kSearchTab1, u"what is quantum computing");
+  const JourneyState* journey = GetJourney(kSourceTab1);
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kPartial);
+  histogram_tester.ExpectUniqueSample(
+      "ContextualTasks.SearchJourney.PartialCopyMatchRatio", 68, 1);
+}
+
+TEST_F(SearchJourneyTrackerTest,
+       PartialCopyMatchRespectsThresholdAndNonMatches) {
+  base::test::ScopedFeatureList feature_list;
+  EnablePartialCopyMatch(feature_list);
+
+  // 15 chars copied.
+  tracker_.OnCopyRecorded(kOtherTab, kNavEntryId, u"quantum physics");
+
+  // Exact inclusive boundary: 15 / 25 = 60% -> matches.
+  EXPECT_EQ(tracker_.MaybeAppendCopyMatchParam(GURL(
+                "https://www.google.com/search?q=why+is+my+quantum+physics")),
+            GURL("https://www.google.com/search?q=why+is+my+quantum+physics"
+                 "&ictfc=2"));
+
+  // Below 60%: 15 / 26 = 57% -> no match.
+  const GURL below_threshold(
+      "https://www.google.com/search?q=how+to+fix+quantum+physics");
+  EXPECT_EQ(tracker_.MaybeAppendCopyMatchParam(below_threshold),
+            below_threshold);
+
+  // Trimmed query (shorter than copy) -> no match.
+  const GURL shorter("https://www.google.com/search?q=quantum+phys");
+  EXPECT_EQ(tracker_.MaybeAppendCopyMatchParam(shorter), shorter);
+
+  // Edited in the middle (not a verbatim substring) -> no match.
+  const GURL edited("https://www.google.com/search?q=quantum+field+physics");
+  EXPECT_EQ(tracker_.MaybeAppendCopyMatchParam(edited), edited);
+
+  // Lowering the Finch threshold to 50% admits the 57% match.
+  base::test::ScopedFeatureList lower_threshold;
+  EnablePartialCopyMatch(
+      lower_threshold,
+      {{"aba_search_journeys_partial_copy_match_min_ratio_percent", "50"}});
+  EXPECT_EQ(tracker_.MaybeAppendCopyMatchParam(below_threshold),
+            GURL("https://www.google.com/search?q=how+to+fix+quantum+physics"
+                 "&ictfc=2"));
+
+  // Non-positive thresholds fall back to the default (60), 1 is accepted, and
+  // values above 100 are capped at 100 (matching nothing).
+  for (const char* low_value : {"0", "-5"}) {
+    base::test::ScopedFeatureList low_threshold;
+    EnablePartialCopyMatch(
+        low_threshold,
+        {{"aba_search_journeys_partial_copy_match_min_ratio_percent",
+          low_value}});
+    EXPECT_EQ(GetABASearchJourneysPartialCopyMatchMinRatioPercent(), 60);
+    EXPECT_EQ(tracker_.MaybeAppendCopyMatchParam(below_threshold),
+              below_threshold);
+  }
+  {
+    base::test::ScopedFeatureList min_threshold;
+    EnablePartialCopyMatch(
+        min_threshold,
+        {{"aba_search_journeys_partial_copy_match_min_ratio_percent", "1"}});
+    EXPECT_EQ(GetABASearchJourneysPartialCopyMatchMinRatioPercent(), 1);
+  }
+  base::test::ScopedFeatureList max_threshold;
+  EnablePartialCopyMatch(
+      max_threshold,
+      {{"aba_search_journeys_partial_copy_match_min_ratio_percent", "150"}});
+  EXPECT_EQ(GetABASearchJourneysPartialCopyMatchMinRatioPercent(), 100);
+  const GURL at_sixty(
+      "https://www.google.com/search?q=why+is+my+quantum+physics");
+  EXPECT_EQ(tracker_.MaybeAppendCopyMatchParam(at_sixty), at_sixty);
+}
+
+TEST_F(SearchJourneyTrackerTest, PartialCopyMatchRespectsMaxQueryLengthCap) {
+  base::test::ScopedFeatureList feature_list;
+  EnablePartialCopyMatch(
+      feature_list,
+      {{"aba_search_journeys_partial_copy_match_max_query_length", "20"}});
+  EXPECT_EQ(GetABASearchJourneysPartialCopyMatchMaxQueryLength(), 20u);
+
+  // 17-char copy inside a 25-char query exceeds max_query_length (20).
+  tracker_.OnCopyRecorded(kOtherTab, kNavEntryId, u"quantum computing");
+  const GURL query_25(
+      "https://www.google.com/search?q=what+is+quantum+computing");
+  EXPECT_EQ(tracker_.MaybeAppendCopyMatchParam(query_25), query_25);
+
+  // Exact inclusive boundary (query length == max_query_length == 25) matches.
+  {
+    base::test::ScopedFeatureList exact_cap;
+    EnablePartialCopyMatch(
+        exact_cap,
+        {{"aba_search_journeys_partial_copy_match_max_query_length", "25"}});
+    EXPECT_EQ(tracker_.MaybeAppendCopyMatchParam(query_25),
+              GURL("https://www.google.com/search?q=what+is+quantum+computing"
+                   "&ictfc=2"));
+  }
+
+  // Setting max_query_length to 0 disables partial matching; large values are
+  // clamped to 500, and negative values fall back to the default (200).
+  {
+    base::test::ScopedFeatureList zero_cap;
+    EnablePartialCopyMatch(
+        zero_cap,
+        {{"aba_search_journeys_partial_copy_match_max_query_length", "0"}});
+    EXPECT_EQ(GetABASearchJourneysPartialCopyMatchMaxQueryLength(), 0u);
+    EXPECT_EQ(tracker_.MaybeAppendCopyMatchParam(query_25), query_25);
+  }
+  {
+    base::test::ScopedFeatureList huge_cap;
+    EnablePartialCopyMatch(
+        huge_cap,
+        {{"aba_search_journeys_partial_copy_match_max_query_length", "5000"}});
+    EXPECT_EQ(GetABASearchJourneysPartialCopyMatchMaxQueryLength(), 500u);
+  }
+  {
+    base::test::ScopedFeatureList negative_cap;
+    EnablePartialCopyMatch(
+        negative_cap,
+        {{"aba_search_journeys_partial_copy_match_max_query_length", "-1"}});
+    EXPECT_EQ(GetABASearchJourneysPartialCopyMatchMaxQueryLength(), 200u);
+  }
+
+  // Exact match still works even above max_query_length.
+  tracker_.OnCopyRecorded(kOtherTab, kNavEntryId, u"what is quantum computing");
+  EXPECT_EQ(tracker_.MaybeAppendCopyMatchParam(query_25),
+            GURL("https://www.google.com/search?q=what+is+quantum+computing"
+                 "&ictfc=1"));
+}
+
+TEST_F(SearchJourneyTrackerTest, PartialCopyMatchRespectsWindowHashBudget) {
+  base::test::ScopedFeatureList feature_list;
+  EnablePartialCopyMatch(
+      feature_list,
+      {{"aba_search_journeys_max_ring_buffer_size", "50"},
+       {"aba_search_journeys_partial_copy_match_max_query_length", "500"}});
+
+  // Use non-ASCII characters so every sliding-window offset is hashed.
+  // 49 distinct lengths (451..499) require 2 + 3 + ... + 50 = 1274 window
+  // hashes (exceeding the 1000-hash per-lookup budget), so the shorter matching
+  // copy at length 450 (90% >= 60%) is skipped once the budget runs out.
+  const std::u16string query(500, u'あ');
+  tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId, std::u16string(450, u'あ'));
+  for (size_t length = 451; length <= 499; ++length) {
+    tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId,
+                            std::u16string(length, u'い'));
+  }
+  StartJourney(kSourceTab1, kSearchTab1, query);
+  const JourneyState* journey = GetJourney(kSourceTab1);
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kNone);
+
+  // The same length-450 copy still matches when fewer longer non-matching
+  // lengths precede it (490..499 take 65 hashes, well within the budget).
+  tracker_.OnCopyRecorded(kSourceTab2, kNavEntryId, std::u16string(450, u'あ'));
+  for (size_t length = 490; length <= 499; ++length) {
+    tracker_.OnCopyRecorded(kSourceTab2, kNavEntryId,
+                            std::u16string(length, u'い'));
+  }
+  StartJourney(kSourceTab2, kOtherTab, query);
+  journey = GetJourney(kSourceTab2);
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kPartial);
+}
+
+TEST_F(SearchJourneyTrackerTest, PartialCopyMatchRespectsAsciiWordBoundaries) {
+  base::test::ScopedFeatureList feature_list;
+  EnablePartialCopyMatch(feature_list);
+
+  tracker_.OnCopyRecorded(kOtherTab, kNavEntryId, u"react");
+  tracker_.OnCopyRecorded(kOtherTab, kNavEntryId, u"script");
+  tracker_.OnCopyRecorded(kOtherTab, kNavEntryId, u"error");
+  tracker_.OnCopyRecorded(kOtherTab, kNavEntryId, u"quantum computing");
+
+  // Mid-word ASCII alphanumeric matches are rejected even when >= 60%.
+  for (const char* url : {
+           "https://www.google.com/search?q=reaction",
+           "https://www.google.com/search?q=javascript",
+           "https://www.google.com/search?q=error123",
+       }) {
+    const GURL search_url(url);
+    EXPECT_EQ(tracker_.MaybeAppendCopyMatchParam(search_url), search_url);
+  }
+
+  // A rejected mid-word occurrence does not stop scanning for a later valid
+  // boundary match in the same query (5 / 12 = 41% >= 40%).
+  {
+    base::test::ScopedFeatureList lower_threshold;
+    EnablePartialCopyMatch(
+        lower_threshold,
+        {{"aba_search_journeys_partial_copy_match_min_ratio_percent", "40"}});
+    EXPECT_EQ(tracker_.MaybeAppendCopyMatchParam(
+                  GURL("https://www.google.com/search?q=preact+react")),
+              GURL("https://www.google.com/search?q=preact+react&ictfc=2"));
+  }
+
+  // Punctuation boundaries are allowed (17 / 26 = 65% >= 60%).
+  const GURL quoted(
+      "https://www.google.com/search?q=%22quantum+computing%22+basics");
+  EXPECT_EQ(
+      tracker_.MaybeAppendCopyMatchParam(quoted),
+      GURL("https://www.google.com/search?q=%22quantum+computing%22+basics"
+           "&ictfc=2"));
+
+  // Adjacent non-ASCII characters (e.g. CJK without spaces) remain allowed
+  // (5 / 7 = 71% >= 60%).
+  tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId, u"react");
+  StartJourney(kSourceTab1, kSearchTab1, u"reactとは");
+  const JourneyState* journey = GetJourney(kSourceTab1);
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kPartial);
+}
+
+TEST_F(SearchJourneyTrackerTest,
+       PartialCopyMatchIgnoresContextMenuSearchParam) {
+  base::test::ScopedFeatureList feature_list;
+  EnablePartialCopyMatch(feature_list);
+
+  tracker_.OnContextMenuSearchRecorded(kOtherTab, kNavEntryId,
+                                       u"quantum computing");
+  const GURL search_url(
+      "https://www.google.com/search?q=what+is+quantum+computing");
+  EXPECT_EQ(tracker_.MaybeAppendCopyMatchParam(search_url), search_url);
+}
+
+TEST_F(SearchJourneyTrackerTest, PartialCopyMatchWorksWithNonAsciiCjk) {
+  base::test::ScopedFeatureList feature_list;
+  EnablePartialCopyMatch(feature_list);
+
+  // 8 CJK chars copied; 10 CJK chars searched -> 80% >= 60%.
+  tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId, u"量子コンピュータ");
+  StartJourney(kSourceTab1, kSearchTab1, u"量子コンピュータとは");
+
+  const JourneyState* journey = GetJourney(kSourceTab1);
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kPartial);
+}
+
+TEST_F(SearchJourneyTrackerTest, PartialCopyMatchRecordsMetricsAndSlices) {
+  base::test::ScopedFeatureList feature_list;
+  EnablePartialCopyMatch(feature_list);
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+
+  // 17 chars copied, 25 chars searched -> floor(17 * 100 / 25) = 68%.
+  const std::u16string kCopied = u"quantum computing";
+  const std::u16string kQuery = u"what is quantum computing";
+  tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId, kCopied);
+  StartEligibleJourney(kQuery, {AimPromoQueryHint::kEduConceptual});
+  tracker_.OnJourneyCueShown(kSourceTab1, /*is_anchored_message=*/true);
+  tracker_.OnJourneyRestored(kSourceTab1);
+
+  histogram_tester.ExpectUniqueSample(
+      "ContextualTasks.SearchJourney.PartialCopyMatchRatio", 68, 1);
+
+  for (const char* interaction : {"Eligible", "Shown", "Clicked"}) {
+    histogram_tester.ExpectUniqueSample(
+        base::StrCat({"ContextualTasks.SearchJourney.Cue.", interaction,
+                      ".CopyMatchType"}),
+        SearchJourneyCopyMatchType::kPartial, 1);
+  }
+
+  histogram_tester.ExpectUniqueSample(
+      "ContextualTasks.SearchJourney.EndReason.PartialCopyMatch",
+      SearchJourneyEndReason::kRestored, 1);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SearchJourney.EndReason.CopyMatch2", 0);
+  histogram_tester.ExpectUniqueSample(
+      "ContextualTasks.SearchJourney.CueOutcome.PartialCopyMatch",
+      SearchJourneyCueOutcome::kAnchoredMessageClicked, 1);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SearchJourney.CueOutcome.CopyMatch2", 0);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Restored.PartialCopyMatch"),
+            1);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Restored.CopyMatch2"),
+            0);
+}
+
+TEST_F(SearchJourneyTrackerTest, PartialCopyMatchFromOtherTabDoesNotLabel) {
+  base::test::ScopedFeatureList feature_list;
+  EnablePartialCopyMatch(feature_list);
+
+  tracker_.OnCopyRecorded(kSourceTab2, kNavEntryId, u"quantum computing");
+  StartJourney(kSourceTab1, kSearchTab1, u"what is quantum computing");
+
+  const JourneyState* journey = GetJourney(kSourceTab1);
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kNone);
+}
+
+TEST_F(SearchJourneyTrackerTest,
+       PartialCopyMatchIgnoresContextMenuSearchJourney) {
+  base::test::ScopedFeatureList feature_list;
+  EnablePartialCopyMatch(feature_list);
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+
+  // Refining a prior context-menu search does not count as a partial copy match
+  // or a context-menu search.
+  tracker_.OnContextMenuSearchRecorded(kSourceTab1, kNavEntryId,
+                                       u"quantum computing");
+  StartEligibleJourney(u"quantum computing basics");
+  const JourneyState* journey = GetJourney(kSourceTab1);
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kNone);
+  EXPECT_FALSE(journey->is_context_menu_search);
+
+  tracker_.OnJourneyCueShown(kSourceTab1, /*is_anchored_message=*/true);
+  tracker_.OnJourneyRestored(kSourceTab1);
+
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SearchJourney.PartialCopyMatchRatio", 0);
+  histogram_tester.ExpectUniqueSample(
+      "ContextualTasks.SearchJourney.Cue.Eligible.ContextMenuSearch", false, 1);
+  histogram_tester.ExpectUniqueSample(
+      "ContextualTasks.SearchJourney.Cue.Eligible.CopyMatchType",
+      SearchJourneyCopyMatchType::kNone, 1);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SearchJourney.EndReason.PartialCopyMatch", 0);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SearchJourney.EndReason.ContextMenuSearch", 0);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SearchJourney.CueOutcome.PartialCopyMatch", 0);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SearchJourney.CueOutcome.ContextMenuSearch", 0);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Restored.PartialCopyMatch"),
+            0);
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "ContextualTasks.SearchJourney.Restored.ContextMenuSearch"),
+            0);
+
+  // An earlier shorter clipboard copy also does not turn an exact context-menu
+  // search into a partial copy match.
+  tracker_.OnCopyRecorded(kSourceTab1, kNavEntryId, u"quantum computing");
+  tracker_.OnContextMenuSearchRecorded(kSourceTab1, kNavEntryId,
+                                       u"quantum computing basics");
+  StartJourney(kSourceTab1, kSearchTab1, u"quantum computing basics");
+  journey = GetJourney(kSourceTab1);
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kNone);
+  EXPECT_TRUE(journey->is_context_menu_search);
+
+  // Once consumed, a later search for the same query matches the earlier
+  // shorter clipboard copy, consistent with `ictfc=2`.
+  EXPECT_EQ(tracker_.MaybeAppendCopyMatchParam(GURL(
+                "https://www.google.com/search?q=quantum+computing+basics")),
+            GURL("https://www.google.com/search?q=quantum+computing+basics"
+                 "&ictfc=2"));
+  StartJourney(kSourceTab1, kOtherTab, u"quantum computing basics");
+  journey = GetJourney(kSourceTab1);
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->copy_match_type, SearchJourneyCopyMatchType::kPartial);
+  EXPECT_FALSE(journey->is_context_menu_search);
+  histogram_tester.ExpectUniqueSample(
+      "ContextualTasks.SearchJourney.PartialCopyMatchRatio", 70, 1);
+}
+
 TEST_F(SearchJourneyTrackerTest, CopyMatchTypeRecordsExactAndNone) {
   base::HistogramTester histogram_tester;
 
@@ -1596,6 +2106,8 @@ TEST_F(SearchJourneyTrackerTest, CopyMatchTypeRecordsExactAndNone) {
       SearchJourneyCopyMatchType::kExact, 1);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.SearchJourney.Cue.Eligible.CopyMatchType", 2);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SearchJourney.PartialCopyMatchRatio", 0);
 }
 
 TEST_F(SearchJourneyTrackerTest, FeatureParamsZeroWhenFeatureDisabled) {
@@ -1606,6 +2118,9 @@ TEST_F(SearchJourneyTrackerTest, FeatureParamsZeroWhenFeatureDisabled) {
   EXPECT_EQ(GetABASearchJourneysMinQueryMatchLength(), 0u);
   EXPECT_EQ(GetABASearchJourneysMinWordsWithoutHint(), 0u);
   EXPECT_FALSE(ShouldAllowABASearchJourneysIntermediateTabs());
+  EXPECT_FALSE(IsABASearchJourneysPartialCopyMatchEnabled());
+  EXPECT_EQ(GetABASearchJourneysPartialCopyMatchMinRatioPercent(), 0);
+  EXPECT_EQ(GetABASearchJourneysPartialCopyMatchMaxQueryLength(), 0u);
   EXPECT_FALSE(
       SearchJourneyTracker::NormalizeForJourneyMatchForTesting(u"valid query")
           .has_value());

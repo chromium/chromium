@@ -5,6 +5,7 @@
 #include "components/contextual_tasks/public/features.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <limits>
 #include <optional>
 #include <string>
@@ -495,7 +496,9 @@ size_t GetABASearchJourneysMaxRingBufferSize() {
   if (!IsABASearchJourneysEnabled()) {
     return 0;
   }
-  return kABASearchJourneysMaxRingBufferSize.Get();
+  constexpr size_t kMaxRingBufferSize = 50;
+  return std::min(kABASearchJourneysMaxRingBufferSize.Get(),
+                  kMaxRingBufferSize);
 }
 
 size_t GetABASearchJourneysMinQueryMatchLength() {
@@ -515,6 +518,47 @@ size_t GetABASearchJourneysMinWordsWithoutHint() {
     return 0;
   }
   return kABASearchJourneysMinWordsWithoutHint.Get();
+}
+
+const base::FeatureParam<bool> kABASearchJourneysPartialCopyMatch(
+    &kABASearchJourneys,
+    "aba_search_journeys_partial_copy_match",
+    false);
+
+const base::FeatureParam<int> kABASearchJourneysPartialCopyMatchMinRatioPercent(
+    &kABASearchJourneys,
+    "aba_search_journeys_partial_copy_match_min_ratio_percent",
+    60);
+
+const base::FeatureParam<size_t>
+    kABASearchJourneysPartialCopyMatchMaxQueryLength(
+        &kABASearchJourneys,
+        "aba_search_journeys_partial_copy_match_max_query_length",
+        200);
+
+bool IsABASearchJourneysPartialCopyMatchEnabled() {
+  return IsABASearchJourneysEnabled() &&
+         kABASearchJourneysPartialCopyMatch.Get();
+}
+
+int GetABASearchJourneysPartialCopyMatchMinRatioPercent() {
+  if (!IsABASearchJourneysPartialCopyMatchEnabled()) {
+    return 0;
+  }
+  const int value = kABASearchJourneysPartialCopyMatchMinRatioPercent.Get();
+  if (value <= 0) {
+    return kABASearchJourneysPartialCopyMatchMinRatioPercent.default_value;
+  }
+  return std::min(value, 100);
+}
+
+size_t GetABASearchJourneysPartialCopyMatchMaxQueryLength() {
+  if (!IsABASearchJourneysPartialCopyMatchEnabled()) {
+    return 0;
+  }
+  constexpr size_t kMaxQueryLength = 500;
+  return std::min(kABASearchJourneysPartialCopyMatchMaxQueryLength.Get(),
+                  kMaxQueryLength);
 }
 
 BASE_FEATURE(kContextualTasksEnableSpatialModelToolbarLayout,

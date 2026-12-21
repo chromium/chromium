@@ -54,6 +54,9 @@ chromium-metrics-reviews@google.com.
       summary="journeys labeled HowToWebApp by the search results page"/>
   <variant name="NoQueryHint"
       summary="journeys without a label from the search results page"/>
+  <variant name="PartialCopyMatch"
+      summary="journeys whose query partially matched text copied on the
+               source tab (excludes context-menu searches)"/>
 </variants>
 
 <histogram name="ContextualTasks.ActiveTab.UserAction.LinkClicked"
@@ -1000,9 +1003,11 @@ chromium-metrics-reviews@google.com.
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
     Recorded when the ABA search journey contextual cue is {Interaction}.
-    Records whether the journey's search query did not match or exactly matched
-    text copied on the source tab (context-menu searches are recorded as None
-    here and tracked under ContextMenuSearch).
+    Records whether the journey's search query did not match, exactly matched,
+    or partially matched text copied on the source tab (context-menu searches
+    are recorded as None here and tracked under ContextMenuSearch). Partial
+    matches are only recorded when ABASearchJourneys is enabled with
+    aba_search_journeys_partial_copy_match=true.
   </summary>
   <token key="Interaction" variants="AbaSearchJourneyCueInteraction"/>
 </histogram>
@@ -1107,13 +1112,28 @@ chromium-metrics-reviews@google.com.
     Recorded once when an armed ABA search journey ends, for {JourneyType}.
     Records why the journey ended (restored, expired, source tab navigated or
     closed, replaced by a new search, intermediate tab, state cleared, cue
-    dismissed, or cue settings opened). CopyMatch2 and ContextMenuSearch are
-    recorded for all armed journeys, whereas query-hint slices (EduConceptual,
-    EduHomework, HowToWebApp, and NoQueryHint) are only recorded once the search
-    results page has registered restore parameters. A journey labeled with
-    several hints is recorded once for each.
+    dismissed, or cue settings opened). CopyMatch2, PartialCopyMatch, and
+    ContextMenuSearch are recorded for all armed journeys, whereas query-hint
+    slices (EduConceptual, EduHomework, HowToWebApp, and NoQueryHint) are only
+    recorded once the search results page has registered restore parameters. A
+    journey labeled with several hints is recorded once for each.
   </summary>
   <token key="JourneyType" variants="AbaSearchJourneyType"/>
+</histogram>
+
+<histogram name="ContextualTasks.SearchJourney.PartialCopyMatchRatio" units="%"
+    expires_after="2027-06-18">
+  <owner>juanmojica@google.com</owner>
+  <owner>chrome-contextual-tasks-eng@google.com</owner>
+  <summary>
+    Recorded when an ABA search journey is armed with a partial copy match (when
+    ABASearchJourneys is enabled with
+    aba_search_journeys_partial_copy_match=true). Records the floored ratio of
+    the longest matched copy's normalized UTF-16 length to the normalized query
+    length as an integer percentage in [min_ratio_percent, 99] (default 60 to
+    99; excluding exact matches and ratios below the configured threshold), used
+    to tune the minimum partial-match ratio threshold.
+  </summary>
 </histogram>
 
 <histogram name="ContextualTasks.Session.Completed" enum="Boolean"

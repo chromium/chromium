@@ -181,6 +181,7 @@ chromium-metrics-reviews@google.com.
 <enum name="SearchJourneyCopyMatchType">
   <int value="0" label="None"/>
   <int value="1" label="Exact"/>
+  <int value="2" label="Partial"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/contextual_tasks/search_journey_tracker.h:SearchJourneyCopyMatchType) -->

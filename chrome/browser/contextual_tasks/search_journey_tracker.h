@@ -34,6 +34,7 @@ namespace contextual_tasks {
 struct CopyRecord {
   base::TimeTicks timestamp;
   size_t normalized_query_hash = 0;
+  size_t normalized_length = 0;
   SessionID source_tab_id = SessionID::InvalidValue();
   int source_nav_entry_id = 0;
   uint64_t nonce = 0;
@@ -51,7 +52,8 @@ struct CopyRecord {
 enum class SearchJourneyCopyMatchType {
   kNone = 0,
   kExact = 1,
-  kMaxValue = kExact,
+  kPartial = 2,
+  kMaxValue = kPartial,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/contextual_tasks/enums.xml:SearchJourneyCopyMatchType)
 
@@ -279,10 +281,12 @@ class SearchJourneyTracker : public KeyedService,
   // `OnAimPromoParamsReceived()`.
   std::u16string GetSearchTerms(const GURL& url) const;
 
-  // Returns `url` with `ictfc=1` added if it's a Google results page URL whose
-  // search terms match text copied on any tab within the TTL. The parameter
-  // lets Search slice metrics by searches for copied text; it never carries the
-  // text itself. Otherwise, returns `url` unchanged.
+  // Returns `url` with `ictfc=1` (exact match) or `ictfc=2` (partial substring
+  // match, when `kABASearchJourneysPartialCopyMatch` is true) added if it's a
+  // Google results page URL whose search terms match text copied on any tab
+  // within the TTL. The parameter lets Search slice metrics by searches for
+  // copied text; it never carries the text itself. Otherwise, returns `url`
+  // unchanged.
   GURL MaybeAppendCopyMatchParam(const GURL& url);
 
   // Called when a Google default-search-provider results page commits in
