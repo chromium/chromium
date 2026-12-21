@@ -18,7 +18,7 @@
 
 #include "base/containers/span.h"
 #include "base/logging.h"
-#include "base/memory/raw_ptr.h"
+#include "base/memory/stack_allocated.h"
 #include "base/notreached.h"
 #include "base/values.h"
 #include "v8/include/v8-array-buffer.h"
@@ -77,6 +77,8 @@ class V8ValueConverterImpl::FromV8ValueState {
  public:
   // Level scope which updates the current depth of some FromV8ValueState.
   class Level {
+    STACK_ALLOCATED();
+
    public:
     explicit Level(FromV8ValueState* state) : state_(state) {
       state_->max_recursion_depth_--;
@@ -86,7 +88,7 @@ class V8ValueConverterImpl::FromV8ValueState {
     }
 
    private:
-    raw_ptr<FromV8ValueState> state_;
+    FromV8ValueState* state_;
   };
 
   explicit FromV8ValueState(bool avoid_identity_hash_for_testing)
@@ -158,6 +160,8 @@ class V8ValueConverterImpl::FromV8ValueState {
 // An example of cycle: var v = {}; v = {key: v};
 // Not an example of cycle: var v = {}; a = [v, v]; or w = {a: v, b: v};
 class V8ValueConverterImpl::ScopedUniquenessGuard {
+  STACK_ALLOCATED();
+
  public:
   ScopedUniquenessGuard(V8ValueConverterImpl::FromV8ValueState* state,
                         v8::Local<v8::Object> value)
@@ -179,7 +183,7 @@ class V8ValueConverterImpl::ScopedUniquenessGuard {
 
  private:
   typedef std::multimap<int, v8::Local<v8::Object> > HashToHandleMap;
-  raw_ptr<V8ValueConverterImpl::FromV8ValueState> state_;
+  V8ValueConverterImpl::FromV8ValueState* state_;
   v8::Local<v8::Object> value_;
   bool is_valid_;
 };
@@ -245,8 +249,11 @@ v8::Local<v8::Value> V8ValueConverterImpl::ToV8ValueImpl(
     v8::Local<v8::Object> creation_context,
     base::ValueView value) const {
   struct Visitor {
-    raw_ptr<const V8ValueConverterImpl> converter;
-    raw_ptr<v8::Isolate> isolate;
+    STACK_ALLOCATED();
+
+   public:
+    const V8ValueConverterImpl* converter;
+    v8::Isolate* isolate;
     v8::Local<v8::Object> creation_context;
 
     v8::Local<v8::Value> operator()(std::monostate value) {
