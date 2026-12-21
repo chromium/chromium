@@ -7,15 +7,14 @@
 #include <optional>
 #include <utility>
 
-#include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
 #include "base/strings/escape.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/net/system_network_context_manager.h"
 #include "chrome/browser/safe_browsing/safe_browsing_service.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
@@ -111,6 +110,19 @@ constexpr char kHashdanceLookupQueryURL[] =
 constexpr double kDefaultSamplingRate = 0.0001;
 static std::optional<double> sampling_rate_for_testing;
 
+namespace {
+
+// An estimated high bound for the time it takes Google to ingest updates to an
+// SCT log. Chrome will wait for at least this time plus the Log's Maximum Merge
+// Delay after an SCT's timestamp before performing a hashdance lookup query.
+constexpr base::TimeDelta kSCTLogExpectedIngestionDelay = base::Hours(1);
+
+// A random delay will be added to the expected log ingestion delay between zero
+// and this maximum. This prevents a burst of queries once a new SCT is issued.
+constexpr base::TimeDelta kSCTLogMaxIngestionRandomDelay = base::Hours(1);
+
+}  // namespace
+
 // The maximum number of reports currently allowed to be sent by hashdance
 // clients, browser-wide. When this limit is reached, no more auditing reports
 // will be sent by the client.
@@ -138,10 +150,9 @@ void SCTReportingService::ReconfigureAfterNetworkRestart() {
   network::mojom::SCTAuditingConfigurationPtr configuration(std::in_place);
   configuration->sampling_rate =
       sampling_rate_for_testing.value_or(kDefaultSamplingRate);
-  configuration->log_expected_ingestion_delay =
-      features::kSCTLogExpectedIngestionDelay.Get();
+  configuration->log_expected_ingestion_delay = kSCTLogExpectedIngestionDelay;
   configuration->log_max_ingestion_random_delay =
-      features::kSCTLogMaxIngestionRandomDelay.Get();
+      kSCTLogMaxIngestionRandomDelay;
   configuration->report_uri = SCTReportingService::GetReportURLInstance();
   configuration->hashdance_lookup_uri =
       SCTReportingService::GetHashdanceLookupQueryURLInstance();
@@ -230,9 +241,7 @@ network::mojom::SCTAuditingMode SCTReportingService::GetReportingMode() {
     if (safe_browsing::IsExtendedReportingEnabled(*pref_service_)) {
       return network::mojom::SCTAuditingMode::kEnhancedSafeBrowsingReporting;
     }
-    if (base::FeatureList::IsEnabled(features::kSCTAuditingHashdance)) {
-      return network::mojom::SCTAuditingMode::kHashdance;
-    }
+    return network::mojom::SCTAuditingMode::kHashdance;
   }
   return network::mojom::SCTAuditingMode::kDisabled;
 }

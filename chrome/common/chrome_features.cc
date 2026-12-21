@@ -1697,29 +1697,6 @@ BASE_FEATURE(kSafetyHubTrustSafetySentimentSurvey,
              base::FEATURE_DISABLED_BY_DEFAULT);
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-// SCT auditing hashdance allows Chrome clients who are not opted-in to Enhanced
-// Safe Browsing Reporting to perform a k-anonymous query to see if Google knows
-// about an SCT seen in the wild. If it hasn't been seen, then it is considered
-// a security incident and uploaded to Google.
-BASE_FEATURE(kSCTAuditingHashdance, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// An estimated high bound for the time it takes Google to ingest updates to an
-// SCT log. Chrome will wait for at least this time plus the Log's Maximum Merge
-// Delay after an SCT's timestamp before performing a hashdance lookup query.
-const base::FeatureParam<base::TimeDelta> kSCTLogExpectedIngestionDelay{
-    &kSCTAuditingHashdance,
-    "sct_log_expected_ingestion_delay",
-    base::Hours(1),
-};
-
-// A random delay will be added to the expected log ingestion delay between zero
-// and this maximum. This prevents a burst of queries once a new SCT is issued.
-const base::FeatureParam<base::TimeDelta> kSCTLogMaxIngestionRandomDelay{
-    &kSCTAuditingHashdance,
-    "sct_log_max_ingestion_random_delay",
-    base::Hours(1),
-};
-
 #if BUILDFLAG(ENABLE_SEPARATE_RENDERER_BINARY) && \
     (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX))
 // Controls whether renderer processes load `chrome_renderer.dll` on Windows or
