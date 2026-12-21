@@ -53,6 +53,7 @@ void FakeBluetoothAgentManagerClient::UnregisterAgent(
     base::OnceClosure callback,
     ErrorCallback error_callback) {
   DVLOG(1) << "UnregisterAgent: " << agent_path.value();
+  ++unregister_agent_call_count_;
   if (service_provider_ == nullptr) {
     std::move(error_callback)
         .Run(bluetooth_agent_manager::kErrorDoesNotExist,
@@ -88,6 +89,12 @@ void FakeBluetoothAgentManagerClient::UnregisterAgentServiceProvider(
 FakeBluetoothAgentServiceProvider*
 FakeBluetoothAgentManagerClient::GetAgentServiceProvider() {
   return service_provider_;
+}
+
+void FakeBluetoothAgentManagerClient::NotifyAgentManagerAdded() {
+  for (auto& observer : observers_) {
+    observer.AgentManagerAdded(dbus::ObjectPath("/org/bluez"));
+  }
 }
 
 }  // namespace bluez

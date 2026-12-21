@@ -302,8 +302,12 @@ class BluetoothBlueZTest : public testing::Test {
         std::move(fake_bluetooth_device_client));
     dbus_setter->SetBluetoothInputClient(
         std::make_unique<bluez::FakeBluetoothInputClient>());
+    auto fake_bluetooth_agent_manager_client =
+        std::make_unique<bluez::FakeBluetoothAgentManagerClient>();
+    fake_bluetooth_agent_manager_client_ =
+        fake_bluetooth_agent_manager_client.get();
     dbus_setter->SetBluetoothAgentManagerClient(
-        std::make_unique<bluez::FakeBluetoothAgentManagerClient>());
+        std::move(fake_bluetooth_agent_manager_client));
     dbus_setter->SetBluetoothGattServiceClient(
         std::make_unique<bluez::FakeBluetoothGattServiceClient>());
 
@@ -315,6 +319,7 @@ class BluetoothBlueZTest : public testing::Test {
   void TearDown() override {
     discovery_sessions_.clear();
     adapter_.reset();
+    fake_bluetooth_agent_manager_client_ = nullptr;
     bluez::BluezDBusManager::Shutdown();
   }
 
@@ -466,6 +471,8 @@ class BluetoothBlueZTest : public testing::Test {
       fake_bluetooth_battery_client_;
   raw_ptr<bluez::FakeBluetoothDeviceClient, DanglingUntriaged>
       fake_bluetooth_device_client_;
+  raw_ptr<bluez::FakeBluetoothAgentManagerClient>
+      fake_bluetooth_agent_manager_client_;
   scoped_refptr<BluetoothAdapter> adapter_;
 
   int callback_count_;
@@ -4638,6 +4645,22 @@ TEST_F(BluetoothBlueZTest, StartDiscovery_DiscoveringStopped_StartAgain) {
         }));
     loop.Run();
   }
+}
+
+// Shutdown() must not unregister the pairing agent (which would
+// D-Bus-activate a stopped BlueZ) unless BlueZ's agent manager appeared.
+TEST_F(BluetoothBlueZTest, Shutdown_UnregistersAgentOnlyIfAgentManagerAdded) {
+  GetAdapter();
+  adapter_->Shutdown();
+  EXPECT_EQ(
+      0, fake_bluetooth_agent_manager_client_->unregister_agent_call_count());
+
+  adapter_.reset();
+  GetAdapter();
+  fake_bluetooth_agent_manager_client_->NotifyAgentManagerAdded();
+  adapter_->Shutdown();
+  EXPECT_EQ(
+      1, fake_bluetooth_agent_manager_client_->unregister_agent_call_count());
 }
 
 // Verifies post-Shutdown of discovery sessions and OnStartDiscovery.

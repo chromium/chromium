@@ -49,13 +49,22 @@ class DEVICE_BLUETOOTH_EXPORT FakeBluetoothAgentManagerClient
       FakeBluetoothAgentServiceProvider* service_provider);
   FakeBluetoothAgentServiceProvider* GetAgentServiceProvider();
 
+  // Notifies observers that BlueZ's agent manager was added.
+  void NotifyAgentManagerAdded();
+
+  int unregister_agent_call_count() const {
+    return unregister_agent_call_count_;
+  }
+
  private:
   // The single agent service provider we permit, owned by the application
   // using it.
   raw_ptr<FakeBluetoothAgentServiceProvider> service_provider_;
 
   // List of observers interested in event notifications from us.
-  base::ObserverList<Observer>::Unchecked observers_;
+  base::ObserverList<Observer> observers_;
+
+  int unregister_agent_call_count_ = 0;
 };
 
 }  // namespace bluez

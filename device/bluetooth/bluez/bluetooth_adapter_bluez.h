@@ -572,6 +572,9 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothAdapterBlueZ final
   // Set in |Shutdown()|, makes IsPresent()| return false.
   bool dbus_is_shutdown_;
 
+  // Whether BlueZ's agent manager has been added, i.e. BlueZ is running.
+  bool agent_manager_present_ = false;
+
   // List of queued requests to add new discovery sessions. While there is a
   // pending request to BlueZ to start or stop discovery, many requests from
   // within Chrome to start or stop discovery sessions may occur. We only

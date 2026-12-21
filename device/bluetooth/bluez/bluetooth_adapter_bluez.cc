@@ -293,11 +293,15 @@ void BluetoothAdapterBlueZ::Shutdown() {
       ->RemoveObserver(this);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
-  BLUETOOTH_LOG(EVENT) << "Unregistering pairing agent";
-  bluez::BluezDBusManager::Get()
-      ->GetBluetoothAgentManagerClient()
-      ->UnregisterAgent(dbus::ObjectPath(kAgentPath), base::DoNothing(),
-                        base::BindOnce(&OnUnregisterAgentError));
+  // Skip this when BlueZ's agent manager never appeared, so that it doesn't
+  // D-Bus-activate a stopped BlueZ.
+  if (agent_manager_present_) {
+    BLUETOOTH_LOG(EVENT) << "Unregistering pairing agent";
+    bluez::BluezDBusManager::Get()
+        ->GetBluetoothAgentManagerClient()
+        ->UnregisterAgent(dbus::ObjectPath(kAgentPath), base::DoNothing(),
+                          base::BindOnce(&OnUnregisterAgentError));
+  }
 
   agent_.reset();
 
@@ -993,6 +997,7 @@ void BluetoothAdapterBlueZ::InputPropertyChanged(
 
 void BluetoothAdapterBlueZ::AgentManagerAdded(
     const dbus::ObjectPath& object_path) {
+  agent_manager_present_ = true;
   BLUETOOTH_LOG(DEBUG) << "Registering pairing agent";
   bluez::BluezDBusManager::Get()
       ->GetBluetoothAgentManagerClient()
@@ -1006,7 +1011,9 @@ void BluetoothAdapterBlueZ::AgentManagerAdded(
 }
 
 void BluetoothAdapterBlueZ::AgentManagerRemoved(
-    const dbus::ObjectPath& object_path) {}
+    const dbus::ObjectPath& object_path) {
+  agent_manager_present_ = false;
+}
 
 #if BUILDFLAG(IS_CHROMEOS)
 void BluetoothAdapterBlueZ::SupportedAdvertisementMonitorFeaturesChanged() {
