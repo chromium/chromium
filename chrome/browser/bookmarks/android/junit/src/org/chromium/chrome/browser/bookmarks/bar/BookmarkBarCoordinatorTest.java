@@ -13,8 +13,11 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
@@ -46,6 +49,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
@@ -54,6 +58,7 @@ import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.Callback;
 import org.chromium.base.DeviceInfo;
+import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
@@ -101,10 +106,13 @@ import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.modelutil.PropertyModel;
+import org.chromium.ui.resources.Resource;
 import org.chromium.ui.resources.ResourceFactory;
 import org.chromium.ui.resources.ResourceFactoryJni;
 import org.chromium.ui.resources.ResourceManager;
+import org.chromium.ui.resources.dynamics.DynamicResource;
 import org.chromium.ui.resources.dynamics.DynamicResourceLoader;
+import org.chromium.ui.resources.dynamics.ViewResourceAdapter;
 import org.chromium.url.GURL;
 
 import java.util.ArrayList;
@@ -215,6 +223,11 @@ public class BookmarkBarCoordinatorTest {
     }
 
     private void createCoordinator(Activity activity) {
+        createCoordinator(activity, ObservableSuppliers.alwaysNull());
+    }
+
+    private void createCoordinator(
+            Activity activity, NullableObservableSupplier<Tab> currentTabSupplier) {
         final var contentView = new CoordinatorLayoutForPointer(activity, /* attrs= */ null);
         activity.setContentView(contentView);
 
@@ -246,7 +259,7 @@ public class BookmarkBarCoordinatorTest {
                         mBookmarkOpener,
                         ObservableSuppliers.createNonNull(mBookmarkManagerOpener),
                         mTopControlsStacker,
-                        ObservableSuppliers.alwaysNull(),
+                        currentTabSupplier,
                         mTopUiThemeColorProvider,
                         mSideUiStateProviderSupplier,
                         mTabObscuringHandler,
@@ -840,5 +853,102 @@ public class BookmarkBarCoordinatorTest {
         assertEquals(View.VISIBLE, mView.getVisibility());
         mCoordinator.onExitFullscreen(mCurrentTab);
         verify(mTopControlsStacker).requestLayerUpdateSync(false);
+    }
+
+    @Test
+    public void testUpdateBackgroundColor_SkipsRedundantUpdateWhenUnchanged() {
+        when(mCurrentTab.isIncognito()).thenReturn(false);
+        when(mTopUiThemeColorProvider.getToolbarBackgroundColor(mCurrentTab))
+                .thenReturn(Color.WHITE);
+        mCoordinator.updateBackgroundColor(mCurrentTab);
+        clearInvocations(mLayoutManagerRequestUpdate);
+
+        // Switching to a tab with identical color and incognito state should be a no-op.
+        mCoordinator.updateBackgroundColor(mCurrentTab);
+        verify(mLayoutManagerRequestUpdate, never()).run();
+
+        // Changing color should trigger an update.
+        when(mTopUiThemeColorProvider.getToolbarBackgroundColor(mCurrentTab))
+                .thenReturn(Color.LTGRAY);
+        mCoordinator.updateBackgroundColor(mCurrentTab);
+        verify(mLayoutManagerRequestUpdate).run();
+        clearInvocations(mLayoutManagerRequestUpdate);
+
+        // Changing incognito state with the same background color should still trigger an update.
+        when(mCurrentTab.isIncognito()).thenReturn(true);
+        mCoordinator.updateBackgroundColor(mCurrentTab);
+        verify(mLayoutManagerRequestUpdate).run();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void testHandleBookmarkBarChange_InvalidatesWithoutEagerCapture() {
+        when(mBookmarkBarSceneLayerJniMock.init(any())).thenReturn(Mockito.mock(JniRawPtr.class));
+        clearInvocations(
+                mDynamicResourceLoader, mBookmarkBarSceneLayerJniMock, mLayoutManagerRequestUpdate);
+
+        onActivity(this::createCoordinator);
+
+        ArgumentCaptor<DynamicResource> resourceCaptor =
+                ArgumentCaptor.forClass(DynamicResource.class);
+        verify(mDynamicResourceLoader).registerResource(anyInt(), resourceCaptor.capture());
+        ViewResourceAdapter adapter = (ViewResourceAdapter) resourceCaptor.getValue();
+
+        mView.measure(
+                View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(40, View.MeasureSpec.EXACTLY));
+        mView.layout(0, 0, 200, 40);
+
+        Callback<Resource> onResourceReady = Mockito.mock(Callback.class);
+        adapter.addOnResourceReadyCallback(onResourceReady);
+        clearInvocations(mBookmarkBarSceneLayerJniMock, mLayoutManagerRequestUpdate);
+
+        mCoordinator.handleBookmarkBarChange();
+
+        verify(onResourceReady, never()).onResult(any());
+        InOrder order = inOrder(mBookmarkBarSceneLayerJniMock, mLayoutManagerRequestUpdate);
+        order.verify(mBookmarkBarSceneLayerJniMock)
+                .updateBookmarkBarLayer(
+                        any(), any(), anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), anyInt(),
+                        anyInt(), anyInt(), anyInt(), any());
+        order.verify(mLayoutManagerRequestUpdate).run();
+
+        // A single compositor resource request captures the invalidated bitmap once.
+        adapter.onResourceRequested();
+        adapter.onResourceRequested();
+        verify(onResourceReady, times(1)).onResult(any());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void testOnLayoutChange_UpdatesSnapshotOffsetsBeforeWidthChangeCapture() {
+        when(mBookmarkBarSceneLayerJniMock.init(any())).thenReturn(Mockito.mock(JniRawPtr.class));
+        onActivity(this::createCoordinator);
+        clearInvocations(mBookmarkBarSceneLayerJniMock, mLayoutManagerRequestUpdate);
+
+        mContentContainer.setPadding(12, 6, 0, 0);
+        mCoordinator.onLayoutChange(mContentContainer, 0, 0, 200, 40, 0, 0, 100, 40);
+
+        InOrder order = inOrder(mBookmarkBarSceneLayerJniMock, mLayoutManagerRequestUpdate);
+        order.verify(mBookmarkBarSceneLayerJniMock)
+                .updateBookmarkBarLayer(
+                        any(), any(), anyInt(), anyInt(), anyInt(), eq(200), anyInt(), eq(12),
+                        eq(6), anyInt(), anyInt(), any());
+        order.verify(mLayoutManagerRequestUpdate).run();
+    }
+
+    @Test
+    public void testConstructor_UpdatesBackgroundColorOnceForInitialTab() {
+        when(mCurrentTab.isIncognito()).thenReturn(false);
+        when(mTopUiThemeColorProvider.getToolbarBackgroundColor(mCurrentTab))
+                .thenReturn(Color.WHITE);
+        clearInvocations(mTopUiThemeColorProvider);
+
+        onActivity(
+                activity ->
+                        createCoordinator(
+                                activity, ObservableSuppliers.createNonNull(mCurrentTab)));
+
+        verify(mTopUiThemeColorProvider, times(1)).getToolbarBackgroundColor(mCurrentTab);
     }
 }

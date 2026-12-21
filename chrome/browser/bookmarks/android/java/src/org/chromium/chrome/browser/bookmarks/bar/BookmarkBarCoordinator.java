@@ -136,6 +136,11 @@ public class BookmarkBarCoordinator
 
     private final int mDefaultUnobscuredImportantForAccessibility;
     private boolean mIsObscured;
+    // Tracks the last applied toolbar background color and incognito state to skip redundant
+    // background and scene layer updates across tab switches.
+    private boolean mHasInitializedBackgroundColor;
+    private @ColorInt int mPreviousBackgroundColor;
+    private boolean mPreviousIncognitoState;
 
     /**
      * Constructs the bookmark bar coordinator.
@@ -345,7 +350,6 @@ public class BookmarkBarCoordinator
                             }
                         },
                         visibleTabObserver);
-        visibleTabObserver.onResult(currentTabSupplier.get());
         mCurrentTabObserver.triggerWithCurrentTab();
 
         mChangeProcessor =
@@ -423,10 +427,9 @@ public class BookmarkBarCoordinator
      */
     public void handleBookmarkBarChange() {
         if (isCapturingDisabled()) return;
-        mViewResourceAdapter.triggerBitmapCapture();
         mViewResourceAdapter.invalidate(null);
-        mRequestUpdate.run();
         mBookmarkBarSceneLayer.updateProperties(mBookmarkBarSceneLayerModel);
+        mRequestUpdate.run();
     }
 
     /**
@@ -608,6 +611,10 @@ public class BookmarkBarCoordinator
                     BookmarkBarSceneLayerProperties.SCENE_LAYER_HEIGHT, newHeight);
             mHeightChangeCallback.onResult(null);
         }
+        mBookmarkBarSceneLayerModel.set(
+                BookmarkBarSceneLayerProperties.SNAPSHOT_OFFSET_WIDTH, v.getPaddingLeft());
+        mBookmarkBarSceneLayerModel.set(
+                BookmarkBarSceneLayerProperties.SNAPSHOT_OFFSET_HEIGHT, v.getPaddingTop());
         final int oldWidth = oldRight - oldLeft;
         final int newWidth = right - left;
         if (oldWidth != newWidth) {
@@ -615,10 +622,6 @@ public class BookmarkBarCoordinator
                     BookmarkBarSceneLayerProperties.SCENE_LAYER_WIDTH, newWidth);
             handleBookmarkBarChange();
         }
-        mBookmarkBarSceneLayerModel.set(
-                BookmarkBarSceneLayerProperties.SNAPSHOT_OFFSET_WIDTH, v.getPaddingLeft());
-        mBookmarkBarSceneLayerModel.set(
-                BookmarkBarSceneLayerProperties.SNAPSHOT_OFFSET_HEIGHT, v.getPaddingTop());
     }
 
     // BrowserControlsStateProvider.Observer implementation:
@@ -748,6 +751,17 @@ public class BookmarkBarCoordinator
 
     @VisibleForTesting
     void updateBackgroundColor(Tab tab) {
+        @ColorInt int color = mTopUiThemeColorProvider.getToolbarBackgroundColor(tab);
+        boolean isIncognito = tab.isIncognito();
+        if (mHasInitializedBackgroundColor
+                && mPreviousBackgroundColor == color
+                && mPreviousIncognitoState == isIncognito) {
+            return;
+        }
+        mHasInitializedBackgroundColor = true;
+        mPreviousBackgroundColor = color;
+        mPreviousIncognitoState = isIncognito;
+
         // We set both the Android widget background and the scene layer background. The scene
         // layer background will update the container layer holding the snapshot (which overlaps the
         // padding of the Android widgets). The snapshot includes the background of the Android
@@ -755,12 +769,9 @@ public class BookmarkBarCoordinator
         // background, the layer will show whatever is remaining in the buffer from the previous
         // snapshot, so we also set the Android widget background. Using the background color, we
         // can use the ThemeUtils to get the hairline background color as well.
-        @ColorInt int color = mTopUiThemeColorProvider.getToolbarBackgroundColor(tab);
         mView.setBackgroundColor(color);
         mViewResourceFrameLayout.setBackgroundColor(color);
         mBookmarkBarSceneLayerModel.set(BookmarkBarSceneLayerProperties.BACKGROUND_COLOR, color);
-
-        boolean isIncognito = tab.isIncognito();
 
         @ColorInt
         int hairlineColor =
