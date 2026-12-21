@@ -1827,6 +1827,7 @@ TEST_F(NearbyNotificationManagerTest,
       GetDisplayedNotifications();
   ASSERT_EQ(1u, notifications.size());
   const message_center::Notification& notification = notifications[0];
+  EXPECT_EQ(u"https://google.com", notification.message());
   ASSERT_EQ(2u, notification.buttons().size());
   EXPECT_EQ(l10n_util::GetStringUTF16(IDS_NEARBY_NOTIFICATION_ACTION_OPEN_URL),
             notification.buttons()[0].title);
@@ -1834,9 +1835,40 @@ TEST_F(NearbyNotificationManagerTest,
                 IDS_NEARBY_NOTIFICATION_ACTION_COPY_TO_CLIPBOARD),
             notification.buttons()[1].title);
 
-  EXPECT_CALL(*nearby_service_, OpenURL(testing::_)).Times(1);
+  EXPECT_CALL(*nearby_service_, OpenURL(GURL(kTextUrl))).Times(1);
   message_center::MessageCenter::Get()->ClickOnNotificationButton(
       notification.id(), /*button_index=*/0);
+
+  run_loop.Run();
+
+  // Notification should be closed.
+  EXPECT_EQ(0u, GetDisplayedNotifications().size());
+}
+
+TEST_F(NearbyNotificationManagerTest,
+       SuccessNotificationClicked_UrlReceived_BodyClickOpensUrl) {
+  base::RunLoop run_loop;
+  manager()->SetOnSuccessClickedForTesting(base::BindLambdaForTesting(
+      [&](NearbyNotificationManager::SuccessNotificationAction action) {
+        EXPECT_EQ(
+            NearbyNotificationManager::SuccessNotificationAction::kOpenUrl,
+            action);
+        run_loop.Quit();
+      }));
+
+  ShareTarget share_target = CreateIncomingShareTarget(
+      /*text_attachments=*/0, /*url_attachments=*/1, /*image_attachments=*/0,
+      /*other_file_attachments=*/0, /*wifi_credentials_attachments=*/false);
+  manager()->ShowSuccess(share_target);
+
+  std::vector<message_center::Notification> notifications =
+      GetDisplayedNotifications();
+  ASSERT_EQ(1u, notifications.size());
+  const message_center::Notification& notification = notifications[0];
+  EXPECT_EQ(u"https://google.com", notification.message());
+
+  EXPECT_CALL(*nearby_service_, OpenURL(GURL(kTextUrl))).Times(1);
+  message_center::MessageCenter::Get()->ClickOnNotification(notification.id());
 
   run_loop.Run();
 
@@ -1864,6 +1896,7 @@ TEST_F(NearbyNotificationManagerTest,
       GetDisplayedNotifications();
   ASSERT_EQ(1u, notifications.size());
   const message_center::Notification& notification = notifications[0];
+  EXPECT_EQ(u"https://google.com", notification.message());
   ASSERT_EQ(2u, notification.buttons().size());
   EXPECT_EQ(l10n_util::GetStringUTF16(IDS_NEARBY_NOTIFICATION_ACTION_OPEN_URL),
             notification.buttons()[0].title);
@@ -1881,6 +1914,102 @@ TEST_F(NearbyNotificationManagerTest,
 
   // Notification should be closed.
   EXPECT_EQ(0u, GetDisplayedNotifications().size());
+}
+
+TEST_F(NearbyNotificationManagerTest,
+       SuccessNotification_UrlReceived_DisplaysFormattedOrigin) {
+  struct TestCase {
+    const char* url;
+    const char* title;
+    const char16_t* expected_message;
+  };
+  constexpr TestCase kTestCases[] = {
+      {"https://user:pass@example.com:8443/path?key=value#section", nullptr,
+       u"https://example.com:8443"},
+      {"http://example.com/path?a=b", nullptr, u"http://example.com"},
+      {"https://evil.example/login", "accounts.google.com",
+       u"https://evil.example"},
+  };
+
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(test_case.url);
+    ShareTarget share_target;
+    share_target.is_incoming = true;
+    share_target.text_attachments.emplace_back(
+        TextAttachment::Type::kUrl, test_case.url,
+        test_case.title ? std::optional<std::string>(test_case.title)
+                        : std::nullopt,
+        /*mime_type=*/std::nullopt);
+
+    manager()->ShowSuccess(share_target);
+
+    std::vector<message_center::Notification> notifications =
+        GetDisplayedNotifications();
+    ASSERT_EQ(1u, notifications.size());
+    const message_center::Notification& notification = notifications[0];
+    EXPECT_EQ(test_case.expected_message, notification.message());
+    ASSERT_EQ(2u, notification.buttons().size());
+    EXPECT_EQ(
+        l10n_util::GetStringUTF16(IDS_NEARBY_NOTIFICATION_ACTION_OPEN_URL),
+        notification.buttons()[0].title);
+    EXPECT_EQ(l10n_util::GetStringUTF16(
+                  IDS_NEARBY_NOTIFICATION_ACTION_COPY_TO_CLIPBOARD),
+              notification.buttons()[1].title);
+
+    message_center::MessageCenter::Get()->RemoveNotification(notification.id(),
+                                                             /*by_user=*/true);
+    ASSERT_EQ(0u, GetDisplayedNotifications().size());
+  }
+}
+
+TEST_F(NearbyNotificationManagerTest,
+       SuccessNotification_NonHttpUrlReceived_FallsBackToTextActions) {
+  EXPECT_CALL(*nearby_service_, OpenURL(_)).Times(0);
+
+  for (const char* url_str :
+       {"chrome://settings", "chrome://os-settings", "about:blank",
+        "file:///tmp/sample.txt", "javascript:void(0)",
+        "data:text/plain,sample", "not a valid url", ""}) {
+    SCOPED_TRACE(url_str);
+    ShareTarget share_target;
+    share_target.is_incoming = true;
+    share_target.text_attachments.emplace_back(TextAttachment::Type::kUrl,
+                                               url_str, /*title=*/std::nullopt,
+                                               /*mime_type=*/std::nullopt);
+
+    // Body click should not open the URL.
+    manager()->ShowSuccess(share_target);
+    std::vector<message_center::Notification> notifications =
+        GetDisplayedNotifications();
+    ASSERT_EQ(1u, notifications.size());
+    const message_center::Notification& notification = notifications[0];
+    ASSERT_EQ(1u, notification.buttons().size());
+    EXPECT_EQ(l10n_util::GetStringUTF16(
+                  IDS_NEARBY_NOTIFICATION_ACTION_COPY_TO_CLIPBOARD),
+              notification.buttons()[0].title);
+
+    message_center::MessageCenter::Get()->ClickOnNotification(
+        notification.id());
+    EXPECT_EQ(0u, GetDisplayedNotifications().size());
+
+    // Button 0 should copy the received string to the clipboard.
+    base::RunLoop run_loop;
+    manager()->SetOnSuccessClickedForTesting(base::BindLambdaForTesting(
+        [&](NearbyNotificationManager::SuccessNotificationAction action) {
+          EXPECT_EQ(
+              NearbyNotificationManager::SuccessNotificationAction::kCopyText,
+              action);
+          run_loop.Quit();
+        }));
+    manager()->ShowSuccess(share_target);
+    notifications = GetDisplayedNotifications();
+    ASSERT_EQ(1u, notifications.size());
+    message_center::MessageCenter::Get()->ClickOnNotificationButton(
+        notifications[0].id(), /*button_index=*/0);
+    run_loop.Run();
+    EXPECT_EQ(url_str, GetClipboardText());
+    EXPECT_EQ(0u, GetDisplayedNotifications().size());
+  }
 }
 
 TEST_F(NearbyNotificationManagerTest,

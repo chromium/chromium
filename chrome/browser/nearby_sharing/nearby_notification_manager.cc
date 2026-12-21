@@ -12,7 +12,9 @@
 #include "ash/public/cpp/notification_utils.h"
 #include "ash/resources/vector_icons/vector_icons.h"
 #include "ash/webui/settings/public/constants/routes.mojom.h"
+#include "base/check.h"
 #include "base/check_deref.h"
+#include "base/check_op.h"
 #include "base/files/file_util.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
@@ -46,6 +48,7 @@
 #include "chromeos/resources/grit/chromeos_strings.h"
 #include "components/cross_device/logging/logging.h"
 #include "components/prefs/pref_service.h"
+#include "components/url_formatter/elide_url.h"
 #include "components/user_manager/user.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/download_manager.h"
@@ -58,6 +61,7 @@
 #include "ui/message_center/public/cpp/notification_delegate.h"
 #include "ui/message_center/public/cpp/notification_types.h"
 #include "ui/strings/grit/ui_strings.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
 #include "chrome/browser/nearby_sharing/internal/icons/vector_icons.h"
@@ -333,6 +337,10 @@ ui::ImageModel GetImageFromShareTarget(const ShareTarget& share_target) {
   return ui::ImageModel();
 }
 
+bool IsNavigableHttpUrl(const GURL& url) {
+  return url.is_valid() && url.SchemeIsHTTPOrHTTPS();
+}
+
 NearbyNotificationManager::ReceivedContentType GetReceivedContentType(
     const ShareTarget& share_target) {
   if (!share_target.wifi_credentials_attachments.empty()) {
@@ -342,7 +350,8 @@ NearbyNotificationManager::ReceivedContentType GetReceivedContentType(
   if (!share_target.text_attachments.empty()) {
     const TextAttachment& file = share_target.text_attachments[0];
     if (share_target.text_attachments.size() == 1 &&
-        file.type() == sharing::mojom::TextMetadata::Type::kUrl) {
+        file.type() == sharing::mojom::TextMetadata::Type::kUrl &&
+        IsNavigableHttpUrl(GURL(file.text_body()))) {
       return NearbyNotificationManager::ReceivedContentType::kSingleUrl;
     }
 
@@ -577,8 +586,16 @@ class SuccessNotificationDelegate : public NearbyNotificationDelegate {
   }
 
   void OpenTextLink() {
-    const std::string& url = share_target_.text_attachments[0].text_body();
-    manager_->OpenURL(GURL(url));
+    CHECK_GT(share_target_.text_attachments.size(), 0u,
+             base::NotFatalUntil::M160);
+    if (share_target_.text_attachments.empty()) {
+      return;
+    }
+    GURL url(share_target_.text_attachments[0].text_body());
+    if (!IsNavigableHttpUrl(url)) {
+      return;
+    }
+    manager_->OpenURL(std::move(url));
 
     if (testing_callback_) {
       std::move(testing_callback_)
@@ -1133,12 +1150,17 @@ void NearbyNotificationManager::ShowIncomingSuccess(
       }
       break;
     }
-    case ReceivedContentType::kSingleUrl:
+    case ReceivedContentType::kSingleUrl: {
+      CHECK_EQ(1u, share_target.text_attachments.size());
+      const GURL url(share_target.text_attachments[0].text_body());
+      CHECK(IsNavigableHttpUrl(url));
       notification_actions.emplace_back(
           l10n_util::GetStringUTF16(IDS_NEARBY_NOTIFICATION_ACTION_OPEN_URL));
       notification_actions.emplace_back(l10n_util::GetStringUTF16(
           IDS_NEARBY_NOTIFICATION_ACTION_COPY_TO_CLIPBOARD));
+      notification.set_message(url_formatter::FormatUrlForSecurityDisplay(url));
       break;
+    }
     case ReceivedContentType::kSingleImage:
       notification_actions.emplace_back(l10n_util::GetStringUTF16(
           IDS_NEARBY_NOTIFICATION_ACTION_OPEN_FOLDER));

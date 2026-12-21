@@ -7,7 +7,6 @@
 #include <array>
 #include <utility>
 
-#include "ash/public/cpp/new_window_delegate.h"
 #include "ash/public/cpp/session/session_controller.h"
 #include "base/barrier_closure.h"
 #include "base/files/file.h"
@@ -52,6 +51,7 @@
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/services/sharing/public/cpp/advertisement.h"
 #include "chrome/services/sharing/public/cpp/conversions.h"
+#include "chromeos/ash/components/browser_delegate/browser_controller.h"
 #include "chromeos/ash/components/nearby/common/connections_manager/nearby_connections_manager.h"
 #include "chromeos/ash/services/nearby/public/mojom/nearby_connections_types.mojom.h"
 #include "chromeos/ash/services/nearby/public/mojom/nearby_decoder.mojom.h"
@@ -59,13 +59,17 @@
 #include "components/cross_device/logging/logging.h"
 #include "components/cross_device/nearby/nearby_features.h"
 #include "components/prefs/pref_service.h"
+#include "components/user_manager/user.h"
 #include "content/public/browser/download_manager.h"
 #include "content/public/browser/storage_partition.h"
 #include "crypto/random.h"
 #include "device/bluetooth/bluetooth_adapter_factory.h"
 #include "device/bluetooth/bluetooth_low_energy_scan_filter.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 // static
 constexpr int
@@ -328,7 +332,8 @@ NearbySharingServiceImpl::NearbySharingServiceImpl(
     ash::nearby::NearbyProcessManager* process_manager,
     std::unique_ptr<PowerClient> power_client,
     std::unique_ptr<WifiNetworkConfigurationHandler> wifi_network_handler)
-    : profile_(profile),
+    : account_id_(user.GetAccountId()),
+      profile_(profile),
       prefs_(profile_->GetPrefs()),
       nearby_connections_manager_(std::move(nearby_connections_manager)),
       process_manager_(process_manager),
@@ -1064,9 +1069,23 @@ void NearbySharingServiceImpl::Open(const ShareTarget& share_target,
 
 void NearbySharingServiceImpl::OpenURL(GURL url) {
   CHECK(profile_, base::NotFatalUntil::M160);
-  ash::NewWindowDelegate::GetInstance()->OpenUrl(
-      url, ash::NewWindowDelegate::OpenUrlFrom::kUserInteraction,
-      ash::NewWindowDelegate::Disposition::kNewForegroundTab);
+  if (!profile_) {
+    return;
+  }
+  if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS()) {
+    return;
+  }
+
+  // Open received URLs as renderer-initiated with an opaque initiator origin
+  // and without propagated user activation so remote links are treated as
+  // cross-site navigations.
+  ash::BrowserController::GetInstance()->OpenUrl(
+      account_id_, url,
+      {.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+       .transition = ui::PageTransitionFromInt(ui::PAGE_TRANSITION_LINK |
+                                               ui::PAGE_TRANSITION_FROM_API),
+       .user_activation = false,
+       .initiating_origin = url::Origin()});
 }
 
 void NearbySharingServiceImpl::SetArcTransferCleanupCallback(

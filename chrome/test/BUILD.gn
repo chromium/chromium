@@ -2027,6 +2027,7 @@ if (!is_android) {
         "//chrome/browser/invalidation:browser_tests",
         "//chrome/browser/media_galleries/fileapi:browser_tests",
         "//chrome/browser/metrics/structured:browser_tests",
+        "//chrome/browser/nearby_sharing:browser_tests",
         "//chrome/browser/resources/chromeos/accessibility:browser_tests",
         "//chrome/browser/support_tool/ash:browser_tests",
         "//chrome/browser/ui/ash:browser_tests",

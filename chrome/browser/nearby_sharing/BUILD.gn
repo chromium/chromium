@@ -109,6 +109,7 @@ source_set("nearby_sharing") {
     "//chromeos/ash/services/nearby/public/mojom:nearby_share_settings",
     "//chromeos/dbus/power",
     "//chromeos/services/network_config/public/mojom",
+    "//components/account_id",
     "//components/keyed_service/core",
     "//components/prefs",
     "//components/signin/public/identity_manager",
@@ -202,6 +203,7 @@ source_set("impl") {
     "//chrome/browser/ui/webui/nearby_share",
     "//chrome/services/sharing/public/cpp",
     "//chromeos/ash/components/browser_context_helper",
+    "//chromeos/ash/components/browser_delegate",
     "//chromeos/ash/components/nearby/common/client",
     "//chromeos/ash/components/nearby/common/connections_manager",
     "//chromeos/ash/components/network",
@@ -220,6 +222,7 @@ source_set("impl") {
     "//components/policy:generated",
     "//components/policy/core/common",
     "//components/pref_registry",
+    "//components/url_formatter",
     "//components/user_manager",
     "//content/public/browser",
     "//crypto",
@@ -401,4 +404,27 @@ source_set("unit_tests") {
       deps += [ "//chrome/browser/nearby_sharing/internal/icons:vector_icons" ]
     }
   }
+}
+
+source_set("browser_tests") {
+  testonly = true
+
+  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+
+  sources = [ "nearby_sharing_service_impl_browsertest.cc" ]
+
+  deps = [
+    ":nearby_sharing",
+    "//base",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/test/base:in_process_browser_test",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//net:test_support",
+    "//testing/gtest",
+    "//ui/base",
+    "//url",
+  ]
 }
