@@ -424,7 +424,7 @@ TEST_F(PageContextExtractorJavaScriptFeatureTest,
 
 // Validate that <form> elements with nested <input name="name"> or <input
 // name="action"> don't clobber the values in the APC.
-TEST_F(PageContextExtractorJavaScriptFeatureTest,
+TEST_F(PageContextExtractorJavaScriptFeatureLegacyBuiltinOverridesTest,
        ExtractPageContextHandlesFormNamedElementPollution) {
   // Create HTML containing a form with children named "name" and "action".
   // Direct properties form.name and form.action will be overridden by DOM
@@ -473,7 +473,7 @@ TEST_F(PageContextExtractorJavaScriptFeatureTest,
 
 // Validate that <form> elements with nested <input name="contains"> don't crash
 // the script or prevent extraction.
-TEST_F(PageContextExtractorJavaScriptFeatureTest,
+TEST_F(PageContextExtractorJavaScriptFeatureLegacyBuiltinOverridesTest,
        ExtractPageContextHandlesFormNamedContainsPollution) {
   // Create HTML containing a form with a child input named "contains".
   // Direct property form.contains will be overridden by DOM Element.
@@ -513,7 +513,7 @@ TEST_F(PageContextExtractorJavaScriptFeatureTest,
 // Validate that <form> elements with nested standard prototype properties like
 // tagName, nodeType, ownerDocument don't crash the script or prevent
 // extraction.
-TEST_F(PageContextExtractorJavaScriptFeatureTest,
+TEST_F(PageContextExtractorJavaScriptFeatureLegacyBuiltinOverridesTest,
        ExtractPageContextHandlesFormNamedPrototypePropertiesPollution) {
   // Create HTML containing a form with children named after prototype getters.
   // Direct properties form.tagName, form.nodeType, etc. will be overridden by
@@ -2557,7 +2557,7 @@ TEST_F(PageContextExtractorJavaScriptFeatureTest,
             4.0);
 }
 
-TEST_F(PageContextExtractorJavaScriptFeatureTest,
+TEST_F(PageContextExtractorJavaScriptFeatureLegacyBuiltinOverridesTest,
        ExtractPageContext_FormDisabledWithPollution) {
   // A form element containing an input with name="disabled".
   // Since HTMLFormElement has [LegacyOverrideBuiltIns], accessing form.disabled
@@ -4775,10 +4775,6 @@ TEST_F(PageContextExtractorJavaScriptFeatureTest,
         <div id="idl-empty-overrides-labeledby" aria-labeledby="ext-label">
           <p>IdlEmptyOverridesLabeledByText</p>
         </div>
-        <form id="clobbered-form" aria-label="Clobbered Form">
-          <input name="ariaLabelledByElements">
-          <p>ClobberedFormText</p>
-        </form>
         <div id="title-only" title="Tooltip"><p>TitleOnlyText</p></div>
         <iframe style="width: 200px; height: 100px;" srcdoc="
           <html><body>
@@ -4901,16 +4897,6 @@ TEST_F(PageContextExtractorJavaScriptFeatureTest,
     EXPECT_EQ(FindDeepestContainerForText(*actionable_root, skipped_marker),
               nullptr);
   }
-
-  // Verify DOM clobbering (`<input name="ariaLabelledByElements">` inside a
-  // `<form>`) does not break `safeAriaLabelledByElements()` or drop
-  // `aria-label`.
-  const base::DictValue* clobbered_form = FindDeepestNodeForText(
-      *actionable_root, optimization_guide::proto::CONTENT_ATTRIBUTE_FORM,
-      "ClobberedFormText");
-  ASSERT_TRUE(clobbered_form);
-  EXPECT_EQ(clobbered_form->FindStrByDottedPath("contentAttributes.label"),
-            "Clobbered Form");
 
   // Verify cross-realm `aria-labelledby` resolution inside a same-origin
   // iframe (where subframe elements come from a different JS realm).
@@ -5429,4 +5415,38 @@ TEST_F(PageContextExtractorJavaScriptFeatureLegacyBuiltinOverridesTest,
   ASSERT_TRUE(shadow_container);
   EXPECT_EQ(shadow_container->FindStrByDottedPath("contentAttributes.label"),
             "Shadow Label");
+}
+
+// Verifies DOM clobbering (`<input name="ariaLabelledByElements">` inside a
+// `<form>`) does not break `safeAriaLabelledByElements()` or drop `aria-label`
+// under legacy WebKit named-property overrides.
+TEST_F(PageContextExtractorJavaScriptFeatureLegacyBuiltinOverridesTest,
+       ExtractPageContext_ActionableModeHandlesFormAriaLabelledByClobbering) {
+  web_state()->GetView().frame = CGRectMake(0, 0, 400, 800);
+  web::test::LoadHtml(
+      @"<!DOCTYPE html><html><body>"
+       "<form id=\"clobbered-form\" aria-label=\"Clobbered Form\">"
+       "  <input name=\"ariaLabelledByElements\">"
+       "  <p>ClobberedFormText</p>"
+       "</form>"
+       "</body></html>",
+      test_server_.GetURL(kMainPagePath), web_state());
+
+  std::optional<base::Value> result = RunExtraction(
+      /*frame=*/nullptr, /*include_cross_origin_frame_content=*/false,
+      /*use_rich_extraction=*/true,
+      /*use_rich_extraction_with_actionable=*/true,
+      /*extract_paid_content=*/false,
+      /*attempt_paid_content_json_fixing=*/false, "nonce_clobbered_form",
+      base::Seconds(1));
+  ASSERT_TRUE(result.has_value());
+  ASSERT_TRUE(result->is_dict());
+  const base::DictValue* root = result->GetDict().FindDict("rootNode");
+  ASSERT_TRUE(root);
+  const base::DictValue* clobbered_form = FindDeepestNodeForText(
+      *root, optimization_guide::proto::CONTENT_ATTRIBUTE_FORM,
+      "ClobberedFormText");
+  ASSERT_TRUE(clobbered_form);
+  EXPECT_EQ(clobbered_form->FindStrByDottedPath("contentAttributes.label"),
+            "Clobbered Form");
 }
