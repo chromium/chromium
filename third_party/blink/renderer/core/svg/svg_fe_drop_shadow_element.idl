@@ -17,7 +17,7 @@
  * Boston, MA 02110-1301, USA.
  */
 
-// https://drafts.fxtf.org/filter-effects/#InterfaceSVGFEDropShadowElement
+// https://drafts.csswg.org/filter-effects/#InterfaceSVGFEDropShadowElement
 
 [
     Exposed=Window

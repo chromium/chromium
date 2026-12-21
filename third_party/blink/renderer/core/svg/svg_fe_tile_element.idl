@@ -23,7 +23,7 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-// https://drafts.fxtf.org/filter-effects/#InterfaceSVGFETileElement
+// https://drafts.csswg.org/filter-effects/#InterfaceSVGFETileElement
 
 [
     Exposed=Window

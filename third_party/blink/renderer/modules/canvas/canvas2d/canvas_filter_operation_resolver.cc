@@ -340,7 +340,7 @@ DropShadowFilterOperation* ResolveDropShadow(
                  ShadowStyle::kNormal, std::move(flood_color), opacity));
 }
 
-// https://drafts.fxtf.org/filter-effects/#feTurbulenceElement
+// https://drafts.csswg.org/filter-effects/#feTurbulenceElement
 TurbulenceFilterOperation* ResolveTurbulence(const Dictionary& dict,
                                              ExceptionState& exception_state) {
   // Default values for all parameters per spec.

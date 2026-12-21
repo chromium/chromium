@@ -816,7 +816,7 @@ bool ConsumeTranslate3d(CSSParserTokenStream& stream,
 //
 // > Values of amount over 100% are allowed but UAs must clamp the values to 1.
 //
-// https://drafts.fxtf.org/filter-effects-1/#typedef-filter-function
+// https://drafts.csswg.org/filter-effects-1/#typedef-filter-function
 bool ShouldClampFilterFunctionArgument(CSSValueID filter_type) {
   return filter_type == CSSValueID::kGrayscale ||
          filter_type == CSSValueID::kInvert ||
@@ -3895,7 +3895,7 @@ CSSIdentifierValue* ConsumeCoordBox(CSSParserTokenStream& stream) {
                       CSSValueID::kStrokeBox, CSSValueID::kViewBox>(stream);
 }
 
-// https://drafts.fxtf.org/css-masking/#typedef-geometry-box
+// https://drafts.csswg.org/css-masking/#typedef-geometry-box
 CSSIdentifierValue* ConsumeGeometryBox(CSSParserTokenStream& stream) {
   return ConsumeIdent<CSSValueID::kBorderBox, CSSValueID::kPaddingBox,
                       CSSValueID::kContentBox, CSSValueID::kMarginBox,

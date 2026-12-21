@@ -213,7 +213,7 @@ gfx::RectF LayoutSVGShape::ApproximateStrokeBoundingBox(
   gfx::RectF stroke_box = shape_bounds;
 
   // Implementation of
-  // https://drafts.fxtf.org/css-masking/#compute-stroke-bounding-box
+  // https://drafts.csswg.org/css-masking/#compute-stroke-bounding-box
   // except that we ignore whether the stroke is none.
 
   const float stroke_width = StrokeWidth();

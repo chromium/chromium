@@ -32,7 +32,7 @@ namespace blink {
 // Behind the root element of the main frame of the page, there is an infinite
 // canvas. This is by default white, but it can be overridden by
 // BaseBackgroundColor on the LocalFrameView.
-// https://drafts.fxtf.org/compositing/#rootgroup
+// https://drafts.csswg.org/compositing/#rootgroup
 void ViewPainter::PaintRootGroup(const PaintInfo& paint_info,
                                  const gfx::Rect& pixel_snapped_background_rect,
                                  const Document& document,
@@ -178,8 +178,8 @@ void ViewPainter::PaintBoxDecorationBackground(const PaintInfo& paint_info) {
   // default backdrop color in the Root Group [2]. The Root Group paints in
   // the scrolling space of the LayoutView (i.e. its ContentsProperties()).
   //
-  // [1] https://drafts.fxtf.org/compositing/#pagebackdrop
-  // [2] https://drafts.fxtf.org/compositing/#rootgroup
+  // [1] https://drafts.csswg.org/compositing/#pagebackdrop
+  // [2] https://drafts.csswg.org/compositing/#rootgroup
   if (should_paint_background && painting_background_in_contents_space &&
       should_apply_root_background_behavior && root_object) {
     auto document_element_state =

@@ -55,7 +55,7 @@ std::optional<gfx::RectF> CSSMaskPainter::MaskBoundingBox(
     // This is a kludge. The spec[1] says that a non-existent <mask>
     // reference should yield an image layer of transparent black.
     //
-    // [1] https://drafts.fxtf.org/css-masking/#the-mask-image
+    // [1] https://drafts.csswg.org/css-masking/#the-mask-image
     if (HasSingleInvalidSVGMaskLayer(object, style.MaskLayers())) {
       return std::nullopt;
     }

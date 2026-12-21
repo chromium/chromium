@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// https://drafts.fxtf.org/geometry/#dictdef-domquadinit
+// https://drafts.csswg.org/geometry/#dictdef-domquadinit
 
 dictionary DOMQuadInit {
     DOMPointInit p1;

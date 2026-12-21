@@ -45,7 +45,7 @@ class Filter;
 class PaintLayer;
 
 // PaintLayerResourceInfo holds the filter information for painting
-// https://drafts.fxtf.org/filter-effects/. It also acts as the resource client
+// https://drafts.csswg.org/filter-effects/. It also acts as the resource client
 // for change notifications from <clipPath> elements for the clip-path property.
 //
 // Because PaintLayer is not allocated for SVG objects, SVG filters (both

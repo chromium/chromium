@@ -1512,7 +1512,7 @@ gfx::PointF GetOffsetFromContainingBox(const LayoutBox* box) {
   return {0, 0};
 }
 
-// https://drafts.fxtf.org/motion/#offset-position-property
+// https://drafts.csswg.org/motion/#offset-position-property
 gfx::PointF GetStartingPointOfThePath(
     const gfx::PointF& offset_from_reference_box,
     const LengthPoint& offset_position,

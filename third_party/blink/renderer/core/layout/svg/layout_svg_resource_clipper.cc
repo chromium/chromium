@@ -84,7 +84,7 @@ ClipStrategy DetermineClipStrategy(const SVGGraphicsElement& element) {
 
 ClipStrategy DetermineClipStrategy(const SVGElement& element) {
   // <use> within <clipPath> have a restricted content model.
-  // (https://drafts.fxtf.org/css-masking/#ClipPathElement)
+  // (https://drafts.csswg.org/css-masking/#ClipPathElement)
   if (auto* svg_use_element = DynamicTo<SVGUseElement>(element)) {
     const LayoutObject* use_layout_object = element.GetLayoutObject();
     if (!use_layout_object)

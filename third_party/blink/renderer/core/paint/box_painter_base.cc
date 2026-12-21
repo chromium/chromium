@@ -1535,7 +1535,7 @@ void BoxPainterBase::PaintFillLayer(
       case EFillBox::kFillBox:
       // Spec: For elements with associated CSS layout box, the used values for
       // fill-box compute to content-box.
-      // https://drafts.fxtf.org/css-masking/#the-mask-clip
+      // https://drafts.csswg.org/css-masking/#the-mask-clip
       case EFillBox::kContent: {
         if (RuntimeEnabledFeatures::BorderShapeRenderingAdjustmentsEnabled()) {
           // `border-shape` already clips padding-box to its inner path, while
@@ -1566,7 +1566,7 @@ void BoxPainterBase::PaintFillLayer(
       case EFillBox::kViewBox:
       // Spec: For elements with associated CSS layout box, ... stroke-box and
       // view-box compute to border-box.
-      // https://drafts.fxtf.org/css-masking/#the-mask-clip
+      // https://drafts.csswg.org/css-masking/#the-mask-clip
       case EFillBox::kNoClip:
       case EFillBox::kBorder:
         break;

@@ -28,7 +28,7 @@ class SVGResourceClient;
 //
 // If the reference is local an SVGResource is wrapped.
 //
-// [1] https://drafts.fxtf.org/css-masking/#the-mask-image
+// [1] https://drafts.csswg.org/css-masking/#the-mask-image
 class StyleMaskSourceImage : public StyleImage {
  public:
   StyleMaskSourceImage(StyleFetchedImage*, SVGResource*, CSSImageValue*);

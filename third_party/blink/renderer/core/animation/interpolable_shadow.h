@@ -26,7 +26,7 @@ struct ColorThemeInfo;
 // that can be interpolated from/to.
 //
 // [0]: https://drafts.csswg.org/css-backgrounds-3/#typedef-shadow
-// [1]: https://drafts.fxtf.org/filter-effects/#funcdef-filter-drop-shadow
+// [1]: https://drafts.csswg.org/filter-effects/#funcdef-filter-drop-shadow
 class InterpolableShadow : public InterpolableValue {
  public:
   InterpolableShadow(InterpolableLength* x,

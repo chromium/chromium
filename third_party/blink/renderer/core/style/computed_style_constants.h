@@ -271,11 +271,11 @@ enum class EFillAttachment : unsigned { kScroll, kLocal, kFixed };
 // supports <visual-box> (border-box, padding-box, content-box), as well as the
 // non-standard `text` value.
 //
-// Mask-clip (https://drafts.fxtf.org/css-masking/#the-mask-clip) supports
+// Mask-clip (https://drafts.csswg.org/css-masking/#the-mask-clip) supports
 // <coord-box> (border-box, padding-box, content-box, fill-box, stroke-box,
 // view-box), `no-clip`, as well as the non-standard `text` value.
 //
-// Mask-origin (https://drafts.fxtf.org/css-masking/#the-mask-origin) supports
+// Mask-origin (https://drafts.csswg.org/css-masking/#the-mask-origin) supports
 // <coord-box> (border-box, padding-box, content-box, fill-box, stroke-box,
 // view-box).
 enum class EFillBox : unsigned {
@@ -613,7 +613,7 @@ enum class GeometryBox {
   kHalfBorderBox
 };
 
-// https://drafts.fxtf.org/css-masking/#typedef-compositing-operator
+// https://drafts.csswg.org/css-masking/#typedef-compositing-operator
 enum class CompositingOperator : unsigned {
   // <compositing-operator> = add | subtract | intersect | exclude
   kAdd,

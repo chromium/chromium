@@ -154,7 +154,7 @@ void SVGFilterPrimitiveStandardAttributes::ChildrenChanged(
 }
 
 static gfx::RectF DefaultFilterPrimitiveSubregion(FilterEffect* filter_effect) {
-  // https://drafts.fxtf.org/filter-effects/#FilterPrimitiveSubRegion
+  // https://drafts.csswg.org/filter-effects/#FilterPrimitiveSubRegion
   DCHECK(filter_effect->GetFilter());
 
   // <feTurbulence>, <feFlood> and <feImage> don't have input effects, so use

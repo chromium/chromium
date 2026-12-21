@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// https://drafts.fxtf.org/geometry/#DOMRectList
+// https://drafts.csswg.org/geometry/#DOMRectList
 // Spec update: https://github.com/w3c/fxtf-drafts/pull/186
 
 // DOMRectList only exists for compatibility with legacy web content.

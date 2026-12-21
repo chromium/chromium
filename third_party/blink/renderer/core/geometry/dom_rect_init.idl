@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// https://drafts.fxtf.org/geometry/#dictdef-domrectinit
+// https://drafts.csswg.org/geometry/#dictdef-domrectinit
 
 dictionary DOMRectInit {
     unrestricted double x = 0;

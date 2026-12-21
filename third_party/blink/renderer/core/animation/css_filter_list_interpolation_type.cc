@@ -335,7 +335,7 @@ InterpolationValue CSSFilterListInterpolationType::PerformAdditiveComposition(
     InterpolableList* interpolable_list,
     const InterpolableList& underlying_list) const {
   // Per the spec, addition of filter lists is defined as concatenation.
-  // https://drafts.fxtf.org/filter-effects-1/#addition
+  // https://drafts.csswg.org/filter-effects-1/#addition
   auto* composited_list = MakeGarbageCollected<InterpolableList>(
       underlying_list.length() + interpolable_list->length());
   for (wtf_size_t i = 0; i < composited_list->length(); i++) {
@@ -355,7 +355,7 @@ CSSFilterListInterpolationType::PerformAccumulativeComposition(
     const InterpolableList& underlying_list) const {
   // Per the spec, accumulation of filter lists operates on pairwise addition of
   // the underlying components.
-  // https://drafts.fxtf.org/filter-effects-1/#accumulation
+  // https://drafts.csswg.org/filter-effects-1/#accumulation
   wtf_size_t length = interpolable_list->length();
   wtf_size_t underlying_length = underlying_list.length();
 

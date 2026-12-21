@@ -44,8 +44,8 @@ class CSSFilterListInterpolationType : public CSSInterpolationType {
                                        ConversionCheckers&) const final;
 
   // Helper methods to perform either additive or accumulative composition, as
-  // defined in https://drafts.fxtf.org/filter-effects-1/#addition and
-  // https://drafts.fxtf.org/filter-effects-1/#accumulation
+  // defined in https://drafts.csswg.org/filter-effects-1/#addition and
+  // https://drafts.csswg.org/filter-effects-1/#accumulation
   InterpolationValue PerformAdditiveComposition(
       InterpolableList* interpolable_list,
       const InterpolableList& underlying_list) const;

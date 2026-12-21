@@ -2053,7 +2053,7 @@ bool LayoutObject::ComputeIsFixedContainer(const ComputedStyle& style) const {
   }
   // Backdrop-filter creates a containing block for fixed and absolute
   // positioned elements:
-  // https://drafts.fxtf.org/filter-effects-2/#backdrop-filter-operation
+  // https://drafts.csswg.org/filter-effects-2/#backdrop-filter-operation
   if (!is_document_element && style.HasNonInitialBackdropFilter()) {
     return true;
   }

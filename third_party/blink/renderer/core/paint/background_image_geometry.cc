@@ -221,7 +221,7 @@ SnappedAndUnsnappedOutsets BackgroundImageGeometry::ComputeDestRectAdjustments(
     case EFillBox::kFillBox:
     // Spec: For elements with associated CSS layout box, the used values for
     // fill-box compute to content-box.
-    // https://drafts.fxtf.org/css-masking/#the-mask-clip
+    // https://drafts.csswg.org/css-masking/#the-mask-clip
     case EFillBox::kContent:
       // If the PaddingOutsets are zero then this is equivalent to
       // kPadding and we should apply the snapping logic.
@@ -249,7 +249,7 @@ SnappedAndUnsnappedOutsets BackgroundImageGeometry::ComputeDestRectAdjustments(
     case EFillBox::kViewBox:
     // Spec: For elements with associated CSS layout box, ... stroke-box and
     // view-box compute to border-box.
-    // https://drafts.fxtf.org/css-masking/#the-mask-clip
+    // https://drafts.csswg.org/css-masking/#the-mask-clip
     case EFillBox::kBorder: {
       if (disallow_border_derived_adjustment) {
         // All adjustments remain 0.
@@ -291,7 +291,7 @@ BackgroundImageGeometry::ComputePositioningAreaAdjustments(
     case EFillBox::kFillBox:
     // Spec: For elements with associated CSS layout box, the used values for
     // fill-box compute to content-box.
-    // https://drafts.fxtf.org/css-masking/#the-mask-clip
+    // https://drafts.csswg.org/css-masking/#the-mask-clip
     case EFillBox::kContent:
       // If the PaddingOutsets are zero then this is equivalent to
       // kPadding and we should apply the snapping logic.
@@ -322,7 +322,7 @@ BackgroundImageGeometry::ComputePositioningAreaAdjustments(
     case EFillBox::kViewBox:
     // Spec: For elements with associated CSS layout box, ... stroke-box and
     // view-box compute to border-box.
-    // https://drafts.fxtf.org/css-masking/#the-mask-clip
+    // https://drafts.csswg.org/css-masking/#the-mask-clip
     case EFillBox::kBorder:
       // All adjustments remain 0.
       break;

@@ -1861,7 +1861,7 @@ String StylePropertySerializer::Get4Values(
 
 namespace {
 
-// Serialize clip and origin (https://drafts.fxtf.org/css-masking/#the-mask):
+// Serialize clip and origin (https://drafts.csswg.org/css-masking/#the-mask):
 // * If one <geometry-box> value and the no-clip keyword are present then
 //   <geometry-box> sets mask-origin and no-clip sets mask-clip to that value.
 // * If one <geometry-box> value and no no-clip keyword are present then

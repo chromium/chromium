@@ -2334,7 +2334,7 @@ void FragmentPaintPropertyTreeBuilder::UpdateEffect() {
       }
       // If the mask image is not valid, it must be treated as a transparent
       // black image layer. See
-      // https://drafts.fxtf.org/css-masking-1/#the-mask-image.
+      // https://drafts.csswg.org/css-masking-1/#the-mask-image.
       // MaskBoundingBox() may return nullopt for invalid mask image layers.
       // Note that AllImagesAreInvalid() also treats not-yet-loaded images as
       // invalid, so this also hides the element while its only mask image is

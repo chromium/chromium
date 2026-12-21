@@ -954,7 +954,7 @@
     // CSS 3 SHAPES
     "margin-box",
 
-    // https://drafts.fxtf.org/css-masking/#valdef-mask-clip-no-clip
+    // https://drafts.csswg.org/css-masking/#valdef-mask-clip-no-clip
     "no-clip",
 
     //

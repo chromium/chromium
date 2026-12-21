@@ -398,7 +398,7 @@ const CSSValueList* ComputedStyleUtils::ValuesForBackgroundShorthand(
 
 namespace {
 
-// Append clip and origin vals (https://drafts.fxtf.org/css-masking/#the-mask):
+// Append clip and origin vals (https://drafts.csswg.org/css-masking/#the-mask):
 // * If one <geometry-box> value and the no-clip keyword are present then
 //   <geometry-box> sets mask-origin and no-clip sets mask-clip to that value.
 // * If one <geometry-box> value and no no-clip keyword are present then
@@ -471,7 +471,7 @@ const CSSValueList* ComputedStyleUtils::ValuesForMaskShorthand(
     const LayoutObject* layout_object,
     bool allow_visited_style,
     CSSValuePhase value_phase) {
-  // Canonical order (https://drafts.fxtf.org/css-masking/#typedef-mask-layer):
+  // Canonical order (https://drafts.csswg.org/css-masking/#typedef-mask-layer):
   //   <mask-reference>              ||
   //   <position> [ / <bg-size> ]?   ||
   //   <repeat-style>                ||
