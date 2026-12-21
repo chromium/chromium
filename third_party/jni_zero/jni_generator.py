@@ -292,10 +292,15 @@ def _MangleMethodName(type_resolver, name, param_types):
 
 
 def _AssignMethodIdFunctionNames(type_resolver, called_by_natives):
-  # Mangle names for overloads with same number of parameters (for C++ function
-  # overloading).
+  # Mangle names for overloads with the same number of C++ parameters (for C++
+  # function overloading). Non-static methods take an implicit `obj` receiver
+  # (constructors already have static=True), so e.g. instance `dup()` and static
+  # `dup(FileDescriptor)` share the same C++ arity.
   def key(called_by_native):
-    return (called_by_native.name, len(called_by_native.params))
+    num_params = len(called_by_native.params)
+    if not called_by_native.static:
+      num_params += 1
+    return (called_by_native.name, num_params)
 
   method_counts = collections.Counter(key(x) for x in called_by_natives)
 

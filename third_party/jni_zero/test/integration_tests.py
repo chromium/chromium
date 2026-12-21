@@ -1027,6 +1027,38 @@ class MyFile {
       result = run_final([generic_pickle, wildcard_pickle])
       self.assertEqual(result.returncode, 0, result.stderr)
 
+  def testStaticAndInstanceOverloadMangling(self):
+    with tempfile.TemporaryDirectory() as tdir:
+      java_file = pathlib.Path(tdir) / 'Overloads.java'
+      java_file.write_text(
+          'package foo;\n'
+          'public class Overloads {\n'
+          '  @CalledByNative Overloads dup() { return null; }\n'
+          '  @CalledByNative static Overloads dup(Object fd) { return null; }\n'
+          '  @CalledByNative void set(boolean flag) {}\n'
+          '  @CalledByNative static void set(Object target, boolean flag) {}\n'
+          '  @CalledByNative void distinct(int x) {}\n'
+          '  @CalledByNative static void distinct(String s) {}\n'
+          '}\n')
+      options = CliOptions(input_files=[str(java_file)],
+                           output_dir=tdir,
+                           shared_header_files=['Overloads_shared_jni.h'],
+                           unshared_header_files=['Overloads_jni.h'])
+      subprocess.check_call(options.to_args())
+      header = pathlib.Path(tdir, 'Overloads_jni.h').read_text()
+
+      # Instance dup() and static dup(Object) both take 1 arg after env.
+      self.assertIn('Java_Overloads_dup(', header)
+      self.assertIn('Java_Overloads_dup__Object(', header)
+      # Instance set(boolean) and static set(Object, boolean) both take 2 args.
+      self.assertIn('Java_Overloads_set__boolean(', header)
+      self.assertIn('Java_Overloads_set__Object__boolean(', header)
+      self.assertNotIn('Java_Overloads_set(', header)
+      # Instance distinct(int) (2 args) and static distinct(String) (1 arg)
+      # have different C++ arities, so neither needs mangling.
+      self.assertEqual(header.count('static void Java_Overloads_distinct('), 2)
+      self.assertNotIn('Java_Overloads_distinct__', header)
+
 
 def _IterTests(suite):
   for item in suite:
