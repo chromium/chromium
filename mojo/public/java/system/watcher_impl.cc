@@ -34,7 +34,7 @@ class WatcherImpl {
   ~WatcherImpl() = default;
 
   int32_t Start(JNIEnv* env,
-                JavaRef<jobject> obj,
+                JavaRef<JWatcherImpl> obj,
                 int64_t mojo_handle,
                 int32_t signals) {
     java_watcher_.Reset(env, obj);
@@ -61,7 +61,7 @@ class WatcherImpl {
   void OnHandleReady(MojoResult result) {
     DCHECK(!java_watcher_.is_null());
 
-    jni_zero::ScopedJavaGlobalRef<jobject> java_watcher_preserver;
+    jni_zero::ScopedJavaGlobalRef<JWatcherImpl> java_watcher_preserver;
     if (result == MOJO_RESULT_CANCELLED) {
       java_watcher_preserver = std::move(java_watcher_);
     }
@@ -73,7 +73,7 @@ class WatcherImpl {
   }
 
   SimpleWatcher watcher_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_watcher_;
+  jni_zero::ScopedJavaGlobalRef<JWatcherImpl> java_watcher_;
 };
 
 }  // namespace
@@ -83,7 +83,7 @@ static int64_t JNI_WatcherImpl_CreateWatcher(JNIEnv* env) {
 }
 
 static int32_t JNI_WatcherImpl_Start(JNIEnv* env,
-                                     JavaRef<jobject> obj,
+                                     JavaRef<JWatcherImpl> obj,
                                      int64_t watcher_ptr,
                                      int64_t mojo_handle,
                                      int32_t signals) {

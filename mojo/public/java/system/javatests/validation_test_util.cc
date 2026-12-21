@@ -25,9 +25,8 @@ using jni_zero::ScopedJavaLocalRef;
 namespace mojo {
 namespace android {
 
-static ScopedJavaLocalRef<jobject> JNI_ValidationTestUtil_ParseData(
-    JNIEnv* env,
-    JavaRef<jstring> data_as_string) {
+static ScopedJavaLocalRef<JValidationTestUtil_Data>
+JNI_ValidationTestUtil_ParseData(JNIEnv* env, JavaRef<jstring> data_as_string) {
   std::string input =
       base::android::ConvertJavaStringToUTF8(env, data_as_string);
   std::vector<uint8_t> data;
