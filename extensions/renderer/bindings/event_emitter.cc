@@ -249,7 +249,6 @@ v8::Local<v8::Value> EventEmitter::DispatchSync(
   v8::LocalVector<v8::Function> listeners =
       listeners_->GetListeners(std::move(filter), context);
 
-  JSRunner* js_runner = JSRunner::Get(context);
   v8::Isolate* isolate = v8::Isolate::GetCurrent();
   DCHECK(context == isolate->GetCurrentContext());
 
@@ -266,12 +265,19 @@ v8::Local<v8::Value> EventEmitter::DispatchSync(
 
   v8::TryCatch try_catch(isolate);
   for (const auto& listener : listeners) {
+    // Re-check context validity before running each listener, since any prior
+    // operation in the loop could have invalidated the context and freed its
+    // JSRunner.
+    if (!binding::IsContextValid(context)) {
+      return v8::Undefined(isolate);
+    }
+
     // NOTE(devlin): Technically, any listener here could suspend JS execution
     // (through e.g. calling alert() or print()). That should suspend this
     // message loop as well (though a nested message loop will run). This is a
     // bit ugly, but should hopefully be safe.
     v8::MaybeLocal<v8::Value> maybe_result =
-        js_runner->RunJSFunctionSync(listener, context, *args);
+        JSRunner::Get(context)->RunJSFunctionSync(listener, context, *args);
 
     // Any of the listeners could invalidate the context. If that happens,
     // bail out.
@@ -297,6 +303,10 @@ v8::Local<v8::Value> EventEmitter::DispatchSync(
         JSRunner::Get(context)->RunJSFunctionSync(
             listener_error_callback_function, context,
             listener_error_callback_argument);
+        if (!binding::IsContextValid(context)) {
+          context.Clear();
+          break;
+        }
       }
       // NOTE: Keep in sync with `kEventHandlerErrorMessage` in
       // //extensions/renderer/resources/web_request_event.js.
