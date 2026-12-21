@@ -17,6 +17,7 @@ import {KeywordModeEntryMethod, KeywordModeManager} from './keyword_mode_manager
 import {SearchboxBrowserProxy} from './searchbox_browser_proxy.js';
 import type {SearchboxDropdownElement} from './searchbox_dropdown.js';
 import type {SearchboxInputElement} from './searchbox_input.js';
+import type {MatchExecuteActionEvent} from './searchbox_match.js';
 import {kDefaultSelection} from './searchbox_match.js';
 import type {SearchboxSelectionMixinInterface} from './searchbox_selection_mixin.js';
 import {SearchboxSelectionMixin, selectionsEqual} from './searchbox_selection_mixin.js';
@@ -264,6 +265,16 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
         this.onMatchDeletionRequested_(
             hasSelectedMatch ? (e as CustomEvent<number|null>).detail : null);
       });
+      this.searchboxEventTracker_.add(
+          this, 'match-execute-action', (e: Event) => {
+            // Cancel the event so SearchboxMatchElement does not fall back to
+            // calling pageHandler().executeAction() directly, allowing the host
+            // to handle action execution via executeAction().
+            e.preventDefault();
+            const {matchIndex, actionIndex, destinationUrl, event} =
+                (e as MatchExecuteActionEvent).detail;
+            this.executeAction(matchIndex, actionIndex, destinationUrl, event);
+          });
       // Listen for 'keyup' on window to reliably catch Control key releases
       // even if the user clicks outside the searchbox while holding Control.
       this.searchboxEventTracker_.add(window, 'keyup', (e: Event) => {
@@ -964,10 +975,9 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
         e.preventDefault();
         const action = this.selectedMatch?.actions[this.selection.actionIndex];
         if (action) {
-          this.pageHandler().executeAction(
+          this.executeAction(
               this.selection.line, this.selection.actionIndex,
-              this.selectedMatch!.destinationUrl, mojoTimeTicks(Date.now()), 0,
-              e.altKey, e.ctrlKey, e.metaKey, e.shiftKey);
+              this.selectedMatch!.destinationUrl, e);
         }
         return true;
       }
@@ -1560,6 +1570,16 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
       this.activeQueryId = this.nextQueryId_ - 1;
     }
 
+    executeAction(
+        matchIndex: number, actionIndex: number,
+        destinationUrl: AutocompleteMatch['destinationUrl'],
+        e: KeyboardEvent|MouseEvent) {
+      this.pageHandler().executeAction(
+          matchIndex, actionIndex, destinationUrl, mojoTimeTicks(Date.now()),
+          (e as MouseEvent).button || 0, e.altKey, e.ctrlKey, e.metaKey,
+          e.shiftKey);
+    }
+
     /** Asks the backend to delete `match`, the match at `line`. */
     private deleteMatch_(line: number, match: AutocompleteMatch) {
       this.onMatchDeletionRequested_(line);
@@ -1605,6 +1625,10 @@ export interface SearchboxMixinInterface extends
   acceptInlineAutocomplete(e: KeyboardEvent): boolean;
   clearAutocompleteMatches(): void;
   computeMatchFillIntoEdit(match: AutocompleteMatch): string;
+  executeAction(
+      matchIndex: number, actionIndex: number,
+      destinationUrl: AutocompleteMatch['destinationUrl'],
+      e: KeyboardEvent|MouseEvent): void;
   fillInputForSelection(selection: OmniboxPopupSelection): void;
   getDropdownElement(): SearchboxDropdownElement;
   getInputElement(): SearchboxInputElement;
