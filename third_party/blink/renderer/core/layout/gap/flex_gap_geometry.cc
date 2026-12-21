@@ -186,14 +186,32 @@ void FlexGapGeometry::GenerateMainIntersectionList(
     }
   };
 
-  wtf_size_t cross_gaps_before_current_idx =
-      has_cross_gaps_before ? main_gap.GetCrossGapBeforeStart() : kNotFound;
-  wtf_size_t cross_gaps_before_end_idx =
-      has_cross_gaps_before ? main_gap.GetCrossGapBeforeEnd() : 0;
-  wtf_size_t cross_gaps_after_current_idx =
-      has_cross_gaps_after ? main_gap.GetCrossGapAfterStart() : kNotFound;
-  wtf_size_t cross_gaps_after_end_idx =
-      has_cross_gaps_after ? main_gap.GetCrossGapAfterEnd() : 0;
+  // `GetCrossGaps()` keeps each flex line's cross gaps in line item order,
+  // which can differ from main-axis offset order with negative margins.
+  auto CollectSortedOffsets = [&](wtf_size_t start, wtf_size_t count,
+                                  Vector<LayoutUnit, 16>& offsets) {
+    offsets.ReserveInitialCapacity(count);
+    for (wtf_size_t i = start; i < start + count; ++i) {
+      offsets.push_back(GetCrossGaps()[i].GetGapOffset(cross_direction));
+    }
+    if (!std::ranges::is_sorted(offsets)) {
+      std::ranges::sort(offsets);
+    }
+  };
+
+  Vector<LayoutUnit, 16> before_offsets;
+  if (has_cross_gaps_before) {
+    CollectSortedOffsets(main_gap.GetCrossGapBeforeStart(),
+                         num_cross_gaps_before, before_offsets);
+  }
+  Vector<LayoutUnit, 16> after_offsets;
+  if (has_cross_gaps_after) {
+    CollectSortedOffsets(main_gap.GetCrossGapAfterStart(), num_cross_gaps_after,
+                         after_offsets);
+  }
+
+  wtf_size_t cross_gaps_before_current_idx = 0;
+  wtf_size_t cross_gaps_after_current_idx = 0;
 
   // Merge the cross gaps before and after the main gap into `intersections`,
   // ordered by offset. Intersections that don't overlap or overlap uniformly
@@ -201,14 +219,12 @@ void FlexGapGeometry::GenerateMainIntersectionList(
   // Non-uniform overlaps produce an overlap window bounded by two
   // `GapIntersection`s: one with an `kWindowOpen` state and one with a
   // `kWindowClose` state. See `OverlapWindowState` for details on each value.
-  while (cross_gaps_before_current_idx <= cross_gaps_before_end_idx &&
-         cross_gaps_after_current_idx <= cross_gaps_after_end_idx) {
+  while (cross_gaps_before_current_idx < before_offsets.size() &&
+         cross_gaps_after_current_idx < after_offsets.size()) {
     LayoutUnit cross_gap_before_offset =
-        GetCrossGaps()[cross_gaps_before_current_idx].GetGapOffset(
-            cross_direction);
+        before_offsets[cross_gaps_before_current_idx];
     LayoutUnit cross_gap_after_offset =
-        GetCrossGaps()[cross_gaps_after_current_idx].GetGapOffset(
-            cross_direction);
+        after_offsets[cross_gaps_after_current_idx];
 
     // "before"/"after" indicates which side of the main gap the cross gap
     // belongs to, not its position along the main axis. A cross gap from
@@ -232,18 +248,14 @@ void FlexGapGeometry::GenerateMainIntersectionList(
   }
 
   // Process intersections for whichever list still has remaining elements.
-  while (cross_gaps_before_current_idx <= cross_gaps_before_end_idx) {
-    ProcessCrossGapIntersection(
-        GetCrossGaps()[cross_gaps_before_current_idx].GetGapOffset(
-            cross_direction),
-        /*is_above_main_gap=*/true);
+  while (cross_gaps_before_current_idx < before_offsets.size()) {
+    ProcessCrossGapIntersection(before_offsets[cross_gaps_before_current_idx],
+                                /*is_above_main_gap=*/true);
     ++cross_gaps_before_current_idx;
   }
-  while (cross_gaps_after_current_idx <= cross_gaps_after_end_idx) {
-    ProcessCrossGapIntersection(
-        GetCrossGaps()[cross_gaps_after_current_idx].GetGapOffset(
-            cross_direction),
-        /*is_above_main_gap=*/false);
+  while (cross_gaps_after_current_idx < after_offsets.size()) {
+    ProcessCrossGapIntersection(after_offsets[cross_gaps_after_current_idx],
+                                /*is_above_main_gap=*/false);
     ++cross_gaps_after_current_idx;
   }
 

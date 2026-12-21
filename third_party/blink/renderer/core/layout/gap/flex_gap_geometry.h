@@ -92,6 +92,9 @@ class CORE_EXPORT FlexGapGeometry final : public GapGeometry {
   // content edges and:
   // 1. Cross gaps that appear before the main gap
   // 2. Cross gaps that appear after the main gap
+  // The cross gap intersections are in main-axis offset order. This order can
+  // differ from the order of `GetCrossGaps()`, which keeps each flex line's
+  // cross gaps in line item order (for example, with negative margins).
   void GenerateMainIntersectionList(
       GridTrackSizingDirection direction,
       wtf_size_t gap_index,
