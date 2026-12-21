@@ -284,9 +284,8 @@ public class ImeAdapterImpl
     }
 
     /**
-     * Get {@link ImeAdapter} object used for the give WebContents. {@link #create()} should precede
-     * any calls to this. Returns null if the web contents are not initialized or if UserDataHost
-     * can't be found.
+     * Get {@link ImeAdapter} object used for the given WebContents. Returns null if the web
+     * contents are not initialized or if UserDataHost can't be found.
      *
      * @param webContents {@link WebContents} object.
      * @return {@link ImeAdapter} object.
