@@ -603,7 +603,6 @@ void WebTestControlHost::PrepareForWebTest(const TestInfo& test_info) {
         browser_context, GURL(url::kAboutBlankURL), nullptr, window_size);
     WebContentsObserver::Observe(main_window_->web_contents());
 
-    default_prefs_ = main_window_->web_contents()->GetOrCreateWebPreferences();
     default_accept_languages_ = main_window_->web_contents()
                                     ->GetMutableRendererPrefs()
                                     ->accept_languages;
@@ -623,7 +622,10 @@ void WebTestControlHost::PrepareForWebTest(const TestInfo& test_info) {
 
     SetAcceptLanguages(default_accept_languages_);
 
-    main_window_->web_contents()->SetWebPreferences(default_prefs_);
+    // Recompute default preferences from current state so overrides from the
+    // previous test are cleared without overwriting later environment updates
+    // (such as input device detection).
+    main_window_->web_contents()->OnWebPreferencesChanged();
 
     main_window_->web_contents()->WasShown();
   }

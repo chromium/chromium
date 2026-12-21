@@ -392,9 +392,6 @@ class WebTestControlHost
   bool wpt_print_mode_;
   bool protocol_mode_ = false;
 
-  // Stores the default test-adapted WebPreferences which is then used to fully
-  // reset the main window's preferences if and when it is reused.
-  blink::web_pref::WebPreferences default_prefs_;
   std::string default_accept_languages_;
 
   // True if the WebPreferences of newly created RenderViewHost should be
