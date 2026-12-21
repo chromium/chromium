@@ -4,6 +4,7 @@
 
 #include "content/public/browser/desktop_capture.h"
 
+#include <atomic>
 #include <memory>
 #include <utility>
 
@@ -12,11 +13,14 @@
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/ref_counted.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/threading/platform_thread.h"
 #include "base/time/time.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/desktop_media_id.h"
@@ -166,6 +170,72 @@ TEST_F(DesktopCaptureTest, CancelBeforeCapture) {
 
   // The callback should NOT have run because the request was cancelled.
   EXPECT_FALSE(callback_run);
+}
+
+TEST_F(DesktopCaptureTest, CapturerStartCaptureAndDestructionRunOnSameThread) {
+  struct ThreadAffinityState
+      : public base::RefCountedThreadSafe<ThreadAffinityState> {
+    std::atomic<base::PlatformThreadId> start_thread_id{base::kInvalidThreadId};
+    std::atomic<base::PlatformThreadId> capture_thread_id{
+        base::kInvalidThreadId};
+    std::atomic<base::PlatformThreadId> destroy_thread_id{
+        base::kInvalidThreadId};
+
+   private:
+    friend class base::RefCountedThreadSafe<ThreadAffinityState>;
+    ~ThreadAffinityState() = default;
+  };
+
+  class ThreadRecordingDesktopCapturer : public FakeDesktopCapturer {
+   public:
+    explicit ThreadRecordingDesktopCapturer(
+        scoped_refptr<ThreadAffinityState> state)
+        : state_(std::move(state)) {}
+    ~ThreadRecordingDesktopCapturer() override {
+      state_->destroy_thread_id.store(base::PlatformThread::CurrentId(),
+                                      std::memory_order_release);
+    }
+
+    void Start(Callback* callback) override {
+      state_->start_thread_id.store(base::PlatformThread::CurrentId(),
+                                    std::memory_order_release);
+      FakeDesktopCapturer::Start(callback);
+    }
+
+    void CaptureFrame() override {
+      state_->capture_thread_id.store(base::PlatformThread::CurrentId(),
+                                      std::memory_order_release);
+      FakeDesktopCapturer::CaptureFrame();
+    }
+
+   private:
+    scoped_refptr<ThreadAffinityState> state_;
+  };
+
+  auto state = base::MakeRefCounted<ThreadAffinityState>();
+  base::RunLoop stop_run_loop;
+
+  auto fake_capturer = std::make_unique<ThreadRecordingDesktopCapturer>(state);
+  fake_capturer->set_on_stopped_closure(stop_run_loop.QuitClosure());
+  ScopedDesktopCapturerForTesting scoped_capturer(std::move(fake_capturer));
+
+  base::test::TestFuture<const SkBitmap&> future;
+  auto request = CaptureScreenshot(
+      DesktopMediaID(DesktopMediaID::TYPE_SCREEN, 123), future.GetCallback());
+  ASSERT_TRUE(request);
+  EXPECT_FALSE(future.Get().empty());
+
+  request.reset();
+  stop_run_loop.Run();
+
+  const base::PlatformThreadId start_thread_id =
+      state->start_thread_id.load(std::memory_order_acquire);
+  EXPECT_NE(start_thread_id, base::kInvalidThreadId);
+  EXPECT_NE(start_thread_id, base::PlatformThread::CurrentId());
+  EXPECT_EQ(state->capture_thread_id.load(std::memory_order_acquire),
+            start_thread_id);
+  EXPECT_EQ(state->destroy_thread_id.load(std::memory_order_acquire),
+            start_thread_id);
 }
 
 #if BUILDFLAG(IS_MAC)

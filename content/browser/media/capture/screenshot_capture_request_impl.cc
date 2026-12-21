@@ -8,9 +8,10 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/functional/bind.h"
 #include "base/memory/ref_counted.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/no_destructor.h"
-#include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
@@ -76,7 +77,11 @@ class ScreenshotCaptureRequestImpl : public ScreenshotCaptureRequest {
           callback_(std::move(callback)),
           caller_task_runner_(
               base::SingleThreadTaskRunner::GetCurrentDefault()),
-          capturer_task_runner_(base::ThreadPool::CreateSequencedTaskRunner(
+          // WebRTC desktop capturers (e.g. `ScreenCapturerMac`) enforce OS
+          // thread affinity across `Start()`, `CaptureFrame()`, and
+          // destruction, so all capturer operations must run on a single
+          // thread rather than an arbitrary thread-pool sequence.
+          capturer_task_runner_(base::ThreadPool::CreateSingleThreadTaskRunner(
               {base::MayBlock(), base::TaskPriority::USER_VISIBLE})) {}
 
     void Start() {
@@ -96,7 +101,7 @@ class ScreenshotCaptureRequestImpl : public ScreenshotCaptureRequest {
     // webrtc::DesktopCapturer::Callback (called on background thread):
     void OnCaptureResult(webrtc::DesktopCapturer::Result result,
                          std::unique_ptr<webrtc::DesktopFrame> frame) override {
-      CHECK(capturer_task_runner_->RunsTasksInCurrentSequence(),
+      CHECK(capturer_task_runner_->BelongsToCurrentThread(),
             base::NotFatalUntil::M160);
       SkBitmap bitmap;
       if (result == webrtc::DesktopCapturer::Result::SUCCESS && frame) {
@@ -124,7 +129,7 @@ class ScreenshotCaptureRequestImpl : public ScreenshotCaptureRequest {
     ~CaptureWorker() override = default;
 
     void StartAndCaptureOnBackgroundThread() {
-      CHECK(capturer_task_runner_->RunsTasksInCurrentSequence(),
+      CHECK(capturer_task_runner_->BelongsToCurrentThread(),
             base::NotFatalUntil::M160);
       if (!capturer_) {
         caller_task_runner_->PostTask(
@@ -137,13 +142,13 @@ class ScreenshotCaptureRequestImpl : public ScreenshotCaptureRequest {
     }
 
     void StopOnBackgroundThread() {
-      CHECK(capturer_task_runner_->RunsTasksInCurrentSequence(),
+      CHECK(capturer_task_runner_->BelongsToCurrentThread(),
             base::NotFatalUntil::M160);
       capturer_.reset();
     }
 
     void RunCallbackOnCallerThread(SkBitmap bitmap) {
-      CHECK(caller_task_runner_->RunsTasksInCurrentSequence(),
+      CHECK(caller_task_runner_->BelongsToCurrentThread(),
             base::NotFatalUntil::M160);
       if (callback_) {
         std::move(callback_).Run(bitmap);
@@ -154,7 +159,7 @@ class ScreenshotCaptureRequestImpl : public ScreenshotCaptureRequest {
     base::OnceCallback<void(const SkBitmap&)> callback_;
 
     scoped_refptr<base::SingleThreadTaskRunner> caller_task_runner_;
-    scoped_refptr<base::SequencedTaskRunner> capturer_task_runner_;
+    scoped_refptr<base::SingleThreadTaskRunner> capturer_task_runner_;
   };
 
   THREAD_CHECKER(thread_checker_);
