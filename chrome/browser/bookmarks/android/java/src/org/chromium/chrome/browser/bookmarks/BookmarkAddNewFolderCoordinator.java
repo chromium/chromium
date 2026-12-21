@@ -16,6 +16,7 @@ import android.widget.EditText;
 
 import org.chromium.base.ui.KeyboardUtils;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.ui.base.KeyNavigationUtil;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
@@ -47,7 +48,10 @@ public class BookmarkAddNewFolderCoordinator {
      * Show the dialog for the given parent. If the parent is the root, then the folder will be
      * created under "other bookmarks".
      */
-    public void show(BookmarkId parent) {
+    public void show(@Nullable BookmarkId parent) {
+        BookmarkId targetParent = resolveTargetParent(parent);
+        if (targetParent == null) return;
+
         View customView =
                 LayoutInflater.from(mContext)
                         .inflate(R.layout.bookmark_add_new_folder_input_layout, /* root= */ null);
@@ -66,39 +70,71 @@ public class BookmarkAddNewFolderCoordinator {
                     }
                 };
 
-        ModalDialogProperties.Controller dialogController =
-                new ModalDialogProperties.Controller() {
-                    @Override
-                    public void onClick(PropertyModel model, int buttonType) {
-                        if (buttonType == ModalDialogProperties.ButtonType.POSITIVE
-                                && !folderTitle.validate()) {
-                            folderTitle.requestFocus();
-                            return;
-                        }
+        class DialogLifecycle extends BookmarkModelObserver
+                implements ModalDialogProperties.Controller {
+            private @Nullable PropertyModel mDialogModel;
 
-                        final @DialogDismissalCause int cause;
-                        if (buttonType == ModalDialogProperties.ButtonType.POSITIVE) {
-                            addFolder(parent, folderTitle.getTrimmedText());
-                            cause = DialogDismissalCause.POSITIVE_BUTTON_CLICKED;
-                        } else {
-                            cause = DialogDismissalCause.NEGATIVE_BUTTON_CLICKED;
-                        }
+            void attach(PropertyModel dialogModel) {
+                mDialogModel = dialogModel;
+                mBookmarkModel.addObserver(this);
+            }
 
-                        mModalDialogManager.dismissDialog(model, cause);
+            @Override
+            public void bookmarkModelChanged() {
+                if (BookmarkUtils.canAddFolderToParent(mBookmarkModel, targetParent)) {
+                    return;
+                }
+                mBookmarkModel.removeObserver(this);
+                PropertyModel dialogModel = mDialogModel;
+                mDialogModel = null;
+                if (dialogModel != null) {
+                    mModalDialogManager.dismissDialog(
+                            dialogModel, DialogDismissalCause.ACTION_ON_DIALOG_NOT_POSSIBLE);
+                }
+            }
+
+            @Override
+            public void onClick(PropertyModel model, int buttonType) {
+                if (mDialogModel == null) return;
+                if (buttonType == ModalDialogProperties.ButtonType.POSITIVE
+                        && !folderTitle.validate()) {
+                    folderTitle.requestFocus();
+                    return;
+                }
+
+                mDialogModel = null;
+                final @DialogDismissalCause int cause;
+                if (buttonType == ModalDialogProperties.ButtonType.POSITIVE) {
+                    mBookmarkModel.removeObserver(this);
+                    if (BookmarkUtils.canAddFolderToParent(mBookmarkModel, targetParent)) {
+                        mBookmarkModel.addFolder(
+                                targetParent, /* index= */ 0, folderTitle.getTrimmedText());
+                        cause = DialogDismissalCause.POSITIVE_BUTTON_CLICKED;
+                    } else {
+                        cause = DialogDismissalCause.ACTION_ON_DIALOG_NOT_POSSIBLE;
                     }
+                } else {
+                    cause = DialogDismissalCause.NEGATIVE_BUTTON_CLICKED;
+                }
 
-                    @Override
-                    public void onDismiss(PropertyModel model, int dismissalCause) {
-                        folderTitleEditText
-                                .getViewTreeObserver()
-                                .removeOnWindowFocusChangeListener(windowFocusChangeListener);
-                    }
-                };
+                mModalDialogManager.dismissDialog(model, cause);
+            }
+
+            @Override
+            public void onDismiss(PropertyModel model, int dismissalCause) {
+                mDialogModel = null;
+                mBookmarkModel.removeObserver(this);
+                folderTitleEditText
+                        .getViewTreeObserver()
+                        .removeOnWindowFocusChangeListener(windowFocusChangeListener);
+            }
+        }
+        DialogLifecycle dialogLifecycle = new DialogLifecycle();
 
         Resources res = mContext.getResources();
         PropertyModel model =
                 new PropertyModel.Builder(ModalDialogProperties.ALL_KEYS)
-                        .with(ModalDialogProperties.CONTROLLER, dialogController)
+                        .with(ModalDialogProperties.CONTROLLER, dialogLifecycle)
                         .with(
                                 ModalDialogProperties.POSITIVE_BUTTON_TEXT,
                                 res.getString(R.string.app_banner_add))
@@ -118,7 +154,7 @@ public class BookmarkAddNewFolderCoordinator {
                 (view, actionId, event) -> {
                     if (event == null) {
                         if (actionId == EditorInfo.IME_ACTION_DONE) {
-                            dialogController.onClick(
+                            dialogLifecycle.onClick(
                                     model, ModalDialogProperties.ButtonType.POSITIVE);
                             return true;
                         }
@@ -126,7 +162,7 @@ public class BookmarkAddNewFolderCoordinator {
                     }
                     if (KeyNavigationUtil.isEnter(event) && event.hasNoModifiers()) {
                         if (KeyNavigationUtil.isActionDown(event)) {
-                            dialogController.onClick(
+                            dialogLifecycle.onClick(
                                     model, ModalDialogProperties.ButtonType.POSITIVE);
                         }
                         return true;
@@ -134,6 +170,7 @@ public class BookmarkAddNewFolderCoordinator {
                     return false;
                 });
 
+        dialogLifecycle.attach(model);
         mModalDialogManager.showDialog(model, ModalDialogType.APP);
         folderTitleEditText.requestFocus();
         if (folderTitleEditText.hasWindowFocus()) {
@@ -145,12 +182,16 @@ public class BookmarkAddNewFolderCoordinator {
         }
     }
 
-    private void addFolder(BookmarkId parent, String title) {
-        mBookmarkModel.addFolder(
+    private @Nullable BookmarkId resolveTargetParent(@Nullable BookmarkId parent) {
+        if (parent == null || !mBookmarkModel.isBookmarkModelLoaded()) {
+            return null;
+        }
+        BookmarkId targetParent =
                 parent.equals(mBookmarkModel.getRootFolderId())
                         ? mBookmarkModel.getOtherFolderId()
-                        : parent,
-                /* index= */ 0,
-                title);
+                        : parent;
+        return BookmarkUtils.canAddFolderToParent(mBookmarkModel, targetParent)
+                ? targetParent
+                : null;
     }
 }

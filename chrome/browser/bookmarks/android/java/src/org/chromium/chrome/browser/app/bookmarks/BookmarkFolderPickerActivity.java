@@ -123,9 +123,7 @@ public class BookmarkFolderPickerActivity extends SynchronousInitializationActiv
                                 this, BookmarkRowDisplayPref.VISUAL));
         BookmarkAddNewFolderCoordinator addNewFolderCoordinator =
                 new BookmarkAddNewFolderCoordinator(
-                        this,
-                        new ModalDialogManager(new AppModalPresenter(this), ModalDialogType.APP),
-                        bookmarkModel);
+                        this, assumeNonNull(getModalDialogManager()), bookmarkModel);
         mBookmarkUiPrefs = new BookmarkUiPrefs(UserPrefs.get(profile.getOriginalProfile()));
         ShoppingService shoppingService = ShoppingServiceFactory.getForProfile(profile);
         boolean isFromBookmarkDialog =
@@ -311,6 +309,11 @@ public class BookmarkFolderPickerActivity extends SynchronousInitializationActiv
         }
 
         super.onDestroy();
+    }
+
+    @Override
+    protected ModalDialogManager createModalDialogManager() {
+        return new ModalDialogManager(new AppModalPresenter(this), ModalDialogType.APP);
     }
 
     @Override

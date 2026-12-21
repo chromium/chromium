@@ -460,6 +460,7 @@ public class BookmarkManagerCoordinator
         if (mDesktopNavigationCoordinator != null) {
             mDesktopNavigationCoordinator.destroy();
         }
+        mModalDialogManager.destroy();
     }
 
     /** Returns the view that shows the main bookmarks UI. */

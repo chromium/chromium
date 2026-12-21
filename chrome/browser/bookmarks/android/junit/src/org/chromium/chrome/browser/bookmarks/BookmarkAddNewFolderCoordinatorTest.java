@@ -12,6 +12,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import android.content.Context;
@@ -39,12 +40,15 @@ import org.robolectric.android.controller.ActivityController;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.components.bookmarks.BookmarkId;
+import org.chromium.components.bookmarks.BookmarkItem;
+import org.chromium.components.bookmarks.BookmarkType;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modaldialog.ModalDialogManager.ModalDialogType;
 import org.chromium.ui.modaldialog.ModalDialogProperties;
 import org.chromium.ui.modelutil.PropertyModel;
+import org.chromium.url.JUnitTestGURLs;
 
 /** Unit tests for {@link BookmarkAddNewFolderCoordinator}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -57,6 +61,7 @@ public class BookmarkAddNewFolderCoordinatorTest {
     @Mock private BookmarkId mRootFolderId;
     @Mock private BookmarkId mOtherFolderId;
     @Captor private ArgumentCaptor<PropertyModel> mModelCaptor;
+    @Captor private ArgumentCaptor<BookmarkModelObserver> mObserverCaptor;
 
     private ActivityController<TestActivity> mActivityController;
     private BookmarkAddNewFolderCoordinator mAddNewFolderCoordinator;
@@ -69,11 +74,34 @@ public class BookmarkAddNewFolderCoordinatorTest {
         mContext = mActivityController.setup().get();
 
         // Setup the bookmark model ids/items.
+        doReturn(true).when(mBookmarkModel).isBookmarkModelLoaded();
+        doReturn(true).when(mBookmarkModel).isEditBookmarksEnabled();
         doReturn(mRootFolderId).when(mBookmarkModel).getRootFolderId();
         doReturn(mOtherFolderId).when(mBookmarkModel).getOtherFolderId();
+        doReturn(makeItem(mUserBokmarkId, /* isFolder= */ true))
+                .when(mBookmarkModel)
+                .getBookmarkById(mUserBokmarkId);
+        doReturn(makeItem(mOtherFolderId, /* isFolder= */ true))
+                .when(mBookmarkModel)
+                .getBookmarkById(mOtherFolderId);
 
         mAddNewFolderCoordinator =
                 new BookmarkAddNewFolderCoordinator(mContext, mModalDialogManager, mBookmarkModel);
+    }
+
+    private BookmarkItem makeItem(BookmarkId id, boolean isFolder) {
+        return new BookmarkItem(
+                id,
+                isFolder ? "Folder" : "Page",
+                isFolder ? null : JUnitTestGURLs.EXAMPLE_URL,
+                isFolder,
+                mRootFolderId,
+                /* isEditable= */ true,
+                /* isManaged= */ false,
+                /* dateAdded= */ 0,
+                /* read= */ false,
+                /* dateLastOpened= */ 0,
+                /* isAccountBookmark= */ false);
     }
 
     @After
@@ -230,5 +258,99 @@ public class BookmarkAddNewFolderCoordinatorTest {
         verify(mBookmarkModel).addFolder(mUserBokmarkId, /* index= */ 0, "user folder");
         verify(mModalDialogManager)
                 .dismissDialog(model, DialogDismissalCause.POSITIVE_BUTTON_CLICKED);
+    }
+
+    @Test
+    public void testShow_rejectsNullAndInvalidParent() {
+        doReturn(false).when(mBookmarkModel).isBookmarkModelLoaded();
+        mAddNewFolderCoordinator.show(mUserBokmarkId);
+        verify(mBookmarkModel, never()).getRootFolderId();
+
+        doReturn(true).when(mBookmarkModel).isBookmarkModelLoaded();
+        mAddNewFolderCoordinator.show(/* parent= */ null);
+        mAddNewFolderCoordinator.show(new BookmarkId(/* id= */ 98, BookmarkType.NORMAL));
+        BookmarkId urlId = new BookmarkId(/* id= */ 99, BookmarkType.NORMAL);
+        doReturn(makeItem(urlId, /* isFolder= */ false))
+                .when(mBookmarkModel)
+                .getBookmarkById(urlId);
+        mAddNewFolderCoordinator.show(urlId);
+
+        verify(mModalDialogManager, never())
+                .showDialog(/* model= */ any(), /* dialogType= */ anyInt());
+        verify(mBookmarkModel, never()).addObserver(any());
+    }
+
+    private PropertyModel showDialogWithTitle(int showCount) {
+        mAddNewFolderCoordinator.show(mUserBokmarkId);
+        verify(mModalDialogManager, times(showCount))
+                .showDialog(mModelCaptor.capture(), eq(ModalDialogType.APP));
+        verify(mBookmarkModel, times(showCount)).addObserver(mObserverCaptor.capture());
+        PropertyModel model = mModelCaptor.getValue();
+        BookmarkTextInputLayout folderTitle =
+                model.get(ModalDialogProperties.CUSTOM_VIEW).findViewById(R.id.folder_title);
+        folderTitle.getEditText().setText("user folder");
+        return model;
+    }
+
+    @Test
+    public void testConcurrentParentDeletion_dismissesDialogAndSkipsAddFolder() {
+        PropertyModel model = showDialogWithTitle(/* showCount= */ 1);
+        BookmarkModelObserver observer = mObserverCaptor.getValue();
+
+        // Unrelated model edits keep the dialog open; deleting target parent dismisses it.
+        observer.bookmarkModelChanged();
+        verify(mModalDialogManager, never())
+                .dismissDialog(/* model= */ any(), /* dismissalCause= */ anyInt());
+
+        doReturn(/* toBeReturned= */ null).when(mBookmarkModel).getBookmarkById(mUserBokmarkId);
+        observer.bookmarkModelChanged();
+        verify(mBookmarkModel).removeObserver(observer);
+
+        // A racing positive click after observer dismissal skips addFolder() and second dismiss.
+        model.get(ModalDialogProperties.CONTROLLER)
+                .onClick(model, ModalDialogProperties.ButtonType.POSITIVE);
+        verify(mModalDialogManager)
+                .dismissDialog(model, DialogDismissalCause.ACTION_ON_DIALOG_NOT_POSSIBLE);
+
+        // Cancel dismissal unregisters the observer and blocks post-dismiss submit on valid parent.
+        doReturn(makeItem(mUserBokmarkId, /* isFolder= */ true))
+                .when(mBookmarkModel)
+                .getBookmarkById(mUserBokmarkId);
+        PropertyModel secondModel = showDialogWithTitle(/* showCount= */ 2);
+        secondModel
+                .get(ModalDialogProperties.CONTROLLER)
+                .onDismiss(secondModel, DialogDismissalCause.NEGATIVE_BUTTON_CLICKED);
+        verify(mBookmarkModel).removeObserver(mObserverCaptor.getValue());
+        secondModel
+                .get(ModalDialogProperties.CONTROLLER)
+                .onClick(secondModel, ModalDialogProperties.ButtonType.POSITIVE);
+        verify(mBookmarkModel, never())
+                .addFolder(/* parent= */ any(), /* index= */ anyInt(), /* title= */ any());
+    }
+
+    @Test
+    public void testSubmit_invalidParentWithoutObserverAndDuplicateClick() {
+        PropertyModel model = showDialogWithTitle(/* showCount= */ 1);
+        doReturn(/* toBeReturned= */ null).when(mBookmarkModel).getBookmarkById(mUserBokmarkId);
+        model.get(ModalDialogProperties.CONTROLLER)
+                .onClick(model, ModalDialogProperties.ButtonType.POSITIVE);
+        verify(mBookmarkModel).removeObserver(mObserverCaptor.getValue());
+        verify(mBookmarkModel, never())
+                .addFolder(/* parent= */ any(), /* index= */ anyInt(), /* title= */ any());
+        verify(mModalDialogManager)
+                .dismissDialog(model, DialogDismissalCause.ACTION_ON_DIALOG_NOT_POSSIBLE);
+
+        // Duplicate positive click on a valid parent creates and dismisses only once.
+        doReturn(makeItem(mUserBokmarkId, /* isFolder= */ true))
+                .when(mBookmarkModel)
+                .getBookmarkById(mUserBokmarkId);
+        PropertyModel secondModel = showDialogWithTitle(/* showCount= */ 2);
+        ModalDialogProperties.Controller controller =
+                secondModel.get(ModalDialogProperties.CONTROLLER);
+        controller.onClick(secondModel, ModalDialogProperties.ButtonType.POSITIVE);
+        controller.onClick(secondModel, ModalDialogProperties.ButtonType.POSITIVE);
+        verify(mBookmarkModel).addFolder(mUserBokmarkId, /* index= */ 0, "user folder");
+        verify(mModalDialogManager)
+                .dismissDialog(secondModel, DialogDismissalCause.POSITIVE_BUTTON_CLICKED);
     }
 }
