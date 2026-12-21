@@ -94,7 +94,7 @@ std::vector<std::string> ToStringList(
 }
 
 #if BUILDFLAG(IS_ANDROID)
-jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaCoreAccountId(
+jni_zero::ScopedJavaLocalRef<JCoreAccountId> ConvertToJavaCoreAccountId(
     JNIEnv* env,
     const CoreAccountId& account_id) {
   CHECK(!account_id.empty());
@@ -104,7 +104,7 @@ jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaCoreAccountId(
 // Constructs a C++ CoreAccountId from the provided Java CoreAccountId.
 CoreAccountId ConvertFromJavaCoreAccountId(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_core_account_id) {
+    jni_zero::JavaRef<JCoreAccountId> j_core_account_id) {
   CHECK(j_core_account_id);
   return CoreAccountId::FromGaiaId(
       Java_CoreAccountId_getId(env, j_core_account_id));

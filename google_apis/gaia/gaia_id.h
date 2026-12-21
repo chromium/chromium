@@ -97,13 +97,13 @@ std::ostream& operator<<(std::ostream& out, const GaiaId& id);
 #if BUILDFLAG(IS_ANDROID)
 // Constructs a Java GaiaId from the provided C++ GaiaId.
 COMPONENT_EXPORT(GOOGLE_APIS)
-jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaGaiaId(
+jni_zero::ScopedJavaLocalRef<JGaiaId> ConvertToJavaGaiaId(
     JNIEnv* env,
     const GaiaId& gaia_id);
 
 // Constructs a C++ GaiaId from the provided Java GaiaId.
 COMPONENT_EXPORT(GOOGLE_APIS)
-GaiaId ConvertFromJavaGaiaId(JNIEnv* env, jni_zero::JavaRef<jobject> j_gaia_id);
+GaiaId ConvertFromJavaGaiaId(JNIEnv* env, jni_zero::JavaRef<JGaiaId> j_gaia_id);
 
 namespace jni_zero {
 

@@ -118,7 +118,7 @@ struct hash<CoreAccountId> {
 #if BUILDFLAG(IS_ANDROID)
 // Constructs a Java CoreAccountId from the provided C++ CoreAccountId.
 COMPONENT_EXPORT(GOOGLE_APIS)
-jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaCoreAccountId(
+jni_zero::ScopedJavaLocalRef<JCoreAccountId> ConvertToJavaCoreAccountId(
     JNIEnv* env,
     const CoreAccountId& account_id);
 
@@ -126,7 +126,7 @@ jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaCoreAccountId(
 COMPONENT_EXPORT(GOOGLE_APIS)
 CoreAccountId ConvertFromJavaCoreAccountId(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_core_account_id);
+    jni_zero::JavaRef<JCoreAccountId> j_core_account_id);
 
 namespace jni_zero {
 

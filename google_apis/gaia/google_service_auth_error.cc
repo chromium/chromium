@@ -347,7 +347,7 @@ GoogleServiceAuthError::GoogleServiceAuthError(Details details)
 // static
 GoogleServiceAuthError GoogleServiceAuthError::FromJavaObject(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_auth_error) {
+    jni_zero::JavaRef<JGoogleServiceAuthError> j_auth_error) {
   CHECK(j_auth_error);
   using GSAE = GoogleServiceAuthError;
 
@@ -372,20 +372,21 @@ GoogleServiceAuthError GoogleServiceAuthError::FromJavaObject(
     case GSAE::ACCOUNT_NOT_FOUND:
       return GSAE::CreateAccountNotFound();
     case GSAE::DEVICE_MANAGEMENT_ERROR: {
-      jni_zero::ScopedJavaLocalRef<jobject> j_details =
+      jni_zero::ScopedJavaLocalRef<JDeviceManagementErrorDetails> j_details =
           Java_GoogleServiceAuthError_getDeviceManagementErrorDetails(
               env, j_auth_error);
       return GSAE::FromDeviceManagementError(
           std::make_unique<gaia::AndroidDeviceManagementErrorDetails>(
-              jni_zero::ScopedJavaGlobalRef<jobject>(j_details)));
+              jni_zero::ScopedJavaGlobalRef<JDeviceManagementErrorDetails>(
+                  j_details)));
     }
     default:
       NOTREACHED();
   }
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> GoogleServiceAuthError::ToJavaObject(
-    JNIEnv* env) const {
+jni_zero::ScopedJavaLocalRef<JGoogleServiceAuthError>
+GoogleServiceAuthError::ToJavaObject(JNIEnv* env) const {
   if (state() == DEVICE_MANAGEMENT_ERROR) {
     const auto& details =
         static_cast<const gaia::AndroidDeviceManagementErrorDetails&>(

@@ -30,7 +30,7 @@ std::ostream& operator<<(std::ostream& out, const GaiaId& id) {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaGaiaId(
+jni_zero::ScopedJavaLocalRef<JGaiaId> ConvertToJavaGaiaId(
     JNIEnv* env,
     const GaiaId& gaia_id) {
   CHECK(!gaia_id.empty());
@@ -38,7 +38,7 @@ jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaGaiaId(
 }
 
 GaiaId ConvertFromJavaGaiaId(JNIEnv* env,
-                             jni_zero::JavaRef<jobject> j_gaia_id) {
+                             jni_zero::JavaRef<JGaiaId> j_gaia_id) {
   CHECK(j_gaia_id);
   return GaiaId(Java_GaiaId_toString(env, j_gaia_id));
 }

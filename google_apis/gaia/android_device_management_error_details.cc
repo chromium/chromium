@@ -14,7 +14,7 @@
 namespace gaia {
 
 AndroidDeviceManagementErrorDetails::AndroidDeviceManagementErrorDetails(
-    jni_zero::ScopedJavaGlobalRef<jobject> java_ref)
+    jni_zero::ScopedJavaGlobalRef<JDeviceManagementErrorDetails> java_ref)
     : java_ref_(std::move(java_ref)) {
   CHECK(java_ref_);
 }

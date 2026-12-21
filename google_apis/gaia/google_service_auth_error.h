@@ -258,9 +258,10 @@ class COMPONENT_EXPORT(GOOGLE_APIS) GoogleServiceAuthError {
 #if BUILDFLAG(IS_ANDROID)
   static GoogleServiceAuthError FromJavaObject(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> j_auth_error);
+      jni_zero::JavaRef<JGoogleServiceAuthError> j_auth_error);
 
-  jni_zero::ScopedJavaLocalRef<jobject> ToJavaObject(JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<JGoogleServiceAuthError> ToJavaObject(
+      JNIEnv* env) const;
 #endif  // BUILDFLAG(IS_ANDROID)
 
  private:
