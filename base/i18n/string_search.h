@@ -11,7 +11,6 @@
 #include <string>
 #include <string_view>
 
-#include "base/compiler_specific.h"
 #include "base/feature_list.h"
 #include "base/i18n/base_i18n_export.h"
 #include "base/memory/raw_ptr.h"
@@ -104,7 +103,7 @@ std::optional<StringSearchResult> StringSearch(
 // This class is for speeding up multiple StringSearch()
 // with the same |find_this| argument. |find_this| is passed as the constructor
 // argument, and precomputation for searching is done only at that time.
-class BASE_I18N_EXPORT GSL_POINTER FixedPatternStringSearch {
+class BASE_I18N_EXPORT FixedPatternStringSearch {
  public:
   FixedPatternStringSearch(std::u16string find_this, bool case_sensitive);
   FixedPatternStringSearch(std::u16string find_this,
@@ -133,8 +132,7 @@ class BASE_I18N_EXPORT GSL_POINTER FixedPatternStringSearch {
 // This class is for speeding up multiple StringSearchIgnoringCaseAndAccents()
 // with the same |find_this| argument. |find_this| is passed as the constructor
 // argument, and precomputation for searching is done only at that time.
-class BASE_I18N_EXPORT GSL_POINTER
-    FixedPatternStringSearchIgnoringCaseAndAccents {
+class BASE_I18N_EXPORT FixedPatternStringSearchIgnoringCaseAndAccents {
  public:
   explicit FixedPatternStringSearchIgnoringCaseAndAccents(
       std::u16string find_this);
@@ -152,7 +150,7 @@ class BASE_I18N_EXPORT GSL_POINTER
 
 // This class is for performing all matches of `find_this` in `in_this`.
 // `find_this` and `in_this` are passed as arguments in constructor.
-class BASE_I18N_EXPORT GSL_POINTER RepeatingStringSearch {
+class BASE_I18N_EXPORT RepeatingStringSearch {
  public:
   RepeatingStringSearch(std::u16string find_this,
                         std::u16string in_this,
