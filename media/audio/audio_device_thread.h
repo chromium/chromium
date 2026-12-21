@@ -95,6 +95,11 @@ class MEDIA_EXPORT AudioDeviceThread : public base::PlatformThread::Delegate {
   // Blocking call, see base/threading/thread_restrictions.h.
   ~AudioDeviceThread() override;
 
+  // Joins the audio thread without requesting shutdown, so tests can wait for
+  // the thread to exit on its own (e.g., after sending kExitSignal).
+  // Blocking call, see base/threading/thread_restrictions.h.
+  void JoinForTesting();
+
  private:
 #if BUILDFLAG(IS_APPLE)
   base::TimeDelta GetRealtimePeriod() final;

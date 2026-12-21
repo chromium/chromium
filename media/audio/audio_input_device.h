@@ -89,6 +89,8 @@ class MEDIA_EXPORT AudioInputDevice : public AudioCapturerSource,
   void SetOutputDeviceForAec(const std::string& output_device_id) override;
 
  private:
+  friend class AudioInputDeviceTest;
+
   ~AudioInputDevice() override;
 
   // Our audio thread callback class.  See source file for details.
@@ -126,6 +128,10 @@ class MEDIA_EXPORT AudioInputDevice : public AudioCapturerSource,
   // dead.
   void DetectedDeadInputStream();
 
+  // Stops and joins `audio_thread_` and resets `audio_callback_` and
+  // `alive_checker_`.
+  void StopAudioThread();
+
   AudioParameters audio_parameters_;
 
   const base::ThreadType thread_type_;
@@ -135,7 +141,9 @@ class MEDIA_EXPORT AudioInputDevice : public AudioCapturerSource,
   raw_ptr<CaptureCallback> callback_;
 
   // A pointer to the IPC layer that takes care of sending requests over to
-  // the stream implementation.  Only valid when state_ != IPC_CLOSED.
+  // the stream implementation. No IPC requests are made when
+  // `state_ == IPC_CLOSED`, though `ipc_` stays alive until destruction so any
+  // AudioProcessorControls* handed out in OnStreamCreated() remains valid.
   std::unique_ptr<AudioInputIPC> ipc_;
 
   // Current state. See comments for State enum above.

@@ -183,9 +183,13 @@ void AudioInputDevice::Stop() {
 
   // We can run into an issue where Stop is called right after
   // OnStreamCreated is called in cases where Start/Stop are called before we
-  // get the OnStreamCreated callback.  To handle that corner case, we call
-  // audio_thread_.reset(). In most cases, the thread will already be stopped.
-  //
+  // get the OnStreamCreated callback. To handle that corner case, we call
+  // StopAudioThread(). In most cases, the thread will already be stopped.
+  StopAudioThread();
+}
+
+void AudioInputDevice::StopAudioThread() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // |alive_checker_| must outlive |audio_callback_|.
   base::ScopedAllowBaseSyncPrimitivesOutsideBlockingScope allow_thread_join;
   audio_thread_.reset();
@@ -362,8 +366,20 @@ void AudioInputDevice::OnIPCClosed() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   TRACE_EVENT0("audio", "AudioInputDevice::OnIPCClosed");
 
+  const bool should_notify =
+      state_ >= CREATING_STREAM && had_error_ == kNoError &&
+      !(alive_checker_ && alive_checker_->DetectedDead());
   state_ = IPC_CLOSED;
-  ipc_.reset();
+  // Keep `ipc_` alive until ~AudioInputDevice() because OnStreamCreated() may
+  // have handed out a raw pointer from ipc_->GetProcessorControls() (which
+  // MojoAudioInputIPC implements on `this`) to `callback_`, and callers do not
+  // release that pointer until Stop() / teardown. All IPC calls on `ipc_` are
+  // gated on `state_ >= CREATING_STREAM`, and the IPC implementation has
+  // already closed its pipes before invoking OnIPCClosed().
+  StopAudioThread();
+  if (should_notify) {
+    callback_->OnCaptureStoppedExternally();
+  }
 }
 
 AudioInputDevice::~AudioInputDevice() {

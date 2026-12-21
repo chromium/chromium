@@ -79,6 +79,14 @@ class AudioCapturerSource
     // audio processor has been created.
     virtual void OnCaptureProcessorCreated(AudioProcessorControls* controls) {}
 
+    // Signals that capture was stopped from outside, on purpose and without an
+    // error. Never called as a result of Stop() or after OnCaptureError(). No
+    // more Capture() calls follow, and OnCaptureStarted() won't follow if it
+    // hasn't been called yet. The source can't be restarted; create a new one
+    // to capture again. Stop() must still be called before releasing the
+    // source.
+    virtual void OnCaptureStoppedExternally() {}
+
    protected:
     virtual ~CaptureCallback() {}
   };

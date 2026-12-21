@@ -38,8 +38,9 @@ class MEDIA_EXPORT AudioInputIPCDelegate {
 
   // Called when the AudioInputIPC object is going away and/or when the
   // IPC channel has been closed and no more IPC requests can be made.
-  // Implementations should delete their owned AudioInputIPC instance
-  // immediately.
+  // Implementations must not invoke further AudioInputIPC methods after this
+  // call, though they may defer deleting the AudioInputIPC instance until
+  // teardown if pointers such as GetProcessorControls() remain in use.
   virtual void OnIPCClosed() = 0;
 
  protected:

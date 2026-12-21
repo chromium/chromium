@@ -82,6 +82,14 @@ AudioDeviceThread::~AudioDeviceThread() {
   base::PlatformThread::Join(thread_handle_);
 }
 
+void AudioDeviceThread::JoinForTesting() {
+  if (thread_handle_.is_null()) {
+    return;
+  }
+  base::PlatformThread::Join(thread_handle_);
+  thread_handle_ = base::PlatformThreadHandle();
+}
+
 #if BUILDFLAG(IS_APPLE)
 base::TimeDelta AudioDeviceThread::GetRealtimePeriod() {
   return callback_->buffer_duration();
