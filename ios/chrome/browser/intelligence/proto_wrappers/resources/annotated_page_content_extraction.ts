@@ -215,8 +215,10 @@ interface HtmlElementWithDisabled extends HTMLElement {
 
 // Safe getters for prototype properties to prevent DOM stomping/clobbering.
 // DOM stomping is specifically a problem for node types that are
-// `LegacyOverrideBuiltIns`, which only implicates `HTMLFormElement`.
-// Errors would occur when a form element has, e.g., `<input name="nodeType">`.
+// `LegacyOverrideBuiltIns`, which implicates `HTMLFormElement` and (in
+// WebKit's isolated world on iOS <= 26) `Document`.
+// Errors would occur when a form element has, e.g., `<input name="nodeType">`,
+// or when a page has `<img name="head">` or `<iframe name="title">`.
 // We hold onto the actual node prototype functions to prevent this edge case,
 // i.e., we call these getters in `safeX` methods instead of `element.nodeType`.
 const nodeTypeGetter =
@@ -248,6 +250,40 @@ const getRootNodeMethod = Node.prototype.getRootNode;
 const getBoundingClientRectMethod = Element.prototype.getBoundingClientRect;
 const getClientRectsMethod = Element.prototype.getClientRects;
 const createRangeMethod = Document.prototype.createRange;
+// Cache `Document.prototype` getters and methods to avoid WebKit's legacy
+// named-property overrides (iOS <= 26 isolated world) where elements such as
+// `<img name="body">` or `<iframe name="title">` shadow built-in `Document`
+// properties. Invoke via `.call(doc)` unconditionally without probing the
+// instance first.
+const documentHeadGetter =
+    Object.getOwnPropertyDescriptor(Document.prototype, 'head')?.get;
+const documentBodyGetter =
+    Object.getOwnPropertyDescriptor(Document.prototype, 'body')?.get;
+const documentTitleGetter =
+    Object.getOwnPropertyDescriptor(Document.prototype, 'title')?.get;
+const documentUrlGetter =
+    Object.getOwnPropertyDescriptor(Document.prototype, 'URL')?.get;
+const documentDefaultViewGetter =
+    Object.getOwnPropertyDescriptor(Document.prototype, 'defaultView')?.get;
+const documentElementGetter =
+    Object.getOwnPropertyDescriptor(Document.prototype, 'documentElement')?.get;
+const documentCompatModeGetter =
+    Object.getOwnPropertyDescriptor(Document.prototype, 'compatMode')?.get;
+const documentActiveElementGetter =
+    Object.getOwnPropertyDescriptor(Document.prototype, 'activeElement')?.get;
+const documentFullscreenElementGetter =
+    Object.getOwnPropertyDescriptor(Document.prototype, 'fullscreenElement')
+        ?.get;
+const documentWebkitFullscreenElementGetter =
+    Object
+        .getOwnPropertyDescriptor(Document.prototype, 'webkitFullscreenElement')
+        ?.get;
+const documentQuerySelectorMethod = Document.prototype.querySelector;
+const documentQuerySelectorAllMethod = Document.prototype.querySelectorAll;
+const documentCreateTreeWalkerMethod = Document.prototype.createTreeWalker;
+const documentGetSelectionMethod = Document.prototype.getSelection;
+const documentElementsFromPointMethod = Document.prototype.elementsFromPoint;
+const documentGetElementByIdMethod = Document.prototype.getElementById;
 
 const clientHeightGetter =
     Object.getOwnPropertyDescriptor(Element.prototype, 'clientHeight')?.get;
@@ -470,10 +506,61 @@ function safeGetClientRects(element: Element): DOMRectList {
 // Returns the equivalent of `document.createRange()` but directly calls the
 // `Document` prototype to prevent clobbering.
 function safeCreateRange(document: Document): Range {
-  if (typeof document.createRange === 'function') {
-    return document.createRange();
-  }
   return createRangeMethod.call(document);
+}
+
+function safeDocumentHead(doc: Document): HTMLHeadElement|null {
+  return documentHeadGetter ? documentHeadGetter.call(doc) : null;
+}
+
+function safeDocumentBody(doc: Document): HTMLElement|null {
+  return documentBodyGetter ? documentBodyGetter.call(doc) : null;
+}
+
+function safeDocumentTitle(doc: Document): string {
+  return documentTitleGetter ? documentTitleGetter.call(doc) : '';
+}
+
+function safeDocumentUrl(doc: Document): string {
+  return documentUrlGetter ? documentUrlGetter.call(doc) : '';
+}
+
+function safeDocumentDefaultView(doc: Document): Window|null {
+  return documentDefaultViewGetter ? documentDefaultViewGetter.call(doc) : null;
+}
+
+function safeDocumentElement(doc: Document): HTMLElement|null {
+  return documentElementGetter ? documentElementGetter.call(doc) : null;
+}
+
+function safeDocumentCompatMode(doc: Document): string {
+  return documentCompatModeGetter ? documentCompatModeGetter.call(doc) : '';
+}
+
+function safeDocumentActiveElement(doc: Document): Element|null {
+  return documentActiveElementGetter ? documentActiveElementGetter.call(doc) :
+                                       null;
+}
+
+function safeDocumentFullscreenElement(doc: Document): Element|null {
+  return documentFullscreenElementGetter ?
+      documentFullscreenElementGetter.call(doc) :
+      null;
+}
+
+function safeDocumentWebkitFullscreenElement(doc: Document): Element|null {
+  return documentWebkitFullscreenElementGetter ?
+      documentWebkitFullscreenElementGetter.call(doc) :
+      null;
+}
+
+function safeGetElementById(rootNode: Document|ShadowRoot, id: string): Element|
+    null {
+  // Check `nodeType` instead of `instanceof Document` for cross-realm iframes.
+  if (safeNodeType(rootNode) === Node.DOCUMENT_NODE) {
+    return documentGetElementByIdMethod.call(rootNode as Document, id);
+  }
+  return rootNode.getElementById?.(id) ?? null;
 }
 
 // Returns the equivalent of `element.clientHeight` but directly calls the
@@ -606,6 +693,7 @@ const TAG_PATTERN = 'PATTERN';
 const TAG_HTML = 'HTML';
 const TAG_BODY = 'BODY';
 const TAG_IFRAME = 'IFRAME';
+const TAG_FRAME = 'FRAME';
 const TAG_IMG = 'IMG';
 const TAG_A = 'A';
 const TAG_TABLE = 'TABLE';
@@ -877,10 +965,6 @@ const STYLE_VALUE_VISIBLE = 'visible';
 const STYLE_VALUE_SIZE = 'size';
 const STYLE_VALUE_INLINE_SIZE = 'inline-size';
 
-
-// Type alias for accessing webkit-specific fullscreen document properties that
-// are not part of the standard Document interface.
-type WebkitDocument = Document&{webkitFullscreenElement?: Element};
 
 // Math constants.
 const SECOND_TO_MS_RATIO = 1000;
@@ -1810,8 +1894,8 @@ function isRenderedInTopLayer(element: HTMLElement): boolean {
   const doc = safeOwnerDocument(element);
   return !!(
       doc &&
-      (doc.fullscreenElement === element ||
-       (doc as WebkitDocument).webkitFullscreenElement === element));
+      (safeDocumentFullscreenElement(doc) === element ||
+       safeDocumentWebkitFullscreenElement(doc) === element));
 }
 
 /**
@@ -1886,15 +1970,18 @@ function getComputedStyleForElement(
   }
 
   // Find the element window to compute the style for the element.
-  let elementWindow =
-      styleCache?.window ?? safeOwnerDocument(element)?.defaultView;
+  let elementWindow: Window|null|undefined = styleCache?.window;
+  if (!elementWindow) {
+    const ownerDoc = safeOwnerDocument(element);
+    elementWindow = ownerDoc ? safeDocumentDefaultView(ownerDoc) : null;
 
-  // Fallback to the global window only if the element belongs to the same
-  // document that the script is currently executing in. This prevents
-  // erroneously computing styles using the parent frame's window for elements
-  // inside a same-origin iframe that might have lost their defaultView.
-  if (!elementWindow && safeOwnerDocument(element) === document) {
-    elementWindow = window;
+    // Fallback to the global window only if the element belongs to the same
+    // document that the script is currently executing in. This prevents
+    // erroneously computing styles using the parent frame's window for elements
+    // inside a same-origin iframe that might have lost their defaultView.
+    if (!elementWindow && ownerDoc === document) {
+      elementWindow = window;
+    }
   }
 
   let style: CSSStyleDeclaration|undefined = undefined;
@@ -1937,9 +2024,13 @@ function getViewportRect(doc: Document): Rect {
   // viewport area. In quirks mode ('BackCompat'), the layout viewport is the
   // client size of `body` rather than `documentElement`, which is the whole
   // `<html>` box.
-  const viewportElement = doc.compatMode === 'BackCompat' ?
-      (doc.body ?? doc.documentElement) :
-      doc.documentElement;
+  const docElement = safeDocumentElement(doc);
+  const viewportElement = safeDocumentCompatMode(doc) === 'BackCompat' ?
+      (safeDocumentBody(doc) ?? docElement) :
+      docElement;
+  if (!viewportElement) {
+    return createRect(0, 0, 0, 0);
+  }
   return createRect(
       0, 0, safeClientWidth(viewportElement),
       safeClientHeight(viewportElement));
@@ -2008,7 +2099,8 @@ function isGenericContainer(
 
   // Elements with fixed or sticky positioning are removed from the normal flow
   // and often act as containers for UI elements like headers or sidebars.
-  const windowObj = safeOwnerDocument(element)?.defaultView;
+  const ownerDoc = safeOwnerDocument(element);
+  const windowObj = ownerDoc ? safeDocumentDefaultView(ownerDoc) : null;
   if (!windowObj) {
     return false;
   }
@@ -2366,8 +2458,8 @@ function getNodeInteractionInfo(
  *     found.
  */
 function extractMediaData(document: Document): PageContentMediaData|undefined {
-  const mediaElements = Array.from(document.querySelectorAll('video, audio')) as
-      HTMLMediaElement[];
+  const mediaElements = Array.from(documentQuerySelectorAllMethod.call(
+                            document, 'video, audio')) as HTMLMediaElement[];
 
   if (mediaElements.length === 0) {
     return undefined;
@@ -2422,7 +2514,7 @@ function extractMediaData(document: Document): PageContentMediaData|undefined {
  * @return The DOM node ID of the focused element, or undefined if none.
  */
 function getFocusedNodeId(document: Document): number|undefined {
-  const activeElement = document.activeElement;
+  const activeElement = safeDocumentActiveElement(document);
   if (activeElement) {
     const id = getOrCreateNodeId(activeElement);
     if (id !== null) {
@@ -2463,7 +2555,7 @@ function extractFrameInteractionInfo(
     frameInteractionInfo.focusedDomNodeId = focusedId;
   }
 
-  const selection = document.getSelection();
+  const selection = documentGetSelectionMethod.call(document);
   if (selection && selection.rangeCount > 0 && !selection.isCollapsed) {
     const range = selection.getRangeAt(0);
 
@@ -2542,7 +2634,7 @@ function extractPaidNodesFromHasPart(
     try {
       // document.querySelectorAll throws a DOMException if the selector is
       // invalid. We catch it to avoid crashing the extraction process.
-      const elements = document.querySelectorAll(selector);
+      const elements = documentQuerySelectorAllMethod.call(document, selector);
       for (const el of Array.from(elements)) {
         paidNodes.add(el);
       }
@@ -2612,7 +2704,7 @@ function extractContainsPaidContent(
     return extractionContext;
   }
 
-  const head = document.head;
+  const head = safeDocumentHead(document);
   if (!head) {
     return extractionContext;
   }
@@ -2669,8 +2761,10 @@ function extractContainsPaidContent(
   // Fallback: If no valid cssSelector mappings were found, query the document
   // for <meta itemprop="isAccessibleForFree" content="false"> metadata.
   if (extractionContext.paidNodes.size === 0) {
-    const paidMetaTags = document.querySelectorAll(`meta[itemprop="${
-        SCHEMA_IS_ACCESSIBLE_FOR_FREE_KEY}"][content="false" i]`);
+    const paidMetaTags = documentQuerySelectorAllMethod.call(
+        document,
+        `meta[itemprop="${
+            SCHEMA_IS_ACCESSIBLE_FOR_FREE_KEY}"][content="false" i]`);
     if (paidMetaTags.length > 0) {
       extractionContext.containsPaidContent = true;
       for (const meta of Array.from(paidMetaTags)) {
@@ -2700,8 +2794,8 @@ function extractFrameData(
   const frameData: PageContentFrameData = {
     frameInteractionInfo: {},
     metaData: [],
-    title: document.title || '',
-    sourceUrl: document.URL,
+    title: safeDocumentTitle(document) || '',
+    sourceUrl: safeDocumentUrl(document),
   };
 
   frameData.containsPaidContent = paidContentContext.containsPaidContent;
@@ -3265,7 +3359,7 @@ function getContentForIframeNode(
 
   try {
     const contentDoc = iframeElement.contentDocument;
-    if (contentDoc && contentDoc.body) {
+    if (contentDoc && safeDocumentBody(contentDoc)) {
       const contentWindow = iframeElement.contentWindow;
       if (contentWindow) {
         localFrameId = getLocalFrameId(contentWindow);
@@ -3371,7 +3465,7 @@ function getAriaLabel(element: HTMLElement, styleCache?: StyleCache): string|
         if (!id) {
           continue;
         }
-        const labelElement = rootNode.getElementById?.(id);
+        const labelElement = safeGetElementById(rootNode, id);
         if (labelElement) {
           resolvedElements.push(labelElement);
         }
@@ -4691,9 +4785,9 @@ function isElementFixedToView(
  */
 function getDocumentReachableBoundsInViewport(
     doc: Document, viewportRect: Rect): Rect {
-  const docElement = doc.documentElement;
-  const body = doc.body;
-  const win = doc.defaultView;
+  const docElement = safeDocumentElement(doc);
+  const body = safeDocumentBody(doc);
+  const win = safeDocumentDefaultView(doc);
   const scrollLeft = win?.scrollX ||
       (docElement ? safeScrollLeft(docElement) : 0) ||
       (body ? safeScrollLeft(body) : 0);
@@ -4993,7 +5087,8 @@ function addNodeGeometry(
       nearestOverflowContainerReachableRect;
   let newIsInsideUnreachableOverflowContainer =
       isInsideUnreachableOverflowContainer;
-  if (clipsOverflow && element !== elementDoc?.body) {
+  if (clipsOverflow &&
+      element !== (elementDoc ? safeDocumentBody(elementDoc) : null)) {
     newIsInsideUnreachableOverflowContainer =
         isInsideUnreachableOverflowContainer || anchoredOffscreen;
     newNearestOverflowContainerReachableRect =
@@ -5409,9 +5504,20 @@ function generateAndPushContentNode(
  *     iframe or frame.
  */
 function isDeepestFocusedDocument(document: Document): boolean {
-  return document.hasFocus() &&
-      !(document.activeElement instanceof HTMLIFrameElement ||
-        document.activeElement instanceof HTMLFrameElement);
+  // Look up `hasFocus` on `Document.prototype` at call time rather than
+  // caching it at load time: `Document.prototype` is still immune to page-world
+  // JS and `[LegacyOverrideBuiltIns]` instance clobbering, while keeping
+  // isolated-world unit-test stubs (`Document.prototype.hasFocus = () => true`)
+  // working on unfocused simulator web views.
+  if (!Document.prototype.hasFocus.call(document)) {
+    return false;
+  }
+  const activeElement = safeDocumentActiveElement(document);
+  if (!activeElement) {
+    return true;
+  }
+  const tagName = getStandardTagName(activeElement);
+  return tagName !== TAG_IFRAME && tagName !== TAG_FRAME;
 }
 
 // TODO(crbug.com/485799759): Assess if we need the mouse position.
@@ -5450,7 +5556,7 @@ function getInteractiveNodeIds(document: Document): InteractiveNodeIds {
     interactiveNodeIds.add(focusedId);
   }
 
-  const selection = document.getSelection();
+  const selection = documentGetSelectionMethod.call(document);
   if (selection && selection.rangeCount > 0 && !selection.isCollapsed) {
     const range = selection.getRangeAt(0);
     const startId = getOrCreateNodeId(range.startContainer);
@@ -5760,7 +5866,8 @@ function computeZOrder(rootNode: PageContentNode, rootDoc: Document) {
     const cacheKey = `${point.x},${point.y}`;
     let stackedElements = hitTestCache.get(cacheKey);
     if (!stackedElements) {
-      stackedElements = rootDoc.elementsFromPoint(point.x, point.y);
+      stackedElements =
+          documentElementsFromPointMethod.call(rootDoc, point.x, point.y);
       hitTestCache.set(cacheKey, stackedElements);
     }
 
@@ -5949,8 +6056,9 @@ function extractAnnotatedPageContentInternal(
   };
   setPhase(ApcCrashPhase.APC_INIT);
 
-  const documentWindow = document.defaultView;
-  if (!documentWindow || !document.documentElement) {
+  const documentWindow = safeDocumentDefaultView(document);
+  const docElement = safeDocumentElement(document);
+  if (!documentWindow || !docElement) {
     // A document without a window or root has no content to extract.
     return null;
   }
@@ -5964,7 +6072,7 @@ function extractAnnotatedPageContentInternal(
 
   // Pre-calculate root font size.
   let fontSize: number|undefined = undefined;
-  const htmlStyle = documentWindow.getComputedStyle(document.documentElement);
+  const htmlStyle = documentWindow.getComputedStyle(docElement);
   if (htmlStyle) {
     const parsedSize = parseFloat(htmlStyle.fontSize);
     if (!isNaN(parsedSize) && parsedSize > 0) {
@@ -5973,7 +6081,7 @@ function extractAnnotatedPageContentInternal(
   }
   styleCache.docFontSize = fontSize;
 
-  const root = document.body;
+  const root = safeDocumentBody(document);
   if (!root) {
     return null;
   }
@@ -5986,7 +6094,8 @@ function extractAnnotatedPageContentInternal(
 
   // We only need to extract the scroller info for nodes when there is a canvas
   // on the page. It is required to compute the canvas heavy heuristic.
-  const hasCanvas = document.querySelector('canvas') !== null;
+  const hasCanvas =
+      documentQuerySelectorMethod.call(document, 'canvas') !== null;
 
   // Perform pre-walk extraction of paid content globals and specific nodes.
   if (extractPaidContent) {
@@ -6036,7 +6145,7 @@ function extractAnnotatedPageContentInternal(
   // `<body>` (`hidden` is treated the same way). `<body>`'s computed style is
   // read last so the cheaper checks can short-circuit it.
   const bodyOverflowPropagatedToViewport = actionableMode &&
-      getStandardTagName(document.documentElement) === TAG_HTML &&
+      getStandardTagName(docElement) === TAG_HTML &&
       getStandardTagName(root) === TAG_BODY &&
       htmlStyle?.overflowX === STYLE_VALUE_VISIBLE &&
       htmlStyle?.contentVisibility !== STYLE_VALUE_AUTO &&
@@ -6144,8 +6253,9 @@ function walkTreeAndPopulate(
   // Instead, `shouldAcceptNode` will be called at the beginning of the loop
   // and will skip traversal of subtrees that should not be processed like
   // the tree walker does natively.
-  const walker = document.createTreeWalker(
-      root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, undefined);
+  const walker = documentCreateTreeWalkerMethod.call(
+      document, root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+      undefined);
 
   // Helper to find the next sibling after the current node's subtree.
   const jumpSubtree = (w: TreeWalker): Node|null => {

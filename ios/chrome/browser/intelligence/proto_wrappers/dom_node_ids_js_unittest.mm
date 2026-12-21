@@ -206,4 +206,25 @@ TEST_F(DomNodeIdsJavascriptTest, GetOrCreateNodeId_SharesAutofillUniqueIdPool) {
   EXPECT_TRUE([result boolValue]);
 }
 
+// Tests that getOrCreateNodeId and getNodeById still use the real Window
+// manager when `<img name="defaultView">` shadows `document.defaultView`.
+TEST_F(DomNodeIdsJavascriptTest, GetNodeById_ClobberedDefaultView) {
+  ASSERT_TRUE(LoadHtml(@"<html><body>"
+                        "<img name='defaultView'>"
+                        "<div id='test-div'>Test Div</div>"
+                        "</body></html>"));
+
+  NSNumber* result =
+      base::apple::ObjCCast<NSNumber>(web::test::ExecuteJavaScript(
+          web_view(),
+          @"(() => {"
+           "  const api = __gCrWeb.getRegisteredApi('dom_node_ids_test');"
+           "  const div = document.getElementById('test-div');"
+           "  const id = api.getFunction('getOrCreateNodeId')(div);"
+           "  return typeof id === 'number' &&"
+           "         api.getFunction('getNodeById')(id, window) === div;"
+           "})();"));
+  EXPECT_TRUE([result boolValue]);
+}
+
 }  // namespace

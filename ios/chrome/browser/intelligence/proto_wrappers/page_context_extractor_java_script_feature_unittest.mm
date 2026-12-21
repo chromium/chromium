@@ -257,6 +257,26 @@ class PageContextExtractorJavaScriptFeatureTest : public PlatformTest {
   net::EmbeddedTestServer xorigin_test_server_;
 };
 
+// Fixture that disables `kIsolatedWorldDisableLegacyBuiltinOverrides` so
+// DOM-clobbering regression tests execute against legacy WebKit behavior
+// (`WKContentWorld.defaultClientWorld`) on iOS 27 simulators as well as older
+// iOS versions.
+class PageContextExtractorJavaScriptFeatureLegacyBuiltinOverridesTest
+    : public PageContextExtractorJavaScriptFeatureTest {
+ protected:
+  PageContextExtractorJavaScriptFeatureLegacyBuiltinOverridesTest()
+      : PageContextExtractorJavaScriptFeatureTest(
+            {},
+            {web::features::kIsolatedWorldDisableLegacyBuiltinOverrides}) {}
+
+  // Loads a page with an `<iframe name="...">` for each name in `prop_names`
+  // pointing at `iframe_url`, and verifies both rich APC and innerText
+  // extraction still read the real `Document` properties.
+  void VerifyIframeDocumentClobbering(
+      const std::string& iframe_url,
+      const std::vector<const char*>& prop_names);
+};
+
 // TODO(crbug.com/504266564): Make sure all the test pages are formatted nicely
 // for human readers.
 
@@ -4407,8 +4427,7 @@ TEST_F(PageContextExtractorJavaScriptFeatureCrashKeysTest,
   web::test::ExecuteJavaScriptForFeature(
       web_state(),
       @"const origGetComputedStyle = window.getComputedStyle.bind(window);"
-       "const origTitleDesc ="
-       "    Object.getOwnPropertyDescriptor(Document.prototype, 'title');"
+       "const origHasFocus = Document.prototype.hasFocus;"
        "const throwTypeError ="
        "    new Function('msg', 'throw new TypeError(msg);');"
        "window.__throwPhase = 'tree_walk';"
@@ -4419,15 +4438,12 @@ TEST_F(PageContextExtractorJavaScriptFeatureCrashKeysTest,
        "  }"
        "  return origGetComputedStyle(el, pseudo);"
        "};"
-       "Object.defineProperty(document, 'title', {"
-       "  configurable: true,"
-       "  get() {"
-       "    if (window.__throwPhase === 'frame_data') {"
-       "      throwTypeError('fail_frame_data');"
-       "    }"
-       "    return origTitleDesc.get.call(this);"
+       "Document.prototype.hasFocus = function() {"
+       "  if (window.__throwPhase === 'frame_data') {"
+       "    throwTypeError('fail_frame_data');"
        "  }"
-       "});"
+       "  return origHasFocus.call(this);"
+       "};"
        "undefined;",
       feature());
 
@@ -5163,4 +5179,254 @@ TEST_F(PageContextExtractorJavaScriptFeatureTest,
     EXPECT_EQ(result_value->GetDict().FindBool("shouldDetachPageContext"),
               true);
   }
+}
+
+void PageContextExtractorJavaScriptFeatureLegacyBuiltinOverridesTest::
+    VerifyIframeDocumentClobbering(const std::string& iframe_url,
+                                   const std::vector<const char*>& prop_names) {
+  const GURL page_url = test_server_.GetURL(kMainPagePath);
+  web::WebFramesManager* frames_manager =
+      feature()->GetWebFramesManager(web_state());
+  for (const char* prop_name : prop_names) {
+    SCOPED_TRACE(prop_name);
+    const std::string html = base::StrCat({
+        "<html><head><title>Real Title</title>"
+        "<script type=\"application/ld+json\">"
+        "{\"@context\":\"https://schema.org\",\"isAccessibleForFree\":false}"
+        "</script></head><body>"
+        "<iframe name=\"",
+        prop_name,
+        "\" src=\"",
+        iframe_url,
+        "\"></iframe>"
+        "<p>RealBodyText</p></body></html>",
+    });
+    web::test::LoadHtml(base::SysUTF8ToNSString(html), page_url, web_state());
+    ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+        base::test::ios::kWaitForJSCompletionTimeout, ^bool {
+          return frames_manager->GetAllWebFrames().size() >= 2u;
+        }));
+
+    std::optional<base::Value> rich = RunExtraction(
+        /*frame=*/nullptr, /*include_cross_origin_frame_content=*/false,
+        /*use_rich_extraction=*/true,
+        /*use_rich_extraction_with_actionable=*/false,
+        /*extract_paid_content=*/true,
+        /*attempt_paid_content_json_fixing=*/false, "nonce_rich",
+        base::Seconds(1));
+    ASSERT_TRUE(rich.has_value());
+    ASSERT_TRUE(rich->is_dict());
+    const base::DictValue* frame_data = rich->GetDict().FindDict("frameData");
+    ASSERT_TRUE(frame_data);
+    EXPECT_EQ(frame_data->FindBool("containsPaidContent"), true);
+    EXPECT_EQ(frame_data->FindStr("title"), "Real Title");
+    EXPECT_EQ(frame_data->FindStr("sourceUrl"), page_url.spec());
+    const base::DictValue* root_node = rich->GetDict().FindDict("rootNode");
+    ASSERT_TRUE(root_node);
+    EXPECT_TRUE(FindTextNodeByContent(*root_node, "RealBodyText"));
+
+    std::optional<base::Value> light = RunExtraction(
+        /*frame=*/nullptr, /*include_cross_origin_frame_content=*/false,
+        /*use_rich_extraction=*/false,
+        /*use_rich_extraction_with_actionable=*/false,
+        /*extract_paid_content=*/false,
+        /*attempt_paid_content_json_fixing=*/false, "nonce_light",
+        base::Seconds(1));
+    ASSERT_TRUE(light.has_value());
+    ASSERT_TRUE(light->is_dict());
+    EXPECT_EQ(light->GetDict().FindStr("title"), "Real Title");
+    std::optional<std::string_view> inner_text =
+        light->GetDict().FindStr("currentNodeInnerText");
+    ASSERT_TRUE(inner_text.has_value());
+    EXPECT_NE(inner_text->find("RealBodyText"), std::string_view::npos);
+  }
+}
+
+// Verifies that multiple elements named `head` or `body` (which resolve to
+// `HTMLCollection` under legacy WebKit `Document` named-property overrides) do
+// not break rich APC or innerText extraction.
+TEST_F(PageContextExtractorJavaScriptFeatureLegacyBuiltinOverridesTest,
+       ExtractPageContext_HandlesMultiElementHeadAndBodyClobbering) {
+  const GURL page_url = test_server_.GetURL(kMainPagePath);
+  web::test::LoadHtml(
+      @"<html><head><title>Real Title</title>"
+       "<script type=\"application/ld+json\">"
+       "{\"@context\":\"https://schema.org\",\"isAccessibleForFree\":false}"
+       "</script></head><body>"
+       "<img name=\"head\"><img name=\"head\">"
+       "<img name=\"body\"><img name=\"body\">"
+       "<p>RealBodyText</p></body></html>",
+      page_url, web_state());
+
+  std::optional<base::Value> rich = RunExtraction(
+      /*frame=*/nullptr, /*include_cross_origin_frame_content=*/false,
+      /*use_rich_extraction=*/true,
+      /*use_rich_extraction_with_actionable=*/false,
+      /*extract_paid_content=*/true,
+      /*attempt_paid_content_json_fixing=*/false, "nonce_rich",
+      base::Seconds(1));
+  ASSERT_TRUE(rich.has_value());
+  ASSERT_TRUE(rich->is_dict());
+  const base::DictValue* frame_data = rich->GetDict().FindDict("frameData");
+  ASSERT_TRUE(frame_data);
+  EXPECT_EQ(frame_data->FindBool("containsPaidContent"), true);
+  EXPECT_EQ(frame_data->FindStr("title"), "Real Title");
+  const base::DictValue* root_node = rich->GetDict().FindDict("rootNode");
+  ASSERT_TRUE(root_node);
+  EXPECT_TRUE(FindTextNodeByContent(*root_node, "RealBodyText"));
+
+  std::optional<base::Value> light = RunExtraction(
+      /*frame=*/nullptr, /*include_cross_origin_frame_content=*/false,
+      /*use_rich_extraction=*/false,
+      /*use_rich_extraction_with_actionable=*/false,
+      /*extract_paid_content=*/false,
+      /*attempt_paid_content_json_fixing=*/false, "nonce_light",
+      base::Seconds(1));
+  ASSERT_TRUE(light.has_value());
+  ASSERT_TRUE(light->is_dict());
+  EXPECT_EQ(light->GetDict().FindStr("title"), "Real Title");
+  std::optional<std::string_view> inner_text =
+      light->GetDict().FindStr("currentNodeInnerText");
+  ASSERT_TRUE(inner_text.has_value());
+  EXPECT_NE(inner_text->find("RealBodyText"), std::string_view::npos);
+}
+
+// Verifies that single same-origin iframes named `head`, `body`, `title`, or
+// `URL` (which resolve to cyclic `WindowProxy` objects) do not break extraction
+// in rich APC or innerText mode.
+TEST_F(PageContextExtractorJavaScriptFeatureLegacyBuiltinOverridesTest,
+       ExtractPageContext_HandlesSameOriginIframeDocumentClobbering) {
+  VerifyIframeDocumentClobbering(test_server_.GetURL(kIframe1Path).spec(),
+                                 {"head", "body", "title", "URL"});
+}
+
+// Verifies that clobbered `body` and `title` inside a same-origin child
+// iframe's own document do not break rich APC or innerText extraction.
+TEST_F(PageContextExtractorJavaScriptFeatureLegacyBuiltinOverridesTest,
+       ExtractPageContext_HandlesSameOriginChildDocumentClobbering) {
+  const GURL page_url = test_server_.GetURL(kMainPagePath);
+  web::test::LoadHtml(
+      @"<html><head><title>Parent Title</title></head><body>"
+       "<p>ParentText</p>"
+       "<iframe srcdoc=\"<html><head><title>Child Title</title></head><body>"
+       "<img name='body'><img name='body'><iframe name='title'></iframe>"
+       "<p>ChildBodyText</p></body></html>\"></iframe>"
+       "</body></html>",
+      page_url, web_state());
+
+  std::optional<base::Value> rich = RunExtraction(
+      /*frame=*/nullptr, /*include_cross_origin_frame_content=*/false,
+      /*use_rich_extraction=*/true,
+      /*use_rich_extraction_with_actionable=*/false,
+      /*extract_paid_content=*/false,
+      /*attempt_paid_content_json_fixing=*/false, "nonce_child_rich",
+      base::Seconds(1));
+  ASSERT_TRUE(rich.has_value());
+  ASSERT_TRUE(rich->is_dict());
+  const base::DictValue* root_node = rich->GetDict().FindDict("rootNode");
+  ASSERT_TRUE(root_node);
+  EXPECT_TRUE(FindTextNodeByContent(*root_node, "ParentText"));
+  EXPECT_TRUE(FindTextNodeByContent(*root_node, "ChildBodyText"));
+  const base::DictValue* iframe_node = FindDeepestNodeForText(
+      *root_node, optimization_guide::proto::CONTENT_ATTRIBUTE_IFRAME,
+      "ChildBodyText");
+  ASSERT_TRUE(iframe_node);
+  EXPECT_EQ(iframe_node->FindStrByDottedPath(
+                "contentAttributes.iframeData.content.localFrameData.title"),
+            "Child Title");
+
+  std::optional<base::Value> light = RunExtraction(
+      /*frame=*/nullptr, /*include_cross_origin_frame_content=*/false,
+      /*use_rich_extraction=*/false,
+      /*use_rich_extraction_with_actionable=*/false,
+      /*extract_paid_content=*/false,
+      /*attempt_paid_content_json_fixing=*/false, "nonce_child_light",
+      base::Seconds(1));
+  ASSERT_TRUE(light.has_value());
+  ASSERT_TRUE(light->is_dict());
+  const base::ListValue* children = light->GetDict().FindList("children");
+  ASSERT_TRUE(children);
+  ASSERT_EQ(children->size(), 1u);
+  const base::DictValue& child_dict = (*children)[0].GetDict();
+  EXPECT_EQ(child_dict.FindStr("title"), "Child Title");
+  std::optional<std::string_view> child_text =
+      child_dict.FindStr("currentNodeInnerText");
+  ASSERT_TRUE(child_text.has_value());
+  EXPECT_NE(child_text->find("ChildBodyText"), std::string_view::npos);
+}
+
+// Verifies that single cross-origin iframes named `head`, `body`, `title`,
+// `URL`, or `defaultView` do not throw `SecurityError` in rich APC or innerText
+// mode.
+TEST_F(PageContextExtractorJavaScriptFeatureLegacyBuiltinOverridesTest,
+       ExtractPageContext_HandlesCrossOriginIframeDocumentClobbering) {
+  VerifyIframeDocumentClobbering(
+      xorigin_test_server_.GetURL(kIframe2Path).spec(),
+      {"head", "body", "title", "URL", "defaultView"});
+}
+
+// Verifies that clobbering additional `Document` getters and methods (such as
+// `defaultView`, `documentElement`, `querySelector*`, `createTreeWalker`,
+// `getSelection`, `hasFocus`, `elementsFromPoint`, `getElementById`,
+// `activeElement`, `compatMode`, `fullscreenElement`,
+// `webkitFullscreenElement`, and `createRange`), including `aria-labeledby`
+// inside both the document and an open shadow root, does not break rich
+// actionable APC extraction.
+TEST_F(PageContextExtractorJavaScriptFeatureLegacyBuiltinOverridesTest,
+       ExtractPageContext_HandlesAdditionalDocumentPropertyClobbering) {
+  web_state()->GetView().frame = CGRectMake(0, 0, 400, 800);
+  const GURL page_url = test_server_.GetURL(kMainPagePath);
+  web::test::LoadHtml(
+      @"<!DOCTYPE html><html><head><title>Real Title</title></head><body>"
+       "<img name=\"defaultView\"><img name=\"documentElement\">"
+       "<img name=\"querySelector\"><img name=\"querySelectorAll\">"
+       "<img name=\"createTreeWalker\"><img name=\"getSelection\">"
+       "<img name=\"hasFocus\"><img name=\"elementsFromPoint\">"
+       "<img name=\"getElementById\"><img name=\"activeElement\">"
+       "<img name=\"activeElement\">"
+       "<img name=\"compatMode\"><img name=\"fullscreenElement\">"
+       "<img name=\"webkitFullscreenElement\"><img name=\"createRange\">"
+       "<button style=\"position:absolute;top:0;left:0;width:100px;"
+       "height:40px;\">First</button>"
+       "<button style=\"position:absolute;top:0;left:0;width:100px;"
+       "height:40px;\">Second</button>"
+       "<span id=\"ext-label\" hidden>External Label</span>"
+       "<div aria-labeledby=\"ext-label\"><p>LabelledText</p></div>"
+       "<div id=\"shadow-host\"></div>"
+       "<script>"
+       "const sr = Document.prototype.getElementById"
+       "    .call(document, 'shadow-host').attachShadow({mode: 'open'});"
+       "sr.innerHTML = '<span id=\"s-lbl\" hidden>Shadow Label</span>'"
+       "    + '<div aria-labeledby=\"s-lbl\"><p>ShadowText</p></div>';"
+       "</script>"
+       "</body></html>",
+      page_url, web_state());
+
+  std::optional<base::Value> rich = RunExtraction(
+      /*frame=*/nullptr, /*include_cross_origin_frame_content=*/false,
+      /*use_rich_extraction=*/true,
+      /*use_rich_extraction_with_actionable=*/true,
+      /*extract_paid_content=*/true,
+      /*attempt_paid_content_json_fixing=*/false, "nonce_actionable",
+      base::Seconds(1));
+  ASSERT_TRUE(rich.has_value());
+  ASSERT_TRUE(rich->is_dict());
+  // With two `<img name="activeElement">` elements, unguarded
+  // `document.activeElement` resolves to an `HTMLCollection` instead of
+  // `document.body`, so `focusedDomNodeId` is only populated when
+  // `safeDocumentActiveElement` runs.
+  EXPECT_TRUE(rich->GetDict().FindByDottedPath(
+      "frameData.frameInteractionInfo.focusedDomNodeId"));
+  const base::DictValue* root_node = rich->GetDict().FindDict("rootNode");
+  ASSERT_TRUE(root_node);
+  const base::DictValue* container =
+      FindDeepestContainerForText(*root_node, "LabelledText");
+  ASSERT_TRUE(container);
+  EXPECT_EQ(container->FindStrByDottedPath("contentAttributes.label"),
+            "External Label");
+  const base::DictValue* shadow_container =
+      FindDeepestContainerForText(*root_node, "ShadowText");
+  ASSERT_TRUE(shadow_container);
+  EXPECT_EQ(shadow_container->FindStrByDottedPath("contentAttributes.label"),
+            "Shadow Label");
 }

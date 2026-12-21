@@ -51,6 +51,10 @@ const JSONStringify = JSON.stringify;
 const shadowRootGetter =
     Object.getOwnPropertyDescriptor(Element.prototype, 'shadowRoot')?.get;
 const querySelectorAllMethod = Element.prototype.querySelectorAll;
+const documentBodyGetter =
+    Object.getOwnPropertyDescriptor(Document.prototype, 'body')?.get;
+const documentTitleGetter =
+    Object.getOwnPropertyDescriptor(Document.prototype, 'title')?.get;
 const createTreeWalkerMethod = Document.prototype.createTreeWalker;
 const nextNodeMethod = TreeWalker.prototype.nextNode;
 const defaultViewGetter =
@@ -86,6 +90,14 @@ function safeShadowRoot(element: Element): ShadowRoot|null {
 function safeQuerySelectorAllAsArray(
     element: Element, selector: string): Element[] {
   return Array.from(querySelectorAllMethod.call(element, selector));
+}
+
+function safeDocumentBody(doc: Document): HTMLElement|null {
+  return documentBodyGetter ? documentBodyGetter.call(doc) : null;
+}
+
+function safeDocumentTitle(doc: Document): string {
+  return documentTitleGetter ? documentTitleGetter.call(doc) : '';
 }
 
 // Model that contains the link data for anchor tags that are extracted.
@@ -154,7 +166,7 @@ function safeSubframeContentDocument(element: Element): Document|null {
 function shouldDetachDocument(doc: Document): boolean {
   let win: Window|null = null;
   try {
-    win = defaultViewGetter ? defaultViewGetter.call(doc) : doc.defaultView;
+    win = defaultViewGetter ? defaultViewGetter.call(doc) : null;
   } catch {
   }
   // This statement is replaced by a function block during placeholder
@@ -300,26 +312,16 @@ const constructInnerTextTree =
         return null;
       }
 
-      // Try to access the iframe's body, failure is possible (cross-origin
-      // iframes).
-      let iframeBody: HTMLElement | null = null;
-      let iframeTitle: string = '';
-      let contentDoc = null;
-      try {
-        contentDoc = iframe.contentDocument;
-        if (contentDoc) {
-          iframeBody = contentDoc.body;
-          iframeTitle = contentDoc.title;
-        }
-      } catch (error) {
-      }
-
+      const contentDoc = safeSubframeContentDocument(iframe);
       if (!contentDoc) {
         return keepCrossOriginFrameData ? {
           remoteToken: getRemoteFrameRemoteToken(iframe),
         } as CrossOriginFrameData :
           null;
       }
+
+      const iframeBody = safeDocumentBody(contentDoc);
+      const iframeTitle = safeDocumentTitle(contentDoc);
 
       // Recursively construct the innerText tree for the iframe's body.
       return iframeBody ?
@@ -442,8 +444,8 @@ function extractPageContextImpl(
 
   // Recursively constructs the tree from the root node.
   const innerTextTree = constructInnerTextTree(
-      document.body, window.location.href, document.title, nonce,
-      keepCrossOriginFrameData);
+      safeDocumentBody(document), window.location.href,
+      safeDocumentTitle(document), nonce, keepCrossOriginFrameData);
   setApcCrashPhase(ApcCrashPhase.JSON_STRINGIFY);
   return JSONStringify(innerTextTree);
 }

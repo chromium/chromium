@@ -9,6 +9,15 @@
 import {getOrCreateUniqueNodeId, hasUniqueNodeId, safeOwnerDocument} from '//components/autofill/ios/form_util/resources/unique_node_id.js';
 
 const DOM_NODE_ID_MANAGER_SYMBOL = Symbol.for('__gCrWebDomNodeIdManager');
+const documentDefaultViewGetter =
+    Object.getOwnPropertyDescriptor(Document.prototype, 'defaultView')?.get;
+
+function safeDefaultView(node: Node): Window|null {
+  const ownerDoc = safeOwnerDocument(node);
+  return ownerDoc && documentDefaultViewGetter ?
+      documentDefaultViewGetter.call(ownerDoc) :
+      null;
+}
 
 class DomNodeIdManager {
   private readonly domNodeReverseMap = new Map<number, WeakRef<Node>>();
@@ -83,7 +92,7 @@ function getManager(nodeWindow: Window): DomNodeIdManager {
  */
 export function getOrCreateNodeId(node: Node): number|null {
   // Get the window tied to the node.
-  const nodeWindow = safeOwnerDocument(node)?.defaultView;
+  const nodeWindow = safeDefaultView(node);
   if (!nodeWindow) {
     return null;
   }
@@ -99,7 +108,7 @@ export function getOrCreateNodeId(node: Node): number|null {
  * @return The ID for the node (>= 1), or null if it doesn't exist.
  */
 export function getNodeId(node: Node): number|null {
-  const nodeWindow = safeOwnerDocument(node)?.defaultView;
+  const nodeWindow = safeDefaultView(node);
   if (!nodeWindow) {
     return null;
   }
