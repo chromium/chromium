@@ -2581,6 +2581,27 @@ TEST_F(BridgedNativeWidgetTest, TextInput_MenuTextfieldUsesMacKeyBindings) {
   g_update_windows_closure = nullptr;
 }
 
+// Verifies that the window wants mouse emulation for touchscreen touches while
+// a menu is open.
+TEST_F(BridgedNativeWidgetTest,
+       WantsMouseEmulationForDirectTouchWhileMenuIsOpen) {
+  NativeWidgetMacNSWindow* window =
+      base::apple::ObjCCastStrict<NativeWidgetMacNSWindow>(bridge_window());
+  EXPECT_FALSE([window wantsMouseEmulationForDirectTouchAtPoint:NSZeroPoint]);
+
+  ui::SimpleMenuModel menu_model(nullptr);
+  menu_model.AddItem(1, u"Item 1");
+  MenuModelAdapter menu_adapter(&menu_model);
+  MenuRunner menu_runner(menu_adapter.CreateMenu(), MenuRunner::HAS_MNEMONICS);
+  menu_runner.RunMenuAt(widget_.get(), nullptr, gfx::Rect(10, 10, 10, 10),
+                        MenuAnchorPosition::kTopLeft,
+                        ui::mojom::MenuSourceType::kMouse);
+  EXPECT_TRUE([window wantsMouseEmulationForDirectTouchAtPoint:NSZeroPoint]);
+
+  menu_runner.Cancel();
+  EXPECT_FALSE([window wantsMouseEmulationForDirectTouchAtPoint:NSZeroPoint]);
+}
+
 }  // namespace views::test
 
 @interface InvalidWindowNumberDonorForNSWindow : NSObject

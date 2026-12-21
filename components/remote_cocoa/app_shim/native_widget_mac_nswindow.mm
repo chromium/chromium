@@ -178,6 +178,10 @@ struct NSEdgeAndCornerThicknesses {
 // The child window with the highest z-order that is visible and modal, if any.
 - (NSWindow*)topmostVisibleChildModalWindow;
 
+// The child modal window that blocks the window's content at `windowPoint`, if
+// any.
+- (NSWindow*)childModalWindowBlockingPoint:(NSPoint)windowPoint;
+
 // Private API on NSWindow, determines whether the title is drawn on the title
 // bar. The title is still visible in menus, Expose, etc.
 - (BOOL)_isTitleHidden;
@@ -309,6 +313,11 @@ struct NSEdgeAndCornerThicknesses {
 
 - (BOOL)ancestorsUpdateCursorWhileKey {
   return NO;
+}
+
+- (BOOL)wantsMouseEmulationForDirectTouchAtPoint:(NSPoint)windowPoint {
+  return [self childModalWindowBlockingPoint:windowPoint] ||
+         [self hasViewsMenuActive];
 }
 
 // This is called by the "Move Window to {Left/Right} Side of Screen"
@@ -700,6 +709,25 @@ struct NSEdgeAndCornerThicknesses {
   return nil;
 }
 
+- (NSWindow*)childModalWindowBlockingPoint:(NSPoint)windowPoint {
+  NSWindow* childModalWindow = [self topmostVisibleChildModalWindow];
+  if (!childModalWindow) {
+    return nil;
+  }
+
+  // Check whether the point is in a blocked area via a hit test.
+  NSView* contentView = [self contentView];
+  NSPoint pointInView = [contentView convertPoint:windowPoint fromView:nil];
+  gfx::Point flippedPoint(pointInView.x,
+                          NSHeight([contentView frame]) - pointInView.y);
+  remote_cocoa::mojom::HitTestResult hitTestResult =
+      remote_cocoa::mojom::HitTestResult::kOther;
+  _bridge->host()->GetHitTestResult(flippedPoint, &hitTestResult);
+  return hitTestResult == remote_cocoa::mojom::HitTestResult::kBlockedSubView
+             ? childModalWindow
+             : nil;
+}
+
 - (BOOL)_isTitleHidden {
   bool shouldShowWindowTitle = YES;
   if (_bridge)
@@ -853,26 +881,11 @@ struct NSEdgeAndCornerThicknesses {
       return;
     }
   } else if (type == NSEventTypeLeftMouseDown) {
-    // Check whether the click was in a blocked area via a hit test.
-    bool is_blocked_by_modal = false;
-    if (_bridge) {
-      NSView* content_view = [self contentView];
-      NSPoint point_in_view = [content_view convertPoint:event.locationInWindow
-                                                fromView:nil];
-      gfx::Point flipped_point(
-          point_in_view.x, NSHeight([content_view frame]) - point_in_view.y);
-      remote_cocoa::mojom::HitTestResult hit_test_result =
-          remote_cocoa::mojom::HitTestResult::kOther;
-      _bridge->host()->GetHitTestResult(flipped_point, &hit_test_result);
-      is_blocked_by_modal = hit_test_result ==
-                            remote_cocoa::mojom::HitTestResult::kBlockedSubView;
-    }
-
-    NSWindow* child_modal_window = [self topmostVisibleChildModalWindow];
     // If the click was in a blocked area and we're displaying a child modal
     // window, swallow the event to prevent the web contents from processing it
     // (and potentially triggering new dialogs).
-    if (is_blocked_by_modal && child_modal_window) {
+    if (NSWindow* child_modal_window =
+            [self childModalWindowBlockingPoint:event.locationInWindow]) {
       if (![child_modal_window isKeyWindow]) {
         [child_modal_window makeKeyWindow];
       }

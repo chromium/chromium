@@ -51,6 +51,7 @@
 #include "cc/trees/commit_state.h"
 #include "cc/trees/layer_tree_host.h"
 #include "components/input/switches.h"
+#import "components/remote_cocoa/app_shim/native_widget_mac_nswindow.h"
 #include "components/viz/client/frame_eviction_manager.h"
 #include "components/viz/common/features.h"
 #include "components/viz/common/surfaces/child_local_surface_id_allocator.h"
@@ -98,6 +99,7 @@
 #import "third_party/ocmock/ocmock_extensions.h"
 #include "ui/base/cocoa/drag_coordinator.h"
 #include "ui/base/cocoa/secure_password_input.h"
+#include "ui/base/cocoa/window_size_constants.h"
 #include "ui/base/ime/mojom/text_input_state.mojom.h"
 #include "ui/base/ime/text_input_flags.h"
 #include "ui/base/ime/text_input_type.h"
@@ -405,6 +407,22 @@ TouchBarCharacterPickerTestState* g_character_picker_test_state = nullptr;
 @interface RenderWidgetHostViewCocoa (DirectTouchTesting)
 - (BOOL)hasActiveDirectTouches;
 - (void)windowDidResignKey:(NSNotification*)notification;
+@end
+
+// NativeWidgetMacNSWindow subclass that lets tests control the result of
+// -wantsMouseEmulationForDirectTouchAtPoint:.
+@interface TestMouseEmulationWindow : NativeWidgetMacNSWindow
+@property(nonatomic, assign) BOOL wantsMouseEmulation;
+@end
+
+@implementation TestMouseEmulationWindow
+
+@synthesize wantsMouseEmulation = _wantsMouseEmulation;
+
+- (BOOL)wantsMouseEmulationForDirectTouchAtPoint:(NSPoint)windowPoint {
+  return _wantsMouseEmulation;
+}
+
 @end
 
 namespace content {
@@ -4499,22 +4517,44 @@ class RenderWidgetHostViewMacDirectTouchTest
   }
 
  protected:
+  // Simulates AppKit asking the recognizer's delegate whether the recognizer
+  // should receive `touch`.
+  BOOL Accept(NSTouch* touch) {
+    return [recognizer_.delegate gestureRecognizer:recognizer_
+                                shouldReceiveTouch:touch];
+  }
+
+  // Mimics AppKit's behavior of asking the recognizer's delegate whether the
+  // recognizer should receive each touch in NSTouchPhaseBegan before delivering
+  // it.
+  void OfferNewTouches(NSSet<NSTouch*>* touches) {
+    for (NSTouch* touch in touches) {
+      if (touch.phase == NSTouchPhaseBegan) {
+        Accept(touch);
+      }
+    }
+  }
+
   void Begin(NSSet<NSTouch*>* touches) {
+    OfferNewTouches(touches);
     [recognizer_ touchesBeganWithEvent:MockDirectTouchEventForView(
                                            touches, rwhv_cocoa_)];
   }
 
   void Move(NSSet<NSTouch*>* touches) {
+    OfferNewTouches(touches);
     [recognizer_ touchesMovedWithEvent:MockDirectTouchEventForView(
                                            touches, rwhv_cocoa_)];
   }
 
   void End(NSSet<NSTouch*>* touches) {
+    OfferNewTouches(touches);
     [recognizer_ touchesEndedWithEvent:MockDirectTouchEventForView(
                                            touches, rwhv_cocoa_)];
   }
 
   void Cancel(NSSet<NSTouch*>* touches) {
+    OfferNewTouches(touches);
     [recognizer_ touchesCancelledWithEvent:MockDirectTouchEventForView(
                                                touches, rwhv_cocoa_)];
   }
@@ -4794,6 +4834,55 @@ TEST_F(RenderWidgetHostViewMacDirectTouchTest,
 
   rwhv_mac_->ResetGestureDetection();
   EXPECT_EQ(1u, TakeDispatchedTouchCancelCount());
+}
+
+// Verifies that RenderWidgetHostViewCocoa does not forward a touch to the
+// renderer if its gesture recognizer declined the touch in
+// -gestureRecognizer:shouldReceiveTouch:, even though
+// -[NSEvent touchesMatchingPhase:inView:] still returns it.
+TEST_F(RenderWidgetHostViewMacDirectTouchTest, DeclinedTouchIsNotForwarded) {
+  FakeRWHVMDirectTouch* accepted = MakeDirectTouch(@1, NSTouchPhaseBegan);
+  ASSERT_TRUE(Accept(accepted));
+  // Skip Accept() for this touch to simulate the recognizer declining it.
+  FakeRWHVMDirectTouch* declined =
+      MakeDirectTouch(@2, NSTouchPhaseBegan, NSMakePoint(60, 60));
+  [recognizer_
+      touchesBeganWithEvent:MockDirectTouchEventForView(
+                                [NSSet setWithObjects:accepted, declined, nil],
+                                rwhv_cocoa_)];
+
+  std::vector<blink::WebTouchEvent> events =
+      TakeDispatchedTouchEvents(host_.get());
+  ASSERT_EQ(1u, events.size());
+  EXPECT_EQ(blink::WebInputEvent::Type::kTouchStart, events[0].GetType());
+  EXPECT_EQ(1u, events[0].touches_length);
+}
+
+// Verifies that RenderWidgetHostViewCocoa does not send a touch to the renderer
+// while its window wants to treat the touch as a mouse click (e.g., if the
+// window has an open menu or a child modal window blocking the web content).
+TEST_F(RenderWidgetHostViewMacDirectTouchTest,
+       DeclinesTouchWhenWindowWantsMouseEmulation) {
+  TestMouseEmulationWindow* window = [[TestMouseEmulationWindow alloc]
+      initWithContentRect:ui::kWindowSizeDeterminedLater
+                styleMask:NSWindowStyleMaskBorderless
+                  backing:NSBackingStoreBuffered
+                    defer:NO];
+  window.releasedWhenClosed = NO;
+  [window.contentView addSubview:rwhv_cocoa_];
+
+  window.wantsMouseEmulation = YES;
+  Begin([NSSet setWithObject:MakeDirectTouch(@1, NSTouchPhaseBegan)]);
+  EXPECT_FALSE([rwhv_cocoa_ hasActiveDirectTouches]);
+  EXPECT_TRUE(TakeDispatchedTouchEvents(host_.get()).empty());
+
+  window.wantsMouseEmulation = NO;
+  Begin([NSSet setWithObject:MakeDirectTouch(@2, NSTouchPhaseBegan)]);
+  EXPECT_TRUE([rwhv_cocoa_ hasActiveDirectTouches]);
+  EXPECT_EQ(1u, TakeDispatchedTouchEvents(host_.get()).size());
+
+  [window_.contentView addSubview:rwhv_cocoa_];
+  [window close];
 }
 
 }  // namespace content

@@ -76,6 +76,7 @@
 #include "ui/views/test/test_widget_observer.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/test/widget_test.h"
+#include "ui/views/view_class_properties.h"
 #include "ui/views/views_features.h"
 #include "ui/views/widget/native_widget_mac.h"
 #include "ui/views/widget/native_widget_private.h"
@@ -2921,6 +2922,39 @@ TEST_F(NativeWidgetMacTest, NativeWindowChildModalShowHide) {
     hide_waiter.WaitForMethod();
     EXPECT_TRUE(hide_waiter.method_called());
   }
+}
+
+// Verifies that the window wants mouse emulation for touchscreen touches where
+// a child modal window blocks its content.
+TEST_F(NativeWidgetMacTest,
+       WantsMouseEmulationForDirectTouchBlockedByChildModal) {
+  Widget* parent = CreateTopLevelPlatformWidget();
+  parent->SetBounds(gfx::Rect(100, 100, 400, 300));
+  // The left half of the window is content that a child modal window blocks,
+  // such as a tab's web content while it shows a dialog.
+  View* blocked_view = parent->GetContentsView()->AddChildView(
+      std::make_unique<NativeViewHost>());
+  blocked_view->SetBounds(0, 0, 200, 300);
+  blocked_view->SetProperty(kIsBlockedByModalKey, true);
+  parent->Show();
+
+  NativeWidgetMacNSWindow* window =
+      base::apple::ObjCCastStrict<NativeWidgetMacNSWindow>(
+          parent->GetNativeWindow().GetNativeNSWindow());
+  const NSPoint blocked_point =
+      [window.contentView convertPoint:NSMakePoint(100, 150) toView:nil];
+  const NSPoint other_point =
+      [window.contentView convertPoint:NSMakePoint(300, 150) toView:nil];
+
+  // Nothing is blocked until a child modal window is showing.
+  EXPECT_FALSE([window wantsMouseEmulationForDirectTouchAtPoint:blocked_point]);
+
+  Widget* modal = ShowChildModalWidgetAndWait(window);
+  EXPECT_TRUE([window wantsMouseEmulationForDirectTouchAtPoint:blocked_point]);
+  EXPECT_FALSE([window wantsMouseEmulationForDirectTouchAtPoint:other_point]);
+
+  modal->CloseNow();
+  parent->CloseNow();
 }
 
 // Tests that the first call into SetVisibilityState() restores the window state

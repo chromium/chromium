@@ -32,6 +32,7 @@
 #include "components/input/web_input_event_builders_mac.h"
 #import "components/remote_cocoa/app_shim/bridged_content_view.h"
 #include "components/remote_cocoa/app_shim/immersive_mode_controller_cocoa.h"
+#import "components/remote_cocoa/app_shim/native_widget_mac_nswindow.h"
 #include "components/remote_cocoa/app_shim/ns_view_ids.h"
 #import "content/browser/cocoa/system_hotkey_helper_mac.h"
 #import "content/browser/cocoa/system_hotkey_map.h"
@@ -286,6 +287,7 @@ void ExtractUnderlines(NSAttributedString* string,
 - (void)synchronizeFirstResponderWithKeyTrackingWindow:(BOOL)isFirstResponder;
 
 // RenderWidgetHostDirectTouchGestureRecognizer support
+- (BOOL)shouldReceiveDirectTouch:(NSTouch*)touch;
 - (BOOL)hasActiveDirectTouches;
 - (void)handleDirectTouchEvent:(NSEvent*)event
                        touches:(NSSet<NSTouch*>*)touches
@@ -347,23 +349,48 @@ gfx::PointF GetSanitizedFlippedPoint(NSPoint point, CGFloat height) {
 // Receives direct (touchscreen) touches for web content on macOS 27+. AppKit
 // only delivers direct touches to gesture recognizers, not through
 // -sendEvent: or the responder chain.
-@interface RenderWidgetHostDirectTouchGestureRecognizer : NSGestureRecognizer
+@interface RenderWidgetHostDirectTouchGestureRecognizer
+    : NSGestureRecognizer <NSGestureRecognizerDelegate>
 - (instancetype)initWithHostView:(RenderWidgetHostViewCocoa*)hostView;
 @end
 
 @implementation RenderWidgetHostDirectTouchGestureRecognizer {
   RenderWidgetHostViewCocoa* __weak _hostView;
+
+  // The identities of the active touches that this recognizer accepted in
+  // -gestureRecognizer:shouldReceiveTouch:.
+  NSMutableSet* __strong _acceptedTouchIdentities;
 }
 
 - (instancetype)initWithHostView:(RenderWidgetHostViewCocoa*)hostView {
   if ((self = [super initWithTarget:nil action:nil])) {
     _hostView = hostView;
+    _acceptedTouchIdentities = [NSMutableSet set];
+    self.delegate = self;
   }
   return self;
 }
 
-- (NSSet<NSTouch*>*)touchesForEvent:(NSEvent*)event {
-  return [event touchesMatchingPhase:NSTouchPhaseAny inView:self.view];
+// Returns the touches of `event` that this recognizer accepted, filtering out
+// any declined touches that AppKit still includes in `event`.
+- (NSSet<NSTouch*>*)acceptedTouchesForEvent:(NSEvent*)event {
+  NSSet* acceptedIdentities = _acceptedTouchIdentities;
+  return [[event touchesMatchingPhase:NSTouchPhaseAny inView:self.view]
+      objectsPassingTest:^BOOL(NSTouch* touch, BOOL* stop) {
+        return touch.identity &&
+               [acceptedIdentities containsObject:touch.identity];
+      }];
+}
+
+// Removes the touches in `touches` that have ended or been cancelled from
+// `_acceptedTouchIdentities`.
+- (void)forgetFinishedTouches:(NSSet<NSTouch*>*)touches {
+  for (NSTouch* touch in touches) {
+    if (touch.phase == NSTouchPhaseEnded ||
+        touch.phase == NSTouchPhaseCancelled) {
+      [_acceptedTouchIdentities removeObject:touch.identity];
+    }
+  }
 }
 
 - (void)endGestureUnlessTouching:(NSSet<NSTouch*>*)touches {
@@ -376,6 +403,19 @@ gfx::PointF GetSanitizedFlippedPoint(NSPoint point, CGFloat height) {
   self.state = (self.state == NSGestureRecognizerStatePossible)
                    ? NSGestureRecognizerStateFailed
                    : NSGestureRecognizerStateEnded;
+}
+
+#pragma mark - NSGestureRecognizerDelegate
+
+// A touch that is declined here will be handled by AppKit's mouse emulation.
+- (BOOL)gestureRecognizer:(NSGestureRecognizer*)gestureRecognizer
+       shouldReceiveTouch:(NSTouch*)touch {
+  if (!touch.identity || ![_hostView shouldReceiveDirectTouch:touch]) {
+    return NO;
+  }
+
+  [_acceptedTouchIdentities addObject:touch.identity];
+  return YES;
 }
 
 #pragma mark - NSGestureRecognizer (NSSubclassUse)
@@ -402,7 +442,7 @@ gfx::PointF GetSanitizedFlippedPoint(NSPoint point, CGFloat height) {
   }
 
   [hostView handleDirectTouchEvent:event
-                           touches:[self touchesForEvent:event]
+                           touches:[self acceptedTouchesForEvent:event]
                              phase:NSTouchPhaseBegan];
   if ([hostView hasActiveDirectTouches]) {
     self.state = (self.state == NSGestureRecognizerStatePossible)
@@ -419,7 +459,7 @@ gfx::PointF GetSanitizedFlippedPoint(NSPoint point, CGFloat height) {
   }
 
   [hostView handleDirectTouchEvent:event
-                           touches:[self touchesForEvent:event]
+                           touches:[self acceptedTouchesForEvent:event]
                              phase:NSTouchPhaseMoved];
   if (self.state == NSGestureRecognizerStateBegan ||
       self.state == NSGestureRecognizerStateChanged) {
@@ -430,10 +470,11 @@ gfx::PointF GetSanitizedFlippedPoint(NSPoint point, CGFloat height) {
 - (void)touchesEndedWithEvent:(NSEvent*)event {
   [super touchesEndedWithEvent:event];
   RenderWidgetHostViewCocoa* hostView = _hostView;
-  NSSet<NSTouch*>* touches = [self touchesForEvent:event];
+  NSSet<NSTouch*>* touches = [self acceptedTouchesForEvent:event];
   [hostView handleDirectTouchEvent:event
                            touches:touches
                              phase:NSTouchPhaseEnded];
+  [self forgetFinishedTouches:touches];
   if (![hostView hasActiveDirectTouches]) {
     [self endGestureUnlessTouching:touches];
   } else if (self.state == NSGestureRecognizerStateBegan ||
@@ -452,6 +493,7 @@ gfx::PointF GetSanitizedFlippedPoint(NSPoint point, CGFloat height) {
 
 - (void)reset {
   [super reset];
+  [_acceptedTouchIdentities removeAllObjects];
   // AppKit sends no more updates for touches that began before a reset, so
   // cancel any that are still tracked.
   [_hostView cancelTrackedDirectTouchesAndCancelRecognizer:NO];
@@ -2189,6 +2231,16 @@ static NSWindow* __weak _deferredResignKeyWindow;
 }
 
 #pragma mark - Direct Touch Handling
+
+- (BOOL)shouldReceiveDirectTouch:(NSTouch*)touch {
+  // Ask the window whether this touch should be left to AppKit's mouse
+  // emulation.
+  NativeWidgetMacNSWindow* window =
+      base::apple::ObjCCast<NativeWidgetMacNSWindow>(self.window);
+  NSPoint windowPoint = [self convertPoint:[touch locationInView:self]
+                                    toView:nil];
+  return ![window wantsMouseEmulationForDirectTouchAtPoint:windowPoint];
+}
 
 - (BOOL)hasActiveDirectTouches {
   return _directTouchEventBuilder.HasActiveTouches();

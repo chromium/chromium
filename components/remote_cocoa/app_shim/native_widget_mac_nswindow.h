@@ -112,6 +112,13 @@ REMOTE_COCOA_APP_SHIM_EXPORT
 // kMacCursorUpdatesUnderKeyChildWindow).
 - (BOOL)ancestorsUpdateCursorWhileKey;
 
+// Returns whether a touchscreen touch at `windowPoint` should be left to
+// AppKit's mouse emulation rather than sent directly to a touch-handling view
+// (web content). True when an open menu or a child modal window at
+// `windowPoint` blocks web content, so the touch closes the menu or is
+// handled like a blocked click to focus the modal.
+- (BOOL)wantsMouseEmulationForDirectTouchAtPoint:(NSPoint)windowPoint;
+
 // Identifier for the NativeWidgetMac from which this window was created. This
 // may be used to look up the NativeWidgetMacNSWindowHost in the browser process
 // or the NativeWidgetNSWindowBridge in a display process.
