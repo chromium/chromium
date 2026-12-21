@@ -11,6 +11,7 @@
 
 #include "base/command_line.h"
 #include "base/feature_list.h"
+#include "base/files/file_util.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/strings/strcat.h"
@@ -136,8 +137,13 @@ ScopedOrtSessionOptions CreateBaseSessionOptions(
         base::CommandLine::ForCurrentProcess()->GetSwitchValuePath(
             switches::kWebNNOrtDumpModel);
     const auto ep_it = kKnownEPs.find(primary_ep_name);
-    if (ep_it != kKnownEPs.end() &&
-        !ep_it->second.model_dump_config_key.empty()) {
+    // Skip dumping if the directory doesn't exist, since ORT would fail
+    // session creation without an error message.
+    if (!base::DirectoryExists(dump_directory)) {
+      LOG(ERROR) << "[WebNN] ORT model dump directory doesn't exist: "
+                 << dump_directory << ". Skipping model dump.";
+    } else if (ep_it != kKnownEPs.end() &&
+               !ep_it->second.model_dump_config_key.empty()) {
       // Currently, ORT's `SetOptimizedModelFilePath` can only dump the
       // ORT-optimized ONNX models, not the models that have been taken over
       // and compiled into an EP-specific format (e.g., OpenVINO). Due to this
