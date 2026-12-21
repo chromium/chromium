@@ -1515,6 +1515,13 @@ inline constexpr char kSettingsInTabUrlNavDescription[] =
     "of the Android navigation stack, as well as maps settings pages to "
     "distinct URLs. Requires SettingsInTab to be enabled.";
 
+inline constexpr char kSettingsNavRailName[] =
+    "Settings in Tab: Navigation Rail";
+inline constexpr char kSettingsNavRailDescription[] =
+    "Replaces the Settings-in-Tab main menu column on large screens with a "
+    "navigation rail that collapses to icons on narrower windows. Requires "
+    "SettingsInTab to be enabled.";
+
 inline constexpr char kSettingsRefresh2026Name[] = "Settings Refresh 2026";
 inline constexpr char kSettingsRefresh2026Description[] =
     "Enables the redesigned Settings 2026 refresh features and search UX.";

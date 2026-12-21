@@ -518,6 +518,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &kSettingsInTab,
     &kSettingsInTabDesktop,
     &kSettingsInTabUrlNav,
+    &kSettingsNavRail,
     &kSettingsSearchCollapsibleSearchBox,
     &kShareCustomActionsInCCT,
     &kShowBottomChinOnSmallTablets,
@@ -1048,6 +1049,7 @@ BASE_FEATURE(kSettingsInTab, base::FEATURE_ENABLED_BY_DEFAULT);
 // SettingsInTab kill switch for desktop Android. https://crbug.com/556881398
 BASE_FEATURE(kSettingsInTabDesktop, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kSettingsInTabUrlNav, base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE(kSettingsNavRail, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kSettingsSearchCollapsibleSearchBox, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kShareCustomActionsInCCT, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kShowBottomChinOnSmallTablets, base::FEATURE_ENABLED_BY_DEFAULT);

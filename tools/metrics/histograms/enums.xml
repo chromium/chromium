@@ -17631,6 +17631,7 @@ from previous Chrome versions.
   <int value="724052572" label="EnableFilesystemInIncognito"/>
   <int value="724189703" label="OptimizeNetworkBuffers:disabled"/>
   <int value="724208771" label="TabsInCBD:enabled"/>
+  <int value="724382923" label="SettingsNavRail:disabled"/>
   <int value="724427456" label="WebAuthenticationPINSupport:disabled"/>
   <int value="725067265" label="enable-experimental-cookie-features"/>
   <int value="725270017" label="ScrollAnchorSerialization:disabled"/>
@@ -21419,6 +21420,7 @@ from previous Chrome versions.
       label="UsernameFirstFlowWithIntermediateValues:disabled"/>
   <int value="1823816639" label="DriveFsMirroring:disabled"/>
   <int value="1824332134" label="EnableDnsProxy:disabled"/>
+  <int value="1824593413" label="SettingsNavRail:enabled"/>
   <int value="1824931483"
       label="EnableHistoryFaviconsGoogleServerQuery:disabled"/>
   <int value="1825369164" label="EnableNewBadgeOnMenuItems:disabled"/>

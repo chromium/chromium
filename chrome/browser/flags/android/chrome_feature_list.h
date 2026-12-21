@@ -307,6 +307,7 @@ BASE_DECLARE_FEATURE(kSettingsIaReorganization);
 BASE_DECLARE_FEATURE(kSettingsInTab);
 BASE_DECLARE_FEATURE(kSettingsInTabDesktop);
 BASE_DECLARE_FEATURE(kSettingsInTabUrlNav);
+BASE_DECLARE_FEATURE(kSettingsNavRail);
 BASE_DECLARE_FEATURE(kSettingsSearchCollapsibleSearchBox);
 BASE_DECLARE_FEATURE(kShareCustomActionsInCCT);
 BASE_DECLARE_FEATURE(kSharingHubLinkToggle);

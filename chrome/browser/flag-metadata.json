@@ -8838,6 +8838,11 @@
     "expiry_milestone": 170
   },
   {
+    "name": "settings-nav-rail",
+    "owners": [ "jtanaristy@google.com", "clank-app-team@google.com" ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "settings-refresh-2026",
     "owners": [ "mickeyburks@chromium.org", "top-chrome-desktop-ui@google.com" ],
     "expiry_milestone": 164

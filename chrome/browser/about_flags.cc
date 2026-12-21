@@ -7778,6 +7778,10 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kSettingsInTabUrlNavDescription, kOsAndroid,
      FEATURE_VALUE_TYPE(chrome::android::kSettingsInTabUrlNav)},
 
+    {"settings-nav-rail", flag_descriptions::kSettingsNavRailName,
+     flag_descriptions::kSettingsNavRailDescription, kOsAndroid,
+     FEATURE_VALUE_TYPE(chrome::android::kSettingsNavRail)},
+
     {"settings-search-collapsible-search-box",
      flag_descriptions::kSettingsSearchCollapsibleSearchBoxName,
      flag_descriptions::kSettingsSearchCollapsibleSearchBoxDescription,

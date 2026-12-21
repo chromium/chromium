@@ -814,6 +814,7 @@ public abstract class ChromeFeatureList {
     public static final String SETTINGS_IN_TAB = "SettingsInTab";
     public static final String SETTINGS_IN_TAB_DESKTOP = "SettingsInTabDesktop";
     public static final String SETTINGS_IN_TAB_URL_NAV = "SettingsInTabUrlNav";
+    public static final String SETTINGS_NAV_RAIL = "SettingsNavRail";
     public static final String SETTINGS_SEARCH_COLLAPSIBLE_SEARCH_BOX =
             "SettingsSearchCollapsibleSearchBox";
     public static final String SHARE_CUSTOM_ACTIONS_IN_CCT = "ShareCustomActionsInCCT";
@@ -1328,6 +1329,8 @@ public abstract class ChromeFeatureList {
             newCachedFlag(SETTINGS_IN_TAB_DESKTOP, /* defaultValue= */ true);
     public static final CachedFlag sSettingsInTabUrlNav =
             newCachedFlag(SETTINGS_IN_TAB_URL_NAV, /* defaultValue= */ true);
+    public static final CachedFlag sSettingsNavRail =
+            newCachedFlag(SETTINGS_NAV_RAIL, /* defaultValue= */ false);
     public static final CachedFlag sSettingsSearchCollapsibleSearchBox =
             newCachedFlag(SETTINGS_SEARCH_COLLAPSIBLE_SEARCH_BOX, /* defaultValue= */ false);
     public static final CachedFlag sShowBottomChinOnSmallTablets =
@@ -1543,6 +1546,7 @@ public abstract class ChromeFeatureList {
                     sSettingsInTab,
                     sSettingsInTabDesktop,
                     sSettingsInTabUrlNav,
+                    sSettingsNavRail,
                     sSettingsSearchCollapsibleSearchBox,
                     sShowBottomChinOnSmallTablets,
                     sShutdownPreNativeThreadPoolAfterStartup,
