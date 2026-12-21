@@ -124,7 +124,6 @@ BASE_DECLARE_FEATURE(kWebViewRenderDocument);
 BASE_DECLARE_FEATURE(kWebViewRendererProcessLimitPerShard);
 BASE_DECLARE_FEATURE(kWebViewRestrictClipboardPaste);
 BASE_DECLARE_FEATURE(kWebViewRestrictContentUrlSubresources);
-BASE_DECLARE_FEATURE(kWebViewReuseIsolatedSiteRenderer);
 BASE_DECLARE_FEATURE(kWebViewSaveStateIncludeHeaders);
 BASE_DECLARE_FEATURE(kWebViewScreenOrientationLock);
 BASE_DECLARE_FEATURE(kWebViewSetDownloadFaviconsEnabled);

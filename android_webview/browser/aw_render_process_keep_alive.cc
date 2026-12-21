@@ -57,40 +57,13 @@ AwRenderProcessKeepAlive::GetInstanceForRenderProcessHost(
   return instance;
 }
 
-// static
-bool AwRenderProcessKeepAlive::MarkUnusedHostAsDefaultShardIfNeeded(
-    content::RenderProcessHost* render_process_host,
-    bool has_shards) {
-  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  if (!has_shards ||
-      !base::FeatureList::IsEnabled(
-          features::kWebViewReuseIsolatedSiteRenderer) ||
-      !render_process_host || !render_process_host->IsUnused()) {
-    return false;
-  }
-  content::BrowserContext* browser_context =
-      render_process_host->GetBrowserContext();
-  for (content::RenderProcessHost::iterator it =
-           content::RenderProcessHost::AllHostsIterator();
-       !it.IsAtEnd(); it.Advance()) {
-    content::RenderProcessHost* host = it.GetCurrentValue();
-    if (host != render_process_host &&
-        host->GetBrowserContext() == browser_context && !host->IsSpare() &&
-        !host->IsUnused()) {
-      render_process_host->SetIsUsed();
-      return true;
-    }
-  }
-  return false;
-}
-
 AwRenderProcessKeepAlive::AwRenderProcessKeepAlive(
     content::RenderProcessHost* render_process_host)
     : render_process_host_(render_process_host) {}
 
 AwRenderProcessKeepAlive::~AwRenderProcessKeepAlive() = default;
 
-void AwRenderProcessKeepAlive::AddAwContents(bool has_shards) {
+void AwRenderProcessKeepAlive::AddAwContents() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   // A renderer that is kept alive without any AwContents is pending reuse.
   if (kept_alive_ && aw_contents_count_ == 0) {
@@ -108,9 +81,6 @@ void AwRenderProcessKeepAlive::AddAwContents(bool has_shards) {
     }
   }
   aw_contents_count_++;
-  if (MarkUnusedHostAsDefaultShardIfNeeded(render_process_host_, has_shards)) {
-    marked_used_for_default_shard_ = true;
-  }
   if (!kept_alive_) {
     render_process_host_->IncrementPendingReuseRefCount();
     kept_alive_ = true;
@@ -125,9 +95,8 @@ void AwRenderProcessKeepAlive::RemoveAwContents() {
     // An unused host without a running process isn't worth keeping. The next
     // WebView would pick it and start it, even if its first navigation then
     // moves to another renderer, and it would count towards the process limit
-    // of every shard. The same goes for a host that was only marked as used
-    // for the default shard.
-    if ((render_process_host_->IsUnused() || marked_used_for_default_shard_) &&
+    // of every shard.
+    if (render_process_host_->IsUnused() &&
         !render_process_host_->IsInitializedAndNotDead() &&
         !render_process_host_->AreRefCountsDisabled()) {
       kept_alive_ = false;

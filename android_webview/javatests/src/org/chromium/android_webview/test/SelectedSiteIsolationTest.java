@@ -259,7 +259,10 @@ public class SelectedSiteIsolationTest {
     // A new WebView gets a renderer before it loads anything. Checks that when it then loads a
     // site, it moves to the renderer that already hosts that kind of site (isolated or not),
     // instead of using its own renderer as another one for them.
-    private void checkNewWebViewsShareRenderers() throws Throwable {
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    public void testSeparateRenderers_newWebViewsShareRenderers() throws Throwable {
         try (TestWebServer webServer = TestWebServer.start()) {
             String isolatedOrigin = webServer.setServerHost("isolated.test");
             String unisolatedOrigin = isolatedOrigin.replace("isolated.test", "unisolated.test");
@@ -294,23 +297,6 @@ public class SelectedSiteIsolationTest {
     @Test
     @MediumTest
     @Feature({"AndroidWebView"})
-    public void testSeparateRenderers_newWebViewsShareRenderers() throws Throwable {
-        checkNewWebViewsShareRenderers();
-    }
-
-    // Same with only the //content change, without WebView's own workaround.
-    @Test
-    @MediumTest
-    @Feature({"AndroidWebView"})
-    @CommandLineFlags.Add({"disable-features=WebViewReuseIsolatedSiteRenderer"})
-    public void testSeparateRenderers_newWebViewsShareRenderersWithoutWebViewWorkaround()
-            throws Throwable {
-        checkNewWebViewsShareRenderers();
-    }
-
-    @Test
-    @MediumTest
-    @Feature({"AndroidWebView"})
     public void testSeparateRenderers_unisolatedFirstThenIsolatedInNewWebView() throws Throwable {
         try (TestWebServer webServer = TestWebServer.start()) {
             String isolatedOrigin = webServer.setServerHost("isolated.test");
@@ -338,11 +324,15 @@ public class SelectedSiteIsolationTest {
         }
     }
 
-    // getCurrentRenderProcessCount() only counts started processes. The callers disable
+    // getCurrentRenderProcessCount() only counts started processes. Disables
     // WebViewInitRendererDuringWebContentsCreation, as in production, so a new WebView's host
     // isn't started when the WebView is created. With it enabled that host is started and kept,
     // and the count would be 2.
-    private void checkNewWebViewsDontStartUnusedRenderers() throws Throwable {
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add({"disable-features=WebViewInitRendererDuringWebContentsCreation"})
+    public void testSeparateRenderers_newWebViewsDontStartUnusedRenderers() throws Throwable {
         try (TestWebServer webServer = TestWebServer.start()) {
             webServer.setServerHost("isolated.test");
             configureIsolatedSitesOnUiThread(Set.of("http://isolated.test"));
@@ -373,24 +363,7 @@ public class SelectedSiteIsolationTest {
     @MediumTest
     @Feature({"AndroidWebView"})
     @CommandLineFlags.Add({"disable-features=WebViewInitRendererDuringWebContentsCreation"})
-    public void testSeparateRenderers_newWebViewsDontStartUnusedRenderers() throws Throwable {
-        checkNewWebViewsDontStartUnusedRenderers();
-    }
-
-    // Same with only the //content change, without WebView's own workaround.
-    @Test
-    @MediumTest
-    @Feature({"AndroidWebView"})
-    @CommandLineFlags.Add({
-        "disable-features=WebViewInitRendererDuringWebContentsCreation,"
-                + "WebViewReuseIsolatedSiteRenderer"
-    })
-    public void testSeparateRenderers_newWebViewsDontStartUnusedRenderersWithoutWebViewWorkaround()
-            throws Throwable {
-        checkNewWebViewsDontStartUnusedRenderers();
-    }
-
-    private void checkDestroyingUnusedWebViewReleasesHost() throws Throwable {
+    public void testSeparateRenderers_destroyingUnusedWebViewReleasesHost() throws Throwable {
         try (TestWebServer webServer = TestWebServer.start()) {
             webServer.setServerHost("isolated.test");
             configureIsolatedSitesOnUiThread(Set.of("http://isolated.test"));
@@ -412,27 +385,6 @@ public class SelectedSiteIsolationTest {
             Assert.assertEquals(isolatedProcessId, loadInNewWebView(isolatedUrl));
             Assert.assertEquals(1, RenderProcessHostUtils.getCurrentRenderProcessCount());
         }
-    }
-
-    @Test
-    @MediumTest
-    @Feature({"AndroidWebView"})
-    @CommandLineFlags.Add({"disable-features=WebViewInitRendererDuringWebContentsCreation"})
-    public void testSeparateRenderers_destroyingUnusedWebViewReleasesHost() throws Throwable {
-        checkDestroyingUnusedWebViewReleasesHost();
-    }
-
-    // Same with only the //content change, without WebView's own workaround.
-    @Test
-    @MediumTest
-    @Feature({"AndroidWebView"})
-    @CommandLineFlags.Add({
-        "disable-features=WebViewInitRendererDuringWebContentsCreation,"
-                + "WebViewReuseIsolatedSiteRenderer"
-    })
-    public void testSeparateRenderers_destroyingUnusedWebViewReleasesHostWithoutWebViewWorkaround()
-            throws Throwable {
-        checkDestroyingUnusedWebViewReleasesHost();
     }
 
     @Test
@@ -535,10 +487,8 @@ public class SelectedSiteIsolationTest {
     @Test
     @MediumTest
     @Feature({"AndroidWebView"})
-    @CommandLineFlags.Add({
-        "disable-features=WebViewReuseIsolatedSiteRenderer,ReuseShardProcessAtLimit"
-    })
-    public void testSeparateRenderers_killSwitchesDisabled() throws Throwable {
+    @CommandLineFlags.Add({"disable-features=ReuseShardProcessAtLimit"})
+    public void testSeparateRenderers_killSwitchDisabled() throws Throwable {
         try (TestWebServer webServer = TestWebServer.start()) {
             webServer.setServerHost("isolated.test");
             configureIsolatedSitesOnUiThread(Set.of("http://isolated.test"));

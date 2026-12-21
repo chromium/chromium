@@ -161,8 +161,7 @@ public class SpareRendererTest extends AwParameterizedTest {
     // Tests that a new WebView, which gets a renderer when it is created, moves to the renderer of
     // the isolated sites when it loads one of them. This disables
     // WebViewInitRendererDuringWebContentsCreation, which would start a renderer for the second
-    // WebView that it then doesn't use, and WebViewReuseIsolatedSiteRenderer so this exercises the
-    // //content per-shard limit path.
+    // WebView that it then doesn't use.
     @Test
     @MediumTest
     @OnlyRunIn(MULTI_PROCESS)
@@ -171,8 +170,7 @@ public class SpareRendererTest extends AwParameterizedTest {
         ContentSwitches.HOST_RESOLVER_RULES + "=MAP * 127.0.0.1",
         "enable-features=WebViewRendererProcessLimitPerShard",
         "disable-features=CreateSpareRendererForDefaultProfile,"
-                + "WebViewInitRendererDuringWebContentsCreation,"
-                + "WebViewReuseIsolatedSiteRenderer"
+                + "WebViewInitRendererDuringWebContentsCreation"
     })
     public void testNewWebViewReusesRendererOfIsolatedSites() throws Throwable {
         mRule.startBrowserProcess();
