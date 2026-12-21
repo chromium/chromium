@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "base/command_line.h"
@@ -159,12 +160,17 @@ class GuestUtilMultiInstanceTest : public testing::Test {
   // services, and so its latched Glic provider, are created.
   TestingProfile* CreateTestingProfileWithGeicPolicyUrl(
       const std::string& url,
-      const std::string& name = "geic_policy_profile") {
+      const std::string& name = "geic_policy_profile",
+      prefs::GuestUrlPreset preset = prefs::GuestUrlPreset::kDefault) {
     auto pref_service =
         std::make_unique<sync_preferences::TestingPrefServiceSyncable>();
     RegisterUserProfilePrefs(pref_service->registry());
     pref_service->SetManagedPref(prefs::kGlicGeminiEnterpriseUrl,
                                  base::Value(url));
+    if (preset != prefs::GuestUrlPreset::kDefault) {
+      pref_service->SetInteger(prefs::kGlicGuestUrlPresetType,
+                               std::to_underlying(preset));
+    }
     return OverrideProfileManagementToNone(
         profile_manager_.CreateTestingProfile(
             name, std::move(pref_service), base::UTF8ToUTF16(name),
@@ -540,19 +546,97 @@ TEST_F(GuestUtilMultiInstanceTest, GeicEnabledDoesNotAddAuthUser) {
 }
 
 TEST_F(GuestUtilMultiInstanceTest,
+       ResolveGuestUrlPresetUsesSelectedProfilePreset) {
+  PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
+  base::ScopedClosureRunner reset_preset_prefs(base::BindOnce(
+      [](PrefService* prefs) {
+        prefs->ClearPref(prefs::kGlicGuestUrlPresetAutopush);
+        prefs->ClearPref(prefs::kGlicGuestUrlPresetStaging);
+        prefs->ClearPref(prefs::kGlicGuestUrlPresetPreprod);
+        prefs->ClearPref(prefs::kGlicGuestUrlPresetProd);
+      },
+      base::Unretained(local_state)));
+
+  TestingProfile* profile_a = CreateTestingProfile("profile_a");
+  TestingProfile* profile_b = CreateTestingProfile("profile_b");
+
+  local_state->SetString(prefs::kGlicGuestUrlPresetAutopush,
+                         "https://autopush.example.com/glic");
+  local_state->SetString(prefs::kGlicGuestUrlPresetStaging,
+                         "https://staging.example.com/glic");
+  local_state->SetString(prefs::kGlicGuestUrlPresetPreprod,
+                         "https://preprod.example.com/glic");
+  local_state->SetString(prefs::kGlicGuestUrlPresetProd,
+                         "https://prod.example.com/glic");
+
+  // Default (0) and null profile return `std::nullopt`.
+  EXPECT_EQ(std::nullopt, ResolveGuestUrlPreset(profile_a));
+  EXPECT_EQ(std::nullopt, ResolveGuestUrlPreset(nullptr));
+
+  profile_a->GetPrefs()->SetInteger(
+      prefs::kGlicGuestUrlPresetType,
+      std::to_underlying(prefs::GuestUrlPreset::kAutopush));
+  EXPECT_EQ(GURL("https://autopush.example.com/glic"),
+            ResolveGuestUrlPreset(profile_a));
+  // Active preset is isolated per profile: `profile_b` stays on `Default`.
+  EXPECT_EQ(std::nullopt, ResolveGuestUrlPreset(profile_b));
+
+  profile_a->GetPrefs()->SetInteger(
+      prefs::kGlicGuestUrlPresetType,
+      std::to_underlying(prefs::GuestUrlPreset::kStaging));
+  EXPECT_EQ(GURL("https://staging.example.com/glic"),
+            ResolveGuestUrlPreset(profile_a));
+
+  profile_a->GetPrefs()->SetInteger(
+      prefs::kGlicGuestUrlPresetType,
+      std::to_underlying(prefs::GuestUrlPreset::kPreprod));
+  EXPECT_EQ(GURL("https://preprod.example.com/glic"),
+            ResolveGuestUrlPreset(profile_a));
+
+  profile_a->GetPrefs()->SetInteger(
+      prefs::kGlicGuestUrlPresetType,
+      std::to_underlying(prefs::GuestUrlPreset::kProd));
+  EXPECT_EQ(GURL("https://prod.example.com/glic"),
+            ResolveGuestUrlPreset(profile_a));
+
+  // Empty, invalid, or non-HTTP(S) preset URLs return `std::nullopt`.
+  for (const char* rejected_url :
+       {"", "not a valid url", "localhost:8080/glic", "javascript:alert(1)",
+        "data:text/html,hi", "file:///tmp/a.html", "chrome://settings"}) {
+    local_state->SetString(prefs::kGlicGuestUrlPresetProd, rejected_url);
+    EXPECT_EQ(std::nullopt, ResolveGuestUrlPreset(profile_a))
+        << "for preset URL: " << rejected_url;
+  }
+
+  // Out-of-range preset enum values return `std::nullopt`.
+  profile_a->GetPrefs()->SetInteger(prefs::kGlicGuestUrlPresetType, 99);
+  EXPECT_EQ(std::nullopt, ResolveGuestUrlPreset(profile_a));
+  profile_a->GetPrefs()->SetInteger(prefs::kGlicGuestUrlPresetType, -1);
+  EXPECT_EQ(std::nullopt, ResolveGuestUrlPreset(profile_a));
+}
+
+TEST_F(GuestUtilMultiInstanceTest,
        GeicEnabledLoadsPolicyGuestURLAndAllowsOrigin) {
   ScopedBrowserLocale scoped_locale("en");
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {features::kGeic, features::kGlicGuestUrlPresets}, {});
+  feature_list.InitAndEnableFeature(features::kGeic);
 
-  // Even if a consumer Glic preset URL is active in local_state, GEiC must not
-  // allow it to override the validated GEiC guest URL.
-  TestingBrowserProcess::GetGlobal()->local_state()->SetString(
-      prefs::kGlicGuestUrlPresetAutopush, "https://evil.com/preset");
+  PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
+  base::ScopedClosureRunner reset_preset_prefs(base::BindOnce(
+      [](PrefService* prefs) {
+        prefs->ClearPref(prefs::kGlicGuestUrlPresetAutopush);
+      },
+      base::Unretained(local_state)));
+
+  // Even if a consumer Glic preset URL is configured on the profile before
+  // startup and saved in local_state, GEiC must not allow it to override the
+  // validated GEiC guest URL.
+  local_state->SetString(prefs::kGlicGuestUrlPresetAutopush,
+                         "https://evil.com/preset");
 
   TestingProfile* profile = CreateTestingProfileWithGeicPolicyUrl(
-      "https://business.gemini.google/home/cid/abc123");
+      "https://business.gemini.google/home/cid/abc123", "geic_policy_profile",
+      prefs::GuestUrlPreset::kAutopush);
 
   const GURL expected_guest_url(
       "https://business.gemini.google/side-panel?configId=abc123&hl=en");

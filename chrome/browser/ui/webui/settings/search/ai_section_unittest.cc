@@ -790,7 +790,7 @@ class AiSectionSwitchableProviderTest : public AiSectionGlicTest {
                    content::BrowserContext* context) {
                   glic::GlicProviderLatchFactory::SetProviderForTesting(
                       context, provider,
-                      {.guest_url =
+                      {.geic_guest_url =
                            geic::GeicGuestUrl::FromPolicy(
                                "https://business.gemini.google/side-panel")
                                .value(),

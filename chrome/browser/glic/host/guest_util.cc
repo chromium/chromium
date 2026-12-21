@@ -821,39 +821,56 @@ content::StoragePartitionConfig GetGlicStoragePartitionConfig(
                                                  /*in_memory=*/false);
 }
 
-GURL MaybeApplyPresetGuestUrl(GURL guest_url) {
-  if (!base::FeatureList::IsEnabled(features::kGlicGuestUrlPresets)) {
-    return guest_url;
+std::optional<GURL> ResolveGuestUrlPreset(Profile* profile, bool log_warning) {
+  if (!profile || !profile->GetPrefs()) {
+    return std::nullopt;
+  }
+
+  const int preset_value =
+      profile->GetPrefs()->GetInteger(prefs::kGlicGuestUrlPresetType);
+  if (preset_value < 0 ||
+      preset_value > std::to_underlying(prefs::GuestUrlPreset::kMaxValue)) {
+    return std::nullopt;
+  }
+  const auto preset = static_cast<prefs::GuestUrlPreset>(preset_value);
+  if (preset == prefs::GuestUrlPreset::kDefault) {
+    return std::nullopt;
+  }
+
+  PrefService* local_state =
+      g_browser_process ? g_browser_process->local_state() : nullptr;
+  if (!local_state) {
+    return std::nullopt;
   }
 
   GURL preset_url;
-  switch (features::kGlicGuestUrlPresetType.Get()) {
-    case 0:
-      preset_url = GURL(g_browser_process->local_state()->GetString(
-          prefs::kGlicGuestUrlPresetAutopush));
+  switch (preset) {
+    case prefs::GuestUrlPreset::kDefault:
+      return std::nullopt;
+    case prefs::GuestUrlPreset::kAutopush:
+      preset_url =
+          GURL(local_state->GetString(prefs::kGlicGuestUrlPresetAutopush));
       break;
-    case 1:
-      preset_url = GURL(g_browser_process->local_state()->GetString(
-          prefs::kGlicGuestUrlPresetStaging));
+    case prefs::GuestUrlPreset::kStaging:
+      preset_url =
+          GURL(local_state->GetString(prefs::kGlicGuestUrlPresetStaging));
       break;
-    case 2:
-      preset_url = GURL(g_browser_process->local_state()->GetString(
-          prefs::kGlicGuestUrlPresetPreprod));
+    case prefs::GuestUrlPreset::kPreprod:
+      preset_url =
+          GURL(local_state->GetString(prefs::kGlicGuestUrlPresetPreprod));
       break;
-    case 3:
-      preset_url = GURL(g_browser_process->local_state()->GetString(
-          prefs::kGlicGuestUrlPresetProd));
+    case prefs::GuestUrlPreset::kProd:
+      preset_url = GURL(local_state->GetString(prefs::kGlicGuestUrlPresetProd));
       break;
-    default:
-      return guest_url;
   }
 
-  if (preset_url.is_valid()) {
+  if (preset_url.is_valid() && preset_url.SchemeIsHTTPOrHTTPS()) {
     return preset_url;
-  } else {
-    LOG(ERROR) << "Invalid preset glic guest url, ignoring.";
-    return guest_url;
   }
+  if (log_warning) {
+    LOG(WARNING) << "Invalid preset glic guest url, using default.";
+  }
+  return std::nullopt;
 }
 
 // The guest URL key strips `hl` (see `GlicProviderSpec::GetGuestUrlKey()`).

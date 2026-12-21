@@ -70,7 +70,7 @@ class GlicProviderLatch final : public base::SupportsUserData::Data {
   static void Set(base::PassKey<GlicProviderLatchFactory>,
                   content::BrowserContext& context,
                   GlicProvider provider,
-                  GeicProviderInitOptions geic_options);
+                  GlicProviderInitOptions options);
 
  private:
   friend class base::NoDestructor<GlicProviderLatch>;

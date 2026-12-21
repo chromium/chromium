@@ -5863,14 +5863,6 @@
     "expiry_milestone": 170
   },
   {
-    "name": "glic-guest-url-presets",
-    "owners": [
-      "cuianthony@google.com",
-      "//chrome/browser/glic/OWNERS"
-    ],
-    "expiry_milestone": 170
-  },
-  {
     "name": "glic-horizontal-tab-toolbar-button",
     "owners": [
       "lugli@google.com",

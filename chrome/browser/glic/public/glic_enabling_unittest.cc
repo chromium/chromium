@@ -5489,10 +5489,10 @@ class GlicEnablingGeicSwitchableTest
                 base::BindRepeating([](content::BrowserContext* context) {
                   GlicProviderLatchFactory::SetProviderForTesting(
                       context, GlicProvider::kGeminiEnterprise,
-                      {.guest_url = geic::GeicGuestUrl::FromPolicy(
-                                        "https://business.gemini.google/home/"
-                                        "cid/abc123")
-                                        .value(),
+                      {.geic_guest_url = geic::GeicGuestUrl::FromPolicy(
+                                             "https://business.gemini.google/"
+                                             "home/cid/abc123")
+                                             .value(),
                        .can_switch_between_gemini_providers = true});
                 }));
     GlicEnablingProfileEligibilityTest::SetUp();

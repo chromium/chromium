@@ -1215,7 +1215,7 @@ bool GlicEnabling::IsEnabledForProvider(Profile* profile,
   // Only the provider's static properties are used, so the spec doesn't need
   // the options (such as the guest URL) of a real latch.
   const std::unique_ptr<const GlicProviderSpec> provider_spec =
-      CreateGlicProviderSpec(provider, /*geic_options=*/{});
+      CreateGlicProviderSpec(provider, /*options=*/{});
   return ComputeProfileEnablement(profile, *provider_spec,
                                   /*session_country_override=*/std::nullopt,
                                   /*account_info_override=*/nullptr)
