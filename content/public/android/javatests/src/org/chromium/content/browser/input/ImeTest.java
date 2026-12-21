@@ -653,12 +653,10 @@ public class ImeTest {
     @SmallTest
     @Feature({"TextInput"})
     public void testImeNotShownOnLongPressingEmptyInput() throws Exception {
-        DOMUtils.focusNode(mRule.getWebContents(), "input_radio");
-        DOMUtils.longPressNode(mRule.getWebContents(), "input_text");
-        mRule.assertWaitForKeyboardStatus(false);
+        mRule.focusElement("input_radio", false);
+        mRule.longPressEditableElement("input_text", false);
         mRule.commitText("Sample_Text", 1);
-        DOMUtils.longPressNode(mRule.getWebContents(), "input_text");
-        mRule.assertWaitForKeyboardStatus(true);
+        mRule.longPressEditableElement("input_text", true);
     }
 
     @Test
@@ -794,11 +792,9 @@ public class ImeTest {
     @SmallTest
     @Feature({"TextInput"})
     public void testImeNotShownOnLongPressingDifferentEmptyInputs() throws Exception {
-        DOMUtils.focusNode(mRule.getWebContents(), "input_radio");
-        DOMUtils.longPressNode(mRule.getWebContents(), "input_text");
-        mRule.assertWaitForKeyboardStatus(false);
-        DOMUtils.longPressNode(mRule.getWebContents(), "textarea");
-        mRule.assertWaitForKeyboardStatus(false);
+        mRule.focusElement("input_radio", false);
+        mRule.longPressEditableElement("input_text", false);
+        mRule.longPressEditableElement("textarea", false);
     }
 
     @Test

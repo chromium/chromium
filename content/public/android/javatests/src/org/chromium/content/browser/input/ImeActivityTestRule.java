@@ -67,6 +67,7 @@ class ImeActivityTestRule extends ContentShellActivityTestRule {
 
     public void setUpForUrl(String url) throws Exception {
         launchContentShellWithUrlSync(url);
+        waitForContainerViewFocus();
         mSelectionPopupController = getSelectionPopupController();
 
         final ImeAdapter imeAdapter = getImeAdapter();
@@ -130,6 +131,17 @@ class ImeActivityTestRule extends ContentShellActivityTestRule {
 
         waitAndVerifyUpdateSelection(0, 0, 0, -1, -1);
         resetAllStates();
+    }
+
+    private void waitForContainerViewFocus() {
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    View containerView = getContainerView();
+                    Criteria.checkThat(containerView, Matchers.notNullValue());
+                    Criteria.checkThat(containerView.isAttachedToWindow(), Matchers.is(true));
+                    Criteria.checkThat(containerView.hasFocus(), Matchers.is(true));
+                    Criteria.checkThat(containerView.hasWindowFocus(), Matchers.is(true));
+                });
     }
 
     TestCallbackHelperContainer getTestCallBackHelperContainer() {
@@ -716,6 +728,28 @@ class ImeActivityTestRule extends ContentShellActivityTestRule {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> WebContentsUtils.simulateEndOfPaintHolding(webContents));
         Assert.assertTrue("Failed to dispatch touch event.", DOMUtils.clickNode(webContents, id));
+    }
+
+    void longPressEditableElement(final String id, boolean shouldShowKeyboard)
+            throws TimeoutException {
+        boolean focusChanged = !id.equals(DOMUtils.getFocusedNode(getWebContents()));
+        int previousRestartCount =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> mInputMethodManagerWrapper.getRestartInputCounter());
+        DOMUtils.longPressNode(getWebContents(), id);
+        waitForFocusedElement(id);
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    Criteria.checkThat(getInputConnection(), Matchers.notNullValue());
+                    if (focusChanged) {
+                        Criteria.checkThat(
+                                mInputMethodManagerWrapper.getRestartInputCounter(),
+                                Matchers.greaterThan(previousRestartCount));
+                    }
+                });
+        assertWaitForKeyboardStatus(shouldShowKeyboard);
+        // Long-pressing an editable element focuses it and may recreate the input connection.
+        mConnection = getInputConnection();
     }
 
     static class TestInputConnectionFactory implements ChromiumBaseInputConnection.Factory {
