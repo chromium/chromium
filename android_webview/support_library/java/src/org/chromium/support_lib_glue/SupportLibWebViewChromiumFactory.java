@@ -179,7 +179,7 @@ public class SupportLibWebViewChromiumFactory
                 Features.DOWNLOAD_HANDLER,
                 Features.PAGE_GET_CANONICAL_URL,
                 Features.WEB_STORAGE_SELECTIVE_BROWSING_DATA_CLEARING + Features.DEV_SUFFIX,
-                Features.INSET_V1 + Features.DEV_SUFFIX,
+                Features.INSET_V1,
                 // Add new features above. New features must include `+ Features.DEV_SUFFIX`
                 // when they're initially added (this can be removed in a future CL). The one
                 // exception is when adding a new method to an interface that extends from
