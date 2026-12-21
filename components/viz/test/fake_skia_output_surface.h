@@ -151,6 +151,10 @@ class FakeSkiaOutputSurface : public SkiaOutputSurface {
     return last_delegated_ink_metadata_.get();
   }
 
+  const gpu::SyncToken& last_release_sync_token() const {
+    return last_release_sync_token_;
+  }
+
   void InitDelegatedInkPointRendererReceiver(
       mojo::PendingReceiver<gfx::mojom::DelegatedInkPointRenderer>
           pending_receiver) override;
@@ -202,6 +206,7 @@ class FakeSkiaOutputSurface : public SkiaOutputSurface {
   raw_ptr<OutputSurfaceClient> client_ = nullptr;
 
   uint64_t next_sync_fence_release_ = 1;
+  gpu::SyncToken last_release_sync_token_;
 
   // The current render pass id set by BeginPaintRenderPass.
   AggregatedRenderPassId current_render_pass_id_;

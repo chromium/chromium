@@ -56,7 +56,8 @@ class VIZ_SERVICE_EXPORT SurfaceResourceHolder {
   // Keeps track of the number of users currently in flight for each resource
   // ID we've received from the client. When this counter hits zero for a
   // particular resource, that ID is available to return to the client with
-  // the most recently given non-empty sync token.
+  // the sync token(s) recorded from returns (via `sync_token` in manual mode
+  // or `shared_image` in automatic SyncToken management mode).
   using ResourceIdInfoMap =
       std::unordered_map<ResourceId, ResourceRefs, ResourceIdHasher>;
   ResourceIdInfoMap resource_id_info_map_;

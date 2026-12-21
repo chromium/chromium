@@ -49,6 +49,7 @@
 #include "components/viz/test/test_context_provider.h"
 #include "components/viz/test/test_shared_image_interface_provider.h"
 #include "components/viz/test/viz_test_suite.h"
+#include "gpu/command_buffer/client/client_shared_image.h"
 #include "gpu/config/gpu_finch_features.h"
 #include "services/viz/privileged/mojom/compositing/frame_sink_manager.mojom.h"
 #include "services/viz/public/mojom/compositing/compositor_frame_sink.mojom.h"
@@ -253,11 +254,8 @@ class CompositorFrameSinkSupportTestBase : public testing::Test {
     ASSERT_EQ(expected_returned_ids.size(), actual_resources.size());
     for (size_t i = 0; i < expected_returned_ids.size(); ++i) {
       const auto& resource = actual_resources[i];
-      if (!base::FeatureList::IsEnabled(
-              features::kUseAutomaticSyncTokenManagement)) {
-        EXPECT_TRUE(resource.shared_image_export_result.IsEqualForTesting(
-            expected_sync_token));
-      }
+      EXPECT_TRUE(resource.shared_image_export_result.IsEqualForTesting(
+          expected_sync_token));
       EXPECT_EQ(expected_returned_ids[i], resource.id);
       EXPECT_EQ(expected_returned_counts[i], resource.count);
     }
@@ -3194,6 +3192,65 @@ TEST_P(AckOnSurfaceActivationWhenInteractiveTest,
   auto settings = mojom::LayerContextSettings::New();
   support->BindLayerContext(*context, std::move(settings));
   EXPECT_EQ(support->layer_context_for_testing(), nullptr);
+}
+
+class CompositorFrameSinkResourceTest
+    : public CompositorFrameSinkSupportTestBase {
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_{
+      features::kUseAutomaticSyncTokenManagement};
+};
+
+// Verifies that in automatic SyncToken management mode, SurfaceResourceHolder
+// merges returned SyncTokens per sequence (keeping the max release_count per
+// sequence and preserving tokens across distinct sequences), while returning an
+// empty result for unused resources.
+TEST_F(CompositorFrameSinkResourceTest,
+       AutomaticSyncTokenMergesMultipleReturnsAcrossSequences) {
+  ResourceId frame_ids[] = {ResourceId(1), ResourceId(2)};
+  SubmitCompositorFrameWithResources(frame_ids);
+
+  // Take 3 external refs on ResourceId(1) only.
+  Surface* surface =
+      GetSurfaceForId(SurfaceId(support_->frame_sink_id(), local_surface_id_));
+  ASSERT_TRUE(surface);
+  std::vector<TransferableResource> used_only = {
+      surface->GetActiveFrame().resource_list[0]};
+  support_->RefResources(used_only);
+  support_->RefResources(used_only);
+  support_->RefResources(used_only);
+
+  // Drop frame refs. Unused ResourceId(2) should return with no SyncToken.
+  SubmitCompositorFrameWithResources({});
+  ResourceId unused_ids[] = {ResourceId(2)};
+  int unused_counts[] = {1};
+  CheckReturnedResourcesMatchExpected(unused_ids, unused_counts,
+                                      gpu::SyncToken());
+
+  // Return ResourceId(1) across multiple UnrefResources() calls: out-of-order
+  // on sequence 10 (high then low) plus a distinct sequence 20.
+  const gpu::SyncToken seq10_high(gpu::CommandBufferNamespace::GPU_IO,
+                                  gpu::CommandBufferId::FromUnsafeValue(10),
+                                  10);
+  const gpu::SyncToken seq10_low(gpu::CommandBufferNamespace::GPU_IO,
+                                 gpu::CommandBufferId::FromUnsafeValue(10), 5);
+  const gpu::SyncToken seq20(gpu::CommandBufferNamespace::GPU_IO,
+                             gpu::CommandBufferId::FromUnsafeValue(20), 3);
+  for (const gpu::SyncToken& token : {seq10_high, seq10_low, seq20}) {
+    std::vector<ReturnedResourceViz> unref;
+    unref.emplace_back(ResourceId(1), token, gfx::GpuFenceHandle(),
+                       /*count=*/1, /*lost=*/false);
+    support_->UnrefResources(std::move(unref));
+  }
+  SubmitCompositorFrameWithResources({});
+
+  const auto& returned = fake_support_client_.returned_resources();
+  ASSERT_EQ(returned.size(), 1u);
+  EXPECT_EQ(returned[0].id, ResourceId(1));
+  EXPECT_EQ(returned[0].count, 1);
+  EXPECT_TRUE(returned[0].shared_image_export_result.IsEqualForTesting(
+      gpu::SharedImageExportResult::CreateForTesting(
+          /*write_sync_token=*/gpu::SyncToken(), {seq10_high, seq20})));
 }
 
 }  // namespace viz

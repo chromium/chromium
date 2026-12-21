@@ -137,7 +137,11 @@ void FakeSkiaOutputSurface::MakePromiseSkImage(
 
 gpu::SyncToken FakeSkiaOutputSurface::ReleaseImageContexts(
     std::vector<std::unique_ptr<ImageContext>> image_contexts) {
-  return gpu::SyncToken();
+  if (image_contexts.empty()) {
+    return gpu::SyncToken();
+  }
+  last_release_sync_token_ = Flush();
+  return last_release_sync_token_;
 }
 
 std::unique_ptr<ExternalUseClient::ImageContext>

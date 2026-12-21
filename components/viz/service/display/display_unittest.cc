@@ -58,6 +58,7 @@
 #include "components/viz/service/surfaces/surface_manager.h"
 #include "components/viz/test/compositor_frame_helpers.h"
 #include "components/viz/test/delegated_ink_point_renderer_skia_for_test.h"
+#include "components/viz/test/fake_compositor_frame_sink_client.h"
 #include "components/viz/test/fake_output_surface.h"
 #include "components/viz/test/fake_skia_output_surface.h"
 #include "components/viz/test/mock_compositor_frame_sink_client.h"
@@ -65,10 +66,12 @@
 #include "components/viz/test/test_surface_id_allocator.h"
 #include "components/viz/test/viz_test_suite.h"
 #include "gpu/GLES2/gl2extchromium.h"
+#include "gpu/command_buffer/client/client_shared_image.h"
 #include "gpu/command_buffer/common/swap_buffers_complete_params.h"
 #include "gpu/command_buffer/service/scheduler.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_manager.h"
 #include "gpu/command_buffer/service/sync_point_manager.h"
+#include "gpu/config/gpu_finch_features.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkCanvas.h"
@@ -198,13 +201,15 @@ class FinishedFrameRecorder : public DisplayObserver {
 
 class DisplayTest : public testing::Test {
  public:
-  DisplayTest()
+  explicit DisplayTest(std::unique_ptr<mojom::CompositorFrameSinkClient>
+                           frame_sink_client = nullptr)
       : manager_(FrameSinkManagerImpl::InitParams()),
-        support_(
-            std::make_unique<CompositorFrameSinkSupport>(nullptr,
-                                                         &manager_,
-                                                         kArbitraryFrameSinkId,
-                                                         true /* is_root */)),
+        frame_sink_client_(std::move(frame_sink_client)),
+        support_(std::make_unique<CompositorFrameSinkSupport>(
+            frame_sink_client_.get(),
+            &manager_,
+            kArbitraryFrameSinkId,
+            true /* is_root */)),
         task_runner_(new base::NullTaskRunner),
         client_(std::make_unique<StubDisplayClient>()) {}
 
@@ -333,6 +338,7 @@ class DisplayTest : public testing::Test {
   std::unique_ptr<gpu::Scheduler> gpu_scheduler_ =
       gpu::Scheduler::Create(&sync_point_manager_);
   FrameSinkManagerImpl manager_;
+  std::unique_ptr<mojom::CompositorFrameSinkClient> frame_sink_client_;
   std::unique_ptr<CompositorFrameSinkSupport> support_;
   ParentLocalSurfaceIdAllocator id_allocator_;
   scoped_refptr<base::NullTaskRunner> task_runner_;
@@ -2848,6 +2854,146 @@ TEST_F(DisplayTest,
        AdpfScrollNoRendererMainUnlessScrollsOnMainAndRestoreOnWakeUp) {
   AdpfScrollNoRendererMainTest(/*unless_scrolls_on_main=*/true,
                                /*restore_on_wake_up=*/true);
+}
+
+class DisplayResourceTest : public DisplayTest {
+ public:
+  DisplayResourceTest()
+      : DisplayTest(std::make_unique<FakeCompositorFrameSinkClient>()) {}
+
+  void SetUp() override {
+    DisplayTest::SetUp();
+    SetUpGpuDisplay(RendererSettings());
+    display_->Initialize(client_.get(), manager_.surface_manager());
+    display_->Resize(kSize);
+  }
+
+ protected:
+  static constexpr gfx::Size kSize{100, 100};
+
+  FakeCompositorFrameSinkClient& frame_sink_client() {
+    return *static_cast<FakeCompositorFrameSinkClient*>(
+        frame_sink_client_.get());
+  }
+
+  void SubmitEmptyFrame(const LocalSurfaceId& local_surface_id) {
+    support_->SubmitCompositorFrame(
+        local_surface_id, CompositorFrameBuilder()
+                              .AddRenderPass(gfx::Rect(kSize), gfx::Rect(kSize))
+                              .Build());
+  }
+
+  void SubmitFrameWithResource(const LocalSurfaceId& local_surface_id,
+                               gpu::ClientSharedImage& owner_si,
+                               ResourceId resource_id) {
+    auto imported_si = gpu::ClientSharedImage::ImportUnowned(owner_si.Export());
+    TransferableResource resource = TransferableResource::Make(
+        std::move(imported_si), TransferableResource::ResourceSource::kTest,
+        gpu::SyncToken());
+    resource.id = resource_id;
+    support_->SubmitCompositorFrame(
+        local_surface_id,
+        CompositorFrameBuilder()
+            .AddRenderPass(RenderPassBuilder(kSize).AddTextureQuad(
+                gfx::Rect(kSize), resource_id))
+            .AddTransferableResource(std::move(resource))
+            .Build());
+  }
+
+  void DrawAndSwap() {
+    DrawAndSwapParams params;
+    params.expected_display_time = base::TimeTicks::Now();
+    EXPECT_TRUE(display_->DrawAndSwap(params));
+  }
+
+  base::test::ScopedFeatureList scoped_feature_list_{
+      features::kUseAutomaticSyncTokenManagement};
+};
+
+// When a client resubmits the same ResourceId across a LocalSurfaceId change
+// (producing distinct imported ClientSharedImage instances),
+// SurfaceResourceHolder retains the first instance while
+// DisplayResourceProviderSkia imports and releases the second instance. Verify
+// the newer display release SyncToken is returned to the client under
+// UseAutomaticSyncTokenManagement.
+TEST_F(DisplayResourceTest,
+       AutomaticSyncTokenPreservedAcrossLocalSurfaceIdChange) {
+  constexpr ResourceId kResourceId(1);
+  auto owner_si = gpu::ClientSharedImage::CreateForTesting();
+
+  // Draw Frame 1 on `lsi_1`. SurfaceResourceHolder retains `lsi_1`'s
+  // ClientSharedImage while DisplayResourceProviderSkia imports and draws it.
+  id_allocator_.GenerateId();
+  const LocalSurfaceId lsi_1 = id_allocator_.GetCurrentLocalSurfaceId();
+  display_->SetLocalSurfaceId(lsi_1, 1.0f);
+  SubmitFrameWithResource(lsi_1, *owner_si, kResourceId);
+  DrawAndSwap();
+  EXPECT_TRUE(frame_sink_client().returned_resources().empty());
+
+  // Draw Frame 2 on `lsi_2` with the same ResourceId and a fresh imported
+  // ClientSharedImage. SurfaceAggregator switches to `lsi_2`, causing
+  // DisplayResourceProviderSkia to drop `lsi_1` and import `lsi_2`.
+  id_allocator_.GenerateId();
+  const LocalSurfaceId lsi_2 = id_allocator_.GetCurrentLocalSurfaceId();
+  display_->SetLocalSurfaceId(lsi_2, 1.0f);
+  SubmitFrameWithResource(lsi_2, *owner_si, kResourceId);
+  DrawAndSwap();
+  const gpu::SyncToken surface_1_release_token =
+      skia_output_surface_->last_release_sync_token();
+  EXPECT_TRUE(surface_1_release_token.HasData());
+  EXPECT_TRUE(frame_sink_client().returned_resources().empty());
+
+  // Drop the resource on `lsi_2` and draw again. DisplayResourceProviderSkia
+  // releases `lsi_2`'s ClientSharedImage with a newer release SyncToken, which
+  // must be returned to the client rather than `surface_1_release_token`.
+  SubmitEmptyFrame(lsi_2);
+  DrawAndSwap();
+  const gpu::SyncToken surface_2_release_token =
+      skia_output_surface_->last_release_sync_token();
+  EXPECT_TRUE(surface_2_release_token.HasData());
+  EXPECT_NE(surface_1_release_token, surface_2_release_token);
+
+  const auto& returned = frame_sink_client().returned_resources();
+  ASSERT_EQ(1u, returned.size());
+  EXPECT_EQ(kResourceId, returned[0].id);
+  EXPECT_EQ(2, returned[0].count);
+  EXPECT_TRUE(returned[0].shared_image_export_result.IsEqualForTesting(
+      surface_2_release_token));
+}
+
+// When Frame 1 is superseded by Frame 2 on the same LocalSurfaceId before
+// aggregation, SurfaceResourceHolder retains Frame 1's ClientSharedImage while
+// DisplayResourceProviderSkia imports and releases Frame 2's instance.
+TEST_F(DisplayResourceTest,
+       AutomaticSyncTokenPreservedWhenFrameSupersededBeforeAggregation) {
+  constexpr ResourceId kResourceId(1);
+  auto owner_si = gpu::ClientSharedImage::CreateForTesting();
+
+  id_allocator_.GenerateId();
+  const LocalSurfaceId lsi = id_allocator_.GetCurrentLocalSurfaceId();
+  display_->SetLocalSurfaceId(lsi, 1.0f);
+
+  // Frame 1 registers the initial ClientSharedImage in SurfaceResourceHolder;
+  // Frame 2 supersedes it before aggregation with a distinct instance.
+  SubmitFrameWithResource(lsi, *owner_si, kResourceId);
+  SubmitFrameWithResource(lsi, *owner_si, kResourceId);
+  DrawAndSwap();
+  EXPECT_TRUE(frame_sink_client().returned_resources().empty());
+
+  // Drop the resource and draw so DisplayResourceProviderSkia releases Frame
+  // 2's ClientSharedImage.
+  SubmitEmptyFrame(lsi);
+  DrawAndSwap();
+  const gpu::SyncToken release_token =
+      skia_output_surface_->last_release_sync_token();
+  EXPECT_TRUE(release_token.HasData());
+
+  const auto& returned = frame_sink_client().returned_resources();
+  ASSERT_EQ(1u, returned.size());
+  EXPECT_EQ(kResourceId, returned[0].id);
+  EXPECT_EQ(2, returned[0].count);
+  EXPECT_TRUE(
+      returned[0].shared_image_export_result.IsEqualForTesting(release_token));
 }
 
 }  // namespace viz

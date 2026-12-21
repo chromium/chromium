@@ -8,6 +8,7 @@
 
 #include "base/check.h"
 #include "components/viz/service/frame_sinks/surface_resource_holder_client.h"
+#include "gpu/command_buffer/client/client_shared_image.h"
 
 namespace viz {
 
@@ -79,10 +80,16 @@ std::vector<ReturnedResourceViz> SurfaceResourceHolder::UnrefResources(
       continue;
     ResourceRefs& ref = count_it->second;
     ref.refs_holding_resource_alive -= resource_viz.count;
-    // Keep the newest return sync token that has data.
-    // TODO(jbauman): Handle the case with two valid sync tokens.
     if (resource_viz.sync_token.HasData()) {
+      // In manual mode, keep the newest return sync token that has data.
+      // TODO(jbauman): Handle the case with two valid sync tokens.
       ref.sync_token = resource_viz.sync_token;
+      // In automatic SyncToken management mode, DisplayResourceProvider may
+      // have imported and updated a different ClientSharedImage instance for
+      // this ResourceId (e.g. across a LocalSurfaceId change or when a frame
+      // is superseded before aggregation). Record the returned SyncToken on
+      // `ref.shared_image` so EndImport() preserves all display release tokens.
+      ref.shared_image->EndDisplayCompositorAccess(resource_viz.sync_token);
     }
     if (ref.refs_holding_resource_alive == 0) {
       ReturnedResource resource{
