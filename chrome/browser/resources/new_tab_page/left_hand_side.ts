@@ -345,8 +345,7 @@ export class LeftHandSideElement extends CrLitElement {
       }
     }
     if (changedPrivateProperties.has('isExpanded_') ||
-        changedPrivateProperties.has('expandedWidth_') ||
-        changedPrivateProperties.has('collapsedWidth_')) {
+        changedPrivateProperties.has('expandedWidth_')) {
       this.setHostWidth_(
           this.isExpanded_ ? this.expandedWidth_ : this.collapsedWidth_);
     }
