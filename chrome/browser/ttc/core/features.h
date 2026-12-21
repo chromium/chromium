@@ -111,8 +111,15 @@ BASE_DECLARE_FEATURE(kTtcOpenUrlValidation);
 BASE_DECLARE_FEATURE(kTtcGetScreenshot);
 
 // Ducks playing Chrome tab audio via MediaSession AudioFocusManager while the
-// model is speaking on Desktop.
+// user or model is speaking on Desktop.
 BASE_DECLARE_FEATURE(kTtcAudioDucking);
+
+// Finch-configurable grace period to keep playing tab audio ducked after user
+// speech ends so volume does not briefly pop back up while waiting for the
+// model to respond. Non-positive values unduck immediately.
+inline constexpr base::FeatureParam<base::TimeDelta>
+    kTtcAudioDuckingUserSpeechUnduckDelay{
+        &kTtcAudioDucking, "user_speech_unduck_delay", base::Seconds(1)};
 
 }  // namespace ttc
 

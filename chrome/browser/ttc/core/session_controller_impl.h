@@ -18,7 +18,7 @@
 #include "base/observer_list.h"
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
-#include "base/timer/timer.h"
+#include "build/build_config.h"
 #include "chrome/browser/ttc/app/public/audio_controller.h"
 #include "chrome/browser/ttc/app/public/audio_envelope.h"
 #include "chrome/browser/ttc/core/actor_task_holder.h"
@@ -38,6 +38,10 @@
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/ttc/app/public/conversation.h"
 
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/ttc/core/audio_ducking_controller.h"
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 namespace content {
 class Page;
 class WebContents;
@@ -50,7 +54,6 @@ class PointF;
 
 namespace ttc {
 
-class AudioDuckingController;
 class PointerInputObserver;
 class PointerSnapshotCache;
 class PointerTracker;
@@ -205,7 +208,6 @@ class SessionControllerImpl : public SessionController,
   // Passes the transcripts of the current exchange on to observers.
   void NotifyTranscriptsUpdated();
   void MaybeStartSpeechMonitor();
-  void UpdateAudioDucking();
 
   // Called when `pointer_snapshot_cache_` starts the capture for a word that
   // was spoken with the pointer at `point`.
@@ -292,7 +294,10 @@ class SessionControllerImpl : public SessionController,
   // destructs first and detaches its `HotlObserver` observation automatically.
   std::unique_ptr<SessionView> session_view_;
 
-  std::unique_ptr<AudioDuckingController> audio_ducking_controller_;
+#if !BUILDFLAG(IS_ANDROID)
+  // Not used on Android, where platform audio focus handles ducking.
+  AudioDuckingController audio_ducking_controller_;
+#endif  // !BUILDFLAG(IS_ANDROID)
 
   base::WeakPtrFactory<SessionControllerImpl> weak_ptr_factory_{this};
 };

@@ -142,8 +142,6 @@ source_set("impl") {
     "actor_task_holder.h",
     "apc_node_resolver.cc",
     "apc_node_resolver.h",
-    "audio_ducking_controller.cc",
-    "audio_ducking_controller.h",
     "click_link_policy.cc",
     "click_link_policy.h",
     "eval_audio_controller.cc",
@@ -309,6 +307,8 @@ source_set("impl") {
     ]
   } else {
     sources += [
+      "audio_ducking_controller.cc",
+      "audio_ducking_controller.h",
       "entrypoint_controller.cc",
       "hold_to_speak_controller.cc",
       "hold_to_speak_controller.h",

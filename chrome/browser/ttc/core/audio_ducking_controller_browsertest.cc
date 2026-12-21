@@ -9,8 +9,12 @@
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
+#include "base/run_loop.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/session_controller.h"
 #include "chrome/browser/ttc/core/states.h"
@@ -127,6 +131,19 @@ class AudioDuckingControllerDisabledBrowserTest
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
+class AudioDuckingControllerZeroDelayBrowserTest
+    : public AudioDuckingControllerBrowserTestBase {
+ public:
+  AudioDuckingControllerZeroDelayBrowserTest() {
+    scoped_feature_list_.InitAndEnableFeatureWithParameters(
+        kTtcAudioDucking, {{"user_speech_unduck_delay", "0s"}});
+  }
+  ~AudioDuckingControllerZeroDelayBrowserTest() override = default;
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
 IN_PROC_BROWSER_TEST_F(AudioDuckingControllerBrowserTest,
                        DoesNotDuckPlayingTabWhenSessionStartsIdle) {
   NavigateAndPlayVideo();
@@ -161,6 +178,69 @@ IN_PROC_BROWSER_TEST_F(AudioDuckingControllerBrowserTest,
   content::MediaSession& media_session = StartLiveDuckedSession();
 
   ttc_service().session_controller()->OnSpeakerChanged(Speaker::kIdle);
+  FlushAudioFocusManager();
+
+  EXPECT_EQ(GetMediaSessionState(media_session),
+            MediaSessionInfo::SessionState::kActive);
+}
+
+IN_PROC_BROWSER_TEST_F(AudioDuckingControllerBrowserTest,
+                       DucksPlayingTabWhenUserSpeaks) {
+  content::MediaSession& media_session = StartLiveIdleSession();
+
+  ttc_service().session_controller()->OnSpeakerChanged(Speaker::kUser);
+  FlushAudioFocusManager();
+
+  EXPECT_EQ(GetMediaSessionState(media_session),
+            MediaSessionInfo::SessionState::kDucking);
+}
+
+IN_PROC_BROWSER_TEST_F(AudioDuckingControllerBrowserTest,
+                       RemainsDuckedImmediatelyAfterUserStopsSpeaking) {
+  content::MediaSession& media_session = StartLiveIdleSession();
+  ttc_service().session_controller()->OnSpeakerChanged(Speaker::kUser);
+  FlushAudioFocusManager();
+  ASSERT_EQ(GetMediaSessionState(media_session),
+            MediaSessionInfo::SessionState::kDucking);
+
+  ttc_service().session_controller()->OnSpeakerChanged(Speaker::kIdle);
+  FlushAudioFocusManager();
+
+  EXPECT_EQ(GetMediaSessionState(media_session),
+            MediaSessionInfo::SessionState::kDucking);
+}
+
+IN_PROC_BROWSER_TEST_F(AudioDuckingControllerBrowserTest,
+                       RestoresDuckedTabAfterUserSpeechUnduckDelay) {
+  content::MediaSession& media_session = StartLiveIdleSession();
+  ttc_service().session_controller()->OnSpeakerChanged(Speaker::kUser);
+  FlushAudioFocusManager();
+  ASSERT_EQ(GetMediaSessionState(media_session),
+            MediaSessionInfo::SessionState::kDucking);
+
+  ttc_service().session_controller()->OnSpeakerChanged(Speaker::kIdle);
+  base::RunLoop run_loop;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE, run_loop.QuitClosure(), base::Milliseconds(1200));
+  run_loop.Run();
+  FlushAudioFocusManager();
+
+  EXPECT_EQ(GetMediaSessionState(media_session),
+            MediaSessionInfo::SessionState::kActive);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    AudioDuckingControllerBrowserTest,
+    RestoresImmediatelyWhenSessionFinishesDuringGraceWindow) {
+  content::MediaSession& media_session = StartLiveIdleSession();
+  ttc_service().session_controller()->OnSpeakerChanged(Speaker::kUser);
+  FlushAudioFocusManager();
+  ASSERT_EQ(GetMediaSessionState(media_session),
+            MediaSessionInfo::SessionState::kDucking);
+
+  ttc_service().session_controller()->OnSpeakerChanged(Speaker::kIdle);
+  ttc_service().session_controller()->SetSessionLifecycle(
+      SessionLifecycle::kFinished);
   FlushAudioFocusManager();
 
   EXPECT_EQ(GetMediaSessionState(media_session),
@@ -234,6 +314,8 @@ IN_PROC_BROWSER_TEST_F(AudioDuckingControllerBrowserTest,
 
   auto controller_1 = std::make_unique<AudioDuckingController>();
   auto controller_2 = std::make_unique<AudioDuckingController>();
+  controller_1->OnSpeakerChanged(Speaker::kModel);
+  controller_2->OnSpeakerChanged(Speaker::kModel);
   FlushAudioFocusManager();
   ASSERT_EQ(GetMediaSessionState(*media_session),
             MediaSessionInfo::SessionState::kDucking);
@@ -266,6 +348,21 @@ IN_PROC_BROWSER_TEST_F(AudioDuckingControllerDisabledBrowserTest,
   FlushAudioFocusManager();
 
   EXPECT_EQ(GetMediaSessionState(*media_session),
+            MediaSessionInfo::SessionState::kActive);
+}
+
+IN_PROC_BROWSER_TEST_F(AudioDuckingControllerZeroDelayBrowserTest,
+                       RestoresImmediatelyAfterUserStopsSpeakingWhenDelayZero) {
+  content::MediaSession& media_session = StartLiveIdleSession();
+  ttc_service().session_controller()->OnSpeakerChanged(Speaker::kUser);
+  FlushAudioFocusManager();
+  ASSERT_EQ(GetMediaSessionState(media_session),
+            MediaSessionInfo::SessionState::kDucking);
+
+  ttc_service().session_controller()->OnSpeakerChanged(Speaker::kIdle);
+  FlushAudioFocusManager();
+
+  EXPECT_EQ(GetMediaSessionState(media_session),
             MediaSessionInfo::SessionState::kActive);
 }
 

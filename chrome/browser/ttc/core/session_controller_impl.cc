@@ -25,6 +25,7 @@
 #include "base/strings/to_string.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/time/time.h"
 #include "base/types/pass_key.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
@@ -32,7 +33,6 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ttc/app/public/audio_controller.h"
-#include "chrome/browser/ttc/core/audio_ducking_controller.h"
 #include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/pointer_input_observer.h"
 #include "chrome/browser/ttc/core/pointer_snapshot_cache.h"
@@ -270,7 +270,6 @@ SessionControllerImpl::~SessionControllerImpl() {
 
   speech_monitor_.reset();
   conversation_->Stop();
-  audio_ducking_controller_.reset();
 
 #if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
   // Ended while `journal_`, which the record logs its open turn to, still
@@ -347,8 +346,10 @@ void SessionControllerImpl::SetSessionLifecycle(SessionLifecycle lifecycle) {
       pointer_snapshot_cache_->Clear();
     }
     page_context_monitor_.reset();
+#if !BUILDFLAG(IS_ANDROID)
+    audio_ducking_controller_.OnSessionFinished();
+#endif  // !BUILDFLAG(IS_ANDROID)
   }
-  UpdateAudioDucking();
 }
 
 void SessionControllerImpl::SetSessionId(const std::string& session_id) {
@@ -514,7 +515,9 @@ void SessionControllerImpl::OnSpeakerChanged(Speaker speaker) {
   }
   const Speaker previous_speaker = speaker_;
   speaker_ = speaker;
-  UpdateAudioDucking();
+#if !BUILDFLAG(IS_ANDROID)
+  audio_ducking_controller_.OnSpeakerChanged(speaker_);
+#endif  // !BUILDFLAG(IS_ANDROID)
   if (previous_speaker == Speaker::kModel && speaker_ == Speaker::kIdle) {
     // The model finished its turn. When the user interrupts the model instead,
     // the speaker goes from the model straight to the user. If the model never
@@ -697,17 +700,6 @@ void SessionControllerImpl::MaybeStartSpeechMonitor() {
                           base::Unretained(pointer_snapshot_cache_.get())),
       base::BindRepeating(&PointerSnapshotCache::OnWordTimeUpdated,
                           base::Unretained(pointer_snapshot_cache_.get())));
-}
-
-void SessionControllerImpl::UpdateAudioDucking() {
-  const bool should_duck = base::FeatureList::IsEnabled(kTtcAudioDucking) &&
-                           session_lifecycle_ != SessionLifecycle::kFinished &&
-                           speaker_ == Speaker::kModel;
-  if (should_duck && !audio_ducking_controller_) {
-    audio_ducking_controller_ = std::make_unique<AudioDuckingController>();
-  } else if (!should_duck) {
-    audio_ducking_controller_.reset();
-  }
 }
 
 content::WebContents* SessionControllerImpl::GetVoiceFocusedWebContents() {

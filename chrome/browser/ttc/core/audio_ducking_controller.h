@@ -5,30 +5,50 @@
 #ifndef CHROME_BROWSER_TTC_CORE_AUDIO_DUCKING_CONTROLLER_H_
 #define CHROME_BROWSER_TTC_CORE_AUDIO_DUCKING_CONTROLLER_H_
 
+#include "base/timer/timer.h"
 #include "build/build_config.h"
-
-#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/ttc/core/states.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/media_session/public/mojom/audio_focus.mojom.h"
-#endif  // !BUILDFLAG(IS_ANDROID)
+
+static_assert(
+    !BUILDFLAG(IS_ANDROID),
+    "AudioDuckingController is not used on Android; platform audio focus "
+    "handles ducking.");
 
 namespace ttc {
 
-// RAII controller that ducks playing Chrome tab audio via the browser-process
-// MediaSession AudioFocusManager while the model is speaking. No-op on Android,
-// where platform audio focus handles ducking. Must be constructed and destroyed
-// on BrowserThread::UI.
+// Desktop-only controller that ducks playing Chrome tab audio via the
+// browser-process MediaSession AudioFocusManager in response to session speaker
+// and lifecycle changes. Not used on Android, where platform audio focus
+// handles ducking. Must be used and destroyed on BrowserThread::UI.
 class AudioDuckingController {
  public:
+  // Starts idle (not ducking).
   AudioDuckingController();
   AudioDuckingController(const AudioDuckingController&) = delete;
   AudioDuckingController& operator=(const AudioDuckingController&) = delete;
+  // Cancels any pending unduck timer and releases ducking.
   ~AudioDuckingController();
 
+  // Updates ducking state for a speaker transition, delaying unduck after user
+  // speech ends.
+  void OnSpeakerChanged(Speaker speaker);
+
+  // Marks the session finished, cancels any pending unduck timer, and releases
+  // ducking immediately.
+  void OnSessionFinished();
+
  private:
-#if !BUILDFLAG(IS_ANDROID)
+  void StartDucking();
+  void StopDucking();
+
+  Speaker speaker_ = Speaker::kIdle;
+  bool finished_ = false;
   mojo::Remote<media_session::mojom::AudioFocusManager> audio_focus_remote_;
-#endif  // !BUILDFLAG(IS_ANDROID)
+  // Declared after `audio_focus_remote_` so reverse destruction order cancels
+  // the timer before tearing down the remote.
+  base::OneShotTimer unduck_timer_;
 };
 
 }  // namespace ttc

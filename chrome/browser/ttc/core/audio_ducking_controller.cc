@@ -4,31 +4,77 @@
 
 #include "chrome/browser/ttc/core/audio_ducking_controller.h"
 
-#include "build/build_config.h"
-
-#if !BUILDFLAG(IS_ANDROID)
 #include <optional>
 
+#include "base/feature_list.h"
+#include "base/functional/bind.h"
+#include "base/location.h"
+#include "base/time/time.h"
+#include "chrome/browser/ttc/core/features.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/media_session_service.h"
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 namespace ttc {
 
 AudioDuckingController::AudioDuckingController() {
-#if !BUILDFLAG(IS_ANDROID)
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+}
+
+AudioDuckingController::~AudioDuckingController() {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+}
+
+void AudioDuckingController::OnSpeakerChanged(Speaker speaker) {
+  if (finished_ || speaker_ == speaker) {
+    return;
+  }
+
+  const Speaker previous_speaker = speaker_;
+  speaker_ = speaker;
+
+  if (!base::FeatureList::IsEnabled(kTtcAudioDucking)) {
+    return;
+  }
+
+  if (speaker_ != Speaker::kIdle) {
+    unduck_timer_.Stop();
+    StartDucking();
+    return;
+  }
+
+  const base::TimeDelta unduck_delay =
+      kTtcAudioDuckingUserSpeechUnduckDelay.Get();
+  if (previous_speaker == Speaker::kUser && unduck_delay.is_positive()) {
+    // Unretained is safe: `this` owns `unduck_timer_`.
+    unduck_timer_.Start(FROM_HERE, unduck_delay,
+                        base::BindOnce(&AudioDuckingController::StopDucking,
+                                       base::Unretained(this)));
+    return;
+  }
+
+  StopDucking();
+}
+
+void AudioDuckingController::OnSessionFinished() {
+  finished_ = true;
+  unduck_timer_.Stop();
+  StopDucking();
+}
+
+void AudioDuckingController::StartDucking() {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  if (audio_focus_remote_.is_bound()) {
+    return;
+  }
   content::GetMediaSessionService().BindAudioFocusManager(
       audio_focus_remote_.BindNewPipeAndPassReceiver());
   audio_focus_remote_->StartDuckingAllAudio(
       /*exempted_request_id=*/std::nullopt);
-#endif  // !BUILDFLAG(IS_ANDROID)
 }
 
-AudioDuckingController::~AudioDuckingController() {
-#if !BUILDFLAG(IS_ANDROID)
+void AudioDuckingController::StopDucking() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-#endif  // !BUILDFLAG(IS_ANDROID)
+  audio_focus_remote_.reset();
 }
 
 }  // namespace ttc
