@@ -16,8 +16,10 @@
 #include "chrome/test/base/testing_profile.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/test_signin_client.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
+#include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/signin/public/identity_manager/set_accounts_in_cookie_result.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/browser/browser_context.h"
@@ -27,10 +29,12 @@
 #include "content/public/test/test_storage_partition.h"
 #include "google_apis/gaia/gaia_constants.h"
 #include "google_apis/gaia/gaia_urls.h"
+#include "google_apis/gaia/google_service_auth_error.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
 #include "services/network/test/test_cookie_manager.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "url/gurl.h"
 
 namespace contextual_tasks {
@@ -89,6 +93,28 @@ class ContextualTasksCookieSynchronizerForTest
   raw_ptr<content::TestStoragePartition> test_storage_partition_;
 };
 
+// Records `ClearData()` calls, which `content::TestStoragePartition` ignores.
+class ClearDataRecordingStoragePartition
+    : public content::TestStoragePartition {
+ public:
+  void ClearData(uint32_t remove_mask,
+                 const blink::StorageKey& storage_key,
+                 const base::Time begin,
+                 const base::Time end,
+                 base::OnceClosure callback) override {
+    ++clear_data_count_;
+    last_remove_mask_ = remove_mask;
+    std::move(callback).Run();
+  }
+
+  int clear_data_count() const { return clear_data_count_; }
+  uint32_t last_remove_mask() const { return last_remove_mask_; }
+
+ private:
+  int clear_data_count_ = 0;
+  uint32_t last_remove_mask_ = 0;
+};
+
 }  // namespace
 
 class ContextualTasksCookieSynchronizerTest : public testing::Test {
@@ -130,8 +156,26 @@ class ContextualTasksCookieSynchronizerTest : public testing::Test {
         base::BindLambdaForTesting(
             [&](const network::ResourceRequest& request) {
               LOG(ERROR) << "Requested URL: " << request.url.spec();
+              if (request.url == RequestURL()) {
+                ++multilogin_request_count_;
+              }
             }));
   }
+
+  CoreAccountInfo primary_account() const {
+    return identity_test_env_.identity_manager()->GetPrimaryAccountInfo(
+        signin::ConsentLevel::kSignin);
+  }
+
+  // Marks the cookie jar as fresh, with the primary account signed in on the
+  // web if `signed_in` and signed out otherwise.
+  void SetPrimaryAccountInCookieJar(bool signed_in) {
+    identity_test_env_.SetCookieAccounts(
+        {{primary_account().email, primary_account().gaia,
+          /*signed_out=*/!signed_in}});
+  }
+
+  int multilogin_request_count() const { return multilogin_request_count_; }
 
   base::TimeDelta kCookieSyncDefaultTimeout =
       ContextualTasksCookieSynchronizer::kCookieSyncDefaultTimeout;
@@ -145,12 +189,15 @@ class ContextualTasksCookieSynchronizerTest : public testing::Test {
   signin::IdentityTestEnvironment identity_test_env_{
       /*test_url_loader_factory=*/nullptr, &prefs_, &test_signin_client_};
 
-  content::TestStoragePartition test_storage_partition_;
+  ClearDataRecordingStoragePartition test_storage_partition_;
   network::TestCookieManager test_cookie_manager_;
 
   ContextualTasksCookieSynchronizerForTest cookie_synchronizer_{
       &test_profile_, identity_test_env_.identity_manager(),
       &test_storage_partition_};
+
+ private:
+  int multilogin_request_count_ = 0;
 };
 
 TEST_F(ContextualTasksCookieSynchronizerTest, AuthSuccess) {
@@ -160,6 +207,49 @@ TEST_F(ContextualTasksCookieSynchronizerTest, AuthSuccess) {
   cookie_synchronizer().CopyCookiesToWebviewStoragePartition(
       result.GetCallback());
   EXPECT_TRUE(result.Wait());
+  EXPECT_EQ(1, multilogin_request_count());
+}
+
+TEST_F(ContextualTasksCookieSynchronizerTest,
+       AuthSuccessWithPrimaryAccountInCookieJar) {
+  SetPrimaryAccountInCookieJar(/*signed_in=*/true);
+  base::test::TestFuture<void> result;
+  SetResponseForResult(signin::SetAccountsInCookieResult::kSuccess);
+
+  cookie_synchronizer().CopyCookiesToWebviewStoragePartition(
+      result.GetCallback());
+  EXPECT_TRUE(result.Wait());
+  EXPECT_EQ(1, multilogin_request_count());
+}
+
+TEST_F(ContextualTasksCookieSynchronizerTest,
+       DoesNotSyncWhenPrimaryAccountSignedOutOfWeb) {
+  // The primary account is still signed in to the browser with a valid refresh
+  // token, but no longer signed in on the web.
+  SetPrimaryAccountInCookieJar(/*signed_in=*/false);
+  base::test::TestFuture<void> result;
+  SetResponseForResult(signin::SetAccountsInCookieResult::kSuccess);
+
+  cookie_synchronizer().CopyCookiesToWebviewStoragePartition(
+      result.GetCallback());
+  EXPECT_TRUE(result.Wait());
+  EXPECT_EQ(0, multilogin_request_count());
+}
+
+TEST_F(ContextualTasksCookieSynchronizerTest,
+       DoesNotSyncWhenCredentialsAreInvalid) {
+  identity_test_env_.UpdatePersistentErrorOfRefreshTokenForAccount(
+      primary_account().account_id,
+      GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+          GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+              CREDENTIALS_REJECTED_BY_SERVER));
+  base::test::TestFuture<void> result;
+  SetResponseForResult(signin::SetAccountsInCookieResult::kSuccess);
+
+  cookie_synchronizer().CopyCookiesToWebviewStoragePartition(
+      result.GetCallback());
+  EXPECT_TRUE(result.Wait());
+  EXPECT_EQ(0, multilogin_request_count());
 }
 
 TEST_F(ContextualTasksCookieSynchronizerTest, AuthPersistentFailure) {
@@ -239,5 +329,40 @@ TEST_F(ContextualTasksCookieSynchronizerTest, NullIdentityManagerDoesNotCrash) {
       result.GetCallback());
 
   EXPECT_TRUE(result.Wait());
+}
+
+TEST_F(ContextualTasksCookieSynchronizerTest, ClearCookies) {
+  base::test::TestFuture<void> result;
+  cookie_synchronizer().ClearCookiesFromWebviewStoragePartition(
+      result.GetCallback());
+  EXPECT_TRUE(result.Wait());
+  EXPECT_EQ(1, test_storage_partition_.clear_data_count());
+  EXPECT_EQ(
+      content::StoragePartition::REMOVE_DATA_MASK_COOKIES |
+          content::StoragePartition::REMOVE_DATA_MASK_DEVICE_BOUND_SESSIONS,
+      test_storage_partition_.last_remove_mask());
+}
+
+TEST_F(ContextualTasksCookieSynchronizerTest, ClearCookiesAbortsInFlightSync) {
+  // Start a sync that never gets a response.
+  base::test::TestFuture<void> sync_result;
+  cookie_synchronizer().CopyCookiesToWebviewStoragePartition(
+      sync_result.GetCallback());
+  EXPECT_FALSE(sync_result.IsReady());
+
+  // Clearing the cookies completes the pending sync without waiting for it.
+  base::test::TestFuture<void> clear_result;
+  cookie_synchronizer().ClearCookiesFromWebviewStoragePartition(
+      clear_result.GetCallback());
+  EXPECT_TRUE(clear_result.Wait());
+  EXPECT_TRUE(sync_result.IsReady());
+  EXPECT_EQ(1, test_storage_partition_.clear_data_count());
+
+  // A later sync still works.
+  base::test::TestFuture<void> result2;
+  SetResponseForResult(signin::SetAccountsInCookieResult::kSuccess);
+  cookie_synchronizer().CopyCookiesToWebviewStoragePartition(
+      result2.GetCallback());
+  EXPECT_TRUE(result2.Wait());
 }
 }  // namespace contextual_tasks

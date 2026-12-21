@@ -457,6 +457,16 @@ void ContextualTasksUiService::EnsureCookiesSynced(base::OnceClosure callback) {
   }
 }
 
+void ContextualTasksUiService::ClearWebviewPartitionCookies(
+    base::OnceClosure callback) {
+  if (cookie_synchronizer_) {
+    cookie_synchronizer_->ClearCookiesFromWebviewStoragePartition(
+        std::move(callback));
+  } else {
+    std::move(callback).Run();
+  }
+}
+
 void ContextualTasksUiService::Shutdown() {
   for (auto& observer : observers_) {
     observer.OnContextualTasksUiServiceShutdown(this);

@@ -77,6 +77,8 @@ source_set("unit_tests") {
     "//chrome/browser/contextual_tasks:test_support",
     "//chrome/browser/contextual_tasks:ui",
     "//chrome/browser/profiles:profile",
+    "//chrome/browser/signin",
+    "//chrome/browser/signin:test_support",
     "//chrome/browser/tab_list",
     "//chrome/browser/tab_list:test_support",
     "//chrome/browser/ui:test_support",

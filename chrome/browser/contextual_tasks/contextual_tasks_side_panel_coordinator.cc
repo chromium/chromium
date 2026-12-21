@@ -41,6 +41,7 @@
 #include "chrome/browser/contextual_tasks/active_task_context_provider.h"
 #include "chrome/browser/contextual_tasks/contextual_search_session_finder.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_auto_suggestion_manager.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_eligibility_manager.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_host.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_thread_observer.h"
@@ -501,7 +502,9 @@ ContextualTasksSidePanelCoordinator::ContextualTasksSidePanelCoordinator(
   TabListInterface::From(browser_window_)->AddTabListInterfaceObserver(this);
   contextual_tasks_panel_host_->AddObserver(this);
 
-  if (IsContextualTasksSidePanelRearchitectureEnabled()) {
+  // Observe web sign-out so that an open panel is reset to a signed-out zero
+  // state instead of continuing to show the signed-out account's thread.
+  {
     Profile* profile = browser_window_->GetProfile();
     if (signin::IdentityManager* identity_manager =
             IdentityManagerFactory::GetForProfile(profile)) {
@@ -2089,6 +2092,10 @@ void ContextualTasksSidePanelCoordinator::OnCookieChange(
 
 void ContextualTasksSidePanelCoordinator::
     ResetWebContentsToZeroStateAfterWebSignOut() {
+  if (!IsContextualTasksSidePanelRearchitectureEnabled()) {
+    ResetLegacyWebContentsToZeroStateAfterWebSignOut();
+    return;
+  }
   ContextualTasksUiService* ui_service = GetUiService();
   TabListInterface* tab_list = TabListInterface::From(browser_window_);
   if (!ui_service || !contextual_tasks_service_ || !tab_list) {
@@ -2196,6 +2203,126 @@ void ContextualTasksSidePanelCoordinator::
         url, content::Referrer(), ui::PAGE_TRANSITION_AUTO_TOPLEVEL,
         std::string());
   }
+}
+
+void ContextualTasksSidePanelCoordinator::
+    ResetLegacyWebContentsToZeroStateAfterWebSignOut() {
+  ContextualTasksUiService* ui_service = GetUiService();
+  TabListInterface* tab_list = TabListInterface::From(browser_window_);
+  if (!ui_service || !contextual_tasks_service_ || !tab_list) {
+    return;
+  }
+  const std::set<SessionID> window_tab_ids = GetAllTabIdsInTabList(tab_list);
+
+  // Collect every task with an open panel in this window, whether cached or
+  // pending a rebuild, along with the entry source to carry over to its
+  // replacement. Tabs of a task whose panel is closed (e.g. preserved by
+  // `ShouldPreserveTaskOnClose()`) are disassociated from it instead, so that
+  // reopening the panel starts a fresh zero-state task rather than queueing a
+  // rebuild that could reopen the closed panel on tab switch.
+  std::map<base::Uuid, EntrySource> tasks_to_reset =
+      std::exchange(tasks_pending_panel_rebuild_, {});
+  std::vector<base::Uuid> closed_tasks;
+  for (const auto& [task_id, cache_item] : task_id_to_web_contents_cache_) {
+    if (!cache_item) {
+      continue;
+    }
+    if (cache_item->is_open) {
+      tasks_to_reset.emplace(task_id, cache_item->entry_source);
+    } else {
+      closed_tasks.push_back(task_id);
+    }
+  }
+  for (const base::Uuid& task_id : closed_tasks) {
+    for (SessionID tab_id :
+         contextual_tasks_service_->GetTabsAssociatedWithTask(task_id)) {
+      if (window_tab_ids.contains(tab_id)) {
+        contextual_tasks_service_->DisassociateTabFromTask(task_id, tab_id);
+      }
+    }
+  }
+
+  // Discard the stale signed-in `WebContents`. Pre-rearchitecture panels load
+  // the thread inside the chrome://contextual-tasks WebUI, so there is no
+  // `ContextualTasksPanelThreadObserver` to move it to a new task in place.
+  if (content::WebContents* active_web_contents = GetActiveWebContents()) {
+    MaybeDetachWebContents(active_web_contents);
+  }
+  for (const auto& [task_id, cache_item] : task_id_to_web_contents_cache_) {
+    if (cache_item) {
+      RecordCacheItemSessionEndMetrics(*cache_item);
+    }
+  }
+  task_id_to_web_contents_cache_.clear();
+
+  // Move this window's tabs to new zero-state tasks, pending a panel rebuild,
+  // so that activating them (or the active tab below) loads a signed-out zero
+  // state instead of the signed-out account's thread.
+  for (const auto& [old_task_id, entry_source] : tasks_to_reset) {
+    std::vector<SessionID> tabs_in_window;
+    for (SessionID tab_id :
+         contextual_tasks_service_->GetTabsAssociatedWithTask(old_task_id)) {
+      if (window_tab_ids.contains(tab_id)) {
+        tabs_in_window.push_back(tab_id);
+      }
+    }
+    if (tabs_in_window.empty()) {
+      continue;
+    }
+    const base::Uuid new_task_id =
+        contextual_tasks_service_->CreateTask().GetTaskId();
+    for (SessionID tab_id : tabs_in_window) {
+      contextual_tasks_service_->AssociateTabWithTask(new_task_id, tab_id);
+    }
+    // Carry over the entry point so the zero-state URL keeps its AIM entry
+    // point params.
+    ui_service->SetInitialEntryPointForTask(
+        new_task_id, ui_service->GetInitialEntryPointForTask(old_task_id));
+    tasks_pending_panel_rebuild_[new_task_id] = entry_source;
+  }
+
+  if (active_task_context_provider_) {
+    active_task_context_provider_->ClearAllLocalTabUnderlines();
+  }
+
+  // The WebUI's <webview> loads the thread in the isolated
+  // `persist:contextual-tasks` storage partition, which a web sign-out does
+  // not clear. Drop the signed-out account's cookies from it before any panel
+  // is rebuilt, so the zero state does not come back signed in. Rebuilds of
+  // pending tasks are held back until the cookies are cleared.
+  ++webview_cookie_clears_in_flight_;
+  ui_service->ClearWebviewPartitionCookies(
+      base::BindOnce(&ContextualTasksSidePanelCoordinator::
+                         OnWebviewPartitionCookiesClearedAfterWebSignOut,
+                     weak_ptr_factory_.GetWeakPtr()));
+}
+
+void ContextualTasksSidePanelCoordinator::
+    OnWebviewPartitionCookiesClearedAfterWebSignOut() {
+  CHECK_GT(webview_cookie_clears_in_flight_, 0);
+  if (--webview_cookie_clears_in_flight_ > 0) {
+    // Another sign-out started clearing in the meantime; wait for it.
+    return;
+  }
+  // Rebuild the active tab's new task in zero state now that the signed-out
+  // account's cookies are gone, whether the panel stayed open (or was reopened
+  // via `Show()`) while clearing, or the user switched to a tab whose pending
+  // rebuild was held back. The task's entry point was already copied over.
+  const bool was_panel_open = IsPanelOpenForContextualTask();
+  if (was_panel_open) {
+    MaybeCreateCachedWebContents(
+        omnibox::ChromeAimEntryPoint::UNKNOWN_AIM_ENTRY_POINT);
+  } else {
+    MaybeRebuildPanelForActiveTab(
+        TabListInterface::From(browser_window_)->GetActiveTab());
+  }
+  UpdateWebContentsForActiveTab();
+  // Opens the panel, and updates its UI, if a held-back rebuild made it open.
+  UpdatePanelVisibility();
+  if (was_panel_open) {
+    UpdateContextualTaskUI();
+  }
+  NotifyActiveTaskContextProvider();
 }
 
 void ContextualTasksSidePanelCoordinator::CheckOffTheRecordSigninCookie() {
@@ -2545,9 +2672,14 @@ void ContextualTasksSidePanelCoordinator::MaybeCreateCachedWebContents(
     return;
   }
 
-  // Reload the task's existing thread if its panel is pending a rebuild.
+  // Reload the task's existing thread if its panel is pending a rebuild. The
+  // rebuild is held back while the webview partition's cookies are still being
+  // cleared after a web sign-out, or it would load signed in; see
+  // `OnWebviewPartitionCookiesClearedAfterWebSignOut()`.
   if (tasks_pending_panel_rebuild_.contains(task_id)) {
-    RebuildCachedWebContentsForTask(task_id);
+    if (webview_cookie_clears_in_flight_ == 0) {
+      RebuildCachedWebContentsForTask(task_id);
+    }
     return;
   }
 
@@ -2921,9 +3053,12 @@ void ContextualTasksSidePanelCoordinator::MaybeRebuildPanelForActiveTab(
   }
 
   // If the panel was closed on this tab, `Show()` rebuilds the WebContents when
-  // the panel is reopened.
+  // the panel is reopened. Rebuilds are held back while the webview partition's
+  // cookies are being cleared after a web sign-out, see
+  // `OnWebviewPartitionCookiesClearedAfterWebSignOut()`.
   if (tasks_pending_panel_rebuild_.empty() || !active_tab ||
-      tabs_with_closed_panel_.contains(active_tab->GetHandle())) {
+      tabs_with_closed_panel_.contains(active_tab->GetHandle()) ||
+      webview_cookie_clears_in_flight_ > 0) {
     return;
   }
   std::optional<ContextualTask> task = GetCurrentTask();
@@ -3649,12 +3784,22 @@ void ContextualTasksSidePanelCoordinator::RecordSessionEndMetrics() {
 void ContextualTasksSidePanelCoordinator::OnEligibilityChange(
     bool is_eligible) {
   if (!is_eligible) {
-    if (IsPanelOpenForContextualTask()) {
-      Close();
+    if (ShouldClosePanelWhenNotEligible()) {
+      if (IsPanelOpenForContextualTask()) {
+        Close();
+      }
+      task_id_to_web_contents_cache_.clear();
+      tasks_pending_panel_rebuild_.clear();
+      tabs_with_closed_panel_.clear();
+    } else if (is_signed_in_to_web_ && IsSignedInToWebPerIdentityManager()) {
+      // Eligibility was lost for an identity reason while the user stays
+      // signed in on the web, e.g. the primary account's refresh token was
+      // revoked, or only a secondary account remains in the cookie jar.
+      // `OnAccountsInCookieUpdated()` only resets the panel on a full web
+      // sign-out, so reset it here instead. A stale cookie jar is left to the
+      // fresh update that follows it.
+      ResetWebContentsToZeroStateAfterWebSignOut();
     }
-    task_id_to_web_contents_cache_.clear();
-    tasks_pending_panel_rebuild_.clear();
-    tabs_with_closed_panel_.clear();
   }
 #if !BUILDFLAG(IS_ANDROID)
   if (IsContextualTasksEphemeralPinButtonRefactorEnabled()) {
@@ -3669,6 +3814,35 @@ void ContextualTasksSidePanelCoordinator::OnEligibilityChange(
     }
   }
 #endif
+}
+
+bool ContextualTasksSidePanelCoordinator::ShouldClosePanelWhenNotEligible()
+    const {
+  // Entry point eligibility also drops when the user signs out of their Google
+  // account mid-session, but desktop users can keep using the side panel while
+  // signed out. `OnAccountsInCookieUpdated` resets any open panel to a
+  // signed-out zero state instead, so only close the panel when it is no
+  // longer available at all, or when eligibility was lost for a reason other
+  // than identity (e.g. the feature, the content sharing policy, or AIM
+  // eligibility was turned off mid-session).
+  ContextualTasksUiService* ui_service = GetUiService();
+  ContextualTasksEligibilityManager* eligibility_manager =
+      ui_service ? ui_service->GetEligibilityManager() : nullptr;
+  return !eligibility_manager || !eligibility_manager->IsSidePanelAvailable() ||
+         !eligibility_manager->IsEligibleWithoutIdentity();
+}
+
+bool ContextualTasksSidePanelCoordinator::IsSignedInToWebPerIdentityManager()
+    const {
+  const signin::IdentityManager* identity_manager =
+      identity_manager_observation_.GetSource();
+  if (!identity_manager) {
+    return false;
+  }
+  const signin::AccountsInCookieJarInfo cookie_jar =
+      identity_manager->GetAccountsInCookieJar();
+  return cookie_jar.AreAccountsFresh() &&
+         !cookie_jar.GetPotentiallyInvalidSignedInAccounts().empty();
 }
 
 void ContextualTasksSidePanelCoordinator::AddObserver(

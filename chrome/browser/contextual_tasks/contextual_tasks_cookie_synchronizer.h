@@ -52,6 +52,13 @@ class ContextualTasksCookieSynchronizer
   // base::DoNothing() if completion notification is not needed).
   virtual void CopyCookiesToWebviewStoragePartition(base::OnceClosure callback);
 
+  // Deletes all cookies and device bound sessions from the webview storage
+  // partition and cancels any in-progress cookie sync, e.g. after the user
+  // signs out of Google on the web, which only clears the default partition.
+  // Virtual for overriding in tests. Pass a non-null callback.
+  virtual void ClearCookiesFromWebviewStoragePartition(
+      base::OnceClosure callback);
+
   // signin::IdentityManager::Observer
   void OnIdentityManagerShutdown(
       signin::IdentityManager* identity_manager) override;

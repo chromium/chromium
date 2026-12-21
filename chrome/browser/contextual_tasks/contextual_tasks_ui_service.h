@@ -121,6 +121,12 @@ class ContextualTasksUiService : public KeyedService {
   virtual void EnsureCookiesSynced(
       base::OnceClosure callback = base::DoNothing());
 
+  // Clears the cookies in the isolated partition, e.g. after the user signs
+  // out of Google on the web, so the partition no longer carries the
+  // signed-out account's session.
+  virtual void ClearWebviewPartitionCookies(
+      base::OnceClosure callback = base::DoNothing());
+
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);
 

@@ -45,6 +45,7 @@
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_ui_service_delegate.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_test_util.h"
+#include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/tab_list/mock_tab_list_interface.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -78,6 +79,8 @@
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/sessions/core/session_id.h"
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "content/public/browser/navigation_controller.h"
@@ -213,6 +216,10 @@ class MockContextualTasksUiService : public ContextualTasksUiService {
               GetInitialUrlForTask,
               (const base::Uuid& task_id),
               (override));
+  MOCK_METHOD(ContextualTasksEligibilityManager*,
+              GetEligibilityManager,
+              (),
+              (const, override));
   MOCK_METHOD(bool,
               IsTaskWaitingForUrl,
               (const base::Uuid& task_id),
@@ -235,6 +242,24 @@ class MockContextualTasksUiService : public ContextualTasksUiService {
               IsPendingErrorPage,
               (const base::Uuid& task_id),
               (override));
+  MOCK_METHOD(void,
+              ClearWebviewPartitionCookies,
+              (base::OnceClosure callback),
+              (override));
+};
+
+class MockContextualTasksEligibilityManager
+    : public ContextualTasksEligibilityManager {
+ public:
+  MockContextualTasksEligibilityManager()
+      : ContextualTasksEligibilityManager(/*pref_service=*/nullptr,
+                                          /*identity_manager=*/nullptr,
+                                          /*aim_eligibility_service=*/nullptr) {
+  }
+  ~MockContextualTasksEligibilityManager() override = default;
+
+  MOCK_METHOD(bool, IsSidePanelAvailable, (), (const, override));
+  MOCK_METHOD(bool, IsEligibleWithoutIdentity, (), (const, override));
 };
 
 class MockActiveTaskContextProvider : public ActiveTaskContextProvider {
@@ -553,6 +578,11 @@ class ContextualTasksSidePanelCoordinatorTest : public testing::Test {
   }
 
   bool ShouldBeOpen() { return coordinator_->ShouldBeOpen(); }
+
+  bool IsObservingIdentityManager() {
+    return coordinator_->identity_manager_observation_.IsObservingSource(
+        IdentityManagerFactory::GetForProfile(profile_.get()));
+  }
 
   bool IsShowingLensResults() { return coordinator_->IsShowingLensResults(); }
 
@@ -6180,6 +6210,12 @@ signin::AccountsInCookieJarInfo MakeAccountsInCookieJarInfo(bool signed_in) {
 class ContextualTasksSidePanelCoordinatorWebSignOutTest
     : public ContextualTasksSidePanelCoordinatorTest {
  protected:
+  explicit ContextualTasksSidePanelCoordinatorWebSignOutTest(
+      bool side_panel_rearchitecture_enabled = true) {
+    feature_list_.InitWithFeatureState(kContextualTasksSidePanelRearchitecture,
+                                       side_panel_rearchitecture_enabled);
+  }
+
   // Shows the panel for `task_` with a thread loaded, and returns its
   // `WebContents`.
   content::WebContents* ShowPanelWithThread() {
@@ -6199,11 +6235,41 @@ class ContextualTasksSidePanelCoordinatorWebSignOutTest
         ContextualTasksUiServiceFactory::GetForBrowserContext(profile_.get()));
   }
 
+  // Makes the identity manager's cookie jar fresh, with `kTestCookieAccount`
+  // signed in if `signed_in` and no accounts otherwise. The coordinator
+  // observes the resulting cookie jar update.
+  void SetWebSignedIn(bool signed_in) {
+    std::vector<signin::CookieParamsForTest> cookie_accounts;
+    if (signed_in) {
+      cookie_accounts.push_back(
+          {.email = "user@example.com", .gaia_id = GaiaId("12345")});
+    }
+    signin::SetCookieAccounts(
+        IdentityManagerFactory::GetForProfile(profile_.get()),
+        &test_url_loader_factory_, cookie_accounts);
+  }
+
+  // Mocks an eligibility manager for which losing eligibility keeps the panel
+  // open, i.e. the side panel is available to signed-out users.
+  void SetSidePanelAvailableWhenNotEligible() {
+    ON_CALL(eligibility_manager_, IsSidePanelAvailable())
+        .WillByDefault(Return(true));
+    ON_CALL(eligibility_manager_, IsEligibleWithoutIdentity())
+        .WillByDefault(Return(true));
+    ON_CALL(*mock_ui_service(), GetEligibilityManager())
+        .WillByDefault(Return(&eligibility_manager_));
+  }
+
   const GURL kThreadUrl = GURL(base::StrCat({kAimZeroStateUrl, "&q=hello"}));
   const ContextualTask task_{base::Uuid::GenerateRandomV4()};
-  base::test::ScopedFeatureList feature_list_{
-      kContextualTasksSidePanelRearchitecture};
+  base::test::ScopedFeatureList feature_list_;
+  NiceMock<MockContextualTasksEligibilityManager> eligibility_manager_;
 };
+
+TEST_F(ContextualTasksSidePanelCoordinatorWebSignOutTest,
+       ObservesIdentityManager) {
+  EXPECT_TRUE(IsObservingIdentityManager());
+}
 
 TEST_F(ContextualTasksSidePanelCoordinatorWebSignOutTest,
        ResetsCachedWebContentsToZeroStateAfterWebSignOut) {
@@ -6231,6 +6297,147 @@ TEST_F(ContextualTasksSidePanelCoordinatorWebSignOutTest,
       panel_contents->GetController().GetPendingEntry()->GetURL(),
       ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
           GURL(base::StrCat({kAimZeroStateUrl, "&aep=46"})), panel_contents));
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorWebSignOutTest,
+       KeepsPanelOpenWhenNotEligibleButSidePanelAvailable) {
+  // A signed-out desktop user can still use the side panel, so losing entry
+  // point eligibility after a web sign-out must not close an open panel; the
+  // cookie jar update resets it to a signed-out zero state instead, and the
+  // eligibility change doesn't reset it a second time.
+  SetSidePanelAvailableWhenNotEligible();
+  ON_CALL(*mock_panel_host_, IsPanelOpenForContextualTask())
+      .WillByDefault(Return(true));
+
+  content::WebContents* panel_contents = ShowPanelWithThread();
+  ASSERT_TRUE(panel_contents);
+  EXPECT_EQ(1u, coordinator_->GetNumberOfActiveTasks());
+  SetWebSignedIn(true);
+
+  ContextualTask new_task(base::Uuid::GenerateRandomV4());
+  EXPECT_CALL(*mock_controller_, CreateTask()).WillOnce(Return(new_task));
+  SetWebSignedIn(false);
+  EXPECT_EQ(GetWebContentsForTaskForTesting(new_task.GetTaskId()),
+            panel_contents);
+
+  EXPECT_CALL(*mock_panel_host_, Close(_)).Times(0);
+  TriggerOnEligibilityChange(false);
+  EXPECT_EQ(1u, coordinator_->GetNumberOfActiveTasks());
+  EXPECT_EQ(GetWebContentsForTaskForTesting(new_task.GetTaskId()),
+            panel_contents);
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorWebSignOutTest,
+       ResetsPanelToZeroStateWhenCredentialsLostWhileSignedInToWeb) {
+  // Eligibility can also be lost while the user stays signed in on the web,
+  // e.g. when the primary account's refresh token is revoked. The cookie jar
+  // doesn't change, so the eligibility change resets the panel instead.
+  SetSidePanelAvailableWhenNotEligible();
+  ON_CALL(*mock_panel_host_, IsPanelOpenForContextualTask())
+      .WillByDefault(Return(true));
+
+  content::WebContents* panel_contents = ShowPanelWithThread();
+  ASSERT_TRUE(panel_contents);
+  SetWebSignedIn(true);
+
+  ContextualTask new_task(base::Uuid::GenerateRandomV4());
+  EXPECT_CALL(*mock_controller_, CreateTask()).WillOnce(Return(new_task));
+  ON_CALL(*mock_ui_service(), GetDefaultAiPageUrlForTask(new_task.GetTaskId()))
+      .WillByDefault(Return(GURL(base::StrCat({kAimZeroStateUrl, "&aep=46"}))));
+  EXPECT_CALL(*mock_panel_host_, Close(_)).Times(0);
+  TriggerOnEligibilityChange(false);
+
+  EXPECT_EQ(GetWebContentsForTaskForTesting(new_task.GetTaskId()),
+            panel_contents);
+  EXPECT_FALSE(GetWebContentsForTaskForTesting(task_.GetTaskId()));
+  EXPECT_EQ(
+      panel_contents->GetController().GetPendingEntry()->GetURL(),
+      ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
+          GURL(base::StrCat({kAimZeroStateUrl, "&aep=46"})), panel_contents));
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorWebSignOutTest,
+       DoesNotResetPanelWhenNotEligibleWithStaleCookieJar) {
+  // While the cookie jar is being refreshed, it's unknown whether the user is
+  // still signed in on the web, so the reset is left to the fresh update.
+  SetSidePanelAvailableWhenNotEligible();
+  ON_CALL(*mock_panel_host_, IsPanelOpenForContextualTask())
+      .WillByDefault(Return(true));
+
+  content::WebContents* panel_contents = ShowPanelWithThread();
+  ASSERT_TRUE(panel_contents);
+  coordinator_->OnAccountsInCookieUpdated(
+      MakeAccountsInCookieJarInfo(/*signed_in=*/true),
+      GoogleServiceAuthError::AuthErrorNone());
+
+  EXPECT_CALL(*mock_controller_, CreateTask()).Times(0);
+  TriggerOnEligibilityChange(false);
+  EXPECT_EQ(GetWebContentsForTaskForTesting(task_.GetTaskId()), panel_contents);
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorWebSignOutTest,
+       ClosesPanelWhenNotEligibleAndSidePanelUnavailable) {
+  // When the side panel is no longer available at all (e.g. the feature or
+  // the content sharing policy was turned off), losing eligibility still
+  // closes the panel and discards its cache.
+  NiceMock<MockContextualTasksEligibilityManager> eligibility_manager;
+  ON_CALL(eligibility_manager, IsSidePanelAvailable())
+      .WillByDefault(Return(false));
+  ON_CALL(eligibility_manager, IsEligibleWithoutIdentity())
+      .WillByDefault(Return(true));
+  ON_CALL(*mock_ui_service(), GetEligibilityManager())
+      .WillByDefault(Return(&eligibility_manager));
+  ON_CALL(*mock_panel_host_, IsPanelOpenForContextualTask())
+      .WillByDefault(Return(true));
+
+  ASSERT_TRUE(ShowPanelWithThread());
+  EXPECT_EQ(1u, coordinator_->GetNumberOfActiveTasks());
+
+  EXPECT_CALL(*mock_panel_host_,
+              Close(ContextualTasksPanelHost::AnimationStyle::kStandard));
+  TriggerOnEligibilityChange(false);
+  EXPECT_EQ(0u, coordinator_->GetNumberOfActiveTasks());
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorWebSignOutTest,
+       ClosesPanelWhenNotEligibleWithoutIdentity) {
+  // Losing eligibility for a reason other than identity (e.g. AIM was
+  // disabled by policy or a default search engine change) closes the panel
+  // even though the side panel itself is still available.
+  NiceMock<MockContextualTasksEligibilityManager> eligibility_manager;
+  ON_CALL(eligibility_manager, IsSidePanelAvailable())
+      .WillByDefault(Return(true));
+  ON_CALL(eligibility_manager, IsEligibleWithoutIdentity())
+      .WillByDefault(Return(false));
+  ON_CALL(*mock_ui_service(), GetEligibilityManager())
+      .WillByDefault(Return(&eligibility_manager));
+  ON_CALL(*mock_panel_host_, IsPanelOpenForContextualTask())
+      .WillByDefault(Return(true));
+
+  ASSERT_TRUE(ShowPanelWithThread());
+  EXPECT_EQ(1u, coordinator_->GetNumberOfActiveTasks());
+
+  EXPECT_CALL(*mock_panel_host_,
+              Close(ContextualTasksPanelHost::AnimationStyle::kStandard));
+  TriggerOnEligibilityChange(false);
+  EXPECT_EQ(0u, coordinator_->GetNumberOfActiveTasks());
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorWebSignOutTest,
+       ClosesPanelWhenNotEligibleWithoutEligibilityManager) {
+  // Without an eligibility manager the side panel is treated as unavailable.
+  ON_CALL(*mock_ui_service(), GetEligibilityManager())
+      .WillByDefault(Return(nullptr));
+  ON_CALL(*mock_panel_host_, IsPanelOpenForContextualTask())
+      .WillByDefault(Return(true));
+
+  ASSERT_TRUE(ShowPanelWithThread());
+  EXPECT_EQ(1u, coordinator_->GetNumberOfActiveTasks());
+
+  EXPECT_CALL(*mock_panel_host_,
+              Close(ContextualTasksPanelHost::AnimationStyle::kStandard));
+  TriggerOnEligibilityChange(false);
+  EXPECT_EQ(0u, coordinator_->GetNumberOfActiveTasks());
 }
 
 TEST_F(ContextualTasksSidePanelCoordinatorWebSignOutTest,
@@ -6427,6 +6634,296 @@ TEST_F(ContextualTasksSidePanelCoordinatorWebSignOutTest,
            panel_contents;
   }));
   EXPECT_FALSE(GetWebContentsForTaskForTesting(task_.GetTaskId()));
+}
+
+// Web sign-out handling without the side panel rearchitecture, where the
+// panel hosts the thread inside the chrome://contextual-tasks WebUI.
+class ContextualTasksSidePanelCoordinatorLegacyWebSignOutTest
+    : public ContextualTasksSidePanelCoordinatorWebSignOutTest {
+ protected:
+  ContextualTasksSidePanelCoordinatorLegacyWebSignOutTest()
+      : ContextualTasksSidePanelCoordinatorWebSignOutTest(
+            /*side_panel_rearchitecture_enabled=*/false) {}
+
+  void SetUp() override {
+    ContextualTasksSidePanelCoordinatorWebSignOutTest::SetUp();
+    if (IsSkipped()) {
+      return;
+    }
+    TrackTabAssociations();
+    ON_CALL(*mock_controller_, DisassociateTabFromTask(_, _))
+        .WillByDefault([this](const base::Uuid& task_id, SessionID tab_id) {
+          if (auto it = tab_to_task_.find(tab_id);
+              it != tab_to_task_.end() && it->second == task_id) {
+            tab_to_task_.erase(it);
+          }
+        });
+    ON_CALL(*mock_ui_service(), GetContextualTaskUrlForTask(_))
+        .WillByDefault([](const base::Uuid& task_id) {
+          return GURL(base::StrCat({"chrome://contextual-tasks/?task=",
+                                    task_id.AsLowercaseString()}));
+        });
+    // Clear the webview partition cookies synchronously by default.
+    ON_CALL(*mock_ui_service(), ClearWebviewPartitionCookies(_))
+        .WillByDefault(
+            [](base::OnceClosure callback) { std::move(callback).Run(); });
+    existing_tasks_.insert(task_.GetTaskId());
+  }
+
+  // Associates `tab` with `task_` and shows its panel, returning the panel's
+  // `WebContents`.
+  content::WebContents* ShowLegacyPanelForTab(tabs::TabInterface* tab) {
+    tab_to_task_[sessions::SessionTabHelper::IdForTab(tab->GetContents())] =
+        task_.GetTaskId();
+    SetActiveTab(tab);
+    ON_CALL(*mock_panel_host_, IsPanelOpenForContextualTask())
+        .WillByDefault(Return(true));
+    coordinator_->Show(
+        /*transition_from_tab=*/false,
+        omnibox::ChromeAimEntryPoint::UNKNOWN_AIM_ENTRY_POINT,
+        /*use_no_animation=*/true);
+    return GetWebContentsForTaskForTesting(task_.GetTaskId());
+  }
+
+  void SignIn() {
+    coordinator_->OnAccountsInCookieUpdated(
+        MakeAccountsInCookieJarInfo(/*signed_in=*/true),
+        GoogleServiceAuthError::AuthErrorNone());
+  }
+
+  // Signs out, expecting the coordinator to create `new_task` as the
+  // replacement zero-state task.
+  void SignOutExpectingNewTask(const ContextualTask& new_task) {
+    existing_tasks_.insert(new_task.GetTaskId());
+    EXPECT_CALL(*mock_controller_, CreateTask()).WillOnce(Return(new_task));
+    coordinator_->OnAccountsInCookieUpdated(
+        MakeAccountsInCookieJarInfo(/*signed_in=*/false),
+        GoogleServiceAuthError::AuthErrorNone());
+  }
+};
+
+TEST_F(ContextualTasksSidePanelCoordinatorLegacyWebSignOutTest,
+       ObservesIdentityManager) {
+  EXPECT_TRUE(IsObservingIdentityManager());
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorLegacyWebSignOutTest,
+       KeepsPanelOpenWhenNotEligibleButSidePanelAvailable) {
+  SetSidePanelAvailableWhenNotEligible();
+
+  content::WebContents* panel_contents =
+      ShowLegacyPanelForTab(tab_list_->GetActiveTab());
+  ASSERT_TRUE(panel_contents);
+
+  EXPECT_CALL(*mock_panel_host_, Close(_)).Times(0);
+  TriggerOnEligibilityChange(false);
+  EXPECT_EQ(1u, coordinator_->GetNumberOfActiveTasks());
+  EXPECT_EQ(GetWebContentsForTaskForTesting(task_.GetTaskId()), panel_contents);
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorLegacyWebSignOutTest,
+       ResetsPanelToZeroStateWhenCredentialsLostWhileSignedInToWeb) {
+  SetSidePanelAvailableWhenNotEligible();
+  tabs::TabInterface* active_tab = tab_list_->GetActiveTab();
+  const SessionID active_tab_id =
+      sessions::SessionTabHelper::IdForTab(active_tab->GetContents());
+  content::WebContents* panel_contents = ShowLegacyPanelForTab(active_tab);
+  ASSERT_TRUE(panel_contents);
+  base::WeakPtr<content::WebContents> old_panel_contents =
+      panel_contents->GetWeakPtr();
+  SetWebSignedIn(true);
+
+  // Losing eligibility while still signed in on the web rebuilds the panel in
+  // zero state for a new task, like a web sign-out does.
+  ContextualTask new_task(base::Uuid::GenerateRandomV4());
+  existing_tasks_.insert(new_task.GetTaskId());
+  EXPECT_CALL(*mock_controller_, CreateTask()).WillOnce(Return(new_task));
+  EXPECT_CALL(*mock_panel_host_, Close(_)).Times(0);
+  TriggerOnEligibilityChange(false);
+
+  EXPECT_EQ(tab_to_task_[active_tab_id], new_task.GetTaskId());
+  EXPECT_FALSE(old_panel_contents);
+  EXPECT_FALSE(GetWebContentsForTaskForTesting(task_.GetTaskId()));
+  content::WebContents* rebuilt_contents =
+      GetWebContentsForTaskForTesting(new_task.GetTaskId());
+  ASSERT_TRUE(rebuilt_contents);
+  ASSERT_TRUE(rebuilt_contents->GetController().GetPendingEntry());
+  EXPECT_EQ(
+      rebuilt_contents->GetController().GetPendingEntry()->GetURL(),
+      mock_ui_service()->GetContextualTaskUrlForTask(new_task.GetTaskId()));
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorLegacyWebSignOutTest,
+       RebuildsOpenPanelInZeroStateAfterWebSignOut) {
+  tabs::TabInterface* active_tab = tab_list_->GetActiveTab();
+  const SessionID active_tab_id =
+      sessions::SessionTabHelper::IdForTab(active_tab->GetContents());
+  content::WebContents* panel_contents = ShowLegacyPanelForTab(active_tab);
+  ASSERT_TRUE(panel_contents);
+  base::WeakPtr<content::WebContents> old_panel_contents =
+      panel_contents->GetWeakPtr();
+  SignIn();
+  EXPECT_EQ(GetWebContentsForTaskForTesting(task_.GetTaskId()), panel_contents);
+  // Bypass the mock to record an entry point for the old task.
+  constexpr omnibox::ChromeAimEntryPoint kEntryPoint = omnibox::
+      ChromeAimEntryPoint::DESKTOP_CHROME_LENS_CONTEXTUAL_SEARCHBOX_ENTRY_POINT;
+  mock_ui_service()->ContextualTasksUiService::SetInitialEntryPointForTask(
+      task_.GetTaskId(), kEntryPoint);
+
+  // Signing out keeps the panel open, but moves the tab to a new task and
+  // rebuilds the panel in zero state rather than keeping the signed-in thread.
+  // The old task's entry point carries over to the new task.
+  EXPECT_CALL(*mock_panel_host_, Close(_)).Times(0);
+  ContextualTask new_task(base::Uuid::GenerateRandomV4());
+  EXPECT_CALL(*mock_ui_service(),
+              SetInitialEntryPointForTask(new_task.GetTaskId(), kEntryPoint));
+  // Hold the webview partition cookie clearing to check that the panel is
+  // only rebuilt once the signed-out account's cookies are gone.
+  base::OnceClosure cookies_cleared;
+  EXPECT_CALL(*mock_ui_service(), ClearWebviewPartitionCookies(_))
+      .WillOnce([&](base::OnceClosure callback) {
+        cookies_cleared = std::move(callback);
+      });
+  SignOutExpectingNewTask(new_task);
+
+  EXPECT_EQ(tab_to_task_[active_tab_id], new_task.GetTaskId());
+  EXPECT_FALSE(old_panel_contents);
+  EXPECT_FALSE(GetWebContentsForTaskForTesting(task_.GetTaskId()));
+  EXPECT_FALSE(GetWebContentsForTaskForTesting(new_task.GetTaskId()));
+
+  ASSERT_TRUE(cookies_cleared);
+  std::move(cookies_cleared).Run();
+  content::WebContents* rebuilt_contents =
+      GetWebContentsForTaskForTesting(new_task.GetTaskId());
+  ASSERT_TRUE(rebuilt_contents);
+  ASSERT_TRUE(rebuilt_contents->GetController().GetPendingEntry());
+  EXPECT_EQ(
+      rebuilt_contents->GetController().GetPendingEntry()->GetURL(),
+      mock_ui_service()->GetContextualTaskUrlForTask(new_task.GetTaskId()));
+  EXPECT_EQ(1u, coordinator_->GetNumberOfActiveTasks());
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorLegacyWebSignOutTest,
+       RebuildsBackgroundTabPanelInZeroStateAfterWebSignOut) {
+  // Open the panel on the first tab, then switch to a second tab without a
+  // task, which hides the panel.
+  tabs::TabInterface* first_tab = tab_list_->GetActiveTab();
+  const SessionID first_tab_id =
+      sessions::SessionTabHelper::IdForTab(first_tab->GetContents());
+  ASSERT_TRUE(ShowLegacyPanelForTab(first_tab));
+  SignIn();
+
+  tabs::TabInterface* second_tab = CreateMockTab();
+  SetActiveTab(second_tab);
+  ON_CALL(*mock_panel_host_, IsPanelOpenForContextualTask())
+      .WillByDefault(Return(false));
+  coordinator_->OnActiveTabChanged(*tab_list_, second_tab);
+
+  // Signing out while on the second tab moves the first tab to a new task,
+  // pending a zero-state rebuild.
+  ContextualTask new_task(base::Uuid::GenerateRandomV4());
+  SignOutExpectingNewTask(new_task);
+  EXPECT_EQ(tab_to_task_[first_tab_id], new_task.GetTaskId());
+  EXPECT_FALSE(GetWebContentsForTaskForTesting(task_.GetTaskId()));
+  EXPECT_FALSE(GetWebContentsForTaskForTesting(new_task.GetTaskId()));
+
+  // Returning to the first tab rebuilds its panel in zero state.
+  SetActiveTab(first_tab);
+  coordinator_->OnActiveTabChanged(*tab_list_, first_tab);
+  content::WebContents* rebuilt_contents =
+      GetWebContentsForTaskForTesting(new_task.GetTaskId());
+  ASSERT_TRUE(rebuilt_contents);
+  ASSERT_TRUE(rebuilt_contents->GetController().GetPendingEntry());
+  EXPECT_EQ(
+      rebuilt_contents->GetController().GetPendingEntry()->GetURL(),
+      mock_ui_service()->GetContextualTaskUrlForTask(new_task.GetTaskId()));
+  EXPECT_TRUE(ShouldBeOpen());
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorLegacyWebSignOutTest,
+       HoldsBackPendingRebuildUntilCookiesClearedAfterWebSignOut) {
+  // Open the panel on the first tab, then switch to a second tab without a
+  // task, which hides the panel.
+  tabs::TabInterface* first_tab = tab_list_->GetActiveTab();
+  ASSERT_TRUE(ShowLegacyPanelForTab(first_tab));
+  SignIn();
+
+  tabs::TabInterface* second_tab = CreateMockTab();
+  SetActiveTab(second_tab);
+  ON_CALL(*mock_panel_host_, IsPanelOpenForContextualTask())
+      .WillByDefault(Return(false));
+  coordinator_->OnActiveTabChanged(*tab_list_, second_tab);
+
+  // Sign out while on the second tab, holding the webview partition cookie
+  // clearing.
+  base::OnceClosure cookies_cleared;
+  EXPECT_CALL(*mock_ui_service(), ClearWebviewPartitionCookies(_))
+      .WillOnce([&](base::OnceClosure callback) {
+        cookies_cleared = std::move(callback);
+      });
+  ContextualTask new_task(base::Uuid::GenerateRandomV4());
+  SignOutExpectingNewTask(new_task);
+  ASSERT_TRUE(cookies_cleared);
+
+  // Returning to the first tab while the cookies are still being cleared must
+  // not rebuild its panel yet, or it would load with the signed-out account's
+  // cookies.
+  SetActiveTab(first_tab);
+  coordinator_->OnActiveTabChanged(*tab_list_, first_tab);
+  EXPECT_FALSE(GetWebContentsForTaskForTesting(new_task.GetTaskId()));
+  EXPECT_FALSE(ShouldBeOpen());
+
+  // Once the cookies are cleared, the active tab's panel is rebuilt in zero
+  // state and opened.
+  EXPECT_CALL(*mock_panel_host_,
+              Show(ContextualTasksPanelHost::AnimationStyle::kNoAnimation));
+  std::move(cookies_cleared).Run();
+  content::WebContents* rebuilt_contents =
+      GetWebContentsForTaskForTesting(new_task.GetTaskId());
+  ASSERT_TRUE(rebuilt_contents);
+  ASSERT_TRUE(rebuilt_contents->GetController().GetPendingEntry());
+  EXPECT_EQ(
+      rebuilt_contents->GetController().GetPendingEntry()->GetURL(),
+      mock_ui_service()->GetContextualTaskUrlForTask(new_task.GetTaskId()));
+  EXPECT_TRUE(ShouldBeOpen());
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorLegacyWebSignOutTest,
+       DisassociatesTabsOfClosedPanelAfterWebSignOut) {
+  // The first tab has an open panel. The second tab's task was closed but
+  // preserved, so its panel `WebContents` is cached as closed.
+  tabs::TabInterface* first_tab = tab_list_->GetActiveTab();
+  const SessionID first_tab_id =
+      sessions::SessionTabHelper::IdForTab(first_tab->GetContents());
+  ASSERT_TRUE(ShowLegacyPanelForTab(first_tab));
+  SignIn();
+
+  tabs::TabInterface* second_tab = CreateMockTab();
+  const SessionID second_tab_id =
+      sessions::SessionTabHelper::IdForTab(second_tab->GetContents());
+  const base::Uuid closed_task_id = base::Uuid::GenerateRandomV4();
+  existing_tasks_.insert(closed_task_id);
+  tab_to_task_[second_tab_id] = closed_task_id;
+  CreateCachedWebContentsForTesting(closed_task_id, /*is_open=*/false);
+  EXPECT_EQ(2u, coordinator_->GetNumberOfActiveTasks());
+
+  // Signing out only moves the open panel's tab to a new task. The closed
+  // panel's tab is disassociated from its task instead, so that reopening the
+  // panel there starts a fresh zero-state task rather than queueing a rebuild.
+  ContextualTask new_task(base::Uuid::GenerateRandomV4());
+  SignOutExpectingNewTask(new_task);
+  EXPECT_EQ(tab_to_task_[first_tab_id], new_task.GetTaskId());
+  EXPECT_FALSE(tab_to_task_.contains(second_tab_id));
+  EXPECT_FALSE(GetWebContentsForTaskForTesting(closed_task_id));
+
+  // Switching to the second tab doesn't pop the closed panel back open.
+  SetActiveTab(second_tab);
+  ON_CALL(*mock_panel_host_, IsPanelOpenForContextualTask())
+      .WillByDefault(Return(false));
+  EXPECT_CALL(*mock_panel_host_, Show(_)).Times(0);
+  coordinator_->OnActiveTabChanged(*tab_list_, second_tab);
+  EXPECT_FALSE(GetWebContentsForTaskForTesting(closed_task_id));
+  EXPECT_FALSE(ShouldBeOpen());
 }
 
 TEST_F(ContextualTasksSidePanelCoordinatorTest,

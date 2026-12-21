@@ -4,23 +4,27 @@
 
 #include "chrome/browser/contextual_tasks/contextual_tasks_cookie_synchronizer.h"
 
+#include <algorithm>
 #include <memory>
 
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/time/time.h"
 #include "build/buildflag.h"
+#include "components/contextual_tasks/public/account_utils.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/multilogin_parameters.h"
 #include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/identity_manager/account_info.h"
+#include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/set_accounts_in_cookie_result.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/storage_partition_config.h"
-#include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/gaia_auth_fetcher.h"
-#include "services/network/public/mojom/cookie_manager.mojom.h"
+#include "google_apis/gaia/gaia_auth_util.h"
+#include "third_party/blink/public/common/storage_key/storage_key.h"
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "base/feature_list.h"
@@ -117,6 +121,31 @@ void ContextualTasksCookieSynchronizer::CopyCookiesToWebviewStoragePartition(
   BeginCookieSync();
 }
 
+void ContextualTasksCookieSynchronizer::ClearCookiesFromWebviewStoragePartition(
+    base::OnceClosure callback) {
+  CHECK(!callback.is_null());
+  // Abort any in-flight sync so it can't re-add the account's cookies after
+  // they are cleared.
+  if (cookie_loader_) {
+    CompleteAuth(/*is_success=*/false);
+  }
+  content::StoragePartition* partition = GetStoragePartition();
+  if (!partition) {
+    std::move(callback).Run();
+    return;
+  }
+  // Clear the partition's device bound sessions along with its cookies, as the
+  // sync may have bound the account's cookies to the device (see
+  // `GetDeviceBoundSessionManagerForPartition()`). Unlike
+  // `CookieManager::DeleteCookies()`, this also runs `callback` if the network
+  // service crashes.
+  partition->ClearData(
+      content::StoragePartition::REMOVE_DATA_MASK_COOKIES |
+          content::StoragePartition::REMOVE_DATA_MASK_DEVICE_BOUND_SESSIONS,
+      blink::StorageKey(), base::Time(), base::Time::Max(),
+      std::move(callback));
+}
+
 void ContextualTasksCookieSynchronizer::OnIdentityManagerShutdown(
     signin::IdentityManager* identity_manager) {
   observation_.Reset();
@@ -125,16 +154,32 @@ void ContextualTasksCookieSynchronizer::OnIdentityManagerShutdown(
 
 void ContextualTasksCookieSynchronizer::BeginCookieSync() {
   CHECK(identity_manager_);
-  // We only need primary account authentication in the webview.
-  CoreAccountId primary_account_id =
-      identity_manager_->GetPrimaryAccountId(signin::ConsentLevel::kSignin);
-  if (primary_account_id.empty()) {
+  // We only need primary account authentication in the webview, and only while
+  // its credentials are valid.
+  if (!IsSignedInToBrowserWithValidCredentials(identity_manager_)) {
     CompleteAuth(/*is_success=*/false);
     return;
   }
+  const CoreAccountInfo primary_account =
+      identity_manager_->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
+
+  // Don't sign the webview back in once the primary account is known to be
+  // signed out on the web, e.g. after a web sign-out that
+  // `ClearCookiesFromWebviewStoragePartition()` cleared from the partition.
+  const signin::AccountsInCookieJarInfo cookie_jar =
+      identity_manager_->GetAccountsInCookieJar();
+  if (cookie_jar.AreAccountsFresh() &&
+      std::ranges::none_of(cookie_jar.GetPotentiallyInvalidSignedInAccounts(),
+                           [&](const gaia::ListedAccount& account) {
+                             return account.gaia_id == primary_account.gaia;
+                           })) {
+    CompleteAuth(/*is_success=*/false);
+    return;
+  }
+
   signin::MultiloginParameters parameters = {
       gaia::MultiloginMode::MULTILOGIN_UPDATE_COOKIE_ACCOUNTS_ORDER,
-      {primary_account_id}};
+      {primary_account.account_id}};
 
   // Use kChrome source with a suffix.
   gaia::GaiaSource source(gaia::GaiaSource::kChrome, "contextual-tasks");

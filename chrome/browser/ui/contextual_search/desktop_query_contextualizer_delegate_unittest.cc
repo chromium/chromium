@@ -17,6 +17,8 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/signin/chrome_signin_client_factory.h"
+#include "chrome/browser/signin/chrome_signin_client_test_util.h"
 #include "chrome/browser/tab_list/mock_tab_list_interface.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -32,6 +34,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/web_contents_tester.h"
+#include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
@@ -159,6 +162,17 @@ struct ScopedTestTab {
 class DesktopQueryContextualizerDelegateTest
     : public ChromeRenderViewHostTestHarness {
  public:
+  TestingProfile::TestingFactories GetTestingFactories() const override {
+    // `ContextualTasksSidePanelCoordinator` queries the identity manager's
+    // cookie jar on construction, which triggers a Gaia /ListAccounts fetch.
+    // Route it through a `TestURLLoaderFactory` so it never hits the network
+    // (and, on ChromeOS, never requires an initialized `ash::NetworkHandler`).
+    return {TestingProfile::TestingFactory{
+        ChromeSigninClientFactory::GetInstance(),
+        base::BindRepeating(&BuildChromeSigninClientWithURLLoader,
+                            &test_url_loader_factory_)}};
+  }
+
   void SetUp() override {
     ChromeRenderViewHostTestHarness::SetUp();
 
@@ -318,6 +332,7 @@ class DesktopQueryContextualizerDelegateTest
   std::unique_ptr<content::WebContents> web_contents_other_;
 
   std::unique_ptr<DesktopQueryContextualizerDelegate> delegate_;
+  mutable network::TestURLLoaderFactory test_url_loader_factory_;
 };
 
 TEST_F(DesktopQueryContextualizerDelegateTest,

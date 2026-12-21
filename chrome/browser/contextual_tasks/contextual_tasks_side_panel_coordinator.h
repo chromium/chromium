@@ -477,6 +477,15 @@ class ContextualTasksSidePanelCoordinator
 
   void OnEligibilityChange(bool is_eligible);
 
+  // Returns true if losing entry point eligibility should close the panel and
+  // discard its cached `WebContents`, rather than leaving the panel open to be
+  // reset to a signed-out zero state (e.g. after a mid-session web sign-out).
+  bool ShouldClosePanelWhenNotEligible() const;
+
+  // Returns true if the identity manager's cookie jar is fresh and has at least
+  // one signed-in account.
+  bool IsSignedInToWebPerIdentityManager() const;
+
   // ContextualTasksUiService is a ProfileKeyedService whose lifetime is bound
   // to the Profile. In contrast, ContextualTasksSidePanelCoordinator is a
   // window-scoped object whose teardown occurs asynchronously via the message
@@ -578,9 +587,11 @@ class ContextualTasksSidePanelCoordinator
   // active, because a tab was reopened after being closed with the panel open,
   // or because the task's WebContents moved to a new task after the thread was
   // changed on another tab. After a thread change, it's recreated right away if
-  // one of the tabs shows the panel. Only used when
+  // one of the tabs shows the panel. Used when
   // `ShouldRestoreSidePanelOnTabRestore()` or
-  // `ShouldScopeSidePanelStateToTab()` is true.
+  // `ShouldScopeSidePanelStateToTab()` is true, and regardless of those flags
+  // to rebuild panels in zero state after a web sign-out without the side
+  // panel rearchitecture.
   std::map<base::Uuid, ContextualTasksPanelController::EntrySource>
       tasks_pending_panel_rebuild_;
 
@@ -607,6 +618,16 @@ class ContextualTasksSidePanelCoordinator
   // user signs out of Google on the web, so they no longer show or restore
   // content from the signed-out account.
   void ResetWebContentsToZeroStateAfterWebSignOut();
+  // Pre-rearchitecture variant: the thread lives inside the
+  // chrome://contextual-tasks WebUI and can't be moved to a new task in place,
+  // so this moves the window's tabs to new zero-state tasks, discards the
+  // stale `WebContents`, and rebuilds the open panel in zero state once the
+  // webview storage partition's cookies are cleared.
+  void ResetLegacyWebContentsToZeroStateAfterWebSignOut();
+  // Rebuilds the active tab's panel in zero state once
+  // `ResetLegacyWebContentsToZeroStateAfterWebSignOut` cleared the webview
+  // storage partition's cookies.
+  void OnWebviewPartitionCookiesClearedAfterWebSignOut();
   void CheckOffTheRecordSigninCookie();
   void OnOffTheRecordCookiesRead(
       const net::CookieAccessResultList& cookies,
@@ -615,6 +636,11 @@ class ContextualTasksSidePanelCoordinator
   // Whether the user was signed in to at least one Google account on the web
   // the last time the cookie jar was observed.
   bool is_signed_in_to_web_ = false;
+  // Number of webview storage partition cookie clears started by
+  // `ResetLegacyWebContentsToZeroStateAfterWebSignOut` that haven't completed.
+  // Panels pending a rebuild aren't rebuilt while it's non-zero, so they can't
+  // load with the signed-out account's cookies.
+  int webview_cookie_clears_in_flight_ = 0;
   base::ScopedObservation<signin::IdentityManager,
                           signin::IdentityManager::Observer>
       identity_manager_observation_{this};
