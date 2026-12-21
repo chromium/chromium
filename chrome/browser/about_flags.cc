@@ -11974,11 +11974,6 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kServiceWorkerSyntheticResponseDescription, kOsAll,
      FEATURE_VALUE_TYPE(blink::features::kServiceWorkerSyntheticResponse)},
 
-    {"mdm-errors-for-dasher-accounts-handling",
-     flag_descriptions::kHandleMdmErrorsForDasherAccountsName,
-     flag_descriptions::kHandleMdmErrorsForDasherAccountsDescription, kOsAll,
-     FEATURE_VALUE_TYPE(switches::kHandleMdmErrorsForDasherAccounts)},
-
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
     {"profile-creation-decline-signin-cta-experiment",
      flag_descriptions::kProfileCreationDeclineSigninCTAExperimentName,

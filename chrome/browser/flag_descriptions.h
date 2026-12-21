@@ -8573,11 +8573,6 @@ inline constexpr char kEnableDeviceBoundSessionsForSingleSignOnDescription[] =
     "(Secure-Session-GenerateKey and Secure-Session-KeyBinding). Requires "
     "Device Bound Session Credentials (Standard) to be enabled.";
 
-inline constexpr char kHandleMdmErrorsForDasherAccountsName[] =
-    "Mdm error handling for dasher accounts";
-inline constexpr char kHandleMdmErrorsForDasherAccountsDescription[] =
-    "Enables the mdm error handling feature for dasher accounts";
-
 inline constexpr char kHandleMdmErrorsForDasherAccountsOnAndroidName[] =
     "Handle MDM errors for dasher accounts on Android";
 inline constexpr char kHandleMdmErrorsForDasherAccountsOnAndroidDescription[] =

@@ -794,8 +794,10 @@ BASE_FEATURE(kGaiaAccountIdEnforcement,
 
 BASE_FEATURE(kGaiaAndAvatarCustomization, base::FEATURE_DISABLED_BY_DEFAULT);
 
+#if BUILDFLAG(IS_IOS)
 BASE_FEATURE(kHandleMdmErrorsForDasherAccounts,
              base::FEATURE_ENABLED_BY_DEFAULT);
+#endif  // BUILDFLAG(IS_IOS)
 
 #if BUILDFLAG(IS_ANDROID)
 BASE_FEATURE(kHandleMdmErrorsForDasherAccountsOnAndroid,

@@ -758,9 +758,11 @@ BASE_DECLARE_FEATURE(kGaiaAccountIdEnforcement);
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 BASE_DECLARE_FEATURE(kGaiaAndAvatarCustomization);
 
+#if BUILDFLAG(IS_IOS)
 // Feature to handle mdm errors on Enterprise and EDU accounts
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 BASE_DECLARE_FEATURE(kHandleMdmErrorsForDasherAccounts);
+#endif  // BUILDFLAG(IS_IOS)
 
 #if BUILDFLAG(IS_ANDROID)
 // Feature to handle MDM errors on managed accounts on Android.
