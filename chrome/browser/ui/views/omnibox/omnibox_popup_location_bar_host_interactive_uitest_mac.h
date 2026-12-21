@@ -7,6 +7,12 @@
 
 #include <memory>
 
+#include "ui/gfx/native_ui_types.h"
+
+namespace gfx {
+class Rect;
+}  // namespace gfx
+
 namespace omnibox_test_mac {
 
 // Observes AppKit `NSMenu` tracking notifications, counts shown menus and their
@@ -28,6 +34,13 @@ class ScopedNativeMenuObserver {
   int menu_show_count_ = 0;
   int last_item_count_ = 0;
 };
+
+// Returns the `UnboundedNSWindow` child attached to `parent_window`, or an
+// empty handle if none is attached.
+gfx::NativeWindow GetUnboundedSurfaceWindow(gfx::NativeWindow parent_window);
+
+// Returns `window`'s frame in top-left screen coordinates.
+gfx::Rect GetWindowBoundsInScreen(gfx::NativeWindow window);
 
 }  // namespace omnibox_test_mac
 

@@ -12,6 +12,7 @@
 #include "base/base64.h"
 #include "base/callback_list.h"
 #include "base/functional/callback.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/strings/string_number_conversions.h"
@@ -21,6 +22,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_timeouts.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/ui/browser_commands.h"
@@ -69,8 +71,11 @@
 #include "ui/gfx/animation/animation_test_api.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/vector2d.h"
+#include "ui/gfx/native_ui_types.h"
 #include "ui/gfx/range/range.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/controls/menu/menu_controller.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/widget/widget.h"
@@ -1957,4 +1962,261 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostTest,
   EXPECT_TRUE(edit_model()->has_focus());
   EXPECT_TRUE(popup_contents()->GetRenderWidgetHostView()->HasFocus());
   EXPECT_TRUE(WaitForJs("sb.aimButtonVisible_ === true"));
+}
+
+// Enables the dropdown footer Lens icon so tests can exercise mouse interaction
+// with controls below the location-bar viewport.
+class OmniboxPopupLocationBarHostEntrypointFocusTest
+    : public OmniboxPopupLocationBarHostTest {
+ public:
+  OmniboxPopupLocationBarHostEntrypointFocusTest() {
+    entrypoint_feature_list_.InitWithFeaturesAndParameters(
+        {{omnibox::kWebUIOmniboxAskGAboutThisPage,
+          {{"Omnibox_AskGLensIcon", "true"}}}},
+        {});
+  }
+
+ protected:
+  static constexpr char kComposeButtonJs[] =
+      "sb.shadowRoot.querySelector('#composeButton')";
+  static constexpr char kEntrypointJs[] =
+      "sb.shadowRoot.querySelector('omnibox-popup-contextual-entrypoint')";
+
+  static std::string PlusHostJs() {
+    return std::string(kEntrypointJs) +
+           "?.shadowRoot?.querySelector('#context')"
+           "?.shadowRoot?.querySelector("
+           "'cr-composebox-contextual-entrypoint-button')";
+  }
+
+  static std::string PlusButtonJs() {
+    return PlusHostJs() + "?.shadowRoot?.querySelector('#entrypoint')";
+  }
+
+  static std::string LensHostJs() {
+    return std::string(kEntrypointJs) +
+           "?.shadowRoot?.querySelector('#lensSearchIcon')";
+  }
+
+  static std::string LensButtonJs() {
+    return LensHostJs() + "?.shadowRoot?.querySelector('#lensIcon')";
+  }
+
+  void EnableContextualEntrypointEligibility() {
+    auto* aim_service =
+        AimEligibilityServiceFactory::GetForProfile(browser()->GetProfile());
+    ASSERT_TRUE(aim_service);
+    omnibox::AimEligibilityResponse response;
+    response.set_is_eligible(true);
+    response.set_is_fusebox_eligible(true);
+    response.set_is_cobrowse_eligible(true);
+    auto* config = response.mutable_searchbox_config();
+    config->mutable_rule_set();
+    auto* tool_config = config->add_tool_configs();
+    tool_config->set_tool(omnibox::TOOL_MODE_DEEP_SEARCH);
+    tool_config->mutable_rule()->set_allow_all_input_types(true);
+    config->add_input_type_configs()->set_input_type(
+        omnibox::INPUT_TYPE_LENS_IMAGE);
+    config->add_input_type_configs()->set_input_type(
+        omnibox::INPUT_TYPE_LENS_FILE);
+    config->add_input_type_configs()->set_input_type(
+        omnibox::INPUT_TYPE_BROWSER_TAB);
+    aim_service->SetEligibilityResponseForDebugging(
+        base::Base64Encode(response.SerializeAsString()));
+  }
+
+  gfx::Point JsPointToScreen(const std::string& js_point_body) {
+    const content::EvalJsResult res = Eval(js_point_body);
+    const base::DictValue& dict = res.ExtractDict();
+    return web_view()->GetBoundsInScreen().origin() +
+           gfx::Vector2d(base::ClampRound(dict.FindDouble("x").value()),
+                         base::ClampRound(dict.FindDouble("y").value()));
+  }
+
+  gfx::Point GetElementCenterInScreen(const std::string& js_element_expr) {
+    return JsPointToScreen(
+        "const r = (" + js_element_expr +
+        ").getBoundingClientRect();"
+        "return {x: r.left + r.width / 2, y: r.top + r.height / 2};");
+  }
+
+  // Returns a point on the empty footer background between `+` and `#lensIcon`.
+  // That spot sits inside `#inputWrapper` (keeping the dropdown open), outside
+  // `#input`, clear of the `+`-anchored menu, and off any focusable control so
+  // a platform-reposted press on Windows cannot mask a focus steal.
+  gfx::Point GetFooterDismissPointInScreen() {
+    return JsPointToScreen(
+        "const ctx = (" + PlusButtonJs() +
+        ").getBoundingClientRect();"
+        "const lens = (" +
+        LensButtonJs() +
+        ").getBoundingClientRect();"
+        "return {x: ctx.right + (lens.left - ctx.right) * 0.75, "
+        "y: (lens.top + lens.bottom) / 2};");
+  }
+
+  void ClickPoint(const gfx::Point& point, gfx::NativeWindow window) {
+    ASSERT_TRUE(ui_test_utils::SendMouseMoveSync(point, window));
+    ASSERT_TRUE(ui_test_utils::SendMouseEventsSync(ui_controls::LEFT,
+                                                   ui_controls::DOWN, window));
+    ASSERT_TRUE(ui_test_utils::SendMouseEventsSync(ui_controls::LEFT,
+                                                   ui_controls::UP, window));
+  }
+
+  void WaitForTwoAnimationFrames() {
+    ASSERT_EQ(true, Eval("await new Promise(r => requestAnimationFrame(() => "
+                         "requestAnimationFrame(r))); return true;"));
+  }
+
+  gfx::NativeWindow WaitForUnboundedWindow() {
+#if defined(USE_AURA)
+    aura::Window* owner =
+        popup_contents()->GetRenderWidgetHostView()->GetNativeView();
+    if (!base::test::RunUntil(
+            [&] { return !wm::GetTransientChildren(owner).empty(); })) {
+      return gfx::NativeWindow();
+    }
+    return wm::GetTransientChildren(owner).back();
+#elif BUILDFLAG(IS_MAC)
+    gfx::NativeWindow browser_window =
+        browser_view()->GetWidget()->GetNativeWindow();
+    gfx::NativeWindow unbounded_window;
+    if (!base::test::RunUntil([&] {
+          unbounded_window =
+              omnibox_test_mac::GetUnboundedSurfaceWindow(browser_window);
+          return static_cast<bool>(unbounded_window);
+        })) {
+      return gfx::NativeWindow();
+    }
+    return unbounded_window;
+#else
+    return gfx::NativeWindow();
+#endif
+  }
+
+  gfx::Rect GetUnboundedWindowBoundsInScreen(
+      gfx::NativeWindow unbounded_window) {
+#if defined(USE_AURA)
+    return unbounded_window->GetBoundsInScreen();
+#elif BUILDFLAG(IS_MAC)
+    return omnibox_test_mac::GetWindowBoundsInScreen(unbounded_window);
+#else
+    return gfx::Rect();
+#endif
+  }
+
+  void OpenDropdownWithEntrypointAndLens(gfx::NativeWindow& unbounded_window) {
+    ASSERT_NO_FATAL_FAILURE(EnableContextualEntrypointEligibility());
+    NavigateTo("/title1.html");
+    ASSERT_TRUE(FocusAndWaitForPopup());
+    ASSERT_TRUE(ActivateBrowserWindow());
+    // Wait for zero-prefix autocomplete to finish so a late result cannot reset
+    // virtual-focus selection mid-test.
+    ASSERT_TRUE(base::test::RunUntil(
+        [&] { return controller()->autocomplete_controller()->done(); }));
+    ASSERT_TRUE(WaitForJs(
+        std::string(kDropdownOpen) +
+        " && (() => {"
+        "const els = [" +
+        kComposeButtonJs + ", " + PlusButtonJs() + ", " + LensButtonJs() +
+        "];"
+        "if (els.some(el => !el)) { return false; }"
+        "const rects = els.map(el => el.getBoundingClientRect());"
+        "return rects.every(r => r.width > 0 && r.height > 0) && "
+        "rects[2].bottom > window.innerHeight;"
+        "})()"));
+    unbounded_window = WaitForUnboundedWindow();
+    ASSERT_TRUE(unbounded_window);
+    ASSERT_NO_FATAL_FAILURE(WaitForTwoAnimationFrames());
+  }
+
+  void ClickContextEntrypointAndDismissMenu(
+      gfx::NativeWindow unbounded_window) {
+    ASSERT_NO_FATAL_FAILURE(
+        ClickPoint(GetElementCenterInScreen(PlusButtonJs()), unbounded_window));
+    ASSERT_TRUE(base::test::RunUntil(
+        [] { return views::MenuController::GetActiveInstance() != nullptr; }));
+    ASSERT_NO_FATAL_FAILURE(
+        ClickPoint(GetFooterDismissPointInScreen(), unbounded_window));
+    ASSERT_TRUE(base::test::RunUntil(
+        [] { return views::MenuController::GetActiveInstance() == nullptr; }));
+    ASSERT_NO_FATAL_FAILURE(WaitForTwoAnimationFrames());
+  }
+
+  bool HasVirtualFocus(const std::string& js_element_expr) {
+    return Eval("return (" + js_element_expr +
+                ").hasAttribute('has-virtual-focus');")
+        .ExtractBool();
+  }
+
+ private:
+  base::test::ScopedFeatureList entrypoint_feature_list_;
+};
+
+// Regression test for b/597761379: clicking `+`, dismissing its menu, and
+// pressing Tab must keep DOM focus in `#input` so Tab steps virtual focus
+// instead of running native Tab traversal and shifting the unbounded surface.
+IN_PROC_BROWSER_TEST_F(
+    OmniboxPopupLocationBarHostEntrypointFocusTest,
+    ClickingContextEntrypointAndTabDoesNotScrollUnboundedOmnibox) {
+  gfx::NativeWindow unbounded_window;
+  ASSERT_NO_FATAL_FAILURE(OpenDropdownWithEntrypointAndLens(unbounded_window));
+  const int initial_unbounded_y =
+      GetUnboundedWindowBoundsInScreen(unbounded_window).y();
+  ASSERT_FALSE(HasVirtualFocus(kComposeButtonJs));
+
+  ASSERT_NO_FATAL_FAILURE(
+      ClickContextEntrypointAndDismissMenu(unbounded_window));
+  PressKey(ui::DomKey::TAB, ui::DomCode::TAB, ui::VKEY_TAB);
+  ASSERT_NO_FATAL_FAILURE(WaitForTwoAnimationFrames());
+
+  EXPECT_EQ(initial_unbounded_y,
+            GetUnboundedWindowBoundsInScreen(unbounded_window).y());
+  EXPECT_EQ(0, Eval("return window.scrollY;"));
+  EXPECT_EQ(true, Eval(std::string("return ") + kInputFocused + ";"));
+  // Pure mouse clicks on `+` leave keyboard selection unchanged, so Tab
+  // continues from the unselected input onto the top-row AI Mode button.
+  EXPECT_TRUE(HasVirtualFocus(kComposeButtonJs));
+  EXPECT_FALSE(HasVirtualFocus(LensHostJs()));
+
+  PressKey(ui::DomKey::FromCharacter('x'), ui::DomCode::US_X, ui::VKEY_X);
+  EXPECT_TRUE(WaitForJs("input.value.includes('x')"));
+}
+
+// When virtual focus is already on `+`, clicking `+`, dismissing its menu, and
+// pressing Tab must advance virtual focus onto Lens without stealing DOM focus
+// or shifting the unbounded surface.
+IN_PROC_BROWSER_TEST_F(
+    OmniboxPopupLocationBarHostEntrypointFocusTest,
+    ClickingVirtuallyFocusedEntrypointAndTabFocusesLensWithoutScrolling) {
+  gfx::NativeWindow unbounded_window;
+  ASSERT_NO_FATAL_FAILURE(OpenDropdownWithEntrypointAndLens(unbounded_window));
+  const int initial_unbounded_y =
+      GetUnboundedWindowBoundsInScreen(unbounded_window).y();
+
+  bool reached_plus = false;
+  for (int i = 0; i < 20; ++i) {
+    PressKey(ui::DomKey::TAB, ui::DomCode::TAB, ui::VKEY_TAB);
+    ASSERT_NO_FATAL_FAILURE(WaitForTwoAnimationFrames());
+    if (HasVirtualFocus(PlusHostJs())) {
+      reached_plus = true;
+      break;
+    }
+  }
+  ASSERT_TRUE(reached_plus);
+
+  ASSERT_NO_FATAL_FAILURE(
+      ClickContextEntrypointAndDismissMenu(unbounded_window));
+  PressKey(ui::DomKey::TAB, ui::DomCode::TAB, ui::VKEY_TAB);
+  ASSERT_NO_FATAL_FAILURE(WaitForTwoAnimationFrames());
+
+  EXPECT_EQ(initial_unbounded_y,
+            GetUnboundedWindowBoundsInScreen(unbounded_window).y());
+  EXPECT_EQ(0, Eval("return window.scrollY;"));
+  EXPECT_EQ(true, Eval(std::string("return ") + kInputFocused + ";"));
+  EXPECT_FALSE(HasVirtualFocus(PlusHostJs()));
+  EXPECT_TRUE(HasVirtualFocus(LensHostJs()));
+
+  PressKey(ui::DomKey::FromCharacter('x'), ui::DomCode::US_X, ui::VKEY_X);
+  EXPECT_TRUE(WaitForJs("input.value.includes('x')"));
 }

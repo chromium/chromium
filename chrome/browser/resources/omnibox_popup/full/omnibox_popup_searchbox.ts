@@ -819,6 +819,14 @@ export class OmniboxPopupSearchboxElement extends
     return (e.altKey && e.shiftKey) || (e.metaKey && !e.shiftKey);
   }
 
+  // Keep DOM focus in `#input` on mouse presses over non-input popup controls
+  // (top-row buttons and contextual entrypoint controls) so a press cannot
+  // strand DOM focus off `#input` and bypass virtual-focus key handling, while
+  // leaving clicks and programmatic `Tab` focus intact.
+  protected onNonInputMousedown_(e: MouseEvent) {
+    e.preventDefault();
+  }
+
   protected onDebugClick_() {
     this.popupPageHandler_.openDevTools();
   }

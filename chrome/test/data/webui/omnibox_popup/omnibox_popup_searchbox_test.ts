@@ -11386,4 +11386,145 @@ suite('OmniboxPopupSearchboxTest', function() {
       assertDeepEquals([500n], getRecordedLatencies());
     });
   });
+
+  suite('MousedownPrevention', () => {
+    let prevLoadTimeData: Record<string, boolean|string>;
+
+    setup(() => {
+      prevLoadTimeData = {
+        omniboxPopupDebugEnabled:
+            loadTimeData.getBoolean('omniboxPopupDebugEnabled'),
+        omniboxDogfoodFeedbackEnabled:
+            loadTimeData.getBoolean('omniboxDogfoodFeedbackEnabled'),
+        hideClassicContextButton:
+            loadTimeData.getBoolean('hideClassicContextButton'),
+        searchboxLayoutMode: loadTimeData.getString('searchboxLayoutMode'),
+        composeboxShowChip: loadTimeData.getBoolean('composeboxShowChip'),
+        composeboxShowCurrentTabChip:
+            loadTimeData.getBoolean('composeboxShowCurrentTabChip'),
+        composeboxShowLensIcon:
+            loadTimeData.getBoolean('composeboxShowLensIcon'),
+      };
+    });
+
+    teardown(() => {
+      loadTimeData.overrideValues(prevLoadTimeData);
+    });
+
+    function isMousedownPrevented(target: HTMLElement): boolean {
+      const event = new MouseEvent(
+          'mousedown', {bubbles: true, cancelable: true, composed: true});
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    }
+
+    test('TopRowButtons', async () => {
+      loadTimeData.overrideValues({
+        omniboxPopupDebugEnabled: true,
+        omniboxDogfoodFeedbackEnabled: true,
+      });
+      document.body.innerHTML = window.trustedTypes!.emptyHTML;
+      const localSearchbox = document.createElement('omnibox-popup-searchbox');
+      document.body.appendChild(localSearchbox);
+      testProxy.page.setAimButtonVisible(true);
+      await microtasksFinished();
+
+      const debugButton = $$(localSearchbox, '#debugButton');
+      assertTrue(!!debugButton);
+      const dogfoodButton = $$(localSearchbox, '#dogfoodFeedbackButton');
+      assertTrue(!!dogfoodButton);
+      const composeButton = localSearchbox.$.composeButton.$.composeButton;
+
+      assertTrue(isMousedownPrevented(debugButton));
+      assertTrue(isMousedownPrevented(dogfoodButton));
+      assertTrue(isMousedownPrevented(composeButton));
+
+      debugButton.click();
+      assertEquals(1, handler.getCallCount('openDevTools'));
+      dogfoodButton.click();
+      assertEquals(1, handler.getCallCount('openDogfoodFeedback'));
+      composeButton.dispatchEvent(new MouseEvent(
+          'click',
+          {bubbles: true, cancelable: true, composed: true, detail: 1}));
+      assertEquals(1, handler.getCallCount('openAimPopup'));
+      assertEquals(false, handler.getArgs('openAimPopup')[0]);
+    });
+
+    test('ContextualEntrypointControls', async () => {
+      loadTimeData.overrideValues({
+        hideClassicContextButton: false,
+        searchboxLayoutMode: 'TallBottomContext',
+        composeboxShowChip: true,
+        composeboxShowCurrentTabChip: true,
+        composeboxShowLensIcon: true,
+      });
+      testProxy.handler.setPromiseResolveFor<'getRecentTabs'>('getRecentTabs', {
+        tabs: [{
+          tabId: 1,
+          title: 'Current Tab',
+          url: 'https://example.com',
+          showInCurrentTabChip: true,
+          showInPreviousTabChip: false,
+          lastActive: {internalValue: 100n},
+        }],
+      });
+
+      document.body.innerHTML = window.trustedTypes!.emptyHTML;
+      const localSearchbox = document.createElement('omnibox-popup-searchbox');
+      localSearchbox.dropdownIsVisible = true;
+      document.body.appendChild(localSearchbox);
+      await microtasksFinished();
+
+      testProxy.initVisibilityPrefs();
+      testProxy.page.updateLensSearchEligibility(true);
+      callbackRouter.onShow();
+      await testProxy.handler.whenCalled('getRecentTabs');
+      await microtasksFinished();
+
+      const entrypointHost = getContextualEntrypointButton(localSearchbox);
+      assertTrue(!!entrypointHost);
+      const innerEntrypoint =
+          $$(entrypointHost, 'cr-composebox-contextual-entrypoint-button');
+      assertTrue(!!innerEntrypoint);
+      const contextButton = $$(innerEntrypoint, '#entrypoint');
+      assertTrue(!!contextButton);
+
+      const currentTabChip = getCurrentTabChip(localSearchbox);
+      assertTrue(!!currentTabChip);
+      const currentTabButton = $$(currentTabChip, '#currentTabButton');
+      assertTrue(!!currentTabButton);
+
+      const lensSearchIcon = getLensSearchIcon(localSearchbox);
+      assertTrue(!!lensSearchIcon);
+      const lensIconButton = $$(lensSearchIcon, '#lensIcon');
+      assertTrue(!!lensIconButton);
+
+      assertTrue(isMousedownPrevented(contextButton));
+      assertTrue(isMousedownPrevented(currentTabButton));
+      assertTrue(isMousedownPrevented(lensIconButton));
+
+      contextButton.click();
+      assertEquals(1, handler.getCallCount('showContextMenu'));
+      currentTabButton.click();
+      assertEquals(1, testProxy.handler.getCallCount('addTabContext'));
+      lensIconButton.click();
+      assertEquals(1, testProxy.handler.getCallCount('openLensSearch'));
+
+      // Also cover the Lens chip variant when the current-tab chip is absent.
+      testProxy.handler.resetResolver('getRecentTabs');
+      testProxy.handler.setPromiseResolveFor<'getRecentTabs'>(
+          'getRecentTabs', {tabs: []});
+      callbackRouter.onShow();
+      await testProxy.handler.whenCalled('getRecentTabs');
+      await microtasksFinished();
+
+      const lensSearchChip = getLensSearchChip(localSearchbox);
+      assertTrue(!!lensSearchChip);
+      const lensPillButton = $$(lensSearchChip, '#lensSearchPill');
+      assertTrue(!!lensPillButton);
+      assertTrue(isMousedownPrevented(lensPillButton));
+      lensPillButton.click();
+      assertEquals(2, testProxy.handler.getCallCount('openLensSearch'));
+    });
+  });
 });
