@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <optional>
 #include <string>
 
 #include "base/files/file_path.h"
@@ -26,7 +27,8 @@
 
 void DragDownloadItem(const download::DownloadItem* download,
                       const gfx::Image* icon,
-                      gfx::NativeView view) {
+                      gfx::NativeView view,
+                      std::optional<gfx::Point> touch_location) {
   CHECK(download, base::NotFatalUntil::M161);
   CHECK_EQ(download::DownloadItem::COMPLETE, download->GetState(),
            base::NotFatalUntil::M161);
@@ -47,16 +49,18 @@ void DragDownloadItem(const download::DownloadItem* download,
   file_infos.emplace_back(full_path, download->GetFileNameToReportUser());
   data->SetFilenames(file_infos);
 
-  gfx::Point location = display::Screen::Get()->GetCursorScreenPoint();
+  const ui::mojom::DragEventSource source =
+      touch_location ? ui::mojom::DragEventSource::kTouch
+                     : ui::mojom::DragEventSource::kMouse;
+  const gfx::Point location =
+      touch_location.value_or(display::Screen::Get()->GetCursorScreenPoint());
 
   // The following call to StartDragAndDrop() causes re-entrancy inside which
   // application tasks must be run (to support dragging downloads into
   // WebContents).
   base::CurrentThread::ScopedAllowApplicationTasksInNativeNestedLoop allow;
-  // TODO(varunjain): Properly determine and send DragEventSource below.
   aura::client::GetDragDropClient(root_window)
       ->StartDragAndDrop(
           std::move(data), root_window, view, location,
-          ui::DragDropTypes::DRAG_COPY | ui::DragDropTypes::DRAG_LINK,
-          ui::mojom::DragEventSource::kMouse);
+          ui::DragDropTypes::DRAG_COPY | ui::DragDropTypes::DRAG_LINK, source);
 }

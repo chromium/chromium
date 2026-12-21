@@ -17,7 +17,8 @@ std::unique_ptr<CujTracker> CreateCujTracker() {
 }
 
 void DragDownload(const download::DownloadItem* item,
-                  content::WebContents* web_contents) {
+                  content::WebContents* web_contents,
+                  bool from_touch) {
   CHECK(item);
   CHECK(web_contents);
   // Dragging a download out of the page is not supported on Android.

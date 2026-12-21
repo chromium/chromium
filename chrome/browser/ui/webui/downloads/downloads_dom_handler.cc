@@ -60,6 +60,7 @@
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "net/base/filename_util.h"
 #include "net/base/isolation_info.h"
+#include "third_party/blink/public/common/input/web_input_event.h"
 #include "ui/base/l10n/time_format.h"
 
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
@@ -156,7 +157,8 @@ DownloadsDOMHandler::DownloadsDOMHandler(
     mojo::PendingRemote<downloads::mojom::Page> page,
     content::DownloadManager* download_manager,
     content::WebUI* web_ui)
-    : list_tracker_(download_manager, std::move(page)),
+    : content::WebContentsObserver(web_ui ? web_ui->GetWebContents() : nullptr),
+      list_tracker_(download_manager, std::move(page)),
       web_ui_(web_ui),
       cuj_tracker_(downloads::CreateCujTracker()),
       receiver_(this, std::move(receiver)) {
@@ -185,6 +187,15 @@ void DownloadsDOMHandler::PrimaryMainFrameRenderProcessGone(
   // TODO(dbeam): WebUI + WebUIMessageHandler should do this automatically.
   // http://crbug.com/41253133
   render_process_gone_ = true;
+}
+
+void DownloadsDOMHandler::DidGetUserInteraction(
+    const blink::WebInputEvent& event) {
+  if (event.GetType() == blink::WebInputEvent::Type::kTouchStart) {
+    last_press_was_touch_ = true;
+  } else if (event.GetType() == blink::WebInputEvent::Type::kMouseDown) {
+    last_press_was_touch_ = false;
+  }
 }
 
 void DownloadsDOMHandler::GetDownloads(
@@ -232,7 +243,7 @@ void DownloadsDOMHandler::Drag(const std::string& id) {
   if (file->GetState() != download::DownloadItem::COMPLETE) {
     return;
   }
-  downloads::DragDownload(file, web_contents);
+  downloads::DragDownload(file, web_contents, last_press_was_touch_);
 }
 
 // "Suspicious" in this context applies to insecure as well as dangerous

@@ -70,6 +70,7 @@ class DownloadsDOMHandler : public content::WebContentsObserver,
   // WebContentsObserver implementation.
   void PrimaryMainFrameRenderProcessGone(
       base::TerminationStatus status) override;
+  void DidGetUserInteraction(const blink::WebInputEvent& event) override;
 
   // downloads::mojom::PageHandler:
   void GetDownloads(const std::vector<std::string>& search_terms) override;
@@ -157,6 +158,9 @@ class DownloadsDOMHandler : public content::WebContentsObserver,
 
   // Whether the render process has gone.
   bool render_process_gone_ = false;
+
+  // Whether the last touch or mouse press on the page was a touch.
+  bool last_press_was_touch_ = false;
 
   raw_ptr<content::WebUI> web_ui_;
 

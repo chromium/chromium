@@ -142,6 +142,12 @@ TEST_F(DownloadsDOMHandlerTest, ChecksForRemovedFiles) {
   EXPECT_CALL(*manager(), CheckForHistoryFilesRemoval());
 }
 
+TEST_F(DownloadsDOMHandlerTest, ObservesWebUIWebContents) {
+  TestDownloadsDOMHandler handler(page_.BindAndGetRemote(), manager(),
+                                  web_ui());
+  EXPECT_EQ(web_ui()->GetWebContents(), handler.web_contents());
+}
+
 TEST_F(DownloadsDOMHandlerTest, HandleGetDownloads) {
   TestDownloadsDOMHandler handler(page_.BindAndGetRemote(), manager(),
                                   web_ui());

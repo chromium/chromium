@@ -63,10 +63,12 @@ class CujTracker {
 std::unique_ptr<CujTracker> CreateCujTracker();
 
 // Initiates a drag-and-drop operation for `item` from `web_contents`. `item`
-// must be non-null and complete, and `web_contents` must be non-null. Expected
-// to do nothing on platforms without drag and drop.
+// must be non-null and complete, and `web_contents` must be non-null.
+// `from_touch` is whether the drag was started by a touch. Expected to do
+// nothing on platforms without drag and drop.
 void DragDownload(const download::DownloadItem* item,
-                  content::WebContents* web_contents);
+                  content::WebContents* web_contents,
+                  bool from_touch);
 
 // Opens the Enhanced Safe Browsing settings page with IPH for the browser
 // hosting `web_contents`. `web_contents` may be null. Returns false if

@@ -80,6 +80,7 @@ source_set("downloads") {
     "//components/strings:components_strings",
     "//content/public/browser",
     "//mojo/public/cpp/bindings",
+    "//third_party/blink/public/common",
     "//ui/base",
     "//ui/webui",
     "//url",
@@ -108,6 +109,9 @@ source_set("downloads") {
     ]
     if (!is_chromeos) {
       deps += [ "//chrome/browser/download/bubble" ]
+    }
+    if (is_linux) {
+      deps += [ "//ui/aura" ]
     }
   }
 }

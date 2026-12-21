@@ -560,7 +560,8 @@ bool DownloadBubbleRowView::OnMouseDragged(const ui::MouseEvent& event) {
           navigation_handler_->PreventDialogCloseOnDeactivate();
     }
     DragDownloadItem(info_->model()->GetDownloadItem(), &file_icon_,
-                     widget ? widget->GetNativeView() : gfx::NativeView());
+                     widget ? widget->GetNativeView() : gfx::NativeView(),
+                     /*touch_location=*/std::nullopt);
     // DragDownloadItem returns when the drag is over.
     // `this` may be deleted by now!
   }

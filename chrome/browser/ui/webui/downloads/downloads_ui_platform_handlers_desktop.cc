@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <optional>
 
 #include "base/check.h"
 #include "base/task/current_thread.h"
@@ -33,12 +34,17 @@
 #include "content/public/browser/url_data_source.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/display/screen.h"
+#include "ui/gfx/geometry/point.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/view.h"
 #include "ui/views/view_tracker.h"
 #include "ui/views/widget/widget.h"
+
+#if BUILDFLAG(IS_LINUX)
+#include "ui/aura/env.h"
+#endif
 
 #if !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/download/bubble/download_bubble_ui_controller.h"
@@ -119,9 +125,23 @@ std::unique_ptr<CujTracker> CreateCujTracker() {
 }
 
 void DragDownload(const download::DownloadItem* item,
-                  content::WebContents* web_contents) {
+                  content::WebContents* web_contents,
+                  bool from_touch) {
   CHECK(item);
   CHECK(web_contents);
+  std::optional<gfx::Point> touch_location;
+#if BUILDFLAG(IS_LINUX)
+  if (from_touch) {
+    // The drag request arrives asynchronously, so start a touch drag only if
+    // the touch is still down on the web contents and has not started another
+    // drag, like WebContentsViewAura::StartDragging().
+    touch_location = aura::Env::GetInstance()->ConsumeTouchForDrag(
+        web_contents->GetContentNativeView());
+    if (!touch_location) {
+      return;
+    }
+  }
+#endif
   const display::Screen* const screen = display::Screen::Get();
   gfx::NativeView view = web_contents->GetNativeView();
   gfx::Image* icon = g_browser_process->icon_manager()->LookupIconFromFilepath(
@@ -130,7 +150,7 @@ void DragDownload(const download::DownloadItem* item,
   {
     // Enable nested tasks during DnD, while `DragDownloadItem()` blocks.
     base::CurrentThread::ScopedAllowApplicationTasksInNativeNestedLoop allow;
-    DragDownloadItem(item, icon, view);
+    DragDownloadItem(item, icon, view, touch_location);
   }
 }
 

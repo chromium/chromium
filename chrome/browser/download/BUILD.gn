@@ -577,6 +577,16 @@ source_set("unit_tests") {
     deps += [ "//chrome/browser/download/bubble:unit_tests" ]
   }
 
+  if (is_linux) {
+    sources += [ "drag_download_item_aura_unittest.cc" ]
+    deps += [
+      "//chrome/test/views",
+      "//ui/aura",
+      "//ui/base/dragdrop/mojom",
+      "//ui/views",
+    ]
+  }
+
   if (is_chromeos) {
     sources += [ "notification/download_item_notification_unittest.cc" ]
     deps += [

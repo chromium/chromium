@@ -17,7 +17,8 @@
 
 void DragDownloadItem(const download::DownloadItem* download,
                       const gfx::Image* icon,
-                      gfx::NativeView native_view) {
+                      gfx::NativeView native_view,
+                      std::optional<gfx::Point> touch_location) {
   CHECK_EQ(download::DownloadItem::COMPLETE, download->GetState(),
            base::NotFatalUntil::M161);
   CHECK(native_view, base::NotFatalUntil::M161);
