@@ -20,6 +20,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import static org.chromium.ui.base.KeyEventPreHandleResult.HANDLED;
+import static org.chromium.ui.base.KeyEventPreHandleResult.NOT_HANDLED;
+
 import android.app.Activity;
 import android.app.PictureInPictureUiState;
 import android.app.assist.AssistContent;
@@ -977,14 +980,60 @@ public class ChromeActivityUnitTest {
     }
 
     @Test
-    @DisableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    @DisableFeatures({
+        ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE,
+        UiAndroidFeatures.ANDROID_UNIFIED_KEYBOARD_SHORTCUTS
+    })
     public void testDispatchKeyEvent_EscapeNotForwardedWhenFeatureDisabled() {
         TestChromeActivity chromeActivity = new TestChromeActivity();
         chromeActivity.mCurrentFocus = null;
         KeyEvent escDown = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ESCAPE);
 
         chromeActivity.dispatchKeyEvent(escDown);
-        verify(mExclusiveAccessManager, never()).preHandleEscapeKeyEvent(any());
+        verify(mRootUiCoordinatorMock, never()).getExclusiveAccessManager();
+    }
+
+    @Test
+    @EnableFeatures({
+        UiAndroidFeatures.ANDROID_UNIFIED_KEYBOARD_SHORTCUTS,
+        ChromeFeatureList.UNIVERSAL_KEYBOARD_HANDLING
+    })
+    @DisableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testEscapePreHandle_unifiedShortcuts() {
+        TestChromeActivity activity = new TestChromeActivity();
+        activity.mNativeInitialized = true;
+        BrowserShortcutManager shortcutManager = mock(BrowserShortcutManager.class);
+        activity.setBrowserShortcutManagerForTesting(shortcutManager);
+        KeyEvent esc = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ESCAPE);
+        when(shortcutManager.preHandleKeyEvent(esc)).thenReturn(HANDLED);
+        when(mRootUiCoordinatorMock.getExclusiveAccessManager())
+                .thenReturn(mExclusiveAccessManager);
+        when(mExclusiveAccessManager.preHandleEscapeKeyEvent(esc))
+                .thenReturn(true, false, true, false);
+
+        assertTrue(activity.dispatchKeyEvent(esc));
+        verify(shortcutManager, never()).preHandleKeyEvent(any());
+        assertTrue(activity.dispatchKeyEvent(esc));
+        verify(shortcutManager, times(1)).preHandleKeyEvent(esc);
+
+        assertEquals(HANDLED, activity.preHandleKeyboardEvent(esc));
+        verify(shortcutManager, times(1)).preHandleKeyEvent(esc);
+        assertEquals(HANDLED, activity.preHandleKeyboardEvent(esc));
+        verify(shortcutManager, times(2)).preHandleKeyEvent(esc);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    @DisableFeatures({
+        UiAndroidFeatures.ANDROID_UNIFIED_KEYBOARD_SHORTCUTS,
+        ChromeFeatureList.UNIVERSAL_KEYBOARD_HANDLING
+    })
+    public void testEscapePreHandle_zoomImmersiveOnly() {
+        TestChromeActivity activity = new TestChromeActivity();
+        activity.mNativeInitialized = true;
+        KeyEvent esc = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ESCAPE);
+        assertEquals(NOT_HANDLED, activity.preHandleKeyboardEvent(esc));
+        verify(mRootUiCoordinatorMock, never()).getExclusiveAccessManager();
     }
 
     @Test

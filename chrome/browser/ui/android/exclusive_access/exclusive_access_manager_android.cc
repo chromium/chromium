@@ -131,16 +131,43 @@ bool ExclusiveAccessManagerAndroid::IsFullscreenForTabOrPending(
          state.target_mode == content::FullscreenMode::kPseudoContent;
 }
 
+bool ExclusiveAccessManagerAndroid::HandleKeyEvent(
+    const input::NativeWebKeyboardEvent& event) {
+  if (event.windows_key_code == ui::VKEY_ESCAPE) {
+    const auto type = event.GetType();
+    if ((type == blink::WebInputEvent::Type::kRawKeyDown ||
+         type == blink::WebInputEvent::Type::kKeyDown) &&
+        (event.GetModifiers() & blink::WebInputEvent::kKeyModifiers) == 0) {
+      esc_key_down_forwarded_ = true;
+    } else if (type == blink::WebInputEvent::Type::kKeyUp) {
+      esc_key_down_forwarded_ = false;
+    }
+  }
+  return eam_.HandleUserKeyEvent(event);
+}
+
 bool ExclusiveAccessManagerAndroid::PreHandleKeyboardEvent(
     JNIEnv* env,
     int64_t nativeKeyEvent) {
-  return eam_.HandleUserKeyEvent(
+  return HandleKeyEvent(
       *reinterpret_cast<input::NativeWebKeyboardEvent*>(nativeKeyEvent));
 }
 
 bool ExclusiveAccessManagerAndroid::PreHandleEscapeKeyEvent(JNIEnv* env,
                                                             bool is_key_down,
                                                             int meta_state) {
+  if (is_key_down) {
+    if (!HasExclusiveAccess(env)) {
+      content::WebContents* active_wc =
+          eac_->GetWebContentsForExclusiveAccess();
+      if (!active_wc ||
+          !eam_.fullscreen_controller()->IsFullscreenWithinTab(active_wc)) {
+        return false;
+      }
+    }
+  } else if (!esc_key_down_forwarded_) {
+    return false;
+  }
   // Convert Android press/release and modifier bits into the cross-platform
   // NativeWebKeyboardEvent expected by ExclusiveAccessManager.
   const blink::WebInputEvent::Type type =
@@ -151,7 +178,7 @@ bool ExclusiveAccessManagerAndroid::PreHandleEscapeKeyEvent(JNIEnv* env,
   input::NativeWebKeyboardEvent native_event(type, modifiers,
                                              base::TimeTicks::Now());
   native_event.windows_key_code = ui::VKEY_ESCAPE;
-  return eam_.HandleUserKeyEvent(native_event);
+  return HandleKeyEvent(native_event);
 }
 
 void ExclusiveAccessManagerAndroid::RequestKeyboardLock(

@@ -4,7 +4,6 @@
 
 #include "chrome/browser/android/tab_web_contents_delegate_android.h"
 
-#include <android/keycodes.h>
 #include <stddef.h>
 
 #include <memory>
@@ -119,10 +118,12 @@
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkRect.h"
 #include "third_party/skia/include/core/SkRegion.h"
+#include "ui/android/ui_android_features.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/android/rect_jni_conversion.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rect_f.h"
@@ -1095,7 +1096,9 @@ content::KeyboardEventProcessingResult
 TabWebContentsDelegateAndroid::PreHandleKeyboardEvent(
     WebContents* source,
     const input::NativeWebKeyboardEvent& event) {
-  if (event.native_key_code == AKEYCODE_ESCAPE) {
+  if (event.windows_key_code == ui::VKEY_ESCAPE &&
+      (!base::FeatureList::IsEnabled(ui::kAndroidUnifiedKeyboardShortcuts) ||
+       event.os_event.is_null())) {
     JNIEnv* env = AttachCurrentThread();
     ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
 

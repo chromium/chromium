@@ -34,6 +34,7 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.components.browser_ui.desktop_windowing.DesktopWindowStateManager;
 import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.ui.base.UiAndroidFeatureList;
 import org.chromium.ui.base.WindowAndroid;
 
 import java.util.List;
@@ -510,18 +511,21 @@ public class ExclusiveAccessManager
     }
 
     /**
-     * Pre-handles an Android Escape {@link KeyEvent} when no {@link
-     * org.chromium.components.embedder_support.view.ContentView} is focused (e.g. on NTP or native
-     * pages), forwarding Escape press/release events to native {@link
-     * ExclusiveAccessManagerAndroid} so long-pressing Esc still exits immersive mode.
+     * Pre-handles an Android Escape {@link KeyEvent} at the window level (pre-dispatch when no
+     * {@link org.chromium.components.embedder_support.view.ContentView} is focused and pre-handle
+     * under unified shortcuts), forwarding events to native {@code ExclusiveAccessManagerAndroid}.
      *
      * @param event The Android key event to inspect.
      * @return {@code true} if the event was consumed.
      */
     public boolean preHandleEscapeKeyEvent(KeyEvent event) {
-        if (!ChromeFeatureList.sAndroidZoomImmersive.isEnabled()
-                || mExclusiveAccessManagerAndroidNativePointer == null
-                || event.getKeyCode() != KeyEvent.KEYCODE_ESCAPE) {
+        if (event.getKeyCode() != KeyEvent.KEYCODE_ESCAPE
+                || mExclusiveAccessManagerAndroidNativePointer == null) {
+            return false;
+        }
+        boolean unifiedShortcutsEnabled =
+                UiAndroidFeatureList.sAndroidUnifiedKeyboardShortcuts.isEnabled();
+        if (!ChromeFeatureList.sAndroidZoomImmersive.isEnabled() && !unifiedShortcutsEnabled) {
             return false;
         }
         int action = event.getAction();
@@ -533,7 +537,10 @@ public class ExclusiveAccessManager
         // Skip key-down when no exclusive access mode is active so non-fullscreen Esc presses
         // (e.g. on NTP/omnibox) do not cross JNI or start hold timers. Key-up is still forwarded
         // so any running timer is stopped if exclusive access exited mid-hold.
-        if (isKeyDown && !mExclusiveAccessState.get()) {
+        // Under sAndroidUnifiedKeyboardShortcuts, the cached fast-path is bypassed because
+        // mExclusiveAccessState misses IsFullscreenWithinTab; native guards idle key-down presses
+        // and unpaired key-up events against live state.
+        if (isKeyDown && !mExclusiveAccessState.get() && !unifiedShortcutsEnabled) {
             return false;
         }
         // Skip auto-repeat key-down events: native starts the long-press timer on the initial

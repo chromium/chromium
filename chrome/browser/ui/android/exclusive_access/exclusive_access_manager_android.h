@@ -14,6 +14,10 @@
 
 class ExclusiveAccessContextAndroid;
 
+namespace input {
+struct NativeWebKeyboardEvent;
+}
+
 // Exclusive Access Manager Android class is the Exclusive Access Manager
 // wrapper used for synchronization of Pointer Lock, Keyboard Lock and
 // Fullscreen features. The main responsibilities of EAM are to monitor which
@@ -66,8 +70,9 @@ class ExclusiveAccessManagerAndroid {
 
   // Translates an Android Escape key press/release (with Android `meta_state`
   // modifier bits) into a cross-platform `input::NativeWebKeyboardEvent` and
-  // forwards it to `ExclusiveAccessManager::HandleUserKeyEvent()`. Used when
-  // no `ContentView` has focus so key events do not reach `WebContents`.
+  // forwards it to `ExclusiveAccessManager::HandleUserKeyEvent()`, guarding
+  // idle key-down presses and unpaired key-up releases against live native
+  // exclusive access state.
   bool PreHandleEscapeKeyEvent(JNIEnv* env, bool is_key_down, int meta_state);
 
   void RequestKeyboardLock(JNIEnv* env,
@@ -111,10 +116,18 @@ class ExclusiveAccessManagerAndroid {
   }
 
  private:
+  // Updates unmodified Escape key-down tracking and forwards `event` to `eam_`.
+  bool HandleKeyEvent(const input::NativeWebKeyboardEvent& event);
+
   // Our global reference to the Java ExclusiveAccessManagerAndroid.
   jni_zero::ScopedJavaGlobalRef<jobject> j_eam_;
   std::unique_ptr<ExclusiveAccessContextAndroid> eac_;
   ExclusiveAccessManager eam_;
+  // Tracks whether an unmodified Escape key-down was forwarded to `eam_` so
+  // unpaired key-up events (e.g. arriving after a separate Android Dialog
+  // consumes ACTION_DOWN and dismisses, or after a modified shortcut like
+  // Shift+Esc switches focus) do not exit exclusive access.
+  bool esc_key_down_forwarded_ = false;
 };
 
 #endif  // CHROME_BROWSER_UI_ANDROID_EXCLUSIVE_ACCESS_EXCLUSIVE_ACCESS_MANAGER_ANDROID_H_

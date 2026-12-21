@@ -2390,10 +2390,22 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (UiAndroidFeatureList.sAndroidUnifiedKeyboardShortcuts.isEnabled()) {
-            if (BrowserShortcutManager.shouldIgnoreKeyEvent(event)) {
-                return false;
-            }
+        boolean unifiedShortcutsEnabled =
+                UiAndroidFeatureList.sAndroidUnifiedKeyboardShortcuts.isEnabled();
+        if (unifiedShortcutsEnabled && BrowserShortcutManager.shouldIgnoreKeyEvent(event)) {
+            return false;
+        }
+        // When ContentView is not focused (e.g. on NTP or native pages), key events bypass
+        // WebContents's PreHandleKeyboardEvent pipeline. Forward Escape to ExclusiveAccessManager
+        // before browser shortcuts so pressing or long-pressing Esc still exits exclusive access
+        // modes (matching preHandleKeyboardEvent priority).
+        if (event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE
+                && (ChromeFeatureList.sAndroidZoomImmersive.isEnabled() || unifiedShortcutsEnabled)
+                && !(getCurrentFocus() instanceof ContentView)
+                && preHandleEscapeKeyEvent(event)) {
+            return true;
+        }
+        if (unifiedShortcutsEnabled) {
             int keyCode = event.getKeyCode();
             boolean isSystemKey =
                     keyCode == KeyEvent.KEYCODE_SEARCH || keyCode == KeyEvent.KEYCODE_MENU;
@@ -2406,19 +2418,6 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
             }
         } else if (mAcceleratorManager != null && mAcceleratorManager.processKeyEvent(event)) {
             return true;
-        }
-        // When ContentView is not focused (e.g. on NTP or native pages), key events bypass
-        // WebContents's PreHandleKeyboardEvent pipeline. Forward Escape to ExclusiveAccessManager
-        // so long-pressing Esc still exits immersive mode.
-        if (ChromeFeatureList.sAndroidZoomImmersive.isEnabled()
-                && !(getCurrentFocus() instanceof ContentView)
-                && mRootUiCoordinator != null) {
-            ExclusiveAccessManager exclusiveAccessManager =
-                    mRootUiCoordinator.getExclusiveAccessManager();
-            if (exclusiveAccessManager != null
-                    && exclusiveAccessManager.preHandleEscapeKeyEvent(event)) {
-                return true;
-            }
         }
         return super.dispatchKeyEvent(event);
     }
@@ -2437,11 +2436,16 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
 
     @Override
     public @KeyEventPreHandleResult int preHandleKeyboardEvent(KeyEvent event) {
-        if (!ChromeFeatureList.isEnabled(ChromeFeatureList.UNIVERSAL_KEYBOARD_HANDLING)) {
+        if (!didFinishNativeInitialization()) {
             return KeyEventPreHandleResult.NOT_HANDLED;
         }
 
-        if (!didFinishNativeInitialization()) {
+        if (UiAndroidFeatureList.sAndroidUnifiedKeyboardShortcuts.isEnabled()
+                && preHandleEscapeKeyEvent(event)) {
+            return KeyEventPreHandleResult.HANDLED;
+        }
+
+        if (!ChromeFeatureList.isEnabled(ChromeFeatureList.UNIVERSAL_KEYBOARD_HANDLING)) {
             return KeyEventPreHandleResult.NOT_HANDLED;
         }
 
@@ -2472,6 +2476,16 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
         return Boolean.TRUE.equals(dispatchResult)
                 ? KeyEventPreHandleResult.HANDLED
                 : KeyEventPreHandleResult.NOT_HANDLED;
+    }
+
+    private boolean preHandleEscapeKeyEvent(KeyEvent event) {
+        if (event.getKeyCode() != KeyEvent.KEYCODE_ESCAPE || mRootUiCoordinator == null) {
+            return false;
+        }
+        ExclusiveAccessManager exclusiveAccessManager =
+                mRootUiCoordinator.getExclusiveAccessManager();
+        return exclusiveAccessManager != null
+                && exclusiveAccessManager.preHandleEscapeKeyEvent(event);
     }
 
     @Override

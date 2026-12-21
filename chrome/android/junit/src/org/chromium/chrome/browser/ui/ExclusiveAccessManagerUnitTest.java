@@ -47,6 +47,7 @@ import org.chromium.chrome.browser.tabmodel.TabModelObserver;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.ui.base.UiAndroidFeatures;
 import org.chromium.ui.base.WindowAndroid;
 
 import java.util.List;
@@ -336,7 +337,10 @@ public class ExclusiveAccessManagerUnitTest {
     }
 
     @Test
-    @DisableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    @DisableFeatures({
+        ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE,
+        UiAndroidFeatures.ANDROID_UNIFIED_KEYBOARD_SHORTCUTS
+    })
     public void testPreHandleEscapeKeyEvent_featureDisabled_ignored() {
         initialize();
 
@@ -363,6 +367,7 @@ public class ExclusiveAccessManagerUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    @DisableFeatures(UiAndroidFeatures.ANDROID_UNIFIED_KEYBOARD_SHORTCUTS)
     public void testPreHandleEscapeKeyEvent_notInExclusiveAccess_skipsKeyDownAndForwardsKeyUp() {
         initialize();
 
@@ -775,5 +780,20 @@ public class ExclusiveAccessManagerUnitTest {
         Bundle afterEnterState = new Bundle();
         mManager.saveFullscreenState(afterEnterState);
         assertFalse(afterEnterState.containsKey(ExclusiveAccessManager.IS_BROWSER_IMMERSIVE_MODE));
+    }
+
+    @Test
+    @EnableFeatures(UiAndroidFeatures.ANDROID_UNIFIED_KEYBOARD_SHORTCUTS)
+    @DisableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    public void testPreHandleEscapeKeyEvent_unifiedShortcuts_forwardsUncached() {
+        initialize();
+        when(mJni.preHandleEscapeKeyEvent(mNativePtr, true, 0)).thenReturn(true);
+        KeyEvent down = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ESCAPE);
+        KeyEvent up = new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ESCAPE);
+
+        assertTrue(mManager.preHandleEscapeKeyEvent(down));
+        assertFalse(mManager.preHandleEscapeKeyEvent(up));
+        verify(mJni, times(1)).preHandleEscapeKeyEvent(mNativePtr, true, 0);
+        verify(mJni, times(1)).preHandleEscapeKeyEvent(mNativePtr, false, 0);
     }
 }
