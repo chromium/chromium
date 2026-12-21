@@ -157,7 +157,7 @@ class StubXrJavaCoordinator : public XrJavaCoordinator {
 
   bool EnsureARCoreLoaded() override { return true; }
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetCurrentActivityContext() override {
+  jni_zero::ScopedJavaLocalRef<JContext> GetCurrentActivityContext() override {
     JNIEnv* env = jni_zero::AttachCurrentThread();
     jclass activityThread = env->FindClass("android/app/ActivityThread");
     jmethodID currentActivityThread =

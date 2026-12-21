@@ -41,6 +41,7 @@ component("arcore") {
   public_deps = [
     "//device/vr:vr_base",
     "//device/vr/public/cpp",
+    "//third_party/jni_zero",
   ]
 
   deps = [
@@ -52,7 +53,6 @@ component("arcore") {
     "//gpu/command_buffer/service:gles2",
     "//mojo/public/cpp/bindings",
     "//services/viz/privileged/mojom",
-    "//third_party/jni_zero",
     "//ui/android",
     "//ui/gfx",
     "//ui/gl/init",

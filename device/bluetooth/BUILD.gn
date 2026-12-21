@@ -209,7 +209,7 @@ component("bluetooth") {
       "bluetooth_socket_android.cc",
       "bluetooth_socket_android.h",
     ]
-    deps += [ ":jni_headers" ]
+    public_deps += [ ":jni_headers" ]
   }
 
   if (is_chromeos) {

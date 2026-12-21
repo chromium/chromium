@@ -222,7 +222,7 @@ bool XrSessionCoordinator::EnsureARCoreLoaded() {
 #endif
 }
 
-ScopedJavaLocalRef<jobject> XrSessionCoordinator::GetCurrentActivityContext() {
+ScopedJavaLocalRef<JContext> XrSessionCoordinator::GetCurrentActivityContext() {
   JNIEnv* env = AttachCurrentThread();
   return Java_XrSessionCoordinator_getCurrentActivityContext(env);
 }

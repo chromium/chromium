@@ -12,6 +12,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "device/bluetooth/bluetooth_remote_gatt_service.h"
+#include "device/bluetooth/jni_headers/ChromeBluetoothRemoteGattService_shared_jni.h"
 #include "device/bluetooth/public/cpp/bluetooth_uuid.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -35,11 +36,10 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothRemoteGattServiceAndroid
   static std::unique_ptr<BluetoothRemoteGattServiceAndroid> Create(
       BluetoothAdapterAndroid* adapter,
       BluetoothDeviceAndroid* device,
-      jni_zero::JavaRef<jobject>
-          bluetooth_gatt_service_wrapper,  // BluetoothGattServiceWrapper
+      jni_zero::JavaRef<JBluetoothGattServiceWrapper>
+          bluetooth_gatt_service_wrapper,
       const std::string& instance_id,
-      jni_zero::JavaRef<jobject>
-          chrome_bluetooth_device);  // ChromeBluetoothDevice
+      jni_zero::JavaRef<JChromeBluetoothDevice> chrome_bluetooth_device);
 
   BluetoothRemoteGattServiceAndroid(const BluetoothRemoteGattServiceAndroid&) =
       delete;
@@ -49,7 +49,8 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothRemoteGattServiceAndroid
   ~BluetoothRemoteGattServiceAndroid() override;
 
   // Returns the associated ChromeBluetoothRemoteGattService Java object.
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JChromeBluetoothRemoteGattService>
+  GetJavaObject();
 
   // Returns a BluetoothGattService::GattErrorCode from a given
   // android.bluetooth.BluetoothGatt error code.
@@ -82,10 +83,9 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothRemoteGattServiceAndroid
   void CreateGattRemoteCharacteristic(
       JNIEnv* env,
       jni_zero::JavaRef<jstring> instance_id,
-      jni_zero::JavaRef<jobject> /* BluetoothGattCharacteristicWrapper */
+      jni_zero::JavaRef<JBluetoothGattCharacteristicWrapper>
           bluetooth_gatt_characteristic_wrapper,
-      jni_zero::JavaRef<jobject> /* ChromeBluetoothDevice */
-          chrome_bluetooth_device);
+      jni_zero::JavaRef<JChromeBluetoothDevice> chrome_bluetooth_device);
 
  private:
   BluetoothRemoteGattServiceAndroid(BluetoothAdapterAndroid* adapter,
@@ -96,7 +96,7 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothRemoteGattServiceAndroid
   void EnsureCharacteristicsCreated() const;
 
   // Java object org.chromium.device.bluetooth.ChromeBluetoothRemoteGattService.
-  jni_zero::ScopedJavaGlobalRef<jobject> j_service_;
+  jni_zero::ScopedJavaGlobalRef<JChromeBluetoothRemoteGattService> j_service_;
 
   // The adapter associated with this service. It's ok to store a raw pointer
   // here since |adapter_| indirectly owns this instance.

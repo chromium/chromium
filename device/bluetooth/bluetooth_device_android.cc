@@ -36,8 +36,7 @@ class BluetoothSocketThread;
 
 std::unique_ptr<BluetoothDeviceAndroid> BluetoothDeviceAndroid::Create(
     BluetoothAdapterAndroid* adapter,
-    JavaRef<jobject>
-        bluetooth_device_wrapper,  // Java Type: bluetoothDeviceWrapper
+    JavaRef<JBluetoothDeviceWrapper> bluetooth_device_wrapper,
     scoped_refptr<base::SequencedTaskRunner> task_runner,
     scoped_refptr<BluetoothSocketThread> socket_thread) {
   std::unique_ptr<BluetoothDeviceAndroid> device(
@@ -57,8 +56,9 @@ BluetoothDeviceAndroid::~BluetoothDeviceAndroid() {
       AttachCurrentThread(), j_device_);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> BluetoothDeviceAndroid::GetJavaObject() {
-  return jni_zero::ScopedJavaLocalRef<jobject>(j_device_);
+jni_zero::ScopedJavaLocalRef<JChromeBluetoothDevice>
+BluetoothDeviceAndroid::GetJavaObject() {
+  return jni_zero::ScopedJavaLocalRef<JChromeBluetoothDevice>(j_device_);
 }
 
 void BluetoothDeviceAndroid::LoadInitialCachedMetadata() {
@@ -334,8 +334,7 @@ void BluetoothDeviceAndroid::OnGattServicesDiscovered(JNIEnv* env) {
 void BluetoothDeviceAndroid::CreateGattRemoteService(
     JNIEnv* env,
     JavaRef<jstring> instance_id,
-    JavaRef<jobject>
-        bluetooth_gatt_service_wrapper) {  // BluetoothGattServiceWrapper
+    JavaRef<JBluetoothGattServiceWrapper> bluetooth_gatt_service_wrapper) {
   std::string instance_id_string = ConvertJavaStringToUTF8(env, instance_id);
 
   if (gatt_services_.contains(instance_id_string))

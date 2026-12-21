@@ -43,7 +43,7 @@ constexpr int kErrorCode = 3;
 class ChromeBluetoothLeScannerTestUtil {
  public:
   ChromeBluetoothLeScannerTestUtil(
-      jni_zero::JavaRef<jobject> j_fake_bluetooth_adapter,
+      jni_zero::JavaRef<JBluetoothAdapterWrapper> j_fake_bluetooth_adapter,
       BluetoothScannerCallback* bluetooth_scanner_callback);
 
   bool IsScanning();
@@ -52,11 +52,12 @@ class ChromeBluetoothLeScannerTestUtil {
   bool StopScan();
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> j_scanner_test_util_;
+  jni_zero::ScopedJavaGlobalRef<JChromeBluetoothLeScannerTestUtil>
+      j_scanner_test_util_;
 };
 
 ChromeBluetoothLeScannerTestUtil::ChromeBluetoothLeScannerTestUtil(
-    jni_zero::JavaRef<jobject> j_bluetooth_adapter,
+    jni_zero::JavaRef<JBluetoothAdapterWrapper> j_bluetooth_adapter,
     BluetoothScannerCallback* bluetooth_scanner_callback)
     : j_scanner_test_util_(Java_ChromeBluetoothLeScannerTestUtil_create(
           AttachCurrentThread(),
@@ -101,7 +102,7 @@ class BluetoothAdapterAndroidTest : public BluetoothTestAndroid {
   // Initializes to run tests of |ChromeBluetoothLeScanner| with the specific
   // |j_bluetooth_adapter|.
   ChromeBluetoothLeScannerTestUtil InitChromeBluetoothLeScanner(
-      jni_zero::JavaRef<jobject> j_bluetooth_adapter);
+      jni_zero::JavaRef<JBluetoothAdapterWrapper> j_bluetooth_adapter);
 
   std::unique_ptr<BluetoothScannerCallback> bluetooth_scanner_callback_;
 };
@@ -110,12 +111,15 @@ ChromeBluetoothLeScannerTestUtil
 BluetoothAdapterAndroidTest::InitChromeBluetoothLeScannerForLifecycleTests() {
   InitWithFakeAdapter();
 
-  return InitChromeBluetoothLeScanner(j_fake_bluetooth_adapter_);
+  // FakeBluetoothAdapter extends BluetoothAdapterWrapper in Java, but JNI
+  // mirror types do not encode Java inheritance.
+  return InitChromeBluetoothLeScanner(
+      j_fake_bluetooth_adapter_.As<JBluetoothAdapterWrapper>());
 }
 
 ChromeBluetoothLeScannerTestUtil
 BluetoothAdapterAndroidTest::InitChromeBluetoothLeScanner(
-    jni_zero::JavaRef<jobject> j_bluetooth_adapter) {
+    jni_zero::JavaRef<JBluetoothAdapterWrapper> j_bluetooth_adapter) {
   bluetooth_scanner_callback_ = std::make_unique<BluetoothScannerCallback>();
   return ChromeBluetoothLeScannerTestUtil(j_bluetooth_adapter,
                                           bluetooth_scanner_callback_.get());

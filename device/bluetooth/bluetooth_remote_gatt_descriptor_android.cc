@@ -28,10 +28,8 @@ namespace device {
 std::unique_ptr<BluetoothRemoteGattDescriptorAndroid>
 BluetoothRemoteGattDescriptorAndroid::Create(
     const std::string& instance_id,
-    JavaRef<jobject> /* BluetoothGattDescriptorWrapper */
-        bluetooth_gatt_descriptor_wrapper,
-    JavaRef<jobject> /* chromeBluetoothDevice */
-        chrome_bluetooth_device) {
+    JavaRef<JBluetoothGattDescriptorWrapper> bluetooth_gatt_descriptor_wrapper,
+    JavaRef<JChromeBluetoothDevice> chrome_bluetooth_device) {
   std::unique_ptr<BluetoothRemoteGattDescriptorAndroid> descriptor(
       new BluetoothRemoteGattDescriptorAndroid(instance_id));
 
@@ -48,9 +46,10 @@ BluetoothRemoteGattDescriptorAndroid::~BluetoothRemoteGattDescriptorAndroid() {
       AttachCurrentThread(), j_descriptor_);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JChromeBluetoothRemoteGattDescriptor>
 BluetoothRemoteGattDescriptorAndroid::GetJavaObject() {
-  return jni_zero::ScopedJavaLocalRef<jobject>(j_descriptor_);
+  return jni_zero::ScopedJavaLocalRef<JChromeBluetoothRemoteGattDescriptor>(
+      j_descriptor_);
 }
 
 std::string BluetoothRemoteGattDescriptorAndroid::GetIdentifier() const {

@@ -6,6 +6,7 @@
 #define DEVICE_BLUETOOTH_ANDROID_WRAPPERS_H_
 
 #include "device/bluetooth/bluetooth_export.h"
+#include "device/bluetooth/jni_headers/BluetoothAdapterWrapper_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace device {
@@ -13,7 +14,7 @@ namespace device {
 // Bindings into Java methods in org.chromium.device.bluetooth.Wrappers classes:
 
 // Calls Java: BluetoothAdapterWrapper.createWithDefaultAdapter().
-DEVICE_BLUETOOTH_EXPORT jni_zero::ScopedJavaLocalRef<jobject>
+DEVICE_BLUETOOTH_EXPORT jni_zero::ScopedJavaLocalRef<JBluetoothAdapterWrapper>
 BluetoothAdapterWrapper_CreateWithDefaultAdapter();
 
 }  // namespace device

@@ -18,6 +18,7 @@
 #include "device/vr/public/mojom/vr_service.mojom.h"
 #include "device/vr/public/mojom/xr_session.mojom.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "third_party/jni_zero/system_jni/Context_shared_jni.h"
 #include "ui/display/display.h"
 #include "ui/gfx/geometry/transform.h"
 
@@ -75,7 +76,7 @@ class COMPONENT_EXPORT(VR_ARCORE) ArCore {
   // Initializes the runtime and returns whether it was successful.
   // If successful, the runtime must be paused when this method returns.
   virtual std::optional<InitializeResult> Initialize(
-      jni_zero::ScopedJavaLocalRef<jobject> application_context,
+      jni_zero::ScopedJavaLocalRef<JContext> application_context,
       XRSessionFeatureSet required_features,
       XRSessionFeatureSet optional_features,
       const std::vector<device::mojom::XRTrackedImagePtr>& tracked_images,

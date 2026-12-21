@@ -205,7 +205,7 @@ void ArCoreGl::Initialize(
   }
 
   // Get the activity context.
-  jni_zero::ScopedJavaLocalRef<jobject> application_context =
+  jni_zero::ScopedJavaLocalRef<JContext> application_context =
       session_utils->GetCurrentActivityContext();
   if (!application_context.obj()) {
     DLOG(ERROR) << "Unable to retrieve the Java context/activity!";

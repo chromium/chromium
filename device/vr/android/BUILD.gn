@@ -22,7 +22,10 @@ static_library("vr_android") {
     "xr_renderer.h",
   ]
 
-  public_deps = [ "//device/vr:vr_gl_bindings" ]
+  public_deps = [
+    "//device/vr:vr_gl_bindings",
+    "//third_party/jni_zero",
+  ]
 
   deps = [
     "//components/viz/common",

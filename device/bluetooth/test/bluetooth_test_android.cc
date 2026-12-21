@@ -95,7 +95,10 @@ void BluetoothTestAndroid::InitWithFakeAdapter() {
   j_fake_bluetooth_adapter_.Reset(Java_FakeBluetoothAdapter_create(
       AttachCurrentThread(), reinterpret_cast<intptr_t>(this)));
 
-  adapter_ = BluetoothAdapterAndroid::Create(j_fake_bluetooth_adapter_).get();
+  // FakeBluetoothAdapter extends BluetoothAdapterWrapper in Java, but JNI
+  // mirror types do not encode Java inheritance.
+  adapter_ = BluetoothAdapterAndroid::Create(
+      j_fake_bluetooth_adapter_.As<JBluetoothAdapterWrapper>());
 }
 
 bool BluetoothTestAndroid::DenyPermission() {

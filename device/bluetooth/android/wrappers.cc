@@ -14,7 +14,8 @@ using jni_zero::ScopedJavaLocalRef;
 
 namespace device {
 
-ScopedJavaLocalRef<jobject> BluetoothAdapterWrapper_CreateWithDefaultAdapter() {
+ScopedJavaLocalRef<JBluetoothAdapterWrapper>
+BluetoothAdapterWrapper_CreateWithDefaultAdapter() {
   return Java_BluetoothAdapterWrapper_createWithDefaultAdapter(
       AttachCurrentThread());
 }

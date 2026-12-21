@@ -543,7 +543,7 @@ ArCoreImpl::~ArCoreImpl() {
 }
 
 std::optional<ArCore::InitializeResult> ArCoreImpl::Initialize(
-    jni_zero::ScopedJavaLocalRef<jobject> context,
+    jni_zero::ScopedJavaLocalRef<JContext> context,
     XRSessionFeatureSet required_features,
     XRSessionFeatureSet optional_features,
     const std::vector<device::mojom::XRTrackedImagePtr>& tracked_images,

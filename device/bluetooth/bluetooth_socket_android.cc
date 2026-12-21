@@ -40,7 +40,7 @@ void DeactivateSocket(scoped_refptr<BluetoothSocketThread> socket_thread) {
 }  // namespace
 
 scoped_refptr<BluetoothSocketAndroid> BluetoothSocketAndroid::Create(
-    jni_zero::ScopedJavaLocalRef<jobject> socket_wrapper,
+    jni_zero::ScopedJavaLocalRef<JBluetoothSocketWrapper> socket_wrapper,
     scoped_refptr<base::SequencedTaskRunner> task_runner,
     scoped_refptr<BluetoothSocketThread> socket_thread) {
   return base::MakeRefCounted<BluetoothSocketAndroid>(std::move(socket_wrapper),
@@ -49,7 +49,7 @@ scoped_refptr<BluetoothSocketAndroid> BluetoothSocketAndroid::Create(
 }
 
 BluetoothSocketAndroid::BluetoothSocketAndroid(
-    jni_zero::ScopedJavaLocalRef<jobject> socket_wrapper,
+    jni_zero::ScopedJavaLocalRef<JBluetoothSocketWrapper> socket_wrapper,
     scoped_refptr<base::SequencedTaskRunner> ui_task_runner,
     scoped_refptr<BluetoothSocketThread> socket_thread)
     : ui_task_runner_(ui_task_runner),
@@ -67,10 +67,10 @@ BluetoothSocketAndroid::~BluetoothSocketAndroid() {
       FROM_HERE, base::BindOnce(&DeactivateSocket, std::move(socket_thread_)));
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> BluetoothSocketAndroid::GetJavaObject()
-    const {
-  return jni_zero::ScopedJavaLocalRef<jobject>(AttachCurrentThread(),
-                                               j_socket_);
+jni_zero::ScopedJavaLocalRef<JChromeBluetoothSocket>
+BluetoothSocketAndroid::GetJavaObject() const {
+  return jni_zero::ScopedJavaLocalRef<JChromeBluetoothSocket>(
+      AttachCurrentThread(), j_socket_);
 }
 
 void BluetoothSocketAndroid::DispatchErrorCallback(

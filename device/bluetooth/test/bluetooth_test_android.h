@@ -12,7 +12,9 @@
 #include "base/test/task_environment.h"
 #include "device/bluetooth/bluetooth_common.h"
 #include "device/bluetooth/bluetooth_socket.h"
+#include "device/bluetooth/jni_headers/BluetoothAdapterWrapper_shared_jni.h"
 #include "device/bluetooth/test/bluetooth_test.h"
+#include "device/bluetooth_test_jni_headers/Fakes_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace device {
@@ -207,8 +209,10 @@ class BluetoothTestAndroid : public BluetoothTestBase {
   void PostDelayedTaskFromJava(base::OnceClosure&& runnable,
                                int64_t delayMillis);
 
-  jni_zero::ScopedJavaGlobalRef<jobject> j_default_bluetooth_adapter_;
-  jni_zero::ScopedJavaGlobalRef<jobject> j_fake_bluetooth_adapter_;
+  jni_zero::ScopedJavaGlobalRef<JBluetoothAdapterWrapper>
+      j_default_bluetooth_adapter_;
+  jni_zero::ScopedJavaGlobalRef<JFakes_FakeBluetoothAdapter>
+      j_fake_bluetooth_adapter_;
 
   int gatt_open_connections_ = 0;
   raw_ptr<BluetoothRemoteGattDescriptor> remembered_ccc_descriptor_ = nullptr;

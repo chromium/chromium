@@ -9,6 +9,7 @@
 
 #include "device/bluetooth/bluetooth_remote_gatt_characteristic.h"
 #include "device/bluetooth/bluetooth_remote_gatt_descriptor.h"
+#include "device/bluetooth/jni_headers/ChromeBluetoothRemoteGattDescriptor_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace device {
@@ -27,10 +28,9 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothRemoteGattDescriptorAndroid
   // reference to |bluetooth_gatt_descriptor_wrapper|.
   static std::unique_ptr<BluetoothRemoteGattDescriptorAndroid> Create(
       const std::string& instanceId,
-      jni_zero::JavaRef<jobject> /* BluetoothGattDescriptorWrapper */
+      jni_zero::JavaRef<JBluetoothGattDescriptorWrapper>
           bluetooth_gatt_descriptor_wrapper,
-      jni_zero::JavaRef<jobject> /* chromeBluetoothDevice */
-          chrome_bluetooth_device);
+      jni_zero::JavaRef<JChromeBluetoothDevice> chrome_bluetooth_device);
 
   BluetoothRemoteGattDescriptorAndroid(
       const BluetoothRemoteGattDescriptorAndroid&) = delete;
@@ -40,7 +40,8 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothRemoteGattDescriptorAndroid
   ~BluetoothRemoteGattDescriptorAndroid() override;
 
   // Returns the associated ChromeBluetoothRemoteGattDescriptor Java object.
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JChromeBluetoothRemoteGattDescriptor>
+  GetJavaObject();
 
   // BluetoothRemoteGattDescriptor interface:
   std::string GetIdentifier() const override;
@@ -66,7 +67,8 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothRemoteGattDescriptorAndroid
 
   // Java object
   // org.chromium.device.bluetooth.ChromeBluetoothRemoteGattDescriptor.
-  jni_zero::ScopedJavaGlobalRef<jobject> j_descriptor_;
+  jni_zero::ScopedJavaGlobalRef<JChromeBluetoothRemoteGattDescriptor>
+      j_descriptor_;
 
   // Adapter unique instance ID.
   std::string instance_id_;

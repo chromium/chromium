@@ -9,6 +9,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "device/bluetooth/bluetooth_socket.h"
 #include "device/bluetooth/bluetooth_socket_thread.h"
+#include "device/bluetooth/jni_headers/ChromeBluetoothSocket_shared_jni.h"
 #include "device/bluetooth/public/cpp/bluetooth_uuid.h"
 #include "net/base/io_buffer.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -21,20 +22,20 @@ class Outcome;
 class DEVICE_BLUETOOTH_EXPORT BluetoothSocketAndroid : public BluetoothSocket {
  public:
   static scoped_refptr<BluetoothSocketAndroid> Create(
-      jni_zero::ScopedJavaLocalRef<jobject>
-          socket_wrapper,  // Java Type: BluetoothSocketWrapper
+      jni_zero::ScopedJavaLocalRef<JBluetoothSocketWrapper> socket_wrapper,
       scoped_refptr<base::SequencedTaskRunner> ui_task_runner,
       scoped_refptr<BluetoothSocketThread> socket_thread);
 
-  BluetoothSocketAndroid(jni_zero::ScopedJavaLocalRef<jobject> j_socket,
-                         scoped_refptr<base::SequencedTaskRunner> task_runner,
-                         scoped_refptr<BluetoothSocketThread> socket_thread);
+  BluetoothSocketAndroid(
+      jni_zero::ScopedJavaLocalRef<JBluetoothSocketWrapper> socket_wrapper,
+      scoped_refptr<base::SequencedTaskRunner> task_runner,
+      scoped_refptr<BluetoothSocketThread> socket_thread);
 
   BluetoothSocketAndroid(const BluetoothSocketAndroid&) = delete;
   BluetoothSocketAndroid& operator=(const BluetoothSocketAndroid&) = delete;
 
   // Returns the associated ChromeBluetoothSocket Java object.
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const;
+  jni_zero::ScopedJavaLocalRef<JChromeBluetoothSocket> GetJavaObject() const;
 
   // Connects this socket to the bound service.  On a successful connection,
   // the socket properties will be updated and |success_callback| called. On
@@ -84,7 +85,7 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothSocketAndroid : public BluetoothSocket {
   std::unique_ptr<base::Thread> receiving_thread_;
 
   // Java object org.chromium.device.bluetooth.ChromeBluetoothSocket.
-  jni_zero::ScopedJavaGlobalRef<jobject> j_socket_;
+  jni_zero::ScopedJavaGlobalRef<JChromeBluetoothSocket> j_socket_;
 };
 
 }  // namespace device

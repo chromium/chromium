@@ -14,6 +14,7 @@
 #include "device/bluetooth/bluetooth_adapter_android.h"
 #include "device/bluetooth/bluetooth_common.h"
 #include "device/bluetooth/bluetooth_device.h"
+#include "device/bluetooth/jni_headers/ChromeBluetoothDevice_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace device {
@@ -34,8 +35,7 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothDeviceAndroid final
   // to |bluetooth_device_wrapper|.
   static std::unique_ptr<BluetoothDeviceAndroid> Create(
       BluetoothAdapterAndroid* adapter,
-      jni_zero::JavaRef<jobject>
-          bluetooth_device_wrapper,  // Java Type: BluetoothDeviceWrapper
+      jni_zero::JavaRef<JBluetoothDeviceWrapper> bluetooth_device_wrapper,
       scoped_refptr<base::SequencedTaskRunner> ui_task_runner,
       scoped_refptr<BluetoothSocketThread> socket_thread);
 
@@ -45,7 +45,7 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothDeviceAndroid final
   ~BluetoothDeviceAndroid() override;
 
   // Returns the associated ChromeBluetoothDevice Java object.
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JChromeBluetoothDevice> GetJavaObject();
 
   // Get owning BluetoothAdapter cast to BluetoothAdapterAndroid.
   BluetoothAdapterAndroid* GetAndroidAdapter() {
@@ -113,11 +113,10 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothDeviceAndroid final
 
   // Creates Bluetooth GATT service objects and adds them to
   // BluetoothDevice::gatt_services_ if they are not already there.
-  void CreateGattRemoteService(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring> instance_id,
-      jni_zero::JavaRef<jobject>
-          bluetooth_gatt_service_wrapper);  // BluetoothGattServiceWrapper
+  void CreateGattRemoteService(JNIEnv* env,
+                               jni_zero::JavaRef<jstring> instance_id,
+                               jni_zero::JavaRef<JBluetoothGattServiceWrapper>
+                                   bluetooth_gatt_service_wrapper);
 
   // Update the connected state of |transport| to |connected|.
   void UpdateAclConnectState(uint8_t transport, bool connected);
@@ -137,7 +136,7 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothDeviceAndroid final
   void LoadInitialCachedMetadata();
 
   // Java object org.chromium.device.bluetooth.ChromeBluetoothDevice.
-  jni_zero::ScopedJavaGlobalRef<jobject> j_device_;
+  jni_zero::ScopedJavaGlobalRef<JChromeBluetoothDevice> j_device_;
 
   scoped_refptr<base::SequencedTaskRunner> ui_task_runner_;
   scoped_refptr<BluetoothSocketThread> socket_thread_;

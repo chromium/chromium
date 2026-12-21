@@ -51,7 +51,7 @@ class XrSessionCoordinator : public device::XrJavaCoordinator {
   void EndSession() override;
   void EndSession(device::JavaShutdownCallback destroyed_callback) override;
   bool EnsureARCoreLoaded() override;
-  jni_zero::ScopedJavaLocalRef<jobject> GetCurrentActivityContext() override;
+  jni_zero::ScopedJavaLocalRef<JContext> GetCurrentActivityContext() override;
   jni_zero::ScopedJavaLocalRef<jobject> GetActivityFrom(
       network::RendererProcessId render_process_id,
       int render_frame_id) override;
