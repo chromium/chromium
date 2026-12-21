@@ -1861,10 +1861,8 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
     return;
   }
   [self stopVoiceSearchCoordinator];
-  // TODO(crbug.com/571185104): Pass `entryPoint` to the 4-arg
-  // `CreateVoiceSearchCoordinator()` overload once all providers implement it.
   _voiceSearchCoordinator = ios::provider::CreateVoiceSearchCoordinator(
-      self.viewController, self.browser, self);
+      self.viewController, self.browser, self, entryPoint);
   [_voiceSearchCoordinator start];
 }
 

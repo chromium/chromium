@@ -457,18 +457,9 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
       LayoutGuideCenterForBrowser(self.browser);
   [layoutGuideCenter referenceView:micButton underName:kVoiceSearchButtonGuide];
 
-  // TODO(crbug.com/571185104): Drop selector check once all providers implement
-  // the entry point method.
-  if ([_voiceSearchController
-          respondsToSelector:@selector(startRecognitionOnViewController:
-                                       webState:entryPoint:)]) {
-    [_voiceSearchController startRecognitionOnViewController:_viewController
-                                                    webState:webState
-                                                  entryPoint:entryPoint];
-  } else {
-    [_voiceSearchController startRecognitionOnViewController:_viewController
-                                                    webState:webState];
-  }
+  [_voiceSearchController startRecognitionOnViewController:_viewController
+                                                  webState:webState
+                                                entryPoint:entryPoint];
 }
 
 - (void)composeboxViewController:
@@ -767,10 +758,8 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
 - (void)startVoiceSearchCoordinatorFromEntryPoint:
     (VoiceSearchEntryPoint)entryPoint {
   [self stopVoiceSearchCoordinator];
-  // TODO(crbug.com/571185104): Pass `entryPoint` to the 4-arg
-  // `CreateVoiceSearchCoordinator()` overload once all providers implement it.
   _voiceSearchCoordinator = ios::provider::CreateVoiceSearchCoordinator(
-      _viewController, self.browser, self);
+      _viewController, self.browser, self, entryPoint);
   [_voiceSearchCoordinator start];
 }
 
