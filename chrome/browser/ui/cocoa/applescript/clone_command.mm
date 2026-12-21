@@ -270,6 +270,216 @@ std::optional<DuplicateTabProperties> ParseDuplicateTabProperties(
   return std::nullopt;
 }
 
+// Validates all source tabs and URL/JavaScript permissions before cloning or
+// mutating any tab strip so that an error on a later tab never leaves the
+// browser partially mutated. Records an AppleScript error and returns
+// `std::nullopt` on failure.
+std::optional<std::vector<base::WeakPtr<content::WebContents>>>
+ValidateSourceTabsForDuplicate(NSArray<TabAppleScript*>* source_tabs,
+                               const DuplicateTabProperties& properties,
+                               Profile* dest_profile) {
+  if (properties.url && dest_profile &&
+      !AppleScript::ValidateScriptURL(*properties.url, dest_profile)) {
+    return std::nullopt;
+  }
+
+  std::vector<base::WeakPtr<content::WebContents>> tabs_to_duplicate;
+  tabs_to_duplicate.reserve(source_tabs.count);
+
+  for (TabAppleScript* tab in source_tabs) {
+    content::WebContents* web_contents = tab.webContents;
+    std::optional<AppleScript::TabStripLocation> loc =
+        AppleScript::FindTabStripLocation(web_contents);
+    if (!loc) {
+      AppleScript::SetError(AppleScript::Error::kInvalidTab);
+      return std::nullopt;
+    }
+
+    BrowserWindowInterface* source_browser = &loc->browser.get();
+    if (!CanDuplicateTab(source_browser, loc->index, web_contents)) {
+      AppleScript::SetError(AppleScript::Error::kDuplicateTabNotAllowed);
+      return std::nullopt;
+    }
+
+    if (dest_profile && source_browser->GetProfile() != dest_profile) {
+      AppleScript::SetError(
+          AppleScript::Error::kDuplicateTabIncompatibleProfile);
+      return std::nullopt;
+    }
+
+    if (properties.url && !dest_profile &&
+        !AppleScript::ValidateScriptURL(*properties.url,
+                                        source_browser->GetProfile())) {
+      return std::nullopt;
+    }
+
+    tabs_to_duplicate.push_back(web_contents->GetWeakPtr());
+  }
+
+  if (properties.url && !dest_profile && tabs_to_duplicate.empty() &&
+      !AppleScript::ValidateScriptURL(*properties.url, nullptr)) {
+    return std::nullopt;
+  }
+
+  return tabs_to_duplicate;
+}
+
+void InsertClonedTabAtDestination(
+    TabStripModel* target_strip,
+    std::unique_ptr<content::WebContents> cloned_contents,
+    bool should_pin,
+    AppleScript::TabInsertionCursor& cursor) {
+  const int add_types =
+      should_pin ? AddTabTypes::ADD_PINNED : AddTabTypes::ADD_NONE;
+  AppleScript::TabInsertionPlacement placement =
+      cursor.NextInsertionPlacement(*target_strip, should_pin);
+  const int actual_index = target_strip->InsertWebContentsAt(
+      placement.index, std::move(cloned_contents), add_types, placement.group);
+  cursor.AdvanceAfterInsert(actual_index, should_pin);
+}
+
+// Inserts `cloned_contents` immediately after `source_weak` (or after its
+// previous clone when the same source tab is duplicated repeatedly in one
+// command) in `target_strip`, preserving tab group membership when unpinned.
+// Returns false if `source_weak` is no longer in `target_strip` after
+// `Clone()`.
+bool InsertClonedTabInPlace(
+    TabStripModel* target_strip,
+    base::WeakPtr<content::WebContents> source_weak,
+    std::unique_ptr<content::WebContents> cloned_contents,
+    bool should_pin,
+    std::map<content::WebContents*, base::WeakPtr<content::WebContents>>&
+        last_clone_of) {
+  // Re-locate `source_weak` in case an observer mutated indices during
+  // `Clone()`.
+  std::optional<AppleScript::TabStripLocation> live_source_loc =
+      AppleScript::FindTabStripLocation(source_weak.get());
+  if (!live_source_loc || &live_source_loc->tab_strip.get() != target_strip) {
+    return false;
+  }
+
+  int desired_index = live_source_loc->index + 1;
+  std::optional<tab_groups::TabGroupId> inherited_group =
+      should_pin ? std::nullopt
+                 : live_source_loc->tab_strip->GetTabGroupForTab(
+                       live_source_loc->index);
+  if (auto it = last_clone_of.find(source_weak.get());
+      it != last_clone_of.end()) {
+    std::optional<AppleScript::TabStripLocation> prev_clone_loc =
+        AppleScript::FindTabStripLocation(it->second.get());
+    if (prev_clone_loc && &prev_clone_loc->tab_strip.get() == target_strip &&
+        target_strip->IsTabPinned(prev_clone_loc->index) == should_pin) {
+      desired_index = prev_clone_loc->index + 1;
+    }
+  }
+  live_source_loc.reset();
+
+  AppleScript::TabInsertionPlacement placement =
+      AppleScript::ComputeTabInsertionPlacement(*target_strip, desired_index,
+                                                should_pin);
+  std::optional<tab_groups::TabGroupId> target_group = placement.group;
+  if (!should_pin && target_strip->SupportsTabGroups() && inherited_group &&
+      target_strip->group_model()->ContainsTabGroup(*inherited_group)) {
+    target_group = inherited_group;
+  }
+
+  const int add_types =
+      should_pin ? AddTabTypes::ADD_PINNED : AddTabTypes::ADD_NONE;
+  base::WeakPtr<content::WebContents> cloned_weak =
+      cloned_contents->GetWeakPtr();
+  target_strip->InsertWebContentsAt(placement.index, std::move(cloned_contents),
+                                    add_types, target_group);
+  if (source_weak && cloned_weak) {
+    last_clone_of[source_weak.get()] = cloned_weak;
+  }
+  return true;
+}
+
+// Sizes and hides a background cloned tab, registers it with session restore,
+// applies mute overrides or preserves source mute state, and triggers either
+// the requested URL navigation or `LoadIfNecessary()`.
+void FinalizeClonedWebContents(
+    base::WeakPtr<content::WebContents> cloned_weak,
+    base::WeakPtr<BrowserWindowInterface> target_browser_weak,
+    bool should_pin,
+    bool source_was_muted,
+    const DuplicateTabProperties& properties) {
+  // Because duplicated tabs are inserted in the background (preserving the
+  // window's active tab), size and mark the cloned `WebContents` hidden before
+  // triggering navigation/reload so its initial layout uses the window's real
+  // content dimensions.
+  if (cloned_weak && target_browser_weak) {
+    TabStripModel* live_target_strip = target_browser_weak->GetTabStripModel();
+    if (content::WebContents* active_contents =
+            live_target_strip->GetActiveWebContents();
+        active_contents && active_contents != cloned_weak.get()) {
+      const gfx::Size active_size =
+          active_contents->GetContainerBounds().size();
+      if (!active_size.IsEmpty()) {
+        cloned_weak->Resize(gfx::Rect(active_size));
+      }
+      cloned_weak->WasHidden();
+    }
+  }
+
+  if (cloned_weak && target_browser_weak) {
+    if (SessionServiceBase* session_service =
+            GetAppropriateSessionServiceIfExisting(target_browser_weak.get())) {
+      session_service->TabRestored(cloned_weak.get(), should_pin);
+    }
+  }
+
+  if (cloned_weak) {
+    if (properties.muted.has_value()) {
+      SetTabAudioMuted(cloned_weak.get(), *properties.muted,
+                       TabMutedReason::kAppleScript, std::string());
+    } else if (source_was_muted && !cloned_weak->IsAudioMuted()) {
+      SetTabAudioMuted(cloned_weak.get(), true, TabMutedReason::kAppleScript,
+                       std::string());
+    }
+  }
+
+  if (cloned_weak) {
+    // `WebContents::Clone()` starts with `needs_reload_ = true` and no live
+    // RenderFrame; calling `OpenURL()` with a `javascript:` URL would clear
+    // `needs_reload_` without loading the cloned page, leaving the tab
+    // permanently blank under the source URL. Only invoke `OpenURL()` for
+    // `javascript:` URLs when JavaScript is enabled and the frame is live;
+    // otherwise fall through to `LoadIfNecessary()`.
+    const bool is_javascript_url =
+        properties.url && properties.url->SchemeIs(url::kJavaScriptScheme);
+    const bool should_open_url =
+        properties.url.has_value() &&
+        (!is_javascript_url ||
+         (target_browser_weak &&
+          AppleScript::IsJavaScriptEnabledForProfile(
+              target_browser_weak->GetProfile()) &&
+          cloned_weak->GetPrimaryMainFrame()->IsRenderFrameLive()));
+    if (should_open_url) {
+      cloned_weak->OpenURL(
+          content::OpenURLParams::CreateBrowserInitiated(
+              *properties.url, ui::mojom::WindowOpenDisposition::kCurrentTab,
+              ui::PAGE_TRANSITION_TYPED),
+          /*navigation_handle_callback=*/{});
+      // If `OpenURL()` did not start a pending navigation (e.g. a browser
+      // debug URL, blocked renderer debug URL, or synchronously canceled
+      // navigation) and left the cloned frame uninitialized, re-arm
+      // `SetNeedsReload()` and call `LoadIfNecessary()` so the cloned entry
+      // restores cleanly from cache (`RESTORE` / `RESTORE_WITH_POST`) without
+      // forcing a reposting `Reload()`.
+      if (cloned_weak && !cloned_weak->GetController().GetPendingEntry() &&
+          !cloned_weak->GetPrimaryMainFrame()->IsRenderFrameLive()) {
+        if (!cloned_weak->GetController().NeedsReload()) {
+          cloned_weak->GetController().SetNeedsReload();
+        }
+        cloned_weak->GetController().LoadIfNecessary();
+      }
+    } else {
+      cloned_weak->GetController().LoadIfNecessary();
+    }
+  }
+}
+
 }  // namespace
 
 @implementation ChromeCloneCommand {
@@ -422,55 +632,16 @@ std::optional<DuplicateTabProperties> ParseDuplicateTabProperties(
     }
   }
 
-  // Validate all source tabs and URL/JavaScript permissions before cloning or
-  // mutating any tab strip so that an error on a later tab never leaves the
-  // browser partially mutated.
   Profile* dest_profile =
       destination ? destination->browser->GetProfile() : nullptr;
-  if (properties->url && dest_profile &&
-      !AppleScript::ValidateScriptURL(*properties->url, dest_profile)) {
+  std::optional<std::vector<base::WeakPtr<content::WebContents>>>
+      tabs_to_duplicate = ValidateSourceTabsForDuplicate(
+          source.tabs, *properties, dest_profile);
+  if (!tabs_to_duplicate) {
     return nil;
   }
 
-  std::vector<base::WeakPtr<content::WebContents>> tabs_to_duplicate;
-  tabs_to_duplicate.reserve(source.tabs.count);
-
-  for (TabAppleScript* tab in source.tabs) {
-    content::WebContents* web_contents = tab.webContents;
-    std::optional<AppleScript::TabStripLocation> loc =
-        AppleScript::FindTabStripLocation(web_contents);
-    if (!loc) {
-      AppleScript::SetError(AppleScript::Error::kInvalidTab);
-      return nil;
-    }
-
-    BrowserWindowInterface* source_browser = &loc->browser.get();
-    if (!CanDuplicateTab(source_browser, loc->index, web_contents)) {
-      AppleScript::SetError(AppleScript::Error::kDuplicateTabNotAllowed);
-      return nil;
-    }
-
-    if (dest_profile && source_browser->GetProfile() != dest_profile) {
-      AppleScript::SetError(
-          AppleScript::Error::kDuplicateTabIncompatibleProfile);
-      return nil;
-    }
-
-    if (properties->url && !dest_profile &&
-        !AppleScript::ValidateScriptURL(*properties->url,
-                                        source_browser->GetProfile())) {
-      return nil;
-    }
-
-    tabs_to_duplicate.push_back(web_contents->GetWeakPtr());
-  }
-
-  if (properties->url && !dest_profile && tabs_to_duplicate.empty() &&
-      !AppleScript::ValidateScriptURL(*properties->url, nullptr)) {
-    return nil;
-  }
-
-  if (tabs_to_duplicate.empty()) {
+  if (tabs_to_duplicate->empty()) {
     return source.is_multiple ? @[] : nil;
   }
 
@@ -489,15 +660,14 @@ std::optional<DuplicateTabProperties> ParseDuplicateTabProperties(
       last_clone_of;
 
   NSMutableArray<NSScriptObjectSpecifier*>* duplicated_specifiers =
-      [NSMutableArray arrayWithCapacity:tabs_to_duplicate.size()];
+      [NSMutableArray arrayWithCapacity:tabs_to_duplicate->size()];
 
   for (const base::WeakPtr<content::WebContents>& source_weak :
-       tabs_to_duplicate) {
+       *tabs_to_duplicate) {
     if (destination && !AppleScript::CanEditTabStrip(dest_browser_weak.get())) {
       AppleScript::SetError(AppleScript::Error::kDuplicateTabNotAllowed);
       return nil;
     }
-
     content::WebContents* source_wc = source_weak.get();
     std::optional<AppleScript::TabStripLocation> source_loc =
         AppleScript::FindTabStripLocation(source_wc);
@@ -550,137 +720,20 @@ std::optional<DuplicateTabProperties> ParseDuplicateTabProperties(
 
     const bool should_pin = properties->pinned.value_or(source_was_pinned);
     TabStripModel* target_strip = target_browser_weak->GetTabStripModel();
-    const int add_types =
-        should_pin ? AddTabTypes::ADD_PINNED : AddTabTypes::ADD_NONE;
     base::WeakPtr<content::WebContents> cloned_weak =
         cloned_contents->GetWeakPtr();
 
     if (destination) {
-      AppleScript::TabInsertionPlacement placement =
-          cursor->NextInsertionPlacement(*target_strip, should_pin);
-      const int actual_index = target_strip->InsertWebContentsAt(
-          placement.index, std::move(cloned_contents), add_types,
-          placement.group);
-      cursor->AdvanceAfterInsert(actual_index, should_pin);
-    } else {
-      // Re-locate `source_weak` in case an observer mutated indices during
-      // `Clone()`.
-      std::optional<AppleScript::TabStripLocation> live_source_loc =
-          AppleScript::FindTabStripLocation(source_weak.get());
-      if (!live_source_loc ||
-          &live_source_loc->tab_strip.get() != target_strip) {
-        continue;
-      }
-
-      int desired_index = live_source_loc->index + 1;
-      std::optional<tab_groups::TabGroupId> inherited_group =
-          should_pin ? std::nullopt
-                     : live_source_loc->tab_strip->GetTabGroupForTab(
-                           live_source_loc->index);
-      if (auto it = last_clone_of.find(source_weak.get());
-          it != last_clone_of.end()) {
-        std::optional<AppleScript::TabStripLocation> prev_clone_loc =
-            AppleScript::FindTabStripLocation(it->second.get());
-        if (prev_clone_loc &&
-            &prev_clone_loc->tab_strip.get() == target_strip &&
-            target_strip->IsTabPinned(prev_clone_loc->index) == should_pin) {
-          desired_index = prev_clone_loc->index + 1;
-        }
-      }
-      live_source_loc.reset();
-
-      AppleScript::TabInsertionPlacement placement =
-          AppleScript::ComputeTabInsertionPlacement(*target_strip,
-                                                    desired_index, should_pin);
-      std::optional<tab_groups::TabGroupId> target_group = placement.group;
-      if (!should_pin && target_strip->SupportsTabGroups() && inherited_group &&
-          target_strip->group_model()->ContainsTabGroup(*inherited_group)) {
-        target_group = inherited_group;
-      }
-
-      target_strip->InsertWebContentsAt(
-          placement.index, std::move(cloned_contents), add_types, target_group);
-      if (source_weak && cloned_weak) {
-        last_clone_of[source_weak.get()] = cloned_weak;
-      }
+      InsertClonedTabAtDestination(target_strip, std::move(cloned_contents),
+                                   should_pin, *cursor);
+    } else if (!InsertClonedTabInPlace(target_strip, source_weak,
+                                       std::move(cloned_contents), should_pin,
+                                       last_clone_of)) {
+      continue;
     }
 
-    // Because duplicated tabs are inserted in the background (preserving the
-    // window's active tab), size and mark the cloned `WebContents` hidden
-    // before triggering navigation/reload so its initial layout uses the
-    // window's real content dimensions.
-    if (cloned_weak && target_browser_weak) {
-      TabStripModel* live_target_strip =
-          target_browser_weak->GetTabStripModel();
-      if (content::WebContents* active_contents =
-              live_target_strip->GetActiveWebContents();
-          active_contents && active_contents != cloned_weak.get()) {
-        const gfx::Size active_size =
-            active_contents->GetContainerBounds().size();
-        if (!active_size.IsEmpty()) {
-          cloned_weak->Resize(gfx::Rect(active_size));
-        }
-        cloned_weak->WasHidden();
-      }
-    }
-
-    if (cloned_weak && target_browser_weak) {
-      if (SessionServiceBase* session_service =
-              GetAppropriateSessionServiceIfExisting(
-                  target_browser_weak.get())) {
-        session_service->TabRestored(cloned_weak.get(), should_pin);
-      }
-    }
-
-    if (cloned_weak) {
-      if (properties->muted.has_value()) {
-        SetTabAudioMuted(cloned_weak.get(), *properties->muted,
-                         TabMutedReason::kAppleScript, std::string());
-      } else if (source_was_muted && !cloned_weak->IsAudioMuted()) {
-        SetTabAudioMuted(cloned_weak.get(), true, TabMutedReason::kAppleScript,
-                         std::string());
-      }
-    }
-
-    if (cloned_weak) {
-      // `WebContents::Clone()` starts with `needs_reload_ = true` and no live
-      // RenderFrame; calling `OpenURL()` with a `javascript:` URL would clear
-      // `needs_reload_` without loading the cloned page, leaving the tab
-      // permanently blank under the source URL. Only invoke `OpenURL()` for
-      // `javascript:` URLs when JavaScript is enabled and the frame is live;
-      // otherwise fall through to `LoadIfNecessary()`.
-      const bool is_javascript_url =
-          properties->url && properties->url->SchemeIs(url::kJavaScriptScheme);
-      const bool should_open_url =
-          properties->url.has_value() &&
-          (!is_javascript_url ||
-           (target_browser_weak &&
-            AppleScript::IsJavaScriptEnabledForProfile(
-                target_browser_weak->GetProfile()) &&
-            cloned_weak->GetPrimaryMainFrame()->IsRenderFrameLive()));
-      if (should_open_url) {
-        cloned_weak->OpenURL(
-            content::OpenURLParams::CreateBrowserInitiated(
-                *properties->url, ui::mojom::WindowOpenDisposition::kCurrentTab,
-                ui::PAGE_TRANSITION_TYPED),
-            /*navigation_handle_callback=*/{});
-        // If `OpenURL()` did not start a pending navigation (e.g. a browser
-        // debug URL, blocked renderer debug URL, or synchronously canceled
-        // navigation) and left the cloned frame uninitialized, re-arm
-        // `SetNeedsReload()` and call `LoadIfNecessary()` so the cloned entry
-        // restores cleanly from cache (`RESTORE` / `RESTORE_WITH_POST`) without
-        // forcing a reposting `Reload()`.
-        if (cloned_weak && !cloned_weak->GetController().GetPendingEntry() &&
-            !cloned_weak->GetPrimaryMainFrame()->IsRenderFrameLive()) {
-          if (!cloned_weak->GetController().NeedsReload()) {
-            cloned_weak->GetController().SetNeedsReload();
-          }
-          cloned_weak->GetController().LoadIfNecessary();
-        }
-      } else {
-        cloned_weak->GetController().LoadIfNecessary();
-      }
-    }
+    FinalizeClonedWebContents(cloned_weak, target_browser_weak, should_pin,
+                              source_was_muted, *properties);
 
     if (cloned_weak) {
       TabAppleScript* cloned_tab =
