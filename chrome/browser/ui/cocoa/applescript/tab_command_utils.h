@@ -49,7 +49,7 @@ struct TabSourceResult {
   bool is_multiple = false;
   // Populated when `kind == TabSourceKind::kTabs`; always non-nil in that
   // case, and may be empty for a 0-match query or empty list.
-  NSMutableArray<TabAppleScript*>* tabs = nil;
+  NSArray<TabAppleScript*>* tabs = nil;
 };
 
 struct TabDestination {

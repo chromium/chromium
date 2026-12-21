@@ -237,6 +237,236 @@ std::optional<TabDestination> MakeWindowDestination(
   return TabDestination(dest_window, browser->GetWeakPtr(), insertion_index);
 }
 
+// Extracts source tabs for single-specifier direct parameters (e.g. `tab 1 of
+// window 1`, `active tab of window 1`, `tabs 1 thru 2 of window 1`, `every tab
+// of every window whose ...`), where the command split the innermost specifier
+// into `key_specifier` and left its container in `command.receiversSpecifier`.
+TabSourceResult ExtractSourceTabsFromKeySpecifier(
+    NSScriptCommand* command,
+    NSScriptObjectSpecifier* key_specifier) {
+  TabSourceResult result;
+
+  if (!IsSpecifierForClass(key_specifier, [TabAppleScript class])) {
+    return result;
+  }
+
+  id receivers = command.evaluatedReceivers;
+  if (!receivers) {
+    // A nil `evaluatedReceivers` could either refer to the implicit root
+    // container (`NSApp`), or a specifier which failed to evaluate (e.g.
+    // `window "NonExistentWindow" of application "Google Chrome"`). If
+    // there's a `receiversSpecifier`, then it's the latter, so set an error
+    // if one is not already set and bail.
+    if (command.receiversSpecifier) {
+      if (command.scriptErrorNumber == NSNoScriptError) {
+        command.scriptErrorNumber = NSReceiverEvaluationScriptError;
+      }
+      result.kind = TabSourceKind::kError;
+      return result;
+    }
+    receivers = NSApp;
+  }
+
+  NSArray* receiver_list = nil;
+  if (NSArray* receiver_array = base::apple::ObjCCast<NSArray>(receivers)) {
+    result.is_multiple = true;
+    receiver_list = receiver_array;
+  } else {
+    receiver_list = @[ receivers ];
+  }
+
+  NSMutableArray<TabAppleScript*>* tabs = [NSMutableArray array];
+  for (id receiver in receiver_list) {
+    id evaluated = EvaluateTabSpecifier(
+        command, key_specifier, NSKeySpecifierEvaluationScriptError, receiver);
+    if (!evaluated) {
+      result.kind = TabSourceKind::kError;
+      return result;
+    }
+    if ([evaluated isKindOfClass:[NSArray class]]) {
+      result.is_multiple = true;
+    }
+    if (!CollectTabsFromEvaluatedObject(evaluated, tabs)) {
+      command.scriptErrorNumber = NSArgumentsWrongScriptError;
+      result.kind = TabSourceKind::kError;
+      return result;
+    }
+  }
+  result.tabs = tabs;
+  result.kind = TabSourceKind::kTabs;
+  return result;
+}
+
+// Extracts source tabs for list direct parameters (e.g. `{tab 1 of window 1,
+// tab 3 of window 1}` or `set tabset to every tab ...; <verb> tabset ...`),
+// where `key_specifier` is nil and `directParameter` holds the list.
+TabSourceResult ExtractSourceTabsFromDirectArray(
+    NSScriptCommand* command,
+    NSArray* direct_array,
+    bool allow_missing_location_for_empty_list) {
+  TabSourceResult result;
+
+  DirectParameterListInfo info;
+  InspectDirectParameterList(direct_array, info);
+  id raw_to_location = command.arguments[kToLocationArgument];
+  const bool is_tab_empty_target = raw_to_location
+                                       ? IsTabDestination(raw_to_location)
+                                       : allow_missing_location_for_empty_list;
+
+  if (info.exceeds_max_depth) {
+    if (info.mentions_tabs || is_tab_empty_target) {
+      command.scriptErrorNumber = NSArgumentsWrongScriptError;
+      result.kind = TabSourceKind::kError;
+    }
+    return result;
+  }
+
+  if (!info.has_leaf) {
+    if (is_tab_empty_target) {
+      result.is_multiple = true;
+      result.tabs = @[];
+      result.kind = TabSourceKind::kTabs;
+    }
+    return result;
+  }
+
+  if (!info.mentions_tabs) {
+    return result;
+  }
+
+  result.is_multiple = true;
+  NSMutableArray<TabAppleScript*>* tabs = [NSMutableArray array];
+  if (!EvaluateDirectParameterTabList(command, direct_array, tabs)) {
+    result.kind = TabSourceKind::kError;
+    return result;
+  }
+  result.tabs = tabs;
+  result.kind = TabSourceKind::kTabs;
+  return result;
+}
+
+// Resolves `NSPositionReplace` destinations. Cocoa Scripting wraps a bare
+// object specifier passed for a `location specifier` parameter (such as
+// `<verb> tab 1 of window 1 to window 2`) in an `NSPositionalSpecifier` with
+// `NSPositionReplace`. Allow targeting a `window` (appending to the end of its
+// tabs), but reject replacing an existing `tab` or any other object.
+std::optional<TabDestination> ResolveReplaceDestination(
+    NSScriptCommand* command,
+    NSPositionalSpecifier* positional,
+    Error not_allowed_error) {
+  NSScriptObjectSpecifier* ref_spec = positional.objectSpecifier;
+  if (!IsSpecifierForClass(ref_spec, [WindowAppleScript class])) {
+    command.scriptErrorNumber = NSArgumentsWrongScriptError;
+    return std::nullopt;
+  }
+
+  id evaluated_ref =
+      EvaluateSpecifier(command, ref_spec, NSArgumentEvaluationScriptError);
+  WindowAppleScript* dest_window =
+      base::apple::ObjCCast<WindowAppleScript>(evaluated_ref);
+  if (!dest_window) {
+    if (command.scriptErrorNumber == NSNoScriptError) {
+      command.scriptErrorNumber = NSArgumentsWrongScriptError;
+    }
+    return std::nullopt;
+  }
+  return MakeWindowDestination(dest_window, /*at_beginning=*/false,
+                               not_allowed_error);
+}
+
+// Resolves `NSPositionBefore` / `NSPositionAfter` destinations relative to an
+// anchor tab or tab list. Evaluates the anchor specifier manually instead of
+// calling `-[NSPositionalSpecifier evaluate]`:
+//  - For a case such as `before active tab of window 1`, `active tab` is not
+//    an element but rather a property of the window, and therefore `-evaluate`
+//    fails with `errAENotAnElement`. That is too useful to disallow.
+//  - For a case such as `before tab 99 of window 1`, `-evaluate` does not
+//    bounds-check `NSIndexSpecifier` and sets `insertionIndex` to 98 without
+//    error.
+std::optional<TabDestination> ResolveRelativeTabDestination(
+    NSScriptCommand* command,
+    NSPositionalSpecifier* positional) {
+  NSScriptObjectSpecifier* ref_spec = positional.objectSpecifier;
+  if (!IsSpecifierForClass(ref_spec, [TabAppleScript class])) {
+    command.scriptErrorNumber = NSArgumentsWrongScriptError;
+    return std::nullopt;
+  }
+
+  id evaluated_ref =
+      EvaluateTabSpecifier(command, ref_spec, NSArgumentEvaluationScriptError);
+  if (!evaluated_ref) {
+    return std::nullopt;
+  }
+
+  TabAppleScript* anchor_tab = nil;
+  if (TabAppleScript* single_tab =
+          base::apple::ObjCCast<TabAppleScript>(evaluated_ref)) {
+    anchor_tab = single_tab;
+  } else if ([evaluated_ref isKindOfClass:[NSArray class]]) {
+    NSMutableArray<TabAppleScript*>* ref_tabs = [NSMutableArray array];
+    if (!CollectTabsFromEvaluatedObject(evaluated_ref, ref_tabs) ||
+        ref_tabs.count == 0) {
+      SetError(Error::kInvalidTab);
+      return std::nullopt;
+    }
+    anchor_tab = (positional.position == NSPositionBefore)
+                     ? ref_tabs.firstObject
+                     : ref_tabs.lastObject;
+  } else {
+    SetError(Error::kInvalidTab);
+    return std::nullopt;
+  }
+
+  std::optional<TabStripLocation> anchor_location =
+      FindTabStripLocation(anchor_tab.webContents);
+  if (!anchor_location) {
+    SetError(Error::kInvalidTab);
+    return std::nullopt;
+  }
+
+  WindowAppleScript* dest_window = [[WindowAppleScript alloc]
+      initWithBrowser:&anchor_location->browser.get()];
+  const int insertion_index = (positional.position == NSPositionBefore)
+                                  ? anchor_location->index
+                                  : (anchor_location->index + 1);
+  return TabDestination(dest_window, anchor_location->browser->GetWeakPtr(),
+                        insertion_index);
+}
+
+// Resolves `NSPositionBeginning` / `NSPositionEnd` destinations targeting a
+// window or its `tabs` collection.
+std::optional<TabDestination> ResolveContainerBoundaryDestination(
+    NSScriptCommand* command,
+    NSPositionalSpecifier* positional,
+    Error not_allowed_error) {
+  NSScriptClassDescription* tab_class_desc =
+      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+          classDescriptionWithAppleEventCode:kTabClassCode];
+  if (!tab_class_desc) {
+    command.scriptErrorNumber = NSInternalScriptError;
+    return std::nullopt;
+  }
+
+  [positional setInsertionClassDescription:tab_class_desc];
+  [positional evaluate];
+
+  WindowAppleScript* dest_window =
+      base::apple::ObjCCast<WindowAppleScript>(positional.insertionContainer);
+  if (!dest_window ||
+      ![positional.insertionKey isEqualToString:kTabsProperty] ||
+      positional.insertionReplaces) {
+    if (command.scriptErrorNumber == NSNoScriptError) {
+      command.scriptErrorNumber = NSArgumentsWrongScriptError;
+    }
+    return std::nullopt;
+  }
+
+  return MakeWindowDestination(
+      dest_window,
+      /*at_beginning=*/positional.position == NSPositionBeginning,
+      not_allowed_error);
+}
+
 }  // namespace
 
 TabSourceResult::TabSourceResult() = default;
@@ -329,63 +559,8 @@ bool CanEditTabStrip(BrowserWindowInterface* browser) {
 TabSourceResult ExtractSourceTabs(NSScriptCommand* command,
                                   NSScriptObjectSpecifier* key_specifier,
                                   bool allow_missing_location_for_empty_list) {
-  TabSourceResult result;
-  result.tabs = [NSMutableArray array];
-
-  // For single-specifier direct parameters (e.g. `tab 1 of window 1`,
-  // `active tab of window 1`, `tabs 1 thru 2 of window 1`, `every tab of every
-  // window whose ...`), the command splits the innermost specifier into
-  // `key_specifier` (e.g. `tab 1`, `active tab`, `tabs 1 thru 2`) and leaves
-  // its container in `receiversSpecifier` (e.g. `window 1`, `every window`).
   if (key_specifier) {
-    if (!IsSpecifierForClass(key_specifier, [TabAppleScript class])) {
-      return result;
-    }
-
-    id receivers = command.evaluatedReceivers;
-    if (!receivers) {
-      // A nil `evaluatedReceivers` could either refer to the implicit root
-      // container (`NSApp`), or a specifier which failed to evaluate (e.g.
-      // `window "NonExistentWindow" of application "Google Chrome"`). If
-      // there's a `receiversSpecifier`, then it's the latter, so set an error
-      // if one is not already set and bail.
-      if (command.receiversSpecifier) {
-        if (command.scriptErrorNumber == NSNoScriptError) {
-          command.scriptErrorNumber = NSReceiverEvaluationScriptError;
-        }
-        result.kind = TabSourceKind::kError;
-        return result;
-      }
-      receivers = NSApp;
-    }
-
-    NSArray* receiver_list = nil;
-    if (NSArray* receiver_array = base::apple::ObjCCast<NSArray>(receivers)) {
-      result.is_multiple = true;
-      receiver_list = receiver_array;
-    } else {
-      receiver_list = @[ receivers ];
-    }
-
-    for (id receiver in receiver_list) {
-      id evaluated =
-          EvaluateTabSpecifier(command, key_specifier,
-                               NSKeySpecifierEvaluationScriptError, receiver);
-      if (!evaluated) {
-        result.kind = TabSourceKind::kError;
-        return result;
-      }
-      if ([evaluated isKindOfClass:[NSArray class]]) {
-        result.is_multiple = true;
-      }
-      if (!CollectTabsFromEvaluatedObject(evaluated, result.tabs)) {
-        command.scriptErrorNumber = NSArgumentsWrongScriptError;
-        result.kind = TabSourceKind::kError;
-        return result;
-      }
-    }
-    result.kind = TabSourceKind::kTabs;
-    return result;
+    return ExtractSourceTabsFromKeySpecifier(command, key_specifier);
   }
 
   id direct_param = command.directParameter;
@@ -396,52 +571,18 @@ TabSourceResult ExtractSourceTabs(NSScriptCommand* command,
   // this case.
   if (TabAppleScript* direct_tab =
           base::apple::ObjCCast<TabAppleScript>(direct_param)) {
-    [result.tabs addObject:direct_tab];
+    TabSourceResult result;
+    result.tabs = @[ direct_tab ];
     result.kind = TabSourceKind::kTabs;
     return result;
   }
 
-  // For list direct parameters (`{tab 1 of window 1, tab 3 of window 1}` or
-  // `set tabset to every tab ...; <verb> tabset ...`), `key_specifier` is nil
-  // and `directParameter` holds the list.
   if (NSArray* direct_array = base::apple::ObjCCast<NSArray>(direct_param)) {
-    DirectParameterListInfo info;
-    InspectDirectParameterList(direct_array, info);
-    id raw_to_location = command.arguments[kToLocationArgument];
-    const bool is_tab_empty_target =
-        raw_to_location ? IsTabDestination(raw_to_location)
-                        : allow_missing_location_for_empty_list;
-
-    if (info.exceeds_max_depth) {
-      if (info.mentions_tabs || is_tab_empty_target) {
-        command.scriptErrorNumber = NSArgumentsWrongScriptError;
-        result.kind = TabSourceKind::kError;
-      }
-      return result;
-    }
-
-    if (!info.has_leaf) {
-      if (is_tab_empty_target) {
-        result.is_multiple = true;
-        result.kind = TabSourceKind::kTabs;
-      }
-      return result;
-    }
-
-    if (!info.mentions_tabs) {
-      return result;
-    }
-
-    result.is_multiple = true;
-    if (!EvaluateDirectParameterTabList(command, direct_array, result.tabs)) {
-      result.kind = TabSourceKind::kError;
-      return result;
-    }
-    result.kind = TabSourceKind::kTabs;
-    return result;
+    return ExtractSourceTabsFromDirectArray(
+        command, direct_array, allow_missing_location_for_empty_list);
   }
 
-  return result;
+  return TabSourceResult();
 }
 
 std::optional<TabDestination> ResolveTabDestination(NSScriptCommand* command,
@@ -469,119 +610,15 @@ std::optional<TabDestination> ResolveTabDestination(NSScriptCommand* command,
   }
 
   switch (positional.position) {
-    case NSPositionReplace: {
-      // Cocoa Scripting wraps a bare object specifier passed for a `location
-      // specifier` parameter (such as `<verb> tab 1 of window 1 to window 2`)
-      // in an `NSPositionalSpecifier` with `NSPositionReplace`. Allow targeting
-      // a `window` (appending to the end of its tabs), but reject replacing an
-      // existing `tab` or any other object.
-      NSScriptObjectSpecifier* ref_spec = positional.objectSpecifier;
-      if (!IsSpecifierForClass(ref_spec, [WindowAppleScript class])) {
-        command.scriptErrorNumber = NSArgumentsWrongScriptError;
-        return std::nullopt;
-      }
-
-      id evaluated_ref =
-          EvaluateSpecifier(command, ref_spec, NSArgumentEvaluationScriptError);
-      WindowAppleScript* dest_window =
-          base::apple::ObjCCast<WindowAppleScript>(evaluated_ref);
-      if (!dest_window) {
-        if (command.scriptErrorNumber == NSNoScriptError) {
-          command.scriptErrorNumber = NSArgumentsWrongScriptError;
-        }
-        return std::nullopt;
-      }
-      return MakeWindowDestination(dest_window, /*at_beginning=*/false,
-                                   not_allowed_error);
-    }
-
+    case NSPositionReplace:
+      return ResolveReplaceDestination(command, positional, not_allowed_error);
     case NSPositionBefore:
-    case NSPositionAfter: {
-      // Evaluate the anchor specifier manually instead of calling
-      // `-[NSPositionalSpecifier evaluate]`:
-      //  - For a case such as `before active tab of window 1`, `active tab` is
-      //    not an element but rather a property of the window, and therefore
-      //    `-evaluate` fails with `errAENotAnElement`. That is too useful to
-      //    disallow.
-      //  - For a case such as `before tab 99 of window 1`, `-evaluate` does not
-      //    bounds-check `NSIndexSpecifier` and sets `insertionIndex` to 98
-      //    without error.
-      NSScriptObjectSpecifier* ref_spec = positional.objectSpecifier;
-      if (!IsSpecifierForClass(ref_spec, [TabAppleScript class])) {
-        command.scriptErrorNumber = NSArgumentsWrongScriptError;
-        return std::nullopt;
-      }
-
-      id evaluated_ref = EvaluateTabSpecifier(command, ref_spec,
-                                              NSArgumentEvaluationScriptError);
-      if (!evaluated_ref) {
-        return std::nullopt;
-      }
-
-      TabAppleScript* anchor_tab = nil;
-      if (TabAppleScript* single_tab =
-              base::apple::ObjCCast<TabAppleScript>(evaluated_ref)) {
-        anchor_tab = single_tab;
-      } else if ([evaluated_ref isKindOfClass:[NSArray class]]) {
-        NSMutableArray<TabAppleScript*>* ref_tabs = [NSMutableArray array];
-        if (!CollectTabsFromEvaluatedObject(evaluated_ref, ref_tabs) ||
-            ref_tabs.count == 0) {
-          SetError(Error::kInvalidTab);
-          return std::nullopt;
-        }
-        anchor_tab = (positional.position == NSPositionBefore)
-                         ? ref_tabs.firstObject
-                         : ref_tabs.lastObject;
-      } else {
-        SetError(Error::kInvalidTab);
-        return std::nullopt;
-      }
-
-      std::optional<TabStripLocation> anchor_location =
-          FindTabStripLocation(anchor_tab.webContents);
-      if (!anchor_location) {
-        SetError(Error::kInvalidTab);
-        return std::nullopt;
-      }
-
-      WindowAppleScript* dest_window = [[WindowAppleScript alloc]
-          initWithBrowser:&anchor_location->browser.get()];
-      const int insertion_index = (positional.position == NSPositionBefore)
-                                      ? anchor_location->index
-                                      : (anchor_location->index + 1);
-      return TabDestination(dest_window, anchor_location->browser->GetWeakPtr(),
-                            insertion_index);
-    }
-
+    case NSPositionAfter:
+      return ResolveRelativeTabDestination(command, positional);
     case NSPositionBeginning:
-    case NSPositionEnd: {
-      NSScriptClassDescription* tab_class_desc =
-          [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-              classDescriptionWithAppleEventCode:kTabClassCode];
-      if (!tab_class_desc) {
-        command.scriptErrorNumber = NSInternalScriptError;
-        return std::nullopt;
-      }
-
-      [positional setInsertionClassDescription:tab_class_desc];
-      [positional evaluate];
-
-      WindowAppleScript* dest_window = base::apple::ObjCCast<WindowAppleScript>(
-          positional.insertionContainer);
-      if (!dest_window ||
-          ![positional.insertionKey isEqualToString:kTabsProperty] ||
-          positional.insertionReplaces) {
-        if (command.scriptErrorNumber == NSNoScriptError) {
-          command.scriptErrorNumber = NSArgumentsWrongScriptError;
-        }
-        return std::nullopt;
-      }
-
-      return MakeWindowDestination(
-          dest_window,
-          /*at_beginning=*/positional.position == NSPositionBeginning,
-          not_allowed_error);
-    }
+    case NSPositionEnd:
+      return ResolveContainerBoundaryDestination(command, positional,
+                                                 not_allowed_error);
   }
 
   command.scriptErrorNumber = NSArgumentsWrongScriptError;
