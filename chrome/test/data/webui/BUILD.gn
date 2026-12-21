@@ -132,7 +132,6 @@ source_set("browser_tests") {
       "css/css_browsertest.cc",
       "data_sharing/data_sharing_browsertest.cc",
       "device_log/device_log_ui_browsertest.cc",
-      "downloads/downloads_browsertest.cc",
       "drive_picker/drive_picker_browsertest.cc",
       "engagement/site_engagement_browsertest.cc",
       "feedback/feedback_browsertest.cc",
@@ -211,6 +210,10 @@ source_set("browser_tests") {
         "//extensions/common",
         "//extensions/common:extension_features",
       ]
+    }
+
+    if (enable_webui_downloads) {
+      sources += [ "downloads/downloads_browsertest.cc" ]
     }
   }
 
@@ -551,7 +554,6 @@ source_set("interactive_ui_tests") {
       "bookmarks/bookmarks_focus_interactive_uitest.cc",
       "contextual_tasks/contextual_tasks_pixel_interactive_ui_test.cc",
       "cr_components/cr_components_interactive_uitest.cc",
-      "downloads/downloads_focus_interactive_uitest.cc",
       "history/history_focus_interactive_uitest.cc",
       "lens/lens_side_panel_pixel_interactive_ui_test.cc",
       "password_manager/password_manager_focus_test.cc",
@@ -578,6 +580,10 @@ source_set("interactive_ui_tests") {
       "//components/signin/public/identity_manager:test_support",
       "//ui/native_theme:test_support",
     ]
+
+    if (enable_webui_downloads) {
+      sources += [ "downloads/downloads_focus_interactive_uitest.cc" ]
+    }
   }
 
   if (enable_extensions_core) {
@@ -835,7 +841,6 @@ generate_grd("build_grd") {
       "data_sharing:build_grdp",
       "device_log:build_grdp",
       "discards:build_grdp",
-      "downloads:build_grdp",
       "drive_picker:build_grdp",
       "engagement:build_grdp",
       "feedback:build_grdp",
@@ -899,7 +904,6 @@ generate_grd("build_grd") {
       "$target_gen_dir/data_sharing/resources.grdp",
       "$target_gen_dir/device_log/resources.grdp",
       "$target_gen_dir/discards/resources.grdp",
-      "$target_gen_dir/downloads/resources.grdp",
       "$target_gen_dir/drive_picker/resources.grdp",
       "$target_gen_dir/engagement/resources.grdp",
       "$target_gen_dir/feedback/resources.grdp",
@@ -943,6 +947,11 @@ generate_grd("build_grd") {
     if (!is_chromeos) {
       deps += [ "default_browser:build_grdp" ]
       grdp_files += [ "$target_gen_dir/default_browser/resources.grdp" ]
+    }
+
+    if (enable_webui_downloads) {
+      deps += [ "downloads:build_grdp" ]
+      grdp_files += [ "$target_gen_dir/downloads/resources.grdp" ]
     }
   }
 

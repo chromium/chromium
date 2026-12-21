@@ -72,7 +72,6 @@
 #include "chrome/browser/media/router/discovery/access_code/access_code_cast_feature.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/app_service_internals/app_service_internals_ui.h"
-#include "chrome/browser/ui/webui/downloads/downloads_ui.h"
 #include "chrome/browser/ui/webui/iwa_dev/iwa_dev_ui.h"
 #include "chrome/browser/ui/webui/management/management_ui.h"
 #include "chrome/browser/ui/webui/new_tab_page/new_tab_page_ui.h"
@@ -425,7 +424,8 @@ ChromeWebUIControllerFactory::GetFaviconResourceBytes(
   }
 
   if (page_url.host() == chrome::kChromeUIDownloadsHost) {
-    // Android doesn't have download_ui.cc, so load the resource directly.
+    // `DownloadsUI` is not built when `enable_webui_downloads` is false (e.g.,
+    // non-Desktop Android), so load the resource directly.
     return ui::ResourceBundle::GetSharedInstance()
         .LoadDataResourceBytesForScale(IDR_DOWNLOADS_FAVICON, scale_factor);
   }
