@@ -4,4 +4,5 @@
 
 source_set("proto_wrappers_api") {
   sources = [ "page_context_wrapper_api.h" ]
+  public_deps = [ "//base" ]
 }

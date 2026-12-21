@@ -8,9 +8,9 @@ source_set("proto_wrappers") {
     "page_context_wrapper_api.mm",
     "test_page_context_wrapper_api.h",
   ]
-  public_deps = [ "//base" ]
-  deps = [
+  public_deps = [
+    "//base",
     "//ios/public/provider/chrome/browser/intelligence/proto_wrappers:proto_wrappers_api",
-    "//url",
   ]
+  deps = [ "//url" ]
 }

@@ -4,8 +4,12 @@
 
 #import "ios/public/provider/chrome/browser/intelligence/proto_wrappers/page_context_wrapper_api.h"
 
+#import <optional>
 #import <string>
+#import <string_view>
+#import <vector>
 
+#import "base/containers/span.h"
 #import "url/gurl.h"
 
 namespace {
@@ -23,6 +27,18 @@ bool IsProtectedUrl(const GURL& url) {
 
 std::u16string GetPageContextShouldDetachScript() {
   return kShouldDetachPageContextScript;
+}
+
+std::vector<std::string> GetPageContextEligibilityMetaTagNames(
+    const GURL& url) {
+  return {};
+}
+
+bool IsPageContextEligible(
+    const GURL& url,
+    std::optional<base::span<const PageContextMetaTag>> meta_tags,
+    std::string_view account_email) {
+  return !IsProtectedUrl(url);
 }
 
 }  // namespace ios::provider
