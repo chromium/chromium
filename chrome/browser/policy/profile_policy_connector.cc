@@ -65,6 +65,7 @@
 #include "chrome/browser/browser_process_platform_part.h"
 #include "chrome/browser/policy/restricted_mgs_policy_provider.h"
 #include "chromeos/ash/components/demo_mode/utils/demo_session_utils.h"
+#include "chromeos/ash/components/settings/cros_settings.h"
 #include "components/user_manager/user.h"
 #include "components/user_manager/user_manager.h"
 #include "components/user_manager/user_type.h"

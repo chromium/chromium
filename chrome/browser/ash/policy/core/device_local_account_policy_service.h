@@ -5,26 +5,25 @@
 #ifndef CHROME_BROWSER_ASH_POLICY_CORE_DEVICE_LOCAL_ACCOUNT_POLICY_SERVICE_H_
 #define CHROME_BROWSER_ASH_POLICY_CORE_DEVICE_LOCAL_ACCOUNT_POLICY_SERVICE_H_
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <set>
 #include <string>
 #include <string_view>
-#include <variant>
 
+#include "base/callback_list.h"
 #include "base/files/file_path.h"
-#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
-#include "chrome/browser/ash/policy/core/device_local_account_policy_broker.h"
-#include "chromeos/ash/components/settings/cros_settings.h"
-#include "components/policy/core/common/schema_registry.h"
+#include "build/build_config.h"
 
 static_assert(BUILDFLAG(IS_CHROMEOS), "For ChromeOS only");
 
 namespace ash {
+class CrosSettings;
 class DeviceSettingsService;
 class SessionManagerClient;
 }  // namespace ash
@@ -44,6 +43,7 @@ class SharedURLLoaderFactory;
 namespace policy {
 
 class DeviceLocalAccountExternalDataService;
+class DeviceLocalAccountPolicyBroker;
 class DeviceManagementService;
 
 // Manages user policy blobs for device-local accounts present on the device.
