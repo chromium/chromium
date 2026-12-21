@@ -59,14 +59,7 @@ GpuBufferLayout::GpuBufferLayout(GpuBufferLayout&&) = default;
 GpuBufferLayout& GpuBufferLayout::operator=(const GpuBufferLayout& other) =
     default;
 
-bool GpuBufferLayout::operator==(const GpuBufferLayout& rhs) const {
-  return fourcc_ == rhs.fourcc_ && size_ == rhs.size_ &&
-         planes_ == rhs.planes_ && modifier_ == rhs.modifier_;
-}
-
-bool GpuBufferLayout::operator!=(const GpuBufferLayout& rhs) const {
-  return !(*this == rhs);
-}
+bool GpuBufferLayout::operator==(const GpuBufferLayout& rhs) const = default;
 
 std::ostream& operator<<(std::ostream& ostream, const GpuBufferLayout& layout) {
   ostream << "GpuBufferLayout(fourcc: " << layout.fourcc().ToString()

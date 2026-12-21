@@ -30,7 +30,6 @@ class MEDIA_GPU_EXPORT GpuBufferLayout {
   ~GpuBufferLayout();
 
   bool operator==(const GpuBufferLayout& rhs) const;
-  bool operator!=(const GpuBufferLayout& rhs) const;
 
   const Fourcc& fourcc() const { return fourcc_; }
   const gfx::Size& size() const { return size_; }

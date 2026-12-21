@@ -35,7 +35,9 @@ class MEDIA_EXPORT VideoDecodeStatsDB {
     // For debug logging. NOT interchangeable with Serialize().
     std::string ToLogString() const;
 
-    // Note: operator == and != are defined outside this class.
+    friend MEDIA_EXPORT bool operator==(const VideoDescKey& x,
+                                        const VideoDescKey& y);
+
     const VideoCodecProfile codec_profile;
     const gfx::Size size;
     const int frame_rate;
@@ -66,7 +68,9 @@ class MEDIA_EXPORT VideoDecodeStatsDB {
     // For debug logging.
     std::string ToLogString() const;
 
-    // Note: operator == and != are defined outside this class.
+    friend MEDIA_EXPORT bool operator==(const DecodeStatsEntry& x,
+                                        const DecodeStatsEntry& y);
+
     uint64_t frames_decoded;
     uint64_t frames_dropped;
     uint64_t frames_power_efficient;
@@ -102,15 +106,6 @@ class MEDIA_EXPORT VideoDecodeStatsDB {
   // Clear all statistics from the DB.
   virtual void ClearStats(base::OnceClosure clear_done_cb) = 0;
 };
-
-MEDIA_EXPORT bool operator==(const VideoDecodeStatsDB::VideoDescKey& x,
-                             const VideoDecodeStatsDB::VideoDescKey& y);
-MEDIA_EXPORT bool operator!=(const VideoDecodeStatsDB::VideoDescKey& x,
-                             const VideoDecodeStatsDB::VideoDescKey& y);
-MEDIA_EXPORT bool operator==(const VideoDecodeStatsDB::DecodeStatsEntry& x,
-                             const VideoDecodeStatsDB::DecodeStatsEntry& y);
-MEDIA_EXPORT bool operator!=(const VideoDecodeStatsDB::DecodeStatsEntry& x,
-                             const VideoDecodeStatsDB::DecodeStatsEntry& y);
 
 }  // namespace media
 

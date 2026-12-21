@@ -54,7 +54,6 @@ class MEDIA_GPU_EXPORT SharedImageVideoProvider {
     // TODO: Include other properties, if they matter, like texture format.
 
     bool operator==(const ImageSpec&) const;
-    bool operator!=(const ImageSpec&) const;
   };
 
   using ReleaseCB = base::OnceCallback<void(const gpu::SyncToken&)>;

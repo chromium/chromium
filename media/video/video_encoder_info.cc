@@ -28,14 +28,7 @@ ResolutionRateLimit::ResolutionRateLimit(const gfx::Size& frame_size,
 ResolutionRateLimit::~ResolutionRateLimit() = default;
 
 bool operator==(const ResolutionRateLimit& lhs,
-                const ResolutionRateLimit& rhs) {
-  return std::tie(lhs.frame_size, lhs.min_start_bitrate_bps,
-                  lhs.min_bitrate_bps, lhs.max_bitrate_bps,
-                  lhs.max_framerate_numerator, lhs.max_framerate_denominator) ==
-         std::tie(rhs.frame_size, rhs.min_start_bitrate_bps,
-                  rhs.min_bitrate_bps, rhs.max_bitrate_bps,
-                  rhs.max_framerate_numerator, rhs.max_framerate_denominator);
-}
+                const ResolutionRateLimit& rhs) = default;
 
 VideoEncoderInfo::VideoEncoderInfo() = default;
 VideoEncoderInfo::VideoEncoderInfo(const VideoEncoderInfo&) = default;

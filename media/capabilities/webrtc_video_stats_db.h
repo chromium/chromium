@@ -44,7 +44,9 @@ class MEDIA_EXPORT WebrtcVideoStatsDB {
 
     static std::optional<int> ParsePixelsFromKey(std::string key);
 
-    // Note: operator == and != are defined outside this class.
+    friend MEDIA_EXPORT bool operator==(const VideoDescKey& x,
+                                        const VideoDescKey& y);
+
     const bool is_decode_stats;
     const VideoCodecProfile codec_profile;
     const bool hardware_accelerated;
@@ -72,7 +74,9 @@ class MEDIA_EXPORT WebrtcVideoStatsDB {
     // For debug logging.
     std::string ToLogString() const;
 
-    // Note: operator == and != are defined outside this class.
+    friend MEDIA_EXPORT bool operator==(const VideoStats& x,
+                                        const VideoStats& y);
+
     double timestamp;
     uint32_t frames_processed;
     uint32_t key_frames_processed;
@@ -163,15 +167,6 @@ class MEDIA_EXPORT WebrtcVideoStatsDB {
   // Clear all statistics from the DB.
   virtual void ClearStats(base::OnceClosure clear_done_cb) = 0;
 };
-
-MEDIA_EXPORT bool operator==(const WebrtcVideoStatsDB::VideoDescKey& x,
-                             const WebrtcVideoStatsDB::VideoDescKey& y);
-MEDIA_EXPORT bool operator!=(const WebrtcVideoStatsDB::VideoDescKey& x,
-                             const WebrtcVideoStatsDB::VideoDescKey& y);
-MEDIA_EXPORT bool operator==(const WebrtcVideoStatsDB::VideoStats& x,
-                             const WebrtcVideoStatsDB::VideoStats& y);
-MEDIA_EXPORT bool operator!=(const WebrtcVideoStatsDB::VideoStats& x,
-                             const WebrtcVideoStatsDB::VideoStats& y);
 
 }  // namespace media
 

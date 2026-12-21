@@ -328,14 +328,9 @@ bool operator==(const VideoEncodeAccelerator::SupportedProfile& l,
          l.chroma_sampling == r.chroma_sampling && l.bit_depth == r.bit_depth;
 }
 
-bool operator==(const H264Metadata& l, const H264Metadata& r) {
-  return l.temporal_idx == r.temporal_idx && l.layer_sync == r.layer_sync;
-}
+bool operator==(const H264Metadata& l, const H264Metadata& r) = default;
 
-bool operator==(const Vp8Metadata& l, const Vp8Metadata& r) {
-  return l.non_reference == r.non_reference &&
-         l.temporal_idx == r.temporal_idx && l.layer_sync == r.layer_sync;
-}
+bool operator==(const Vp8Metadata& l, const Vp8Metadata& r) = default;
 
 bool operator==(const Vp9Metadata& l, const Vp9Metadata& r) {
   return l.inter_pic_predicted == r.inter_pic_predicted &&
@@ -348,16 +343,10 @@ bool operator==(const Vp9Metadata& l, const Vp9Metadata& r) {
          l.p_diffs == r.p_diffs;
 }
 
-bool operator==(const SVCGenericMetadata& l, const SVCGenericMetadata& r) {
-  return l.follow_svc_spec == r.follow_svc_spec &&
-         l.temporal_idx == r.temporal_idx && l.spatial_idx == r.spatial_idx &&
-         l.reference_flags == r.reference_flags &&
-         l.refresh_flags == r.refresh_flags;
-}
+bool operator==(const SVCGenericMetadata& l,
+                const SVCGenericMetadata& r) = default;
 
-bool operator==(const YuvPsnr& l, const YuvPsnr& r) {
-  return l.y == r.y && l.u == r.u && l.v == r.v;
-}
+bool operator==(const YuvPsnr& l, const YuvPsnr& r) = default;
 
 bool operator==(const BitstreamBufferMetadata& l,
                 const BitstreamBufferMetadata& r) {
@@ -368,12 +357,8 @@ bool operator==(const BitstreamBufferMetadata& l,
 }
 
 bool operator==(const VideoEncodeAccelerator::Config::SpatialLayer& l,
-                const VideoEncodeAccelerator::Config::SpatialLayer& r) {
-  return l.width == r.width && l.height == r.height &&
-         l.bitrate_bps == r.bitrate_bps && l.framerate == r.framerate &&
-         l.max_qp == r.max_qp &&
-         l.num_of_temporal_layers == r.num_of_temporal_layers;
-}
+                const VideoEncodeAccelerator::Config::SpatialLayer& r) =
+    default;
 
 bool operator==(const VideoEncodeAccelerator::Config& l,
                 const VideoEncodeAccelerator::Config& r) {

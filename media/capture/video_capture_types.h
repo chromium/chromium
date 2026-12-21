@@ -296,10 +296,7 @@ struct CAPTURE_EXPORT VideoCaptureFormat {
   // in media::Limits.
   bool IsValid() const;
 
-  bool operator==(const VideoCaptureFormat& other) const {
-    return frame_size == other.frame_size && frame_rate == other.frame_rate &&
-           pixel_format == other.pixel_format;
-  }
+  bool operator==(const VideoCaptureFormat& other) const = default;
 
   gfx::Size frame_size;
   float frame_rate;
@@ -328,11 +325,7 @@ struct CAPTURE_EXPORT VideoCaptureParams {
 
     std::string ToString() const;
 
-    bool operator==(const SuggestedConstraints& other) const {
-      return min_frame_size == other.min_frame_size &&
-             max_frame_size == other.max_frame_size &&
-             fixed_aspect_ratio == other.fixed_aspect_ratio;
-    }
+    bool operator==(const SuggestedConstraints& other) const = default;
   };
 
   VideoCaptureParams();

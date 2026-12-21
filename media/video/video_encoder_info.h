@@ -33,6 +33,9 @@ struct MEDIA_EXPORT ResolutionRateLimit {
                       uint32_t max_framerate_denominator);
   ~ResolutionRateLimit();
 
+  friend MEDIA_EXPORT bool operator==(const ResolutionRateLimit& lhs,
+                                      const ResolutionRateLimit& rhs);
+
   gfx::Size frame_size;
   int min_start_bitrate_bps = 0;
   int min_bitrate_bps = 0;
@@ -40,9 +43,6 @@ struct MEDIA_EXPORT ResolutionRateLimit {
   uint32_t max_framerate_numerator = 0;
   uint32_t max_framerate_denominator = 0;
 };
-
-MEDIA_EXPORT bool operator==(const ResolutionRateLimit& lhs,
-                             const ResolutionRateLimit& rhs);
 
 struct MEDIA_EXPORT VideoEncoderInfo {
   static constexpr size_t kMaxSpatialLayers = 5;

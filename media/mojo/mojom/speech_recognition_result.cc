@@ -17,10 +17,7 @@ HypothesisParts& HypothesisParts::operator=(const HypothesisParts&) = default;
 HypothesisParts& HypothesisParts::operator=(HypothesisParts&&) = default;
 HypothesisParts::~HypothesisParts() = default;
 
-bool HypothesisParts::operator==(const HypothesisParts& rhs) const {
-  return text == rhs.text &&
-         hypothesis_part_offset == rhs.hypothesis_part_offset;
-}
+bool HypothesisParts::operator==(const HypothesisParts& rhs) const = default;
 
 TimingInformation::TimingInformation() = default;
 TimingInformation::TimingInformation(const TimingInformation&) = default;
@@ -60,9 +57,6 @@ SpeechRecognitionResult& SpeechRecognitionResult::operator=(
 SpeechRecognitionResult::~SpeechRecognitionResult() = default;
 
 bool SpeechRecognitionResult::operator==(
-    const SpeechRecognitionResult& rhs) const {
-  return transcription == rhs.transcription && is_final == rhs.is_final &&
-         timing_information == rhs.timing_information;
-}
+    const SpeechRecognitionResult& rhs) const = default;
 
 }  // namespace media

@@ -453,18 +453,14 @@ class MEDIA_EXPORT StableId {
 
   const std::string& Str() const { return id_; }
 
+  friend bool operator==(const StableId& lhs, const StableId& rhs) = default;
+
  private:
   explicit StableId(std::string id) : id_(std::move(id)) {}
 
   std::string id_;
 };
 
-inline bool operator==(const StableId& lhs, const StableId& rhs) {
-  return lhs.Str() == rhs.Str();
-}
-inline bool operator!=(const StableId& lhs, const StableId& rhs) {
-  return lhs.Str() != rhs.Str();
-}
 inline bool operator<(const StableId& lhs, const StableId& rhs) {
   return lhs.Str() < rhs.Str();
 }

@@ -102,26 +102,9 @@ operator+=(const DecodeStatsEntry& right) {
 }
 
 bool operator==(const VideoDecodeStatsDB::VideoDescKey& x,
-                const VideoDecodeStatsDB::VideoDescKey& y) {
-  return x.codec_profile == y.codec_profile && x.size == y.size &&
-         x.frame_rate == y.frame_rate && x.key_system == y.key_system &&
-         x.use_hw_secure_codecs == y.use_hw_secure_codecs;
-}
-bool operator!=(const VideoDecodeStatsDB::VideoDescKey& x,
-                const VideoDecodeStatsDB::VideoDescKey& y) {
-  return !(x == y);
-}
+                const VideoDecodeStatsDB::VideoDescKey& y) = default;
 
 bool operator==(const VideoDecodeStatsDB::DecodeStatsEntry& x,
-                const VideoDecodeStatsDB::DecodeStatsEntry& y) {
-  return x.frames_decoded == y.frames_decoded &&
-         x.frames_dropped == y.frames_dropped &&
-         x.frames_power_efficient == y.frames_power_efficient;
-}
-
-bool operator!=(const VideoDecodeStatsDB::DecodeStatsEntry& x,
-                const VideoDecodeStatsDB::DecodeStatsEntry& y) {
-  return !(x == y);
-}
+                const VideoDecodeStatsDB::DecodeStatsEntry& y) = default;
 
 }  // namespace media

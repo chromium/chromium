@@ -119,7 +119,7 @@ class MEDIA_GPU_EXPORT Fourcc {
 
   explicit constexpr Fourcc(Fourcc::Value fourcc) : value_(fourcc) {}
 
-  bool operator==(const Fourcc& rhs) const { return value_ == rhs.value_; }
+  bool operator==(const Fourcc& rhs) const = default;
 
   // Factory methods:
 
@@ -177,8 +177,6 @@ class MEDIA_GPU_EXPORT Fourcc {
  private:
   Value value_ = Fourcc::Value::UNDEFINED;
 };
-
-MEDIA_GPU_EXPORT bool operator!=(const Fourcc& lhs, const Fourcc& rhs);
 
 }  // namespace media
 

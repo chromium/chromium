@@ -33,17 +33,7 @@ struct CAPTURE_EXPORT VideoCaptureFeedback {
       float max_framerate_fps = std::numeric_limits<float>::infinity(),
       int max_pixels = std::numeric_limits<int>::max());
 
-  bool operator==(const VideoCaptureFeedback& other) const {
-    return resource_utilization == other.resource_utilization &&
-           max_pixels == other.max_pixels &&
-           max_framerate_fps == other.max_framerate_fps &&
-           require_mapped_frame == other.require_mapped_frame &&
-           frame_id == other.frame_id;
-  }
-
-  bool operator!=(const VideoCaptureFeedback& other) const {
-    return !(*this == other);
-  }
+  bool operator==(const VideoCaptureFeedback& other) const = default;
 
   VideoCaptureFeedback& WithUtilization(float utilization);
   VideoCaptureFeedback& WithMaxFramerate(float max_framerate_fps);

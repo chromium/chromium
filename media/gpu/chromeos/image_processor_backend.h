@@ -56,12 +56,7 @@ class MEDIA_GPU_EXPORT ImageProcessorBackend {
                const VideoFrame::StorageType storage_type);
     ~PortConfig();
 
-    bool operator==(const PortConfig& other) const {
-      return fourcc == other.fourcc && size == other.size &&
-             planes == other.planes && visible_rect == other.visible_rect &&
-             storage_type == other.storage_type;
-    }
-    bool operator!=(const PortConfig& other) const { return !(*this == other); }
+    bool operator==(const PortConfig& other) const = default;
 
     // Output human readable string of PortConfig.
     // Example:

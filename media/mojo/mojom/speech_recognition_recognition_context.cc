@@ -15,9 +15,7 @@ SpeechRecognitionPhrase::SpeechRecognitionPhrase(
 SpeechRecognitionPhrase::~SpeechRecognitionPhrase() = default;
 
 bool SpeechRecognitionPhrase::operator==(
-    const SpeechRecognitionPhrase& rhs) const {
-  return phrase == rhs.phrase && boost == rhs.boost;
-}
+    const SpeechRecognitionPhrase& rhs) const = default;
 
 SpeechRecognitionRecognitionContext::SpeechRecognitionRecognitionContext() =
     default;
@@ -30,8 +28,6 @@ SpeechRecognitionRecognitionContext::~SpeechRecognitionRecognitionContext() =
     default;
 
 bool SpeechRecognitionRecognitionContext::operator==(
-    const SpeechRecognitionRecognitionContext& rhs) const {
-  return phrases == rhs.phrases;
-}
+    const SpeechRecognitionRecognitionContext& rhs) const = default;
 
 }  // namespace media

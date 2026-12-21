@@ -318,12 +318,7 @@ MidiManagerAlsa::MidiPort::Id::Id(const Id&) = default;
 
 MidiManagerAlsa::MidiPort::Id::~Id() = default;
 
-bool MidiManagerAlsa::MidiPort::Id::operator==(const Id& rhs) const {
-  return (bus_ == rhs.bus_) && (vendor_id_ == rhs.vendor_id_) &&
-         (model_id_ == rhs.model_id_) &&
-         (usb_interface_num_ == rhs.usb_interface_num_) &&
-         (serial_ == rhs.serial_);
-}
+bool MidiManagerAlsa::MidiPort::Id::operator==(const Id& rhs) const = default;
 
 bool MidiManagerAlsa::MidiPort::Id::empty() const {
   return bus_.empty() && vendor_id_.empty() && model_id_.empty() &&

@@ -46,10 +46,7 @@ bool SegmentStream::SegmentIndex::operator<=(
 }
 
 bool SegmentStream::SegmentIndex::operator==(
-    const SegmentStream::SegmentIndex& other) const {
-  return discontinuity_sequence_ == other.discontinuity_sequence_ &&
-         media_sequence_ == other.media_sequence_;
-}
+    const SegmentStream::SegmentIndex& other) const = default;
 
 bool SegmentStream::SegmentIndex::operator>(
     const SegmentStream::SegmentIndex& other) const {

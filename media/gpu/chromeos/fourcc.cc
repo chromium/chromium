@@ -324,10 +324,6 @@ std::optional<Fourcc> Fourcc::ToSinglePlanar() const {
   }
 }
 
-bool operator!=(const Fourcc& lhs, const Fourcc& rhs) {
-  return !(lhs == rhs);
-}
-
 bool Fourcc::IsMultiPlanar() const {
   switch (value_) {
     case YU12:

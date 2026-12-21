@@ -144,28 +144,10 @@ std::string WebrtcVideoStatsDB::VideoStats::ToLogString() const {
 }
 
 bool operator==(const WebrtcVideoStatsDB::VideoDescKey& x,
-                const WebrtcVideoStatsDB::VideoDescKey& y) {
-  return x.is_decode_stats == y.is_decode_stats &&
-         x.codec_profile == y.codec_profile &&
-         x.hardware_accelerated == y.hardware_accelerated &&
-         x.pixels == y.pixels;
-}
-bool operator!=(const WebrtcVideoStatsDB::VideoDescKey& x,
-                const WebrtcVideoStatsDB::VideoDescKey& y) {
-  return !(x == y);
-}
+                const WebrtcVideoStatsDB::VideoDescKey& y) = default;
 
 bool operator==(const WebrtcVideoStatsDB::VideoStats& x,
-                const WebrtcVideoStatsDB::VideoStats& y) {
-  return x.timestamp == y.timestamp &&
-         x.frames_processed == y.frames_processed &&
-         x.key_frames_processed == y.key_frames_processed &&
-         x.p99_processing_time_ms == y.p99_processing_time_ms;
-}
-bool operator!=(const WebrtcVideoStatsDB::VideoStats& x,
-                const WebrtcVideoStatsDB::VideoStats& y) {
-  return !(x == y);
-}
+                const WebrtcVideoStatsDB::VideoStats& y) = default;
 
 // static
 base::TimeDelta WebrtcVideoStatsDB::GetMaxTimeToKeepStats() {

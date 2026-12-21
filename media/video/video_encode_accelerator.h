@@ -50,6 +50,9 @@ struct MEDIA_EXPORT DropFrameMetadata final {
 //                  reference any reference buffer containing a frame with
 //                  temporal_idx > 0.
 struct MEDIA_EXPORT H264Metadata final {
+  friend MEDIA_EXPORT bool operator==(const H264Metadata& l,
+                                      const H264Metadata& r);
+
   uint8_t temporal_idx = 0;
   bool layer_sync = false;
 };
@@ -63,6 +66,9 @@ struct MEDIA_EXPORT H264Metadata final {
 //                  reference any reference buffer containing a frame with
 //                  temporal_idx > 0.
 struct MEDIA_EXPORT Vp8Metadata final {
+  friend MEDIA_EXPORT bool operator==(const Vp8Metadata& l,
+                                      const Vp8Metadata& r);
+
   bool non_reference = false;
   uint8_t temporal_idx = 0;
   bool layer_sync = false;
@@ -116,6 +122,9 @@ struct MEDIA_EXPORT Vp9Metadata final {
 
 // Metadata for filling webrtc::CodecSpecificInfo.generic_frame_info.
 struct MEDIA_EXPORT SVCGenericMetadata final {
+  friend MEDIA_EXPORT bool operator==(const SVCGenericMetadata& l,
+                                      const SVCGenericMetadata& r);
+
   // True iff the reference dependency follows any of the scalability modes
   // defined in https://www.w3.org/TR/webrtc-svc/#dependencydiagrams*.
   // Otherwise, set |follow_svc_spec| to false and fill the accurate
@@ -135,6 +144,8 @@ struct MEDIA_EXPORT SVCGenericMetadata final {
 };
 
 struct MEDIA_EXPORT YuvPsnr final {
+  friend MEDIA_EXPORT bool operator==(const YuvPsnr& l, const YuvPsnr& r);
+
   double y;
   double u;
   double v;
@@ -257,6 +268,9 @@ class MEDIA_EXPORT VideoEncodeAccelerator {
     enum class EncoderType { kHardware, kSoftware, kNoPreference };
 
     struct MEDIA_EXPORT SpatialLayer {
+      friend MEDIA_EXPORT bool operator==(const SpatialLayer& l,
+                                          const SpatialLayer& r);
+
       // The encoder dimension of the spatial layer.
       int32_t width = 0;
       int32_t height = 0;
@@ -546,14 +560,9 @@ class MEDIA_EXPORT VideoEncodeAccelerator {
 
 MEDIA_EXPORT bool operator==(const VideoEncodeAccelerator::SupportedProfile& l,
                              const VideoEncodeAccelerator::SupportedProfile& r);
-MEDIA_EXPORT bool operator==(const Vp8Metadata& l, const Vp8Metadata& r);
 MEDIA_EXPORT bool operator==(const Vp9Metadata& l, const Vp9Metadata& r);
-MEDIA_EXPORT bool operator==(const YuvPsnr& l, const YuvPsnr& r);
 MEDIA_EXPORT bool operator==(const BitstreamBufferMetadata& l,
                              const BitstreamBufferMetadata& r);
-MEDIA_EXPORT bool operator==(
-    const VideoEncodeAccelerator::Config::SpatialLayer& l,
-    const VideoEncodeAccelerator::Config::SpatialLayer& r);
 MEDIA_EXPORT bool operator==(const VideoEncodeAccelerator::Config& l,
                              const VideoEncodeAccelerator::Config& r);
 
