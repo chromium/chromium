@@ -484,9 +484,12 @@ std::optional<double> AddressFieldParserNG::FindScoreOfBestMatchingRule(
       // but
       // score(ADDRESS_HOME_STREET_ADDRESS) < score(ADDRESS_HOME_LINE1) +
       //                                      score(ADDRESS_HOME_LINE2)
-      return Match("ADDRESS_LINE_1", 1.6, [](const MatchParams& p) {
-        return MatchParamsWithFieldType(p, FormControlType::kTextArea);
-      });
+      if (field.form_control_type() == FormControlType::kTextArea) {
+        return Match("ADDRESS_LINE_1", 1.6, [](const MatchParams& p) {
+          return MatchParamsWithFieldType(p, FormControlType::kTextArea);
+        });
+      }
+      return Match("ADDRESS_LINE_1", 1.6);
     case ADDRESS_HOME_LINE1:
       return Match("ADDRESS_LINE_1", 1.0);
     case ADDRESS_HOME_LINE2:
@@ -582,9 +585,11 @@ std::optional<double> AddressFieldParserNG::FindScoreOfBestMatchingRule(
       // A bit less than 1.0 to prioritize an address line 2 interpretation.
       // score(street address) + score(company name) <
       //   score(address line 1) + score(address line 2)
-      if (!Match("ADDRESS_LINE_1", 1.0) && !Match("ADDRESS_LINE_2", 1.0) &&
-          !Match("ADDRESS_HOME_APT_NUM", 1.0)) {
-        return Match("COMPANY_NAME", 0.8);
+      if (const std::optional<double> r = Match("COMPANY_NAME", 0.8)) {
+        if (!Match("ADDRESS_LINE_1", 1.0) && !Match("ADDRESS_LINE_2", 1.0) &&
+            !Match("ADDRESS_HOME_APT_NUM", 1.0)) {
+          return r;
+        }
       }
       return std::nullopt;
     case ADDRESS_HOME_STREET_LOCATION_AND_LOCALITY:

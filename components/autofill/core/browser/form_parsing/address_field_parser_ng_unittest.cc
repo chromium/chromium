@@ -582,5 +582,15 @@ TEST_F(AddressFieldParserTestNG, FormFieldParserUsesParsePassWhenNgEnabled) {
   TestClassificationExpectations();
 }
 
+// Tests that a standalone field matching both `COMPANY_NAME` and an address
+// line / apartment pattern is not classified as `COMPANY_NAME` (even when
+// `ADDRESS_HOME_LINE2` is ineligible because no preceding `ADDRESS_HOME_LINE1`
+// exists).
+TEST_F(AddressFieldParserTestNG, CompanyNameExcludedWhenAddressLineMatches) {
+  AddTextFormFieldData("company_apt", "Company / Apartment", UNKNOWN_TYPE);
+  ClassifyAndVerify(ParseResult::kNotParsed, GeoIpCountryCode("US"),
+                    LanguageCode("en"));
+}
+
 }  // namespace
 }  // namespace autofill
