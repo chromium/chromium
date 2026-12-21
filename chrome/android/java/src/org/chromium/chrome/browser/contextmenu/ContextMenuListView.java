@@ -14,6 +14,7 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.contextmenu.ContextMenuCoordinator.ContextMenuItemType;
 import org.chromium.ui.UiUtils;
 import org.chromium.ui.listmenu.KeyboardAccessibleListView;
+import org.chromium.ui.listmenu.ListMenuUtils;
 
 import java.util.Set;
 
@@ -46,9 +47,7 @@ public class ContextMenuListView extends KeyboardAccessibleListView {
     public void setIsFlyout(boolean isFlyout) {
         mIsFlyout = isFlyout;
         if (mIsFlyout && getAdapter() != null && mCalculatedItemWidth == 0) {
-            mCalculatedItemWidth =
-                    UiUtils.computeListAdapterContentDimensions(
-                            getAdapter(), this, Set.of(ContextMenuItemType.HEADER))[0];
+            mCalculatedItemWidth = computeItemWidth(getAdapter());
         }
     }
 
@@ -56,9 +55,23 @@ public class ContextMenuListView extends KeyboardAccessibleListView {
     public void setAdapter(ListAdapter adapter) {
         super.setAdapter(adapter);
         if (adapter != null) {
-            mCalculatedItemWidth =
-                    UiUtils.computeListAdapterContentDimensions(
-                            getAdapter(), this, Set.of(ContextMenuItemType.HEADER))[0];
+            mCalculatedItemWidth = computeItemWidth(adapter);
+        }
+    }
+
+    /**
+     * Clears keyboard shortcut hints on all adapter items and re-measures item width if the menu
+     * content exceeds the available menu width. Must be called after {@link #setAdapter} and before
+     * the menu is shown, never from {@link #onMeasure}.
+     */
+    public void maybeHideShortcutHints() {
+        ListAdapter adapter = getAdapter();
+        if (adapter == null) return;
+
+        int contentWidth = mCalculatedItemWidth + getParentLateralPadding();
+        if (contentWidth > computeMenuWidth(contentWidth)
+                && ListMenuUtils.clearShortcutHints(adapter)) {
+            mCalculatedItemWidth = computeItemWidth(adapter);
         }
     }
 
@@ -75,20 +88,30 @@ public class ContextMenuListView extends KeyboardAccessibleListView {
      * @return The width of the context menu in pixels
      */
     private int calculateWidth() {
-        final int windowWidthPx = getResources().getDisplayMetrics().widthPixels;
-
-        // This ListView is inside a FrameLayout (context_menu_frame) with a background drawable.
-        // The background may have padding that we need to account for when calculating width.
-        final View frame = ((View) getParent().getParent());
-        assert frame.getId() == R.id.context_menu_frame;
-        final int parentLateralPadding = frame.getPaddingLeft() + frame.getPaddingRight();
-
+        final int parentLateralPadding = getParentLateralPadding();
         int contentWidth = mCalculatedItemWidth + parentLateralPadding;
-        int maxAllowedWidth = mIsFlyout ? mFlyoutMaxWidth : mMaxWidth;
-        int menuWidth =
-                UiUtils.computeMenuWidth(
-                        contentWidth, mMinWidth, maxAllowedWidth, mLateralMargin, windowWidthPx);
+        int menuWidth = computeMenuWidth(contentWidth);
 
         return Math.max(0, menuWidth - parentLateralPadding);
+    }
+
+    private int computeItemWidth(ListAdapter adapter) {
+        return ListMenuUtils.computeMenuContentDimensions(
+                adapter, this, Set.of(ContextMenuItemType.HEADER))[0];
+    }
+
+    private int getParentLateralPadding() {
+        // This ListView is inside a FrameLayout (context_menu_frame) with a background drawable.
+        // The background may have padding that we need to account for when calculating width.
+        final View frame = (View) getParent().getParent();
+        assert frame.getId() == R.id.context_menu_frame;
+        return frame.getPaddingLeft() + frame.getPaddingRight();
+    }
+
+    private int computeMenuWidth(int contentWidth) {
+        final int windowWidthPx = getResources().getDisplayMetrics().widthPixels;
+        int maxAllowedWidth = mIsFlyout ? mFlyoutMaxWidth : mMaxWidth;
+        return UiUtils.computeMenuWidth(
+                contentWidth, mMinWidth, maxAllowedWidth, mLateralMargin, windowWidthPx);
     }
 }

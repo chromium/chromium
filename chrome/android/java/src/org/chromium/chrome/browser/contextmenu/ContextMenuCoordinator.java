@@ -288,6 +288,7 @@ public class ContextMenuCoordinator implements ContextMenuUi, FlyoutHandler<Cont
 
         ContextMenuListView listView = menu.findViewById(R.id.context_menu_list_view);
         listView.setAdapter(adapter);
+        listView.maybeHideShortcutHints();
 
         listView.setItemsCanFocus(true);
         // Set the fading edge for context menu. This is guarded by drag and drop feature flag, but

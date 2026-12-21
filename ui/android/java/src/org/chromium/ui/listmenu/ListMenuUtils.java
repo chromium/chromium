@@ -9,6 +9,7 @@ import static org.chromium.ui.listmenu.ListMenuItemProperties.ENABLED;
 import static org.chromium.ui.listmenu.ListMenuItemProperties.HOVER_LISTENER;
 import static org.chromium.ui.listmenu.ListMenuItemProperties.IS_HIGHLIGHTED;
 import static org.chromium.ui.listmenu.ListMenuItemProperties.KEY_LISTENER;
+import static org.chromium.ui.listmenu.ListMenuItemProperties.SHORTCUT_TEXT;
 import static org.chromium.ui.listmenu.ListMenuItemProperties.TITLE;
 import static org.chromium.ui.listmenu.ListMenuItemProperties.TITLE_ID;
 import static org.chromium.ui.listmenu.ListMenuSubmenuItemProperties.IS_EXPANDED;
@@ -19,6 +20,7 @@ import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
 import android.view.View;
 import android.view.View.MeasureSpec;
 import android.view.ViewGroup;
@@ -391,6 +393,48 @@ public class ListMenuUtils {
                         ? Math.max(maxRowWidth, maxLabelAreaWidth + maxShortcutWidth)
                         : maxRowWidth;
         return new int[] {contentWidth, totalHeight};
+    }
+
+    /**
+     * Clears {@link ListMenuItemProperties#SHORTCUT_TEXT} on all {@link ListItem}s in {@code
+     * adapter} that have a non-empty shortcut hint.
+     *
+     * @param adapter The adapter whose items should have shortcut hints cleared.
+     * @return Whether at least one item's shortcut hint was cleared.
+     */
+    public static boolean clearShortcutHints(ListAdapter adapter) {
+        boolean cleared = false;
+        for (int i = 0; i < adapter.getCount(); i++) {
+            if (adapter.getItem(i) instanceof ListItem listItem) {
+                cleared |= clearShortcutHint(listItem.model);
+            }
+        }
+        return cleared;
+    }
+
+    /**
+     * Clears {@link ListMenuItemProperties#SHORTCUT_TEXT} on all {@link ListItem}s in {@code items}
+     * that have a non-empty shortcut hint.
+     *
+     * @param items The items whose shortcut hints should be cleared.
+     * @return Whether at least one item's shortcut hint was cleared.
+     */
+    public static boolean clearShortcutHints(Iterable<ListItem> items) {
+        boolean cleared = false;
+        for (ListItem item : items) {
+            cleared |= clearShortcutHint(item.model);
+        }
+        return cleared;
+    }
+
+    private static boolean clearShortcutHint(@Nullable PropertyModel model) {
+        if (model != null
+                && model.containsKey(SHORTCUT_TEXT)
+                && !TextUtils.isEmpty(model.get(SHORTCUT_TEXT))) {
+            model.set(SHORTCUT_TEXT, null);
+            return true;
+        }
+        return false;
     }
 
     private static int getMeasuredWidthWithMargins(@Nullable View view) {

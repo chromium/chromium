@@ -63,6 +63,7 @@ import org.chromium.ui.widget.ViewRectProvider;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -178,20 +179,42 @@ public abstract class TabOverflowMenuCoordinator<T>
      * @return An int array containing width at index 0 and height at index 1 in pixels.
      */
     protected int[] getDesiredContentDimensions(ListAdapter adapter, ListView listView) {
+        return computeMenuDimensions(adapter, listView, mMenuMaxWidth, /* minItemWidthPx= */ 0);
+    }
+
+    /**
+     * Computes menu content dimensions constrained by {@code maxWidthPx} and window width, ensuring
+     * width is at least {@code minItemWidthPx}. If list items overflow the available width, clears
+     * shortcut hints on {@code adapter} and re-measures.
+     */
+    protected int[] computeMenuDimensions(
+            ListAdapter adapter, ListView listView, int maxWidthPx, int minItemWidthPx) {
         int minWidthPx = mActivity.getResources().getDimensionPixelSize(R.dimen.menu_width_min);
         int marginPx =
                 mActivity.getResources().getDimensionPixelSize(R.dimen.menu_horizontal_margin);
         int windowWidthPx = mActivity.getResources().getDisplayMetrics().widthPixels;
-        int[] contentDimensions = UiUtils.computeListAdapterContentDimensions(adapter, listView);
+        int lateralPaddingPx = listView.getPaddingLeft() + listView.getPaddingRight();
+        int[] contentDimensions =
+                ListMenuUtils.computeMenuContentDimensions(adapter, listView, Set.of());
         int widthPx =
                 UiUtils.computeMenuWidth(
-                        contentDimensions[0]
-                                + listView.getPaddingLeft()
-                                + listView.getPaddingRight(),
+                        Math.max(minItemWidthPx, contentDimensions[0]) + lateralPaddingPx,
                         minWidthPx,
-                        mMenuMaxWidth,
+                        maxWidthPx,
                         marginPx,
                         windowWidthPx);
+        if (contentDimensions[0] + lateralPaddingPx > widthPx
+                && ListMenuUtils.clearShortcutHints(adapter)) {
+            contentDimensions =
+                    ListMenuUtils.computeMenuContentDimensions(adapter, listView, Set.of());
+            widthPx =
+                    UiUtils.computeMenuWidth(
+                            Math.max(minItemWidthPx, contentDimensions[0]) + lateralPaddingPx,
+                            minWidthPx,
+                            maxWidthPx,
+                            marginPx,
+                            windowWidthPx);
+        }
         return new int[] {widthPx, contentDimensions[1]};
     }
 

@@ -95,7 +95,14 @@ public class ChromeSelectionDropdownMenuDelegate
 
         final View contentView = menu.getContentView();
         int maxWidthPx = calculateMaxWidthPx(rootView);
-        int desiredContentWidth = calculateDesiredContentWidth(contentView, menu, maxWidthPx);
+        int lateralPadding = contentView.getPaddingLeft() + contentView.getPaddingRight();
+        int contentWidth = menu.getMaxItemWidth() + lateralPadding;
+        if (maxWidthPx > 0
+                && contentWidth > maxWidthPx
+                && ListMenuUtils.clearShortcutHints(items)) {
+            contentWidth = menu.getMaxItemWidth() + lateralPadding;
+        }
+        int desiredContentWidth = maxWidthPx > 0 ? Math.min(contentWidth, maxWidthPx) : 0;
 
         AnchoredPopupWindow popupWindow =
                 new AnchoredPopupWindow.Builder(
@@ -282,13 +289,6 @@ public class ChromeSelectionDropdownMenuDelegate
         int maxWidthPx = res.getDimensionPixelSize(R.dimen.text_selection_context_menu_max_width);
         int gutterPx =
                 res.getDimensionPixelSize(R.dimen.text_selection_context_menu_viewport_gutter);
-        return Math.min(viewportWidthPx - 2 * gutterPx, maxWidthPx);
-    }
-
-    private static int calculateDesiredContentWidth(
-            View contentView, BasicListMenu menu, int maxWidthPx) {
-        int lateralPadding = contentView.getPaddingLeft() + contentView.getPaddingRight();
-        int desiredContentWidth = menu.getMaxItemWidth() + lateralPadding;
-        return Math.min(desiredContentWidth, maxWidthPx);
+        return Math.max(0, Math.min(viewportWidthPx - 2 * gutterPx, maxWidthPx));
     }
 }

@@ -7,12 +7,15 @@ package org.chromium.chrome.browser.tasks.tab_management;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import static org.chromium.ui.listmenu.ListMenuItemProperties.SHORTCUT_TEXT;
 
 import android.app.Activity;
 import android.content.res.Resources;
@@ -30,6 +33,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.robolectric.annotation.Config;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -48,6 +52,7 @@ import org.chromium.components.browser_ui.widget.ListItemBuilder;
 import org.chromium.components.browser_ui.widget.highlight.ViewHighlighterTestUtils;
 import org.chromium.components.collaboration.CollaborationService;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
+import org.chromium.ui.UiUtils;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
 import org.chromium.ui.listmenu.ListMenuSubmenuItemProperties;
@@ -229,5 +234,50 @@ public class TabOverflowMenuCoordinatorUnitTest {
         assertTrue(ViewHighlighterTestUtils.checkHighlightOff(rowView));
 
         coordinator.destroyMenuForTesting();
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h800dp-mdpi")
+    public void testNarrowWindow_hidesShortcutHints() {
+        var longItem = new ListItemBuilder().withTitle("A".repeat(200)).build();
+        var shortcutItem =
+                new ListItemBuilder().withTitle("B").withShortcutText("Ctrl+Shift+Alt+Del").build();
+        var coordinator =
+                new TestTabOverflowMenuCoordinator(
+                        mActivity,
+                        mTabModelSupplier,
+                        mMultiInstanceManager,
+                        mTabGroupSyncService,
+                        mCollaborationService) {
+                    @Override
+                    public void buildMenuActionItems(ModelList itemList, Integer id) {
+                        itemList.addAll(List.of(longItem, shortcutItem));
+                    }
+
+                    @Override
+                    protected int getMenuWidth(int anchorViewWidthPx) {
+                        return 800;
+                    }
+                };
+        coordinator.buildMenuView(
+                new RectProvider(new Rect(0, 0, 100, 100)),
+                1,
+                true,
+                true,
+                Resources.ID_NULL,
+                HorizontalOrientation.LAYOUT_DIRECTION,
+                mActivity,
+                false);
+        coordinator.getMenuWindowForTesting().show();
+        int width = coordinator.getMenuWindowForTesting().getContentView().getMeasuredWidth();
+        ListView listView = coordinator.getMenuHolder().getListView();
+        int postClearWidth =
+                UiUtils.computeListAdapterContentDimensions(listView.getAdapter(), listView)[0];
+        coordinator.destroyMenuForTesting();
+
+        assertNull(shortcutItem.model.get(SHORTCUT_TEXT));
+        int margin = mActivity.getResources().getDimensionPixelSize(R.dimen.menu_horizontal_margin);
+        assertTrue(postClearWidth <= 320 - 2 * margin);
+        assertEquals(postClearWidth, width);
     }
 }

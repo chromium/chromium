@@ -117,6 +117,7 @@ import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.hierarchicalmenu.HierarchicalMenuController;
 import org.chromium.ui.listmenu.ListItemType;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
+import org.chromium.ui.listmenu.ListMenuUtils;
 import org.chromium.ui.listmenu.ListSectionDividerProperties;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
@@ -127,6 +128,7 @@ import org.chromium.url.GURL;
 import java.lang.ref.WeakReference;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 
@@ -2135,7 +2137,7 @@ public class TabGroupContextMenuCoordinatorUnitTest {
         // Also considers list item widths.
         ListAdapter listAdapter = listView.getAdapter();
         int[] contentDimensions =
-                UiUtils.computeListAdapterContentDimensions(listAdapter, listView);
+                ListMenuUtils.computeMenuContentDimensions(listAdapter, listView, Set.of());
         expectedWidth = Math.max(expectedWidth, contentDimensions[0]);
 
         expectedWidth =

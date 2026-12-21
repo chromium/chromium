@@ -90,7 +90,6 @@ import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupColorPickerUtils;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.KeyboardVisibilityDelegate.KeyboardVisibilityListener;
-import org.chromium.ui.UiUtils;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
 import org.chromium.ui.modelutil.MVCListAdapter;
@@ -648,11 +647,8 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
     @Override
     protected int[] getDesiredContentDimensions(ListAdapter adapter, ListView listView) {
         boolean isInSubmenu = (adapter.getItemViewType(0) == SUBMENU_HEADER);
-        int minWidth = getDimensionPixelSize(R.dimen.menu_width_min);
         int absoluteMaxWidth =
                 getDimensionPixelSize(R.dimen.tab_strip_group_context_menu_max_width);
-        int margin = getDimensionPixelSize(R.dimen.menu_horizontal_margin);
-        int windowWidth = mContext.getResources().getDisplayMetrics().widthPixels;
 
         int maxItemWidth = 0;
 
@@ -676,17 +672,7 @@ public class TabGroupContextMenuCoordinator extends TabStripReorderingHelper<Tab
             }
         }
 
-        int[] contentDimensions = UiUtils.computeListAdapterContentDimensions(adapter, listView);
-        maxItemWidth = Math.max(maxItemWidth, contentDimensions[0]);
-
-        int width =
-                UiUtils.computeMenuWidth(
-                        maxItemWidth + listView.getPaddingLeft() + listView.getPaddingRight(),
-                        minWidth,
-                        absoluteMaxWidth,
-                        margin,
-                        windowWidth);
-        return new int[] {width, contentDimensions[1]};
+        return computeMenuDimensions(adapter, listView, absoluteMaxWidth, maxItemWidth);
     }
 
     private void setScrollabilityAndSize(ListView listView, ListAdapter listAdapter) {

@@ -5,6 +5,8 @@
 package org.chromium.ui.listmenu;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.view.View;
@@ -306,5 +308,32 @@ public class ListMenuItemAdapterUnitTest {
         assertEquals(
                 submenuRow.getMeasuredWidth(),
                 ListMenuUtils.computeMenuContentDimensions(adapter, mParent, Set.of())[0]);
+    }
+
+    @Test
+    public void testClearShortcutHints() {
+        PropertyModel model =
+                new PropertyModel.Builder(ListMenuItemProperties.ALL_KEYS)
+                        .with(ListMenuItemProperties.SHORTCUT_TEXT, "Ctrl+T")
+                        .build();
+        PropertyModel emptyModel =
+                new PropertyModel.Builder(ListMenuItemProperties.ALL_KEYS)
+                        .with(ListMenuItemProperties.SHORTCUT_TEXT, "")
+                        .build();
+        ModelList items = new ModelList();
+        items.add(new ListItem(ListItemType.MENU_ITEM, model));
+        items.add(new ListItem(ListItemType.MENU_ITEM, emptyModel));
+        items.add(BasicListMenu.buildMenuDivider(/* isIncognito= */ false));
+        ModelListAdapter adapter = ListMenuUtils.createAdapter(items);
+
+        assertTrue(ListMenuUtils.clearShortcutHints(adapter));
+        assertNull(model.get(ListMenuItemProperties.SHORTCUT_TEXT));
+        assertEquals("", emptyModel.get(ListMenuItemProperties.SHORTCUT_TEXT));
+        assertFalse(ListMenuUtils.clearShortcutHints(adapter));
+
+        model.set(ListMenuItemProperties.SHORTCUT_TEXT, "Ctrl+C");
+        assertTrue(ListMenuUtils.clearShortcutHints(items));
+        assertNull(model.get(ListMenuItemProperties.SHORTCUT_TEXT));
+        assertFalse(ListMenuUtils.clearShortcutHints(items));
     }
 }

@@ -445,7 +445,8 @@ public class TabStripContextMenuCoordinator {
         // DesiredContentWidth. This ensures that each context menu item is always one line long,
         // and does not wrap to 2 or more lines for long strings.
         int[] contentDimensions =
-                UiUtils.computeListAdapterContentDimensions(adapter, touchTrackingListView);
+                ListMenuUtils.computeMenuContentDimensions(
+                        adapter, touchTrackingListView, Set.of());
         int minWidthPx =
                 context.getResources()
                         .getDimensionPixelSize(R.dimen.tab_strip_context_menu_min_width);
@@ -454,9 +455,19 @@ public class TabStripContextMenuCoordinator {
                         .getDimensionPixelSize(R.dimen.tab_strip_context_menu_max_width);
         int marginPx = context.getResources().getDimensionPixelSize(R.dimen.menu_horizontal_margin);
         int windowWidthPx = context.getResources().getDisplayMetrics().widthPixels;
+        int contentWidthPx = contentDimensions[0];
         int popupWidthPx =
                 UiUtils.computeMenuWidth(
-                        contentDimensions[0], minWidthPx, maxWidthPx, marginPx, windowWidthPx);
+                        contentWidthPx, minWidthPx, maxWidthPx, marginPx, windowWidthPx);
+        // If the content is too wide, clear shortcut hints and re-measure if any were removed.
+        if (contentWidthPx > popupWidthPx && ListMenuUtils.clearShortcutHints(adapter)) {
+            contentWidthPx =
+                    ListMenuUtils.computeMenuContentDimensions(
+                            adapter, touchTrackingListView, Set.of())[0];
+            popupWidthPx =
+                    UiUtils.computeMenuWidth(
+                            contentWidthPx, minWidthPx, maxWidthPx, marginPx, windowWidthPx);
+        }
 
         return new AnchoredPopupWindow.Builder(
                         context, decorView, background, () -> contentView, anchorViewRectProvider)

@@ -57,6 +57,7 @@ import org.chromium.content.browser.webcontents.WebContentsImpl;
 import org.chromium.content_public.browser.Visibility;
 import org.chromium.content_public.browser.WebContentsObserver;
 import org.chromium.content_public.common.ContentFeatures;
+import org.chromium.ui.UiUtils;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.base.ViewAndroidDelegate;
 import org.chromium.ui.base.WindowAndroid;
@@ -72,6 +73,7 @@ import org.chromium.url.GURL;
 
 import java.lang.ref.WeakReference;
 import java.util.List;
+import java.util.Set;
 
 /** Unit tests for the context menu. Use density=mdpi so the screen density is 1. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -476,6 +478,38 @@ public class ContextMenuCoordinatorTest {
         Assert.assertTrue(listView.onKeyDown(KeyEvent.KEYCODE_TAB, shiftTab));
         Assert.assertEquals(2, listView.getSelectedItemPosition());
         Assert.assertTrue(shareMainItem.hasFocus());
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h800dp-mdpi")
+    public void testNarrowWindowHidesShortcutHints() {
+        PropertyModel longTitleModel =
+                new PropertyModel.Builder(ListMenuItemProperties.ALL_KEYS)
+                        .with(TITLE, "A".repeat(200))
+                        .with(ENABLED, true)
+                        .build();
+        PropertyModel shortcutModel =
+                new PropertyModel.Builder(ListMenuItemProperties.ALL_KEYS)
+                        .with(TITLE, "Open")
+                        .with(ListMenuItemProperties.SHORTCUT_TEXT, "Ctrl+Shift+Alt+Del")
+                        .with(ENABLED, true)
+                        .build();
+        ModelList modelList = new ModelList();
+        modelList.add(new ListItem(MENU_ITEM, longTitleModel));
+        modelList.add(new ListItem(MENU_ITEM, shortcutModel));
+
+        displayContextMenuDialogAtLocation(100, 200, List.of(modelList));
+        Assert.assertNull(shortcutModel.get(ListMenuItemProperties.SHORTCUT_TEXT));
+        ContextMenuListView listView = mCoordinator.getListViewsForTest().get(0);
+        listView.measure(
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int postClearWidth =
+                UiUtils.computeListAdapterContentDimensions(
+                        listView.getAdapter(),
+                        listView,
+                        Set.of(ContextMenuCoordinator.ContextMenuItemType.HEADER))[0];
+        Assert.assertEquals(postClearWidth, listView.getMeasuredWidth());
     }
 
     private ContextMenuDialog createContextMenuDialogForTest(boolean isPopup) {
