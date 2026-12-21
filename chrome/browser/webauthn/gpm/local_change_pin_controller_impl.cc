@@ -16,7 +16,6 @@
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "chrome/browser/webauthn/gpm_pin_availability.h"
 #include "chrome/browser/webauthn/gpm_pin_service.h"
 #include "chrome/browser/webauthn/gpm_pin_service_factory.h"
 #include "components/device_event_log/device_event_log.h"
@@ -95,15 +94,13 @@ void LocalChangePinControllerImpl::IsChangePinFlowAvailable(
     return;
   }
 
-  // TODO(crbug.com/587265895): Evaluate reading cached local PIN state on
-  // Settings page open and fetching server state when the user clicks Change
-  // PIN once GpmPinService exposes cached local state.
-  gpm_pin_service_->FetchPinState(
-      primary_account,
-      base::BindOnce([](std::optional<GpmPinService::PinState> state) {
-        return state.has_value() &&
-               state->availability != GpmPinAvailability::kGpmPinUnset;
-      }).Then(std::move(callback)));
+  // Opening Settings shouldn't trigger a network request.
+  // TODO(crbug.com/587265895): Consider fetching fresh PIN state when the user
+  // clicks Change PIN.
+  gpm_pin_service_->HasCachedPin(
+      primary_account, base::BindOnce([](std::optional<bool> has_pin) {
+                         return has_pin.value_or(false);
+                       }).Then(std::move(callback)));
 }
 
 void LocalChangePinControllerImpl::StartChangePin(SuccessCallback callback) {

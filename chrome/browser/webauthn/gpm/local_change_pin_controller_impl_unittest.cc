@@ -20,7 +20,6 @@
 #include "build/build_config.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/webauthn/authenticator_request_dialog_model.h"
-#include "chrome/browser/webauthn/gpm_pin_availability.h"
 #include "chrome/browser/webauthn/gpm_pin_service.h"
 #include "chrome/browser/webauthn/gpm_pin_service_factory.h"
 #include "chrome/browser/webauthn/mock_gpm_pin_service.h"
@@ -172,11 +171,11 @@ TEST_F(LocalChangePinControllerImplTest,
 }
 
 TEST_F(LocalChangePinControllerImplTest,
-       IsChangePinFlowAvailableFalseWhenPinStateFetchFails) {
+       IsChangePinFlowAvailableFalseWhenCacheCheckFails) {
   CoreAccountInfo account = SignInPrimaryAccount();
   LocalChangePinControllerImpl* ctrl = controller();
 
-  EXPECT_CALL(mock_pin_service(), FetchPinState(Eq(account), _))
+  EXPECT_CALL(mock_pin_service(), HasCachedPin(Eq(account), _))
       .WillOnce(RunOnceCallback<1>(std::nullopt));
 
   base::test::TestFuture<bool> future;
@@ -185,13 +184,12 @@ TEST_F(LocalChangePinControllerImplTest,
 }
 
 TEST_F(LocalChangePinControllerImplTest,
-       IsChangePinFlowAvailableFalseWhenPinUnset) {
+       IsChangePinFlowAvailableFalseWhenNoPinIsCached) {
   CoreAccountInfo account = SignInPrimaryAccount();
   LocalChangePinControllerImpl* ctrl = controller();
 
-  EXPECT_CALL(mock_pin_service(), FetchPinState(Eq(account), _))
-      .WillOnce(RunOnceCallback<1>(GpmPinService::PinState{
-          .availability = GpmPinAvailability::kGpmPinUnset}));
+  EXPECT_CALL(mock_pin_service(), HasCachedPin(Eq(account), _))
+      .WillOnce(RunOnceCallback<1>(false));
 
   base::test::TestFuture<bool> future;
   ctrl->IsChangePinFlowAvailable(future.GetCallback());
@@ -199,27 +197,12 @@ TEST_F(LocalChangePinControllerImplTest,
 }
 
 TEST_F(LocalChangePinControllerImplTest,
-       IsChangePinFlowAvailableTrueWhenPinUsable) {
+       IsChangePinFlowAvailableTrueWhenPinIsCached) {
   CoreAccountInfo account = SignInPrimaryAccount();
   LocalChangePinControllerImpl* ctrl = controller();
 
-  EXPECT_CALL(mock_pin_service(), FetchPinState(Eq(account), _))
-      .WillOnce(RunOnceCallback<1>(GpmPinService::PinState{
-          .availability = GpmPinAvailability::kGpmPinSetAndUsable}));
-
-  base::test::TestFuture<bool> future;
-  ctrl->IsChangePinFlowAvailable(future.GetCallback());
-  EXPECT_TRUE(future.Get());
-}
-
-TEST_F(LocalChangePinControllerImplTest,
-       IsChangePinFlowAvailableTrueWhenPinSetButUnusable) {
-  CoreAccountInfo account = SignInPrimaryAccount();
-  LocalChangePinControllerImpl* ctrl = controller();
-
-  EXPECT_CALL(mock_pin_service(), FetchPinState(Eq(account), _))
-      .WillOnce(RunOnceCallback<1>(GpmPinService::PinState{
-          .availability = GpmPinAvailability::kGpmPinSetButNotUsable}));
+  EXPECT_CALL(mock_pin_service(), HasCachedPin(Eq(account), _))
+      .WillOnce(RunOnceCallback<1>(true));
 
   base::test::TestFuture<bool> future;
   ctrl->IsChangePinFlowAvailable(future.GetCallback());
