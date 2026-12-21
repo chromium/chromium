@@ -662,6 +662,57 @@ TEST_F(SearchboxHandlerTest, AvailableKeywordModels) {
   EXPECT_FALSE(has_keyword(deactivated_models, "inactive.com"));
 }
 
+TEST_F(SearchboxHandlerTest, CreateInputKeywordModelWithCustomIcon) {
+  TemplateURLData data;
+  data.SetShortName(u"Gemini");
+  data.SetKeyword(u"@gemini");
+  data.SetURL("https://gemini.google.com/prompt?q={searchTerms}");
+  data.starter_pack_id =
+      static_cast<int>(template_url_starter_pack_data::StarterPackId::kGemini);
+  TemplateURL turl(data);
+
+  auto model = SearchboxHandler::CreateInputKeywordModel(
+      searchbox::mojom::KeywordType::kInKeyword, u"@gemini", &turl);
+  ASSERT_TRUE(model);
+  EXPECT_EQ(model->type, searchbox::mojom::KeywordType::kInKeyword);
+  EXPECT_EQ(model->keyword, "@gemini");
+  EXPECT_EQ(model->display_text, "Ask Gemini");
+  EXPECT_EQ(model->icon_path,
+            features::IsWebUIRoundedIconsEnabled()
+                ? "//resources/cr_components/searchbox/icons/spark.svg"
+                : "//resources/cr_components/searchbox/icons/spark_old.svg");
+  EXPECT_EQ(model->placeholder, "Enter a question");
+}
+
+TEST_F(SearchboxHandlerTest, CreateInputKeywordModelWithDefaultSearchIcon) {
+  TemplateURLData data;
+  data.SetShortName(u"Google");
+  data.SetKeyword(u"google.com");
+  data.SetURL("https://www.google.com/search?q={searchTerms}");
+  TemplateURL turl(data);
+
+  auto model = SearchboxHandler::CreateInputKeywordModel(
+      searchbox::mojom::KeywordType::kChip, u"google.com", &turl);
+  ASSERT_TRUE(model);
+  EXPECT_EQ(model->type, searchbox::mojom::KeywordType::kChip);
+  EXPECT_EQ(model->keyword, "google.com");
+  EXPECT_EQ(model->display_text, "Search Google");
+  EXPECT_EQ(model->icon_path, "");
+  EXPECT_EQ(model->placeholder, "");
+}
+
+TEST_F(SearchboxHandlerTest,
+       CreateInputKeywordModelFallsBackToRawKeywordWhenEngineMissing) {
+  auto model = SearchboxHandler::CreateInputKeywordModel(
+      searchbox::mojom::KeywordType::kInKeyword, u"removed.example", nullptr);
+  ASSERT_TRUE(model);
+  EXPECT_EQ(model->type, searchbox::mojom::KeywordType::kInKeyword);
+  EXPECT_EQ(model->keyword, "removed.example");
+  EXPECT_EQ(model->display_text, "removed.example");
+  EXPECT_EQ(model->icon_path, "");
+  EXPECT_EQ(model->placeholder, "");
+}
+
 TEST_F(SearchboxHandlerTest, GetWebUIDataSourceDictLensSearchHint) {
   // 1. Default state: flag disabled.
   {

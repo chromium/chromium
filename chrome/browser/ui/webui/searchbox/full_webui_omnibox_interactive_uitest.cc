@@ -221,6 +221,7 @@
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/base/ozone_buildflags.h"
 #include "ui/base/test/ui_controls.h"
+#include "ui/base/ui_base_features.h"
 #include "ui/compositor/layer.h"
 #include "ui/display/screen.h"
 #include "ui/events/event.h"
@@ -3801,6 +3802,73 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
       // Verify keyword mode is kept and the popup remains open.
       WaitForEditModelKeywordSelected(true), WaitForWebUIKeywordMode(true),
       WaitForPopupState(OmniboxPopupState::kFull), WaitForPopupShown());
+}
+
+// Verifies that entering keyword mode for a custom-icon keyword (`@gemini`,
+// whose icon is the spark) keeps its custom icon, chip label, and placeholder
+// after switching tabs away and back (`OnTabChanged`), and after a window-modal
+// dialog closes and reopens the popup over the keyword draft
+// (`SyncNativeStateToWebUIImpl`). See b/595349619.
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
+                       KeywordModeIconSurvivesTabSwitchAndPopupReopen) {
+  const DeepQuery kInputKeywordChip = {"omnibox-full-app",
+                                       "omnibox-popup-searchbox",
+                                       "cr-searchbox-input", "#keyword"};
+  const std::string expected_spark_icon =
+      features::IsWebUIRoundedIconsEnabled()
+          ? "chrome://resources/cr_components/searchbox/icons/spark.svg"
+          : "chrome://resources/cr_components/searchbox/icons/spark_old.svg";
+  static constexpr char kReadVisibleMaskIconJs[] = R"((el) => {
+    const icon = el.shadowRoot.querySelector('#icon');
+    const favicon = el.shadowRoot.querySelector('#faviconImageContainer');
+    const iconImg = el.shadowRoot.querySelector('#iconImg');
+    if (!icon || icon.hidden || (favicon && !favicon.hidden) ||
+        (iconImg && !iconImg.hidden)) {
+      return '';
+    }
+    return window.getComputedStyle(icon).webkitMaskImage || '';
+  })";
+  auto verify_gemini_keyword_presentation = [&]() {
+    return Steps(WaitForWebUIKeywordMode(true),
+                 WaitForEditModelKeywordSelected(true),
+                 WaitForMatch(kPopupWebView, kInputKeywordChip, "Ask Gemini"),
+                 InAnyContext(CheckJsResultAt(kPopupWebView, kWebUIInput,
+                                              "(el) => el.placeholder",
+                                              "Enter a question")),
+                 WaitForJsConditionAt(kPopupWebView, kWebUIInputIcon,
+                                      "(el) => !!el && el.inKeywordMode && "
+                                      "!!el.maskImage"),
+                 InAnyContext(CheckJsResultAt(
+                     kPopupWebView, kWebUIInputIcon, kReadVisibleMaskIconJs,
+                     testing::HasSubstr(expected_spark_icon))));
+  };
+
+  RunTestSequence(
+      OpenNtpAndWaitForPopupReady(kTab1), WaitForPopupActive(), Do([this]() {
+        search_test_utils::WaitForTemplateURLServiceToLoad(
+            TemplateURLServiceFactory::GetForProfile(browser()->GetProfile()));
+      }),
+      WaitForJsConditionAt(
+          kPopupWebView, kPopupSearchbox,
+          "(el) => !!el?.keywordModeManager?.availableKeywordModels"
+          "?.some(m => m.keyword.toLowerCase() === '@gemini')"),
+      // Enter `@gemini` keyword mode by typing the keyword and pressing Space.
+      InputWebUIText("@gemini"),
+      InAnyContext(SendKeyPress(kPopupWebView, ui::VKEY_SPACE, ui::EF_NONE)),
+      verify_gemini_keyword_presentation(),
+      // Switch away to a second tab and return to Tab 1 (`OnTabChanged`).
+      AddInstrumentedTab(kTab2, GURL("chrome://version/")),
+      WaitForWebContentsReady(kTab2), UninstrumentWebContents(kPopupWebView),
+      SwitchTabAndRestorePopup(kTabStripElementId, 1),
+      verify_gemini_keyword_presentation(),
+      // Type query text so closing the popup via a window-modal dialog clears
+      // the WebUI input, and reopening it (`SyncNativeStateToWebUIImpl`) must
+      // push a fresh `SetInputState` restoring both the text and keyword icon.
+      InputWebUIText("hello"), WaitForOmniboxText(u"hello"),
+      ShowWindowModalDialog(), WaitForPopupDismissed(),
+      CheckPopupState(OmniboxPopupState::kNone), CloseWindowModalDialog(),
+      WaitForPopupShown(), WaitForOmniboxFocus(true),
+      WaitForWebUIInputValue("hello"), verify_gemini_keyword_presentation());
 }
 
 #if BUILDFLAG(IS_MAC)

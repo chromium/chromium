@@ -25,13 +25,13 @@
 #include "chrome/browser/ui/omnibox/omnibox_popup_state_manager.h"
 #include "chrome/browser/ui/omnibox/omnibox_tab_helper.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
-#include "chrome/browser/ui/views/location_bar/selected_keyword_view.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_full_popup_webui_content.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_host.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_view_webui.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_base_content.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_view_views.h"
 #include "chrome/browser/ui/views/tab_contents/chrome_web_contents_view_focus_helper.h"
+#include "chrome/browser/ui/webui/cr_components/searchbox/searchbox_handler.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_handler.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
 #include "chrome/browser/ui/webui/searchbox/webui_omnibox_handler.h"
@@ -39,6 +39,7 @@
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/url_constants.h"
 #include "components/omnibox/browser/searchbox.mojom.h"
+#include "components/search_engines/template_url_service.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
@@ -57,23 +58,19 @@ namespace {
 searchbox::mojom::InputKeywordModelPtr CreateInputKeywordModel(
     KeywordState keyword_state,
     const std::u16string& keyword,
-    const std::u16string& placeholder,
     const TemplateURLService* turl_service) {
   if (keyword_state == KeywordState::kNone) {
     CHECK(keyword.empty());
     return nullptr;
   }
   CHECK(!keyword.empty());
-  auto keyword_model = searchbox::mojom::InputKeywordModel::New();
-  keyword_model->type = keyword_state == KeywordState::kKeyword
-                            ? searchbox::mojom::KeywordType::kInKeyword
-                            : searchbox::mojom::KeywordType::kChip;
-  keyword_model->keyword = base::UTF16ToUTF8(keyword);
-  const auto names =
-      SelectedKeywordView::GetKeywordLabelNames(keyword, turl_service);
-  keyword_model->display_text = base::UTF16ToUTF8(names.full_name);
-  keyword_model->placeholder = base::UTF16ToUTF8(placeholder);
-  return keyword_model;
+  const searchbox::mojom::KeywordType type =
+      keyword_state == KeywordState::kKeyword
+          ? searchbox::mojom::KeywordType::kInKeyword
+          : searchbox::mojom::KeywordType::kChip;
+  const TemplateURL* turl =
+      turl_service ? turl_service->GetTemplateURLForKeyword(keyword) : nullptr;
+  return SearchboxHandler::CreateInputKeywordModel(type, keyword, turl);
 }
 
 }  // namespace
@@ -304,7 +301,6 @@ void OmniboxPopupViewFullWebUI::SyncNativeStateToWebUIImpl(
     searchbox::mojom::InputKeywordModelPtr keyword_model =
         CreateInputKeywordModel(
             edit_model->keyword_state(), edit_model->keyword(),
-            edit_model->keyword_placeholder(),
             controller()->client()->GetTemplateURLService());
     // TODO(crbug.com/497883783): Consider adding a dedicated
     // `SetSelectionRange` IPC method so that when only the selection
@@ -558,7 +554,6 @@ void OmniboxPopupViewFullWebUI::OnTabChanged(content::WebContents* contents) {
     if (model_state) {
       keyword_model = CreateInputKeywordModel(
           model_state->keyword_state, model_state->keyword,
-          model_state->keyword_placeholder,
           controller()->client()->GetTemplateURLService());
     }
     const bool is_tab_switch = !is_first_tab_changed &&

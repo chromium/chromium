@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_UI_WEBUI_CR_COMPONENTS_SEARCHBOX_SEARCHBOX_HANDLER_H_
 
 #include <optional>
+#include <string>
 
 #include "base/feature_list.h"
 #include "base/functional/callback.h"
@@ -45,6 +46,7 @@ class OmniboxController;
 class OmniboxClient;
 class Profile;
 class OmniboxEditModel;
+class TemplateURL;
 class TemplateURLService;
 
 namespace content {
@@ -168,6 +170,16 @@ class SearchboxHandler : public searchbox::mojom::PageHandler,
   static std::string VectorIconToResourceName(const gfx::VectorIcon& icon);
   virtual std::string AutocompleteIconToResourceName(
       const gfx::VectorIcon& icon) const;
+
+  // Builds an `InputKeywordModel` from `keyword` and `template_url` (when
+  // present) so every browser path populates keyword presentation fields
+  // (`display_text`, `icon_path`, `placeholder`) identically. Because this
+  // method is static, keyword icons always use `VectorIconToResourceName()`
+  // and bypass subclass overrides of `AutocompleteIconToResourceName()`.
+  static searchbox::mojom::InputKeywordModelPtr CreateInputKeywordModel(
+      searchbox::mojom::KeywordType type,
+      const std::u16string& keyword,
+      const TemplateURL* template_url);
 
   // Adds file context to the searchbox from the browser.
   virtual void AddFileContextFromBrowser(

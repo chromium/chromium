@@ -883,6 +883,36 @@ std::string SearchboxHandler::AutocompleteIconToResourceName(
   return VectorIconToResourceName(icon);
 }
 
+// static
+searchbox::mojom::InputKeywordModelPtr
+SearchboxHandler::CreateInputKeywordModel(searchbox::mojom::KeywordType type,
+                                          const std::u16string& keyword,
+                                          const TemplateURL* template_url) {
+  std::u16string display_text =
+      template_url ? template_url->GetFullName() : std::u16string();
+  if (display_text.empty()) {
+    display_text = keyword;
+  }
+
+  std::string icon_path;
+  if (template_url) {
+    const gfx::VectorIcon& keyword_icon =
+        searchbox::GetKeywordVectorIcon(*template_url);
+    if (&keyword_icon != &vector_icons::kSearchIcon &&
+        &keyword_icon != &vector_icons::kSearchChromeRefreshOldIcon) {
+      icon_path = VectorIconToResourceName(keyword_icon);
+    }
+  }
+
+  // Construct with all fields explicitly so adding a field to
+  // `InputKeywordModel` breaks the build here instead of letting callers drift.
+  return searchbox::mojom::InputKeywordModel::New(
+      type, base::UTF16ToUTF8(keyword), base::UTF16ToUTF8(display_text),
+      std::move(icon_path),
+      base::UTF16ToUTF8(
+          AutocompleteMatch::GetKeywordPlaceholder(template_url)));
+}
+
 searchbox::mojom::AutocompleteResultPtr
 SearchboxHandler::CreateAutocompleteResult(
     int32_t query_id,
@@ -1433,28 +1463,15 @@ void SearchboxHandler::SendAvailableKeywordModels() {
       continue;
     }
 
-    auto keyword_model = searchbox::mojom::InputKeywordModel::New();
-    keyword_model->type =
+    const searchbox::mojom::KeywordType type =
         (turl->starter_pack_id() !=
              template_url_starter_pack_data::StarterPackId::kNone ||
          turl->featured_by_policy())
             ? searchbox::mojom::KeywordType::kInstant
             : searchbox::mojom::KeywordType::kChip;
-    keyword_model->keyword = base::UTF16ToUTF8(turl->keyword());
-    const auto names =
-        searchbox::GetKeywordLabelNames(turl->keyword(), template_url_service);
-    keyword_model->display_text = names.full_name.empty()
-                                      ? base::UTF16ToUTF8(turl->keyword())
-                                      : base::UTF16ToUTF8(names.full_name);
-    const gfx::VectorIcon& keyword_icon =
-        searchbox::GetKeywordVectorIcon(*turl);
-    if (&keyword_icon != &vector_icons::kSearchIcon &&
-        &keyword_icon != &vector_icons::kSearchChromeRefreshOldIcon) {
-      keyword_model->icon_path = AutocompleteIconToResourceName(keyword_icon);
-    }
-    keyword_model->placeholder =
-        base::UTF16ToUTF8(AutocompleteMatch::GetKeywordPlaceholder(turl));
-    models.push_back(std::move(keyword_model));
+    models.push_back(CreateInputKeywordModel(
+        type, turl->keyword(),
+        template_url_service->GetTemplateURLForKeyword(turl->keyword())));
   }
 
   page_->SetAvailableKeywordModels(std::move(models),
