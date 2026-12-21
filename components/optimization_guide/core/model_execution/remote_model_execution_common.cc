@@ -288,7 +288,11 @@ net::NetworkTrafficAnnotationTag GetNetworkTrafficAnnotation(
       destination: GOOGLE_OWNED_SERVICE
       api_service_name: "chromemodelexecution-pa.googleapis.com"
       data:
-        "The text content of the suspicious page."
+        "The visible text content (which may include the page title) and URL "
+        "of the suspicious web page. When multimodal scam detection is "
+        "enabled, a screenshot of the currently visible viewport of the page "
+        "may also be sent. Captured page content may include visible user "
+        "input."
       internal {
         contacts {
           email: "xinghuilu@chromium.org"
@@ -298,15 +302,18 @@ net::NetworkTrafficAnnotationTag GetNetworkTrafficAnnotation(
         }
       }
       user_data {
+        type: SENSITIVE_URL
         type: WEB_CONTENT
+        type: USER_CONTENT
+        type: IMAGE
       }
-      last_reviewed: "2025-12-04"
+      last_reviewed: "2026-12-18"
     }
     policy {
       cookies_allowed: NO
       setting:
         "Users can enable this feature via the enhanced protection setting "
-        "in Chrome Settings > Privacy and security > Security > Safe Browsing."
+        "in Chrome Settings > Privacy and security > Security > Safe Browsing. "
         "This feature is disabled by default."
       chrome_policy {
         SafeBrowsingProtectionLevel {
