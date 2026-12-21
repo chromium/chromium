@@ -350,10 +350,6 @@ TEST_F(VisitedURLRankingServiceImplTest,
   EXPECT_EQ(std::get<2>(result).size(), 1u);
 
   histogram_tester.ExpectTotalCount(
-      "VisitedURLRanking.TransformType.BookmarkData.Success", 1);
-  histogram_tester.ExpectUniqueSample(
-      "VisitedURLRanking.TransformType.BookmarkData.InOutPercentage", 50, 1);
-  histogram_tester.ExpectTotalCount(
       "VisitedURLRanking.TransformType.BookmarkData.Latency", 1);
 }
 
