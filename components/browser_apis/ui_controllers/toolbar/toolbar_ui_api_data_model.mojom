@@ -62,6 +62,7 @@ enum ContextMenuType {
   kPinnedActionGlicSmartSelection,
   kPinnedActionShowChromeLabs,
   kPinnedActionSidePanelShowGlic,
+  kPinnedActionSidePanelShowTabsFromOtherDevices,
   // App Menu Button
   kAppMenu,
   // Glic Button
@@ -820,6 +821,7 @@ enum PinnedToolbarAction {
   kGlicSmartSelectionToolbar,
   kShowChromeLabs,
   kSidePanelShowGlic,
+  kSidePanelShowTabsFromOtherDevices,
   kDivider,  // A divider; not a clickable action.
 };
 

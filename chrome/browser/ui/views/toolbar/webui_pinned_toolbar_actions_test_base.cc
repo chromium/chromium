@@ -58,7 +58,9 @@ WebUIPinnedToolbarActionsTestBase::WebUIPinnedToolbarActionsTestBase()
 #if BUILDFLAG(IS_CHROMEOS)
            chromeos::features::kFeatureManagementGlic,
 #endif  // BUILDFLAG(IS_CHROMEOS)
-           features::kGlic},
+           features::kGlic,
+           // Facilitate testing kActionSidePanelShowTabsFromOtherDevices
+           features::kTabsFromOtherDevicesSidePanel},
           {}),
       kActionMappings{
           {kActionNewIncognitoWindow,
@@ -127,6 +129,9 @@ WebUIPinnedToolbarActionsTestBase::WebUIPinnedToolbarActionsTestBase()
                kSidePanelShowMerchantTrust},
           {kActionSidePanelShowGlic,
            toolbar_ui_api::mojom::PinnedToolbarAction::kSidePanelShowGlic},
+          {kActionSidePanelShowTabsFromOtherDevices,
+           toolbar_ui_api::mojom::PinnedToolbarAction::
+               kSidePanelShowTabsFromOtherDevices},
       } {
 }
 

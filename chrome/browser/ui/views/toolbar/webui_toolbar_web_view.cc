@@ -925,6 +925,8 @@ void WebUIToolbarWebView::HandleContextMenu(
         kPinnedActionGlicSmartSelection:
     case toolbar_ui_api::mojom::ContextMenuType::kPinnedActionShowChromeLabs:
     case toolbar_ui_api::mojom::ContextMenuType::kPinnedActionSidePanelShowGlic:
+    case toolbar_ui_api::mojom::ContextMenuType::
+        kPinnedActionSidePanelShowTabsFromOtherDevices:
       pinned_toolbar_actions_.HandleContextMenu(menu_type, screen_rect, source);
       break;
     case toolbar_ui_api::mojom::ContextMenuType::kAppMenu:

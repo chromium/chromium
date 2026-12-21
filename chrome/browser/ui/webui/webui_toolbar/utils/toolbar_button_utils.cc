@@ -51,6 +51,8 @@ DECLARE_ELEMENT_IDENTIFIER_VALUE(kToolbarSidePanelShowReadAnythingElementId);
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kToolbarSidePanelShowReadingListElementId);
 DECLARE_ELEMENT_IDENTIFIER_VALUE(
     kToolbarSidePanelShowShoppingInsightsElementId);
+DECLARE_ELEMENT_IDENTIFIER_VALUE(
+    kToolbarSidePanelShowTabsFromOtherDevicesElementId);
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kToolbarTabSearchElementId);
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kToolbarTaskManagerElementId);
 
@@ -77,6 +79,8 @@ DEFINE_ELEMENT_IDENTIFIER_VALUE(kToolbarSidePanelShowMerchantTrustElementId);
 DEFINE_ELEMENT_IDENTIFIER_VALUE(kToolbarSidePanelShowReadAnythingElementId);
 DEFINE_ELEMENT_IDENTIFIER_VALUE(kToolbarSidePanelShowReadingListElementId);
 DEFINE_ELEMENT_IDENTIFIER_VALUE(kToolbarSidePanelShowShoppingInsightsElementId);
+DEFINE_ELEMENT_IDENTIFIER_VALUE(
+    kToolbarSidePanelShowTabsFromOtherDevicesElementId);
 DEFINE_ELEMENT_IDENTIFIER_VALUE(kToolbarTabSearchElementId);
 DEFINE_ELEMENT_IDENTIFIER_VALUE(kToolbarTaskManagerElementId);
 
@@ -107,6 +111,7 @@ base::span<const ui::ElementIdentifier> GetPinnedToolbarActionElementIds() {
           webui_toolbar::kToolbarSidePanelShowReadAnythingElementId,
           webui_toolbar::kToolbarSidePanelShowReadingListElementId,
           webui_toolbar::kToolbarSidePanelShowShoppingInsightsElementId,
+          webui_toolbar::kToolbarSidePanelShowTabsFromOtherDevicesElementId,
           webui_toolbar::kToolbarTabSearchElementId,
           webui_toolbar::kToolbarTaskManagerElementId,
       });
@@ -168,6 +173,8 @@ ui::ElementIdentifier ActionIdToElementIdentifier(actions::ActionId action) {
       return kToolbarShowChromeLabsElementId;
     case kActionSidePanelShowGlic:
       return kToolbarSidePanelShowGlicElementId;
+    case kActionSidePanelShowTabsFromOtherDevices:
+      return kToolbarSidePanelShowTabsFromOtherDevicesElementId;
     default:
       return ui::ElementIdentifier();
   }
@@ -389,6 +396,12 @@ ActionItemToPinnedToolbarAction(actions::ActionItem* item) {
     case kActionSidePanelShowGlic:
       CHECK_EQ(icon, &omnibox::kSparkIcon);
       return toolbar_ui_api::mojom::PinnedToolbarAction::kSidePanelShowGlic;
+    case kActionSidePanelShowTabsFromOtherDevices:
+      CHECK_EQ(icon, &(features::IsRoundedIconsEnabled()
+                           ? kDevicesIcon
+                           : kDevicesChromeRefreshOldIcon));
+      return toolbar_ui_api::mojom::PinnedToolbarAction::
+          kSidePanelShowTabsFromOtherDevices;
     default:
       return std::nullopt;
   }
@@ -468,6 +481,9 @@ std::optional<actions::ActionId> PinnedToolbarActionToActionId(
       return kActionShowChromeLabs;
     case toolbar_ui_api::mojom::PinnedToolbarAction::kSidePanelShowGlic:
       return kActionSidePanelShowGlic;
+    case toolbar_ui_api::mojom::PinnedToolbarAction::
+        kSidePanelShowTabsFromOtherDevices:
+      return kActionSidePanelShowTabsFromOtherDevices;
     case toolbar_ui_api::mojom::PinnedToolbarAction::kDivider:
       return std::nullopt;
   }

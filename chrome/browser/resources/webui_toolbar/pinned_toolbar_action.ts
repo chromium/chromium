@@ -275,6 +275,8 @@ export class PinnedToolbarActionElement extends PinnedToolbarActionElementBase {
         return ContextMenuType.kPinnedActionShowChromeLabs;
       case PinnedToolbarAction.kSidePanelShowGlic:
         return ContextMenuType.kPinnedActionSidePanelShowGlic;
+      case PinnedToolbarAction.kSidePanelShowTabsFromOtherDevices:
+        return ContextMenuType.kPinnedActionSidePanelShowTabsFromOtherDevices;
       case PinnedToolbarAction.kUnspecified:
       case PinnedToolbarAction.kDivider:
         return ContextMenuType.kUnspecified;

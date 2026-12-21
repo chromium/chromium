@@ -822,6 +822,10 @@ void WebUIPinnedToolbarActions::HandleContextMenu(
     case toolbar_ui_api::mojom::ContextMenuType::kPinnedActionSidePanelShowGlic:
       action_id = kActionSidePanelShowGlic;
       break;
+    case toolbar_ui_api::mojom::ContextMenuType::
+        kPinnedActionSidePanelShowTabsFromOtherDevices:
+      action_id = kActionSidePanelShowTabsFromOtherDevices;
+      break;
     default:
       NOTREACHED();
   }
