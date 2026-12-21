@@ -8,7 +8,6 @@
 
 #import "ios/chrome/browser/shared/public/commands/tab_grid_commands.h"
 #import "ios/chrome/browser/shared/ui/elements/top_aligned_image_view.h"
-#import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/animations/tab_grid_animation_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/animations/tab_grid_animation_parameters.h"
@@ -95,20 +94,20 @@
           bounds, sideInsets, bottomCrop / destinationOverCurrentFrameRatio,
           topToolbarHeight, gridCellCornerRadius);
 
-  // Create new path that follows device corner radius, and doesn't crop the
-  // toolbars. It excludes the columns from the start, so that the browser's
-  // vertical sidebar doesn't zoom with the content and the tab grid's one shows
-  // through instead.
-  UIBezierPath* noCropPath =
-      TabGridAnimationContentPath(bounds, sideInsets, DeviceCornerRadius());
+  // Create new path that follows the screen's corner radius (see
+  // `TabGridAnimationScreenCornerRadius`), and doesn't crop the toolbars. It
+  // excludes the columns from the start, so that the browser's vertical sidebar
+  // doesn't zoom with the content and the tab grid's one shows through instead.
+  UIBezierPath* noCropPath = TabGridAnimationContentPath(
+      bounds, sideInsets, TabGridAnimationScreenCornerRadius(sideInsets));
 
   // Set the mask on the animated view.
   CAShapeLayer* mask = CreateTabGridAnimationMaskWithFrame(bounds);
   mask.path = croppedToolbarPath.CGPath;
   animatedView.layer.mask = mask;
 
-  // Animate the mask "addition", and from the device corner radius to the grid
-  // cell corner radius.
+  // Animate the mask "addition", and from the screen's corner radius to the
+  // grid cell corner radius.
   CABasicAnimation* animation = [CABasicAnimation animationWithKeyPath:@"path"];
   animation.fromValue = (id)(noCropPath.CGPath);
   animation.toValue = (id)(croppedToolbarPath.CGPath);

@@ -14,8 +14,10 @@
 #import "base/time/time.h"
 #import "ios/chrome/browser/shared/public/commands/tab_grid_commands.h"
 #import "ios/chrome/browser/shared/ui/elements/top_aligned_image_view.h"
+#import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/animations/grid_to_tab_animation.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/animations/tab_grid_animation_parameters.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/animations/tab_grid_animation_utils.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/animations/tab_grid_reduced_animation.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/animations/tab_to_grid_animation.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
@@ -46,6 +48,10 @@ constexpr CGFloat kColumnWidth = 80.0;
 
 // Scale of `TabGridReducedAnimation`'s animated view when scaled down.
 constexpr CGFloat kReducedAnimationScale = 0.75;
+
+// Estimated radius of the iPhone Duo cover screen's corners away from the
+// system vertical bar.
+constexpr CGFloat kDuoCoverScreenOuterCornerRadius = 8.0;
 
 // Tolerance for comparing frames computed with scale ratios.
 constexpr CGFloat kFrameTolerance = 0.01;
@@ -357,6 +363,20 @@ TEST_F(TabGridTransitionAnimationTest,
     NSArray* values = fade_in.values;
     EXPECT_NSEQ(values.firstObject, @0);
     EXPECT_NSEQ(values.lastObject, @1);
+
+    // The mask ends on the content area, with the cover screen's outer corner
+    // radius.
+    UIBezierPath* expected_path = TabGridAnimationContentPath(
+        bounds, UIEdgeInsetsMake(0, kColumnWidth, 0, 0),
+        kDuoCoverScreenOuterCornerRadius);
+    CABasicAnimation* mask_animation = base::apple::ObjCCast<CABasicAnimation>(
+        [mask animationForKey:@"maskAnimation"]);
+    ASSERT_TRUE(mask_animation);
+    EXPECT_TRUE(CGPathEqualToPath((__bridge CGPathRef)mask_animation.toValue,
+                                  expected_path.CGPath));
+    EXPECT_TRUE(
+        CGPathEqualToPath(base::apple::ObjCCastStrict<CAShapeLayer>(mask).path,
+                          expected_path.CGPath));
   });
 }
 
@@ -397,7 +417,8 @@ TEST_F(TabGridTransitionAnimationTest,
 // the grid cell.
 TEST_F(TabGridTransitionAnimationTest, TabToGridAnimationZoomsContentIntoCell) {
   UIView* animated_view = CreateAnimatedView();
-  CGFloat content_width = CGRectGetWidth(animated_view.bounds) - kColumnWidth;
+  CGRect bounds = animated_view.bounds;
+  CGFloat content_width = CGRectGetWidth(bounds) - kColumnWidth;
   TabGridAnimationParameters* params = CreateAnimationParametersWithSideInsets(
       animated_view, UIEdgeInsetsMake(0, kColumnWidth, 0, 0),
       AnimationDirection::kTabToGrid);
@@ -423,6 +444,17 @@ TEST_F(TabGridTransitionAnimationTest, TabToGridAnimationZoomsContentIntoCell) {
             animated_view.superview);
     ASSERT_TRUE(blur_view);
     EXPECT_EQ(CGRectGetMinX(blur_view.frame), kColumnWidth);
+
+    // The mask starts on the content area, with the cover screen's outer corner
+    // radius.
+    UIBezierPath* expected_path = TabGridAnimationContentPath(
+        bounds, UIEdgeInsetsMake(0, kColumnWidth, 0, 0),
+        kDuoCoverScreenOuterCornerRadius);
+    CABasicAnimation* mask_animation = base::apple::ObjCCast<CABasicAnimation>(
+        [animated_view.layer.mask animationForKey:@"maskAnimation"]);
+    ASSERT_TRUE(mask_animation);
+    EXPECT_TRUE(CGPathEqualToPath((__bridge CGPathRef)mask_animation.fromValue,
+                                  expected_path.CGPath));
   });
 }
 
@@ -548,6 +580,36 @@ TEST_F(TabGridTransitionAnimationTest, TabGridReducedAnimationMasksColumns) {
 
   RunAnimationAndVerifyCleanup(animation_without_columns, animated_view, ^{
     EXPECT_FALSE(animated_view.layer.mask);
+  });
+}
+
+// Tests that the screen corner radius is the device's without columns, and the
+// iPhone Duo cover screen's tighter outer one with columns.
+TEST_F(TabGridTransitionAnimationTest, ScreenCornerRadiusMatchesOuterCorners) {
+  EXPECT_EQ(TabGridAnimationScreenCornerRadius(UIEdgeInsetsZero),
+            DeviceCornerRadius());
+  EXPECT_EQ(TabGridAnimationScreenCornerRadius(
+                UIEdgeInsetsMake(0, 0, 0, kColumnWidth)),
+            kDuoCoverScreenOuterCornerRadius);
+  EXPECT_EQ(TabGridAnimationScreenCornerRadius(
+                UIEdgeInsetsMake(0, kColumnWidth, 0, 0)),
+            kDuoCoverScreenOuterCornerRadius);
+}
+
+// Tests that, with columns, TabGridReducedAnimation ends presenting with the
+// iPhone Duo cover screen's outer corner radius.
+TEST_F(TabGridTransitionAnimationTest,
+       TabGridReducedAnimationUsesScreenCornerRadiusWithColumns) {
+  UIView* animated_view = CreateAnimatedView();
+  TabGridReducedAnimation* animation = [[TabGridReducedAnimation alloc]
+      initWithAnimatedView:animated_view
+            beingPresented:YES
+                sideInsets:UIEdgeInsetsMake(0, 0, 0, kColumnWidth)];
+
+  RunAnimationAndVerifyCleanup(animation, animated_view, ^{
+    // The model value is the final one once the animation started.
+    EXPECT_EQ(animated_view.layer.cornerRadius,
+              kDuoCoverScreenOuterCornerRadius);
   });
 }
 

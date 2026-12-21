@@ -44,6 +44,13 @@ bool TabGridAnimationHasColumns(UIEdgeInsets side_insets);
 // transition: only the returned content area is zoomed.
 CGRect TabGridAnimationContentRect(CGRect bounds, UIEdgeInsets side_insets);
 
+// Returns the corner radius matching the screen's corners around the content
+// area, for the content's outer corners when it fills the screen. With
+// `side_insets` columns (a folded iPhone Duo), the corners away from the
+// column are much tighter than `DeviceCornerRadius()`, which would show the
+// tab grid through them.
+CGFloat TabGridAnimationScreenCornerRadius(UIEdgeInsets side_insets);
+
 // Returns a path for the content rect of `bounds` (see
 // `TabGridAnimationContentRect`), rounded with `corner_radius`. The corners
 // next to a column are interior corners, so they stay square. With columns, it

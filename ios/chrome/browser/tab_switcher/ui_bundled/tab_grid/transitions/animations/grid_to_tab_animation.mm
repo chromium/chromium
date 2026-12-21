@@ -5,7 +5,6 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/animations/grid_to_tab_animation.h"
 
 #import "ios/chrome/browser/shared/ui/elements/top_aligned_image_view.h"
-#import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/animations/tab_grid_animation_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/animations/tab_grid_animation_parameters.h"
@@ -138,11 +137,12 @@ CAShapeLayer* CreateColumnsMaskLayer(CGRect bounds, UIEdgeInsets side_insets) {
           bounds, sideInsets, bottomCrop / originOverDestinationFrameRatio,
           topToolbarHeight, gridCellCornerRadius);
 
-  // Create new path that follows device corner radius, and doesn't crop the
-  // toolbars. It still excludes the columns, so that the browser's vertical
-  // sidebar doesn't zoom with the content.
-  UIBezierPath* noCropPath =
-      TabGridAnimationContentPath(bounds, sideInsets, DeviceCornerRadius());
+  // Create new path that follows the screen's corner radius (see
+  // `TabGridAnimationScreenCornerRadius`), and doesn't crop the toolbars. It
+  // still excludes the columns, so that the browser's vertical sidebar doesn't
+  // zoom with the content.
+  UIBezierPath* noCropPath = TabGridAnimationContentPath(
+      bounds, sideInsets, TabGridAnimationScreenCornerRadius(sideInsets));
 
   // Set the mask on the animated view.
   CAShapeLayer* mask = CreateTabGridAnimationMaskWithFrame(bounds);
@@ -168,7 +168,7 @@ CAShapeLayer* CreateColumnsMaskLayer(CGRect bounds, UIEdgeInsets side_insets) {
   }
 
   // Animate the mask "removal", and from the grid cell corner radius to the
-  // device corner radius.
+  // screen's corner radius.
   CASpringAnimation* animation =
       [CASpringAnimation animationWithKeyPath:@"path"];
   animation.initialVelocity = kTabGridTransitionAnimationInitialVelocity;

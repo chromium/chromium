@@ -7,7 +7,6 @@
 #import <UIKit/UIKit.h>
 
 #import "ios/chrome/browser/shared/public/features/features.h"
-#import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/animations/tab_grid_animation_utils.h"
 
 namespace {
@@ -100,7 +99,7 @@ void MoveAnchorPointKeepingPosition(CALayer* layer,
     tabFinalTransform = originalTransform;
     animatedView.transform = CGAffineTransformScale(
         tabFinalTransform, kScalingMultiplier, kScalingMultiplier);
-    tabFinalCornerRadius = DeviceCornerRadius();
+    tabFinalCornerRadius = TabGridAnimationScreenCornerRadius(_sideInsets);
     layer.cornerRadius = kScaledAnimatedViewCornerRadius;
   } else {
     // If dismissing, the the tab view animates out to 0% opacity, 75% scale,
@@ -108,7 +107,7 @@ void MoveAnchorPointKeepingPosition(CALayer* layer,
     tabFinalAlpha = 0;
     tabFinalTransform = CGAffineTransformScale(
         originalTransform, kScalingMultiplier, kScalingMultiplier);
-    layer.cornerRadius = DeviceCornerRadius();
+    layer.cornerRadius = TabGridAnimationScreenCornerRadius(_sideInsets);
     tabFinalCornerRadius = kScaledAnimatedViewCornerRadius;
   }
 

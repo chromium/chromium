@@ -7,9 +7,14 @@
 #import <algorithm>
 #import <cmath>
 
+#import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 
 namespace {
+
+// Estimated radius of the iPhone Duo cover screen's corners away from the
+// system vertical bar, which are much tighter than the ones next to it.
+constexpr CGFloat kDuoCoverScreenOuterCornerRadius = 8.0;
 
 // Distance of the control points of a cubic Bézier curve approximating a
 // quarter circle, relative to its radius: the standard 4/3 * (sqrt(2) - 1)
@@ -139,6 +144,12 @@ bool TabGridAnimationHasColumns(UIEdgeInsets side_insets) {
 CGRect TabGridAnimationContentRect(CGRect bounds, UIEdgeInsets side_insets) {
   return UIEdgeInsetsInsetRect(
       bounds, UIEdgeInsetsMake(0, side_insets.left, 0, side_insets.right));
+}
+
+CGFloat TabGridAnimationScreenCornerRadius(UIEdgeInsets side_insets) {
+  return TabGridAnimationHasColumns(side_insets)
+             ? kDuoCoverScreenOuterCornerRadius
+             : DeviceCornerRadius();
 }
 
 UIBezierPath* TabGridAnimationContentPath(CGRect bounds,
