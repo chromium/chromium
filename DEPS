@@ -567,7 +567,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling clusterfuzz-data
   # and whatever else without interference from each other.
-  'clusterfuzz_data_revision':'b17d5f20138273b4410fa9113fb066e659dd748a',
+  'clusterfuzz_data_revision':'cd16892527673a9bcb4c3f5f4f6e62b9e8e791be',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling agents-internal
   # and whatever else without interference from each other.
