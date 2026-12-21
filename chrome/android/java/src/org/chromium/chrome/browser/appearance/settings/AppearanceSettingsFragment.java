@@ -127,7 +127,7 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
         updateUiThemePref();
         updateBottomBarPref();
         updateGlicBottomBarButtonPref();
-        if (shouldShowHomepagePref(getContext()) && mHomepageManager != null) {
+        if (shouldShowHomepagePref(getContext(), getProfile()) && mHomepageManager != null) {
             mHomepageManager.addListener(this);
             updateHomepagePref();
         }
@@ -301,7 +301,7 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
     }
 
     private void initHomepagePref() {
-        if (!shouldShowHomepagePref(getContext())) {
+        if (!shouldShowHomepagePref(getContext(), getProfile())) {
             removePreference(PREF_HOMEPAGE);
         }
     }
@@ -491,9 +491,9 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
         return BottomBarActionEligibility.shouldShowBottomBarGlicSetting(profile);
     }
 
-    static boolean shouldShowHomepagePref(Context context) {
+    static boolean shouldShowHomepagePref(Context context, Profile profile) {
         return BottomBarConfigUtils.shouldMoveToolbarSettingsToAppearance(context)
-                && HomepageManager.shouldShowHomepageSettings();
+                && HomepageManager.getForProfile(profile).shouldShowHomepageSettings();
     }
 
     static boolean shouldShowBookmarkPref(Context context) {
@@ -546,7 +546,7 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
                         indexData.removeEntryForKey(prefFragment, PREF_BOOKMARK_BAR);
                     }
 
-                    if (!shouldShowHomepagePref(context)) {
+                    if (!shouldShowHomepagePref(context, profile)) {
                         indexData.removeEntryForKey(prefFragment, PREF_HOMEPAGE);
                     }
 

@@ -1014,7 +1014,7 @@ public class MainSettings extends ChromeBaseSettingsFragment
     }
 
     private void updateHomepagePreference() {
-        if (!shouldShowHomepagePref(getContext())) {
+        if (!shouldShowHomepagePref(getContext(), getProfile())) {
             removePreferenceIfPresent(PREF_HOMEPAGE);
         } else {
             Preference homepagePref = addPreferenceIfAbsent(PREF_HOMEPAGE);
@@ -1023,9 +1023,9 @@ public class MainSettings extends ChromeBaseSettingsFragment
         }
     }
 
-    private static boolean shouldShowHomepagePref(Context context) {
+    private static boolean shouldShowHomepagePref(Context context, Profile profile) {
         return !BottomBarConfigUtils.shouldMoveToolbarSettingsToAppearance(context)
-                && HomepageManager.shouldShowHomepageSettings();
+                && HomepageManager.getForProfile(profile).shouldShowHomepageSettings();
     }
 
     private void setOnOffSummary(Preference pref, boolean isOn) {
@@ -1202,7 +1202,7 @@ public class MainSettings extends ChromeBaseSettingsFragment
                     if (!MultiWindowUtils.isOnStartupSettingsUiDesktopEnabled()) {
                         indexData.removeEntry(getUniqueId(PREF_ON_STARTUP));
                     }
-                    if (!shouldShowHomepagePref(context)) {
+                    if (!shouldShowHomepagePref(context, profile)) {
                         indexData.removeEntry(getUniqueId(PREF_HOMEPAGE));
                     }
                 }

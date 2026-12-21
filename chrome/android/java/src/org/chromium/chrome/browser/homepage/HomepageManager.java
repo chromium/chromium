@@ -148,12 +148,13 @@ public class HomepageManager
     }
 
     /** Returns whether the home button removal everywhere is enabled. */
-    private static boolean isHomeButtonRemovalEverywhereEnabled() {
+    private boolean isHomeButtonRemovalEverywhereEnabled() {
         return !isDesktopExceptionEnabled()
                 && ChromeFeatureList.sHomeButtonRemovalEverywhere.getValue()
                 && PartnerBrowserCustomizations.isCountryImpacted(
                         ChromeFeatureList.sHomeButtonRemovalApplyToAllCountries.getValue())
-                && !BottomBarConfigUtils.isBottomBarEnabled(ContextUtils.getApplicationContext());
+                && !BottomBarConfigUtils.isBottomBarEnabled(
+                        ContextUtils.getApplicationContext(), mProfileToken);
     }
 
     /**
@@ -172,11 +173,12 @@ public class HomepageManager
     /**
      * Returns whether to keep the home button on the New Tab Page during the home button removal.
      */
-    private static boolean isHomeButtonRemovalKeepOnNtpEnabled() {
+    private boolean isHomeButtonRemovalKeepOnNtpEnabled() {
         return ChromeFeatureList.sHomeButtonRemovalKeepOnNtp.getValue()
                 && PartnerBrowserCustomizations.isCountryImpacted(
                         ChromeFeatureList.sHomeButtonRemovalApplyToAllCountries.getValue())
-                && !BottomBarConfigUtils.isBottomBarEnabled(ContextUtils.getApplicationContext());
+                && !BottomBarConfigUtils.isBottomBarEnabled(
+                        ContextUtils.getApplicationContext(), mProfileToken);
     }
 
     /** Returns whether desktop should be in exception. */
@@ -204,7 +206,7 @@ public class HomepageManager
     }
 
     /** Returns whether the homepage settings should be visible. */
-    public static boolean shouldShowHomepageSettings() {
+    public boolean shouldShowHomepageSettings() {
         return !isHomeButtonRemovalEverywhereEnabled();
     }
 

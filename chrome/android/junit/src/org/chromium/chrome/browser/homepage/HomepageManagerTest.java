@@ -35,8 +35,10 @@ import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.partnercustomizations.PartnerBrowserCustomizations;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
 import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
@@ -672,7 +674,9 @@ public class HomepageManagerTest {
     @EnableFeatures(ChromeFeatureList.HOME_BUTTON_REMOVAL + ":remove_home_button_everywhere/true")
     @DisableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testShouldShowHomepageSettings_HomeButtonRemovalEverywhere_NoBottomBar() {
-        Assert.assertFalse(HomepageManager.shouldShowHomepageSettings());
+        Assert.assertFalse(
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .shouldShowHomepageSettings());
     }
 
     @Test
@@ -681,13 +685,17 @@ public class HomepageManagerTest {
         ChromeFeatureList.ANDROID_BOTTOM_BAR
     })
     public void testShouldShowHomepageSettings_HomeButtonRemovalEverywhere_WithBottomBar() {
-        Assert.assertTrue(HomepageManager.shouldShowHomepageSettings());
+        Assert.assertTrue(
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .shouldShowHomepageSettings());
     }
 
     @Test
     @EnableFeatures(ChromeFeatureList.HOME_BUTTON_REMOVAL + ":remove_home_button_everywhere/false")
     public void testShouldShowHomepageSettings_HomeButtonRemovalEverywhereDisabled() {
-        Assert.assertTrue(HomepageManager.shouldShowHomepageSettings());
+        Assert.assertTrue(
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .shouldShowHomepageSettings());
     }
 
     @Test
@@ -977,12 +985,14 @@ public class HomepageManagerTest {
         Locale.setDefault(Locale.US);
         Assert.assertFalse(
                 "Homepage settings should be hidden in US geo under removal.",
-                HomepageManager.shouldShowHomepageSettings());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .shouldShowHomepageSettings());
 
         Locale.setDefault(Locale.CANADA);
         Assert.assertTrue(
                 "Homepage settings should still be visible in non-US geo when restricted.",
-                HomepageManager.shouldShowHomepageSettings());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .shouldShowHomepageSettings());
 
         FeatureOverrides.newBuilder()
                 .param(ChromeFeatureList.HOME_BUTTON_REMOVAL, "apply_to_all_countries", true)
@@ -990,7 +1000,8 @@ public class HomepageManagerTest {
         Assert.assertFalse(
                 "Homepage settings should be hidden with everywhere removal enabled and"
                         + " apply_to_all_countries set to true in non-US geo.",
-                HomepageManager.shouldShowHomepageSettings());
+                HomepageManager.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .shouldShowHomepageSettings());
     }
 
     @Test
@@ -1111,6 +1122,88 @@ public class HomepageManagerTest {
         } finally {
             HomepageManager.resetForTesting();
             ProfileManager.resetForTesting();
+        }
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.ANDROID_MULTIPROFILE,
+        ChromeFeatureList.HOME_BUTTON_REMOVAL + ":remove_home_button_everywhere/true",
+        ChromeFeatureList.ANDROID_BOTTOM_BAR
+    })
+    public void testHomeButtonRemovalEverywhere_WithBottomBar_PerProfile() {
+        ProfileToken defaultToken = ProfileTokenProvider.DEFAULT_PROFILE_TOKEN;
+        ProfileToken secondToken = ProfileToken.newBuilder().setRelativePath("Profile 1").build();
+        HomepageManager defaultManager = HomepageManager.getForProfileToken(defaultToken);
+        HomepageManager secondManager = HomepageManager.getForProfileToken(secondToken);
+        ChromeSharedPreferences.getInstance()
+                .writeBoolean(ChromePreferenceKeys.HOMEPAGE_ENABLED, true);
+        try {
+            ProfileSharedPreferences.getForProfileToken(defaultToken)
+                    .writeBoolean(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED, true);
+            ProfileSharedPreferences.getForProfileToken(secondToken)
+                    .writeBoolean(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED, false);
+
+            Assert.assertTrue(defaultManager.isHomepageEnabled());
+            Assert.assertTrue(defaultManager.shouldShowHomepageSettings());
+            Assert.assertFalse(secondManager.isHomepageEnabled());
+            Assert.assertFalse(secondManager.shouldShowHomepageSettings());
+
+            ProfileSharedPreferences.getForProfileToken(defaultToken)
+                    .writeBoolean(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED, false);
+            ProfileSharedPreferences.getForProfileToken(secondToken)
+                    .writeBoolean(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED, true);
+
+            Assert.assertFalse(defaultManager.isHomepageEnabled());
+            Assert.assertFalse(defaultManager.shouldShowHomepageSettings());
+            Assert.assertTrue(secondManager.isHomepageEnabled());
+            Assert.assertTrue(secondManager.shouldShowHomepageSettings());
+        } finally {
+            ProfileSharedPreferences.getForProfileToken(defaultToken)
+                    .removeKey(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED);
+            ProfileSharedPreferences.getForProfileToken(secondToken)
+                    .removeKey(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED);
+        }
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.ANDROID_MULTIPROFILE,
+        ChromeFeatureList.HOME_BUTTON_REMOVAL + ":keep_home_button_on_ntp/true",
+        ChromeFeatureList.ANDROID_BOTTOM_BAR
+    })
+    public void testHomeButtonRemovalKeepOnNtp_WithBottomBar_PerProfile() {
+        ProfileToken defaultToken = ProfileTokenProvider.DEFAULT_PROFILE_TOKEN;
+        ProfileToken secondToken = ProfileToken.newBuilder().setRelativePath("Profile 1").build();
+        HomepageManager defaultManager = HomepageManager.getForProfileToken(defaultToken);
+        HomepageManager secondManager = HomepageManager.getForProfileToken(secondToken);
+        ChromeSharedPreferences.getInstance()
+                .writeBoolean(ChromePreferenceKeys.HOMEPAGE_ENABLED, true);
+        try {
+            ProfileSharedPreferences.getForProfileToken(defaultToken)
+                    .writeBoolean(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED, true);
+            ProfileSharedPreferences.getForProfileToken(secondToken)
+                    .writeBoolean(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED, false);
+
+            Assert.assertTrue(defaultManager.shouldShowHomeButtonOnToolbar(/* isNtp= */ false));
+            Assert.assertFalse(defaultManager.shouldShowHomepageMenuItem());
+            Assert.assertFalse(secondManager.shouldShowHomeButtonOnToolbar(/* isNtp= */ false));
+            Assert.assertTrue(secondManager.shouldShowHomepageMenuItem());
+
+            ProfileSharedPreferences.getForProfileToken(defaultToken)
+                    .writeBoolean(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED, false);
+            ProfileSharedPreferences.getForProfileToken(secondToken)
+                    .writeBoolean(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED, true);
+
+            Assert.assertFalse(defaultManager.shouldShowHomeButtonOnToolbar(/* isNtp= */ false));
+            Assert.assertTrue(defaultManager.shouldShowHomepageMenuItem());
+            Assert.assertTrue(secondManager.shouldShowHomeButtonOnToolbar(/* isNtp= */ false));
+            Assert.assertFalse(secondManager.shouldShowHomepageMenuItem());
+        } finally {
+            ProfileSharedPreferences.getForProfileToken(defaultToken)
+                    .removeKey(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED);
+            ProfileSharedPreferences.getForProfileToken(secondToken)
+                    .removeKey(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED);
         }
     }
 }
