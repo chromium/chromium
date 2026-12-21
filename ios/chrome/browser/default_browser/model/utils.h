@@ -303,7 +303,6 @@ void RecordDefaultBrowserFREPromoShown();
 bool WasDefaultBrowserFREPromoShownRecently(base::TimeDelta window);
 
 // Opens the appropriate iOS settings to set Chromium as default browser. If
-// the relevant feature flags are enabled or if
 // `force_default_apps_if_available` is set to true, the new Default Apps page
 // will be used as the destination if the device supports it. Otherwise, the
 // Chromium settings will be used. The second parameter is to facilitate mocking

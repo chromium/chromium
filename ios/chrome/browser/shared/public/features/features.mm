@@ -555,18 +555,11 @@ bool IsAppPreviewInstallAttributionLoggingEnabled() {
   return base::FeatureList::IsEnabled(kIOSLogAppPreviewInstallAttribution);
 }
 
-BASE_FEATURE(kIOSUseDefaultAppsDestinationForPromos,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 bool IsDefaultAppsDestinationAvailable() {
   if (@available(iOS 18.3, *)) {
     return true;
   }
   return false;
-}
-
-bool IsUseDefaultAppsDestinationForPromosEnabled() {
-  return base::FeatureList::IsEnabled(kIOSUseDefaultAppsDestinationForPromos);
 }
 
 BASE_FEATURE(kSynchronousEditMenuItems, base::FEATURE_ENABLED_BY_DEFAULT);

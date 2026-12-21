@@ -5,7 +5,6 @@
 #import "ios/chrome/browser/default_browser/promo/ui/default_browser_instructions_view_controller.h"
 
 #import "base/i18n/rtl.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/animated_promo/animated_promo_configuration.h"
 #import "ios/chrome/browser/shared/ui/animated_promo/animated_promo_utils.h"
 #import "ios/chrome/browser/shared/ui/brick_configurations/animation_brick_configuration.h"
@@ -133,9 +132,6 @@ NSString* const kDefaultBrowserInstructionsViewDarkAnimationViewId =
             useDefaultAppsDestination:(BOOL)useDefaultAppsDestination
                              hasSteps:(BOOL)hasSteps
                             titleText:(NSString*)titleText {
-  useDefaultAppsDestination |= IsDefaultAppsDestinationAvailable() &&
-                               IsUseDefaultAppsDestinationForPromosEnabled();
-
   ButtonStackConfiguration* buttonStackConfiguration =
       [[ButtonStackConfiguration alloc] init];
   buttonStackConfiguration.primaryActionString =

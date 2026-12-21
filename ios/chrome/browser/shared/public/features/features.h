@@ -453,12 +453,9 @@ BASE_DECLARE_FEATURE(kIOSLogAppPreviewInstallAttribution);
 
 bool IsAppPreviewInstallAttributionLoggingEnabled();
 
-// Feature flag for migrating all default browser promos to use the new Default
-// Apps iOS settings page.
-BASE_DECLARE_FEATURE(kIOSUseDefaultAppsDestinationForPromos);
-
+// Returns whether the Default Apps iOS settings page destination is available
+// on this OS version.
 bool IsDefaultAppsDestinationAvailable();
-bool IsUseDefaultAppsDestinationForPromosEnabled();
 
 // Feature flag for a workaround on iOS26 to show edit menu items synchronously.
 // Enabled by default. Can be disabled if the bug is fixed on iOS 26.

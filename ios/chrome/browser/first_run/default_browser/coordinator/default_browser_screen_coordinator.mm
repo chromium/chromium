@@ -28,7 +28,6 @@
 #import "ios/chrome/browser/segmentation_platform/model/segmentation_platform_service_factory.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/chrome_account_manager_service_factory.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
@@ -164,28 +163,14 @@
   if (first_run::AnimatedDefaultBrowserPromoInFREExperimentTypeEnabled() ==
       first_run::AnimatedDefaultBrowserPromoInFREExperimentType::
           kAnimationWithShowMeHow) {
-    NSMutableArray* defaultBrowserSteps = [[NSMutableArray alloc] init];
-    if (IsDefaultAppsDestinationAvailable() &&
-        IsUseDefaultAppsDestinationForPromosEnabled()) {
-      [defaultBrowserSteps
-          addObject:
-              l10n_util::GetNSString(
-                  IDS_IOS_FIRST_RUN_DEFAULT_BROWSER_SCREEN_DEFAULT_APPS_FIRST_STEP)];
-      [defaultBrowserSteps
-          addObject:
-              l10n_util::GetNSString(
-                  IDS_IOS_FIRST_RUN_DEFAULT_BROWSER_SCREEN_DEFAULT_APPS_SECOND_STEP)];
-    } else {
-      [defaultBrowserSteps
-          addObject:l10n_util::GetNSString(
-                        IDS_IOS_FIRST_RUN_DEFAULT_BROWSER_SCREEN_FIRST_STEP)];
-      [defaultBrowserSteps
-          addObject:l10n_util::GetNSString(
-                        IDS_IOS_FIRST_RUN_DEFAULT_BROWSER_SCREEN_SECOND_STEP)];
-    }
-    [defaultBrowserSteps
-        addObject:l10n_util::GetNSString(
-                      IDS_IOS_FIRST_RUN_DEFAULT_BROWSER_SCREEN_THIRD_STEP)];
+    NSArray<NSString*>* defaultBrowserSteps = @[
+      l10n_util::GetNSString(
+          IDS_IOS_FIRST_RUN_DEFAULT_BROWSER_SCREEN_FIRST_STEP),
+      l10n_util::GetNSString(
+          IDS_IOS_FIRST_RUN_DEFAULT_BROWSER_SCREEN_SECOND_STEP),
+      l10n_util::GetNSString(
+          IDS_IOS_FIRST_RUN_DEFAULT_BROWSER_SCREEN_THIRD_STEP),
+    ];
     _instructionsCoordinator = [[InstructionsBottomSheetCoordinator alloc]
         initWithBaseViewController:_viewController
                            browser:self.browser

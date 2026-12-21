@@ -5,8 +5,6 @@
 #import "ios/chrome/browser/first_run/default_browser/ui/default_browser_animated_screen_view_controller.h"
 
 #import "base/i18n/test/scoped_rtl_for_testing.h"
-#import "base/test/scoped_feature_list.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
 #import "testing/platform_test.h"
 
@@ -35,52 +33,6 @@ class DefaultBrowserAnimatedScreenViewControllerTest : public PlatformTest {
 // instead of a separate dark mode animation.
 TEST_F(DefaultBrowserAnimatedScreenViewControllerTest,
        DefaultBrowserAppDestinationAnimationUsesDynamicColors) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(kIOSUseDefaultAppsDestinationForPromos);
-
-  UIView* view = LoadView();
-
-  UIView* animation_view = chrome_test_util::FindViewById(
-      view, kDefaultBrowserInstructionsViewAnimationViewId);
-  ASSERT_NE(animation_view, nil);
-  EXPECT_FALSE(animation_view.hidden);
-  EXPECT_EQ(chrome_test_util::FindViewById(
-                view, kDefaultBrowserInstructionsViewDarkAnimationViewId),
-            nil);
-}
-
-// Tests that the Default Apps destination animation uses dynamic colors instead
-// of a separate dark mode animation.
-TEST_F(DefaultBrowserAnimatedScreenViewControllerTest,
-       DefaultAppsDestinationAnimationUsesDynamicColors) {
-  if (!IsDefaultAppsDestinationAvailable()) {
-    GTEST_SKIP() << "The Default Apps destination is not available.";
-  }
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(kIOSUseDefaultAppsDestinationForPromos);
-
-  UIView* view = LoadView();
-
-  UIView* animation_view = chrome_test_util::FindViewById(
-      view, kDefaultBrowserInstructionsViewAnimationViewId);
-  ASSERT_NE(animation_view, nil);
-  EXPECT_FALSE(animation_view.hidden);
-  EXPECT_EQ(chrome_test_util::FindViewById(
-                view, kDefaultBrowserInstructionsViewDarkAnimationViewId),
-            nil);
-}
-
-// Tests that the RTL Default Apps destination animation uses dynamic colors
-// instead of a separate dark mode animation.
-TEST_F(DefaultBrowserAnimatedScreenViewControllerTest,
-       RtlDefaultAppsDestinationAnimationUsesDynamicColors) {
-  if (!IsDefaultAppsDestinationAvailable()) {
-    GTEST_SKIP() << "The Default Apps destination is not available.";
-  }
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(kIOSUseDefaultAppsDestinationForPromos);
-  base::i18n::ScopedRTLForTesting scoped_rtl(/*rtl=*/true);
-
   UIView* view = LoadView();
 
   UIView* animation_view = chrome_test_util::FindViewById(
@@ -96,8 +48,6 @@ TEST_F(DefaultBrowserAnimatedScreenViewControllerTest,
 // separate dark mode animation.
 TEST_F(DefaultBrowserAnimatedScreenViewControllerTest,
        RtlDefaultBrowserAppDestinationAnimationUsesDarkModeAnimation) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(kIOSUseDefaultAppsDestinationForPromos);
   base::i18n::ScopedRTLForTesting scoped_rtl(/*rtl=*/true);
 
   UIView* view = LoadView();

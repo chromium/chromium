@@ -678,9 +678,7 @@ void OpenIOSDefaultBrowserSettingsPage(
 
   NSURL* url = [NSURL URLWithString:UIApplicationOpenSettingsURLString];
   if (@available(iOS 18.3, *)) {
-    if (IsDefaultAppsDestinationAvailable() &&
-        (force_default_apps_if_available ||
-         IsUseDefaultAppsDestinationForPromosEnabled())) {
+    if (force_default_apps_if_available) {
       url = [NSURL
           URLWithString:UIApplicationOpenDefaultApplicationsSettingsURLString];
     }

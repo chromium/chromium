@@ -8,7 +8,6 @@
 #import "ios/chrome/browser/first_run/default_browser/ui/default_browser_screen_view_controller+subclassing.h"
 #import "ios/chrome/browser/first_run/model/first_run_metrics.h"
 #import "ios/chrome/browser/first_run/public/first_run_constants.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/image/image_names.h"
 #import "ios/chrome/common/ui/button_stack/button_stack_configuration.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
@@ -107,28 +106,12 @@
 }
 
 - (UIView*)contentViewForPromo {
-  NSMutableArray* defaultBrowserSteps = [[NSMutableArray alloc] init];
-  if (IsDefaultAppsDestinationAvailable() &&
-      IsUseDefaultAppsDestinationForPromosEnabled()) {
-    [defaultBrowserSteps
-        addObject:
-            l10n_util::GetNSString(
-                IDS_IOS_FIRST_RUN_DEFAULT_BROWSER_SCREEN_DEFAULT_APPS_FIRST_STEP)];
-    [defaultBrowserSteps
-        addObject:
-            l10n_util::GetNSString(
-                IDS_IOS_FIRST_RUN_DEFAULT_BROWSER_SCREEN_DEFAULT_APPS_SECOND_STEP)];
-  } else {
-    [defaultBrowserSteps
-        addObject:l10n_util::GetNSString(
-                      IDS_IOS_FIRST_RUN_DEFAULT_BROWSER_SCREEN_FIRST_STEP)];
-    [defaultBrowserSteps
-        addObject:l10n_util::GetNSString(
-                      IDS_IOS_FIRST_RUN_DEFAULT_BROWSER_SCREEN_SECOND_STEP)];
-  }
-  [defaultBrowserSteps
-      addObject:l10n_util::GetNSString(
-                    IDS_IOS_FIRST_RUN_DEFAULT_BROWSER_SCREEN_THIRD_STEP)];
+  NSArray<NSString*>* defaultBrowserSteps = @[
+    l10n_util::GetNSString(IDS_IOS_FIRST_RUN_DEFAULT_BROWSER_SCREEN_FIRST_STEP),
+    l10n_util::GetNSString(
+        IDS_IOS_FIRST_RUN_DEFAULT_BROWSER_SCREEN_SECOND_STEP),
+    l10n_util::GetNSString(IDS_IOS_FIRST_RUN_DEFAULT_BROWSER_SCREEN_THIRD_STEP),
+  ];
 
   return [[InstructionView alloc] initWithList:defaultBrowserSteps];
 }

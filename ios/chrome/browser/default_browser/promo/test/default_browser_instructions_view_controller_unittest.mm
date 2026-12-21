@@ -5,8 +5,6 @@
 #import "ios/chrome/browser/default_browser/promo/ui/default_browser_instructions_view_controller.h"
 
 #import "base/i18n/test/scoped_rtl_for_testing.h"
-#import "base/test/scoped_feature_list.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/common/ui/button_stack/button_stack_constants.h"
 #import "ios/chrome/common/ui/instruction_view/instruction_view.h"
 #import "ios/chrome/grit/ios_branded_strings.h"
@@ -40,12 +38,7 @@ bool HasTitle(UIView* view) {
 
 bool HasSubTitle(UIView* view) {
   NSString* subtitle =
-      (IsDefaultAppsDestinationAvailable() &&
-       IsUseDefaultAppsDestinationForPromosEnabled())
-          ? l10n_util::GetNSString(
-                IDS_IOS_DEFAULT_BROWSER_VIDEO_PROMO_DEFAULT_APPS_SUBTITLE_TEXT)
-          : l10n_util::GetNSString(
-                IDS_IOS_DEFAULT_BROWSER_VIDEO_PROMO_SUBTITLE_TEXT);
+      l10n_util::GetNSString(IDS_IOS_DEFAULT_BROWSER_VIDEO_PROMO_SUBTITLE_TEXT);
   return chrome_test_util::FindLabelWithText(view, subtitle) != nil;
 }
 
@@ -155,8 +148,6 @@ TEST_F(DefaultBrowserInstructionsViewControllerTest,
 // Tests that the animation uses dynamic colors instead of a separate dark mode
 // animation.
 TEST_F(DefaultBrowserInstructionsViewControllerTest, AnimationViewTest) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(kIOSUseDefaultAppsDestinationForPromos);
   DefaultBrowserInstructionsViewController* instructionsViewController =
       [[DefaultBrowserInstructionsViewController alloc]
               initWithDismissButton:YES
@@ -221,8 +212,6 @@ TEST_F(DefaultBrowserInstructionsViewControllerTest,
   if (ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET) {
     GTEST_SKIP() << "The iPad animations use dynamic colors.";
   }
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(kIOSUseDefaultAppsDestinationForPromos);
   base::i18n::ScopedRTLForTesting scoped_rtl(/*rtl=*/true);
   DefaultBrowserInstructionsViewController* instructions_view_controller =
       [[DefaultBrowserInstructionsViewController alloc]
