@@ -890,7 +890,8 @@ std::string QueryJs(std::initializer_list<std::string_view> path) {
 // Swaps a title too long for one line, without break opportunities, into the
 // title that `path` selects (see QueryJs()), and returns whether it wraps onto
 // more lines and still fits inside its row, the closest ancestor that `row`
-// selects.
+// selects, and, if the row has a toggle, whether the toggle stays vertically
+// centered and how far it is from the title.
 base::Value GetLongTitleLayout(content::WebContents* contents,
                                std::initializer_list<std::string_view> path,
                                std::string_view row) {
@@ -909,12 +910,68 @@ base::Value GetLongTitleLayout(content::WebContents* contents,
               titleRect.top >= rowRect.top - 0.5 &&
               titleRect.bottom <= rowRect.bottom + 0.5,
         };
+        const toggle = row.querySelector('cr-toggle');
+        if (toggle) {
+          const toggleRect = toggle.getBoundingClientRect();
+          layout.toggleCentered =
+              Math.abs(toggleRect.top + toggleRect.height / 2 -
+                       (rowRect.top + rowRect.height / 2)) < 1;
+          layout.toggleGap = Math.round(toggleRect.left - titleRect.right);
+        }
         title.textContent = text;
         return layout;
       })";
   return EvalJsValue(
       contents, base::StrCat({"(", kGetLongTitleLayoutJs, ")(", QueryJs(path),
                               ", ", content::JsReplace("$1", row), ")"}));
+}
+
+// Returns how the shown rows that `rows` selects in the shadow root of the
+// element that `host` selects (see QueryJs()) are contained: for each, its
+// background, corners and vertical padding, whether its edges line up with the
+// content box of the element that `reference` selects, how far its content is
+// inset from its start in units of its inline margin, and the gap above it if
+// it follows another row.
+base::Value DescribeRows(content::WebContents* contents,
+                         std::initializer_list<std::string_view> host,
+                         std::string_view rows,
+                         std::initializer_list<std::string_view> reference) {
+  static constexpr char kDescribeRowsJs[] = R"(
+      (rows, reference) => {
+        const near = (a, b) => Math.abs(a - b) < 1;
+        const referenceRect = reference.getBoundingClientRect();
+        const referenceStyle = getComputedStyle(reference);
+        const contentLeft =
+            referenceRect.left + parseFloat(referenceStyle.paddingLeft);
+        const contentRight =
+            referenceRect.right - parseFloat(referenceStyle.paddingRight);
+        let previous = null;
+        return [...rows].filter((row) => !row.hidden).map((row) => {
+          const style = getComputedStyle(row);
+          const rect = row.getBoundingClientRect();
+          const contentInset =
+              row.firstElementChild.getBoundingClientRect().left - rect.left;
+          const description = {
+            background: style.backgroundColor,
+            corners: style.borderRadius,
+            paddingBlock: style.paddingTop + ' ' + style.paddingBottom,
+            linedUp: near(rect.left, contentLeft) &&
+                near(rect.right, contentRight),
+            contentInset: Math.round(
+                contentInset / parseFloat(style.marginLeft) * 10) / 10,
+          };
+          if (previous) {
+            description.gapAbove = Math.round(rect.top - previous.bottom);
+          }
+          previous = rect;
+          return description;
+        });
+      })";
+  return EvalJsValue(contents,
+                     base::StrCat({"(", kDescribeRowsJs, ")(", QueryJs(host),
+                                   ".shadowRoot.querySelectorAll(",
+                                   content::JsReplace("$1", rows), "), ",
+                                   QueryJs(reference), ")"}));
 }
 
 }  // namespace
@@ -1184,5 +1241,74 @@ IN_PROC_BROWSER_TEST_F(CustomizeChromeRefreshFontScaleAndroidBrowserTest,
     EXPECT_THAT(GetLongTitleLayout(contents, {"#shortcuts > sp-heading > h2"},
                                    "sp-heading"),
                 base::test::DictionaryHasValues(wraps.Clone()));
+  }
+
+  // With the refresh, toggle rows are Clank list items: surface-container-low
+  // containers with rounded corners that line up with the controls around
+  // them, where a long title wraps 16px away from the centered toggle.
+  const std::string container = ToCssColor(
+      contents->GetColorProvider().GetColor(ui::kColorSysSurfaceContainerLow));
+  const base::DictValue wraps_next_to_toggle =
+      wraps.Clone().Set("toggleCentered", true).Set("toggleGap", 16);
+
+  {
+    SCOPED_TRACE("follow_device_colors_row");
+    // Shows the row, which needs an OS accent color that test devices may lack.
+    ASSERT_TRUE(content::ExecJs(
+        contents,
+        QueryJs({"customize-chrome-appearance", "#followThemeToggle"}) +
+            ".hidden = false"));
+    const base::Value rows = DescribeRows(
+        contents, {"customize-chrome-appearance"}, "#followThemeToggle",
+        {"customize-chrome-appearance", "customize-color-scheme-mode"});
+    ASSERT_TRUE(rows.is_list()) << rows;
+    EXPECT_THAT(rows.GetList(),
+                testing::ElementsAre(base::test::DictionaryHasValues(
+                    base::DictValue()
+                        .Set("background", container)
+                        .Set("corners", "16px")
+                        .Set("paddingBlock", "16px 16px")
+                        .Set("linedUp", true))));
+    EXPECT_THAT(GetLongTitleLayout(
+                    contents,
+                    {"customize-chrome-appearance", "#followThemeToggleTitle"},
+                    "#followThemeToggle"),
+                base::test::DictionaryHasValues(wraps_next_to_toggle.Clone()));
+  }
+
+  {
+    // Runs last, since it leaves the overview page.
+    SCOPED_TRACE("refresh_daily_row");
+    // Opens the themes subpage as selecting a collection does.
+    ASSERT_TRUE(content::ExecJs(contents, R"(
+        (async () => {
+          const app = document.querySelector('customize-chrome-app');
+          app.shadowRoot.querySelector('#categoriesPage')
+              .dispatchEvent(new CustomEvent('collection-select', {
+                detail: {
+                  id: 'test',
+                  label: 'Test',
+                  previewImageUrl: 'https://test.jpg',
+                  imageVerified: false,
+                },
+              }));
+          await app.updateComplete;
+          await app.shadowRoot.querySelector('#themesPage').updateComplete;
+        })())"));
+    const base::Value rows =
+        DescribeRows(contents, {"#themesPage"}, "#refreshDailyToggleContainer",
+                     {"#themesPage", "cr-grid"});
+    ASSERT_TRUE(rows.is_list()) << rows;
+    EXPECT_THAT(rows.GetList(),
+                testing::ElementsAre(base::test::DictionaryHasValues(
+                    base::DictValue()
+                        .Set("background", container)
+                        .Set("corners", "16px")
+                        .Set("paddingBlock", "16px 16px")
+                        .Set("linedUp", true))));
+    EXPECT_THAT(GetLongTitleLayout(contents,
+                                   {"#themesPage", "#refreshDailyToggleTitle"},
+                                   "#refreshDailyToggleContainer"),
+                base::test::DictionaryHasValues(wraps_next_to_toggle.Clone()));
   }
 }

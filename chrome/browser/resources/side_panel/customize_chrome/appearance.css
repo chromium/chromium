@@ -197,4 +197,23 @@ cr-theme-color-picker {
     --cr-theme-color-swatch-focus-outline: 2px solid
         var(--cr-focus-outline-color);
   }
+
+<if expr="is_android">
+  /* A standalone Clank list item (see app.css) lined up with the controls
+   * above it. Long or scaled titles wrap inside it, 16px away from the
+   * toggle. */
+  #followThemeToggle {
+    background-color: var(--customize-chrome-list-item-background);
+    border: var(--customize-chrome-list-item-border);
+    border-radius: var(--customize-chrome-list-item-radius);
+    gap: 16px;
+    margin-inline: var(--sp-card-inline-padding);
+    padding-block: var(--customize-chrome-list-item-padding-block);
+  }
+
+  #followThemeToggleTitle {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+</if>
 }

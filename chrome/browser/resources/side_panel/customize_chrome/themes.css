@@ -94,3 +94,24 @@ customize-chrome-check-mark-wrapper[checked] .image-container {
     outline: var(--cr-focus-outline-hcm);
   }
 }
+
+<if expr="is_android">
+/* A standalone Clank list item (see app.css) lined up with the theme tiles,
+ * with the toggle centered next to a title that wraps 16px away from it. */
+:host-context([customize-chrome-refresh]) {
+  #refreshDailyToggleContainer {
+    align-items: center;
+    background-color: var(--customize-chrome-list-item-background);
+    border: var(--customize-chrome-list-item-border);
+    border-radius: var(--customize-chrome-list-item-radius);
+    gap: 16px;
+    margin-inline: var(--sp-card-inline-padding);
+    padding-block: var(--customize-chrome-list-item-padding-block);
+  }
+
+  #refreshDailyToggleTitle {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+}
+</if>
