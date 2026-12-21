@@ -23,6 +23,7 @@
 #include "base/values.h"
 #include "chrome/browser/media/android/cdm/media_drm_origin_id_manager_factory.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/test/browser_task_environment.h"
@@ -497,4 +498,52 @@ TEST_F(MediaDrmOriginIdManagerTest, NetworkChangeBackoff) {
   task_environment_.FastForwardBy(base::Seconds(30));
 
   VerifyListSize();
+}
+
+TEST_F(MediaDrmOriginIdManagerTest,
+       PreProvisionAtStartupDoesNotDirtyPrefWhenPoolFull) {
+  EXPECT_CALL(*this, GetProvisioningResult()).Times(0);
+  Initialize(/*enable_preprovision_at_startup=*/true);
+
+  // Pre-populate the pref with enough origin IDs before the startup task runs.
+  {
+    ScopedDictPrefUpdate update(profile_->GetTestingPrefService(),
+                                kMediaDrmOriginIds);
+    base::ListValue* origin_ids = update->EnsureList(kAvailableOriginIds);
+    for (size_t i = 0; i < kExpectedPreferenceListSize; ++i) {
+      origin_ids->Append(
+          base::UnguessableTokenToValue(base::UnguessableToken::Create()));
+    }
+  }
+
+  int pref_change_count = 0;
+  PrefChangeRegistrar registrar;
+  registrar.Init(profile_->GetTestingPrefService());
+  registrar.Add(kMediaDrmOriginIds,
+                base::BindRepeating([](int* count) { ++(*count); },
+                                    base::Unretained(&pref_change_count)));
+
+  task_environment_.FastForwardBy(kStartupDelay);
+
+  EXPECT_EQ(pref_change_count, 0);
+  VerifyListSize();
+}
+
+TEST_F(MediaDrmOriginIdManagerTest,
+       GetOriginIdWhenEmptyDoesNotDirtyPrefOnFailure) {
+  EXPECT_CALL(*this, GetProvisioningResult()).WillOnce(Return(std::nullopt));
+  Initialize();
+
+  int pref_change_count = 0;
+  PrefChangeRegistrar registrar;
+  registrar.Init(profile_->GetTestingPrefService());
+  registrar.Add(kMediaDrmOriginIds,
+                base::BindRepeating([](int* count) { ++(*count); },
+                                    base::Unretained(&pref_change_count)));
+
+  EXPECT_FALSE(GetOriginId());
+
+  EXPECT_EQ(pref_change_count, 0);
+  EXPECT_FALSE(
+      profile_->GetTestingPrefService()->HasPrefPath(kMediaDrmOriginIds));
 }

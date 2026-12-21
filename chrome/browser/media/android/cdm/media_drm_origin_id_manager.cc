@@ -138,7 +138,7 @@ bool IsAndroidR() {
          base::android::android_info::SDK_VERSION_R;
 }
 
-bool ShouldAttemptProvisioning(base::DictValue& origin_id_dict) {
+bool ShouldAttemptProvisioning(const base::DictValue& origin_id_dict) {
   DVLOG(3) << __func__;
   CHECK(IsAndroidR(), base::NotFatalUntil::M161);
 
@@ -190,14 +190,16 @@ int CountAvailableOriginIds(const base::DictValue& origin_id_dict) {
 base::UnguessableToken TakeFirstOriginId(PrefService* const pref_service) {
   DVLOG(3) << __func__;
 
+  if (CountAvailableOriginIds(pref_service->GetDict(kMediaDrmOriginIds)) == 0) {
+    return base::UnguessableToken::Null();
+  }
+
   ScopedDictPrefUpdate update(pref_service, kMediaDrmOriginIds);
 
   base::ListValue* origin_ids = update->FindList(kOriginIds);
-  if (!origin_ids)
+  if (!origin_ids || origin_ids->empty()) {
     return base::UnguessableToken::Null();
-
-  if (origin_ids->empty())
-    return base::UnguessableToken::Null();
+  }
 
   auto first_entry = origin_ids->begin();
   auto result = base::ValueToUnguessableToken(*first_entry);
@@ -491,10 +493,11 @@ MediaDrmOriginIdManager::MediaDrmOriginIdManager(
     // actually attempted after |kStartupDelay|.
     bool should_attempt_provisioning = true;
     if (IsAndroidR()) {
-      ScopedDictPrefUpdate update(pref_service_, kMediaDrmOriginIds);
-      should_attempt_provisioning = ShouldAttemptProvisioning(*update);
+      should_attempt_provisioning =
+          ShouldAttemptProvisioning(pref_service_->GetDict(kMediaDrmOriginIds));
       if (should_attempt_provisioning) {
         // Provisioning will be attempted, so record the current time.
+        ScopedDictPrefUpdate update(pref_service_, kMediaDrmOriginIds);
         SetLastProvisioningTime(*update);
       }
     }
@@ -556,8 +559,8 @@ void MediaDrmOriginIdManager::ResumePreProvisionIfNecessary() {
 
   // No need to pre-provision if there are already enough existing
   // pre-provisioned origin IDs.
-  ScopedDictPrefUpdate update(pref_service_, kMediaDrmOriginIds);
-  if (CountAvailableOriginIds(*update) >= kMaxPreProvisionedOriginIds) {
+  if (CountAvailableOriginIds(pref_service_->GetDict(kMediaDrmOriginIds)) >=
+      kMaxPreProvisionedOriginIds) {
     // Disable any network monitoring, if it exists.
     network_observer_.reset();
     return;
@@ -654,7 +657,8 @@ void MediaDrmOriginIdManager::OriginIdProvisioned(
 
   // On Android R, clear |kLastProvisioningAttemptTimeToken| as provisioning()
   // didn't crash.
-  if (IsAndroidR()) {
+  if (IsAndroidR() && pref_service_->GetDict(kMediaDrmOriginIds)
+                          .contains(kLastProvisioningAttemptTimeToken)) {
     ScopedDictPrefUpdate update(pref_service_, kMediaDrmOriginIds);
     RemoveLastProvisioningTime(*update);
   }
