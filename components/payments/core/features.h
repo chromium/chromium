@@ -109,9 +109,6 @@ BASE_DECLARE_FEATURE(kPaymentHandlerCameraAccessUx);
 // interpreted as the size of the payment handler web contents.
 BASE_DECLARE_FEATURE(kPaymentHandlerDynamicCustomSize);
 
-// Used to control whether SPC supports validating locale.
-BASE_DECLARE_FEATURE(kSPCLocaleValidation);
-
 // Used to control whether 3D-Secure telemetry is collected.
 BASE_DECLARE_FEATURE(kThreeDSecureTelemetry);
 

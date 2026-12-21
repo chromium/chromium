@@ -4224,13 +4224,6 @@ inline constexpr char kPaymentHandlerCustomSizeDescription[] =
     "PaymentRequestEvent.openWindow() and/or dynamically at runtime through "
     "window.resizeTo().";
 
-inline constexpr char kSPCLocaleValidationName[] =
-    "Secure Payment Confirmation Locale Validation";
-inline constexpr char kSPCLocaleValidationDescription[] =
-    "When enabled, Payment Request methods throw a NotSupportedError "
-    "DOMException when the SPC request contains at least one locale and none "
-    "of the supplied locales match against the locale used by the SPC dialog.";
-
 inline constexpr char kPdfXfaFormsName[] = "PDF XFA support";
 inline constexpr char kPdfXfaFormsDescription[] =
     "Enables support for XFA forms in PDFs. "

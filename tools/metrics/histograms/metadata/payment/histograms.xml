@@ -625,8 +625,8 @@ chromium-metrics-reviews@google.com.
     Records whether a website is passed a locale array when invoking Secure
     Payment Confirmation, and whether it matched the application locale.
     Recorded once upon initialization of a PaymentRequest object whose payment
-    method is SPC when the feature flag is enabled. Precisely, right before
-    IsValidSecurePaymentConfirmationRequest is called.
+    method is SPC, right before IsValidSecurePaymentConfirmationRequest is
+    called.
   </summary>
 </histogram>
 

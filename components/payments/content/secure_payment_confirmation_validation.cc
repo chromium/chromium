@@ -17,7 +17,6 @@
 #include "base/strings/string_util.h"
 #include "base/time/time.h"
 #include "components/payments/core/error_strings.h"
-#include "components/payments/core/features.h"
 #include "components/payments/core/native_error_strings.h"
 #include "components/payments/core/secure_payment_confirmation_metrics.h"
 #include "components/webauthn/core/browser/webauthn_security_utils.h"
@@ -196,9 +195,8 @@ IsValidSecurePaymentConfirmationRequest(
     }
   }
 
-  if (base::FeatureList::IsEnabled(features::kSPCLocaleValidation) &&
-      GetSpcLocaleOutcome(request, application_locale) ==
-          SecurePaymentConfirmationLocaleOutcome::kNoMatch) {
+  if (GetSpcLocaleOutcome(request, application_locale) ==
+      SecurePaymentConfirmationLocaleOutcome::kNoMatch) {
     return SecurePaymentConfirmationRequestValidationError::kLocaleDoesNotMatch;
   }
 
@@ -306,10 +304,6 @@ IsValidSecurePaymentConfirmationRequest(
 void RecordSpcLocaleOutcome(
     const mojom::SecurePaymentConfirmationRequestPtr& request,
     const std::string& application_locale) {
-  if (!base::FeatureList::IsEnabled(features::kSPCLocaleValidation)) {
-    return;
-  }
-
   base::UmaHistogramEnumeration(
       "PaymentRequest.SecurePaymentConfirmation.LocaleOutcome",
       GetSpcLocaleOutcome(request, application_locale));

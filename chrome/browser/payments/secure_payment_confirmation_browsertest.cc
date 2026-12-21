@@ -56,8 +56,7 @@ SecurePaymentConfirmationTest::SecurePaymentConfirmationTest() {
         {{"mode", features::CredentialDiscoveryModeToString(
                       features::CredentialDiscoveryMode::kUserDatabaseOnly)}}}},
       /*disabled_features=*/{
-          features::kSecurePaymentConfirmationStoreCredentialsInOS,
-          features::kSPCLocaleValidation});
+          features::kSecurePaymentConfirmationStoreCredentialsInOS});
 }
 
 SecurePaymentConfirmationTest::~SecurePaymentConfirmationTest() = default;
@@ -575,13 +574,9 @@ IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationSynchronousDestructionTest,
   // and SetupModelAndShowDialogIfApplicable() returned safely without a UAF.
 }
 
-class SecurePaymentConfirmationLocaleFeatureEnabledTest
+class SecurePaymentConfirmationLocaleTest
     : public SecurePaymentConfirmationTest {
  public:
-  SecurePaymentConfirmationLocaleFeatureEnabledTest() {
-    feature_list_.InitAndEnableFeature(features::kSPCLocaleValidation);
-  }
-
   void SetUpOnMainThread() override {
     SecurePaymentConfirmationTest::SetUpOnMainThread();
     g_browser_process->SetApplicationLocale("en-US");
@@ -601,12 +596,9 @@ class SecurePaymentConfirmationLocaleFeatureEnabledTest
                     &SecurePaymentConfirmationTest::OnWebDataServiceRequestDone,
                     weak_ptr_factory_.GetWeakPtr()));
   }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationLocaleFeatureEnabledTest,
+IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationLocaleTest,
                        Show_LocaleMatches) {
   base::HistogramTester histogram_tester;
   ResetEventWaiterForSingleEvent(TestEvent::kUIDisplayed);
@@ -625,7 +617,7 @@ IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationLocaleFeatureEnabledTest,
       SecurePaymentConfirmationLocaleOutcome::kMatch, 1);
 }
 
-IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationLocaleFeatureEnabledTest,
+IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationLocaleTest,
                        Show_LocaleMismatch) {
   base::HistogramTester histogram_tester;
   EXPECT_EQ(
@@ -638,7 +630,7 @@ IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationLocaleFeatureEnabledTest,
       SecurePaymentConfirmationLocaleOutcome::kNoMatch, 1);
 }
 
-IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationLocaleFeatureEnabledTest,
+IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationLocaleTest,
                        Show_LocaleNotProvided) {
   base::HistogramTester histogram_tester;
   ResetEventWaiterForSingleEvent(TestEvent::kUIDisplayed);
@@ -657,7 +649,7 @@ IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationLocaleFeatureEnabledTest,
       SecurePaymentConfirmationLocaleOutcome::kLocaleNotProvided, 1);
 }
 
-IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationLocaleFeatureEnabledTest,
+IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationLocaleTest,
                        CanMakePayment_LocaleMatches) {
   EXPECT_EQ(
       "true",
@@ -666,7 +658,7 @@ IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationLocaleFeatureEnabledTest,
           "securePaymentConfirmationCanMakePaymentWithLocale(['en-US'])"));
 }
 
-IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationLocaleFeatureEnabledTest,
+IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationLocaleTest,
                        CanMakePayment_LocaleMismatch) {
   EXPECT_EQ(errors::kSpcLocaleDoesNotMatch,
             content::EvalJs(
@@ -674,46 +666,20 @@ IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationLocaleFeatureEnabledTest,
                 "securePaymentConfirmationCanMakePaymentWithLocale(['fr'])"));
 }
 
-IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationLocaleFeatureEnabledTest,
+IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationLocaleTest,
                        HasEnrolledInstrument_LocaleMatches) {
   EXPECT_EQ("true", content::EvalJs(GetActiveWebContents(),
                                     "securePaymentConfirmationHasEnrolledInstru"
                                     "mentWithLocale(['en-US'])"));
 }
 
-IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationLocaleFeatureEnabledTest,
+IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationLocaleTest,
                        HasEnrolledInstrument_LocaleMismatch) {
   EXPECT_EQ(
       errors::kSpcLocaleDoesNotMatch,
       content::EvalJs(
           GetActiveWebContents(),
           "securePaymentConfirmationHasEnrolledInstrumentWithLocale(['fr'])"));
-}
-
-class SecurePaymentConfirmationLocaleFeatureDisabledTest
-    : public SecurePaymentConfirmationLocaleFeatureEnabledTest {
- public:
-  SecurePaymentConfirmationLocaleFeatureDisabledTest() {
-    feature_list_.InitAndDisableFeature(features::kSPCLocaleValidation);
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationLocaleFeatureDisabledTest,
-                       Show_LocaleFeatureDisabled) {
-  // With kSPCLocaleValidation disabled, a mismatched locale is ignored.
-  ResetEventWaiterForSingleEvent(TestEvent::kUIDisplayed);
-  ExecuteScriptAsync(GetActiveWebContents(),
-                     "getSecurePaymentConfirmationStatusWithLocale(['fr'])");
-  WaitForObservedEvent();
-
-  EXPECT_TRUE(database_write_responded_);
-  test_controller()->CloseDialog();
-  EXPECT_EQ(
-      GetCancelErrorMessage(),
-      content::EvalJs(GetActiveWebContents(), "getOutstandingStatusPromise()"));
 }
 
 #if !BUILDFLAG(IS_ANDROID)

@@ -7,8 +7,6 @@
 #include <string>
 #include <vector>
 
-#include "base/test/scoped_feature_list.h"
-#include "components/payments/core/features.h"
 #include "components/payments/core/native_error_strings.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/payments/payment_request.mojom.h"
@@ -36,15 +34,7 @@ mojom::SecurePaymentConfirmationRequestPtr CreateValidRequest() {
   return spc_request;
 }
 
-class SecurePaymentConfirmationValidationTest : public ::testing::Test {
- public:
-  SecurePaymentConfirmationValidationTest() {
-    feature_list_.InitAndDisableFeature(features::kSPCLocaleValidation);
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
+using SecurePaymentConfirmationValidationTest = ::testing::Test;
 
 TEST_F(SecurePaymentConfirmationValidationTest, IsValidRequest) {
   auto request = CreateValidRequest();
@@ -293,19 +283,7 @@ TEST_F(SecurePaymentConfirmationValidationTest,
           kWebAuthnExtensionsNotSupported);
 }
 
-class SecurePaymentConfirmationValidationLocaleFeatureEnabledTest
-    : public SecurePaymentConfirmationValidationTest {
- public:
-  SecurePaymentConfirmationValidationLocaleFeatureEnabledTest() {
-    feature_list_.InitAndEnableFeature(features::kSPCLocaleValidation);
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-TEST_F(SecurePaymentConfirmationValidationLocaleFeatureEnabledTest,
-       LocaleMatchExact) {
+TEST_F(SecurePaymentConfirmationValidationTest, LocaleMatchExact) {
   auto request = CreateValidRequest();
   request->locales.push_back("en-US");
   EXPECT_EQ(
@@ -314,8 +292,7 @@ TEST_F(SecurePaymentConfirmationValidationLocaleFeatureEnabledTest,
       SecurePaymentConfirmationRequestValidationError::kOk);
 }
 
-TEST_F(SecurePaymentConfirmationValidationLocaleFeatureEnabledTest,
-       LocaleMatchLanguageOnly) {
+TEST_F(SecurePaymentConfirmationValidationTest, LocaleMatchLanguageOnly) {
   auto request = CreateValidRequest();
   request->locales.push_back("en");
   EXPECT_EQ(
@@ -330,8 +307,7 @@ TEST_F(SecurePaymentConfirmationValidationLocaleFeatureEnabledTest,
             SecurePaymentConfirmationRequestValidationError::kOk);
 }
 
-TEST_F(SecurePaymentConfirmationValidationLocaleFeatureEnabledTest,
-       LocaleMismatchLanguage) {
+TEST_F(SecurePaymentConfirmationValidationTest, LocaleMismatchLanguage) {
   auto request = CreateValidRequest();
   request->locales.push_back("fr");
   EXPECT_EQ(
@@ -340,8 +316,7 @@ TEST_F(SecurePaymentConfirmationValidationLocaleFeatureEnabledTest,
       SecurePaymentConfirmationRequestValidationError::kLocaleDoesNotMatch);
 }
 
-TEST_F(SecurePaymentConfirmationValidationLocaleFeatureEnabledTest,
-       LocaleMismatchRegion) {
+TEST_F(SecurePaymentConfirmationValidationTest, LocaleMismatchRegion) {
   auto request = CreateValidRequest();
   request->locales.push_back("en-CA");
   EXPECT_EQ(
@@ -350,8 +325,7 @@ TEST_F(SecurePaymentConfirmationValidationLocaleFeatureEnabledTest,
       SecurePaymentConfirmationRequestValidationError::kLocaleDoesNotMatch);
 }
 
-TEST_F(SecurePaymentConfirmationValidationLocaleFeatureEnabledTest,
-       LocaleMatchOneOfMultiple) {
+TEST_F(SecurePaymentConfirmationValidationTest, LocaleMatchOneOfMultiple) {
   auto request = CreateValidRequest();
   request->locales.push_back("fr");
   request->locales.push_back("es");
@@ -362,8 +336,7 @@ TEST_F(SecurePaymentConfirmationValidationLocaleFeatureEnabledTest,
       SecurePaymentConfirmationRequestValidationError::kOk);
 }
 
-TEST_F(SecurePaymentConfirmationValidationLocaleFeatureEnabledTest,
-       LocaleMalformed) {
+TEST_F(SecurePaymentConfirmationValidationTest, LocaleMalformed) {
   auto request = CreateValidRequest();
   request->locales.push_back("en--US");
   request->locales.push_back("enUS");
@@ -374,8 +347,7 @@ TEST_F(SecurePaymentConfirmationValidationLocaleFeatureEnabledTest,
       SecurePaymentConfirmationRequestValidationError::kLocaleDoesNotMatch);
 }
 
-TEST_F(SecurePaymentConfirmationValidationLocaleFeatureEnabledTest,
-       LocaleEmptyList) {
+TEST_F(SecurePaymentConfirmationValidationTest, LocaleEmptyList) {
   auto request = CreateValidRequest();
   request->locales.clear();
   EXPECT_EQ(
@@ -384,8 +356,7 @@ TEST_F(SecurePaymentConfirmationValidationLocaleFeatureEnabledTest,
       SecurePaymentConfirmationRequestValidationError::kOk);
 }
 
-TEST_F(SecurePaymentConfirmationValidationLocaleFeatureEnabledTest,
-       LocaleCaseInsensitiveMatch) {
+TEST_F(SecurePaymentConfirmationValidationTest, LocaleCaseInsensitiveMatch) {
   auto request = CreateValidRequest();
   request->locales.push_back("en-us");
   EXPECT_EQ(
@@ -394,7 +365,7 @@ TEST_F(SecurePaymentConfirmationValidationLocaleFeatureEnabledTest,
       SecurePaymentConfirmationRequestValidationError::kOk);
 }
 
-TEST_F(SecurePaymentConfirmationValidationLocaleFeatureEnabledTest,
+TEST_F(SecurePaymentConfirmationValidationTest,
        LocaleUnderscoreSeparatorMatch) {
   auto request = CreateValidRequest();
   request->locales.push_back("en_US");
@@ -404,7 +375,7 @@ TEST_F(SecurePaymentConfirmationValidationLocaleFeatureEnabledTest,
       SecurePaymentConfirmationRequestValidationError::kOk);
 }
 
-TEST_F(SecurePaymentConfirmationValidationLocaleFeatureEnabledTest,
+TEST_F(SecurePaymentConfirmationValidationTest,
        LocaleMalformedApplicationLocale) {
   auto request = CreateValidRequest();
   request->locales.push_back("en-US");
@@ -414,8 +385,7 @@ TEST_F(SecurePaymentConfirmationValidationLocaleFeatureEnabledTest,
       SecurePaymentConfirmationRequestValidationError::kLocaleDoesNotMatch);
 }
 
-TEST_F(SecurePaymentConfirmationValidationLocaleFeatureEnabledTest,
-       LocalePartiallyMalformedList) {
+TEST_F(SecurePaymentConfirmationValidationTest, LocalePartiallyMalformedList) {
   auto request = CreateValidRequest();
   request->locales.push_back("invalid_tag");
   request->locales.push_back("en-US");
@@ -425,14 +395,5 @@ TEST_F(SecurePaymentConfirmationValidationLocaleFeatureEnabledTest,
       SecurePaymentConfirmationRequestValidationError::kOk);
 }
 
-TEST_F(SecurePaymentConfirmationValidationTest, LocaleFeatureFlagDisabled) {
-  auto request = CreateValidRequest();
-  request->locales.push_back("fr-CA");
-  // Even if it wouldn't match, the feature is disabled so it returns kOk.
-  EXPECT_EQ(
-      payments::IsValidSecurePaymentConfirmationRequest(
-          request, url::Origin::Create(GURL("https://rp.example")), "en-US"),
-      SecurePaymentConfirmationRequestValidationError::kOk);
-}
 }  // namespace
 }  // namespace payments
