@@ -56,7 +56,8 @@ jni_zero::ScopedJavaLocalRef<jobject> ConvertBnplIssuerTosDetailToJavaObject(
 
 // TODO(crbug.com/449764859): Refactor BnplIssuerContext to use JNI type
 // converters.
-jni_zero::ScopedJavaLocalRef<jobject> CreateJavaBnplIssuerContextFromNative(
+jni_zero::ScopedJavaLocalRef<JBnplIssuerContext>
+CreateJavaBnplIssuerContextFromNative(
     JNIEnv* env,
     const payments::BnplIssuerContext& bnpl_issuer_context,
     const base::i18n::LanguageTag& app_locale) {
@@ -123,8 +124,9 @@ bool TouchToFillPaymentMethodViewImpl::ShowPaymentMethods(
     return false;
   }
 
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> suggestions_array =
-      base::ToVector(suggestions, [&](const Suggestion& suggestion) {
+  auto suggestions_array = base::ToVector<
+      jni_zero::ScopedJavaLocalRef<JAutofillSuggestion>>(
+      suggestions, [&](const Suggestion& suggestion) {
         CHECK_GT(suggestion.labels.size(), 0U);
         CHECK_EQ(suggestion.labels[0].size(), 1U);
         std::u16string secondary_sub_label =
@@ -215,7 +217,8 @@ bool TouchToFillPaymentMethodViewImpl::OnPurchaseAmountExtracted(
     return false;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> issuer_context_array;
+  std::vector<jni_zero::ScopedJavaLocalRef<JBnplIssuerContext>>
+      issuer_context_array;
   if (app_locale.has_value()) {
     issuer_context_array =
         base::ToVector(bnpl_issuer_contexts,
@@ -256,12 +259,13 @@ bool TouchToFillPaymentMethodViewImpl::ShowBnplIssuers(
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> issuer_context_array =
-      base::ToVector(bnpl_issuer_contexts,
-                     [&](const payments::BnplIssuerContext& issuer_context) {
-                       return CreateJavaBnplIssuerContextFromNative(
-                           env, issuer_context, app_locale);
-                     });
+  std::vector<jni_zero::ScopedJavaLocalRef<JBnplIssuerContext>>
+      issuer_context_array = base::ToVector(
+          bnpl_issuer_contexts,
+          [&](const payments::BnplIssuerContext& issuer_context) {
+            return CreateJavaBnplIssuerContextFromNative(env, issuer_context,
+                                                         app_locale);
+          });
 
   Java_TouchToFillPaymentMethodViewBridge_showBnplIssuers(
       env, java_object_, std::move(issuer_context_array));

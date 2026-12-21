@@ -277,30 +277,31 @@ def make_java_type(type_resolver, *, value, parsed_value, java_class,
     elif java_class == java_types.CLASS_CLASS:
       generics = None
 
-  converted_type = annotations.get('JniType', None)
-  if converted_type == 'std::vector':
-    # Allow "std::vector" as shorthand for types that can be inferred:
-    if array_dimensions == 1 and primitive_name:
-      # e.g.: std::vector<int32_t>
-      inner = java_types.CPP_UNDERLYING_TYPE_BY_JAVA_TYPE.get(primitive_name)
-      converted_type += f'<{inner}>'
-    elif array_dimensions > 0 or java_class in java_types.COLLECTION_CLASSES:
-      # std::vector<jni_zero::ScopedJavaLocalRef<jobject>>
-      converted_type += '<jni_zero::ScopedJavaLocalRef<jobject>>'
-    else:
-      raise ParseError('Found non-templatized @JniType("std::vector") on '
-                       f'non-array, non-Collection type: {java_class} '
-                       f'(when parsing {value})')
-
   if primitive_name and array_dimensions == 0:
     nullable = False
 
-  return java_types.JavaType(java_class=java_class,
-                             primitive_name=primitive_name,
-                             array_dimensions=array_dimensions,
-                             converted_type=converted_type,
-                             nullable=nullable,
-                             generics=generics)
+  ret = java_types.JavaType(java_class=java_class,
+                            primitive_name=primitive_name,
+                            array_dimensions=array_dimensions,
+                            converted_type=annotations.get('JniType'),
+                            nullable=nullable,
+                            generics=generics)
+  if ret.converted_type != 'std::vector':
+    return ret
+
+  # Allow "std::vector" as shorthand for types that can be inferred.
+  if ret.is_array():
+    elem_type = ret.to_array_element_type()
+  elif java_class in java_types.COLLECTION_CLASSES:
+    elem_type = generics[0] if generics else java_types.OBJECT
+  else:
+    raise ParseError('Found non-templatized @JniType("std::vector") on '
+                     f'non-array, non-Collection type: {java_class} '
+                     f'(when parsing {value})')
+  inner = elem_type.to_jni_cpp_type()
+  if not elem_type.is_primitive():
+    inner = f'jni_zero::ScopedJavaLocalRef<{inner}>'
+  return dataclasses.replace(ret, converted_type=f'std::vector<{inner}>')
 
 
 def resolve_type_params(type_resolver, raw_params, parse_type_fn):

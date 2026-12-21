@@ -132,9 +132,9 @@ void RenderFrameHostAndroid::GetCanonicalUrlForSharing(
   render_frame_host_->GetCanonicalUrl(std::move(callback));
 }
 
-std::vector<ScopedJavaLocalRef<jobject>>
+std::vector<ScopedJavaLocalRef<JRenderFrameHost>>
 RenderFrameHostAndroid::GetAllRenderFrameHosts(JNIEnv* env) const {
-  std::vector<ScopedJavaLocalRef<jobject>> ret;
+  std::vector<ScopedJavaLocalRef<JRenderFrameHost>> ret;
   render_frame_host_->ForEachRenderFrameHostImpl(
       [&ret](RenderFrameHostImpl* rfh) {
         ret.push_back(rfh->GetJavaRenderFrameHost());

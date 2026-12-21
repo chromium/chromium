@@ -49,7 +49,7 @@ void FacilitatedPaymentsBottomSheetBridge::RequestShowContent(
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> bank_accounts_array;
+  std::vector<jni_zero::ScopedJavaLocalRef<JBankAccount>> bank_accounts_array;
   bank_accounts_array.reserve(bank_account_suggestions.size());
   for (const autofill::BankAccount& bank_account : bank_account_suggestions) {
     bank_accounts_array.push_back(
@@ -68,7 +68,7 @@ void FacilitatedPaymentsBottomSheetBridge::RequestShowContentForPaymentLink(
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> ewallet_vector;
+  std::vector<jni_zero::ScopedJavaLocalRef<JEwallet>> ewallet_vector;
   ewallet_vector.reserve(ewallet_suggestions.size());
   for (const autofill::Ewallet& ewallet : ewallet_suggestions) {
     ewallet_vector.push_back(

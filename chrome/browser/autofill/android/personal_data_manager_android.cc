@@ -199,13 +199,13 @@ bool PersonalDataManagerAndroid::IsDataLoaded() const {
   return pdm_observation_.GetSource()->IsDataLoaded();
 }
 
-std::vector<ScopedJavaLocalRef<jobject>>
+std::vector<ScopedJavaLocalRef<JAutofillProfile>>
 PersonalDataManagerAndroid::GetProfilesForSettings(JNIEnv* env) {
   return GetProfiles(env, /*address_only=*/false,
                      address_data_manager().GetProfilesForSettings());
 }
 
-std::vector<ScopedJavaLocalRef<jobject>>
+std::vector<ScopedJavaLocalRef<JAutofillProfile>>
 PersonalDataManagerAndroid::GetProfilesToSuggest(JNIEnv* env) {
   return GetProfiles(env, /*address_only=*/true,
                      address_data_manager().GetProfilesToSuggest());
@@ -308,12 +308,12 @@ PersonalDataManagerAndroid::GetShippingAddressLabelForPaymentRequest(
       g_browser_process->GetFeatures()->application_locale_storage()->GetTag());
 }
 
-std::vector<ScopedJavaLocalRef<jobject>>
+std::vector<ScopedJavaLocalRef<JPersonalDataManager_CreditCard>>
 PersonalDataManagerAndroid::GetCreditCardsForSettings(JNIEnv* env) {
   return GetCreditCards(env, payments_data_manager().GetCreditCards());
 }
 
-std::vector<ScopedJavaLocalRef<jobject>>
+std::vector<ScopedJavaLocalRef<JPersonalDataManager_CreditCard>>
 PersonalDataManagerAndroid::GetCreditCardsToSuggest(JNIEnv* env) {
   return GetCreditCards(
       env, autofill::GetCreditCardsToSuggest(payments_data_manager()));
@@ -450,7 +450,7 @@ base::span<const Ewallet> PersonalDataManagerAndroid::GetEwallets() {
   return payments_data_manager().GetEwalletAccounts();
 }
 
-std::vector<ScopedJavaLocalRef<jobject>>
+std::vector<ScopedJavaLocalRef<JAutofillProfile>>
 PersonalDataManagerAndroid::GetProfiles(
     JNIEnv* env,
     bool address_only,
@@ -458,7 +458,7 @@ PersonalDataManagerAndroid::GetProfiles(
   std::vector<std::u16string> labels = GetProfileLabels(address_only, profiles);
   CHECK_EQ(profiles.size(), labels.size());
 
-  std::vector<ScopedJavaLocalRef<jobject>> jprofiles;
+  std::vector<ScopedJavaLocalRef<JAutofillProfile>> jprofiles;
   jprofiles.reserve(profiles.size());
   for (size_t i = 0; i < profiles.size(); ++i) {
     ScopedJavaLocalRef<jobject> jprofile = profiles[i]->CreateJavaObject();
@@ -468,13 +468,14 @@ PersonalDataManagerAndroid::GetProfiles(
   return jprofiles;
 }
 
-std::vector<ScopedJavaLocalRef<jobject>>
+std::vector<ScopedJavaLocalRef<JPersonalDataManager_CreditCard>>
 PersonalDataManagerAndroid::GetCreditCards(
     JNIEnv* env,
     base::span<const CreditCard* const> credit_cards) {
-  return base::ToVector(credit_cards, [env](const CreditCard* card) {
-    return CreateJavaCreditCardFromNative(env, *card);
-  });
+  return base::ToVector<ScopedJavaLocalRef<JPersonalDataManager_CreditCard>>(
+      credit_cards, [env](const CreditCard* card) {
+        return CreateJavaCreditCardFromNative(env, *card);
+      });
 }
 
 std::vector<std::u16string> PersonalDataManagerAndroid::GetProfileLabels(

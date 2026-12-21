@@ -7,6 +7,7 @@
 
 #include <vector>
 
+#include "android_webview/browser_jni_headers/WebMessageListenerInfo_shared_jni.h"
 #include "base/memory/weak_ptr.h"
 #include "components/js_injection/browser/web_message_host_factory.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -29,7 +30,7 @@ class AwWebMessageHostFactory : public js_injection::WebMessageHostFactory {
 
   // Returns an array of WebMessageListenerInfos based on the registered
   // factories.
-  static std::vector<jni_zero::ScopedJavaLocalRef<jobject>>
+  static std::vector<jni_zero::ScopedJavaLocalRef<JWebMessageListenerInfo>>
   GetWebMessageListenerInfo(js_injection::JsCommunicationHost* host,
                             JNIEnv* env);
 

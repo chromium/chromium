@@ -418,7 +418,7 @@ static void JNI_Benchmark_CallMe(JNIEnv* env) {}
 
 static void JNI_Benchmark_SendListConverted(
     JNIEnv* env,
-    const std::vector<ScopedJavaLocalRef<jobject>>& vec) {
+    const std::vector<ScopedJavaLocalRef<jstring>>& vec) {
   for (size_t i = 0; i < vec.size(); i++) {
     DoNotOptimize(vec[i].obj());
   }

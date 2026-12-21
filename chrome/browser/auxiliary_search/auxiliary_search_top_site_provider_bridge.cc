@@ -104,7 +104,7 @@ void AuxiliarySearchTopSiteProviderBridge::OnURLsAvailable(
   CHECK(most_visited_sites_);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> entries;
+  std::vector<jni_zero::ScopedJavaLocalRef<JAuxiliarySearchDataEntry>> entries;
   // Uses only personalized tiles for auxiliary search.
   auto it = sections.find(ntp_tiles::SectionType::PERSONALIZED);
   if (it == sections.end()) {

@@ -60,13 +60,13 @@
 //     jni_zero::JavaRef<jstring> param,
 //     jni_zero::JavaRef<JArray<int8_t>> bytes,
 //     jni_zero::tests::CPPClass* convertedType,
-//     const std::vector<jni_zero::ScopedJavaLocalRef<jobject>>& nonConvertedArray);
+//     const std::vector<jni_zero::ScopedJavaLocalRef<::JNI::org::jni_zero::JSampleForTests>>& nonConvertedArray);
 //
 // void CPPClass::IterateAndDoSomethingWithStructB(
 //     JNIEnv* env,
 //     jni_zero::JavaRef<::JNI::org::jni_zero::JSampleForTests> caller);
 //
-// static std::vector<jni_zero::ScopedJavaLocalRef<jobject>> JNI_SampleForTests_ListTest2(
+// static std::vector<jni_zero::ScopedJavaLocalRef<::JNI::org::jni_zero::JSampleForTests>> JNI_SampleForTests_ListTest2(
 //     JNIEnv* env,
 //     const std::vector<std::string>& items);
 //
@@ -335,7 +335,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
         static_cast<JArray<int8_t>>(bytes));                                                       \
     jni_zero::tests::CPPClass* convertedType_converted = jni_zero::FromJniType<jni_zero::tests::CPPClass*>( \
         jni_zero::CreateLeaky(env, static_cast<::JNI::org::jni_zero::JSampleForTests>(convertedType))); \
-    std::vector<jni_zero::ScopedJavaLocalRef<jobject>> nonConvertedArray_converted = jni_zero::FromJniType<std::vector<jni_zero::ScopedJavaLocalRef<jobject>>>( \
+    std::vector<jni_zero::ScopedJavaLocalRef<::JNI::org::jni_zero::JSampleForTests>> nonConvertedArray_converted = jni_zero::FromJniType<std::vector<jni_zero::ScopedJavaLocalRef<::JNI::org::jni_zero::JSampleForTests>>>( \
         jni_zero::CreateLeaky(env, static_cast<JArray<::JNI::org::jni_zero::JSampleForTests>>(nonConvertedArray))); \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
@@ -371,7 +371,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForTests() {}
             std::move(convertedType_converted),                                                    \
             std::move(nonConvertedArray_converted));                                               \
       } else {                                                                                     \
-        static_assert(false, "JNI_SampleForTests_Init() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (jni_zero::JavaRef<JSampleForTests>, jni_zero::JavaRef<jstring>, jni_zero::JavaRef<JArray<int8_t>>, jni_zero::tests::CPPClass*, std::vector<jni_zero::ScopedJavaLocalRef<jobject>>)\nSee SampleForTests_jni.h for an example."); \
+        static_assert(false, "JNI_SampleForTests_Init() is missing or has incorrect signature.\nIt should accept an optional JNIEnv* parameter as well as rvalues of the given types: (jni_zero::JavaRef<JSampleForTests>, jni_zero::JavaRef<jstring>, jni_zero::JavaRef<JArray<int8_t>>, jni_zero::tests::CPPClass*, std::vector<jni_zero::ScopedJavaLocalRef<::JNI::org::jni_zero::JSampleForTests>>)\nSee SampleForTests_jni.h for an example."); \
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \
@@ -1244,14 +1244,14 @@ inline ::jni_zero::ScopedJavaLocalRef<jobject> Java_SampleForTests_getInnerInter
   return ::jni_zero::ScopedJavaLocalRef<jobject>::Adopt(env, _ret);
 }
 
-inline std::vector<jni_zero::ScopedJavaLocalRef<jobject>> Java_SampleForTests_listTest1(
+inline std::vector<jni_zero::ScopedJavaLocalRef<::JNI::org::jni_zero::JSampleForTests>> Java_SampleForTests_listTest1(
     JNIEnv* env,
     std::vector<std::string> const& items) {
   ::jni_zero::internal::AssumeThreadEnv(env);
   ::jni_zero::ScopedJavaLocalRef<::JNI::java::util::JList<jstring>> converted_items = jni_zero::ToJniType<::JNI::java::util::JList<jstring>>(
       std::move(items));
   auto _ret = ::JniWeak_org_jni_1zero_SampleForTests_listTest1__List(env, converted_items.obj());
-  return jni_zero::FromJniType<std::vector<jni_zero::ScopedJavaLocalRef<jobject>>>(
+  return jni_zero::FromJniType<std::vector<jni_zero::ScopedJavaLocalRef<::JNI::org::jni_zero::JSampleForTests>>>(
       jni_zero::AdoptRef(env, static_cast<::JNI::java::util::JCollection<::JNI::org::jni_zero::JSampleForTests>>(_ret)));
 }
 
@@ -1389,7 +1389,7 @@ class _CalledByNativesStatics<::JNI::org::jni_zero::JSampleForTests> {
         .As<::JNI::org::jni_zero::JSampleForTests_InnerInterface>();
   }
 
-  static std::vector<jni_zero::ScopedJavaLocalRef<jobject>> listTest1(
+  static std::vector<jni_zero::ScopedJavaLocalRef<::JNI::org::jni_zero::JSampleForTests>> listTest1(
       JNIEnv* env,
       std::vector<std::string> const& items) {
     return Java_SampleForTests_listTest1(env, std::move(items));

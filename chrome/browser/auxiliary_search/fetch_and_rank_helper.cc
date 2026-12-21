@@ -182,8 +182,7 @@ void FetchAndRankHelper::OnFetched(ResultStatus status,
                                    URLVisitsMetadata url_visits_metadata,
                                    std::vector<URLVisitAggregate> aggregates) {
   if (status != ResultStatus::kSuccess) {
-    std::vector<jni_zero::ScopedJavaLocalRef<jobject>> entries;
-    std::move(entries_callback_).Run(std::move(entries), url_visits_metadata);
+    std::move(entries_callback_).Run({}, url_visits_metadata);
     return;
   }
 
@@ -197,7 +196,7 @@ void FetchAndRankHelper::OnRanked(URLVisitsMetadata url_visits_metadata,
                                   ResultStatus status,
                                   std::vector<URLVisitAggregate> aggregates) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> entries;
+  std::vector<jni_zero::ScopedJavaLocalRef<JAuxiliarySearchDataEntry>> entries;
   if (status != ResultStatus::kSuccess) {
     std::move(entries_callback_).Run(std::move(entries), url_visits_metadata);
     return;

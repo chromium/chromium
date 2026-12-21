@@ -117,13 +117,14 @@ ScopedJavaLocalRef<jobject> ConvertToJavaRelyingPartyData(
       rp_data.rp_icon.AsBitmap(), rp_data.display_strings_may_change);
 }
 
-std::vector<ScopedJavaLocalRef<jobject>> ConvertToJavaAccounts(
+std::vector<ScopedJavaLocalRef<JAccount>> ConvertToJavaAccounts(
     JNIEnv* env,
     const std::vector<IdentityRequestAccountPtr>& accounts,
-    const base::flat_map<IdentityProviderDataPtr, ScopedJavaLocalRef<jobject>>&
+    const base::flat_map<IdentityProviderDataPtr,
+                         ScopedJavaLocalRef<JIdentityProviderData>>&
         identity_providers_map,
     float device_scale_factor) {
-  std::vector<ScopedJavaLocalRef<jobject>> array;
+  std::vector<ScopedJavaLocalRef<JAccount>> array;
   array.reserve(accounts.size());
 
   bool is_multi_idp = identity_providers_map.size() > 1u;
@@ -136,7 +137,7 @@ std::vector<ScopedJavaLocalRef<jobject>> ConvertToJavaAccounts(
   return array;
 }
 
-ScopedJavaLocalRef<jobject> ConvertToJavaIdentityProviderData(
+ScopedJavaLocalRef<JIdentityProviderData> ConvertToJavaIdentityProviderData(
     JNIEnv* env,
     const content::IdentityProviderData& idp_data,
     blink::mojom::RpMode rp_mode) {
@@ -149,12 +150,15 @@ ScopedJavaLocalRef<jobject> ConvertToJavaIdentityProviderData(
       idp_data.has_login_status_mismatch);
 }
 
-base::flat_map<IdentityProviderDataPtr, ScopedJavaLocalRef<jobject>>
+base::flat_map<IdentityProviderDataPtr,
+               ScopedJavaLocalRef<JIdentityProviderData>>
 ConvertToJavaIdentityProviderDataMap(
     JNIEnv* env,
     const std::vector<IdentityProviderDataPtr>& identity_providers,
     blink::mojom::RpMode rp_mode) {
-  base::flat_map<IdentityProviderDataPtr, ScopedJavaLocalRef<jobject>> map;
+  base::flat_map<IdentityProviderDataPtr,
+                 ScopedJavaLocalRef<JIdentityProviderData>>
+      map;
 
   for (const auto& identity_provider : identity_providers) {
     map[identity_provider] =
@@ -167,9 +171,13 @@ ConvertToJavaIdentityProviderDataMap(
 // `identity_providers`, which is the order of the providers in the
 // `navigator.credentials.get()` call. Iterating `identity_providers_map`
 // directly would order them by pointer address instead.
-std::vector<ScopedJavaLocalRef<jobject>> ConvertToJavaIdentityProvidersList(
+// Templated so `ConvertToJavaIdentityProvidersListForTesting()` can pass
+// placeholder `jobject` (`jstring`) values without casting them to
+// `JIdentityProviderData`.
+template <typename JType>
+std::vector<ScopedJavaLocalRef<JType>> ConvertToJavaIdentityProvidersList(
     const std::vector<IdentityProviderDataPtr>& identity_providers,
-    const base::flat_map<IdentityProviderDataPtr, ScopedJavaLocalRef<jobject>>&
+    const base::flat_map<IdentityProviderDataPtr, ScopedJavaLocalRef<JType>>&
         identity_providers_map) {
   return base::ToVector(identity_providers,
                         [&](const IdentityProviderDataPtr& identity_provider) {
@@ -223,7 +231,8 @@ bool AccountSelectionViewAndroid::Show(
   // Android.
   JNIEnv* env = AttachCurrentThread();
 
-  base::flat_map<IdentityProviderDataPtr, ScopedJavaLocalRef<jobject>>
+  base::flat_map<IdentityProviderDataPtr,
+                 ScopedJavaLocalRef<JIdentityProviderData>>
       identity_providers_map =
           ConvertToJavaIdentityProviderDataMap(env, idp_list, rp_mode);
 
@@ -231,15 +240,17 @@ bool AccountSelectionViewAndroid::Show(
                                   ->GetPrimaryMainFrame()
                                   ->GetRenderWidgetHost()
                                   ->GetDeviceScaleFactor();
-  std::vector<ScopedJavaLocalRef<jobject>> accounts_obj = ConvertToJavaAccounts(
-      env, accounts, identity_providers_map, device_scale_factor);
+  std::vector<ScopedJavaLocalRef<JAccount>> accounts_obj =
+      ConvertToJavaAccounts(env, accounts, identity_providers_map,
+                            device_scale_factor);
 
-  std::vector<ScopedJavaLocalRef<jobject>> new_accounts_obj =
+  std::vector<ScopedJavaLocalRef<JAccount>> new_accounts_obj =
       ConvertToJavaAccounts(env, new_accounts, identity_providers_map,
                             device_scale_factor);
 
-  std::vector<ScopedJavaLocalRef<jobject>> identity_providers_list =
-      ConvertToJavaIdentityProvidersList(idp_list, identity_providers_map);
+  std::vector<ScopedJavaLocalRef<JIdentityProviderData>>
+      identity_providers_list =
+          ConvertToJavaIdentityProvidersList(idp_list, identity_providers_map);
 
   return Java_AccountSelectionBridge_showAccounts(
       env, java_object_internal_, ConvertToJavaRelyingPartyData(env, rp_data),

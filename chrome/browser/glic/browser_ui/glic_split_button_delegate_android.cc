@@ -127,7 +127,7 @@ class GlicSplitButtonDelegateAndroid : public GlicSplitButtonDelegate {
 
     constexpr int kNoTaskId = -1;
     JNIEnv* env = AttachCurrentThread();
-    std::vector<jni_zero::ScopedJavaLocalRef<jobject>> j_rows;
+    std::vector<jni_zero::ScopedJavaLocalRef<JGlicActivityRowData>> j_rows;
     j_rows.reserve(rows.size());
     for (const auto& row : rows) {
       const bool has_task_id = row.task_id.has_value();

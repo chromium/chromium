@@ -880,7 +880,7 @@ void ComposeboxQueryControllerBridge::ResetInputStateModel() {
 void ComposeboxQueryControllerBridge::UpdateSuggestedTabContext(
     const contextual_tasks::SuggestedTabInfo* suggested_tab) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> j_suggested_tabs;
+  std::vector<jni_zero::ScopedJavaLocalRef<JSuggestedTabInfo>> j_suggested_tabs;
   if (suggested_tab) {
     j_suggested_tabs.push_back(
         contextual_tasks::Java_SuggestedTabInfo_Constructor(

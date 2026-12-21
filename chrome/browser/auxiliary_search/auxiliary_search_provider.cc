@@ -139,10 +139,12 @@ base::WeakPtr<TabAndroid> FilterNonSensitiveSearchableTab(
   return tab;
 }
 
-void OnDataReady(JNIEnv* env,
-                 jni_zero::ScopedJavaGlobalRef<jobject> j_callback,
-                 std::vector<jni_zero::ScopedJavaLocalRef<jobject>> entries,
-                 const visited_url_ranking::URLVisitsMetadata& metadata) {
+void OnDataReady(
+    JNIEnv* env,
+    jni_zero::ScopedJavaGlobalRef<jobject> j_callback,
+    std::vector<jni_zero::ScopedJavaLocalRef<JAuxiliarySearchDataEntry>>
+        entries,
+    const visited_url_ranking::URLVisitsMetadata& metadata) {
   Java_AuxiliarySearchBridge_onDataReady(env, entries, j_callback);
 }
 

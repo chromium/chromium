@@ -10,6 +10,7 @@
 #include "base/android/jni_array.h"
 #include "components/omnibox/browser/actions/omnibox_action.h"
 #include "components/omnibox/browser/actions/omnibox_pedal_concepts.h"
+#include "components/omnibox/browser/jni_headers/OmniboxAction_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
@@ -58,7 +59,8 @@ BuildOmniboxContextualSearchFulfillmentAction(
     const std::u16string& accessibility_hint,
     const GURL& fulfillment_url);
 
-std::vector<jni_zero::ScopedJavaLocalRef<jobject>> ToJavaOmniboxActionsList(
+std::vector<jni_zero::ScopedJavaLocalRef<JOmniboxAction>>
+ToJavaOmniboxActionsList(
     JNIEnv* env,
     const std::vector<scoped_refptr<OmniboxAction>>& actions);
 

@@ -96,7 +96,7 @@ jni_zero::ScopedJavaLocalRef<jobject> AutocompleteMatch::GetOrCreateJavaObject(
 
   std::vector<int32_t> temp_subtypes(subtypes.begin(), subtypes.end());
 
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> actions_list =
+  std::vector<jni_zero::ScopedJavaLocalRef<JOmniboxAction>> actions_list =
       ToJavaOmniboxActionsList(env, actions);
   jni_zero::ScopedJavaLocalRef<jobject> j_takeover_action;
   if (takeover_action) {

@@ -52,7 +52,7 @@ void AllPasswordsBottomSheetViewImpl::Show(
 
   JNIEnv* env = AttachCurrentThread();
 
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> java_credentials;
+  std::vector<jni_zero::ScopedJavaLocalRef<JCredential>> java_credentials;
   java_credentials.reserve(credentials.size());
   for (const auto& credential : credentials) {
     auto facet = affiliations::FacetURI::FromPotentiallyInvalidSpec(

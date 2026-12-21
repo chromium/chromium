@@ -166,7 +166,7 @@ void AutofillKeyboardAccessoryViewImpl::Show() {
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
   const int line_count = controller_->GetLineCount();
-  std::vector<ScopedJavaLocalRef<jobject>> java_suggestions;
+  std::vector<ScopedJavaLocalRef<JAutofillSuggestion>> java_suggestions;
   java_suggestions.reserve(line_count);
   for (int i = 0; i < line_count; ++i) {
     const Suggestion& suggestion = controller_->GetSuggestionAt(i);

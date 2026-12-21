@@ -36,7 +36,7 @@
 // static jni_zero::ScopedJavaLocalRef<JArray<jclass>> JNI_SampleForAnnotationProcessor_ReturnClasses(
 //     JNIEnv* env);
 //
-// static std::vector<jni_zero::ScopedJavaLocalRef<jobject>> JNI_SampleForAnnotationProcessor_ReturnConvertedAppObjects(
+// static std::vector<jni_zero::ScopedJavaLocalRef<::JNI::org::jni_zero::JSampleForAnnotationProcessor>> JNI_SampleForAnnotationProcessor_ReturnConvertedAppObjects(
 //     JNIEnv* env);
 //
 // static std::vector<int32_t> JNI_SampleForAnnotationProcessor_ReturnConvertedInts(JNIEnv* env);

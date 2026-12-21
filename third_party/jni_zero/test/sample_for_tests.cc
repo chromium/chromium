@@ -98,7 +98,7 @@ static jlong JNI_SampleForTests_Init(
     JavaRef<jstring> param,
     JavaRef<JArray<int8_t>> bytes,
     CPPClass* converted_type,
-    const std::vector<jni_zero::ScopedJavaLocalRef<jobject>>&
+    const std::vector<jni_zero::ScopedJavaLocalRef<JSampleForTests>>&
         non_converted_array) {
   return static_cast<jlong>(bytes.GetLength(env));
 }
@@ -114,7 +114,7 @@ static jfloat JNI_SampleForTests_GetFloatFunction(JNIEnv*) {
   return 0;
 }
 
-static std::vector<jni_zero::ScopedJavaLocalRef<jobject>>
+static std::vector<jni_zero::ScopedJavaLocalRef<JSampleForTests>>
 JNI_SampleForTests_ListTest2(JNIEnv* env,
                              const std::vector<std::string>& items) {
   return Java_SampleForTests_listTest1(env, items);
@@ -362,7 +362,7 @@ JNI_SampleForAnnotationProcessor_ReturnConvertedStrings(JNIEnv* env) {
   return {};
 }
 
-static std::vector<jni_zero::ScopedJavaLocalRef<jobject>>
+static std::vector<jni_zero::ScopedJavaLocalRef<JSampleForAnnotationProcessor>>
 JNI_SampleForAnnotationProcessor_ReturnConvertedAppObjects(JNIEnv* env) {
   return {};
 }

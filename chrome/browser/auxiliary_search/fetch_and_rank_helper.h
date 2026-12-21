@@ -10,6 +10,7 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
+#include "chrome/browser/auxiliary_search/jni_headers/FetchAndRankHelper_shared_jni.h"
 #include "components/visited_url_ranking/public/visited_url_ranking_service.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -26,7 +27,7 @@ struct Config;
 class FetchAndRankHelper : public base::RefCounted<FetchAndRankHelper> {
  public:
   using FetchResultCallback = base::OnceCallback<void(
-      std::vector<jni_zero::ScopedJavaLocalRef<jobject>>,
+      std::vector<jni_zero::ScopedJavaLocalRef<JAuxiliarySearchDataEntry>>,
       const visited_url_ranking::URLVisitsMetadata& metadata)>;
 
   // The |entries_callback| is called when history data is fetched and ranked.

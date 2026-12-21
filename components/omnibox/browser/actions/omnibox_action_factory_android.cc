@@ -88,10 +88,11 @@ BuildOmniboxContextualSearchFulfillmentAction(
 }
 
 // Convert a vector of OmniboxActions to Java counterpart.
-std::vector<jni_zero::ScopedJavaLocalRef<jobject>> ToJavaOmniboxActionsList(
+std::vector<jni_zero::ScopedJavaLocalRef<JOmniboxAction>>
+ToJavaOmniboxActionsList(
     JNIEnv* env,
     const std::vector<scoped_refptr<OmniboxAction>>& actions) {
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> ret;
+  std::vector<jni_zero::ScopedJavaLocalRef<JOmniboxAction>> ret;
 
   for (const auto& action : actions) {
     auto jobj = action->GetOrCreateJavaObject(env);

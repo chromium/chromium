@@ -727,11 +727,11 @@ static double JNI_HostZoomMapImpl_GetDefaultZoomLevel(
   return host_zoom_map->GetDefaultZoomLevel();
 }
 
-static std::vector<jni_zero::ScopedJavaLocalRef<jobject>>
+static std::vector<jni_zero::ScopedJavaLocalRef<JSiteZoomInfo>>
 JNI_HostZoomMapImpl_GetAllHostZoomLevels(JNIEnv* env,
                                          jni_zero::JavaRef<jobject> j_context) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> ret;
+  std::vector<jni_zero::ScopedJavaLocalRef<JSiteZoomInfo>> ret;
 
   // Get instance of HostZoomMap.
   BrowserContext* context = BrowserContextFromJavaHandle(j_context);

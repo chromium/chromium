@@ -9,6 +9,8 @@
 
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
+#include "chrome/browser/autofill/android/jni_headers/PersonalDataManager_shared_jni.h"
+#include "components/autofill/android/main_autofill_jni_headers/AutofillProfile_shared_jni.h"
 #include "components/autofill/core/browser/data_manager/personal_data_manager.h"
 #include "components/autofill/core/browser/data_manager/personal_data_manager_observer.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -55,15 +57,15 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
   // Returns all profiles with their distinguishing labels populated. The labels
   // never contain the full name and include at least 2 fields. See
   // AddressDataManager::GetProfilesForSettings for ordering details.
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> GetProfilesForSettings(
-      JNIEnv* env);
+  std::vector<jni_zero::ScopedJavaLocalRef<JAutofillProfile>>
+  GetProfilesForSettings(JNIEnv* env);
 
   // Returns the profiles to suggest to the user with their distinguishing
   // labels populated. The labels never contain the name, the email address, or
   // phone numbers. See AddressDataManager::GetProfilesToSuggest for ordering
   // and filtering details.
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> GetProfilesToSuggest(
-      JNIEnv* env);
+  std::vector<jni_zero::ScopedJavaLocalRef<JAutofillProfile>>
+  GetProfilesToSuggest(JNIEnv* env);
 
   // Returns the profile with the specified `guid`, or NULL if there is no
   // profile with the specified `guid`. Both web and auxiliary profiles may
@@ -106,14 +108,14 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
 
   // Returns all credit cards. See PaymentsDataManager::GetCreditCards for
   // ordering details.
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> GetCreditCardsForSettings(
-      JNIEnv* env);
+  std::vector<jni_zero::ScopedJavaLocalRef<JPersonalDataManager_CreditCard>>
+  GetCreditCardsForSettings(JNIEnv* env);
 
   // Returns the credit cards to suggest to the user. See
   // GetCreditCardsToSuggest in payments_suggestion_generator_util.h for
   // ordering and filtering details.
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> GetCreditCardsToSuggest(
-      JNIEnv* env);
+  std::vector<jni_zero::ScopedJavaLocalRef<JPersonalDataManager_CreditCard>>
+  GetCreditCardsToSuggest(JNIEnv* env);
 
   // Returns the credit card with the specified `guid`, or NULL if there is
   // no credit card with the specified `guid`.
@@ -246,15 +248,14 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
 
   // Returns the Java AutofillProfiles with their labels for the `profiles`
   // passed as parameter.
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> GetProfiles(
+  std::vector<jni_zero::ScopedJavaLocalRef<JAutofillProfile>> GetProfiles(
       JNIEnv* env,
       bool address_only,
       base::span<const AutofillProfile* const> profiles);
 
   // Returns the Java CreditCards for the `credit_cards` passed as parameter.
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> GetCreditCards(
-      JNIEnv* env,
-      base::span<const CreditCard* const> credit_cards);
+  std::vector<jni_zero::ScopedJavaLocalRef<JPersonalDataManager_CreditCard>>
+  GetCreditCards(JNIEnv* env, base::span<const CreditCard* const> credit_cards);
 
   // Gets the labels for the `profiles` passed as parameters. These labels are
   // useful for distinguishing the profiles from one another.

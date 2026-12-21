@@ -13,6 +13,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/supports_user_data.h"
 #include "base/unguessable_token.h"
+#include "content/public/android/content_public_browser_jni/RenderFrameHost_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 class GURL;
@@ -47,8 +48,8 @@ class RenderFrameHostAndroid : public base::SupportsUserData::Data {
   void GetCanonicalUrlForSharing(
       base::OnceCallback<void(const std::optional<GURL>&)> callback) const;
 
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> GetAllRenderFrameHosts(
-      JNIEnv* env) const;
+  std::vector<jni_zero::ScopedJavaLocalRef<JRenderFrameHost>>
+  GetAllRenderFrameHosts(JNIEnv* env) const;
 
   bool IsFeatureEnabled(JNIEnv* env, int32_t feature) const;
 

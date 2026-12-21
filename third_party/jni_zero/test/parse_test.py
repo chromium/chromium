@@ -834,6 +834,68 @@ public class VectorTest {
         r'Found non-templatized @JniType\("std::vector"\)'):
       _parse_java_file('VectorTest.java', contents, enable_safe_pointers=True)
 
+  def testParseVectorShorthand(self):
+    contents = """
+package org.jni_zero;
+import java.util.Collection;
+import java.util.List;
+import java.util.Set;
+public class VectorTest<T extends Foo> {
+  @CalledByNative
+  public static void arrays(
+      @JniType("std::vector") int[] ints,
+      @JniType("std::vector") String[] strs,
+      @JniType("std::vector") Foo[] foos,
+      @JniType("std::vector") Foo[][] foos2d,
+      @JniType("std::vector") byte[][] bytes2d,
+      @JniType("std::vector") List<String>[] listArray,
+      @JniType("std::vector") Class<?>[] classes,
+      @JniType("std::vector") Throwable[] throwables) {}
+
+  @CalledByNative
+  public void collections(
+      @JniType("std::vector") List<Foo> listFoo,
+      @JniType("std::vector") List<?> listWildcard,
+      @JniType("std::vector") List<? extends Foo> listExtends,
+      @JniType("std::vector") List<? super Foo> listSuper,
+      @JniType("std::vector") List rawList,
+      @JniType("std::vector") Set<String> setStr,
+      @JniType("std::vector") Collection<Foo> collFoo,
+      @JniType("std::vector") List<T> listTypeParam) {}
+}
+"""
+    parsed = _parse_java_file('VectorTest.java', contents)
+    by_name = {
+        p.name: p.java_type.converted_type
+        for m in parsed.outer_class.called_by_natives
+        for p in m.signature.param_list
+    }
+
+    def ref(t):
+      return f'std::vector<jni_zero::ScopedJavaLocalRef<{t}>>'
+
+    self.assertEqual(
+        by_name,
+        {
+            'ints': 'std::vector<int32_t>',
+            'strs': ref('jstring'),
+            'foos': ref('::JNI::org::jni_zero::JFoo'),
+            'foos2d': ref('JArray<::JNI::org::jni_zero::JFoo>'),
+            'bytes2d': ref('JArray<int8_t>'),
+            'listArray': ref('::JNI::java::util::JList<jstring>'),
+            'classes': ref('jclass'),
+            'throwables': ref('jthrowable'),
+            'listFoo': ref('::JNI::org::jni_zero::JFoo'),
+            'listWildcard': ref('jobject'),
+            'listExtends': ref('::JNI::org::jni_zero::JFoo'),
+            'listSuper': ref('jobject'),
+            'rawList': ref('jobject'),
+            'setStr': ref('jstring'),
+            'collFoo': ref('::JNI::org::jni_zero::JFoo'),
+            'listTypeParam': ref('::JNI::org::jni_zero::JFoo'),
+        },
+    )
+
   def testParseKotlinComments(self):
     # Uses ''' since the Kotlin code contains """.
     contents = '''
@@ -987,7 +1049,7 @@ native void customCppClass(long nativePtr);
 native void init(long nativeSampleAnnotations);
 native void omittedReturn();
 native void passCppString(@JniType("std::string") String str);
-native @JniType("std::vector<int32_t>") int[] passVectors(@JniType("std::vector<int32_t>") int[] ints, @JniType("std::vector<jni_zero::ScopedJavaLocalRef<jobject>>") String[] strs, @JniType("std::vector<jni_zero::ScopedJavaLocalRef<jobject>>") java.util.List<String> list);
+native @JniType("std::vector<int32_t>") int[] passVectors(@JniType("std::vector<int32_t>") int[] ints, @JniType("std::vector<jni_zero::ScopedJavaLocalRef<jstring>>") String[] strs, @JniType("std::vector<jni_zero::ScopedJavaLocalRef<jstring>>") java.util.List<String> list);
 native @JniType("std::string") String returnCppString();
 """
     parsed_file = _parse_kotlin_file('SampleAnnotations.kt', contents)

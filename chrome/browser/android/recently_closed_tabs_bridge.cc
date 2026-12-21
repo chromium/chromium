@@ -70,12 +70,12 @@ jni_zero::ScopedJavaLocalRef<jobject> CreateJavaRecentlyClosedTab(
       current_navigation.title(), current_navigation.virtual_url(), tab.group);
 }
 
-std::vector<jni_zero::ScopedJavaLocalRef<jobject>> PrepareTabs(
+std::vector<jni_zero::ScopedJavaLocalRef<JRecentlyClosedTab>> PrepareTabs(
     JNIEnv* env,
     TabIterator& it,
     const sessions::TabRestoreService::Entries::const_iterator& current_entry,
     size_t tab_count) {
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> ret;
+  std::vector<jni_zero::ScopedJavaLocalRef<JRecentlyClosedTab>> ret;
   ret.reserve(tab_count);
   while (it.CurrentEntry() == current_entry) {
     auto jtab = CreateJavaRecentlyClosedTab(env, *it);
@@ -104,7 +104,7 @@ void AddGroupToEntries(
     const sessions::TabRestoreService::Entries::const_iterator& current_entry,
     const sessions::tab_restore::Group& group,
     JavaRef<jobject> jentries) {
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> tabs =
+  std::vector<jni_zero::ScopedJavaLocalRef<JRecentlyClosedTab>> tabs =
       PrepareTabs(env, it, current_entry, group.tabs.size());
 
   Java_RecentlyClosedBridge_addGroupToEntries(
@@ -119,7 +119,7 @@ void AddBulkEventToEntries(
     const sessions::TabRestoreService::Entries::const_iterator& current_entry,
     const sessions::tab_restore::Window& window,
     JavaRef<jobject> jentries) {
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> tabs =
+  std::vector<jni_zero::ScopedJavaLocalRef<JRecentlyClosedTab>> tabs =
       PrepareTabs(env, it, current_entry, window.tabs.size());
 
   std::vector<tab_groups::TabGroupId> group_ids;

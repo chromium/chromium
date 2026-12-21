@@ -37,7 +37,7 @@ ScopedJavaLocalRef<jobject> FormDataAndroidBridgeImpl::GetOrCreateJavaPeer(
     return obj;
   }
 
-  std::vector<ScopedJavaLocalRef<jobject>> android_objects;
+  std::vector<ScopedJavaLocalRef<JFormFieldData>> android_objects;
   android_objects.reserve(fields_android.size());
   for (const std::unique_ptr<FormFieldDataAndroid>& field : fields_android) {
     android_objects.push_back(field->GetJavaPeer());

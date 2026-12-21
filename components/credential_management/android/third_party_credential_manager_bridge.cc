@@ -71,7 +71,7 @@ class JniDelegateImpl : public JniDelegate {
            base::OnceCallback<void(PasswordCredentialResponse)>
                completion_callback) override {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    std::vector<jni_zero::ScopedJavaLocalRef<jobject>> federations_array;
+    std::vector<jni_zero::ScopedJavaLocalRef<JGURL>> federations_array;
     federations_array.reserve(federations.size());
     for (const GURL& federation : federations) {
       federations_array.push_back(

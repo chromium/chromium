@@ -1618,8 +1618,8 @@ void AwContents::RemoveWebMessageListener(JNIEnv* env,
                                                         world_id);
 }
 
-std::vector<ScopedJavaLocalRef<jobject>> AwContents::GetWebMessageListenerInfos(
-    JNIEnv* env) {
+std::vector<ScopedJavaLocalRef<JWebMessageListenerInfo>>
+AwContents::GetWebMessageListenerInfos(JNIEnv* env) {
   if (js_communication_host_.get()) {
     return AwWebMessageHostFactory::GetWebMessageListenerInfo(
         GetJsCommunicationHost(), env);
@@ -1627,8 +1627,8 @@ std::vector<ScopedJavaLocalRef<jobject>> AwContents::GetWebMessageListenerInfos(
   return {};
 }
 
-std::vector<ScopedJavaLocalRef<jobject>> AwContents::GetPersistentJavascripts(
-    JNIEnv* env) {
+std::vector<ScopedJavaLocalRef<JPersistentJavascriptInfo>>
+AwContents::GetPersistentJavascripts(JNIEnv* env) {
   if (!js_communication_host_.get()) {
     return {};
   }
@@ -1636,7 +1636,7 @@ std::vector<ScopedJavaLocalRef<jobject>> AwContents::GetPersistentJavascripts(
   const std::vector<js_injection::JavaScriptExecutable>& scripts =
       GetJsCommunicationHost()->GetPersistentJavaScripts();
 
-  std::vector<ScopedJavaLocalRef<jobject>> script_objects;
+  std::vector<ScopedJavaLocalRef<JPersistentJavascriptInfo>> script_objects;
   for (const auto& script : scripts) {
     const std::vector<std::string> rules =
         script.allowed_origin_rules_.Serialize();

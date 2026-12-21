@@ -100,7 +100,7 @@ ScopedJavaLocalRef<jobject> GetJavaSuggestionFrom(
 ScopedJavaLocalRef<jobject> GetJavaSuggestionsFrom(
     JNIEnv* env,
     const GroupSuggestions& group_suggestions) {
-  std::vector<ScopedJavaLocalRef<jobject>> suggestions;
+  std::vector<ScopedJavaLocalRef<JGroupSuggestion>> suggestions;
   suggestions.reserve(group_suggestions.suggestions.size());
   for (const auto& group_suggestion : group_suggestions.suggestions) {
     suggestions.emplace_back(GetJavaSuggestionFrom(env, group_suggestion));

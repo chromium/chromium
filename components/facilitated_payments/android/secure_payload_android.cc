@@ -27,7 +27,7 @@ ScopedJavaLocalRef<jobject> ConvertSecurePayloadToJavaObject(
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jbyteArray> action_token =
       base::android::ToJavaByteArray(env, secure_payload.action_token);
-  std::vector<ScopedJavaLocalRef<jobject>> secure_data_array;
+  std::vector<ScopedJavaLocalRef<JSecureData>> secure_data_array;
   for (const SecureData& secure_data : secure_payload.secure_data) {
     secure_data_array.push_back(Java_SecureData_Constructor(
         env, secure_data.key, ConvertUTF8ToJavaString(env, secure_data.value)));

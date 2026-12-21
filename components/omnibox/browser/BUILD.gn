@@ -444,8 +444,8 @@ static_library("browser") {
       "autocomplete_match_android.cc",
       "autocomplete_result_android.cc",
     ]
+    public_deps += [ ":jni_headers" ]
     deps += [
-      ":jni_headers",
       "//components/browser_ui/util/android",
       "//components/saved_tab_groups/public:conversion_utils",
       "//url",

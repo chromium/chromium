@@ -25,6 +25,8 @@
 #include "android_webview/browser/safe_browsing/aw_safe_browsing_allowlist_manager.h"
 #include "android_webview/browser/safe_browsing/aw_safe_browsing_ui_manager.h"
 #include "android_webview/browser/signin/aw_google_accounts_delegate.h"
+#include "android_webview/browser_jni_headers/PersistentJavascriptInfo_shared_jni.h"
+#include "android_webview/browser_jni_headers/WebMessageListenerInfo_shared_jni.h"
 #include "base/containers/circular_deque.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/scoped_refptr.h"
@@ -232,11 +234,11 @@ class AwContents : public FindHelper::Listener,
                                 const std::u16string& js_object_name,
                                 int32_t world_id);
 
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> GetWebMessageListenerInfos(
-      JNIEnv* env);
+  std::vector<jni_zero::ScopedJavaLocalRef<JWebMessageListenerInfo>>
+  GetWebMessageListenerInfos(JNIEnv* env);
 
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> GetPersistentJavascripts(
-      JNIEnv* env);
+  std::vector<jni_zero::ScopedJavaLocalRef<JPersistentJavascriptInfo>>
+  GetPersistentJavascripts(JNIEnv* env);
 
   void FlushBackForwardCache(JNIEnv* env, int32_t reason);
 

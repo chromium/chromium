@@ -145,7 +145,7 @@ void MostVisitedSitesBridge::JavaObserver::OnURLsAvailable(
     bool is_user_triggered,
     const std::map<SectionType, NTPTilesVector>& sections) {
   JNIEnv* env = AttachCurrentThread();
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> suggestions;
+  std::vector<jni_zero::ScopedJavaLocalRef<JSiteSuggestion>> suggestions;
   for (const auto& section : sections) {
     int32_t section_type = static_cast<int32_t>(section.first);
     const NTPTilesVector& tiles = section.second;

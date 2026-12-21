@@ -70,12 +70,12 @@ AwWebMessageHostFactory::AwWebMessageHostFactory(
 AwWebMessageHostFactory::~AwWebMessageHostFactory() = default;
 
 // static
-std::vector<jni_zero::ScopedJavaLocalRef<jobject>>
+std::vector<jni_zero::ScopedJavaLocalRef<JWebMessageListenerInfo>>
 AwWebMessageHostFactory::GetWebMessageListenerInfo(
     js_injection::JsCommunicationHost* host,
     JNIEnv* env) {
   auto factories = host->GetWebMessageHostFactories();
-  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> ret;
+  std::vector<jni_zero::ScopedJavaLocalRef<JWebMessageListenerInfo>> ret;
 
   for (size_t i = 0; i < factories.size(); ++i) {
     const auto& factory = factories[i];

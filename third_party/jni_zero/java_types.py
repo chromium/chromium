@@ -353,7 +353,8 @@ class JavaType:
     return JavaType(java_class=self.java_class,
                     primitive_name=self.primitive_name,
                     array_dimensions=self.array_dimensions - 1,
-                    nullable=bool(self.java_class or self.array_dimensions > 1))
+                    nullable=bool(self.java_class or self.array_dimensions > 1),
+                    generics=self.generics)
 
   def to_descriptor(self):
     """Converts a Java type into a JNI signature type."""
