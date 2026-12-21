@@ -28,6 +28,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/power_monitor/power_observer.h"
+#include "base/sequence_checker.h"
 #include "base/synchronization/lock.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/thread_annotations.h"
@@ -126,7 +127,10 @@ class MEDIA_EXPORT AudioRendererImpl
   void OnResume() override;
 
   void SetPlayDelayCBForTesting(PlayDelayCBForTesting cb);
-  bool was_unmuted_for_testing() const { return was_unmuted_; }
+  bool was_unmuted_for_testing() const {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return was_unmuted_;
+  }
 
   void decoded_audio_ready_for_testing() {
     DecodedAudioReady(base::unexpected(DecoderStatus::Codes::kFailed));
@@ -173,7 +177,7 @@ class MEDIA_EXPORT AudioRendererImpl
                             CdmContext* cdm_context,
                             OutputDeviceInfo output_device_info);
 
-  void InitializeSink();
+  void InitializeSink() VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   // Called when the channel count of the decoded buffer from the audio decoder
   // has changed.
@@ -186,16 +190,17 @@ class MEDIA_EXPORT AudioRendererImpl
   // |buffer_converter_|).
   // Returns true if more buffers are needed.
   bool HandleDecodedBuffer_Locked(scoped_refptr<AudioBuffer> buffer)
-      EXCLUSIVE_LOCKS_REQUIRED(lock_);
+      EXCLUSIVE_LOCKS_REQUIRED(lock_) VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   // Helper functions for DecodeStatus values passed to
   // DecodedAudioReady().
   void HandleAbortedReadOrDecodeError(PipelineStatus status)
-      EXCLUSIVE_LOCKS_REQUIRED(lock_);
+      EXCLUSIVE_LOCKS_REQUIRED(lock_) VALID_CONTEXT_REQUIRED(sequence_checker_);
 
-  void StartRendering_Locked() EXCLUSIVE_LOCKS_REQUIRED(lock_);
+  void StartRendering_Locked() EXCLUSIVE_LOCKS_REQUIRED(lock_)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
   void StopRendering_Locked(AudioRendererSink::PauseReason pause_reason)
-      EXCLUSIVE_LOCKS_REQUIRED(lock_);
+      EXCLUSIVE_LOCKS_REQUIRED(lock_) VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   // AudioRendererSink::RenderCallback implementation.
   //
@@ -227,21 +232,24 @@ class MEDIA_EXPORT AudioRendererImpl
   //
   // Must be called on |task_runner_|.
   void AttemptRead() LOCKS_EXCLUDED(lock_);
-  void AttemptRead_Locked() EXCLUSIVE_LOCKS_REQUIRED(lock_);
+  void AttemptRead_Locked() EXCLUSIVE_LOCKS_REQUIRED(lock_)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
   bool CanRead_Locked() EXCLUSIVE_LOCKS_REQUIRED(lock_);
-  void ChangeState_Locked(State new_state) EXCLUSIVE_LOCKS_REQUIRED(lock_);
+  void ChangeState_Locked(State new_state) EXCLUSIVE_LOCKS_REQUIRED(lock_)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   // Returns true if the data in the buffer is all before |start_timestamp_|.
   // This can only return true while in the kPlaying state.
   bool IsBeforeStartTime(const AudioBuffer& buffer)
-      EXCLUSIVE_LOCKS_REQUIRED(lock_);
+      EXCLUSIVE_LOCKS_REQUIRED(lock_) VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   // Called upon AudioDecoderStream initialization, or failure thereof
   // (indicated by the value of |success|).
   void OnAudioDecoderStreamInitialized(bool success);
 
-  void FinishInitialization(PipelineStatus status);
-  void FinishFlush();
+  void FinishInitialization(PipelineStatus status)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
+  void FinishFlush() VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   // Callback functions to be called on |client_|.
   void OnPlaybackError(PipelineStatus error);
@@ -257,7 +265,8 @@ class MEDIA_EXPORT AudioRendererImpl
 
   // Used to initiate the flush operation once all pending reads have
   // completed.
-  void DoFlush_Locked() EXCLUSIVE_LOCKS_REQUIRED(lock_);
+  void DoFlush_Locked() EXCLUSIVE_LOCKS_REQUIRED(lock_)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   // Called when the |decoder_|.Reset() has completed.
   void ResetDecoderDone();
@@ -268,30 +277,54 @@ class MEDIA_EXPORT AudioRendererImpl
 
   // Configure's the channel mask for `algorithm_`. Must be called if the layout
   // changes. Expect the layout in `last_decoded_channel_layout_config_`.
-  void ConfigureChannelMask() EXCLUSIVE_LOCKS_REQUIRED(lock_);
+  void ConfigureChannelMask() EXCLUSIVE_LOCKS_REQUIRED(lock_)
+      VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   void EnableSpeechRecognition();
   void TranscribeAudio(scoped_refptr<media::AudioBuffer> buffer);
 
-  void MaybeStartRealSink();
-  void SuspendRealSink();
+  void MaybeStartRealSink() VALID_CONTEXT_REQUIRED(sequence_checker_);
+  void SuspendRealSink() VALID_CONTEXT_REQUIRED(sequence_checker_);
 
   // Returns the delta between AudioClock::back_timestamp() and
   // AudioRendererAlgorithm::FrontTimestamp().
   base::TimeDelta CalculateClockAndAlgorithmDrift() const
       EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
-  scoped_refptr<base::SequencedTaskRunner> task_runner_;
+  const scoped_refptr<base::SequencedTaskRunner> task_runner_;
 
-  std::unique_ptr<AudioBufferConverter> buffer_converter_;
+  // This dangling raw_ptr occurred in:
+  // blink_unittests: WebMediaPlayerImplTest.MediaPositionState_Playing
+  // https://ci.chromium.org/ui/p/chromium/builders/try/linux-rel/1425332/test-results?q=ExactID%3Aninja%3A%2F%2Fthird_party%2Fblink%2Frenderer%2Fcontroller%3Ablink_unittests%2FWebMediaPlayerImplTest.MediaPositionState_Playing+VHash%3A896f1103f2d1008d
+  const raw_ptr<MediaLog, FlakyDanglingUntriaged> media_log_;
+
+  const MediaPlayerLoggingID player_id_;
+
+  // Overridable tick clock for testing.
+  raw_ptr<const base::TickClock> tick_clock_;
+
+  // Cached copy of audio params that the renderer is initialized with.
+  // Read on the audio thread in `Render()`, and only mutated on `task_runner_`
+  // while both `sink_` and `null_sink_` are stopped.
+  AudioParameters audio_parameters_;
+
+  // Ensures we don't issue log spam when absurd delay values are encountered.
+  int num_absurd_delay_warnings_ = 0;
+
+  // Constructed on the render thread and used/destroyed on `task_runner_`.
+  SEQUENCE_CHECKER(sequence_checker_);
+
+  std::unique_ptr<AudioBufferConverter> buffer_converter_
+      GUARDED_BY_CONTEXT(sequence_checker_);
 
   // Whether or not we expect to handle config changes.
-  bool expecting_config_changes_ = false;
+  bool expecting_config_changes_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
 
   // Stores the last decoder config that was passed to
   // RendererClient::OnAudioConfigChange. Used to prevent signaling config
   // to the upper layers when when the new config is the same.
-  AudioDecoderConfig current_decoder_config_;
+  AudioDecoderConfig current_decoder_config_
+      GUARDED_BY_CONTEXT(sequence_checker_);
 
   // The sink (destination) for rendered audio. |sink_| must only be accessed
   // on |task_runner_|. |sink_| must never be called under |lock_| or else we
@@ -299,62 +332,86 @@ class MEDIA_EXPORT AudioRendererImpl
   //
   // When a muted playback starts up, |sink_| will be unused until the playback
   // is unmuted. During this time |null_sink_| will be used.
-  scoped_refptr<AudioRendererSink> sink_;
+  scoped_refptr<AudioRendererSink> sink_ GUARDED_BY_CONTEXT(sequence_checker_);
 
   // For muted playbacks we don't use a real sink. Unused if the playback is
   // unmuted.
-  scoped_refptr<NullAudioSink> null_sink_;
+  scoped_refptr<NullAudioSink> null_sink_ GUARDED_BY_CONTEXT(sequence_checker_);
 
   // True if |sink_| has not yet been started.
-  bool real_sink_needs_start_ = false;
+  bool real_sink_needs_start_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
 
-  std::unique_ptr<AudioDecoderStream> audio_decoder_stream_;
+  std::unique_ptr<AudioDecoderStream> audio_decoder_stream_
+      GUARDED_BY_CONTEXT(sequence_checker_);
 
-  // This dangling raw_ptr occurred in:
-  // blink_unittests: WebMediaPlayerImplTest.MediaPositionState_Playing
-  // https://ci.chromium.org/ui/p/chromium/builders/try/linux-rel/1425332/test-results?q=ExactID%3Aninja%3A%2F%2Fthird_party%2Fblink%2Frenderer%2Fcontroller%3Ablink_unittests%2FWebMediaPlayerImplTest.MediaPositionState_Playing+VHash%3A896f1103f2d1008d
-  raw_ptr<MediaLog, FlakyDanglingUntriaged> media_log_;
-
-  MediaPlayerLoggingID player_id_;
-
-  // Cached copy of audio params that the renderer is initialized with.
-  AudioParameters audio_parameters_;
+  // TODO(servolk): Consider using DecoderFactory here instead of the
+  // CreateAudioDecodersCB.
+  CreateAudioDecodersCB create_audio_decoders_cb_
+      GUARDED_BY_CONTEXT(sequence_checker_);
 
   // Passed in during Initialize().
-  raw_ptr<DemuxerStream> demuxer_stream_ = nullptr;
+  raw_ptr<DemuxerStream> demuxer_stream_ GUARDED_BY_CONTEXT(sequence_checker_) =
+      nullptr;
 
-  raw_ptr<RendererClient> client_ = nullptr;
+  raw_ptr<RendererClient> client_ GUARDED_BY_CONTEXT(sequence_checker_) =
+      nullptr;
 
   // Callback provided during Initialize().
-  PipelineStatusCallback init_cb_;
+  PipelineStatusCallback init_cb_ GUARDED_BY_CONTEXT(sequence_checker_);
 
   // Callback provided to Flush().
-  base::OnceClosure flush_cb_;
-
-  // Overridable tick clock for testing.
-  raw_ptr<const base::TickClock> tick_clock_;
+  base::OnceClosure flush_cb_ GUARDED_BY_CONTEXT(sequence_checker_);
 
   // Memory usage of |algorithm_| recorded during the last
   // HandleDecodedBuffer_Locked() call.
-  int64_t last_audio_memory_usage_ = 0;
+  int64_t last_audio_memory_usage_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
 
   // Sample rate of the last decoded audio buffer. Allows for detection of
   // sample rate changes due to implicit AAC configuration change.
-  int last_decoded_sample_rate_ = 0;
+  int last_decoded_sample_rate_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
 
   // Channel layout and count of the last decoded audio buffer. Used to detect
   // layout changes and to configure the channel mask given to `algorithm_` for
   // efficient playback rate changes.
-  ChannelLayoutConfig last_decoded_channel_layout_config_;
+  ChannelLayoutConfig last_decoded_channel_layout_config_
+      GUARDED_BY_CONTEXT(sequence_checker_);
 
   // Whether the stream is possibly encrypted.
-  bool is_encrypted_ = false;
+  bool is_encrypted_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
 
   // Cached volume provided by SetVolume().
-  float volume_ = 1.0f;  // Default unmuted.
+  float volume_ GUARDED_BY_CONTEXT(sequence_checker_) =
+      1.0f;  // Default unmuted.
 
   // A flag indicating whether the audio stream was ever unmuted.
-  bool was_unmuted_ = false;
+  bool was_unmuted_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
+
+  bool render_muted_audio_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
+
+  // Keeps track of whether we should be rendering.
+  bool rendering_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
+
+  // Passed to |algorithm_|. Indicates whether |algorithm_| should or should not
+  // make pitch adjustments at playbacks other than 1.0.
+  bool preserves_pitch_ GUARDED_BY_CONTEXT(sequence_checker_) = true;
+
+  bool was_played_with_user_activation_and_high_media_engagement_
+      GUARDED_BY_CONTEXT(sequence_checker_) = false;
+
+  // The media timestamp to begin playback at after seeking. Set via
+  // SetMediaTime().
+  base::TimeDelta start_timestamp_ GUARDED_BY_CONTEXT(sequence_checker_);
+
+#if !BUILDFLAG(IS_ANDROID)
+  raw_ptr<SpeechRecognitionClient, DanglingUntriaged> speech_recognition_client_
+      GUARDED_BY_CONTEXT(sequence_checker_);
+  TranscribeAudioCallback transcribe_audio_callback_
+      GUARDED_BY_CONTEXT(sequence_checker_);
+
+  // Whether there was a discontinuity in the audio's presentation timestamps,
+  // and we should send a new PTS to `speech_recognition_client_`.
+  bool send_pts_for_transcription_ GUARDED_BY_CONTEXT(sequence_checker_) = true;
+#endif
 
   // After Initialize() has completed, all variables below must be accessed
   // under |lock_|. ------------------------------------------------------------
@@ -368,24 +425,12 @@ class MEDIA_EXPORT AudioRendererImpl
   // during Initialize().
   std::optional<base::TimeDelta> latency_hint_ GUARDED_BY(lock_);
 
-  // Passed to |algorithm_|. Indicates whether |algorithm_| should or should not
-  // make pitch adjustments at playbacks other than 1.0.
-  bool preserves_pitch_ = true;
-
-  bool was_played_with_user_activation_and_high_media_engagement_ = false;
-
   // Simple state tracking variable.
   State state_ = kUninitialized;
 
-  // TODO(servolk): Consider using DecoderFactory here instead of the
-  // CreateAudioDecodersCB.
-  CreateAudioDecodersCB create_audio_decoders_cb_;
-
   BufferingState buffering_state_ GUARDED_BY(lock_) = BUFFERING_HAVE_NOTHING;
 
-  // Keep track of whether or not the sink is playing and whether we should be
-  // rendering.
-  bool rendering_ = false;
+  // Keeps track of whether the sink is currently playing.
   bool sink_playing_ = false;
 
   // Keep track of our outstanding read to |decoder_|.
@@ -396,10 +441,6 @@ class MEDIA_EXPORT AudioRendererImpl
   bool rendered_end_of_stream_ GUARDED_BY(lock_) = false;
 
   std::unique_ptr<AudioClock> audio_clock_ GUARDED_BY(lock_);
-
-  // The media timestamp to begin playback at after seeking. Set via
-  // SetMediaTime().
-  base::TimeDelta start_timestamp_;
 
   // The media timestamp to signal end of audio playback. Determined during
   // Render() when writing the final frames of decoded audio data.
@@ -430,21 +471,6 @@ class MEDIA_EXPORT AudioRendererImpl
   PlayDelayCBForTesting play_delay_cb_for_testing_;
 
   // End variables which must be accessed under |lock_|. ----------------------
-
-#if !BUILDFLAG(IS_ANDROID)
-  raw_ptr<SpeechRecognitionClient, DanglingUntriaged>
-      speech_recognition_client_;
-  TranscribeAudioCallback transcribe_audio_callback_;
-
-  // Whether there was a discontinuity in the audio's presentation timestamps,
-  // and we should send a new PTS to `speech_recognition_client_`.
-  bool send_pts_for_transcription_ = true;
-#endif
-
-  // Ensures we don't issue log spam when absurd delay values are encountered.
-  int num_absurd_delay_warnings_ = 0;
-
-  bool render_muted_audio_ = false;
 
   // Initialized once in the constructor so audio-thread callbacks can copy it
   // without calling `weak_factory_.GetWeakPtr()`. Must be declared before

@@ -20,6 +20,7 @@
 #include "base/metrics/histogram_macros.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/power_monitor/power_monitor.h"
+#include "base/sequence_checker.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/default_tick_clock.h"
@@ -254,16 +255,17 @@ AudioRendererImpl::AudioRendererImpl(
     MediaPlayerLoggingID media_player_id,
     SpeechRecognitionClient* speech_recognition_client)
     : task_runner_(task_runner),
-      sink_(std::move(sink)),
       media_log_(media_log),
       player_id_(media_player_id),
       tick_clock_(base::DefaultTickClock::GetInstance()),
+      sink_(std::move(sink)),
       create_audio_decoders_cb_(create_audio_decoders_cb)
 #if !BUILDFLAG(IS_ANDROID)
       ,
       speech_recognition_client_(speech_recognition_client)
 #endif
 {
+  DETACH_FROM_SEQUENCE(sequence_checker_);
   DCHECK(create_audio_decoders_cb_);
   // Initialize `weak_this_` before exposing `this` to PowerMonitor or any
   // callbacks; `weak_factory_` is only invalidated in `~AudioRendererImpl()`
@@ -292,7 +294,9 @@ AudioRendererImpl::AudioRendererImpl(
 
 AudioRendererImpl::~AudioRendererImpl() {
   DVLOG(1) << __func__;
+  // Ensure `sequence_checker_` binds to `task_runner_` (it starts detached).
   DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   base::PowerMonitor::GetInstance()->RemovePowerSuspendObserver(this);
 
   // If Render() is in progress, this call will wait for Render() to finish.
@@ -307,7 +311,7 @@ AudioRendererImpl::~AudioRendererImpl() {
 
 void AudioRendererImpl::StartTicking() {
   DVLOG(1) << __func__;
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   base::AutoLock auto_lock(lock_);
 
@@ -325,7 +329,6 @@ void AudioRendererImpl::StartTicking() {
 
 void AudioRendererImpl::StartRendering_Locked() {
   DVLOG(1) << __func__;
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
   DCHECK(state_ == kPlaying || state_ == kReinitializingSink);
   DCHECK(!sink_playing_);
   DCHECK_NE(playback_rate_, 0.0);
@@ -347,7 +350,7 @@ void AudioRendererImpl::StartRendering_Locked() {
 
 void AudioRendererImpl::StopTicking() {
   DVLOG(1) << __func__;
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   base::AutoLock auto_lock(lock_);
 
@@ -372,7 +375,6 @@ void AudioRendererImpl::StopTicking() {
 
 void AudioRendererImpl::StopRendering_Locked(
     AudioRendererSink::PauseReason pause_reason) {
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
   DCHECK(state_ == kPlaying || state_ == kReinitializingSink);
   DCHECK(sink_playing_);
   lock_.AssertAcquired();
@@ -396,7 +398,7 @@ void AudioRendererImpl::StopRendering_Locked(
 
 void AudioRendererImpl::SetMediaTime(base::TimeDelta time) {
   DVLOG(1) << __func__ << "(" << time << ")";
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   base::AutoLock auto_lock(lock_);
   DCHECK(!rendering_);
@@ -495,7 +497,7 @@ TimeSource* AudioRendererImpl::GetTimeSource() {
 
 void AudioRendererImpl::Flush(base::OnceClosure callback) {
   DVLOG(1) << __func__;
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   TRACE_EVENT_BEGIN("media", "AudioRendererImpl::Flush", GetTracingTrack(this));
 
   // Flush |sink_| now.  |sink_| must only be accessed on |task_runner_| and not
@@ -526,7 +528,6 @@ void AudioRendererImpl::Flush(base::OnceClosure callback) {
 }
 
 void AudioRendererImpl::DoFlush_Locked() {
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
   lock_.AssertAcquired();
 
   DCHECK(!pending_read_);
@@ -538,7 +539,7 @@ void AudioRendererImpl::DoFlush_Locked() {
 }
 
 void AudioRendererImpl::ResetDecoderDone() {
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   {
     base::AutoLock auto_lock(lock_);
 
@@ -561,7 +562,7 @@ void AudioRendererImpl::ResetDecoderDone() {
 
 void AudioRendererImpl::StartPlaying() {
   DVLOG(1) << __func__;
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   base::AutoLock auto_lock(lock_);
   DCHECK(!sink_playing_);
@@ -578,7 +579,9 @@ void AudioRendererImpl::Initialize(DemuxerStream* stream,
                                    RendererClient* client,
                                    PipelineStatusCallback init_cb) {
   DVLOG(1) << __func__;
+  // Ensure `sequence_checker_` binds to `task_runner_` (it starts detached).
   DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(client);
   DCHECK(stream);
   DCHECK_EQ(stream->type(), DemuxerStream::AUDIO);
@@ -629,6 +632,7 @@ void AudioRendererImpl::InitializeSink() {
 
 void AudioRendererImpl::OnSourceChannelCountChanged(
     OutputDeviceInfo /* output_device_info */) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DVLOG(1) << __func__ << ": Reconfiguring sink for channel count:"
            << audio_parameters_.channels();
   InitializeSink();
@@ -653,7 +657,7 @@ void AudioRendererImpl::OnDeviceInfoReceived(
     CdmContext* cdm_context,
     OutputDeviceInfo output_device_info) {
   DVLOG(1) << __func__;
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(client_);
   DCHECK(stream);
   DCHECK_EQ(stream->type(), DemuxerStream::AUDIO);
@@ -808,7 +812,7 @@ void AudioRendererImpl::OnDeviceInfoReceived(
 
 void AudioRendererImpl::OnAudioDecoderStreamInitialized(bool success) {
   DVLOG(1) << __func__ << ": " << success;
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   base::AutoLock auto_lock(lock_);
 
   if (!success) {
@@ -885,22 +889,22 @@ void AudioRendererImpl::FinishFlush() {
 }
 
 void AudioRendererImpl::OnPlaybackError(PipelineStatus error) {
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   client_->OnError(error);
 }
 
 void AudioRendererImpl::OnPlaybackEnded() {
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   client_->OnEnded();
 }
 
 void AudioRendererImpl::OnStatisticsUpdate(const PipelineStatistics& stats) {
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   client_->OnStatisticsUpdate(stats);
 }
 
 void AudioRendererImpl::OnBufferingStateChange(BufferingState buffering_state) {
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   if (state_ == kReinitializingSink) {
     // Defer buffering state changes if the sink is reinitializing.
@@ -923,12 +927,12 @@ void AudioRendererImpl::OnBufferingStateChange(BufferingState buffering_state) {
 }
 
 void AudioRendererImpl::OnWaiting(WaitingReason reason) {
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   client_->OnWaiting(reason);
 }
 
 void AudioRendererImpl::SetVolume(float volume) {
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   // Only consider audio as unmuted if the volume is set to a non-zero value
   // when the state is kPlaying or kReinitializingSink.
@@ -960,6 +964,7 @@ void AudioRendererImpl::SetVolume(float volume) {
 
 void AudioRendererImpl::SetLatencyHint(
     std::optional<base::TimeDelta> latency_hint) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   base::AutoLock auto_lock(lock_);
 
   latency_hint_ = latency_hint;
@@ -974,6 +979,7 @@ void AudioRendererImpl::SetLatencyHint(
 }
 
 void AudioRendererImpl::SetPreservesPitch(bool preserves_pitch) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   base::AutoLock auto_lock(lock_);
 
   preserves_pitch_ = preserves_pitch;
@@ -983,7 +989,7 @@ void AudioRendererImpl::SetPreservesPitch(bool preserves_pitch) {
 }
 
 void AudioRendererImpl::SetRenderMutedAudio(bool render_muted_audio) {
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (render_muted_audio_ == render_muted_audio) {
     return;
   }
@@ -1001,6 +1007,7 @@ void AudioRendererImpl::SetRenderMutedAudio(bool render_muted_audio) {
 
 void AudioRendererImpl::SetWasPlayedWithUserActivationAndHighMediaEngagement(
     bool was_played_with_user_activation_and_high_media_engagement) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   base::AutoLock auto_lock(lock_);
   was_played_with_user_activation_and_high_media_engagement_ =
       was_played_with_user_activation_and_high_media_engagement;
@@ -1023,7 +1030,7 @@ void AudioRendererImpl::SetPlayDelayCBForTesting(PlayDelayCBForTesting cb) {
 
 void AudioRendererImpl::DecodedAudioReady(
     AudioDecoderStream::ReadResult result) {
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   base::AutoLock auto_lock(lock_);
   DCHECK(state_ != kUninitialized);
@@ -1298,12 +1305,12 @@ bool AudioRendererImpl::HandleDecodedBuffer_Locked(
 }
 
 void AudioRendererImpl::AttemptRead() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   base::AutoLock auto_lock(lock_);
   AttemptRead_Locked();
 }
 
 void AudioRendererImpl::AttemptRead_Locked() {
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
   lock_.AssertAcquired();
 
   if (!CanRead_Locked())
@@ -1340,7 +1347,7 @@ bool AudioRendererImpl::CanRead_Locked() {
 
 void AudioRendererImpl::SetPlaybackRate(double playback_rate) {
   DVLOG(1) << __func__ << "(" << playback_rate << ")";
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK_GE(playback_rate, 0);
   DCHECK(sink_);
 
@@ -1657,7 +1664,6 @@ void AudioRendererImpl::OnRenderError() {
 }
 
 void AudioRendererImpl::HandleAbortedReadOrDecodeError(PipelineStatus status) {
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
   lock_.AssertAcquired();
 
   switch (state_) {
@@ -1696,7 +1702,7 @@ void AudioRendererImpl::ChangeState_Locked(State new_state) {
 }
 
 void AudioRendererImpl::OnConfigChange(const AudioDecoderConfig& config) {
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(expecting_config_changes_);
 
   // We don't use `buffer_converter_` for bitstream formats.
@@ -1762,7 +1768,7 @@ void AudioRendererImpl::ConfigureChannelMask() {
 
 void AudioRendererImpl::EnableSpeechRecognition() {
 #if !BUILDFLAG(IS_ANDROID)
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   MEDIA_LOG(INFO, media_log_) << "Enabling transcription.";
   transcribe_audio_callback_ =
       base::BindRepeating(&AudioRendererImpl::TranscribeAudio, weak_this_);
@@ -1772,7 +1778,7 @@ void AudioRendererImpl::EnableSpeechRecognition() {
 void AudioRendererImpl::TranscribeAudio(
     scoped_refptr<media::AudioBuffer> buffer) {
 #if !BUILDFLAG(IS_ANDROID)
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (speech_recognition_client_ && sink_->IsOptimizedForHardwareParameters()) {
     // TODO(crbug.com/413823334): Resend a `new_timestamp` when large
     // discontinuities are detected in the media's timestamps (due to muxing).

@@ -25,7 +25,6 @@
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
-#include "media/base/audio_buffer_converter.h"
 #include "media/base/audio_bus.h"
 #include "media/base/fake_audio_renderer_sink.h"
 #include "media/base/media_client.h"
@@ -574,11 +573,6 @@ class AudioRendererImplTest : public ::testing::Test,
 
   void force_config_change(const AudioDecoderConfig& config) {
     renderer_->OnConfigChange(config);
-  }
-
-  InputFrames converter_input_frames_left() const {
-    return InputFrames(
-        renderer_->buffer_converter_->input_frames_left_for_testing());
   }
 
   base::TimeDelta CurrentMediaTime() { return renderer_->CurrentMediaTime(); }
