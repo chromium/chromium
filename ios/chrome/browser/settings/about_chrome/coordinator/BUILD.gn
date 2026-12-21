@@ -1,0 +1,47 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+source_set("coordinator") {
+  sources = [
+    "about_chrome_coordinator.h",
+    "about_chrome_coordinator.mm",
+    "about_chrome_coordinator_delegate.h",
+    "about_chrome_mediator.h",
+    "about_chrome_mediator.mm",
+  ]
+  public_deps = [
+    "//ios/chrome/browser/settings/about_chrome/ui",
+    "//ios/chrome/browser/shared/coordinator/chrome_coordinator",
+  ]
+  deps = [
+    "//base",
+    "//ios/chrome/browser/shared/model/browser",
+    "//ios/chrome/browser/shared/model/pasteboard",
+    "//ios/chrome/browser/shared/model/pasteboard:factory",
+    "//ios/chrome/browser/shared/public/commands",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [
+    "about_chrome_coordinator_unittest.mm",
+    "about_chrome_mediator_unittest.mm",
+  ]
+  deps = [
+    ":coordinator",
+    "//base",
+    "//ios/chrome/browser/settings/about_chrome/ui",
+    "//ios/chrome/browser/shared/model/browser/test:test_support",
+    "//ios/chrome/browser/shared/model/pasteboard",
+    "//ios/chrome/browser/shared/model/pasteboard:factory",
+    "//ios/chrome/browser/shared/model/pasteboard:test_support",
+    "//ios/chrome/browser/shared/model/profile/test",
+    "//ios/chrome/browser/shared/public/commands",
+    "//ios/chrome/test/fakes",
+    "//ios/web/public/test",
+    "//testing/gtest",
+    "//third_party/ocmock",
+  ]
+}

@@ -86,6 +86,8 @@
 #import "ios/chrome/browser/safari_data_import/public/safari_data_import_ui_handler.h"
 #import "ios/chrome/browser/search_engines/model/search_engine_observer_bridge.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
+#import "ios/chrome/browser/settings/about_chrome/coordinator/about_chrome_coordinator.h"
+#import "ios/chrome/browser/settings/about_chrome/coordinator/about_chrome_coordinator_delegate.h"
 #import "ios/chrome/browser/settings/autofill/autofill_and_passwords/coordinator/autofill_and_passwords_coordinator.h"
 #import "ios/chrome/browser/settings/google_services/coordinator/google_services_settings_coordinator.h"
 #import "ios/chrome/browser/settings/manage_sync/coordinator/manage_sync_settings_coordinator.h"
@@ -94,8 +96,6 @@
 #import "ios/chrome/browser/settings/site_settings/coordinator/site_settings_coordinator.h"
 #import "ios/chrome/browser/settings/site_settings/coordinator/site_settings_coordinator_delegate.h"
 #import "ios/chrome/browser/settings/site_settings/public/site_settings_constants.h"
-#import "ios/chrome/browser/settings/ui_bundled/about_chrome_table_view_controller.h"
-#import "ios/chrome/browser/settings/ui_bundled/about_chrome_table_view_controller_delegate.h"
 #import "ios/chrome/browser/settings/ui_bundled/address_bar_preference/address_bar_preference_coordinator.h"
 #import "ios/chrome/browser/settings/ui_bundled/bandwidth/bandwidth_management_table_view_controller.h"
 #import "ios/chrome/browser/settings/ui_bundled/bwg/coordinator/gemini_settings_coordinator.h"
@@ -123,8 +123,6 @@
 #import "ios/chrome/browser/settings/ui_bundled/voice_search_table_view_controller.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
-#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
-#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service_factory.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_backed_boolean.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_attributes_ios.h"
@@ -264,7 +262,7 @@ enum class IOSDefaultBrowserSettingsPassivePromoAction {
 #pragma mark - SettingsTableViewController
 
 @interface SettingsTableViewController () <
-    AboutChromeTableViewControllerDelegate,
+    AboutChromeCoordinatorDelegate,
     AddressBarPreferenceCoordinatorDelegate,
     AuthenticationServiceObserving,
     AutofillAndPasswordsCoordinatorDelegate,
@@ -408,6 +406,9 @@ enum class IOSDefaultBrowserSettingsPassivePromoAction {
 
   // Site settings coordinator.
   SiteSettingsCoordinator* _siteSettingsCoordinator;
+
+  // Coordinator for the About Chrome screen, cleared when stopped.
+  AboutChromeCoordinator* _aboutChromeCoordinator;
 }
 
 // The item related to the switch for the show feed settings.
@@ -1613,14 +1614,10 @@ enum class IOSDefaultBrowserSettingsPassivePromoAction {
       controller = [[BandwidthManagementTableViewController alloc]
           initWithProfile:_profile];
       break;
-    case SettingsItemTypeAboutChrome: {
+    case SettingsItemTypeAboutChrome:
       base::RecordAction(base::UserMetricsAction("AboutChrome"));
-      AboutChromeTableViewController* aboutChromeTableViewController =
-          [[AboutChromeTableViewController alloc] init];
-      aboutChromeTableViewController.delegate = self;
-      controller = aboutChromeTableViewController;
+      [self showAboutChrome];
       break;
-    }
     case SettingsItemTypeMemoryDebugging:
     case SettingsItemTypeViewSource:
       // Taps on these don't do anything. They have a switch as accessory view
@@ -1874,6 +1871,13 @@ enum class IOSDefaultBrowserSettingsPassivePromoAction {
   [_tabsCoordinator stop];
   _tabsCoordinator.delegate = nil;
   _tabsCoordinator = nil;
+}
+
+// Stops and cleans up the AboutChromeCoordinator.
+- (void)stopAboutChromeCoordinator {
+  [_aboutChromeCoordinator stop];
+  _aboutChromeCoordinator.delegate = nil;
+  _aboutChromeCoordinator = nil;
 }
 
 // Show Gemini settings.
@@ -2494,6 +2498,17 @@ enum class IOSDefaultBrowserSettingsPassivePromoAction {
   [_siteSettingsCoordinator start];
 }
 
+// Shows the About Chrome screen.
+- (void)showAboutChrome {
+  [self stopAboutChromeCoordinator];
+
+  _aboutChromeCoordinator = [[AboutChromeCoordinator alloc]
+      initWithBaseNavigationController:self.navigationController
+                               browser:_browser];
+  _aboutChromeCoordinator.delegate = self;
+  [_aboutChromeCoordinator start];
+}
+
 // Records that the user has reached the impression limit for the enhanced safe
 // browsing inline promo.
 - (void)maybeRecordEnhancedSafeBrowsingImpressionLimitReached {
@@ -2863,6 +2878,8 @@ enum class IOSDefaultBrowserSettingsPassivePromoAction {
 
   [_siteSettingsCoordinator stop];
   _siteSettingsCoordinator = nil;
+
+  [self stopAboutChromeCoordinator];
 
   // Stop observable prefs.
   [_showMemoryDebugToolsEnabled stop];
@@ -3293,25 +3310,12 @@ enum class IOSDefaultBrowserSettingsPassivePromoAction {
   [self updatePrivacyDetailItem];
 }
 
-#pragma mark - AboutChromeTableViewControllerDelegate
+#pragma mark - AboutChromeCoordinatorDelegate
 
-// TODO(crbug.com/597755483): Wrap AboutChromeTableViewController in a
-// coordinator and mediator so SettingsTableViewController does not call
-// PasteboardService directly.
-- (BOOL)aboutChromeTableViewController:
-            (AboutChromeTableViewController*)controller
-                    didRequestCopyText:(NSString*)text {
-  if (!_profile) {
-    return NO;
-  }
-  PasteboardService* pasteboardService =
-      PasteboardServiceFactory::GetForProfile(_profile);
-  CHECK(pasteboardService, base::NotFatalUntil::M165);
-  if (!pasteboardService) {
-    return NO;
-  }
-  pasteboardService->StoreText(text);
-  return YES;
+- (void)aboutChromeCoordinatorViewControllerWasRemoved:
+    (AboutChromeCoordinator*)coordinator {
+  CHECK_EQ(_aboutChromeCoordinator, coordinator);
+  [self stopAboutChromeCoordinator];
 }
 
 #pragma mark - SubscriptionEligibilityServiceObserving

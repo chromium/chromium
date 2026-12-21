@@ -627,6 +627,8 @@ test("ios_chrome_unittests") {
     "//ios/chrome/browser/send_tab_to_self/coordinator:unit_tests",
     "//ios/chrome/browser/send_tab_to_self/model:unit_tests",
     "//ios/chrome/browser/sessions/model:unit_tests",
+    "//ios/chrome/browser/settings/about_chrome/coordinator:unit_tests",
+    "//ios/chrome/browser/settings/about_chrome/ui:unit_tests",
     "//ios/chrome/browser/settings/autofill/autofill_ai/coordinator:unit_tests",
     "//ios/chrome/browser/settings/autofill/autofill_ai/ui:unit_tests",
     "//ios/chrome/browser/settings/autofill/autofill_ai/utils:unit_tests",

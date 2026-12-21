@@ -40,17 +40,12 @@
 #import "ios/chrome/browser/photos/model/photos_service_factory.h"
 #import "ios/chrome/browser/policy/model/policy_util.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
-#import "ios/chrome/browser/settings/ui_bundled/about_chrome_table_view_controller.h"
-#import "ios/chrome/browser/settings/ui_bundled/about_chrome_table_view_controller_delegate.h"
-#import "ios/chrome/browser/settings/ui_bundled/about_chrome_test_util.h"
-#import "ios/chrome/browser/settings/ui_bundled/cells/version_item.h"
+#import "ios/chrome/browser/settings/about_chrome/ui/about_chrome_table_view_controller.h"
 #import "ios/chrome/browser/settings/ui_bundled/settings_controller_protocol.h"
 #import "ios/chrome/browser/settings/ui_bundled/settings_navigation_controller.h"
 #import "ios/chrome/browser/settings/ui_bundled/settings_table_view_controller_constants.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
-#import "ios/chrome/browser/shared/model/pasteboard/fake_pasteboard.h"
-#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service_factory.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
@@ -140,8 +135,6 @@ class SettingsTableViewControllerTest
     builder.AddTestingFactory(
         ExtensionServiceFactory::GetInstance(),
         base::BindOnce(&std::make_unique<FakeExtensionService>));
-    builder.AddTestingFactory(PasteboardServiceFactory::GetInstance(),
-                              fake_pasteboard_.GetTestingFactory());
     profile_ = profile_manager_.AddProfileWithBuilder(std::move(builder));
 
     // Prepare mocks for PushNotificationClient dependency
@@ -184,17 +177,19 @@ class SettingsTableViewControllerTest
   }
 
   LegacyChromeTableViewController* InstantiateController() override {
-    // Create mock command handlers. These are just for initializing the view
-    // controller; because the handlers are local to this methdd, they will not
-    // exist during tests, so if the tests call any commands they will fail.
-    id mock_application_handler = OCMProtocolMock(@protocol(SceneCommands));
+    // Create mock command handlers. `mock_scene_handler_`,
+    // `mock_snackbar_handler_`, and `mock_popup_menu_handler_` are retained on
+    // the fixture for test assertions, whereas the local handlers only satisfy
+    // view controller initialization and will be released when this method
+    // returns.
+    mock_scene_handler_ = OCMProtocolMock(@protocol(SceneCommands));
     id mock_settings_handler = OCMProtocolMock(@protocol(SettingsCommands));
     id mock_pip_handler = OCMProtocolMock(@protocol(PictureInPictureCommands));
     mock_snackbar_handler_ = OCMProtocolMock(@protocol(SnackbarCommands));
     mock_popup_menu_handler_ = OCMProtocolMock(@protocol(PopupMenuCommands));
 
     CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
-    [dispatcher startDispatchingToTarget:mock_application_handler
+    [dispatcher startDispatchingToTarget:mock_scene_handler_
                              forProtocol:@protocol(SceneCommands)];
     [dispatcher startDispatchingToTarget:mock_settings_handler
                              forProtocol:@protocol(SettingsCommands)];
@@ -280,33 +275,10 @@ class SettingsTableViewControllerTest
     return nil;
   }
 
-  // Navigates to About Chrome, loads its view, and returns its `VersionFooter`.
-  VersionFooter* OpenAboutChromeAndGetVersionFooter() {
-    CreateController();
-    CheckController();
-
-    NSIndexPath* about_index_path = [controller().tableViewModel
-        indexPathForItemType:SettingsItemTypeAboutChrome
-           sectionIdentifier:SettingsSectionIdentifierInfo];
-    [controller() tableView:controller().tableView
-        didSelectRowAtIndexPath:about_index_path];
-
-    AboutChromeTableViewController* about_controller =
-        base::apple::ObjCCastStrict<AboutChromeTableViewController>(
-            navigation_controller_.topViewController);
-    [about_controller loadViewIfNeeded];
-    return base::apple::ObjCCastStrict<VersionFooter>([about_controller
-                     tableView:about_controller.tableView
-        viewForFooterInSection:0]);
-  }
-
- protected:
   // Needed for test profile created by TestProfileIOS().
   web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   IOSChromeScopedTestingVariationsService scoped_testing_variations_service_;
-  // Declared before `profile_manager_` so it outlives `PasteboardService`.
-  FakePasteboard fake_pasteboard_;
   TestProfileManagerIOS profile_manager_;
   SettingsNavigationController* navigation_controller_;
 
@@ -319,6 +291,7 @@ class SettingsTableViewControllerTest
   std::unique_ptr<TestBrowser> browser_;
 
   BOOL has_default_browser_blue_dot_ = false;
+  id<SceneCommands> mock_scene_handler_;
   id<SnackbarCommands> mock_snackbar_handler_;
   id<PopupMenuCommands> mock_popup_menu_handler_;
 };
@@ -1251,44 +1224,27 @@ TEST_F(SettingsTableViewControllerTest,
   EXPECT_EQ(2u, navigation_controller_.viewControllers.count);
 }
 
-// Tests that `SettingsTableViewController` wires itself as the delegate for
-// `AboutChromeTableViewController` and copies the version string on footer tap.
+// Tests that selecting About Chrome starts `AboutChromeCoordinator` and
+// `-settingsWillBeDismissed` stops it.
 TEST_F(SettingsTableViewControllerTest,
-       AboutChromeVersionFooterTapCopiesVersionToPasteboard) {
-  VersionFooter* version_footer = OpenAboutChromeAndGetVersionFooter();
+       SelectingAboutChromeStartsCoordinatorAndStopsOnDismissal) {
+  CreateController();
+  CheckController();
+
+  NSIndexPath* about_index_path = [controller().tableViewModel
+      indexPathForItemType:SettingsItemTypeAboutChrome
+         sectionIdentifier:SettingsSectionIdentifierInfo];
+  [controller() tableView:controller().tableView
+      didSelectRowAtIndexPath:about_index_path];
+
   AboutChromeTableViewController* about_controller =
       base::apple::ObjCCastStrict<AboutChromeTableViewController>(
           navigation_controller_.topViewController);
-  EXPECT_EQ(
-      about_controller.delegate,
-      static_cast<id<AboutChromeTableViewControllerDelegate>>(controller()));
-  id<VersionFooterDelegate> footer_delegate = version_footer.delegate;
-  ASSERT_TRUE(footer_delegate);
-
-  [footer_delegate didTapVersionFooter:version_footer];
-
-  EXPECT_NSEQ(ExpectedAboutChromeVersionString(),
-              fake_pasteboard_.StoredText());
-}
-
-// Tests that `SettingsTableViewController` ignores About Chrome copy requests
-// after `-settingsWillBeDismissed`.
-TEST_F(SettingsTableViewControllerTest,
-       AboutChromeVersionFooterTapIgnoredAfterSettingsWillBeDismissed) {
-  VersionFooter* version_footer = OpenAboutChromeAndGetVersionFooter();
-  OCMockObject<SnackbarCommands>* strict_snackbar_handler =
-      OCMStrictProtocolMock(@protocol(SnackbarCommands));
-  CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
-  [dispatcher stopDispatchingForProtocol:@protocol(SnackbarCommands)];
-  [dispatcher startDispatchingToTarget:strict_snackbar_handler
-                           forProtocol:@protocol(SnackbarCommands)];
+  EXPECT_TRUE(about_controller.mutator);
+  EXPECT_TRUE(about_controller.presentationDelegate);
 
   [base::apple::ObjCCastStrict<SettingsTableViewController>(controller())
       settingsWillBeDismissed];
-  id<VersionFooterDelegate> footer_delegate = version_footer.delegate;
-  ASSERT_TRUE(footer_delegate);
-  [footer_delegate didTapVersionFooter:version_footer];
-
-  EXPECT_EQ(0u, fake_pasteboard_.write_count());
-  EXPECT_OCMOCK_VERIFY(strict_snackbar_handler);
+  EXPECT_FALSE(about_controller.mutator);
+  EXPECT_FALSE(about_controller.presentationDelegate);
 }

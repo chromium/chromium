@@ -2,31 +2,29 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/settings/ui_bundled/about_chrome_table_view_controller.h"
+#import "ios/chrome/browser/settings/about_chrome/ui/about_chrome_table_view_controller.h"
 
 #import "base/apple/foundation_util.h"
-#import "base/ios/block_types.h"
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
 #import "base/notreached.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "components/version_info/version_info.h"
-#import "ios/chrome/browser/settings/ui_bundled/about_chrome_table_view_controller_delegate.h"
+#import "ios/chrome/browser/settings/about_chrome/ui/about_chrome_mutator.h"
+#import "ios/chrome/browser/settings/about_chrome/ui/about_chrome_table_view_controller_presentation_delegate.h"
 #import "ios/chrome/browser/settings/ui_bundled/cells/version_item.h"
 #import "ios/chrome/browser/settings/ui_bundled/settings_table_view_controller_constants.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
 #import "ios/chrome/browser/shared/public/commands/open_new_tab_command.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/public/snackbar/snackbar_message.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_detail_text_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_utils.h"
 #import "ios/chrome/browser/shared/ui/util/terms_util.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/common/channel_info.h"
-#import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/grit/ios_branded_strings.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/l10n/l10n_util.h"
@@ -74,6 +72,13 @@ const CGFloat kDefaultHeight = 70;
   self.tableView.estimatedRowHeight = kDefaultHeight;
   self.tableView.sectionFooterHeight = UITableViewAutomaticDimension;
   self.tableView.estimatedSectionFooterHeight = kDefaultHeight;
+}
+
+- (void)didMoveToParentViewController:(UIViewController*)parent {
+  [super didMoveToParentViewController:parent];
+  if (!parent) {
+    [self.presentationDelegate aboutChromeTableViewControllerWasRemoved:self];
+  }
 }
 
 #pragma mark - SettingsRootTableViewController
@@ -124,10 +129,6 @@ const CGFloat kDefaultHeight = 70;
   base::RecordAction(base::UserMetricsAction("MobileAboutSettingsBack"));
 }
 
-- (void)settingsWillBeDismissed {
-  self.delegate = nil;
-}
-
 #pragma mark - UITableViewDelegate
 
 - (UIView*)tableView:(UITableView*)tableView
@@ -161,11 +162,12 @@ const CGFloat kDefaultHeight = 70;
 #pragma mark - VersionFooterDelegate
 
 - (void)didTapVersionFooter:(VersionFooter*)footer {
-  if (![self.delegate
-          aboutChromeTableViewController:self
-                      didRequestCopyText:[self versionOnlyString]]) {
+  id<AboutChromeMutator> mutator = self.mutator;
+  if (!mutator) {
     return;
   }
+
+  [mutator copyText:[self versionOnlyString]];
 
   TriggerHapticFeedbackForNotification(UINotificationFeedbackTypeSuccess);
   NSString* messageText = l10n_util::GetNSString(IDS_IOS_VERSION_COPIED);
