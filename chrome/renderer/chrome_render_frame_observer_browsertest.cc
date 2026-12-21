@@ -16,7 +16,6 @@
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
-#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/threading/platform_thread.h"
 #include "chrome/common/chrome_switches.h"
@@ -413,10 +412,10 @@ TEST_F(ChromeRenderFrameObserverWithBenchmarkingTest,
       "srcdoc='<iframe srcdoc=\"<iframe name=below></iframe>\"></iframe>'>"
       "</iframe></body></html>",
       "http://example.com/");
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return GetMainFrame()->FindFrameByName(
-               blink::WebString::FromUtf8("below")) != nullptr;
-  }));
+  // TestRenderFrame commits srcdoc subframe navigations synchronously, so the
+  // nested frames exist once LoadHTMLWithUrlOverride() returns.
+  ASSERT_TRUE(
+      GetMainFrame()->FindFrameByName(blink::WebString::FromUtf8("below")));
 
   int result = -1;
   EXPECT_TRUE(ExecuteJavaScriptAndReturnIntValue(
