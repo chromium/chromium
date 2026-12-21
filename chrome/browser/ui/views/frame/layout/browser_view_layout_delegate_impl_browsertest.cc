@@ -6,6 +6,8 @@
 
 #include <memory>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/test/scoped_feature_list.h"
@@ -19,6 +21,7 @@
 #include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/ui/views/web_apps/frame_toolbar/web_app_frame_toolbar_view.h"
+#include "chrome/browser/ui/views/web_apps/frame_toolbar/web_app_toolbar_button_container.h"
 #include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
 #include "chrome/browser/web_applications/test/os_integration_test_override_impl.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
@@ -187,6 +190,12 @@ IN_PROC_BROWSER_TEST_P(BrowserViewLayoutDelegateImplBrowsertest,
           switches::kVerifyPixels)) {
     GTEST_SKIP();
   }
+
+  // Disable the delayed app menu highlight animation so the screenshot does not
+  // race with it starting.
+  WebAppToolbarButtonContainer::DisableAnimationForTesting(true);
+  base::ScopedClosureRunner restore_animation(base::BindOnce(
+      &WebAppToolbarButtonContainer::DisableAnimationForTesting, false));
 
   // App browser can't be created inside RunTestSequence due to RunLoop issues.
   auto* const app_browser = CreateAppBrowser();
