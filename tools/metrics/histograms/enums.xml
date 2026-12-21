@@ -16934,6 +16934,8 @@ from previous Chrome versions.
   <int value="525789079" label="ContextualTasksSearchQuery:disabled"/>
   <int value="525950194"
       label="AndroidOpenIncognitoAsWindowRestrictions:disabled"/>
+  <int value="526653264"
+      label="AutofillEnableRemoveBillingAddressEditFromPaymentsSettings:disabled"/>
   <int value="527010182"
       label="ComputePressureBreakCalibrationMitigation:disabled"/>
   <int value="527119550"
@@ -18651,6 +18653,8 @@ from previous Chrome versions.
   <int value="1034347979"
       label="OmniboxFocusTriggersContextualWebZeroSuggest:disabled"/>
   <int value="1034729213" label="TaiyakiAllSurfaces:enabled"/>
+  <int value="1034962944"
+      label="AutofillEnableRemoveBillingAddressEditFromPaymentsSettings:enabled"/>
   <int value="1034991480" label="ExperimentalOmniboxLabs:disabled"/>
   <int value="1035517284" label="DownloadsMigrateToJobsAPI:disabled"/>
   <int value="1036007454"

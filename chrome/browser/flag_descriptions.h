@@ -1160,6 +1160,14 @@ inline constexpr char kAutofillEnablePrioritizeCvcSaveOverVcnDescription[] =
     "after a credit card form is submitted. Virtual card enrollment is only "
     "offered if card or CVC save was not offered.";
 
+inline constexpr char
+    kAutofillEnableRemoveBillingAddressEditFromPaymentsSettingsName[] =
+        "Remove billing address edit from payments settings";
+inline constexpr char
+    kAutofillEnableRemoveBillingAddressEditFromPaymentsSettingsDescription[] =
+        "When enabled, the billing address edit field will be removed from the "
+        "payments settings page.";
+
 inline constexpr char kAutofillEnableResurrectingPaymentsUsersName[] =
     "Enable resurrecting churned payments users";
 inline constexpr char kAutofillEnableResurrectingPaymentsUsersDescription[] =

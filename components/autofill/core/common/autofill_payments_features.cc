@@ -4,6 +4,8 @@
 
 #include "components/autofill/core/common/autofill_payments_features.h"
 
+#include "build/build_config.h"
+
 namespace autofill::features {
 
 // Enables the fix to allow reentry in PaymentsNetworkInterface::IssueRequest()
@@ -216,6 +218,13 @@ BASE_FEATURE(kAutofillEnablePayNowPayLaterTabs,
 // offered.
 BASE_FEATURE(kAutofillEnablePrioritizeCvcSaveOverVcn,
              base::FEATURE_DISABLED_BY_DEFAULT);
+
+#if BUILDFLAG(IS_ANDROID)
+// When enabled, the billing address edit field will be removed from the
+// payments settings page.
+BASE_FEATURE(kAutofillEnableRemoveBillingAddressEditFromPaymentsSettings,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+#endif  // BUILDFLAG(IS_ANDROID)
 
 // When enabled, users that have previously turned off payments autofill will be
 // prompted to turn it back on in instances where they can benefit from it.

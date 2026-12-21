@@ -13939,6 +13939,18 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kWebAuthnPostQuantumDescription, kOsDesktop,
      FEATURE_VALUE_TYPE(device::kWebAuthnCredentialCleanUpAllowed)},
 
+#if BUILDFLAG(IS_ANDROID)
+    {"autofill-enable-remove-billing-address-edit-from-payments-settings",
+     flag_descriptions::
+         kAutofillEnableRemoveBillingAddressEditFromPaymentsSettingsName,
+     flag_descriptions::
+         kAutofillEnableRemoveBillingAddressEditFromPaymentsSettingsDescription,
+     kOsAndroid,
+     FEATURE_VALUE_TYPE(
+         autofill::features::
+             kAutofillEnableRemoveBillingAddressEditFromPaymentsSettings)},
+#endif  // BUILDFLAG(IS_ANDROID)
+
     // Add new entries above this line.
     // NOTE: Adding a new flag requires adding a corresponding entry to enum
     // "LoginCustomFlags" in tools/metrics/histograms/enums.xml. See "Flag
