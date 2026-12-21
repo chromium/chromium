@@ -18,6 +18,7 @@
 #include "base/memory/weak_ptr.h"
 #include "components/sync/protocol/webauthn_credential_specifics.pb.h"
 #include "components/trusted_vault/trusted_vault_key_and_version.h"
+#include "components/webauthn/core/browser/device_authorization/device_authorization_types.h"
 #include "device/fido/fido_authenticator.h"
 #include "device/fido/fido_discovery_base.h"
 
@@ -44,6 +45,8 @@ struct GpmBrowserAuthenticatorRequest {
     ~MakeCredential();
 
     trusted_vault::TrustedVaultKeyAndVersion trusted_vault_key;
+    // Device authorization keys available for the account, if fetched.
+    std::optional<webauthn::DeviceAuthorizationKeys> device_authorization_keys;
     // Existing credential IDs for the RP, checked against `exclude_list`.
     std::vector<std::vector<uint8_t>> existing_cred_ids;
   };
@@ -60,6 +63,8 @@ struct GpmBrowserAuthenticatorRequest {
 
     // Ordered from oldest to newest.
     std::vector<trusted_vault::TrustedVaultKeyAndVersion> trusted_vault_keys;
+    // Device authorization keys available for the account, if fetched.
+    std::optional<webauthn::DeviceAuthorizationKeys> device_authorization_keys;
     // The credential selected for `GetAssertion`.
     sync_pb::WebauthnCredentialSpecifics entity;
   };

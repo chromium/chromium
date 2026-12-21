@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/check.h"
@@ -20,8 +21,11 @@
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/types/optional_ref.h"
 #include "components/device_event_log/device_event_log.h"
 #include "components/trusted_vault/trusted_vault_key_and_version.h"
+#include "components/webauthn/core/browser/device_authorization/device_authorization_features.h"
+#include "components/webauthn/core/browser/device_authorization/device_authorization_types.h"
 #include "components/webauthn/core/browser/passkey_model.h"
 #include "components/webauthn/core/browser/passkey_model_utils.h"
 #include "crypto/random.h"
@@ -167,16 +171,33 @@ void GpmBrowserAuthenticator::MakeCredential(
     return;
   }
 
+  const webauthn::DeviceAuthorizationKey* device_authorization_key = nullptr;
+  if (base::FeatureList::IsEnabled(
+          webauthn::features::kDeviceAuthorizationPasskeyEncryption)) {
+    CHECK(base::FeatureList::IsEnabled(
+        webauthn::features::kDeviceAuthorizationPasskeyDecryption));
+    if (make_credential_data.device_authorization_keys.has_value()) {
+      device_authorization_key =
+          passkey_model_utils::FindLatestDeviceAuthorizationKey(
+              *make_credential_data.device_authorization_keys)
+              .as_ptr();
+    }
+    if (!device_authorization_key || device_authorization_key->key().empty()) {
+      FIDO_LOG(ERROR) << "Missing device authorization key for GPM "
+                         "MakeCredential request";
+      std::move(callback).Run(device::MakeCredentialStatus::kEnclaveError,
+                              std::nullopt);
+      return;
+    }
+  }
+
   passkey_model_utils::ExtensionOutputData extension_output_data;
-  // TODO(crbug.com/570170982): Plumb DeviceAuthorizationKey once
-  // DeviceAuthorizationService is available on desktop.
   auto [passkey, public_key_spki_der] =
       passkey_model_utils::GeneratePasskeyAndEncryptSecrets(
           request.rp.id,
           webauthn::PasskeyModel::UserEntity(
               request.user.id, *request.user.name, *request.user.display_name),
-          make_credential_data.trusted_vault_key,
-          /*device_authorization_key=*/std::nullopt,
+          make_credential_data.trusted_vault_key, device_authorization_key,
           passkey_model_utils::ExtensionInputData(request.prf,
                                                   request.prf_input),
           &extension_output_data,
@@ -214,13 +235,31 @@ void GpmBrowserAuthenticator::GetAssertion(
   CHECK_EQ(request.allow_list.size(), 1u);
   CHECK(std::ranges::equal(request.allow_list[0].id, credential_id));
 
+  base::span<const uint8_t> device_authorization_key;
+  if (entity.has_security_domain_encrypted()) {
+    if (!get_assertion_data.device_authorization_keys.has_value()) {
+      FIDO_LOG(ERROR) << "Missing device authorization keys for GPM "
+                         "GetAssertion request";
+      std::move(callback).Run(device::GetAssertionStatus::kEnclaveError, {});
+      return;
+    }
+    std::optional<base::span<const uint8_t>> matched_key =
+        passkey_model_utils::FindDeviceAuthorizationKeyWithVersion(
+            *get_assertion_data.device_authorization_keys,
+            entity.device_authorization_key_version());
+    if (!matched_key.has_value() || matched_key->empty()) {
+      FIDO_LOG(ERROR) << "No usable device authorization key for GPM "
+                         "GetAssertion request";
+      std::move(callback).Run(device::GetAssertionStatus::kEnclaveError, {});
+      return;
+    }
+    device_authorization_key = *matched_key;
+  }
+
   sync_pb::WebauthnCredentialSpecifics_Encrypted secrets;
-  // TODO(crbug.com/570170982): Plumb DeviceAuthorizationKey once
-  // DeviceAuthorizationService is available on desktop.
   if (!passkey_model_utils::DecryptWebauthnCredentialSpecificsData(
-          get_assertion_data.trusted_vault_keys,
-          /*device_authorization_key=*/base::span<const uint8_t>(), entity,
-          &secrets)) {
+          get_assertion_data.trusted_vault_keys, device_authorization_key,
+          entity, &secrets)) {
     FIDO_LOG(ERROR) << "Failed to decrypt GPM passkey";
     std::move(callback).Run(device::GetAssertionStatus::kEnclaveError, {});
     return;

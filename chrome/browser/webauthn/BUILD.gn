@@ -92,6 +92,7 @@ source_set("webauthn") {
       "//components/trusted_vault",
       "//components/webauthn/core/browser",
       "//components/webauthn/core/browser:passkey_model",
+      "//components/webauthn/core/browser/device_authorization:types",
       "//crypto",
       "//google_apis",
     ]
@@ -221,6 +222,7 @@ source_set("impl") {
       "//components/webauthn/content/browser",
       "//components/webauthn/core/browser",
       "//components/webauthn/core/browser:metrics",
+      "//components/webauthn/core/browser/device_authorization:features",
       "//services/network/public/cpp",
       "//services/network/public/mojom",
       "//ui/base",
@@ -570,6 +572,7 @@ source_set("unit_tests") {
       "//components/trusted_vault",
       "//components/trusted_vault:test_support",
       "//components/trusted_vault/proto",
+      "//components/webauthn/core/browser/device_authorization:features",
       "//crypto:test_support",
       "//device/fido:mocks",
       "//google_apis",

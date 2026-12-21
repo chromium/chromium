@@ -8,15 +8,20 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
+#include "base/strings/string_view_util.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "components/sync/protocol/webauthn_credential_specifics.pb.h"
 #include "components/trusted_vault/trusted_vault_key_and_version.h"
+#include "components/webauthn/core/browser/device_authorization/device_authorization_features.h"
+#include "components/webauthn/core/browser/device_authorization/device_authorization_types.h"
 #include "components/webauthn/core/browser/passkey_model.h"
 #include "components/webauthn/core/browser/passkey_model_utils.h"
 #include "crypto/hash.h"
@@ -54,6 +59,8 @@ using GetAssertionFuture = base::test::TestFuture<
 
 constexpr char kRpId[] = "example.com";
 constexpr char kClientDataJson[] = R"({"type": "webauthn.test"})";
+constexpr int32_t kDeviceAuthKeyVersion1 = 3;
+constexpr int32_t kDeviceAuthKeyVersion2 = 5;
 
 const std::vector<uint8_t> kUserId = {1, 2, 3, 4};
 const trusted_vault::TrustedVaultKeyAndVersion kTrustedVaultKey1(
@@ -62,6 +69,8 @@ const trusted_vault::TrustedVaultKeyAndVersion kTrustedVaultKey1(
 const trusted_vault::TrustedVaultKeyAndVersion kTrustedVaultKey2(
     std::vector<uint8_t>(32, 0x22),
     /*version=*/8);
+const std::vector<uint8_t> kDeviceAuthKey1(32, 0x33);
+const std::vector<uint8_t> kDeviceAuthKey2(32, 0x44);
 const std::vector<uint8_t> kPrfInput1 = {'s', 'a', 'l', 't'};
 
 device::CtapMakeCredentialRequest MakeCredentialRequest() {
@@ -508,6 +517,197 @@ TEST_F(GpmBrowserAuthenticatorTest, GetAssertionPrfWithoutHmacSecret) {
   ASSERT_EQ(responses.size(), 1u);
   ASSERT_TRUE(responses[0].hmac_secret);
   EXPECT_EQ(responses[0].hmac_secret->size(), 32u);
+}
+
+webauthn::DeviceAuthorizationKey MakeDeviceAuthKey(
+    int32_t version,
+    base::span<const uint8_t> key_bytes) {
+  webauthn::DeviceAuthorizationKey key;
+  key.set_version(version);
+  key.set_key(base::as_string_view(key_bytes));
+  return key;
+}
+
+TEST_F(GpmBrowserAuthenticatorTest,
+       MakeCredentialAndGetAssertionWithDeviceAuthorizationKey) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {webauthn::features::kDeviceAuthorizationPasskeyEncryption,
+       webauthn::features::kDeviceAuthorizationPasskeyDecryption},
+      {});
+
+  webauthn::DeviceAuthorizationKeys da_keys;
+  *da_keys.add_keys() =
+      MakeDeviceAuthKey(kDeviceAuthKeyVersion1, kDeviceAuthKey1);
+  *da_keys.add_keys() =
+      MakeDeviceAuthKey(kDeviceAuthKeyVersion2, kDeviceAuthKey2);
+
+  GpmBrowserAuthenticatorRequest make_ui_request = MakeCredentialUiRequest();
+  std::get<GpmBrowserAuthenticatorRequest::MakeCredential>(make_ui_request.data)
+      .device_authorization_keys = da_keys;
+
+  GpmBrowserAuthenticator make_authenticator(std::move(make_ui_request));
+  MakeCredentialFuture make_future;
+  make_authenticator.MakeCredential(MakeCredentialRequest(),
+                                    device::MakeCredentialOptions(),
+                                    make_future.GetCallback());
+  auto [make_status, make_response] = make_future.Take();
+  ASSERT_EQ(make_status, device::MakeCredentialStatus::kSuccess);
+  ASSERT_TRUE(make_response);
+  ASSERT_TRUE(saved_passkey_);
+  EXPECT_TRUE(saved_passkey_->has_security_domain_encrypted());
+  EXPECT_EQ(saved_passkey_->device_authorization_key_version(),
+            kDeviceAuthKeyVersion2);
+
+  GpmBrowserAuthenticatorRequest get_ui_request =
+      GetAssertionUiRequest(*saved_passkey_);
+  std::get<GpmBrowserAuthenticatorRequest::GetAssertion>(get_ui_request.data)
+      .device_authorization_keys = std::move(da_keys);
+
+  GpmBrowserAuthenticator get_authenticator(std::move(get_ui_request));
+  GetAssertionFuture get_future;
+  get_authenticator.GetAssertion(GetAssertionRequest(*saved_passkey_),
+                                 device::CtapGetAssertionOptions(),
+                                 get_future.GetCallback());
+  auto [get_status, get_responses] = get_future.Take();
+  ASSERT_EQ(get_status, device::GetAssertionStatus::kSuccess);
+  EXPECT_EQ(get_responses.size(), 1u);
+}
+
+TEST_F(GpmBrowserAuthenticatorTest,
+       GetAssertionWithOlderDeviceAuthorizationKey) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {webauthn::features::kDeviceAuthorizationPasskeyEncryption,
+       webauthn::features::kDeviceAuthorizationPasskeyDecryption},
+      {});
+
+  auto [passkey, public_key_spki] =
+      passkey_model_utils::GeneratePasskeyAndEncryptSecrets(
+          kRpId,
+          webauthn::PasskeyModel::UserEntity(kUserId, "user@gmail.com",
+                                             "Example User"),
+          kTrustedVaultKey2,
+          MakeDeviceAuthKey(kDeviceAuthKeyVersion1, kDeviceAuthKey1),
+          passkey_model_utils::ExtensionInputData(false, std::nullopt),
+          /*extension_output_data=*/nullptr,
+          device::CoseAlgorithmIdentifier::kEs256);
+  ASSERT_TRUE(passkey.has_security_domain_encrypted());
+  ASSERT_EQ(passkey.device_authorization_key_version(), kDeviceAuthKeyVersion1);
+
+  webauthn::DeviceAuthorizationKeys da_keys;
+  *da_keys.add_keys() =
+      MakeDeviceAuthKey(kDeviceAuthKeyVersion1, kDeviceAuthKey1);
+  *da_keys.add_keys() =
+      MakeDeviceAuthKey(kDeviceAuthKeyVersion2, kDeviceAuthKey2);
+  GpmBrowserAuthenticatorRequest get_ui_request =
+      GetAssertionUiRequest(passkey);
+  std::get<GpmBrowserAuthenticatorRequest::GetAssertion>(get_ui_request.data)
+      .device_authorization_keys = std::move(da_keys);
+
+  GpmBrowserAuthenticator authenticator(std::move(get_ui_request));
+  GetAssertionFuture future;
+  authenticator.GetAssertion(GetAssertionRequest(passkey),
+                             device::CtapGetAssertionOptions(),
+                             future.GetCallback());
+  auto [status, responses] = future.Take();
+  ASSERT_EQ(status, device::GetAssertionStatus::kSuccess);
+  EXPECT_EQ(responses.size(), 1u);
+}
+
+TEST_F(GpmBrowserAuthenticatorTest,
+       MakeCredentialFailsWhenDeviceAuthorizationKeyMissingOrEmpty) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {webauthn::features::kDeviceAuthorizationPasskeyEncryption,
+       webauthn::features::kDeviceAuthorizationPasskeyDecryption},
+      {});
+
+  // No device authorization keys provided.
+  {
+    GpmBrowserAuthenticator authenticator(MakeCredentialUiRequest());
+    MakeCredentialFuture future;
+    authenticator.MakeCredential(MakeCredentialRequest(),
+                                 device::MakeCredentialOptions(),
+                                 future.GetCallback());
+    auto [status, response] = future.Take();
+    EXPECT_EQ(status, device::MakeCredentialStatus::kEnclaveError);
+    EXPECT_FALSE(response);
+    EXPECT_FALSE(saved_passkey_);
+  }
+
+  // Latest device authorization key has empty bytes.
+  {
+    webauthn::DeviceAuthorizationKeys da_keys;
+    *da_keys.add_keys() = MakeDeviceAuthKey(kDeviceAuthKeyVersion2, {});
+    GpmBrowserAuthenticatorRequest make_ui_request = MakeCredentialUiRequest();
+    std::get<GpmBrowserAuthenticatorRequest::MakeCredential>(
+        make_ui_request.data)
+        .device_authorization_keys = std::move(da_keys);
+
+    GpmBrowserAuthenticator authenticator(std::move(make_ui_request));
+    MakeCredentialFuture future;
+    authenticator.MakeCredential(MakeCredentialRequest(),
+                                 device::MakeCredentialOptions(),
+                                 future.GetCallback());
+    auto [status, response] = future.Take();
+    EXPECT_EQ(status, device::MakeCredentialStatus::kEnclaveError);
+    EXPECT_FALSE(response);
+    EXPECT_FALSE(saved_passkey_);
+  }
+}
+
+TEST_F(GpmBrowserAuthenticatorTest,
+       GetAssertionFailsWhenDeviceAuthorizationKeyMissingOrMismatched) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {webauthn::features::kDeviceAuthorizationPasskeyEncryption,
+       webauthn::features::kDeviceAuthorizationPasskeyDecryption},
+      {});
+
+  auto [passkey, public_key_spki] =
+      passkey_model_utils::GeneratePasskeyAndEncryptSecrets(
+          kRpId,
+          webauthn::PasskeyModel::UserEntity(kUserId, "user@gmail.com",
+                                             "Example User"),
+          kTrustedVaultKey2,
+          MakeDeviceAuthKey(kDeviceAuthKeyVersion2, kDeviceAuthKey2),
+          passkey_model_utils::ExtensionInputData(false, std::nullopt),
+          /*extension_output_data=*/nullptr,
+          device::CoseAlgorithmIdentifier::kEs256);
+  ASSERT_TRUE(passkey.has_security_domain_encrypted());
+
+  // No device authorization keys provided.
+  {
+    GpmBrowserAuthenticator authenticator(GetAssertionUiRequest(passkey));
+    GetAssertionFuture future;
+    authenticator.GetAssertion(GetAssertionRequest(passkey),
+                               device::CtapGetAssertionOptions(),
+                               future.GetCallback());
+    auto [status, responses] = future.Take();
+    EXPECT_EQ(status, device::GetAssertionStatus::kEnclaveError);
+    EXPECT_TRUE(responses.empty());
+  }
+
+  // Only a non-matching key version is provided.
+  {
+    webauthn::DeviceAuthorizationKeys da_keys;
+    *da_keys.add_keys() =
+        MakeDeviceAuthKey(kDeviceAuthKeyVersion1, kDeviceAuthKey1);
+    GpmBrowserAuthenticatorRequest get_ui_request =
+        GetAssertionUiRequest(passkey);
+    std::get<GpmBrowserAuthenticatorRequest::GetAssertion>(get_ui_request.data)
+        .device_authorization_keys = std::move(da_keys);
+
+    GpmBrowserAuthenticator authenticator(std::move(get_ui_request));
+    GetAssertionFuture future;
+    authenticator.GetAssertion(GetAssertionRequest(passkey),
+                               device::CtapGetAssertionOptions(),
+                               future.GetCallback());
+    auto [status, responses] = future.Take();
+    EXPECT_EQ(status, device::GetAssertionStatus::kEnclaveError);
+    EXPECT_TRUE(responses.empty());
+  }
 }
 
 }  // namespace
