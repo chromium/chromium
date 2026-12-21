@@ -19,6 +19,7 @@
 #include "components/autofill/content/browser/test_autofill_client_injector.h"
 #include "components/autofill/content/browser/test_content_autofill_client.h"
 #include "components/autofill/content/browser/test_content_autofill_driver.h"
+#include "components/autofill/core/common/autofill_debug_features.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/test_matchers.h"
 #include "content/public/browser/render_frame_host.h"
@@ -135,6 +136,35 @@ TEST_F(ContentAutofillDriverFactoryTest, DisableAutofillInPdfProcess) {
 
   EXPECT_EQ(ContentAutofillDriver::GetForRenderFrameHost(main_rfh()), nullptr);
   EXPECT_EQ(test_api(factory()).num_drivers(), 0u);
+}
+
+// Listed before `ContentAutofillDriverFactoryTest` so `ScopedFeatureList` is
+// initialized before `RenderViewHostTestHarness` starts ThreadPool workers.
+class EnablePdfDriverCreationFeature {
+ private:
+  base::test::ScopedFeatureList feature_list_{
+      features::debug::kAutofillPdfAllowDriverCreation};
+};
+
+class ContentAutofillDriverFactoryPdfDebugFlagTest
+    : private EnablePdfDriverCreationFeature,
+      public ContentAutofillDriverFactoryTest {};
+
+// Tests that a driver is created for a frame in a PDF renderer process when
+// `kAutofillPdfAllowDriverCreation` is enabled.
+TEST_F(ContentAutofillDriverFactoryPdfDebugFlagTest,
+       AllowAutofillInPdfProcess) {
+  std::unique_ptr<content::NavigationSimulator> simulator =
+      content::NavigationSimulator::CreateBrowserInitiated(
+          GURL("https://a.com/test.pdf"), web_contents());
+  simulator->ReadyToCommit();
+  static_cast<content::MockRenderProcessHost*>(
+      simulator->GetFinalRenderFrameHost()->GetProcess())
+      ->SetIsPdf(true);
+  simulator->Commit();
+
+  EXPECT_NE(ContentAutofillDriver::GetForRenderFrameHost(main_rfh()), nullptr);
+  EXPECT_EQ(test_api(factory()).num_drivers(), 1u);
 }
 
 enum class SourceOfRecursion {

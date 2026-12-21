@@ -121,6 +121,14 @@ BASE_FEATURE_PARAM(std::string,
                    "json",
                    "");
 
+// Allows creating `ContentAutofillDriver` in PDF renderer processes for local
+// development and testing before browser-side PDF security guards land
+// (crbug.com/578225392). Not meant for rollout; keep out of chrome://flags.
+// TODO(crbug.com/592969644): Remove once PDF driver creation is gated on the
+// browser-side PDF security guards.
+BASE_FEATURE(kAutofillPdfAllowDriverCreation,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Enables or Disables (mostly for hermetic testing) autofill server
 // communication. The URL of the autofill server can further be controlled via
 // the autofill-server-url param. The given URL should specify the complete

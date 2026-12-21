@@ -47,6 +47,8 @@ BASE_DECLARE_FEATURE_PARAM(std::string,
                            kAutofillOverridePredictionsSpecification);
 COMPONENT_EXPORT(AUTOFILL)
 BASE_DECLARE_FEATURE_PARAM(std::string, kAutofillOverridePredictionsJson);
+COMPONENT_EXPORT(AUTOFILL)
+BASE_DECLARE_FEATURE(kAutofillPdfAllowDriverCreation);
 COMPONENT_EXPORT(AUTOFILL) BASE_DECLARE_FEATURE(kAutofillServerCommunication);
 COMPONENT_EXPORT(AUTOFILL)
 BASE_DECLARE_FEATURE_PARAM(int, kAutofillServerCommunicationExperimentId);

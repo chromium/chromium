@@ -16,6 +16,7 @@
 #include "components/autofill/content/browser/content_autofill_driver.h"
 #include "components/autofill/content/browser/integrators/actor/autofill_annotations_provider_impl.h"
 #include "components/autofill/core/browser/studies/autofill_experiments.h"
+#include "components/autofill/core/common/autofill_debug_features.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/navigation_handle.h"
@@ -105,7 +106,9 @@ ContentAutofillDriverFactory::~ContentAutofillDriverFactory() {
 
 ContentAutofillDriver* ContentAutofillDriverFactory::DriverForFrame(
     content::RenderFrameHost* render_frame_host) {
-  if (render_frame_host->GetProcess()->IsPdf()) {
+  if (render_frame_host->GetProcess()->IsPdf() &&
+      !base::FeatureList::IsEnabled(
+          features::debug::kAutofillPdfAllowDriverCreation)) {
     // Do not create AutofillDrivers in PDFs for security reasons
     // (crbug.com/578225392).
     return nullptr;
