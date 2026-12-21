@@ -110,6 +110,7 @@ class DummyFrameScheduler : public FrameScheduler {
                                 FrameScheduler::NavigationType,
                                 DidCommitProvisionalLoadParams) override {}
   void OnFirstContentfulPaintInMainFrame() override {}
+  void OnFirstContentfulPaintPresentationInMainFrame() override {}
   void OnFirstMeaningfulPaint() override {}
   void OnDidInstallNewDocument() override {}
   void OnMainFrameInteractive() override {}
@@ -292,6 +293,9 @@ class DummyWebMainThreadScheduler : public WebThreadScheduler,
   void RemoveCancelledIdleTasks() override {}
   void AddRAILModeObserver(RAILModeObserver*) override {}
   void RemoveRAILModeObserver(RAILModeObserver const*) override {}
+  bool IsWaitingForMainFrameContentfulPaintPresentation() const override {
+    return false;
+  }
   base::TimeTicks MonotonicallyIncreasingVirtualTime() override {
     return base::TimeTicks::Now();
   }

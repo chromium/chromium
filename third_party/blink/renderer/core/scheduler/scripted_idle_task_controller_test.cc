@@ -201,6 +201,7 @@ class IdleTaskControllerFrameScheduler : public FrameScheduler {
                                 FrameScheduler::NavigationType,
                                 DidCommitProvisionalLoadParams) override {}
   void OnFirstContentfulPaintInMainFrame() override {}
+  void OnFirstContentfulPaintPresentationInMainFrame() override {}
   void OnMainFrameInteractive() override {}
   void OnFirstMeaningfulPaint() override {}
   void OnDidInstallNewDocument() override {}

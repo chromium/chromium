@@ -155,6 +155,10 @@ class FrameScheduler : public FrameOrWorkerScheduler {
   // frame. Only for main frames.
   virtual void OnFirstContentfulPaintInMainFrame() = 0;
 
+  // Tells the scheduler that the first contentful paint presentation has
+  // occurred for this frame. Only for main frames.
+  virtual void OnFirstContentfulPaintPresentationInMainFrame() = 0;
+
   // Tells the scheduler the Frame's Document is interactive. Only for main
   // frames.
   virtual void OnMainFrameInteractive() = 0;

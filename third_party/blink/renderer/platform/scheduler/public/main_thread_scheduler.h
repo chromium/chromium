@@ -89,6 +89,10 @@ class PLATFORM_EXPORT MainThreadScheduler : public ThreadScheduler {
   // mode.
   virtual bool IsBatterySaverEnabled() const { return false; }
 
+  // Returns true if any visible ordinary main frame in this renderer is still
+  // waiting for its First Contentful Paint presentation.
+  virtual bool IsWaitingForMainFrameContentfulPaintPresentation() const = 0;
+
   // Returns a list of all unique attributions that are marked for event
   // dispatch. If |include_continuous| is true, include event types from
   // "continuous" sources (see PendingUserInput::IsContinuousEventTypes).

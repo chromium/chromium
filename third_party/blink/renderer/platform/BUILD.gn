@@ -1722,6 +1722,8 @@ component("platform") {
     "widget/compositing/widget_compositor.h",
     "widget/compositing/widget_swap_queue.cc",
     "widget/compositing/widget_swap_queue.h",
+    "widget/delayed_layer_tree_view_releaser.cc",
+    "widget/delayed_layer_tree_view_releaser.h",
     "widget/frame_widget.cc",
     "widget/frame_widget.h",
     "widget/input/compositor_thread_event_queue.cc",

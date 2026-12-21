@@ -1287,6 +1287,19 @@ bool MainThreadSchedulerImpl::IsBatterySaverEnabled() const {
   return main_thread_only().battery_saver_enabled;
 }
 
+bool MainThreadSchedulerImpl::IsWaitingForMainFrameContentfulPaintPresentation()
+    const {
+  helper_.CheckOnValidThread();
+  if (main_thread_only().renderer_hidden) {
+    return false;
+  }
+  return std::ranges::any_of(
+      main_thread_only().page_schedulers, [](const PageSchedulerImpl* ps) {
+        return ps->IsOrdinary() && ps->IsPageVisible() &&
+               ps->IsWaitingForMainFrameContentfulPaintPresentation();
+      });
+}
+
 #if BUILDFLAG(IS_ANDROID)
 void MainThreadSchedulerImpl::PauseTimersForAndroidWebView() {
   main_thread_only().pause_timers_for_webview = true;

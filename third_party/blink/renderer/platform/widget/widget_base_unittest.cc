@@ -5,11 +5,16 @@
 #include "third_party/blink/renderer/platform/widget/widget_base.h"
 
 #include <memory>
+#include <optional>
 #include <tuple>
 #include <utility>
 #include <vector>
 
+#include "base/byte_size.h"
+#include "base/memory_coordinator/memory_limit.h"
+#include "base/memory_coordinator/test_memory_consumer_registry.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_amount_of_physical_memory_override.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
@@ -20,10 +25,16 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/page/content_to_visible_time_request.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/widget/platform_widget.mojom-blink.h"
 #include "third_party/blink/public/platform/scheduler/test/renderer_scheduler_test_support.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/scheduler/public/agent_group_scheduler.h"
 #include "third_party/blink/renderer/platform/scheduler/public/dummy_schedulers.h"
+#include "third_party/blink/renderer/platform/scheduler/public/frame_scheduler.h"
 #include "third_party/blink/renderer/platform/scheduler/public/page_scheduler.h"
+#include "third_party/blink/renderer/platform/scheduler/test/task_environment.h"
+#include "third_party/blink/renderer/platform/testing/scoped_main_thread_overrider.h"
 #include "third_party/blink/renderer/platform/testing/testing_platform_support.h"
 #include "third_party/blink/renderer/platform/widget/compositing/layer_tree_settings.h"
 #include "third_party/blink/renderer/platform/widget/compositing/test/stub_widget_base_client.h"
@@ -436,6 +447,352 @@ TEST_F(WidgetBaseTest,
   }
 
   widget_base_->Shutdown(/*delay_release=*/false);
+}
+
+class OrdinaryPageSchedulerDelegate : public PageScheduler::Delegate {
+ public:
+  void OnSetPageFrozen(bool is_frozen) override {}
+  bool IsOrdinary() const override { return true; }
+};
+
+class WidgetBaseDeferUntilPostFcpBaseTest : public testing::Test {
+ public:
+  explicit WidgetBaseDeferUntilPostFcpBaseTest(
+      const std::vector<base::test::FeatureRefAndParams>& enabled_features,
+      const std::vector<base::test::FeatureRef>& disabled_features = {},
+      base::ByteSize physical_memory = base::GiB(8))
+      : physical_memory_override_(physical_memory) {
+    feature_list_.InitWithFeaturesAndParameters(enabled_features,
+                                                disabled_features);
+  }
+
+  void SetUp() override {
+    agent_group_scheduler_ =
+        task_environment_.GetMainThreadScheduler()->CreateAgentGroupScheduler();
+    page_scheduler_ =
+        agent_group_scheduler_->CreatePageScheduler(&page_scheduler_delegate_);
+    page_scheduler_->SetPageVisible(true);
+    frame_scheduler_ = page_scheduler_->CreateFrameScheduler(
+        /*delegate=*/nullptr, LocalFrameToken(),
+        /*is_in_embedded_frame_tree=*/false,
+        FrameScheduler::FrameType::kMainFrame);
+    widget_base_ = CreateWidget(client_);
+    widget_base_->WasShown(/*was_evicted=*/false, std::nullopt);
+    active_widget_ = CreateWidget(active_client_);
+    active_widget_->WasShown(/*was_evicted=*/false, std::nullopt);
+  }
+
+  void TearDown() override {
+    if (widget_base_) {
+      widget_base_->Shutdown(/*delay_release=*/false);
+      client_.set_widget_base(nullptr);
+      widget_base_.reset();
+    }
+    if (active_widget_) {
+      active_widget_->Shutdown(/*delay_release=*/false);
+      active_client_.set_widget_base(nullptr);
+      active_widget_.reset();
+    }
+    task_environment_.FastForwardBy(base::TimeDelta());
+    frame_scheduler_.reset();
+    page_scheduler_.reset();
+    agent_group_scheduler_ = nullptr;
+  }
+
+  std::unique_ptr<WidgetBase> CreateWidget(TestWidgetBaseClient& client) {
+    mojo::AssociatedRemote<mojom::blink::WidgetHost> widget_host;
+    std::ignore = widget_host.BindNewEndpointAndPassDedicatedReceiver();
+    mojo::AssociatedRemote<mojom::blink::Widget> widget_remote;
+    auto widget = std::make_unique<WidgetBase>(
+        &client, widget_host.Unbind(),
+        widget_remote.BindNewEndpointAndPassDedicatedReceiver(),
+        agent_group_scheduler_->DefaultTaskRunner(), /*hidden=*/true,
+        /*never_composited=*/false, /*is_embedded=*/false,
+        /*is_for_scalable_page=*/false);
+    client.set_widget_base(widget.get());
+    widget->InitializeCompositing(*page_scheduler_,
+                                  client.GetOriginalScreenInfos(),
+                                  /*settings=*/nullptr,
+                                  /*frame_widget_input_handler=*/nullptr);
+    return widget;
+  }
+
+  void CommitMainFrameNavigation() {
+    frame_scheduler_->DidCommitProvisionalLoad(
+        /*is_web_history_inert_commit=*/false,
+        FrameScheduler::NavigationType::kOther);
+  }
+
+  void ShutdownWithDelayedRelease() {
+    widget_base_->Shutdown(/*delay_release=*/true);
+    client_.set_widget_base(nullptr);
+    widget_base_.reset();
+  }
+
+ protected:
+  // Declared before `task_environment_` so features and simulated memory are
+  // set before worker threads start.
+  base::test::ScopedAmountOfPhysicalMemoryOverride physical_memory_override_;
+  base::test::ScopedFeatureList feature_list_;
+  test::TaskEnvironmentWithMainThreadScheduler task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
+  ScopedMainThreadOverrider main_thread_overrider_{
+      task_environment_.GetMainThreadScheduler()->CreateMainThread()};
+  ScopedTestingPlatformSupport<FlushCountingTestingPlatformSupport> platform_;
+  OrdinaryPageSchedulerDelegate page_scheduler_delegate_;
+  Persistent<AgentGroupScheduler> agent_group_scheduler_;
+  std::unique_ptr<PageScheduler> page_scheduler_;
+  std::unique_ptr<FrameScheduler> frame_scheduler_;
+  TestWidgetBaseClient client_;
+  std::unique_ptr<WidgetBase> widget_base_;
+  TestWidgetBaseClient active_client_;
+  std::unique_ptr<WidgetBase> active_widget_;
+};
+
+class WidgetBaseDeferUntilPostFcpTest
+    : public WidgetBaseDeferUntilPostFcpBaseTest {
+ public:
+  WidgetBaseDeferUntilPostFcpTest()
+      : WidgetBaseDeferUntilPostFcpBaseTest({
+            {features::kDelayLayerTreeViewDeletionOnLocalSwap, {}},
+            {features::kDeferLayerTreeViewDeletionUntilPostFcp, {}},
+        }) {}
+};
+
+class WidgetBaseDeferUntilPostFcpDisabledTest
+    : public WidgetBaseDeferUntilPostFcpBaseTest {
+ public:
+  WidgetBaseDeferUntilPostFcpDisabledTest()
+      : WidgetBaseDeferUntilPostFcpBaseTest(
+            {{features::kDelayLayerTreeViewDeletionOnLocalSwap, {}}},
+            {features::kDeferLayerTreeViewDeletionUntilPostFcp}) {}
+};
+
+class WidgetBaseDeferUntilPostFcpLowRamTest
+    : public WidgetBaseDeferUntilPostFcpBaseTest {
+ public:
+  WidgetBaseDeferUntilPostFcpLowRamTest()
+      : WidgetBaseDeferUntilPostFcpBaseTest(
+            {
+                {features::kDelayLayerTreeViewDeletionOnLocalSwap, {}},
+                {features::kDeferLayerTreeViewDeletionUntilPostFcp, {}},
+            },
+            /*disabled_features=*/{},
+            base::MiB(2048)) {}
+};
+
+class WidgetBaseDeferUntilPostFcpNoMinRamGateTest
+    : public WidgetBaseDeferUntilPostFcpBaseTest {
+ public:
+  WidgetBaseDeferUntilPostFcpNoMinRamGateTest()
+      : WidgetBaseDeferUntilPostFcpBaseTest(
+            {
+                {features::kDelayLayerTreeViewDeletionOnLocalSwap, {}},
+                {features::kDeferLayerTreeViewDeletionUntilPostFcp,
+                 {{"min_ram_mb", "0"}}},
+            },
+            /*disabled_features=*/{},
+            base::MiB(2048)) {}
+};
+
+TEST_F(WidgetBaseDeferUntilPostFcpTest, DefersReleaseUntilFcpCompletes) {
+  CommitMainFrameNavigation();
+  const base::TimeDelta initial_delay =
+      features::kDelayLayerTreeViewDeletionOnLocalSwapTaskDelayParam.Get();
+  const base::TimeDelta retry_delay =
+      features::kDeferLayerTreeViewDeletionUntilPostFcpRetryDelayParam.Get();
+  EXPECT_EQ(platform_->flush_count(), 0);
+
+  ShutdownWithDelayedRelease();
+  task_environment_.FastForwardBy(initial_delay + retry_delay);
+
+  EXPECT_EQ(platform_->flush_count(), 0);
+
+  frame_scheduler_->OnFirstContentfulPaintPresentationInMainFrame();
+  task_environment_.FastForwardBy(retry_delay);
+
+  EXPECT_EQ(platform_->flush_count(), 1);
+}
+
+TEST_F(WidgetBaseDeferUntilPostFcpTest, BoundsDeferralAtMaxDelay) {
+  CommitMainFrameNavigation();
+  const base::TimeDelta max_delay =
+      features::kDeferLayerTreeViewDeletionUntilPostFcpMaxDelayParam.Get();
+  EXPECT_EQ(platform_->flush_count(), 0);
+
+  ShutdownWithDelayedRelease();
+  task_environment_.FastForwardBy(max_delay - base::Milliseconds(1));
+
+  EXPECT_EQ(platform_->flush_count(), 0);
+
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+
+  EXPECT_EQ(platform_->flush_count(), 1);
+}
+
+TEST_F(WidgetBaseDeferUntilPostFcpTest,
+       DoesNotDeferReleaseWhenNotWaitingForFcp) {
+  CommitMainFrameNavigation();
+  frame_scheduler_->OnFirstContentfulPaintPresentationInMainFrame();
+  const base::TimeDelta initial_delay =
+      features::kDelayLayerTreeViewDeletionOnLocalSwapTaskDelayParam.Get();
+  EXPECT_EQ(platform_->flush_count(), 0);
+
+  ShutdownWithDelayedRelease();
+  task_environment_.FastForwardBy(initial_delay);
+
+  EXPECT_EQ(platform_->flush_count(), 1);
+}
+
+TEST_F(WidgetBaseDeferUntilPostFcpTest, FlushesImmediatelyOnMemoryPressure) {
+  base::TestMemoryConsumerRegistry memory_consumer_registry;
+  CommitMainFrameNavigation();
+  EXPECT_EQ(platform_->flush_count(), 0);
+
+  ShutdownWithDelayedRelease();
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(platform_->flush_count(), 0);
+
+  memory_consumer_registry.NotifyUpdateMemoryLimitAndRelease(
+      base::MemoryLimit::CriticalPressureThreshold());
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  EXPECT_EQ(platform_->flush_count(), 1);
+}
+
+TEST_F(WidgetBaseDeferUntilPostFcpTest,
+       DoesNotDeferWhenAlreadyUnderMemoryPressure) {
+  base::TestMemoryConsumerRegistry memory_consumer_registry;
+  memory_consumer_registry.NotifyUpdateMemoryLimit(
+      base::MemoryLimit::ModeratePressureThreshold());
+  CommitMainFrameNavigation();
+  const base::TimeDelta initial_delay =
+      features::kDelayLayerTreeViewDeletionOnLocalSwapTaskDelayParam.Get();
+  EXPECT_EQ(platform_->flush_count(), 0);
+
+  ShutdownWithDelayedRelease();
+  task_environment_.FastForwardBy(initial_delay);
+
+  EXPECT_EQ(platform_->flush_count(), 1);
+}
+
+TEST_F(WidgetBaseDeferUntilPostFcpTest,
+       EvictsPreviousDeferredLayerTreeViewOnSubsequentSwap) {
+  CommitMainFrameNavigation();
+  EXPECT_EQ(platform_->flush_count(), 0);
+
+  ShutdownWithDelayedRelease();
+  active_widget_->Shutdown(/*delay_release=*/true);
+  active_client_.set_widget_base(nullptr);
+  active_widget_.reset();
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  EXPECT_EQ(platform_->flush_count(), 1);
+
+  task_environment_.FastForwardBy(
+      features::kDeferLayerTreeViewDeletionUntilPostFcpMaxDelayParam.Get());
+
+  EXPECT_EQ(platform_->flush_count(), 2);
+}
+
+TEST_F(WidgetBaseDeferUntilPostFcpTest,
+       DoesNotFlushEarlyOnFirstContentfulPaintBeforeInitialDelay) {
+  CommitMainFrameNavigation();
+  const base::TimeDelta initial_delay =
+      features::kDelayLayerTreeViewDeletionOnLocalSwapTaskDelayParam.Get();
+
+  ShutdownWithDelayedRelease();
+  frame_scheduler_->OnFirstContentfulPaintPresentationInMainFrame();
+  active_widget_->OnFirstContentfulPaint();
+  task_environment_.FastForwardBy(initial_delay - base::Milliseconds(1));
+
+  EXPECT_EQ(platform_->flush_count(), 0);
+
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+
+  EXPECT_EQ(platform_->flush_count(), 1);
+}
+
+TEST_F(WidgetBaseDeferUntilPostFcpTest,
+       FlushesImmediatelyOnFirstContentfulPaintAfterInitialDelay) {
+  CommitMainFrameNavigation();
+  const base::TimeDelta initial_delay =
+      features::kDelayLayerTreeViewDeletionOnLocalSwapTaskDelayParam.Get();
+
+  ShutdownWithDelayedRelease();
+  task_environment_.FastForwardBy(initial_delay);
+  EXPECT_EQ(platform_->flush_count(), 0);
+
+  frame_scheduler_->OnFirstContentfulPaintPresentationInMainFrame();
+  active_widget_->OnFirstContentfulPaint();
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  EXPECT_EQ(platform_->flush_count(), 1);
+}
+
+TEST_F(WidgetBaseDeferUntilPostFcpTest,
+       FlushesImmediatelyOnWasHiddenAfterInitialDelay) {
+  CommitMainFrameNavigation();
+  const base::TimeDelta initial_delay =
+      features::kDelayLayerTreeViewDeletionOnLocalSwapTaskDelayParam.Get();
+
+  ShutdownWithDelayedRelease();
+  task_environment_.FastForwardBy(initial_delay);
+  EXPECT_EQ(platform_->flush_count(), 0);
+
+  // Hiding the remaining live widget must clear the renderer-visible count
+  // without waiting for `PageScheduler::SetPageVisible(false)` because the
+  // detached widget's scheduler was marked hidden after the initial delay.
+  active_widget_->WasHidden();
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  EXPECT_EQ(platform_->flush_count(), 1);
+}
+
+TEST_F(WidgetBaseDeferUntilPostFcpDisabledTest,
+       DoesNotDeferReleaseWhenPostFcpFeatureDisabled) {
+  CommitMainFrameNavigation();
+  const base::TimeDelta initial_delay =
+      features::kDelayLayerTreeViewDeletionOnLocalSwapTaskDelayParam.Get();
+  EXPECT_EQ(platform_->flush_count(), 0);
+
+  ShutdownWithDelayedRelease();
+  task_environment_.FastForwardBy(initial_delay);
+
+  EXPECT_EQ(platform_->flush_count(), 1);
+}
+
+TEST_F(WidgetBaseDeferUntilPostFcpLowRamTest,
+       DoesNotDeferBelowMinRamThreshold) {
+  CommitMainFrameNavigation();
+  const base::TimeDelta initial_delay =
+      features::kDelayLayerTreeViewDeletionOnLocalSwapTaskDelayParam.Get();
+  EXPECT_EQ(platform_->flush_count(), 0);
+
+  ShutdownWithDelayedRelease();
+  task_environment_.FastForwardBy(initial_delay);
+
+  EXPECT_EQ(platform_->flush_count(), 1);
+}
+
+TEST_F(WidgetBaseDeferUntilPostFcpNoMinRamGateTest,
+       DefersWhenMinRamGateDisabled) {
+  CommitMainFrameNavigation();
+  const base::TimeDelta initial_delay =
+      features::kDelayLayerTreeViewDeletionOnLocalSwapTaskDelayParam.Get();
+  const base::TimeDelta retry_delay =
+      features::kDeferLayerTreeViewDeletionUntilPostFcpRetryDelayParam.Get();
+  EXPECT_EQ(platform_->flush_count(), 0);
+
+  ShutdownWithDelayedRelease();
+  task_environment_.FastForwardBy(initial_delay + retry_delay);
+
+  EXPECT_EQ(platform_->flush_count(), 0);
+
+  frame_scheduler_->OnFirstContentfulPaintPresentationInMainFrame();
+  task_environment_.FastForwardBy(retry_delay);
+
+  EXPECT_EQ(platform_->flush_count(), 1);
 }
 
 #if !BUILDFLAG(IS_ANDROID)

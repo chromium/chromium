@@ -124,12 +124,14 @@ class PLATFORM_EXPORT FrameSchedulerImpl : public FrameScheduler,
   scoped_refptr<base::SingleThreadTaskRunner> CompositorTaskRunner() override;
 
   void OnFirstContentfulPaintInMainFrame() override;
+  void OnFirstContentfulPaintPresentationInMainFrame() override;
   void OnFirstMeaningfulPaint() override;
   void OnMainFrameInteractive() override;
   void OnDidInstallNewDocument() override;
   base::TimeDelta UnreportedTaskTime() const override;
 
   bool IsWaitingForContentfulPaint() const;
+  bool IsWaitingForContentfulPaintPresentation() const;
   bool IsWaitingForMeaningfulPaint() const;
 
   // An "ordinary" FrameScheduler is responsible for a frame whose parent page
@@ -343,6 +345,9 @@ class PLATFORM_EXPORT FrameSchedulerImpl : public FrameScheduler,
   base::UnguessableToken agent_cluster_id_ = base::UnguessableToken::Null();
 
   bool is_ad_frame_ = false;
+  // Starts `false` for uncommitted frames and initial empty documents,
+  // becoming `true` on cross-document commit until FCP presentation.
+  bool is_waiting_for_contentful_paint_presentation_ = false;
 
   // A running tally of (wall) time spent in tasks for this frame. Note that we
   // are keeping this as a buffer of task time that is not yet reported to the

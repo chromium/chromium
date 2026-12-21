@@ -8,6 +8,7 @@
 #include "base/feature.h"
 #include "base/feature_list.h"
 #include "base/features.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/time/time.h"
 #include "build/android_buildflags.h"
 #include "build/build_config.h"
@@ -395,6 +396,29 @@ BASE_FEATURE_PARAM(bool,
 BASE_FEATURE(kDataUrlWorkerOpaqueOrigin, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kDecodeScriptsInBlink, base::FEATURE_ENABLED_BY_DEFAULT);
+
+BASE_FEATURE(kDeferLayerTreeViewDeletionUntilPostFcp,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
+BASE_FEATURE_PARAM(base::TimeDelta,
+                   kDeferLayerTreeViewDeletionUntilPostFcpRetryDelayParam,
+                   &kDeferLayerTreeViewDeletionUntilPostFcp,
+                   "retry_delay",
+                   base::Milliseconds(250));
+
+BASE_FEATURE_PARAM(base::TimeDelta,
+                   kDeferLayerTreeViewDeletionUntilPostFcpMaxDelayParam,
+                   &kDeferLayerTreeViewDeletionUntilPostFcp,
+                   "max_delay",
+                   base::Milliseconds(5000));
+
+// Matches `base::SysInfo::Is4GbDevice()` (> 3.2 GiB) so 4 GB Android devices
+// qualify after kernel/firmware memory carveouts while excluding < 4 GB tiers.
+BASE_FEATURE_PARAM(int,
+                   kDeferLayerTreeViewDeletionUntilPostFcpMinRamMbParam,
+                   &kDeferLayerTreeViewDeletionUntilPostFcp,
+                   "min_ram_mb",
+                   3277);
 
 // When enabled, HTMLTreeBuilder::Flush() will be throttled in kTextMode
 // to reduce O(n^2) string copies.

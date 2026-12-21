@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/memory/ptr_util.h"
 #include "base/metrics/field_trial_params.h"
@@ -720,6 +721,7 @@ void FrameSchedulerImpl::DidCommitProvisionalLoad(
 
   if (!is_same_document) {
     waiting_for_contentful_paint_ = true;
+    is_waiting_for_contentful_paint_presentation_ = true;
     waiting_for_meaningful_paint_ = true;
   }
 
@@ -1092,6 +1094,11 @@ void FrameSchedulerImpl::OnFirstContentfulPaintInMainFrame() {
   main_thread_scheduler_->OnMainFramePaint();
 }
 
+void FrameSchedulerImpl::OnFirstContentfulPaintPresentationInMainFrame() {
+  CHECK_EQ(GetFrameType(), FrameScheduler::FrameType::kMainFrame);
+  is_waiting_for_contentful_paint_presentation_ = false;
+}
+
 void FrameSchedulerImpl::OnMainFrameInteractive() {
   if (delegate_) {
     return delegate_->MainFrameInteractive();
@@ -1118,6 +1125,10 @@ void FrameSchedulerImpl::OnDidInstallNewDocument() {
 
 bool FrameSchedulerImpl::IsWaitingForContentfulPaint() const {
   return waiting_for_contentful_paint_;
+}
+
+bool FrameSchedulerImpl::IsWaitingForContentfulPaintPresentation() const {
+  return is_waiting_for_contentful_paint_presentation_;
 }
 
 bool FrameSchedulerImpl::IsWaitingForMeaningfulPaint() const {

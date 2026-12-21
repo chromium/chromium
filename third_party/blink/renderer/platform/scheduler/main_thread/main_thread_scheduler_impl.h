@@ -234,6 +234,7 @@ class PLATFORM_EXPORT MainThreadSchedulerImpl
       base::FunctionRef<void(v8::Isolate* isolate)>) override;
   void SetBatterySaverEnabled(bool enabled) override;
   bool IsBatterySaverEnabled() const override;
+  bool IsWaitingForMainFrameContentfulPaintPresentation() const override;
   Vector<WebInputEventAttribution> GetPendingUserInputInfo(
       bool include_continuous) const override;
   void ExecuteAfterCurrentTaskForTesting(

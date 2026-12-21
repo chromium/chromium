@@ -316,6 +316,22 @@ BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kDataUrlWorkerOpaqueOrigin);
 // data shared with v8.
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kDecodeScriptsInBlink);
 
+// When `kDelayLayerTreeViewDeletionOnLocalSwap` is enabled, defer tearing down
+// the detached `LayerTreeView` until no visible main frame in the renderer is
+// waiting for First Contentful Paint presentation, bounded by `max_delay` on
+// devices meeting `min_ram_mb`.
+BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(
+    kDeferLayerTreeViewDeletionUntilPostFcp);
+BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE_PARAM(
+    base::TimeDelta,
+    kDeferLayerTreeViewDeletionUntilPostFcpRetryDelayParam);
+BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE_PARAM(
+    base::TimeDelta,
+    kDeferLayerTreeViewDeletionUntilPostFcpMaxDelayParam);
+BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE_PARAM(
+    int,
+    kDeferLayerTreeViewDeletionUntilPostFcpMinRamMbParam);
+
 // When enabled, HTMLTreeBuilder::Flush() will be throttled in kTextMode
 // to reduce O(n^2) string copies.
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kDeferTreeBuilderFlush);

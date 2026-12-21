@@ -55,6 +55,8 @@ class SimpleMainThreadScheduler : public MainThreadScheduler {
   void ForEachMainThreadIsolate(
       base::FunctionRef<void(v8::Isolate* isolate)>) override;
 
+  bool IsWaitingForMainFrameContentfulPaintPresentation() const override;
+
   // Return the thread task runner (there's no separate task runner for them).
   scoped_refptr<base::SingleThreadTaskRunner> V8TaskRunner() override;
   scoped_refptr<base::SingleThreadTaskRunner> CleanupTaskRunner() override;

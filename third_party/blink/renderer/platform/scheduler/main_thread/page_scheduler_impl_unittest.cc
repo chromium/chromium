@@ -1783,6 +1783,49 @@ TEST_F(PageSchedulerImplTestWithMockTime,
   EXPECT_FALSE(observer.WillProcessTaskCalled());
 }
 
+TEST_F(PageSchedulerImplTestWithMockTime,
+       IsWaitingForMainFrameContentfulPaintPresentation) {
+  EXPECT_FALSE(
+      page_scheduler_->IsWaitingForMainFrameContentfulPaintPresentation());
+
+  std::unique_ptr<FrameSchedulerImpl> subframe_scheduler = CreateFrameScheduler(
+      page_scheduler_.get(), nullptr, /*is_in_embedded_frame_tree=*/false,
+      FrameScheduler::FrameType::kSubframe);
+  subframe_scheduler->DidCommitProvisionalLoad(
+      /*is_web_history_inert_commit=*/false,
+      FrameScheduler::NavigationType::kOther);
+
+  EXPECT_FALSE(
+      page_scheduler_->IsWaitingForMainFrameContentfulPaintPresentation());
+
+  std::unique_ptr<FrameSchedulerImpl> embedded_main_frame_scheduler =
+      CreateFrameScheduler(page_scheduler_.get(), nullptr,
+                           /*is_in_embedded_frame_tree=*/true,
+                           FrameScheduler::FrameType::kMainFrame);
+  embedded_main_frame_scheduler->DidCommitProvisionalLoad(
+      /*is_web_history_inert_commit=*/false,
+      FrameScheduler::NavigationType::kOther);
+
+  EXPECT_FALSE(
+      page_scheduler_->IsWaitingForMainFrameContentfulPaintPresentation());
+
+  std::unique_ptr<FrameSchedulerImpl> main_frame_scheduler =
+      CreateFrameScheduler(page_scheduler_.get(), nullptr,
+                           /*is_in_embedded_frame_tree=*/false,
+                           FrameScheduler::FrameType::kMainFrame);
+  main_frame_scheduler->DidCommitProvisionalLoad(
+      /*is_web_history_inert_commit=*/false,
+      FrameScheduler::NavigationType::kOther);
+
+  EXPECT_TRUE(
+      page_scheduler_->IsWaitingForMainFrameContentfulPaintPresentation());
+
+  main_frame_scheduler->OnFirstContentfulPaintPresentationInMainFrame();
+
+  EXPECT_FALSE(
+      page_scheduler_->IsWaitingForMainFrameContentfulPaintPresentation());
+}
+
 }  // namespace page_scheduler_impl_unittest
 }  // namespace scheduler
 }  // namespace blink

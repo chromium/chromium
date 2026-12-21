@@ -2214,6 +2214,41 @@ TEST_F(FrameSchedulerImplTest, ReportFMPAndFCPForMainFrames) {
   main_frame_scheduler = nullptr;
 }
 
+TEST_F(FrameSchedulerImplTest, WaitForContentfulPaintPresentation) {
+  std::unique_ptr<FrameSchedulerImpl> main_frame_scheduler =
+      CreateFrameScheduler(page_scheduler_.get(), nullptr,
+                           /*is_in_embedded_frame_tree=*/false,
+                           FrameScheduler::FrameType::kMainFrame);
+
+  EXPECT_FALSE(main_frame_scheduler->IsWaitingForContentfulPaintPresentation());
+
+  main_frame_scheduler->DidCommitProvisionalLoad(
+      /*is_web_history_inert_commit=*/false,
+      FrameScheduler::NavigationType::kOther);
+
+  EXPECT_TRUE(main_frame_scheduler->IsWaitingForContentfulPaintPresentation());
+
+  main_frame_scheduler->OnFirstContentfulPaintInMainFrame();
+
+  EXPECT_TRUE(main_frame_scheduler->IsWaitingForContentfulPaintPresentation());
+
+  main_frame_scheduler->OnFirstContentfulPaintPresentationInMainFrame();
+
+  EXPECT_FALSE(main_frame_scheduler->IsWaitingForContentfulPaintPresentation());
+
+  main_frame_scheduler->DidCommitProvisionalLoad(
+      /*is_web_history_inert_commit=*/false,
+      FrameScheduler::NavigationType::kSameDocument);
+
+  EXPECT_FALSE(main_frame_scheduler->IsWaitingForContentfulPaintPresentation());
+
+  main_frame_scheduler->DidCommitProvisionalLoad(
+      /*is_web_history_inert_commit=*/false,
+      FrameScheduler::NavigationType::kOther);
+
+  EXPECT_TRUE(main_frame_scheduler->IsWaitingForContentfulPaintPresentation());
+}
+
 TEST_F(FrameSchedulerImplTest, DontReportFMPAndFCPForSubframes) {
   // Test for direct subframes.
   {

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <utility>
 
 #include "base/check.h"
 #include "base/command_line.h"
@@ -57,6 +58,7 @@
 #include "third_party/blink/renderer/platform/widget/compositing/layer_tree_view.h"
 #include "third_party/blink/renderer/platform/widget/compositing/render_frame_metadata_observer_impl.h"
 #include "third_party/blink/renderer/platform/widget/compositing/widget_compositor.h"
+#include "third_party/blink/renderer/platform/widget/delayed_layer_tree_view_releaser.h"
 #include "third_party/blink/renderer/platform/widget/frame_widget.h"
 #include "third_party/blink/renderer/platform/widget/input/ime_event_guard.h"
 #include "third_party/blink/renderer/platform/widget/input/main_thread_event_queue.h"
@@ -309,6 +311,9 @@ void WidgetBase::OnFirstContentfulPaint() {
   if (widget_input_handler_manager_) {
     widget_input_handler_manager_->OnFirstContentfulPaint();
   }
+  if (!is_embedded_) {
+    NotifyPendingDelayedLayerTreeViewReleaser();
+  }
 }
 
 void WidgetBase::Shutdown(bool delay_release) {
@@ -329,48 +334,10 @@ void WidgetBase::Shutdown(bool delay_release) {
   // compositor thread
   if (widget_scheduler_) {
     widget_scheduler_->WillShutdown();
-
-    scoped_refptr<base::SingleThreadTaskRunner> cleanup_runner =
-        base::SingleThreadTaskRunner::GetCurrentDefault();
-    base::TimeDelta task_delay(base::Seconds(0));
-    if (delay_release) {
-#if BUILDFLAG(IS_ANDROID)
-      CHECK(!Platform::Current()
-                 ->IsSynchronousCompositingEnabledForAndroidWebView());
-#endif
-      CHECK(base::FeatureList::IsEnabled(
-          blink::features::kDelayLayerTreeViewDeletionOnLocalSwap));
-      task_delay =
-          features::kDelayLayerTreeViewDeletionOnLocalSwapTaskDelayParam.Get();
-    }
-    cleanup_runner->PostNonNestableDelayedTask(
-        FROM_HERE,
-        base::BindOnce(
-            [](scoped_refptr<scheduler::WidgetScheduler> scheduler,
-               scoped_refptr<WidgetInputHandlerManager> manager,
-               std::unique_ptr<LayerTreeView> view) {
-              const bool released_view = !!view;
-              view.reset();
-              manager.reset();
-              scheduler->Shutdown();
-              if (released_view &&
-                  base::FeatureList::IsEnabled(
-                      features::kFlushGpuChannelOnLayerTreeViewRelease)) {
-                // Releasing the LayerTreeView destroyed its SharedImages (e.g.
-                // all of its tile resources). Their destruction requests are
-                // deferred GPU channel messages, which are only sent with the
-                // next flush, or after GpuChannelHost::kDelayForEnsuringFlush.
-                // On an idle page the next flush is often the next
-                // navigation's first raster, and the GPU service then has to
-                // destroy the whole backlog before it can create that
-                // navigation's SharedImages. Send them right away instead.
-                Platform::Current()->FlushGpuChannelIfEstablished();
-              }
-            },
-            std::move(widget_scheduler_),
-            std::move(widget_input_handler_manager_),
-            std::move(layer_tree_view_)),
-        task_delay);
+    ScheduleLayerTreeViewRelease(
+        base::SingleThreadTaskRunner::GetCurrentDefault(),
+        std::move(widget_scheduler_), std::move(widget_input_handler_manager_),
+        std::move(layer_tree_view_), delay_release);
   }
 
   if (widget_compositor_) {
@@ -642,6 +609,10 @@ void WidgetBase::WasHidden() {
   tab_switch_time_recorder_.TabWasHidden();
 
   client_->WasHidden();
+
+  if (!is_embedded_) {
+    NotifyPendingDelayedLayerTreeViewReleaser();
+  }
 }
 
 void WidgetBase::WasShown(

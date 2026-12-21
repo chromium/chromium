@@ -913,6 +913,11 @@ void PaintTiming::SetFirstContentfulPaintPresentation(
         performance->timingForReporting();
     GetFrame()->OnFirstContentfulPaint(paint_timing_info.presentation_time);
     GetFrame()->Loader().Progress().DidFirstContentfulPaint();
+    if (LocalFrame* frame = GetFrame(); frame->IsMainFrame()) {
+      if (auto* scheduler = frame->GetFrameScheduler()) {
+        scheduler->OnFirstContentfulPaintPresentationInMainFrame();
+      }
+    }
 
     auto* coordinator = GetSupplementable()->GetResourceCoordinator();
     if (coordinator && GetFrame()->IsOutermostMainFrame()) {

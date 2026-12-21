@@ -43,6 +43,11 @@ void SimpleMainThreadScheduler::ForEachMainThreadIsolate(
   }
 }
 
+bool SimpleMainThreadScheduler::
+    IsWaitingForMainFrameContentfulPaintPresentation() const {
+  return false;
+}
+
 scoped_refptr<base::SingleThreadTaskRunner>
 SimpleMainThreadScheduler::V8TaskRunner() {
   return base::SingleThreadTaskRunner::GetCurrentDefault();

@@ -537,6 +537,16 @@ bool PageSchedulerImpl::IsWaitingForMainFrameContentfulPaint() const {
       });
 }
 
+bool PageSchedulerImpl::IsWaitingForMainFrameContentfulPaintPresentation()
+    const {
+  return std::ranges::any_of(
+      frame_schedulers_, [](const FrameSchedulerImpl* fs) {
+        return fs->IsWaitingForContentfulPaintPresentation() &&
+               !fs->IsInEmbeddedFrameTree() &&
+               fs->GetFrameType() == FrameScheduler::FrameType::kMainFrame;
+      });
+}
+
 bool PageSchedulerImpl::IsWaitingForMainFrameMeaningfulPaint() const {
   return std::ranges::any_of(
       frame_schedulers_, [](const FrameSchedulerImpl* fs) {

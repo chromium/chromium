@@ -303,6 +303,8 @@ class MockPageSchedulerImpl : public PageSchedulerImpl {
       : PageSchedulerImpl(nullptr, agent_group_scheduler) {
     ON_CALL(*this, IsWaitingForMainFrameContentfulPaint)
         .WillByDefault(Return(false));
+    ON_CALL(*this, IsWaitingForMainFrameContentfulPaintPresentation)
+        .WillByDefault(Return(false));
     ON_CALL(*this, IsWaitingForMainFrameMeaningfulPaint)
         .WillByDefault(Return(false));
     ON_CALL(*this, IsOrdinary).WillByDefault(Return(true));
@@ -317,6 +319,10 @@ class MockPageSchedulerImpl : public PageSchedulerImpl {
 
   MOCK_METHOD(bool, RequestBeginMainFrameNotExpected, (bool));
   MOCK_METHOD(bool, IsWaitingForMainFrameContentfulPaint, (), (const));
+  MOCK_METHOD(bool,
+              IsWaitingForMainFrameContentfulPaintPresentation,
+              (),
+              (const));
   MOCK_METHOD(bool, IsWaitingForMainFrameMeaningfulPaint, (), (const));
   MOCK_METHOD(bool, IsOrdinary, (), (const));
 };
@@ -1556,6 +1562,40 @@ TEST_F(MainThreadSchedulerImplTest,
   // contentful/meaningful paint.
   scheduler_->OnMainFramePaint();
   EXPECT_EQ(UseCase::kNone, CurrentUseCase());
+}
+
+TEST_F(MainThreadSchedulerImplTest,
+       IsWaitingForMainFrameContentfulPaintPresentation) {
+  ON_CALL(*page_scheduler_, IsWaitingForMainFrameContentfulPaintPresentation)
+      .WillByDefault(Return(true));
+
+  EXPECT_TRUE(scheduler_->IsWaitingForMainFrameContentfulPaintPresentation());
+
+  page_scheduler_->SetPageVisible(false);
+
+  EXPECT_FALSE(scheduler_->IsWaitingForMainFrameContentfulPaintPresentation());
+
+  page_scheduler_->SetPageVisible(true);
+
+  EXPECT_TRUE(scheduler_->IsWaitingForMainFrameContentfulPaintPresentation());
+
+  scheduler_->SetAllRenderWidgetsHidden(true);
+
+  EXPECT_FALSE(scheduler_->IsWaitingForMainFrameContentfulPaintPresentation());
+
+  scheduler_->SetAllRenderWidgetsHidden(false);
+
+  EXPECT_TRUE(scheduler_->IsWaitingForMainFrameContentfulPaintPresentation());
+
+  ON_CALL(*page_scheduler_, IsOrdinary).WillByDefault(Return(false));
+
+  EXPECT_FALSE(scheduler_->IsWaitingForMainFrameContentfulPaintPresentation());
+
+  ON_CALL(*page_scheduler_, IsOrdinary).WillByDefault(Return(true));
+  ON_CALL(*page_scheduler_, IsWaitingForMainFrameContentfulPaintPresentation)
+      .WillByDefault(Return(false));
+
+  EXPECT_FALSE(scheduler_->IsWaitingForMainFrameContentfulPaintPresentation());
 }
 
 TEST_F(MainThreadSchedulerImplTest,

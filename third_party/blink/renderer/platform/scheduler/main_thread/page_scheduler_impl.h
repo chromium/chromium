@@ -118,6 +118,7 @@ class PLATFORM_EXPORT PageSchedulerImpl : public PageScheduler {
 
   // Virtual for testing.
   virtual bool IsWaitingForMainFrameContentfulPaint() const;
+  virtual bool IsWaitingForMainFrameContentfulPaintPresentation() const;
   virtual bool IsWaitingForMainFrameMeaningfulPaint() const;
 
   // Return a number of child web frame schedulers for this PageScheduler.
