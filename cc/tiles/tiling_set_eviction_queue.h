@@ -94,7 +94,7 @@ class CC_EXPORT TilingSetEvictionQueue {
    public:
     EvictionRectIterator();
     EvictionRectIterator(
-        std::vector<raw_ptr<PictureLayerTiling, UnprotectedInRelease>>* tilings,
+        std::vector<raw_ptr<PictureLayerTiling>>* tilings,
         WhichTree tree,
         PictureLayerTiling::PriorityRectType priority_rect_type);
 
@@ -113,8 +113,7 @@ class CC_EXPORT TilingSetEvictionQueue {
 
     // `tilings_` is not a raw_ptr<...> for performance reasons (based on
     // analysis of sampling profiler data and tab_search:top100:2020).
-    RAW_PTR_EXCLUSION std::vector<
-        raw_ptr<PictureLayerTiling, UnprotectedInRelease>>* tilings_;
+    RAW_PTR_EXCLUSION std::vector<raw_ptr<PictureLayerTiling>>* tilings_;
 
     WhichTree tree_;
     PictureLayerTiling::PriorityRectType priority_rect_type_;
@@ -125,7 +124,7 @@ class CC_EXPORT TilingSetEvictionQueue {
    public:
     PendingVisibleTilingIterator() = default;
     PendingVisibleTilingIterator(
-        std::vector<raw_ptr<PictureLayerTiling, UnprotectedInRelease>>* tilings,
+        std::vector<raw_ptr<PictureLayerTiling>>* tilings,
         WhichTree tree,
         bool return_required_for_activation_tiles);
 
@@ -141,11 +140,10 @@ class CC_EXPORT TilingSetEvictionQueue {
   class VisibleTilingIterator : public EvictionRectIterator {
    public:
     VisibleTilingIterator() = default;
-    VisibleTilingIterator(
-        std::vector<raw_ptr<PictureLayerTiling, UnprotectedInRelease>>* tilings,
-        WhichTree tree,
-        bool return_occluded_tiles,
-        bool return_required_for_activation_tiles);
+    VisibleTilingIterator(std::vector<raw_ptr<PictureLayerTiling>>* tilings,
+                          WhichTree tree,
+                          bool return_occluded_tiles,
+                          bool return_required_for_activation_tiles);
 
     VisibleTilingIterator& operator++();
 
@@ -160,9 +158,8 @@ class CC_EXPORT TilingSetEvictionQueue {
   class SkewportTilingIterator : public EvictionRectIterator {
    public:
     SkewportTilingIterator() = default;
-    SkewportTilingIterator(
-        std::vector<raw_ptr<PictureLayerTiling, UnprotectedInRelease>>* tilings,
-        WhichTree tree);
+    SkewportTilingIterator(std::vector<raw_ptr<PictureLayerTiling>>* tilings,
+                           WhichTree tree);
 
     SkewportTilingIterator& operator++();
 
@@ -173,9 +170,8 @@ class CC_EXPORT TilingSetEvictionQueue {
   class SoonBorderTilingIterator : public EvictionRectIterator {
    public:
     SoonBorderTilingIterator() = default;
-    SoonBorderTilingIterator(
-        std::vector<raw_ptr<PictureLayerTiling, UnprotectedInRelease>>* tilings,
-        WhichTree tree);
+    SoonBorderTilingIterator(std::vector<raw_ptr<PictureLayerTiling>>* tilings,
+                             WhichTree tree);
 
     SoonBorderTilingIterator& operator++();
 
@@ -186,9 +182,8 @@ class CC_EXPORT TilingSetEvictionQueue {
   class EventuallyTilingIterator : public EvictionRectIterator {
    public:
     EventuallyTilingIterator() = default;
-    EventuallyTilingIterator(
-        std::vector<raw_ptr<PictureLayerTiling, UnprotectedInRelease>>* tilings,
-        WhichTree tree);
+    EventuallyTilingIterator(std::vector<raw_ptr<PictureLayerTiling>>* tilings,
+                             WhichTree tree);
 
     EventuallyTilingIterator& operator++();
 
@@ -201,9 +196,7 @@ class CC_EXPORT TilingSetEvictionQueue {
   WhichTree tree_;
   Phase phase_;
   PrioritizedTile current_tile_;
-  // UnprotectedInRelease: Referenced from excluded
-  // EvicitionRectIterator::tilings_.
-  std::vector<raw_ptr<PictureLayerTiling, UnprotectedInRelease>> tilings_;
+  std::vector<raw_ptr<PictureLayerTiling>> tilings_;
 
   EventuallyTilingIterator eventually_iterator_;
   SoonBorderTilingIterator soon_iterator_;

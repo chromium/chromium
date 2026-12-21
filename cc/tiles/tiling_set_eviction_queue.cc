@@ -178,7 +178,7 @@ TilingSetEvictionQueue::EvictionRectIterator::EvictionRectIterator()
 }
 
 TilingSetEvictionQueue::EvictionRectIterator::EvictionRectIterator(
-    std::vector<raw_ptr<PictureLayerTiling, UnprotectedInRelease>>* tilings,
+    std::vector<raw_ptr<PictureLayerTiling>>* tilings,
     WhichTree tree,
     PictureLayerTiling::PriorityRectType priority_rect_type)
     : tilings_(tilings),
@@ -227,7 +227,7 @@ bool TilingSetEvictionQueue::EvictionRectIterator::GetFirstTileAndCheckIfValid(
 
 // EventuallyTilingIterator
 TilingSetEvictionQueue::EventuallyTilingIterator::EventuallyTilingIterator(
-    std::vector<raw_ptr<PictureLayerTiling, UnprotectedInRelease>>* tilings,
+    std::vector<raw_ptr<PictureLayerTiling>>* tilings,
     WhichTree tree)
     : EvictionRectIterator(tilings, tree, PictureLayerTiling::EVENTUALLY_RECT) {
   // Find the first tiling with a tile.
@@ -277,7 +277,7 @@ TilingSetEvictionQueue::EventuallyTilingIterator&
 
 // SoonBorderTilingIterator
 TilingSetEvictionQueue::SoonBorderTilingIterator::SoonBorderTilingIterator(
-    std::vector<raw_ptr<PictureLayerTiling, UnprotectedInRelease>>* tilings,
+    std::vector<raw_ptr<PictureLayerTiling>>* tilings,
     WhichTree tree)
     : EvictionRectIterator(tilings,
                            tree,
@@ -329,7 +329,7 @@ TilingSetEvictionQueue::SoonBorderTilingIterator&
 
 // SkewportTilingIterator
 TilingSetEvictionQueue::SkewportTilingIterator::SkewportTilingIterator(
-    std::vector<raw_ptr<PictureLayerTiling, UnprotectedInRelease>>* tilings,
+    std::vector<raw_ptr<PictureLayerTiling>>* tilings,
     WhichTree tree)
     : EvictionRectIterator(tilings, tree, PictureLayerTiling::SKEWPORT_RECT) {
   // Find the first tiling with a tile.
@@ -380,7 +380,7 @@ TilingSetEvictionQueue::SkewportTilingIterator&
 // PendingVisibleIterator
 TilingSetEvictionQueue::PendingVisibleTilingIterator::
     PendingVisibleTilingIterator(
-        std::vector<raw_ptr<PictureLayerTiling, UnprotectedInRelease>>* tilings,
+        std::vector<raw_ptr<PictureLayerTiling>>* tilings,
         WhichTree tree,
         bool return_required_for_activation_tiles)
     : EvictionRectIterator(tilings,
@@ -445,7 +445,7 @@ bool TilingSetEvictionQueue::PendingVisibleTilingIterator::
 
 // VisibleTilingIterator
 TilingSetEvictionQueue::VisibleTilingIterator::VisibleTilingIterator(
-    std::vector<raw_ptr<PictureLayerTiling, UnprotectedInRelease>>* tilings,
+    std::vector<raw_ptr<PictureLayerTiling>>* tilings,
     WhichTree tree,
     bool return_occluded_tiles,
     bool return_required_for_activation_tiles)
