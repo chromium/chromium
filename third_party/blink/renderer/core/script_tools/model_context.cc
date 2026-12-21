@@ -387,7 +387,7 @@ bool ClearErrorStacks(ScriptState* script_state, v8::Local<v8::Value> value) {
 // deserializes that into a clone that no script sees, clears the stacks of the
 // Errors in the clone, and serializes the clone instead.
 //
-// TODO(crbug.com/509555636): Omitting stacks is pending privacy review of
+// TODO(crbug.com/598673476): Omitting stacks is pending privacy review of
 // https://github.com/webmachinelearning/webmcp/pull/423. If it sticks, replace
 // this round trip with a V8 serializer option to omit them.
 scoped_refptr<SerializedScriptValue> SerializeToolRejectionReason(
@@ -1905,16 +1905,27 @@ void ModelContext::OnExecuteScriptToolCompleted(
       // Clone the tool's rejection reason into this realm, per
       // https://webmachinelearning.github.io/webmcp/#dom-modelcontext-executetool.
       // `cause` stays empty, and thus `undefined`, if the target could not
-      // serialize the reason, or if it can't be deserialized here: it is
-      // locked to the target's agent cluster (e.g., contains a
-      // SharedArrayBuffer) and this is a different one, or it contains a
-      // platform object whose interface isn't exposed here. This mirrors
-      // `BroadcastChannel::OnMessage()`.
+      // serialize the reason, or if it can't be deserialized here:
+      //  - it holds values that only a same-origin document may receive (e.g.,
+      //    a FileSystemHandle) and the tool's document is cross-origin;
+      //  - it is locked to the target's agent cluster (e.g., contains a
+      //    SharedArrayBuffer) and this is a different one; or
+      //  - it contains a platform object whose interface isn't exposed here.
+      // These are the checks that `MessagePort::CreateMessageEvent()` makes
+      // before it dispatches a "message" rather than a "messageerror" event.
+      // As there, `sender_origin` comes from the sender's renderer; the
+      // browser independently refuses to redeem a FileSystemHandle's transfer
+      // token for another origin.
       ScriptValue cause;
       if (rejection->reason) {
         const BlinkCloneableMessage& reason = *rejection->reason;
         ExecutionContext* context = GetExecutionContext();
-        if ((!reason.locked_to_sender_agent_cluster ||
+        const bool origin_allowed =
+            !reason.message->IsOriginCheckRequired() ||
+            (reason.sender_origin && reason.sender_origin->IsSameOriginWith(
+                                         context->GetSecurityOrigin()));
+        if (origin_allowed &&
+            (!reason.locked_to_sender_agent_cluster ||
              context->IsSameAgentCluster(reason.sender_agent_cluster_id)) &&
             reason.message->CanDeserializeIn(context)) {
           // Deserializing runs no script, so this document is still active.

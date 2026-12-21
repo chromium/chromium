@@ -830,12 +830,19 @@ bool V8ScriptValueSerializer::WriteDOMObject(ScriptWrappable* wrappable,
           dispatcher.ToMostDerived<ToolExecutionError>()) {
     WriteAndRequireInterfaceTag(kToolExecutionErrorTag);
     WriteUTF8String(tool_execution_error->message());
-    // See `kDOMExceptionTag` above for `stack_unused`.
+    // Like every DOMException format above, this reserves a slot for the stack,
+    // which isn't serialized, so that serializing it later doesn't change the
+    // format. (Stored serializations, e.g. in IndexedDB, outlive the code.)
     String stack_unused;
     WriteUTF8String(stack_unused);
     // `cause` is an arbitrary JavaScript value, so serialize it as part of this
     // serialization (https://html.spec.whatwg.org/C#sub-serialization), which
     // also handles references between it and the rest of the value.
+    //
+    // The tool's Errors lost their stacks before `cause` reached this realm
+    // (see `SerializeToolRejectionReason()`), so this doesn't strip stacks
+    // again: any Error in `cause` that has one was given it, or added, by
+    // script in this realm, which may send its own stacks, as with any Error.
     v8::TryCatch try_catch(script_state_->GetIsolate());
     if (serializer_
             .WriteValue(script_state_->GetContext(),

@@ -128,6 +128,16 @@ promise_test(async t => {
 }, 'a cross-origin tool rejecting with a value containing a Blob');
 
 promise_test(async t => {
+  const error = await executeCrossOriginRejectingTool(t, 'xo_file_handle',
+      {kind: 'file_system_handle', message: 'reason.txt'});
+  assert_equals(error.message, 'with a file handle',
+                'the message still comes through');
+  assert_equals(error.cause, undefined,
+                'a FileSystemHandle only clones to a same-origin caller, so ' +
+                'the whole reason is withheld');
+}, 'a cross-origin tool rejecting with a value containing a FileSystemHandle');
+
+promise_test(async t => {
   const error = await executeCrossOriginRejectingTool(t, 'xo_function',
       {kind: 'function', message: 'unused'});
   assert_equals(error.cause, undefined,

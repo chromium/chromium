@@ -182,6 +182,20 @@ promise_test(async t => {
 }, 'rejecting with a value containing a Blob clones the Blob');
 
 promise_test(async t => {
+  const root = await navigator.storage.getDirectory();
+  const handle = await root.getFileHandle('reason.txt', {create: true});
+  t.add_cleanup(() => root.removeEntry('reason.txt'));
+  const error = await executeRejectingTool(t, 'rejects_with_file_handle',
+      () => ({message: 'with a file handle', handle}));
+  assert_equals(error.message, 'with a file handle');
+  assert_true(error.cause.handle instanceof FileSystemFileHandle,
+              'a FileSystemHandle in the reason is cloned to a same-origin ' +
+              'caller like postMessage() would');
+  assert_true(await error.cause.handle.isSameEntry(handle));
+}, 'rejecting with a value containing a FileSystemHandle clones the handle ' +
+   'for a same-origin caller');
+
+promise_test(async t => {
   const error = await executeRejectingTool(t, 'rejects_with_throwing_getter',
       () => ({get message() { throw new Error('getter'); }}));
   assert_equals(error.message, '',
@@ -357,32 +371,9 @@ promise_test(async t => {
                 'a fulfilling tool is unaffected');
 }, 'fulfilled tools are unaffected');
 
-// Platform failures must keep their existing DOMExceptions; only the tool's
-// own rejection becomes a ToolExecutionError.
-promise_test(async t => {
-  const tool = await registerAndGetTool(t, 'circular_result', () => {
-    const a = {};
-    a.self = a;
-    return a;
-  });
-  await promise_rejects_dom(t, 'OperationError',
-      document.modelContext.executeTool(tool),
-      'an unserializable result is still an OperationError');
-}, 'an unserializable result is not a ToolExecutionError');
-
-promise_test(async t => {
-  const controller = new AbortController();
-  await document.modelContext.registerTool(
-      {name: 'unregistered_tool', description: 'x', execute: () => 'x'},
-      {signal: controller.signal});
-  const tools = await document.modelContext.getTools();
-  const tool = tools.find(tool => tool.name === 'unregistered_tool');
-  controller.abort();
-  await promise_rejects_dom(t, 'NotFoundError',
-      document.modelContext.executeTool(tool),
-      'an unregistered tool is still a NotFoundError');
-}, 'executing an unregistered tool is not a ToolExecutionError');
-
+// Other platform failures keeping their DOMExceptions is covered by
+// executeTool-error-window-onerror.https.html (unserializable results) and
+// tool-re-registration-race.https.html (unregistered tools).
 promise_test(async t => {
   const tool = await registerAndGetTool(t, 'aborted_tool', (input, {signal}) =>
       new Promise((resolve, reject) => {

@@ -88,6 +88,14 @@
               case 'function': throw () => message;
               case 'blob':
                 throw {message: 'with a blob', blob: new Blob([message])};
+              case 'file_system_handle': {
+                // A FileSystemHandle only clones to the same origin. The
+                // handle stays cloneable after its file is removed.
+                const root = await navigator.storage.getDirectory();
+                const handle = await root.getFileHandle(message, {create: true});
+                await root.removeEntry(message);
+                throw {message: 'with a file handle', handle};
+              }
               default: throw new Error(`unknown rejectsWith kind: ${kind}`);
             }
           };
