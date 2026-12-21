@@ -1681,8 +1681,11 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeNeverReadyClientBrowserTest,
 }
 
 #if !BUILDFLAG(IS_ANDROID)
+// TODO(crbug.com/597382783): Fails with dangling pointer crashes on teardown
+// (ChromeOS ASan and win-rel browser_tests_no_field_trial) because destroying
+// detached_tab directly bypasses TabStripModel deletion notifications.
 IN_PROC_BROWSER_TEST_F(GlicInvokeNeverReadyClientBrowserTest,
-                       InvokeFailsOnDetachedTabDestroyed) {
+                       DISABLED_InvokeFailsOnDetachedTabDestroyed) {
   tabs::TabInterface* tab = GetTabListInterface()->OpenTab(
       GURL("about:blank"), -1, /*foreground=*/false);
   ASSERT_TRUE(tab);
