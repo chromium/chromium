@@ -1201,6 +1201,37 @@ TEST(AutocompleteGrouperSectionsTest, DesktopNonZpsSection) {
   }
 }
 
+TEST(AutocompleteGrouperSectionsTest, DesktopNonZpsUnscopedExtensionSection) {
+  auto test = [](ACMatches matches, std::vector<int> expected_relevances) {
+    PSections sections;
+    omnibox::GroupConfigMap group_configs;
+    sections.push_back(std::make_unique<DesktopNonZpsSection>(group_configs));
+    sections.push_back(
+        std::make_unique<DesktopNonZpsUnscopedExtensionSection>(group_configs));
+    auto out_matches = Section::GroupMatches(std::move(sections), matches);
+    VerifyMatches(out_matches, expected_relevances);
+  };
+
+  {
+    SCOPED_TRACE(
+        "Unscoped extension matches follow DesktopNonZpsSection and are "
+        "grouped by extension with up to 4 per extension.");
+    test(
+        {
+            CreateMatch(1300, omnibox::GROUP_SEARCH, true),
+            CreateMatch(2000, omnibox::GROUP_UNSCOPED_EXTENSION_1),
+            CreateMatch(1999, omnibox::GROUP_UNSCOPED_EXTENSION_2),
+            CreateMatch(1998, omnibox::GROUP_UNSCOPED_EXTENSION_1),
+            CreateMatch(1997, omnibox::GROUP_UNSCOPED_EXTENSION_1),
+            CreateMatch(1996, omnibox::GROUP_UNSCOPED_EXTENSION_1),
+            CreateMatch(1995, omnibox::GROUP_UNSCOPED_EXTENSION_1),
+            CreateMatch(1994, omnibox::GROUP_UNSCOPED_EXTENSION_2),
+            CreateMatch(1200, omnibox::GROUP_SEARCH),
+        },
+        {1300, 1200, 2000, 1998, 1997, 1996, 1999, 1994});
+  }
+}
+
 // Tests the groups, limits, and rules for the Android SRP ZPS section.
 TEST(AutocompleteGrouperSectionsTest, AndroidSRPZpsSection) {
   auto test = [](ACMatches matches, std::vector<int> expected_relevances) {

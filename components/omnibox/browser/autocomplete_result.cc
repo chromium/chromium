@@ -69,7 +69,7 @@
 #include "ui/base/device_form_factor.h"
 #include "ui/base/l10n/l10n_util.h"
 
-#if BUILDFLAG(ENABLE_EXTENSIONS)
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "extensions/common/extension_features.h"  // nogncheck
 #endif
 
@@ -731,7 +731,7 @@ void AutocompleteResult::SortAndCull(
             has_iph_match;
         sections.push_back(std::make_unique<DesktopNTPZpsSection>(
             suggestion_groups_map_, add_iph_section ? 7u : 8u, mia_enabled));
-#if BUILDFLAG(ENABLE_EXTENSIONS)
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
         // Show unscoped extension suggestions on NTP except in the realbox.
         if (base::FeatureList::IsEnabled(
                 extensions_features::kExperimentalOmniboxLabs)) {
@@ -765,7 +765,7 @@ void AutocompleteResult::SortAndCull(
             suggestion_groups_map_, max_suggestions + contextual_action_limit,
             max_search_suggestions, max_url_suggestions,
             contextual_action_limit));
-#if BUILDFLAG(ENABLE_EXTENSIONS)
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
         if (base::FeatureList::IsEnabled(
                 extensions_features::kExperimentalOmniboxLabs)) {
           sections.push_back(
@@ -831,7 +831,7 @@ void AutocompleteResult::SortAndCull(
               max_search_suggestions + contextual_action_limit,
               contextual_action_limit, contextual_zps_limit));
         }
-#if BUILDFLAG(ENABLE_EXTENSIONS)
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
         if (base::FeatureList::IsEnabled(
                 extensions_features::kExperimentalOmniboxLabs)) {
           sections.push_back(
@@ -921,6 +921,14 @@ void AutocompleteResult::SortAndCull(
     } else {
       sections.push_back(
           std::make_unique<DesktopNonZpsSection>(suggestion_groups_map_));
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+      if (base::FeatureList::IsEnabled(
+              extensions_features::kExperimentalOmniboxLabs)) {
+        sections.push_back(
+            std::make_unique<DesktopNonZpsUnscopedExtensionSection>(
+                suggestion_groups_map_));
+      }
+#endif
     }
     matches_ = Section::GroupMatches(std::move(sections), matches_);
   } else {

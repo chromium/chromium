@@ -386,6 +386,17 @@ class DesktopNonZpsSection : public Section {
   void InitFromMatches(ACMatches& matches) override;
 };
 
+// Section expressing the Desktop non-ZPS limits and grouping for unscoped
+// extensions.
+// - Up to 8 unscoped extension suggestions total.
+//  - Up to 4 from the first extension.
+//  - Up to 4 from the second extension.
+class DesktopNonZpsUnscopedExtensionSection : public Section {
+ public:
+  explicit DesktopNonZpsUnscopedExtensionSection(
+      const omnibox::GroupConfigMap& group_configs);
+};
+
 // Section expressing the iOS ZPS limits and grouping for the NTP.
 // - up to `total_count` suggestions total.
 //  - up to 1 clipboard suggestion.

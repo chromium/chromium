@@ -1074,9 +1074,6 @@ IN_PROC_BROWSER_TEST_F(UnscopedOmniboxApiTest,
       turl_service->GetUnscopedModeExtensionIds().contains(extension_id));
 }
 
-#if BUILDFLAG(ENABLE_EXTENSIONS)
-// TODO(crbug.com/405219624): Port these tests to desktop Android. Most require
-// access to the Views location bar, which is not available on Android.
 IN_PROC_BROWSER_TEST_F(UnscopedOmniboxApiTest, UnscopedSendSuggestions) {
   constexpr char kManifest[] =
       R"({
@@ -1163,6 +1160,9 @@ IN_PROC_BROWSER_TEST_F(UnscopedOmniboxApiTest, UnscopedSendSuggestions) {
   }
 }
 
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+// TODO(crbug.com/405219624): Port this test to desktop Android. It requires
+// access to the Views location bar, which is not available on Android.
 IN_PROC_BROWSER_TEST_F(UnscopedOmniboxApiTest, UnscopedDeleteSuggestions) {
   constexpr char kManifest[] =
       R"({
@@ -1310,8 +1310,6 @@ IN_PROC_BROWSER_TEST_F(UnscopedOmniboxApiTest, OnInputEntered) {
   EXPECT_TRUE(listener.had_user_gesture());
 }
 
-#if BUILDFLAG(ENABLE_EXTENSIONS)
-
 IN_PROC_BROWSER_TEST_F(UnscopedOmniboxApiTest, UnscopedSuggestionGrouping) {
   constexpr char kManifest[] =
       R"({
@@ -1424,6 +1422,10 @@ IN_PROC_BROWSER_TEST_F(UnscopedOmniboxApiTest, LimitSuggestions) {
   }
 }
 
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+// TODO(crbug.com/405219624): Port this test to desktop Android. It requires
+// access to the Views location bar, which is not available on Android.
+
 // Tests that extensions can add actions to Omnibox suggestions and that the
 // corresponding `OnActionExecuted` event is triggered when the user clicks on
 // the action button.
@@ -1492,6 +1494,7 @@ IN_PROC_BROWSER_TEST_F(UnscopedOmniboxApiTest, OnActionExecuted) {
   EXPECT_EQ("do_something-sending input", listener.message());
   EXPECT_TRUE(listener.had_user_gesture());
 }
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 // Tests that extensions can add actions with custom icons to Omnibox
 // suggestions.
@@ -1851,6 +1854,5 @@ IN_PROC_BROWSER_TEST_F(UnscopedOmniboxApiTest,
                     result.match_at(3).suggestion_group_id.value())));
   }
 }
-#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 }  // namespace extensions

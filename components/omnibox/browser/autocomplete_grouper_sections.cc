@@ -24,6 +24,23 @@ constexpr size_t kMobileMostVisitedTilesLimit = 10;
 constexpr bool is_android = !!BUILDFLAG(IS_ANDROID);
 constexpr size_t kMaxSuggestionsPerUnscopedExtension = 4;
 constexpr size_t kMaxExtensions = 2;
+
+Groups BuildUnscopedExtensionGroups(bool is_zps) {
+  return {
+      Group(kMaxSuggestionsPerUnscopedExtension,
+            {
+                {omnibox::GROUP_UNSCOPED_EXTENSION_1,
+                 kMaxSuggestionsPerUnscopedExtension},
+            },
+            is_zps),
+      Group(kMaxSuggestionsPerUnscopedExtension,
+            {
+                {omnibox::GROUP_UNSCOPED_EXTENSION_2,
+                 kMaxSuggestionsPerUnscopedExtension},
+            },
+            is_zps),
+  };
+}
 }  // namespace
 
 Section::Section(size_t limit,
@@ -609,18 +626,7 @@ DesktopNTPZpsIPHSection::DesktopNTPZpsIPHSection(
 DesktopZpsUnscopedExtensionSection::DesktopZpsUnscopedExtensionSection(
     const omnibox::GroupConfigMap& group_configs)
     : ZpsSection(kMaxSuggestionsPerUnscopedExtension * kMaxExtensions,
-                 {
-                     Group(kMaxSuggestionsPerUnscopedExtension,
-                           {
-                               {omnibox::GROUP_UNSCOPED_EXTENSION_1,
-                                kMaxSuggestionsPerUnscopedExtension},
-                           }),
-                     Group(kMaxSuggestionsPerUnscopedExtension,
-                           {
-                               {omnibox::GROUP_UNSCOPED_EXTENSION_2,
-                                kMaxSuggestionsPerUnscopedExtension},
-                           }),
-                 },
+                 BuildUnscopedExtensionGroups(/*is_zps=*/true),
                  group_configs) {}
 
 DesktopSecondaryNTPZpsSection::DesktopSecondaryNTPZpsSection(
@@ -947,6 +953,12 @@ void DesktopNonZpsSection::InitFromMatches(ACMatches& matches) {
     nav_group.set_limit(limit_ - 2);
   }
 }
+
+DesktopNonZpsUnscopedExtensionSection::DesktopNonZpsUnscopedExtensionSection(
+    const omnibox::GroupConfigMap& group_configs)
+    : Section(kMaxSuggestionsPerUnscopedExtension * kMaxExtensions,
+              BuildUnscopedExtensionGroups(/*is_zps=*/false),
+              group_configs) {}
 
 ZpsSectionWithMVTiles::ZpsSectionWithMVTiles(
     size_t limit,
