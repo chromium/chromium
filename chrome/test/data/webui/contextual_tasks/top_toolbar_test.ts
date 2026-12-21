@@ -23,6 +23,7 @@ import {TestToolbarBrowserProxy} from './test_contextual_tasks_browser_proxy.js'
 // clang-format off
 // <if expr="not is_android">
 import {LhsChipIdentifier, PermissionChipTheme} from 'chrome://contextual-tasks/toolbar_ui_api_data_model.mojom-webui.js';
+import type {PermissionDashboardElement} from 'chrome://resources/webui_toolbar_shared/permission_dashboard.js';
 
 import {createFakePermissionChip as createFakeChip} from './test_contextual_tasks_browser_proxy.js';
 import type {TestContextualTasksToolbarUiService} from './test_contextual_tasks_browser_proxy.js';
@@ -1160,7 +1161,7 @@ suite('TopToolbarTest', () => {
           const logoContainer =
               topRow.querySelector<HTMLElement>('.top-toolbar-logo-container');
           assertHTMLElement(logoContainer);
-          const dashboard = topRow.querySelector<HTMLElement&{delegate: any}>(
+          const dashboard = topRow.querySelector<PermissionDashboardElement>(
               'permission-dashboard');
           assertHTMLElement(dashboard);
 
@@ -1222,7 +1223,7 @@ suite('TopToolbarTest', () => {
           const logoContainer =
               topRow.querySelector<HTMLElement>('.top-toolbar-logo-container');
           assertHTMLElement(logoContainer);
-          const dashboard = topRow.querySelector<HTMLElement&{delegate: any}>(
+          const dashboard = topRow.querySelector<PermissionDashboardElement>(
               'permission-dashboard');
           assertHTMLElement(dashboard);
 
@@ -1308,7 +1309,7 @@ suite('TopToolbarTest', () => {
 
       const topRow = topToolbar.shadowRoot.querySelector('#top-row');
       assertTrue(!!topRow);
-      const dashboard = topRow.querySelector<HTMLElement&{delegate: any}>(
+      const dashboard = topRow.querySelector<PermissionDashboardElement>(
           'permission-dashboard');
       assertTrue(!!dashboard);
       assertTrue(!!dashboard.delegate);

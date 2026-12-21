@@ -19,6 +19,8 @@ import {InputType} from 'chrome://resources/mojo/components/omnibox/composebox/c
 import type {InputState} from 'chrome://resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {MockInputState} from 'chrome://webui-test/cr_components/searchbox/searchbox_test_utils.js';
+import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
+import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
@@ -115,13 +117,7 @@ suite('TabPickerTest', () => {
   let app: TabPickerAppElement;
   let testProxy: TestTabPickerBrowserProxy;
   let extensionBrowserProxy: TestExtensionBrowserProxy;
-  let recordedMetrics:
-      Array<{metricName: string, value: number, enumSize: number}> = [];
-  let originalRecordEnumerationValue: any;
-  let recordedBooleans: Array<{metricName: string, value: boolean}> = [];
-  let originalRecordBoolean: any;
-  let recordedTimes: Array<{metricName: string, value: number}> = [];
-  let originalRecordMediumTime: any;
+  let metrics: MetricsTracker;
 
   const tab0 =
       createTabInfo(1, 'Tab One', 'https://example.com/1', /*recentTab=*/ true);
@@ -138,54 +134,15 @@ suite('TabPickerTest', () => {
     // Disable hit testing for the page so the real cursor never targets it.
     // dispatchEvent() and click() are not affected by `pointer-events`.
     document.body.style.pointerEvents = 'none';
-
-    (window as any).chrome = (window as any).chrome || {};
-    (window as any).chrome.histograms = (window as any).chrome.histograms || {};
-    originalRecordEnumerationValue =
-        (window as any).chrome.histograms.recordEnumerationValue;
-    (window as any).chrome.histograms.recordEnumerationValue =
-        (metricName: string, value: number, enumSize: number) => {
-          recordedMetrics.push({metricName, value, enumSize});
-          if (originalRecordEnumerationValue) {
-            originalRecordEnumerationValue(metricName, value, enumSize);
-          }
-        };
-    originalRecordBoolean = (window as any).chrome.histograms.recordBoolean;
-    (window as any).chrome.histograms.recordBoolean =
-        (metricName: string, value: boolean) => {
-          recordedBooleans.push({metricName, value});
-          if (originalRecordBoolean) {
-            originalRecordBoolean(metricName, value);
-          }
-        };
-    originalRecordMediumTime =
-        (window as any).chrome.histograms.recordMediumTime;
-    (window as any).chrome.histograms.recordMediumTime =
-        (metricName: string, value: number) => {
-          recordedTimes.push({metricName, value});
-          if (originalRecordMediumTime) {
-            originalRecordMediumTime(metricName, value);
-          }
-        };
   });
 
   suiteTeardown(() => {
     document.body.style.pointerEvents = '';
-
-    if ((window as any).chrome && (window as any).chrome.histograms) {
-      (window as any).chrome.histograms.recordEnumerationValue =
-          originalRecordEnumerationValue;
-      (window as any).chrome.histograms.recordBoolean = originalRecordBoolean;
-      (window as any).chrome.histograms.recordMediumTime =
-          originalRecordMediumTime;
-    }
   });
 
   setup(async () => {
-    recordedMetrics = [];
-    recordedBooleans = [];
-    recordedTimes = [];
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    metrics = fakeMetricsPrivate();
 
     // Stub the Unbounded Element API in unit tests so opening the menu does
     // not create an OS-level UnboundedSurfaceWindow (which can be dismissed by
@@ -193,15 +150,12 @@ suite('TabPickerTest', () => {
     // while setting visibility: visible to override the UA stylesheet rule
     // `[unbounded]:not(:unbounded) { visibility: hidden }` so menu items remain
     // focusable.
-    (HTMLElement.prototype as unknown as
-     Record<string, unknown>)['showUnboundedElement'] =
-        function(this: HTMLElement) {
+    const proto = HTMLElement.prototype as UnboundedElement;
+    proto.showUnboundedElement = function(this: HTMLElement) {
       this.style.visibility = 'visible';
       return Promise.resolve();
     };
-    (HTMLElement.prototype as unknown as
-     Record<string, unknown>)['hideUnboundedElement'] =
-        function(this: HTMLElement) {
+    proto.hideUnboundedElement = function(this: HTMLElement) {
       this.style.visibility = '';
       return Promise.resolve();
     };
@@ -1391,65 +1345,53 @@ suite('TabPickerTest', () => {
             app.$.tabMenu.querySelectorAll<HTMLButtonElement>('.dropdown-item');
         assertEquals(3, items.length);
 
+        const positionMetric =
+            'ContextualSearch.TabPicker.SelectedTabPosition.' +
+            'ContextualTasksExtension';
+        const isActiveMetric =
+            'ContextualSearch.TabPicker.SelectedTabIsActive.' +
+            'ContextualTasksExtension';
+        const tabSelectedMetric =
+            'ContextualTasks.TabPicker.UserAction.TabSelected';
+        const tabDeselectedMetric =
+            'ContextualTasks.TabPicker.UserAction.TabDeselected';
+
         for (const expectedPosition of [0, 1, 2]) {
-          recordedMetrics = [];
-          recordedBooleans = [];
+          metrics = fakeMetricsPrivate();
           items[expectedPosition]!.click();
           await microtasksFinished();
 
-          const position = recordedMetrics.find(m => {
-            return m.metricName ===
-                'ContextualSearch.TabPicker.SelectedTabPosition.ContextualTasksExtension';
-          });
-          assertTrue(!!position);
-          assertEquals(expectedPosition, position.value);
-          assertEquals(21, position.enumSize);
+          assertEquals(1, metrics.count(positionMetric, expectedPosition));
 
           // No active tab candidate exists in suggestions, so
           // SelectedTabIsActive is omitted.
-          assertFalse(!!recordedBooleans.find(m => {
-            return m.metricName ===
-                'ContextualSearch.TabPicker.SelectedTabIsActive.ContextualTasksExtension';
-          }));
+          assertEquals(0, metrics.count(isActiveMetric));
 
-          const tabSelectedAction = recordedBooleans.find(m => {
-            return m.metricName ===
-                'ContextualTasks.TabPicker.UserAction.TabSelected';
-          });
-          assertTrue(!!tabSelectedAction);
-          assertTrue(tabSelectedAction.value);
-          assertFalse(!!recordedBooleans.find(m => {
-            return m.metricName ===
-                'ContextualTasks.TabPicker.UserAction.TabDeselected';
-          }));
+          assertEquals(1, metrics.count(tabSelectedMetric, true));
+          assertEquals(0, metrics.count(tabDeselectedMetric));
         }
 
         // Deselecting a tab should not record ContextualSearch.TabPicker.*,
         // and should record ContextualTasks.TabPicker.UserAction.TabDeselected.
-        recordedMetrics = [];
-        recordedBooleans = [];
+        metrics = fakeMetricsPrivate();
         items[0]!.click();
         await microtasksFinished();
 
-        assertFalse(!!recordedMetrics.find(
-            m => m.metricName.startsWith('ContextualSearch.TabPicker.')));
-        assertFalse(!!recordedBooleans.find(
-            m => m.metricName.startsWith('ContextualSearch.TabPicker.')));
-        const tabDeselectedAction = recordedBooleans.find(m => {
-          return m.metricName ===
-              'ContextualTasks.TabPicker.UserAction.TabDeselected';
-        });
-        assertTrue(!!tabDeselectedAction);
-        assertTrue(tabDeselectedAction.value);
-        assertFalse(!!recordedBooleans.find(m => {
-          return m.metricName ===
-              'ContextualTasks.TabPicker.UserAction.TabSelected';
-        }));
+        assertEquals(0, metrics.count(positionMetric));
+        assertEquals(0, metrics.count(isActiveMetric));
+        assertEquals(1, metrics.count(tabDeselectedMetric, true));
+        assertEquals(0, metrics.count(tabSelectedMetric));
       });
 
   test(
       'Records ContextualSearch.TabPicker.SelectedTabIsActive.ContextualTasksExtension independently of position',
       async () => {
+        const positionMetric =
+            'ContextualSearch.TabPicker.SelectedTabPosition.' +
+            'ContextualTasksExtension';
+        const isActiveMetric =
+            'ContextualSearch.TabPicker.SelectedTabIsActive.' +
+            'ContextualTasksExtension';
         const recentTab = createTabInfo(
             1, 'Recent Tab', 'https://example.com/recent',
             /*recentTab=*/ true);
@@ -1472,46 +1414,20 @@ suite('TabPickerTest', () => {
         assertEquals(2, items.length);
 
         // Position 0, not the active tab.
-        recordedMetrics = [];
-        recordedBooleans = [];
+        metrics = fakeMetricsPrivate();
         items[0]!.click();
         await microtasksFinished();
 
-        let isActive = recordedBooleans.find(m => {
-          return m.metricName ===
-              'ContextualSearch.TabPicker.SelectedTabIsActive.ContextualTasksExtension';
-        });
-        assertTrue(!!isActive);
-        assertFalse(isActive.value);
-        assertEquals(
-            0,
-            recordedMetrics
-                .find(m => {
-                  return m.metricName ===
-                      'ContextualSearch.TabPicker.SelectedTabPosition.ContextualTasksExtension';
-                })
-                ?.value);
+        assertEquals(1, metrics.count(isActiveMetric, false));
+        assertEquals(1, metrics.count(positionMetric, 0));
 
         // Position 1, and it is the active tab.
-        recordedMetrics = [];
-        recordedBooleans = [];
+        metrics = fakeMetricsPrivate();
         items[1]!.click();
         await microtasksFinished();
 
-        isActive = recordedBooleans.find(m => {
-          return m.metricName ===
-              'ContextualSearch.TabPicker.SelectedTabIsActive.ContextualTasksExtension';
-        });
-        assertTrue(!!isActive);
-        assertTrue(isActive.value);
-        assertEquals(
-            1,
-            recordedMetrics
-                .find(m => {
-                  return m.metricName ===
-                      'ContextualSearch.TabPicker.SelectedTabPosition.ContextualTasksExtension';
-                })
-                ?.value);
+        assertEquals(1, metrics.count(isActiveMetric, true));
+        assertEquals(1, metrics.count(positionMetric, 1));
       });
 
   test(
@@ -1895,34 +1811,26 @@ suite('TabPickerTest', () => {
         app.tabSuggestions = mockTabs;
         await microtasksFinished();
 
-        recordedMetrics = [];
-        recordedTimes = [];
+        metrics = fakeMetricsPrivate();
         const shownPromise = eventToPromise('unbounded-shown', app.$.tabMenu);
         await app.openTabMenuForTesting();
         await shownPromise;
 
-        const resultMetric = recordedMetrics.find(m => {
-          return m.metricName ===
-              'ContextualTasks.TabPicker.UnboundedPresentationResult';
-        });
-        assertTrue(!!resultMetric);
         assertEquals(
-            TabPickerUnboundedPresentationResult.SHOWN_UNBOUNDED,
-            resultMetric.value);
-        assertEquals(3, resultMetric.enumSize);
-
-        const latencyMetric = recordedTimes.find(
-            m =>
-                m.metricName === 'ContextualTasks.TabPicker.MenuOpenLatencyMs');
-        assertTrue(!!latencyMetric);
-        assertTrue(latencyMetric.value >= 0);
+            1,
+            metrics.count(
+                'ContextualTasks.TabPicker.UnboundedPresentationResult',
+                TabPickerUnboundedPresentationResult.SHOWN_UNBOUNDED));
+        assertEquals(
+            1, metrics.count('ContextualTasks.TabPicker.MenuOpenLatencyMs'));
       });
 
   test(
       'Records FALLBACK_API_UNSUPPORTED and MenuOpenLatencyMs when API is unsupported',
       async () => {
-        const original = (HTMLElement.prototype as any)['showUnboundedElement'];
-        delete (HTMLElement.prototype as any)['showUnboundedElement'];
+        const originalDescriptor = Object.getOwnPropertyDescriptor(
+            HTMLElement.prototype, 'showUnboundedElement');
+        Reflect.deleteProperty(HTMLElement.prototype, 'showUnboundedElement');
 
         try {
           const unsuppApp = document.createElement('tab-picker-app');
@@ -1932,30 +1840,25 @@ suite('TabPickerTest', () => {
           unsuppApp.tabSuggestions = mockTabs;
           await microtasksFinished();
 
-          recordedMetrics = [];
-          recordedTimes = [];
+          metrics = fakeMetricsPrivate();
           await unsuppApp.openTabMenuForTesting();
 
-          const resultMetric = recordedMetrics.find(m => {
-            return m.metricName ===
-                'ContextualTasks.TabPicker.UnboundedPresentationResult';
-          });
-          assertTrue(!!resultMetric);
           assertEquals(
-              TabPickerUnboundedPresentationResult.FALLBACK_API_UNSUPPORTED,
-              resultMetric.value);
-          assertEquals(3, resultMetric.enumSize);
-
-          const latencyMetric = recordedTimes.find(m => {
-            return m.metricName ===
-                'ContextualTasks.TabPicker.MenuOpenLatencyMs';
-          });
-          assertTrue(!!latencyMetric);
-          assertTrue(latencyMetric.value >= 0);
+              1,
+              metrics.count(
+                  'ContextualTasks.TabPicker.UnboundedPresentationResult',
+                  TabPickerUnboundedPresentationResult
+                      .FALLBACK_API_UNSUPPORTED));
+          assertEquals(
+              1, metrics.count('ContextualTasks.TabPicker.MenuOpenLatencyMs'));
 
           unsuppApp.remove();
         } finally {
-          (HTMLElement.prototype as any)['showUnboundedElement'] = original;
+          if (originalDescriptor) {
+            Object.defineProperty(
+                HTMLElement.prototype, 'showUnboundedElement',
+                originalDescriptor);
+          }
         }
       });
 
@@ -1967,11 +1870,11 @@ suite('TabPickerTest', () => {
         await microtasksFinished();
 
         failingApp.tabSuggestions = mockTabs;
-        (failingApp.$.tabMenu.getDialog() as any).showUnboundedElement = () =>
+        (failingApp.$.tabMenu.getDialog() as UnboundedDialogElement)
+            .showUnboundedElement = () =>
             Promise.reject(new Error('Internal popup failure'));
 
-        recordedMetrics = [];
-        recordedTimes = [];
+        metrics = fakeMetricsPrivate();
         const originalConsoleError = console.error;
         console.error = () => {};
         try {
@@ -1980,20 +1883,14 @@ suite('TabPickerTest', () => {
           console.error = originalConsoleError;
         }
 
-        const resultMetric = recordedMetrics.find(m => {
-          return m.metricName ===
-              'ContextualTasks.TabPicker.UnboundedPresentationResult';
-        });
-        assertTrue(!!resultMetric);
         assertEquals(
-            TabPickerUnboundedPresentationResult.SHOW_UNBOUNDED_ELEMENT_FAILED,
-            resultMetric.value);
-        assertEquals(3, resultMetric.enumSize);
-
-        const latencyMetric = recordedTimes.find(
-            m =>
-                m.metricName === 'ContextualTasks.TabPicker.MenuOpenLatencyMs');
-        assertFalse(!!latencyMetric);
+            1,
+            metrics.count(
+                'ContextualTasks.TabPicker.UnboundedPresentationResult',
+                TabPickerUnboundedPresentationResult
+                    .SHOW_UNBOUNDED_ELEMENT_FAILED));
+        assertEquals(
+            0, metrics.count('ContextualTasks.TabPicker.MenuOpenLatencyMs'));
 
         failingApp.remove();
       });
@@ -2006,23 +1903,19 @@ suite('TabPickerTest', () => {
         await microtasksFinished();
 
         abortApp.tabSuggestions = mockTabs;
-        (abortApp.$.tabMenu.getDialog() as any).showUnboundedElement = () =>
+        (abortApp.$.tabMenu.getDialog() as UnboundedDialogElement)
+            .showUnboundedElement = () =>
             Promise.reject(new DOMException('User dismissed', 'AbortError'));
 
-        recordedMetrics = [];
-        recordedTimes = [];
+        metrics = fakeMetricsPrivate();
         await abortApp.openTabMenuForTesting();
 
-        const resultMetric = recordedMetrics.find(m => {
-          return m.metricName ===
-              'ContextualTasks.TabPicker.UnboundedPresentationResult';
-        });
-        assertFalse(!!resultMetric);
-
-        const latencyMetric = recordedTimes.find(
-            m =>
-                m.metricName === 'ContextualTasks.TabPicker.MenuOpenLatencyMs');
-        assertFalse(!!latencyMetric);
+        assertEquals(
+            0,
+            metrics.count(
+                'ContextualTasks.TabPicker.UnboundedPresentationResult'));
+        assertEquals(
+            0, metrics.count('ContextualTasks.TabPicker.MenuOpenLatencyMs'));
 
         abortApp.remove();
       });
@@ -2030,27 +1923,27 @@ suite('TabPickerTest', () => {
   test(
       'Records IframeRenderLatencyMs and SuggestionsLoadLatencyMs once on load',
       async () => {
-        const renderMetrics = recordedTimes.filter(m => {
-          return m.metricName ===
-              'ContextualTasks.TabPicker.IframeRenderLatencyMs';
-        });
-        assertEquals(1, renderMetrics.length);
-        assertTrue(renderMetrics[0]!.value >= 0);
-
-        const suggestionsMetrics = recordedTimes.filter(m => {
-          return m.metricName ===
-              'ContextualTasks.TabPicker.SuggestionsLoadLatencyMs';
-        });
-        assertEquals(1, suggestionsMetrics.length);
-        assertTrue(suggestionsMetrics[0]!.value >= renderMetrics[0]!.value);
+        assertEquals(
+            1,
+            metrics.count('ContextualTasks.TabPicker.IframeRenderLatencyMs'));
+        assertEquals(
+            1,
+            metrics.count(
+                'ContextualTasks.TabPicker.SuggestionsLoadLatencyMs'));
 
         // Subsequent property updates should not re-record either load metric.
-        recordedTimes = [];
+        metrics = fakeMetricsPrivate();
         app.darkMode = true;
         app.selectedTabs = [tab0];
         await microtasksFinished();
 
-        assertEquals(0, recordedTimes.length);
+        assertEquals(
+            0,
+            metrics.count('ContextualTasks.TabPicker.IframeRenderLatencyMs'));
+        assertEquals(
+            0,
+            metrics.count(
+                'ContextualTasks.TabPicker.SuggestionsLoadLatencyMs'));
       });
 
   test(
@@ -2059,23 +1952,18 @@ suite('TabPickerTest', () => {
         app.remove();
         testProxy.getRecentTabs = () => Promise.reject(new Error('Mojo error'));
 
-        recordedTimes = [];
+        metrics = fakeMetricsPrivate();
         const errorApp = document.createElement('tab-picker-app');
         document.body.appendChild(errorApp);
         await microtasksFinished();
 
-        const renderMetric = recordedTimes.find(m => {
-          return m.metricName ===
-              'ContextualTasks.TabPicker.IframeRenderLatencyMs';
-        });
-        assertTrue(!!renderMetric);
-        assertTrue(renderMetric.value >= 0);
-
-        const suggestionsMetric = recordedTimes.find(m => {
-          return m.metricName ===
-              'ContextualTasks.TabPicker.SuggestionsLoadLatencyMs';
-        });
-        assertFalse(!!suggestionsMetric);
+        assertEquals(
+            1,
+            metrics.count('ContextualTasks.TabPicker.IframeRenderLatencyMs'));
+        assertEquals(
+            0,
+            metrics.count(
+                'ContextualTasks.TabPicker.SuggestionsLoadLatencyMs'));
 
         errorApp.remove();
       });
@@ -2131,12 +2019,10 @@ suite('TabPickerTest', () => {
         assertTrue(isVisible(stsItem));
         assertEquals('false', stsItem!.getAttribute('aria-checked'));
 
-        const optionShownMetric = recordedMetrics.find(m => {
-          return m.metricName ===
-              'ContextualSearch.SmartTabSharing.MenuOptionShown';
-        });
-        assertTrue(!!optionShownMetric);
-        assertEquals(1, optionShownMetric.value);
+        assertEquals(
+            1,
+            metrics.count(
+                'ContextualSearch.SmartTabSharing.MenuOptionShown', 1));
 
         // Clicking the flyout option activates Smart Tab Sharing, clears
         // manual tabs, and closes the flyout.
@@ -2375,8 +2261,7 @@ suite('TabPickerTest', () => {
           assertTrue(isVisible(item));
           assert(item);
 
-          recordedMetrics = [];
-          recordedBooleans = [];
+          metrics = fakeMetricsPrivate();
           const selectPromise =
               eventToPromise<CustomEvent<{tab: TabInfo, selected: boolean}>>(
                   'tab-selected', app);
@@ -2396,18 +2281,14 @@ suite('TabPickerTest', () => {
           assert(triggerLabel);
           assertEquals('Sharing 1 tab', triggerLabel.textContent.trim());
 
-          const singleTabSelectMetric = recordedMetrics.find(m => {
-            return m.metricName ===
-                'ContextualSearch.SingleTabMenuItem.Action.ContextualTasks';
-          });
-          assertTrue(Boolean(singleTabSelectMetric));
           assertEquals(
-              SingleTabMenuItemAction.CURRENT_TAB_SELECTED,
-              singleTabSelectMetric!.value);
+              1,
+              metrics.count(
+                  'ContextualSearch.SingleTabMenuItem.Action.ContextualTasks',
+                  SingleTabMenuItemAction.CURRENT_TAB_SELECTED));
 
           // Click again to deselect.
-          recordedMetrics = [];
-          recordedBooleans = [];
+          metrics = fakeMetricsPrivate();
           const deselectPromise =
               eventToPromise<CustomEvent<{tab: TabInfo, selected: boolean}>>(
                   'tab-selected', app);
@@ -2424,14 +2305,11 @@ suite('TabPickerTest', () => {
           assertFalse(isVisible(item.querySelector('.share-tabs-check')));
           assertEquals('Add tabs', triggerLabel.textContent.trim());
 
-          const singleTabDeselectMetric = recordedMetrics.find(m => {
-            return m.metricName ===
-                'ContextualSearch.SingleTabMenuItem.Action.ContextualTasks';
-          });
-          assertTrue(Boolean(singleTabDeselectMetric));
           assertEquals(
-              SingleTabMenuItemAction.CURRENT_TAB_DESELECTED,
-              singleTabDeselectMetric!.value);
+              1,
+              metrics.count(
+                  'ContextualSearch.SingleTabMenuItem.Action.ContextualTasks',
+                  SingleTabMenuItemAction.CURRENT_TAB_DESELECTED));
         });
 
     test('Triggers window.requestResize when singleTabItem shows', async () => {

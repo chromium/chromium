@@ -42,7 +42,7 @@ suite('ContextualTasksWebviewTest UrlParams', () => {
     }
 
     const completionPromise = new Promise<void>(resolve => {
-      const listener = (details: any) => {
+      const listener = (details: {url: string}) => {
         threadFrame.request.onBeforeSendHeaders.removeListener(listener);
         const url = new URL(details.url);
         assertEquals(
@@ -74,7 +74,7 @@ suite('ContextualTasksWebviewTest UrlParams', () => {
     }
 
     const completionPromise = new Promise<void>(resolve => {
-      const listener = (details: any) => {
+      const listener = (details: {url: string}) => {
         threadFrame.request.onBeforeSendHeaders.removeListener(listener);
         const url = new URL(details.url);
         assertEquals(
@@ -106,7 +106,7 @@ suite('ContextualTasksWebviewTest UrlParams', () => {
     }
 
     const completionPromise = new Promise<void>(resolve => {
-      const listener = (details: any) => {
+      const listener = (details: {url: string}) => {
         threadFrame.request.onBeforeSendHeaders.removeListener(listener);
         const url = new URL(details.url);
         assertEquals('2', url.searchParams.get('gsc'));
@@ -146,11 +146,12 @@ suite('ContextualTasksWebviewTest HeadersHostAndViewport', () => {
     // token.
     const headersPromise =
         new Promise<chrome.webRequest.HttpHeaders|undefined>(resolve => {
-          const listener = (details: any) => {
-            // Remove listener to avoid capturing other requests.
-            threadFrame.request.onSendHeaders.removeListener(listener);
-            resolve(details.requestHeaders);
-          };
+          const listener =
+              (details: {requestHeaders?: chrome.webRequest.HttpHeaders}) => {
+                // Remove listener to avoid capturing other requests.
+                threadFrame.request.onSendHeaders.removeListener(listener);
+                resolve(details.requestHeaders);
+              };
 
           threadFrame.request.onSendHeaders.addListener(
               listener, {urls: ['<all_urls>']}, ['requestHeaders']);
@@ -191,7 +192,7 @@ suite('ContextualTasksWebviewTest HeadersHostAndViewport', () => {
     }
 
     const completionPromise = new Promise<void>(resolve => {
-      const listener = (details: any) => {
+      const listener = (details: {url: string}) => {
         threadFrame.request.onBeforeSendHeaders.removeListener(listener);
         const url = new URL(details.url);
         assertEquals('corp.google.com', url.host);
@@ -225,7 +226,7 @@ suite('ContextualTasksWebviewTest HeadersHostAndViewport', () => {
     }
 
     const completionPromise = new Promise<void>(resolve => {
-      const listener = (details: any) => {
+      const listener = (details: {url: string}) => {
         threadFrame.request.onBeforeSendHeaders.removeListener(listener);
         const url = new URL(details.url);
         assertTrue(url.searchParams.has('biw'), 'biw param should be set');
@@ -257,20 +258,23 @@ suite('ContextualTasksWebviewTest PermissionRequest', () => {
       url: string): {allowed: boolean, denied: boolean} {
     let allowed = false;
     let denied = false;
-    const event = new CustomEvent('permissionrequest', {
-                    bubbles: true,
-                    cancelable: true,
-                  }) as any;
-    event.permission = permission;
-    event.request = {
-      url,
-      allow: () => {
-        allowed = true;
-      },
-      deny: () => {
-        denied = true;
-      },
-    };
+    const event = Object.assign(
+        new CustomEvent('permissionrequest', {
+          bubbles: true,
+          cancelable: true,
+        }),
+        {
+          permission,
+          request: {
+            url,
+            allow: () => {
+              allowed = true;
+            },
+            deny: () => {
+              denied = true;
+            },
+          },
+        });
 
     threadFrame.dispatchEvent(event);
     return {allowed, denied};

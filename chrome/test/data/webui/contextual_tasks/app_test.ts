@@ -5,6 +5,7 @@
 import 'chrome://contextual-tasks/app.js';
 
 import {ToolbarBrowserProxyImpl} from 'chrome://contextual-tasks/contextual_tasks_toolbar_browser_proxy.js';
+import {PostMessageHandler} from 'chrome://contextual-tasks/post_message_handler.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
@@ -687,16 +688,8 @@ suite('ContextualTasksAppComposeboxBoundsTest', function() {
 
     // Mock the post message handler to verify that the composebox height update
     // is sent.
-    let sentMessage: any = null;
-    const mockPostMessageHandler = {
-      sendObjectMessage: (message: any) => {
-        sentMessage = message;
-      },
-      completeHandshake: () => {},
-      sendMessage: () => {},
-    };
-    appElement.setMockPostMessageHandlerForTesting(
-        mockPostMessageHandler as any);
+    const mockPostMessageHandler = TestMock.fromClass(PostMessageHandler);
+    appElement.setMockPostMessageHandlerForTesting(mockPostMessageHandler);
 
     // Set the height of the composebox to 123px.
     const composebox =
@@ -710,8 +703,10 @@ suite('ContextualTasksAppComposeboxBoundsTest', function() {
     await microtasksFinished();
 
     // Verify that the new composebox height is sent to the webview.
+    const sentMessages = mockPostMessageHandler.getArgs('sendObjectMessage');
+    assertEquals(1, sentMessages.length);
     assertDeepEquals(
-      { type: 'composebox-height-update', height: 123 }, sentMessage);
+        {type: 'composebox-height-update', height: 123}, sentMessages[0]);
   });
 
   test(
@@ -1201,10 +1196,13 @@ suite('ContextualTasksAppLoadAbortTest', function() {
         event as chrome.webviewTag.LoadStartEvent);
 
     // Simulate load abort.
-    const loadAbortEvent = new CustomEvent('loadabort') as any;
-    loadAbortEvent.isTopLevel = true;
-    loadAbortEvent.url = fixtureUrl;
-    loadAbortEvent.reason = 'ERR_CONNECTION_RESET';
+    const loadAbortEvent: chrome.webviewTag.LoadAbortEvent =
+        Object.assign(new CustomEvent('loadabort'), {
+          isTopLevel: true,
+          url: fixtureUrl,
+          code: 0,
+          reason: 'ERR_CONNECTION_RESET',
+        });
     appElement.onThreadFrameLoadAbortForTesting(loadAbortEvent);
     await microtasksFinished();
 
@@ -1231,10 +1229,13 @@ suite('ContextualTasksAppLoadAbortTest', function() {
         appElement.shadowRoot.removeChild(threadFrame);
         await microtasksFinished();
 
-        const loadAbortEvent = new CustomEvent('loadabort') as any;
-        loadAbortEvent.isTopLevel = true;
-        loadAbortEvent.url = fixtureUrl;
-        loadAbortEvent.reason = 'ERR_CONNECTION_RESET';
+        const loadAbortEvent: chrome.webviewTag.LoadAbortEvent =
+            Object.assign(new CustomEvent('loadabort'), {
+              isTopLevel: true,
+              url: fixtureUrl,
+              code: 0,
+              reason: 'ERR_CONNECTION_RESET',
+            });
 
         // Do NOT await yet.
         const promise =
@@ -1284,12 +1285,16 @@ suite('ContextualTasksAppLoadAbortTest', function() {
         assertDeepEquals(boundsBeforeNav, appElement.getForcedComposeboxBoundsForTesting());
 
         // Simulate load abort.
-        const loadAbortEvent = new CustomEvent('loadabort') as any;
-        loadAbortEvent.isTopLevel = true;
-        loadAbortEvent.url = 'http://example.com';
-        loadAbortEvent.reason = 'ERR_CONNECTION_RESET';
+        const loadAbortEvent: chrome.webviewTag.LoadAbortEvent =
+            Object.assign(new CustomEvent('loadabort'), {
+              isTopLevel: true,
+              url: 'http://example.com',
+              code: 0,
+              reason: 'ERR_CONNECTION_RESET',
+            });
 
-        const promise = appElement.onThreadFrameLoadAbortForTesting(loadAbortEvent);
+        const promise =
+            appElement.onThreadFrameLoadAbortForTesting(loadAbortEvent);
         await promise;
 
         // Bounds should still be present.
@@ -1316,10 +1321,13 @@ suite('ContextualTasksAppLoadAbortTest', function() {
         appElement.shadowRoot.removeChild(threadFrame);
         await microtasksFinished();
 
-        const loadAbortEvent = new CustomEvent('loadabort') as any;
-        loadAbortEvent.isTopLevel = true;
-        loadAbortEvent.url = fixtureUrl;
-        loadAbortEvent.reason = 'ERR_ABORTED';
+        const loadAbortEvent: chrome.webviewTag.LoadAbortEvent =
+            Object.assign(new CustomEvent('loadabort'), {
+              isTopLevel: true,
+              url: fixtureUrl,
+              code: 0,
+              reason: 'ERR_ABORTED',
+            });
 
         // Do NOT await yet.
         const promise =

@@ -445,7 +445,7 @@ export class TestContextualTasksToolbarUiService extends TestBrowserProxy
       requestChip: createFakePermissionChip(),
       isDividerVisible: false,
     },
-    updateStream: null as any,
+    updateStream: null as unknown as InitialState['updateStream'],
   };
 
   constructor() {

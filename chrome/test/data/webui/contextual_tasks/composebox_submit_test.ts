@@ -55,20 +55,6 @@ function installComposeboxSubmitTestHooks() {
   let mockTimer: MockTimer;
 
   setup(async () => {
-    const win = window as unknown as {chrome: any, trustedTypes: any};
-
-    if (!win.chrome) {
-      win.chrome = {};
-    }
-
-    if (!win.chrome.histograms) {
-      win.chrome.histograms = {
-        recordEnumerationValue: () => {},
-        recordUserAction: () => {},
-        recordBoolean: () => {},
-      };
-    }
-
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
 
     mockTimer = new MockTimer();
@@ -1048,21 +1034,7 @@ suite('ContextualTasksComposeboxForkSubmitTest', () => {
   let mockTimer: MockTimer;
 
   setup(async () => {
-    const win = window as unknown as {chrome: any, trustedTypes: any};
-
-    if (!win.chrome) {
-      win.chrome = {};
-    }
-
-    if (!win.chrome.histograms) {
-      win.chrome.histograms = {
-        recordEnumerationValue: () => {},
-        recordUserAction: () => {},
-        recordBoolean: () => {},
-      };
-    }
-
-    document.body.innerHTML = win.trustedTypes!.emptyHTML;
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
 
     mockTimer = new MockTimer();
 
@@ -1330,21 +1302,7 @@ let parts: CtComposeboxAppParts;
 // each one can run as its own browser test.
 function installComposeboxForkInjectInputTestHooks() {
   setup(async () => {
-    const win = window as unknown as {chrome: any, trustedTypes: any};
-
-    if (!win.chrome) {
-      win.chrome = {};
-    }
-
-    if (!win.chrome.histograms) {
-      win.chrome.histograms = {
-        recordEnumerationValue: () => {},
-        recordUserAction: () => {},
-        recordBoolean: () => {},
-      };
-    }
-
-    document.body.innerHTML = win.trustedTypes!.emptyHTML;
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
 
     loadTimeData.overrideValues({
       composeboxSmartTabSharingVisible: false,

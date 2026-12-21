@@ -10,6 +10,7 @@ import type {PageRemote} from 'chrome://contextual-tasks/contextual_tasks.mojom-
 import {ToolbarBrowserProxyImpl} from 'chrome://contextual-tasks/contextual_tasks_toolbar_browser_proxy.js';
 import type {ComposeboxFile} from 'chrome://resources/cr_components/composebox/common.js';
 import {PageHandlerRemote as ComposeboxPageHandlerRemote} from 'chrome://resources/cr_components/composebox/composebox.mojom-webui.js';
+import type {ComposeboxMatchElement} from 'chrome://resources/cr_components/composebox/composebox_match.js';
 import {ComposeboxProxyImpl} from 'chrome://resources/cr_components/composebox/composebox_proxy.js';
 import {ContextUploadStatus, ToolMode} from 'chrome://resources/cr_components/composebox/composebox_query.mojom-webui.js';
 import {WindowProxy} from 'chrome://resources/cr_components/composebox/window_proxy.js';
@@ -224,13 +225,13 @@ suite('ContextualTasksComposeboxZeroStateTest SuggestionsAndAnimations', () => {
         await microtasksFinished();
         checkIfCanFindSuggestionsContainer(
             contextualTasksApp, /*canFind=*/ true);
-        const firstMatch: any = contextualTasksApp.$.composebox.shadowRoot
-                                    .querySelector<HTMLElement>(
-                                        '#contextualTasksSuggestionsContainer')!
-                                    .shadowRoot!.querySelector('#match0');
-        assertTrue(
-            !!firstMatch.$.textContainer,
-            'First suggestion match should exist');
+        const firstMatch =
+            contextualTasksApp.$.composebox.shadowRoot
+                .querySelector<HTMLElement>(
+                    '#contextualTasksSuggestionsContainer')!.shadowRoot!
+                .querySelector<ComposeboxMatchElement>('#match0');
+        assertTrue(!!firstMatch, 'First suggestion match should exist');
+        assertTrue(!!firstMatch.$.textContainer);
         assertStyle(
             firstMatch.$.textContainer, 'animation-duration', '2s',
             'When in loading side panel but in zero-state, suggestions\
@@ -295,13 +296,13 @@ suite('ContextualTasksComposeboxZeroStateTest SuggestionsAndAnimations', () => {
         await microtasksFinished();
         checkIfCanFindSuggestionsContainer(
             contextualTasksApp, /*canFind=*/ true);
-        const firstMatch: any = contextualTasksApp.$.composebox.shadowRoot
-                                    .querySelector<HTMLElement>(
-                                        '#contextualTasksSuggestionsContainer')!
-                                    .shadowRoot!.querySelector('#match0');
-        assertTrue(
-            !!firstMatch.$.textContainer,
-            'First suggestion match should exist');
+        const firstMatch =
+            contextualTasksApp.$.composebox.shadowRoot
+                .querySelector<HTMLElement>(
+                    '#contextualTasksSuggestionsContainer')!.shadowRoot!
+                .querySelector<ComposeboxMatchElement>('#match0');
+        assertTrue(!!firstMatch, 'First suggestion match should exist');
+        assertTrue(!!firstMatch.$.textContainer);
 
         assertStyle(
             firstMatch.$.textContainer, 'animation-duration', '2s',

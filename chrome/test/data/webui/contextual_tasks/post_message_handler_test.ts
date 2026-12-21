@@ -4,6 +4,8 @@
 
 import {browserProxyFactory} from 'chrome://contextual-tasks/contextual_tasks.mojom-webui.js';
 import {PostMessageHandler} from 'chrome://contextual-tasks/post_message_handler.js';
+import type {Rect} from 'chrome://contextual-tasks/post_message_handler.js';
+import type {WebViewType} from 'chrome://contextual-tasks/web_view_type.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {MockTimer} from 'chrome://webui-test/mock_timer.js';
@@ -15,8 +17,24 @@ import type {TestContextualTasksPageHandler} from './test_contextual_tasks_brows
 const HANDSHAKE_INTERVAL_MS = 10;
 const TARGET_ORIGIN = 'https://local.test';
 
+interface MockWebView {
+  src: string;
+  contentWindow: {
+    postMessage: (message: ArrayBuffer, targetOrigin: string) => void,
+  };
+  addEventListener: (type: string, listener: EventListener) => void;
+  removeEventListener: () => void;
+  dispatchEvent: (event: Event) => void;
+}
+
+interface PostMessageSpy {
+  calls: Array<{args: [ArrayBuffer, string]}>;
+  postMessage: (message: ArrayBuffer, targetOrigin: string) => void;
+  reset: () => void;
+}
+
 // Shared helper functions
-let mockWebView: any;
+let mockWebView: MockWebView;
 function simulateLoadStart(url: string = TARGET_ORIGIN + '/testPath') {
   const loadStartEvent = new Event('loadstart');
   Object.assign(loadStartEvent, {isTopLevel: true, url: url});
@@ -45,7 +63,7 @@ function simulateLoadAbort(url: string = TARGET_ORIGIN + '/testPath') {
   mockWebView.dispatchEvent(loadAbortEvent);
 }
 
-function simulateMessage(data: any, origin: string) {
+function simulateMessage(data: unknown, origin: string) {
   const messageEvent = new MessageEvent('message', {
     data: data,
     origin: origin,
@@ -65,25 +83,26 @@ suite('PostMessageHandlerTest', () => {
       handshakeMessage: HANDSHAKE_REQUEST_MESSAGE_BASE64,
     });
 
+    const listenerMap = new Map<string, EventListener>();
     mockWebView = {
       src: TARGET_ORIGIN + '/testPath',
       contentWindow: {
         postMessage: () => {},
       },
-      addEventListener: () => {},
+      addEventListener: (type: string, listener: EventListener) => {
+        listenerMap.set(type, listener);
+      },
       removeEventListener: () => {},
+      dispatchEvent: (event: Event) => {
+        const listener = listenerMap.get(event.type);
+        if (listener) {
+          listener(event);
+        }
+      },
     };
-    const listenerMap = new Map<string, Function>();
-    mockWebView.dispatchEvent = (event: Event) => {
-      if (listenerMap.has(event.type)) {
-        listenerMap.get(event.type)!(event);
-      }
-    };
-    mockWebView.addEventListener = (type: string, listener: Function) => {
-      listenerMap.set(type, listener);
-    };
-    postMessageHandler =
-        new PostMessageHandler(mockWebView, browserProxyFactory.getInstance());
+    postMessageHandler = new PostMessageHandler(
+        mockWebView as unknown as WebViewType,
+        browserProxyFactory.getInstance());
     handler.setPostMessageHandler(postMessageHandler);
   });
 
@@ -110,8 +129,8 @@ suite('PostMessageHandlerTest', () => {
     simulateLoadCommit();
 
     let callbackCalled = false;
-    let receivedRect: any = null;
-    let receivedOccluders: any = null;
+    let receivedRect: Rect|undefined;
+    let receivedOccluders: Rect[]|undefined;
     let receivedViewportWidth: number|undefined;
     let receivedViewportHeight: number|undefined;
     postMessageHandler.setInputPlateBoundsUpdateCallback(
@@ -387,7 +406,7 @@ suite('PostMessageHandlerTestWithMockTimer', () => {
   const TEST_MAX_HANDSHAKE_ATTEMPTS = 3;
   let postMessageHandler: PostMessageHandler;
   let handler: TestContextualTasksPageHandler;
-  let postMessageSpy: any;
+  let postMessageSpy: PostMessageSpy;
   let mockTimer: MockTimer;
 
   setup(() => {
@@ -410,26 +429,26 @@ suite('PostMessageHandlerTestWithMockTimer', () => {
       },
     };
 
+    const listenerMap = new Map<string, EventListener>();
     mockWebView = {
       src: TARGET_ORIGIN + '/testPath',
       contentWindow: {
         postMessage: postMessageSpy.postMessage.bind(postMessageSpy),
       },
-      addEventListener: () => {},
+      addEventListener: (type: string, listener: EventListener) => {
+        listenerMap.set(type, listener);
+      },
       removeEventListener: () => {},
-    };
-    const listenerMap = new Map<string, Function>();
-    mockWebView.dispatchEvent = (event: Event) => {
-      if (listenerMap.has(event.type)) {
-        listenerMap.get(event.type)!(event);
-      }
-    };
-    mockWebView.addEventListener = (type: string, listener: Function) => {
-      listenerMap.set(type, listener);
+      dispatchEvent: (event: Event) => {
+        const listener = listenerMap.get(event.type);
+        if (listener) {
+          listener(event);
+        }
+      },
     };
     postMessageHandler = new PostMessageHandler(
-        mockWebView, browserProxyFactory.getInstance(),
-        TEST_MAX_HANDSHAKE_ATTEMPTS);
+        mockWebView as unknown as WebViewType,
+        browserProxyFactory.getInstance(), TEST_MAX_HANDSHAKE_ATTEMPTS);
     handler.setPostMessageHandler(postMessageHandler);
   });
 
@@ -480,7 +499,7 @@ suite('PostMessageHandlerTestWithMockTimer', () => {
         Array.from(HANDSHAKE_RESPONSE_BYTES), onWebviewMessageArgs,
         'onWebviewMessageArgs should match handshake response');
 
-    const pendingCallArgs = postMessageSpy.calls[1].args;
+    const pendingCallArgs = postMessageSpy.calls[1]!.args;
     assertDeepEquals(
         pendingMsg.buffer, pendingCallArgs[0],
         'Pending message content should match');
@@ -535,7 +554,7 @@ suite('PostMessageHandlerTestWithMockTimer', () => {
         2, postMessageSpy.calls.length,
         'Handshake and pending message should be sent');
 
-    const pendingCallArgs = postMessageSpy.calls[1].args;
+    const pendingCallArgs = postMessageSpy.calls[1]!.args;
     assertDeepEquals(
         pendingMsg.buffer, pendingCallArgs[0],
         'Pending message content should match');
@@ -586,7 +605,7 @@ suite('PostMessageHandlerTestWithMockTimer', () => {
             2, postMessageSpy.calls.length,
             'Handshake and pending message should be sent');
         assertDeepEquals(
-            pendingMsg.buffer, postMessageSpy.calls[1].args[0],
+            pendingMsg.buffer, postMessageSpy.calls[1]!.args[0],
             'Pending message content should match');
       });
 
