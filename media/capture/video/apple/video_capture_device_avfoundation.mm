@@ -46,9 +46,6 @@
 #import <UIKit/UIKit.h>
 #endif
 
-BASE_FEATURE(kAVFoundationCaptureSonomaRestartStalledCamera,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 BASE_FEATURE(kAVFoundationCaptureAccept420FullRange,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
@@ -91,8 +88,7 @@ bool ShouldRestartStalledCamera() {
   // camera capture in macOS 14. It also interferes with the Presenter's Overlay
   // feature that was introduced in macOS 14. See https://crbug.com/335210401.
   if (@available(macOS 14.0, *)) {
-    return base::FeatureList::IsEnabled(
-        kAVFoundationCaptureSonomaRestartStalledCamera);
+    return false;
   }
   return true;
 }
