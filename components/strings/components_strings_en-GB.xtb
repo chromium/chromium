@@ -873,7 +873,7 @@ This will otherwise be blocked by your privacy settings. This will allow the con
 <translation id="243815215670139125">This card couldn't be saved in your Google Account. It's been saved to Chrome on this device instead.</translation>
 <translation id="2438874542388153331">Quad punch right</translation>
 <translation id="2442033148418774391">Smarter autofill, kept private notice closed</translation>
-<translation id="2442865686365739754">Chrome <ph name="BEGIN_EMPHASIS" />won’t save<ph name="END_EMPHASIS" />:
+<translation id="2442865686365739754">Chrome <ph name="BEGIN_EMPHASIS" />won't save<ph name="END_EMPHASIS" />:
           <ph name="BEGIN_LIST" />
             <ph name="LIST_ITEM" />Your browsing history
             <ph name="LIST_ITEM" />Cookies and site data
@@ -943,7 +943,7 @@ This will otherwise be blocked by your privacy settings. This will allow the con
 <translation id="2535659140340599600">{COUNT,plural, =1{and 1 more}other{and # more}}</translation>
 <translation id="2536110899380797252">Add Address</translation>
 <translation id="2536852576044236667">Previous outside view</translation>
-<translation id="2537931901612099523">Others who use this device won’t see your activity, so you can browse more privately. This won't change how data is collected by websites that you visit and the services that they use, including Google. Downloads and bookmarks will be saved.</translation>
+<translation id="2537931901612099523">Others who use this device won't see your activity, so you can browse more privately. This won't change how data is collected by websites that you visit and the services that they use, including Google. Downloads and bookmarks will be saved.</translation>
 <translation id="2541219929084442027">Pages that you view in Incognito tabs won’t stick around in your browser’s history, cookie store or search history after you’ve closed all of your Incognito tabs. Any files that you download or bookmarks that you create will be kept.</translation>
 <translation id="2541474152868747095">To get your history from your other devices, verify that it's you. You can stop syncing at any time in Settings. Google may personalise Search and other services based on your history.</translation>
 <translation id="2543236854123609690"><ph name="ORIGIN" /> – to exit full screen, press and hold |<ph name="ACCELERATOR" />|</translation>
@@ -2264,7 +2264,7 @@ To hide pay later options, go to <ph name="BEGIN_LINK" />payment settings<ph nam
 <translation id="4744514002166662487">Create presentation</translation>
 <translation id="4744603770635761495">Executable Path</translation>
 <translation id="4744816391336495134">You can use your fingerprint to verify that it's you whenever you use a saved password</translation>
-<translation id="4749011317274908093">You’ve gone Incognito</translation>
+<translation id="4749011317274908093">You've gone Incognito</translation>
 <translation id="4749620353539006322">Maximise rewards</translation>
 <translation id="4749924365937394956">Server authentication</translation>
 <translation id="4750671009706599284">this phone</translation>

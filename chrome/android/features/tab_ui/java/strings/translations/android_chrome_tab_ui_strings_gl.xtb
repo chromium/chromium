@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Pechar a tarxeta.</translation>
 <translation id="4861953997778766866">Todos os membros do grupo poden facer cambios nos grupos de pestanas compartidos</translation>
 <translation id="4871719318659334896">Pechar grupo</translation>
+<translation id="4873349390401707819">Engadir pestanas á busca</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Restaurar e abrir o grupo de pestanas "<ph name="TITLE_OF_GROUP" />" de cor <ph name="COLOR_NAME" /> que ten <ph name="TABS_COUNT_ONE" /> pestana.}other{Restaurar e abrir o grupo de pestanas "<ph name="TITLE_OF_GROUP" />" de cor <ph name="COLOR_NAME" /> que ten <ph name="TABS_COUNT_MANY" /> pestanas.}}</translation>
 <translation id="4881695831933465202">Abrir</translation>
 <translation id="4894777338623123366">Compartindo pantalla da pestana</translation>
