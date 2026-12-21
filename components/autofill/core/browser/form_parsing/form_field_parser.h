@@ -206,6 +206,16 @@ class FormFieldParser {
       std::initializer_list<MatchParams (*)(const MatchParams&)> projections =
           {});
 
+  // Adds an association between a `match` and a `type` into `field_candidates`.
+  // Multiple matches for the same `type` are prioritized by `match->match_info`
+  // and `parser_type`.
+  // TODO(crbug.com/320965828): Don't just weight classifications based on a
+  // `parser_score`, but also using `match.match_info`.
+  static void AddClassification(const std::optional<FieldAndMatchInfo>& match,
+                                FieldType type,
+                                HeuristicParser parser_type,
+                                FieldCandidatesMap& field_candidates);
+
   // Removes entries from `field_candidates` in case
   // - not enough fields were classified by local heuristics, and
   // - fields were not explicitly allow-listed because they appear in
@@ -258,21 +268,10 @@ class FormFieldParser {
                               AutofillScanner& scanner,
                               std::optional<FieldAndMatchInfo>* match);
 
-  // Adds an association between a `match` and a `type` into `field_candidates`.
-  // Multiple matches for the same `type` are prioritized by `match->match_info`
-  // and `parser_type`.
-  // TODO(crbug.com/320965828): Don't just weight classifications based on a
-  // `parser_score`, but also using `match.match_info`.
-  static void AddClassification(const std::optional<FieldAndMatchInfo>& match,
-                                FieldType type,
-                                HeuristicParser parser_type,
-                                FieldCandidatesMap& field_candidates);
-
   // Returns true iff `type` matches `match_type`.
   static bool MatchesFormControlType(FormControlType type,
                                      DenseSet<FormControlType> match_type);
 
- protected:
   // Derived classes must implement this interface to supply field type
   // information.  |ParseFormFields| coordinates the parsing and extraction
   // of types from an input vector of |FormFieldData| objects and delegates

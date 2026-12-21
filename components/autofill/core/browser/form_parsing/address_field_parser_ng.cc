@@ -6,7 +6,6 @@
 
 #include <cstddef>
 #include <initializer_list>
-#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -28,7 +27,6 @@
 #include "components/autofill/core/browser/form_parsing/address_hierarchy_constraints.h"
 #include "components/autofill/core/browser/form_parsing/address_hierarchy_constraints_cache.h"
 #include "components/autofill/core/browser/form_parsing/autofill_parsing_util.h"
-#include "components/autofill/core/browser/form_parsing/autofill_scanner.h"
 #include "components/autofill/core/browser/form_parsing/field_candidates.h"
 #include "components/autofill/core/browser/form_parsing/form_field_parser.h"
 #include "components/autofill/core/browser/form_parsing/parse_frontier.h"
@@ -251,10 +249,6 @@ struct AddressFieldParserNG::FieldMatchCache {
   base::flat_map<FieldType, double> matched_scores;
 };
 
-AddressFieldParserNG::AddressFieldParserNG(AddressCountryCode client_country)
-    : constraints_(AddressHierarchyConstraintsCache::GetInstance().Get(
-          std::move(client_country))) {}
-
 AddressFieldParserNG::AddressFieldParserNG(
     AddressCountryCode client_country,
     std::vector<raw_ref<const FormFieldData>> relevant_fields)
@@ -294,75 +288,25 @@ void AddressFieldParserNG::ParsePass(ParsingContext& context,
     if (const std::optional<ParseFrontier::Result> result =
             parser.ParseBlockStartingAt(context, start_index)) {
       DVLOG(1) << "Best classification score=" << ResultToScoreString(*result);
-      AddResultClassifications(*result, field_candidates);
+      for (const std::pair<FieldType, raw_ptr<const FormFieldData>>& entry :
+           result->assignments) {
+        CHECK(entry.second);
+        // TODO(crbug.com/320965828): Support MatchInfo. The NG parser doesn't
+        // track how matches are found. `kHighQualityLabel` is merely a
+        // placeholder.
+        FormFieldParser::AddClassification(
+            FormFieldParser::FieldAndMatchInfo(
+                entry.second,
+                {.matched_attribute =
+                     MatchInfo::MatchAttribute::kHighQualityLabel}),
+            entry.first, HeuristicParser::kAddress, field_candidates);
+      }
       // Advance past the last classified field of this block so trailing
       // unmatched or skipped fields remain eligible for subsequent blocks.
       start_index = result->last_field_index + 1;
     } else {
       ++start_index;
     }
-  }
-}
-
-// static
-std::unique_ptr<FormFieldParser> AddressFieldParserNG::Parse(
-    ParsingContext& context,
-    AutofillScanner& scanner) {
-  if (scanner.IsEnd()) {
-    return nullptr;
-  }
-
-  const AutofillScanner::Position saved_cursor = scanner.GetPosition();
-  std::unique_ptr<AddressFieldParserNG> address_field(new AddressFieldParserNG(
-      AddressCountryCode(context.client_country.value())));
-  address_field->context_ = &context;
-  address_field->scanner_ = &scanner;
-
-  DVLOG(1) << "FindBestClassification starting at " << scanner.GetOffset()
-           << " " << scanner.Cursor().label();
-
-  const std::optional<AutofillScanner::Position> last_classified_position =
-      address_field->FindBestClassification();
-
-  // These members are used during the parse run and should be cleared because
-  // we cannot make any life-cycle assumptions on them beyond the call of Parse.
-  address_field->context_ = nullptr;
-  address_field->scanner_ = nullptr;
-
-  // As per the contract of parse functions: If a viable classification was
-  // found, set the cursor to the last classified field + 1, otherwise return
-  // the scanner in the initial state.
-  if (last_classified_position.has_value()) {
-    scanner.Restore(*last_classified_position);
-    scanner.Advance();
-    return address_field;
-  }
-  scanner.Restore(saved_cursor);
-  return nullptr;
-}
-
-void AddressFieldParserNG::AddClassifications(
-    FieldCandidatesMap& field_candidates) const {
-  if (!best_classification_.has_value()) {
-    return;
-  }
-  AddResultClassifications(*best_classification_, field_candidates);
-}
-
-// static
-void AddressFieldParserNG::AddResultClassifications(
-    const ParseFrontier::Result& result,
-    FieldCandidatesMap& field_candidates) {
-  for (const std::pair<FieldType, raw_ptr<const FormFieldData>>& entry :
-       result.assignments) {
-    CHECK(entry.second);
-    // TODO(crbug.com/320965828): Support MatchInfo. The NG parser doesn't track
-    // how matches are found. `kHighQualityLabel` is merely a placeholder.
-    AddClassification(
-        FieldAndMatchInfo(entry.second,
-                          {.matched_attribute =
-                               MatchInfo::MatchAttribute::kHighQualityLabel}),
-        entry.first, HeuristicParser::kAddress, field_candidates);
   }
 }
 
@@ -502,7 +446,7 @@ std::optional<double> AddressFieldParserNG::FindScoreOfBestMatchingRule(
     // the name attribute in the desired order and adding a boost in case the
     // preferred attribute match.
     auto MatchAttribute = [&](bool match_label) -> std::optional<double> {
-      if (FieldMatchesMatchPatternRef(
+      if (FormFieldParser::FieldMatchesMatchPatternRef(
               context, field, pattern_name,
               {match_label ? MatchOnlyLabel : MatchOnlyName,
                match_pattern_projection})) {
@@ -788,68 +732,6 @@ std::optional<double> AddressFieldParserNG::FindScoreOfBestMatchingRule(
     case MAX_VALID_FIELD_TYPE:
       return std::nullopt;
   }
-}
-
-std::optional<AutofillScanner::Position>
-AddressFieldParserNG::FindBestClassification() {
-  FieldTypeSet assignable_types = constraints_->supported_field_types();
-  CHECK_EQ(assignable_types.erase(UNKNOWN_TYPE), 1u);
-
-  ParseFrontier frontier;
-  base::flat_map<FieldType, std::optional<double>> cursor_scores;
-  cursor_scores.reserve(assignable_types.size());
-  std::vector<AutofillScanner::Position> positions;
-
-  while (!scanner_->IsEnd() && !frontier.empty()) {
-    cursor_scores.clear();
-    const size_t field_index = positions.size();
-    positions.push_back(scanner_->GetPosition());
-    const FormFieldData& field = scanner_->Cursor();
-
-    if (const std::optional<double> skip_score =
-            FindScoreOfBestMatchingRule(*context_, field, UNKNOWN_TYPE)) {
-      DVLOG(1) << "Cursor " << field_index << " matched UNKNOWN_TYPE skip ("
-               << *skip_score << ")";
-      frontier.AdvanceWithSkip(*skip_score);
-      scanner_->Advance();
-      continue;
-    }
-
-    for (const ParseState& state : frontier.states()) {
-      bool found_extra_assignment = false;
-      for (FieldType field_type : assignable_types) {
-        if (state.key.contained_types.contains_any(
-                constraints_->incompatible_field_types(field_type)) ||
-            !ArePrerequisitesSatisfied(field_type, state.key.contained_types,
-                                       state.key.prev_was_line2)) {
-          continue;
-        }
-        const std::optional<double> extra_score = base::GetOrCreate(
-            cursor_scores, field_type, [this, &field, field_type] {
-              return FindScoreOfBestMatchingRule(*context_, field, field_type);
-            });
-        if (!extra_score.has_value()) {
-          continue;
-        }
-        found_extra_assignment = true;
-        frontier.AddAssignmentTransition(state, field_type, *extra_score,
-                                         &field, field_index);
-      }
-      if (!found_extra_assignment) {
-        frontier.MaybeUpdateBest(state);
-      }
-    }
-    frontier.FinishStep();
-    scanner_->Advance();
-  }
-
-  best_classification_ = frontier.BuildBestClassification();
-  if (!best_classification_.has_value()) {
-    return std::nullopt;
-  }
-  DVLOG(1) << "Best classification score="
-           << ResultToScoreString(*best_classification_);
-  return positions[best_classification_->last_field_index];
 }
 
 }  // namespace autofill

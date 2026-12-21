@@ -23,7 +23,8 @@ class AddressFieldParserNGTestApi {
 
   static std::unique_ptr<AddressFieldParserNG> Create(
       AddressCountryCode country_code) {
-    return base::WrapUnique(new AddressFieldParserNG(std::move(country_code)));
+    return base::WrapUnique(new AddressFieldParserNG(std::move(country_code),
+                                                     /*relevant_fields=*/{}));
   }
 
   const AddressHierarchyConstraints& constraints() const {

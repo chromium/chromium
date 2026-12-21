@@ -7,7 +7,7 @@
 #include <memory>
 #include <string_view>
 
-#include "base/memory/ptr_util.h"
+#include "base/notreached.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/autofill/core/browser/country_type.h"
 #include "components/autofill/core/browser/field_types.h"
@@ -16,7 +16,6 @@
 #include "components/autofill/core/browser/form_parsing/autofill_parsing_util.h"
 #include "components/autofill/core/browser/form_parsing/autofill_scanner.h"
 #include "components/autofill/core/browser/form_parsing/form_field_parser.h"
-#include "components/autofill/core/browser/form_parsing/form_field_parser_test_api.h"
 #include "components/autofill/core/browser/form_parsing/parsing_test_util.h"
 #include "components/autofill/core/browser/form_parsing/regex_patterns.h"
 #include "components/autofill/core/common/autofill_features.h"
@@ -38,9 +37,33 @@ class AddressFieldParserTestNG : public FormFieldParserTestBase,
   AddressFieldParserTestNG& operator=(const AddressFieldParserTestNG&) = delete;
 
  protected:
+  void ClassifyAndVerify(
+      ParseResult parse_result = ParseResult::kParsed,
+      const GeoIpCountryCode& client_country = GeoIpCountryCode(""),
+      const LanguageCode& page_language = LanguageCode(""),
+      PatternFile pattern_file = *GetActivePatternFile(),
+      bool (*is_relevant)(const FormFieldData&) =
+          [](const FormFieldData& field) { return true; }) {
+    ParsingContext context(fields_, client_country, page_language, pattern_file,
+                           GetActiveRegexFeatures(), /*log_manager=*/nullptr);
+    AddressFieldParserNG::ParsePass(context, fields_, is_relevant,
+                                    field_candidates_map_);
+
+    if (parse_result == ParseResult::kNotParsed) {
+      ASSERT_TRUE(field_candidates_map_.empty())
+          << "Expected field not to be parsed, but it was.";
+      return;
+    }
+    ASSERT_FALSE(field_candidates_map_.empty());
+    TestClassificationExpectations();
+  }
+
+  // FormFieldParserTestBase:
+  // Unused because `AddressFieldParserNG` exposes a pass-level `ParsePass()`
+  // API rather than a single-block `AutofillScanner` parser.
   std::unique_ptr<FormFieldParser> Parse(ParsingContext& context,
                                          AutofillScanner& scanner) override {
-    return AddressFieldParserNG::Parse(context, scanner);
+    NOTREACHED();
   }
 };
 
@@ -411,20 +434,27 @@ TEST_F(AddressFieldParserTestNG, MemoizesPermutationsOnManyAmbiguousFields) {
 
 // Tests that `ADDRESS_HOME_LINE3` is not classified if separated from
 // `ADDRESS_HOME_LINE2` by either an `UNKNOWN_TYPE` skipped field or another
-// classified address field.
+// classified address field (instead `ParsePass()` ends the first block and
+// starts a new block classifying the trailing field as
+// `ADDRESS_HOME_STREET_ADDRESS`).
+// TODO(crbug.com/598266383): Improve predictions for `"Address Line 3"` fields
+// separated from `ADDRESS_HOME_LINE2` instead of classifying them as
+// `ADDRESS_HOME_STREET_ADDRESS` in a new block.
 TEST_F(AddressFieldParserTestNG,
        AddressLine3RequiresImmediateAddressLine2Predecessor) {
   AddTextFormFieldData("address1", "Address Line 1", ADDRESS_HOME_LINE1);
   AddTextFormFieldData("address2", "Address Line 2", ADDRESS_HOME_LINE2);
   AddTextFormFieldData("email", "Email", UNKNOWN_TYPE);
-  AddTextFormFieldData("address3", "Address Line 3", UNKNOWN_TYPE);
+  AddTextFormFieldData("address3", "Address Line 3",
+                       ADDRESS_HOME_STREET_ADDRESS);
   ClassifyAndVerify();
 
   ClearFieldsAndExpectations();
   AddTextFormFieldData("address1", "Address Line 1", ADDRESS_HOME_LINE1);
   AddTextFormFieldData("address2", "Address Line 2", ADDRESS_HOME_LINE2);
   AddTextFormFieldData("city", "City", ADDRESS_HOME_CITY);
-  AddTextFormFieldData("address3", "Address Line 3", UNKNOWN_TYPE);
+  AddTextFormFieldData("address3", "Address Line 3",
+                       ADDRESS_HOME_STREET_ADDRESS);
   ClassifyAndVerify();
 }
 
@@ -439,54 +469,6 @@ TEST_F(AddressFieldParserTestNG,
   AddTextFormFieldData("city", "Address Line 2", ADDRESS_HOME_LINE2);
   AddTextFormFieldData("address3", "Address Line 3", ADDRESS_HOME_LINE3);
   ClassifyAndVerify();
-}
-
-// Tests that when an address block is followed by an `UNKNOWN_TYPE` skipped
-// field and an unmatched field, `Parse()` retains the best address prefix and
-// positions `scanner` immediately after the last classified address field.
-TEST_F(AddressFieldParserTestNG,
-       AdvancesScannerOnlyPastLastClassifiedFieldWhenTrailingFieldsSkipped) {
-  AddTextFormFieldData("address1", "Address Line 1",
-                       ADDRESS_HOME_STREET_ADDRESS);
-  AddTextFormFieldData("city", "City", ADDRESS_HOME_CITY);
-  AddTextFormFieldData("email", "Email", UNKNOWN_TYPE);
-  AddTextFormFieldData("unmatched", "Unmatched", UNKNOWN_TYPE);
-
-  AutofillScanner scanner(fields_,
-                          [](const FormFieldData& field) { return true; });
-  ParsingContext context(fields_, GeoIpCountryCode("US"), LanguageCode("en"),
-                         *GetActivePatternFile(), GetActiveRegexFeatures(),
-                         /*log_manager=*/nullptr);
-  std::unique_ptr<FormFieldParser> parser = Parse(context, scanner);
-  ASSERT_NE(parser, nullptr);
-  ASSERT_FALSE(scanner.IsEnd());
-  EXPECT_EQ(scanner.Cursor().global_id(), fields_[2].global_id());
-  test_api(*parser).AddClassifications(field_candidates_map_);
-  TestClassificationExpectations();
-}
-
-// Tests that a single `Parse()` call starting on a leading `UNKNOWN_TYPE`
-// skipped field returns `nullptr` leaving `scanner` at index 0, while
-// `ClassifyAndVerifyWithMultipleParses()` advances past the leading skip and
-// classifies the following address block.
-TEST_F(AddressFieldParserTestNG,
-       BailsOutOnLeadingSkipAndParsesFollowingBlockWithMultipleParses) {
-  AddTextFormFieldData("email", "Email", UNKNOWN_TYPE);
-  AddTextFormFieldData("address1", "Address Line 1",
-                       ADDRESS_HOME_STREET_ADDRESS);
-  AddTextFormFieldData("city", "City", ADDRESS_HOME_CITY);
-
-  AutofillScanner scanner(fields_,
-                          [](const FormFieldData& field) { return true; });
-  ParsingContext context(fields_, GeoIpCountryCode("US"), LanguageCode("en"),
-                         *GetActivePatternFile(), GetActiveRegexFeatures(),
-                         /*log_manager=*/nullptr);
-  EXPECT_EQ(Parse(context, scanner), nullptr);
-  ASSERT_FALSE(scanner.IsEnd());
-  EXPECT_EQ(scanner.Cursor().global_id(), fields_[0].global_id());
-
-  ClassifyAndVerifyWithMultipleParses(GeoIpCountryCode("US"),
-                                      LanguageCode("en"));
 }
 
 // Tests that a prefix (`ADDRESS_HOME_ZIP`) extendable by an uncorroborated
@@ -512,24 +494,18 @@ TEST_F(AddressFieldParserTestNG,
                        ADDRESS_HOME_STREET_ADDRESS);
   AddTextFormFieldData("shipping_zip", "Zip", ADDRESS_HOME_ZIP);
 
-  ParsingContext context(fields_, GeoIpCountryCode("US"), LanguageCode("en"),
-                         *GetActivePatternFile(), GetActiveRegexFeatures(),
-                         /*log_manager=*/nullptr);
-  AddressFieldParserNG::ParsePass(
-      context, fields_,
-      [](const FormFieldData& field) {
+  ClassifyAndVerify(
+      ParseResult::kParsed, GeoIpCountryCode("US"), LanguageCode("en"),
+      *GetActivePatternFile(), [](const FormFieldData& field) {
         return field.role() != FormFieldData::RoleAttribute::kPresentation;
-      },
-      field_candidates_map_);
-  TestClassificationExpectations();
+      });
 
   // When every field in a non-empty form is filtered out by `is_relevant`,
   // `ParsePass()` should return without emitting any classifications.
   field_candidates_map_.clear();
-  AddressFieldParserNG::ParsePass(
-      context, fields_, [](const FormFieldData& field) { return false; },
-      field_candidates_map_);
-  EXPECT_TRUE(field_candidates_map_.empty());
+  ClassifyAndVerify(ParseResult::kNotParsed, GeoIpCountryCode("US"),
+                    LanguageCode("en"), *GetActivePatternFile(),
+                    [](const FormFieldData& field) { return false; });
 }
 
 // Tests that `ParsePass()` skips leading and trailing exclusive `UNKNOWN_TYPE`
@@ -545,13 +521,8 @@ TEST_F(AddressFieldParserTestNG,
   AddTextFormFieldData("shipping_city", "City", ADDRESS_HOME_CITY);
   AddTextFormFieldData("shipping_zip", "Zip", ADDRESS_HOME_ZIP);
 
-  ParsingContext context(fields_, GeoIpCountryCode("US"), LanguageCode("en"),
-                         *GetActivePatternFile(), GetActiveRegexFeatures(),
-                         /*log_manager=*/nullptr);
-  AddressFieldParserNG::ParsePass(
-      context, fields_, [](const FormFieldData& field) { return true; },
-      field_candidates_map_);
-  TestClassificationExpectations();
+  ClassifyAndVerify(ParseResult::kParsed, GeoIpCountryCode("US"),
+                    LanguageCode("en"));
 }
 
 // Tests that when a parse attempt fails plausibility on a 1-field or 2-field
@@ -562,16 +533,8 @@ TEST_F(AddressFieldParserTestNG, ParsePassRecoversAfterImplausiblePrefix) {
   AddTextFormFieldData("house-number", "House number", UNKNOWN_TYPE);
   AddTextFormFieldData("address", "Address", ADDRESS_HOME_STREET_ADDRESS);
   AddTextFormFieldData("city", "City", ADDRESS_HOME_CITY);
-
-  {
-    ParsingContext context(fields_, GeoIpCountryCode("XX"), LanguageCode("en"),
-                           *GetActivePatternFile(), GetActiveRegexFeatures(),
-                           /*log_manager=*/nullptr);
-    AddressFieldParserNG::ParsePass(
-        context, fields_, [](const FormFieldData& field) { return true; },
-        field_candidates_map_);
-    TestClassificationExpectations();
-  }
+  ClassifyAndVerify(ParseResult::kParsed, GeoIpCountryCode("XX"),
+                    LanguageCode("en"));
 
   // Two-field implausible prefix (`zip` + `house-number`) fails attempts at
   // both index 0 and index 1 before classifying the trailing address block.
@@ -580,16 +543,8 @@ TEST_F(AddressFieldParserTestNG, ParsePassRecoversAfterImplausiblePrefix) {
   AddTextFormFieldData("house-number", "House number", UNKNOWN_TYPE);
   AddTextFormFieldData("address", "Address", ADDRESS_HOME_STREET_ADDRESS);
   AddTextFormFieldData("city", "City", ADDRESS_HOME_CITY);
-
-  {
-    ParsingContext context(fields_, GeoIpCountryCode("XX"), LanguageCode("en"),
-                           *GetActivePatternFile(), GetActiveRegexFeatures(),
-                           /*log_manager=*/nullptr);
-    AddressFieldParserNG::ParsePass(
-        context, fields_, [](const FormFieldData& field) { return true; },
-        field_candidates_map_);
-    TestClassificationExpectations();
-  }
+  ClassifyAndVerify(ParseResult::kParsed, GeoIpCountryCode("XX"),
+                    LanguageCode("en"));
 }
 
 // Tests that when the starting field only matches a prerequisite-gated type
@@ -605,14 +560,8 @@ TEST_F(AddressFieldParserTestNG,
   AddTextFormFieldData("address", "Address", ADDRESS_HOME_LINE1);
   AddTextFormFieldData("apartment2", "Apartment", ADDRESS_HOME_LINE2);
   AddTextFormFieldData("city", "City", ADDRESS_HOME_CITY);
-
-  ParsingContext context(fields_, GeoIpCountryCode("US"), LanguageCode("en"),
-                         *GetActivePatternFile(), GetActiveRegexFeatures(),
-                         /*log_manager=*/nullptr);
-  AddressFieldParserNG::ParsePass(
-      context, fields_, [](const FormFieldData& field) { return true; },
-      field_candidates_map_);
-  TestClassificationExpectations();
+  ClassifyAndVerify(ParseResult::kParsed, GeoIpCountryCode("US"),
+                    LanguageCode("en"));
 }
 
 // Tests that `FormFieldParser::ParseFormFields()` routes the address pass
