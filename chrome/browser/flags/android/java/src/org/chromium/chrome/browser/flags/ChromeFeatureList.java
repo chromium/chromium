@@ -1757,7 +1757,7 @@ public abstract class ChromeFeatureList {
     public static final MutableFlagWithSafeDefault sTabBottomSheet =
             newMutableFlagWithSafeDefault(TAB_BOTTOM_SHEET, true);
     public static final MutableFlagWithSafeDefault sTabBottomSheetEdgeToEdge =
-            newMutableFlagWithSafeDefault(TAB_BOTTOM_SHEET_EDGE_TO_EDGE, false);
+            newMutableFlagWithSafeDefault(TAB_BOTTOM_SHEET_EDGE_TO_EDGE, true);
     public static final MutableFlagWithSafeDefault sTabBottomSheetFullHeight =
             newMutableFlagWithSafeDefault(TAB_BOTTOM_SHEET_FULL_HEIGHT, false);
     public static final MutableFlagWithSafeDefault sTabBottomSheetHalfHeight =

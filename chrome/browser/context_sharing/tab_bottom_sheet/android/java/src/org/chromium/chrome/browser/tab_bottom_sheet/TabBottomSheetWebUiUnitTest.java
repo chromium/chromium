@@ -86,6 +86,7 @@ import org.chromium.ui.base.EventForwarder;
 import org.chromium.ui.base.ViewAndroidDelegate;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.base.WindowAndroid.ActivityStateObserver;
+import org.chromium.ui.display.DisplayAndroid;
 import org.chromium.url.GURL;
 import org.chromium.url.Origin;
 
@@ -102,6 +103,7 @@ public class TabBottomSheetWebUiUnitTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private WindowAndroid mWindowAndroid;
+    @Mock private DisplayAndroid mDisplayAndroid;
     @Mock private BottomSheetController mBottomSheetController;
     @Mock private WebContents mWebContents;
     @Mock private ThinWebView mThinWebView;
@@ -135,6 +137,8 @@ public class TabBottomSheetWebUiUnitTest {
         decorView.layout(0, 0, /* right= */ 0, /* bottom= */ 1000);
         when(mWindowAndroid.getWindow()).thenReturn(mMockWindow);
         when(mMockWindow.getDecorView()).thenReturn(decorView);
+        when(mWindowAndroid.getDisplay()).thenReturn(mDisplayAndroid);
+        when(mDisplayAndroid.getDipScale()).thenReturn(1.0f);
 
         Mockito.lenient().doReturn(mEventForwarder).when(mWebContents).getEventForwarder();
         GlicEnabling.setVoiceEnabledForTesting(false);

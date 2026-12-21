@@ -2147,6 +2147,7 @@ public class WebViewResizingHelperUnitTest {
         ChromeFeatureList.TAB_BOTTOM_SHEET,
         ChromeFeatureList.TAB_BOTTOM_SHEET_SMOOTH_KEYBOARD_RESIZE
     })
+    @DisableFeatures(ChromeFeatureList.TAB_BOTTOM_SHEET_EDGE_TO_EDGE)
     public void testImeAnimation_KeyboardOpens_ResizesWebContentsInOneStep_NonEdgeToEdge() {
         WindowInsetsAnimationListener listener =
                 setupSmoothImeEnv(SheetState.FULL, 2000, 100, 80, 0);
@@ -2431,7 +2432,23 @@ public class WebViewResizingHelperUnitTest {
         ChromeFeatureList.TAB_BOTTOM_SHEET,
         ChromeFeatureList.TAB_BOTTOM_SHEET_SMOOTH_KEYBOARD_RESIZE
     })
+    @DisableFeatures(ChromeFeatureList.TAB_BOTTOM_SHEET_EDGE_TO_EDGE)
     public void testImeAnimation_InactiveActivityOrLocked_SuppressesPrediction() {
+        verifyImeSuppressedWhenActivityInactiveOrLocked(/* expectedReopenHeightPx= */ 1182);
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.TAB_BOTTOM_SHEET_RESIZE_WEBVIEW,
+        ChromeFeatureList.TAB_BOTTOM_SHEET,
+        ChromeFeatureList.TAB_BOTTOM_SHEET_SMOOTH_KEYBOARD_RESIZE,
+        ChromeFeatureList.TAB_BOTTOM_SHEET_EDGE_TO_EDGE
+    })
+    public void testImeAnimation_InactiveActivityOrLocked_SuppressesPrediction_EdgeToEdge() {
+        verifyImeSuppressedWhenActivityInactiveOrLocked(/* expectedReopenHeightPx= */ 1200);
+    }
+
+    private void verifyImeSuppressedWhenActivityInactiveOrLocked(int expectedReopenHeightPx) {
         WindowInsetsAnimationListener listener = setupSmoothImeEnv(SheetState.HALF, 2000, 0, 80, 0);
 
         when(mMockWindowAndroid.getActivityState()).thenReturn(ActivityState.STOPPED);
@@ -2498,8 +2515,7 @@ public class WebViewResizingHelperUnitTest {
         listener.onPrepare(animOpen2);
         when(mMockInsetObserver.getLastRawWindowInsets()).thenReturn(insetsOpen);
         listener.onStart(animOpen2, boundsOpen);
-        verify(mMockThinWebView).resizeWebContents(1080, 1182);
-        listener.onEnd(animOpen2);
+        verify(mMockThinWebView).resizeWebContents(1080, expectedReopenHeightPx);
     }
 
     @Test
@@ -3125,6 +3141,7 @@ public class WebViewResizingHelperUnitTest {
         ChromeFeatureList.TAB_BOTTOM_SHEET,
         ChromeFeatureList.TAB_BOTTOM_SHEET_SMOOTH_KEYBOARD_RESIZE
     })
+    @DisableFeatures(ChromeFeatureList.TAB_BOTTOM_SHEET_EDGE_TO_EDGE)
     public void testDisableResizingMode_WhileImePaused_RecomputesProjectedHeightWithTopMargin() {
         WindowInsetsAnimationListener listener = setupSmoothImeEnv(SheetState.FULL, 2000, 0, 80, 0);
 
