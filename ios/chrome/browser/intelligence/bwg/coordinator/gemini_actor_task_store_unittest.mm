@@ -36,11 +36,13 @@
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "ui/base/l10n/l10n_util.h"
+#import "url/gurl.h"
 
 @interface GeminiActorTaskStore (Testing) <GeminiInterventionDelegate>
 - (void)setPendingIntervention:(GeminiIntervention*)intervention;
@@ -2647,6 +2649,149 @@ TEST_F(GeminiActorTaskStoreTest,
   [store_ interventionDidChange:second];
   EXPECT_EQ(observer_.updateCount, update_count_after_disconnect);
   EXPECT_EQ(store_.state, nil);
+}
+
+// Fixture providing an unbound `store_` so tests can drive
+// `ActorTaskUpdatesObserver` callbacks directly without competing snapshots
+// from `actor_service_`.
+class GeminiActorTaskStoreDomainTest : public GeminiActorTaskStoreTest {
+ protected:
+  void SetUp() override {
+    GeminiActorTaskStoreTest::SetUp();
+    [store_ disconnect];
+    store_ = [[GeminiActorTaskStore alloc] initWithTaskID:task_id_
+                                             actorService:nullptr];
+    [store_ addObserver:observer_];
+  }
+};
+
+// Tests that the compact and expanded headers show the formatted domain of the
+// first live controlled WebState and update on navigation notifications, while
+// the minimized header continues to show the latest task update.
+TEST_F(GeminiActorTaskStoreDomainTest, TracksControlledWebState) {
+  web::FakeWebState web_state;
+  web_state.SetCurrentURL(GURL("https://www.example.com/movies/1"));
+  [store_ didRegisterAsObserverForTaskID:task_id_
+                               taskTitle:@(kTaskTitle)
+                              taskUpdate:@"Finding theaters"
+                            currentState:kActing
+                               webStates:{nullptr, web_state.GetWeakPtr()}];
+
+  EXPECT_NSEQ(HeaderContent(ActuationWorklogDisplayModeMinimized).subtitle,
+              @"Finding theaters");
+  EXPECT_NSEQ(HeaderContent(ActuationWorklogDisplayModeCompact).subtitle,
+              @"example.com");
+  EXPECT_NSEQ(HeaderContent(ActuationWorklogDisplayModeExpanded).subtitle,
+              @"example.com");
+
+  // Same-domain navigations do not trigger redundant updates.
+  const NSUInteger updates_before = observer_.updateCount;
+  web_state.SetCurrentURL(GURL("https://www.example.com/checkout"));
+  [store_ actorTaskWithID:task_id_ didNavigateWebState:web_state.GetWeakPtr()];
+  EXPECT_EQ(observer_.updateCount, updates_before);
+
+  // Cross-domain navigations update the subtitle and preserve non-trivial
+  // subdomains.
+  web_state.SetCurrentURL(GURL("https://checkout.example.com/pay"));
+  [store_ actorTaskWithID:task_id_ didNavigateWebState:web_state.GetWeakPtr()];
+  EXPECT_EQ(observer_.updateCount, updates_before + 1);
+  EXPECT_NSEQ(HeaderContent(ActuationWorklogDisplayModeCompact).subtitle,
+              @"checkout.example.com");
+
+  // Non-HTTP(S) URLs clear the domain subtitle.
+  web_state.SetCurrentURL(GURL("about:blank"));
+  [store_ actorTaskWithID:task_id_ didNavigateWebState:web_state.GetWeakPtr()];
+  EXPECT_EQ(HeaderContent(ActuationWorklogDisplayModeCompact).subtitle, nil);
+}
+
+// Tests that the store adopts the first live added WebState, switches to
+// another controlled WebState only when a tool executes on it, handles null or
+// invalidated weak pointers safely, and freezes the domain on terminal states.
+TEST_F(GeminiActorTaskStoreDomainTest, SwitchesTabsAndHandlesLifecycle) {
+  web::FakeWebState first_tab;
+  first_tab.SetCurrentURL(GURL("https://first.example.com/"));
+  std::optional<web::FakeWebState> second_tab(std::in_place);
+  second_tab->SetCurrentURL(GURL("https://second.example.com/"));
+  [store_ didRegisterAsObserverForTaskID:task_id_
+                               taskTitle:@(kTaskTitle)
+                              taskUpdate:nil
+                            currentState:kActing
+                               webStates:{}];
+  EXPECT_EQ(HeaderContent(ActuationWorklogDisplayModeCompact).subtitle, nil);
+
+  // Invalidated and subsequent added tabs are ignored once a tab is tracked.
+  [store_ actorTaskWithID:task_id_ didAddWebState:nullptr];
+  EXPECT_EQ(HeaderContent(ActuationWorklogDisplayModeCompact).subtitle, nil);
+  [store_ actorTaskWithID:task_id_ didAddWebState:first_tab.GetWeakPtr()];
+  EXPECT_NSEQ(HeaderContent(ActuationWorklogDisplayModeCompact).subtitle,
+              @"first.example.com");
+  [store_ actorTaskWithID:task_id_ didAddWebState:second_tab->GetWeakPtr()];
+  EXPECT_NSEQ(HeaderContent(ActuationWorklogDisplayModeCompact).subtitle,
+              @"first.example.com");
+
+  // Navigations on an untracked tab, null WebStates (non-tab tools or another
+  // destroyed tab), and repeat tool calls on the same tab keep the domain
+  // without publishing redundant updates.
+  const NSUInteger updates_before_same_tab = observer_.updateCount;
+  second_tab->SetCurrentURL(GURL("https://updated-second.example.com/"));
+  [store_ actorTaskWithID:task_id_
+      didNavigateWebState:second_tab->GetWeakPtr()];
+  [store_ actorTaskWithID:task_id_ didNavigateWebState:nullptr];
+  [store_ actorTaskWithID:task_id_
+          willExecuteTool:actor::ToolType::kWait
+               taskUpdate:nil
+               onWebState:nullptr];
+  [store_ actorTaskWithID:task_id_
+          willExecuteTool:actor::ToolType::kClick
+               taskUpdate:nil
+               onWebState:first_tab.GetWeakPtr()];
+  EXPECT_EQ(observer_.updateCount, updates_before_same_tab);
+  EXPECT_NSEQ(HeaderContent(ActuationWorklogDisplayModeCompact).subtitle,
+              @"first.example.com");
+
+  // Targeting the second tab switches the displayed domain to its current URL.
+  [store_ actorTaskWithID:task_id_
+          willExecuteTool:actor::ToolType::kClick
+               taskUpdate:nil
+               onWebState:second_tab->GetWeakPtr()];
+  EXPECT_NSEQ(HeaderContent(ActuationWorklogDisplayModeCompact).subtitle,
+              @"updated-second.example.com");
+
+  // An invalidated navigation callback is ignored and keeps the last known
+  // domain, while a subsequent live tab can be adopted once the tracked tab is
+  // gone.
+  base::WeakPtr<web::WebState> weak_second_tab = second_tab->GetWeakPtr();
+  second_tab.reset();
+  const NSUInteger updates_before_destroyed = observer_.updateCount;
+  [store_ actorTaskWithID:task_id_ didNavigateWebState:weak_second_tab];
+  EXPECT_EQ(observer_.updateCount, updates_before_destroyed);
+  EXPECT_NSEQ(HeaderContent(ActuationWorklogDisplayModeCompact).subtitle,
+              @"updated-second.example.com");
+
+  [store_ actorTaskWithID:task_id_ didAddWebState:first_tab.GetWeakPtr()];
+  EXPECT_NSEQ(HeaderContent(ActuationWorklogDisplayModeCompact).subtitle,
+              @"first.example.com");
+
+  // Entering a terminal state preserves the final domain.
+  [store_ actorTaskWithID:task_id_ didChangeState:kFinished fromState:kActing];
+  EXPECT_NSEQ(HeaderContent(ActuationWorklogDisplayModeCompact).subtitle,
+              @"first.example.com");
+}
+
+// Tests that registering on an already-terminal task captures the initial
+// domain in the compact and expanded headers.
+TEST_F(GeminiActorTaskStoreDomainTest, CapturesDomainWhenRegisteredTerminal) {
+  web::FakeWebState web_state;
+  web_state.SetCurrentURL(GURL("https://final.example.com/"));
+  [store_ didRegisterAsObserverForTaskID:task_id_
+                               taskTitle:@(kTaskTitle)
+                              taskUpdate:nil
+                            currentState:kFinished
+                               webStates:{web_state.GetWeakPtr()}];
+  EXPECT_NSEQ(HeaderContent(ActuationWorklogDisplayModeCompact).subtitle,
+              @"final.example.com");
+  EXPECT_NSEQ(HeaderContent(ActuationWorklogDisplayModeExpanded).subtitle,
+              @"final.example.com");
 }
 
 }  // namespace

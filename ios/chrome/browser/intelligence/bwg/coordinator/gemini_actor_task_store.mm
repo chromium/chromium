@@ -16,7 +16,9 @@
 #import "base/memory/weak_ptr.h"
 #import "base/not_fatal_until.h"
 #import "base/notreached.h"
+#import "base/strings/sys_string_conversions.h"
 #import "base/types/expected.h"
+#import "components/url_formatter/elide_url.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_service.h"
 #import "ios/chrome/browser/intelligence/actor/model/crb_protocol_observers_util.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
@@ -24,7 +26,9 @@
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_actuation_worklog_builders.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/intervention/gemini_intervention.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "ios/web/public/web_state.h"
 #import "ui/base/l10n/l10n_util.h"
+#import "url/gurl.h"
 
 namespace {
 
@@ -95,6 +99,19 @@ bool IsDuplicateOfLastItem(ActuationWorklogItem* item,
   }
 }
 
+// Returns the display domain for `url` (omitting scheme, path, and trivial
+// subdomains), or `nil` for invalid or non-HTTP(S) URLs such as the NTP or
+// `about:blank`.
+NSString* FormatTaskDomain(const GURL& url) {
+  if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS()) {
+    return nil;
+  }
+  NSString* domain = base::SysUTF16ToNSString(
+      url_formatter::FormatUrlForDisplayOmitSchemePathAndTrivialSubdomains(
+          url));
+  return domain.length > 0 ? domain : nil;
+}
+
 }  // namespace
 
 @interface GeminiActorTaskStore () <GeminiInterventionDelegate>
@@ -111,8 +128,16 @@ bool IsDuplicateOfLastItem(ActuationWorklogItem* item,
   actor::ActorTaskState _taskState;
   // Entries of the worklog, in display order, solely owned by the store.
   NSMutableArray<ActuationWorklogEntry*>* _entries;
-  // Latest appended task update, shown as the current step in the header.
+  // Latest appended task update, shown as the current step in the minimized
+  // header.
   NSString* _latestTaskUpdate;
+  // Controlled WebState whose domain is currently shown in the header, or null
+  // when none is tracked or once the task ends or the store disconnects.
+  base::WeakPtr<web::WebState> _trackedWebState;
+  // Formatted domain of `_trackedWebState`, shown in the compact and expanded
+  // headers. Kept as the last known domain once the tracked tab closes or the
+  // task reaches a terminal state.
+  NSString* _currentDomain;
   // Pending intervention, if any.
   GeminiIntervention* _pendingIntervention;
   // Latest published state, `nil` until the task is registered.
@@ -147,6 +172,7 @@ bool IsDuplicateOfLastItem(ActuationWorklogItem* item,
     _actorService->RemoveTaskUpdatesObserver(_taskID, self);
     _actorService = nullptr;
   }
+  _trackedWebState.reset();
   [self stopPendingIntervention];
   // The store is discarded after disconnecting, so nothing is published, but
   // the dropped intervention must not be replayed to a later observer.
@@ -184,6 +210,15 @@ bool IsDuplicateOfLastItem(ActuationWorklogItem* item,
                                  webStates {
   _taskTitle = [taskTitle copy];
   _taskState = state;
+  for (const base::WeakPtr<web::WebState>& webState : webStates) {
+    if (webState) {
+      [self trackWebState:webState];
+      break;
+    }
+  }
+  if (actor::IsTerminalState(state)) {
+    _trackedWebState.reset();
+  }
 
   [self appendItem:ActuationWorklogItemForTaskStarted() toolType:std::nullopt];
 
@@ -191,6 +226,16 @@ bool IsDuplicateOfLastItem(ActuationWorklogItem* item,
   [self appendTaskUpdate:taskUpdate toolType:std::nullopt];
   [self showTaskPausedInterventionIfNeeded];
   [self publishState];
+}
+
+- (void)actorTaskWithID:(actor::ActorTaskId)taskID
+         didAddWebState:(const base::WeakPtr<web::WebState>&)webState {
+  // Only adopt a newly added tab when none is currently tracked; otherwise wait
+  // until `willExecuteTool:` targets it so the domain matches the tab being
+  // acted on.
+  if (!_trackedWebState && webState && [self trackWebState:webState]) {
+    [self publishState];
+  }
 }
 
 - (void)actorTaskWithID:(actor::ActorTaskId)taskID
@@ -204,6 +249,9 @@ bool IsDuplicateOfLastItem(ActuationWorklogItem* item,
   }
   // Live worklogs end like the ones of completed tasks.
   if (actor::IsTerminalState(newState) && !actor::IsTerminalState(oldState)) {
+    // Release the tracked WebState once the task ends; `_currentDomain` stays
+    // frozen and `ActorTask` posts no further tab or navigation updates.
+    _trackedWebState.reset();
     [self appendItem:TaskEndItemForState(newState) toolType:std::nullopt];
   }
   [self showTaskPausedInterventionIfNeeded];
@@ -214,7 +262,26 @@ bool IsDuplicateOfLastItem(ActuationWorklogItem* item,
         willExecuteTool:(actor::ToolType)toolType
              taskUpdate:(NSString*)taskUpdate
              onWebState:(const base::WeakPtr<web::WebState>&)webState {
-  if ([self appendTaskUpdate:taskUpdate toolType:toolType]) {
+  BOOL updatedStep = [self appendTaskUpdate:taskUpdate toolType:toolType];
+  // TODO(crbug.com/597905653): Handle multiple tabs being actuated on at once.
+  // Non-tab tools (e.g. wait) and already-destroyed tabs pass a null
+  // `webState`, so keep the last tracked tab's domain.
+  BOOL updatedDomain = webState ? [self trackWebState:webState] : NO;
+  if (updatedStep || updatedDomain) {
+    [self publishState];
+  }
+}
+
+- (void)actorTaskWithID:(actor::ActorTaskId)taskID
+    didNavigateWebState:(const base::WeakPtr<web::WebState>&)webState {
+  // Ignore invalidated pointers (e.g. a tab closed right after navigating) so
+  // the last known domain stays intact until another tab is tracked or the task
+  // stops, matching closing a tab without a pending navigation.
+  if (!webState) {
+    return;
+  }
+  if ((!_trackedWebState || _trackedWebState.get() == webState.get()) &&
+      [self trackWebState:webState]) {
     [self publishState];
   }
 }
@@ -447,7 +514,7 @@ bool IsDuplicateOfLastItem(ActuationWorklogItem* item,
                      terminal:actor::IsTerminalState(_taskState)
                 headerContent:ActuationHeaderContentVariantsForTask(
                                   _taskTitle, _taskState, _latestTaskUpdate,
-                                  intervention.headerAction)
+                                  _currentDomain, intervention.headerAction)
                       entries:_entries
                  intervention:intervention.data
                   suggestions:intervention.suggestions
@@ -456,6 +523,19 @@ bool IsDuplicateOfLastItem(ActuationWorklogItem* item,
                                   : NSNotFound
              suggestionsEntry:intervention.suggestionsEntry];
   [_observers taskDataSource:self didUpdateState:_state];
+}
+
+// Tracks `webState` and refreshes `_currentDomain` from its last committed URL.
+// Returns whether `_currentDomain` changed.
+- (BOOL)trackWebState:(const base::WeakPtr<web::WebState>&)webState {
+  CHECK(webState);
+  _trackedWebState = webState;
+  NSString* domain = FormatTaskDomain(webState->GetLastCommittedURL());
+  if (_currentDomain == domain || [_currentDomain isEqualToString:domain]) {
+    return NO;
+  }
+  _currentDomain = domain;
+  return YES;
 }
 
 #pragma mark - Pending intervention

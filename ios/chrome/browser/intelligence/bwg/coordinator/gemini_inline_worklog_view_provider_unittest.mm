@@ -133,7 +133,8 @@ ActuationWorklogState* RunningState(NSArray<ActuationWorklogEntry*>* entries) {
                 headerContent:ActuationHeaderContentVariantsForTask(
                                   /*task_title=*/nil,
                                   actor::ActorTaskState::kActing,
-                                  /*current_step=*/nil)
+                                  /*current_step=*/nil,
+                                  /*task_domain=*/nil)
                       entries:entries
                  intervention:nil
                   suggestions:nil
@@ -150,7 +151,8 @@ ActuationWorklogState* PausedState(NSArray<ActuationWorklogEntry*>* entries) {
                 headerContent:ActuationHeaderContentVariantsForTask(
                                   /*task_title=*/nil,
                                   actor::ActorTaskState::kPausedByUser,
-                                  /*current_step=*/nil)
+                                  /*current_step=*/nil,
+                                  /*task_domain=*/nil)
                       entries:entries
                  intervention:nil
                   suggestions:nil
@@ -167,7 +169,8 @@ ActuationWorklogState* TerminalFailedState(
                 headerContent:ActuationHeaderContentVariantsForTask(
                                   /*task_title=*/nil,
                                   actor::ActorTaskState::kFailed,
-                                  /*current_step=*/nil)
+                                  /*current_step=*/nil,
+                                  /*task_domain=*/nil)
                       entries:entries
                  intervention:nil
                   suggestions:nil

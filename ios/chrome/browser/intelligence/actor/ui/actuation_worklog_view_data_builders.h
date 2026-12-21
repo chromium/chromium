@@ -28,17 +28,19 @@ ActuationWorklogChip* ActuationWorklogChipForToolType(
 IntelligenceHeaderItem* ActuationHeaderCloseItem();
 
 // Returns the header content of a task titled `task_title` in `task_state`.
-// While the task runs, the minimized header shows `current_step` below the
-// task title. Otherwise, a status message replaces the title and the task title
-// moves below it. A minimized task waiting on the user also shows a button
-// revealing the intervention, unless `intervention_action`, an action of the
-// pending intervention, is set, in which case it shows a button triggering
+// Compact and expanded headers show `task_title` above `task_domain` (when
+// non-nil). While the task runs, the minimized header shows `current_step`
+// below the task title. Otherwise, a status message replaces the title and the
+// task title moves below it. A minimized task waiting on the user also shows a
+// button revealing the intervention, unless `intervention_action`, an action of
+// the pending intervention, is set, in which case it shows a button triggering
 // that action instead. The primary button pauses a pausable task, and stops
 // any other task.
 ActuationHeaderContentVariants* ActuationHeaderContentVariantsForTask(
     NSString* task_title,
     actor::ActorTaskState task_state,
     NSString* current_step,
+    NSString* task_domain,
     ActuationInterventionAction* intervention_action = nil);
 
 // Returns the item asking the user the non-empty `question`, introduced by the

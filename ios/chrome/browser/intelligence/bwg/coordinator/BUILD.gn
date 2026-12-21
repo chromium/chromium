@@ -178,11 +178,14 @@ source_set("actor_task_store") {
     ":actuation_worklog_builders",
     "//base",
     "//components/actor/core",
+    "//components/url_formatter",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/intelligence/actor/model",
     "//ios/chrome/browser/intelligence/actor/ui",
     "//ios/chrome/browser/intelligence/bwg/coordinator/intervention",
+    "//ios/web/public",
     "//ui/base",
+    "//url",
   ]
 }
 

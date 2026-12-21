@@ -204,11 +204,12 @@ ActuationHeaderContentVariants* ActuationHeaderContentVariantsForTask(
     NSString* task_title,
     actor::ActorTaskState task_state,
     NSString* current_step,
+    NSString* task_domain,
     ActuationInterventionAction* intervention_action) {
   IntelligenceHeaderItem* primary_item = PrimaryHeaderItem(task_state);
   ActuationHeaderContent* default_content =
       [[ActuationHeaderContent alloc] initWithTitle:task_title
-                                           subtitle:nil
+                                           subtitle:task_domain
                                         primaryItem:primary_item];
   ActuationHeaderContent* minimized_content = MinimizedHeaderContent(
       task_title, task_state, current_step, primary_item);

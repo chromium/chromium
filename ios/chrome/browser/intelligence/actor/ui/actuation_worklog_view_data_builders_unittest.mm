@@ -19,6 +19,7 @@ namespace {
 
 NSString* const kTaskTitle = @"Task Title";
 NSString* const kCurrentStep = @"Clicking button";
+NSString* const kTaskDomain = @"example.com";
 
 using enum actor::ActorTaskState;
 using enum actor::ToolType;
@@ -70,7 +71,8 @@ TEST_F(ActuationWorklogViewDataBuildersTest,
     SCOPED_TRACE(static_cast<int>(expectation.state));
     ActuationHeaderContentVariants* variants =
         ActuationHeaderContentVariantsForTask(kTaskTitle, expectation.state,
-                                              kCurrentStep);
+                                              kCurrentStep,
+                                              /*task_domain=*/nil);
     for (ActuationWorklogDisplayMode mode :
          {ActuationWorklogDisplayModeMinimized,
           ActuationWorklogDisplayModeCompact,
@@ -85,12 +87,14 @@ TEST_F(ActuationWorklogViewDataBuildersTest,
 }
 
 // Tests that while the task runs, the minimized header shows the task title
-// above the current step, and the other modes only show the task title.
+// above the current step, and the compact and expanded headers show the task
+// title above the task domain (or no subtitle when the domain is nil).
 TEST_F(ActuationWorklogViewDataBuildersTest, TestHeaderContentWhileRunning) {
   for (actor::ActorTaskState state : {kInit, kActing, kReflecting}) {
     SCOPED_TRACE(static_cast<int>(state));
     ActuationHeaderContentVariants* variants =
-        ActuationHeaderContentVariantsForTask(kTaskTitle, state, kCurrentStep);
+        ActuationHeaderContentVariantsForTask(kTaskTitle, state, kCurrentStep,
+                                              kTaskDomain);
 
     ActuationHeaderContent* minimized =
         [variants contentForDisplayMode:ActuationWorklogDisplayModeMinimized];
@@ -103,13 +107,25 @@ TEST_F(ActuationWorklogViewDataBuildersTest, TestHeaderContentWhileRunning) {
       SCOPED_TRACE(mode);
       ActuationHeaderContent* content = [variants contentForDisplayMode:mode];
       EXPECT_NSEQ(content.title, kTaskTitle);
-      EXPECT_FALSE(content.subtitle);
+      EXPECT_NSEQ(content.subtitle, kTaskDomain);
+    }
+
+    ActuationHeaderContentVariants* variants_without_domain =
+        ActuationHeaderContentVariantsForTask(kTaskTitle, state, kCurrentStep,
+                                              /*task_domain=*/nil);
+    for (ActuationWorklogDisplayMode mode :
+         {ActuationWorklogDisplayModeCompact,
+          ActuationWorklogDisplayModeExpanded}) {
+      SCOPED_TRACE(mode);
+      EXPECT_FALSE(
+          [variants_without_domain contentForDisplayMode:mode].subtitle);
     }
   }
 }
 
 // Tests that the minimized header shows the status above the task title for
-// states with a status.
+// states with a status, while compact and expanded headers show the task title
+// above the task domain.
 TEST_F(ActuationWorklogViewDataBuildersTest, TestHeaderContentShowsStatus) {
   const std::pair<actor::ActorTaskState, NSString*> kStatuses[] = {
       {kWaitingOnUser,
@@ -124,7 +140,8 @@ TEST_F(ActuationWorklogViewDataBuildersTest, TestHeaderContentShowsStatus) {
   for (const auto& [state, status] : kStatuses) {
     SCOPED_TRACE(static_cast<int>(state));
     ActuationHeaderContentVariants* variants =
-        ActuationHeaderContentVariantsForTask(kTaskTitle, state, kCurrentStep);
+        ActuationHeaderContentVariantsForTask(kTaskTitle, state, kCurrentStep,
+                                              kTaskDomain);
 
     ActuationHeaderContent* minimized =
         [variants contentForDisplayMode:ActuationWorklogDisplayModeMinimized];
@@ -137,7 +154,7 @@ TEST_F(ActuationWorklogViewDataBuildersTest, TestHeaderContentShowsStatus) {
       SCOPED_TRACE(mode);
       ActuationHeaderContent* content = [variants contentForDisplayMode:mode];
       EXPECT_NSEQ(content.title, kTaskTitle);
-      EXPECT_FALSE(content.subtitle);
+      EXPECT_NSEQ(content.subtitle, kTaskDomain);
     }
   }
 }
@@ -148,7 +165,7 @@ TEST_F(ActuationWorklogViewDataBuildersTest,
        TestViewButtonOnlyInMinimizedWaitingOnUser) {
   ActuationHeaderContentVariants* waiting_variants =
       ActuationHeaderContentVariantsForTask(kTaskTitle, kWaitingOnUser,
-                                            kCurrentStep);
+                                            kCurrentStep, /*task_domain=*/nil);
   ActuationHeaderContent* minimized = [waiting_variants
       contentForDisplayMode:ActuationWorklogDisplayModeMinimized];
   ASSERT_EQ(minimized.secondaryItems.count, 1u);
@@ -172,7 +189,8 @@ TEST_F(ActuationWorklogViewDataBuildersTest,
         kFinished, kFailed}) {
     SCOPED_TRACE(static_cast<int>(state));
     ActuationHeaderContentVariants* variants =
-        ActuationHeaderContentVariantsForTask(kTaskTitle, state, kCurrentStep);
+        ActuationHeaderContentVariantsForTask(kTaskTitle, state, kCurrentStep,
+                                              /*task_domain=*/nil);
     EXPECT_EQ(
         [variants contentForDisplayMode:ActuationWorklogDisplayModeMinimized]
             .secondaryItems.count,
@@ -196,11 +214,12 @@ TEST_F(ActuationWorklogViewDataBuildersTest,
     SCOPED_TRACE(static_cast<int>(state));
     ActuationHeaderContentVariants* variants =
         ActuationHeaderContentVariantsForTask(kTaskTitle, state, kCurrentStep,
-                                              action);
+                                              /*task_domain=*/nil, action);
     ActuationHeaderContent* minimized =
         [variants contentForDisplayMode:ActuationWorklogDisplayModeMinimized];
     ActuationHeaderContent* minimized_without_action =
-        [ActuationHeaderContentVariantsForTask(kTaskTitle, state, kCurrentStep)
+        [ActuationHeaderContentVariantsForTask(kTaskTitle, state, kCurrentStep,
+                                               /*task_domain=*/nil)
             contentForDisplayMode:ActuationWorklogDisplayModeMinimized];
     EXPECT_NSEQ(minimized.title, minimized_without_action.title);
     EXPECT_NSEQ(minimized.subtitle, minimized_without_action.subtitle);
@@ -228,7 +247,8 @@ TEST_F(ActuationWorklogViewDataBuildersTest,
 
   // Without an intervention action, e.g. before the user takes over.
   EXPECT_FALSE([ActuationHeaderContentVariantsForTask(
-                    kTaskTitle, kPausedByActor, kCurrentStep)
+                    kTaskTitle, kPausedByActor, kCurrentStep,
+                    /*task_domain=*/nil)
                    contentForDisplayMode:ActuationWorklogDisplayModeMinimized]
                    .interventionAction);
 
@@ -238,8 +258,9 @@ TEST_F(ActuationWorklogViewDataBuildersTest,
           initWithIdentifier:InterventionActionIdentifier::kContinue
                        title:@"action_title"];
   ActuationHeaderContent* minimized_without_short_title =
-      [ActuationHeaderContentVariantsForTask(
-          kTaskTitle, kPausedByActor, kCurrentStep, action_without_short_title)
+      [ActuationHeaderContentVariantsForTask(kTaskTitle, kPausedByActor,
+                                             kCurrentStep, /*task_domain=*/nil,
+                                             action_without_short_title)
           contentForDisplayMode:ActuationWorklogDisplayModeMinimized];
   EXPECT_NSEQ(minimized_without_short_title.secondaryItems.firstObject.title,
               @"action_title");

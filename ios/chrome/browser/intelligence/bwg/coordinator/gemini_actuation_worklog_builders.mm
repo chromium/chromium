@@ -86,7 +86,7 @@ ActuationWorklogState* ActuationWorklogStateForBrowserActuationsBlock(
                      terminal:YES
                 headerContent:ActuationHeaderContentVariantsForTask(
                                   /*task_title=*/nil, header_state,
-                                  /*current_step=*/nil)
+                                  /*current_step=*/nil, /*task_domain=*/nil)
                       entries:entries
                  intervention:nil
                   suggestions:nil
