@@ -20,18 +20,17 @@ let lastPointerEvent: PointerEvent|null = null;
 let lastPointerEventTimeStamp = 0;
 
 // Processes a click and forwards it to `processHTMLInputElementClick` if the
-// target of `inputEvent` is indeed an HTMLInputElement.
+// target of `pointerEvent` is indeed an HTMLInputElement.
 function processWindowClickEvent(pointerEvent: PointerEvent): void {
   if (!windowClickEventListenerEnabled) {
     return;
   }
   lastPointerEvent = pointerEvent;
   lastPointerEventTimeStamp = performance.now();
-  if (!pointerEvent.target ||
-      !(pointerEvent.target instanceof HTMLInputElement)) {
+  const target = pointerEvent.composedPath()[0];
+  if (!(target instanceof HTMLInputElement)) {
     return;
   }
-  const target = pointerEvent.target as HTMLInputElement;
   const message = processHTMLInputElementClick(target, lastPointerEvent);
   if (message) {
     sendWebKitMessage(CHOOSE_FILE_INPUT_HANDLER_NAME, message);
@@ -63,8 +62,8 @@ function registerHTMLInputElementClickListener(): void {
     } catch (e) {
     }
     // The original implementation will trigger the window click event listener
-    // if `document.contains(this)` is true, hence the guards to disable the
-    // listener while already processing the click below.
+    // if `this.isConnected` is true, hence the guards to disable the listener
+    // while already processing the click below.
     windowClickEventListenerEnabled = false;
     originalHTMLInputElementClick.call(this);
     windowClickEventListenerEnabled = true;

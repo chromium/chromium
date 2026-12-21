@@ -140,7 +140,7 @@ ChooseFileJavaScriptFeature::ChooseFileJavaScriptFeature()
     : JavaScriptFeature(web::ContentWorld::kPageContentWorld,
                         {FeatureScript::CreateWithFilename(
                             kChooseFileScript,
-                            FeatureScript::InjectionTime::kDocumentEnd,
+                            FeatureScript::InjectionTime::kDocumentStart,
                             FeatureScript::TargetFrames::kAllFrames)}) {}
 
 ChooseFileJavaScriptFeature::~ChooseFileJavaScriptFeature() = default;

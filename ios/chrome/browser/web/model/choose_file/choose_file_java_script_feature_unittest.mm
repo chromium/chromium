@@ -188,6 +188,28 @@ class ChooseFileJavaScriptFeatureTest
     return tab_helper ? tab_helper->ResetLastChooseFileEvent() : std::nullopt;
   }
 
+  // Triggers a direct composed click or `input.click()` (per `GetParam()`) on
+  // the element returned by `target_expression` and verifies that a single PDF
+  // `ChooseFileEvent` is recorded.
+  void TriggerClickAndExpectPdfEvent(NSString* target_expression) {
+    base::HistogramTester histogram_tester;
+    NSString* action =
+        GetParam().test_simulated_click
+            ? @"input.click();"
+            : @"input.dispatchEvent("
+              @"new PointerEvent('click', {bubbles: true, composed: true}));";
+    NSString* script =
+        [NSString stringWithFormat:@"(() => { const input = %@; %@ })();",
+                                   target_expression, action];
+    web::test::ExecuteJavaScriptForFeature(web_state(), script,
+                                           java_script_feature_.get());
+    histogram_tester.ExpectTotalCount("IOS.Web.FileInput.Clicked", 1);
+    const std::optional<ChooseFileEvent> event = ResetLastChooseFileEvent();
+    ASSERT_TRUE(event.has_value());
+    EXPECT_EQ(std::vector<std::string>{"application/pdf"},
+              event->accept_mime_types);
+  }
+
   base::test::ScopedFeatureList feature_list_;
   std::unique_ptr<ChooseFileJavaScriptFeature> java_script_feature_;
   web::ScopedTestingWebClient web_client_;
@@ -571,6 +593,38 @@ TEST_P(ChooseFileJavaScriptFeatureTest, TestResetLastChooseFileEventCapture) {
     EXPECT_EQ(expected_capture_type, event->capture);
     EXPECT_FALSE(ResetLastChooseFileEvent());
   }
+}
+
+// Tests that a click on a file input inside an open shadow root is recorded
+// once with its `accept` filter.
+TEST_P(ChooseFileJavaScriptFeatureTest, RecordsClickInOpenShadowDom) {
+  NSString* html =
+      @"<html><body><div id='host'></div><script>"
+      @"const root = "
+      @"  document.getElementById('host').attachShadow({mode: 'open'});"
+      @"root.innerHTML = "
+      @"  '<input type=\"file\" id=\"choose_file\" "
+      @"          accept=\"application/pdf\"/>';"
+      @"</script></body></html>";
+  web::test::LoadHtml(html, web_state());
+  TriggerClickAndExpectPdfEvent(@"document.getElementById('host').shadowRoot"
+                                @".getElementById('choose_file')");
+}
+
+// Tests that a click on a file input is recorded with its `accept` filter even
+// when a script in `<head>` stops immediate propagation of `click` events on
+// `window` in the capture phase.
+TEST_P(ChooseFileJavaScriptFeatureTest,
+       RecordsClickDespiteEarlyStopImmediatePropagation) {
+  NSString* html =
+      @"<html><head><script>"
+      @"window.addEventListener('click', "
+      @"  e => e.stopImmediatePropagation(), {capture: true});"
+      @"</script></head><body>"
+      @"<input type='file' id='choose_file' accept='application/pdf'/>"
+      @"</body></html>";
+  web::test::LoadHtml(html, web_state());
+  TriggerClickAndExpectPdfEvent(@"document.getElementById('choose_file')");
 }
 
 INSTANTIATE_TEST_SUITE_P(
