@@ -322,10 +322,9 @@ class MEDIA_EXPORT MediaDrmBridge : public ContentDecryptionModule,
   // Called when key statuses of session are changed. |is_key_release| is set to
   // true when releasing keys. Some of the MediaDrm key status codes should be
   // mapped to CDM key status differently (e.g. EXPIRE -> RELEASED).
-  void OnSessionKeysChange(JNIEnv* env,
-                           jni_zero::JavaRef<jbyteArray> j_session_id,
-                           // List<KeyStatus>
-                           jni_zero::JavaRef<jobjectArray> j_keys_info,
+  void OnSessionKeysChange(std::string&& session_id,
+                           const std::vector<std::vector<uint8_t>>& key_ids,
+                           const std::vector<int32_t>& status_codes,
                            bool has_additional_usable_key,
                            bool is_key_release);
 

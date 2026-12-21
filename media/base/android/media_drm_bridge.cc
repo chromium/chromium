@@ -9,12 +9,14 @@
 
 #include <algorithm>
 #include <memory>
+#include <ranges>
 #include <utility>
 
 #include "base/android/android_info.h"
 #include "base/android/callback_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/containers/to_vector.h"
 #include "base/feature_list.h"
@@ -42,6 +44,7 @@
 #include "media/base/media_switches.h"
 #include "media/base/provision_fetcher.h"
 #include "media/cdm/clear_key_cdm_common.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/widevine/cdm/widevine_cdm_common.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -931,39 +934,29 @@ void MediaDrmBridge::OnSessionClosed(JNIEnv* env,
               static_cast<MediaDrmCdmSessionClosedReason>(j_reason))));
 }
 
-void MediaDrmBridge::OnSessionKeysChange(JNIEnv* env,
-                                         JavaRef<jbyteArray> j_session_id,
-                                         JavaRef<jobjectArray> j_keys_info,
-                                         bool has_additional_usable_key,
-                                         bool is_key_release) {
+void MediaDrmBridge::OnSessionKeysChange(
+    std::string&& session_id,
+    const std::vector<std::vector<uint8_t>>& key_ids,
+    const std::vector<int32_t>& status_codes,
+    bool has_additional_usable_key,
+    bool is_key_release) {
   DCHECK(task_runner_->BelongsToCurrentThread());
   DVLOG(2) << __func__;
+  CHECK_EQ(key_ids.size(), status_codes.size());
+  DCHECK(!key_ids.empty());
 
-  CdmKeysInfo cdm_keys_info;
+  CdmKeysInfo cdm_keys_info = base::ToVector(
+      std::views::zip(key_ids, status_codes),
+      [is_key_release](const auto& entry) {
+        const auto& [key_id, status_code] = entry;
+        DCHECK(!key_id.empty());
+        CdmKeyInformation::KeyStatus key_status = ConvertKeyStatus(
+            static_cast<KeyStatus>(status_code), is_key_release);
+        DVLOG(2) << "OnSessionKeysChange Key status change: "
+                 << base::HexEncode(key_id) << ", " << key_status;
+        return std::make_unique<CdmKeyInformation>(key_id, key_status, 0);
+      });
 
-  jni_zero::JArrayView<jobject> j_keys_info_array = j_keys_info.CreateView(env);
-  DCHECK_GT(j_keys_info_array.length(), 0);
-
-  for (auto j_key_status : j_keys_info_array) {
-    ScopedJavaLocalRef<jbyteArray> j_key_id =
-        Java_KeyStatus_getKeyId(env, j_key_status);
-    std::vector<uint8_t> key_id;
-    JavaByteArrayToByteVector(env, j_key_id, &key_id);
-    DCHECK(!key_id.empty());
-
-    int32_t j_status_code = Java_KeyStatus_getStatusCode(env, j_key_status);
-    CdmKeyInformation::KeyStatus key_status =
-        ConvertKeyStatus(static_cast<KeyStatus>(j_status_code), is_key_release);
-
-    DVLOG(2) << __func__ << " Key status change: " << base::HexEncode(key_id)
-             << ", " << key_status;
-
-    cdm_keys_info.push_back(
-        std::make_unique<CdmKeyInformation>(key_id, key_status, 0));
-  }
-
-  std::string session_id;
-  JavaByteArrayToString(env, j_session_id, &session_id);
   if (is_key_release) {
     sessions_with_keys_.erase(session_id);
   } else if (std::ranges::any_of(cdm_keys_info, [](const auto& key_info) {

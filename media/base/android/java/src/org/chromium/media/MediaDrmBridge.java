@@ -202,37 +202,6 @@ public class MediaDrmBridge {
         }
     }
 
-    /** An equivalent of MediaDrm.KeyStatus, which is only available on M+. */
-    private static class KeyStatus {
-        private final byte[] mKeyId;
-        private final int mStatusCode;
-
-        private KeyStatus(byte[] keyId, int statusCode) {
-            mKeyId = keyId;
-            mStatusCode = statusCode;
-        }
-
-        @CalledByNative
-        private byte[] getKeyId() {
-            return mKeyId;
-        }
-
-        @CalledByNative
-        private int getStatusCode() {
-            return mStatusCode;
-        }
-    }
-
-    /**
-     * Creates a placeholder single element list of KeyStatus with a placeholder key ID and the
-     * specified keyStatus.
-     */
-    private static List<KeyStatus> getPlaceholderKeysInfo(int statusCode) {
-        List<KeyStatus> keysInfo = new ArrayList<KeyStatus>();
-        keysInfo.add(new KeyStatus(PLACEHOLDER_KEY_ID, statusCode));
-        return keysInfo;
-    }
-
     private static @Nullable UUID getUuidFromBytes(byte[] data) {
         if (data.length != 16) {
             return null;
@@ -1270,7 +1239,8 @@ public class MediaDrmBridge {
                 // report with placeholder key IDs.
                 onSessionKeysChange(
                         sessionId,
-                        getPlaceholderKeysInfo(MediaDrm.KeyStatus.STATUS_EXPIRED).toArray(),
+                        new byte[][] {PLACEHOLDER_KEY_ID},
+                        new int[] {MediaDrm.KeyStatus.STATUS_EXPIRED},
                         /* hasAdditionalUsableKey= */ false,
                         /* isKeyRelease= */ true);
                 return;
@@ -1756,7 +1726,8 @@ public class MediaDrmBridge {
 
     private void onSessionKeysChange(
             final SessionId sessionId,
-            final Object[] keysInfo,
+            final byte[][] keyIds,
+            final int[] statusCodes,
             final boolean hasAdditionalUsableKey,
             final boolean isKeyRelease) {
         byte[] emeId = sessionId.emeId();
@@ -1766,7 +1737,8 @@ public class MediaDrmBridge {
                                 .onSessionKeysChange(
                                         nativePtr,
                                         emeId,
-                                        keysInfo,
+                                        keyIds,
+                                        statusCodes,
                                         hasAdditionalUsableKey,
                                         isKeyRelease));
     }
@@ -1897,14 +1869,6 @@ public class MediaDrmBridge {
     }
 
     private class KeyStatusChangeListener implements MediaDrm.OnKeyStatusChangeListener {
-        private List<KeyStatus> getKeysInfo(List<MediaDrm.KeyStatus> keyInformation) {
-            List<KeyStatus> keysInfo = new ArrayList<KeyStatus>();
-            for (MediaDrm.KeyStatus keyStatus : keyInformation) {
-                keysInfo.add(new KeyStatus(keyStatus.getKeyId(), keyStatus.getStatusCode()));
-            }
-            return keysInfo;
-        }
-
         @Override
         public void onKeyStatusChange(
                 MediaDrm md,
@@ -1927,13 +1891,17 @@ public class MediaDrmBridge {
             }
 
             boolean isKeyRelease = sessionInfo.keyType() == MediaDrm.KEY_TYPE_RELEASE;
+            int count = keyInformation.size();
+            byte[][] keyIds = new byte[count][];
+            int[] statusCodes = new int[count];
+            for (int i = 0; i < count; i++) {
+                MediaDrm.KeyStatus keyStatus = keyInformation.get(i);
+                keyIds[i] = keyStatus.getKeyId();
+                statusCodes[i] = keyStatus.getStatusCode();
+            }
 
-            Log.i(TAG, "KeysStatusChange(%s): %b", sessionId, hasNewUsableKey);
-            onSessionKeysChange(
-                    sessionId,
-                    getKeysInfo(keyInformation).toArray(),
-                    hasNewUsableKey,
-                    isKeyRelease);
+            Log.d(TAG, "KeysStatusChange(%s): %b", sessionId, hasNewUsableKey);
+            onSessionKeysChange(sessionId, keyIds, statusCodes, hasNewUsableKey, isKeyRelease);
         }
     }
 
@@ -1950,7 +1918,7 @@ public class MediaDrmBridge {
                 return;
             }
 
-            Log.i(TAG, "ExpirationUpdate(%s): %tF %tT", sessionId, expirationTime, expirationTime);
+            Log.d(TAG, "ExpirationUpdate(%s): %tF %tT", sessionId, expirationTime, expirationTime);
             onSessionExpirationUpdate(sessionId, expirationTime);
         }
     }
@@ -2009,8 +1977,9 @@ public class MediaDrmBridge {
 
         void onSessionKeysChange(
                 long nativeMediaDrmBridge,
-                byte[] emeSessionId,
-                Object[] keysInfo,
+                @JniType("std::string") byte[] emeSessionId,
+                @JniType("std::vector<std::vector<uint8_t>>") byte[][] keyIds,
+                @JniType("std::vector<int32_t>") int[] statusCodes,
                 boolean hasAdditionalUsableKey,
                 boolean isKeyRelease);
 
