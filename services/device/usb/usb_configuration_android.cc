@@ -16,8 +16,8 @@ namespace device {
 // static
 mojom::UsbConfigurationInfoPtr UsbConfigurationAndroid::Convert(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> usb_configuration) {
-  ScopedJavaLocalRef<jobject> wrapper =
+    jni_zero::JavaRef<JUsbConfiguration> usb_configuration) {
+  ScopedJavaLocalRef<JChromeUsbConfiguration> wrapper =
       Java_ChromeUsbConfiguration_create(env, usb_configuration);
 
   mojom::UsbConfigurationInfoPtr config = BuildUsbConfigurationInfoPtr(
@@ -26,9 +26,13 @@ mojom::UsbConfigurationInfoPtr UsbConfigurationAndroid::Convert(
       Java_ChromeUsbConfiguration_isRemoteWakeup(env, wrapper),
       Java_ChromeUsbConfiguration_getMaxPower(env, wrapper));
 
-  ScopedJavaLocalRef<jobjectArray> interfaces_array =
-      Java_ChromeUsbConfiguration_getInterfaces(env, wrapper);
-  jni_zero::JArrayView<jobject> interfaces = interfaces_array.CreateView(env);
+  // Java_ChromeUsbConfiguration_getInterfaces() returns UsbInterface[] as
+  // jobjectArray, which does not implicitly convert to JArray<JUsbInterface>.
+  ScopedJavaLocalRef<JArray<JUsbInterface>> interfaces_array =
+      Java_ChromeUsbConfiguration_getInterfaces(env, wrapper)
+          .As<JArray<JUsbInterface>>();
+  jni_zero::JArrayView<JUsbInterface> interfaces =
+      interfaces_array.CreateView(env);
   config->interfaces.reserve(interfaces.size());
   for (auto interface : interfaces) {
     config->interfaces.push_back(UsbInterfaceAndroid::Convert(env, interface));

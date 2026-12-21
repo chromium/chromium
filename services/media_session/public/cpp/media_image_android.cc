@@ -32,14 +32,15 @@ ScopedJavaLocalRef<jobjectArray> MediaImage::ToJavaArray(
   base::android::CheckException(env);
 
   for (size_t i = 0; i < images.size(); ++i) {
-    ScopedJavaLocalRef<jobject> item = images[i].CreateJavaObject(env);
+    ScopedJavaLocalRef<JMediaImage> item = images[i].CreateJavaObject(env);
     env->SetObjectArrayElement(joa, i, item.obj());
   }
   return jni_zero::AdoptRef(env, joa);
 }
 
-ScopedJavaLocalRef<jobject> MediaImage::CreateJavaObject(JNIEnv* env) const {
-  ScopedJavaLocalRef<jobject> j_src(url::GURLAndroid::FromNativeGURL(env, src));
+ScopedJavaLocalRef<JMediaImage> MediaImage::CreateJavaObject(
+    JNIEnv* env) const {
+  ScopedJavaLocalRef<JGURL> j_src(url::GURLAndroid::FromNativeGURL(env, src));
   ScopedJavaLocalRef<jstring> j_type(
       base::android::ConvertUTF16ToJavaString(env, type));
 
@@ -52,7 +53,7 @@ ScopedJavaLocalRef<jobject> MediaImage::CreateJavaObject(JNIEnv* env) const {
 
   // Create an Android Rect for each size and store it in the array.
   for (size_t i = 0; i < sizes.size(); ++i) {
-    ScopedJavaLocalRef<jobject> item =
+    ScopedJavaLocalRef<JRect> item =
         Java_MediaImage_createRect(env, sizes[i].width(), sizes[i].height());
     env->SetObjectArrayElement(joa, i, item.obj());
   }
@@ -63,7 +64,7 @@ ScopedJavaLocalRef<jobject> MediaImage::CreateJavaObject(JNIEnv* env) const {
 
 // static
 MediaImage MediaImage::FromJavaObject(JNIEnv* env,
-                                      jni_zero::JavaRef<jobject> j_image) {
+                                      jni_zero::JavaRef<JMediaImage> j_image) {
   MediaImage image;
   if (!j_image) {
     return image;

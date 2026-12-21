@@ -93,10 +93,8 @@ if (is_win || ((is_linux || is_chromeos) && use_udev) || is_mac || is_android) {
         "serial_io_handler_android.h",
       ]
 
-      deps += [
-        ":jni_headers",
-        "//device/base",
-      ]
+      public_deps += [ ":jni_headers" ]
+      deps += [ "//device/base" ]
     }
 
     if (is_posix) {

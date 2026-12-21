@@ -64,7 +64,7 @@ static_library("usb") {
       "usb_service_android.h",
     ]
 
-    deps += [ ":jni_headers" ]
+    public_deps += [ ":jni_headers" ]
   }
 
   if (is_win) {

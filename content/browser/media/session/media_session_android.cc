@@ -202,7 +202,7 @@ void MediaSessionAndroid::RequestSystemAudioFocus(JNIEnv* env) {
 
 void MediaSessionAndroid::GetMediaImageBitmap(
     JNIEnv* env,
-    JavaRef<jobject> j_media_image,
+    JavaRef<JMediaImage> j_media_image,
     int minimum_size_px,
     int desired_size_px,
     JavaRef<JCallback<JBitmap>> j_callback) {

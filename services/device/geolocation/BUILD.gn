@@ -72,7 +72,7 @@ source_set("geolocation") {
       "location_provider_android.cc",
       "location_provider_android.h",
     ]
-    deps += [ ":geolocation_jni_headers" ]
+    public_deps += [ ":geolocation_jni_headers" ]
   } else {
     sources += [
       "location_coarsener.cc",

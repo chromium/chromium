@@ -21,8 +21,9 @@ source_set("android") {
     "sequence_checker_helper.h",
   ]
 
+  public_deps = [ ":jni_headers" ]
+
   deps = [
-    ":jni_headers",
     ":mojom",
     "//base",
     "//components/optimization_guide/core:core_util",
@@ -40,9 +41,11 @@ source_set("test_support") {
     "on_device_model_bridge_native_unittest_helper.cc",
     "on_device_model_bridge_native_unittest_helper.h",
   ]
-  deps = [
+  public_deps = [
     ":android",
     ":native_j_unittests_jni_headers",
+  ]
+  deps = [
     "//base",
     "//components/optimization_guide/proto:optimization_guide_proto",
   ]

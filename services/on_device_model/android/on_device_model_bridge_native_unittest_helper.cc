@@ -145,7 +145,8 @@ OnDeviceModelBridgeNativeUnitTestSettings::
     ~OnDeviceModelBridgeNativeUnitTestSettings() = default;
 
 void OnDeviceModelBridgeNativeUnitTestSettings::Init(
-    jni_zero::ScopedJavaGlobalRef<jobject>* java_helper) {
+    jni_zero::ScopedJavaGlobalRef<JOnDeviceModelBridgeNativeUnitTestHelper>*
+        java_helper) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   java_settings_ =
       Java_OnDeviceModelBridgeNativeUnitTestHelper_getMockAiCoreSettings(

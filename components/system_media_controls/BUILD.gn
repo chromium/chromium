@@ -32,11 +32,13 @@ component("system_media_controls") {
 
   deps = [
     "//base",
-    "//services/media_session/public/cpp",
     "//ui/gfx",
   ]
 
-  public_deps = [ "//skia" ]
+  public_deps = [
+    "//services/media_session/public/cpp",
+    "//skia",
+  ]
 
   if (is_win) {
     sources = [

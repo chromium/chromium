@@ -71,7 +71,7 @@ source_set("lib") {
   ]
 
   if (is_android) {
-    deps += [ ":device_service_jni_headers" ]
+    public_deps += [ ":device_service_jni_headers" ]
   } else {
     if (!(is_ios && target_platform == "tvos")) {
       deps += [ "//services/device/battery" ]

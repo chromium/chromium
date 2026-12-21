@@ -33,8 +33,8 @@ namespace device {
 scoped_refptr<UsbDeviceAndroid> UsbDeviceAndroid::Create(
     JNIEnv* env,
     base::WeakPtr<UsbServiceAndroid> service,
-    JavaRef<jobject> usb_device) {
-  ScopedJavaLocalRef<jobject> wrapper =
+    JavaRef<JUsbDevice> usb_device) {
+  ScopedJavaLocalRef<JChromeUsbDevice> wrapper =
       Java_ChromeUsbDevice_create(env, usb_device);
 
   std::u16string manufacturer_string;
@@ -87,7 +87,7 @@ void UsbDeviceAndroid::Open(OpenCallback callback) {
   scoped_refptr<UsbDeviceHandle> device_handle;
   if (service_) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    ScopedJavaLocalRef<jobject> connection =
+    ScopedJavaLocalRef<JUsbDeviceConnection> connection =
         service_->OpenDevice(env, j_object_);
     if (!connection.is_null()) {
       device_handle = UsbDeviceHandleAndroid::Create(env, this, connection);
@@ -114,7 +114,7 @@ UsbDeviceAndroid::UsbDeviceAndroid(JNIEnv* env,
                                    const std::u16string& manufacturer_string,
                                    const std::u16string& product_string,
                                    const std::u16string& serial_number,
-                                   JavaRef<jobject> wrapper)
+                                   JavaRef<JChromeUsbDevice> wrapper)
     : UsbDevice(usb_version,
                 device_class,
                 device_subclass,
@@ -134,9 +134,14 @@ UsbDeviceAndroid::UsbDeviceAndroid(JNIEnv* env,
       device_id_(Java_ChromeUsbDevice_getDeviceId(env, wrapper)),
       service_(service),
       j_object_(wrapper) {
-  ScopedJavaLocalRef<jobjectArray> configs_array =
-      Java_ChromeUsbDevice_getConfigurations(env, j_object_);
-  jni_zero::JArrayView<jobject> configs = configs_array.CreateView(env);
+  // Java_ChromeUsbDevice_getConfigurations() returns UsbConfiguration[] as
+  // jobjectArray, which does not implicitly convert to
+  // JArray<JUsbConfiguration>.
+  ScopedJavaLocalRef<JArray<JUsbConfiguration>> configs_array =
+      Java_ChromeUsbDevice_getConfigurations(env, j_object_)
+          .As<JArray<JUsbConfiguration>>();
+  jni_zero::JArrayView<JUsbConfiguration> configs =
+      configs_array.CreateView(env);
   device_info_->configurations.reserve(configs.size());
   for (auto config : configs) {
     device_info_->configurations.push_back(

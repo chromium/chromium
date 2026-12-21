@@ -52,7 +52,7 @@ HidServiceAndroid::~HidServiceAndroid() {
 
   auto pending_connects = std::move(pending_connects_);
   for (auto& [id, callback] : pending_connects) {
-    std::move(callback).Run(jni_zero::ScopedJavaLocalRef<jobject>());
+    std::move(callback).Run(nullptr);
   }
 }
 
@@ -87,7 +87,7 @@ void HidServiceAndroid::Connect(const std::string& device_guid,
 
 void HidServiceAndroid::OnConnectComplete(
     int32_t callback_id,
-    jni_zero::JavaRef<jobject> j_connection) {
+    jni_zero::JavaRef<JChromeHidConnection> j_connection) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   auto it = pending_connects_.find(callback_id);
   if (it == pending_connects_.end()) {
@@ -98,7 +98,8 @@ void HidServiceAndroid::OnConnectComplete(
   pending_connects_.erase(it);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaGlobalRef<jobject> j_connection_ref(env, j_connection);
+  jni_zero::ScopedJavaGlobalRef<JChromeHidConnection> j_connection_ref(
+      env, j_connection);
   std::move(helper).Run(std::move(j_connection_ref));
 }
 
@@ -107,7 +108,7 @@ void HidServiceAndroid::CreateConnectionAndRunCallback(
     bool allow_protected_reports,
     bool allow_fido_reports,
     ConnectCallback callback,
-    jni_zero::JavaRef<jobject> j_connection) {
+    jni_zero::JavaRef<JChromeHidConnection> j_connection) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   if (!j_connection) {
@@ -116,7 +117,8 @@ void HidServiceAndroid::CreateConnectionAndRunCallback(
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaGlobalRef<jobject> j_connection_ref(env, j_connection);
+  jni_zero::ScopedJavaGlobalRef<JChromeHidConnection> j_connection_ref(
+      env, j_connection);
   auto connection = base::MakeRefCounted<HidConnectionAndroid>(
       std::move(device_info), allow_protected_reports, allow_fido_reports,
       std::move(j_connection_ref));
@@ -129,7 +131,7 @@ base::WeakPtr<HidService> HidServiceAndroid::GetWeakPtr() {
 }
 
 void HidServiceAndroid::OnDeviceAdded(
-    jni_zero::JavaRef<jobject> j_device,
+    jni_zero::JavaRef<JHidDevice> j_device,
     int32_t device_id,
     int32_t vendor_id,
     int32_t product_id,
@@ -184,7 +186,7 @@ void HidServiceAndroid::OnDeviceAdded(
       /*serial_number=*/serial_number, bus_type, report_descriptor);
 
   java_devices_by_guid_[device_info->device_guid()] =
-      jni_zero::ScopedJavaGlobalRef<jobject>(j_device);
+      jni_zero::ScopedJavaGlobalRef<JHidDevice>(j_device);
   AddDevice(device_info);
 }
 

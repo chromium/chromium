@@ -10,6 +10,7 @@
 #include <string>
 
 #include "services/device/time_zone_monitor/time_zone_monitor.h"
+#include "services/device/time_zone_monitor/time_zone_monitor_jni_headers/TimeZoneMonitor_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace device {
@@ -28,7 +29,7 @@ class TimeZoneMonitorAndroid : public TimeZoneMonitor {
 
  private:
   // Java provider of system time zone change notifications.
-  jni_zero::ScopedJavaGlobalRef<jobject> impl_;
+  jni_zero::ScopedJavaGlobalRef<JTimeZoneMonitor> impl_;
 };
 
 }  // namespace device

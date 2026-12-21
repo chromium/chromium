@@ -16,6 +16,7 @@
 
 #include <jni.h>
 
+#include "services/media_session/public/cpp/android/media_session_jni_headers/MediaMetadata_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -34,7 +35,8 @@ struct COMPONENT_EXPORT(MEDIA_SESSION_BASE_CPP) MediaMetadata {
 
 #if BUILDFLAG(IS_ANDROID)
   // Creates a Java MediaMetadata instance and returns the JNI ref.
-  jni_zero::ScopedJavaLocalRef<jobject> CreateJavaObject(JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<JMediaMetadata> CreateJavaObject(
+      JNIEnv* env) const;
 #endif
 
   // Title associated to the MediaSession.

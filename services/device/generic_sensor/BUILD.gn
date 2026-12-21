@@ -67,7 +67,7 @@ source_set("generic_sensor") {
       "platform_sensor_provider_android.cc",
       "platform_sensor_provider_android.h",
     ]
-    deps += [ ":jni_headers" ]
+    public_deps += [ ":jni_headers" ]
   }
 
   if (is_mac) {

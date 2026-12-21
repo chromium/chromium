@@ -32,12 +32,12 @@ class PowerSaveBlocker::Delegate {
   ~Delegate();
 
   // Does the actual work to apply or remove the desired power save block.
-  void ApplyBlock(ScopedJavaGlobalRef<jobject> container_view);
+  void ApplyBlock(ScopedJavaGlobalRef<JView> container_view);
   void ApplyWakeLock();
 
  private:
   mojom::WakeLockType type_;
-  ScopedJavaGlobalRef<jobject> java_power_save_blocker_;
+  ScopedJavaGlobalRef<JPowerSaveBlocker> java_power_save_blocker_;
 
   SEQUENCE_CHECKER(sequence_checker_);
 
@@ -54,7 +54,7 @@ PowerSaveBlocker::Delegate::Delegate(mojom::WakeLockType type) : type_(type) {
 PowerSaveBlocker::Delegate::~Delegate() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  ScopedJavaLocalRef<jobject> obj(java_power_save_blocker_);
+  ScopedJavaLocalRef<JPowerSaveBlocker> obj(java_power_save_blocker_);
   // removeBlock() releases the OS wake lock if one is held, otherwise it
   // releases a view block, so the two are dropped by separate calls.
   if (wake_lock_applied_) {
@@ -66,10 +66,10 @@ PowerSaveBlocker::Delegate::~Delegate() {
 }
 
 void PowerSaveBlocker::Delegate::ApplyBlock(
-    ScopedJavaGlobalRef<jobject> container_view) {
+    ScopedJavaGlobalRef<JView> container_view) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  ScopedJavaLocalRef<jobject> obj(java_power_save_blocker_);
+  ScopedJavaLocalRef<JPowerSaveBlocker> obj(java_power_save_blocker_);
   if (container_view.is_null()) {
     return;
   }
@@ -81,7 +81,7 @@ void PowerSaveBlocker::Delegate::ApplyBlock(
 void PowerSaveBlocker::Delegate::ApplyWakeLock() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  ScopedJavaLocalRef<jobject> obj(java_power_save_blocker_);
+  ScopedJavaLocalRef<JPowerSaveBlocker> obj(java_power_save_blocker_);
   Java_PowerSaveBlocker_applyWakeLock(AttachCurrentThread(), obj,
                                       static_cast<jint>(type_));
   wake_lock_applied_ = true;
@@ -99,7 +99,7 @@ PowerSaveBlocker::~PowerSaveBlocker() = default;
 void PowerSaveBlocker::InitDisplaySleepBlocker(ui::ViewAndroid* view_android) {
   DCHECK(view_android);
   delegate_.AsyncCall(&PowerSaveBlocker::Delegate::ApplyBlock)
-      .WithArgs(ScopedJavaGlobalRef<jobject>(view_android->GetContainerView()));
+      .WithArgs(ScopedJavaGlobalRef<JView>(view_android->GetContainerView()));
 }
 
 void PowerSaveBlocker::InitWithoutContext() {

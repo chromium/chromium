@@ -13,7 +13,8 @@
 namespace on_device_model {
 
 // static
-jni_zero::ScopedJavaLocalRef<jobject> OnDeviceModelBridge::CreateSession(
+jni_zero::ScopedJavaLocalRef<JAiCoreSessionWrapper>
+OnDeviceModelBridge::CreateSession(
     optimization_guide::proto::ModelExecutionFeature feature,
     on_device_model::mojom::SessionParamsPtr params) {
   CHECK_NE(feature, optimization_guide::proto::ModelExecutionFeature::
@@ -29,7 +30,7 @@ jni_zero::ScopedJavaLocalRef<jobject> OnDeviceModelBridge::CreateSession(
 }
 
 // static
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JAiCoreModelDownloaderWrapper>
 OnDeviceModelBridge::CreateModelDownloader(
     optimization_guide::proto::ModelExecutionFeature feature,
     on_device_model::mojom::DownloaderParamsPtr params) {

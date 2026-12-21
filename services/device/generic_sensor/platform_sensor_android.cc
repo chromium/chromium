@@ -28,7 +28,8 @@ namespace device {
 // never copy a JNI global reference.
 class PlatformSensorAndroid::JavaSensorController {
  public:
-  explicit JavaSensorController(jni_zero::ScopedJavaGlobalRef<jobject> j_object)
+  explicit JavaSensorController(
+      jni_zero::ScopedJavaGlobalRef<JPlatformSensor> j_object)
       : j_object_(std::move(j_object)) {}
 
   JavaSensorController(const JavaSensorController&) = delete;
@@ -44,7 +45,7 @@ class PlatformSensorAndroid::JavaSensorController {
   }
 
  private:
-  const jni_zero::ScopedJavaGlobalRef<jobject> j_object_;
+  const jni_zero::ScopedJavaGlobalRef<JPlatformSensor> j_object_;
 };
 
 // static
@@ -52,7 +53,7 @@ scoped_refptr<PlatformSensorAndroid> PlatformSensorAndroid::Create(
     mojom::SensorType type,
     SensorReadingSharedBuffer* reading_buffer,
     base::WeakPtr<PlatformSensorProvider> provider,
-    JavaRef<jobject> java_provider) {
+    JavaRef<JPlatformSensorProvider> java_provider) {
   auto sensor = base::MakeRefCounted<PlatformSensorAndroid>(
       type, reading_buffer, std::move(provider));
   JNIEnv* env = AttachCurrentThread();
@@ -157,7 +158,7 @@ void PlatformSensorAndroid::UpdatePlatformSensorReading(JNIEnv*,
 }
 
 void PlatformSensorAndroid::SimulateSensorEventFromJavaForTesting(
-    jni_zero::ScopedJavaGlobalRef<jobject> j_object_,
+    jni_zero::ScopedJavaGlobalRef<JPlatformSensor> j_object_,
     int32_t reading_values_length) {
   Java_PlatformSensor_simulateSensorEventForTesting(  // IN-TEST
       AttachCurrentThread(), j_object_, reading_values_length);

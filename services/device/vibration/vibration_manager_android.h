@@ -5,8 +5,7 @@
 #ifndef SERVICES_DEVICE_VIBRATION_VIBRATION_MANAGER_ANDROID_H_
 #define SERVICES_DEVICE_VIBRATION_VIBRATION_MANAGER_ANDROID_H_
 
-#include <jni.h>
-
+#include "services/device/vibration/android/vibration_jni_headers/VibrationManagerAndroid_shared_jni.h"
 #include "services/device/vibration/vibration_manager_impl.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -30,7 +29,7 @@ class VibrationManagerAndroid : public VibrationManagerImpl {
   void PlatformCancel() override;
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> impl_;
+  jni_zero::ScopedJavaGlobalRef<JVibrationManagerAndroid> impl_;
 };
 
 }  // namespace device

@@ -99,7 +99,7 @@ source_set("hid") {
       "hid_service_android.cc",
       "hid_service_android.h",
     ]
-    deps += [ ":jni_headers" ]
+    public_deps = [ ":jni_headers" ]
   }
 }
 

@@ -14,6 +14,7 @@
 
 #include <jni.h>
 
+#include "services/media_session/public/cpp/android/media_session_jni_headers/MediaPosition_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -45,7 +46,8 @@ struct COMPONENT_EXPORT(MEDIA_SESSION_BASE_CPP) MediaPosition {
 
 #if BUILDFLAG(IS_ANDROID)
   // Creates a Java MediaPosition instance and returns the JNI ref.
-  jni_zero::ScopedJavaLocalRef<jobject> CreateJavaObject(JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<JMediaPosition> CreateJavaObject(
+      JNIEnv* env) const;
 #endif
 
   // Return the duration of the media.

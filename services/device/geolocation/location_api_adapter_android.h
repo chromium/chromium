@@ -10,6 +10,7 @@
 #include "base/memory/singleton.h"
 #include "base/synchronization/lock.h"
 #include "base/threading/thread_checker.h"
+#include "services/device/geolocation/geolocation_jni_headers/LocationProviderAdapter_shared_jni.h"
 #include "services/device/public/mojom/geoposition.mojom.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -69,7 +70,8 @@ class LocationApiAdapterAndroid {
   // Calls |on_geoposition_callback_| with the new location.
   void NotifyNewGeoposition(mojom::GeopositionResultPtr result);
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_location_provider_adapter_;
+  jni_zero::ScopedJavaGlobalRef<JLocationProviderAdapter>
+      java_location_provider_adapter_;
 
   // Valid between Start() and Stop().
   OnGeopositionCB on_geoposition_callback_;

@@ -17,6 +17,7 @@
 
 #include <jni.h>
 
+#include "services/media_session/public/cpp/android/media_session_jni_headers/MediaImage_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -39,11 +40,11 @@ struct COMPONENT_EXPORT(MEDIA_SESSION_BASE_CPP) MediaImage {
       const std::vector<MediaImage>& images);
 
   // Creates a Java MediaImage instance and returns the JNI ref.
-  jni_zero::ScopedJavaLocalRef<jobject> CreateJavaObject(JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<JMediaImage> CreateJavaObject(JNIEnv* env) const;
 
   // Creates a native MediaImage from a Java MediaImage.
   static MediaImage FromJavaObject(JNIEnv* env,
-                                   jni_zero::JavaRef<jobject> j_image);
+                                   jni_zero::JavaRef<JMediaImage> j_image);
 #endif
 
   // MUST be a valid url. If an icon doesn't have a valid URL, it will not be

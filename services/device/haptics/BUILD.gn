@@ -27,6 +27,6 @@ source_set("haptics") {
       "haptics_manager_android.h",
     ]
 
-    deps += [ "//services/device/haptics/android:haptics_jni_headers" ]
+    public_deps += [ "//services/device/haptics/android:haptics_jni_headers" ]
   }
 }

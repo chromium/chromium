@@ -6,6 +6,7 @@
 #define SERVICES_DEVICE_USB_USB_DEVICE_HANDLE_ANDROID_H_
 
 #include "base/memory/scoped_refptr.h"
+#include "services/device/usb/jni_headers/ChromeUsbConnection_shared_jni.h"
 #include "services/device/usb/usb_device_handle_usbfs.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -20,13 +21,13 @@ class UsbDeviceHandleAndroid : public UsbDeviceHandleUsbfs {
   static scoped_refptr<UsbDeviceHandleAndroid> Create(
       JNIEnv* env,
       scoped_refptr<UsbDevice> device,
-      jni_zero::JavaRef<jobject> usb_connection);
+      jni_zero::JavaRef<JUsbDeviceConnection> usb_connection);
 
  private:
   // |wrapper| is an instance of org.chromium.device.usb.ChromeUsbConnection.
   UsbDeviceHandleAndroid(scoped_refptr<UsbDevice> device,
                          base::ScopedFD fd,
-                         jni_zero::JavaRef<jobject> wrapper);
+                         jni_zero::JavaRef<JChromeUsbConnection> wrapper);
   ~UsbDeviceHandleAndroid() override;
 
   // UsbDeviceHandleUsbfs:
@@ -35,7 +36,7 @@ class UsbDeviceHandleAndroid : public UsbDeviceHandleUsbfs {
   void CloseConnection();
 
   // Java object org.chromium.device.usb.ChromeUsbConnection.
-  jni_zero::ScopedJavaGlobalRef<jobject> j_object_;
+  jni_zero::ScopedJavaGlobalRef<JChromeUsbConnection> j_object_;
 };
 
 }  // namespace device

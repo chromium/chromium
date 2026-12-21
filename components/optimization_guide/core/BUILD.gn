@@ -674,8 +674,8 @@ if (build_with_model_execution) {
         "model_execution/test/fake_model_broker_android.cc",
         "model_execution/test/fake_model_broker_android.h",
       ]
-      public_deps += [ ":manifest_provider" ]
-      deps += [
+      public_deps += [
+        ":manifest_provider",
         "//services/on_device_model/android",
         "//services/on_device_model/android:test_support",
       ]

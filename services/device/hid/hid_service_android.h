@@ -11,6 +11,7 @@
 #include "base/containers/flat_map.h"
 #include "base/memory/weak_ptr.h"
 #include "services/device/hid/hid_service.h"
+#include "services/device/hid/jni_headers/ChromeHidManager_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace base {
@@ -29,7 +30,7 @@ class HidServiceAndroid : public HidService {
   ~HidServiceAndroid() override;
 
   // Called from Java via JNI:
-  void OnDeviceAdded(jni_zero::JavaRef<jobject> j_device,
+  void OnDeviceAdded(jni_zero::JavaRef<JHidDevice> j_device,
                      int32_t device_id,
                      int32_t vendor_id,
                      int32_t product_id,
@@ -40,13 +41,13 @@ class HidServiceAndroid : public HidService {
                      const std::vector<uint8_t>& report_descriptor);
   void OnDeviceRemoved(int32_t device_id);
   void OnConnectComplete(int32_t callback_id,
-                         jni_zero::JavaRef<jobject> j_connection);
+                         jni_zero::JavaRef<JChromeHidConnection> j_connection);
   void OnEnumerationComplete();
   void OnAllDevicesRemoved();
 
  private:
   using ConnectHelperCallback =
-      base::OnceCallback<void(jni_zero::JavaRef<jobject>)>;
+      base::OnceCallback<void(jni_zero::JavaRef<JChromeHidConnection>)>;
 
   // HidService implementation:
   void Connect(const std::string& device_guid,
@@ -55,15 +56,16 @@ class HidServiceAndroid : public HidService {
                ConnectCallback callback) override;
   base::WeakPtr<HidService> GetWeakPtr() override;
 
-  void CreateConnectionAndRunCallback(scoped_refptr<HidDeviceInfo> device_info,
-                                      bool allow_protected_reports,
-                                      bool allow_fido_reports,
-                                      ConnectCallback callback,
-                                      jni_zero::JavaRef<jobject> j_connection);
+  void CreateConnectionAndRunCallback(
+      scoped_refptr<HidDeviceInfo> device_info,
+      bool allow_protected_reports,
+      bool allow_fido_reports,
+      ConnectCallback callback,
+      jni_zero::JavaRef<JChromeHidConnection> j_connection);
 
-  jni_zero::ScopedJavaGlobalRef<jobject> obj_;
+  jni_zero::ScopedJavaGlobalRef<JChromeHidManager> obj_;
   // Maps device_guid to the Java HidDevice reference.
-  base::flat_map<std::string, jni_zero::ScopedJavaGlobalRef<jobject>>
+  base::flat_map<std::string, jni_zero::ScopedJavaGlobalRef<JHidDevice>>
       java_devices_by_guid_;
   scoped_refptr<base::SequencedTaskRunner> task_runner_;
   uint32_t next_connect_callback_id_ = 0;

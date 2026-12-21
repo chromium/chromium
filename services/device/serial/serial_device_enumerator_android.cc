@@ -198,7 +198,7 @@ void SerialDeviceEnumeratorAndroid::RemovePortName(const std::string& name) {
 }
 
 void SerialDeviceEnumeratorAndroid::SetSerialManagerForTesting(
-    jni_zero::ScopedJavaLocalRef<jobject> j_serial_manager) {
+    jni_zero::ScopedJavaLocalRef<JChromeSerialManager> j_serial_manager) {
   j_serial_manager_.Reset(std::move(j_serial_manager));
 }
 

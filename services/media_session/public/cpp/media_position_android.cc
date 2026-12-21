@@ -9,7 +9,7 @@
 
 namespace media_session {
 
-jni_zero::ScopedJavaLocalRef<jobject> MediaPosition::CreateJavaObject(
+jni_zero::ScopedJavaLocalRef<JMediaPosition> MediaPosition::CreateJavaObject(
     JNIEnv* env) const {
   return Java_MediaPosition_create(
       env,

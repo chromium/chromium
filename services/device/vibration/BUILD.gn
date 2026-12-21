@@ -32,6 +32,7 @@ source_set("vibration") {
       "vibration_manager_android.h",
     ]
 
-    deps += [ "//services/device/vibration/android:vibration_jni_headers" ]
+    public_deps +=
+        [ "//services/device/vibration/android:vibration_jni_headers" ]
   }
 }

@@ -32,7 +32,7 @@ source_set("time_zone_monitor") {
       "time_zone_monitor_android.cc",
       "time_zone_monitor_android.h",
     ]
-    deps += [ ":time_zone_monitor_jni_headers" ]
+    public_deps += [ ":time_zone_monitor_jni_headers" ]
   }
 
   if (is_win) {

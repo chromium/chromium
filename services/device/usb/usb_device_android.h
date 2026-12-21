@@ -10,6 +10,7 @@
 #include <string>
 
 #include "base/memory/weak_ptr.h"
+#include "services/device/usb/jni_headers/ChromeUsbDevice_shared_jni.h"
 #include "services/device/usb/usb_device.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -22,7 +23,7 @@ class UsbDeviceAndroid : public UsbDevice {
   static scoped_refptr<UsbDeviceAndroid> Create(
       JNIEnv* env,
       base::WeakPtr<UsbServiceAndroid> service,
-      jni_zero::JavaRef<jobject> usb_device);
+      jni_zero::JavaRef<JUsbDevice> usb_device);
 
   // UsbDevice:
   void RequestPermission(ResultCallback callback) override;
@@ -45,7 +46,7 @@ class UsbDeviceAndroid : public UsbDevice {
                    const std::u16string& manufacturer_string,
                    const std::u16string& product_string,
                    const std::u16string& serial_number,
-                   jni_zero::JavaRef<jobject> wrapper);
+                   jni_zero::JavaRef<JChromeUsbDevice> wrapper);
   ~UsbDeviceAndroid() override;
 
   void CallRequestPermissionCallbacks(bool granted);
@@ -62,7 +63,7 @@ class UsbDeviceAndroid : public UsbDevice {
   base::WeakPtr<UsbServiceAndroid> service_;
 
   // Java object org.chromium.device.usb.ChromeUsbDevice.
-  jni_zero::ScopedJavaGlobalRef<jobject> j_object_;
+  jni_zero::ScopedJavaGlobalRef<JChromeUsbDevice> j_object_;
 };
 
 }  // namespace device

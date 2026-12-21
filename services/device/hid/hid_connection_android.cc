@@ -28,7 +28,7 @@ HidConnectionAndroid::HidConnectionAndroid(
     scoped_refptr<HidDeviceInfo> device_info,
     bool allow_protected_reports,
     bool allow_fido_reports,
-    jni_zero::ScopedJavaGlobalRef<jobject> j_connection)
+    jni_zero::ScopedJavaGlobalRef<JChromeHidConnection> j_connection)
     : HidConnection(std::move(device_info),
                     allow_protected_reports,
                     allow_fido_reports),

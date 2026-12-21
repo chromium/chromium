@@ -14,8 +14,8 @@ namespace device {
 // static
 mojom::UsbEndpointInfoPtr UsbEndpointAndroid::Convert(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> usb_endpoint) {
-  jni_zero::ScopedJavaLocalRef<jobject> wrapper =
+    jni_zero::JavaRef<JUsbEndpoint> usb_endpoint) {
+  jni_zero::ScopedJavaLocalRef<JChromeUsbEndpoint> wrapper =
       Java_ChromeUsbEndpoint_create(env, usb_endpoint);
 
   return BuildUsbEndpointInfoPtr(

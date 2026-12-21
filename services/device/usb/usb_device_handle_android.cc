@@ -20,8 +20,8 @@ namespace device {
 scoped_refptr<UsbDeviceHandleAndroid> UsbDeviceHandleAndroid::Create(
     JNIEnv* env,
     scoped_refptr<UsbDevice> device,
-    jni_zero::JavaRef<jobject> usb_connection) {
-  ScopedJavaLocalRef<jobject> wrapper =
+    jni_zero::JavaRef<JUsbDeviceConnection> usb_connection) {
+  ScopedJavaLocalRef<JChromeUsbConnection> wrapper =
       Java_ChromeUsbConnection_create(env, usb_connection);
   // C++ doesn't own this file descriptor so CloseBlocking() is overridden
   // below to release it without closing it.
@@ -33,7 +33,7 @@ scoped_refptr<UsbDeviceHandleAndroid> UsbDeviceHandleAndroid::Create(
 UsbDeviceHandleAndroid::UsbDeviceHandleAndroid(
     scoped_refptr<UsbDevice> device,
     base::ScopedFD fd,
-    jni_zero::JavaRef<jobject> wrapper)
+    jni_zero::JavaRef<JChromeUsbConnection> wrapper)
     : UsbDeviceHandleUsbfs(
           device,
           std::move(fd),

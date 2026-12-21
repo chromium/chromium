@@ -29,7 +29,7 @@ component("base_cpp") {
       "media_metadata_android.cc",
       "media_position_android.cc",
     ]
-    deps += [ "android:media_session_jni_headers" ]
+    public_deps = [ "android:media_session_jni_headers" ]
   }
 
   defines = [ "IS_MEDIA_SESSION_BASE_CPP_IMPL" ]

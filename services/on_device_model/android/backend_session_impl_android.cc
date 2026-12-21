@@ -156,7 +156,7 @@ void BackendSessionImplAndroid::Generate(
   // There isn't a generic mojo utility for converting c++ mojo struct to java,
   // so disassemble the struct here and reassemble it in java.
   // Only passing the parameters that are supported on Android.
-  jni_zero::ScopedJavaLocalRef<jobject> java_generate_options =
+  jni_zero::ScopedJavaLocalRef<JGenerateOptions> java_generate_options =
       Java_GenerateOptionsHelper_create(env, input->max_output_tokens);
 
   std::vector<jni_zero::ScopedJavaLocalRef<jobject>> java_inputs =

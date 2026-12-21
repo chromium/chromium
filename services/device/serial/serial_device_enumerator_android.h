@@ -11,6 +11,7 @@
 
 #include "base/memory/scoped_refptr.h"
 #include "base/threading/sequence_bound.h"
+#include "services/device/serial/jni_headers/ChromeSerialManager_shared_jni.h"
 #include "services/device/serial/serial_device_enumerator.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -73,7 +74,7 @@ class SerialDeviceEnumeratorAndroid : public SerialDeviceEnumerator {
 
   // For testing
   void SetSerialManagerForTesting(
-      jni_zero::ScopedJavaLocalRef<jobject> j_serial_manager);
+      jni_zero::ScopedJavaLocalRef<JChromeSerialManager> j_serial_manager);
 
  private:
   // Methods executed by the sequenced |task_runner_|
@@ -94,7 +95,7 @@ class SerialDeviceEnumeratorAndroid : public SerialDeviceEnumerator {
   absl::flat_hash_map<std::string, std::unique_ptr<Callbacks>> callbacks_;
 
   // Java object org.chromium.device.serial.ChromeSerialManager.
-  jni_zero::ScopedJavaGlobalRef<jobject> j_serial_manager_;
+  jni_zero::ScopedJavaGlobalRef<JChromeSerialManager> j_serial_manager_;
 
   scoped_refptr<base::SequencedTaskRunner> task_runner_;
 
